@@ -40,6 +40,11 @@
       "import": "./dist/customer-payment/index.js",
       "default": "./dist/customer-payment/index.js"
     },
+    "./data-exchange": {
+      "types": "./dist/data-exchange/index.d.ts",
+      "import": "./dist/data-exchange/index.js",
+      "default": "./dist/data-exchange/index.js"
+    },
     "./entitlement": {
       "types": "./dist/entitlement/index.d.ts",
       "import": "./dist/entitlement/index.js",

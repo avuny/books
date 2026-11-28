@@ -1,0 +1,20 @@
+{
+  "errors": {
+    "DATA_EXCHANGE_FORBIDDEN": "ليست لديك صلاحية استيراد أو تصدير هذه البيانات",
+    "DATA_EXCHANGE_JOB_NOT_FOUND": "المهمة غير موجودة",
+    "IMPORT_INVALID_STATE": "هذا الإجراء غير مسموح في حالة المهمة الحالية",
+    "IMPORT_VALIDATION_STALE": "تغيّر الربط أو الخيارات بعد التحقق. أعد التحقق قبل البدء",
+    "IMPORT_LOCKED": "هناك استيراد آخر لهذه البيانات قيد التشغيل",
+    "IMPORT_TOO_MANY_OPEN_JOBS": "عدد مهام الاستيراد المفتوحة كبير. أنهِ إحداها أو ألغِها أولاً",
+    "IMPORT_FILE_TOO_LARGE": "حجم الملف أكبر من الحد المسموح",
+    "IMPORT_FILE_EMPTY": "الملف لا يحتوي على صفوف",
+    "IMPORT_FILE_UNREADABLE": "تعذّرت قراءة الملف",
+    "IMPORT_ENTITY_UNSUPPORTED": "لا يمكن استيراد هذا النوع من البيانات بعد",
+    "IMPORT_PERMISSION_REVOKED": "تغيّرت صلاحياتك لذلك تم إيقاف الاستيراد مؤقتاً",
+    "EXPORT_TOO_LARGE": "حجم التصدير أكبر من الحد المسموح",
+    "EXPORT_RELATION_LIMIT": "عدد السجلات المرتبطة كبير جداً لهذا التصدير",
+    "EXPORT_EXPIRED": "انتهت صلاحية ملف التصدير",
+    "EXPORT_NOT_READY": "ملف التصدير غير جاهز بعد",
+    "EXPORT_FIELD_FORBIDDEN": "ليست لديك صلاحية على أحد الحقول المحددة"
+  }
+}
