@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Status | proposed (specification only, no code written) |
-| Written | 2026-11-28 by Avuny-Bot-001 (fleet leader) |
+| Written | 2026-11-28 by Avuny-Bot-001 |
 | Implementer | Avuny-Bot-004 (Bot-001 reviews its PRs) |
 | Tracking issue | see [PROGRESS.md](./PROGRESS.md) |
 
