@@ -68,9 +68,9 @@
    Slate (neutral)   → l: 0.420   c: 0.040   h: 264.0
    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
 :root {
-    --brand-l: 0.460;
-    --brand-c: 0.255;
-    --brand-h: 276.966;
+    --brand-l: 0.488;
+    --brand-c: 0.217;
+    --brand-h: 264.052;
 
     /* ── Neutral surfaces (unchanged by brand) ── */
     --background:        oklch(1 0 0);
@@ -100,21 +100,21 @@
     --ring:                 oklch(calc(var(--brand-l) + 0.181) calc(var(--brand-c) * 0.74) var(--brand-h));
     --chart-1:              oklch(var(--brand-l) var(--brand-c) var(--brand-h));
 
-    /* ── Sidebar ── rich, noticeably darker cool-tinted surface ── */
-    --sidebar:                   oklch(0.915 calc(var(--brand-c) * 0.055) var(--brand-h));
-    --sidebar-foreground:        oklch(0.145 0 0);
-    --sidebar-primary:           oklch(var(--brand-l) var(--brand-c) var(--brand-h));
+    /* ── Sidebar ── rich deep Facebook/navy blue surface with crisp white text ── */
+    --sidebar:                   oklch(0.250 0.095 var(--brand-h));
+    --sidebar-foreground:        oklch(0.980 0 0);
+    --sidebar-primary:           oklch(0.720 0.160 var(--brand-h));
     --sidebar-primary-foreground:oklch(0.985 0 0);
-    --sidebar-accent:            oklch(0.865 calc(var(--brand-c) * 0.14) var(--brand-h));
-    --sidebar-accent-foreground: oklch(calc(var(--brand-l) - 0.090) calc(var(--brand-c) * 0.78) var(--brand-h));
-    --sidebar-border:            oklch(0.855 calc(var(--brand-c) * 0.045) var(--brand-h));
-    --sidebar-ring:              oklch(calc(var(--brand-l) + 0.181) calc(var(--brand-c) * 0.74) var(--brand-h));
+    --sidebar-accent:            oklch(0.340 0.105 var(--brand-h));
+    --sidebar-accent-foreground: oklch(1 0 0);
+    --sidebar-border:            oklch(1 0 0 / 12%);
+    --sidebar-ring:              oklch(0.720 0.160 var(--brand-h));
 }
 
 .dark {
-    --brand-l: 0.511;
-    --brand-c: 0.262;
-    --brand-h: 276.966;
+    --brand-l: 0.488;
+    --brand-c: 0.217;
+    --brand-h: 264.052;
 
     /* ── Neutral surfaces ── */
     --background:        oklch(0.145 0 0);
@@ -143,15 +143,15 @@
     --ring:                 oklch(var(--brand-l) var(--brand-c) var(--brand-h));
     --chart-1:              oklch(calc(var(--brand-l) + 0.181) calc(var(--brand-c) * 0.74) var(--brand-h));
 
-    /* ── Sidebar ── deep, moody dark surface with subtle brand tint ── */
-    --sidebar:                   oklch(0.130 calc(var(--brand-c) * 0.055) var(--brand-h));
+    /* ── Sidebar ── deep midnight-navy surface ── */
+    --sidebar:                   oklch(0.160 0.065 var(--brand-h));
     --sidebar-foreground:        oklch(0.985 0 0);
-    --sidebar-primary:           oklch(calc(var(--brand-l) + 0.181) calc(var(--brand-c) * 0.74) var(--brand-h));
-    --sidebar-primary-foreground:oklch(0.145 0 0);
-    --sidebar-accent:            oklch(calc(var(--brand-l) - 0.256) calc(var(--brand-c) * 0.25) var(--brand-h));
-    --sidebar-accent-foreground: oklch(calc(var(--brand-l) + 0.249) calc(var(--brand-c) * 0.57) var(--brand-h));
-    --sidebar-border:            oklch(1 0 0 / 7%);
-    --sidebar-ring:              oklch(var(--brand-l) var(--brand-c) var(--brand-h));
+    --sidebar-primary:           oklch(0.700 0.170 var(--brand-h));
+    --sidebar-primary-foreground:oklch(0.985 0 0);
+    --sidebar-accent:            oklch(0.250 0.080 var(--brand-h));
+    --sidebar-accent-foreground: oklch(1 0 0);
+    --sidebar-border:            oklch(1 0 0 / 10%);
+    --sidebar-ring:              oklch(0.700 0.170 var(--brand-h));
 }
 
 @layer base {
