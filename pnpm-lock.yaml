@@ -242,6 +242,9 @@ importers:
       '@avuny/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@avuny/entitlements':
+        specifier: workspace:*
+        version: link:../../packages/entitlements
       '@avuny/hono':
         specifier: workspace:*
         version: link:../../packages/hono
@@ -567,9 +570,15 @@ importers:
       '@avuny/contracts':
         specifier: workspace:*
         version: link:../contracts
+      '@avuny/db':
+        specifier: workspace:*
+        version: link:../db
       '@avuny/zod':
         specifier: workspace:*
         version: link:../zod
+      drizzle-orm:
+        specifier: ^0.38.0
+        version: 0.38.4(@cloudflare/workers-types@4.20260702.1)(@neondatabase/serverless@0.10.4)(@types/pg@8.11.6)(@types/react@19.3.0)(postgres@3.4.9)(react@19.3.0)
     devDependencies:
       '@changesets/cli':
         specifier: ^2.29.7

@@ -1,4 +1,6 @@
 import { ok, fail } from "@avuny/utils"
+import { recomputeEntitlements } from "@avuny/entitlements"
+import type { Tx } from "@avuny/db"
 import {
   ActivityLogAction,
   OrganizationErrorCode as Err,
@@ -34,6 +36,15 @@ const cacheKey = (id: string) => `organization:${id}`
 const clamp = (n: number, min: number, max: number) =>
   Math.min(Math.max(n, min), max)
 
+/**
+ * Defaults every new organization gets: inventory defaults, then its first entitlement snapshot
+ * (R8: an organization always has one; with no subscription it resolves to Free).
+ */
+const seedOrganizationDefaults = async (tx: Tx, orgId: string) => {
+  await seedInventoryDefaults(tx, orgId)
+  await recomputeEntitlements(tx, orgId, { cause: "organization_created" })
+}
+
 /* ---------- service ---------- */
 
 export const createOrganizationService = ({
@@ -42,7 +53,7 @@ export const createOrganizationService = ({
   cache,
   activityLog,
   limits,
-  seedDefaults = seedInventoryDefaults,
+  seedDefaults = seedOrganizationDefaults,
 }: OrganizationServiceDeps) => {
   const can = (
     userId: string,
@@ -90,7 +101,11 @@ export const createOrganizationService = ({
             })
           }
           if (
-            await repo.existsOwnedByName({ ownerId: actorId, name: data.name, tx })
+            await repo.existsOwnedByName({
+              ownerId: actorId,
+              name: data.name,
+              tx,
+            })
           ) {
             return nameTaken()
           }
@@ -141,7 +156,10 @@ export const createOrganizationService = ({
         if (!current) return notFound()
 
         // Only a real rename needs the lock + uniqueness check (case-only changes are fine).
-        if (name !== undefined && name.toLowerCase() !== current.name.toLowerCase()) {
+        if (
+          name !== undefined &&
+          name.toLowerCase() !== current.name.toLowerCase()
+        ) {
           await repo.lockOwner({ ownerId: current.ownerId, tx })
           if (
             await repo.existsOwnedByName({
@@ -234,7 +252,11 @@ export const createOrganizationService = ({
       userId: string,
       query: OrganizationListQuery & { page?: number; pageSize?: number } = {}
     ) {
-      const pageSize = clamp(query.pageSize ?? DEFAULT_PAGE_SIZE, 1, MAX_PAGE_SIZE)
+      const pageSize = clamp(
+        query.pageSize ?? DEFAULT_PAGE_SIZE,
+        1,
+        MAX_PAGE_SIZE
+      )
       const page = Math.max(query.page ?? 1, 1)
 
       const { items, total } = await repo.listPage({

@@ -11,3 +11,4 @@
 // Contracts own the vocabulary (S2-01); re-exported so existing imports keep working.
 export { ENTITLEMENT_KINDS, type EntitlementKind } from "@avuny/contracts/entitlement"
 export * from "./resolver.js"
+export * from "./recompute.js"
