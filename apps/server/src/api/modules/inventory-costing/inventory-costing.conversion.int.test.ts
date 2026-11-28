@@ -83,7 +83,14 @@ describe("valuation method conversion (integration)", { timeout: 120_000 }, () =
       if (!res.success) throw new Error(`receive failed: ${res.error}`)
     }
     const issue = (quantity: string) =>
-      stock.post(owner.id, org.id, { type: "sale", lines: [{ itemId: item.id, fromLocationId: bin!.id, quantity }] })
+      stock.post(
+        owner.id,
+        org.id,
+        { type: "sale", lines: [{ itemId: item.id, fromLocationId: bin!.id, quantity }] },
+        undefined,
+        // A FIFO item is costed on the way out only when the caller asks (as sales delivery and adjustments do).
+        { engineCosted: true }
+      )
     const method = async () => {
       const [row] = await db.select({ m: items.inventoryValuationMethod }).from(items).where(eq(items.id, item.id))
       return row!.m
@@ -111,7 +118,7 @@ describe("valuation method conversion (integration)", { timeout: 120_000 }, () =
     expect(await a.issue("4")).toMatchObject({ success: true }) // takes 400 from the first layer
 
     const res = await conversion.convertToWeightedAverage(a.owner.id, a.org.id, a.itemId)
-    expect(res).toMatchObject({ ok: true, converted: true, qty: "11.000000", valueMinor: "1250" })
+    expect(res).toMatchObject({ ok: true, converted: true, qty: "11", valueMinor: "1250" })
     expect(await a.method()).toBe("weighted_average")
     expect(await a.pool()).toMatchObject({ onHandQty: "11.000000", totalValue: 1250, seq: 1 })
     for (const l of await a.layers()) expect(Number(l.remainingQty)).toBe(0)
@@ -154,7 +161,7 @@ describe("valuation method conversion (integration)", { timeout: 120_000 }, () =
     expect(res).toMatchObject({ ok: false, error: "COST_CONVERSION_DRIFT" })
     if (res.ok) return
     expect(res.drift).toHaveLength(1)
-    expect(res.drift![0]).toMatchObject({ locationId: a.binId, onHandQty: "12.000000", layerQty: "10.000000", differenceQty: "2.000000" })
+    expect(res.drift![0]).toMatchObject({ locationId: a.binId, onHandQty: "12.000000", layerQty: "10", differenceQty: "2" })
     expect(await a.method()).toBe("fifo")
     expect((await a.layers()).map((l) => Number(l.remainingQty))).toEqual([10])
     const p = await a.pool()
@@ -176,7 +183,7 @@ describe("valuation method conversion (integration)", { timeout: 120_000 }, () =
 
     const report = await conversion.readinessReport(a.org.id)
     expect(report.notReady).toEqual([
-      expect.objectContaining({ itemId: a.itemId, problem: "NO_POOL", onHandQty: "10.000000" }),
+      expect.objectContaining({ itemId: a.itemId, problem: "NO_POOL", onHandQty: "10" }),
     ])
     expect(report.flaggedLayers).toBe(1)
     const after = await a.layers()

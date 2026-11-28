@@ -61,6 +61,8 @@ export function createInventoryCostingConversion({ db }: { db: DB }) {
 
   /** Sums in millionths so decimals are exact. */
   const sumMicro = (values: string[]) => values.reduce((n, v) => n + toMicro(v), 0n)
+  /** A signed difference in millionths as a quantity string (fromMicro refuses negatives). */
+  const signed = (micro: bigint) => (micro < 0n ? `-${fromMicro(-micro)}` : fromMicro(micro))
 
   async function convertInTx(actorId: string | null, orgId: string, itemId: string, tx: Tx): Promise<ConversionResult> {
     const [item] = await tx
@@ -136,7 +138,7 @@ export function createInventoryCostingConversion({ db }: { db: DB }) {
           locationId: row?.locationId ?? "",
           onHandQty: row?.onHandQty ?? "0",
           layerQty,
-          differenceQty: fromMicro(toMicro(row?.onHandQty ?? "0") - toMicro(layerQty)),
+          differenceQty: signed(toMicro(row?.onHandQty ?? "0") - toMicro(layerQty)),
         })
       }
       return fail(
@@ -304,17 +306,48 @@ export function createInventoryCostingConversion({ db }: { db: DB }) {
         )
         .returning({ id: inventoryCostLayers.id })
 
-      const rows = await exec
-        .select({
-          itemId: items.id,
-          name: items.name,
-          onHand: sql<string>`coalesce((select sum(${inventoryItems.onHandQty}) from ${inventoryItems} where ${inventoryItems.orgId} = ${items.orgId} and ${inventoryItems.itemId} = ${items.id}), 0)::text`,
-          poolQty: sql<string | null>`(select ${inventoryCostPools.onHandQty}::text from ${inventoryCostPools} where ${inventoryCostPools.orgId} = ${items.orgId} and ${inventoryCostPools.itemId} = ${items.id} and ${inventoryCostPools.scopeWarehouseId} is null)`,
-          layerQty: sql<string>`coalesce((select sum(${inventoryCostLayers.remainingQty}) from ${inventoryCostLayers} where ${inventoryCostLayers.orgId} = ${items.orgId} and ${inventoryCostLayers.itemId} = ${items.id}), 0)::text`,
-        })
+      const wacItems = await exec
+        .select({ itemId: items.id, name: items.name })
         .from(items)
         .where(and(eq(items.orgId, orgId), eq(items.inventoryValuationMethod, "weighted_average")))
         .orderBy(items.name)
+      const ids = wacItems.map((i) => i.itemId)
+      const stockRows = ids.length
+        ? await exec
+            .select({ itemId: inventoryItems.itemId, onHand: inventoryItems.onHandQty })
+            .from(inventoryItems)
+            .where(and(eq(inventoryItems.orgId, orgId), inArray(inventoryItems.itemId, ids)))
+        : []
+      const poolRows = ids.length
+        ? await exec
+            .select({ itemId: inventoryCostPools.itemId, qty: inventoryCostPools.onHandQty })
+            .from(inventoryCostPools)
+            .where(
+              and(
+                eq(inventoryCostPools.orgId, orgId),
+                inArray(inventoryCostPools.itemId, ids),
+                isNull(inventoryCostPools.scopeWarehouseId)
+              )
+            )
+        : []
+      const layerRows = ids.length
+        ? await exec
+            .select({ itemId: inventoryCostLayers.itemId, qty: inventoryCostLayers.remainingQty })
+            .from(inventoryCostLayers)
+            .where(and(eq(inventoryCostLayers.orgId, orgId), inArray(inventoryCostLayers.itemId, ids)))
+        : []
+      const totalOf = (list: { itemId: string; qty: string }[], id: string) =>
+        sumMicro(list.filter((r) => r.itemId === id).map((r) => r.qty))
+      const rows = wacItems.map((i) => {
+        const pool = poolRows.find((p) => p.itemId === i.itemId)
+        return {
+          itemId: i.itemId,
+          name: i.name,
+          onHand: fromMicro(sumMicro(stockRows.filter((r) => r.itemId === i.itemId).map((r) => r.onHand))),
+          poolQty: pool ? pool.qty : null,
+          layerQty: fromMicro(totalOf(layerRows, i.itemId)),
+        }
+      })
 
       const notReady: ReadinessItem[] = []
       for (const r of rows) {
