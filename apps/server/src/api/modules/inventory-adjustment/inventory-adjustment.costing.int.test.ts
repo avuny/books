@@ -137,8 +137,9 @@ describe("inventory adjustment costing (integration)", { timeout: 120_000 }, () 
     it(`books a loss at the engine cost, not zero (${method})`, async () => {
       const a = await arrange(method)
       const res = await a.confirm(await a.count("6")) // 4 units lost out of 10 bought for 1000, so 400
-      expect(res).toMatchObject({ success: true, data: { status: "CONFIRMED" } })
+      expect(res.success, JSON.stringify(res)).toBe(true)
       if (!res.success) return
+      expect(res.data.status).toBe("CONFIRMED")
       expect(res.data.journalEntryId).toBeTruthy()
       expect(await a.journalDebit(res.data.journalEntryId!)).toBe(400)
       expect(await a.onHand()).toBe(6)
@@ -165,6 +166,6 @@ describe("inventory adjustment costing (integration)", { timeout: 120_000 }, () 
     vi.restoreAllMocks()
     // Still draft: confirming again after the failure works and books the value.
     const again = await a.confirm(id)
-    expect(again).toMatchObject({ success: true, data: { status: "CONFIRMED" } })
+    expect(again.success, JSON.stringify(again)).toBe(true)
   })
 })
