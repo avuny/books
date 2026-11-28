@@ -1,6 +1,6 @@
 # Import / export data platform: specification
 
-Version 1.0, 2026-11-28. Status: proposed. Depends on: all module services listed in entity-matrix.md, accounting, inventory-costing (for phase 9), module registry, role permissions.
+Version 1.1, 2026-11-28 (owner decisions applied: per-entity import/export permissions, XLSX in the MVP, item SKU and barcode). Status: proposed. Depends on: all module services listed in entity-matrix.md, accounting, inventory-costing (for phase 9), module registry, role permissions.
 
 ## 1. Goals and non-goals
 
@@ -31,7 +31,7 @@ Non-goals (first release)
 | D9 | Ambiguous or missing references never auto-resolve. They block the row until the user maps them or the template says create-missing for that entity. | Never silently select an ambiguous reference. |
 | D10 | Documents import as DRAFT only. Posting, confirming and receiving stay explicit user actions in the app, or a later opt-in step per entity. | Financial and stock side effects must not hide inside a file load. |
 | D11 | Opening balances use the existing opening workflows (`postOpeningBalances`, item opening stock), not a generic journal import. | They already handle accounting plus stock. |
-| D12 | New permissions: module registry entries `data_import`, `data_export`, `data_exchange_template` with their own actions. Every row also needs the entity's own `create` or `update` permission, checked by the service as the importing user. | UI hiding is never security. |
+| D12 | Permissions use the existing per-entity pattern: new actions `import` and `export` on each importable module (`import:item`, `export:item`, ...). No new permission modules. Every row also needs the entity's own `create` or `update` permission, checked by the service as the importing user. Owner decision 2026-11-28. | UI hiding is never security. |
 | D13 | Exports run as the requesting user, read through the entity's read path (never raw table dumps), and omit fields the user cannot see. | Tenant isolation and permission safety. |
 | D14 | Large file support (server side parse, R2, Queues) is phase 15 and needs owner steps in Cloudflare. | Current token is read-only; no bindings exist. |
 
@@ -81,7 +81,7 @@ Interoperability
 - R33 No claim of "importable into X" without a fixture file proving a successful import round trip described in TEST-PLAN.md.
 
 Security
-- R34 Backend enforces permissions on every endpoint and every row. Job ownership: a user sees their own jobs; users with `manage` on the module see all jobs of the org.
+- R34 Backend enforces permissions on every endpoint and every row. Job ownership: a user sees their own jobs; holders of `import:<entity>` or `export:<entity>` also see the org jobs of that entity.
 - R35 Input limits (rows, columns, cell length, payload size) are enforced on the server, not only in the browser.
 - R36 No raw error text from the database or stack traces in reports. Error codes plus localized messages only.
 - R37 Audit: every job start, cancel, completion and download writes an activity log event. Row level audit is the module's own event (the service writes it as for a manual create).
@@ -98,7 +98,7 @@ Each maps to tests in [TEST-PLAN.md](./TEST-PLAN.md).
 - AC3 Re-running the same completed job creates no duplicate records (idempotent).
 - AC4 A crash between claim and finish leaves no record without a DONE row and no DONE row without a record.
 - AC5 Ambiguous party names block the row; the user can resolve by mapping and the job proceeds.
-- AC6 A user without `create:item` cannot create items through import even with `create:data-import`.
+- AC6 A user without `create:item` cannot create items through import even with `import:item`.
 - AC7 Export contains only rows of the caller's org and only fields the caller may read.
 - AC8 CSV and XLSX cells that start with a formula character are neutralized.
 - AC9 Round trip: export items to CSV, import the same file in UPSERT mode: zero changes reported.

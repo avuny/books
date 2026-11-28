@@ -7,7 +7,7 @@ Rules are in SPEC.md (R1 to R25, R34 to R40). Architecture in architecture.md. M
 | Source | How it arrives | Mechanism | Phase |
 |---|---|---|---|
 | Generic CSV, TSV | File picked in the browser | Generic profile plus user mapping and template | 2 to 4 |
-| XLSX | File picked in the browser, sheet chosen | Same pipeline after sheet to rows conversion | 10 |
+| XLSX | File picked in the browser, sheet chosen | Same pipeline after sheet to rows conversion | 2 |
 | JSON | Array of objects, or package manifest | Same pipeline, nested lines allowed | 8 |
 | QuickBooks | Online CSV/XLSX per list, Desktop IIF lists | Source profile plus IIF adapter | 11 |
 | Zoho Books | CSV, TSV, XLS (convert to XLSX or CSV), module exports and backup CSVs | Source profile | 12 |
@@ -96,7 +96,7 @@ Upsert update rules: only fields in `updatable` and only those the user ticked i
 Staging: `import_rows` stores each source row, the transformed input, the resolution result (record id or create), the planned action (CREATE, UPDATE, SKIP, UNCHANGED, REJECT) and issues. Validation fills these; execution reads them.
 The preview shows: total rows, valid, invalid, per action counts, warnings by code, unresolved references, potential duplicates, 20 sample transformed records (before and after), and an "estimated effects" list per entity (for example "will create 120 items, 3 categories (missing, create-missing on), 0 stock movements").
 Revalidate without re-upload: the rows are staged, so changing mapping or options reruns layers 4 to 12 on staged source rows (server, chunked). Mapping versions: `mapping_version` increments; `validated_mapping_version` must equal it to start (R2).
-Retention and security: R14, R40. Staged rows are visible only to the job owner and users with manage. Staging is deleted when the job reaches a final state plus 7 days, or on expiry.
+Retention and security: R14, R40. Staged rows are visible only to the job owner and holders of `import:<entity>`. Staging is deleted when the job reaches a final state plus 7 days, or on expiry.
 Resource management: MVP caps 5,000 rows, 200 columns, 10,000 characters per cell, 5 MB payload; per org at most 3 open (non final) jobs.
 
 ## 8. Transactional integrity (documents, inventory, accounting)

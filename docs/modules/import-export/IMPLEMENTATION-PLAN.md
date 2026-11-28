@@ -8,30 +8,39 @@ Common to every phase: tests per [TEST-PLAN.md](./TEST-PLAN.md); en and ar strin
 
 ## Phase 0: prerequisites and small refactors
 - Goal: remove blockers found in ANALYSIS.md so later phases never touch domain code.
-- Scope: (1) read-only natural key lookups in the owning modules where missing (item by name, party by name, account by code, warehouse by code, category by name, unit by code, payment term by code, location by code) returned as small repository helpers; (2) extract pure precheck rules to `*.rules.ts` where services mix them with writes, only if the service needs the same checks for validation without writing; (3) allow job `meta` jsonb in activity events or confirm an alternative; (4) decide SKU and code fields (owner, gap G1/G2, see Decisions); (5) approve library dependency for phase 2.
-- Files affected: `apps/api/src/modules/<module>/*.repository.ts`, `*.rules.ts`; no schema changes unless the owner approves SKU or party codes (that is a separate migration PR owned by Bot-001).
+- Scope: (1) read-only natural key lookups in the owning modules where missing (item by name, party by name, account by code, warehouse by code, category by name, unit by code, payment term by code, location by code) returned as small repository helpers; (2) extract pure precheck rules to `*.rules.ts` where services mix them with writes, only if the service needs the same checks for validation without writing; (3) allow job `meta` jsonb in activity events or confirm an alternative; (4) item `sku` and `barcode` (approved, see "Items: SKU and barcode" below); (5) XLSX library is approved (see Phase 2).
+- Files affected: `apps/api/src/modules/<module>/*.repository.ts`, `*.rules.ts`; the SKU and barcode change touches `packages/db/src/schema/item`, `packages/contracts/src/item`, the item service and the item web form (its own PR, see below).
 - Dependencies: none. Coordinate with Bot-003 before touching costing or inventory services (they own them); Bot-001 owns sales, purchasing and ops.
 - DB: none. Risks: touching live services; keep refactors behavior preserving with existing tests.
 - Acceptance: existing tests unchanged and green; new helpers covered by tests.
 - Exclusions: any import logic.
 
+### Items: SKU and barcode (phase 0 PR, owner approved 2026-11-28)
+- DB: one migration (next number after the latest on dev, 0038 or later): add nullable `sku` text and `barcode` text to items; unique index `(org_id, lower(sku)) where sku is not null`; unique index `(org_id, barcode) where barcode is not null`. Append only. No backfill: existing items keep null. Do not touch costing columns.
+- Contracts: add `sku` (trimmed, 1 to 100) and `barcode` (trimmed, 1 to 64) as optional fields to the create and update item schemas and to the item response and list filters; error codes `ITEM_SKU_EXISTS`, `ITEM_BARCODE_EXISTS` (409) in en and ar.
+- Backend: item service create and update check uniqueness and map the unique violation to the codes; list search matches name, SKU and barcode; natural key lookups `findItemBySku`, `findItemByBarcode` for the importer (they are part of the phase 0 lookups).
+- Frontend: SKU and barcode inputs on the item form, columns in the item table, search, en and ar strings, RTL.
+- Tests: unit for schemas, integration for uniqueness per org (same SKU in two orgs allowed, case-insensitive duplicate refused), item list search.
+- Risks: items are an inventory module; Bot-003 owns costing only, so the item form and service change is fine, but do not alter valuation fields. Ask Bot-001 to review closely because sales and purchasing screens show items. Documents that snapshot item name could also show SKU later (out of scope).
+- Exclusions: party codes, multiple barcodes per item, per-unit barcodes, barcode generation, label printing.
+
 ## Phase 1: foundation
 - Goal: contracts, tables, permissions, job engine skeleton with no entity.
-- Scope: `packages/contracts/src/data-exchange/` (job states, mapping definition, descriptor type, issue codes, error codes, request and response schemas); registry entries (`data_import`, `data_export`, `data_exchange_template`), labels, events, product module decision; migration with `import_jobs`, `import_rows`, `mapping_templates`, `mapping_template_versions`, `external_identifiers`, `export_jobs`, `export_files`; Drizzle schema; repositories; state machine and claim and lease functions with unit and integration tests; routes for `listDataExchangeEntities` (empty registry), `getImportJob`, `listImportJobs`; sidebar entry hidden until phase 4.
+- Scope: `packages/contracts/src/data-exchange/` (job states, mapping definition, descriptor type, issue codes, error codes, request and response schemas); registry actions `import` and `export` on each importable module (item, item_category, unit, unit_collection, customer, vendor, payment_term, warehouse, warehouse_location, accounting; later sales_order, purchase_order, inventory_adjustment) with `imported` and `exported` events and labels in en and ar (no new permission modules; security.md section 1), and a sidebar entry "Data" (history) visible to holders of any `import:*` or `export:*` key; migration with `import_jobs`, `import_rows`, `mapping_templates`, `mapping_template_versions`, `external_identifiers`, `export_jobs`, `export_files`; Drizzle schema; repositories; state machine and claim and lease functions with unit and integration tests; routes for `listDataExchangeEntities` (empty registry), `getImportJob`, `listImportJobs`; sidebar entry hidden until phase 4.
 - Files: `packages/contracts`, `packages/db/src/schema/data-exchange.ts`, migration, `apps/api/src/modules/data-exchange/`.
 - Dependencies: phase 0.
-- Tests: state machine transitions, SKIP LOCKED claim with two workers, lease expiry, tenant isolation, permission matrix.
+- Tests: registry and permission catalog tests (new keys exist, seed syncs), state machine transitions, SKIP LOCKED claim with two workers, lease expiry, tenant isolation, permission matrix.
 - Acceptance: AC27 (lock), AC28 (mechanism), tenant tests green.
 - Exclusions: parsing, mapping, any entity.
 
 ## Phase 2: parse, upload and staging
 - Goal: get a file into staged rows safely.
-- Scope: spike and ADR for CSV and XLSX parsing library (license MIT or Apache, Worker or browser fit, bundle size); browser parser module with encoding and delimiter detection, header row choice, sheet selection; endpoints `createImportJob`, `appendImportRows`, `getImportAnalysis`; web wizard shell (upload step, parse settings, preview of first rows, errors) using the `multi-step` block.
-- Dependencies: phase 1; owner approval of the dependency (blocker if absent: use a small hand written CSV reader first, XLSX waits for phase 10).
+- Scope: CSV and XLSX parsing, library decision recorded in an ADR (see "XLSX library" below); browser parser module with encoding and delimiter detection, header row choice, sheet selection; endpoints `createImportJob`, `appendImportRows`, `getImportAnalysis`; web wizard shell (upload step, parse settings, preview of first rows, errors) using the `multi-step` block.
+- Dependencies: phase 1. The owner approved an XLSX library on 2026-11-28 (no further approval needed for the pick below; any different library needs a comment on #131).
 - DB: none. Risks: Arabic encodings, large files in memory; enforce caps.
 - Tests: parsing fixtures, fuzz, limits, upload in chunks, idempotency of `appendImportRows`.
 - Acceptance: AC26 partly, file limits; E2E uploads CSV and sees analysis.
-- Exclusions: XLSX unless approved, mapping.
+- Exclusions: mapping. XLSX reading is in scope here (CSV and XLSX are both required); the XLSX writer comes in phase 5.
 
 ## Phase 3: mapping and transform engine
 - Goal: mapping definitions, transforms, suggestions.
@@ -53,7 +62,7 @@ Common to every phase: tests per [TEST-PLAN.md](./TEST-PLAN.md); en and ar strin
 - Scope: export descriptors reuse the import descriptors (add read-only and relation fields); field picker, filters, scope (all, selected, filter), CSV (BOM option, delimiter, line endings) and JSON; formula neutralization; sync small exports and job based large exports with `export_files` chunks; history; download endpoint with headers; "export selected" action wired into list pages through a shared block (one list at first: items); field level permission.
 - Dependencies: phase 1 (not 4 for the engine, but descriptors from 4). Can run in parallel with phase 4 after the descriptor contract is merged.
 - Tests: AC7, AC8, AC24, AC29 at 5,000 rows, checksum.
-- Exclusions: XLSX, packages.
+- Exclusions: packages. XLSX output is in scope here (CSV and XLSX are required); multi-sheet export and XLSX profile layouts wait for phase 10.
 
 ## Phase 6: references, templates, external ids
 - Goal: relations and repeatability.
@@ -64,10 +73,10 @@ Common to every phase: tests per [TEST-PLAN.md](./TEST-PLAN.md); en and ar strin
 
 ## Phase 7: items, parties, opening stock, opening balances
 - Goal: the data most companies need on day one.
-- Scope: descriptors for items (category, unit, prices, flags, tracking mode; no cost data except opening stock), customers, vendors (roles, contacts, addresses), item opening stock (through the existing opening stock service, cost required), opening balances through `postOpeningBalances` with the preview of total debit and credit and a mandatory typed confirmation; blank handling and updatable field sets in UPSERT; reconciliation report; UI per entity wizard entry points from list pages.
+- Scope: descriptors for items (`sku`, `barcode`, category, unit, prices, flags, tracking mode; match order external id, SKU, barcode, name per entity-matrix.md; no cost data except opening stock), customers, vendors (roles, contacts, addresses), item opening stock (through the existing opening stock service, cost required), opening balances through `postOpeningBalances` with the preview of total debit and credit and a mandatory typed confirmation; blank handling and updatable field sets in UPSERT; reconciliation report; UI per entity wizard entry points from list pages.
 - Dependencies: phase 6; Bot-003 consulted for opening stock and costing (do not change their code).
-- Tests: AC6, AC9, AC12, AC16, round trip.
-- Exclusions: documents, SKU unless approved.
+- Tests: AC6, AC9, AC12, AC16, round trip; SKU and barcode matching (SKU wins over name, barcode conflict blocks, leading zeros kept, duplicates in file).
+- Exclusions: documents, party codes, multiple barcodes.
 
 ## Phase 8: draft sales and purchase orders, JSON import
 - Goal: transactional drafts.
@@ -82,9 +91,9 @@ Common to every phase: tests per [TEST-PLAN.md](./TEST-PLAN.md); en and ar strin
 - Dependencies: phase 8, #128.
 - Tests: draft only guarantee, balanced journals.
 
-## Phase 10: XLSX import and export
-- Scope: XLSX reader (limits in security.md section 3), sheet picker, date serials, XLSX writer with neutralization, styles minimal; multi-sheet export (one sheet per entity).
-- Dependencies: phase 2 spike result; phases 5 and 7.
+## Phase 10: advanced XLSX
+- Scope: hardening of the XLSX path started in phases 2 and 5 (limits in security.md section 3, zip bomb handling), multi-sheet export (one sheet per entity), date serial and Arabic text edge cases, styles minimal, XLSX layouts for the QuickBooks, Zoho and Odoo profiles.
+- Dependencies: phases 2, 5 and 7.
 - Tests: fixtures, AC8 for XLSX, bomb files.
 
 ## Phase 11: QuickBooks profiles
@@ -112,14 +121,24 @@ Common to every phase: tests per [TEST-PLAN.md](./TEST-PLAN.md); en and ar strin
 - Dependencies: Cloudflare write access for R2, Queues and cron (owner provides token; currently read only for logs).
 - Tests: AC29, soak tests.
 
-## Decisions needed from the owner
-| ID | Question | Default applied until answered | Blocks |
+## Owner decisions
+| ID | Question | Decision | Date |
 |---|---|---|---|
-| Q1 | Add SKU (items) and code (parties)? | No. Match by name and external id | quality of re-import, QuickBooks and Odoo compatibility; phase 7 |
-| Q2 | Approve a CSV, XLSX and ZIP library dependency? | Hand written CSV only | phase 2 (XLSX), 10, 12 |
-| Q3 | Import historical invoices and bills? | No | phase 9 proposal only |
-| Q4 | Cloudflare write token, R2, Queues, cron | not available | phase 15 |
-| Q5 | Which role gets import and export permission by default? | admin roles only | phase 1 |
+| Q1 | SKU and codes | Add `sku` and `barcode` to items (phase 0). No party codes; customers and vendors match by name plus external id. | 2026-11-28 |
+| Q2 | Library dependency | CSV and XLSX are both required. An XLSX library is approved. Pick in "XLSX library" below. | 2026-11-28 |
+| Q3 | Historical invoices and bills | No. The phase 9 proposal stays parked. | default, 2026-11-28 |
+| Q4 | Cloudflare write token, R2, Queues, cron | Prerequisite of phase 15 only. Not available now. | default, 2026-11-28 |
+| Q5 | Permissions | Existing per-entity pattern: `import:<entity>` and `export:<entity>` granted to roles the normal way. No new permission modules and no admin-only default. | 2026-11-28 |
+
+## XLSX library
+Facts below are from the npm registry pages fetched 2026-11-28 (https://registry.npmjs.org/read-excel-file/latest, https://registry.npmjs.org/write-excel-file/latest, https://registry.npmjs.org/fflate/latest).
+| Role | Package | License | Notes |
+|---|---|---|---|
+| Read XLSX | `read-excel-file` 9.3.20 | MIT | Reads `.xlsx` in browser or Node. Dependencies: fflate, saxen, unzipper-esm, worker-f. Updated 2026-11-19. About 5.5 million weekly downloads. |
+| Write XLSX | `write-excel-file` 4.1.1 | MIT | Depends on fflate only. About 3 million weekly downloads. |
+| ZIP (phases 12 and 14) | `fflate` 0.8.3 | MIT | Registry description says "8kB package"; no dependencies; browser and Node builds. |
+Recommended: those three, used in the browser (the MVP parses files in the browser, architecture.md). Both XLSX packages are MIT and maintained. Alternatives not chosen: the `xlsx` (SheetJS) npm package and `exceljs`; their size and maintenance were not checked here.
+Unverified and to measure in phase 2: gzipped bundle size of each package in the web build (record the numbers in the ADR), that `read-excel-file`'s extra dependencies (`unzipper-esm`, `worker-f`) do not bloat the browser bundle or break Vite, behavior with Arabic text, shared strings, date serials and hidden sheets, memory for a 5 MB file, and Worker (server) compatibility, which only matters from phase 15. If `read-excel-file` fails these checks, the fallback is `fflate` plus a small SAX reader written in the repo, or another MIT or Apache-2.0 library; record the reason in the ADR and comment on #131. Add dependencies to the web package only, with a lockfile update in the phase 2 PR.
 
 ## Dependency graph
 0 -> 1 -> 2 -> 3 -> 4 -> 6 -> 7 -> 8 -> 9. 5 follows 1 and the descriptor contract of 4. 10 after 2, 5, 7. 11 after 10. 12 after 11. 13 after 8 and 12. 14 after 7, 10, 12. 15 after 4 (and 14 for packages).

@@ -38,13 +38,13 @@ This folder is written so a coding agent can implement one phase without redoing
 - Import and export are one platform with two pipelines and a shared "entity descriptor" registry in `packages/contracts`. The descriptor says, per entity, the natural keys, the importable fields, the service to call, the dependencies and the permissions.
 - Imports never write tables. Each row goes through the same module service the API uses, as the importing user, inside one transaction per row (or per document). That keeps permissions, validation, numbering, costing and accounting intact.
 - Files are parsed in the browser for the first release (the Worker has tight CPU and subrequest limits). The server receives rows, stages them in Postgres, validates, previews, then executes in small chunks driven by the client and by background continuation.
-- Today the repo has no SKU or code on items, no external id on any record, no tax rate master, no multi-currency, and no way to create an invoice or bill without its delivery or receipt lines. These facts shape what can be imported (see ANALYSIS.md section 3 and entity-matrix.md).
+- Today the repo has no SKU or barcode on items (the owner approved adding both in phase 0), no external id on any record, no tax rate master, no multi-currency, and no way to create an invoice or bill without its delivery or receipt lines. These facts shape what can be imported (see ANALYSIS.md section 3 and entity-matrix.md).
 - Compatibility with QuickBooks, Zoho and Odoo is delivered as versioned profiles (data) plus three small adapters for structural differences, verified against sample files. Direct API integration is deferred.
 
 ## MVP versus later
 
-MVP (phases 1 to 7): generic CSV import and export, mapping with saved templates, validation, preview, execution for master data (units, categories, payment terms, accounts, warehouses, locations, items, parties) and opening balances, CSV and JSON export of every exportable entity, job history and error reports.
-Later: draft documents (8), accounting and inventory workflows (9), XLSX (10), QuickBooks (11), Zoho (12), Odoo (13), migration packages (14), hardening, scheduled exports, queues (15).
+MVP (phases 0 to 7): generic CSV and XLSX import and export, mapping with saved templates, validation, preview, execution for master data (units, categories, payment terms, accounts, warehouses, locations, items, parties) and opening balances, CSV, XLSX and JSON export of every exportable entity, job history and error reports.
+Later: draft documents (8), accounting and inventory workflows (9), advanced XLSX (10), QuickBooks (11), Zoho (12), Odoo (13), migration packages (14), hardening, scheduled exports, queues (15).
 
 ## Hard rules for this folder
 

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Spec | [`SPEC.md`](./SPEC.md) v1.0 · 2026-11-28 |
+| Spec | [`SPEC.md`](./SPEC.md) v1.1 · 2026-11-28 |
 | Last updated | 2026-11-28 |
 | Current phase | Phase 0 |
 | Tasks done | 0 / 16 phases |
@@ -45,17 +45,17 @@ MVP = phases 0 to 7.
 | P0-01 | Natural key lookups (item, party, account, warehouse, category, unit, payment term, location) | helpers merged with tests | [ ] |
 | P0-02 | Extract prechecks to `*.rules.ts` where needed | existing tests green | [ ] |
 | P0-03 | Job meta in activity events | decision recorded | [ ] |
-| P0-04 | Owner answers Q1 to Q5 | logged below | [ ] |
+| P0-04 | Item `sku` and `barcode` (migration, contracts, service, form, tests) | merged, ACs green | [ ] |
 Later phases: break down at the start of each phase from IMPLEMENTATION-PLAN.md.
 
 ## Decision log
 | ID | Decision (default applied) | Status | Owner response · date |
 |---|---|---|---|
-| Q1 | No SKU or party code yet; match by name and external id | open | |
-| Q2 | Hand written CSV only until a dependency is approved | open | |
-| Q3 | No historical invoice or bill import | open | |
-| Q4 | R2, Queues, cron deferred to phase 15 | open | |
-| Q5 | Admin roles only get import and export | open | |
+| Q1 | Add `sku` and `barcode` to items (phase 0). No party codes. | decided | Owner, 2026-11-28 |
+| Q2 | CSV and XLSX both required; XLSX library approved (read-excel-file, write-excel-file, fflate; measure in phase 2) | decided | Owner, 2026-11-28 |
+| Q3 | No historical invoice or bill import | default | |
+| Q4 | R2, Queues, cron deferred to phase 15 (needs Cloudflare write token) | default | |
+| Q5 | Permissions are `import:<entity>` and `export:<entity>` per entity, granted to roles normally | decided | Owner, 2026-11-28 |
 
 ## Deviations
 None.

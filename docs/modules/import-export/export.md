@@ -8,7 +8,7 @@ Rules R26 to R30, R34, R38 in SPEC.md. Export is its own pipeline, not the rever
 |---|---|---|---|
 | CSV | simple tables, compatibility, import into other systems | 5 | R29 defaults. Options: delimiter (comma, semicolon, tab), BOM on or off, line ending, quote all or minimal. |
 | JSON | integrations, nested documents | 5 | UTF-8, array of objects (`application/json`), or NDJSON for jobs over 2,000 rows. Money as strings in minor units plus a `currency` field; quantities as decimal strings; dates ISO 8601. |
-| XLSX | business readers, multiple sheets | 10 | One sheet per entity or per header and lines. Real date and number cell types. Header row frozen. Max 1,048,576 rows per sheet; split at 1,000,000 and say so in the manifest. |
+| XLSX | business readers, multiple sheets | 5 (single sheet), 10 (multi-sheet) | One sheet per entity or per header and lines. Real date and number cell types. Header row frozen. Max 1,048,576 rows per sheet; split at 1,000,000 and say so in the manifest. |
 | ZIP | migration packages | 14 | Manifest plus one file per entity. |
 | PDF or print | not an export format here (reports own it) | none | |
 
@@ -24,8 +24,8 @@ Serialization rules shared by all formats (configurable, defaults in bold):
 
 | Step | Interaction | Backend |
 |---|---|---|
-| 1 Entity | Pick entity (only those with `read` and `export` permission). Also reachable as an "Export" button from each list screen that preselects the entity and the current filters. | `GET /data-exchange/entities` |
-| 2 Format | CSV, JSON, XLSX (when available), ZIP package. Short guidance per format. | none |
+| 1 Entity | Pick entity (only those where the user holds `export:<entity>` and `read:<entity>`). Also reachable as an "Export" button from each list screen that preselects the entity and the current filters. | `GET /data-exchange/entities` |
+| 2 Format | CSV, XLSX, JSON, ZIP package (phase 14). Short guidance per format. | none |
 | 3 Destination | Generic (our field names), or a profile: QuickBooks, Zoho, Odoo (versions listed, support level badge FULL, PARTIAL, BEST_EFFORT). Picking a profile pre-sets columns, names and value maps and shows limits and omitted data. | `GET /data-exchange/profiles` |
 | 4 Scope and filters | All authorized records, selected records (ids from the list), filter set (entity filters from the descriptor: date range, status, party, warehouse, location, active flag, category), saved filters. Shows live count. | `POST /exports/count` |
 | 5 Fields | Checkbox tree of fields and related fields (see section 4), drag to reorder, rename header, readable vs technical names toggle, include external ids, include internal ids (only if the user has `manage` on export). Default sets: Minimal, Standard, Everything allowed. Forbidden fields are not listed. | descriptor |
@@ -73,11 +73,11 @@ Never rename-only: a profile can change structure (flatten, split, join, convert
 - Job path: `export_jobs` row, runner writes the file chunk by chunk into `export_files`. One `advance` call produces one or more pages within the budget (default 2,000 rows per call), keeps `last_key` as the cursor, appends serialized bytes. The final call writes checksum and size. Memory per call stays under one page.
 - Lifecycle: QUEUED, GENERATING, READY, FAILED, CANCELLED, EXPIRED. Retry restarts from `last_key` (appends are idempotent by `(job, chunk_no)` unique).
 - Limits MVP: 100,000 rows, 50 MB per file, 2 active export jobs per org, file expiry 24 hours (configurable up to 7 days), concurrency per user 1.
-- Download: authenticated `GET /exports/{id}/download` that streams chunks, checks org and ownership (or manage), sets `Content-Disposition` with a sanitized file name `<entity>-<yyyymmdd-hhmm>.<ext>`, `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`. No public or unauthenticated link in the MVP. A short-lived signed token URL is allowed in phase 15 for R2.
+- Download: authenticated `GET /exports/{id}/download` that streams chunks, checks org and ownership (or holder of `export:<entity>`), sets `Content-Disposition` with a sanitized file name `<entity>-<yyyymmdd-hhmm>.<ext>`, `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`. No public or unauthenticated link in the MVP. A short-lived signed token URL is allowed in phase 15 for R2.
 - Cleanup: expired files deleted by the cleanup routine (security.md section 6).
 
 ## 7. Templates, history, scheduling
 
 - Export template = entity, profile and version, format and format options, field list with order and renamed headers, filters, relation layout, formatting options. Same table as import templates (`mapping_templates`, `kind = EXPORT`). Same visibility rules.
-- History: `export_jobs` rows list with who, entity, format, rows, size, status, expiry, template used. Users see their own, `manage` sees all. History keeps the metadata 90 days after file expiry. The audit event for download stores job id and user.
+- History: `export_jobs` rows list with who, entity, format, rows, size, status, expiry, template used. Users see their own; holders of `export:<entity>` see all org jobs of that entity. History keeps the metadata 90 days after file expiry. The audit event for download stores job id and user.
 - Scheduled recurring exports: useful for backups and BI feeds but they need a scheduler, a destination (email or storage) and stored credentials. They belong to phase 15 after queues and R2. Not in the MVP.
