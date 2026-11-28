@@ -23,6 +23,7 @@ import {
   useTransferAbilities,
 } from "./inventory-transfer-api"
 import { TransferStatusBadge } from "./status-badge"
+import { formatQuantity } from "@/lib/format-quantity"
 
 type Confirm = "dispatch" | "cancel" | "delete" | "returnRest" | "closeShort" | "reverseDispatch" | { receiptId: string }
 
@@ -57,7 +58,7 @@ export function TransferDetails({ orgId, transferId, onBack }: { orgId: string; 
   const eventLine = (e: (typeof transfer.events)[number]) =>
     e.lines.map((l) => {
       const found = allocations.find(({ a }) => a.id === l.allocationId)
-      return `${found?.line.itemName ?? ""}: ${l.baseQuantity}`
+      return `${found?.line.itemName ?? ""}: ${formatQuantity(l.baseQuantity)}`
     }).join(", ")
 
   const run = async (fn: () => Promise<unknown>) => {
@@ -160,8 +161,8 @@ export function TransferDetails({ orgId, transferId, onBack }: { orgId: string; 
                     <TableCell>{l.itemName}</TableCell>
                     <TableCell>{l.sourceLocationCode}</TableCell>
                     <TableCell>{l.destinationLocationCode}</TableCell>
-                    <TableCell className="tabular-nums">{l.requestedQty} {l.unitSymbol}</TableCell>
-                    <TableCell className="tabular-nums">{l.dispatchedBaseQty}</TableCell>
+                    <TableCell className="tabular-nums">{formatQuantity(l.requestedQty)} {l.unitSymbol}</TableCell>
+                    <TableCell className="tabular-nums">{formatQuantity(l.dispatchedBaseQty)}</TableCell>
                     <TableCell className="tabular-nums">{sum("receivedBaseQty")}</TableCell>
                     <TableCell className="tabular-nums">{sum("returnedBaseQty")}</TableCell>
                     <TableCell className="tabular-nums">{sum("lostBaseQty")}</TableCell>
@@ -220,7 +221,7 @@ export function TransferDetails({ orgId, transferId, onBack }: { orgId: string; 
             {allocations.map(({ line, a }) => (
               <div key={a.id} className="grid grid-cols-[1fr_auto_8rem] items-center gap-3 text-sm">
                 <span>{line.itemName}{a.batchNumber ? ` (${t("ui.details.batch")} ${a.batchNumber})` : ""}</span>
-                <span className="tabular-nums text-muted-foreground">{t("ui.details.pending")}: {a.pendingBaseQty}</span>
+                <span className="tabular-nums text-muted-foreground">{t("ui.details.pending")}: {formatQuantity(a.pendingBaseQty)}</span>
                 <Input
                   inputMode="decimal"
                   aria-label={t("ui.details.receiveNow")}

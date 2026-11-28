@@ -26,6 +26,7 @@ import {
   useSalesInvoice,
   useSalesInvoiceAbilities,
 } from "../sales-invoice-api"
+import { formatQuantity } from "@/lib/format-quantity"
 
 type Props = { orgId: string; invoiceId: string; onBack: () => void }
 
@@ -151,7 +152,7 @@ export function SalesInvoiceDetails({ orgId, invoiceId, onBack }: Props) {
                 <tr key={l.id} className="border-t">
                   <td className="px-3 py-2">{l.itemName ?? l.itemId}</td>
                   <td className="px-3 py-2">{l.salesDeliveryNumber ?? ""}</td>
-                  <td className="px-3 py-2">{l.quantity} {l.unitSymbol ?? ""}</td>
+                  <td className="px-3 py-2">{formatQuantity(l.quantity)} {l.unitSymbol ?? ""}</td>
                   <td className="px-3 py-2">{money(l.unitPrice)}</td>
                   <td className="px-3 py-2">{money(l.netAmount)}</td>
                   <td className="px-3 py-2">{money(l.taxAmount)}</td>
