@@ -106,7 +106,7 @@ export function PaymentTermsPage({ orgId, onBack }: Props) {
               aria-label={t("paymentTerms.days")}
             />
           ) : null}
-          <Button onClick={save} disabled={create.isPending || update.isPending}>
+          <Button loading={create.isPending} onClick={save} disabled={create.isPending || update.isPending}>
             {create.isPending || update.isPending ? t("paymentTerms.saving") : t("paymentTerms.save")}
           </Button>
           <Button variant="outline" onClick={() => setDraft(null)}>

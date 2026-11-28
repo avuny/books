@@ -210,7 +210,7 @@ export function PurchaseOrderDetails({ orgId, orderId, onBack, onEdit }: Props) 
           />
           <DialogFooter>
             <Button variant="outline" onClick={reset} disabled={busy}>{t("actions.dismiss")}</Button>
-            <Button onClick={submit} disabled={busy || (action === "close" && !reason.trim())}>
+            <Button loading={busy} onClick={submit} disabled={busy || (action === "close" && !reason.trim())}>
               {action === "close" ? t("actions.close") : t("actions.cancel")}
             </Button>
           </DialogFooter>
