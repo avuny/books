@@ -8,7 +8,7 @@ No migration or endpoint is created by this document. Follow the repo convention
 Purpose: one import run. Lifecycle R11.
 Columns: `id`, `org_id`, `entity` (text, descriptor key or `package`), `parent_job_id` (package child), `status` (enum), `mode` (enum), `error_policy` (enum), `created_by`, `source_system` (generic, quickbooks, zoho, odoo), `profile_key`, `profile_version`, `template_id`, `template_version`, `file_name` (sanitized), `file_size`, `file_sha256`, `parse_settings` jsonb (encoding, delimiter, header row, sheet), `mapping` jsonb (the MappingDefinition used), `mapping_version` int, `validated_mapping_version` int, `reference_maps` jsonb, `options` jsonb (updatable field set, blank handling, create-missing entities, dry run), `lock_key` text, `idempotency_key`, `total_rows`, `valid_rows`, `invalid_rows`, `created_count`, `updated_count`, `unchanged_count`, `skipped_count`, `failed_count`, `warning_count`, `last_advance_at`, `error_count`, `last_error_code`, `started_at`, `finished_at`, `expires_at`, `cancelled_by`, timestamps.
 Constraints and indexes: unique `(org_id, id)`; unique `(org_id, idempotency_key)` where not null; partial unique `(org_id, lock_key)` where `status = 'PROCESSING'` (R12); index `(org_id, created_by, created_at desc)`; index `(org_id, status)`; check `validated_mapping_version <= mapping_version`.
-Retention and security: 90 days after final state; owner or manage only; `mapping` has no secrets (R39).
+Retention and security: 90 days after final state; owner or holder of the entity key only; `mapping` has no secrets (R39).
 
 ### `import_rows`
 Purpose: staged rows, one per source row (or per source document after grouping, with `row_no` of its first row and `row_nos` int[] of all).
@@ -37,41 +37,43 @@ Validation results live in `import_rows.issues`. Compatibility profiles are code
 
 ## 2. API (Hono, OpenAPI, org scoped)
 
+Permission column: `I` = `import:<entity>` plus the entity write permission for the job entity; `E` = `export:<entity>` plus `read:<entity>`. Jobs are visible to the creator and to holders of the entity key (security.md section 1). Packages need the keys of every entity in them.
+
 All paths `/organizations/{orgId}/data-exchange/...`, `requireAuth`, `tags: ["data-exchange"]`, operationIds are unique camelCase. Responses use the standard `{ success, data }` envelope and `globalErrorResponses`. Handlers hold no logic. Offset pagination for lists.
 
 | operationId | Method and path | Permission | Request (contract) | Response |
 |---|---|---|---|---|
-| `listDataExchangeEntities` | GET `/entities` | any of import or export create | none | descriptors filtered by user permissions, with fields, limits, modes |
-| `listCompatibilityProfiles` | GET `/profiles?entity=` | read import or export | query | profiles with support level per entity |
-| `createImportJob` | POST `/imports` | `create:data-import` + entity create or update | `{ entity, fileName, fileSize, fileSha256, parseSettings, sourceSystem? }`, header `Idempotency-Key` | job |
-| `appendImportRows` | POST `/imports/{jobId}/rows` | `create:data-import` | `{ headers?: string[], rows: string[][], startRowNo }` (max 500 rows) | `{ received, total }`; moves job to ANALYZED when `done: true` |
-| `getImportJob` | GET `/imports/{jobId}` | read, owner or manage | none | job with counters, current step, stalled flag |
-| `listImportJobs` | GET `/imports` | read | `page,pageSize,status,entity` | page of jobs |
-| `getImportAnalysis` | GET `/imports/{jobId}/analysis` | read | none | headers, inferred types, sample rows, warnings |
-| `saveImportMapping` | PUT `/imports/{jobId}/mapping` | create | `MappingDefinition` | job (mapping_version+1, status MAPPED) |
-| `suggestImportMapping` | POST `/imports/{jobId}/mapping/suggest` | create | `{ profileKey?, templateId? }` | suggested definition with confidences |
-| `previewImportReferences` | POST `/imports/{jobId}/references/preview` | create | none | per reference field: matched, ambiguous (candidates), missing counts and examples |
-| `saveImportReferenceMaps` | PUT `/imports/{jobId}/references` | create | reference maps | job |
-| `saveImportOptions` | PUT `/imports/{jobId}/options` | create | `{ mode, errorPolicy, updatableFields, blankHandling, createMissing, dryRun }` | job |
-| `validateImportJob` | POST `/imports/{jobId}/validate` | create | none | job (VALIDATING), advance continues validation chunks |
-| `getImportPreview` | GET `/imports/{jobId}/preview` | read | none | counts, per action, warnings by code, samples, estimated effects |
-| `listImportRows` | GET `/imports/{jobId}/rows` | read | `page,pageSize,status,action,severity` | page of rows with issues |
-| `startImportJob` | POST `/imports/{jobId}/start` | `execute:data-import` | `{ confirm: true, confirmOpeningBalances?: true }` | job PROCESSING (409 if validation stale) |
-| `advanceImportJob` | POST `/imports/{jobId}/advance` | execute, owner | none | `{ processed, remaining, status }` |
-| `cancelImportJob` | POST `/imports/{jobId}/cancel` | cancel, owner or manage | none | job |
-| `resumeImportJob` | POST `/imports/{jobId}/resume` | execute | none | job |
-| `retryImportJob` | POST `/imports/{jobId}/retry` | execute | `{ scope: "failed" }` | job |
-| `getImportResults` | GET `/imports/{jobId}/results` | read | none | summary, created records, reconciliation |
-| `downloadImportReport` | GET `/imports/{jobId}/reports/{kind}` | read, owner or manage | kind rejected, results, warnings | file stream |
-| `countExport` | POST `/exports/count` | `create:data-export` + `read:<entity>` | `{ entity, scope }` | `{ count }` |
-| `previewExport` | POST `/exports/preview` | create | `ExportRequest` | first 20 rows and warnings |
-| `createExport` | POST `/exports` | create | `ExportRequest` (entity, format, profile, scope, fields, options) | sync: file stream (small), else export job |
-| `getExportJob` | GET `/exports/{jobId}` | read, owner or manage | none | job |
-| `listExportJobs` | GET `/exports` | read | page, filters | page |
-| `advanceExportJob` | POST `/exports/{jobId}/advance` | create, owner | none | `{ rows, status }` |
-| `cancelExportJob` | POST `/exports/{jobId}/cancel` | create | none | job |
-| `downloadExport` | GET `/exports/{jobId}/download` | `download:data-export` | none | file stream |
-| `listMappingTemplates` | GET `/templates` | `read:data-exchange-template` | `kind,entity,source` | page |
+| `listDataExchangeEntities` | GET `/entities` | any `import:*` or `export:*` key | none | descriptors filtered by user permissions, with fields, limits, modes |
+| `listCompatibilityProfiles` | GET `/profiles?entity=` | any `import:*` or `export:*` key | query | profiles with support level per entity |
+| `createImportJob` | POST `/imports` | `import:<entity>` + `create:<entity>` (and `update:<entity>` in UPSERT) | `{ entity, fileName, fileSize, fileSha256, parseSettings, sourceSystem? }`, header `Idempotency-Key` | job |
+| `appendImportRows` | POST `/imports/{jobId}/rows` | `import:<entity>` | `{ headers?: string[], rows: string[][], startRowNo }` (max 500 rows) | `{ received, total }`; moves job to ANALYZED when `done: true` |
+| `getImportJob` | GET `/imports/{jobId}` | I (owner or key holder) | none | job with counters, current step, stalled flag |
+| `listImportJobs` | GET `/imports` | I | `page,pageSize,status,entity` | page of jobs |
+| `getImportAnalysis` | GET `/imports/{jobId}/analysis` | I | none | headers, inferred types, sample rows, warnings |
+| `saveImportMapping` | PUT `/imports/{jobId}/mapping` | I | `MappingDefinition` | job (mapping_version+1, status MAPPED) |
+| `suggestImportMapping` | POST `/imports/{jobId}/mapping/suggest` | I | `{ profileKey?, templateId? }` | suggested definition with confidences |
+| `previewImportReferences` | POST `/imports/{jobId}/references/preview` | I | none | per reference field: matched, ambiguous (candidates), missing counts and examples |
+| `saveImportReferenceMaps` | PUT `/imports/{jobId}/references` | I | reference maps | job |
+| `saveImportOptions` | PUT `/imports/{jobId}/options` | I | `{ mode, errorPolicy, updatableFields, blankHandling, createMissing, dryRun }` | job |
+| `validateImportJob` | POST `/imports/{jobId}/validate` | I | none | job (VALIDATING), advance continues validation chunks |
+| `getImportPreview` | GET `/imports/{jobId}/preview` | I | none | counts, per action, warnings by code, samples, estimated effects |
+| `listImportRows` | GET `/imports/{jobId}/rows` | I | `page,pageSize,status,action,severity` | page of rows with issues |
+| `startImportJob` | POST `/imports/{jobId}/start` | `import:<entity>` + entity write permission | `{ confirm: true, confirmOpeningBalances?: true }` | job PROCESSING (409 if validation stale) |
+| `advanceImportJob` | POST `/imports/{jobId}/advance` | I (owner) | none | `{ processed, remaining, status }` |
+| `cancelImportJob` | POST `/imports/{jobId}/cancel` | I (owner or key holder) | none | job |
+| `resumeImportJob` | POST `/imports/{jobId}/resume` | I | none | job |
+| `retryImportJob` | POST `/imports/{jobId}/retry` | I | `{ scope: "failed" }` | job |
+| `getImportResults` | GET `/imports/{jobId}/results` | I | none | summary, created records, reconciliation |
+| `downloadImportReport` | GET `/imports/{jobId}/reports/{kind}` | I (owner or key holder) | kind rejected, results, warnings | file stream |
+| `countExport` | POST `/exports/count` | `export:<entity>` + `read:<entity>` | `{ entity, scope }` | `{ count }` |
+| `previewExport` | POST `/exports/preview` | E | `ExportRequest` | first 20 rows and warnings |
+| `createExport` | POST `/exports` | E | `ExportRequest` (entity, format, profile, scope, fields, options) | sync: file stream (small), else export job |
+| `getExportJob` | GET `/exports/{jobId}` | E (owner or key holder) | none | job |
+| `listExportJobs` | GET `/exports` | E | page, filters | page |
+| `advanceExportJob` | POST `/exports/{jobId}/advance` | E (owner) | none | `{ rows, status }` |
+| `cancelExportJob` | POST `/exports/{jobId}/cancel` | E | none | job |
+| `downloadExport` | GET `/exports/{jobId}/download` | `export:<entity>` + `read:<entity>` | none | file stream |
+| `listMappingTemplates` | GET `/templates` | `import:<entity>` or `export:<entity>` | `kind,entity,source` | page |
 | `createMappingTemplate` / `updateMappingTemplate` / `duplicateMappingTemplate` / `archiveMappingTemplate` / `exportMappingTemplate` / `importMappingTemplate` | standard verbs on `/templates` | create, update, delete | `MappingTemplateInput` | template |
 
 `ExportRequest`: `{ entity, format, profile?: {key, version}, scope: { mode: "all"|"ids"|"filter", ids?, filter? }, fields: {path, header?}[], options: { layout, dates, decimals, booleans, enums, nullStyle, csv }, templateId? }`.

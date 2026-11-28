@@ -4,20 +4,40 @@ Backend enforcement is mandatory (R34). UI hiding is only a convenience (`.agent
 
 ## 1. Permission model
 
-New modules in `packages/contracts/src/modules/registry.ts` (no migration; the seed syncs role permissions):
+Owner decision (2026-11-28): no new permission modules. Import and export use the repo's existing per-entity permission pattern (`action:resource`, see `.agents/rules/60-rbac.md`), granted to roles the normal way. The owner wrote it as `item:import`; the stored key in this repo is `import:item` (action first). Same thing.
 
-| Module key (resource) | Actions | Meaning |
+Add two actions to every importable or exportable module in `packages/contracts/src/modules/registry.ts` (no migration; the seed syncs the catalog):
+
+```ts
+import: { permission: true, event: "imported" },   // logged as <module>.imported
+export: { permission: true, event: "exported" },   // logged as <module>.exported
+```
+
+| Resource (registry module) | New keys | Covers |
 |---|---|---|
-| `data_import` | `read`, `create`, `execute`, `cancel`, `manage` | read = see own jobs; create = upload and map; execute = start and advance; cancel; manage = see and cancel all org jobs, see technical diagnostics |
-| `data_export` | `read`, `create`, `download`, `manage` | create = start an export; download = fetch files; manage = see all jobs, include internal ids |
-| `data_exchange_template` | `read`, `create`, `update`, `delete`, `manage` | `manage` edits org shared templates |
+| `item` | `import:item`, `export:item` | items, item opening stock (import also needs `create:inventory-adjustment` or the opening stock permission, see below) |
+| `item_category`, `unit`, `unit_collection` | `import:` / `export:` each | categories, units, unit collections |
+| `customer`, `vendor` | `import:customer`, `export:customer`, `import:vendor`, `export:vendor` | parties by role |
+| `payment_term` | `import:payment_term`, `export:payment_term` | payment terms |
+| `warehouse`, `warehouse_location` | `import:` / `export:` each | warehouses and locations |
+| `sales_order`, `purchase_order` | `import:` / `export:` each | draft documents (phase 8) |
+| `inventory_adjustment` | `import:` / `export:` | stock adjustment drafts (phase 9) |
+| `accounting` | `import:accounting`, `export:accounting` | accounts, opening balances, journal drafts |
+| other modules (invoices, bills, payments, stock movements) | `export:` only, added when the entity gets an export descriptor | export is read-only; no import |
 
-Product home: the catalog test (`modules/catalog.test.ts`) may require every registry module to belong to a product module. Check it in phase 1. Expected answer: add a product module `data_exchange` with no dependencies. Record the outcome in PROGRESS.md.
-Events for the activity log: `data_import.started|paused|cancelled|completed|failed`, `data_export.created|downloaded|failed`, `data_exchange_template.created|updated|deleted`. Never rename shipped events.
-Default grants: owner (implicit all), `admin`-type system roles get all; other system roles none (add per product decision). Add `labels.resources.*` and `labels.actions.*` in both locales.
+Rules:
+1. An import of entity E needs `import:E` and the entity's own write permission (`create:E`, plus `update:E` in UPSERT mode). The service checks the second one as the importing user on every row (R1, R15). Opening stock also needs the permission the stock service demands. Opening balances need `create:accounting`.
+2. An export of entity E needs `export:E` and `read:E`. Sensitive fields (cost, tax number) need the extra permission named in the descriptor (for example `read:inventory-costing`); otherwise they are omitted and listed in the manifest.
+3. There are no job-level permissions. Jobs are scoped through the entity keys: a user sees their own jobs; a user holding `import:E` (or `export:E`) also sees all org jobs for entity E; a package job is visible to users who hold the keys of every entity in it, plus its creator. Cancel and take over: the creator, or a holder of `import:E` / `export:E` for that entity.
+4. Mapping templates have no own permission. Using, creating and editing a template for entity E needs `import:E` (import templates) or `export:E` (export templates). PRIVATE templates are visible to their owner; ORG templates to every holder of that key; editing an ORG template needs the same key (owner or any holder, audit logged).
+5. Listing entities, profiles and history screens require at least one `import:*` or `export:*` key and returns only entities the user holds.
+6. The sidebar gets no new group. Phase 4 adds a "Data" entry (import and export history) shown when the user holds any `import:*` or `export:*` key, plus Import and Export buttons on each entity list screen shown by the entity key. Check `sidebar` and permission-catalog tests; the seed adds nothing else.
 
-Effective permission for any row is the intersection: `execute:data-import` AND the entity permission (`create:item`, `update:customer`, and so on, from the descriptor) checked by the module service itself. Export: `create:data-export` AND `read:<entity>` (and `read:inventory-costing` for cost data). Field level: descriptor `sensitive` fields need an explicit extra permission listed in the descriptor (for example `read:inventory-costing` for cost price and valuation, `read:customer` or `read:vendor` for tax numbers). Without it the field is omitted from the field list and from the file; the manifest lists omitted fields.
-Escalation guard: users who can edit org templates cannot create a template that references a field they cannot read or write.
+Defaults: owner has implicit full access. Existing roles do not gain the new keys automatically (the seed does not grant new actions); phase 1 ships a seed or migration step that grants `import:*` and `export:*` to the admin system role only if the seed has such defaults, otherwise the owner grants them in the roles screen. Check how the seed grants today and follow it.
+Events: `<module>.imported` and `<module>.exported` (one per job, with job id, counts, file name and hash; never row content), plus `<module>.import_cancelled` is not logged separately: cancellation is on the job. Never rename shipped events.
+Add `labels.actions.import` and `labels.actions.export` in both locales once (actions are shared across modules); resource labels already exist.
+
+Escalation guard: a template cannot reference a field the creator cannot read (export) or write (import).
 
 ## 2. Tenant isolation
 
@@ -42,12 +62,12 @@ Escalation guard: users who can edit org templates cannot create a template that
 
 ## 4. Download authorization
 
-- `GET /exports/{id}/download` and `GET /imports/{id}/reports/{kind}`: authenticated, org scoped, job owner or `manage`, status READY and not expired, one extra check of `download:data-export`. Response headers: `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, `Content-Disposition: attachment`.
+- `GET /exports/{id}/download` and `GET /imports/{id}/reports/{kind}`: authenticated, org scoped, job owner or holder of `export:<entity>` (or `import:<entity>` for import reports), status READY and not expired. Response headers: `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, `Content-Disposition: attachment`.
 - No public links. No tokens in URLs in the MVP. Each download writes an activity event with job id and user.
 
 ## 5. Job ownership, visibility and authorization over time
 
-- Owner = `created_by`. Visibility: owner and `manage`. Cancel: owner or `manage`.
+- Owner = `created_by`. Visibility and cancel: owner or holder of the entity key (section 1 rule 3).
 - Background authorization (R15): `advanceJob` loads the owner's membership and permissions at every chunk. If membership is inactive or the permission is gone, the job moves to PAUSED with `PERMISSION_REVOKED`. A user with `manage` may not resume as the owner; the owner (or a new owner via a "take over" action requiring `manage` and the entity permissions) resumes. Take over changes `created_by` for execution and writes an event.
 - Service calls run with the owner's id as actor so module audit events and `createdBy` fields show the real user.
 - An org that loses the module entitlement stops its jobs (PAUSED `FEATURE_DISABLED`) once feature gating exists.

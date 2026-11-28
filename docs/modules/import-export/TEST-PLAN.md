@@ -27,7 +27,7 @@ Rule: every phase adds tests before its gate; no phase gate passes on manual che
 | AC3 | int: run job twice with the same file and `lock_key` or new job in UPSERT: zero new records; external id unique constraint | 6 |
 | AC4 | int: fault injection between claim and finish (throw after service commit, before row DONE); retry yields exactly one record via external id/idempotency | 4 |
 | AC5 | int + e2e: ambiguous party name blocks the row; reference map resolves; job proceeds | 6, 8 |
-| AC6 | int: user with `create:data-import` and no `create:item` gets row failures `FORBIDDEN` | 7 |
+| AC6 | int: user with `import:item` and no `create:item` gets row failures `FORBIDDEN` | 7 |
 | AC7 | int: org A export never contains org B rows; field level permission omits cost fields | 5 |
 | AC8 | unit + int: neutralizer on CSV and XLSX output (`=`, `+`, `-`, `@`, tab, CR) | 5, 10 |
 | AC9 | int: export items CSV, re-import UPSERT, preview shows all UNCHANGED | 7 |
@@ -52,6 +52,8 @@ Rule: every phase adds tests before its gate; no phase gate passes on manual che
 | AC28 | int: remove permission mid-job, next advance sets PAUSED `PERMISSION_REVOKED` | 4 |
 | AC29 | perf: 50,000 row export, checksum equals independently computed hash | 15 (CSV first in 5 at 5,000) |
 | AC30 | CI docs check: PROGRESS.md and REGISTRY row updated in each phase PR (reviewer checklist) | all |
+
+Added with owner decisions (2026-11-28): permission matrix per entity key (`import:<entity>`, `export:<entity>`, with and without the entity write or read permission, phases 1, 4, 7); item SKU and barcode (uniqueness per org, case-insensitive SKU, leading zeros, match order and `IMPORT_MATCH_CONFLICT`, phases 0 and 7); XLSX read and write (phases 2 and 5).
 
 ## 3. Fixtures
 

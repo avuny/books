@@ -32,7 +32,7 @@ Shared interoperability: entity descriptors, field aliases, mapping templates, v
 | Web | `apps/web/src/features/data-exchange-module/` | `import/` wizard, `export/` wizard, `templates/`, `jobs/`, `lib/` (pure), `data-exchange-api.ts`; routes under `/organization/$orgId/data-exchange/...` |
 | Docs | this folder | keep PROGRESS.md and the registry row current |
 
-Follow `.agents/rules/*` for structure and names. The module also needs: registry entries in `modules/registry.ts` (permissions, sidebar, activity events), an i18n namespace `data_exchange`, and a row in `docs/features/REGISTRY.md`.
+Follow `.agents/rules/*` for structure and names. The module also needs: `import` and `export` actions on each importable module in `modules/registry.ts` (permissions and activity events; no new permission modules), a sidebar entry, an i18n namespace `data_exchange`, and a row in `docs/features/REGISTRY.md`.
 
 ## 3. The entity descriptor (the central abstraction)
 
@@ -95,16 +95,16 @@ Facts (ANALYSIS section 2): Workers CPU limit and "too many subrequests" have al
 | Format | Import | Export | Notes |
 |---|---|---|---|
 | CSV | yes, phase 2 | yes, phase 5 | Encoding UTF-8 default with detect for UTF-8 BOM, UTF-16, Windows-1256 and Windows-1252 (Arabic and Western Excel exports). Delimiter detect among comma, semicolon, tab, pipe; user can override. |
-| XLSX | phase 10 | phase 10 | Sheet selection, first sheet default. Dates arrive as serial numbers: convert with the workbook date system, not as text. |
+| XLSX | phase 2 | phase 5 (hardening and multi-sheet in phase 10) | Sheet selection, first sheet default. Dates arrive as serial numbers: convert with the workbook date system, not as text. |
 | XLS (legacy) | not supported, ask for XLSX or CSV | no | Zoho accepts XLS (verified), but legacy binary parsing is not worth a dependency. State it in the wizard. |
 | JSON | yes (array of objects, or the package manifest format), phase 8 | yes, phase 5 | Nested lines allowed for documents. |
 | TSV | yes (CSV with tab) | optional | Zoho accepts TSV (verified). |
 | IIF | phase 11, QuickBooks Desktop lists only | no | Verified: IIF exports lists but not transactions; tab delimited, multi line records (TRNS, SPL). |
 | ZIP | package import and export, phase 14 | yes | Manifest plus one file per entity. |
 
-## 7. Dependencies to approve (not installed by this spec)
+## 7. Dependencies
 
-Spike in phase 2, owner approves before install. Candidates, all unverified for Worker and bundle fit: a streaming CSV parser and writer, an XLSX reader and writer, a ZIP writer. Selection criteria: license compatible with a commercial closed product, no Node-only APIs that fail under `nodejs_compat`, bundle size, browser support (parsing runs in the browser first), maintained. If none fits, write the CSV parser and writer in `packages/utils` (the format is small); XLSX stays browser side.
+Approved by the owner on 2026-11-28: an XLSX library (CSV and XLSX are both required). Recommended packages, licenses and what still has to be measured are in IMPLEMENTATION-PLAN.md section "XLSX library": `read-excel-file` and `write-excel-file` (MIT) and `fflate` for ZIP (MIT). CSV: write a small reader and writer in the repo (RFC 4180 quoting, encodings, delimiters) unless the phase 2 ADR shows a maintained MIT or Apache-2.0 library that works in the browser and is small. Selection criteria: license compatible with a commercial closed product, no Node-only APIs that fail in the browser build, bundle size, maintained. Parsing runs in the browser first.
 
 ## 8. Concurrency and locking
 

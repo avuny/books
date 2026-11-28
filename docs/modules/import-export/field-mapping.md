@@ -70,7 +70,7 @@ Operations: create from the current job ("Save as template"), edit (creates a ne
 Versioning: a template has `version`; `import_jobs.template_id` and `template_version` are stored. Editing a shared template does not change running or finished jobs.
 System templates: shipped from profiles (read only, visibility `SYSTEM`, derived from code, not rows). Company templates: `ORG`. User templates: `PRIVATE`.
 Matching on upload: when the header fingerprint of the new file equals or is within 2 headers of a saved template's fingerprint, the wizard offers it with the differences listed.
-Permissions: view system and ORG templates and own PRIVATE ones with `read:data-exchange-template`; create and edit own with `create` and `update`; edit or delete ORG templates needs `manage:data-exchange-template` unless the user owns it; delete archives (soft) when jobs reference it.
+Permissions: templates have no permission of their own: using, creating and editing a template for entity E needs `import:E` (import) or `export:E` (export); PRIVATE ones are visible to the owner, ORG ones to all holders of the key; delete archives (soft) when jobs reference it.
 
 ## 5. Reference resolution engine (server)
 
