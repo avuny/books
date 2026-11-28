@@ -30,6 +30,8 @@ import {
 import { Skeleton } from "@workspace/ui/components/skeleton"
 
 import { InventoryAdjustmentStatusBadge } from "../components"
+import { StatusProgress } from "@workspace/ui/blocks/ui/status-progress"
+import { ADJUSTMENT_PROGRESS_STEPS, adjustmentProgress } from "../lib/status-progress"
 import type {
   InventoryAdjustmentDto,
   InventoryAdjustmentStatus,
@@ -265,6 +267,11 @@ export function InventoryAdjustmentDetailsView({
           </div>
         )}
       </div>
+
+      <StatusProgress
+        steps={ADJUSTMENT_PROGRESS_STEPS.map((key) => ({ key, label: copy.getStatusLabel(key) }))}
+        {...adjustmentProgress(adjustment.status)}
+      />
 
       {/* Metric / KPI Bar */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
