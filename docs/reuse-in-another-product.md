@@ -41,6 +41,19 @@ The admin panel is config-driven and holds no avuny-books code. A second product
 - The audit action names live in the books module registry (`entitlement.*`). A host maps them to its own log.
 - The resolver (`resolver.ts`) is already pure and has no database, clock or app imports.
 
+## Packaging plan (private registry, nothing published yet)
+
+Owner decision (2026-11-29): share through a private registry. This is the plan; no package is published until the owner says so.
+- **Scope and names**: all reusable packages under one scope (today `@avuny/*`). The books app packages that must stay private to this repo (`@avuny/db` books schema, app modules) are marked `"private": true` so they cannot be published by mistake.
+- **Versioning**: semver per package, driven by changesets (or equivalent) so a change to the port, the catalog shape or the reference schema is a visible version bump. A breaking change to a port is a major version.
+- **Build output**: each publishable package builds to `dist` (ESM plus `.d.ts`), exports only through `exports`, has no workspace-only imports (`workspace:*` is replaced by real version ranges at publish), and lists `files`, `license` and `repository`.
+- **Contracts first**: port types, schemas and error codes live in a small `contracts` package per area, so a host can type its adapters without pulling the implementation.
+- **Reference schema**: SQL migrations for the reference tables ship inside the package (`migrations/`) with their own numbering, so a host applies them in its own migration tool. A host that names its tenant table differently sets it through config.
+- **Compatibility check in CI**: a job packs each package and installs it into a tiny sample host (fake storage, fake audit sink, fake gateway) to prove it works without `apps/*`. This is the test of the boundary.
+- **Access**: read token for hosts, publish token only in CI, stored as a repository secret. No token in the repo.
+- **Release flow**: PR with a changeset, merge to dev, publish from `main` releases only (owner's call, same as app releases).
+- **Order**: boundary fixes first (storage port, audit sink, catalog argument in `@avuny/entitlements`), then `@avuny/billing` and adapters in S6, then the admin packages from A2. Publishing setup comes after the first package passes the sample-host check.
+
 ## Rules for new code in these phases
 
 - New billing and gateway code goes in packages, not in `apps/server` modules.
@@ -51,5 +64,5 @@ The admin panel is config-driven and holds no avuny-books code. A second product
 
 ## Not decided
 
-- Whether the reusable packages are published to a private registry or copied by git. Needs the owner.
+- Which private registry. Decided: a private registry, not copying by git (owner, 2026-11-29). The host is not chosen. GitHub Packages (npm) is the natural candidate because the repo is on GitHub; confirm before setup.
 - How the panel UI is shared: a package with a config object, or a template repo. Needs a decision before A2 UI work grows.
