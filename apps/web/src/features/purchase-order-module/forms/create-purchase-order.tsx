@@ -21,7 +21,7 @@ import {
   type PurchaseOrderFormLine,
   type PurchaseOrderFormValues,
 } from "../build-payload"
-import { bpsToPercent, currencyDigits, fromMinorUnits } from "../lib"
+import { bpsToPercent, currencyDigits, fromMinorUnits, isAutoPrice, pickUnitPrice, type ItemUnitPrices } from "../lib"
 import type { PurchaseOrderDto } from "../types"
 import {
   fetchItemUnits,
@@ -84,6 +84,10 @@ function orderToFormValues(order: PurchaseOrderDto): PurchaseOrderFormValues {
   }
 }
 
+function toPrices(d: { baseUnitId: string; costPrice: string | null; unitCostPrices: Record<string, string> }): ItemUnitPrices {
+  return { baseUnitId: d.baseUnitId, costPrice: d.costPrice, byUnit: d.unitCostPrices }
+}
+
 export function CreatePurchaseOrder({ orgId, order, onCreated, onCancel }: Props) {
   const { t } = useTranslation("purchase-order")
   const comboboxCopy = useAsyncComboboxCopy()
@@ -99,6 +103,7 @@ export function CreatePurchaseOrder({ orgId, order, onCreated, onCancel }: Props
 
   const [serverError, setServerError] = useState<string | null>(null)
   const [unitMap, setUnitMap] = useState<Record<string, { value: string; label: string }[]>>({})
+  const [priceMap, setPriceMap] = useState<Record<string, ItemUnitPrices>>({})
 
   const form = useForm<PurchaseOrderFormValues>({
     defaultValues: order ? orderToFormValues(order) : {
@@ -126,10 +131,28 @@ export function CreatePurchaseOrder({ orgId, order, onCreated, onCancel }: Props
   useEffect(() => {
     if (!order) return
     const ids = [...new Set(order.lines.map((l) => l.itemId))]
-    void Promise.all(ids.map((id) => fetchItemUnits(orgId, id).then((d) => [id, d.units] as const))).then(
-      (pairs) => setUnitMap(Object.fromEntries(pairs))
-    )
+    void Promise.all(ids.map((id) => fetchItemUnits(orgId, id).then((d) => [id, d] as const))).then((pairs) => {
+      setUnitMap(Object.fromEntries(pairs.map(([id, d]) => [id, d.units])))
+      setPriceMap(Object.fromEntries(pairs.map(([id, d]) => [id, toPrices(d)])))
+    })
   }, [order, orgId])
+
+  // When the unit of a line changes, follow the item's price for that unit
+  // (unless the user typed their own price).
+  useEffect(() => {
+    const sub = form.watch((values, { name }) => {
+      const m = /^lines\.(\d+)\.unitId$/.exec(name ?? "")
+      if (!m) return
+      const line = values.lines?.[Number(m[1])]
+      if (!line?.itemId || !line.unitId) return
+      const prices = priceMap[line.itemId]
+      const next = pickUnitPrice(prices, line.unitId)
+      if (next && isAutoPrice(prices, line.unitPrice)) {
+        form.setValue(`lines.${Number(m[1])}.unitPrice`, next)
+      }
+    })
+    return () => sub.unsubscribe()
+  }, [form, priceMap])
 
   // Fields that default from the server/org (today, first warehouse) are applied at submit if left blank.
   const submit = (confirm: boolean) =>
@@ -178,6 +201,7 @@ export function CreatePurchaseOrder({ orgId, order, onCreated, onCancel }: Props
     if (!itemId) return
     const details = await fetchItemUnits(orgId, itemId)
     setUnitMap((m) => ({ ...m, [itemId]: details.units }))
+    setPriceMap((m) => ({ ...m, [itemId]: toPrices(details) }))
     // Default the unit price from the item's cost price, unless the user already typed one.
     const typed = form.getValues(`lines.${index}.unitPrice`)
     if (details.costPrice && (!typed || Number(typed) === 0)) {
