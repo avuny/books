@@ -28,6 +28,7 @@ import {
 } from "../purchase-order-api"
 import { formatMinorAmount } from "../lib"
 import { buildReceiptPayload, openReceiptLines, type ReceiptLineInput } from "./build-receipt"
+import { formatQuantity } from "@/lib/format-quantity"
 
 type Props = { orgId: string; order: PurchaseOrderDto }
 
@@ -216,7 +217,7 @@ export function ReceiptsPanel({ orgId, order }: Props) {
                   <div className="flex items-center justify-between gap-3">
                     <span className="font-medium">{l.itemName ?? l.itemId}</span>
                     <span className="text-muted-foreground">
-                      {t("ui.inTransit")}: {l.inTransitBaseQty} · {t("ui.unshipped")}: {l.unshippedBaseQty}
+                      {t("ui.inTransit")}: {formatQuantity(l.inTransitBaseQty)} · {t("ui.unshipped")}: {formatQuantity(l.unshippedBaseQty)}
                     </span>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">

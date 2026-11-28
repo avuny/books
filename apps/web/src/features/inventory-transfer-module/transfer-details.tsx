@@ -24,6 +24,7 @@ import {
 } from "./inventory-transfer-api"
 import { TransferStatusBadge } from "./status-badge"
 import { ReceiveRow } from "./receive-row"
+import { formatQuantity } from "@/lib/format-quantity"
 
 type Confirm = "dispatch" | "cancel" | "delete" | "returnRest" | "closeShort" | "reverseDispatch" | { receiptId: string }
 
@@ -58,7 +59,7 @@ export function TransferDetails({ orgId, transferId, onBack }: { orgId: string; 
   const eventLine = (e: (typeof transfer.events)[number]) =>
     e.lines.map((l) => {
       const found = allocations.find(({ a }) => a.id === l.allocationId)
-      return `${found?.line.itemName ?? ""}: ${l.baseQuantity}`
+      return `${found?.line.itemName ?? ""}: ${formatQuantity(l.baseQuantity)}`
     }).join(", ")
 
   const run = async (fn: () => Promise<unknown>) => {
@@ -161,8 +162,8 @@ export function TransferDetails({ orgId, transferId, onBack }: { orgId: string; 
                     <TableCell>{l.itemName}</TableCell>
                     <TableCell>{l.sourceLocationCode}</TableCell>
                     <TableCell>{l.destinationLocationCode}</TableCell>
-                    <TableCell className="tabular-nums">{l.requestedQty} {l.unitSymbol}</TableCell>
-                    <TableCell className="tabular-nums">{l.dispatchedBaseQty}</TableCell>
+                    <TableCell className="tabular-nums">{formatQuantity(l.requestedQty)} {l.unitSymbol}</TableCell>
+                    <TableCell className="tabular-nums">{formatQuantity(l.dispatchedBaseQty)}</TableCell>
                     <TableCell className="tabular-nums">{sum("receivedBaseQty")}</TableCell>
                     <TableCell className="tabular-nums">{sum("returnedBaseQty")}</TableCell>
                     <TableCell className="tabular-nums">{sum("lostBaseQty")}</TableCell>
