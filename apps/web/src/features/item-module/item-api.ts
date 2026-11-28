@@ -25,15 +25,19 @@ import type { ItemDto, ItemListItemDto, ItemStatus } from "./types"
 const NO_ITEMS: ItemListItemDto[] = []
 
 export function normalizeItem(
-  data: Omit<ItemDto, "description" | "reorderPoint"> & {
+  data: Omit<ItemDto, "description" | "reorderPoint" | "sku" | "barcode"> & {
     description?: string | null
     reorderPoint?: string | null
+    sku?: string | null
+    barcode?: string | null
   }
 ): ItemDto {
   return {
     ...data,
     description: data.description ?? null,
     reorderPoint: data.reorderPoint ?? null,
+    sku: data.sku ?? null,
+    barcode: data.barcode ?? null,
   }
 }
 

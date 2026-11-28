@@ -22,6 +22,8 @@ const item: ItemDto = {
   orgId: uuid(8),
   name: "Royal Cement",
   description: null,
+  sku: null,
+  barcode: null,
   categoryId: uuid(1),
   categoryName: "Cement",
   baseUnit: {
@@ -258,6 +260,57 @@ describe("form values -> API input", () => {
       baseUnitId: uuid(2),
       reorderPoint: "20",
       description: "",
+    })
+  })
+
+  it("sku and barcode: blank is sent as null, padded text is trimmed and leading zeros stay", () => {
+    const blank = toCreateItemInput(
+      CreateItemFormSchema.parse({ ...filled, baseUnitId: uuid(2) })
+    )
+    expect(blank).toMatchObject({ sku: null, barcode: null })
+
+    const given = toCreateItemInput(
+      CreateItemFormSchema.parse({
+        ...filled,
+        baseUnitId: uuid(2),
+        sku: " CEM-50 ",
+        barcode: " 0012345 ",
+      })
+    )
+    expect(given).toMatchObject({ sku: "CEM-50", barcode: "0012345" })
+  })
+
+  it("sku and barcode: refuse values over the contract limits", () => {
+    expect(
+      CreateItemFormSchema.safeParse({
+        ...filled,
+        baseUnitId: uuid(2),
+        sku: "x".repeat(101),
+      }).success
+    ).toBe(false)
+    expect(
+      CreateItemFormSchema.safeParse({
+        ...filled,
+        baseUnitId: uuid(2),
+        barcode: "1".repeat(65),
+      }).success
+    ).toBe(false)
+  })
+
+  it("update: pre-fills sku and barcode and clearing them sends null", () => {
+    const withCodes = { ...item, sku: "CEM-50", barcode: "0012345" }
+    expect(getUpdateItemDefaults(withCodes)).toMatchObject({
+      sku: "CEM-50",
+      barcode: "0012345",
+    })
+    const cleared = UpdateItemFormSchema.parse({
+      ...getUpdateItemDefaults(withCodes),
+      sku: "",
+      barcode: "",
+    })
+    expect(toUpdateItemInput(cleared, withCodes)).toMatchObject({
+      sku: null,
+      barcode: null,
     })
   })
 
