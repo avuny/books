@@ -1,0 +1,28 @@
+import { db } from "../../db.js"
+import { permissionChecker } from "../role/index.js"
+import { createDataExchangeRepository } from "./data-exchange.repository.js"
+import { createDataExchangeService, type DataExchangeService } from "./data-exchange.service.js"
+import type { DataExchangeRepository } from "./data-exchange.types.js"
+
+let _repo: DataExchangeRepository | undefined
+let _service: DataExchangeService | undefined
+
+export function getDataExchangeRepository(): DataExchangeRepository {
+  return (_repo ??= createDataExchangeRepository({ db }))
+}
+
+export function getDataExchangeService(): DataExchangeService {
+  return (_service ??= createDataExchangeService({
+    repository: getDataExchangeRepository(),
+    permissions: permissionChecker,
+    // The descriptor registry stays empty until phase 4 adds the first entities.
+    entities: [],
+  }))
+}
+
+/** Lazy singleton: safe to import at module load before the db is configured. */
+export const dataExchangeService = new Proxy({} as DataExchangeService, {
+  get(_target, prop) {
+    return (getDataExchangeService() as any)[prop]
+  },
+})

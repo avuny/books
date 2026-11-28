@@ -1,0 +1,75 @@
+import type {
+  ActivityLogAction,
+  DataExchangeErrorCode,
+  ImportJobStatus,
+  ListImportJobsQuery,
+  PermissionKey,
+  RoleErrorCode,
+} from "@avuny/contracts"
+import type { ImportJob, ImportRow, NewImportJob, NewImportRow, Tx } from "@avuny/db"
+
+export type Code = DataExchangeErrorCode | RoleErrorCode
+
+/** Who may see which jobs: their own, plus every job of an entity whose key they hold. */
+export interface JobVisibility {
+  actorId: string
+  entities: readonly string[]
+}
+
+export type TransitionResult =
+  | { ok: true; job: ImportJob }
+  | { ok: false; reason: "not_found" | "invalid_state" | "locked" }
+
+export interface DataExchangeRepository {
+  insertJob(values: NewImportJob, tx?: Tx): Promise<ImportJob>
+  /** Always filtered by organization: a job of another organization is not found. */
+  findJob(orgId: string, jobId: string, tx?: Tx): Promise<ImportJob | null>
+  listJobs(
+    orgId: string,
+    visibility: JobVisibility,
+    query: Pick<ListImportJobsQuery, "page" | "pageSize" | "status" | "entity">,
+    tx?: Tx
+  ): Promise<{ rows: ImportJob[]; total: number }>
+  countOpenJobs(orgId: string, tx?: Tx): Promise<number>
+  /**
+   * Compare-and-set on status: moves the job only while its status is one of `from`.
+   * Entering PROCESSING while another job holds the lock key reports `locked` (R12).
+   */
+  transition(
+    orgId: string,
+    jobId: string,
+    from: readonly ImportJobStatus[],
+    to: ImportJobStatus,
+    patch?: Partial<NewImportJob>,
+    tx?: Tx
+  ): Promise<TransitionResult>
+  insertRows(rows: NewImportRow[], tx?: Tx): Promise<number>
+  /**
+   * Claims up to `limit` rows (PENDING, RETRY, or CLAIMED with an expired lease) in row order
+   * with FOR UPDATE SKIP LOCKED, so two workers split the work and never repeat it.
+   */
+  claimRows(
+    orgId: string,
+    jobId: string,
+    limit: number,
+    leaseSeconds: number,
+    tx?: Tx
+  ): Promise<ImportRow[]>
+  remainingRows(orgId: string, jobId: string, tx?: Tx): Promise<number>
+}
+
+export interface DataExchangeServiceDeps {
+  repository: DataExchangeRepository
+  permissions: {
+    check(
+      actor: { userId: string },
+      action: PermissionKey,
+      scope: { resourceId: string; orgId: string }
+    ): Promise<boolean>
+  }
+  /** Entities that have a descriptor. Empty until phase 4. */
+  entities: readonly { key: string; label: { en: string; ar: string } }[]
+  now?: () => Date
+}
+
+export type { ActivityLogAction }
