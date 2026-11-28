@@ -70,24 +70,46 @@ describe("recomputeEntitlements (real database)", () => {
     })
     expect(result.changed).toBe(true)
     expect(result.snapshot.version).toBe(2)
-    expect(result.snapshot.modules.sales.state).toBe("enabled")
+    // Pro entitles sales, but the module stays off until the owner switches it on (defaultOn false).
+    expect(result.snapshot.modules.sales.entitled).toBe(true)
+    expect(result.snapshot.modules.sales.state).not.toBe("enabled")
     const recomputed = await logs("entitlement.recomputed")
     expect(recomputed.length).toBeGreaterThanOrEqual(2)
+    const last = recomputed.find(
+      (l) => (l.metadata as { toVersion: number }).toVersion === 2
+    )
+    expect(last?.metadata).toMatchObject({
+      cause: "test_plan_change",
+      reason: "upgrade",
+      planCode: "pro",
+      fromVersion: 1,
+    })
+  })
+
+  it("applies owner switches and audits each module change", async () => {
+    const [row] = await db
+      .insert(organizationModules)
+      .values({ orgId, moduleKey: "module.sales", enabled: true })
+      .returning()
+    const on = await recomputeEntitlements(db, orgId, {
+      cause: "test_switch_on",
+    })
+    expect(on.snapshot.version).toBe(3)
+    expect(on.snapshot.modules.sales.state).toBe("enabled")
     const enabled = await logs("entitlement.module_enabled")
     expect(
       enabled.map((l) => (l.metadata as { module: string }).module)
     ).toContain("sales")
-  })
 
-  it("applies an owner switch and audits the module change", async () => {
     await db
-      .insert(organizationModules)
-      .values({ orgId, moduleKey: "module.sales", enabled: false })
-    const result = await recomputeEntitlements(db, orgId, {
-      cause: "test_switch",
+      .update(organizationModules)
+      .set({ enabled: false })
+      .where(eq(organizationModules.id, row!.id))
+    const off = await recomputeEntitlements(db, orgId, {
+      cause: "test_switch_off",
     })
-    expect(result.snapshot.version).toBe(3)
-    expect(result.snapshot.modules.sales.state).not.toBe("enabled")
+    expect(off.snapshot.version).toBe(4)
+    expect(off.snapshot.modules.sales.state).not.toBe("enabled")
     const disabled = await logs("entitlement.module_disabled")
     expect(
       disabled.map((l) => (l.metadata as { module: string }).module)
