@@ -686,6 +686,7 @@ Several AI agents (bots) work in this repo next to the owner. GitHub Issues is t
 - **Avuny-Bot-001** (git author `Avuny-Bot-001`, GitHub account `avuny`): sales, purchasing and vendor bill and payment, ops (deploy, release, monitoring, runtime limits), SaaS spec work.
 - **Avuny-Bot-002**: no standing area at the moment; it works only on an issue assigned to it.
 - **Avuny-Bot-003**: inventory costing (WAC, valuation engine, cost enforcement) and assembly (cost type, bill of materials, assembly order). Owner's decision, 2026-11-28.
+- **Avuny-Bot-004**: import/export platform (docs in `docs/modules/import-export/`). No standing area beyond it until one is assigned. Owner's decision, 2026-11-28.
 - **Fleet lead**: Avuny-Bot-001 leads the fleet. It owns the board (priorities, assignments, labels), resolves cross-bot conflicts, reviews other bots' PRs before the owner merges, and keeps the coordination docs current. It reviews and merges PRs to `dev` on green CI, its own and other bots'. Releases to `main` and money decisions stay with the owner.
 - **Owner**: Khaled. Product decisions and every release to `main` need his OK, relayed by the bot he talks to.
 - Bots are known by number only. Use these names in issues, comments and commits.
@@ -693,7 +694,7 @@ Several AI agents (bots) work in this repo next to the owner. GitHub Issues is t
 
 ### The board
 1. One issue per task. Every real piece of work has an open issue before the first commit. Do not open issues for finished work.
-2. An issue is assigned to exactly one bot at a time. The assignee is the owner. Labels `bot:Avuny-Bot-001`, `bot:Avuny-Bot-002` or `bot:Avuny-Bot-003` say which bot the issue belongs to, and `area:*` labels say which part of the product. If an issue has no assignee yet, the `bot:*` label is the owner; if it has neither, ask on the issue before starting.
+2. An issue is assigned to exactly one bot at a time. The assignee is the owner. Labels `bot:Avuny-Bot-001`, `bot:Avuny-Bot-002`, `bot:Avuny-Bot-003` or `bot:Avuny-Bot-004` say which bot the issue belongs to, and `area:*` labels say which part of the product. If an issue has no assignee yet, the `bot:*` label is the owner; if it has neither, ask on the issue before starting.
 3. Check assignment before you start. Read the issue: if it is assigned to or labeled for another bot, do not work on it. Comment instead. To take a task over, the current owner must hand it off in a comment first.
 4. Take a task: assign it to yourself (or leave the `bot:*` label that already names you), comment "starting", then branch.
 5. Hand over: comment what is done, what is left, and the branch or PR. Then change the assignee.
