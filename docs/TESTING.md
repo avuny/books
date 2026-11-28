@@ -29,7 +29,8 @@ No env file is needed: `apps/server/.env.test.example` carries test-only values 
 
 ## Things to know
 
-- **`db.transaction` is a pass-through on Neon HTTP.** `createDbClient` runs the callback on the same client with no BEGIN/COMMIT, so a failure in the middle of a "transaction" leaves the earlier writes in place, in production and in these tests. Rules that rely on rollback (module AGENTS.md §5.2) need an interactive-transaction driver (Neon WebSocket pool) or `db.batch` before a test can assert them.
+- **Real transactions in tests (opt in).** Set `LOCAL_NEON_WS_PORT=5433` (the `wsproxy` service in the compose file) and `db.transaction` runs on a WebSocket connection with BEGIN, COMMIT, ROLLBACK and row locks, like production. CI sets it for the API integration job. Tests that assert rollback or locking skip themselves when it is unset.
+- **`db.transaction` is a pass-through on Neon HTTP when that variable is unset.** `createDbClient` runs the callback on the same client with no BEGIN/COMMIT, so a failure in the middle of a "transaction" leaves the earlier writes in place, in production and in these tests. Rules that rely on rollback (module AGENTS.md §5.2) need an interactive-transaction driver (Neon WebSocket pool) or `db.batch` before a test can assert them.
 - **Use the production driver.** Other Postgres drivers expose constraint errors under different property names, so repositories that detect unique violations (`organization.repository.ts` reads `err.constraint`) report a 500 instead of a 409.
 - Tests that need real data from a seeded database belong in the integration project, not in unit tests (`geo.routes.test.ts` calls the database through its routes today).
 

@@ -61,7 +61,11 @@ jobs:
 
       # The server imports the built workspace packages (contracts, db, utils, ...).
       - run: pnpm --filter "@avuny/books-server^..." build
-      - run: pnpm --filter @avuny/books-server test:int
+      - name: API integration tests
+        run: pnpm --filter @avuny/books-server test:int
+        env:
+          # Real BEGIN/COMMIT/ROLLBACK and row locks through the wsproxy service (see docs/TESTING.md).
+          LOCAL_NEON_WS_PORT: "5433"
 
       - name: Database logs
         if: failure()

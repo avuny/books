@@ -23,11 +23,10 @@ import {
  * Everything else goes through the real stock movement service, so the pool row lock, the entries,
  * the balances and the rollback are the production code paths.
  */
-// The local test database is reached over the Neon HTTP proxy, where db.transaction is a pass-through
-// (no BEGIN/COMMIT, no row locks; see docs/TESTING.md). The two tests below rely on a real transaction
-// (row lock serialization, rollback of a failed posting), so they cannot hold here. They run once the
-// harness has a WebSocket transaction driver; set WAC_REAL_TX=1 to run them.
-const realTx = process.env.WAC_REAL_TX === "1"
+// These two tests need a real transaction (row lock serialization, rollback of a failed posting). The
+// Neon HTTP proxy alone has no sessions, so they run only when LOCAL_NEON_WS_PORT points at the wsproxy
+// service (CI sets it; see docs/TESTING.md).
+const realTx = Boolean(process.env.LOCAL_NEON_WS_PORT)
 // Each test registers a user and an org through the API first. On the CI runner that alone takes 10 to 20 seconds,
 // so the default 30 second limit is too tight for tests that then post several movements.
 describe("weighted average costing (integration)", { timeout: 120_000 }, () => {

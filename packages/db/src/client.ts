@@ -28,6 +28,18 @@ export type Tx = PgTransaction<any, typeof schema, any>
 export const LOCAL_NEON_PROXY_HOST = "db.localtest.me"
 const LOCAL_NEON_PROXY_PORT = 4444
 
+/**
+ * Optional: port of a local WebSocket proxy (wsproxy, see apps/server/docker-compose.test.yml). When
+ * `LOCAL_NEON_WS_PORT` is set, `db.transaction` runs on a real connection (BEGIN, COMMIT, ROLLBACK, row
+ * locks) against the local test database, the same runner production uses. Unset keeps the old
+ * pass-through behaviour.
+ */
+const localWsPort = (): number | undefined => {
+  const raw = typeof process !== "undefined" ? process.env?.LOCAL_NEON_WS_PORT : undefined
+  const port = raw ? Number(raw) : NaN
+  return Number.isInteger(port) && port > 0 ? port : undefined
+}
+
 const isLocalNeonProxy = (connectionString: string): boolean => {
   try {
     return new URL(connectionString).hostname === LOCAL_NEON_PROXY_HOST
@@ -44,6 +56,8 @@ const configureLocalNeonProxy = () => {
   neonConfig.useSecureWebSocket = false
   neonConfig.pipelineTLS = false
   neonConfig.pipelineConnect = false
+  const wsPort = localWsPort()
+  if (wsPort) neonConfig.wsProxy = (host) => `${host}:${wsPort}/v1`
 }
 
 /** Minimal shape of the pool used for transactions, so tests can inject a fake. */
@@ -91,8 +105,9 @@ export const createDbClient = (connectionString: string): Database => {
   // Production: run db.transaction on a real WebSocket connection so a failure
   // rolls everything back. The local test proxy speaks HTTP only, so there the
   // callback runs on the same client with no BEGIN/COMMIT (see docs/TESTING.md).
+  const realLocalTx = local && localWsPort() !== undefined
   db.transaction = (
-    local
+    local && !realLocalTx
       ? async <T>(run: (tx: Database) => Promise<T>): Promise<T> => run(db)
       : createPoolTransactionRunner(
           () => new Pool({ connectionString }) as unknown as TransactionPool
