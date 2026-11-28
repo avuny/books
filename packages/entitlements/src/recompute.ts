@@ -65,6 +65,16 @@ const toStored = (s: EntitlementSnapshot): Stored => ({
   accessState: s.accessState,
 })
 
+/** Key-order independent JSON: jsonb returns object keys in its own order. */
+const canonical = (v: unknown): string =>
+  JSON.stringify(v, (_k, val) =>
+    val && typeof val === "object" && !Array.isArray(val)
+      ? Object.fromEntries(
+          Object.entries(val).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+        )
+      : val
+  )
+
 export async function recomputeEntitlements(
   tx: DB | Tx,
   orgId: string,
@@ -171,7 +181,7 @@ export async function recomputeEntitlements(
   if (
     prev &&
     previous &&
-    JSON.stringify(toStored(snapshot)) === JSON.stringify(previous)
+    canonical(toStored(snapshot)) === canonical(previous)
   ) {
     return {
       snapshot: { ...snapshot, version: prev.version },
