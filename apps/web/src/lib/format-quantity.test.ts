@@ -14,6 +14,12 @@ describe("formatQuantity", () => {
     expect(formatQuantity(null)).toBe("0")
     expect(formatQuantity(undefined)).toBe("0")
   })
+  it("handles negatives, large numbers and integer zeros", () => {
+    expect(formatQuantity("-2.500000")).toBe("-2.5")
+    expect(formatQuantity("1000000.000000")).toBe("1000000")
+    expect(formatQuantity("100")).toBe("100")
+    expect(formatQuantity("10.00")).toBe("10")
+  })
   it("leaves non-decimal text alone", () => {
     expect(formatQuantity("n/a")).toBe("n/a")
   })
