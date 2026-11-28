@@ -23,6 +23,7 @@ import {
   useTransferAbilities,
 } from "./inventory-transfer-api"
 import { TransferStatusBadge } from "./status-badge"
+import { ReceiveRow } from "./receive-row"
 import { formatQuantity } from "@/lib/format-quantity"
 
 type Confirm = "dispatch" | "cancel" | "delete" | "returnRest" | "closeShort" | "reverseDispatch" | { receiptId: string }
@@ -219,16 +220,19 @@ export function TransferDetails({ orgId, transferId, onBack }: { orgId: string; 
           </DialogHeader>
           <div className="space-y-3">
             {allocations.map(({ line, a }) => (
-              <div key={a.id} className="grid grid-cols-[1fr_auto_8rem] items-center gap-3 text-sm">
-                <span>{line.itemName}{a.batchNumber ? ` (${t("ui.details.batch")} ${a.batchNumber})` : ""}</span>
-                <span className="tabular-nums text-muted-foreground">{t("ui.details.pending")}: {formatQuantity(a.pendingBaseQty)}</span>
-                <Input
-                  inputMode="decimal"
-                  aria-label={t("ui.details.receiveNow")}
-                  value={qty[a.id] ?? ""}
-                  onChange={(e) => setQty((q) => ({ ...q, [a.id]: e.target.value }))}
-                />
-              </div>
+              <ReceiveRow
+                key={a.id}
+                orgId={orgId}
+                itemId={line.itemId}
+                defaultUnitId={line.unitId}
+                label={`${line.itemName ?? ""}${a.batchNumber ? ` (${t("ui.details.batch")} ${a.batchNumber})` : ""}`}
+                pendingLabel={t("ui.details.pending")}
+                qtyLabel={t("ui.details.receiveNow")}
+                pendingBaseQty={a.pendingBaseQty}
+                baseQty={qty[a.id] ?? ""}
+                baseSymbol={line.baseUnitSymbol ?? ""}
+                onBaseQtyChange={(v) => setQty((q) => ({ ...q, [a.id]: v }))}
+              />
             ))}
             <div className="space-y-1.5">
               <Label>{t("ui.details.note")}</Label>
