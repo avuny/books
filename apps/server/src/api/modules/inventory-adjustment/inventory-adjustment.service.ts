@@ -674,7 +674,12 @@ export function createInventoryAdjustmentService(deps: InventoryAdjustmentServic
             tx
           )
           // A failed journal aborts the confirm: no movement without its journal (AC12).
-          if (!acctResult.success) throw new AbortConfirm(Err.INVENTORY_ADJUSTMENT_JOURNAL_FAILED)
+          if (!acctResult.success) {
+            throw new AbortConfirm(
+              Err.INVENTORY_ADJUSTMENT_JOURNAL_FAILED,
+              `The accounting entry could not be posted (${String(acctResult.error)}), so the adjustment was not confirmed`
+            )
+          }
           journalEntryId = acctResult.data.id
         }
 
