@@ -1,4 +1,4 @@
-import { and, eq, inArray } from "drizzle-orm"
+import { and, eq, inArray, sql } from "drizzle-orm"
 import {
   SUBSCRIPTION_LIVE_STATUSES,
   type AccessState,
@@ -30,8 +30,11 @@ import { resolveEntitlements, type ResolverAddon } from "./resolver.js"
  * `entitlement.module_enabled` / `entitlement.module_disabled` per module whose state flipped.
  */
 
-/** Plan an organization falls back to when it has no live subscription (R8). */
-export const FALLBACK_PLAN_CODE = "free"
+/**
+ * The plan an organization uses when it has no live subscription (R8) is data: the plan whose
+ * `metadata.defaultForNewOrgs` is true (set by the admin app, starter seed flags Free). No code
+ * names a plan. With none flagged the organization resolves with core only.
+ */
 
 export interface RecomputeOptions {
   now?: Date
@@ -107,7 +110,8 @@ export async function recomputeEntitlements(
     : await tx
         .select({ id: plans.id, code: plans.code })
         .from(plans)
-        .where(eq(plans.code, FALLBACK_PLAN_CODE))
+        .where(sql`${plans.metadata}->>'defaultForNewOrgs' = 'true'`)
+        .limit(1)
 
   const planRows = plan
     ? await tx

@@ -57,15 +57,32 @@ describe("syncSystemPlans (real database)", () => {
     expect(after.rows.find((r) => r.key === "module.sales")?.value).toBe(true)
   })
 
-  it("re-adds a missing module to legacy only", async () => {
+  it("does not touch legacy either: admins own every plan after the first insert", async () => {
     const { rows } = await modulesOf("legacy")
     const row = rows.find((r) => r.key === "module.assembly")!
     await db.delete(planEntitlements).where(eq(planEntitlements.id, row.id))
     const summary = await syncSystemPlans(db)
-    expect(summary.entitlementsInserted).toBe(1)
+    expect(summary).toEqual({ plansCreated: 0, entitlementsInserted: 0 })
     expect(
       (await modulesOf("legacy")).rows.find((r) => r.key === "module.assembly")
-        ?.value
-    ).toBe(true)
+    ).toBeUndefined()
+    // restore for other tests in this file's database
+    const { plan } = await modulesOf("legacy")
+    await db
+      .insert(planEntitlements)
+      .values({
+        planId: plan!.id,
+        key: "module.assembly",
+        kind: "module",
+        value: true,
+      })
+  })
+
+  it("flags exactly one starter default plan for new organizations", async () => {
+    const all = await db.select().from(plans)
+    const flagged = all.filter(
+      (p) => (p.metadata as { defaultForNewOrgs?: boolean }).defaultForNewOrgs
+    )
+    expect(flagged.map((p) => p.code)).toEqual(["free"])
   })
 })
