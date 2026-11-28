@@ -278,8 +278,15 @@
     {
       "idx": 39,
       "version": "7",
-      "when": 1795899867475,
-      "tag": "0039_items_sku_barcode",
+      "when": 1795898729661,
+      "tag": "0039_legacy_plan_and_subscriptions",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1795900611279,
+      "tag": "0040_items_sku_barcode",
       "breakpoints": true
     }
   ]
