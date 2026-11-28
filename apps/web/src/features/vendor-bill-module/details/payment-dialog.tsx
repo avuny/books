@@ -127,7 +127,7 @@ export function BillPaymentDialog({ orgId, bill, mode, canPay, onClose }: Props)
           <Button variant="outline" onClick={onClose}>
             {t("ui.cancel")}
           </Button>
-          <Button onClick={submit} disabled={busy}>
+          <Button loading={busy} onClick={submit} disabled={busy}>
             {busy ? t("ui.posting") : t(`ui.${key}.confirm`)}
           </Button>
         </DialogFooter>

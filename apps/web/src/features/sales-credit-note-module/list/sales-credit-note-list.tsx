@@ -87,12 +87,12 @@ export function SalesCreditNoteList({ orgId }: Props) {
                   <td className="px-3 py-2">{t(`labels.status.${p.status}`)}</td>
                   <td className="flex gap-2 px-3 py-2">
                     {p.status === "DRAFT" && abilities.canPostNote ? (
-                      <Button size="sm" variant="outline" disabled={postMutation.isPending} onClick={() => run(() => postMutation.mutateAsync({ orgId, id: p.id }))}>
+                      <Button loading={postMutation.isPending} size="sm" variant="outline" disabled={postMutation.isPending} onClick={() => run(() => postMutation.mutateAsync({ orgId, id: p.id }))}>
                         {t("ui.post")}
                       </Button>
                     ) : null}
                     {p.status === "DRAFT" && abilities.canDeleteNote ? (
-                      <Button size="sm" variant="outline" disabled={deleteMutation.isPending} onClick={() => run(() => deleteMutation.mutateAsync({ orgId, id: p.id }))}>
+                      <Button loading={deleteMutation.isPending} size="sm" variant="outline" disabled={deleteMutation.isPending} onClick={() => run(() => deleteMutation.mutateAsync({ orgId, id: p.id }))}>
                         {t("ui.delete")}
                       </Button>
                     ) : null}
@@ -117,7 +117,7 @@ export function SalesCreditNoteList({ orgId }: Props) {
           <Textarea value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t("ui.reason")} aria-label={t("ui.reason")} />
           <DialogFooter>
             <Button variant="outline" onClick={() => setReversing(null)}>{t("ui.cancel")}</Button>
-            <Button onClick={reverse} disabled={reverseMutation.isPending || !reason.trim()}>{t("ui.reverse")}</Button>
+            <Button loading={reverseMutation.isPending} onClick={reverse} disabled={reverseMutation.isPending || !reason.trim()}>{t("ui.reverse")}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

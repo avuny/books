@@ -16,7 +16,7 @@ import {
 } from "@workspace/ui/components/table"
 
 import { useGetItemStock, useListStockBalances } from "@/api"
-import { formatQuantity } from "../lib/format-quantity"
+import { formatQuantity } from "@/lib/format-quantity"
 import {
   WarehouseLocationFilter,
   type WarehouseLocationFilterValue,
