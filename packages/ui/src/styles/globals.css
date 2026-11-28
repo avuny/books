@@ -68,8 +68,8 @@
    Slate (neutral)   → l: 0.420   c: 0.040   h: 264.0
    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
 :root {
-    --brand-l: 0.511;
-    --brand-c: 0.262;
+    --brand-l: 0.460;
+    --brand-c: 0.255;
     --brand-h: 276.966;
 
     /* ── Neutral surfaces (unchanged by brand) ── */
@@ -100,14 +100,14 @@
     --ring:                 oklch(calc(var(--brand-l) + 0.181) calc(var(--brand-c) * 0.74) var(--brand-h));
     --chart-1:              oklch(var(--brand-l) var(--brand-c) var(--brand-h));
 
-    /* ── Sidebar ── subtly brand-tinted off-white, clearly distinct from pure page white ── */
-    --sidebar:                   oklch(0.955 calc(var(--brand-c) * 0.045) var(--brand-h));
+    /* ── Sidebar ── rich, noticeably darker cool-tinted surface ── */
+    --sidebar:                   oklch(0.915 calc(var(--brand-c) * 0.055) var(--brand-h));
     --sidebar-foreground:        oklch(0.145 0 0);
     --sidebar-primary:           oklch(var(--brand-l) var(--brand-c) var(--brand-h));
     --sidebar-primary-foreground:oklch(0.985 0 0);
-    --sidebar-accent:            oklch(calc(var(--brand-l) + 0.427) calc(var(--brand-c) * 0.19) var(--brand-h));
-    --sidebar-accent-foreground: oklch(calc(var(--brand-l) - 0.131) calc(var(--brand-c) * 0.76) var(--brand-h));
-    --sidebar-border:            oklch(0.900 calc(var(--brand-c) * 0.035) var(--brand-h));
+    --sidebar-accent:            oklch(0.865 calc(var(--brand-c) * 0.14) var(--brand-h));
+    --sidebar-accent-foreground: oklch(calc(var(--brand-l) - 0.090) calc(var(--brand-c) * 0.78) var(--brand-h));
+    --sidebar-border:            oklch(0.855 calc(var(--brand-c) * 0.045) var(--brand-h));
     --sidebar-ring:              oklch(calc(var(--brand-l) + 0.181) calc(var(--brand-c) * 0.74) var(--brand-h));
 }
 
@@ -143,8 +143,8 @@
     --ring:                 oklch(var(--brand-l) var(--brand-c) var(--brand-h));
     --chart-1:              oklch(calc(var(--brand-l) + 0.181) calc(var(--brand-c) * 0.74) var(--brand-h));
 
-    /* ── Sidebar ── elevated dark surface with subtle brand tint ── */
-    --sidebar:                   oklch(0.185 calc(var(--brand-c) * 0.045) var(--brand-h));
+    /* ── Sidebar ── deep, moody dark surface with subtle brand tint ── */
+    --sidebar:                   oklch(0.130 calc(var(--brand-c) * 0.055) var(--brand-h));
     --sidebar-foreground:        oklch(0.985 0 0);
     --sidebar-primary:           oklch(calc(var(--brand-l) + 0.181) calc(var(--brand-c) * 0.74) var(--brand-h));
     --sidebar-primary-foreground:oklch(0.145 0 0);
