@@ -48,19 +48,25 @@ export type SidebarUserMenuProps = {
   linkComponent?: NavLinkComponent
 }
 
-function UserIdentity({ user }: { user: SidebarUser }) {
+function UserIdentity({
+  user,
+  mutedClassName = "text-muted-foreground",
+}: {
+  user: SidebarUser
+  mutedClassName?: string
+}) {
   return (
     <>
       <Avatar className="size-8 rounded-lg">
         {user.avatarUrl ? <AvatarImage src={user.avatarUrl} alt="" /> : null}
-        <AvatarFallback className="rounded-lg">
+        <AvatarFallback className="rounded-lg bg-sidebar-accent text-sidebar-accent-foreground">
           {getInitials(user.name)}
         </AvatarFallback>
       </Avatar>
       <span className="grid min-w-0 flex-1 text-start text-sm leading-tight">
         <span className="truncate font-medium">{user.name}</span>
         {user.email ? (
-          <span className="truncate text-xs text-muted-foreground">
+          <span className={`truncate text-xs ${mutedClassName}`}>
             {user.email}
           </span>
         ) : null}
@@ -81,7 +87,10 @@ export function SidebarUserMenu({
           <DropdownMenuTrigger
             render={
               <SidebarMenuButton size="lg">
-                <UserIdentity user={user} />
+                <UserIdentity
+                  user={user}
+                  mutedClassName="text-sidebar-foreground/65"
+                />
                 <ChevronsUpDownIcon className="ms-auto" />
               </SidebarMenuButton>
             }

@@ -158,6 +158,11 @@
       "overview": "Overview",
       "users": "Users",
       "roles": "Roles"
+    },
+    "userMenu": {
+      "profile": "My Profile",
+      "orgSettings": "Organization Settings",
+      "signOut": "Sign Out"
     }
   }
 }

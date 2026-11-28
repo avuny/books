@@ -39,6 +39,10 @@ export function NavLeafItem({
     onNavigate?.(item)
   }
   const tooltip = { children: item.label, side: tooltipSide }
+  const activeClass = isActive
+    ? "relative bg-sidebar-accent text-sidebar-accent-foreground font-medium before:absolute before:start-0 before:top-1/2 before:-translate-y-1/2 before:h-[60%] before:w-[3px] before:rounded-e-sm before:bg-sidebar-primary"
+    : ""
+
   const content = (
     <>
       {item.icon}
@@ -63,6 +67,7 @@ export function NavLeafItem({
           isActive={isActive}
           size={size}
           tooltip={tooltip}
+          className={activeClass}
         >
           {content}
         </SidebarMenuButton>
@@ -73,6 +78,7 @@ export function NavLeafItem({
           tooltip={tooltip}
           disabled={item.disabled}
           onClick={handleClick}
+          className={activeClass}
         >
           {content}
         </SidebarMenuButton>
