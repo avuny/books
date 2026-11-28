@@ -22,12 +22,14 @@ import {
   PLAN_NAME_MAX_LENGTH,
   PROVIDER_PRICE_REF_MAX_LENGTH,
 } from "@avuny/contracts/entitlement"
+import { platformAdmins } from "../platform/admins.js"
 import {
   isCurrency,
   lengthBetween,
   matchesRegex,
   pk,
   timestamps,
+  timestamptz,
 } from "../_helpers.js"
 
 export const entitlementKindEnum = pgEnum("entitlement_kind", ENTITLEMENT_KINDS)
@@ -50,7 +52,10 @@ export const plans = pgTable(
     isPurchasable: boolean("is_purchasable").notNull().default(true),
     trialDays: integer("trial_days").notNull().default(0),
     sort: integer("sort").notNull().default(0),
-    metadata: jsonb("metadata").$type<Record<string, unknown>>().notNull().default({}),
+    metadata: jsonb("metadata")
+      .$type<Record<string, unknown>>()
+      .notNull()
+      .default({}),
     ...timestamps(),
   },
   (t) => [
@@ -64,20 +69,68 @@ export const plans = pgTable(
     check("plans_tier_chk", sql`${t.tier} >= 0`),
     check("plans_trial_days_chk", sql`${t.trialDays} >= 0`),
     // A hidden plan cannot be purchased (legacy, enterprise grants).
-    check("plans_public_purchasable_chk", sql`${t.isPurchasable} = false or ${t.isPublic} = true`),
+    check(
+      "plans_public_purchasable_chk",
+      sql`${t.isPurchasable} = false or ${t.isPublic} = true`
+    ),
   ]
 )
 
 /**
- * PLAN_PRICES: one price per plan, currency and interval. Minor units, no runtime exchange (R19).
+ * PLAN_VERSIONS (PLATFORM-ADMIN-SPEC 4.2, Q20). A plan is edited as a draft version and published,
+ * which supersedes the previous published version. Entitlements and prices hang off a version, and a
+ * subscription points to the version it was sold, so the admin can always tell what a subscriber
+ * was promised. At most one draft and one published version per plan.
  */
-export const planPrices = pgTable(
-  "plan_prices",
+export const planVersions = pgTable(
+  "plan_versions",
   {
     id: pk(),
     planId: uuid("plan_id")
       .notNull()
       .references(() => plans.id, { onDelete: "cascade" }),
+    version: integer("version").notNull(),
+    status: text("status")
+      .$type<PlanVersionStatus>()
+      .notNull()
+      .default("draft"),
+    reason: text("reason"),
+    publishedAt: timestamptz("published_at"),
+    publishedBy: uuid("published_by").references(() => platformAdmins.id, {
+      onDelete: "set null",
+    }),
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex("plan_versions_plan_version_uidx").on(t.planId, t.version),
+    uniqueIndex("plan_versions_one_published_uidx")
+      .on(t.planId)
+      .where(sql`${t.status} = 'published'`),
+    uniqueIndex("plan_versions_one_draft_uidx")
+      .on(t.planId)
+      .where(sql`${t.status} = 'draft'`),
+    check(
+      "plan_versions_status_chk",
+      sql`${t.status} in ('draft', 'published', 'superseded')`
+    ),
+    check("plan_versions_version_chk", sql`${t.version} >= 1`),
+    check(
+      "plan_versions_published_chk",
+      sql`(${t.status} = 'draft') or ${t.publishedAt} is not null`
+    ),
+  ]
+)
+
+/**
+ * PLAN_PRICES: one price per plan version, currency and interval. Minor units, no runtime exchange (R19).
+ */
+export const planPrices = pgTable(
+  "plan_prices",
+  {
+    id: pk(),
+    planVersionId: uuid("plan_version_id")
+      .notNull()
+      .references(() => planVersions.id, { onDelete: "cascade" }),
     currency: char("currency", { length: 3 }).notNull(),
     interval: billingIntervalEnum("interval").notNull(),
     amountMinor: bigint("amount_minor", { mode: "number" }).notNull(),
@@ -86,8 +139,12 @@ export const planPrices = pgTable(
     ...timestamps(),
   },
   (t) => [
-    uniqueIndex("plan_prices_plan_currency_interval_uidx").on(t.planId, t.currency, t.interval),
-    index("plan_prices_plan_idx").on(t.planId),
+    uniqueIndex("plan_prices_version_currency_interval_uidx").on(
+      t.planVersionId,
+      t.currency,
+      t.interval
+    ),
+    index("plan_prices_version_idx").on(t.planVersionId),
     check("plan_prices_currency_chk", isCurrency(t.currency)),
     check("plan_prices_amount_chk", sql`${t.amountMinor} >= 0`),
     check(
@@ -98,7 +155,7 @@ export const planPrices = pgTable(
 )
 
 /**
- * PLAN_ENTITLEMENTS: what a plan includes. `key` is a catalog key (`module.*`, `feature.*`,
+ * PLAN_ENTITLEMENTS: what a plan version includes. `key` is a catalog key (`module.*`, `feature.*`,
  * `limit.*`) and the prefix must match `kind`. Unknown keys are rejected in the service (R6),
  * the database only checks the shape. `value` is a boolean, a string or an integer (-1 = unlimited).
  */
@@ -106,17 +163,23 @@ export const planEntitlements = pgTable(
   "plan_entitlements",
   {
     id: pk(),
-    planId: uuid("plan_id")
+    planVersionId: uuid("plan_version_id")
       .notNull()
-      .references(() => plans.id, { onDelete: "cascade" }),
+      .references(() => planVersions.id, { onDelete: "cascade" }),
     key: text("key").notNull(),
     kind: entitlementKindEnum("kind").notNull(),
     value: jsonb("value").$type<boolean | string | number>().notNull(),
     ...timestamps(),
   },
   (t) => [
-    uniqueIndex("plan_entitlements_plan_key_uidx").on(t.planId, t.key),
-    check("plan_entitlements_key_prefix_chk", sql`${t.key} like ${t.kind}::text || '.%'`),
+    uniqueIndex("plan_entitlements_version_key_uidx").on(
+      t.planVersionId,
+      t.key
+    ),
+    check(
+      "plan_entitlements_key_prefix_chk",
+      sql`${t.key} like ${t.kind}::text || '.%'`
+    ),
     check(
       "plan_entitlements_value_chk",
       sql`jsonb_typeof(${t.value}) in ('boolean', 'string', 'number')`
@@ -143,7 +206,10 @@ export const addons = pgTable(
   (t) => [
     uniqueIndex("addons_code_uidx").on(t.code),
     check("addons_code_chk", matchesRegex(t.code, PLAN_CODE_PATTERN.source)),
-    check("addons_code_len_chk", lengthBetween(t.code, 1, ADDON_CODE_MAX_LENGTH)),
+    check(
+      "addons_code_len_chk",
+      lengthBetween(t.code, 1, ADDON_CODE_MAX_LENGTH)
+    ),
     check(
       "addons_name_chk",
       sql`${lengthBetween(t.name, 1, PLAN_NAME_MAX_LENGTH)} and ${t.name} = btrim(${t.name})`
@@ -169,7 +235,11 @@ export const addonPrices = pgTable(
     ...timestamps(),
   },
   (t) => [
-    uniqueIndex("addon_prices_addon_currency_interval_uidx").on(t.addonId, t.currency, t.interval),
+    uniqueIndex("addon_prices_addon_currency_interval_uidx").on(
+      t.addonId,
+      t.currency,
+      t.interval
+    ),
     index("addon_prices_addon_idx").on(t.addonId),
     check("addon_prices_currency_chk", isCurrency(t.currency)),
     check("addon_prices_amount_chk", sql`${t.amountMinor} >= 0`),
@@ -181,9 +251,12 @@ export const addonPrices = pgTable(
   ]
 )
 
+export type PlanVersionStatus = "draft" | "published" | "superseded"
+
 export type Plan = typeof plans.$inferSelect
 export type NewPlan = typeof plans.$inferInsert
 export type PlanPrice = typeof planPrices.$inferSelect
 export type PlanEntitlement = typeof planEntitlements.$inferSelect
 export type Addon = typeof addons.$inferSelect
 export type AddonPrice = typeof addonPrices.$inferSelect
+export type PlanVersion = typeof planVersions.$inferSelect

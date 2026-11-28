@@ -21,12 +21,20 @@ import { lengthBetween, pk, timestamps, timestamptz } from "../_helpers.js"
 import { orgRef } from "../organization/organizations.js"
 import { users } from "../user/users.js"
 import { platformAdmins } from "../platform/admins.js"
-import { addons, entitlementKindEnum, plans } from "./plans.js"
+import { addons, entitlementKindEnum, planVersions, plans } from "./plans.js"
 
-export const subscriptionStatusEnum = pgEnum("subscription_status", SUBSCRIPTION_STATUSES)
-export const accessStateEnum = pgEnum("organization_access_state", ACCESS_STATES)
+export const subscriptionStatusEnum = pgEnum(
+  "subscription_status",
+  SUBSCRIPTION_STATUSES
+)
+export const accessStateEnum = pgEnum(
+  "organization_access_state",
+  ACCESS_STATES
+)
 
-const liveStatusList = sql.raw(SUBSCRIPTION_LIVE_STATUSES.map((s) => `'${s}'`).join(", "))
+const liveStatusList = sql.raw(
+  SUBSCRIPTION_LIVE_STATUSES.map((s) => `'${s}'`).join(", ")
+)
 
 /**
  * SUBSCRIPTIONS: one live subscription per organization (partial unique index on the live
@@ -41,6 +49,10 @@ export const subscriptions = pgTable(
     planId: uuid("plan_id")
       .notNull()
       .references(() => plans.id, { onDelete: "restrict" }),
+    // The version this subscription was sold on (Q20). Null = unpinned, follows the plan's published version.
+    planVersionId: uuid("plan_version_id").references(() => planVersions.id, {
+      onDelete: "restrict",
+    }),
     status: subscriptionStatusEnum("status").notNull().default("created"),
     provider: text("provider"),
     providerSubscriptionRef: text("provider_subscription_ref"),
@@ -62,6 +74,7 @@ export const subscriptions = pgTable(
       .where(sql`${t.providerSubscriptionRef} is not null`),
     index("subscriptions_org_idx").on(t.orgId),
     index("subscriptions_plan_idx").on(t.planId),
+    index("subscriptions_plan_version_idx").on(t.planVersionId),
     index("subscriptions_period_end_idx").on(t.currentPeriodEnd),
     check(
       "subscriptions_period_chk",
@@ -90,7 +103,10 @@ export const subscriptionAddons = pgTable(
     ...timestamps(),
   },
   (t) => [
-    uniqueIndex("subscription_addons_sub_addon_uidx").on(t.subscriptionId, t.addonId),
+    uniqueIndex("subscription_addons_sub_addon_uidx").on(
+      t.subscriptionId,
+      t.addonId
+    ),
     index("subscription_addons_addon_idx").on(t.addonId),
     check("subscription_addons_quantity_chk", sql`${t.quantity} >= 1`),
   ]
@@ -107,11 +123,16 @@ export const organizationModules = pgTable(
     orgId: orgRef("cascade"),
     moduleKey: text("module_key").notNull(),
     enabled: boolean("enabled").notNull(),
-    changedBy: uuid("changed_by").references(() => users.id, { onDelete: "set null" }),
+    changedBy: uuid("changed_by").references(() => users.id, {
+      onDelete: "set null",
+    }),
     changedAt: timestamptz("changed_at").notNull().defaultNow(),
   },
   (t) => [
-    uniqueIndex("organization_modules_org_module_uidx").on(t.orgId, t.moduleKey),
+    uniqueIndex("organization_modules_org_module_uidx").on(
+      t.orgId,
+      t.moduleKey
+    ),
     check("organization_modules_key_chk", sql`${t.moduleKey} like 'module.%'`),
   ]
 )
@@ -129,12 +150,17 @@ export const organizationEntitlementOverrides = pgTable(
     kind: entitlementKindEnum("kind").notNull(),
     value: jsonb("value").$type<boolean | string | number>().notNull(),
     reason: text("reason").notNull(),
-    grantedBy: uuid("granted_by").references(() => platformAdmins.id, { onDelete: "set null" }),
+    grantedBy: uuid("granted_by").references(() => platformAdmins.id, {
+      onDelete: "set null",
+    }),
     expiresAt: timestamptz("expires_at"),
     ...timestamps(),
   },
   (t) => [
-    uniqueIndex("organization_entitlement_overrides_org_key_uidx").on(t.orgId, t.key),
+    uniqueIndex("organization_entitlement_overrides_org_key_uidx").on(
+      t.orgId,
+      t.key
+    ),
     index("organization_entitlement_overrides_expires_idx").on(t.expiresAt),
     check(
       "organization_entitlement_overrides_key_prefix_chk",
@@ -175,5 +201,7 @@ export type Subscription = typeof subscriptions.$inferSelect
 export type NewSubscription = typeof subscriptions.$inferInsert
 export type SubscriptionAddon = typeof subscriptionAddons.$inferSelect
 export type OrganizationModule = typeof organizationModules.$inferSelect
-export type OrganizationEntitlementOverride = typeof organizationEntitlementOverrides.$inferSelect
-export type OrganizationEntitlements = typeof organizationEntitlements.$inferSelect
+export type OrganizationEntitlementOverride =
+  typeof organizationEntitlementOverrides.$inferSelect
+export type OrganizationEntitlements =
+  typeof organizationEntitlements.$inferSelect
