@@ -143,15 +143,15 @@
     --ring:                 oklch(var(--brand-l) var(--brand-c) var(--brand-h));
     --chart-1:              oklch(calc(var(--brand-l) + 0.181) calc(var(--brand-c) * 0.74) var(--brand-h));
 
-    /* ── Sidebar ── deep midnight-navy surface ── */
-    --sidebar:                   oklch(0.160 0.065 var(--brand-h));
-    --sidebar-foreground:        oklch(0.985 0 0);
-    --sidebar-primary:           oklch(0.700 0.170 var(--brand-h));
+    /* ── Sidebar ── sleek elevated dark slate to harmonize with dark background/cards ── */
+    --sidebar:                   oklch(0.180 0.015 var(--brand-h));
+    --sidebar-foreground:        oklch(0.960 0 0);
+    --sidebar-primary:           oklch(0.680 0.170 var(--brand-h));
     --sidebar-primary-foreground:oklch(0.985 0 0);
-    --sidebar-accent:            oklch(0.250 0.080 var(--brand-h));
-    --sidebar-accent-foreground: oklch(1 0 0);
+    --sidebar-accent:            oklch(0.250 0.045 var(--brand-h));
+    --sidebar-accent-foreground: oklch(0.985 0 0);
     --sidebar-border:            oklch(1 0 0 / 10%);
-    --sidebar-ring:              oklch(0.700 0.170 var(--brand-h));
+    --sidebar-ring:              oklch(0.680 0.170 var(--brand-h));
 }
 
 @layer base {
