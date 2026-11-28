@@ -135,11 +135,11 @@ export function OrgDashboardSidebar({ orgId }: { orgId: string }) {
   }, [orgsResponse?.data?.items])
 
   // Current user data
-  const { data: meResponse } = useGetMe()
+  const { data: meResponse, isLoading: isMeLoading } = useGetMe()
   const me = meResponse?.data
   const sidebarUser: SidebarUser = useMemo(
     () => ({
-      name: me?.name ?? "...",
+      name: me?.name ?? "",
       email: me?.identifier,
       avatarUrl: me?.avatarUrl ?? undefined,
     }),
@@ -172,20 +172,7 @@ export function OrgDashboardSidebar({ orgId }: { orgId: string }) {
   ]
 
   const sections: readonly NavSection[] = useMemo(() => {
-    if (isLoading) {
-      return [
-        {
-          id: "org-dashboard-loading-section",
-          label: t("dashboard.sections.main"),
-          items: Array.from({ length: 5 }, (_, i) => ({
-            id: `loading-item-${i}`,
-            label: "...",
-            icon: <Skeleton className="size-4 rounded" />,
-            disabled: true,
-          })),
-        },
-      ]
-    }
+    if (isLoading) return []
 
     const headings = sidebarResponse?.data ?? []
     return headings.map((heading) => ({
@@ -202,7 +189,7 @@ export function OrgDashboardSidebar({ orgId }: { orgId: string }) {
         }
       }),
     }))
-  }, [isLoading, sidebarResponse?.data, orgId, t])
+  }, [isLoading, sidebarResponse?.data, orgId])
 
   const handleOrgSelect = (selectedId: string) => {
     void navigate({ to: "/organization/$orgId", params: { orgId: selectedId } })
@@ -211,25 +198,46 @@ export function OrgDashboardSidebar({ orgId }: { orgId: string }) {
   return (
     <AppSidebar
       sections={sections}
+      loading={isLoading}
       header={
-        <WorkspaceSwitcher
-          workspaces={workspaces}
-          activeId={orgId}
-          onSelect={handleOrgSelect}
-          labels={{
-            switchWorkspace: t("list.comboboxPlaceholder"),
-            searchPlaceholder: t("list.searchPlaceholder"),
-            empty: t("list.noResults"),
-            create: t("list.createAction"),
-          }}
-        />
+        workspaces.length > 0 ? (
+          <WorkspaceSwitcher
+            workspaces={workspaces}
+            activeId={orgId}
+            onSelect={handleOrgSelect}
+            labels={{
+              switchWorkspace: t("list.comboboxPlaceholder"),
+              searchPlaceholder: t("list.searchPlaceholder"),
+              empty: t("list.noResults"),
+              create: t("list.createAction"),
+            }}
+          />
+        ) : (
+          <div className="flex items-center gap-2 p-2">
+            <Skeleton className="size-8 shrink-0 rounded-lg" />
+            <div className="flex flex-1 flex-col gap-1.5 group-data-[collapsible=icon]:hidden">
+              <Skeleton className="h-3.5 w-24 rounded" />
+              <Skeleton className="h-2.5 w-16 rounded" />
+            </div>
+          </div>
+        )
       }
       footer={
-        <SidebarUserMenu
-          user={sidebarUser}
-          actions={userActions}
-          linkComponent={RouterNavLink}
-        />
+        isMeLoading ? (
+          <div className="flex items-center gap-2 p-2">
+            <Skeleton className="size-8 shrink-0 rounded-lg" />
+            <div className="flex flex-1 flex-col gap-1.5 group-data-[collapsible=icon]:hidden">
+              <Skeleton className="h-3.5 w-24 rounded" />
+              <Skeleton className="h-2.5 w-32 rounded" />
+            </div>
+          </div>
+        ) : (
+          <SidebarUserMenu
+            user={sidebarUser}
+            actions={userActions}
+            linkComponent={RouterNavLink}
+          />
+        )
       }
       currentPath={location.pathname}
       linkComponent={RouterNavLink}
