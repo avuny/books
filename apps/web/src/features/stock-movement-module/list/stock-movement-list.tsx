@@ -227,6 +227,7 @@ export function StockMovementList({
             value={warehouseFilter}
             onChange={handleWarehouseFilterChange}
             physicalOnly
+            single
           />
 
           {/* Movement Type Filter */}
