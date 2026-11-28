@@ -165,7 +165,7 @@ export function ReceiptsPanel({ orgId, order }: Props) {
                   <td className="px-3 py-2">{t(`labels.billStatus.${r.billStatus}`)}</td>
                   <td className="flex gap-2 px-3 py-2">
                     {r.status === "DRAFT" && abilities.canPostReceipt ? (
-                      <Button size="sm" variant="outline" disabled={postMutation.isPending} onClick={() => post(r)}>
+                      <Button loading={postMutation.isPending} size="sm" variant="outline" disabled={postMutation.isPending} onClick={() => post(r)}>
                         {t("ui.post")}
                       </Button>
                     ) : null}
@@ -248,12 +248,12 @@ export function ReceiptsPanel({ orgId, order }: Props) {
                   <option value="bank">{t("ui.quick.bank")}</option>
                   <option value="cash">{t("ui.quick.cash")}</option>
                 </select>
-                <Button variant="outline" onClick={submitQuick} disabled={quickBusy || createMutation.isPending || !quickInvoiceNo.trim()}>
+                <Button loading={quickBusy} variant="outline" onClick={submitQuick} disabled={quickBusy || createMutation.isPending || !quickInvoiceNo.trim()}>
                   {quickBusy ? t("ui.quick.creating") : t("ui.quick.confirm")}
                 </Button>
               </>
             ) : null}
-            <Button onClick={submitCreate} disabled={createMutation.isPending}>
+            <Button loading={createMutation.isPending} onClick={submitCreate} disabled={createMutation.isPending}>
               {createMutation.isPending ? t("ui.creating") : t("ui.create")}
             </Button>
           </DialogFooter>
@@ -271,7 +271,7 @@ export function ReceiptsPanel({ orgId, order }: Props) {
             <Button variant="outline" onClick={() => setReversing(null)}>
               {t("ui.cancel")}
             </Button>
-            <Button onClick={reverse} disabled={reverseMutation.isPending || !reason.trim()}>
+            <Button loading={reverseMutation.isPending} onClick={reverse} disabled={reverseMutation.isPending || !reason.trim()}>
               {t("ui.reverse")}
             </Button>
           </DialogFooter>

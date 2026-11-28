@@ -185,7 +185,7 @@ export function SalesInvoiceDetails({ orgId, invoiceId, onBack }: Props) {
           <Textarea value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t("ui.reason")} aria-label={t("ui.reason")} />
           <DialogFooter>
             <Button variant="outline" onClick={() => setDialog(null)}>{t("ui.cancel")}</Button>
-            <Button onClick={reverse} disabled={reverseMutation.isPending || !reason.trim()}>{t("ui.reverse")}</Button>
+            <Button loading={reverseMutation.isPending} onClick={reverse} disabled={reverseMutation.isPending || !reason.trim()}>{t("ui.reverse")}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

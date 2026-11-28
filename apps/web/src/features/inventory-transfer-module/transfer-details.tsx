@@ -122,13 +122,13 @@ export function TransferDetails({ orgId, transferId, onBack }: { orgId: string; 
       </div>
 
       <div className="flex flex-wrap gap-2">
-        {transfer.status === "DRAFT" && ab.canDispatch ? <Button disabled={busy} onClick={() => setConfirm("dispatch")}>{t("ui.actions.dispatch")}</Button> : null}
-        {transfer.status === "DRAFT" && ab.canCancel ? <Button variant="outline" disabled={busy} onClick={() => setConfirm("cancel")}>{t("ui.actions.cancel")}</Button> : null}
-        {transfer.status === "DRAFT" && ab.canDelete ? <Button variant="outline" disabled={busy} onClick={() => setConfirm("delete")}>{t("ui.actions.delete")}</Button> : null}
+        {transfer.status === "DRAFT" && ab.canDispatch ? <Button loading={dispatch.isPending} disabled={busy} onClick={() => setConfirm("dispatch")}>{t("ui.actions.dispatch")}</Button> : null}
+        {transfer.status === "DRAFT" && ab.canCancel ? <Button loading={cancel.isPending} variant="outline" disabled={busy} onClick={() => setConfirm("cancel")}>{t("ui.actions.cancel")}</Button> : null}
+        {transfer.status === "DRAFT" && ab.canDelete ? <Button loading={del.isPending} variant="outline" disabled={busy} onClick={() => setConfirm("delete")}>{t("ui.actions.delete")}</Button> : null}
         {inTransit && ab.canReceive ? <Button disabled={busy} onClick={openReceive}>{t("ui.actions.receive")}</Button> : null}
-        {inTransit && ab.canReturn ? <Button variant="outline" disabled={busy} onClick={() => setConfirm("returnRest")}>{t("ui.actions.returnRest")}</Button> : null}
-        {inTransit && ab.canCloseShort ? <Button variant="outline" disabled={busy} onClick={() => setConfirm("closeShort")}>{t("ui.actions.closeShort")}</Button> : null}
-        {transfer.status === "IN_TRANSIT" && !anyReceived && ab.canReverse ? <Button variant="outline" disabled={busy} onClick={() => setConfirm("reverseDispatch")}>{t("ui.actions.reverseDispatch")}</Button> : null}
+        {inTransit && ab.canReturn ? <Button loading={ret.isPending} variant="outline" disabled={busy} onClick={() => setConfirm("returnRest")}>{t("ui.actions.returnRest")}</Button> : null}
+        {inTransit && ab.canCloseShort ? <Button loading={closeShort.isPending} variant="outline" disabled={busy} onClick={() => setConfirm("closeShort")}>{t("ui.actions.closeShort")}</Button> : null}
+        {transfer.status === "IN_TRANSIT" && !anyReceived && ab.canReverse ? <Button loading={reverse.isPending} variant="outline" disabled={busy} onClick={() => setConfirm("reverseDispatch")}>{t("ui.actions.reverseDispatch")}</Button> : null}
       </div>
       {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
 
@@ -188,7 +188,7 @@ export function TransferDetails({ orgId, transferId, onBack }: { orgId: string; 
                 <span className="flex-1 tabular-nums">{eventLine(e)}</span>
                 {e.note ? <span className="text-muted-foreground">{e.note}</span> : null}
                 {e.kind === "RECEIPT" && e.status === "POSTED" && ab.canReverse ? (
-                  <Button size="sm" variant="outline" disabled={busy} onClick={() => setConfirm({ receiptId: e.id })}>
+                  <Button loading={reverseReceipt.isPending} size="sm" variant="outline" disabled={busy} onClick={() => setConfirm({ receiptId: e.id })}>
                     {t("ui.actions.reverseReceipt")}
                   </Button>
                 ) : null}
@@ -236,7 +236,7 @@ export function TransferDetails({ orgId, transferId, onBack }: { orgId: string; 
             {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
             <div className="flex justify-end gap-2">
               <Button variant="outline" onClick={() => setReceiving(false)}>{t("ui.actions.close")}</Button>
-              <Button disabled={busy} onClick={() => void submitReceive()}>{t("ui.actions.receive")}</Button>
+              <Button loading={receive.isPending} disabled={busy} onClick={() => void submitReceive()}>{t("ui.actions.receive")}</Button>
             </div>
           </div>
         </DialogContent>
