@@ -23,6 +23,7 @@ import {
   type ShipmentDto,
 } from "../purchase-order-api"
 import { buildShipmentPayload, openShipmentLines } from "./build-shipment"
+import { formatQuantity } from "@/lib/format-quantity"
 
 type Props = { orgId: string; order: PurchaseOrderDto }
 
@@ -155,7 +156,7 @@ export function ShipmentsPanel({ orgId, order }: Props) {
               <div key={l.id} className="flex items-center gap-3 text-sm">
                 <span className="flex-1">{l.itemName ?? l.itemId}</span>
                 <span className="text-muted-foreground">
-                  {t("shipments.remaining")}: {l.unshippedBaseQty}
+                  {t("shipments.remaining")}: {formatQuantity(l.unshippedBaseQty)}
                 </span>
                 <Input
                   className="w-28"
