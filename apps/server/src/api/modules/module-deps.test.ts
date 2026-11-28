@@ -39,6 +39,7 @@ const MODULES_DIR = path.dirname(fileURLToPath(import.meta.url))
  */
 const INFRA_DIRS = new Set([
   "admin",
+  "data-exchange",
   "audit",
   "auth",
   "geo",

@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, inArray, lt, notInArray, or, sql } from "drizzle-orm"
+import { and, asc, count, desc, eq, inArray, notInArray, or, sql } from "drizzle-orm"
 import { importJobs, importRows, type DB, type ImportJob, type Tx } from "@avuny/db"
 import { IMPORT_JOB_FINAL_STATUSES } from "@avuny/contracts"
 import { isUniqueViolation } from "../shared/pg-errors.js"
@@ -96,32 +96,35 @@ export function createDataExchangeRepository({ db }: { db: DB }): DataExchangeRe
 
     async claimRows(orgId, jobId, limit, leaseSeconds, tx) {
       const executor = ex(tx)
-      const candidates = executor
-        .select({ id: importRows.id })
-        .from(importRows)
-        .where(
-          and(
-            eq(importRows.orgId, orgId),
-            eq(importRows.jobId, jobId),
-            lt(importRows.attempt, IMPORT_ROW_MAX_ATTEMPTS),
-            or(
-              inArray(importRows.status, ["PENDING", "RETRY"]),
-              and(eq(importRows.status, "CLAIMED"), lt(importRows.lockedUntil, sql`now()`))
-            )
-          )
+      // One statement. The CTE is MATERIALIZED so the LIMIT and the row locks are evaluated once;
+      // a plain IN (subquery) lets the planner re-run it per row and claim more than `limit`.
+      const claimed = await executor.execute(sql`
+        with candidates as materialized (
+          select id from import_rows
+          where org_id = ${orgId}
+            and job_id = ${jobId}
+            and attempt < ${IMPORT_ROW_MAX_ATTEMPTS}
+            and (status in ('PENDING', 'RETRY') or (status = 'CLAIMED' and locked_until < now()))
+          order by row_no
+          limit ${limit}
+          for update skip locked
         )
-        .orderBy(asc(importRows.rowNo))
-        .limit(limit)
-        .for("update", { skipLocked: true })
+        update import_rows r
+        set status = 'CLAIMED',
+            locked_until = now() + make_interval(secs => ${leaseSeconds}),
+            attempt = r.attempt + 1
+        from candidates c
+        where r.id = c.id
+        returning r.id
+      `)
+      const list = (Array.isArray(claimed) ? claimed : (claimed as { rows: unknown[] }).rows) as { id: string }[]
+      const ids = list.map((r) => r.id)
+      if (ids.length === 0) return []
       return executor
-        .update(importRows)
-        .set({
-          status: "CLAIMED",
-          lockedUntil: sql`now() + make_interval(secs => ${leaseSeconds})`,
-          attempt: sql`${importRows.attempt} + 1`,
-        })
-        .where(and(eq(importRows.orgId, orgId), inArray(importRows.id, candidates)))
-        .returning()
+        .select()
+        .from(importRows)
+        .where(and(eq(importRows.orgId, orgId), inArray(importRows.id, ids)))
+        .orderBy(asc(importRows.rowNo))
     },
 
     async remainingRows(orgId, jobId, tx) {
