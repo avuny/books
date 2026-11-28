@@ -285,7 +285,7 @@ function trimDecimal(v: string): string {
 export async function fetchItemUnits(
   orgId: string,
   itemId: string
-): Promise<{ baseUnitId: string; units: { value: string; label: string }[]; costPrice: string | null }> {
+): Promise<{ baseUnitId: string; units: { value: string; label: string }[]; costPrice: string | null; unitCostPrices: Record<string, string> }> {
   try {
     const item = (await getItem(orgId, itemId)).data
     const base = {
@@ -293,7 +293,11 @@ export async function fetchItemUnits(
       label: `${item.baseUnit.name} (${item.baseUnit.symbol})`,
     }
     const costPrice = item.costPrice ? trimDecimal(item.costPrice) : null
-    if (!item.unitCollectionId) return { baseUnitId: item.baseUnit.id, units: [base], costPrice }
+    const unitCostPrices: Record<string, string> = {}
+    for (const up of item.unitPrices ?? []) {
+      if (up.costPrice) unitCostPrices[up.unit.id] = trimDecimal(up.costPrice)
+    }
+    if (!item.unitCollectionId) return { baseUnitId: item.baseUnit.id, units: [base], costPrice, unitCostPrices }
     const collection = (await getUnitCollection(orgId, item.unitCollectionId)).data
     const units = (collection.units ?? []).map((u: { id: string; name: string; symbol: string }) => ({
       value: u.id,
@@ -302,10 +306,11 @@ export async function fetchItemUnits(
     return {
       baseUnitId: item.baseUnit.id,
       costPrice,
+      unitCostPrices,
       units: units.some((u: { value: string }) => u.value === item.baseUnit.id) ? units : [base, ...units],
     }
   } catch {
-    return { baseUnitId: "", units: [], costPrice: null }
+    return { baseUnitId: "", units: [], costPrice: null, unitCostPrices: {} }
   }
 }
 
