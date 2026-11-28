@@ -17,6 +17,7 @@ import {
 
 import { useGetItemStock, useListStockBalances } from "@/api"
 import { formatQuantity } from "../lib/format-quantity"
+import { sumQuantities } from "../lib/sum-quantities"
 import {
   WarehouseLocationFilter,
   type WarehouseLocationFilterValue,
