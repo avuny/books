@@ -21,6 +21,8 @@ export function toItemDto(row: ItemRow): ItemDto {
     orgId: item.orgId,
     name: item.name,
     description: item.description,
+    sku: item.sku,
+    barcode: item.barcode,
     categoryId: item.categoryId,
     categoryName: row.categoryName,
     baseUnit: toUnit(row.unit),
@@ -57,6 +59,8 @@ export function toItemListItemDto(row: ItemRow): ItemListItemDto {
   return {
     id: item.id,
     name: item.name,
+    sku: item.sku,
+    barcode: item.barcode,
     categoryId: item.categoryId,
     categoryName: row.categoryName,
     baseUnit: toUnit(row.unit),

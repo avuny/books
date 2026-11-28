@@ -167,6 +167,16 @@ export function createAccountingRepository({ db }: { db: DB }) {
       return row ?? null
     },
 
+    /** Natural key lookup for the importer: an account by code, case-insensitive like ux_account_org_code. */
+    async findAccountByCode(orgId: string, code: string, tx?: Tx): Promise<Account | null> {
+      const [row] = await exec(tx)
+        .select()
+        .from(accounts)
+        .where(and(eq(accounts.orgId, orgId), sql`lower(${accounts.code}) = lower(${code.trim()})`))
+        .limit(1)
+      return row ?? null
+    },
+
     findAccountsByIds(orgId: string, ids: readonly string[], tx?: Tx): Promise<Account[]> {
       if (ids.length === 0) return Promise.resolve([])
       return exec(tx)
