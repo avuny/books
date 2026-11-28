@@ -250,8 +250,22 @@
     {
       "idx": 35,
       "version": "7",
-      "when": 1795803648401,
-      "tag": "0035_inventory_costing_foundation",
+      "when": 1795847385153,
+      "tag": "0035_platform_identity",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1795815858060,
+      "tag": "0036_platform_audit_truncate_guard",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1795872056852,
+      "tag": "0037_inventory_costing_foundation",
       "breakpoints": true
     }
   ]

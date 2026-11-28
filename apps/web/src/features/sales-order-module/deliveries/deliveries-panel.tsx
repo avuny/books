@@ -131,7 +131,7 @@ export function DeliveriesPanel({ orgId, order }: Props) {
                   <td className="px-3 py-2">{t(`labels.status.${d.status}`)}</td>
                   <td className="flex gap-2 px-3 py-2">
                     {d.status === "DRAFT" && abilities.canPostDelivery ? (
-                      <Button size="sm" variant="outline" disabled={postMutation.isPending} onClick={() => post(d)}>
+                      <Button loading={postMutation.isPending} size="sm" variant="outline" disabled={postMutation.isPending} onClick={() => post(d)}>
                         {t("ui.post")}
                       </Button>
                     ) : null}
@@ -212,7 +212,7 @@ export function DeliveriesPanel({ orgId, order }: Props) {
             <Button variant="outline" onClick={() => setCreating(false)}>
               {t("ui.cancel")}
             </Button>
-            <Button onClick={submitCreate} disabled={createMutation.isPending}>
+            <Button loading={createMutation.isPending} onClick={submitCreate} disabled={createMutation.isPending}>
               {createMutation.isPending ? t("ui.creating") : t("ui.create")}
             </Button>
           </DialogFooter>
@@ -230,7 +230,7 @@ export function DeliveriesPanel({ orgId, order }: Props) {
             <Button variant="outline" onClick={() => setReversing(null)}>
               {t("ui.cancel")}
             </Button>
-            <Button onClick={reverse} disabled={reverseMutation.isPending || !reason.trim()}>
+            <Button loading={reverseMutation.isPending} onClick={reverse} disabled={reverseMutation.isPending || !reason.trim()}>
               {t("ui.reverse")}
             </Button>
           </DialogFooter>

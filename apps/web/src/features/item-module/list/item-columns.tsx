@@ -1,6 +1,6 @@
 import type { ColumnDef } from "@tanstack/react-table"
 
-import { formatQuantity } from "../lib/format-quantity"
+import { formatQuantity } from "@/lib/format-quantity"
 import {
   createActionsColumn,
   type RowAction,
