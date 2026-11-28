@@ -23,6 +23,14 @@ export function useItemFormCopy(mode: "create" | "update"): ItemFormCopy {
       label: t("fields.description.label"),
       placeholder: t("fields.description.placeholder"),
     },
+    sku: {
+      label: t("fields.sku.label"),
+      placeholder: t("fields.sku.placeholder"),
+    },
+    barcode: {
+      label: t("fields.barcode.label"),
+      placeholder: t("fields.barcode.placeholder"),
+    },
     category: {
       label: t("fields.category.label"),
       required: true,

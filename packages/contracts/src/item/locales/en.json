@@ -3,6 +3,8 @@
     "ITEM_NOT_FOUND": "Item not found.",
     "ITEM_FORBIDDEN": "You do not have access to this item.",
     "ITEM_NAME_TAKEN": "An item with this name already exists.",
+    "ITEM_SKU_EXISTS": "An item with this SKU already exists.",
+    "ITEM_BARCODE_EXISTS": "An item with this barcode already exists.",
     "ITEM_CATEGORY_INVALID": "Choose an active category from this organization.",
     "ITEM_UNIT_INVALID": "Choose an active base unit.",
     "ITEM_UNIT_COLLECTION_INVALID": "The selected unit collection does not exist.",
@@ -85,6 +87,14 @@
     "name": {
       "label": "Name",
       "placeholder": "e.g. Royal Cement"
+    },
+    "sku": {
+      "label": "SKU",
+      "placeholder": "Optional, e.g. CEM-50"
+    },
+    "barcode": {
+      "label": "Barcode",
+      "placeholder": "Optional, scanned code"
     },
     "description": {
       "label": "Description",
@@ -235,6 +245,7 @@
   },
   "table": {
     "name": "Item",
+    "sku": "SKU",
     "category": "Category",
     "baseUnit": "Base unit",
     "tracking": "Tracking",

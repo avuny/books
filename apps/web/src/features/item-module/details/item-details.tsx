@@ -43,6 +43,8 @@ export function ItemDetails({ orgId, itemId, onBack }: ItemDetailsProps) {
         batchLabel: t("type.batch"),
         expiryLabel: t("type.expiry"),
         categoryLabel: t("details.category"),
+        skuLabel: t("fields.sku.label"),
+        barcodeLabel: t("fields.barcode.label"),
         baseUnitLabel: t("details.baseUnit"),
         valuationLabel: t("details.valuation"),
         reorderPointLabel: t("details.reorderPoint"),

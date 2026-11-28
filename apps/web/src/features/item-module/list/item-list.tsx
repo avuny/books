@@ -126,6 +126,7 @@ export function ItemList({ orgId, onViewItem }: ItemListProps) {
       createItemColumns({
         copy: {
           name: t("table.name"),
+          sku: t("table.sku"),
           category: t("table.category"),
           baseUnit: t("table.baseUnit"),
           tracking: t("table.tracking"),
@@ -243,6 +244,7 @@ export function ItemList({ orgId, onViewItem }: ItemListProps) {
             copy={{
               activeLabel: t("type.active"),
               inactiveLabel: t("type.inactive"),
+              skuLabel: t("table.sku"),
               categoryLabel: t("table.category"),
               baseUnitLabel: t("table.baseUnit"),
               unitLabel,

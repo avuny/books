@@ -10,6 +10,10 @@ export const DEFAULT_INVENTORY_VALUATION_METHOD: InventoryValuationMethod = "fif
 export const ITEM_NAME_MIN_LENGTH = 1
 export const ITEM_NAME_MAX_LENGTH = 200 // ck_item_name_len
 export const ITEM_DESCRIPTION_MAX_LENGTH = 2000
+export const ITEM_SKU_MIN_LENGTH = 1
+export const ITEM_SKU_MAX_LENGTH = 100 // ck_item_sku_len
+export const ITEM_BARCODE_MIN_LENGTH = 1
+export const ITEM_BARCODE_MAX_LENGTH = 64 // ck_item_barcode_len
 
 /* ---------- API-level constants (no database check behind them) ---------- */
 

@@ -29,6 +29,8 @@ export type ItemDetailsViewCopy = {
   batchLabel: string
   expiryLabel: string
   categoryLabel: string
+  skuLabel: string
+  barcodeLabel: string
   baseUnitLabel: string
   valuationLabel: string
   reorderPointLabel: string
@@ -156,6 +158,22 @@ export function ItemDetailsView({
 
             <TabsContent value="overview" className="space-y-6">
               <dl className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-3">
+                {item.sku ? (
+                  <div>
+                    <dt className="text-xs text-muted-foreground">
+                      {copy.skuLabel}
+                    </dt>
+                    <dd className="font-mono text-foreground">{item.sku}</dd>
+                  </div>
+                ) : null}
+                {item.barcode ? (
+                  <div>
+                    <dt className="text-xs text-muted-foreground">
+                      {copy.barcodeLabel}
+                    </dt>
+                    <dd className="font-mono text-foreground">{item.barcode}</dd>
+                  </div>
+                ) : null}
                 <div>
                   <dt className="text-xs text-muted-foreground">
                     {copy.categoryLabel}

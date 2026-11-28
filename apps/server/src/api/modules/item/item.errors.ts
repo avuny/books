@@ -10,6 +10,11 @@ export const itemErrorsHttpMap = {
     responseMessage: "You do not have access to this item",
   },
   ITEM_NAME_TAKEN: { statusCode: 409, responseMessage: "An item with this name already exists" },
+  ITEM_SKU_EXISTS: { statusCode: 409, responseMessage: "An item with this SKU already exists" },
+  ITEM_BARCODE_EXISTS: {
+    statusCode: 409,
+    responseMessage: "An item with this barcode already exists",
+  },
   ITEM_CATEGORY_INVALID: {
     statusCode: 422,
     responseMessage: "Choose an active category from this organization",

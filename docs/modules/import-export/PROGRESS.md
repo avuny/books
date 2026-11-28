@@ -14,12 +14,12 @@ Tick a task only when its "done when" is true and evidence is in the Verificatio
 Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` not applicable (say why)
 
 ## Next action
-> **P0-01**: add read-only natural key lookups in owning modules (see phase 0).
+> **Phase 0**: PR #149 awaits Bot-001 review and merge. Then start phase 1 (#134).
 
 ## Status board
 | Phase | Title | Gate | Status |
 |---|---|---|---|
-| 0 | Prerequisites and small refactors | existing tests green | [ ] |
+| 0 | Prerequisites and small refactors | existing tests green | [~] |
 | 1 | Foundation | AC27, tenant tests | [ ] |
 | 2 | Parse, upload, staging | file limits, fuzz | [ ] |
 | 3 | Mapping and transforms | AC10, AC13 | [ ] |
@@ -42,10 +42,10 @@ MVP = phases 0 to 7.
 ### Phase 0
 | ID | Task | Done when | Status |
 |---|---|---|---|
-| P0-01 | Natural key lookups (item, party, account, warehouse, category, unit, payment term, location) | helpers merged with tests | [ ] |
-| P0-02 | Extract prechecks to `*.rules.ts` where needed | existing tests green | [ ] |
-| P0-03 | Job meta in activity events | decision recorded | [ ] |
-| P0-04 | Item `sku` and `barcode` (migration, contracts, service, form, tests) | merged, ACs green | [ ] |
+| P0-01 | Natural key lookups (item, party, account, warehouse, category, unit, payment term, location) | helpers merged with tests | [~] |
+| P0-02 | Extract prechecks to `*.rules.ts` where needed | existing tests green | [-] not needed yet, see Deviations |
+| P0-03 | Job meta in activity events | decision recorded | [x] |
+| P0-04 | Item `sku` and `barcode` (migration, contracts, service, form, tests) | merged, ACs green | [~] |
 Later phases: break down at the start of each phase from IMPLEMENTATION-PLAN.md.
 
 ## Decision log
@@ -58,9 +58,12 @@ Later phases: break down at the start of each phase from IMPLEMENTATION-PLAN.md.
 | Q5 | Permissions are `import:<entity>` and `export:<entity>` per entity, granted to roles normally | decided | Owner, 2026-11-28 |
 
 ## Deviations
-None.
+- P0-02: no precheck extraction in phase 0. The plan says "only if the service needs the same checks for validation without writing". Validation in phase 4 uses the entity create schemas and the new lookups, so no service needs it yet. Revisit per entity in phase 4 and later.
+- P0-03: `activity_logs.metadata` is already a non-null jsonb column, so job meta (job id, counts) fits there with no schema change. Decision: use `metadata`; no migration.
 
 ## Verification log
 | Date | Task | Command | Result |
 |---|---|---|---|
 | 2026-11-28 | Spec written | docs only, nothing executed | CI is the authority |
+| 2026-11-28 | P0-01, P0-04 | `tsc --noEmit` (server, web); `vitest run --project unit` for item, payment-term, accounting; contracts item tests; web item tests | pass |
+| 2026-11-28 | P0-01, P0-04 | integration tests (`item-sku-barcode.routes.int.test.ts`, `import-natural-keys.int.test.ts`) | written, not run locally (no Docker); CI is the authority |
