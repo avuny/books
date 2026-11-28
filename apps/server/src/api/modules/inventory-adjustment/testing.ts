@@ -82,12 +82,12 @@ export class InMemoryInventoryAdjustmentRepository implements InventoryAdjustmen
       quantityDeltaBase: l.quantityDeltaBase,
       snapshotToken: l.snapshotToken ?? null,
       notes: l.notes ?? null,
+      unitCost: l.unitCost ?? null,
+      costSource: l.costSource ?? null,
+      isZeroCost: l.isZeroCost ?? false,
+      zeroCostReason: l.zeroCostReason ?? null,
       costValueMinor: null,
-      unitCost: null,
-      costSource: null,
-      isZeroCost: false,
-      zeroCostReason: null,
-      proposedUnitCost: null,
+      proposedUnitCost: l.proposedUnitCost ?? null,
       createdAt: now,
       updatedAt: now,
     }))
@@ -145,12 +145,12 @@ export class InMemoryInventoryAdjustmentRepository implements InventoryAdjustmen
       quantityDeltaBase: l.quantityDeltaBase,
       snapshotToken: l.snapshotToken ?? null,
       notes: l.notes ?? null,
+      unitCost: l.unitCost ?? null,
+      costSource: l.costSource ?? null,
+      isZeroCost: l.isZeroCost ?? false,
+      zeroCostReason: l.zeroCostReason ?? null,
       costValueMinor: null,
-      unitCost: null,
-      costSource: null,
-      isZeroCost: false,
-      zeroCostReason: null,
-      proposedUnitCost: null,
+      proposedUnitCost: l.proposedUnitCost ?? null,
       createdAt: now,
       updatedAt: now,
     }))
@@ -275,6 +275,9 @@ export const dummyStockMovement: StockMovementPort = {
 }
 
 export const dummyInventoryCosting: InventoryCostingPort = {
+  async proposeUnitCost() {
+    return null
+  },
   async createCostLayer(input) {
     return {
       id: "cost-layer-1",
