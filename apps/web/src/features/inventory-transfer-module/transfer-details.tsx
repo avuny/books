@@ -5,6 +5,7 @@ import { toast } from "sonner"
 import { parseApiError } from "@workspace/ui/lib/api-error"
 import { ConfirmDialog } from "@workspace/ui/blocks/data-table"
 import { Button } from "@workspace/ui/components/button"
+import { StatusProgress } from "@workspace/ui/blocks/ui/status-progress"
 import { Input } from "@workspace/ui/components/input"
 import { Label } from "@workspace/ui/components/label"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@workspace/ui/components/dialog"
@@ -23,6 +24,7 @@ import {
   useTransferAbilities,
 } from "./inventory-transfer-api"
 import { TransferStatusBadge } from "./status-badge"
+import { TRANSFER_PROGRESS_STEPS, transferProgress } from "./lib"
 import { ReceiveRow } from "./receive-row"
 import { formatQuantity } from "@/lib/format-quantity"
 
@@ -115,6 +117,10 @@ export function TransferDetails({ orgId, transferId, onBack }: { orgId: string; 
         <h1 className="text-xl font-semibold text-foreground">{transfer.number}</h1>
         <TransferStatusBadge status={transfer.status} />
       </div>
+      <StatusProgress
+        steps={TRANSFER_PROGRESS_STEPS.map((key) => ({ key, label: t(`labels.status.${key}`, { defaultValue: key }) }))}
+        {...transferProgress(transfer.status)}
+      />
       <div className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-3">
         <div><span className="text-muted-foreground">{t("ui.details.from")}: </span>{transfer.sourceWarehouseName}</div>
         <div><span className="text-muted-foreground">{t("ui.details.to")}: </span>{transfer.destinationWarehouseName}</div>
