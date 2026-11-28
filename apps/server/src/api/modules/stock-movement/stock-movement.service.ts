@@ -81,7 +81,11 @@ type ResolvedLine = {
   toIntent: WarehouseLocationPostingIntent | null
   /** Cost input for a value-in line (stock arriving from outside the warehouses). */
   cost?: CostInput
+  /** Cost this value-out line through the engine (FIFO layers or the WAC pool), whatever the item's method. */
+  costOut?: boolean
 }
+/** A posted movement. The costed totals are set only when the caller asked for engine costing. */
+export type PostedMovement = StockMovementDto & { costedValueInMinor?: string; costedValueOutMinor?: string }
 type Header = Omit<NewStockMovement, "orgId" | "createdBy">
 
 const keyOf = (k: BalanceKey) => balanceKey(k.locationId, k.itemId, k.batchId)
@@ -115,9 +119,12 @@ export function createStockMovementService(deps: StockMovementServiceDeps) {
     inputLines: ResolvedLine[],
     system: SystemLocationIds,
     forwardChecks: boolean,
-    currency?: string
-  ): Promise<Failure | StockMovementDto> => {
+    currency?: string,
+    reportCosted = false
+  ): Promise<Failure | PostedMovement> => {
     let lines = inputLines
+    let costedIn = 0n
+    let costedOut = 0n
     // 1. items exist, are active and keep stock
     const itemIds = [...new Set(lines.map((l) => l.itemId))]
     const policies = await items.findPolicies(orgId, itemIds, tx)
@@ -333,7 +340,7 @@ export function createStockMovementService(deps: StockMovementServiceDeps) {
           continue
         }
         if (forwardChecks && l.fromIntent && !l.toIntent && deps.costing.isWeightedAverage && deps.costing.issueLine) {
-          if (await deps.costing.isWeightedAverage(orgId, l.itemId, tx)) {
+          if (l.costOut || (await deps.costing.isWeightedAverage(orgId, l.itemId, tx))) {
             const res = await deps.costing.issueLine(
               {
                 orgId,
@@ -342,10 +349,13 @@ export function createStockMovementService(deps: StockMovementServiceDeps) {
                 quantity: l.quantity,
                 postedAt: header.postedAt ?? new Date(),
                 currency,
+                fromLocationId: l.fromLocationId,
+                batchId: l.batchId,
               },
               tx
             )
             if (!res.ok) return failure(res.error, `${res.msg} (line ${i + 1})`)
+            costedOut += res.valueMinor ?? 0n
           }
           continue
         }
@@ -380,6 +390,7 @@ export function createStockMovementService(deps: StockMovementServiceDeps) {
           tx
         )
         if (!res.ok) return failure(res.error, `${res.msg} (line ${i + 1})`)
+        costedIn += res.valueMinor ?? 0n
       }
     }
 
@@ -405,7 +416,10 @@ export function createStockMovementService(deps: StockMovementServiceDeps) {
       tx
     )
 
-    return toStockMovementDto(inserted.row, rows)
+    const dto = toStockMovementDto(inserted.row, rows)
+    return reportCosted
+      ? { ...dto, costedValueInMinor: costedIn.toString(), costedValueOutMinor: costedOut.toString() }
+      : dto
   }
 
   return {
@@ -430,8 +444,14 @@ export function createStockMovementService(deps: StockMovementServiceDeps) {
       actorId: string | null,
       orgId: string,
       input: PostStockMovementInput,
-      tx?: Tx
-    ): Promise<Result<StockMovementDto, Code>> {
+      tx?: Tx,
+      /**
+       * `engineCosted`: every value-out line is costed by the engine (FIFO layers or the WAC pool), and
+       * the result carries the costed value of the lines (for the journal amount). Callers that still
+       * cost their own value-out do not set it.
+       */
+      opts: { engineCosted?: boolean } = {}
+    ): Promise<Result<PostedMovement, Code>> {
       if (input.lines.length === 0) {
         return fail({ error: Err.STOCK_MOVEMENT_NO_LINES, msg: message(Err.STOCK_MOVEMENT_NO_LINES) })
       }
@@ -442,7 +462,7 @@ export function createStockMovementService(deps: StockMovementServiceDeps) {
         return fail({ error: Err.STOCK_MOVEMENT_INVALID_QUANTITY, msg: message(Err.STOCK_MOVEMENT_INVALID_QUANTITY) })
       }
 
-      const run = async (t: Tx): Promise<Failure | StockMovementDto> => {
+      const run = async (t: Tx): Promise<Failure | PostedMovement> => {
         const system = await repo.findSystemLocationIds(orgId, t)
         const lines: ResolvedLine[] = []
         for (const [index, line] of input.lines.entries()) {
@@ -454,6 +474,7 @@ export function createStockMovementService(deps: StockMovementServiceDeps) {
             quantity: line.quantity,
             ...sides.value,
             cost: line.cost,
+            costOut: opts.engineCosted,
           })
         }
         return commit(
@@ -471,7 +492,8 @@ export function createStockMovementService(deps: StockMovementServiceDeps) {
           lines,
           system,
           true,
-          input.currency
+          input.currency,
+          opts.engineCosted === true
         )
       }
       const outcome = await (tx ? run(tx) : atomic(repo, run))

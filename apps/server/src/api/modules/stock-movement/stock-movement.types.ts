@@ -97,7 +97,7 @@ export interface StockCostingMoveLine {
   strict: boolean
 }
 
-type CostingResult = { ok: true } | { ok: false; error: InventoryCostingErrorCode; msg: string }
+type CostingResult = { ok: true; valueMinor?: bigint } | { ok: false; error: InventoryCostingErrorCode; msg: string }
 
 /** One value-out line (stock leaves the company: sale, purchase return, adjustment loss). */
 export interface StockCostingIssueLine {
@@ -107,6 +107,9 @@ export interface StockCostingIssueLine {
   quantity: string
   postedAt: Date
   currency?: string
+  /** Side the stock leaves and its batch: a FIFO issue takes layers of that inventory row. */
+  fromLocationId?: string
+  batchId?: string | null
 }
 
 /** One reversing line, with the line it reverses. */
@@ -128,7 +131,7 @@ export interface StockCostingPort {
    * for value-out until the later phase that moves them over.
    */
   isWeightedAverage?(orgId: string, itemId: string, tx: Tx): Promise<boolean>
-  /** Costs a value-out line of a weighted average item. */
+  /** Costs a value-out line of a weighted average item, or of any item when the caller asked for engine costing. */
   issueLine?(line: StockCostingIssueLine, tx: Tx): Promise<CostingResult>
   /** Reverses the cost entry of the original line (weighted average items). */
   reverseLine?(line: StockCostingReverseLine, tx: Tx): Promise<CostingResult>
@@ -140,7 +143,7 @@ export interface StockCostingPort {
   receiveLine(
     line: StockCostingReceiveLine,
     tx: Tx
-  ): Promise<{ ok: true } | { ok: false; error: InventoryCostingErrorCode; msg: string }>
+  ): Promise<{ ok: true; valueMinor?: bigint } | { ok: false; error: InventoryCostingErrorCode; msg: string }>
 }
 
 export interface StockMovementServiceDeps {

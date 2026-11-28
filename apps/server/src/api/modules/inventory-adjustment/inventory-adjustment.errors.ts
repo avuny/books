@@ -130,4 +130,8 @@ export const inventoryAdjustmentErrorsHttpMap = {
     statusCode: 422,
     responseMessage: "Could not determine valuation cost for positive adjustment",
   },
+  INVENTORY_ADJUSTMENT_JOURNAL_FAILED: {
+    statusCode: 422,
+    responseMessage: "The accounting entry could not be posted, so the adjustment was not confirmed",
+  },
 } as const satisfies Record<InventoryAdjustmentErrorCode, ErrorMeta>
