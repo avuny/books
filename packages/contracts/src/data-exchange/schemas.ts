@@ -76,6 +76,8 @@ export const ImportJobListResponseSchema = z.object({
 })
 
 /** Registry of importable and exportable entities, filtered by the caller's permissions. */
+export type ImportJobListResponse = z.infer<typeof ImportJobListResponseSchema>
+
 export const DataExchangeEntityDtoSchema = z.object({
   key: z.string(),
   label: z.object({ en: z.string(), ar: z.string() }),
@@ -87,3 +89,4 @@ export type DataExchangeEntityDto = z.infer<typeof DataExchangeEntityDtoSchema>
 export const ListDataExchangeEntitiesResponseSchema = z.object({
   items: z.array(DataExchangeEntityDtoSchema),
 })
+export type ListDataExchangeEntitiesResponse = z.infer<typeof ListDataExchangeEntitiesResponseSchema>
