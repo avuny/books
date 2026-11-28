@@ -89,6 +89,10 @@ export const organizations = pgTable(
       .notNull()
       .default("UTC")
       .references(() => timezones.name),
+    // One trial per organization (R21): set when the first trial starts.
+    trialUsedAt: timestamptz("trial_used_at"),
+    // Grace period after a downgrade leaves the organization over a limit (SPEC 3.2).
+    limitsGraceUntil: timestamptz("limits_grace_until"),
     ...timestamps(),
     ...softDelete(), // soft delete; code stays reserved
   },

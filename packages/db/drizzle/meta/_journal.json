@@ -271,8 +271,15 @@
     {
       "idx": 38,
       "version": "7",
-      "when": 1795888663551,
-      "tag": "0038_items_sku_barcode",
+      "when": 1795889606050,
+      "tag": "0038_billing_entitlement_schema",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1795899867475,
+      "tag": "0039_items_sku_barcode",
       "breakpoints": true
     }
   ]
