@@ -44,7 +44,9 @@ export function NavGroup({
   return (
     <SidebarGroup>
       {section.label ? (
-        <SidebarGroupLabel>{section.label}</SidebarGroupLabel>
+        <SidebarGroupLabel className="mt-3 mb-0.5 px-3 text-[10px] font-semibold uppercase tracking-widest text-sidebar-foreground/40 group-data-[collapsible=icon]:hidden">
+          {section.label}
+        </SidebarGroupLabel>
       ) : null}
       <SidebarGroupContent>
         <SidebarMenu>
