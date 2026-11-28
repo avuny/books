@@ -31,7 +31,8 @@
     "INVENTORY_ADJUSTMENT_INSUFFICIENT_STOCK": "Insufficient stock to perform this decrease adjustment",
     "INVENTORY_ADJUSTMENT_RESERVATION_VIOLATION": "Adjustment would violate existing active stock reservations",
     "INVENTORY_ADJUSTMENT_NUMBER_TAKEN": "An inventory adjustment with this number already exists",
-    "INVENTORY_ADJUSTMENT_COST_NOT_DETERMINABLE": "Could not determine valuation cost for positive adjustment"
+    "INVENTORY_ADJUSTMENT_COST_NOT_DETERMINABLE": "Could not determine valuation cost for positive adjustment",
+    "INVENTORY_ADJUSTMENT_JOURNAL_FAILED": "The accounting entry could not be posted, so the adjustment was not confirmed"
   },
   "labels": {
     "status": {

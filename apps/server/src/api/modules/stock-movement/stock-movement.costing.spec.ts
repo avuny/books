@@ -179,3 +179,33 @@ describe("stock movement costing (phase 2b)", () => {
     })
   })
 })
+
+describe("stock movement costing (phase 4, engine costed value-out)", () => {
+  const out = { itemId: "i1", fromLocationId: BIN, quantity: "4" }
+
+  it("costs a value-out line of any item through the engine and reports the value, when asked", async () => {
+    const issueLine = vi.fn(async () => ({ ok: true as const, valueMinor: 450n }))
+    const t = setup({ receiveLine: vi.fn(async () => ({ ok: true as const })), isWeightedAverage: async () => false, issueLine })
+    const res = await t.service.post("u1", ORG, { type: "adjustment", lines: [out] }, undefined, { engineCosted: true })
+    expect(res).toMatchObject({ success: true, data: { costedValueOutMinor: "450", costedValueInMinor: "0" } })
+    expect(issueLine).toHaveBeenCalledWith(
+      expect.objectContaining({ movementLineId: "l1", itemId: "i1", quantity: "4", fromLocationId: BIN }),
+      expect.anything()
+    )
+  })
+
+  it("leaves a FIFO value-out line alone when the caller costs it itself", async () => {
+    const issueLine = vi.fn(async () => ({ ok: true as const, valueMinor: 450n }))
+    const t = setup({ receiveLine: vi.fn(async () => ({ ok: true as const })), isWeightedAverage: async () => false, issueLine })
+    const res = await t.service.post("u1", ORG, { type: "sale", lines: [out] })
+    expect(res).toMatchObject({ success: true })
+    expect(issueLine).not.toHaveBeenCalled()
+  })
+
+  it("fails the posting when the engine cannot cost the line", async () => {
+    const issueLine = vi.fn(async () => ({ ok: false as const, error: "COST_UNDETERMINED" as never, msg: "no layers" }))
+    const t = setup({ receiveLine: vi.fn(async () => ({ ok: true as const })), isWeightedAverage: async () => false, issueLine })
+    const res = await t.service.post("u1", ORG, { type: "adjustment", lines: [out] }, undefined, { engineCosted: true })
+    expect(res).toMatchObject({ success: false })
+  })
+})

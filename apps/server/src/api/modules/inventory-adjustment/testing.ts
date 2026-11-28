@@ -238,7 +238,7 @@ export const dummyBatch: BatchPort = {
 }
 
 export const dummyStockMovement: StockMovementPort = {
-  async post(_actorId, _orgId, input) {
+  async post(_actorId, _orgId, input, _tx, opts) {
     if (input.lines.some((l) => !isPositiveQuantity(l.quantity))) {
       return fail({
         error: StockMovementErrorCode.STOCK_MOVEMENT_INVALID_QUANTITY,
@@ -269,6 +269,15 @@ export const dummyStockMovement: StockMovementPort = {
           fromLocationId: (l as any).fromLocationId ?? "sys-adj",
           toLocationId: (l as any).toLocationId ?? "sys-adj",
         })),
+        // Fake engine value: 100 minor units per unit leaving, 1000 per gain line.
+        ...(opts?.engineCosted
+          ? {
+              costedValueOutMinor: String(
+                input.lines.filter((l) => (l as any).fromLocationId).reduce((n, l) => n + Number(l.quantity) * 100, 0)
+              ),
+              costedValueInMinor: String(input.lines.filter((l) => (l as any).toLocationId).length * 1000),
+            }
+          : {}),
       },
     })
   },
