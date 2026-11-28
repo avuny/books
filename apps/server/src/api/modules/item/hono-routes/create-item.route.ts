@@ -54,7 +54,7 @@ export const createItemRoute = ({
     responses: {
       201: jsonOk("Item created", ItemDtoSchema),
       403: jsonError("Forbidden", [RoleErrorCode.ROLE_PERMISSION_DENIED]),
-      409: jsonError("Conflict", [Code.ITEM_NAME_TAKEN]),
+      409: jsonError("Conflict", [Code.ITEM_NAME_TAKEN, Code.ITEM_SKU_EXISTS, Code.ITEM_BARCODE_EXISTS]),
       422: jsonError("Invalid request", [
         Code.ITEM_CATEGORY_INVALID,
         Code.ITEM_UNIT_INVALID,
