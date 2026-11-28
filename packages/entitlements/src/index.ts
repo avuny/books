@@ -12,3 +12,4 @@
 export { ENTITLEMENT_KINDS, type EntitlementKind } from "@avuny/contracts/entitlement"
 export * from "./resolver.js"
 export * from "./recompute.js"
+export * from "./catalog-sync.js"

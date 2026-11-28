@@ -187,7 +187,7 @@ Spec: `PLATFORM-ADMIN-SPEC.md`. A1 needs Q15, Q16, Q18, Q23. Docs only so far.
 - **Gate A1**: the owner logs into the admin web, invites a second admin, who enrolls and logs in; every denial case tested.
 
 #### Phase A2: Plan and catalog configurator (needs S2 and Q20)
-- [ ] **A2-01** Catalog sync from code into `catalog_*` tables by seed, with display-field overrides kept (PAC7).
+- [x] **A2-01** Catalog sync from code into `catalog_*` tables by seed, with display-field overrides kept (PAC7). Done 2026-11-29 (Bot-002): migration 0042 `catalog_modules`, `catalog_features`, `catalog_limits`; `syncCatalog` in `@avuny/entitlements` takes the code catalog as an argument and never overwrites display columns; dropped keys stay with `is_active = false`.
 - [ ] **A2-02** Plans CRUD, versions, drafts, publish with validation and dependency closure (PA-R8 to PA-R10, PAC5).
 - [ ] **A2-03** Matrix editor UI and per-plan prices and add-ons.
 - [ ] **A2-04** Impact preview, history, diff, rollback; propagation rules from Q20 (additions now, removals at renewal).

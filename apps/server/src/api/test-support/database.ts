@@ -1,6 +1,12 @@
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { currencies, sql, timezones, type Database } from "@avuny/db"
+import {
+  ENTITLEMENT_FEATURE_CATALOG,
+  ENTITLEMENT_LIMIT_CATALOG,
+  ENTITLEMENT_MODULE_CATALOG,
+} from "@avuny/contracts/entitlement"
+import { syncCatalog } from "@avuny/entitlements"
 import { syncSystemPlans } from "../plan.seed.js"
 import { syncAccountingDefaults } from "../modules/accounting/accounting.seed.js"
 import { seedInventoryAdjustmentReasons } from "../modules/inventory-adjustment/inventory-adjustment.seed.js"
@@ -55,6 +61,11 @@ export async function seedReferenceData(db: Database): Promise<void> {
   await syncSystemRoles(db)
   await syncSystemUnits(db)
   await seedSidebar({ db })
+  await syncCatalog(db, {
+    modules: ENTITLEMENT_MODULE_CATALOG,
+    features: ENTITLEMENT_FEATURE_CATALOG,
+    limits: ENTITLEMENT_LIMIT_CATALOG,
+  })
   await syncSystemPlans(db)
   await syncAccountingDefaults(db)
   await seedInventoryAdjustmentReasons({ db })
