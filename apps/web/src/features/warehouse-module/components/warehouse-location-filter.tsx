@@ -29,6 +29,8 @@ export interface WarehouseLocationFilterProps {
   className?: string
   /** If true, strictly physical non-system warehouses and their locations are shown. Virtual warehouses are hidden. */
   physicalOnly?: boolean
+  /** If true, at most one warehouse and one location can be chosen. Use it where the API takes a single id. */
+  single?: boolean
 }
 
 function PhysicalVirtualBadge({
@@ -58,6 +60,7 @@ export function WarehouseLocationFilter({
   disabled = false,
   className,
   physicalOnly = false,
+  single = false,
 }: WarehouseLocationFilterProps) {
   const { t } = useTranslation("warehouse")
 
@@ -68,8 +71,8 @@ export function WarehouseLocationFilter({
 
   const copy = React.useMemo(
     () => ({
-      allWarehouses: t("filter.allWarehouses", "<All warehouses>"),
-      allLocations: t("filter.allLocations", "<All locations>"),
+      allWarehouses: t("filter.allWarehouses", "All warehouses"),
+      allLocations: t("filter.allLocations", "All locations"),
       searchWarehouse: t("filter.searchWarehouse", "Search warehouses..."),
       searchLocation: t("filter.searchLocation", "Search locations..."),
       noWarehouses: t("filter.noWarehouses", "No warehouses found"),
@@ -148,7 +151,10 @@ export function WarehouseLocationFilter({
   const toggleWarehouse = (warehouseId: string) => {
     const isSelected = value.warehouseIds.includes(warehouseId)
     let nextWarehouses: string[]
-    if (isSelected) {
+    if (single) {
+      nextWarehouses = isSelected ? [] : [warehouseId]
+      setWarehouseOpen(false)
+    } else if (isSelected) {
       nextWarehouses = value.warehouseIds.filter((id) => id !== warehouseId)
     } else {
       nextWarehouses = [...value.warehouseIds, warehouseId]
@@ -173,7 +179,10 @@ export function WarehouseLocationFilter({
   const toggleLocation = (locationId: string) => {
     const isSelected = value.locationIds.includes(locationId)
     let nextLocations: string[]
-    if (isSelected) {
+    if (single) {
+      nextLocations = isSelected ? [] : [locationId]
+      setLocationOpen(false)
+    } else if (isSelected) {
       nextLocations = value.locationIds.filter((id) => id !== locationId)
     } else {
       nextLocations = [...value.locationIds, locationId]
