@@ -267,6 +267,13 @@
       "when": 1795872056852,
       "tag": "0037_inventory_costing_foundation",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1795888663551,
+      "tag": "0038_items_sku_barcode",
+      "breakpoints": true
     }
   ]
 }
