@@ -9,6 +9,7 @@ One row per module. Update in the same commit that changes status. Statuses: pro
 | organization-invitation, organization-user | done | n/a | n/a | unit | no int/e2e |
 | role | done | n/a | n/a | unit | audit B7, B12 |
 | party (customer, vendor) | in-progress | [SPEC](../modules/party/SPEC.md) | [PROGRESS](../modules/party/PROGRESS.md) | int | phase 7 of 9 |
+| import-export (data exchange) | in-progress | [SPEC](../modules/import-export/SPEC.md) | [PROGRESS](../modules/import-export/PROGRESS.md) | [TEST-PLAN](../modules/import-export/TEST-PLAN.md) | phase 1 of 15 |
 | unit, unit-collection, item-category | done | n/a | n/a | unit | no int/e2e |
 | item | done | n/a | n/a | unit | audit B2, B8 |
 | warehouse, warehouse-location | done | n/a | n/a | unit | audit B9 |

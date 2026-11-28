@@ -1,0 +1,20 @@
+{
+  "errors": {
+    "DATA_EXCHANGE_FORBIDDEN": "You do not have access to import or export this data",
+    "DATA_EXCHANGE_JOB_NOT_FOUND": "Job not found",
+    "IMPORT_INVALID_STATE": "This action is not allowed in the job's current state",
+    "IMPORT_VALIDATION_STALE": "The mapping or options changed after validation. Validate again before starting",
+    "IMPORT_LOCKED": "Another import for this data is already running",
+    "IMPORT_TOO_MANY_OPEN_JOBS": "Too many open import jobs. Finish or cancel one first",
+    "IMPORT_FILE_TOO_LARGE": "The file is over the size limit",
+    "IMPORT_FILE_EMPTY": "The file has no rows",
+    "IMPORT_FILE_UNREADABLE": "The file could not be read",
+    "IMPORT_ENTITY_UNSUPPORTED": "This type of data cannot be imported yet",
+    "IMPORT_PERMISSION_REVOKED": "Your permission changed, so the import was paused",
+    "EXPORT_TOO_LARGE": "The export is over the size limit",
+    "EXPORT_RELATION_LIMIT": "Too many related records for this export",
+    "EXPORT_EXPIRED": "The export file has expired",
+    "EXPORT_NOT_READY": "The export file is not ready yet",
+    "EXPORT_FIELD_FORBIDDEN": "You do not have access to one of the selected fields"
+  }
+}

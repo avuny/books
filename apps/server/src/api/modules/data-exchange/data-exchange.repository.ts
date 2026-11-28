@@ -1,0 +1,144 @@
+import { and, asc, count, desc, eq, inArray, notInArray, or, sql } from "drizzle-orm"
+import { importJobs, importRows, type DB, type ImportJob, type Tx } from "@avuny/db"
+import { IMPORT_JOB_FINAL_STATUSES } from "@avuny/contracts"
+import { isUniqueViolation } from "../shared/pg-errors.js"
+import type { DataExchangeRepository } from "./data-exchange.types.js"
+
+const LOCK_INDEX = "ux_import_job_org_lock_processing"
+/** A row is retried at most this many times (import.md section 10). */
+export const IMPORT_ROW_MAX_ATTEMPTS = 3
+
+export function createDataExchangeRepository({ db }: { db: DB }): DataExchangeRepository {
+  const ex = (tx?: Tx) => tx ?? db
+  return {
+    async insertJob(values, tx) {
+      const [row] = await ex(tx).insert(importJobs).values(values).returning()
+      return row!
+    },
+
+    async findJob(orgId, jobId, tx) {
+      const [row] = await ex(tx)
+        .select()
+        .from(importJobs)
+        .where(and(eq(importJobs.orgId, orgId), eq(importJobs.id, jobId)))
+        .limit(1)
+      return row ?? null
+    },
+
+    async listJobs(orgId, visibility, query, tx) {
+      const visible =
+        visibility.entities.length > 0
+          ? or(
+              eq(importJobs.createdBy, visibility.actorId),
+              inArray(importJobs.entity, [...visibility.entities])
+            )
+          : eq(importJobs.createdBy, visibility.actorId)
+      const where = and(
+        eq(importJobs.orgId, orgId),
+        visible,
+        query.status ? eq(importJobs.status, query.status) : undefined,
+        query.entity ? eq(importJobs.entity, query.entity) : undefined
+      )
+      const [rows, [totalRow]] = await Promise.all([
+        ex(tx)
+          .select()
+          .from(importJobs)
+          .where(where)
+          .orderBy(desc(importJobs.createdAt), desc(importJobs.id))
+          .limit(query.pageSize)
+          .offset((query.page - 1) * query.pageSize),
+        ex(tx).select({ n: count() }).from(importJobs).where(where),
+      ])
+      return { rows, total: Number(totalRow?.n ?? 0) }
+    },
+
+    async countOpenJobs(orgId, tx) {
+      const [row] = await ex(tx)
+        .select({ n: count() })
+        .from(importJobs)
+        .where(
+          and(
+            eq(importJobs.orgId, orgId),
+            notInArray(importJobs.status, [...IMPORT_JOB_FINAL_STATUSES])
+          )
+        )
+      return Number(row?.n ?? 0)
+    },
+
+    async transition(orgId, jobId, from, to, patch, tx) {
+      let updated: ImportJob | undefined
+      try {
+        ;[updated] = await ex(tx)
+          .update(importJobs)
+          .set({ ...patch, status: to, updatedAt: new Date() })
+          .where(
+            and(
+              eq(importJobs.orgId, orgId),
+              eq(importJobs.id, jobId),
+              inArray(importJobs.status, [...from])
+            )
+          )
+          .returning()
+      } catch (err) {
+        if (isUniqueViolation(err, LOCK_INDEX)) return { ok: false, reason: "locked" }
+        throw err
+      }
+      if (updated) return { ok: true, job: updated }
+      const exists = await this.findJob(orgId, jobId, tx)
+      return { ok: false, reason: exists ? "invalid_state" : "not_found" }
+    },
+
+    async insertRows(rows, tx) {
+      if (rows.length === 0) return 0
+      const inserted = await ex(tx).insert(importRows).values(rows).returning({ id: importRows.id })
+      return inserted.length
+    },
+
+    async claimRows(orgId, jobId, limit, leaseSeconds, tx) {
+      const executor = ex(tx)
+      // One statement. The CTE is MATERIALIZED so the LIMIT and the row locks are evaluated once;
+      // a plain IN (subquery) lets the planner re-run it per row and claim more than `limit`.
+      const claimed = await executor.execute(sql`
+        with candidates as materialized (
+          select id from import_rows
+          where org_id = ${orgId}
+            and job_id = ${jobId}
+            and attempt < ${IMPORT_ROW_MAX_ATTEMPTS}
+            and (status in ('PENDING', 'RETRY') or (status = 'CLAIMED' and locked_until < now()))
+          order by row_no
+          limit ${limit}
+          for update skip locked
+        )
+        update import_rows r
+        set status = 'CLAIMED',
+            locked_until = now() + make_interval(secs => ${leaseSeconds}),
+            attempt = r.attempt + 1
+        from candidates c
+        where r.id = c.id
+        returning r.id
+      `)
+      const list = (Array.isArray(claimed) ? claimed : (claimed as { rows: unknown[] }).rows) as { id: string }[]
+      const ids = list.map((r) => r.id)
+      if (ids.length === 0) return []
+      return executor
+        .select()
+        .from(importRows)
+        .where(and(eq(importRows.orgId, orgId), inArray(importRows.id, ids)))
+        .orderBy(asc(importRows.rowNo))
+    },
+
+    async remainingRows(orgId, jobId, tx) {
+      const [row] = await ex(tx)
+        .select({ n: count() })
+        .from(importRows)
+        .where(
+          and(
+            eq(importRows.orgId, orgId),
+            eq(importRows.jobId, jobId),
+            inArray(importRows.status, ["PENDING", "RETRY", "CLAIMED"])
+          )
+        )
+      return Number(row?.n ?? 0)
+    },
+  }
+}
