@@ -2,7 +2,14 @@ import {
   SYSTEM_PLANS,
   systemPlanEntitlements,
 } from "@avuny/contracts/entitlement"
-import { eq, planEntitlements, plans, type Database } from "@avuny/db"
+import {
+  and,
+  eq,
+  planEntitlements,
+  planVersions,
+  plans,
+  type Database,
+} from "@avuny/db"
 
 export interface SyncSystemPlansSummary {
   plansCreated: number
@@ -52,18 +59,43 @@ export async function syncSystemPlans(
       if (!row || (row.metadata as { starterSeeded?: boolean }).starterSeeded)
         continue
 
+      // Entitlements hang off a plan version (Q20). Use the published one, creating version 1 when
+      // the plan has none (a plan row made by hand or by an older migration).
+      let [version] = await tx
+        .select({ id: planVersions.id })
+        .from(planVersions)
+        .where(
+          and(
+            eq(planVersions.planId, row.id),
+            eq(planVersions.status, "published")
+          )
+        )
+      if (!version) {
+        ;[version] = await tx
+          .insert(planVersions)
+          .values({
+            planId: row.id,
+            version: 1,
+            status: "published",
+            reason: "Starter seed",
+            publishedAt: new Date(),
+          })
+          .returning({ id: planVersions.id })
+      }
+      if (!version) continue
+
       const added = await tx
         .insert(planEntitlements)
         .values(
           systemPlanEntitlements(def).map((e) => ({
-            planId: row.id,
+            planVersionId: version.id,
             key: e.key,
             kind: "module" as const,
             value: e.value,
           }))
         )
         .onConflictDoNothing({
-          target: [planEntitlements.planId, planEntitlements.key],
+          target: [planEntitlements.planVersionId, planEntitlements.key],
         })
         .returning({ id: planEntitlements.id })
       entitlementsInserted += added.length

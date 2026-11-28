@@ -11,6 +11,7 @@ import {
   organizationEntitlements,
   organizationModules,
   planEntitlements,
+  planVersions,
   plans,
   subscriptionAddons,
   subscriptions,
@@ -93,7 +94,11 @@ export async function recomputeEntitlements(
     .for("update")
 
   const [sub] = await tx
-    .select({ id: subscriptions.id, planId: subscriptions.planId })
+    .select({
+      id: subscriptions.id,
+      planId: subscriptions.planId,
+      planVersionId: subscriptions.planVersionId,
+    })
     .from(subscriptions)
     .where(
       and(
@@ -113,11 +118,29 @@ export async function recomputeEntitlements(
         .where(sql`${plans.metadata}->>'defaultForNewOrgs' = 'true'`)
         .limit(1)
 
-  const planRows = plan
+  // The subscription's pinned version, else the plan's published version (Q20).
+  const [version] = plan
+    ? sub?.planVersionId
+      ? await tx
+          .select({ id: planVersions.id })
+          .from(planVersions)
+          .where(eq(planVersions.id, sub.planVersionId))
+      : await tx
+          .select({ id: planVersions.id })
+          .from(planVersions)
+          .where(
+            and(
+              eq(planVersions.planId, plan.id),
+              eq(planVersions.status, "published")
+            )
+          )
+    : []
+
+  const planRows = version
     ? await tx
         .select({ key: planEntitlements.key, value: planEntitlements.value })
         .from(planEntitlements)
-        .where(eq(planEntitlements.planId, plan.id))
+        .where(eq(planEntitlements.planVersionId, version.id))
     : null
 
   const addonRows: ResolverAddon[] = sub

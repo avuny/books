@@ -8,6 +8,8 @@ import {
   organizationActivityLogs,
   organizationEntitlements,
   organizationModules,
+  planEntitlements,
+  planVersions,
   plans,
   subscriptions,
 } from "@avuny/db"
@@ -114,5 +116,80 @@ describe("recomputeEntitlements (real database)", () => {
     expect(
       disabled.map((l) => (l.metadata as { module: string }).module)
     ).toContain("sales")
+  })
+
+  it("uses the pinned plan version, and follows the published one when unpinned (Q20)", async () => {
+    // A plan made for this test, so the shared starter plans stay untouched for other tests.
+    const [plan] = await db
+      .insert(plans)
+      .values({ code: `pin_test_${Date.now()}`, name: "Pin test", tier: 1 })
+      .returning()
+    const [v1] = await db
+      .insert(planVersions)
+      .values({
+        planId: plan!.id,
+        version: 1,
+        status: "published",
+        publishedAt: new Date(),
+      })
+      .returning()
+    await db.insert(planEntitlements).values([
+      {
+        planVersionId: v1!.id,
+        key: "module.inventory",
+        kind: "module",
+        value: true,
+      },
+      {
+        planVersionId: v1!.id,
+        key: "module.accounting",
+        kind: "module",
+        value: true,
+      },
+    ])
+    // Publish version 2 without accounting.
+    await db
+      .update(planVersions)
+      .set({ status: "superseded" })
+      .where(eq(planVersions.id, v1!.id))
+    const [v2] = await db
+      .insert(planVersions)
+      .values({
+        planId: plan!.id,
+        version: 2,
+        status: "published",
+        publishedAt: new Date(),
+      })
+      .returning()
+    await db
+      .insert(planEntitlements)
+      .values({
+        planVersionId: v2!.id,
+        key: "module.inventory",
+        kind: "module",
+        value: true,
+      })
+    await db
+      .insert(organizationModules)
+      .values({ orgId, moduleKey: "module.accounting", enabled: true })
+
+    // Sold on version 1 (pinned).
+    await db
+      .update(subscriptions)
+      .set({ planId: plan!.id, planVersionId: v1!.id })
+      .where(eq(subscriptions.orgId, orgId))
+    const pinned = await recomputeEntitlements(db, orgId, {
+      cause: "test_pinned",
+    })
+    expect(pinned.snapshot.modules.accounting.entitled).toBe(true)
+
+    await db
+      .update(subscriptions)
+      .set({ planVersionId: null })
+      .where(eq(subscriptions.orgId, orgId))
+    const unpinned = await recomputeEntitlements(db, orgId, {
+      cause: "test_unpinned",
+    })
+    expect(unpinned.snapshot.modules.accounting.entitled).toBe(false)
   })
 })

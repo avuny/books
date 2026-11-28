@@ -1,10 +1,10 @@
 import { beforeAll, describe, expect, it } from "vitest"
-import { eq } from "drizzle-orm"
+import { and, eq } from "drizzle-orm"
 import {
   SYSTEM_PLANS,
   systemPlanEntitlements,
 } from "@avuny/contracts/entitlement"
-import { planEntitlements, plans } from "@avuny/db"
+import { planEntitlements, planVersions, plans } from "@avuny/db"
 import { createTestApp } from "./test-support/index.js"
 import { syncSystemPlans } from "./plan.seed.js"
 
@@ -17,18 +17,30 @@ describe("syncSystemPlans (real database)", () => {
 
   const modulesOf = async (code: string) => {
     const [plan] = await db.select().from(plans).where(eq(plans.code, code))
-    const rows = plan
+    const [version] = plan
+      ? await db
+          .select()
+          .from(planVersions)
+          .where(
+            and(
+              eq(planVersions.planId, plan.id),
+              eq(planVersions.status, "published")
+            )
+          )
+      : []
+    const rows = version
       ? await db
           .select()
           .from(planEntitlements)
-          .where(eq(planEntitlements.planId, plan.id))
+          .where(eq(planEntitlements.planVersionId, version.id))
       : []
-    return { plan, rows }
+    return { plan, version, rows }
   }
 
   it("creates the four system plans with their module entitlements", async () => {
     for (const def of SYSTEM_PLANS) {
-      const { plan, rows } = await modulesOf(def.code)
+      const { plan, version, rows } = await modulesOf(def.code)
+      expect(version?.version).toBe(1)
       expect(plan?.isPublic).toBe(def.isPublic)
       expect(plan?.isPurchasable).toBe(def.isPurchasable)
       expect(plan?.trialDays).toBe(def.trialDays)
@@ -67,15 +79,13 @@ describe("syncSystemPlans (real database)", () => {
       (await modulesOf("legacy")).rows.find((r) => r.key === "module.assembly")
     ).toBeUndefined()
     // restore for other tests in this file's database
-    const { plan } = await modulesOf("legacy")
-    await db
-      .insert(planEntitlements)
-      .values({
-        planId: plan!.id,
-        key: "module.assembly",
-        kind: "module",
-        value: true,
-      })
+    const { version } = await modulesOf("legacy")
+    await db.insert(planEntitlements).values({
+      planVersionId: version!.id,
+      key: "module.assembly",
+      kind: "module",
+      value: true,
+    })
   })
 
   it("flags exactly one starter default plan for new organizations", async () => {

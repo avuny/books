@@ -302,6 +302,13 @@
       "when": 1795906879816,
       "tag": "0042_catalog_tables",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1795907806982,
+      "tag": "0043_plan_versions",
+      "breakpoints": true
     }
   ]
 }
