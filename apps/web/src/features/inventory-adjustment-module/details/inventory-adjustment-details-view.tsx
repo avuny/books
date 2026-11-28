@@ -34,6 +34,7 @@ import type {
   InventoryAdjustmentDto,
   InventoryAdjustmentStatus,
 } from "../types"
+import { formatQuantity } from "@/lib/format-quantity"
 
 export type InventoryAdjustmentDetailsViewCopy = {
   backLabel: string
@@ -616,7 +617,7 @@ export function InventoryAdjustmentDetailsView({
                           )}
                         </td>
                         <td className="px-4 py-3 text-end font-mono text-xs text-muted-foreground tabular-nums">
-                          <span>{line.systemQuantityBase}</span>
+                          <span>{formatQuantity(line.systemQuantityBase)}</span>
                           {unitLabel && (
                             <span className="ms-1 text-[11px] text-muted-foreground">
                               {unitLabel}
@@ -624,7 +625,7 @@ export function InventoryAdjustmentDetailsView({
                           )}
                         </td>
                         <td className="px-4 py-3 text-end font-mono text-xs font-semibold text-foreground tabular-nums">
-                          <span>{line.countedQuantity}</span>
+                          <span>{formatQuantity(line.countedQuantity)}</span>
                           {unitLabel && (
                             <span className="ms-1 text-[11px] font-normal text-muted-foreground">
                               {unitLabel}
@@ -642,8 +643,8 @@ export function InventoryAdjustmentDetailsView({
                             }`}
                           >
                             {deltaNum > 0
-                              ? `+${line.quantityDeltaBase}`
-                              : line.quantityDeltaBase}
+                              ? `+${formatQuantity(line.quantityDeltaBase)}`
+                              : formatQuantity(line.quantityDeltaBase)}
                             {unitLabel && (
                               <span className="ms-1 text-[11px] font-normal opacity-80">
                                 {unitLabel}

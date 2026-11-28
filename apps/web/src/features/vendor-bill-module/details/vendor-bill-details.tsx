@@ -22,6 +22,7 @@ import {
   useVendorBillAbilities,
 } from "../vendor-bill-api"
 import { BillPaymentDialog } from "./payment-dialog"
+import { formatQuantity } from "@/lib/format-quantity"
 
 type Props = { orgId: string; billId: string; onBack: () => void }
 
@@ -131,7 +132,7 @@ export function VendorBillDetails({ orgId, billId, onBack }: Props) {
                 <tr key={l.id} className="border-t">
                   <td className="px-3 py-2">{l.itemName ?? l.itemId}</td>
                   <td className="px-3 py-2">{l.purchaseReceiptNumber ?? ""}</td>
-                  <td className="px-3 py-2">{l.billedQty} {l.unitSymbol ?? ""}</td>
+                  <td className="px-3 py-2">{formatQuantity(l.billedQty)} {l.unitSymbol ?? ""}</td>
                   <td className="px-3 py-2">{money(l.netAmount)}</td>
                   <td className="px-3 py-2">{money(l.taxAmount)}</td>
                   <td className="px-3 py-2">{money(l.lineTotal)}</td>
@@ -161,7 +162,7 @@ export function VendorBillDetails({ orgId, billId, onBack }: Props) {
           <Textarea value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t("ui.reason")} aria-label={t("ui.reason")} />
           <DialogFooter>
             <Button variant="outline" onClick={() => setDialog(null)}>{t("ui.cancel")}</Button>
-            <Button onClick={reverse} disabled={reverseMutation.isPending || !reason.trim()}>{t("ui.reverse")}</Button>
+            <Button loading={reverseMutation.isPending} onClick={reverse} disabled={reverseMutation.isPending || !reason.trim()}>{t("ui.reverse")}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

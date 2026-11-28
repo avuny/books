@@ -24,6 +24,7 @@ import {
   useSalesOrder,
   useSalesOrderAbilities,
 } from "../sales-order-api"
+import { formatQuantity } from "@/lib/format-quantity"
 
 type Props = { orgId: string; orderId: string; onBack: () => void; onEdit?: () => void }
 type Action = "confirm" | "close" | "cancel" | null
@@ -152,10 +153,10 @@ export function SalesOrderDetails({ orgId, orderId, onBack, onEdit }: Props) {
                 <tr key={l.id} className="border-t">
                   <td className="px-3 py-2">{l.itemName ?? l.itemId}</td>
                   <td className="px-3 py-2">{l.locationName ?? l.locationCode ?? "—"}</td>
-                  <td className="px-3 py-2 tabular-nums">{l.orderedQty} {l.unitSymbol ?? ""}</td>
-                  <td className="px-3 py-2 tabular-nums">{l.reservedBaseQty}</td>
-                  <td className="px-3 py-2 tabular-nums">{l.deliveredBaseQty}</td>
-                  <td className="px-3 py-2 tabular-nums">{l.unreservedOpenBaseQty}</td>
+                  <td className="px-3 py-2 tabular-nums">{formatQuantity(l.orderedQty)} {l.unitSymbol ?? ""}</td>
+                  <td className="px-3 py-2 tabular-nums">{formatQuantity(l.reservedBaseQty)}</td>
+                  <td className="px-3 py-2 tabular-nums">{formatQuantity(l.deliveredBaseQty)}</td>
+                  <td className="px-3 py-2 tabular-nums">{formatQuantity(l.unreservedOpenBaseQty)}</td>
                   <td className="px-3 py-2 tabular-nums">{money(l.unitPrice)}</td>
                   <td className="px-3 py-2 tabular-nums">{bpsToPercent(l.discountRateBps)}%</td>
                   <td className="px-3 py-2 tabular-nums">{money(l.lineNetAmount)}</td>
@@ -202,7 +203,7 @@ export function SalesOrderDetails({ orgId, orderId, onBack, onEdit }: Props) {
           </label>
           <DialogFooter>
             <Button variant="outline" onClick={reset} disabled={busy}>{t("actions.dismiss")}</Button>
-            <Button onClick={submit} disabled={busy}>{t("actions.confirm")}</Button>
+            <Button loading={busy} onClick={submit} disabled={busy}>{t("actions.confirm")}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -223,7 +224,7 @@ export function SalesOrderDetails({ orgId, orderId, onBack, onEdit }: Props) {
           />
           <DialogFooter>
             <Button variant="outline" onClick={reset} disabled={busy}>{t("actions.dismiss")}</Button>
-            <Button onClick={submit} disabled={busy || (action === "close" && !reason.trim())}>
+            <Button loading={busy} onClick={submit} disabled={busy || (action === "close" && !reason.trim())}>
               {action === "close" ? t("actions.close") : t("actions.cancel")}
             </Button>
           </DialogFooter>
