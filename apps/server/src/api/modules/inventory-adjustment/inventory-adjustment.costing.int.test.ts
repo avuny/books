@@ -49,6 +49,11 @@ describe("inventory adjustment costing (integration)", { timeout: 120_000 }, () 
   async function arrange(method: "fifo" | "weighted_average") {
     const { owner, org } = await createUserWithOrganization(t.app)
     await db.transaction((tx) => seedDefaults(tx, org.id))
+    // A new organization has no chart of accounts in tests (the seed runs once before them).
+    await db.transaction(async (tx) => {
+      const chart = await accounting.initializeChartOfAccounts(org.id, tx)
+      if (!chart.success) throw new Error(`chart failed: ${chart.error}`)
+    })
     const [bin] = await db
       .select({ id: warehouseLocations.id, warehouseId: warehouseLocations.warehouseId })
       .from(warehouseLocations)
