@@ -9,9 +9,20 @@ Owner decision (2026-11-29): billing, entitlements and payment gateway adapters 
 | `@avuny/entitlements` | Pure resolver, snapshot recompute, module/feature/limit rules | its own contracts, a storage port | `apps/*`, books modules, `@avuny/db` tables of the books app |
 | `@avuny/billing` (new, S6) | `BillingProvider` port, `BillingProviderRegistry`, subscription state machine, event ledger rules | entitlements types, storage port | `apps/*`, books modules |
 | `@avuny/billing-paymob`, `@avuny/billing-stripe`, `@avuny/billing-manual` (new, S6) | One gateway adapter each | `@avuny/billing` port, fetch, Web Crypto | anything else |
-| Apps (`apps/server`, `apps/platform-server`) | Wiring only: build the registry, pass storage, secrets, product catalog and audit sink in | the packages above | n/a |
+| `@avuny/platform-admin-api` and `@avuny/platform-admin-ui` (A1 to A8, target) | Admin panel: plan and catalog configurator, overrides, organizations, subscriptions, payments, gateways, jobs, audit, roles | the packages above, a product config, storage and auth ports | `apps/*`, books modules, books copy, books routes |
+| Apps (`apps/server`, `apps/platform-server`, `apps/platform-web`) | Wiring only: build the registry, pass storage, secrets, product catalog and audit sink in | the packages above | n/a |
 
 Rule: dependencies point one way, apps to packages. A package never imports an app, a route, a books module or a books table.
+
+## The admin app is reusable too (owner decision, 2026-11-29)
+
+The admin panel is config-driven and holds no avuny-books code. A second product supplies a product config and adapters; the panel code does not change.
+- **Product config**: product name, brand (logo, colors), locales, the catalog (modules, features, limits with labels), tenant noun ("organization", "workspace"), enabled admin roles and their permissions, enabled screens (landing editor A8 optional).
+- **Tenant source port**: list and read tenants, their owners and member counts, usage per limit. The panel never queries books tables; the host maps its own tenant and usage data.
+- **Auth port**: admin identity, TOTP, sessions. The books implementation is one adapter.
+- **Jobs and templates**: scheduled jobs, reminder templates and dunning steps are data in the panel's own tables, edited in the panel.
+- **Copy and branding** come from the product config, not from strings in components. Books text such as "Books", "organization" or inventory terms must not appear in panel components.
+- **Storage**: the panel's own tables (platform admins, roles, jobs, templates, payment providers, audit) are a reference schema the host migrates.
 
 ## What the host product injects
 
@@ -41,4 +52,4 @@ Rule: dependencies point one way, apps to packages. A package never imports an a
 ## Not decided
 
 - Whether the reusable packages are published to a private registry or copied by git. Needs the owner.
-- Whether the admin app (`apps/platform-*`) is reusable too. This page covers only the packages above.
+- How the panel UI is shared: a package with a config object, or a template repo. Needs a decision before A2 UI work grows.
