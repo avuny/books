@@ -35,7 +35,6 @@ export async function syncSystemPlans(
           isPurchasable: def.isPurchasable,
           trialDays: def.trialDays,
           sort: def.sort,
-          metadata: def.isDefaultForNewOrgs ? { defaultForNewOrgs: true } : {},
         })
         .onConflictDoNothing({ target: plans.code })
         .returning({ id: plans.id })
@@ -43,10 +42,15 @@ export async function syncSystemPlans(
       const created = inserted.length > 0
       if (created) plansCreated += 1
 
-      // Existing plans are admin-owned: nothing is added or changed.
-      if (!created) continue
-      const [row] = inserted
-      if (!row) continue
+      // Starter data goes in exactly once per plan, tracked by `metadata.starterSeeded`. The row may
+      // already exist (migration 0039 creates `legacy`), so this is not tied to the insert above.
+      // After that the plan is admin-owned: nothing is added, changed or re-added.
+      const [row] = await tx
+        .select({ id: plans.id, metadata: plans.metadata })
+        .from(plans)
+        .where(eq(plans.code, def.code))
+      if (!row || (row.metadata as { starterSeeded?: boolean }).starterSeeded)
+        continue
 
       const added = await tx
         .insert(planEntitlements)
@@ -63,6 +67,16 @@ export async function syncSystemPlans(
         })
         .returning({ id: planEntitlements.id })
       entitlementsInserted += added.length
+      await tx
+        .update(plans)
+        .set({
+          metadata: {
+            ...row.metadata,
+            starterSeeded: true,
+            ...(def.isDefaultForNewOrgs ? { defaultForNewOrgs: true } : {}),
+          },
+        })
+        .where(eq(plans.id, row.id))
     }
   }
 
