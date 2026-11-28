@@ -92,6 +92,17 @@ export const MODULES = {
     },
   },
 
+  // Entitlement changes of an organization (saas-architecture R22). Logged by the entitlement
+  // service in the transaction that changes the inputs; resource_id is the organization id.
+  entitlement: {
+    product: "core",
+    actions: {
+      recomputed: { event: "recomputed" },
+      module_enabled: { event: "module_enabled" },
+      module_disabled: { event: "module_disabled" },
+    },
+  },
+
   // -- users ---------------------------------------------------------------
   role: {
     product: "core",

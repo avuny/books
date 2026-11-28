@@ -13,9 +13,8 @@ export interface SyncSystemPlansSummary {
  * Idempotent deploy-time sync of the system plans (free, pro, max, legacy), SPEC Q1 to Q4, R20.
  * Takes its data from @avuny/contracts (SYSTEM_PLANS).
  *
- * Insert-only: an existing plan row and its entitlements are never changed, because once the
- * admin panel edits a plan the database is the source of truth. The only extension is `legacy`:
- * it gains every module it lacks, so a module added later is on for legacy organizations.
+ * Starter data only. Insert-only: an existing plan row and its entitlements are never changed,
+ * because plans are configured in the admin app and the database is the source of truth.
  */
 export async function syncSystemPlans(
   db: Database
@@ -43,16 +42,15 @@ export async function syncSystemPlans(
       const created = inserted.length > 0
       if (created) plansCreated += 1
 
-      // New plans get their full set; legacy also gets any module it does not have yet.
-      if (!created && !def.includesAllModules) continue
-
-      const [row] = created
-        ? inserted
-        : await tx
-            .select({ id: plans.id })
-            .from(plans)
-            .where(eq(plans.code, def.code))
-      if (!row) continue
+      // Starter data goes in exactly once per plan, tracked by `metadata.starterSeeded`. The row may
+      // already exist (migration 0039 creates `legacy`), so this is not tied to the insert above.
+      // After that the plan is admin-owned: nothing is added, changed or re-added.
+      const [row] = await tx
+        .select({ id: plans.id, metadata: plans.metadata })
+        .from(plans)
+        .where(eq(plans.code, def.code))
+      if (!row || (row.metadata as { starterSeeded?: boolean }).starterSeeded)
+        continue
 
       const added = await tx
         .insert(planEntitlements)
@@ -69,6 +67,16 @@ export async function syncSystemPlans(
         })
         .returning({ id: planEntitlements.id })
       entitlementsInserted += added.length
+      await tx
+        .update(plans)
+        .set({
+          metadata: {
+            ...row.metadata,
+            starterSeeded: true,
+            ...(def.isDefaultForNewOrgs ? { defaultForNewOrgs: true } : {}),
+          },
+        })
+        .where(eq(plans.id, row.id))
     }
   }
 
