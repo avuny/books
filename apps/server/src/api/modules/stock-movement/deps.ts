@@ -1,5 +1,5 @@
 import { and, eq } from "drizzle-orm"
-import { inventoryItemBatches, inventoryItems, organizations } from "@avuny/db"
+import { inventoryItemBatches, inventoryItems, organizations, type Tx } from "@avuny/db"
 import { db } from "../../db.js"
 import { getInventoryCostingService } from "../inventory-costing/index.js"
 import { getInventoryCostingRepository, getValuationEngine } from "../inventory-costing/deps.js"
@@ -11,6 +11,32 @@ import { getWarehouseLocationService } from "../warehouse-location/index.js"
 import { createStockMovementRepository } from "./stock-movement.repository.js"
 import { createStockMovementService } from "./stock-movement.service.js"
 import type { StockMovementRepository, StockMovementService } from "./stock-movement.types.js"
+
+/** The inventory row (and batch row) of an item at a location, after the stock lock. */
+async function findStockRows(tx: Tx, orgId: string, itemId: string, locationId: string, batchId: string | null) {
+  const [inv] = await tx
+    .select({ id: inventoryItems.id })
+    .from(inventoryItems)
+    .where(and(eq(inventoryItems.orgId, orgId), eq(inventoryItems.itemId, itemId), eq(inventoryItems.locationId, locationId)))
+    .limit(1)
+  if (!inv) throw new Error("Inventory item row missing after stock lock")
+  let batchRowId: string | null = null
+  if (batchId) {
+    const [b] = await tx
+      .select({ id: inventoryItemBatches.id })
+      .from(inventoryItemBatches)
+      .where(
+        and(
+          eq(inventoryItemBatches.orgId, orgId),
+          eq(inventoryItemBatches.inventoryItemId, inv.id),
+          eq(inventoryItemBatches.batchId, batchId)
+        )
+      )
+      .limit(1)
+    batchRowId = b?.id ?? null
+  }
+  return { inventoryItemId: inv.id, batchRowId }
+}
 
 let _repo: StockMovementRepository | undefined
 let _service: StockMovementService | undefined
@@ -47,12 +73,22 @@ export function getStockMovementService(): StockMovementService {
             .limit(1)
           currency = org?.currency ?? "USD"
         }
+        const method = toEngineMethod(await getInventoryCostingRepository().findValuationMethod(line.orgId, line.itemId, tx))
+        let inventoryItemId = ""
+        let inventoryItemBatchId: string | null = null
+        if (method === "FIFO") {
+          // A FIFO issue takes the layers of the inventory row the stock leaves from.
+          if (!line.fromLocationId) throw new Error("A FIFO issue needs the location the stock leaves")
+          const rows = await findStockRows(tx, line.orgId, line.itemId, line.fromLocationId, line.batchId ?? null)
+          inventoryItemId = rows.inventoryItemId
+          inventoryItemBatchId = rows.batchRowId
+        }
         const res = await getValuationEngine().issue(
           {
-            method: "WAC",
+            method,
             orgId: line.orgId,
-            inventoryItemId: "",
-            inventoryItemBatchId: null,
+            inventoryItemId,
+            inventoryItemBatchId,
             outgoingMovementLineId: line.movementLineId,
             quantity: line.quantity,
             itemId: line.itemId,
@@ -61,7 +97,7 @@ export function getStockMovementService(): StockMovementService {
           },
           tx
         )
-        return res.ok ? { ok: true } : { ok: false, error: res.error, msg: res.msg }
+        return res.ok ? { ok: true, valueMinor: res.totalValueMinor } : { ok: false, error: res.error, msg: res.msg }
       },
       async reverseLine(line, tx) {
         const original = await getInventoryCostingRepository().findEntryByMovementLine(
@@ -194,7 +230,9 @@ export function getStockMovementService(): StockMovementService {
           },
           tx
         )
-        return res.ok ? { ok: true } : { ok: false, error: res.error, msg: res.msg }
+        return res.ok
+          ? { ok: true, valueMinor: res.cost.valueMinor }
+          : { ok: false, error: res.error, msg: res.msg }
       },
     },
     // See ITEM_CHANGES.md: findStockPolicies is a small query to add to the item repository.

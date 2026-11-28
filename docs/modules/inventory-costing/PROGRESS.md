@@ -16,7 +16,7 @@ Each phase ships as its own PR. Manufacturing (assembly) waits for gate 6.
 Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` not applicable (say why)
 
 ## Next action
-> **P1-04**: run the migration `0037_inventory_costing_foundation` on a real Postgres (CI integration job) and confirm gate 1. Re-check the journal against origin/dev before every push.
+> **P4**: add the AC12 integration test (real database, rollback on journal failure) now that CI runs real transactions. Then **P1-04**: run the migration `0037_inventory_costing_foundation` on a real Postgres (CI integration job) and confirm gate 1. Re-check the journal against origin/dev before every push.
 
 ## Status board
 | Phase | Title | Tasks | Gate | Status |
@@ -25,7 +25,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` 
 | 1 | Pure math, contracts, schema and migration | 4 | gate 1 | [ ] |
 | 2 | Valuation engine, FIFO strategy, cost input enforced | 4 | gate 2 | [ ] |
 | 3 | WAC strategy | 4 | gate 3 | [ ] |
-| 4 | Adjustments | 2 | gate 4 | [ ] |
+| 4 | Adjustments | 2 | gate 4 | [~] |
 | 5 | Conversion and backfill | 2 | gate 5 | [ ] |
 | 6 | Reports and reconciliation | 2 | gate 6 | [ ] |
 | 7 | Web UI | 1 | gate 7 | [ ] |
@@ -48,8 +48,8 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` 
 | P3-02 | WAC reversals and sale return inheritance | AC8, AC9 | [~] 3a: reversal rules R27, R28, R30 and inheritance R31 are in the strategy and tested. The sales return caller does not use it yet (it moves with sales delivery). |
 | P3-03 | Negative stock block, currency, zero cost rules | AC2, AC6 | [~] 3a: a WAC issue above the pool fails with COST_NEGATIVE_STOCK_NOT_SUPPORTED even when the item allows negative stock. Other currency fails. Zero cost needs a reason. A WAC value-in line without cost fails. |
 | P3-04 | Concurrency and idempotency tests on a real database | AC11 | [~] 3d: `inventory-costing.wac.int.test.ts` written against the real stock movement path (worked example, 25 concurrent receipts and issues with no drift, negative block, reversal block with clean rollback, missing cost). Written without a local database, so CI is its first run. |
-| P4-01 | Adjustment lines with cost, gain requires cost, loss uses engine | AC12 | [ ] |
-| P4-02 | Adjustment journal with real amount, failure aborts | AC12 | [ ] |
+| P4-01 | Adjustment lines with cost, gain requires cost, loss uses engine | AC12 | [~] 4: confirm posts with `engineCosted`, so every value-out line of any method is costed by the engine (FIFO layers or WAC pool) and the stock movement returns the costed value. A loss with no cost layers fails. Unit tests only, no integration test yet. |
+| P4-02 | Adjustment journal with real amount, failure aborts | AC12 | [~] 4: journal amount is the net costed value (gain posts value_increase, loss posts damage or shortage, zero posts none). A journal failure throws and rolls back the whole confirm (INVENTORY_ADJUSTMENT_JOURNAL_FAILED, 422). Unit tests only. |
 | P5-01 | Conversion operation with drift check | AC13 | [ ] |
 | P5-02 | Readiness report for weighted average items with stock | AC17 | [ ] |
 | P6-01 | Valuation report and cost ledger endpoints | AC15 | [ ] |
@@ -104,3 +104,7 @@ Owner decisions already given (2026-11-27, WhatsApp): block stock-in with no val
 - Item create and update now fail with ITEM_VALUATION_METHOD_NOT_READY (422, en and ar) when the method is set to weighted average. An item that already is weighted average is not affected. Remove the check in the phase that moves sales delivery, adjustment loss and purchase return onto the engine.
 - Fix in 3a: the engine now reads the item method as stored (`fifo`, `weighted_average`) through `toEngineMethod`. It first compared with the wrong string.
 
+### Phase 4 (adjustments), 2026-11-28
+
+- Behavior change: a confirmed loss adjustment used to post a journal of 0 and consume no FIFO layers. It now consumes layers (or WAC pool) and posts the real value. A loss on stock with no cost layers fails. Confirm rolls back if the journal fails. No migration.
+- The item guard ITEM_VALUATION_METHOD_NOT_READY stays: sales delivery and purchase return still do not use the engine.

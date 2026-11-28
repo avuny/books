@@ -187,6 +187,65 @@ describe("InventoryAdjustmentService", () => {
       expect(confirmRes.data.journalEntryId).toBe("je-1")
     })
 
+    it("books the journal with the value the engine costed, not zero (AC12)", async () => {
+      repo.stock.set(`${locationId}:${itemId}:`, "100")
+      const amounts: string[] = []
+      const svc = createInventoryAdjustmentService({
+        repository: repo,
+        itemConversion: dummyItemConversion,
+        warehouseLocation: dummyWarehouseLocation,
+        batch: dummyBatch,
+        stockMovement: dummyStockMovement,
+        inventoryCosting: dummyInventoryCosting,
+        accounting: {
+          async postBusinessEvent(a, o, event, tx) {
+            amounts.push(String((event as any).amountMinor) + ":" + String((event as any).kind))
+            return dummyAccounting.postBusinessEvent(a, o, event, tx)
+          },
+        },
+        permissions: dummyPermissions,
+        activityLog: dummyActivityLog,
+      })
+      const createRes = await svc.create(actorId, orgId, {
+        date: "2026-11-20",
+        warehouseId,
+        reasonId: reasonShortageId,
+        lines: [{ itemId, locationId, unitId, countedQuantity: "90" }],
+      })
+      if (!createRes.success) throw new Error("create failed")
+      const res = await svc.confirm(actorId, orgId, createRes.data.id)
+      expect(res.success).toBe(true)
+      expect(amounts).toEqual(["1000:shortage"])
+    })
+
+    it("aborts the confirm when the journal fails (nothing left half done)", async () => {
+      repo.stock.set(`${locationId}:${itemId}:`, "100")
+      const svc = createInventoryAdjustmentService({
+        repository: repo,
+        itemConversion: dummyItemConversion,
+        warehouseLocation: dummyWarehouseLocation,
+        batch: dummyBatch,
+        stockMovement: dummyStockMovement,
+        inventoryCosting: dummyInventoryCosting,
+        accounting: {
+          async postBusinessEvent() {
+            return { success: false, error: "ACCOUNTING_PERIOD_CLOSED", msg: "closed" } as any
+          },
+        },
+        permissions: dummyPermissions,
+        activityLog: dummyActivityLog,
+      })
+      const createRes = await svc.create(actorId, orgId, {
+        date: "2026-11-20",
+        warehouseId,
+        reasonId: reasonShortageId,
+        lines: [{ itemId, locationId, unitId, countedQuantity: "90" }],
+      })
+      if (!createRes.success) throw new Error("create failed")
+      const res = await svc.confirm(actorId, orgId, createRes.data.id)
+      expect(res).toMatchObject({ success: false, error: Err.INVENTORY_ADJUSTMENT_JOURNAL_FAILED })
+    })
+
     it("posts stock movement for increase adjustment with positive formatted quantity", async () => {
       repo.stock.set(`${locationId}:${itemId}:`, "100.000000")
 
