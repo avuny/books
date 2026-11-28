@@ -11,3 +11,4 @@
 - **Abilities:** `useXAbilities(orgId)` → `{ canCreate, canUpdate, canDelete }` from `hasPermission(snapshot, "<action>:<resource>")`. Hide buttons/actions; never trust it for security.
 - **Tests:** every pure function in `lib/` and every `normalize*` gets a Vitest file next to it.
 - **A11y:** skeletons `aria-busy`; error text `role="alert"`; icon buttons need `aria-label`; decorative icons `aria-hidden`; dialogs always have a (possibly `sr-only`) title + description.
+- **Loading state:** every button that starts a request (confirm, post, dispatch, receive, reverse, submit, delete) gets `loading={mutation.isPending}` (the `Button` `loading` prop shows a spinner and disables it). Use the mutation of that button, not one shared flag, so only the clicked button spins. `ConfirmDialog` takes `isLoading` for the same reason. Never leave an action button without it.

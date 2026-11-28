@@ -54,7 +54,7 @@ export function ConfirmDialog({
           <Button
             type="button"
             variant={destructive ? "destructive" : "default"}
-            disabled={isLoading}
+            loading={isLoading}
             onClick={onConfirm}
           >
             {confirmLabel}
