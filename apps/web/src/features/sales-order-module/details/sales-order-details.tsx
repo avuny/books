@@ -3,6 +3,7 @@ import { ArrowLeft } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { parseApiError } from "@workspace/ui/lib/api-error"
 import { Button } from "@workspace/ui/components/button"
+import { StatusProgress } from "@workspace/ui/blocks/ui/status-progress"
 import { Textarea } from "@workspace/ui/components/textarea"
 import {
   Dialog,
@@ -16,7 +17,13 @@ import {
 import { SALES_ORDER_DEFAULT_RESERVATION_POLICY, SALES_ORDER_RESERVATION_POLICIES, type SalesOrderReservationPolicy } from "@avuny/contracts"
 import { SalesOrderStatusBadge } from "../components"
 import { DeliveriesPanel } from "../deliveries"
-import { bpsToPercent, formatMinorAmount, useSalesOrderLabels } from "../lib"
+import {
+  bpsToPercent,
+  formatMinorAmount,
+  SALES_ORDER_PROGRESS_STEPS,
+  salesOrderProgress,
+  useSalesOrderLabels,
+} from "../lib"
 import {
   useCancelSalesOrderMutation,
   useCloseSalesOrderMutation,
@@ -111,6 +118,11 @@ export function SalesOrderDetails({ orgId, orderId, onBack, onEdit }: Props) {
           ) : null}
         </div>
       </div>
+
+      <StatusProgress
+        steps={SALES_ORDER_PROGRESS_STEPS.map((key) => ({ key, label: getStatusLabel(key) }))}
+        {...salesOrderProgress(order.status)}
+      />
 
       <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <Field label={t("details.customer")} value={order.partyName ?? "—"} />
