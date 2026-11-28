@@ -384,7 +384,7 @@ export function CreateSalesOrder({ orgId, order, onCreated, onCancel }: Props) {
             loadingLabel={isEdit ? t("form.updating") : t("form.saving")}
           />
           {isEdit ? null : (
-            <Button type="button" className="flex-1" disabled={pending} onClick={submit(true)}>
+            <Button loading={pending} type="button" className="flex-1" disabled={pending} onClick={submit(true)}>
               {t("form.saveConfirm")}
             </Button>
           )}
