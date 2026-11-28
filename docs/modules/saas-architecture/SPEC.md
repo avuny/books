@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Version | 1.0 · 2026-11-27 |
-| Status | decisions Q1 to Q24 answered with defaults 2026-11-27 (see PROGRESS.md); approved for scaffolding |
+| Status | decisions Q1 to Q24 answered with defaults 2026-11-27, Q25 (multiple payment gateways) answered by the owner 2026-11-29 (see PROGRESS.md); approved for scaffolding |
 | Owner | Khalid (avuny) |
 | Depends on | organization, organization-user, role, sidebar, activity-log, admin, the module registry (`packages/contracts/src/modules/registry.ts`) |
 | Related | [`PLATFORM-ADMIN-SPEC.md`](./PLATFORM-ADMIN-SPEC.md), [`LANDING-SPEC.md`](./LANDING-SPEC.md), `../SAAS-OVERVIEW.md`, `../plan`, `../subscription`, `../payment`, `../billing`, `../feature-gate`, `../SAAS-SPEC-REVIEW.md`, `../SAAS-SPEC-FIXES-PLAN.md` |
@@ -24,7 +24,7 @@ This spec adds the missing layer, the **module catalog and entitlement model**, 
 1. A tenant (organization) uses only the modules it needs. Switched-off modules disappear from the UI, the API, the role editor and reports, and cost nothing.
 2. A plan is a named bundle of entitlements: modules, features inside modules, and numeric limits. Plans, prices and bundles are data, changeable without a deploy.
 3. One resolver answers every question ("may this org use X?", "how many Y may it have?"). Backend, frontend and background jobs all use it. No module reads a plan or a subscription directly.
-4. Organizations subscribe, trial, upgrade, downgrade, cancel and pay. Money flow sits behind a provider port so Stripe, a local Egyptian processor and manual bank transfer can coexist.
+4. Organizations subscribe, trial, upgrade, downgrade, cancel and pay. Money flow sits behind a provider port and a registry, so several gateways (Paymob, Stripe, manual bank transfer, later others) are enabled side by side and chosen at checkout (Q25).
 5. Existing customers and data are never broken by the rollout. Nothing is deleted when a module is switched off or a plan is downgraded.
 6. Everything ships in phases. The first phases (catalog, entitlements, module switches, gating) deliver value before any payment code exists.
 
@@ -68,7 +68,7 @@ Use these words exactly; they are the keys used in code, tables and tests.
                                           Enforcement points: API middleware, service limit
                                           checks, sidebar, role catalog, web hooks, jobs
 
- Money: Subscription -> BillingProvider port -> Stripe | local processor | manual
+ Money: Subscription -> BillingProvider port (registry, enabled per environment) -> Paymob | Stripe | manual | ...
                        provider events -> event ledger -> state machine -> resolver
 ```
 
@@ -188,6 +188,7 @@ All money columns are `bigint` minor units with `currency char(3)` via `money()`
 | `organization_entitlement_overrides` | Admin grants | `org_id`, `key`, `value`, `reason`, `granted_by`, `expires_at` |
 | `organization_entitlements` | Snapshot | `org_id` unique, `version` int, `resolved` jsonb, `computed_at`, `access_state` |
 | `plan_versions`, `catalog_modules`, `catalog_features`, `catalog_limits`, `scheduled_jobs`, `notification_templates` | Added for the admin panel: versioned plans (`subscriptions.plan_version_id`), editable catalog display fields, jobs, reminder texts. See `PLATFORM-ADMIN-SPEC.md` sections 4 and 7. |
+| `payment_providers` | Gateway registry and settings (decision Q25): which gateways exist, are enabled, in which environment and for which countries or currencies | `code` unique (`paymob`, `stripe`, `manual`, ...), `name`, `is_enabled`, `environment` (`test` or `live`), `sort`, `countries` text[] (empty = all), `currencies` text[] (empty = all), `secret_ref` (name of the secret in the platform Worker, never the secret itself), `config` jsonb (non-secret options), `updated_by`, timestamps. Written only by the platform API |
 | `provider_events` | Event ledger | `provider`, `event_id`, `type`, `received_at`, `processed_at`, `payload` jsonb, unique `(provider, event_id)` |
 | `invoices`, `invoice_lines`, `payments`, `refunds`, `credits` | As in `../billing` and `../payment`, with minor units | see those specs |
 
@@ -205,10 +206,21 @@ Index and consistency notes:
 EntitlementResolver   resolve(orgId) -> Snapshot            (pure over loaded inputs; unit-testable)
 EntitlementService    getSnapshot(orgId), isModuleEnabled(orgId, key), hasFeature(orgId, key),
                       getFeatureValue(orgId, key), checkLimit(scope, key), setModuleSwitch(...)
+BillingProviderRegistry  get(code), enabled(context{orgId, country, currency}) -> adapter list
 BillingProvider       createCustomer, createCheckout, changePlan, cancel, listPaymentMethods,
                       refund, parseWebhook(rawBody, headers) -> ProviderEvent[]
 ```
-`BillingProvider` adapters: `stripe`, `local` (one Egyptian processor, chosen in Q5), `manual` (bank transfer: owner submits proof, platform admin confirms, subscription activates). All adapters produce the same `ProviderEvent` shapes, so the state machine is provider-agnostic.
+`BillingProvider` adapters: `paymob` (first, launch processor), `stripe` (second), `manual` (bank transfer: owner submits proof, platform admin confirms, subscription activates), and any later gateway (for example `fawry`). All adapters produce the same `ProviderEvent` shapes, so the state machine is provider-agnostic.
+
+**Multiple gateways side by side (owner decision Q25, 2026-11-29).** No gateway is hardcoded:
+- Adapters register in a `BillingProviderRegistry` by code. Adding a gateway is a new adapter plus a `payment_providers` row, with no change to the state machine, the resolver or the webhook route.
+- Which gateways are enabled, per environment (`test` or `live`), and for which countries and currencies, is data in `payment_providers`, edited in the admin app. Disabling a gateway stops new checkouts on it; existing subscriptions on it keep renewing and its webhooks keep being accepted until an admin retires it.
+- The provider is chosen at checkout: the checkout screen lists the enabled gateways that match the organization's country and the plan price currency, and the owner picks one. A single enabled match is preselected. The choice is stored on `subscriptions.provider`, so each subscription renews through the gateway it started on. Switching gateway means a new checkout, not an edit.
+- A plan price can carry one external reference per gateway: `plan_prices.provider_price_ref` becomes a map per provider in the A5/S6 migration (see Schema change below). A plan with no price on a gateway's currency is not offered on it.
+- Credentials are secrets, never stored in the database. `payment_providers.secret_ref` names the secret held by the platform Worker; the admin app sets or rotates it through the Cloudflare secret store, shows only "configured" or "missing", and redacts it everywhere (PA-R11).
+- Webhook route stays `POST /webhooks/:provider`; the path value must match a `payment_providers.code`, and a disabled or unknown code is rejected after signature check without side effects.
+
+Schema change needed by this (done in S6-01, not before): `subscriptions.provider` and `provider_events.provider` are already plain text, so they hold any gateway code with no change. `provider_events` does not exist yet (created in S6-01) and is unique on `(provider, event_id)`, which is already multi-provider. Needed: the `payment_providers` table above, and `plan_prices.provider_price_ref` (single text today, migration 0038) moves to a `plan_price_provider_refs` table (`plan_price_id`, `provider`, `ref`, unique `(plan_price_id, provider)`). Add a foreign-key-like check that `subscriptions.provider` exists in `payment_providers` at write time in the service, not as a database foreign key, so retiring a gateway row never blocks history.
 
 ### 6.2 Endpoints (proposed; permission per endpoint in section 8)
 | Route | Purpose |
@@ -219,7 +231,7 @@ BillingProvider       createCustomer, createCheckout, changePlan, cancel, listPa
 | `GET /plans` | Public catalog for the pricing page |
 | `POST /organizations/:orgId/subscription/preview` | What a plan or add-on change would do (R17) |
 | subscription, payment and billing routes | As in their specs, behind the provider port |
-| `POST /webhooks/:provider` | Signature-verified raw-body webhook, mounted outside auth and JSON parsing |
+| `POST /webhooks/:provider` | Signature-verified raw-body webhook, mounted outside auth and JSON parsing. `:provider` is a `payment_providers.code` |
 | Platform admin routes (plans, overrides, organizations, jobs) | Not in the tenant API. They live in the platform API, see `PLATFORM-ADMIN-SPEC.md`. The tenant API only reads the catalog, plans and snapshots. |
 
 Error codes (UPPER_SNAKE): `MODULE_NOT_ENABLED`, `MODULE_DEPENDENCY_LOCKED`, `MODULE_REQUIRED_BY`, `FEATURE_NOT_IN_PLAN`, `LIMIT_REACHED`, `ENTITLEMENT_KEY_UNKNOWN`, `PLAN_NOT_PURCHASABLE`, `SUBSCRIPTION_ACCESS_RESTRICTED`.
@@ -259,6 +271,7 @@ None for tenants' books. The platform's own invoices live in the billing tables,
 - **AC10** Every state change writes an audit entry with before and after (R22).
 - **AC11** en and ar parity, no raw keys, RTL screenshots for the three main screens.
 - **AC12** A real provider test-mode checkout completes in staging for each launched adapter.
+- **AC13** Two gateways enabled at once: checkout lists both, a subscription renews through the one it started on, disabling one gateway hides it from new checkouts without touching existing subscriptions (Q25).
 
 ## 12. Implementation tasks
 Phases and tasks are tracked in PROGRESS.md. Summary:

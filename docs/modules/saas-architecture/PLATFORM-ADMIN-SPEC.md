@@ -155,6 +155,7 @@ From the organization page: assign a plan manually, add or remove an entitlement
 | Organizations | List with filters (plan, status, access state, country, created date, search by name, code, owner email). Detail: owner and member counts, plan and version, subscription timeline, usage vs limits, module states, overrides, recent activity count | assign plan, override, extend trial, suspend or unsuspend (`suspend:platform-organization`) |
 | Users | Tenant users: identity, organizations and roles, status, last login. No password or secret is ever shown | disable or revoke sessions (existing actions, moved here) |
 | Subscriptions | List and detail with state history, period, next renewal, provider reference | cancel, resume, change plan, change period end |
+| Payment gateways | Registry of gateways: enable or disable per environment, countries and currencies served, order shown at checkout, credentials status (configured or missing, never the value), test connection, rotate secret | enable, disable, edit scope, rotate secret (`update:platform-payment-provider`) |
 | Payments and invoices | Payments, failures with provider reason, refunds, invoices, manual transfer proofs awaiting confirmation | refund (`refund:platform-payment`), confirm manual payment, void invoice |
 | Provider events | The event ledger: type, received, processed, error, payload viewer | replay one event through the normal handler (idempotent) |
 | Scheduled jobs | See section 7 | run now, enable, disable, edit parameters |
@@ -223,6 +224,7 @@ Resource and actions, each action a grantable permission:
 | `platform-subscription` | read, cancel, resume, change |
 | `platform-payment` | read, refund, confirm_manual, void_invoice |
 | `platform-provider-event` | read, replay |
+| `platform-payment-provider` | read, update, rotate_secret |
 | `platform-job` | read, update, run |
 | `platform-template` | read, update |
 | `platform-sidebar` | read, update |

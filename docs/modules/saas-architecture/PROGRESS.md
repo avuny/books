@@ -76,6 +76,7 @@ Each has a proposed default. "Blocks" says which phase cannot start without the 
 | Q22 | Admin app language | (a) English; (b) English and Arabic | (a) | none |
 | Q23 | Admin hostname | `admin.<your domain>` if you have a domain; otherwise a workers.dev subdomain for now | What domain should the product use? Needed for cookies, email links, provider webhooks. | A1 |
 | Q24 | Reminder channels | (a) Email through the existing messaging module; (b) also WhatsApp or SMS | (a) | A6 |
+| Q25 | Payment gateways | (a) One hardcoded gateway; (b) several gateways side by side, enabled and configured in the admin app, chosen at checkout | (b), owner decision 2026-11-29 (WhatsApp). Paymob first, Stripe second, manual transfer third | S6, A5 |
 
 ### Landing site decisions (see `LANDING-SPEC.md`)
 | # | Decision | Options | Proposed default | Blocks |
@@ -157,10 +158,10 @@ Every task: "done when" is checkable. Every phase ends with a gate. Run `pnpm ty
 - **Gate S5**: plans can be assigned by hand and the full lifecycle runs with a fake provider. Requires S0-04.
 
 ### Phase S6: Payments
-- [ ] **S6-01** `BillingProvider` port, event ledger, ordering guard (R18, AC8).
-- [ ] **S6-02** First adapter per Q5 (default Stripe, fetch HTTP client, raw-body webhook route, test mode). Done when: AC12 passes in staging.
+- [ ] **S6-01** `BillingProvider` port and `BillingProviderRegistry`, `payment_providers` table, per-provider price refs (`plan_price_provider_refs`), event ledger, ordering guard (R18, AC8). Gateways are data, enabled per environment (Q25).
+- [ ] **S6-02** First adapter: Paymob (fetch HTTP client, raw-body webhook route, test mode), per PROVIDER-SPIKE.md and Q25. Done when: AC12 passes in staging.
 - [ ] **S6-03** Invoices, credits, proration, numbering per Q12.
-- [ ] **S6-04** Second adapter (local processor) and manual bank transfer adapter, if chosen in Q5.
+- [ ] **S6-04** Second adapter: Stripe (needs a supported-country entity before live), and the manual bank transfer adapter. Done when: AC13 passes (two gateways enabled at once).
 - **Gate S6**: a real test-mode payment moves a staging organization from Free to Pro and back, with correct invoice and audit.
 
 ### Phase S7: Billing UI, pricing page, jobs
@@ -209,6 +210,7 @@ Spec: `PLATFORM-ADMIN-SPEC.md`. A1 needs Q15, Q16, Q18, Q23. Docs only so far.
 #### Phase A5: Payments and provider events (needs S6)
 - [ ] **A5-01** Payments, invoices, refunds with reasons and idempotency (PA-R12).
 - [ ] **A5-02** Manual bank transfer confirmation flow.
+- [ ] **A5-04** Payment gateways screen: enable or disable per environment, countries and currencies, order, credential status and rotation (Q25).
 - [ ] **A5-03** Provider event ledger viewer with safe replay and secret redaction (PA-R11, PAC12).
 - **Gate A5**: a failed payment and a refund are handled entirely from the panel in staging.
 
