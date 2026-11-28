@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { currencies, sql, timezones, type Database } from "@avuny/db"
+import { syncSystemPlans } from "../plan.seed.js"
 import { syncAccountingDefaults } from "../modules/accounting/accounting.seed.js"
 import { seedInventoryAdjustmentReasons } from "../modules/inventory-adjustment/inventory-adjustment.seed.js"
 import { syncSystemRoles } from "../modules/role/role.seed.js"
@@ -54,6 +55,7 @@ export async function seedReferenceData(db: Database): Promise<void> {
   await syncSystemRoles(db)
   await syncSystemUnits(db)
   await seedSidebar({ db })
+  await syncSystemPlans(db)
   await syncAccountingDefaults(db)
   await seedInventoryAdjustmentReasons({ db })
 }
