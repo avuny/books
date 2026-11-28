@@ -428,6 +428,14 @@ export const MODULES = {
       reverse: { permission: true, event: "reversed" },
     },
   },
+  inventory_costing: {
+    product: "inventory_costing",
+    actions: {
+      read: { permission: true },
+      // FIFO to weighted average conversion of one item (inventory-costing SPEC R36).
+      convert: { permission: true, event: "converted" },
+    },
+  },
   inventory_adjustment: {
     product: "inventory",
     sidebar: {

@@ -19,6 +19,7 @@ import { batchRoutes } from "./modules/batch/index.js"
 import { customerPaymentRoutes } from "./modules/customer-payment/index.js"
 import { geoRoutes } from "./modules/geo/index.js"
 import { inventoryAdjustmentRoutes } from "./modules/inventory-adjustment/index.js"
+import { inventoryCostingRoutes } from "./modules/inventory-costing/index.js"
 import { inventoryTransferRoutes } from "./modules/inventory-transfer/index.js"
 import { itemRoutes } from "./modules/item/index.js"
 import { itemCategoryRoutes } from "./modules/item-category/index.js"
@@ -111,6 +112,7 @@ app.route("/batch", batchRoutes)
 app.route("/customerPayment", customerPaymentRoutes)
 app.route("/geo", geoRoutes)
 app.route("/inventoryAdjustment", inventoryAdjustmentRoutes)
+app.route("/inventoryCosting", inventoryCostingRoutes)
 app.route("/inventoryTransfer", inventoryTransferRoutes)
 app.route("/item", itemRoutes)
 app.route("/itemCategory", itemCategoryRoutes)

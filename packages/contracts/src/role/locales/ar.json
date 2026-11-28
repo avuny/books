@@ -17,6 +17,7 @@
       "organization_user": "الأعضاء",
       "organization_invitation": "الدعوات",
       "role": "الأدوار",
+      "inventory_costing": "تكلفة المخزون",
       "inventory_adjustment": "تسويات المخزون",
       "inventory_transfer": "تحويلات المخزون",
       "customer": "العملاء",
@@ -55,6 +56,7 @@
       "cancel": "إلغاء",
       "close": "إغلاق",
       "post": "ترحيل",
+      "convert": "تحويل طريقة التقييم",
       "reverse": "عكس",
       "*": "كل الإجراءات"
     },
