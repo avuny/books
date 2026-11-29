@@ -22,6 +22,11 @@ import { getImportAnalysisRoute } from "./get-import-analysis.route.js"
 import { getImportJobRoute } from "./get-import-job.route.js"
 import { listDataExchangeEntitiesRoute } from "./list-data-exchange-entities.route.js"
 import { listImportJobsRoute } from "./list-import-jobs.route.js"
+import { listMappingTemplatesRoute } from "./list-mapping-templates.route.js"
+import { createMappingTemplateRoute } from "./create-mapping-template.route.js"
+import { matchMappingTemplatesRoute } from "./match-mapping-templates.route.js"
+import { updateMappingTemplateRoute } from "./update-mapping-template.route.js"
+import { archiveMappingTemplateRoute } from "./archive-mapping-template.route.js"
 import type { RouteDeps } from "./module-routes.types.js"
 
 export const createDataExchangeRoutes = (deps: RouteDeps) => {
@@ -47,6 +52,11 @@ export const createDataExchangeRoutes = (deps: RouteDeps) => {
   router.route("/", startImportRoute(deps))
   router.route("/", advanceImportRoute(deps))
   router.route("/", cancelImportRoute(deps))
+  router.route("/", listMappingTemplatesRoute(deps))
+  router.route("/", createMappingTemplateRoute(deps))
+  router.route("/", matchMappingTemplatesRoute(deps))
+  router.route("/", updateMappingTemplateRoute(deps))
+  router.route("/", archiveMappingTemplateRoute(deps))
   return router
 }
 

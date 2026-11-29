@@ -5,7 +5,8 @@ import { createEntityWriters } from "./writers.js"
 import { createExportRepository } from "./export.repository.js"
 import { createExportReader } from "./export-read.js"
 import { createReferenceIndexes } from "./reference-index.js"
-import { createExistingKeys } from "./existing-keys.js"
+import { createTemplateRepository } from "./template.repository.js"
+import { createExistingKeys, createMatchIds } from "./existing-keys.js"
 import { createDataExchangeRepository } from "./data-exchange.repository.js"
 import { createDataExchangeService, type DataExchangeService } from "./data-exchange.service.js"
 import type { DataExchangeRepository } from "./data-exchange.types.js"
@@ -24,10 +25,12 @@ export function getDataExchangeService(): DataExchangeService {
     entities: DESCRIPTORS.map((d) => ({ key: d.key, label: d.label })),
     targets: descriptorTargets,
     existingKeys: createExistingKeys(db),
+    matchIds: createMatchIds(db),
     referenceIndex: createReferenceIndexes(db),
     writers: createEntityWriters(),
     exportRows: createExportReader(db),
     exportRepository: createExportRepository({ db }),
+    templateRepository: createTemplateRepository({ db }),
   }))
 }
 

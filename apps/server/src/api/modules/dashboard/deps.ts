@@ -9,6 +9,9 @@ import { createDashboardHandlers } from "./dashboard.handlers.js"
 import { createDashboardAccounting } from "./dashboard.accounting.js"
 import { createDashboardDocuments } from "./dashboard.documents.js"
 import { createDashboardStock } from "./dashboard.stock.js"
+import { createDashboardAging } from "./dashboard.aging.js"
+import { getSalesInvoiceService } from "../sales-invoice/deps.js"
+import { getVendorBillService } from "../vendor-bill/deps.js"
 import { getAccountingService } from "../accounting/index.js"
 
 let instance: DashboardService | undefined
@@ -21,6 +24,10 @@ export function getDashboardService(): DashboardService {
       accounting: createDashboardAccounting(getAccountingService()),
       documents: createDashboardDocuments(db),
       stock: createDashboardStock(db),
+      aging: createDashboardAging({
+        salesInvoice: getSalesInvoiceService(),
+        vendorBill: getVendorBillService(),
+      }),
     }),
   })
   return instance

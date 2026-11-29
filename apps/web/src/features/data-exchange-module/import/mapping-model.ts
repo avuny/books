@@ -102,3 +102,28 @@ export function buildMappingDefinition(
     defaults: {},
   }
 }
+
+/** Picks and number options of a saved definition, for the columns that exist in this file. */
+export function picksFromDefinition(
+  def: Record<string, unknown>,
+  analysis: ImportAnalysis,
+  fields: readonly FieldDto[]
+): { picks: Picks; num: NumberOptions } {
+  const headers = new Set(analysis.headers.map((h) => h.trim()))
+  const format = (def.format ?? {}) as { dateFormats?: Record<string, string>; decimalSeparator?: string; thousands?: string }
+  const picks: Picks = {}
+  for (const r of (Array.isArray(def.rules) ? def.rules : []) as { target?: string; from?: { column?: string }; confidence?: number }[]) {
+    const column = r.from?.column?.trim()
+    if (!r.target || !column || !headers.has(column) || !fields.some((f) => f.key === r.target && f.importable)) continue
+    const f = fields.find((x) => x.key === r.target)
+    const pick: Pick = { column, confidence: 100, confirmed: true }
+    if (f?.type === "date") pick.dateFormat = format.dateFormats?.[r.target] ?? (() => {
+      const st = dateState(analysis, column)
+      return st.kind === "ok" ? st.format : undefined
+    })()
+    picks[r.target] = pick
+  }
+  const decimal = format.decimalSeparator === "," ? "," : "."
+  const thousands = ([",", ".", " ", ""] as const).find((x) => x === format.thousands) ?? ","
+  return { picks, num: { decimalSeparator: decimal, thousands } }
+}

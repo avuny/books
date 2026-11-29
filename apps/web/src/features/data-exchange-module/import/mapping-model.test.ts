@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import type { ImportAnalysis } from "@avuny/contracts"
 import { MappingDefinitionSchema } from "@avuny/contracts"
-import { blockers, buildMappingDefinition, dateState, mappableFields, picksFromSuggestion, type FieldDto } from "./mapping-model"
+import { picksFromDefinition, blockers, buildMappingDefinition, dateState, mappableFields, picksFromSuggestion, type FieldDto } from "./mapping-model"
 
 const fields: FieldDto[] = [
   { key: "price", label: { en: "Price", ar: "السعر" }, required: false, importable: true, type: "decimal" },
@@ -61,5 +61,18 @@ describe("mapping model", () => {
       fields
     )
     expect(picks.since).toMatchObject({ column: "Date", dateFormat: "YYYY-MM-DD" })
+  })
+})
+
+describe("picksFromDefinition", () => {
+  it("keeps rules whose column exists and restores number options", () => {
+    const def = buildMappingDefinition("unit", fields, { name: { column: "Name", confidence: 100, confirmed: true }, price: { column: "Gone", confidence: 100, confirmed: true } }, { decimalSeparator: ",", thousands: "." })
+    const r = picksFromDefinition(def, analysis(["2026-01-31"]), fields)
+    expect(Object.keys(r.picks)).toEqual(["name"])
+    expect(r.num).toEqual({ decimalSeparator: ",", thousands: "." })
+  })
+  it("restores the saved date format", () => {
+    const def = buildMappingDefinition("unit", fields, { since: { column: "Date", confidence: 100, confirmed: true, dateFormat: "DD/MM/YYYY" } }, { decimalSeparator: ".", thousands: "," })
+    expect(picksFromDefinition(def, analysis(["01/02/2026"]), fields).picks.since?.dateFormat).toBe("DD/MM/YYYY")
   })
 })
