@@ -2,6 +2,8 @@ import { and, eq, inArray, lt, sql } from "drizzle-orm"
 import {
   accountingPeriods,
   purchaseOrderLines,
+  purchaseReceiptLines,
+  vendorBillLines,
   purchaseOrders,
   purchaseReceipts,
   salesDeliveries,
@@ -30,6 +32,7 @@ export type AttentionKey =
   | "overdue_receivables"
   | "overdue_payables"
   | "items_below_reorder"
+  | "receipts_not_billed"
 
 export interface AttentionRow {
   key: AttentionKey
@@ -66,6 +69,8 @@ export const ATTENTION_RULES: Record<
   open_accounting_periods: { permission: "read:accounting", module: "accounting" },
   overdue_receivables: { permission: "read:sales-invoice", module: "sales" },
   overdue_payables: { permission: "read:vendor-bill", module: "purchasing" },
+  // Composite: also needs read:purchase-receipt, see EXTRA_PERMISSIONS.
+  receipts_not_billed: { permission: "read:vendor-bill", module: "purchasing" },
   // Composite: also needs read:stock-movement, see EXTRA_PERMISSIONS.
   items_below_reorder: { permission: "read:item", module: "inventory" },
 }
@@ -73,6 +78,7 @@ export const ATTENTION_RULES: Record<
 /** Rows built from several sources need every one of these as well (composite rule, SPEC 4). */
 export const EXTRA_PERMISSIONS: Partial<Record<AttentionKey, PermissionKey[]>> = {
   items_below_reorder: ["read:stock-movement"],
+  receipts_not_billed: ["read:purchase-receipt"],
 }
 
 export function createDashboardAttention(
@@ -164,6 +170,49 @@ export function createDashboardAttention(
     },
     async overdue_payables(orgId, _today, caller) {
       return overdue(await deps.aging.payables(caller.userId, orgId), caller.currency)
+    },
+    /**
+     * Posted receipts with at least one line whose accepted quantity is not fully billed by POSTED
+     * vendor bills (the same rule as `unbilledBaseQty` in the vendor bill service). Counted from
+     * documents, never from the ledger GRNI balance. The value of the unbilled part is not shown yet.
+     */
+    async receipts_not_billed(orgId) {
+      const billed = db
+        .select({
+          lineId: vendorBillLines.purchaseReceiptLineId,
+          qty: sql<string>`sum(${vendorBillLines.billedBaseQty})`.as("billed_qty"),
+        })
+        .from(vendorBillLines)
+        .innerJoin(
+          vendorBills,
+          and(
+            eq(vendorBills.orgId, vendorBillLines.orgId),
+            eq(vendorBills.id, vendorBillLines.vendorBillId)
+          )
+        )
+        .where(and(eq(vendorBillLines.orgId, orgId), eq(vendorBills.status, "POSTED")))
+        .groupBy(vendorBillLines.purchaseReceiptLineId)
+        .as("billed")
+      return n(
+        await db
+          .select({ c: sql<number>`count(distinct ${purchaseReceipts.id})::int` })
+          .from(purchaseReceipts)
+          .innerJoin(
+            purchaseReceiptLines,
+            and(
+              eq(purchaseReceiptLines.orgId, purchaseReceipts.orgId),
+              eq(purchaseReceiptLines.purchaseReceiptId, purchaseReceipts.id)
+            )
+          )
+          .leftJoin(billed, eq(billed.lineId, purchaseReceiptLines.id))
+          .where(
+            and(
+              eq(purchaseReceipts.orgId, orgId),
+              eq(purchaseReceipts.status, "POSTED"),
+              sql`${purchaseReceiptLines.acceptedBaseQty} - coalesce(${billed.qty}, 0) > 0`
+            )
+          )
+      )
     },
     async items_below_reorder(orgId) {
       return (await deps.stock.snapshot(orgId)).belowReorder

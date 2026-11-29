@@ -82,4 +82,12 @@ describe("attention list (W11)", () => {
     expect(asked[0]).toEqual(["draft_sales_invoices", "overdue_receivables"])
     expect(asked[0]).not.toContain("overdue_payables")
   })
+  it("receipts not billed needs read:vendor-bill and read:purchase-receipt", async () => {
+    asked.length = 0
+    await rows(ctx(["read:vendor-bill"], on))
+    expect(asked[0]).not.toContain("receipts_not_billed")
+    asked.length = 0
+    await rows(ctx(["read:vendor-bill", "read:purchase-receipt"], on))
+    expect(asked[0]).toContain("receipts_not_billed")
+  })
 })
