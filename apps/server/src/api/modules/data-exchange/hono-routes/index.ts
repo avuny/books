@@ -5,6 +5,12 @@ import { appendImportRowsRoute } from "./append-import-rows.route.js"
 import { createImportJobRoute } from "./create-import-job.route.js"
 import { saveImportMappingRoute } from "./save-import-mapping.route.js"
 import { getImportPreviewRoute } from "./get-import-preview.route.js"
+import { createExportRoute } from "./create-export.route.js"
+import { advanceExportRoute } from "./advance-export.route.js"
+import { cancelExportRoute } from "./cancel-export.route.js"
+import { getExportRoute } from "./get-export.route.js"
+import { listExportsRoute } from "./list-exports.route.js"
+import { downloadExportRoute } from "./download-export.route.js"
 import { exportSyncRoute } from "./export-sync.route.js"
 import { getImportRejectedRoute } from "./get-import-rejected.route.js"
 import { startImportRoute } from "./start-import.route.js"
@@ -32,6 +38,12 @@ export const createDataExchangeRoutes = (deps: RouteDeps) => {
   router.route("/", getImportPreviewRoute(deps))
   router.route("/", getImportRejectedRoute(deps))
   router.route("/", exportSyncRoute(deps))
+  router.route("/", downloadExportRoute(deps))
+  router.route("/", listExportsRoute(deps))
+  router.route("/", getExportRoute(deps))
+  router.route("/", cancelExportRoute(deps))
+  router.route("/", advanceExportRoute(deps))
+  router.route("/", createExportRoute(deps))
   router.route("/", startImportRoute(deps))
   router.route("/", advanceImportRoute(deps))
   router.route("/", cancelImportRoute(deps))
