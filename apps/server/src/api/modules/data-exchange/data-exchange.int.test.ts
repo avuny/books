@@ -129,11 +129,13 @@ describe("data-exchange foundation (integration)", () => {
       expectFailure(await t.anonymous.get(`${base(id)}/imports/${id}`), 401)
     })
 
-    it("lists an empty registry for the owner and refuses a non-member", async () => {
+    it("lists the registered entities for the owner and refuses a non-member", async () => {
       const a = await createUserWithOrganization(t.app)
       const b = await createUserWithOrganization(t.app)
       const entities = expectOk(await a.owner.api.get<ListDataExchangeEntitiesResponse>(`${base(a.org.id)}/entities`), 200)
-      expect(entities.items).toEqual([])
+      expect(entities.items.map((e) => e.key).sort()).toEqual(
+        ["accounting", "item_category", "payment_term", "unit", "warehouse"].sort()
+      )
       expectFailure(await b.owner.api.get(`${base(a.org.id)}/entities`), 403)
       expectFailure(await b.owner.api.get(`${base(a.org.id)}/imports`), 403)
     })

@@ -271,7 +271,7 @@ export function createDataExchangeService(deps: DataExchangeServiceDeps) {
       })
       await repo.saveValidation(orgId, jobId, results)
       if (rows.length === VALIDATE_CHUNK) {
-        return ok({ data: { cursor: rows[rows.length - 1]!.rowNo, job: toImportJobDto(job, now()) } })
+        return ok({ data: { cursor: rows[rows.length - 1]!.rowNo as number | null, job: toImportJobDto(job, now()) } })
       }
       const counts = await repo.countByAction(orgId, jobId)
       const invalid = counts.REJECT ?? 0
