@@ -1,0 +1,158 @@
+{
+  "actions": {
+    "cancel": "إلغاء",
+    "convert": "تحويل",
+    "create": "عميل محتمل جديد",
+    "delete": "حذف",
+    "disqualify": "استبعاد",
+    "edit": "تعديل",
+    "qualify": "تأهيل",
+    "reopen": "إعادة فتح",
+    "view": "عرض"
+  },
+  "convert": {
+    "description": "سيؤدي هذا إلى إنشاء عميل جديد من “{name}”. لا يمكن التراجع عن التحويل.",
+    "note": "لن يتم ربط أي عميل موجود.",
+    "submitLabel": "تحويل",
+    "submittingLabel": "جارٍ التحويل...",
+    "title": "تحويل العميل المحتمل إلى عميل"
+  },
+  "create": {
+    "description": "أضف عميلًا محتملًا إلى مسار المبيعات.",
+    "submitLabel": "إنشاء العميل المحتمل",
+    "submittingLabel": "جارٍ الإنشاء...",
+    "title": "عميل محتمل جديد"
+  },
+  "delete": {
+    "description": "سيتم حذف “{name}” حذفًا مؤقتًا. استبعد العميل المحتمل بدلًا من ذلك لإبقائه ظاهرًا مع سبب.",
+    "title": "حذف العميل المحتمل؟"
+  },
+  "details": {
+    "back": "العودة إلى العملاء المحتملين",
+    "createdAt": "أُنشئ في",
+    "updatedAt": "آخر تحديث"
+  },
+  "disqualify": {
+    "description": "سيتم وضع علامة على “{name}” كمستبعد. يتم حفظ السبب وعرضه على العميل المحتمل.",
+    "submitLabel": "استبعاد",
+    "submittingLabel": "جارٍ الاستبعاد...",
+    "title": "استبعاد العميل المحتمل"
+  },
+  "empty": {
+    "description": "ستظهر هنا العملاء المحتملون الذين تسجلهم.",
+    "title": "لا يوجد عملاء محتملون بعد — أضف أول عميل محتمل."
+  },
+  "errors": {
+    "CRM_CONVERSION_REQUIRES_QUALIFIED": "لا يمكن تحويل إلا العميل المحتمل المؤهل إلى عميل.",
+    "CRM_DISQUALIFY_REASON_REQUIRED": "يلزم تقديم سبب لاستبعاد العميل المحتمل.",
+    "CRM_INVALID_TRANSITION": "تغيير الحالة هذا غير مسموح به للعميل المحتمل.",
+    "CRM_LEAD_ALREADY_CONVERTED": "تم تحويل هذا العميل المحتمل إلى عميل بالفعل.",
+    "CRM_LEAD_NOT_FOUND": "العميل المحتمل غير موجود.",
+    "CRM_MODULE_DISABLED": "إدارة العملاء معطلة لهذه المؤسسة.",
+    "CRM_PARTY_NOT_FOUND": "تعذّر العثور على العميل المرتبط.",
+    "CRM_PARTY_ROLE_NOT_ACTIVE": "العميل المرتبط لم يعد نشطًا."
+  },
+  "fields": {
+    "companyName": {
+      "label": "الشركة",
+      "placeholder": "مثال: شركة أكمي"
+    },
+    "contactName": {
+      "label": "اسم جهة الاتصال",
+      "placeholder": "مثال: سارة أحمد"
+    },
+    "disqualifiedReason": {
+      "label": "سبب الاستبعاد",
+      "placeholder": "لماذا تم استبعاد هذا العميل المحتمل؟"
+    },
+    "email": {
+      "label": "البريد الإلكتروني",
+      "placeholder": "name@example.com"
+    },
+    "owner": {
+      "label": "المسؤول",
+      "placeholder": "اختر مسؤولًا"
+    },
+    "phone": {
+      "label": "الهاتف",
+      "placeholder": "+1 234 567 8900"
+    },
+    "source": {
+      "label": "المصدر",
+      "placeholder": "اختر مصدرًا"
+    },
+    "status": {
+      "label": "الحالة"
+    }
+  },
+  "labels": {
+    "sources": {
+      "EVENT": "فعالية",
+      "OTHER": "أخرى",
+      "PHONE": "الهاتف",
+      "REFERRAL": "إحالة",
+      "SOCIAL": "وسائل التواصل",
+      "WALK_IN": "زيارة مباشرة",
+      "WEBSITE": "الموقع الإلكتروني"
+    },
+    "statuses": {
+      "CONTACTED": "تم التواصل",
+      "CONVERTED": "محوّل",
+      "DISQUALIFIED": "مستبعد",
+      "NEW": "جديد",
+      "QUALIFIED": "مؤهل"
+    }
+  },
+  "list": {
+    "description": "سجّل العملاء المحتملين، وأهّلهم، وحوّل أفضلهم إلى عملاء.",
+    "search": {
+      "clear": "مسح البحث",
+      "placeholder": "ابحث بالاسم أو الشركة أو البريد الإلكتروني أو الهاتف..."
+    },
+    "tabs": {
+      "CONTACTED": "تم التواصل",
+      "CONVERTED": "محوّل",
+      "DISQUALIFIED": "مستبعد",
+      "NEW": "جديد",
+      "QUALIFIED": "مؤهل",
+      "all": "الكل",
+      "aria": "تصفية حسب الحالة"
+    },
+    "title": "العملاء المحتملون"
+  },
+  "msgs": {
+    "LEADS_LISTED": "تم استرجاع العملاء المحتملين بنجاح.",
+    "LEAD_CONVERTED": "تم تحويل العميل المحتمل إلى عميل.",
+    "LEAD_CREATED": "تم إنشاء العميل المحتمل بنجاح.",
+    "LEAD_DELETED": "تم حذف العميل المحتمل.",
+    "LEAD_DISQUALIFIED": "تم استبعاد العميل المحتمل.",
+    "LEAD_QUALIFIED": "تم تأهيل العميل المحتمل بنجاح.",
+    "LEAD_REOPENED": "تمت إعادة فتح العميل المحتمل.",
+    "LEAD_UPDATED": "تم تحديث العميل المحتمل بنجاح."
+  },
+  "pagination": {
+    "goTo": "الانتقال إلى الصفحة {page}",
+    "nav": "التنقل بين الصفحات",
+    "next": "التالي",
+    "pageOf": "الصفحة {page} من {pageCount}",
+    "previous": "السابق",
+    "rowsPerPage": "عدد الصفوف في الصفحة",
+    "summary": "{from}–{to} من {total}"
+  },
+  "table": {
+    "actions": "الإجراءات",
+    "actionsFor": "إجراءات {name}",
+    "company": "الشركة",
+    "created": "أُنشئ في",
+    "name": "الاسم",
+    "owner": "المسؤول",
+    "source": "المصدر",
+    "status": "الحالة"
+  },
+  "update": {
+    "description": "حدّث بيانات هذا العميل المحتمل.",
+    "submitLabel": "حفظ التغييرات",
+    "submittingLabel": "جارٍ الحفظ...",
+    "title": "تعديل العميل المحتمل"
+  }
+}

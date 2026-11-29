@@ -27,6 +27,7 @@ export async function createGatewayCheckout(
     interval: CheckoutInterval
     successUrl: string
     cancelUrl: string
+    buyer?: { name?: string; email?: string; phone?: string }
     now?: Date
   }
 ): Promise<GatewayCheckoutResult> {
@@ -46,6 +47,7 @@ export async function createGatewayCheckout(
     cancelUrl: o.cancelUrl,
     invoiceId: inv.invoiceId,
     amountMinor: due,
+    buyer: o.buyer,
     description: `Invoice ${row!.number ?? row!.id}`,
   })
   const [existing] = await tx

@@ -110,6 +110,7 @@ describe("plans, switches and snapshots", () => {
         sales: { state: "winding_down", entitled: false, switchedOn: true },
         accounting: { state: "blocked_by_dependency", entitled: true, switchedOn: true },
         assembly: { state: "locked", entitled: false, switchedOn: false },
+        crm: { state: "locked", entitled: false, switchedOn: false },
       },
       features: { "feature.custom_roles": true },
       limits: { "limit.items": 500 },
