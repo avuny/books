@@ -53,6 +53,13 @@ export const subscriptions = pgTable(
     planVersionId: uuid("plan_version_id").references(() => planVersions.id, {
       onDelete: "restrict",
     }),
+    // A newer published version this subscription moves to at its next renewal (Q20: removals and
+    // reductions wait for renewal, additions apply at once). Until then entitlements are the more
+    // generous of the pinned and the pending version.
+    pendingPlanVersionId: uuid("pending_plan_version_id").references(
+      () => planVersions.id,
+      { onDelete: "restrict" }
+    ),
     status: subscriptionStatusEnum("status").notNull().default("created"),
     provider: text("provider"),
     providerSubscriptionRef: text("provider_subscription_ref"),

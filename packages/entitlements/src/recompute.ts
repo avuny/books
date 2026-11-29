@@ -20,6 +20,8 @@ import {
 } from "@avuny/db"
 import type { ProductModuleKey } from "@avuny/contracts/modules"
 import { resolveEntitlements, type ResolverAddon } from "./resolver.js"
+import { mergeGenerous } from "./plan-diff.js"
+import { loadKeyInfo } from "./plan-keys.js"
 
 /**
  * Snapshot recompute (saas-architecture R5, R8, R22). Call it inside the transaction that changed
@@ -98,6 +100,7 @@ export async function recomputeEntitlements(
       id: subscriptions.id,
       planId: subscriptions.planId,
       planVersionId: subscriptions.planVersionId,
+      pendingPlanVersionId: subscriptions.pendingPlanVersionId,
     })
     .from(subscriptions)
     .where(
@@ -136,12 +139,24 @@ export async function recomputeEntitlements(
           )
     : []
 
-  const planRows = version
-    ? await tx
-        .select({ key: planEntitlements.key, value: planEntitlements.value })
-        .from(planEntitlements)
-        .where(eq(planEntitlements.planVersionId, version.id))
-    : null
+  const loadRows = (versionId: string) =>
+    tx
+      .select({ key: planEntitlements.key, value: planEntitlements.value })
+      .from(planEntitlements)
+      .where(eq(planEntitlements.planVersionId, versionId))
+  let planRows = version ? await loadRows(version.id) : null
+  // A change waiting for renewal: show the more generous of the pinned and the pending version.
+  if (planRows && sub?.pendingPlanVersionId) {
+    const pending = await loadRows(sub.pendingPlanVersionId)
+    const toMap = (rows: typeof planRows) =>
+      Object.fromEntries(rows!.map((r) => [r.key, r.value]))
+    const merged = mergeGenerous(
+      toMap(planRows),
+      toMap(pending),
+      await loadKeyInfo(tx)
+    )
+    planRows = Object.entries(merged).map(([key, value]) => ({ key, value }))
+  }
 
   const addonRows: ResolverAddon[] = sub
     ? await tx

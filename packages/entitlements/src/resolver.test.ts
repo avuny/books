@@ -31,7 +31,9 @@ describe("resolver: plan values (R1, R8)", () => {
     expect(s.modules.core.state).toBe("enabled")
     expect(s.modules.purchasing.state).toBe("locked")
     expect(s.accessState).toBe("full")
-    expect(Object.keys(s.modules).sort()).toEqual([...PRODUCT_MODULE_KEYS].sort())
+    expect(Object.keys(s.modules).sort()).toEqual(
+      [...PRODUCT_MODULE_KEYS].sort()
+    )
   })
 
   it("is a pure function: same inputs, same snapshot", () => {
@@ -85,12 +87,17 @@ describe("resolver: add-ons (R1)", () => {
         switches: [{ moduleKey: "purchasing", enabled: true }],
       })
     )
-    expect(s.modules.purchasing).toMatchObject({ entitled: true, state: "enabled" })
+    expect(s.modules.purchasing).toMatchObject({
+      entitled: true,
+      state: "enabled",
+    })
   })
 
   it("an add-on with quantity 0 grants nothing", () => {
     const s = resolveEntitlements(
-      base({ addons: [{ key: "module.purchasing", increment: 1, quantity: 0 }] })
+      base({
+        addons: [{ key: "module.purchasing", increment: 1, quantity: 0 }],
+      })
     )
     expect(s.modules.purchasing.state).toBe("locked")
   })
@@ -99,7 +106,9 @@ describe("resolver: add-ons (R1)", () => {
     const s = resolveEntitlements(
       base({
         planEntitlements: [{ key: "feature.accounting_level", value: "basic" }],
-        addons: [{ key: "feature.accounting_level", increment: 1, quantity: 1 }],
+        addons: [
+          { key: "feature.accounting_level", increment: 1, quantity: 1 },
+        ],
       })
     )
     expect(s.features["feature.accounting_level"]).toBe("basic")
@@ -120,7 +129,10 @@ describe("resolver: overrides replace last (R1)", () => {
 
   it("an override can take a module away", () => {
     const s = resolveEntitlements(
-      base({ planEntitlements: FREE, overrides: [{ key: "module.inventory", value: false }] })
+      base({
+        planEntitlements: FREE,
+        overrides: [{ key: "module.inventory", value: false }],
+      })
     )
     expect(s.modules.inventory.state).toBe("locked")
   })
@@ -130,8 +142,16 @@ describe("resolver: overrides replace last (R1)", () => {
       base({
         planEntitlements: FREE,
         overrides: [
-          { key: "limit.items", value: 9, expiresAt: new Date("2026-11-28T11:59:59.000Z") },
-          { key: "feature.custom_roles", value: true, expiresAt: new Date("2026-12-01T00:00:00.000Z") },
+          {
+            key: "limit.items",
+            value: 9,
+            expiresAt: new Date("2026-11-28T11:59:59.000Z"),
+          },
+          {
+            key: "feature.custom_roles",
+            value: true,
+            expiresAt: new Date("2026-12-01T00:00:00.000Z"),
+          },
         ],
       })
     )
@@ -151,26 +171,39 @@ describe("resolver: overrides replace last (R1)", () => {
 })
 
 describe("resolver: module states (R2, SPEC 3.3)", () => {
-  const ALL_ON = PRODUCT_MODULE_KEYS.filter((k) => PRODUCT_MODULES[k].switchable).map((k) => ({
+  const ALL_ON = PRODUCT_MODULE_KEYS.filter(
+    (k) => PRODUCT_MODULES[k].switchable
+  ).map((k) => ({
     key: `module.${k}`,
     value: true,
   }))
 
   it("core is always enabled, even if the plan says nothing or the owner tries to switch it", () => {
     const s = resolveEntitlements(
-      base({ planEntitlements: [], switches: [{ moduleKey: "core", enabled: false }] })
+      base({
+        planEntitlements: [],
+        switches: [{ moduleKey: "core", enabled: false }],
+      })
     )
-    expect(s.modules.core).toMatchObject({ state: "enabled", entitled: true, switchedOn: true })
+    expect(s.modules.core).toMatchObject({
+      state: "enabled",
+      entitled: true,
+      switchedOn: true,
+    })
   })
 
   it("entitled and switched on is enabled; every switchable module can be enabled together", () => {
     const s = resolveEntitlements(
       base({
         planEntitlements: ALL_ON,
-        switches: PRODUCT_MODULE_KEYS.map((k) => ({ moduleKey: k, enabled: true })),
+        switches: PRODUCT_MODULE_KEYS.map((k) => ({
+          moduleKey: k,
+          enabled: true,
+        })),
       })
     )
-    for (const k of PRODUCT_MODULE_KEYS) expect(s.modules[k].state).toBe("enabled")
+    for (const k of PRODUCT_MODULE_KEYS)
+      expect(s.modules[k].state).toBe("enabled")
   })
 
   it("a missing switch row means the catalog default (Q7)", () => {
@@ -188,25 +221,40 @@ describe("resolver: module states (R2, SPEC 3.3)", () => {
 
   it("an owner switch turns an entitled module off, and on", () => {
     const off = resolveEntitlements(
-      base({ planEntitlements: ALL_ON, switches: [{ moduleKey: "inventory", enabled: false }] })
+      base({
+        planEntitlements: ALL_ON,
+        switches: [{ moduleKey: "inventory", enabled: false }],
+      })
     )
     expect(off.modules.inventory.state).toBe("off")
     const on = resolveEntitlements(
-      base({ planEntitlements: ALL_ON, switches: [{ moduleKey: "sales", enabled: true }] })
+      base({
+        planEntitlements: ALL_ON,
+        switches: [{ moduleKey: "sales", enabled: true }],
+      })
     )
     expect(on.modules.sales.switchedOn).toBe(true)
   })
 
   it("not entitled is locked even when switched on", () => {
     const s = resolveEntitlements(
-      base({ planEntitlements: [], switches: [{ moduleKey: "purchasing", enabled: true }] })
+      base({
+        planEntitlements: [],
+        switches: [{ moduleKey: "purchasing", enabled: true }],
+      })
     )
-    expect(s.modules.purchasing).toMatchObject({ state: "locked", entitled: false, switchedOn: true })
+    expect(s.modules.purchasing).toMatchObject({
+      state: "locked",
+      entitled: false,
+      switchedOn: true,
+    })
   })
 
   it("dependency chain: a module is blocked when a dependency is not enabled", () => {
     const dependent = PRODUCT_MODULE_KEYS.find(
-      (k) => PRODUCT_MODULES[k].switchable && PRODUCT_MODULES[k].dependsOn.some((d) => d !== "core")
+      (k) =>
+        PRODUCT_MODULES[k].switchable &&
+        PRODUCT_MODULES[k].dependsOn.some((d) => d !== "core")
     )
     expect(dependent).toBeDefined()
     const dep = PRODUCT_MODULES[dependent!].dependsOn.find((d) => d !== "core")!
@@ -220,19 +268,26 @@ describe("resolver: module states (R2, SPEC 3.3)", () => {
       })
     )
     expect(s.modules[dep].state).toBe("off")
-    expect(s.modules[dependent!]).toMatchObject({ entitled: true, state: "blocked_by_dependency" })
+    expect(s.modules[dependent!]).toMatchObject({
+      entitled: true,
+      state: "blocked_by_dependency",
+    })
   })
 
   it("blocking follows the chain transitively", () => {
     // Every module with a non-core hard dependency is blocked when the root of its chain is locked.
     const roots = PRODUCT_MODULE_KEYS.filter(
-      (k) => k !== "core" && PRODUCT_MODULES[k].dependsOn.every((d) => d === "core")
+      (k) =>
+        k !== "core" && PRODUCT_MODULES[k].dependsOn.every((d) => d === "core")
     )
     for (const root of roots) {
       const s = resolveEntitlements(
         base({
           planEntitlements: ALL_ON.filter((e) => e.key !== `module.${root}`),
-          switches: PRODUCT_MODULE_KEYS.map((k) => ({ moduleKey: k, enabled: true })),
+          switches: PRODUCT_MODULE_KEYS.map((k) => ({
+            moduleKey: k,
+            enabled: true,
+          })),
         })
       )
       expect(s.modules[root].state).toBe("locked")
@@ -259,14 +314,22 @@ describe("resolver: winding down (Q6)", () => {
       switches: [{ moduleKey: "purchasing", enabled: false }],
       previousStates: { purchasing: "enabled" },
     })
-    expect(resolveEntitlements(input).modules.purchasing.state).toBe("winding_down")
-    const done = resolveEntitlements({ ...input, windDownDone: new Set(["purchasing"]) })
+    expect(resolveEntitlements(input).modules.purchasing.state).toBe(
+      "winding_down"
+    )
+    const done = resolveEntitlements({
+      ...input,
+      windDownDone: new Set(["purchasing"]),
+    })
     expect(done.modules.purchasing.state).toBe("off")
   })
 
   it("keeps winding_down until the caller says it is done; a module that was never live is locked", () => {
     const s = resolveEntitlements(
-      base({ planEntitlements: [], previousStates: { sales: "winding_down", purchasing: "locked" } })
+      base({
+        planEntitlements: [],
+        previousStates: { sales: "winding_down", purchasing: "locked" },
+      })
     )
     expect(s.modules.sales.state).toBe("winding_down")
     expect(s.modules.purchasing.state).toBe("locked")
@@ -275,7 +338,10 @@ describe("resolver: winding down (Q6)", () => {
   it("re-enabling clears the wind-down", () => {
     const s = resolveEntitlements(
       base({
-        planEntitlements: [{ key: "module.sales", value: true }, { key: "module.inventory", value: true }],
+        planEntitlements: [
+          { key: "module.sales", value: true },
+          { key: "module.inventory", value: true },
+        ],
         switches: [{ moduleKey: "sales", enabled: true }],
         previousStates: { sales: "winding_down" },
       })
@@ -293,49 +359,71 @@ describe("resolver: unknown keys (R6)", () => {
       base({ addons: [{ key: "module.nope", increment: 1, quantity: 1 }] }),
       base({ overrides: [{ key: "module.nope", value: true }] }),
     ]) {
-      expect(() => resolveEntitlements(input)).toThrow(EntitlementKeyUnknownError)
+      expect(() => resolveEntitlements(input)).toThrow(
+        EntitlementKeyUnknownError
+      )
     }
   })
 
   it("rejects a key without a kind prefix", () => {
     expect(() =>
-      resolveEntitlements(base({ planEntitlements: [{ key: "items", value: 1 }] }))
+      resolveEntitlements(
+        base({ planEntitlements: [{ key: "items", value: 1 }] })
+      )
     ).toThrow(EntitlementKeyUnknownError)
   })
 
   it("rejects feature and limit keys outside the known catalog set", () => {
     expect(() =>
       resolveEntitlements(
-        base({ planEntitlements: [{ key: "limit.ghosts", value: 1 }], knownKeys: known })
+        base({
+          planEntitlements: [{ key: "limit.ghosts", value: 1 }],
+          knownKeys: known,
+        })
       )
     ).toThrow(EntitlementKeyUnknownError)
     expect(() =>
       resolveEntitlements(
-        base({ overrides: [{ key: "feature.ghosts", value: true }], knownKeys: known })
+        base({
+          overrides: [{ key: "feature.ghosts", value: true }],
+          knownKeys: known,
+        })
       )
     ).toThrow(EntitlementKeyUnknownError)
   })
 
   it("accepts known keys and reports the code", () => {
     expect(() =>
-      resolveEntitlements(base({ planEntitlements: FREE.slice(1), knownKeys: known }))
+      resolveEntitlements(
+        base({ planEntitlements: FREE.slice(1), knownKeys: known })
+      )
     ).not.toThrow()
     try {
-      resolveEntitlements(base({ planEntitlements: [{ key: "module.nope", value: true }] }))
+      resolveEntitlements(
+        base({ planEntitlements: [{ key: "module.nope", value: true }] })
+      )
     } catch (e) {
-      expect((e as EntitlementKeyUnknownError).code).toBe("ENTITLEMENT_KEY_UNKNOWN")
+      expect((e as EntitlementKeyUnknownError).code).toBe(
+        "ENTITLEMENT_KEY_UNKNOWN"
+      )
     }
   })
 
   it("rejects wrong value shapes", () => {
     expect(() =>
-      resolveEntitlements(base({ planEntitlements: [{ key: "module.sales", value: 1 }] }))
+      resolveEntitlements(
+        base({ planEntitlements: [{ key: "module.sales", value: 1 }] })
+      )
     ).toThrow(EntitlementValueInvalidError)
     expect(() =>
-      resolveEntitlements(base({ planEntitlements: [{ key: "limit.items", value: -2 }] }))
+      resolveEntitlements(
+        base({ planEntitlements: [{ key: "limit.items", value: -2 }] })
+      )
     ).toThrow(EntitlementValueInvalidError)
     expect(() =>
-      resolveEntitlements(base({ overrides: [{ key: "limit.items", value: "many" }] }))
+      resolveEntitlements(
+        base({ overrides: [{ key: "limit.items", value: "many" }] })
+      )
     ).toThrow(EntitlementValueInvalidError)
   })
 })
@@ -343,6 +431,8 @@ describe("resolver: unknown keys (R6)", () => {
 describe("resolver: access state", () => {
   it("passes the access state through and defaults to full", () => {
     expect(resolveEntitlements(base()).accessState).toBe("full")
-    expect(resolveEntitlements(base({ accessState: "grace" })).accessState).toBe("grace")
+    expect(
+      resolveEntitlements(base({ accessState: "grace" })).accessState
+    ).toBe("grace")
   })
 })

@@ -1,4 +1,5 @@
 import { and, desc, eq, inArray } from "drizzle-orm"
+import { propagatePublish, type PropagateResult } from "./plan-propagation.js"
 import {
   catalogFeatures,
   catalogLimits,
@@ -195,16 +196,14 @@ async function copyVersion(
     .from(planEntitlements)
     .where(eq(planEntitlements.planVersionId, fromVersionId))
   if (ents.length) {
-    await tx
-      .insert(planEntitlements)
-      .values(
-        ents.map((e) => ({
-          planVersionId: toVersionId,
-          key: e.key,
-          kind: e.kind,
-          value: e.value,
-        }))
-      )
+    await tx.insert(planEntitlements).values(
+      ents.map((e) => ({
+        planVersionId: toVersionId,
+        key: e.key,
+        kind: e.kind,
+        value: e.value,
+      }))
+    )
   }
   const prices = await tx
     .select()
@@ -302,6 +301,8 @@ export async function removeDraftEntries(
 export interface PublishOptions {
   publishedBy?: string | null
   reason?: string | null
+  /** Move existing subscribers at once, even when they lose something (publish_now, Q20). */
+  applyNow?: boolean
   moduleDependsOn: Readonly<Record<string, readonly string[]>>
   now?: Date
 }
@@ -343,6 +344,7 @@ export async function publishDraft(
   versionId: string
   version: number
   supersededVersionId: string | null
+  propagation: PropagateResult
 }> {
   const issues = await validateDraft(tx, planId, options.moduleDependsOn)
   if (issues.length)
@@ -369,10 +371,17 @@ export async function publishDraft(
       reason: options.reason ?? null,
     })
     .where(eq(planVersions.id, draft.id))
+  const propagation = await propagatePublish(tx, planId, {
+    newVersionId: draft.id,
+    previousVersionId: current?.id ?? null,
+    applyNow: options.applyNow,
+    now: options.now,
+  })
   return {
     versionId: draft.id,
     version: draft.version,
     supersededVersionId: current?.id ?? null,
+    propagation,
   }
 }
 
@@ -386,6 +395,7 @@ export async function rollbackToVersion(
   versionId: string
   version: number
   supersededVersionId: string | null
+  propagation: PropagateResult
 }> {
   const [old] = await tx
     .select()
