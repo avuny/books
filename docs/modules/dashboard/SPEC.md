@@ -164,14 +164,14 @@ Light and dark through the existing `next-themes` setup. The dark theme uses lay
 5. Record scoped grants: today none can exist (unit test of the evaluator proves a record scoped allow does not satisfy a collection check). Before any module becomes scopable, a test proves a scoped user gets no full-organization number and no widget labeled as one.
 6. Calling `/widgets/{id}` for a widget the caller may not see returns 403 even when the id is guessed.
 7. A module whose snapshot state is not `enabled` omits its widgets from `/layout` and returns 403 on direct widget calls. The test states plainly that the module's own API is not gated by this.
-13. Every widget response includes `scope: "organization"`; a test fails if a response lacks it.
-14. Receivables and payables use only the organization currency; a test with a second currency invoice proves it is excluded from the card total and counted in the note.
-15. A composite widget is omitted when any sensitive input permission is missing (W12 with only one of item and stock-movement; W5 net with no credit note permission shows the gross label).
 8. Responses carry the right numbers for another organization's user: a user of org A never sees org B totals (two org test).
 9. The page is usable at 360px, 768px and 1280px widths with no horizontal scroll, in light and dark, in en and ar (RTL), verified with screenshots.
 10. Percent is `null` for a zero base and the UI shows "new".
 11. Draft and reversed documents are excluded; a posted then reversed invoice nets to zero in W5.
 12. Typecheck, lint, unit, integration and e2e pass in CI; en and ar key parity test passes.
+13. Every widget response includes `scope: "organization"`; a test fails if a response lacks it.
+14. Receivables and payables use only the organization currency; a test with a second currency invoice proves it is excluded from the card total and counted in the note.
+15. A composite widget is omitted when any sensitive input permission is missing (W12 with only one of item and stock-movement; W5 net with no credit note permission shows the gross label).
 
 ## 12. Open decisions for the owner
 1. Layout base: screenshot 4 with dark-style polish (recommended). Confirm.
