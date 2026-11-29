@@ -8,6 +8,8 @@ import {
   IMPORT_JOB_STATUSES,
   IMPORT_MODES,
   IMPORT_SOURCE_SYSTEMS,
+  MAPPING_TEMPLATE_KINDS,
+  MAPPING_TEMPLATE_VISIBILITIES,
 } from "./constants.js"
 import { MAPPING_ISSUE_CODES, MappingDefinitionSchema } from "./mapping/index.js"
 
@@ -352,3 +354,66 @@ export type ExportJobListResponse = z.infer<typeof ExportJobListResponseSchema>
 
 export const AdvanceExportResponseSchema = z.object({ job: ExportJobDtoSchema, done: z.boolean() })
 export type AdvanceExportResponse = z.infer<typeof AdvanceExportResponseSchema>
+
+// ---------------------------------------------------------------------------
+// Phase 6: mapping templates
+// ---------------------------------------------------------------------------
+
+export const MappingTemplateIdParamSchema = z.object({
+  orgId: z.string().uuid(),
+  templateId: z.string().uuid(),
+})
+
+const TemplateDefinitionSchema = z.record(z.string(), z.unknown())
+const TemplateHeadersSchema = z.array(z.string().max(200)).max(200)
+
+export const MappingTemplateDtoSchema = z.object({
+  id: z.string().uuid(),
+  kind: z.enum(MAPPING_TEMPLATE_KINDS),
+  entity: z.string(),
+  name: z.string(),
+  sourceSystem: z.string().nullable(),
+  visibility: z.enum(MAPPING_TEMPLATE_VISIBILITIES),
+  ownerId: z.string().uuid(),
+  version: z.number().int(),
+  archived: z.boolean(),
+  headerFingerprint: z.string().nullable(),
+  definition: TemplateDefinitionSchema,
+  createdAt: z.string(),
+  updatedAt: z.string(),
+})
+export type MappingTemplateDto = z.infer<typeof MappingTemplateDtoSchema>
+
+export const CreateMappingTemplateBodySchema = z.object({
+  kind: z.enum(MAPPING_TEMPLATE_KINDS),
+  entity: z.string().min(1).max(60),
+  name: z.string().trim().min(1).max(120),
+  visibility: z.enum(MAPPING_TEMPLATE_VISIBILITIES).default("PRIVATE"),
+  sourceSystem: z.string().max(40).nullable().optional(),
+  definition: TemplateDefinitionSchema,
+  /** Source file headers. Stored as a fingerprint so the template is found again for a file with the same columns. */
+  headers: TemplateHeadersSchema.optional(),
+})
+export type CreateMappingTemplateBody = z.infer<typeof CreateMappingTemplateBodySchema>
+
+export const UpdateMappingTemplateBodySchema = z.object({
+  name: z.string().trim().min(1).max(120).optional(),
+  visibility: z.enum(MAPPING_TEMPLATE_VISIBILITIES).optional(),
+  definition: TemplateDefinitionSchema.optional(),
+  headers: TemplateHeadersSchema.optional(),
+})
+export type UpdateMappingTemplateBody = z.infer<typeof UpdateMappingTemplateBodySchema>
+
+export const ListMappingTemplatesQuerySchema = z.object({
+  kind: z.enum(MAPPING_TEMPLATE_KINDS).optional(),
+  entity: z.string().optional(),
+})
+
+export const MatchMappingTemplatesBodySchema = z.object({
+  kind: z.enum(MAPPING_TEMPLATE_KINDS).default("IMPORT"),
+  entity: z.string().min(1).max(60),
+  headers: TemplateHeadersSchema.min(1),
+})
+
+export const MappingTemplateListResponseSchema = z.object({ items: z.array(MappingTemplateDtoSchema) })
+export type MappingTemplateListResponse = z.infer<typeof MappingTemplateListResponseSchema>

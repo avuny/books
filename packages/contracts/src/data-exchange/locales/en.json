@@ -19,7 +19,11 @@
     "EXPORT_RELATION_LIMIT": "Too many related records for this export",
     "EXPORT_EXPIRED": "The export file has expired",
     "EXPORT_NOT_READY": "The export file is not ready yet",
-    "EXPORT_FIELD_FORBIDDEN": "You do not have access to one of the selected fields"
+    "EXPORT_FIELD_FORBIDDEN": "You do not have access to one of the selected fields",
+    "TEMPLATE_NOT_FOUND": "Template not found",
+    "TEMPLATE_NAME_TAKEN": "A template with this name already exists",
+    "TEMPLATE_FORBIDDEN": "Only the owner can change this template",
+    "TEMPLATE_INVALID": "The template definition is not valid"
   },
   "import": {
     "title": "Import data",

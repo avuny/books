@@ -25,6 +25,7 @@ import {
 import { buildXlsx } from "./export-xlsx.js"
 import { createExportJobMethods, resolveColumns, toCsvOptions } from "./export-jobs.service.js"
 import { buildRejectedCsv } from "./import-report.js"
+import { createTemplateMethods } from "./template.service.js"
 import { validateRow } from "./import-validate.js"
 import type { ReferenceIndex } from "./reference-resolve.js"
 import { analyzeRows } from "./import-analysis.js"
@@ -87,8 +88,11 @@ export function createDataExchangeService(deps: DataExchangeServiceDeps) {
     heldExportEntities: async (actorId, orgId) => (await heldKeys(actorId, orgId)).filter((h) => h.canExport).map((h) => h.key),
   })
 
+  const templates = createTemplateMethods({ permissions: deps.permissions, entities: deps.entities, templateRepository: deps.templateRepository })
+
   return {
     ...exportJobs,
+    ...templates,
     /** Retention cleanup (import.md section 10): expires abandoned jobs, then drops staged rows of old final jobs. */
     async runRetention(now: Date = new Date()) {
       const cutoff = new Date(now.getTime() - IMPORT_RETENTION_DAYS * 24 * 3600 * 1000)
