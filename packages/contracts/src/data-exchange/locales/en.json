@@ -133,6 +133,54 @@
       "action": "Action",
       "values": "Values",
       "downloadRejected": "Download rejected rows (CSV)"
+    },
+    "history": {
+      "title": "Import history",
+      "empty": "No imports yet.",
+      "newImport": "New import",
+      "entity": "Data",
+      "file": "File",
+      "status": "Status",
+      "created": "Created",
+      "rows": "Rows",
+      "createdBy": "By",
+      "view": "Details",
+      "back": "Back to history",
+      "prev": "Previous",
+      "next": "Next",
+      "page": "Page {page} of {pages}",
+      "stalled": "This job has stalled",
+      "counts": {
+        "total": "Rows in file",
+        "valid": "Valid",
+        "invalid": "Rejected",
+        "created": "Created",
+        "updated": "Updated",
+        "unchanged": "Unchanged",
+        "skipped": "Skipped",
+        "failed": "Failed",
+        "warnings": "Warnings"
+      },
+      "startedAt": "Started",
+      "finishedAt": "Finished",
+      "expiresAt": "Kept until",
+      "downloadRejected": "Download rejected rows",
+      "notFound": "This job was not found.",
+      "loading": "Loading",
+      "statuses": {
+        "UPLOADED": "Uploaded",
+        "ANALYZED": "Analyzed",
+        "MAPPED": "Mapped",
+        "VALIDATING": "Validating",
+        "READY": "Ready",
+        "PROCESSING": "Importing",
+        "PAUSED": "Paused",
+        "COMPLETED": "Completed",
+        "COMPLETED_WITH_ERRORS": "Completed with errors",
+        "FAILED": "Failed",
+        "CANCELLED": "Cancelled",
+        "EXPIRED": "Expired"
+      }
     }
   }
 }
