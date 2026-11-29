@@ -1,5 +1,5 @@
 import { and, asc, eq, gt } from "drizzle-orm"
-import { accounts, itemCategories, paymentTerms, units, warehouses, type DB } from "@avuny/db"
+import { accounts, itemCategories, items, paymentTerms, units, warehouses, type DB } from "@avuny/db"
 
 export interface ExportReadOptions {
   /** Keyset cursor: only rows with an id greater than this are returned. */
@@ -36,6 +36,8 @@ export function createExportReader(db: DB): ExportReader {
         return db.select().from(accounts).where(page(accounts)).orderBy(asc(accounts.id)).limit(o.limit)
       case "warehouse":
         return db.select().from(warehouses).where(page(warehouses)).orderBy(asc(warehouses.id)).limit(o.limit)
+      case "item":
+        return db.select().from(items).where(page(items)).orderBy(asc(items.id)).limit(o.limit)
       default:
         return []
     }

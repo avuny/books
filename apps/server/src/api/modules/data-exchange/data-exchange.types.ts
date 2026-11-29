@@ -127,6 +127,8 @@ export interface DataExchangeServiceDeps {
   targets?: (entity: string) => readonly TargetField[]
   /** Natural keys (descriptor keyOf format) that already exist in the organization. */
   existingKeys?: (entity: string, orgId: string) => Promise<ReadonlySet<string>>
+  /** Match key to record id for entities with several match keys (items). */
+  matchIds?: (entity: string, orgId: string) => Promise<ReadonlyMap<string, string> | null>
   /** Lookup tables to resolve a reference field against one entity of the organization. */
   referenceIndex?: (entity: string, orgId: string) => Promise<import("./reference-resolve.js").ReferenceIndex | null>
   /** Per entity: how a validated row is written. Only entities with a writer can be started. */
