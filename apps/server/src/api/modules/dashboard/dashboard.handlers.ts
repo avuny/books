@@ -4,6 +4,10 @@ import {
   type DashboardDocuments,
 } from "./dashboard.documents.js"
 import { createAgingHandlers, type DashboardAging } from "./dashboard.aging.js"
+import {
+  createChartHandlers,
+  type DashboardChartDocuments,
+} from "./dashboard.chart.js"
 import type { WidgetHandler } from "./dashboard.service.js"
 
 /**
@@ -18,6 +22,10 @@ export function createDashboardHandlers(deps: {
   return {
     ...createMoneyHandlers(deps.accounting),
     ...createDocumentHandlers(deps.documents),
+    ...createChartHandlers({
+      accounting: deps.accounting,
+      documents: deps.chartDocuments,
+    }),
     ...createAgingHandlers(deps.aging),
   }
 }
