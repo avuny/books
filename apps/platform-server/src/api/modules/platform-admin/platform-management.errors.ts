@@ -130,6 +130,12 @@ export const platformOrganizationErrorsHttpMap = {
     statusCode: 422,
     responseMessage: "Invalid cursor",
   },
+  [PlatformOrganizationErrorCode.PLAN_NOT_FOUND]: { statusCode: 404, responseMessage: "Plan not found" },
+  [PlatformOrganizationErrorCode.PLAN_NOT_PUBLISHED]: { statusCode: 409, responseMessage: "That plan has no published version" },
+  [PlatformOrganizationErrorCode.ALREADY_ON_PLAN]: { statusCode: 409, responseMessage: "The organization is already on that plan" },
+  [PlatformOrganizationErrorCode.NO_TRIAL]: { statusCode: 409, responseMessage: "The organization has no running trial" },
+  [PlatformOrganizationErrorCode.ENTITLEMENT_KEY_UNKNOWN]: { statusCode: 422, responseMessage: "Unknown entitlement key" },
+  [PlatformOrganizationErrorCode.OVERRIDE_NOT_FOUND]: { statusCode: 404, responseMessage: "No such override" },
 } as const
 
 /** HTTP mapping for tenant user screens (A4-03). */

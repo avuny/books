@@ -207,7 +207,7 @@ Spec: `PLATFORM-ADMIN-SPEC.md`. A1 needs Q15, Q16, Q18, Q23. Docs only so far.
 
 #### Phase A4: Organizations, users, subscriptions (needs S5)
 - [~] **A4-01** Organization list and detail: plan, usage vs limits, module states, subscription timeline (PA-R13, PA-R14). List, search, status filter, keyset pagination and read-only detail done 2026-11-29 (Bot-002); usage vs limits counters and subscription timeline still open.
-- [ ] **A4-02** Organization actions: assign plan, overrides with reason and expiry, extend trial, suspend (audited).
+- [~] **A4-02** Organization actions: assign plan, overrides with reason and expiry, extend trial, suspend (audited).
 - [x] **A4-03** Tenant users screens, migrated from the old `/admin` routes (suspend, reactivate, revoke sessions).
 - [ ] **A4-04** Subscriptions list and detail with cancel, resume, change.
 - **Gate A4**: support can look up a customer and fix a plan issue without database access.

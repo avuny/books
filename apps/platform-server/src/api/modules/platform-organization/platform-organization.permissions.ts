@@ -7,4 +7,12 @@ export const PLATFORM_ORGANIZATION_ROUTE_ACCESS: Record<
 > = {
   "GET /platform-organizations": "read:platform-organization",
   "GET /platform-organizations/{orgId}": "read:platform-organization",
+  "POST /platform-organizations/{orgId}/assign-plan":
+    "assign_plan:platform-organization",
+  "POST /platform-organizations/{orgId}/extend-trial":
+    "extend_trial:platform-organization",
+  "POST /platform-organizations/{orgId}/overrides":
+    "override:platform-organization",
+  "POST /platform-organizations/{orgId}/overrides/remove":
+    "override:platform-organization",
 } as const
