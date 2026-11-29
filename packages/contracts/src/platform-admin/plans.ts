@@ -1,0 +1,114 @@
+import { z } from "@avuny/zod"
+
+/**
+ * Plan configurator contracts (A2-02/A2-03, PLATFORM-ADMIN-SPEC 4). A plan is edited as a draft
+ * version and published; the catalog says which keys a plan can carry (PA-R8).
+ */
+
+export const PlatformPlanErrorCode = {
+  PLAN_NOT_FOUND: "PLAN_NOT_FOUND",
+  DRAFT_EXISTS: "DRAFT_EXISTS",
+  NO_DRAFT: "NO_DRAFT",
+  VERSION_NOT_FOUND: "VERSION_NOT_FOUND",
+  /** The draft fails PA-R8 to PA-R10; the validate route lists the problems. */
+  PLAN_INVALID: "PLAN_INVALID",
+} as const
+export type PlatformPlanErrorCode =
+  (typeof PlatformPlanErrorCode)[keyof typeof PlatformPlanErrorCode]
+
+export const PlatformEntitlementValueSchema = z.union([
+  z.boolean(),
+  z.string().max(100),
+  z.number().int().min(-1),
+])
+
+export const PlatformPlanEntrySchema = z.object({
+  key: z.string().min(1).max(100),
+  value: PlatformEntitlementValueSchema,
+})
+export type PlatformPlanEntry = z.infer<typeof PlatformPlanEntrySchema>
+
+export const PlatformPlanListItemSchema = z.object({
+  id: z.string().uuid(),
+  code: z.string(),
+  name: z.string(),
+  tier: z.number().int(),
+  isPublic: z.boolean(),
+  isPurchasable: z.boolean(),
+  publishedVersion: z.number().int().nullable(),
+  hasDraft: z.boolean(),
+})
+export type PlatformPlanListItem = z.infer<typeof PlatformPlanListItemSchema>
+
+export const PlatformPlanVersionSchema = z.object({
+  version: z.number().int(),
+  status: z.string(),
+  reason: z.string().nullable(),
+  publishedAt: z.string().datetime().nullable(),
+})
+
+export const PlatformPlanDetailSchema = PlatformPlanListItemSchema.extend({
+  versions: z.array(PlatformPlanVersionSchema),
+  published: z.array(PlatformPlanEntrySchema).nullable(),
+  draft: z.array(PlatformPlanEntrySchema).nullable(),
+})
+export type PlatformPlanDetail = z.infer<typeof PlatformPlanDetailSchema>
+
+export const PlatformCatalogSchema = z.object({
+  modules: z.array(
+    z.object({
+      key: z.string(),
+      label: z.string(),
+      description: z.string(),
+      defaultOn: z.boolean(),
+      isActive: z.boolean(),
+    })
+  ),
+  features: z.array(
+    z.object({
+      key: z.string(),
+      label: z.string(),
+      description: z.string(),
+      valueType: z.string(),
+      enumValues: z.array(z.string()),
+      isActive: z.boolean(),
+    })
+  ),
+  limits: z.array(
+    z.object({
+      key: z.string(),
+      label: z.string(),
+      description: z.string(),
+      unit: z.string(),
+      isActive: z.boolean(),
+    })
+  ),
+})
+export type PlatformCatalog = z.infer<typeof PlatformCatalogSchema>
+
+/** Sets and removes entries on the draft; opens the draft first when there is none. */
+export const PlatformUpdateDraftSchema = z.object({
+  set: z.array(PlatformPlanEntrySchema).max(500).default([]),
+  remove: z.array(z.string().min(1).max(100)).max(500).default([]),
+})
+export type PlatformUpdateDraftInput = z.infer<typeof PlatformUpdateDraftSchema>
+
+export const PlatformPlanIssueSchema = z.object({
+  code: z.string(),
+  key: z.string().optional(),
+  message: z.string(),
+})
+export const PlatformPlanValidationSchema = z.object({
+  issues: z.array(PlatformPlanIssueSchema),
+})
+
+export const PlatformPublishPlanSchema = z.object({
+  reason: z.string().trim().max(500).optional(),
+})
+export const PlatformRollbackPlanSchema = z.object({
+  version: z.number().int().min(1),
+  reason: z.string().trim().max(500).optional(),
+})
+export const PlatformPublishedVersionSchema = z.object({
+  version: z.number().int(),
+})

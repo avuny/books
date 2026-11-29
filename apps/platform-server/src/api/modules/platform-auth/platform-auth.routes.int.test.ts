@@ -88,7 +88,9 @@ const sessionCookieFrom = (setCookie: string | null): string => {
 const PASSWORD = "correct horse battery staple"
 
 /** Seeds roles, bootstraps a super_admin invite and returns its raw token. */
-const createInviteToken = async (email = "owner@avuny.dev"): Promise<string> => {
+const createInviteToken = async (
+  email = "owner@avuny.dev"
+): Promise<string> => {
   await syncPlatformRoles(db)
   const result = await bootstrapPlatformAdmin(db, {
     email,
@@ -259,9 +261,8 @@ const createSecondInviteToken = async () => {
     .from(platformRoles)
     .where(eq(platformRoles.key, "viewer"))
   const token = "f".repeat(64)
-  const { hashPlatformToken } = await import(
-    "../platform-admin/platform-admin.bootstrap.js"
-  )
+  const { hashPlatformToken } =
+    await import("../platform-admin/platform-admin.bootstrap.js")
   await db.insert(platformInvites).values({
     email: "two@avuny.dev",
     roleIds: [role!.id],
@@ -338,8 +339,15 @@ describe("login (A1-04, PAC2)", () => {
     const failures = await db
       .select()
       .from(platformAuditEvents)
-      .where(eq(platformAuditEvents.action, PLATFORM_AUDIT_ACTIONS.ADMIN_LOGIN_FAILED))
-    const reasons = failures.map((row) => (row.after as { reason: string }).reason)
+      .where(
+        eq(
+          platformAuditEvents.action,
+          PLATFORM_AUDIT_ACTIONS.ADMIN_LOGIN_FAILED
+        )
+      )
+    const reasons = failures.map(
+      (row) => (row.after as { reason: string }).reason
+    )
     expect(reasons).toEqual(
       expect.arrayContaining(["unknown_email", "bad_password", "disabled"])
     )
@@ -360,8 +368,7 @@ describe("login (A1-04, PAC2)", () => {
     const [admin] = await db.select().from(platformAdmins)
     expect(admin!.failedAttempts).toBe(5)
     expect(admin!.lockedUntil).not.toBeNull()
-    const lockMinutes =
-      (admin!.lockedUntil!.getTime() - Date.now()) / 60_000
+    const lockMinutes = (admin!.lockedUntil!.getTime() - Date.now()) / 60_000
     expect(lockMinutes).toBeGreaterThan(14)
     expect(lockMinutes).toBeLessThanOrEqual(15)
 
@@ -425,7 +432,10 @@ describe("sessions (A1-04, PAC2)", () => {
     })
     const cookie2 = sessionCookieFrom(step2.setCookie)
 
-    const sessions = await get<PlatformSessionDto[]>("/platform-auth/sessions", cookie)
+    const sessions = await get<PlatformSessionDto[]>(
+      "/platform-auth/sessions",
+      cookie
+    )
     expect(sessions.status).toBe(200)
     expect(sessions.body.data!).toHaveLength(2)
     expect(sessions.body.data!.some((s) => s.current)).toBe(true)
@@ -489,7 +499,9 @@ describe("sessions (A1-04, PAC2)", () => {
     const audits = await db
       .select()
       .from(platformAuditEvents)
-      .where(eq(platformAuditEvents.action, PLATFORM_AUDIT_ACTIONS.ADMIN_LOGOUT))
+      .where(
+        eq(platformAuditEvents.action, PLATFORM_AUDIT_ACTIONS.ADMIN_LOGOUT)
+      )
     expect(audits).toHaveLength(1)
   })
 })

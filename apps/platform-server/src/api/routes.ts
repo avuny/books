@@ -8,6 +8,7 @@ import healthRoute from "./health.route.js"
 import { platformAuthRoutes } from "./modules/platform-auth/index.js"
 import { platformAdminRoutes } from "./modules/platform-admin/index.js"
 import { platformRoleRoutes } from "./modules/platform-role/index.js"
+import { platformPlanRoutes } from "./modules/platform-plan/index.js"
 import { onError } from "./onError.js"
 
 const APP_NAME = "avuny-platform-api"
@@ -54,6 +55,7 @@ app.route("/", healthRoute)
 app.route("/", platformAuthRoutes)
 app.route("/", platformAdminRoutes)
 app.route("/", platformRoleRoutes)
+app.route("/", platformPlanRoutes)
 
 app.notFound((c) =>
   c.json(

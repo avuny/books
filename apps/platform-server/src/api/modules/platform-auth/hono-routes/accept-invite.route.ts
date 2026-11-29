@@ -25,14 +25,18 @@ export const acceptInviteRoute = ({ db }: PlatformAuthRouteDeps) => {
     path: "/platform-auth/invites/accept",
     operationId: "platformAcceptInvite",
     tags: ["platform-auth"],
-    summary: "Accept an admin invite: set name and password, start TOTP enrollment",
+    summary:
+      "Accept an admin invite: set name and password, start TOTP enrollment",
     request: {
       body: {
         content: { "application/json": { schema: PlatformAcceptInviteSchema } },
       },
     },
     responses: {
-      200: jsonOk("Invite accepted; TOTP enrollment pending", PlatformAcceptInviteResponseSchema),
+      200: jsonOk(
+        "Invite accepted; TOTP enrollment pending",
+        PlatformAcceptInviteResponseSchema
+      ),
       410: jsonError("Invite invalid, used or expired", [Code.INVALID_INVITE]),
       ...globalErrorResponses,
     },

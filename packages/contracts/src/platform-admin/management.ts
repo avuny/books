@@ -1,5 +1,8 @@
 import { z } from "@avuny/zod"
-import { isPlatformPermissionKey, PLATFORM_PERMISSION_KEYS } from "./registry.js"
+import {
+  isPlatformPermissionKey,
+  PLATFORM_PERMISSION_KEYS,
+} from "./registry.js"
 import { PlatformAdminDtoSchema } from "./auth.js"
 
 /**
@@ -61,7 +64,9 @@ export const PlatformAdminListQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(50),
   status: z.enum(["invited", "active", "disabled"]).optional(),
 })
-export type PlatformAdminListQuery = z.infer<typeof PlatformAdminListQuerySchema>
+export type PlatformAdminListQuery = z.infer<
+  typeof PlatformAdminListQuerySchema
+>
 
 export const PlatformAdminListResponseSchema = z.object({
   admins: z.array(PlatformAdminDtoSchema),
@@ -101,7 +106,10 @@ const permissionKeysSchema = z
       }
     }
     if (new Set(keys).size !== keys.length) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Duplicate permissions" })
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Duplicate permissions",
+      })
     }
   })
 
@@ -119,9 +127,12 @@ export const PlatformUpdateRoleSchema = z
     description: z.string().trim().max(500).nullable().optional(),
     permissions: permissionKeysSchema.optional(),
   })
-  .refine((value) => Object.values(value).some((field) => field !== undefined), {
-    message: "At least one field is required",
-  })
+  .refine(
+    (value) => Object.values(value).some((field) => field !== undefined),
+    {
+      message: "At least one field is required",
+    }
+  )
 export type PlatformUpdateRoleInput = z.infer<typeof PlatformUpdateRoleSchema>
 
 export const PlatformCloneRoleSchema = z.object({

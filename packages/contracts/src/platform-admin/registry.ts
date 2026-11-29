@@ -56,10 +56,7 @@ export type PlatformPermissionKey = {
 
 /** Every grantable key, derived from the registry. */
 export const PLATFORM_PERMISSION_KEYS: readonly PlatformPermissionKey[] = (
-  Object.entries(PLATFORM_MODULES) as [
-    PlatformResource,
-    readonly string[],
-  ][]
+  Object.entries(PLATFORM_MODULES) as [PlatformResource, readonly string[]][]
 ).flatMap(([resource, actions]) =>
   actions.map((action) => `${action}:${resource}` as PlatformPermissionKey)
 )

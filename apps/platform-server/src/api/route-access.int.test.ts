@@ -24,6 +24,7 @@ import {
   type PlatformRouteAccess,
 } from "./modules/platform-auth/platform-auth.permissions.js"
 import { PLATFORM_ADMIN_ROUTE_ACCESS } from "./modules/platform-admin/platform-admin.permissions.js"
+import { PLATFORM_PLAN_ROUTE_ACCESS } from "./modules/platform-plan/platform-plan.permissions.js"
 import { PLATFORM_ROLE_ROUTE_ACCESS } from "./modules/platform-role/platform-role.permissions.js"
 
 /**
@@ -68,11 +69,16 @@ const request = async <T>(
   }
 }
 
-const get = <T>(path: string, cookie?: string) => request<T>("GET", path, undefined, cookie)
-const post = <T>(path: string, json?: unknown, cookie?: string) => request<T>("POST", path, json, cookie)
-const patch = <T>(path: string, json: unknown, cookie?: string) => request<T>("PATCH", path, json, cookie)
-const put = <T>(path: string, json: unknown, cookie?: string) => request<T>("PUT", path, json, cookie)
-const del = <T>(path: string, cookie?: string) => request<T>("DELETE", path, undefined, cookie)
+const get = <T>(path: string, cookie?: string) =>
+  request<T>("GET", path, undefined, cookie)
+const post = <T>(path: string, json?: unknown, cookie?: string) =>
+  request<T>("POST", path, json, cookie)
+const patch = <T>(path: string, json: unknown, cookie?: string) =>
+  request<T>("PATCH", path, json, cookie)
+const put = <T>(path: string, json: unknown, cookie?: string) =>
+  request<T>("PUT", path, json, cookie)
+const del = <T>(path: string, cookie?: string) =>
+  request<T>("DELETE", path, undefined, cookie)
 
 const sessionCookieFrom = (setCookie: string | null): string => {
   expect(setCookie).toBeTruthy()
@@ -98,7 +104,11 @@ const bootstrapAndSignIn = async (): Promise<{
   expect(boot.created).toBe(true)
   const accept = await post<PlatformAcceptInviteResponse>(
     "/platform-auth/invites/accept",
-    { token: boot.inviteUrl!.split("token=")[1]!, name: "Owner One", password: PASSWORD }
+    {
+      token: boot.inviteUrl!.split("token=")[1]!,
+      name: "Owner One",
+      password: PASSWORD,
+    }
   )
   expect(accept.status, JSON.stringify(accept.body)).toBe(200)
   const { enrollmentTicket, totpSecret } = accept.body.data!
@@ -158,13 +168,17 @@ const ROUTE_ACCESS: Record<string, PlatformRouteAccess> = {
   ...PLATFORM_AUTH_ROUTE_ACCESS,
   ...PLATFORM_ADMIN_ROUTE_ACCESS,
   ...PLATFORM_ROLE_ROUTE_ACCESS,
+  ...PLATFORM_PLAN_ROUTE_ACCESS,
 }
 
 const ADMIN_ID = "11111111-1111-4111-8111-111111111111"
 const ROLE_ID = "22222222-2222-4222-8222-222222222222"
 
 /** A concrete request for every permission-gated route. */
-const REQUESTS: Record<string, { method: string; path: string; body?: unknown }> = {
+const REQUESTS: Record<
+  string,
+  { method: string; path: string; body?: unknown }
+> = {
   "GET /platform-admins": { method: "GET", path: "/platform-admins" },
   "POST /platform-admins/invite": {
     method: "POST",
@@ -213,6 +227,32 @@ const REQUESTS: Record<string, { method: string; path: string; body?: unknown }>
     method: "POST",
     path: `/platform-roles/${ROLE_ID}/clone`,
     body: { key: "denied_clone", name: "Denied clone" },
+  },
+  "GET /platform-catalog": { method: "GET", path: "/platform-catalog" },
+  "GET /platform-plans": { method: "GET", path: "/platform-plans" },
+  "GET /platform-plans/{planId}": {
+    method: "GET",
+    path: `/platform-plans/${ROLE_ID}`,
+  },
+  "PATCH /platform-plans/{planId}/draft": {
+    method: "PATCH",
+    path: `/platform-plans/${ROLE_ID}/draft`,
+    body: { set: [], remove: [] },
+  },
+  "POST /platform-plans/{planId}/draft/validate": {
+    method: "POST",
+    path: `/platform-plans/${ROLE_ID}/draft/validate`,
+    body: {},
+  },
+  "POST /platform-plans/{planId}/publish": {
+    method: "POST",
+    path: `/platform-plans/${ROLE_ID}/publish`,
+    body: {},
+  },
+  "POST /platform-plans/{planId}/rollback": {
+    method: "POST",
+    path: `/platform-plans/${ROLE_ID}/rollback`,
+    body: { version: 1 },
   },
 }
 
@@ -308,7 +348,10 @@ describe("route access (PAC4, generated from the route declarations)", () => {
 describe("audit coverage (PAC11)", () => {
   it("writes before/after audit rows for every mutating route", async () => {
     // Invite -> audited as invited/platform-invite (invites need >= 1 role)
-    const rolesList0 = await get<PlatformRoleDto[]>("/platform-roles", superCookie)
+    const rolesList0 = await get<PlatformRoleDto[]>(
+      "/platform-roles",
+      superCookie
+    )
     const viewerRole0 = rolesList0.body.data!.find((r) => r.key === "viewer")!
     const invite = await post<PlatformInviteAdminResponse>(
       "/platform-admins/invite",
@@ -317,7 +360,10 @@ describe("audit coverage (PAC11)", () => {
     )
     expect(invite.status, JSON.stringify(invite.body)).toBe(201)
     const inviteId = invite.body.data!.inviteId
-    const invited = await auditRows(PLATFORM_AUDIT_ACTIONS.ADMIN_INVITED, inviteId)
+    const invited = await auditRows(
+      PLATFORM_AUDIT_ACTIONS.ADMIN_INVITED,
+      inviteId
+    )
     expect(invited).toHaveLength(1)
     expect(invited[0]!.after).toMatchObject({ email: "target@avuny.dev" })
 
@@ -349,9 +395,13 @@ describe("audit coverage (PAC11)", () => {
       superCookie
     )
     expect(renamed.status, JSON.stringify(renamed.body)).toBe(200)
-    const updates = await auditRows(PLATFORM_AUDIT_ACTIONS.ADMIN_UPDATED, targetId)
+    const updates = await auditRows(
+      PLATFORM_AUDIT_ACTIONS.ADMIN_UPDATED,
+      targetId
+    )
     const rename = updates.find(
-      (row) => (row.after as { name?: string } | null)?.name === "Target Renamed"
+      (row) =>
+        (row.after as { name?: string } | null)?.name === "Target Renamed"
     )
     expect(rename, JSON.stringify(updates)).toBeTruthy()
     expect(rename!.before).toBeTruthy()
@@ -396,7 +446,10 @@ describe("audit coverage (PAC11)", () => {
     )
     expect(created.status, JSON.stringify(created.body)).toBe(201)
     const roleId = created.body.data!.id
-    const roleCreates = await auditRows(PLATFORM_AUDIT_ACTIONS.ROLE_CREATED, roleId)
+    const roleCreates = await auditRows(
+      PLATFORM_AUDIT_ACTIONS.ROLE_CREATED,
+      roleId
+    )
     expect(roleCreates).toHaveLength(1)
     expect(roleCreates[0]!.after).toMatchObject({ key: "audit_role" })
 
@@ -444,7 +497,10 @@ describe("audit coverage (PAC11)", () => {
     )
     expect(sessions.status, JSON.stringify(sessions.body)).toBe(200)
     const other = sessions.body.data!.find((s) => !s.current)!
-    const revoked = await del(`/platform-auth/sessions/${other.id}`, secondCookie)
+    const revoked = await del(
+      `/platform-auth/sessions/${other.id}`,
+      secondCookie
+    )
     expect(revoked.status, JSON.stringify(revoked.body)).toBe(200)
     const revokes = await auditRows(
       PLATFORM_AUDIT_ACTIONS.ADMIN_SESSION_REVOKED,

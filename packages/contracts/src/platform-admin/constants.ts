@@ -1,4 +1,8 @@
-export const PLATFORM_ADMIN_STATUSES = ["invited", "active", "disabled"] as const
+export const PLATFORM_ADMIN_STATUSES = [
+  "invited",
+  "active",
+  "disabled",
+] as const
 export type PlatformAdminStatus = (typeof PLATFORM_ADMIN_STATUSES)[number]
 
 /** Login and session rules (PLATFORM-ADMIN-SPEC 3.2). */
@@ -25,4 +29,7 @@ export const PLATFORM_AUDIT_ACTIONS = {
   ROLE_DELETED: "deleted",
   ROLES_SEEDED: "seeded",
   BOOTSTRAP_INVITE_CREATED: "bootstrap",
+  PLAN_DRAFT_UPDATED: "draft_updated",
+  PLAN_PUBLISHED: "published",
+  PLAN_ROLLED_BACK: "rolled_back",
 } as const
