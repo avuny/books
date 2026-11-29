@@ -68,6 +68,16 @@ no Playwright browsers in this VM).
 - [x] LP5-03 registry/docs/release notes — completed: 2026-11-29
   18:50 (`docs/features/REGISTRY.md` crm/lead row, CHANGELOG
   Unreleased entry finalised, SPEC.md endpoint rows, todos updated)
+- [x] Push branch `bot-005/crm-lead-p4-p5` via PAT git-data API
+  (`/tmp/push-lead-p4-p5.py`, recreated — the LP2/LP3 drivers were
+  lost when /tmp was cleaned; blobs→trees→commits→ref, no force) —
+  completed: 2026-11-29 18:56. Remote branch already existed at the
+  base bf56bd6f (created by the coordinator); the ref was PATCHed, not
+  created. Remote SHAs differ from local ones (the API normalizes
+  commit bytes) but trees, messages, author and dates are identical
+  (verified by fetch + `git diff --stat` = empty). Remote commits:
+  LP4-01 2c9e5a83, LP4-02 978ba3fd, LP5 4919fde5. No PR created —
+  branch returned for the coordinator to PR.
 - [x] LP2 push (branch `bot-005/crm-lead-p2`) via PAT git-data API
   (`/tmp/push-lead-p2.py`, blobs→trees→commits→ref, no force) —
   completed: 2026-11-29 20:00. Remote branch already existed at the
