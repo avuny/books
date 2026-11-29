@@ -15,6 +15,8 @@ import { Route as AcceptInviteRouteImport } from './routes/accept-invite'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as AuthedAdminsIndexRouteImport } from './routes/_authed/admins/index'
 import { Route as AuthedAdminsAdminIdRouteImport } from './routes/_authed/admins/$adminId'
+import { Route as AuthedPlansIndexRouteImport } from './routes/_authed/plans/index'
+import { Route as AuthedPlansPlanIdRouteImport } from './routes/_authed/plans/$planId'
 import { Route as AuthedRolesIndexRouteImport } from './routes/_authed/roles/index'
 
 const IndexRoute = IndexRouteImport.update({
@@ -46,6 +48,16 @@ const AuthedAdminsAdminIdRoute = AuthedAdminsAdminIdRouteImport.update({
   path: '/admins/$adminId',
   getParentRoute: () => AuthedRoute,
 } as any)
+const AuthedPlansIndexRoute = AuthedPlansIndexRouteImport.update({
+  id: '/plans/',
+  path: '/plans/',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedPlansPlanIdRoute = AuthedPlansPlanIdRouteImport.update({
+  id: '/plans/$planId',
+  path: '/plans/$planId',
+  getParentRoute: () => AuthedRoute,
+} as any)
 const AuthedRolesIndexRoute = AuthedRolesIndexRouteImport.update({
   id: '/roles/',
   path: '/roles/',
@@ -57,7 +69,9 @@ export interface FileRoutesByFullPath {
   '/accept-invite': typeof AcceptInviteRoute
   '/sign-in': typeof SignInRoute
   '/admins/$adminId': typeof AuthedAdminsAdminIdRoute
+  '/plans/$planId': typeof AuthedPlansPlanIdRoute
   '/admins/': typeof AuthedAdminsIndexRoute
+  '/plans/': typeof AuthedPlansIndexRoute
   '/roles/': typeof AuthedRolesIndexRoute
 }
 export interface FileRoutesByTo {
@@ -65,7 +79,9 @@ export interface FileRoutesByTo {
   '/accept-invite': typeof AcceptInviteRoute
   '/sign-in': typeof SignInRoute
   '/admins/$adminId': typeof AuthedAdminsAdminIdRoute
+  '/plans/$planId': typeof AuthedPlansPlanIdRoute
   '/admins': typeof AuthedAdminsIndexRoute
+  '/plans': typeof AuthedPlansIndexRoute
   '/roles': typeof AuthedRolesIndexRoute
 }
 export interface FileRoutesById {
@@ -75,7 +91,9 @@ export interface FileRoutesById {
   '/accept-invite': typeof AcceptInviteRoute
   '/sign-in': typeof SignInRoute
   '/_authed/admins/$adminId': typeof AuthedAdminsAdminIdRoute
+  '/_authed/plans/$planId': typeof AuthedPlansPlanIdRoute
   '/_authed/admins/': typeof AuthedAdminsIndexRoute
+  '/_authed/plans/': typeof AuthedPlansIndexRoute
   '/_authed/roles/': typeof AuthedRolesIndexRoute
 }
 export interface FileRouteTypes {
@@ -85,7 +103,9 @@ export interface FileRouteTypes {
     | '/accept-invite'
     | '/sign-in'
     | '/admins/$adminId'
+    | '/plans/$planId'
     | '/admins/'
+    | '/plans/'
     | '/roles/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -93,7 +113,9 @@ export interface FileRouteTypes {
     | '/accept-invite'
     | '/sign-in'
     | '/admins/$adminId'
+    | '/plans/$planId'
     | '/admins'
+    | '/plans'
     | '/roles'
   id:
     | '__root__'
@@ -102,7 +124,9 @@ export interface FileRouteTypes {
     | '/accept-invite'
     | '/sign-in'
     | '/_authed/admins/$adminId'
+    | '/_authed/plans/$planId'
     | '/_authed/admins/'
+    | '/_authed/plans/'
     | '/_authed/roles/'
   fileRoutesById: FileRoutesById
 }
@@ -157,6 +181,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedAdminsAdminIdRouteImport
       parentRoute: typeof AuthedRoute
     }
+    '/_authed/plans/': {
+      id: '/_authed/plans/'
+      path: '/plans'
+      fullPath: '/plans/'
+      preLoaderRoute: typeof AuthedPlansIndexRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/plans/$planId': {
+      id: '/_authed/plans/$planId'
+      path: '/plans/$planId'
+      fullPath: '/plans/$planId'
+      preLoaderRoute: typeof AuthedPlansPlanIdRouteImport
+      parentRoute: typeof AuthedRoute
+    }
     '/_authed/roles/': {
       id: '/_authed/roles/'
       path: '/roles'
@@ -169,13 +207,17 @@ declare module '@tanstack/react-router' {
 
 interface AuthedRouteChildren {
   AuthedAdminsAdminIdRoute: typeof AuthedAdminsAdminIdRoute
+  AuthedPlansPlanIdRoute: typeof AuthedPlansPlanIdRoute
   AuthedAdminsIndexRoute: typeof AuthedAdminsIndexRoute
+  AuthedPlansIndexRoute: typeof AuthedPlansIndexRoute
   AuthedRolesIndexRoute: typeof AuthedRolesIndexRoute
 }
 
 const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedAdminsAdminIdRoute: AuthedAdminsAdminIdRoute,
+  AuthedPlansPlanIdRoute: AuthedPlansPlanIdRoute,
   AuthedAdminsIndexRoute: AuthedAdminsIndexRoute,
+  AuthedPlansIndexRoute: AuthedPlansIndexRoute,
   AuthedRolesIndexRoute: AuthedRolesIndexRoute,
 }
 
