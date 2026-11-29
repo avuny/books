@@ -9,6 +9,7 @@ export const BillingErrorCode = {
   INVOICE_NOT_FOUND: "INVOICE_NOT_FOUND",
   INVOICE_NOT_OPEN: "INVOICE_NOT_OPEN",
   TRANSFER_ALREADY_SUBMITTED: "TRANSFER_ALREADY_SUBMITTED",
+  GATEWAY_UNAVAILABLE: "GATEWAY_UNAVAILABLE",
 } as const
 export type BillingErrorCode =
   (typeof BillingErrorCode)[keyof typeof BillingErrorCode]
@@ -41,6 +42,14 @@ export const BillingInvoiceSchema = z.object({
 })
 export type BillingInvoice = z.infer<typeof BillingInvoiceSchema>
 
+/** A gateway the buyer can pay through, already filtered to their country and currency. */
+export const BillingProviderSchema = z.object({
+  code: z.string(),
+  name: z.string(),
+  kind: z.enum(["redirect", "manual_transfer"]),
+})
+export type BillingProvider = z.infer<typeof BillingProviderSchema>
+
 export const BillingOverviewSchema = z.object({
   subscription: z
     .object({
@@ -53,6 +62,8 @@ export const BillingOverviewSchema = z.object({
   invoices: z.array(BillingInvoiceSchema),
   /** Null until the platform owner has entered bank details. */
   bankTransfer: BankTransferDetailsSchema.nullable(),
+  /** Gateways switched on in the admin app for this buyer, in the admin's order. */
+  providers: z.array(BillingProviderSchema),
 })
 export type BillingOverview = z.infer<typeof BillingOverviewSchema>
 
@@ -80,3 +91,18 @@ export const SubmitTransferBodySchema = z.object({
   proofUrl: z.string().trim().url().max(500).optional(),
 })
 export type SubmitTransferBody = z.infer<typeof SubmitTransferBodySchema>
+
+export const GatewayCheckoutBodySchema = z.object({
+  planId: z.string().uuid(),
+  currency: z.string().length(3),
+  interval: z.enum(["monthly", "yearly"]),
+  /** Gateway code from the overview's `providers`. */
+  provider: z.string().min(2).max(32),
+})
+export type GatewayCheckoutBody = z.infer<typeof GatewayCheckoutBodySchema>
+
+export const GatewayCheckoutResultSchema = z.object({
+  invoice: BillingInvoiceSchema,
+  /** Send the buyer here. Access starts when the gateway confirms the payment. */
+  redirectUrl: z.string().url(),
+})

@@ -27,3 +27,7 @@ Order: verify, then the deploy job: platform preflight (fails before any databas
 
 ## Non-secret values
 Non-secret Worker vars live in each `wrangler.jsonc`. A deploy replaces dashboard-set plain variables, so do not set non-secret values in the dashboard.
+
+## Payment gateway secrets
+
+Each gateway row in the admin app (Payment gateways) has a `secretRef`: the NAME of a Worker secret that holds one JSON object of that gateway's keys, for example `{"apiKey":"...","webhookSecret":"..."}`. Set the same secret on BOTH Workers: the platform Worker verifies webhooks (`POST /api/webhooks/<code>`) and the Books Worker opens checkouts. Set `BILLING_MODE` to `live` on both only when the live rows are ready (default `test`). Gateway callbacks go to `https://<platform-worker>/api/webhooks/<code>`. A gateway turns off immediately when its row is disabled.
