@@ -292,3 +292,28 @@ export const ImportRejectedReportSchema = z.object({
   csv: z.string(),
 })
 export type ImportRejectedReport = z.infer<typeof ImportRejectedReportSchema>
+
+export const ExportSyncBodySchema = z.object({
+  entity: z.string().min(1).max(60),
+  format: z.enum(["csv", "json"]).default("csv"),
+  /** Target field keys, in file order. Empty means every field of the entity. */
+  fields: z.array(z.string().min(1).max(60)).max(200).default([]),
+  includeInactive: z.boolean().default(false),
+  csv: z
+    .object({
+      delimiter: z.enum(["comma", "semicolon", "tab"]).default("comma"),
+      bom: z.boolean().default(true),
+      lineEnding: z.enum(["crlf", "lf"]).default("crlf"),
+      quoteAll: z.boolean().default(false),
+    })
+    .default({ delimiter: "comma", bom: true, lineEnding: "crlf", quoteAll: false }),
+})
+export type ExportSyncBody = z.infer<typeof ExportSyncBodySchema>
+
+export const ExportSyncResponseSchema = z.object({
+  fileName: z.string(),
+  contentType: z.string(),
+  rowCount: z.number().int().min(0),
+  content: z.string(),
+})
+export type ExportSyncResponse = z.infer<typeof ExportSyncResponseSchema>
