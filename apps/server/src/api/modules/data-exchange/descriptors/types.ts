@@ -1,0 +1,22 @@
+import type { TargetField } from "@avuny/contracts"
+
+export type DescriptorOperation = "create" | "update"
+
+/** Outcome of writing one validated row through the owning module service. */
+export type WriteOutcome = { ok: true; id: string } | { ok: false; code: string; message: string }
+
+export interface EntityDescriptor {
+  key: string
+  label: { en: string; ar: string }
+  /** Permission keys that allow importing this entity. */
+  permissions: { create: string; update: string }
+  /** Destination fields, used by the mapping step. */
+  targets: readonly TargetField[]
+  /** Natural key columns (target field keys) used for duplicate detection in file and database. */
+  naturalKey: readonly string[]
+  /** Normalizes the natural key of a mapped row for comparison (for example lower case). */
+  keyOf(row: Record<string, unknown>): string
+  /** Validates a mapped row with the module create schema. Returns field issues, or the parsed input. */
+  validate(row: Record<string, unknown>): { ok: true; value: unknown } | { ok: false; issues: { field: string; message: string }[] }
+}
+
