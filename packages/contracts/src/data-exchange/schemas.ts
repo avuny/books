@@ -290,6 +290,32 @@ export const ImportPreviewResponseSchema = z.object({
 })
 export type ImportPreviewResponse = z.infer<typeof ImportPreviewResponseSchema>
 
+/** The phrase a person types to post opening balances. Posting is one journal entry and cannot be undone by import. */
+export const OPENING_BALANCES_CONFIRMATION = "POST OPENING BALANCES"
+
+export const OpeningBalancesPreviewSchema = z.object({
+  rowCount: z.number().int(),
+  /** Minor units, as strings. */
+  totalDebit: z.string(),
+  totalCredit: z.string(),
+  /** The balancing line on Opening Balance Equity: which side it falls on and how much. */
+  equitySide: z.enum(["DEBIT", "CREDIT", "NONE"]),
+  equityAmount: z.string(),
+  confirmationPhrase: z.string(),
+  /** True when the job is validated, current and free of invalid rows. */
+  ready: z.boolean(),
+  blockers: z.array(z.string()),
+})
+export type OpeningBalancesPreview = z.infer<typeof OpeningBalancesPreviewSchema>
+
+export const PostOpeningBalancesImportBodySchema = z.object({
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  confirmation: z.string().max(100),
+})
+export type PostOpeningBalancesImportBody = z.infer<typeof PostOpeningBalancesImportBodySchema>
+
+export const OpeningBalancesPostResponseSchema = z.object({ journalEntryId: z.string(), job: ImportJobDtoSchema })
+
 export const ImportRejectedReportSchema = z.object({
   fileName: z.string(),
   rowCount: z.number().int().min(0),

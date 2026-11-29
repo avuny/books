@@ -22,6 +22,7 @@ import {
 import { orgRef } from "../organization/organizations.js"
 import { users } from "../user/users.js"
 import { platformAdmins } from "../platform/admins.js"
+import { plans } from "./plans.js"
 import { subscriptions } from "./subscriptions.js"
 
 /**
@@ -47,6 +48,8 @@ export const invoices = pgTable(
     subscriptionId: uuid("subscription_id").references(() => subscriptions.id, {
       onDelete: "set null",
     }),
+    // The plan this invoice buys. Paying it moves the organization to that plan (null: renewal of the current one).
+    planId: uuid("plan_id").references(() => plans.id, { onDelete: "set null" }),
     // Null while draft; assigned when the invoice is issued.
     number: text("number"),
     status: text("status").notNull().default("draft"),
