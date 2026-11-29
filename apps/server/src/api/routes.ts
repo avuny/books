@@ -30,6 +30,7 @@ import { organizationUserRoutes } from "./modules/organization-user/index.js"
 import { otpRoutes } from "./modules/otp/index.js"
 import { partyRoutes } from "./modules/party/index.js"
 import { paymentTermRoutes } from "./modules/payment-term/index.js"
+import { billingRoutes } from "./modules/billing/index.js"
 import { purchaseOrderRoutes } from "./modules/purchase-order/index.js"
 import { purchaseReceiptRoutes } from "./modules/purchase-receipt/index.js"
 import { purchaseShipmentRoutes } from "./modules/purchase-shipment/index.js"
@@ -119,6 +120,7 @@ app.route("/inventoryTransfer", inventoryTransferRoutes)
 app.route("/item", itemRoutes)
 app.route("/itemCategory", itemCategoryRoutes)
 app.route("/organizations", organizationRoutes)
+app.route("/billing", billingRoutes)
 app.route("/organization-invitations", organizationInvitationRoutes)
 app.route("/organization-users", organizationUserRoutes)
 app.route("/otp", otpRoutes)
