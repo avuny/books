@@ -278,5 +278,20 @@ export function createDataExchangeRepository({ db }: { db: DB }): DataExchangeRe
         .limit(sampleLimit)
       return { issueCounts, samples }
     },
+
+    async listRejectedRows(orgId, jobId, limit, tx) {
+      return ex(tx)
+        .select()
+        .from(importRows)
+        .where(
+          and(
+            eq(importRows.orgId, orgId),
+            eq(importRows.jobId, jobId),
+            or(eq(importRows.action, "REJECT"), eq(importRows.status, "FAILED"))
+          )
+        )
+        .orderBy(asc(importRows.rowNo))
+        .limit(limit)
+    },
   }
 }

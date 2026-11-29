@@ -285,3 +285,10 @@ export const ImportPreviewResponseSchema = z.object({
   job: ImportJobDtoSchema,
 })
 export type ImportPreviewResponse = z.infer<typeof ImportPreviewResponseSchema>
+
+export const ImportRejectedReportSchema = z.object({
+  fileName: z.string(),
+  rowCount: z.number().int().min(0),
+  csv: z.string(),
+})
+export type ImportRejectedReport = z.infer<typeof ImportRejectedReportSchema>

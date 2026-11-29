@@ -32,6 +32,7 @@ function setup(over: Partial<ImportJob>, inputs: Record<string, unknown>[], fail
     },
     countByAction: async () => ({ CREATE: 2, REJECT: 1 }),
     previewData: async () => ({ issueCounts: { IMPORT_FIELD_INVALID: 1 }, samples: [{ rowNo: 1, action: "CREATE", input: { a: 1 }, issues: [] }] }),
+    listRejectedRows: async () => [{ source: { cells: ["=bad", "x"] }, issues: [{ field: "a", code: "IMPORT_FIELD_INVALID" }] }],
     remainingRows: async () => pending.filter((r) => r.status === "PENDING").length,
   } as unknown as DataExchangeRepository
   let n = 0
@@ -82,5 +83,12 @@ describe("start, advance and cancel", () => {
     const stale = await setup({ validatedMappingVersion: 1 }, []).service.getPreview(ME, ORG, JOB)
     expect(stale).toMatchObject({ data: { stale: true } })
     expect(await setup({ status: "MAPPED" }, []).service.getPreview(ME, ORG, JOB)).toMatchObject({ error: "IMPORT_INVALID_STATE" })
+  })
+
+  it("builds the rejected rows report with the original columns", async () => {
+    const s = setup({ parseSettings: { headers: ["a", "b"] } }, [])
+    const r = await s.service.getRejectedReport(ME, ORG, JOB)
+    expect(r).toMatchObject({ success: true, data: { rowCount: 1 } })
+    expect((r as { data: { csv: string } }).data.csv).toContain("'=bad,x,IMPORT_FIELD_INVALID")
   })
 })

@@ -15,6 +15,7 @@ import {
 import type { ImportJob } from "@avuny/db"
 import { fail, ok } from "@avuny/utils"
 import { getDescriptor } from "./descriptors/index.js"
+import { buildRejectedCsv } from "./import-report.js"
 import { validateRow } from "./import-validate.js"
 import { analyzeRows } from "./import-analysis.js"
 import { toImportJobDto } from "./data-exchange.mapper.js"
@@ -309,6 +310,23 @@ export function createDataExchangeService(deps: DataExchangeServiceDeps) {
           job: toImportJobDto(job, now()),
         },
       })
+    },
+
+    /** Rejected and failed rows as a CSV that can be fixed and imported again (import.md section 9). */
+    async getRejectedReport(actorId: string, orgId: string, jobId: string) {
+      const found = await loadVisible(actorId, orgId, jobId)
+      if (!found.ok) return failWith(found.code)
+      const job = found.job
+      if (!(await can(actorId, importKey(job.entity), orgId))) return failWith(Err.DATA_EXCHANGE_FORBIDDEN)
+      if (["UPLOADED", "ANALYZED", "MAPPED", "EXPIRED"].includes(job.status)) return failWith(Err.IMPORT_INVALID_STATE)
+      const settings = job.parseSettings as { headers?: string[]; delimiter?: string }
+      const rows = await repo.listRejectedRows(orgId, jobId, DATA_EXCHANGE_LIMITS.totalRows)
+      const csv = buildRejectedCsv(
+        settings.headers ?? [],
+        rows.map((r) => ({ cells: ((r.source as { cells?: string[] }).cells ?? []) as string[], issues: r.issues })),
+        settings.delimiter && settings.delimiter.length === 1 ? settings.delimiter : ","
+      )
+      return ok({ data: { fileName: `rejected-${job.entity}-${job.id.slice(0, 8)}.csv`, rowCount: rows.length, csv } })
     },
 
     /** READY -> PROCESSING. The validation must be current (R2) and, with STOP_ON_ERROR, free of invalid rows. */
