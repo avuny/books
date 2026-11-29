@@ -18,7 +18,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
 |---|---|---|---|
 | 0 | Decisions and source discovery | decisions logged | [ ] |
 | 1 | Contracts and server skeleton | AC1, 6, 7 | [~] #216 |
-| 2 | Money widgets | AC3, 4, 8, 10, 11 | [ ] |
+| 2 | Money widgets | AC3, 4, 8, 10, 11 | [~] ledger widgets W1 to W4, W10, W13 in progress; W5 and W6 (documents) follow |
 | 3 | Receivables, attention, stock, activity | AC2, 5 | [ ] |
 | 4 | Web | AC9 | [ ] |
 | 5 | Hardening | SPEC 10 | [ ] |
@@ -48,3 +48,4 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
 ## Verification log
 - Phase 1: contracts and server unit tests pass locally (registry, locales, service, evaluator). Typecheck of the server passes except the `.int.test.ts` files that need a fresh build of `@avuny/entitlements` in CI. Integration and e2e run in CI only.
 - Phase 1 limits: `/layout` lists nothing and every widget id answers 404 until phase 2 and 3 register handlers (`dashboard.handlers.ts`). Permissions are checked one key at a time through `PermissionChecker`; batching the statements load is a phase 5 item if the p95 needs it.
+- Phase 2, ledger widgets (income, expenses, net_profit, cash_on_hand, cash_breakdown, stock_value): handlers call the accounting service reports (`getProfitAndLoss`, `getTrialBalance`, `listMappings`) through a small port, never recompute. `read:accounting` is checked by the dashboard service before any handler runs. Ranges resolve in the organization time zone; the comparison period has equal length and ends the day before; change is in basis points, null for a zero base. A missing CASH, BANK or INVENTORY_ASSET mapping answers 404 for that widget (it is still listed in `/layout`, the web drops it on 404). Unit tests pass locally; typecheck and integration run in CI (the sandbox cannot hold a full server tsc).
