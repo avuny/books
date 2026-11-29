@@ -19,7 +19,11 @@
     "EXPORT_RELATION_LIMIT": "عدد السجلات المرتبطة كبير جداً لهذا التصدير",
     "EXPORT_EXPIRED": "انتهت صلاحية ملف التصدير",
     "EXPORT_NOT_READY": "ملف التصدير غير جاهز بعد",
-    "EXPORT_FIELD_FORBIDDEN": "ليست لديك صلاحية على أحد الحقول المحددة"
+    "EXPORT_FIELD_FORBIDDEN": "ليست لديك صلاحية على أحد الحقول المحددة",
+    "TEMPLATE_NOT_FOUND": "القالب غير موجود",
+    "TEMPLATE_NAME_TAKEN": "يوجد قالب بهذا الاسم",
+    "TEMPLATE_FORBIDDEN": "لا يمكن تعديل هذا القالب إلا لمالكه",
+    "TEMPLATE_INVALID": "تعريف القالب غير صالح"
   },
   "import": {
     "title": "استيراد البيانات",

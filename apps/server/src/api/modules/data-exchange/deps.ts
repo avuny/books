@@ -5,6 +5,7 @@ import { createEntityWriters } from "./writers.js"
 import { createExportRepository } from "./export.repository.js"
 import { createExportReader } from "./export-read.js"
 import { createReferenceIndexes } from "./reference-index.js"
+import { createTemplateRepository } from "./template.repository.js"
 import { createExistingKeys } from "./existing-keys.js"
 import { createDataExchangeRepository } from "./data-exchange.repository.js"
 import { createDataExchangeService, type DataExchangeService } from "./data-exchange.service.js"
@@ -28,6 +29,7 @@ export function getDataExchangeService(): DataExchangeService {
     writers: createEntityWriters(),
     exportRows: createExportReader(db),
     exportRepository: createExportRepository({ db }),
+    templateRepository: createTemplateRepository({ db }),
   }))
 }
 

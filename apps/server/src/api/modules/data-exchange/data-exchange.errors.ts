@@ -21,5 +21,9 @@ export const dataExchangeErrorsHttpMap = {
   EXPORT_RELATION_LIMIT: { statusCode: 422, responseMessage: "Too many related records for this export" },
   EXPORT_EXPIRED: { statusCode: 410, responseMessage: "The export file has expired" },
   EXPORT_NOT_READY: { statusCode: 409, responseMessage: "The export file is not ready yet" },
+  TEMPLATE_NOT_FOUND: { statusCode: 404, responseMessage: "Template not found" },
+  TEMPLATE_NAME_TAKEN: { statusCode: 409, responseMessage: "A template with this name already exists" },
+  TEMPLATE_FORBIDDEN: { statusCode: 403, responseMessage: "Only the owner can change this template" },
+  TEMPLATE_INVALID: { statusCode: 422, responseMessage: "The template definition is not valid" },
   EXPORT_FIELD_FORBIDDEN: { statusCode: 403, responseMessage: "You do not have access to one of the selected fields" },
 } as const satisfies Record<DataExchangeErrorCode, ErrorMeta>
