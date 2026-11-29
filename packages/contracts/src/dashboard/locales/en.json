@@ -1,0 +1,24 @@
+{
+  "errors": {
+    "ROLE_PERMISSION_DENIED": "You do not have permission to perform this action.",
+    "DASHBOARD_WIDGET_NOT_FOUND": "Dashboard widget not found.",
+    "DASHBOARD_MODULE_NOT_ENABLED": "This dashboard widget needs a module that is not enabled for your organization.",
+    "DASHBOARD_INVALID_RANGE": "The date range is not valid."
+  },
+  "widgets": {
+    "income": "Income",
+    "expenses": "Expenses",
+    "net_profit": "Net profit",
+    "cash_on_hand": "Cash on hand",
+    "sales": "Sales",
+    "purchases": "Purchases",
+    "main_chart": "Income and expenses",
+    "receivables": "Receivables",
+    "payables": "Payables",
+    "cash_breakdown": "Cash by account",
+    "attention": "To do",
+    "stock_snapshot": "Stock",
+    "stock_value": "Stock value",
+    "recent_activity": "Recent activity"
+  }
+}

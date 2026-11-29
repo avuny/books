@@ -1,0 +1,398 @@
+import { describe, expect, it, vi } from "vitest"
+import {
+  DASHBOARD_WIDGETS,
+  type DashboardWidgetSpec,
+  type PermissionKey,
+  type PermissionStatement,
+} from "@avuny/contracts"
+import { PermissionChecker } from "../role/permission-checker/permission-checker.query.js"
+import {
+  createDashboardService,
+  type WidgetHandler,
+} from "./dashboard.service.js"
+import { validateRange } from "./dashboard.range.js"
+
+type Statement = PermissionStatement
+const allow = (key: string, resourceId = "*"): Statement => {
+  const [action, resource] = key.split(":")
+  return {
+    effect: "allow",
+    action: action!,
+    resource: resource!.replaceAll("-", "_"),
+    resourceId,
+  } as Statement
+}
+const deny = (key: string): Statement => ({ ...allow(key), effect: "deny" })
+
+const ORG = "org-a"
+const stateEnabled = {
+  core: "enabled",
+  accounting: "enabled",
+  sales: "enabled",
+  purchasing: "enabled",
+  inventory: "enabled",
+} as const
+
+interface Person {
+  type: "owner" | "managed" | "portal" | "none"
+  statements?: Statement[]
+}
+
+function build(
+  people: Record<string, Person>,
+  states: Record<string, string> = stateEnabled,
+  registry: readonly DashboardWidgetSpec[] = DASHBOARD_WIDGETS
+) {
+  const handler: WidgetHandler = vi.fn(async () => ({
+    success: true as const,
+    data: { value: "1" },
+  }))
+  const handlers = Object.fromEntries(registry.map((w) => [w.id, handler]))
+  const service = createDashboardService({
+    repository: {
+      isOrgMember: async (orgId, userId) =>
+        orgId === ORG &&
+        ["owner", "managed"].includes(people[userId]?.type ?? "none"),
+      getModuleStates: async () => states as never,
+    },
+    checker: {
+      check: async ({ userId }, key, { orgId }) => {
+        const p = people[userId]
+        if (!p || orgId !== ORG) return false
+        if (p.type === "owner") return true
+        if (p.type !== "managed") return false
+        return PermissionChecker.evaluate(
+          p.statements ?? [],
+          key as PermissionKey
+        )
+      },
+    },
+    handlers,
+    registry,
+  })
+  return { service, handler }
+}
+
+const query = { range: "this_month" as const, compare: true }
+const layoutIds = async (
+  s: ReturnType<typeof build>["service"],
+  userId: string
+) => {
+  const r = await s.getLayout(userId, ORG)
+  if (!r.success) throw new Error(r.error)
+  return r.data.widgets.map((w) => w.id)
+}
+
+describe("dashboard service: membership (AC1)", () => {
+  const { service } = build({
+    owner: { type: "owner" },
+    portal: { type: "portal" },
+  })
+  it.each(["portal", "stranger"])(
+    "%s gets 403 on layout and widget",
+    async (user) => {
+      const layout = await service.getLayout(user, ORG)
+      expect(layout).toMatchObject({
+        success: false,
+        error: "ROLE_PERMISSION_DENIED",
+      })
+      const widget = await service.getWidget(user, ORG, "income", query)
+      expect(widget).toMatchObject({
+        success: false,
+        error: "ROLE_PERMISSION_DENIED",
+      })
+      // an unknown id must not reveal anything to a non member either
+      const unknown = await service.getWidget(user, ORG, "nope", query)
+      expect(unknown).toMatchObject({
+        success: false,
+        error: "ROLE_PERMISSION_DENIED",
+      })
+    }
+  )
+  it("owner sees every widget with a handler when all modules are enabled", async () => {
+    expect(await layoutIds(service, "owner")).toEqual(
+      DASHBOARD_WIDGETS.map((w) => w.id)
+    )
+  })
+  it("a member of org A gets nothing from org B (AC8, membership part)", async () => {
+    expect(await service.getLayout("owner", "org-b")).toMatchObject({
+      success: false,
+    })
+  })
+})
+
+describe("dashboard service: role shapes (AC2, AC3, AC6)", () => {
+  const { service, handler } = build({
+    clerk: {
+      type: "managed",
+      statements: [allow("read:sales-invoice"), allow("read:customer")],
+    },
+    warehouse: {
+      type: "managed",
+      statements: [allow("read:item"), allow("read:stock-movement")],
+    },
+    itemOnly: { type: "managed", statements: [allow("read:item")] },
+    accountant: { type: "managed", statements: [allow("read:accounting")] },
+    denied: {
+      type: "managed",
+      statements: [
+        allow("read:accounting"),
+        deny("read:accounting"),
+        allow("read:sales-invoice"),
+      ],
+    },
+    scoped: {
+      type: "managed",
+      statements: [
+        allow("read:accounting", "11111111-1111-1111-1111-111111111111"),
+      ],
+    },
+  })
+
+  it("a sales clerk sees no profit, cash, purchases or stock widgets", async () => {
+    const ids = await layoutIds(service, "clerk")
+    expect(ids).toContain("sales")
+    expect(ids).toContain("receivables")
+    for (const hidden of [
+      "income",
+      "expenses",
+      "net_profit",
+      "cash_on_hand",
+      "purchases",
+      "payables",
+      "stock_snapshot",
+      "stock_value",
+      "cash_breakdown",
+    ]) {
+      expect(ids).not.toContain(hidden)
+    }
+  })
+
+  it("403 on a guessed id, and the handler never runs", async () => {
+    for (const id of [
+      "income",
+      "purchases",
+      "stock_snapshot",
+      "cash_on_hand",
+    ]) {
+      const r = await service.getWidget("clerk", ORG, id, query)
+      expect(r).toMatchObject({
+        success: false,
+        error: "ROLE_PERMISSION_DENIED",
+      })
+    }
+    expect(handler).not.toHaveBeenCalled()
+  })
+
+  it("composite: stock snapshot needs both item and stock-movement (AC15)", async () => {
+    expect(await layoutIds(service, "warehouse")).toContain("stock_snapshot")
+    expect(await layoutIds(service, "itemOnly")).not.toContain("stock_snapshot")
+    expect(
+      await service.getWidget("itemOnly", ORG, "stock_snapshot", query)
+    ).toMatchObject({
+      success: false,
+      error: "ROLE_PERMISSION_DENIED",
+    })
+  })
+
+  it("an explicit deny beats an allow from another role (AC3)", async () => {
+    const ids = await layoutIds(service, "denied")
+    for (const hidden of [
+      "income",
+      "expenses",
+      "net_profit",
+      "cash_on_hand",
+      "cash_breakdown",
+      "stock_value",
+    ]) {
+      expect(ids).not.toContain(hidden)
+    }
+    expect(ids).toContain("sales")
+  })
+
+  it("a record scoped grant never satisfies a collection check (AC5, evaluator)", async () => {
+    expect(await layoutIds(service, "scoped")).toEqual([])
+    expect(
+      await service.getWidget("scoped", ORG, "income", query)
+    ).toMatchObject({
+      success: false,
+      error: "ROLE_PERMISSION_DENIED",
+    })
+  })
+
+  it("an unknown widget id is 404 for a member", async () => {
+    expect(await service.getWidget("clerk", ORG, "nope", query)).toMatchObject({
+      success: false,
+      error: "DASHBOARD_WIDGET_NOT_FOUND",
+    })
+  })
+})
+
+describe("dashboard service: entitlements (AC7)", () => {
+  it.each(["off", "locked", "blocked_by_dependency", "winding_down"])(
+    "module state %s omits the widgets and answers 403 with the dashboard code",
+    async (state) => {
+      const { service, handler } = build(
+        { owner: { type: "owner" } },
+        { ...stateEnabled, accounting: state }
+      )
+      const ids = await layoutIds(service, "owner")
+      for (const hidden of [
+        "income",
+        "expenses",
+        "net_profit",
+        "cash_on_hand",
+        "cash_breakdown",
+        "stock_value",
+      ]) {
+        expect(ids).not.toContain(hidden)
+      }
+      expect(ids).toContain("sales")
+      const r = await service.getWidget("owner", ORG, "income", query)
+      expect(r).toMatchObject({
+        success: false,
+        error: "DASHBOARD_MODULE_NOT_ENABLED",
+      })
+      expect(handler).not.toHaveBeenCalled()
+    }
+  )
+  it("a missing module in the snapshot counts as not enabled", async () => {
+    const { service } = build({ owner: { type: "owner" } }, {})
+    expect(await layoutIds(service, "owner")).toEqual([])
+  })
+})
+
+describe("dashboard service: responses (AC13) and the skeleton", () => {
+  const ping: DashboardWidgetSpec = {
+    id: "income",
+    access: { mode: "all", keys: ["read:accounting"] },
+    product: "accounting",
+    size: "kpi",
+  }
+  it("adds id and scope organization to every widget response", async () => {
+    const { service } = build({ owner: { type: "owner" } }, stateEnabled, [
+      ping,
+    ])
+    const r = await service.getWidget("owner", ORG, "income", query)
+    expect(r).toEqual({
+      success: true,
+      data: { id: "income", scope: "organization", data: { value: "1" } },
+    })
+  })
+  it("a registry widget without a handler is not listed and answers 404", async () => {
+    const service = createDashboardService({
+      repository: {
+        isOrgMember: async () => true,
+        getModuleStates: async () => stateEnabled,
+      },
+      checker: { check: async () => true },
+      handlers: {},
+    })
+    const layout = await service.getLayout("u", ORG)
+    expect(layout).toMatchObject({ success: true, data: { widgets: [] } })
+    expect(await service.getWidget("u", ORG, "income", query)).toMatchObject({
+      success: false,
+      error: "DASHBOARD_WIDGET_NOT_FOUND",
+    })
+  })
+  it("checks permissions at collection level, never with a resource id", async () => {
+    const check = vi.fn(async () => true)
+    const service = createDashboardService({
+      repository: {
+        isOrgMember: async () => true,
+        getModuleStates: async () => stateEnabled,
+      },
+      checker: { check },
+      handlers: { income: async () => ({ success: true, data: {} }) },
+      registry: [ping],
+    })
+    await service.getWidget("u", ORG, "income", query)
+    for (const call of check.mock.calls as unknown as unknown[][])
+      expect(call[2]).toEqual({ orgId: ORG })
+  })
+  it("rejects an invalid range with 422", async () => {
+    const { service } = build({ owner: { type: "owner" } })
+    const r = await service.getWidget("owner", ORG, "income", {
+      range: "custom",
+      compare: true,
+    })
+    expect(r).toMatchObject({
+      success: false,
+      error: "DASHBOARD_INVALID_RANGE",
+    })
+  })
+})
+
+describe("evaluator facts the dashboard relies on (AC5)", () => {
+  const catalogKey = "read:accounting" as PermissionKey
+  it("deny beats allow", () => {
+    expect(
+      PermissionChecker.evaluate(
+        [allow(catalogKey), deny(catalogKey)],
+        catalogKey
+      )
+    ).toBe(false)
+  })
+  it("a record scoped allow does not satisfy a collection check", () => {
+    expect(
+      PermissionChecker.evaluate([allow(catalogKey, "rec-1")], catalogKey)
+    ).toBe(false)
+  })
+  it("a record scoped deny does not remove the collection allow (known gap, SPEC 5.6)", () => {
+    expect(
+      PermissionChecker.evaluate(
+        [allow(catalogKey), { ...deny(catalogKey), resourceId: "rec-1" }],
+        catalogKey
+      )
+    ).toBe(true)
+  })
+  it("no statement means no access", () => {
+    expect(PermissionChecker.evaluate([], catalogKey)).toBe(false)
+  })
+})
+
+describe("validateRange", () => {
+  const q = (o: Partial<Parameters<typeof validateRange>[0]>) => ({
+    range: "this_month" as const,
+    compare: true,
+    ...o,
+  })
+  it("accepts presets without dates", () =>
+    expect(validateRange(q({}))).toEqual({ preset: "this_month" }))
+  it("rejects a preset that carries dates", () =>
+    expect(validateRange(q({ from: "2026-01-01" }))).toBeNull())
+  it("custom needs both dates", () =>
+    expect(
+      validateRange(q({ range: "custom", from: "2026-01-01" }))
+    ).toBeNull())
+  it("custom is inclusive and from <= to", () => {
+    expect(
+      validateRange(
+        q({ range: "custom", from: "2026-03-05", to: "2026-03-05" })
+      )
+    ).not.toBeNull()
+    expect(
+      validateRange(
+        q({ range: "custom", from: "2026-03-06", to: "2026-03-05" })
+      )
+    ).toBeNull()
+  })
+  it("rejects impossible dates", () =>
+    expect(
+      validateRange(
+        q({ range: "custom", from: "2026-02-30", to: "2026-03-05" })
+      )
+    ).toBeNull())
+  it("allows up to 24 months and no more", () => {
+    expect(
+      validateRange(
+        q({ range: "custom", from: "2025-01-01", to: "2026-12-31" })
+      )
+    ).not.toBeNull()
+    expect(
+      validateRange(
+        q({ range: "custom", from: "2025-01-01", to: "2027-01-01" })
+      )
+    ).toBeNull()
+  })
+})

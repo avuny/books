@@ -42,6 +42,8 @@ const INFRA_DIRS = new Set([
   "data-exchange",
   "audit",
   "auth",
+  // Read only home page: gates every widget by permission and entitlement itself.
+  "dashboard",
   "geo",
   "messaging",
   "otp",
