@@ -3,6 +3,7 @@ import {
   PlatformPlanErrorCode as PlanCode,
   PlatformOrganizationErrorCode,
   PaymentProviderErrorCode,
+  PlatformJobErrorCode,
   PlatformUserErrorCode,
   PlatformSeedChangeErrorCode,
   PlatformSidebarOverrideErrorCode,
@@ -130,18 +131,42 @@ export const platformOrganizationErrorsHttpMap = {
     statusCode: 422,
     responseMessage: "Invalid cursor",
   },
-  [PlatformOrganizationErrorCode.PLAN_NOT_FOUND]: { statusCode: 404, responseMessage: "Plan not found" },
-  [PlatformOrganizationErrorCode.PLAN_NOT_PUBLISHED]: { statusCode: 409, responseMessage: "That plan has no published version" },
-  [PlatformOrganizationErrorCode.ALREADY_ON_PLAN]: { statusCode: 409, responseMessage: "The organization is already on that plan" },
-  [PlatformOrganizationErrorCode.NO_TRIAL]: { statusCode: 409, responseMessage: "The organization has no running trial" },
-  [PlatformOrganizationErrorCode.ENTITLEMENT_KEY_UNKNOWN]: { statusCode: 422, responseMessage: "Unknown entitlement key" },
-  [PlatformOrganizationErrorCode.OVERRIDE_NOT_FOUND]: { statusCode: 404, responseMessage: "No such override" },
+  [PlatformOrganizationErrorCode.PLAN_NOT_FOUND]: {
+    statusCode: 404,
+    responseMessage: "Plan not found",
+  },
+  [PlatformOrganizationErrorCode.PLAN_NOT_PUBLISHED]: {
+    statusCode: 409,
+    responseMessage: "That plan has no published version",
+  },
+  [PlatformOrganizationErrorCode.ALREADY_ON_PLAN]: {
+    statusCode: 409,
+    responseMessage: "The organization is already on that plan",
+  },
+  [PlatformOrganizationErrorCode.NO_TRIAL]: {
+    statusCode: 409,
+    responseMessage: "The organization has no running trial",
+  },
+  [PlatformOrganizationErrorCode.ENTITLEMENT_KEY_UNKNOWN]: {
+    statusCode: 422,
+    responseMessage: "Unknown entitlement key",
+  },
+  [PlatformOrganizationErrorCode.OVERRIDE_NOT_FOUND]: {
+    statusCode: 404,
+    responseMessage: "No such override",
+  },
 } as const
 
 /** HTTP mapping for tenant user screens (A4-03). */
 export const platformUserErrorsHttpMap = {
-  [PlatformUserErrorCode.USER_NOT_FOUND]: { statusCode: 404, responseMessage: "User not found" },
-  [PlatformUserErrorCode.INVALID_CURSOR]: { statusCode: 422, responseMessage: "Invalid cursor" },
+  [PlatformUserErrorCode.USER_NOT_FOUND]: {
+    statusCode: 404,
+    responseMessage: "User not found",
+  },
+  [PlatformUserErrorCode.INVALID_CURSOR]: {
+    statusCode: 422,
+    responseMessage: "Invalid cursor",
+  },
   [PlatformUserErrorCode.ALREADY_DISABLED]: {
     statusCode: 409,
     responseMessage: "This user is already disabled",
@@ -165,5 +190,22 @@ export const paymentProviderErrorsHttpMap = {
   [PaymentProviderErrorCode.PROVIDER_EXISTS]: {
     statusCode: 409,
     responseMessage: "This gateway already exists for that environment",
+  },
+} as const
+
+/** HTTP mapping for scheduled jobs (A6-04). */
+export const platformJobErrorsHttpMap = {
+  [PlatformJobErrorCode.JOB_NOT_FOUND]: {
+    statusCode: 404,
+    responseMessage: "Job not found",
+  },
+  [PlatformJobErrorCode.JOB_BAD_SCHEDULE]: {
+    statusCode: 422,
+    responseMessage:
+      "Schedule must be a valid cron expression, at least 5 minutes apart",
+  },
+  [PlatformJobErrorCode.JOB_BAD_PARAMS]: {
+    statusCode: 422,
+    responseMessage: "Parameters are not valid for this job",
   },
 } as const
