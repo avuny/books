@@ -1,8 +1,8 @@
-import { readFileSync } from "node:fs"
 import { describe, expect, it } from "vitest"
+import { ITEMS_XLSX_BASE64 } from "./fixtures/items-xlsx.js"
 import { parseXlsx, readXlsxSheetNames } from "./xlsx.js"
 
-const file = () => new Blob([readFileSync(new URL("./fixtures/items.xlsx", import.meta.url))])
+const file = () => new Blob([Uint8Array.from(atob(ITEMS_XLSX_BASE64), (c) => c.charCodeAt(0))])
 
 describe("xlsx", () => {
   it("lists sheets and reads the first by default", async () => {

@@ -19,11 +19,12 @@ export type ParseErrorCode =
   | "UNSUPPORTED_ENCODING"
 
 export class ParseError extends Error {
-  constructor(
-    readonly code: ParseErrorCode,
-    readonly detail?: Record<string, number | string>
-  ) {
+  readonly code: ParseErrorCode
+  readonly detail?: Record<string, number | string>
+  constructor(code: ParseErrorCode, detail?: Record<string, number | string>) {
     super(code)
     this.name = "ParseError"
+    this.code = code
+    this.detail = detail
   }
 }
