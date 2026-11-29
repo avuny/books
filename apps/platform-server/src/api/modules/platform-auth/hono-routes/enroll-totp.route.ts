@@ -8,7 +8,10 @@ import {
 } from "@avuny/contracts/platform-admin"
 import { platformAuthErrorsHttpMap as errors } from "../platform-auth.errors.js"
 import { confirmEnrollment } from "../platform-auth.service.js"
-import { getRequestContext, setSessionCookie } from "../platform-auth.middleware.js"
+import {
+  getRequestContext,
+  setSessionCookie,
+} from "../platform-auth.middleware.js"
 import { jsonError, jsonOk, type PlatformAuthRouteDeps } from "./_shared.js"
 
 const errorMap = {
@@ -30,7 +33,9 @@ export const enrollTotpRoute = ({ db }: PlatformAuthRouteDeps) => {
     tags: ["platform-auth"],
     summary: "Confirm TOTP enrollment; activates the admin and signs in",
     request: {
-      body: { content: { "application/json": { schema: PlatformEnrollTotpSchema } } },
+      body: {
+        content: { "application/json": { schema: PlatformEnrollTotpSchema } },
+      },
     },
     responses: {
       200: jsonOk("Enrollment confirmed; signed in", PlatformAuthSuccessSchema),
@@ -43,9 +48,17 @@ export const enrollTotpRoute = ({ db }: PlatformAuthRouteDeps) => {
   })
 
   router.openapi(route, async (c) => {
-    const result = await confirmEnrollment(db, c.req.valid("json"), getRequestContext(c))
+    const result = await confirmEnrollment(
+      db,
+      c.req.valid("json"),
+      getRequestContext(c)
+    )
     if (result.success) {
-      setSessionCookie(c, result.data.issued.token, result.data.issued.session.expiresAt)
+      setSessionCookie(
+        c,
+        result.data.issued.token,
+        result.data.issued.session.expiresAt
+      )
     }
     return handleResult({
       c,
@@ -54,7 +67,8 @@ export const enrollTotpRoute = ({ db }: PlatformAuthRouteDeps) => {
             ...result,
             data: {
               admin: result.data.admin,
-              sessionExpiresAt: result.data.issued.session.expiresAt.toISOString(),
+              sessionExpiresAt:
+                result.data.issued.session.expiresAt.toISOString(),
             },
           }
         : result,

@@ -37,6 +37,8 @@ const MSG = {
   notFound: "Item not found",
   forbidden: "You do not have access to this item",
   nameTaken: "An item with this name already exists",
+  skuExists: "An item with this SKU already exists",
+  barcodeExists: "An item with this barcode already exists",
   unitRequired: "Provide a base unit or a unit collection",
   collectionInvalid: "The selected unit collection does not exist",
   unitPriceInvalid: "Unit prices can only be set for other units of the item's unit collection",
@@ -97,6 +99,20 @@ export function createItemService(deps: ItemServiceDeps) {
       tx
     )
     return { baseUnitId: checked.value.id, unitCollectionId: collection.id }
+  }
+
+  /** Maps a repository write refusal to its public error. */
+  function writeFailure(reason: "name_taken" | "sku_taken" | "barcode_taken" | "not_found") {
+    switch (reason) {
+      case "name_taken":
+        return failure(Err.ITEM_NAME_TAKEN, MSG.nameTaken)
+      case "sku_taken":
+        return failure(Err.ITEM_SKU_EXISTS, MSG.skuExists)
+      case "barcode_taken":
+        return failure(Err.ITEM_BARCODE_EXISTS, MSG.barcodeExists)
+      default:
+        return failure(Err.ITEM_NOT_FOUND, MSG.notFound)
+    }
   }
 
   /** Conversion factors (unit id -> factor to the base unit) of a unit collection. */
@@ -216,6 +232,10 @@ export function createItemService(deps: ItemServiceDeps) {
           if (!category.ok) return fromViolation(category.violation)
           if (await repo.nameTaken(orgId, input.name, undefined, tx))
             return failure(Err.ITEM_NAME_TAKEN, MSG.nameTaken)
+          if (input.sku && (await repo.skuTaken(orgId, input.sku, undefined, tx)))
+            return failure(Err.ITEM_SKU_EXISTS, MSG.skuExists)
+          if (input.barcode && (await repo.barcodeTaken(orgId, input.barcode, undefined, tx)))
+            return failure(Err.ITEM_BARCODE_EXISTS, MSG.barcodeExists)
 
           // Units other than the base unit exist only in an existing collection (a new single-unit
           // collection holds just its base unit). Read them before anything is written.
@@ -255,6 +275,8 @@ export function createItemService(deps: ItemServiceDeps) {
               orgId,
               name: input.name,
               description: input.description ?? null,
+              sku: input.sku ?? null,
+              barcode: input.barcode ?? null,
               categoryId: input.categoryId,
               baseUnitId: unit.baseUnitId,
               unitCollectionId: unit.unitCollectionId,
@@ -269,7 +291,7 @@ export function createItemService(deps: ItemServiceDeps) {
             },
             tx
           )
-          if (!res.ok) return abort(failure(Err.ITEM_NAME_TAKEN, MSG.nameTaken))
+          if (!res.ok) return abort(writeFailure(res.reason))
           await repo.upsertSettings(
             orgId,
             res.row.id,
@@ -375,6 +397,18 @@ export function createItemService(deps: ItemServiceDeps) {
             (await repo.nameTaken(orgId, input.name, itemId, tx))
           )
             return failure(Err.ITEM_NAME_TAKEN, MSG.nameTaken)
+          if (
+            input.sku &&
+            input.sku.toLowerCase() !== current.sku?.toLowerCase() &&
+            (await repo.skuTaken(orgId, input.sku, itemId, tx))
+          )
+            return failure(Err.ITEM_SKU_EXISTS, MSG.skuExists)
+          if (
+            input.barcode &&
+            input.barcode !== current.barcode &&
+            (await repo.barcodeTaken(orgId, input.barcode, itemId, tx))
+          )
+            return failure(Err.ITEM_BARCODE_EXISTS, MSG.barcodeExists)
 
           const trackingViolation = rules.checkTracking(rules.effectiveTracking(current, input))
           if (trackingViolation) return fromViolation(trackingViolation)
@@ -419,6 +453,8 @@ export function createItemService(deps: ItemServiceDeps) {
             {
               ...(input.name !== undefined && { name: input.name }),
               ...(input.description !== undefined && { description: input.description }),
+              ...(input.sku !== undefined && { sku: input.sku }),
+              ...(input.barcode !== undefined && { barcode: input.barcode }),
               ...(input.categoryId !== undefined && { categoryId: input.categoryId }),
               ...(unit && { baseUnitId: unit.baseUnitId, unitCollectionId: unit.unitCollectionId }),
               ...(input.canAssembled !== undefined && { canAssembled: input.canAssembled }),
@@ -437,12 +473,7 @@ export function createItemService(deps: ItemServiceDeps) {
             },
             tx
           )
-          if (!res.ok)
-            return abort(
-              res.reason === "name_taken"
-                ? failure(Err.ITEM_NAME_TAKEN, MSG.nameTaken)
-                : failure(Err.ITEM_NOT_FOUND, MSG.notFound)
-            )
+          if (!res.ok) return abort(writeFailure(res.reason))
 
           if (input.unitPrices !== undefined)
             await repo.replaceUnitPrices(orgId, itemId, toUnitPriceRows(input.unitPrices), tx)

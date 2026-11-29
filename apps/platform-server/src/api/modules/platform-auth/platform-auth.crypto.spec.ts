@@ -94,7 +94,9 @@ describe("signed tickets", () => {
     // bits, and replacing with a fixed letter is a no-op when it matches.
     const mid = Math.floor(token.length / 2)
     const tampered =
-      token.slice(0, mid) + (token[mid] === "A" ? "B" : "A") + token.slice(mid + 1)
+      token.slice(0, mid) +
+      (token[mid] === "A" ? "B" : "A") +
+      token.slice(mid + 1)
     expect(crypto.verifyTicket(tampered, "login")).toBeNull()
 
     const { token: expired } = crypto.signTicket(

@@ -73,6 +73,12 @@ const CRUD = {
   delete: { permission: true, event: "deleted" },
 } as const
 
+/** Bulk data exchange (import and export). Logged once per job, never per row. */
+const IMPORT_EXPORT = {
+  import: { permission: true, event: "imported" },
+  export: { permission: true, event: "exported" },
+} as const
+
 export const MODULES = {
   organization: {
     product: "core",
@@ -83,6 +89,17 @@ export const MODULES = {
       update: { permission: true, event: "updated" },
       delete: { permission: true, event: "deleted" },
       transfer_ownership: { event: "ownership_transferred" },
+    },
+  },
+
+  // Entitlement changes of an organization (saas-architecture R22). Logged by the entitlement
+  // service in the transaction that changes the inputs; resource_id is the organization id.
+  entitlement: {
+    product: "core",
+    actions: {
+      recomputed: { event: "recomputed" },
+      module_enabled: { event: "module_enabled" },
+      module_disabled: { event: "module_disabled" },
     },
   },
 
@@ -153,6 +170,7 @@ export const MODULES = {
       ...CRUD,
       delete: { permission: true, event: "deactivated" },
       reactivate: { event: "reactivated" },
+      ...IMPORT_EXPORT,
     },
     scopable: false,
   },
@@ -170,6 +188,7 @@ export const MODULES = {
       ...CRUD,
       delete: { permission: true, event: "deactivated" },
       reactivate: { event: "reactivated" },
+      ...IMPORT_EXPORT,
     },
     scopable: false,
   },
@@ -186,6 +205,7 @@ export const MODULES = {
       confirm: { permission: true, event: "confirmed" },
       close: { permission: true, event: "closed" },
       cancel: { permission: true, event: "cancelled" },
+      ...IMPORT_EXPORT,
     },
   },
   sales_order: {
@@ -201,6 +221,7 @@ export const MODULES = {
       confirm: { permission: true, event: "confirmed" },
       close: { permission: true, event: "closed" },
       cancel: { permission: true, event: "cancelled" },
+      ...IMPORT_EXPORT,
     },
   },
   purchase_shipment: {
@@ -299,7 +320,7 @@ export const MODULES = {
   },
   payment_term: {
     product: "purchasing",
-    actions: { ...CRUD },
+    actions: { ...CRUD, ...IMPORT_EXPORT },
   },
   // sales_order: {
   //   sidebar: {
@@ -347,7 +368,7 @@ export const MODULES = {
       path: "/items",
       label: { en: "Items", ar: "الأصناف" },
     },
-    actions: CRUD,
+    actions: { ...CRUD, ...IMPORT_EXPORT },
   },
   item_category: {
     product: "inventory",
@@ -357,7 +378,7 @@ export const MODULES = {
       path: "/item-categories",
       label: { en: "Item categories", ar: "فئات الأصناف" },
     },
-    actions: CRUD,
+    actions: { ...CRUD, ...IMPORT_EXPORT },
   },
   unit: {
     product: "inventory",
@@ -367,7 +388,11 @@ export const MODULES = {
       path: "/units",
       label: { en: "Units", ar: "الوحدات" },
     },
-    actions: { ...CRUD, deactivate: { permission: true, event: "deactivated" } },
+    actions: {
+      ...CRUD,
+      deactivate: { permission: true, event: "deactivated" },
+      ...IMPORT_EXPORT,
+    },
   },
   unit_collection: {
     product: "inventory",
@@ -377,7 +402,7 @@ export const MODULES = {
       path: "/unit-collections",
       label: { en: "Unit collections", ar: "مجموعات الوحدات" },
     },
-    actions: CRUD,
+    actions: { ...CRUD, ...IMPORT_EXPORT },
   },
   warehouse: {
     product: "inventory",
@@ -392,6 +417,7 @@ export const MODULES = {
       deactivate: { permission: true, event: "deactivated" },
       reactivate: { event: "reactivated" },
       set_default: { event: "default_changed" },
+      ...IMPORT_EXPORT,
     },
   },
   warehouse_location: {
@@ -405,6 +431,7 @@ export const MODULES = {
       deactivate: { permission: true, event: "deactivated" },
       reactivate: { event: "reactivated" },
       change_barcode: { permission: true, event: "barcode_changed" },
+      ...IMPORT_EXPORT,
     },
   },
   batch: {
@@ -440,6 +467,7 @@ export const MODULES = {
       ...CRUD,
       confirm: { permission: true, event: "confirmed" },
       cancel: { permission: true, event: "cancelled" },
+      ...IMPORT_EXPORT,
     },
   },
   inventory_transfer: {
@@ -493,6 +521,7 @@ export const MODULES = {
       reverse_journal: { event: "journal_reversed" },
       create_period: { event: "period_created" },
       close_period: { event: "period_closed" },
+      ...IMPORT_EXPORT,
     },
   },
 } as const satisfies Record<string, ModuleSpec>

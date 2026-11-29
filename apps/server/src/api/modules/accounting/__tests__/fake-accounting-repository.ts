@@ -112,6 +112,9 @@ export function createFakeAccountingRepository(): FakeAccountingRepository {
     async findAccountById(orgId, id) {
       return state.accounts.find((a) => a.orgId === orgId && a.id === id) ?? null
     },
+    async findAccountByCode(orgId, code) {
+      return state.accounts.find((a) => a.orgId === orgId && a.code.toLowerCase() === code.trim().toLowerCase()) ?? null
+    },
     async findAccountsByIds(orgId, ids) {
       return state.accounts.filter((a) => a.orgId === orgId && ids.includes(a.id))
     },

@@ -64,6 +64,46 @@ export function PlatformShell({ children }: PlatformShellProps) {
               {t("shell.nav.roles")}
             </Link>
           )}
+          {hasPermission("read:platform-plan") && (
+            <Link
+              to="/plans"
+              className={buttonVariants({ variant: "ghost", size: "sm" })}
+            >
+              {t("shell.nav.plans")}
+            </Link>
+          )}
+          {hasPermission("read:platform-organization") && (
+            <Link
+              to="/organizations"
+              className={buttonVariants({ variant: "ghost", size: "sm" })}
+            >
+              {t("shell.nav.organizations")}
+            </Link>
+          )}
+          {hasPermission("read:platform-user") && (
+            <Link
+              to="/users"
+              className={buttonVariants({ variant: "ghost", size: "sm" })}
+            >
+              {t("shell.nav.users")}
+            </Link>
+          )}
+          {hasPermission("read:platform-permission-catalog") && (
+            <Link
+              to="/registry"
+              className={buttonVariants({ variant: "ghost", size: "sm" })}
+            >
+              {t("shell.nav.registry")}
+            </Link>
+          )}
+          {hasPermission("read:platform-permission-catalog") && (
+            <Link
+              to="/role-defaults"
+              className={buttonVariants({ variant: "ghost", size: "sm" })}
+            >
+              {t("shell.nav.roleDefaults")}
+            </Link>
+          )}
         </nav>
 
         <div className="ml-auto flex items-center gap-3">

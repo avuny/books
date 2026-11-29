@@ -41,6 +41,8 @@ describe("item-api normalization", () => {
     const item = normalizeItem(raw)
     expect(item.description).toBeNull()
     expect(item.reorderPoint).toBeNull()
+    expect(item.sku).toBeNull()
+    expect(item.barcode).toBeNull()
     expect(item.baseUnit.symbol).toBe("kg")
   })
 

@@ -25,6 +25,7 @@
   "dependencies": {
     "@avuny/contracts": "workspace:*",
     "@avuny/db": "workspace:*",
+    "@avuny/entitlements": "workspace:*",
     "@avuny/hono": "workspace:*",
     "@avuny/logger": "workspace:*",
     "@avuny/utils": "workspace:*",

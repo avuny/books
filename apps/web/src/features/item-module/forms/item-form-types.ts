@@ -12,6 +12,8 @@ export type ItemFormCopy = {
   description: string
   name: FieldCopy
   itemDescription: FieldCopy
+  sku: FieldCopy
+  barcode: FieldCopy
   category: FieldCopy
   baseUnit: FieldCopy
   unitCollection: FieldCopy

@@ -21,7 +21,10 @@ beforeEach(async () => {
 
 /** A1-03: first-admin bootstrap (PLATFORM-ADMIN-SPEC 3.2). */
 
-const INPUT = { email: "Owner@Avuny.dev ", webAppUrl: "https://admin.example.com" }
+const INPUT = {
+  email: "Owner@Avuny.dev ",
+  webAppUrl: "https://admin.example.com",
+}
 
 describe("bootstrapPlatformAdmin (A1-03)", () => {
   it("issues a 24h super_admin invite and audits it", async () => {
@@ -40,9 +43,7 @@ describe("bootstrapPlatformAdmin (A1-03)", () => {
     const token = result.inviteUrl!.split("token=")[1]!
     expect(invite!.tokenHash).toBe(hashPlatformToken(token))
     expect(invite!.tokenHash).not.toBe(token)
-    expect(invite!.expiresAt.getTime()).toBeGreaterThan(
-      before + 23 * 3_600_000
-    )
+    expect(invite!.expiresAt.getTime()).toBeGreaterThan(before + 23 * 3_600_000)
     expect(invite!.invitedBy).toBeNull()
 
     // The invite grants exactly the super_admin role.

@@ -24,7 +24,10 @@ import {
 const errorMap = { [Code.ADMIN_NOT_FOUND]: errors.ADMIN_NOT_FOUND }
 
 /** Updates a platform admin's profile fields (A1-05). */
-export const updateAdminRoute = ({ db, requireAuth }: PlatformAuthRouteDeps) => {
+export const updateAdminRoute = ({
+  db,
+  requireAuth,
+}: PlatformAuthRouteDeps) => {
   const router = createOpenAPIRouter()
   const requirePermission = createRequirePlatformPermission(
     db,

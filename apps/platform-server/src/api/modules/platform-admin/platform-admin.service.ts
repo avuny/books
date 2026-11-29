@@ -123,7 +123,8 @@ export async function listAdmins(
     .limit(query.limit + 1)
 
   const page = rows.slice(0, query.limit)
-  const nextCursor = rows.length > query.limit ? page[page.length - 1]!.id : null
+  const nextCursor =
+    rows.length > query.limit ? page[page.length - 1]!.id : null
   const admins: PlatformAdminDto[] = []
   for (const admin of page) {
     admins.push(toPlatformAdminDto(admin, await loadRoleKeys(db, admin.id)))
@@ -141,7 +142,9 @@ export async function getAdmin(
     .where(eq(platformAdmins.id, adminId))
     .limit(1)
   if (!admin) return fail({ error: Code.ADMIN_NOT_FOUND, msg: "No such admin" })
-  return ok({ data: toPlatformAdminDto(admin, await loadRoleKeys(db, admin.id)) })
+  return ok({
+    data: toPlatformAdminDto(admin, await loadRoleKeys(db, admin.id)),
+  })
 }
 
 /* ------------------------------------------------------------------- invite */
@@ -293,13 +296,19 @@ export async function setAdminRoles(
     .from(platformAdmins)
     .where(eq(platformAdmins.id, adminId))
     .limit(1)
-  if (!target) return fail({ error: Code.ADMIN_NOT_FOUND, msg: "No such admin" })
+  if (!target)
+    return fail({ error: Code.ADMIN_NOT_FOUND, msg: "No such admin" })
   if (target.id === caller.id) {
     // PA-R4: never your own roles.
-    return fail({ error: Code.SELF_EDIT_DENIED, msg: "Cannot change own roles" })
+    return fail({
+      error: Code.SELF_EDIT_DENIED,
+      msg: "Cannot change own roles",
+    })
   }
 
-  const foundRoles = await db.select({ id: platformRoles.id }).from(platformRoles)
+  const foundRoles = await db
+    .select({ id: platformRoles.id })
+    .from(platformRoles)
   const knownIds = new Set(foundRoles.map((row) => row.id))
   if (!roleIds.every((id) => knownIds.has(id))) {
     return fail({ error: Code.INVALID_ROLE_IDS, msg: "Unknown role id" })
@@ -363,9 +372,11 @@ export async function setAdminRoles(
       )
   }
   if (toAdd.length > 0) {
-    await db.insert(platformAdminRoles).values(
-      toAdd.map((roleId) => ({ adminId, roleId, grantedBy: caller.id }))
-    )
+    await db
+      .insert(platformAdminRoles)
+      .values(
+        toAdd.map((roleId) => ({ adminId, roleId, grantedBy: caller.id }))
+      )
   }
 
   await writePlatformAudit(db, {
@@ -402,13 +413,19 @@ export async function disableAdmin(
     .from(platformAdmins)
     .where(eq(platformAdmins.id, adminId))
     .limit(1)
-  if (!target) return fail({ error: Code.ADMIN_NOT_FOUND, msg: "No such admin" })
+  if (!target)
+    return fail({ error: Code.ADMIN_NOT_FOUND, msg: "No such admin" })
   if (target.id === caller.id) {
     // PA-R4: never disable yourself.
-    return fail({ error: Code.SELF_EDIT_DENIED, msg: "Cannot disable yourself" })
+    return fail({
+      error: Code.SELF_EDIT_DENIED,
+      msg: "Cannot disable yourself",
+    })
   }
   if (target.status === "disabled") {
-    return ok({ data: toPlatformAdminDto(target, await loadRoleKeys(db, adminId)) })
+    return ok({
+      data: toPlatformAdminDto(target, await loadRoleKeys(db, adminId)),
+    })
   }
 
   // PA-R3, race-safe (PAC3): disabling an active super_admin only applies while
@@ -457,7 +474,10 @@ export async function disableAdmin(
         .update(platformAdmins)
         .set({ status: "disabled", updatedAt: new Date() })
         .where(
-          and(eq(platformAdmins.id, adminId), sql`${platformAdmins.status} <> 'disabled'`)
+          and(
+            eq(platformAdmins.id, adminId),
+            sql`${platformAdmins.status} <> 'disabled'`
+          )
         )
         .returning({ id: platformAdmins.id })
   if (updated.length === 0) {
@@ -496,7 +516,10 @@ export async function disableAdmin(
 }
 
 /** Live session count for the detail view. */
-export async function countActiveSessions(db: DB, adminId: string): Promise<number> {
+export async function countActiveSessions(
+  db: DB,
+  adminId: string
+): Promise<number> {
   const [row] = await db
     .select({ value: count() })
     .from(platformAdminSessions)

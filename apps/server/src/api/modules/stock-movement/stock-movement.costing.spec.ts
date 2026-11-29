@@ -194,6 +194,13 @@ describe("stock movement costing (phase 4, engine costed value-out)", () => {
     )
   })
 
+  it("reports the value taken out per movement line", async () => {
+    const issueLine = vi.fn(async () => ({ ok: true as const, valueMinor: 450n }))
+    const t = setup({ receiveLine: vi.fn(async () => ({ ok: true as const })), isWeightedAverage: async () => false, issueLine })
+    const res = await t.service.post("u1", ORG, { type: "sale", lines: [out, { ...out, quantity: "1" }] }, undefined, { engineCosted: true })
+    expect(res).toMatchObject({ success: true, data: { costedValueOutMinor: "900", costedOutByLineId: { l1: "450", l2: "450" } } })
+  })
+
   it("leaves a FIFO value-out line alone when the caller costs it itself", async () => {
     const issueLine = vi.fn(async () => ({ ok: true as const, valueMinor: 450n }))
     const t = setup({ receiveLine: vi.fn(async () => ({ ok: true as const })), isWeightedAverage: async () => false, issueLine })

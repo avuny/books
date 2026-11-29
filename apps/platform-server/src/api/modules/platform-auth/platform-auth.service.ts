@@ -23,7 +23,10 @@ import {
 import { fail, ok, type Result } from "@avuny/utils"
 import { randomBytes } from "node:crypto"
 import { config } from "../../config.js"
-import { hashPlatformToken, normalizePlatformEmail } from "../platform-admin/platform-admin.bootstrap.js"
+import {
+  hashPlatformToken,
+  normalizePlatformEmail,
+} from "../platform-admin/platform-admin.bootstrap.js"
 import { writePlatformAudit } from "./platform-auth.audit.js"
 import {
   buildOtpauthUrl,
@@ -73,7 +76,10 @@ const verifyPassword = (password: string, hash: string): Promise<boolean> =>
 let dummyHashPromise: Promise<string> | undefined
 /** Constant-time shape for unknown emails: compare against a real bcrypt hash. */
 const verifyDummyPassword = (password: string): Promise<boolean> => {
-  dummyHashPromise ??= bcrypt.hash("platform-auth-dummy-password", config.BCRYPT_ROUNDS)
+  dummyHashPromise ??= bcrypt.hash(
+    "platform-auth-dummy-password",
+    config.BCRYPT_ROUNDS
+  )
   return dummyHashPromise.then((hash) => bcrypt.compare(password, hash))
 }
 
@@ -170,7 +176,12 @@ export async function login(
   db: DB,
   input: LoginInput,
   ctx: RequestContext
-): Promise<Result<{ pendingToken: string; expiresAt: string }, typeof Code.INVALID_CREDENTIALS>> {
+): Promise<
+  Result<
+    { pendingToken: string; expiresAt: string },
+    typeof Code.INVALID_CREDENTIALS
+  >
+> {
   const email = normalizePlatformEmail(input.email)
   const [admin] = await db
     .select()
@@ -274,7 +285,12 @@ export async function verifyLoginTotp(
   const now = new Date()
   await db
     .update(platformAdmins)
-    .set({ failedAttempts: 0, lockedUntil: null, lastLoginAt: now, updatedAt: now })
+    .set({
+      failedAttempts: 0,
+      lockedUntil: null,
+      lastLoginAt: now,
+      updatedAt: now,
+    })
     .where(eq(platformAdmins.id, admin.id))
   const issued = await createSession(db, admin.id, ctx)
   await writePlatformAudit(db, {
@@ -348,7 +364,10 @@ export async function resolveSession(
 
   if (session.updatedAt.getTime() + SESSION_RENEW_MIN_INTERVAL_MS <= now) {
     const expiresAt = new Date(
-      Math.min(now + SESSION_IDLE_MS, session.createdAt.getTime() + SESSION_ABSOLUTE_MS)
+      Math.min(
+        now + SESSION_IDLE_MS,
+        session.createdAt.getTime() + SESSION_ABSOLUTE_MS
+      )
     )
     await db
       .update(platformAdminSessions)
@@ -415,7 +434,10 @@ export async function revokeSession(
     )
     .returning({ id: platformAdminSessions.id })
   if (!session) {
-    return fail({ error: Code.SESSION_NOT_FOUND, msg: "Not a live own session" })
+    return fail({
+      error: Code.SESSION_NOT_FOUND,
+      msg: "Not a live own session",
+    })
   }
   await writePlatformAudit(db, {
     adminId,
@@ -538,7 +560,10 @@ export async function confirmEnrollment(
     !admin ||
     admin.status !== "invited"
   ) {
-    return fail({ error: Code.INVALID_TICKET, msg: "Enrollment no longer valid" })
+    return fail({
+      error: Code.INVALID_TICKET,
+      msg: "Enrollment no longer valid",
+    })
   }
   if (!verifyTotp(payload.sec, input.code)) {
     await writePlatformAudit(db, {
@@ -563,9 +588,9 @@ export async function confirmEnrollment(
         updatedAt: now,
       })
       .where(eq(platformAdmins.id, admin!.id))
-    await tx.insert(platformAdminRoles).values(
-      invite!.roleIds.map((roleId) => ({ adminId: admin!.id, roleId }))
-    )
+    await tx
+      .insert(platformAdminRoles)
+      .values(invite!.roleIds.map((roleId) => ({ adminId: admin!.id, roleId })))
     await tx
       .update(platformInvites)
       .set({ acceptedAt: now, updatedAt: now })

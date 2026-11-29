@@ -28,7 +28,10 @@ const errorMap = {
 }
 
 /** Invites a new platform admin by email (A1-05, spec 3.2: invite-only). */
-export const inviteAdminRoute = ({ db, requireAuth }: PlatformAuthRouteDeps) => {
+export const inviteAdminRoute = ({
+  db,
+  requireAuth,
+}: PlatformAuthRouteDeps) => {
   const router = createOpenAPIRouter()
   const requirePermission = createRequirePlatformPermission(
     db,

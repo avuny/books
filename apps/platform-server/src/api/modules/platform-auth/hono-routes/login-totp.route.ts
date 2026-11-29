@@ -8,7 +8,10 @@ import {
 } from "@avuny/contracts/platform-admin"
 import { platformAuthErrorsHttpMap as errors } from "../platform-auth.errors.js"
 import { verifyLoginTotp } from "../platform-auth.service.js"
-import { getRequestContext, setSessionCookie } from "../platform-auth.middleware.js"
+import {
+  getRequestContext,
+  setSessionCookie,
+} from "../platform-auth.middleware.js"
 import { jsonError, jsonOk, type PlatformAuthRouteDeps } from "./_shared.js"
 
 const errorMap = {
@@ -27,7 +30,9 @@ export const loginTotpRoute = ({ db }: PlatformAuthRouteDeps) => {
     tags: ["platform-auth"],
     summary: "Complete sign-in with the TOTP code (sets the session cookie)",
     request: {
-      body: { content: { "application/json": { schema: PlatformLoginTotpSchema } } },
+      body: {
+        content: { "application/json": { schema: PlatformLoginTotpSchema } },
+      },
     },
     responses: {
       200: jsonOk("Signed in", PlatformAuthSuccessSchema),
@@ -40,9 +45,17 @@ export const loginTotpRoute = ({ db }: PlatformAuthRouteDeps) => {
   })
 
   router.openapi(route, async (c) => {
-    const result = await verifyLoginTotp(db, c.req.valid("json"), getRequestContext(c))
+    const result = await verifyLoginTotp(
+      db,
+      c.req.valid("json"),
+      getRequestContext(c)
+    )
     if (result.success) {
-      setSessionCookie(c, result.data.issued.token, result.data.issued.session.expiresAt)
+      setSessionCookie(
+        c,
+        result.data.issued.token,
+        result.data.issued.session.expiresAt
+      )
     }
     return handleResult({
       c,
@@ -51,7 +64,8 @@ export const loginTotpRoute = ({ db }: PlatformAuthRouteDeps) => {
             ...result,
             data: {
               admin: result.data.admin,
-              sessionExpiresAt: result.data.issued.session.expiresAt.toISOString(),
+              sessionExpiresAt:
+                result.data.issued.session.expiresAt.toISOString(),
             },
           }
         : result,

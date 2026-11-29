@@ -85,7 +85,12 @@ type ResolvedLine = {
   costOut?: boolean
 }
 /** A posted movement. The costed totals are set only when the caller asked for engine costing. */
-export type PostedMovement = StockMovementDto & { costedValueInMinor?: string; costedValueOutMinor?: string }
+export type PostedMovement = StockMovementDto & {
+  costedValueInMinor?: string
+  costedValueOutMinor?: string
+  /** Value taken out per movement line id (value-out lines only). */
+  costedOutByLineId?: Record<string, string>
+}
 type Header = Omit<NewStockMovement, "orgId" | "createdBy">
 
 const keyOf = (k: BalanceKey) => balanceKey(k.locationId, k.itemId, k.batchId)
@@ -125,6 +130,7 @@ export function createStockMovementService(deps: StockMovementServiceDeps) {
     let lines = inputLines
     let costedIn = 0n
     let costedOut = 0n
+    const costedOutByLineId: Record<string, string> = {}
     // 1. items exist, are active and keep stock
     const itemIds = [...new Set(lines.map((l) => l.itemId))]
     const policies = await items.findPolicies(orgId, itemIds, tx)
@@ -356,6 +362,7 @@ export function createStockMovementService(deps: StockMovementServiceDeps) {
             )
             if (!res.ok) return failure(res.error, `${res.msg} (line ${i + 1})`)
             costedOut += res.valueMinor ?? 0n
+            costedOutByLineId[lineId] = (res.valueMinor ?? 0n).toString()
           }
           continue
         }
@@ -418,7 +425,7 @@ export function createStockMovementService(deps: StockMovementServiceDeps) {
 
     const dto = toStockMovementDto(inserted.row, rows)
     return reportCosted
-      ? { ...dto, costedValueInMinor: costedIn.toString(), costedValueOutMinor: costedOut.toString() }
+      ? { ...dto, costedValueInMinor: costedIn.toString(), costedValueOutMinor: costedOut.toString(), costedOutByLineId }
       : dto
   }
 

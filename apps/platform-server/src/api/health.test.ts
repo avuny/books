@@ -10,7 +10,11 @@ describe("Platform health route", () => {
 
     const body = (await response.json()) as Record<string, unknown>
     expect(body).toEqual(
-      expect.objectContaining({ status: "ok", service: "platform", timestamp: expect.any(String) })
+      expect.objectContaining({
+        status: "ok",
+        service: "platform",
+        timestamp: expect.any(String),
+      })
     )
     expect(Number.isNaN(new Date(String(body.timestamp)).getTime())).toBe(false)
   })

@@ -51,7 +51,10 @@ export type PlatformAuthErrorCode =
 const emailSchema = z.string().trim().toLowerCase().email().max(254)
 const totpCodeSchema = z
   .string()
-  .regex(new RegExp(`^\\d{${PLATFORM_TOTP_DIGITS}}$`), "TOTP code must be 6 digits")
+  .regex(
+    new RegExp(`^\\d{${PLATFORM_TOTP_DIGITS}}$`),
+    "TOTP code must be 6 digits"
+  )
 
 const passwordSchema = z
   .string()
@@ -119,7 +122,9 @@ export const PlatformAcceptInviteSchema = z.object({
   name: z.string().trim().min(1).max(100),
   password: passwordSchema,
 })
-export type PlatformAcceptInviteInput = z.infer<typeof PlatformAcceptInviteSchema>
+export type PlatformAcceptInviteInput = z.infer<
+  typeof PlatformAcceptInviteSchema
+>
 
 export const PlatformAcceptInviteResponseSchema = z.object({
   /** Signed ticket carrying the pending enrollment; single use. */
