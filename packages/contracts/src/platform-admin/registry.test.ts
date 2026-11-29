@@ -24,9 +24,9 @@ describe("platform permission registry (PLATFORM-ADMIN-SPEC 8)", () => {
     expect(isPlatformPermissionKey("publish:platform-plan")).toBe(true)
     expect(isPlatformPermissionKey("delete:platform-plan")).toBe(false)
     expect(isPlatformPermissionKey("read:users")).toBe(false)
-    expect(
-      findInvalidPlatformPermission(["read:platform-plan", "nope"])
-    ).toBe("nope")
+    expect(findInvalidPlatformPermission(["read:platform-plan", "nope"])).toBe(
+      "nope"
+    )
     expect(findInvalidPlatformPermission(["read:platform-plan"])).toBeNull()
   })
 })

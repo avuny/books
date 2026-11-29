@@ -1,4 +1,7 @@
-import { PlatformManagementErrorCode as Code } from "@avuny/contracts/platform-admin"
+import {
+  PlatformManagementErrorCode as Code,
+  PlatformPlanErrorCode as PlanCode,
+} from "@avuny/contracts/platform-admin"
 
 /** HTTP mapping for admin and role management errors (A1-05). */
 export const platformManagementErrorsHttpMap = {
@@ -53,5 +56,29 @@ export const platformManagementErrorsHttpMap = {
   [Code.INVALID_PERMISSIONS]: {
     statusCode: 422,
     responseMessage: "Unknown permission",
+  },
+} as const
+
+/** HTTP mapping for plan configurator errors (A2-02). */
+export const platformPlanErrorsHttpMap = {
+  [PlanCode.PLAN_NOT_FOUND]: {
+    statusCode: 404,
+    responseMessage: "Plan not found",
+  },
+  [PlanCode.VERSION_NOT_FOUND]: {
+    statusCode: 404,
+    responseMessage: "Version not found",
+  },
+  [PlanCode.NO_DRAFT]: {
+    statusCode: 409,
+    responseMessage: "This plan has no draft",
+  },
+  [PlanCode.DRAFT_EXISTS]: {
+    statusCode: 409,
+    responseMessage: "This plan already has a draft",
+  },
+  [PlanCode.PLAN_INVALID]: {
+    statusCode: 422,
+    responseMessage: "The draft has problems",
   },
 } as const

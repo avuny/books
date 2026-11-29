@@ -8,7 +8,12 @@ import {
 import { platformAuthErrorsHttpMap as errors } from "../platform-auth.errors.js"
 import { loadRoleKeys, toPlatformAdminDto } from "../platform-auth.service.js"
 import { loadEffectivePermissions } from "../platform-auth.middleware.js"
-import { honoPath, jsonError, jsonOk, type PlatformAuthRouteDeps } from "./_shared.js"
+import {
+  honoPath,
+  jsonError,
+  jsonOk,
+  type PlatformAuthRouteDeps,
+} from "./_shared.js"
 
 const errorMap = { [Code.UNAUTHENTICATED]: errors.UNAUTHENTICATED }
 

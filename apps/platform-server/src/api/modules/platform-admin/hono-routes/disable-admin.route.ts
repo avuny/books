@@ -27,7 +27,10 @@ const errorMap = {
 }
 
 /** Disables a platform admin and revokes their sessions (A1-05). */
-export const disableAdminRoute = ({ db, requireAuth }: PlatformAuthRouteDeps) => {
+export const disableAdminRoute = ({
+  db,
+  requireAuth,
+}: PlatformAuthRouteDeps) => {
   const router = createOpenAPIRouter()
   const requirePermission = createRequirePlatformPermission(
     db,

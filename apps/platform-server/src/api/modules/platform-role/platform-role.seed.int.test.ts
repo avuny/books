@@ -1,9 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest"
 import { eq } from "@avuny/db"
-import {
-  platformRolePermissions,
-  platformRoles,
-} from "@avuny/db"
+import { platformRolePermissions, platformRoles } from "@avuny/db"
 import {
   PLATFORM_BUILTIN_ROLES,
   PLATFORM_PERMISSION_KEYS,

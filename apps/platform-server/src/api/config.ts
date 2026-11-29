@@ -8,7 +8,9 @@ import { z } from "@avuny/zod"
  * docs/modules/saas-architecture/PROGRESS.md. Never put secrets in wrangler.jsonc vars.
  */
 export const envSchema = z.object({
-  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  NODE_ENV: z
+    .enum(["development", "test", "production"])
+    .default("development"),
 
   // Postgres connection string (same Neon HTTP driver as apps/server). Optional only
   // because the health scaffold does not use it; every module route requires it.
@@ -67,7 +69,8 @@ export function loadConfig(env: unknown) {
 export type AppConfig = ReturnType<typeof loadConfig>
 
 let cached: AppConfig | undefined
-export const getConfig = (env: unknown = process.env) => (cached ??= loadConfig(env))
+export const getConfig = (env: unknown = process.env) =>
+  (cached ??= loadConfig(env))
 
 export const config = new Proxy({} as AppConfig, {
   get: (_, key) => getConfig()[key as keyof AppConfig],

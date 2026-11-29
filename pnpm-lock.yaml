@@ -87,6 +87,9 @@ importers:
       '@avuny/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@avuny/entitlements':
+        specifier: workspace:*
+        version: link:../../packages/entitlements
       '@avuny/hono':
         specifier: workspace:*
         version: link:../../packages/hono
