@@ -3,6 +3,9 @@ import {
   dataExchangeTranslationsEn,
   type DataExchangeEntityDto,
   type AppendImportRowsBody,
+  type SaveImportMappingBody,
+  suggestMapping,
+  validateMapping,
   type CreateImportJobBody,
   DATA_EXCHANGE_LIMITS,
   type ImportJobDto,
@@ -150,6 +153,57 @@ export function createDataExchangeService(deps: DataExchangeServiceDeps) {
       const moved = await repo.transition(orgId, jobId, ["UPLOADED"], "ANALYZED", { totalRows: total })
       if (!moved.ok) return failWith(Err.IMPORT_INVALID_STATE)
       return ok({ data: { received, total, status: moved.job.status } })
+    },
+
+    /**
+     * Stores the mapping (version + 1, status MAPPED). A mapping with issues is not stored:
+     * the issues come back so the wizard can show them. A READY job goes back to MAPPED, so the
+     * validation done earlier is stale (R2).
+     */
+    async saveMapping(actorId: string, orgId: string, jobId: string, body: SaveImportMappingBody) {
+      const found = await loadVisible(actorId, orgId, jobId)
+      if (!found.ok) return failWith(found.code)
+      const job = found.job
+      if (!(await can(actorId, importKey(job.entity), orgId))) return failWith(Err.DATA_EXCHANGE_FORBIDDEN)
+      if (!["ANALYZED", "MAPPED", "READY"].includes(job.status) || body.entity !== job.entity) {
+        return failWith(Err.IMPORT_INVALID_STATE)
+      }
+      const headers = (job.parseSettings as { headers?: string[] }).headers ?? []
+      const issues = validateMapping(body, deps.targets?.(job.entity) ?? [], { headers })
+      if (issues.length > 0) return ok({ data: { saved: false, issues, job: toImportJobDto(job, now()) } })
+      const moved = await repo.transition(orgId, jobId, ["ANALYZED", "MAPPED", "READY"], "MAPPED", {
+        mapping: { ...body, version: job.mappingVersion + 1 },
+        mappingVersion: job.mappingVersion + 1,
+      })
+      if (!moved.ok) return failWith(Err.IMPORT_INVALID_STATE)
+      return ok({ data: { saved: true, issues: [], job: toImportJobDto(moved.job, now()) } })
+    },
+
+    /** Deterministic suggestion from the file headers and the entity's destination fields. */
+    async suggestMapping(actorId: string, orgId: string, jobId: string) {
+      const found = await loadVisible(actorId, orgId, jobId)
+      if (!found.ok) return failWith(found.code)
+      const job = found.job
+      if (!(await can(actorId, importKey(job.entity), orgId))) return failWith(Err.DATA_EXCHANGE_FORBIDDEN)
+      if (!["ANALYZED", "MAPPED", "READY"].includes(job.status)) return failWith(Err.IMPORT_INVALID_STATE)
+      const headers = (job.parseSettings as { headers?: string[] }).headers ?? []
+      const targets = deps.targets?.(job.entity) ?? []
+      const suggestions = suggestMapping(headers, targets)
+      const used = new Set(suggestions.map((s) => s.header))
+      const mapped = new Set(suggestions.map((s) => s.rule.target))
+      return ok({
+        data: {
+          rules: suggestions.map((s) => ({
+            target: s.rule.target,
+            column: s.header.trim(),
+            confidence: s.rule.confidence ?? 0,
+            confirmed: s.rule.confirmed ?? false,
+            tied: s.tied,
+          })),
+          unmatchedHeaders: headers.filter((h) => !used.has(h)),
+          missingRequired: targets.filter((t) => t.required && t.importable && !mapped.has(t.key)).map((t) => t.key),
+        },
+      })
     },
 
     async getAnalysis(actorId: string, orgId: string, jobId: string) {
