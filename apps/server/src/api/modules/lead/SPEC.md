@@ -145,6 +145,7 @@ LP2. Repository methods accept an optional `Tx`.
   (LEAD-R2/R3/R4/R7).
 - [x] LP2-02: lifecycle + audit (LEAD-AC1–AC4 in integration tests).
 - [x] LP2-03: routes + RBAC + locales; OpenAPI + client regenerated.
-- [ ] LP2-04: `lead.routes.int.test.ts` green (or written-not-run with
-  the reason recorded, if no test DB is available).
+- [x] LP2-04: `lead.routes.int.test.ts` written (NOT run: no
+  Docker/Postgres in this VM; `test:int` fails at global setup with
+  `fetch failed` — no test DB reachable).
 - [ ] LG2: LEAD-AC1–AC4, LEAD-R7, LEAD-AC5 green.

@@ -19,10 +19,14 @@ Do NOT merge, do NOT push to dev/main, do NOT create the PR (coordinator does th
 
 ## In Progress
 
-- [ ] LP2-04 integration tests — started: 2026-11-29 19:46
+- [ ] Push branch via PAT git-data API — started: 2026-11-29 19:52
 
 ## Completed
 
+- [x] LP2-04 integration tests (`lead.routes.int.test.ts`, `enableCrm`
+  test-support helper) — written, NOT run locally (no Docker/Postgres
+  in this VM; `test:int` fails at global setup with `fetch failed`) —
+  completed: 2026-11-29 19:52
 - [x] LP2-03 RBAC + routes (sidebar map, Viewer `list:lead`, server
   locales + intl:generate, 10 hono-routes, mount `/lead`, OpenAPI +
   Orval client) — completed: 2026-11-29 19:46
@@ -136,6 +140,30 @@ Do NOT merge, do NOT push to dev/main, do NOT create the PR (coordinator does th
   HTTP driver (no real transactions/locks); the sequential second-convert
   409 test is the acceptance bar. No parallel-convert integration test
   (would be flaky by construction).
+- Disqualify reason over HTTP: the route schema requires a non-empty
+  reason, so a missing/blank reason returns 422 VALIDATION_ERROR before
+  the service ever sees it; `CRM_DISQUALIFY_REASON_REQUIRED` is
+  reachable only by direct service callers and is covered by the unit
+  tests, not the integration tests.
+
+## Modified Files (LP2-04)
+
+- `apps/server/src/api/modules/lead/lead.routes.int.test.ts` (new) —
+  scenario table: 401 on all 10 routes; outsider 403 on every read and
+  write; writes 403 CRM_MODULE_DISABLED while crm disabled, reads 200;
+  lifecycle create→get→list→options→update→delete→get 404; qualify
+  (bar pass, bar fail 409, double qualify 409); disqualify + reopen
+  (reason cleared, reopen-from-NEW 409); convert (from NEW 409
+  CRM_CONVERSION_REQUIRES_QUALIFIED, Party CUSTOMER verified via party
+  GET, second convert 409 CRM_LEAD_ALREADY_CONVERTED); 404 on all id
+  routes; LEAD-R7 status-in-patch 409; create validation 422s;
+  disqualify missing/blank reason 422 VALIDATION_ERROR; listing
+  pagination/filters/search; options cursor pagination; tenant
+  isolation. Skipped: concurrency (no parallel-convert test — Neon
+  HTTP driver cannot serialize it; recorded under Decisions).
+- `apps/server/src/api/test-support/factories.ts` — `enableCrm(orgId)`
+  helper (override `module.crm = true` + delete stored snapshot so the
+  next read recomputes).
 
 ## Modified Files (LP2-03)
 
@@ -207,6 +235,16 @@ Do NOT merge, do NOT push to dev/main, do NOT create the PR (coordinator does th
   (gitignored generated artifact). Orval: `VITE_API_URL=
   http://localhost:3000 ./node_modules/.bin/orval` exit 0; all 10
   `use*Lead*` hooks generated in gitignored `apps/web/src/api/index.ts`.
+- Integration (LP2-04): `lead.routes.int.test.ts` WRITTEN but NOT run —
+  no Docker (`docker info` fails), no Postgres client, no `.env.test`
+  in this VM. `vitest run --project integration
+  src/api/modules/lead/lead.routes.int.test.ts` fails at global setup
+  with `Serialized Error: fetch failed` (the harness cannot reach a
+  test database). Server `tsc --noEmit` (low-memory) exit 0 with the
+  int-test file and the `enableCrm` helper included, so the test file
+  at least typechecks.
+- Server unit (LP2-04 re-verified): `vitest run --project unit
+  src/api/modules/lead/__tests__/` → 2 files, 62 tests pass.
 - Server typecheck (low-memory `NODE_OPTIONS=--max-old-space-size=1400
   ./node_modules/.bin/tsc --noEmit`): exactly 1 error, and it is
   PRE-EXISTING on the LP1 base — `sidebar.permission-map.ts` is missing

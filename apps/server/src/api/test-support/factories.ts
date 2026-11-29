@@ -1,10 +1,16 @@
 import { randomBytes } from "node:crypto"
+import { eq } from "drizzle-orm"
 import type {
   AuthResponse,
   CreateOrganizationInput,
   OrganizationDto,
 } from "@avuny/contracts"
+import {
+  organizationEntitlementOverrides,
+  organizationEntitlements,
+} from "@avuny/db"
 import { getCaptureOutbox } from "../modules/messaging/index.js"
+import { db } from "../db.js"
 import { ApiClient, expectOk, type RequestableApp } from "./api-client.js"
 
 /** Short, collision-free suffix for identifiers, org codes and usernames. */
@@ -117,4 +123,29 @@ export async function createUserWithOrganization(app: RequestableApp) {
   const owner = await createUser(app)
   const org = await createOrganization(owner)
   return { owner, org }
+}
+
+/**
+ * Enables the `crm` product module for one organization in the test DB.
+ * Fresh orgs have `crm` locked (no system plan includes it, and the module
+ * defaults off), so Lead writes return 403 CRM_MODULE_DISABLED until it is
+ * enabled. No endpoint can produce this state, so the grant is inserted
+ * directly: an admin override (`module.crm = true`) plus deleting the stored
+ * entitlement snapshot, so the next read recomputes with the override
+ * (`getEntitlementSnapshot` recomputes when no snapshot row exists).
+ */
+export async function enableCrm(orgId: string): Promise<void> {
+  await db
+    .insert(organizationEntitlementOverrides)
+    .values({
+      orgId,
+      key: "module.crm",
+      kind: "module",
+      value: true,
+      reason: "integration test: enable crm for lead tests",
+    })
+    .onConflictDoNothing()
+  await db
+    .delete(organizationEntitlements)
+    .where(eq(organizationEntitlements.orgId, orgId))
 }
