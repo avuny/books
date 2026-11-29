@@ -192,3 +192,9 @@ Phase 7 deviations:
 Phase 8 deviations:
 - Part 1: the unit defaults to the item's base unit; the location defaults to the warehouse's single active, unblocked stockable location, otherwise a location column must be mapped (no guessing). Warehouse defaults to the organization default warehouse. Line-level warehouse, tax code value maps and per line delivery dates are not importable yet. Amounts are minor units (use a money step in the mapping). Counts on the job are per document for created and per row for validation.
 - Part 2: JSON is parsed in the browser (UTF-8 only, 5 MB, same row and column limits). Nested objects other than the lines array are kept as JSON text in one cell. A package manifest is not supported.
+
+## Phase 9 (#142), part 1: journal entry drafts
+
+- `journal_entry` import: grouped rows (one row per line, same entry number), creates DRAFT entries through `accountingService.createJournalEntry`. Never posted by import.
+- Debits must equal credits per entry (IMPORT_GROUP_UNBALANCED); 2 to 500 lines; one date per entry.
+- Stock adjustment drafts: waiting on Bot-003 (costing, #128). Historical documents proposal: separate PR.
