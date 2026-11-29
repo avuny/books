@@ -26,6 +26,7 @@ import {
 import { PLATFORM_ADMIN_ROUTE_ACCESS } from "./modules/platform-admin/platform-admin.permissions.js"
 import { PLATFORM_REGISTRY_ROUTE_ACCESS } from "./modules/platform-registry/platform-registry.permissions.js"
 import { PLATFORM_ORGANIZATION_ROUTE_ACCESS } from "./modules/platform-organization/platform-organization.permissions.js"
+import { PAYMENT_PROVIDER_ROUTE_ACCESS } from "./modules/payment-provider/payment-provider.permissions.js"
 import { PLATFORM_USER_ROUTE_ACCESS } from "./modules/platform-user/platform-user.permissions.js"
 import { PLATFORM_SEED_CHANGE_ROUTE_ACCESS } from "./modules/platform-seed-change/platform-seed-change.permissions.js"
 import { PLATFORM_PLAN_ROUTE_ACCESS } from "./modules/platform-plan/platform-plan.permissions.js"
@@ -177,6 +178,7 @@ const ROUTE_ACCESS: Record<string, PlatformRouteAccess> = {
   ...PLATFORM_SEED_CHANGE_ROUTE_ACCESS,
   ...PLATFORM_ORGANIZATION_ROUTE_ACCESS,
   ...PLATFORM_USER_ROUTE_ACCESS,
+  ...PAYMENT_PROVIDER_ROUTE_ACCESS,
 }
 
 const ADMIN_ID = "11111111-1111-4111-8111-111111111111"
@@ -237,6 +239,17 @@ const REQUESTS: Record<
     body: { key: "denied_clone", name: "Denied clone" },
   },
   "GET /platform-registry": { method: "GET", path: "/platform-registry" },
+  "GET /payment-providers": { method: "GET", path: "/payment-providers" },
+  "POST /payment-providers": {
+    method: "POST",
+    path: "/payment-providers",
+    body: { code: "denied", name: "Denied" },
+  },
+  "PATCH /payment-providers/{providerId}": {
+    method: "PATCH",
+    path: `/payment-providers/${ROLE_ID}`,
+    body: { name: "Denied" },
+  },
   "GET /platform-users": { method: "GET", path: "/platform-users" },
   "GET /platform-users/{userId}": {
     method: "GET",

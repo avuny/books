@@ -2,6 +2,7 @@ import {
   PlatformManagementErrorCode as Code,
   PlatformPlanErrorCode as PlanCode,
   PlatformOrganizationErrorCode,
+  PaymentProviderErrorCode,
   PlatformUserErrorCode,
   PlatformSeedChangeErrorCode,
   PlatformSidebarOverrideErrorCode,
@@ -146,5 +147,17 @@ export const platformUserErrorsHttpMap = {
   [PlatformUserErrorCode.PROTECTED_USER]: {
     statusCode: 403,
     responseMessage: "This user cannot be disabled from the panel",
+  },
+} as const
+
+/** HTTP mapping for payment gateways (A5-04). */
+export const paymentProviderErrorsHttpMap = {
+  [PaymentProviderErrorCode.PROVIDER_NOT_FOUND]: {
+    statusCode: 404,
+    responseMessage: "Payment gateway not found",
+  },
+  [PaymentProviderErrorCode.PROVIDER_EXISTS]: {
+    statusCode: 409,
+    responseMessage: "This gateway already exists for that environment",
   },
 } as const
