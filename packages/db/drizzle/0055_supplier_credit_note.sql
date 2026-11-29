@@ -1,4 +1,6 @@
 CREATE TYPE "public"."supplier_credit_note_status" AS ENUM('DRAFT', 'POSTED', 'REVERSED');--> statement-breakpoint
+ALTER TABLE "vendor_bill_lines" ADD CONSTRAINT "ux_vendor_bill_line_org_id" UNIQUE("org_id","id");
+--> statement-breakpoint
 CREATE TABLE "supplier_credit_note_allocations" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"org_id" uuid NOT NULL,
@@ -96,5 +98,4 @@ CREATE UNIQUE INDEX "ux_supplier_credit_note_org_number" ON "supplier_credit_not
 CREATE UNIQUE INDEX "ux_supplier_credit_note_reference" ON "supplier_credit_notes" USING btree ("org_id","party_id",lower("supplier_reference")) WHERE "supplier_credit_notes"."supplier_reference" is not null and "supplier_credit_notes"."status" <> 'REVERSED';--> statement-breakpoint
 CREATE INDEX "ix_supplier_credit_note_party" ON "supplier_credit_notes" USING btree ("org_id","party_id");--> statement-breakpoint
 CREATE INDEX "ix_supplier_credit_note_receipt" ON "supplier_credit_notes" USING btree ("org_id","purchase_receipt_id");--> statement-breakpoint
-CREATE INDEX "ix_supplier_credit_note_status" ON "supplier_credit_notes" USING btree ("org_id","status");--> statement-breakpoint
-ALTER TABLE "vendor_bill_lines" ADD CONSTRAINT "ux_vendor_bill_line_org_id" UNIQUE("org_id","id");
+CREATE INDEX "ix_supplier_credit_note_status" ON "supplier_credit_notes" USING btree ("org_id","status");
