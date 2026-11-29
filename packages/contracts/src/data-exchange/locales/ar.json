@@ -161,7 +161,11 @@
         "IMPORT_REF_MISSING": "السجل المشار إليه غير موجود",
         "IMPORT_REF_AMBIGUOUS": "المرجع يطابق أكثر من سجل",
         "IMPORT_REF_BY_NAME": "تمت مطابقة المرجع بالاسم",
-        "IMPORT_DUPLICATE_EXTERNAL_ID": "المعرّف الخارجي مستخدم في سجل آخر"
+        "IMPORT_DUPLICATE_EXTERNAL_ID": "المعرّف الخارجي مستخدم في سجل آخر",
+        "IMPORT_GROUP_INVALID": "لم يتم إنشاء المستند لأن بعض صفوفه بها أخطاء",
+        "IMPORT_GROUP_HEADER_MISMATCH": "رأس المستند يختلف بين الصفوف",
+        "IMPORT_TOTAL_MISMATCH": "الإجمالي في الملف يختلف عن الإجمالي المحسوب",
+        "IMPORT_DUPLICATE_EXISTING": "موجود مسبقاً أو تم استيراده من قبل"
       }
     },
     "history": {

@@ -31,6 +31,7 @@ export function makeDescriptor(def: {
   references?: readonly DescriptorReference[]
   matchKeys?: (row: Record<string, unknown>) => string[]
   prepare?: (row: Record<string, unknown>) => Record<string, unknown>
+  group?: boolean
   schema: Schema
 }): EntityDescriptor {
   return {
@@ -42,6 +43,7 @@ export function makeDescriptor(def: {
     references: def.references,
     matchKeys: def.matchKeys,
     prepare: def.prepare,
+    group: def.group,
     keyOf: def.matchKeys ? (row) => def.matchKeys!(row)[0] ?? "" : (row) => def.naturalKey.map((k) => norm(row[k])).join("|"),
     validate(row) {
       const parsed = def.schema.safeParse(def.prepare ? def.prepare(row) : row)
