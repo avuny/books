@@ -14,7 +14,7 @@ Tick a task only when its "done when" is true and evidence is in the Verificatio
 Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` not applicable (say why)
 
 ## Next action
-> **Phase 4 (part 1)**: PR for #137 awaits CI and review by Bot-001 (no self-merge, owner rule in #190). Part 2 (preview, history, reports, retention, crash tests, updates, locations) follows.
+> **Phase 4 (part 1)**: PR for #137 awaits CI and review by Bot-001 (no self-merge, owner rule in #190). Part 2 (history pages, results CSV, retention, crash tests, updates) follows.
 
 ## Status board
 | Phase | Title | Gate | Status |
@@ -120,8 +120,10 @@ Deviations:
 | `validateImport` (chunked), `startImport`, `advanceImport`, `cancelImport`, routes | [x] | `import-execute.service.spec.ts` (partial failure isolation, stale validation) |
 | Create-only writers through module services | [x] | `writers.ts` |
 | Web: validate, review, confirm, progress, summary | [x] | typecheck, vite build |
-| Preview endpoint with samples, history and job detail pages | [ ] | part 2 |
-| Rejected and results CSV, retention cleanup, `scheduleBackground` continuation, stalled banner | [ ] | part 2 |
+| Preview endpoint with samples and issue counts, review step in the wizard | [x] | `getPreview` unit test, `run-step.tsx` |
+| History and job detail pages | [ ] | part 3 |
+| Rejected rows CSV (formula neutralized) with download button | [x] | `import-report.spec.ts` |
+| Results CSV, retention cleanup, `scheduleBackground` continuation, stalled banner | [ ] | part 3 |
 | Crash injection, rollback and E2E tests | [ ] | part 2 (needs a database) |
 | Updates (UPSERT, UPDATE_ONLY) | [ ] | rows with action UPDATE fail with `IMPORT_UPDATE_UNSUPPORTED` until part 2 |
 
