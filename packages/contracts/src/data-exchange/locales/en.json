@@ -16,5 +16,68 @@
     "EXPORT_EXPIRED": "The export file has expired",
     "EXPORT_NOT_READY": "The export file is not ready yet",
     "EXPORT_FIELD_FORBIDDEN": "You do not have access to one of the selected fields"
+  },
+  "import": {
+    "title": "Import data",
+    "steps": {
+      "upload": "File",
+      "format": "Format",
+      "preview": "Preview"
+    },
+    "stepLabel": "Step {current} of {total}",
+    "entity": "What do you want to import?",
+    "noEntities": "No data types are available for import yet.",
+    "file": "File (CSV, TSV or XLSX)",
+    "limits": "Up to {rows} rows, {columns} columns and 5 MB.",
+    "encoding": "Encoding",
+    "delimiter": "Delimiter",
+    "headerRow": "Header row",
+    "sheet": "Sheet",
+    "delimiters": {
+      "comma": "Comma",
+      "semicolon": "Semicolon",
+      "tab": "Tab",
+      "pipe": "Pipe"
+    },
+    "windows1256Hint": "Arabic text looks broken? Try Windows-1256.",
+    "previewRows": "First rows",
+    "rowsFound": "{count} rows found",
+    "back": "Back",
+    "continue": "Continue",
+    "upload": "Upload and analyze",
+    "uploading": "Uploading page {page} of {pages}",
+    "analysis": "Analysis",
+    "column": "Column",
+    "type": "Type",
+    "samples": "Examples",
+    "rowsStaged": "{count} rows staged. Mapping comes next.",
+    "types": {
+      "empty": "Empty",
+      "integer": "Whole number",
+      "decimal": "Number",
+      "date": "Date",
+      "boolean": "Yes/No",
+      "text": "Text"
+    },
+    "warnings": {
+      "IMPORT_HEADER_DUPLICATE": "Some column names are repeated",
+      "IMPORT_HEADER_EMPTY": "Some columns have no name",
+      "IMPORT_COLUMN_EMPTY": "Some columns are empty",
+      "IMPORT_ROW_SHORT": "{count} rows have fewer cells than the header",
+      "IMPORT_ROW_LONG": "{count} rows have more cells than the header",
+      "SKIPPED_ROWS_ABOVE_HEADER": "{count} rows above the header are ignored"
+    },
+    "parseErrors": {
+      "FILE_TOO_LARGE": "The file is over 5 MB",
+      "TOO_MANY_ROWS": "The file has more than 5,000 rows",
+      "TOO_MANY_COLUMNS": "The file has more than 200 columns",
+      "CELL_TOO_LONG": "A cell is longer than 10,000 characters",
+      "EMPTY": "The file has no data rows",
+      "BINARY": "This looks like a binary file, not a CSV",
+      "UNREADABLE": "The file could not be read",
+      "UNSUPPORTED_ENCODING": "This encoding is not supported",
+      "UNSUPPORTED_TYPE": "Choose a .csv, .tsv, .txt or .xlsx file"
+    },
+    "genericError": "Something went wrong. Try again."
   }
 }

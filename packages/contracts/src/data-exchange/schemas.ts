@@ -1,6 +1,7 @@
 import { z } from "@avuny/zod"
 import {
   DATA_EXCHANGE_DEFAULT_PAGE_SIZE,
+  DATA_EXCHANGE_LIMITS,
   DATA_EXCHANGE_MAX_PAGE_SIZE,
   IMPORT_ERROR_POLICIES,
   IMPORT_JOB_STATUSES,
@@ -12,6 +13,8 @@ export const ImportJobStatusSchema = z.enum(IMPORT_JOB_STATUSES)
 export const ImportModeSchema = z.enum(IMPORT_MODES)
 export const ImportErrorPolicySchema = z.enum(IMPORT_ERROR_POLICIES)
 export const ImportSourceSystemSchema = z.enum(IMPORT_SOURCE_SYSTEMS)
+
+export const DataExchangeOrgParamSchema = z.object({ orgId: z.string().uuid() })
 
 export const DataExchangeJobIdParamSchema = z.object({
   orgId: z.string().uuid(),
@@ -90,3 +93,98 @@ export const ListDataExchangeEntitiesResponseSchema = z.object({
   items: z.array(DataExchangeEntityDtoSchema),
 })
 export type ListDataExchangeEntitiesResponse = z.infer<typeof ListDataExchangeEntitiesResponseSchema>
+
+// ---------------------------------------------------------------------------
+// Phase 2: parse, upload and staging
+// ---------------------------------------------------------------------------
+
+export const IMPORT_FILE_FORMATS = ["csv", "xlsx"] as const
+export type ImportFileFormat = (typeof IMPORT_FILE_FORMATS)[number]
+
+/** What the browser decided while reading the file. Stored on the job, never secret. */
+export const ParseSettingsSchema = z.object({
+  format: z.enum(IMPORT_FILE_FORMATS),
+  /** Text encoding used to decode CSV (utf-8, windows-1256, ...). Ignored for XLSX. */
+  encoding: z.string().trim().min(1).max(30).default("utf-8"),
+  /** One character; a tab is "\t". CSV only. */
+  delimiter: z.string().min(1).max(1).default(","),
+  quote: z.string().min(1).max(1).default('"'),
+  /** 1-based row of the header in the source file. */
+  headerRow: z.number().int().min(1).max(1000).default(1),
+  /** XLSX sheet name. */
+  sheet: z.string().trim().min(1).max(100).optional(),
+})
+export type ParseSettings = z.infer<typeof ParseSettingsSchema>
+
+export const CreateImportJobBodySchema = z.object({
+  entity: z.string().trim().min(1).max(60),
+  fileName: z.string().trim().min(1).max(DATA_EXCHANGE_LIMITS.fileNameMaxLength),
+  fileSize: z.number().int().min(0).max(DATA_EXCHANGE_LIMITS.requestBodyBytes * 10),
+  fileSha256: z.string().regex(/^[a-f0-9]{64}$/),
+  parseSettings: ParseSettingsSchema,
+  sourceSystem: ImportSourceSystemSchema.default("generic"),
+})
+export type CreateImportJobBody = z.infer<typeof CreateImportJobBodySchema>
+
+export const CreateImportJobHeadersSchema = z.object({
+  "idempotency-key": z.string().trim().min(8).max(100).optional(),
+})
+
+const CellSchema = z.string().max(DATA_EXCHANGE_LIMITS.cellLength)
+
+export const AppendImportRowsBodySchema = z.object({
+  /** Sent with the first page only. */
+  headers: z.array(CellSchema).min(1).max(DATA_EXCHANGE_LIMITS.columns).optional(),
+  rows: z
+    .array(z.array(CellSchema).max(DATA_EXCHANGE_LIMITS.columns))
+    .max(DATA_EXCHANGE_LIMITS.rowsPerPage),
+  /** 1-based number of the first data row in `rows`. Re-sending a page is safe. */
+  startRowNo: z.number().int().min(1).max(DATA_EXCHANGE_LIMITS.totalRows),
+  /** Last page: the job moves to ANALYZED. */
+  done: z.boolean().default(false),
+})
+export type AppendImportRowsBody = z.infer<typeof AppendImportRowsBodySchema>
+
+export const AppendImportRowsResponseSchema = z.object({
+  /** Rows of this page that were new. 0 when the page was already stored. */
+  received: z.number().int(),
+  total: z.number().int(),
+  status: ImportJobStatusSchema,
+})
+export type AppendImportRowsResponse = z.infer<typeof AppendImportRowsResponseSchema>
+
+export const IMPORT_COLUMN_TYPES = ["empty", "integer", "decimal", "date", "boolean", "text"] as const
+export type ImportColumnType = (typeof IMPORT_COLUMN_TYPES)[number]
+
+export const IMPORT_ANALYSIS_WARNING_CODES = [
+  "IMPORT_HEADER_DUPLICATE",
+  "IMPORT_HEADER_EMPTY",
+  "IMPORT_COLUMN_EMPTY",
+  "IMPORT_ROW_SHORT",
+  "IMPORT_ROW_LONG",
+] as const
+export type ImportAnalysisWarningCode = (typeof IMPORT_ANALYSIS_WARNING_CODES)[number]
+
+export const ImportAnalysisSchema = z.object({
+  headers: z.array(z.string()),
+  totalRows: z.number().int(),
+  /** Inference only proposes (R23). Based on up to 200 non-empty cells per column. */
+  columns: z.array(
+    z.object({
+      index: z.number().int(),
+      name: z.string(),
+      type: z.enum(IMPORT_COLUMN_TYPES),
+      nonEmpty: z.number().int(),
+      samples: z.array(z.string()),
+    })
+  ),
+  sampleRows: z.array(z.array(z.string())),
+  warnings: z.array(
+    z.object({
+      code: z.enum(IMPORT_ANALYSIS_WARNING_CODES),
+      columns: z.array(z.number().int()).optional(),
+      count: z.number().int().optional(),
+    })
+  ),
+})
+export type ImportAnalysis = z.infer<typeof ImportAnalysisSchema>

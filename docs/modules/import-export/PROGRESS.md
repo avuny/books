@@ -14,14 +14,14 @@ Tick a task only when its "done when" is true and evidence is in the Verificatio
 Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` not applicable (say why)
 
 ## Next action
-> **Phase 1**: PR for #134 awaits CI and review. Then start phase 2 (#135).
+> **Phase 2**: PR for #135 awaits CI and review by Bot-001 (no self-merge, owner rule in #190). Then phase 3 (#136).
 
 ## Status board
 | Phase | Title | Gate | Status |
 |---|---|---|---|
 | 0 | Prerequisites and small refactors | existing tests green | [x] merged in #149 |
-| 1 | Foundation | AC27, tenant tests | [~] |
-| 2 | Parse, upload, staging | file limits, fuzz | [ ] |
+| 1 | Foundation | AC27, tenant tests | [x] merged in #169 |
+| 2 | Parse, upload, staging | file limits, fuzz | [~] PR open |
 | 3 | Mapping and transforms | AC10, AC13 | [ ] |
 | 4 | Validation, execution, simple entities | AC1-4, 17, 18, 23, 26-28 | [ ] |
 | 5 | Generic export CSV and JSON | AC7, 8, 24 | [ ] |
@@ -82,3 +82,19 @@ Later phases: break down at the start of each phase from IMPLEMENTATION-PLAN.md.
 | 2026-11-28 | P0-01, P0-04 | integration tests (`item-sku-barcode.routes.int.test.ts`, `import-natural-keys.int.test.ts`) | written, not run locally (no Docker); CI is the authority |
 | 2026-11-28 | P1-01..05 | `tsc --noEmit` server; `vitest` contracts data-exchange; `vitest --project unit` data-exchange | pass |
 | 2026-11-28 | P1-03..05 | `data-exchange.int.test.ts` (claim, SKIP LOCKED, lease expiry, R12 lock, tenant isolation, routes) | written, not run locally (no Docker); CI is the authority |
+
+## Phase 2: parse, upload and staging (#135)
+| Task | Status | Evidence |
+|---|---|---|
+| Contracts: parse settings, create/append/analysis schemas, en/ar strings | [x] | `packages/contracts/src/data-exchange` |
+| Server: `createImportJob`, `appendImportRows`, `getImportAnalysis` | [x] | service spec (7 tests), `import-analysis.spec.ts` |
+| Browser parser: CSV, XLSX, encoding, delimiter, header row, sheet | [x] | `parser/*.test.ts` (21 tests incl. fuzz, limits, XLSX fixture) |
+| ADR for libraries | [x] | `docs/adr/0001-import-parsing-libraries.md` |
+| Web wizard shell: upload, format, preview, route `/organization/$orgId/data/import` | [x] | typecheck, vite build |
+| E2E: upload CSV, see analysis | [ ] | Deferred: the descriptor registry is empty until phase 4, so no entity can be chosen yet. Service-level tests cover the flow with an injected entity. |
+
+Deviations:
+- `appendImportRows` stores each row as `{ cells: string[] }` and keeps headers in `parse_settings.headers`, so duplicate header names do not collide. No schema change.
+- Idempotency of `appendImportRows` relies on `unique(job_id, row_no)` with `ON CONFLICT DO NOTHING`.
+- `createImportJob` accepts `Idempotency-Key`; the generated client does not send it yet.
+- The wizard route is not linked from the sidebar until phase 4 (plan: sidebar entry hidden until then).

@@ -43,7 +43,14 @@ export interface DataExchangeRepository {
     patch?: Partial<NewImportJob>,
     tx?: Tx
   ): Promise<TransitionResult>
+  /** Stages rows. A row_no that already exists is skipped, so re-sending a page is safe. Returns the new rows. */
   insertRows(rows: NewImportRow[], tx?: Tx): Promise<number>
+  countRows(orgId: string, jobId: string, tx?: Tx): Promise<number>
+  /** First rows in row order (source cells only), for the analysis. */
+  listStagedRows(orgId: string, jobId: string, limit: number, tx?: Tx): Promise<ImportRow[]>
+  findJobByIdempotencyKey(orgId: string, key: string, tx?: Tx): Promise<ImportJob | null>
+  /** Plain field update, no status change. */
+  patchJob(orgId: string, jobId: string, patch: Partial<NewImportJob>, tx?: Tx): Promise<ImportJob | null>
   /**
    * Claims up to `limit` rows (PENDING, RETRY, or CLAIMED with an expired lease) in row order
    * with FOR UPDATE SKIP LOCKED, so two workers split the work and never repeat it.
