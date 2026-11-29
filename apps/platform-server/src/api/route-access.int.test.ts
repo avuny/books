@@ -30,6 +30,7 @@ import { PAYMENT_PROVIDER_ROUTE_ACCESS } from "./modules/payment-provider/paymen
 import { PLATFORM_JOB_ROUTE_ACCESS } from "./modules/platform-job/platform-job.permissions.js"
 import { PLATFORM_NOTIFICATION_ROUTE_ACCESS } from "./modules/platform-notification/platform-notification.permissions.js"
 import { PLATFORM_SUBSCRIPTION_ROUTE_ACCESS } from "./modules/platform-subscription/platform-subscription.permissions.js"
+import { PLATFORM_PAYMENT_ROUTE_ACCESS } from "./modules/platform-payment/platform-payment.permissions.js"
 import { PLATFORM_USER_ROUTE_ACCESS } from "./modules/platform-user/platform-user.permissions.js"
 import { PLATFORM_SEED_CHANGE_ROUTE_ACCESS } from "./modules/platform-seed-change/platform-seed-change.permissions.js"
 import { PLATFORM_PLAN_ROUTE_ACCESS } from "./modules/platform-plan/platform-plan.permissions.js"
@@ -185,6 +186,7 @@ const ROUTE_ACCESS: Record<string, PlatformRouteAccess> = {
   ...PLATFORM_JOB_ROUTE_ACCESS,
   ...PLATFORM_NOTIFICATION_ROUTE_ACCESS,
   ...PLATFORM_SUBSCRIPTION_ROUTE_ACCESS,
+  ...PLATFORM_PAYMENT_ROUTE_ACCESS,
 }
 
 const ADMIN_ID = "11111111-1111-4111-8111-111111111111"
@@ -288,6 +290,17 @@ const REQUESTS: Record<
     method: "POST",
     path: `/platform-subscriptions/${ROLE_ID}/change`,
     body: { planId: ROLE_ID, reason: "denied test" },
+  },
+  "GET /platform-payments": { method: "GET", path: "/platform-payments" },
+  "POST /platform-payments/{paymentId}/confirm": {
+    method: "POST",
+    path: `/platform-payments/${ROLE_ID}/confirm`,
+    body: {},
+  },
+  "POST /platform-payments/{paymentId}/reject": {
+    method: "POST",
+    path: `/platform-payments/${ROLE_ID}/reject`,
+    body: { reason: "denied test" },
   },
   "GET /platform-templates": { method: "GET", path: "/platform-templates" },
   "PUT /platform-templates/{templateKey}/{locale}": {
