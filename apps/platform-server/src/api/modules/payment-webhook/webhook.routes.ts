@@ -37,10 +37,11 @@ export const paymentWebhookRoutes = new Hono().post(
 
     let events: ProviderEvent[]
     try {
-      events = await resolved.provider.parseWebhook(
-        raw,
-        headersToRecord(c.req.raw.headers)
-      )
+      events = await resolved.provider.parseWebhook(raw, {
+        ...headersToRecord(c.req.raw.headers),
+        // Paymob signs by query string. Always set from the URL so a client header cannot pose as it.
+        "x-webhook-query-hmac": c.req.query("hmac"),
+      })
     } catch {
       return c.json({ received: false }, 400)
     }
