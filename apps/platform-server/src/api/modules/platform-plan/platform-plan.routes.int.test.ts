@@ -11,6 +11,12 @@ import {
   type PlatformCatalog,
   type PlatformPlanDetail,
 } from "@avuny/contracts/platform-admin"
+import { syncCatalog } from "@avuny/entitlements"
+import {
+  ENTITLEMENT_FEATURE_CATALOG,
+  ENTITLEMENT_LIMIT_CATALOG,
+  ENTITLEMENT_MODULE_CATALOG,
+} from "@avuny/contracts/entitlement"
 import { app } from "../../routes.js"
 import { db } from "../../db.js"
 import { resetPlatformTables } from "../../test-support/database.js"
@@ -107,6 +113,11 @@ const acceptInviteAndSignIn = async (
 
 beforeEach(async () => {
   await resetPlatformTables(db)
+  await syncCatalog(db, {
+    modules: ENTITLEMENT_MODULE_CATALOG,
+    features: ENTITLEMENT_FEATURE_CATALOG,
+    limits: ENTITLEMENT_LIMIT_CATALOG,
+  })
 })
 
 describe("plan configurator (A2-02)", () => {
