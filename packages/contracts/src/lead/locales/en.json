@@ -13,6 +13,14 @@
   "convert": {
     "description": "This will create a new customer from “{name}”. Conversion cannot be undone.",
     "note": "No existing customer will be linked.",
+    "preview": {
+      "email": "Email",
+      "name": "Name",
+      "phone": "Phone",
+      "title": "Customer to be created"
+    },
+    "salesDisabledNotice": "Sales is not enabled for this organization, so no sales documents will be created. You can still convert this lead to a customer.",
+    "salesEnabledNote": "After conversion you can create sales orders and invoices for this customer.",
     "submitLabel": "Convert",
     "submittingLabel": "Converting...",
     "title": "Convert lead to customer"
@@ -29,8 +37,16 @@
   },
   "details": {
     "back": "Back to leads",
+    "contactTitle": "Contact",
+    "convertedCustomer": "Converted customer",
     "createdAt": "Created",
-    "updatedAt": "Updated"
+    "noOpportunities": "No opportunities yet. Opportunities are created after conversion.",
+    "opportunitiesTitle": "Opportunities",
+    "timelineCreated": "Lead created",
+    "timelineCurrentStatus": "Current status",
+    "timelineTitle": "Status history",
+    "updatedAt": "Updated",
+    "viewCustomer": "View customer"
   },
   "disqualify": {
     "description": "“{name}” will be marked as disqualified. The reason is stored and shown on the lead.",
@@ -105,6 +121,13 @@
   },
   "list": {
     "description": "Capture prospects, qualify them and convert the best ones into customers.",
+    "filters": {
+      "allOwners": "All owners",
+      "allSources": "All sources",
+      "clear": "Clear filters",
+      "owner": "Owner",
+      "source": "Source"
+    },
     "search": {
       "clear": "Clear search",
       "placeholder": "Search by name, company, email or phone..."
@@ -147,7 +170,8 @@
     "name": "Name",
     "owner": "Owner",
     "source": "Source",
-    "status": "Status"
+    "status": "Status",
+    "unknownOwner": "Unknown"
   },
   "update": {
     "description": "Update this lead's details.",

@@ -23,6 +23,10 @@ import {
   dataExchangeTranslationsEn,
 } from "@avuny/contracts/data-exchange"
 import {
+  leadTranslationsAr,
+  leadTranslationsEn,
+} from "@avuny/contracts/lead"
+import {
   inventoryAdjustmentTranslationsAr,
   inventoryAdjustmentTranslationsEn,
 } from "@avuny/contracts/inventory-adjustment"
@@ -126,6 +130,7 @@ export const resources = {
     batch: batchTranslationsEn,
     common: commonTranslationsEn,
     "customer-payment": customerPaymentTranslationsEn,
+    crm: leadTranslationsEn,
     dashboard: dashboardTranslationsEn,
     "data-exchange": dataExchangeTranslationsEn,
     "inventory-adjustment": inventoryAdjustmentTranslationsEn,
@@ -162,6 +167,7 @@ export const resources = {
     batch: batchTranslationsAr,
     common: commonTranslationsAr,
     "customer-payment": customerPaymentTranslationsAr,
+    crm: leadTranslationsAr,
     dashboard: dashboardTranslationsAr,
     "data-exchange": dataExchangeTranslationsAr,
     "inventory-adjustment": inventoryAdjustmentTranslationsAr,
