@@ -269,3 +269,19 @@ export const AdvanceImportResponseSchema = z.object({
   job: ImportJobDtoSchema,
 })
 export type AdvanceImportResponse = z.infer<typeof AdvanceImportResponseSchema>
+
+export const ImportPreviewResponseSchema = z.object({
+  actions: z.record(z.string(), z.number().int()),
+  issueCounts: z.record(z.string(), z.number().int()),
+  samples: z.array(
+    z.object({
+      rowNo: z.number().int(),
+      action: z.string().nullable(),
+      input: z.record(z.string(), z.unknown()),
+      issues: z.array(z.object({ field: z.string().nullable(), code: z.string(), severity: z.string() })),
+    })
+  ),
+  stale: z.boolean(),
+  job: ImportJobDtoSchema,
+})
+export type ImportPreviewResponse = z.infer<typeof ImportPreviewResponseSchema>

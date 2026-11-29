@@ -30,6 +30,8 @@ function setup(over: Partial<ImportJob>, inputs: Record<string, unknown>[], fail
       saved.push(...rs)
       job = { ...job, createdCount: job.createdCount + rs.filter((r) => r.ok).length, failedCount: job.failedCount + rs.filter((r) => !r.ok).length } as ImportJob
     },
+    countByAction: async () => ({ CREATE: 2, REJECT: 1 }),
+    previewData: async () => ({ issueCounts: { IMPORT_FIELD_INVALID: 1 }, samples: [{ rowNo: 1, action: "CREATE", input: { a: 1 }, issues: [] }] }),
     remainingRows: async () => pending.filter((r) => r.status === "PENDING").length,
   } as unknown as DataExchangeRepository
   let n = 0
@@ -72,5 +74,13 @@ describe("start, advance and cancel", () => {
     expect(await service.advanceImport(ME, ORG, JOB)).toMatchObject({ error: "IMPORT_INVALID_STATE" })
     expect(await service.cancelImport(ME, ORG, JOB)).toMatchObject({ success: true })
     expect(getJob().status).toBe("CANCELLED")
+  })
+
+  it("previews counts, issue codes and samples, and flags stale validation", async () => {
+    const fresh = await setup({}, []).service.getPreview(ME, ORG, JOB)
+    expect(fresh).toMatchObject({ success: true, data: { actions: { CREATE: 2, REJECT: 1 }, issueCounts: { IMPORT_FIELD_INVALID: 1 }, stale: false } })
+    const stale = await setup({ validatedMappingVersion: 1 }, []).service.getPreview(ME, ORG, JOB)
+    expect(stale).toMatchObject({ data: { stale: true } })
+    expect(await setup({ status: "MAPPED" }, []).service.getPreview(ME, ORG, JOB)).toMatchObject({ error: "IMPORT_INVALID_STATE" })
   })
 })

@@ -71,6 +71,8 @@ export interface DataExchangeRepository {
   /** Writes the validation result of staged rows. */
   saveValidation(orgId: string, jobId: string, results: RowValidation[], tx?: Tx): Promise<void>
   countByAction(orgId: string, jobId: string, tx?: Tx): Promise<Record<string, number>>
+  /** Issue counts by code over all rows, and the first rows with their transformed input. */
+  previewData(orgId: string, jobId: string, sampleLimit: number, tx?: Tx): Promise<{ issueCounts: Record<string, number>; samples: ImportRow[] }>
   /** Stores the outcome of executed rows and adds them to the job counters. */
   saveExecution(orgId: string, jobId: string, results: RowExecution[], tx?: Tx): Promise<void>
 }

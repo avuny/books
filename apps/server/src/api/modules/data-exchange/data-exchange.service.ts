@@ -285,6 +285,32 @@ export function createDataExchangeService(deps: DataExchangeServiceDeps) {
       return ok({ data: { cursor: null, job: toImportJobDto(done.job, now()) } })
     },
 
+    /** Counts per action, issue counts per code and 20 sample rows (import.md section 7). */
+    async getPreview(actorId: string, orgId: string, jobId: string) {
+      const found = await loadVisible(actorId, orgId, jobId)
+      if (!found.ok) return failWith(found.code)
+      const job = found.job
+      if (!(await can(actorId, importKey(job.entity), orgId))) return failWith(Err.DATA_EXCHANGE_FORBIDDEN)
+      if (!["READY", "PROCESSING", "PAUSED", "COMPLETED", "COMPLETED_WITH_ERRORS"].includes(job.status)) {
+        return failWith(Err.IMPORT_INVALID_STATE)
+      }
+      const [actions, data] = await Promise.all([repo.countByAction(orgId, jobId), repo.previewData(orgId, jobId, 20)])
+      return ok({
+        data: {
+          actions,
+          issueCounts: data.issueCounts,
+          samples: data.samples.map((r) => ({
+            rowNo: r.rowNo,
+            action: r.action,
+            input: (r.input ?? {}) as Record<string, unknown>,
+            issues: r.issues,
+          })),
+          stale: job.validatedMappingVersion !== job.mappingVersion,
+          job: toImportJobDto(job, now()),
+        },
+      })
+    },
+
     /** READY -> PROCESSING. The validation must be current (R2) and, with STOP_ON_ERROR, free of invalid rows. */
     async startImport(actorId: string, orgId: string, jobId: string) {
       const found = await loadVisible(actorId, orgId, jobId)
