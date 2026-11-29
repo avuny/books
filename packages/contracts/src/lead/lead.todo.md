@@ -146,7 +146,7 @@ push to dev/main, do NOT create the PR (coordinator does that).
 - DB build: `tsc -p tsconfig.build.json` → exit 0.
 - Migration: `DATABASE_URL=postgres://postgres:postgres@localhost:5432/
   books ./node_modules/.bin/drizzle-kit generate --name crm_leads` →
-  `drizzle/0051_crm_leads.sql`; SQL read and verified: only `crm_leads`
+  `drizzle/0054_crm_leads.sql`; SQL read and verified: only `crm_leads`
   (+ org/owner FKs, 3 indexes, CHECKs). NOT applied locally: no local
   Postgres/Docker in this VM (`pg_isready`/`docker` not installed, no
   DATABASE_URL in env).

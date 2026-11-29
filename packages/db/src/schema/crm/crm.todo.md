@@ -24,7 +24,7 @@ Task overview: `crm_leads` table + migration (SPEC §5). Branch
   (see Decisions) — completed: 2026-11-29 19:05
 - [x] `packages/db/src/schema/crm/relations.ts` + `index.ts` — completed: 2026-11-29 19:05
 - [x] Schema barrel regenerated (`crm` export) — completed: 2026-11-29 19:06
-- [x] Migration `drizzle/0051_crm_leads.sql` generated, SQL read and
+- [x] Migration `drizzle/0054_crm_leads.sql` generated, SQL read and
   verified (only `crm_leads`) — completed: 2026-11-29 19:07
 - [x] DB typecheck + build green — completed: 2026-11-29 19:07
 
@@ -65,7 +65,7 @@ Task overview: `crm_leads` table + migration (SPEC §5). Branch
 - `packages/db/src/schema/crm/index.ts` (new)
 - `packages/db/src/schema/crm/crm.todo.md` (new, this file)
 - `packages/db/src/schema/index.ts` (regenerated: `crm` export)
-- `packages/db/drizzle/0051_*` + `meta/_journal.json` + snapshots (generated)
+- `packages/db/drizzle/0054_*` + `meta/_journal.json` + snapshots (generated)
 
 ## Verification
 
@@ -77,14 +77,26 @@ Task overview: `crm_leads` table + migration (SPEC §5). Branch
 - DB build: `tsc -p tsconfig.build.json` → exit 0.
 - Migration: `DATABASE_URL=postgres://postgres:postgres@localhost:5432/
   books ./node_modules/.bin/drizzle-kit generate --name crm_leads` →
-  `drizzle/0051_crm_leads.sql` + `meta/0051_snapshot.json` + journal idx
-  51. SQL read in full: creates ONLY `crm_leads` (columns per SPEC §5.1),
+  `drizzle/0054_crm_leads.sql` + `meta/0054_snapshot.json` + journal idx 54
+  54. SQL read in full: creates ONLY `crm_leads` (columns per SPEC §5.1),
   FKs to `organizations(id)` and `users(id)` (both restrict), indexes
   `ix_crm_lead_org_status` / `ix_crm_lead_org_owner` /
   `ix_crm_lead_org_created`, CHECKs `ck_crm_lead_status` /
   `ck_crm_lead_source` / `ck_crm_lead_*_len`. No `crm_opportunities`,
   `crm_activities`, or `crm_pipeline_stages`. Generated SQL never
   hand-edited.
+- Renumber note (rebase onto dev 2026-11-29): dev had since landed
+  0051_provider_events, so the migration was regenerated as 0054. The
+  journal entry keeps the ORIGINAL `when` 1795972070920 from 0051 on
+  purpose: drizzle-kit migrate applies a migration iff its journal `when`
+  is greater than the max `created_at` in `drizzle.__drizzle_migrations`,
+  and production already applied this exact SQL as 0051 (deploy run
+  46314080640, newest applied 1795972070920). A fresh `when` made migrate
+  re-run `CREATE TABLE crm_leads` and fail with 42P07 (deploy run
+  46317649515). With the original `when`, production skips it (already
+  applied) while a fresh database still applies it in journal order.
+  The 0054 `when` is therefore older than 0053's — intentional, do not
+  "fix" by regenerating.
 - NOT applied locally: no local Postgres/Docker in this VM
   (`pg_isready`/`psql`/`docker` binaries absent, no DATABASE_URL in env);
   the DATABASE_URL above was a dummy for generate only (generate does not
