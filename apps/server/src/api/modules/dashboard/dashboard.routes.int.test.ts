@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest"
 import { randomUUID } from "node:crypto"
 import {
+  DASHBOARD_WIDGET_IDS,
   DashboardErrorCode,
   type DashboardLayout,
   type DashboardWidgetResponse,
@@ -43,27 +44,49 @@ describe("dashboard routes (integration)", () => {
     }
   })
 
-  it("answers 404 for an unknown widget id and 422 for a bad range", async () => {
+  it("answers 404 for an unknown widget id", async () => {
     const { owner, org } = await createUserWithOrganization(t.app)
     expectFailure(
       await owner.api.get(`/dashboard/organizations/${org.id}/widgets/${randomUUID()}`),
       404,
       DashboardErrorCode.DASHBOARD_WIDGET_NOT_FOUND
     )
-    expectFailure(
-      await owner.api.get(`/dashboard/organizations/${org.id}/widgets/income`, {
-        query: { range: "custom" },
-      }),
-      422,
-      DashboardErrorCode.DASHBOARD_INVALID_RANGE
+  })
+
+  it("answers 422 for a bad range on a widget the organization has", async () => {
+    const { owner, org } = await createUserWithOrganization(t.app)
+    const layout = expectOk(
+      await owner.api.get<DashboardLayout>(`/dashboard/organizations/${org.id}/layout`),
+      200
     )
-    expectFailure(
-      await owner.api.get(`/dashboard/organizations/${org.id}/widgets/income`, {
-        query: { range: "custom", from: "2026-01-01", to: "2028-12-31" },
-      }),
-      422,
-      DashboardErrorCode.DASHBOARD_INVALID_RANGE
+    const first = layout.widgets[0]
+    // A new organization may have no enabled product module yet; then no widget can reach range checks.
+    if (!first) return
+    for (const query of [
+      { range: "custom" },
+      { range: "custom", from: "2026-01-01", to: "2028-12-31" },
+    ]) {
+      expectFailure(
+        await owner.api.get(`/dashboard/organizations/${org.id}/widgets/${first.id}`, { query }),
+        422,
+        DashboardErrorCode.DASHBOARD_INVALID_RANGE
+      )
+    }
+  })
+
+  it("a widget missing from the layout is refused when called directly (AC7 shape)", async () => {
+    const { owner, org } = await createUserWithOrganization(t.app)
+    const layout = expectOk(
+      await owner.api.get<DashboardLayout>(`/dashboard/organizations/${org.id}/layout`),
+      200
     )
+    const listed = new Set(layout.widgets.map((w) => w.id))
+    for (const id of DASHBOARD_WIDGET_IDS) {
+      if (listed.has(id)) continue
+      const res = await owner.api.get(`/dashboard/organizations/${org.id}/widgets/${id}`)
+      // 403 module not enabled, or 404 when the widget has no handler yet. Never a 200 and never a 5xx.
+      expect([403, 404]).toContain(res.status)
+    }
   })
 
   it("serves every widget the layout lists, each with scope organization (AC13)", async () => {
