@@ -42,6 +42,10 @@ const INFRA_DIRS = new Set([
   "data-exchange",
   "audit",
   "auth",
+  // Platform billing for the organization itself (plans, invoices, transfers), not a switchable product module.
+  "billing",
+  // Read only home page: gates every widget by permission and entitlement itself.
+  "dashboard",
   "geo",
   "messaging",
   "otp",

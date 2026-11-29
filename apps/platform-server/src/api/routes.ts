@@ -11,6 +11,10 @@ import { platformRoleRoutes } from "./modules/platform-role/index.js"
 import { platformRegistryRoutes } from "./modules/platform-registry/index.js"
 import { platformOrganizationRoutes } from "./modules/platform-organization/index.js"
 import { paymentProviderRoutes } from "./modules/payment-provider/index.js"
+import { platformJobRoutes } from "./modules/platform-job/index.js"
+import { platformNotificationRoutes } from "./modules/platform-notification/index.js"
+import { platformSubscriptionRoutes } from "./modules/platform-subscription/index.js"
+import { platformPaymentRoutes } from "./modules/platform-payment/index.js"
 import { platformUserRoutes } from "./modules/platform-user/index.js"
 import { platformSeedChangeRoutes } from "./modules/platform-seed-change/index.js"
 import { platformPlanRoutes } from "./modules/platform-plan/index.js"
@@ -66,6 +70,10 @@ app.route("/", platformSeedChangeRoutes)
 app.route("/", platformOrganizationRoutes)
 app.route("/", platformUserRoutes)
 app.route("/", paymentProviderRoutes)
+app.route("/", platformJobRoutes)
+app.route("/", platformNotificationRoutes)
+app.route("/", platformSubscriptionRoutes)
+app.route("/", platformPaymentRoutes)
 
 app.notFound((c) =>
   c.json(

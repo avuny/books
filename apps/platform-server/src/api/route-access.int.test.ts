@@ -27,6 +27,10 @@ import { PLATFORM_ADMIN_ROUTE_ACCESS } from "./modules/platform-admin/platform-a
 import { PLATFORM_REGISTRY_ROUTE_ACCESS } from "./modules/platform-registry/platform-registry.permissions.js"
 import { PLATFORM_ORGANIZATION_ROUTE_ACCESS } from "./modules/platform-organization/platform-organization.permissions.js"
 import { PAYMENT_PROVIDER_ROUTE_ACCESS } from "./modules/payment-provider/payment-provider.permissions.js"
+import { PLATFORM_JOB_ROUTE_ACCESS } from "./modules/platform-job/platform-job.permissions.js"
+import { PLATFORM_NOTIFICATION_ROUTE_ACCESS } from "./modules/platform-notification/platform-notification.permissions.js"
+import { PLATFORM_SUBSCRIPTION_ROUTE_ACCESS } from "./modules/platform-subscription/platform-subscription.permissions.js"
+import { PLATFORM_PAYMENT_ROUTE_ACCESS } from "./modules/platform-payment/platform-payment.permissions.js"
 import { PLATFORM_USER_ROUTE_ACCESS } from "./modules/platform-user/platform-user.permissions.js"
 import { PLATFORM_SEED_CHANGE_ROUTE_ACCESS } from "./modules/platform-seed-change/platform-seed-change.permissions.js"
 import { PLATFORM_PLAN_ROUTE_ACCESS } from "./modules/platform-plan/platform-plan.permissions.js"
@@ -179,6 +183,10 @@ const ROUTE_ACCESS: Record<string, PlatformRouteAccess> = {
   ...PLATFORM_ORGANIZATION_ROUTE_ACCESS,
   ...PLATFORM_USER_ROUTE_ACCESS,
   ...PAYMENT_PROVIDER_ROUTE_ACCESS,
+  ...PLATFORM_JOB_ROUTE_ACCESS,
+  ...PLATFORM_NOTIFICATION_ROUTE_ACCESS,
+  ...PLATFORM_SUBSCRIPTION_ROUTE_ACCESS,
+  ...PLATFORM_PAYMENT_ROUTE_ACCESS,
 }
 
 const ADMIN_ID = "11111111-1111-4111-8111-111111111111"
@@ -249,6 +257,69 @@ const REQUESTS: Record<
     method: "PATCH",
     path: `/payment-providers/${ROLE_ID}`,
     body: { name: "Denied" },
+  },
+  "GET /platform-jobs": { method: "GET", path: "/platform-jobs" },
+  "PATCH /platform-jobs/{jobKey}": {
+    method: "PATCH",
+    path: "/platform-jobs/override.expiry",
+    body: { enabled: false },
+  },
+  "POST /platform-jobs/{jobKey}/run": {
+    method: "POST",
+    path: "/platform-jobs/override.expiry/run",
+  },
+  "GET /platform-jobs/{jobKey}/runs": {
+    method: "GET",
+    path: "/platform-jobs/override.expiry/runs",
+  },
+  "GET /platform-subscriptions": {
+    method: "GET",
+    path: "/platform-subscriptions",
+  },
+  "POST /platform-subscriptions/{subscriptionId}/cancel": {
+    method: "POST",
+    path: `/platform-subscriptions/${ROLE_ID}/cancel`,
+    body: { reason: "denied test" },
+  },
+  "POST /platform-subscriptions/{subscriptionId}/resume": {
+    method: "POST",
+    path: `/platform-subscriptions/${ROLE_ID}/resume`,
+    body: { reason: "denied test" },
+  },
+  "POST /platform-subscriptions/{subscriptionId}/change": {
+    method: "POST",
+    path: `/platform-subscriptions/${ROLE_ID}/change`,
+    body: { planId: ROLE_ID, reason: "denied test" },
+  },
+  "GET /platform-payments": { method: "GET", path: "/platform-payments" },
+  "POST /platform-payments/{paymentId}/confirm": {
+    method: "POST",
+    path: `/platform-payments/${ROLE_ID}/confirm`,
+    body: {},
+  },
+  "POST /platform-payments/{paymentId}/reject": {
+    method: "POST",
+    path: `/platform-payments/${ROLE_ID}/reject`,
+    body: { reason: "denied test" },
+  },
+  "GET /platform-templates": { method: "GET", path: "/platform-templates" },
+  "PUT /platform-templates/{templateKey}/{locale}": {
+    method: "PUT",
+    path: "/platform-templates/trial.ending_reminder/en",
+    body: { subject: "Denied", body: "Denied" },
+  },
+  "POST /platform-templates/{templateKey}/{locale}/preview": {
+    method: "POST",
+    path: "/platform-templates/trial.ending_reminder/en/preview",
+    body: { subject: "Denied", body: "Denied" },
+  },
+  "POST /platform-templates/{templateKey}/{locale}/test": {
+    method: "POST",
+    path: "/platform-templates/trial.ending_reminder/en/test",
+  },
+  "GET /platform-notification-log": {
+    method: "GET",
+    path: "/platform-notification-log",
   },
   "GET /platform-users": { method: "GET", path: "/platform-users" },
   "GET /platform-users/{userId}": {

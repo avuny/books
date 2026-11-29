@@ -11,15 +11,42 @@ import {
   DATA_EXCHANGE_LIMITS,
   type ImportJobDto,
   type ListImportJobsQuery,
+  type ExportSyncBody,
+  type ExportSyncResponse,
 } from "@avuny/contracts"
 import type { ImportJob } from "@avuny/db"
 import { fail, ok } from "@avuny/utils"
+import { getDescriptor } from "./descriptors/index.js"
+import {
+  buildCsv,
+  buildJson,
+  exportFileName,
+} from "./export-format.js"
+import { buildXlsx } from "./export-xlsx.js"
+import { createExportJobMethods, resolveColumns, toCsvOptions } from "./export-jobs.service.js"
+import { buildRejectedCsv } from "./import-report.js"
+import { createOpeningBalanceMethods } from "./opening-balances.service.js"
+import { createTemplateMethods } from "./template.service.js"
+import { validateRow } from "./import-validate.js"
+import type { ReferenceIndex } from "./reference-resolve.js"
 import { analyzeRows } from "./import-analysis.js"
 import { toImportJobDto } from "./data-exchange.mapper.js"
-import { DATA_EXCHANGE_MODULES, exportKey, importKey, permissionResource } from "./data-exchange.permissions.js"
-import type { DataExchangeServiceDeps } from "./data-exchange.types.js"
+import { ALIAS_ENTITIES, DATA_EXCHANGE_MODULES, exportKey, importKey, permissionResource } from "./data-exchange.permissions.js"
+import { statusesAllowingTransitionTo } from "./import-job.state.js"
+import type { DataExchangeServiceDeps, RowExecution, WriteOutcome } from "./data-exchange.types.js"
+
+const VALIDATE_CHUNK = 200
+const ADVANCE_CHUNK = 25
+const LEASE_SECONDS = 60
+
+/** Synchronous exports stop here (export.md section 6); larger ones need the job path. */
+export const EXPORT_SYNC_MAX_ROWS = 2_000
+const EXPORT_PAGE = 500
 
 const failWith = (code: Err) => fail({ error: code, msg: dataExchangeTranslationsEn.errors[code] })
+
+/** Staged rows and abandoned jobs are kept this long. */
+export const IMPORT_RETENTION_DAYS = 7
 
 export function createDataExchangeService(deps: DataExchangeServiceDeps) {
   const repo = deps.repository
@@ -37,7 +64,10 @@ export function createDataExchangeService(deps: DataExchangeServiceDeps) {
         canExport: await can(actorId, exportKey(key), orgId),
       }))
     )
-    return rows.filter((r) => r.canImport || r.canExport)
+    const aliases = await Promise.all(
+      Object.keys(ALIAS_ENTITIES).map(async (key) => ({ key, canImport: await can(actorId, importKey(key), orgId), canExport: false }))
+    )
+    return [...rows, ...aliases].filter((r) => r.canImport || r.canExport)
   }
 
   /** Job the actor may see (creator or import key holder), else a failure code. */
@@ -52,7 +82,80 @@ export function createDataExchangeService(deps: DataExchangeServiceDeps) {
     return { ok: true, job }
   }
 
+  const exportJobs = createExportJobMethods({
+    permissions: deps.permissions,
+    entities: deps.entities,
+    targets: deps.targets,
+    exportRows: deps.exportRows,
+    exportRepository: deps.exportRepository,
+    now: deps.now,
+    heldExportEntities: async (actorId, orgId) => (await heldKeys(actorId, orgId)).filter((h) => h.canExport).map((h) => h.key),
+  })
+
+  const openingBalances = createOpeningBalanceMethods({
+    repo,
+    now,
+    can,
+    loadVisible,
+    postOpeningBalances: deps.postOpeningBalances,
+  })
+
+  const templates = createTemplateMethods({ permissions: deps.permissions, entities: deps.entities, templateRepository: deps.templateRepository })
+
   return {
+    ...exportJobs,
+    ...templates,
+    ...openingBalances,
+    /** Retention cleanup (import.md section 10): expires abandoned jobs, then drops staged rows of old final jobs. */
+    async runRetention(now: Date = new Date()) {
+      const cutoff = new Date(now.getTime() - IMPORT_RETENTION_DAYS * 24 * 3600 * 1000)
+      const expired = await repo.expireAbandonedJobs(cutoff)
+      const rowsDeleted = await repo.deleteStagedRowsOfOldJobs(cutoff)
+      return { expired, rowsDeleted }
+    },
+
+    /**
+     * Small export, answered in the same request (up to 2,000 rows). Needs export:<entity>.
+     * Only fields the descriptor lists can be chosen; anything else is rejected.
+     */
+    async exportSync(actorId: string, orgId: string, body: ExportSyncBody) {
+      const targets = deps.targets?.(body.entity) ?? []
+      if (!deps.entities.some((e) => e.key === body.entity) || !deps.exportRows || targets.length === 0) {
+        return failWith(Err.EXPORT_ENTITY_UNSUPPORTED)
+      }
+      if (!(await can(actorId, exportKey(body.entity), orgId))) return failWith(Err.DATA_EXCHANGE_FORBIDDEN)
+      const columns = resolveColumns(targets, body.fields)
+      if (!columns) return failWith(Err.EXPORT_FIELD_FORBIDDEN)
+      const rows: Record<string, unknown>[] = []
+      let afterId: string | undefined
+      for (;;) {
+        const limit = Math.min(EXPORT_PAGE, EXPORT_SYNC_MAX_ROWS + 1 - rows.length)
+        const page = await deps.exportRows(body.entity, orgId, { afterId, limit, includeInactive: body.includeInactive })
+        rows.push(...page)
+        if (rows.length > EXPORT_SYNC_MAX_ROWS) return failWith(Err.EXPORT_TOO_LARGE)
+        if (page.length < limit) break
+        afterId = String(page[page.length - 1]!.id)
+      }
+      const csvOptions = toCsvOptions(body.csv)
+      const at = now()
+      const meta = { rowCount: rows.length }
+      let data: ExportSyncResponse
+      if (body.format === "json") {
+        data = { ...meta, fileName: exportFileName(body.entity, "json", at), contentType: "application/json", encoding: "utf8", content: buildJson(columns, rows) }
+      } else if (body.format === "xlsx") {
+        data = {
+          ...meta,
+          fileName: exportFileName(body.entity, "xlsx", at),
+          contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          encoding: "base64",
+          content: buildXlsx(columns, rows, body.entity).toString("base64"),
+        }
+      } else {
+        data = { ...meta, fileName: exportFileName(body.entity, "csv", at), contentType: "text/csv; charset=utf-8", encoding: "utf8", content: buildCsv(columns, rows, csvOptions) }
+      }
+      return ok({ data })
+    },
+
     /** Descriptors the actor may use. Needs at least one import or export key (security.md section 1). */
     async listEntities(actorId: string, orgId: string) {
       const held = await heldKeys(actorId, orgId)
@@ -72,6 +175,7 @@ export function createDataExchangeService(deps: DataExchangeServiceDeps) {
                   label: t.label,
                   required: t.required,
                   importable: t.importable,
+                  exportable: t.exportable !== false,
                   type: t.type,
                 })),
               },
@@ -224,6 +328,191 @@ export function createDataExchangeService(deps: DataExchangeServiceDeps) {
           missingRequired: targets.filter((t) => t.required && t.importable && !mapped.has(t.key)).map((t) => t.key),
         },
       })
+    },
+
+    /**
+     * Validates one chunk of staged rows (mapping, schema, duplicates) and stores the result.
+     * The caller repeats with the returned cursor until it is null; then the job is READY.
+     */
+    async validateImport(actorId: string, orgId: string, jobId: string, cursor = 0) {
+      const found = await loadVisible(actorId, orgId, jobId)
+      if (!found.ok) return failWith(found.code)
+      let job = found.job
+      if (!(await can(actorId, importKey(job.entity), orgId))) return failWith(Err.DATA_EXCHANGE_FORBIDDEN)
+      const descriptor = getDescriptor(job.entity)
+      const parsed = MappingDefinitionSchema.safeParse(job.mapping)
+      if (!descriptor || !parsed.success) return failWith(Err.IMPORT_INVALID_STATE)
+      const headers = (job.parseSettings as { headers?: string[] }).headers ?? []
+
+      if (job.status !== "VALIDATING") {
+        const moved = await repo.transition(orgId, jobId, ["MAPPED", "READY"], "VALIDATING")
+        if (!moved.ok) return failWith(Err.IMPORT_INVALID_STATE)
+        job = moved.job
+        cursor = 0
+      }
+      const existing = (await deps.existingKeys?.(job.entity, orgId)) ?? new Set<string>()
+      const matchIds = (await deps.matchIds?.(job.entity, orgId)) ?? undefined
+      const referenceIndexes: Record<string, ReferenceIndex> = {}
+      const ownIndex = await deps.referenceIndex?.(job.entity, orgId)
+      if (ownIndex) referenceIndexes[job.entity] = ownIndex
+      for (const ref of descriptor.references ?? []) {
+        if (referenceIndexes[ref.entity]) continue
+        const index = await deps.referenceIndex?.(ref.entity, orgId)
+        if (index) referenceIndexes[ref.entity] = index
+      }
+      const rows = await repo.listRowsAfter(orgId, jobId, cursor, VALIDATE_CHUNK)
+      const seen = new Set(rows.length > 0 ? await repo.listAcceptedKeysBefore(orgId, jobId, rows[0]!.rowNo) : [])
+      const results = rows.map((row) => {
+        const r = validateRow({
+          descriptor,
+          mapping: parsed.data,
+          headers,
+          cells: ((row.source as { cells?: string[] }).cells ?? []) as string[],
+          mode: job.mode,
+          seenKeys: seen,
+          existingKeys: existing,
+          referenceIndexes,
+          externalIds: ownIndex?.external,
+          matchIds,
+        })
+        if (r.action !== "REJECT") seen.add(r.key)
+        return { id: row.id, ...r }
+      })
+      await repo.saveValidation(orgId, jobId, results)
+      if (rows.length === VALIDATE_CHUNK) {
+        return ok({ data: { cursor: rows[rows.length - 1]!.rowNo as number | null, job: toImportJobDto(job, now()) } })
+      }
+      const counts = await repo.countByAction(orgId, jobId)
+      const invalid = counts.REJECT ?? 0
+      const total = Object.values(counts).reduce((a, b) => a + b, 0)
+      const done = await repo.transition(orgId, jobId, ["VALIDATING"], "READY", {
+        validRows: total - invalid,
+        invalidRows: invalid,
+        validatedMappingVersion: job.mappingVersion,
+      })
+      if (!done.ok) return failWith(Err.IMPORT_INVALID_STATE)
+      return ok({ data: { cursor: null, job: toImportJobDto(done.job, now()) } })
+    },
+
+    /** Counts per action, issue counts per code and 20 sample rows (import.md section 7). */
+    async getPreview(actorId: string, orgId: string, jobId: string) {
+      const found = await loadVisible(actorId, orgId, jobId)
+      if (!found.ok) return failWith(found.code)
+      const job = found.job
+      if (!(await can(actorId, importKey(job.entity), orgId))) return failWith(Err.DATA_EXCHANGE_FORBIDDEN)
+      if (!["READY", "PROCESSING", "PAUSED", "COMPLETED", "COMPLETED_WITH_ERRORS"].includes(job.status)) {
+        return failWith(Err.IMPORT_INVALID_STATE)
+      }
+      const [actions, data] = await Promise.all([repo.countByAction(orgId, jobId), repo.previewData(orgId, jobId, 20)])
+      return ok({
+        data: {
+          actions,
+          issueCounts: data.issueCounts,
+          samples: data.samples.map((r) => ({
+            rowNo: r.rowNo,
+            action: r.action,
+            input: (r.input ?? {}) as Record<string, unknown>,
+            issues: r.issues,
+          })),
+          stale: job.validatedMappingVersion !== job.mappingVersion,
+          job: toImportJobDto(job, now()),
+        },
+      })
+    },
+
+    /** Rejected and failed rows as a CSV that can be fixed and imported again (import.md section 9). */
+    async getRejectedReport(actorId: string, orgId: string, jobId: string) {
+      const found = await loadVisible(actorId, orgId, jobId)
+      if (!found.ok) return failWith(found.code)
+      const job = found.job
+      if (!(await can(actorId, importKey(job.entity), orgId))) return failWith(Err.DATA_EXCHANGE_FORBIDDEN)
+      if (["UPLOADED", "ANALYZED", "MAPPED", "EXPIRED"].includes(job.status)) return failWith(Err.IMPORT_INVALID_STATE)
+      const settings = job.parseSettings as { headers?: string[]; delimiter?: string }
+      const rows = await repo.listRejectedRows(orgId, jobId, DATA_EXCHANGE_LIMITS.totalRows)
+      const csv = buildRejectedCsv(
+        settings.headers ?? [],
+        rows.map((r) => ({ cells: ((r.source as { cells?: string[] }).cells ?? []) as string[], issues: r.issues })),
+        settings.delimiter && settings.delimiter.length === 1 ? settings.delimiter : ","
+      )
+      return ok({ data: { fileName: `rejected-${job.entity}-${job.id.slice(0, 8)}.csv`, rowCount: rows.length, csv } })
+    },
+
+    /** READY -> PROCESSING. The validation must be current (R2) and, with STOP_ON_ERROR, free of invalid rows. */
+    async startImport(actorId: string, orgId: string, jobId: string) {
+      const found = await loadVisible(actorId, orgId, jobId)
+      if (!found.ok) return failWith(found.code)
+      const job = found.job
+      if (!(await can(actorId, importKey(job.entity), orgId))) return failWith(Err.DATA_EXCHANGE_FORBIDDEN)
+      if (!deps.writers?.[job.entity]) return failWith(Err.IMPORT_ENTITY_UNSUPPORTED)
+      if (job.status !== "READY") return failWith(Err.IMPORT_INVALID_STATE)
+      if (job.validatedMappingVersion !== job.mappingVersion) return failWith(Err.IMPORT_VALIDATION_STALE)
+      if (job.errorPolicy === "STOP_ON_ERROR" && job.invalidRows > 0) return failWith(Err.IMPORT_VALIDATION_STALE)
+      const moved = await repo.transition(orgId, jobId, ["READY"], "PROCESSING", { startedAt: now(), lastAdvanceAt: now() })
+      if (!moved.ok) return failWith(moved.reason === "locked" ? Err.IMPORT_LOCKED : Err.IMPORT_INVALID_STATE)
+      return ok({ data: { job: toImportJobDto(moved.job, now()) } })
+    },
+
+    /** Executes one chunk. Safe to call from two tabs: claimed rows are split, never repeated (R10). */
+    async advanceImport(actorId: string, orgId: string, jobId: string) {
+      const found = await loadVisible(actorId, orgId, jobId)
+      if (!found.ok) return failWith(found.code)
+      const job = found.job
+      if (!(await can(actorId, importKey(job.entity), orgId))) return failWith(Err.DATA_EXCHANGE_FORBIDDEN)
+      const writer = deps.writers?.[job.entity]
+      if (!writer) return failWith(Err.IMPORT_ENTITY_UNSUPPORTED)
+      if (job.status !== "PROCESSING") return failWith(Err.IMPORT_INVALID_STATE)
+
+      const claimed = await repo.claimRows(orgId, jobId, ADVANCE_CHUNK, LEASE_SECONDS)
+      const results: RowExecution[] = []
+      for (const row of claimed) {
+        const action = row.action === "UPDATE" ? "UPDATE" : "CREATE"
+        let out: WriteOutcome
+        try {
+          out = await writer({ actorId, orgId, jobId, sourceSystem: job.sourceSystem }, action, (row.input ?? {}) as Record<string, unknown>)
+        } catch {
+          out = { ok: false, code: "IMPORT_ROW_ERROR", message: "Unexpected error" }
+        }
+        results.push(
+          out.ok
+            ? { id: row.id, ok: true, action, resultEntity: job.entity, resultId: out.id, issues: [] }
+            : {
+                id: row.id,
+                ok: false,
+                action,
+                resultEntity: job.entity,
+                issues: [{ field: null, code: out.code, severity: "error", params: { message: out.message } }],
+              }
+        )
+      }
+      if (results.length > 0) await repo.saveExecution(orgId, jobId, results)
+      const remaining = await repo.remainingRows(orgId, jobId)
+      if (remaining > 0) {
+        const fresh = (await repo.findJob(orgId, jobId)) ?? job
+        return ok({ data: { processed: results.length, remaining, job: toImportJobDto(fresh, now()) } })
+      }
+      const current = (await repo.findJob(orgId, jobId)) ?? job
+      const finished = await repo.transition(
+        orgId,
+        jobId,
+        ["PROCESSING"],
+        current.failedCount > 0 ? "COMPLETED_WITH_ERRORS" : "COMPLETED",
+        { finishedAt: now() }
+      )
+      const final = finished.ok ? finished.job : current
+      return ok({ data: { processed: results.length, remaining: 0, job: toImportJobDto(final, now()) } })
+    },
+
+    async cancelImport(actorId: string, orgId: string, jobId: string) {
+      const found = await loadVisible(actorId, orgId, jobId)
+      if (!found.ok) return failWith(found.code)
+      const job = found.job
+      if (!(await can(actorId, importKey(job.entity), orgId))) return failWith(Err.DATA_EXCHANGE_FORBIDDEN)
+      const moved = await repo.transition(orgId, jobId, statusesAllowingTransitionTo("CANCELLED"), "CANCELLED", {
+        cancelledBy: actorId,
+        finishedAt: now(),
+      })
+      if (!moved.ok) return failWith(Err.IMPORT_INVALID_STATE)
+      return ok({ data: { job: toImportJobDto(moved.job, now()) } })
     },
 
     async getAnalysis(actorId: string, orgId: string, jobId: string) {

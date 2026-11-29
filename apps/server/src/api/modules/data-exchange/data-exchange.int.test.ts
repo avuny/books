@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest"
 import { eq } from "drizzle-orm"
-import { importRows } from "@avuny/db"
-import type { ImportJobDto, ImportJobListResponse, ListDataExchangeEntitiesResponse } from "@avuny/contracts"
+import { importRows, paymentTerms } from "@avuny/db"
+import type { AdvanceExportResponse, ExportJobDto, ImportJobDto, ImportJobListResponse, ListDataExchangeEntitiesResponse } from "@avuny/contracts"
 import { DataExchangeErrorCode } from "@avuny/contracts"
 import {
   createTestApp,
@@ -11,6 +11,8 @@ import {
   type TestApp,
 } from "../../test-support/index.js"
 import { createDataExchangeRepository } from "./data-exchange.repository.js"
+import { createExportReader } from "./export-read.js"
+import { createExportRepository } from "./export.repository.js"
 
 describe("data-exchange foundation (integration)", () => {
   let t: TestApp
@@ -50,6 +52,27 @@ describe("data-exchange foundation (integration)", () => {
     expect(new Set([...ids, ...rest.map((r) => r.id)]).size).toBe(10)
     expect(await repo.claimRows(org.id, job.id, 10, 120)).toHaveLength(0)
     expect(await repo.remainingRows(org.id, job.id)).toBe(10)
+  })
+
+  it("export reader returns only the organization's own rows, by keyset (AC7)", async () => {
+    const a = await createUserWithOrganization(t.app)
+    const b = await createUserWithOrganization(t.app)
+    const mk = (orgId: string, code: string, isActive = true) =>
+      ({ orgId, code, name: `Export ${code}`, method: "NET_DAYS", days: 30, isActive }) as never
+    await db.insert(paymentTerms).values([mk(a.org.id, "EXA1"), mk(a.org.id, "EXA2"), mk(a.org.id, "EXA3", false), mk(b.org.id, "EXB1")])
+    const read = createExportReader(db)
+    const mine = await read("payment_term", a.org.id, { limit: 500, includeInactive: false })
+    const names = mine.map((r) => r.name)
+    expect(names).toEqual(expect.arrayContaining(["Export EXA1", "Export EXA2"]))
+    expect(names).not.toContain("Export EXB1")
+    expect(names).not.toContain("Export EXA3")
+    expect(mine.every((r) => r.orgId === a.org.id)).toBe(true)
+    const all = await read("payment_term", a.org.id, { limit: 500, includeInactive: true })
+    expect(all.map((r) => r.name)).toContain("Export EXA3")
+    const first = await read("payment_term", a.org.id, { limit: 1, includeInactive: true })
+    const next = await read("payment_term", a.org.id, { afterId: String(first[0]!.id), limit: 500, includeInactive: true })
+    expect(next.map((r) => r.id)).not.toContain(first[0]!.id)
+    expect(next.length).toBe(all.length - 1)
   })
 
   it("claims lowest row numbers first", async () => {
@@ -129,11 +152,13 @@ describe("data-exchange foundation (integration)", () => {
       expectFailure(await t.anonymous.get(`${base(id)}/imports/${id}`), 401)
     })
 
-    it("lists an empty registry for the owner and refuses a non-member", async () => {
+    it("lists the registered entities for the owner and refuses a non-member", async () => {
       const a = await createUserWithOrganization(t.app)
       const b = await createUserWithOrganization(t.app)
       const entities = expectOk(await a.owner.api.get<ListDataExchangeEntitiesResponse>(`${base(a.org.id)}/entities`), 200)
-      expect(entities.items).toEqual([])
+      expect(entities.items.map((e) => e.key).sort()).toEqual(
+        ["accounting", "customer", "item", "item_category", "opening_balance", "payment_term", "unit", "vendor", "warehouse"].sort()
+      )
       expectFailure(await b.owner.api.get(`${base(a.org.id)}/entities`), 403)
       expectFailure(await b.owner.api.get(`${base(a.org.id)}/imports`), 403)
     })
@@ -166,6 +191,42 @@ describe("data-exchange foundation (integration)", () => {
       const q = (s: string) => a.owner.api.get<ImportJobListResponse>(`${base(a.org.id)}/imports?${s}`)
       expect(expectOk(await q("status=READY"), 200).items.map((j) => j.entity)).toEqual(["unit"])
       expect(expectOk(await q("entity=item"), 200).total).toBe(1)
+    })
+
+    it("exports through a job and downloads it with safe headers; refuses other callers and expired files (AC24)", async () => {
+      const a = await createUserWithOrganization(t.app)
+      const b = await createUserWithOrganization(t.app)
+      const ex = `${base(a.org.id)}/exports`
+      const created = expectOk(
+        await a.owner.api.post<ExportJobDto>(ex, { json: { entity: "payment_term", format: "csv" } }),
+        201
+      )
+      let progress: AdvanceExportResponse
+      do {
+        progress = expectOk(await a.owner.api.post<AdvanceExportResponse>(`${ex}/${created.id}/advance`, { json: {} }), 200)
+      } while (!progress.done)
+      expect(progress.job.status).toBe("READY")
+      expect(progress.job.sha256).toMatch(/^[0-9a-f]{64}$/)
+
+      const file = await a.owner.api.get(`${ex}/${created.id}/download`)
+      expect(file.status).toBe(200)
+      expect(file.headers.get("cache-control")).toBe("no-store")
+      expect(file.headers.get("x-content-type-options")).toBe("nosniff")
+      expect(file.headers.get("content-disposition")).toMatch(/^attachment; filename="payment_term-\d{8}-\d{4}\.csv"$/)
+      expect(String((file.body as { message: string }).message)).toContain("name,method,days,isActive")
+
+      expectFailure(await t.anonymous.get(`${ex}/${created.id}/download`), 401)
+      // A caller outside the organization learns nothing about the job.
+      expectFailure(await b.owner.api.get(`${ex}/${created.id}/download`), 404, DataExchangeErrorCode.DATA_EXCHANGE_JOB_NOT_FOUND)
+      expectFailure(
+        await b.owner.api.get(`${base(b.org.id)}/exports/${created.id}/download`),
+        404,
+        DataExchangeErrorCode.DATA_EXCHANGE_JOB_NOT_FOUND
+      )
+
+      const exportRepo = createExportRepository({ db })
+      await exportRepo.patchJob(a.org.id, created.id, { expiresAt: new Date(Date.now() - 1000) })
+      expectFailure(await a.owner.api.get(`${ex}/${created.id}/download`), 410, DataExchangeErrorCode.EXPORT_EXPIRED)
     })
   })
 })

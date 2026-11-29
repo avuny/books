@@ -1,0 +1,175 @@
+import { useCallback, useEffect, useState } from "react"
+import { Link } from "@tanstack/react-router"
+import { useTranslation } from "react-i18next"
+
+import { Alert, AlertDescription } from "@workspace/ui/components/alert"
+import { Button } from "@workspace/ui/components/button"
+import { apiErrorMessage, fill } from "@workspace/ui/lib/api-error"
+import type { ImportJobDto } from "@avuny/contracts"
+
+import { fetchImportJob, fetchImportJobList, fetchRejectedReport } from "./import-api"
+
+const PAGE_SIZE = 20
+
+type CountKey = "total" | "valid" | "invalid" | "created" | "updated" | "unchanged" | "skipped" | "failed" | "warnings"
+
+const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : "-")
+
+export function ImportHistory({ orgId }: { orgId: string }) {
+  const { t } = useTranslation("data-exchange")
+  const [page, setPage] = useState(1)
+  const [data, setData] = useState<{ items: ImportJobDto[]; total: number } | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    let alive = true
+    setError(null)
+    fetchImportJobList(orgId, { page, pageSize: PAGE_SIZE })
+      .then((r) => alive && setData(r))
+      .catch((e) => alive && setError(apiErrorMessage(e, { fallback: t("import.genericError") })))
+    return () => {
+      alive = false
+    }
+  }, [orgId, page, t])
+
+  const pages = Math.max(1, Math.ceil((data?.total ?? 0) / PAGE_SIZE))
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <h1 className="text-xl font-semibold">{t("import.history.title")}</h1>
+        <Link to="/organization/$orgId/data/import" params={{ orgId }} className="underline">
+          {t("import.history.newImport")}
+        </Link>
+      </div>
+      {error ? (
+        <Alert variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      ) : null}
+      {data && data.items.length === 0 ? <p>{t("import.history.empty")}</p> : null}
+      {data && data.items.length > 0 ? (
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b">
+              <th className="p-2 text-start">{t("import.history.entity")}</th>
+              <th className="p-2 text-start">{t("import.history.file")}</th>
+              <th className="p-2 text-start">{t("import.history.status")}</th>
+              <th className="p-2 text-start">{t("import.history.rows")}</th>
+              <th className="p-2 text-start">{t("import.history.created")}</th>
+              <th className="p-2" />
+            </tr>
+          </thead>
+          <tbody>
+            {data.items.map((j) => (
+              <tr key={j.id} className="border-b">
+                <td className="p-2">{j.entity}</td>
+                <td className="p-2">{j.fileName ?? "-"}</td>
+                <td className="p-2">
+                  {t(`import.history.statuses.${j.status}`)}
+                  {j.stalled ? ` (${t("import.history.stalled")})` : ""}
+                </td>
+                <td className="p-2">{j.totalRows}</td>
+                <td className="p-2">{when(j.createdAt)}</td>
+                <td className="p-2 text-end">
+                  <Link to="/organization/$orgId/data/import/history/$jobId" params={{ orgId, jobId: j.id }} className="underline">
+                    {t("import.history.view")}
+                  </Link>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : null}
+      <div className="flex items-center gap-3">
+        <Button variant="outline" disabled={page <= 1} onClick={() => setPage(page - 1)}>
+          {t("import.history.prev")}
+        </Button>
+        <span>{fill(t("import.history.page"), { page, pages })}</span>
+        <Button variant="outline" disabled={page >= pages} onClick={() => setPage(page + 1)}>
+          {t("import.history.next")}
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+export function ImportJobDetail({ orgId, jobId }: { orgId: string; jobId: string }) {
+  const { t } = useTranslation("data-exchange")
+  const [job, setJob] = useState<ImportJobDto | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    let alive = true
+    fetchImportJob(orgId, jobId)
+      .then((j) => alive && setJob(j))
+      .catch((e) => alive && setError(apiErrorMessage(e, { fallback: t("import.history.notFound") })))
+    return () => {
+      alive = false
+    }
+  }, [orgId, jobId, t])
+
+  const downloadRejected = useCallback(async () => {
+    try {
+      const r = await fetchRejectedReport(orgId, jobId)
+      const url = URL.createObjectURL(new Blob(["\uFEFF", r.csv], { type: "text/csv;charset=utf-8" }))
+      const a = document.createElement("a")
+      a.href = url
+      a.download = r.fileName
+      a.click()
+      URL.revokeObjectURL(url)
+    } catch (e) {
+      setError(apiErrorMessage(e, { fallback: t("import.genericError") }))
+    }
+  }, [orgId, jobId, t])
+
+  const counts: [CountKey, number][] = job
+    ? [
+        ["total", job.totalRows],
+        ["valid", job.validRows],
+        ["invalid", job.invalidRows],
+        ["created", job.createdCount],
+        ["updated", job.updatedCount],
+        ["unchanged", job.unchangedCount],
+        ["skipped", job.skippedCount],
+        ["failed", job.failedCount],
+        ["warnings", job.warningCount],
+      ]
+    : []
+  return (
+    <div className="space-y-4">
+      <Link to="/organization/$orgId/data/import/history" params={{ orgId }} className="underline">
+        {t("import.history.back")}
+      </Link>
+      {error ? (
+        <Alert variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      ) : null}
+      {!job && !error ? <p>{t("import.history.loading")}</p> : null}
+      {job ? (
+        <>
+          <h1 className="text-xl font-semibold">
+            {job.entity} - {t(`import.history.statuses.${job.status}`)}
+          </h1>
+          <p>{job.fileName ?? "-"}</p>
+          <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {counts.map(([k, n]) => (
+              <div key={k} className="rounded border p-2">
+                <dt className="text-muted-foreground text-xs">{t(`import.history.counts.${k}`)}</dt>
+                <dd className="text-lg font-medium">{n}</dd>
+              </div>
+            ))}
+          </dl>
+          <p>{t("import.history.startedAt")}: {when(job.startedAt)}</p>
+          <p>{t("import.history.finishedAt")}: {when(job.finishedAt)}</p>
+          <p>{t("import.history.expiresAt")}: {when(job.expiresAt)}</p>
+          {job.invalidRows + job.failedCount > 0 ? (
+            <Button variant="outline" onClick={() => void downloadRejected()}>
+              {t("import.history.downloadRejected")}
+            </Button>
+          ) : null}
+        </>
+      ) : null}
+    </div>
+  )
+}

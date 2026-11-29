@@ -57,7 +57,11 @@ export function NavSubItem({
           )
         }
         isActive={isActive}
-        className="translate-x-0"
+        className={
+          isActive
+            ? "translate-x-0 bg-sidebar-accent font-medium text-sidebar-accent-foreground shadow-[0_1px_4px_-1px_rgb(0_0_0/0.22),inset_0_1px_0_0_rgb(255_255_255/0.10)]"
+            : "translate-x-0"
+        }
       >
         {content}
       </SidebarMenuSubButton>

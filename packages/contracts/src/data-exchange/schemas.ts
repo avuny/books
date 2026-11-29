@@ -3,10 +3,13 @@ import {
   DATA_EXCHANGE_DEFAULT_PAGE_SIZE,
   DATA_EXCHANGE_LIMITS,
   DATA_EXCHANGE_MAX_PAGE_SIZE,
+  EXPORT_JOB_STATUSES,
   IMPORT_ERROR_POLICIES,
   IMPORT_JOB_STATUSES,
   IMPORT_MODES,
   IMPORT_SOURCE_SYSTEMS,
+  MAPPING_TEMPLATE_KINDS,
+  MAPPING_TEMPLATE_VISIBILITIES,
 } from "./constants.js"
 import { MAPPING_ISSUE_CODES, MappingDefinitionSchema } from "./mapping/index.js"
 
@@ -94,6 +97,7 @@ export const DataExchangeEntityDtoSchema = z.object({
       label: z.object({ en: z.string(), ar: z.string() }),
       required: z.boolean(),
       importable: z.boolean(),
+      exportable: z.boolean().optional(),
       type: z.enum(["text", "integer", "decimal", "date", "boolean", "enum", "ref"]),
     })
   ),
@@ -246,3 +250,196 @@ export const SaveImportMappingResponseSchema = z.object({
   job: ImportJobDtoSchema,
 })
 export type SaveImportMappingResponse = z.infer<typeof SaveImportMappingResponseSchema>
+
+/** Validation runs in chunks: repeat with the returned cursor until it is null (then the job is READY). */
+export const ValidateImportBodySchema = z.object({
+  cursor: z.number().int().min(0).optional(),
+})
+export type ValidateImportBody = z.infer<typeof ValidateImportBodySchema>
+
+export const ValidateImportResponseSchema = z.object({
+  cursor: z.number().int().min(0).nullable(),
+  job: ImportJobDtoSchema,
+})
+export type ValidateImportResponse = z.infer<typeof ValidateImportResponseSchema>
+
+export const ImportJobActionResponseSchema = z.object({ job: ImportJobDtoSchema })
+export type ImportJobActionResponse = z.infer<typeof ImportJobActionResponseSchema>
+
+/** One executed chunk. Call again while `remaining` is above zero. */
+export const AdvanceImportResponseSchema = z.object({
+  processed: z.number().int().min(0),
+  remaining: z.number().int().min(0),
+  job: ImportJobDtoSchema,
+})
+export type AdvanceImportResponse = z.infer<typeof AdvanceImportResponseSchema>
+
+export const ImportPreviewResponseSchema = z.object({
+  actions: z.record(z.string(), z.number().int()),
+  issueCounts: z.record(z.string(), z.number().int()),
+  samples: z.array(
+    z.object({
+      rowNo: z.number().int(),
+      action: z.string().nullable(),
+      input: z.record(z.string(), z.unknown()),
+      issues: z.array(z.object({ field: z.string().nullable(), code: z.string(), severity: z.string() })),
+    })
+  ),
+  stale: z.boolean(),
+  job: ImportJobDtoSchema,
+})
+export type ImportPreviewResponse = z.infer<typeof ImportPreviewResponseSchema>
+
+/** The phrase a person types to post opening balances. Posting is one journal entry and cannot be undone by import. */
+export const OPENING_BALANCES_CONFIRMATION = "POST OPENING BALANCES"
+
+export const OpeningBalancesPreviewSchema = z.object({
+  rowCount: z.number().int(),
+  /** Minor units, as strings. */
+  totalDebit: z.string(),
+  totalCredit: z.string(),
+  /** The balancing line on Opening Balance Equity: which side it falls on and how much. */
+  equitySide: z.enum(["DEBIT", "CREDIT", "NONE"]),
+  equityAmount: z.string(),
+  confirmationPhrase: z.string(),
+  /** True when the job is validated, current and free of invalid rows. */
+  ready: z.boolean(),
+  blockers: z.array(z.string()),
+})
+export type OpeningBalancesPreview = z.infer<typeof OpeningBalancesPreviewSchema>
+
+export const PostOpeningBalancesImportBodySchema = z.object({
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  confirmation: z.string().max(100),
+})
+export type PostOpeningBalancesImportBody = z.infer<typeof PostOpeningBalancesImportBodySchema>
+
+export const OpeningBalancesPostResponseSchema = z.object({ journalEntryId: z.string(), job: ImportJobDtoSchema })
+
+export const ImportRejectedReportSchema = z.object({
+  fileName: z.string(),
+  rowCount: z.number().int().min(0),
+  csv: z.string(),
+})
+export type ImportRejectedReport = z.infer<typeof ImportRejectedReportSchema>
+
+export const ExportSyncBodySchema = z.object({
+  entity: z.string().min(1).max(60),
+  format: z.enum(["csv", "json", "xlsx"]).default("csv"),
+  /** Target field keys, in file order. Empty means every field of the entity. */
+  fields: z.array(z.string().min(1).max(60)).max(200).default([]),
+  includeInactive: z.boolean().default(false),
+  csv: z
+    .object({
+      delimiter: z.enum(["comma", "semicolon", "tab"]).default("comma"),
+      bom: z.boolean().default(true),
+      lineEnding: z.enum(["crlf", "lf"]).default("crlf"),
+      quoteAll: z.boolean().default(false),
+    })
+    .default({ delimiter: "comma", bom: true, lineEnding: "crlf", quoteAll: false }),
+})
+export type ExportSyncBody = z.infer<typeof ExportSyncBodySchema>
+
+export const ExportSyncResponseSchema = z.object({
+  fileName: z.string(),
+  contentType: z.string(),
+  rowCount: z.number().int().min(0),
+  /** Text for CSV and JSON, base64 for XLSX. */
+  encoding: z.enum(["utf8", "base64"]),
+  content: z.string(),
+})
+export type ExportSyncResponse = z.infer<typeof ExportSyncResponseSchema>
+
+export const ExportJobStatusSchema = z.enum(EXPORT_JOB_STATUSES)
+
+export const ExportJobDtoSchema = z.object({
+  id: z.string().uuid(),
+  entity: z.string(),
+  format: z.enum(["csv", "json", "xlsx"]),
+  status: ExportJobStatusSchema,
+  rowCount: z.number().int(),
+  fileName: z.string().nullable(),
+  fileSize: z.number().int().nullable(),
+  sha256: z.string().nullable(),
+  errorCode: z.string().nullable(),
+  createdBy: z.string().uuid(),
+  createdAt: z.string(),
+  startedAt: z.string().nullable(),
+  finishedAt: z.string().nullable(),
+  expiresAt: z.string().nullable(),
+})
+export type ExportJobDto = z.infer<typeof ExportJobDtoSchema>
+
+export const ExportJobListResponseSchema = z.object({
+  items: z.array(ExportJobDtoSchema),
+  page: z.number().int(),
+  pageSize: z.number().int(),
+  total: z.number().int(),
+})
+export type ExportJobListResponse = z.infer<typeof ExportJobListResponseSchema>
+
+export const AdvanceExportResponseSchema = z.object({ job: ExportJobDtoSchema, done: z.boolean() })
+export type AdvanceExportResponse = z.infer<typeof AdvanceExportResponseSchema>
+
+// ---------------------------------------------------------------------------
+// Phase 6: mapping templates
+// ---------------------------------------------------------------------------
+
+export const MappingTemplateIdParamSchema = z.object({
+  orgId: z.string().uuid(),
+  templateId: z.string().uuid(),
+})
+
+const TemplateDefinitionSchema = z.record(z.string(), z.unknown())
+const TemplateHeadersSchema = z.array(z.string().max(200)).max(200)
+
+export const MappingTemplateDtoSchema = z.object({
+  id: z.string().uuid(),
+  kind: z.enum(MAPPING_TEMPLATE_KINDS),
+  entity: z.string(),
+  name: z.string(),
+  sourceSystem: z.string().nullable(),
+  visibility: z.enum(MAPPING_TEMPLATE_VISIBILITIES),
+  ownerId: z.string().uuid(),
+  version: z.number().int(),
+  archived: z.boolean(),
+  headerFingerprint: z.string().nullable(),
+  definition: TemplateDefinitionSchema,
+  createdAt: z.string(),
+  updatedAt: z.string(),
+})
+export type MappingTemplateDto = z.infer<typeof MappingTemplateDtoSchema>
+
+export const CreateMappingTemplateBodySchema = z.object({
+  kind: z.enum(MAPPING_TEMPLATE_KINDS),
+  entity: z.string().min(1).max(60),
+  name: z.string().trim().min(1).max(120),
+  visibility: z.enum(MAPPING_TEMPLATE_VISIBILITIES).default("PRIVATE"),
+  sourceSystem: z.string().max(40).nullable().optional(),
+  definition: TemplateDefinitionSchema,
+  /** Source file headers. Stored as a fingerprint so the template is found again for a file with the same columns. */
+  headers: TemplateHeadersSchema.optional(),
+})
+export type CreateMappingTemplateBody = z.infer<typeof CreateMappingTemplateBodySchema>
+
+export const UpdateMappingTemplateBodySchema = z.object({
+  name: z.string().trim().min(1).max(120).optional(),
+  visibility: z.enum(MAPPING_TEMPLATE_VISIBILITIES).optional(),
+  definition: TemplateDefinitionSchema.optional(),
+  headers: TemplateHeadersSchema.optional(),
+})
+export type UpdateMappingTemplateBody = z.infer<typeof UpdateMappingTemplateBodySchema>
+
+export const ListMappingTemplatesQuerySchema = z.object({
+  kind: z.enum(MAPPING_TEMPLATE_KINDS).optional(),
+  entity: z.string().optional(),
+})
+
+export const MatchMappingTemplatesBodySchema = z.object({
+  kind: z.enum(MAPPING_TEMPLATE_KINDS).default("IMPORT"),
+  entity: z.string().min(1).max(60),
+  headers: TemplateHeadersSchema.min(1),
+})
+
+export const MappingTemplateListResponseSchema = z.object({ items: z.array(MappingTemplateDtoSchema) })
+export type MappingTemplateListResponse = z.infer<typeof MappingTemplateListResponseSchema>

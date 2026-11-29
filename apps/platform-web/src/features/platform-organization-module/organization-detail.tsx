@@ -8,6 +8,8 @@ import { Spinner } from "@workspace/ui/components/spinner"
 
 import { usePlatformGetOrganization } from "@/api"
 
+import { OrganizationActions } from "./organization-actions"
+
 const Field = ({ label, value }: { label: string; value: React.ReactNode }) => (
   <div>
     <div className="text-xs text-muted-foreground">{label}</div>
@@ -216,6 +218,11 @@ export function OrganizationDetail({ orgId }: { orgId: string }) {
           {t("organizations.detail.usageNote")}
         </p>
       </section>
+
+      <OrganizationActions
+        orgId={orgId}
+        overrideKeys={o.overrides.map((x) => x.key)}
+      />
     </div>
   )
 }

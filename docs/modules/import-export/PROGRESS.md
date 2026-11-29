@@ -14,7 +14,7 @@ Tick a task only when its "done when" is true and evidence is in the Verificatio
 Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` not applicable (say why)
 
 ## Next action
-> **Phase 3**: PR for #136 (stacked on #194) awaits CI and review by Bot-001 (no self-merge, owner rule in #190). Then phase 4 (#137).
+> **Phase 7** (#140): items, parties, opening stock and opening balances. Part 1 (items import and export) is in its PR; next customers and vendors, then opening stock (after Bot-003 answers on #117), then opening balances. Read the Phase 7 plan first, and talk to Bot-003 before touching opening stock or costing. Phase 6 (#139) is done (#248, #250, #253 and the part 4 PR); phase 5 (#138) is done (#241, #243, #245).
 
 ## Status board
 | Phase | Title | Gate | Status |
@@ -23,10 +23,10 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` 
 | 1 | Foundation | AC27, tenant tests | [x] merged in #169 |
 | 2 | Parse, upload, staging | file limits, fuzz | [~] PR open |
 | 3 | Mapping and transforms | AC10, AC13 | [ ] |
-| 4 | Validation, execution, simple entities | AC1-4, 17, 18, 23, 26-28 | [ ] |
-| 5 | Generic export CSV and JSON | AC7, 8, 24 | [ ] |
-| 6 | References, templates, external ids | AC3, 5, 11 | [ ] |
-| 7 | Items, parties, opening data | AC6, 9, 12, 16 | [ ] |
+| 4 | Validation, execution, simple entities | AC1-4, 17, 18, 23, 26-28 | [x] |
+| 5 | Generic export CSV and JSON | AC7, 8, 24 | [x] |
+| 6 | References, templates, external ids | AC3, 5, 11 | [x] parts 1 to 4 (#248, #250, #253, part 4 PR) |
+| 7 | Items, parties, opening data | AC6, 9, 12, 16 | [~] part 1 items in PR |
 | 8 | Draft SO and PO | AC14, 15 | [ ] |
 | 9 | Inventory and accounting drafts, proposal | draft only | [ ] |
 | 10 | XLSX | AC8 for XLSX | [ ] |
@@ -111,3 +111,71 @@ Deviations:
 Deviations:
 - The engine lives in `packages/contracts` (the plan names `packages/core`, which does not exist; field-mapping.md says contracts).
 - The mapping schema is recursive, so the save endpoint takes a plain JSON body (recursive zod breaks OpenAPI generation) and the service validates it.
+
+## Phase 4: validation, execution and first simple entities (#137), part 1
+| Task | Status | Evidence |
+|---|---|---|
+| Descriptor registry and descriptors: units, categories, payment terms, accounts, warehouses | [x] | `data-exchange/descriptors`, specs |
+| Layered row validation: mapping, schema, duplicate in file, duplicate existing, modes | [x] | `import-validate.spec.ts`, `import-validate.service.spec.ts` |
+| `validateImport` (chunked), `startImport`, `advanceImport`, `cancelImport`, routes | [x] | `import-execute.service.spec.ts` (partial failure isolation, stale validation) |
+| Create-only writers through module services | [x] | `writers.ts` |
+| Web: validate, review, confirm, progress, summary | [x] | typecheck, vite build |
+| Preview endpoint with samples and issue counts, review step in the wizard | [x] | `getPreview` unit test, `run-step.tsx` |
+| History and job detail pages | [x] | list and detail pages under /data/import/history, en and ar strings |
+| Rejected rows CSV (formula neutralized) with download button | [x] | `import-report.spec.ts` |
+| Results CSV, retention cleanup, `scheduleBackground` continuation, stalled banner | [x] | rejected rows CSV in part 2; retention (`runRetention`, 7 days) and stalled flag in part 3; lease reclaim covered by the int test; no background continuation (the wizard drives advance) |
+| Crash injection, rollback and E2E tests | [ ] | part 2 (needs a database) |
+| Updates (UPSERT, UPDATE_ONLY) | [x] | writers resolve the id by natural key and call the module update services; a missing target fails with `IMPORT_UPDATE_TARGET_NOT_FOUND` |
+
+Deviations:
+- Warehouse locations are not registered: they need a warehouse reference (phase 6 reference resolution).
+- Inventory adjustment reasons are not registered: the module has no create schema (system reasons are read only).
+- Item category `parentId` and account `parentId` accept ids only until phase 6.
+- Duplicate keys compare in lower case; unit symbols are case sensitive in the database, so `mL` and `ML` count as one key in the file check.
+- The importer checks keys with read-only queries in `existing-keys.ts`; every write goes through the module service.
+
+## Phase 5: generic export (#138)
+
+| Task | Status | Notes |
+|---|---|---|
+| Serializers: CSV (delimiter, BOM, line ending, quote all), JSON, NDJSON, formula neutralization, formatting options | [x] | `export-format.ts`, part 1 |
+| Sync export endpoint `POST /data-exchange/exports/sync` (up to 2,000 rows, keyset pages, `export:<entity>` permission, field check) | [x] | part 1; the file is returned inside the JSON response like the rejected rows report |
+| Org isolation of the reader (AC7) | [x] | int test on `createExportReader` |
+| Export job path with `export_files` chunks, checksum, download endpoint (AC24, AC29 at 5,000 rows) | [x] | part 2: create, advance, get, list, cancel, download routes; CSV and NDJSON; limits 100,000 rows, 50 MB, 2 active per org, 24 h expiry; unit test at 5,000 rows, int test for download |
+| XLSX output | [x] | part 3: dependency-free single-sheet writer (`export-xlsx.ts`), frozen header, real number, boolean and date cells, formulas neutralized; checked by opening a sample in openpyxl; synchronous path only (up to 2,000 rows) |
+| Export screen and history | [x] | part 3: `/data/export` (entity, format, CSV options, fields, include inactive; falls back to a job when over 2,000 rows) and `/data/export/history` |
+| Entry point on a list screen | [x] | link on the units list preselects the unit entity; "export selected ids" and saved filters wait for the shared list block (phase 6 or later) |
+
+Phase 5 deviations:
+- `runRetention` (import) and `runExportRetention` exist as service functions; nothing calls them yet because there is no scheduler before phase 15. Downloads also expire lazily.
+- Job files in JSON format are NDJSON (`.ndjson`), as the spec says for jobs.
+- XLSX over 2,000 rows is not supported until phase 10 (the writer builds the file in memory); CSV and JSON use jobs.
+- Not done in phase 5: field level permissions beyond the entity key (no cost fields exist yet), record id and external id columns, selected-ids scope, saved filters, relation fields. They need descriptors with relations (phase 6 onward).
+
+## Phase 6: references, templates, external ids (#139)
+| Task | Status | Notes |
+|---|---|---|
+| Reference resolution (internal id, external id, natural key, name) | [x] | part 1: `reference-resolve.ts` (pure), `reference-index.ts` (read only), wired into `validateRow` for parent fields of categories and accounts; `IMPORT_REF_MISSING`, `IMPORT_REF_AMBIGUOUS` (blocking), `IMPORT_REF_BY_NAME` (warning) |
+| External id writes and UPSERT by external id | [x] | part 2: every descriptor has an import-only `externalId` column (hidden from export); a known external id makes the row an update of that record; writers record `external_identifiers` (source system of the job, newest import wins per record); an external id that already belongs to a record fails a CREATE row with `IMPORT_DUPLICATE_EXTERNAL_ID` |
+| Mapping templates CRUD, versions, fingerprint | [x] | part 3: routes `listMappingTemplates`, `createMappingTemplate`, `matchMappingTemplates` (by header fingerprint), `updateMappingTemplate` (new definition adds an immutable version), `archiveMappingTemplate`; PRIVATE = owner only, ORG = visible to members who hold the import or export key of the entity, only the owner edits or archives |
+| Template and reference UI | [x] | part 4: the mapping step lists saved templates that match the file columns (by fingerprint) and applies one, and saves the current mapping as a template (private or organization); the run step names reference issue codes in plain words (en, ar). Create-missing and a reference map editor are not done |
+
+Phase 6 deviations:
+- Part 1: a parent that is created by an earlier row of the same file is not resolvable yet (the index reads the database). Import parents first. Locations stay unregistered until the warehouse reference UI exists.
+- Part 2: the source system recorded is the job source (`generic`, `quickbooks`, ...), not `generic:<label>`; a label needs the profile work of phase 11. A repeated external id inside one file is caught at write time (second row fails), not at validation.
+- Part 3: no new permission keys; a template is used with the import or export key of its entity and ORG templates are not limited to admins. Applying a template in the import wizard (pick by fingerprint, load the definition) is UI work in part 4.
+- Part 4: create-missing (categories, units, payment terms) and a per-field reference map editor are not built. A missing or ambiguous reference blocks the row with a readable code; fix the file or add the record first. Phase 7 will need them for items (category and unit), so they come back there.
+
+## Phase 7: items, parties, opening data (#140)
+| Task | Status | Notes |
+|---|---|---|
+| Items descriptor | [x] | part 1: name, sku, barcode, description, category and unit (references), selling price, reorder point, flags. No cost data. Match order: external id, then sku, barcode (must agree, else `IMPORT_MATCH_CONFLICT`), then name. Leading zeros in barcodes are kept. Items are also exportable |
+| Customers and vendors | [x] | part 2: display name, party type, legal name, tax number, website, notes, plus import-only email, phone and address. Match order: external id, (role, tax number), then name. Customers and vendors are also exportable |
+| Item opening stock | [ ] | part 3, waits for Bot-003 on #117 |
+| Opening balances (typed confirmation) | [x] | part 4: entity `opening_balance` (account reference, debit, credit in minor units). The whole file posts as ONE journal entry through `postOpeningBalances`, strict (any invalid row blocks), after a preview of total debit, total credit and the Opening Balance Equity line, and a typed phrase (`POST OPENING BALANCES`). It has no row writer, so the generic start and advance refuse it. Guarded by `import:accounting` and `create:accounting` |
+| Entry points from list pages | [x] | Import and Export links (shown by held key) on units, categories, warehouses, items, customers and vendors; the import wizard takes `?entity=`. Payment terms and accounts have no list page route of their own yet |
+
+Phase 7 deviations:
+- Part 1: units are matched by symbol or name and always create the item with its own single-unit collection (`baseUnitId`); reusing an existing unit collection is not importable yet. `isActive` only applies to updates (the create schema has no such field). Batch and expiry flags other than `isBatchTracked` are not importable, and valuation method is left at the default.
+- Part 2: matching only looks at parties holding the same role. Updates change scalar fields only; email, phone and address collections are not replaced because the update replaces the whole collection. Contact columns are import-only. Salutation is not importable. Duplicate tax numbers or names block the row as ambiguous (`IMPORT_MATCH_CONFLICT`).
+- Part 4: opening balances use their own preview and post routes instead of start and advance, because the books take one balanced entry, not rows. The posting date is chosen at confirmation. A rejected entry fails the job and every row; fix the file and import again. Amounts are minor units, as `postOpeningBalances` expects. Export is not offered. The permission is borrowed from the accounting module (no new registry module).
