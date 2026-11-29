@@ -1,3 +1,4 @@
+import type { ExportRepository } from "./export.repository.js"
 import type { ExportReader } from "./export-read.js"
 import type {
   ActivityLogAction,
@@ -130,6 +131,8 @@ export interface DataExchangeServiceDeps {
   writers?: Readonly<Record<string, EntityWriter>>
   /** Per entity: one keyset page of rows for export. Entities without a reader cannot be exported. */
   exportRows?: ExportReader
+  /** Export jobs and their file chunks. Without it only the synchronous export works. */
+  exportRepository?: ExportRepository
   now?: () => Date
 }
 

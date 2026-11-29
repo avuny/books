@@ -3,6 +3,7 @@ import {
   DATA_EXCHANGE_DEFAULT_PAGE_SIZE,
   DATA_EXCHANGE_LIMITS,
   DATA_EXCHANGE_MAX_PAGE_SIZE,
+  EXPORT_JOB_STATUSES,
   IMPORT_ERROR_POLICIES,
   IMPORT_JOB_STATUSES,
   IMPORT_MODES,
@@ -317,3 +318,34 @@ export const ExportSyncResponseSchema = z.object({
   content: z.string(),
 })
 export type ExportSyncResponse = z.infer<typeof ExportSyncResponseSchema>
+
+export const ExportJobStatusSchema = z.enum(EXPORT_JOB_STATUSES)
+
+export const ExportJobDtoSchema = z.object({
+  id: z.string().uuid(),
+  entity: z.string(),
+  format: z.enum(["csv", "json", "xlsx"]),
+  status: ExportJobStatusSchema,
+  rowCount: z.number().int(),
+  fileName: z.string().nullable(),
+  fileSize: z.number().int().nullable(),
+  sha256: z.string().nullable(),
+  errorCode: z.string().nullable(),
+  createdBy: z.string().uuid(),
+  createdAt: z.string(),
+  startedAt: z.string().nullable(),
+  finishedAt: z.string().nullable(),
+  expiresAt: z.string().nullable(),
+})
+export type ExportJobDto = z.infer<typeof ExportJobDtoSchema>
+
+export const ExportJobListResponseSchema = z.object({
+  items: z.array(ExportJobDtoSchema),
+  page: z.number().int(),
+  pageSize: z.number().int(),
+  total: z.number().int(),
+})
+export type ExportJobListResponse = z.infer<typeof ExportJobListResponseSchema>
+
+export const AdvanceExportResponseSchema = z.object({ job: ExportJobDtoSchema, done: z.boolean() })
+export type AdvanceExportResponse = z.infer<typeof AdvanceExportResponseSchema>

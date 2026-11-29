@@ -13,6 +13,8 @@
     "IMPORT_MAPPING_INVALID": "الربط غير صالح",
     "IMPORT_PERMISSION_REVOKED": "تغيّرت صلاحياتك لذلك تم إيقاف الاستيراد مؤقتاً",
     "EXPORT_ENTITY_UNSUPPORTED": "لا يمكن تصدير هذا النوع من البيانات بعد",
+    "EXPORT_TOO_MANY_JOBS": "هناك عمليات تصدير كثيرة قيد التشغيل. انتظر حتى تنتهي إحداها.",
+    "EXPORT_INVALID_STATE": "هذا الإجراء غير مسموح في الحالة الحالية للتصدير",
     "EXPORT_TOO_LARGE": "حجم التصدير أكبر من الحد المسموح",
     "EXPORT_RELATION_LIMIT": "عدد السجلات المرتبطة كبير جداً لهذا التصدير",
     "EXPORT_EXPIRED": "انتهت صلاحية ملف التصدير",
