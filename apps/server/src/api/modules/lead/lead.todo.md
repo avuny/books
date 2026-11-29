@@ -275,3 +275,26 @@ Do NOT merge, do NOT push to dev/main, do NOT create the PR (coordinator does th
    DB exists — `lead.routes.int.test.ts` was written but never run.
 3. LP3 web (lead UI) per issue #236; note the sidebar CRM group
    already exists in the registry from LP1.
+
+## PR #246 CI fix (2026-11-29 20:35)
+
+- [x] CI failure: `API integration tests` job 141440312133 — 12/15 tests in
+  `lead.routes.int.test.ts` failed, all with 403 `CRM_MODULE_DISABLED`
+  (`Expected success with status 201, got 403 {"code":"CRM_MODULE_DISABLED"}`).
+  Log-verified from the job logs (signed-URL download, `/tmp/pr246-logs.raw`).
+- [x] Root cause: `enableCrm` (test-support `factories.ts`) inserted only the
+  admin override (`module.crm = true`, the entitlement) and deleted the
+  snapshot. `crm` is `switchable` with `defaultOn: false`, so with no
+  `organization_modules` switch row the resolver (R2) yields state `"off"`
+  and the Lead gate rejects writes. Proven with the real pure resolver:
+  override-only → `{entitled: true, switchedOn: false, state: "off"}`;
+  override + switch → `state: "enabled"` (temp test, deleted after run).
+- [x] Fix: `enableCrm` now also upserts
+  `organizationModules { moduleKey: "module.crm", enabled: true }`
+  (onConflictDoUpdate to `enabled: true`) before deleting the snapshot.
+  One file: `apps/server/src/api/test-support/factories.ts`.
+- [x] Local verification: server typecheck (`turbo typecheck
+  --filter=@avuny/books-server`) 9/9 tasks pass; lead unit tests 62/62;
+  entitlements unit tests 53/53. `test:int` NOT run locally — no Docker,
+  no Postgres, no `.env.test` in this VM (integration attempt hangs at
+  global setup waiting for the test DB). CI recheck is the coordinator's.
