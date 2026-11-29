@@ -215,6 +215,22 @@ describe("plan configurator (A2-02)", () => {
       "3:published",
     ])
 
+    // Apply now needs a reason.
+    await patch(
+      `${base}/draft`,
+      { set: [{ key: "module.sales", value: true }], remove: [] },
+      cookie
+    )
+    const impact = await get<{
+      subscribers: number
+      changes: { kind: string }[]
+    }>(`${base}/draft/impact`, cookie)
+    expect(impact.status, JSON.stringify(impact.body)).toBe(200)
+    expect(impact.body.data!.subscribers).toBe(0)
+    expect(impact.body.data!.changes).toHaveLength(1)
+    const noReason = await post(`${base}/publish`, { applyNow: true }, cookie)
+    expect(noReason.status).toBe(422)
+
     for (const action of [
       PLATFORM_AUDIT_ACTIONS.PLAN_DRAFT_UPDATED,
       PLATFORM_AUDIT_ACTIONS.PLAN_PUBLISHED,

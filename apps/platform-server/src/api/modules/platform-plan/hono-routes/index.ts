@@ -8,6 +8,7 @@ import {
   PlatformManagementErrorCode as MgmtCode,
   PlatformPlanDetailSchema,
   PlatformPlanErrorCode as Code,
+  PlatformPlanImpactSchema,
   PlatformPlanListItemSchema,
   PlatformPlanValidationSchema,
   PlatformPublishPlanSchema,
@@ -35,6 +36,7 @@ import {
   getPlan,
   listCatalog,
   listPlans,
+  planImpact,
   publishPlan,
   rollbackPlan,
   updateDraft,
@@ -156,6 +158,28 @@ export const createPlatformPlanRoutes = ({
     })
   )
 
+  const impact = createRoute({
+    method: "get",
+    path: "/platform-plans/{planId}/draft/impact",
+    operationId: "platformPlanDraftImpact",
+    tags: ["platform-plan"],
+    summary: "What publishing the draft would do to current subscribers",
+    middleware: need("read:platform-plan"),
+    request: { params: planId },
+    responses: {
+      ...base,
+      200: jsonOk("Impact", PlatformPlanImpactSchema),
+    },
+  })
+  router.use(honoPath(impact.path), requireAuth)
+  router.openapi(impact, async (c) =>
+    handleResult({
+      c,
+      result: await planImpact(db, c.req.valid("param").planId),
+      ...opts,
+    })
+  )
+
   const validate = createRoute({
     method: "post",
     path: "/platform-plans/{planId}/draft/validate",
@@ -207,7 +231,7 @@ export const createPlatformPlanRoutes = ({
         db,
         c.get("platformAdmin"),
         c.req.valid("param").planId,
-        c.req.valid("json").reason,
+        c.req.valid("json"),
         getRequestContext(c)
       ),
       ...opts,

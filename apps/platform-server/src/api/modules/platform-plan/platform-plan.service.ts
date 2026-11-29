@@ -11,6 +11,7 @@ import {
 } from "@avuny/db"
 import {
   PLATFORM_AUDIT_ACTIONS,
+  PlatformManagementErrorCode as MgmtCode,
   PlatformPlanErrorCode as Code,
   type PlatformCatalog,
   type PlatformPlanDetail,
@@ -21,6 +22,7 @@ import { PRODUCT_MODULES, PRODUCT_MODULE_KEYS } from "@avuny/contracts/modules"
 import {
   PlanVersionError,
   createDraft,
+  previewImpact,
   removeDraftEntries,
   rollbackToVersion,
   publishDraft,
@@ -28,6 +30,7 @@ import {
   validateDraft,
 } from "@avuny/entitlements"
 import { fail, ok, type Result } from "@avuny/utils"
+import { loadEffectivePermissions } from "../platform-auth/platform-auth.middleware.js"
 import { writePlatformAudit } from "../platform-auth/platform-auth.audit.js"
 import type { RequestContext } from "../platform-auth/platform-auth.service.js"
 
@@ -203,18 +206,57 @@ export async function validatePlanDraft(db: DB, planId: string) {
   }
 }
 
+export async function planImpact(db: DB, planId: string) {
+  try {
+    const [plan] = await db
+      .select({ id: plans.id })
+      .from(plans)
+      .where(eq(plans.id, planId))
+    if (!plan)
+      return fail({ error: Code.PLAN_NOT_FOUND, msg: "Plan not found" })
+    const impact = await previewImpact(db, planId)
+    if (!impact)
+      return fail({ error: Code.NO_DRAFT, msg: "This plan has no draft" })
+    return ok({ data: impact })
+  } catch (e) {
+    return mapError(e)
+  }
+}
+
 export async function publishPlan(
   db: DB,
   admin: PlatformAdmin,
   planId: string,
-  reason: string | undefined,
+  input: { reason?: string; applyNow?: boolean },
   ctx: RequestContext
-): Promise<PlanResult<{ version: number }>> {
+): Promise<
+  Result<
+    { version: number; movedNow: number; waitingForRenewal: number },
+    Code | typeof MgmtCode.PERMISSION_DENIED
+  >
+> {
+  const reason = input.reason
+  const applyNow = input.applyNow === true
+  if (applyNow) {
+    // Dangerous action (PA-R12 style): its own permission and a reason.
+    const own = await loadEffectivePermissions(db, admin.id)
+    if (!own.has("publish_now:platform-plan"))
+      return fail({
+        error: MgmtCode.PERMISSION_DENIED,
+        msg: "Applying now needs the publish_now permission",
+      })
+    if (!reason)
+      return fail({
+        error: Code.PLAN_INVALID,
+        msg: "Applying now needs a reason",
+      })
+  }
   try {
     const out = await db.transaction(async (tx) => {
       const r = await publishDraft(tx, planId, {
         publishedBy: admin.id,
         reason: reason ?? null,
+        applyNow,
         moduleDependsOn: MODULE_DEPENDS_ON,
       })
       await writePlatformAudit(tx, {
@@ -222,12 +264,17 @@ export async function publishPlan(
         action: PLATFORM_AUDIT_ACTIONS.PLAN_PUBLISHED,
         resource: "platform-plan",
         resourceId: planId,
-        after: { version: r.version, reason: reason ?? null },
+        after: {
+          version: r.version,
+          reason: reason ?? null,
+          applyNow,
+          ...r.propagation,
+        },
         ipAddress: ctx.ipAddress,
       })
       return r
     })
-    return ok({ data: { version: out.version } })
+    return ok({ data: { version: out.version, ...out.propagation } })
   } catch (e) {
     return mapError(e)
   }
@@ -240,7 +287,9 @@ export async function rollbackPlan(
   version: number,
   reason: string | undefined,
   ctx: RequestContext
-): Promise<PlanResult<{ version: number }>> {
+): Promise<
+  PlanResult<{ version: number; movedNow: number; waitingForRenewal: number }>
+> {
   try {
     const out = await db.transaction(async (tx) => {
       const r = await rollbackToVersion(tx, planId, version, {
@@ -258,7 +307,7 @@ export async function rollbackPlan(
       })
       return r
     })
-    return ok({ data: { version: out.version } })
+    return ok({ data: { version: out.version, ...out.propagation } })
   } catch (e) {
     return mapError(e)
   }

@@ -302,8 +302,21 @@
       "reasonPlaceholder": "Shown in the history and the audit log",
       "publish": "Publish",
       "publishing": "Publishing…",
-      "published_ok": "Published as version {{version}}.",
-      "unsaved": "You have unsaved changes."
+      "published_ok": "Published as version {{version}}. {{moved}} subscribers moved now, {{waiting}} keep the old version until renewal.",
+      "unsaved": "You have unsaved changes.",
+      "impact": {
+        "title": "Impact on current subscribers",
+        "subscribers": "{{count}} subscribers on this plan.",
+        "gainOnly": "{{count}} get the change at once (nothing is taken away).",
+        "losing": "{{count}} would lose something. They keep the old version until their next renewal.",
+        "unchanged": "{{count}} are not affected.",
+        "gain": "Gain",
+        "loss": "Loss",
+        "change": "{{key}}: {{before}} to {{after}}",
+        "saveFirst": "Save the draft to see its impact."
+      },
+      "applyNow": "Apply now to everyone, including removals",
+      "applyNowHelp": "Takes things away from current subscribers immediately. Needs a reason."
     },
     "history": {
       "title": "History",
