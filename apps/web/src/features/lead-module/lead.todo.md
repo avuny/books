@@ -15,21 +15,19 @@ Do NOT merge, do NOT push to dev/main, do NOT create the PR (coordinator does th
 
 ## Pending
 
-- [ ] LP3-03 strings/routes/verify: routes
-  `routes/organization/$orgId/crm/leads…`, nav entry, Arabic/RTL check,
-  CHANGELOG.md Unreleased entry, e2e spec
+(none — LP3-01..03 done; remaining work is commit + push, see Next Steps)
 
 ## In Progress
 
-- [ ] LP3-03 strings/routes/verify: routes
-  `routes/organization/$orgId/crm/leads…`, nav entry, Arabic/RTL check,
-  CHANGELOG.md Unreleased entry, e2e spec — started: 2026-11-29 18:30
+(none)
 
 ## Completed
 
 - [x] LP3-01 web feature `apps/web/src/features/lead-module/` (list, details,
   create/edit dialog, disqualify dialog, delete confirm) + unit tests — completed: 2026-11-29 18:20
 - [x] LP3-02 convert dialog (Party preview, no linking UI, Sales-disabled notice) — completed: 2026-11-29 18:30
+- [x] LP3-03 strings/routes/verify: routes, nav entry, Arabic/RTL check,
+  CHANGELOG.md Unreleased entry, e2e spec — completed: 2026-11-29 18:40
 - [x] Contracts locale keys (20 new keys en/ar) + web `crm` i18n namespace
   registration — completed: 2026-11-29 18:20
 
@@ -106,6 +104,25 @@ Do NOT merge, do NOT push to dev/main, do NOT create the PR (coordinator does th
   `vite build`, or the `@tanstack/router-generator` package API).
 - e2e `copy()` reads `packages/contracts/src/<folder>/locales/en.json`,
   so the lead spec uses `copy("lead")` (folder name), not `copy("crm")`.
+- Nav entry verified by code inspection (LP3-03): the sidebar seed
+  derives SIDEBAR_TREE from the contracts registry, which has the `crm`
+  group + Lead option (`/crm/leads`), the server permission-map has
+  `lead: "lead"`, and the web sidebar renders server-provided headings
+  generically — so the CRM group + Lead render with no web-side
+  registration. Whether it renders for a given org still depends on CRM
+  being entitled (same commercial decision as the e2e blocker).
+- `sync:i18n:check` fails and must NOT be "fixed" by running the script:
+  it was already failing at base 66710a88 (30 ns entries vs 33 contract
+  modules — `dashboard` and `inventory-costing` unregistered), and its
+  model assumes namespace == contracts folder slug, so it would rename
+  the spec-backed `crm` namespace (`packages/contracts/src/lead/SPEC.md`
+  documents namespace `crm`) to `lead`. The script needs a
+  slug→namespace override for lead→crm; dashboard/inventory-costing
+  registration is pre-existing drift for another owner.
+- E2E spec `crm-lead.e2e.ts`: 1 normal test (module-disabled journey)
+  + 4 `test.fixme` (main journey, convert flow, convert with Sales
+  disabled, viewer permission-denied). The invite/accept arrange in the
+  viewer test is unrun — verify it when the fixme is lifted.
 
 ## Modified Files
 
@@ -121,6 +138,16 @@ Do NOT merge, do NOT push to dev/main, do NOT create the PR (coordinator does th
   card, list container), `details/` (pure view + container), `index.ts`
   barrel. Convert dialog (`convert/`) lands in the LP3-02 commit.
 - `apps/web/src/features/lead-module/lead.todo.md` — this file.
+- LP3-03: routes `apps/web/src/routes/organization/$orgId/crm/leads/
+  {index.tsx,$leadId.tsx}` (thin wrappers; list → details → back;
+  convert success navigates to `/organization/$orgId/customers/$partyId`),
+  regenerated `apps/web/src/routeTree.gen.ts` (+44 lines, via
+  `vite build`), `CHANGELOG.md` Unreleased entry, e2e spec
+  `apps/web/e2e/specs/crm-lead.e2e.ts` + helpers in
+  `apps/web/e2e/support/api.ts` (`createOrganization`, `listLeads`,
+  `createLead`, `qualifyLead`, `convertLead`, `getViewerRoleId`,
+  `inviteMember`, `acceptInvitation`; `registerAccount` takes an
+  optional identifier for an invitee).
 
 ## Verification
 
@@ -135,15 +162,27 @@ Do NOT merge, do NOT push to dev/main, do NOT create the PR (coordinator does th
   src/i18n/`): clean (2026-11-29 18:19).
 - LP3-02 verify (2026-11-29 18:24): typecheck clean, lint clean, vitest
   lead-module 24 passed — after wiring Convert into lead details.
+- LP3-03 verify (2026-11-29 18:35): typecheck clean (covers `e2e/`),
+  lint clean (routes + lead-module + e2e spec + api helpers), full web
+  vitest 63 files / 275 tests passed, locale parity OK (122 keys),
+  `vite build` exit 0 (routeTree regenerated).
+- RTL/hard-coded-string grep (2026-11-29 18:35): no directional
+  utilities, no hard-coded JSX text, no `useTranslation`/`@/api`/
+  navigation in pure views.
 - Locale parity: `check-locale-parity.mjs packages/contracts/src/lead/locales`
   → OK (122 keys).
 - Contracts rebuilt (`tsx ./scripts/generate-barrel.ts && tsc -p
   tsconfig.build.json`): exit 0, no barrel diff.
 - NOT run: e2e (no Playwright browsers/Docker in this VM — see Blocked);
   server integration tests (no test DB).
+- `sync:i18n:check` FAILS — pre-existing drift plus a mapping gap, see
+  Decisions. Do NOT run `sync:i18n` in write mode: it would rename the
+  spec-backed `crm` namespace to `lead` and break the feature.
 
 ## Next Steps
 
-1. LP3-02: convert dialog + Sales-disabled notice (in progress).
-2. LP3-03: routes + routeTree regen, nav verify, CHANGELOG, e2e spec,
-   full verify, commit per task, push via PAT git-data API.
+1. Commit LP3-03 (routes + routeTree + CHANGELOG + e2e + todo).
+2. Push `bot-005/crm-lead-p3` via the PAT git-data API (adapt
+   `/tmp/push-lead-p2.py`); verify remote SHAs/trees after push.
+3. Return branch/commits to the coordinator for the PR. Do NOT create
+   the PR, do NOT merge.
