@@ -170,10 +170,11 @@ Phase 6 deviations:
 | Task | Status | Notes |
 |---|---|---|
 | Items descriptor | [x] | part 1: name, sku, barcode, description, category and unit (references), selling price, reorder point, flags. No cost data. Match order: external id, then sku, barcode (must agree, else `IMPORT_MATCH_CONFLICT`), then name. Leading zeros in barcodes are kept. Items are also exportable |
-| Customers and vendors | [ ] | part 2 |
+| Customers and vendors | [x] | part 2: display name, party type, legal name, tax number, website, notes, plus import-only email, phone and address. Match order: external id, (role, tax number), then name. Customers and vendors are also exportable |
 | Item opening stock | [ ] | part 3, waits for Bot-003 on #117 |
 | Opening balances (typed confirmation) | [ ] | part 4 |
 | Entry points from list pages | [ ] | later part |
 
 Phase 7 deviations:
 - Part 1: units are matched by symbol or name and always create the item with its own single-unit collection (`baseUnitId`); reusing an existing unit collection is not importable yet. `isActive` only applies to updates (the create schema has no such field). Batch and expiry flags other than `isBatchTracked` are not importable, and valuation method is left at the default.
+- Part 2: matching only looks at parties holding the same role. Updates change scalar fields only; email, phone and address collections are not replaced because the update replaces the whole collection. Contact columns are import-only. Salutation is not importable. Duplicate tax numbers or names block the row as ambiguous (`IMPORT_MATCH_CONFLICT`).
