@@ -7,6 +7,7 @@ import {
 } from "./dashboard.service.js"
 import { createDashboardHandlers } from "./dashboard.handlers.js"
 import { createDashboardAccounting } from "./dashboard.accounting.js"
+import { createDashboardDocuments } from "./dashboard.documents.js"
 import { getAccountingService } from "../accounting/index.js"
 
 let instance: DashboardService | undefined
@@ -17,6 +18,7 @@ export function getDashboardService(): DashboardService {
     checker: getPermissionChecker(),
     handlers: createDashboardHandlers({
       accounting: createDashboardAccounting(getAccountingService()),
+      documents: createDashboardDocuments(db),
     }),
   })
   return instance

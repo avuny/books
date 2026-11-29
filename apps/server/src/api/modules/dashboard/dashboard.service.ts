@@ -105,10 +105,16 @@ export function createDashboardService({
     for (const key of widget.access.keys) {
       if (await checker.check({ userId }, key, { orgId })) granted.push(key)
     }
-    if (widget.access.mode === "all") {
-      return granted.length === widget.access.keys.length ? granted : null
+    const needed =
+      widget.access.mode === "all"
+        ? granted.length === widget.access.keys.length
+        : granted.length > 0
+    if (!needed) return null
+    // Optional keys never decide access, they only tell the handler what else the caller may see.
+    for (const key of widget.access.extra ?? []) {
+      if (await checker.check({ userId }, key, { orgId })) granted.push(key)
     }
-    return granted.length > 0 ? granted : null
+    return granted
   }
 
   async function getLayout(
