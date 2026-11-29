@@ -75,14 +75,20 @@ export interface ResolveInput {
 
 export class EntitlementKeyUnknownError extends Error {
   readonly code = EntitlementErrorCode.ENTITLEMENT_KEY_UNKNOWN
-  constructor(readonly key: string, readonly source: string) {
+  constructor(
+    readonly key: string,
+    readonly source: string
+  ) {
     super(`Unknown entitlement key "${key}" in ${source}`)
     this.name = "EntitlementKeyUnknownError"
   }
 }
 
 export class EntitlementValueInvalidError extends Error {
-  constructor(readonly key: string, readonly source: string) {
+  constructor(
+    readonly key: string,
+    readonly source: string
+  ) {
     super(`Invalid value for "${key}" in ${source}`)
     this.name = "EntitlementValueInvalidError"
   }
@@ -91,24 +97,38 @@ export class EntitlementValueInvalidError extends Error {
 const isProductModuleKey = (k: string): k is ProductModuleKey =>
   (PRODUCT_MODULE_KEYS as readonly string[]).includes(k)
 
-function checkKey(key: string, source: string, known?: ReadonlySet<string>): void {
+function checkKey(
+  key: string,
+  source: string,
+  known?: ReadonlySet<string>
+): void {
   if (key.startsWith("module.")) {
-    if (!isProductModuleKey(key.slice(7))) throw new EntitlementKeyUnknownError(key, source)
+    if (!isProductModuleKey(key.slice(7)))
+      throw new EntitlementKeyUnknownError(key, source)
     return
   }
   if (key.startsWith("feature.") || key.startsWith("limit.")) {
-    if (known && !known.has(key)) throw new EntitlementKeyUnknownError(key, source)
+    if (known && !known.has(key))
+      throw new EntitlementKeyUnknownError(key, source)
     return
   }
   throw new EntitlementKeyUnknownError(key, source)
 }
 
-function checkValue(key: string, value: EntitlementValue, source: string): void {
+function checkValue(
+  key: string,
+  value: EntitlementValue,
+  source: string
+): void {
   if (key.startsWith("module.") && typeof value !== "boolean") {
     throw new EntitlementValueInvalidError(key, source)
   }
   if (key.startsWith("limit.")) {
-    if (typeof value !== "number" || !Number.isInteger(value) || value < LIMIT_UNLIMITED) {
+    if (
+      typeof value !== "number" ||
+      !Number.isInteger(value) ||
+      value < LIMIT_UNLIMITED
+    ) {
       throw new EntitlementValueInvalidError(key, source)
     }
   }
@@ -120,7 +140,8 @@ const DEPENDENCY_ORDER: readonly ProductModuleKey[] = (() => {
   const order: ProductModuleKey[] = []
   const visit = (k: ProductModuleKey, path: readonly ProductModuleKey[]) => {
     if (done.has(k)) return
-    if (path.includes(k)) throw new Error(`Module dependency cycle: ${[...path, k].join(" -> ")}`)
+    if (path.includes(k))
+      throw new Error(`Module dependency cycle: ${[...path, k].join(" -> ")}`)
     for (const dep of PRODUCT_MODULES[k].dependsOn) visit(dep, [...path, k])
     done.add(k)
     order.push(k)
@@ -130,7 +151,9 @@ const DEPENDENCY_ORDER: readonly ProductModuleKey[] = (() => {
 })()
 
 /** R1: plan value, then add-ons, then the (unexpired) override last. */
-export function resolveValues(input: ResolveInput): Map<string, EntitlementValue> {
+export function resolveValues(
+  input: ResolveInput
+): Map<string, EntitlementValue> {
   const values = new Map<string, EntitlementValue>()
 
   for (const e of input.planEntitlements ?? []) {
@@ -176,9 +199,13 @@ export function resolveEntitlements(input: ResolveInput): EntitlementSnapshot {
   // R2: enabled only if entitled, switched on, and every dependency is enabled.
   for (const key of DEPENDENCY_ORDER) {
     const spec = PRODUCT_MODULES[key]
-    const entitled = !spec.switchable ? true : values.get(`module.${key}`) === true
+    const entitled = !spec.switchable
+      ? true
+      : values.get(`module.${key}`) === true
     // A missing switch row means the catalog default (SPEC 5); core cannot be switched off.
-    const switchedOn = !spec.switchable ? true : (switches.get(key) ?? spec.defaultOn)
+    const switchedOn = !spec.switchable
+      ? true
+      : (switches.get(key) ?? spec.defaultOn)
 
     let state: ModuleState
     if (!entitled || !switchedOn) {
