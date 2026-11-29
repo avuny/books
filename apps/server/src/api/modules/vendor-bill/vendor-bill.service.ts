@@ -258,7 +258,7 @@ export function createVendorBillService(deps: VendorBillServiceDeps) {
       const asOf = new Date().toISOString().slice(0, 10)
       return ok({
         data: buildApAging(
-          bills.map((b) => ({ id: b.id, number: b.number, partyId: b.partyId, partyName: b.partyName, currency: b.currency, dueDate: b.dueDate, outstanding: String(BigInt(b.total) - BigInt(b.paid)) })),
+          bills.map((b) => ({ id: b.id, number: b.number, partyId: b.partyId, partyName: b.partyName, currency: b.currency, dueDate: b.dueDate, outstanding: String(BigInt(b.total) - BigInt(b.paid) - BigInt(b.credited)) })),
           asOf
         ),
       })
@@ -280,13 +280,15 @@ export function createVendorBillService(deps: VendorBillServiceDeps) {
 
     async apReconciliation(actorId: string, orgId: string): Promise<Result<ApReconciliationResponse, Code>> {
       if (!(await can(actorId, P.READ, orgId))) return forbidden()
-      const [apLedger, grniLedger, bills, openReceipts] = await Promise.all([
+      const [apLedger, grniLedger, bills, openReceipts, unapplied] = await Promise.all([
         repo.ledgerCreditBalance(orgId, "ACCOUNTS_PAYABLE"),
         repo.ledgerCreditBalance(orgId, "GOODS_RECEIVED_NOT_INVOICED"),
         repo.postedBillsWithPaid(orgId),
         repo.openReceiptValue(orgId),
+        repo.unappliedCreditTotal(orgId),
       ])
-      const apSub = bills.reduce((s, b) => s + BigInt(b.total) - BigInt(b.paid), 0n)
+      // What is owed: open bills, less supplier credit notes not applied to any bill (the bill was already paid).
+      const apSub = bills.reduce((s, b) => s + BigInt(b.total) - BigInt(b.paid) - BigInt(b.credited), 0n) - BigInt(unapplied)
       return ok({
         data: {
           accountsPayable: reconcileAmounts(apLedger, String(apSub)),

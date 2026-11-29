@@ -78,6 +78,19 @@ export interface CreditedSoFar {
   byBillLine: Map<string, { baseQty: string; value: bigint }>
 }
 
+export interface PendingCreditRow {
+  partyId: string
+  partyName: string | null
+  purchaseReceiptId: string
+  purchaseReceiptNumber: string | null
+  purchaseReturnId: string
+  purchaseReturnNumber: string
+  returnDate: string
+  currency: string
+  returnedCost: bigint
+  creditedCost: bigint
+}
+
 export interface SupplierCreditNoteRepository {
   transaction<T>(fn: (tx: Tx) => Promise<T>): Promise<T>
   maxNumberSuffix(orgId: string, tx?: Tx): Promise<number>
@@ -105,6 +118,8 @@ export interface SupplierCreditNoteRepository {
   loadReturnLines(orgId: string, ids: readonly string[], tx?: Tx): Promise<ReturnLineFacts[]>
   loadBillLines(orgId: string, ids: readonly string[], tx?: Tx): Promise<BillLineFacts[]>
   creditedSoFar(orgId: string, returnLineIds: readonly string[], billLineIds: readonly string[], excludeNoteId: string | null, tx?: Tx): Promise<CreditedSoFar>
+  /** POSTED returns with billed lines, with the billed lines' engine cost and what POSTED credit notes cleared. */
+  pendingCredits(orgId: string, filter: { partyId?: string }): Promise<PendingCreditRow[]>
   /** Outstanding per bill: total minus POSTED payment allocations minus POSTED credit note allocations. Bill rows are locked. */
   lockBillOutstanding(orgId: string, billIds: readonly string[], tx: Tx): Promise<Map<string, bigint>>
 }

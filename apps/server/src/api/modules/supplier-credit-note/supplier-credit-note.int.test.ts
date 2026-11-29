@@ -253,6 +253,28 @@ describe("supplier credit note (integration)", { timeout: 120_000 }, () => {
     expect(created.success).toBe(false)
   })
 
+  it("AP side: the bill's outstanding, AP and GRNI reconciliation and the pending view follow the credit note", async () => {
+    const { vendorBillService } = await import("../vendor-bill/index.js")
+    const a = await arrange("fifo")
+    const bill = await a.billAll()
+    const ret = await a.postedBilledReturn("4")
+    const pendingBefore = await notes.pending(a.owner.id, a.org.id, {})
+    expect(pendingBefore.success && pendingBefore.data).toMatchObject({ totalPendingCostAmount: "400" })
+    expect(pendingBefore.success && pendingBefore.data.items[0]).toMatchObject({ purchaseReturnId: ret.returnId, returnedCostAmount: "400", creditedCostAmount: "0", pendingCostAmount: "400" })
+    const recBefore = await vendorBillService.apReconciliation(a.owner.id, a.org.id)
+    expect(recBefore.success && recBefore.data.goodsReceivedNotInvoiced.balanced).toBe(true)
+
+    const id = await a.draftNote(ret.returnLineId, bill.billLineId, "4", "400")
+    expect((await notes.post(a.owner.id, a.org.id, id)).success).toBe(true)
+    const billAfter = await vendorBillService.get(a.owner.id, a.org.id, bill.billId)
+    expect(billAfter.success && billAfter.data).toMatchObject({ paidAmount: "0", creditedAmount: "400", outstandingAmount: "600" })
+    const rec = await vendorBillService.apReconciliation(a.owner.id, a.org.id)
+    expect(rec.success && rec.data.accountsPayable.balanced).toBe(true)
+    expect(rec.success && rec.data.goodsReceivedNotInvoiced.balanced).toBe(true)
+    const pendingAfter = await notes.pending(a.owner.id, a.org.id, {})
+    expect(pendingAfter.success && pendingAfter.data).toMatchObject({ items: [], totalPendingCostAmount: "0" })
+  })
+
   it.skipIf(!realTx)("rolls the whole post back when the journal fails", async () => {
     const a = await arrange("fifo")
     const bill = await a.billAll()

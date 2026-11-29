@@ -16,6 +16,8 @@ export interface VendorBillDetailRow extends VendorBill {
   partyName?: string | null
   /** Applied by posted vendor payments, minor units. */
   paidAmount?: number
+  /** Applied by posted supplier credit notes, minor units. */
+  creditedAmount?: number
 }
 export interface VendorBillLineDetailRow extends VendorBillLine {
   purchaseReceiptNumber?: string | null
@@ -55,12 +57,14 @@ export interface ApReportBillRow {
   dueDate: string
   total: string
   paid: string
+  /** Applied by posted supplier credit notes. */
+  credited: string
 }
 
 export interface StatementSource {
   partyName: string | null
   currency: string | null
-  rows: { kind: "BILL" | "PAYMENT"; date: string; number: string; reference: string | null; amount: string }[]
+  rows: { kind: "BILL" | "PAYMENT" | "CREDIT_NOTE"; date: string; number: string; reference: string | null; amount: string }[]
 }
 
 export interface VendorBillRepository {
@@ -105,6 +109,8 @@ export interface VendorBillRepository {
   ledgerCreditBalance(orgId: string, systemKey: string): Promise<string>
   /** Posted receipt value less the received value cleared by posted bills. */
   openReceiptValue(orgId: string): Promise<string>
+  /** Total of POSTED credit notes not applied to any bill: supplier credit that the bill subledger does not show. */
+  unappliedCreditTotal(orgId: string): Promise<string>
   /** Unbilled accepted lines of one receipt, for create-from-receipt. */
   loadReceiptForBilling(orgId: string, receiptId: string, tx?: Tx): Promise<BillableReceiptLine[]>
 }
