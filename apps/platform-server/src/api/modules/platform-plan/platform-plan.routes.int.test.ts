@@ -248,6 +248,16 @@ describe("plan configurator (A2-02)", () => {
       expect(rows.length, action).toBeGreaterThan(0)
     }
 
+    // Public plans show on the pricing preview; this test plan is hidden.
+    const preview = await get<{ plans: { code: string }[]; rows: unknown[] }>(
+      "/platform-plans/pricing-preview",
+      cookie
+    )
+    expect(preview.status, JSON.stringify(preview.body)).toBe(200)
+    expect(preview.body.data!.plans.map((p) => p.code)).not.toContain(
+      plan!.code
+    )
+
     const unknown = await get(
       "/platform-plans/33333333-3333-4333-8333-333333333333",
       cookie

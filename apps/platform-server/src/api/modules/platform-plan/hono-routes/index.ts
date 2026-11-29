@@ -10,6 +10,7 @@ import {
   PlatformPlanErrorCode as Code,
   PlatformPlanImpactSchema,
   PlatformPlanListItemSchema,
+  PlatformPricingPreviewSchema,
   PlatformPlanValidationSchema,
   PlatformPublishPlanSchema,
   PlatformPublishedVersionSchema,
@@ -37,6 +38,7 @@ import {
   listCatalog,
   listPlans,
   planImpact,
+  pricingPreview,
   publishPlan,
   rollbackPlan,
   updateDraft,
@@ -104,6 +106,23 @@ export const createPlatformPlanRoutes = ({
   router.use(honoPath(list.path), requireAuth)
   router.openapi(list, async (c) =>
     handleResult({ c, result: ok({ data: await listPlans(db) }), ...opts })
+  )
+
+  const preview = createRoute({
+    method: "get",
+    path: "/platform-plans/pricing-preview",
+    operationId: "platformPricingPreview",
+    tags: ["platform-plan"],
+    summary: "The public pricing table as customers would see it",
+    middleware: need("read:platform-plan"),
+    responses: {
+      ...base,
+      200: jsonOk("Pricing preview", PlatformPricingPreviewSchema),
+    },
+  })
+  router.use(honoPath(preview.path), requireAuth)
+  router.openapi(preview, async (c) =>
+    handleResult({ c, result: ok({ data: await pricingPreview(db) }), ...opts })
   )
 
   const get = createRoute({

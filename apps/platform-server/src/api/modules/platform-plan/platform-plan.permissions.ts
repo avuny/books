@@ -4,6 +4,7 @@ import type { PlatformRouteAccess } from "../platform-auth/platform-auth.permiss
 export const PLATFORM_PLAN_ROUTE_ACCESS: Record<string, PlatformRouteAccess> = {
   "GET /platform-catalog": "read:platform-catalog",
   "GET /platform-plans": "read:platform-plan",
+  "GET /platform-plans/pricing-preview": "read:platform-plan",
   "GET /platform-plans/{planId}": "read:platform-plan",
   "PATCH /platform-plans/{planId}/draft": "update:platform-plan",
   "GET /platform-plans/{planId}/draft/impact": "read:platform-plan",
