@@ -16,10 +16,10 @@ import {
   type PlatformRejectPayment,
 } from "@avuny/contracts/platform-admin"
 import {
+  activatePaidInvoice,
   confirmPayment,
   InvoiceError,
   rejectPayment,
-  transitionSubscription,
 } from "@avuny/entitlements"
 import { fail, ok, type Result } from "@avuny/utils"
 import { writePlatformAudit } from "../platform-auth/platform-auth.audit.js"
@@ -96,29 +96,7 @@ export async function confirmPlatformPayment(
     await db.transaction(async (tx) => {
       const s = await confirmPayment(tx, id, { reviewedBy: admin.id })
       if (!s.changed) return
-      if (s.invoicePaid) {
-        const [inv] = await tx
-          .select()
-          .from(invoices)
-          .where(eq(invoices.id, s.invoiceId))
-        if (inv?.subscriptionId) {
-          const now = new Date()
-          const start = inv.periodStart ?? now
-          const end =
-            inv.periodEnd ?? new Date(start.getTime() + 30 * 86_400_000)
-          await transitionSubscription(
-            tx,
-            inv.subscriptionId,
-            {
-              type: "payment_succeeded",
-              at: now,
-              periodStart: start,
-              periodEnd: end,
-            },
-            { cause: "manual_transfer_confirmed" }
-          )
-        }
-      }
+      if (s.invoicePaid) await activatePaidInvoice(tx, s.invoiceId)
       await writePlatformAudit(tx, {
         adminId: admin.id,
         action: PLATFORM_AUDIT_ACTIONS.PAYMENT_CONFIRMED,
