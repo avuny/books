@@ -3,6 +3,7 @@ import {
   dataExchangeTranslationsEn,
   type DataExchangeEntityDto,
   type AppendImportRowsBody,
+  MappingDefinitionSchema,
   type SaveImportMappingBody,
   suggestMapping,
   validateMapping,
@@ -59,7 +60,23 @@ export function createDataExchangeService(deps: DataExchangeServiceDeps) {
       const byKey = new Map(held.map((h) => [h.key, h]))
       const items: DataExchangeEntityDto[] = deps.entities.flatMap((e) => {
         const h = byKey.get(e.key)
-        return h ? [{ key: e.key, label: e.label, canImport: h.canImport, canExport: h.canExport }] : []
+        return h
+          ? [
+              {
+                key: e.key,
+                label: e.label,
+                canImport: h.canImport,
+                canExport: h.canExport,
+                fields: (deps.targets?.(e.key) ?? []).map((t) => ({
+                  key: t.key,
+                  label: t.label,
+                  required: t.required,
+                  importable: t.importable,
+                  type: t.type,
+                })),
+              },
+            ]
+          : []
       })
       return ok({ data: { items } })
     },
@@ -160,7 +177,10 @@ export function createDataExchangeService(deps: DataExchangeServiceDeps) {
      * the issues come back so the wizard can show them. A READY job goes back to MAPPED, so the
      * validation done earlier is stale (R2).
      */
-    async saveMapping(actorId: string, orgId: string, jobId: string, body: SaveImportMappingBody) {
+    async saveMapping(actorId: string, orgId: string, jobId: string, raw: SaveImportMappingBody) {
+      const parsed = MappingDefinitionSchema.safeParse(raw)
+      if (!parsed.success) return failWith(Err.IMPORT_MAPPING_INVALID)
+      const body = parsed.data
       const found = await loadVisible(actorId, orgId, jobId)
       if (!found.ok) return failWith(found.code)
       const job = found.job

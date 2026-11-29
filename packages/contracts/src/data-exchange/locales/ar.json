@@ -10,6 +10,7 @@
     "IMPORT_FILE_EMPTY": "الملف لا يحتوي على صفوف",
     "IMPORT_FILE_UNREADABLE": "تعذّرت قراءة الملف",
     "IMPORT_ENTITY_UNSUPPORTED": "لا يمكن استيراد هذا النوع من البيانات بعد",
+    "IMPORT_MAPPING_INVALID": "الربط غير صالح",
     "IMPORT_PERMISSION_REVOKED": "تغيّرت صلاحياتك لذلك تم إيقاف الاستيراد مؤقتاً",
     "EXPORT_TOO_LARGE": "حجم التصدير أكبر من الحد المسموح",
     "EXPORT_RELATION_LIMIT": "عدد السجلات المرتبطة كبير جداً لهذا التصدير",
@@ -22,7 +23,8 @@
     "steps": {
       "upload": "الملف",
       "format": "التنسيق",
-      "preview": "المعاينة"
+      "preview": "المعاينة",
+      "mapping": "الربط"
     },
     "stepLabel": "الخطوة {current} من {total}",
     "entity": "ما الذي تريد استيراده؟",
@@ -78,6 +80,38 @@
       "UNSUPPORTED_ENCODING": "هذا الترميز غير مدعوم",
       "UNSUPPORTED_TYPE": "اختر ملف .csv أو .tsv أو .txt أو .xlsx"
     },
-    "genericError": "حدث خطأ. حاول مرة أخرى."
+    "genericError": "حدث خطأ. حاول مرة أخرى.",
+    "mapping": {
+      "title": "ربط الأعمدة",
+      "step": "الربط",
+      "source": "العمود في ملفك",
+      "skip": "تخطي",
+      "required": "مطلوب",
+      "confidence": "تطابق {value}%",
+      "confirm": "أؤكد هذا التطابق",
+      "samples": "أمثلة",
+      "dateFormat": "صيغة التاريخ",
+      "chooseFormat": "اختر صيغة",
+      "dateAmbiguous": "يمكن قراءة هذه التواريخ بطريقتين. اختر الصحيحة.",
+      "decimal": "فاصل الكسور",
+      "thousands": "فاصل الآلاف",
+      "thousandsNone": "بدون",
+      "thousandsSpace": "مسافة",
+      "save": "حفظ الربط",
+      "saving": "جارٍ الحفظ",
+      "saved": "تم حفظ الربط (النسخة {version}).",
+      "noFields": "نوع البيانات هذا ليس له حقول للربط بعد.",
+      "issues": {
+        "IMPORT_MAP_TARGET_UNKNOWN": "حقل غير معروف",
+        "IMPORT_MAP_TARGET_PROTECTED": "لا يمكن استيراد هذا الحقل",
+        "IMPORT_MAP_DUPLICATE_TARGET": "الحقل مربوط مرتين",
+        "IMPORT_MAP_REQUIRED_MISSING": "حقل مطلوب غير مربوط",
+        "IMPORT_MAP_UNCONFIRMED": "أكد هذا التطابق",
+        "IMPORT_MAP_REF_ON_NON_REF": "خطوة مرجعية على حقل عادي",
+        "IMPORT_MAP_UPDATE_FIELD": "لا يمكن تحديث هذا الحقل",
+        "IMPORT_MAP_VALUE_MAP_MISSING": "جدول القيم مفقود",
+        "IMPORT_MAP_COLUMN_UNKNOWN": "العمود غير موجود في الملف"
+      }
+    }
   }
 }

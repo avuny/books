@@ -16,6 +16,7 @@ import type { RouteDeps } from "./module-routes.types.js"
 const rawErrorMap = {
   DATA_EXCHANGE_FORBIDDEN: errors.DATA_EXCHANGE_FORBIDDEN,
   DATA_EXCHANGE_JOB_NOT_FOUND: errors.DATA_EXCHANGE_JOB_NOT_FOUND,
+  IMPORT_MAPPING_INVALID: errors.IMPORT_MAPPING_INVALID,
   IMPORT_INVALID_STATE: errors.IMPORT_INVALID_STATE,
 } as const
 
@@ -40,6 +41,7 @@ export const saveImportMappingRoute = ({ service, requireAuth }: RouteDeps) => {
       403: jsonError("Forbidden", [Code.DATA_EXCHANGE_FORBIDDEN]),
       404: jsonError("Not found", [Code.DATA_EXCHANGE_JOB_NOT_FOUND]),
       409: jsonError("Invalid state", [Code.IMPORT_INVALID_STATE]),
+      422: jsonError("Mapping not valid", [Code.IMPORT_MAPPING_INVALID]),
       ...globalErrorResponses,
     },
   })

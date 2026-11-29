@@ -87,6 +87,16 @@ export const DataExchangeEntityDtoSchema = z.object({
   label: z.object({ en: z.string(), ar: z.string() }),
   canImport: z.boolean(),
   canExport: z.boolean(),
+  /** Destination fields for the mapping step. Empty until the entity has a descriptor. */
+  fields: z.array(
+    z.object({
+      key: z.string(),
+      label: z.object({ en: z.string(), ar: z.string() }),
+      required: z.boolean(),
+      importable: z.boolean(),
+      type: z.enum(["text", "integer", "decimal", "date", "boolean", "enum", "ref"]),
+    })
+  ),
 })
 export type DataExchangeEntityDto = z.infer<typeof DataExchangeEntityDtoSchema>
 
@@ -194,7 +204,11 @@ export type ImportAnalysis = z.infer<typeof ImportAnalysisSchema>
 // Phase 3: mapping
 // ---------------------------------------------------------------------------
 
-export const SaveImportMappingBodySchema = MappingDefinitionSchema
+/**
+ * The wire body is a plain JSON object: the mapping schema is recursive (conditions, nested sources) and
+ * the OpenAPI generator cannot describe that. The server parses it with MappingDefinitionSchema.
+ */
+export const SaveImportMappingBodySchema = z.record(z.string(), z.unknown())
 export type SaveImportMappingBody = z.infer<typeof SaveImportMappingBodySchema>
 
 export const SuggestImportMappingBodySchema = z.object({
