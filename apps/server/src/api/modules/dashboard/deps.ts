@@ -8,6 +8,7 @@ import {
 import { createDashboardHandlers } from "./dashboard.handlers.js"
 import { createDashboardAccounting } from "./dashboard.accounting.js"
 import { createDashboardDocuments } from "./dashboard.documents.js"
+import { createDashboardActivity } from "./dashboard.activity.js"
 import { getAccountingService } from "../accounting/index.js"
 
 let instance: DashboardService | undefined
@@ -19,6 +20,7 @@ export function getDashboardService(): DashboardService {
     handlers: createDashboardHandlers({
       accounting: createDashboardAccounting(getAccountingService()),
       documents: createDashboardDocuments(db),
+      activity: createDashboardActivity(db),
     }),
   })
   return instance
