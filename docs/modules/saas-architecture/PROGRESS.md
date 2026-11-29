@@ -154,7 +154,7 @@ Every task: "done when" is checkable. Every phase ends with a gate. Run `pnpm ty
 - [x] **S5-01** Subscription state machine, access states (SPEC 3.2), grace and restricted behavior. Done when: AC7 passes with a fake provider.
 - [~] **S5-02** Trials and trial eligibility (R21, Q11), downgrade preview and period-end downgrade (R17).
 - [~] **S5-03** Admin back office: assign plan, grant override with reason and expiry (Q8), audit.
-- [~] **S5-04** Scheduled jobs on Workers cron triggers: trial ending, grace expiry, entitlement drift check.
+- [x] **S5-04** Scheduled jobs on Workers cron triggers: trial ending, grace expiry, entitlement drift check.
 - **Gate S5**: plans can be assigned by hand and the full lifecycle runs with a fake provider. Requires S0-04.
 
 ### Phase S6: Payments
@@ -220,7 +220,7 @@ Spec: `PLATFORM-ADMIN-SPEC.md`. A1 needs Q15, Q16, Q18, Q23. Docs only so far.
 - **Gate A5**: a failed payment and a refund are handled entirely from the panel in staging.
 
 #### Phase A6: Jobs and reminders (dispatcher can start after A1)
-- [ ] **A6-01** Tick dispatcher, `scheduled_jobs`, runs, locks, parameter validation (PAC9).
+- [x] **A6-01** Tick dispatcher, `scheduled_jobs`, runs, locks, parameter validation (PAC9).
 - [ ] **A6-02** Built-in jobs from PLATFORM-ADMIN-SPEC 7.2 (those whose dependencies exist), each idempotent.
 - [ ] **A6-03** Templates with variables, preview, test send, locale choice, notification log (PAC10).
 - [ ] **A6-04** Jobs screens: list, enable, schedule, parameters, run now, history, failures on the dashboard.

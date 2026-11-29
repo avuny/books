@@ -344,6 +344,13 @@
       "when": 1795943851014,
       "tag": "0048_subscription_lifecycle",
       "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1795957419218,
+      "tag": "0049_scheduled_jobs",
+      "breakpoints": true
     }
   ]
 }
