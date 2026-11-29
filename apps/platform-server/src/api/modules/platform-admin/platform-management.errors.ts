@@ -275,6 +275,10 @@ export const platformPaymentErrorsHttpMap = {
     statusCode: 409,
     responseMessage: "The invoice is no longer open",
   },
+  [PlatformPaymentErrorCode.BANK_DETAILS_INVALID]: {
+    statusCode: 422,
+    responseMessage: "Bank details are not valid",
+  },
   [PlatformPaymentErrorCode.PAYMENT_CURRENCY_MISMATCH]: {
     statusCode: 422,
     responseMessage: "Payment currency does not match the invoice",
