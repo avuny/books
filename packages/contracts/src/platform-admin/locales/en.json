@@ -3,7 +3,8 @@
     "appName": "Avuny admin",
     "nav": {
       "admins": "Admins",
-      "roles": "Roles"
+      "roles": "Roles",
+      "plans": "Plans"
     },
     "signOut": "Sign out",
     "signingOut": "Signing out…",
@@ -263,5 +264,59 @@
       }
     },
     "editLabel": "Edit"
+  },
+  "plans": {
+    "title": "Plans",
+    "empty": "No plans yet.",
+    "columns": {
+      "code": "Code",
+      "name": "Name",
+      "tier": "Tier",
+      "published": "Published",
+      "draft": "Draft"
+    },
+    "draftBadge": "Draft open",
+    "noneBadge": "None",
+    "openLabel": "Open",
+    "backLabel": "Back to plans",
+    "editor": {
+      "published": "Published version {{version}}",
+      "unpublished": "Not published yet",
+      "draftOpen": "Editing draft. Changes are not live until you publish.",
+      "noDraft": "Showing the published version. Change a value to start a draft.",
+      "sections": {
+        "modules": "Modules",
+        "features": "Features",
+        "limits": "Limits"
+      },
+      "limitHelp": "Number. -1 means unlimited. Empty means not set.",
+      "enumNone": "Not set",
+      "retired": "Retired",
+      "saveDraft": "Save draft",
+      "savingDraft": "Saving…",
+      "saved": "Draft saved.",
+      "validate": "Check draft",
+      "validOk": "The draft can be published.",
+      "issuesTitle": "Fix before publishing",
+      "reasonLabel": "Reason for this change",
+      "reasonPlaceholder": "Shown in the history and the audit log",
+      "publish": "Publish",
+      "publishing": "Publishing…",
+      "published_ok": "Published as version {{version}}.",
+      "unsaved": "You have unsaved changes."
+    },
+    "history": {
+      "title": "History",
+      "version": "Version",
+      "status": "Status",
+      "reason": "Reason",
+      "when": "Published",
+      "rollback": "Roll back to this",
+      "rollingBack": "Rolling back…",
+      "rollbackHint": "Publishes this version again as a new version. Open drafts block it.",
+      "status_published": "Published",
+      "status_draft": "Draft",
+      "status_superseded": "Superseded"
+    }
   }
 }

@@ -1,0 +1,318 @@
+import { useMemo, useState } from "react"
+import { useQueryClient } from "@tanstack/react-query"
+import { useTranslation } from "react-i18next"
+import { ArrowLeft } from "lucide-react"
+import { parseApiError } from "@workspace/ui/lib/api-error"
+
+import { Alert, AlertDescription } from "@workspace/ui/components/alert"
+import { Badge } from "@workspace/ui/components/badge"
+import { Button } from "@workspace/ui/components/button"
+import { Label } from "@workspace/ui/components/label"
+import { Spinner } from "@workspace/ui/components/spinner"
+import { Textarea } from "@workspace/ui/components/textarea"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@workspace/ui/components/table"
+
+import {
+  getPlatformGetPlanQueryKey,
+  getPlatformListPlansQueryKey,
+  usePlatformGetCatalog,
+  usePlatformGetPlan,
+  usePlatformPublishPlan,
+  usePlatformRollbackPlan,
+  usePlatformUpdatePlanDraft,
+  usePlatformValidatePlanDraft,
+} from "@/api"
+
+import { useCurrentAdmin } from "../platform-auth-module"
+
+import {
+  diffEntries,
+  hasChanges,
+  toEntryMap,
+  type EntryMap,
+} from "./plan-draft"
+import { PlanMatrix } from "./plan-matrix"
+
+type PlanEditorProps = { planId: string; onBack: () => void }
+
+const DATE_FORMAT = new Intl.DateTimeFormat("en", { dateStyle: "medium" })
+
+// Composition only: strings and API calls wired into the pure matrix.
+export function PlanEditor({ planId, onBack }: PlanEditorProps) {
+  const { t } = useTranslation("platform-admin")
+  const queryClient = useQueryClient()
+  const { hasPermission } = useCurrentAdmin()
+  const canEdit = hasPermission("update:platform-plan")
+  const canPublish = hasPermission("publish:platform-plan")
+
+  const planQuery = usePlatformGetPlan(planId)
+  const catalogQuery = usePlatformGetCatalog()
+  const saveDraft = usePlatformUpdatePlanDraft()
+  const validate = usePlatformValidatePlanDraft()
+  const publish = usePlatformPublishPlan()
+  const rollback = usePlatformRollbackPlan()
+
+  const plan = planQuery.data?.data
+  const catalog = catalogQuery.data?.data
+
+  // What the server holds now: the draft when one is open, else the published version.
+  const saved: EntryMap = useMemo(
+    () => toEntryMap((plan?.draft ?? plan?.published) as never),
+    [plan]
+  )
+  const [edited, setEdited] = useState<EntryMap | null>(null)
+  const current = edited ?? saved
+  const change = diffEntries(saved, current)
+  const dirty = edited !== null && hasChanges(change)
+
+  const [reason, setReason] = useState("")
+  const [message, setMessage] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [issues, setIssues] = useState<string[]>([])
+
+  const refresh = async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({
+        queryKey: getPlatformGetPlanQueryKey(planId),
+      }),
+      queryClient.invalidateQueries({
+        queryKey: getPlatformListPlansQueryKey(),
+      }),
+    ])
+    setEdited(null)
+  }
+
+  const run = async (action: () => Promise<string | null>) => {
+    setError(null)
+    setMessage(null)
+    try {
+      setMessage(await action())
+    } catch (e) {
+      setError(parseApiError(e).message || t("auth.signIn.genericError"))
+    }
+  }
+
+  const onSave = () =>
+    run(async () => {
+      await saveDraft.mutateAsync({ planId, data: change })
+      await refresh()
+      setIssues([])
+      return t("plans.editor.saved")
+    })
+
+  const onValidate = () =>
+    run(async () => {
+      if (dirty) await saveDraft.mutateAsync({ planId, data: change })
+      const res = await validate.mutateAsync({ planId })
+      await refresh()
+      setIssues(res.data.issues.map((i) => i.message))
+      return res.data.issues.length === 0 ? t("plans.editor.validOk") : null
+    })
+
+  const onPublish = () =>
+    run(async () => {
+      if (dirty) await saveDraft.mutateAsync({ planId, data: change })
+      const res = await publish.mutateAsync({
+        planId,
+        data: reason.trim() ? { reason: reason.trim() } : {},
+      })
+      setReason("")
+      setIssues([])
+      await refresh()
+      return t("plans.editor.published_ok", { version: res.data.version })
+    })
+
+  const onRollback = (version: number) =>
+    run(async () => {
+      const res = await rollback.mutateAsync({
+        planId,
+        data: reason.trim() ? { version, reason: reason.trim() } : { version },
+      })
+      setReason("")
+      await refresh()
+      return t("plans.editor.published_ok", { version: res.data.version })
+    })
+
+  if (planQuery.isPending || catalogQuery.isPending || !plan || !catalog) {
+    return (
+      <div className="flex items-center gap-2 text-sm text-muted-foreground">
+        <Spinner className="size-4" />
+        {t("shell.loading")}
+      </div>
+    )
+  }
+
+  const busy =
+    saveDraft.isPending ||
+    validate.isPending ||
+    publish.isPending ||
+    rollback.isPending
+  const canPublishNow = canPublish && (plan.hasDraft || dirty)
+
+  return (
+    <div className="space-y-6">
+      <div className="space-y-2">
+        <Button variant="ghost" size="sm" onClick={onBack}>
+          <ArrowLeft className="size-4" />
+          {t("plans.backLabel")}
+        </Button>
+        <div className="flex items-center gap-3">
+          <h1 className="text-lg font-semibold text-foreground">{plan.name}</h1>
+          <Badge variant="outline" className="font-mono">
+            {plan.code}
+          </Badge>
+          <span className="text-sm text-muted-foreground">
+            {plan.publishedVersion === null
+              ? t("plans.editor.unpublished")
+              : t("plans.editor.published", { version: plan.publishedVersion })}
+          </span>
+        </div>
+        <p className="text-sm text-muted-foreground">
+          {plan.hasDraft
+            ? t("plans.editor.draftOpen")
+            : t("plans.editor.noDraft")}
+        </p>
+        {dirty && (
+          <p className="text-sm text-foreground">{t("plans.editor.unsaved")}</p>
+        )}
+      </div>
+
+      {error && (
+        <Alert variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
+      {message && (
+        <Alert>
+          <AlertDescription>{message}</AlertDescription>
+        </Alert>
+      )}
+      {issues.length > 0 && (
+        <Alert variant="destructive">
+          <AlertDescription>
+            <p className="font-medium">{t("plans.editor.issuesTitle")}</p>
+            <ul className="list-disc pl-5">
+              {issues.map((issue) => (
+                <li key={issue}>{issue}</li>
+              ))}
+            </ul>
+          </AlertDescription>
+        </Alert>
+      )}
+
+      <PlanMatrix
+        catalog={catalog}
+        value={current}
+        onChange={setEdited}
+        disabled={!canEdit || busy}
+        copy={{
+          modules: t("plans.editor.sections.modules"),
+          features: t("plans.editor.sections.features"),
+          limits: t("plans.editor.sections.limits"),
+          limitHelp: t("plans.editor.limitHelp"),
+          enumNone: t("plans.editor.enumNone"),
+          retired: t("plans.editor.retired"),
+        }}
+      />
+
+      {canEdit && (
+        <div className="space-y-3">
+          <div className="space-y-1">
+            <Label htmlFor="plan-reason">{t("plans.editor.reasonLabel")}</Label>
+            <Textarea
+              id="plan-reason"
+              value={reason}
+              maxLength={500}
+              placeholder={t("plans.editor.reasonPlaceholder")}
+              onChange={(e) => setReason(e.target.value)}
+            />
+          </div>
+          <div className="flex gap-2">
+            <Button
+              variant="outline"
+              onClick={onSave}
+              disabled={busy || !dirty}
+            >
+              {saveDraft.isPending
+                ? t("plans.editor.savingDraft")
+                : t("plans.editor.saveDraft")}
+            </Button>
+            <Button
+              variant="outline"
+              onClick={onValidate}
+              disabled={busy || !(plan.hasDraft || dirty)}
+            >
+              {t("plans.editor.validate")}
+            </Button>
+            {canPublish && (
+              <Button onClick={onPublish} disabled={busy || !canPublishNow}>
+                {publish.isPending
+                  ? t("plans.editor.publishing")
+                  : t("plans.editor.publish")}
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
+
+      <div className="space-y-2">
+        <h2 className="text-sm font-medium text-foreground">
+          {t("plans.history.title")}
+        </h2>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>{t("plans.history.version")}</TableHead>
+              <TableHead>{t("plans.history.status")}</TableHead>
+              <TableHead>{t("plans.history.reason")}</TableHead>
+              <TableHead>{t("plans.history.when")}</TableHead>
+              <TableHead />
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {plan.versions.map((v) => (
+              <TableRow key={v.version}>
+                <TableCell>v{v.version}</TableCell>
+                <TableCell>
+                  {t(
+                    `plans.history.status_${v.status as "published" | "draft" | "superseded"}`
+                  )}
+                </TableCell>
+                <TableCell className="text-muted-foreground">
+                  {v.reason}
+                </TableCell>
+                <TableCell className="text-muted-foreground">
+                  {v.publishedAt
+                    ? DATE_FORMAT.format(new Date(v.publishedAt))
+                    : ""}
+                </TableCell>
+                <TableCell className="text-right">
+                  {canPublish && v.status === "superseded" && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      title={t("plans.history.rollbackHint")}
+                      disabled={busy || plan.hasDraft}
+                      onClick={() => onRollback(v.version)}
+                    >
+                      {rollback.isPending
+                        ? t("plans.history.rollingBack")
+                        : t("plans.history.rollback")}
+                    </Button>
+                  )}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+    </div>
+  )
+}
