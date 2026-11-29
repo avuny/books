@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest"
 import { eq } from "drizzle-orm"
-import { importRows } from "@avuny/db"
+import { importRows, paymentTerms } from "@avuny/db"
 import type { ImportJobDto, ImportJobListResponse, ListDataExchangeEntitiesResponse } from "@avuny/contracts"
 import { DataExchangeErrorCode } from "@avuny/contracts"
 import {
@@ -11,6 +11,7 @@ import {
   type TestApp,
 } from "../../test-support/index.js"
 import { createDataExchangeRepository } from "./data-exchange.repository.js"
+import { createExportReader } from "./export-read.js"
 
 describe("data-exchange foundation (integration)", () => {
   let t: TestApp
@@ -50,6 +51,27 @@ describe("data-exchange foundation (integration)", () => {
     expect(new Set([...ids, ...rest.map((r) => r.id)]).size).toBe(10)
     expect(await repo.claimRows(org.id, job.id, 10, 120)).toHaveLength(0)
     expect(await repo.remainingRows(org.id, job.id)).toBe(10)
+  })
+
+  it("export reader returns only the organization's own rows, by keyset (AC7)", async () => {
+    const a = await createUserWithOrganization(t.app)
+    const b = await createUserWithOrganization(t.app)
+    const mk = (orgId: string, code: string, isActive = true) =>
+      ({ orgId, code, name: `Export ${code}`, method: "NET_DAYS", days: 30, isActive }) as never
+    await db.insert(paymentTerms).values([mk(a.org.id, "EXA1"), mk(a.org.id, "EXA2"), mk(a.org.id, "EXA3", false), mk(b.org.id, "EXB1")])
+    const read = createExportReader(db)
+    const mine = await read("payment_term", a.org.id, { limit: 500, includeInactive: false })
+    const names = mine.map((r) => r.name)
+    expect(names).toEqual(expect.arrayContaining(["Export EXA1", "Export EXA2"]))
+    expect(names).not.toContain("Export EXB1")
+    expect(names).not.toContain("Export EXA3")
+    expect(mine.every((r) => r.orgId === a.org.id)).toBe(true)
+    const all = await read("payment_term", a.org.id, { limit: 500, includeInactive: true })
+    expect(all.map((r) => r.name)).toContain("Export EXA3")
+    const first = await read("payment_term", a.org.id, { limit: 1, includeInactive: true })
+    const next = await read("payment_term", a.org.id, { afterId: String(first[0]!.id), limit: 500, includeInactive: true })
+    expect(next.map((r) => r.id)).not.toContain(first[0]!.id)
+    expect(next.length).toBe(all.length - 1)
   })
 
   it("claims lowest row numbers first", async () => {

@@ -12,6 +12,7 @@
     "IMPORT_ENTITY_UNSUPPORTED": "This type of data cannot be imported yet",
     "IMPORT_MAPPING_INVALID": "The mapping is not valid",
     "IMPORT_PERMISSION_REVOKED": "Your permission changed, so the import was paused",
+    "EXPORT_ENTITY_UNSUPPORTED": "This type of data cannot be exported yet",
     "EXPORT_TOO_LARGE": "The export is over the size limit",
     "EXPORT_RELATION_LIMIT": "Too many related records for this export",
     "EXPORT_EXPIRED": "The export file has expired",

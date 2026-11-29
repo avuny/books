@@ -1,3 +1,4 @@
+import type { ExportReader } from "./export-read.js"
 import type {
   ActivityLogAction,
   TargetField,
@@ -127,6 +128,8 @@ export interface DataExchangeServiceDeps {
   existingKeys?: (entity: string, orgId: string) => Promise<ReadonlySet<string>>
   /** Per entity: how a validated row is written. Only entities with a writer can be started. */
   writers?: Readonly<Record<string, EntityWriter>>
+  /** Per entity: one keyset page of rows for export. Entities without a reader cannot be exported. */
+  exportRows?: ExportReader
   now?: () => Date
 }
 

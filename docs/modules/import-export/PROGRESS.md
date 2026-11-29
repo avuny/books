@@ -14,7 +14,7 @@ Tick a task only when its "done when" is true and evidence is in the Verificatio
 Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` not applicable (say why)
 
 ## Next action
-> **Phase 5** (#138): generic CSV/JSON export per the IMPLEMENTATION-PLAN. Phase 4 (#137) is complete: parts 1 and 2 merged (#209, #227), part 3 (updates, history pages, retention) is in its PR.
+> **Phase 5** (#138), part 1 in PR: CSV/JSON serializers, sync export endpoint (up to 2,000 rows, 5 descriptor entities). Next: export job path with `export_files` chunks and download endpoint, XLSX output, then the export wizard and history pages. Phase 4 (#137) is merged (#209, #227, #232).
 
 ## Status board
 | Phase | Title | Gate | Status |
@@ -23,7 +23,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` 
 | 1 | Foundation | AC27, tenant tests | [x] merged in #169 |
 | 2 | Parse, upload, staging | file limits, fuzz | [~] PR open |
 | 3 | Mapping and transforms | AC10, AC13 | [ ] |
-| 4 | Validation, execution, simple entities | AC1-4, 17, 18, 23, 26-28 | [ ] |
+| 4 | Validation, execution, simple entities | AC1-4, 17, 18, 23, 26-28 | [x] |
 | 5 | Generic export CSV and JSON | AC7, 8, 24 | [ ] |
 | 6 | References, templates, external ids | AC3, 5, 11 | [ ] |
 | 7 | Items, parties, opening data | AC6, 9, 12, 16 | [ ] |
@@ -133,3 +133,14 @@ Deviations:
 - Item category `parentId` and account `parentId` accept ids only until phase 6.
 - Duplicate keys compare in lower case; unit symbols are case sensitive in the database, so `mL` and `ML` count as one key in the file check.
 - The importer checks keys with read-only queries in `existing-keys.ts`; every write goes through the module service.
+
+## Phase 5: generic export (#138)
+
+| Task | Status | Notes |
+|---|---|---|
+| Serializers: CSV (delimiter, BOM, line ending, quote all), JSON, NDJSON, formula neutralization, formatting options | [x] | `export-format.ts`, part 1 |
+| Sync export endpoint `POST /data-exchange/exports/sync` (up to 2,000 rows, keyset pages, `export:<entity>` permission, field check) | [x] | part 1; the file is returned inside the JSON response like the rejected rows report |
+| Org isolation of the reader (AC7) | [x] | int test on `createExportReader` |
+| Export job path with `export_files` chunks, checksum, download endpoint (AC24, AC29 at 5,000 rows) | [ ] | part 2 |
+| XLSX output | [ ] | part 2 |
+| Export wizard, history, "export selected" on the unit list | [ ] | part 3 |
