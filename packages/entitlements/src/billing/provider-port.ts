@@ -8,8 +8,9 @@
 /** Normalized event every adapter produces. Times are when the gateway says it happened. */
 export type ProviderEvent =
   | (ProviderEventBase<"payment_succeeded"> & {
-      periodStart: Date
-      periodEnd: Date
+      /** Recurring gateways give the paid period; one-off checkouts leave it to the invoice. */
+      periodStart?: Date
+      periodEnd?: Date
       amountMinor?: number
       currency?: string
     })
@@ -24,8 +25,13 @@ interface ProviderEventBase<T extends string> {
   type: T
   /** Unique per provider. The ledger is unique on `(provider, eventId)`. */
   eventId: string
-  /** The gateway's id for the subscription this event is about. */
-  providerSubscriptionRef: string
+  /** The gateway's id for the subscription this event is about (recurring gateways). */
+  providerSubscriptionRef?: string
+  /**
+   * The gateway's id for the one-off payment or checkout session this event is about. It equals the
+   * `providerSessionRef` the adapter returned from `createCheckout`, so the event finds its payment.
+   */
+  providerPaymentRef?: string
   occurredAt: Date
 }
 
@@ -37,6 +43,10 @@ export interface CheckoutRequest {
   currency: string
   successUrl: string
   cancelUrl: string
+  /** Our invoice this checkout pays, and what it costs now (the gateway charges this amount). */
+  invoiceId?: string
+  amountMinor?: number
+  description?: string
 }
 
 export interface CheckoutSession {
