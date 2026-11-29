@@ -13,8 +13,11 @@ Runs in CI (integration and e2e need the test database, see `docs/TESTING.md`).
 |---|---|
 | Owner, managed with no roles, managed with single read, portal, non member against `/layout` and each widget | AC1, AC2, AC6 |
 | Explicit deny beats allow from another role | AC3 |
-| Statement scoped to one record id does not satisfy a collection widget | AC5 |
-| Module not entitled: omitted from layout, 403 on direct call | AC7 |
+| Evaluator unit test: a record scoped allow does not satisfy a collection check; a record scoped deny does not block it (documents the known gap) | AC5 |
+| Every widget response has `scope: organization` | AC13 |
+| Second currency invoice excluded from receivables card, counted in the note | AC14 |
+| Composite widgets omitted or relabeled when one input permission is missing | AC15 |
+| Module state not `enabled`: omitted from layout, 403 on direct widget call; the module's own API still answers (documented) | AC7 |
 | Two organizations with different data: user A never sees B totals | AC8 |
 | Each money widget equals its source report for the same range | AC4 |
 | Posted, draft and reversed invoices and bills | AC11 |

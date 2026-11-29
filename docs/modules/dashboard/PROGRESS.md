@@ -26,11 +26,9 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
 ## Tasks
 | ID | Task | Done when | Status |
 |---|---|---|---|
-| P0-01 | Record sources for W1 to W14 | file and function per widget | [ ] |
-| P0-02 | Cash and inventory account mapping keys | keys recorded | [ ] |
-| P0-03 | AR and AP aging bucket shape | recorded | [ ] |
-| P0-04 | Entitlement error for a module that is off | recorded | [ ] |
-| P0-05 | Chart tokens, positive and negative | recorded or added | [ ] |
+| P0-01 | Source discovery and permission matrix | done, SPEC 5.6 (2026-11-29) | [x] |
+| P0-02 | Owner answers SPEC section 12 | answers in the decision log | [ ] |
+| P0-03 | Re-check 5.6 against `dev` before phase 1 | no drift, or SPEC updated | [ ] |
 
 ## Decision log
 | ID | Decision (default applied) | Status | Owner response |

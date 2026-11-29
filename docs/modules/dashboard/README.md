@@ -24,7 +24,7 @@ Also read before coding: `AGENTS.md`, `.agents/rules/*` (especially 20, 30, 50, 
 | AR and AP reports | aging, reconciliation, statements, `read:sales-invoice` and `read:vendor-bill` | `sales-invoice/hono-routes/ar-aging.route.ts`, `vendor-bill/hono-routes/ap-aging.route.ts` |
 | Charts | `recharts` 3.8.0 already in `@workspace/ui`; `--chart-1..5` tokens exist | `packages/ui/package.json`, `packages/ui/src/styles/globals.css` |
 | Themes and RTL | `next-themes`; `dir` set from language (en, ar) | `packages/ui`, `apps/web/src/providers/langauge-provider.tsx` |
-| Entitlements | product modules can be off per organization; their registry modules are then unavailable | `packages/contracts/src/modules/product-modules.ts` |
+| Entitlements | snapshot per organization with a state per product module; route enforcement (`requireModule`) is not built yet (SaaS phase S3), see SPEC 5.6 | `packages/contracts/src/modules/product-modules.ts` |
 | Dashboard endpoints, widgets, tables | do not exist | |
 
 ## Out of scope for v1
