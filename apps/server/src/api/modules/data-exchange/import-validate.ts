@@ -1,0 +1,60 @@
+import { applyMapping, type ImportMode, type ImportRowAction, type MappingDefinition, type RowIssue } from "@avuny/contracts"
+import type { EntityDescriptor } from "./descriptors/types.js"
+
+export interface ValidateRowArgs {
+  descriptor: EntityDescriptor
+  mapping: MappingDefinition
+  headers: readonly string[]
+  cells: readonly string[]
+  mode: ImportMode
+  /** Natural keys already used by earlier rows of this job. The caller adds the key of each valid row. */
+  seenKeys: ReadonlySet<string>
+  /** Natural keys that exist in the organization (loaded by the caller for the whole job). */
+  existingKeys: ReadonlySet<string>
+  currencyExponent?: number
+}
+
+export interface ValidatedRow {
+  input: Record<string, unknown>
+  action: ImportRowAction
+  issues: RowIssue[]
+  key: string
+}
+
+/**
+ * Pure per-row validation: mapping, descriptor schema, duplicate in file, duplicate in database.
+ * Layers 5 to 7 and 9 of import.md. Reference and business layers come with later phases.
+ */
+export function validateRow(a: ValidateRowArgs): ValidatedRow {
+  const mapped = applyMapping(a.mapping, a.headers, a.cells, { currencyExponent: a.currencyExponent ?? 2 })
+  const issues: RowIssue[] = [...mapped.issues]
+  const input: Record<string, unknown> = {}
+  for (const [k, v] of Object.entries(mapped.output)) if (v !== undefined) input[k] = v
+  const key = a.descriptor.keyOf(input)
+  const reject = (): ValidatedRow => ({ input, action: "REJECT", issues, key })
+
+  if (issues.some((i) => i.severity === "error")) return reject()
+
+  const checked = a.descriptor.validate(input)
+  if (!checked.ok) {
+    for (const i of checked.issues) {
+      issues.push({ field: i.field || null, code: "IMPORT_FIELD_INVALID", severity: "error", params: { message: i.message } })
+    }
+    return reject()
+  }
+
+  if (a.seenKeys.has(key)) {
+    issues.push({ field: null, code: "IMPORT_DUPLICATE_IN_FILE", severity: "error" })
+    return reject()
+  }
+  const exists = a.existingKeys.has(key)
+  if (exists && a.mode === "CREATE_ONLY") {
+    issues.push({ field: null, code: "IMPORT_DUPLICATE_EXISTING", severity: "error" })
+    return reject()
+  }
+  if (!exists && a.mode === "UPDATE_ONLY") {
+    issues.push({ field: null, code: "IMPORT_NOT_FOUND", severity: "error" })
+    return reject()
+  }
+  return { input, action: exists ? "UPDATE" : "CREATE", issues, key }
+}

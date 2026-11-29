@@ -14,10 +14,17 @@ import {
 } from "@avuny/contracts"
 import type { ImportJob } from "@avuny/db"
 import { fail, ok } from "@avuny/utils"
+import { getDescriptor } from "./descriptors/index.js"
+import { validateRow } from "./import-validate.js"
 import { analyzeRows } from "./import-analysis.js"
 import { toImportJobDto } from "./data-exchange.mapper.js"
 import { DATA_EXCHANGE_MODULES, exportKey, importKey, permissionResource } from "./data-exchange.permissions.js"
-import type { DataExchangeServiceDeps } from "./data-exchange.types.js"
+import { statusesAllowingTransitionTo } from "./import-job.state.js"
+import type { DataExchangeServiceDeps, RowExecution, WriteOutcome } from "./data-exchange.types.js"
+
+const VALIDATE_CHUNK = 200
+const ADVANCE_CHUNK = 25
+const LEASE_SECONDS = 60
 
 const failWith = (code: Err) => fail({ error: code, msg: dataExchangeTranslationsEn.errors[code] })
 
@@ -224,6 +231,136 @@ export function createDataExchangeService(deps: DataExchangeServiceDeps) {
           missingRequired: targets.filter((t) => t.required && t.importable && !mapped.has(t.key)).map((t) => t.key),
         },
       })
+    },
+
+    /**
+     * Validates one chunk of staged rows (mapping, schema, duplicates) and stores the result.
+     * The caller repeats with the returned cursor until it is null; then the job is READY.
+     */
+    async validateImport(actorId: string, orgId: string, jobId: string, cursor = 0) {
+      const found = await loadVisible(actorId, orgId, jobId)
+      if (!found.ok) return failWith(found.code)
+      let job = found.job
+      if (!(await can(actorId, importKey(job.entity), orgId))) return failWith(Err.DATA_EXCHANGE_FORBIDDEN)
+      const descriptor = getDescriptor(job.entity)
+      const parsed = MappingDefinitionSchema.safeParse(job.mapping)
+      if (!descriptor || !parsed.success) return failWith(Err.IMPORT_INVALID_STATE)
+      const headers = (job.parseSettings as { headers?: string[] }).headers ?? []
+
+      if (job.status !== "VALIDATING") {
+        const moved = await repo.transition(orgId, jobId, ["MAPPED", "READY"], "VALIDATING")
+        if (!moved.ok) return failWith(Err.IMPORT_INVALID_STATE)
+        job = moved.job
+        cursor = 0
+      }
+      const existing = (await deps.existingKeys?.(job.entity, orgId)) ?? new Set<string>()
+      const rows = await repo.listRowsAfter(orgId, jobId, cursor, VALIDATE_CHUNK)
+      const seen = new Set(rows.length > 0 ? await repo.listAcceptedKeysBefore(orgId, jobId, rows[0]!.rowNo) : [])
+      const results = rows.map((row) => {
+        const r = validateRow({
+          descriptor,
+          mapping: parsed.data,
+          headers,
+          cells: ((row.source as { cells?: string[] }).cells ?? []) as string[],
+          mode: job.mode,
+          seenKeys: seen,
+          existingKeys: existing,
+        })
+        if (r.action !== "REJECT") seen.add(r.key)
+        return { id: row.id, ...r }
+      })
+      await repo.saveValidation(orgId, jobId, results)
+      if (rows.length === VALIDATE_CHUNK) {
+        return ok({ data: { cursor: rows[rows.length - 1]!.rowNo as number | null, job: toImportJobDto(job, now()) } })
+      }
+      const counts = await repo.countByAction(orgId, jobId)
+      const invalid = counts.REJECT ?? 0
+      const total = Object.values(counts).reduce((a, b) => a + b, 0)
+      const done = await repo.transition(orgId, jobId, ["VALIDATING"], "READY", {
+        validRows: total - invalid,
+        invalidRows: invalid,
+        validatedMappingVersion: job.mappingVersion,
+      })
+      if (!done.ok) return failWith(Err.IMPORT_INVALID_STATE)
+      return ok({ data: { cursor: null, job: toImportJobDto(done.job, now()) } })
+    },
+
+    /** READY -> PROCESSING. The validation must be current (R2) and, with STOP_ON_ERROR, free of invalid rows. */
+    async startImport(actorId: string, orgId: string, jobId: string) {
+      const found = await loadVisible(actorId, orgId, jobId)
+      if (!found.ok) return failWith(found.code)
+      const job = found.job
+      if (!(await can(actorId, importKey(job.entity), orgId))) return failWith(Err.DATA_EXCHANGE_FORBIDDEN)
+      if (!deps.writers?.[job.entity]) return failWith(Err.IMPORT_ENTITY_UNSUPPORTED)
+      if (job.status !== "READY") return failWith(Err.IMPORT_INVALID_STATE)
+      if (job.validatedMappingVersion !== job.mappingVersion) return failWith(Err.IMPORT_VALIDATION_STALE)
+      if (job.errorPolicy === "STOP_ON_ERROR" && job.invalidRows > 0) return failWith(Err.IMPORT_VALIDATION_STALE)
+      const moved = await repo.transition(orgId, jobId, ["READY"], "PROCESSING", { startedAt: now(), lastAdvanceAt: now() })
+      if (!moved.ok) return failWith(moved.reason === "locked" ? Err.IMPORT_LOCKED : Err.IMPORT_INVALID_STATE)
+      return ok({ data: { job: toImportJobDto(moved.job, now()) } })
+    },
+
+    /** Executes one chunk. Safe to call from two tabs: claimed rows are split, never repeated (R10). */
+    async advanceImport(actorId: string, orgId: string, jobId: string) {
+      const found = await loadVisible(actorId, orgId, jobId)
+      if (!found.ok) return failWith(found.code)
+      const job = found.job
+      if (!(await can(actorId, importKey(job.entity), orgId))) return failWith(Err.DATA_EXCHANGE_FORBIDDEN)
+      const writer = deps.writers?.[job.entity]
+      if (!writer) return failWith(Err.IMPORT_ENTITY_UNSUPPORTED)
+      if (job.status !== "PROCESSING") return failWith(Err.IMPORT_INVALID_STATE)
+
+      const claimed = await repo.claimRows(orgId, jobId, ADVANCE_CHUNK, LEASE_SECONDS)
+      const results: RowExecution[] = []
+      for (const row of claimed) {
+        const action = row.action === "UPDATE" ? "UPDATE" : "CREATE"
+        let out: WriteOutcome
+        try {
+          out = await writer({ actorId, orgId }, action, (row.input ?? {}) as Record<string, unknown>)
+        } catch {
+          out = { ok: false, code: "IMPORT_ROW_ERROR", message: "Unexpected error" }
+        }
+        results.push(
+          out.ok
+            ? { id: row.id, ok: true, action, resultEntity: job.entity, resultId: out.id, issues: [] }
+            : {
+                id: row.id,
+                ok: false,
+                action,
+                resultEntity: job.entity,
+                issues: [{ field: null, code: out.code, severity: "error", params: { message: out.message } }],
+              }
+        )
+      }
+      if (results.length > 0) await repo.saveExecution(orgId, jobId, results)
+      const remaining = await repo.remainingRows(orgId, jobId)
+      if (remaining > 0) {
+        const fresh = (await repo.findJob(orgId, jobId)) ?? job
+        return ok({ data: { processed: results.length, remaining, job: toImportJobDto(fresh, now()) } })
+      }
+      const current = (await repo.findJob(orgId, jobId)) ?? job
+      const finished = await repo.transition(
+        orgId,
+        jobId,
+        ["PROCESSING"],
+        current.failedCount > 0 ? "COMPLETED_WITH_ERRORS" : "COMPLETED",
+        { finishedAt: now() }
+      )
+      const final = finished.ok ? finished.job : current
+      return ok({ data: { processed: results.length, remaining: 0, job: toImportJobDto(final, now()) } })
+    },
+
+    async cancelImport(actorId: string, orgId: string, jobId: string) {
+      const found = await loadVisible(actorId, orgId, jobId)
+      if (!found.ok) return failWith(found.code)
+      const job = found.job
+      if (!(await can(actorId, importKey(job.entity), orgId))) return failWith(Err.DATA_EXCHANGE_FORBIDDEN)
+      const moved = await repo.transition(orgId, jobId, statusesAllowingTransitionTo("CANCELLED"), "CANCELLED", {
+        cancelledBy: actorId,
+        finishedAt: now(),
+      })
+      if (!moved.ok) return failWith(Err.IMPORT_INVALID_STATE)
+      return ok({ data: { job: toImportJobDto(moved.job, now()) } })
     },
 
     async getAnalysis(actorId: string, orgId: string, jobId: string) {

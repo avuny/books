@@ -246,3 +246,26 @@ export const SaveImportMappingResponseSchema = z.object({
   job: ImportJobDtoSchema,
 })
 export type SaveImportMappingResponse = z.infer<typeof SaveImportMappingResponseSchema>
+
+/** Validation runs in chunks: repeat with the returned cursor until it is null (then the job is READY). */
+export const ValidateImportBodySchema = z.object({
+  cursor: z.number().int().min(0).optional(),
+})
+export type ValidateImportBody = z.infer<typeof ValidateImportBodySchema>
+
+export const ValidateImportResponseSchema = z.object({
+  cursor: z.number().int().min(0).nullable(),
+  job: ImportJobDtoSchema,
+})
+export type ValidateImportResponse = z.infer<typeof ValidateImportResponseSchema>
+
+export const ImportJobActionResponseSchema = z.object({ job: ImportJobDtoSchema })
+export type ImportJobActionResponse = z.infer<typeof ImportJobActionResponseSchema>
+
+/** One executed chunk. Call again while `remaining` is above zero. */
+export const AdvanceImportResponseSchema = z.object({
+  processed: z.number().int().min(0),
+  remaining: z.number().int().min(0),
+  job: ImportJobDtoSchema,
+})
+export type AdvanceImportResponse = z.infer<typeof AdvanceImportResponseSchema>

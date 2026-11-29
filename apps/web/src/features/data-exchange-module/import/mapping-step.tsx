@@ -27,9 +27,10 @@ type Props = {
   jobId: string
   entity: DataExchangeEntityDto
   analysis: ImportAnalysis
+  onSaved?: () => void
 }
 
-export function MappingStep({ orgId, jobId, entity, analysis }: Props) {
+export function MappingStep({ orgId, jobId, entity, analysis, onSaved }: Props) {
   const { t } = useTranslation("data-exchange")
   const fields = mappableFields(entity.fields)
   const [picks, setPicks] = useState<Picks>({})
@@ -205,9 +206,16 @@ export function MappingStep({ orgId, jobId, entity, analysis }: Props) {
           <AlertDescription>{fill(t("import.mapping.saved"), { version: savedVersion })}</AlertDescription>
         </Alert>
       ) : null}
-      <Button onClick={() => void save()} disabled={busy || blocked.length > 0}>
-        {busy ? t("import.mapping.saving") : t("import.mapping.save")}
-      </Button>
+      <div className="flex gap-2">
+        <Button onClick={() => void save()} disabled={busy || blocked.length > 0}>
+          {busy ? t("import.mapping.saving") : t("import.mapping.save")}
+        </Button>
+        {savedVersion !== null && onSaved ? (
+          <Button variant="outline" onClick={onSaved}>
+            {t("import.continue")}
+          </Button>
+        ) : null}
+      </div>
     </div>
   )
 }

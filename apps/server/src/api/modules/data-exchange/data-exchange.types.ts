@@ -64,6 +64,42 @@ export interface DataExchangeRepository {
     tx?: Tx
   ): Promise<ImportRow[]>
   remainingRows(orgId: string, jobId: string, tx?: Tx): Promise<number>
+  /** Rows after `afterRowNo` in row order (validation pages through the staged rows). */
+  listRowsAfter(orgId: string, jobId: string, afterRowNo: number, limit: number, tx?: Tx): Promise<ImportRow[]>
+  /** Natural keys of rows validated before `rowNo` that were not rejected (duplicate in file). */
+  listAcceptedKeysBefore(orgId: string, jobId: string, rowNo: number, tx?: Tx): Promise<string[]>
+  /** Writes the validation result of staged rows. */
+  saveValidation(orgId: string, jobId: string, results: RowValidation[], tx?: Tx): Promise<void>
+  countByAction(orgId: string, jobId: string, tx?: Tx): Promise<Record<string, number>>
+  /** Stores the outcome of executed rows and adds them to the job counters. */
+  saveExecution(orgId: string, jobId: string, results: RowExecution[], tx?: Tx): Promise<void>
+}
+
+export interface RowExecution {
+  id: string
+  ok: boolean
+  action: "CREATE" | "UPDATE"
+  resultEntity: string
+  resultId?: string
+  issues: { field: string | null; code: string; severity: string; params?: Record<string, unknown> }[]
+  traceId?: string
+}
+
+export type WriteOutcome = { ok: true; id: string } | { ok: false; code: string; message: string }
+
+/** Writes one validated row through the owning module service, as the user. */
+export type EntityWriter = (
+  ctx: { actorId: string; orgId: string },
+  action: "CREATE" | "UPDATE",
+  input: Record<string, unknown>
+) => Promise<WriteOutcome>
+
+export interface RowValidation {
+  id: string
+  input: Record<string, unknown>
+  action: "CREATE" | "UPDATE" | "SKIP" | "UNCHANGED" | "REJECT"
+  key: string
+  issues: { field: string | null; code: string; severity: string; params?: Record<string, unknown> }[]
 }
 
 export interface DataExchangeServiceDeps {
@@ -79,6 +115,10 @@ export interface DataExchangeServiceDeps {
   entities: readonly { key: string; label: { en: string; ar: string } }[]
   /** Destination fields of an entity, from its descriptor. Empty until phase 4 registers descriptors. */
   targets?: (entity: string) => readonly TargetField[]
+  /** Natural keys (descriptor keyOf format) that already exist in the organization. */
+  existingKeys?: (entity: string, orgId: string) => Promise<ReadonlySet<string>>
+  /** Per entity: how a validated row is written. Only entities with a writer can be started. */
+  writers?: Readonly<Record<string, EntityWriter>>
   now?: () => Date
 }
 

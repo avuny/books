@@ -1,0 +1,21 @@
+import type { TargetField } from "@avuny/contracts"
+import { accountsDescriptor, categoriesDescriptor, paymentTermsDescriptor, warehousesDescriptor } from "./simple.js"
+import type { EntityDescriptor } from "./types.js"
+import { unitsDescriptor } from "./units.js"
+
+/** Keys match the permission registry module keys (import:<resource>). */
+/** Warehouse locations are not registered yet: they need a warehouse reference (phase 6). */
+export const DESCRIPTORS: readonly EntityDescriptor[] = [
+  unitsDescriptor,
+  categoriesDescriptor,
+  paymentTermsDescriptor,
+  accountsDescriptor,
+  warehousesDescriptor,
+]
+
+const byKey = new Map(DESCRIPTORS.map((d) => [d.key, d]))
+
+export const getDescriptor = (key: string): EntityDescriptor | undefined => byKey.get(key)
+export const descriptorTargets = (key: string): readonly TargetField[] => byKey.get(key)?.targets ?? []
+
+export type { EntityDescriptor } from "./types.js"

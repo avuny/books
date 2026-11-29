@@ -1,10 +1,14 @@
 /** The only file of the import wizard that knows the generated API client shape. */
 import {
+  advanceImport,
   appendImportRows,
+  cancelImport,
   createImportJob,
   getImportAnalysis,
   saveImportMapping,
+  startImport,
   suggestImportMapping,
+  validateImport,
   useListDataExchangeEntities,
 } from "@/api"
 import { unwrap } from "@workspace/ui/lib/api-error"
@@ -13,7 +17,9 @@ import type {
   CreateImportJobBody,
   DataExchangeEntityDto,
   ImportAnalysis,
+  AdvanceImportResponse,
   ImportJobDto,
+  ValidateImportResponse,
   SaveImportMappingResponse,
   SuggestImportMappingResponse,
 } from "@avuny/contracts"
@@ -44,4 +50,20 @@ export async function fetchMappingSuggestion(orgId: string, jobId: string) {
 
 export async function storeMapping(orgId: string, jobId: string, definition: Record<string, unknown>) {
   return unwrap<SaveImportMappingResponse>(await saveImportMapping(orgId, jobId, definition as never))
+}
+
+export async function runValidation(orgId: string, jobId: string, cursor?: number) {
+  return unwrap<ValidateImportResponse>(await validateImport(orgId, jobId, (cursor === undefined ? {} : { cursor }) as never))
+}
+
+export async function beginImport(orgId: string, jobId: string) {
+  return unwrap<{ job: ImportJobDto }>(await startImport(orgId, jobId))
+}
+
+export async function advanceImportJob(orgId: string, jobId: string) {
+  return unwrap<AdvanceImportResponse>(await advanceImport(orgId, jobId))
+}
+
+export async function cancelImportJob(orgId: string, jobId: string) {
+  return unwrap<{ job: ImportJobDto }>(await cancelImport(orgId, jobId))
 }
