@@ -24,6 +24,7 @@ import {
   type PlatformRouteAccess,
 } from "./modules/platform-auth/platform-auth.permissions.js"
 import { PLATFORM_ADMIN_ROUTE_ACCESS } from "./modules/platform-admin/platform-admin.permissions.js"
+import { PLATFORM_REGISTRY_ROUTE_ACCESS } from "./modules/platform-registry/platform-registry.permissions.js"
 import { PLATFORM_PLAN_ROUTE_ACCESS } from "./modules/platform-plan/platform-plan.permissions.js"
 import { PLATFORM_ROLE_ROUTE_ACCESS } from "./modules/platform-role/platform-role.permissions.js"
 
@@ -169,6 +170,7 @@ const ROUTE_ACCESS: Record<string, PlatformRouteAccess> = {
   ...PLATFORM_ADMIN_ROUTE_ACCESS,
   ...PLATFORM_ROLE_ROUTE_ACCESS,
   ...PLATFORM_PLAN_ROUTE_ACCESS,
+  ...PLATFORM_REGISTRY_ROUTE_ACCESS,
 }
 
 const ADMIN_ID = "11111111-1111-4111-8111-111111111111"
@@ -228,6 +230,7 @@ const REQUESTS: Record<
     path: `/platform-roles/${ROLE_ID}/clone`,
     body: { key: "denied_clone", name: "Denied clone" },
   },
+  "GET /platform-registry": { method: "GET", path: "/platform-registry" },
   "GET /platform-catalog": { method: "GET", path: "/platform-catalog" },
   "GET /platform-plans": { method: "GET", path: "/platform-plans" },
   "GET /platform-plans/pricing-preview": {

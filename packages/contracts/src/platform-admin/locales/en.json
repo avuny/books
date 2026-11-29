@@ -4,7 +4,8 @@
     "nav": {
       "admins": "Admins",
       "roles": "Roles",
-      "plans": "Plans"
+      "plans": "Plans",
+      "registry": "Registry"
     },
     "signOut": "Sign out",
     "signingOut": "Signing out…",
@@ -347,5 +348,24 @@
       "perInterval": "{{amount}} / {{interval}}",
       "version": "v{{version}}"
     }
+  },
+  "registry": {
+    "title": "Registry",
+    "description": "What the code defines: tenant modules and actions, the sidebar, and platform permissions. Read only. Changes are made in the registry and shipped with a seed.",
+    "sidebar": "Sidebar",
+    "modules": "Tenant modules and actions",
+    "platform": "Platform permissions",
+    "columns": {
+      "module": "Module",
+      "product": "Product module",
+      "actions": "Actions",
+      "path": "Path",
+      "label": "Label",
+      "icon": "Icon"
+    },
+    "grantable": "grantable",
+    "logged": "logged as {{event}}",
+    "scopable": "Can be limited to one record",
+    "notInSidebar": "Not in the sidebar"
   }
 }

@@ -169,3 +169,37 @@ export const PlatformPricingPreviewSchema = z.object({
 export type PlatformPricingPreview = z.infer<
   typeof PlatformPricingPreviewSchema
 >
+
+/** Read-only view of the code registry: tenant modules, actions, sidebar tree, platform permissions (A3-01). */
+const LocalizedSchema = z.object({ en: z.string(), ar: z.string() })
+export const PlatformRegistryViewSchema = z.object({
+  groups: z.array(
+    z.object({ key: z.string(), icon: z.string(), label: LocalizedSchema })
+  ),
+  modules: z.array(
+    z.object({
+      key: z.string(),
+      product: z.string(),
+      scopable: z.boolean(),
+      sidebar: z
+        .object({
+          group: z.string(),
+          label: LocalizedSchema,
+          icon: z.string(),
+          path: z.string(),
+        })
+        .nullable(),
+      actions: z.array(
+        z.object({
+          key: z.string(),
+          grantable: z.boolean(),
+          event: z.string().nullable(),
+        })
+      ),
+    })
+  ),
+  platformModules: z.array(
+    z.object({ key: z.string(), actions: z.array(z.string()) })
+  ),
+})
+export type PlatformRegistryView = z.infer<typeof PlatformRegistryViewSchema>
