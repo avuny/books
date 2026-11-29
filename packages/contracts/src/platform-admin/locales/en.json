@@ -8,7 +8,8 @@
       "registry": "Registry",
       "roleDefaults": "Role defaults",
       "organizations": "Organizations",
-      "users": "Users"
+      "users": "Users",
+      "gateways": "Gateways"
     },
     "signOut": "Sign out",
     "signingOut": "Signing out…",
@@ -504,5 +505,32 @@
       "enabled": "User enabled.",
       "disableNote": "Disabling signs the user out of every device. A reason is required and is audited."
     }
+  },
+  "gateways": {
+    "title": "Payment gateways",
+    "description": "Gateways are data. Enable them per environment, set countries, currencies and order. Credentials never live here.",
+    "none": "No gateways yet. Add one below.",
+    "enabled": "enabled",
+    "disabled": "disabled",
+    "secret": {
+      "configured": "secret configured",
+      "missing": "secret missing"
+    },
+    "name": "Name",
+    "sort": "Order",
+    "countries": "Countries (empty = all)",
+    "currencies": "Currencies (empty = all)",
+    "secretRef": "Secret name in the platform Worker",
+    "secretNote": "Only the name of the secret is stored. Set or rotate the secret itself in the Worker secret store.",
+    "reason": "Reason (audited)",
+    "save": "Save",
+    "enable": "Enable",
+    "disable": "Disable",
+    "saved": "Gateway saved.",
+    "nowEnabled": "Gateway enabled.",
+    "nowDisabled": "Gateway disabled. Existing subscriptions keep renewing.",
+    "add": "Add gateway",
+    "addNote": "New gateways start disabled.",
+    "created": "Gateway added."
   }
 }
