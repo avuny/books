@@ -16,6 +16,7 @@ import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as AuthedAdminsIndexRouteImport } from './routes/_authed/admins/index'
 import { Route as AuthedAdminsAdminIdRouteImport } from './routes/_authed/admins/$adminId'
 import { Route as AuthedGatewaysIndexRouteImport } from './routes/_authed/gateways/index'
+import { Route as AuthedJobsIndexRouteImport } from './routes/_authed/jobs/index'
 import { Route as AuthedOrganizationsIndexRouteImport } from './routes/_authed/organizations/index'
 import { Route as AuthedOrganizationsOrgIdRouteImport } from './routes/_authed/organizations/$orgId'
 import { Route as AuthedPlansIndexRouteImport } from './routes/_authed/plans/index'
@@ -59,6 +60,11 @@ const AuthedAdminsAdminIdRoute = AuthedAdminsAdminIdRouteImport.update({
 const AuthedGatewaysIndexRoute = AuthedGatewaysIndexRouteImport.update({
   id: '/gateways/',
   path: '/gateways/',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedJobsIndexRoute = AuthedJobsIndexRouteImport.update({
+  id: '/jobs/',
+  path: '/jobs/',
   getParentRoute: () => AuthedRoute,
 } as any)
 const AuthedOrganizationsIndexRoute =
@@ -125,6 +131,7 @@ export interface FileRoutesByFullPath {
   '/users/$userId': typeof AuthedUsersUserIdRoute
   '/admins/': typeof AuthedAdminsIndexRoute
   '/gateways/': typeof AuthedGatewaysIndexRoute
+  '/jobs/': typeof AuthedJobsIndexRoute
   '/organizations/': typeof AuthedOrganizationsIndexRoute
   '/plans/': typeof AuthedPlansIndexRoute
   '/registry/': typeof AuthedRegistryIndexRoute
@@ -143,6 +150,7 @@ export interface FileRoutesByTo {
   '/users/$userId': typeof AuthedUsersUserIdRoute
   '/admins': typeof AuthedAdminsIndexRoute
   '/gateways': typeof AuthedGatewaysIndexRoute
+  '/jobs': typeof AuthedJobsIndexRoute
   '/organizations': typeof AuthedOrganizationsIndexRoute
   '/plans': typeof AuthedPlansIndexRoute
   '/registry': typeof AuthedRegistryIndexRoute
@@ -163,6 +171,7 @@ export interface FileRoutesById {
   '/_authed/users/$userId': typeof AuthedUsersUserIdRoute
   '/_authed/admins/': typeof AuthedAdminsIndexRoute
   '/_authed/gateways/': typeof AuthedGatewaysIndexRoute
+  '/_authed/jobs/': typeof AuthedJobsIndexRoute
   '/_authed/organizations/': typeof AuthedOrganizationsIndexRoute
   '/_authed/plans/': typeof AuthedPlansIndexRoute
   '/_authed/registry/': typeof AuthedRegistryIndexRoute
@@ -183,6 +192,7 @@ export interface FileRouteTypes {
     | '/users/$userId'
     | '/admins/'
     | '/gateways/'
+    | '/jobs/'
     | '/organizations/'
     | '/plans/'
     | '/registry/'
@@ -201,6 +211,7 @@ export interface FileRouteTypes {
     | '/users/$userId'
     | '/admins'
     | '/gateways'
+    | '/jobs'
     | '/organizations'
     | '/plans'
     | '/registry'
@@ -220,6 +231,7 @@ export interface FileRouteTypes {
     | '/_authed/users/$userId'
     | '/_authed/admins/'
     | '/_authed/gateways/'
+    | '/_authed/jobs/'
     | '/_authed/organizations/'
     | '/_authed/plans/'
     | '/_authed/registry/'
@@ -284,6 +296,13 @@ declare module '@tanstack/react-router' {
       path: '/gateways'
       fullPath: '/gateways/'
       preLoaderRoute: typeof AuthedGatewaysIndexRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/jobs/': {
+      id: '/_authed/jobs/'
+      path: '/jobs'
+      fullPath: '/jobs/'
+      preLoaderRoute: typeof AuthedJobsIndexRouteImport
       parentRoute: typeof AuthedRoute
     }
     '/_authed/organizations/': {
@@ -367,6 +386,7 @@ interface AuthedRouteChildren {
   AuthedUsersUserIdRoute: typeof AuthedUsersUserIdRoute
   AuthedAdminsIndexRoute: typeof AuthedAdminsIndexRoute
   AuthedGatewaysIndexRoute: typeof AuthedGatewaysIndexRoute
+  AuthedJobsIndexRoute: typeof AuthedJobsIndexRoute
   AuthedOrganizationsIndexRoute: typeof AuthedOrganizationsIndexRoute
   AuthedPlansIndexRoute: typeof AuthedPlansIndexRoute
   AuthedRegistryIndexRoute: typeof AuthedRegistryIndexRoute
@@ -383,6 +403,7 @@ const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedUsersUserIdRoute: AuthedUsersUserIdRoute,
   AuthedAdminsIndexRoute: AuthedAdminsIndexRoute,
   AuthedGatewaysIndexRoute: AuthedGatewaysIndexRoute,
+  AuthedJobsIndexRoute: AuthedJobsIndexRoute,
   AuthedOrganizationsIndexRoute: AuthedOrganizationsIndexRoute,
   AuthedPlansIndexRoute: AuthedPlansIndexRoute,
   AuthedRegistryIndexRoute: AuthedRegistryIndexRoute,
