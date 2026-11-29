@@ -52,11 +52,11 @@ export const TEMPLATE_DEFINITIONS: readonly TemplateDefinition[] = [
     defaults: {
       en: {
         subject: "{{orgName}} renews in {{daysLeft}} days",
-        body: "Hello,\n\nYour {{planName}} subscription renews in {{daysLeft}} days for {{amount}}. Manage it here: {{link}}",
+        body: "Hello,\n\nYour {{planName}} subscription for {{orgName}} renews in {{daysLeft}} days. Manage it here: {{link}}",
       },
       ar: {
         subject: "يتجدد اشتراك {{orgName}} خلال {{daysLeft}} أيام",
-        body: "مرحبا،\n\nيتجدد اشتراك باقة {{planName}} خلال {{daysLeft}} أيام بمبلغ {{amount}}. يمكنك إدارته من هنا: {{link}}",
+        body: "مرحبا،\n\nيتجدد اشتراك باقة {{planName}} الخاص بـ {{orgName}} خلال {{daysLeft}} أيام. يمكنك إدارته من هنا: {{link}}",
       },
     },
   },
