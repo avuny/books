@@ -8,7 +8,7 @@
 | Source of truth | `../crm/SPEC.md` v0.1 (526 lines, canonical), `../crm/IMPLEMENTATION-PLAN.md`, `../crm/PROGRESS.md`, `../crm/TEST-PLAN.md` |
 | Template | `docs/templates/MODULE-SPEC.md` |
 
-> **Local draft only. No GitHub branch, file, or PR was created for this split.**
+> **PR #231 — open, not merged.** Branch `bot-005/crm-split-modules` → `dev`.
 > This README is the index for the split CRM docs. It does not replace the
 > canonical flat spec. Where this README and `../crm/SPEC.md` disagree,
 > **SPEC.md wins**; record the conflict in the split PROGRESS tracker and
@@ -255,4 +255,4 @@ convert flow, permission-denied, module-disabled, a11y, RTL).
 ---
 
 *End of CRM split README — v0.1 (Proposed), Avuny-Bot-005, 2026-11-29.
-Local draft only; no GitHub branch, file, or PR was created.*
+PR #231, branch bot-005/crm-split-modules → dev, open, not merged.*
