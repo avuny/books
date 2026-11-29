@@ -19,6 +19,7 @@ import { Route as AuthedPlansIndexRouteImport } from './routes/_authed/plans/ind
 import { Route as AuthedPlansPlanIdRouteImport } from './routes/_authed/plans/$planId'
 import { Route as AuthedPlansPricingRouteImport } from './routes/_authed/plans/pricing'
 import { Route as AuthedRegistryIndexRouteImport } from './routes/_authed/registry/index'
+import { Route as AuthedRoleDefaultsIndexRouteImport } from './routes/_authed/role-defaults/index'
 import { Route as AuthedRolesIndexRouteImport } from './routes/_authed/roles/index'
 
 const IndexRoute = IndexRouteImport.update({
@@ -70,6 +71,11 @@ const AuthedRegistryIndexRoute = AuthedRegistryIndexRouteImport.update({
   path: '/registry/',
   getParentRoute: () => AuthedRoute,
 } as any)
+const AuthedRoleDefaultsIndexRoute = AuthedRoleDefaultsIndexRouteImport.update({
+  id: '/role-defaults/',
+  path: '/role-defaults/',
+  getParentRoute: () => AuthedRoute,
+} as any)
 const AuthedRolesIndexRoute = AuthedRolesIndexRouteImport.update({
   id: '/roles/',
   path: '/roles/',
@@ -86,6 +92,7 @@ export interface FileRoutesByFullPath {
   '/admins/': typeof AuthedAdminsIndexRoute
   '/plans/': typeof AuthedPlansIndexRoute
   '/registry/': typeof AuthedRegistryIndexRoute
+  '/role-defaults/': typeof AuthedRoleDefaultsIndexRoute
   '/roles/': typeof AuthedRolesIndexRoute
 }
 export interface FileRoutesByTo {
@@ -98,6 +105,7 @@ export interface FileRoutesByTo {
   '/admins': typeof AuthedAdminsIndexRoute
   '/plans': typeof AuthedPlansIndexRoute
   '/registry': typeof AuthedRegistryIndexRoute
+  '/role-defaults': typeof AuthedRoleDefaultsIndexRoute
   '/roles': typeof AuthedRolesIndexRoute
 }
 export interface FileRoutesById {
@@ -112,6 +120,7 @@ export interface FileRoutesById {
   '/_authed/admins/': typeof AuthedAdminsIndexRoute
   '/_authed/plans/': typeof AuthedPlansIndexRoute
   '/_authed/registry/': typeof AuthedRegistryIndexRoute
+  '/_authed/role-defaults/': typeof AuthedRoleDefaultsIndexRoute
   '/_authed/roles/': typeof AuthedRolesIndexRoute
 }
 export interface FileRouteTypes {
@@ -126,6 +135,7 @@ export interface FileRouteTypes {
     | '/admins/'
     | '/plans/'
     | '/registry/'
+    | '/role-defaults/'
     | '/roles/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -138,6 +148,7 @@ export interface FileRouteTypes {
     | '/admins'
     | '/plans'
     | '/registry'
+    | '/role-defaults'
     | '/roles'
   id:
     | '__root__'
@@ -151,6 +162,7 @@ export interface FileRouteTypes {
     | '/_authed/admins/'
     | '/_authed/plans/'
     | '/_authed/registry/'
+    | '/_authed/role-defaults/'
     | '/_authed/roles/'
   fileRoutesById: FileRoutesById
 }
@@ -233,6 +245,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedRegistryIndexRouteImport
       parentRoute: typeof AuthedRoute
     }
+    '/_authed/role-defaults/': {
+      id: '/_authed/role-defaults/'
+      path: '/role-defaults'
+      fullPath: '/role-defaults/'
+      preLoaderRoute: typeof AuthedRoleDefaultsIndexRouteImport
+      parentRoute: typeof AuthedRoute
+    }
     '/_authed/roles/': {
       id: '/_authed/roles/'
       path: '/roles'
@@ -250,6 +269,7 @@ interface AuthedRouteChildren {
   AuthedAdminsIndexRoute: typeof AuthedAdminsIndexRoute
   AuthedPlansIndexRoute: typeof AuthedPlansIndexRoute
   AuthedRegistryIndexRoute: typeof AuthedRegistryIndexRoute
+  AuthedRoleDefaultsIndexRoute: typeof AuthedRoleDefaultsIndexRoute
   AuthedRolesIndexRoute: typeof AuthedRolesIndexRoute
 }
 
@@ -260,6 +280,7 @@ const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedAdminsIndexRoute: AuthedAdminsIndexRoute,
   AuthedPlansIndexRoute: AuthedPlansIndexRoute,
   AuthedRegistryIndexRoute: AuthedRegistryIndexRoute,
+  AuthedRoleDefaultsIndexRoute: AuthedRoleDefaultsIndexRoute,
   AuthedRolesIndexRoute: AuthedRolesIndexRoute,
 }
 

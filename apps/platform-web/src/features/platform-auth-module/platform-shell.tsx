@@ -80,6 +80,14 @@ export function PlatformShell({ children }: PlatformShellProps) {
               {t("shell.nav.registry")}
             </Link>
           )}
+          {hasPermission("read:platform-permission-catalog") && (
+            <Link
+              to="/role-defaults"
+              className={buttonVariants({ variant: "ghost", size: "sm" })}
+            >
+              {t("shell.nav.roleDefaults")}
+            </Link>
+          )}
         </nav>
 
         <div className="ml-auto flex items-center gap-3">
