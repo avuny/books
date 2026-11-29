@@ -27,6 +27,8 @@ import { createMappingTemplateRoute } from "./create-mapping-template.route.js"
 import { matchMappingTemplatesRoute } from "./match-mapping-templates.route.js"
 import { updateMappingTemplateRoute } from "./update-mapping-template.route.js"
 import { archiveMappingTemplateRoute } from "./archive-mapping-template.route.js"
+import { getOpeningBalancesPreviewRoute } from "./get-opening-balances-preview.route.js"
+import { postOpeningBalancesImportRoute } from "./post-opening-balances-import.route.js"
 import type { RouteDeps } from "./module-routes.types.js"
 
 export const createDataExchangeRoutes = (deps: RouteDeps) => {
@@ -49,6 +51,8 @@ export const createDataExchangeRoutes = (deps: RouteDeps) => {
   router.route("/", cancelExportRoute(deps))
   router.route("/", advanceExportRoute(deps))
   router.route("/", createExportRoute(deps))
+  router.route("/", getOpeningBalancesPreviewRoute(deps))
+  router.route("/", postOpeningBalancesImportRoute(deps))
   router.route("/", startImportRoute(deps))
   router.route("/", advanceImportRoute(deps))
   router.route("/", cancelImportRoute(deps))

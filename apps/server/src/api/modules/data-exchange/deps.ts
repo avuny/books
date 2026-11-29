@@ -1,3 +1,4 @@
+import { accountingService } from "../accounting/index.js"
 import { db } from "../../db.js"
 import { permissionChecker } from "../role/index.js"
 import { DESCRIPTORS, descriptorTargets } from "./descriptors/index.js"
@@ -28,6 +29,7 @@ export function getDataExchangeService(): DataExchangeService {
     matchIds: createMatchIds(db),
     referenceIndex: createReferenceIndexes(db),
     writers: createEntityWriters(),
+    postOpeningBalances: (a, o, i) => accountingService.postOpeningBalances(a, o, i as never) as never,
     exportRows: createExportReader(db),
     exportRepository: createExportRepository({ db }),
     templateRepository: createTemplateRepository({ db }),

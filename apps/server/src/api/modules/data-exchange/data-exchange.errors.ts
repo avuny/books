@@ -14,6 +14,8 @@ export const dataExchangeErrorsHttpMap = {
   IMPORT_ENTITY_UNSUPPORTED: { statusCode: 400, responseMessage: "This type of data cannot be imported yet" },
   IMPORT_MAPPING_INVALID: { statusCode: 422, responseMessage: "The mapping is not valid" },
   IMPORT_PERMISSION_REVOKED: { statusCode: 403, responseMessage: "Your permission changed, so the import was paused" },
+  IMPORT_CONFIRMATION_REQUIRED: { statusCode: 422, responseMessage: "Type the confirmation phrase to post" },
+  IMPORT_POST_REJECTED: { statusCode: 422, responseMessage: "The books rejected the opening balances" },
   EXPORT_ENTITY_UNSUPPORTED: { statusCode: 400, responseMessage: "This type of data cannot be exported yet" },
   EXPORT_TOO_MANY_JOBS: { statusCode: 409, responseMessage: "Too many exports are running" },
   EXPORT_INVALID_STATE: { statusCode: 409, responseMessage: "This action is not allowed in the export's current state" },

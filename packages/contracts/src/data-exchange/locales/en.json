@@ -12,6 +12,8 @@
     "IMPORT_ENTITY_UNSUPPORTED": "This type of data cannot be imported yet",
     "IMPORT_MAPPING_INVALID": "The mapping is not valid",
     "IMPORT_PERMISSION_REVOKED": "Your permission changed, so the import was paused",
+    "IMPORT_CONFIRMATION_REQUIRED": "Type the confirmation phrase to post",
+    "IMPORT_POST_REJECTED": "The books rejected the opening balances",
     "EXPORT_ENTITY_UNSUPPORTED": "This type of data cannot be exported yet",
     "EXPORT_TOO_MANY_JOBS": "Too many exports are running. Wait for one to finish.",
     "EXPORT_INVALID_STATE": "This action is not allowed in the export's current state",
@@ -209,6 +211,22 @@
         "CANCELLED": "Cancelled",
         "EXPIRED": "Expired"
       }
+    },
+    "openingBalances": {
+      "title": "Post opening balances",
+      "intro": "The whole file posts as one journal entry. It is all or nothing.",
+      "rows": "Accounts: {count}",
+      "debit": "Total debit: {amount}",
+      "credit": "Total credit: {amount}",
+      "equityDebit": "Opening Balance Equity will be debited: {amount}",
+      "equityCredit": "Opening Balance Equity will be credited: {amount}",
+      "equityNone": "The file balances on its own.",
+      "amountsNote": "Amounts are in the smallest currency unit.",
+      "date": "Balances as of",
+      "typePhrase": "Type {phrase} to confirm",
+      "post": "Post opening balances",
+      "posted": "Opening balances posted",
+      "blocked": "Fix the file before posting"
     }
   },
   "export": {
