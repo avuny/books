@@ -217,3 +217,60 @@ export type LeadOptionDto = z.infer<typeof LeadOptionDtoSchema>
 /** Soft-delete response: the id of the soft-deleted lead. */
 export const DeleteLeadResponseSchema = z.object({ id: z.string().uuid() })
 export type DeleteLeadResponse = z.infer<typeof DeleteLeadResponseSchema>
+
+/* ---------- conversion report ---------- */
+
+const isIsoDate = (s: string): boolean => {
+  const d = new Date(`${s}T00:00:00Z`)
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s
+}
+
+/**
+ * LeadConversionReportQuerySchema — GET .../reports/conversion-rate query
+ * (SPEC §10, LP4-01). The period is an inclusive whole-day window on
+ * `created_at`; both dates are YYYY-MM-DD and `from` must be on or before
+ * `to`. The rate is CONVERTED / (CONVERTED + DISQUALIFIED), derived live
+ * from crm_leads — there is no separate reporting table.
+ */
+export const LeadConversionReportQuerySchema = z
+  .object({
+    from: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, { message: "from must be YYYY-MM-DD" })
+      .refine(isIsoDate, { message: "from must be a valid date" })
+      .optional(),
+    to: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, { message: "to must be YYYY-MM-DD" })
+      .refine(isIsoDate, { message: "to must be a valid date" })
+      .optional(),
+    source: LeadSourceSchema.optional(),
+  })
+  .refine((v) => !v.from || !v.to || v.from <= v.to, {
+    message: "from must be on or before to",
+  })
+export type LeadConversionReportQuery = z.infer<
+  typeof LeadConversionReportQuerySchema
+>
+
+/** One conversion-rate row: a source, or null for leads with no source. */
+export const LeadConversionRateRowSchema = z.object({
+  source: LeadSourceSchema.nullable(),
+  converted: z.number().int().min(0),
+  disqualified: z.number().int().min(0),
+  /** null when no lead reached a terminal outcome in the window. */
+  rate: z.number().min(0).max(1).nullable(),
+})
+export type LeadConversionRateRow = z.infer<typeof LeadConversionRateRowSchema>
+
+export const LeadConversionReportSchema = z.object({
+  from: z.string().nullable(),
+  to: z.string().nullable(),
+  total: z.object({
+    converted: z.number().int().min(0),
+    disqualified: z.number().int().min(0),
+    rate: z.number().min(0).max(1).nullable(),
+  }),
+  bySource: z.array(LeadConversionRateRowSchema),
+})
+export type LeadConversionReport = z.infer<typeof LeadConversionReportSchema>

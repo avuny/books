@@ -3,6 +3,8 @@ import { ok, type Result } from "@avuny/utils"
 import type { CrmLead, NewCrmLead, Tx } from "@avuny/db"
 import type { OpportunityLinkPort } from "../opportunity/opportunity.types.js"
 import type {
+  LeadConversionOutcomeFilters,
+  LeadConversionOutcomeRow,
   LeadListFilters,
   LeadOptionRow,
   LeadOptionsFilters,
@@ -191,6 +193,29 @@ export function createFakeLeadRepository(
       }
       rows.set(id, updated)
       return { ...updated }
+    },
+
+    async countConversionOutcomes(
+      orgId: string,
+      filters: LeadConversionOutcomeFilters,
+      _tx?: Tx
+    ): Promise<LeadConversionOutcomeRow[]> {
+      const grouped = new Map<string, LeadConversionOutcomeRow>()
+      for (const r of alive(orgId)) {
+        if (r.status !== "CONVERTED" && r.status !== "DISQUALIFIED") continue
+        if (filters.source && r.source !== filters.source) continue
+        if (filters.from && r.createdAt < filters.from) continue
+        if (filters.toExclusive && r.createdAt >= filters.toExclusive) continue
+        const key = `${r.source ?? ""}\n${r.status}`
+        const row = grouped.get(key) ?? {
+          source: r.source,
+          status: r.status as "CONVERTED" | "DISQUALIFIED",
+          count: 0,
+        }
+        row.count += 1
+        grouped.set(key, row)
+      }
+      return [...grouped.values()]
     },
 
     async countOpportunities(

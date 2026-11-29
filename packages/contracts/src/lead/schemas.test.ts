@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest"
 import {
   CreateLeadSchema,
   DisqualifyLeadSchema,
+  LeadConversionReportQuerySchema,
+  LeadConversionReportSchema,
   LeadDtoSchema,
   LeadOffsetListQuerySchema,
   LeadOptionsSchema,
@@ -129,5 +131,56 @@ describe("lead schemas", () => {
     expect(
       LeadDtoSchema.safeParse({ ...dto, status: "ARCHIVED" }).success
     ).toBe(false)
+  })
+
+  it("conversion report query accepts an optional period and source (LP4-01)", () => {
+    expect(LeadConversionReportQuerySchema.parse({})).toEqual({})
+    expect(
+      LeadConversionReportQuerySchema.parse({
+        from: "2026-01-01",
+        to: "2026-01-31",
+        source: "WEBSITE",
+      })
+    ).toEqual({ from: "2026-01-01", to: "2026-01-31", source: "WEBSITE" })
+    expect(
+      LeadConversionReportQuerySchema.safeParse({ from: "2026-02-01", to: "2026-01-01" })
+        .success
+    ).toBe(false)
+    expect(
+      LeadConversionReportQuerySchema.safeParse({ from: "2026-13-01" }).success
+    ).toBe(false)
+    expect(
+      LeadConversionReportQuerySchema.safeParse({ from: "01/01/2026" }).success
+    ).toBe(false)
+    expect(
+      LeadConversionReportQuerySchema.safeParse({ source: "COLD_CALL" }).success
+    ).toBe(false)
+  })
+
+  it("conversion report accepts a null rate when nothing reached an outcome (LP4-01)", () => {
+    expect(
+      LeadConversionReportSchema.parse({
+        from: null,
+        to: null,
+        total: { converted: 0, disqualified: 0, rate: null },
+        bySource: [],
+      })
+    ).toEqual({
+      from: null,
+      to: null,
+      total: { converted: 0, disqualified: 0, rate: null },
+      bySource: [],
+    })
+    expect(
+      LeadConversionReportSchema.parse({
+        from: "2026-01-01",
+        to: "2026-01-31",
+        total: { converted: 1, disqualified: 3, rate: 0.25 },
+        bySource: [
+          { source: "WEBSITE", converted: 1, disqualified: 1, rate: 0.5 },
+          { source: null, converted: 0, disqualified: 2, rate: 0 },
+        ],
+      }).total.rate
+    ).toBe(0.25)
   })
 })

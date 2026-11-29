@@ -726,6 +726,145 @@ describe("lead service", () => {
     }
   )
 
+  /* ---------------------------------------------------------- conversion report (LP4-01) */
+
+  it("reports the conversion rate by source from live lead counts (LP4-01)", async () => {
+    const t = setup([
+      makeLeadRow({ id: "lead-1", status: "CONVERTED", source: "WEBSITE" }),
+      makeLeadRow({ id: "lead-2", status: "CONVERTED", source: "WEBSITE" }),
+      makeLeadRow({ id: "lead-3", status: "DISQUALIFIED", source: "WEBSITE" }),
+      makeLeadRow({ id: "lead-4", status: "CONVERTED", source: "REFERRAL" }),
+      makeLeadRow({ id: "lead-5", status: "DISQUALIFIED", source: "REFERRAL" }),
+      makeLeadRow({ id: "lead-6", status: "NEW", source: "WEBSITE" }),
+      makeLeadRow({
+        id: "lead-7",
+        orgId: "org-2",
+        status: "CONVERTED",
+        source: "WEBSITE",
+      }),
+      makeLeadRow({
+        id: "lead-8",
+        status: "CONVERTED",
+        source: "WEBSITE",
+        deletedAt: new Date("2026-01-02T00:00:00Z"),
+      }),
+    ])
+
+    const report = await t.service.conversionReport(ACTOR, ORG, {})
+
+    expect(report).toMatchObject({
+      success: true,
+      data: {
+        from: null,
+        to: null,
+        total: { converted: 3, disqualified: 2, rate: 0.6 },
+        bySource: [
+          { source: "REFERRAL", converted: 1, disqualified: 1, rate: 0.5 },
+          {
+            source: "WEBSITE",
+            converted: 2,
+            disqualified: 1,
+            rate: 2 / 3,
+          },
+        ],
+      },
+    })
+  })
+
+  it("returns a null rate when nothing reached an outcome (LP4-01)", async () => {
+    const t = setup([makeLeadRow({ status: "NEW" })])
+
+    const report = await t.service.conversionReport(ACTOR, ORG, {})
+
+    expect(report).toMatchObject({
+      success: true,
+      data: {
+        total: { converted: 0, disqualified: 0, rate: null },
+        bySource: [],
+      },
+    })
+  })
+
+  it("filters the report by period and source (LP4-01)", async () => {
+    const t = setup([
+      makeLeadRow({
+        id: "lead-1",
+        status: "CONVERTED",
+        source: "WEBSITE",
+        createdAt: new Date("2026-01-10T12:00:00Z"),
+      }),
+      makeLeadRow({
+        id: "lead-2",
+        status: "DISQUALIFIED",
+        source: "WEBSITE",
+        createdAt: new Date("2026-02-10T12:00:00Z"),
+      }),
+      makeLeadRow({
+        id: "lead-3",
+        status: "CONVERTED",
+        source: "REFERRAL",
+        createdAt: new Date("2026-01-20T12:00:00Z"),
+      }),
+    ])
+
+    const january = await t.service.conversionReport(ACTOR, ORG, {
+      from: "2026-01-01",
+      to: "2026-01-31",
+    })
+    expect(january).toMatchObject({
+      success: true,
+      data: {
+        total: { converted: 2, disqualified: 0, rate: 1 },
+        bySource: [
+          { source: "REFERRAL", converted: 1, disqualified: 0, rate: 1 },
+          { source: "WEBSITE", converted: 1, disqualified: 0, rate: 1 },
+        ],
+      },
+    })
+
+    const websiteOnly = await t.service.conversionReport(ACTOR, ORG, {
+      source: "WEBSITE",
+    })
+    expect(websiteOnly).toMatchObject({
+      success: true,
+      data: {
+        total: { converted: 1, disqualified: 1, rate: 0.5 },
+        bySource: [
+          { source: "WEBSITE", converted: 1, disqualified: 1, rate: 0.5 },
+        ],
+      },
+    })
+  })
+
+  it("groups leads with no source under a null source row (LP4-01)", async () => {
+    const t = setup([
+      makeLeadRow({ id: "lead-1", status: "CONVERTED", source: null }),
+      makeLeadRow({ id: "lead-2", status: "DISQUALIFIED", source: null }),
+    ])
+
+    const report = await t.service.conversionReport(ACTOR, ORG, {})
+
+    expect(report).toMatchObject({
+      success: true,
+      data: {
+        total: { converted: 1, disqualified: 1, rate: 0.5 },
+        bySource: [{ source: null, converted: 1, disqualified: 1, rate: 0.5 }],
+      },
+    })
+  })
+
+  it("denies the conversion report without list:lead (LP4-01, SPEC §10)", async () => {
+    const t = setup()
+    t.permissions.setAllow(false)
+
+    const report = await t.service.conversionReport(ACTOR, ORG, {})
+
+    expect(report).toMatchObject({
+      success: false,
+      error: RoleErrorCode.ROLE_PERMISSION_DENIED,
+    })
+  })
+
   /* ---------------------------------------------------------- audit hygiene */
 
   it("writes audit metadata with ids and field names only, no personal data (LEAD-R10)", async () => {
