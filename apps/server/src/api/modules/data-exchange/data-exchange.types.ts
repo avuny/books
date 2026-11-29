@@ -1,5 +1,6 @@
 import type {
   ActivityLogAction,
+  TargetField,
   DataExchangeErrorCode,
   ImportJobStatus,
   ListImportJobsQuery,
@@ -76,6 +77,8 @@ export interface DataExchangeServiceDeps {
   }
   /** Entities that have a descriptor. Empty until phase 4. */
   entities: readonly { key: string; label: { en: string; ar: string } }[]
+  /** Destination fields of an entity, from its descriptor. Empty until phase 4 registers descriptors. */
+  targets?: (entity: string) => readonly TargetField[]
   now?: () => Date
 }
 

@@ -3,6 +3,8 @@ import { requireAuth } from "../../auth/index.js"
 import { dataExchangeService } from "../deps.js"
 import { appendImportRowsRoute } from "./append-import-rows.route.js"
 import { createImportJobRoute } from "./create-import-job.route.js"
+import { saveImportMappingRoute } from "./save-import-mapping.route.js"
+import { suggestImportMappingRoute } from "./suggest-import-mapping.route.js"
 import { getImportAnalysisRoute } from "./get-import-analysis.route.js"
 import { getImportJobRoute } from "./get-import-job.route.js"
 import { listDataExchangeEntitiesRoute } from "./list-data-exchange-entities.route.js"
@@ -17,6 +19,8 @@ export const createDataExchangeRoutes = (deps: RouteDeps) => {
   router.route("/", createImportJobRoute(deps))
   router.route("/", appendImportRowsRoute(deps))
   router.route("/", getImportAnalysisRoute(deps))
+  router.route("/", saveImportMappingRoute(deps))
+  router.route("/", suggestImportMappingRoute(deps))
   return router
 }
 

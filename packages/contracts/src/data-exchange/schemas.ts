@@ -8,6 +8,7 @@ import {
   IMPORT_MODES,
   IMPORT_SOURCE_SYSTEMS,
 } from "./constants.js"
+import { MAPPING_ISSUE_CODES, MappingDefinitionSchema } from "./mapping/index.js"
 
 export const ImportJobStatusSchema = z.enum(IMPORT_JOB_STATUSES)
 export const ImportModeSchema = z.enum(IMPORT_MODES)
@@ -86,6 +87,16 @@ export const DataExchangeEntityDtoSchema = z.object({
   label: z.object({ en: z.string(), ar: z.string() }),
   canImport: z.boolean(),
   canExport: z.boolean(),
+  /** Destination fields for the mapping step. Empty until the entity has a descriptor. */
+  fields: z.array(
+    z.object({
+      key: z.string(),
+      label: z.object({ en: z.string(), ar: z.string() }),
+      required: z.boolean(),
+      importable: z.boolean(),
+      type: z.enum(["text", "integer", "decimal", "date", "boolean", "enum", "ref"]),
+    })
+  ),
 })
 export type DataExchangeEntityDto = z.infer<typeof DataExchangeEntityDtoSchema>
 
@@ -188,3 +199,50 @@ export const ImportAnalysisSchema = z.object({
   ),
 })
 export type ImportAnalysis = z.infer<typeof ImportAnalysisSchema>
+
+// ---------------------------------------------------------------------------
+// Phase 3: mapping
+// ---------------------------------------------------------------------------
+
+/**
+ * The wire body is a plain JSON object: the mapping schema is recursive (conditions, nested sources) and
+ * the OpenAPI generator cannot describe that. The server parses it with MappingDefinitionSchema.
+ */
+export const SaveImportMappingBodySchema = z.record(z.string(), z.unknown())
+export type SaveImportMappingBody = z.infer<typeof SaveImportMappingBodySchema>
+
+export const SuggestImportMappingBodySchema = z.object({
+  profileKey: z.string().trim().min(1).max(60).optional(),
+})
+
+export const SuggestImportMappingResponseSchema = z.object({
+  /** One suggested column per destination. The wizard turns a confirmed pick into a mapping rule. */
+  rules: z.array(
+    z.object({
+      target: z.string(),
+      column: z.string(),
+      confidence: z.number(),
+      confirmed: z.boolean(),
+      tied: z.boolean(),
+    })
+  ),
+  /** Columns no destination matched. */
+  unmatchedHeaders: z.array(z.string()),
+  /** Required destinations still without a column. */
+  missingRequired: z.array(z.string()),
+})
+export type SuggestImportMappingResponse = z.infer<typeof SuggestImportMappingResponseSchema>
+
+export const ImportMappingIssueSchema = z.object({
+  code: z.enum(MAPPING_ISSUE_CODES),
+  target: z.string().optional(),
+  column: z.string().optional(),
+})
+
+/** `saved` is false when the mapping has issues; nothing is stored then and the issues say why. */
+export const SaveImportMappingResponseSchema = z.object({
+  saved: z.boolean(),
+  issues: z.array(ImportMappingIssueSchema),
+  job: ImportJobDtoSchema,
+})
+export type SaveImportMappingResponse = z.infer<typeof SaveImportMappingResponseSchema>

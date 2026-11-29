@@ -10,6 +10,7 @@
     "IMPORT_FILE_EMPTY": "The file has no rows",
     "IMPORT_FILE_UNREADABLE": "The file could not be read",
     "IMPORT_ENTITY_UNSUPPORTED": "This type of data cannot be imported yet",
+    "IMPORT_MAPPING_INVALID": "The mapping is not valid",
     "IMPORT_PERMISSION_REVOKED": "Your permission changed, so the import was paused",
     "EXPORT_TOO_LARGE": "The export is over the size limit",
     "EXPORT_RELATION_LIMIT": "Too many related records for this export",
@@ -22,7 +23,8 @@
     "steps": {
       "upload": "File",
       "format": "Format",
-      "preview": "Preview"
+      "preview": "Preview",
+      "mapping": "Mapping"
     },
     "stepLabel": "Step {current} of {total}",
     "entity": "What do you want to import?",
@@ -78,6 +80,38 @@
       "UNSUPPORTED_ENCODING": "This encoding is not supported",
       "UNSUPPORTED_TYPE": "Choose a .csv, .tsv, .txt or .xlsx file"
     },
-    "genericError": "Something went wrong. Try again."
+    "genericError": "Something went wrong. Try again.",
+    "mapping": {
+      "title": "Map columns",
+      "step": "Mapping",
+      "source": "Column in your file",
+      "skip": "Skip",
+      "required": "Required",
+      "confidence": "Match {value}%",
+      "confirm": "Confirm this match",
+      "samples": "Examples",
+      "dateFormat": "Date format",
+      "chooseFormat": "Choose a format",
+      "dateAmbiguous": "These dates can be read two ways. Choose the right one.",
+      "decimal": "Decimal separator",
+      "thousands": "Thousands separator",
+      "thousandsNone": "None",
+      "thousandsSpace": "Space",
+      "save": "Save mapping",
+      "saving": "Saving",
+      "saved": "Mapping saved (version {version}).",
+      "noFields": "This data type has no fields to map yet.",
+      "issues": {
+        "IMPORT_MAP_TARGET_UNKNOWN": "Unknown field",
+        "IMPORT_MAP_TARGET_PROTECTED": "This field cannot be imported",
+        "IMPORT_MAP_DUPLICATE_TARGET": "Field mapped twice",
+        "IMPORT_MAP_REQUIRED_MISSING": "Required field is not mapped",
+        "IMPORT_MAP_UNCONFIRMED": "Confirm this match",
+        "IMPORT_MAP_REF_ON_NON_REF": "Reference step on a plain field",
+        "IMPORT_MAP_UPDATE_FIELD": "This field cannot be updated",
+        "IMPORT_MAP_VALUE_MAP_MISSING": "Value map is missing",
+        "IMPORT_MAP_COLUMN_UNKNOWN": "Column not found in the file"
+      }
+    }
   }
 }
