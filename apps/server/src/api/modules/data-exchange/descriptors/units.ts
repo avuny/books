@@ -4,7 +4,7 @@ import type { EntityDescriptor } from "./types.js"
 const s = (v: unknown) => (typeof v === "string" ? v.trim().toLowerCase() : "")
 
 export const unitsDescriptor: EntityDescriptor = {
-  key: "units",
+  key: "unit",
   label: { en: "Units", ar: "الوحدات" },
   permissions: { create: "create:unit", update: "update:unit" },
   targets: [

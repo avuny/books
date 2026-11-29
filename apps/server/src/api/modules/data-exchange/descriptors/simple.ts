@@ -8,7 +8,7 @@ import {
 import { makeDescriptor, t } from "./make.js"
 
 export const categoriesDescriptor = makeDescriptor({
-  key: "item-categories",
+  key: "item_category",
   label: { en: "Item categories", ar: "تصنيفات الأصناف" },
   permissions: { create: "create:item-category", update: "update:item-category" },
   targets: [
@@ -22,7 +22,7 @@ export const categoriesDescriptor = makeDescriptor({
 })
 
 export const paymentTermsDescriptor = makeDescriptor({
-  key: "payment-terms",
+  key: "payment_term",
   label: { en: "Payment terms", ar: "شروط الدفع" },
   permissions: { create: "create:payment-term", update: "update:payment-term" },
   targets: [
@@ -36,7 +36,7 @@ export const paymentTermsDescriptor = makeDescriptor({
 })
 
 export const accountsDescriptor = makeDescriptor({
-  key: "accounts",
+  key: "accounting",
   label: { en: "Chart of accounts", ar: "دليل الحسابات" },
   permissions: { create: "create:accounting", update: "update:accounting" },
   targets: [
@@ -53,7 +53,7 @@ export const accountsDescriptor = makeDescriptor({
 })
 
 export const warehousesDescriptor = makeDescriptor({
-  key: "warehouses",
+  key: "warehouse",
   label: { en: "Warehouses", ar: "المستودعات" },
   permissions: { create: "create:warehouse", update: "update:warehouse" },
   targets: [
@@ -73,7 +73,7 @@ export const warehousesDescriptor = makeDescriptor({
 })
 
 export const locationsDescriptor = makeDescriptor({
-  key: "warehouse-locations",
+  key: "warehouse_location",
   label: { en: "Warehouse locations", ar: "مواقع المستودع" },
   permissions: { create: "create:warehouse-location", update: "update:warehouse-location" },
   targets: [

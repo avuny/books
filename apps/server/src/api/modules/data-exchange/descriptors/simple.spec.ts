@@ -15,3 +15,16 @@ describe("simple descriptors", () => {
     expect(categoriesDescriptor.keyOf({ parentId: null, name: "Tools" })).toBe("|tools")
   })
 })
+
+import { DESCRIPTORS } from "./index.js"
+import { MODULES } from "@avuny/contracts"
+
+describe("registry", () => {
+  it("uses permission registry module keys that carry the import action", () => {
+    for (const d of DESCRIPTORS) {
+      const m = (MODULES as Record<string, { actions: Record<string, unknown> }>)[d.key]
+      expect(m, d.key).toBeDefined()
+      expect("import" in m!.actions, d.key).toBe(true)
+    }
+  })
+})

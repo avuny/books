@@ -1,5 +1,6 @@
 import { db } from "../../db.js"
 import { permissionChecker } from "../role/index.js"
+import { DESCRIPTORS, descriptorTargets } from "./descriptors/index.js"
 import { createDataExchangeRepository } from "./data-exchange.repository.js"
 import { createDataExchangeService, type DataExchangeService } from "./data-exchange.service.js"
 import type { DataExchangeRepository } from "./data-exchange.types.js"
@@ -15,8 +16,8 @@ export function getDataExchangeService(): DataExchangeService {
   return (_service ??= createDataExchangeService({
     repository: getDataExchangeRepository(),
     permissions: permissionChecker,
-    // The descriptor registry stays empty until phase 4 adds the first entities.
-    entities: [],
+    entities: DESCRIPTORS.map((d) => ({ key: d.key, label: d.label })),
+    targets: descriptorTargets,
   }))
 }
 
