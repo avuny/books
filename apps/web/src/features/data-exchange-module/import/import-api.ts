@@ -3,6 +3,8 @@ import {
   appendImportRows,
   createImportJob,
   getImportAnalysis,
+  saveImportMapping,
+  suggestImportMapping,
   useListDataExchangeEntities,
 } from "@/api"
 import { unwrap } from "@workspace/ui/lib/api-error"
@@ -12,6 +14,8 @@ import type {
   DataExchangeEntityDto,
   ImportAnalysis,
   ImportJobDto,
+  SaveImportMappingResponse,
+  SuggestImportMappingResponse,
 } from "@avuny/contracts"
 
 export function useImportEntities(orgId: string) {
@@ -32,4 +36,12 @@ export async function sendImportPage(orgId: string, jobId: string, body: AppendI
 
 export async function fetchImportAnalysis(orgId: string, jobId: string) {
   return unwrap<ImportAnalysis>(await getImportAnalysis(orgId, jobId))
+}
+
+export async function fetchMappingSuggestion(orgId: string, jobId: string) {
+  return unwrap<SuggestImportMappingResponse>(await suggestImportMapping(orgId, jobId, {} as never))
+}
+
+export async function storeMapping(orgId: string, jobId: string, definition: Record<string, unknown>) {
+  return unwrap<SaveImportMappingResponse>(await saveImportMapping(orgId, jobId, definition as never))
 }

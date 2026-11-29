@@ -21,9 +21,10 @@ import {
   PARSE_LIMITS,
   type ParsedFile,
 } from "../parser"
+import { MappingStep } from "./mapping-step"
 import { fetchImportAnalysis, sendImportPage, startImportJob, useImportEntities } from "./import-api"
 
-const STEPS = ["upload", "format", "preview"] as const
+const STEPS = ["upload", "format", "preview", "mapping"] as const
 type Step = (typeof STEPS)[number]
 
 const DELIMITERS = [
@@ -55,6 +56,7 @@ export function ImportWizard({ orgId }: { orgId: string }) {
   const [error, setError] = useState<string | null>(null)
   const [progress, setProgress] = useState<{ page: number; pages: number } | null>(null)
   const [analysis, setAnalysis] = useState<ImportAnalysis | null>(null)
+  const [jobId, setJobId] = useState<string | null>(null)
 
   const describe = (e: unknown) => {
     if (e instanceof ParseError) {
@@ -111,6 +113,7 @@ export function ImportWizard({ orgId }: { orgId: string }) {
         parseSettings: settings,
         sourceSystem: "generic",
       })
+      setJobId(job.id)
       const pages = toPages(parsed.rows)
       for (const [i, page] of pages.entries()) {
         setProgress({ page: i + 1, pages: pages.length })
@@ -292,11 +295,18 @@ export function ImportWizard({ orgId }: { orgId: string }) {
               </table>
             </div>
             <PreviewTable headers={analysis.headers} rows={analysis.sampleRows} title={t("import.previewRows")} />
+            <Button onClick={() => setStep("mapping")}>{t("import.continue")}</Button>
           </div>
         ) : null,
+      mapping: () => {
+        const ent = entities.find((e) => e.key === entity)
+        return analysis && jobId && ent ? (
+          <MappingStep orgId={orgId} jobId={jobId} entity={ent} analysis={analysis} />
+        ) : null
+      },
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [entities, isLoading, entity, settings, source, parsed, progress, analysis, t]
+    [entities, isLoading, entity, settings, source, parsed, progress, analysis, jobId, orgId, t]
   )
 
   return (
