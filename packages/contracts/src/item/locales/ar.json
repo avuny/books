@@ -3,6 +3,8 @@
     "ITEM_NOT_FOUND": "الصنف غير موجود.",
     "ITEM_FORBIDDEN": "ليس لديك صلاحية الوصول إلى هذا الصنف.",
     "ITEM_NAME_TAKEN": "يوجد صنف بهذا الاسم بالفعل.",
+    "ITEM_SKU_EXISTS": "يوجد صنف بنفس رمز SKU بالفعل.",
+    "ITEM_BARCODE_EXISTS": "يوجد صنف بنفس الباركود بالفعل.",
     "ITEM_CATEGORY_INVALID": "اختر فئة نشطة من هذه المؤسسة.",
     "ITEM_UNIT_INVALID": "اختر وحدة أساسية نشطة.",
     "ITEM_UNIT_COLLECTION_INVALID": "مجموعة الوحدات المحددة غير موجودة.",
@@ -85,6 +87,14 @@
     "name": {
       "label": "الاسم",
       "placeholder": "مثال: أسمنت رويال"
+    },
+    "sku": {
+      "label": "SKU",
+      "placeholder": "اختياري، مثال CEM-50"
+    },
+    "barcode": {
+      "label": "الباركود",
+      "placeholder": "اختياري، الرمز الممسوح"
     },
     "description": {
       "label": "الوصف",
@@ -235,6 +245,7 @@
   },
   "table": {
     "name": "الصنف",
+    "sku": "SKU",
     "category": "الفئة",
     "baseUnit": "الوحدة الأساسية",
     "tracking": "التتبع",

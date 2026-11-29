@@ -115,3 +115,11 @@ Owner decisions already given (2026-11-27, WhatsApp): block stock-in with no val
 - Service level only in this PR. No migration, no route yet. Owner approved starting phase 5 (2026-11-28, relayed by the main agent).
 - Conversion needs all stock rows to match the FIFO layers in total (R36). A drift returns the rows that differ. Nothing is converted automatically, and nothing in this PR calls the conversion.
 - Open: the endpoint `POST /items/:id/convert-valuation-method` with permission `inventory_costing.convert`, the readiness endpoint, and the web UI.
+
+### Sales delivery on the engine (#99), 2026-11-28
+
+- Sales delivery posting now asks the stock movement to cost every line through the valuation engine (`engineCosted`), reads the value taken out per movement line, and journals `sale_cost` with their sum (R38). The delivery's own FIFO layer walk (`salesCostingAdapter.consume`) is removed. Reversal still restores layers from the recorded allocations (a no-op for WAC items, whose pool the movement reversal restores).
+- For FIFO items the engine takes the same layers in the same order as the removed code, so existing items cost the same. A line the layers cannot cover still fails with SALES_DELIVERY_COST_UNAVAILABLE (as before, now also when the engine reports a cost error). No migration.
+- #99 conditions from Bot-001's comment: sales delivery unit tests stay green; no failure on legacy stock beyond what failed before; no COGS change for existing items; prod sales smoke with new documents after release; Bot-001 reviews before merge.
+- The ITEM_VALUATION_METHOD_NOT_READY guard stays until purchase return also uses the engine.
+- Not covered: no integration test for sales delivery posting on a real database (needs the sales order setup). Unit tests only.

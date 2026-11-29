@@ -2,9 +2,11 @@ import { z } from "@avuny/zod"
 import {
   DEFAULT_INVENTORY_VALUATION_METHOD,
   INVENTORY_VALUATION_METHODS,
+  ITEM_BARCODE_MAX_LENGTH,
   ITEM_DESCRIPTION_MAX_LENGTH,
   ITEM_NAME_MAX_LENGTH,
   ITEM_NAME_MIN_LENGTH,
+  ITEM_SKU_MAX_LENGTH,
   SHELF_LIFE_UNITS,
   UNIT_QUANTITY_PATTERN,
 } from "@avuny/contracts"
@@ -30,6 +32,9 @@ const optionalId = z.preprocess(blankToUndefined, z.string().uuid().optional())
 const ItemFormShape = z.object({
   name: z.string().trim().min(ITEM_NAME_MIN_LENGTH).max(ITEM_NAME_MAX_LENGTH),
   description: z.string().trim().max(ITEM_DESCRIPTION_MAX_LENGTH),
+  /** Blank = no SKU / barcode (sent as null). */
+  sku: z.string().trim().max(ITEM_SKU_MAX_LENGTH),
+  barcode: z.string().trim().max(ITEM_BARCODE_MAX_LENGTH),
   categoryId: z.string().uuid("Choose a category"),
   baseUnitId: optionalId,
   unitCollectionId: optionalId,
@@ -213,6 +218,8 @@ export function getCreateItemDefaults(
   return {
     name: defaultName ?? "",
     description: "",
+    sku: "",
+    barcode: "",
     categoryId: "",
     baseUnitId: "",
     unitCollectionId: "",
@@ -239,6 +246,8 @@ export function getUpdateItemDefaults(item: ItemDto): UpdateItemFormInput {
   return {
     name: item.name,
     description: item.description ?? "",
+    sku: item.sku ?? "",
+    barcode: item.barcode ?? "",
     categoryId: item.categoryId,
     baseUnitId: item.baseUnit.id,
     unitCollectionId: item.unitCollectionId ?? "",
@@ -311,6 +320,8 @@ export function toCreateItemInput(
   return {
     name: values.name,
     description: values.description || null,
+    sku: values.sku || null,
+    barcode: values.barcode || null,
     categoryId: values.categoryId,
     ...(values.unitCollectionId
       ? { unitCollectionId: values.unitCollectionId }
@@ -351,6 +362,8 @@ export function toUpdateItemInput(
   return {
     name: values.name,
     description: values.description || null,
+    sku: values.sku || null,
+    barcode: values.barcode || null,
     categoryId: values.categoryId,
     ...(values.unitCollectionId &&
     values.unitCollectionId !== current.unitCollectionId

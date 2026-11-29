@@ -8,6 +8,11 @@ import healthRoute from "./health.route.js"
 import { platformAuthRoutes } from "./modules/platform-auth/index.js"
 import { platformAdminRoutes } from "./modules/platform-admin/index.js"
 import { platformRoleRoutes } from "./modules/platform-role/index.js"
+import { platformRegistryRoutes } from "./modules/platform-registry/index.js"
+import { platformOrganizationRoutes } from "./modules/platform-organization/index.js"
+import { platformUserRoutes } from "./modules/platform-user/index.js"
+import { platformSeedChangeRoutes } from "./modules/platform-seed-change/index.js"
+import { platformPlanRoutes } from "./modules/platform-plan/index.js"
 import { onError } from "./onError.js"
 
 const APP_NAME = "avuny-platform-api"
@@ -54,6 +59,11 @@ app.route("/", healthRoute)
 app.route("/", platformAuthRoutes)
 app.route("/", platformAdminRoutes)
 app.route("/", platformRoleRoutes)
+app.route("/", platformPlanRoutes)
+app.route("/", platformRegistryRoutes)
+app.route("/", platformSeedChangeRoutes)
+app.route("/", platformOrganizationRoutes)
+app.route("/", platformUserRoutes)
 
 app.notFound((c) =>
   c.json(

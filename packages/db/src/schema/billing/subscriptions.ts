@@ -1,0 +1,214 @@
+import { sql } from "drizzle-orm"
+import {
+  boolean,
+  check,
+  index,
+  integer,
+  jsonb,
+  pgEnum,
+  pgTable,
+  text,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core"
+import {
+  ACCESS_STATES,
+  OVERRIDE_REASON_MAX_LENGTH,
+  SUBSCRIPTION_LIVE_STATUSES,
+  SUBSCRIPTION_STATUSES,
+} from "@avuny/contracts/entitlement"
+import { lengthBetween, pk, timestamps, timestamptz } from "../_helpers.js"
+import { orgRef } from "../organization/organizations.js"
+import { users } from "../user/users.js"
+import { platformAdmins } from "../platform/admins.js"
+import { addons, entitlementKindEnum, planVersions, plans } from "./plans.js"
+
+export const subscriptionStatusEnum = pgEnum(
+  "subscription_status",
+  SUBSCRIPTION_STATUSES
+)
+export const accessStateEnum = pgEnum(
+  "organization_access_state",
+  ACCESS_STATES
+)
+
+const liveStatusList = sql.raw(
+  SUBSCRIPTION_LIVE_STATUSES.map((s) => `'${s}'`).join(", ")
+)
+
+/**
+ * SUBSCRIPTIONS: one live subscription per organization (partial unique index on the live
+ * statuses, SPEC 3.1). History stays: canceled and expired rows are kept.
+ * Provider columns are null for plans granted by an admin (Enterprise, legacy).
+ */
+export const subscriptions = pgTable(
+  "subscriptions",
+  {
+    id: pk(),
+    orgId: orgRef(),
+    planId: uuid("plan_id")
+      .notNull()
+      .references(() => plans.id, { onDelete: "restrict" }),
+    // The version this subscription was sold on (Q20). Null = unpinned, follows the plan's published version.
+    planVersionId: uuid("plan_version_id").references(() => planVersions.id, {
+      onDelete: "restrict",
+    }),
+    // A newer published version this subscription moves to at its next renewal (Q20: removals and
+    // reductions wait for renewal, additions apply at once). Until then entitlements are the more
+    // generous of the pinned and the pending version.
+    pendingPlanVersionId: uuid("pending_plan_version_id").references(
+      () => planVersions.id,
+      { onDelete: "restrict" }
+    ),
+    status: subscriptionStatusEnum("status").notNull().default("created"),
+    provider: text("provider"),
+    providerSubscriptionRef: text("provider_subscription_ref"),
+    trialEndsAt: timestamptz("trial_ends_at"),
+    currentPeriodStart: timestamptz("current_period_start"),
+    currentPeriodEnd: timestamptz("current_period_end"),
+    cancelAtPeriodEnd: boolean("cancel_at_period_end").notNull().default(false),
+    canceledAt: timestamptz("canceled_at"),
+    // Timestamp of the newest applied provider event; older events are ignored (R18).
+    lastEventAt: timestamptz("last_event_at"),
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex("subscriptions_org_live_uidx")
+      .on(t.orgId)
+      .where(sql`${t.status} in (${liveStatusList})`),
+    uniqueIndex("subscriptions_provider_ref_uidx")
+      .on(t.provider, t.providerSubscriptionRef)
+      .where(sql`${t.providerSubscriptionRef} is not null`),
+    index("subscriptions_org_idx").on(t.orgId),
+    index("subscriptions_plan_idx").on(t.planId),
+    index("subscriptions_plan_version_idx").on(t.planVersionId),
+    index("subscriptions_period_end_idx").on(t.currentPeriodEnd),
+    check(
+      "subscriptions_period_chk",
+      sql`${t.currentPeriodStart} is null or ${t.currentPeriodEnd} is null or ${t.currentPeriodEnd} > ${t.currentPeriodStart}`
+    ),
+    // Provider and reference come as a pair.
+    check(
+      "subscriptions_provider_pair_chk",
+      sql`(${t.provider} is null) = (${t.providerSubscriptionRef} is null)`
+    ),
+  ]
+)
+
+/** SUBSCRIPTION_ADDONS: add-ons on a subscription, with a quantity. */
+export const subscriptionAddons = pgTable(
+  "subscription_addons",
+  {
+    id: pk(),
+    subscriptionId: uuid("subscription_id")
+      .notNull()
+      .references(() => subscriptions.id, { onDelete: "cascade" }),
+    addonId: uuid("addon_id")
+      .notNull()
+      .references(() => addons.id, { onDelete: "restrict" }),
+    quantity: integer("quantity").notNull().default(1),
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex("subscription_addons_sub_addon_uidx").on(
+      t.subscriptionId,
+      t.addonId
+    ),
+    index("subscription_addons_addon_idx").on(t.addonId),
+    check("subscription_addons_quantity_chk", sql`${t.quantity} >= 1`),
+  ]
+)
+
+/**
+ * ORGANIZATION_MODULES: owner switches (R2). Rows are created lazily; a missing row means
+ * the catalog default for the module.
+ */
+export const organizationModules = pgTable(
+  "organization_modules",
+  {
+    id: pk(),
+    orgId: orgRef("cascade"),
+    moduleKey: text("module_key").notNull(),
+    enabled: boolean("enabled").notNull(),
+    changedBy: uuid("changed_by").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    changedAt: timestamptz("changed_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("organization_modules_org_module_uidx").on(
+      t.orgId,
+      t.moduleKey
+    ),
+    check("organization_modules_key_chk", sql`${t.moduleKey} like 'module.%'`),
+  ]
+)
+
+/**
+ * ORGANIZATION_ENTITLEMENT_OVERRIDES: admin grants that replace the resolved value last (R1).
+ * Every override has a reason; an expired override is ignored by the resolver.
+ */
+export const organizationEntitlementOverrides = pgTable(
+  "organization_entitlement_overrides",
+  {
+    id: pk(),
+    orgId: orgRef("cascade"),
+    key: text("key").notNull(),
+    kind: entitlementKindEnum("kind").notNull(),
+    value: jsonb("value").$type<boolean | string | number>().notNull(),
+    reason: text("reason").notNull(),
+    grantedBy: uuid("granted_by").references(() => platformAdmins.id, {
+      onDelete: "set null",
+    }),
+    expiresAt: timestamptz("expires_at"),
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex("organization_entitlement_overrides_org_key_uidx").on(
+      t.orgId,
+      t.key
+    ),
+    index("organization_entitlement_overrides_expires_idx").on(t.expiresAt),
+    check(
+      "organization_entitlement_overrides_key_prefix_chk",
+      sql`${t.key} like ${t.kind}::text || '.%'`
+    ),
+    check(
+      "organization_entitlement_overrides_value_chk",
+      sql`jsonb_typeof(${t.value}) in ('boolean', 'string', 'number')`
+    ),
+    check(
+      "organization_entitlement_overrides_reason_chk",
+      lengthBetween(t.reason, 1, OVERRIDE_REASON_MAX_LENGTH)
+    ),
+  ]
+)
+
+/**
+ * ORGANIZATION_ENTITLEMENTS: the resolved snapshot, one row per organization (R5, R8).
+ * Written in the transaction that changed its inputs; `version` only grows.
+ */
+export const organizationEntitlements = pgTable(
+  "organization_entitlements",
+  {
+    id: pk(),
+    orgId: orgRef("cascade"),
+    version: integer("version").notNull().default(1),
+    resolved: jsonb("resolved").$type<Record<string, unknown>>().notNull(),
+    accessState: accessStateEnum("access_state").notNull().default("full"),
+    computedAt: timestamptz("computed_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("organization_entitlements_org_uidx").on(t.orgId),
+    check("organization_entitlements_version_chk", sql`${t.version} >= 1`),
+  ]
+)
+
+export type Subscription = typeof subscriptions.$inferSelect
+export type NewSubscription = typeof subscriptions.$inferInsert
+export type SubscriptionAddon = typeof subscriptionAddons.$inferSelect
+export type OrganizationModule = typeof organizationModules.$inferSelect
+export type OrganizationEntitlementOverride =
+  typeof organizationEntitlementOverrides.$inferSelect
+export type OrganizationEntitlements =
+  typeof organizationEntitlements.$inferSelect

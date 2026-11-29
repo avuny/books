@@ -1,0 +1,64 @@
+import {
+  PRODUCT_MODULES,
+  PRODUCT_MODULE_KEYS,
+} from "../modules/product-modules.js"
+
+/**
+ * The entitlement catalog as defined in code (PLATFORM-ADMIN-SPEC 4.1). The seed syncs it into the
+ * `catalog_*` tables. Keys are added here only together with the code that enforces them (SPEC 2.4,
+ * R7), so `ENTITLEMENT_FEATURE_CATALOG` and `ENTITLEMENT_LIMIT_CATALOG` start empty. What a plan includes, and the values of
+ * features and limits per plan, are data configured in the admin app, not listed here.
+ */
+
+export interface CatalogModuleDefinition {
+  /** `module.<key>` */
+  key: string
+  moduleKey: string
+  label: string
+  /** Where the module is enforced (route group, middleware), for the admin matrix. */
+  enforcedBy: string | null
+  defaultOn: boolean
+  showLocked: boolean
+  sort: number
+}
+
+export interface CatalogFeatureDefinition {
+  /** `feature.<name>` */
+  key: string
+  label: string
+  valueType: "boolean" | "enum"
+  /** Ordered, lowest first. Required for `enum`. */
+  enumValues?: readonly string[]
+  defaultValue: boolean | string
+  enforcedBy: string | null
+  sort: number
+}
+
+export interface CatalogLimitDefinition {
+  /** `limit.<name>` */
+  key: string
+  label: string
+  unit: string
+  scope?: string | null
+  /** -1 = unlimited. */
+  defaultValue: number
+  enforcedBy: string | null
+  sort: number
+}
+
+export const ENTITLEMENT_MODULE_CATALOG: readonly CatalogModuleDefinition[] =
+  PRODUCT_MODULE_KEYS.filter((k) => PRODUCT_MODULES[k].switchable).map(
+    (k, i) => ({
+      key: `module.${k}`,
+      moduleKey: k,
+      label: PRODUCT_MODULES[k].label.en,
+      enforcedBy: null,
+      defaultOn: PRODUCT_MODULES[k].defaultOn,
+      showLocked: PRODUCT_MODULES[k].showLocked,
+      sort: (i + 1) * 10,
+    })
+  )
+
+export const ENTITLEMENT_FEATURE_CATALOG: readonly CatalogFeatureDefinition[] =
+  []
+export const ENTITLEMENT_LIMIT_CATALOG: readonly CatalogLimitDefinition[] = []

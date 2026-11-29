@@ -1,0 +1,101 @@
+import { describe, expect, it } from "vitest"
+import type { ImportJob } from "@avuny/db"
+import { createDataExchangeService } from "./data-exchange.service.js"
+import type { DataExchangeRepository } from "./data-exchange.types.js"
+
+const ORG = "11111111-1111-4111-8111-111111111111"
+const ME = "22222222-2222-4222-8222-222222222222"
+const OTHER = "33333333-3333-4333-8333-333333333333"
+
+const job = (over: Partial<ImportJob>): ImportJob =>
+  ({
+    id: "44444444-4444-4444-8444-444444444444",
+    orgId: ORG,
+    entity: "item",
+    status: "UPLOADED",
+    mode: "CREATE_ONLY",
+    errorPolicy: "SKIP_INVALID",
+    createdBy: OTHER,
+    sourceSystem: "generic",
+    fileName: null,
+    fileSize: null,
+    mappingVersion: 0,
+    validatedMappingVersion: 0,
+    lastErrorCode: null,
+    lastAdvanceAt: null,
+    startedAt: null,
+    finishedAt: null,
+    expiresAt: null,
+    createdAt: new Date("2026-01-01T00:00:00Z"),
+    updatedAt: new Date("2026-01-01T00:00:00Z"),
+    totalRows: 0, validRows: 0, invalidRows: 0, createdCount: 0, updatedCount: 0,
+    unchangedCount: 0, skippedCount: 0, failedCount: 0, warningCount: 0,
+    ...over,
+  }) as ImportJob
+
+function setup(held: string[], jobs: ImportJob[]) {
+  const seen: { visibility?: unknown } = {}
+  const repository = {
+    findJob: async (orgId: string, id: string) => jobs.find((j) => j.orgId === orgId && j.id === id) ?? null,
+    listJobs: async (_o: string, visibility: unknown) => {
+      seen.visibility = visibility
+      return { rows: jobs, total: jobs.length }
+    },
+  } as unknown as DataExchangeRepository
+  const service = createDataExchangeService({
+    repository,
+    permissions: { check: async (_a, key) => held.includes(key) },
+    entities: [{ key: "item", label: { en: "Items", ar: "الأصناف" } }],
+  })
+  return { service, seen }
+}
+
+describe("data-exchange service", () => {
+  it("refuses everything without any import or export key", async () => {
+    const { service } = setup([], [job({})])
+    for (const r of [
+      await service.listEntities(ME, ORG),
+      await service.getJob(ME, ORG, job({}).id),
+      await service.listJobs(ME, ORG, { page: 1, pageSize: 20 }),
+    ]) {
+      expect(r).toMatchObject({ success: false, error: "DATA_EXCHANGE_FORBIDDEN" })
+    }
+  })
+
+  it("lists only entities the caller holds a key for", async () => {
+    const { service } = setup(["export:item"], [])
+    const r = await service.listEntities(ME, ORG)
+    expect(r).toMatchObject({ success: true, data: { items: [{ key: "item", canImport: false, canExport: true }] } })
+    const none = setup(["import:vendor"], [])
+    expect(await none.service.listEntities(ME, ORG)).toMatchObject({ success: true, data: { items: [] } })
+  })
+
+  it("shows a job to its creator, or to a holder of the entity key, else not found", async () => {
+    const j = job({ createdBy: OTHER, entity: "item" })
+    expect(await setup(["import:vendor"], [j]).service.getJob(ME, ORG, j.id)).toMatchObject({
+      success: false,
+      error: "DATA_EXCHANGE_JOB_NOT_FOUND",
+    })
+    expect(await setup(["import:item"], [j]).service.getJob(ME, ORG, j.id)).toMatchObject({ success: true })
+    expect(await setup(["import:vendor"], [job({ createdBy: ME })]).service.getJob(ME, ORG, j.id)).toMatchObject({
+      success: true,
+    })
+    expect(await setup(["import:item"], [j]).service.getJob(ME, "99999999-9999-4999-8999-999999999999", j.id)).toMatchObject({
+      success: false,
+      error: "DATA_EXCHANGE_JOB_NOT_FOUND",
+    })
+  })
+
+  it("passes the entities the caller may import as list visibility", async () => {
+    const { service, seen } = setup(["import:item", "export:vendor", "import:item-category"], [])
+    await service.listJobs(ME, ORG, { page: 1, pageSize: 20 })
+    expect(seen.visibility).toEqual({ actorId: ME, entities: expect.arrayContaining(["item", "item_category"]) })
+    expect((seen.visibility as { entities: string[] }).entities).not.toContain("vendor")
+  })
+
+  it("marks a processing job stalled after 5 minutes without an advance", async () => {
+    const j = job({ createdBy: ME, status: "PROCESSING", lastAdvanceAt: new Date(Date.now() - 6 * 60_000) })
+    const r = await setup(["import:item"], [j]).service.getJob(ME, ORG, j.id)
+    expect(r).toMatchObject({ success: true, data: { stalled: true } })
+  })
+})

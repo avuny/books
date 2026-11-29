@@ -1,0 +1,98 @@
+import { beforeAll, describe, expect, it } from "vitest"
+import { and, eq } from "drizzle-orm"
+import {
+  SYSTEM_PLANS,
+  systemPlanEntitlements,
+} from "@avuny/contracts/entitlement"
+import { planEntitlements, planVersions, plans } from "@avuny/db"
+import { createTestApp } from "./test-support/index.js"
+import { syncSystemPlans } from "./plan.seed.js"
+
+describe("syncSystemPlans (real database)", () => {
+  let db: typeof import("./db.js").db
+  beforeAll(async () => {
+    await createTestApp()
+    db = (await import("./db.js")).db
+  })
+
+  const modulesOf = async (code: string) => {
+    const [plan] = await db.select().from(plans).where(eq(plans.code, code))
+    const [version] = plan
+      ? await db
+          .select()
+          .from(planVersions)
+          .where(
+            and(
+              eq(planVersions.planId, plan.id),
+              eq(planVersions.status, "published")
+            )
+          )
+      : []
+    const rows = version
+      ? await db
+          .select()
+          .from(planEntitlements)
+          .where(eq(planEntitlements.planVersionId, version.id))
+      : []
+    return { plan, version, rows }
+  }
+
+  it("creates the four system plans with their module entitlements", async () => {
+    for (const def of SYSTEM_PLANS) {
+      const { plan, version, rows } = await modulesOf(def.code)
+      expect(version?.version).toBe(1)
+      expect(plan?.isPublic).toBe(def.isPublic)
+      expect(plan?.isPurchasable).toBe(def.isPurchasable)
+      expect(plan?.trialDays).toBe(def.trialDays)
+      const expected = systemPlanEntitlements(def)
+      expect(rows.map((r) => [r.key, r.value]).sort()).toEqual(
+        expected.map((e) => [e.key, e.value]).sort()
+      )
+    }
+  })
+
+  it("is idempotent and does not overwrite admin edits on non-legacy plans", async () => {
+    const { plan, rows } = await modulesOf("free")
+    const sales = rows.find((r) => r.key === "module.sales")!
+    await db
+      .update(planEntitlements)
+      .set({ value: true })
+      .where(eq(planEntitlements.id, sales.id))
+    await db
+      .update(plans)
+      .set({ name: "Free (edited)" })
+      .where(eq(plans.id, plan!.id))
+    const summary = await syncSystemPlans(db)
+    expect(summary).toEqual({ plansCreated: 0, entitlementsInserted: 0 })
+    const after = await modulesOf("free")
+    expect(after.plan?.name).toBe("Free (edited)")
+    expect(after.rows.find((r) => r.key === "module.sales")?.value).toBe(true)
+  })
+
+  it("does not touch legacy either: admins own every plan after the first insert", async () => {
+    const { rows } = await modulesOf("legacy")
+    const row = rows.find((r) => r.key === "module.assembly")!
+    await db.delete(planEntitlements).where(eq(planEntitlements.id, row.id))
+    const summary = await syncSystemPlans(db)
+    expect(summary).toEqual({ plansCreated: 0, entitlementsInserted: 0 })
+    expect(
+      (await modulesOf("legacy")).rows.find((r) => r.key === "module.assembly")
+    ).toBeUndefined()
+    // restore for other tests in this file's database
+    const { version } = await modulesOf("legacy")
+    await db.insert(planEntitlements).values({
+      planVersionId: version!.id,
+      key: "module.assembly",
+      kind: "module",
+      value: true,
+    })
+  })
+
+  it("flags exactly one starter default plan for new organizations", async () => {
+    const all = await db.select().from(plans)
+    const flagged = all.filter(
+      (p) => (p.metadata as { defaultForNewOrgs?: boolean }).defaultForNewOrgs
+    )
+    expect(flagged.map((p) => p.code)).toEqual(["free"])
+  })
+})

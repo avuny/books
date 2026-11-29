@@ -1,4 +1,11 @@
-import { PlatformManagementErrorCode as Code } from "@avuny/contracts/platform-admin"
+import {
+  PlatformManagementErrorCode as Code,
+  PlatformPlanErrorCode as PlanCode,
+  PlatformOrganizationErrorCode,
+  PlatformUserErrorCode,
+  PlatformSeedChangeErrorCode,
+  PlatformSidebarOverrideErrorCode,
+} from "@avuny/contracts/platform-admin"
 
 /** HTTP mapping for admin and role management errors (A1-05). */
 export const platformManagementErrorsHttpMap = {
@@ -53,5 +60,91 @@ export const platformManagementErrorsHttpMap = {
   [Code.INVALID_PERMISSIONS]: {
     statusCode: 422,
     responseMessage: "Unknown permission",
+  },
+} as const
+
+/** HTTP mapping for plan configurator errors (A2-02). */
+export const platformPlanErrorsHttpMap = {
+  [PlanCode.PLAN_NOT_FOUND]: {
+    statusCode: 404,
+    responseMessage: "Plan not found",
+  },
+  [PlanCode.VERSION_NOT_FOUND]: {
+    statusCode: 404,
+    responseMessage: "Version not found",
+  },
+  [PlanCode.NO_DRAFT]: {
+    statusCode: 409,
+    responseMessage: "This plan has no draft",
+  },
+  [PlanCode.DRAFT_EXISTS]: {
+    statusCode: 409,
+    responseMessage: "This plan already has a draft",
+  },
+  [PlanCode.PLAN_INVALID]: {
+    statusCode: 422,
+    responseMessage: "The draft has problems",
+  },
+} as const
+
+/** HTTP mapping for sidebar override errors (A3-02). */
+export const platformSidebarOverrideErrorsHttpMap = {
+  [PlatformSidebarOverrideErrorCode.UNKNOWN_KEY]: {
+    statusCode: 422,
+    responseMessage: "That key is not in the registry",
+  },
+  [PlatformSidebarOverrideErrorCode.OVERRIDE_NOT_FOUND]: {
+    statusCode: 404,
+    responseMessage: "No override for that key",
+  },
+} as const
+
+/** HTTP mapping for seed change request errors (A3-03). */
+export const platformSeedChangeErrorsHttpMap = {
+  [PlatformSeedChangeErrorCode.ROLE_NOT_FOUND]: {
+    statusCode: 404,
+    responseMessage: "That built-in role does not exist in code",
+  },
+  [PlatformSeedChangeErrorCode.CHANGE_INVALID]: {
+    statusCode: 422,
+    responseMessage: "The change does not fit the registry or the role",
+  },
+  [PlatformSeedChangeErrorCode.REQUEST_NOT_FOUND]: {
+    statusCode: 404,
+    responseMessage: "Change request not found",
+  },
+  [PlatformSeedChangeErrorCode.REQUEST_CLOSED]: {
+    statusCode: 409,
+    responseMessage: "This change request is closed",
+  },
+} as const
+
+/** HTTP mapping for organization screens (A4-01). */
+export const platformOrganizationErrorsHttpMap = {
+  [PlatformOrganizationErrorCode.ORGANIZATION_NOT_FOUND]: {
+    statusCode: 404,
+    responseMessage: "Organization not found",
+  },
+  [PlatformOrganizationErrorCode.INVALID_CURSOR]: {
+    statusCode: 422,
+    responseMessage: "Invalid cursor",
+  },
+} as const
+
+/** HTTP mapping for tenant user screens (A4-03). */
+export const platformUserErrorsHttpMap = {
+  [PlatformUserErrorCode.USER_NOT_FOUND]: { statusCode: 404, responseMessage: "User not found" },
+  [PlatformUserErrorCode.INVALID_CURSOR]: { statusCode: 422, responseMessage: "Invalid cursor" },
+  [PlatformUserErrorCode.ALREADY_DISABLED]: {
+    statusCode: 409,
+    responseMessage: "This user is already disabled",
+  },
+  [PlatformUserErrorCode.NOT_DISABLED]: {
+    statusCode: 409,
+    responseMessage: "This user is not disabled",
+  },
+  [PlatformUserErrorCode.PROTECTED_USER]: {
+    statusCode: 403,
+    responseMessage: "This user cannot be disabled from the panel",
   },
 } as const

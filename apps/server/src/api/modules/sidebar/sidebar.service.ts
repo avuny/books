@@ -1,6 +1,8 @@
 import { ok, type Result } from "@avuny/utils"
 import {
+  applySidebarOverrides,
   getSidebarLabels,
+  type SidebarOverride,
   SIDEBAR_TREE,
   type SidebarDto,
   type SidebarItemDto,
@@ -52,7 +54,8 @@ const OPTIONS = SIDEBAR_TREE.flatMap((heading) =>
 )
 
 export interface SidebarServiceDeps {
-  repository: Pick<SidebarRepository, "listActiveCatalog">
+  repository: Pick<SidebarRepository, "listActiveCatalog"> &
+    Partial<Pick<SidebarRepository, "listOverrides">>
   gate: SidebarPermissionGate
   cache?: SidebarCache
 }
@@ -139,8 +142,16 @@ export function createSidebarService({
       })
     })
 
+    // Override then registry (A3-02). Presentation only, applied after the permission gate.
+    let overrides: SidebarOverride[] = []
+    try {
+      overrides = (await repository.listOverrides?.()) ?? []
+    } catch {
+      // a broken override read must never hide the sidebar; fall back to the registry
+    }
+
     return ok({
-      data: [...items.values()],
+      data: applySidebarOverrides([...items.values()], overrides, lang),
       msg: "Sidebar retrieved successfully",
     })
   }

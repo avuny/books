@@ -50,6 +50,8 @@
       "read": "View",
       "update": "Edit",
       "delete": "Delete",
+      "import": "Import",
+      "export": "Export",
       "deactivate": "Deactivate / reactivate",
       "assign": "Assign to members",
       "confirm": "Confirm",

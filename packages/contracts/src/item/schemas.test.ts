@@ -31,6 +31,29 @@ describe("CreateItemSchema", () => {
   })
 })
 
+describe("item sku and barcode", () => {
+  const withUnit = { ...base, baseUnitId: uuid(2) }
+  it("are optional, trimmed and kept as text (leading zeros survive)", () => {
+    expect(CreateItemSchema.parse(withUnit)).not.toHaveProperty("sku")
+    expect(CreateItemSchema.parse({ ...withUnit, sku: "  CEM-50 ", barcode: " 0012345 " })).toMatchObject({
+      sku: "CEM-50",
+      barcode: "0012345",
+    })
+  })
+  it("refuse blank values and values over the limits", () => {
+    expect(CreateItemSchema.safeParse({ ...withUnit, sku: "   " }).success).toBe(false)
+    expect(CreateItemSchema.safeParse({ ...withUnit, sku: "x".repeat(100) }).success).toBe(true)
+    expect(CreateItemSchema.safeParse({ ...withUnit, sku: "x".repeat(101) }).success).toBe(false)
+    expect(CreateItemSchema.safeParse({ ...withUnit, barcode: "1".repeat(64) }).success).toBe(true)
+    expect(CreateItemSchema.safeParse({ ...withUnit, barcode: "1".repeat(65) }).success).toBe(false)
+  })
+  it("null clears them on update, and a sku-only update is a valid update", () => {
+    expect(UpdateItemSchema.safeParse({ sku: null, barcode: null }).success).toBe(true)
+    expect(UpdateItemSchema.safeParse({ sku: "A-1" }).success).toBe(true)
+    expect(UpdateItemSchema.safeParse({ sku: "" }).success).toBe(false)
+  })
+})
+
 describe("UpdateItemSchema", () => {
   it("needs a field and refuses both unit selectors at once", () => {
     expect(UpdateItemSchema.safeParse({}).success).toBe(false)

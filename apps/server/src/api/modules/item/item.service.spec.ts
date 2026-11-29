@@ -10,6 +10,8 @@ const item = (o: Partial<Item> = {}): Item => ({
   orgId: "org-1",
   name: "Royal Cement",
   description: null,
+  sku: null,
+  barcode: null,
   baseUnitId: "u-kg",
   unitCollectionId: "c-1",
   categoryId: "cat-1",
@@ -74,6 +76,8 @@ function setup() {
     list: vi.fn(),
     listOptions: vi.fn(),
     nameTaken: vi.fn(async () => false),
+    skuTaken: vi.fn(async () => false),
+    barcodeTaken: vi.fn(async () => false),
     insertItem: vi.fn(async () => ({ ok: true as const, row: item() })),
     updateItem: vi.fn(async () => ({ ok: true as const, row: item() })),
     upsertSettings: vi.fn(async () => {}),
@@ -169,6 +173,52 @@ describe("itemService", () => {
       const res = await t.service.create("u1", "org-1", createInput)
       expect(res).toMatchObject({ success: false, error: "ITEM_NAME_TAKEN" })
       expect(t.unitRepository.insertCollection).not.toHaveBeenCalled()
+    })
+
+    it("an SKU clash fails before the automatic collection is created", async () => {
+      t.repository.skuTaken.mockResolvedValue(true)
+      const res = await t.service.create("u1", "org-1", { ...createInput, sku: "CEM-50" })
+      expect(res).toMatchObject({ success: false, error: "ITEM_SKU_EXISTS" })
+      expect(t.repository.skuTaken).toHaveBeenCalledWith("org-1", "CEM-50", undefined, expect.anything())
+      expect(t.unitRepository.insertCollection).not.toHaveBeenCalled()
+    })
+
+    it("a barcode clash fails before the automatic collection is created", async () => {
+      t.repository.barcodeTaken.mockResolvedValue(true)
+      const res = await t.service.create("u1", "org-1", { ...createInput, barcode: "0012345" })
+      expect(res).toMatchObject({ success: false, error: "ITEM_BARCODE_EXISTS" })
+      expect(t.unitRepository.insertCollection).not.toHaveBeenCalled()
+    })
+
+    it("without sku or barcode no uniqueness lookup runs and nulls are stored", async () => {
+      await t.service.create("u1", "org-1", createInput)
+      expect(t.repository.skuTaken).not.toHaveBeenCalled()
+      expect(t.repository.barcodeTaken).not.toHaveBeenCalled()
+      expect(t.repository.insertItem).toHaveBeenCalledWith(
+        expect.objectContaining({ sku: null, barcode: null }),
+        expect.anything()
+      )
+    })
+
+    it("stores sku and barcode as given (barcode keeps leading zeros)", async () => {
+      await t.service.create("u1", "org-1", { ...createInput, sku: "CEM-50", barcode: "0012345" })
+      expect(t.repository.insertItem).toHaveBeenCalledWith(
+        expect.objectContaining({ sku: "CEM-50", barcode: "0012345" }),
+        expect.anything()
+      )
+    })
+
+    it("a lost SKU race at insert maps to ITEM_SKU_EXISTS and a barcode race to ITEM_BARCODE_EXISTS", async () => {
+      t.repository.insertItem.mockResolvedValueOnce({ ok: false, reason: "sku_taken" } as never)
+      expect(await t.service.create("u1", "org-1", { ...createInput, sku: "A" })).toMatchObject({
+        success: false,
+        error: "ITEM_SKU_EXISTS",
+      })
+      t.repository.insertItem.mockResolvedValueOnce({ ok: false, reason: "barcode_taken" } as never)
+      expect(await t.service.create("u1", "org-1", { ...createInput, barcode: "B" })).toMatchObject({
+        success: false,
+        error: "ITEM_BARCODE_EXISTS",
+      })
     })
 
     it("stores default prices on create (null when omitted)", async () => {
@@ -473,6 +523,41 @@ describe("itemService", () => {
       const res = await t.service.update("u1", "org-1", "item-1", { inventoryValuationMethod: "weighted_average" })
       expect(res).toMatchObject({ success: false, error: "ITEM_VALUATION_METHOD_NOT_READY" })
       expect(t.repository.updateItem).not.toHaveBeenCalled()
+    })
+
+    it("changing the SKU to one another item uses is refused (case-insensitive lookup in the repository)", async () => {
+      t.repository.skuTaken.mockResolvedValue(true)
+      const res = await t.service.update("u1", "org-1", "item-1", { sku: "CEM-50" })
+      expect(res).toMatchObject({ success: false, error: "ITEM_SKU_EXISTS" })
+      expect(t.repository.skuTaken).toHaveBeenCalledWith("org-1", "CEM-50", "item-1", expect.anything())
+      expect(t.repository.updateItem).not.toHaveBeenCalled()
+    })
+
+    it("a barcode clash on update is refused", async () => {
+      t.repository.barcodeTaken.mockResolvedValue(true)
+      const res = await t.service.update("u1", "org-1", "item-1", { barcode: "0012345" })
+      expect(res).toMatchObject({ success: false, error: "ITEM_BARCODE_EXISTS" })
+      expect(t.repository.updateItem).not.toHaveBeenCalled()
+    })
+
+    it("re-sending the item's own SKU (different case) or barcode skips the uniqueness lookup", async () => {
+      t.repository.findById.mockResolvedValue(item({ sku: "CEM-50", barcode: "0012345" }))
+      const res = await t.service.update("u1", "org-1", "item-1", { sku: "cem-50", barcode: "0012345" })
+      expect(res).toMatchObject({ success: true })
+      expect(t.repository.skuTaken).not.toHaveBeenCalled()
+      expect(t.repository.barcodeTaken).not.toHaveBeenCalled()
+    })
+
+    it("null clears sku and barcode without a lookup", async () => {
+      t.repository.findById.mockResolvedValue(item({ sku: "CEM-50", barcode: "0012345" }))
+      await t.service.update("u1", "org-1", "item-1", { sku: null, barcode: null })
+      expect(t.repository.skuTaken).not.toHaveBeenCalled()
+      expect(t.repository.updateItem).toHaveBeenCalledWith(
+        "org-1",
+        "item-1",
+        expect.objectContaining({ sku: null, barcode: null }),
+        expect.anything()
+      )
     })
 
     it("an item keeps its FIFO method on a plain edit", async () => {
