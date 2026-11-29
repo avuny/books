@@ -214,7 +214,7 @@ Spec: `PLATFORM-ADMIN-SPEC.md`. A1 needs Q15, Q16, Q18, Q23. Docs only so far.
 
 #### Phase A5: Payments and provider events (needs S6)
 - [ ] **A5-01** Payments, invoices, refunds with reasons and idempotency (PA-R12).
-- [ ] **A5-02** Manual bank transfer confirmation flow.
+- [x] **A5-02** Manual bank transfer confirmation flow.
 - [x] **A5-04** Payment gateways screen: enable or disable per environment, countries and currencies, order, credential status and rotation (Q25).
 - [ ] **A5-03** Provider event ledger viewer with safe replay and secret redaction (PA-R11, PAC12).
 - **Gate A5**: a failed payment and a refund are handled entirely from the panel in staging.

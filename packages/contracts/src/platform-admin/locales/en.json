@@ -12,7 +12,8 @@
       "gateways": "Gateways",
       "jobs": "Jobs",
       "subscriptions": "Subscriptions",
-      "templates": "Templates"
+      "templates": "Templates",
+      "payments": "Payments"
     },
     "signOut": "Sign out",
     "signingOut": "Signing out…",
@@ -614,5 +615,27 @@
     "testSent": "Test sent to",
     "logTitle": "Recent sends",
     "logNone": "Nothing sent yet."
+  },
+  "payments": {
+    "title": "Payments",
+    "description": "Bank transfers wait here for review. Confirm a transfer after you see the money in the bank account: the invoice is paid and the subscription activates. Reject with a reason if the proof does not match. Each decision is audited.",
+    "allStatuses": "All statuses",
+    "none": "No payments yet.",
+    "status": {
+      "pending": "Pending",
+      "succeeded": "Confirmed",
+      "failed": "Failed",
+      "rejected": "Rejected",
+      "refunded": "Refunded"
+    },
+    "invoice": "Invoice",
+    "reference": "Transfer reference",
+    "proof": "Proof",
+    "note": "Note (optional)",
+    "reason": "Reason for rejecting",
+    "confirm": "Confirm payment",
+    "reject": "Reject",
+    "confirmed": "Payment confirmed.",
+    "rejected": "Payment rejected."
   }
 }
