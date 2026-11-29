@@ -14,7 +14,7 @@ Tick a task only when its "done when" is true and evidence is in the Verificatio
 Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` not applicable (say why)
 
 ## Next action
-> **Phase 2**: PR for #135 awaits CI and review by Bot-001 (no self-merge, owner rule in #190). Then phase 3 (#136).
+> **Phase 3**: PR for #136 (stacked on #194) awaits CI and review by Bot-001 (no self-merge, owner rule in #190). Then phase 4 (#137).
 
 ## Status board
 | Phase | Title | Gate | Status |
@@ -98,3 +98,16 @@ Deviations:
 - Idempotency of `appendImportRows` relies on `unique(job_id, row_no)` with `ON CONFLICT DO NOTHING`.
 - `createImportJob` accepts `Idempotency-Key`; the generated client does not send it yet.
 - The wizard route is not linked from the sidebar until phase 4 (plan: sidebar entry hidden until then).
+
+## Phase 3: mapping engine and transforms (#136)
+| Task | Status | Evidence |
+|---|---|---|
+| Pure transforms (text, number, date, misc) | [x] | `packages/contracts/src/data-exchange/transforms` tests |
+| Mapping schema, engine, fingerprint, suggest, validate | [x] | `packages/contracts/src/data-exchange/mapping` tests (contracts: 442 tests pass) |
+| Server: `saveMapping`, `suggestMapping`, routes, `IMPORT_MAPPING_INVALID` | [x] | service unit tests |
+| Web mapping step and model | [x] | `mapping-model.test.ts`, typecheck, vite build |
+| E2E mapping | [ ] | Deferred to phase 4: no descriptors registered yet. |
+
+Deviations:
+- The engine lives in `packages/contracts` (the plan names `packages/core`, which does not exist; field-mapping.md says contracts).
+- The mapping schema is recursive, so the save endpoint takes a plain JSON body (recursive zod breaks OpenAPI generation) and the service validates it.
