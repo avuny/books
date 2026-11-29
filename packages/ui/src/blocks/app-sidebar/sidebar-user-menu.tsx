@@ -10,6 +10,7 @@ import {
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -86,7 +87,10 @@ export function SidebarUserMenu({
         <DropdownMenu>
           <DropdownMenuTrigger
             render={
-              <SidebarMenuButton size="lg">
+              <SidebarMenuButton
+                size="lg"
+                className="border border-white/[0.08] bg-white/[0.05] shadow-[0_1px_3px_0_rgb(0_0_0/0.18),inset_0_1px_0_0_rgb(255_255_255/0.08)] hover:bg-white/[0.09] group-data-[collapsible=icon]:border-transparent group-data-[collapsible=icon]:bg-transparent group-data-[collapsible=icon]:shadow-none"
+              >
                 <UserIdentity
                   user={user}
                   mutedClassName="text-sidebar-foreground/65"
@@ -100,9 +104,11 @@ export function SidebarUserMenu({
             align="start"
             className="w-(--radix-dropdown-menu-trigger-width) min-w-56 rounded-lg"
           >
-            <DropdownMenuLabel className="flex items-center gap-2 p-1 font-normal">
-              <UserIdentity user={user} />
-            </DropdownMenuLabel>
+            <DropdownMenuGroup>
+              <DropdownMenuLabel className="flex items-center gap-2 p-1 font-normal">
+                <UserIdentity user={user} />
+              </DropdownMenuLabel>
+            </DropdownMenuGroup>
             <DropdownMenuSeparator />
             {actions.map((action) => (
               <React.Fragment key={action.id}>
