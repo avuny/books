@@ -161,8 +161,7 @@ export async function startGatewayCheckout(
   db: DB,
   orgId: string,
   body: GatewayCheckoutBody,
-  returnBase: string,
-  buyer?: { name?: string; email?: string }
+  returnBase: string
 ): Promise<R<{ invoice: BillingInvoice; redirectUrl: string }>> {
   const mode = billingMode()
   const allowed = await listBuyerProviders(db, orgId, mode, body.currency)
@@ -176,6 +175,10 @@ export async function startGatewayCheckout(
     mode
   )
   if (!g.ok) return failCode(Code.GATEWAY_UNAVAILABLE)
+  const [org] = await db
+    .select({ name: organizations.name })
+    .from(organizations)
+    .where(eq(organizations.id, orgId))
   const r = await db.transaction((tx) =>
     createGatewayCheckout(tx, g.provider, {
       orgId,
@@ -184,7 +187,7 @@ export async function startGatewayCheckout(
       interval: body.interval,
       successUrl: `${returnBase}/billing?paid=1`,
       cancelUrl: `${returnBase}/billing`,
-      buyer,
+      buyer: { name: org?.name },
     })
   )
   if (!r.ok) return failCode(r.code)

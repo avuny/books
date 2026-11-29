@@ -180,8 +180,7 @@ billingRoutes.openapi(gatewayCheckout, async (c) =>
       db,
       c.req.valid("param").orgId,
       c.req.valid("json"),
-      config.WEB_APP_URL,
-      { email: c.get("user").email }
+      config.WEB_APP_URL
     ),
     ...opts,
   })
