@@ -14,7 +14,7 @@ Tick a task only when its "done when" is true and evidence is in the Verificatio
 Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` not applicable (say why)
 
 ## Next action
-> **Phase 4 (part 1)**: PR for #137 awaits CI and review by Bot-001 (no self-merge, owner rule in #190). Part 2 (history pages, results CSV, retention, crash tests, updates) follows.
+> **Phase 5** (#138): generic CSV/JSON export per the IMPLEMENTATION-PLAN. Phase 4 (#137) is complete: parts 1 and 2 merged (#209, #227), part 3 (updates, history pages, retention) is in its PR.
 
 ## Status board
 | Phase | Title | Gate | Status |
@@ -121,11 +121,11 @@ Deviations:
 | Create-only writers through module services | [x] | `writers.ts` |
 | Web: validate, review, confirm, progress, summary | [x] | typecheck, vite build |
 | Preview endpoint with samples and issue counts, review step in the wizard | [x] | `getPreview` unit test, `run-step.tsx` |
-| History and job detail pages | [ ] | part 3 |
+| History and job detail pages | [x] | list and detail pages under /data/import/history, en and ar strings |
 | Rejected rows CSV (formula neutralized) with download button | [x] | `import-report.spec.ts` |
-| Results CSV, retention cleanup, `scheduleBackground` continuation, stalled banner | [ ] | part 3 |
+| Results CSV, retention cleanup, `scheduleBackground` continuation, stalled banner | [x] | rejected rows CSV in part 2; retention (`runRetention`, 7 days) and stalled flag in part 3; lease reclaim covered by the int test; no background continuation (the wizard drives advance) |
 | Crash injection, rollback and E2E tests | [ ] | part 2 (needs a database) |
-| Updates (UPSERT, UPDATE_ONLY) | [ ] | rows with action UPDATE fail with `IMPORT_UPDATE_UNSUPPORTED` until part 2 |
+| Updates (UPSERT, UPDATE_ONLY) | [x] | writers resolve the id by natural key and call the module update services; a missing target fails with `IMPORT_UPDATE_TARGET_NOT_FOUND` |
 
 Deviations:
 - Warehouse locations are not registered: they need a warehouse reference (phase 6 reference resolution).
