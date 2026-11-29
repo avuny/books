@@ -19,9 +19,13 @@ Do NOT merge, do NOT push to dev/main, do NOT create the PR (coordinator does th
 
 ## In Progress
 
-- [ ] LP2-02 lifecycle — started: 2026-11-29 19:35
+- [ ] LP2-03 RBAC + routes — started: 2026-11-29 19:40
 
 ## Completed
+
+- [x] LP2-02 lifecycle (qualify/disqualify/convert/reopen + audit,
+  Party port via Party service, D1 write order) — completed:
+  2026-11-29 19:40
 
 - [x] LP2-01 service core (create/get/list/listOptions/update/delete,
   repository, mapper, rules, errors/error-map, permissions, types, deps,
@@ -145,7 +149,7 @@ Do NOT merge, do NOT push to dev/main, do NOT create the PR (coordinator does th
 - `apps/server/src/api/modules/lead/lead.errors.ts` (new)
 - `apps/server/src/api/modules/lead/lead.error-map.ts` (new)
 - `apps/server/src/api/modules/lead/lead.service.ts` (new; LP2-01 core
-  methods only — lifecycle lands in LP2-02)
+  methods only — lifecycle methods added in LP2-02)
 - `apps/server/src/api/modules/lead/deps.ts` (new)
 - `apps/server/src/api/modules/lead/testing.ts` (new)
 - `apps/server/src/api/modules/lead/index.ts` (new; the `leadRoutes`
@@ -153,7 +157,7 @@ Do NOT merge, do NOT push to dev/main, do NOT create the PR (coordinator does th
 - `apps/server/src/api/modules/lead/SPEC.md` (new)
 - `apps/server/src/api/modules/lead/lead.todo.md` (new, this file)
 - `apps/server/src/api/modules/lead/__tests__/lead.service.spec.ts` (new;
-  LP2-01 core tests only)
+  LP2-01 core tests only — lifecycle tests added in LP2-02)
 - `apps/server/src/api/modules/lead/__tests__/lead.rules.spec.ts` (new)
 
 ## Verification
@@ -166,6 +170,9 @@ Do NOT merge, do NOT push to dev/main, do NOT create the PR (coordinator does th
 - Server unit (LP2-01 core): `vitest run --project unit
   src/api/modules/lead/__tests__/ src/api/modules/module-deps.test.ts`
   → 3 files, 30 tests pass (26 lead core + 4 module-deps).
+- Server unit (LP2-02 full): `vitest run --project unit
+  src/api/modules/lead/__tests__/` → 2 files, 62 tests pass
+  (2026-11-29 19:40).
 - Server typecheck (low-memory `NODE_OPTIONS=--max-old-space-size=1400
   ./node_modules/.bin/tsc --noEmit`): exactly 1 error, and it is
   PRE-EXISTING on the LP1 base — `sidebar.permission-map.ts` is missing

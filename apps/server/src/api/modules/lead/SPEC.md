@@ -143,7 +143,7 @@ LP2. Repository methods accept an optional `Tx`.
 
 - [x] LP2-01: service + repository + mapper + rules + unit tests green
   (LEAD-R2/R3/R4/R7).
-- [ ] LP2-02: lifecycle + audit (LEAD-AC1–AC4 in integration tests).
+- [x] LP2-02: lifecycle + audit (LEAD-AC1–AC4 in integration tests).
 - [ ] LP2-03: routes + RBAC + locales; OpenAPI + client regenerated.
 - [ ] LP2-04: `lead.routes.int.test.ts` green (or written-not-run with
   the reason recorded, if no test DB is available).

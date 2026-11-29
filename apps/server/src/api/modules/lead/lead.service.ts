@@ -5,6 +5,7 @@ import {
   LeadOptionCursorSchema,
   type CreateLeadInput,
   type DeleteLeadResponse,
+  type DisqualifyLeadInput,
   type LeadDto,
   type LeadOffsetListQuery,
   type LeadOffsetListResponse,
@@ -18,10 +19,18 @@ import {
   type OptionListResponse,
   type PermissionKey,
 } from "@avuny/contracts"
+import type { CreatePartyInput } from "@avuny/contracts/party"
+import type { CrmLead } from "@avuny/db"
 import { toLeadDto, toLeadListItemDto } from "./lead.mapper.js"
 import { LEAD_PERMISSIONS as P } from "./lead.permissions.js"
 import type { LeadPatch } from "./lead.repository.js"
-import { patchHasStatus } from "./lead.rules.js"
+import {
+  canQualify,
+  canTransition,
+  hasDisqualifyReason,
+  mapPartyNotActiveReason,
+  patchHasStatus,
+} from "./lead.rules.js"
 import type { LeadServiceDeps } from "./lead.types.js"
 
 type Code = LeadErrorCode | RoleErrorCode
@@ -70,9 +79,7 @@ export function createLeadService(deps: LeadServiceDeps) {
    * Service-level module gate (LP0: no requireModule helper). Permission
    * is checked BEFORE the gate. Reads are not gated — only writes.
    */
-  const assertModuleEnabled = async (
-    orgId: string
-  ): Promise<Outcome<true>> => {
+  const assertModuleEnabled = async (orgId: string): Promise<Outcome<true>> => {
     const states = await deps.modules.getModuleStates(orgId)
     if (states["crm"] !== "enabled") return moduleDisabled()
     return { ok: true as const, value: true as const }
@@ -287,6 +294,263 @@ export function createLeadService(deps: LeadServiceDeps) {
     return ok({ data: { id }, msg: "Lead deleted" })
   }
 
+  /* ------------------------------------------------------------------ qualify */
+
+  async function qualify(
+    actorId: string,
+    orgId: string,
+    id: string
+  ): Promise<Result<LeadDto, Code>> {
+    if (!(await can(actorId, P.QUALIFY, orgId))) return toFailure(forbidden())
+    const gate = await assertModuleEnabled(orgId)
+    if (!gate.ok) return toFailure(gate)
+
+    const outcome = await repo.transaction(
+      async (tx): Promise<Outcome<{ dto: LeadDto; from: LeadStatus }>> => {
+        const current = await repo.findById(orgId, id, tx, { lock: true })
+        if (!current) return notFound()
+        if (!canTransition(current.status as LeadStatus, "QUALIFIED")) {
+          return stop(
+            LeadErrorCode.CRM_INVALID_TRANSITION,
+            "This lead cannot be qualified from its current status"
+          )
+        }
+        // LEAD-R4: contact name + at least one contact channel.
+        if (!canQualify(current)) {
+          return stop(
+            LeadErrorCode.CRM_INVALID_TRANSITION,
+            "A lead needs a contact name and an email or phone to qualify"
+          )
+        }
+        const updated = await repo.update(
+          orgId,
+          id,
+          { status: "QUALIFIED" },
+          tx
+        )
+        if (!updated) return notFound()
+        return {
+          ok: true,
+          value: {
+            dto: toLeadDto(updated),
+            from: current.status as LeadStatus,
+          },
+        }
+      }
+    )
+
+    if (!outcome.ok) return toFailure(outcome)
+    await audit(orgId, actorId, LEAD_AUDIT_EVENTS.QUALIFIED, id, {
+      from: outcome.value.from,
+      to: "QUALIFIED",
+    })
+    return ok({ data: outcome.value.dto, msg: "Lead qualified" })
+  }
+
+  /* ------------------------------------------------------------------ disqualify */
+
+  async function disqualify(
+    actorId: string,
+    orgId: string,
+    id: string,
+    input: DisqualifyLeadInput
+  ): Promise<Result<LeadDto, Code>> {
+    if (!(await can(actorId, P.UPDATE, orgId))) return toFailure(forbidden())
+    const gate = await assertModuleEnabled(orgId)
+    if (!gate.ok) return toFailure(gate)
+
+    // LEAD-R6: a non-empty reason is required.
+    if (!hasDisqualifyReason(input.reason)) {
+      return toFailure(
+        stop(
+          LeadErrorCode.CRM_DISQUALIFY_REASON_REQUIRED,
+          "A reason is required to disqualify a lead"
+        )
+      )
+    }
+
+    const outcome = await repo.transaction(
+      async (tx): Promise<Outcome<{ dto: LeadDto; from: LeadStatus }>> => {
+        const current = await repo.findById(orgId, id, tx, { lock: true })
+        if (!current) return notFound()
+        if (!canTransition(current.status as LeadStatus, "DISQUALIFIED")) {
+          return stop(
+            LeadErrorCode.CRM_INVALID_TRANSITION,
+            "This lead cannot be disqualified from its current status"
+          )
+        }
+        const updated = await repo.update(
+          orgId,
+          id,
+          {
+            status: "DISQUALIFIED",
+            disqualifiedReason: input.reason.trim(),
+          },
+          tx
+        )
+        if (!updated) return notFound()
+        return {
+          ok: true,
+          value: {
+            dto: toLeadDto(updated),
+            from: current.status as LeadStatus,
+          },
+        }
+      }
+    )
+
+    if (!outcome.ok) return toFailure(outcome)
+    await audit(orgId, actorId, LEAD_AUDIT_EVENTS.DISQUALIFIED, id, {
+      from: outcome.value.from,
+      to: "DISQUALIFIED",
+    })
+    return ok({ data: outcome.value.dto, msg: "Lead disqualified" })
+  }
+
+  /* ------------------------------------------------------------------ convert */
+
+  async function convert(
+    actorId: string,
+    orgId: string,
+    id: string
+  ): Promise<Result<LeadDto, Code>> {
+    if (!(await can(actorId, P.CONVERT, orgId))) return toFailure(forbidden())
+    const gate = await assertModuleEnabled(orgId)
+    if (!gate.ok) return toFailure(gate)
+
+    const current = await repo.findById(orgId, id)
+    if (!current) return toFailure(notFound())
+    if (current.status === "CONVERTED") {
+      return toFailure(
+        stop(
+          LeadErrorCode.CRM_LEAD_ALREADY_CONVERTED,
+          "This lead has already been converted to a customer"
+        )
+      )
+    }
+    if (current.status !== "QUALIFIED") {
+      return toFailure(
+        stop(
+          LeadErrorCode.CRM_CONVERSION_REQUIRES_QUALIFIED,
+          "Only a qualified lead can be converted to a customer"
+        )
+      )
+    }
+
+    // Write order (D1): the Party is created FIRST, then the Lead is
+    // marked CONVERTED. If the Party call fails the Lead stays QUALIFIED
+    // and the conversion can be retried. If the Lead update fails after
+    // the Party was created, an orphan Party exists and a retry would
+    // create a second Party — the Neon HTTP driver has no transactions
+    // to roll this back, so the failure is surfaced, not hidden.
+    const partyInput = toCreatePartyInput(current)
+    const created = await deps.party.createCustomer(actorId, orgId, partyInput)
+    if (!created.success) {
+      // Party create checks create:customer internally; lacking it
+      // surfaces here as ROLE_PERMISSION_DENIED.
+      if (created.error === RoleErrorCode.ROLE_PERMISSION_DENIED) {
+        return toFailure(forbidden())
+      }
+      // Defensive: the only other Party create error is a duplicate
+      // email inside the submission, unreachable for a Lead snapshot
+      // (at most one email, no cross-party uniqueness).
+      return toFailure(
+        stop(
+          LeadErrorCode.CRM_INVALID_TRANSITION,
+          "The customer could not be created from this lead"
+        )
+      )
+    }
+    const partyId = created.data.id
+
+    const active = await deps.party.assertActiveCustomer(orgId, partyId)
+    if (!active.ok) {
+      return toFailure(
+        stop(
+          mapPartyNotActiveReason(active.reason),
+          "The created customer does not have an active CUSTOMER role"
+        )
+      )
+    }
+
+    const outcome = await repo.transaction(
+      async (tx): Promise<Outcome<LeadDto>> => {
+        // Re-check under lock: another convert may have landed while the
+        // Party was being created.
+        const latest = await repo.findById(orgId, id, tx, { lock: true })
+        if (!latest) return notFound()
+        if (latest.status === "CONVERTED") {
+          return stop(
+            LeadErrorCode.CRM_LEAD_ALREADY_CONVERTED,
+            "This lead has already been converted to a customer"
+          )
+        }
+        if (latest.status !== "QUALIFIED") {
+          return stop(
+            LeadErrorCode.CRM_CONVERSION_REQUIRES_QUALIFIED,
+            "Only a qualified lead can be converted to a customer"
+          )
+        }
+        const updated = await repo.update(
+          orgId,
+          id,
+          { status: "CONVERTED", convertedPartyId: partyId },
+          tx
+        )
+        if (!updated) return notFound()
+        return { ok: true, value: toLeadDto(updated) }
+      }
+    )
+
+    if (!outcome.ok) return toFailure(outcome)
+    await audit(orgId, actorId, LEAD_AUDIT_EVENTS.CONVERTED, id, {
+      from: "QUALIFIED",
+      to: "CONVERTED",
+      convertedPartyId: partyId,
+    })
+    return ok({ data: outcome.value, msg: "Lead converted to customer" })
+  }
+
+  /* ------------------------------------------------------------------ reopen */
+
+  async function reopen(
+    actorId: string,
+    orgId: string,
+    id: string
+  ): Promise<Result<LeadDto, Code>> {
+    if (!(await can(actorId, P.UPDATE, orgId))) return toFailure(forbidden())
+    const gate = await assertModuleEnabled(orgId)
+    if (!gate.ok) return toFailure(gate)
+
+    const outcome = await repo.transaction(
+      async (tx): Promise<Outcome<LeadDto>> => {
+        const current = await repo.findById(orgId, id, tx, { lock: true })
+        if (!current) return notFound()
+        if (!canTransition(current.status as LeadStatus, "NEW")) {
+          return stop(
+            LeadErrorCode.CRM_INVALID_TRANSITION,
+            "Only a disqualified lead can be reopened"
+          )
+        }
+        const updated = await repo.update(
+          orgId,
+          id,
+          { status: "NEW", disqualifiedReason: null },
+          tx
+        )
+        if (!updated) return notFound()
+        return { ok: true, value: toLeadDto(updated) }
+      }
+    )
+
+    if (!outcome.ok) return toFailure(outcome)
+    await audit(orgId, actorId, LEAD_AUDIT_EVENTS.REOPENED, id, {
+      from: "DISQUALIFIED",
+      to: "NEW",
+    })
+    return ok({ data: outcome.value, msg: "Lead reopened" })
+  }
+
   return {
     create,
     get,
@@ -294,5 +558,29 @@ export function createLeadService(deps: LeadServiceDeps) {
     listOptions,
     update,
     delete: remove,
+    qualify,
+    disqualify,
+    convert,
+    reopen,
+  }
+}
+
+/**
+ * Lead snapshot → Party create input (LP2 decision; SPEC §3.3 does not fix
+ * the field mapping). ORGANIZATION when a company is known, else PERSON;
+ * display name is the company or the contact name; the snapshot's email /
+ * phone become the Party's primary contacts. Always roles ["CUSTOMER"]
+ * (D-CRM-2 interim: always create a new Party, no matching, no linking).
+ */
+function toCreatePartyInput(lead: CrmLead): CreatePartyInput {
+  const isOrg = lead.companyName !== null && lead.companyName.trim().length > 0
+  return {
+    roles: ["CUSTOMER"],
+    partyType: isOrg ? "ORGANIZATION" : "PERSON",
+    displayName: lead.companyName ?? lead.contactName,
+    legalName: lead.companyName,
+    emails: lead.email ? [{ email: lead.email, isPrimary: true }] : [],
+    phones: lead.phone ? [{ phone: lead.phone, isPrimary: true }] : [],
+    addresses: [],
   }
 }
