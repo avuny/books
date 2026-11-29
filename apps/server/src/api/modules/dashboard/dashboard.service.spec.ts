@@ -54,6 +54,7 @@ function build(
         orgId === ORG &&
         ["owner", "managed"].includes(people[userId]?.type ?? "none"),
       getModuleStates: async () => states as never,
+      getOrgSettings: async () => ({ currency: "EGP", timezone: "Africa/Cairo" }),
     },
     checker: {
       check: async ({ userId }, key, { orgId }) => {
@@ -284,6 +285,7 @@ describe("dashboard service: responses (AC13) and the skeleton", () => {
       repository: {
         isOrgMember: async () => true,
         getModuleStates: async () => stateEnabled,
+        getOrgSettings: async () => ({ currency: "EGP", timezone: "Africa/Cairo" }),
       },
       checker: { check: async () => true },
       handlers: {},
@@ -301,6 +303,7 @@ describe("dashboard service: responses (AC13) and the skeleton", () => {
       repository: {
         isOrgMember: async () => true,
         getModuleStates: async () => stateEnabled,
+        getOrgSettings: async () => ({ currency: "EGP", timezone: "Africa/Cairo" }),
       },
       checker: { check },
       handlers: { income: async () => ({ success: true, data: {} }) },

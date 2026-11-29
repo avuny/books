@@ -13,7 +13,14 @@ import type {
   PermissionKey,
   ProductModuleKey,
 } from "@avuny/contracts"
-import { validateRange, type ValidRange } from "./dashboard.range.js"
+import {
+  previousPeriod,
+  resolvePeriod,
+  validateRange,
+  type Period,
+  type ValidRange,
+} from "./dashboard.range.js"
+import { businessToday } from "@avuny/contracts"
 
 // ---------- Ports ----------
 
@@ -33,12 +40,23 @@ export interface DashboardRepository {
   getModuleStates(
     orgId: string
   ): Promise<Partial<Record<ProductModuleKey, ModuleState>>>
+  /** The currency and time zone the organization keeps its books in. */
+  getOrgSettings(
+    orgId: string
+  ): Promise<{ currency: string; timezone: string } | null>
 }
 
 export interface WidgetContext {
   orgId: string
   userId: string
   range: ValidRange
+  /** The range as whole inclusive days in the organization time zone. */
+  period: Period
+  /** The period of equal length before `period`, or null when compare is off. */
+  previous: Period | null
+  /** The organization date today, and the books' currency. */
+  today: string
+  currency: string
   compare: boolean
   /** The permission keys of this widget's access list the caller holds (all of them for mode "all"). */
   granted: readonly PermissionKey[]
@@ -61,6 +79,7 @@ export interface DashboardServiceDeps {
   /** Widgets that have a handler. A widget in the registry without one is not listed and answers 404. */
   handlers: Partial<Record<string, WidgetHandler>>
   registry?: readonly DashboardWidgetSpec[]
+  now?: () => Date
 }
 
 const denied = () =>
@@ -74,6 +93,7 @@ export function createDashboardService({
   checker,
   handlers,
   registry = DASHBOARD_WIDGETS,
+  now = () => new Date(),
 }: DashboardServiceDeps) {
   /** Which keys of the widget's access list the caller holds, or null when the widget is not allowed. */
   async function grantedKeys(
@@ -148,10 +168,18 @@ export function createDashboardService({
       })
     }
 
+    const settings = await repository.getOrgSettings(orgId)
+    if (!settings) return denied()
+    const today = businessToday(settings.timezone, now())
+    const period = resolvePeriod(range, today)
     const result = await handler({
       orgId,
       userId,
       range,
+      period,
+      previous: query.compare ? previousPeriod(period) : null,
+      today,
+      currency: settings.currency,
       compare: query.compare,
       granted,
     })
