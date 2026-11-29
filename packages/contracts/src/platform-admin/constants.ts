@@ -32,4 +32,6 @@ export const PLATFORM_AUDIT_ACTIONS = {
   PLAN_DRAFT_UPDATED: "draft_updated",
   PLAN_PUBLISHED: "published",
   PLAN_ROLLED_BACK: "rolled_back",
+  SIDEBAR_OVERRIDE_SET: "set",
+  SIDEBAR_OVERRIDE_REMOVED: "removed",
 } as const

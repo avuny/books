@@ -18,6 +18,7 @@ import {
   type PlatformAuthRouteDeps,
 } from "../../platform-auth/hono-routes/_shared.js"
 import { db as defaultDb } from "../../../db.js"
+import { createPlatformSidebarOverrideRoutes } from "./sidebar-overrides.js"
 import { getRegistryView } from "../platform-registry.service.js"
 
 /** Registry viewer (A3-01): read only. */
@@ -56,6 +57,7 @@ export const createPlatformRegistryRoutes = ({
       moduleName: "platform-registry",
     })
   )
+  router.route("/", createPlatformSidebarOverrideRoutes({ db, requireAuth }))
   return router
 }
 

@@ -4,3 +4,4 @@ export {
   platformRegistryRoutes,
   createPlatformRegistryRoutes,
 } from "./hono-routes/index.js"
+export * from "./platform-sidebar-override.service.js"

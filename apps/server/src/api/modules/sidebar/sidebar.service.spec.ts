@@ -54,7 +54,10 @@ const unwrap = <T>(r: { success: boolean; data?: T }): T => {
 
 describe("sidebarService.getForUser, options without a web page (audit B5)", () => {
   it("hides the accounting link even for a user who holds its permissions", async () => {
-    const rows = [row("inventory", "item"), row("accounting", "accounting")] as SidebarCatalogRow[]
+    const rows = [
+      row("inventory", "item"),
+      row("accounting", "accounting"),
+    ] as SidebarCatalogRow[]
     const { service } = build(["read:item", "read:accounting"], rows)
     const data = unwrap(await service.getForUser(input))
     const names = data.flatMap((h) => h.options.map((o) => o.name))
@@ -84,7 +87,9 @@ describe("sidebarService.getForUser", () => {
   it("any action the module defines counts, not only create/read/update/delete", async () => {
     const { service } = build(["deactivate:organization-user"])
     const data = unwrap(await service.getForUser(input))
-    expect(data.flatMap((h) => h.options.map((o) => o.name))).toEqual(["organizationUser"])
+    expect(data.flatMap((h) => h.options.map((o) => o.name))).toEqual([
+      "organizationUser",
+    ])
   })
 
   it("returns an empty sidebar when the user has no permissions", async () => {
@@ -94,7 +99,9 @@ describe("sidebarService.getForUser", () => {
   })
 
   it("returns everything in registry order, whatever order the database returns", async () => {
-    const all = SIDEBAR_TREE.flatMap((h) => h.options).flatMap((o) => o.permissionKeys)
+    const all = SIDEBAR_TREE.flatMap((h) => h.options).flatMap(
+      (o) => o.permissionKeys
+    )
     const { service } = build(all)
     const data = unwrap(await service.getForUser(input))
     expect(data.map((h) => h.name)).toEqual(["users", "inventory"])
@@ -127,7 +134,10 @@ describe("sidebarService.getForUser", () => {
 
   it("ignores catalog rows the registry no longer knows (until the next seed removes them)", async () => {
     const stale = row("users", "legacyThing" as SidebarCatalogRow["optionName"])
-    const { service, gate } = build(["read:role"], [row("users", "role"), stale])
+    const { service, gate } = build(
+      ["read:role"],
+      [row("users", "role"), stale]
+    )
     const data = unwrap(await service.getForUser(input))
     expect(data.flatMap((h) => h.options.map((o) => o.name))).toEqual(["role"])
     expect(gate.hasAny).toHaveBeenCalledTimes(1)
@@ -170,7 +180,7 @@ describe("sidebarService.getForUser", () => {
         set: async () => {
           throw new Error("down")
         },
-        del: async () => { },
+        del: async () => {},
       }
       const { service } = build(["read:role"], catalog, broken)
       expect(unwrap(await service.getForUser(input))).toHaveLength(1)
@@ -190,7 +200,10 @@ describe("createPermissionCheckerGate", () => {
     const check = vi.fn(async (_s: unknown, key: string) => key === "read:role")
     const gate = createPermissionCheckerGate({ check } as never)
     expect(
-      await gate.hasAny({ userId: "u", orgId: "o" }, ["read:role", "create:role"])
+      await gate.hasAny({ userId: "u", orgId: "o" }, [
+        "read:role",
+        "create:role",
+      ])
     ).toBe(true)
     expect(check).toHaveBeenCalledTimes(1)
   })
@@ -199,8 +212,66 @@ describe("createPermissionCheckerGate", () => {
     const check = vi.fn(async () => false)
     const gate = createPermissionCheckerGate({ check } as never)
     expect(
-      await gate.hasAny({ userId: "u", orgId: "o" }, ["read:role", "create:role"])
+      await gate.hasAny({ userId: "u", orgId: "o" }, [
+        "read:role",
+        "create:role",
+      ])
     ).toBe(false)
     expect(check).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe("sidebarService.getForUser, admin overrides (A3-02)", () => {
+  const none = { labelAr: null, icon: null, sortOrder: null, hidden: null }
+
+  it("applies a label override to a permitted option", async () => {
+    const repository = {
+      listActiveCatalog: vi.fn(async () => catalog),
+      listOverrides: vi.fn(async () => [
+        { kind: "option" as const, name: "item", ...none, labelEn: "Products" },
+      ]),
+    }
+    const service = createSidebarService({
+      repository,
+      gate: gateFor(["read:item"]),
+    })
+    const data = unwrap(await service.getForUser(input))
+    expect(data[0]!.options[0]!.label).toBe("Products")
+  })
+
+  it("cannot reveal an option the user has no permission for (PA-R15)", async () => {
+    const repository = {
+      listActiveCatalog: vi.fn(async () => catalog),
+      listOverrides: vi.fn(async () => [
+        {
+          kind: "option" as const,
+          name: "role",
+          ...none,
+          labelEn: null,
+          hidden: false,
+          sortOrder: 0,
+        },
+      ]),
+    }
+    const service = createSidebarService({
+      repository,
+      gate: gateFor(["read:item"]),
+    })
+    const data = unwrap(await service.getForUser(input))
+    expect(data.flatMap((h) => h.options.map((o) => o.name))).toEqual(["item"])
+  })
+
+  it("falls back to the registry when the override read fails", async () => {
+    const repository = {
+      listActiveCatalog: vi.fn(async () => catalog),
+      listOverrides: vi.fn(async () => {
+        throw new Error("db down")
+      }),
+    }
+    const service = createSidebarService({
+      repository,
+      gate: gateFor(["read:item"]),
+    })
+    expect(unwrap(await service.getForUser(input))).toHaveLength(1)
   })
 })

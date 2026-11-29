@@ -1,6 +1,10 @@
 import { and, eq } from "drizzle-orm"
-import { sidebarHeadings, sidebarOptions, type DB, type Tx } from "@avuny/db"
-import type { SidebarHeadingType, SidebarOptionName } from "@avuny/contracts"
+import { sidebarHeadings, sidebarOptions, sidebarOverrides, type DB, type Tx } from "@avuny/db"
+import type {
+  SidebarHeadingType,
+  SidebarOptionName,
+  SidebarOverride,
+} from "@avuny/contracts"
 
 /** One row per active option, joined with its active heading. JSON-safe (cacheable). */
 export interface SidebarCatalogRow {
@@ -39,7 +43,22 @@ export function createSidebarRepository({ db }: { db: DB }) {
       .where(and(eq(sidebarHeadings.isActive, true), eq(sidebarOptions.isActive, true)))
   }
 
-  return { listActiveCatalog }
+  /** Admin overrides (A3-02). Small table, read with the catalog. */
+  async function listOverrides(tx?: Tx): Promise<SidebarOverride[]> {
+    return exec(tx)
+      .select({
+        kind: sidebarOverrides.kind,
+        name: sidebarOverrides.name,
+        labelEn: sidebarOverrides.labelEn,
+        labelAr: sidebarOverrides.labelAr,
+        icon: sidebarOverrides.icon,
+        sortOrder: sidebarOverrides.sortOrder,
+        hidden: sidebarOverrides.hidden,
+      })
+      .from(sidebarOverrides)
+  }
+
+  return { listActiveCatalog, listOverrides }
 }
 
 export type SidebarRepository = ReturnType<typeof createSidebarRepository>
