@@ -77,6 +77,8 @@ export interface PurchaseReturnRepository {
     opts: { lock: boolean },
     tx?: Tx
   ): Promise<{ row: PurchaseReceipt; lines: PurchaseReceiptLine[] } | null>
+  /** True when a POSTED supplier credit note credits one of the return's lines. */
+  hasPostedCreditNotes(orgId: string, id: string, tx?: Tx): Promise<boolean>
   quantities(orgId: string, receiptLineIds: readonly string[], excludeReturnId: string | null, tx?: Tx): Promise<Map<string, ReceiptLineQuantities>>
   findLocation(orgId: string, locationId: string, tx?: Tx): Promise<StockLocation | null>
   /** Lines of a stock movement with their ids, by line number. */

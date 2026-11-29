@@ -365,6 +365,7 @@ export function createPurchaseReturnService(deps: PurchaseReturnServiceDeps) {
           if (current.row.status !== "POSTED") throw new PostingAbort(Err.PURCHASE_RETURN_NOT_POSTED)
           // Same lock as post, vendor billing and receipt reversal.
           await repo.loadReceipt(orgId, current.row.purchaseReceiptId, { lock: true }, tx)
+          if (await repo.hasPostedCreditNotes(orgId, id, tx)) throw new PostingAbort(Err.PURCHASE_RETURN_HAS_DOWNSTREAM)
 
           if (current.row.stockMovementId) {
             const original = await repo.findMovementLines(orgId, current.row.stockMovementId, tx)

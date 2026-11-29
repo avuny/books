@@ -41,6 +41,7 @@ function build(opts: { quantities: ReturnType<typeof q>; against?: "UNBILLED" | 
     }),
     quantities: async () => new Map([["rl1", opts.quantities]]),
     findMovementLines: async () => [{ id: "ml0", lineNo: 1 }],
+    hasPostedCreditNotes: async () => false,
     isWeightedAverage: async () => !opts.fifo,
     setLineCost: async () => void calls.push("lineCost"),
     updateHeader: async (_o: string, _i: string, patch: any) => void calls.push(`header:${patch.status}:${patch.totalCost ?? ""}`),
