@@ -5,6 +5,8 @@ import {
   cancelImport,
   createImportJob,
   getImportAnalysis,
+  getImportPreview,
+  getImportRejected,
   saveImportMapping,
   startImport,
   suggestImportMapping,
@@ -19,6 +21,8 @@ import type {
   ImportAnalysis,
   AdvanceImportResponse,
   ImportJobDto,
+  ImportPreviewResponse,
+  ImportRejectedReport,
   ValidateImportResponse,
   SaveImportMappingResponse,
   SuggestImportMappingResponse,
@@ -66,4 +70,12 @@ export async function advanceImportJob(orgId: string, jobId: string) {
 
 export async function cancelImportJob(orgId: string, jobId: string) {
   return unwrap<{ job: ImportJobDto }>(await cancelImport(orgId, jobId))
+}
+
+export async function fetchImportPreview(orgId: string, jobId: string) {
+  return unwrap<ImportPreviewResponse>(await getImportPreview(orgId, jobId))
+}
+
+export async function fetchRejectedReport(orgId: string, jobId: string) {
+  return unwrap<ImportRejectedReport>(await getImportRejected(orgId, jobId))
 }

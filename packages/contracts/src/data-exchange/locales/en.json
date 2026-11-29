@@ -129,7 +129,10 @@
       "done": "Import finished",
       "doneErrors": "Import finished with errors",
       "stalled": "Import paused. Try again.",
-      "retry": "Try again"
+      "retry": "Try again",
+      "action": "Action",
+      "values": "Values",
+      "downloadRejected": "Download rejected rows (CSV)"
     }
   }
 }
