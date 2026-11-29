@@ -46,4 +46,6 @@ export const PLATFORM_AUDIT_ACTIONS = {
   USER_SESSIONS_REVOKED: "user_sessions_revoked",
   PAYMENT_PROVIDER_CREATED: "payment_provider_created",
   PAYMENT_PROVIDER_UPDATED: "payment_provider_updated",
+  JOB_UPDATED: "job_updated",
+  JOB_RUN_NOW: "job_run_now",
 } as const

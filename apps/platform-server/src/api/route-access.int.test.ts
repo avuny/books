@@ -27,6 +27,7 @@ import { PLATFORM_ADMIN_ROUTE_ACCESS } from "./modules/platform-admin/platform-a
 import { PLATFORM_REGISTRY_ROUTE_ACCESS } from "./modules/platform-registry/platform-registry.permissions.js"
 import { PLATFORM_ORGANIZATION_ROUTE_ACCESS } from "./modules/platform-organization/platform-organization.permissions.js"
 import { PAYMENT_PROVIDER_ROUTE_ACCESS } from "./modules/payment-provider/payment-provider.permissions.js"
+import { PLATFORM_JOB_ROUTE_ACCESS } from "./modules/platform-job/platform-job.permissions.js"
 import { PLATFORM_USER_ROUTE_ACCESS } from "./modules/platform-user/platform-user.permissions.js"
 import { PLATFORM_SEED_CHANGE_ROUTE_ACCESS } from "./modules/platform-seed-change/platform-seed-change.permissions.js"
 import { PLATFORM_PLAN_ROUTE_ACCESS } from "./modules/platform-plan/platform-plan.permissions.js"
@@ -179,6 +180,7 @@ const ROUTE_ACCESS: Record<string, PlatformRouteAccess> = {
   ...PLATFORM_ORGANIZATION_ROUTE_ACCESS,
   ...PLATFORM_USER_ROUTE_ACCESS,
   ...PAYMENT_PROVIDER_ROUTE_ACCESS,
+  ...PLATFORM_JOB_ROUTE_ACCESS,
 }
 
 const ADMIN_ID = "11111111-1111-4111-8111-111111111111"
@@ -249,6 +251,20 @@ const REQUESTS: Record<
     method: "PATCH",
     path: `/payment-providers/${ROLE_ID}`,
     body: { name: "Denied" },
+  },
+  "GET /platform-jobs": { method: "GET", path: "/platform-jobs" },
+  "PATCH /platform-jobs/{jobKey}": {
+    method: "PATCH",
+    path: "/platform-jobs/override.expiry",
+    body: { enabled: false },
+  },
+  "POST /platform-jobs/{jobKey}/run": {
+    method: "POST",
+    path: "/platform-jobs/override.expiry/run",
+  },
+  "GET /platform-jobs/{jobKey}/runs": {
+    method: "GET",
+    path: "/platform-jobs/override.expiry/runs",
   },
   "GET /platform-users": { method: "GET", path: "/platform-users" },
   "GET /platform-users/{userId}": {
