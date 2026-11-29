@@ -337,6 +337,13 @@
       "when": 1795937514394,
       "tag": "0047_payment_providers",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1795943851014,
+      "tag": "0048_subscription_lifecycle",
+      "breakpoints": true
     }
   ]
 }
