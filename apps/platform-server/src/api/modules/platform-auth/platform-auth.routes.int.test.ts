@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest"
-import { eq } from "@avuny/db"
+import { and, eq } from "@avuny/db"
 import {
   platformAdminRoles,
   platformAdminSessions,
@@ -500,7 +500,11 @@ describe("sessions (A1-04, PAC2)", () => {
       .select()
       .from(platformAuditEvents)
       .where(
-        eq(platformAuditEvents.action, PLATFORM_AUDIT_ACTIONS.ADMIN_LOGOUT)
+        and(
+          eq(platformAuditEvents.action, PLATFORM_AUDIT_ACTIONS.ADMIN_LOGOUT),
+          // Audit rows are append-only, so earlier test files may have left their own.
+          eq(platformAuditEvents.resourceId, session!.id)
+        )
       )
     expect(audits).toHaveLength(1)
   })
