@@ -1,3 +1,4 @@
+export { leadRoutes, createLeadRoutes } from "./hono-routes/index.js"
 export { LeadErrorCode, leadErrorsHttpMap } from "./lead.errors.js"
 export { leadErrorMap } from "./lead.error-map.js"
 export { LEAD_PERMISSIONS } from "./lead.permissions.js"

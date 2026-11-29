@@ -19,10 +19,13 @@ Do NOT merge, do NOT push to dev/main, do NOT create the PR (coordinator does th
 
 ## In Progress
 
-- [ ] LP2-03 RBAC + routes — started: 2026-11-29 19:40
+- [ ] LP2-04 integration tests — started: 2026-11-29 19:46
 
 ## Completed
 
+- [x] LP2-03 RBAC + routes (sidebar map, Viewer `list:lead`, server
+  locales + intl:generate, 10 hono-routes, mount `/lead`, OpenAPI +
+  Orval client) — completed: 2026-11-29 19:46
 - [x] LP2-02 lifecycle (qualify/disqualify/convert/reopen + audit,
   Party port via Party service, D1 write order) — completed:
   2026-11-29 19:40
@@ -134,6 +137,23 @@ Do NOT merge, do NOT push to dev/main, do NOT create the PR (coordinator does th
   409 test is the acceptance bar. No parallel-convert integration test
   (would be flaky by construction).
 
+## Modified Files (LP2-03)
+
+- `packages/contracts/src/role/system-roles.ts` — Viewer gains
+  `allow("lead", "list")` (no list/read aliasing in `rbac.ts`)
+- `apps/server/src/api/modules/sidebar/sidebar.permission-map.ts` —
+  `lead: "lead"` (also fixes the pre-existing LP1 typecheck error)
+- `apps/server/src/api/intl/locales/lead/{en,ar}.json` (new, errors
+  only) + regenerated `apps/server/src/api/intl/i18next.ts`,
+  `i18next.d.ts` (`intl:generate`)
+- `apps/server/src/api/modules/lead/hono-routes/` (new): `_shared.ts`,
+  `module-routes.types.ts`, 10 route files, `index.ts` (options
+  registered before `/{leadId}`)
+- `apps/server/src/api/modules/lead/index.ts` — exports `leadRoutes`,
+  `createLeadRoutes`
+- `apps/server/src/api/routes.ts` — mounts `leadRoutes` at `/lead`
+  (regenerated via `routes:generate`)
+
 ## Modified Files
 
 - `packages/contracts/src/lead/schemas.ts` — `DeleteLeadResponseSchema`
@@ -170,9 +190,23 @@ Do NOT merge, do NOT push to dev/main, do NOT create the PR (coordinator does th
 - Server unit (LP2-01 core): `vitest run --project unit
   src/api/modules/lead/__tests__/ src/api/modules/module-deps.test.ts`
   → 3 files, 30 tests pass (26 lead core + 4 module-deps).
+- Server typecheck (low-memory `NODE_OPTIONS=--max-old-space-size=1400
+  ./node_modules/.bin/tsc --noEmit`): exit 0 after LP2-03 — the
+  pre-existing sidebar error is fixed by the `lead: "lead"` map entry.
 - Server unit (LP2-02 full): `vitest run --project unit
   src/api/modules/lead/__tests__/` → 2 files, 62 tests pass
-  (2026-11-29 19:40).
+  (2026-11-29 19:40; re-verified 19:44 after routes landed).
+- Contracts: after the Viewer `allow("lead", "list")` edit, build
+  (`tsx ./scripts/generate-barrel.ts && tsc -p tsconfig.build.json`)
+  exit 0, no barrel/package.json diff; `vitest run src/lead src/modules
+  src/role` → 6 files, 30 tests pass (2026-11-29 17:41).
+- OpenAPI: `tsx ./scripts/generate-openapi.ts` exit 0; all 10 lead
+  operationIds (`leadList`, `leadOptions`, `createLead`, `getLead`,
+  `updateLead`, `deleteLead`, `qualifyLead`, `disqualifyLead`,
+  `convertLead`, `reopenLead`) present in `openapi/openapi.json`
+  (gitignored generated artifact). Orval: `VITE_API_URL=
+  http://localhost:3000 ./node_modules/.bin/orval` exit 0; all 10
+  `use*Lead*` hooks generated in gitignored `apps/web/src/api/index.ts`.
 - Server typecheck (low-memory `NODE_OPTIONS=--max-old-space-size=1400
   ./node_modules/.bin/tsc --noEmit`): exactly 1 error, and it is
   PRE-EXISTING on the LP1 base — `sidebar.permission-map.ts` is missing
