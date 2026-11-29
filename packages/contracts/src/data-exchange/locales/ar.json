@@ -12,6 +12,7 @@
     "IMPORT_ENTITY_UNSUPPORTED": "لا يمكن استيراد هذا النوع من البيانات بعد",
     "IMPORT_MAPPING_INVALID": "الربط غير صالح",
     "IMPORT_PERMISSION_REVOKED": "تغيّرت صلاحياتك لذلك تم إيقاف الاستيراد مؤقتاً",
+    "EXPORT_ENTITY_UNSUPPORTED": "لا يمكن تصدير هذا النوع من البيانات بعد",
     "EXPORT_TOO_LARGE": "حجم التصدير أكبر من الحد المسموح",
     "EXPORT_RELATION_LIMIT": "عدد السجلات المرتبطة كبير جداً لهذا التصدير",
     "EXPORT_EXPIRED": "انتهت صلاحية ملف التصدير",

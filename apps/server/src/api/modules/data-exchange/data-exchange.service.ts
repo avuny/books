@@ -11,10 +11,19 @@ import {
   DATA_EXCHANGE_LIMITS,
   type ImportJobDto,
   type ListImportJobsQuery,
+  type ExportSyncBody,
+  type ExportSyncResponse,
 } from "@avuny/contracts"
 import type { ImportJob } from "@avuny/db"
 import { fail, ok } from "@avuny/utils"
 import { getDescriptor } from "./descriptors/index.js"
+import {
+  buildCsv,
+  buildJson,
+  exportFileName,
+  type CsvOptions,
+  type ExportColumn,
+} from "./export-format.js"
 import { buildRejectedCsv } from "./import-report.js"
 import { validateRow } from "./import-validate.js"
 import { analyzeRows } from "./import-analysis.js"
@@ -26,6 +35,11 @@ import type { DataExchangeServiceDeps, RowExecution, WriteOutcome } from "./data
 const VALIDATE_CHUNK = 200
 const ADVANCE_CHUNK = 25
 const LEASE_SECONDS = 60
+
+/** Synchronous exports stop here (export.md section 6); larger ones need the job path. */
+export const EXPORT_SYNC_MAX_ROWS = 2_000
+const EXPORT_PAGE = 500
+const DELIMITERS = { comma: ",", semicolon: ";", tab: "\t" } as const
 
 const failWith = (code: Err) => fail({ error: code, msg: dataExchangeTranslationsEn.errors[code] })
 
@@ -70,6 +84,48 @@ export function createDataExchangeService(deps: DataExchangeServiceDeps) {
       const expired = await repo.expireAbandonedJobs(cutoff)
       const rowsDeleted = await repo.deleteStagedRowsOfOldJobs(cutoff)
       return { expired, rowsDeleted }
+    },
+
+    /**
+     * Small export, answered in the same request (up to 2,000 rows). Needs export:<entity>.
+     * Only fields the descriptor lists can be chosen; anything else is rejected.
+     */
+    async exportSync(actorId: string, orgId: string, body: ExportSyncBody) {
+      const targets = deps.targets?.(body.entity) ?? []
+      if (!deps.entities.some((e) => e.key === body.entity) || !deps.exportRows || targets.length === 0) {
+        return failWith(Err.EXPORT_ENTITY_UNSUPPORTED)
+      }
+      if (!(await can(actorId, exportKey(body.entity), orgId))) return failWith(Err.DATA_EXCHANGE_FORBIDDEN)
+      const byKey = new Map(targets.map((t) => [t.key, t]))
+      const keys = body.fields.length > 0 ? body.fields : targets.map((t) => t.key)
+      if (new Set(keys).size !== keys.length || keys.some((k) => !byKey.has(k))) return failWith(Err.EXPORT_FIELD_FORBIDDEN)
+      const columns: ExportColumn[] = keys.map((k) => {
+        const t = byKey.get(k)!
+        const type = t.type === "integer" || t.type === "decimal" || t.type === "boolean" || t.type === "date" || t.type === "enum" ? t.type : "text"
+        return { key: k, header: k, type }
+      })
+      const rows: Record<string, unknown>[] = []
+      let afterId: string | undefined
+      for (;;) {
+        const limit = Math.min(EXPORT_PAGE, EXPORT_SYNC_MAX_ROWS + 1 - rows.length)
+        const page = await deps.exportRows(body.entity, orgId, { afterId, limit, includeInactive: body.includeInactive })
+        rows.push(...page)
+        if (rows.length > EXPORT_SYNC_MAX_ROWS) return failWith(Err.EXPORT_TOO_LARGE)
+        if (page.length < limit) break
+        afterId = String(page[page.length - 1]!.id)
+      }
+      const csvOptions: CsvOptions = {
+        delimiter: DELIMITERS[body.csv.delimiter],
+        bom: body.csv.bom,
+        lineEnding: body.csv.lineEnding,
+        quoteAll: body.csv.quoteAll,
+      }
+      const at = now()
+      const data: ExportSyncResponse =
+        body.format === "json"
+          ? { fileName: exportFileName(body.entity, "json", at), contentType: "application/json", rowCount: rows.length, content: buildJson(columns, rows) }
+          : { fileName: exportFileName(body.entity, "csv", at), contentType: "text/csv; charset=utf-8", rowCount: rows.length, content: buildCsv(columns, rows, csvOptions) }
+      return ok({ data })
     },
 
     /** Descriptors the actor may use. Needs at least one import or export key (security.md section 1). */

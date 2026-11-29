@@ -14,6 +14,7 @@ export const dataExchangeErrorsHttpMap = {
   IMPORT_ENTITY_UNSUPPORTED: { statusCode: 400, responseMessage: "This type of data cannot be imported yet" },
   IMPORT_MAPPING_INVALID: { statusCode: 422, responseMessage: "The mapping is not valid" },
   IMPORT_PERMISSION_REVOKED: { statusCode: 403, responseMessage: "Your permission changed, so the import was paused" },
+  EXPORT_ENTITY_UNSUPPORTED: { statusCode: 400, responseMessage: "This type of data cannot be exported yet" },
   EXPORT_TOO_LARGE: { statusCode: 413, responseMessage: "The export is over the size limit" },
   EXPORT_RELATION_LIMIT: { statusCode: 422, responseMessage: "Too many related records for this export" },
   EXPORT_EXPIRED: { statusCode: 410, responseMessage: "The export file has expired" },
