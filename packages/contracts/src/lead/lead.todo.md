@@ -134,12 +134,14 @@ push to dev/main, do NOT create the PR (coordinator does that).
   53 tests pass.
 - Server `module-deps.test.ts` (LG1-cited, checks the declared module
   graph against real imports): 4/4 pass.
-- Server `sidebar.service.spec.ts`: CANNOT run green in this VM yet —
-  fails at import resolution (`@avuny/utils`, then `@avuny/logger` dist
+- Server `sidebar.service.spec.ts`: initially CANNOT run green in this VM —
+  failed at import resolution (`@avuny/utils`, then `@avuny/logger` dist
   missing) because the fresh clone was never built; pre-existing
-  environment issue, not caused by this change. A `turbo build
-  --filter=@avuny/books-server` was started to build the graph and
-  re-run it; result recorded in the final report.
+  environment issue, not caused by this change. Resolved by building the
+  workspace packages directly with tsc (turbo/pnpm builds fail in this VM:
+  pnpm's preflight `pnpm install` EPERMs on chown — the sandbox blocks
+  chown even for root). After building zod/logger/i18n/hono/entitlements:
+  sidebar spec + module-deps.test.ts → 2 files, 22 tests pass.
 - DB typecheck: `tsc --noEmit` in `packages/db` → exit 0.
 - DB build: `tsc -p tsconfig.build.json` → exit 0.
 - Migration: `DATABASE_URL=postgres://postgres:postgres@localhost:5432/
