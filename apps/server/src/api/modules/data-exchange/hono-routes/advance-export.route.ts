@@ -35,6 +35,7 @@ export const advanceExportRoute = ({ service, requireAuth }: RouteDeps) => {
       params: DataExchangeJobIdParamSchema,
     },
     responses: {
+      400: jsonError("Unsupported", [Code.EXPORT_ENTITY_UNSUPPORTED]),
       200: jsonOk("Progress", AdvanceExportResponseSchema),
       403: jsonError("Forbidden", [Code.DATA_EXCHANGE_FORBIDDEN]),
       404: jsonError("Not found", [Code.DATA_EXCHANGE_JOB_NOT_FOUND]),

@@ -33,6 +33,7 @@ export const getExportRoute = ({ service, requireAuth }: RouteDeps) => {
       params: DataExchangeJobIdParamSchema,
     },
     responses: {
+      400: jsonError("Unsupported", [Code.EXPORT_ENTITY_UNSUPPORTED]),
       200: jsonOk("Export job", ExportJobDtoSchema),
       404: jsonError("Not found", [Code.DATA_EXCHANGE_JOB_NOT_FOUND]),
       ...globalErrorResponses,

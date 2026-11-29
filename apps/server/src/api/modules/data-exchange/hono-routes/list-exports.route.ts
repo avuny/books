@@ -35,6 +35,7 @@ export const listExportsRoute = ({ service, requireAuth }: RouteDeps) => {
       query: ListImportJobsQuerySchema.pick({ page: true, pageSize: true }),
     },
     responses: {
+      400: jsonError("Unsupported", [Code.EXPORT_ENTITY_UNSUPPORTED]),
       200: jsonOk("Export jobs", ExportJobListResponseSchema),
       403: jsonError("Forbidden", [Code.DATA_EXCHANGE_FORBIDDEN]),
       ...globalErrorResponses,

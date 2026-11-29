@@ -134,7 +134,7 @@ export function createExportJobMethods(deps: Deps) {
       const columns = resolveColumns(targets, job.fields as string[])
       if (!columns) {
         const failed = await repo.transition(orgId, jobId, ["GENERATING"], "FAILED", { errorCode: Err.EXPORT_FIELD_FORBIDDEN, finishedAt: now() })
-        return ok({ data: { job: toExportJobDto(failed ?? job), done: true } satisfies AdvanceExportResponse })
+        return ok({ data: { job: toExportJobDto(failed ?? job), done: true } as AdvanceExportResponse })
       }
       const opts = job.options as { csv: ExportSyncBody["csv"]; includeInactive: boolean }
       const csv = toCsvOptions(opts.csv)
@@ -158,7 +158,7 @@ export function createExportJobMethods(deps: Deps) {
       const total = job.rowCount + rows.length
       if (total > EXPORT_JOB_LIMITS.maxRows) {
         const failed = await repo.transition(orgId, jobId, ["GENERATING"], "FAILED", { errorCode: Err.EXPORT_TOO_LARGE, finishedAt: now() })
-        return ok({ data: { job: toExportJobDto(failed ?? job), done: true } satisfies AdvanceExportResponse })
+        return ok({ data: { job: toExportJobDto(failed ?? job), done: true } as AdvanceExportResponse })
       }
 
       let text = ""
@@ -175,7 +175,7 @@ export function createExportJobMethods(deps: Deps) {
       const progress = { lastKey: lastKey ?? null, rowCount: total, chunkCount: chunkNo }
       if (more) {
         const saved = await repo.patchJob(orgId, jobId, progress)
-        return ok({ data: { job: toExportJobDto(saved ?? job), done: false } satisfies AdvanceExportResponse })
+        return ok({ data: { job: toExportJobDto(saved ?? job), done: false } as AdvanceExportResponse })
       }
 
       const hash = createHash("sha256")
@@ -189,7 +189,7 @@ export function createExportJobMethods(deps: Deps) {
       const at = now()
       if (size > EXPORT_JOB_LIMITS.maxBytes) {
         const failed = await repo.transition(orgId, jobId, ["GENERATING"], "FAILED", { ...progress, errorCode: Err.EXPORT_TOO_LARGE, finishedAt: at })
-        return ok({ data: { job: toExportJobDto(failed ?? job), done: true } satisfies AdvanceExportResponse })
+        return ok({ data: { job: toExportJobDto(failed ?? job), done: true } as AdvanceExportResponse })
       }
       const ready = await repo.transition(orgId, jobId, ["GENERATING"], "READY", {
         ...progress,
@@ -199,7 +199,7 @@ export function createExportJobMethods(deps: Deps) {
         finishedAt: at,
         expiresAt: new Date(at.getTime() + EXPORT_JOB_LIMITS.expiryHours * 3600 * 1000),
       })
-      return ok({ data: { job: toExportJobDto(ready ?? job), done: true } satisfies AdvanceExportResponse })
+      return ok({ data: { job: toExportJobDto(ready ?? job), done: true } as AdvanceExportResponse })
     },
 
     async getExport(actorId: string, orgId: string, jobId: string) {

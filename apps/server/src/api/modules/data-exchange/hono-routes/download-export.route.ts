@@ -35,6 +35,7 @@ export const downloadExportRoute = ({ service, requireAuth }: RouteDeps) => {
       params: DataExchangeJobIdParamSchema,
     },
     responses: {
+      400: jsonError("Unsupported", [Code.EXPORT_ENTITY_UNSUPPORTED]),
       200: { description: "The file", content: { "application/octet-stream": { schema: z.string() } } },
       403: jsonError("Forbidden", [Code.DATA_EXCHANGE_FORBIDDEN]),
       404: jsonError("Not found", [Code.DATA_EXCHANGE_JOB_NOT_FOUND]),

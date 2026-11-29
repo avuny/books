@@ -84,7 +84,7 @@ async function run(service: ReturnType<typeof setup>["service"], b = body()) {
   let last: { data: { job: { status: string }; done: boolean } } | undefined
   let calls = 0
   do {
-    last = (await service.advanceExport(ME, ORG, created.data.id)) as never
+    last = (await service.advanceExport(ME, ORG, created.data.id)) as unknown as typeof last
     calls++
   } while (!last!.data.done)
   return { id: created.data.id, calls, last: last! }
