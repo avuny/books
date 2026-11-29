@@ -35,3 +35,29 @@ describe("validateRow", () => {
     expect(validateRow({ ...base, cells: c, mode: "UPDATE_ONLY" }).issues[0]?.code).toBe("IMPORT_NOT_FOUND")
   })
 })
+
+describe("validateRow external ids", () => {
+  const withExt = MappingDefinitionSchema.parse({
+    version: 1,
+    entity: "unit",
+    source: {},
+    format: {},
+    rules: ["name", "symbol", "type", "externalId"].map((t) => ({ target: t, from: { column: t }, steps: [], onEmpty: t === "externalId" ? "null" : "error" })),
+  })
+  const b = { ...base, mapping: withExt, headers: ["name", "symbol", "type", "externalId"] }
+  const A = "11111111-1111-4111-8111-111111111111"
+  it("treats a known external id as an update of that record even when the name is new", () => {
+    const r = validateRow({ ...b, mode: "UPSERT", cells: ["Kilo", "kg", "weight", "QB-1"], externalIds: new Map([["QB-1", [A]]]) })
+    expect(r.action).toBe("UPDATE")
+    const createOnly = validateRow({ ...b, cells: ["Kilo", "kg", "weight", "QB-1"], externalIds: new Map([["QB-1", [A]]]) })
+    expect(createOnly.issues[0]?.code).toBe("IMPORT_DUPLICATE_EXISTING")
+  })
+  it("rejects an external id that points at two records", () => {
+    const r = validateRow({ ...b, mode: "UPSERT", cells: ["Kilo", "kg", "weight", "QB-1"], externalIds: new Map([["QB-1", [A, "22222222-2222-4222-8222-222222222222"]]]) })
+    expect(r.issues[0]).toMatchObject({ code: "IMPORT_REF_AMBIGUOUS", field: "externalId" })
+  })
+  it("creates when the external id is new", () => {
+    const r = validateRow({ ...b, cells: ["Kilo", "kg", "weight", "QB-9"], externalIds: new Map() })
+    expect(r.action).toBe("CREATE")
+  })
+})

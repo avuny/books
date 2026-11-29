@@ -95,6 +95,7 @@ export const DataExchangeEntityDtoSchema = z.object({
       label: z.object({ en: z.string(), ar: z.string() }),
       required: z.boolean(),
       importable: z.boolean(),
+      exportable: z.boolean().optional(),
       type: z.enum(["text", "integer", "decimal", "date", "boolean", "enum", "ref"]),
     })
   ),

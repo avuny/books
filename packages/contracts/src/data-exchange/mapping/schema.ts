@@ -96,5 +96,7 @@ export interface TargetField {
   required: boolean
   /** Fields the importer may not write are refused at mapping validation. */
   importable: boolean
+  /** False for import-only fields such as the external id. Default true. */
+  exportable?: boolean
   type: "text" | "integer" | "decimal" | "date" | "boolean" | "enum" | "ref"
 }

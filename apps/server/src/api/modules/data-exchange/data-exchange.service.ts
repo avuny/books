@@ -158,6 +158,7 @@ export function createDataExchangeService(deps: DataExchangeServiceDeps) {
                   label: t.label,
                   required: t.required,
                   importable: t.importable,
+                  exportable: t.exportable !== false,
                   type: t.type,
                 })),
               },
@@ -334,6 +335,8 @@ export function createDataExchangeService(deps: DataExchangeServiceDeps) {
       }
       const existing = (await deps.existingKeys?.(job.entity, orgId)) ?? new Set<string>()
       const referenceIndexes: Record<string, ReferenceIndex> = {}
+      const ownIndex = await deps.referenceIndex?.(job.entity, orgId)
+      if (ownIndex) referenceIndexes[job.entity] = ownIndex
       for (const ref of descriptor.references ?? []) {
         if (referenceIndexes[ref.entity]) continue
         const index = await deps.referenceIndex?.(ref.entity, orgId)
@@ -351,6 +354,7 @@ export function createDataExchangeService(deps: DataExchangeServiceDeps) {
           seenKeys: seen,
           existingKeys: existing,
           referenceIndexes,
+          externalIds: ownIndex?.external,
         })
         if (r.action !== "REJECT") seen.add(r.key)
         return { id: row.id, ...r }
@@ -445,7 +449,7 @@ export function createDataExchangeService(deps: DataExchangeServiceDeps) {
         const action = row.action === "UPDATE" ? "UPDATE" : "CREATE"
         let out: WriteOutcome
         try {
-          out = await writer({ actorId, orgId }, action, (row.input ?? {}) as Record<string, unknown>)
+          out = await writer({ actorId, orgId, jobId, sourceSystem: job.sourceSystem }, action, (row.input ?? {}) as Record<string, unknown>)
         } catch {
           out = { ok: false, code: "IMPORT_ROW_ERROR", message: "Unexpected error" }
         }

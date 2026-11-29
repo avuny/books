@@ -99,7 +99,7 @@ export type WriteOutcome = { ok: true; id: string } | { ok: false; code: string;
 
 /** Writes one validated row through the owning module service, as the user. */
 export type EntityWriter = (
-  ctx: { actorId: string; orgId: string },
+  ctx: { actorId: string; orgId: string; jobId?: string; sourceSystem?: string },
   action: "CREATE" | "UPDATE",
   input: Record<string, unknown>
 ) => Promise<WriteOutcome>
