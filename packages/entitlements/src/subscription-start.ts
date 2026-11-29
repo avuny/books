@@ -1,6 +1,7 @@
-import { and, eq, inArray } from "drizzle-orm"
+import { and, eq, inArray, isNotNull } from "drizzle-orm"
 import { SUBSCRIPTION_LIVE_STATUSES } from "@avuny/contracts/entitlement"
 import {
+  organizationUsers,
   organizations,
   planVersions,
   plans,
@@ -32,6 +33,36 @@ export type StartResult =
         | "ALREADY_SUBSCRIBED"
     }
 
+/**
+ * Q11 (owner decision): one trial per owner. True when this organization's owner also owns any
+ * organization that already used a trial, so a second organization never gets another one.
+ */
+export async function ownerHadTrial(tx: Exec, orgId: string): Promise<boolean> {
+  const [owner] = await tx
+    .select({ userId: organizationUsers.userId })
+    .from(organizationUsers)
+    .where(
+      and(
+        eq(organizationUsers.orgId, orgId),
+        eq(organizationUsers.type, "owner")
+      )
+    )
+  if (!owner) return false
+  const [hit] = await tx
+    .select({ id: organizations.id })
+    .from(organizationUsers)
+    .innerJoin(organizations, eq(organizations.id, organizationUsers.orgId))
+    .where(
+      and(
+        eq(organizationUsers.userId, owner.userId),
+        eq(organizationUsers.type, "owner"),
+        isNotNull(organizations.trialUsedAt)
+      )
+    )
+    .limit(1)
+  return !!hit
+}
+
 export interface StartOptions {
   orgId: string
   planId: string
@@ -44,7 +75,7 @@ export interface StartOptions {
 
 /**
  * Start a subscription on a plan (S5-02, R21). Pins the current published version. A trial starts
- * when the plan has `trialDays` and the organization has not used its one trial (`trialUsedAt`).
+ * when the plan has `trialDays`, the organization has not used its trial (`trialUsedAt`) and its owner has not used one on any other organization (Q11).
  * Provider-agnostic: the plan, trial length and eligibility are all data.
  */
 export async function startSubscription(
@@ -81,7 +112,11 @@ export async function startSubscription(
     )
   if (live) return { ok: false, code: "ALREADY_SUBSCRIBED" }
 
-  const trial = (o.allowTrial ?? true) && plan.trialDays > 0 && !org.trialUsedAt
+  const trial =
+    (o.allowTrial ?? true) &&
+    plan.trialDays > 0 &&
+    !org.trialUsedAt &&
+    !(await ownerHadTrial(tx, o.orgId))
   const [sub] = await tx
     .insert(subscriptions)
     .values({

@@ -11,8 +11,10 @@ import {
 } from "@avuny/entitlements"
 import { organizations, plans } from "@avuny/db"
 import {
+  createOrganization,
   createTestApp,
   createUserWithOrganization,
+  type TestUser,
 } from "./test-support/index.js"
 
 const moduleDependsOn = Object.fromEntries(
@@ -28,6 +30,8 @@ const moduleDependsOn = Object.fromEntries(
 describe("subscription start and trials (real database)", () => {
   let db: typeof import("./db.js").db
   let orgId: string
+  let ownerUser: TestUser
+  let appRef: Awaited<ReturnType<typeof createTestApp>>
   let proId: string
   let freeId: string
 
@@ -60,7 +64,10 @@ describe("subscription start and trials (real database)", () => {
   beforeAll(async () => {
     const app = await createTestApp()
     db = (await import("./db.js")).db
-    orgId = (await createUserWithOrganization(app.app)).org.id
+    appRef = app
+    const made = await createUserWithOrganization(app.app)
+    orgId = made.org.id
+    ownerUser = made.owner
     proId = await makePlan("pro", 14, ["module.inventory", "module.purchasing"])
     freeId = await makePlan("free", 0, ["module.inventory"])
   })
@@ -97,6 +104,23 @@ describe("subscription start and trials (real database)", () => {
       status: "created",
       trialEndsAt: null,
     })
+  })
+
+  it("gives no trial to a second organization of the same owner (Q11), but does to another owner", async () => {
+    const second = await createOrganization(ownerUser)
+    const r = await startSubscription(db, {
+      orgId: second.id,
+      planId: proId,
+      now: new Date("2026-11-02T00:00:00Z"),
+    })
+    expect(r).toMatchObject({ ok: true, status: "created", trialEndsAt: null })
+    const other = (await createUserWithOrganization(appRef.app)).org.id
+    const r2 = await startSubscription(db, {
+      orgId: other,
+      planId: proId,
+      now: new Date("2026-11-02T00:00:00Z"),
+    })
+    expect(r2).toMatchObject({ ok: true, status: "trialing" })
   })
 
   it("previews what a move to a smaller plan would lose", async () => {
