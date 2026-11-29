@@ -7,6 +7,8 @@ import {
   createAttentionHandlers,
   type DashboardAttention,
 } from "./dashboard.attention.js"
+import { createStockHandlers, type DashboardStock } from "./dashboard.stock.js"
+import { createAgingHandlers, type DashboardAging } from "./dashboard.aging.js"
 import type { WidgetHandler } from "./dashboard.service.js"
 
 /**
@@ -17,10 +19,14 @@ export function createDashboardHandlers(deps: {
   accounting: DashboardAccounting
   documents: DashboardDocuments
   attention: DashboardAttention
+  stock: DashboardStock
+  aging: DashboardAging
 }): Partial<Record<string, WidgetHandler>> {
   return {
     ...createMoneyHandlers(deps.accounting),
     ...createDocumentHandlers(deps.documents),
     ...createAttentionHandlers(deps.attention),
+    ...createStockHandlers(deps.stock),
+    ...createAgingHandlers(deps.aging),
   }
 }

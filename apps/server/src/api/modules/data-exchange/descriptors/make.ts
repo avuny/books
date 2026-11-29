@@ -29,6 +29,8 @@ export function makeDescriptor(def: {
   targets: readonly TargetField[]
   naturalKey: readonly string[]
   references?: readonly DescriptorReference[]
+  matchKeys?: (row: Record<string, unknown>) => string[]
+  prepare?: (row: Record<string, unknown>) => Record<string, unknown>
   schema: Schema
 }): EntityDescriptor {
   return {
@@ -38,9 +40,11 @@ export function makeDescriptor(def: {
     targets: [...def.targets, EXTERNAL_ID_TARGET],
     naturalKey: def.naturalKey,
     references: def.references,
-    keyOf: (row) => def.naturalKey.map((k) => norm(row[k])).join("|"),
+    matchKeys: def.matchKeys,
+    prepare: def.prepare,
+    keyOf: def.matchKeys ? (row) => def.matchKeys!(row)[0] ?? "" : (row) => def.naturalKey.map((k) => norm(row[k])).join("|"),
     validate(row) {
-      const parsed = def.schema.safeParse(row)
+      const parsed = def.schema.safeParse(def.prepare ? def.prepare(row) : row)
       if (parsed.success) return { ok: true, value: parsed.data }
       return { ok: false, issues: parsed.error.issues.map((i) => ({ field: String(i.path[0] ?? ""), message: i.message })) }
     },

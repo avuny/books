@@ -1,0 +1,211 @@
+import { useState } from "react"
+import { useQueryClient } from "@tanstack/react-query"
+import { useTranslation } from "react-i18next"
+import { parseApiError } from "@workspace/ui/lib/api-error"
+
+import { Alert, AlertDescription } from "@workspace/ui/components/alert"
+import { Badge } from "@workspace/ui/components/badge"
+import { Button } from "@workspace/ui/components/button"
+import { Input } from "@workspace/ui/components/input"
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from "@workspace/ui/components/native-select"
+import { Spinner } from "@workspace/ui/components/spinner"
+
+import {
+  getPlatformListPaymentsQueryKey,
+  usePlatformConfirmPayment,
+  usePlatformListPayments,
+  usePlatformRejectPayment,
+} from "@/api"
+import { useCurrentAdmin } from "@/features/platform-auth-module"
+
+const STATUSES = [
+  "pending",
+  "succeeded",
+  "failed",
+  "rejected",
+  "refunded",
+] as const
+
+interface Pay {
+  id: string
+  orgName: string
+  orgCode: string
+  invoiceNumber: string | null
+  provider: string
+  status: (typeof STATUSES)[number]
+  amountMinor: number
+  currency: string
+  transferReference: string | null
+  proofFileKey: string | null
+  rejectReason: string | null
+  createdAt: string
+}
+
+const money = (minor: number, currency: string) =>
+  `${(minor / 100).toLocaleString(undefined, { minimumFractionDigits: 2 })} ${currency}`
+
+function PayRow({
+  p,
+  onDone,
+  onError,
+}: {
+  p: Pay
+  onDone: (msg: string) => void
+  onError: (msg: string) => void
+}) {
+  const { t } = useTranslation("platform-admin")
+  const { hasPermission } = useCurrentAdmin()
+  const confirm = usePlatformConfirmPayment()
+  const reject = usePlatformRejectPayment()
+  const [text, setText] = useState("")
+  const canReview =
+    p.status === "pending" && hasPermission("confirm_manual:platform-payment")
+  const busy = confirm.isPending || reject.isPending
+
+  const run = async (fn: () => Promise<unknown>, done: string) => {
+    try {
+      await fn()
+      setText("")
+      onDone(done)
+    } catch (e) {
+      onError(parseApiError(e).message || t("auth.signIn.genericError"))
+    }
+  }
+
+  return (
+    <div className="space-y-2 rounded-md border p-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="font-medium">{p.orgName}</span>
+        <span className="font-mono text-xs text-muted-foreground">
+          {p.orgCode}
+        </span>
+        <Badge variant="outline">{p.provider}</Badge>
+        <Badge variant={p.status === "rejected" ? "destructive" : "secondary"}>
+          {t(`payments.status.${p.status}`)}
+        </Badge>
+        <span className="text-sm font-medium">
+          {money(p.amountMinor, p.currency)}
+        </span>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        {t("payments.invoice")}: {p.invoiceNumber ?? "-"} |{" "}
+        {t("payments.reference")}: {p.transferReference ?? "-"} |{" "}
+        {t("payments.proof")}: {p.proofFileKey ?? "-"}
+        {p.rejectReason ? ` | ${p.rejectReason}` : ""}
+      </p>
+      {canReview && (
+        <div className="max-w-md space-y-2">
+          <Input
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder={t("payments.reason")}
+          />
+          <div className="flex flex-wrap gap-2">
+            <Button
+              size="sm"
+              disabled={busy}
+              onClick={() =>
+                run(
+                  () =>
+                    confirm.mutateAsync({
+                      paymentId: p.id,
+                      data:
+                        text.trim().length >= 3 ? { note: text.trim() } : {},
+                    }),
+                  t("payments.confirmed")
+                )
+              }
+            >
+              {t("payments.confirm")}
+            </Button>
+            <Button
+              size="sm"
+              variant="destructive"
+              disabled={busy || text.trim().length < 3}
+              onClick={() =>
+                run(
+                  () =>
+                    reject.mutateAsync({
+                      paymentId: p.id,
+                      data: { reason: text.trim() },
+                    }),
+                  t("payments.rejected")
+                )
+              }
+            >
+              {t("payments.reject")}
+            </Button>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** Payments: review manual transfers, confirm or reject (A5-02). */
+export function Payments() {
+  const { t } = useTranslation("platform-admin")
+  const queryClient = useQueryClient()
+  const [status, setStatus] = useState("pending")
+  const [message, setMessage] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const query = usePlatformListPayments(
+    status ? { status: status as (typeof STATUSES)[number] } : {}
+  )
+
+  const done = (m: string) => {
+    setError(null)
+    setMessage(m)
+    void queryClient.invalidateQueries({
+      queryKey: getPlatformListPaymentsQueryKey(),
+    })
+  }
+  const failed = (m: string) => {
+    setMessage(null)
+    setError(m)
+  }
+  const items = (query.data?.data.items ?? []) as Pay[]
+
+  return (
+    <div className="space-y-4">
+      <div>
+        <h1 className="text-lg font-semibold text-foreground">
+          {t("payments.title")}
+        </h1>
+        <p className="text-sm text-muted-foreground">
+          {t("payments.description")}
+        </p>
+      </div>
+      <NativeSelect value={status} onChange={(e) => setStatus(e.target.value)}>
+        <NativeSelectOption value="">
+          {t("payments.allStatuses")}
+        </NativeSelectOption>
+        {STATUSES.map((v) => (
+          <NativeSelectOption key={v} value={v}>
+            {t(`payments.status.${v}`)}
+          </NativeSelectOption>
+        ))}
+      </NativeSelect>
+      {message && (
+        <Alert>
+          <AlertDescription>{message}</AlertDescription>
+        </Alert>
+      )}
+      {error && (
+        <Alert variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
+      {query.isPending && <Spinner className="size-4" />}
+      {!query.isPending && items.length === 0 && (
+        <p className="text-sm text-muted-foreground">{t("payments.none")}</p>
+      )}
+      {items.map((p) => (
+        <PayRow key={p.id} p={p} onDone={done} onError={failed} />
+      ))}
+    </div>
+  )
+}
