@@ -25,7 +25,7 @@ describe("dashboard widget registry", () => {
   it("every required permission key exists in the permission catalog", () => {
     for (const widget of DASHBOARD_WIDGETS) {
       expect(widget.access.keys.length).toBeGreaterThan(0)
-      for (const key of widget.access.keys) {
+      for (const key of [...widget.access.keys, ...(widget.access.extra ?? [])]) {
         const { resource, action } = parsePermissionKey(key)
         const entry = PERMISSION_CATALOG.find((e) => e.resource === resource)
         expect(entry, `${widget.id}: unknown resource in ${key}`).toBeTruthy()

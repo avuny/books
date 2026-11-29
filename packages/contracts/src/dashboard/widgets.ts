@@ -9,8 +9,8 @@ import type { DashboardWidgetId, DashboardWidgetSize } from "./constants.js"
  *   (W7 series, W11 and W14 rows). A total never includes parts the caller cannot see.
  */
 export type DashboardWidgetAccess =
-  | { mode: "all"; keys: readonly PermissionKey[] }
-  | { mode: "any"; keys: readonly PermissionKey[] }
+  | { mode: "all"; keys: readonly PermissionKey[]; extra?: readonly PermissionKey[] }
+  | { mode: "any"; keys: readonly PermissionKey[]; extra?: readonly PermissionKey[] }
 
 export interface DashboardWidgetSpec {
   id: DashboardWidgetId
@@ -27,6 +27,15 @@ const all = (...keys: PermissionKey[]): DashboardWidgetAccess => ({
   mode: "all",
   keys,
 })
+/**
+ * `all` plus optional keys. A caller without an optional key still gets the widget, and the handler
+ * sees in `granted` which optional keys the caller holds, so it can show the allowed part with its
+ * own label (SPEC 4, composite rule: W5 gross when credit notes are not readable).
+ */
+const allWith = (
+  keys: PermissionKey[],
+  extra: PermissionKey[]
+): DashboardWidgetAccess => ({ mode: "all", keys, extra })
 const any = (...keys: PermissionKey[]): DashboardWidgetAccess => ({
   mode: "any",
   keys,
@@ -78,7 +87,7 @@ export const DASHBOARD_WIDGETS: readonly DashboardWidgetSpec[] = [
   },
   {
     id: "sales",
-    access: all("read:sales-invoice"),
+    access: allWith(["read:sales-invoice"], ["read:sales-credit-note"]),
     product: "sales",
     size: "kpi",
   },
