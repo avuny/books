@@ -9,7 +9,8 @@
       "roleDefaults": "Role defaults",
       "organizations": "Organizations",
       "users": "Users",
-      "gateways": "Gateways"
+      "gateways": "Gateways",
+      "jobs": "Jobs"
     },
     "signOut": "Sign out",
     "signingOut": "Signing out…",
@@ -532,5 +533,37 @@
     "add": "Add gateway",
     "addNote": "New gateways start disabled.",
     "created": "Gateway added."
+  },
+  "jobs": {
+    "title": "Scheduled jobs",
+    "description": "Handlers are code. Enable them, change the schedule (UTC cron, at least 5 minutes apart) and parameters, run now, and read history.",
+    "none": "No jobs registered.",
+    "enabled": "enabled",
+    "disabled": "disabled",
+    "schedule": "Schedule (UTC cron)",
+    "params": "Parameters (JSON)",
+    "lastRun": "Last run",
+    "nextRun": "Next run",
+    "never": "never",
+    "save": "Save",
+    "enable": "Enable",
+    "disable": "Disable",
+    "runNow": "Run now",
+    "history": "History",
+    "hideHistory": "Hide history",
+    "saved": "Job saved",
+    "ran": "Job ran",
+    "badJson": "Parameters must be valid JSON object",
+    "noRuns": "No runs yet",
+    "status": {
+      "running": "running",
+      "succeeded": "succeeded",
+      "failed": "failed"
+    },
+    "by": {
+      "cron": "cron",
+      "admin": "admin"
+    },
+    "processed": "processed"
   }
 }
