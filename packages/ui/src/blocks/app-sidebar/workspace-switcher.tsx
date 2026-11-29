@@ -102,10 +102,13 @@ export function WorkspaceSwitcher({
         <Popover open={open} onOpenChange={setOpen}>
           <PopoverTrigger
             render={
-              <SidebarMenuButton size="lg">
+              <SidebarMenuButton
+                size="lg"
+                className="border border-white/[0.08] bg-white/[0.05] shadow-[0_1px_3px_0_rgb(0_0_0/0.18),inset_0_1px_0_0_rgb(255_255_255/0.08)] hover:bg-white/[0.09] group-data-[collapsible=icon]:border-transparent group-data-[collapsible=icon]:bg-transparent group-data-[collapsible=icon]:shadow-none"
+              >
                 <WorkspaceLogo
                   workspace={active}
-                  className="size-8 rounded-lg bg-sidebar-primary text-sidebar-primary-foreground"
+                  className="size-8 rounded-lg bg-sidebar-primary text-sidebar-primary-foreground shadow-[0_2px_6px_-1px_rgb(0_0_0/0.35),inset_0_1px_0_0_rgb(255_255_255/0.25)]"
                 />
                 <span className="grid min-w-0 flex-1 text-start text-sm leading-tight">
                   <span className="truncate font-medium">{active.name}</span>
