@@ -18,11 +18,12 @@ describe("simple descriptors", () => {
 
 import { DESCRIPTORS } from "./index.js"
 import { MODULES } from "@avuny/contracts"
+import { ALIAS_ENTITIES } from "../data-exchange.permissions.js"
 
 describe("registry", () => {
   it("uses permission registry module keys that carry the import action", () => {
     for (const d of DESCRIPTORS) {
-      const m = (MODULES as Record<string, { actions: Record<string, unknown> }>)[d.key]
+      const m = (MODULES as Record<string, { actions: Record<string, unknown> }>)[ALIAS_ENTITIES[d.key] ?? d.key]
       expect(m, d.key).toBeDefined()
       expect("import" in m!.actions, d.key).toBe(true)
     }

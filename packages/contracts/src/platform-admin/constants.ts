@@ -53,4 +53,6 @@ export const PLATFORM_AUDIT_ACTIONS = {
   TEMPLATE_TEST_SENT: "template_test_sent",
   JOB_UPDATED: "job_updated",
   JOB_RUN_NOW: "job_run_now",
+  PAYMENT_CONFIRMED: "payment_confirmed",
+  PAYMENT_REJECTED: "payment_rejected",
 } as const

@@ -74,6 +74,29 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
+      # Platform preflight: when platform deploy is on, fail BEFORE touching the database if the web build
+      # variable or any platform Worker secret is missing (a half-configured deploy would migrate, then fail).
+      - name: Platform preflight (variables and Worker secrets)
+        if: ${{ vars.PLATFORM_DEPLOY_ENABLED == 'true' }}
+        working-directory: apps/platform-server
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          VITE_PLATFORM_API_URL: ${{ vars.VITE_PLATFORM_API_URL }}
+        run: |
+          fail=0
+          [ -n "$VITE_PLATFORM_API_URL" ] || { echo "::error::Repository variable VITE_PLATFORM_API_URL is not set"; fail=1; }
+          if list=$(npx --no-install wrangler secret list --name avuny-platform-api 2>&1); then
+            for name in DATABASE_URL PLATFORM_AUTH_TICKET_SECRET PLATFORM_TOTP_ENC_KEY; do
+              echo "$list" | grep -q "\"$name\"" || { echo "::error::Worker secret $name is missing on avuny-platform-api"; fail=1; }
+            done
+          else
+            echo "::error::Cannot list secrets on avuny-platform-api (Worker not created yet, or the Cloudflare token cannot read it)"
+            echo "$list" | tail -3
+            fail=1
+          fi
+          exit $fail
+
       # Schema first, so the new API never runs against old tables. Fails closed: without the
       # PRODUCTION_DATABASE_URL secret (production environment) the deploy stops here instead of shipping
       # code that needs tables that do not exist. The seed is a deploy-time sync of system data only:
@@ -177,5 +200,9 @@ jobs:
             echo "Platform API health: $pcode"; [ "$pcode" = 200 ] || { echo "::error::Platform API /api/health is not 200"; fail=1; }
             pweb=$(curl -s -o /dev/null -w '%{http_code}' "$PLATFORM_WEB_URL/" || true)
             echo "Platform web: $pweb"; [ "$pweb" = 200 ] || { echo "::error::Platform web origin is not 200"; fail=1; }
+            phdrs=$(curl -s -i -X OPTIONS "$PLATFORM_API_URL/api/health" \
+              -H "Origin: $PLATFORM_WEB_URL" -H "Access-Control-Request-Method: POST" \
+              -H "Access-Control-Request-Headers: content-type" | tr -d '\r')
+            echo "$phdrs" | grep -qi "^access-control-allow-origin: $PLATFORM_WEB_URL\$" || { echo "::error::Platform CORS preflight does not allow the platform web origin"; fail=1; }
           fi
           exit $fail

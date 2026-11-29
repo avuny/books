@@ -23,6 +23,7 @@ import {
 } from "../parser"
 import { MappingStep } from "./mapping-step"
 import { RunStep } from "./run-step"
+import { OpeningBalancesStep } from "./opening-balances-step"
 import { fetchImportAnalysis, sendImportPage, startImportJob, useImportEntities } from "./import-api"
 
 const STEPS = ["upload", "format", "preview", "mapping", "run"] as const
@@ -45,12 +46,12 @@ const isText = (f: File) => /\.(csv|tsv|txt)$/i.test(f.name)
 
 type FileState = { file: File; bytes: ArrayBuffer; sheets: string[] }
 
-export function ImportWizard({ orgId }: { orgId: string }) {
+export function ImportWizard({ orgId, initialEntity }: { orgId: string; initialEntity?: string }) {
   const { t } = useTranslation("data-exchange")
   const { entities, isLoading } = useImportEntities(orgId)
 
   const [step, setStep] = useState<Step>("upload")
-  const [entity, setEntity] = useState("")
+  const [entity, setEntity] = useState(initialEntity ?? "")
   const [source, setSource] = useState<FileState | null>(null)
   const [settings, setSettings] = useState<ParseSettings | null>(null)
   const [parsed, setParsed] = useState<ParsedFile | null>(null)
@@ -305,7 +306,8 @@ export function ImportWizard({ orgId }: { orgId: string }) {
           <MappingStep orgId={orgId} jobId={jobId} entity={ent} analysis={analysis} onSaved={() => setStep("run")} />
         ) : null
       },
-      run: () => (jobId ? <RunStep orgId={orgId} jobId={jobId} /> : null),
+      run: () =>
+        jobId ? entity === "opening_balance" ? <OpeningBalancesStep orgId={orgId} jobId={jobId} /> : <RunStep orgId={orgId} jobId={jobId} /> : null,
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [entities, isLoading, entity, settings, source, parsed, progress, analysis, jobId, orgId, t]

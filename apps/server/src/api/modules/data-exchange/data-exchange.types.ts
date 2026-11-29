@@ -91,11 +91,14 @@ export interface RowExecution {
   action: "CREATE" | "UPDATE"
   resultEntity: string
   resultId?: string
+  resultNumber?: string
   issues: { field: string | null; code: string; severity: string; params?: Record<string, unknown> }[]
   traceId?: string
 }
 
-export type WriteOutcome = { ok: true; id: string } | { ok: false; code: string; message: string }
+export type WriteOutcome =
+  | { ok: true; id: string; number?: string; warnings?: { code: string; params?: Record<string, unknown> }[] }
+  | { ok: false; code: string; message: string }
 
 /** Writes one validated row through the owning module service, as the user. */
 export type EntityWriter = (
@@ -127,8 +130,16 @@ export interface DataExchangeServiceDeps {
   targets?: (entity: string) => readonly TargetField[]
   /** Natural keys (descriptor keyOf format) that already exist in the organization. */
   existingKeys?: (entity: string, orgId: string) => Promise<ReadonlySet<string>>
+  /** Match key to record id for entities with several match keys (items). */
+  matchIds?: (entity: string, orgId: string) => Promise<ReadonlyMap<string, string> | null>
   /** Lookup tables to resolve a reference field against one entity of the organization. */
   referenceIndex?: (entity: string, orgId: string) => Promise<import("./reference-resolve.js").ReferenceIndex | null>
+  /** Posts the opening balances of an import job as one journal entry (accounting service). */
+  postOpeningBalances?: (
+    actorId: string,
+    orgId: string,
+    input: { date: string; description?: string; lines: { accountId: string; debit: string; credit: string }[] }
+  ) => Promise<{ success: true; data: { id: string } } | { success: false; error: string; msg: string }>
   /** Per entity: how a validated row is written. Only entities with a writer can be started. */
   writers?: Readonly<Record<string, EntityWriter>>
   /** Per entity: one keyset page of rows for export. Entities without a reader cannot be exported. */

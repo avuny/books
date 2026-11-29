@@ -1,5 +1,5 @@
 import { and, asc, eq, gt } from "drizzle-orm"
-import { accounts, itemCategories, paymentTerms, units, warehouses, type DB } from "@avuny/db"
+import { accounts, itemCategories, items, parties, partyRoles, paymentTerms, units, warehouses, type DB } from "@avuny/db"
 
 export interface ExportReadOptions {
   /** Keyset cursor: only rows with an id greater than this are returned. */
@@ -36,6 +36,24 @@ export function createExportReader(db: DB): ExportReader {
         return db.select().from(accounts).where(page(accounts)).orderBy(asc(accounts.id)).limit(o.limit)
       case "warehouse":
         return db.select().from(warehouses).where(page(warehouses)).orderBy(asc(warehouses.id)).limit(o.limit)
+      case "item":
+        return db.select().from(items).where(page(items)).orderBy(asc(items.id)).limit(o.limit)
+      case "customer":
+      case "vendor":
+        return db
+          .select({ id: parties.id, partyType: parties.partyType, displayName: parties.displayName, legalName: parties.legalName, taxNumber: parties.taxNumber, website: parties.website, notes: parties.notes })
+          .from(parties)
+          .innerJoin(partyRoles, and(eq(partyRoles.orgId, parties.orgId), eq(partyRoles.partyId, parties.id)))
+          .where(
+            and(
+              eq(parties.orgId, orgId),
+              eq(partyRoles.role, entity === "customer" ? "CUSTOMER" : "VENDOR"),
+              o.afterId ? gt(parties.id, o.afterId) : undefined,
+              o.includeInactive ? undefined : eq(partyRoles.isActive, true)
+            )
+          )
+          .orderBy(asc(parties.id))
+          .limit(o.limit)
       default:
         return []
     }

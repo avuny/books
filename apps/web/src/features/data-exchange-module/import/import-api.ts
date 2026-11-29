@@ -10,6 +10,8 @@ import {
   getImportJob,
   listImportJobs,
   getImportPreview,
+  getOpeningBalancesPreview,
+  postOpeningBalancesImport,
   getImportRejected,
   saveImportMapping,
   startImport,
@@ -27,6 +29,7 @@ import type {
   AdvanceImportResponse,
   ImportJobDto,
   ImportPreviewResponse,
+  OpeningBalancesPreview,
   ImportRejectedReport,
   ValidateImportResponse,
   SaveImportMappingResponse,
@@ -106,4 +109,12 @@ export async function saveMappingTemplate(
   body: { entity: string; name: string; visibility: "PRIVATE" | "ORG"; definition: Record<string, unknown>; headers: string[] }
 ) {
   return unwrap<MappingTemplateDto>((await createMappingTemplate(orgId, { kind: "IMPORT", ...body } as never)) as never)
+}
+
+export async function fetchOpeningBalancesPreview(orgId: string, jobId: string) {
+  return unwrap<OpeningBalancesPreview>(await getOpeningBalancesPreview(orgId, jobId))
+}
+
+export async function postOpeningBalances(orgId: string, jobId: string, body: { date: string; confirmation: string }) {
+  return unwrap<{ journalEntryId: string; job: ImportJobDto }>(await postOpeningBalancesImport(orgId, jobId, body as never))
 }

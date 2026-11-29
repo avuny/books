@@ -1,5 +1,6 @@
 import { applyMapping, type ImportMode, type ImportRowAction, type MappingDefinition, type RowIssue } from "@avuny/contracts"
 import type { EntityDescriptor } from "./descriptors/types.js"
+import { pickMatch } from "./match-keys.js"
 import { resolveReference, type ReferenceIndex } from "./reference-resolve.js"
 
 export interface ValidateRowArgs {
@@ -15,6 +16,8 @@ export interface ValidateRowArgs {
   currencyExponent?: number
   /** Lookup tables per target entity key. A reference field without an index keeps its value as is (ids only). */
   /** External ids (any source system) of this entity to record ids. A hit makes the row an update of that record. */
+  /** Match key (`sku:x`, `barcode:y`, `name:z`) to record id, for entities with several match keys. */
+  matchIds?: ReadonlyMap<string, string>
   externalIds?: ReadonlyMap<string, readonly string[]>
   referenceIndexes?: Readonly<Record<string, ReferenceIndex>>
 }
@@ -68,6 +71,17 @@ export function validateRow(a: ValidateRowArgs): ValidatedRow {
     return reject()
   }
 
+  if (a.descriptor.group) {
+    // A document: the first valid row of a key leads, later rows are its lines. The source document
+    // number is the external id, so a document that was imported before is refused (rerun safe).
+    const docHits = a.externalIds?.get(key) ?? a.externalIds?.get(String(input.documentKey ?? "").trim()) ?? []
+    if (docHits.length > 0) {
+      issues.push({ field: "documentKey", code: "IMPORT_DUPLICATE_EXISTING", severity: "error" })
+      return reject()
+    }
+    return { input, action: a.seenKeys.has(key) ? "SKIP" : "CREATE", issues, key }
+  }
+
   if (a.seenKeys.has(key)) {
     issues.push({ field: null, code: "IMPORT_DUPLICATE_IN_FILE", severity: "error" })
     return reject()
@@ -78,7 +92,16 @@ export function validateRow(a: ValidateRowArgs): ValidatedRow {
     issues.push({ field: "externalId", code: "IMPORT_REF_AMBIGUOUS", severity: "error", params: { entity: a.descriptor.key, value: extId, matches: extHits.length } })
     return reject()
   }
-  const exists = a.existingKeys.has(key) || extHits.length === 1
+  let exists = a.existingKeys.has(key) || extHits.length === 1
+  const matchKeys = a.descriptor.matchKeys?.(input)
+  if (matchKeys && a.matchIds && extHits.length === 0) {
+    const m = pickMatch(matchKeys, a.matchIds)
+    if (m.kind === "conflict") {
+      issues.push({ field: null, code: "IMPORT_MATCH_CONFLICT", severity: "error", params: { matches: m.ids.length } })
+      return reject()
+    }
+    exists = m.kind === "one"
+  }
   if (exists && a.mode === "CREATE_ONLY") {
     issues.push({ field: null, code: "IMPORT_DUPLICATE_EXISTING", severity: "error" })
     return reject()

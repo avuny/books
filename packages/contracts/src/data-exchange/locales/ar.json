@@ -12,6 +12,8 @@
     "IMPORT_ENTITY_UNSUPPORTED": "لا يمكن استيراد هذا النوع من البيانات بعد",
     "IMPORT_MAPPING_INVALID": "الربط غير صالح",
     "IMPORT_PERMISSION_REVOKED": "تغيّرت صلاحياتك لذلك تم إيقاف الاستيراد مؤقتاً",
+    "IMPORT_CONFIRMATION_REQUIRED": "اكتب عبارة التأكيد لترحيل الأرصدة الافتتاحية",
+    "IMPORT_POST_REJECTED": "رفضت الدفاتر الأرصدة الافتتاحية",
     "EXPORT_ENTITY_UNSUPPORTED": "لا يمكن تصدير هذا النوع من البيانات بعد",
     "EXPORT_TOO_MANY_JOBS": "هناك عمليات تصدير كثيرة قيد التشغيل. انتظر حتى تنتهي إحداها.",
     "EXPORT_INVALID_STATE": "هذا الإجراء غير مسموح في الحالة الحالية للتصدير",
@@ -159,7 +161,11 @@
         "IMPORT_REF_MISSING": "السجل المشار إليه غير موجود",
         "IMPORT_REF_AMBIGUOUS": "المرجع يطابق أكثر من سجل",
         "IMPORT_REF_BY_NAME": "تمت مطابقة المرجع بالاسم",
-        "IMPORT_DUPLICATE_EXTERNAL_ID": "المعرّف الخارجي مستخدم في سجل آخر"
+        "IMPORT_DUPLICATE_EXTERNAL_ID": "المعرّف الخارجي مستخدم في سجل آخر",
+        "IMPORT_GROUP_INVALID": "لم يتم إنشاء المستند لأن بعض صفوفه بها أخطاء",
+        "IMPORT_GROUP_HEADER_MISMATCH": "رأس المستند يختلف بين الصفوف",
+        "IMPORT_TOTAL_MISMATCH": "الإجمالي في الملف يختلف عن الإجمالي المحسوب",
+        "IMPORT_DUPLICATE_EXISTING": "موجود مسبقاً أو تم استيراده من قبل"
       }
     },
     "history": {
@@ -209,6 +215,22 @@
         "CANCELLED": "ملغاة",
         "EXPIRED": "منتهية"
       }
+    },
+    "openingBalances": {
+      "title": "ترحيل الأرصدة الافتتاحية",
+      "intro": "يتم ترحيل الملف كاملاً كقيد يومية واحد. إما كله أو لا شيء.",
+      "rows": "عدد الحسابات: {count}",
+      "debit": "إجمالي المدين: {amount}",
+      "credit": "إجمالي الدائن: {amount}",
+      "equityDebit": "سيتم مدين حقوق الملكية الافتتاحية بمبلغ: {amount}",
+      "equityCredit": "سيتم دائن حقوق الملكية الافتتاحية بمبلغ: {amount}",
+      "equityNone": "الملف متوازن بذاته.",
+      "amountsNote": "المبالغ بأصغر وحدة للعملة.",
+      "date": "الأرصدة بتاريخ",
+      "typePhrase": "اكتب {phrase} للتأكيد",
+      "post": "ترحيل الأرصدة الافتتاحية",
+      "posted": "تم ترحيل الأرصدة الافتتاحية",
+      "blocked": "أصلح الملف قبل الترحيل"
     }
   },
   "export": {

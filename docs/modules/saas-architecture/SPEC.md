@@ -170,6 +170,7 @@ Tests reference these ids.
 - **R19** Prices live per currency and per interval in plan prices. There is no runtime exchange rate. Showing a converted price is display only.
 - **R20** Rollout safety: on migration every existing organization is assigned the `legacy` plan: every module on, every limit unlimited, hidden from the pricing page, not purchasable. It lets the platform ship the engine without changing any current customer. How and when legacy organizations move to real plans is decision Q10.
 - **R21** Trial eligibility is stored on the organization (fixes plan 1.7). One trial per organization, and one trial per owner: a second organization by the same owner never gets another trial (Q11, owner decision Nov 29).
+- **R23** Paid plan access starts only after payment is confirmed: checkout creates an invoice, and the subscription moves to the paid plan when the payment succeeds (gateway event, or a billing admin confirming a bank transfer). Owner decision Nov 30 (Q25b).
 - **R22** Every entitlement change, switch and plan change is audited: who, what, before, after, reason.
 
 ## 5. Database design (proposed)

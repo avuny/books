@@ -18,10 +18,19 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
 |---|---|---|---|
 | 0 | Decisions and source discovery | decisions logged | [ ] |
 | 1 | Contracts and server skeleton | AC1, 6, 7 | [~] #216 |
-| 2 | Money widgets | AC3, 4, 8, 10, 11 | [~] ledger widgets W1 to W4, W10, W13 merged (#228); W5 and W6 (documents) in PR P2b; AC4 reconciliation test against the reports still to do |
-| 3 | Receivables, attention, stock, activity | AC2, 5 | [ ] |
+| 2 | Money widgets | AC3, 4, 8, 10, 11 | [~] W1 to W6, W10, W13 merged (#228, #234); AC4 reconciliation test against the reports still to do |
+| 3 | Receivables, attention, stock, activity, chart | AC2, 5 | [~] W8, W9 (#252) and W12 (#254) merged; W14 (#260), W11 first rows (#261), W7 (#266) open; see Open gaps |
 | 4 | Web | AC9 | [ ] |
 | 5 | Hardening | SPEC 10 | [ ] |
+
+## Open gaps (read before calling the dashboard backend or UI done)
+These are known, not hidden by a green CI. Remove a line only when its work is merged.
+1. **No real database integration tests for the dashboard exist yet.** Unit tests (fake ports) cover permission and handler logic. Nothing yet runs the dashboard SQL, the role matrix, AC3, AC4, AC7, AC8, AC10, AC11, AC13, AC14 or AC15 against the real app and test database. Other modules' integration suites passing says nothing about the dashboard. To do: `dashboard.routes.int.test.ts` following `.agents/skills/api-integration-tests`.
+2. **W11 attention list is incomplete.** Built: draft documents, open purchase orders, accounting periods open past end. Missing: overdue receivables, overdue payables, receipts not yet billed (needs `read:vendor-bill` and `read:purchase-receipt`), items below reorder (needs `read:item` and `read:stock-movement`).
+3. **W11 "purchase orders with quantity still to receive" is an approximation.** It counts orders in the open statuses, not remaining line quantity as the SPEC says. To correct.
+4. **Web UI (phase 4)** not started: widget states, layout, en and ar (RTL), 360, 768 and 1280 px, light and dark, screenshots, axe scan, role e2e.
+5. **Performance (phase 5)** not started: AR and AP aging load all posted invoices and bills into memory; the chart reads one P&L per month (max 12). Measure p95 before release.
+6. Owner decisions D2 to D6 are unconfirmed implementation defaults.
 
 ## Tasks
 | ID | Task | Done when | Status |
@@ -51,3 +60,5 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
 - Phase 2, ledger widgets (income, expenses, net_profit, cash_on_hand, cash_breakdown, stock_value): handlers call the accounting service reports (`getProfitAndLoss`, `getTrialBalance`, `listMappings`) through a small port, never recompute. `read:accounting` is checked by the dashboard service before any handler runs. Ranges resolve in the organization time zone; the comparison period has equal length and ends the day before; change is in basis points, null for a zero base. A missing CASH, BANK or INVENTORY_ASSET mapping answers 404 for that widget (it is still listed in `/layout`, the web drops it on 404). Unit tests pass locally; typecheck and integration run in CI (the sandbox cannot hold a full server tsc).
 - Phase 2b, documents (sales, purchases): sums posted invoices (subtotal, which is after discount and ex tax), minus posted credit notes (net) when the caller also holds `read:sales-credit-note`, else gross with `basis: "gross"`. Vendor bills use subtotal. Only POSTED rows, so a reversed document is out. Only the organization currency is summed; other currency rows are counted in `otherCurrencyCount`. The registry gained optional keys (`access.extra`): they never decide access, they only tell the handler what else the caller may read. The SQL runs for real in CI only (no local database here); unit tests cover the handler logic.
 - Phase 3c, recent activity (W14): the last 10 posted invoices, bills, customer and vendor payments, receipts and deliveries. A type is fetched only when the caller holds its read permission and its module is enabled (the widget context now carries the module states), so hidden types never affect ordering. Amount and currency for money documents, none for receipts and deliveries. Counterparty name only for sales invoices (the invoice snapshot, as the invoice list does). Drafts and reversed documents are left out. The SQL runs for real in CI only.
+- Phase 3b, stock snapshot (W12): counts of active, inventory tracked items whose on hand (summed over real warehouses, system warehouses left out) is below the item's organization wide reorder point, and items at zero or below, plus the 5 furthest below with name, SKU and quantities. Quantities only, no value. Needs both read:item and read:stock-movement. Per warehouse reorder points are not used in v1. The SQL runs for real in CI only; unit tests cover the handler and the permission rule.
+- Phase 3a, receivables and payables (W8, W9): call the existing AR and AP aging services as the caller (they check read permission themselves, a refusal hides the widget). As of today, no range, as the reports are. Only the organization currency is summed; other currencies are listed in `otherCurrencies` and counted, never added. `overdue` is the total minus the CURRENT bucket. Still to do in P3: W7 main chart, W11 attention, W12 stock snapshot, W14 recent activity.

@@ -1,5 +1,7 @@
 import { and, eq, isNull, or } from "drizzle-orm"
-import { accounts, itemCategories, paymentTerms, units, warehouses, type DB } from "@avuny/db"
+import { accounts, itemCategories, items, parties, partyRoles, paymentTerms, units, warehouses, type DB } from "@avuny/db"
+
+import { AMBIGUOUS_MATCH } from "./match-keys.js"
 
 const low = (v: unknown) => (typeof v === "string" ? v.trim().toLowerCase() : v == null ? "" : String(v).toLowerCase())
 
@@ -8,8 +10,13 @@ const low = (v: unknown) => (typeof v === "string" ? v.trim().toLowerCase() : v 
  * `descriptor.keyOf`. Read only: writes always go through the module services.
  */
 export function createExistingKeys(db: DB) {
+  const matchIds = createMatchIds(db)
   return async function existingKeys(entity: string, orgId: string): Promise<ReadonlySet<string>> {
     switch (entity) {
+      case "item":
+      case "customer":
+      case "vendor":
+        return new Set((await matchIds(entity, orgId))?.keys() ?? [])
       case "unit": {
         const rows = await db.select().from(units).where(or(isNull(units.orgId), eq(units.orgId, orgId)))
         return new Set(rows.map((r) => `${low(r.symbol)}|${low(r.name)}`))
@@ -63,5 +70,35 @@ export function createFindExistingId(db: DB) {
       default:
         return null
     }
+  }
+}
+
+/** Entities with several match keys: every key of every record, mapped to the record id. */
+export function createMatchIds(db: DB) {
+  return async function matchIds(entity: string, orgId: string): Promise<ReadonlyMap<string, string> | null> {
+    if (entity === "customer" || entity === "vendor") {
+      const role = entity === "customer" ? "CUSTOMER" : "VENDOR"
+      const rows = await db
+        .select({ id: parties.id, name: parties.displayName, tax: parties.taxNumber })
+        .from(parties)
+        .innerJoin(partyRoles, and(eq(partyRoles.orgId, parties.orgId), eq(partyRoles.partyId, parties.id)))
+        .where(and(eq(parties.orgId, orgId), eq(partyRoles.role, role)))
+      const map = new Map<string, string>()
+      const put = (k: string, id: string) => map.set(k, map.has(k) && map.get(k) !== id ? AMBIGUOUS_MATCH : id)
+      for (const r of rows) {
+        put(`name:${low(r.name)}`, r.id)
+        if (r.tax) put(`tax:${low(r.tax)}`, r.id)
+      }
+      return map
+    }
+    if (entity !== "item") return null
+    const rows = await db.select({ id: items.id, name: items.name, sku: items.sku, barcode: items.barcode }).from(items).where(eq(items.orgId, orgId))
+    const map = new Map<string, string>()
+    for (const r of rows) {
+      map.set(`name:${low(r.name)}`, r.id)
+      if (r.sku) map.set(`sku:${low(r.sku)}`, r.id)
+      if (r.barcode) map.set(`barcode:${r.barcode.trim()}`, r.id)
+    }
+    return map
   }
 }

@@ -5,6 +5,7 @@ import {
   PaymentProviderErrorCode,
   PlatformJobErrorCode,
   PlatformSubscriptionErrorCode,
+  PlatformPaymentErrorCode,
   PlatformTemplateErrorCode,
   PlatformUserErrorCode,
   PlatformSeedChangeErrorCode,
@@ -257,5 +258,25 @@ export const platformTemplateErrorsHttpMap = {
   [PlatformTemplateErrorCode.TEMPLATE_SEND_FAILED]: {
     statusCode: 409,
     responseMessage: "The message could not be sent",
+  },
+} as const
+
+/** HTTP mapping for payment review (A5-02). */
+export const platformPaymentErrorsHttpMap = {
+  [PlatformPaymentErrorCode.PAYMENT_NOT_FOUND]: {
+    statusCode: 404,
+    responseMessage: "Payment not found",
+  },
+  [PlatformPaymentErrorCode.PAYMENT_NOT_PENDING]: {
+    statusCode: 409,
+    responseMessage: "This payment was already reviewed",
+  },
+  [PlatformPaymentErrorCode.INVOICE_NOT_OPEN]: {
+    statusCode: 409,
+    responseMessage: "The invoice is no longer open",
+  },
+  [PlatformPaymentErrorCode.PAYMENT_CURRENCY_MISMATCH]: {
+    statusCode: 422,
+    responseMessage: "Payment currency does not match the invoice",
   },
 } as const

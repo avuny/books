@@ -214,7 +214,7 @@ export function createDataExchangeRepository({ db }: { db: DB }): DataExchangeRe
             action: r.action,
             match: { key: r.key },
             issues: r.issues,
-            status: r.action === "REJECT" ? "SKIPPED" : "PENDING",
+            status: r.action === "REJECT" || r.action === "SKIP" ? "SKIPPED" : "PENDING",
           })
           .where(and(eq(importRows.orgId, orgId), eq(importRows.jobId, jobId), eq(importRows.id, r.id)))
       }
@@ -242,6 +242,7 @@ export function createDataExchangeRepository({ db }: { db: DB }): DataExchangeRe
             issues: r.issues,
             resultEntity: r.resultEntity,
             resultId: r.resultId ?? null,
+            resultNumber: r.resultNumber ?? null,
             traceId: r.traceId ?? null,
             executedAt: new Date(),
             lockedUntil: null,
