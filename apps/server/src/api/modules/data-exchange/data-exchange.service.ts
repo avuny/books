@@ -25,12 +25,13 @@ import {
 import { buildXlsx } from "./export-xlsx.js"
 import { createExportJobMethods, resolveColumns, toCsvOptions } from "./export-jobs.service.js"
 import { buildRejectedCsv } from "./import-report.js"
+import { createOpeningBalanceMethods } from "./opening-balances.service.js"
 import { createTemplateMethods } from "./template.service.js"
 import { validateRow } from "./import-validate.js"
 import type { ReferenceIndex } from "./reference-resolve.js"
 import { analyzeRows } from "./import-analysis.js"
 import { toImportJobDto } from "./data-exchange.mapper.js"
-import { DATA_EXCHANGE_MODULES, exportKey, importKey, permissionResource } from "./data-exchange.permissions.js"
+import { ALIAS_ENTITIES, DATA_EXCHANGE_MODULES, exportKey, importKey, permissionResource } from "./data-exchange.permissions.js"
 import { statusesAllowingTransitionTo } from "./import-job.state.js"
 import type { DataExchangeServiceDeps, RowExecution, WriteOutcome } from "./data-exchange.types.js"
 
@@ -63,7 +64,10 @@ export function createDataExchangeService(deps: DataExchangeServiceDeps) {
         canExport: await can(actorId, exportKey(key), orgId),
       }))
     )
-    return rows.filter((r) => r.canImport || r.canExport)
+    const aliases = await Promise.all(
+      Object.keys(ALIAS_ENTITIES).map(async (key) => ({ key, canImport: await can(actorId, importKey(key), orgId), canExport: false }))
+    )
+    return [...rows, ...aliases].filter((r) => r.canImport || r.canExport)
   }
 
   /** Job the actor may see (creator or import key holder), else a failure code. */
@@ -88,11 +92,20 @@ export function createDataExchangeService(deps: DataExchangeServiceDeps) {
     heldExportEntities: async (actorId, orgId) => (await heldKeys(actorId, orgId)).filter((h) => h.canExport).map((h) => h.key),
   })
 
+  const openingBalances = createOpeningBalanceMethods({
+    repo,
+    now,
+    can,
+    loadVisible,
+    postOpeningBalances: deps.postOpeningBalances,
+  })
+
   const templates = createTemplateMethods({ permissions: deps.permissions, entities: deps.entities, templateRepository: deps.templateRepository })
 
   return {
     ...exportJobs,
     ...templates,
+    ...openingBalances,
     /** Retention cleanup (import.md section 10): expires abandoned jobs, then drops staged rows of old final jobs. */
     async runRetention(now: Date = new Date()) {
       const cutoff = new Date(now.getTime() - IMPORT_RETENTION_DAYS * 24 * 3600 * 1000)

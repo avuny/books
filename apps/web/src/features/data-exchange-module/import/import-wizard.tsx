@@ -23,6 +23,7 @@ import {
 } from "../parser"
 import { MappingStep } from "./mapping-step"
 import { RunStep } from "./run-step"
+import { OpeningBalancesStep } from "./opening-balances-step"
 import { fetchImportAnalysis, sendImportPage, startImportJob, useImportEntities } from "./import-api"
 
 const STEPS = ["upload", "format", "preview", "mapping", "run"] as const
@@ -305,7 +306,8 @@ export function ImportWizard({ orgId }: { orgId: string }) {
           <MappingStep orgId={orgId} jobId={jobId} entity={ent} analysis={analysis} onSaved={() => setStep("run")} />
         ) : null
       },
-      run: () => (jobId ? <RunStep orgId={orgId} jobId={jobId} /> : null),
+      run: () =>
+        jobId ? entity === "opening_balance" ? <OpeningBalancesStep orgId={orgId} jobId={jobId} /> : <RunStep orgId={orgId} jobId={jobId} /> : null,
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [entities, isLoading, entity, settings, source, parsed, progress, analysis, jobId, orgId, t]

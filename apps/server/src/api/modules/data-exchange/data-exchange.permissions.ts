@@ -9,7 +9,13 @@ export const DATA_EXCHANGE_MODULES = (Object.keys(MODULES) as ModuleKey[]).filte
 })
 
 /** Registry key (`item_category`) to the resource part of a permission key (`item-category`). */
-export const permissionResource = (entityKey: string) => entityKey.replace(/_/g, "-")
+/**
+ * Import entities that are not registry modules. They are guarded by the key of the module that owns
+ * the data: opening balances need `import:accounting` (and the route adds `create:accounting`).
+ */
+export const ALIAS_ENTITIES: Readonly<Record<string, string>> = { opening_balance: "accounting" }
+
+export const permissionResource = (entityKey: string) => (ALIAS_ENTITIES[entityKey] ?? entityKey).replace(/_/g, "-")
 
 export const importKey = (entityKey: string) => `import:${permissionResource(entityKey)}` as PermissionKey
 export const exportKey = (entityKey: string) => `export:${permissionResource(entityKey)}` as PermissionKey
