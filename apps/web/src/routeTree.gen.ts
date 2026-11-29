@@ -33,6 +33,7 @@ import { Route as OrganizationOrgIdWarehouseRouteImport } from './routes/organiz
 import { Route as OrganizationOrgIdCustomerPaymentsIndexRouteImport } from './routes/organization/$orgId/customer-payments/index'
 import { Route as OrganizationOrgIdCustomersIndexRouteImport } from './routes/organization/$orgId/customers/index'
 import { Route as OrganizationOrgIdCustomersPartyIdRouteImport } from './routes/organization/$orgId/customers/$partyId'
+import { Route as OrganizationOrgIdDataImportRouteImport } from './routes/organization/$orgId/data/import'
 import { Route as OrganizationOrgIdInventoryAdjustmentsIndexRouteImport } from './routes/organization/$orgId/inventory-adjustments/index'
 import { Route as OrganizationOrgIdInventoryAdjustmentsAdjustmentIdRouteImport } from './routes/organization/$orgId/inventory-adjustments/$adjustmentId'
 import { Route as OrganizationOrgIdInventoryTransfersIndexRouteImport } from './routes/organization/$orgId/inventory-transfers/index'
@@ -198,6 +199,12 @@ const OrganizationOrgIdCustomersPartyIdRoute =
   OrganizationOrgIdCustomersPartyIdRouteImport.update({
     id: '/customers/$partyId',
     path: '/customers/$partyId',
+    getParentRoute: () => OrganizationOrgIdRouteRoute,
+  } as any)
+const OrganizationOrgIdDataImportRoute =
+  OrganizationOrgIdDataImportRouteImport.update({
+    id: '/data/import',
+    path: '/data/import',
     getParentRoute: () => OrganizationOrgIdRouteRoute,
   } as any)
 const OrganizationOrgIdInventoryAdjustmentsIndexRoute =
@@ -464,6 +471,7 @@ export interface FileRoutesByFullPath {
   '/organization/$orgId/warehouse': typeof OrganizationOrgIdWarehouseRoute
   '/organization/$orgId/': typeof OrganizationOrgIdIndexRoute
   '/organization/$orgId/customers/$partyId': typeof OrganizationOrgIdCustomersPartyIdRoute
+  '/organization/$orgId/data/import': typeof OrganizationOrgIdDataImportRoute
   '/organization/$orgId/inventory-adjustments/$adjustmentId': typeof OrganizationOrgIdInventoryAdjustmentsAdjustmentIdRoute
   '/organization/$orgId/inventory-transfers/$transferId': typeof OrganizationOrgIdInventoryTransfersTransferIdRoute
   '/organization/$orgId/item-categories/$categoryId': typeof OrganizationOrgIdItemCategoriesCategoryIdRoute
@@ -524,6 +532,7 @@ export interface FileRoutesByTo {
   '/organization/$orgId/warehouse': typeof OrganizationOrgIdWarehouseRoute
   '/organization/$orgId': typeof OrganizationOrgIdIndexRoute
   '/organization/$orgId/customers/$partyId': typeof OrganizationOrgIdCustomersPartyIdRoute
+  '/organization/$orgId/data/import': typeof OrganizationOrgIdDataImportRoute
   '/organization/$orgId/inventory-adjustments/$adjustmentId': typeof OrganizationOrgIdInventoryAdjustmentsAdjustmentIdRoute
   '/organization/$orgId/inventory-transfers/$transferId': typeof OrganizationOrgIdInventoryTransfersTransferIdRoute
   '/organization/$orgId/item-categories/$categoryId': typeof OrganizationOrgIdItemCategoriesCategoryIdRoute
@@ -591,6 +600,7 @@ export interface FileRoutesById {
   '/organization/$orgId/warehouse': typeof OrganizationOrgIdWarehouseRoute
   '/organization/$orgId/': typeof OrganizationOrgIdIndexRoute
   '/organization/$orgId/customers/$partyId': typeof OrganizationOrgIdCustomersPartyIdRoute
+  '/organization/$orgId/data/import': typeof OrganizationOrgIdDataImportRoute
   '/organization/$orgId/inventory-adjustments/$adjustmentId': typeof OrganizationOrgIdInventoryAdjustmentsAdjustmentIdRoute
   '/organization/$orgId/inventory-transfers/$transferId': typeof OrganizationOrgIdInventoryTransfersTransferIdRoute
   '/organization/$orgId/item-categories/$categoryId': typeof OrganizationOrgIdItemCategoriesCategoryIdRoute
@@ -659,6 +669,7 @@ export interface FileRouteTypes {
     | '/organization/$orgId/warehouse'
     | '/organization/$orgId/'
     | '/organization/$orgId/customers/$partyId'
+    | '/organization/$orgId/data/import'
     | '/organization/$orgId/inventory-adjustments/$adjustmentId'
     | '/organization/$orgId/inventory-transfers/$transferId'
     | '/organization/$orgId/item-categories/$categoryId'
@@ -719,6 +730,7 @@ export interface FileRouteTypes {
     | '/organization/$orgId/warehouse'
     | '/organization/$orgId'
     | '/organization/$orgId/customers/$partyId'
+    | '/organization/$orgId/data/import'
     | '/organization/$orgId/inventory-adjustments/$adjustmentId'
     | '/organization/$orgId/inventory-transfers/$transferId'
     | '/organization/$orgId/item-categories/$categoryId'
@@ -785,6 +797,7 @@ export interface FileRouteTypes {
     | '/organization/$orgId/warehouse'
     | '/organization/$orgId/'
     | '/organization/$orgId/customers/$partyId'
+    | '/organization/$orgId/data/import'
     | '/organization/$orgId/inventory-adjustments/$adjustmentId'
     | '/organization/$orgId/inventory-transfers/$transferId'
     | '/organization/$orgId/item-categories/$categoryId'
@@ -1005,6 +1018,13 @@ declare module '@tanstack/react-router' {
       path: '/customers/$partyId'
       fullPath: '/organization/$orgId/customers/$partyId'
       preLoaderRoute: typeof OrganizationOrgIdCustomersPartyIdRouteImport
+      parentRoute: typeof OrganizationOrgIdRouteRoute
+    }
+    '/organization/$orgId/data/import': {
+      id: '/organization/$orgId/data/import'
+      path: '/data/import'
+      fullPath: '/organization/$orgId/data/import'
+      preLoaderRoute: typeof OrganizationOrgIdDataImportRouteImport
       parentRoute: typeof OrganizationOrgIdRouteRoute
     }
     '/organization/$orgId/inventory-adjustments/': {
@@ -1342,6 +1362,7 @@ interface OrganizationOrgIdRouteRouteChildren {
   OrganizationOrgIdWarehouseRoute: typeof OrganizationOrgIdWarehouseRoute
   OrganizationOrgIdIndexRoute: typeof OrganizationOrgIdIndexRoute
   OrganizationOrgIdCustomersPartyIdRoute: typeof OrganizationOrgIdCustomersPartyIdRoute
+  OrganizationOrgIdDataImportRoute: typeof OrganizationOrgIdDataImportRoute
   OrganizationOrgIdInventoryAdjustmentsAdjustmentIdRoute: typeof OrganizationOrgIdInventoryAdjustmentsAdjustmentIdRoute
   OrganizationOrgIdInventoryTransfersTransferIdRoute: typeof OrganizationOrgIdInventoryTransfersTransferIdRoute
   OrganizationOrgIdItemCategoriesCategoryIdRoute: typeof OrganizationOrgIdItemCategoriesCategoryIdRoute
@@ -1395,6 +1416,7 @@ const OrganizationOrgIdRouteRouteChildren: OrganizationOrgIdRouteRouteChildren =
     OrganizationOrgIdIndexRoute: OrganizationOrgIdIndexRoute,
     OrganizationOrgIdCustomersPartyIdRoute:
       OrganizationOrgIdCustomersPartyIdRoute,
+    OrganizationOrgIdDataImportRoute: OrganizationOrgIdDataImportRoute,
     OrganizationOrgIdInventoryAdjustmentsAdjustmentIdRoute:
       OrganizationOrgIdInventoryAdjustmentsAdjustmentIdRoute,
     OrganizationOrgIdInventoryTransfersTransferIdRoute:

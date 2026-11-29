@@ -16,5 +16,68 @@
     "EXPORT_EXPIRED": "انتهت صلاحية ملف التصدير",
     "EXPORT_NOT_READY": "ملف التصدير غير جاهز بعد",
     "EXPORT_FIELD_FORBIDDEN": "ليست لديك صلاحية على أحد الحقول المحددة"
+  },
+  "import": {
+    "title": "استيراد البيانات",
+    "steps": {
+      "upload": "الملف",
+      "format": "التنسيق",
+      "preview": "المعاينة"
+    },
+    "stepLabel": "الخطوة {current} من {total}",
+    "entity": "ما الذي تريد استيراده؟",
+    "noEntities": "لا توجد أنواع بيانات متاحة للاستيراد بعد.",
+    "file": "الملف (CSV أو TSV أو XLSX)",
+    "limits": "حتى {rows} صف و{columns} عمود و5 ميجابايت.",
+    "encoding": "الترميز",
+    "delimiter": "الفاصل",
+    "headerRow": "صف العناوين",
+    "sheet": "الورقة",
+    "delimiters": {
+      "comma": "فاصلة",
+      "semicolon": "فاصلة منقوطة",
+      "tab": "علامة جدولة",
+      "pipe": "خط عمودي"
+    },
+    "windows1256Hint": "النص العربي يظهر مشوهاً؟ جرّب Windows-1256.",
+    "previewRows": "أول الصفوف",
+    "rowsFound": "تم العثور على {count} صف",
+    "back": "رجوع",
+    "continue": "متابعة",
+    "upload": "رفع وتحليل",
+    "uploading": "جارٍ رفع الصفحة {page} من {pages}",
+    "analysis": "التحليل",
+    "column": "العمود",
+    "type": "النوع",
+    "samples": "أمثلة",
+    "rowsStaged": "تم تجهيز {count} صف. التعيين هو الخطوة التالية.",
+    "types": {
+      "empty": "فارغ",
+      "integer": "عدد صحيح",
+      "decimal": "رقم",
+      "date": "تاريخ",
+      "boolean": "نعم/لا",
+      "text": "نص"
+    },
+    "warnings": {
+      "IMPORT_HEADER_DUPLICATE": "بعض أسماء الأعمدة مكررة",
+      "IMPORT_HEADER_EMPTY": "بعض الأعمدة بلا اسم",
+      "IMPORT_COLUMN_EMPTY": "بعض الأعمدة فارغة",
+      "IMPORT_ROW_SHORT": "{count} صف فيها خلايا أقل من العناوين",
+      "IMPORT_ROW_LONG": "{count} صف فيها خلايا أكثر من العناوين",
+      "SKIPPED_ROWS_ABOVE_HEADER": "تم تجاهل {count} صف فوق صف العناوين"
+    },
+    "parseErrors": {
+      "FILE_TOO_LARGE": "حجم الملف أكبر من 5 ميجابايت",
+      "TOO_MANY_ROWS": "الملف فيه أكثر من 5000 صف",
+      "TOO_MANY_COLUMNS": "الملف فيه أكثر من 200 عمود",
+      "CELL_TOO_LONG": "خلية أطول من 10000 حرف",
+      "EMPTY": "الملف لا يحتوي على صفوف بيانات",
+      "BINARY": "يبدو أن هذا ملف ثنائي وليس CSV",
+      "UNREADABLE": "تعذرت قراءة الملف",
+      "UNSUPPORTED_ENCODING": "هذا الترميز غير مدعوم",
+      "UNSUPPORTED_TYPE": "اختر ملف .csv أو .tsv أو .txt أو .xlsx"
+    },
+    "genericError": "حدث خطأ. حاول مرة أخرى."
   }
 }
