@@ -228,5 +228,39 @@ export function createDataExchangeRepository({ db }: { db: DB }): DataExchangeRe
         .groupBy(importRows.action)
       return Object.fromEntries(rows.map((r) => [r.action ?? "NONE", Number(r.n)]))
     },
+
+    async saveExecution(orgId, jobId, results, tx) {
+      let created = 0
+      let updated = 0
+      let failed = 0
+      for (const r of results) {
+        await ex(tx)
+          .update(importRows)
+          .set({
+            status: r.ok ? "DONE" : "FAILED",
+            action: r.action,
+            issues: r.issues,
+            resultEntity: r.resultEntity,
+            resultId: r.resultId ?? null,
+            traceId: r.traceId ?? null,
+            executedAt: new Date(),
+            lockedUntil: null,
+          })
+          .where(and(eq(importRows.orgId, orgId), eq(importRows.jobId, jobId), eq(importRows.id, r.id)))
+        if (!r.ok) failed++
+        else if (r.action === "CREATE") created++
+        else updated++
+      }
+      await ex(tx)
+        .update(importJobs)
+        .set({
+          createdCount: sql`${importJobs.createdCount} + ${created}`,
+          updatedCount: sql`${importJobs.updatedCount} + ${updated}`,
+          failedCount: sql`${importJobs.failedCount} + ${failed}`,
+          lastAdvanceAt: new Date(),
+          updatedAt: new Date(),
+        })
+        .where(and(eq(importJobs.orgId, orgId), eq(importJobs.id, jobId)))
+    },
   }
 }

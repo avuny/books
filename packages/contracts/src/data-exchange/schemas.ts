@@ -258,3 +258,14 @@ export const ValidateImportResponseSchema = z.object({
   job: ImportJobDtoSchema,
 })
 export type ValidateImportResponse = z.infer<typeof ValidateImportResponseSchema>
+
+export const ImportJobActionResponseSchema = z.object({ job: ImportJobDtoSchema })
+export type ImportJobActionResponse = z.infer<typeof ImportJobActionResponseSchema>
+
+/** One executed chunk. Call again while `remaining` is above zero. */
+export const AdvanceImportResponseSchema = z.object({
+  processed: z.number().int().min(0),
+  remaining: z.number().int().min(0),
+  job: ImportJobDtoSchema,
+})
+export type AdvanceImportResponse = z.infer<typeof AdvanceImportResponseSchema>
