@@ -4,20 +4,20 @@
 |---|---|
 | Spec | [`SPEC.md`](./SPEC.md) v0.1 draft, 2026-11-29 |
 | Last updated | 2026-11-29 |
-| Current phase | none (waiting on owner decisions) |
+| Current phase | 1 (server skeleton, PR open) |
 | Tasks done | 0 / 6 phases |
 
 Resume protocol: 1) read AGENTS.md files, README, SPEC sections 4 to 6 and 12, then your phase in IMPLEMENTATION-PLAN.md. 2) read this file. 3) continue at Next action. Tick a task only when its "done when" is true and evidence is in the Verification log. Never silently edit SPEC; log deviations.
 Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
 
 ## Next action
-> Owner answers SPEC section 12 (or accepts the recommended defaults). Then **P0-01**.
+> Review and merge the phase 1 PR (#216), then start phase 2 (#217) and phase 3 (#218) server work. Phase 4 web (#219) after the widgets exist.
 
 ## Status board
 | Phase | Title | Gate | Status |
 |---|---|---|---|
 | 0 | Decisions and source discovery | decisions logged | [ ] |
-| 1 | Contracts and server skeleton | AC1, 6, 7 | [ ] |
+| 1 | Contracts and server skeleton | AC1, 6, 7 | [~] #216 |
 | 2 | Money widgets | AC3, 4, 8, 10, 11 | [ ] |
 | 3 | Receivables, attention, stock, activity | AC2, 5 | [ ] |
 | 4 | Web | AC9 | [ ] |
@@ -27,7 +27,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
 | ID | Task | Done when | Status |
 |---|---|---|---|
 | P0-01 | Source discovery and permission matrix | done, SPEC 5.6 (2026-11-29) | [x] |
-| P0-02 | Owner answers SPEC section 12 | answers in the decision log | [ ] |
+| P0-02 | Owner answers SPEC section 12 | Owner told us to start implementing on 2026-11-29 (WhatsApp 15:50 Cairo). The six defaults below apply until he changes one. | [x] |
 | P0-03 | Re-check 5.6 against `dev` before phase 1 | no drift, or SPEC updated | [ ] |
 
 ## Decision log
@@ -41,6 +41,10 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
 | D6 | Stock value only for `read:accounting` | default | |
 
 ## Deviations
-None.
+- API paths. SPEC 6 says `/organizations/{orgId}/dashboard/...`. The server mounts modules by name, so the real paths are `/api/dashboard/organizations/{orgId}/layout` and `/api/dashboard/organizations/{orgId}/widgets/{widgetId}`. Same shape as `accounting`. (phase 1)
+- `widgetId` is a plain string in the path schema so an unknown id answers 404 after the membership check, as SPEC 6.2 says.
+- The registry has an `access` field with mode `all` or `any` instead of one `requires` list, so W7, W11 and W14 (which show only the parts a caller may see) can be listed. Composite widgets use `all`.
 
 ## Verification log
+- Phase 1: contracts and server unit tests pass locally (registry, locales, service, evaluator). Typecheck of the server passes except the `.int.test.ts` files that need a fresh build of `@avuny/entitlements` in CI. Integration and e2e run in CI only.
+- Phase 1 limits: `/layout` lists nothing and every widget id answers 404 until phase 2 and 3 register handlers (`dashboard.handlers.ts`). Permissions are checked one key at a time through `PermissionChecker`; batching the statements load is a phase 5 item if the p95 needs it.
