@@ -26,6 +26,7 @@ import { buildXlsx } from "./export-xlsx.js"
 import { createExportJobMethods, resolveColumns, toCsvOptions } from "./export-jobs.service.js"
 import { buildRejectedCsv } from "./import-report.js"
 import { validateRow } from "./import-validate.js"
+import type { ReferenceIndex } from "./reference-resolve.js"
 import { analyzeRows } from "./import-analysis.js"
 import { toImportJobDto } from "./data-exchange.mapper.js"
 import { DATA_EXCHANGE_MODULES, exportKey, importKey, permissionResource } from "./data-exchange.permissions.js"
@@ -332,6 +333,12 @@ export function createDataExchangeService(deps: DataExchangeServiceDeps) {
         cursor = 0
       }
       const existing = (await deps.existingKeys?.(job.entity, orgId)) ?? new Set<string>()
+      const referenceIndexes: Record<string, ReferenceIndex> = {}
+      for (const ref of descriptor.references ?? []) {
+        if (referenceIndexes[ref.entity]) continue
+        const index = await deps.referenceIndex?.(ref.entity, orgId)
+        if (index) referenceIndexes[ref.entity] = index
+      }
       const rows = await repo.listRowsAfter(orgId, jobId, cursor, VALIDATE_CHUNK)
       const seen = new Set(rows.length > 0 ? await repo.listAcceptedKeysBefore(orgId, jobId, rows[0]!.rowNo) : [])
       const results = rows.map((row) => {
@@ -343,6 +350,7 @@ export function createDataExchangeService(deps: DataExchangeServiceDeps) {
           mode: job.mode,
           seenKeys: seen,
           existingKeys: existing,
+          referenceIndexes,
         })
         if (r.action !== "REJECT") seen.add(r.key)
         return { id: row.id, ...r }

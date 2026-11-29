@@ -1,5 +1,6 @@
 import { applyMapping, type ImportMode, type ImportRowAction, type MappingDefinition, type RowIssue } from "@avuny/contracts"
 import type { EntityDescriptor } from "./descriptors/types.js"
+import { resolveReference, type ReferenceIndex } from "./reference-resolve.js"
 
 export interface ValidateRowArgs {
   descriptor: EntityDescriptor
@@ -12,6 +13,8 @@ export interface ValidateRowArgs {
   /** Natural keys that exist in the organization (loaded by the caller for the whole job). */
   existingKeys: ReadonlySet<string>
   currencyExponent?: number
+  /** Lookup tables per target entity key. A reference field without an index keeps its value as is (ids only). */
+  referenceIndexes?: Readonly<Record<string, ReferenceIndex>>
 }
 
 export interface ValidatedRow {
@@ -30,11 +33,31 @@ export function validateRow(a: ValidateRowArgs): ValidatedRow {
   const issues: RowIssue[] = [...mapped.issues]
   const input: Record<string, unknown> = {}
   for (const [k, v] of Object.entries(mapped.output)) if (v !== undefined) input[k] = v
-  const key = a.descriptor.keyOf(input)
+  let key = a.descriptor.keyOf(input)
   const reject = (): ValidatedRow => ({ input, action: "REJECT", issues, key })
 
   if (issues.some((i) => i.severity === "error")) return reject()
 
+  for (const ref of a.descriptor.references ?? []) {
+    const index = a.referenceIndexes?.[ref.entity]
+    const raw = input[ref.field]
+    if (!index || raw == null || (typeof raw === "string" && raw.trim() === "")) continue
+    const res = resolveReference(String(raw), index)
+    if (res.status === "resolved") {
+      input[ref.field] = res.id
+      if (res.by === "name") issues.push({ field: ref.field, code: "IMPORT_REF_BY_NAME", severity: "warning" })
+    } else {
+      issues.push({
+        field: ref.field,
+        code: res.status === "missing" ? "IMPORT_REF_MISSING" : "IMPORT_REF_AMBIGUOUS",
+        severity: "error",
+        params: { entity: ref.entity, value: String(raw), ...(res.status === "ambiguous" ? { matches: res.matches } : {}) },
+      })
+    }
+  }
+  if (issues.some((i) => i.severity === "error")) return reject()
+
+  key = a.descriptor.keyOf(input)
   const checked = a.descriptor.validate(input)
   if (!checked.ok) {
     for (const i of checked.issues) {

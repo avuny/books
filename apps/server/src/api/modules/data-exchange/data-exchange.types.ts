@@ -127,6 +127,8 @@ export interface DataExchangeServiceDeps {
   targets?: (entity: string) => readonly TargetField[]
   /** Natural keys (descriptor keyOf format) that already exist in the organization. */
   existingKeys?: (entity: string, orgId: string) => Promise<ReadonlySet<string>>
+  /** Lookup tables to resolve a reference field against one entity of the organization. */
+  referenceIndex?: (entity: string, orgId: string) => Promise<import("./reference-resolve.js").ReferenceIndex | null>
   /** Per entity: how a validated row is written. Only entities with a writer can be started. */
   writers?: Readonly<Record<string, EntityWriter>>
   /** Per entity: one keyset page of rows for export. Entities without a reader cannot be exported. */

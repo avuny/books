@@ -18,6 +18,7 @@ export const categoriesDescriptor = makeDescriptor({
     t("isActive", "Active", "نشط", "boolean"),
   ],
   naturalKey: ["parentId", "name"],
+  references: [{ field: "parentId", entity: "item_category" }],
   schema: CreateItemCategorySchema,
 })
 
@@ -49,6 +50,7 @@ export const accountsDescriptor = makeDescriptor({
     t("allowPosting", "Allow posting", "السماح بالترحيل", "boolean"),
   ],
   naturalKey: ["code"],
+  references: [{ field: "parentId", entity: "accounting" }],
   schema: CreateAccountSchema,
 })
 
