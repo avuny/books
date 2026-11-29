@@ -5,6 +5,13 @@ export type DescriptorOperation = "create" | "update"
 /** Outcome of writing one validated row through the owning module service. */
 export type WriteOutcome = { ok: true; id: string } | { ok: false; code: string; message: string }
 
+/** A target field that points at another entity. The cell holds an id, external id, natural key or name. */
+export interface DescriptorReference {
+  field: string
+  /** Descriptor key of the entity the field points at (its own key for a parent field). */
+  entity: string
+}
+
 export interface EntityDescriptor {
   key: string
   label: { en: string; ar: string }
@@ -14,6 +21,8 @@ export interface EntityDescriptor {
   targets: readonly TargetField[]
   /** Natural key columns (target field keys) used for duplicate detection in file and database. */
   naturalKey: readonly string[]
+  /** Reference fields resolved before the create schema runs. */
+  references?: readonly DescriptorReference[]
   /** Normalizes the natural key of a mapped row for comparison (for example lower case). */
   keyOf(row: Record<string, unknown>): string
   /** Validates a mapped row with the module create schema. Returns field issues, or the parsed input. */

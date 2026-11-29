@@ -1,5 +1,5 @@
 import type { TargetField } from "@avuny/contracts"
-import type { EntityDescriptor } from "./types.js"
+import type { DescriptorReference, EntityDescriptor } from "./types.js"
 
 interface Schema {
   safeParse(v: unknown): { success: true; data: unknown } | { success: false; error: { issues: { path: PropertyKey[]; message: string }[] } }
@@ -18,6 +18,7 @@ export function makeDescriptor(def: {
   permissions: { create: string; update: string }
   targets: readonly TargetField[]
   naturalKey: readonly string[]
+  references?: readonly DescriptorReference[]
   schema: Schema
 }): EntityDescriptor {
   return {
@@ -26,6 +27,7 @@ export function makeDescriptor(def: {
     permissions: def.permissions,
     targets: def.targets,
     naturalKey: def.naturalKey,
+    references: def.references,
     keyOf: (row) => def.naturalKey.map((k) => norm(row[k])).join("|"),
     validate(row) {
       const parsed = def.schema.safeParse(row)
