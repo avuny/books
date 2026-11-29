@@ -14,10 +14,14 @@ import {
 } from "@avuny/contracts"
 import type { ImportJob } from "@avuny/db"
 import { fail, ok } from "@avuny/utils"
+import { getDescriptor } from "./descriptors/index.js"
+import { validateRow } from "./import-validate.js"
 import { analyzeRows } from "./import-analysis.js"
 import { toImportJobDto } from "./data-exchange.mapper.js"
 import { DATA_EXCHANGE_MODULES, exportKey, importKey, permissionResource } from "./data-exchange.permissions.js"
 import type { DataExchangeServiceDeps } from "./data-exchange.types.js"
+
+const VALIDATE_CHUNK = 200
 
 const failWith = (code: Err) => fail({ error: code, msg: dataExchangeTranslationsEn.errors[code] })
 
@@ -224,6 +228,58 @@ export function createDataExchangeService(deps: DataExchangeServiceDeps) {
           missingRequired: targets.filter((t) => t.required && t.importable && !mapped.has(t.key)).map((t) => t.key),
         },
       })
+    },
+
+    /**
+     * Validates one chunk of staged rows (mapping, schema, duplicates) and stores the result.
+     * The caller repeats with the returned cursor until it is null; then the job is READY.
+     */
+    async validateImport(actorId: string, orgId: string, jobId: string, cursor = 0) {
+      const found = await loadVisible(actorId, orgId, jobId)
+      if (!found.ok) return failWith(found.code)
+      let job = found.job
+      if (!(await can(actorId, importKey(job.entity), orgId))) return failWith(Err.DATA_EXCHANGE_FORBIDDEN)
+      const descriptor = getDescriptor(job.entity)
+      const parsed = MappingDefinitionSchema.safeParse(job.mapping)
+      if (!descriptor || !parsed.success) return failWith(Err.IMPORT_INVALID_STATE)
+      const headers = (job.parseSettings as { headers?: string[] }).headers ?? []
+
+      if (job.status !== "VALIDATING") {
+        const moved = await repo.transition(orgId, jobId, ["MAPPED", "READY"], "VALIDATING")
+        if (!moved.ok) return failWith(Err.IMPORT_INVALID_STATE)
+        job = moved.job
+        cursor = 0
+      }
+      const existing = (await deps.existingKeys?.(job.entity, orgId)) ?? new Set<string>()
+      const rows = await repo.listRowsAfter(orgId, jobId, cursor, VALIDATE_CHUNK)
+      const seen = new Set(rows.length > 0 ? await repo.listAcceptedKeysBefore(orgId, jobId, rows[0]!.rowNo) : [])
+      const results = rows.map((row) => {
+        const r = validateRow({
+          descriptor,
+          mapping: parsed.data,
+          headers,
+          cells: ((row.source as { cells?: string[] }).cells ?? []) as string[],
+          mode: job.mode,
+          seenKeys: seen,
+          existingKeys: existing,
+        })
+        if (r.action !== "REJECT") seen.add(r.key)
+        return { id: row.id, ...r }
+      })
+      await repo.saveValidation(orgId, jobId, results)
+      if (rows.length === VALIDATE_CHUNK) {
+        return ok({ data: { cursor: rows[rows.length - 1]!.rowNo, job: toImportJobDto(job, now()) } })
+      }
+      const counts = await repo.countByAction(orgId, jobId)
+      const invalid = counts.REJECT ?? 0
+      const total = Object.values(counts).reduce((a, b) => a + b, 0)
+      const done = await repo.transition(orgId, jobId, ["VALIDATING"], "READY", {
+        validRows: total - invalid,
+        invalidRows: invalid,
+        validatedMappingVersion: job.mappingVersion,
+      })
+      if (!done.ok) return failWith(Err.IMPORT_INVALID_STATE)
+      return ok({ data: { cursor: null, job: toImportJobDto(done.job, now()) } })
     },
 
     async getAnalysis(actorId: string, orgId: string, jobId: string) {

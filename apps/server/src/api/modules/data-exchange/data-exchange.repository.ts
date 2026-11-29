@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, inArray, notInArray, or, sql } from "drizzle-orm"
+import { and, asc, count, desc, eq, gt, inArray, lt, ne, notInArray, or, sql } from "drizzle-orm"
 import { importJobs, importRows, type DB, type ImportJob, type Tx } from "@avuny/db"
 import { IMPORT_JOB_FINAL_STATUSES } from "@avuny/contracts"
 import { isUniqueViolation } from "../shared/pg-errors.js"
@@ -178,6 +178,55 @@ export function createDataExchangeRepository({ db }: { db: DB }): DataExchangeRe
           )
         )
       return Number(row?.n ?? 0)
+    },
+
+    async listRowsAfter(orgId, jobId, afterRowNo, limit, tx) {
+      return ex(tx)
+        .select()
+        .from(importRows)
+        .where(and(eq(importRows.orgId, orgId), eq(importRows.jobId, jobId), gt(importRows.rowNo, afterRowNo)))
+        .orderBy(asc(importRows.rowNo))
+        .limit(limit)
+    },
+
+    async listAcceptedKeysBefore(orgId, jobId, rowNo, tx) {
+      const rows = await ex(tx)
+        .select({ match: importRows.match })
+        .from(importRows)
+        .where(
+          and(
+            eq(importRows.orgId, orgId),
+            eq(importRows.jobId, jobId),
+            lt(importRows.rowNo, rowNo),
+            sql`${importRows.action} is not null`,
+            ne(importRows.action, "REJECT")
+          )
+        )
+      return rows.map((r) => String((r.match as { key?: string } | null)?.key ?? ""))
+    },
+
+    async saveValidation(orgId, jobId, results, tx) {
+      for (const r of results) {
+        await ex(tx)
+          .update(importRows)
+          .set({
+            input: r.input,
+            action: r.action,
+            match: { key: r.key },
+            issues: r.issues,
+            status: r.action === "REJECT" ? "SKIPPED" : "PENDING",
+          })
+          .where(and(eq(importRows.orgId, orgId), eq(importRows.jobId, jobId), eq(importRows.id, r.id)))
+      }
+    },
+
+    async countByAction(orgId, jobId, tx) {
+      const rows = await ex(tx)
+        .select({ action: importRows.action, n: count() })
+        .from(importRows)
+        .where(and(eq(importRows.orgId, orgId), eq(importRows.jobId, jobId)))
+        .groupBy(importRows.action)
+      return Object.fromEntries(rows.map((r) => [r.action ?? "NONE", Number(r.n)]))
     },
   }
 }
