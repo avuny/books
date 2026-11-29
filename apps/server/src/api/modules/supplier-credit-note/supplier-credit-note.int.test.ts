@@ -139,7 +139,9 @@ describe("supplier credit note (integration)", { timeout: 120_000 }, () => {
         201
       )
       expectOk(await owner.api.post(`/vendorBill/organizations/${org.id}/vendor-bills/${bill.id}/post`), 200)
-      return { billId: bill.id, billLineId: bill.lines[0]!.id }
+      // Posting replaces the draft lines, so read the posted line ids back.
+      const posted = expectOk(await owner.api.get<{ lines: { id: string }[] }>(`/vendorBill/organizations/${org.id}/vendor-bills/${bill.id}`), 200)
+      return { billId: bill.id, billLineId: posted.lines[0]!.id }
     }
     const postedBilledReturn = async (quantity: string) => {
       const id = await draftReturn(quantity, "BILLED")
@@ -180,7 +182,7 @@ describe("supplier credit note (integration)", { timeout: 120_000 }, () => {
     const [b] = await db.select().from(vendorBills).where(eq(vendorBills.id, bill.billId))
     const [pay] = await db
       .insert(vendorPayments)
-      .values({ orgId: a.org.id, number: "VPAY-000001", partyId: b!.partyId, paymentDate: "2026-11-13", method: "cash", status: "POSTED", currency: b!.currency, amount: 1000 } as never)
+      .values({ orgId: a.org.id, number: "VP-000001", partyId: b!.partyId, paymentDate: "2026-11-13", method: "cash", status: "POSTED", currency: b!.currency, amount: 1000 } as never)
       .returning()
     await db.insert(vendorPaymentAllocations).values({ orgId: a.org.id, vendorPaymentId: pay!.id, vendorBillId: bill.billId, allocatedAmount: 1000 })
     const ret = await a.postedBilledReturn("4")
