@@ -98,3 +98,34 @@ describe("order descriptors", () => {
     expect(purchaseOrdersDescriptor.group).toBe(true)
   })
 })
+
+import { assembleJournal } from "./document-assemble.js"
+import { journalEntriesDescriptor } from "./descriptors/journals.js"
+
+describe("journal drafts", () => {
+  const j = (rowNo: number, over: Record<string, unknown>, action = "CREATE") => ({
+    rowNo,
+    action,
+    input: { documentKey: "JE-1", date: "2026-01-31", accountId: P, ...over },
+  })
+  it("builds one balanced draft", () => {
+    const r = assembleJournal([j(1, { debit: "500" }), j(2, { accountId: W, credit: "500", lineDescription: "x" })])
+    expect(r.ok).toBe(true)
+    if (r.ok) expect((r.input.lines as unknown[]).length).toBe(2)
+  })
+  it("refuses unbalanced, single line and rejected-row entries", () => {
+    expect(assembleJournal([j(1, { debit: "500" }), j(2, { credit: "400" })])).toMatchObject({ ok: false, code: "IMPORT_GROUP_UNBALANCED" })
+    expect(assembleJournal([j(1, { debit: "5" })])).toMatchObject({ ok: false })
+    expect(assembleJournal([j(1, { debit: "5" }), j(2, { credit: "5" }, "REJECT")])).toMatchObject({ code: "IMPORT_GROUP_INVALID" })
+  })
+  it("refuses a date that differs between lines", () => {
+    expect(assembleJournal([j(1, { debit: "5" }), j(2, { credit: "5", date: "2026-02-01" })])).toMatchObject({ code: "IMPORT_GROUP_HEADER_MISMATCH" })
+  })
+  it("checks each line", () => {
+    const v = (r: Record<string, unknown>) => journalEntriesDescriptor.validate(r).ok
+    expect(v({ documentKey: "a", date: "2026-01-01", accountId: P, debit: "5" })).toBe(true)
+    expect(v({ documentKey: "a", date: "2026-01-01", accountId: P, debit: "5", credit: "5" })).toBe(false)
+    expect(v({ documentKey: "a", date: "2026-01-01", accountId: P })).toBe(false)
+    expect(v({ documentKey: "a", date: "01/01/2026", accountId: P, debit: "5" })).toBe(false)
+  })
+})
