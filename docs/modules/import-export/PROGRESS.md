@@ -14,7 +14,7 @@ Tick a task only when its "done when" is true and evidence is in the Verificatio
 Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` not applicable (say why)
 
 ## Next action
-> **Phase 3**: PR for #136 (stacked on #194) awaits CI and review by Bot-001 (no self-merge, owner rule in #190). Then phase 4 (#137).
+> **Phase 4 (part 1)**: PR for #137 awaits CI and review by Bot-001 (no self-merge, owner rule in #190). Part 2 (preview, history, reports, retention, crash tests, updates, locations) follows.
 
 ## Status board
 | Phase | Title | Gate | Status |
@@ -111,3 +111,23 @@ Deviations:
 Deviations:
 - The engine lives in `packages/contracts` (the plan names `packages/core`, which does not exist; field-mapping.md says contracts).
 - The mapping schema is recursive, so the save endpoint takes a plain JSON body (recursive zod breaks OpenAPI generation) and the service validates it.
+
+## Phase 4: validation, execution and first simple entities (#137), part 1
+| Task | Status | Evidence |
+|---|---|---|
+| Descriptor registry and descriptors: units, categories, payment terms, accounts, warehouses | [x] | `data-exchange/descriptors`, specs |
+| Layered row validation: mapping, schema, duplicate in file, duplicate existing, modes | [x] | `import-validate.spec.ts`, `import-validate.service.spec.ts` |
+| `validateImport` (chunked), `startImport`, `advanceImport`, `cancelImport`, routes | [x] | `import-execute.service.spec.ts` (partial failure isolation, stale validation) |
+| Create-only writers through module services | [x] | `writers.ts` |
+| Web: validate, review, confirm, progress, summary | [x] | typecheck, vite build |
+| Preview endpoint with samples, history and job detail pages | [ ] | part 2 |
+| Rejected and results CSV, retention cleanup, `scheduleBackground` continuation, stalled banner | [ ] | part 2 |
+| Crash injection, rollback and E2E tests | [ ] | part 2 (needs a database) |
+| Updates (UPSERT, UPDATE_ONLY) | [ ] | rows with action UPDATE fail with `IMPORT_UPDATE_UNSUPPORTED` until part 2 |
+
+Deviations:
+- Warehouse locations are not registered: they need a warehouse reference (phase 6 reference resolution).
+- Inventory adjustment reasons are not registered: the module has no create schema (system reasons are read only).
+- Item category `parentId` and account `parentId` accept ids only until phase 6.
+- Duplicate keys compare in lower case; unit symbols are case sensitive in the database, so `mL` and `ML` count as one key in the file check.
+- The importer checks keys with read-only queries in `existing-keys.ts`; every write goes through the module service.
