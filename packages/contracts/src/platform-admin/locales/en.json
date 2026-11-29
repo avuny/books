@@ -5,7 +5,8 @@
       "admins": "Admins",
       "roles": "Roles",
       "plans": "Plans",
-      "registry": "Registry"
+      "registry": "Registry",
+      "roleDefaults": "Role defaults"
     },
     "signOut": "Sign out",
     "signingOut": "Signing out…",
@@ -384,5 +385,28 @@
       "overridden": "Overridden",
       "stale": "Stale: the registry no longer has this key"
     }
+  },
+  "seedChange": {
+    "title": "Role defaults",
+    "description": "Default grants of the built-in roles come from code. Propose a change here to see the diff and export a patch for the registry. Nothing changes until the patch is reviewed, merged and the roles seed runs.",
+    "role": "Role",
+    "remove": "Remove",
+    "keep": "Keep",
+    "propose": "Propose a change",
+    "resource": "Resource",
+    "action": "Action",
+    "add": "Add",
+    "requestTitle": "Title",
+    "reason": "Reason",
+    "submit": "Create change request",
+    "nothingApplied": "Creating a request applies nothing to any organization.",
+    "requests": "Change requests",
+    "none": "No change requests yet.",
+    "gained": "Role would gain",
+    "lost": "Role would lose",
+    "lostNote": "Removals only take effect through a seed, which deletes the grant from the role in every organization.",
+    "export": "Export patch",
+    "close": "Close",
+    "showPatch": "Show patch"
   }
 }
