@@ -8,6 +8,7 @@ import type {
 import {
   organizationEntitlementOverrides,
   organizationEntitlements,
+  organizationModules,
 } from "@avuny/db"
 import { getCaptureOutbox } from "../modules/messaging/index.js"
 import { db } from "../db.js"
@@ -130,9 +131,14 @@ export async function createUserWithOrganization(app: RequestableApp) {
  * Fresh orgs have `crm` locked (no system plan includes it, and the module
  * defaults off), so Lead writes return 403 CRM_MODULE_DISABLED until it is
  * enabled. No endpoint can produce this state, so the grant is inserted
- * directly: an admin override (`module.crm = true`) plus deleting the stored
- * entitlement snapshot, so the next read recomputes with the override
- * (`getEntitlementSnapshot` recomputes when no snapshot row exists).
+ * directly: an admin override (`module.crm = true`, the entitlement) plus
+ * the owner switch (`organization_modules.module.crm = true`). The switch
+ * is required, not belt-and-braces: `crm` is `switchable` with
+ * `defaultOn: false`, so an entitled-but-unswitched org resolves to state
+ * `"off"` (resolver R2) and the Lead gate still rejects writes. Deleting
+ * the stored entitlement snapshot last makes the next read recompute with
+ * both inputs (`getEntitlementSnapshot` recomputes when no snapshot row
+ * exists).
  */
 export async function enableCrm(orgId: string): Promise<void> {
   await db
@@ -145,6 +151,13 @@ export async function enableCrm(orgId: string): Promise<void> {
       reason: "integration test: enable crm for lead tests",
     })
     .onConflictDoNothing()
+  await db
+    .insert(organizationModules)
+    .values({ orgId, moduleKey: "module.crm", enabled: true })
+    .onConflictDoUpdate({
+      target: [organizationModules.orgId, organizationModules.moduleKey],
+      set: { enabled: true },
+    })
   await db
     .delete(organizationEntitlements)
     .where(eq(organizationEntitlements.orgId, orgId))
