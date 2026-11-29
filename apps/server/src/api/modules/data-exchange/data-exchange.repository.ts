@@ -262,5 +262,36 @@ export function createDataExchangeRepository({ db }: { db: DB }): DataExchangeRe
         })
         .where(and(eq(importJobs.orgId, orgId), eq(importJobs.id, jobId)))
     },
+
+    async previewData(orgId, jobId, sampleLimit, tx) {
+      const rows = await ex(tx)
+        .select({ issues: importRows.issues })
+        .from(importRows)
+        .where(and(eq(importRows.orgId, orgId), eq(importRows.jobId, jobId)))
+      const issueCounts: Record<string, number> = {}
+      for (const r of rows) for (const i of r.issues) issueCounts[i.code] = (issueCounts[i.code] ?? 0) + 1
+      const samples = await ex(tx)
+        .select()
+        .from(importRows)
+        .where(and(eq(importRows.orgId, orgId), eq(importRows.jobId, jobId), sql`${importRows.action} is not null`))
+        .orderBy(asc(importRows.rowNo))
+        .limit(sampleLimit)
+      return { issueCounts, samples }
+    },
+
+    async listRejectedRows(orgId, jobId, limit, tx) {
+      return ex(tx)
+        .select()
+        .from(importRows)
+        .where(
+          and(
+            eq(importRows.orgId, orgId),
+            eq(importRows.jobId, jobId),
+            or(eq(importRows.action, "REJECT"), eq(importRows.status, "FAILED"))
+          )
+        )
+        .orderBy(asc(importRows.rowNo))
+        .limit(limit)
+    },
   }
 }
