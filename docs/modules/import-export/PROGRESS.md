@@ -14,7 +14,7 @@ Tick a task only when its "done when" is true and evidence is in the Verificatio
 Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` not applicable (say why)
 
 ## Next action
-> **Phase 6** (#139): references, templates and external ids per the IMPLEMENTATION-PLAN. Phase 5 (#138) is complete: parts 1 and 2 merged (#241, #243), part 3 (XLSX, export screens) is in its PR. Part 1 was: CSV/JSON serializers, sync export endpoint (up to 2,000 rows, 5 descriptor entities). Next: export job path with `export_files` chunks and download endpoint, XLSX output, then the export wizard and history pages. Phase 4 (#137) is merged (#209, #227, #232).
+> **Phase 6** (#139): references, templates and external ids per the IMPLEMENTATION-PLAN. Part 1 (reference resolution on validation) is in its PR. Next: part 2 external ids (writes after create, UPSERT by external id), part 3 templates (CRUD, versions, header fingerprint), part 4 reference UI. Phase 5 (#138) is complete (#241, #243, #245). Part 1 was: CSV/JSON serializers, sync export endpoint (up to 2,000 rows, 5 descriptor entities). Next: export job path with `export_files` chunks and download endpoint, XLSX output, then the export wizard and history pages. Phase 4 (#137) is merged (#209, #227, #232).
 
 ## Status board
 | Phase | Title | Gate | Status |
@@ -25,7 +25,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` 
 | 3 | Mapping and transforms | AC10, AC13 | [ ] |
 | 4 | Validation, execution, simple entities | AC1-4, 17, 18, 23, 26-28 | [x] |
 | 5 | Generic export CSV and JSON | AC7, 8, 24 | [x] |
-| 6 | References, templates, external ids | AC3, 5, 11 | [ ] |
+| 6 | References, templates, external ids | AC3, 5, 11 | [~] part 1 in PR |
 | 7 | Items, parties, opening data | AC6, 9, 12, 16 | [ ] |
 | 8 | Draft SO and PO | AC14, 15 | [ ] |
 | 9 | Inventory and accounting drafts, proposal | draft only | [ ] |
@@ -151,3 +151,14 @@ Phase 5 deviations:
 - Job files in JSON format are NDJSON (`.ndjson`), as the spec says for jobs.
 - XLSX over 2,000 rows is not supported until phase 10 (the writer builds the file in memory); CSV and JSON use jobs.
 - Not done in phase 5: field level permissions beyond the entity key (no cost fields exist yet), record id and external id columns, selected-ids scope, saved filters, relation fields. They need descriptors with relations (phase 6 onward).
+
+## Phase 6: references, templates, external ids (#139)
+| Task | Status | Notes |
+|---|---|---|
+| Reference resolution (internal id, external id, natural key, name) | [x] | part 1: `reference-resolve.ts` (pure), `reference-index.ts` (read only), wired into `validateRow` for parent fields of categories and accounts; `IMPORT_REF_MISSING`, `IMPORT_REF_AMBIGUOUS` (blocking), `IMPORT_REF_BY_NAME` (warning) |
+| External id writes and UPSERT by external id | [ ] | part 2 |
+| Mapping templates CRUD, versions, fingerprint | [ ] | part 3 |
+| Reference maps UI, create-missing | [ ] | part 4 |
+
+Phase 6 deviations:
+- Part 1: a parent that is created by an earlier row of the same file is not resolvable yet (the index reads the database). Import parents first. Locations stay unregistered until the warehouse reference UI exists.
