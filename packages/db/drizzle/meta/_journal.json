@@ -351,6 +351,13 @@
       "when": 1795957419218,
       "tag": "0049_scheduled_jobs",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1795968234920,
+      "tag": "0050_notification_templates_and_log",
+      "breakpoints": true
     }
   ]
 }

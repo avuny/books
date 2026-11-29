@@ -5,6 +5,7 @@ import {
   PaymentProviderErrorCode,
   PlatformJobErrorCode,
   PlatformSubscriptionErrorCode,
+  PlatformTemplateErrorCode,
   PlatformUserErrorCode,
   PlatformSeedChangeErrorCode,
   PlatformSidebarOverrideErrorCode,
@@ -240,5 +241,21 @@ export const platformSubscriptionErrorsHttpMap = {
   [PlatformSubscriptionErrorCode.PLAN_NOT_PUBLISHED]: {
     statusCode: 422,
     responseMessage: "That plan has no published version",
+  },
+} as const
+
+/** HTTP mapping for notification templates (A6-03). */
+export const platformTemplateErrorsHttpMap = {
+  [PlatformTemplateErrorCode.TEMPLATE_NOT_FOUND]: {
+    statusCode: 404,
+    responseMessage: "Template not found",
+  },
+  [PlatformTemplateErrorCode.TEMPLATE_BAD_VARIABLE]: {
+    statusCode: 422,
+    responseMessage: "The text uses a variable this template does not allow",
+  },
+  [PlatformTemplateErrorCode.TEMPLATE_SEND_FAILED]: {
+    statusCode: 409,
+    responseMessage: "The message could not be sent",
   },
 } as const

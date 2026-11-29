@@ -49,6 +49,8 @@ export const PLATFORM_AUDIT_ACTIONS = {
   SUBSCRIPTION_CANCELED: "subscription_canceled",
   SUBSCRIPTION_RESUMED: "subscription_resumed",
   SUBSCRIPTION_CHANGED: "subscription_changed",
+  TEMPLATE_SAVED: "template_saved",
+  TEMPLATE_TEST_SENT: "template_test_sent",
   JOB_UPDATED: "job_updated",
   JOB_RUN_NOW: "job_run_now",
 } as const
