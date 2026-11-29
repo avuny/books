@@ -208,7 +208,7 @@ export function createFakeLeadRepository(
         if (filters.toExclusive && r.createdAt >= filters.toExclusive) continue
         const key = `${r.source ?? ""}\n${r.status}`
         const row = grouped.get(key) ?? {
-          source: r.source,
+          source: r.source as LeadConversionOutcomeRow["source"],
           status: r.status as "CONVERTED" | "DISQUALIFIED",
           count: 0,
         }

@@ -127,30 +127,36 @@ export async function createUserWithOrganization(app: RequestableApp) {
 }
 
 /**
- * Enables the `crm` product module for one organization in the test DB.
- * Fresh orgs have `crm` locked (no system plan includes it, and the module
- * defaults off), so Lead writes return 403 CRM_MODULE_DISABLED until it is
- * enabled. No endpoint can produce this state, so the grant is inserted
- * directly: an admin override (`module.crm = true`, the entitlement) plus
- * the owner switch (`organization_modules.module.crm = true`). The switch
- * is required, not belt-and-braces: `crm` is `switchable` with
- * `defaultOn: false`, so an entitled-but-unswitched org resolves to state
- * `"off"` (resolver R2) and the Lead gate still rejects writes. Deleting
- * the stored entitlement snapshot last makes the next read recompute with
- * both inputs (`getEntitlementSnapshot` recomputes when no snapshot row
- * exists).
+ * Sets a `module.*` entitlement override for one organization in the test
+ * DB, then deletes the stored entitlement snapshot so the next read
+ * recomputes with the override (`getEntitlementSnapshot` recomputes when
+ * no snapshot row exists). No endpoint can produce this state, so the
+ * grant is inserted directly. Upserts: an earlier override for the same
+ * (org, key) is replaced, so enable → disable → re-enable round-trips
+ * work in one test.
  */
-export async function enableCrm(orgId: string): Promise<void> {
+export async function setModuleOverride(
+  orgId: string,
+  key: `module.${string}`,
+  value: boolean,
+  reason: string
+): Promise<void> {
   await db
     .insert(organizationEntitlementOverrides)
     .values({
       orgId,
-      key: "module.crm",
+      key,
       kind: "module",
-      value: true,
-      reason: "integration test: enable crm for lead tests",
+      value,
+      reason,
     })
-    .onConflictDoNothing()
+    .onConflictDoUpdate({
+      target: [
+        organizationEntitlementOverrides.orgId,
+        organizationEntitlementOverrides.key,
+      ],
+      set: { value },
+    })
   await db
     .insert(organizationModules)
     .values({ orgId, moduleKey: "module.crm", enabled: true })
@@ -161,4 +167,43 @@ export async function enableCrm(orgId: string): Promise<void> {
   await db
     .delete(organizationEntitlements)
     .where(eq(organizationEntitlements.orgId, orgId))
+}
+
+/**
+ * Enables the `crm` product module for one organization in the test DB.
+ * Fresh orgs have `crm` locked (no system plan includes it, and the module
+ * defaults off), so Lead writes return 403 CRM_MODULE_DISABLED until it is
+ * enabled.
+ */
+export async function enableCrm(orgId: string): Promise<void> {
+  await setModuleOverride(
+    orgId,
+    "module.crm",
+    true,
+    "integration test: enable crm for lead tests"
+  )
+}
+
+/** Disables the `crm` product module for one organization (LP4-02). */
+export async function disableCrm(orgId: string): Promise<void> {
+  await setModuleOverride(
+    orgId,
+    "module.crm",
+    false,
+    "integration test: disable crm for lead tests"
+  )
+}
+
+/**
+ * Disables the `sales` product module for one organization (LP4-02,
+ * LEAD-AC7). Fresh orgs have Sales enabled by their plan; the override
+ * turns it off so the full Lead flow can be proven without Sales.
+ */
+export async function disableSales(orgId: string): Promise<void> {
+  await setModuleOverride(
+    orgId,
+    "module.sales",
+    false,
+    "integration test: disable sales for lead tests"
+  )
 }

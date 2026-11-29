@@ -216,6 +216,121 @@ describe("lead service", () => {
     })
   })
 
+  it("retains data while disabled and restores writes on re-enable (LEAD-AC6)", async () => {
+    const t = setup()
+    t.modules.setState("crm", "locked")
+
+    expect(
+      await t.service.create(ACTOR, ORG, createInput)
+    ).toMatchObject({
+      success: false,
+      error: LeadErrorCode.CRM_MODULE_DISABLED,
+    })
+    expect(t.activityLog.entries).toEqual([])
+
+    // Reads stay open and see the exact prior rows (LP2 decision).
+    const before = await t.service.get(ACTOR, ORG, "lead-1")
+    expect(before).toMatchObject({
+      success: true,
+      data: { id: "lead-1", contactName: "Ada Lovelace" },
+    })
+
+    // Re-enable restores the exact prior state: same row, writes work.
+    t.modules.setState("crm", "enabled")
+    const updated = await t.service.update(
+      ACTOR,
+      ORG,
+      "lead-1",
+      { contactName: "Ada Byron" },
+      { contactName: "Ada Byron" }
+    )
+    expect(updated).toMatchObject({
+      success: true,
+      data: { id: "lead-1", contactName: "Ada Byron" },
+    })
+    expect(await t.service.get(ACTOR, ORG, "lead-1")).toMatchObject({
+      success: true,
+      data: { id: "lead-1", contactName: "Ada Byron" },
+    })
+  })
+
+  it("runs create → qualify → convert with Sales disabled and creates no Sales document (LEAD-AC7)", async () => {
+    const t = setup([])
+    // Sales is locked for the org; the Lead service has no Sales port in
+    // its deps at all, so nothing in the flow can consult Sales.
+    t.modules.setState("sales", "locked")
+
+    const created = await t.service.create(ACTOR, ORG, createInput)
+    expect(created).toMatchObject({ success: true, data: { status: "NEW" } })
+    const id = (created as { data: { id: string } }).data.id
+
+    expect(await t.service.qualify(ACTOR, ORG, id)).toMatchObject({
+      success: true,
+      data: { status: "QUALIFIED" },
+    })
+    const converted = await t.service.convert(ACTOR, ORG, id)
+    expect(converted).toMatchObject({
+      success: true,
+      data: { status: "CONVERTED", convertedPartyId: "party-1" },
+    })
+    // Exactly one Party created; the Lead service cannot create a Sales
+    // document — it has no Sales port, and no Sales call is recorded
+    // anywhere in the deps (only the Party port was touched, once).
+    expect(t.party.createdInputs).toHaveLength(1)
+  })
+
+  it("audits every transition end to end with actor, org and from/to (LEAD-AC8)", async () => {
+    const t = setup([])
+    const created = await t.service.create(ACTOR, ORG, createInput)
+    const id1 = (created as { data: { id: string } }).data.id
+    await t.service.qualify(ACTOR, ORG, id1)
+    await t.service.convert(ACTOR, ORG, id1)
+
+    const created2 = await t.service.create(ACTOR, ORG, {
+      ...createInput,
+      contactName: "Second Lead",
+      email: "second@example.com",
+    })
+    const id2 = (created2 as { data: { id: string } }).data.id
+    await t.service.disqualify(ACTOR, ORG, id2, { reason: "No fit" })
+    await t.service.reopen(ACTOR, ORG, id2)
+
+    expect(t.activityLog.entries.map((e) => e.action)).toEqual([
+      "lead.created",
+      "lead.qualified",
+      "lead.converted",
+      "lead.created",
+      "lead.disqualified",
+      "lead.reopened",
+    ])
+    for (const entry of t.activityLog.entries) {
+      expect(entry).toMatchObject({ orgId: ORG, actorId: ACTOR })
+      expect([id1, id2]).toContain(entry.resourceId)
+    }
+    expect(t.activityLog.entries.at(1)?.metadata).toEqual({
+      from: "NEW",
+      to: "QUALIFIED",
+    })
+    expect(t.activityLog.entries.at(2)?.metadata).toEqual({
+      from: "QUALIFIED",
+      to: "CONVERTED",
+      convertedPartyId: "party-1",
+    })
+    expect(t.activityLog.entries.at(4)?.metadata).toEqual({
+      from: "NEW",
+      to: "DISQUALIFIED",
+    })
+    expect(t.activityLog.entries.at(5)?.metadata).toEqual({
+      from: "DISQUALIFIED",
+      to: "NEW",
+    })
+    const blob = JSON.stringify(t.activityLog.entries.map((e) => e.metadata))
+    expect(blob).not.toContain("Grace Hopper")
+    expect(blob).not.toContain("grace@example.com")
+    expect(blob).not.toContain("Second Lead")
+    expect(blob).not.toContain("No fit")
+  })
+
   /* ---------------------------------------------------------- create */
 
   it("creates a lead as NEW without creating a Party (LEAD-R2)", async () => {

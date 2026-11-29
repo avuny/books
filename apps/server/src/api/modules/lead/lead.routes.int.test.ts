@@ -1,6 +1,10 @@
 import { beforeAll, describe, expect, it } from "vitest"
 import { randomUUID } from "node:crypto"
-import type { LeadDto, LeadOffsetListResponse } from "@avuny/contracts/lead"
+import type {
+  LeadConversionReport,
+  LeadDto,
+  LeadOffsetListResponse,
+} from "@avuny/contracts/lead"
 import { LeadErrorCode } from "@avuny/contracts/lead"
 import type { OptionListResponse } from "@avuny/contracts"
 import type { PartyDto } from "@avuny/contracts/party"
@@ -8,6 +12,8 @@ import {
   createTestApp,
   createUser,
   createUserWithOrganization,
+  disableCrm,
+  disableSales,
   enableCrm,
   expectFailure,
   expectOk,
@@ -68,6 +74,10 @@ describe("lead routes (integration)", { timeout: 120_000 }, () => {
       const leadId = randomUUID()
       expectFailure(await t.anonymous.get(base), 401)
       expectFailure(await t.anonymous.get(`${base}/options`), 401)
+      expectFailure(
+        await t.anonymous.get(`${base}/reports/conversion-rate`),
+        401
+      )
       expectFailure(await t.anonymous.post(base, { json: {} }), 401)
       expectFailure(await t.anonymous.get(`${base}/${leadId}`), 401)
       expectFailure(
@@ -149,6 +159,193 @@ describe("lead routes (integration)", { timeout: 120_000 }, () => {
         200
       )
       expect(list.total).toBe(0)
+    })
+
+    it("retains data while disabled and restores writes on re-enable (LEAD-AC6)", async () => {
+      const { owner, org } = await createCrmTenant()
+      const lead = await createLead(owner, org)
+      const base = leadBase(org.id)
+
+      await disableCrm(org.id)
+
+      await expectFailure(
+        await owner.api.post(base, {
+          json: { ownerId: owner.id, contactName: "Still Locked" },
+        }),
+        403,
+        LeadErrorCode.CRM_MODULE_DISABLED
+      )
+      await expectFailure(
+        await owner.api.post(`${base}/${lead.id}/qualify`),
+        403,
+        LeadErrorCode.CRM_MODULE_DISABLED
+      )
+
+      // Reads stay open and see the exact prior rows.
+      const fetched = expectOk(
+        await owner.api.get<LeadDto>(`${base}/${lead.id}`),
+        200
+      )
+      expect(fetched).toMatchObject({
+        id: lead.id,
+        contactName: lead.contactName,
+        status: "NEW",
+      })
+
+      // Re-enable restores the exact prior state: same row, writes work.
+      await enableCrm(org.id)
+      const updated = expectOk(
+        await owner.api.patch<LeadDto>(`${base}/${lead.id}`, {
+          json: { contactName: "Ada Re-enabled" },
+        }),
+        200
+      )
+      expect(updated.contactName).toBe("Ada Re-enabled")
+    })
+  })
+
+  /* ------------------------------------------------------------------ Sales disabled (LEAD-AC7) */
+  describe("sales disabled", () => {
+    it("runs create → qualify → convert with Sales disabled and creates no Sales document (LEAD-AC7)", async () => {
+      const { owner, org } = await createCrmTenant()
+      await disableSales(org.id)
+      const base = leadBase(org.id)
+
+      const lead = await createLead(owner, org)
+      await expectOk(
+        await owner.api.post<LeadDto>(`${base}/${lead.id}/qualify`),
+        200
+      )
+      const converted = expectOk(
+        await owner.api.post<LeadDto>(`${base}/${lead.id}/convert`),
+        200
+      )
+      expect(converted.status).toBe("CONVERTED")
+      expect(converted.convertedPartyId).not.toBeNull()
+
+      // No Sales document exists for the org after the full Lead flow.
+      const orders = expectOk(
+        await owner.api.get<{ total: number }>(
+          `/salesOrder/organizations/${org.id}/sales-orders`,
+          { query: { page: 1, pageSize: 20 } }
+        ),
+        200
+      )
+      expect(orders.total).toBe(0)
+      const invoices = expectOk(
+        await owner.api.get<{ total: number }>(
+          `/salesInvoice/organizations/${org.id}/sales-invoices`,
+          { query: { page: 1, pageSize: 20 } }
+        ),
+        200
+      )
+      expect(invoices.total).toBe(0)
+    })
+  })
+
+  /* ------------------------------------------------------------------ Conversion report (LP4-01) */
+  describe("conversion report", () => {
+    it("matches live crm_leads counts by source and period (LP4-01)", async () => {
+      const { owner, org } = await createCrmTenant()
+      const base = leadBase(org.id)
+      const reportBase = `${base}/reports/conversion-rate`
+
+      const convertedWebsite = await createLead(owner, org, {
+        source: "WEBSITE",
+      })
+      const disqualifiedWebsite = await createLead(owner, org, {
+        source: "WEBSITE",
+      })
+      const convertedReferral = await createLead(owner, org, {
+        source: "REFERRAL",
+      })
+      await createLead(owner, org, { source: "WEBSITE" })
+
+      for (const lead of [convertedWebsite, convertedReferral]) {
+        await expectOk(
+          await owner.api.post<LeadDto>(`${base}/${lead.id}/qualify`),
+          200
+        )
+        await expectOk(
+          await owner.api.post<LeadDto>(`${base}/${lead.id}/convert`),
+          200
+        )
+      }
+      await expectOk(
+        await owner.api.post<LeadDto>(
+          `${base}/${disqualifiedWebsite.id}/disqualify`,
+          { json: { reason: "No budget" } }
+        ),
+        200
+      )
+
+      const report = expectOk(
+        await owner.api.get<LeadConversionReport>(reportBase),
+        200
+      )
+      expect(report.total).toEqual({ converted: 2, disqualified: 1, rate: 2 / 3 })
+      expect(report.bySource).toEqual([
+        { source: "REFERRAL", converted: 1, disqualified: 0, rate: 1 },
+        { source: "WEBSITE", converted: 1, disqualified: 1, rate: 0.5 },
+      ])
+
+      // The report agrees with the live list counts.
+      const convertedList = expectOk(
+        await owner.api.get<LeadOffsetListResponse>(base, {
+          query: { page: 1, pageSize: 20, status: "CONVERTED" },
+        }),
+        200
+      )
+      expect(convertedList.total).toBe(report.total.converted)
+
+      // A period before any lead existed reports zero outcomes, null rate.
+      const empty = expectOk(
+        await owner.api.get<LeadConversionReport>(reportBase, {
+          query: { from: "2000-01-01", to: "2000-01-31" },
+        }),
+        200
+      )
+      expect(empty.total).toEqual({ converted: 0, disqualified: 0, rate: null })
+      expect(empty.bySource).toEqual([])
+
+      // Source filter narrows to that source only.
+      const website = expectOk(
+        await owner.api.get<LeadConversionReport>(reportBase, {
+          query: { source: "WEBSITE" },
+        }),
+        200
+      )
+      expect(website.total).toEqual({
+        converted: 1,
+        disqualified: 1,
+        rate: 0.5,
+      })
+      expect(website.bySource).toEqual([
+        { source: "WEBSITE", converted: 1, disqualified: 1, rate: 0.5 },
+      ])
+
+      // An invalid period is a 422, not a report.
+      await expectFailure(
+        await owner.api.get(reportBase, {
+          query: { from: "2026-02-01", to: "2026-01-01" },
+        }),
+        422
+      )
+    })
+
+    it("rejects the report without a token and for an outsider (LP4-01)", async () => {
+      const { owner, org } = await createCrmTenant()
+      const outsider = await createUser(t.app)
+      const reportBase = `${leadBase(org.id)}/reports/conversion-rate`
+
+      expectFailure(await t.anonymous.get(reportBase), 401)
+      expectFailure(await outsider.api.get(reportBase), 403)
+      // The owner can read it (even with no outcomes yet).
+      const report = expectOk(
+        await owner.api.get<LeadConversionReport>(reportBase),
+        200
+      )
+      expect(report.total.rate).toBeNull()
     })
   })
 
