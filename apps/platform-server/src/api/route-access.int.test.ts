@@ -268,6 +268,26 @@ const REQUESTS: Record<
     method: "POST",
     path: `/platform-users/${ROLE_ID}/revoke-sessions`,
   },
+  "POST /platform-organizations/{orgId}/assign-plan": {
+    method: "POST",
+    path: `/platform-organizations/${ROLE_ID}/assign-plan`,
+    body: { planId: ROLE_ID, reason: "denied" },
+  },
+  "POST /platform-organizations/{orgId}/extend-trial": {
+    method: "POST",
+    path: `/platform-organizations/${ROLE_ID}/extend-trial`,
+    body: { days: 1, reason: "denied" },
+  },
+  "POST /platform-organizations/{orgId}/overrides": {
+    method: "POST",
+    path: `/platform-organizations/${ROLE_ID}/overrides`,
+    body: { key: "module.sales", value: true, reason: "denied" },
+  },
+  "POST /platform-organizations/{orgId}/overrides/remove": {
+    method: "POST",
+    path: `/platform-organizations/${ROLE_ID}/overrides/remove`,
+    body: { key: "module.sales", reason: "denied" },
+  },
   "GET /platform-organizations": {
     method: "GET",
     path: "/platform-organizations",
