@@ -29,6 +29,9 @@ const LEASE_SECONDS = 60
 
 const failWith = (code: Err) => fail({ error: code, msg: dataExchangeTranslationsEn.errors[code] })
 
+/** Staged rows and abandoned jobs are kept this long. */
+export const IMPORT_RETENTION_DAYS = 7
+
 export function createDataExchangeService(deps: DataExchangeServiceDeps) {
   const repo = deps.repository
   const now = deps.now ?? (() => new Date())
@@ -61,6 +64,14 @@ export function createDataExchangeService(deps: DataExchangeServiceDeps) {
   }
 
   return {
+    /** Retention cleanup (import.md section 10): expires abandoned jobs, then drops staged rows of old final jobs. */
+    async runRetention(now: Date = new Date()) {
+      const cutoff = new Date(now.getTime() - IMPORT_RETENTION_DAYS * 24 * 3600 * 1000)
+      const expired = await repo.expireAbandonedJobs(cutoff)
+      const rowsDeleted = await repo.deleteStagedRowsOfOldJobs(cutoff)
+      return { expired, rowsDeleted }
+    },
+
     /** Descriptors the actor may use. Needs at least one import or export key (security.md section 1). */
     async listEntities(actorId: string, orgId: string) {
       const held = await heldKeys(actorId, orgId)

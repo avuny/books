@@ -293,5 +293,28 @@ export function createDataExchangeRepository({ db }: { db: DB }): DataExchangeRe
         .orderBy(asc(importRows.rowNo))
         .limit(limit)
     },
+
+    async expireAbandonedJobs(cutoff, tx) {
+      const rows = await ex(tx)
+        .update(importJobs)
+        .set({ status: "EXPIRED", finishedAt: new Date(), updatedAt: new Date() })
+        .where(
+          and(
+            notInArray(importJobs.status, [...IMPORT_JOB_FINAL_STATUSES, "PROCESSING"]),
+            lt(importJobs.updatedAt, cutoff)
+          )
+        )
+        .returning({ id: importJobs.id })
+      return rows.length
+    },
+
+    async deleteStagedRowsOfOldJobs(cutoff, tx) {
+      const old = ex(tx)
+        .select({ id: importJobs.id })
+        .from(importJobs)
+        .where(and(inArray(importJobs.status, [...IMPORT_JOB_FINAL_STATUSES]), lt(importJobs.finishedAt, cutoff)))
+      const rows = await ex(tx).delete(importRows).where(inArray(importRows.jobId, old)).returning({ id: importRows.id })
+      return rows.length
+    },
   }
 }

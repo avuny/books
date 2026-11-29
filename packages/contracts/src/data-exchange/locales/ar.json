@@ -133,6 +133,54 @@
       "action": "الإجراء",
       "values": "القيم",
       "downloadRejected": "تنزيل الصفوف المرفوضة (CSV)"
+    },
+    "history": {
+      "title": "سجل الاستيراد",
+      "empty": "لا توجد عمليات استيراد بعد.",
+      "newImport": "استيراد جديد",
+      "entity": "البيانات",
+      "file": "الملف",
+      "status": "الحالة",
+      "created": "تاريخ الإنشاء",
+      "rows": "الصفوف",
+      "createdBy": "بواسطة",
+      "view": "التفاصيل",
+      "back": "العودة إلى السجل",
+      "prev": "السابق",
+      "next": "التالي",
+      "page": "صفحة {page} من {pages}",
+      "stalled": "توقفت هذه العملية",
+      "counts": {
+        "total": "الصفوف في الملف",
+        "valid": "صالحة",
+        "invalid": "مرفوضة",
+        "created": "تم إنشاؤها",
+        "updated": "تم تحديثها",
+        "unchanged": "دون تغيير",
+        "skipped": "تم تخطيها",
+        "failed": "فشلت",
+        "warnings": "تحذيرات"
+      },
+      "startedAt": "بدأت",
+      "finishedAt": "انتهت",
+      "expiresAt": "محفوظة حتى",
+      "downloadRejected": "تنزيل الصفوف المرفوضة",
+      "notFound": "لم يتم العثور على هذه العملية.",
+      "loading": "جارٍ التحميل",
+      "statuses": {
+        "UPLOADED": "تم الرفع",
+        "ANALYZED": "تم التحليل",
+        "MAPPED": "تمت المطابقة",
+        "VALIDATING": "قيد التحقق",
+        "READY": "جاهزة",
+        "PROCESSING": "قيد الاستيراد",
+        "PAUSED": "متوقفة مؤقتًا",
+        "COMPLETED": "مكتملة",
+        "COMPLETED_WITH_ERRORS": "مكتملة مع أخطاء",
+        "FAILED": "فشلت",
+        "CANCELLED": "ملغاة",
+        "EXPIRED": "منتهية"
+      }
     }
   }
 }

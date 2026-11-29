@@ -35,3 +35,33 @@ export function createExistingKeys(db: DB) {
     }
   }
 }
+
+/** Id of the existing record behind a natural key (same key format as `descriptor.keyOf`), or null. */
+export function createFindExistingId(db: DB) {
+  return async function findExistingId(entity: string, orgId: string, key: string): Promise<string | null> {
+    switch (entity) {
+      case "unit": {
+        const rows = await db.select().from(units).where(eq(units.orgId, orgId))
+        return rows.find((r) => `${low(r.symbol)}|${low(r.name)}` === key)?.id ?? null
+      }
+      case "payment_term": {
+        const rows = await db.select().from(paymentTerms).where(eq(paymentTerms.orgId, orgId))
+        return rows.find((r) => low(r.name) === key)?.id ?? null
+      }
+      case "accounting": {
+        const rows = await db.select().from(accounts).where(eq(accounts.orgId, orgId))
+        return rows.find((r) => low(r.code) === key)?.id ?? null
+      }
+      case "warehouse": {
+        const rows = await db.select().from(warehouses).where(eq(warehouses.orgId, orgId))
+        return rows.find((r) => low(r.code) === key)?.id ?? null
+      }
+      case "item_category": {
+        const rows = await db.select().from(itemCategories).where(eq(itemCategories.orgId, orgId))
+        return rows.find((r) => `${low(r.parentId)}|${low(r.name)}` === key)?.id ?? null
+      }
+      default:
+        return null
+    }
+  }
+}

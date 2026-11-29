@@ -5,6 +5,8 @@ import {
   cancelImport,
   createImportJob,
   getImportAnalysis,
+  getImportJob,
+  listImportJobs,
   getImportPreview,
   getImportRejected,
   saveImportMapping,
@@ -78,4 +80,14 @@ export async function fetchImportPreview(orgId: string, jobId: string) {
 
 export async function fetchRejectedReport(orgId: string, jobId: string) {
   return unwrap<ImportRejectedReport>(await getImportRejected(orgId, jobId))
+}
+
+export async function fetchImportJobList(orgId: string, params: { page: number; pageSize: number }) {
+  return unwrap<{ items: ImportJobDto[]; page: number; pageSize: number; total: number }>(
+    (await listImportJobs(orgId, params)) as never
+  )
+}
+
+export async function fetchImportJob(orgId: string, jobId: string) {
+  return unwrap<ImportJobDto>((await getImportJob(orgId, jobId)) as never)
 }

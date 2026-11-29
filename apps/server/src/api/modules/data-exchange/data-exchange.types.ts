@@ -77,6 +77,10 @@ export interface DataExchangeRepository {
   listRejectedRows(orgId: string, jobId: string, limit: number, tx?: Tx): Promise<ImportRow[]>
   /** Stores the outcome of executed rows and adds them to the job counters. */
   saveExecution(orgId: string, jobId: string, results: RowExecution[], tx?: Tx): Promise<void>
+  /** Retention: marks jobs that were not touched since `cutoff` and are not running as EXPIRED. Returns the count. */
+  expireAbandonedJobs(cutoff: Date, tx?: Tx): Promise<number>
+  /** Retention: deletes the staged rows of final jobs that finished before `cutoff`. Returns the count. */
+  deleteStagedRowsOfOldJobs(cutoff: Date, tx?: Tx): Promise<number>
 }
 
 export interface RowExecution {
