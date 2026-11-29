@@ -9,8 +9,9 @@ import type { WidgetContext } from "./dashboard.service.js"
 
 const asked: AttentionKey[][] = []
 const attention: DashboardAttention = {
-  counts: async (_o, keys) => {
+  counts: async (_o, keys, _t, caller) => {
     asked.push(keys)
+    expect(caller).toEqual({ userId: "u", currency: "EGP" })
     return keys.map((key, i) => ({ key, count: i === 0 ? 0 : i }))
   },
 }
@@ -45,7 +46,7 @@ describe("attention list (W11)", () => {
   it("queries only rows the caller may read", async () => {
     asked.length = 0
     await rows(ctx(["read:sales-invoice"], on))
-    expect(asked[0]).toEqual(["draft_sales_invoices"])
+    expect(asked[0]).toEqual(["draft_sales_invoices", "overdue_receivables"])
   })
   it("never queries accounting for a caller without read:accounting", async () => {
     asked.length = 0
@@ -54,16 +55,31 @@ describe("attention list (W11)", () => {
   })
   it("drops rows with a zero count", async () => {
     const r = await rows(ctx(["read:sales-invoice", "read:vendor-bill"], on))
-    expect(r.map((x) => x.key)).toEqual(["draft_vendor_bills"])
+    expect(r.map((x) => x.key)).not.toContain("draft_sales_invoices")
+    expect(r.map((x) => x.key)).toContain("draft_vendor_bills")
   })
   it("leaves out a row whose module is not enabled", async () => {
     asked.length = 0
     await rows(ctx(["read:sales-invoice", "read:accounting"], { sales: "enabled", accounting: "disabled" } as never))
-    expect(asked[0]).toEqual(["draft_sales_invoices"])
+    expect(asked[0]).toEqual(["draft_sales_invoices", "overdue_receivables"])
   })
   it("shows nothing without the module map", async () => {
     asked.length = 0
     expect(await rows(ctx(["read:sales-invoice"], undefined))).toEqual([])
     expect(asked).toEqual([])
+  })
+  it("below reorder needs read:item and read:stock-movement (composite)", async () => {
+    asked.length = 0
+    await rows(ctx(["read:item"], { inventory: "enabled" } as never))
+    expect(asked[0] ?? []).not.toContain("items_below_reorder")
+    asked.length = 0
+    await rows(ctx(["read:item", "read:stock-movement"], { inventory: "enabled" } as never))
+    expect(asked[0]).toEqual(["items_below_reorder"])
+  })
+  it("overdue rows need their own permission and module", async () => {
+    asked.length = 0
+    await rows(ctx(["read:sales-invoice"], on))
+    expect(asked[0]).toEqual(["draft_sales_invoices", "overdue_receivables"])
+    expect(asked[0]).not.toContain("overdue_payables")
   })
 })

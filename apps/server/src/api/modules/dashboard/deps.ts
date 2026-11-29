@@ -18,18 +18,20 @@ import { getAccountingService } from "../accounting/index.js"
 let instance: DashboardService | undefined
 
 export function getDashboardService(): DashboardService {
+  const stock = createDashboardStock(db)
+  const aging = createDashboardAging({
+    salesInvoice: getSalesInvoiceService(),
+    vendorBill: getVendorBillService(),
+  })
   instance ??= createDashboardService({
     repository: createDashboardRepository({ db, roles: getRoleRepository() }),
     checker: getPermissionChecker(),
     handlers: createDashboardHandlers({
       accounting: createDashboardAccounting(getAccountingService()),
       documents: createDashboardDocuments(db),
-      attention: createDashboardAttention(db),
-      stock: createDashboardStock(db),
-      aging: createDashboardAging({
-        salesInvoice: getSalesInvoiceService(),
-        vendorBill: getVendorBillService(),
-      }),
+      attention: createDashboardAttention(db, { aging, stock }),
+      stock,
+      aging,
     }),
   })
   return instance

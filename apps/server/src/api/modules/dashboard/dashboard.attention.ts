@@ -1,6 +1,7 @@
 import { and, eq, inArray, lt, sql } from "drizzle-orm"
 import {
   accountingPeriods,
+  purchaseOrderLines,
   purchaseOrders,
   purchaseReceipts,
   salesDeliveries,
@@ -11,28 +12,46 @@ import {
 import { PURCHASE_ORDER_OPEN_STATUSES } from "@avuny/contracts"
 import { ok } from "@avuny/utils"
 import type { PermissionKey, ProductModuleKey } from "@avuny/contracts"
+import type { DashboardAging } from "./dashboard.aging.js"
+import type { DashboardStock } from "./dashboard.stock.js"
 import type { WidgetHandler } from "./dashboard.service.js"
 
 /**
- * W11 rows. Phase 3c ships the rows that read one table each. Overdue receivables and payables,
- * receipts not yet billed and items below reorder follow once the aging and stock widgets are on dev
- * (they reuse those services, so building them earlier would copy that code).
+ * W11 rows. Receipts not yet billed is not built yet (it needs the billed quantity rule of the vendor
+ * bill repository, see docs/modules/dashboard/PROGRESS.md Open gaps).
  */
 export type AttentionKey =
   | "draft_sales_invoices"
   | "draft_vendor_bills"
   | "draft_purchase_receipts"
   | "draft_sales_deliveries"
-  | "open_purchase_orders"
+  | "purchase_orders_to_receive"
   | "open_accounting_periods"
+  | "overdue_receivables"
+  | "overdue_payables"
+  | "items_below_reorder"
 
 export interface AttentionRow {
   key: AttentionKey
+  /** Documents, parties or items, depending on the row. */
   count: number
+  /** Money rows only: minor units in the organization currency, other currencies are never added. */
+  amount?: string
+  currency?: string
+}
+
+export interface AttentionCaller {
+  userId: string
+  currency: string
 }
 
 export interface DashboardAttention {
-  counts(orgId: string, keys: AttentionKey[], today: string): Promise<AttentionRow[]>
+  counts(
+    orgId: string,
+    keys: AttentionKey[],
+    today: string,
+    caller: AttentionCaller
+  ): Promise<AttentionRow[]>
 }
 
 export const ATTENTION_RULES: Record<
@@ -43,15 +62,48 @@ export const ATTENTION_RULES: Record<
   draft_sales_deliveries: { permission: "read:sales-delivery", module: "sales" },
   draft_vendor_bills: { permission: "read:vendor-bill", module: "purchasing" },
   draft_purchase_receipts: { permission: "read:purchase-receipt", module: "purchasing" },
-  open_purchase_orders: { permission: "read:purchase-order", module: "purchasing" },
+  purchase_orders_to_receive: { permission: "read:purchase-order", module: "purchasing" },
   open_accounting_periods: { permission: "read:accounting", module: "accounting" },
+  overdue_receivables: { permission: "read:sales-invoice", module: "sales" },
+  overdue_payables: { permission: "read:vendor-bill", module: "purchasing" },
+  // Composite: also needs read:stock-movement, see EXTRA_PERMISSIONS.
+  items_below_reorder: { permission: "read:item", module: "inventory" },
 }
 
-export function createDashboardAttention(db: DB): DashboardAttention {
+/** Rows built from several sources need every one of these as well (composite rule, SPEC 4). */
+export const EXTRA_PERMISSIONS: Partial<Record<AttentionKey, PermissionKey[]>> = {
+  items_below_reorder: ["read:stock-movement"],
+}
+
+export function createDashboardAttention(
+  db: DB,
+  deps: { aging: DashboardAging; stock: DashboardStock }
+): DashboardAttention {
   const n = (r: { c: number }[]) => Number(r[0]?.c ?? 0)
+  const overdue = async (
+    report: Awaited<ReturnType<DashboardAging["receivables"]>>,
+    currency: string
+  ): Promise<{ count: number; amount?: string; currency?: string }> => {
+    if (!report) return { count: 0 }
+    let total = 0n
+    let parties = 0
+    for (const r of report.rows) {
+      if (r.currency !== currency) continue
+      const late = BigInt(r.total) - BigInt(r.buckets.CURRENT)
+      if (late > 0n) {
+        parties += 1
+        total += late
+      }
+    }
+    return { count: parties, amount: total.toString(), currency }
+  }
   const counters: Record<
     AttentionKey,
-    (orgId: string, today: string) => Promise<number>
+    (
+      orgId: string,
+      today: string,
+      caller: AttentionCaller
+    ) => Promise<number | { count: number; amount?: string; currency?: string }>
   > = {
     async draft_sales_invoices(orgId) {
       return n(
@@ -85,18 +137,36 @@ export function createDashboardAttention(db: DB): DashboardAttention {
           .where(and(eq(salesDeliveries.orgId, orgId), eq(salesDeliveries.status, "DRAFT")))
       )
     },
-    async open_purchase_orders(orgId) {
+    /** Orders in an open status with at least one line whose ordered quantity is not yet received or cancelled. */
+    async purchase_orders_to_receive(orgId) {
       return n(
         await db
-          .select({ c: sql<number>`count(*)::int` })
+          .select({ c: sql<number>`count(distinct ${purchaseOrders.id})::int` })
           .from(purchaseOrders)
+          .innerJoin(
+            purchaseOrderLines,
+            and(
+              eq(purchaseOrderLines.orgId, purchaseOrders.orgId),
+              eq(purchaseOrderLines.purchaseOrderId, purchaseOrders.id)
+            )
+          )
           .where(
             and(
               eq(purchaseOrders.orgId, orgId),
-              inArray(purchaseOrders.status, [...PURCHASE_ORDER_OPEN_STATUSES])
+              inArray(purchaseOrders.status, [...PURCHASE_ORDER_OPEN_STATUSES]),
+              sql`${purchaseOrderLines.orderedBaseQty} - ${purchaseOrderLines.cancelledBaseQty} - ${purchaseOrderLines.receivedBaseQty} > 0`
             )
           )
       )
+    },
+    async overdue_receivables(orgId, _today, caller) {
+      return overdue(await deps.aging.receivables(caller.userId, orgId), caller.currency)
+    },
+    async overdue_payables(orgId, _today, caller) {
+      return overdue(await deps.aging.payables(caller.userId, orgId), caller.currency)
+    },
+    async items_below_reorder(orgId) {
+      return (await deps.stock.snapshot(orgId)).belowReorder
     },
     async open_accounting_periods(orgId, today) {
       return n(
@@ -114,9 +184,12 @@ export function createDashboardAttention(db: DB): DashboardAttention {
     },
   }
   return {
-    async counts(orgId, keys, today) {
+    async counts(orgId, keys, today, caller) {
       return Promise.all(
-        keys.map(async (key) => ({ key, count: await counters[key](orgId, today) }))
+        keys.map(async (key): Promise<AttentionRow> => {
+          const r = await counters[key](orgId, today, caller)
+          return typeof r === "number" ? { key, count: r } : { key, ...r }
+        })
       )
     },
   }
@@ -132,11 +205,15 @@ export function createAttentionHandlers(attention: DashboardAttention) {
       const rule = ATTENTION_RULES[k]
       return (
         ctx.granted.includes(rule.permission) &&
+        (EXTRA_PERMISSIONS[k] ?? []).every((p) => ctx.granted.includes(p)) &&
         ctx.modules?.[rule.module] === "enabled"
       )
     })
     if (keys.length === 0) return ok({ data: { rows: [] } })
-    const rows = await attention.counts(ctx.orgId, keys, ctx.today)
+    const rows = await attention.counts(ctx.orgId, keys, ctx.today, {
+      userId: ctx.userId,
+      currency: ctx.currency,
+    })
     return ok({ data: { rows: rows.filter((r) => r.count > 0) } })
   }
   return { attention: attentionHandler } satisfies Record<string, WidgetHandler>
