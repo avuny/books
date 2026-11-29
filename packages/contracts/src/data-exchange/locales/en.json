@@ -185,5 +185,38 @@
         "EXPIRED": "Expired"
       }
     }
+  },
+  "export": {
+    "title": "Export data",
+    "history": "Export history",
+    "historyTitle": "Export history",
+    "newExport": "New export",
+    "entity": "What do you want to export?",
+    "choose": "Choose data",
+    "noEntities": "No data types are available for export.",
+    "format": "Format",
+    "delimiter": "Delimiter",
+    "bom": "Add a byte order mark (helps Excel read Arabic)",
+    "includeInactive": "Include inactive records",
+    "fields": "Fields",
+    "download": "Export and download",
+    "running": "Exporting",
+    "rows": "{count} rows exported",
+    "genericError": "The export failed. Try again.",
+    "xlsxLimit": "XLSX files hold up to {rows} rows. Use CSV for more.",
+    "empty": "No exports yet.",
+    "status": "Status",
+    "rowsLabel": "Rows",
+    "created": "Created",
+    "expires": "Expires",
+    "downloadFile": "Download",
+    "statuses": {
+      "QUEUED": "Queued",
+      "GENERATING": "Generating",
+      "READY": "Ready",
+      "FAILED": "Failed",
+      "CANCELLED": "Cancelled",
+      "EXPIRED": "Expired"
+    }
   }
 }

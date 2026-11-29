@@ -14,7 +14,7 @@ Tick a task only when its "done when" is true and evidence is in the Verificatio
 Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` not applicable (say why)
 
 ## Next action
-> **Phase 5** (#138): part 1 merged (#241); part 2 in PR (export jobs and download). Part 1 was: CSV/JSON serializers, sync export endpoint (up to 2,000 rows, 5 descriptor entities). Next: export job path with `export_files` chunks and download endpoint, XLSX output, then the export wizard and history pages. Phase 4 (#137) is merged (#209, #227, #232).
+> **Phase 6** (#139): references, templates and external ids per the IMPLEMENTATION-PLAN. Phase 5 (#138) is complete: parts 1 and 2 merged (#241, #243), part 3 (XLSX, export screens) is in its PR. Part 1 was: CSV/JSON serializers, sync export endpoint (up to 2,000 rows, 5 descriptor entities). Next: export job path with `export_files` chunks and download endpoint, XLSX output, then the export wizard and history pages. Phase 4 (#137) is merged (#209, #227, #232).
 
 ## Status board
 | Phase | Title | Gate | Status |
@@ -24,7 +24,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` 
 | 2 | Parse, upload, staging | file limits, fuzz | [~] PR open |
 | 3 | Mapping and transforms | AC10, AC13 | [ ] |
 | 4 | Validation, execution, simple entities | AC1-4, 17, 18, 23, 26-28 | [x] |
-| 5 | Generic export CSV and JSON | AC7, 8, 24 | [ ] |
+| 5 | Generic export CSV and JSON | AC7, 8, 24 | [x] |
 | 6 | References, templates, external ids | AC3, 5, 11 | [ ] |
 | 7 | Items, parties, opening data | AC6, 9, 12, 16 | [ ] |
 | 8 | Draft SO and PO | AC14, 15 | [ ] |
@@ -142,9 +142,12 @@ Deviations:
 | Sync export endpoint `POST /data-exchange/exports/sync` (up to 2,000 rows, keyset pages, `export:<entity>` permission, field check) | [x] | part 1; the file is returned inside the JSON response like the rejected rows report |
 | Org isolation of the reader (AC7) | [x] | int test on `createExportReader` |
 | Export job path with `export_files` chunks, checksum, download endpoint (AC24, AC29 at 5,000 rows) | [x] | part 2: create, advance, get, list, cancel, download routes; CSV and NDJSON; limits 100,000 rows, 50 MB, 2 active per org, 24 h expiry; unit test at 5,000 rows, int test for download |
-| XLSX output | [ ] | part 2 |
-| Export wizard, history, "export selected" on the unit list | [ ] | part 3 |
+| XLSX output | [x] | part 3: dependency-free single-sheet writer (`export-xlsx.ts`), frozen header, real number, boolean and date cells, formulas neutralized; checked by opening a sample in openpyxl; synchronous path only (up to 2,000 rows) |
+| Export screen and history | [x] | part 3: `/data/export` (entity, format, CSV options, fields, include inactive; falls back to a job when over 2,000 rows) and `/data/export/history` |
+| Entry point on a list screen | [x] | link on the units list preselects the unit entity; "export selected ids" and saved filters wait for the shared list block (phase 6 or later) |
 
 Phase 5 deviations:
 - `runRetention` (import) and `runExportRetention` exist as service functions; nothing calls them yet because there is no scheduler before phase 15. Downloads also expire lazily.
 - Job files in JSON format are NDJSON (`.ndjson`), as the spec says for jobs.
+- XLSX over 2,000 rows is not supported until phase 10 (the writer builds the file in memory); CSV and JSON use jobs.
+- Not done in phase 5: field level permissions beyond the entity key (no cost fields exist yet), record id and external id columns, selected-ids scope, saved filters, relation fields. They need descriptors with relations (phase 6 onward).
