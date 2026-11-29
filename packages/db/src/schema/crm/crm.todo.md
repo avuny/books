@@ -12,7 +12,11 @@ Task overview: `crm_leads` table + migration (SPEC §5). Branch
 
 ## In Progress
 
-- [ ] LP1-03 DB: `crm_leads` table + migration — started: 2026-11-29 19:05
+- (none — LP1 complete; pushed, see Verification)
+
+## Completed
+
+- [x] LP1-03 DB: `crm_leads` table + migration — completed: 2026-11-29 19:05
 
 ## Completed
 
@@ -86,6 +90,11 @@ Task overview: `crm_leads` table + migration (SPEC §5). Branch
   the DATABASE_URL above was a dummy for generate only (generate does not
   connect). The migration must be applied by CI / the deploy flow.
   Leftover: apply + verify on a real Postgres before merge (reviewer/CI).
+- Pushed: branch `bot-005/crm-lead-p1` via the GitHub git-data API
+  (PAT helper; direct `git push` has no credentials in this VM).
+  Remote commits: d5d5eece (LP1-01), 874ac378 (LP1-02), d26381db
+  (LP1-03), d2b5376a (todo note). Verified: `git diff HEAD
+  origin/bot-005/crm-lead-p1` is empty (identical trees).
 
 ## Next Steps
 

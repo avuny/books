@@ -16,7 +16,7 @@ push to dev/main, do NOT create the PR (coordinator does that).
 
 ## In Progress
 
-- [ ] LP1-03 DB: `crm_leads` table + migration — started: 2026-11-29 19:05
+- (none — LP1 complete; pushed, see Verification)
 
 ## Completed
 
@@ -150,6 +150,14 @@ push to dev/main, do NOT create the PR (coordinator does that).
   (+ org/owner FKs, 3 indexes, CHECKs). NOT applied locally: no local
   Postgres/Docker in this VM (`pg_isready`/`docker` not installed, no
   DATABASE_URL in env).
+- Pushed: branch `bot-005/crm-lead-p1` via the GitHub git-data API
+  (PAT helper `github_pat.py`; direct `git push` has no credentials in
+  this VM — `fatal: could not read Username`). Remote commits: d5d5eece
+  (LP1-01), 874ac378 (LP1-02), d26381db (LP1-03), d2b5376a (todo note).
+  Local SHAs differ (da9181b/203ac5a/c34e1d1/5260b83) because the remote
+  commits were created through the API; trees are identical (verified:
+  `git diff HEAD origin/bot-005/crm-lead-p1` empty). No PR created —
+  coordinator opens it.
 - `pnpm install` needed first: pnpm was absent in this VM; installed
   pnpm@11.25.0 (repo-pinned) via `npm install -g --prefix ~/.npm-global
   pnpm@11.25.0`, then `pnpm install` (2m06s, exit 0).
