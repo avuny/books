@@ -7,6 +7,7 @@ import { getDescriptor } from "./descriptors/index.js"
 import { createFindExistingId, createMatchIds } from "./existing-keys.js"
 import { db } from "../../db.js"
 import { itemService } from "../item/index.js"
+import { partyService } from "../party/index.js"
 import { pickMatch } from "./match-keys.js"
 import { createExternalIdRecorder } from "./external-ids.js"
 import { createReferenceIndexes } from "./reference-index.js"
@@ -22,6 +23,8 @@ const notFound: WriteOutcome = {
   message: "The record to update was not found (system records cannot be changed by import)",
 }
 
+const prepared = (entity: string, input: unknown) => (getDescriptor(entity)!.prepare!(input as Record<string, unknown>) as never)
+
 const duplicateExternalId: WriteOutcome = {
   ok: false,
   code: "IMPORT_DUPLICATE_EXTERNAL_ID",
@@ -31,6 +34,8 @@ const duplicateExternalId: WriteOutcome = {
 /** Fields an import may change on an existing record. Immutable fields (type, normal balance) are left out. */
 const UPDATABLE: Record<string, readonly string[]> = {
   unit: ["name", "symbol"],
+  customer: ["displayName", "legalName", "taxNumber", "website", "notes"],
+  vendor: ["displayName", "legalName", "taxNumber", "website", "notes"],
   item: ["name", "sku", "barcode", "description", "categoryId", "sellingPrice", "reorderPoint", "isReturnable", "isActive"],
   item_category: ["name", "description", "parentId"],
   payment_term: ["name", "method", "days"],
@@ -85,6 +90,8 @@ export function createEntityWriters(): Record<string, EntityWriter> {
     item_category: make("item_category", (a, o, i) => itemCategoryService.create(a, o, i), (a, o, id, i) => itemCategoryService.update(a, o, id, i)),
     payment_term: make("payment_term", (a, o, i) => paymentTermService.create(a, o, i), (a, o, id, i) => paymentTermService.update(a, o, id, i)),
     accounting: make("accounting", (a, o, i) => accountingService.createAccount(a, o, i), (a, o, id, i) => accountingService.updateAccount(a, o, id, i)),
+    customer: make("customer", (a, o, i) => partyService.create(a, o, prepared("customer", i)), (a, o, id, i) => partyService.update(a, o, id, "CUSTOMER", i)),
+    vendor: make("vendor", (a, o, i) => partyService.create(a, o, prepared("vendor", i)), (a, o, id, i) => partyService.update(a, o, id, "VENDOR", i)),
     item: make("item", (a, o, i) => itemService.create(a, o, i), (a, o, id, i) => itemService.update(a, o, id, i)),
     warehouse: make("warehouse", (a, o, i) => warehouseService.create(a, o, i), (a, o, id, i) => warehouseService.update(a, o, id, i)),
   }

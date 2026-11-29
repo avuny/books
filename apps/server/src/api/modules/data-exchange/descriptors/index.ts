@@ -2,6 +2,7 @@ import type { TargetField } from "@avuny/contracts"
 import { accountsDescriptor, categoriesDescriptor, paymentTermsDescriptor, warehousesDescriptor } from "./simple.js"
 import type { EntityDescriptor } from "./types.js"
 import { itemsDescriptor } from "./items.js"
+import { customersDescriptor, vendorsDescriptor } from "./parties.js"
 import { unitsDescriptor } from "./units.js"
 
 /** Keys match the permission registry module keys (import:<resource>). */
@@ -13,6 +14,8 @@ export const DESCRIPTORS: readonly EntityDescriptor[] = [
   accountsDescriptor,
   warehousesDescriptor,
   itemsDescriptor,
+  customersDescriptor,
+  vendorsDescriptor,
 ]
 
 const byKey = new Map(DESCRIPTORS.map((d) => [d.key, d]))
