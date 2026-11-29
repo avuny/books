@@ -11,7 +11,8 @@
       "users": "Users",
       "gateways": "Gateways",
       "jobs": "Jobs",
-      "subscriptions": "Subscriptions"
+      "subscriptions": "Subscriptions",
+      "templates": "Templates"
     },
     "signOut": "Sign out",
     "signingOut": "Signing out…",
@@ -597,5 +598,21 @@
       "canceled": "canceled",
       "expired": "expired"
     }
+  },
+  "templates": {
+    "title": "Notification templates",
+    "description": "Customer messages are data. Edit the text per language. Only the listed variables are allowed. The send log below shows each message once per period.",
+    "customized": "edited",
+    "starter": "starter text",
+    "variables": "Variables",
+    "subject": "Subject",
+    "body": "Body",
+    "preview": "Preview",
+    "save": "Save",
+    "sendTest": "Send test to me",
+    "saved": "Template saved",
+    "testSent": "Test sent to",
+    "logTitle": "Recent sends",
+    "logNone": "Nothing sent yet."
   }
 }

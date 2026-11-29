@@ -222,7 +222,7 @@ Spec: `PLATFORM-ADMIN-SPEC.md`. A1 needs Q15, Q16, Q18, Q23. Docs only so far.
 #### Phase A6: Jobs and reminders (dispatcher can start after A1)
 - [x] **A6-01** Tick dispatcher, `scheduled_jobs`, runs, locks, parameter validation (PAC9).
 - [ ] **A6-02** Built-in jobs from PLATFORM-ADMIN-SPEC 7.2 (those whose dependencies exist), each idempotent.
-- [ ] **A6-03** Templates with variables, preview, test send, locale choice, notification log (PAC10).
+- [x] **A6-03** Templates with variables, preview, test send, locale choice, notification log (PAC10).
 - [x] **A6-04** Jobs screens: list, enable, schedule, parameters, run now, history, failures on the dashboard.
 - **Gate A6**: a trial-ending reminder reaches a staging owner exactly once, in the right language.
 

@@ -28,6 +28,7 @@ import { PLATFORM_REGISTRY_ROUTE_ACCESS } from "./modules/platform-registry/plat
 import { PLATFORM_ORGANIZATION_ROUTE_ACCESS } from "./modules/platform-organization/platform-organization.permissions.js"
 import { PAYMENT_PROVIDER_ROUTE_ACCESS } from "./modules/payment-provider/payment-provider.permissions.js"
 import { PLATFORM_JOB_ROUTE_ACCESS } from "./modules/platform-job/platform-job.permissions.js"
+import { PLATFORM_NOTIFICATION_ROUTE_ACCESS } from "./modules/platform-notification/platform-notification.permissions.js"
 import { PLATFORM_SUBSCRIPTION_ROUTE_ACCESS } from "./modules/platform-subscription/platform-subscription.permissions.js"
 import { PLATFORM_USER_ROUTE_ACCESS } from "./modules/platform-user/platform-user.permissions.js"
 import { PLATFORM_SEED_CHANGE_ROUTE_ACCESS } from "./modules/platform-seed-change/platform-seed-change.permissions.js"
@@ -182,6 +183,7 @@ const ROUTE_ACCESS: Record<string, PlatformRouteAccess> = {
   ...PLATFORM_USER_ROUTE_ACCESS,
   ...PAYMENT_PROVIDER_ROUTE_ACCESS,
   ...PLATFORM_JOB_ROUTE_ACCESS,
+  ...PLATFORM_NOTIFICATION_ROUTE_ACCESS,
   ...PLATFORM_SUBSCRIPTION_ROUTE_ACCESS,
 }
 
@@ -286,6 +288,25 @@ const REQUESTS: Record<
     method: "POST",
     path: `/platform-subscriptions/${ROLE_ID}/change`,
     body: { planId: ROLE_ID, reason: "denied test" },
+  },
+  "GET /platform-templates": { method: "GET", path: "/platform-templates" },
+  "PUT /platform-templates/{templateKey}/{locale}": {
+    method: "PUT",
+    path: "/platform-templates/trial.ending_reminder/en",
+    body: { subject: "Denied", body: "Denied" },
+  },
+  "POST /platform-templates/{templateKey}/{locale}/preview": {
+    method: "POST",
+    path: "/platform-templates/trial.ending_reminder/en/preview",
+    body: { subject: "Denied", body: "Denied" },
+  },
+  "POST /platform-templates/{templateKey}/{locale}/test": {
+    method: "POST",
+    path: "/platform-templates/trial.ending_reminder/en/test",
+  },
+  "GET /platform-notification-log": {
+    method: "GET",
+    path: "/platform-notification-log",
   },
   "GET /platform-users": { method: "GET", path: "/platform-users" },
   "GET /platform-users/{userId}": {
