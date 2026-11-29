@@ -130,7 +130,7 @@ Dependencies: LG1. New-module mapping: Phase 2 Backend core → 3 RBAC → 4 API
 | ID | Task | Done when | Status |
 |---|---|---|---|
 | LP2-01 | Service: lead repository, mapper, errors/error-map, permissions, service (`create/get/list/update/delete`, status transitions) + unit tests | Service unit tests green for forbidden / not-found / happy path; LEAD-R2/R3/R4/R7 covered | [ ] |
-| LP2-02 | Lifecycle: `qualifyLead`, `disqualifyLead`, `convertLead` (via Party service), `reopenLead`; audit entries (LEAD-R10) | LEAD-AC1–LEAD-AC4 pass in integration tests | [ ] |
+| LP2-02 | Lifecycle: `qualifyLead`, `disqualifyLead`, `convertLead` (via Party service), `reopenLead`; audit entries (LEAD-R10) | LEAD-AC1–LEAD-AC4 pass in integration tests; LEAD-R8 verified — conversion uses Party service only, no customer table or sync is created | [ ] |
 | LP2-03 | RBAC: catalog entry, `SYSTEM_ROLES` update, `labels.resources.lead` + actions in both locales; API routes list/get/create/update/delete + qualify/disqualify/convert/reopen under `/organizations/{orgId}/crm/leads`, `requireModule("crm")` + permission gate, regenerate client (`pnpm codegen`, `pnpm api:generate`) | OpenAPI shows each `operationId`; typecheck green; web `@/api` exports `useLeadList`, `useCreateLead`, …; `canAccess` covered by a test for allow, deny, and no-statement | [ ] |
 | LP2-04 | Route integration tests: one `lead.routes.int.test.ts` driving the real app against the test DB (create → read → update → delete, qualify/disqualify/convert/reopen, 401, 403, tenant isolation, every DB-decided conflict, 422) | `pnpm --filter @avuny/books-server test:int` green; file covers every lead route and every `ErrorCode` the lead routes can return | [ ] |
 
