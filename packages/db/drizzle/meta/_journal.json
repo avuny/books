@@ -379,6 +379,13 @@
       "when": 1795986333584,
       "tag": "0053_invoice_plan",
       "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1795972070920,
+      "tag": "0054_crm_leads",
+      "breakpoints": true
     }
   ]
 }

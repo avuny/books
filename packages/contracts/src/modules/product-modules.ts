@@ -24,6 +24,7 @@ export const PRODUCT_MODULE_KEYS = [
   "sales",
   "accounting",
   "assembly",
+  "crm",
 ] as const
 
 export type ProductModuleKey = (typeof PRODUCT_MODULE_KEYS)[number]
@@ -175,6 +176,27 @@ export const PRODUCT_MODULES = {
   accounting: {
     label: { en: "Accounting", ar: "المحاسبة" },
     dependsOn: ["core"],
+    switchable: true,
+    defaultOn: false,
+    showLocked: true,
+  },
+  /**
+   * CRM (LP1, issue #236): standalone product module, dependsOn ["core"]
+   * (D-CRM-7 interim, PR #226 proposed, not merged). The Lead flow works
+   * with Sales disabled (LEAD-AC7); no Sales document is ever created by
+   * lead operations. In no system plan's module list yet — which plan
+   * entitles CRM is a commercial decision for the owner.
+   */
+  crm: {
+    label: { en: "CRM", ar: "إدارة العملاء" },
+    dependsOn: ["core"],
+    softDependsOn: [
+      {
+        module: "sales",
+        reason:
+          "Lead create/qualify/convert never creates a Sales document; the flow works with Sales disabled (LEAD-AC7).",
+      },
+    ],
     switchable: true,
     defaultOn: false,
     showLocked: true,
