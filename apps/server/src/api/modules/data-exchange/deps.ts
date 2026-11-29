@@ -1,6 +1,7 @@
 import { db } from "../../db.js"
 import { permissionChecker } from "../role/index.js"
 import { DESCRIPTORS, descriptorTargets } from "./descriptors/index.js"
+import { createExistingKeys } from "./existing-keys.js"
 import { createDataExchangeRepository } from "./data-exchange.repository.js"
 import { createDataExchangeService, type DataExchangeService } from "./data-exchange.service.js"
 import type { DataExchangeRepository } from "./data-exchange.types.js"
@@ -18,6 +19,7 @@ export function getDataExchangeService(): DataExchangeService {
     permissions: permissionChecker,
     entities: DESCRIPTORS.map((d) => ({ key: d.key, label: d.label })),
     targets: descriptorTargets,
+    existingKeys: createExistingKeys(db),
   }))
 }
 
