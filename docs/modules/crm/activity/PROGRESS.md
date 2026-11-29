@@ -3,6 +3,7 @@
 | | |
 |---|---|
 | Spec | [`SPEC.md`](./SPEC.md) v0.1 · 2026-11-29 · Status: Proposed (split draft) |
+| Issue | [#238](https://github.com/avuny/books/issues/238) — implementation tracker |
 | Plan | [`IMPLEMENTATION-PLAN.md`](./IMPLEMENTATION-PLAN.md) · 2026-11-29 · Status: Proposed |
 | Test plan | [`TEST-PLAN.md`](./TEST-PLAN.md) · reconciled to SPEC v0.1 (ACT-AC1..ACT-AC5, ACT-R1..ACT-R10) 2026-11-29 |
 | Canonical spec | [`../crm/SPEC.md`](../crm/SPEC.md) v0.1 · 2026-11-29 · Status: Proposed |
