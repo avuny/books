@@ -53,6 +53,7 @@ and return through `handleResult` with `moduleName: "lead"`.
 | LEAD-DISQUALIFY | `POST …/crm/leads/{leadId}/disqualify` | `disqualify` | `update:lead` |
 | LEAD-CONVERT | `POST …/crm/leads/{leadId}/convert` | `convert` | `convert:lead` |
 | LEAD-REOPEN | `POST …/crm/leads/{leadId}/reopen` | `update:lead` | `update:lead` |
+| LEAD-CONVERSION-RATE | `GET …/crm/leads/reports/conversion-rate` | `conversionReport` | `list:lead` |
 
 `operationId`s are verb-first camelCase (`leadList`, `createLead`,
 `getLead`, `qualifyLead`, …) so Orval generates `useLeadList`,
@@ -63,12 +64,15 @@ update route (after `requireAuth`, before the OpenAPI route) also peeks at
 a clone of the raw JSON body and answers 409 `CRM_INVALID_TRANSITION`
 when the patch carries a `status` key — without it a status-only PATCH
 died with 422 because the validator strips the unknown key before the
-handler runs.
+handler runs. The report route is registered
+before the `/{leadId}` routes so `/reports/conversion-rate` is never read
+as a lead id.
 
 ## C. Service and business logic
 
 Service methods: `create/get/list/listOptions/update/delete` +
-`qualify/disqualify/convert/reopen`. Every method checks its permission
+`qualify/disqualify/convert/reopen` + `conversionReport` (LP4-01,
+read-only report, `list:lead`, no module gate — a read). Every method checks its permission
 first (collection-level, `resourceId: orgId`; lead is not scopable),
 then — for writes only — the module gate
 (`getModuleStates`, `crm !== "enabled"` → `CRM_MODULE_DISABLED` 403).
