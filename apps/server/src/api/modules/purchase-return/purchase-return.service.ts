@@ -36,6 +36,14 @@ class PostingAbort extends Error {
   }
 }
 
+/**
+ * RELEASE SEQUENCING, NOT A BUSINESS RULE. Posting a return against billed goods leaves a debit in goods received not
+ * invoiced until the supplier credit note clears it. Until the supplier credit note document and journal are released
+ * this is held back, so no deployment can carry a pending credit that nothing can settle. The supplier credit note PR
+ * removes this guard: users must then be able to post a return against billed goods before the credit note exists.
+ */
+export const BILLED_RETURNS_HELD_UNTIL_CREDIT_NOTE = true
+
 export const formatPurchaseReturnNumber = (seq: number) =>
   `${PURCHASE_RETURN_NUMBER_PREFIX}${String(seq).padStart(PURCHASE_RETURN_NUMBER_PAD, "0")}`
 
@@ -254,6 +262,10 @@ export function createPurchaseReturnService(deps: PurchaseReturnServiceDeps) {
                 cmpQty(bucket, "0") > 0 && cmpQty(l.baseQuantity, total) <= 0 ? Err.PURCHASE_RETURN_LINE_PARTLY_BILLED : Err.PURCHASE_RETURN_EXCEEDS_RETURNABLE
               )
             }
+          }
+
+          if (BILLED_RETURNS_HELD_UNTIL_CREDIT_NOTE && current.lines.some((l) => l.against === "BILLED")) {
+            throw new PostingAbort(Err.PURCHASE_RETURN_BILLED_NOT_AVAILABLE)
           }
 
           // The movement line of the receipt that put each returned line's goods in (the FIFO layers hang on it).

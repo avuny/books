@@ -9,6 +9,7 @@ import { db } from "../../db.js"
 import { itemService } from "../item/index.js"
 import { partyService } from "../party/index.js"
 import { pickMatch } from "./match-keys.js"
+import { createDocumentWriters } from "./document-writers.js"
 import { createExternalIdRecorder } from "./external-ids.js"
 import { createReferenceIndexes } from "./reference-index.js"
 import type { EntityWriter, WriteOutcome } from "./data-exchange.types.js"
@@ -86,6 +87,7 @@ export function createEntityWriters(): Record<string, EntityWriter> {
       return result
     }
   return {
+    ...createDocumentWriters(db),
     unit: make("unit", (a, o, i) => unitService.createUnit(a, o, i), (a, o, id, i) => unitService.updateUnit(a, o, id, i)),
     item_category: make("item_category", (a, o, i) => itemCategoryService.create(a, o, i), (a, o, id, i) => itemCategoryService.update(a, o, id, i)),
     payment_term: make("payment_term", (a, o, i) => paymentTermService.create(a, o, i), (a, o, id, i) => paymentTermService.update(a, o, id, i)),

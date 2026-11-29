@@ -161,7 +161,11 @@
         "IMPORT_REF_MISSING": "Referenced record not found",
         "IMPORT_REF_AMBIGUOUS": "Reference matches more than one record",
         "IMPORT_REF_BY_NAME": "Reference matched by name",
-        "IMPORT_DUPLICATE_EXTERNAL_ID": "External id already used by another record"
+        "IMPORT_DUPLICATE_EXTERNAL_ID": "External id already used by another record",
+        "IMPORT_GROUP_INVALID": "The document was not created because some of its rows have errors",
+        "IMPORT_GROUP_HEADER_MISMATCH": "The document header differs between rows",
+        "IMPORT_TOTAL_MISMATCH": "The total in the file differs from the computed total",
+        "IMPORT_DUPLICATE_EXISTING": "Already exists or was imported before"
       }
     },
     "history": {

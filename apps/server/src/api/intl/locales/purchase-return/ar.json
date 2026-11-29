@@ -12,6 +12,7 @@
     "PURCHASE_RETURN_DUPLICATE_LINES": "بند الإيصال نفسه وحالة الفوترة نفسها مكرران",
     "PURCHASE_RETURN_QUANTITY_NOT_POSITIVE": "يجب أن تكون الكميات المرتجعة أكبر من صفر",
     "PURCHASE_RETURN_EXCEEDS_RETURNABLE": "الكمية المرتجعة أكبر من الكمية التي يمكن إرجاعها لهذا البند",
+    "PURCHASE_RETURN_BILLED_NOT_AVAILABLE": "إرجاع البضاعة المفوترة غير متاح بعد. يحتاج إلى مسار إشعار الدائن من المورد الذي لم يُطلق بعد",
     "PURCHASE_RETURN_LINE_PARTLY_BILLED": "هذه الكمية مفوترة جزئياً. أضف بندين، أحدهما للجزء المفوتر والآخر للجزء غير المفوتر",
     "PURCHASE_RETURN_DATE_BEFORE_RECEIPT": "لا يمكن أن يسبق تاريخ الإرجاع تاريخ الاستلام",
     "PURCHASE_RETURN_LOCATION_INVALID": "اختر موقعاً قابلاً للتخزين لسحب البضاعة منه",
