@@ -106,11 +106,13 @@ describe("SalesDeliveryService", () => {
       items: okItems,
       locations: okLocations,
       stockMovement: {
-        async post(_a: any, _o: any, input: any) {
-          movements.push(input)
+        async post(_a: any, _o: any, input: any, _tx: any, opts: any) {
+          movements.push({ ...input, opts })
+          if (!costAvailable) return { success: false, error: "COST_UNDETERMINED", msg: "no layers" } as any
           return {
             success: true,
             data: {
+              costedOutByLineId: Object.fromEntries(input.lines.map((l: any, i: number) => [`mvl-${i}`, String(Number(l.quantity) * 100)])),
               id: `mv-${movements.length}`,
               lines: input.lines.map((l: any, i: number) => ({
                 id: `mvl-${i}`, lineNo: i + 1, itemId: l.itemId, batchId: l.batchId ?? null, fromLocationId: l.fromLocationId, quantity: l.quantity,
@@ -124,9 +126,6 @@ describe("SalesDeliveryService", () => {
         },
       },
       costing: {
-        async consume(_o: any, input: any) {
-          return costAvailable ? { totalValue: Number(input.qty) * 100, slices: [] } : null
-        },
         async restore(_o: any, input: any) {
           restores.push(input)
         },
@@ -220,7 +219,7 @@ describe("SalesDeliveryService", () => {
     const d = await draft("4")
     const res = await service().post(actorId, orgId, d.id)
     expect(res).toMatchObject({ success: true, data: { status: "POSTED", totalCost: "400" } })
-    expect(movements[0]).toMatchObject({ type: "sale", sourceType: "sales_delivery" })
+    expect(movements[0]).toMatchObject({ type: "sale", sourceType: "sales_delivery", opts: { engineCosted: true } })
     expect(journals[0]).toMatchObject({ event: "sale_cost", costMinor: "400" })
     const line = orders.lines.find((l) => l.id === soLineId)!
     expect(line.deliveredBaseQty).toBe("4")

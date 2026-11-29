@@ -109,3 +109,11 @@ Owner decisions already given (2026-11-27, WhatsApp): block stock-in with no val
 - Behavior change: a confirmed loss adjustment used to post a journal of 0 and consume no FIFO layers. It now consumes layers (or WAC pool) and posts the real value. A loss on stock with no cost layers fails. Confirm rolls back if the journal fails. No migration.
 - The item guard ITEM_VALUATION_METHOD_NOT_READY stays: sales delivery and purchase return still do not use the engine.
 - AC12 integration test `inventory-adjustment.costing.int.test.ts` (real database): loss books the engine value for FIFO and WAC items; a forced journal failure rolls back the movement, the cost entries and the balance. Written without a local database, so CI is its first run.
+
+### Sales delivery on the engine (#99), 2026-11-28
+
+- Sales delivery posting now asks the stock movement to cost every line through the valuation engine (`engineCosted`), reads the value taken out per movement line, and journals `sale_cost` with their sum (R38). The delivery's own FIFO layer walk (`salesCostingAdapter.consume`) is removed. Reversal still restores layers from the recorded allocations (a no-op for WAC items, whose pool the movement reversal restores).
+- For FIFO items the engine takes the same layers in the same order as the removed code, so existing items cost the same. A line the layers cannot cover still fails with SALES_DELIVERY_COST_UNAVAILABLE (as before, now also when the engine reports a cost error). No migration.
+- #99 conditions from Bot-001's comment: sales delivery unit tests stay green; no failure on legacy stock beyond what failed before; no COGS change for existing items; prod sales smoke with new documents after release; Bot-001 reviews before merge.
+- The ITEM_VALUATION_METHOD_NOT_READY guard stays until purchase return also uses the engine.
+- Not covered: no integration test for sales delivery posting on a real database (needs the sales order setup). Unit tests only.
