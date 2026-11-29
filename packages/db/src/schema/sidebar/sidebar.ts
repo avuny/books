@@ -1,6 +1,8 @@
 import { relations } from "drizzle-orm";
 import {
   boolean,
+  integer,
+  unique,
   pgTable,
   text,
   timestamp,
@@ -89,3 +91,31 @@ export type NewSidebarHeading = typeof sidebarHeadings.$inferInsert;
 
 export type SidebarOption = typeof sidebarOptions.$inferSelect;
 export type NewSidebarOption = typeof sidebarOptions.$inferInsert;
+
+// Sidebar overrides (A3-02). Presentation only: label, icon, order, hidden. Written by the
+// platform admin app, read by the tenant sidebar service. `name` is a registry key; a row whose
+// key the registry no longer has is ignored at read time and listed as stale in the admin app.
+// The seed never touches this table.
+
+export const sidebarOverrides = pgTable(
+  "sidebar_overrides",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    kind: text("kind").$type<"heading" | "option">().notNull(),
+    name: text("name").notNull(),
+    labelEn: text("labelEn"),
+    labelAr: text("labelAr"),
+    icon: text("icon"),
+    sortOrder: integer("sortOrder"),
+    hidden: boolean("hidden"),
+    updatedBy: text("updatedBy"),
+    createdAt: timestamp("createdAt", { precision: 3 }).notNull().defaultNow(),
+    updatedAt: timestamp("updatedAt", { precision: 3 })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [unique("sidebar_overrides_kind_name_unique").on(t.kind, t.name)],
+);

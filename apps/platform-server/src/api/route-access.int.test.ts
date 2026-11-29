@@ -231,6 +231,27 @@ const REQUESTS: Record<
     body: { key: "denied_clone", name: "Denied clone" },
   },
   "GET /platform-registry": { method: "GET", path: "/platform-registry" },
+  "GET /platform-sidebar-overrides": {
+    method: "GET",
+    path: "/platform-sidebar-overrides",
+  },
+  "PUT /platform-sidebar-overrides": {
+    method: "PUT",
+    path: "/platform-sidebar-overrides",
+    body: {
+      kind: "option",
+      name: "denied",
+      labelEn: null,
+      labelAr: null,
+      icon: null,
+      sortOrder: null,
+      hidden: true,
+    },
+  },
+  "DELETE /platform-sidebar-overrides/{kind}/{name}": {
+    method: "DELETE",
+    path: "/platform-sidebar-overrides/option/denied",
+  },
   "GET /platform-catalog": { method: "GET", path: "/platform-catalog" },
   "GET /platform-plans": { method: "GET", path: "/platform-plans" },
   "GET /platform-plans/pricing-preview": {

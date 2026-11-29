@@ -197,6 +197,9 @@ Spec: `PLATFORM-ADMIN-SPEC.md`. A1 needs Q15, Q16, Q18, Q23. Docs only so far.
 #### Phase A3: Sidebar, permissions, catalog viewer and overrides (after S1)
 - [x] **A3-01** Read-only viewer for tenant modules, actions, sidebar tree and platform permissions, derived from the registry and seed.
 - [ ] **A3-02** Override storage and resolution order (override then registry) for labels, icons, order, hidden; tenant web reads them (PAC8, PA-R15).
+  - [x] storage (migration 0045), resolver, tenant sidebar applies it, platform API (list, set, remove, audited)
+  - [ ] editor UI in the admin app
+  - [ ] module name and description overrides, group reassignment
 - [ ] **A3-03** Change request flow for default grants: diff view and exported seed patch, nothing applied silently.
 - **Gate A3**: an override shows up in the tenant sidebar and is reversible; no permission was removed by any UI action.
 

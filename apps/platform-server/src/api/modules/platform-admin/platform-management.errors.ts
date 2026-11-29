@@ -1,6 +1,7 @@
 import {
   PlatformManagementErrorCode as Code,
   PlatformPlanErrorCode as PlanCode,
+  PlatformSidebarOverrideErrorCode,
 } from "@avuny/contracts/platform-admin"
 
 /** HTTP mapping for admin and role management errors (A1-05). */
@@ -80,5 +81,17 @@ export const platformPlanErrorsHttpMap = {
   [PlanCode.PLAN_INVALID]: {
     statusCode: 422,
     responseMessage: "The draft has problems",
+  },
+} as const
+
+/** HTTP mapping for sidebar override errors (A3-02). */
+export const platformSidebarOverrideErrorsHttpMap = {
+  [PlatformSidebarOverrideErrorCode.UNKNOWN_KEY]: {
+    statusCode: 422,
+    responseMessage: "That key is not in the registry",
+  },
+  [PlatformSidebarOverrideErrorCode.OVERRIDE_NOT_FOUND]: {
+    statusCode: 404,
+    responseMessage: "No override for that key",
   },
 } as const

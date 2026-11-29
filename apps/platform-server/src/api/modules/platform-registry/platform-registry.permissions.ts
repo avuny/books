@@ -6,4 +6,8 @@ export const PLATFORM_REGISTRY_ROUTE_ACCESS: Record<
   PlatformRouteAccess
 > = {
   "GET /platform-registry": "read:platform-permission-catalog",
+  "GET /platform-sidebar-overrides": "read:platform-permission-catalog",
+  "PUT /platform-sidebar-overrides": "update:platform-permission-catalog",
+  "DELETE /platform-sidebar-overrides/{kind}/{name}":
+    "update:platform-permission-catalog",
 } as const
