@@ -456,6 +456,21 @@
       "limits": "Resolved limits",
       "noLimits": "No snapshot yet.",
       "usageNote": "Usage against limits is not shown yet."
+    },
+    "actions": {
+      "title": "Back office actions",
+      "note": "Every action needs a reason and is written to the audit log.",
+      "reason": "Reason",
+      "assignPlan": "Assign plan",
+      "choosePlan": "Choose a plan",
+      "planAssigned": "Plan assigned.",
+      "extendTrial": "Extend trial (days)",
+      "trialExtended": "Trial extended.",
+      "setOverride": "Grant override",
+      "overrideSet": "Override saved.",
+      "removeOverride": "Remove override",
+      "chooseOverride": "Choose an override",
+      "overrideRemoved": "Override removed."
     }
   },
   "users": {
