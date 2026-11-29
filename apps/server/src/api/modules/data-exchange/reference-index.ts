@@ -1,5 +1,5 @@
 import { and, eq, inArray, isNull, or } from "drizzle-orm"
-import { accounts, externalIdentifiers, itemCategories, paymentTerms, units, warehouses, warehouseLocations, type DB } from "@avuny/db"
+import { accounts, externalIdentifiers, itemCategories, items, parties, partyRoles, paymentTerms, units, warehouses, warehouseLocations, type DB } from "@avuny/db"
 import { buildReferenceIndex, type ReferenceIndex } from "./reference-resolve.js"
 
 /**
@@ -38,6 +38,22 @@ export function createReferenceIndexes(db: DB) {
       case "warehouse_location": {
         const rows = await db.select().from(warehouseLocations).where(eq(warehouseLocations.orgId, orgId))
         records = rows.map((r) => ({ id: r.id, key: r.code, name: r.name }))
+        break
+      }
+      case "item": {
+        const rows = await db.select({ id: items.id, sku: items.sku, name: items.name }).from(items).where(eq(items.orgId, orgId))
+        records = rows.map((r) => ({ id: r.id, key: r.sku, name: r.name }))
+        break
+      }
+      case "customer":
+      case "vendor": {
+        const role = entity === "customer" ? "CUSTOMER" : "VENDOR"
+        const rows = await db
+          .select({ id: parties.id, name: parties.displayName })
+          .from(parties)
+          .innerJoin(partyRoles, and(eq(partyRoles.orgId, parties.orgId), eq(partyRoles.partyId, parties.id)))
+          .where(and(eq(parties.orgId, orgId), eq(partyRoles.role, role)))
+        records = rows.map((r) => ({ id: r.id, name: r.name }))
         break
       }
       default:

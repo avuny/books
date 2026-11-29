@@ -23,6 +23,8 @@ export interface EntityDescriptor {
   naturalKey: readonly string[]
   /** Keys that can identify an existing record, strongest first (`kind:value`). Defaults to the natural key. */
   matchKeys?(row: Record<string, unknown>): string[]
+  /** Turns a mapped row into the create input (for example flat email, phone and address columns into lists). */
+  prepare?(row: Record<string, unknown>): Record<string, unknown>
   /** Reference fields resolved before the create schema runs. */
   references?: readonly DescriptorReference[]
   /** Normalizes the natural key of a mapped row for comparison (for example lower case). */
