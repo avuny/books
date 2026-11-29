@@ -119,6 +119,21 @@
         "IMPORT_MAP_UPDATE_FIELD": "لا يمكن تحديث هذا الحقل",
         "IMPORT_MAP_VALUE_MAP_MISSING": "جدول القيم مفقود",
         "IMPORT_MAP_COLUMN_UNKNOWN": "العمود غير موجود في الملف"
+      },
+      "templates": {
+        "title": "التعيينات المحفوظة",
+        "none": "لا يوجد تعيين محفوظ يناسب هذه الأعمدة.",
+        "matches": "تعيينات محفوظة لهذه الأعمدة",
+        "apply": "تطبيق",
+        "applied": "تم تطبيق {name}. راجع الأعمدة أدناه.",
+        "saveTitle": "حفظ هذا التعيين",
+        "name": "الاسم",
+        "visibility": "من يمكنه استخدامه",
+        "private": "أنا فقط",
+        "org": "كل من في المؤسسة",
+        "save": "حفظ كقالب",
+        "saved": "تم حفظ القالب.",
+        "nameTaken": "يوجد قالب بهذا الاسم."
       }
     },
     "run": {
@@ -139,7 +154,13 @@
       "retry": "حاول مرة أخرى",
       "action": "الإجراء",
       "values": "القيم",
-      "downloadRejected": "تنزيل الصفوف المرفوضة (CSV)"
+      "downloadRejected": "تنزيل الصفوف المرفوضة (CSV)",
+      "issueCodes": {
+        "IMPORT_REF_MISSING": "السجل المشار إليه غير موجود",
+        "IMPORT_REF_AMBIGUOUS": "المرجع يطابق أكثر من سجل",
+        "IMPORT_REF_BY_NAME": "تمت مطابقة المرجع بالاسم",
+        "IMPORT_DUPLICATE_EXTERNAL_ID": "المعرّف الخارجي مستخدم في سجل آخر"
+      }
     },
     "history": {
       "title": "سجل الاستيراد",

@@ -17,6 +17,7 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 /** Validate, review, confirm, run and summarize. State lives in the job, so a reload can resume. */
 export function RunStep({ orgId, jobId }: { orgId: string; jobId: string }) {
   const { t } = useTranslation("data-exchange")
+  const issueLabel = (code: string) => String(t(`import.run.issueCodes.${code}` as never, { defaultValue: code } as never))
   const [phase, setPhase] = useState<Phase>("validating")
   const [job, setJob] = useState<ImportJobDto | null>(null)
   const [checked, setChecked] = useState(0)
@@ -129,7 +130,7 @@ export function RunStep({ orgId, jobId }: { orgId: string; jobId: string }) {
             <ul className="list-disc ps-5 text-sm">
               {Object.entries(preview.issueCounts).map(([code, n]) => (
                 <li key={code}>
-                  {code}: {n}
+                  {issueLabel(code)}: {n}
                 </li>
               ))}
             </ul>
