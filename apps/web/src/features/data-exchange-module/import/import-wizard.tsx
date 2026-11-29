@@ -46,12 +46,12 @@ const isText = (f: File) => /\.(csv|tsv|txt)$/i.test(f.name)
 
 type FileState = { file: File; bytes: ArrayBuffer; sheets: string[] }
 
-export function ImportWizard({ orgId }: { orgId: string }) {
+export function ImportWizard({ orgId, initialEntity }: { orgId: string; initialEntity?: string }) {
   const { t } = useTranslation("data-exchange")
   const { entities, isLoading } = useImportEntities(orgId)
 
   const [step, setStep] = useState<Step>("upload")
-  const [entity, setEntity] = useState("")
+  const [entity, setEntity] = useState(initialEntity ?? "")
   const [source, setSource] = useState<FileState | null>(null)
   const [settings, setSettings] = useState<ParseSettings | null>(null)
   const [parsed, setParsed] = useState<ParsedFile | null>(null)
