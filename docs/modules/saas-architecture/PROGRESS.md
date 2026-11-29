@@ -152,7 +152,7 @@ Every task: "done when" is checkable. Every phase ends with a gate. Run `pnpm ty
 
 ### Phase S5: Subscriptions and lifecycle
 - [x] **S5-01** Subscription state machine, access states (SPEC 3.2), grace and restricted behavior. Done when: AC7 passes with a fake provider.
-- [ ] **S5-02** Trials and trial eligibility (R21, Q11), downgrade preview and period-end downgrade (R17).
+- [~] **S5-02** Trials and trial eligibility (R21, Q11), downgrade preview and period-end downgrade (R17).
 - [ ] **S5-03** Admin back office: assign plan, grant override with reason and expiry (Q8), audit.
 - [ ] **S5-04** Scheduled jobs on Workers cron triggers: trial ending, grace expiry, entitlement drift check.
 - **Gate S5**: plans can be assigned by hand and the full lifecycle runs with a fake provider. Requires S0-04.
