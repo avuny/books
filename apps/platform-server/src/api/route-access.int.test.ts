@@ -25,6 +25,7 @@ import {
 } from "./modules/platform-auth/platform-auth.permissions.js"
 import { PLATFORM_ADMIN_ROUTE_ACCESS } from "./modules/platform-admin/platform-admin.permissions.js"
 import { PLATFORM_REGISTRY_ROUTE_ACCESS } from "./modules/platform-registry/platform-registry.permissions.js"
+import { PLATFORM_SEED_CHANGE_ROUTE_ACCESS } from "./modules/platform-seed-change/platform-seed-change.permissions.js"
 import { PLATFORM_PLAN_ROUTE_ACCESS } from "./modules/platform-plan/platform-plan.permissions.js"
 import { PLATFORM_ROLE_ROUTE_ACCESS } from "./modules/platform-role/platform-role.permissions.js"
 
@@ -171,6 +172,7 @@ const ROUTE_ACCESS: Record<string, PlatformRouteAccess> = {
   ...PLATFORM_ROLE_ROUTE_ACCESS,
   ...PLATFORM_PLAN_ROUTE_ACCESS,
   ...PLATFORM_REGISTRY_ROUTE_ACCESS,
+  ...PLATFORM_SEED_CHANGE_ROUTE_ACCESS,
 }
 
 const ADMIN_ID = "11111111-1111-4111-8111-111111111111"
@@ -231,6 +233,40 @@ const REQUESTS: Record<
     body: { key: "denied_clone", name: "Denied clone" },
   },
   "GET /platform-registry": { method: "GET", path: "/platform-registry" },
+  "GET /platform-role-defaults": {
+    method: "GET",
+    path: "/platform-role-defaults",
+  },
+  "GET /platform-seed-changes": {
+    method: "GET",
+    path: "/platform-seed-changes",
+  },
+  "POST /platform-seed-changes": {
+    method: "POST",
+    path: "/platform-seed-changes",
+    body: {
+      roleName: "Viewer",
+      title: "denied",
+      reason: "denied",
+      ops: [
+        {
+          op: "add",
+          effect: "allow",
+          resource: "role",
+          action: "update",
+          resourceId: "*",
+        },
+      ],
+    },
+  },
+  "POST /platform-seed-changes/{id}/export": {
+    method: "POST",
+    path: `/platform-seed-changes/${ROLE_ID}/export`,
+  },
+  "POST /platform-seed-changes/{id}/close": {
+    method: "POST",
+    path: `/platform-seed-changes/${ROLE_ID}/close`,
+  },
   "GET /platform-sidebar-overrides": {
     method: "GET",
     path: "/platform-sidebar-overrides",

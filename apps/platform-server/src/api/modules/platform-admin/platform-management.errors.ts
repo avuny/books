@@ -1,6 +1,7 @@
 import {
   PlatformManagementErrorCode as Code,
   PlatformPlanErrorCode as PlanCode,
+  PlatformSeedChangeErrorCode,
   PlatformSidebarOverrideErrorCode,
 } from "@avuny/contracts/platform-admin"
 
@@ -93,5 +94,25 @@ export const platformSidebarOverrideErrorsHttpMap = {
   [PlatformSidebarOverrideErrorCode.OVERRIDE_NOT_FOUND]: {
     statusCode: 404,
     responseMessage: "No override for that key",
+  },
+} as const
+
+/** HTTP mapping for seed change request errors (A3-03). */
+export const platformSeedChangeErrorsHttpMap = {
+  [PlatformSeedChangeErrorCode.ROLE_NOT_FOUND]: {
+    statusCode: 404,
+    responseMessage: "That built-in role does not exist in code",
+  },
+  [PlatformSeedChangeErrorCode.CHANGE_INVALID]: {
+    statusCode: 422,
+    responseMessage: "The change does not fit the registry or the role",
+  },
+  [PlatformSeedChangeErrorCode.REQUEST_NOT_FOUND]: {
+    statusCode: 404,
+    responseMessage: "Change request not found",
+  },
+  [PlatformSeedChangeErrorCode.REQUEST_CLOSED]: {
+    statusCode: 409,
+    responseMessage: "This change request is closed",
   },
 } as const
