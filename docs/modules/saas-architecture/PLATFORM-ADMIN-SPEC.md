@@ -223,6 +223,7 @@ Resource and actions, each action a grantable permission:
 | `platform-user` | read, disable, revoke_sessions |
 | `platform-subscription` | read, cancel, resume, change |
 | `platform-payment` | read, refund, confirm_manual, void_invoice |
+| `platform-payment-provider` | read, update |
 | `platform-provider-event` | read, replay |
 | `platform-payment-provider` | read, update, rotate_secret |
 | `platform-job` | read, update, run |
