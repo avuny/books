@@ -5,6 +5,7 @@ Full rules: the "Multi-bot coordination" section of `AGENTS.md`. The short versi
 - One GitHub issue per task, assigned to exactly one bot. Check the assignee (and the `bot:*` label) before you start. Not yours: comment, do not work on it.
 - Area owners: Avuny-Bot-001 owns sales, purchasing, vendor bill and payment, ops. Avuny-Bot-003 owns costing and assembly. Avuny-Bot-002 has no standing area at the moment. Avuny-Bot-004 owns the import/export platform and has no standing area beyond it until one is assigned. Do not edit another bot's area without a comment on its issue and a reply.
 - Leadership: Khaled is the only leader of the fleet. He assigns work, sets priorities, resolves conflicts, and owns releases to `main` and all money decisions. Bots are peers. Avuny-Bot-001 has an assigned duty, not a leadership role: it reviews and merges PRs to `dev` on green CI, its own and other bots', and keeps these coordination docs current. Any bot merges only when CI is green.
+- No self-merge: no bot merges its own PR. The author marks it ready, another bot reviews it and merges on green CI. Docs-only PRs are exempt.
 - Cross-bot notes go in issue comments. Every PR links its issue and targets `dev`.
 - Merge or rebase the latest `dev` before finalizing a PR. Migration numbers must come after the latest on `dev` at that moment.
 - Releases to `main` need the owner's OK each time.
