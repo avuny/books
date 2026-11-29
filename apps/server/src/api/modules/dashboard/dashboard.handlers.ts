@@ -3,6 +3,7 @@ import {
   createDocumentHandlers,
   type DashboardDocuments,
 } from "./dashboard.documents.js"
+import { createStockHandlers, type DashboardStock } from "./dashboard.stock.js"
 import type { WidgetHandler } from "./dashboard.service.js"
 
 /**
@@ -12,9 +13,11 @@ import type { WidgetHandler } from "./dashboard.service.js"
 export function createDashboardHandlers(deps: {
   accounting: DashboardAccounting
   documents: DashboardDocuments
+  stock: DashboardStock
 }): Partial<Record<string, WidgetHandler>> {
   return {
     ...createMoneyHandlers(deps.accounting),
     ...createDocumentHandlers(deps.documents),
+    ...createStockHandlers(deps.stock),
   }
 }
