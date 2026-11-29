@@ -6,6 +6,7 @@ Status: proposed. Spec and plan only, nothing implemented. Written by Bot-001 fo
 The accounting backend is built and tested (`apps/server/src/api/modules/accounting/`, 22 routes). It has no web page. The sidebar entry exists but is hidden on purpose until a page ships (`OPTIONS_WITHOUT_WEB_PAGE` in `sidebar.service.ts`, audit B5), and `docs/features/REGISTRY.md` says "server only, no web page". This spec describes the web screens that put the chart of accounts, journals, periods, opening balances and the four reports in front of an accountant, in this repo's own structure, and the backend additions the screens need to meet professional accounting practice.
 
 ## Read in this order
+0. [HANDOFF.md](./HANDOFF.md): short brief and launch prompt for the implementing agent.
 1. [SPEC.md](./SPEC.md): verified backend facts, gaps, screens, controls, permissions.
 2. [IMPLEMENTATION-PLAN.md](./IMPLEMENTATION-PLAN.md): phases, each with its backend tasks, files and acceptance.
 3. [TEST-PLAN.md](./TEST-PLAN.md) and [PROGRESS.md](./PROGRESS.md).

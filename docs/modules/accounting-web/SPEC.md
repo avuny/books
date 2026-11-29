@@ -37,10 +37,10 @@ Items marked [DECISION] need the owner. Section 2 separates what was verified in
 | G8 | General ledger is one account per call | Auditors ask for the whole ledger of a period | B8 |
 | G9 | Posting permission is part of `create:accounting`: the person who drafts can post | No separation of duties for organizations that need it | D2 [DECISION] |
 | G10 | Money formatting code exists twice (`sales-order-module/lib/format-money.ts`, `purchase-order-module/lib/format-money.ts`) | The accounting screens and the dashboard need the same one | W0 |
-| G11 | Sales returns book revenue back but the `sale_return_inventory` template (stock and cost of goods back) has no caller. `supplier_return`, `purchase_invoice`, `landed_cost` and the advance events also have none | Reports will show returns without the cost side until those modules post them. Not an accounting web task; show it as a known limit in the UI help and track it with the owning bots | note |
+| G11 | The only accounting caller on the sales return side is the sales credit note: `sales-credit-note.service.ts` (line 157) posts `sale_return_revenue` with settlement `receivable` (revenue and tax reversed against receivables). No sales return document that moves stock back exists, and the template `sale_return_inventory` (stock and cost of goods back) has no caller. `supplier_return`, `purchase_invoice`, `landed_cost`, `customer_advance` and `supplier_advance` templates also have no caller. Cost of goods sold for a credit note is therefore never reversed | Reports will show credit notes without any cost side until a return module posts it. Not an accounting web task: show it as a known limit in help text and track it with the owners of returns (#206 purchase return is Bot-003's) | note |
 | G12 | `accounting/SPEC.md` section 10 still says no module calls `postBusinessEvent` | Stale: eight callers exist | B9 (docs) |
 
-Not verified: whether a manual journal may post to a mapped control account such as Accounts Receivable or Accounts Payable (the account rules in `accounting.rules.ts` do not say). Professional systems usually block it or warn. See D3.
+Verified for control accounts: a manual journal line is checked only for account exists in the organization, active, and allows posting (`checkPostable`, called from the line validation in `accounting.service.ts`). Nothing stops or warns on a manual line to a mapped account such as Accounts Receivable, Accounts Payable or Inventory, and the AR and AP sub-ledger reports would then disagree with the ledger (the reconciliation reports exist for that). Professional systems block or warn. See D3.
 
 ## 3. Information architecture
 Web routes (TanStack file routes under `apps/web/src/routes/organization/$orgId/accounting/`):
@@ -138,11 +138,17 @@ Verified overlap and the rule for each:
 | Permission rule | omit, never zero | deny state | Same: show a denied state, never a zero |
 Nothing in the dashboard server code is touched by accounting work, except that if B5 or B6 change a report response shape, the dashboard P2 widgets (issue #217) read those services, so keep changes additive (new optional fields and params, no renamed or removed fields).
 
-## 9. Decisions for the owner
-- D1 One `read:accounting` for everything (default), or split reports from journals.
-- D2 Separate "post" from "create": add `post:accounting` so a drafter cannot post (default: keep as today, `create` covers both). A catalog change touches the system roles seed and both permission label locales.
-- D3 Block or warn on manual journals to control accounts (AR, AP, inventory).
-- D4 Reopening a closed period: never (default), or allowed with `update:accounting` and an audit row, or only the latest closed period.
-- D5 Year end close: keep earnings computed (default, G7) or add a year end closing entry later.
-- D6 Require a period to exist before any posting (stricter) or keep the current rule (default).
-- D7 Digits in Arabic: same decision as the dashboard (Latin by default).
+## 9. Owner decisions (gates)
+Each item changes who may post or how the books close. None is decided. The local agent must not build the changed behavior until the owner answers; it may build everything marked "safe meanwhile".
+
+| ID | Question | Behavior today (verified) | Recommendation | Safe meanwhile | Blocked until answered |
+|---|---|---|---|---|---|
+| D1 | One `read:accounting` for all screens, or split reports from journals? | One permission opens everything | Keep one (simplest, matches dashboard rule) | all phases | a split changes the permission catalog and roles |
+| D2 | Separate posting authority (maker-checker): add `post:accounting`? | `create:accounting` drafts and posts; `update:accounting` reverses | Keep today's rule for now; add the split when the organization has two accountants | W0 to W4 using today's keys | adding any permission key, changing role seeds, hiding Post from drafters |
+| D3 | Manual journals to control accounts (AR, AP, inventory, GRNI) | Allowed, no warning | Warn in the editor (client side hint from the mapping list), block later only if the owner says so | editor with a non blocking hint | a server rule that rejects such lines |
+| D4 | Reopen a closed period? | Not possible; close is final | Never reopen; corrections go in the next open period by a dated reversal | W3 without a reopen route | `POST /periods/{id}/reopen` (B3 part 2) |
+| D5 | Year end closing entry | None; earnings computed since the start of time | Keep computed for the first year; write a proposal before code | all phases | B7 |
+| D6 | Require an accounting period before any posting | Posting works with no period | Keep today's rule; show a warning on the home page when today is not covered | all phases | any change that makes post or automated posting fail without a period (it would break sales and purchasing postings) |
+| D7 | Arabic digits | Latin by default (dashboard D5) | Latin | all phases | none |
+
+Phases that can proceed without any answer: W0, W1, W2 (with D3 as a hint only), W3 (opening balance guard B2 and the close check B3 part 1, which only reads), W4. Only W5's B7 and the D2, D4 and D6 changes wait.

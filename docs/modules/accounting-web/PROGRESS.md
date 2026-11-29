@@ -23,11 +23,12 @@ Legend: `[ ]` todo, `[~]` in progress, `[x]` done, `[!]` blocked
 | W5 | Hardening | B7 (if D5), B9 | [ ] |
 
 ## Decision log
+Gate rule: D2, D3 (server block), D4, D5 and D6 change posting authority or close behavior. They stay open until the owner answers; do not build them on a default.
 | ID | Decision (default) | Status |
 |---|---|---|
 | D1 | One `read:accounting` for all | default |
 | D2 | `create:accounting` still covers posting | default |
-| D3 | Manual journals to control accounts: warn only | default, needs a check of today's rule |
+| D3 | Manual journals to control accounts: client side hint only | default (today allowed, verified) |
 | D4 | No reopen of a closed period | default |
 | D5 | Earnings stay computed, no year end entry | default |
 | D6 | Posting does not require a period | default |

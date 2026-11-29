@@ -23,7 +23,7 @@ After any backend change run `pnpm api:generate` for the web client (`apps/web`,
 
 ## Phase W3: periods and opening balances
 - Backend B2: one time guard for opening balances. Preferred: `GET /opening-balances` status returning the posted entry id, date and actor, and reject a second post with a new error `ACCOUNTING_OPENING_BALANCE_ALREADY_POSTED` (409), enforced in the service under the organization lock (the entry already carries source type `opening_balances`). Tests: second post fails, two organizations independent, concurrent posts yield one.
-- Backend B3: `GET /periods/{periodId}/close-check` returning the count and first ids of DRAFT entries in the range and whether any date in the range is not covered by a period; the close route stays as is unless the owner decides D4/D6. If D4 allows reopen: `POST /periods/{periodId}/reopen` (`update:accounting`, audited, only the latest closed period, blocked when a later period is closed). Tests for each rule.
+- Backend B3 part 1 (read only, safe now): `GET /periods/{periodId}/close-check` returning the count and first ids of DRAFT entries in the range and whether any date in the range is not covered by a period; the close route stays as is. B3 part 2, only after the owner answers D4:  `POST /periods/{periodId}/reopen` (`update:accounting`, audited, only the latest closed period, blocked when a later period is closed). Tests for each rule.
 - Scope: SPEC 4.4 and 4.5.
 - Tests: e2e: create two periods, overlap error, close with a draft inside shows the warning, wizard posts once and then shows the done state.
 
