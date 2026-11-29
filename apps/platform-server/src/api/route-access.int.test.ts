@@ -230,6 +230,10 @@ const REQUESTS: Record<
   },
   "GET /platform-catalog": { method: "GET", path: "/platform-catalog" },
   "GET /platform-plans": { method: "GET", path: "/platform-plans" },
+  "GET /platform-plans/pricing-preview": {
+    method: "GET",
+    path: "/platform-plans/pricing-preview",
+  },
   "GET /platform-plans/{planId}": {
     method: "GET",
     path: `/platform-plans/${ROLE_ID}`,

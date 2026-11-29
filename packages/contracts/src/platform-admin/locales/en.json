@@ -330,6 +330,22 @@
       "status_published": "Published",
       "status_draft": "Draft",
       "status_superseded": "Superseded"
+    },
+    "pricing": {
+      "title": "Pricing preview",
+      "link": "Pricing preview",
+      "description": "The public pricing table as customers would see it: published versions of public plans.",
+      "feature": "Feature",
+      "empty": "No public plan is published yet.",
+      "unlimited": "Unlimited",
+      "included": "Included",
+      "notIncluded": "Not included",
+      "notSet": "Not set",
+      "price": "Price",
+      "noPrice": "No price set",
+      "trialDays": "{{count}}-day trial",
+      "perInterval": "{{amount}} / {{interval}}",
+      "version": "v{{version}}"
     }
   }
 }

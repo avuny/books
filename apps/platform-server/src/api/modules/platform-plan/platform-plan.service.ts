@@ -1,9 +1,10 @@
-import { asc, desc, eq } from "@avuny/db"
+import { and, asc, desc, eq } from "@avuny/db"
 import {
   catalogFeatures,
   catalogLimits,
   catalogModules,
   planEntitlements,
+  planPrices,
   planVersions,
   plans,
   type DB,
@@ -15,6 +16,7 @@ import {
   PlatformPlanErrorCode as Code,
   type PlatformCatalog,
   type PlatformPlanDetail,
+  type PlatformPricingPreview,
   type PlatformPlanListItem,
   type PlatformUpdateDraftInput,
 } from "@avuny/contracts/platform-admin"
@@ -96,6 +98,90 @@ export async function listCatalog(db: DB): Promise<PlatformCatalog> {
       isActive: r.isActive,
     })),
   }
+}
+
+/** Published versions of public plans with the catalog rows shown on the pricing page. */
+export async function pricingPreview(db: DB): Promise<PlatformPricingPreview> {
+  const catalog = await listCatalogRows(db)
+  const rows = await db
+    .select({ plan: plans, version: planVersions })
+    .from(plans)
+    .innerJoin(planVersions, eq(planVersions.planId, plans.id))
+    .where(and(eq(plans.isPublic, true), eq(planVersions.status, "published")))
+    .orderBy(asc(plans.sort), asc(plans.tier))
+  const out: PlatformPricingPreview["plans"] = []
+  for (const { plan, version } of rows) {
+    const [entries, prices] = await Promise.all([
+      db
+        .select()
+        .from(planEntitlements)
+        .where(eq(planEntitlements.planVersionId, version.id)),
+      db
+        .select()
+        .from(planPrices)
+        .where(
+          and(
+            eq(planPrices.planVersionId, version.id),
+            eq(planPrices.isActive, true)
+          )
+        ),
+    ])
+    out.push({
+      id: plan.id,
+      code: plan.code,
+      name: plan.name,
+      tier: plan.tier,
+      trialDays: plan.trialDays,
+      isPurchasable: plan.isPurchasable,
+      version: version.version,
+      prices: prices.map((p) => ({
+        currency: p.currency,
+        interval: p.interval,
+        amountMinor: p.amountMinor,
+      })),
+      entries: entries.map((e) => ({ key: e.key, value: e.value })),
+    })
+  }
+  return { rows: catalog, plans: out }
+}
+
+async function listCatalogRows(
+  db: DB
+): Promise<PlatformPricingPreview["rows"]> {
+  const [m, f, l] = await Promise.all([
+    db.select().from(catalogModules).orderBy(asc(catalogModules.sort)),
+    db.select().from(catalogFeatures).orderBy(asc(catalogFeatures.sort)),
+    db.select().from(catalogLimits).orderBy(asc(catalogLimits.sort)),
+  ])
+  return [
+    ...m
+      .filter((r) => r.isActive && r.showOnPricing)
+      .map((r) => ({
+        key: r.key,
+        label: r.label,
+        group: "module" as const,
+        valueType: "boolean",
+        unit: null,
+      })),
+    ...f
+      .filter((r) => r.isActive && r.showOnPricing)
+      .map((r) => ({
+        key: r.key,
+        label: r.label,
+        group: "feature" as const,
+        valueType: r.valueType,
+        unit: null,
+      })),
+    ...l
+      .filter((r) => r.isActive && r.showOnPricing)
+      .map((r) => ({
+        key: r.key,
+        label: r.label,
+        group: "limit" as const,
+        valueType: "number",
+        unit: r.unit,
+      })),
+  ]
 }
 
 export async function listPlans(db: DB): Promise<PlatformPlanListItem[]> {

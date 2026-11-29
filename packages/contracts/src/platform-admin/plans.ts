@@ -134,3 +134,38 @@ export const PlatformPlanImpactSchema = z.object({
   ),
 })
 export type PlatformPlanImpact = z.infer<typeof PlatformPlanImpactSchema>
+
+/** The public pricing table as customers would see it (A2-05): published versions of public plans. */
+export const PlatformPricingPreviewSchema = z.object({
+  rows: z.array(
+    z.object({
+      key: z.string(),
+      label: z.string(),
+      group: z.enum(["module", "feature", "limit"]),
+      valueType: z.string(),
+      unit: z.string().nullable(),
+    })
+  ),
+  plans: z.array(
+    z.object({
+      id: z.string().uuid(),
+      code: z.string(),
+      name: z.string(),
+      tier: z.number().int(),
+      trialDays: z.number().int(),
+      isPurchasable: z.boolean(),
+      version: z.number().int(),
+      prices: z.array(
+        z.object({
+          currency: z.string(),
+          interval: z.string(),
+          amountMinor: z.number().int(),
+        })
+      ),
+      entries: z.array(PlatformPlanEntrySchema),
+    })
+  ),
+})
+export type PlatformPricingPreview = z.infer<
+  typeof PlatformPricingPreviewSchema
+>
