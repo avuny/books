@@ -77,6 +77,7 @@ Each has a proposed default. "Blocks" says which phase cannot start without the 
 | Q23 | Admin hostname | `admin.<your domain>` if you have a domain; otherwise a workers.dev subdomain for now | What domain should the product use? Needed for cookies, email links, provider webhooks. | A1 |
 | Q24 | Reminder channels | (a) Email through the existing messaging module; (b) also WhatsApp or SMS | (a) | A6 |
 | Q25 | Payment gateways | (a) One hardcoded gateway; (b) several gateways side by side, enabled and configured in the admin app, chosen at checkout | (b), owner decision 2026-11-29 (WhatsApp). Paymob first, Stripe second, manual transfer third | S6, A5 |
+| Q25b | Paid plan access: before or after payment | (a) Access when the buyer starts checkout; (b) access only after the payment is confirmed | **Decided by owner (Nov 30):** (b). A paid plan starts only when payment is confirmed (a gateway event or a billing admin confirming a bank transfer). | S6 |
 
 ### Landing site decisions (see `LANDING-SPEC.md`)
 | # | Decision | Options | Proposed default | Blocks |
