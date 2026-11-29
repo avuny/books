@@ -35,3 +35,7 @@ Each gateway row in the admin app (Payment gateways) has a `secretRef`: the NAME
 ### Paymob
 
 Admin app: Payment gateways, add `paymob`. Config (JSON): `{"integrationIds":[<card integration id>],"webhookBaseUrl":"https://<platform-worker-origin>"}`; optional `baseUrl`, `fallbackPhone`. Secret (JSON, named by the row's secretRef): `{"secretKey":"...","publicKey":"...","hmacSecret":"..."}`. Paymob uses the same URL for test and live; use test keys and test integration ids in the `test` row. The callback URL is sent per checkout, so nothing to paste in the Paymob dashboard except that the HMAC secret matches.
+
+### Stripe
+
+Admin app: Payment gateways, add `stripe` (currencies as the account allows). Secret: `{"secretKey":"sk_...","webhookSecret":"whsec_..."}`. In the Stripe dashboard add a webhook endpoint `https://<platform-worker-origin>/api/webhooks/stripe` for `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed` and `checkout.session.expired`. Stripe needs a business in a supported country before live use.
