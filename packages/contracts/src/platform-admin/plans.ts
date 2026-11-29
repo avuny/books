@@ -104,6 +104,8 @@ export const PlatformPlanValidationSchema = z.object({
 
 export const PlatformPublishPlanSchema = z.object({
   reason: z.string().trim().max(500).optional(),
+  /** Move subscribers at once even when they lose something. Needs `publish_now` and a reason. */
+  applyNow: z.boolean().optional(),
 })
 export const PlatformRollbackPlanSchema = z.object({
   version: z.number().int().min(1),
@@ -111,4 +113,24 @@ export const PlatformRollbackPlanSchema = z.object({
 })
 export const PlatformPublishedVersionSchema = z.object({
   version: z.number().int(),
+  /** Subscribers moved to the new version now. */
+  movedNow: z.number().int(),
+  /** Subscribers that keep the old version until renewal. */
+  waitingForRenewal: z.number().int(),
 })
+
+export const PlatformPlanImpactSchema = z.object({
+  subscribers: z.number().int(),
+  gainOnly: z.number().int(),
+  losing: z.number().int(),
+  unchanged: z.number().int(),
+  changes: z.array(
+    z.object({
+      key: z.string(),
+      kind: z.enum(["gain", "loss"]),
+      before: PlatformEntitlementValueSchema,
+      after: PlatformEntitlementValueSchema,
+    })
+  ),
+})
+export type PlatformPlanImpact = z.infer<typeof PlatformPlanImpactSchema>

@@ -239,6 +239,10 @@ const REQUESTS: Record<
     path: `/platform-plans/${ROLE_ID}/draft`,
     body: { set: [], remove: [] },
   },
+  "GET /platform-plans/{planId}/draft/impact": {
+    method: "GET",
+    path: `/platform-plans/${ROLE_ID}/draft/impact`,
+  },
   "POST /platform-plans/{planId}/draft/validate": {
     method: "POST",
     path: `/platform-plans/${ROLE_ID}/draft/validate`,

@@ -5,6 +5,7 @@ import { ArrowLeft } from "lucide-react"
 import { parseApiError } from "@workspace/ui/lib/api-error"
 
 import { Alert, AlertDescription } from "@workspace/ui/components/alert"
+import { Checkbox } from "@workspace/ui/components/checkbox"
 import { Badge } from "@workspace/ui/components/badge"
 import { Button } from "@workspace/ui/components/button"
 import { Label } from "@workspace/ui/components/label"
@@ -21,8 +22,10 @@ import {
 
 import {
   getPlatformGetPlanQueryKey,
+  getPlatformPlanDraftImpactQueryKey,
   getPlatformListPlansQueryKey,
   usePlatformGetCatalog,
+  usePlatformPlanDraftImpact,
   usePlatformGetPlan,
   usePlatformPublishPlan,
   usePlatformRollbackPlan,
@@ -60,6 +63,12 @@ export function PlanEditor({ planId, onBack }: PlanEditorProps) {
   const rollback = usePlatformRollbackPlan()
 
   const plan = planQuery.data?.data
+  const impactQuery = usePlatformPlanDraftImpact(planId, {
+    query: { enabled: !!plan?.hasDraft },
+  })
+  const impact = plan?.hasDraft ? impactQuery.data?.data : undefined
+  const canApplyNow = hasPermission("publish_now:platform-plan")
+  const [applyNow, setApplyNow] = useState(false)
   const catalog = catalogQuery.data?.data
 
   // What the server holds now: the draft when one is open, else the published version.
@@ -84,6 +93,9 @@ export function PlanEditor({ planId, onBack }: PlanEditorProps) {
       }),
       queryClient.invalidateQueries({
         queryKey: getPlatformListPlansQueryKey(),
+      }),
+      queryClient.invalidateQueries({
+        queryKey: getPlatformPlanDraftImpactQueryKey(planId),
       }),
     ])
     setEdited(null)
@@ -121,12 +133,20 @@ export function PlanEditor({ planId, onBack }: PlanEditorProps) {
       if (dirty) await saveDraft.mutateAsync({ planId, data: change })
       const res = await publish.mutateAsync({
         planId,
-        data: reason.trim() ? { reason: reason.trim() } : {},
+        data: {
+          ...(reason.trim() ? { reason: reason.trim() } : {}),
+          ...(applyNow ? { applyNow: true } : {}),
+        },
       })
       setReason("")
+      setApplyNow(false)
       setIssues([])
       await refresh()
-      return t("plans.editor.published_ok", { version: res.data.version })
+      return t("plans.editor.published_ok", {
+        version: res.data.version,
+        moved: res.data.movedNow,
+        waiting: res.data.waitingForRenewal,
+      })
     })
 
   const onRollback = (version: number) =>
@@ -137,7 +157,11 @@ export function PlanEditor({ planId, onBack }: PlanEditorProps) {
       })
       setReason("")
       await refresh()
-      return t("plans.editor.published_ok", { version: res.data.version })
+      return t("plans.editor.published_ok", {
+        version: res.data.version,
+        moved: res.data.movedNow,
+        waiting: res.data.waitingForRenewal,
+      })
     })
 
   if (planQuery.isPending || catalogQuery.isPending || !plan || !catalog) {
@@ -154,7 +178,10 @@ export function PlanEditor({ planId, onBack }: PlanEditorProps) {
     validate.isPending ||
     publish.isPending ||
     rollback.isPending
-  const canPublishNow = canPublish && (plan.hasDraft || dirty)
+  const canPublishNow =
+    canPublish &&
+    (plan.hasDraft || dirty) &&
+    (!applyNow || reason.trim().length > 0)
 
   return (
     <div className="space-y-6">
@@ -222,6 +249,51 @@ export function PlanEditor({ planId, onBack }: PlanEditorProps) {
         }}
       />
 
+      {plan.hasDraft && !dirty && impact && (
+        <div className="space-y-2 rounded-md border border-border p-3">
+          <h2 className="text-sm font-medium text-foreground">
+            {t("plans.editor.impact.title")}
+          </h2>
+          <ul className="text-sm text-muted-foreground">
+            <li>
+              {t("plans.editor.impact.subscribers", {
+                count: impact.subscribers,
+              })}
+            </li>
+            <li>
+              {t("plans.editor.impact.gainOnly", { count: impact.gainOnly })}
+            </li>
+            <li>{t("plans.editor.impact.losing", { count: impact.losing })}</li>
+            <li>
+              {t("plans.editor.impact.unchanged", { count: impact.unchanged })}
+            </li>
+          </ul>
+          <ul className="space-y-1 text-sm">
+            {impact.changes.map((c) => (
+              <li key={c.key} className="flex items-center gap-2">
+                <Badge
+                  variant={c.kind === "loss" ? "destructive" : "secondary"}
+                >
+                  {t(`plans.editor.impact.${c.kind}`)}
+                </Badge>
+                <span className="font-mono text-xs">
+                  {t("plans.editor.impact.change", {
+                    key: c.key,
+                    before: String(c.before),
+                    after: String(c.after),
+                  })}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {plan.hasDraft && dirty && (
+        <p className="text-sm text-muted-foreground">
+          {t("plans.editor.impact.saveFirst")}
+        </p>
+      )}
+
       {canEdit && (
         <div className="space-y-3">
           <div className="space-y-1">
@@ -234,6 +306,23 @@ export function PlanEditor({ planId, onBack }: PlanEditorProps) {
               onChange={(e) => setReason(e.target.value)}
             />
           </div>
+          {canApplyNow && (
+            <div className="flex items-start gap-2">
+              <Checkbox
+                id="plan-apply-now"
+                checked={applyNow}
+                onCheckedChange={(v) => setApplyNow(v === true)}
+              />
+              <div>
+                <Label htmlFor="plan-apply-now">
+                  {t("plans.editor.applyNow")}
+                </Label>
+                <p className="text-xs text-muted-foreground">
+                  {t("plans.editor.applyNowHelp")}
+                </p>
+              </div>
+            </div>
+          )}
           <div className="flex gap-2">
             <Button
               variant="outline"
