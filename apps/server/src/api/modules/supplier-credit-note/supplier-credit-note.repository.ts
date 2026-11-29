@@ -78,7 +78,7 @@ export function createSupplierCreditNoteRepository({ db }: { db: DB }): Supplier
 
   const headSelect = (exec: DB | Tx) =>
     exec
-      .select({ note: supplierCreditNotes, partyName: parties.name, receiptNumber: purchaseReceipts.number })
+      .select({ note: supplierCreditNotes, partyName: parties.displayName, receiptNumber: purchaseReceipts.number })
       .from(supplierCreditNotes)
       .leftJoin(parties, and(eq(parties.orgId, supplierCreditNotes.orgId), eq(parties.id, supplierCreditNotes.partyId)))
       .leftJoin(
