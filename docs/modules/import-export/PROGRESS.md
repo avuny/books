@@ -14,7 +14,7 @@ Tick a task only when its "done when" is true and evidence is in the Verificatio
 Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` not applicable (say why)
 
 ## Next action
-> **Phase 6** (#139): references, templates and external ids per the IMPLEMENTATION-PLAN. Parts 1 (references, #248), 2 (external ids, #250) and 3 (templates) are done. Next: part 4 reference UI. Phase 5 (#138) is complete (#241, #243, #245). Part 1 was: CSV/JSON serializers, sync export endpoint (up to 2,000 rows, 5 descriptor entities). Next: export job path with `export_files` chunks and download endpoint, XLSX output, then the export wizard and history pages. Phase 4 (#137) is merged (#209, #227, #232).
+> **Phase 7** (#140): items, parties, opening stock and opening balances. Read the Phase 7 plan first, and talk to Bot-003 before touching opening stock or costing. Phase 6 (#139) is done (#248, #250, #253 and the part 4 PR); phase 5 (#138) is done (#241, #243, #245).
 
 ## Status board
 | Phase | Title | Gate | Status |
@@ -25,7 +25,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` 
 | 3 | Mapping and transforms | AC10, AC13 | [ ] |
 | 4 | Validation, execution, simple entities | AC1-4, 17, 18, 23, 26-28 | [x] |
 | 5 | Generic export CSV and JSON | AC7, 8, 24 | [x] |
-| 6 | References, templates, external ids | AC3, 5, 11 | [~] part 1 in PR |
+| 6 | References, templates, external ids | AC3, 5, 11 | [x] parts 1 to 4 (#248, #250, #253, part 4 PR) |
 | 7 | Items, parties, opening data | AC6, 9, 12, 16 | [ ] |
 | 8 | Draft SO and PO | AC14, 15 | [ ] |
 | 9 | Inventory and accounting drafts, proposal | draft only | [ ] |
@@ -158,9 +158,10 @@ Phase 5 deviations:
 | Reference resolution (internal id, external id, natural key, name) | [x] | part 1: `reference-resolve.ts` (pure), `reference-index.ts` (read only), wired into `validateRow` for parent fields of categories and accounts; `IMPORT_REF_MISSING`, `IMPORT_REF_AMBIGUOUS` (blocking), `IMPORT_REF_BY_NAME` (warning) |
 | External id writes and UPSERT by external id | [x] | part 2: every descriptor has an import-only `externalId` column (hidden from export); a known external id makes the row an update of that record; writers record `external_identifiers` (source system of the job, newest import wins per record); an external id that already belongs to a record fails a CREATE row with `IMPORT_DUPLICATE_EXTERNAL_ID` |
 | Mapping templates CRUD, versions, fingerprint | [x] | part 3: routes `listMappingTemplates`, `createMappingTemplate`, `matchMappingTemplates` (by header fingerprint), `updateMappingTemplate` (new definition adds an immutable version), `archiveMappingTemplate`; PRIVATE = owner only, ORG = visible to members who hold the import or export key of the entity, only the owner edits or archives |
-| Reference maps UI, create-missing | [ ] | part 4 |
+| Template and reference UI | [x] | part 4: the mapping step lists saved templates that match the file columns (by fingerprint) and applies one, and saves the current mapping as a template (private or organization); the run step names reference issue codes in plain words (en, ar). Create-missing and a reference map editor are not done |
 
 Phase 6 deviations:
 - Part 1: a parent that is created by an earlier row of the same file is not resolvable yet (the index reads the database). Import parents first. Locations stay unregistered until the warehouse reference UI exists.
 - Part 2: the source system recorded is the job source (`generic`, `quickbooks`, ...), not `generic:<label>`; a label needs the profile work of phase 11. A repeated external id inside one file is caught at write time (second row fails), not at validation.
 - Part 3: no new permission keys; a template is used with the import or export key of its entity and ORG templates are not limited to admins. Applying a template in the import wizard (pick by fingerprint, load the definition) is UI work in part 4.
+- Part 4: create-missing (categories, units, payment terms) and a per-field reference map editor are not built. A missing or ambiguous reference blocks the row with a readable code; fix the file or add the record first. Phase 7 will need them for items (category and unit), so they come back there.

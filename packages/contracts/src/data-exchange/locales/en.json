@@ -119,6 +119,21 @@
         "IMPORT_MAP_UPDATE_FIELD": "This field cannot be updated",
         "IMPORT_MAP_VALUE_MAP_MISSING": "Value map is missing",
         "IMPORT_MAP_COLUMN_UNKNOWN": "Column not found in the file"
+      },
+      "templates": {
+        "title": "Saved mappings",
+        "none": "No saved mapping fits these columns.",
+        "matches": "Saved mappings for these columns",
+        "apply": "Apply",
+        "applied": "Applied {name}. Check the columns below.",
+        "saveTitle": "Save this mapping",
+        "name": "Name",
+        "visibility": "Who can use it",
+        "private": "Only me",
+        "org": "Everyone in the organization",
+        "save": "Save as template",
+        "saved": "Template saved.",
+        "nameTaken": "A template with this name already exists."
       }
     },
     "run": {
@@ -139,7 +154,13 @@
       "retry": "Try again",
       "action": "Action",
       "values": "Values",
-      "downloadRejected": "Download rejected rows (CSV)"
+      "downloadRejected": "Download rejected rows (CSV)",
+      "issueCodes": {
+        "IMPORT_REF_MISSING": "Referenced record not found",
+        "IMPORT_REF_AMBIGUOUS": "Reference matches more than one record",
+        "IMPORT_REF_BY_NAME": "Reference matched by name",
+        "IMPORT_DUPLICATE_EXTERNAL_ID": "External id already used by another record"
+      }
     },
     "history": {
       "title": "Import history",

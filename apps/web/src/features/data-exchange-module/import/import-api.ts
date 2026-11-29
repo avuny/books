@@ -4,6 +4,8 @@ import {
   appendImportRows,
   cancelImport,
   createImportJob,
+  createMappingTemplate,
+  matchMappingTemplates,
   getImportAnalysis,
   getImportJob,
   listImportJobs,
@@ -21,6 +23,7 @@ import type {
   CreateImportJobBody,
   DataExchangeEntityDto,
   ImportAnalysis,
+  MappingTemplateDto,
   AdvanceImportResponse,
   ImportJobDto,
   ImportPreviewResponse,
@@ -90,4 +93,17 @@ export async function fetchImportJobList(orgId: string, params: { page: number; 
 
 export async function fetchImportJob(orgId: string, jobId: string) {
   return unwrap<ImportJobDto>((await getImportJob(orgId, jobId)) as never)
+}
+
+export async function findTemplatesForHeaders(orgId: string, entity: string, headers: string[]) {
+  return unwrap<{ items: MappingTemplateDto[] }>(
+    (await matchMappingTemplates(orgId, { kind: "IMPORT", entity, headers } as never)) as never
+  ).items
+}
+
+export async function saveMappingTemplate(
+  orgId: string,
+  body: { entity: string; name: string; visibility: "PRIVATE" | "ORG"; definition: Record<string, unknown>; headers: string[] }
+) {
+  return unwrap<MappingTemplateDto>((await createMappingTemplate(orgId, { kind: "IMPORT", ...body } as never)) as never)
 }
