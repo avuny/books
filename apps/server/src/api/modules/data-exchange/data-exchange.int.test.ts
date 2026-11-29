@@ -216,7 +216,8 @@ describe("data-exchange foundation (integration)", () => {
       expect(String((file.body as { message: string }).message)).toContain("name,method,days,isActive")
 
       expectFailure(await t.anonymous.get(`${ex}/${created.id}/download`), 401)
-      expectFailure(await b.owner.api.get(`${ex}/${created.id}/download`), 403)
+      // A caller outside the organization learns nothing about the job.
+      expectFailure(await b.owner.api.get(`${ex}/${created.id}/download`), 404, DataExchangeErrorCode.DATA_EXCHANGE_JOB_NOT_FOUND)
       expectFailure(
         await b.owner.api.get(`${base(b.org.id)}/exports/${created.id}/download`),
         404,
