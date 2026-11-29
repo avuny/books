@@ -56,7 +56,7 @@ afterAll(async () => {
   await db.delete(scheduledJobs).where(inArray(scheduledJobs.key, keys))
 })
 
-const mine = (outs: { key: string }[]) =>
+const mine = <T extends { key: string }>(outs: T[]) =>
   outs.filter((o) => keys.includes(o.key))
 
 describe("job dispatcher", () => {
