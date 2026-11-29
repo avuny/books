@@ -70,6 +70,8 @@ export const subscriptions = pgTable(
     canceledAt: timestamptz("canceled_at"),
     // Timestamp of the newest applied provider event; older events are ignored (R18).
     lastEventAt: timestamptz("last_event_at"),
+    // When the subscription became past_due. Grace and dunning are measured from here.
+    pastDueSince: timestamptz("past_due_since"),
     ...timestamps(),
   },
   (t) => [
