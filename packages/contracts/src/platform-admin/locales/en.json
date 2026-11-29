@@ -10,7 +10,8 @@
       "organizations": "Organizations",
       "users": "Users",
       "gateways": "Gateways",
-      "jobs": "Jobs"
+      "jobs": "Jobs",
+      "subscriptions": "Subscriptions"
     },
     "signOut": "Sign out",
     "signingOut": "Signing out…",
@@ -565,5 +566,36 @@
       "admin": "admin"
     },
     "processed": "processed"
+  },
+  "subscriptions": {
+    "title": "Subscriptions",
+    "description": "Every subscription with its plan and status. Cancel at period end, cancel now, undo a scheduled cancel, or move to another plan. Each action needs a reason and is audited.",
+    "search": "Search organization name or code",
+    "allStatuses": "All statuses",
+    "none": "No subscriptions found.",
+    "trialEnds": "Trial ends",
+    "periodEnd": "Period ends",
+    "pastDueSince": "Past due since",
+    "actions": "Actions",
+    "close": "Close",
+    "reason": "Reason (required)",
+    "cancelAtEnd": "Cancel at period end",
+    "cancelNow": "Cancel now",
+    "resume": "Resume",
+    "choosePlan": "Choose plan",
+    "change": "Change plan",
+    "cancelScheduled": "Cancellation scheduled",
+    "canceledNow": "Subscription canceled",
+    "resumed": "Subscription resumed",
+    "changed": "Plan changed",
+    "status": {
+      "created": "created",
+      "trialing": "trialing",
+      "active": "active",
+      "past_due": "past due",
+      "canceling": "canceling",
+      "canceled": "canceled",
+      "expired": "expired"
+    }
   }
 }
