@@ -1,6 +1,7 @@
 import {
   PlatformManagementErrorCode as Code,
   PlatformPlanErrorCode as PlanCode,
+  PlatformOrganizationErrorCode,
   PlatformSeedChangeErrorCode,
   PlatformSidebarOverrideErrorCode,
 } from "@avuny/contracts/platform-admin"
@@ -114,5 +115,17 @@ export const platformSeedChangeErrorsHttpMap = {
   [PlatformSeedChangeErrorCode.REQUEST_CLOSED]: {
     statusCode: 409,
     responseMessage: "This change request is closed",
+  },
+} as const
+
+/** HTTP mapping for organization screens (A4-01). */
+export const platformOrganizationErrorsHttpMap = {
+  [PlatformOrganizationErrorCode.ORGANIZATION_NOT_FOUND]: {
+    statusCode: 404,
+    responseMessage: "Organization not found",
+  },
+  [PlatformOrganizationErrorCode.INVALID_CURSOR]: {
+    statusCode: 422,
+    responseMessage: "Invalid cursor",
   },
 } as const
