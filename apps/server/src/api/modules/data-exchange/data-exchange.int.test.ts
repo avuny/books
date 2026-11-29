@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest"
 import { eq } from "drizzle-orm"
 import { importRows, paymentTerms } from "@avuny/db"
-import type { ImportJobDto, ImportJobListResponse, ListDataExchangeEntitiesResponse } from "@avuny/contracts"
+import type { AdvanceExportResponse, ExportJobDto, ImportJobDto, ImportJobListResponse, ListDataExchangeEntitiesResponse } from "@avuny/contracts"
 import { DataExchangeErrorCode } from "@avuny/contracts"
 import {
   createTestApp,
@@ -12,6 +12,7 @@ import {
 } from "../../test-support/index.js"
 import { createDataExchangeRepository } from "./data-exchange.repository.js"
 import { createExportReader } from "./export-read.js"
+import { createExportRepository } from "./export.repository.js"
 
 describe("data-exchange foundation (integration)", () => {
   let t: TestApp
@@ -190,6 +191,42 @@ describe("data-exchange foundation (integration)", () => {
       const q = (s: string) => a.owner.api.get<ImportJobListResponse>(`${base(a.org.id)}/imports?${s}`)
       expect(expectOk(await q("status=READY"), 200).items.map((j) => j.entity)).toEqual(["unit"])
       expect(expectOk(await q("entity=item"), 200).total).toBe(1)
+    })
+
+    it("exports through a job and downloads it with safe headers; refuses other callers and expired files (AC24)", async () => {
+      const a = await createUserWithOrganization(t.app)
+      const b = await createUserWithOrganization(t.app)
+      const ex = `${base(a.org.id)}/exports`
+      const created = expectOk(
+        await a.owner.api.post<ExportJobDto>(ex, { json: { entity: "payment_term", format: "csv" } }),
+        201
+      )
+      let progress: AdvanceExportResponse
+      do {
+        progress = expectOk(await a.owner.api.post<AdvanceExportResponse>(`${ex}/${created.id}/advance`, { json: {} }), 200)
+      } while (!progress.done)
+      expect(progress.job.status).toBe("READY")
+      expect(progress.job.sha256).toMatch(/^[0-9a-f]{64}$/)
+
+      const file = await a.owner.api.get(`${ex}/${created.id}/download`)
+      expect(file.status).toBe(200)
+      expect(file.headers.get("cache-control")).toBe("no-store")
+      expect(file.headers.get("x-content-type-options")).toBe("nosniff")
+      expect(file.headers.get("content-disposition")).toMatch(/^attachment; filename="payment_term-\d{8}-\d{4}\.csv"$/)
+      expect(String((file.body as { message: string }).message)).toContain("name,method,days,isActive")
+
+      expectFailure(await t.anonymous.get(`${ex}/${created.id}/download`), 401)
+      // A caller outside the organization learns nothing about the job.
+      expectFailure(await b.owner.api.get(`${ex}/${created.id}/download`), 404, DataExchangeErrorCode.DATA_EXCHANGE_JOB_NOT_FOUND)
+      expectFailure(
+        await b.owner.api.get(`${base(b.org.id)}/exports/${created.id}/download`),
+        404,
+        DataExchangeErrorCode.DATA_EXCHANGE_JOB_NOT_FOUND
+      )
+
+      const exportRepo = createExportRepository({ db })
+      await exportRepo.patchJob(a.org.id, created.id, { expiresAt: new Date(Date.now() - 1000) })
+      expectFailure(await a.owner.api.get(`${ex}/${created.id}/download`), 410, DataExchangeErrorCode.EXPORT_EXPIRED)
     })
   })
 })

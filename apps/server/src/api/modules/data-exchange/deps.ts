@@ -2,6 +2,7 @@ import { db } from "../../db.js"
 import { permissionChecker } from "../role/index.js"
 import { DESCRIPTORS, descriptorTargets } from "./descriptors/index.js"
 import { createEntityWriters } from "./writers.js"
+import { createExportRepository } from "./export.repository.js"
 import { createExportReader } from "./export-read.js"
 import { createExistingKeys } from "./existing-keys.js"
 import { createDataExchangeRepository } from "./data-exchange.repository.js"
@@ -24,6 +25,7 @@ export function getDataExchangeService(): DataExchangeService {
     existingKeys: createExistingKeys(db),
     writers: createEntityWriters(),
     exportRows: createExportReader(db),
+    exportRepository: createExportRepository({ db }),
   }))
 }
 

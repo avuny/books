@@ -14,7 +14,7 @@ Tick a task only when its "done when" is true and evidence is in the Verificatio
 Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` not applicable (say why)
 
 ## Next action
-> **Phase 5** (#138), part 1 in PR: CSV/JSON serializers, sync export endpoint (up to 2,000 rows, 5 descriptor entities). Next: export job path with `export_files` chunks and download endpoint, XLSX output, then the export wizard and history pages. Phase 4 (#137) is merged (#209, #227, #232).
+> **Phase 5** (#138): part 1 merged (#241); part 2 in PR (export jobs and download). Part 1 was: CSV/JSON serializers, sync export endpoint (up to 2,000 rows, 5 descriptor entities). Next: export job path with `export_files` chunks and download endpoint, XLSX output, then the export wizard and history pages. Phase 4 (#137) is merged (#209, #227, #232).
 
 ## Status board
 | Phase | Title | Gate | Status |
@@ -141,6 +141,10 @@ Deviations:
 | Serializers: CSV (delimiter, BOM, line ending, quote all), JSON, NDJSON, formula neutralization, formatting options | [x] | `export-format.ts`, part 1 |
 | Sync export endpoint `POST /data-exchange/exports/sync` (up to 2,000 rows, keyset pages, `export:<entity>` permission, field check) | [x] | part 1; the file is returned inside the JSON response like the rejected rows report |
 | Org isolation of the reader (AC7) | [x] | int test on `createExportReader` |
-| Export job path with `export_files` chunks, checksum, download endpoint (AC24, AC29 at 5,000 rows) | [ ] | part 2 |
+| Export job path with `export_files` chunks, checksum, download endpoint (AC24, AC29 at 5,000 rows) | [x] | part 2: create, advance, get, list, cancel, download routes; CSV and NDJSON; limits 100,000 rows, 50 MB, 2 active per org, 24 h expiry; unit test at 5,000 rows, int test for download |
 | XLSX output | [ ] | part 2 |
 | Export wizard, history, "export selected" on the unit list | [ ] | part 3 |
+
+Phase 5 deviations:
+- `runRetention` (import) and `runExportRetention` exist as service functions; nothing calls them yet because there is no scheduler before phase 15. Downloads also expire lazily.
+- Job files in JSON format are NDJSON (`.ndjson`), as the spec says for jobs.

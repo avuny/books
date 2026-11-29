@@ -21,9 +21,8 @@ import {
   buildCsv,
   buildJson,
   exportFileName,
-  type CsvOptions,
-  type ExportColumn,
 } from "./export-format.js"
+import { createExportJobMethods, resolveColumns, toCsvOptions } from "./export-jobs.service.js"
 import { buildRejectedCsv } from "./import-report.js"
 import { validateRow } from "./import-validate.js"
 import { analyzeRows } from "./import-analysis.js"
@@ -39,7 +38,6 @@ const LEASE_SECONDS = 60
 /** Synchronous exports stop here (export.md section 6); larger ones need the job path. */
 export const EXPORT_SYNC_MAX_ROWS = 2_000
 const EXPORT_PAGE = 500
-const DELIMITERS = { comma: ",", semicolon: ";", tab: "\t" } as const
 
 const failWith = (code: Err) => fail({ error: code, msg: dataExchangeTranslationsEn.errors[code] })
 
@@ -77,7 +75,18 @@ export function createDataExchangeService(deps: DataExchangeServiceDeps) {
     return { ok: true, job }
   }
 
+  const exportJobs = createExportJobMethods({
+    permissions: deps.permissions,
+    entities: deps.entities,
+    targets: deps.targets,
+    exportRows: deps.exportRows,
+    exportRepository: deps.exportRepository,
+    now: deps.now,
+    heldExportEntities: async (actorId, orgId) => (await heldKeys(actorId, orgId)).filter((h) => h.canExport).map((h) => h.key),
+  })
+
   return {
+    ...exportJobs,
     /** Retention cleanup (import.md section 10): expires abandoned jobs, then drops staged rows of old final jobs. */
     async runRetention(now: Date = new Date()) {
       const cutoff = new Date(now.getTime() - IMPORT_RETENTION_DAYS * 24 * 3600 * 1000)
@@ -96,14 +105,8 @@ export function createDataExchangeService(deps: DataExchangeServiceDeps) {
         return failWith(Err.EXPORT_ENTITY_UNSUPPORTED)
       }
       if (!(await can(actorId, exportKey(body.entity), orgId))) return failWith(Err.DATA_EXCHANGE_FORBIDDEN)
-      const byKey = new Map(targets.map((t) => [t.key, t]))
-      const keys = body.fields.length > 0 ? body.fields : targets.map((t) => t.key)
-      if (new Set(keys).size !== keys.length || keys.some((k) => !byKey.has(k))) return failWith(Err.EXPORT_FIELD_FORBIDDEN)
-      const columns: ExportColumn[] = keys.map((k) => {
-        const t = byKey.get(k)!
-        const type = t.type === "integer" || t.type === "decimal" || t.type === "boolean" || t.type === "date" || t.type === "enum" ? t.type : "text"
-        return { key: k, header: k, type }
-      })
+      const columns = resolveColumns(targets, body.fields)
+      if (!columns) return failWith(Err.EXPORT_FIELD_FORBIDDEN)
       const rows: Record<string, unknown>[] = []
       let afterId: string | undefined
       for (;;) {
@@ -114,12 +117,7 @@ export function createDataExchangeService(deps: DataExchangeServiceDeps) {
         if (page.length < limit) break
         afterId = String(page[page.length - 1]!.id)
       }
-      const csvOptions: CsvOptions = {
-        delimiter: DELIMITERS[body.csv.delimiter],
-        bom: body.csv.bom,
-        lineEnding: body.csv.lineEnding,
-        quoteAll: body.csv.quoteAll,
-      }
+      const csvOptions = toCsvOptions(body.csv)
       const at = now()
       const data: ExportSyncResponse =
         body.format === "json"
