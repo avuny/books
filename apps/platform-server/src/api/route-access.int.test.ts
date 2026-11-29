@@ -28,6 +28,7 @@ import { PLATFORM_REGISTRY_ROUTE_ACCESS } from "./modules/platform-registry/plat
 import { PLATFORM_ORGANIZATION_ROUTE_ACCESS } from "./modules/platform-organization/platform-organization.permissions.js"
 import { PAYMENT_PROVIDER_ROUTE_ACCESS } from "./modules/payment-provider/payment-provider.permissions.js"
 import { PLATFORM_JOB_ROUTE_ACCESS } from "./modules/platform-job/platform-job.permissions.js"
+import { PLATFORM_SUBSCRIPTION_ROUTE_ACCESS } from "./modules/platform-subscription/platform-subscription.permissions.js"
 import { PLATFORM_USER_ROUTE_ACCESS } from "./modules/platform-user/platform-user.permissions.js"
 import { PLATFORM_SEED_CHANGE_ROUTE_ACCESS } from "./modules/platform-seed-change/platform-seed-change.permissions.js"
 import { PLATFORM_PLAN_ROUTE_ACCESS } from "./modules/platform-plan/platform-plan.permissions.js"
@@ -181,6 +182,7 @@ const ROUTE_ACCESS: Record<string, PlatformRouteAccess> = {
   ...PLATFORM_USER_ROUTE_ACCESS,
   ...PAYMENT_PROVIDER_ROUTE_ACCESS,
   ...PLATFORM_JOB_ROUTE_ACCESS,
+  ...PLATFORM_SUBSCRIPTION_ROUTE_ACCESS,
 }
 
 const ADMIN_ID = "11111111-1111-4111-8111-111111111111"
@@ -265,6 +267,25 @@ const REQUESTS: Record<
   "GET /platform-jobs/{jobKey}/runs": {
     method: "GET",
     path: "/platform-jobs/override.expiry/runs",
+  },
+  "GET /platform-subscriptions": {
+    method: "GET",
+    path: "/platform-subscriptions",
+  },
+  "POST /platform-subscriptions/{subscriptionId}/cancel": {
+    method: "POST",
+    path: `/platform-subscriptions/${ROLE_ID}/cancel`,
+    body: { reason: "denied test" },
+  },
+  "POST /platform-subscriptions/{subscriptionId}/resume": {
+    method: "POST",
+    path: `/platform-subscriptions/${ROLE_ID}/resume`,
+    body: { reason: "denied test" },
+  },
+  "POST /platform-subscriptions/{subscriptionId}/change": {
+    method: "POST",
+    path: `/platform-subscriptions/${ROLE_ID}/change`,
+    body: { planId: ROLE_ID, reason: "denied test" },
   },
   "GET /platform-users": { method: "GET", path: "/platform-users" },
   "GET /platform-users/{userId}": {

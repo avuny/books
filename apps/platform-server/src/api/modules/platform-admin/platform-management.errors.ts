@@ -4,6 +4,7 @@ import {
   PlatformOrganizationErrorCode,
   PaymentProviderErrorCode,
   PlatformJobErrorCode,
+  PlatformSubscriptionErrorCode,
   PlatformUserErrorCode,
   PlatformSeedChangeErrorCode,
   PlatformSidebarOverrideErrorCode,
@@ -207,5 +208,37 @@ export const platformJobErrorsHttpMap = {
   [PlatformJobErrorCode.JOB_BAD_PARAMS]: {
     statusCode: 422,
     responseMessage: "Parameters are not valid for this job",
+  },
+} as const
+
+/** HTTP mapping for subscriptions (A4-04). */
+export const platformSubscriptionErrorsHttpMap = {
+  [PlatformSubscriptionErrorCode.SUBSCRIPTION_NOT_FOUND]: {
+    statusCode: 404,
+    responseMessage: "Subscription not found",
+  },
+  [PlatformSubscriptionErrorCode.PLAN_NOT_FOUND]: {
+    statusCode: 404,
+    responseMessage: "Plan not found",
+  },
+  [PlatformSubscriptionErrorCode.SUBSCRIPTION_NOT_LIVE]: {
+    statusCode: 409,
+    responseMessage: "This subscription is no longer live",
+  },
+  [PlatformSubscriptionErrorCode.NOTHING_TO_RESUME]: {
+    statusCode: 409,
+    responseMessage: "This subscription is not set to cancel",
+  },
+  [PlatformSubscriptionErrorCode.ALREADY_ON_PLAN]: {
+    statusCode: 409,
+    responseMessage: "Already on that plan",
+  },
+  [PlatformSubscriptionErrorCode.INVALID_TRANSITION]: {
+    statusCode: 409,
+    responseMessage: "That change is not allowed in the current state",
+  },
+  [PlatformSubscriptionErrorCode.PLAN_NOT_PUBLISHED]: {
+    statusCode: 422,
+    responseMessage: "That plan has no published version",
   },
 } as const

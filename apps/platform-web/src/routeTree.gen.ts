@@ -25,6 +25,7 @@ import { Route as AuthedPlansPricingRouteImport } from './routes/_authed/plans/p
 import { Route as AuthedRegistryIndexRouteImport } from './routes/_authed/registry/index'
 import { Route as AuthedRoleDefaultsIndexRouteImport } from './routes/_authed/role-defaults/index'
 import { Route as AuthedRolesIndexRouteImport } from './routes/_authed/roles/index'
+import { Route as AuthedSubscriptionsIndexRouteImport } from './routes/_authed/subscriptions/index'
 import { Route as AuthedUsersIndexRouteImport } from './routes/_authed/users/index'
 import { Route as AuthedUsersUserIdRouteImport } from './routes/_authed/users/$userId'
 
@@ -109,6 +110,12 @@ const AuthedRolesIndexRoute = AuthedRolesIndexRouteImport.update({
   path: '/roles/',
   getParentRoute: () => AuthedRoute,
 } as any)
+const AuthedSubscriptionsIndexRoute =
+  AuthedSubscriptionsIndexRouteImport.update({
+    id: '/subscriptions/',
+    path: '/subscriptions/',
+    getParentRoute: () => AuthedRoute,
+  } as any)
 const AuthedUsersIndexRoute = AuthedUsersIndexRouteImport.update({
   id: '/users/',
   path: '/users/',
@@ -137,6 +144,7 @@ export interface FileRoutesByFullPath {
   '/registry/': typeof AuthedRegistryIndexRoute
   '/role-defaults/': typeof AuthedRoleDefaultsIndexRoute
   '/roles/': typeof AuthedRolesIndexRoute
+  '/subscriptions/': typeof AuthedSubscriptionsIndexRoute
   '/users/': typeof AuthedUsersIndexRoute
 }
 export interface FileRoutesByTo {
@@ -156,6 +164,7 @@ export interface FileRoutesByTo {
   '/registry': typeof AuthedRegistryIndexRoute
   '/role-defaults': typeof AuthedRoleDefaultsIndexRoute
   '/roles': typeof AuthedRolesIndexRoute
+  '/subscriptions': typeof AuthedSubscriptionsIndexRoute
   '/users': typeof AuthedUsersIndexRoute
 }
 export interface FileRoutesById {
@@ -177,6 +186,7 @@ export interface FileRoutesById {
   '/_authed/registry/': typeof AuthedRegistryIndexRoute
   '/_authed/role-defaults/': typeof AuthedRoleDefaultsIndexRoute
   '/_authed/roles/': typeof AuthedRolesIndexRoute
+  '/_authed/subscriptions/': typeof AuthedSubscriptionsIndexRoute
   '/_authed/users/': typeof AuthedUsersIndexRoute
 }
 export interface FileRouteTypes {
@@ -198,6 +208,7 @@ export interface FileRouteTypes {
     | '/registry/'
     | '/role-defaults/'
     | '/roles/'
+    | '/subscriptions/'
     | '/users/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -217,6 +228,7 @@ export interface FileRouteTypes {
     | '/registry'
     | '/role-defaults'
     | '/roles'
+    | '/subscriptions'
     | '/users'
   id:
     | '__root__'
@@ -237,6 +249,7 @@ export interface FileRouteTypes {
     | '/_authed/registry/'
     | '/_authed/role-defaults/'
     | '/_authed/roles/'
+    | '/_authed/subscriptions/'
     | '/_authed/users/'
   fileRoutesById: FileRoutesById
 }
@@ -361,6 +374,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedRolesIndexRouteImport
       parentRoute: typeof AuthedRoute
     }
+    '/_authed/subscriptions/': {
+      id: '/_authed/subscriptions/'
+      path: '/subscriptions'
+      fullPath: '/subscriptions/'
+      preLoaderRoute: typeof AuthedSubscriptionsIndexRouteImport
+      parentRoute: typeof AuthedRoute
+    }
     '/_authed/users/': {
       id: '/_authed/users/'
       path: '/users'
@@ -392,6 +412,7 @@ interface AuthedRouteChildren {
   AuthedRegistryIndexRoute: typeof AuthedRegistryIndexRoute
   AuthedRoleDefaultsIndexRoute: typeof AuthedRoleDefaultsIndexRoute
   AuthedRolesIndexRoute: typeof AuthedRolesIndexRoute
+  AuthedSubscriptionsIndexRoute: typeof AuthedSubscriptionsIndexRoute
   AuthedUsersIndexRoute: typeof AuthedUsersIndexRoute
 }
 
@@ -409,6 +430,7 @@ const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedRegistryIndexRoute: AuthedRegistryIndexRoute,
   AuthedRoleDefaultsIndexRoute: AuthedRoleDefaultsIndexRoute,
   AuthedRolesIndexRoute: AuthedRolesIndexRoute,
+  AuthedSubscriptionsIndexRoute: AuthedSubscriptionsIndexRoute,
   AuthedUsersIndexRoute: AuthedUsersIndexRoute,
 }
 
