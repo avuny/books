@@ -21,12 +21,15 @@ Do NOT merge, do NOT push to dev/main, do NOT create the PR (coordinator does th
 
 ## In Progress
 
-- [ ] LP3-02 convert dialog (Party preview, no linking UI, Sales-disabled notice) — started: 2026-11-29 18:25
+- [ ] LP3-03 strings/routes/verify: routes
+  `routes/organization/$orgId/crm/leads…`, nav entry, Arabic/RTL check,
+  CHANGELOG.md Unreleased entry, e2e spec — started: 2026-11-29 18:30
 
 ## Completed
 
 - [x] LP3-01 web feature `apps/web/src/features/lead-module/` (list, details,
   create/edit dialog, disqualify dialog, delete confirm) + unit tests — completed: 2026-11-29 18:20
+- [x] LP3-02 convert dialog (Party preview, no linking UI, Sales-disabled notice) — completed: 2026-11-29 18:30
 - [x] Contracts locale keys (20 new keys en/ar) + web `crm` i18n namespace
   registration — completed: 2026-11-29 18:20
 
@@ -130,6 +133,8 @@ Do NOT merge, do NOT push to dev/main, do NOT create the PR (coordinator does th
   `onValueChange` value can be `null`.
 - Web lint (`apps/web/node_modules/.bin/eslint src/features/lead-module/
   src/i18n/`): clean (2026-11-29 18:19).
+- LP3-02 verify (2026-11-29 18:24): typecheck clean, lint clean, vitest
+  lead-module 24 passed — after wiring Convert into lead details.
 - Locale parity: `check-locale-parity.mjs packages/contracts/src/lead/locales`
   → OK (122 keys).
 - Contracts rebuilt (`tsx ./scripts/generate-barrel.ts && tsc -p

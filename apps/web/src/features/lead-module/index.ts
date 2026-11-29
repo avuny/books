@@ -1,4 +1,5 @@
 export * from "./components/index.js"
+export * from "./convert/index.js"
 export * from "./details/index.js"
 export * from "./forms/index.js"
 export * from "./lib/index.js"

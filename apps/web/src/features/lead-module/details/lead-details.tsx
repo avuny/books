@@ -5,6 +5,7 @@ import { ConfirmDialog } from "@workspace/ui/blocks/data-table"
 import { Button } from "@workspace/ui/components/button"
 import { parseApiError } from "@workspace/ui/lib/api-error"
 
+import { ConvertLeadDialog } from "../convert/index.js"
 import { DisqualifyLeadDialog, LeadButton } from "../forms/index.js"
 import {
   useDeleteLeadMutation,
@@ -44,6 +45,7 @@ export function LeadDetails({
   const { getOwnerName } = useMemberNames(orgId)
 
   const [isDisqualifyOpen, setIsDisqualifyOpen] = useState(false)
+  const [isConvertOpen, setIsConvertOpen] = useState(false)
   const [isDeleteOpen, setIsDeleteOpen] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
   const [deleteError, setDeleteError] = useState<string | null>(null)
@@ -158,6 +160,18 @@ export function LeadDetails({
           {t("actions.reopen")}
         </Button>
       ) : null}
+      {allowed?.canConvert && abilities.canConvert ? (
+        <Button
+          type="button"
+          onClick={() => {
+            setActionError(null)
+            setIsConvertOpen(true)
+          }}
+          disabled={busy}
+        >
+          {t("actions.convert")}
+        </Button>
+      ) : null}
       {abilities.canUpdate ? (
         <LeadButton orgId={orgId} leadId={lead.id} />
       ) : null}
@@ -211,6 +225,19 @@ export function LeadDetails({
           lead={lead}
           open={isDisqualifyOpen}
           onOpenChange={setIsDisqualifyOpen}
+        />
+      ) : null}
+
+      {lead ? (
+        <ConvertLeadDialog
+          orgId={orgId}
+          lead={lead}
+          open={isConvertOpen}
+          onOpenChange={setIsConvertOpen}
+          onConverted={(partyId) => {
+            setIsConvertOpen(false)
+            onViewCustomer?.(partyId)
+          }}
         />
       ) : null}
 
