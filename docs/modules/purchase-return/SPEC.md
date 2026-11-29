@@ -1,6 +1,6 @@
 # Purchase return: implementation specification (DRAFT for review)
 
-Status: proposal. Nothing here is built. Refs #97. Written by Bot-003 for Bot-001 and owner review before any code. Items marked [DECISION] need the owner.
+Status: proposal, nothing here is built. Refs #97. Written by Bot-003 for Bot-001 and owner review before any code. Items marked [DECISION] need the owner.
 
 ## 1. Goals and non-goals
 
