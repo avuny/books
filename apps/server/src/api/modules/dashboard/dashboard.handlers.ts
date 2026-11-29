@@ -1,8 +1,12 @@
+import { createMoneyHandlers, type DashboardAccounting } from "./dashboard.money.js"
 import type { WidgetHandler } from "./dashboard.service.js"
 
 /**
- * Widget handlers by id. Empty in phase 1: the permission and entitlement filter ships first, so
- * `/layout` lists nothing and every widget id answers 404 until a later phase registers its
- * handler here (P2 money widgets, P3 the rest).
+ * Widget handlers by id. A widget without a handler is not listed in `/layout` and answers 404.
+ * P2 registers the ledger money widgets; P3 adds the document based ones.
  */
-export const DASHBOARD_HANDLERS: Partial<Record<string, WidgetHandler>> = {}
+export function createDashboardHandlers(deps: {
+  accounting: DashboardAccounting
+}): Partial<Record<string, WidgetHandler>> {
+  return { ...createMoneyHandlers(deps.accounting) }
+}
