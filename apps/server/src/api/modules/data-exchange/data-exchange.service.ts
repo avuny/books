@@ -2,12 +2,17 @@ import {
   DataExchangeErrorCode as Err,
   dataExchangeTranslationsEn,
   type DataExchangeEntityDto,
+  type AppendImportRowsBody,
+  type CreateImportJobBody,
+  DATA_EXCHANGE_LIMITS,
   type ImportJobDto,
   type ListImportJobsQuery,
 } from "@avuny/contracts"
+import type { ImportJob } from "@avuny/db"
 import { fail, ok } from "@avuny/utils"
+import { analyzeRows } from "./import-analysis.js"
 import { toImportJobDto } from "./data-exchange.mapper.js"
-import { DATA_EXCHANGE_MODULES, exportKey, importKey } from "./data-exchange.permissions.js"
+import { DATA_EXCHANGE_MODULES, exportKey, importKey, permissionResource } from "./data-exchange.permissions.js"
 import type { DataExchangeServiceDeps } from "./data-exchange.types.js"
 
 const failWith = (code: Err) => fail({ error: code, msg: dataExchangeTranslationsEn.errors[code] })
@@ -29,6 +34,18 @@ export function createDataExchangeService(deps: DataExchangeServiceDeps) {
       }))
     )
     return rows.filter((r) => r.canImport || r.canExport)
+  }
+
+  /** Job the actor may see (creator or import key holder), else a failure code. */
+  type Visible = { ok: true; job: ImportJob } | { ok: false; code: Err }
+  const loadVisible = async (actorId: string, orgId: string, jobId: string): Promise<Visible> => {
+    const held = await heldKeys(actorId, orgId)
+    if (held.length === 0) return { ok: false, code: Err.DATA_EXCHANGE_FORBIDDEN }
+    const job = await repo.findJob(orgId, jobId)
+    if (!job) return { ok: false, code: Err.DATA_EXCHANGE_JOB_NOT_FOUND }
+    const holdsEntity = held.some((h) => h.canImport && h.key === job.entity)
+    if (job.createdBy !== actorId && !holdsEntity) return { ok: false, code: Err.DATA_EXCHANGE_JOB_NOT_FOUND }
+    return { ok: true, job }
   }
 
   return {
@@ -64,7 +81,95 @@ export function createDataExchangeService(deps: DataExchangeServiceDeps) {
       const items: ImportJobDto[] = rows.map((r) => toImportJobDto(r, t))
       return ok({ data: { items, page: query.page, pageSize: query.pageSize, total } })
     },
+
+    /**
+     * Step 2 of the wizard: a job in UPLOADED with file metadata. Needs import:<entity> and
+     * create:<entity>. The same Idempotency-Key returns the same job.
+     */
+    async createJob(actorId: string, orgId: string, body: CreateImportJobBody, idempotencyKey?: string) {
+      if (!deps.entities.some((e) => e.key === body.entity)) return failWith(Err.IMPORT_ENTITY_UNSUPPORTED)
+      const allowed =
+        (await can(actorId, importKey(body.entity), orgId)) &&
+        (await can(actorId, `create:${permissionResource(body.entity)}` as ReturnType<typeof importKey>, orgId))
+      if (!allowed) return failWith(Err.DATA_EXCHANGE_FORBIDDEN)
+      if (idempotencyKey) {
+        const existing = await repo.findJobByIdempotencyKey(orgId, idempotencyKey)
+        if (existing && existing.createdBy === actorId) return ok({ data: toImportJobDto(existing, now()) })
+      }
+      if ((await repo.countOpenJobs(orgId)) >= DATA_EXCHANGE_LIMITS.openJobsPerOrg) {
+        return failWith(Err.IMPORT_TOO_MANY_OPEN_JOBS)
+      }
+      const job = await repo.insertJob({
+        orgId,
+        entity: body.entity,
+        createdBy: actorId,
+        sourceSystem: body.sourceSystem,
+        fileName: sanitizeFileName(body.fileName),
+        fileSize: body.fileSize,
+        fileSha256: body.fileSha256,
+        parseSettings: body.parseSettings,
+        lockKey: body.entity,
+        idempotencyKey: idempotencyKey ?? null,
+        expiresAt: new Date(now().getTime() + 7 * 24 * 3600 * 1000),
+      })
+      return ok({ data: toImportJobDto(job, now()) })
+    },
+
+    /** Stages one page of rows. Safe to repeat. `done` moves the job to ANALYZED. */
+    async appendRows(actorId: string, orgId: string, jobId: string, body: AppendImportRowsBody) {
+      const found = await loadVisible(actorId, orgId, jobId)
+      if (!found.ok) return failWith(found.code)
+      let job = found.job
+      if (!(await can(actorId, importKey(job.entity), orgId))) return failWith(Err.DATA_EXCHANGE_FORBIDDEN)
+      if (job.status !== "UPLOADED") return failWith(Err.IMPORT_INVALID_STATE)
+      const lastRowNo = body.startRowNo + body.rows.length - 1
+      if (lastRowNo > DATA_EXCHANGE_LIMITS.totalRows) return failWith(Err.IMPORT_FILE_TOO_LARGE)
+
+      if (body.headers) {
+        const patched = await repo.patchJob(orgId, jobId, {
+          parseSettings: { ...job.parseSettings, headers: body.headers },
+        })
+        if (patched) job = patched
+      }
+      const received = await repo.insertRows(
+        body.rows.map((cells, i) => ({
+          orgId,
+          jobId,
+          rowNo: body.startRowNo + i,
+          source: { cells },
+        }))
+      )
+      const total = await repo.countRows(orgId, jobId)
+      if (!body.done) {
+        await repo.patchJob(orgId, jobId, { totalRows: total })
+        return ok({ data: { received, total, status: job.status } })
+      }
+      if (total === 0) return failWith(Err.IMPORT_FILE_EMPTY)
+      const headers = (job.parseSettings as { headers?: string[] }).headers
+      if (!headers || headers.length === 0) return failWith(Err.IMPORT_FILE_UNREADABLE)
+      const moved = await repo.transition(orgId, jobId, ["UPLOADED"], "ANALYZED", { totalRows: total })
+      if (!moved.ok) return failWith(Err.IMPORT_INVALID_STATE)
+      return ok({ data: { received, total, status: moved.job.status } })
+    },
+
+    async getAnalysis(actorId: string, orgId: string, jobId: string) {
+      const found = await loadVisible(actorId, orgId, jobId)
+      if (!found.ok) return failWith(found.code)
+      const { job } = found
+      const headers = (job.parseSettings as { headers?: string[] }).headers
+      if (!headers || job.status === "UPLOADED") return failWith(Err.IMPORT_INVALID_STATE)
+      const staged = await repo.listStagedRows(orgId, jobId, 200)
+      const rows = staged.map((r) => ((r.source as { cells?: string[] }).cells ?? []) as string[])
+      return ok({ data: analyzeRows(headers, rows, job.totalRows) })
+    },
   }
+}
+
+/** Metadata only: no path separators or control characters, at most 120 characters. */
+export function sanitizeFileName(name: string): string {
+  // eslint-disable-next-line no-control-regex
+  const clean = name.replace(/[\\/\u0000-\u001f\u007f]/g, "_").trim()
+  return clean.slice(0, DATA_EXCHANGE_LIMITS.fileNameMaxLength) || "file"
 }
 
 export type DataExchangeService = ReturnType<typeof createDataExchangeService>

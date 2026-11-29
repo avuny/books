@@ -90,8 +90,47 @@ export function createDataExchangeRepository({ db }: { db: DB }): DataExchangeRe
 
     async insertRows(rows, tx) {
       if (rows.length === 0) return 0
-      const inserted = await ex(tx).insert(importRows).values(rows).returning({ id: importRows.id })
+      const inserted = await ex(tx)
+        .insert(importRows)
+        .values(rows)
+        .onConflictDoNothing({ target: [importRows.jobId, importRows.rowNo] })
+        .returning({ id: importRows.id })
       return inserted.length
+    },
+
+    async countRows(orgId, jobId, tx) {
+      const [row] = await ex(tx)
+        .select({ n: count() })
+        .from(importRows)
+        .where(and(eq(importRows.orgId, orgId), eq(importRows.jobId, jobId)))
+      return Number(row?.n ?? 0)
+    },
+
+    async listStagedRows(orgId, jobId, limit, tx) {
+      return ex(tx)
+        .select()
+        .from(importRows)
+        .where(and(eq(importRows.orgId, orgId), eq(importRows.jobId, jobId)))
+        .orderBy(asc(importRows.rowNo))
+        .limit(limit)
+    },
+
+    async findJobByIdempotencyKey(orgId, key, tx) {
+      const [row] = await ex(tx)
+        .select()
+        .from(importJobs)
+        .where(and(eq(importJobs.orgId, orgId), eq(importJobs.idempotencyKey, key)))
+        .limit(1)
+      return row ?? null
+    },
+
+    async patchJob(orgId, jobId, patch, tx) {
+      const [row] = await ex(tx)
+        .update(importJobs)
+        .set({ ...patch, updatedAt: new Date() })
+        .where(and(eq(importJobs.orgId, orgId), eq(importJobs.id, jobId)))
+        .returning()
+      return row ?? null
     },
 
     async claimRows(orgId, jobId, limit, leaseSeconds, tx) {
