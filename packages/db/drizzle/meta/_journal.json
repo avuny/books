@@ -330,6 +330,13 @@
       "when": 1795927630596,
       "tag": "0046_seed_change_requests",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1795937514394,
+      "tag": "0047_payment_providers",
+      "breakpoints": true
     }
   ]
 }
