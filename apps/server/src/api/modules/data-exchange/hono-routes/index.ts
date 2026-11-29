@@ -4,6 +4,7 @@ import { dataExchangeService } from "../deps.js"
 import { appendImportRowsRoute } from "./append-import-rows.route.js"
 import { createImportJobRoute } from "./create-import-job.route.js"
 import { saveImportMappingRoute } from "./save-import-mapping.route.js"
+import { validateImportRoute } from "./validate-import.route.js"
 import { suggestImportMappingRoute } from "./suggest-import-mapping.route.js"
 import { getImportAnalysisRoute } from "./get-import-analysis.route.js"
 import { getImportJobRoute } from "./get-import-job.route.js"
@@ -21,6 +22,7 @@ export const createDataExchangeRoutes = (deps: RouteDeps) => {
   router.route("/", getImportAnalysisRoute(deps))
   router.route("/", saveImportMappingRoute(deps))
   router.route("/", suggestImportMappingRoute(deps))
+  router.route("/", validateImportRoute(deps))
   return router
 }
 
