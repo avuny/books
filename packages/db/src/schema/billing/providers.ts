@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm"
 import { boolean, check, index, integer, jsonb, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core"
 import { platformAdmins } from "../platform/admins.js"
 import { planPrices } from "./plans.js"
-import { lengthBetween, matchesRegex, pk, timestamps } from "../_helpers.js"
+import { lengthBetween, matchesRegex, pk, timestamps, timestamptz } from "../_helpers.js"
 
 /**
  * PAYMENT_PROVIDERS: gateway registry (saas-architecture SPEC, decision Q25). Gateways are data:
@@ -57,5 +57,34 @@ export const planPriceProviderRefs = pgTable(
   (t) => [
     uniqueIndex("plan_price_provider_refs_uidx").on(t.planPriceId, t.provider),
     check("plan_price_provider_refs_ref_chk", lengthBetween(t.ref, 1, 200)),
+  ]
+)
+
+/**
+ * PROVIDER_EVENTS: the event ledger (SPEC R18, AC8). Every gateway event is written here before
+ * any handler logic, unique per `(provider, event_id)`, so a replayed or duplicated delivery is
+ * recognised. `processedAt` is set once the event has been applied (or deliberately skipped as
+ * stale); `outcome` says which. The payload is kept for replay and is redacted when shown (PA-R11).
+ */
+export const providerEvents = pgTable(
+  "provider_events",
+  {
+    id: pk(),
+    provider: text("provider").notNull(),
+    eventId: text("event_id").notNull(),
+    type: text("type").notNull(),
+    receivedAt: timestamptz("received_at").notNull().defaultNow(),
+    processedAt: timestamptz("processed_at"),
+    outcome: text("outcome").$type<"applied" | "stale" | "unmatched" | "ignored" | "failed">(),
+    error: text("error"),
+    payload: jsonb("payload").$type<Record<string, unknown>>().notNull().default({}),
+  },
+  (t) => [
+    uniqueIndex("provider_events_provider_event_uidx").on(t.provider, t.eventId),
+    index("provider_events_received_idx").on(t.receivedAt),
+    check(
+      "provider_events_outcome_chk",
+      sql`${t.outcome} is null or ${t.outcome} in ('applied', 'stale', 'unmatched', 'ignored', 'failed')`
+    ),
   ]
 )
