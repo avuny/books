@@ -19,10 +19,19 @@ Do NOT merge, do NOT push to dev/main, do NOT create the PR (coordinator does th
 
 ## In Progress
 
-- [ ] Push branch via PAT git-data API — started: 2026-11-29 19:52
+(none — LP2 complete)
 
 ## Completed
 
+- [x] Push branch via PAT git-data API (`/tmp/push-lead-p2.py`,
+  blobs→trees→commits→ref, no force) — completed: 2026-11-29 20:00.
+  Remote branch `bot-005/crm-lead-p2` already existed at the base
+  6f0cb7b4 (created by the coordinator); the ref was PATCHed, not
+  created. Remote SHAs differ from local ones (the API normalizes
+  commit bytes) but trees, messages, author and dates are identical
+  (verified by fetch + `git diff --stat` = empty). Remote commits:
+  LP2-01 d6272dac, LP2-02 68df7948, LP2-03 d8df77f2, LP2-04 925d2edc.
+  No PR created — branch returned for the coordinator to PR.
 - [x] LP2-04 integration tests (`lead.routes.int.test.ts`, `enableCrm`
   test-support helper) — written, NOT run locally (no Docker/Postgres
   in this VM; `test:int` fails at global setup with `fetch failed`) —
@@ -260,8 +269,9 @@ Do NOT merge, do NOT push to dev/main, do NOT create the PR (coordinator does th
 
 ## Next Steps
 
-1. LP2-02: restore lifecycle methods + lifecycle unit tests from
-   /tmp/lead-full/, run unit tests + typecheck, commit.
-2. LP2-03: RBAC + routes + locales + mount + codegen; commit.
-3. LP2-04: integration tests; run if test DB available; commit.
-4. Push branch via PAT git-data API; return summary (no PR).
+1. Coordinator: open the PR from `bot-005/crm-lead-p2` to `dev`
+   (4 LP2 commits on top of 6f0cb7b4; remote HEAD 925d2edc).
+2. Run `pnpm --filter @avuny/books-server test:int lead` where a test
+   DB exists — `lead.routes.int.test.ts` was written but never run.
+3. LP3 web (lead UI) per issue #236; note the sidebar CRM group
+   already exists in the registry from LP1.
