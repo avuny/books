@@ -27,18 +27,18 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
 | ID | Task | Done when | Status |
 |---|---|---|---|
 | P0-01 | Source discovery and permission matrix | done, SPEC 5.6 (2026-11-29) | [x] |
-| P0-02 | Owner answers SPEC section 12 | Owner told us to start implementing on 2026-11-29 (WhatsApp 15:50 Cairo). The six defaults below apply until he changes one. | [x] |
+| P0-02 | Owner answers SPEC section 12 | Owner told us to start implementing on 2026-11-29 (WhatsApp 15:50 Cairo). He did not answer the six items one by one, so the defaults below are documented implementation defaults, not individually approved decisions. His thumbs up supports the screenshot 4 direction (D1). Change one if he asks. | [x] |
 | P0-03 | Re-check 5.6 against `dev` before phase 1 | no drift, or SPEC updated | [ ] |
 
 ## Decision log
 | ID | Decision (default applied) | Status | Owner response |
 |---|---|---|---|
-| D1 | Layout from screenshot 4, polish from the dark ones | default | |
-| D2 | No AI panels in v1 | default | |
-| D3 | No `read:dashboard` permission | default | |
-| D4 | Calendar year, no fiscal year setting | default | |
-| D5 | Latin digits in Arabic | default | |
-| D6 | Stock value only for `read:accounting` | default | |
+| D1 | Layout from screenshot 4, polish from the dark ones | default (implementation default) | |
+| D2 | No AI panels in v1 | default (implementation default) | |
+| D3 | No `read:dashboard` permission | default (implementation default) | |
+| D4 | Calendar year, no fiscal year setting | default (implementation default) | |
+| D5 | Latin digits in Arabic | default (implementation default) | |
+| D6 | Stock value only for `read:accounting` | default (implementation default) | |
 
 ## Deviations
 - API paths. SPEC 6 says `/organizations/{orgId}/dashboard/...`. The server mounts modules by name, so the real paths are `/api/dashboard/organizations/{orgId}/layout` and `/api/dashboard/organizations/{orgId}/widgets/{widgetId}`. Same shape as `accounting`. (phase 1)
