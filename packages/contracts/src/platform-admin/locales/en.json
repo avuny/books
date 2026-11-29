@@ -6,7 +6,8 @@
       "roles": "Roles",
       "plans": "Plans",
       "registry": "Registry",
-      "roleDefaults": "Role defaults"
+      "roleDefaults": "Role defaults",
+      "organizations": "Organizations"
     },
     "signOut": "Sign out",
     "signingOut": "Signing out…",
@@ -408,5 +409,52 @@
     "export": "Export patch",
     "close": "Close",
     "showPatch": "Show patch"
+  },
+  "organizations": {
+    "title": "Organizations",
+    "description": "Account details and counts only. Customer business data is never shown here.",
+    "searchPlaceholder": "Name, code or owner email",
+    "search": "Search",
+    "anyStatus": "Any status",
+    "none": "No organizations match.",
+    "previous": "Previous",
+    "next": "Next",
+    "notFound": "Organization not found.",
+    "columns": {
+      "name": "Organization",
+      "owner": "Owner",
+      "plan": "Plan",
+      "members": "Members",
+      "status": "Status",
+      "created": "Created"
+    },
+    "detail": {
+      "country": "Country",
+      "currency": "Currency",
+      "timezone": "Timezone",
+      "trialUsed": "Trial used",
+      "graceUntil": "Limits grace until",
+      "membersBreakdown": "{{owner}} owner, {{managed}} managed, {{portal}} portal, {{inactive}} inactive",
+      "subscription": "Subscription",
+      "status": "Status",
+      "version": "Plan version",
+      "unpinned": "Follows published",
+      "pendingVersion": "Pending version",
+      "trialEnds": "Trial ends",
+      "periodStart": "Period start",
+      "periodEnd": "Period end",
+      "cancelAtEnd": "Cancels at period end",
+      "yes": "Yes",
+      "no": "No",
+      "noSubscription": "No live subscription.",
+      "modules": "Module switches",
+      "modulesDefault": "No switches set. Catalog defaults apply.",
+      "overrides": "Entitlement overrides",
+      "noOverrides": "No overrides.",
+      "until": "until",
+      "limits": "Resolved limits",
+      "noLimits": "No snapshot yet.",
+      "usageNote": "Usage against limits is not shown yet."
+    }
   }
 }

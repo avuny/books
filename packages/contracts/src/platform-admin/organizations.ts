@@ -1,0 +1,86 @@
+import { z } from "@avuny/zod"
+
+/**
+ * Organizations screens (A4-01, PA-R13, PA-R14). Account-level metadata and counts only: never
+ * the customer's business data, never a secret.
+ */
+
+export const PlatformOrganizationErrorCode = {
+  ORGANIZATION_NOT_FOUND: "ORGANIZATION_NOT_FOUND",
+  INVALID_CURSOR: "INVALID_CURSOR",
+} as const
+export type PlatformOrganizationErrorCode =
+  (typeof PlatformOrganizationErrorCode)[keyof typeof PlatformOrganizationErrorCode]
+
+export const PlatformOrganizationListQuerySchema = z.object({
+  search: z.string().trim().max(100).optional(),
+  status: z.enum(["active", "suspended", "closed"]).optional(),
+  country: z.string().length(2).optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(25),
+  cursor: z.string().max(200).optional(),
+})
+export type PlatformOrganizationListQuery = z.infer<typeof PlatformOrganizationListQuerySchema>
+
+export const PlatformOrganizationListItemSchema = z.object({
+  id: z.string().uuid(),
+  code: z.string(),
+  name: z.string(),
+  status: z.string(),
+  countryCode: z.string().nullable(),
+  createdAt: z.string(),
+  ownerEmail: z.string().nullable(),
+  memberCount: z.number().int(),
+  planName: z.string().nullable(),
+  subscriptionStatus: z.string().nullable(),
+  accessState: z.string().nullable(),
+})
+export type PlatformOrganizationListItem = z.infer<typeof PlatformOrganizationListItemSchema>
+
+export const PlatformOrganizationListSchema = z.object({
+  items: z.array(PlatformOrganizationListItemSchema),
+  /** Pass back as `cursor` for the next page; null on the last page. */
+  nextCursor: z.string().nullable(),
+})
+export type PlatformOrganizationList = z.infer<typeof PlatformOrganizationListSchema>
+
+export const PlatformOrganizationDetailSchema = PlatformOrganizationListItemSchema.extend({
+  defaultCurrency: z.string(),
+  timezone: z.string(),
+  trialUsedAt: z.string().nullable(),
+  limitsGraceUntil: z.string().nullable(),
+  members: z.object({
+    owner: z.number().int(),
+    managed: z.number().int(),
+    portal: z.number().int(),
+    inactive: z.number().int(),
+  }),
+  subscription: z
+    .object({
+      id: z.string().uuid(),
+      status: z.string(),
+      planCode: z.string(),
+      planVersion: z.number().int().nullable(),
+      pendingPlanVersion: z.number().int().nullable(),
+      trialEndsAt: z.string().nullable(),
+      currentPeriodStart: z.string().nullable(),
+      currentPeriodEnd: z.string().nullable(),
+      cancelAtPeriodEnd: z.boolean(),
+    })
+    .nullable(),
+  /** Owner switches. A module with no row follows the catalog default. */
+  modules: z.array(z.object({ key: z.string(), enabled: z.boolean() })),
+  overrides: z.array(
+    z.object({
+      key: z.string(),
+      value: z.union([z.boolean(), z.string(), z.number()]),
+      reason: z.string(),
+      expiresAt: z.string().nullable(),
+    })
+  ),
+  /** Resolved limits from the entitlement snapshot (limit.* keys). Usage counters are not shown yet. */
+  limits: z.array(z.object({ key: z.string(), value: z.unknown() })),
+  entitlementsVersion: z.number().int().nullable(),
+})
+export type PlatformOrganizationDetail = z.infer<typeof PlatformOrganizationDetailSchema>
+
+export const PlatformOrganizationParamsSchema = z.object({ orgId: z.string().uuid() })
