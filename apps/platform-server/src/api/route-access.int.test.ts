@@ -26,6 +26,7 @@ import {
 import { PLATFORM_ADMIN_ROUTE_ACCESS } from "./modules/platform-admin/platform-admin.permissions.js"
 import { PLATFORM_REGISTRY_ROUTE_ACCESS } from "./modules/platform-registry/platform-registry.permissions.js"
 import { PLATFORM_ORGANIZATION_ROUTE_ACCESS } from "./modules/platform-organization/platform-organization.permissions.js"
+import { PLATFORM_USER_ROUTE_ACCESS } from "./modules/platform-user/platform-user.permissions.js"
 import { PLATFORM_SEED_CHANGE_ROUTE_ACCESS } from "./modules/platform-seed-change/platform-seed-change.permissions.js"
 import { PLATFORM_PLAN_ROUTE_ACCESS } from "./modules/platform-plan/platform-plan.permissions.js"
 import { PLATFORM_ROLE_ROUTE_ACCESS } from "./modules/platform-role/platform-role.permissions.js"
@@ -175,6 +176,7 @@ const ROUTE_ACCESS: Record<string, PlatformRouteAccess> = {
   ...PLATFORM_REGISTRY_ROUTE_ACCESS,
   ...PLATFORM_SEED_CHANGE_ROUTE_ACCESS,
   ...PLATFORM_ORGANIZATION_ROUTE_ACCESS,
+  ...PLATFORM_USER_ROUTE_ACCESS,
 }
 
 const ADMIN_ID = "11111111-1111-4111-8111-111111111111"
@@ -235,6 +237,24 @@ const REQUESTS: Record<
     body: { key: "denied_clone", name: "Denied clone" },
   },
   "GET /platform-registry": { method: "GET", path: "/platform-registry" },
+  "GET /platform-users": { method: "GET", path: "/platform-users" },
+  "GET /platform-users/{userId}": {
+    method: "GET",
+    path: `/platform-users/${ROLE_ID}`,
+  },
+  "POST /platform-users/{userId}/disable": {
+    method: "POST",
+    path: `/platform-users/${ROLE_ID}/disable`,
+    body: { reason: "denied" },
+  },
+  "POST /platform-users/{userId}/enable": {
+    method: "POST",
+    path: `/platform-users/${ROLE_ID}/enable`,
+  },
+  "POST /platform-users/{userId}/revoke-sessions": {
+    method: "POST",
+    path: `/platform-users/${ROLE_ID}/revoke-sessions`,
+  },
   "GET /platform-organizations": {
     method: "GET",
     path: "/platform-organizations",

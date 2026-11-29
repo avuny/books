@@ -7,7 +7,8 @@
       "plans": "Plans",
       "registry": "Registry",
       "roleDefaults": "Role defaults",
-      "organizations": "Organizations"
+      "organizations": "Organizations",
+      "users": "Users"
     },
     "signOut": "Sign out",
     "signingOut": "Signing out…",
@@ -455,6 +456,38 @@
       "limits": "Resolved limits",
       "noLimits": "No snapshot yet.",
       "usageNote": "Usage against limits is not shown yet."
+    }
+  },
+  "users": {
+    "title": "Users",
+    "description": "Tenant users. Passwords and tokens are never shown.",
+    "searchPlaceholder": "Name, email, phone or username",
+    "none": "No users match.",
+    "notFound": "User not found.",
+    "columns": {
+      "name": "Name",
+      "email": "Email",
+      "organizations": "Organizations",
+      "status": "Status",
+      "lastSignIn": "Last sign-in"
+    },
+    "detail": {
+      "reason": "Reason",
+      "identifiers": "Sign-in identifiers",
+      "primary": "primary",
+      "unverified": "unverified",
+      "memberships": "Organizations and roles",
+      "noMemberships": "Not a member of any organization.",
+      "inactive": "inactive",
+      "activity": "Sessions",
+      "activeSessions": "{{count}} active sessions",
+      "revokeSessions": "Revoke all sessions",
+      "revoked": "Revoked {{count}} sessions.",
+      "disable": "Disable user",
+      "enable": "Enable user",
+      "disabled": "User disabled and signed out everywhere.",
+      "enabled": "User enabled.",
+      "disableNote": "Disabling signs the user out of every device. A reason is required and is audited."
     }
   }
 }
