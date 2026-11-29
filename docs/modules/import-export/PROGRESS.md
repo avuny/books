@@ -14,7 +14,7 @@ Tick a task only when its "done when" is true and evidence is in the Verificatio
 Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` not applicable (say why)
 
 ## Next action
-> **Phase 7** (#140): items, parties, opening stock and opening balances. Read the Phase 7 plan first, and talk to Bot-003 before touching opening stock or costing. Phase 6 (#139) is done (#248, #250, #253 and the part 4 PR); phase 5 (#138) is done (#241, #243, #245).
+> **Phase 7** (#140): items, parties, opening stock and opening balances. Part 1 (items import and export) is in its PR; next customers and vendors, then opening stock (after Bot-003 answers on #117), then opening balances. Read the Phase 7 plan first, and talk to Bot-003 before touching opening stock or costing. Phase 6 (#139) is done (#248, #250, #253 and the part 4 PR); phase 5 (#138) is done (#241, #243, #245).
 
 ## Status board
 | Phase | Title | Gate | Status |
@@ -26,7 +26,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` 
 | 4 | Validation, execution, simple entities | AC1-4, 17, 18, 23, 26-28 | [x] |
 | 5 | Generic export CSV and JSON | AC7, 8, 24 | [x] |
 | 6 | References, templates, external ids | AC3, 5, 11 | [x] parts 1 to 4 (#248, #250, #253, part 4 PR) |
-| 7 | Items, parties, opening data | AC6, 9, 12, 16 | [ ] |
+| 7 | Items, parties, opening data | AC6, 9, 12, 16 | [~] part 1 items in PR |
 | 8 | Draft SO and PO | AC14, 15 | [ ] |
 | 9 | Inventory and accounting drafts, proposal | draft only | [ ] |
 | 10 | XLSX | AC8 for XLSX | [ ] |
@@ -165,3 +165,15 @@ Phase 6 deviations:
 - Part 2: the source system recorded is the job source (`generic`, `quickbooks`, ...), not `generic:<label>`; a label needs the profile work of phase 11. A repeated external id inside one file is caught at write time (second row fails), not at validation.
 - Part 3: no new permission keys; a template is used with the import or export key of its entity and ORG templates are not limited to admins. Applying a template in the import wizard (pick by fingerprint, load the definition) is UI work in part 4.
 - Part 4: create-missing (categories, units, payment terms) and a per-field reference map editor are not built. A missing or ambiguous reference blocks the row with a readable code; fix the file or add the record first. Phase 7 will need them for items (category and unit), so they come back there.
+
+## Phase 7: items, parties, opening data (#140)
+| Task | Status | Notes |
+|---|---|---|
+| Items descriptor | [x] | part 1: name, sku, barcode, description, category and unit (references), selling price, reorder point, flags. No cost data. Match order: external id, then sku, barcode (must agree, else `IMPORT_MATCH_CONFLICT`), then name. Leading zeros in barcodes are kept. Items are also exportable |
+| Customers and vendors | [ ] | part 2 |
+| Item opening stock | [ ] | part 3, waits for Bot-003 on #117 |
+| Opening balances (typed confirmation) | [ ] | part 4 |
+| Entry points from list pages | [ ] | later part |
+
+Phase 7 deviations:
+- Part 1: units are matched by symbol or name and always create the item with its own single-unit collection (`baseUnitId`); reusing an existing unit collection is not importable yet. `isActive` only applies to updates (the create schema has no such field). Batch and expiry flags other than `isBatchTracked` are not importable, and valuation method is left at the default.

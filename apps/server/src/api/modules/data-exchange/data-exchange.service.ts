@@ -338,6 +338,7 @@ export function createDataExchangeService(deps: DataExchangeServiceDeps) {
         cursor = 0
       }
       const existing = (await deps.existingKeys?.(job.entity, orgId)) ?? new Set<string>()
+      const matchIds = (await deps.matchIds?.(job.entity, orgId)) ?? undefined
       const referenceIndexes: Record<string, ReferenceIndex> = {}
       const ownIndex = await deps.referenceIndex?.(job.entity, orgId)
       if (ownIndex) referenceIndexes[job.entity] = ownIndex
@@ -359,6 +360,7 @@ export function createDataExchangeService(deps: DataExchangeServiceDeps) {
           existingKeys: existing,
           referenceIndexes,
           externalIds: ownIndex?.external,
+          matchIds,
         })
         if (r.action !== "REJECT") seen.add(r.key)
         return { id: row.id, ...r }
