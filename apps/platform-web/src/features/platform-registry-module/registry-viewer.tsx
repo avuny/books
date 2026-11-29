@@ -127,6 +127,15 @@ export function RegistryViewer() {
                       <TableCell className="text-muted-foreground">
                         {m.product}
                       </TableCell>
+                      <TableCell>
+                        {editButton(
+                          "option",
+                          m.key.replace(/_([a-z0-9])/g, (_, ch: string) =>
+                            ch.toUpperCase()
+                          ),
+                          m.sidebar!.label.en
+                        )}
+                      </TableCell>
                     </TableRow>
                   ))}
               </>
