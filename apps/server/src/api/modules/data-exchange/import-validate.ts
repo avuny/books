@@ -71,6 +71,17 @@ export function validateRow(a: ValidateRowArgs): ValidatedRow {
     return reject()
   }
 
+  if (a.descriptor.group) {
+    // A document: the first valid row of a key leads, later rows are its lines. The source document
+    // number is the external id, so a document that was imported before is refused (rerun safe).
+    const docHits = a.externalIds?.get(key) ?? a.externalIds?.get(String(input.documentKey ?? "").trim()) ?? []
+    if (docHits.length > 0) {
+      issues.push({ field: "documentKey", code: "IMPORT_DUPLICATE_EXISTING", severity: "error" })
+      return reject()
+    }
+    return { input, action: a.seenKeys.has(key) ? "SKIP" : "CREATE", issues, key }
+  }
+
   if (a.seenKeys.has(key)) {
     issues.push({ field: null, code: "IMPORT_DUPLICATE_IN_FILE", severity: "error" })
     return reject()
