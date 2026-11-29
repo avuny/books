@@ -1,3 +1,4 @@
+import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { Badge } from "@workspace/ui/components/badge"
@@ -11,13 +12,53 @@ import {
   TableRow,
 } from "@workspace/ui/components/table"
 
-import { usePlatformGetRegistry } from "@/api"
+import { Button } from "@workspace/ui/components/button"
+
+import { usePlatformGetRegistry, usePlatformListSidebarOverrides } from "@/api"
+import { useCurrentAdmin } from "@/features/platform-auth-module"
+
+import {
+  SidebarOverrideDialog,
+  type OverrideTarget,
+} from "./sidebar-override-dialog"
 
 /** Read-only view of the code registry (A3-01). Nothing here writes. */
 export function RegistryViewer() {
   const { t } = useTranslation("platform-admin")
   const query = usePlatformGetRegistry()
   const data = query.data?.data
+  const overridesQuery = usePlatformListSidebarOverrides()
+  const { hasPermission } = useCurrentAdmin()
+  const canEdit = hasPermission("update:platform-permission-catalog")
+  const [target, setTarget] = useState<OverrideTarget | null>(null)
+  const overrides = overridesQuery.data?.data.overrides ?? []
+  const find = (kind: "heading" | "option", name: string) =>
+    overrides.find((o) => o.kind === kind && o.name === name) ?? null
+  const editButton = (
+    kind: "heading" | "option",
+    name: string,
+    label: string
+  ) => {
+    const current = find(kind, name)
+    return (
+      <div className="flex items-center justify-end gap-2">
+        {current && (
+          <Badge variant="outline">{t("registry.override.overridden")}</Badge>
+        )}
+        {canEdit && (
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() =>
+              setTarget({ kind, name, registryLabel: label, current })
+            }
+          >
+            {t("registry.override.edit")}
+          </Button>
+        )}
+      </div>
+    )
+  }
 
   if (query.isPending || !data) {
     return (
@@ -30,6 +71,7 @@ export function RegistryViewer() {
 
   return (
     <div className="space-y-8">
+      <SidebarOverrideDialog target={target} onClose={() => setTarget(null)} />
       <div>
         <h1 className="text-lg font-semibold text-foreground">
           {t("registry.title")}
@@ -50,6 +92,7 @@ export function RegistryViewer() {
               <TableHead>{t("registry.columns.icon")}</TableHead>
               <TableHead>{t("registry.columns.path")}</TableHead>
               <TableHead>{t("registry.columns.product")}</TableHead>
+              <TableHead />
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -64,6 +107,9 @@ export function RegistryViewer() {
                   </TableCell>
                   <TableCell />
                   <TableCell />
+                  <TableCell>
+                    {editButton("heading", group.key, group.label.en)}
+                  </TableCell>
                 </TableRow>
                 {data.modules
                   .filter((m) => m.sidebar?.group === group.key)

@@ -366,6 +366,23 @@
     "grantable": "grantable",
     "logged": "logged as {{event}}",
     "scopable": "Can be limited to one record",
-    "notInSidebar": "Not in the sidebar"
+    "notInSidebar": "Not in the sidebar",
+    "override": {
+      "title": "Edit {{name}}",
+      "description": "Changes the sidebar for every organization. Empty fields use the registry value.",
+      "labelEn": "Label (English)",
+      "labelAr": "Label (Arabic)",
+      "icon": "Icon name",
+      "order": "Position",
+      "orderHint": "Registry items sit at 10, 20, 30 and so on. Use a number between two to place it there.",
+      "hidden": "Hide this link from the sidebar",
+      "noPermission": "This never grants or removes a permission. Users keep the access they have.",
+      "reset": "Reset to registry",
+      "save": "Save",
+      "orderInvalid": "Position must be a whole number, 0 or more",
+      "edit": "Edit",
+      "overridden": "Overridden",
+      "stale": "Stale: the registry no longer has this key"
+    }
   }
 }
