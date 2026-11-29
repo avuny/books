@@ -380,6 +380,17 @@ export const PostBusinessEventSchema = z.discriminatedUnion("event", [
     ...eventBase,
     inventoryCostMinor: positiveAmount,
   }),
+  /**
+   * Supplier credit note for returned billed goods: Dr Accounts Payable (credit value plus tax), Cr Goods Received Not
+   * Invoiced (the engine cost the return took out), Purchase Price Variance for the difference, Cr Input Tax.
+   */
+  z.object({
+    event: z.literal("supplier_credit_note"),
+    ...eventBase,
+    goodsMinor: positiveAmount,
+    inventoryCostMinor: amount,
+    taxMinor: amount.default("0"),
+  }),
   /** Freight and similar: capitalized into inventory only when directly attributable, else expensed. */
   z.object({
     event: z.literal("landed_cost"),

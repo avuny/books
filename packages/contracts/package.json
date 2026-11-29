@@ -185,6 +185,11 @@
       "import": "./dist/stock-movement/index.js",
       "default": "./dist/stock-movement/index.js"
     },
+    "./supplier-credit-note": {
+      "types": "./dist/supplier-credit-note/index.d.ts",
+      "import": "./dist/supplier-credit-note/index.js",
+      "default": "./dist/supplier-credit-note/index.js"
+    },
     "./unit": {
       "types": "./dist/unit/index.d.ts",
       "import": "./dist/unit/index.js",
