@@ -2,6 +2,7 @@ import {
   PlatformManagementErrorCode as Code,
   PlatformPlanErrorCode as PlanCode,
   PlatformOrganizationErrorCode,
+  PlatformUserErrorCode,
   PlatformSeedChangeErrorCode,
   PlatformSidebarOverrideErrorCode,
 } from "@avuny/contracts/platform-admin"
@@ -127,5 +128,23 @@ export const platformOrganizationErrorsHttpMap = {
   [PlatformOrganizationErrorCode.INVALID_CURSOR]: {
     statusCode: 422,
     responseMessage: "Invalid cursor",
+  },
+} as const
+
+/** HTTP mapping for tenant user screens (A4-03). */
+export const platformUserErrorsHttpMap = {
+  [PlatformUserErrorCode.USER_NOT_FOUND]: { statusCode: 404, responseMessage: "User not found" },
+  [PlatformUserErrorCode.INVALID_CURSOR]: { statusCode: 422, responseMessage: "Invalid cursor" },
+  [PlatformUserErrorCode.ALREADY_DISABLED]: {
+    statusCode: 409,
+    responseMessage: "This user is already disabled",
+  },
+  [PlatformUserErrorCode.NOT_DISABLED]: {
+    statusCode: 409,
+    responseMessage: "This user is not disabled",
+  },
+  [PlatformUserErrorCode.PROTECTED_USER]: {
+    statusCode: 403,
+    responseMessage: "This user cannot be disabled from the panel",
   },
 } as const

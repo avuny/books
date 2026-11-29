@@ -37,4 +37,7 @@ export const PLATFORM_AUDIT_ACTIONS = {
   SEED_CHANGE_CREATED: "created",
   SEED_CHANGE_EXPORTED: "exported",
   SEED_CHANGE_CLOSED: "closed",
+  USER_DISABLED: "user_disabled",
+  USER_ENABLED: "user_enabled",
+  USER_SESSIONS_REVOKED: "user_sessions_revoked",
 } as const

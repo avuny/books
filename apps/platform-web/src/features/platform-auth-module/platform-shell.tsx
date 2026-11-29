@@ -80,6 +80,14 @@ export function PlatformShell({ children }: PlatformShellProps) {
               {t("shell.nav.organizations")}
             </Link>
           )}
+          {hasPermission("read:platform-user") && (
+            <Link
+              to="/users"
+              className={buttonVariants({ variant: "ghost", size: "sm" })}
+            >
+              {t("shell.nav.users")}
+            </Link>
+          )}
           {hasPermission("read:platform-permission-catalog") && (
             <Link
               to="/registry"
