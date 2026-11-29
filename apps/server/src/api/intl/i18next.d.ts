@@ -3,6 +3,7 @@ import type adminEn from "./locales/admin/en.json"
 import type authEn from "./locales/auth/en.json"
 import type batchEn from "./locales/batch/en.json"
 import type customerPaymentEn from "./locales/customer-payment/en.json"
+import type dashboardEn from "./locales/dashboard/en.json"
 import type geoEn from "./locales/geo/en.json"
 import type inventoryAdjustmentEn from "./locales/inventory-adjustment/en.json"
 import type inventoryTransferEn from "./locales/inventory-transfer/en.json"
@@ -36,6 +37,7 @@ type AdminMessages = typeof adminEn
 type AuthMessages = typeof authEn
 type BatchMessages = typeof batchEn
 type CustomerPaymentMessages = typeof customerPaymentEn
+type DashboardMessages = typeof dashboardEn
 type GeoMessages = typeof geoEn
 type InventoryAdjustmentMessages = typeof inventoryAdjustmentEn
 type InventoryTransferMessages = typeof inventoryTransferEn
@@ -74,6 +76,7 @@ declare module "i18next" {
       batch: BatchMessages
       "customer-payment": CustomerPaymentMessages
       customerPayment: CustomerPaymentMessages
+      dashboard: DashboardMessages
       geo: GeoMessages
       "inventory-adjustment": InventoryAdjustmentMessages
       inventoryAdjustment: InventoryAdjustmentMessages
