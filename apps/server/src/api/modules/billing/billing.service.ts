@@ -161,7 +161,8 @@ export async function startGatewayCheckout(
   db: DB,
   orgId: string,
   body: GatewayCheckoutBody,
-  returnBase: string
+  returnBase: string,
+  buyer?: { name?: string; email?: string }
 ): Promise<R<{ invoice: BillingInvoice; redirectUrl: string }>> {
   const mode = billingMode()
   const allowed = await listBuyerProviders(db, orgId, mode, body.currency)
@@ -183,6 +184,7 @@ export async function startGatewayCheckout(
       interval: body.interval,
       successUrl: `${returnBase}/billing?paid=1`,
       cancelUrl: `${returnBase}/billing`,
+      buyer,
     })
   )
   if (!r.ok) return failCode(r.code)
