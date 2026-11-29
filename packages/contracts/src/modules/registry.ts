@@ -240,6 +240,14 @@ export const MODULES = {
       reverse: { permission: true, event: "reversed" },
     },
   },
+  purchase_return: {
+    product: "purchasing",
+    actions: {
+      ...CRUD,
+      post: { permission: true, event: "posted" },
+      reverse: { permission: true, event: "reversed" },
+    },
+  },
   sales_delivery: {
     product: "sales",
     actions: {

@@ -344,6 +344,13 @@
       "when": 1795943851014,
       "tag": "0048_subscription_lifecycle",
       "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1795952998814,
+      "tag": "0049_purchase_return",
+      "breakpoints": true
     }
   ]
 }

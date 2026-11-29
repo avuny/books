@@ -371,6 +371,15 @@ export const PostBusinessEventSchema = z.discriminatedUnion("event", [
     inventoryCostMinor: amount.optional(),
     taxMinor: amount.default("0"),
   }),
+  /**
+   * Goods sent back against a purchase receipt: Dr Goods Received Not Invoiced, Cr Inventory, both at the cost the
+   * stock engine took out. No payable, tax or price variance here: those belong to the supplier credit note.
+   */
+  z.object({
+    event: z.literal("supplier_return_goods"),
+    ...eventBase,
+    inventoryCostMinor: positiveAmount,
+  }),
   /** Freight and similar: capitalized into inventory only when directly attributable, else expensed. */
   z.object({
     event: z.literal("landed_cost"),

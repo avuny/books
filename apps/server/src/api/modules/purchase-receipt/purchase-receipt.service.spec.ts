@@ -43,6 +43,10 @@ class InMemoryReceiptRepository implements PurchaseReceiptRepository {
     return row ? { row, lines: this.lines.filter((l) => l.purchaseReceiptId === id) } : null
   }
   billed = false
+  async hasPostedReturns() {
+    return false
+  }
+
   async hasPostedBills() {
     return this.billed
   }

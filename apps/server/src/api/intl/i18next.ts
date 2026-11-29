@@ -35,6 +35,8 @@ import purchaseOrderEn from "./locales/purchase-order/en.json" with { type: "jso
 import purchaseOrderAr from "./locales/purchase-order/ar.json" with { type: "json" }
 import purchaseReceiptEn from "./locales/purchase-receipt/en.json" with { type: "json" }
 import purchaseReceiptAr from "./locales/purchase-receipt/ar.json" with { type: "json" }
+import purchaseReturnEn from "./locales/purchase-return/en.json" with { type: "json" }
+import purchaseReturnAr from "./locales/purchase-return/ar.json" with { type: "json" }
 import purchaseShipmentEn from "./locales/purchase-shipment/en.json" with { type: "json" }
 import purchaseShipmentAr from "./locales/purchase-shipment/ar.json" with { type: "json" }
 import roleEn from "./locales/role/en.json" with { type: "json" }
@@ -94,6 +96,8 @@ export const resources = {
         purchaseOrder: purchaseOrderEn,
         "purchase-receipt": purchaseReceiptEn,
         purchaseReceipt: purchaseReceiptEn,
+        "purchase-return": purchaseReturnEn,
+        purchaseReturn: purchaseReturnEn,
         "purchase-shipment": purchaseShipmentEn,
         purchaseShipment: purchaseShipmentEn,
         role: roleEn,
@@ -146,6 +150,8 @@ export const resources = {
         purchaseOrder: purchaseOrderAr,
         "purchase-receipt": purchaseReceiptAr,
         purchaseReceipt: purchaseReceiptAr,
+        "purchase-return": purchaseReturnAr,
+        purchaseReturn: purchaseReturnAr,
         "purchase-shipment": purchaseShipmentAr,
         purchaseShipment: purchaseShipmentAr,
         role: roleAr,
@@ -182,7 +188,7 @@ export function installRequestLanguage(): void {
   i18next.init({
     lng: "en",
     fallbackLng: "en",
-    ns: ["accounting", "admin", "auth", "batch", "customer-payment", "customerPayment", "geo", "inventory-adjustment", "inventoryAdjustment", "inventory-transfer", "inventoryTransfer", "item", "item-category", "itemCategory", "organization", "organization-invitation", "organizationInvitation", "organization-user", "organizationUser", "otp", "party", "payment-term", "paymentTerm", "purchase-order", "purchaseOrder", "purchase-receipt", "purchaseReceipt", "purchase-shipment", "purchaseShipment", "role", "sales-credit-note", "salesCreditNote", "sales-delivery", "salesDelivery", "sales-invoice", "salesInvoice", "sales-order", "salesOrder", "sidebar", "unit", "unit-collection", "unitCollection", "users", "vendor-bill", "vendorBill", "vendor-payment", "vendorPayment", "warehouse", "warehouse-location", "warehouseLocation"],
+    ns: ["accounting", "admin", "auth", "batch", "customer-payment", "customerPayment", "geo", "inventory-adjustment", "inventoryAdjustment", "inventory-transfer", "inventoryTransfer", "item", "item-category", "itemCategory", "organization", "organization-invitation", "organizationInvitation", "organization-user", "organizationUser", "otp", "party", "payment-term", "paymentTerm", "purchase-order", "purchaseOrder", "purchase-receipt", "purchaseReceipt", "purchase-return", "purchaseReturn", "purchase-shipment", "purchaseShipment", "role", "sales-credit-note", "salesCreditNote", "sales-delivery", "salesDelivery", "sales-invoice", "salesInvoice", "sales-order", "salesOrder", "sidebar", "unit", "unit-collection", "unitCollection", "users", "vendor-bill", "vendorBill", "vendor-payment", "vendorPayment", "warehouse", "warehouse-location", "warehouseLocation"],
     defaultNS: "otp",
     resources,
     interpolation: { escapeValue: false },

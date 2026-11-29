@@ -16,6 +16,7 @@ import {
   type DB,
   type Tx,
 } from "@avuny/db"
+import { purchaseReturnLines, purchaseReturns } from "@avuny/db"
 import { isUniqueViolation } from "../shared/pg-errors.js"
 import type { BillableReceiptLine, VendorBillRepository } from "./vendor-bill.types.js"
 
@@ -78,6 +79,25 @@ export function createVendorBillRepository({ db }: { db: DB }): VendorBillReposi
     return new Map(rows.map((r) => [r.id, r.qty]))
   }
 
+  /** POSTED returned base quantity per receipt line and bucket (spec PR22). */
+  const returnedByLine = async (exec: DB | Tx, orgId: string, lineIds: readonly string[], against: "UNBILLED" | "BILLED") => {
+    if (lineIds.length === 0) return new Map<string, string>()
+    const rows = await exec
+      .select({ id: purchaseReturnLines.purchaseReceiptLineId, qty: sql<string>`coalesce(sum(${purchaseReturnLines.baseQuantity}), 0)::text` })
+      .from(purchaseReturnLines)
+      .innerJoin(purchaseReturns, and(eq(purchaseReturns.orgId, purchaseReturnLines.orgId), eq(purchaseReturns.id, purchaseReturnLines.purchaseReturnId)))
+      .where(
+        and(
+          eq(purchaseReturnLines.orgId, orgId),
+          inArray(purchaseReturnLines.purchaseReceiptLineId, [...lineIds]),
+          eq(purchaseReturnLines.against, against),
+          eq(purchaseReturns.status, "POSTED")
+        )
+      )
+      .groupBy(purchaseReturnLines.purchaseReceiptLineId)
+    return new Map(rows.map((r) => [r.id, r.qty]))
+  }
+
   const receiptRows = async (exec: DB | Tx, orgId: string, where: ReturnType<typeof and>, lock: boolean, excludeBillId?: string) => {
     const base = exec
       .select({
@@ -105,7 +125,17 @@ export function createVendorBillRepository({ db }: { db: DB }): VendorBillReposi
       .orderBy(asc(purchaseReceipts.number), asc(purchaseReceiptLines.lineNo))
     const rows = await (lock ? base.for("update", { of: purchaseReceiptLines }) : base)
     const billed = await billedByLine(exec, orgId, rows.map((r) => r.line.id), excludeBillId)
-    return rows.map((r): BillableReceiptLine => ({ ...r, billedBaseQty: billed.get(r.line.id) ?? "0" }))
+    const lineIds = rows.map((r) => r.line.id)
+    const returnedUnbilled = await returnedByLine(exec, orgId, lineIds, "UNBILLED")
+    const returnedBilled = await returnedByLine(exec, orgId, lineIds, "BILLED")
+    return rows.map(
+      (r): BillableReceiptLine => ({
+        ...r,
+        billedBaseQty: billed.get(r.line.id) ?? "0",
+        returnedUnbilledBaseQty: returnedUnbilled.get(r.line.id) ?? "0",
+        returnedBilledBaseQty: returnedBilled.get(r.line.id) ?? "0",
+      })
+    )
   }
 
   return {
@@ -298,7 +328,12 @@ export function createVendorBillRepository({ db }: { db: DB }): VendorBillReposi
         .select({ v: sql<string>`coalesce(sum(${vendorBills.receivedValue}), 0)::text` })
         .from(vendorBills)
         .where(and(eq(vendorBills.orgId, orgId), eq(vendorBills.status, "POSTED")))
-      return String(BigInt(r?.v ?? "0") - BigInt(b?.v ?? "0"))
+      // Goods sent back leave GRNI at the engine cost (spec PR24).
+      const [ret] = await db
+        .select({ v: sql<string>`coalesce(sum(${purchaseReturns.totalCost}), 0)::text` })
+        .from(purchaseReturns)
+        .where(and(eq(purchaseReturns.orgId, orgId), eq(purchaseReturns.status, "POSTED")))
+      return String(BigInt(r?.v ?? "0") - BigInt(b?.v ?? "0") - BigInt(ret?.v ?? "0"))
     },
 
     async loadReceiptForBilling(orgId, receiptId, tx) {

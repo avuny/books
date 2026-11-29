@@ -143,6 +143,7 @@
       "supplier_invoice": "Supplier invoice",
       "purchase_invoice": "Purchase invoice",
       "supplier_return": "Supplier return",
+      "supplier_return_goods": "Supplier return (goods)",
       "landed_cost": "Landed cost",
       "sale_revenue": "Sale",
       "sale_cost": "Cost of sale",

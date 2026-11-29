@@ -61,7 +61,7 @@ const supplierErrors = {
 } as const
 
 const unbilledBaseQty = (r: BillableReceiptLine) => {
-  const left = subQty(r.line.acceptedBaseQty, r.billedBaseQty)
+  const left = subQty(subQty(r.line.acceptedBaseQty, r.billedBaseQty), r.returnedUnbilledBaseQty)
   return cmpQty(left, "0") > 0 ? left : "0"
 }
 
@@ -433,6 +433,11 @@ export function createVendorBillService(deps: VendorBillServiceDeps) {
           if (!current) throw new PostingAbort(Err.VENDOR_BILL_NOT_FOUND)
           if (current.row.status !== "POSTED") throw new PostingAbort(Err.VENDOR_BILL_NOT_POSTED)
           if (await repo.hasPostedPayments(orgId, id, tx)) throw new PostingAbort(Err.VENDOR_BILL_HAS_PAYMENTS)
+          // Lock the receipt lines (same lock as return posting), then refuse when billed goods were sent back (PR19a).
+          const lineRows = await repo.loadReceiptLines(orgId, current.lines.map((l) => l.purchaseReceiptLineId), { lock: true, excludeBillId: id }, tx)
+          if (lineRows.some((r) => cmpQty(r.billedBaseQty, r.returnedBilledBaseQty) < 0)) {
+            throw new PostingAbort(Err.VENDOR_BILL_HAS_RETURNS)
+          }
           if (current.row.journalEntryId) {
             const journal = await deps.accounting.reverseJournalEntry(
               actorId,

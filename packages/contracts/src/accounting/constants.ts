@@ -114,6 +114,7 @@ export const ACCOUNTING_SOURCE_TYPES = {
   SUPPLIER_INVOICE: "supplier_invoice",
   PURCHASE_INVOICE: "purchase_invoice",
   SUPPLIER_RETURN: "supplier_return",
+  SUPPLIER_RETURN_GOODS: "supplier_return_goods",
   LANDED_COST: "landed_cost",
   SALE_REVENUE: "sale_revenue",
   SALE_COST: "sale_cost",
