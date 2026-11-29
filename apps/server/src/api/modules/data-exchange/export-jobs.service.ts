@@ -31,7 +31,8 @@ export const EXPORT_JOB_LIMITS = {
 const failWith = (code: Err) => fail({ error: code, msg: dataExchangeTranslationsEn.errors[code] })
 
 /** Columns for the chosen fields in order (all fields when none are chosen), or null when a field is not allowed. */
-export function resolveColumns(targets: readonly TargetField[], fields: readonly string[]): ExportColumn[] | null {
+export function resolveColumns(allTargets: readonly TargetField[], fields: readonly string[]): ExportColumn[] | null {
+  const targets = allTargets.filter((t) => t.exportable !== false)
   const byKey = new Map(targets.map((t) => [t.key, t]))
   const keys = fields.length > 0 ? fields : targets.map((t) => t.key)
   if (new Set(keys).size !== keys.length || keys.some((k) => !byKey.has(k))) return null

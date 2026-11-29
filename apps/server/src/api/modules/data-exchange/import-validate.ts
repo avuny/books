@@ -14,6 +14,8 @@ export interface ValidateRowArgs {
   existingKeys: ReadonlySet<string>
   currencyExponent?: number
   /** Lookup tables per target entity key. A reference field without an index keeps its value as is (ids only). */
+  /** External ids (any source system) of this entity to record ids. A hit makes the row an update of that record. */
+  externalIds?: ReadonlyMap<string, readonly string[]>
   referenceIndexes?: Readonly<Record<string, ReferenceIndex>>
 }
 
@@ -70,7 +72,13 @@ export function validateRow(a: ValidateRowArgs): ValidatedRow {
     issues.push({ field: null, code: "IMPORT_DUPLICATE_IN_FILE", severity: "error" })
     return reject()
   }
-  const exists = a.existingKeys.has(key)
+  const extId = typeof input.externalId === "string" ? input.externalId.trim() : ""
+  const extHits = extId ? (a.externalIds?.get(extId) ?? []) : []
+  if (extHits.length > 1) {
+    issues.push({ field: "externalId", code: "IMPORT_REF_AMBIGUOUS", severity: "error", params: { entity: a.descriptor.key, value: extId, matches: extHits.length } })
+    return reject()
+  }
+  const exists = a.existingKeys.has(key) || extHits.length === 1
   if (exists && a.mode === "CREATE_ONLY") {
     issues.push({ field: null, code: "IMPORT_DUPLICATE_EXISTING", severity: "error" })
     return reject()

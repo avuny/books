@@ -35,7 +35,7 @@ export function ExportWizard({ orgId, initialEntity }: { orgId: string; initialE
   const [error, setError] = useState<string | null>(null)
 
   const current = entities.find((e) => e.key === entity)
-  const fields = current?.fields ?? []
+  const fields = (current?.fields ?? []).filter((f) => f.exportable !== false)
   const selected = picked ?? new Set(fields.map((f) => f.key))
   const ordered = useMemo(() => fields.filter((f) => selected.has(f.key)).map((f) => f.key), [fields, selected])
 

@@ -7,6 +7,16 @@ interface Schema {
 
 const norm = (v: unknown) => (typeof v === "string" ? v.trim().toLowerCase() : v == null ? "" : String(v).toLowerCase())
 
+/** Import-only column: the id of the record in the source system. Recorded in external_identifiers. */
+export const EXTERNAL_ID_TARGET: TargetField = {
+  key: "externalId",
+  label: { en: "External ID", ar: "المعرّف الخارجي" },
+  required: false,
+  importable: true,
+  exportable: false,
+  type: "text",
+}
+
 export function t(key: string, en: string, ar: string, type: TargetField["type"], required = false): TargetField {
   return { key, label: { en, ar }, required, importable: true, type }
 }
@@ -25,7 +35,7 @@ export function makeDescriptor(def: {
     key: def.key,
     label: def.label,
     permissions: def.permissions,
-    targets: def.targets,
+    targets: [...def.targets, EXTERNAL_ID_TARGET],
     naturalKey: def.naturalKey,
     references: def.references,
     keyOf: (row) => def.naturalKey.map((k) => norm(row[k])).join("|"),

@@ -6,6 +6,8 @@ import { warehouseService } from "../warehouse/index.js"
 import { getDescriptor } from "./descriptors/index.js"
 import { createFindExistingId } from "./existing-keys.js"
 import { db } from "../../db.js"
+import { createExternalIdRecorder } from "./external-ids.js"
+import { createReferenceIndexes } from "./reference-index.js"
 import type { EntityWriter, WriteOutcome } from "./data-exchange.types.js"
 
 type R = { success: true; data: { id: string } } | { success: false; error: string; msg: string }
@@ -16,6 +18,12 @@ const notFound: WriteOutcome = {
   ok: false,
   code: "IMPORT_UPDATE_TARGET_NOT_FOUND",
   message: "The record to update was not found (system records cannot be changed by import)",
+}
+
+const duplicateExternalId: WriteOutcome = {
+  ok: false,
+  code: "IMPORT_DUPLICATE_EXTERNAL_ID",
+  message: "This external id already belongs to another record (an earlier row of the file or an earlier import)",
 }
 
 /** Fields an import may change on an existing record. Immutable fields (type, normal balance) are left out. */
@@ -39,18 +47,32 @@ const pick = (entity: string, input: Record<string, unknown>) => {
  */
 export function createEntityWriters(): Record<string, EntityWriter> {
   const findId = createFindExistingId(db)
+  const referenceIndex = createReferenceIndexes(db)
+  const recordExternalId = createExternalIdRecorder(db)
   const make =
     (
       entity: string,
       create: (actorId: string, orgId: string, input: never) => Promise<unknown>,
       update: (actorId: string, orgId: string, id: string, input: never) => Promise<unknown>
     ): EntityWriter =>
-    async ({ actorId, orgId }, action, input) => {
-      if (action === "CREATE") return outcome((await create(actorId, orgId, input as never)) as R)
-      const key = getDescriptor(entity)?.keyOf(input) ?? ""
-      const id = await findId(entity, orgId, key)
-      if (!id) return notFound
-      return outcome((await update(actorId, orgId, id, pick(entity, input) as never)) as R)
+    async ({ actorId, orgId, jobId, sourceSystem }, action, raw) => {
+      const { externalId: rawExt, ...input } = raw
+      const extId = typeof rawExt === "string" ? rawExt.trim() : ""
+      const owned = extId ? (await referenceIndex(entity, orgId))?.external.get(extId) ?? [] : []
+      let result: WriteOutcome
+      if (action === "CREATE") {
+        if (owned.length > 0) return duplicateExternalId
+        result = outcome((await create(actorId, orgId, input as never)) as R)
+      } else {
+        const key = getDescriptor(entity)?.keyOf(input) ?? ""
+        const id = owned.length === 1 ? owned[0]! : await findId(entity, orgId, key)
+        if (!id) return notFound
+        result = outcome((await update(actorId, orgId, id, pick(entity, input) as never)) as R)
+      }
+      if (result.ok && extId) {
+        await recordExternalId({ orgId, entity, sourceSystem: sourceSystem ?? "generic", externalId: extId, internalId: result.id, jobId })
+      }
+      return result
     }
   return {
     unit: make("unit", (a, o, i) => unitService.createUnit(a, o, i), (a, o, id, i) => unitService.updateUnit(a, o, id, i)),
