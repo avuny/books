@@ -12,6 +12,7 @@
     "PURCHASE_RETURN_DUPLICATE_LINES": "The same receipt line and bill status appear more than once",
     "PURCHASE_RETURN_QUANTITY_NOT_POSITIVE": "Returned quantities must be greater than zero",
     "PURCHASE_RETURN_EXCEEDS_RETURNABLE": "The returned quantity is more than what can still be returned for this line",
+    "PURCHASE_RETURN_BILLED_NOT_AVAILABLE": "Returning billed goods is not available yet. It needs the supplier credit note workflow, which is not released",
     "PURCHASE_RETURN_LINE_PARTLY_BILLED": "This quantity is partly billed and partly not. Add two lines, one for the billed part and one for the unbilled part",
     "PURCHASE_RETURN_DATE_BEFORE_RECEIPT": "The return date cannot be before the receipt date",
     "PURCHASE_RETURN_LOCATION_INVALID": "Choose a stockable location to take the goods from",

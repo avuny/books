@@ -14,6 +14,7 @@ export const purchaseReturnErrorsHttpMap = {
   PURCHASE_RETURN_DUPLICATE_LINES: { statusCode: 422, responseMessage: "The same receipt line and bill status appear more than once" },
   PURCHASE_RETURN_QUANTITY_NOT_POSITIVE: { statusCode: 422, responseMessage: "Returned quantities must be greater than zero" },
   PURCHASE_RETURN_EXCEEDS_RETURNABLE: { statusCode: 409, responseMessage: "The returned quantity is more than what can still be returned" },
+  PURCHASE_RETURN_BILLED_NOT_AVAILABLE: { statusCode: 409, responseMessage: "Returning billed goods is not available yet. It needs the supplier credit note workflow, which is not released" },
   PURCHASE_RETURN_LINE_PARTLY_BILLED: { statusCode: 409, responseMessage: "This quantity is partly billed. Add two lines" },
   PURCHASE_RETURN_DATE_BEFORE_RECEIPT: { statusCode: 422, responseMessage: "The return date cannot be before the receipt date" },
   PURCHASE_RETURN_LOCATION_INVALID: { statusCode: 422, responseMessage: "A valid stockable location is required" },
