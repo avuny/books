@@ -3,6 +3,7 @@
 | | |
 |---|---|
 | Spec | [`SPEC.md`](./SPEC.md) v0.1 · 2026-11-29 · Status: Proposed |
+| Issue | [#236](https://github.com/avuny/books/issues/236) — implementation tracker |
 | Plan | [`IMPLEMENTATION-PLAN.md`](./IMPLEMENTATION-PLAN.md) · 2026-11-29 · Status: Proposed |
 | Test plan | [`TEST-PLAN.md`](./TEST-PLAN.md) · reconciled to SPEC v0.1 (LEAD-AC1–LEAD-AC8, LEAD-R1–LEAD-R10) 2026-11-29 |
 | Canonical source | [`../../books-bot-005/crm/SPEC.md`](../../books-bot-005/crm/SPEC.md) v0.1 (526 lines) |
