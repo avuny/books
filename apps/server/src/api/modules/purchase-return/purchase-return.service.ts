@@ -251,7 +251,7 @@ export function createPurchaseReturnService(deps: PurchaseReturnServiceDeps) {
             if (cmpQty(l.baseQuantity, bucket) > 0) {
               const total = addQty(buckets.billed, buckets.unbilled)
               throw new PostingAbort(
-                cmpQty(l.baseQuantity, total) <= 0 ? Err.PURCHASE_RETURN_LINE_PARTLY_BILLED : Err.PURCHASE_RETURN_EXCEEDS_RETURNABLE
+                cmpQty(bucket, "0") > 0 && cmpQty(l.baseQuantity, total) <= 0 ? Err.PURCHASE_RETURN_LINE_PARTLY_BILLED : Err.PURCHASE_RETURN_EXCEEDS_RETURNABLE
               )
             }
           }
@@ -284,7 +284,8 @@ export function createPurchaseReturnService(deps: PurchaseReturnServiceDeps) {
                 quantity: l.baseQuantity,
               })),
             },
-            tx
+            tx,
+            { reportCosted: true }
           )
           if (!moved.success) {
             throw new PostingAbort(
@@ -345,7 +346,7 @@ export function createPurchaseReturnService(deps: PurchaseReturnServiceDeps) {
         })
       } catch (err) {
         if (err instanceof PostingAbort) return failWith(err.code)
-        return failWith(Err.PURCHASE_RETURN_POSTING_FAILED)
+        throw err
       }
       await audit(orgId, actorId, PURCHASE_RETURN_AUDIT_EVENTS.POSTED, id)
       return loadDto(orgId, id)
@@ -401,7 +402,7 @@ export function createPurchaseReturnService(deps: PurchaseReturnServiceDeps) {
         })
       } catch (err) {
         if (err instanceof PostingAbort) return failWith(err.code)
-        return failWith(Err.PURCHASE_RETURN_POSTING_FAILED)
+        throw err
       }
       await audit(orgId, actorId, PURCHASE_RETURN_AUDIT_EVENTS.REVERSED, id, { reason: input.reason })
       return loadDto(orgId, id)

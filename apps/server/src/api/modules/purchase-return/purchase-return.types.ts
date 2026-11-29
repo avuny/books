@@ -90,7 +90,8 @@ export interface StockMovementPort {
     actorId: string | null,
     orgId: string,
     input: PostStockMovementInput,
-    tx?: Tx
+    tx?: Tx,
+    opts?: { engineCosted?: boolean; reportCosted?: boolean }
   ): Promise<Result<StockMovementDto & { costedOutByLineId?: Record<string, string> }, any>>
   reverse(
     actorId: string | null,

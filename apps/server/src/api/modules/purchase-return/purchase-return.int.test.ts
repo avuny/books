@@ -176,7 +176,7 @@ describe("purchase return (integration)", { timeout: 120_000 }, () => {
       json: { purchaseReceiptId: a.receiptId, invoiceDate: "2026-11-12", supplierInvoiceNumber: "INV-1" },
     })
     const body = expectOk(bill, 201)
-    expect(body.lines[0]!.billedBaseQty).toBe("6")
+    expect(Number(body.lines[0]!.billedBaseQty)).toBe(6)
   })
 
   it("blocks receipt reversal while a posted return exists", async () => {
