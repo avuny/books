@@ -22,9 +22,10 @@ import {
   type ParsedFile,
 } from "../parser"
 import { MappingStep } from "./mapping-step"
+import { RunStep } from "./run-step"
 import { fetchImportAnalysis, sendImportPage, startImportJob, useImportEntities } from "./import-api"
 
-const STEPS = ["upload", "format", "preview", "mapping"] as const
+const STEPS = ["upload", "format", "preview", "mapping", "run"] as const
 type Step = (typeof STEPS)[number]
 
 const DELIMITERS = [
@@ -301,9 +302,10 @@ export function ImportWizard({ orgId }: { orgId: string }) {
       mapping: () => {
         const ent = entities.find((e) => e.key === entity)
         return analysis && jobId && ent ? (
-          <MappingStep orgId={orgId} jobId={jobId} entity={ent} analysis={analysis} />
+          <MappingStep orgId={orgId} jobId={jobId} entity={ent} analysis={analysis} onSaved={() => setStep("run")} />
         ) : null
       },
+      run: () => (jobId ? <RunStep orgId={orgId} jobId={jobId} /> : null),
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [entities, isLoading, entity, settings, source, parsed, progress, analysis, jobId, orgId, t]

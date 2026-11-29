@@ -24,7 +24,8 @@
       "upload": "File",
       "format": "Format",
       "preview": "Preview",
-      "mapping": "Mapping"
+      "mapping": "Mapping",
+      "run": "Import"
     },
     "stepLabel": "Step {current} of {total}",
     "entity": "What do you want to import?",
@@ -112,6 +113,23 @@
         "IMPORT_MAP_VALUE_MAP_MISSING": "Value map is missing",
         "IMPORT_MAP_COLUMN_UNKNOWN": "Column not found in the file"
       }
+    },
+    "run": {
+      "title": "Check and import",
+      "validating": "Checking your rows...",
+      "checked": "Checked {done} rows",
+      "valid": "Ready to import: {count}",
+      "invalid": "With errors (skipped): {count}",
+      "confirm": "I understand an import cannot be undone",
+      "start": "Start import",
+      "cancel": "Cancel",
+      "importing": "Importing... {remaining} rows left",
+      "created": "Created: {count}",
+      "failed": "Failed: {count}",
+      "done": "Import finished",
+      "doneErrors": "Import finished with errors",
+      "stalled": "Import paused. Try again.",
+      "retry": "Try again"
     }
   }
 }
