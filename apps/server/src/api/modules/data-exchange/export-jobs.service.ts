@@ -103,6 +103,8 @@ export function createExportJobMethods(deps: Deps) {
         return failWith(Err.EXPORT_ENTITY_UNSUPPORTED)
       }
       if (!(await can(actorId, body.entity, orgId))) return failWith(Err.DATA_EXCHANGE_FORBIDDEN)
+      // XLSX is built in memory, so it stays on the synchronous path (up to 2,000 rows) until phase 10.
+      if (body.format === "xlsx") return failWith(Err.EXPORT_TOO_LARGE)
       const columns = resolveColumns(targets, body.fields)
       if (!columns) return failWith(Err.EXPORT_FIELD_FORBIDDEN)
       if ((await repo.countActiveJobs(orgId)) >= EXPORT_JOB_LIMITS.activePerOrg) return failWith(Err.EXPORT_TOO_MANY_JOBS)

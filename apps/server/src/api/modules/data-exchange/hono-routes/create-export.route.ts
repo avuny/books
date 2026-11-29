@@ -17,6 +17,7 @@ const rawErrorMap = {
   DATA_EXCHANGE_FORBIDDEN: errors.DATA_EXCHANGE_FORBIDDEN,
   EXPORT_ENTITY_UNSUPPORTED: errors.EXPORT_ENTITY_UNSUPPORTED,
   EXPORT_FIELD_FORBIDDEN: errors.EXPORT_FIELD_FORBIDDEN,
+  EXPORT_TOO_LARGE: errors.EXPORT_TOO_LARGE,
   EXPORT_TOO_MANY_JOBS: errors.EXPORT_TOO_MANY_JOBS,
 } as const
 
@@ -40,6 +41,7 @@ export const createExportRoute = ({ service, requireAuth }: RouteDeps) => {
       201: jsonOk("Export job created", ExportJobDtoSchema),
       400: jsonError("Unsupported entity", [Code.EXPORT_ENTITY_UNSUPPORTED]),
       403: jsonError("Forbidden", [Code.DATA_EXCHANGE_FORBIDDEN, Code.EXPORT_FIELD_FORBIDDEN]),
+      413: jsonError("Too large", [Code.EXPORT_TOO_LARGE]),
       409: jsonError("Too many exports", [Code.EXPORT_TOO_MANY_JOBS]),
       ...globalErrorResponses,
     },

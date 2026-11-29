@@ -69,6 +69,14 @@ describe("exportSync", () => {
     expect(await setup(1, false).service.exportSync(ME, ORG, body())).toMatchObject({ error: "DATA_EXCHANGE_FORBIDDEN" })
   })
 
+  it("returns XLSX as base64 and keeps it off the job path", async () => {
+    const { service } = setup(2)
+    const r = (await service.exportSync(ME, ORG, body({ format: "xlsx" }))) as { data: { encoding: string; content: string; fileName: string; contentType: string } }
+    expect(r.data.encoding).toBe("base64")
+    expect(r.data.fileName).toBe("payment_term-20261129-0905.xlsx")
+    expect(Buffer.from(r.data.content, "base64").subarray(0, 2).toString()).toBe("PK")
+  })
+
   it("neutralizes formulas in exported text (AC8)", async () => {
     const r = await setup(1, true, () => ({ name: "=HYPERLINK(1)", days: 5, isActive: false })).service.exportSync(ME, ORG, body())
     expect((r as { data: { content: string } }).data.content).toBe("name,days,isActive\n'=HYPERLINK(1),5,false\n")

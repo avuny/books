@@ -22,6 +22,7 @@ import {
   buildJson,
   exportFileName,
 } from "./export-format.js"
+import { buildXlsx } from "./export-xlsx.js"
 import { createExportJobMethods, resolveColumns, toCsvOptions } from "./export-jobs.service.js"
 import { buildRejectedCsv } from "./import-report.js"
 import { validateRow } from "./import-validate.js"
@@ -119,10 +120,21 @@ export function createDataExchangeService(deps: DataExchangeServiceDeps) {
       }
       const csvOptions = toCsvOptions(body.csv)
       const at = now()
-      const data: ExportSyncResponse =
-        body.format === "json"
-          ? { fileName: exportFileName(body.entity, "json", at), contentType: "application/json", rowCount: rows.length, content: buildJson(columns, rows) }
-          : { fileName: exportFileName(body.entity, "csv", at), contentType: "text/csv; charset=utf-8", rowCount: rows.length, content: buildCsv(columns, rows, csvOptions) }
+      const meta = { rowCount: rows.length }
+      let data: ExportSyncResponse
+      if (body.format === "json") {
+        data = { ...meta, fileName: exportFileName(body.entity, "json", at), contentType: "application/json", encoding: "utf8", content: buildJson(columns, rows) }
+      } else if (body.format === "xlsx") {
+        data = {
+          ...meta,
+          fileName: exportFileName(body.entity, "xlsx", at),
+          contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          encoding: "base64",
+          content: buildXlsx(columns, rows, body.entity).toString("base64"),
+        }
+      } else {
+        data = { ...meta, fileName: exportFileName(body.entity, "csv", at), contentType: "text/csv; charset=utf-8", encoding: "utf8", content: buildCsv(columns, rows, csvOptions) }
+      }
       return ok({ data })
     },
 
