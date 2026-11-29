@@ -1,14 +1,28 @@
-import { and, desc, eq } from "drizzle-orm"
-import { invoices, payments, plans, subscriptions, type DB } from "@avuny/db"
+import { and, asc, desc, eq } from "drizzle-orm"
+import {
+  invoices,
+  organizations,
+  paymentProviders,
+  payments,
+  plans,
+  subscriptions,
+  type DB,
+} from "@avuny/db"
 import {
   BillingErrorCode as Code,
   type BillingInvoice,
   type BillingOverview,
+  type BillingProvider,
+  type GatewayCheckoutBody,
   type SubmitTransferBody,
   type TransferCheckoutBody,
 } from "@avuny/contracts/entitlement"
 import {
+  createGatewayCheckout,
   createTransferCheckout,
+  gatewayFactories,
+  resolveGateway,
+  type BillingMode,
   InvoiceError,
   loadBankTransferDetails,
   submitPayment,
@@ -89,8 +103,94 @@ export async function getBillingOverview(
         : null,
       invoices: await toInvoiceDtos(db, orgId),
       bankTransfer: await loadBankTransferDetails(db),
+      providers: await listBuyerProviders(db, orgId, billingMode()),
     },
   })
+}
+
+export const billingMode = (): BillingMode =>
+  process.env.BILLING_MODE === "live" ? "live" : "test"
+
+/**
+ * Gateways the admin switched on for this buyer's country and currency. A row whose adapter does
+ * not exist in code is left out, so the buyer never sees a choice that cannot work. Manual transfer
+ * is a row with no adapter and is shown only once bank details exist.
+ */
+export async function listBuyerProviders(
+  db: DB,
+  orgId: string,
+  mode: BillingMode,
+  currency?: string
+): Promise<BillingProvider[]> {
+  const [org] = await db
+    .select({ country: organizations.countryCode })
+    .from(organizations)
+    .where(eq(organizations.id, orgId))
+  const rows = await db
+    .select()
+    .from(paymentProviders)
+    .where(
+      and(
+        eq(paymentProviders.environment, mode),
+        eq(paymentProviders.isEnabled, true)
+      )
+    )
+    .orderBy(asc(paymentProviders.sort))
+  const bank = await loadBankTransferDetails(db)
+  const out: BillingProvider[] = []
+  for (const r of rows) {
+    if (
+      r.countries.length > 0 &&
+      (!org?.country || !r.countries.includes(org.country))
+    )
+      continue
+    if (currency && r.currencies.length > 0 && !r.currencies.includes(currency))
+      continue
+    if (r.code === "manual_transfer") {
+      if (bank)
+        out.push({ code: r.code, name: r.name, kind: "manual_transfer" })
+    } else if (gatewayFactories[r.code]) {
+      out.push({ code: r.code, name: r.name, kind: "redirect" })
+    }
+  }
+  return out
+}
+
+/** Open a hosted checkout at an enabled gateway. Paid access starts only on its confirmed webhook. */
+export async function startGatewayCheckout(
+  db: DB,
+  orgId: string,
+  body: GatewayCheckoutBody,
+  returnBase: string
+): Promise<R<{ invoice: BillingInvoice; redirectUrl: string }>> {
+  const mode = billingMode()
+  const allowed = await listBuyerProviders(db, orgId, mode, body.currency)
+  if (!allowed.some((p) => p.code === body.provider && p.kind === "redirect"))
+    return failCode(Code.GATEWAY_UNAVAILABLE)
+  const g = await resolveGateway(
+    db,
+    process.env,
+    gatewayFactories,
+    body.provider,
+    mode
+  )
+  if (!g.ok) return failCode(Code.GATEWAY_UNAVAILABLE)
+  const r = await db.transaction((tx) =>
+    createGatewayCheckout(tx, g.provider, {
+      orgId,
+      planId: body.planId,
+      currency: body.currency,
+      interval: body.interval,
+      successUrl: `${returnBase}/billing?paid=1`,
+      cancelUrl: `${returnBase}/billing`,
+    })
+  )
+  if (!r.ok) return failCode(r.code)
+  const invoice = (await toInvoiceDtos(db, orgId)).find(
+    (i) => i.id === r.invoiceId
+  )
+  if (!invoice) return failCode(Code.INVOICE_NOT_FOUND)
+  return ok({ data: { invoice, redirectUrl: r.redirectUrl } })
 }
 
 export async function startTransferCheckout(
