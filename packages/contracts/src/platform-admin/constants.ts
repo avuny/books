@@ -34,4 +34,7 @@ export const PLATFORM_AUDIT_ACTIONS = {
   PLAN_ROLLED_BACK: "rolled_back",
   SIDEBAR_OVERRIDE_SET: "set",
   SIDEBAR_OVERRIDE_REMOVED: "removed",
+  SEED_CHANGE_CREATED: "created",
+  SEED_CHANGE_EXPORTED: "exported",
+  SEED_CHANGE_CLOSED: "closed",
 } as const
