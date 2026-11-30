@@ -585,6 +585,9 @@ export const MODULES = {
   // GET /sync/pull. Permissions gate the whole surface; the delegated
   // domain services enforce their own permissions per entity.
   // Events are the audit trail for every replayed mutation.
+  // Phase 2: promotion / conflicts / presign reuse push:sync (and
+  // pull:sync for bootstrap); no new permission keys — the
+  // delegated services check their own permissions per step.
   sync: {
     product: "core",
     actions: {
@@ -595,6 +598,10 @@ export const MODULES = {
       mutation_conflict: { event: "mutation_conflict" },
       mutation_failed: { event: "mutation_failed" },
       capture_expired: { event: "capture_expired" },
+      capture_promoted: { event: "capture_promoted" },
+      capture_promotion_failed: { event: "capture_promotion_failed" },
+      conflict_resolved: { event: "conflict_resolved" },
+      attachment_presigned: { event: "attachment_presigned" },
     },
   },
 } as const satisfies Record<string, ModuleSpec>
