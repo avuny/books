@@ -11,6 +11,10 @@ import {
 import { formatDateOnly } from "../lib/format-date.js"
 import { formatMinorAmount } from "../lib/money.js"
 import { allowedOpportunityActions } from "../lib/opportunity-transitions.js"
+import {
+  buildPipelineColumns,
+  resolveDropTarget,
+} from "../lib/pipeline-columns.js"
 import { useOpportunityLabels } from "../lib/use-opportunity-labels.js"
 import {
   useLeadNames,
@@ -19,7 +23,6 @@ import {
   useOpportunityPipelineQuery,
 } from "../opportunity-api.js"
 import {
-  OPPORTUNITY_STAGES,
   type OpportunityDto,
   type OpportunityListItemDto,
   type OpportunityOpenStage,
@@ -145,27 +148,26 @@ export function PipelineBoard({
 
   const columns: PipelineBoardColumn[] = useMemo(
     () =>
-      OPPORTUNITY_STAGES.map((stage) => {
-        const summary = stages.find((item) => item.stage === stage)
-        return {
-          stage,
-          label: getStageLabel(stage),
-          count: summary?.count ?? 0,
-          totalLabel: formatTotal(summary?.totals ?? []),
-          cards: items
-            .filter((item) => item.stage === stage)
-            .map(buildCardProps),
-        }
+      buildPipelineColumns({
+        stages,
+        items,
+        getStageLabel,
+        formatTotal,
+        buildCardProps,
       }),
     [stages, items, getStageLabel, formatTotal, buildCardProps]
   )
 
   const handleDropCard = useCallback(
     (opportunityId: string, targetStage: OpportunityOpenStage) => {
-      if (!abilities.canUpdate) return
-      const opportunity = items.find((item) => item.id === opportunityId)
-      if (!opportunity || opportunity.stage === targetStage) return
-      setPendingMove({ opportunity, targetStage })
+      const pending = resolveDropTarget({
+        canUpdate: abilities.canUpdate,
+        items,
+        opportunityId,
+        targetStage,
+      })
+      if (!pending) return
+      setPendingMove(pending)
     },
     [abilities.canUpdate, items]
   )

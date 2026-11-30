@@ -190,3 +190,24 @@ Do NOT merge, do NOT push to dev/main, do NOT create the PR (coordinator does th
   opportunity sidebar entry (contracts registry); pipeline heading needs
   `exact: true`. Spec switched to the shared lead e2e helpers (locals
   deleted, #249 now merged).
+
+## DEAL-P5 (branch `bot-005/crm-deal-p5`, stacked on P4) — in progress 2026-11-30
+
+- [x] DEAL-P5-02 audit trail (DEAL-AC9): `describe("audit trail")` in
+  `opportunity.routes.int.test.ts` — one row per mutation (create/update/
+  advance x3/lose/reopen + the win path), actor/org/resource/resourceId
+  asserted per row, transition metadata (`from`/`to`, `changedFields`),
+  metadata holds ids/field names only (no title, no lost reason). No DELETE
+  route in v1, so `opportunity.deleted` is service-unit-tested only.
+- [x] DEAL-P5-02 concurrency: `describe("concurrency")` — two parallel
+  wins, exactly one 200 + one 409 CRM_INVALID_TRANSITION; reconciliation
+  (one WON row, one won_at, one `opportunity.won` audit row). Relies on
+  the win service's re-check under row lock.
+- [x] DEAL-P5-02 permission matrix: `describe("permission matrix")` with
+  a local `memberWithPermissions` helper (dashboard role-matrix precedent,
+  direct db inserts) — viewer (list+read) reads 200 incl. pipeline/report
+  and gets 403 ROLE_PERMISSION_DENIED on every write; a member with no
+  permissions gets 403 on every route.
+- [ ] DEAL-P5-01 full verify: server typecheck + web typecheck + unit
+  green locally; test:int + e2e via CI on the P5 PR. Lint: no eslint
+  config repo-wide (pre-existing gap, same as P4).
