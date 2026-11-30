@@ -60,6 +60,15 @@ jobs:
       - name: Start the test database
         run: docker compose -f apps/server/docker-compose.test.yml up -d --wait
 
+      # The test database has fixed credentials, so it must listen on loopback only.
+      - name: Check the test database ports are loopback only
+        run: |
+          ss -ltnH | grep -E ':(5432|4444|5433)\s' || true
+          if ss -ltnH | grep -E ':(5432|4444|5433)\s' | grep -vE '127\.0\.0\.1:'; then
+            echo "A test database port listens on a non-loopback address" >&2
+            exit 1
+          fi
+
       # The server imports the built workspace packages (contracts, db, utils, ...).
       - run: pnpm --filter "@avuny/books-server^..." build
       - name: API integration tests
