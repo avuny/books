@@ -39,7 +39,9 @@ test.describe("crm leads (real browser, real API, real database)", () => {
     await expect(
       page.getByRole("link", { name: t("list.title"), exact: true })
     ).toHaveCount(0)
-    await expect(page.getByText(t("empty.title"))).toBeVisible()
+    // The shared DataTable renders the empty state twice (desktop table +
+    // `md:hidden` mobile block); exactly one is visible per viewport.
+    await expect(page.getByText(t("empty.title")).first()).toBeVisible()
 
     // Create is attempted as the owner; the server rejects it.
     await page
