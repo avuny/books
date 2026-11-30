@@ -7,6 +7,7 @@ import {
   BillingInvoiceSchema,
   BillingOrgParamsSchema,
   BillingOverviewSchema,
+  BillingPlanListSchema,
   GatewayCheckoutBodySchema,
   GatewayCheckoutResultSchema,
   SubmitTransferBodySchema,
@@ -22,6 +23,7 @@ import { db } from "../../../db.js"
 import { config } from "../../../config.js"
 import {
   getBillingOverview,
+  listBuyerPlans,
   startGatewayCheckout,
   startTransferCheckout,
   submitTransfer,
@@ -185,3 +187,18 @@ billingRoutes.openapi(gatewayCheckout, async (c) =>
     ...opts,
   })
 )
+
+const planList = createRoute({
+  method: "get",
+  path: "/plans",
+  operationId: "listBillingPlans",
+  tags: ["billing"],
+  summary: "Plans a buyer can pick, with prices",
+  middleware: [requireAuth] as const,
+  responses: { ...base, 200: jsonOk("Plans", BillingPlanListSchema) },
+})
+billingRoutes.use(honoPath(planList.path), requireAuth)
+billingRoutes.openapi(planList, async (c) => {
+  c.header("Cache-Control", "private, max-age=60")
+  return handleResult({ c, result: await listBuyerPlans(db), ...opts })
+})

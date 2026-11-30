@@ -1,0 +1,116 @@
+/**
+ * The only file in this module that knows the generated API client (@/api).
+ * It returns plain values and hides the response envelope.
+ */
+import { useQueryClient } from "@tanstack/react-query"
+
+import {
+  getGetBillingOverviewQueryKey,
+  useGetBillingOverview,
+  useListBillingPlans,
+  useStartGatewayCheckout,
+  useStartTransferCheckout,
+  useSubmitBillingTransfer,
+} from "@/api"
+
+export type BuyerInterval = "monthly" | "yearly"
+
+export interface BillingPrice {
+  currency: string
+  interval: BuyerInterval
+  amountMinor: number
+}
+export interface BillingPlanView {
+  id: string
+  name: string
+  tier: number
+  prices: BillingPrice[]
+}
+export interface BillingInvoiceView {
+  id: string
+  number: string | null
+  status: "draft" | "open" | "paid" | "void" | "uncollectible"
+  currency: string
+  totalMinor: number
+  planName: string | null
+  transferStatus: "pending" | "succeeded" | "rejected" | null
+  transferRejectReason: string | null
+}
+export interface BankDetailsView {
+  bankName: string
+  accountName: string
+  accountNumber: string
+  iban?: string
+  swift?: string
+  instructions?: string
+}
+export interface BillingProviderView {
+  code: string
+  name: string
+  kind: "redirect" | "manual_transfer"
+}
+export interface BillingOverviewView {
+  subscription: {
+    planName: string
+    status: string
+    currentPeriodEnd: string | null
+  } | null
+  invoices: BillingInvoiceView[]
+  bankTransfer: BankDetailsView | null
+  providers: BillingProviderView[]
+}
+
+export function useBillingData(orgId: string) {
+  const overview = useGetBillingOverview(orgId)
+  const plans = useListBillingPlans()
+  return {
+    isLoading: overview.isLoading || plans.isLoading,
+    isError: overview.isError || plans.isError,
+    overview: overview.data?.data as BillingOverviewView | undefined,
+    plans: (plans.data?.data?.plans ?? []) as BillingPlanView[],
+  }
+}
+
+export function useBillingActions(orgId: string) {
+  const qc = useQueryClient()
+  const refresh = () =>
+    qc.invalidateQueries({ queryKey: getGetBillingOverviewQueryKey(orgId) })
+  const gateway = useStartGatewayCheckout()
+  const transfer = useStartTransferCheckout({
+    mutation: { onSuccess: refresh },
+  })
+  const submit = useSubmitBillingTransfer({ mutation: { onSuccess: refresh } })
+
+  return {
+    pending: gateway.isPending || transfer.isPending || submit.isPending,
+    error: gateway.error ?? transfer.error ?? submit.error,
+    /** Resolves with the URL to send the buyer to. */
+    async payWithGateway(o: {
+      planId: string
+      currency: string
+      interval: BuyerInterval
+      provider: string
+    }): Promise<string> {
+      const res = await gateway.mutateAsync({ orgId, data: o })
+      return res.data.redirectUrl
+    },
+    async startTransfer(o: {
+      planId: string
+      currency: string
+      interval: BuyerInterval
+    }) {
+      await transfer.mutateAsync({ orgId, data: o })
+    },
+    async submitTransfer(o: {
+      invoiceId: string
+      reference: string
+      proofUrl?: string
+    }) {
+      await submit.mutateAsync({
+        orgId,
+        invoiceId: o.invoiceId,
+        data: { reference: o.reference, proofUrl: o.proofUrl || undefined },
+      })
+    },
+  }
+}

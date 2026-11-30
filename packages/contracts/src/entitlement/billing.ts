@@ -106,3 +106,22 @@ export const GatewayCheckoutResultSchema = z.object({
   /** Send the buyer here. Access starts when the gateway confirms the payment. */
   redirectUrl: z.string().url(),
 })
+
+/** A plan the buyer can pick, with its active prices from the published version. */
+export const BillingPlanSchema = z.object({
+  id: z.string().uuid(),
+  code: z.string(),
+  name: z.string(),
+  tier: z.number().int(),
+  prices: z.array(
+    z.object({
+      currency: z.string(),
+      interval: z.enum(["monthly", "yearly"]),
+      amountMinor: z.number().int(),
+    })
+  ),
+})
+export type BillingPlan = z.infer<typeof BillingPlanSchema>
+export const BillingPlanListSchema = z.object({
+  plans: z.array(BillingPlanSchema),
+})
