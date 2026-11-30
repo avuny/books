@@ -11,6 +11,8 @@ export * from "./party/index.js"
 export * from "./platform/index.js"
 export * from "./purchasing/index.js"
 export * from "./sales/index.js"
+export * from "./sync/index.js"
 export * from "./sidebar/index.js"
 export * from "./user/index.js"
 export * from "./warehouse/index.js"
+
