@@ -13,7 +13,7 @@ import { seedInventoryAdjustmentReasons } from "../modules/inventory-adjustment/
 import { syncSystemRoles } from "../modules/role/role.seed.js"
 import { seedSidebar } from "../modules/sidebar/sidebar.seed.js"
 import { syncSystemUnits } from "../modules/unit/unit.seed.js"
-import { MIGRATIONS_DIR } from "./env.js"
+import { assertSafeTestDatabase, MIGRATIONS_DIR } from "./env.js"
 
 /** Drops everything: tables, enums, data. The test database holds nothing worth keeping. */
 export async function resetSchema(db: Database): Promise<void> {
@@ -23,7 +23,10 @@ export async function resetSchema(db: Database): Promise<void> {
   // First end every other session on this test database, so a query still running in the API
   // server cannot hold a lock the drop needs. The retry stays as a second guard.
   await retryOnDeadlock(async () => {
-    // Guard: only ever end sessions on a database that is obviously a disposable test one.
+    // Guard 1: the configured URL must be a local host and a test-named database (same check
+    // the suite runs before it resets anything). It throws for any other database.
+    assertSafeTestDatabase(process.env.DATABASE_URL ?? "")
+    // Guard 2: the server we are really connected to must report a test-named database too.
     const current = (await db.execute(sql`SELECT current_database() AS name`)) as unknown as {
       rows?: { name: string }[]
     } | { name: string }[]
