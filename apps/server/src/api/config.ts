@@ -109,6 +109,15 @@ export const envSchema = z
     STORAGE_SECRET_KEY: z.string().optional(),
     STORAGE_PUBLIC_BASE_URL: z.string().optional(),
 
+    // Offline sync — PowerSync live sync (Phase 3). Both optional:
+    // without a key the token endpoint reports
+    // SYNC_POWERSYNC_NOT_CONFIGURED and the phone uses checkpoint
+    // pull. The key must match the signing key configured on the
+    // PowerSync instance; the endpoint is the PowerSync URL the
+    // phone connects to (null when the app's own config applies).
+    POWERSYNC_PRIVATE_KEY: z.string().optional(),
+    POWERSYNC_ENDPOINT: z.string().optional(),
+
     // Delivery — email
     RESEND_API_KEY: z.string(),
     EMAIL_FROM: z.string(),
@@ -209,3 +218,4 @@ export const getConfig = (env: unknown = process.env) =>
 export const config = new Proxy({} as AppConfig, {
   get: (_, key) => getConfig()[key as keyof AppConfig],
 })
+
