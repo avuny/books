@@ -1,6 +1,7 @@
-import { and, eq, isNull, sql } from "drizzle-orm"
+import { and, desc, eq, isNull, sql } from "drizzle-orm"
 import {
   assemblyCostTypes,
+  inventoryCostLayers,
   inventoryCostPools,
   inventoryItems,
   items,
@@ -91,7 +92,7 @@ const availabilityPort: BomAvailabilityPort = {
 
 const costPort: BomCostPort = {
   async lastUnitCostMinor(orgId, itemId, tx) {
-    // Org-wide pool (scope_warehouse_id is null in v1): the last actual unit cost, minor per base unit.
+    // Org-wide WAC pool (scope_warehouse_id is null in v1): the last actual unit cost, minor per base unit.
     const [row] = await (tx ?? db)
       .select({ lastUnitCost: inventoryCostPools.lastUnitCost })
       .from(inventoryCostPools)
@@ -103,7 +104,17 @@ const costPort: BomCostPort = {
         )
       )
       .limit(1)
-    return row?.lastUnitCost ?? null
+    if (row?.lastUnitCost) return row.lastUnitCost
+    // FIFO items have no pool: the last actual cost is the newest layer's received value over qty.
+    const [layer] = await (tx ?? db)
+      .select({
+        unitCost: sql<string>`${inventoryCostLayers.receivedValue} / nullif(${inventoryCostLayers.receivedQty}, 0)`,
+      })
+      .from(inventoryCostLayers)
+      .where(and(eq(inventoryCostLayers.orgId, orgId), eq(inventoryCostLayers.itemId, itemId)))
+      .orderBy(desc(inventoryCostLayers.receivedAt))
+      .limit(1)
+    return layer?.unitCost ?? null
   },
 }
 
