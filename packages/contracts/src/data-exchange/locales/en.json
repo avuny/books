@@ -276,5 +276,17 @@
       "CANCELLED": "Cancelled",
       "EXPIRED": "Expired"
     }
+  },
+  "diagnostics": {
+    "title": "Import and export diagnostics",
+    "imports": "Imports by status",
+    "exports": "Exports by status",
+    "none": "No jobs",
+    "stalled": "Stalled imports",
+    "limits": "Limits in force",
+    "openImportJobs": "Open import jobs allowed per organization",
+    "activeExportJobs": "Active export jobs allowed per organization",
+    "importRetentionDays": "Days import data is kept",
+    "stalledAfterMinutes": "Minutes without progress before an import counts as stalled"
   }
 }

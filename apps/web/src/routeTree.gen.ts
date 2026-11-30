@@ -82,6 +82,7 @@ import { Route as OrganizationOrgIdCrmLeadsIndexRouteImport } from './routes/org
 import { Route as OrganizationOrgIdCrmLeadsLeadIdRouteImport } from './routes/organization/$orgId/crm/leads/$leadId'
 import { Route as OrganizationOrgIdCrmOpportunitiesIndexRouteImport } from './routes/organization/$orgId/crm/opportunities/index'
 import { Route as OrganizationOrgIdCrmOpportunitiesOpportunityIdRouteImport } from './routes/organization/$orgId/crm/opportunities/$opportunityId'
+import { Route as OrganizationOrgIdDataDiagnosticsIndexRouteImport } from './routes/organization/$orgId/data/diagnostics/index'
 import { Route as OrganizationOrgIdDataExportIndexRouteImport } from './routes/organization/$orgId/data/export/index'
 import { Route as OrganizationOrgIdDataExportHistoryRouteImport } from './routes/organization/$orgId/data/export/history'
 import { Route as OrganizationOrgIdDataImportIndexRouteImport } from './routes/organization/$orgId/data/import/index'
@@ -513,6 +514,12 @@ const OrganizationOrgIdCrmOpportunitiesOpportunityIdRoute =
     path: '/crm/opportunities/$opportunityId',
     getParentRoute: () => OrganizationOrgIdRouteRoute,
   } as any)
+const OrganizationOrgIdDataDiagnosticsIndexRoute =
+  OrganizationOrgIdDataDiagnosticsIndexRouteImport.update({
+    id: '/data/diagnostics/',
+    path: '/data/diagnostics/',
+    getParentRoute: () => OrganizationOrgIdRouteRoute,
+  } as any)
 const OrganizationOrgIdDataExportIndexRoute =
   OrganizationOrgIdDataExportIndexRouteImport.update({
     id: '/data/export/',
@@ -651,6 +658,7 @@ export interface FileRoutesByFullPath {
   '/organization/$orgId/sales-orders/edit/$orderId': typeof OrganizationOrgIdSalesOrdersEditOrderIdRoute
   '/organization/$orgId/crm/leads/': typeof OrganizationOrgIdCrmLeadsIndexRoute
   '/organization/$orgId/crm/opportunities/': typeof OrganizationOrgIdCrmOpportunitiesIndexRoute
+  '/organization/$orgId/data/diagnostics/': typeof OrganizationOrgIdDataDiagnosticsIndexRoute
   '/organization/$orgId/data/export/': typeof OrganizationOrgIdDataExportIndexRoute
   '/organization/$orgId/data/import/': typeof OrganizationOrgIdDataImportIndexRoute
   '/organization/$orgId/warehouses/$warehouseId/': typeof OrganizationOrgIdWarehousesWarehouseIdIndexRoute
@@ -730,6 +738,7 @@ export interface FileRoutesByTo {
   '/organization/$orgId/sales-orders/edit/$orderId': typeof OrganizationOrgIdSalesOrdersEditOrderIdRoute
   '/organization/$orgId/crm/leads': typeof OrganizationOrgIdCrmLeadsIndexRoute
   '/organization/$orgId/crm/opportunities': typeof OrganizationOrgIdCrmOpportunitiesIndexRoute
+  '/organization/$orgId/data/diagnostics': typeof OrganizationOrgIdDataDiagnosticsIndexRoute
   '/organization/$orgId/data/export': typeof OrganizationOrgIdDataExportIndexRoute
   '/organization/$orgId/data/import': typeof OrganizationOrgIdDataImportIndexRoute
   '/organization/$orgId/warehouses/$warehouseId': typeof OrganizationOrgIdWarehousesWarehouseIdIndexRoute
@@ -816,6 +825,7 @@ export interface FileRoutesById {
   '/organization/$orgId/sales-orders/edit/$orderId': typeof OrganizationOrgIdSalesOrdersEditOrderIdRoute
   '/organization/$orgId/crm/leads/': typeof OrganizationOrgIdCrmLeadsIndexRoute
   '/organization/$orgId/crm/opportunities/': typeof OrganizationOrgIdCrmOpportunitiesIndexRoute
+  '/organization/$orgId/data/diagnostics/': typeof OrganizationOrgIdDataDiagnosticsIndexRoute
   '/organization/$orgId/data/export/': typeof OrganizationOrgIdDataExportIndexRoute
   '/organization/$orgId/data/import/': typeof OrganizationOrgIdDataImportIndexRoute
   '/organization/$orgId/warehouses/$warehouseId/': typeof OrganizationOrgIdWarehousesWarehouseIdIndexRoute
@@ -903,6 +913,7 @@ export interface FileRouteTypes {
     | '/organization/$orgId/sales-orders/edit/$orderId'
     | '/organization/$orgId/crm/leads/'
     | '/organization/$orgId/crm/opportunities/'
+    | '/organization/$orgId/data/diagnostics/'
     | '/organization/$orgId/data/export/'
     | '/organization/$orgId/data/import/'
     | '/organization/$orgId/warehouses/$warehouseId/'
@@ -982,6 +993,7 @@ export interface FileRouteTypes {
     | '/organization/$orgId/sales-orders/edit/$orderId'
     | '/organization/$orgId/crm/leads'
     | '/organization/$orgId/crm/opportunities'
+    | '/organization/$orgId/data/diagnostics'
     | '/organization/$orgId/data/export'
     | '/organization/$orgId/data/import'
     | '/organization/$orgId/warehouses/$warehouseId'
@@ -1067,6 +1079,7 @@ export interface FileRouteTypes {
     | '/organization/$orgId/sales-orders/edit/$orderId'
     | '/organization/$orgId/crm/leads/'
     | '/organization/$orgId/crm/opportunities/'
+    | '/organization/$orgId/data/diagnostics/'
     | '/organization/$orgId/data/export/'
     | '/organization/$orgId/data/import/'
     | '/organization/$orgId/warehouses/$warehouseId/'
@@ -1597,6 +1610,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OrganizationOrgIdCrmOpportunitiesOpportunityIdRouteImport
       parentRoute: typeof OrganizationOrgIdRouteRoute
     }
+    '/organization/$orgId/data/diagnostics/': {
+      id: '/organization/$orgId/data/diagnostics/'
+      path: '/data/diagnostics'
+      fullPath: '/organization/$orgId/data/diagnostics/'
+      preLoaderRoute: typeof OrganizationOrgIdDataDiagnosticsIndexRouteImport
+      parentRoute: typeof OrganizationOrgIdRouteRoute
+    }
     '/organization/$orgId/data/export/': {
       id: '/organization/$orgId/data/export/'
       path: '/data/export'
@@ -1777,6 +1797,7 @@ interface OrganizationOrgIdRouteRouteChildren {
   OrganizationOrgIdSalesOrdersEditOrderIdRoute: typeof OrganizationOrgIdSalesOrdersEditOrderIdRoute
   OrganizationOrgIdCrmLeadsIndexRoute: typeof OrganizationOrgIdCrmLeadsIndexRoute
   OrganizationOrgIdCrmOpportunitiesIndexRoute: typeof OrganizationOrgIdCrmOpportunitiesIndexRoute
+  OrganizationOrgIdDataDiagnosticsIndexRoute: typeof OrganizationOrgIdDataDiagnosticsIndexRoute
   OrganizationOrgIdDataExportIndexRoute: typeof OrganizationOrgIdDataExportIndexRoute
   OrganizationOrgIdDataImportIndexRoute: typeof OrganizationOrgIdDataImportIndexRoute
   OrganizationOrgIdWarehousesWarehouseIdIndexRoute: typeof OrganizationOrgIdWarehousesWarehouseIdIndexRoute
@@ -1880,6 +1901,8 @@ const OrganizationOrgIdRouteRouteChildren: OrganizationOrgIdRouteRouteChildren =
     OrganizationOrgIdCrmLeadsIndexRoute: OrganizationOrgIdCrmLeadsIndexRoute,
     OrganizationOrgIdCrmOpportunitiesIndexRoute:
       OrganizationOrgIdCrmOpportunitiesIndexRoute,
+    OrganizationOrgIdDataDiagnosticsIndexRoute:
+      OrganizationOrgIdDataDiagnosticsIndexRoute,
     OrganizationOrgIdDataExportIndexRoute:
       OrganizationOrgIdDataExportIndexRoute,
     OrganizationOrgIdDataImportIndexRoute:
