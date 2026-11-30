@@ -17,6 +17,7 @@ import { useNavigate } from "@tanstack/react-router"
 import { useQueryClient } from "@tanstack/react-query"
 import { QuickReceiveError, quickReceive } from "./quick-receive"
 import { CreateBillFromReceiptDialog, useVendorBillAbilities } from "../../vendor-bill-module"
+import { ReceiptReturnsDialog, usePurchaseReturnAbilities } from "../../purchase-return-module"
 import type { PurchaseOrderDto } from "../types"
 import {
   useCreateReceiptMutation,
@@ -40,6 +41,8 @@ export function ReceiptsPanel({ orgId, order }: Props) {
   const billAbilities = useVendorBillAbilities(orgId)
   const navigate = useNavigate()
   const [billing, setBilling] = useState<ReceiptDto | null>(null)
+  const returnAbilities = usePurchaseReturnAbilities(orgId)
+  const [returning, setReturning] = useState<ReceiptDto | null>(null)
   const { receipts } = usePurchaseReceipts(orgId, order.id)
   const createMutation = useCreateReceiptMutation(orgId, order.id)
   const [quickBusy, setQuickBusy] = useState(false)
@@ -175,6 +178,11 @@ export function ReceiptsPanel({ orgId, order }: Props) {
                         {t("ui.createBill")}
                       </Button>
                     ) : null}
+                    {r.status === "POSTED" && (returnAbilities.canCreate || returnAbilities.canPost || returnAbilities.canReverse) ? (
+                      <Button size="sm" variant="outline" onClick={() => setReturning(r)}>
+                        {t("ui.returns")}
+                      </Button>
+                    ) : null}
                     {r.status === "POSTED" && abilities.canReverseReceipt ? (
                       <Button size="sm" variant="outline" onClick={() => setReversing(r)}>
                         {t("ui.reverse")}
@@ -187,6 +195,8 @@ export function ReceiptsPanel({ orgId, order }: Props) {
           </table>
         </div>
       )}
+
+      {returning ? <ReceiptReturnsDialog orgId={orgId} receipt={returning} onClose={() => setReturning(null)} /> : null}
 
       <CreateBillFromReceiptDialog
         orgId={orgId}
