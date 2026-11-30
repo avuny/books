@@ -130,3 +130,51 @@ async function apply(
   if (!r.ok) throw new Error(r.code)
   return r.ignored ? "stale" : "applied"
 }
+
+const DATE_KEYS = ["occurredAt", "periodStart", "periodEnd"] as const
+
+/** The ledger stores the normalized event as JSON, so its dates come back as strings. */
+const reviveEvent = (payload: Record<string, unknown>): ProviderEvent => {
+  const e: Record<string, unknown> = { ...payload }
+  for (const k of DATE_KEYS)
+    if (typeof e[k] === "string") e[k] = new Date(e[k] as string)
+  return e as unknown as ProviderEvent
+}
+
+export type ReplayResult =
+  | { ok: true; before: LedgerOutcome | null; outcome: LedgerOutcome }
+  | { ok: false; code: "EVENT_NOT_FOUND" | "EVENT_NOT_REPLAYABLE" }
+
+/**
+ * Replay one stored event through the normal handler (A5-03, PA-R11). Only an event that did not
+ * land (failed or unmatched) can be replayed, for example after the payment it names was created
+ * late. The handler is the same one the webhook uses and is idempotent: a payment already
+ * confirmed is left alone and an older event never moves a subscription back. The row is locked
+ * so two replays cannot run together, and it keeps the new outcome.
+ */
+export async function replayProviderEvent(
+  tx: Tx,
+  id: string
+): Promise<ReplayResult> {
+  const [row] = await tx
+    .select()
+    .from(providerEvents)
+    .where(eq(providerEvents.id, id))
+    .for("update")
+  if (!row) return { ok: false, code: "EVENT_NOT_FOUND" }
+  if (row.outcome !== "failed" && row.outcome !== "unmatched")
+    return { ok: false, code: "EVENT_NOT_REPLAYABLE" }
+  let outcome: LedgerOutcome
+  let error: string | null = null
+  try {
+    outcome = await apply(tx, row.provider, reviveEvent(row.payload))
+  } catch (e) {
+    outcome = "failed"
+    error = (e instanceof Error ? e.message : String(e)).slice(0, 500)
+  }
+  await tx
+    .update(providerEvents)
+    .set({ processedAt: new Date(), outcome, error })
+    .where(eq(providerEvents.id, id))
+  return { ok: true, before: row.outcome, outcome }
+}

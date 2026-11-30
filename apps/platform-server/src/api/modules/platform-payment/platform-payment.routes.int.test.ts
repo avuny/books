@@ -8,6 +8,7 @@ import {
 import {
   invoices,
   payments,
+  providerEvents,
   currencies,
   organizationUsers,
   organizations,
@@ -216,6 +217,69 @@ const seedPending = async (
 }
 
 describe("manual transfer review (A5-02)", () => {
+  it("replays an unmatched gateway event once its payment exists, and refuses events that landed", async () => {
+    const { cookie } = await signInSuperAdmin()
+    const seeded = await seedOrg()
+    try {
+      const { payment } = await seedPending(seeded, `rpl-${seeded.tag}-1`)
+      const [ev] = await db
+        .insert(providerEvents)
+        .values({
+          provider: "fake",
+          eventId: `evt-${seeded.tag}`,
+          type: "payment_succeeded",
+          outcome: "unmatched",
+          payload: {
+            type: "payment_succeeded",
+            eventId: `evt-${seeded.tag}`,
+            providerPaymentRef: `sess-${seeded.tag}`,
+            occurredAt: new Date().toISOString(),
+          },
+        })
+        .returning()
+      const still = await post<{ outcome: string }>(
+        `/platform-provider-events/${ev!.id}/replay`,
+        undefined,
+        cookie
+      )
+      expect(still.status, JSON.stringify(still.body)).toBe(200)
+      expect(still.body.data!.outcome).toBe("unmatched")
+
+      await db
+        .update(payments)
+        .set({ provider: "fake", providerRef: `sess-${seeded.tag}` })
+        .where(eq(payments.id, payment.id))
+      const done = await post<{ outcome: string }>(
+        `/platform-provider-events/${ev!.id}/replay`,
+        undefined,
+        cookie
+      )
+      expect(done.status, JSON.stringify(done.body)).toBe(200)
+      expect(done.body.data!.outcome).toBe("applied")
+      const [sub] = await db
+        .select()
+        .from(subscriptions)
+        .where(eq(subscriptions.id, seeded.sub.id))
+      expect(sub!.status).toBe("active")
+
+      const again = await post(
+        `/platform-provider-events/${ev!.id}/replay`,
+        undefined,
+        cookie
+      )
+      expect(again.status).toBe(409)
+      const missing = await post(
+        `/platform-provider-events/${NIL}/replay`,
+        undefined,
+        cookie
+      )
+      expect(missing.status).toBe(404)
+    } finally {
+      await db.delete(providerEvents).where(eq(providerEvents.provider, "fake"))
+      await seeded.cleanup()
+    }
+  })
+
   it("records a refund once (ledger only), repeats with the same key, refuses another key and unpaid payments", async () => {
     const { cookie } = await signInSuperAdmin()
     const seeded = await seedOrg()

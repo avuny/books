@@ -11,6 +11,8 @@ import {
   PlatformPaymentSchema,
   PlatformProviderEventListQuerySchema,
   PlatformProviderEventListSchema,
+  PlatformProviderEventParamsSchema,
+  PlatformProviderEventSchema,
   PlatformRejectPaymentSchema,
   PlatformRefundPaymentSchema,
   PlatformAuthErrorCode as AuthCode,
@@ -41,6 +43,7 @@ import {
   listProviderEvents,
   rejectPlatformPayment,
   refundPlatformPayment,
+  replayPlatformProviderEvent,
 } from "../platform-payment.service.js"
 
 const errorMap = {
@@ -210,6 +213,31 @@ export const createPlatformPaymentRoutes = ({
     handleResult({
       c,
       result: await listProviderEvents(db, c.req.valid("query")),
+      ...opts,
+    })
+  )
+
+  const replay = createRoute({
+    method: "post",
+    path: "/platform-provider-events/{eventId}/replay",
+    operationId: "platformReplayProviderEvent",
+    tags: ["platform-payment"],
+    summary:
+      "Replay a failed or unmatched gateway event through the normal handler",
+    middleware: need("replay:platform-provider-event"),
+    request: { params: PlatformProviderEventParamsSchema },
+    responses: { ...base, 200: jsonOk("Event", PlatformProviderEventSchema) },
+  })
+  router.use(honoPath(replay.path), requireAuth)
+  router.openapi(replay, async (c) =>
+    handleResult({
+      c,
+      result: await replayPlatformProviderEvent(
+        db,
+        c.get("platformAdmin"),
+        c.req.valid("param").eventId,
+        getRequestContext(c)
+      ),
       ...opts,
     })
   )

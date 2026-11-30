@@ -283,6 +283,14 @@ export const platformPaymentErrorsHttpMap = {
     statusCode: 409,
     responseMessage: "Only a succeeded payment can be refunded",
   },
+  [PlatformPaymentErrorCode.EVENT_NOT_FOUND]: {
+    statusCode: 404,
+    responseMessage: "Event not found",
+  },
+  [PlatformPaymentErrorCode.EVENT_NOT_REPLAYABLE]: {
+    statusCode: 409,
+    responseMessage: "Only a failed or unmatched event can be replayed",
+  },
   [PlatformPaymentErrorCode.REFUND_KEY_REUSED]: {
     statusCode: 409,
     responseMessage: "This key was already used for a different refund",

@@ -16,6 +16,7 @@ import {
   type PlatformPayment,
   type PlatformPaymentList,
   type PlatformPaymentListQuery,
+  type PlatformProviderEvent,
   type PlatformProviderEventList,
   type PlatformProviderEventListQuery,
   type PlatformRejectPayment,
@@ -28,6 +29,7 @@ import {
   confirmPayment,
   InvoiceError,
   rejectPayment,
+  replayProviderEvent,
 } from "@avuny/entitlements"
 import {
   BankTransferDetailsSchema,
@@ -293,6 +295,47 @@ export const redactPayload = (v: unknown): unknown => {
       ])
     )
   return v
+}
+
+/** Replay one failed or unmatched gateway event through the normal handler (A5-03). Audited. */
+export async function replayPlatformProviderEvent(
+  db: DB,
+  admin: PlatformAdmin,
+  id: string,
+  ctx: RequestContext
+): Promise<R<PlatformProviderEvent>> {
+  const r = await db.transaction(async (tx) => {
+    const res = await replayProviderEvent(tx, id)
+    if (res.ok)
+      await writePlatformAudit(tx, {
+        adminId: admin.id,
+        action: PLATFORM_AUDIT_ACTIONS.PROVIDER_EVENT_REPLAYED,
+        resource: "platform-provider-event",
+        resourceId: id,
+        before: { outcome: res.before },
+        after: { outcome: res.outcome },
+        ipAddress: ctx.ipAddress,
+      })
+    return res
+  })
+  if (!r.ok) return failCode(r.code)
+  const [row] = await db
+    .select()
+    .from(providerEvents)
+    .where(eq(providerEvents.id, id))
+  return ok({
+    data: {
+      id: row!.id,
+      provider: row!.provider,
+      eventId: row!.eventId,
+      type: row!.type,
+      outcome: row!.outcome,
+      error: row!.error,
+      receivedAt: row!.receivedAt.toISOString(),
+      processedAt: iso(row!.processedAt),
+      payload: redactPayload(row!.payload) as Record<string, unknown>,
+    },
+  })
 }
 
 export async function listProviderEvents(

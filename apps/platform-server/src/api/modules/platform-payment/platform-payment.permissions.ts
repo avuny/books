@@ -14,4 +14,6 @@ export const PLATFORM_PAYMENT_ROUTE_ACCESS: Record<
   "GET /platform-bank-details": "read:platform-payment-provider",
   "PUT /platform-bank-details": "update:platform-payment-provider",
   "GET /platform-provider-events": "read:platform-payment-provider",
+  "POST /platform-provider-events/{eventId}/replay":
+    "replay:platform-provider-event",
 } as const
