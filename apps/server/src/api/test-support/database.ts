@@ -17,8 +17,30 @@ import { MIGRATIONS_DIR } from "./env.js"
 
 /** Drops everything: tables, enums, data. The test database holds nothing worth keeping. */
 export async function resetSchema(db: Database): Promise<void> {
-  await db.execute(sql`DROP SCHEMA IF EXISTS public CASCADE`)
+  // The e2e teardown drops the schema while the API server is still up. Its last queries can
+  // deadlock with DROP ... CASCADE (Postgres picks one side as the victim, code 40P01, issue #284).
+  // The drop is safe to run again, so retry that one error a few times.
+  await retryOnDeadlock(() => db.execute(sql`DROP SCHEMA IF EXISTS public CASCADE`))
   await db.execute(sql`CREATE SCHEMA public`)
+}
+
+const DEADLOCK_CODE = "40P01"
+
+/** Runs `fn`, and runs it again after a short wait when Postgres reports a deadlock (40P01). */
+export async function retryOnDeadlock<T>(
+  fn: () => Promise<T>,
+  attempts = 5,
+  waitMs = 500
+): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await fn()
+    } catch (error) {
+      const code = (error as { code?: string } | null)?.code
+      if (code !== DEADLOCK_CODE || attempt >= attempts) throw error
+      await new Promise((resolve) => setTimeout(resolve, waitMs * attempt))
+    }
+  }
 }
 
 /**
