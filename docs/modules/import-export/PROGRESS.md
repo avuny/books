@@ -273,3 +273,9 @@ Owner decision (2026-11-30): build vendor-specific synthetic fixtures from offic
 - Nothing is stored. The wizard stages each allowed entity through the normal job flow (create job, append rows, map, validate, start), in the plan's dependency order, and resumes with `nextPackageStep` semantics on the client.
 - Errors reuse IMPORT_FILE_TOO_LARGE, IMPORT_FILE_EMPTY, IMPORT_FILE_UNREADABLE. Bad manifest and checksum failures map to IMPORT_FILE_UNREADABLE.
 - Gap: no wizard UI for packages yet and no server-side job chaining. Entities the caller may not import are listed but their data is not returned.
+## Phase 11-13 wizard wiring (Bot-004, 2026-11-30)
+
+- Import wizard has a "Where does the file come from?" select (generic, QuickBooks Online, Zoho Books, Odoo), stored on the job as `sourceSystem`.
+- `profileHeaderNames(system, entity)` returns header names only where `headerSeen` is sample or vendor-table. Documentation-only names are never used. `suggestMapping` for a job uses them at confidence 95 (auto-confirmed at 90 and above).
+- Because the QuickBooks, Zoho and Odoo field lists come from vendor docs and tables and not from real exports, suggestions for those systems are limited to the confirmed headers. Odoo has no field names yet, so choosing Odoo changes nothing until a real template is available.
+- Not done: export layouts per vendor, value maps for account types, a vendor-specific preview of omitted fields.
