@@ -279,3 +279,10 @@ Owner decision (2026-11-30): build vendor-specific synthetic fixtures from offic
 - `profileHeaderNames(system, entity)` returns header names only where `headerSeen` is sample or vendor-table. Documentation-only names are never used. `suggestMapping` for a job uses them at confidence 95 (auto-confirmed at 90 and above).
 - Because the QuickBooks, Zoho and Odoo field lists come from vendor docs and tables and not from real exports, suggestions for those systems are limited to the confirmed headers. Odoo has no field names yet, so choosing Odoo changes nothing until a real template is available.
 - Not done: export layouts per vendor, value maps for account types, a vendor-specific preview of omitted fields.
+## Phase 15 offline part 1: file store and drivers (Bot-004, 2026-11-30)
+
+- `export-file-store.ts`: `ExportFileStore` interface, in-memory store, R2 store written against a minimal bucket interface (`R2BucketLike`). Tested against a fake bucket with R2's `onlyIf` semantics and paged listing. Keys are `exports/{orgId}/{jobId}/{chunk}`, ids are validated, first write of a chunk wins.
+- `queue-driver.ts`: `parseAdvanceMessage` (untrusted body), `handleAdvanceMessage` (ack, continue, retry with backoff, dead letter after 5 attempts, 1000 step cap), `runQueueSweep` (restart stalled jobs only), `runDailyRetention` (parts run independently).
+- Advance runs as the job creator (`actorId` in the message), never elevated.
+- NOT done and NOT assumed: the Worker `queue` and `scheduled` exports, wrangler bindings, the repository adapter for `listRunningJobs`, switching the export job service to the store. Those need the queue, bucket and cron to exist; the owner creates them.
+- Nothing in this PR touches Cloudflare or reads any token.
