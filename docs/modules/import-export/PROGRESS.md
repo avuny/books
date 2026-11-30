@@ -210,3 +210,11 @@ Phase 8 deviations:
 - `migration-package.ts`: dependency order, scopes (master data, master plus opening balances, full supported data; historical posted documents are not offered), ZIP builder (stored entries, no new library) with `manifest.json` (entity order, row counts, bytes, SHA-256, omitted records with codes, missing relations), and `verifyManifest` (checksums, sizes, order, stray or missing files). AC21 unit part.
 - Not done: wiring to a job and route, package import with resume per entity (needs the ZIP reading library approval from phase 12), reconciliation reports (trial balance, stock on hand; stock on hand touches costing, Bot-003).
 - Note: `module-deps.test.ts` fails on dev itself (`crm -> purchasing` via lead importing party), not from this change.
+
+## Phase 7 part 3 and phase 9 part 2 (#140, #142): opening stock and stock adjustment drafts
+
+Unblocked by Bot-003's answer on #117 (comment 7271033268, checked against dev 0b12faed). Both go through existing services; no costing code is touched.
+
+- Item opening stock (new items only): optional item columns `openingLocationId`, `openingQuantity`, `openingCost`, `openingPostedAt` become `openingStock.lines[0]` in `itemService.create`. Cost is required and never defaulted (a blank cell is refused, an explicit 0 is allowed), cost is in major units per unit. A row for an existing item that carries opening stock fails with `ITEM_OPENING_STOCK_NEW_ONLY`: there is no service entry point for it. Opening stock for existing items needs an owner decision and is not built.
+- Stock adjustment drafts: entity `inventory_adjustment`, grouped rows (one adjustment per document key), `inventoryAdjustmentService.create` only, so DRAFT. Confirm is never called. Cost is only what the user typed (minor units per base unit, zero needs a reason); loss lines are costed by the engine; no snapshot token or proposed cost is sent. Reasons resolve by code or name.
+- Not done: a bulk or draft opening stock document (needs an owner decision).
