@@ -134,7 +134,8 @@ describe("dashboard ledger widgets against the reports (integration)", { timeout
     const tbPrev = await tb("2019-12-31")
     const cashNow = balance(tbNow, cash) + balance(tbNow, bank)
     const cashPrev = balance(tbPrev, cash) + balance(tbPrev, bank)
-    expect(cashNow).toBe(68000n) // 50000 + 30000 - 12000, the draft and the later entry excluded
+    expect(cashNow).toBe(88000n) // 20000 (before the range) + 50000 + 30000 - 12000; the draft and the later entry excluded
+    expect(cashPrev).toBe(20000n)
     const onHand = (await widget("cash_on_hand")).data as Record<string, unknown>
     expect(onHand.value).toBe(cashNow.toString())
     expect(onHand.previous).toBe(cashPrev.toString())
