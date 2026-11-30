@@ -43,7 +43,8 @@
       "stock_movement": "Stock movements",
       "accounting": "Accounting",
       "lead": "Lead",
-      "*": "Everything"
+      "*": "Everything",
+      "assembly_cost_type": "Assembly cost types"
     },
     "actions": {
       "create": "Create",

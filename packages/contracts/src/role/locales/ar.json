@@ -43,7 +43,8 @@
       "stock_movement": "حركات المخزون",
       "accounting": "المحاسبة",
       "lead": "عميل محتمل",
-      "*": "كل شيء"
+      "*": "كل شيء",
+      "assembly_cost_type": "أنواع تكلفة التجميع"
     },
     "actions": {
       "create": "إنشاء",
