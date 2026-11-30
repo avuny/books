@@ -11,11 +11,9 @@
 
 > **This is part of `deal/`, not a standalone module.**
 > The pipeline is the stage model and board view over Opportunities. Its
-> **plan, progress, and tests live in `../deal/`** until D-CRM-1 approves
-> per-organization configurability. **No separate implementation plan,
-> progress tracker, or test plan is created for pipeline in this round.**
-> If D-CRM-1 is approved, pipeline gains its own plan/progress/tests at
-> that point (see §12).
+> plan, progress, and tests live in this folder since D-CRM-1 was decided
+> 2026-11-30 (see §12, §14.1): `IMPLEMENTATION-PLAN.md`, `PROGRESS.md`,
+> and `TEST-PLAN.md`.
 
 > **No GitHub branch, file, or PR was created for this draft.** Local draft
 > only.
@@ -286,6 +284,11 @@ minor units. `organization_id` is non-null on every row.
 > P3-03). The definition below is the complete specification to use
 > *when and if* approval lands — it is not an instruction to create
 > the table now.
+>
+> **Outcome recorded 2026-11-30:** D-CRM-1 was decided as fixed seeded
+> stages (§14.1), so this table is **not** created in v1. The definition
+> below is retained as the specification to use only if a future
+> decision re-opens per-organization configurability.
 
 | Column | Type / constraint |
 |---|---|
@@ -574,9 +577,8 @@ in the canonical SPEC — it MUST NOT be added silently inside
 
 ## 11. Acceptance criteria
 
-Namespaced `PIP-AC#`. Each maps to a test in `../deal/TEST-PLAN.md`
-(plan/progress/tests live in `../deal/` — see §12) and cross-references
-the global criterion in canonical SPEC §11.
+Namespaced `PIP-AC#`. Each maps to a test in `TEST-PLAN.md` in this
+folder and cross-references the global criterion in canonical SPEC §11.
 
 | ID | Criterion | Cross-reference |
 |---|---|---|
@@ -596,9 +598,12 @@ the global criterion in canonical SPEC §11.
 
 ## 12. Implementation tasks
 
-> **No separate implementation plan in this round.** Pipeline has no
-> `IMPLEMENTATION-PLAN.md`, no `PROGRESS.md`, and no `TEST-PLAN.md` of
-> its own. Its plan, progress, and tests live in `../deal/`.
+> **Plan, progress, and tests live in this folder since 2026-11-30.**
+> The §12 conditional trigger fired when D-CRM-1 was decided (fixed
+> seeded stages — see §14.1), so pipeline gained its own
+> `IMPLEMENTATION-PLAN.md`, `PROGRESS.md`, and `TEST-PLAN.md` here. The
+> pipeline endpoints themselves were built inside Deal P0–P5 and are
+> recorded in the plan §9, not re-planned.
 
 Pipeline work is tracked under the canonical phases (canonical SPEC
 §12; `../README.md` §7 — SPEC §12 numbering wins where the flat plan
@@ -623,6 +628,13 @@ only then, pipeline gains its own `IMPLEMENTATION-PLAN.md`,
 §5.2 migration and seeding, stage resolution, stage CRUD / reorder,
 and the pipeline-settings UI. Until approval, do not create them and do
 not start that work.
+
+> **Trigger fired 2026-11-30.** D-CRM-1 was decided as **fixed seeded
+> stages** (§14.1), not per-organization configurability — so the §5.2
+> table is not created and there is no stage CRUD / reorder / settings
+> UI. The plan/progress/tests created at that point cover the decision
+> record and the canonical stage resolution (DEAL-P2-03) instead; see
+> `IMPLEMENTATION-PLAN.md`.
 
 ---
 
@@ -671,7 +683,7 @@ at G0 / in `../deal/`; do not implement past them.
 
 | ID | Decision | Status | Safe v1 interim (does not pre-empt the decision) |
 |---|---|---|---|
-| D-CRM-1 | Pipeline stages: fixed seeded stages, or per-organization configurable stages (`crm_pipeline_stages`)? | **OPEN** | Fixed seeded stages (§2.4, §5.1). The table MUST NOT be created until D-CRM-1 is approved (SPEC §12 P3-03, §5.2 of this file). If approved, the seeded list becomes the default rows of `crm_pipeline_stages`, and pipeline gains its own plan/progress/tests (§12). |
+| D-CRM-1 | Pipeline stages: fixed seeded stages, or per-organization configurable stages (`crm_pipeline_stages`)? | **APPROVED — fixed seeded stages** | Fixed seeded stages (§2.4, §5.1). The table MUST NOT be created (SPEC §12 P3-03, §5.2 of this file). Decided 2026-11-30 by user instruction — logical decisions need no confirmation. Pipeline gained its own plan/progress/tests (§12) covering the decision record and canonical stage resolution (DEAL-P2-03). |
 
 ### 14.2 Referenced decisions (owned elsewhere — do not re-decide here)
 
@@ -710,5 +722,6 @@ behaviour; they are not repeated here.
 ---
 
 *End of Pipeline specification — v0.1 (Proposed), Avuny-Bot-005,
-2026-11-29. Part of `deal/`; plan/progress/tests live in `../deal/`.
-No GitHub branch, file, or PR was created for this draft.*
+2026-11-29. Part of `deal/`; plan/progress/tests live in this folder
+since D-CRM-1 was decided 2026-11-30. No GitHub branch, file, or PR was
+created for this draft.*
