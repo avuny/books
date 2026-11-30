@@ -269,10 +269,10 @@ export function createLeadService(deps: LeadServiceDeps) {
         const current = await repo.findById(orgId, id, tx, { lock: true })
         if (!current) return notFound()
 
-        // SPEC §5.3: rejected when the Lead has Opportunities. The check
-        // is a stub returning 0 until the Deal split lands (no
-        // crm_opportunities table yet); the interim error is
-        // CRM_INVALID_TRANSITION — no dedicated code exists in LeadErrorCode.
+        // SPEC §5.3: rejected when the Lead has Opportunities (Deal
+        // split, issue #237: countOpportunities counts crm_opportunities).
+        // The interim error is CRM_INVALID_TRANSITION — no dedicated code
+        // exists in LeadErrorCode.
         const opportunities = await repo.countOpportunities(orgId, id, tx)
         if (opportunities > 0) {
           return stop(
@@ -491,6 +491,11 @@ export function createLeadService(deps: LeadServiceDeps) {
             "Only a qualified lead can be converted to a customer"
           )
         }
+        // DEAL-P2-01 (issue #237): every open Deal of the Lead gets its
+        // `party_id` set (SPEC §2.3). Linked BEFORE the Lead is marked
+        // CONVERTED, so a link failure leaves the Lead QUALIFIED and
+        // retryable — the same write order as the Party creation above.
+        await deps.opportunities?.linkConvertedParty(orgId, id, partyId, tx)
         const updated = await repo.update(
           orgId,
           id,

@@ -25,6 +25,7 @@ i18n
       "batch",
       "common",
       "customer-payment",
+      "dashboard",
       "data-exchange",
       "inventory-adjustment",
       "inventory-transfer",

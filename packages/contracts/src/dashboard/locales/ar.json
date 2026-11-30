@@ -20,5 +20,31 @@
     "stock_snapshot": "المخزون",
     "stock_value": "قيمة المخزون",
     "recent_activity": "النشاط الأخير"
+  },
+  "ui": {
+    "title": "لوحة المعلومات",
+    "subtitle": "كيف يسير العمل",
+    "range": {
+      "label": "الفترة",
+      "this_month": "هذا الشهر",
+      "last_month": "الشهر الماضي",
+      "this_quarter": "هذا الربع",
+      "this_year": "هذه السنة",
+      "last_12_months": "آخر 12 شهرًا"
+    },
+    "compare": "قارن بالفترة السابقة",
+    "orgDetails": "بيانات المؤسسة",
+    "loading": "جارٍ التحميل",
+    "retry": "حاول مرة أخرى",
+    "error": "تعذر تحميل هذا الرقم.",
+    "noWidgets": "لا يوجد ما يمكن عرضه لدورك بعد.",
+    "previous": "الفترة السابقة",
+    "change": "التغيير",
+    "noChange": "لا توجد قاعدة للمقارنة",
+    "asOf": "حتى {date}",
+    "period": "من {from} إلى {to}",
+    "gross": "قبل إشعارات الدائن",
+    "otherCurrencies": "{count} أخرى بعملات مختلفة، غير مجموعة",
+    "marginLabel": "الهامش"
   }
 }

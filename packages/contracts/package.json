@@ -105,6 +105,11 @@
       "import": "./dist/modules/index.js",
       "default": "./dist/modules/index.js"
     },
+    "./opportunity": {
+      "types": "./dist/opportunity/index.d.ts",
+      "import": "./dist/opportunity/index.js",
+      "default": "./dist/opportunity/index.js"
+    },
     "./organization": {
       "types": "./dist/organization/index.d.ts",
       "import": "./dist/organization/index.js",
