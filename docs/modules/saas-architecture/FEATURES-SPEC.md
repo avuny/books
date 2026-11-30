@@ -120,12 +120,12 @@ Today a payment picks `cash` or `bank` and posts to the one mapped account. Off 
 
 On:
 
-- An account can be marked as a payment account of kind cash or bank (needs a small account attribute or a `payment_accounts` table, not the single-row `account_mappings`). Many are allowed. There are two defaults, named after accounting practice: "Default receiving account" (money in) and "Default paying account" (money out). Each is a cash or bank account chosen in setup.
-- When the feature is on, every settlement of money picks a cash or bank account, pre-filled from the matching default (receiving for money in, paying for money out). Applies to: customer payments, vendor payments, and sales invoices that settle straight to cash or bank. Posting then debits or credits that account instead of the mapped one. Receivable and payable accounts are untouched.
+- An account can be marked as a payment account of kind cash or bank (needs a small account attribute or a `payment_accounts` table, not the single-row `account_mappings`). Many are allowed. There are two defaults, named after accounting practice: "Default receipt account" (money in) and "Default payment account" (money out). Each is a cash or bank account chosen in setup.
+- When the feature is on, every settlement of money picks a cash or bank account, pre-filled from the matching default (receipt for money in, payment for money out). Applies to: customer payments, vendor payments, and sales invoices that settle straight to cash or bank. Posting then debits or credits that account instead of the mapped one. Receivable and payable accounts are untouched.
 - Customer payment: Dr chosen cash or bank account, Cr receivable. Vendor payment: Dr payable, Cr chosen account. Settled sale: the same on the sale side.
 - Purchases that are paid on the spot are recorded as a bill plus a vendor payment, so the account is chosen on the payment. This is the answer to "buying reduces a cash or bank account": the reduction happens when the payment posts, always from a named account.
 
-Enabling: needs setup first. The feature cannot become effective until at least one cash or bank payment account exists and both defaults (receiving and paying) are chosen (the "needs setup" step of the switch). Existing draft payments get the matching default account when posted. Posted payments are never rewritten.
+Enabling: needs setup first. The feature cannot become effective until at least one cash or bank payment account exists and both defaults (receipt and payment) are chosen (the "needs setup" step of the switch). Existing draft payments get the matching default account when posted. Posted payments are never rewritten.
 
 Disabling: new documents go back to the mapped account. Posted documents keep their accounts. Drafts that already chose an account keep it until posted, then post to the mapped account (decision D4 asks whether to block disabling while drafts exist instead).
 
@@ -244,7 +244,7 @@ Other bots own sales, purchasing and inventory screens (fleet rules). F1 to F5 n
 ## 11. Open decisions for the owner
 
 - **D1.** Is the three-state model (plan includes, org enabled, effective) what you want, including that a plan can include a feature the org has not switched on?
-- **D2.** Answered. Feature name "Cash & bank accounts". Both customer-side settlements (payments, settled sales) and vendor payments pick an account, with a "Default receiving account" and a "Default paying account".
+- **D2.** Answered. Feature name "Cash & bank accounts". Both customer-side settlements (payments, settled sales) and vendor payments pick an account, with a "Default receipt account" and a "Default payment account".
 - **D3.** Can a single warehouse use bins, or are bins part of multi warehouse (and therefore Pro and irreversible too)?
 - **D4.** When `payment_accounts` is turned off, block it while drafts exist, or let drafts post to the mapped account?
 - **D5.** Downgrade of a structural or irreversible feature: freeze (this document), or block the downgrade until the customer cleans up? For an irreversible feature such as multi-warehouse, freeze is the only workable choice, since the switch cannot go back.
