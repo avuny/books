@@ -47,6 +47,7 @@
     "zod": "link:@hookform/resolvers/zod"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.10.2",
     "@eslint/js": "^10",
     "@playwright/test": "^1.65.1",
     "@tailwindcss/vite": "^4",
