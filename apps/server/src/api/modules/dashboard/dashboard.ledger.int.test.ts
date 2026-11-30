@@ -147,18 +147,18 @@ describe("dashboard ledger widgets against the reports (integration)", { timeout
     expect(breakdown.accounts.find((a) => a.accountId === bank)?.balance).toBe(balance(tbNow, bank).toString())
 
     // W7 main chart (ledger basis): one point per calendar month, each equal to that month's P&L.
-    const chartRes = expectOk(
+    const mainChartRes = expectOk(
       await owner.api.get<DashboardWidgetResponse>(`/dashboard/organizations/${org.id}/widgets/main_chart`, {
         query: { range: "custom", from: "2019-12-01", to: "2020-01-31", compare: "false" },
       }),
       200
     )
-    const chart = chartRes.data as { series: { key: string; basis: string; points: { month: string; value: string }[] }[]; truncated: boolean }
-    expect(chart.truncated).toBe(false)
+    const mainChart = mainChartRes.data as { series: { key: string; basis: string; points: { month: string; value: string }[] }[]; truncated: boolean }
+    expect(mainChart.truncated).toBe(false)
     const dec = await pl("2019-12-01", "2019-12-31")
     const jan = await pl("2020-01-01", "2020-01-31")
-    const incomeSeries = chart.series.find((x) => x.key === "income")!
-    const expenseSeries = chart.series.find((x) => x.key === "expenses")!
+    const incomeSeries = mainChart.series.find((x) => x.key === "income")!
+    const expenseSeries = mainChart.series.find((x) => x.key === "expenses")!
     expect(incomeSeries.basis).toBe("ledger")
     expect(incomeSeries.points).toEqual([
       { month: "2019-12", value: dec.netRevenue },
