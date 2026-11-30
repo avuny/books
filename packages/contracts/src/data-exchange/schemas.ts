@@ -460,6 +460,24 @@ export const PackagePlanResponseSchema = z.object({
 })
 export type PackagePlanResponse = z.infer<typeof PackagePlanResponseSchema>
 
+/** Same keys as PACKAGE_SCOPES on the server (a server test keeps them equal). */
+export const PACKAGE_SCOPE_KEYS = ["MASTER_DATA", "MASTER_AND_OPENING", "FULL"] as const
+
+export const ExportPackageBodySchema = z.object({ scope: z.enum(PACKAGE_SCOPE_KEYS).default("MASTER_DATA") })
+export type ExportPackageBody = z.infer<typeof ExportPackageBodySchema>
+
+export const ExportPackageResponseSchema = z.object({
+  fileName: z.string(),
+  contentType: z.string(),
+  encoding: z.literal("base64"),
+  content: z.string(),
+  /** Entities in the package, in dependency order. */
+  entities: z.array(z.object({ entity: z.string(), rowCount: z.number().int().min(0) })),
+  /** Entities of the scope that are not in the package, and why. Never silent. */
+  skipped: z.array(z.object({ entity: z.string(), reason: z.enum(["NOT_ALLOWED", "NOT_SUPPORTED"]) })),
+})
+export type ExportPackageResponse = z.infer<typeof ExportPackageResponseSchema>
+
 export const DataExchangeDiagnosticsResponseSchema = z.object({
   /** Null when the caller holds no import key. */
   imports: z.object({ byStatus: z.record(z.string(), z.number().int()), stalled: z.number().int() }).nullable(),

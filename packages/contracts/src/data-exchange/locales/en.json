@@ -279,6 +279,24 @@
       "FAILED": "Failed",
       "CANCELLED": "Cancelled",
       "EXPIRED": "Expired"
+    },
+    "package": {
+      "title": "Migration package",
+      "intro": "One ZIP with a CSV per data type, in the order they must be imported, plus a manifest. Only data you are allowed to export is included. Each data type holds up to 2,000 rows.",
+      "scope": "What to include",
+      "scopes": {
+        "MASTER_DATA": "Master data",
+        "MASTER_AND_OPENING": "Master data and opening balances",
+        "FULL": "Everything available"
+      },
+      "run": "Build and download package",
+      "failed": "The package could not be built. Try again.",
+      "done": "Package downloaded with {count} data types.",
+      "skipped": "Left out:",
+      "reasons": {
+        "NOT_ALLOWED": "you do not have export permission",
+        "NOT_SUPPORTED": "not available for export yet"
+      }
     }
   },
   "diagnostics": {

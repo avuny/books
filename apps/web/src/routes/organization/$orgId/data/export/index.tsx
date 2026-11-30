@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router"
 
-import { ExportWizard } from "@/features/data-exchange-module"
+import { ExportWizard, PackageExport } from "@/features/data-exchange-module"
 
 export const Route = createFileRoute("/organization/$orgId/data/export/")({
   component: ExportPage,
@@ -11,5 +11,10 @@ export const Route = createFileRoute("/organization/$orgId/data/export/")({
 function ExportPage() {
   const { orgId } = Route.useParams()
   const { entity } = Route.useSearch()
-  return <ExportWizard orgId={orgId} initialEntity={entity} />
+  return (
+    <>
+      <ExportWizard orgId={orgId} initialEntity={entity} />
+      <PackageExport orgId={orgId} />
+    </>
+  )
 }

@@ -37,7 +37,7 @@ To test the failures: put a wrong value in one row (for example text in a number
 
 ## 4. Package import
 
-Needs a migration package ZIP. **There is no screen or endpoint yet that builds a package from your data** (the package builder exists in code only, with tests). Until that is added you can only try this with a ZIP built by the tests or by hand.
+Needs a migration package ZIP. Build one from your own data on `/organization/{orgId}/data/export`: at the bottom, "Migration package", pick what to include and press "Build and download package". The page lists what went in and what was left out (no export permission, or not available for export yet). Each data type is limited to 2,000 rows for now; above that the build fails with a too-large error.
 
 1. Open `/organization/{orgId}/data/import/package` and choose the ZIP.
 2. The page lists the entities in dependency order with rows, omitted rows, missing relations and whether you may import them.
@@ -54,4 +54,4 @@ Import accounts with opening balances, then use "Post opening balances" on the j
 - Opening stock for items that already exist: waiting on an answer from Bot-003 on issue #117.
 - Stock reconciliation: deferred at the owner's request.
 - Real QuickBooks, Zoho and Odoo sample files: the vendor profiles only use column names the vendors' own documentation shows. Odoo is never auto-detected.
-- A screen that exports a migration package.
+- Packages with more than 2,000 rows in a data type (the package is built in one request).

@@ -327,3 +327,10 @@ Owner decision (2026-11-30): build vendor-specific synthetic fixtures from offic
 - `HOWTO.md`: click-by-click steps for export, CSV import, history and diagnostics, package import and opening balances, using the app's own English labels. It lists what is not available yet.
 - Found while writing it: no screen or endpoint builds a migration package from the user's data, only the library and its tests (#302). The package import page therefore cannot be tried end to end with real exported data.
 - Not verified by running the UI: the steps are written from the code and the English strings, not from a click-through.
+
+## Phase 14 part 7: migration package export (Bot-004, 2026-12-01)
+
+- `POST /organizations/{orgId}/data-exchange/packages/export` (`exportMigrationPackage`), body `{scope}` (MASTER_DATA, MASTER_AND_OPENING, FULL). Each entity is read with the caller's own export permission through the same reader as the sync export; the package builder (#302) writes the ZIP and manifest. Response is JSON with the ZIP as base64, the entities and row counts, and a `skipped` list (NOT_ALLOWED, NOT_SUPPORTED). Nothing is hidden.
+- An entity above 2,000 rows fails the whole package (EXPORT_TOO_LARGE) rather than producing a silently incomplete one. Not done: large packages as a background job (needs the queue and R2).
+- Button "Build and download package" at the bottom of the export page, en and ar strings. HOWTO.md updated.
+- Tests: `package-export.service.spec.ts` (round trip through the package opener, skipped list, forbidden, too large, scope keys equal). No route int test and no component test.
