@@ -1,0 +1,24 @@
+{
+  "errors": {
+    "SUPPLIER_CREDIT_NOTE_NOT_FOUND": "Supplier credit note not found",
+    "SUPPLIER_CREDIT_NOTE_NOT_EDITABLE": "Only draft credit notes can be edited",
+    "SUPPLIER_CREDIT_NOTE_NOT_DELETABLE": "Only draft credit notes can be deleted. Reverse a posted credit note instead",
+    "SUPPLIER_CREDIT_NOTE_ALREADY_POSTED": "The credit note is already posted",
+    "SUPPLIER_CREDIT_NOTE_NOT_POSTED": "Only posted credit notes can be reversed",
+    "SUPPLIER_CREDIT_NOTE_RETURN_NOT_FOUND": "A purchase return on the lines does not exist",
+    "SUPPLIER_CREDIT_NOTE_RETURN_NOT_POSTED": "Credit notes can only be raised for posted returns",
+    "SUPPLIER_CREDIT_NOTE_RETURN_NOT_BILLED": "Only returned goods that were billed can be credited. Goods returned before billing have no payable to credit",
+    "SUPPLIER_CREDIT_NOTE_BILL_LINE_INVALID": "The bill line must be on a posted bill of the same supplier for the same receipt line as the return line",
+    "SUPPLIER_CREDIT_NOTE_MIXED_RECEIPTS": "All lines must come from returns of the same receipt",
+    "SUPPLIER_CREDIT_NOTE_NO_LINES": "At least one credit note line is required",
+    "SUPPLIER_CREDIT_NOTE_DUPLICATE_LINES": "The same return line and bill line appear more than once",
+    "SUPPLIER_CREDIT_NOTE_QUANTITY_NOT_POSITIVE": "Credited quantities must be greater than zero",
+    "SUPPLIER_CREDIT_NOTE_VALUE_NOT_POSITIVE": "Credit values must be greater than zero",
+    "SUPPLIER_CREDIT_NOTE_EXCEEDS_RETURNED": "The credited quantity is more than the returned quantity not yet credited",
+    "SUPPLIER_CREDIT_NOTE_EXCEEDS_BILLED_VALUE": "The credit is more than the value that bill line billed for these goods",
+    "SUPPLIER_CREDIT_NOTE_DATE_BEFORE_RETURN": "The credit note date cannot be before the return date",
+    "SUPPLIER_CREDIT_NOTE_REFERENCE_TAKEN": "This supplier credit note reference is already entered for this supplier",
+    "SUPPLIER_CREDIT_NOTE_POSTING_FAILED": "Posting the credit note failed. Nothing was changed. Please try again",
+    "SUPPLIER_CREDIT_NOTE_NUMBER_TAKEN": "Could not allocate a credit note number. Please try again"
+  }
+}

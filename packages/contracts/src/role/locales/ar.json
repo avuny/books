@@ -28,6 +28,8 @@
       "customer_payment": "مدفوعات العملاء",
       "purchase_shipment": "شحنات الموردين",
       "purchase_receipt": "إيصالات الاستلام",
+      "supplier_credit_note": "إشعارات دائن الموردين",
+      "purchase_return": "مرتجعات المشتريات",
       "vendor_bill": "فواتير الموردين",
       "vendor_payment": "مدفوعات الموردين",
       "payment_term": "شروط الدفع",
@@ -43,6 +45,7 @@
       "stock_movement": "حركات المخزون",
       "accounting": "المحاسبة",
       "lead": "عميل محتمل",
+      "opportunity": "الصفقات",
       "*": "كل شيء",
       "assembly_cost_type": "أنواع تكلفة التجميع"
     },
@@ -60,6 +63,8 @@
       "close": "إغلاق",
       "qualify": "تأهيل",
       "convert": "تحويل",
+      "win": "الفوز",
+      "lose": "الخسارة",
       "post": "ترحيل",
       "reverse": "عكس",
       "*": "كل الإجراءات"

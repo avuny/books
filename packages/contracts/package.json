@@ -110,6 +110,11 @@
       "import": "./dist/modules/index.js",
       "default": "./dist/modules/index.js"
     },
+    "./opportunity": {
+      "types": "./dist/opportunity/index.d.ts",
+      "import": "./dist/opportunity/index.js",
+      "default": "./dist/opportunity/index.js"
+    },
     "./organization": {
       "types": "./dist/organization/index.d.ts",
       "import": "./dist/organization/index.js",
@@ -150,6 +155,11 @@
       "import": "./dist/purchase-receipt/index.js",
       "default": "./dist/purchase-receipt/index.js"
     },
+    "./purchase-return": {
+      "types": "./dist/purchase-return/index.d.ts",
+      "import": "./dist/purchase-return/index.js",
+      "default": "./dist/purchase-return/index.js"
+    },
     "./purchase-shipment": {
       "types": "./dist/purchase-shipment/index.d.ts",
       "import": "./dist/purchase-shipment/index.js",
@@ -189,6 +199,11 @@
       "types": "./dist/stock-movement/index.d.ts",
       "import": "./dist/stock-movement/index.js",
       "default": "./dist/stock-movement/index.js"
+    },
+    "./supplier-credit-note": {
+      "types": "./dist/supplier-credit-note/index.d.ts",
+      "import": "./dist/supplier-credit-note/index.js",
+      "default": "./dist/supplier-credit-note/index.js"
     },
     "./unit": {
       "types": "./dist/unit/index.d.ts",

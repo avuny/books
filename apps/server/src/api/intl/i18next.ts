@@ -25,6 +25,8 @@ import itemCategoryEn from "./locales/item-category/en.json" with { type: "json"
 import itemCategoryAr from "./locales/item-category/ar.json" with { type: "json" }
 import leadEn from "./locales/lead/en.json" with { type: "json" }
 import leadAr from "./locales/lead/ar.json" with { type: "json" }
+import opportunityEn from "./locales/opportunity/en.json" with { type: "json" }
+import opportunityAr from "./locales/opportunity/ar.json" with { type: "json" }
 import organizationEn from "./locales/organization/en.json" with { type: "json" }
 import organizationAr from "./locales/organization/ar.json" with { type: "json" }
 import organizationInvitationEn from "./locales/organization-invitation/en.json" with { type: "json" }
@@ -41,6 +43,8 @@ import purchaseOrderEn from "./locales/purchase-order/en.json" with { type: "jso
 import purchaseOrderAr from "./locales/purchase-order/ar.json" with { type: "json" }
 import purchaseReceiptEn from "./locales/purchase-receipt/en.json" with { type: "json" }
 import purchaseReceiptAr from "./locales/purchase-receipt/ar.json" with { type: "json" }
+import purchaseReturnEn from "./locales/purchase-return/en.json" with { type: "json" }
+import purchaseReturnAr from "./locales/purchase-return/ar.json" with { type: "json" }
 import purchaseShipmentEn from "./locales/purchase-shipment/en.json" with { type: "json" }
 import purchaseShipmentAr from "./locales/purchase-shipment/ar.json" with { type: "json" }
 import roleEn from "./locales/role/en.json" with { type: "json" }
@@ -55,6 +59,8 @@ import salesOrderEn from "./locales/sales-order/en.json" with { type: "json" }
 import salesOrderAr from "./locales/sales-order/ar.json" with { type: "json" }
 import sidebarEn from "./locales/sidebar/en.json" with { type: "json" }
 import sidebarAr from "./locales/sidebar/ar.json" with { type: "json" }
+import supplierCreditNoteEn from "./locales/supplier-credit-note/en.json" with { type: "json" }
+import supplierCreditNoteAr from "./locales/supplier-credit-note/ar.json" with { type: "json" }
 import unitEn from "./locales/unit/en.json" with { type: "json" }
 import unitAr from "./locales/unit/ar.json" with { type: "json" }
 import unitCollectionEn from "./locales/unit-collection/en.json" with { type: "json" }
@@ -91,6 +97,7 @@ export const resources = {
         "item-category": itemCategoryEn,
         itemCategory: itemCategoryEn,
         lead: leadEn,
+        opportunity: opportunityEn,
         organization: organizationEn,
         "organization-invitation": organizationInvitationEn,
         organizationInvitation: organizationInvitationEn,
@@ -104,6 +111,8 @@ export const resources = {
         purchaseOrder: purchaseOrderEn,
         "purchase-receipt": purchaseReceiptEn,
         purchaseReceipt: purchaseReceiptEn,
+        "purchase-return": purchaseReturnEn,
+        purchaseReturn: purchaseReturnEn,
         "purchase-shipment": purchaseShipmentEn,
         purchaseShipment: purchaseShipmentEn,
         role: roleEn,
@@ -116,6 +125,8 @@ export const resources = {
         "sales-order": salesOrderEn,
         salesOrder: salesOrderEn,
         sidebar: sidebarEn,
+        "supplier-credit-note": supplierCreditNoteEn,
+        supplierCreditNote: supplierCreditNoteEn,
         unit: unitEn,
         "unit-collection": unitCollectionEn,
         unitCollection: unitCollectionEn,
@@ -147,6 +158,7 @@ export const resources = {
         "item-category": itemCategoryAr,
         itemCategory: itemCategoryAr,
         lead: leadAr,
+        opportunity: opportunityAr,
         organization: organizationAr,
         "organization-invitation": organizationInvitationAr,
         organizationInvitation: organizationInvitationAr,
@@ -160,6 +172,8 @@ export const resources = {
         purchaseOrder: purchaseOrderAr,
         "purchase-receipt": purchaseReceiptAr,
         purchaseReceipt: purchaseReceiptAr,
+        "purchase-return": purchaseReturnAr,
+        purchaseReturn: purchaseReturnAr,
         "purchase-shipment": purchaseShipmentAr,
         purchaseShipment: purchaseShipmentAr,
         role: roleAr,
@@ -172,6 +186,8 @@ export const resources = {
         "sales-order": salesOrderAr,
         salesOrder: salesOrderAr,
         sidebar: sidebarAr,
+        "supplier-credit-note": supplierCreditNoteAr,
+        supplierCreditNote: supplierCreditNoteAr,
         unit: unitAr,
         "unit-collection": unitCollectionAr,
         unitCollection: unitCollectionAr,
@@ -196,7 +212,11 @@ export function installRequestLanguage(): void {
   i18next.init({
     lng: "en",
     fallbackLng: "en",
+<<<<<<< HEAD
     ns: ["accounting", "admin", "assembly-cost-type", "assemblyCostType", "auth", "batch", "customer-payment", "customerPayment", "dashboard", "geo", "inventory-adjustment", "inventoryAdjustment", "inventory-transfer", "inventoryTransfer", "item", "item-category", "itemCategory", "lead", "organization", "organization-invitation", "organizationInvitation", "organization-user", "organizationUser", "otp", "party", "payment-term", "paymentTerm", "purchase-order", "purchaseOrder", "purchase-receipt", "purchaseReceipt", "purchase-shipment", "purchaseShipment", "role", "sales-credit-note", "salesCreditNote", "sales-delivery", "salesDelivery", "sales-invoice", "salesInvoice", "sales-order", "salesOrder", "sidebar", "unit", "unit-collection", "unitCollection", "users", "vendor-bill", "vendorBill", "vendor-payment", "vendorPayment", "warehouse", "warehouse-location", "warehouseLocation"],
+=======
+    ns: ["accounting", "admin", "auth", "batch", "customer-payment", "customerPayment", "dashboard", "geo", "inventory-adjustment", "inventoryAdjustment", "inventory-transfer", "inventoryTransfer", "item", "item-category", "itemCategory", "lead", "opportunity", "organization", "organization-invitation", "organizationInvitation", "organization-user", "organizationUser", "otp", "party", "payment-term", "paymentTerm", "purchase-order", "purchaseOrder", "purchase-receipt", "purchaseReceipt", "purchase-return", "purchaseReturn", "purchase-shipment", "purchaseShipment", "role", "sales-credit-note", "salesCreditNote", "sales-delivery", "salesDelivery", "sales-invoice", "salesInvoice", "sales-order", "salesOrder", "sidebar", "supplier-credit-note", "supplierCreditNote", "unit", "unit-collection", "unitCollection", "users", "vendor-bill", "vendorBill", "vendor-payment", "vendorPayment", "warehouse", "warehouse-location", "warehouseLocation"],
+>>>>>>> feat/returns-credit-note-ui
     defaultNS: "otp",
     resources,
     interpolation: { escapeValue: false },

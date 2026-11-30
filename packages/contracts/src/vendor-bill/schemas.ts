@@ -121,6 +121,8 @@ export const VendorBillDtoSchema = z.object({
   priceVariance: z.string(),
   /** Applied by posted vendor payments. */
   paidAmount: z.string(),
+  /** Applied by posted supplier credit notes. Outstanding = total - paid - credited. */
+  creditedAmount: z.string(),
   outstandingAmount: z.string(),
   paymentStatus: z.enum(["UNPAID", "PARTIALLY_PAID", "PAID"]).nullable(),
   journalEntryId: id.nullable(),

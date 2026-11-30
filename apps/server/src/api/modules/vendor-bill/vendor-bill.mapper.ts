@@ -21,6 +21,9 @@ const toLineDto = (l: VendorBillLineDetailRow): VendorBillLineDto => ({
   matchedValue: String(l.matchedValue),
 })
 
+/** Paid by payments plus applied by credit notes: both settle what the bill owes. */
+const settled = (r: VendorBillDetailRow) => String(BigInt(r.paidAmount ?? 0) + BigInt(r.creditedAmount ?? 0))
+
 export const toVendorBillDto = (r: VendorBillDetailRow, lines: readonly VendorBillLineDetailRow[]): VendorBillDto => ({
   id: r.id,
   number: r.number,
@@ -40,8 +43,9 @@ export const toVendorBillDto = (r: VendorBillDetailRow, lines: readonly VendorBi
   receivedValue: String(r.receivedValue),
   priceVariance: String(BigInt(r.subtotalAmount) - BigInt(r.receivedValue)),
   paidAmount: String(r.paidAmount ?? 0),
-  outstandingAmount: r.status === "POSTED" ? String(computeOutstanding(String(r.totalAmount), String(r.paidAmount ?? 0))) : "0",
-  paymentStatus: deriveBillPaymentStatus(r.status, String(r.totalAmount), String(r.paidAmount ?? 0)),
+  creditedAmount: String(r.creditedAmount ?? 0),
+  outstandingAmount: r.status === "POSTED" ? String(computeOutstanding(String(r.totalAmount), settled(r))) : "0",
+  paymentStatus: deriveBillPaymentStatus(r.status, String(r.totalAmount), settled(r)),
   journalEntryId: r.journalEntryId ?? null,
   postedAt: r.postedAt?.toISOString() ?? null,
   postedBy: r.postedBy ?? null,

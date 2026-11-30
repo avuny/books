@@ -388,10 +388,31 @@
       "breakpoints": true
     },
     {
+      "idx": 55,
+      "version": "7",
+      "when": 1796019549765,
+      "tag": "0055_crm_opportunities",
+      "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1796026033975,
+      "tag": "0056_purchase_return",
+      "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1795997217037,
+      "tag": "0056_supplier_credit_note",
+      "breakpoints": true
+    },
+    {
       "idx": 57,
       "version": "7",
-      "when": 1796023183057,
-      "tag": "0057_assembly_cost_type",
+      "when": 1796026089731,
+      "tag": "0057_supplier_credit_note",
       "breakpoints": true
     }
   ]

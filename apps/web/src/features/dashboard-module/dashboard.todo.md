@@ -13,9 +13,10 @@ Phase4 of docs/modules/dashboard. Server-filtered widgets, independent states, e
 - [x] Eight focused tests pass; web tsc passes locally, 2026-11-30 08:59 Cairo.
 
 ## Pending
-- [ ] Header/range URL state, KPI cards, chart/table, attention, aging, stock and activity.
+- [x] Header, period/compare URL state, KPI row (slice D1).
+- [ ] Chart/table, attention, aging, stock, activity, cash breakdown, custom range.
 - [ ] Per-widget denied/error/empty/loading states and drill-down callback mapping.
-- [ ] Preserve organization details access while replacing index route.
+- [x] Organization details moved to /organization/$orgId/details, linked from the header.
 - [ ] en/ar, both themes, widths360/768/1280, axe and role e2e with inspected screenshots.
 
 ## Verification

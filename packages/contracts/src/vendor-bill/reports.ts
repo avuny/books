@@ -68,13 +68,15 @@ export function buildApAging(bills: readonly AgingInputBill[], asOf: string): Ap
 }
 
 export interface StatementInputRow {
-  kind: "BILL" | "PAYMENT"
+  kind: "BILL" | "PAYMENT" | "CREDIT_NOTE"
   date: string
   number: string
   reference: string | null
-  /** Positive minor units. A bill increases what is owed, a payment decreases it. */
+  /** Positive minor units. A bill increases what is owed, a payment or a supplier credit note decreases it. */
   amount: string
 }
+
+const STATEMENT_ORDER = { BILL: 0, CREDIT_NOTE: 1, PAYMENT: 2 } as const
 
 /** Orders activity by date (bills before payments on the same day) and adds a running balance. */
 export function buildStatement(
@@ -82,7 +84,7 @@ export function buildStatement(
   openingBalance: string
 ): { lines: StatementLine[]; closingBalance: string } {
   const sorted = [...rows].sort(
-    (a, b) => a.date.localeCompare(b.date) || (a.kind === b.kind ? a.number.localeCompare(b.number) : a.kind === "BILL" ? -1 : 1)
+    (a, b) => a.date.localeCompare(b.date) || (a.kind === b.kind ? a.number.localeCompare(b.number) : STATEMENT_ORDER[a.kind] - STATEMENT_ORDER[b.kind])
   )
   let balance = BigInt(openingBalance)
   const lines = sorted.map((r) => {
@@ -95,6 +97,7 @@ export function buildStatement(
       reference: r.reference,
       charge: r.kind === "BILL" ? r.amount : "0",
       payment: r.kind === "PAYMENT" ? r.amount : "0",
+      credit: r.kind === "CREDIT_NOTE" ? r.amount : "0",
       balance: String(balance),
     }
   })
@@ -134,12 +137,14 @@ export const SupplierStatementQuerySchema = z.object({
   to: date.optional(),
 })
 export const StatementLineSchema = z.object({
-  kind: z.enum(["BILL", "PAYMENT"]),
+  kind: z.enum(["BILL", "PAYMENT", "CREDIT_NOTE"]),
   date,
   number: z.string(),
   reference: z.string().nullable(),
   charge: minor,
   payment: minor,
+  /** Supplier credit note total (reduces the balance). */
+  credit: minor,
   balance: minor,
 })
 export type StatementLine = z.infer<typeof StatementLineSchema>

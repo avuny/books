@@ -456,8 +456,10 @@ export function createStockMovementService(deps: StockMovementServiceDeps) {
        * `engineCosted`: every value-out line is costed by the engine (FIFO layers or the WAC pool), and
        * the result carries the costed value of the lines (for the journal amount). Callers that still
        * cost their own value-out do not set it.
+       * `reportCosted`: only reports the value the engine took out of weighted average lines (`costedOutByLineId`)
+       * and does not change how any line is costed. FIFO lines stay with the caller (purchase return takes its own layers).
        */
-      opts: { engineCosted?: boolean } = {}
+      opts: { engineCosted?: boolean; reportCosted?: boolean } = {}
     ): Promise<Result<PostedMovement, Code>> {
       if (input.lines.length === 0) {
         return fail({ error: Err.STOCK_MOVEMENT_NO_LINES, msg: message(Err.STOCK_MOVEMENT_NO_LINES) })
@@ -500,7 +502,7 @@ export function createStockMovementService(deps: StockMovementServiceDeps) {
           system,
           true,
           input.currency,
-          opts.engineCosted === true
+          opts.engineCosted === true || opts.reportCosted === true
         )
       }
       const outcome = await (tx ? run(tx) : atomic(repo, run))

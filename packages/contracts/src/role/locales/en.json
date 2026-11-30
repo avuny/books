@@ -28,6 +28,8 @@
       "customer_payment": "Customer payments",
       "purchase_shipment": "Supplier shipments",
       "purchase_receipt": "Goods receipts",
+      "purchase_return": "Purchase returns",
+      "supplier_credit_note": "Supplier credit notes",
       "vendor_bill": "Vendor bills",
       "vendor_payment": "Vendor payments",
       "payment_term": "Payment terms",
@@ -43,6 +45,7 @@
       "stock_movement": "Stock movements",
       "accounting": "Accounting",
       "lead": "Lead",
+      "opportunity": "Deals",
       "*": "Everything",
       "assembly_cost_type": "Assembly cost types"
     },
@@ -60,6 +63,8 @@
       "close": "Close",
       "qualify": "Qualify",
       "convert": "Convert",
+      "win": "Win",
+      "lose": "Lose",
       "post": "Post",
       "reverse": "Reverse",
       "*": "All actions"

@@ -11,6 +11,10 @@ import {
   commonTranslationsEn,
 } from "@avuny/contracts/common"
 import {
+  dashboardTranslationsAr,
+  dashboardTranslationsEn,
+} from "@avuny/contracts/dashboard"
+import {
   customerPaymentTranslationsAr,
   customerPaymentTranslationsEn,
 } from "@avuny/contracts/customer-payment"
@@ -67,7 +71,15 @@ import {
   purchaseShipmentTranslationsAr,
   purchaseShipmentTranslationsEn,
 } from "@avuny/contracts/purchase-shipment"
+import {
+  purchaseReturnTranslationsAr,
+  purchaseReturnTranslationsEn,
+} from "@avuny/contracts/purchase-return"
 import { roleTranslationsAr, roleTranslationsEn } from "@avuny/contracts/role"
+import {
+  supplierCreditNoteTranslationsAr,
+  supplierCreditNoteTranslationsEn,
+} from "@avuny/contracts/supplier-credit-note"
 import {
   salesCreditNoteTranslationsAr,
   salesCreditNoteTranslationsEn,
@@ -130,6 +142,7 @@ export const resources = {
     "payment-term": paymentTermTranslationsEn,
     "purchase-order": purchaseOrderTranslationsEn,
     "purchase-receipt": purchaseReceiptTranslationsEn,
+    "purchase-return": purchaseReturnTranslationsEn,
     "purchase-shipment": purchaseShipmentTranslationsEn,
     role: roleTranslationsEn,
     "sales-credit-note": salesCreditNoteTranslationsEn,
@@ -137,9 +150,11 @@ export const resources = {
     "sales-invoice": salesInvoiceTranslationsEn,
     "sales-order": salesOrderTranslationsEn,
     "stock-movement": stockMovementTranslationsEn,
+    "supplier-credit-note": supplierCreditNoteTranslationsEn,
     unit: unitTranslationsEn,
     "unit-collection": unitCollectionTranslationsEn,
     user: userTranslationsEn,
+    dashboard: dashboardTranslationsEn,
     "vendor-bill": vendorBillTranslationsEn,
     "vendor-payment": vendorPaymentTranslationsEn,
     warehouse: warehouseTranslationsEn,
@@ -163,6 +178,7 @@ export const resources = {
     "payment-term": paymentTermTranslationsAr,
     "purchase-order": purchaseOrderTranslationsAr,
     "purchase-receipt": purchaseReceiptTranslationsAr,
+    "purchase-return": purchaseReturnTranslationsAr,
     "purchase-shipment": purchaseShipmentTranslationsAr,
     role: roleTranslationsAr,
     "sales-credit-note": salesCreditNoteTranslationsAr,
@@ -170,9 +186,11 @@ export const resources = {
     "sales-invoice": salesInvoiceTranslationsAr,
     "sales-order": salesOrderTranslationsAr,
     "stock-movement": stockMovementTranslationsAr,
+    "supplier-credit-note": supplierCreditNoteTranslationsAr,
     unit: unitTranslationsAr,
     "unit-collection": unitCollectionTranslationsAr,
     user: userTranslationsAr,
+    dashboard: dashboardTranslationsAr,
     "vendor-bill": vendorBillTranslationsAr,
     "vendor-payment": vendorPaymentTranslationsAr,
     warehouse: warehouseTranslationsAr,
