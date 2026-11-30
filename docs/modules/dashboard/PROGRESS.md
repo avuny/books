@@ -20,7 +20,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
 | 1 | Contracts and server skeleton | AC1, 6, 7 | [x] merged; real-app role/module tests added |
 | 2 | Money widgets | AC3, 4, 8, 10, 11 | [~] W1 to W6, W10, W13 merged (#228, #234); AC4 reconciliation test against the reports still to do |
 | 3 | Receivables, attention, stock, activity, chart | AC2, 5 | [~] W8, W9 (#252) and W12 (#254) merged; W14 (#260), W11 (#261) and W7 (#266) merged: all backend widget handlers exist; see Open gaps |
-| 4 | Web | AC9 | [~] query/format foundation #309; header, period/compare (URL) and KPI row built (income, expenses, net profit, cash on hand, sales, purchases). Other widgets, custom range, axe and role e2e still to do |
+| 4 | Web | AC9 | [~] query/format foundation #309; header, period/compare (URL) and KPI row (#317). Restyle (pill tabs, delta chips, layered cards) and widgets built on branch feat/dashboard-restyle-widgets: stock value KPI, income/expense bar chart, cash donut, receivables/payables aging, attention, stock snapshot, recent activity. Checked only with a mocked API in en/ar, light/dark, 360/768/1280. Custom range picker built (branch feat/dashboard-custom-range, UTC days, server rules mirrored). Axe, role e2e and real-database checks still to do |
 | 5 | Hardening | SPEC 10 | [ ] |
 
 ## Open gaps (read before calling the dashboard backend or UI done)

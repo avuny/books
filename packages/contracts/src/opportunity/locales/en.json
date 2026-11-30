@@ -1,1 +1,189 @@
-{"actions":{"advance":"Move stage","cancel":"Cancel","create":"New deal","delete":"Delete","edit":"Edit","lose":"Mark lost","reopen":"Reopen","view":"View","win":"Mark won"},"create":{"description":"Track a potential sale for one of your leads.","submitLabel":"Create deal","submittingLabel":"Creating...","title":"New deal"},"delete":{"description":"“{name}” will be soft-deleted. A won deal cannot be deleted.","title":"Delete deal?"},"details":{"back":"Back to deals","createdAt":"Created","updatedAt":"Updated"},"empty":{"description":"Deals you track will show up here.","title":"No deals yet — add your first deal."},"errors":{"CRM_AMOUNT_INVALID":"The amount is invalid. Enter a non-negative amount in minor units and a currency code.","CRM_INVALID_TRANSITION":"This stage change is not allowed for the deal.","CRM_LEAD_NOT_FOUND":"Lead not found.","CRM_LOST_REASON_REQUIRED":"A reason is required to lose a deal.","CRM_MODULE_DISABLED":"CRM is disabled for this organization.","CRM_OPPORTUNITY_NOT_FOUND":"Deal not found.","CRM_PARTY_NOT_FOUND":"The linked customer could not be found.","CRM_PARTY_ROLE_NOT_ACTIVE":"The linked customer is no longer active.","CRM_WIN_REQUIRES_CONVERTED_PARTY":"Only a deal with a converted customer can be won."},"fields":{"amount":{"label":"Amount","placeholder":"e.g. 12500"},"currency":{"label":"Currency","placeholder":"e.g. EGP"},"expectedCloseDate":{"label":"Expected close date"},"lead":{"label":"Lead","placeholder":"Select a lead"},"lostReason":{"label":"Lost reason","placeholder":"Why was this deal lost?"},"owner":{"label":"Owner","placeholder":"Select an owner"},"stage":{"label":"Stage"},"title":{"label":"Title","placeholder":"e.g. Acme Corp — annual plan"}},"labels":{"stages":{"LOST":"Lost","NEGOTIATION":"Negotiation","PROPOSAL":"Proposal","PROSPECTING":"Prospecting","QUALIFICATION":"Qualification","WON":"Won"}},"list":{"description":"Track potential sales through the pipeline, from prospecting to won or lost.","search":{"clear":"Clear search","placeholder":"Search by title..."},"tabs":{"LOST":"Lost","NEGOTIATION":"Negotiation","PROPOSAL":"Proposal","PROSPECTING":"Prospecting","QUALIFICATION":"Qualification","WON":"Won","all":"All","aria":"Filter by stage"},"title":"Deals"},"lose":{"description":"“{name}” will be marked as lost. The reason is stored and shown on the deal.","submitLabel":"Mark lost","submittingLabel":"Marking lost...","title":"Lose deal"},"msgs":{"OPPORTUNITIES_LISTED":"Deals retrieved successfully.","OPPORTUNITY_ADVANCED":"Deal moved to the next stage.","OPPORTUNITY_CREATED":"Deal created successfully.","OPPORTUNITY_DELETED":"Deal deleted.","OPPORTUNITY_LOST":"Deal marked as lost.","OPPORTUNITY_REOPENED":"Deal reopened.","OPPORTUNITY_UPDATED":"Deal updated successfully.","OPPORTUNITY_WON":"Deal won."},"pagination":{"goTo":"Go to page {page}","nav":"Pagination Navigation","next":"Next","pageOf":"Page {page} of {pageCount}","previous":"Previous","rowsPerPage":"Rows per page","summary":"{from}–{to} of {total}"},"pipeline":{"description":"Drag a deal between stages, or win and lose from the card.","emptyStage":"No deals in this stage.","title":"Pipeline","total":"Total"},"table":{"actions":"Actions","actionsFor":"Actions for {name}","amount":"Amount","created":"Created","expectedCloseDate":"Expected close","lead":"Lead","owner":"Owner","stage":"Stage","title":"Title"},"update":{"description":"Update this deal's details.","submitLabel":"Save changes","submittingLabel":"Saving...","title":"Edit deal"},"win":{"description":"“{name}” will be marked as won. Winning creates no sales document; the commercial handoff is manual.","submitLabel":"Mark won","submittingLabel":"Marking won...","title":"Win deal"}}
+{
+  "actions": {
+    "advance": "Move stage",
+    "cancel": "Cancel",
+    "create": "New deal",
+    "delete": "Delete",
+    "edit": "Edit",
+    "lose": "Mark lost",
+    "reopen": "Reopen",
+    "view": "View",
+    "win": "Mark won"
+  },
+  "advance": {
+    "description": "Move “{name}” to a different stage. Every move is recorded in the stage history.",
+    "submitLabel": "Move stage",
+    "submittingLabel": "Moving…",
+    "title": "Move stage"
+  },
+  "create": {
+    "description": "Track a potential sale for one of your leads.",
+    "submitLabel": "Create deal",
+    "submittingLabel": "Creating...",
+    "title": "New deal"
+  },
+  "delete": {
+    "description": "“{name}” will be soft-deleted. A won deal cannot be deleted.",
+    "title": "Delete deal?"
+  },
+  "details": {
+    "amountLabel": "Amount",
+    "back": "Back to deals",
+    "createdAt": "Created",
+    "expectedCloseDateLabel": "Expected close date",
+    "leadLabel": "Lead",
+    "lostAtLabel": "Lost on",
+    "lostReasonLabel": "Lost reason",
+    "ownerLabel": "Owner",
+    "partyLabel": "Customer",
+    "stageLabel": "Stage",
+    "timelineCreated": "Created",
+    "timelineCurrentStage": "Current stage",
+    "timelineTitle": "Stage history",
+    "titleLabel": "Title",
+    "updatedAt": "Updated",
+    "viewPartyLabel": "View customer",
+    "wonAtLabel": "Won on"
+  },
+  "empty": {
+    "description": "Deals you track will show up here.",
+    "title": "No deals yet — add your first deal."
+  },
+  "errors": {
+    "CRM_AMOUNT_INVALID": "The amount is invalid. Enter a non-negative amount in minor units and a currency code.",
+    "CRM_INVALID_TRANSITION": "This stage change is not allowed for the deal.",
+    "CRM_LEAD_NOT_FOUND": "Lead not found.",
+    "CRM_LOST_REASON_REQUIRED": "A reason is required to lose a deal.",
+    "CRM_MODULE_DISABLED": "CRM is disabled for this organization.",
+    "CRM_OPPORTUNITY_NOT_FOUND": "Deal not found.",
+    "CRM_PARTY_NOT_FOUND": "The linked customer could not be found.",
+    "CRM_PARTY_ROLE_NOT_ACTIVE": "The linked customer is no longer active.",
+    "CRM_WIN_REQUIRES_CONVERTED_PARTY": "Only a deal with a converted customer can be won."
+  },
+  "fields": {
+    "amount": {
+      "label": "Amount",
+      "placeholder": "e.g. 125.50"
+    },
+    "currency": {
+      "label": "Currency",
+      "placeholder": "e.g. EGP"
+    },
+    "expectedCloseDate": {
+      "label": "Expected close date"
+    },
+    "lead": {
+      "label": "Lead",
+      "placeholder": "Select a lead"
+    },
+    "lostReason": {
+      "label": "Lost reason",
+      "placeholder": "Why was this deal lost?"
+    },
+    "owner": {
+      "label": "Owner",
+      "placeholder": "Select an owner"
+    },
+    "stage": {
+      "label": "Stage"
+    },
+    "title": {
+      "label": "Title",
+      "placeholder": "e.g. Acme Corp — annual plan"
+    }
+  },
+  "labels": {
+    "stages": {
+      "LOST": "Lost",
+      "NEGOTIATION": "Negotiation",
+      "PROPOSAL": "Proposal",
+      "PROSPECTING": "Prospecting",
+      "QUALIFICATION": "Qualification",
+      "WON": "Won"
+    },
+    "unknownLead": "Unknown lead",
+    "unknownOwner": "Unknown owner",
+    "unknownParty": "Unknown customer"
+  },
+  "list": {
+    "description": "Track potential sales through the pipeline, from prospecting to won or lost.",
+    "pipelineLink": "View pipeline",
+    "search": {
+      "clear": "Clear search",
+      "placeholder": "Search by title..."
+    },
+    "tabs": {
+      "LOST": "Lost",
+      "NEGOTIATION": "Negotiation",
+      "PROPOSAL": "Proposal",
+      "PROSPECTING": "Prospecting",
+      "QUALIFICATION": "Qualification",
+      "WON": "Won",
+      "all": "All",
+      "aria": "Filter by stage"
+    },
+    "title": "Deals"
+  },
+  "lose": {
+    "description": "“{name}” will be marked as lost. The reason is stored and shown on the deal.",
+    "submitLabel": "Mark lost",
+    "submittingLabel": "Marking lost...",
+    "title": "Lose deal"
+  },
+  "msgs": {
+    "OPPORTUNITIES_LISTED": "Deals retrieved successfully.",
+    "OPPORTUNITY_ADVANCED": "Deal moved to the next stage.",
+    "OPPORTUNITY_CREATED": "Deal created successfully.",
+    "OPPORTUNITY_DELETED": "Deal deleted.",
+    "OPPORTUNITY_LOST": "Deal marked as lost.",
+    "OPPORTUNITY_REOPENED": "Deal reopened.",
+    "OPPORTUNITY_UPDATED": "Deal updated successfully.",
+    "OPPORTUNITY_WON": "Deal won."
+  },
+  "pagination": {
+    "goTo": "Go to page {page}",
+    "nav": "Pagination Navigation",
+    "next": "Next",
+    "pageOf": "Page {page} of {pageCount}",
+    "previous": "Previous",
+    "rowsPerPage": "Rows per page",
+    "summary": "{from}–{to} of {total}"
+  },
+  "pipeline": {
+    "back": "Back to deals",
+    "description": "Drag a deal between stages, or win and lose from the card.",
+    "emptyStage": "No deals in this stage.",
+    "title": "Pipeline",
+    "total": "Total"
+  },
+  "reopen": {
+    "description": "“{name}” will go back to Negotiation. The lost reason is cleared.",
+    "submitLabel": "Reopen deal",
+    "submittingLabel": "Reopening…",
+    "title": "Reopen deal"
+  },
+  "table": {
+    "actions": "Actions",
+    "actionsFor": "Actions for {name}",
+    "amount": "Amount",
+    "created": "Created",
+    "expectedCloseDate": "Expected close",
+    "lead": "Lead",
+    "owner": "Owner",
+    "stage": "Stage",
+    "title": "Title"
+  },
+  "update": {
+    "description": "Update this deal's details.",
+    "submitLabel": "Save changes",
+    "submittingLabel": "Saving...",
+    "title": "Edit deal"
+  },
+  "win": {
+    "description": "“{name}” will be marked as won. Winning creates no sales document; the commercial handoff is manual.",
+    "requiresParty": "This deal can only be won after its lead is converted to a customer.",
+    "submitLabel": "Mark won",
+    "submittingLabel": "Marking won...",
+    "title": "Win deal"
+  }
+}

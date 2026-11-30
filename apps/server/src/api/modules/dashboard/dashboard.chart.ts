@@ -192,7 +192,7 @@ export function createChartHandlers(deps: {
         )
     }
 
-    return ok({ data: { series, truncated } })
+    return ok({ data: { currency: ctx.currency, series, truncated } })
   }
   return { main_chart } satisfies Record<string, WidgetHandler>
 }

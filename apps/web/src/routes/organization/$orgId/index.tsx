@@ -9,6 +9,7 @@ export const Route = createFileRoute("/organization/$orgId/")({
     return {
       ...(raw.range === undefined ? {} : { range: parsed.range }),
       ...(raw.compare === undefined ? {} : { compare: parsed.compare }),
+      ...(parsed.range === "custom" ? { from: parsed.from, to: parsed.to } : {}),
     }
   },
   component: OrgPage,
