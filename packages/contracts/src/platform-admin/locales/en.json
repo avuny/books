@@ -679,6 +679,25 @@
     "instructions": "Instructions for the buyer (optional)",
     "bankSave": "Save bank details",
     "bankSaved": "Bank details saved.",
+    "invoices": {
+      "title": "Invoices",
+      "description": "What organizations were billed, newest first. An open invoice with no money against it can be voided.",
+      "allStatuses": "All statuses",
+      "none": "No invoices.",
+      "draftNumber": "Draft",
+      "paid": "Paid",
+      "reasonLabel": "Reason for voiding",
+      "void": "Void invoice",
+      "voiding": "Voiding…",
+      "voided": "Invoice voided.",
+      "status": {
+        "draft": "Draft",
+        "open": "Open",
+        "paid": "Paid",
+        "void": "Void",
+        "uncollectible": "Uncollectible"
+      }
+    },
     "events": {
       "title": "Gateway events",
       "description": "Every callback from a payment gateway, newest first. Secrets are hidden.",

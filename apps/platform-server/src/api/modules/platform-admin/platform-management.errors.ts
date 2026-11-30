@@ -279,6 +279,15 @@ export const platformPaymentErrorsHttpMap = {
     statusCode: 409,
     responseMessage: "The invoice is no longer open",
   },
+  [PlatformPaymentErrorCode.INVOICE_NOT_FOUND]: {
+    statusCode: 404,
+    responseMessage: "Invoice not found",
+  },
+  [PlatformPaymentErrorCode.INVOICE_HAS_PENDING_PAYMENT]: {
+    statusCode: 409,
+    responseMessage:
+      "A payment is waiting for review on this invoice. Reject or confirm it first",
+  },
   [PlatformPaymentErrorCode.BANK_DETAILS_INVALID]: {
     statusCode: 422,
     responseMessage: "Bank details are not valid",

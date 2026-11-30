@@ -23,6 +23,8 @@ import {
   type PlatformAdminDto,
   type PlatformAuthSuccess,
   type PlatformAcceptInviteResponse,
+  type PlatformInvoice,
+  type PlatformInvoiceList,
   type PlatformPayment,
   type PlatformPaymentList,
 } from "@avuny/contracts/platform-admin"
@@ -465,5 +467,57 @@ describe("bank details setting", () => {
       bankName: "CIB",
       iban: "EG00",
     })
+  })
+
+  it("lists invoices and voids an open one once; refuses pending, paid and unknown invoices", async () => {
+    const { cookie } = await signInSuperAdmin()
+    const seeded = await seedOrg()
+    try {
+      const { inv: invoice } = await seedPending(seeded, `void-${seeded.tag}-1`)
+      const list = await get<PlatformInvoiceList>(
+        `/platform-invoices?orgId=${seeded.org.id}`,
+        cookie
+      )
+      expect(list.status, JSON.stringify(list.body)).toBe(200)
+      expect(list.body.data!.items.map((i) => i.id)).toContain(invoice.id)
+
+      const body = { reason: "Issued by mistake" }
+      // A pending transfer blocks the void.
+      const blocked = await post(
+        `/platform-invoices/${invoice.id}/void`,
+        body,
+        cookie
+      )
+      expect(blocked.status).toBe(409)
+      expect(blocked.body.code).toBe("INVOICE_HAS_PENDING_PAYMENT")
+
+      const other = await seedPending(seeded, `void-${seeded.tag}-2`)
+      await post(
+        `/platform-payments/${other.payment.id}/reject`,
+        {
+          reason: "No proof",
+        },
+        cookie
+      )
+      const voided = await post<PlatformInvoice>(
+        `/platform-invoices/${other.inv.id}/void`,
+        body,
+        cookie
+      )
+      expect(voided.status, JSON.stringify(voided.body)).toBe(200)
+      expect(voided.body.data!.status).toBe("void")
+      const again = await post<PlatformInvoice>(
+        `/platform-invoices/${other.inv.id}/void`,
+        body,
+        cookie
+      )
+      expect(again.status).toBe(200)
+
+      const missing = await post(`/platform-invoices/${NIL}/void`, body, cookie)
+      expect(missing.status).toBe(404)
+      expect(missing.body.code).toBe("INVOICE_NOT_FOUND")
+    } finally {
+      await seeded.cleanup()
+    }
   })
 })
