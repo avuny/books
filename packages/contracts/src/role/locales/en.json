@@ -44,6 +44,7 @@
       "batch": "Batches",
       "stock_movement": "Stock movements",
       "accounting": "Accounting",
+      "lead": "Lead",
       "*": "Everything"
     },
     "actions": {
@@ -58,6 +59,8 @@
       "confirm": "Confirm",
       "cancel": "Cancel",
       "close": "Close",
+      "qualify": "Qualify",
+      "convert": "Convert",
       "post": "Post",
       "reverse": "Reverse",
       "*": "All actions"

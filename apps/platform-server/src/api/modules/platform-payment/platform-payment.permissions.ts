@@ -10,4 +10,6 @@ export const PLATFORM_PAYMENT_ROUTE_ACCESS: Record<
     "confirm_manual:platform-payment",
   "POST /platform-payments/{paymentId}/reject":
     "confirm_manual:platform-payment",
+  "GET /platform-bank-details": "read:platform-payment-provider",
+  "PUT /platform-bank-details": "update:platform-payment-provider",
 } as const

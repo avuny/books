@@ -636,6 +636,16 @@
     "confirm": "Confirm payment",
     "reject": "Reject",
     "confirmed": "Payment confirmed.",
-    "rejected": "Payment rejected."
+    "rejected": "Payment rejected.",
+    "bankTitle": "Bank details for transfers",
+    "bankHelp": "Buyers see these when they pay by bank transfer.",
+    "bankName": "Bank name",
+    "accountName": "Account name",
+    "accountNumber": "Account number",
+    "iban": "IBAN (optional)",
+    "swift": "SWIFT (optional)",
+    "instructions": "Instructions for the buyer (optional)",
+    "bankSave": "Save bank details",
+    "bankSaved": "Bank details saved."
   }
 }

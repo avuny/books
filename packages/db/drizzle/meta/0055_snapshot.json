@@ -1,6 +1,6 @@
 {
-  "id": "af4278cd-6d00-433d-84e3-9138de0a07eb",
-  "prevId": "3f545f64-8077-4abd-9948-c78468a8c1b3",
+  "id": "02774876-b04d-4bd9-85c2-bd3a198c3d3d",
+  "prevId": "0ca34406-96a8-45ec-8779-dd41b0897e78",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -4641,6 +4641,236 @@
         "payments_reject_reason_chk": {
           "name": "payments_reject_reason_chk",
           "value": "\"payments\".\"reject_reason\" is null or char_length(\"payments\".\"reject_reason\") BETWEEN 1 AND 500"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.crm_leads": {
+      "name": "crm_leads",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "org_id": {
+          "name": "org_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "company_name": {
+          "name": "company_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "contact_name": {
+          "name": "contact_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "phone": {
+          "name": "phone",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'NEW'"
+        },
+        "disqualified_reason": {
+          "name": "disqualified_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "converted_party_id": {
+          "name": "converted_party_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "ix_crm_lead_org_status": {
+          "name": "ix_crm_lead_org_status",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ix_crm_lead_org_owner": {
+          "name": "ix_crm_lead_org_owner",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "owner_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ix_crm_lead_org_created": {
+          "name": "ix_crm_lead_org_created",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "crm_leads_org_id_organizations_id_fk": {
+          "name": "crm_leads_org_id_organizations_id_fk",
+          "tableFrom": "crm_leads",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "org_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "crm_leads_owner_id_users_id_fk": {
+          "name": "crm_leads_owner_id_users_id_fk",
+          "tableFrom": "crm_leads",
+          "tableTo": "users",
+          "columnsFrom": [
+            "owner_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "ux_crm_lead_org_id": {
+          "name": "ux_crm_lead_org_id",
+          "nullsNotDistinct": false,
+          "columns": [
+            "org_id",
+            "id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "ck_crm_lead_status": {
+          "name": "ck_crm_lead_status",
+          "value": "\"crm_leads\".\"status\" IN ('NEW', 'CONTACTED', 'QUALIFIED', 'DISQUALIFIED', 'CONVERTED')"
+        },
+        "ck_crm_lead_source": {
+          "name": "ck_crm_lead_source",
+          "value": "\"crm_leads\".\"source\" IS NULL OR \"crm_leads\".\"source\" IN ('WEBSITE', 'REFERRAL', 'WALK_IN', 'PHONE', 'SOCIAL', 'EVENT', 'OTHER')"
+        },
+        "ck_crm_lead_company_name_len": {
+          "name": "ck_crm_lead_company_name_len",
+          "value": "char_length(\"crm_leads\".\"company_name\") BETWEEN 1 AND 150"
+        },
+        "ck_crm_lead_contact_name_len": {
+          "name": "ck_crm_lead_contact_name_len",
+          "value": "char_length(\"crm_leads\".\"contact_name\") BETWEEN 1 AND 150"
+        },
+        "ck_crm_lead_email_len": {
+          "name": "ck_crm_lead_email_len",
+          "value": "char_length(\"crm_leads\".\"email\") BETWEEN 1 AND 254"
+        },
+        "ck_crm_lead_phone_len": {
+          "name": "ck_crm_lead_phone_len",
+          "value": "char_length(\"crm_leads\".\"phone\") BETWEEN 1 AND 32"
+        },
+        "ck_crm_lead_disqualified_reason_len": {
+          "name": "ck_crm_lead_disqualified_reason_len",
+          "value": "char_length(\"crm_leads\".\"disqualified_reason\") BETWEEN 1 AND 500"
         }
       },
       "isRLSEnabled": false
@@ -19015,14 +19245,6 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "ux_vendor_bill_line_org_id": {
-          "name": "ux_vendor_bill_line_org_id",
-          "nullsNotDistinct": false,
-          "columns": [
-            "org_id",
-            "id"
-          ]
-        },
         "ux_vendor_bill_line_no": {
           "name": "ux_vendor_bill_line_no",
           "nullsNotDistinct": false,
@@ -19916,873 +20138,6 @@
         "ck_vendor_payment_amount_max": {
           "name": "ck_vendor_payment_amount_max",
           "value": "\"vendor_payments\".\"amount\" between 1 and 999999999999999"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.supplier_credit_note_allocations": {
-      "name": "supplier_credit_note_allocations",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "org_id": {
-          "name": "org_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "supplier_credit_note_id": {
-          "name": "supplier_credit_note_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "vendor_bill_id": {
-          "name": "vendor_bill_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "allocated_amount": {
-          "name": "allocated_amount",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "ix_supplier_credit_note_alloc_bill": {
-          "name": "ix_supplier_credit_note_alloc_bill",
-          "columns": [
-            {
-              "expression": "org_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "vendor_bill_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "supplier_credit_note_allocations_org_id_organizations_id_fk": {
-          "name": "supplier_credit_note_allocations_org_id_organizations_id_fk",
-          "tableFrom": "supplier_credit_note_allocations",
-          "tableTo": "organizations",
-          "columnsFrom": [
-            "org_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "fk_supplier_credit_note_alloc_note": {
-          "name": "fk_supplier_credit_note_alloc_note",
-          "tableFrom": "supplier_credit_note_allocations",
-          "tableTo": "supplier_credit_notes",
-          "columnsFrom": [
-            "org_id",
-            "supplier_credit_note_id"
-          ],
-          "columnsTo": [
-            "org_id",
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "fk_supplier_credit_note_alloc_bill": {
-          "name": "fk_supplier_credit_note_alloc_bill",
-          "tableFrom": "supplier_credit_note_allocations",
-          "tableTo": "vendor_bills",
-          "columnsFrom": [
-            "org_id",
-            "vendor_bill_id"
-          ],
-          "columnsTo": [
-            "org_id",
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "ux_supplier_credit_note_alloc": {
-          "name": "ux_supplier_credit_note_alloc",
-          "nullsNotDistinct": false,
-          "columns": [
-            "supplier_credit_note_id",
-            "vendor_bill_id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "ck_supplier_credit_note_alloc_amount": {
-          "name": "ck_supplier_credit_note_alloc_amount",
-          "value": "\"supplier_credit_note_allocations\".\"allocated_amount\" between 1 and 999999999999999"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.supplier_credit_note_lines": {
-      "name": "supplier_credit_note_lines",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "org_id": {
-          "name": "org_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "supplier_credit_note_id": {
-          "name": "supplier_credit_note_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "line_no": {
-          "name": "line_no",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "purchase_return_line_id": {
-          "name": "purchase_return_line_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "vendor_bill_id": {
-          "name": "vendor_bill_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "vendor_bill_line_id": {
-          "name": "vendor_bill_line_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "item_id": {
-          "name": "item_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "unit_id": {
-          "name": "unit_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "base_unit_factor_snapshot": {
-          "name": "base_unit_factor_snapshot",
-          "type": "numeric(24, 12)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "quantity": {
-          "name": "quantity",
-          "type": "numeric(18, 6)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "base_quantity": {
-          "name": "base_quantity",
-          "type": "numeric(18, 6)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "credit_value": {
-          "name": "credit_value",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "tax_rate_bps": {
-          "name": "tax_rate_bps",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "tax_amount": {
-          "name": "tax_amount",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "line_total_amount": {
-          "name": "line_total_amount",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "engine_cost_amount": {
-          "name": "engine_cost_amount",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "ix_supplier_credit_note_line_return_line": {
-          "name": "ix_supplier_credit_note_line_return_line",
-          "columns": [
-            {
-              "expression": "org_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "purchase_return_line_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "ix_supplier_credit_note_line_bill_line": {
-          "name": "ix_supplier_credit_note_line_bill_line",
-          "columns": [
-            {
-              "expression": "org_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "vendor_bill_line_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "supplier_credit_note_lines_org_id_organizations_id_fk": {
-          "name": "supplier_credit_note_lines_org_id_organizations_id_fk",
-          "tableFrom": "supplier_credit_note_lines",
-          "tableTo": "organizations",
-          "columnsFrom": [
-            "org_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "supplier_credit_note_lines_unit_id_units_id_fk": {
-          "name": "supplier_credit_note_lines_unit_id_units_id_fk",
-          "tableFrom": "supplier_credit_note_lines",
-          "tableTo": "units",
-          "columnsFrom": [
-            "unit_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "fk_supplier_credit_note_line_note": {
-          "name": "fk_supplier_credit_note_line_note",
-          "tableFrom": "supplier_credit_note_lines",
-          "tableTo": "supplier_credit_notes",
-          "columnsFrom": [
-            "org_id",
-            "supplier_credit_note_id"
-          ],
-          "columnsTo": [
-            "org_id",
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "fk_supplier_credit_note_line_return_line": {
-          "name": "fk_supplier_credit_note_line_return_line",
-          "tableFrom": "supplier_credit_note_lines",
-          "tableTo": "purchase_return_lines",
-          "columnsFrom": [
-            "org_id",
-            "purchase_return_line_id"
-          ],
-          "columnsTo": [
-            "org_id",
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "fk_supplier_credit_note_line_bill": {
-          "name": "fk_supplier_credit_note_line_bill",
-          "tableFrom": "supplier_credit_note_lines",
-          "tableTo": "vendor_bills",
-          "columnsFrom": [
-            "org_id",
-            "vendor_bill_id"
-          ],
-          "columnsTo": [
-            "org_id",
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "fk_supplier_credit_note_line_bill_line": {
-          "name": "fk_supplier_credit_note_line_bill_line",
-          "tableFrom": "supplier_credit_note_lines",
-          "tableTo": "vendor_bill_lines",
-          "columnsFrom": [
-            "org_id",
-            "vendor_bill_line_id"
-          ],
-          "columnsTo": [
-            "org_id",
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "fk_supplier_credit_note_line_item": {
-          "name": "fk_supplier_credit_note_line_item",
-          "tableFrom": "supplier_credit_note_lines",
-          "tableTo": "items",
-          "columnsFrom": [
-            "org_id",
-            "item_id"
-          ],
-          "columnsTo": [
-            "org_id",
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "ux_supplier_credit_note_line_no": {
-          "name": "ux_supplier_credit_note_line_no",
-          "nullsNotDistinct": false,
-          "columns": [
-            "supplier_credit_note_id",
-            "line_no"
-          ]
-        },
-        "ux_supplier_credit_note_line_pair": {
-          "name": "ux_supplier_credit_note_line_pair",
-          "nullsNotDistinct": false,
-          "columns": [
-            "supplier_credit_note_id",
-            "purchase_return_line_id",
-            "vendor_bill_line_id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "ck_supplier_credit_note_line_qty": {
-          "name": "ck_supplier_credit_note_line_qty",
-          "value": "\"supplier_credit_note_lines\".\"quantity\" > 0 and \"supplier_credit_note_lines\".\"base_quantity\" > 0"
-        },
-        "ck_supplier_credit_note_line_amount": {
-          "name": "ck_supplier_credit_note_line_amount",
-          "value": "\"supplier_credit_note_lines\".\"credit_value\" between 1 and 999999999999999 and \"supplier_credit_note_lines\".\"tax_amount\" between 0 and 999999999999999 and \"supplier_credit_note_lines\".\"line_total_amount\" = \"supplier_credit_note_lines\".\"credit_value\" + \"supplier_credit_note_lines\".\"tax_amount\" and \"supplier_credit_note_lines\".\"engine_cost_amount\" between 0 and 999999999999999"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.supplier_credit_notes": {
-      "name": "supplier_credit_notes",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "org_id": {
-          "name": "org_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "number": {
-          "name": "number",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "party_id": {
-          "name": "party_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "purchase_receipt_id": {
-          "name": "purchase_receipt_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "credit_date": {
-          "name": "credit_date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "supplier_reference": {
-          "name": "supplier_reference",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "reason": {
-          "name": "reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "notes": {
-          "name": "notes",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "status": {
-          "name": "status",
-          "type": "supplier_credit_note_status",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'DRAFT'"
-        },
-        "currency": {
-          "name": "currency",
-          "type": "char(3)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "subtotal_amount": {
-          "name": "subtotal_amount",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "tax_amount": {
-          "name": "tax_amount",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "total_amount": {
-          "name": "total_amount",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "engine_cost_amount": {
-          "name": "engine_cost_amount",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "allocated_amount": {
-          "name": "allocated_amount",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "unapplied_amount": {
-          "name": "unapplied_amount",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "journal_entry_id": {
-          "name": "journal_entry_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "posted_by": {
-          "name": "posted_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "posted_at": {
-          "name": "posted_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "reversed_by": {
-          "name": "reversed_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "reversed_at": {
-          "name": "reversed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "reverse_reason": {
-          "name": "reverse_reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "ux_supplier_credit_note_org_number": {
-          "name": "ux_supplier_credit_note_org_number",
-          "columns": [
-            {
-              "expression": "org_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "number",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "ux_supplier_credit_note_reference": {
-          "name": "ux_supplier_credit_note_reference",
-          "columns": [
-            {
-              "expression": "org_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "party_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "lower(\"supplier_reference\")",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"supplier_credit_notes\".\"supplier_reference\" is not null and \"supplier_credit_notes\".\"status\" <> 'REVERSED'",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "ix_supplier_credit_note_party": {
-          "name": "ix_supplier_credit_note_party",
-          "columns": [
-            {
-              "expression": "org_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "party_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "ix_supplier_credit_note_receipt": {
-          "name": "ix_supplier_credit_note_receipt",
-          "columns": [
-            {
-              "expression": "org_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "purchase_receipt_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "ix_supplier_credit_note_status": {
-          "name": "ix_supplier_credit_note_status",
-          "columns": [
-            {
-              "expression": "org_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "status",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "supplier_credit_notes_org_id_organizations_id_fk": {
-          "name": "supplier_credit_notes_org_id_organizations_id_fk",
-          "tableFrom": "supplier_credit_notes",
-          "tableTo": "organizations",
-          "columnsFrom": [
-            "org_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "supplier_credit_notes_created_by_users_id_fk": {
-          "name": "supplier_credit_notes_created_by_users_id_fk",
-          "tableFrom": "supplier_credit_notes",
-          "tableTo": "users",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "supplier_credit_notes_posted_by_users_id_fk": {
-          "name": "supplier_credit_notes_posted_by_users_id_fk",
-          "tableFrom": "supplier_credit_notes",
-          "tableTo": "users",
-          "columnsFrom": [
-            "posted_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "supplier_credit_notes_reversed_by_users_id_fk": {
-          "name": "supplier_credit_notes_reversed_by_users_id_fk",
-          "tableFrom": "supplier_credit_notes",
-          "tableTo": "users",
-          "columnsFrom": [
-            "reversed_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "fk_supplier_credit_note_receipt": {
-          "name": "fk_supplier_credit_note_receipt",
-          "tableFrom": "supplier_credit_notes",
-          "tableTo": "purchase_receipts",
-          "columnsFrom": [
-            "org_id",
-            "purchase_receipt_id"
-          ],
-          "columnsTo": [
-            "org_id",
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "fk_supplier_credit_note_party": {
-          "name": "fk_supplier_credit_note_party",
-          "tableFrom": "supplier_credit_notes",
-          "tableTo": "parties",
-          "columnsFrom": [
-            "org_id",
-            "party_id"
-          ],
-          "columnsTo": [
-            "org_id",
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "fk_supplier_credit_note_journal": {
-          "name": "fk_supplier_credit_note_journal",
-          "tableFrom": "supplier_credit_notes",
-          "tableTo": "journal_entries",
-          "columnsFrom": [
-            "org_id",
-            "journal_entry_id"
-          ],
-          "columnsTo": [
-            "org_id",
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "ux_supplier_credit_note_org_id": {
-          "name": "ux_supplier_credit_note_org_id",
-          "nullsNotDistinct": false,
-          "columns": [
-            "org_id",
-            "id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "ck_supplier_credit_note_number_fmt": {
-          "name": "ck_supplier_credit_note_number_fmt",
-          "value": "\"supplier_credit_notes\".\"number\" ~ '^SCN-[0-9]{6,}$'"
-        },
-        "ck_supplier_credit_note_text_len": {
-          "name": "ck_supplier_credit_note_text_len",
-          "value": "(\"supplier_credit_notes\".\"supplier_reference\" is null or char_length(\"supplier_credit_notes\".\"supplier_reference\") <= 100) and (\"supplier_credit_notes\".\"reason\" is null or char_length(\"supplier_credit_notes\".\"reason\") <= 500) and (\"supplier_credit_notes\".\"notes\" is null or char_length(\"supplier_credit_notes\".\"notes\") <= 1000) and (\"supplier_credit_notes\".\"reverse_reason\" is null or char_length(\"supplier_credit_notes\".\"reverse_reason\") <= 500)"
-        },
-        "ck_supplier_credit_note_amount_max": {
-          "name": "ck_supplier_credit_note_amount_max",
-          "value": "\"supplier_credit_notes\".\"subtotal_amount\" between 0 and 999999999999999 and \"supplier_credit_notes\".\"tax_amount\" between 0 and 999999999999999 and \"supplier_credit_notes\".\"total_amount\" between 0 and 999999999999999 and \"supplier_credit_notes\".\"engine_cost_amount\" between 0 and 999999999999999"
-        },
-        "ck_supplier_credit_note_total": {
-          "name": "ck_supplier_credit_note_total",
-          "value": "\"supplier_credit_notes\".\"total_amount\" = \"supplier_credit_notes\".\"subtotal_amount\" + \"supplier_credit_notes\".\"tax_amount\""
-        },
-        "ck_supplier_credit_note_applied": {
-          "name": "ck_supplier_credit_note_applied",
-          "value": "\"supplier_credit_notes\".\"allocated_amount\" >= 0 and \"supplier_credit_notes\".\"unapplied_amount\" >= 0 and \"supplier_credit_notes\".\"allocated_amount\" + \"supplier_credit_notes\".\"unapplied_amount\" = \"supplier_credit_notes\".\"total_amount\" or \"supplier_credit_notes\".\"status\" = 'DRAFT'"
         }
       },
       "isRLSEnabled": false
@@ -26195,15 +25550,6 @@
     },
     "public.vendor_payment_status": {
       "name": "vendor_payment_status",
-      "schema": "public",
-      "values": [
-        "DRAFT",
-        "POSTED",
-        "REVERSED"
-      ]
-    },
-    "public.supplier_credit_note_status": {
-      "name": "supplier_credit_note_status",
       "schema": "public",
       "values": [
         "DRAFT",

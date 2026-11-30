@@ -39,7 +39,7 @@
     "stepLabel": "الخطوة {current} من {total}",
     "entity": "ما الذي تريد استيراده؟",
     "noEntities": "لا توجد أنواع بيانات متاحة للاستيراد بعد.",
-    "file": "الملف (CSV أو TSV أو XLSX)",
+    "file": "الملف (CSV أو TSV أو XLSX أو JSON)",
     "limits": "حتى {rows} صف و{columns} عمود و5 ميجابايت.",
     "encoding": "الترميز",
     "delimiter": "الفاصل",
@@ -88,7 +88,7 @@
       "BINARY": "يبدو أن هذا ملف ثنائي وليس CSV",
       "UNREADABLE": "تعذرت قراءة الملف",
       "UNSUPPORTED_ENCODING": "هذا الترميز غير مدعوم",
-      "UNSUPPORTED_TYPE": "اختر ملف .csv أو .tsv أو .txt أو .xlsx"
+      "UNSUPPORTED_TYPE": "اختر ملف .csv أو .tsv أو .txt أو .xlsx أو .json"
     },
     "genericError": "حدث خطأ. حاول مرة أخرى.",
     "mapping": {

@@ -1,0 +1,158 @@
+{
+  "actions": {
+    "cancel": "Cancel",
+    "convert": "Convert",
+    "create": "New lead",
+    "delete": "Delete",
+    "disqualify": "Disqualify",
+    "edit": "Edit",
+    "qualify": "Qualify",
+    "reopen": "Reopen",
+    "view": "View"
+  },
+  "convert": {
+    "description": "This will create a new customer from “{name}”. Conversion cannot be undone.",
+    "note": "No existing customer will be linked.",
+    "submitLabel": "Convert",
+    "submittingLabel": "Converting...",
+    "title": "Convert lead to customer"
+  },
+  "create": {
+    "description": "Add a prospect to your pipeline.",
+    "submitLabel": "Create lead",
+    "submittingLabel": "Creating...",
+    "title": "New lead"
+  },
+  "delete": {
+    "description": "“{name}” will be soft-deleted. Disqualify the lead instead to keep it visible with a reason.",
+    "title": "Delete lead?"
+  },
+  "details": {
+    "back": "Back to leads",
+    "createdAt": "Created",
+    "updatedAt": "Updated"
+  },
+  "disqualify": {
+    "description": "“{name}” will be marked as disqualified. The reason is stored and shown on the lead.",
+    "submitLabel": "Disqualify",
+    "submittingLabel": "Disqualifying...",
+    "title": "Disqualify lead"
+  },
+  "empty": {
+    "description": "Leads you capture will show up here.",
+    "title": "No leads yet — add your first lead."
+  },
+  "errors": {
+    "CRM_CONVERSION_REQUIRES_QUALIFIED": "Only a qualified lead can be converted to a customer.",
+    "CRM_DISQUALIFY_REASON_REQUIRED": "A reason is required to disqualify a lead.",
+    "CRM_INVALID_TRANSITION": "This status change is not allowed for the lead.",
+    "CRM_LEAD_ALREADY_CONVERTED": "This lead has already been converted to a customer.",
+    "CRM_LEAD_NOT_FOUND": "Lead not found.",
+    "CRM_MODULE_DISABLED": "CRM is disabled for this organization.",
+    "CRM_PARTY_NOT_FOUND": "The linked customer could not be found.",
+    "CRM_PARTY_ROLE_NOT_ACTIVE": "The linked customer is no longer active."
+  },
+  "fields": {
+    "companyName": {
+      "label": "Company",
+      "placeholder": "e.g. Acme Corp"
+    },
+    "contactName": {
+      "label": "Contact name",
+      "placeholder": "e.g. Jane Smith"
+    },
+    "disqualifiedReason": {
+      "label": "Disqualification reason",
+      "placeholder": "Why was this lead disqualified?"
+    },
+    "email": {
+      "label": "Email",
+      "placeholder": "name@example.com"
+    },
+    "owner": {
+      "label": "Owner",
+      "placeholder": "Select an owner"
+    },
+    "phone": {
+      "label": "Phone",
+      "placeholder": "+1 234 567 8900"
+    },
+    "source": {
+      "label": "Source",
+      "placeholder": "Select a source"
+    },
+    "status": {
+      "label": "Status"
+    }
+  },
+  "labels": {
+    "sources": {
+      "EVENT": "Event",
+      "OTHER": "Other",
+      "PHONE": "Phone",
+      "REFERRAL": "Referral",
+      "SOCIAL": "Social media",
+      "WALK_IN": "Walk-in",
+      "WEBSITE": "Website"
+    },
+    "statuses": {
+      "CONTACTED": "Contacted",
+      "CONVERTED": "Converted",
+      "DISQUALIFIED": "Disqualified",
+      "NEW": "New",
+      "QUALIFIED": "Qualified"
+    }
+  },
+  "list": {
+    "description": "Capture prospects, qualify them and convert the best ones into customers.",
+    "search": {
+      "clear": "Clear search",
+      "placeholder": "Search by name, company, email or phone..."
+    },
+    "tabs": {
+      "CONTACTED": "Contacted",
+      "CONVERTED": "Converted",
+      "DISQUALIFIED": "Disqualified",
+      "NEW": "New",
+      "QUALIFIED": "Qualified",
+      "all": "All",
+      "aria": "Filter by status"
+    },
+    "title": "Leads"
+  },
+  "msgs": {
+    "LEADS_LISTED": "Leads retrieved successfully.",
+    "LEAD_CONVERTED": "Lead converted to a customer.",
+    "LEAD_CREATED": "Lead created successfully.",
+    "LEAD_DELETED": "Lead deleted.",
+    "LEAD_DISQUALIFIED": "Lead disqualified.",
+    "LEAD_QUALIFIED": "Lead qualified successfully.",
+    "LEAD_REOPENED": "Lead reopened.",
+    "LEAD_UPDATED": "Lead updated successfully."
+  },
+  "pagination": {
+    "goTo": "Go to page {page}",
+    "nav": "Pagination Navigation",
+    "next": "Next",
+    "pageOf": "Page {page} of {pageCount}",
+    "previous": "Previous",
+    "rowsPerPage": "Rows per page",
+    "summary": "{from}–{to} of {total}"
+  },
+  "table": {
+    "actions": "Actions",
+    "actionsFor": "Actions for {name}",
+    "company": "Company",
+    "created": "Created",
+    "name": "Name",
+    "owner": "Owner",
+    "source": "Source",
+    "status": "Status"
+  },
+  "update": {
+    "description": "Update this lead's details.",
+    "submitLabel": "Save changes",
+    "submittingLabel": "Saving...",
+    "title": "Edit lead"
+  }
+}

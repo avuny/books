@@ -302,6 +302,15 @@ const REQUESTS: Record<
     path: `/platform-payments/${ROLE_ID}/reject`,
     body: { reason: "denied test" },
   },
+  "GET /platform-bank-details": {
+    method: "GET",
+    path: "/platform-bank-details",
+  },
+  "PUT /platform-bank-details": {
+    method: "PUT",
+    path: "/platform-bank-details",
+    body: { bankName: "B", accountName: "A", accountNumber: "1" },
+  },
   "GET /platform-templates": { method: "GET", path: "/platform-templates" },
   "PUT /platform-templates/{templateKey}/{locale}": {
     method: "PUT",
