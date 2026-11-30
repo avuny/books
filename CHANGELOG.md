@@ -1,6 +1,9 @@
 # Changelog
 
 ## [Unreleased]
+### Added
+- CRM Deals (Opportunities): contracts, `crm_opportunities` table (migration 0055), and the `opportunity` registry resource (product module `crm`). A deal tracks one lead, an amount in minor units with a currency code, and stages PROSPECTING → QUALIFICATION → PROPOSAL → NEGOTIATION → WON / LOST. Server routes and web UI land in follow-up PRs.
+
 ### Fixed
 - Sign-in uses less CPU: default bcrypt cost is 10 (was 12), and a successful sign-in moves an older higher-cost hash to the current cost. Existing hashes still verify. Prod showed intermittent Cloudflare error 1102 (Worker CPU limit) on sign-in.
 
