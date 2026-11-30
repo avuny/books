@@ -1,5 +1,10 @@
 import { beforeAll, describe, expect, it } from "vitest"
 import type { DashboardWidgetResponse } from "@avuny/contracts"
+import { recomputeEntitlements } from "@avuny/entitlements"
+import {
+  organizationEntitlementOverrides,
+  organizationModules,
+} from "@avuny/db"
 import {
   createTestApp,
   createUserWithOrganization,
@@ -19,13 +24,30 @@ describe(
   { timeout: 180_000 },
   () => {
     let t: TestApp
+    let db: typeof import("../../db.js").db
 
     beforeAll(async () => {
       t = await createTestApp()
+      db = (await import("../../db.js")).db
     })
 
     it("follows an order from confirmed to received and billed", async () => {
       const { owner, org } = await createUserWithOrganization(t.app)
+      // A new org has purchasing off. The attention handler correctly omits those rows
+      // unless both the entitlement and the organization module are enabled.
+      await db.insert(organizationEntitlementOverrides).values({
+        orgId: org.id,
+        key: "module.purchasing",
+        kind: "module",
+        value: true,
+        reason: "dashboard attention test",
+      })
+      await db.insert(organizationModules).values({
+        orgId: org.id,
+        moduleKey: "module.purchasing",
+        enabled: true,
+      })
+      await recomputeEntitlements(db, org.id, { cause: "dashboard_test" })
       const base = `/organizations/${org.id}`
       const tag = uniqueId()
       const today = new Date().toISOString().slice(0, 10)
