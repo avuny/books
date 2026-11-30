@@ -176,6 +176,12 @@
     "cancelConfirmNo": "Keep plan",
     "endsOn": "Your plan ends on {{date}}. You keep access until then.",
     "resume": "Keep my plan",
+    "banner": {
+      "pastDue": "Your payment failed. Update your payment to keep full access.",
+      "trialEnds": "Your trial ends on {{date}}.",
+      "canceling": "Your plan ends on {{date}}.",
+      "open": "Open billing"
+    },
     "renews": "Paid until {{date}}",
     "interval": "Billing period",
     "monthly": "Monthly",
