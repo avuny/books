@@ -25,6 +25,7 @@ export const KPI_WIDGET_IDS = [
   "cash_on_hand",
   "sales",
   "purchases",
+  "stock_value",
 ] as const
 export type KpiWidgetId = (typeof KPI_WIDGET_IDS)[number]
 
@@ -40,6 +41,7 @@ export function parseKpi(data: unknown): KpiData | null {
 export const HIGHER_IS_WORSE: ReadonlySet<string> = new Set([
   "expenses",
   "purchases",
+  "stock_value",
 ])
 
 export function changeTone(
