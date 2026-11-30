@@ -13,6 +13,10 @@ services:
       - "5432:5432"
     tmpfs:
       - /var/lib/postgresql/data
+    volumes:
+      # Re-hashes the test password with few SCRAM iterations: the HTTP proxy repeats that
+      # exchange on every request, so the default cost made every query ~130 ms (issue #284).
+      - ./docker/postgres-init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d avuny_test"]
       interval: 2s
