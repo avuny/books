@@ -20,6 +20,7 @@ import {
   useListSalesInvoices,
   usePostSalesInvoice,
   useReverseSalesInvoice,
+  useUpdateSalesInvoice,
 } from "@/api"
 
 import type { ArAgingResponse, ArReconciliationResponse, CustomerStatementResponse, SalesInvoiceDto } from "./types"
@@ -63,7 +64,7 @@ export function useSalesInvoiceAbilities(orgId: string) {
   const snapshot = query.data?.data
   return useMemo(() => {
     if (!snapshot) {
-      return { canCreateInvoice: false, canPostInvoice: false, canReverseInvoice: false, canDeleteInvoice: false }
+      return { canCreateInvoice: false, canUpdateInvoice: false, canPostInvoice: false, canReverseInvoice: false, canDeleteInvoice: false }
     }
     const s: PermissionSnapshot = {
       isOwner: snapshot.isOwner,
@@ -71,6 +72,7 @@ export function useSalesInvoiceAbilities(orgId: string) {
     }
     return {
       canCreateInvoice: hasPermission(s, "create:sales-invoice"),
+      canUpdateInvoice: hasPermission(s, "update:sales-invoice"),
       canPostInvoice: hasPermission(s, "post:sales-invoice"),
       canReverseInvoice: hasPermission(s, "reverse:sales-invoice"),
       canDeleteInvoice: hasPermission(s, "delete:sales-invoice"),
@@ -105,6 +107,10 @@ export function usePostInvoiceMutation(orgId: string) {
 export function useReverseInvoiceMutation(orgId: string) {
   const invalidate = useInvalidate(orgId)
   return useReverseSalesInvoice({ mutation: { onSuccess: (_r, v) => invalidate(v.id) } })
+}
+export function useUpdateInvoiceMutation(orgId: string) {
+  const invalidate = useInvalidate(orgId)
+  return useUpdateSalesInvoice({ mutation: { onSuccess: (_r, v) => invalidate(v.id) } })
 }
 export function useDeleteInvoiceMutation(orgId: string) {
   const invalidate = useInvalidate(orgId)

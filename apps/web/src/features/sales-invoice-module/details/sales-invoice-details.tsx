@@ -14,6 +14,7 @@ import {
   DialogTitle,
 } from "@workspace/ui/components/dialog"
 
+import { EditInvoiceDialog } from "../edit"
 import { InvoiceCreditNoteDialog } from "../../sales-credit-note-module/dialog"
 import { useSalesCreditNoteAbilities } from "../../sales-credit-note-module/sales-credit-note-api"
 import { InvoicePaymentDialog } from "../../customer-payment-module/dialog"
@@ -50,7 +51,7 @@ export function SalesInvoiceDetails({ orgId, invoiceId, onBack }: Props) {
   const deleteMutation = useDeleteInvoiceMutation(orgId)
   const paymentAbilities = useCustomerPaymentAbilities(orgId)
   const noteAbilities = useSalesCreditNoteAbilities(orgId)
-  const [dialog, setDialog] = useState<"post" | "reverse" | "delete" | "pay" | "credit" | null>(null)
+  const [dialog, setDialog] = useState<"edit" | "post" | "reverse" | "delete" | "pay" | "credit" | null>(null)
   const [reason, setReason] = useState("")
   const [error, setError] = useState<string | null>(null)
 
@@ -103,6 +104,9 @@ export function SalesInvoiceDetails({ orgId, invoiceId, onBack }: Props) {
           ) : null}
         </div>
         <div className="flex gap-2">
+          {invoice.status === "DRAFT" && abilities.canUpdateInvoice ? (
+            <Button variant="outline" onClick={() => setDialog("edit")}>{t("ui.edit.open")}</Button>
+          ) : null}
           {invoice.status === "DRAFT" && abilities.canPostInvoice ? <Button onClick={() => setDialog("post")}>{t("ui.post")}</Button> : null}
           {invoice.status === "DRAFT" && abilities.canDeleteInvoice ? (
             <Button variant="outline" onClick={() => setDialog("delete")}>{t("ui.delete")}</Button>
@@ -164,6 +168,7 @@ export function SalesInvoiceDetails({ orgId, invoiceId, onBack }: Props) {
         </div>
       </section>
 
+      {dialog === "edit" ? <EditInvoiceDialog orgId={orgId} invoice={invoice} onClose={() => setDialog(null)} /> : null}
       {dialog === "credit" ? <InvoiceCreditNoteDialog orgId={orgId} invoice={invoice} onClose={() => setDialog(null)} /> : null}
       {dialog === "pay" ? <InvoicePaymentDialog orgId={orgId} invoice={invoice} onClose={() => setDialog(null)} /> : null}
 
