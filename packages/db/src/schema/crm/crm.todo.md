@@ -114,3 +114,29 @@ Task overview: `crm_leads` table + migration (SPEC §5). Branch
    generate the migration, read the SQL.
 2. Commit LP1-03, run full LP1 verification, update this file.
 3. Push branch; return summary to the coordinator (no PR).
+
+---
+
+## DEAL-P1-02 — `crm_opportunities` (issue #237, 2026-11-30)
+
+- [x] `packages/db/src/schema/crm/crm-opportunities.ts` — table per
+  deal SPEC §5: composite FK `(org_id, lead_id)` → `crm_leads`
+  (restrict), `party_id` soft ref (no FK), `owner_id` FK users
+  (restrict), `amount_minor` bigint via `money()` default 0,
+  `currency_code` char(3) via `currency()`, stage text default
+  PROSPECTING + CHECK from the contracts constants,
+  `expected_close_date` date string mode, `lost_reason`, `won_at` /
+  `lost_at` timestamptz, timestamps + softDelete; indexes
+  `(org,stage)` / `(org,lead)` / `(org,expected_close_date)`; CHECKs
+  for stage, non-negative amount, title/lost-reason length.
+  `relations.ts` gained `crmOpportunitiesRelations` (one→crmLeads);
+  barrel updated — completed: 2026-11-30
+- [x] Migration `drizzle/0055_crm_opportunities.sql` generated via
+  drizzle-kit (renamed from auto `0055_stiff_jack_flag`, journal tag
+  updated to match); SQL read in full — creates ONLY
+  `crm_opportunities`. NOT applied locally (no Postgres/Docker in
+  this VM); do NOT rename 0054, do not hand-edit SQL — completed:
+  2026-11-30
+- [ ] Apply the migration to a local empty Postgres and re-verify
+  (only generated, not applied — no local Postgres/Docker in this
+  VM; CI / the deploy flow applies it).

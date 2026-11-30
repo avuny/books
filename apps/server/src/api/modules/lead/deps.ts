@@ -63,6 +63,23 @@ export function getLeadService(): LeadService {
       activityLog: activityLogService,
       modules: moduleGate,
       party: partyPort,
+      // DEAL-P2-01 (issue #237): set party_id on the Lead's open Deals
+      // at conversion. Dynamic import: the opportunity module statically
+      // imports the Lead repository, so a static import back would be a
+      // module cycle; the port is only needed at convert time.
+      opportunities: {
+        async linkConvertedParty(orgId, leadId, partyId, tx) {
+          const { getOpportunityService } = await import(
+            "../opportunity/deps.js"
+          )
+          await getOpportunityService().linkConvertedParty(
+            orgId,
+            leadId,
+            partyId,
+            tx
+          )
+        },
+      },
     })
   }
   return _serviceInstance
