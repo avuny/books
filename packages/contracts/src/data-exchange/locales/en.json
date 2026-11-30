@@ -288,5 +288,24 @@
     "activeExportJobs": "Active export jobs allowed per organization",
     "importRetentionDays": "Days import data is kept",
     "stalledAfterMinutes": "Minutes without progress before an import counts as stalled"
+  },
+  "package": {
+    "title": "Import a migration package",
+    "file": "Package file (ZIP)",
+    "opening": "Checking the package",
+    "openFailed": "The package could not be opened. Check that it is a migration package exported from Avuny.",
+    "staging": "Staging",
+    "stageFailed": "Staging stopped. Entities already staged are kept; press the button again to continue with the rest.",
+    "order": "Files are staged in dependency order. Each entity then gets its own mapping, validation and run.",
+    "entity": "Data",
+    "rows": "Rows",
+    "omitted": "Omitted by exporter",
+    "missingRelations": "Missing relations",
+    "status": "Status",
+    "notAllowed": "You cannot import this",
+    "ready": "Ready to stage",
+    "openJob": "Open job",
+    "stage": "Stage all files",
+    "note": "Staging only reads the files into import jobs. Nothing is written to your data until you start each job."
   }
 }

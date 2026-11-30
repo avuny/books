@@ -293,3 +293,9 @@ Owner decision (2026-11-30): build vendor-specific synthetic fixtures from offic
 - Page at `/organization/{orgId}/data/diagnostics` (en and ar strings).
 - New repository methods `countJobsByStatus` (import and export) and `countStalledJobs`, one int test for the tenant scoping and the stalled count.
 - Not done: queue depth and dead letter counts (the queue does not exist yet), R2 object counts, a nav link to the page, alert thresholds.
+
+## Phase 14 part 5: package import page (Bot-004, 2026-12-01)
+
+- Page `/organization/{orgId}/data/import/package`: upload a ZIP, the server returns the plan (`packages/open`), the page lists entities in dependency order with rows, omitted count, missing relations and whether the caller may import each. "Stage all files" creates one import job per allowed entity (analysed, same flow as a CSV upload) and links to each job.
+- Mapping, validation and the run stay per entity on the existing screens. Nothing is written to business data from this page. Entities the caller may not import are listed and skipped. Staging can be repeated after a failure: entities already staged are skipped within the page session.
+- Gaps: staged jobs use source system "generic"; no automatic chaining of map/validate/run across entities; a reload loses the "already staged" memory of the page (jobs stay in history); no UI test, web typecheck only.
