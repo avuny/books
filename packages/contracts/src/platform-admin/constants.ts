@@ -56,5 +56,6 @@ export const PLATFORM_AUDIT_ACTIONS = {
   PAYMENT_CONFIRMED: "payment_confirmed",
   PAYMENT_REJECTED: "payment_rejected",
   PAYMENT_REFUNDED: "payment_refunded",
+  PROVIDER_EVENT_REPLAYED: "provider_event_replayed",
   BANK_DETAILS_UPDATED: "bank_details_updated",
 } as const

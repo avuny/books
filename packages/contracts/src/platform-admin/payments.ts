@@ -10,6 +10,8 @@ export const PlatformPaymentErrorCode = {
   PAYMENT_CURRENCY_MISMATCH: "PAYMENT_CURRENCY_MISMATCH",
   PAYMENT_NOT_REFUNDABLE: "PAYMENT_NOT_REFUNDABLE",
   REFUND_KEY_REUSED: "REFUND_KEY_REUSED",
+  EVENT_NOT_FOUND: "EVENT_NOT_FOUND",
+  EVENT_NOT_REPLAYABLE: "EVENT_NOT_REPLAYABLE",
   BANK_DETAILS_INVALID: "BANK_DETAILS_INVALID",
 } as const
 export type PlatformPaymentErrorCode =
@@ -92,6 +94,10 @@ export const PlatformProviderEventSchema = z.object({
   payload: z.record(z.string(), z.unknown()),
 })
 export type PlatformProviderEvent = z.infer<typeof PlatformProviderEventSchema>
+
+export const PlatformProviderEventParamsSchema = z.object({
+  eventId: z.string().uuid(),
+})
 
 export const PlatformProviderEventListQuerySchema = z.object({
   provider: z.string().max(32).optional(),

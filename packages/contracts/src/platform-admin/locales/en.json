@@ -671,7 +671,9 @@
       "description": "Every callback from a payment gateway, newest first. Secrets are hidden.",
       "none": "No gateway events yet.",
       "allOutcomes": "All outcomes",
-      "payload": "Payload"
+      "payload": "Payload",
+      "replay": "Replay",
+      "replayed": "Event replayed. The outcome above is updated."
     }
   }
 }

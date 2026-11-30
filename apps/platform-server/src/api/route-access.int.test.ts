@@ -310,6 +310,11 @@ const REQUESTS: Record<
     path: `/platform-payments/${ROLE_ID}/refund`,
     body: { reason: "denied test", idempotencyKey: "denied-test-key" },
   },
+  "POST /platform-provider-events/{eventId}/replay": {
+    method: "POST",
+    path: `/platform-provider-events/${ROLE_ID}/replay`,
+    body: {},
+  },
   "GET /platform-provider-events": {
     method: "GET",
     path: "/platform-provider-events",

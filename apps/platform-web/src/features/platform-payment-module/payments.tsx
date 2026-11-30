@@ -23,6 +23,8 @@ import {
   usePlatformListProviderEvents,
   usePlatformRejectPayment,
   usePlatformRefundPayment,
+  usePlatformReplayProviderEvent,
+  getPlatformListProviderEventsQueryKey,
 } from "@/api"
 import { useCurrentAdmin } from "@/features/platform-auth-module"
 
@@ -70,6 +72,22 @@ function GatewayEvents() {
     outcome ? { outcome: outcome as (typeof OUTCOMES)[number] } : undefined
   )
   const items = (query.data?.data.items ?? []) as GatewayEvent[]
+  const queryClient = useQueryClient()
+  const { hasPermission } = useCurrentAdmin()
+  const replay = usePlatformReplayProviderEvent()
+  const [replayMsg, setReplayMsg] = useState<string | null>(null)
+  const onReplay = async (id: string) => {
+    setReplayMsg(null)
+    try {
+      await replay.mutateAsync({ eventId: id })
+      setReplayMsg(t("payments.events.replayed"))
+      void queryClient.invalidateQueries({
+        queryKey: getPlatformListProviderEventsQueryKey(),
+      })
+    } catch (err) {
+      setReplayMsg(parseApiError(err).message || t("auth.signIn.genericError"))
+    }
+  }
   return (
     <section className="space-y-3 border-t pt-4">
       <div>
@@ -93,6 +111,11 @@ function GatewayEvents() {
           </NativeSelectOption>
         ))}
       </NativeSelect>
+      {replayMsg && (
+        <Alert>
+          <AlertDescription>{replayMsg}</AlertDescription>
+        </Alert>
+      )}
       {query.isPending && <Spinner className="size-4" />}
       {!query.isPending && items.length === 0 && (
         <p className="text-sm text-muted-foreground">
@@ -114,6 +137,18 @@ function GatewayEvents() {
             </span>
           </summary>
           {e.error && <p className="mt-2 text-destructive">{e.error}</p>}
+          {(e.outcome === "failed" || e.outcome === "unmatched") &&
+            hasPermission("replay:platform-provider-event") && (
+              <Button
+                size="sm"
+                variant="outline"
+                className="mt-2"
+                disabled={replay.isPending}
+                onClick={() => void onReplay(e.id)}
+              >
+                {t("payments.events.replay")}
+              </Button>
+            )}
           <pre className="mt-2 overflow-auto rounded bg-muted p-2 text-xs">
             {JSON.stringify(e.payload, null, 2)}
           </pre>
