@@ -14,6 +14,7 @@ import { createDashboardStock } from "./dashboard.stock.js"
 import { createDashboardAging } from "./dashboard.aging.js"
 import { getSalesInvoiceService } from "../sales-invoice/deps.js"
 import { getVendorBillService } from "../vendor-bill/deps.js"
+import { createDashboardChartDocuments } from "./dashboard.chart.js"
 import { getAccountingService } from "../accounting/index.js"
 
 let instance: DashboardService | undefined
@@ -30,6 +31,7 @@ export function getDashboardService(): DashboardService {
     handlers: createDashboardHandlers({
       accounting: createDashboardAccounting(getAccountingService()),
       documents: createDashboardDocuments(db),
+      chartDocuments: createDashboardChartDocuments(db),
       attention: createDashboardAttention(db, { aging, stock }),
       stock,
       aging,
