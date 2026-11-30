@@ -234,7 +234,15 @@
       "post": "Post opening balances",
       "posted": "Opening balances posted",
       "blocked": "Fix the file before posting"
-    }
+    },
+    "sourceSystem": "Where does the file come from?",
+    "sourceSystems": {
+      "generic": "Other or generic",
+      "quickbooks": "QuickBooks Online",
+      "zoho": "Zoho Books",
+      "odoo": "Odoo"
+    },
+    "sourceSystemHint": "Vendor column names are matched only where the vendor's own documentation shows them."
   },
   "export": {
     "title": "Export data",
