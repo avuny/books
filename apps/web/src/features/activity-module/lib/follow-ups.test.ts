@@ -9,13 +9,13 @@ function task(
   overrides: Partial<ActivityListItemDto> & { id: string },
 ): ActivityListItemDto {
   return {
-    id: overrides.id,
     orgId: "org-1",
     leadId: "lead-1",
     opportunityId: null,
     type: "TASK",
     status: "OPEN",
     title: `Task ${overrides.id}`,
+    body: null,
     dueAt: "2026-12-01T10:00:00.000Z",
     completedAt: null,
     cancelledAt: null,

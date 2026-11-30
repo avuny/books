@@ -53,13 +53,7 @@ describe("activity-api normalization", () => {
     })
   })
 
-  it("normalizes a list item (no body) the same way", () => {
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const { body: _body, ...listRow } = RAW
-    expect(normalizeActivityListItem(listRow)).toMatchObject({
-      id: "a1",
-      body: null,
-      title: "Call back",
-    })
+  it("normalizes a list item the same way (body included)", () => {
+    expect(normalizeActivityListItem(RAW)).toEqual(RAW)
   })
 })

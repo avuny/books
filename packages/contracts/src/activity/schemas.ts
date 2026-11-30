@@ -207,10 +207,8 @@ export const ActivityDtoSchema = z.object({
 })
 export type ActivityDto = z.infer<typeof ActivityDtoSchema>
 
-/** List rows are lighter than the detail DTO (no body). */
-export const ActivityListItemDtoSchema = ActivityDtoSchema.omit({
-  body: true,
-})
+/** List rows carry the full DTO: the timeline (SPEC §7) shows each entry's body. */
+export const ActivityListItemDtoSchema = ActivityDtoSchema
 export type ActivityListItemDto = z.infer<typeof ActivityListItemDtoSchema>
 
 export const ActivityOffsetListResponseSchema = z.object({

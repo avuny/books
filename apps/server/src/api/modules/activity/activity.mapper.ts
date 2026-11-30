@@ -35,8 +35,7 @@ export function toActivityDto(row: CrmActivity): ActivityDto {
   }
 }
 
-/** List rows are lighter than the detail DTO (no body). */
+/** List rows carry the full DTO: the timeline (SPEC §7) shows each entry's body. */
 export function toActivityListItemDto(row: CrmActivity): ActivityListItemDto {
-  const { body: _omitted, ...dto } = toActivityDto(row)
-  return dto
+  return toActivityDto(row)
 }

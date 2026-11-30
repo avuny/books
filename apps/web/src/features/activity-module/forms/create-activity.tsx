@@ -10,10 +10,11 @@ import {
 } from "../activity-api.js"
 import type { ActivityDto, ActivityParentKind } from "../types.js"
 import { useAsyncComboboxCopy } from "../../lib/options/use-async-combobox-copy.js"
-import { CreateActivityForm, type CreateActivityFormValues } from "./create-activity-form.js"
+import { CreateActivityForm } from "./create-activity-form.js"
 import {
   getCreateActivityDefaults,
   toCreateActivityInput,
+  type CreateActivityFormValues,
 } from "./activity-form-schema.js"
 import { useActivityFormCopy } from "./use-activity-form-copy.js"
 

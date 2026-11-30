@@ -110,14 +110,12 @@ export function normalizeActivity(data: RawActivity): ActivityDto {
   }
 }
 
-export type RawActivityListItem = Omit<RawActivity, "body">
+export type RawActivityListItem = RawActivity
 
 export function normalizeActivityListItem(
   data: RawActivityListItem,
 ): ActivityListItemDto {
-  return {
-    ...normalizeActivity({ ...data, body: null }),
-  }
+  return normalizeActivity(data)
 }
 
 /* -------------------------------- queries -------------------------------- */

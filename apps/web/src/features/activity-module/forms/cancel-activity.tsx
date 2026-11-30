@@ -11,11 +11,11 @@ import {
 
 import { normalizeActivity, useCancelActivityMutation } from "../activity-api.js"
 import type { ActivityDto } from "../types.js"
+import { CancelActivityForm } from "./cancel-activity-form.js"
 import {
-  CancelActivityForm,
+  toCancelActivityInput,
   type CancelActivityFormValues,
-} from "./cancel-activity-form.js"
-import { toCancelActivityInput } from "./activity-form-schema.js"
+} from "./activity-form-schema.js"
 import { useCancelActivityFormCopy } from "./use-activity-form-copy.js"
 
 type CancelActivityProps = {

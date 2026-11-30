@@ -1,10 +1,19 @@
 import { describe, expect, it } from "vitest"
+import type {
+  PermissionAction,
+  PermissionResource,
+  PermissionSnapshot,
+} from "@avuny/contracts"
 
 import { deriveActivityAbilities } from "./activity-permissions.js"
 
 function snapshot(
-  statements: { resource: string; action: string; resourceId?: string }[],
-) {
+  statements: {
+    resource: PermissionResource
+    action: PermissionAction
+    resourceId?: string
+  }[],
+): PermissionSnapshot {
   return {
     isOwner: false,
     statements: statements.map((s) => ({

@@ -16,11 +16,11 @@ import {
 } from "../activity-api.js"
 import type { ActivityDto } from "../types.js"
 import { useAsyncComboboxCopy } from "../../lib/options/use-async-combobox-copy.js"
+import { CompleteActivityForm } from "./complete-activity-form.js"
 import {
-  CompleteActivityForm,
+  toCompleteActivityInput,
   type CompleteActivityFormValues,
-} from "./complete-activity-form.js"
-import { toCompleteActivityInput } from "./activity-form-schema.js"
+} from "./activity-form-schema.js"
 import { useCompleteActivityFormCopy } from "./use-activity-form-copy.js"
 
 type CompleteActivityProps = {
