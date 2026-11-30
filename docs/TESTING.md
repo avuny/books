@@ -29,7 +29,7 @@ No env file is needed: `apps/server/.env.test.example` carries test-only values 
 
 ## Things to know
 
-- **Real transactions in tests (opt in).** Set `LOCAL_NEON_WS_PORT=5433` (the `wsproxy` service in the compose file) and `db.transaction` runs on a WebSocket connection with BEGIN, COMMIT, ROLLBACK and row locks, like production. CI sets it for the API integration job only; the Platform API job does not yet (known gap, #284 follow-up), so Platform transactions are not atomic in tests. Tests that assert rollback or locking skip themselves when it is unset.
+- **Real transactions in tests (opt in).** Set `LOCAL_NEON_WS_PORT=5433` (the `wsproxy` service in the compose file) and `db.transaction` runs on a WebSocket connection with BEGIN, COMMIT, ROLLBACK and row locks, like production. CI sets it for both API and Platform integration jobs (#297). Platform has one real commit/rollback proof for setSidebarOverride; this does not prove all transaction callers or concurrent operations. Tests that assert rollback or locking skip themselves when it is unset.
 - **`db.transaction` is a pass-through on Neon HTTP when that variable is unset.** `createDbClient` runs the callback on the same client with no BEGIN/COMMIT, so a failure in the middle of a "transaction" leaves the earlier writes in place, in production and in these tests. Rules that rely on rollback (module AGENTS.md §5.2) need an interactive-transaction driver (Neon WebSocket pool) or `db.batch` before a test can assert them.
 - **Use the production driver.** Other Postgres drivers expose constraint errors under different property names, so repositories that detect unique violations (`organization.repository.ts` reads `err.constraint`) report a 500 instead of a 409.
 - Tests that need real data from a seeded database belong in the integration project, not in unit tests (`geo.routes.test.ts` calls the database through its routes today).
@@ -60,7 +60,9 @@ Evidence: issue #284, PR #295, probe runs 46359227091 (before) and 46361077248 (
 
 **Set up again or undo.** The init file only runs on a fresh data directory. Existing local containers keep the old password hash until you recreate them: `docker compose -f apps/server/docker-compose.test.yml down` then `up -d --wait` (the data is in memory, nothing is lost). To roll back, remove the volume line from the compose file and delete the SQL file; the next fresh start stores the default 4096-iteration hash again.
 
-**Still open from #284.** The e2e teardown deadlock (`DROP SCHEMA` racing the live API server, PR #294). Timeout limits (Platform job 30 min from PR #290) stay until a few fast runs confirm the new times. The Platform job does not set `LOCAL_NEON_WS_PORT`, so `db.transaction` there is a pass-through with no BEGIN/COMMIT, and no Platform test proves rollback or locking yet (see "Things to know"). Do not claim atomicity for Platform services from CI until that is fixed.
+**Follow-ups from #284.** The e2e teardown deadlock fix is merged (#294), guarded by local test host and database-name checks plus connected database verification. Timeout limits (Platform job 30 min from #290) stay until repeated fast runs justify changing them. Platform now sets `LOCAL_NEON_WS_PORT` (#297): the override/audit failure test proves rollback, and its success test exercises commit (2 tests ran, not skipped; 194 Platform tests passed). The commit test checks the override row; it does not independently assert the audit row. Other Platform transaction callers and concurrency/locking cases still need their own tests. This closes the driver-configuration gap, not all service atomicity coverage. Auth e2e navigation polling is a separate race fix (#300), not the proxy-delay cause.
+
+Combined dev speed check: https://github.com/avuny/books/actions/runs/46365111042 (7251ac7): API 178 s, Platform 196 s, e2e 178 s. This is another run, not a statistical performance benchmark.
 
 ## CI
 
