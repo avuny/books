@@ -6,6 +6,7 @@ import { unitLabel } from "../../unit-module"
 import { ItemButton } from "../forms"
 import { useItem, useItemAbilities } from "../item-api"
 import { ItemDetailsView } from "./item-details-view"
+import { ItemBomPanels } from "@/features/bill-of-materials-module"
 
 type ItemDetailsProps = {
   orgId: string
@@ -63,6 +64,7 @@ export function ItemDetails({ orgId, itemId, onBack }: ItemDetailsProps) {
         allowedLabel: t("details.yes"),
         notAllowedLabel: t("details.no"),
       }}
+      overviewExtra={item ? <ItemBomPanels orgId={orgId} itemId={item.id} /> : undefined}
       baseUnitText={item ? unitLabel(item.baseUnit) : ""}
       valuationText={
         item ? t(`labels.valuation.${item.inventoryValuationMethod}`) : ""

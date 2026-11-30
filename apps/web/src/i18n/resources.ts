@@ -3,38 +3,55 @@ import {
   accountingTranslationsEn,
 } from "@avuny/contracts/accounting"
 import {
+  assemblyCostTypeTranslationsAr,
+  assemblyCostTypeTranslationsEn,
+} from "@avuny/contracts/assembly-cost-type"
+import {
   batchTranslationsAr,
   batchTranslationsEn,
 } from "@avuny/contracts/batch"
+import {
+  billOfMaterialsTranslationsAr,
+  billOfMaterialsTranslationsEn,
+} from "@avuny/contracts/bill-of-materials"
 import {
   commonTranslationsAr,
   commonTranslationsEn,
 } from "@avuny/contracts/common"
 import {
+  customerPaymentTranslationsAr,
+  customerPaymentTranslationsEn,
+} from "@avuny/contracts/customer-payment"
+import {
   dashboardTranslationsAr,
   dashboardTranslationsEn,
 } from "@avuny/contracts/dashboard"
 import {
-  customerPaymentTranslationsAr,
-  customerPaymentTranslationsEn,
-} from "@avuny/contracts/customer-payment"
+  dataExchangeTranslationsAr,
+  dataExchangeTranslationsEn,
+} from "@avuny/contracts/data-exchange"
 import {
   inventoryAdjustmentTranslationsAr,
   inventoryAdjustmentTranslationsEn,
 } from "@avuny/contracts/inventory-adjustment"
 import {
+  inventoryCostingTranslationsAr,
+  inventoryCostingTranslationsEn,
+} from "@avuny/contracts/inventory-costing"
+import {
   inventoryTransferTranslationsAr,
   inventoryTransferTranslationsEn,
 } from "@avuny/contracts/inventory-transfer"
-import {
-  assemblyCostTypeTranslationsAr,
-  assemblyCostTypeTranslationsEn,
-} from "@avuny/contracts/assembly-cost-type"
 import { itemTranslationsAr, itemTranslationsEn } from "@avuny/contracts/item"
 import {
   itemCategoryTranslationsAr,
   itemCategoryTranslationsEn,
 } from "@avuny/contracts/item-category"
+import { leadTranslationsAr, leadTranslationsEn } from "@avuny/contracts/lead"
+import {
+  opportunityTranslationsAr,
+  opportunityTranslationsEn,
+} from "@avuny/contracts/opportunity"
 import {
   organizationTranslationsAr,
   organizationTranslationsEn,
@@ -52,10 +69,6 @@ import {
   partyTranslationsEn,
 } from "@avuny/contracts/party"
 import {
-  dataExchangeTranslationsAr,
-  dataExchangeTranslationsEn,
-} from "@avuny/contracts/data-exchange"
-import {
   paymentTermTranslationsAr,
   paymentTermTranslationsEn,
 } from "@avuny/contracts/payment-term"
@@ -68,18 +81,14 @@ import {
   purchaseReceiptTranslationsEn,
 } from "@avuny/contracts/purchase-receipt"
 import {
-  purchaseShipmentTranslationsAr,
-  purchaseShipmentTranslationsEn,
-} from "@avuny/contracts/purchase-shipment"
-import {
   purchaseReturnTranslationsAr,
   purchaseReturnTranslationsEn,
 } from "@avuny/contracts/purchase-return"
-import { roleTranslationsAr, roleTranslationsEn } from "@avuny/contracts/role"
 import {
-  supplierCreditNoteTranslationsAr,
-  supplierCreditNoteTranslationsEn,
-} from "@avuny/contracts/supplier-credit-note"
+  purchaseShipmentTranslationsAr,
+  purchaseShipmentTranslationsEn,
+} from "@avuny/contracts/purchase-shipment"
+import { roleTranslationsAr, roleTranslationsEn } from "@avuny/contracts/role"
 import {
   salesCreditNoteTranslationsAr,
   salesCreditNoteTranslationsEn,
@@ -100,6 +109,10 @@ import {
   stockMovementTranslationsAr,
   stockMovementTranslationsEn,
 } from "@avuny/contracts/stock-movement"
+import {
+  supplierCreditNoteTranslationsAr,
+  supplierCreditNoteTranslationsEn,
+} from "@avuny/contracts/supplier-credit-note"
 import { unitTranslationsAr, unitTranslationsEn } from "@avuny/contracts/unit"
 import {
   unitCollectionTranslationsAr,
@@ -126,19 +139,24 @@ import {
 export const resources = {
   en: {
     accounting: accountingTranslationsEn,
+    "assembly-cost-type": assemblyCostTypeTranslationsEn,
     batch: batchTranslationsEn,
+    "bill-of-materials": billOfMaterialsTranslationsEn,
     common: commonTranslationsEn,
     "customer-payment": customerPaymentTranslationsEn,
+    dashboard: dashboardTranslationsEn,
+    "data-exchange": dataExchangeTranslationsEn,
     "inventory-adjustment": inventoryAdjustmentTranslationsEn,
+    "inventory-costing": inventoryCostingTranslationsEn,
     "inventory-transfer": inventoryTransferTranslationsEn,
     item: itemTranslationsEn,
     "item-category": itemCategoryTranslationsEn,
+    lead: leadTranslationsEn,
+    opportunity: opportunityTranslationsEn,
     organization: organizationTranslationsEn,
     "organization-invitation": organizationInvitationTranslationsEn,
     "organization-user": organizationUserTranslationsEn,
     party: partyTranslationsEn,
-    "data-exchange": dataExchangeTranslationsEn,
-    "assembly-cost-type": assemblyCostTypeTranslationsEn,
     "payment-term": paymentTermTranslationsEn,
     "purchase-order": purchaseOrderTranslationsEn,
     "purchase-receipt": purchaseReceiptTranslationsEn,
@@ -154,7 +172,6 @@ export const resources = {
     unit: unitTranslationsEn,
     "unit-collection": unitCollectionTranslationsEn,
     user: userTranslationsEn,
-    dashboard: dashboardTranslationsEn,
     "vendor-bill": vendorBillTranslationsEn,
     "vendor-payment": vendorPaymentTranslationsEn,
     warehouse: warehouseTranslationsEn,
@@ -162,19 +179,24 @@ export const resources = {
   },
   ar: {
     accounting: accountingTranslationsAr,
+    "assembly-cost-type": assemblyCostTypeTranslationsAr,
     batch: batchTranslationsAr,
+    "bill-of-materials": billOfMaterialsTranslationsAr,
     common: commonTranslationsAr,
     "customer-payment": customerPaymentTranslationsAr,
+    dashboard: dashboardTranslationsAr,
+    "data-exchange": dataExchangeTranslationsAr,
     "inventory-adjustment": inventoryAdjustmentTranslationsAr,
+    "inventory-costing": inventoryCostingTranslationsAr,
     "inventory-transfer": inventoryTransferTranslationsAr,
     item: itemTranslationsAr,
     "item-category": itemCategoryTranslationsAr,
+    lead: leadTranslationsAr,
+    opportunity: opportunityTranslationsAr,
     organization: organizationTranslationsAr,
     "organization-invitation": organizationInvitationTranslationsAr,
     "organization-user": organizationUserTranslationsAr,
     party: partyTranslationsAr,
-    "data-exchange": dataExchangeTranslationsAr,
-    "assembly-cost-type": assemblyCostTypeTranslationsAr,
     "payment-term": paymentTermTranslationsAr,
     "purchase-order": purchaseOrderTranslationsAr,
     "purchase-receipt": purchaseReceiptTranslationsAr,
@@ -190,7 +212,6 @@ export const resources = {
     unit: unitTranslationsAr,
     "unit-collection": unitCollectionTranslationsAr,
     user: userTranslationsAr,
-    dashboard: dashboardTranslationsAr,
     "vendor-bill": vendorBillTranslationsAr,
     "vendor-payment": vendorPaymentTranslationsAr,
     warehouse: warehouseTranslationsAr,

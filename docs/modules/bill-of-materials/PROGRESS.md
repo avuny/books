@@ -4,7 +4,7 @@
 |---|---|
 | Spec | [`SPEC.md`](./SPEC.md) v1.0 · 2026-11-27 |
 | Last updated | 2026-11-30 |
-| Current phase | Phase 3 (backend done, tests and web pending) |
+| Current phase | Phase 3 (backend, tests and web done; PR pending) |
 | Tasks done | 4 / 9 |
 | Gates passed | 1 / 3 |
 
@@ -17,7 +17,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` 
 Inventory costing (weighted average and cost integrity): [`../inventory-costing/PROGRESS.md`](../inventory-costing/PROGRESS.md). Assembly implementation starts after its gate 6. Documentation and decisions can continue.
 
 ## Next action
-> **P3-05**: web list, form, detail. P3-06 done (int tests + R12 item hook). Then PR.
+> **Web done**: list, form (components + cost grids), detail with estimate + availability, item detail panels, sidebar entry, web i18n. Next: PR to dev (Refs #98), CI watch.
 
 ## Status board
 | Phase | Title | Tasks | Gate | Status |
@@ -35,7 +35,7 @@ Inventory costing (weighted average and cost integrity): [`../inventory-costing/
 | P3-02 | Repository and service (CRUD, default, cycle check) | AC1 to AC4, AC7 | [x] |
 | P3-03 | Estimate and availability endpoints | AC5, AC6 | [x] |
 | P3-04 | Item panels endpoints | Where used correct | [x] |
-| P3-05 | Web list, form, detail | AC10 | [ ] |
+| P3-05 | Web list, form, detail | AC10 | [x] |
 | P3-06 | Permission and tenant tests | AC9 | [x] |
 | P8-01 | REGISTRY, FEATURE-TRACKING updates | Docs updated | [ ] |
 

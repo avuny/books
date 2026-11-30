@@ -54,6 +54,8 @@ export type ItemDetailsViewCopy = {
 }
 
 export interface ItemDetailsViewProps {
+  /** Extra sections appended to the overview tab (e.g. bill-of-materials panels). */
+  overviewExtra?: React.ReactNode
   orgId: string
   item: ItemDto | null
   isLoading: boolean
@@ -84,6 +86,7 @@ export function ItemDetailsView({
   updatedAt,
   onBack,
   editAction,
+  overviewExtra,
 }: ItemDetailsViewProps) {
   const unitText = (u: { name: string; symbol: string | null }) =>
     u.symbol ? `${u.name} (${u.symbol})` : u.name
@@ -298,6 +301,7 @@ export function ItemDetailsView({
                   ) : null}
                 </div>
               </section>
+              {overviewExtra}
             </TabsContent>
 
             <TabsContent value="inventory" className="pt-2">

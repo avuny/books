@@ -12,7 +12,9 @@ import {
   ClipboardListIcon,
   ContactIcon,
   FileTextIcon,
+  HammerIcon,
   LayersIcon,
+  ListTreeIcon,
   LogOutIcon,
   MailIcon,
   PackageIcon,
@@ -93,6 +95,8 @@ const ICON_MAP: Record<string, ComponentType<{ className?: string }>> = {
   boxes: BoxesIcon,
   tags: TagsIcon,
   "arrow-left-right": ArrowLeftRightIcon,
+  "list-tree": ListTreeIcon,
+  hammer: HammerIcon,
   mail: MailIcon,
   organizationInvitation: MailIcon,
 }
