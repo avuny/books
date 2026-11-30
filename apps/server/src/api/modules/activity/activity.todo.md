@@ -7,17 +7,16 @@ Task overview: CRM Activities & follow-ups. Branch
 
 ## Pending
 
-- [ ] ACT-P4+P5 PR to dev, post #238 comment, dispatch Tests workflow only, monitor to green
+(none — P4+P5 PR #342 is 7/7 green on head `39ed977d`; awaiting Bot-001/user merge. Do not merge it myself.)
 
 ## In Progress
 
-- [ ] ACT-P4-01 regression + ACT-P5-01..04 reporting, hardening, acceptance (branch `bot-005/crm-activity-p4-p5`) — started: 2026-11-30 17:20
+(none — P4+P5 complete; see Verification)
 
 ## Completed
 
 - [x] ACT-P3 web: timeline, follow-ups view, forms (branch `bot-005/crm-activity-p3`, PR #339, 7/7 green on head `837b481b`) — completed: 2026-11-30 17:20
-- [x] ACT-P5-01 report endpoint: `GET .../activities/reports/follow-ups` (repo aggregates + service + route + client regen), service spec 37/37 (was 33), int tests for the report — completed: 2026-11-30 17:30
-- [x] ACT-P4-01 regression: complete TASK on converted Lead / won Opportunity leaves parent unchanged, no Sales document — int tests added — completed: 2026-11-30 17:30
+- [x] ACT-P4-01 regression + ACT-P5-01..04 reporting, hardening, acceptance (branch `bot-005/crm-activity-p4-p5`, PR #342, 7/7 green on head `39ed977d`) — completed: 2026-11-30 17:45
 
 ## Completed
 
