@@ -30,8 +30,6 @@ async function call<T>(
 
 type IdOnly = { id: string }
 type Page<T> = { items?: T[] } | T[]
-const firstOf = <T>(page: Page<T>): T | undefined =>
-  Array.isArray(page) ? page[0] : page.items?.[0]
 
 export interface DraftInvoiceSeed {
   invoiceId: string
