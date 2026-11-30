@@ -10,6 +10,7 @@ import type inventoryTransferEn from "./locales/inventory-transfer/en.json"
 import type itemEn from "./locales/item/en.json"
 import type itemCategoryEn from "./locales/item-category/en.json"
 import type leadEn from "./locales/lead/en.json"
+import type opportunityEn from "./locales/opportunity/en.json"
 import type organizationEn from "./locales/organization/en.json"
 import type organizationInvitationEn from "./locales/organization-invitation/en.json"
 import type organizationUserEn from "./locales/organization-user/en.json"
@@ -45,6 +46,7 @@ type InventoryTransferMessages = typeof inventoryTransferEn
 type ItemMessages = typeof itemEn
 type ItemCategoryMessages = typeof itemCategoryEn
 type LeadMessages = typeof leadEn
+type OpportunityMessages = typeof opportunityEn
 type OrganizationMessages = typeof organizationEn
 type OrganizationInvitationMessages = typeof organizationInvitationEn
 type OrganizationUserMessages = typeof organizationUserEn
@@ -88,6 +90,7 @@ declare module "i18next" {
       "item-category": ItemCategoryMessages
       itemCategory: ItemCategoryMessages
       lead: LeadMessages
+      opportunity: OpportunityMessages
       organization: OrganizationMessages
       "organization-invitation": OrganizationInvitationMessages
       organizationInvitation: OrganizationInvitationMessages
