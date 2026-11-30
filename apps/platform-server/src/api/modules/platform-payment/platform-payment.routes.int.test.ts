@@ -520,4 +520,36 @@ describe("bank details setting", () => {
       await seeded.cleanup()
     }
   })
+
+  it("exports payments and invoices as CSV and returns per-currency metrics", async () => {
+    const { cookie } = await signInSuperAdmin()
+    const seeded = await seedOrg()
+    try {
+      await seedPending(seeded, `csv-${seeded.tag}-1`)
+      const pay = await get<{ rowCount: number; content: string }>(
+        "/platform-billing-export?kind=payments",
+        cookie
+      )
+      expect(pay.status, JSON.stringify(pay.body)).toBe(200)
+      expect(pay.body.data!.rowCount).toBeGreaterThanOrEqual(1)
+      expect(pay.body.data!.content.split("\r\n")[0]).toContain("amount_minor")
+      const inv = await get<{ rowCount: number; content: string }>(
+        "/platform-billing-export?kind=invoices&status=open",
+        cookie
+      )
+      expect(inv.status).toBe(200)
+      expect(inv.body.data!.content).toContain(seeded.org.code)
+
+      const m = await get<{
+        pendingPayments: number
+        openInvoices: { currency: string; count: number; totalMinor: number }[]
+      }>("/platform-billing-metrics", cookie)
+      expect(m.status, JSON.stringify(m.body)).toBe(200)
+      expect(m.body.data!.pendingPayments).toBeGreaterThanOrEqual(1)
+      const egp = m.body.data!.openInvoices.find((r) => r.currency === "EGP")
+      expect(egp!.totalMinor).toBeGreaterThanOrEqual(90000)
+    } finally {
+      await seeded.cleanup()
+    }
+  })
 })

@@ -679,6 +679,19 @@
     "instructions": "Instructions for the buyer (optional)",
     "bankSave": "Save bank details",
     "bankSaved": "Bank details saved.",
+    "overview": {
+      "title": "Billing overview",
+      "description": "Totals are per currency and never mixed. Paid and refunded cover the last 30 days.",
+      "pending": "Payments waiting for review",
+      "openInvoices": "Open invoices",
+      "paid": "Paid",
+      "refunded": "Refunded",
+      "subscriptions": "Subscriptions by status",
+      "none": "None",
+      "exportPayments": "Export payments (CSV)",
+      "exportInvoices": "Export invoices (CSV)",
+      "exporting": "Preparing…"
+    },
     "invoices": {
       "title": "Invoices",
       "description": "What organizations were billed, newest first. An open invoice with no money against it can be voided.",

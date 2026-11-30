@@ -130,6 +130,42 @@ export const PlatformVoidInvoiceSchema = z.object({
 })
 export type PlatformVoidInvoice = z.infer<typeof PlatformVoidInvoiceSchema>
 
+/** CSV export of payments or invoices (A5-05). The file comes back as text, the screen saves it. */
+export const PlatformBillingExportQuerySchema = z.object({
+  kind: z.enum(["payments", "invoices"]),
+  status: z.string().max(32).optional(),
+  limit: z.coerce.number().int().min(1).max(5000).default(5000),
+})
+export type PlatformBillingExportQuery = z.infer<
+  typeof PlatformBillingExportQuerySchema
+>
+
+export const PlatformBillingExportSchema = z.object({
+  fileName: z.string(),
+  contentType: z.string(),
+  rowCount: z.number().int(),
+  content: z.string(),
+})
+export type PlatformBillingExport = z.infer<typeof PlatformBillingExportSchema>
+
+/** Money totals per currency; amounts in minor units, never mixed across currencies. */
+export const PlatformMoneyTotalSchema = z.object({
+  currency: z.string(),
+  count: z.number().int(),
+  totalMinor: z.number().int(),
+})
+export const PlatformBillingMetricsSchema = z.object({
+  generatedAt: z.string(),
+  subscriptionsByStatus: z.record(z.string(), z.number().int()),
+  pendingPayments: z.number().int(),
+  openInvoices: z.array(PlatformMoneyTotalSchema),
+  paidLast30Days: z.array(PlatformMoneyTotalSchema),
+  refundedLast30Days: z.array(PlatformMoneyTotalSchema),
+})
+export type PlatformBillingMetrics = z.infer<
+  typeof PlatformBillingMetricsSchema
+>
+
 /** Bank details buyers see when they pay by transfer (setting `billing.bank_transfer`). Null until set. */
 export const PlatformBankDetailsSchema = z.object({
   details: BankTransferDetailsSchema.nullable(),

@@ -315,6 +315,14 @@ const REQUESTS: Record<
     path: `/platform-payments/${ROLE_ID}/refund`,
     body: { reason: "denied test", idempotencyKey: "denied-test-key" },
   },
+  "GET /platform-billing-export": {
+    method: "GET",
+    path: "/platform-billing-export?kind=payments",
+  },
+  "GET /platform-billing-metrics": {
+    method: "GET",
+    path: "/platform-billing-metrics",
+  },
   "GET /platform-invoices": { method: "GET", path: "/platform-invoices" },
   "POST /platform-invoices/{invoiceId}/void": {
     method: "POST",

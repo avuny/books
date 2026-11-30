@@ -28,6 +28,7 @@ import {
 } from "@/api"
 import { useCurrentAdmin } from "@/features/platform-auth-module"
 
+import { BillingOverview } from "./billing-overview"
 import { Invoices } from "./invoices"
 
 const STATUSES = [
@@ -422,6 +423,7 @@ export function Payments() {
           {t("payments.description")}
         </p>
       </div>
+      <BillingOverview />
       <BankDetails onDone={done} onError={failed} />
       <NativeSelect value={status} onChange={(e) => setStatus(e.target.value)}>
         <NativeSelectOption value="">

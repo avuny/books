@@ -13,6 +13,8 @@ export const PLATFORM_PAYMENT_ROUTE_ACCESS: Record<
   "POST /platform-payments/{paymentId}/refund": "refund:platform-payment",
   "GET /platform-invoices": "read:platform-payment",
   "POST /platform-invoices/{invoiceId}/void": "void_invoice:platform-payment",
+  "GET /platform-billing-export": "read:platform-payment",
+  "GET /platform-billing-metrics": "read:platform-payment",
   "GET /platform-bank-details": "read:platform-payment-provider",
   "PUT /platform-bank-details": "update:platform-payment-provider",
   "GET /platform-provider-events": "read:platform-payment-provider",
