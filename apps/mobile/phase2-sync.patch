@@ -1,0 +1,869 @@
+diff -ruN a/apps/mobile/src/api/sync.ts b/apps/mobile/src/api/sync.ts
+--- a/apps/mobile/src/api/sync.ts	2026-11-30 12:29:19.457284950 +0000
++++ b/apps/mobile/src/api/sync.ts	2026-11-30 12:29:19.459470159 +0000
+@@ -2,8 +2,11 @@
+ import type { SyncMutation } from '../lib/sync/types';
+ 
+ /**
+- * Sync surface — the Phase 1 server APIs in apps/server
+- * (POST /sync/mutations, GET /sync/pull, GET /sync/status).
++ * Sync surface — the Phase 1 + Phase 2 server APIs in apps/server
++ * (POST /sync/mutations, GET /sync/pull, GET /sync/status,
++ * POST /sync/captures/:id/promote, GET /sync/bootstrap,
++ * GET|POST /sync/conflicts/:mutationId[/resolve],
++ * POST /sync/attachments/presign).
+  * Do NOT retrofit sync semantics into CRUD endpoints.
+  *
+  * Auth: the client sends the Bearer token set via
+@@ -45,13 +48,67 @@
+       `/sync/organizations/${encodeURIComponent(orgId)}/sync/status?deviceId=${encodeURIComponent(deviceId)}`,
+     ),
+   /**
+-   * Phase 2 — not implemented on the server yet. Full sync for a new
+-   * device / expired checkpoint / new scope. Do not call it until
+-   * GET /sync/bootstrap exists; a 410 from pull must show the
+-   * resync prompt instead.
++   * Phase 2 — implemented on the server. Full snapshot for a new
++   * device / expired checkpoint (410 from pull) / new scope. It
++   * never 410s. Page with `cursor` (a change_id) until
++   * `hasMore` is false; the caller replaces its local store and
++   * advances its checkpoint only after durably applying a page.
+    */
+-  bootstrap: (_tenantId: string): Promise<never> =>
+-    Promise.reject(
+-      new Error('SYNC_BOOTSTRAP_PHASE_2: GET /sync/bootstrap is not implemented yet'),
++  bootstrap: (
++    cursor: string | null,
++    limit = 500,
++    deviceId?: string,
++    orgId?: string,
++  ) =>
++    apiClient.get(
++      `/sync/organizations/${encodeURIComponent(orgId ?? '')}/sync/bootstrap?cursor=${encodeURIComponent(cursor ?? '')}&limit=${limit}${
++        deviceId ? `&deviceId=${encodeURIComponent(deviceId)}` : ''
++      }`,
++    ),
++  /**
++   * Promote one capture to its posted domain document (invoice /
++   * payment / stock movement). A promotion failure is data, not an
++   * HTTP error: the response carries status FAILED + the domain
++   * reasonCode. A replay of a PROMOTED capture returns its original
++   * posted document id, never a second posting.
++   */
++  promoteCapture: (captureId: string, orgId: string) =>
++    apiClient.post(
++      `/sync/organizations/${encodeURIComponent(orgId)}/sync/captures/${encodeURIComponent(captureId)}/promote`,
++      {},
++    ),
++  /** Inspect a version conflict (server row, diff, rule). */
++  getConflict: (mutationId: string, orgId: string) =>
++    apiClient.get(
++      `/sync/organizations/${encodeURIComponent(orgId)}/sync/conflicts/${encodeURIComponent(mutationId)}`,
++    ),
++  /**
++   * Resolve a version conflict. `resolutionId` is a fresh UUIDv7 and
++   * IS the idempotency key for the resolution; a replay returns the
++   * stored outcome as `duplicate`. merge requires `patch`.
++   */
++  resolveConflict: (
++    mutationId: string,
++    orgId: string,
++    body: { resolutionId: string; resolution: 'keepMine' | 'keepTheirs' | 'merge'; patch?: Record<string, unknown> },
++  ) =>
++    apiClient.post(
++      `/sync/organizations/${encodeURIComponent(orgId)}/sync/conflicts/${encodeURIComponent(mutationId)}/resolve`,
++      body,
++    ),
++  /**
++   * Presigned PUT URL for one attachment (photo / PDF / receipt).
++   * The file never passes through the API: PUT the raw bytes to
++   * `uploadUrl` with Content-Type set, then queue the returned
++   * `key` for the confirm step. 503 when storage is not
++   * configured on the server.
++   */
++  presignAttachment: (
++    orgId: string,
++    body: { fileName: string; contentType: string; sizeBytes: number; entity?: string; entityId?: string },
++  ) =>
++    apiClient.post(
++      `/sync/organizations/${encodeURIComponent(orgId)}/sync/attachments/presign`,
++      body,
+     ),
+ };
+diff -ruN a/apps/mobile/src/features/sync/conflict-view.tsx b/apps/mobile/src/features/sync/conflict-view.tsx
+--- a/apps/mobile/src/features/sync/conflict-view.tsx	1970-01-01 00:00:00.000000000 +0000
++++ b/apps/mobile/src/features/sync/conflict-view.tsx	2026-11-30 12:29:19.459593454 +0000
+@@ -0,0 +1,119 @@
++import { useState } from 'react';
++import { Text, TextInput, View } from 'react-native';
++import { useTranslation } from 'react-i18next';
++import { syncApi } from '../../api/sync';
++import { buildResolutionBody } from '../../lib/sync/conflicts';
++import type { SyncConflict } from '../../lib/sync/types';
++
++/**
++ * Conflict resolution UI (Phase 2).
++ *
++ * Shows what the server has, what the phone sent, and the
++ * field-level diff — then offers keepMine / keepTheirs / merge.
++ * The resolution is itself an idempotent mutation: the request
++ * carries a fresh `resolutionId`, so a double-tap returns the
++ * stored outcome as `duplicate` instead of applying twice.
++ * merge needs a patch (the fields to apply over the phone's
++ * patch); the editor here is a plain JSON text field — a
++ * field-level editor is Phase 3.
++ */
++export interface ConflictViewProps {
++  conflict: SyncConflict;
++  orgId: string;
++  onResolved?: (resolution: 'keepMine' | 'keepTheirs' | 'merge') => void;
++}
++
++export function ConflictView({ conflict, orgId, onResolved }: ConflictViewProps) {
++  const { t } = useTranslation('sync');
++  const [mergePatch, setMergePatch] = useState('');
++  const [error, setError] = useState<string | null>(null);
++  const [resolving, setResolving] = useState(false);
++
++  const resolve = async (resolution: 'keepMine' | 'keepTheirs' | 'merge') => {
++    setError(null);
++    setResolving(true);
++    try {
++      const patch =
++        resolution === 'merge' ? (JSON.parse(mergePatch) as Record<string, unknown>) : undefined;
++      const body = buildResolutionBody(resolution, patch);
++      await syncApi.resolveConflict(conflict.mutationId, orgId, body);
++      onResolved?.(resolution);
++    } catch (err) {
++      setError(err instanceof Error ? err.message : 'resolution failed');
++    } finally {
++      setResolving(false);
++    }
++  };
++
++  return (
++    <View className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-900">
++      <Text className="text-base font-semibold text-neutral-900 dark:text-neutral-100">
++        {t('conflict.title', 'Sync conflict — {{entity}}', { entity: conflict.entity })}
++      </Text>
++      <Text className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">
++        {conflict.reason}
++      </Text>
++      <Text className="mt-2 text-sm text-neutral-600 dark:text-neutral-400">
++        {t(
++          'conflict.versions',
++          'Your version {{base}} — server version {{server}}',
++          { base: conflict.baseVersion ?? 0, server: conflict.serverVersion },
++        )}
++      </Text>
++
++      {conflict.changedFields.length > 0 ? (
++        <View className="mt-2">
++          <Text className="text-sm font-medium text-neutral-900 dark:text-neutral-100">
++            {t('conflict.changedFields', 'Changed fields')}
++          </Text>
++          {conflict.changedFields.map((field) => (
++            <Text key={field} className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">
++              {field}: {JSON.stringify(conflict.clientPatch?.[field] ?? null)} →{' '}
++              {JSON.stringify(conflict.serverData[field] ?? null)}
++            </Text>
++          ))}
++        </View>
++      ) : null}
++
++      <View className="mt-3">
++        <Text
++          className="text-sm font-medium text-blue-600 dark:text-blue-400"
++          onPress={() => void resolve('keepMine')}
++        >
++          {resolving ? t('conflict.resolving', 'Resolving…') : t('conflict.keepMine', 'Keep mine')}
++        </Text>
++        <Text
++          className="mt-2 text-sm font-medium text-blue-600 dark:text-blue-400"
++          onPress={() => void resolve('keepTheirs')}
++        >
++          {t('conflict.keepTheirs', 'Keep server version')}
++        </Text>
++      </View>
++
++      <View className="mt-3">
++        <Text className="text-sm font-medium text-neutral-900 dark:text-neutral-100">
++          {t('conflict.merge', 'Merge (JSON patch over your version)')}
++        </Text>
++        <TextInput
++          className="mt-1 rounded-lg border border-neutral-200 p-2 text-sm text-neutral-900 dark:border-neutral-800 dark:text-neutral-100"
++          placeholder='{"notes": "merged"}'
++          value={mergePatch}
++          onChangeText={setMergePatch}
++          multiline
++        />
++        <Text
++          className="mt-2 text-sm font-medium text-blue-600 dark:text-blue-400"
++          onPress={() => void resolve('merge')}
++        >
++          {t('conflict.mergeApply', 'Apply merge')}
++        </Text>
++      </View>
++
++      {error ? (
++        <Text className="mt-2 text-sm text-red-600 dark:text-red-400">{error}</Text>
++      ) : null}
++    </View>
++  );
++}
++
++export default ConflictView;
+diff -ruN a/apps/mobile/src/features/sync/sync-status-view.tsx b/apps/mobile/src/features/sync/sync-status-view.tsx
+--- a/apps/mobile/src/features/sync/sync-status-view.tsx	2026-11-30 12:29:19.457367884 +0000
++++ b/apps/mobile/src/features/sync/sync-status-view.tsx	2026-11-30 12:29:19.459569779 +0000
+@@ -1,94 +1,11 @@
+-import { Text, View } from 'react-native';
+-import { useTranslation } from 'react-i18next';
+-
+ /**
+- * Sync status view (new in Phase 1 — no sync-status-view existed on
+- * the scaffold branch; the researcher premise was wrong).
++ * Re-export shim (Phase 2 reconciliation).
+  *
+- * Props-driven on purpose: it renders whatever the caller measured
+- * (outbox counts + last sync time) and owns no store. Pending means
+- * NOT paid / NOT posted — a pending payment is shown as
+- * "Pending payment — not paid yet", never as Paid, with its sync
+- * time. A failed entry shows its server reason and a retry action.
++ * Phase 1 created this file as a second copy of the sync status
++ * view; the canonical implementation lives in
++ * `src/lib/sync/sync-status-view.tsx` (it existed on the scaffold
++ * all along). Import from either path — this file adds nothing, so
++ * the two can never drift apart again.
+  */
+-export interface SyncStatusViewProps {
+-  /** Outbox entries still waiting to sync. */
+-  pendingCount: number;
+-  /** Outbox entries the server rejected (with a visible reason). */
+-  failedCount: number;
+-  /** Pending offline payment captures (subset of pendingCount, shown separately). */
+-  pendingPaymentCount?: number;
+-  /** ISO datetime of the last successful pull, or null if never synced. */
+-  lastSyncedAt: string | null;
+-  /** Last failed reason, when failedCount > 0. */
+-  lastFailureReason?: string | null;
+-  onRetry?: () => void;
+-}
+-
+-export function SyncStatusView({
+-  pendingCount,
+-  failedCount,
+-  pendingPaymentCount = 0,
+-  lastSyncedAt,
+-  lastFailureReason,
+-  onRetry,
+-}: SyncStatusViewProps) {
+-  const { t } = useTranslation('sync');
+-  const synced = pendingCount === 0 && failedCount === 0;
+-
+-  return (
+-    <View className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-900">
+-      <Text className="text-base font-semibold text-neutral-900 dark:text-neutral-100">
+-        {t('status.title', 'Sync status')}
+-      </Text>
+-
+-      {synced ? (
+-        <Text className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">
+-          {t('status.synced', 'Synced')}
+-          {lastSyncedAt
+-            ? ` — ${t('status.lastSynced', 'last synced {{time}}', { time: lastSyncedAt })}`
+-            : ''}
+-        </Text>
+-      ) : (
+-        <Text className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">
+-          {pendingCount > 0
+-            ? t('status.pendingSync', '{{count}} change(s) waiting to sync', {
+-                count: pendingCount,
+-              })
+-            : null}
+-          {pendingPaymentCount > 0
+-            ? ` — ${t('status.pendingPayment', '{{count}} pending payment(s) — not paid yet', { count: pendingPaymentCount })}`
+-            : null}
+-          {lastSyncedAt
+-            ? ` — ${t('status.lastSynced', 'last synced {{time}}', { time: lastSyncedAt })}`
+-            : ''}
+-        </Text>
+-      )}
+-
+-      {failedCount > 0 ? (
+-        <View className="mt-2">
+-          <Text className="text-sm font-medium text-red-600 dark:text-red-400">
+-            {t('status.failed', '{{count}} failed — needs attention', {
+-              count: failedCount,
+-            })}
+-          </Text>
+-          {lastFailureReason ? (
+-            <Text className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">
+-              {lastFailureReason}
+-            </Text>
+-          ) : null}
+-          {onRetry ? (
+-            <Text
+-              className="mt-2 text-sm font-medium text-blue-600 dark:text-blue-400"
+-              onPress={onRetry}
+-            >
+-              {t('status.retry', 'Retry failed sync')}
+-            </Text>
+-          ) : null}
+-        </View>
+-      ) : null}
+-    </View>
+-  );
+-}
+-
+-export default SyncStatusView;
++export { SyncStatusView, type SyncStatusViewProps } from '../../lib/sync/sync-status-view';
++export { SyncStatusView as default } from '../../lib/sync/sync-status-view';
+diff -ruN a/apps/mobile/src/lib/sync/attachments.ts b/apps/mobile/src/lib/sync/attachments.ts
+--- a/apps/mobile/src/lib/sync/attachments.ts	1970-01-01 00:00:00.000000000 +0000
++++ b/apps/mobile/src/lib/sync/attachments.ts	2026-11-30 12:29:19.459415758 +0000
+@@ -0,0 +1,109 @@
++import { syncApi } from '../../api/sync';
++import type { PresignAttachmentResponse } from './types';
++
++/**
++ * Attachment queue (Phase 2).
++ *
++ * Flow: presign → PUT the raw bytes to the presigned URL → queue
++ * the key for the confirm step. The file never passes through the
++ * API. Separate from the outbox: an attachment is queued next to
++ * its parent record, not inside a mutation.
++ *
++ * Durability limit: this queue is IN MEMORY. A durable queue needs
++ * a mobile migration (an `attachment_uploads` table) — `db:generate`
++ * was not run for this patch, so an app kill loses queued uploads
++ * that never started. Uploads that DID complete are safe: the
++ * object lives in storage under its tenant-scoped key, and the
++ * caller keeps the key. Do not treat this queue as the record of
++ * what was uploaded — the key is.
++ */
++
++/** Raw file bytes for a PUT upload (whatever the platform fetch accepts). */
++export type UploadBytes = Uint8Array | Blob | string | ArrayBuffer;
++
++export interface QueuedAttachment {
++  /** Local id (UUIDv7) for the queue entry. */
++  id: string;
++  /** Object key in storage (tenant-scoped, server-chosen). */
++  key: string;
++  fileName: string;
++  contentType: string;
++  sizeBytes: number;
++  status: 'queued' | 'uploading' | 'uploaded' | 'failed';
++  error?: string;
++}
++
++const queue: QueuedAttachment[] = [];
++
++export function listQueuedAttachments(): QueuedAttachment[] {
++  return [...queue];
++}
++
++/**
++ * Presign + upload one file. `bytes` is the raw file content
++ * (Blob / Uint8Array / ArrayBuffer — whatever fetch accepts).
++ * Returns the queue entry: `uploaded` with its key on success,
++ * `failed` with the server reason otherwise. A 503 means storage
++ * is not configured on the server.
++ */
++export async function uploadAttachment(
++  orgId: string,
++  input: {
++    id: string;
++    fileName: string;
++    contentType: string;
++    sizeBytes: number;
++    bytes: UploadBytes;
++    entity?: string;
++    entityId?: string;
++  },
++): Promise<QueuedAttachment> {
++  const entry: QueuedAttachment = {
++    id: input.id,
++    key: '',
++    fileName: input.fileName,
++    contentType: input.contentType,
++    sizeBytes: input.sizeBytes,
++    status: 'queued',
++  };
++  queue.push(entry);
++  try {
++    const presigned = (await syncApi.presignAttachment(orgId, {
++      fileName: input.fileName,
++      contentType: input.contentType,
++      sizeBytes: input.sizeBytes,
++      ...(input.entity ? { entity: input.entity } : {}),
++      ...(input.entityId ? { entityId: input.entityId } : {}),
++    })) as unknown as PresignAttachmentResponse;
++    entry.key = presigned.key;
++    entry.status = 'uploading';
++    const res = await fetch(presigned.uploadUrl, {
++      method: 'PUT',
++      headers: { 'Content-Type': input.contentType },
++      body: input.bytes,
++    });
++    if (!res.ok) throw new Error(`UPLOAD_FAILED: storage answered ${res.status}`);
++    entry.status = 'uploaded';
++  } catch (err) {
++    entry.status = 'failed';
++    entry.error = err instanceof Error ? err.message : 'upload failed';
++  }
++  return { ...entry };
++}
++
++/** Retry a failed upload (presigns again — the old URL expired after 15 minutes). */
++export async function retryAttachment(
++  orgId: string,
++  entry: QueuedAttachment,
++  bytes: UploadBytes,
++): Promise<QueuedAttachment> {
++  const queued = queue.find((q) => q.id === entry.id);
++  if (queued) queued.status = 'queued';
++  return uploadAttachment(orgId, {
++    id: entry.id,
++    fileName: entry.fileName,
++    contentType: entry.contentType,
++    sizeBytes: entry.sizeBytes,
++    bytes,
++  });
++}
+diff -ruN a/apps/mobile/src/lib/sync/conflicts.ts b/apps/mobile/src/lib/sync/conflicts.ts
+--- a/apps/mobile/src/lib/sync/conflicts.ts	2026-11-30 12:29:19.457082676 +0000
++++ b/apps/mobile/src/lib/sync/conflicts.ts	2026-11-30 12:29:19.459218512 +0000
+@@ -6,7 +6,17 @@
+  * financial entities, explicit user resolution for the rest.
+  * Resolution is itself an idempotent mutation with a new
+  * idempotency key and baseVersion = server version.
++ *
++ * Phase 2: the server now owns the conflict record
++ * (GET /sync/conflicts/:mutationId) and the re-apply
++ * (POST /sync/conflicts/:mutationId/resolve). The phone keeps the
++ * local 409 shape below for errors that arrive inline in a
++ * mutation batch, and uses the server endpoints for the
++ * resolution UI (see features/sync/conflict-view.tsx).
+  */
++import { newId } from '../ids';
++import type { SyncConflict } from './types';
++
+ export interface VersionConflict {
+   code: 'VERSION_CONFLICT';
+   entity: string;
+@@ -26,3 +36,46 @@
+   );
+ }
+ 
++/** Turn a server conflict into the local 409 shape the UI already renders. */
++export function toVersionConflict(conflict: SyncConflict): VersionConflict {
++  return {
++    code: 'VERSION_CONFLICT',
++    entity: conflict.entity,
++    id: conflict.entityId,
++    baseVersion: conflict.baseVersion ?? 0,
++    serverVersion: conflict.serverVersion,
++    serverData: conflict.serverData,
++    changedFields: conflict.changedFields,
++    reason: conflict.reason,
++  };
++}
++
++/**
++ * Build a resolution request body. `resolutionId` is a fresh UUIDv7
++ * and IS the idempotency key: a replay returns the stored outcome
++ * as `duplicate`. merge requires `patch` (the fields to apply over
++ * the phone's patch); keepMine / keepTheirs ignore it.
++ */
++export function buildResolutionBody(
++  resolution: 'keepMine' | 'keepTheirs' | 'merge',
++  patch?: Record<string, unknown>,
++): { resolutionId: string; resolution: 'keepMine' | 'keepTheirs' | 'merge'; patch?: Record<string, unknown> } {
++  if (resolution === 'merge' && !patch) {
++    throw new Error('SYNC_RESOLUTION_MERGE_NEEDS_PATCH: merge requires a patch');
++  }
++  return {
++    resolutionId: newId(),
++    resolution,
++    ...(patch ? { patch } : {}),
++  };
++}
++
++/** Shallow field-level diff (JSON-compared), mirroring the server's `changedFields`. */
++export function diffFields(
++  clientPatch: Record<string, unknown>,
++  serverData: Record<string, unknown>,
++): string[] {
++  return Object.keys(clientPatch).filter(
++    (key) => JSON.stringify(clientPatch[key]) !== JSON.stringify(serverData[key]),
++  );
++}
+diff -ruN a/apps/mobile/src/lib/sync/promotion.ts b/apps/mobile/src/lib/sync/promotion.ts
+--- a/apps/mobile/src/lib/sync/promotion.ts	1970-01-01 00:00:00.000000000 +0000
++++ b/apps/mobile/src/lib/sync/promotion.ts	2026-11-30 12:29:19.459392092 +0000
+@@ -0,0 +1,131 @@
++import { syncApi } from '../../api/sync';
++import { drainOutbox } from './mutations';
++import { CheckpointExpiredError, pullSince } from './checkpoint';
++import type {
++  BootstrapResponse,
++  PromotionResult,
++  SyncChange,
++} from './types';
++
++/**
++ * Phase 2 promotion wiring.
++ *
++ * Flow: drain the outbox first (captures land as CAPTURED), then
++ * promote each pending capture by its server capture id
++ * (POST /sync/captures/:id/promote). The phone knows the capture
++ * ids from the mutation results it stored at replay time
++ * (`serverEntity.id` of a capture result IS the capture id).
++ * Promotion is explicit and per capture: a FAILED promotion shows
++ * its server reason and stays retryable — it never blocks the
++ * outbox behind it and is never retried forever automatically.
++ */
++
++export interface PromotePendingResult {
++  promoted: { captureId: string; postedDocumentId: string | null; postedNumber: string | null }[];
++  failed: { captureId: string; reasonCode?: string; reason?: string }[];
++  expired: string[];
++}
++
++/** Promote captures one by one, in order. Invoice captures must go before their payment captures. */
++export async function promotePendingCaptures(
++  orgId: string,
++  captureIds: string[],
++): Promise<PromotePendingResult> {
++  const result: PromotePendingResult = { promoted: [], failed: [], expired: [] };
++  for (const captureId of captureIds) {
++    let response: PromotionResult;
++    try {
++      response = (await syncApi.promoteCapture(captureId, orgId)) as unknown as PromotionResult;
++    } catch {
++      // Transient error: stop, keep the rest pending, retry later.
++      break;
++    }
++    if (response.status === 'PROMOTED') {
++      result.promoted.push({
++        captureId,
++        postedDocumentId: response.postedDocumentId,
++        postedNumber: response.postedNumber,
++      });
++    } else if (response.status === 'EXPIRED') {
++      result.expired.push(captureId);
++    } else {
++      result.failed.push({
++        captureId,
++        reasonCode: response.reasonCode,
++        reason: response.reason,
++      });
++    }
++  }
++  return result;
++}
++
++/** Drain the outbox, then promote the captures the drain just stored. Returns both outcomes. */
++export async function drainAndPromote(
++  orgId: string,
++  captureIds: string[],
++): Promise<{ drained: Awaited<ReturnType<typeof drainOutbox>>; promoted: PromotePendingResult }> {
++  const drained = await drainOutbox(orgId);
++  if (drained.stoppedOn !== 'none') return { drained, promoted: { promoted: [], failed: [], expired: [] } };
++  const promoted = await promotePendingCaptures(orgId, captureIds);
++  return { drained, promoted };
++}
++
++/**
++ * Bootstrap (full resync). Pages GET /sync/bootstrap from the
++ * beginning and returns every change + the final checkpoint.
++ *
++ * The caller MUST replace its local store with these changes in
++ * one local transaction and only then advance its checkpoint —
++ * this helper does not wipe anything itself (wiping on a partial
++ * page would lose data). A device calls this on first sync, on a
++ * 410 from pull, or when its scope changes.
++ */
++export async function bootstrapDevice(
++  tenantId: string,
++  userId: string,
++  deviceId: string,
++  orgId: string,
++): Promise<{ changes: SyncChange[]; checkpoint: string; counts: Record<string, number>; pendingCount: number }> {
++  const changes: SyncChange[] = [];
++  let cursor: string | null = null;
++  let checkpoint = '0';
++  let counts: Record<string, number> = {};
++  let pendingCount = 0;
++  for (let page = 0; page < 1000; page++) {
++    const response = (await syncApi.bootstrap(cursor, 500, deviceId, orgId)) as unknown as BootstrapResponse;
++    changes.push(...response.changes);
++    checkpoint = response.checkpoint;
++    counts = response.counts;
++    pendingCount = response.pendingCount;
++    if (!response.hasMore) break;
++    cursor = response.checkpoint;
++  }
++  void tenantId;
++  void userId;
++  return { changes, checkpoint, counts, pendingCount };
++}
++
++/**
++ * Pull, or bootstrap when the checkpoint expired (410).
++ * `replaceLocalStore` is the caller's wipe-and-apply step (one
++ * local transaction); it is a callback because the apply logic
++ * lives in checkpoint.ts and this helper must not wipe data it
++ * cannot restore. Returns 'pulled' or 'bootstrapped'.
++ */
++export async function pullOrBootstrap(
++  tenantId: string,
++  userId: string,
++  deviceId: string,
++  orgId: string,
++  replaceLocalStore: (changes: SyncChange[], checkpoint: string) => Promise<void>,
++): Promise<'pulled' | 'bootstrapped'> {
++  try {
++    await pullSince(tenantId, userId, deviceId);
++    return 'pulled';
++  } catch (err) {
++    if (!(err instanceof CheckpointExpiredError)) throw err;
++    const snapshot = await bootstrapDevice(tenantId, userId, deviceId, orgId);
++    await replaceLocalStore(snapshot.changes, snapshot.checkpoint);
++    return 'bootstrapped';
++  }
++}
+diff -ruN a/apps/mobile/src/lib/sync/sync-status-view.tsx b/apps/mobile/src/lib/sync/sync-status-view.tsx
+--- a/apps/mobile/src/lib/sync/sync-status-view.tsx	2026-11-30 12:29:19.457111199 +0000
++++ b/apps/mobile/src/lib/sync/sync-status-view.tsx	2026-11-30 12:29:19.459254145 +0000
+@@ -1,17 +1,139 @@
+-import { View, Text } from 'react-native';
++import { Text, View } from 'react-native';
+ import { useTranslation } from 'react-i18next';
++import type { PromotionUiStatus } from './types';
+ 
+ /**
+- * Sync state in the UI. Every record shows pending / synced /
+- * failed, and settings shows "last synced …".
+- * Scaffold only: wire to sync_state + outbox counts in Phase 1.
++ * Sync status view — the CANONICAL one (Phase 2).
++ *
++ * Reconciliation note: Phase 1 added a second copy at
++ * `features/sync/sync-status-view.tsx` (its header claimed no
++ * sync-status-view existed on the scaffold — wrong: this file
++ * existed in `lib/sync/` all along). Phase 2 makes THIS file the
++ * only implementation (same props as the Phase 1 copy, plus
++ * promotion counts) and turns the features copy into a re-export
++ * shim, so imports from either path render the same view.
++ *
++ * Props-driven on purpose: it renders whatever the caller measured
++ * (outbox counts + last sync time) and owns no store. Promotion
++ * status is shown per capture state: pending (CAPTURED — not paid /
++ * not posted), posted (PROMOTED — with its document number), failed
++ * (FAILED — with the server reason), expired (72h payment promise
++ * lapsed). A pending payment is shown as "Pending payment — not
++ * paid yet", never as Paid.
+  */
+-export function SyncStatusView() {
+-  const { t } = useTranslation();
++export interface SyncStatusViewProps {
++  /** Outbox entries still waiting to sync. */
++  pendingCount: number;
++  /** Outbox entries the server rejected (with a visible reason). */
++  failedCount: number;
++  /** Pending offline payment captures (subset of pendingCount, shown separately). */
++  pendingPaymentCount?: number;
++  /** Captures promoted to posted documents since the last sync. */
++  promotedCount?: number;
++  /** Captures whose promotion failed (subset of failedCount, shown separately). */
++  failedPromotionCount?: number;
++  /** ISO datetime of the last successful pull, or null if never synced. */
++  lastSyncedAt: string | null;
++  /** Last failed reason, when failedCount > 0. */
++  lastFailureReason?: string | null;
++  onRetry?: () => void;
++  /** Promote the pending captures now (POST /sync/captures/:id/promote per capture). */
++  onPromote?: () => void;
++}
++
++export function SyncStatusView({
++  pendingCount,
++  failedCount,
++  pendingPaymentCount = 0,
++  promotedCount = 0,
++  failedPromotionCount = 0,
++  lastSyncedAt,
++  lastFailureReason,
++  onRetry,
++  onPromote,
++}: SyncStatusViewProps) {
++  const { t } = useTranslation('sync');
++  const synced = pendingCount === 0 && failedCount === 0;
++
+   return (
+-    <View>
+-      <Text>{t('sync:lastSynced')}</Text>
++    <View className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-900">
++      <Text className="text-base font-semibold text-neutral-900 dark:text-neutral-100">
++        {t('status.title', 'Sync status')}
++      </Text>
++
++      {synced ? (
++        <Text className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">
++          {t('status.synced', 'Synced')}
++          {lastSyncedAt
++            ? ` — ${t('status.lastSynced', 'last synced {{time}}', { time: lastSyncedAt })}`
++            : ''}
++        </Text>
++      ) : (
++        <Text className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">
++          {pendingCount > 0
++            ? t('status.pendingSync', '{{count}} change(s) waiting to sync', {
++                count: pendingCount,
++              })
++            : null}
++          {pendingPaymentCount > 0
++            ? ` — ${t('status.pendingPayment', '{{count}} pending payment(s) — not paid yet', { count: pendingPaymentCount })}`
++            : null}
++          {lastSyncedAt
++            ? ` — ${t('status.lastSynced', 'last synced {{time}}', { time: lastSyncedAt })}`
++            : ''}
++        </Text>
++      )}
++
++      {promotedCount > 0 ? (
++        <Text className="mt-1 text-sm text-green-700 dark:text-green-400">
++          {t('status.promoted', '{{count}} capture(s) posted', { count: promotedCount })}
++        </Text>
++      ) : null}
++
++      {failedPromotionCount > 0 ? (
++        <Text className="mt-1 text-sm text-red-600 dark:text-red-400">
++          {t(
++            'status.promotionFailed',
++            '{{count}} promotion(s) failed — not posted, see reason',
++            { count: failedPromotionCount },
++          )}
++        </Text>
++      ) : null}
++
++      {failedCount > 0 ? (
++        <View className="mt-2">
++          <Text className="text-sm font-medium text-red-600 dark:text-red-400">
++            {t('status.failed', '{{count}} failed — needs attention', {
++              count: failedCount,
++            })}
++          </Text>
++          {lastFailureReason ? (
++            <Text className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">
++              {lastFailureReason}
++            </Text>
++          ) : null}
++          {onRetry ? (
++            <Text
++              className="mt-2 text-sm font-medium text-blue-600 dark:text-blue-400"
++              onPress={onRetry}
++            >
++              {t('status.retry', 'Retry failed sync')}
++            </Text>
++          ) : null}
++        </View>
++      ) : null}
++
++      {pendingCount > 0 && onPromote ? (
++        <Text
++          className="mt-2 text-sm font-medium text-blue-600 dark:text-blue-400"
++          onPress={onPromote}
++        >
++          {t('status.promote', 'Post pending captures now')}
++        </Text>
++      ) : null}
+     </View>
+   );
+ }
+ 
++export type { PromotionUiStatus };
++export default SyncStatusView;
+diff -ruN a/apps/mobile/src/lib/sync/types.ts b/apps/mobile/src/lib/sync/types.ts
+--- a/apps/mobile/src/lib/sync/types.ts	2026-11-30 12:29:19.457132762 +0000
++++ b/apps/mobile/src/lib/sync/types.ts	2026-11-30 12:29:19.459279293 +0000
+@@ -64,3 +64,77 @@
+   amountMinor: string;
+   currency?: string;
+ }
++
++/** Phase 2 — promotion outcome for one capture (POST /sync/captures/:id/promote). */
++export interface PromotionResult {
++  captureId: string;
++  entity: string;
++  status: SyncCaptureStatus;
++  /** The posted domain document (invoice / payment / stock movement). Null when promotion failed. */
++  postedDocumentId: string | null;
++  postedNumber: string | null;
++  reason?: string;
++  reasonCode?: string;
++}
++
++/** UI status for a capture: pending (CAPTURED) → posted (PROMOTED) / failed (FAILED, with reason) / expired. */
++export type PromotionUiStatus = 'pending' | 'posted' | 'failed' | 'expired' | 'voided';
++
++export function promotionUiStatus(status: SyncCaptureStatus): PromotionUiStatus {
++  switch (status) {
++    case 'CAPTURED':
++      return 'pending';
++    case 'PROMOTED':
++      return 'posted';
++    case 'FAILED':
++      return 'failed';
++    case 'EXPIRED':
++      return 'expired';
++    case 'VOIDED':
++      return 'voided';
++  }
++}
++
++/** Phase 2 — full snapshot page (GET /sync/bootstrap). */
++export interface BootstrapResponse {
++  changes: SyncChange[];
++  checkpoint: string;
++  hasMore: boolean;
++  counts: Record<string, number>;
++  pendingCount: number;
++  schemaVersion: number;
++  serverTime: string;
++}
++
++/** Phase 2 — version conflict (GET /sync/conflicts/:mutationId). */
++export interface SyncConflict {
++  mutationId: string;
++  entity: string;
++  entityId: string;
++  baseVersion: number | null;
++  serverVersion: number;
++  serverData: Record<string, unknown>;
++  clientPatch?: Record<string, unknown>;
++  changedFields: string[];
++  reasonCode: string;
++  reason: string;
++  status: 'open' | 'resolved';
++}
++
++export type ConflictResolution = 'keepMine' | 'keepTheirs' | 'merge';
++
++export interface ResolveConflictResponse {
++  mutationId: string;
++  resolutionId: string;
++  resolution: ConflictResolution;
++  status: 'resolved' | 'duplicate';
++  result?: MutationResult;
++}
++
++/** Phase 2 — presigned attachment upload (POST /sync/attachments/presign). */
++export interface PresignAttachmentResponse {
++  uploadUrl: string;
++  key: string;
++  expiresAt: string;
++  maxBytes: number;
++}
