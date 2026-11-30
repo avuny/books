@@ -208,6 +208,12 @@ Do NOT merge, do NOT push to dev/main, do NOT create the PR (coordinator does th
   direct db inserts) — viewer (list+read) reads 200 incl. pipeline/report
   and gets 403 ROLE_PERMISSION_DENIED on every write; a member with no
   permissions gets 403 on every route.
-- [ ] DEAL-P5-01 full verify: server typecheck + web typecheck + unit
-  green locally; test:int + e2e via CI on the P5 PR. Lint: no eslint
-  config repo-wide (pre-existing gap, same as P4).
+- [x] DEAL-P5-01 full verify — completed 2026-11-30: server typecheck
+  + web typecheck + unit green locally; test:int + e2e green in CI on
+  the P5 PR head f1ef8811 (Tests + CI & Deploy runs all success, 7/7
+  checks incl. API integration + Web e2e). Lint: no eslint config
+  repo-wide (pre-existing gap, same as P4). Manual pass: create/edit/
+  delete incl. blocking rules, search, tabs, pagination, empty state,
+  forbidden user, Arabic/RTL are covered by the e2e journeys (disabled
+  journeys run; full journeys fixme until CRM is entitled) + int tests;
+  no live-browser manual pass was possible from this VM.
