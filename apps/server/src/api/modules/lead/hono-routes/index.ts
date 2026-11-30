@@ -12,14 +12,16 @@ import { qualifyLeadRoute } from "./qualify-lead.route.js"
 import { disqualifyLeadRoute } from "./disqualify-lead.route.js"
 import { convertLeadRoute } from "./convert-lead.route.js"
 import { reopenLeadRoute } from "./reopen-lead.route.js"
+import { leadConversionReportRoute } from "./lead-conversion-report.route.js"
 
 export const createLeadRoutes = (deps: RouteDeps) => {
   const router = createOpenAPIRouter()
 
-  // The static /options path is registered before the parameterized
-  // /{leadId} paths so it can never be shadowed by them.
+  // The static /options and /reports/* paths are registered before the
+  // parameterized /{leadId} paths so they can never be shadowed by them.
   router.route("/", listLeadsRoute(deps))
   router.route("/", leadOptionsRoute(deps))
+  router.route("/", leadConversionReportRoute(deps))
   router.route("/", createLeadRoute(deps))
   router.route("/", getLeadRoute(deps))
   router.route("/", updateLeadRoute(deps))

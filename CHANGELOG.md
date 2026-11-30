@@ -9,6 +9,8 @@
 
 - Leads web UI (CRM): lead list with status tabs, search and owner/source filters, lead details with contact snapshot and status timeline, create/edit and disqualify dialogs, and a convert dialog that previews the customer to be created and navigates to it on success. Sidebar shows a CRM group with Leads when the module is entitled.
 
+- Lead conversion rate report (CRM): `GET /organizations/{orgId}/crm/leads/reports/conversion-rate` returns `CONVERTED / (CONVERTED + DISQUALIFIED)` by source over a selected period, derived live from leads and gated on `list:lead`.
+- Lead disable/re-enable and Sales-disabled flow verified: writes are rejected while CRM is disabled with data retained, re-enabling restores the exact prior state, and the full create → qualify → convert flow works with Sales disabled and creates no Sales document (unit tests pass; route integration tests are written and await a test database).
 ### Fixed
 
 - Sign-in uses less CPU: default bcrypt cost is 10 (was 12), and a successful sign-in moves an older higher-cost hash to the current cost. Existing hashes still verify. Prod showed intermittent Cloudflare error 1102 (Worker CPU limit) on sign-in.

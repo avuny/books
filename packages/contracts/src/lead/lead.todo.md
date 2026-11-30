@@ -1,10 +1,12 @@
-# Lead — contracts TODO (LP1, issue #236)
+# Lead — contracts TODO (LP1 + LP4-01, issue #236)
 
 Task overview: LP1 contracts + registry + DB for the CRM Lead resource
-(SPEC `~/workspace/books-bot-005/crm-split/lead/SPEC.md` v0.1; gate LG1).
-Branch: `bot-005/crm-lead-p1` (from dev 74d02a9). LP0 verification already
-done by the coordinator — see "Decisions and Notes". Do NOT merge, do NOT
-push to dev/main, do NOT create the PR (coordinator does that).
+(SPEC `~/workspace/books-bot-005/crm-split/lead/SPEC.md` v0.1; gate LG1),
+then LP4-01 report contracts (gate LG4). Branch: `bot-005/crm-lead-p4-p5`
+(from `bot-005/crm-lead-p3` head bf56bd6f, PR #249 open, NOT merged).
+LP0 verification already done by the coordinator — see "Decisions and
+Notes". Do NOT merge, do NOT push to dev/main, do NOT create the PR
+(coordinator does that).
 
 ## Pending
 
@@ -20,6 +22,12 @@ push to dev/main, do NOT create the PR (coordinator does that).
 
 ## Completed
 
+- [x] LP4-01 report contracts: `LeadConversionReportQuerySchema`
+  (`from`/`to` YYYY-MM-DD with real-date + `from <= to` refines,
+  optional `source`), `LeadConversionRateRowSchema` (rate `0..1 |
+  null`), `LeadConversionReportSchema`, plus 2 schema tests — no new
+  error codes, no locale changes (report needs none) — completed:
+  2026-11-29 18:38, commit ec408583
 - [x] LP1-01 contracts: `packages/contracts/src/lead/` (constants, errors,
   schemas, locales en/ar, tests, SPEC.md, barrel/exports via generate-barrel)
   — completed: 2026-11-29 19:05

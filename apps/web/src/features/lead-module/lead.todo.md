@@ -15,7 +15,63 @@ Do NOT merge, do NOT push to dev/main, do NOT create the PR (coordinator does th
 
 ## Pending
 
-(none — LP3-01..03 done; remaining work is commit + push, see Next Steps)
+- [ ] E2E main/convert journeys cannot run (and cannot pass) until CRM is
+  entitled: no system plan includes `module.crm` (fresh orgs have crm
+  `locked`), and no endpoint exists to enable a module per-org. The e2e
+  spec writes those journeys as `test.fixme` with that reason; only the
+  module-disabled journey runs. Owner decision needed (commercial: which
+  plan entitles CRM). — Blocked: 2026-11-29
+- [ ] LEAD-AC7 web branch: the Sales-disabled notice branch in
+  `convert/convert-lead-dialog-view.tsx:98-104` has no rendered-component
+  test (same @testing-library blocker as below). The preview builder is
+  covered by `lib/lead-preview.test.ts`; the notice text keys exist in
+  both locales (parity OK, 122 keys).
+
+## LP5 (gate LG5, 2026-11-29)
+
+Manual pass (LP5-01) — by CODE INSPECTION only; no browser run was
+possible in this VM (no Playwright browsers), so nothing below is
+claimed as run in the UI:
+
+- [x] Create/edit/delete incl. blocking rules — inspected:
+  `lib/lead-transitions.ts` (canQualify NEW/CONTACTED, canConvert
+  QUALIFIED only), `details/lead-details.tsx:131,163` (actions shown
+  only when allowed + permitted), server enforces every transition
+  (70 unit tests pass). Not run in the browser.
+- [x] Search — inspected: `list/lead-list.tsx:60,83,243-244`
+  (`DataTableSearch` wired into the list query). Not run.
+- [x] Status tabs — inspected: `list/lead-list.tsx:224`
+  (`DataTableViewTabs`). Not run.
+- [x] Pagination — inspected: `list/lead-list.tsx:64-65,77-81,98-104`
+  (pageIndex/pageSize, step-back when deleting the last row of the
+  last page). Not run.
+- [x] Empty state — inspected: `list/lead-list.tsx:321-327`
+  (`empty.title` / `empty.description` locale keys). Not run.
+- [x] Forbidden user — inspected: `lib/lead-permissions.ts`
+  (snapshot → canCreate/canUpdate/canDelete/canQualify/canConvert),
+  `lib/lead-permissions.test.ts` passes; server 403s are covered by
+  the int tests (written, not run). Not run in the browser.
+- [x] Arabic/RTL — inspected: locale parity OK (122 keys, re-checked
+  2026-11-29); `details/lead-details-view.tsx:169,183` renders
+  email/phone as `<bdi dir="ltr" className="text-start">`; LP3 grep
+  found no hard-coded strings / directional utilities. No new locale
+  keys were added in LP4/LP5. Not run in the browser.
+
+LP5-02 acceptance map: the full LEAD-AC1–AC8 table lives in
+`apps/server/src/api/modules/lead/lead.todo.md` (server todo). Web
+rows: LEAD-AC7 notice branch NOT verified (see Pending); all other
+web behaviour is covered by the 24 lead-module unit tests + the full
+web suite (63 files, 275 tests pass, 2026-11-29 18:48).
+
+LP5-03: `docs/features/REGISTRY.md` crm/lead row added; CHANGELOG
+Unreleased entry finalised (report + disable/Sales-disabled bullets);
+no web code changed in LP4/LP5.
+
+LP3 quick win NOT done: `dir="ltr"` on the lead-form email/phone
+inputs. `InputField` (`@workspace/ui/blocks/form`) has no `dir` prop
+and the task forbids refactoring it; the details view already uses
+`<bdi dir="ltr">` for display. Adding a `dir` prop to the shared
+`InputField` is a UI-kit change for another owner.
 
 ## In Progress
 
@@ -181,8 +237,10 @@ Do NOT merge, do NOT push to dev/main, do NOT create the PR (coordinator does th
 
 ## Next Steps
 
-1. Commit LP3-03 (routes + routeTree + CHANGELOG + e2e + todo).
-2. Push `bot-005/crm-lead-p3` via the PAT git-data API (adapt
-   `/tmp/push-lead-p2.py`); verify remote SHAs/trees after push.
-3. Return branch/commits to the coordinator for the PR. Do NOT create
-   the PR, do NOT merge.
+1. Push `bot-005/crm-lead-p4-p5` via the PAT git-data API (adapt
+   `/tmp/push-lead-p3.py`); verify remote SHAs/trees after push.
+2. Return branch/commits to the coordinator for the PR (refs #236).
+   Do NOT create the PR, do NOT merge.
+3. E2E needs a plan that entitles `module.crm` + Playwright browsers
+   before the 4 `test.fixme` can be lifted (owner decision, LP3
+   blocker, unchanged).
