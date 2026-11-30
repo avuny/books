@@ -83,6 +83,44 @@ export const SYNC_MAX_MUTATIONS_PER_BATCH = 100
 export const SYNC_PULL_DEFAULT_LIMIT = 500
 export const SYNC_PULL_MAX_LIMIT = 500
 
+/** GET /sync/bootstrap paging (same ceiling as pull: a snapshot is a pull from the beginning). */
+export const SYNC_BOOTSTRAP_DEFAULT_LIMIT = 500
+export const SYNC_BOOTSTRAP_MAX_LIMIT = 500
+
+/**
+ * Conflict resolutions (POST /sync/conflicts/:mutationId/resolve).
+ * keepMine re-applies the phone's mutation at the server version;
+ * keepTheirs accepts the server row; merge applies `patch` over the
+ * phone's patch at the server version. Every resolution is itself an
+ * idempotent mutation (new key, baseVersion = server version).
+ */
+export const SYNC_CONFLICT_RESOLUTIONS = [
+  "keepMine",
+  "keepTheirs",
+  "merge",
+] as const
+export type SyncConflictResolution =
+  (typeof SYNC_CONFLICT_RESOLUTIONS)[number]
+
+/**
+ * Attachments (POST /sync/attachments/presign). Photos / PDFs /
+ * receipts only; the server verifies size / type / tenant on presign
+ * and the upload goes direct to S3-compatible storage. 10 MiB cap:
+ * larger than the 2 MiB avatar cap because receipts are PDFs, still
+ * small enough to keep the outbox cheap. No other content types.
+ */
+export const SYNC_ATTACHMENT_MAX_BYTES = 10 * 1024 * 1024
+export const SYNC_ATTACHMENT_ALLOWED_TYPES = [
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "application/pdf",
+] as const
+export type SyncAttachmentAllowedType =
+  (typeof SYNC_ATTACHMENT_ALLOWED_TYPES)[number]
+/** Presigned PUT URLs live 15 minutes: long enough to upload on a flaky connection, short enough to limit replay. */
+export const SYNC_ATTACHMENT_PRESIGN_TTL_SECONDS = 900
+
 export const SYNC_AUDIT_EVENTS = {
   MUTATION_APPLIED: "sync.mutation_applied",
   MUTATION_DUPLICATE: "sync.mutation_duplicate",
@@ -90,4 +128,9 @@ export const SYNC_AUDIT_EVENTS = {
   MUTATION_FAILED: "sync.mutation_failed",
   CAPTURE_EXPIRED: "sync.capture_expired",
   PULL: "sync.pull",
+  /** Phase 2: a capture became a posted domain document. */
+  CAPTURE_PROMOTED: "sync.capture_promoted",
+  CAPTURE_PROMOTION_FAILED: "sync.capture_promotion_failed",
+  CONFLICT_RESOLVED: "sync.conflict_resolved",
+  ATTACHMENT_PRESIGNED: "sync.attachment_presigned",
 } as const satisfies Record<string, ActivityLogAction>
