@@ -25,6 +25,11 @@
       "import": "./dist/activity-log/index.js",
       "default": "./dist/activity-log/index.js"
     },
+    "./assembly-cost-type": {
+      "types": "./dist/assembly-cost-type/index.d.ts",
+      "import": "./dist/assembly-cost-type/index.js",
+      "default": "./dist/assembly-cost-type/index.js"
+    },
     "./batch": {
       "types": "./dist/batch/index.d.ts",
       "import": "./dist/batch/index.js",
