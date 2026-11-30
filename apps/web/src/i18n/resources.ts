@@ -22,6 +22,10 @@ import {
   inventoryTransferTranslationsAr,
   inventoryTransferTranslationsEn,
 } from "@avuny/contracts/inventory-transfer"
+import {
+  assemblyCostTypeTranslationsAr,
+  assemblyCostTypeTranslationsEn,
+} from "@avuny/contracts/assembly-cost-type"
 import { itemTranslationsAr, itemTranslationsEn } from "@avuny/contracts/item"
 import {
   itemCategoryTranslationsAr,
@@ -122,6 +126,7 @@ export const resources = {
     "organization-user": organizationUserTranslationsEn,
     party: partyTranslationsEn,
     "data-exchange": dataExchangeTranslationsEn,
+    "assembly-cost-type": assemblyCostTypeTranslationsEn,
     "payment-term": paymentTermTranslationsEn,
     "purchase-order": purchaseOrderTranslationsEn,
     "purchase-receipt": purchaseReceiptTranslationsEn,
@@ -154,6 +159,7 @@ export const resources = {
     "organization-user": organizationUserTranslationsAr,
     party: partyTranslationsAr,
     "data-exchange": dataExchangeTranslationsAr,
+    "assembly-cost-type": assemblyCostTypeTranslationsAr,
     "payment-term": paymentTermTranslationsAr,
     "purchase-order": purchaseOrderTranslationsAr,
     "purchase-receipt": purchaseReceiptTranslationsAr,
