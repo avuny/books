@@ -74,6 +74,14 @@ export function useBillingData(orgId: string) {
   }
 }
 
+/** For the page banner: quiet (no retry, cached) so people without billing access just see nothing. */
+export function useBillingSubscription(orgId: string) {
+  const q = useGetBillingOverview(orgId, {
+    query: { retry: false, staleTime: 5 * 60_000 },
+  })
+  return (q.data?.data as BillingOverviewView | undefined)?.subscription
+}
+
 export function useBillingActions(orgId: string) {
   const qc = useQueryClient()
   const refresh = () =>

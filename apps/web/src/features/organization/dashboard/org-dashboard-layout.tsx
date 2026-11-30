@@ -17,6 +17,7 @@ import { HomeButton } from "@/components/buttons/home-button"
 import { LanguageSwitcherButton } from "@/components/buttons/language-button"
 import { UserButtonContainer } from "@/components/buttons/user-button"
 import { OrganizationSwitcher } from "../list/organization-switcher"
+import { BillingBanner } from "@/features/billing-module"
 import { OrgDashboardSidebar } from "./org-dashboard-sidebar"
 
 export type OrgDashboardLayoutProps = {
@@ -61,6 +62,7 @@ export function OrgDashboardLayout({
             </div>
           }
         />
+        <BillingBanner orgId={orgId} />
         <main className="flex-1 overflow-auto p-6 md:p-8">{children}</main>
       </SidebarInset>
     </SidebarProvider>
