@@ -127,6 +127,42 @@ export function formatCheckpoint(changeId: number): string {
   return String(changeId)
 }
 
+/**
+ * Exact decimal-string helpers (money and stock are never JS floats).
+ * Quantities / factors are decimal strings with up to 6 places.
+ * `mulDecimal` returns a string rounded DOWN to 6 places (quantities
+ * never gain precision); `cmpDecimal` compares by value.
+ */
+function parseDecimal(value: string): { scaled: bigint; scale: number } {
+  const [whole = "0", frac = ""] = value.split(".")
+  const padded = (frac + "000000").slice(0, 6)
+  const scaled = BigInt(`${whole === "" ? "0" : whole}${padded}`)
+  return { scaled, scale: 6 }
+}
+
+export function mulDecimal(a: string, b: string): string {
+  const x = parseDecimal(a)
+  const y = parseDecimal(b)
+  const product = x.scaled * y.scaled
+  const scaled = product / 1_000_000n
+  const whole = scaled / 1_000_000n
+  const frac = (scaled % 1_000_000n).toString().padStart(6, "0").replace(/0+$/, "")
+  return frac ? `${whole}.${frac}` : `${whole}`
+}
+
+export function cmpDecimal(a: string, b: string): number {
+  const x = parseDecimal(a).scaled
+  const y = parseDecimal(b).scaled
+  return x < y ? -1 : x > y ? 1 : 0
+}
+
+/** Minor-unit amounts are integer strings; compare by value (leading zeros ignored). */
+export function cmpMinor(a: string, b: string): number {
+  const x = BigInt(a)
+  const y = BigInt(b)
+  return x < y ? -1 : x > y ? 1 : 0
+}
+
 // ── exported rules object (Party pattern) ──────────────────────────────────
 
 export const syncRules = {
@@ -142,6 +178,9 @@ export const syncRules = {
   isPaymentExpired,
   parseCheckpoint,
   formatCheckpoint,
+  mulDecimal,
+  cmpDecimal,
+  cmpMinor,
 }
 
 export type SyncRules = typeof syncRules
