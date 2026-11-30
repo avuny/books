@@ -236,3 +236,13 @@ Owner decision (2026-11-30): use the stock adjustment workflow only if it truly 
 - Distinction: an adjustment posts with the adjustment reason, not as an opening balance (Opening Balance Equity). It is an ordinary stock adjustment.
 
 So stock adjustment import (shipped) can bring stock into existing non-batch items with a user-typed cost, but this requirement is NOT marked covered: batch creation and opening-balance semantics for existing items need a decision from the costing owner (Bot-003) or a service change. Raised on #117.
+
+## Phase 11 (#144), part 1: QuickBooks Online profile data and compatibility checks
+
+Owner decision (2026-11-30): build vendor-specific synthetic fixtures from official documentation and sample templates; never present invented CSV structures as official vendor formats.
+
+- `packages/contracts/src/data-exchange/profiles/`: profile types with provenance (sources and read dates, `fixtureOrigin: synthetic-from-documentation`), and the QuickBooks Online profile (chart of accounts, customers, vendors, products and services) with documented fields, limits and support levels (all PARTIAL).
+- Each field records `headerSeen`: `sample` only where an official example table shows the header text (chart of accounts: Account Number, Account Name, Type, Detail Type). Contact and product fields are `documentation`: named in help pages, header text not confirmed. The product sample file and contact sample are only downloadable inside a QuickBooks account, so they are not in the repo.
+- Account types: only the three the official example table confirms (Cash and cash equivalents, Income, Cost of Sales) are mapped. The global and US editions word types differently, so every other type needs the user's value map.
+- Checks (`checkQuickBooksContact`, `checkQuickBooksProduct`): name, company, email, phone, tax id, SKU, description, category depth, plus `COMPAT_FIELD_DROPPED` for currency, batch tracking and costing method. `splitForImport` splits at 1,000 rows. Rows are never changed by the checks.
+- Not done: wiring the profile into the import wizard (header suggestions) and the export layouts, Zoho and Odoo profiles, the IIF reader. These come in the next parts.
