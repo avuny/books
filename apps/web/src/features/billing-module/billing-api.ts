@@ -56,6 +56,7 @@ export interface BillingOverviewView {
     planName: string
     status: string
     currentPeriodEnd: string | null
+    trialEndsAt: string | null
     cancelAtPeriodEnd: boolean
   } | null
   invoices: BillingInvoiceView[]
