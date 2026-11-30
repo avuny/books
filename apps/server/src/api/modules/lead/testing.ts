@@ -1,6 +1,7 @@
 import type { PartyErrorCode, CreatePartyInput } from "@avuny/contracts/party"
 import { ok, type Result } from "@avuny/utils"
 import type { CrmLead, NewCrmLead, Tx } from "@avuny/db"
+import type { OpportunityLinkPort } from "../opportunity/opportunity.types.js"
 import type {
   LeadListFilters,
   LeadOptionRow,
@@ -197,6 +198,9 @@ export function createFakeLeadRepository(
       _leadId: string,
       _tx?: Tx
     ): Promise<number> {
+      // The real repository counts crm_opportunities (Deal split, issue
+      // #237). This fake has no opportunity rows; override it in a test
+      // that needs a non-zero count.
       return 0
     },
   }
@@ -274,5 +278,17 @@ export class FakePartyPort implements PartyPort {
   async assertActiveCustomer(orgId: string, partyId: string) {
     this.assertCalls.push({ orgId, partyId })
     return this.assertResult
+  }
+}
+
+export class FakeOpportunityLink implements OpportunityLinkPort {
+  calls: { orgId: string; leadId: string; partyId: string }[] = []
+  async linkConvertedParty(
+    orgId: string,
+    leadId: string,
+    partyId: string,
+    _tx?: Tx
+  ): Promise<void> {
+    this.calls.push({ orgId, leadId, partyId })
   }
 }
