@@ -474,7 +474,15 @@ export function createDataExchangeService(deps: DataExchangeServiceDeps) {
         }
         results.push(
           out.ok
-            ? { id: row.id, ok: true, action, resultEntity: job.entity, resultId: out.id, issues: [] }
+            ? {
+                id: row.id,
+                ok: true,
+                action,
+                resultEntity: job.entity,
+                resultId: out.id,
+                resultNumber: out.number,
+                issues: (out.warnings ?? []).map((w) => ({ field: null, code: w.code, severity: "warning", params: w.params })),
+              }
             : {
                 id: row.id,
                 ok: false,

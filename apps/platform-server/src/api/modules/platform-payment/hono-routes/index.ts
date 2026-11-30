@@ -2,6 +2,7 @@ import { createRoute } from "@hono/zod-openapi"
 import { createOpenAPIRouter, handleResult } from "@avuny/hono"
 import { globalErrorResponses } from "@avuny/utils"
 import {
+  PlatformBankDetailsSchema,
   PlatformConfirmPaymentSchema,
   PlatformPaymentErrorCode as Code,
   PlatformPaymentListQuerySchema,
@@ -16,6 +17,7 @@ import {
   platformPaymentErrorsHttpMap,
   platformManagementErrorsHttpMap,
 } from "../../platform-admin/platform-management.errors.js"
+import { BankTransferDetailsSchema } from "@avuny/contracts/entitlement"
 import {
   createRequirePlatformAuth,
   createRequirePlatformPermission,
@@ -30,6 +32,8 @@ import {
 import { db as defaultDb } from "../../../db.js"
 import {
   confirmPlatformPayment,
+  getBankDetails,
+  setBankDetails,
   listPlatformPayments,
   rejectPlatformPayment,
 } from "../platform-payment.service.js"
@@ -144,6 +148,54 @@ export const createPlatformPaymentRoutes = ({
         db,
         c.get("platformAdmin"),
         c.req.valid("param").paymentId,
+        c.req.valid("json"),
+        getRequestContext(c)
+      ),
+      ...opts,
+    })
+  )
+
+  const getBank = createRoute({
+    method: "get",
+    path: "/platform-bank-details",
+    operationId: "platformGetBankDetails",
+    tags: ["platform-payment"],
+    summary: "Bank details buyers see for transfers",
+    middleware: need("read:platform-payment-provider"),
+    responses: {
+      ...base,
+      200: jsonOk("Bank details", PlatformBankDetailsSchema),
+    },
+  })
+  router.use(honoPath(getBank.path), requireAuth)
+  router.openapi(getBank, async (c) =>
+    handleResult({ c, result: await getBankDetails(db), ...opts })
+  )
+
+  const putBank = createRoute({
+    method: "put",
+    path: "/platform-bank-details",
+    operationId: "platformSetBankDetails",
+    tags: ["platform-payment"],
+    summary: "Set the bank details buyers see",
+    middleware: need("update:platform-payment-provider"),
+    request: {
+      body: {
+        content: { "application/json": { schema: BankTransferDetailsSchema } },
+      },
+    },
+    responses: {
+      ...base,
+      200: jsonOk("Bank details", PlatformBankDetailsSchema),
+    },
+  })
+  router.use(honoPath(putBank.path), requireAuth)
+  router.openapi(putBank, async (c) =>
+    handleResult({
+      c,
+      result: await setBankDetails(
+        db,
+        c.get("platformAdmin"),
         c.req.valid("json"),
         getRequestContext(c)
       ),

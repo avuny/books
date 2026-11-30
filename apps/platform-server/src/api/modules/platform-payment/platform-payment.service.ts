@@ -1,4 +1,5 @@
 import { and, desc, eq } from "@avuny/db"
+import { platformSettings } from "@avuny/db"
 import {
   invoices,
   organizations,
@@ -9,6 +10,7 @@ import {
 import {
   PLATFORM_AUDIT_ACTIONS,
   PlatformPaymentErrorCode as Code,
+  type PlatformBankDetails,
   type PlatformConfirmPayment,
   type PlatformPayment,
   type PlatformPaymentList,
@@ -16,11 +18,17 @@ import {
   type PlatformRejectPayment,
 } from "@avuny/contracts/platform-admin"
 import {
+  activatePaidInvoice,
+  BANK_TRANSFER_SETTING_KEY,
+  loadBankTransferDetails,
   confirmPayment,
   InvoiceError,
   rejectPayment,
-  transitionSubscription,
 } from "@avuny/entitlements"
+import {
+  BankTransferDetailsSchema,
+  type BankTransferDetails,
+} from "@avuny/contracts/entitlement"
 import { fail, ok, type Result } from "@avuny/utils"
 import { writePlatformAudit } from "../platform-auth/platform-auth.audit.js"
 import type { RequestContext } from "../platform-auth/platform-auth.service.js"
@@ -96,29 +104,7 @@ export async function confirmPlatformPayment(
     await db.transaction(async (tx) => {
       const s = await confirmPayment(tx, id, { reviewedBy: admin.id })
       if (!s.changed) return
-      if (s.invoicePaid) {
-        const [inv] = await tx
-          .select()
-          .from(invoices)
-          .where(eq(invoices.id, s.invoiceId))
-        if (inv?.subscriptionId) {
-          const now = new Date()
-          const start = inv.periodStart ?? now
-          const end =
-            inv.periodEnd ?? new Date(start.getTime() + 30 * 86_400_000)
-          await transitionSubscription(
-            tx,
-            inv.subscriptionId,
-            {
-              type: "payment_succeeded",
-              at: now,
-              periodStart: start,
-              periodEnd: end,
-            },
-            { cause: "manual_transfer_confirmed" }
-          )
-        }
-      }
+      if (s.invoicePaid) await activatePaidInvoice(tx, s.invoiceId)
       await writePlatformAudit(tx, {
         adminId: admin.id,
         action: PLATFORM_AUDIT_ACTIONS.PAYMENT_CONFIRMED,
@@ -172,4 +158,43 @@ export async function rejectPlatformPayment(
   if (code) return failCode(code)
   const dto = await getOne(db, id)
   return dto ? ok({ data: dto }) : failCode(Code.PAYMENT_NOT_FOUND)
+}
+
+export async function getBankDetails(db: DB): Promise<R<PlatformBankDetails>> {
+  return ok({ data: { details: await loadBankTransferDetails(db) } })
+}
+
+/** Set the bank details buyers see. Stored as data in platform settings; audited. */
+export async function setBankDetails(
+  db: DB,
+  admin: PlatformAdmin,
+  input: BankTransferDetails,
+  ctx: RequestContext
+): Promise<R<PlatformBankDetails>> {
+  const parsed = BankTransferDetailsSchema.safeParse(input)
+  if (!parsed.success) return failCode(Code.BANK_DETAILS_INVALID)
+  const before = await loadBankTransferDetails(db)
+  await db.transaction(async (tx) => {
+    await tx
+      .insert(platformSettings)
+      .values({
+        key: BANK_TRANSFER_SETTING_KEY,
+        value: parsed.data,
+        updatedBy: admin.id,
+      })
+      .onConflictDoUpdate({
+        target: platformSettings.key,
+        set: { value: parsed.data, updatedBy: admin.id, updatedAt: new Date() },
+      })
+    await writePlatformAudit(tx, {
+      adminId: admin.id,
+      action: PLATFORM_AUDIT_ACTIONS.BANK_DETAILS_UPDATED,
+      resource: "platform-payment-provider",
+      resourceId: BANK_TRANSFER_SETTING_KEY,
+      before: { bankName: before?.bankName ?? null },
+      after: { bankName: parsed.data.bankName },
+      ipAddress: ctx.ipAddress,
+    })
+  })
+  return ok({ data: { details: parsed.data } })
 }

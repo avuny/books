@@ -56,6 +56,16 @@ export function createReferenceIndexes(db: DB) {
         records = rows.map((r) => ({ id: r.id, name: r.name }))
         break
       }
+      case "sales_order":
+      case "purchase_order":
+      case "journal_entry": {
+        // Documents are found by the source number only (their external id), never by name.
+        const ext = await db
+          .select({ externalId: externalIdentifiers.externalId, internalId: externalIdentifiers.internalId })
+          .from(externalIdentifiers)
+          .where(and(eq(externalIdentifiers.orgId, orgId), eq(externalIdentifiers.entity, entity)))
+        return buildReferenceIndex({ records: [], external: ext })
+      }
       default:
         return null
     }

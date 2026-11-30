@@ -18,6 +18,7 @@ import { platformPaymentRoutes } from "./modules/platform-payment/index.js"
 import { platformUserRoutes } from "./modules/platform-user/index.js"
 import { platformSeedChangeRoutes } from "./modules/platform-seed-change/index.js"
 import { platformPlanRoutes } from "./modules/platform-plan/index.js"
+import { paymentWebhookRoutes } from "./modules/payment-webhook/index.js"
 import { onError } from "./onError.js"
 
 const APP_NAME = "avuny-platform-api"
@@ -74,6 +75,7 @@ app.route("/", platformJobRoutes)
 app.route("/", platformNotificationRoutes)
 app.route("/", platformSubscriptionRoutes)
 app.route("/", platformPaymentRoutes)
+app.route("/", paymentWebhookRoutes)
 
 app.notFound((c) =>
   c.json(

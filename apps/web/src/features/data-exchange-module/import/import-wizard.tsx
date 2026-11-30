@@ -15,6 +15,7 @@ import {
   SUPPORTED_ENCODINGS,
   detectCsvSettings,
   parseCsvBytes,
+  parseJsonBytes,
   parseXlsxFile,
   readXlsxSheetNames,
   toPages,
@@ -42,16 +43,17 @@ async function sha256Hex(bytes: ArrayBuffer): Promise<string> {
 }
 
 const isXlsx = (f: File) => f.name.toLowerCase().endsWith(".xlsx")
+const isJson = (f: File) => f.name.toLowerCase().endsWith(".json")
 const isText = (f: File) => /\.(csv|tsv|txt)$/i.test(f.name)
 
 type FileState = { file: File; bytes: ArrayBuffer; sheets: string[] }
 
-export function ImportWizard({ orgId }: { orgId: string }) {
+export function ImportWizard({ orgId, initialEntity }: { orgId: string; initialEntity?: string }) {
   const { t } = useTranslation("data-exchange")
   const { entities, isLoading } = useImportEntities(orgId)
 
   const [step, setStep] = useState<Step>("upload")
-  const [entity, setEntity] = useState("")
+  const [entity, setEntity] = useState(initialEntity ?? "")
   const [source, setSource] = useState<FileState | null>(null)
   const [settings, setSettings] = useState<ParseSettings | null>(null)
   const [parsed, setParsed] = useState<ParsedFile | null>(null)
@@ -72,7 +74,9 @@ export function ImportWizard({ orgId }: { orgId: string }) {
       const p =
         next.format === "xlsx"
           ? await parseXlsxFile(s.file, next)
-          : parseCsvBytes(new Uint8Array(s.bytes), next)
+          : next.format === "json"
+            ? parseJsonBytes(new Uint8Array(s.bytes), next)
+            : parseCsvBytes(new Uint8Array(s.bytes), next)
       setParsed(p)
       setError(null)
     } catch (e) {
@@ -86,7 +90,7 @@ export function ImportWizard({ orgId }: { orgId: string }) {
     setError(null)
     setParsed(null)
     if (!file) return
-    if (!isXlsx(file) && !isText(file)) return setError(t("import.parseErrors.UNSUPPORTED_TYPE"))
+    if (!isXlsx(file) && !isText(file) && !isJson(file)) return setError(t("import.parseErrors.UNSUPPORTED_TYPE"))
     if (file.size > PARSE_LIMITS.fileBytes) return setError(t("import.parseErrors.FILE_TOO_LARGE"))
     try {
       const bytes = await file.arrayBuffer()
@@ -95,7 +99,9 @@ export function ImportWizard({ orgId }: { orgId: string }) {
       setSource(s)
       const initial: ParseSettings = isXlsx(file)
         ? { format: "xlsx", encoding: "utf-8", delimiter: ",", quote: '"', headerRow: 1, sheet: sheets[0] }
-        : detectCsvSettings(new Uint8Array(bytes))
+        : isJson(file)
+          ? { format: "json", encoding: "utf-8", delimiter: ",", quote: '"', headerRow: 1 }
+          : detectCsvSettings(new Uint8Array(bytes))
       await reparse(s, initial)
       setStep("format")
     } catch (e) {
@@ -159,7 +165,7 @@ export function ImportWizard({ orgId }: { orgId: string }) {
             <Input
               id="import-file"
               type="file"
-              accept=".csv,.tsv,.txt,.xlsx"
+              accept=".csv,.tsv,.txt,.xlsx,.json"
               disabled={!entity}
               onChange={(e) => void onFile(e.target.files?.[0])}
             />

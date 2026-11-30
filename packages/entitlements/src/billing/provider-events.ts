@@ -1,5 +1,13 @@
 import { and, eq } from "drizzle-orm"
-import { providerEvents, subscriptions, type DB, type Tx } from "@avuny/db"
+import {
+  payments,
+  providerEvents,
+  subscriptions,
+  type DB,
+  type Tx,
+} from "@avuny/db"
+import { activatePaidInvoice } from "./checkout.js"
+import { confirmPayment, failPayment } from "./invoices.js"
 import type { ProviderEvent } from "./provider-port.js"
 import { transitionSubscription } from "../subscription-lifecycle.js"
 import type { SubscriptionEvent } from "../subscription-machine.js"
@@ -15,6 +23,7 @@ export type IngestResult =
 const toMachineEvent = (e: ProviderEvent): SubscriptionEvent | null => {
   switch (e.type) {
     case "payment_succeeded":
+      if (!e.periodStart || !e.periodEnd) return null
       return {
         type: "payment_succeeded",
         at: e.occurredAt,
@@ -79,8 +88,32 @@ async function apply(
   provider: string,
   event: ProviderEvent
 ): Promise<LedgerOutcome> {
+  // One-off checkout: the event names the payment it settles (confirm or fail it, then activate).
+  if (
+    event.providerPaymentRef &&
+    (event.type === "payment_succeeded" || event.type === "payment_failed")
+  ) {
+    const [pay] = await tx
+      .select({ id: payments.id })
+      .from(payments)
+      .where(
+        and(
+          eq(payments.provider, provider),
+          eq(payments.providerRef, event.providerPaymentRef)
+        )
+      )
+    if (!pay) return "unmatched"
+    if (event.type === "payment_failed")
+      return (await failPayment(tx, pay.id)).changed ? "applied" : "ignored"
+    const s = await confirmPayment(tx, pay.id, { now: event.occurredAt })
+    if (!s.changed) return "ignored"
+    if (s.invoicePaid)
+      await activatePaidInvoice(tx, s.invoiceId, event.occurredAt)
+    return "applied"
+  }
   const machine = toMachineEvent(event)
   if (!machine) return "ignored"
+  if (!event.providerSubscriptionRef) return "unmatched"
   const [sub] = await tx
     .select({ id: subscriptions.id })
     .from(subscriptions)

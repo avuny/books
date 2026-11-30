@@ -91,11 +91,14 @@ export interface RowExecution {
   action: "CREATE" | "UPDATE"
   resultEntity: string
   resultId?: string
+  resultNumber?: string
   issues: { field: string | null; code: string; severity: string; params?: Record<string, unknown> }[]
   traceId?: string
 }
 
-export type WriteOutcome = { ok: true; id: string } | { ok: false; code: string; message: string }
+export type WriteOutcome =
+  | { ok: true; id: string; number?: string; warnings?: { code: string; params?: Record<string, unknown> }[] }
+  | { ok: false; code: string; message: string }
 
 /** Writes one validated row through the owning module service, as the user. */
 export type EntityWriter = (

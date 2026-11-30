@@ -9,6 +9,7 @@ import { createDashboardHandlers } from "./dashboard.handlers.js"
 import { createDashboardAccounting } from "./dashboard.accounting.js"
 import { createDashboardDocuments } from "./dashboard.documents.js"
 import { createDashboardAttention } from "./dashboard.attention.js"
+import { createDashboardActivity } from "./dashboard.activity.js"
 import { createDashboardStock } from "./dashboard.stock.js"
 import { createDashboardAging } from "./dashboard.aging.js"
 import { getSalesInvoiceService } from "../sales-invoice/deps.js"
@@ -32,6 +33,7 @@ export function getDashboardService(): DashboardService {
       attention: createDashboardAttention(db, { aging, stock }),
       stock,
       aging,
+      activity: createDashboardActivity(db),
     }),
   })
   return instance

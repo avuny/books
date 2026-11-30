@@ -6,9 +6,10 @@ on:
     branches: [main, dev]
   workflow_dispatch:
 
+# PRs cancel superseded runs. Pushes to dev and main are never cancelled, so every merge gets a finished result.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
