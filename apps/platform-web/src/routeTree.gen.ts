@@ -15,6 +15,7 @@ import { Route as AcceptInviteRouteImport } from './routes/accept-invite'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as AuthedAdminsIndexRouteImport } from './routes/_authed/admins/index'
 import { Route as AuthedAdminsAdminIdRouteImport } from './routes/_authed/admins/$adminId'
+import { Route as AuthedAuditIndexRouteImport } from './routes/_authed/audit/index'
 import { Route as AuthedGatewaysIndexRouteImport } from './routes/_authed/gateways/index'
 import { Route as AuthedJobsIndexRouteImport } from './routes/_authed/jobs/index'
 import { Route as AuthedOrganizationsIndexRouteImport } from './routes/_authed/organizations/index'
@@ -58,6 +59,11 @@ const AuthedAdminsIndexRoute = AuthedAdminsIndexRouteImport.update({
 const AuthedAdminsAdminIdRoute = AuthedAdminsAdminIdRouteImport.update({
   id: '/admins/$adminId',
   path: '/admins/$adminId',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedAuditIndexRoute = AuthedAuditIndexRouteImport.update({
+  id: '/audit/',
+  path: '/audit/',
   getParentRoute: () => AuthedRoute,
 } as any)
 const AuthedGatewaysIndexRoute = AuthedGatewaysIndexRouteImport.update({
@@ -149,6 +155,7 @@ export interface FileRoutesByFullPath {
   '/plans/pricing': typeof AuthedPlansPricingRoute
   '/users/$userId': typeof AuthedUsersUserIdRoute
   '/admins/': typeof AuthedAdminsIndexRoute
+  '/audit/': typeof AuthedAuditIndexRoute
   '/gateways/': typeof AuthedGatewaysIndexRoute
   '/jobs/': typeof AuthedJobsIndexRoute
   '/organizations/': typeof AuthedOrganizationsIndexRoute
@@ -171,6 +178,7 @@ export interface FileRoutesByTo {
   '/plans/pricing': typeof AuthedPlansPricingRoute
   '/users/$userId': typeof AuthedUsersUserIdRoute
   '/admins': typeof AuthedAdminsIndexRoute
+  '/audit': typeof AuthedAuditIndexRoute
   '/gateways': typeof AuthedGatewaysIndexRoute
   '/jobs': typeof AuthedJobsIndexRoute
   '/organizations': typeof AuthedOrganizationsIndexRoute
@@ -195,6 +203,7 @@ export interface FileRoutesById {
   '/_authed/plans/pricing': typeof AuthedPlansPricingRoute
   '/_authed/users/$userId': typeof AuthedUsersUserIdRoute
   '/_authed/admins/': typeof AuthedAdminsIndexRoute
+  '/_authed/audit/': typeof AuthedAuditIndexRoute
   '/_authed/gateways/': typeof AuthedGatewaysIndexRoute
   '/_authed/jobs/': typeof AuthedJobsIndexRoute
   '/_authed/organizations/': typeof AuthedOrganizationsIndexRoute
@@ -219,6 +228,7 @@ export interface FileRouteTypes {
     | '/plans/pricing'
     | '/users/$userId'
     | '/admins/'
+    | '/audit/'
     | '/gateways/'
     | '/jobs/'
     | '/organizations/'
@@ -241,6 +251,7 @@ export interface FileRouteTypes {
     | '/plans/pricing'
     | '/users/$userId'
     | '/admins'
+    | '/audit'
     | '/gateways'
     | '/jobs'
     | '/organizations'
@@ -264,6 +275,7 @@ export interface FileRouteTypes {
     | '/_authed/plans/pricing'
     | '/_authed/users/$userId'
     | '/_authed/admins/'
+    | '/_authed/audit/'
     | '/_authed/gateways/'
     | '/_authed/jobs/'
     | '/_authed/organizations/'
@@ -326,6 +338,13 @@ declare module '@tanstack/react-router' {
       path: '/admins/$adminId'
       fullPath: '/admins/$adminId'
       preLoaderRoute: typeof AuthedAdminsAdminIdRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/audit/': {
+      id: '/_authed/audit/'
+      path: '/audit'
+      fullPath: '/audit/'
+      preLoaderRoute: typeof AuthedAuditIndexRouteImport
       parentRoute: typeof AuthedRoute
     }
     '/_authed/gateways/': {
@@ -443,6 +462,7 @@ interface AuthedRouteChildren {
   AuthedPlansPricingRoute: typeof AuthedPlansPricingRoute
   AuthedUsersUserIdRoute: typeof AuthedUsersUserIdRoute
   AuthedAdminsIndexRoute: typeof AuthedAdminsIndexRoute
+  AuthedAuditIndexRoute: typeof AuthedAuditIndexRoute
   AuthedGatewaysIndexRoute: typeof AuthedGatewaysIndexRoute
   AuthedJobsIndexRoute: typeof AuthedJobsIndexRoute
   AuthedOrganizationsIndexRoute: typeof AuthedOrganizationsIndexRoute
@@ -463,6 +483,7 @@ const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedPlansPricingRoute: AuthedPlansPricingRoute,
   AuthedUsersUserIdRoute: AuthedUsersUserIdRoute,
   AuthedAdminsIndexRoute: AuthedAdminsIndexRoute,
+  AuthedAuditIndexRoute: AuthedAuditIndexRoute,
   AuthedGatewaysIndexRoute: AuthedGatewaysIndexRoute,
   AuthedJobsIndexRoute: AuthedJobsIndexRoute,
   AuthedOrganizationsIndexRoute: AuthedOrganizationsIndexRoute,
