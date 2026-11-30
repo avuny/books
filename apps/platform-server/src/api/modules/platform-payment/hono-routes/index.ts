@@ -12,6 +12,7 @@ import {
   PlatformProviderEventListQuerySchema,
   PlatformProviderEventListSchema,
   PlatformRejectPaymentSchema,
+  PlatformRefundPaymentSchema,
   PlatformAuthErrorCode as AuthCode,
   PlatformManagementErrorCode as MgmtCode,
 } from "@avuny/contracts/platform-admin"
@@ -39,6 +40,7 @@ import {
   listPlatformPayments,
   listProviderEvents,
   rejectPlatformPayment,
+  refundPlatformPayment,
 } from "../platform-payment.service.js"
 
 const errorMap = {
@@ -148,6 +150,38 @@ export const createPlatformPaymentRoutes = ({
     handleResult({
       c,
       result: await rejectPlatformPayment(
+        db,
+        c.get("platformAdmin"),
+        c.req.valid("param").paymentId,
+        c.req.valid("json"),
+        getRequestContext(c)
+      ),
+      ...opts,
+    })
+  )
+
+  const refund = createRoute({
+    method: "post",
+    path: "/platform-payments/{paymentId}/refund",
+    operationId: "platformRefundPayment",
+    tags: ["platform-payment"],
+    summary: "Record a refund (ledger only) with a reason and idempotency key",
+    middleware: need("refund:platform-payment"),
+    request: {
+      params: PlatformPaymentParamsSchema,
+      body: {
+        content: {
+          "application/json": { schema: PlatformRefundPaymentSchema },
+        },
+      },
+    },
+    responses: { ...base, 200: jsonOk("Payment", PlatformPaymentSchema) },
+  })
+  router.use(honoPath(refund.path), requireAuth)
+  router.openapi(refund, async (c) =>
+    handleResult({
+      c,
+      result: await refundPlatformPayment(
         db,
         c.get("platformAdmin"),
         c.req.valid("param").paymentId,

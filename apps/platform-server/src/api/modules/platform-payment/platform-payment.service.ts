@@ -19,6 +19,7 @@ import {
   type PlatformProviderEventList,
   type PlatformProviderEventListQuery,
   type PlatformRejectPayment,
+  type PlatformRefundPayment,
 } from "@avuny/contracts/platform-admin"
 import {
   activatePaidInvoice,
@@ -56,6 +57,7 @@ const rowsQuery = (db: DB) =>
       transferReference: payments.transferReference,
       proofFileKey: payments.proofFileKey,
       rejectReason: payments.rejectReason,
+      meta: payments.meta,
       reviewedAt: payments.reviewedAt,
       createdAt: payments.createdAt,
     })
@@ -64,8 +66,20 @@ const rowsQuery = (db: DB) =>
     .innerJoin(invoices, eq(invoices.id, payments.invoiceId))
 
 type Row = Awaited<ReturnType<typeof rowsQuery>>[number]
-const toDto = (r: Row): PlatformPayment => ({
+type RefundMeta = {
+  reason: string
+  key: string
+  at: string
+  by: string
+}
+const refundOf = (meta: Record<string, unknown> | null): RefundMeta | null => {
+  const r = meta?.refund as RefundMeta | undefined
+  return r && typeof r.reason === "string" ? r : null
+}
+const toDto = ({ meta, ...r }: Row): PlatformPayment => ({
   ...r,
+  refundReason: refundOf(meta)?.reason ?? null,
+  refundedAt: refundOf(meta)?.at ?? null,
   status: r.status as PlatformPayment["status"],
   reviewedAt: iso(r.reviewedAt),
   createdAt: r.createdAt.toISOString(),
@@ -158,6 +172,69 @@ export async function rejectPlatformPayment(
     code = invoiceCode(e)
     if (!code) throw e
   }
+  if (code) return failCode(code)
+  const dto = await getOne(db, id)
+  return dto ? ok({ data: dto }) : failCode(Code.PAYMENT_NOT_FOUND)
+}
+
+/**
+ * Record a refund, ledger only (A5-01). Locks the row, so two clicks cannot both win. The same key
+ * on an already refunded payment returns it unchanged; another key is refused.
+ */
+export async function refundPlatformPayment(
+  db: DB,
+  admin: PlatformAdmin,
+  id: string,
+  input: PlatformRefundPayment,
+  ctx: RequestContext
+): Promise<R<PlatformPayment>> {
+  let code: string | null = null
+  await db.transaction(async (tx) => {
+    const [row] = await tx
+      .select({ status: payments.status, meta: payments.meta })
+      .from(payments)
+      .where(eq(payments.id, id))
+      .for("update")
+    if (!row) {
+      code = Code.PAYMENT_NOT_FOUND
+      return
+    }
+    if (row.status === "refunded") {
+      if (refundOf(row.meta)?.key !== input.idempotencyKey)
+        code = Code.REFUND_KEY_REUSED
+      return
+    }
+    if (row.status !== "succeeded") {
+      code = Code.PAYMENT_NOT_REFUNDABLE
+      return
+    }
+    const at = new Date()
+    await tx
+      .update(payments)
+      .set({
+        status: "refunded",
+        meta: {
+          ...row.meta,
+          refund: {
+            reason: input.reason,
+            key: input.idempotencyKey,
+            at: at.toISOString(),
+            by: admin.id,
+          },
+        },
+        updatedAt: at,
+      })
+      .where(eq(payments.id, id))
+    await writePlatformAudit(tx, {
+      adminId: admin.id,
+      action: PLATFORM_AUDIT_ACTIONS.PAYMENT_REFUNDED,
+      resource: "platform-payment",
+      resourceId: id,
+      before: { status: "succeeded" },
+      after: { reason: input.reason, ledgerOnly: true },
+      ipAddress: ctx.ipAddress,
+    })
+  })
   if (code) return failCode(code)
   const dto = await getOne(db, id)
   return dto ? ok({ data: dto }) : failCode(Code.PAYMENT_NOT_FOUND)

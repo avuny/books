@@ -8,6 +8,8 @@ export const PlatformPaymentErrorCode = {
   PAYMENT_NOT_PENDING: "PAYMENT_NOT_PENDING",
   INVOICE_NOT_OPEN: "INVOICE_NOT_OPEN",
   PAYMENT_CURRENCY_MISMATCH: "PAYMENT_CURRENCY_MISMATCH",
+  PAYMENT_NOT_REFUNDABLE: "PAYMENT_NOT_REFUNDABLE",
+  REFUND_KEY_REUSED: "REFUND_KEY_REUSED",
   BANK_DETAILS_INVALID: "BANK_DETAILS_INVALID",
 } as const
 export type PlatformPaymentErrorCode =
@@ -35,6 +37,8 @@ export const PlatformPaymentSchema = z.object({
   transferReference: z.string().nullable(),
   proofFileKey: z.string().nullable(),
   rejectReason: z.string().nullable(),
+  refundReason: z.string().nullable(),
+  refundedAt: z.string().nullable(),
   reviewedAt: z.string().nullable(),
   createdAt: z.string(),
 })
@@ -106,3 +110,14 @@ export const PlatformProviderEventListSchema = z.object({
 export type PlatformProviderEventList = z.infer<
   typeof PlatformProviderEventListSchema
 >
+
+/**
+ * Record a refund (A5-01, PA-R12). Ledger only: the payment moves to `refunded` with the reason and
+ * the admin who did it. No gateway call is made and the subscription is not changed; the money is
+ * returned outside the app (bank or gateway dashboard). The client key makes a retry safe.
+ */
+export const PlatformRefundPaymentSchema = z.object({
+  reason: z.string().trim().min(3).max(500),
+  idempotencyKey: z.string().trim().min(8).max(100),
+})
+export type PlatformRefundPayment = z.infer<typeof PlatformRefundPaymentSchema>

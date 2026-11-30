@@ -22,6 +22,7 @@ import {
   usePlatformListPayments,
   usePlatformListProviderEvents,
   usePlatformRejectPayment,
+  usePlatformRefundPayment,
 } from "@/api"
 import { useCurrentAdmin } from "@/features/platform-auth-module"
 
@@ -45,6 +46,7 @@ interface Pay {
   transferReference: string | null
   proofFileKey: string | null
   rejectReason: string | null
+  refundReason: string | null
   createdAt: string
 }
 
@@ -137,10 +139,15 @@ function PayRow({
   const { hasPermission } = useCurrentAdmin()
   const confirm = usePlatformConfirmPayment()
   const reject = usePlatformRejectPayment()
+  const refund = usePlatformRefundPayment()
+  // One key per attempt: a retry after a timeout cannot refund twice. A new key only after success.
+  const [refundKey, setRefundKey] = useState(() => crypto.randomUUID())
   const [text, setText] = useState("")
+  const canRefund =
+    p.status === "succeeded" && hasPermission("refund:platform-payment")
   const canReview =
     p.status === "pending" && hasPermission("confirm_manual:platform-payment")
-  const busy = confirm.isPending || reject.isPending
+  const busy = confirm.isPending || reject.isPending || refund.isPending
 
   const run = async (fn: () => Promise<unknown>, done: string) => {
     try {
@@ -172,7 +179,39 @@ function PayRow({
         {t("payments.reference")}: {p.transferReference ?? "-"} |{" "}
         {t("payments.proof")}: {p.proofFileKey ?? "-"}
         {p.rejectReason ? ` | ${p.rejectReason}` : ""}
+        {p.refundReason ? ` | ${p.refundReason}` : ""}
       </p>
+      {canRefund && (
+        <div className="max-w-md space-y-2">
+          <Input
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder={t("payments.refundReason")}
+          />
+          <p className="text-xs text-muted-foreground">
+            {t("payments.refundNote")}
+          </p>
+          <Button
+            size="sm"
+            variant="destructive"
+            disabled={busy || text.trim().length < 3}
+            onClick={() =>
+              run(
+                () =>
+                  refund
+                    .mutateAsync({
+                      paymentId: p.id,
+                      data: { reason: text.trim(), idempotencyKey: refundKey },
+                    })
+                    .then(() => setRefundKey(crypto.randomUUID())),
+                t("payments.refunded")
+              )
+            }
+          >
+            {t("payments.refund")}
+          </Button>
+        </div>
+      )}
       {canReview && (
         <div className="max-w-md space-y-2">
           <Input
