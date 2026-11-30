@@ -6,9 +6,16 @@ import {
   SYNC_AUDIT_EVENTS,
   SyncErrorCode as Code,
   syncTranslationsEn,
+  type BootstrapResponse,
   type MutationResult,
   type PostMutationsRequest,
+  type PresignAttachmentRequest,
+  type PresignAttachmentResponse,
+  type PromoteCaptureResponse,
+  type ResolveConflictRequest,
+  type ResolveConflictResponse,
   type SyncChange,
+  type SyncConflict,
   type SyncMutation,
 } from "@avuny/contracts/sync"
 import {
@@ -18,6 +25,8 @@ import {
 import { fail, ok, type Result } from "@avuny/utils"
 import { toSyncChangeDto, toSyncStatusDto } from "./sync.mapper.js"
 import { SYNC_PERMISSIONS as P } from "./sync.permissions.js"
+import { createAttachmentService } from "./sync.attachments.js"
+import { createPromotionService } from "./sync.promotion.js"
 import { syncRules } from "./sync.rules.js"
 import type { SyncServiceDeps } from "./sync.types.js"
 
@@ -50,6 +59,16 @@ const failedResult = (
 
 export function createSyncService(deps: SyncServiceDeps) {
   const repo = deps.repository
+  const promotion = createPromotionService({
+    repository: repo,
+    activityLog: deps.activityLog,
+    salesOrders: deps.salesOrders,
+    deliveries: deps.deliveries,
+    invoices: deps.invoices,
+    payments: deps.payments,
+    stock: deps.stock,
+  })
+  const attachments = createAttachmentService()
 
   const can = (actorId: string, action: (typeof P)[keyof typeof P], orgId: string) =>
     deps.permissions.check({ userId: actorId }, action, { resourceId: orgId, orgId })
@@ -159,12 +178,27 @@ export function createSyncService(deps: SyncServiceDeps) {
           parsed.error.issues.map((i) => i.message).join("; ")
         )
       }
-      const created = await deps.salesOrders.create(actorId, orgId, parsed.data)
-      if (!created.success) {
-        return failedResult(mutation, created.error, created.msg ?? created.error)
-      }
-      const dto = created.data
+      // Phase 2: the domain create runs INSIDE the same transaction
+      // as the change_log write + idempotency finalisation (the tx
+      // is threaded through the sales-order service's create, which
+      // accepts an optional `opts: { tx }` — its helpers and
+      // insertAggregate already accepted tx). A crash can no longer
+      // leave a committed order whose mutation key was never
+      // finalised, so a retry cannot create a SECOND order.
+      let dto: { id: string; number: string; status: string } | null = null
+      let createError: { error: string; msg?: string } | null = null
       await repo.transaction(async (tx) => {
+        const created = await deps.salesOrders.create(
+          actorId,
+          orgId,
+          parsed.data,
+          { tx }
+        )
+        if (!created.success) {
+          createError = { error: created.error, msg: created.msg }
+          return
+        }
+        dto = created.data
         await repo.insertChange(
           {
             orgId,
@@ -193,6 +227,21 @@ export function createSyncService(deps: SyncServiceDeps) {
           tx
         )
       })
+      if (createError) {
+        return failedResult(
+          mutation,
+          (createError as { error: string }).error,
+          (createError as { msg?: string }).msg ??
+            (createError as { error: string }).error
+        )
+      }
+      if (!dto) {
+        return failedResult(
+          mutation,
+          Code.SYNC_VALIDATION_FAILED,
+          "Sales order create returned no row"
+        )
+      }
       await audit(orgId, actorId, SYNC_AUDIT_EVENTS.MUTATION_APPLIED, dto.id, {
         entity: "sales_order",
         mutationId: mutation.id,
@@ -608,23 +657,88 @@ export function createSyncService(deps: SyncServiceDeps) {
     serverEntity,
   })
 
-  return {
+  /**
+   * Load a conflict view for a mutation id. Null when the mutation
+   * never version-conflicted: the stored result is the only record
+   * of the conflict (its `_clientPatch` / `_entity` / `_entityId` /
+   * `_baseVersion` / `_op` are written when a version-conflict
+   * failure is stored in postMutations).
+   */
+  const loadConflict = async (
+    orgId: string,
+    mutationId: string
+  ): Promise<SyncConflict | null> => {
+    const stored = await repo.findApplied(orgId, mutationId)
+    if (!stored) return null
+    const result = stored.result as unknown as MutationResult & {
+      _clientPatch?: Record<string, unknown>
+      _entity?: SyncConflict["entity"]
+      _entityId?: string
+      _baseVersion?: number | null
+      _resolution?: ResolveConflictResponse
+    }
+    if (
+      result.reasonCode !== Code.SYNC_VERSION_CONFLICT &&
+      !result._resolution
+    ) {
+      return null
+    }
+    if (!result._entity || !result._entityId) return null
+    const serverVersion =
+      result.serverVersion ??
+      (await repo.latestVersion(orgId, result._entity, result._entityId)) ??
+      0
+    const serverId =
+      (await repo.resolveServerId(orgId, result._entity, result._entityId)) ??
+      result._entityId
+    const change = await repo.findChangeByServerEntity(
+      orgId,
+      result._entity,
+      serverId
+    )
+    const serverData = (change?.payload ?? {}) as Record<string, unknown>
+    const clientPatch = result._clientPatch
+    const changedFields = clientPatch
+      ? Object.keys(clientPatch).filter(
+          (key) =>
+            JSON.stringify(clientPatch[key]) !== JSON.stringify(serverData[key])
+        )
+      : []
+    return {
+      mutationId,
+      entity: result._entity,
+      entityId: result._entityId,
+      baseVersion: result._baseVersion ?? null,
+      serverVersion,
+      serverData,
+      ...(clientPatch ? { clientPatch } : {}),
+      changedFields,
+      reasonCode: result.reasonCode ?? Code.SYNC_VERSION_CONFLICT,
+      reason: result.reason ?? message(Code.SYNC_VERSION_CONFLICT),
+      status: result._resolution ? "resolved" : "open",
+    }
+  }
+
+  // The service object is a const (not a direct return) so methods
+  // can call each other: resolveConflict re-applies a mutation
+  // through postMutations, so the resolution IS an idempotent
+  // mutation with its own claim.
+  const service = {
     /**
      * POST /sync/mutations. One result per entry; the batch returns
      * 200 unless the caller may not push at all (403) or the batch
      * envelope itself is invalid (422, route-level).
      *
-     * ATOMICITY (read before relying on it): the idempotency claim and
-     * the capture apply commit in one transaction, so a replayed
-     * capture can never double-post. For sales_order delegation the
-     * domain service has no tx parameter, so the domain row commits
-     * separately from the claim + change_log write that follows it:
-     * a crash in that window leaves a committed order whose mutation
-     * key was never finalised, and a retry creates a SECOND order
-     * (new SO- number). Phase 2 must thread the transaction through
-     * the domain services (or add a server-side dedupe key on sales
-     * orders) before this path is used for money. The Neon
-     * transaction note in the repository applies throughout.
+     * ATOMICITY (Phase 2 — fixed for create): the idempotency claim,
+     * the sales-order create, the change_log write and the final
+     * result commit in ONE transaction (the tx is threaded through
+     * the sales-order service's create). A crash can no longer leave
+     * a committed order whose key was never finalised. Update/delete
+     * are NOT threaded (the domain service wraps them in its own
+     * transaction): a retry re-applies the same update by server id,
+     * or reports NOT_FOUND for an already-deleted row — both are
+     * visible failures, never a second row. The Neon transaction
+     * note in the repository applies throughout.
      */
     async postMutations(
       actorId: string,
@@ -711,7 +825,11 @@ export function createSyncService(deps: SyncServiceDeps) {
         const result = await applyMutation(actorId, orgId, mutation)
         // Captures and sales-order applies already stored their final
         // result inside their own transaction; a failed validation
-        // short-circuits before that, so store it here.
+        // short-circuits before that, so store it here. A version
+        // conflict also stores the phone's patch (under `_clientPatch`,
+        // not part of the wire MutationResult) so GET /sync/conflicts
+        // can show the field-level diff later — the server keeps no
+        // other copy of the outbox entry.
         if (
           result.status === "failed" &&
           result.reasonCode !== Code.SYNC_IDEMPOTENCY_IN_FLIGHT
@@ -721,11 +839,22 @@ export function createSyncService(deps: SyncServiceDeps) {
           if (
             storedResult?.reasonCode === Code.SYNC_IDEMPOTENCY_IN_FLIGHT
           ) {
+            const toStore =
+              result.reasonCode === Code.SYNC_VERSION_CONFLICT
+                ? {
+                    ...result,
+                    _clientPatch: mutation.patch,
+                    _entity: mutation.entity,
+                    _entityId: mutation.entityId,
+                    _baseVersion: mutation.baseVersion ?? null,
+                    _op: mutation.op,
+                  }
+                : result
             await repo.transaction(async (tx) => {
               await repo.updateAppliedResult(
                 orgId,
                 mutation.id,
-                result as unknown as Record<string, unknown>,
+                toStore as unknown as Record<string, unknown>,
                 tx
               )
             })
@@ -840,7 +969,259 @@ export function createSyncService(deps: SyncServiceDeps) {
         msg: "Sync status retrieved",
       })
     },
+
+    /**
+     * POST /sync/captures/:captureId/promote. Explicit, per-capture
+     * promotion (see sync.promotion.ts for the invoice / payment /
+     * stock paths). A promotion failure is DATA, not an HTTP error:
+     * the payload carries status FAILED + the domain reasonCode and
+     * the capture stays FAILED (retryable) — only a missing capture
+     * (404) or a forbidden caller (403) fails the call itself.
+     */
+    async promoteCapture(
+      actorId: string,
+      orgId: string,
+      captureId: string
+    ): Promise<Result<PromoteCaptureResponse, SyncCode>> {
+      if (!(await can(actorId, P.PUSH, orgId))) return forbidden()
+      const result = await promotion.promoteCapture(actorId, orgId, captureId)
+      if (!result.success) return result as Result<PromoteCaptureResponse, SyncCode>
+      return ok({ data: result.data, msg: "Capture promotion processed" })
+    },
+
+    /**
+     * GET /sync/bootstrap. Full snapshot for a new device, an
+     * expired checkpoint (410 from pull), or a new scope. It is a
+     * pull from the beginning — the same change_log rows, paged the
+     * same way — plus per-entity counts and the pending-capture
+     * count. It NEVER 410s: there is no checkpoint to expire. The
+     * phone replaces its local store, then advances its checkpoint
+     * only after durably applying the page (same rule as pull).
+     * History older than the 90-day tombstone retention is not in
+     * the feed; a device that needs older data is out of scope.
+     */
+    async bootstrap(
+      actorId: string,
+      orgId: string,
+      userId: string,
+      deviceId: string | null,
+      cursor: string | null | undefined,
+      limit: number
+    ): Promise<Result<BootstrapResponse, SyncCode>> {
+      if (!(await can(actorId, P.PULL, orgId))) return forbidden()
+      const parsed = syncRules.parseCheckpoint(cursor)
+      if (!parsed.ok) return failWith(Code.SYNC_CHECKPOINT_INVALID)
+      const rows = await repo.listChanges(orgId, parsed.changeId, limit)
+      const hasMore = rows.length > limit
+      const page = hasMore ? rows.slice(0, limit) : rows
+      const lastChangeId =
+        page.length > 0
+          ? page[page.length - 1]!.changeId
+          : (parsed.changeId ?? 0)
+      const nextCheckpoint = syncRules.formatCheckpoint(lastChangeId)
+      const [counts, pendingCount] = await Promise.all([
+        repo.countChangesByEntity(orgId),
+        repo.countPendingCaptures(orgId),
+      ])
+      if (deviceId) {
+        await repo.upsertSyncState(orgId, userId, deviceId, {
+          lastCheckpoint: cursor ?? null,
+          schemaVersion: SYNC_SCHEMA_VERSION,
+        })
+      }
+      return ok({
+        data: {
+          changes: page.map(toSyncChangeDto),
+          checkpoint: nextCheckpoint,
+          hasMore,
+          counts,
+          pendingCount,
+          schemaVersion: SYNC_SCHEMA_VERSION,
+          serverTime: new Date().toISOString(),
+        },
+        msg: "Full sync snapshot retrieved",
+      })
+    },
+
+    /**
+     * GET /sync/conflicts/:mutationId. The stored failed result of a
+     * version-conflicted mutation, with the server row, the phone's
+     * patch (stored with the failure — the server keeps no other
+     * copy of the outbox entry), the shallow field-level diff, and
+     * the rule that fired. A resolved conflict is still readable
+     * (status "resolved"); a mutation that never conflicted is 404.
+     */
+    async getConflict(
+      actorId: string,
+      orgId: string,
+      mutationId: string
+    ): Promise<Result<SyncConflict, SyncCode>> {
+      if (!(await can(actorId, P.READ, orgId))) return forbidden()
+      const found = await loadConflict(orgId, mutationId)
+      if (!found) return failWith(Code.SYNC_CONFLICT_NOT_FOUND)
+      return ok({ data: found, msg: "Sync conflict retrieved" })
+    },
+
+    /**
+     * POST /sync/conflicts/:mutationId/resolve. The resolution is
+     * itself an idempotent mutation: keepMine / merge re-apply
+     * through postMutations with a new key (`resolutionId`) and
+     * baseVersion = server version; keepTheirs accepts the server
+     * row (no write). A replay with the same resolutionId returns
+     * the stored outcome as `duplicate`.
+     */
+    async resolveConflict(
+      actorId: string,
+      orgId: string,
+      mutationId: string,
+      input: ResolveConflictRequest
+    ): Promise<Result<ResolveConflictResponse, SyncCode>> {
+      if (!(await can(actorId, P.PUSH, orgId))) return forbidden()
+      const conflict = await loadConflict(orgId, mutationId)
+      if (!conflict) return failWith(Code.SYNC_CONFLICT_NOT_FOUND)
+      const stored = await repo.findApplied(orgId, mutationId)
+      const storedResult = stored?.result as unknown as
+        | (MutationResult & {
+            _resolution?: ResolveConflictResponse
+          })
+        | undefined
+      const prior = storedResult?._resolution
+      if (prior) {
+        if (prior.resolutionId === input.resolutionId) {
+          return ok({
+            data: { ...prior, status: "duplicate" },
+            msg: "Conflict resolution already applied",
+          })
+        }
+        return failWith(Code.SYNC_CONFLICT_ALREADY_RESOLVED)
+      }
+      if (conflict.status === "resolved") {
+        return failWith(Code.SYNC_CONFLICT_ALREADY_RESOLVED)
+      }
+      if (input.resolution === "merge" && !input.patch) {
+        return failWith(Code.SYNC_VALIDATION_FAILED)
+      }
+
+      let outcome: ResolveConflictResponse
+      if (input.resolution === "keepTheirs") {
+        // No write: claim the resolution id so a replay returns the stored outcome.
+        const hash = syncRules.payloadHash({
+          mutationId,
+          resolutionId: input.resolutionId,
+          resolution: input.resolution,
+        })
+        const claimed = await repo.transaction(async (tx) => {
+          const row = await repo.claimApplied(
+            {
+              idempotencyKey: input.resolutionId,
+              orgId,
+              payloadHash: hash,
+              result: { resolution: "keepTheirs" } as unknown as Record<string, unknown>,
+            },
+            tx
+          )
+          return row
+        })
+        if (!claimed) {
+          const existing = await repo.findApplied(orgId, input.resolutionId)
+          const existingResult = existing?.result as unknown as
+            | ResolveConflictResponse
+            | undefined
+          if (existingResult?.mutationId === mutationId) {
+            return ok({
+              data: { ...existingResult, status: "duplicate" },
+              msg: "Conflict resolution already applied",
+            })
+          }
+          return failWith(Code.SYNC_IDEMPOTENCY_IN_FLIGHT)
+        }
+        outcome = {
+          mutationId,
+          resolutionId: input.resolutionId,
+          resolution: "keepTheirs",
+          status: "resolved",
+        }
+        await repo.updateAppliedResult(
+          orgId,
+          input.resolutionId,
+          outcome as unknown as Record<string, unknown>
+        )
+      } else {
+        const clientPatch = (conflict.clientPatch ?? {}) as Record<string, unknown>
+        const patch =
+          input.resolution === "merge"
+            ? { ...clientPatch, ...(input.patch ?? {}) }
+            : clientPatch
+        const originalOp =
+          (storedResult as unknown as { _op?: string } | undefined)?._op ?? "update"
+        const replay: SyncMutation = {
+          id: input.resolutionId,
+          entity: conflict.entity,
+          entityId: conflict.entityId,
+          op: originalOp === "create" ? "update" : (originalOp as SyncMutation["op"]),
+          patch,
+          baseVersion: conflict.serverVersion,
+          schemaVersion: SYNC_SCHEMA_VERSION,
+          clientTimestamp: new Date().toISOString(),
+        }
+        const applied = await service.postMutations(actorId, orgId, {
+          mutations: [replay],
+        })
+        if (!applied.success) return applied as unknown as Result<ResolveConflictResponse, SyncCode>
+        const result = applied.data.results[0]
+        if (!result) return failWith(Code.SYNC_VALIDATION_FAILED)
+        outcome = {
+          mutationId,
+          resolutionId: input.resolutionId,
+          resolution: input.resolution,
+          status: "resolved",
+          result,
+        }
+      }
+
+      // Mark the original mutation resolved (a later GET shows
+      // status "resolved" instead of re-offering the conflict).
+      await repo.transaction(async (tx) => {
+        await repo.updateAppliedResult(
+          orgId,
+          mutationId,
+          {
+            ...(storedResult as unknown as Record<string, unknown>),
+            _resolution: outcome,
+          },
+          tx
+        )
+      })
+      await audit(orgId, actorId, SYNC_AUDIT_EVENTS.CONFLICT_RESOLVED, mutationId, {
+        resolution: input.resolution,
+        resolutionId: input.resolutionId,
+      })
+      return ok({ data: outcome, msg: "Sync conflict resolved" })
+    },
+
+    /**
+     * POST /sync/attachments/presign. Returns a short-lived
+     * presigned PUT URL to S3-compatible storage. The file never
+     * passes through the API; the server verified size / type /
+     * tenant on presign and chose the tenant-scoped key.
+     */
+    async presignAttachment(
+      actorId: string,
+      orgId: string,
+      input: PresignAttachmentRequest
+    ): Promise<Result<PresignAttachmentResponse, SyncCode>> {
+      if (!(await can(actorId, P.PUSH, orgId))) return forbidden()
+      const result = await attachments.presign(orgId, input)
+      if (!result.success) return result
+      await audit(orgId, actorId, SYNC_AUDIT_EVENTS.ATTACHMENT_PRESIGNED, result.data.key, {
+        contentType: input.contentType,
+        sizeBytes: input.sizeBytes,
+      })
+      return result
+    },
   }
+
+  return service
 }
 
 export type SyncService = ReturnType<typeof createSyncService>
