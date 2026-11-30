@@ -64,4 +64,40 @@ export const syncErrorsHttpMap = {
     statusCode: 403,
     responseMessage: "Sync is disabled for this organization",
   },
+  SYNC_PROMOTION_FAILED: {
+    statusCode: 422,
+    responseMessage: "Capture promotion failed and nothing was posted",
+  },
+  SYNC_PROMOTION_PRICE_MISMATCH: {
+    statusCode: 409,
+    responseMessage: "The captured price no longer matches the server price",
+  },
+  SYNC_PROMOTION_ALREADY_PROMOTED: {
+    statusCode: 409,
+    responseMessage: "This capture was already promoted",
+  },
+  SYNC_PROMOTION_UNSUPPORTED: {
+    statusCode: 422,
+    responseMessage: "This capture cannot be promoted yet",
+  },
+  SYNC_CONFLICT_NOT_FOUND: {
+    statusCode: 404,
+    responseMessage: "No sync conflict was found for this entry",
+  },
+  SYNC_CONFLICT_ALREADY_RESOLVED: {
+    statusCode: 409,
+    responseMessage: "This conflict was already resolved",
+  },
+  SYNC_ATTACHMENT_NOT_CONFIGURED: {
+    statusCode: 503,
+    responseMessage: "Attachment uploads are not configured for this server",
+  },
+  SYNC_ATTACHMENT_TOO_LARGE: {
+    statusCode: 422,
+    responseMessage: "The attachment is too large",
+  },
+  SYNC_ATTACHMENT_TYPE_NOT_ALLOWED: {
+    statusCode: 422,
+    responseMessage: "This file type cannot be attached",
+  },
 } as const satisfies Record<SyncErrorCode, ErrorMeta>
