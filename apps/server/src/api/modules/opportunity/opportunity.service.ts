@@ -3,6 +3,7 @@ import {
   OPPORTUNITY_AUDIT_EVENTS,
   OpportunityErrorCode,
   OpportunityOptionCursorSchema,
+  PIPELINE_REPORT_AGING_BUCKETS,
   type CreateOpportunityInput,
   type DeleteOpportunityResponse,
   type LoseOpportunityInput,
@@ -11,6 +12,9 @@ import {
   type OpportunityOffsetListQuery,
   type OpportunityOffsetListResponse,
   type OpportunityStage,
+  type PipelineReportAgingBucket,
+  type PipelineReportQuery,
+  type PipelineReportResponse,
   type PipelineResponse,
   type UpdateOpportunityInput,
 } from "@avuny/contracts/opportunity"
@@ -32,10 +36,13 @@ import {
   canLose,
   canReopen,
   canWin,
+  agingBucket,
+  daysBetween,
   hasLostReason,
   mapPartyNotActiveReason,
   parseAmountMinor,
   patchHasForbiddenField,
+  winRateValue,
 } from "./opportunity.rules.js"
 import type { OpportunityServiceDeps } from "./opportunity.types.js"
 
@@ -121,10 +128,7 @@ export function createOpportunityService(deps: OpportunityServiceDeps) {
     const amountMinor = parseAmountMinor(input.amountMinor)
     if (amountMinor === null) {
       return toFailure(
-        stop(
-          OpportunityErrorCode.CRM_AMOUNT_INVALID,
-          "The amount is invalid"
-        )
+        stop(OpportunityErrorCode.CRM_AMOUNT_INVALID, "The amount is invalid")
       )
     }
 
@@ -264,10 +268,7 @@ export function createOpportunityService(deps: OpportunityServiceDeps) {
       const parsed = parseAmountMinor(input.amountMinor)
       if (parsed === null) {
         return toFailure(
-          stop(
-            OpportunityErrorCode.CRM_AMOUNT_INVALID,
-            "The amount is invalid"
-          )
+          stop(OpportunityErrorCode.CRM_AMOUNT_INVALID, "The amount is invalid")
         )
       }
       amountMinor = parsed
@@ -355,7 +356,9 @@ export function createOpportunityService(deps: OpportunityServiceDeps) {
     if (!gate.ok) return toFailure(gate)
 
     const outcome = await repo.transaction(
-      async (tx): Promise<Outcome<{ dto: OpportunityDto; from: OpportunityStage }>> => {
+      async (
+        tx
+      ): Promise<Outcome<{ dto: OpportunityDto; from: OpportunityStage }>> => {
         const current = await repo.findById(orgId, id, tx, { lock: true })
         if (!current) return notFound()
         const from = current.stage as OpportunityStage
@@ -365,12 +368,7 @@ export function createOpportunityService(deps: OpportunityServiceDeps) {
             "This deal cannot move to that stage from its current stage"
           )
         }
-        const updated = await repo.update(
-          orgId,
-          id,
-          { stage: input.stage },
-          tx
-        )
+        const updated = await repo.update(orgId, id, { stage: input.stage }, tx)
         if (!updated) return notFound()
         return {
           ok: true,
@@ -429,7 +427,9 @@ export function createOpportunityService(deps: OpportunityServiceDeps) {
     }
 
     const outcome = await repo.transaction(
-      async (tx): Promise<Outcome<{ dto: OpportunityDto; from: OpportunityStage }>> => {
+      async (
+        tx
+      ): Promise<Outcome<{ dto: OpportunityDto; from: OpportunityStage }>> => {
         // Re-check under lock: another win may have landed while the
         // Party was being verified.
         const latest = await repo.findById(orgId, id, tx, { lock: true })
@@ -492,7 +492,9 @@ export function createOpportunityService(deps: OpportunityServiceDeps) {
     }
 
     const outcome = await repo.transaction(
-      async (tx): Promise<Outcome<{ dto: OpportunityDto; from: OpportunityStage }>> => {
+      async (
+        tx
+      ): Promise<Outcome<{ dto: OpportunityDto; from: OpportunityStage }>> => {
         const current = await repo.findById(orgId, id, tx, { lock: true })
         if (!current) return notFound()
         if (!canLose(current.stage as OpportunityStage)) {
@@ -585,6 +587,74 @@ export function createOpportunityService(deps: OpportunityServiceDeps) {
     })
   }
 
+  /* ------------------------------------------------------------------ report */
+
+  /**
+   * Pipeline report (SPEC §10, DEAL-P4-01): win rate, average deal size
+   * and aging. A read like the pipeline endpoint: permission-gated, not
+   * module-gated (data stays readable while CRM is disabled). `now` is
+   * injectable so the aging buckets are testable without a clock fake.
+   */
+  async function report(
+    actorId: string,
+    orgId: string,
+    query: PipelineReportQuery,
+    now: Date = new Date()
+  ): Promise<Result<PipelineReportResponse, Code>> {
+    if (!(await can(actorId, P.LIST, orgId))) return toFailure(forbidden())
+
+    // `from` is the start of its day (inclusive); `to` covers its whole
+    // day, so the exclusive bound is the next midnight.
+    const from = query.from
+      ? new Date(`${query.from}T00:00:00.000Z`)
+      : undefined
+    const toExclusive = query.to
+      ? new Date(new Date(`${query.to}T00:00:00.000Z`).getTime() + 86_400_000)
+      : undefined
+
+    const data = await repo.report(orgId, {
+      from,
+      toExclusive,
+      ownerId: query.ownerId,
+    })
+
+    const countBuckets = (dates: Date[]) => {
+      const counts = new Map<PipelineReportAgingBucket, number>(
+        PIPELINE_REPORT_AGING_BUCKETS.map((bucket) => [bucket, 0])
+      )
+      for (const date of dates) {
+        const bucket = agingBucket(daysBetween(date, now))
+        counts.set(bucket, (counts.get(bucket) ?? 0) + 1)
+      }
+      return PIPELINE_REPORT_AGING_BUCKETS.map((bucket) => ({
+        bucket,
+        count: counts.get(bucket) ?? 0,
+      }))
+    }
+
+    return ok({
+      data: {
+        winRate: {
+          won: data.closed.won,
+          lost: data.closed.lost,
+          rate: winRateValue(data.closed.won, data.closed.lost),
+          byOwner: data.closed.byOwner.map((owner) => ({
+            ownerId: owner.ownerId,
+            won: owner.won,
+            lost: owner.lost,
+            rate: winRateValue(owner.won, owner.lost),
+          })),
+        },
+        averageDealSize: data.averageDealSize,
+        aging: {
+          byAge: countBuckets(data.openDeals.map((d) => d.createdAt)),
+          byStageAge: countBuckets(data.openDeals.map((d) => d.stageEnteredAt)),
+        },
+      },
+      msg: "Pipeline report retrieved",
+    })
+  }
+
   /* ------------------------------------------------------------------ linkConvertedParty */
 
   /**
@@ -613,6 +683,7 @@ export function createOpportunityService(deps: OpportunityServiceDeps) {
     lose,
     reopen,
     pipeline,
+    report,
     linkConvertedParty,
   }
 }

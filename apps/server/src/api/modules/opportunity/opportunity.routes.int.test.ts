@@ -1,8 +1,11 @@
 import { beforeAll, describe, expect, it } from "vitest"
 import { randomUUID } from "node:crypto"
+import { eq } from "drizzle-orm"
+import { crmOpportunities } from "@avuny/db"
 import type {
   OpportunityDto,
   OpportunityOffsetListResponse,
+  PipelineReportResponse,
   PipelineResponse,
 } from "@avuny/contracts/opportunity"
 import { OpportunityErrorCode } from "@avuny/contracts/opportunity"
@@ -13,6 +16,8 @@ import {
   createTestApp,
   createUser,
   createUserWithOrganization,
+  disableCrm,
+  disableSales,
   enableCrm,
   expectFailure,
   expectOk,
@@ -98,9 +103,12 @@ describe("opportunity routes (integration)", { timeout: 120_000 }, () => {
     const base = opportunityBase(org.id)
     for (const stage of ["QUALIFICATION", "PROPOSAL", "NEGOTIATION"]) {
       await expectOk(
-        await owner.api.post<OpportunityDto>(`${base}/${opportunityId}/advance`, {
-          json: { stage },
-        }),
+        await owner.api.post<OpportunityDto>(
+          `${base}/${opportunityId}/advance`,
+          {
+            json: { stage },
+          }
+        ),
         200
       )
     }
@@ -132,10 +140,19 @@ describe("opportunity routes (integration)", { timeout: 120_000 }, () => {
         }),
         401
       )
-      expectFailure(await t.anonymous.post(`${base}/${opportunityId}/reopen`), 401)
+      expectFailure(
+        await t.anonymous.post(`${base}/${opportunityId}/reopen`),
+        401
+      )
       expectFailure(
         await t.anonymous.get(
           `/opportunity/organizations/${ZERO_ORG}/crm/pipeline`
+        ),
+        401
+      )
+      expectFailure(
+        await t.anonymous.get(
+          `/opportunity/organizations/${ZERO_ORG}/crm/pipeline/report`
         ),
         401
       )
@@ -157,6 +174,12 @@ describe("opportunity routes (integration)", { timeout: 120_000 }, () => {
       expectFailure(
         await outsider.api.get(
           `/opportunity/organizations/${org.id}/crm/pipeline`
+        ),
+        403
+      )
+      expectFailure(
+        await outsider.api.get(
+          `/opportunity/organizations/${org.id}/crm/pipeline/report`
         ),
         403
       )
@@ -361,9 +384,7 @@ describe("opportunity routes (integration)", { timeout: 120_000 }, () => {
       const { owner, org } = await createCrmTenant()
       const deal = await createOpportunity(owner, org)
       await expectFailure(
-        await owner.api.post(
-          `${opportunityBase(org.id)}/${deal.id}/win`
-        ),
+        await owner.api.post(`${opportunityBase(org.id)}/${deal.id}/win`),
         409,
         OpportunityErrorCode.CRM_INVALID_TRANSITION
       )
@@ -580,6 +601,318 @@ describe("opportunity routes (integration)", { timeout: 120_000 }, () => {
     })
   })
 
+  /* ------------------------------------------------------------------ Reporting (DEAL-P4-01) */
+  describe("reporting", () => {
+    /** Full win flow for one deal: advance, qualify + convert its lead, win. */
+    async function winDeal(
+      owner: TestUser,
+      org: TestOrganization,
+      overrides: Record<string, unknown> = {}
+    ): Promise<OpportunityDto> {
+      const base = opportunityBase(org.id)
+      const lead = await createLead(owner, org)
+      const deal = expectOk(
+        await owner.api.post<OpportunityDto>(base, {
+          json: {
+            leadId: lead.id,
+            title: `Win ${uniqueId()}`,
+            amountMinor: "1000",
+            currencyCode: "USD",
+            ownerId: owner.id,
+            ...overrides,
+          },
+        }),
+        201
+      )
+      await advanceToNegotiation(owner, org, deal.id)
+      await expectOk(
+        await owner.api.post(`${leadBase(org.id)}/${lead.id}/qualify`),
+        200
+      )
+      await expectOk(
+        await owner.api.post(`${leadBase(org.id)}/${lead.id}/convert`),
+        200
+      )
+      return expectOk(
+        await owner.api.post<OpportunityDto>(`${base}/${deal.id}/win`),
+        200
+      )
+    }
+
+    async function loseDeal(
+      owner: TestUser,
+      org: TestOrganization
+    ): Promise<OpportunityDto> {
+      const base = opportunityBase(org.id)
+      const deal = await createOpportunity(owner, org)
+      await advanceToNegotiation(owner, org, deal.id)
+      return expectOk(
+        await owner.api.post<OpportunityDto>(`${base}/${deal.id}/lose`, {
+          json: { reason: "No budget" },
+        }),
+        200
+      )
+    }
+
+    function reportBase(orgId: string): string {
+      return `/opportunity/organizations/${orgId}/crm/pipeline/report`
+    }
+
+    it("reports win rate, average deal size and aging (DEAL-P4-01, DEAL-AC9)", async () => {
+      const { owner, org } = await createCrmTenant()
+
+      await winDeal(owner, org, { amountMinor: "1000" })
+      await winDeal(owner, org, { amountMinor: "3000" })
+      await loseDeal(owner, org)
+      await createOpportunity(owner, org)
+
+      const report = expectOk(
+        await owner.api.get<PipelineReportResponse>(reportBase(org.id)),
+        200
+      )
+      expect(report.winRate).toEqual({
+        won: 2,
+        lost: 1,
+        rate: 0.6667,
+        byOwner: [{ ownerId: owner.id, won: 2, lost: 1, rate: 0.6667 }],
+      })
+      expect(report.averageDealSize).toEqual([
+        { currencyCode: "USD", averageAmountMinor: "2000", count: 2 },
+      ])
+      // Only the still-open deal ages, created just now.
+      expect(report.aging.byAge).toEqual([
+        { bucket: "0-7", count: 1 },
+        { bucket: "8-30", count: 0 },
+        { bucket: "31-90", count: 0 },
+        { bucket: "90+", count: 0 },
+      ])
+      expect(report.aging.byStageAge).toEqual(report.aging.byAge)
+    })
+
+    it("restricts the closed period with from/to and rejects from after to (DEAL-P4-01)", async () => {
+      const { owner, org } = await createCrmTenant()
+      const { db } = await import("../../db.js")
+
+      const oldWin = await winDeal(owner, org, { amountMinor: "1000" })
+      // Backdate the close so it falls outside the queried period
+      // (arrange-only: the API always stamps `won_at` with now).
+      await db
+        .update(crmOpportunities)
+        .set({ wonAt: new Date("2026-01-05T10:00:00Z") })
+        .where(eq(crmOpportunities.id, oldWin.id))
+      await winDeal(owner, org, { amountMinor: "4000" })
+
+      const report = expectOk(
+        await owner.api.get<PipelineReportResponse>(reportBase(org.id), {
+          query: { from: "2026-05-01", to: "2026-05-31" },
+        }),
+        200
+      )
+      expect(report.winRate.won).toBe(1)
+      expect(report.averageDealSize).toEqual([
+        { currencyCode: "USD", averageAmountMinor: "4000", count: 1 },
+      ])
+
+      await expectFailure(
+        await owner.api.get<PipelineReportResponse>(reportBase(org.id), {
+          query: { from: "2026-05-31", to: "2026-05-01" },
+        }),
+        422,
+        "VALIDATION_ERROR"
+      )
+    })
+
+    it("derives days-in-stage from the audit trail, not from creation (DEAL-P4-01, DEAL-AC9)", async () => {
+      const { owner, org } = await createCrmTenant()
+      const { db } = await import("../../db.js")
+      const base = opportunityBase(org.id)
+
+      const deal = await createOpportunity(owner, org)
+      // Created 40 days ago (arrange-only), moved to QUALIFICATION just now.
+      await db
+        .update(crmOpportunities)
+        .set({ createdAt: new Date(Date.now() - 40 * 86_400_000) })
+        .where(eq(crmOpportunities.id, deal.id))
+      await expectOk(
+        await owner.api.post<OpportunityDto>(`${base}/${deal.id}/advance`, {
+          json: { stage: "QUALIFICATION" },
+        }),
+        200
+      )
+
+      const report = expectOk(
+        await owner.api.get<PipelineReportResponse>(reportBase(org.id)),
+        200
+      )
+      expect(report.aging.byAge).toEqual([
+        { bucket: "0-7", count: 0 },
+        { bucket: "8-30", count: 0 },
+        { bucket: "31-90", count: 1 },
+        { bucket: "90+", count: 0 },
+      ])
+      expect(report.aging.byStageAge).toEqual([
+        { bucket: "0-7", count: 1 },
+        { bucket: "8-30", count: 0 },
+        { bucket: "31-90", count: 0 },
+        { bucket: "90+", count: 0 },
+      ])
+    })
+  })
+
+  /* ------------------------------------------------------------------ Disable / re-enable (DEAL-P4-02) */
+  describe("disable and re-enable", () => {
+    it("rejects every write while crm is disabled, keeps reads and data, and re-enabling restores the exact prior state (DEAL-AC7)", async () => {
+      const { owner, org } = await createCrmTenant()
+      const base = opportunityBase(org.id)
+
+      const deal = await createOpportunity(owner, org)
+      await expectOk(
+        await owner.api.post<OpportunityDto>(`${base}/${deal.id}/advance`, {
+          json: { stage: "QUALIFICATION" },
+        }),
+        200
+      )
+      const before = expectOk(
+        await owner.api.get<OpportunityDto>(`${base}/${deal.id}`),
+        200
+      )
+      expect(before.stage).toBe("QUALIFICATION")
+
+      await disableCrm(org.id)
+
+      // Every write is rejected with CRM_MODULE_DISABLED.
+      const lead = await createLead(owner, org)
+      await expectFailure(
+        await owner.api.post(base, {
+          json: {
+            leadId: lead.id,
+            title: "Locked",
+            ownerId: owner.id,
+            currencyCode: "USD",
+          },
+        }),
+        403,
+        OpportunityErrorCode.CRM_MODULE_DISABLED
+      )
+      await expectFailure(
+        await owner.api.patch(`${base}/${deal.id}`, {
+          json: { title: "Locked" },
+        }),
+        403,
+        OpportunityErrorCode.CRM_MODULE_DISABLED
+      )
+      await expectFailure(
+        await owner.api.post(`${base}/${deal.id}/advance`, {
+          json: { stage: "PROPOSAL" },
+        }),
+        403,
+        OpportunityErrorCode.CRM_MODULE_DISABLED
+      )
+      await expectFailure(
+        await owner.api.post(`${base}/${deal.id}/win`),
+        403,
+        OpportunityErrorCode.CRM_MODULE_DISABLED
+      )
+      await expectFailure(
+        await owner.api.post(`${base}/${deal.id}/lose`, {
+          json: { reason: "x" },
+        }),
+        403,
+        OpportunityErrorCode.CRM_MODULE_DISABLED
+      )
+      await expectFailure(
+        await owner.api.post(`${base}/${deal.id}/reopen`),
+        403,
+        OpportunityErrorCode.CRM_MODULE_DISABLED
+      )
+
+      // Reads stay open and the data is untouched.
+      const retained = expectOk(
+        await owner.api.get<OpportunityDto>(`${base}/${deal.id}`),
+        200
+      )
+      expect(retained).toEqual(before)
+      const list = expectOk(
+        await owner.api.get<OpportunityOffsetListResponse>(base, {
+          query: { page: 1, pageSize: 20 },
+        }),
+        200
+      )
+      expect(list.items.map((d) => d.id)).toContain(deal.id)
+
+      // Re-enabling restores the exact prior state: the same deal, same
+      // stage and amount, writable again.
+      await enableCrm(org.id)
+      const restored = expectOk(
+        await owner.api.get<OpportunityDto>(`${base}/${deal.id}`),
+        200
+      )
+      expect(restored).toEqual(before)
+      const updated = expectOk(
+        await owner.api.patch<OpportunityDto>(`${base}/${deal.id}`, {
+          json: { title: `${before.title} — resumed` },
+        }),
+        200
+      )
+      expect(updated.stage).toBe("QUALIFICATION")
+      expect(updated.amountMinor).toBe(before.amountMinor)
+      const moved = expectOk(
+        await owner.api.post<OpportunityDto>(`${base}/${deal.id}/advance`, {
+          json: { stage: "PROPOSAL" },
+        }),
+        200
+      )
+      expect(moved.stage).toBe("PROPOSAL")
+    })
+  })
+
+  /* ------------------------------------------------------------------ Sales disabled (DEAL-P4-02) */
+  describe("sales disabled", () => {
+    it("runs the full deal flow with Sales disabled and creates no Sales document (DEAL-AC8)", async () => {
+      const { owner, org } = await createCrmTenant()
+      await disableSales(org.id)
+      const base = opportunityBase(org.id)
+
+      const lead = await createLead(owner, org)
+      const deal = expectOk(
+        await owner.api.post<OpportunityDto>(base, {
+          json: {
+            leadId: lead.id,
+            title: `No Sales ${uniqueId()}`,
+            amountMinor: "5000",
+            currencyCode: "USD",
+            ownerId: owner.id,
+          },
+        }),
+        201
+      )
+      await advanceToNegotiation(owner, org, deal.id)
+      await expectOk(
+        await owner.api.post(`${leadBase(org.id)}/${lead.id}/qualify`),
+        200
+      )
+      await expectOk(
+        await owner.api.post(`${leadBase(org.id)}/${lead.id}/convert`),
+        200
+      )
+      const won = expectOk(
+        await owner.api.post<OpportunityDto>(`${base}/${deal.id}/win`),
+        200
+      )
+      expect(won.stage).toBe("WON")
+
+      // No Sales document exists for the org.
+      const orders = expectOk(
+        await owner.api.get<SalesOrderOffsetListResponse>(
+          `/salesOrder/organizations/${org.id}/sales-orders`,
+          { query: { page: 1, pageSize: 20 } }
+        ),
+        200
+      )
+      expect(orders.total).toBe(0)
+    })
+  })
+
   /* ------------------------------------------------------------------ Conflicts & Validation */
   describe("conflicts and validation", () => {
     it("returns 404 CRM_OPPORTUNITY_NOT_FOUND for unknown ids on every id route", async () => {
@@ -732,18 +1065,16 @@ describe("opportunity routes (integration)", { timeout: 120_000 }, () => {
       const deal = await createOpportunity(owner, org)
       await advanceToNegotiation(owner, org, deal.id)
       await expectFailure(
-        await owner.api.post(
-          `${opportunityBase(org.id)}/${deal.id}/lose`,
-          { json: {} }
-        ),
+        await owner.api.post(`${opportunityBase(org.id)}/${deal.id}/lose`, {
+          json: {},
+        }),
         422,
         "VALIDATION_ERROR"
       )
       await expectFailure(
-        await owner.api.post(
-          `${opportunityBase(org.id)}/${deal.id}/lose`,
-          { json: { reason: "   " } }
-        ),
+        await owner.api.post(`${opportunityBase(org.id)}/${deal.id}/lose`, {
+          json: { reason: "   " },
+        }),
         422,
         "VALIDATION_ERROR"
       )
@@ -906,9 +1237,7 @@ describe("opportunity routes (integration)", { timeout: 120_000 }, () => {
 
       // Owner B cannot read it (403, not 404: existence is not hidden).
       await expectFailure(
-        await ownerB.api.get(
-          `${opportunityBase(orgA.id)}/${dealA.id}`
-        ),
+        await ownerB.api.get(`${opportunityBase(orgA.id)}/${dealA.id}`),
         403
       )
 

@@ -81,6 +81,32 @@ export function parseAmountMinor(
 }
 
 /**
+ * DEAL-P4-01 — reporting (SPEC §10). Win rate is `won / (won + lost)`,
+ * rounded to four decimals; null when no deal closed in the period.
+ */
+export function winRateValue(won: number, lost: number): number | null {
+  const closed = won + lost
+  if (closed === 0) return null
+  return Math.round((won / closed) * 10000) / 10000
+}
+
+/**
+ * DEAL-P4-01 — aging bucket for a whole number of days. Bucket edges
+ * are the contract constants: 0–7, 8–30, 31–90, 90+ days.
+ */
+export function agingBucket(days: number): "0-7" | "8-30" | "31-90" | "90+" {
+  if (days <= 7) return "0-7"
+  if (days <= 30) return "8-30"
+  if (days <= 90) return "31-90"
+  return "90+"
+}
+
+/** Whole days between two timestamps (negative → 0: a future date is 0 days old). */
+export function daysBetween(from: Date, to: Date): number {
+  return Math.max(0, Math.floor((to.getTime() - from.getTime()) / 86_400_000))
+}
+
+/**
  * Maps the Party port's assertActiveCustomer reasons to Opportunity
  * error codes. A missing Party (or a Party without the CUSTOMER role)
  * is CRM_PARTY_NOT_FOUND (404); an inactive role is
