@@ -14,7 +14,8 @@ Phase4 of docs/modules/dashboard. Server-filtered widgets, independent states, e
 
 ## Pending
 - [x] Header, period/compare URL state, KPI row (slice D1).
-- [ ] Chart/table, attention, aging, stock, activity, cash breakdown, custom range.
+- [ ] Chart/table, attention, aging, stock, activity, cash breakdown.
+- [x] Custom range picker: from/to in the URL, same validation as the server.
 - [ ] Per-widget denied/error/empty/loading states and drill-down callback mapping.
 - [x] Organization details moved to /organization/$orgId/details, linked from the header.
 - [ ] en/ar, both themes, widths360/768/1280, axe and role e2e with inspected screenshots.
