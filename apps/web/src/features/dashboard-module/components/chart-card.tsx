@@ -1,0 +1,69 @@
+import { useState } from "react"
+import { useTranslation } from "react-i18next"
+import { BarChart3 } from "lucide-react"
+import type { DashboardWidgetId } from "@avuny/contracts/dashboard"
+
+import { ChartDataSchema, formatDashboardMoney, type ChartData, type DashboardSearch } from "../lib"
+import { WidgetCard, ltr } from "./widget-card"
+
+const COLORS = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)"]
+
+/**
+ * Monthly bars, one per series. Heights use Number for drawing only (a bar needs a ratio, not an
+ * exact amount); every number a person reads comes from the exact string formatter.
+ */
+function Bars({ data }: { data: ChartData }) {
+  const { t, i18n } = useTranslation("dashboard")
+  const [active, setActive] = useState<number | null>(null)
+  const months = data.series[0]?.points.map((p) => p.month) ?? []
+  const max = Math.max(1, ...data.series.flatMap((s) => s.points.map((p) => Math.max(0, Number(p.value)))))
+  if (months.length === 0) return <p className="text-sm text-muted-foreground">{t("ui.none")}</p>
+  const selected = active ?? months.length - 1
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+        {data.series.map((s, i) => (
+          <span key={s.key} className="inline-flex items-center gap-1.5">
+            <span className="size-2.5 rounded-full" style={{ background: COLORS[i % COLORS.length] }} aria-hidden />
+            {t(`ui.series.${s.key}`)}
+          </span>
+        ))}
+      </div>
+      <div className="rounded-xl bg-muted/40 px-3 py-2 text-sm" role="status" data-testid="chart-readout">
+        <span className="font-medium">{ltr(months[selected]!)}</span>
+        {data.series.map((s) => (
+          <span key={s.key} className="ms-3 inline-block text-muted-foreground">
+            {t(`ui.series.${s.key}`)}{" "}
+            <span className="font-medium text-foreground tabular-nums">
+              {ltr(formatDashboardMoney(s.points[selected]?.value ?? "0", data.currency, i18n.language))}
+            </span>
+          </span>
+        ))}
+      </div>
+      <div className="flex h-44 items-end gap-1.5 sm:gap-2" dir="ltr">
+        {months.map((m, i) => (
+          <button key={m} type="button" onMouseEnter={() => setActive(i)} onFocus={() => setActive(i)} onMouseLeave={() => setActive(null)}
+            aria-label={`${m}: ${data.series.map((s) => `${t(`ui.series.${s.key}`)} ${formatDashboardMoney(s.points[i]?.value ?? "0", data.currency, i18n.language)}`).join(", ")}`}
+            className={`flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1 rounded-lg px-0.5 transition-colors focus-visible:outline-2 focus-visible:outline-ring ${i === selected ? "bg-muted/60" : ""}`}>
+            <span className="flex h-full w-full items-end justify-center gap-0.5">
+              {data.series.map((s, k) => {
+                const v = Math.max(0, Number(s.points[i]?.value ?? 0))
+                return <span key={s.key} className="w-full max-w-5 rounded-t-md" style={{ height: `${Math.max(v > 0 ? 3 : 0, (v / max) * 100)}%`, background: COLORS[k % COLORS.length] }} />
+              })}
+            </span>
+            <span className="text-[10px] text-muted-foreground">{m.slice(5)}</span>
+          </button>
+        ))}
+      </div>
+      {data.truncated && <p className="text-xs text-muted-foreground">{t("ui.truncated")}</p>}
+    </div>
+  )
+}
+
+export function ChartCard({ orgId, search, className }: { orgId: string; search: DashboardSearch; className?: string }) {
+  return (
+    <WidgetCard orgId={orgId} id={"main_chart" as DashboardWidgetId} search={search} schema={ChartDataSchema} icon={<BarChart3 className="size-4" />} className={className}>
+      {(data) => <Bars data={data} />}
+    </WidgetCard>
+  )
+}

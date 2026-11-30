@@ -45,6 +45,55 @@
     "period": "من {from} إلى {to}",
     "gross": "قبل إشعارات الدائن",
     "otherCurrencies": "{count} أخرى بعملات مختلفة، غير مجموعة",
-    "marginLabel": "الهامش"
+    "marginLabel": "الهامش",
+    "series": {
+      "income": "الإيرادات",
+      "expenses": "المصروفات",
+      "sales": "المبيعات",
+      "purchases": "المشتريات"
+    },
+    "buckets": {
+      "CURRENT": "غير مستحق",
+      "DAYS_1_30": "من 1 إلى 30 يومًا",
+      "DAYS_31_60": "من 31 إلى 60 يومًا",
+      "DAYS_61_90": "من 61 إلى 90 يومًا",
+      "OVER_90": "أكثر من 90 يومًا"
+    },
+    "overdue": "متأخر",
+    "total": "الإجمالي",
+    "parties": "{count, plural, one {# طرف} two {# طرفان} few {# أطراف} many {# طرفًا} other {# طرف}}",
+    "cashAccounts": "الحسابات",
+    "belowReorder": "أقل من حد إعادة الطلب",
+    "zeroOrNegative": "صفر أو سالب",
+    "lowest": "أقل مخزون",
+    "onHand": "المتاح",
+    "reorderAt": "إعادة الطلب عند {value}",
+    "none": "لا شيء هنا بعد.",
+    "truncated": "تظهر الأشهر الأخيرة فقط.",
+    "attentionRows": {
+      "draft_sales_invoices": "فواتير مبيعات مسودة",
+      "draft_vendor_bills": "فواتير موردين مسودة",
+      "draft_purchase_receipts": "إيصالات استلام مسودة",
+      "draft_sales_deliveries": "تسليمات مبيعات مسودة",
+      "purchase_orders_to_receive": "أوامر شراء بانتظار الاستلام",
+      "open_accounting_periods": "فترات محاسبية انتهت ولم تُغلق",
+      "overdue_receivables": "عملاء لديهم فواتير متأخرة",
+      "overdue_payables": "موردون لديهم فواتير متأخرة",
+      "items_below_reorder": "أصناف أقل من حد إعادة الطلب",
+      "receipts_not_billed": "إيصالات لم تُفوتر بعد"
+    },
+    "activityTypes": {
+      "sales_invoice": "فاتورة مبيعات",
+      "vendor_bill": "فاتورة مورد",
+      "customer_payment": "دفعة عميل",
+      "vendor_payment": "دفعة مورد",
+      "purchase_receipt": "إيصال استلام",
+      "sales_delivery": "تسليم مبيعات"
+    },
+    "colNumber": "الرقم",
+    "colType": "النوع",
+    "colDate": "التاريخ",
+    "colParty": "العميل",
+    "colAmount": "المبلغ"
   }
 }

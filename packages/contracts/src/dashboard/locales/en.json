@@ -45,6 +45,55 @@
     "period": "{from} to {to}",
     "gross": "Before credit notes",
     "otherCurrencies": "{count} more in other currencies, not added",
-    "marginLabel": "Margin"
+    "marginLabel": "Margin",
+    "series": {
+      "income": "Income",
+      "expenses": "Expenses",
+      "sales": "Sales",
+      "purchases": "Purchases"
+    },
+    "buckets": {
+      "CURRENT": "Not due",
+      "DAYS_1_30": "1 to 30 days",
+      "DAYS_31_60": "31 to 60 days",
+      "DAYS_61_90": "61 to 90 days",
+      "OVER_90": "Over 90 days"
+    },
+    "overdue": "Overdue",
+    "total": "Total",
+    "parties": "{count, plural, one {# party} other {# parties}}",
+    "cashAccounts": "Accounts",
+    "belowReorder": "Below reorder point",
+    "zeroOrNegative": "Zero or negative",
+    "lowest": "Lowest stock",
+    "onHand": "On hand",
+    "reorderAt": "Reorder at {value}",
+    "none": "Nothing here yet.",
+    "truncated": "Showing the latest months only.",
+    "attentionRows": {
+      "draft_sales_invoices": "Draft sales invoices",
+      "draft_vendor_bills": "Draft vendor bills",
+      "draft_purchase_receipts": "Draft purchase receipts",
+      "draft_sales_deliveries": "Draft sales deliveries",
+      "purchase_orders_to_receive": "Purchase orders to receive",
+      "open_accounting_periods": "Accounting periods past their end",
+      "overdue_receivables": "Customers with overdue invoices",
+      "overdue_payables": "Suppliers with overdue bills",
+      "items_below_reorder": "Items below reorder point",
+      "receipts_not_billed": "Receipts not billed yet"
+    },
+    "activityTypes": {
+      "sales_invoice": "Sales invoice",
+      "vendor_bill": "Vendor bill",
+      "customer_payment": "Customer payment",
+      "vendor_payment": "Vendor payment",
+      "purchase_receipt": "Purchase receipt",
+      "sales_delivery": "Sales delivery"
+    },
+    "colNumber": "Number",
+    "colType": "Type",
+    "colDate": "Date",
+    "colParty": "Customer",
+    "colAmount": "Amount"
   }
 }
