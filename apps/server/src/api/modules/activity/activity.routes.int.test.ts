@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto"
 import type {
   ActivityDto,
   ActivityOffsetListResponse,
+  FollowUpQueueReport,
 } from "@avuny/contracts/activity"
 import { ActivityErrorCode } from "@avuny/contracts/activity"
 import type { OptionListResponse } from "@avuny/contracts"
@@ -120,6 +121,43 @@ describe("activity routes (integration)", { timeout: 120_000 }, () => {
     )
   }
 
+  async function advanceToNegotiation(
+    owner: TestUser,
+    org: TestOrganization,
+    opportunityId: string
+  ): Promise<void> {
+    const base = opportunityBase(org.id)
+    for (const stage of ["QUALIFICATION", "PROPOSAL", "NEGOTIATION"]) {
+      await expectOk(
+        await owner.api.post<OpportunityDto>(`${base}/${opportunityId}/advance`, {
+          json: { stage },
+        }),
+        200
+      )
+    }
+  }
+
+  async function assertNoSalesDocuments(
+    owner: TestUser,
+    org: TestOrganization
+  ): Promise<void> {
+    const orders = expectOk(
+      await owner.api.get<{ total: number }>(
+        `/salesOrder/organizations/${org.id}/sales-orders`,
+        { query: { page: 1, pageSize: 20 } }
+      ),
+      200
+    )
+    expect(orders.total).toBe(0)
+    const invoices = expectOk(
+      await owner.api.get<{ items: unknown[] }>(
+        `/salesInvoice/organizations/${org.id}/sales-invoices`
+      ),
+      200
+    )
+    expect(invoices.items).toHaveLength(0)
+  }
+
   /* ------------------------------------------------------------------ Authentication */
   describe("authentication", () => {
     it("rejects every activity route without a token", async () => {
@@ -127,6 +165,7 @@ describe("activity routes (integration)", { timeout: 120_000 }, () => {
       const activityId = randomUUID()
       expectFailure(await t.anonymous.get(base), 401)
       expectFailure(await t.anonymous.get(`${base}/options`), 401)
+      expectFailure(await t.anonymous.get(`${base}/reports/follow-ups`), 401)
       expectFailure(await t.anonymous.post(base, { json: {} }), 401)
       expectFailure(await t.anonymous.get(`${base}/${activityId}`), 401)
       expectFailure(
@@ -156,6 +195,7 @@ describe("activity routes (integration)", { timeout: 120_000 }, () => {
       // Reads: 403 (the permission check runs before any data is touched).
       expectFailure(await outsider.api.get(base), 403)
       expectFailure(await outsider.api.get(`${base}/options`), 403)
+      expectFailure(await outsider.api.get(`${base}/reports/follow-ups`), 403)
       expectFailure(await outsider.api.get(`${base}/${activity.id}`), 403)
 
       // Writes: 403, including lifecycle transitions.
@@ -750,6 +790,262 @@ describe("activity routes (integration)", { timeout: 120_000 }, () => {
         }),
         422
       )
+    })
+  })
+
+  /* ------------------------------------------------- follow-up queue report */
+
+  describe("follow-up queue report", () => {
+    it("returns open buckets, completed count and volume by type (ACT-P5-01)", async () => {
+      const { owner, org } = await createCrmTenant()
+      const base = activityBase(org.id)
+      const reportBase = `${base}/reports/follow-ups`
+
+      await createActivity(owner, org, { dueAt: PAST_DUE })
+      const laterA = await createActivity(owner, org)
+      await createActivity(owner, org)
+      const lead = await createLead(owner, org)
+      await expectOk(
+        await owner.api.post<ActivityDto>(base, {
+          json: {
+            leadId: lead.id,
+            type: "NOTE",
+            title: `Note ${uniqueId()}`,
+            body: "Called, left a voicemail.",
+          },
+        }),
+        201
+      )
+
+      // Complete one later TASK: it leaves the open queue and counts once.
+      await expectOk(
+        await owner.api.post<ActivityDto>(`${base}/${laterA.id}/complete`, {
+          json: { outcome: "Done" },
+        }),
+        200
+      )
+
+      const report = expectOk(
+        await owner.api.get<FollowUpQueueReport>(reportBase),
+        200
+      )
+      expect(report.open).toEqual({
+        overdue: 1,
+        dueToday: 0,
+        dueThisWeek: 0,
+        later: 1,
+      })
+      expect(report.completed).toBe(1)
+      expect(report.byType).toEqual([
+        { type: "CALL", count: 0 },
+        { type: "EMAIL", count: 0 },
+        { type: "MEETING", count: 0 },
+        { type: "NOTE", count: 1 },
+        { type: "TASK", count: 3 },
+      ])
+      expect(report.from).toBeNull()
+      expect(report.to).toBeNull()
+    })
+
+    it("restricts completed and byType to the period, and filters by assignee (ACT-P5-01)", async () => {
+      const { owner, org } = await createCrmTenant()
+      const base = activityBase(org.id)
+      const reportBase = `${base}/reports/follow-ups`
+
+      const task = await createActivity(owner, org)
+      await expectOk(
+        await owner.api.post<ActivityDto>(`${base}/${task.id}/complete`, {
+          json: {},
+        }),
+        200
+      )
+
+      // Everything was created today; a 2020 window sees nothing completed.
+      const empty = expectOk(
+        await owner.api.get<FollowUpQueueReport>(reportBase, {
+          query: { from: "2020-01-01", to: "2020-12-31" },
+        }),
+        200
+      )
+      expect(empty.completed).toBe(0)
+      expect(empty.byType).toEqual([
+        { type: "CALL", count: 0 },
+        { type: "EMAIL", count: 0 },
+        { type: "MEETING", count: 0 },
+        { type: "NOTE", count: 0 },
+        { type: "TASK", count: 0 },
+      ])
+      // The open queue is current state: the period does not shrink it.
+      // (The one TASK here is already completed, so the queue is empty.)
+      expect(empty.open).toEqual({
+        overdue: 0,
+        dueToday: 0,
+        dueThisWeek: 0,
+        later: 0,
+      })
+
+      const inPeriod = expectOk(
+        await owner.api.get<FollowUpQueueReport>(reportBase, {
+          query: { from: "2026-01-01", to: "2026-12-31" },
+        }),
+        200
+      )
+      expect(inPeriod.completed).toBe(1)
+      expect(inPeriod.byType.find((b) => b.type === "TASK")?.count).toBe(1)
+
+      const mine = expectOk(
+        await owner.api.get<FollowUpQueueReport>(reportBase, {
+          query: { assigneeId: owner.id },
+        }),
+        200
+      )
+      expect(mine.completed).toBe(1)
+      const nobody = expectOk(
+        await owner.api.get<FollowUpQueueReport>(reportBase, {
+          query: { assigneeId: randomUUID() },
+        }),
+        200
+      )
+      expect(nobody.completed).toBe(0)
+      expect(nobody.open).toEqual({
+        overdue: 0,
+        dueToday: 0,
+        dueThisWeek: 0,
+        later: 0,
+      })
+    })
+
+    it("rejects an inverted period and a bad date with 422, and reads while CRM is disabled", async () => {
+      const { owner, org } = await createCrmTenant()
+      const reportBase = `${activityBase(org.id)}/reports/follow-ups`
+
+      await expectFailure(
+        await owner.api.get(reportBase, {
+          query: { from: "2026-02-01", to: "2026-01-01" },
+        }),
+        422
+      )
+      await expectFailure(
+        await owner.api.get(reportBase, {
+          query: { from: "2026-13-01" },
+        }),
+        422
+      )
+
+      // Reads are not module-gated (P1): the report works while CRM is off.
+      await disableCrm(org.id)
+      const report = expectOk(
+        await owner.api.get<FollowUpQueueReport>(reportBase),
+        200
+      )
+      expect(report.open).toEqual({
+        overdue: 0,
+        dueToday: 0,
+        dueThisWeek: 0,
+        later: 0,
+      })
+    })
+  })
+
+  /* ------------------------------------------- P4 regression (ACT-P4-01) */
+
+  describe("P4 regression: conversion and win flows", () => {
+    it("completing a TASK on a converted Lead leaves it CONVERTED and creates no Sales document", async () => {
+      const { owner, org } = await createCrmTenant()
+      const base = activityBase(org.id)
+      const lead = await createLead(owner, org)
+      await expectOk(
+        await owner.api.post<LeadDto>(`${leadBase(org.id)}/${lead.id}/qualify`),
+        200
+      )
+      const converted = expectOk(
+        await owner.api.post<LeadDto>(
+          `${leadBase(org.id)}/${lead.id}/convert`
+        ),
+        200
+      )
+      expect(converted.status).toBe("CONVERTED")
+      expect(converted.convertedPartyId).not.toBeNull()
+
+      const task = expectOk(
+        await owner.api.post<ActivityDto>(base, {
+          json: {
+            leadId: lead.id,
+            type: "TASK",
+            title: `Follow up ${uniqueId()}`,
+            dueAt: FUTURE_DUE,
+          },
+        }),
+        201
+      )
+      await expectOk(
+        await owner.api.post<ActivityDto>(`${base}/${task.id}/complete`, {
+          json: { outcome: "Called after conversion" },
+        }),
+        200
+      )
+
+      const after = expectOk(
+        await owner.api.get<LeadDto>(`${leadBase(org.id)}/${lead.id}`),
+        200
+      )
+      expect(after.status).toBe("CONVERTED")
+      expect(after.convertedPartyId).toBe(converted.convertedPartyId)
+      await assertNoSalesDocuments(owner, org)
+    })
+
+    it("completing a TASK on a won Opportunity leaves it WON and creates no Sales document", async () => {
+      const { owner, org } = await createCrmTenant()
+      const base = activityBase(org.id)
+      const lead = await createLead(owner, org)
+      const deal = await createOpportunity(owner, org, { leadId: lead.id })
+      await advanceToNegotiation(owner, org, deal.id)
+
+      await expectOk(
+        await owner.api.post<LeadDto>(`${leadBase(org.id)}/${lead.id}/qualify`),
+        200
+      )
+      const converted = expectOk(
+        await owner.api.post<LeadDto>(
+          `${leadBase(org.id)}/${lead.id}/convert`
+        ),
+        200
+      )
+      const won = expectOk(
+        await owner.api.post<OpportunityDto>(
+          `${opportunityBase(org.id)}/${deal.id}/win`
+        ),
+        200
+      )
+      expect(won.stage).toBe("WON")
+      expect(won.partyId).toBe(converted.convertedPartyId)
+
+      const task = expectOk(
+        await owner.api.post<ActivityDto>(base, {
+          json: {
+            opportunityId: deal.id,
+            type: "TASK",
+            title: `Follow up ${uniqueId()}`,
+            dueAt: FUTURE_DUE,
+          },
+        }),
+        201
+      )
+      await expectOk(
+        await owner.api.post<ActivityDto>(`${base}/${task.id}/complete`, {
+          json: { outcome: "Called after the win" },
+        }),
+        200
+      )
+
+      const after = expectOk(
+        await owner.api.get<OpportunityDto>(
+          `${opportunityBase(org.id)}/${deal.id}`
+        ),
+        200
+      )
+      expect(after.stage).toBe("WON")
+      await assertNoSalesDocuments(owner, org)
     })
   })
 })

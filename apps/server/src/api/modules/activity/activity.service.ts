@@ -1,6 +1,7 @@
 import { decodeCursor, fail, ok, toCursorPage, type Result } from "@avuny/utils"
 import {
   ACTIVITY_AUDIT_EVENTS,
+  ACTIVITY_TYPES,
   ActivityErrorCode,
   ActivityOptionCursorSchema,
   type ActivityDto,
@@ -11,6 +12,8 @@ import {
   type CompleteActivityInput,
   type CreateActivityInput,
   type DeleteActivityResponse,
+  type FollowUpQueueReport,
+  type FollowUpQueueReportQuery,
   type UpdateActivityInput,
 } from "@avuny/contracts/activity"
 import {
@@ -534,6 +537,63 @@ export function createActivityService(deps: ActivityServiceDeps) {
     return ok({ data: outcome.value.dto, msg: "Activity cancelled" })
   }
 
+  /* ------------------------------------------------- follow-up queue report */
+
+  /**
+   * Follow-up queue report (SPEC §10, ACT-P5-01): live aggregates, no
+   * reporting table. Permission is `list:crm-activity` (SPEC §10: a user
+   * who cannot list must not see activity counts). Reads are not
+   * module-gated — only writes are — so this works while CRM is disabled.
+   * Day boundaries are UTC; the period is an inclusive whole-day window on
+   * `created_at` for `completed` and `byType` only (the open queue is
+   * current state).
+   */
+  async function followUpQueueReport(
+    actorId: string,
+    orgId: string,
+    query: FollowUpQueueReportQuery
+  ): Promise<Result<FollowUpQueueReport, Code>> {
+    if (!(await can(actorId, P.LIST, orgId))) return toFailure(forbidden())
+
+    const now = new Date()
+    const todayStart = new Date(
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())
+    )
+    const weekEnd = new Date(todayStart.getTime() + 7 * 24 * 60 * 60 * 1000)
+    const from = query.from
+      ? new Date(`${query.from}T00:00:00Z`)
+      : undefined
+    const to = query.to
+      ? new Date(
+          new Date(`${query.to}T00:00:00Z`).getTime() + 24 * 60 * 60 * 1000
+        )
+      : undefined
+
+    const counts = await repo.followUpQueueReport(orgId, {
+      from,
+      to,
+      assigneeId: query.assigneeId,
+      todayStart,
+      weekEnd,
+    })
+    // Deterministic shape: every type appears, in contract order, even at 0.
+    const byType = ACTIVITY_TYPES.map((type) => ({
+      type,
+      count: counts.byType.find((row) => row.type === type)?.count ?? 0,
+    }))
+
+    return ok({
+      data: {
+        from: query.from ?? null,
+        to: query.to ?? null,
+        open: counts.open,
+        completed: counts.completed,
+        byType,
+      },
+      msg: "Follow-up queue report",
+    })
+  }
+
   return {
     create,
     get,
@@ -543,6 +603,7 @@ export function createActivityService(deps: ActivityServiceDeps) {
     delete: remove,
     completeTask,
     cancelActivity,
+    followUpQueueReport,
   }
 }
 

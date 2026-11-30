@@ -46,7 +46,8 @@ is `docs/modules/crm/SPEC.md`; it wins on any conflict.
   schemas, locales en/ar) + registry entry `crm_activity`
   (`product: "crm"`, sidebar `/crm/follow-ups`).
 - DB: `packages/db/src/schema/crm/crm-activities.ts`, migration
-  `0060_crm_activities`.
+  `0061_crm_activities` (renumbered from 0060 in the P1 rebase — dev
+  landed its own 0060 first; see the P1 notes in `activity.todo.md`).
 - Server: this folder — `activity.{types,repository,mapper,errors,
   error-map,permissions,rules,service}.ts`, `deps.ts`, `testing.ts`,
   `hono-routes/`, `activity.service.spec.ts`,
@@ -69,3 +70,39 @@ is `docs/modules/crm/SPEC.md`; it wins on any conflict.
 - Reminders: platform jobs A6 contract — no CRM scheduler in v1; the
   follow-up queue is a read query (SPEC §3.6). Reminder delivery is
   deferred and recorded here, not built.
+
+## P4 — dependency checkpoint (ACT-P4-01, no activity build tasks)
+
+- Completing a TASK on a converted Lead leaves it `CONVERTED`
+  (`convertedPartyId` unchanged); completing a TASK on a won Opportunity
+  leaves it `WON`; neither creates any Sales document (orders/invoices
+  lists stay empty). Covered by `activity.routes.int.test.ts` >
+  "P4 regression: conversion and win flows".
+
+## P5 — reporting and acceptance (ACT-P5-01..04)
+
+- Report endpoint (SPEC §10): `GET
+  /organizations/{orgId}/crm/activities/reports/follow-ups`
+  (`activityFollowUpsReport`, `hono-routes/follow-ups-report.route.ts`).
+  Live aggregates, no reporting table: open TASK buckets (overdue / due
+  today / due this week / later, UTC day boundaries), completed TASK count
+  and volume by type over an inclusive whole-day `created_at` period
+  (`from`/`to` as YYYY-MM-DD; the open queue is current state and ignores
+  the period). Permission is `list:crm-activity` — a user who cannot list
+  sees no counts. Reads are not module-gated, so the report works while
+  CRM is disabled. `byType` always lists all five types in contract
+  order, even at 0.
+- Audit visibility (ACT-AC5): every complete/cancel writes an activity-log
+  entry (`crm_activity.completed` / `crm_activity.cancelled`, actor, org,
+  record id, `from`/`to`, follow-up id when created). Asserted in
+  `activity.service.spec.ts` (fake log). There is no public read endpoint
+  for the activity log, so no route-integration test can read the entries
+  back — the unit spec is the evidence for ACT-AC5; do not claim an
+  integration test for it.
+- Acceptance (SPEC §11, ACT-AC1–AC5): AC1 unit + integration
+  (parent/due rules); AC2 unit + integration + web (complete in place);
+  AC3 integration (cross-org 404/empty); AC4 integration (disable/re-enable);
+  AC5 unit (audit, see above). The task brief's "AC1–AC9" is the global
+  numbering; the split docs define ACT-AC1–AC5 only.
+- Web: the follow-ups view (`/crm/follow-ups`) is the queue UI; no
+  separate report page in v1. The report endpoint backs a future one.

@@ -96,6 +96,11 @@ describe("activity service", () => {
       (t: ReturnType<typeof setup>) =>
         t.service.cancelActivity(ACTOR, ORG, "activity-1", {}),
     ],
+    [
+      "followUpQueueReport",
+      (t: ReturnType<typeof setup>) =>
+        t.service.followUpQueueReport(ACTOR, ORG, {}),
+    ],
   ] as const
 
   it.each(requiredCalls)("denies %s without permission", async (_name, run) => {
@@ -630,5 +635,158 @@ describe("activity service", () => {
       success: false,
       error: ActivityErrorCode.CRM_INVALID_TRANSITION,
     })
+  })
+
+  /* ------------------------------------------- follow-up queue report */
+
+  // Buckets are UTC day boundaries from the real clock, so fixtures use
+  // dates relative to now: overdue is long past, later is far future.
+  function reportRows(): CrmActivity[] {
+    const now = new Date()
+    const day = 24 * 60 * 60 * 1000
+    return [
+      makeActivityRow({
+        id: "activity-overdue",
+        type: "TASK",
+        dueAt: new Date("2020-01-01T09:00:00Z"),
+        createdAt: new Date("2026-01-10T09:00:00Z"),
+      }),
+      makeActivityRow({
+        id: "activity-today",
+        type: "TASK",
+        dueAt: new Date(now.getTime() + 60 * 60 * 1000),
+        createdAt: new Date("2026-01-10T09:00:00Z"),
+      }),
+      makeActivityRow({
+        id: "activity-week",
+        type: "TASK",
+        dueAt: new Date(now.getTime() + 3 * day),
+        createdAt: new Date("2026-01-10T09:00:00Z"),
+      }),
+      makeActivityRow({
+        id: "activity-later",
+        type: "TASK",
+        dueAt: new Date("2999-01-01T09:00:00Z"),
+        createdAt: new Date("2026-01-10T09:00:00Z"),
+      }),
+      makeActivityRow({
+        id: "activity-done",
+        type: "TASK",
+        dueAt: new Date("2026-01-05T09:00:00Z"),
+        completedAt: new Date("2026-01-12T09:00:00Z"),
+        createdAt: new Date("2026-01-10T09:00:00Z"),
+      }),
+      makeActivityRow({
+        id: "activity-note",
+        type: "NOTE",
+        dueAt: null,
+        completedAt: new Date("2026-01-12T09:00:00Z"),
+        createdAt: new Date("2026-01-10T09:00:00Z"),
+      }),
+      makeActivityRow({
+        id: "activity-cancelled",
+        type: "TASK",
+        dueAt: new Date("2020-01-01T09:00:00Z"),
+        cancelledAt: new Date("2026-01-12T09:00:00Z"),
+        createdAt: new Date("2026-01-10T09:00:00Z"),
+      }),
+      makeActivityRow({
+        id: "activity-deleted",
+        type: "TASK",
+        dueAt: new Date("2020-01-01T09:00:00Z"),
+        deletedAt: new Date("2026-01-12T09:00:00Z"),
+        createdAt: new Date("2026-01-10T09:00:00Z"),
+      }),
+    ]
+  }
+
+  it("reports open TASK buckets, completed count and volume by type (ACT-P5-01)", async () => {
+    const t = setup(reportRows())
+    const result = await t.service.followUpQueueReport(ACTOR, ORG, {})
+    expect(result.success).toBe(true)
+    if (!result.success) return
+    // Cancelled and soft-deleted rows never count; the NOTE is not a TASK.
+    expect(result.data.open).toEqual({
+      overdue: 1,
+      dueToday: 1,
+      dueThisWeek: 1,
+      later: 1,
+    })
+    // Only the completed TASK counts (the completed NOTE does not).
+    expect(result.data.completed).toBe(1)
+    // Every type appears, in contract order, even at 0.
+    expect(result.data.byType).toEqual([
+      { type: "CALL", count: 0 },
+      { type: "EMAIL", count: 0 },
+      { type: "MEETING", count: 0 },
+      { type: "NOTE", count: 1 },
+      { type: "TASK", count: 6 },
+    ])
+    expect(result.data.from).toBeNull()
+    expect(result.data.to).toBeNull()
+  })
+
+  it("restricts completed and byType to the created_at period (ACT-P5-01)", async () => {
+    const t = setup(reportRows())
+    const inPeriod = await t.service.followUpQueueReport(ACTOR, ORG, {
+      from: "2026-01-01",
+      to: "2026-01-31",
+    })
+    expect(inPeriod.success).toBe(true)
+    if (!inPeriod.success) return
+    expect(inPeriod.data.completed).toBe(1)
+    expect(inPeriod.data.byType).toEqual([
+      { type: "CALL", count: 0 },
+      { type: "EMAIL", count: 0 },
+      { type: "MEETING", count: 0 },
+      { type: "NOTE", count: 1 },
+      { type: "TASK", count: 6 },
+    ])
+    expect(inPeriod.data.from).toBe("2026-01-01")
+    expect(inPeriod.data.to).toBe("2026-01-31")
+    // The open queue is current state: the period does not shrink it.
+    expect(inPeriod.data.open).toEqual({
+      overdue: 1,
+      dueToday: 1,
+      dueThisWeek: 1,
+      later: 1,
+    })
+
+    const outOfPeriod = await t.service.followUpQueueReport(ACTOR, ORG, {
+      from: "2026-02-01",
+      to: "2026-02-28",
+    })
+    expect(outOfPeriod.success).toBe(true)
+    if (!outOfPeriod.success) return
+    expect(outOfPeriod.data.completed).toBe(0)
+    expect(outOfPeriod.data.byType).toEqual([
+      { type: "CALL", count: 0 },
+      { type: "EMAIL", count: 0 },
+      { type: "MEETING", count: 0 },
+      { type: "NOTE", count: 0 },
+      { type: "TASK", count: 0 },
+    ])
+  })
+
+  it("filters the report by assignee and does not gate reads while CRM is disabled (ACT-P5-01)", async () => {
+    const t = setup(reportRows())
+    const filtered = await t.service.followUpQueueReport(ACTOR, ORG, {
+      assigneeId: "owner-2",
+    })
+    expect(filtered.success).toBe(true)
+    if (!filtered.success) return
+    // Every fixture is assigned to owner-1 (the parent owner default).
+    expect(filtered.data.open).toEqual({
+      overdue: 0,
+      dueToday: 0,
+      dueThisWeek: 0,
+      later: 0,
+    })
+    expect(filtered.data.completed).toBe(0)
+
+    const disabled = setup(reportRows())
+    disabled.modules.setState("crm", "disabled")
+    const result = await disabled.service.followUpQueueReport(ACTOR, ORG, {})
+    expect(result.success).toBe(true)
   })
 })

@@ -1,3 +1,4 @@
+import type { ActivityType } from "@avuny/contracts/activity"
 import type { CrmActivity, NewCrmActivity, Tx } from "@avuny/db"
 import type {
   ActivityListFilters,
@@ -5,6 +6,8 @@ import type {
   ActivityOptionsFilters,
   ActivityPatch,
   ActivityRepository,
+  FollowUpQueueReportCounts,
+  FollowUpQueueReportFilters,
 } from "./activity.repository.js"
 import type {
   ActivityLog,
@@ -193,6 +196,47 @@ export function createFakeActivityRepository(
           )
         : sorted
       return windowed.slice(0, filters.limit)
+    },
+
+    async followUpQueueReport(
+      orgId: string,
+      filters: FollowUpQueueReportFilters,
+      _tx?: Tx
+    ): Promise<FollowUpQueueReportCounts> {
+      const scoped = alive(orgId).filter(
+        (r) => !filters.assigneeId || r.assigneeId === filters.assigneeId
+      )
+      const tomorrow = new Date(
+        filters.todayStart.getTime() + 24 * 60 * 60 * 1000
+      )
+      const open = { overdue: 0, dueToday: 0, dueThisWeek: 0, later: 0 }
+      for (const r of scoped) {
+        if (r.type !== "TASK" || !isOpen(r) || r.dueAt === null) continue
+        if (r.dueAt < filters.todayStart) open.overdue++
+        else if (r.dueAt < tomorrow) open.dueToday++
+        else if (r.dueAt < filters.weekEnd) open.dueThisWeek++
+        else open.later++
+      }
+      const inPeriod = scoped.filter(
+        (r) =>
+          (!filters.from || r.createdAt >= filters.from) &&
+          (!filters.to || r.createdAt < filters.to)
+      )
+      const completed = inPeriod.filter(
+        (r) => r.type === "TASK" && r.completedAt !== null
+      ).length
+      const byType = inPeriod.reduce(
+        (acc, r) => {
+          const row = acc.find((b) => b.type === r.type)
+          if (row) row.count++
+          // DB stores type as text + CHECK (SPEC §5.2), so the row type is
+          // string; the CHECK is the guarantee (same cast as the mapper).
+          else acc.push({ type: r.type as ActivityType, count: 1 })
+          return acc
+        },
+        [] as { type: ActivityType; count: number }[]
+      )
+      return { open, completed, byType }
     },
 
     async update(

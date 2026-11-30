@@ -61,6 +61,29 @@ export type ActivityPatch = Partial<
   >
 >
 
+export type FollowUpQueueReportFilters = {
+  /** Inclusive start of the period (UTC midnight); applies to `completed` and `byType` only. */
+  from?: Date
+  /** Exclusive end of the period (UTC midnight after the `to` date); applies to `completed` and `byType` only. */
+  to?: Date
+  assigneeId?: string
+  /** UTC midnight starting today; open buckets are day boundaries in UTC. */
+  todayStart: Date
+  /** todayStart + 7 days; dueThisWeek is [todayStart + 1d, weekEnd). */
+  weekEnd: Date
+}
+
+export type FollowUpQueueReportCounts = {
+  open: {
+    overdue: number
+    dueToday: number
+    dueThisWeek: number
+    later: number
+  }
+  completed: number
+  byType: { type: ActivityType; count: number }[]
+}
+
 // ── helpers ─────────────────────────────────────────────────────────────────
 
 const escapeLike = (s: string) => s.replace(/[\\%_]/g, (m) => `\\${m}`)
@@ -198,6 +221,88 @@ export function createActivityRepository({ db }: { db: DB }) {
         .where(and(alive(orgId), search, afterCursor))
         .orderBy(asc(sortKey), asc(crmActivities.id))
         .limit(filters.limit)
+    },
+
+    /**
+     * Follow-up queue report (SPEC §10, ACT-P5-01): live aggregates over
+     * `crm_activities`, no reporting table. Open buckets are current state
+     * (no period filter); `completed` and `byType` are over the created_at
+     * period when one is given, all time otherwise. Soft-deleted rows never
+     * count. Day boundaries are UTC (the caller passes them).
+     */
+    async followUpQueueReport(
+      orgId: string,
+      filters: FollowUpQueueReportFilters,
+      tx?: Tx
+    ): Promise<FollowUpQueueReportCounts> {
+      const base = and(
+        alive(orgId),
+        filters.assigneeId
+          ? eq(crmActivities.assigneeId, filters.assigneeId)
+          : undefined
+      )
+      const inPeriod = and(
+        filters.from ? gte(crmActivities.createdAt, filters.from) : undefined,
+        filters.to ? lt(crmActivities.createdAt, filters.to) : undefined
+      )
+      const tomorrow = new Date(
+        filters.todayStart.getTime() + 24 * 60 * 60 * 1000
+      )
+      const openTask = and(
+        eq(crmActivities.type, "TASK"),
+        isOpen,
+        sql`${crmActivities.dueAt} IS NOT NULL`
+      )
+
+      const [buckets] = await exec(tx)
+        .select({
+          overdue: sql<number>`count(*) filter (where ${openTask} and ${crmActivities.dueAt} < ${filters.todayStart})::int`,
+          dueToday: sql<number>`count(*) filter (where ${openTask} and ${crmActivities.dueAt} >= ${filters.todayStart} and ${crmActivities.dueAt} < ${tomorrow})::int`,
+          dueThisWeek: sql<number>`count(*) filter (where ${openTask} and ${crmActivities.dueAt} >= ${tomorrow} and ${crmActivities.dueAt} < ${filters.weekEnd})::int`,
+          later: sql<number>`count(*) filter (where ${openTask} and ${crmActivities.dueAt} >= ${filters.weekEnd})::int`,
+        })
+        .from(crmActivities)
+        .where(base)
+
+      const [completedRow] = await exec(tx)
+        .select({
+          completed: sql<number>`count(*)::int`,
+        })
+        .from(crmActivities)
+        .where(
+          and(
+            base,
+            inPeriod,
+            eq(crmActivities.type, "TASK"),
+            sql`${crmActivities.completedAt} IS NOT NULL`
+          )
+        )
+
+      const byTypeRows = await exec(tx)
+        .select({
+          type: crmActivities.type,
+          count: sql<number>`count(*)::int`,
+        })
+        .from(crmActivities)
+        .where(and(base, inPeriod))
+        .groupBy(crmActivities.type)
+
+      return {
+        open: {
+          overdue: buckets?.overdue ?? 0,
+          dueToday: buckets?.dueToday ?? 0,
+          dueThisWeek: buckets?.dueThisWeek ?? 0,
+          later: buckets?.later ?? 0,
+        },
+        completed: completedRow?.completed ?? 0,
+        // DB stores type as text + CHECK (SPEC §5.2), so the grouped row
+        // type is string; the CHECK is the guarantee (same cast as the
+        // mapper).
+        byType: byTypeRows.map((row) => ({
+          type: row.type as ActivityType,
+          count: row.count,
+        })),
+      }
     },
 
     async update(

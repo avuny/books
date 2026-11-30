@@ -7,14 +7,17 @@ Task overview: CRM Activities & follow-ups. Branch
 
 ## Pending
 
-- [ ] ACT-P3 web: timeline, follow-ups view, forms (branch
-  `bot-005/crm-activity-p3`)
-- [ ] ACT-P4+P5 reporting, hardening, acceptance (branch
-  `bot-005/crm-activity-p4-p5`)
+- [ ] ACT-P4+P5 PR to dev, post #238 comment, dispatch Tests workflow only, monitor to green
 
 ## In Progress
 
-- (none — P2 complete; see Verification)
+- [ ] ACT-P4-01 regression + ACT-P5-01..04 reporting, hardening, acceptance (branch `bot-005/crm-activity-p4-p5`) — started: 2026-11-30 17:20
+
+## Completed
+
+- [x] ACT-P3 web: timeline, follow-ups view, forms (branch `bot-005/crm-activity-p3`, PR #339, 7/7 green on head `837b481b`) — completed: 2026-11-30 17:20
+- [x] ACT-P5-01 report endpoint: `GET .../activities/reports/follow-ups` (repo aggregates + service + route + client regen), service spec 37/37 (was 33), int tests for the report — completed: 2026-11-30 17:30
+- [x] ACT-P4-01 regression: complete TASK on converted Lead / won Opportunity leaves parent unchanged, no Sales document — int tests added — completed: 2026-11-30 17:30
 
 ## Completed
 
@@ -79,3 +82,12 @@ Task overview: CRM Activities & follow-ups. Branch
   tests 11/11; OpenAPI + Orval client regenerated (activityCreate et
   al. in apps/web/src/api, gitignored); route integration tests await
   CI (no Docker in VM).
+- P4+P5 verification (2026-11-30 17:30): server typecheck clean
+  (`pnpm --filter @avuny/books-server typecheck`); activity service spec
+  37/37 (was 33: +3 report tests, +1 auth-matrix entry); web typecheck
+  clean (`tsc -b --noEmit`); OpenAPI + Orval client regenerated
+  (`useActivityFollowUpsReport` hook present). Server lint cannot run
+  locally (no eslint.config in apps/server — pre-existing on dev).
+  Route integration tests (report + P4 regression) await CI (no Docker
+  in VM). ACT-AC5 integration evidence does not exist: no public read
+  endpoint for the activity log — unit spec is the evidence (see SPEC.md).
