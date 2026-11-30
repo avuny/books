@@ -100,7 +100,12 @@ jobs:
 
       # The platform server imports the built workspace packages (contracts, db, utils, ...).
       - run: pnpm --filter "@avuny/platform-server^..." build
-      - run: pnpm --filter @avuny/platform-server test:int:raw
+      - name: Platform API integration tests
+        run: pnpm --filter @avuny/platform-server test:int:raw
+        env:
+          # Real BEGIN/COMMIT/ROLLBACK through the wsproxy service. Without it db.transaction is a
+          # pass-through and Platform atomicity is not tested (issue #284 follow-up, docs/TESTING.md).
+          LOCAL_NEON_WS_PORT: "5433"
 
       - name: Database logs
         if: failure()

@@ -6,6 +6,7 @@ import { warehouseService } from "../warehouse/index.js"
 import { getDescriptor } from "./descriptors/index.js"
 import { createFindExistingId, createMatchIds } from "./existing-keys.js"
 import { db } from "../../db.js"
+import { hasOpeningStock, prepareItem } from "./descriptors/items.js"
 import { itemService } from "../item/index.js"
 import { partyService } from "../party/index.js"
 import { pickMatch } from "./match-keys.js"
@@ -86,6 +87,11 @@ export function createEntityWriters(): Record<string, EntityWriter> {
       }
       return result
     }
+  const itemWriter = make(
+    "item",
+    (a, o, i) => itemService.create(a, o, prepareItem(i as Record<string, unknown>) as never),
+    (a, o, id, i) => itemService.update(a, o, id, i)
+  )
   return {
     ...createDocumentWriters(db),
     unit: make("unit", (a, o, i) => unitService.createUnit(a, o, i), (a, o, id, i) => unitService.updateUnit(a, o, id, i)),
@@ -94,7 +100,11 @@ export function createEntityWriters(): Record<string, EntityWriter> {
     accounting: make("accounting", (a, o, i) => accountingService.createAccount(a, o, i), (a, o, id, i) => accountingService.updateAccount(a, o, id, i)),
     customer: make("customer", (a, o, i) => partyService.create(a, o, prepared("customer", i)), (a, o, id, i) => partyService.update(a, o, id, "CUSTOMER", i)),
     vendor: make("vendor", (a, o, i) => partyService.create(a, o, prepared("vendor", i)), (a, o, id, i) => partyService.update(a, o, id, "VENDOR", i)),
-    item: make("item", (a, o, i) => itemService.create(a, o, i), (a, o, id, i) => itemService.update(a, o, id, i)),
+    item: async (ctx, action, raw) =>
+      // Opening stock has no entry point for an existing item (costing owner, #117). Say so instead of dropping it.
+      action !== "CREATE" && hasOpeningStock(raw as Record<string, unknown>)
+        ? { ok: false, code: "ITEM_OPENING_STOCK_NEW_ONLY", message: "Opening stock can only be set when an item is created" }
+        : itemWriter(ctx, action, raw),
     warehouse: make("warehouse", (a, o, i) => warehouseService.create(a, o, i), (a, o, id, i) => warehouseService.update(a, o, id, i)),
   }
 }

@@ -129,3 +129,28 @@ describe("journal drafts", () => {
     expect(v({ documentKey: "a", date: "01/01/2026", accountId: P, debit: "5" })).toBe(false)
   })
 })
+
+import { assembleAdjustment } from "./document-assemble.js"
+
+describe("stock adjustment drafts", () => {
+  const A = "00000000-0000-4000-8000-0000000000a1"
+  const row = (rowNo: number, over: Record<string, unknown>, action = "CREATE") => ({
+    rowNo,
+    action,
+    input: { documentKey: "ADJ-1", date: "2026-02-01", warehouseId: "w", reasonId: "r", itemId: `i${rowNo}`, locationId: A, unitId: "u", countedQuantity: "4", ...over },
+  })
+  it("builds a draft input and never invents a cost", () => {
+    const r = assembleAdjustment([row(1, {}), row(2, { unitCost: "250", notes: "n" })])
+    expect(r.ok).toBe(true)
+    if (!r.ok) return
+    const lines = r.input.lines as Record<string, unknown>[]
+    expect("unitCost" in lines[0]!).toBe(false)
+    expect(lines[1]).toMatchObject({ unitCost: "250", notes: "n" })
+    expect(JSON.stringify(r.input)).not.toMatch(/snapshotToken|proposedUnitCost|confirm/)
+  })
+  it("refuses rejected rows, header mismatch and a repeated item and location", () => {
+    expect(assembleAdjustment([row(1, {}), row(2, {}, "REJECT")])).toMatchObject({ code: "IMPORT_GROUP_INVALID" })
+    expect(assembleAdjustment([row(1, {}), row(2, { date: "2026-03-01" })])).toMatchObject({ code: "IMPORT_GROUP_HEADER_MISMATCH" })
+    expect(assembleAdjustment([row(1, { itemId: "x" }), row(2, { itemId: "x" })])).toMatchObject({ code: "IMPORT_GROUP_INVALID" })
+  })
+})
