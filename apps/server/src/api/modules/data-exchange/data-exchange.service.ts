@@ -14,6 +14,7 @@ import {
   type ListImportJobsQuery,
   type ExportSyncBody,
   type ExportSyncResponse,
+  IMPORT_STALLED_AFTER_MS,
 } from "@avuny/contracts"
 import type { ImportJob } from "@avuny/db"
 import { fail, ok } from "@avuny/utils"
@@ -25,7 +26,7 @@ import {
 } from "./export-format.js"
 import { buildXlsx } from "./export-xlsx.js"
 import { openMigrationPackage } from "./package-open.js"
-import { createExportJobMethods, resolveColumns, toCsvOptions } from "./export-jobs.service.js"
+import { createExportJobMethods, EXPORT_JOB_LIMITS, resolveColumns, toCsvOptions } from "./export-jobs.service.js"
 import { buildRejectedCsv } from "./import-report.js"
 import { createOpeningBalanceMethods } from "./opening-balances.service.js"
 import { createTemplateMethods } from "./template.service.js"
@@ -108,6 +109,37 @@ export function createDataExchangeService(deps: DataExchangeServiceDeps) {
     ...exportJobs,
     ...templates,
     ...openingBalances,
+    /**
+     * Counts of jobs per status for the organization, stalled imports, and the limits in force.
+     * Counts only, never row data. Import numbers need an import key, export numbers an export key.
+     */
+    async getDiagnostics(actorId: string, orgId: string) {
+      const held = await heldKeys(actorId, orgId)
+      const canImport = held.some((h) => h.canImport)
+      const canExport = held.some((h) => h.canExport)
+      if (!canImport && !canExport) return failWith(Err.DATA_EXCHANGE_FORBIDDEN)
+      const at = now()
+      const imports = canImport
+        ? {
+            byStatus: await repo.countJobsByStatus(orgId),
+            stalled: await repo.countStalledJobs(orgId, new Date(at.getTime() - IMPORT_STALLED_AFTER_MS)),
+          }
+        : null
+      const exports = canExport && deps.exportRepository ? { byStatus: await deps.exportRepository.countJobsByStatus(orgId) } : null
+      return ok({
+        data: {
+          imports,
+          exports,
+          limits: {
+            openImportJobs: DATA_EXCHANGE_LIMITS.openJobsPerOrg,
+            activeExportJobs: EXPORT_JOB_LIMITS.activePerOrg,
+            importRetentionDays: IMPORT_RETENTION_DAYS,
+            stalledAfterMinutes: Math.round(IMPORT_STALLED_AFTER_MS / 60000),
+          },
+        },
+      })
+    },
+
     /** Retention cleanup (import.md section 10): expires abandoned jobs, then drops staged rows of old final jobs. */
     async runRetention(now: Date = new Date()) {
       const cutoff = new Date(now.getTime() - IMPORT_RETENTION_DAYS * 24 * 3600 * 1000)

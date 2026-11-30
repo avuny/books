@@ -286,3 +286,10 @@ Owner decision (2026-11-30): build vendor-specific synthetic fixtures from offic
 - Advance runs as the job creator (`actorId` in the message), never elevated.
 - NOT done and NOT assumed: the Worker `queue` and `scheduled` exports, wrangler bindings, the repository adapter for `listRunningJobs`, switching the export job service to the store. Those need the queue, bucket and cron to exist; the owner creates them.
 - Nothing in this PR touches Cloudflare or reads any token.
+
+## Phase 15 offline part 2: diagnostics (Bot-004, 2026-11-30)
+
+- `GET /organizations/{orgId}/data-exchange/diagnostics`: import job counts per status plus stalled imports (PROCESSING, no advance for 5 minutes), export job counts per status, and the limits in force. Counts only, no row data. Import numbers need an import key, export numbers an export key; no key gives 403.
+- Page at `/organization/{orgId}/data/diagnostics` (en and ar strings).
+- New repository methods `countJobsByStatus` (import and export) and `countStalledJobs`, one int test for the tenant scoping and the stalled count.
+- Not done: queue depth and dead letter counts (the queue does not exist yet), R2 object counts, a nav link to the page, alert thresholds.

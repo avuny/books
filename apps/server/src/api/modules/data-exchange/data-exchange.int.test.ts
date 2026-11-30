@@ -123,6 +123,20 @@ describe("data-exchange foundation (integration)", () => {
     expect(await repo.transition(org.id, j2.id, ["READY"], "PROCESSING")).toMatchObject({ ok: true })
   })
 
+  it("diagnostics counts jobs per status and stalled jobs for one organization only", async () => {
+    const a = await createUserWithOrganization(t.app)
+    const b = await createUserWithOrganization(t.app)
+    await newJob(a.org.id, a.owner.id, { status: "MAPPED" })
+    await newJob(a.org.id, a.owner.id, { status: "MAPPED", entity: "unit", lockKey: "unit" })
+    const old = new Date(Date.now() - 30 * 60_000)
+    await newJob(a.org.id, a.owner.id, { status: "PROCESSING", entity: "vendor", lockKey: "vendor", startedAt: old, lastAdvanceAt: old })
+    await newJob(a.org.id, a.owner.id, { status: "PROCESSING", entity: "customer", lockKey: "customer", startedAt: new Date(), lastAdvanceAt: new Date() })
+    await newJob(b.org.id, b.owner.id, { status: "MAPPED" })
+    expect(await repo.countJobsByStatus(a.org.id)).toEqual({ MAPPED: 2, PROCESSING: 2 })
+    expect(await repo.countStalledJobs(a.org.id, new Date(Date.now() - 5 * 60_000))).toBe(1)
+    expect(await repo.countStalledJobs(b.org.id, new Date(Date.now() - 5 * 60_000))).toBe(0)
+  })
+
   it("the same lock key in two organizations does not collide", async () => {
     const a = await createUserWithOrganization(t.app)
     const b = await createUserWithOrganization(t.app)
