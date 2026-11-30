@@ -16,6 +16,7 @@ import { accountingRoutes } from "./modules/accounting/index.js"
 import { adminRoutes } from "./modules/admin/index.js"
 import { authRoutes } from "./modules/auth/index.js"
 import { batchRoutes } from "./modules/batch/index.js"
+import { billingRoutes } from "./modules/billing/index.js"
 import { customerPaymentRoutes } from "./modules/customer-payment/index.js"
 import { dashboardRoutes } from "./modules/dashboard/index.js"
 import { dataExchangeRoutes } from "./modules/data-exchange/index.js"
@@ -32,7 +33,6 @@ import { organizationUserRoutes } from "./modules/organization-user/index.js"
 import { otpRoutes } from "./modules/otp/index.js"
 import { partyRoutes } from "./modules/party/index.js"
 import { paymentTermRoutes } from "./modules/payment-term/index.js"
-import { billingRoutes } from "./modules/billing/index.js"
 import { purchaseOrderRoutes } from "./modules/purchase-order/index.js"
 import { purchaseReceiptRoutes } from "./modules/purchase-receipt/index.js"
 import { purchaseShipmentRoutes } from "./modules/purchase-shipment/index.js"
@@ -113,6 +113,7 @@ app.route("/accounting", accountingRoutes)
 app.route("/admin", adminRoutes)
 app.route("/auth", authRoutes)
 app.route("/batch", batchRoutes)
+app.route("/billing", billingRoutes)
 app.route("/customerPayment", customerPaymentRoutes)
 app.route("/dashboard", dashboardRoutes)
 app.route("/dataExchange", dataExchangeRoutes)
@@ -124,7 +125,6 @@ app.route("/itemCategory", itemCategoryRoutes)
 app.route("/lead", leadRoutes)
 app.route("/opportunity", opportunityRoutes)
 app.route("/organizations", organizationRoutes)
-app.route("/billing", billingRoutes)
 app.route("/organization-invitations", organizationInvitationRoutes)
 app.route("/organization-users", organizationUserRoutes)
 app.route("/otp", otpRoutes)
