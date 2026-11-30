@@ -34,6 +34,10 @@ import {
   inventoryTransferTranslationsAr,
   inventoryTransferTranslationsEn,
 } from "@avuny/contracts/inventory-transfer"
+import {
+  assemblyCostTypeTranslationsAr,
+  assemblyCostTypeTranslationsEn,
+} from "@avuny/contracts/assembly-cost-type"
 import { itemTranslationsAr, itemTranslationsEn } from "@avuny/contracts/item"
 import {
   itemCategoryTranslationsAr,
@@ -133,6 +137,7 @@ export const resources = {
     accounting: accountingTranslationsEn,
     batch: batchTranslationsEn,
     common: commonTranslationsEn,
+    "assembly-cost-type": assemblyCostTypeTranslationsEn,
     "customer-payment": customerPaymentTranslationsEn,
     crm: leadTranslationsEn,
     dashboard: dashboardTranslationsEn,
@@ -172,6 +177,7 @@ export const resources = {
     accounting: accountingTranslationsAr,
     batch: batchTranslationsAr,
     common: commonTranslationsAr,
+    "assembly-cost-type": assemblyCostTypeTranslationsAr,
     "customer-payment": customerPaymentTranslationsAr,
     crm: leadTranslationsAr,
     dashboard: dashboardTranslationsAr,

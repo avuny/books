@@ -46,7 +46,8 @@
       "accounting": "Accounting",
       "lead": "Lead",
       "opportunity": "Deals",
-      "*": "Everything"
+      "*": "Everything",
+      "assembly_cost_type": "Assembly cost types"
     },
     "actions": {
       "create": "Create",

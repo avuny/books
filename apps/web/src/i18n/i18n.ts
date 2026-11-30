@@ -22,6 +22,7 @@ i18n
     },
     ns: [
       "accounting",
+      "assembly-cost-type",
       "batch",
       "common",
       "customer-payment",

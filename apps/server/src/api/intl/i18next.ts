@@ -3,6 +3,8 @@ import accountingEn from "./locales/accounting/en.json" with { type: "json" }
 import accountingAr from "./locales/accounting/ar.json" with { type: "json" }
 import adminEn from "./locales/admin/en.json" with { type: "json" }
 import adminAr from "./locales/admin/ar.json" with { type: "json" }
+import assemblyCostTypeEn from "./locales/assembly-cost-type/en.json" with { type: "json" }
+import assemblyCostTypeAr from "./locales/assembly-cost-type/ar.json" with { type: "json" }
 import authEn from "./locales/auth/en.json" with { type: "json" }
 import authAr from "./locales/auth/ar.json" with { type: "json" }
 import batchEn from "./locales/batch/en.json" with { type: "json" }
@@ -79,6 +81,8 @@ export const resources = {
   en: {
         accounting: accountingEn,
         admin: adminEn,
+        "assembly-cost-type": assemblyCostTypeEn,
+        assemblyCostType: assemblyCostTypeEn,
         auth: authEn,
         batch: batchEn,
         "customer-payment": customerPaymentEn,
@@ -138,6 +142,8 @@ export const resources = {
   ar: {
         accounting: accountingAr,
         admin: adminAr,
+        "assembly-cost-type": assemblyCostTypeAr,
+        assemblyCostType: assemblyCostTypeAr,
         auth: authAr,
         batch: batchAr,
         "customer-payment": customerPaymentAr,

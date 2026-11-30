@@ -536,6 +536,16 @@ export const MODULES = {
       reverse: { permission: true, event: "reversed" },
     },
   },
+  assembly_cost_type: {
+    product: "inventory",
+    sidebar: {
+      group: "inventory",
+      icon: "hammer",
+      path: "/assembly-cost-types",
+      label: { en: "Assembly cost types", ar: "أنواع تكلفة التجميع" },
+    },
+    actions: CRUD,
+  },
   inventory_adjustment: {
     product: "inventory",
     sidebar: {
