@@ -41,7 +41,7 @@ The Books Worker keeps its own role. Reducing it to read-only on plan and catalo
 ## Backup admin and recovery
 - Always keep at least two active `super_admin` admins. Invite the second one from the admin app (Admins) with a different email and a different authenticator device.
 - Lost password: an admin with the right permission can disable the account and invite again; check the Admins screen for what your role allows.
-- Lost authenticator, with another super admin available: that admin invites a new account for the same person under a new email, then disables the old one. There is no reset-authenticator route yet.
+- Lost authenticator, with another admin holding `reset:platform-admin` (super_admin has it): open the lost admin in Admins and press Reset authenticator. Their sessions end and you get a one-time link (24h, shown once). They open it, enter their name field, their current password, and scan a new code. Roles stay. You cannot reset yourself, and the last active super_admin cannot be reset, so keep two.
 - Lost the only super admin: the bootstrap command (`pnpm --filter @avuny/platform-server bootstrap:admin`) does nothing while any admin row exists. If no admin ever finished setup (status `invited` and no TOTP), you can delete that row and run it again:
   ```sql
   SELECT id, email, status FROM platform_admins;
@@ -51,6 +51,6 @@ The Books Worker keeps its own role. Reducing it to read-only on plan and catalo
 - Invite links expire after 24 hours. If a link expired before use and no admin row exists, run the bootstrap command again.
 
 ## Known gaps
-- No authenticator reset route and no key versioning for `PLATFORM_TOTP_ENC_KEY`. Worth building before the key ever needs rotating.
+- No key versioning for `PLATFORM_TOTP_ENC_KEY`. Worth building before the key ever needs rotating.
 - No network allow-list for the admin app (Q17 chose none at first).
 - Old `/admin` removal (A7-03) is not done.

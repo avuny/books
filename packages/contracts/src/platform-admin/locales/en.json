@@ -147,6 +147,19 @@
       "confirmingLabel": "Disabling…",
       "cancelLabel": "Cancel"
     },
+    "resetAuthenticator": {
+      "label": "Reset authenticator",
+      "title": "Reset this admin's authenticator?",
+      "description": "Their sessions end now and their current authenticator stops working. You get a one-time link to share with them. They open it, enter their current password and set up a new authenticator. Roles stay as they are.",
+      "confirmLabel": "Reset authenticator",
+      "confirmingLabel": "Resetting…",
+      "cancelLabel": "Cancel",
+      "createdTitle": "Reset link ready",
+      "createdDescription": "Share this link with the admin. It works once, expires in 24 hours and is not shown again. On the page they enter their name, their current password, then scan the new code.",
+      "copyLabel": "Copy link",
+      "copiedLabel": "Copied",
+      "doneLabel": "Done"
+    },
     "detail": {
       "backLabel": "Back to admins",
       "profileTitle": "Profile",

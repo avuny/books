@@ -515,6 +515,142 @@ export async function disableAdmin(
   })
 }
 
+/* ------------------------------------------------------ authenticator reset */
+
+/**
+ * Authenticator reset for an admin who lost their device. Clears TOTP, puts the
+ * admin back to `invited` (no login possible), revokes their sessions and issues
+ * a one-time link (24h, shown once). The admin follows it, re-enters their
+ * current password and enrolls a new authenticator. Roles are kept. A reset
+ * invite has an empty role list, which is how acceptance tells it from a
+ * normal invite. The last active super_admin cannot be reset (PA-R3).
+ */
+export async function resetAuthenticator(
+  db: DB,
+  caller: PlatformAdmin,
+  adminId: string,
+  ctx: RequestContext
+): Promise<
+  ManagementResult<
+    InviteAdminResult,
+    | typeof Code.ADMIN_NOT_FOUND
+    | typeof Code.SELF_EDIT_DENIED
+    | typeof Code.ADMIN_NOT_ACTIVE
+    | typeof Code.LAST_SUPER_ADMIN
+  >
+> {
+  const [target] = await db
+    .select()
+    .from(platformAdmins)
+    .where(eq(platformAdmins.id, adminId))
+    .limit(1)
+  if (!target)
+    return fail({ error: Code.ADMIN_NOT_FOUND, msg: "No such admin" })
+  if (target.id === caller.id) {
+    return fail({
+      error: Code.SELF_EDIT_DENIED,
+      msg: "Cannot reset your own authenticator",
+    })
+  }
+  if (target.status !== "active") {
+    return fail({ error: Code.ADMIN_NOT_ACTIVE, msg: "Admin is not active" })
+  }
+
+  const [superRole] = await db
+    .select({ id: platformRoles.id })
+    .from(platformRoles)
+    .where(eq(platformRoles.key, "super_admin"))
+    .limit(1)
+  const superId = superRole?.id ?? "00000000-0000-0000-0000-000000000000"
+
+  // Guarded single statement: a super_admin target needs another ACTIVE one.
+  const updated = (
+    await db.execute<{ id: string }>(sql`
+      with locked as (
+        select ar.admin_id
+        from platform_admin_roles ar
+        join platform_admins a on a.id = ar.admin_id
+        where ar.role_id = ${superId} and a.status = 'active'
+        order by ar.admin_id
+        for update of ar, a
+      )
+      update platform_admins
+      set status = 'invited', totp_secret_enc = null, totp_enabled_at = null,
+          updated_at = now()
+      where id = ${adminId}
+        and status = 'active'
+        and (
+          not exists (
+            select 1 from platform_admin_roles
+            where admin_id = ${adminId} and role_id = ${superId}
+          )
+          or exists (select 1 from locked where admin_id <> ${adminId})
+        )
+      returning id
+    `)
+  ).rows
+  if (updated.length === 0) {
+    return fail({
+      error: Code.LAST_SUPER_ADMIN,
+      msg: "The last active super_admin cannot be reset",
+    })
+  }
+
+  const now = new Date()
+  await db
+    .update(platformAdminSessions)
+    .set({ revokedAt: now, updatedAt: now })
+    .where(
+      and(
+        eq(platformAdminSessions.adminId, adminId),
+        isNull(platformAdminSessions.revokedAt)
+      )
+    )
+  // One usable link at a time: a new reset replaces any pending one.
+  await db
+    .update(platformInvites)
+    .set({ revokedAt: now, updatedAt: now })
+    .where(
+      and(
+        eq(platformInvites.email, target.email),
+        isNull(platformInvites.acceptedAt),
+        isNull(platformInvites.revokedAt)
+      )
+    )
+
+  const token = randomBytes(PLATFORM_TOKEN_BYTES).toString("hex")
+  const expiresAt = new Date(Date.now() + PLATFORM_INVITE_TTL_HOURS * 3_600_000)
+  const [invite] = await db
+    .insert(platformInvites)
+    .values({
+      email: target.email,
+      roleIds: [],
+      tokenHash: hashPlatformToken(token),
+      expiresAt,
+      invitedBy: caller.id,
+    })
+    .returning({ id: platformInvites.id })
+
+  await writePlatformAudit(db, {
+    adminId: caller.id,
+    action: PLATFORM_AUDIT_ACTIONS.ADMIN_AUTHENTICATOR_RESET,
+    resource: "platform-admin",
+    resourceId: adminId,
+    before: { status: "active", totp: "enabled" },
+    after: { status: "invited", totp: "cleared", inviteId: invite!.id },
+    ipAddress: ctx.ipAddress,
+  })
+
+  const base = config.WEB_APP_URL.replace(/\/+$/, "")
+  return ok({
+    data: {
+      inviteId: invite!.id,
+      inviteUrl: `${base}/accept-invite?token=${token}`,
+      expiresAt: expiresAt.toISOString(),
+    },
+  })
+}
+
 /** Live session count for the detail view. */
 export async function countActiveSessions(
   db: DB,
