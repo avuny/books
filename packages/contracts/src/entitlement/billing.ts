@@ -10,6 +10,8 @@ export const BillingErrorCode = {
   INVOICE_NOT_OPEN: "INVOICE_NOT_OPEN",
   TRANSFER_ALREADY_SUBMITTED: "TRANSFER_ALREADY_SUBMITTED",
   GATEWAY_UNAVAILABLE: "GATEWAY_UNAVAILABLE",
+  NO_LIVE_SUBSCRIPTION: "NO_LIVE_SUBSCRIPTION",
+  INVALID_TRANSITION: "INVALID_TRANSITION",
 } as const
 export type BillingErrorCode =
   (typeof BillingErrorCode)[keyof typeof BillingErrorCode]
@@ -57,6 +59,8 @@ export const BillingOverviewSchema = z.object({
       status: z.string(),
       currentPeriodEnd: z.string().nullable(),
       trialEndsAt: z.string().nullable(),
+      /** True once the buyer asked to cancel: access continues until `currentPeriodEnd`. */
+      cancelAtPeriodEnd: z.boolean(),
     })
     .nullable(),
   invoices: z.array(BillingInvoiceSchema),

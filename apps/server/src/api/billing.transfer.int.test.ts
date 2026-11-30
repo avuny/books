@@ -168,6 +168,56 @@ describe("billing by bank transfer (integration)", () => {
     expect(view.bankTransfer?.bankName).toBe("Test Bank")
   })
 
+  it("lets the buyer cancel at period end and take it back", async () => {
+    const { owner, org } = await createUserWithOrganization(t.app)
+    const base = `/billing/organizations/${org.id}`
+    expectFailure(
+      await owner.api.post(`${base}/cancel`),
+      404,
+      "NO_LIVE_SUBSCRIPTION"
+    )
+    const inv = expectOk(
+      await owner.api.post<{ invoice: BillingInvoice }>(
+        `${base}/transfer-checkout`,
+        { json: { planId, currency: "EGP", interval: "monthly" } }
+      ),
+      200
+    )
+    await owner.api.post(`${base}/invoices/${inv.invoice.id}/transfer`, {
+      json: { reference: "TRX-CANCEL" },
+    })
+    const [pay] = await db
+      .select()
+      .from(payments)
+      .where(eq(payments.invoiceId, inv.invoice.id))
+    await db.transaction(async (tx) => {
+      const s = await confirmPayment(tx, pay!.id)
+      await activatePaidInvoice(tx, s.invoiceId)
+    })
+
+    const canceled = expectOk(
+      await owner.api.post<BillingOverview>(`${base}/cancel`),
+      200
+    )
+    expect(canceled.subscription).toMatchObject({
+      status: "canceling",
+      cancelAtPeriodEnd: true,
+    })
+    const resumed = expectOk(
+      await owner.api.post<BillingOverview>(`${base}/resume`),
+      200
+    )
+    expect(resumed.subscription).toMatchObject({
+      status: "active",
+      cancelAtPeriodEnd: false,
+    })
+    expectFailure(
+      await owner.api.post(`${base}/resume`),
+      409,
+      "INVALID_TRANSITION"
+    )
+  })
+
   it("keeps another organization's invoices private", async () => {
     const a = await createUserWithOrganization(t.app)
     const b = await createUserWithOrganization(t.app)

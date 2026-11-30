@@ -34,6 +34,7 @@ export function BillingPage({ orgId }: { orgId: string }) {
   const [interval, setInterval] = useState<BuyerInterval>("monthly")
   const [currencyPick, setCurrencyPick] = useState<string>("")
   const [redirecting, setRedirecting] = useState(false)
+  const [confirmCancel, setConfirmCancel] = useState(false)
   const [references, setReferences] = useState<Record<string, string>>({})
   const [proofs, setProofs] = useState<Record<string, string>>({})
 
@@ -80,13 +81,67 @@ export function BillingPage({ orgId }: { orgId: string }) {
         </CardHeader>
         {overview.subscription?.currentPeriodEnd && (
           <CardContent className="text-sm text-muted-foreground">
-            {t("billing.renews", {
-              date: new Date(
-                overview.subscription.currentPeriodEnd
-              ).toLocaleDateString(),
-            })}
+            {t(
+              overview.subscription.cancelAtPeriodEnd
+                ? "billing.endsOn"
+                : "billing.renews",
+              {
+                date: new Date(
+                  overview.subscription.currentPeriodEnd
+                ).toLocaleDateString(),
+              }
+            )}
           </CardContent>
         )}
+        {overview.subscription?.currentPeriodEnd &&
+          overview.subscription.status !== "created" && (
+            <CardContent className="flex flex-wrap items-center gap-2">
+              {overview.subscription.cancelAtPeriodEnd ? (
+                <Button
+                  variant="outline"
+                  disabled={actions.pending}
+                  onClick={() => void actions.resumePlan()}
+                >
+                  {t("billing.resume")}
+                </Button>
+              ) : confirmCancel ? (
+                <>
+                  <span className="text-sm">
+                    {t("billing.cancelConfirm", {
+                      date: overview.subscription.currentPeriodEnd
+                        ? new Date(
+                            overview.subscription.currentPeriodEnd
+                          ).toLocaleDateString()
+                        : "",
+                    })}
+                  </span>
+                  <Button
+                    variant="destructive"
+                    disabled={actions.pending}
+                    onClick={() => {
+                      setConfirmCancel(false)
+                      void actions.cancelPlan()
+                    }}
+                  >
+                    {t("billing.cancelConfirmYes")}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={() => setConfirmCancel(false)}
+                  >
+                    {t("billing.cancelConfirmNo")}
+                  </Button>
+                </>
+              ) : (
+                <Button
+                  variant="outline"
+                  onClick={() => setConfirmCancel(true)}
+                >
+                  {t("billing.cancel")}
+                </Button>
+              )}
+            </CardContent>
+          )}
       </Card>
 
       <div className="flex flex-wrap items-end gap-4">

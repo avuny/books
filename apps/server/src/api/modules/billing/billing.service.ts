@@ -1,4 +1,4 @@
-import { and, asc, desc, eq } from "drizzle-orm"
+import { and, asc, desc, eq, inArray } from "drizzle-orm"
 import {
   invoices,
   organizations,
@@ -12,6 +12,7 @@ import {
 } from "@avuny/db"
 import {
   BillingErrorCode as Code,
+  SUBSCRIPTION_LIVE_STATUSES,
   type BillingInvoice,
   type BillingOverview,
   type BillingPlan,
@@ -29,6 +30,7 @@ import {
   InvoiceError,
   loadBankTransferDetails,
   submitPayment,
+  transitionSubscription,
 } from "@avuny/entitlements"
 import { fail, ok, type Result } from "@avuny/utils"
 
@@ -102,6 +104,7 @@ export async function getBillingOverview(
             status: live.sub.status,
             currentPeriodEnd: iso(live.sub.currentPeriodEnd),
             trialEndsAt: iso(live.sub.trialEndsAt),
+            cancelAtPeriodEnd: live.sub.cancelAtPeriodEnd,
           }
         : null,
       invoices: await toInvoiceDtos(db, orgId),
@@ -109,6 +112,47 @@ export async function getBillingOverview(
       providers: await listBuyerProviders(db, orgId, billingMode()),
     },
   })
+}
+
+/**
+ * The buyer cancels at the end of the paid period (access stays until then) or takes it back.
+ * Nothing is refunded or cut off early here; the lifecycle machine decides what is allowed.
+ */
+export async function changeCancellation(
+  db: DB,
+  orgId: string,
+  action: "cancel" | "resume"
+): Promise<R<BillingOverview>> {
+  const code = await db.transaction(async (tx) => {
+    const [live] = await tx
+      .select({ id: subscriptions.id })
+      .from(subscriptions)
+      .where(
+        and(
+          eq(subscriptions.orgId, orgId),
+          inArray(subscriptions.status, [...SUBSCRIPTION_LIVE_STATUSES])
+        )
+      )
+      .orderBy(desc(subscriptions.createdAt))
+      .limit(1)
+    if (!live) return Code.NO_LIVE_SUBSCRIPTION
+    const r = await transitionSubscription(
+      tx,
+      live.id,
+      {
+        type: action === "cancel" ? "cancel_requested" : "resume_requested",
+        at: new Date(),
+      },
+      { cause: `buyer_${action}` }
+    )
+    if (!r.ok)
+      return r.code === "INVALID_TRANSITION"
+        ? Code.INVALID_TRANSITION
+        : Code.NO_LIVE_SUBSCRIPTION
+    return null
+  })
+  if (code) return failCode(code)
+  return getBillingOverview(db, orgId)
 }
 
 export const billingMode = (): BillingMode =>

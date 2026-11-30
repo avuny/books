@@ -6,6 +6,8 @@ import { useQueryClient } from "@tanstack/react-query"
 
 import {
   getGetBillingOverviewQueryKey,
+  useCancelBillingSubscription,
+  useResumeBillingSubscription,
   useGetBillingOverview,
   useListBillingPlans,
   useStartGatewayCheckout,
@@ -54,6 +56,7 @@ export interface BillingOverviewView {
     planName: string
     status: string
     currentPeriodEnd: string | null
+    cancelAtPeriodEnd: boolean
   } | null
   invoices: BillingInvoiceView[]
   bankTransfer: BankDetailsView | null
@@ -80,10 +83,32 @@ export function useBillingActions(orgId: string) {
     mutation: { onSuccess: refresh },
   })
   const submit = useSubmitBillingTransfer({ mutation: { onSuccess: refresh } })
+  const cancel = useCancelBillingSubscription({
+    mutation: { onSuccess: refresh },
+  })
+  const resume = useResumeBillingSubscription({
+    mutation: { onSuccess: refresh },
+  })
 
   return {
-    pending: gateway.isPending || transfer.isPending || submit.isPending,
-    error: gateway.error ?? transfer.error ?? submit.error,
+    pending:
+      gateway.isPending ||
+      transfer.isPending ||
+      submit.isPending ||
+      cancel.isPending ||
+      resume.isPending,
+    error:
+      gateway.error ??
+      transfer.error ??
+      submit.error ??
+      cancel.error ??
+      resume.error,
+    async cancelPlan() {
+      await cancel.mutateAsync({ orgId })
+    },
+    async resumePlan() {
+      await resume.mutateAsync({ orgId })
+    },
     /** Resolves with the URL to send the buyer to. */
     async payWithGateway(o: {
       planId: string
