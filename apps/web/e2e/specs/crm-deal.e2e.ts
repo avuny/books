@@ -64,9 +64,11 @@ test.describe("crm deals (real browser, real API, real database)", () => {
     )
     expect(res.status()).toBe(403)
     const body = (await res.json()) as {
-      error?: { code?: string }
+      success: boolean
+      code?: string
     }
-    expect(body.error?.code).toBe("CRM_MODULE_DISABLED")
+    expect(body.success).toBe(false)
+    expect(body.code).toBe("CRM_MODULE_DISABLED")
 
     // Nothing was created.
     await expect
