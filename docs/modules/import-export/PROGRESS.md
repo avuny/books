@@ -299,3 +299,11 @@ Owner decision (2026-11-30): build vendor-specific synthetic fixtures from offic
 - Page `/organization/{orgId}/data/import/package`: upload a ZIP, the server returns the plan (`packages/open`), the page lists entities in dependency order with rows, omitted count, missing relations and whether the caller may import each. "Stage all files" creates one import job per allowed entity (analysed, same flow as a CSV upload) and links to each job.
 - Mapping, validation and the run stay per entity on the existing screens. Nothing is written to business data from this page. Entities the caller may not import are listed and skipped. Staging can be repeated after a failure: entities already staged are skipped within the page session.
 - Gaps: staged jobs use source system "generic"; no automatic chaining of map/validate/run across entities; a reload loses the "already staged" memory of the page (jobs stay in history); no UI test, web typecheck only.
+
+## Source system auto-detect (Bot-004, 2026-12-01)
+
+- The required "where does the file come from" select is gone from the upload step. After the file is parsed, `detectSourceSystem(headers, entity)` (contracts, `profiles/detect.ts`) guesses the system and the format step shows "This looks like a X file. Change?" with the select as the override. The user's choice always wins.
+- Rule: only headers that exactly one vendor shows (from the profiles' sample or vendor-table headers, never documentation-only ones) count, generic words like Name or Type never count. A vendor is named only with two or more such headers and no hit from another vendor. One hit, a QuickBooks/Zoho overlap, or no hit gives "generic", and the page says it could not tell.
+- Odoo is never auto-detected: no Odoo field names are confirmed, so it has no vendor-only headers. It stays available in the override.
+- Not used: sheet names, file names, package manifest (no vendor document confirms a pattern there), and saved mapping templates (they stay a separate suggestion in the mapping step).
+- Staged package jobs still use "generic". Tests: `profiles/detect.test.ts` (7 cases, synthetic header rows). No component test for the wizard line; verified by typecheck only.

@@ -242,6 +242,10 @@
       "zoho": "Zoho Books",
       "odoo": "Odoo"
     },
+    "sourceLooksLike": "This looks like a {system} file. Change?",
+    "sourceUnsure": "Could not tell where this file came from, so it will use generic mapping. You can pick a system below.",
+    "sourceChosen": "You chose {system}.",
+    "sourceChange": "Change where the file comes from",
     "sourceSystemHint": "Vendor column names are matched only where the vendor's own documentation shows them."
   },
   "export": {
