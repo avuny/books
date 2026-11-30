@@ -166,6 +166,8 @@
         "IMPORT_GROUP_INVALID": "The document was not created because some of its rows have errors",
         "IMPORT_GROUP_HEADER_MISMATCH": "The document header differs between rows",
         "IMPORT_TOTAL_MISMATCH": "The total in the file differs from the computed total",
+        "IMPORT_GROUP_UNBALANCED": "Debits and credits of this entry are not equal",
+        "ITEM_OPENING_STOCK_NEW_ONLY": "Opening stock can only be set when an item is created",
         "IMPORT_DUPLICATE_EXISTING": "Already exists or was imported before"
       }
     },
