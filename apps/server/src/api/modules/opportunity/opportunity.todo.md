@@ -158,3 +158,25 @@ Do NOT merge, do NOT push to dev/main, do NOT create the PR (coordinator does th
   (the viewer test must register the invited identifier).
 - `pnpm lint` has no eslint config anywhere in the repo (pre-existing); CI does not run lint. Noted, not fixed here.
 - Turbo server typecheck with `NODE_OPTIONS=--max-old-space-size=1400` aborted (exit 134, OOM); plain `tsc --noEmit` with 3000MB passes.
+
+## CI fix (PR #326, head 190b64c3) — 2026-11-30
+
+- Tests workflow failed twice (PR-triggered run 46419911589 + dispatched
+  run 46419918402, same head): API integration tests + Web e2e tests
+  failed; Unit, Platform API integration, Typecheck & build, Deploy +
+  smoke all green. The log/artifact download needs a user approval that
+  timed out, so the cause was diagnosed from the code (see below); the
+  approval is still outstanding — the parent should surface it.
+- Causes (all in the new P4 tests, not production code):
+  1. Reporting from/to test queried May 2026 while the second win closed
+     "now" (Nov 30) — won:0, expected won:1. Fix: backdate the second win
+     into the period (2026-05-15) so the range selects exactly one win.
+  2. Disable/re-enable test created a lead AFTER `disableCrm` — lead
+     writes are module-gated too, so the arrange itself 403s. Fix: reuse
+     the existing deal's `leadId` for the rejected create.
+  3. E2E `getByText(empty.title)` (disabled list + Arabic) and
+     `getByText(report.noClosedDeals)` (pipeline) hit Playwright strict
+     mode: the DataTable renders the empty state twice (desktop + mobile)
+     and the report card renders noClosedDeals twice (win-rate + average
+     sections). Fix: `.first()`, matching the `crm-lead.e2e.ts` precedent.
+- Fix commit: `fix(crm): correct P4 int/e2e test arranges (DEAL-P4-01/02)`.

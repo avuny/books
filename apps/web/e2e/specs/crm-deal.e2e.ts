@@ -213,7 +213,7 @@ test.describe("crm deals (real browser, real API, real database)", () => {
     await expect(
       page.getByRole("link", { name: t("list.title"), exact: true })
     ).toHaveCount(0)
-    await expect(page.getByText(t("empty.title"))).toBeVisible()
+    await expect(page.getByText(t("empty.title")).first()).toBeVisible()
 
     // The create form needs a lead to submit, and no lead can exist while
     // CRM is locked — so the write rejection is proven through the API.
@@ -257,7 +257,11 @@ test.describe("crm deals (real browser, real API, real database)", () => {
     await expect(
       page.getByRole("heading", { name: t("report.title") })
     ).toBeVisible()
-    await expect(page.getByText(t("report.noClosedDeals"))).toBeVisible()
+    // The report card shows the no-closed-deals copy twice (win-rate and
+    // average-size sections); exactly one is asserted here.
+    await expect(
+      page.getByText(t("report.noClosedDeals")).first()
+    ).toBeVisible()
     await expect(page.getByText(t("report.noOpenDeals"))).toBeVisible()
   })
 
@@ -276,7 +280,9 @@ test.describe("crm deals (real browser, real API, real database)", () => {
       await expect(
         page.getByRole("heading", { name: ar("list.title") })
       ).toBeVisible()
-      await expect(page.getByText(ar("empty.title"))).toBeVisible()
+      // The shared DataTable renders the empty state twice (desktop table +
+      // `md:hidden` mobile block); exactly one is visible per viewport.
+      await expect(page.getByText(ar("empty.title")).first()).toBeVisible()
       // RTL: the document direction follows the Arabic locale.
       await expect(page.locator("html")).toHaveAttribute("dir", "rtl")
     })

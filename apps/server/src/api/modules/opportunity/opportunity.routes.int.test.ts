@@ -694,13 +694,18 @@ describe("opportunity routes (integration)", { timeout: 120_000 }, () => {
       const { db } = await import("../../db.js")
 
       const oldWin = await winDeal(owner, org, { amountMinor: "1000" })
-      // Backdate the close so it falls outside the queried period
-      // (arrange-only: the API always stamps `won_at` with now).
+      // Backdate both closes (arrange-only: the API always stamps `won_at`
+      // with now): the first falls outside the queried period, the second
+      // inside it, so the range selects exactly one win.
       await db
         .update(crmOpportunities)
         .set({ wonAt: new Date("2026-01-05T10:00:00Z") })
         .where(eq(crmOpportunities.id, oldWin.id))
-      await winDeal(owner, org, { amountMinor: "4000" })
+      const mayWin = await winDeal(owner, org, { amountMinor: "4000" })
+      await db
+        .update(crmOpportunities)
+        .set({ wonAt: new Date("2026-05-15T10:00:00Z") })
+        .where(eq(crmOpportunities.id, mayWin.id))
 
       const report = expectOk(
         await owner.api.get<PipelineReportResponse>(reportBase(org.id), {
@@ -780,12 +785,13 @@ describe("opportunity routes (integration)", { timeout: 120_000 }, () => {
 
       await disableCrm(org.id)
 
-      // Every write is rejected with CRM_MODULE_DISABLED.
-      const lead = await createLead(owner, org)
+      // Every write is rejected with CRM_MODULE_DISABLED. (No lead can be
+      // created while CRM is disabled — lead writes are gated too — so the
+      // rejected create reuses the existing deal's lead.)
       await expectFailure(
         await owner.api.post(base, {
           json: {
-            leadId: lead.id,
+            leadId: before.leadId,
             title: "Locked",
             ownerId: owner.id,
             currencyCode: "USD",
