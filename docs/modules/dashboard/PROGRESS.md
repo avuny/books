@@ -20,7 +20,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
 | 1 | Contracts and server skeleton | AC1, 6, 7 | [x] merged; real-app role/module tests added |
 | 2 | Money widgets | AC3, 4, 8, 10, 11 | [~] W1 to W6, W10, W13 merged (#228, #234); AC4 reconciliation test against the reports still to do |
 | 3 | Receivables, attention, stock, activity, chart | AC2, 5 | [~] W8, W9 (#252) and W12 (#254) merged; W14 (#260), W11 (#261) and W7 (#266) merged: all backend widget handlers exist; see Open gaps |
-| 4 | Web | AC9 | [~] query/format foundation #309; no rendered UI yet |
+| 4 | Web | AC9 | [~] query/format foundation #309; header, period/compare (URL) and KPI row built (income, expenses, net profit, cash on hand, sales, purchases). Other widgets, custom range, axe and role e2e still to do |
 | 5 | Hardening | SPEC 10 | [ ] |
 
 ## Open gaps (read before calling the dashboard backend or UI done)
@@ -28,7 +28,7 @@ These are known, not hidden by a green CI. Remove a line only when its work is m
 1. **Real database integration coverage is partial.** Merged dashboard suites: routes and tenant/layout contracts (#269), module on/off (#278), managed role matrix and explicit deny (#289), sales numbers with draft/reversed/second-currency rows (#291), and two organizations with different sales totals (#292). Remaining: ledger widgets against source reports (AC4), purchases numbers and draft/reversed bills (AC11), aging currency cases (AC14), and W8 to W14 with real rows. Passing suites from other modules do not close these dashboard gaps. New organizations need module overrides, owner switches and entitlement recompute for sales and purchasing.
 2. **W11 attention list: all rows built** (drafts, purchase orders with quantity still to receive, accounting periods open past end, overdue receivables and payables, items below reorder, receipts not yet billed). Only the unit tests cover them; the SQL has no real-database test yet (see 1).
 3. **W11 purchase orders to receive** now uses remaining base quantity (ordered minus cancelled minus received, above zero, open statuses). No real-database test yet (see 1).
-4. **Web UI (phase 4)** not started: widget states, layout, en and ar (RTL), 360, 768 and 1280 px, light and dark, screenshots, axe scan, role e2e.
+4. **Web UI (phase 4)** partly built: header and KPI row only. Still missing: chart, attention, aging, stock, activity, cash breakdown, custom range, axe scan, role e2e. Screenshots so far came from a mocked API harness (not a real database run), at 360/768/1280, en/ar, light/dark.
 5. **Performance (phase 5)** not started: AR and AP aging load all posted invoices and bills into memory; the chart reads one P&L per month (max 12). Measure p95 before release.
 6. D1 to D6 are documented implementation defaults and apply to this work, not pending questions. Change them if Khaled asks.
 

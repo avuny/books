@@ -11,6 +11,10 @@ import {
   commonTranslationsEn,
 } from "@avuny/contracts/common"
 import {
+  dashboardTranslationsAr,
+  dashboardTranslationsEn,
+} from "@avuny/contracts/dashboard"
+import {
   customerPaymentTranslationsAr,
   customerPaymentTranslationsEn,
 } from "@avuny/contracts/customer-payment"
@@ -145,6 +149,7 @@ export const resources = {
     unit: unitTranslationsEn,
     "unit-collection": unitCollectionTranslationsEn,
     user: userTranslationsEn,
+    dashboard: dashboardTranslationsEn,
     "vendor-bill": vendorBillTranslationsEn,
     "vendor-payment": vendorPaymentTranslationsEn,
     warehouse: warehouseTranslationsEn,
@@ -179,6 +184,7 @@ export const resources = {
     unit: unitTranslationsAr,
     "unit-collection": unitCollectionTranslationsAr,
     user: userTranslationsAr,
+    dashboard: dashboardTranslationsAr,
     "vendor-bill": vendorBillTranslationsAr,
     "vendor-payment": vendorPaymentTranslationsAr,
     warehouse: warehouseTranslationsAr,

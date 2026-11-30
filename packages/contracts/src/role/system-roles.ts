@@ -54,6 +54,8 @@ export const SYSTEM_ROLES: readonly SystemRoleDefinition[] = [
       // to list leads (and options). Administrator already covers it
       // via allow("*", "*"); Team manager gets no lead grants.
       allow("lead", "list"),
+      // DEAL-P1 (issue #237): same for `list:opportunity`.
+      allow("opportunity", "list"),
     ],
   },
 ]
