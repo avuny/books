@@ -1,10 +1,19 @@
-import { OpportunityErrorCode } from "@avuny/contracts/opportunity"
+import {
+  OpportunityErrorCode,
+  isClosableStage,
+  resolveStage,
+} from "@avuny/contracts/opportunity"
 import type { OpportunityStage } from "@avuny/contracts/opportunity"
 
 /**
  * Allowed stage transitions (SPEC §3.1). Open stages may move forward or
  * backward between each other; WON is terminal; LOST reopens to
  * NEGOTIATION only. A move to the same stage is not a transition.
+ *
+ * The table is the transition model; whether a stage is open, terminal or
+ * closable comes from the canonical contracts resolver
+ * (`resolveStage` / `isClosableStage`), never from a second local copy of
+ * the stage list (pipeline PIP-P2).
  */
 const ALLOWED_TRANSITIONS: Readonly<
   Record<OpportunityStage, readonly OpportunityStage[]>
@@ -21,6 +30,9 @@ export function canAdvance(
   from: OpportunityStage,
   to: OpportunityStage
 ): boolean {
+  // Unknown stages are rejected, not thrown on (PIP-P2): a value outside
+  // the seeded enum has no row in the transition table.
+  if (!resolveStage(from) || !resolveStage(to)) return false
   return ALLOWED_TRANSITIONS[from].includes(to)
 }
 
@@ -29,15 +41,15 @@ export function canAdvance(
  * requires NEGOTIATION and a reason; reopening requires LOST.
  */
 export function canWin(from: OpportunityStage): boolean {
-  return from === "NEGOTIATION"
+  return isClosableStage(from)
 }
 
 export function canLose(from: OpportunityStage): boolean {
-  return from === "NEGOTIATION"
+  return isClosableStage(from)
 }
 
 export function canReopen(from: OpportunityStage): boolean {
-  return from === "LOST"
+  return resolveStage(from)?.stage === "LOST"
 }
 
 /**
