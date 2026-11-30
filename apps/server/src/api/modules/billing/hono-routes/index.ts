@@ -22,6 +22,7 @@ import { honoPath, jsonError, jsonOk } from "../../shared/route-helpers.js"
 import { db } from "../../../db.js"
 import { config } from "../../../config.js"
 import {
+  changeCancellation,
   getBillingOverview,
   listBuyerPlans,
   startGatewayCheckout,
@@ -55,6 +56,15 @@ const errorMap = {
   [Code.TRANSFER_ALREADY_SUBMITTED]: {
     statusCode: 409,
     responseMessage: "A transfer is already waiting for review on this invoice",
+  },
+  [Code.NO_LIVE_SUBSCRIPTION]: {
+    statusCode: 404,
+    responseMessage: "There is no active subscription",
+  },
+  [Code.INVALID_TRANSITION]: {
+    statusCode: 409,
+    responseMessage:
+      "That is not possible for the subscription in its current state",
   },
 } as const
 const codes = Object.values(Code) as [string, ...string[]]
@@ -202,3 +212,47 @@ billingRoutes.openapi(planList, async (c) => {
   c.header("Cache-Control", "private, max-age=60")
   return handleResult({ c, result: await listBuyerPlans(db), ...opts })
 })
+
+const cancelRoute = createRoute({
+  method: "post",
+  path: "/organizations/{orgId}/cancel",
+  operationId: "cancelBillingSubscription",
+  tags: ["billing"],
+  summary: "Cancel at the end of the paid period",
+  middleware: [requireAuth, requirePermission("update:organization")] as const,
+  request: { params: BillingOrgParamsSchema },
+  responses: {
+    ...base,
+    200: jsonOk("Billing overview", BillingOverviewSchema),
+  },
+})
+billingRoutes.use(honoPath(cancelRoute.path), requireAuth)
+billingRoutes.openapi(cancelRoute, async (c) =>
+  handleResult({
+    c,
+    result: await changeCancellation(db, c.req.valid("param").orgId, "cancel"),
+    ...opts,
+  })
+)
+
+const resumeRoute = createRoute({
+  method: "post",
+  path: "/organizations/{orgId}/resume",
+  operationId: "resumeBillingSubscription",
+  tags: ["billing"],
+  summary: "Take back a cancellation before the period ends",
+  middleware: [requireAuth, requirePermission("update:organization")] as const,
+  request: { params: BillingOrgParamsSchema },
+  responses: {
+    ...base,
+    200: jsonOk("Billing overview", BillingOverviewSchema),
+  },
+})
+billingRoutes.use(honoPath(resumeRoute.path), requireAuth)
+billingRoutes.openapi(resumeRoute, async (c) =>
+  handleResult({
+    c,
+    result: await changeCancellation(db, c.req.valid("param").orgId, "resume"),
+    ...opts,
+  })
+)
