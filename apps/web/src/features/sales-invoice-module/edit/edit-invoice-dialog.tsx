@@ -112,7 +112,7 @@ export function EditInvoiceDialog({ orgId, invoice, onClose }: Props) {
           {invoice.lines.map((l, i) => (
             <div
               key={l.id}
-              className="grid grid-cols-[1fr_6rem] items-center gap-2"
+              className="grid grid-cols-[1fr_8rem] items-center gap-2"
             >
               <span className="text-sm break-words">
                 {l.itemName ?? l.itemId}{" "}
