@@ -91,6 +91,7 @@ import { Route as OrganizationOrgIdSalesOrdersEditOrderIdRouteImport } from './r
 import { Route as OrganizationOrgIdWarehousesWarehouseIdIndexRouteImport } from './routes/organization/$orgId/warehouses/$warehouseId/index'
 import { Route as OrganizationOrgIdDataImportHistoryIndexRouteImport } from './routes/organization/$orgId/data/import/history/index'
 import { Route as OrganizationOrgIdDataImportHistoryJobIdRouteImport } from './routes/organization/$orgId/data/import/history/$jobId'
+import { Route as OrganizationOrgIdDataImportPackageIndexRouteImport } from './routes/organization/$orgId/data/import/package/index'
 import { Route as OrganizationOrgIdWarehousesWarehouseIdLocationsIndexRouteImport } from './routes/organization/$orgId/warehouses/$warehouseId/locations/index'
 import { Route as OrganizationOrgIdWarehousesWarehouseIdLocationsLocationIdRouteImport } from './routes/organization/$orgId/warehouses/$warehouseId/locations/$locationId'
 
@@ -568,6 +569,12 @@ const OrganizationOrgIdDataImportHistoryJobIdRoute =
     path: '/data/import/history/$jobId',
     getParentRoute: () => OrganizationOrgIdRouteRoute,
   } as any)
+const OrganizationOrgIdDataImportPackageIndexRoute =
+  OrganizationOrgIdDataImportPackageIndexRouteImport.update({
+    id: '/data/import/package/',
+    path: '/data/import/package/',
+    getParentRoute: () => OrganizationOrgIdRouteRoute,
+  } as any)
 const OrganizationOrgIdWarehousesWarehouseIdLocationsIndexRoute =
   OrganizationOrgIdWarehousesWarehouseIdLocationsIndexRouteImport.update({
     id: '/warehouses/$warehouseId/locations/',
@@ -665,6 +672,7 @@ export interface FileRoutesByFullPath {
   '/organization/$orgId/data/import/history/$jobId': typeof OrganizationOrgIdDataImportHistoryJobIdRoute
   '/organization/$orgId/warehouses/$warehouseId/locations/$locationId': typeof OrganizationOrgIdWarehousesWarehouseIdLocationsLocationIdRoute
   '/organization/$orgId/data/import/history/': typeof OrganizationOrgIdDataImportHistoryIndexRoute
+  '/organization/$orgId/data/import/package/': typeof OrganizationOrgIdDataImportPackageIndexRoute
   '/organization/$orgId/warehouses/$warehouseId/locations/': typeof OrganizationOrgIdWarehousesWarehouseIdLocationsIndexRoute
 }
 export interface FileRoutesByTo {
@@ -745,6 +753,7 @@ export interface FileRoutesByTo {
   '/organization/$orgId/data/import/history/$jobId': typeof OrganizationOrgIdDataImportHistoryJobIdRoute
   '/organization/$orgId/warehouses/$warehouseId/locations/$locationId': typeof OrganizationOrgIdWarehousesWarehouseIdLocationsLocationIdRoute
   '/organization/$orgId/data/import/history': typeof OrganizationOrgIdDataImportHistoryIndexRoute
+  '/organization/$orgId/data/import/package': typeof OrganizationOrgIdDataImportPackageIndexRoute
   '/organization/$orgId/warehouses/$warehouseId/locations': typeof OrganizationOrgIdWarehousesWarehouseIdLocationsIndexRoute
 }
 export interface FileRoutesById {
@@ -832,6 +841,7 @@ export interface FileRoutesById {
   '/organization/$orgId/data/import/history/$jobId': typeof OrganizationOrgIdDataImportHistoryJobIdRoute
   '/organization/$orgId/warehouses/$warehouseId/locations/$locationId': typeof OrganizationOrgIdWarehousesWarehouseIdLocationsLocationIdRoute
   '/organization/$orgId/data/import/history/': typeof OrganizationOrgIdDataImportHistoryIndexRoute
+  '/organization/$orgId/data/import/package/': typeof OrganizationOrgIdDataImportPackageIndexRoute
   '/organization/$orgId/warehouses/$warehouseId/locations/': typeof OrganizationOrgIdWarehousesWarehouseIdLocationsIndexRoute
 }
 export interface FileRouteTypes {
@@ -920,6 +930,7 @@ export interface FileRouteTypes {
     | '/organization/$orgId/data/import/history/$jobId'
     | '/organization/$orgId/warehouses/$warehouseId/locations/$locationId'
     | '/organization/$orgId/data/import/history/'
+    | '/organization/$orgId/data/import/package/'
     | '/organization/$orgId/warehouses/$warehouseId/locations/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -1000,6 +1011,7 @@ export interface FileRouteTypes {
     | '/organization/$orgId/data/import/history/$jobId'
     | '/organization/$orgId/warehouses/$warehouseId/locations/$locationId'
     | '/organization/$orgId/data/import/history'
+    | '/organization/$orgId/data/import/package'
     | '/organization/$orgId/warehouses/$warehouseId/locations'
   id:
     | '__root__'
@@ -1086,6 +1098,7 @@ export interface FileRouteTypes {
     | '/organization/$orgId/data/import/history/$jobId'
     | '/organization/$orgId/warehouses/$warehouseId/locations/$locationId'
     | '/organization/$orgId/data/import/history/'
+    | '/organization/$orgId/data/import/package/'
     | '/organization/$orgId/warehouses/$warehouseId/locations/'
   fileRoutesById: FileRoutesById
 }
@@ -1673,6 +1686,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OrganizationOrgIdDataImportHistoryJobIdRouteImport
       parentRoute: typeof OrganizationOrgIdRouteRoute
     }
+    '/organization/$orgId/data/import/package/': {
+      id: '/organization/$orgId/data/import/package/'
+      path: '/data/import/package'
+      fullPath: '/organization/$orgId/data/import/package/'
+      preLoaderRoute: typeof OrganizationOrgIdDataImportPackageIndexRouteImport
+      parentRoute: typeof OrganizationOrgIdRouteRoute
+    }
     '/organization/$orgId/warehouses/$warehouseId/locations/': {
       id: '/organization/$orgId/warehouses/$warehouseId/locations/'
       path: '/warehouses/$warehouseId/locations'
@@ -1804,6 +1824,7 @@ interface OrganizationOrgIdRouteRouteChildren {
   OrganizationOrgIdDataImportHistoryJobIdRoute: typeof OrganizationOrgIdDataImportHistoryJobIdRoute
   OrganizationOrgIdWarehousesWarehouseIdLocationsLocationIdRoute: typeof OrganizationOrgIdWarehousesWarehouseIdLocationsLocationIdRoute
   OrganizationOrgIdDataImportHistoryIndexRoute: typeof OrganizationOrgIdDataImportHistoryIndexRoute
+  OrganizationOrgIdDataImportPackageIndexRoute: typeof OrganizationOrgIdDataImportPackageIndexRoute
   OrganizationOrgIdWarehousesWarehouseIdLocationsIndexRoute: typeof OrganizationOrgIdWarehousesWarehouseIdLocationsIndexRoute
 }
 
@@ -1915,6 +1936,8 @@ const OrganizationOrgIdRouteRouteChildren: OrganizationOrgIdRouteRouteChildren =
       OrganizationOrgIdWarehousesWarehouseIdLocationsLocationIdRoute,
     OrganizationOrgIdDataImportHistoryIndexRoute:
       OrganizationOrgIdDataImportHistoryIndexRoute,
+    OrganizationOrgIdDataImportPackageIndexRoute:
+      OrganizationOrgIdDataImportPackageIndexRoute,
     OrganizationOrgIdWarehousesWarehouseIdLocationsIndexRoute:
       OrganizationOrgIdWarehousesWarehouseIdLocationsIndexRoute,
   }
