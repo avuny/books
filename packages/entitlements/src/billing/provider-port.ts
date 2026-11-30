@@ -47,6 +47,8 @@ export interface CheckoutRequest {
   invoiceId?: string
   amountMinor?: number
   description?: string
+  /** Who is paying, for gateways that require billing data. */
+  buyer?: { name?: string; email?: string; phone?: string }
 }
 
 export interface CheckoutSession {

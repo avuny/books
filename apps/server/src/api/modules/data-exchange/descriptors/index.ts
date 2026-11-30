@@ -4,6 +4,7 @@ import type { EntityDescriptor } from "./types.js"
 import { itemsDescriptor } from "./items.js"
 import { customersDescriptor, vendorsDescriptor } from "./parties.js"
 import { openingBalancesDescriptor } from "./opening-balances.js"
+import { journalEntriesDescriptor } from "./journals.js"
 import { purchaseOrdersDescriptor, salesOrdersDescriptor } from "./orders.js"
 import { unitsDescriptor } from "./units.js"
 
@@ -21,6 +22,7 @@ export const DESCRIPTORS: readonly EntityDescriptor[] = [
   openingBalancesDescriptor,
   salesOrdersDescriptor,
   purchaseOrdersDescriptor,
+  journalEntriesDescriptor,
 ]
 
 const byKey = new Map(DESCRIPTORS.map((d) => [d.key, d]))

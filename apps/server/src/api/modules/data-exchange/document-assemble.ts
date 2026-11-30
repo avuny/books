@@ -76,3 +76,44 @@ export function totalMismatch(expected: bigint | null, actual: string, lineCount
   const abs = diff < 0n ? -diff : diff
   return abs > BigInt(lineCount) ? { code: "IMPORT_TOTAL_MISMATCH", params: { expected: expected.toString(), actual } } : null
 }
+
+/**
+ * A journal draft: lines of one date and description. Debits must equal credits (the posting step
+ * checks again, and the period must be open at post time). Never posted by import.
+ */
+export function assembleJournal(rows: readonly DocumentRow[]): Assembled {
+  const ordered = [...rows].sort((a, b) => a.rowNo - b.rowNo)
+  const bad = ordered.filter((r) => r.action === "REJECT").map((r) => r.rowNo)
+  if (bad.length > 0) {
+    return { ok: false, code: "IMPORT_GROUP_INVALID", message: `Rows ${bad.join(", ")} of this entry have errors, so no part of it was created` }
+  }
+  if (ordered.length < 2) return { ok: false, code: "IMPORT_GROUP_INVALID", message: "A journal entry needs at least two lines" }
+  if (ordered.length > 500) return { ok: false, code: "IMPORT_GROUP_INVALID", message: "A journal entry can have at most 500 lines" }
+  const lead = ordered[0]!.input
+  for (const r of ordered.slice(1)) {
+    for (const f of ["date", "description"] as const) {
+      if (r.input[f] != null && r.input[f] !== "" && !same(lead[f], r.input[f])) {
+        return { ok: false, code: "IMPORT_GROUP_HEADER_MISMATCH", message: `Row ${r.rowNo} has a different ${f} than the first row of the entry` }
+      }
+    }
+  }
+  let debit = 0n
+  let credit = 0n
+  const lines = ordered.map((r) => {
+    const d = String(r.input.debit ?? "0").trim() || "0"
+    const c = String(r.input.credit ?? "0").trim() || "0"
+    debit += BigInt(d)
+    credit += BigInt(c)
+    const line: Record<string, unknown> = { accountId: r.input.accountId, debit: d, credit: c }
+    const desc = typeof r.input.lineDescription === "string" ? r.input.lineDescription.trim() : ""
+    if (desc) line.description = desc
+    return line
+  })
+  if (debit !== credit) {
+    return { ok: false, code: "IMPORT_GROUP_UNBALANCED", message: `Debits (${debit}) do not equal credits (${credit})` }
+  }
+  const input: Record<string, unknown> = { date: String(lead.date).trim(), lines }
+  const description = typeof lead.description === "string" ? lead.description.trim() : ""
+  if (description) input.description = description
+  return { ok: true, input, expectedTotal: null, lineCount: ordered.length }
+}

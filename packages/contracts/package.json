@@ -95,6 +95,11 @@
       "import": "./dist/item-category/index.js",
       "default": "./dist/item-category/index.js"
     },
+    "./lead": {
+      "types": "./dist/lead/index.d.ts",
+      "import": "./dist/lead/index.js",
+      "default": "./dist/lead/index.js"
+    },
     "./modules": {
       "types": "./dist/modules/index.d.ts",
       "import": "./dist/modules/index.js",
