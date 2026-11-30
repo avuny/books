@@ -21,6 +21,8 @@ const receiptLine = (over: Partial<BillableReceiptLine> = {}): BillableReceiptLi
     receipt: { id: "rc-1", number: "PR-000001", status: "POSTED", partyId: SUPPLIER, currency: "EGP", purchaseOrderId: "po-1" },
     taxRateBps: 1400,
     billedBaseQty: "0",
+    returnedUnbilledBaseQty: "0",
+    returnedBilledBaseQty: "0",
     ...over,
   }) as unknown as BillableReceiptLine
 

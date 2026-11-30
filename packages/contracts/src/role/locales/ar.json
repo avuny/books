@@ -28,6 +28,7 @@
       "customer_payment": "مدفوعات العملاء",
       "purchase_shipment": "شحنات الموردين",
       "purchase_receipt": "إيصالات الاستلام",
+      "purchase_return": "مرتجعات المشتريات",
       "vendor_bill": "فواتير الموردين",
       "vendor_payment": "مدفوعات الموردين",
       "payment_term": "شروط الدفع",

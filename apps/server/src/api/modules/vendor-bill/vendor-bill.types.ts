@@ -33,6 +33,10 @@ export interface BillableReceiptLine {
   taxRateBps: number
   /** Base quantity already billed on POSTED bills (other than the excluded one). */
   billedBaseQty: string
+  /** Base quantity on POSTED returns against the unbilled part. It is no longer billable (spec PR22). */
+  returnedUnbilledBaseQty: string
+  /** Base quantity on POSTED returns against the billed part. Reversing a bill cannot drop billed below it (PR19a). */
+  returnedBilledBaseQty: string
 }
 
 export interface VendorBillListFilter {

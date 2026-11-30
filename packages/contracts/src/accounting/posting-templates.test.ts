@@ -121,6 +121,12 @@ describe("purchasing", () => {
     expect(shape(same.lines)).toEqual(["Dr ACCOUNTS_PAYABLE 57000", "Cr INVENTORY_ASSET 50000", "Cr INPUT_TAX 7000"])
   })
 
+  it("supplier return of goods moves the cost from inventory back to goods received not invoiced", () => {
+    const t = template({ event: "supplier_return_goods", inventoryCostMinor: "46000" })
+    expect(t.sourceType).toBe(ACCOUNTING_SOURCE_TYPES.SUPPLIER_RETURN_GOODS)
+    expect(shape(t.lines)).toEqual(["Dr GOODS_RECEIVED_NOT_INVOICED 46000", "Cr INVENTORY_ASSET 46000"])
+  })
+
   it("landed cost is capitalized or expensed", () => {
     expect(shape(template({ event: "landed_cost", amountMinor: "9000", capitalize: true }).lines)).toEqual([
       "Dr INVENTORY_ASSET 9000",
@@ -247,6 +253,7 @@ describe("every template", () => {
     { event: "supplier_invoice", receivedGoodsMinor: "100", invoicedGoodsMinor: "70", taxMinor: "10" },
     { event: "purchase_invoice", goodsMinor: "100", taxMinor: "14" },
     { event: "supplier_return", goodsMinor: "100", taxMinor: "14" },
+    { event: "supplier_return_goods", inventoryCostMinor: "100" },
     { event: "landed_cost", amountMinor: "100", capitalize: true },
     { event: "sale_revenue", grossRevenueMinor: "100", discountMinor: "10", taxMinor: "13", settlement: "receivable" },
     { event: "sale_cost", costMinor: "100" },

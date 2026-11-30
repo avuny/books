@@ -118,6 +118,15 @@ export function buildPostingTemplate(event: PostBusinessEventInput): PostingTemp
       ])
     }
 
+    case "supplier_return_goods": {
+      const cost = amt(event.inventoryCostMinor)
+      if (cost === null) return invalid("Invalid return amount")
+      return done(ACCOUNTING_SOURCE_TYPES.SUPPLIER_RETURN_GOODS, "Supplier return (goods)", [
+        dr("GOODS_RECEIVED_NOT_INVOICED", cost),
+        cr("INVENTORY_ASSET", cost),
+      ])
+    }
+
     case "landed_cost": {
       const cost = amt(event.amountMinor)
       if (cost === null) return invalid("Invalid cost amount")

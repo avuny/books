@@ -35,6 +35,7 @@ import { partyRoutes } from "./modules/party/index.js"
 import { paymentTermRoutes } from "./modules/payment-term/index.js"
 import { purchaseOrderRoutes } from "./modules/purchase-order/index.js"
 import { purchaseReceiptRoutes } from "./modules/purchase-receipt/index.js"
+import { purchaseReturnRoutes } from "./modules/purchase-return/index.js"
 import { purchaseShipmentRoutes } from "./modules/purchase-shipment/index.js"
 import { roleRoutes } from "./modules/role/index.js"
 import { salesCreditNoteRoutes } from "./modules/sales-credit-note/index.js"
@@ -132,6 +133,7 @@ app.route("/party", partyRoutes)
 app.route("/paymentTerm", paymentTermRoutes)
 app.route("/purchaseOrder", purchaseOrderRoutes)
 app.route("/purchaseReceipt", purchaseReceiptRoutes)
+app.route("/purchaseReturn", purchaseReturnRoutes)
 app.route("/purchaseShipment", purchaseShipmentRoutes)
 app.route("/roles", roleRoutes)
 app.route("/salesCreditNote", salesCreditNoteRoutes)

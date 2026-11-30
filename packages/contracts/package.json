@@ -150,6 +150,11 @@
       "import": "./dist/purchase-receipt/index.js",
       "default": "./dist/purchase-receipt/index.js"
     },
+    "./purchase-return": {
+      "types": "./dist/purchase-return/index.d.ts",
+      "import": "./dist/purchase-return/index.js",
+      "default": "./dist/purchase-return/index.js"
+    },
     "./purchase-shipment": {
       "types": "./dist/purchase-shipment/index.d.ts",
       "import": "./dist/purchase-shipment/index.js",

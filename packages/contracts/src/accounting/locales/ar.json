@@ -143,6 +143,7 @@
       "supplier_invoice": "فاتورة مورد",
       "purchase_invoice": "فاتورة شراء",
       "supplier_return": "مرتجع مشتريات",
+      "supplier_return_goods": "مرتجع مشتريات (بضاعة)",
       "landed_cost": "تكاليف الاستيراد",
       "sale_revenue": "بيع",
       "sale_cost": "تكلفة البيع",
