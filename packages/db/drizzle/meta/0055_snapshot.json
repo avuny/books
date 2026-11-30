@@ -1,5 +1,5 @@
 {
-  "id": "02774876-b04d-4bd9-85c2-bd3a198c3d3d",
+  "id": "8667a0c6-7188-4edc-8906-ae50f4dafbe2",
   "prevId": "0ca34406-96a8-45ec-8779-dd41b0897e78",
   "version": "7",
   "dialect": "postgresql",
@@ -4871,6 +4871,243 @@
         "ck_crm_lead_disqualified_reason_len": {
           "name": "ck_crm_lead_disqualified_reason_len",
           "value": "char_length(\"crm_leads\".\"disqualified_reason\") BETWEEN 1 AND 500"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.crm_opportunities": {
+      "name": "crm_opportunities",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "org_id": {
+          "name": "org_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "lead_id": {
+          "name": "lead_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "party_id": {
+          "name": "party_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "amount_minor": {
+          "name": "amount_minor",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "currency_code": {
+          "name": "currency_code",
+          "type": "char(3)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "stage": {
+          "name": "stage",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'PROSPECTING'"
+        },
+        "expected_close_date": {
+          "name": "expected_close_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "lost_reason": {
+          "name": "lost_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "won_at": {
+          "name": "won_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "lost_at": {
+          "name": "lost_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "ix_crm_opportunity_org_stage": {
+          "name": "ix_crm_opportunity_org_stage",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "stage",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ix_crm_opportunity_org_lead": {
+          "name": "ix_crm_opportunity_org_lead",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "lead_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ix_crm_opportunity_org_close": {
+          "name": "ix_crm_opportunity_org_close",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "expected_close_date",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "crm_opportunities_org_id_organizations_id_fk": {
+          "name": "crm_opportunities_org_id_organizations_id_fk",
+          "tableFrom": "crm_opportunities",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "org_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "crm_opportunities_owner_id_users_id_fk": {
+          "name": "crm_opportunities_owner_id_users_id_fk",
+          "tableFrom": "crm_opportunities",
+          "tableTo": "users",
+          "columnsFrom": [
+            "owner_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "fk_crm_opportunity_lead": {
+          "name": "fk_crm_opportunity_lead",
+          "tableFrom": "crm_opportunities",
+          "tableTo": "crm_leads",
+          "columnsFrom": [
+            "org_id",
+            "lead_id"
+          ],
+          "columnsTo": [
+            "org_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "ck_crm_opportunity_stage": {
+          "name": "ck_crm_opportunity_stage",
+          "value": "\"crm_opportunities\".\"stage\" IN ('PROSPECTING', 'QUALIFICATION', 'PROPOSAL', 'NEGOTIATION', 'WON', 'LOST')"
+        },
+        "ck_crm_opportunity_amount_non_negative": {
+          "name": "ck_crm_opportunity_amount_non_negative",
+          "value": "\"crm_opportunities\".\"amount_minor\" >= 0"
+        },
+        "ck_crm_opportunity_title_len": {
+          "name": "ck_crm_opportunity_title_len",
+          "value": "char_length(\"crm_opportunities\".\"title\") BETWEEN 1 AND 150"
+        },
+        "ck_crm_opportunity_lost_reason_len": {
+          "name": "ck_crm_opportunity_lost_reason_len",
+          "value": "char_length(\"crm_opportunities\".\"lost_reason\") BETWEEN 1 AND 500"
         }
       },
       "isRLSEnabled": false
@@ -18370,641 +18607,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.purchase_return_lines": {
-      "name": "purchase_return_lines",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "org_id": {
-          "name": "org_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "purchase_return_id": {
-          "name": "purchase_return_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "line_no": {
-          "name": "line_no",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "purchase_receipt_line_id": {
-          "name": "purchase_receipt_line_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "item_id": {
-          "name": "item_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "warehouse_id": {
-          "name": "warehouse_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "location_id": {
-          "name": "location_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "unit_id": {
-          "name": "unit_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "base_unit_factor_snapshot": {
-          "name": "base_unit_factor_snapshot",
-          "type": "numeric(24, 12)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "quantity": {
-          "name": "quantity",
-          "type": "numeric(18, 6)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "base_quantity": {
-          "name": "base_quantity",
-          "type": "numeric(18, 6)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "batch_id": {
-          "name": "batch_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "against": {
-          "name": "against",
-          "type": "purchase_return_against",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'UNBILLED'"
-        },
-        "engine_cost_amount": {
-          "name": "engine_cost_amount",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "ix_purchase_return_line_receipt_line": {
-          "name": "ix_purchase_return_line_receipt_line",
-          "columns": [
-            {
-              "expression": "org_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "purchase_receipt_line_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "purchase_return_lines_org_id_organizations_id_fk": {
-          "name": "purchase_return_lines_org_id_organizations_id_fk",
-          "tableFrom": "purchase_return_lines",
-          "tableTo": "organizations",
-          "columnsFrom": [
-            "org_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "purchase_return_lines_unit_id_units_id_fk": {
-          "name": "purchase_return_lines_unit_id_units_id_fk",
-          "tableFrom": "purchase_return_lines",
-          "tableTo": "units",
-          "columnsFrom": [
-            "unit_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "fk_purchase_return_line_return": {
-          "name": "fk_purchase_return_line_return",
-          "tableFrom": "purchase_return_lines",
-          "tableTo": "purchase_returns",
-          "columnsFrom": [
-            "org_id",
-            "purchase_return_id"
-          ],
-          "columnsTo": [
-            "org_id",
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "fk_purchase_return_line_receipt_line": {
-          "name": "fk_purchase_return_line_receipt_line",
-          "tableFrom": "purchase_return_lines",
-          "tableTo": "purchase_receipt_lines",
-          "columnsFrom": [
-            "org_id",
-            "purchase_receipt_line_id"
-          ],
-          "columnsTo": [
-            "org_id",
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "fk_purchase_return_line_item": {
-          "name": "fk_purchase_return_line_item",
-          "tableFrom": "purchase_return_lines",
-          "tableTo": "items",
-          "columnsFrom": [
-            "org_id",
-            "item_id"
-          ],
-          "columnsTo": [
-            "org_id",
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "fk_purchase_return_line_warehouse": {
-          "name": "fk_purchase_return_line_warehouse",
-          "tableFrom": "purchase_return_lines",
-          "tableTo": "warehouses",
-          "columnsFrom": [
-            "org_id",
-            "warehouse_id"
-          ],
-          "columnsTo": [
-            "org_id",
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "fk_purchase_return_line_location": {
-          "name": "fk_purchase_return_line_location",
-          "tableFrom": "purchase_return_lines",
-          "tableTo": "warehouse_locations",
-          "columnsFrom": [
-            "org_id",
-            "warehouse_id",
-            "location_id"
-          ],
-          "columnsTo": [
-            "org_id",
-            "warehouse_id",
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "fk_purchase_return_line_batch": {
-          "name": "fk_purchase_return_line_batch",
-          "tableFrom": "purchase_return_lines",
-          "tableTo": "batches",
-          "columnsFrom": [
-            "org_id",
-            "item_id",
-            "batch_id"
-          ],
-          "columnsTo": [
-            "org_id",
-            "item_id",
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "ux_purchase_return_line_org_id": {
-          "name": "ux_purchase_return_line_org_id",
-          "nullsNotDistinct": false,
-          "columns": [
-            "org_id",
-            "id"
-          ]
-        },
-        "ux_purchase_return_line_no": {
-          "name": "ux_purchase_return_line_no",
-          "nullsNotDistinct": false,
-          "columns": [
-            "purchase_return_id",
-            "line_no"
-          ]
-        },
-        "ux_purchase_return_line_receipt_line": {
-          "name": "ux_purchase_return_line_receipt_line",
-          "nullsNotDistinct": false,
-          "columns": [
-            "purchase_return_id",
-            "purchase_receipt_line_id",
-            "against"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "ck_purchase_return_line_qty": {
-          "name": "ck_purchase_return_line_qty",
-          "value": "\"purchase_return_lines\".\"quantity\" > 0 and \"purchase_return_lines\".\"base_quantity\" > 0"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.purchase_returns": {
-      "name": "purchase_returns",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "org_id": {
-          "name": "org_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "number": {
-          "name": "number",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "purchase_receipt_id": {
-          "name": "purchase_receipt_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "party_id": {
-          "name": "party_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "return_date": {
-          "name": "return_date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "reason": {
-          "name": "reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "notes": {
-          "name": "notes",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "status": {
-          "name": "status",
-          "type": "purchase_return_status",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'DRAFT'"
-        },
-        "currency": {
-          "name": "currency",
-          "type": "char(3)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "total_cost": {
-          "name": "total_cost",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "stock_movement_id": {
-          "name": "stock_movement_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "journal_entry_id": {
-          "name": "journal_entry_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "posted_by": {
-          "name": "posted_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "posted_at": {
-          "name": "posted_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "reversed_by": {
-          "name": "reversed_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "reversed_at": {
-          "name": "reversed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "reverse_reason": {
-          "name": "reverse_reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "ux_purchase_return_org_number": {
-          "name": "ux_purchase_return_org_number",
-          "columns": [
-            {
-              "expression": "org_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "number",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "ix_purchase_return_receipt": {
-          "name": "ix_purchase_return_receipt",
-          "columns": [
-            {
-              "expression": "org_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "purchase_receipt_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "ix_purchase_return_status": {
-          "name": "ix_purchase_return_status",
-          "columns": [
-            {
-              "expression": "org_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "status",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "purchase_returns_org_id_organizations_id_fk": {
-          "name": "purchase_returns_org_id_organizations_id_fk",
-          "tableFrom": "purchase_returns",
-          "tableTo": "organizations",
-          "columnsFrom": [
-            "org_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "purchase_returns_created_by_users_id_fk": {
-          "name": "purchase_returns_created_by_users_id_fk",
-          "tableFrom": "purchase_returns",
-          "tableTo": "users",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "purchase_returns_posted_by_users_id_fk": {
-          "name": "purchase_returns_posted_by_users_id_fk",
-          "tableFrom": "purchase_returns",
-          "tableTo": "users",
-          "columnsFrom": [
-            "posted_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "purchase_returns_reversed_by_users_id_fk": {
-          "name": "purchase_returns_reversed_by_users_id_fk",
-          "tableFrom": "purchase_returns",
-          "tableTo": "users",
-          "columnsFrom": [
-            "reversed_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "fk_purchase_return_receipt": {
-          "name": "fk_purchase_return_receipt",
-          "tableFrom": "purchase_returns",
-          "tableTo": "purchase_receipts",
-          "columnsFrom": [
-            "org_id",
-            "purchase_receipt_id"
-          ],
-          "columnsTo": [
-            "org_id",
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "fk_purchase_return_party": {
-          "name": "fk_purchase_return_party",
-          "tableFrom": "purchase_returns",
-          "tableTo": "parties",
-          "columnsFrom": [
-            "org_id",
-            "party_id"
-          ],
-          "columnsTo": [
-            "org_id",
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "fk_purchase_return_movement": {
-          "name": "fk_purchase_return_movement",
-          "tableFrom": "purchase_returns",
-          "tableTo": "stock_movements",
-          "columnsFrom": [
-            "org_id",
-            "stock_movement_id"
-          ],
-          "columnsTo": [
-            "org_id",
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "fk_purchase_return_journal": {
-          "name": "fk_purchase_return_journal",
-          "tableFrom": "purchase_returns",
-          "tableTo": "journal_entries",
-          "columnsFrom": [
-            "org_id",
-            "journal_entry_id"
-          ],
-          "columnsTo": [
-            "org_id",
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "ux_purchase_return_org_id": {
-          "name": "ux_purchase_return_org_id",
-          "nullsNotDistinct": false,
-          "columns": [
-            "org_id",
-            "id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "ck_purchase_return_number_fmt": {
-          "name": "ck_purchase_return_number_fmt",
-          "value": "\"purchase_returns\".\"number\" ~ '^PRT-[0-9]{6,}$'"
-        },
-        "ck_purchase_return_text_len": {
-          "name": "ck_purchase_return_text_len",
-          "value": "(\"purchase_returns\".\"reason\" is null or char_length(\"purchase_returns\".\"reason\") <= 500) and (\"purchase_returns\".\"notes\" is null or char_length(\"purchase_returns\".\"notes\") <= 1000) and (\"purchase_returns\".\"reverse_reason\" is null or char_length(\"purchase_returns\".\"reverse_reason\") <= 500)"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.vendor_bill_lines": {
       "name": "vendor_bill_lines",
       "schema": "",
@@ -25507,23 +25109,6 @@
     },
     "public.purchase_receipt_status": {
       "name": "purchase_receipt_status",
-      "schema": "public",
-      "values": [
-        "DRAFT",
-        "POSTED",
-        "REVERSED"
-      ]
-    },
-    "public.purchase_return_against": {
-      "name": "purchase_return_against",
-      "schema": "public",
-      "values": [
-        "UNBILLED",
-        "BILLED"
-      ]
-    },
-    "public.purchase_return_status": {
-      "name": "purchase_return_status",
       "schema": "public",
       "values": [
         "DRAFT",

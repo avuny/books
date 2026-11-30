@@ -18,6 +18,7 @@ export {
   FakePermissionChecker,
   FakeModuleGate,
   FakePartyPort,
+  FakeOpportunityLink,
 } from "./testing.js"
 export type {
   LeadService,
