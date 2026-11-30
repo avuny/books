@@ -21,7 +21,7 @@ type AuditItem = {
 
 /** Newest first. Older pages are reached with a time cursor; a stack lets you step back. */
 export function AuditLog() {
-  const { t } = useTranslation()
+  const { t } = useTranslation("platform-admin")
   const [resource, setResource] = useState("")
   const [action, setAction] = useState("")
   const [cursors, setCursors] = useState<string[]>([])
