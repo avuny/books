@@ -8,8 +8,8 @@ Scaffold only. Untested — no build, install or test has been run on this scaff
 
 The mobile counterpart to `apps/web`. Same contracts, same API, same
 i18n — different rendering: Expo Router instead of TanStack Router,
-React Native primitives instead of the web shadcn UI, SQLite on the
-device instead of a browser cache.
+React Native primitives instead of the web shadcn UI, Drizzle ORM over
+SQLite on the device instead of a browser cache.
 
 Offline-first by design: the phone reads and writes local SQLite,
 writes go in a durable outbox, and the server settles them when the
@@ -47,7 +47,7 @@ pnpm --filter @avuny/books-mobile dev
 - `src/app/` — Expo Router file routes, mirroring `apps/web/src/routes/`
 - `src/features/<name>-module/` — one feature per domain, mirroring web features
 - `src/api/` — online API client + sync surface (scaffold only until the server lands it)
-- `src/lib/db/` — expo-sqlite + outbox
+- `src/lib/db/` — Drizzle ORM over expo-sqlite / op-sqlite + outbox
 - `src/lib/sync/` — PowerSync (read sync) + idempotent mutation drain
 - `src/lib/auth/` — session, SecureStore
 - `src/providers/`, `src/i18n/`, `src/theme/` — shared providers, locales, tokens
@@ -58,11 +58,11 @@ Shared verbatim: `@avuny/contracts` (Zod schemas, types, locales),
 `@avuny/zod`, `@avuny/i18n`, `@avuny/utils` (`Result`).
 
 Adapted: UI (`packages/ui` is web shadcn — mobile uses React Native
-primitives + semantic tokens, NativeWind is the planned styling route),
+primitives + semantic tokens, Uniwind is the styling route (Tailwind v4, CSS-first),
 router (TanStack Router -> Expo Router), forms (same schemas, same
 react-hook-form).
 
-Mobile-only: SQLite / PowerSync, SecureStore, NetInfo, background sync.
+Mobile-only: Drizzle ORM over SQLite / PowerSync, SecureStore, NetInfo, background sync.
 
 ## Status
 
