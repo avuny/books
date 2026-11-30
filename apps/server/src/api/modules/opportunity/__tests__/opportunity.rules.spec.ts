@@ -40,6 +40,15 @@ describe("opportunity rules", () => {
     expect(canReopen("NEGOTIATION")).toBe(false)
   })
 
+  it("rejects unknown stages instead of throwing (PIP-P2, resolver)", () => {
+    const unknown = "DISCOVERY" as never
+    expect(canAdvance(unknown, "QUALIFICATION")).toBe(false)
+    expect(canAdvance("PROSPECTING", unknown)).toBe(false)
+    expect(canWin(unknown)).toBe(false)
+    expect(canLose(unknown)).toBe(false)
+    expect(canReopen(unknown)).toBe(false)
+  })
+
   it("requires a non-empty lost reason (DEAL-R5)", () => {
     expect(hasLostReason("No budget")).toBe(true)
     expect(hasLostReason("   ")).toBe(false)
