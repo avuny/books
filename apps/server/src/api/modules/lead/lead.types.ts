@@ -1,0 +1,73 @@
+import type {
+  ModuleState,
+  PermissionKey,
+  ProductModuleKey,
+} from "@avuny/contracts"
+import type { PartyErrorCode } from "@avuny/contracts/party"
+import type { CreatePartyInput } from "@avuny/contracts/party"
+import type { Result } from "@avuny/utils"
+import type { createLeadRepository } from "./lead.repository.js"
+import type { createLeadService } from "./lead.service.js"
+import type {
+  ActivityLog,
+  ActivityLogEntry,
+} from "../activity-log/activity-log.port.js"
+
+export type { ActivityLog, ActivityLogEntry }
+
+export type LeadRepository = ReturnType<typeof createLeadRepository>
+export type LeadService = ReturnType<typeof createLeadService>
+
+export interface PermissionChecker {
+  check(
+    subject: { userId: string },
+    key: PermissionKey,
+    ctx?: { orgId?: string; resourceId?: string }
+  ): Promise<boolean>
+}
+
+/**
+ * Service-level module gate (LP0: no requireModule helper exists).
+ * Follows the dashboard pattern: the service reads the entitlement
+ * snapshot's module states and rejects writes when `crm` is not
+ * "enabled". Permission is checked BEFORE the gate.
+ */
+export interface ModuleGate {
+  getModuleStates(
+    orgId: string
+  ): Promise<Partial<Record<ProductModuleKey, ModuleState>>>
+}
+
+/**
+ * Party boundary for conversion (LEAD-R5, INV-LEAD-2). The Lead service
+ * never queries Party tables; it only calls the Party service through
+ * this port. `createCustomer` is the Party service's create with roles
+ * ["CUSTOMER"]; `assertActiveCustomer` follows the sales-order
+ * customerAdapter precedent (deps.ts) and maps the Party service's
+ * assertActiveRole outcome to reasons.
+ */
+export interface PartyPort {
+  createCustomer(
+    actorId: string,
+    orgId: string,
+    input: CreatePartyInput
+  ): Promise<Result<{ id: string }, PartyErrorCode | "ROLE_PERMISSION_DENIED">>
+  assertActiveCustomer(
+    orgId: string,
+    partyId: string
+  ): Promise<
+    | { ok: true }
+    | {
+        ok: false
+        reason: "party_not_found" | "party_not_customer" | "party_inactive"
+      }
+  >
+}
+
+export interface LeadServiceDeps {
+  repository: LeadRepository
+  permissions: PermissionChecker
+  activityLog: ActivityLog
+  modules: ModuleGate
+  party: PartyPort
+}

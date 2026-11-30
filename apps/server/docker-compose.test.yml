@@ -10,9 +10,13 @@ services:
       POSTGRES_PASSWORD: postgres
       POSTGRES_DB: avuny_test
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     tmpfs:
       - /var/lib/postgresql/data
+    volumes:
+      # Re-hashes the test password with few SCRAM iterations: the HTTP proxy repeats that
+      # exchange on every request, so the default cost made every query ~130 ms (issue #284).
+      - ./docker/postgres-init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d avuny_test"]
       interval: 2s
@@ -24,7 +28,7 @@ services:
     environment:
       PG_CONNECTION_STRING: postgres://postgres:postgres@postgres:5432/avuny_test
     ports:
-      - "4444:4444"
+      - "127.0.0.1:4444:4444"
     depends_on:
       postgres:
         condition: service_healthy
@@ -38,7 +42,7 @@ services:
       ALLOW_ADDR_REGEX: ".*"
       LOG_TRAFFIC: "false"
     ports:
-      - "5433:80"
+      - "127.0.0.1:5433:80"
     depends_on:
       postgres:
         condition: service_healthy

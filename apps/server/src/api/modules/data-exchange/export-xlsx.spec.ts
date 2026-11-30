@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { buildXlsx, columnName, crc32, excelSerial } from "./export-xlsx.js"
+import { buildWorkbook, buildXlsx, sheetNames, columnName, crc32, excelSerial } from "./export-xlsx.js"
 import type { ExportColumn } from "./export-format.js"
 
 /** Reads the stored entries of a ZIP by its central directory. */
@@ -57,5 +57,27 @@ describe("buildXlsx", () => {
     expect(sheet).toContain("الاسم")
     expect(sheet).toContain("وحدة")
     expect([0, 25, 26, 27, 701, 702].map(columnName)).toEqual(["A", "Z", "AA", "AB", "ZZ", "AAA"])
+  })
+})
+
+describe("buildWorkbook", () => {
+  it("writes one sheet per entity with unique, valid names and optional right-to-left view", () => {
+    const zip = buildWorkbook(
+      [
+        { name: "Items", columns: cols, rows: [{ name: "قلم", qty: "2", on: false, d: "2026-01-02" }] },
+        { name: "items", columns: cols, rows: [{ name: "=cmd", qty: "x", on: true, d: "bad" }] },
+      ],
+      { rtl: true }
+    )
+    const files = entries(zip)
+    expect(files["xl/workbook.xml"]).toContain('name="Items"')
+    expect(files["xl/workbook.xml"]).toContain('name="items_2"')
+    expect(files["[Content_Types].xml"]).toContain("sheet2.xml")
+    expect(files["xl/worksheets/sheet1.xml"]).toContain("قلم")
+    expect(files["xl/worksheets/sheet1.xml"]).toContain('rightToLeft="1"')
+    expect(files["xl/worksheets/sheet2.xml"]).toContain("&apos;=cmd".replace("&apos;", "'"))
+  })
+  it("cleans sheet names", () => {
+    expect(sheetNames(["a/b:c", "x".repeat(40), ""])).toEqual(["abc", "x".repeat(31), "Sheet"])
   })
 })

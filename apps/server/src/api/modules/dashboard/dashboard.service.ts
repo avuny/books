@@ -60,6 +60,11 @@ export interface WidgetContext {
   compare: boolean
   /** The permission keys of this widget's access list the caller holds (all of them for mode "all"). */
   granted: readonly PermissionKey[]
+  /**
+   * Module states from the entitlement snapshot, for widgets that mix modules (W11, W14). A part
+   * whose module is not listed as enabled is left out, so a missing map hides every part.
+   */
+  modules?: Partial<Record<ProductModuleKey, ModuleState>>
 }
 
 /** A widget handler returns only its own `data`. The service adds id and scope, so no response lacks them. */
@@ -188,6 +193,7 @@ export function createDashboardService({
       currency: settings.currency,
       compare: query.compare,
       granted,
+      modules: states,
     })
     if (!result.success) return result as never
     return ok({

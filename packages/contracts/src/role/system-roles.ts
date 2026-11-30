@@ -47,6 +47,13 @@ export const SYSTEM_ROLES: readonly SystemRoleDefinition[] = [
   {
     name: "Viewer",
     description: "Read-only access everywhere.",
-    statements: [allow("*", "read")],
+    statements: [
+      allow("*", "read"),
+      // LP2 (issue #236): `list:lead` is a distinct action — no
+      // list/read aliasing in rbac.ts — so Viewer needs it explicitly
+      // to list leads (and options). Administrator already covers it
+      // via allow("*", "*"); Team manager gets no lead grants.
+      allow("lead", "list"),
+    ],
   },
 ]
