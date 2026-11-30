@@ -162,6 +162,24 @@
     "submittingLabel": "Reopening…",
     "title": "Reopen deal"
   },
+  "report": {
+    "aging": "Aging",
+    "agingByAge": "By age",
+    "agingByStageAge": "By time in stage",
+    "averageDealSize": "Average deal size",
+    "buckets": {
+      "0-7": "0–7 days",
+      "8-30": "8–30 days",
+      "31-90": "31–90 days",
+      "90+": "90+ days"
+    },
+    "closedDeals": "{won} won · {lost} lost",
+    "description": "Win rate, average deal size and aging for open and closed deals.",
+    "noClosedDeals": "No closed deals in this period.",
+    "noOpenDeals": "No open deals.",
+    "title": "Pipeline report",
+    "winRate": "Win rate"
+  },
   "table": {
     "actions": "Actions",
     "actionsFor": "Actions for {name}",

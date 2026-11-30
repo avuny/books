@@ -14,6 +14,7 @@ import {
   OPPORTUNITY_STAGES,
   OPPORTUNITY_TITLE_MAX_LENGTH,
   OPPORTUNITY_TITLE_MIN_LENGTH,
+  PIPELINE_REPORT_AGING_BUCKETS,
 } from "./constants.js"
 
 /* ---------- enums & primitives ---------- */
@@ -254,3 +255,75 @@ export const PipelineResponseSchema = z.object({
   items: z.array(OpportunityListItemDtoSchema),
 })
 export type PipelineResponse = z.infer<typeof PipelineResponseSchema>
+
+/* ---------- pipeline report ---------- */
+
+/**
+ * Pipeline report query (SPEC §10, DEAL-P4-01). `from`/`to` bound the
+ * closed-deal period (win rate + average deal size); aging is a
+ * point-in-time snapshot of open deals and ignores the range.
+ */
+export const PipelineReportQuerySchema = z
+  .object({
+    from: OpportunityDateSchema.optional(),
+    to: OpportunityDateSchema.optional(),
+    ownerId: z.string().uuid().optional(),
+  })
+  .refine((v) => !v.from || !v.to || v.from <= v.to, {
+    message: "from must be on or before to",
+  })
+export type PipelineReportQuery = z.infer<typeof PipelineReportQuerySchema>
+
+/** Win rate over a period: `won / (won + lost)`, null with no closed deals. */
+export const PipelineReportWinRateSchema = z.object({
+  won: z.number().int(),
+  lost: z.number().int(),
+  rate: z.number().min(0).max(1).nullable(),
+})
+export type PipelineReportWinRate = z.infer<typeof PipelineReportWinRateSchema>
+
+export const PipelineReportOwnerWinRateSchema =
+  PipelineReportWinRateSchema.extend({
+    ownerId: z.string().uuid(),
+  })
+export type PipelineReportOwnerWinRate = z.infer<
+  typeof PipelineReportOwnerWinRateSchema
+>
+
+/** Mean `amount_minor` of WON deals, grouped by currency (DEAL-R3: never mixed). */
+export const PipelineReportAverageDealSizeSchema = z.object({
+  currencyCode: z.string(),
+  /** Mean, rounded to the nearest minor unit (a fraction of a minor unit is meaningless). */
+  averageAmountMinor: z.string(),
+  count: z.number().int(),
+})
+export type PipelineReportAverageDealSize = z.infer<
+  typeof PipelineReportAverageDealSizeSchema
+>
+
+export const PipelineReportAgingBucketSchema = z.object({
+  bucket: z.enum(PIPELINE_REPORT_AGING_BUCKETS),
+  count: z.number().int(),
+})
+export type PipelineReportAgingBucketCount = z.infer<
+  typeof PipelineReportAgingBucketSchema
+>
+
+/**
+ * Pipeline report (SPEC §10, DEAL-P4-01): win rate (overall + by owner),
+ * average deal size of WON deals by currency, and aging of open deals by
+ * days since creation and by days in the current stage.
+ */
+export const PipelineReportResponseSchema = z.object({
+  winRate: PipelineReportWinRateSchema.extend({
+    byOwner: z.array(PipelineReportOwnerWinRateSchema),
+  }),
+  averageDealSize: z.array(PipelineReportAverageDealSizeSchema),
+  aging: z.object({
+    byAge: z.array(PipelineReportAgingBucketSchema),
+    byStageAge: z.array(PipelineReportAgingBucketSchema),
+  }),
+})
+export type PipelineReportResponse = z.infer<
+  typeof PipelineReportResponseSchema
+>
