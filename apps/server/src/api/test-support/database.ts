@@ -13,12 +13,53 @@ import { seedInventoryAdjustmentReasons } from "../modules/inventory-adjustment/
 import { syncSystemRoles } from "../modules/role/role.seed.js"
 import { seedSidebar } from "../modules/sidebar/sidebar.seed.js"
 import { syncSystemUnits } from "../modules/unit/unit.seed.js"
-import { MIGRATIONS_DIR } from "./env.js"
+import { assertSafeTestDatabase, MIGRATIONS_DIR } from "./env.js"
 
 /** Drops everything: tables, enums, data. The test database holds nothing worth keeping. */
 export async function resetSchema(db: Database): Promise<void> {
-  await db.execute(sql`DROP SCHEMA IF EXISTS public CASCADE`)
+  // The e2e teardown drops the schema while the API server is still up. Its last queries can
+  // deadlock with DROP ... CASCADE (Postgres picks one side as the victim, code 40P01, issue #284).
+  // The drop is safe to run again, so retry that one error a few times.
+  // First end every other session on this test database, so a query still running in the API
+  // server cannot hold a lock the drop needs. The retry stays as a second guard.
+  await retryOnDeadlock(async () => {
+    // Guard 1: the configured URL must be a local host and a test-named database (same check
+    // the suite runs before it resets anything). It throws for any other database.
+    assertSafeTestDatabase(process.env.DATABASE_URL ?? "")
+    // Guard 2: the server we are really connected to must report a test-named database too.
+    const current = (await db.execute(sql`SELECT current_database() AS name`)) as unknown as {
+      rows?: { name: string }[]
+    } | { name: string }[]
+    const rows = Array.isArray(current) ? current : (current.rows ?? [])
+    const name = rows[0]?.name ?? ""
+    if (!/(^|[_-])(test|e2e)($|[_-])/i.test(name)) {
+      throw new Error(`Refusing to end sessions on database "${name}": the name must contain "test" or "e2e".`)
+    }
+    await db.execute(
+      sql`SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid()`
+    )
+    await db.execute(sql`DROP SCHEMA IF EXISTS public CASCADE`)
+  })
   await db.execute(sql`CREATE SCHEMA public`)
+}
+
+const DEADLOCK_CODE = "40P01"
+
+/** Runs `fn`, and runs it again after a short wait when Postgres reports a deadlock (40P01). */
+export async function retryOnDeadlock<T>(
+  fn: () => Promise<T>,
+  attempts = 5,
+  waitMs = 500
+): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await fn()
+    } catch (error) {
+      const code = (error as { code?: string } | null)?.code
+      if (code !== DEADLOCK_CODE || attempt >= attempts) throw error
+      await new Promise((resolve) => setTimeout(resolve, waitMs * attempt))
+    }
+  }
 }
 
 /**

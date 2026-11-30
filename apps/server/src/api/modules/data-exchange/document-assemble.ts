@@ -117,3 +117,55 @@ export function assembleJournal(rows: readonly DocumentRow[]): Assembled {
   if (description) input.description = description
   return { ok: true, input, expectedTotal: null, lineCount: ordered.length }
 }
+
+/**
+ * A stock adjustment draft: count lines of one date, warehouse and reason. The cost comes from the
+ * file only when the user typed it; this function never invents one and never sets a snapshot
+ * token or a proposed cost. Confirm is never called by import.
+ */
+export function assembleAdjustment(rows: readonly DocumentRow[]): Assembled {
+  const ordered = [...rows].sort((a, b) => a.rowNo - b.rowNo)
+  const bad = ordered.filter((r) => r.action === "REJECT").map((r) => r.rowNo)
+  if (bad.length > 0) {
+    return { ok: false, code: "IMPORT_GROUP_INVALID", message: `Rows ${bad.join(", ")} of this adjustment have errors, so no part of it was created` }
+  }
+  if (ordered.length === 0) return { ok: false, code: "IMPORT_GROUP_INVALID", message: "An adjustment needs at least one line" }
+  const lead = ordered[0]!.input
+  for (const r of ordered.slice(1)) {
+    for (const f of ["date", "warehouseId", "reasonId", "description", "referenceNumber"] as const) {
+      if (r.input[f] != null && r.input[f] !== "" && !same(lead[f], r.input[f])) {
+        return { ok: false, code: "IMPORT_GROUP_HEADER_MISMATCH", message: `Row ${r.rowNo} has a different ${f} than the first row of the adjustment` }
+      }
+    }
+  }
+  const seen = new Set<string>()
+  const lines: Record<string, unknown>[] = []
+  for (const r of ordered) {
+    const dim = `${r.input.itemId}:${r.input.locationId}`
+    if (seen.has(dim)) return { ok: false, code: "IMPORT_GROUP_INVALID", message: `Row ${r.rowNo} repeats an item and location of this adjustment` }
+    seen.add(dim)
+    const line: Record<string, unknown> = {
+      itemId: r.input.itemId,
+      locationId: r.input.locationId,
+      unitId: r.input.unitId,
+      countedQuantity: String(r.input.countedQuantity).trim(),
+    }
+    const cost = r.input.unitCost == null ? "" : String(r.input.unitCost).trim()
+    if (cost) line.unitCost = cost
+    if (cost && r.input.zeroCostReason) line.zeroCostReason = r.input.zeroCostReason
+    const notes = typeof r.input.notes === "string" ? r.input.notes.trim() : ""
+    if (notes) line.notes = notes
+    lines.push(line)
+  }
+  const input: Record<string, unknown> = {
+    date: String(lead.date).trim(),
+    warehouseId: lead.warehouseId,
+    reasonId: lead.reasonId,
+    lines,
+  }
+  for (const f of ["description", "referenceNumber"] as const) {
+    const v = typeof lead[f] === "string" ? (lead[f] as string).trim() : ""
+    if (v) input[f] = v
+  }
+  return { ok: true, input, expectedTotal: null, lineCount: lines.length }
+}

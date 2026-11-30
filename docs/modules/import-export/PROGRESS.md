@@ -204,3 +204,35 @@ Phase 8 deviations:
 - Import: the ZIP central directory is inspected before the reader runs (nothing inflated). Refused as `UNSAFE_FILE`: over 50 MB uncompressed, ratio above 100, macros (`vbaProject.bin`), external links, embedded objects, ActiveX, odd paths, ZIP64, more than 2,000 entries. Bomb fixtures are synthetic central directories in `xlsx.test.ts`. The reader never evaluates formulas.
 - Export: `buildWorkbook` writes one sheet per entity (valid, unique sheet names, optional right-to-left view). `buildXlsx` stays as the single-sheet wrapper. AC8 neutralizer unchanged and tested on multiple sheets.
 - Not done yet: QuickBooks, Zoho and Odoo XLSX layouts (headers unverified, waits for real sample files, phases 11 to 13); wiring multi-sheet export to a job option.
+
+## Phase 14 (#147), part 1: package manifest and builder (pure)
+
+- `migration-package.ts`: dependency order, scopes (master data, master plus opening balances, full supported data; historical posted documents are not offered), ZIP builder (stored entries, no new library) with `manifest.json` (entity order, row counts, bytes, SHA-256, omitted records with codes, missing relations), and `verifyManifest` (checksums, sizes, order, stray or missing files). AC21 unit part.
+- Not done: wiring to a job and route, package import with resume per entity (needs the ZIP reading library approval from phase 12), reconciliation reports (trial balance, stock on hand; stock on hand touches costing, Bot-003).
+- Note: `module-deps.test.ts` fails on dev itself (`crm -> purchasing` via lead importing party), not from this change.
+
+## Phase 7 part 3 and phase 9 part 2 (#140, #142): opening stock and stock adjustment drafts
+
+Unblocked by Bot-003's answer on #117 (comment 7271033268, checked against dev 0b12faed). Both go through existing services; no costing code is touched.
+
+- Item opening stock (new items only): optional item columns `openingLocationId`, `openingQuantity`, `openingCost`, `openingPostedAt` become `openingStock.lines[0]` in `itemService.create`. Cost is required and never defaulted (a blank cell is refused, an explicit 0 is allowed), cost is in major units per unit. A row for an existing item that carries opening stock fails with `ITEM_OPENING_STOCK_NEW_ONLY`: there is no service entry point for it. Opening stock for existing items needs an owner decision and is not built.
+- Stock adjustment drafts: entity `inventory_adjustment`, grouped rows (one adjustment per document key), `inventoryAdjustmentService.create` only, so DRAFT. Confirm is never called. Cost is only what the user typed (minor units per base unit, zero needs a reason); loss lines are costed by the engine; no snapshot token or proposed cost is sent. Reasons resolve by code or name.
+- Not done: a bulk or draft opening stock document (needs an owner decision).
+
+## Phase 14 (#147), part 2: ZIP reader (fflate 0.8.3)
+
+Owner approved fflate 0.8.3 on 2026-11-30 (WhatsApp) with strict limits and hostile-archive tests. Added to `apps/server` only, pinned exactly.
+
+- `zip-reader.ts` `readZip`: the central directory is read first (pass 1 skips every entry, so nothing is inflated). Limits: 50 MB archive, 64 entries, 50 MB per entry and 100 MB total uncompressed, ratio above 100 refused for entries over 1 MB, only stored or deflate. Entry names must be flat (no folders, no `/`, `\`, `:`, `..`, leading dot, control characters, max 120), unique case-insensitively. After inflating, each entry's real size must equal what its header declared. Names are never used as paths; nothing touches disk.
+- Tests (`zip-reader.spec.ts`): normal and deflated archives, round trip with the package builder and `verifyManifest`, traversal, absolute and backslash names, duplicates, too many entries, ratio bomb, size limits, header size lie, garbage and truncated files.
+- Not done: the package import route and per-entity resume (next part), reconciliation reports.
+
+## Existing-item opening stock: checked, only partly covered by adjustments
+
+Owner decision (2026-11-30): use the stock adjustment workflow only if it truly supports location, batches, quantity, cost and proper movement posting, and keep initial opening balances distinct from ordinary adjustments. Checked in `inventory-adjustment.service.ts` and its contract:
+
+- Location, counted quantity and cost (minor units, zero needs a reason, required at confirm for lines that add stock): supported. Movement, cost layers and journal post atomically at confirm.
+- Batches: partly. A batch-tracked item needs an existing batch id (`INVENTORY_ADJUSTMENT_BATCH_REQUIRED` / `_NOT_FOUND`); an adjustment cannot create a batch or set a manufacture date for expiry-tracked items. New-batch opening stock is not covered.
+- Distinction: an adjustment posts with the adjustment reason, not as an opening balance (Opening Balance Equity). It is an ordinary stock adjustment.
+
+So stock adjustment import (shipped) can bring stock into existing non-batch items with a user-typed cost, but this requirement is NOT marked covered: batch creation and opening-balance semantics for existing items need a decision from the costing owner (Bot-003) or a service change. Raised on #117.
