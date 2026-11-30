@@ -90,6 +90,8 @@ export interface StalledJob {
 }
 
 export interface CronDeps {
+  /** Messages the queue may still carry today (free plan: see free-plan-budget.ts). Omit for no cap. */
+  messagesLeftToday?(): Promise<number>
   /** Jobs in a running state, with their last advance time. */
   listRunningJobs(): Promise<StalledJob[]>
   enqueue(msg: AdvanceMessage): Promise<void>
@@ -107,10 +109,14 @@ export function pickStalled(jobs: readonly StalledJob[], now: Date, stallSeconds
 }
 
 /** Queue sweep (every 15 minutes): restarts stalled jobs. A job that is still being advanced is left alone. */
-export async function runQueueSweep(now: Date, deps: CronDeps): Promise<{ enqueued: number }> {
-  const stalled = pickStalled(await deps.listRunningJobs(), now)
+export async function runQueueSweep(now: Date, deps: CronDeps): Promise<{ enqueued: number; deferred: number }> {
+  const all = pickStalled(await deps.listRunningJobs(), now)
+  // Oldest first, so a job that has waited longest is restarted first when the day's budget is short.
+  const byAge = [...all].sort((a, b) => (a.lastAdvanceAt?.getTime() ?? 0) - (b.lastAdvanceAt?.getTime() ?? 0))
+  const left = deps.messagesLeftToday ? await deps.messagesLeftToday() : Infinity
+  const stalled = byAge.slice(0, Math.max(0, left))
   for (const j of stalled) await deps.enqueue({ kind: j.kind, orgId: j.orgId, jobId: j.jobId, actorId: j.actorId, steps: 0 })
-  return { enqueued: stalled.length }
+  return { enqueued: stalled.length, deferred: all.length - stalled.length }
 }
 
 /** Daily cleanup: expiry and deletion of import rows and export files. One failing part does not stop the others. */
