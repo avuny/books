@@ -1,9 +1,10 @@
 import { describe, it, expect, vi } from "vitest"
-import { SIDEBAR_TREE } from "@avuny/contracts"
+import { SIDEBAR_TREE, type ModuleState } from "@avuny/contracts"
 import {
   createSidebarService,
   SIDEBAR_CATALOG_CACHE_KEY,
   type SidebarCache,
+  type SidebarModuleGate,
 } from "./sidebar.service.js"
 import type { SidebarCatalogRow } from "./sidebar.repository.js"
 import { createPermissionCheckerGate } from "./sidebar.permissions.js"
@@ -192,6 +193,83 @@ describe("sidebarService.getForUser", () => {
       await service.getForUser(input)
       expect([...cache.store.keys()]).toEqual([SIDEBAR_CATALOG_CACHE_KEY])
     })
+  })
+})
+
+describe("sidebarService.getForUser, module gating (lead SPEC §B)", () => {
+  const leadRows = [
+    row("crm", "lead"),
+    row("inventory", "item"),
+  ] as SidebarCatalogRow[]
+
+  function buildWithModules(
+    granted: string[],
+    crmState: ModuleState,
+    rows = leadRows
+  ) {
+    const repository = { listActiveCatalog: vi.fn(async () => rows) }
+    const modules: SidebarModuleGate = {
+      getModuleStates: vi.fn(async (_orgId: string) => ({
+        crm: crmState,
+      })),
+    }
+    const service = createSidebarService({
+      repository,
+      gate: gateFor(granted),
+      modules,
+    })
+    return { service, modules }
+  }
+
+  it("hides the lead option (and its heading) when crm is locked", async () => {
+    const { service, modules } = buildWithModules(
+      ["read:lead", "read:item"],
+      "locked"
+    )
+    const data = unwrap(await service.getForUser(input))
+    expect(data.map((h) => h.name)).toEqual(["inventory"])
+    expect(data.flatMap((h) => h.options.map((o) => o.name))).toEqual([
+      "item",
+    ])
+    expect(modules.getModuleStates).toHaveBeenCalledWith("org1")
+  })
+
+  it("hides the lead option when crm is switched off", async () => {
+    const { service } = buildWithModules(["read:lead", "read:item"], "off")
+    const data = unwrap(await service.getForUser(input))
+    expect(data.flatMap((h) => h.options.map((o) => o.name))).toEqual([
+      "item",
+    ])
+  })
+
+  it("shows the lead option when crm is enabled", async () => {
+    const { service } = buildWithModules(["read:lead", "read:item"], "enabled")
+    const data = unwrap(await service.getForUser(input))
+    expect(data.map((h) => h.name)).toEqual(["crm", "inventory"])
+    expect(data.flatMap((h) => h.options.map((o) => o.name))).toEqual([
+      "lead",
+      "item",
+    ])
+  })
+
+  it("shows the lead option on permission alone when no module gate is wired", async () => {
+    const { service } = build(["read:lead", "read:item"], leadRows)
+    const data = unwrap(await service.getForUser(input))
+    expect(data.flatMap((h) => h.options.map((o) => o.name))).toEqual([
+      "lead",
+      "item",
+    ])
+  })
+
+  it("does not consult the module gate when no candidate requires it", async () => {
+    const { service, modules } = buildWithModules(["read:item"], "locked", [
+      row("inventory", "item"),
+    ] as SidebarCatalogRow[])
+    const data = unwrap(await service.getForUser(input))
+    expect(data.flatMap((h) => h.options.map((o) => o.name))).toEqual([
+      "item",
+    ])
+    expect(modules.getModuleStates).not.toHaveBeenCalled()
   })
 })
 
