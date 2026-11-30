@@ -1,20 +1,9 @@
 import Link from "next/link"
 import { notFound } from "next/navigation"
 
-import { getModuleBySlug, getModules } from "@/lib/cms"
+import { getModules } from "@/lib/cms"
 import { isLocale } from "@/lib/snapshot"
 import type { Locale } from "@/types/cms"
-
-export async function generateStaticParams({
-  params,
-}: {
-  params: Promise<{ locale: string }>
-}) {
-  const { locale } = await params
-  if (!isLocale(locale)) return []
-  const mods = await getModules(locale as Locale)
-  return mods.map((m) => ({ slug: m.slug }))
-}
 
 export default async function ModulesListPage({
   params,

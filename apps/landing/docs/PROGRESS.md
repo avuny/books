@@ -3,7 +3,7 @@
 **Branch:** `feat/landing-payload-cms`  
 **Spec:** [SPEC.md](./SPEC.md)  
 **Product Reference:** [MODULAR-MULTI-INDUSTRY-PLATFORM.md](../../../docs/modules/MODULAR-MULTI-INDUSTRY-PLATFORM.md)  
-**Last Updated:** 2026-11-30 15:50
+**Last Updated:** 2026-11-30 17:45
 
 > **Rule:** Every completed item must be checked (`[x]`) with verification evidence and committed atomically before moving to the next phase.
 
@@ -38,37 +38,41 @@
 - [x] Add unit tests for design-token & override resolution (`src/lib/theme.test.ts`, 3/3 passing, `typecheck` exit 0)
 
 ## Phase 4: Frontend Rendering Engine & Premium UI Components
-- [ ] Build motion primitives (`src/components/Motion.tsx`) with scroll-triggered reveals, staggered grids, and `prefers-reduced-motion` respect
-- [ ] Build responsive `SiteHeader` (mega/dropdown nav, mobile drawer, language switcher, theme toggle, auth CTAs) & `SiteFooter`
-- [ ] Build authentic interactive Avuny product/dashboard preview component (`src/components/ProductPreview.tsx`) reflecting Core + Business + Industry modules
-- [ ] Implement all 14 block components under `src/blocks/` with variant support, RTL-safe logical CSS (`ms-*`, `me-*`, `ps-*`, `pe-*`, `text-start`), and per-section design overrides
-- [ ] Build `RenderBlocks` engine (`src/blocks/RenderBlocks.tsx`) supporting enable/disable, ordering, and unknown block resilience
+- [x] Build motion primitives (`src/components/Motion.tsx`) with scroll-triggered reveals, staggered grids, and `prefers-reduced-motion` respect
+- [x] Build responsive `SiteHeader` (mega/dropdown nav, mobile drawer, language switcher, theme toggle, auth CTAs) & `SiteFooter`
+- [x] Build authentic interactive Avuny product/dashboard preview component (`src/components/ProductPreview.tsx`) reflecting Core + Business + Industry modules
+- [x] Implement all 14 block components under `src/blocks/` with variant support, RTL-safe logical CSS (`ms-*`, `me-*`, `ps-*`, `pe-*`, `text-start`), and per-section design overrides
+- [x] Build `RenderBlocks` engine (`src/blocks/RenderBlocks.tsx`) supporting enable/disable, ordering, and unknown block resilience
 
 ## Phase 5: App Router Pages, Dedicated Routes & Draft Preview
-- [ ] Move & upgrade frontend routes under `src/app/(frontend)/[locale]/` (`layout.tsx`, `page.tsx`, `[...slug]/page.tsx`, `not-found.tsx`)
-- [ ] Implement dedicated pages: `/[locale]/modules`, `/[locale]/modules/[slug]`, `/[locale]/industries`, `/[locale]/industries/[slug]`, `/[locale]/integrations`, `/[locale]/resources`, `/[locale]/resources/[slug]`
-- [ ] Implement CMS data-fetching layer (`src/lib/cms.ts`) with Payload Local API, draft mode support, and resilient offline/CI seed fallback
-- [ ] Implement secured Draft Preview & Exit Preview routes (`/api/preview`, `/api/exit-preview`)
+- [x] Move & upgrade frontend routes under `src/app/(frontend)/[locale]/` (`layout.tsx`, `page.tsx`, `[...slug]/page.tsx`, `not-found.tsx`)
+- [x] Implement dedicated pages: `/[locale]/modules`, `/[locale]/modules/[slug]`, `/[locale]/industries`, `/[locale]/industries/[slug]`, `/[locale]/integrations`, `/[locale]/resources`, `/[locale]/resources/[slug]`
+- [x] Implement CMS data-fetching layer (`src/lib/cms.ts`) with Payload Local API, draft mode support, and resilient offline/CI seed fallback
+- [x] Implement secured Draft Preview & Exit Preview routes (`/api/preview`, `/api/exit-preview`)
 
 ## Phase 6: Technical & CMS-Managed SEO
-- [ ] Implement `src/lib/seo.ts` (`generateMetadata` builder, canonical URLs, `hreflang` alternates, Open Graph, Twitter/X, robots directives)
-- [ ] Implement JSON-LD structured data components (`Organization`, `WebSite`, `SoftwareApplication`, `BreadcrumbList`, `FAQPage`)
-- [ ] Implement dynamic `src/app/sitemap.ts` and `src/app/robots.ts` (excluding `/admin`, `/api`, `/preview`, and draft content)
-- [ ] Add unit tests for SEO metadata, `hreflang`, and JSON-LD builders
+- [x] Implement `src/lib/seo.ts` (`generateMetadata` builder, canonical URLs, `hreflang` alternates, Open Graph, Twitter/X, robots directives)
+- [x] Implement JSON-LD structured data components (`Organization`, `WebSite`, `SoftwareApplication`, `BreadcrumbList`, `FAQPage`)
+- [x] Implement dynamic `src/app/sitemap.ts` and `src/app/robots.ts` (excluding `/admin`, `/api`, `/preview`, and draft content)
+- [x] Add unit tests for SEO metadata, `hreflang`, and JSON-LD builders (`src/lib/seo.test.ts`, 8/8 passing)
 
 ## Phase 7: Authentic Avuny Seed Data (`en` & `ar`)
-- [ ] Author complete English & Arabic seed data (`src/seed/data.ts`) aligned strictly with `MODULAR-MULTI-INDUSTRY-PLATFORM.md` (no fabricated stats, testimonials, or prices)
-- [ ] Implement idempotent seed runner (`src/seed/index.ts`) and `pnpm --filter @avuny/landing seed` script
-- [ ] Add unit tests verifying `en` / `ar` seed completeness and parity
+- [x] Author complete English & Arabic seed data (`src/seed/data.ts`) aligned strictly with `MODULAR-MULTI-INDUSTRY-PLATFORM.md` (no fabricated stats, testimonials, or prices)
+- [x] Implement idempotent seed runner (`src/seed/index.ts`) and `pnpm --filter @avuny/landing seed` script (verified against Neon Postgres — `Seed completed successfully.`)
+- [x] Add unit tests verifying `en` / `ar` seed completeness and parity (`src/seed/data.test.ts`, 5/5 passing)
 
 ## Phase 8: Testing, Build Validation & Final Report
-- [ ] Run `pnpm --filter @avuny/landing typecheck`
-- [ ] Run `pnpm --filter @avuny/landing lint`
-- [ ] Run `pnpm --filter @avuny/landing test`
-- [ ] Run `pnpm --filter @avuny/landing build`
-- [ ] Update `PROGRESS.md` with final verification results and commit
+- [x] Run `pnpm --filter @avuny/landing typecheck` (exit 0)
+- [x] Run `pnpm --filter @avuny/landing lint` (exit 0)
+- [x] Run `pnpm --filter @avuny/landing test` (4/4 files, 19/19 tests passing)
+- [x] Run `pnpm --filter @avuny/landing build` (exit 0, 17/17 static pages generated)
+- [x] Update `PROGRESS.md` with final verification results and commit
 
 ---
 
 ## Commit Log
-*(Updated as commits are created)*
+- `71f53b97` — `docs(landing): add marketing website & Payload CMS spec and progress tracker`
+- `89113502` — `feat(landing): integrate Payload CMS v3 core, Postgres adapter, and admin routes`
+- `c77d8222` — `feat(landing): add Payload collections, globals, and 14 page-builder blocks`
+- `f88b553a` — `feat(landing): add CMS-driven design token engine, theme provider, and RTL/reduced-motion CSS`
+- `468c9b0d` — `feat(landing): add block components, RenderBlocks engine, CMS data layer, App Router pages, SEO helpers, sitemap, and robots.txt`

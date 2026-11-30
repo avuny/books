@@ -14,6 +14,7 @@ export function designOverrideFields(): Field {
         fields: [
           {
             name: "colorScheme",
+            dbName: "cs",
             type: "select",
             defaultValue: "inherit",
             options: [
@@ -25,6 +26,7 @@ export function designOverrideFields(): Field {
           },
           {
             name: "backgroundVariant",
+            dbName: "bg",
             type: "select",
             defaultValue: "default",
             options: [
@@ -36,6 +38,7 @@ export function designOverrideFields(): Field {
           },
           {
             name: "containerWidth",
+            dbName: "cw",
             type: "select",
             defaultValue: "default",
             options: [
@@ -52,6 +55,7 @@ export function designOverrideFields(): Field {
         fields: [
           {
             name: "paddingY",
+            dbName: "py",
             type: "select",
             defaultValue: "default",
             options: [
@@ -63,6 +67,7 @@ export function designOverrideFields(): Field {
           },
           {
             name: "textAlign",
+            dbName: "ta",
             type: "select",
             defaultValue: "inherit",
             options: [
@@ -73,6 +78,7 @@ export function designOverrideFields(): Field {
           },
           {
             name: "mediaPosition",
+            dbName: "mp",
             type: "select",
             defaultValue: "end",
             options: [
@@ -88,6 +94,7 @@ export function designOverrideFields(): Field {
         fields: [
           {
             name: "cardStyle",
+            dbName: "cd",
             type: "select",
             defaultValue: "inherit",
             options: [
@@ -99,6 +106,7 @@ export function designOverrideFields(): Field {
           },
           {
             name: "animation",
+            dbName: "am",
             type: "select",
             defaultValue: "inherit",
             options: [

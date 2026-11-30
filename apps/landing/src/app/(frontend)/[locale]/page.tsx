@@ -2,6 +2,7 @@ import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 
 import { RenderBlocks } from "@/blocks/RenderBlocks"
+import { JsonLd } from "@/components/JsonLd"
 import {
   getDefaultSeo,
   getDesignSettings,
@@ -13,6 +14,12 @@ import {
   getSiteSettings,
   getTestimonials,
 } from "@/lib/cms"
+import {
+  buildFaqJsonLd,
+  buildOrganizationJsonLd,
+  buildSoftwareApplicationJsonLd,
+  buildWebsiteJsonLd,
+} from "@/lib/seo"
 import { isLocale } from "@/lib/snapshot"
 import type { Locale } from "@/types/cms"
 
@@ -52,7 +59,7 @@ export default async function HomePage({
   if (!isLocale(locale)) notFound()
   const l = locale as Locale
 
-  const [blocks, design, modules, industries, integrations, testimonials, faqs] =
+  const [blocks, design, modules, industries, integrations, testimonials, faqs, defaultSeo] =
     await Promise.all([
       getHomepageBlocks(l),
       getDesignSettings(),
@@ -61,12 +68,24 @@ export default async function HomePage({
       getIntegrations(l),
       getTestimonials(l),
       getFaqs(l),
+      getDefaultSeo(l),
     ])
 
+  const orgJsonLd = buildOrganizationJsonLd(defaultSeo)
+  const websiteJsonLd = buildWebsiteJsonLd(defaultSeo)
+  const softwareJsonLd = buildSoftwareApplicationJsonLd(defaultSeo)
+  const faqJsonLd = buildFaqJsonLd(faqs)
+
   return (
-    <RenderBlocks
-      blocks={blocks}
-      ctx={{ locale: l, design, modules, industries, integrations, testimonials, faqs }}
-    />
+    <>
+      <JsonLd data={orgJsonLd} />
+      <JsonLd data={websiteJsonLd} />
+      <JsonLd data={softwareJsonLd} />
+      <JsonLd data={faqJsonLd} />
+      <RenderBlocks
+        blocks={blocks}
+        ctx={{ locale: l, design, modules, industries, integrations, testimonials, faqs }}
+      />
+    </>
   )
 }

@@ -30,6 +30,7 @@ export const productShowcaseBlock: Block = {
         { name: "description", type: "textarea", required: true, localized: true },
         {
           name: "highlights",
+          dbName: "hl",
           type: "array",
           fields: [{ name: "text", type: "text", required: true, localized: true }],
         },
