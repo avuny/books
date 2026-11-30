@@ -1,0 +1,39 @@
+name: diag-284
+# Temporary probe for issue #284. Not for merge.
+on:
+  push:
+    branches: ["diag/**"]
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: docker compose -f apps/server/docker-compose.test.yml up -d --wait
+      - name: curl timings (idle machine)
+        run: |
+          Q='{"query":"select 1","params":[]}'
+          CS='postgres://postgres:postgres@db.localtest.me:5432/avuny_test'
+          for host in db.localtest.me 127.0.0.1 localhost; do
+            echo "== $host"
+            for i in 1 2 3 4 5 6; do
+              curl -s -o /dev/null -w "dns=%{time_namelookup} connect=%{time_connect} first_byte=%{time_starttransfer} total=%{time_total}\n" -X POST "http://$host:4444/sql" -H "Neon-Connection-String: $CS" -H 'Content-Type: application/json' --data "$Q"
+            done
+          done
+          echo "== psql direct in container"
+          for i in 1 2 3; do /usr/bin/time -f "%e s" docker compose -f apps/server/docker-compose.test.yml exec -T postgres psql -U postgres -d avuny_test -c 'select 1' >/dev/null; done
+          echo "== pg_isready"; cat /proc/cpuinfo | grep -c processor; uptime
+      - run: pnpm --filter "@avuny/books-server^..." build
+      - name: probe test, alone
+        run: pnpm --filter @avuny/books-server exec vitest run --project integration src/api/ci-timing.int.test.ts
+        env:
+          LOCAL_NEON_WS_PORT: "5433"
+      - name: proxy logs
+        if: always()
+        run: docker compose -f apps/server/docker-compose.test.yml logs neon-proxy | grep -v BatchSpan | tail -20
