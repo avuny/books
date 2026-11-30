@@ -180,3 +180,13 @@ Do NOT merge, do NOT push to dev/main, do NOT create the PR (coordinator does th
      and the report card renders noClosedDeals twice (win-rate + average
      sections). Fix: `.first()`, matching the `crm-lead.e2e.ts` precedent.
 - Fix commit: `fix(crm): correct P4 int/e2e test arranges (DEAL-P4-01/02)`.
+
+- Rebase onto dev a6426323 (2026-11-30): lead #249/#251 merged; factories.ts
+  conflict resolved by adopting dev's `setModuleOverride` helpers
+  (`enableCrm`/`disableCrm`/`disableSales`); e2e `api.ts` conflict resolved
+  by keeping dev's lead helpers + the deal opportunity/sales helpers.
+  CI round 2 e2e failures (annotations): sidebar showed "Deals" while CRM
+  disabled — production fix is `requiresModuleEnabled: true` on the
+  opportunity sidebar entry (contracts registry); pipeline heading needs
+  `exact: true`. Spec switched to the shared lead e2e helpers (locals
+  deleted, #249 now merged).

@@ -98,3 +98,4 @@ Do NOT merge, do NOT push to dev/main.
 
 - [x] DEAL-P4-01 contracts: `PIPELINE_REPORT_AGING_BUCKETS` ("0-7","8-30","31-90","90+") + `PipelineReport{Query,Response}Schema`, `PipelineReportWinRateSchema`, `PipelineReportOwnerWinRateSchema`, `PipelineReportAverageDealSizeSchema`, `PipelineReportAgingBucketSchema` in `schemas.ts`; `report.*` keys in `locales/{en,ar}.json` (key sets equal, incl. `buckets`); schema tests (query range refine, response shape, bad bucket/rate rejected).
 - [x] Verification: `pnpm --filter @avuny/contracts exec vitest run src/opportunity/` 18/18 green (2026-11-30).
+- [x] DEAL-P4 follow-up: `requiresModuleEnabled: true` on the opportunity sidebar entry (`registry.ts`) — CI showed the "Deals" nav link while CRM was disabled (DEAL-AC7); the lead entry already had the flag. Registry diff is one line; the file already fails `prettier --check` on dev (over-long SIDEBAR_GROUPS lines), left as-is to keep the diff scoped.

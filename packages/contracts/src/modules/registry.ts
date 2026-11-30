@@ -226,6 +226,7 @@ export const MODULES = {
       icon: "target",
       path: "/crm/opportunities",
       label: { en: "Deals", ar: "الصفقات" },
+      requiresModuleEnabled: true,
     },
     actions: {
       list: { permission: true },

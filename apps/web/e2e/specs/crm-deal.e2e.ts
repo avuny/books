@@ -1,192 +1,25 @@
-import type { APIRequestContext } from "@playwright/test"
 import { expect, test } from "../fixtures.ts"
 import {
+  acceptInvitation,
   advanceOpportunity,
+  convertLead,
+  createLead,
   createOpportunity,
   createOrganization,
+  getViewerRoleId,
+  inviteMember,
   listOpportunities,
   listSalesOrders,
   loseOpportunity,
+  qualifyLead,
   registerAccount,
   uniqueId,
   winOpportunity,
-  type Account,
 } from "../support/api.ts"
 import { copy, copyLocale } from "../support/copy.ts"
 import { API_URL } from "../support/env.ts"
 
 const t = copy("opportunity")
-
-// Local lead/member arrange helpers (fixme-only journeys). The shared
-// versions live on the still-unmerged lead web PR #249
-// (`bot-005/crm-lead-p3`, `apps/web/e2e/support/api.ts`); duplicating the
-// few helpers here keeps this PR deal-scoped instead of pulling #249's
-// lead helpers into it. When #249 merges, delete these locals and import
-// the shared ones from "../support/api.ts".
-interface LocalEnvelope<T> {
-  success: boolean
-  data: T
-}
-
-async function localPost<T>(
-  request: APIRequestContext,
-  path: string,
-  data: unknown,
-  token: string
-): Promise<T> {
-  const res = await request.post(`${API_URL}/api${path}`, {
-    data,
-    headers: { authorization: `Bearer ${token}` },
-  })
-  const body = (await res.json()) as LocalEnvelope<T>
-  if (!res.ok() || !body.success) {
-    throw new Error(
-      `POST ${path} failed: ${res.status()} ${JSON.stringify(body)}`
-    )
-  }
-  return body.data
-}
-
-async function localPostNoBody<T>(
-  request: APIRequestContext,
-  path: string,
-  token: string
-): Promise<T> {
-  const res = await request.post(`${API_URL}/api${path}`, {
-    headers: { authorization: `Bearer ${token}` },
-  })
-  const body = (await res.json()) as LocalEnvelope<T>
-  if (!res.ok() || !body.success) {
-    throw new Error(
-      `POST ${path} failed: ${res.status()} ${JSON.stringify(body)}`
-    )
-  }
-  return body.data
-}
-
-async function localGet<T>(
-  request: APIRequestContext,
-  path: string,
-  token: string
-): Promise<T> {
-  const res = await request.get(`${API_URL}/api${path}`, {
-    headers: { authorization: `Bearer ${token}` },
-  })
-  const body = (await res.json()) as LocalEnvelope<T>
-  if (!res.ok() || !body.success) {
-    throw new Error(
-      `GET ${path} failed: ${res.status()} ${JSON.stringify(body)}`
-    )
-  }
-  return body.data
-}
-
-interface LeadListItem {
-  id: string
-  contactName: string
-  companyName: string | null
-}
-
-async function createLead(
-  request: APIRequestContext,
-  account: Account,
-  orgId: string,
-  data: {
-    ownerId: string
-    contactName: string
-    companyName?: string | null
-    email?: string | null
-  }
-): Promise<LeadListItem> {
-  return localPost<LeadListItem>(
-    request,
-    `/lead/organizations/${orgId}/crm/leads`,
-    data,
-    account.accessToken
-  )
-}
-
-async function qualifyLead(
-  request: APIRequestContext,
-  account: Account,
-  orgId: string,
-  leadId: string
-): Promise<LeadListItem> {
-  return localPostNoBody<LeadListItem>(
-    request,
-    `/lead/organizations/${orgId}/crm/leads/${leadId}/qualify`,
-    account.accessToken
-  )
-}
-
-async function convertLead(
-  request: APIRequestContext,
-  account: Account,
-  orgId: string,
-  leadId: string
-): Promise<LeadListItem> {
-  return localPostNoBody<LeadListItem>(
-    request,
-    `/lead/organizations/${orgId}/crm/leads/${leadId}/convert`,
-    account.accessToken
-  )
-}
-
-interface Role {
-  id: string
-  name: string
-  isSystem: boolean
-}
-
-async function getViewerRoleId(
-  request: APIRequestContext,
-  account: Account,
-  orgId: string
-): Promise<string> {
-  const data = await localGet<{ items: Role[] }>(
-    request,
-    `/roles/organizations/${orgId}/roles`,
-    account.accessToken
-  )
-  const viewer = data.items.find((role) => role.name === "Viewer")
-  if (!viewer) throw new Error(`No Viewer role in organization ${orgId}`)
-  return viewer.id
-}
-
-interface Invitation {
-  id: string
-  orgId: string
-  identifier: string
-  roleId: string
-  status: string
-}
-
-async function inviteMember(
-  request: APIRequestContext,
-  account: Account,
-  orgId: string,
-  identifier: string,
-  roleId: string
-): Promise<Invitation> {
-  return localPost<Invitation>(
-    request,
-    `/organization-invitations/organizations/${orgId}/invitations`,
-    { identifier, roleId },
-    account.accessToken
-  )
-}
-
-async function acceptInvitation(
-  request: APIRequestContext,
-  account: Account,
-  invitationId: string
-): Promise<{ orgId: string }> {
-  return localPostNoBody<{ orgId: string }>(
-    request,
-    `/organization-invitations/me/invitations/${invitationId}/accept`,
-    account.accessToken
-  )
-}
 
 // BLOCKED on CRM entitlement: no system plan includes `module.crm` and no
 // endpoint enables a module per-org, so every `createOpportunity` arrange
@@ -252,7 +85,7 @@ test.describe("crm deals (real browser, real API, real database)", () => {
 
     await page.goto(`/organization/${org.id}/crm/pipeline`)
     await expect(
-      page.getByRole("heading", { name: t("pipeline.title") })
+      page.getByRole("heading", { name: t("pipeline.title"), exact: true })
     ).toBeVisible()
     await expect(
       page.getByRole("heading", { name: t("report.title") })
