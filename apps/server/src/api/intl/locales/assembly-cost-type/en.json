@@ -1,0 +1,17 @@
+{
+  "errors": {
+    "ASSEMBLY_COST_TYPE_NOT_FOUND": "Assembly cost type not found.",
+    "ASSEMBLY_COST_TYPE_NAME_TAKEN": "A cost type with this name already exists.",
+    "ASSEMBLY_COST_TYPE_IN_USE": "This cost type is used by a bill of materials or an assembly order. Deactivate it instead.",
+    "ASSEMBLY_COST_TYPE_DEFAULT_PROTECTED": "The default cost types cannot be deleted. Rename or deactivate them instead."
+  },
+  "labels": {
+    "kind": {
+      "LABOR": "Labor",
+      "MACHINE": "Machine time",
+      "OVERHEAD": "Overhead",
+      "SERVICE": "Outside service",
+      "OTHER": "Other"
+    }
+  }
+}

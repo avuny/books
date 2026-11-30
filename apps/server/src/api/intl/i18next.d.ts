@@ -1,5 +1,6 @@
 import type accountingEn from "./locales/accounting/en.json"
 import type adminEn from "./locales/admin/en.json"
+import type assemblyCostTypeEn from "./locales/assembly-cost-type/en.json"
 import type authEn from "./locales/auth/en.json"
 import type batchEn from "./locales/batch/en.json"
 import type customerPaymentEn from "./locales/customer-payment/en.json"
@@ -35,6 +36,7 @@ import type warehouseLocationEn from "./locales/warehouse-location/en.json"
 
 type AccountingMessages = typeof accountingEn
 type AdminMessages = typeof adminEn
+type AssemblyCostTypeMessages = typeof assemblyCostTypeEn
 type AuthMessages = typeof authEn
 type BatchMessages = typeof batchEn
 type CustomerPaymentMessages = typeof customerPaymentEn
@@ -74,6 +76,8 @@ declare module "i18next" {
     resources: {
       accounting: AccountingMessages
       admin: AdminMessages
+      "assembly-cost-type": AssemblyCostTypeMessages
+      assemblyCostType: AssemblyCostTypeMessages
       auth: AuthMessages
       batch: BatchMessages
       "customer-payment": CustomerPaymentMessages

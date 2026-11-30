@@ -18,8 +18,14 @@ export interface DefaultAssemblyCostType {
   unitLabel: string | null
 }
 
-/** Seeded per organization (owner decision Q12 default). Users may rename or deactivate them, not delete them. */
+/** Seeded per organization (assembly README Q12, SPEC R5). Users may rename or deactivate them, not delete them. */
 export const DEFAULT_ASSEMBLY_COST_TYPES: readonly DefaultAssemblyCostType[] = [
   { code: "LABOR", name: "Labor", kind: "LABOR", unitLabel: "hour" },
   { code: "OVERHEAD", name: "Overhead", kind: "OVERHEAD", unitLabel: null },
 ] as const
+
+export const ASSEMBLY_COST_TYPE_AUDIT_EVENTS = {
+  CREATED: "assembly_cost_type.created",
+  UPDATED: "assembly_cost_type.updated",
+  DELETED: "assembly_cost_type.deleted",
+} as const

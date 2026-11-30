@@ -14,6 +14,7 @@ import { cors } from "hono/cors"
 // [codegen:imports:start]
 import { accountingRoutes } from "./modules/accounting/index.js"
 import { adminRoutes } from "./modules/admin/index.js"
+import { assemblyCostTypeRoutes } from "./modules/assembly-cost-type/index.js"
 import { authRoutes } from "./modules/auth/index.js"
 import { batchRoutes } from "./modules/batch/index.js"
 import { customerPaymentRoutes } from "./modules/customer-payment/index.js"
@@ -110,6 +111,7 @@ app.route("/", healthRoute)
 // [codegen:routes:start]
 app.route("/accounting", accountingRoutes)
 app.route("/admin", adminRoutes)
+app.route("/assemblyCostType", assemblyCostTypeRoutes)
 app.route("/auth", authRoutes)
 app.route("/batch", batchRoutes)
 app.route("/customerPayment", customerPaymentRoutes)
