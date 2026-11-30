@@ -397,8 +397,22 @@
     {
       "idx": 56,
       "version": "7",
+      "when": 1796026033975,
+      "tag": "0056_purchase_return",
+      "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "7",
       "when": 1796040303840,
-      "tag": "0056_sync_tables",
+      "tag": "0057_sync_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1796041074949,
+      "tag": "0058_sync_promotion",
       "breakpoints": true
     }
   ]
