@@ -414,6 +414,13 @@
       "when": 1796026089731,
       "tag": "0057_supplier_credit_note",
       "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1796026250239,
+      "tag": "0058_assembly_cost_type",
+      "breakpoints": true
     }
   ]
 }

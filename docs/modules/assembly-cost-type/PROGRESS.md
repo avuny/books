@@ -35,13 +35,13 @@ Inventory costing (weighted average and cost integrity): [`../inventory-costing/
 ## Deviations
 - Activate/deactivate goes through `PATCH` `isActive` (SPEC section 8: through update); the separate `/activate` `/deactivate` endpoints from section 6 are not built.
 - Defaults are seeded lazily and idempotently on first list/create per organization (payment-term `ensureSystemTerms` pattern) instead of by a backfill migration. Seeded rows carry a `code` and cannot be deleted (`ASSEMBLY_COST_TYPE_DEFAULT_PROTECTED`); a custom row with the same name blocks a re-seed.
-- Migration numbered 0057 (dev journal ends at 0054; 0055/0056 belong to the purchase-return/credit-note stack).
+- Migration numbered 0058. dev took 0055 (crm_opportunities); the returns stack regenerated as 0056 (purchase return) and 0057 (credit note); this branch is stacked on the returns stack until it merges.
 - P2-03 is a plain list page with an inline form row (no separate dialog), matching the payment-terms page pattern; the inline shortcut in BOM lines lands with the BOM (phase 3).
 
 ## Verification log
 | Date | Task | Command | Result |
 |---|---|---|---|
-| 2026-11-30 | P2-01 | `pnpm --filter @avuny/contracts build`, `pnpm --filter @avuny/db build`, drizzle-kit generate | 41 modules, migration `0057_assembly_cost_type.sql`, re-run reports no schema changes |
+| 2026-11-30 | P2-01 | `pnpm --filter @avuny/contracts build`, `pnpm --filter @avuny/db build`, drizzle-kit generate | 41 modules, migration `0058_assembly_cost_type.sql`, re-run reports no schema changes |
 | 2026-11-30 | P2-01 | `npx vitest run src/assembly-cost-type` (contracts) | 3 passed (locale parity) |
 | 2026-11-30 | P2-02 | `npx vitest run assembly-cost-type.service.spec.ts` (server) | 9 passed |
 | 2026-11-30 | P2-02 | `tsc -p tsconfig.build.json --noEmit` (server) | only the pre-existing dev error in `billing/billing.service.ts` |
