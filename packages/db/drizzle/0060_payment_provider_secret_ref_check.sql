@@ -1,0 +1,2 @@
+ALTER TABLE "payment_providers" DROP CONSTRAINT "payment_providers_secret_ref_chk";--> statement-breakpoint
+ALTER TABLE "payment_providers" ADD CONSTRAINT "payment_providers_secret_ref_chk" CHECK ("payment_providers"."secret_ref" is null or "payment_providers"."secret_ref" ~ '^[A-Z][A-Z0-9_]{2,63}$');

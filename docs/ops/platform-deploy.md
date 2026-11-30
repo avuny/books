@@ -30,7 +30,7 @@ Non-secret Worker vars live in each `wrangler.jsonc`. A deploy replaces dashboar
 
 ## Payment gateway secrets
 
-Each gateway row in the admin app (Payment gateways) has a `secretRef`: the NAME of a Worker secret that holds one JSON object of that gateway's keys, for example `{"apiKey":"...","webhookSecret":"..."}`. Set the same secret on BOTH Workers: the platform Worker verifies webhooks (`POST /api/webhooks/<code>`) and the Books Worker opens checkouts. Set `BILLING_MODE` to `live` on both only when the live rows are ready (default `test`). Gateway callbacks go to `https://<platform-worker>/api/webhooks/<code>`. A gateway turns off immediately when its row is disabled.
+Each gateway row in the admin app (Payment gateways) has a `secretRef`: the NAME of a Worker secret (an environment variable name: uppercase letters, digits and underscores, 3 to 64 characters, starting with a letter, for example `PAYMOB_TEST`; the API and a database check refuse anything else, and names the platform itself uses are reserved) that holds one JSON object of that gateway's keys, for example `{"apiKey":"...","webhookSecret":"..."}`. Set the same secret on BOTH Workers: the platform Worker verifies webhooks (`POST /api/webhooks/<code>`) and the Books Worker opens checkouts. Set `BILLING_MODE` to `live` on both only when the live rows are ready (default `test`). Gateway callbacks go to `https://<platform-worker>/api/webhooks/<code>`. A gateway turns off immediately when its row is disabled.
 
 ### Paymob
 

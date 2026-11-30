@@ -3,6 +3,7 @@ import { paymentProviders, type DB, type PlatformAdmin } from "@avuny/db"
 import {
   PLATFORM_AUDIT_ACTIONS,
   PaymentProviderErrorCode as Code,
+  maskGatewayConfig,
   type CreatePaymentProvider,
   type PaymentProvider,
   type PaymentProviderList,
@@ -32,11 +33,15 @@ const toDto = (r: Row, has: SecretPresence): PaymentProvider => ({
   currencies: r.currencies,
   secretRef: r.secretRef,
   secretStatus: r.secretRef && has(r.secretRef) ? "configured" : "missing",
-  config: r.config,
+  // Credential-like keys are refused on write; masking also covers any row written before that rule.
+  config: maskGatewayConfig(r.config) as Record<string, unknown>,
   updatedAt: r.updatedAt.toISOString(),
 })
 
-/** Audit snapshots carry settings only, never a secret value. */
+/**
+ * Audit snapshots carry settings only, never a secret value. `config` is included with credential-like
+ * values masked, so a config change leaves a before and after record.
+ */
 const snapshot = (r: Row) => ({
   code: r.code,
   environment: r.environment,
@@ -45,6 +50,7 @@ const snapshot = (r: Row) => ({
   countries: r.countries,
   currencies: r.currencies,
   secretRef: r.secretRef,
+  config: maskGatewayConfig(r.config),
 })
 
 export async function listPaymentProviders(
