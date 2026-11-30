@@ -314,3 +314,10 @@ Owner decision (2026-11-30): build vendor-specific synthetic fixtures from offic
 - Code (offline): `free-plan-budget.ts` (`rowsForCpuBudget`, `SubrequestBudget`, `queueMessagesLeft`, `LOST_MESSAGE_AFTER_SECONDS`) and `runQueueSweep` with an optional `messagesLeftToday` that enqueues longest-waiting jobs first and reports `deferred`. Tests in `free-plan-budget.spec.ts`.
 - Measured: `scripts/bench-data-exchange.ts`. Node timings on a build machine, not Workers, no database driver. Validating 200 rows peaks above 10 ms and a 2,000 row XLSX is at the limit alone, so today's batch sizes are too big for Free. Starting values are listed in `free-plan.md` and are NOT capacity claims.
 - Not done: batch constants are unchanged, the Worker adapters, and the per-row write cost (needs a deployed Worker). Whether R2 asks for a card is unknown.
+
+## Phase 14 part 6: check and import all staged package files (Bot-004, 2026-12-01)
+
+- `package-chain.ts` (`runPackageChain`, injected API, 7 unit tests): for each staged job in dependency order it maps from the suggestion, saves the mapping, validates and, only when every row is valid, starts and runs the import.
+- It stops, writing nothing for that job, at the first job that needs a person: a required field with no column, a match under 90 percent that is not confirmed, a mapping the server refuses, any rejected row, nothing valid, or an error. Later jobs stay staged and untouched because they may refer to earlier ones. A failing advance is retried three times with backoff, as the run screen does.
+- The package page has a "Check and import all" button behind an explicit checkbox that says it writes real data. Results are listed per entity with a link to the job that stopped.
+- Gaps: no component test (typecheck only); staged jobs still use source system "generic" (package files are Avuny's own format); a reload loses the on-page list of staged jobs (they remain in history).
