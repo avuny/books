@@ -266,3 +266,10 @@ Owner decision (2026-11-30): build vendor-specific synthetic fixtures from offic
 - `package-open.ts`: `openMigrationPackage` reads the ZIP with the strict reader, parses and verifies the manifest (order, size, SHA-256, unlisted files) and returns ordered per-entity steps. `nextPackageStep` and `resumeIsConsistent` give per-entity resume.
 - Each step is meant to run as an ordinary import job for that entity. Route and job linkage are not wired yet; this part is pure and tested (4 specs).
 - Not done: upload route for packages, job creation per step, UI.
+
+## Phase 14 part 4: package import route (Bot-004, 2026-11-30)
+
+- `POST /organizations/{orgId}/data-exchange/packages/open` (raw ZIP body, size checked from Content-Length before reading). Needs at least one import key. Returns the ordered plan: per entity row count, omitted count, missing relations, `allowed`, and the CSV text only when the caller holds that entity's import key.
+- Nothing is stored. The wizard stages each allowed entity through the normal job flow (create job, append rows, map, validate, start), in the plan's dependency order, and resumes with `nextPackageStep` semantics on the client.
+- Errors reuse IMPORT_FILE_TOO_LARGE, IMPORT_FILE_EMPTY, IMPORT_FILE_UNREADABLE. Bad manifest and checksum failures map to IMPORT_FILE_UNREADABLE.
+- Gap: no wizard UI for packages yet and no server-side job chaining. Entities the caller may not import are listed but their data is not returned.
