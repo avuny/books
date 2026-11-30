@@ -1,0 +1,1329 @@
+# Phase 1 mobile changes - apply on feat/mobile-scaffold (PR #299) with:
+#   git apply apps/mobile/phase1-sync.patch
+# The mobile app does not exist on dev, so these changes are delivered
+# as a patch in this PR, not as files. New files are included below as
+# new-file diffs (pos.ts, signout.ts, sync-status-view.tsx).
+# Generated 2026-11-30. NOT build/test-run (see sync SPEC section 8).
+--- a/apps/mobile/src/lib/db/schema.ts
++++ b/apps/mobile/src/lib/db/schema.ts
+@@ -18,6 +18,19 @@
+  * This is the phone's copy of server data, plus the outbox.
+  * It is NOT the source of truth — the server is.
+  * Add a table only when its contract module and Sync Stream exist.
++ *
++ * Phase 1: sales_orders, sales_invoices, customer_payments and
++ * stock_movements are CAPTURE tables. A row with syncStatus
++ * 'pending' is a local capture that has not been acknowledged by
++ * the server yet — an invoice/payment shown from one of these rows
++ * is PENDING, never Paid. `version` is the server change_log
++ * version (baseVersion for the next mutation). `lastSyncedAt` is
++ * what the UI shows as "last synced …".
++ *
++ * Migration: after changing this file, run `pnpm db:generate`
++ * (drizzle-kit) and commit the generated SQL. Never hand-edit the
++ * generated migration. The Phase 1 migration for these tables is
++ * still to be generated — see apps/server SPEC §8.
+  */
+ export const offlineTables = [
+   'items',
+@@ -29,8 +42,15 @@
+   'parties',
+   'sales_orders',
+   'sales_invoices',
++  'customer_payments',
++  'stock_movements',
+   'purchase_orders',
+ ] as const;
++
++/** Per-record sync state shown in the UI: pending / synced / failed. */
++export const syncStatus = () => text('sync_status').notNull().default('pending');
++export const lastSyncedAt = () => text('last_synced_at');
++export const versionCol = () => integer('version').notNull().default(1);
+ 
+ export const outbox = sqliteTable(
+   'outbox',
+@@ -69,8 +89,10 @@
+     id: text('id').primaryKey(),
+     tenantId: text('tenant_id').notNull(),
+     name: text('name').notNull(),
+-    version: integer('version').notNull().default(1),
++    version: versionCol(),
++    syncStatus: syncStatus(),
+     updatedAt: text('updated_at'),
++    lastSyncedAt: lastSyncedAt(),
+   },
+   (t) => [index('items_tenant_idx').on(t.tenantId)],
+ );
+@@ -81,11 +103,187 @@
+     id: text('id').primaryKey(),
+     tenantId: text('tenant_id').notNull(),
+     name: text('name').notNull(),
+-    version: integer('version').notNull().default(1),
++    version: versionCol(),
++    syncStatus: syncStatus(),
++    lastSyncedAt: lastSyncedAt(),
+   },
+   (t) => [index('parties_tenant_idx').on(t.tenantId)],
+ );
+ 
+-export const schema = { items, outbox, parties, syncState };
++export const itemCategories = sqliteTable(
++  'item_categories',
++  {
++    id: text('id').primaryKey(),
++    tenantId: text('tenant_id').notNull(),
++    name: text('name').notNull(),
++    version: versionCol(),
++    syncStatus: syncStatus(),
++    lastSyncedAt: lastSyncedAt(),
++  },
++  (t) => [index('item_categories_tenant_idx').on(t.tenantId)],
++);
++
++export const units = sqliteTable(
++  'units',
++  {
++    id: text('id').primaryKey(),
++    tenantId: text('tenant_id').notNull(),
++    name: text('name').notNull(),
++    symbol: text('symbol'),
++    version: versionCol(),
++    syncStatus: syncStatus(),
++    lastSyncedAt: lastSyncedAt(),
++  },
++  (t) => [index('units_tenant_idx').on(t.tenantId)],
++);
++
++export const unitCollections = sqliteTable(
++  'unit_collections',
++  {
++    id: text('id').primaryKey(),
++    tenantId: text('tenant_id').notNull(),
++    name: text('name').notNull(),
++    version: versionCol(),
++    syncStatus: syncStatus(),
++    lastSyncedAt: lastSyncedAt(),
++  },
++  (t) => [index('unit_collections_tenant_idx').on(t.tenantId)],
++);
++
++export const warehouses = sqliteTable(
++  'warehouses',
++  {
++    id: text('id').primaryKey(),
++    tenantId: text('tenant_id').notNull(),
++    name: text('name').notNull(),
++    version: versionCol(),
++    syncStatus: syncStatus(),
++    lastSyncedAt: lastSyncedAt(),
++  },
++  (t) => [index('warehouses_tenant_idx').on(t.tenantId)],
++);
++
++export const warehouseLocations = sqliteTable(
++  'warehouse_locations',
++  {
++    id: text('id').primaryKey(),
++    tenantId: text('tenant_id').notNull(),
++    warehouseId: text('warehouse_id').notNull(),
++    name: text('name').notNull(),
++    code: text('code'),
++    version: versionCol(),
++    syncStatus: syncStatus(),
++    lastSyncedAt: lastSyncedAt(),
++  },
++  (t) => [index('warehouse_locations_tenant_idx').on(t.tenantId)],
++);
++
++/**
++ * Sales-order drafts. Created offline as DRAFT, confirmed only by the
++ * server. `status` is the server status (DRAFT / CONFIRMED / CLOSED /
++ * CANCELLED); a row whose syncStatus is 'pending' has not been
++ * acknowledged yet — it is a local draft, not a confirmed order.
++ */
++export const salesOrders = sqliteTable(
++  'sales_orders',
++  {
++    id: text('id').primaryKey(),
++    tenantId: text('tenant_id').notNull(),
++    number: text('number'),
++    partyId: text('party_id'),
++    status: text('status').notNull().default('DRAFT'),
++    totalAmount: text('total_amount'),
++    version: versionCol(),
++    syncStatus: syncStatus(),
++    lastSyncedAt: lastSyncedAt(),
++  },
++  (t) => [index('sales_orders_tenant_idx').on(t.tenantId)],
++);
++
++/**
++ * Sales-invoice DRAFT captures. The server stores the replayed
++ * capture in sync_captures (status CAPTURED) — there is deliberately
++ * no posted invoice behind a pending row. Never render a pending
++ * invoice as paid or posted.
++ */
++export const salesInvoices = sqliteTable(
++  'sales_invoices',
++  {
++    id: text('id').primaryKey(),
++    tenantId: text('tenant_id').notNull(),
++    number: text('number'),
++    partyId: text('party_id'),
++    salesOrderId: text('sales_order_id'),
++    status: text('status').notNull().default('DRAFT'),
++    totalAmount: text('total_amount'),
++    version: versionCol(),
++    syncStatus: syncStatus(),
++    lastSyncedAt: lastSyncedAt(),
++  },
++  (t) => [index('sales_invoices_tenant_idx').on(t.tenantId)],
++);
++
++/**
++ * Customer-payment CAPTURES. A pending row is a promise, never Paid:
++ * it can only allocate once its invoice is POSTED (server-side,
++ * Phase 2 promotion). `expiresAt` = capturedAt + 72h; an expired
++ * capture is the seller's loss and must be shown as failed, not paid.
++ */
++export const customerPayments = sqliteTable(
++  'customer_payments',
++  {
++    id: text('id').primaryKey(),
++    tenantId: text('tenant_id').notNull(),
++    number: text('number'),
++    partyId: text('party_id'),
++    salesInvoiceId: text('sales_invoice_id'),
++    method: text('method'),
++    amountMinor: text('amount_minor'),
++    status: text('status').notNull().default('PENDING'),
++    expiresAt: text('expires_at'),
++    version: versionCol(),
++    syncStatus: syncStatus(),
++    lastSyncedAt: lastSyncedAt(),
++  },
++  (t) => [index('customer_payments_tenant_idx').on(t.tenantId)],
++);
++
++/**
++ * Append-only stock movement captures. Quantities are signed deltas
++ * in the item's base unit, never "new stock = N". A `sale` capture is
++ * a local reservation: local available stock = server stock minus
++ * pending reservations (see src/lib/sync/pos.ts). The final stock
++ * deduction happens server-side at promotion (Phase 2).
++ */
++export const stockMovements = sqliteTable(
++  'stock_movements',
++  {
++    id: text('id').primaryKey(),
++    tenantId: text('tenant_id').notNull(),
++    type: text('type').notNull(),
++    sourceType: text('source_type'),
++    sourceId: text('source_id'),
++    status: text('status').notNull().default('CAPTURED'),
++    version: versionCol(),
++    syncStatus: syncStatus(),
++    lastSyncedAt: lastSyncedAt(),
++  },
++  (t) => [index('stock_movements_tenant_idx').on(t.tenantId)],
++);
++
++export const schema = {
++  customerPayments,
++  itemCategories,
++  items,
++  outbox,
++  parties,
++  salesInvoices,
++  salesOrders,
++  stockMovements,
++  syncState,
++  unitCollections,
++  units,
++  warehouseLocations,
++  warehouses,
++};
+ export type Schema = typeof schema;
+-
+--- a/apps/mobile/src/lib/db/outbox.ts
++++ b/apps/mobile/src/lib/db/outbox.ts
+@@ -1,8 +1,8 @@
+-import { asc, eq } from 'drizzle-orm';
++import { asc, eq, sql } from 'drizzle-orm';
+ import { getDb } from './client';
+ import { outbox } from './schema';
+ import { newId } from '../ids';
+-import type { SyncMutation } from '../lib/sync/types';
++import type { SyncMutation } from '../sync/types';
+ 
+ /**
+  * Durable outbox — Drizzle ORM, not raw SQL.
+@@ -13,7 +13,9 @@
+  *
+  * Use this helper for the outbox row itself. Callers that also
+  * write a local record must use db.transaction() and insert
+- * both rows inside it — see OFFLINE-SYNC-PLAN.md.
++ * both rows inside it — see OFFLINE-SYNC-PLAN.md. Phase 1 adds
++ * `enqueueWithLocalRecord` for exactly that: pass the local write
++ * as a callback and it runs in the same transaction as the enqueue.
+  */
+ export async function enqueueMutation(mutation: Omit<SyncMutation, 'id'>): Promise<SyncMutation> {
+   const entry: SyncMutation = { ...mutation, id: newId() };
+@@ -33,6 +35,40 @@
+   return entry;
+ }
+ 
++/** The transaction object drizzle passes to a `db.transaction()` callback. */
++export type LocalTx = Parameters<Parameters<ReturnType<typeof getDb>['transaction']>[0]>[0];
++
++/**
++ * Write a local record AND its outbox entry in one local transaction.
++ * Returns the local write's result plus the outbox entry. If either
++ * fails, both roll back — no edit that will never sync, no outbox
++ * entry for a rolled-back change.
++ */
++export async function enqueueWithLocalRecord<T>(
++  mutation: Omit<SyncMutation, 'id'>,
++  writeLocal: (tx: LocalTx) => Promise<T>,
++): Promise<{ entry: SyncMutation; local: T }> {
++  const entry: SyncMutation = { ...mutation, id: newId() };
++  const db = getDb();
++  const local = await db.transaction(async (tx) => {
++    const result = await writeLocal(tx);
++    await tx.insert(outbox).values({
++      attempts: 0,
++      baseVersion: entry.baseVersion,
++      entity: entry.entity,
++      entityId: entry.entityId,
++      error: null,
++      id: entry.id,
++      op: entry.op,
++      patch: JSON.stringify(entry.patch),
++      schemaVersion: entry.schemaVersion,
++      status: 'pending',
++    });
++    return result;
++  });
++  return { entry, local };
++}
++
+ export async function listPendingMutations(): Promise<SyncMutation[]> {
+   const db = getDb();
+   const rows = await db
+@@ -42,6 +78,8 @@
+     .orderBy(asc(outbox.seq));
+   return rows.map((row) => ({
+     baseVersion: row.baseVersion ?? undefined,
++    clientTimestamp: undefined,
++    deviceId: undefined,
+     entity: row.entity,
+     entityId: row.entityId,
+     id: row.id,
+@@ -49,6 +87,44 @@
+     patch: JSON.parse(row.patch) as Record<string, unknown>,
+     schemaVersion: row.schemaVersion,
+   }));
++}
++
++export async function listFailedMutations(): Promise<
++  (SyncMutation & { error: string | null; attempts: number })[]
++> {
++  const db = getDb();
++  const rows = await db
++    .select()
++    .from(outbox)
++    .where(eq(outbox.status, 'failed'))
++    .orderBy(asc(outbox.seq));
++  return rows.map((row) => ({
++    attempts: row.attempts,
++    baseVersion: row.baseVersion ?? undefined,
++    entity: row.entity,
++    entityId: row.entityId,
++    error: row.error,
++    id: row.id,
++    op: row.op as SyncMutation['op'],
++    patch: JSON.parse(row.patch) as Record<string, unknown>,
++    schemaVersion: row.schemaVersion,
++  }));
++}
++
++export async function getOutboxCounts(): Promise<{
++  pending: number;
++  failed: number;
++  total: number;
++}> {
++  const db = getDb();
++  const rows = await db
++    .select({ status: outbox.status, total: sql<number>`count(*)` })
++    .from(outbox)
++    .groupBy(outbox.status);
++  const byStatus = new Map(rows.map((r) => [r.status, r.total]));
++  const pending = byStatus.get('pending') ?? 0;
++  const failed = byStatus.get('failed') ?? 0;
++  return { pending, failed, total: pending + failed };
+ }
+ 
+ export async function markMutationApplied(id: string) {
+@@ -62,3 +138,27 @@
+     .where(eq(outbox.id, id));
+ }
+ 
++/** One more failed attempt, with backoff. Transient errors never mark an entry failed — they just wait longer. */
++export async function incrementAttempts(id: string): Promise<number> {
++  const db = getDb();
++  const [row] = await db
++    .update(outbox)
++    .set({ attempts: sql`${outbox.attempts} + 1` })
++    .where(eq(outbox.id, id))
++    .returning({ attempts: outbox.attempts });
++  return row?.attempts ?? 0;
++}
++
++/** Exponential backoff with jitter, capped at 5 minutes. */
++export function backoffDelayMs(attempts: number): number {
++  const base = Math.min(30_000 * 2 ** Math.max(0, attempts - 1), 300_000);
++  return base / 2 + Math.random() * (base / 2);
++}
++
++/** Send a failed entry back through the queue (after the user fixes the cause). Keeps the SAME idempotency key. */
++export async function retryMutation(id: string) {
++  await getDb()
++    .update(outbox)
++    .set({ attempts: 0, error: null, status: 'pending' })
++    .where(eq(outbox.id, id));
++}
+--- a/apps/mobile/src/lib/sync/types.ts
++++ b/apps/mobile/src/lib/sync/types.ts
+@@ -19,7 +19,20 @@
+   id: string;
+   status: MutationResultStatus;
+   serverVersion?: number;
++  /**
++   * The server's record for this mutation. For creates the server id
++   * differs from the client UUIDv7 — the phone must remap it.
++   * For captures, `status` is the capture status (CAPTURED, …).
++   */
++  serverEntity?: {
++    entity: string;
++    id: string;
++    clientEntityId?: string;
++    status?: string;
++    number?: string;
++  };
+   reason?: string;
++  reasonCode?: string;
+ }
+ 
+ export interface SyncChange {
+@@ -38,3 +51,16 @@
+   syncWindowEnd: string;
+ }
+ 
++/** Server-side capture lifecycle (Phase 1). CAPTURED is pending, never posted. */
++export type SyncCaptureStatus = 'CAPTURED' | 'PROMOTED' | 'FAILED' | 'EXPIRED' | 'VOIDED';
++
++export interface PendingPaymentCapture {
++  /** Client uuid of the payment capture. */
++  id: string;
++  /** When the payment was captured on the phone (ISO datetime). */
++  capturedAt: string;
++  /** capturedAt + 72h (ISO datetime). After this the capture is expired, never posted. */
++  expiresAt: string;
++  amountMinor: string;
++  currency?: string;
++}
+--- a/apps/mobile/src/lib/sync/mutations.ts
++++ b/apps/mobile/src/lib/sync/mutations.ts
+@@ -1,10 +1,21 @@
+ import { syncApi } from '../../api/sync';
+ import {
++  backoffDelayMs,
++  incrementAttempts,
+   listPendingMutations,
+   markMutationApplied,
+   markMutationFailed,
+ } from '../db/outbox';
+-import type { MutationResult } from './types';
++import { isPaymentCaptureExpired } from './pos';
++import type { MutationResult, SyncMutation } from './types';
++
++export interface DrainResult {
++  drained: number;
++  applied: number;
++  duplicates: number;
++  failed: number;
++  stoppedOn: 'none' | 'conflict' | 'failed' | 'transient';
++}
+ 
+ /**
+  * Drain the outbox. One worker at a time, in seq order.
+@@ -12,31 +23,87 @@
+  * ahead, or a delete overtakes its create. Permanent 4xx goes
+  * to `failed` with a visible reason, not infinite retry.
+  * Push before pull: the caller must drain first, then pull.
++ *
++ * Phase 1: the whole pending batch goes in ONE POST /sync/mutations
++ * call (up to 100 entries). The server returns one result per entry,
++ * in order. A 72h-expired pending payment is never sent: it is
++ * marked failed locally with SYNC_PAYMENT_EXPIRED (the seller bears
++ * it) instead of being silently dropped or retried forever.
+  */
+-export async function drainOutbox(): Promise<void> {
+-  const pending = listPendingMutations();
++export async function drainOutbox(orgId: string): Promise<DrainResult> {
++  const pending = await listPendingMutations();
++  const result: DrainResult = {
++    drained: 0,
++    applied: 0,
++    duplicates: 0,
++    failed: 0,
++    stoppedOn: 'none',
++  };
++  if (pending.length === 0) return result;
++
++  // Expired pending payments never leave the phone.
++  const sendable: SyncMutation[] = [];
+   for (const mutation of pending) {
+-    try {
+-      const results = (await syncApi.postMutations([mutation])) as unknown as {
+-        results: MutationResult[];
+-      };
+-      const result = results.results[0];
+-      if (!result) {
+-        return;
++    if (mutation.entity === 'customer_payment' && mutation.op === 'create') {
++      const capturedAt =
++        (mutation.patch['capturedAt'] as string | undefined) ??
++        mutation.clientTimestamp;
++      if (capturedAt && isPaymentCaptureExpired(capturedAt)) {
++        await markMutationFailed(
++          mutation.id,
++          'SYNC_PAYMENT_EXPIRED: this pending payment expired (72 hours after capture) and was not posted.',
++        );
++        result.failed += 1;
++        continue;
+       }
+-      if (result.status === 'applied' || result.status === 'duplicate') {
+-        markMutationApplied(mutation.id);
+-      } else if (result.status === 'conflict') {
+-        markMutationFailed(mutation.id, result.reason ?? 'VERSION_CONFLICT');
+-        return;
+-      } else {
+-        markMutationFailed(mutation.id, result.reason ?? 'failed');
+-        return;
+-      }
+-    } catch {
+-      // Transient error: stop, keep the entry pending, retry later.
+-      return;
+     }
++    sendable.push(mutation);
+   }
++  if (sendable.length === 0) return result;
++
++  const batch = sendable.slice(0, 100);
++  let response: { results: MutationResult[] };
++  try {
++    response = (await syncApi.postMutations(batch, orgId)) as unknown as {
++      results: MutationResult[];
++    };
++  } catch {
++    // Transient error: stop, keep the entries pending, retry later
++    // with backoff. Do not mark anything failed on a network error.
++    await incrementAttempts(batch[0]!.id);
++    result.stoppedOn = 'transient';
++    return result;
++  }
++
++  const byId = new Map(response.results.map((r) => [r.id, r]));
++  for (const mutation of batch) {
++    const entry = byId.get(mutation.id);
++    result.drained += 1;
++    if (!entry) {
++      // Server answered without this entry: treat as transient, keep pending.
++      result.stoppedOn = 'transient';
++      break;
++    }
++    if (entry.status === 'applied' || entry.status === 'duplicate') {
++      await markMutationApplied(mutation.id);
++      if (entry.status === 'applied') result.applied += 1;
++      else result.duplicates += 1;
++      continue;
++    }
++    // Conflict or failed: visible reason, stop the flush (later
++    // entries may depend on this one — e.g. a payment on its invoice).
++    await markMutationFailed(
++      mutation.id,
++      entry.reason ?? entry.reasonCode ?? 'failed',
++    );
++    result.failed += 1;
++    result.stoppedOn = entry.status === 'conflict' ? 'conflict' : 'failed';
++    break;
++  }
++  return result;
+ }
+ 
++/** Delay before the next drain attempt after a transient failure. */
++export async function waitForRetry(attempts: number): Promise<void> {
++  await new Promise((resolve) => setTimeout(resolve, backoffDelayMs(attempts)));
++}
+--- a/apps/mobile/src/lib/sync/checkpoint.ts
++++ b/apps/mobile/src/lib/sync/checkpoint.ts
+@@ -1,30 +1,297 @@
++import { and, eq } from 'drizzle-orm';
+ import { getDb } from '../db/client';
++import {
++  customerPayments,
++  items,
++  parties,
++  salesInvoices,
++  salesOrders,
++  stockMovements,
++  syncState,
++} from '../db/schema';
++import { getOutboxCounts } from '../db/outbox';
+ import { syncApi } from '../../api/sync';
+-import type { PullResponse } from './types';
++import type { PullResponse, SyncChange } from './types';
+ 
+ /**
+  * Checkpoint / delta pull (fallback path, no PowerSync).
+  * Checkpoint is opaque and monotonic. Advance it ONLY after the
+  * pulled changes are durably applied in the same local transaction.
+  * Never advance it while the upload queue is non-empty.
+- * 410 Gone means the checkpoint expired — bootstrap from scratch.
++ * 410 Gone means the checkpoint expired — bootstrap from scratch
++ * (Phase 2 endpoint; until then the phone must show the resync
++ * prompt and NOT wipe local data on its own).
+  */
+-export function getCheckpoint(tenantId: string, userId: string, deviceId: string) {
+-  const row = getDb().getFirstSync(
+-    'SELECT last_checkpoint FROM sync_state WHERE tenant_id = ? AND user_id = ? AND device_id = ?',
+-    [tenantId, userId, deviceId],
+-  ) as { last_checkpoint?: string } | null;
+-  return row?.last_checkpoint ?? null;
+-}
+-
+-export async function pullSince(tenantId: string, userId: string, deviceId: string) {
+-  const checkpoint = getCheckpoint(tenantId, userId, deviceId);
+-  const response = (await syncApi.pull(checkpoint)) as unknown as PullResponse;
++export async function getCheckpoint(
++  tenantId: string,
++  userId: string,
++  deviceId: string,
++): Promise<string | null> {
++  const [row] = await getDb()
++    .select({ lastCheckpoint: syncState.lastCheckpoint })
++    .from(syncState)
++    .where(
++      and(
++        eq(syncState.tenantId, tenantId),
++        eq(syncState.userId, userId),
++        eq(syncState.deviceId, deviceId),
++      ),
++    )
++    .limit(1);
++  return row?.lastCheckpoint ?? null;
++}
++
++export class CheckpointExpiredError extends Error {
++  constructor() {
++    super('CHECKPOINT_EXPIRED');
++    this.name = 'CheckpointExpiredError';
++  }
++}
++
++export class OutboxNotEmptyError extends Error {
++  constructor(pending: number) {
++    super(`OUTBOX_NOT_EMPTY: ${pending} mutation(s) still pending — drain first`);
++    this.name = 'OutboxNotEmptyError';
++  }
++}
++
++/**
++ * Apply one pulled change to the local tables. Upserts carry the
++ * server row (or, for a capture, the capture payload); deletes drop
++ * the row. Unknown entities are skipped, never crash the pull.
++ */
++async function applyChange(
++  tx: Parameters<Parameters<ReturnType<typeof getDb>['transaction']>[0]>[0],
++  change: SyncChange,
++  tenantId: string,
++  nowIso: string,
++): Promise<void> {
++  const data = (change.data ?? {}) as Record<string, unknown>;
++  const id = change.id;
++  if (change.op === 'delete') {
++    switch (change.entity) {
++      case 'item':
++        await tx.delete(items).where(eq(items.id, id));
++        return;
++      case 'party':
++        await tx.delete(parties).where(eq(parties.id, id));
++        return;
++      case 'sales_order':
++        await tx.delete(salesOrders).where(eq(salesOrders.id, id));
++        return;
++      case 'sales_invoice':
++        await tx.delete(salesInvoices).where(eq(salesInvoices.id, id));
++        return;
++      case 'customer_payment':
++        await tx.delete(customerPayments).where(eq(customerPayments.id, id));
++        return;
++      case 'stock_movement':
++        await tx.delete(stockMovements).where(eq(stockMovements.id, id));
++        return;
++      default:
++        return;
++    }
++  }
++  const version = change.version;
++  const name = typeof data['name'] === 'string' ? data['name'] : undefined;
++  const status =
++    typeof data['status'] === 'string' ? data['status'] : undefined;
++  switch (change.entity) {
++    case 'item':
++      await tx
++        .insert(items)
++        .values({
++          id,
++          lastSyncedAt: nowIso,
++          name: name ?? id,
++          syncStatus: 'synced',
++          tenantId,
++          version,
++        })
++        .onConflictDoUpdate({
++          target: items.id,
++          set: {
++            lastSyncedAt: nowIso,
++            name: name ?? id,
++            syncStatus: 'synced',
++            version,
++          },
++        });
++      return;
++    case 'party':
++      await tx
++        .insert(parties)
++        .values({
++          id,
++          lastSyncedAt: nowIso,
++          name: name ?? id,
++          syncStatus: 'synced',
++          tenantId,
++          version,
++        })
++        .onConflictDoUpdate({
++          target: parties.id,
++          set: {
++            lastSyncedAt: nowIso,
++            name: name ?? id,
++            syncStatus: 'synced',
++            version,
++          },
++        });
++      return;
++    case 'sales_order':
++      await tx
++        .insert(salesOrders)
++        .values({
++          id,
++          lastSyncedAt: nowIso,
++          number: typeof data['number'] === 'string' ? data['number'] : null,
++          partyId: typeof data['partyId'] === 'string' ? data['partyId'] : null,
++          status: status ?? 'DRAFT',
++          syncStatus: 'synced',
++          tenantId,
++          totalAmount:
++            typeof data['totalAmount'] === 'string' ? data['totalAmount'] : null,
++          version,
++        })
++        .onConflictDoUpdate({
++          target: salesOrders.id,
++          set: {
++            lastSyncedAt: nowIso,
++            status: status ?? 'DRAFT',
++            syncStatus: 'synced',
++            version,
++          },
++        });
++      return;
++    case 'sales_invoice':
++      await tx
++        .insert(salesInvoices)
++        .values({
++          id,
++          lastSyncedAt: nowIso,
++          number: typeof data['number'] === 'string' ? data['number'] : null,
++          partyId: typeof data['partyId'] === 'string' ? data['partyId'] : null,
++          salesOrderId:
++            typeof data['salesOrderId'] === 'string' ? data['salesOrderId'] : null,
++          status: status ?? 'DRAFT',
++          syncStatus: 'synced',
++          tenantId,
++          totalAmount:
++            typeof data['totalAmount'] === 'string' ? data['totalAmount'] : null,
++          version,
++        })
++        .onConflictDoUpdate({
++          target: salesInvoices.id,
++          set: {
++            lastSyncedAt: nowIso,
++            status: status ?? 'DRAFT',
++            syncStatus: 'synced',
++            version,
++          },
++        });
++      return;
++    case 'customer_payment':
++      await tx
++        .insert(customerPayments)
++        .values({
++          amountMinor:
++            typeof data['amountMinor'] === 'string' ? data['amountMinor'] : null,
++          expiresAt:
++            typeof data['expiresAt'] === 'string' ? data['expiresAt'] : null,
++          id,
++          lastSyncedAt: nowIso,
++          method: typeof data['method'] === 'string' ? data['method'] : null,
++          number: typeof data['number'] === 'string' ? data['number'] : null,
++          partyId: typeof data['partyId'] === 'string' ? data['partyId'] : null,
++          salesInvoiceId:
++            typeof data['salesInvoiceId'] === 'string'
++              ? data['salesInvoiceId']
++              : null,
++          status: status ?? 'PENDING',
++          syncStatus: 'synced',
++          tenantId,
++          version,
++        })
++        .onConflictDoUpdate({
++          target: customerPayments.id,
++          set: {
++            lastSyncedAt: nowIso,
++            status: status ?? 'PENDING',
++            syncStatus: 'synced',
++            version,
++          },
++        });
++      return;
++    case 'stock_movement':
++      await tx
++        .insert(stockMovements)
++        .values({
++          id,
++          lastSyncedAt: nowIso,
++          sourceId: typeof data['sourceId'] === 'string' ? data['sourceId'] : null,
++          sourceType:
++            typeof data['sourceType'] === 'string' ? data['sourceType'] : null,
++          status: status ?? 'CAPTURED',
++          syncStatus: 'synced',
++          tenantId,
++          type: typeof data['type'] === 'string' ? data['type'] : 'sale',
++          version,
++        })
++        .onConflictDoUpdate({
++          target: stockMovements.id,
++          set: {
++            lastSyncedAt: nowIso,
++            status: status ?? 'CAPTURED',
++            syncStatus: 'synced',
++            version,
++          },
++        });
++      return;
++    default:
++      return;
++  }
++}
++
++export async function pullSince(
++  tenantId: string,
++  userId: string,
++  deviceId: string,
++): Promise<PullResponse> {
++  // Push before pull, then never advance the checkpoint while the
++  // upload queue is non-empty.
++  const outbox = await getOutboxCounts();
++  if (outbox.pending > 0) throw new OutboxNotEmptyError(outbox.pending);
++
++  const checkpoint = await getCheckpoint(tenantId, userId, deviceId);
++  const response = (await syncApi.pull(checkpoint, 500, deviceId, tenantId)) as unknown as PullResponse;
+   if ((response as unknown as { error?: string }).error === 'checkpoint_expired') {
+-    throw new Error('CHECKPOINT_EXPIRED');
+-  }
+-  // Apply changes + set checkpoint atomically in Phase 1.
+-  // Scaffold only: the apply step is not implemented yet.
++    throw new CheckpointExpiredError();
++  }
++
++  // Apply changes + advance the checkpoint atomically, in one local
++  // Drizzle transaction. A crash mid-apply re-pulls from the old
++  // checkpoint — never a half-applied page.
++  const nowIso = new Date().toISOString();
++  const db = getDb();
++  await db.transaction(async (tx) => {
++    for (const change of response.changes) {
++      await applyChange(tx, change, tenantId, nowIso);
++    }
++    await tx
++      .insert(syncState)
++      .values({
++        deviceId,
++        lastCheckpoint: response.checkpoint,
++        lastSyncAt: nowIso,
++        schemaVersion: 1,
++        tenantId,
++        userId,
++      })
++      .onConflictDoUpdate({
++        target: [syncState.tenantId, syncState.userId, syncState.deviceId],
++        set: { lastCheckpoint: response.checkpoint, lastSyncAt: nowIso },
++      });
++  });
+   return response;
+ }
+-
+--- a/apps/mobile/src/lib/ids.ts
++++ b/apps/mobile/src/lib/ids.ts
+@@ -3,22 +3,13 @@
+  * no coordination, no temp-ID swap later.
+  * Every record created offline gets one before its first attempt.
+  * Never put PII in an idempotency key.
++ *
++ * Phase 1: the hand-rolled generator is replaced by the tested
++ * `uuid` package (v7). Add it with `pnpm add uuid` — it is listed
++ * in apps/mobile/package.json dependencies.
+  */
++import { v7 as uuidv7 } from 'uuid';
++
+ export function newId(): string {
+-  // UUIDv7. Replace with a tested uuidv7 implementation in Phase 1;
+-  // this shape is intentional: version 7, variant 10.
+-  const bytes = new Uint8Array(16);
+-  crypto.getRandomValues(bytes);
+-  const now = Date.now();
+-  bytes[0] = (now / 2 ** 40) & 0xff;
+-  bytes[1] = (now / 2 ** 32) & 0xff;
+-  bytes[2] = (now / 2 ** 24) & 0xff;
+-  bytes[3] = (now / 2 ** 16) & 0xff;
+-  bytes[4] = (now / 2 ** 8) & 0xff;
+-  bytes[5] = now & 0xff;
+-  bytes[6] = (bytes[6] & 0x0f) | 0x70;
+-  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+-  const hex = [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
+-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
++  return uuidv7();
+ }
+-
+--- a/apps/mobile/src/api/sync.ts
++++ b/apps/mobile/src/api/sync.ts
+@@ -2,21 +2,56 @@
+ import type { SyncMutation } from '../lib/sync/types';
+ 
+ /**
+- * Sync surface. Do NOT retrofit sync semantics into CRUD endpoints.
+- * These are the new server APIs defined in
+- * docs/modules/mobile/OFFLINE-SYNC-PLAN.md — they do not exist yet
+- * on the server. Every call here is scaffold-only until Phase 1
+- * lands them in apps/server.
++ * Sync surface — the Phase 1 server APIs in apps/server
++ * (POST /sync/mutations, GET /sync/pull, GET /sync/status).
++ * Do NOT retrofit sync semantics into CRUD endpoints.
++ *
++ * Auth: the client sends the Bearer token set via
++ * `setAuthToken` (src/api/client.ts) on every call. The tenant is
++ * the orgId in the URL path — never a client-supplied body field.
++ * Paths follow the lead-module pattern: the router is mounted at
++ * `/sync` and each route carries its full
++ * `/organizations/{orgId}/sync/...` path, so the final URL is
++ * `{EXPO_PUBLIC_API_URL}/sync/organizations/{orgId}/sync/mutations`.
++ *
++ * Idempotency: every mutation's `id` is its idempotency key. For a
++ * single-mutation batch the same value is also sent as the
++ * `Idempotency-Key` header; the server requires them to match.
+  */
+ export const syncApi = {
+-  postMutations: (mutations: SyncMutation[]) =>
+-    apiClient.post('/sync/mutations', { mutations }),
+-  pull: (checkpoint: string | null, limit = 500) =>
++  postMutations: (mutations: SyncMutation[], orgId: string) =>
++    apiClient.post(
++      `/sync/organizations/${encodeURIComponent(orgId)}/sync/mutations`,
++      { mutations },
++      // Batch posts carry one key per entry in the body; the header
++      // is only meaningful (and only sent) for a single entry.
++      mutations.length === 1 && mutations[0]
++        ? { 'Idempotency-Key': mutations[0].id }
++        : {},
++    ),
++  pull: (
++    checkpoint: string | null,
++    limit = 500,
++    deviceId?: string,
++    orgId?: string,
++  ) =>
+     apiClient.get(
+-      `/sync/pull?checkpoint=${encodeURIComponent(checkpoint ?? '')}&limit=${limit}`,
++      `/sync/organizations/${encodeURIComponent(orgId ?? '')}/sync/pull?checkpoint=${encodeURIComponent(checkpoint ?? '')}&limit=${limit}${
++        deviceId ? `&deviceId=${encodeURIComponent(deviceId)}` : ''
++      }`,
+     ),
+-  bootstrap: (tenantId: string) =>
+-    apiClient.get(`/sync/bootstrap?tenantId=${encodeURIComponent(tenantId)}`),
+-  status: () => apiClient.get('/sync/status'),
++  status: (deviceId: string, orgId: string) =>
++    apiClient.get(
++      `/sync/organizations/${encodeURIComponent(orgId)}/sync/status?deviceId=${encodeURIComponent(deviceId)}`,
++    ),
++  /**
++   * Phase 2 — not implemented on the server yet. Full sync for a new
++   * device / expired checkpoint / new scope. Do not call it until
++   * GET /sync/bootstrap exists; a 410 from pull must show the
++   * resync prompt instead.
++   */
++  bootstrap: (_tenantId: string): Promise<never> =>
++    Promise.reject(
++      new Error('SYNC_BOOTSTRAP_PHASE_2: GET /sync/bootstrap is not implemented yet'),
++    ),
+ };
+-
+--- a/apps/mobile/src/api/client.ts
++++ b/apps/mobile/src/api/client.ts
+@@ -6,6 +6,12 @@
+  * `pnpm --filter @avuny/books-mobile openapi:generate`
+  * (scripts/generate-openapi-client.ts) to regenerate this client.
+  * Offline reads do NOT go through here — they read SQLite.
++ *
++ * EXPO_PUBLIC_API_URL must include the `/api` prefix
++ * (e.g. `https://api.example.com/api`): the server mounts every
++ * route under `/api` (apps/server/src/api/routes.ts), and the sync
++ * surface lives at `/api/sync/organizations/{orgId}/sync/...`.
++ * A base URL without `/api` gets 404s on every call.
+  */
+ const baseUrl = process.env.EXPO_PUBLIC_API_URL;
+ 
+@@ -13,26 +19,58 @@
+   throw new Error('EXPO_PUBLIC_API_URL is not set. See .env.example.');
+ }
+ 
++/** Bearer token for the signed-in user. Set it after sign-in, clear it on sign-out. Never log it. */
++let authToken: string | null = null;
++
++export function setAuthToken(token: string | null): void {
++  authToken = token;
++}
++
++export function getAuthToken(): string | null {
++  return authToken;
++}
++
++export class ApiError extends Error {
++  status: number;
++  constructor(
++    method: string,
++    path: string,
++    status: number,
++  ) {
++    super(`${method} ${path} failed with ${status}`);
++    this.name = 'ApiError';
++    this.status = status;
++  }
++}
++
++function headers(extra: Record<string, string> = {}): Record<string, string> {
++  return {
++    Accept: 'application/json',
++    ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
++    ...extra,
++  };
++}
++
++async function handleResponse(method: string, path: string, response: Response) {
++  if (!response.ok) {
++    throw new ApiError(method, path, response.status);
++  }
++  return response.json() as Promise<unknown>;
++}
++
+ export const apiClient = {
+   async get(path: string) {
+     const response = await fetch(`${baseUrl}${path}`, {
+-      headers: { Accept: 'application/json' },
++      headers: headers(),
+     });
+-    if (!response.ok) {
+-      throw new Error(`GET ${path} failed with ${response.status}`);
+-    }
+-    return response.json() as Promise<unknown>;
++    return handleResponse('GET', path, response);
+   },
+-  async post(path: string, body: unknown, headers: Record<string, string> = {}) {
++  async post(path: string, body: unknown, extraHeaders: Record<string, string> = {}) {
+     const response = await fetch(`${baseUrl}${path}`, {
+       body: JSON.stringify(body),
+-      headers: { 'Content-Type': 'application/json', ...headers },
++      headers: { 'Content-Type': 'application/json', ...headers(extraHeaders) },
+       method: 'POST',
+     });
+-    if (!response.ok) {
+-      throw new Error(`POST ${path} failed with ${response.status}`);
+-    }
+-    return response.json() as Promise<unknown>;
++    return handleResponse('POST', path, response);
+   },
+ };
+-
+--- a/apps/mobile/package.json
++++ b/apps/mobile/package.json
+@@ -1 +1,66 @@
+-{"dependencies":{"@avuny/contracts":"workspace:*","@avuny/i18n":"workspace:*","@avuny/utils":"workspace:*","@avuny/zod":"workspace:*","@azure/core-asynciterator-polyfill":"^1.0.2","@op-engineering/op-sqlite":"^14.0.0","@powersync/drizzle-driver":"^1.0.0","@powersync/react-native":"^2.4.1","@tanstack/react-query":"^5.67.1","drizzle-orm":"^0.45.0","expo":"~54.0.31","expo-constants":"~18.0.11","expo-dev-client":"~6.0.20","expo-linking":"~8.0.11","expo-network":"~8.0.10","expo-router":"~6.0.21","expo-secure-store":"~15.0.8","expo-sqlite":"~16.0.10","expo-status-bar":"~3.0.9","i18next":"^26.4.0","react":"19.1.0","react-hook-form":"^7.90.0","react-i18next":"^17.0.12","react-native":"0.81.5","react-native-gesture-handler":"~2.28.0","react-native-reanimated":"~4.1.1","react-native-safe-area-context":"~5.6.2","react-native-screens":"~4.16.0","tailwindcss":"^4.0.0","uniwind":"^1.5.0"},"devDependencies":{"@avuny/eslint-config":"workspace:*","@avuny/typescript-config":"workspace:*","@babel/core":"^7.26.0","@babel/plugin-transform-async-generator-functions":"^7.26.0","@types/react":"^19","babel-plugin-inline-import":"^3.0.0","babel-preset-expo":"~54.0.7","drizzle-kit":"^0.31.0","eslint":"^10","typescript":"~6.0.2","vitest":"^4.1.11"},"main":"expo-router/entry","name":"@avuny/books-mobile","private":true,"scripts":{"android":"expo run:android","build":"expo export","codegen":"pnpm --filter @avuny/books-mobile openapi:generate","db:generate":"drizzle-kit generate","dev":"expo start --dev-client","dev:go":"expo start","ios":"expo run:ios","lint":"eslint .","openapi:generate":"tsx ./scripts/generate-openapi-client.ts","sync:types":"tsx ./scripts/sync-types.ts","test":"vitest run","typecheck":"tsc --noEmit"},"version":"0.1.0"}
++{
++  "dependencies": {
++    "@avuny/contracts": "workspace:*",
++    "@avuny/i18n": "workspace:*",
++    "@avuny/utils": "workspace:*",
++    "@avuny/zod": "workspace:*",
++    "@azure/core-asynciterator-polyfill": "^1.0.2",
++    "@op-engineering/op-sqlite": "^14.0.0",
++    "@powersync/drizzle-driver": "^1.0.0",
++    "@powersync/react-native": "^2.4.1",
++    "@tanstack/react-query": "^5.67.1",
++    "drizzle-orm": "^0.45.0",
++    "expo": "~54.0.31",
++    "expo-constants": "~18.0.11",
++    "expo-dev-client": "~6.0.20",
++    "expo-linking": "~8.0.11",
++    "expo-network": "~8.0.10",
++    "expo-router": "~6.0.21",
++    "expo-secure-store": "~15.0.8",
++    "expo-sqlite": "~16.0.10",
++    "expo-status-bar": "~3.0.9",
++    "i18next": "^26.4.0",
++    "react": "19.1.0",
++    "react-hook-form": "^7.90.0",
++    "react-i18next": "^17.0.12",
++    "react-native": "0.81.5",
++    "react-native-gesture-handler": "~2.28.0",
++    "react-native-reanimated": "~4.1.1",
++    "react-native-safe-area-context": "~5.6.2",
++    "react-native-screens": "~4.16.0",
++    "tailwindcss": "^4.0.0",
++    "uniwind": "^1.5.0",
++    "uuid": "^11.1.0"
++  },
++  "devDependencies": {
++    "@avuny/eslint-config": "workspace:*",
++    "@avuny/typescript-config": "workspace:*",
++    "@babel/core": "^7.26.0",
++    "@babel/plugin-transform-async-generator-functions": "^7.26.0",
++    "@types/react": "^19",
++    "babel-plugin-inline-import": "^3.0.0",
++    "babel-preset-expo": "~54.0.7",
++    "drizzle-kit": "^0.31.0",
++    "eslint": "^10",
++    "typescript": "~6.0.2",
++    "vitest": "^4.1.11"
++  },
++  "main": "expo-router/entry",
++  "name": "@avuny/books-mobile",
++  "private": true,
++  "scripts": {
++    "android": "expo run:android",
++    "build": "expo export",
++    "codegen": "pnpm --filter @avuny/books-mobile openapi:generate",
++    "db:generate": "drizzle-kit generate",
++    "dev": "expo start --dev-client",
++    "dev:go": "expo start",
++    "ios": "expo run:ios",
++    "lint": "eslint .",
++    "openapi:generate": "tsx ./scripts/generate-openapi-client.ts",
++    "sync:types": "tsx ./scripts/sync-types.ts",
++    "test": "vitest run",
++    "typecheck": "tsc --noEmit"
++  },
++  "version": "0.1.0"
++}
+--- /dev/null
++++ b/apps/mobile/src/lib/sync/pos.ts
+@@ -0,0 +1,51 @@
++/**
++ * POS + pending-payment helpers. Pure functions — no I/O, unit-testable.
++ *
++ * Capture vs posting: the phone CAPTURES sales as pending invoice +
++ * pending payment (never Paid) and stock as append-only movements /
++ * reservations. Posting is server-only, on replay.
++ */
++
++/** A pending offline payment is a promise, like Square: 72-hour hard expiry. */
++export const PENDING_PAYMENT_EXPIRY_MS = 72 * 60 * 60 * 1000;
++
++export function paymentExpiresAt(capturedAt: string | Date): Date {
++  const base = capturedAt instanceof Date ? capturedAt : new Date(capturedAt);
++  return new Date(base.getTime() + PENDING_PAYMENT_EXPIRY_MS);
++}
++
++export function isPaymentCaptureExpired(
++  capturedAt: string | Date,
++  now: Date = new Date(),
++): boolean {
++  return now.getTime() >= paymentExpiresAt(capturedAt).getTime();
++}
++
++/**
++ * Local available stock = server stock minus pending reservations.
++ * Decimal strings, base unit, up to 6dp — never JS floats (money and
++ * stock are exact). Returns "0" when reservations exceed stock
++ * (the phone must not sell what is not there; the server re-checks
++ * at replay and fails the capture visibly if stock is gone).
++ */
++function parseDecimal(value: string): { scaled: bigint; scale: number } {
++  const [whole = '0', frac = ''] = value.split('.');
++  const scale = 6;
++  const padded = (frac + '000000').slice(0, scale);
++  return { scaled: BigInt(`${whole}${padded}`), scale };
++}
++
++export function localAvailableQty(onHand: string, pendingReserved: string): string {
++  const a = parseDecimal(onHand);
++  const b = parseDecimal(pendingReserved);
++  let diff = a.scaled - b.scaled;
++  if (diff < 0n) diff = 0n;
++  const whole = diff / 1_000_000n;
++  const frac = (diff % 1_000_000n).toString().padStart(6, '0').replace(/0+$/, '');
++  return frac ? `${whole}.${frac}` : `${whole}`;
++}
++
++/** True when a capture is still a live promise (not expired, not failed). */
++export function isPendingPaymentLive(capturedAt: string | Date, now: Date = new Date()): boolean {
++  return !isPaymentCaptureExpired(capturedAt, now);
++}
+--- /dev/null
++++ b/apps/mobile/src/lib/sync/signout.ts
+@@ -0,0 +1,29 @@
++import { getOutboxCounts, listFailedMutations } from '../db/outbox';
++
++/**
++ * Sign-out guard. Signing out (or deleting the app) with a non-empty
++ * outbox LOSES the pending captures — they exist only on this phone
++ * until the server acknowledges them. Call this before sign-out and
++ * show the returned message as a blocking confirm; never wipe
++ * silently. A 401 alone must never wipe (see db/client.ts).
++ */
++export async function getSignOutWarning(): Promise<string | null> {
++  const counts = await getOutboxCounts();
++  if (counts.total === 0) return null;
++  const failed = await listFailedMutations();
++  const failedNote =
++    failed.length > 0
++      ? ` ${failed.length} failed — check ${failed.map((f) => f.error ?? 'failed').join(', ')} before signing out.`
++      : '';
++  return (
++    `You have ${counts.pending} change(s) waiting to sync` +
++    (counts.failed > 0 ? ` (${counts.failed} failed)` : '') +
++    `. Signing out now will lose them — they exist only on this phone until the server confirms them.` +
++    ` Sync first, or stay signed in.${failedNote}`
++  );
++}
++
++export async function hasPendingOutbox(): Promise<boolean> {
++  const counts = await getOutboxCounts();
++  return counts.total > 0;
++}
+--- /dev/null
++++ b/apps/mobile/src/features/sync/sync-status-view.tsx
+@@ -0,0 +1,94 @@
++import { Text, View } from 'react-native';
++import { useTranslation } from 'react-i18next';
++
++/**
++ * Sync status view (new in Phase 1 — no sync-status-view existed on
++ * the scaffold branch; the researcher premise was wrong).
++ *
++ * Props-driven on purpose: it renders whatever the caller measured
++ * (outbox counts + last sync time) and owns no store. Pending means
++ * NOT paid / NOT posted — a pending payment is shown as
++ * "Pending payment — not paid yet", never as Paid, with its sync
++ * time. A failed entry shows its server reason and a retry action.
++ */
++export interface SyncStatusViewProps {
++  /** Outbox entries still waiting to sync. */
++  pendingCount: number;
++  /** Outbox entries the server rejected (with a visible reason). */
++  failedCount: number;
++  /** Pending offline payment captures (subset of pendingCount, shown separately). */
++  pendingPaymentCount?: number;
++  /** ISO datetime of the last successful pull, or null if never synced. */
++  lastSyncedAt: string | null;
++  /** Last failed reason, when failedCount > 0. */
++  lastFailureReason?: string | null;
++  onRetry?: () => void;
++}
++
++export function SyncStatusView({
++  pendingCount,
++  failedCount,
++  pendingPaymentCount = 0,
++  lastSyncedAt,
++  lastFailureReason,
++  onRetry,
++}: SyncStatusViewProps) {
++  const { t } = useTranslation('sync');
++  const synced = pendingCount === 0 && failedCount === 0;
++
++  return (
++    <View className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-900">
++      <Text className="text-base font-semibold text-neutral-900 dark:text-neutral-100">
++        {t('status.title', 'Sync status')}
++      </Text>
++
++      {synced ? (
++        <Text className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">
++          {t('status.synced', 'Synced')}
++          {lastSyncedAt
++            ? ` — ${t('status.lastSynced', 'last synced {{time}}', { time: lastSyncedAt })}`
++            : ''}
++        </Text>
++      ) : (
++        <Text className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">
++          {pendingCount > 0
++            ? t('status.pendingSync', '{{count}} change(s) waiting to sync', {
++                count: pendingCount,
++              })
++            : null}
++          {pendingPaymentCount > 0
++            ? ` — ${t('status.pendingPayment', '{{count}} pending payment(s) — not paid yet', { count: pendingPaymentCount })}`
++            : null}
++          {lastSyncedAt
++            ? ` — ${t('status.lastSynced', 'last synced {{time}}', { time: lastSyncedAt })}`
++            : ''}
++        </Text>
++      )}
++
++      {failedCount > 0 ? (
++        <View className="mt-2">
++          <Text className="text-sm font-medium text-red-600 dark:text-red-400">
++            {t('status.failed', '{{count}} failed — needs attention', {
++              count: failedCount,
++            })}
++          </Text>
++          {lastFailureReason ? (
++            <Text className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">
++              {lastFailureReason}
++            </Text>
++          ) : null}
++          {onRetry ? (
++            <Text
++              className="mt-2 text-sm font-medium text-blue-600 dark:text-blue-400"
++              onPress={onRetry}
++            >
++              {t('status.retry', 'Retry failed sync')}
++            </Text>
++          ) : null}
++        </View>
++      ) : null}
++    </View>
++  );
++}
++
++export default SyncStatusView;
