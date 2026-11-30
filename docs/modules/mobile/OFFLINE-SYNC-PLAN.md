@@ -200,10 +200,10 @@ CRUD endpoint.
 | --- | --- |
 | `POST /sync/mutations` | **Phase 1 — implemented** (this PR: `apps/server/src/api/modules/sync/`). The write path. Batch (or single) outbox entries: `{id, entity, entityId, op, patch, baseVersion, schemaVersion, deviceId, clientTimestamp}`. One Postgres transaction per entry: (1) check `applied_mutations` → return stored result on replay; (2) check tenant + RBAC + `baseVersion` → 409 on conflict; (3) re-validate everything server-side; (4) apply + write audit + bump `version`; (5) insert `applied_mutations` + append to `change_log`. Return per-entry `{id, status: applied\|duplicate\|conflict\|failed, serverVersion, serverEntity?, reason?}`. Never trust client-computed totals, balances, tax or prices — recompute from server master data / snapshots stored at capture time. |
 | `GET /sync/pull?checkpoint=<opaque>&limit=500` | **Phase 1 — implemented** (this PR). Delta sync. Returns `{changes: [{entity, id, op: upsert\|delete, data, version, changeId}], checkpoint, hasMore, syncWindowEnd}`. Consistent snapshot in one transaction. Changes come from `change_log`, not `updated_at` scans. Filter by tenant + scope. Pull related tables together (invoice + lines in one response). |
-| `GET /sync/bootstrap?tenantId=…` | **Phase 2 — NOT built.** Full sync for a new device / expired cursor / new scope. Paginated snapshot of everything in scope + initial checkpoint. |
+| `GET /sync/bootstrap?tenantId=…` | **Phase 2 — implemented** (this PR: `apps/server/src/api/modules/sync/`). Full sync for a new device / expired cursor / new scope. Paginated snapshot of everything in scope + initial checkpoint. Never 410s. Counts per entity + pending-capture count. On the phone, `bootstrapDevice` pages it and the caller replaces its local store, then advances its checkpoint.
 | `GET /sync/status` | **Phase 1 — implemented** (this PR). Per-device sync state: `{deviceId, tenantId, lastCheckpoint, lastSyncAt, pendingCount, schemaVersion, serverTime}`. |
-| `GET /sync/conflicts/:mutationId` + `POST /sync/conflicts/:mutationId/resolve {resolution: keepMine\|keepTheirs\|merge, patch?}` | **Phase 2 — NOT built.** Human resolution for 409s. Returns server version, base version, field-level diff, and the rule that fired. Resolution is itself an idempotent mutation (new key, `baseVersion` = server version). |
-| `POST /sync/attachments/presign` + `PUT <signed URL>` | **Phase 2 — NOT built.** Photos / PDFs / receipts. Separate from the outbox; attachment row created in the same local tx as its parent record; server verifies size / type / tenant on presign. |
+| `GET /sync/conflicts/:mutationId` + `POST /sync/conflicts/:mutationId/resolve {resolution: keepMine\|keepTheirs\|merge, patch?}` | **Phase 2 — implemented** (this PR). Human resolution for 409s. Returns server version, base version, field-level diff, and the rule that fired. Resolution is itself an idempotent mutation (new key, `baseVersion` = server version). The phone's patch is stored with the failed result so the conflict view can show both sides. |
+| `POST /sync/attachments/presign` + `PUT <signed URL>` | **Phase 2 — implemented** (this PR). Photos / PDFs / receipts. Separate from the outbox; attachment row created in the same local tx as its parent record; server verifies size / type / tenant on presign. Hand-rolled SigV4 presigned PUT (Web Crypto, no SDK); server-chosen tenant-scoped key, 15-minute expiry, 10 MiB cap, image/jpeg + image/png + image/webp + application/pdf only. No server-side confirm endpoint yet — uploaded objects are unreferenced until Phase 3. |
 | Existing `POST /invoices`, `POST /payments`, `POST /stock-movements`, … | Make every money/stock POST idempotent. Accept `Idempotency-Key` header (same `applied_mutations` mechanism). This also protects online retries. |
 
 ### Server-side validation and re-posting
@@ -285,13 +285,78 @@ current master, credit limit, fiscal period open, duplicate invoice
 number, double-entry balance. A capture is therefore never a promise
 that stock exists or that the price still holds.
 
-Phase 2 (not in this PR): promotion of a capture to a posted domain
+Phase 2 (this PR): promotion of a capture to a posted domain
 document — new offline-draft paths in sales-invoice /
 customer-payment, the stock engine's locked-balance availability
 check, then post in one server transaction and flip the capture to
 PROMOTED with the posted document id; `GET /sync/bootstrap`,
 conflict endpoints, attachment presigning. See
 `apps/server/src/api/modules/sync/SPEC.md` §§2, 5, 7, 9.
+
+## 7c. Phase 2 status — capture promotion (2026-11-30, PR: sync Phase 2)
+
+Promotion is explicit, not automatic on replay:
+`POST /sync/captures/:captureId/promote`. A failure is data
+(payload status FAILED + domain `reasonCode`), not an HTTP error;
+only a missing capture (404) or a forbidden caller (403) fails the
+call. A replay of a PROMOTED capture returns its original
+`posted_document_id`, never a second posting. Corrections are
+reversing entries only.
+
+Promotion path, per entity:
+
+- Invoice capture → confirm the DRAFT order (re-validated by the
+  sales-order service) → create + post a delivery (stock deducted
+  by the stock engine's locked-balance check, COGS journal) →
+  `createFromDelivery` + `post` the invoice (journal Dr AR / Cr
+  revenue + VAT). The captured price/tax snapshot is compared
+  exactly against the order lines — a mismatch fails with
+  `SYNC_PROMOTION_PRICE_MISMATCH`, never silently re-priced.
+  Recovery after a crash mid-saga uses the notes marker
+  `Offline sync capture <captureId>` written on the delivery and
+  the invoice: re-run reuses a POSTED delivery, posts a DRAFT
+  delivery, or completes from a POSTED/DRAFT invoice.
+- Payment capture → invoice-first (the invoice must be promoted
+  before its payment), 72h expiry re-checked at promotion, then
+  create + post with the captured amount as-is (a smaller amount
+  is a partial payment; above outstanding is rejected by the
+  payment service).
+- Stock movement → one server transaction: `stockMovementService.post`
+  with the sync transaction, `sourceType: "sync_capture"`,
+  `sourceId`: capture id (source-once guard). Only unambiguous
+  single-side types promote (sale, purchase_return,
+  assembly_consume from-side; purchase, sale_return, opening,
+  assembly_produce to-side). `transfer` (needs both sides) and
+  `adjustment` (needs a direction) fail visibly with
+  `SYNC_PROMOTION_UNSUPPORTED` — Phase 3 needs a direction / both
+  sides in the capture schema.
+
+Also in this PR: sales-order `create` now threads a transaction
+through (helpers already accepted one), so sales-order delegation
+commits in the same transaction as the idempotency claim +
+`change_log` — the Phase 1 crash window is closed. `GET
+/sync/bootstrap` (full snapshot, paginated, never 410s) and
+`pullOrBootstrap` on the phone (410 from pull → bootstrap +
+replace local store). Conflict endpoints + resolution UI
+(keepMine / keepTheirs / merge; resolution is an idempotent
+mutation). Attachment presign (SigV4 PUT, 15 min, 10 MiB, 4
+types) + an in-memory upload queue on the phone — the queue is
+not durable yet (no mobile migration was generated), and there is
+no server-side confirm endpoint; uploaded objects are
+unreferenced until Phase 3.
+
+Known Phase 2 limits (see the SPEC before relying on this):
+invoice/payment promotion is a saga, not one transaction — a
+crash mid-saga leaves visible orphan DRAFTs (deletable online),
+recovered via the notes marker, not prevented; concurrent promotes
+of the same capture are not locked out. Credit limit and
+fiscal-period-open are NOT verified by promotion (no such check
+was found in the domain services). Migration 0056 renumbered to
+0057 (dev took 0056 for purchase-return); Phase 2 adds 0058. The
+branch is 2 behind dev — rebase before merging, then regenerate
+the 0057/0058 snapshots with `drizzle-kit generate`. Nothing in
+Phase 2 was build/test-run in the authoring VM — see SPEC §8 for
+the merge checklist.
 
 Known Phase 1 limits (see the SPEC before relying on this):
 sales-order delegation is not atomic with the idempotency claim
