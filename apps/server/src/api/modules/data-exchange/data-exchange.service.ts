@@ -5,6 +5,7 @@ import {
   type AppendImportRowsBody,
   MappingDefinitionSchema,
   type SaveImportMappingBody,
+  profileHeaderNames,
   suggestMapping,
   validateMapping,
   type CreateImportJobBody,
@@ -343,7 +344,7 @@ export function createDataExchangeService(deps: DataExchangeServiceDeps) {
       if (!["ANALYZED", "MAPPED", "READY"].includes(job.status)) return failWith(Err.IMPORT_INVALID_STATE)
       const headers = (job.parseSettings as { headers?: string[] }).headers ?? []
       const targets = deps.targets?.(job.entity) ?? []
-      const suggestions = suggestMapping(headers, targets)
+      const suggestions = suggestMapping(headers, targets, { profileNames: profileHeaderNames(job.sourceSystem, job.entity) })
       const used = new Set(suggestions.map((s) => s.header))
       const mapped = new Set(suggestions.map((s) => s.rule.target))
       return ok({

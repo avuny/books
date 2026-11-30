@@ -234,7 +234,15 @@
       "post": "ترحيل الأرصدة الافتتاحية",
       "posted": "تم ترحيل الأرصدة الافتتاحية",
       "blocked": "أصلح الملف قبل الترحيل"
-    }
+    },
+    "sourceSystem": "من أين جاء الملف؟",
+    "sourceSystems": {
+      "generic": "مصدر آخر أو عام",
+      "quickbooks": "QuickBooks Online",
+      "zoho": "Zoho Books",
+      "odoo": "Odoo"
+    },
+    "sourceSystemHint": "تُطابَق أسماء أعمدة النظام فقط حيث تظهر في وثائقه الرسمية."
   },
   "export": {
     "title": "تصدير البيانات",
