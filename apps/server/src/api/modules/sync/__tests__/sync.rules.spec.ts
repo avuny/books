@@ -61,4 +61,15 @@ describe("sync rules", () => {
     expect(syncRules.parseCheckpoint("-1")).toEqual({ ok: false })
     expect(syncRules.formatCheckpoint(42)).toBe("42")
   })
+
+  it("multiplies and compares decimal strings exactly (no JS floats)", () => {
+    expect(syncRules.mulDecimal("2", "1")).toBe("2")
+    expect(syncRules.mulDecimal("2.5", "0.5")).toBe("1.25")
+    expect(syncRules.mulDecimal("0.1", "0.2")).toBe("0.02")
+    expect(syncRules.cmpDecimal("2", "2.000000")).toBe(0)
+    expect(syncRules.cmpDecimal("1.5", "2")).toBe(-1)
+    expect(syncRules.cmpDecimal("2.000001", "2")).toBe(1)
+    expect(syncRules.cmpMinor("012500", "12500")).toBe(0)
+    expect(syncRules.cmpMinor("12501", "12500")).toBe(1)
+  })
 })
