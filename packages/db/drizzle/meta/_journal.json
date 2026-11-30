@@ -393,6 +393,13 @@
       "when": 1796019549765,
       "tag": "0055_crm_opportunities",
       "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1796040303840,
+      "tag": "0056_sync_tables",
+      "breakpoints": true
     }
   ]
 }
