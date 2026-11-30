@@ -237,7 +237,7 @@ export type SyncCapture = typeof syncCaptures.$inferSelect
 export type NewSyncCapture = typeof syncCaptures.$inferInsert
 
 /**
- * SYNC_ATTACHMENTS (migration 0062, Phase 3): one row per presigned
+ * SYNC_ATTACHMENTS (migration 0063, Phase 3): one row per presigned
  * upload. Presign creates the row (status PRESIGNED, server-chosen
  * tenant-scoped `key`); confirm verifies the object in storage and
  * flips it to CONFIRMED with its parent record. A presign that is
@@ -280,7 +280,7 @@ export type SyncAttachment = typeof syncAttachments.$inferSelect
 export type NewSyncAttachment = typeof syncAttachments.$inferInsert
 
 /**
- * SYNC_AUDIT_CHAIN (migration 0062, Phase 3): hash-chained
+ * SYNC_AUDIT_CHAIN (migration 0063, Phase 3): hash-chained
  * append-only audit entries for sync events. Each row carries the
  * SHA-256 of (prev_hash || canonical payload) and a per-org `seq`
  * (unique per org, so a gap is detectable). This is IN ADDITION to
@@ -311,7 +311,7 @@ export type SyncAuditChainEntry = typeof syncAuditChain.$inferSelect
 export type NewSyncAuditChainEntry = typeof syncAuditChain.$inferInsert
 
 /**
- * SYNC_RECONCILIATION_RUNS (migration 0062, Phase 3): one row per
+ * SYNC_RECONCILIATION_RUNS (migration 0063, Phase 3): one row per
  * reconciliation run, with its drift findings as JSON. The daily
  * job (scheduled_jobs key `sync_reconciliation`) and the manual
  * POST /sync/reconciliation/run endpoint both write here; GET
