@@ -224,6 +224,11 @@ const REQUESTS: Record<
     path: `/platform-admins/${ADMIN_ID}/disable`,
     body: {},
   },
+  "POST /platform-admins/{adminId}/reset-authenticator": {
+    method: "POST",
+    path: `/platform-admins/${ADMIN_ID}/reset-authenticator`,
+    body: {},
+  },
   "GET /platform-roles": { method: "GET", path: "/platform-roles" },
   "POST /platform-roles": {
     method: "POST",

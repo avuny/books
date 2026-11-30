@@ -38,6 +38,10 @@ export const platformManagementErrorsHttpMap = {
     statusCode: 404,
     responseMessage: "Admin not found",
   },
+  [Code.ADMIN_NOT_ACTIVE]: {
+    statusCode: 409,
+    responseMessage: "Only an active admin can have the authenticator reset",
+  },
   [Code.ROLE_NOT_FOUND]: {
     statusCode: 404,
     responseMessage: "Role not found",

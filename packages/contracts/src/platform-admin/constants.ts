@@ -20,6 +20,7 @@ export const PLATFORM_AUDIT_ACTIONS = {
   ADMIN_INVITE_ACCEPTED: "invite_accepted",
   ADMIN_UPDATED: "updated",
   ADMIN_DISABLED: "disabled",
+  ADMIN_AUTHENTICATOR_RESET: "authenticator_reset",
   ADMIN_LOGIN: "login",
   ADMIN_LOGIN_FAILED: "login_failed",
   ADMIN_LOGOUT: "logout",

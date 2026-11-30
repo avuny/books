@@ -24,6 +24,8 @@ export const PlatformManagementErrorCode = {
   /** PA-R5: built-in roles can be viewed and cloned, not edited or deleted. */
   BUILTIN_ROLE_LOCKED: "BUILTIN_ROLE_LOCKED",
   ADMIN_NOT_FOUND: "ADMIN_NOT_FOUND",
+  /** Authenticator reset only applies to an active admin. */
+  ADMIN_NOT_ACTIVE: "ADMIN_NOT_ACTIVE",
   ROLE_NOT_FOUND: "ROLE_NOT_FOUND",
   /** Delete refused while at least one admin holds the role. */
   ROLE_IN_USE: "ROLE_IN_USE",
@@ -58,6 +60,11 @@ export const PlatformInviteAdminResponseSchema = z.object({
 export type PlatformInviteAdminResponse = z.infer<
   typeof PlatformInviteAdminResponseSchema
 >
+
+/** Reset link for an admin who lost their authenticator. Same shape as an invite. */
+export const PlatformResetAuthenticatorResponseSchema =
+  PlatformInviteAdminResponseSchema
+export type PlatformResetAuthenticatorResponse = PlatformInviteAdminResponse
 
 export const PlatformAdminListQuerySchema = z.object({
   cursor: z.string().uuid().optional(),
