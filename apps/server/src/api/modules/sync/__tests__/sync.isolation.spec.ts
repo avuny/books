@@ -26,7 +26,7 @@ import {
  * What this does NOT prove: Row Level Security. No RLS policy
  * exists in this repo (no ROW LEVEL SECURITY / CREATE POLICY in
  * any migration, verified 2026-11-30) and none is enabled by
- * migration 0062 — tenant isolation is service-level `org_id`
+ * migration 0063 — tenant isolation is service-level `org_id`
  * scoping only. The opt-in policies in
  * packages/db/drizzle/rls/sync_rls.sql are NOT applied by any
  * migration and must not be cited as protection until they are
