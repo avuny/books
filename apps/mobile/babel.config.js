@@ -5,6 +5,8 @@ module.exports = function (api) {
     plugins: [
       // Required for PowerSync watched queries (async iterators) in Expo.
       '@babel/plugin-transform-async-generator-functions',
+      // Required for Drizzle migrations: lets Metro import .sql files.
+      ['babel-plugin-inline-import', { extensions: ['.sql'] }],
       'react-native-reanimated/plugin',
     ],
   };
