@@ -307,3 +307,10 @@ Owner decision (2026-11-30): build vendor-specific synthetic fixtures from offic
 - Odoo is never auto-detected: no Odoo field names are confirmed, so it has no vendor-only headers. It stays available in the override.
 - Not used: sheet names, file names, package manifest (no vendor document confirms a pattern there), and saved mapping templates (they stay a separate suggestion in the mapping step).
 - Staged package jobs still use "generic". Tests: `profiles/detect.test.ts` (7 cases, synthetic header rows). No component test for the wizard line; verified by typecheck only.
+
+## Phase 15 free-plan design (Bot-004, 2026-12-01)
+
+- The owner chose not to pay for Workers Paid. `free-plan.md` records Cloudflare's current Free limits with sources and the design: the database job is the source of truth, the queue is a nudge, the cron sweep re-enqueues stalled or expired-message jobs and is capped by the day's queue operations.
+- Code (offline): `free-plan-budget.ts` (`rowsForCpuBudget`, `SubrequestBudget`, `queueMessagesLeft`, `LOST_MESSAGE_AFTER_SECONDS`) and `runQueueSweep` with an optional `messagesLeftToday` that enqueues longest-waiting jobs first and reports `deferred`. Tests in `free-plan-budget.spec.ts`.
+- Measured: `scripts/bench-data-exchange.ts`. Node timings on a build machine, not Workers, no database driver. Validating 200 rows peaks above 10 ms and a 2,000 row XLSX is at the limit alone, so today's batch sizes are too big for Free. Starting values are listed in `free-plan.md` and are NOT capacity claims.
+- Not done: batch constants are unchanged, the Worker adapters, and the per-row write cost (needs a deployed Worker). Whether R2 asks for a card is unknown.
