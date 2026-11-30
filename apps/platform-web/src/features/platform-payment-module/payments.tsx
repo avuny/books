@@ -28,6 +28,8 @@ import {
 } from "@/api"
 import { useCurrentAdmin } from "@/features/platform-auth-module"
 
+import { Invoices } from "./invoices"
+
 const STATUSES = [
   "pending",
   "succeeded",
@@ -448,6 +450,7 @@ export function Payments() {
       {items.map((p) => (
         <PayRow key={p.id} p={p} onDone={done} onError={failed} />
       ))}
+      <Invoices />
       <GatewayEvents />
     </div>
   )

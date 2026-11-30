@@ -13,6 +13,10 @@ import {
   PlatformPaymentErrorCode as Code,
   type PlatformBankDetails,
   type PlatformConfirmPayment,
+  type PlatformInvoice,
+  type PlatformInvoiceList,
+  type PlatformInvoiceListQuery,
+  type PlatformVoidInvoice,
   type PlatformPayment,
   type PlatformPaymentList,
   type PlatformPaymentListQuery,
@@ -30,6 +34,7 @@ import {
   InvoiceError,
   rejectPayment,
   replayProviderEvent,
+  voidInvoice,
 } from "@avuny/entitlements"
 import {
   BankTransferDetailsSchema,
@@ -370,4 +375,114 @@ export async function listProviderEvents(
       })),
     },
   })
+}
+
+/* ------------------------------------------------------------------ invoices */
+
+const invoiceRows = (db: DB) =>
+  db
+    .select({
+      id: invoices.id,
+      orgId: invoices.orgId,
+      orgName: organizations.name,
+      orgCode: organizations.code,
+      number: invoices.number,
+      status: invoices.status,
+      currency: invoices.currency,
+      subtotalMinor: invoices.subtotalMinor,
+      taxMinor: invoices.taxMinor,
+      totalMinor: invoices.totalMinor,
+      amountPaidMinor: invoices.amountPaidMinor,
+      provider: invoices.provider,
+      issuedAt: invoices.issuedAt,
+      dueAt: invoices.dueAt,
+      paidAt: invoices.paidAt,
+      voidedAt: invoices.voidedAt,
+      createdAt: invoices.createdAt,
+    })
+    .from(invoices)
+    .innerJoin(organizations, eq(organizations.id, invoices.orgId))
+
+const toInvoiceDto = (r: Awaited<ReturnType<typeof invoiceRows>>[number]) =>
+  ({
+    ...r,
+    status: r.status as PlatformInvoice["status"],
+    taxMinor: r.taxMinor ?? 0,
+    amountPaidMinor: r.amountPaidMinor ?? 0,
+    issuedAt: iso(r.issuedAt),
+    dueAt: iso(r.dueAt),
+    paidAt: iso(r.paidAt),
+    voidedAt: iso(r.voidedAt),
+    createdAt: r.createdAt.toISOString(),
+  }) satisfies PlatformInvoice
+
+export async function listPlatformInvoices(
+  db: DB,
+  query: PlatformInvoiceListQuery
+): Promise<R<PlatformInvoiceList>> {
+  const rows = await invoiceRows(db)
+    .where(
+      and(
+        query.status ? eq(invoices.status, query.status) : undefined,
+        query.orgId ? eq(invoices.orgId, query.orgId) : undefined
+      )
+    )
+    .orderBy(desc(invoices.createdAt))
+    .limit(query.limit)
+  return ok({ data: { items: rows.map(toInvoiceDto) } })
+}
+
+/**
+ * Void an open invoice with no money against it (A5-04). Refused while a payment waits for review,
+ * so a confirm cannot land on a void invoice. Already void returns unchanged. Audited with the reason.
+ */
+export async function voidPlatformInvoice(
+  db: DB,
+  admin: PlatformAdmin,
+  id: string,
+  input: PlatformVoidInvoice,
+  ctx: RequestContext
+): Promise<R<PlatformInvoice>> {
+  let code: string | null = null
+  try {
+    await db.transaction(async (tx) => {
+      const [inv] = await tx
+        .select({ status: invoices.status })
+        .from(invoices)
+        .where(eq(invoices.id, id))
+        .for("update")
+      if (!inv) {
+        code = Code.INVOICE_NOT_FOUND
+        return
+      }
+      if (inv.status === "void") return
+      const [pending] = await tx
+        .select({ id: payments.id })
+        .from(payments)
+        .where(and(eq(payments.invoiceId, id), eq(payments.status, "pending")))
+        .limit(1)
+      if (pending) {
+        code = Code.INVOICE_HAS_PENDING_PAYMENT
+        return
+      }
+      await voidInvoice(tx, id)
+      await writePlatformAudit(tx, {
+        adminId: admin.id,
+        action: PLATFORM_AUDIT_ACTIONS.INVOICE_VOIDED,
+        resource: "platform-invoice",
+        resourceId: id,
+        before: { status: inv.status },
+        after: { status: "void", reason: input.reason },
+        ipAddress: ctx.ipAddress,
+      })
+    })
+  } catch (e) {
+    code = invoiceCode(e)
+    if (!code) throw e
+  }
+  if (code) return failCode(code)
+  const [row] = await invoiceRows(db).where(eq(invoices.id, id))
+  return row
+    ? ok({ data: toInvoiceDto(row) })
+    : failCode(Code.INVOICE_NOT_FOUND)
 }
