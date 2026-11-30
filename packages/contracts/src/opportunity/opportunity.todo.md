@@ -11,9 +11,9 @@ Do NOT merge, do NOT push to dev/main.
 ## Pending
 
 - [ ] Contracts `SPEC.md` for opportunity (Lead has
-  `packages/contracts/src/lead/SPEC.md`); the canonical business spec
-  is `docs/modules/crm/deal/SPEC.md` on PR #231 — recorded as a gap
-  in the server SPEC.md §E.
+      `packages/contracts/src/lead/SPEC.md`); the canonical business spec
+      is `docs/modules/crm/deal/SPEC.md` on PR #231 — recorded as a gap
+      in the server SPEC.md §E.
 
 ## In Progress
 
@@ -22,23 +22,23 @@ Do NOT merge, do NOT push to dev/main.
 ## Completed
 
 - [x] DEAL-P1-01 contracts: `packages/contracts/src/opportunity/`
-  (constants, errors — 9 codes, schemas — Create/Update/MoveStage/
-  Lose, DTOs, list/options queries, pipeline board shapes; locales
-  en/ar; constants/schemas/locales tests) + root `src/index.ts` and
-  `package.json` `./opportunity` export — completed: 2026-11-30
+      (constants, errors — 9 codes, schemas — Create/Update/MoveStage/
+      Lose, DTOs, list/options queries, pipeline board shapes; locales
+      en/ar; constants/schemas/locales tests) + root `src/index.ts` and
+      `package.json` `./opportunity` export — completed: 2026-11-30
 - [x] DEAL-P1-02 DB table (see `packages/db/src/schema/crm/crm.todo.md`
-  for the migration note): `crm_opportunities` + migration 0055,
-  generated via drizzle-kit, SQL read in full (creates ONLY
-  `crm_opportunities`), NOT applied locally — completed: 2026-11-30
+      for the migration note): `crm_opportunities` + migration 0055,
+      generated via drizzle-kit, SQL read in full (creates ONLY
+      `crm_opportunities`), NOT applied locally — completed: 2026-11-30
 - [x] DEAL-P1-03 registry: `opportunity` entry in
-  `packages/contracts/src/modules/registry.ts` (product `crm`, sidebar
-  group `crm`, icon `target`, path `/crm/opportunities`; actions
-  list/create/read/update/delete + `win`/`lose` (permission + events)
-  + `advance`/`reopen` (event-only)); Viewer gets
-  `allow("opportunity","list")`; role locales en/ar gained
-  `labels.resources.opportunity` and `labels.actions.win`/`lose`;
-  server sidebar permission map gained `opportunity: "opportunity"`;
-  CHANGELOG Unreleased entry — completed: 2026-11-30
+      `packages/contracts/src/modules/registry.ts` (product `crm`, sidebar
+      group `crm`, icon `target`, path `/crm/opportunities`; actions
+      list/create/read/update/delete + `win`/`lose` (permission + events)
+  - `advance`/`reopen` (event-only)); Viewer gets
+    `allow("opportunity","list")`; role locales en/ar gained
+    `labels.resources.opportunity` and `labels.actions.win`/`lose`;
+    server sidebar permission map gained `opportunity: "opportunity"`;
+    CHANGELOG Unreleased entry — completed: 2026-11-30
 
 ## Blocked
 
@@ -93,3 +93,8 @@ Do NOT merge, do NOT push to dev/main.
 
 1. PR #298 awaits review/merge (another bot merges on green CI).
 2. DEAL-P2 (server) is on `bot-005/crm-deal-p2`, stacked on the P1 head.
+
+## DEAL-P4 (branch `bot-005/crm-deal-p4`) — completed 2026-11-30
+
+- [x] DEAL-P4-01 contracts: `PIPELINE_REPORT_AGING_BUCKETS` ("0-7","8-30","31-90","90+") + `PipelineReport{Query,Response}Schema`, `PipelineReportWinRateSchema`, `PipelineReportOwnerWinRateSchema`, `PipelineReportAverageDealSizeSchema`, `PipelineReportAgingBucketSchema` in `schemas.ts`; `report.*` keys in `locales/{en,ar}.json` (key sets equal, incl. `buckets`); schema tests (query range refine, response shape, bad bucket/rate rejected).
+- [x] Verification: `pnpm --filter @avuny/contracts exec vitest run src/opportunity/` 18/18 green (2026-11-30).
