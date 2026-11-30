@@ -19,6 +19,7 @@ import type {
 } from "@avuny/contracts/opportunity"
 import {
   OPPORTUNITY_OPEN_STAGES,
+  OPPORTUNITY_STAGE_ORDER,
   OPPORTUNITY_STAGES,
 } from "@avuny/contracts/opportunity"
 
@@ -41,7 +42,7 @@ export type {
   PipelineStageSummary,
   UpdateOpportunityInput,
 }
-export { OPPORTUNITY_OPEN_STAGES, OPPORTUNITY_STAGES }
+export { OPPORTUNITY_OPEN_STAGES, OPPORTUNITY_STAGE_ORDER, OPPORTUNITY_STAGES }
 
 // UI-only types live here, never in the contracts.
 
