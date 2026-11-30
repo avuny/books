@@ -188,6 +188,31 @@ export function createSyncRepository({ db }: { db: DB }) {
         .limit(limit + 1)
     },
 
+    /**
+     * Phase 2: latest change_log row for a posted domain id (used to
+     * recover the posted document's number on a promotion replay).
+     */
+    async findChangeByServerEntity(
+      orgId: string,
+      entity: SyncEntity,
+      serverEntityId: string,
+      tx?: Tx
+    ): Promise<SyncChangeLog | null> {
+      const [row] = await exec(tx)
+        .select()
+        .from(syncChangeLog)
+        .where(
+          and(
+            eq(syncChangeLog.orgId, orgId),
+            eq(syncChangeLog.entity, entity),
+            eq(syncChangeLog.serverEntityId, serverEntityId)
+          )
+        )
+        .orderBy(desc(syncChangeLog.changeId))
+        .limit(1)
+      return row ?? null
+    },
+
     // ── tombstones ───────────────────────────────────────────────────
 
     async insertTombstone(
@@ -246,6 +271,87 @@ export function createSyncRepository({ db }: { db: DB }) {
         )
         .limit(1)
       return row ?? null
+    },
+
+    /** Phase 2: load a capture by its server id (the promote endpoint addresses captures, not client entity ids). */
+    async findCaptureById(
+      orgId: string,
+      captureId: string,
+      tx?: Tx
+    ): Promise<SyncCapture | null> {
+      const [row] = await exec(tx)
+        .select()
+        .from(syncCaptures)
+        .where(
+          and(eq(syncCaptures.orgId, orgId), eq(syncCaptures.id, captureId))
+        )
+        .limit(1)
+      return row ?? null
+    },
+
+    /**
+     * Phase 2: flip a capture to its promotion outcome in the same
+     * transaction as the posting. PROMOTED carries the posted
+     * document id (replay returns it, never posts twice); FAILED
+     * carries the domain code of the failure (visible reason,
+     * retryable); the status column itself is still the only
+     * lifecycle state — this method never writes a domain row.
+     */
+    async updateCapturePromotion(
+      orgId: string,
+      captureId: string,
+      values: {
+        status: SyncCaptureStatus
+        postedDocumentId?: string | null
+        promotionErrorCode?: string | null
+      },
+      tx?: Tx
+    ): Promise<void> {
+      await exec(tx)
+        .update(syncCaptures)
+        .set({
+          status: values.status,
+          postedDocumentId: values.postedDocumentId ?? null,
+          promotionErrorCode: values.promotionErrorCode ?? null,
+        })
+        .where(
+          and(eq(syncCaptures.orgId, orgId), eq(syncCaptures.id, captureId))
+        )
+    },
+
+    /** Phase 2: captures still awaiting promotion, oldest first (for a promotion run / status counts). */
+    async listPendingCaptures(
+      orgId: string,
+      limit: number,
+      tx?: Tx
+    ): Promise<SyncCapture[]> {
+      return exec(tx)
+        .select()
+        .from(syncCaptures)
+        .where(
+          and(
+            eq(syncCaptures.orgId, orgId),
+            eq(syncCaptures.status, "CAPTURED")
+          )
+        )
+        .orderBy(asc(syncCaptures.createdAt))
+        .limit(limit)
+    },
+
+    /** Phase 2: change counts per entity (bootstrap progress UI). */
+    async countChangesByEntity(
+      orgId: string,
+      tx?: Tx
+    ): Promise<Record<string, number>> {
+      const rows = await exec(tx)
+        .select({
+          entity: syncChangeLog.entity,
+          total: sql<number>`count(*)::int`,
+        })
+        .from(syncChangeLog)
+        .where(eq(syncChangeLog.orgId, orgId))
+        .groupBy(syncChangeLog.entity)
+      return Object.fromEntries(rows.map((r) => [r.entity, r.total]))
     },
 
     async updateCaptureStatus(
