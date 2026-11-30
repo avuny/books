@@ -129,6 +129,9 @@ describe("openPackage", () => {
     expect(await service.openPackage(ME, ORG, null)).toMatchObject({ success: false, error: "IMPORT_FILE_TOO_LARGE" })
     expect(await service.openPackage(ME, ORG, new Uint8Array())).toMatchObject({ success: false, error: "IMPORT_FILE_EMPTY" })
     expect(await service.openPackage(ME, ORG, new Uint8Array([1, 2, 3]))).toMatchObject({ success: false, error: "IMPORT_FILE_UNREADABLE" })
+  })
+})
+
 describe("suggestMapping with a source system", () => {
   const targets = [{ key: "code", label: { en: "Code", ar: "الرمز" }, type: "text", importable: true, required: false }]
   const mk = (sourceSystem: string) => {
