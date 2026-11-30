@@ -43,6 +43,7 @@
       "stock_movement": "Stock movements",
       "accounting": "Accounting",
       "lead": "Lead",
+      "opportunity": "Deals",
       "*": "Everything"
     },
     "actions": {
@@ -59,6 +60,8 @@
       "close": "Close",
       "qualify": "Qualify",
       "convert": "Convert",
+      "win": "Win",
+      "lose": "Lose",
       "post": "Post",
       "reverse": "Reverse",
       "*": "All actions"
