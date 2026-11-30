@@ -53,7 +53,7 @@ export const updateItemRoute = ({
       200: jsonOk("Item updated", ItemDtoSchema),
       403: jsonError("Forbidden", [RoleErrorCode.ROLE_PERMISSION_DENIED]),
       404: jsonError("Not found", [Code.ITEM_NOT_FOUND]),
-      409: jsonError("Conflict", [Code.ITEM_NAME_TAKEN, Code.ITEM_SKU_EXISTS, Code.ITEM_BARCODE_EXISTS, Code.ITEM_LOCKED_FIELD]),
+      409: jsonError("Conflict", [Code.ITEM_NAME_TAKEN, Code.ITEM_SKU_EXISTS, Code.ITEM_BARCODE_EXISTS, Code.ITEM_LOCKED_FIELD, "ITEM_HAS_ACTIVE_BOM"]),
       422: jsonError("Invalid request", [
         Code.ITEM_VALUATION_METHOD_NOT_READY,
         Code.ITEM_CATEGORY_INVALID,

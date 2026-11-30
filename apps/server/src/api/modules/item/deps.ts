@@ -1,5 +1,5 @@
 import { and, eq } from "drizzle-orm"
-import { inventoryItemBatches, inventoryItems, organizations, stockMovementLines } from "@avuny/db"
+import { billsOfMaterials, inventoryItemBatches, inventoryItems, organizations, stockMovementLines } from "@avuny/db"
 import { db } from "../../db.js"
 import { getAccountingService } from "../accounting/index.js"
 import { activityLogService } from "../activity-log/index.js"
@@ -33,6 +33,22 @@ export function getItemService(): ItemService {
             .select({ id: stockMovementLines.id })
             .from(stockMovementLines)
             .where(and(eq(stockMovementLines.orgId, orgId), eq(stockMovementLines.itemId, itemId)))
+            .limit(1)
+          return !!found
+        },
+      },
+      bomUsage: {
+        async hasActiveBomWithOutput(orgId: string, itemId: string, tx) {
+          const [found] = await (tx ?? db)
+            .select({ id: billsOfMaterials.id })
+            .from(billsOfMaterials)
+            .where(
+              and(
+                eq(billsOfMaterials.orgId, orgId),
+                eq(billsOfMaterials.outputItemId, itemId),
+                eq(billsOfMaterials.isActive, true)
+              )
+            )
             .limit(1)
           return !!found
         },
