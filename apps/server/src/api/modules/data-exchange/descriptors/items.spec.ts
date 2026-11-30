@@ -68,3 +68,28 @@ describe("items descriptor", () => {
     expect(run(["Cola Zero", "A-1", "", "Drinks", "pcs"], { mode: "CREATE_ONLY" }).issues.map((i) => i.code)).toContain("IMPORT_DUPLICATE_EXISTING")
   })
 })
+
+import { hasOpeningStock, prepareItem } from "./items.js"
+
+describe("item opening stock columns", () => {
+  const base = { name: "Pen", categoryId: "00000000-0000-4000-8000-000000000001", baseUnitId: "00000000-0000-4000-8000-000000000002" }
+  const loc = "00000000-0000-4000-8000-000000000003"
+  it("maps flat columns to one opening stock line", () => {
+    const p = prepareItem({ ...base, openingLocationId: loc, openingQuantity: "5", openingCost: "2.5", openingPostedAt: "2026-01-01" })
+    expect(p.openingStock).toEqual({ postedAt: "2026-01-01", lines: [{ locationId: loc, quantity: "5", cost: "2.5" }] })
+    expect("openingCost" in p).toBe(false)
+  })
+  it("never defaults a blank cost to zero", () => {
+    const r = itemsDescriptor.validate({ ...base, openingLocationId: loc, openingQuantity: "5", openingCost: "" })
+    expect(r.ok).toBe(false)
+    expect(!r.ok && r.issues.map((i) => i.field)).toContain("openingCost")
+  })
+  it("accepts an explicit zero cost and rows without opening stock", () => {
+    expect(itemsDescriptor.validate({ ...base, openingLocationId: loc, openingQuantity: "5", openingCost: "0" }).ok).toBe(true)
+    expect(itemsDescriptor.validate(base).ok).toBe(true)
+    expect(hasOpeningStock(base)).toBe(false)
+  })
+  it("needs a location and quantity", () => {
+    expect(itemsDescriptor.validate({ ...base, openingCost: "1" }).ok).toBe(false)
+  })
+})

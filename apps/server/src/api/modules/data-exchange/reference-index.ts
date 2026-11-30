@@ -1,5 +1,5 @@
 import { and, eq, inArray, isNull, or } from "drizzle-orm"
-import { accounts, externalIdentifiers, itemCategories, items, parties, partyRoles, paymentTerms, units, warehouses, warehouseLocations, type DB } from "@avuny/db"
+import { accounts, externalIdentifiers, itemCategories, items, parties, partyRoles, paymentTerms, units, warehouses, warehouseLocations, inventoryAdjustmentReasons, type DB } from "@avuny/db"
 import { buildReferenceIndex, type ReferenceIndex } from "./reference-resolve.js"
 
 /**
@@ -40,6 +40,14 @@ export function createReferenceIndexes(db: DB) {
         records = rows.map((r) => ({ id: r.id, key: r.code, name: r.name }))
         break
       }
+      case "inventory_adjustment_reason": {
+        const rows = await db
+          .select()
+          .from(inventoryAdjustmentReasons)
+          .where(and(or(isNull(inventoryAdjustmentReasons.orgId), eq(inventoryAdjustmentReasons.orgId, orgId)), eq(inventoryAdjustmentReasons.isActive, true)))
+        records = rows.map((r) => ({ id: r.id, key: r.code, name: r.name }))
+        break
+      }
       case "item": {
         const rows = await db.select({ id: items.id, sku: items.sku, name: items.name }).from(items).where(eq(items.orgId, orgId))
         records = rows.map((r) => ({ id: r.id, key: r.sku, name: r.name }))
@@ -58,7 +66,8 @@ export function createReferenceIndexes(db: DB) {
       }
       case "sales_order":
       case "purchase_order":
-      case "journal_entry": {
+      case "journal_entry":
+      case "inventory_adjustment": {
         // Documents are found by the source number only (their external id), never by name.
         const ext = await db
           .select({ externalId: externalIdentifiers.externalId, internalId: externalIdentifiers.internalId })
