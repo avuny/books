@@ -646,6 +646,13 @@
     "swift": "SWIFT (optional)",
     "instructions": "Instructions for the buyer (optional)",
     "bankSave": "Save bank details",
-    "bankSaved": "Bank details saved."
+    "bankSaved": "Bank details saved.",
+    "events": {
+      "title": "Gateway events",
+      "description": "Every callback from a payment gateway, newest first. Secrets are hidden.",
+      "none": "No gateway events yet.",
+      "allOutcomes": "All outcomes",
+      "payload": "Payload"
+    }
   }
 }

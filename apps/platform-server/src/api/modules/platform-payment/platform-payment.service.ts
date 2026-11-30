@@ -4,6 +4,7 @@ import {
   invoices,
   organizations,
   payments,
+  providerEvents,
   type DB,
   type PlatformAdmin,
 } from "@avuny/db"
@@ -15,6 +16,8 @@ import {
   type PlatformPayment,
   type PlatformPaymentList,
   type PlatformPaymentListQuery,
+  type PlatformProviderEventList,
+  type PlatformProviderEventListQuery,
   type PlatformRejectPayment,
 } from "@avuny/contracts/platform-admin"
 import {
@@ -197,4 +200,54 @@ export async function setBankDetails(
     })
   })
   return ok({ data: { details: parsed.data } })
+}
+
+const SECRET_KEY =
+  /secret|token|password|signature|hmac|card|pan|cvv|authorization|key/i
+
+/** Replace the value of any key that looks like a secret, at any depth (PA-R11). */
+export const redactPayload = (v: unknown): unknown => {
+  if (Array.isArray(v)) return v.map(redactPayload)
+  if (v && typeof v === "object")
+    return Object.fromEntries(
+      Object.entries(v).map(([k, x]) => [
+        k,
+        SECRET_KEY.test(k) ? "[redacted]" : redactPayload(x),
+      ])
+    )
+  return v
+}
+
+export async function listProviderEvents(
+  db: DB,
+  query: PlatformProviderEventListQuery
+): Promise<R<PlatformProviderEventList>> {
+  const rows = await db
+    .select()
+    .from(providerEvents)
+    .where(
+      and(
+        query.provider
+          ? eq(providerEvents.provider, query.provider)
+          : undefined,
+        query.outcome ? eq(providerEvents.outcome, query.outcome) : undefined
+      )
+    )
+    .orderBy(desc(providerEvents.receivedAt))
+    .limit(query.limit)
+  return ok({
+    data: {
+      items: rows.map((r) => ({
+        id: r.id,
+        provider: r.provider,
+        eventId: r.eventId,
+        type: r.type,
+        outcome: r.outcome,
+        error: r.error,
+        receivedAt: r.receivedAt.toISOString(),
+        processedAt: iso(r.processedAt),
+        payload: redactPayload(r.payload) as Record<string, unknown>,
+      })),
+    },
+  })
 }
