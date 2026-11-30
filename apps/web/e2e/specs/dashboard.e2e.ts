@@ -51,7 +51,7 @@ test.describe("dashboard (real browser, real API, real database)", () => {
 
     const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze()
     expect(
-      axe.violations.map((v) => ({ id: v.id, impact: v.impact, nodes: v.nodes.length, first: v.nodes[0]?.target })),
+      axe.violations.map((v) => ({ id: v.id, impact: v.impact, nodes: v.nodes.length, first: v.nodes[0]?.target, html: v.nodes[0]?.html })),
       "axe violations on the dashboard"
     ).toEqual([])
 
@@ -71,8 +71,9 @@ test.describe("dashboard (real browser, real API, real database)", () => {
     const org = await createOrganization(request, account)
     const viewerRoleId = await getViewerRoleId(request, account, org.id)
     const identifier = `e2e-viewer-${uniqueId()}@example.com`
-    const invitation = await inviteMember(request, account, org.id, identifier, viewerRoleId)
+    // The invitee exists before the invite, so the invitation is targeted at their user id.
     const member = await registerAccount(request, identifier)
+    const invitation = await inviteMember(request, account, org.id, identifier, viewerRoleId)
     await acceptInvitation(request, member, invitation.id)
 
     const headers = { authorization: `Bearer ${member.accessToken}` }
