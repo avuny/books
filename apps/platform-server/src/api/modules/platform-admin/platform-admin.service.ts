@@ -521,9 +521,9 @@ export async function disableAdmin(
  * Authenticator reset for an admin who lost their device. Clears TOTP, puts the
  * admin back to `invited` (no login possible), revokes their sessions and issues
  * a one-time link (24h, shown once). The admin follows it, re-enters their
- * current password and enrolls a new authenticator. Roles are kept. A reset
- * invite has an empty role list, which is how acceptance tells it from a
- * normal invite. The last active super_admin cannot be reset (PA-R3).
+ * current password and enrolls a new authenticator. Roles are kept. The reset
+ * invite snapshots the roles already held, and confirmation inserts them with
+ * do-nothing on conflict. The last active super_admin cannot be reset (PA-R3).
  */
 export async function resetAuthenticator(
   db: DB,
@@ -554,6 +554,18 @@ export async function resetAuthenticator(
   }
   if (target.status !== "active") {
     return fail({ error: Code.ADMIN_NOT_ACTIVE, msg: "Admin is not active" })
+  }
+
+  // The invite row needs at least one role id: it snapshots the roles held now.
+  const heldRoles = await db
+    .select({ roleId: platformAdminRoles.roleId })
+    .from(platformAdminRoles)
+    .where(eq(platformAdminRoles.adminId, adminId))
+  if (heldRoles.length === 0) {
+    return fail({
+      error: Code.ADMIN_NOT_ACTIVE,
+      msg: "Admin holds no roles, nothing to restore",
+    })
   }
 
   const [superRole] = await db
@@ -624,7 +636,7 @@ export async function resetAuthenticator(
     .insert(platformInvites)
     .values({
       email: target.email,
-      roleIds: [],
+      roleIds: heldRoles.map((row) => row.roleId),
       tokenHash: hashPlatformToken(token),
       expiresAt,
       invitedBy: caller.id,

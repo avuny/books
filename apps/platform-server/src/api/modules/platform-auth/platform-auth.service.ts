@@ -490,11 +490,10 @@ export async function acceptInvite(
     .where(eq(platformAdmins.email, invite.email))
     .limit(1)
   if (existing) {
-    // Authenticator reset: an empty-role invite for an admin who is back in
-    // `invited` status. The admin proves the current password, roles are kept
+    // Authenticator reset (or a retry of an unfinished enrollment): the admin
+    // is in `invited` status and proves the current password. Roles are kept
     // and the same enrollment ticket flow runs. Anything else stays generic.
     if (
-      invite.roleIds.length === 0 &&
       existing.status === "invited" &&
       (await verifyPassword(input.password, existing.passwordHash))
     ) {
@@ -612,14 +611,11 @@ export async function confirmEnrollment(
         updatedAt: now,
       })
       .where(eq(platformAdmins.id, admin!.id))
-    // A reset invite has no roles: the admin keeps the ones already held.
-    if (invite!.roleIds.length > 0) {
-      await tx
-        .insert(platformAdminRoles)
-        .values(
-          invite!.roleIds.map((roleId) => ({ adminId: admin!.id, roleId }))
-        )
-    }
+    // A reset admin already holds these roles, so conflicts are ignored.
+    await tx
+      .insert(platformAdminRoles)
+      .values(invite!.roleIds.map((roleId) => ({ adminId: admin!.id, roleId })))
+      .onConflictDoNothing()
     await tx
       .update(platformInvites)
       .set({ acceptedAt: now, updatedAt: now })
