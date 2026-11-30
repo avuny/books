@@ -1,4 +1,7 @@
 import { PowerSyncDatabase } from '@powersync/react-native';
+import { DrizzleAppSchema } from '@powersync/drizzle-driver';
+import { schema as drizzleSchema } from '../db/schema';
+import { getPowerSyncDrizzleDb } from '../db/client';
 
 /**
  * PowerSync — read sync only. Writes go through POST /sync/mutations
@@ -16,14 +19,16 @@ import { PowerSyncDatabase } from '@powersync/react-native';
  * connector in Phase 2. Until then the fallback in
  * src/lib/sync/checkpoint.ts (expo-sqlite + pull) is the path.
  */
+export const AppSchema = new DrizzleAppSchema(drizzleSchema);
+
 export const powerSyncDb = new PowerSyncDatabase({
   database: { dbFilename: 'avuny-books-powersync.db' },
-  schema: {
-    // Define the client-side schema here in Phase 2, mirroring
-    // the Sync Streams deployed on PowerSync Cloud.
-    tables: [],
-  } as never,
+  schema: AppSchema,
 });
+
+// Drizzle over the same PowerSync SQLite file — same schema,
+// same queries as the expo-sqlite fallback in src/lib/db/client.ts.
+export const powerSyncDrizzleDb = getPowerSyncDrizzleDb(powerSyncDb);
 
 export async function connectPowerSync(getToken: () => Promise<string>) {
   await powerSyncDb.connect({
