@@ -11,6 +11,7 @@ import {
   FakeModuleGate,
   FakePartyPort,
   FakePermissionChecker,
+  FakeOpportunityLink,
 } from "../testing.js"
 
 const ACTOR = "actor-1"
@@ -22,14 +23,16 @@ function setup(initial: CrmLead[] = [makeLeadRow()]) {
   const activityLog = new FakeActivityLog()
   const modules = new FakeModuleGate({ crm: "enabled" })
   const party = new FakePartyPort()
+  const opportunities = new FakeOpportunityLink()
   const service = createLeadService({
     repository,
     permissions,
     activityLog,
     modules,
     party,
+    opportunities,
   })
-  return { service, repository, permissions, activityLog, modules, party }
+  return { service, repository, permissions, activityLog, modules, party, opportunities }
 }
 
 const createInput = {
@@ -447,6 +450,17 @@ describe("lead service", () => {
     expect(t.activityLog.entries).toMatchObject([{ action: "lead.deleted" }])
   })
 
+  it("refuses to delete a lead that has opportunities (SPEC §5.3, DEAL-P2-01)", async () => {
+    const t = setup()
+    t.repository.countOpportunities = async () => 2
+    const result = await t.service.delete(ACTOR, ORG, "lead-1")
+    expect(result).toMatchObject({
+      success: false,
+      error: LeadErrorCode.CRM_INVALID_TRANSITION,
+    })
+    expect(t.repository.rows.get("lead-1")?.deletedAt).toBeNull()
+  })
+
   /* ---------------------------------------------------------- qualify */
 
   it("qualifies a NEW lead with a contact channel (LEAD-R4)", async () => {
@@ -578,6 +592,15 @@ describe("lead service", () => {
           convertedPartyId: "party-1",
         },
       },
+    ])
+  })
+
+  it("links the converted party to the lead's open deals at conversion (DEAL-P2-01, SPEC §2.3)", async () => {
+    const t = setup([makeLeadRow({ status: "QUALIFIED" })])
+    const result = await t.service.convert(ACTOR, ORG, "lead-1")
+    expect(result).toMatchObject({ success: true })
+    expect(t.opportunities.calls).toEqual([
+      { orgId: ORG, leadId: "lead-1", partyId: "party-1" },
     ])
   })
 

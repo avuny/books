@@ -11,6 +11,7 @@ import {
 } from "drizzle-orm"
 import {
   crmLeads,
+  crmOpportunities,
   type CrmLead,
   type DB,
   type NewCrmLead,
@@ -197,17 +198,25 @@ export function createLeadRepository({ db }: { db: DB }) {
     },
 
     /**
-     * TODO (Deal split, issue #237): count open Opportunities of this Lead.
-     * The `crm_opportunities` table does not exist yet, so this always
-     * returns 0 and delete is never blocked on Opportunities until Deal
-     * lands. Do NOT create the opportunities table here.
+     * Count non-deleted Opportunities of this Lead (Deal split, issue
+     * #237). Delete is blocked while the count is > 0 (SPEC §5.3).
      */
     async countOpportunities(
-      _orgId: string,
-      _leadId: string,
-      _tx?: Tx
+      orgId: string,
+      leadId: string,
+      tx?: Tx
     ): Promise<number> {
-      return 0
+      const [counted] = await exec(tx)
+        .select({ total: sql<number>`count(*)::int` })
+        .from(crmOpportunities)
+        .where(
+          and(
+            eq(crmOpportunities.orgId, orgId),
+            eq(crmOpportunities.leadId, leadId),
+            isNull(crmOpportunities.deletedAt)
+          )
+        )
+      return counted?.total ?? 0
     },
   }
 }

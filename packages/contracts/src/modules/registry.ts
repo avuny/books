@@ -204,6 +204,32 @@ export const MODULES = {
     },
   },
 
+  // -- crm: opportunity ----------------------------------------------------
+  // Deal (DEAL-P1, issue #237): the second CRM resource. `list` is a
+  // distinct action (lead precedent). `win` / `lose` are grantable
+  // lifecycle permissions (SPEC §8); `advance` and `reopen` are
+  // event-only — their endpoints check `update:opportunity`.
+  opportunity: {
+    product: "crm",
+    sidebar: {
+      group: "crm",
+      icon: "target",
+      path: "/crm/opportunities",
+      label: { en: "Deals", ar: "الصفقات" },
+    },
+    actions: {
+      list: { permission: true },
+      create: { permission: true, event: "created" },
+      read: { permission: true },
+      update: { permission: true, event: "updated" },
+      delete: { permission: true, event: "deleted" },
+      win: { permission: true, event: "won" },
+      lose: { permission: true, event: "lost" },
+      advance: { event: "advanced" },
+      reopen: { event: "reopened" },
+    },
+  },
+
   // -- purchases -----------------------------------------------------------
   vendor: {
     product: "purchasing",

@@ -8,6 +8,7 @@ import type { CreatePartyInput } from "@avuny/contracts/party"
 import type { Result } from "@avuny/utils"
 import type { createLeadRepository } from "./lead.repository.js"
 import type { createLeadService } from "./lead.service.js"
+import type { OpportunityLinkPort } from "../opportunity/opportunity.types.js"
 import type {
   ActivityLog,
   ActivityLogEntry,
@@ -70,4 +71,11 @@ export interface LeadServiceDeps {
   activityLog: ActivityLog
   modules: ModuleGate
   party: PartyPort
+  /**
+   * Deal link (DEAL-P2-01, issue #237): set `party_id` on the Lead's
+   * open Deals at conversion (SPEC §2.3). Optional so existing callers
+   * keep working; when absent the link is skipped. Type-only import —
+   * no runtime cycle with the opportunity module.
+   */
+  opportunities?: OpportunityLinkPort
 }
