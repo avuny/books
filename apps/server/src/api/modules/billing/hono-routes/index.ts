@@ -7,6 +7,9 @@ import {
   BillingInvoiceSchema,
   BillingOrgParamsSchema,
   BillingOverviewSchema,
+  BillingPlanListSchema,
+  GatewayCheckoutBodySchema,
+  GatewayCheckoutResultSchema,
   SubmitTransferBodySchema,
   TransferCheckoutBodySchema,
   TransferCheckoutResultSchema,
@@ -17,8 +20,11 @@ import { requirePermission } from "../../role/role.middleware.js"
 import { roleErrorsHttpMap } from "../../role/index.js"
 import { honoPath, jsonError, jsonOk } from "../../shared/route-helpers.js"
 import { db } from "../../../db.js"
+import { config } from "../../../config.js"
 import {
   getBillingOverview,
+  listBuyerPlans,
+  startGatewayCheckout,
   startTransferCheckout,
   submitTransfer,
 } from "../billing.service.js"
@@ -41,6 +47,10 @@ const errorMap = {
   [Code.INVOICE_NOT_OPEN]: {
     statusCode: 409,
     responseMessage: "The invoice is not open",
+  },
+  [Code.GATEWAY_UNAVAILABLE]: {
+    statusCode: 422,
+    responseMessage: "That payment method is not available",
   },
   [Code.TRANSFER_ALREADY_SUBMITTED]: {
     statusCode: 409,
@@ -144,4 +154,51 @@ billingRoutes.openapi(transfer, async (c) => {
     ),
     ...opts,
   })
+})
+
+const gatewayCheckout = createRoute({
+  method: "post",
+  path: "/organizations/{orgId}/checkout",
+  operationId: "startGatewayCheckout",
+  tags: ["billing"],
+  summary: "Open a hosted checkout at an enabled payment gateway",
+  middleware: [requireAuth, requirePermission("update:organization")] as const,
+  request: {
+    params: BillingOrgParamsSchema,
+    body: {
+      content: { "application/json": { schema: GatewayCheckoutBodySchema } },
+    },
+  },
+  responses: {
+    ...base,
+    200: jsonOk("Invoice and redirect", GatewayCheckoutResultSchema),
+  },
+})
+billingRoutes.use(honoPath(gatewayCheckout.path), requireAuth)
+billingRoutes.openapi(gatewayCheckout, async (c) =>
+  handleResult({
+    c,
+    result: await startGatewayCheckout(
+      db,
+      c.req.valid("param").orgId,
+      c.req.valid("json"),
+      config.WEB_APP_URL
+    ),
+    ...opts,
+  })
+)
+
+const planList = createRoute({
+  method: "get",
+  path: "/plans",
+  operationId: "listBillingPlans",
+  tags: ["billing"],
+  summary: "Plans a buyer can pick, with prices",
+  middleware: [requireAuth] as const,
+  responses: { ...base, 200: jsonOk("Plans", BillingPlanListSchema) },
+})
+billingRoutes.use(honoPath(planList.path), requireAuth)
+billingRoutes.openapi(planList, async (c) => {
+  c.header("Cache-Control", "private, max-age=60")
+  return handleResult({ c, result: await listBuyerPlans(db), ...opts })
 })

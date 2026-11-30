@@ -1,0 +1,315 @@
+import { useState } from "react"
+import { useTranslation } from "react-i18next"
+
+import { Badge } from "@workspace/ui/components/badge"
+import { Button } from "@workspace/ui/components/button"
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@workspace/ui/components/card"
+import { Input } from "@workspace/ui/components/input"
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from "@workspace/ui/components/native-select"
+import { Skeleton } from "@workspace/ui/components/skeleton"
+
+import {
+  useBillingActions,
+  useBillingData,
+  type BillingInvoiceView,
+  type BuyerInterval,
+} from "./billing-api"
+
+const money = (minor: number, currency: string) =>
+  `${(minor / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`
+
+export function BillingPage({ orgId }: { orgId: string }) {
+  const { t } = useTranslation("organization")
+  const data = useBillingData(orgId)
+  const actions = useBillingActions(orgId)
+  const [interval, setInterval] = useState<BuyerInterval>("monthly")
+  const [currencyPick, setCurrencyPick] = useState<string>("")
+  const [redirecting, setRedirecting] = useState(false)
+  const [references, setReferences] = useState<Record<string, string>>({})
+  const [proofs, setProofs] = useState<Record<string, string>>({})
+
+  if (data.isLoading) return <Skeleton className="h-64 w-full" />
+  if (data.isError || !data.overview)
+    return <p className="text-destructive">{t("billing.error")}</p>
+
+  const { overview, plans } = data
+  const currencies = [
+    ...new Set(plans.flatMap((p) => p.prices.map((x) => x.currency))),
+  ]
+  const currency = currencyPick || currencies[0] || ""
+  const redirect = overview.providers.filter((p) => p.kind === "redirect")
+  const transfer = overview.providers.find((p) => p.kind === "manual_transfer")
+  const paidFlag =
+    typeof window !== "undefined" &&
+    new URLSearchParams(window.location.search).get("paid") === "1"
+
+  const pay = async (planId: string, provider: string) => {
+    setRedirecting(true)
+    try {
+      window.location.assign(
+        await actions.payWithGateway({ planId, currency, interval, provider })
+      )
+    } catch {
+      setRedirecting(false)
+    }
+  }
+
+  const openInvoices = overview.invoices.filter((i) => i.status === "open")
+
+  return (
+    <div className="mx-auto flex max-w-4xl flex-col gap-6">
+      <h1 className="text-xl font-semibold">{t("billing.title")}</h1>
+
+      {paidFlag && <Badge variant="secondary">{t("billing.paid")}</Badge>}
+
+      <Card>
+        <CardHeader>
+          <CardDescription>{t("billing.currentPlan")}</CardDescription>
+          <CardTitle>
+            {overview.subscription?.planName ?? t("billing.noPlan")}
+          </CardTitle>
+        </CardHeader>
+        {overview.subscription?.currentPeriodEnd && (
+          <CardContent className="text-sm text-muted-foreground">
+            {t("billing.renews", {
+              date: new Date(
+                overview.subscription.currentPeriodEnd
+              ).toLocaleDateString(),
+            })}
+          </CardContent>
+        )}
+      </Card>
+
+      <div className="flex flex-wrap items-end gap-4">
+        <label className="flex flex-col gap-1 text-sm">
+          {t("billing.interval")}
+          <NativeSelect
+            value={interval}
+            onChange={(e) => setInterval(e.target.value as BuyerInterval)}
+          >
+            <NativeSelectOption value="monthly">
+              {t("billing.monthly")}
+            </NativeSelectOption>
+            <NativeSelectOption value="yearly">
+              {t("billing.yearly")}
+            </NativeSelectOption>
+          </NativeSelect>
+        </label>
+        {currencies.length > 1 && (
+          <label className="flex flex-col gap-1 text-sm">
+            {t("billing.currency")}
+            <NativeSelect
+              value={currency}
+              onChange={(e) => setCurrencyPick(e.target.value)}
+            >
+              {currencies.map((c) => (
+                <NativeSelectOption key={c} value={c}>
+                  {c}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+          </label>
+        )}
+      </div>
+
+      {overview.providers.length === 0 && (
+        <p className="text-sm text-muted-foreground">
+          {t("billing.noMethods")}
+        </p>
+      )}
+
+      <div className="grid gap-4 md:grid-cols-2">
+        {plans.map((plan) => {
+          const price = plan.prices.find(
+            (x) => x.currency === currency && x.interval === interval
+          )
+          return (
+            <Card key={plan.id}>
+              <CardHeader>
+                <CardTitle>{plan.name}</CardTitle>
+                <CardDescription>
+                  {price
+                    ? `${money(price.amountMinor, price.currency)} ${
+                        interval === "monthly"
+                          ? t("billing.perMonth")
+                          : t("billing.perYear")
+                      }`
+                    : t("billing.noPrice")}
+                </CardDescription>
+              </CardHeader>
+              {price && overview.providers.length > 0 && (
+                <CardContent className="flex flex-col gap-2">
+                  {redirect.map((p) => (
+                    <Button
+                      key={p.code}
+                      disabled={actions.pending || redirecting}
+                      onClick={() => pay(plan.id, p.code)}
+                    >
+                      {redirecting
+                        ? t("billing.redirecting")
+                        : t("billing.payWith", { name: p.name })}
+                    </Button>
+                  ))}
+                  {transfer && (
+                    <Button
+                      variant="outline"
+                      disabled={actions.pending}
+                      onClick={() =>
+                        actions.startTransfer({
+                          planId: plan.id,
+                          currency,
+                          interval,
+                        })
+                      }
+                    >
+                      {t("billing.payByTransfer")}
+                    </Button>
+                  )}
+                  <p className="text-xs text-muted-foreground">
+                    {t("billing.paymentNote")}
+                  </p>
+                </CardContent>
+              )}
+            </Card>
+          )
+        })}
+      </div>
+
+      {actions.error && (
+        <p className="text-sm text-destructive">{t("billing.error")}</p>
+      )}
+
+      {transfer && overview.bankTransfer && openInvoices.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>{t("billing.bankTitle")}</CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-4 text-sm">
+            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
+              <dt className="text-muted-foreground">{t("billing.bankName")}</dt>
+              <dd>{overview.bankTransfer.bankName}</dd>
+              <dt className="text-muted-foreground">
+                {t("billing.accountName")}
+              </dt>
+              <dd>{overview.bankTransfer.accountName}</dd>
+              <dt className="text-muted-foreground">
+                {t("billing.accountNumber")}
+              </dt>
+              <dd>{overview.bankTransfer.accountNumber}</dd>
+              {overview.bankTransfer.iban && (
+                <>
+                  <dt className="text-muted-foreground">{t("billing.iban")}</dt>
+                  <dd>{overview.bankTransfer.iban}</dd>
+                </>
+              )}
+              {overview.bankTransfer.swift && (
+                <>
+                  <dt className="text-muted-foreground">
+                    {t("billing.swift")}
+                  </dt>
+                  <dd>{overview.bankTransfer.swift}</dd>
+                </>
+              )}
+            </dl>
+            {overview.bankTransfer.instructions && (
+              <p>{overview.bankTransfer.instructions}</p>
+            )}
+            {openInvoices
+              .filter((i) => i.transferStatus !== "pending")
+              .map((inv) => (
+                <form
+                  key={inv.id}
+                  className="flex flex-col gap-2 border-t pt-3"
+                  onSubmit={(e) => {
+                    e.preventDefault()
+                    void actions.submitTransfer({
+                      invoiceId: inv.id,
+                      reference: references[inv.id] ?? "",
+                      proofUrl: proofs[inv.id],
+                    })
+                  }}
+                >
+                  <div className="font-medium">
+                    {inv.number} · {money(inv.totalMinor, inv.currency)}
+                  </div>
+                  {inv.transferStatus === "rejected" && (
+                    <p className="text-destructive">
+                      {t("billing.transferRejected", {
+                        reason: inv.transferRejectReason ?? "",
+                      })}
+                    </p>
+                  )}
+                  <Input
+                    required
+                    minLength={3}
+                    placeholder={t("billing.reference")}
+                    value={references[inv.id] ?? ""}
+                    onChange={(e) =>
+                      setReferences({ ...references, [inv.id]: e.target.value })
+                    }
+                  />
+                  <Input
+                    type="url"
+                    placeholder={t("billing.proofUrl")}
+                    value={proofs[inv.id] ?? ""}
+                    onChange={(e) =>
+                      setProofs({ ...proofs, [inv.id]: e.target.value })
+                    }
+                  />
+                  <Button type="submit" disabled={actions.pending}>
+                    {t("billing.submitTransfer")}
+                  </Button>
+                </form>
+              ))}
+          </CardContent>
+        </Card>
+      )}
+
+      <Card>
+        <CardHeader>
+          <CardTitle>{t("billing.invoices")}</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {overview.invoices.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              {t("billing.noInvoices")}
+            </p>
+          ) : (
+            <ul className="flex flex-col divide-y text-sm">
+              {overview.invoices.map((inv) => (
+                <InvoiceRow key={inv.id} inv={inv} />
+              ))}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  )
+}
+
+function InvoiceRow({ inv }: { inv: BillingInvoiceView }) {
+  const { t } = useTranslation("organization")
+  return (
+    <li className="flex flex-wrap items-center justify-between gap-2 py-2">
+      <span>
+        {inv.number} {inv.planName ? `· ${inv.planName}` : ""}
+      </span>
+      <span className="flex items-center gap-2">
+        {inv.transferStatus === "pending" && (
+          <Badge variant="outline">{t("billing.transferPending")}</Badge>
+        )}
+        <Badge variant="secondary">{t(`billing.statuses.${inv.status}`)}</Badge>
+        <span>{money(inv.totalMinor, inv.currency)}</span>
+      </span>
+    </li>
+  )
+}

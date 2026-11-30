@@ -8,6 +8,8 @@ import {
 import { createDashboardHandlers } from "./dashboard.handlers.js"
 import { createDashboardAccounting } from "./dashboard.accounting.js"
 import { createDashboardDocuments } from "./dashboard.documents.js"
+import { createDashboardAttention } from "./dashboard.attention.js"
+import { createDashboardActivity } from "./dashboard.activity.js"
 import { createDashboardStock } from "./dashboard.stock.js"
 import { createDashboardAging } from "./dashboard.aging.js"
 import { getSalesInvoiceService } from "../sales-invoice/deps.js"
@@ -18,6 +20,11 @@ import { getAccountingService } from "../accounting/index.js"
 let instance: DashboardService | undefined
 
 export function getDashboardService(): DashboardService {
+  const stock = createDashboardStock(db)
+  const aging = createDashboardAging({
+    salesInvoice: getSalesInvoiceService(),
+    vendorBill: getVendorBillService(),
+  })
   instance ??= createDashboardService({
     repository: createDashboardRepository({ db, roles: getRoleRepository() }),
     checker: getPermissionChecker(),
@@ -25,11 +32,10 @@ export function getDashboardService(): DashboardService {
       accounting: createDashboardAccounting(getAccountingService()),
       documents: createDashboardDocuments(db),
       chartDocuments: createDashboardChartDocuments(db),
-      stock: createDashboardStock(db),
-      aging: createDashboardAging({
-        salesInvoice: getSalesInvoiceService(),
-        vendorBill: getVendorBillService(),
-      }),
+      attention: createDashboardAttention(db, { aging, stock }),
+      stock,
+      aging,
+      activity: createDashboardActivity(db),
     }),
   })
   return instance

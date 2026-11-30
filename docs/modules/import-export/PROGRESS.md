@@ -179,3 +179,22 @@ Phase 7 deviations:
 - Part 1: units are matched by symbol or name and always create the item with its own single-unit collection (`baseUnitId`); reusing an existing unit collection is not importable yet. `isActive` only applies to updates (the create schema has no such field). Batch and expiry flags other than `isBatchTracked` are not importable, and valuation method is left at the default.
 - Part 2: matching only looks at parties holding the same role. Updates change scalar fields only; email, phone and address collections are not replaced because the update replaces the whole collection. Contact columns are import-only. Salutation is not importable. Duplicate tax numbers or names block the row as ambiguous (`IMPORT_MATCH_CONFLICT`).
 - Part 4: opening balances use their own preview and post routes instead of start and advance, because the books take one balanced entry, not rows. The posting date is chosen at confirmation. A rejected entry fails the job and every row; fix the file and import again. Amounts are minor units, as `postOpeningBalances` expects. Export is not offered. The permission is borrowed from the accounting module (no new registry module).
+
+## Phase 8: draft sales and purchase orders, JSON import (#141)
+| Task | Status | Notes |
+|---|---|---|
+| Grouped document engine | [x] | part 1: rows share a document key. The first valid row leads (CREATE), later rows are lines (SKIP, status SKIPPED). The lead row's writer loads every row of the key and makes ONE service call. All or nothing: a rejected line or a header that differs between rows fails the document (`IMPORT_GROUP_INVALID`, `IMPORT_GROUP_HEADER_MISMATCH`) |
+| Draft purchase orders and sales orders | [x] | part 1: through `purchaseOrderService.create` and `salesOrderService.create`, DRAFT only. Server numbers; source number is the external id, so a rerun of the same file is refused (`IMPORT_DUPLICATE_EXISTING`). Row check uses the module create contract |
+| Totals check | [x] | optional `documentTotal` column (minor units) is compared with the service total; a gap above 1 minor unit per line is the warning `IMPORT_TOTAL_MISMATCH` on the lead row, never an overwrite |
+| JSON import format | [x] | part 2: `.json` is flattened in the browser into the same table: an array of objects, or an object holding one array; an array of objects inside a record (for example `lines`) becomes one row per line with the header repeated. Same mapping, validation and run steps. Server stores `format: json` in the parse settings |
+| Web wizard | [ ] | part 1 reuses the generic run step; document aware preview later |
+
+Phase 8 deviations:
+- Part 1: the unit defaults to the item's base unit; the location defaults to the warehouse's single active, unblocked stockable location, otherwise a location column must be mapped (no guessing). Warehouse defaults to the organization default warehouse. Line-level warehouse, tax code value maps and per line delivery dates are not importable yet. Amounts are minor units (use a money step in the mapping). Counts on the job are per document for created and per row for validation.
+- Part 2: JSON is parsed in the browser (UTF-8 only, 5 MB, same row and column limits). Nested objects other than the lines array are kept as JSON text in one cell. A package manifest is not supported.
+
+## Phase 9 (#142), part 1: journal entry drafts
+
+- `journal_entry` import: grouped rows (one row per line, same entry number), creates DRAFT entries through `accountingService.createJournalEntry`. Never posted by import.
+- Debits must equal credits per entry (IMPORT_GROUP_UNBALANCED); 2 to 500 lines; one date per entry.
+- Stock adjustment drafts: waiting on Bot-003 (costing, #128). Historical documents proposal: separate PR.

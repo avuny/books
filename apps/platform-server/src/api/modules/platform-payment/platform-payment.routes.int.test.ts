@@ -311,3 +311,41 @@ describe("manual transfer review (A5-02)", () => {
     }
   })
 })
+
+describe("bank details setting", () => {
+  it("is empty at first, saves valid details, and rejects incomplete ones", async () => {
+    const { cookie } = await signInSuperAdmin()
+    const empty = await get<{ details: unknown }>(
+      "/platform-bank-details",
+      cookie
+    )
+    expect(empty.status, JSON.stringify(empty.body)).toBe(200)
+    const bad = await request(
+      "PUT",
+      "/platform-bank-details",
+      { bankName: "B" },
+      cookie
+    )
+    expect(bad.status).toBe(422)
+    const saved = await request<{ details: { bankName: string } }>(
+      "PUT",
+      "/platform-bank-details",
+      {
+        bankName: "CIB",
+        accountName: "Avuny",
+        accountNumber: "1001",
+        iban: "EG00",
+      },
+      cookie
+    )
+    expect(saved.status, JSON.stringify(saved.body)).toBe(200)
+    const back = await get<{ details: { bankName: string; iban: string } }>(
+      "/platform-bank-details",
+      cookie
+    )
+    expect(back.body.data!.details).toMatchObject({
+      bankName: "CIB",
+      iban: "EG00",
+    })
+  })
+})

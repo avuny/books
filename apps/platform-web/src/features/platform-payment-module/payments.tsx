@@ -14,7 +14,10 @@ import {
 import { Spinner } from "@workspace/ui/components/spinner"
 
 import {
+  getPlatformGetBankDetailsQueryKey,
   getPlatformListPaymentsQueryKey,
+  usePlatformGetBankDetails,
+  usePlatformSetBankDetails,
   usePlatformConfirmPayment,
   usePlatformListPayments,
   usePlatformRejectPayment,
@@ -145,6 +148,96 @@ function PayRow({
   )
 }
 
+const BANK_FIELDS = [
+  "bankName",
+  "accountName",
+  "accountNumber",
+  "iban",
+  "swift",
+  "instructions",
+] as const
+type BankForm = Record<(typeof BANK_FIELDS)[number], string>
+const EMPTY_BANK: BankForm = {
+  bankName: "",
+  accountName: "",
+  accountNumber: "",
+  iban: "",
+  swift: "",
+  instructions: "",
+}
+
+function BankEditor({
+  initial,
+  canEdit,
+  onDone,
+  onError,
+}: {
+  initial: BankForm
+  canEdit: boolean
+  onDone: (msg: string) => void
+  onError: (msg: string) => void
+}) {
+  const { t } = useTranslation("platform-admin")
+  const queryClient = useQueryClient()
+  const save = usePlatformSetBankDetails()
+  const [form, setForm] = useState<BankForm>(initial)
+  const valid =
+    form.bankName.trim() && form.accountName.trim() && form.accountNumber.trim()
+
+  const submit = async () => {
+    const data = Object.fromEntries(
+      BANK_FIELDS.map((k) => [k, form[k].trim()]).filter(([, v]) => v)
+    ) as BankForm
+    try {
+      await save.mutateAsync({ data })
+      void queryClient.invalidateQueries({
+        queryKey: getPlatformGetBankDetailsQueryKey(),
+      })
+      onDone(t("payments.bankSaved"))
+    } catch (e) {
+      onError(parseApiError(e).message || t("auth.signIn.genericError"))
+    }
+  }
+
+  return (
+    <div className="max-w-xl space-y-2 rounded-md border p-4">
+      <h2 className="text-sm font-semibold">{t("payments.bankTitle")}</h2>
+      <p className="text-xs text-muted-foreground">{t("payments.bankHelp")}</p>
+      {BANK_FIELDS.map((k) => (
+        <Input
+          key={k}
+          value={form[k]}
+          disabled={!canEdit}
+          placeholder={t(`payments.${k}`)}
+          onChange={(e) => setForm((f) => ({ ...f, [k]: e.target.value }))}
+        />
+      ))}
+      {canEdit && (
+        <Button size="sm" disabled={!valid || save.isPending} onClick={submit}>
+          {t("payments.bankSave")}
+        </Button>
+      )}
+    </div>
+  )
+}
+
+function BankDetails(props: {
+  onDone: (msg: string) => void
+  onError: (msg: string) => void
+}) {
+  const { hasPermission } = useCurrentAdmin()
+  const query = usePlatformGetBankDetails()
+  if (!hasPermission("read:platform-payment-provider") || query.isPending)
+    return null
+  return (
+    <BankEditor
+      initial={{ ...EMPTY_BANK, ...(query.data?.data.details ?? {}) }}
+      canEdit={hasPermission("update:platform-payment-provider")}
+      {...props}
+    />
+  )
+}
+
 /** Payments: review manual transfers, confirm or reject (A5-02). */
 export function Payments() {
   const { t } = useTranslation("platform-admin")
@@ -179,6 +272,7 @@ export function Payments() {
           {t("payments.description")}
         </p>
       </div>
+      <BankDetails onDone={done} onError={failed} />
       <NativeSelect value={status} onChange={(e) => setStatus(e.target.value)}>
         <NativeSelectOption value="">
           {t("payments.allStatuses")}

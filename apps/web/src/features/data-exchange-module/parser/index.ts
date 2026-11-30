@@ -7,6 +7,7 @@ import { parseXlsx } from "./xlsx.js"
 export * from "./csv.js"
 export * from "./detect.js"
 export * from "./limits.js"
+export { parseJsonBytes } from "./json.js"
 export { parseXlsx, readXlsxSheetNames } from "./xlsx.js"
 
 export interface ParsedFile {

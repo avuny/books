@@ -3,6 +3,14 @@ import {
   createDocumentHandlers,
   type DashboardDocuments,
 } from "./dashboard.documents.js"
+import {
+  createAttentionHandlers,
+  type DashboardAttention,
+} from "./dashboard.attention.js"
+import {
+  createActivityHandlers,
+  type DashboardActivity,
+} from "./dashboard.activity.js"
 import { createStockHandlers, type DashboardStock } from "./dashboard.stock.js"
 import { createAgingHandlers, type DashboardAging } from "./dashboard.aging.js"
 import {
@@ -18,6 +26,8 @@ import type { WidgetHandler } from "./dashboard.service.js"
 export function createDashboardHandlers(deps: {
   accounting: DashboardAccounting
   documents: DashboardDocuments
+  attention: DashboardAttention
+  activity: DashboardActivity
   stock: DashboardStock
   aging: DashboardAging
   chartDocuments: DashboardChartDocuments
@@ -29,6 +39,8 @@ export function createDashboardHandlers(deps: {
       accounting: deps.accounting,
       documents: deps.chartDocuments,
     }),
+    ...createAttentionHandlers(deps.attention),
+    ...createActivityHandlers(deps.activity),
     ...createStockHandlers(deps.stock),
     ...createAgingHandlers(deps.aging),
   }

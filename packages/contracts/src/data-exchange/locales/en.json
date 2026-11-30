@@ -39,7 +39,7 @@
     "stepLabel": "Step {current} of {total}",
     "entity": "What do you want to import?",
     "noEntities": "No data types are available for import yet.",
-    "file": "File (CSV, TSV or XLSX)",
+    "file": "File (CSV, TSV, XLSX or JSON)",
     "limits": "Up to {rows} rows, {columns} columns and 5 MB.",
     "encoding": "Encoding",
     "delimiter": "Delimiter",
@@ -88,7 +88,7 @@
       "BINARY": "This looks like a binary file, not a CSV",
       "UNREADABLE": "The file could not be read",
       "UNSUPPORTED_ENCODING": "This encoding is not supported",
-      "UNSUPPORTED_TYPE": "Choose a .csv, .tsv, .txt or .xlsx file"
+      "UNSUPPORTED_TYPE": "Choose a .csv, .tsv, .txt, .xlsx or .json file"
     },
     "genericError": "Something went wrong. Try again.",
     "mapping": {
@@ -161,7 +161,11 @@
         "IMPORT_REF_MISSING": "Referenced record not found",
         "IMPORT_REF_AMBIGUOUS": "Reference matches more than one record",
         "IMPORT_REF_BY_NAME": "Reference matched by name",
-        "IMPORT_DUPLICATE_EXTERNAL_ID": "External id already used by another record"
+        "IMPORT_DUPLICATE_EXTERNAL_ID": "External id already used by another record",
+        "IMPORT_GROUP_INVALID": "The document was not created because some of its rows have errors",
+        "IMPORT_GROUP_HEADER_MISMATCH": "The document header differs between rows",
+        "IMPORT_TOTAL_MISMATCH": "The total in the file differs from the computed total",
+        "IMPORT_DUPLICATE_EXISTING": "Already exists or was imported before"
       }
     },
     "history": {

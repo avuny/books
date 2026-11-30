@@ -38,6 +38,7 @@ export const sidebarOptionResources = {
   // report: "report",
   // receipt: "receipt",
   organizationInvitation: "organization-invitation",
+  lead: "lead",
 } as const satisfies Record<SidebarOptionName, string>
 
 export interface SidebarPermissionMapper {
