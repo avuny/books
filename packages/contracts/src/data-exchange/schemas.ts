@@ -443,3 +443,19 @@ export const MatchMappingTemplatesBodySchema = z.object({
 
 export const MappingTemplateListResponseSchema = z.object({ items: z.array(MappingTemplateDtoSchema) })
 export type MappingTemplateListResponse = z.infer<typeof MappingTemplateListResponseSchema>
+
+export const PackagePlanResponseSchema = z.object({
+  scope: z.string(),
+  /** In dependency order. `csv` is null for an entity the caller may not import. */
+  entities: z.array(
+    z.object({
+      entity: z.string(),
+      rowCount: z.number().int(),
+      omittedCount: z.number().int(),
+      missingRelations: z.number().int(),
+      allowed: z.boolean(),
+      csv: z.string().nullable(),
+    })
+  ),
+})
+export type PackagePlanResponse = z.infer<typeof PackagePlanResponseSchema>
