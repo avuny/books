@@ -1,6 +1,6 @@
 {
-  "id": "02774876-b04d-4bd9-85c2-bd3a198c3d3d",
-  "prevId": "0ca34406-96a8-45ec-8779-dd41b0897e78",
+  "id": "a0f92b16-10b6-4939-972c-8464002626c0",
+  "prevId": "8667a0c6-7188-4edc-8906-ae50f4dafbe2",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -4871,6 +4871,243 @@
         "ck_crm_lead_disqualified_reason_len": {
           "name": "ck_crm_lead_disqualified_reason_len",
           "value": "char_length(\"crm_leads\".\"disqualified_reason\") BETWEEN 1 AND 500"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.crm_opportunities": {
+      "name": "crm_opportunities",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "org_id": {
+          "name": "org_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "lead_id": {
+          "name": "lead_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "party_id": {
+          "name": "party_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "amount_minor": {
+          "name": "amount_minor",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "currency_code": {
+          "name": "currency_code",
+          "type": "char(3)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "stage": {
+          "name": "stage",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'PROSPECTING'"
+        },
+        "expected_close_date": {
+          "name": "expected_close_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "lost_reason": {
+          "name": "lost_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "won_at": {
+          "name": "won_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "lost_at": {
+          "name": "lost_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "ix_crm_opportunity_org_stage": {
+          "name": "ix_crm_opportunity_org_stage",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "stage",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ix_crm_opportunity_org_lead": {
+          "name": "ix_crm_opportunity_org_lead",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "lead_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ix_crm_opportunity_org_close": {
+          "name": "ix_crm_opportunity_org_close",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "expected_close_date",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "crm_opportunities_org_id_organizations_id_fk": {
+          "name": "crm_opportunities_org_id_organizations_id_fk",
+          "tableFrom": "crm_opportunities",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "org_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "crm_opportunities_owner_id_users_id_fk": {
+          "name": "crm_opportunities_owner_id_users_id_fk",
+          "tableFrom": "crm_opportunities",
+          "tableTo": "users",
+          "columnsFrom": [
+            "owner_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "fk_crm_opportunity_lead": {
+          "name": "fk_crm_opportunity_lead",
+          "tableFrom": "crm_opportunities",
+          "tableTo": "crm_leads",
+          "columnsFrom": [
+            "org_id",
+            "lead_id"
+          ],
+          "columnsTo": [
+            "org_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "ck_crm_opportunity_stage": {
+          "name": "ck_crm_opportunity_stage",
+          "value": "\"crm_opportunities\".\"stage\" IN ('PROSPECTING', 'QUALIFICATION', 'PROPOSAL', 'NEGOTIATION', 'WON', 'LOST')"
+        },
+        "ck_crm_opportunity_amount_non_negative": {
+          "name": "ck_crm_opportunity_amount_non_negative",
+          "value": "\"crm_opportunities\".\"amount_minor\" >= 0"
+        },
+        "ck_crm_opportunity_title_len": {
+          "name": "ck_crm_opportunity_title_len",
+          "value": "char_length(\"crm_opportunities\".\"title\") BETWEEN 1 AND 150"
+        },
+        "ck_crm_opportunity_lost_reason_len": {
+          "name": "ck_crm_opportunity_lost_reason_len",
+          "value": "char_length(\"crm_opportunities\".\"lost_reason\") BETWEEN 1 AND 500"
         }
       },
       "isRLSEnabled": false
