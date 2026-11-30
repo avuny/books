@@ -23,9 +23,11 @@ export interface ProfileField {
   maxLength?: number
   /**
    * "sample" = the exact header text appears in a vendor sample or an official example table.
+   * "vendor-table" = the header text is in a vendor's own field mapping table (for example Zoho's
+   * migration page lists the Zoho import fields and the QuickBooks report columns side by side).
    * "documentation" = the field is named in documentation but the column header text is not confirmed.
    */
-  headerSeen: "sample" | "documentation"
+  headerSeen: "sample" | "vendor-table" | "documentation"
   note?: string
 }
 
