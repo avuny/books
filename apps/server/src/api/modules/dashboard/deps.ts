@@ -8,6 +8,7 @@ import {
 import { createDashboardHandlers } from "./dashboard.handlers.js"
 import { createDashboardAccounting } from "./dashboard.accounting.js"
 import { createDashboardDocuments } from "./dashboard.documents.js"
+import { createDashboardActivity } from "./dashboard.activity.js"
 import { createDashboardStock } from "./dashboard.stock.js"
 import { createDashboardAging } from "./dashboard.aging.js"
 import { getSalesInvoiceService } from "../sales-invoice/deps.js"
@@ -23,6 +24,7 @@ export function getDashboardService(): DashboardService {
     handlers: createDashboardHandlers({
       accounting: createDashboardAccounting(getAccountingService()),
       documents: createDashboardDocuments(db),
+      activity: createDashboardActivity(db),
       stock: createDashboardStock(db),
       aging: createDashboardAging({
         salesInvoice: getSalesInvoiceService(),
