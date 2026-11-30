@@ -1,7 +1,20 @@
 import { beforeAll, describe, expect, it } from "vitest"
 import { randomUUID } from "node:crypto"
-import { eq } from "drizzle-orm"
-import { crmOpportunities } from "@avuny/db"
+import { and, asc, eq } from "drizzle-orm"
+import {
+  crmOpportunities,
+  organizationActivityLogs,
+  organizationUserRoles,
+  organizationUsers,
+  rolePermissions,
+  roles,
+} from "@avuny/db"
+import { OPPORTUNITY_AUDIT_EVENTS } from "@avuny/contracts/opportunity"
+import {
+  parsePermissionKey,
+  RoleErrorCode,
+  type PermissionKey,
+} from "@avuny/contracts"
 import type {
   OpportunityDto,
   OpportunityOffsetListResponse,
@@ -31,9 +44,11 @@ const ZERO_ORG = "00000000-0000-0000-0000-000000000000"
 
 describe("opportunity routes (integration)", { timeout: 120_000 }, () => {
   let t: TestApp
+  let db: typeof import("../../db.js").db
 
   beforeAll(async () => {
     t = await createTestApp()
+    db = (await import("../../db.js")).db
   })
 
   /** Fresh tenant with the `crm` module enabled (fresh orgs have it locked). */
@@ -1272,6 +1287,325 @@ describe("opportunity routes (integration)", { timeout: 120_000 }, () => {
         200
       )
       expect(pipelineB.items.map((d) => d.id)).not.toContain(dealA.id)
+    })
+  })
+
+  /* ------------------------------------------------------------------ Audit trail (DEAL-AC9) */
+  describe("audit trail", () => {
+    async function auditRows(orgId: string, resourceId: string) {
+      return db
+        .select()
+        .from(organizationActivityLogs)
+        .where(
+          and(
+            eq(organizationActivityLogs.orgId, orgId),
+            eq(organizationActivityLogs.resourceId, resourceId)
+          )
+        )
+        .orderBy(asc(organizationActivityLogs.createdAt))
+    }
+
+    it("writes one audit row per mutation with actor, org, entity and previous/new values", async () => {
+      const { owner, org } = await createCrmTenant()
+      const base = opportunityBase(org.id)
+
+      // Deal 1: create -> update -> advance x3 -> lose -> reopen.
+      const deal = await createOpportunity(owner, org)
+      const updatedTitle = `Renamed Deal ${uniqueId()}`
+      await expectOk(
+        await owner.api.patch<OpportunityDto>(`${base}/${deal.id}`, {
+          json: { title: updatedTitle },
+        }),
+        200
+      )
+      await advanceToNegotiation(owner, org, deal.id)
+      await expectOk(
+        await owner.api.post<OpportunityDto>(`${base}/${deal.id}/lose`, {
+          json: { reason: "Budget frozen" },
+        }),
+        200
+      )
+      await expectOk(
+        await owner.api.post<OpportunityDto>(`${base}/${deal.id}/reopen`),
+        200
+      )
+
+      const rows = await auditRows(org.id, deal.id)
+      // One row per mutation, nothing else (lead rows carry the lead id).
+      expect(rows).toHaveLength(7)
+      expect(rows.map((r) => r.action).sort()).toEqual(
+        [
+          OPPORTUNITY_AUDIT_EVENTS.CREATED,
+          OPPORTUNITY_AUDIT_EVENTS.UPDATED,
+          OPPORTUNITY_AUDIT_EVENTS.ADVANCED,
+          OPPORTUNITY_AUDIT_EVENTS.ADVANCED,
+          OPPORTUNITY_AUDIT_EVENTS.ADVANCED,
+          OPPORTUNITY_AUDIT_EVENTS.LOST,
+          OPPORTUNITY_AUDIT_EVENTS.REOPENED,
+        ].sort()
+      )
+      for (const row of rows) {
+        expect(row.orgId).toBe(org.id)
+        expect(row.actorId).toBe(owner.id)
+        expect(row.resource).toBe("opportunity")
+        expect(row.resourceId).toBe(deal.id)
+      }
+      const byAction = (action: string) =>
+        rows.filter((r) => r.action === action)
+      expect(byAction(OPPORTUNITY_AUDIT_EVENTS.CREATED)).toHaveLength(1)
+      expect(byAction(OPPORTUNITY_AUDIT_EVENTS.CREATED)[0]!.metadata).toEqual(
+        {}
+      )
+      expect(byAction(OPPORTUNITY_AUDIT_EVENTS.UPDATED)[0]!.metadata).toEqual({
+        changedFields: ["title"],
+      })
+      expect(
+        byAction(OPPORTUNITY_AUDIT_EVENTS.ADVANCED).map((r) => r.metadata)
+      ).toEqual(
+        expect.arrayContaining([
+          { from: "PROSPECTING", to: "QUALIFICATION" },
+          { from: "QUALIFICATION", to: "PROPOSAL" },
+          { from: "PROPOSAL", to: "NEGOTIATION" },
+        ])
+      )
+      expect(byAction(OPPORTUNITY_AUDIT_EVENTS.LOST)[0]!.metadata).toEqual({
+        from: "NEGOTIATION",
+        to: "LOST",
+      })
+      expect(byAction(OPPORTUNITY_AUDIT_EVENTS.REOPENED)[0]!.metadata).toEqual({
+        from: "LOST",
+        to: "NEGOTIATION",
+      })
+      // Metadata holds ids and field names only — no personal data, no titles.
+      const metadataJson = JSON.stringify(rows.map((r) => r.metadata))
+      expect(metadataJson).not.toContain(updatedTitle)
+      expect(metadataJson).not.toContain("Budget frozen")
+
+      // Deal 2: the win path writes a won row with the transition.
+      const winner = await createOpportunity(owner, org)
+      await advanceToNegotiation(owner, org, winner.id)
+      await expectOk(
+        await owner.api.post(`${leadBase(org.id)}/${winner.leadId}/qualify`),
+        200
+      )
+      await expectOk(
+        await owner.api.post(`${leadBase(org.id)}/${winner.leadId}/convert`),
+        200
+      )
+      await expectOk(
+        await owner.api.post<OpportunityDto>(`${base}/${winner.id}/win`),
+        200
+      )
+      const winRows = await auditRows(org.id, winner.id)
+      expect(winRows.map((r) => r.action).sort()).toEqual(
+        [
+          OPPORTUNITY_AUDIT_EVENTS.CREATED,
+          OPPORTUNITY_AUDIT_EVENTS.ADVANCED,
+          OPPORTUNITY_AUDIT_EVENTS.ADVANCED,
+          OPPORTUNITY_AUDIT_EVENTS.ADVANCED,
+          OPPORTUNITY_AUDIT_EVENTS.WON,
+        ].sort()
+      )
+      expect(
+        winRows.find((r) => r.action === OPPORTUNITY_AUDIT_EVENTS.WON)!.metadata
+      ).toEqual({ from: "NEGOTIATION", to: "WON" })
+    })
+  })
+
+  /* ------------------------------------------------------------------ Concurrency (TEST-PLAN §3.8) */
+  describe("concurrency", () => {
+    it("lets exactly one of two parallel wins succeed and reconciles to a single WON deal", async () => {
+      const { owner, org } = await createCrmTenant()
+      const base = opportunityBase(org.id)
+      const deal = await createOpportunity(owner, org)
+      await advanceToNegotiation(owner, org, deal.id)
+      await expectOk(
+        await owner.api.post(`${leadBase(org.id)}/${deal.leadId}/qualify`),
+        200
+      )
+      await expectOk(
+        await owner.api.post(`${leadBase(org.id)}/${deal.leadId}/convert`),
+        200
+      )
+
+      const [first, second] = await Promise.all([
+        owner.api.post<OpportunityDto>(`${base}/${deal.id}/win`),
+        owner.api.post<OpportunityDto>(`${base}/${deal.id}/win`),
+      ])
+      const [won, refused] =
+        first.status === 200 ? [first, second] : [second, first]
+      expect(won.status).toBe(200)
+      expect(refused.status).toBe(409)
+      expect(refused.body.success).toBe(false)
+      if (!refused.body.success) {
+        expect(refused.body.code).toBe(
+          OpportunityErrorCode.CRM_INVALID_TRANSITION
+        )
+      }
+
+      // Reconciliation: exactly one WON row, one won_at, one won audit row.
+      const reconciled = expectOk(
+        await owner.api.get<OpportunityDto>(`${base}/${deal.id}`),
+        200
+      )
+      expect(reconciled.stage).toBe("WON")
+      expect(reconciled.wonAt).not.toBeNull()
+      const wonRows = await db
+        .select()
+        .from(crmOpportunities)
+        .where(
+          and(
+            eq(crmOpportunities.id, deal.id),
+            eq(crmOpportunities.stage, "WON")
+          )
+        )
+      expect(wonRows).toHaveLength(1)
+      const auditWon = await db
+        .select()
+        .from(organizationActivityLogs)
+        .where(
+          and(
+            eq(organizationActivityLogs.orgId, org.id),
+            eq(organizationActivityLogs.resourceId, deal.id),
+            eq(organizationActivityLogs.action, OPPORTUNITY_AUDIT_EVENTS.WON)
+          )
+        )
+      expect(auditWon).toHaveLength(1)
+    })
+  })
+
+  /* ------------------------------------------------------------------ Permission matrix (TEST-PLAN §3.2) */
+  describe("permission matrix", () => {
+    /** A signed-in managed member whose only permissions are the given keys. */
+    async function memberWithPermissions(
+      orgId: string,
+      keys: PermissionKey[]
+    ): Promise<TestUser> {
+      const user = await createUser(t.app)
+      const [m] = await db
+        .insert(organizationUsers)
+        .values({
+          orgId,
+          userId: user.id,
+          type: "managed",
+          username: `m${uniqueId()}`,
+        })
+        .returning()
+      const [role] = await db
+        .insert(roles)
+        .values({ orgId, name: `Test ${uniqueId()}` })
+        .returning()
+      if (keys.length) {
+        await db.insert(rolePermissions).values(
+          keys.map((key) => ({
+            roleId: role!.id,
+            effect: "allow" as const,
+            ...parsePermissionKey(key),
+          })) as never
+        )
+      }
+      await db
+        .insert(organizationUserRoles)
+        .values({ orgId, orgUserId: m!.id, roleId: role!.id })
+      return user
+    }
+
+    it("lets a viewer read deals but refuses every write with ROLE_PERMISSION_DENIED", async () => {
+      const { owner, org } = await createCrmTenant()
+      const base = opportunityBase(org.id)
+      const deal = await createOpportunity(owner, org)
+      const lead = await createLead(owner, org)
+      const viewer = await memberWithPermissions(org.id, [
+        "list:opportunity",
+        "read:opportunity",
+      ])
+
+      // Reads: 200, and the list actually contains the deal.
+      const list = expectOk(
+        await viewer.api.get<OpportunityOffsetListResponse>(base, {
+          query: { page: 1, pageSize: 20 },
+        }),
+        200
+      )
+      expect(list.items.map((d) => d.id)).toContain(deal.id)
+      expectOk(
+        await viewer.api.get<OptionListResponse>(`${base}/options`, {
+          query: { limit: 10 },
+        }),
+        200
+      )
+      expectOk(await viewer.api.get<OpportunityDto>(`${base}/${deal.id}`), 200)
+      expectOk(
+        await viewer.api.get<PipelineResponse>(
+          `/opportunity/organizations/${org.id}/crm/pipeline`
+        ),
+        200
+      )
+      expectOk(
+        await viewer.api.get<PipelineReportResponse>(
+          `/opportunity/organizations/${org.id}/crm/pipeline/report`
+        ),
+        200
+      )
+
+      // Writes: 403 ROLE_PERMISSION_DENIED on every route.
+      const writes = [
+        () =>
+          viewer.api.post(base, {
+            json: {
+              leadId: lead.id,
+              title: "Nope",
+              ownerId: viewer.id,
+              currencyCode: "USD",
+            },
+          }),
+        () =>
+          viewer.api.patch(`${base}/${deal.id}`, { json: { title: "Nope" } }),
+        () =>
+          viewer.api.post(`${base}/${deal.id}/advance`, {
+            json: { stage: "QUALIFICATION" },
+          }),
+        () => viewer.api.post(`${base}/${deal.id}/win`),
+        () =>
+          viewer.api.post(`${base}/${deal.id}/lose`, {
+            json: { reason: "Nope" },
+          }),
+        () => viewer.api.post(`${base}/${deal.id}/reopen`),
+      ]
+      for (const write of writes) {
+        expectFailure(await write(), 403, RoleErrorCode.ROLE_PERMISSION_DENIED)
+      }
+    })
+
+    it("refuses a member with no permissions on every deal route", async () => {
+      const { owner, org } = await createCrmTenant()
+      const base = opportunityBase(org.id)
+      const deal = await createOpportunity(owner, org)
+      const nobody = await memberWithPermissions(org.id, [])
+
+      const calls = [
+        () => nobody.api.get(base),
+        () => nobody.api.get(`${base}/options`),
+        () => nobody.api.get(`${base}/${deal.id}`),
+        () =>
+          nobody.api.get(`/opportunity/organizations/${org.id}/crm/pipeline`),
+        () =>
+          nobody.api.get(
+            `/opportunity/organizations/${org.id}/crm/pipeline/report`
+          ),
+        () =>
+          nobody.api.post(base, {
+            json: {
+              leadId: randomUUID(),
+              title: "Nope",
+              ownerId: nobody.id,
+              currencyCode: "USD",
+            },
+          }),
+      ]
+      for (const call of calls) {
+        expectFailure(await call(), 403, RoleErrorCode.ROLE_PERMISSION_DENIED)
+      }
     })
   })
 })

@@ -88,3 +88,18 @@ routes exist. Small reviewable PR to `dev`, no self-merge.
 - [x] DEAL-P4-01 web report: `useOpportunityPipelineReportQuery` in `opportunity-api.ts` (report query key invalidated on mutations); `pipeline/pipeline-report.tsx` container + `pipeline/pipeline-report-view.tsx` pure view (win rate %, closed counts, per-currency average sizes, aging by age + by stage); rendered above the board in `PipelineBoard`; `report.*` copy from the contracts `opportunity` namespace (en + ar).
 - [x] E2E `apps/web/e2e/specs/crm-deal.e2e.ts` (see server todo for the journey list); support helpers in `e2e/support/api.ts` + `copyLocale` in `e2e/support/copy.ts`.
 - [x] Verification: web typecheck clean (covers e2e/); opportunity vitest 47/47 with `VITE_API_URL=http://localhost:3000` (without it the `opportunity-api.test.ts` suite fails to import — pre-existing local-only quirk, CI does not run web vitest). e2e NOT run locally (no Docker/test DB in this VM) — CI is the verification path.
+
+## DEAL-P5 (branch `bot-005/crm-deal-p5`, stacked on P4) — in progress 2026-11-30
+
+- [x] Pipeline board unit test: the board view has no DOM test setup in
+  this app (no @testing-library/jsdom; all web vitest is pure functions),
+  so the pure column/drop logic was extracted from the container into
+  `lib/pipeline-columns.ts` (`buildPipelineColumns`,
+  `resolveDropTarget`) with `pipeline-columns.test.ts` — column order,
+  counts + per-currency totals from server summaries, cards grouped per
+  stage, empty stages, drop guards (permission / unknown deal / same
+  stage). The container (`pipeline-board.tsx`) now calls the helpers with
+  identical behavior. View rendering itself is covered by the e2e board
+  journeys (fixme until CRM is entitled).
+- [x] Verification: opportunity-module vitest 8 files / 54 tests green
+  (2026-11-30, `VITE_API_URL=http://localhost:3000`); web typecheck clean.
