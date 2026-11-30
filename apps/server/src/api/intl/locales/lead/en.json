@@ -1,0 +1,12 @@
+{
+  "errors": {
+    "CRM_CONVERSION_REQUIRES_QUALIFIED": "Only a qualified lead can be converted to a customer.",
+    "CRM_DISQUALIFY_REASON_REQUIRED": "A reason is required to disqualify a lead.",
+    "CRM_INVALID_TRANSITION": "This status change is not allowed for the lead.",
+    "CRM_LEAD_ALREADY_CONVERTED": "This lead has already been converted to a customer.",
+    "CRM_LEAD_NOT_FOUND": "Lead not found.",
+    "CRM_MODULE_DISABLED": "CRM is disabled for this organization.",
+    "CRM_PARTY_NOT_FOUND": "The linked customer could not be found.",
+    "CRM_PARTY_ROLE_NOT_ACTIVE": "The linked customer is no longer active."
+  }
+}

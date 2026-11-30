@@ -196,6 +196,15 @@ export const PRODUCT_MODULES = {
         reason:
           "Lead create/qualify/convert never creates a Sales document; the flow works with Sales disabled (LEAD-AC7).",
       },
+      {
+        // LP2 (issue #236): Lead conversion creates the Party customer
+        // through the Party service. Party tables serve sales and
+        // purchasing, so both edges must be declared for
+        // module-deps.test.ts; Lead uses only the CUSTOMER role.
+        module: "purchasing",
+        reason:
+          "Lead conversion creates the Party customer through the Party service; Party is shared by sales and purchasing.",
+      },
     ],
     switchable: true,
     defaultOn: false,

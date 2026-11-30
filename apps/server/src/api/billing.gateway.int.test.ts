@@ -109,6 +109,18 @@ describe("billing by gateway (integration)", () => {
   it("lists the gateway, opens a checkout, and activates only after the signed webhook", async () => {
     const { owner, org } = await createUserWithOrganization(t.app)
     const base = `/billing/organizations/${org.id}`
+    const listed = expectOk(
+      await owner.api.get<{
+        plans: {
+          id: string
+          prices: { currency: string; amountMinor: number }[]
+        }[]
+      }>("/billing/plans"),
+      200
+    )
+    expect(listed.plans.find((p) => p.id === planId)?.prices).toEqual([
+      { currency: "EGP", interval: "monthly", amountMinor: 90000 },
+    ])
     const view = expectOk(await owner.api.get<BillingOverview>(base), 200)
     expect(view.providers).toContainEqual({
       code: "fake",

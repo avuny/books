@@ -9,6 +9,8 @@ import {
   PlatformPaymentListSchema,
   PlatformPaymentParamsSchema,
   PlatformPaymentSchema,
+  PlatformProviderEventListQuerySchema,
+  PlatformProviderEventListSchema,
   PlatformRejectPaymentSchema,
   PlatformAuthErrorCode as AuthCode,
   PlatformManagementErrorCode as MgmtCode,
@@ -35,6 +37,7 @@ import {
   getBankDetails,
   setBankDetails,
   listPlatformPayments,
+  listProviderEvents,
   rejectPlatformPayment,
 } from "../platform-payment.service.js"
 
@@ -151,6 +154,28 @@ export const createPlatformPaymentRoutes = ({
         c.req.valid("json"),
         getRequestContext(c)
       ),
+      ...opts,
+    })
+  )
+
+  const events = createRoute({
+    method: "get",
+    path: "/platform-provider-events",
+    operationId: "platformListProviderEvents",
+    tags: ["platform-payment"],
+    summary: "Gateway event ledger, newest first, secrets redacted",
+    middleware: need("read:platform-payment-provider"),
+    request: { query: PlatformProviderEventListQuerySchema },
+    responses: {
+      ...base,
+      200: jsonOk("Events", PlatformProviderEventListSchema),
+    },
+  })
+  router.use(honoPath(events.path), requireAuth)
+  router.openapi(events, async (c) =>
+    handleResult({
+      c,
+      result: await listProviderEvents(db, c.req.valid("query")),
       ...opts,
     })
   )

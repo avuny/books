@@ -211,3 +211,9 @@ export const LeadOptionDtoSchema = z.object({
   name: z.string(),
 })
 export type LeadOptionDto = z.infer<typeof LeadOptionDtoSchema>
+
+/* ---------- delete lead ---------- */
+
+/** Soft-delete response: the id of the soft-deleted lead. */
+export const DeleteLeadResponseSchema = z.object({ id: z.string().uuid() })
+export type DeleteLeadResponse = z.infer<typeof DeleteLeadResponseSchema>
