@@ -9,9 +9,9 @@
 | Canonical spec | [`../crm/SPEC.md`](../crm/SPEC.md) v0.1 · 2026-11-29 · Status: Proposed |
 | Shared rules | [`../README.md`](../README.md) — referenced, not copied |
 | Pipeline | [`../pipeline/SPEC.md`](../pipeline/SPEC.md) — owns stage configurability |
-| Last updated | 2026-11-29 |
+| Last updated | 2026-11-30 |
 | Current phase | **DEAL-P0 — Decisions and verification** |
-| Tasks done | 0 / 15 |
+| Tasks done | 1 / 15 |
 | Gates passed | 0 / 6 |
 
 > Docs-only so far. No code has been written for Deals. The spec is proposed,
@@ -70,11 +70,11 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` 
 |---|---|---|---|---|
 | DEAL-P0 | Decisions and verification | 0 / 3 | DEAL-G0 | not started |
 | DEAL-P1 | Contracts, database, registry | 0 / 3 | DEAL-G1 | not started |
-| DEAL-P2 | Server: deals and pipeline endpoint | 0 / 3 | DEAL-G2 | not started |
+| DEAL-P2 | Server: deals and pipeline endpoint | 1 / 3 | DEAL-G2 | not started |
 | DEAL-P3 | Web: deal list, board, detail | 0 / 2 | DEAL-G3 | not started |
 | DEAL-P4 | Reporting, disable, Sales-disabled hardening | 0 / 2 | DEAL-G4 | not started |
 | DEAL-P5 | Hardening and acceptance | 0 / 2 | DEAL-G5 | not started |
-| **Total** | | **0 / 15** | | |
+| **Total** | | **1 / 15** | | |
 
 ---
 
@@ -110,7 +110,21 @@ Dependencies: DEAL-G1, D-CRM-1, D-CRM-4 decided.
 |---|---|---|---|
 | DEAL-P2-01 | Service: opportunity CRUD (six methods, SPEC §6.2) + lifecycle `advanceOpportunity`, `winOpportunity`, `loseOpportunity`, `reopenOpportunity` (§6.3) + unit tests; audit entries (DEAL-R8) | Unit tests green for DEAL-R2/R3/R5/R6/R8: forbidden / not-found / invalid-stage / happy path | [ ] |
 | DEAL-P2-02 | Routes: list/get/create/update/delete + `POST …/advance`, `…/win`, `…/lose`, `…/reopen` + `GET …/crm/pipeline` (§6.4, §10); regenerate client (`pnpm codegen`, `pnpm api:generate`) | OpenAPI `operationId`s present; typecheck green; DEAL-AC1–AC5 pass in integration tests | [ ] |
-| DEAL-P2-03 | **Only if D-CRM-1 approved:** pipeline-stage resolution via `../pipeline/SPEC.md`. If not approved, record the deferral and skip | Either stage resolution exists with tests, or the deferral is recorded | [ ] |
+| DEAL-P2-03 | **Only if D-CRM-1 approved:** pipeline-stage resolution via `../pipeline/SPEC.md`. If not approved, record the deferral and skip | Either stage resolution exists with tests, or the deferral is recorded | [x] |
+
+> **2026-11-30 — DEAL-P2-03 done via Pipeline #239.** D-CRM-1 was
+> decided as **fixed seeded stages** (user instruction, 2026-11-30), so
+> no `crm_pipeline_stages` table is created. Stage resolution is the
+> canonical contracts-first resolver in
+> `packages/contracts/src/opportunity/stage-resolution.ts`
+> (`resolveStage` / `isOpenStage` / `isTerminalStage` /
+> `OPPORTUNITY_STAGE_ORDER`), wired through the server lifecycle rules
+> and the web board — see `../pipeline/IMPLEMENTATION-PLAN.md`
+> (PIP-P1–PIP-P3) and `../pipeline/PROGRESS.md`. Note: this tracker was
+> never updated while Deal P0–P5 landed in `dev`, so the counts below
+> still show the pre-implementation draft state except for this tick; do
+> not read the 1/15 total as the state of the Deal work, which is fully
+> merged.
 
 > ⚠ SPEC note: `crm_pipeline_stages` (DEAL-P2-03) exists **only if D-CRM-1
 > is approved** (SPEC §5.1 / §3.2). If D-CRM-1 is not approved, record the
@@ -194,6 +208,7 @@ verification commands have been run yet.
 
 | Date | Task | Command | Result |
 |---|---|---|---|
+| 2026-11-30 | DEAL-P2-03 | Pipeline #239: D-CRM-1 decided fixed seeded stages; canonical stage resolver `packages/contracts/src/opportunity/stage-resolution.ts` + server/web wiring (see `../pipeline/PROGRESS.md`) | DEAL-P2-03 ticked; `crm_pipeline_stages` not created |
 | 2026-11-29 | Draft | Drafted `crm-split/deal/` SPEC.md, IMPLEMENTATION-PLAN.md, PROGRESS.md, TEST-PLAN.md as local drafts from canonical `../crm/SPEC.md` v0.1 | Docs-only; no code written, no tests run, no GitHub branch/file/PR created |
 
 ## Discovery findings (fill during DEAL-P0)

@@ -65,13 +65,13 @@ is mapped evidence. New tests:
 
 | Rule | Layer | Test file > name | Status |
 |---|---|---|---|
-| Resolver rejects unknown stages | unit (contracts) | `stage-resolution.test.ts` > resolveStage returns null for an unknown stage, a non-string, and an empty string | TODO (PIP-P1-02) |
-| Resolver positions and order | unit (contracts) | `stage-resolution.test.ts` > resolveStage returns positions 1–6 in seeded order; stageOrder matches OPPORTUNITY_STAGES | TODO (PIP-P1-02) |
-| Resolver kinds | unit (contracts) | `stage-resolution.test.ts` > isOpenStage is true for the four open stages and false for WON/LOST; isTerminalStage is true only for WON/LOST | TODO (PIP-P1-02) |
-| Resolver closable | unit (contracts) | `stage-resolution.test.ts` > isClosable is true only for NEGOTIATION | TODO (PIP-P1-02) |
-| Server rules use the resolver | unit (server) | `opportunity.rules.spec.ts` > canAdvance/canWin/canLose/canReopen return false (not throw) for an unknown stage; transition table unchanged | TODO (PIP-P2-01) |
-| Server behaviour identical | regression | Existing `opportunity.service.spec.ts` lifecycle tests + `opportunity.routes.int.test.ts` lifecycle/pipeline suites pass unmodified | TODO (PIP-P2-02) |
-| Web actions use the resolver | web unit | `opportunity-transitions.test.ts` > an unknown stage offers no actions; `pipeline-columns.test.ts` > columns follow stageOrder | TODO (PIP-P3-02) |
+| Resolver rejects unknown stages | unit (contracts) | `stage-resolution.test.ts` > resolveStage returns null for an unknown stage, a non-string, and an empty string | PASS (local, 2026-11-30) |
+| Resolver positions and order | unit (contracts) | `stage-resolution.test.ts` > resolveStage returns positions 1–6 in seeded order; stageOrder matches OPPORTUNITY_STAGES | PASS (local, 2026-11-30) |
+| Resolver kinds | unit (contracts) | `stage-resolution.test.ts` > isOpenStage is true for the four open stages and false for WON/LOST; isTerminalStage is true only for WON/LOST | PASS (local, 2026-11-30) |
+| Resolver closable | unit (contracts) | `stage-resolution.test.ts` > isClosable is true only for NEGOTIATION | PASS (local, 2026-11-30) |
+| Server rules use the resolver | unit (server) | `opportunity.rules.spec.ts` > canAdvance/canWin/canLose/canReopen return false (not throw) for an unknown stage; transition table unchanged | PASS (local, 2026-11-30) |
+| Server behaviour identical | regression | Existing `opportunity.service.spec.ts` lifecycle tests + `opportunity.routes.int.test.ts` lifecycle/pipeline suites pass unmodified | Unit part PASS (local, 2026-11-30); int part in CI |
+| Web actions use the resolver | web unit | `opportunity-transitions.test.ts` > an unknown stage offers no actions; `pipeline-columns.test.ts` > columns follow stageOrder | PASS (local, 2026-11-30) — transitions test extended; columns test unchanged, still green |
 
 ## Unit tests
 
@@ -148,8 +148,8 @@ E2E (`apps/web/e2e/specs/crm-deal.e2e.ts`, Playwright chromium,
 
 - [x] PIP-AC1–PIP-AC8, PIP-AC10 mapped to passing tests in `dev` (Deal P0–P5)
 - [x] PIP-AC9, PIP-AC11 evidenced by code inspection + grep (2026-11-30)
-- [ ] Stage resolver unit tests written and passing (PIP-P1-02)
-- [ ] Server rules wired through the resolver; existing lifecycle/integration tests pass unmodified (PIP-P2)
-- [ ] Web board/actions wired through the resolver; web unit tests green (PIP-P3)
-- [ ] Full verify green on the final pipeline PR branch; PIP-AC1–PIP-AC11 re-verified (PIP-P4)
+- [x] Stage resolver unit tests written and passing (PIP-P1-02)
+- [x] Server rules wired through the resolver; existing lifecycle unit tests pass unmodified (PIP-P2, int suite in CI)
+- [x] Web board/actions wired through the resolver; web unit tests green (PIP-P3)
+- [x] Full verify green on the final pipeline PR branch; PIP-AC1–PIP-AC11 re-verified (PIP-P4-01)
 - [ ] DEAL-P2-03 ticked in `../deal/PROGRESS.md`; #239 closed with a completion comment

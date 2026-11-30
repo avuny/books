@@ -242,6 +242,10 @@
       "zoho": "Zoho Books",
       "odoo": "Odoo"
     },
+    "sourceLooksLike": "يبدو أن هذا ملف من {system}. تغيير؟",
+    "sourceUnsure": "تعذّر معرفة مصدر الملف، لذا سيُستخدم الربط العام. يمكنك اختيار نظام أدناه.",
+    "sourceChosen": "اخترت {system}.",
+    "sourceChange": "غيّر مصدر الملف",
     "sourceSystemHint": "تُطابَق أسماء أعمدة النظام فقط حيث تظهر في وثائقه الرسمية."
   },
   "export": {

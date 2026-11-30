@@ -60,4 +60,14 @@ describe("allowedOpportunityActions", () => {
       winNeedsParty: false,
     })
   })
+
+  it("offers nothing for an unknown stage (PIP-P3, resolver)", () => {
+    expect(allowedOpportunityActions("DISCOVERY" as never, true)).toEqual({
+      canAdvance: false,
+      canWin: false,
+      canLose: false,
+      canReopen: false,
+      winNeedsParty: false,
+    })
+  })
 })
