@@ -26,6 +26,13 @@ jobs:
               curl -s -o /dev/null -w "dns=%{time_namelookup} connect=%{time_connect} first_byte=%{time_starttransfer} total=%{time_total}\n" -X POST "http://$host:4444/sql" -H "Neon-Connection-String: $CS" -H 'Content-Type: application/json' --data "$Q"
             done
           done
+          echo "== pool opt-in header, keep-alive reuse (one curl, 6 urls)"
+          args=""; for i in 1 2 3 4 5 6; do args="$args http://127.0.0.1:4444/sql"; done
+          curl -s -o /dev/null -w "first_byte=%{time_starttransfer} total=%{time_total}\n" -X POST $args -H "Neon-Connection-String: $CS" -H 'Neon-Pool-Opt-In: true' -H 'Content-Type: application/json' --data "$Q"
+          echo "== second query on same pool header, separate curls"
+          for i in 1 2 3; do curl -s -o /dev/null -w "first_byte=%{time_starttransfer}\n" -X POST http://127.0.0.1:4444/sql -H "Neon-Connection-String: $CS" -H 'Neon-Pool-Opt-In: true' -H 'Content-Type: application/json' --data "$Q"; done
+          echo "== wsproxy http probe"; curl -s -o /dev/null -w "ws http=%{http_code} t=%{time_total}\n" http://127.0.0.1:5433/v1 || true
+          echo "== neon-proxy container processes"; docker compose -f apps/server/docker-compose.test.yml top neon-proxy | cut -c1-200
           echo "== psql direct in container"
           for i in 1 2 3; do /usr/bin/time -f "%e s" docker compose -f apps/server/docker-compose.test.yml exec -T postgres psql -U postgres -d avuny_test -c 'select 1' >/dev/null; done
           echo "== pg_isready"; cat /proc/cpuinfo | grep -c processor; uptime
