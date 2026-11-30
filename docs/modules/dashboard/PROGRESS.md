@@ -3,21 +3,21 @@
 | | |
 |---|---|
 | Spec | [`SPEC.md`](./SPEC.md) v0.1 draft, 2026-11-29 |
-| Last updated | 2026-11-29 |
-| Current phase | 1 (server skeleton, PR open) |
-| Tasks done | 0 / 6 phases |
+| Last updated | 2026-11-30 08:43 Cairo (06:43 UTC) |
+| Current phase | 2 and 3 coverage; phase 4 web next |
+| Tasks done | Backend handlers present; coverage partial; web and hardening pending |
 
 Resume protocol: 1) read AGENTS.md files, README, SPEC sections 4 to 6 and 12, then your phase in IMPLEMENTATION-PLAN.md. 2) read this file. 3) continue at Next action. Tick a task only when its "done when" is true and evidence is in the Verification log. Never silently edit SPEC; log deviations.
 Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
 
 ## Next action
-> Review and merge the phase 1 PR (#216), then start phase 2 (#217) and phase 3 (#218) server work. Phase 4 web (#219) after the widgets exist.
+> Add purchases numbers and ledger/report reconciliation tests, then real-row coverage for W8 to W14. Start phase 4 web in small slices while the backend coverage finishes. No backend or UI completion claim yet.
 
 ## Status board
 | Phase | Title | Gate | Status |
 |---|---|---|---|
-| 0 | Decisions and source discovery | decisions logged | [ ] |
-| 1 | Contracts and server skeleton | AC1, 6, 7 | [~] #216 |
+| 0 | Decisions and source discovery | decisions logged | [x] D1 to D6 defaults apply |
+| 1 | Contracts and server skeleton | AC1, 6, 7 | [x] merged; real-app role/module tests added |
 | 2 | Money widgets | AC3, 4, 8, 10, 11 | [~] W1 to W6, W10, W13 merged (#228, #234); AC4 reconciliation test against the reports still to do |
 | 3 | Receivables, attention, stock, activity, chart | AC2, 5 | [~] W8, W9 (#252) and W12 (#254) merged; W14 (#260), W11 (#261) and W7 (#266) merged: all backend widget handlers exist; see Open gaps |
 | 4 | Web | AC9 | [ ] |
@@ -25,12 +25,12 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
 
 ## Open gaps (read before calling the dashboard backend or UI done)
 These are known, not hidden by a green CI. Remove a line only when its work is merged.
-1. **Real database integration coverage is only partial.** Unit tests (fake ports) cover permission and handler logic. New dashboard integration tests exist in `dashboard.routes.int.test.ts` (#269: auth, tenant isolation, layout and widget contract, scope field, range validation, unknown id) and `dashboard.modules.int.test.ts` (#278: module on and off, AC7). Still missing against the real app and test database: the role matrix with managed members (AC1, AC2, AC6), explicit deny (AC3), numbers against the source reports (AC4), two organizations with data (AC8), draft and reversed documents (AC11), second currency (AC14), and the dashboard SQL for W8 to W14 with real rows. Other modules' integration suites passing says nothing about the dashboard. Note: a new organization has only core and inventory enabled, so tests must switch modules on through an entitlement override plus the owner switch and recompute.
+1. **Real database integration coverage is partial.** Merged dashboard suites: routes and tenant/layout contracts (#269), module on/off (#278), managed role matrix and explicit deny (#289), sales numbers with draft/reversed/second-currency rows (#291), and two organizations with different sales totals (#292). Remaining: ledger widgets against source reports (AC4), purchases numbers and draft/reversed bills (AC11), aging currency cases (AC14), and W8 to W14 with real rows. Passing suites from other modules do not close these dashboard gaps. New organizations need module overrides, owner switches and entitlement recompute for sales and purchasing.
 2. **W11 attention list: all rows built** (drafts, purchase orders with quantity still to receive, accounting periods open past end, overdue receivables and payables, items below reorder, receipts not yet billed). Only the unit tests cover them; the SQL has no real-database test yet (see 1).
 3. **W11 purchase orders to receive** now uses remaining base quantity (ordered minus cancelled minus received, above zero, open statuses). No real-database test yet (see 1).
 4. **Web UI (phase 4)** not started: widget states, layout, en and ar (RTL), 360, 768 and 1280 px, light and dark, screenshots, axe scan, role e2e.
 5. **Performance (phase 5)** not started: AR and AP aging load all posted invoices and bills into memory; the chart reads one P&L per month (max 12). Measure p95 before release.
-6. Owner decisions D2 to D6 are unconfirmed implementation defaults.
+6. D1 to D6 are documented implementation defaults and apply to this work, not pending questions. Change them if Khaled asks.
 
 ## Tasks
 | ID | Task | Done when | Status |
@@ -64,3 +64,8 @@ These are known, not hidden by a green CI. Remove a line only when its work is m
 - Phase 3b, stock snapshot (W12): counts of active, inventory tracked items whose on hand (summed over real warehouses, system warehouses left out) is below the item's organization wide reorder point, and items at zero or below, plus the 5 furthest below with name, SKU and quantities. Quantities only, no value. Needs both read:item and read:stock-movement. Per warehouse reorder points are not used in v1. The SQL runs for real in CI only; unit tests cover the handler and the permission rule.
 - Phase 3a, receivables and payables (W8, W9): call the existing AR and AP aging services as the caller (they check read permission themselves, a refusal hides the widget). As of today, no range, as the reports are. Only the organization currency is summed; other currencies are listed in `otherCurrencies` and counted, never added. `overdue` is the total minus the CURRENT bucket.
 - Phase 3e, main chart (W7): monthly series, the newest 12 months of the range (response says `truncated` for longer custom ranges), months clipped to the range. With `read:accounting` the series are income and expenses from the ledger (one P&L read per month, so at most 12 calls); otherwise sales and purchases from posted documents ex tax (one grouped query per series, organization currency only, other currency documents counted). A caller never gets both bases in one response. Series need their module enabled. The SQL runs for real in CI only.
+
+### 2026-11-30 coverage checkpoint
+- New dashboard suites, separate from existing module tests: #289 role matrix and deny filtering; #291 sales source rows (posted/draft/reversed, ex tax, currency count, prior period); #292 two-org sales totals and cross-org refusal.
+- Combined dev run 46365111042 at 7251ac7 passed: API 153 tests, Platform 192 tests, e2e green. Evidence: https://github.com/avuny/books/actions/runs/46365111042 . Dashboard role matrix completed in 14.8 s. This is correctness evidence for the covered cases, not the phase 5 p95 proof.
+- Phase 4 has no UI implementation or screenshots yet. Phase 5 performance and Worker parallel-load checks remain open.
