@@ -33,5 +33,32 @@
       "UNBILLED": "Not billed yet",
       "BILLED": "Already billed"
     }
+  },
+  "ui": {
+    "title": "Returns of {number}",
+    "description": "Send received goods back to the supplier. Cost comes from the stock, you never type it.",
+    "none": "No returns for this receipt yet.",
+    "new": "New return",
+    "number": "Return",
+    "date": "Date",
+    "cost": "Cost",
+    "status": "Status",
+    "reason": "Reason",
+    "item": "Item",
+    "quantity": "Quantity",
+    "against": "Billed?",
+    "notBilledLeft": "Not billed, can return",
+    "billedLeft": "Billed, can return",
+    "post": "Post",
+    "delete": "Delete",
+    "reverse": "Reverse",
+    "reverseDescription": "Reverses return {number}. The stock comes back at its original cost.",
+    "cancel": "Cancel",
+    "close": "Close",
+    "saveDraft": "Save draft",
+    "invalidQty": "Enter a quantity greater than zero.",
+    "nothingToReturn": "Enter a quantity on at least one line.",
+    "reasonRequired": "Enter a reason.",
+    "costNote": "Quantities in the lines are in the receipt unit. Returning billed goods leaves a pending supplier credit until the credit note is posted."
   }
 }
