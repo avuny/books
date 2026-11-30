@@ -16,6 +16,7 @@ export type ParseErrorCode =
   | "EMPTY"
   | "BINARY"
   | "UNREADABLE"
+  | "UNSAFE_FILE"
   | "UNSUPPORTED_ENCODING"
 
 export class ParseError extends Error {
