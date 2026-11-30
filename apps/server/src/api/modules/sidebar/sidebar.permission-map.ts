@@ -15,7 +15,6 @@ export const SIDEBAR_VISIBILITY_ACTIONS = ["read", "create", "update", "delete"]
 export const sidebarOptionResources = {
 
   role: "role",
-  lead: "lead",
   item: "item",
   itemCategory: "item-category",
   stockMovement: "stock-movement",
