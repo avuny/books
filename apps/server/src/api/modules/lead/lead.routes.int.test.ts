@@ -224,6 +224,9 @@ describe("lead routes (integration)", { timeout: 120_000 }, () => {
       expect(converted.convertedPartyId).not.toBeNull()
 
       // No Sales document exists for the org after the full Lead flow.
+      // Note: the sales-invoices list returns `{ items }` with no `total`
+      // (SalesInvoiceListResponseSchema), unlike sales-orders — assert on
+      // the array length.
       const orders = expectOk(
         await owner.api.get<{ total: number }>(
           `/salesOrder/organizations/${org.id}/sales-orders`,
@@ -233,13 +236,12 @@ describe("lead routes (integration)", { timeout: 120_000 }, () => {
       )
       expect(orders.total).toBe(0)
       const invoices = expectOk(
-        await owner.api.get<{ total: number }>(
-          `/salesInvoice/organizations/${org.id}/sales-invoices`,
-          { query: { page: 1, pageSize: 20 } }
+        await owner.api.get<{ items: unknown[] }>(
+          `/salesInvoice/organizations/${org.id}/sales-invoices`
         ),
         200
       )
-      expect(invoices.total).toBe(0)
+      expect(invoices.items).toHaveLength(0)
     })
   })
 
