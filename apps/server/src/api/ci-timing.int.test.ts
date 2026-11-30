@@ -31,7 +31,14 @@ describe("ci timing (diagnostic)", { timeout: 300_000 }, () => {
     await ms("dns db.localtest.me", 10, () => dns.lookup("db.localtest.me"))
     await ms("select 1 (http)", 30, () => db.execute(sql`select 1`))
     await ms("transaction select 1 (ws)", 15, () => db.transaction(async (tx) => { await tx.execute(sql`select 1`) }))
-    const { Pool } = await import("@neondatabase/serverless")
+    const { createRequire } = await import("node:module")
+    const req = createRequire(new URL("../../../../packages/db/package.json", import.meta.url))
+    const neon = req("@neondatabase/serverless")
+    const { Pool, neonConfig } = neon
+    neonConfig.wsProxy = (host: string) => `${host}:5433/v1`
+    neonConfig.useSecureWebSocket = false
+    neonConfig.pipelineTLS = false
+    neonConfig.pipelineConnect = false
     const { config } = await import("./config.js")
     const pool = new Pool({ connectionString: config.DATABASE_URL })
     let s0 = performance.now()
