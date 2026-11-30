@@ -32,6 +32,8 @@ export type NewAllocation = Omit<NewVendorPaymentAllocation, "orgId" | "id" | "v
 export interface PayableBill {
   bill: VendorBill
   paidAmount: number
+  /** Applied by posted supplier credit notes. */
+  creditedAmount?: number
 }
 
 export interface VendorPaymentListFilter {

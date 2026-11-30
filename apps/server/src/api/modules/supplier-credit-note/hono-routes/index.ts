@@ -8,6 +8,7 @@ import {
   SupplierCreditNoteDtoSchema,
   SupplierCreditNoteErrorCode as Code,
   SupplierCreditNoteListResponseSchema,
+  PendingSupplierCreditListResponseSchema,
   ReverseSupplierCreditNoteSchema,
   RoleErrorCode,
   UpdateSupplierCreditNoteSchema,
@@ -92,6 +93,17 @@ export const createSupplierCreditNoteRoutes = ({ service, requireAuth, requirePe
   router.openapi(list, async (c) => {
     const { orgId } = c.req.valid("param")
     return run(c, 200, await service.list(c.get("user").id, orgId, c.req.valid("query")))
+  })
+
+  const pending = createRoute({
+    ...base("read:supplier-credit-note", "get", "/organizations/{orgId}/supplier-credit-notes/pending", "listPendingSupplierCredits", "Returned billed goods still awaiting a supplier credit note, per supplier and return"),
+    request: { params: org, query: z.object({ partyId: z.string().uuid().optional() }) },
+    responses: { 200: jsonOk("Pending supplier credits", PendingSupplierCreditListResponseSchema), ...common },
+  })
+  router.use(honoPath(pending.path), requireAuth)
+  router.openapi(pending, async (c) => {
+    const { orgId } = c.req.valid("param")
+    return run(c, 200, await service.pending(c.get("user").id, orgId, c.req.valid("query")))
   })
 
   const post = createRoute({

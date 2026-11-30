@@ -192,19 +192,19 @@ export function createVendorBillRepository({ db }: { db: DB }): VendorBillReposi
     async findDetail(orgId, id, tx) {
       const exec = ex(tx)
       const [head] = await exec
-        .select({ bill: vendorBills, partyName: parties.displayName, paidAmount: sql<string>`coalesce((select sum(vpa.allocated_amount) from ${vendorPaymentAllocations} vpa join ${vendorPayments} vp on vp.org_id = vpa.org_id and vp.id = vpa.vendor_payment_id where vpa.org_id = ${vendorBills.orgId} and vpa.vendor_bill_id = ${vendorBills.id} and vp.status = 'POSTED'), 0)::text` })
+        .select({ bill: vendorBills, partyName: parties.displayName, paidAmount: sql<string>`coalesce((select sum(vpa.allocated_amount) from ${vendorPaymentAllocations} vpa join ${vendorPayments} vp on vp.org_id = vpa.org_id and vp.id = vpa.vendor_payment_id where vpa.org_id = ${vendorBills.orgId} and vpa.vendor_bill_id = ${vendorBills.id} and vp.status = 'POSTED'), 0)::text`, creditedAmount: sql<string>`coalesce((select sum(sca.allocated_amount) from ${supplierCreditNoteAllocations} sca join ${supplierCreditNotes} scn on scn.org_id = sca.org_id and scn.id = sca.supplier_credit_note_id where sca.org_id = ${vendorBills.orgId} and sca.vendor_bill_id = ${vendorBills.id} and scn.status = 'POSTED'), 0)::text` })
         .from(vendorBills)
         .leftJoin(parties, and(eq(parties.orgId, vendorBills.orgId), eq(parties.id, vendorBills.partyId)))
         .where(and(eq(vendorBills.orgId, orgId), eq(vendorBills.id, id)))
         .limit(1)
       if (!head) return null
       const lines = await detailLines(exec, orgId, [id])
-      return { row: { ...head.bill, partyName: head.partyName, paidAmount: Number(head.paidAmount) }, lines: lines.map(toLine) }
+      return { row: { ...head.bill, partyName: head.partyName, paidAmount: Number(head.paidAmount), creditedAmount: Number(head.creditedAmount) }, lines: lines.map(toLine) }
     },
 
     async list(orgId, filter) {
       const heads = await db
-        .select({ bill: vendorBills, partyName: parties.displayName, paidAmount: sql<string>`coalesce((select sum(vpa.allocated_amount) from ${vendorPaymentAllocations} vpa join ${vendorPayments} vp on vp.org_id = vpa.org_id and vp.id = vpa.vendor_payment_id where vpa.org_id = ${vendorBills.orgId} and vpa.vendor_bill_id = ${vendorBills.id} and vp.status = 'POSTED'), 0)::text` })
+        .select({ bill: vendorBills, partyName: parties.displayName, paidAmount: sql<string>`coalesce((select sum(vpa.allocated_amount) from ${vendorPaymentAllocations} vpa join ${vendorPayments} vp on vp.org_id = vpa.org_id and vp.id = vpa.vendor_payment_id where vpa.org_id = ${vendorBills.orgId} and vpa.vendor_bill_id = ${vendorBills.id} and vp.status = 'POSTED'), 0)::text`, creditedAmount: sql<string>`coalesce((select sum(sca.allocated_amount) from ${supplierCreditNoteAllocations} sca join ${supplierCreditNotes} scn on scn.org_id = sca.org_id and scn.id = sca.supplier_credit_note_id where sca.org_id = ${vendorBills.orgId} and sca.vendor_bill_id = ${vendorBills.id} and scn.status = 'POSTED'), 0)::text` })
         .from(vendorBills)
         .leftJoin(parties, and(eq(parties.orgId, vendorBills.orgId), eq(parties.id, vendorBills.partyId)))
         .where(
@@ -218,7 +218,7 @@ export function createVendorBillRepository({ db }: { db: DB }): VendorBillReposi
       if (heads.length === 0) return []
       const lines = await detailLines(db, orgId, heads.map((h) => h.bill.id))
       return heads.map((h) => ({
-        row: { ...h.bill, partyName: h.partyName, paidAmount: Number(h.paidAmount) },
+        row: { ...h.bill, partyName: h.partyName, paidAmount: Number(h.paidAmount), creditedAmount: Number(h.creditedAmount) },
         lines: lines.filter((l) => l.line.vendorBillId === h.bill.id).map(toLine),
       }))
     },
@@ -296,6 +296,7 @@ export function createVendorBillRepository({ db }: { db: DB }): VendorBillReposi
           dueDate: vendorBills.dueDate,
           total: sql<string>`${vendorBills.totalAmount}::text`,
           paid: sql<string>`coalesce((select sum(vpa.allocated_amount) from ${vendorPaymentAllocations} vpa join ${vendorPayments} vp on vp.org_id = vpa.org_id and vp.id = vpa.vendor_payment_id where vpa.org_id = ${vendorBills.orgId} and vpa.vendor_bill_id = ${vendorBills.id} and vp.status = 'POSTED'), 0)::text`,
+          credited: sql<string>`coalesce((select sum(sca.allocated_amount) from ${supplierCreditNoteAllocations} sca join ${supplierCreditNotes} scn on scn.org_id = sca.org_id and scn.id = sca.supplier_credit_note_id where sca.org_id = ${vendorBills.orgId} and sca.vendor_bill_id = ${vendorBills.id} and scn.status = 'POSTED'), 0)::text`,
         })
         .from(vendorBills)
         .leftJoin(parties, and(eq(parties.orgId, vendorBills.orgId), eq(parties.id, vendorBills.partyId)))
@@ -319,12 +320,17 @@ export function createVendorBillRepository({ db }: { db: DB }): VendorBillReposi
         .select({ number: vendorPayments.number, date: vendorPayments.paymentDate, reference: vendorPayments.referenceNumber, amount: sql<string>`${vendorPayments.amount}::text`, currency: vendorPayments.currency })
         .from(vendorPayments)
         .where(and(eq(vendorPayments.orgId, orgId), eq(vendorPayments.partyId, partyId), eq(vendorPayments.status, "POSTED")))
+      const credits = await db
+        .select({ number: supplierCreditNotes.number, date: supplierCreditNotes.creditDate, reference: supplierCreditNotes.supplierReference, amount: sql<string>`${supplierCreditNotes.totalAmount}::text`, currency: supplierCreditNotes.currency })
+        .from(supplierCreditNotes)
+        .where(and(eq(supplierCreditNotes.orgId, orgId), eq(supplierCreditNotes.partyId, partyId), eq(supplierCreditNotes.status, "POSTED")))
       return {
         partyName: party.name,
-        currency: bills[0]?.currency ?? pays[0]?.currency ?? null,
+        currency: bills[0]?.currency ?? pays[0]?.currency ?? credits[0]?.currency ?? null,
         rows: [
           ...bills.map((b) => ({ kind: "BILL" as const, date: b.date, number: b.number, reference: b.reference, amount: b.amount })),
           ...pays.map((p) => ({ kind: "PAYMENT" as const, date: p.date, number: p.number, reference: p.reference, amount: p.amount })),
+          ...credits.map((c) => ({ kind: "CREDIT_NOTE" as const, date: c.date, number: c.number, reference: c.reference, amount: c.amount })),
         ],
       }
     },
@@ -353,7 +359,21 @@ export function createVendorBillRepository({ db }: { db: DB }): VendorBillReposi
         .select({ v: sql<string>`coalesce(sum(${purchaseReturns.totalCost}), 0)::text` })
         .from(purchaseReturns)
         .where(and(eq(purchaseReturns.orgId, orgId), eq(purchaseReturns.status, "POSTED")))
-      return String(BigInt(r?.v ?? "0") - BigInt(b?.v ?? "0") - BigInt(ret?.v ?? "0"))
+      // A POSTED supplier credit note credits GRNI at the engine cost of the credited goods, which settles the debit
+      // the return left there (owner decision, Nov 30: pending credit stays in GRNI until the note posts).
+      const [scn] = await db
+        .select({ v: sql<string>`coalesce(sum(${supplierCreditNotes.engineCostAmount}), 0)::text` })
+        .from(supplierCreditNotes)
+        .where(and(eq(supplierCreditNotes.orgId, orgId), eq(supplierCreditNotes.status, "POSTED")))
+      return String(BigInt(r?.v ?? "0") - BigInt(b?.v ?? "0") - BigInt(ret?.v ?? "0") + BigInt(scn?.v ?? "0"))
+    },
+
+    async unappliedCreditTotal(orgId) {
+      const [r] = await db
+        .select({ v: sql<string>`coalesce(sum(${supplierCreditNotes.unappliedAmount}), 0)::text` })
+        .from(supplierCreditNotes)
+        .where(and(eq(supplierCreditNotes.orgId, orgId), eq(supplierCreditNotes.status, "POSTED")))
+      return r?.v ?? "0"
     },
 
     async loadReceiptForBilling(orgId, receiptId, tx) {

@@ -137,3 +137,30 @@ export type SupplierCreditNoteDto = z.infer<typeof SupplierCreditNoteDtoSchema>
 
 export const SupplierCreditNoteListResponseSchema = z.object({ items: z.array(SupplierCreditNoteDtoSchema) })
 export type SupplierCreditNoteListResponse = z.infer<typeof SupplierCreditNoteListResponseSchema>
+
+/**
+ * Pending supplier credit: goods returned against billed lines whose supplier credit note has not been posted (fully).
+ * Inventory has left, GRNI carries the debit, AP is unchanged until the note posts. One row per posted return.
+ */
+export const PendingSupplierCreditDtoSchema = z.object({
+  partyId: id,
+  partyName: z.string().nullable(),
+  purchaseReceiptId: id,
+  purchaseReceiptNumber: z.string().nullable(),
+  purchaseReturnId: id,
+  purchaseReturnNumber: z.string(),
+  returnDate: z.string(),
+  currency: z.string(),
+  /** Engine cost of the billed lines of the return: the GRNI debit it left. */
+  returnedCostAmount: z.string(),
+  /** Part already cleared by POSTED credit notes. */
+  creditedCostAmount: z.string(),
+  pendingCostAmount: z.string(),
+})
+export type PendingSupplierCreditDto = z.infer<typeof PendingSupplierCreditDtoSchema>
+export const PendingSupplierCreditListResponseSchema = z.object({
+  items: z.array(PendingSupplierCreditDtoSchema),
+  /** Sum of pendingCostAmount: what GRNI reconciliation shows as awaiting supplier credit. */
+  totalPendingCostAmount: z.string(),
+})
+export type PendingSupplierCreditListResponse = z.infer<typeof PendingSupplierCreditListResponseSchema>

@@ -79,7 +79,7 @@ export function createVendorPaymentService(deps: VendorPaymentServiceDeps) {
       if (r.bill.partyId !== partyId) return failWith(Err.VENDOR_PAYMENT_BILL_SUPPLIER_MISMATCH)
       const amount = BigInt(input.amountMinor)
       if (amount <= 0n) return failWith(Err.VENDOR_PAYMENT_AMOUNT_NOT_POSITIVE)
-      if (amount > BigInt(r.bill.totalAmount) - BigInt(r.paidAmount)) return failWith(Err.VENDOR_PAYMENT_EXCEEDS_OUTSTANDING)
+      if (amount > BigInt(r.bill.totalAmount) - BigInt(r.paidAmount) - BigInt(r.creditedAmount ?? 0)) return failWith(Err.VENDOR_PAYMENT_EXCEEDS_OUTSTANDING)
       currency ||= r.bill.currency
       built.push({ vendorBillId: r.bill.id, allocatedAmount: Number(amount) })
     }

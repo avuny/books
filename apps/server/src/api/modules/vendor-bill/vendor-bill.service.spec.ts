@@ -57,6 +57,7 @@ function setup(opts: { allowed?: boolean; lines?: BillableReceiptLine[] } = {}) 
       partyId === SUPPLIER ? (globalThis as any).__statement ?? null : null,
     ledgerCreditBalance: async (_o: string, key: string) => (globalThis as any).__ledger?.[key] ?? "0",
     openReceiptValue: async () => (globalThis as any).__openReceipts ?? "0",
+    unappliedCreditTotal: async () => (globalThis as any).__unapplied ?? "0",
   } as unknown as VendorBillRepository
   const postBusinessEvent = vi.fn(async () => ({ success: true, data: { id: "je-1" } }))
   const reverseJournalEntry = vi.fn(async () => ({ success: true, data: { id: "je-2" } }))
@@ -193,7 +194,7 @@ describe("vendor bill service", () => {
 })
 
 describe("AP reports", () => {
-  const bill = (o: any) => ({ id: "b", number: "VB-1", supplierInvoiceNumber: null, partyId: SUPPLIER, partyName: "Acme", currency: "EGP", invoiceDate: "2026-01-01", dueDate: "2099-01-01", total: "1000", paid: "0", ...o })
+  const bill = (o: any) => ({ id: "b", number: "VB-1", supplierInvoiceNumber: null, partyId: SUPPLIER, partyName: "Acme", currency: "EGP", invoiceDate: "2026-01-01", dueDate: "2099-01-01", total: "1000", paid: "0", credited: "0", ...o })
 
   it("aging uses outstanding (total less paid) and ignores settled bills", async () => {
     ;(globalThis as any).__apBills = [bill({ paid: "400" }), bill({ id: "c", paid: "1000" })]
@@ -205,6 +206,20 @@ describe("AP reports", () => {
       expect(res.data.rows[0]?.total).toBe("600")
       expect(res.data.rows[0]?.buckets.CURRENT).toBe("600")
     }
+  })
+
+  it("aging and reconciliation net out credit notes applied to a bill, and unapplied credit reduces what is owed", async () => {
+    ;(globalThis as any).__apBills = [bill({ paid: "400", credited: "200" })]
+    ;(globalThis as any).__unapplied = "50"
+    ;(globalThis as any).__ledger = { ACCOUNTS_PAYABLE: "350", GOODS_RECEIVED_NOT_INVOICED: "0" }
+    ;(globalThis as any).__openReceipts = "0"
+    const { service } = setup()
+    const aging = await service.apAging(ACTOR, ORG)
+    if (aging.success) expect(aging.data.rows[0]?.total).toBe("400")
+    const rec = await service.apReconciliation(ACTOR, ORG)
+    expect(rec.success).toBe(true)
+    if (rec.success) expect(rec.data.accountsPayable).toMatchObject({ subledger: "350", balanced: true })
+    ;(globalThis as any).__unapplied = "0"
   })
 
   it("statement carries an opening balance from before the period", async () => {

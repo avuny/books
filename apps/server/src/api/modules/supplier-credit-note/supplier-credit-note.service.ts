@@ -13,6 +13,7 @@ import {
   type ReverseSupplierCreditNoteInput,
   type SupplierCreditNoteDto,
   type SupplierCreditNoteLineInput,
+  type PendingSupplierCreditListResponse,
   type SupplierCreditNoteListResponse,
   type UpdateSupplierCreditNoteInput,
 } from "@avuny/contracts"
@@ -237,6 +238,30 @@ export function createSupplierCreditNoteService(deps: SupplierCreditNoteServiceD
       if (!(await can(actorId, P.READ, orgId))) return forbidden()
       const rows = await repo.list(orgId, filter)
       return ok({ data: { items: rows.map(toSupplierCreditNoteDto) } })
+    },
+
+    /** Pending supplier credit per posted return (owner, Nov 30: traceable by supplier and original return). */
+    async pending(actorId: string, orgId: string, filter: { partyId?: string }): Promise<Result<PendingSupplierCreditListResponse, Code>> {
+      if (!(await can(actorId, P.READ, orgId))) return forbidden()
+      const rows = await repo.pendingCredits(orgId, filter)
+      const items = rows
+        .map((r) => ({ r, pending: r.returnedCost - r.creditedCost }))
+        .filter((x) => x.pending > 0n)
+        .map(({ r, pending }) => ({
+          partyId: r.partyId,
+          partyName: r.partyName,
+          purchaseReceiptId: r.purchaseReceiptId,
+          purchaseReceiptNumber: r.purchaseReceiptNumber,
+          purchaseReturnId: r.purchaseReturnId,
+          purchaseReturnNumber: r.purchaseReturnNumber,
+          returnDate: r.returnDate,
+          currency: r.currency,
+          returnedCostAmount: r.returnedCost.toString(),
+          creditedCostAmount: r.creditedCost.toString(),
+          pendingCostAmount: pending.toString(),
+        }))
+      const total = items.reduce((n, i) => n + BigInt(i.pendingCostAmount), 0n)
+      return ok({ data: { items, totalPendingCostAmount: total.toString() } })
     },
 
     async get(actorId: string, orgId: string, id: string): Promise<Result<SupplierCreditNoteDto, Code>> {

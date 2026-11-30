@@ -302,6 +302,63 @@ export function createSupplierCreditNoteRepository({ db }: { db: DB }): Supplier
       return out
     },
 
+    async pendingCredits(orgId, filter) {
+      const billed = await db
+        .select({
+          returnId: purchaseReturns.id,
+          returnNumber: purchaseReturns.number,
+          returnDate: purchaseReturns.returnDate,
+          currency: purchaseReturns.currency,
+          partyId: purchaseReturns.partyId,
+          partyName: parties.displayName,
+          receiptId: purchaseReturns.purchaseReceiptId,
+          receiptNumber: purchaseReceipts.number,
+          cost: sql<string>`sum(${purchaseReturnLines.engineCostAmount})::text`,
+          credited: sql<string>`coalesce(sum((select coalesce(sum(l.engine_cost_amount), 0) from ${supplierCreditNoteLines} l join ${supplierCreditNotes} n on n.org_id = l.org_id and n.id = l.supplier_credit_note_id where l.org_id = ${purchaseReturnLines.orgId} and l.purchase_return_line_id = ${purchaseReturnLines.id} and n.status = 'POSTED')), 0)::text`,
+        })
+        .from(purchaseReturnLines)
+        .innerJoin(
+          purchaseReturns,
+          and(eq(purchaseReturns.orgId, purchaseReturnLines.orgId), eq(purchaseReturns.id, purchaseReturnLines.purchaseReturnId))
+        )
+        .leftJoin(parties, and(eq(parties.orgId, purchaseReturns.orgId), eq(parties.id, purchaseReturns.partyId)))
+        .leftJoin(
+          purchaseReceipts,
+          and(eq(purchaseReceipts.orgId, purchaseReturns.orgId), eq(purchaseReceipts.id, purchaseReturns.purchaseReceiptId))
+        )
+        .where(
+          and(
+            eq(purchaseReturnLines.orgId, orgId),
+            eq(purchaseReturnLines.against, "BILLED"),
+            eq(purchaseReturns.status, "POSTED"),
+            filter.partyId ? eq(purchaseReturns.partyId, filter.partyId) : undefined
+          )
+        )
+        .groupBy(
+          purchaseReturns.id,
+          purchaseReturns.number,
+          purchaseReturns.returnDate,
+          purchaseReturns.currency,
+          purchaseReturns.partyId,
+          parties.displayName,
+          purchaseReturns.purchaseReceiptId,
+          purchaseReceipts.number
+        )
+        .orderBy(asc(purchaseReturns.returnDate), asc(purchaseReturns.number))
+      return billed.map((r) => ({
+        partyId: r.partyId,
+        partyName: r.partyName,
+        purchaseReceiptId: r.receiptId,
+        purchaseReceiptNumber: r.receiptNumber,
+        purchaseReturnId: r.returnId,
+        purchaseReturnNumber: r.returnNumber,
+        returnDate: r.returnDate,
+        currency: r.currency,
+        returnedCost: BigInt(r.cost),
+        creditedCost: BigInt(r.credited),
+      }))
+    },
+
     async lockBillOutstanding(orgId, billIds, tx) {
       const out = new Map<string, bigint>()
       if (billIds.length === 0) return out
