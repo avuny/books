@@ -40,6 +40,13 @@ describe("payment provider secretRef (issue #196)", () => {
       "RESEND_API_KEY",
       "NEON_API_KEY",
       "BILLING_MODE",
+      "ACCESS_TOKEN_SECRET",
+      "AUDIT_HMAC_SECRET",
+      "OTP_SECRET",
+      "VERIFICATION_TOKEN_SECRET",
+      "EMAIL_PASS",
+      "STORAGE_SECRET_KEY",
+      "WHATSAPP_API_TOKEN",
     ]) {
       expect(create({ secretRef: reserved }).success, reserved).toBe(false)
     }

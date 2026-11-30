@@ -34,7 +34,28 @@ const RESERVED_SECRET_NAMES = new Set([
   "RESEND_API_KEY",
   "EMAIL_FROM",
 ])
-const RESERVED_SECRET_PREFIXES = ["PLATFORM_", "AUTH_", "JWT_", "DATABASE_", "DB_", "NEON_", "CLOUDFLARE_", "CF_", "BETTER_AUTH_"]
+const RESERVED_SECRET_PREFIXES = [
+  "PLATFORM_",
+  "AUTH_",
+  "JWT_",
+  "DATABASE_",
+  "DB_",
+  "NEON_",
+  "CLOUDFLARE_",
+  "CF_",
+  "BETTER_AUTH_",
+  // Books API secrets and settings (apps/server config): token, OTP, audit, mail, storage and WhatsApp.
+  "ACCESS_",
+  "REFRESH_",
+  "AUDIT_",
+  "VERIFICATION_",
+  "OTP_",
+  "EMAIL_",
+  "STORAGE_",
+  "WHATSAPP_",
+  "SESSION_",
+  "SIGNIN_",
+]
 export const isReservedSecretName = (name: string): boolean =>
   RESERVED_SECRET_NAMES.has(name) || RESERVED_SECRET_PREFIXES.some((prefix) => name.startsWith(prefix))
 
