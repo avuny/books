@@ -69,6 +69,6 @@ describe("xlsx guard", () => {
   it("rejects a file that is not a zip, and the guard runs before parsing", async () => {
     await expect(parseXlsx(new Blob([new Uint8Array(40)]))).rejects.toThrow(/UNREADABLE/)
     const bomb = fakeZip([{ name: "xl/workbook.xml", size: 60 * 1024 * 1024, compressed: 60 * 1024 * 1024 }])
-    await expect(parseXlsx(new Blob([bomb]))).rejects.toThrow(/UNSAFE_FILE/)
+    await expect(parseXlsx(new Blob([bomb as BlobPart]))).rejects.toThrow(/UNSAFE_FILE/)
   })
 })
