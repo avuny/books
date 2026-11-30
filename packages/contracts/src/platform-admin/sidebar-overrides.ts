@@ -1,5 +1,8 @@
 import { z } from "@avuny/zod"
-import { SidebarOverrideKind, SidebarOverrideSchema } from "../sidebar/overrides.js"
+import {
+  SidebarOverrideKind,
+  SidebarOverrideSchema,
+} from "../sidebar/overrides.js"
 
 /** Sidebar override editor (A3-02). The override shape itself lives with the resolver. */
 
@@ -17,12 +20,16 @@ export const PlatformSidebarOverrideItemSchema = SidebarOverrideSchema.extend({
   updatedAt: z.string(),
   updatedBy: z.string().nullable(),
 })
-export type PlatformSidebarOverrideItem = z.infer<typeof PlatformSidebarOverrideItemSchema>
+export type PlatformSidebarOverrideItem = z.infer<
+  typeof PlatformSidebarOverrideItemSchema
+>
 
 export const PlatformSidebarOverridesSchema = z.object({
   overrides: z.array(PlatformSidebarOverrideItemSchema),
 })
-export type PlatformSidebarOverrides = z.infer<typeof PlatformSidebarOverridesSchema>
+export type PlatformSidebarOverrides = z.infer<
+  typeof PlatformSidebarOverridesSchema
+>
 
 export const PlatformSidebarOverrideParamsSchema = z.object({
   kind: SidebarOverrideKind,
