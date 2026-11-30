@@ -3,9 +3,9 @@
 | | |
 |---|---|
 | Spec | [`SPEC.md`](./SPEC.md) v1.0 · 2026-11-27 |
-| Last updated | 2026-11-27 |
-| Current phase | Phase 0 |
-| Tasks done | 0 / 4 |
+| Last updated | 2026-11-30 |
+| Current phase | Phase 2 built, in review (PR #316) |
+| Tasks done | 2 / 4 |
 | Gates passed | 0 / 1 |
 
 ## How to use this file
@@ -13,28 +13,36 @@ Resume protocol: 1) read AGENTS.md files and the SPEC. 2) read this file. 3) con
 Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` not applicable
 
 ## Blocked by
-Inventory costing (weighted average and cost integrity): [`../inventory-costing/PROGRESS.md`](../inventory-costing/PROGRESS.md). Assembly implementation starts after its gate 6. Documentation and decisions can continue.
+Inventory costing (weighted average and cost integrity): [`../inventory-costing/PROGRESS.md`](../inventory-costing/PROGRESS.md). Assembly implementation starts after its gate 6. Documentation and decisions can continue. Phases 2 and 3 (cost type, BOM) do not depend on gate 6 (owner, Nov 30).
 
 ## Next action
-> **P0-01**: owner answers Q4 and Q12 in [`../assembly/README.md`](../assembly/README.md) section 5.
+> Owner reviews PR #316 (merge is the owner's call), confirms the Q12 seed, and runs the sidebar seed after deploy (SPEC 13.2). Then BOM (phase 3).
 
 ## Tasks
 | ID | Task | Done when | Status |
 |---|---|---|---|
-| P0-01 | Close Q4 and Q12, run SPEC section 13 checks | Decision log and verification log filled | [ ] |
-| P2-01 | Contracts, registry, locales, schema, migration, default rows and backfill | AC3 | [ ] |
-| P2-02 | Repository, service, routes, audit | AC1, AC2 | [ ] |
-| P2-03 | Web list, dialog, inline shortcut | AC4 | [ ] |
+| P0-01 | Close Q4 and Q12, run SPEC section 13 checks | Decision log and verification log filled | [~] |
+| P2-01 | Contracts, registry, locales, schema, migration, default rows and backfill | AC3 | [x] |
+| P2-02 | Repository, service, routes, audit | AC1, AC2 | [x] |
+| P2-03 | Web list, dialog, inline shortcut | AC4 | [x] |
 
 ## Decision log
 | ID | Decision (default applied) | Status | Owner response · date |
 |---|---|---|---|
-| Q4 | One absorbed account for all kinds | open | no response yet |
-| Q12 | Seed Labor and Overhead | open | no response yet |
+| Q4 | One absorbed account for all kinds | answered (README: 5600 account) | recorded in assembly README batch 1 · 2026-11-27 |
+| Q12 | Seed Labor and Overhead | proposed (README says Yes, not marked DECIDED); owner to confirm at PR #316 review | pending |
 
 ## Deviations
-None yet.
+- Activate/deactivate goes through `PATCH` `isActive` (SPEC section 8: through update); the separate `/activate` `/deactivate` endpoints from section 6 are not built.
+- Defaults are seeded lazily and idempotently on first list/create per organization (payment-term `ensureSystemTerms` pattern) instead of by a backfill migration. Seeded rows carry a `code` and cannot be deleted (`ASSEMBLY_COST_TYPE_DEFAULT_PROTECTED`); a custom row with the same name blocks a re-seed.
+- Migration numbered 0057 (dev journal ends at 0054; 0055/0056 belong to the purchase-return/credit-note stack).
+- P2-03 is a plain list page with an inline form row (no separate dialog), matching the payment-terms page pattern; the inline shortcut in BOM lines lands with the BOM (phase 3).
 
 ## Verification log
 | Date | Task | Command | Result |
 |---|---|---|---|
+| 2026-11-30 | P2-01 | `pnpm --filter @avuny/contracts build`, `pnpm --filter @avuny/db build`, drizzle-kit generate | 41 modules, migration `0057_assembly_cost_type.sql`, re-run reports no schema changes |
+| 2026-11-30 | P2-01 | `npx vitest run src/assembly-cost-type` (contracts) | 3 passed (locale parity) |
+| 2026-11-30 | P2-02 | `npx vitest run assembly-cost-type.service.spec.ts` (server) | 9 passed |
+| 2026-11-30 | P2-02 | `tsc -p tsconfig.build.json --noEmit` (server) | only the pre-existing dev error in `billing/billing.service.ts` |
+| 2026-11-30 | P2-03 | `tsc -b --noEmit`, eslint (web) | clean |
