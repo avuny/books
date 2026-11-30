@@ -253,3 +253,10 @@ Owner decision (2026-11-30): build vendor-specific synthetic fixtures from offic
 - Mandatory fields recorded as Zoho states them (items: Item Name, Rate, Purchase Rate, Purchase Account; vendors: Vendor Display Name, Currency Code; customers add Tax Rate and Taxable). `checkZohoRow` flags missing mandatory values and `COMPAT_FIELD_DROPPED` for batch tracking and costing method. `Initial Stock` and `Initial Stock Rate` map to our `openingQuantity` and `openingCost`.
 - Zoho's account type names are not on the pages read, so account type needs the user's value map. Export cap of 25,000 rows per module is a constant.
 - Not done: the backup ZIP reader (the ZIP reader exists, the order-by-dependency adapter does not), export layouts, wizard wiring.
+
+## Phase 13: Odoo profile (part 1, Bot-004, 2026-11-30)
+
+- `profiles/odoo.ts`: profile from the Odoo 19.0 "Export and import data" page. Level BEST_EFFORT/PARTIAL. Fixtures are synthetic-from-documentation.
+- Helpers: `parseOdooHeader` (`/External ID`, `/Database ID`, `/ID` suffixes), `splitOdooMany2many`, `fillDownOrderKey` (one2many continuation rows), `checkOdooExternalIds`, `odooExternalId` (prefixed ids for round trips).
+- Gap: the page does not list model field names (partner, product, account). Those lists stay empty until a real Odoo template or export is available. Not claimed as official.
+- Not done: wizard wiring, export layout, Odoo-specific account type map.
