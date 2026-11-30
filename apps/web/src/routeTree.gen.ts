@@ -76,7 +76,8 @@ import { Route as OrganizationOrgIdVendorPaymentsIndexRouteImport } from './rout
 import { Route as OrganizationOrgIdVendorsIndexRouteImport } from './routes/organization/$orgId/vendors/index'
 import { Route as OrganizationOrgIdVendorsPartyIdRouteImport } from './routes/organization/$orgId/vendors/$partyId'
 import { Route as OrganizationOrgIdWarehousesIndexRouteImport } from './routes/organization/$orgId/warehouses/index'
-import { Route as OrganizationOrgIdBomsEditBomIdRouteImport } from './routes/organization/$orgId/boms/edit.$bomId'
+import { Route as OrganizationOrgIdCrmLeadsIndexRouteImport } from './routes/organization/$orgId/crm/leads/index'
+import { Route as OrganizationOrgIdCrmLeadsLeadIdRouteImport } from './routes/organization/$orgId/crm/leads/$leadId'
 import { Route as OrganizationOrgIdCrmOpportunitiesIndexRouteImport } from './routes/organization/$orgId/crm/opportunities/index'
 import { Route as OrganizationOrgIdCrmOpportunitiesOpportunityIdRouteImport } from './routes/organization/$orgId/crm/opportunities/$opportunityId'
 import { Route as OrganizationOrgIdDataExportIndexRouteImport } from './routes/organization/$orgId/data/export/index'
@@ -474,10 +475,16 @@ const OrganizationOrgIdWarehousesIndexRoute =
     path: '/warehouses/',
     getParentRoute: () => OrganizationOrgIdRouteRoute,
   } as any)
-const OrganizationOrgIdBomsEditBomIdRoute =
-  OrganizationOrgIdBomsEditBomIdRouteImport.update({
-    id: '/boms/edit/$bomId',
-    path: '/boms/edit/$bomId',
+const OrganizationOrgIdCrmLeadsIndexRoute =
+  OrganizationOrgIdCrmLeadsIndexRouteImport.update({
+    id: '/crm/leads/',
+    path: '/crm/leads/',
+    getParentRoute: () => OrganizationOrgIdRouteRoute,
+  } as any)
+const OrganizationOrgIdCrmLeadsLeadIdRoute =
+  OrganizationOrgIdCrmLeadsLeadIdRouteImport.update({
+    id: '/crm/leads/$leadId',
+    path: '/crm/leads/$leadId',
     getParentRoute: () => OrganizationOrgIdRouteRoute,
   } as any)
 const OrganizationOrgIdCrmOpportunitiesIndexRoute =
@@ -621,11 +628,12 @@ export interface FileRoutesByFullPath {
   '/organization/$orgId/vendor-payments/': typeof OrganizationOrgIdVendorPaymentsIndexRoute
   '/organization/$orgId/vendors/': typeof OrganizationOrgIdVendorsIndexRoute
   '/organization/$orgId/warehouses/': typeof OrganizationOrgIdWarehousesIndexRoute
-  '/organization/$orgId/boms/edit/$bomId': typeof OrganizationOrgIdBomsEditBomIdRoute
+  '/organization/$orgId/crm/leads/$leadId': typeof OrganizationOrgIdCrmLeadsLeadIdRoute
   '/organization/$orgId/crm/opportunities/$opportunityId': typeof OrganizationOrgIdCrmOpportunitiesOpportunityIdRoute
   '/organization/$orgId/data/export/history': typeof OrganizationOrgIdDataExportHistoryRoute
   '/organization/$orgId/purchase-orders/edit/$orderId': typeof OrganizationOrgIdPurchaseOrdersEditOrderIdRoute
   '/organization/$orgId/sales-orders/edit/$orderId': typeof OrganizationOrgIdSalesOrdersEditOrderIdRoute
+  '/organization/$orgId/crm/leads/': typeof OrganizationOrgIdCrmLeadsIndexRoute
   '/organization/$orgId/crm/opportunities/': typeof OrganizationOrgIdCrmOpportunitiesIndexRoute
   '/organization/$orgId/data/export/': typeof OrganizationOrgIdDataExportIndexRoute
   '/organization/$orgId/data/import/': typeof OrganizationOrgIdDataImportIndexRoute
@@ -697,11 +705,12 @@ export interface FileRoutesByTo {
   '/organization/$orgId/vendor-payments': typeof OrganizationOrgIdVendorPaymentsIndexRoute
   '/organization/$orgId/vendors': typeof OrganizationOrgIdVendorsIndexRoute
   '/organization/$orgId/warehouses': typeof OrganizationOrgIdWarehousesIndexRoute
-  '/organization/$orgId/boms/edit/$bomId': typeof OrganizationOrgIdBomsEditBomIdRoute
+  '/organization/$orgId/crm/leads/$leadId': typeof OrganizationOrgIdCrmLeadsLeadIdRoute
   '/organization/$orgId/crm/opportunities/$opportunityId': typeof OrganizationOrgIdCrmOpportunitiesOpportunityIdRoute
   '/organization/$orgId/data/export/history': typeof OrganizationOrgIdDataExportHistoryRoute
   '/organization/$orgId/purchase-orders/edit/$orderId': typeof OrganizationOrgIdPurchaseOrdersEditOrderIdRoute
   '/organization/$orgId/sales-orders/edit/$orderId': typeof OrganizationOrgIdSalesOrdersEditOrderIdRoute
+  '/organization/$orgId/crm/leads': typeof OrganizationOrgIdCrmLeadsIndexRoute
   '/organization/$orgId/crm/opportunities': typeof OrganizationOrgIdCrmOpportunitiesIndexRoute
   '/organization/$orgId/data/export': typeof OrganizationOrgIdDataExportIndexRoute
   '/organization/$orgId/data/import': typeof OrganizationOrgIdDataImportIndexRoute
@@ -780,11 +789,12 @@ export interface FileRoutesById {
   '/organization/$orgId/vendor-payments/': typeof OrganizationOrgIdVendorPaymentsIndexRoute
   '/organization/$orgId/vendors/': typeof OrganizationOrgIdVendorsIndexRoute
   '/organization/$orgId/warehouses/': typeof OrganizationOrgIdWarehousesIndexRoute
-  '/organization/$orgId/boms/edit/$bomId': typeof OrganizationOrgIdBomsEditBomIdRoute
+  '/organization/$orgId/crm/leads/$leadId': typeof OrganizationOrgIdCrmLeadsLeadIdRoute
   '/organization/$orgId/crm/opportunities/$opportunityId': typeof OrganizationOrgIdCrmOpportunitiesOpportunityIdRoute
   '/organization/$orgId/data/export/history': typeof OrganizationOrgIdDataExportHistoryRoute
   '/organization/$orgId/purchase-orders/edit/$orderId': typeof OrganizationOrgIdPurchaseOrdersEditOrderIdRoute
   '/organization/$orgId/sales-orders/edit/$orderId': typeof OrganizationOrgIdSalesOrdersEditOrderIdRoute
+  '/organization/$orgId/crm/leads/': typeof OrganizationOrgIdCrmLeadsIndexRoute
   '/organization/$orgId/crm/opportunities/': typeof OrganizationOrgIdCrmOpportunitiesIndexRoute
   '/organization/$orgId/data/export/': typeof OrganizationOrgIdDataExportIndexRoute
   '/organization/$orgId/data/import/': typeof OrganizationOrgIdDataImportIndexRoute
@@ -864,11 +874,12 @@ export interface FileRouteTypes {
     | '/organization/$orgId/vendor-payments/'
     | '/organization/$orgId/vendors/'
     | '/organization/$orgId/warehouses/'
-    | '/organization/$orgId/boms/edit/$bomId'
+    | '/organization/$orgId/crm/leads/$leadId'
     | '/organization/$orgId/crm/opportunities/$opportunityId'
     | '/organization/$orgId/data/export/history'
     | '/organization/$orgId/purchase-orders/edit/$orderId'
     | '/organization/$orgId/sales-orders/edit/$orderId'
+    | '/organization/$orgId/crm/leads/'
     | '/organization/$orgId/crm/opportunities/'
     | '/organization/$orgId/data/export/'
     | '/organization/$orgId/data/import/'
@@ -940,11 +951,12 @@ export interface FileRouteTypes {
     | '/organization/$orgId/vendor-payments'
     | '/organization/$orgId/vendors'
     | '/organization/$orgId/warehouses'
-    | '/organization/$orgId/boms/edit/$bomId'
+    | '/organization/$orgId/crm/leads/$leadId'
     | '/organization/$orgId/crm/opportunities/$opportunityId'
     | '/organization/$orgId/data/export/history'
     | '/organization/$orgId/purchase-orders/edit/$orderId'
     | '/organization/$orgId/sales-orders/edit/$orderId'
+    | '/organization/$orgId/crm/leads'
     | '/organization/$orgId/crm/opportunities'
     | '/organization/$orgId/data/export'
     | '/organization/$orgId/data/import'
@@ -1022,11 +1034,12 @@ export interface FileRouteTypes {
     | '/organization/$orgId/vendor-payments/'
     | '/organization/$orgId/vendors/'
     | '/organization/$orgId/warehouses/'
-    | '/organization/$orgId/boms/edit/$bomId'
+    | '/organization/$orgId/crm/leads/$leadId'
     | '/organization/$orgId/crm/opportunities/$opportunityId'
     | '/organization/$orgId/data/export/history'
     | '/organization/$orgId/purchase-orders/edit/$orderId'
     | '/organization/$orgId/sales-orders/edit/$orderId'
+    | '/organization/$orgId/crm/leads/'
     | '/organization/$orgId/crm/opportunities/'
     | '/organization/$orgId/data/export/'
     | '/organization/$orgId/data/import/'
@@ -1516,11 +1529,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OrganizationOrgIdWarehousesIndexRouteImport
       parentRoute: typeof OrganizationOrgIdRouteRoute
     }
-    '/organization/$orgId/boms/edit/$bomId': {
-      id: '/organization/$orgId/boms/edit/$bomId'
-      path: '/boms/edit/$bomId'
-      fullPath: '/organization/$orgId/boms/edit/$bomId'
-      preLoaderRoute: typeof OrganizationOrgIdBomsEditBomIdRouteImport
+    '/organization/$orgId/crm/leads/': {
+      id: '/organization/$orgId/crm/leads/'
+      path: '/crm/leads'
+      fullPath: '/organization/$orgId/crm/leads/'
+      preLoaderRoute: typeof OrganizationOrgIdCrmLeadsIndexRouteImport
+      parentRoute: typeof OrganizationOrgIdRouteRoute
+    }
+    '/organization/$orgId/crm/leads/$leadId': {
+      id: '/organization/$orgId/crm/leads/$leadId'
+      path: '/crm/leads/$leadId'
+      fullPath: '/organization/$orgId/crm/leads/$leadId'
+      preLoaderRoute: typeof OrganizationOrgIdCrmLeadsLeadIdRouteImport
       parentRoute: typeof OrganizationOrgIdRouteRoute
     }
     '/organization/$orgId/crm/opportunities/': {
@@ -1708,11 +1728,12 @@ interface OrganizationOrgIdRouteRouteChildren {
   OrganizationOrgIdVendorPaymentsIndexRoute: typeof OrganizationOrgIdVendorPaymentsIndexRoute
   OrganizationOrgIdVendorsIndexRoute: typeof OrganizationOrgIdVendorsIndexRoute
   OrganizationOrgIdWarehousesIndexRoute: typeof OrganizationOrgIdWarehousesIndexRoute
-  OrganizationOrgIdBomsEditBomIdRoute: typeof OrganizationOrgIdBomsEditBomIdRoute
+  OrganizationOrgIdCrmLeadsLeadIdRoute: typeof OrganizationOrgIdCrmLeadsLeadIdRoute
   OrganizationOrgIdCrmOpportunitiesOpportunityIdRoute: typeof OrganizationOrgIdCrmOpportunitiesOpportunityIdRoute
   OrganizationOrgIdDataExportHistoryRoute: typeof OrganizationOrgIdDataExportHistoryRoute
   OrganizationOrgIdPurchaseOrdersEditOrderIdRoute: typeof OrganizationOrgIdPurchaseOrdersEditOrderIdRoute
   OrganizationOrgIdSalesOrdersEditOrderIdRoute: typeof OrganizationOrgIdSalesOrdersEditOrderIdRoute
+  OrganizationOrgIdCrmLeadsIndexRoute: typeof OrganizationOrgIdCrmLeadsIndexRoute
   OrganizationOrgIdCrmOpportunitiesIndexRoute: typeof OrganizationOrgIdCrmOpportunitiesIndexRoute
   OrganizationOrgIdDataExportIndexRoute: typeof OrganizationOrgIdDataExportIndexRoute
   OrganizationOrgIdDataImportIndexRoute: typeof OrganizationOrgIdDataImportIndexRoute
@@ -1803,7 +1824,7 @@ const OrganizationOrgIdRouteRouteChildren: OrganizationOrgIdRouteRouteChildren =
     OrganizationOrgIdVendorsIndexRoute: OrganizationOrgIdVendorsIndexRoute,
     OrganizationOrgIdWarehousesIndexRoute:
       OrganizationOrgIdWarehousesIndexRoute,
-    OrganizationOrgIdBomsEditBomIdRoute: OrganizationOrgIdBomsEditBomIdRoute,
+    OrganizationOrgIdCrmLeadsLeadIdRoute: OrganizationOrgIdCrmLeadsLeadIdRoute,
     OrganizationOrgIdCrmOpportunitiesOpportunityIdRoute:
       OrganizationOrgIdCrmOpportunitiesOpportunityIdRoute,
     OrganizationOrgIdDataExportHistoryRoute:
@@ -1812,6 +1833,7 @@ const OrganizationOrgIdRouteRouteChildren: OrganizationOrgIdRouteRouteChildren =
       OrganizationOrgIdPurchaseOrdersEditOrderIdRoute,
     OrganizationOrgIdSalesOrdersEditOrderIdRoute:
       OrganizationOrgIdSalesOrdersEditOrderIdRoute,
+    OrganizationOrgIdCrmLeadsIndexRoute: OrganizationOrgIdCrmLeadsIndexRoute,
     OrganizationOrgIdCrmOpportunitiesIndexRoute:
       OrganizationOrgIdCrmOpportunitiesIndexRoute,
     OrganizationOrgIdDataExportIndexRoute:

@@ -27,6 +27,7 @@ i18n
       "bill-of-materials",
       "common",
       "customer-payment",
+      "crm",
       "dashboard",
       "data-exchange",
       "inventory-adjustment",

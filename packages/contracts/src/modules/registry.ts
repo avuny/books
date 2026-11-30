@@ -53,6 +53,15 @@ export interface SidebarSpec {
   icon: string
   /** Org-relative path; the web app prefixes it with the active organization. */
   path: string
+  /**
+   * Hide this option when its product module is not "enabled" for the
+   * organization (lead SPEC §B: "Lead entries MUST NOT render when the
+   * module is disabled"). Default (absent): the option shows on permission
+   * alone, like every other module — the sales/purchasing/inventory routes
+   * do not enforce the module gate, so their entries must stay visible
+   * even when their product is not entitled.
+   */
+  requiresModuleEnabled?: boolean
 }
 
 export interface ModuleSpec {
@@ -190,6 +199,7 @@ export const MODULES = {
       icon: "user-plus",
       path: "/crm/leads",
       label: { en: "Leads", ar: "العملاء المحتملون" },
+      requiresModuleEnabled: true,
     },
     actions: {
       list: { permission: true },
@@ -535,22 +545,6 @@ export const MODULES = {
       label: { en: "Assembly cost types", ar: "أنواع تكلفة التجميع" },
     },
     actions: CRUD,
-  },
-  bill_of_materials: {
-    product: "inventory",
-    sidebar: {
-      group: "inventory",
-      icon: "list-tree",
-      path: "/boms",
-      label: { en: "Bills of materials", ar: "قوائم المواد" },
-    },
-    actions: {
-      ...CRUD,
-      // Lifecycle goes through update permission (SPEC section 8); events only.
-      activate: { event: "activated" },
-      deactivate: { event: "deactivated" },
-      set_default: { event: "default_set" },
-    },
   },
   inventory_adjustment: {
     product: "inventory",
