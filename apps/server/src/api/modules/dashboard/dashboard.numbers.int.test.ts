@@ -40,7 +40,7 @@ describe("dashboard sales widget numbers (integration)", { timeout: 120_000 }, (
 
     const party = expectOk(
       await owner.api.post<{ id: string }>(`/party/organizations/${org.id}/parties`, {
-        json: { partyType: "COMPANY", displayName: "Numbers Customer", legalName: "Numbers Customer Ltd", roles: ["CUSTOMER"] },
+        json: { partyType: "ORGANIZATION", displayName: "Numbers Customer", legalName: "Numbers Customer Ltd", roles: ["CUSTOMER"] },
       }),
       201
     )
