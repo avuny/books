@@ -6,8 +6,12 @@ import {
 } from "../sales-order/schemas.js"
 import { STOCK_MOVEMENT_TYPES } from "../stock-movement/constants.js"
 import {
+  SYNC_ATTACHMENT_ALLOWED_TYPES,
+  SYNC_ATTACHMENT_MAX_BYTES,
+  SYNC_BOOTSTRAP_MAX_LIMIT,
   SYNC_CAPTURE_STATUSES,
   SYNC_CHANGE_OPS,
+  SYNC_CONFLICT_RESOLUTIONS,
   SYNC_ENTITIES,
   SYNC_MUTATION_OPS,
   SYNC_MUTATION_STATUSES,
@@ -280,10 +284,180 @@ export const SyncCaptureDtoSchema = z.object({
   status: z.enum(SYNC_CAPTURE_STATUSES),
   payload: z.record(z.string(), z.unknown()),
   expiresAt: datetime.nullable(),
+  /** Phase 2: the posted domain document this capture became (null until promoted). */
+  postedDocumentId: id.nullable(),
+  /** Phase 2: domain code of the last promotion failure (null when never failed). */
+  promotionErrorCode: z.string().nullable(),
   createdAt: datetime,
   updatedAt: datetime,
 })
 export type SyncCaptureDto = z.infer<typeof SyncCaptureDtoSchema>
+
+/* ---------- Phase 2: capture promotion ---------- */
+
+/**
+ * POST /sync/captures/:captureId/promote. No body: the capture IS the
+ * request (its stored patch is the price snapshot / promise / delta).
+ * The response carries the posted document id — a replay of an
+ * already-PROMOTED capture returns this same id (duplicate, never a
+ * second posting). Failures are per-capture, with the domain code in
+ * `reasonCode` and the capture left FAILED (retryable) or EXPIRED.
+ */
+export const PromoteCaptureResponseSchema = z.object({
+  captureId: id,
+  entity: SyncEntitySchema,
+  status: z.enum(SYNC_CAPTURE_STATUSES),
+  /** The posted domain document (invoice / payment / stock movement). Null when promotion failed. */
+  postedDocumentId: id.nullable(),
+  /** Human document number of the posted document, when one exists (e.g. INV-000123). */
+  postedNumber: z.string().nullable(),
+  reason: z.string().optional(),
+  reasonCode: z.string().optional(),
+})
+export type PromoteCaptureResponse = z.infer<
+  typeof PromoteCaptureResponseSchema
+>
+
+/** What promotion writes next to the capture: the change_log row for the posted document. */
+export const PromotionResultSchema = PromoteCaptureResponseSchema
+export type PromotionResult = z.infer<typeof PromotionResultSchema>
+
+/* ---------- Phase 2: bootstrap ---------- */
+
+/**
+ * GET /sync/bootstrap — full snapshot for a new device, an expired
+ * checkpoint (410 from pull), or a new scope. It is a pull from the
+ * beginning: the same change_log rows, paged the same way, plus the
+ * counts the phone needs to show progress. It NEVER 410s. The phone
+ * replaces its local store, then advances its checkpoint only after
+ * durably applying the page (same rule as pull). History older than
+ * the 90-day tombstone retention is not in the feed — a device that
+ * needs older data is out of scope for this endpoint.
+ */
+export const BootstrapQuerySchema = z.object({
+  /** Opaque cursor (a change_id) for paging the snapshot. Omit for the first page. */
+  cursor: z.string().optional(),
+  limit: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(SYNC_BOOTSTRAP_MAX_LIMIT)
+    .default(500),
+  /** The phone's device id (uuid), for per-device sync_state. */
+  deviceId: z.string().uuid().optional(),
+})
+export type BootstrapQuery = z.infer<typeof BootstrapQuerySchema>
+
+export const BootstrapResponseSchema = z.object({
+  changes: z.array(SyncChangeSchema),
+  checkpoint: z.string(),
+  hasMore: z.boolean(),
+  /** Change counts per entity in the snapshot (for progress UI). */
+  counts: z.record(z.string(), z.number().int().min(0)),
+  /** Server-side captures still awaiting promotion at snapshot time. */
+  pendingCount: z.number().int().min(0),
+  schemaVersion: z.number().int().min(1),
+  serverTime: datetime,
+})
+export type BootstrapResponse = z.infer<typeof BootstrapResponseSchema>
+
+/* ---------- Phase 2: conflicts ---------- */
+
+/**
+ * GET /sync/conflicts/:mutationId. A conflict is a stored failed
+ * result: the mutation replayed with a stale baseVersion
+ * (SYNC_VERSION_CONFLICT). The server returns the server version and
+ * row, the phone's patch (stored with the failed result — the server
+ * keeps no other copy of the outbox entry), the field-level diff
+ * (shallow, JSON-compared), and the rule that fired. The phone owns
+ * the resolution UI; the server owns the re-apply.
+ */
+export const SyncConflictSchema = z.object({
+  mutationId: id,
+  entity: SyncEntitySchema,
+  entityId: id,
+  baseVersion: z.number().int().min(0).nullable(),
+  serverVersion: z.number().int().min(0),
+  serverData: z.record(z.string(), z.unknown()),
+  /** The phone's patch, as replayed. Absent when the failed result predates Phase 2 storage. */
+  clientPatch: z.record(z.string(), z.unknown()).optional(),
+  /** Top-level keys whose client value differs from the server row. */
+  changedFields: z.array(z.string()),
+  reasonCode: z.string(),
+  reason: z.string(),
+  status: z.enum(["open", "resolved"]),
+})
+export type SyncConflict = z.infer<typeof SyncConflictSchema>
+
+/**
+ * POST /sync/conflicts/:mutationId/resolve. `resolutionId` is a fresh
+ * client UUIDv7 and IS the idempotency key for the resolution: a
+ * replay returns the stored outcome. keepMine re-applies the stored
+ * client patch at the server version; keepTheirs accepts the server
+ * row (no write); merge applies `patch` over the stored client patch
+ * at the server version. merge requires `patch`.
+ */
+export const ResolveConflictRequestSchema = z.object({
+  resolutionId: id,
+  resolution: z.enum(SYNC_CONFLICT_RESOLUTIONS),
+  patch: z.record(z.string(), z.unknown()).optional(),
+})
+export type ResolveConflictRequest = z.infer<
+  typeof ResolveConflictRequestSchema
+>
+
+export const ResolveConflictResponseSchema = z.object({
+  mutationId: id,
+  resolutionId: id,
+  resolution: z.enum(SYNC_CONFLICT_RESOLUTIONS),
+  status: z.enum(["resolved", "duplicate"]),
+  /** The re-applied mutation's result (keepMine / merge only). */
+  result: MutationResultSchema.optional(),
+})
+export type ResolveConflictResponse = z.infer<
+  typeof ResolveConflictResponseSchema
+>
+
+/* ---------- Phase 2: attachments ---------- */
+
+/**
+ * POST /sync/attachments/presign. The file itself never passes
+ * through the API: the server returns a short-lived presigned PUT
+ * URL to S3-compatible storage and the phone uploads direct. The
+ * key is server-chosen and tenant-scoped (`orgs/{orgId}/...`) — the
+ * client never supplies a path. The server verifies size / type /
+ * tenant on presign; the object is verified again when it is later
+ * attached to a document (Phase 3 confirm step — there is no
+ * server-side confirm endpoint yet, so an uploaded object is
+ * unreferenced until then).
+ */
+export const PresignAttachmentRequestSchema = z.object({
+  fileName: z.string().trim().min(1).max(255),
+  contentType: z.enum(SYNC_ATTACHMENT_ALLOWED_TYPES),
+  sizeBytes: z
+    .number()
+    .int()
+    .min(1)
+    .max(SYNC_ATTACHMENT_MAX_BYTES),
+  /** The record this attachment belongs to (for the key prefix + audit). */
+  entity: SyncEntitySchema.optional(),
+  entityId: id.optional(),
+})
+export type PresignAttachmentRequest = z.infer<
+  typeof PresignAttachmentRequestSchema
+>
+
+export const PresignAttachmentResponseSchema = z.object({
+  /** Presigned PUT URL (15 minutes). PUT the raw bytes with Content-Type set. */
+  uploadUrl: z.string().url(),
+  /** Object key in the bucket (tenant-scoped, server-chosen). */
+  key: z.string(),
+  expiresAt: datetime,
+  maxBytes: z.number().int().min(1),
+})
+export type PresignAttachmentResponse = z.infer<
+  typeof PresignAttachmentResponseSchema
+>
 
 /** The sync protocol version the phone must speak. */
 export const SyncSchemaVersionSchema = z.literal(SYNC_SCHEMA_VERSION)
