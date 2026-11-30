@@ -154,6 +154,13 @@ Do NOT merge, do NOT push to dev/main, do NOT create the PR (coordinator does th
   the service ever sees it; `CRM_DISQUALIFY_REASON_REQUIRED` is
   reachable only by direct service callers and is covered by the unit
   tests, not the integration tests.
+- Status-in-patch over HTTP (LEAD-R7): the update route has a
+  pre-validation guard that answers 409 `CRM_INVALID_TRANSITION`
+  directly when the raw patch carries a `status` key — the OpenAPI
+  validator strips the unknown key before the handler runs, so without
+  the guard a status-only PATCH died with 422 and never reached the
+  service check. The service remains the authoritative LEAD-R7 check
+  for direct callers.
 
 ## Modified Files (LP2-04)
 

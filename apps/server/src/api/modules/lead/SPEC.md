@@ -58,7 +58,12 @@ and return through `handleResult` with `moduleName: "lead"`.
 `getLead`, `qualifyLead`, …) so Orval generates `useLeadList`,
 `useCreateLead`, … Validation failures are 422. The update route passes
 the raw body (`c.req.json()`) alongside the validated body so the service
-can enforce LEAD-R7 on the key Zod strips.
+can enforce LEAD-R7 on the key Zod strips. A pre-validation guard on the
+update route (after `requireAuth`, before the OpenAPI route) also peeks at
+a clone of the raw JSON body and answers 409 `CRM_INVALID_TRANSITION`
+when the patch carries a `status` key — without it a status-only PATCH
+died with 422 because the validator strips the unknown key before the
+handler runs.
 
 ## C. Service and business logic
 
@@ -122,7 +127,7 @@ acceptance bar.
 ## D. Database responsibilities
 
 Owned table: `crm_leads` (`packages/db/src/schema/crm/crm-leads.ts`,
-migration `0051`). `status`/`source` are text + `ck_*` CHECKs;
+migration `0054`). `status`/`source` are text + `ck_*` CHECKs;
 `converted_party_id` is a plain uuid soft reference (no FK to Party);
 `owner_id` FKs `users.id` (restrict). No other CRM table is created in
 LP2. Repository methods accept an optional `Tx`.
