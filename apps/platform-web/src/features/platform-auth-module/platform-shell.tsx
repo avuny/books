@@ -112,6 +112,14 @@ export function PlatformShell({ children }: PlatformShellProps) {
               {t("shell.nav.payments")}
             </Link>
           )}
+          {hasPermission("read:platform-audit") && (
+            <Link
+              to="/audit"
+              className={buttonVariants({ variant: "ghost", size: "sm" })}
+            >
+              {t("shell.nav.audit")}
+            </Link>
+          )}
           {hasPermission("read:platform-template") && (
             <Link
               to="/templates"

@@ -13,7 +13,8 @@
       "jobs": "Jobs",
       "subscriptions": "Subscriptions",
       "templates": "Templates",
-      "payments": "Payments"
+      "payments": "Payments",
+      "audit": "Audit log"
     },
     "signOut": "Sign out",
     "signingOut": "Signing out…",
@@ -615,6 +616,17 @@
     "testSent": "Test sent to",
     "logTitle": "Recent sends",
     "logNone": "Nothing sent yet."
+  },
+  "audit": {
+    "title": "Audit log",
+    "description": "Every admin change, newest first. Values under credential-looking keys are masked.",
+    "resource": "Resource (e.g. payment)",
+    "action": "Action (e.g. confirm)",
+    "none": "No events match.",
+    "system": "System",
+    "details": "Before and after",
+    "newer": "Newer",
+    "older": "Older"
   },
   "payments": {
     "title": "Payments",
