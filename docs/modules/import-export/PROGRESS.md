@@ -204,3 +204,9 @@ Phase 8 deviations:
 - Import: the ZIP central directory is inspected before the reader runs (nothing inflated). Refused as `UNSAFE_FILE`: over 50 MB uncompressed, ratio above 100, macros (`vbaProject.bin`), external links, embedded objects, ActiveX, odd paths, ZIP64, more than 2,000 entries. Bomb fixtures are synthetic central directories in `xlsx.test.ts`. The reader never evaluates formulas.
 - Export: `buildWorkbook` writes one sheet per entity (valid, unique sheet names, optional right-to-left view). `buildXlsx` stays as the single-sheet wrapper. AC8 neutralizer unchanged and tested on multiple sheets.
 - Not done yet: QuickBooks, Zoho and Odoo XLSX layouts (headers unverified, waits for real sample files, phases 11 to 13); wiring multi-sheet export to a job option.
+
+## Phase 14 (#147), part 1: package manifest and builder (pure)
+
+- `migration-package.ts`: dependency order, scopes (master data, master plus opening balances, full supported data; historical posted documents are not offered), ZIP builder (stored entries, no new library) with `manifest.json` (entity order, row counts, bytes, SHA-256, omitted records with codes, missing relations), and `verifyManifest` (checksums, sizes, order, stray or missing files). AC21 unit part.
+- Not done: wiring to a job and route, package import with resume per entity (needs the ZIP reading library approval from phase 12), reconciliation reports (trial balance, stock on hand; stock on hand touches costing, Bot-003).
+- Note: `module-deps.test.ts` fails on dev itself (`crm -> purchasing` via lead importing party), not from this change.
