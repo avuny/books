@@ -20,5 +20,31 @@
     "stock_snapshot": "Stock",
     "stock_value": "Stock value",
     "recent_activity": "Recent activity"
+  },
+  "ui": {
+    "title": "Dashboard",
+    "subtitle": "How the business is doing",
+    "range": {
+      "label": "Period",
+      "this_month": "This month",
+      "last_month": "Last month",
+      "this_quarter": "This quarter",
+      "this_year": "This year",
+      "last_12_months": "Last 12 months"
+    },
+    "compare": "Compare with the previous period",
+    "orgDetails": "Organization details",
+    "loading": "Loading",
+    "retry": "Try again",
+    "error": "This number could not be loaded.",
+    "noWidgets": "Nothing to show for your role yet.",
+    "previous": "Previous period",
+    "change": "Change",
+    "noChange": "No change base",
+    "asOf": "As of {date}",
+    "period": "{from} to {to}",
+    "gross": "Before credit notes",
+    "otherCurrencies": "{count} more in other currencies, not added",
+    "marginLabel": "Margin"
   }
 }
