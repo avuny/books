@@ -106,7 +106,7 @@ Enabling: allowed any time. The existing default warehouse stays the default. No
 
 Plan rule (owner decision): multi-warehouse is a Pro feature. Below Pro it shows as locked with an "upgrade to Pro" prompt (`showLocked`), not hidden. A Pro organization can enable it.
 
-Disabling (owner decision): **not possible once enabled.** The class is `irreversible` (section 6). The enable step shows a clear warning and asks for confirmation, because it cannot be undone from the app. Reason: once stock, documents and reservations exist per warehouse, going back to one warehouse would mean moving or rewriting history. Nothing about the switch is deleted if the plan later drops the feature, see section 7.
+Disabling (owner decision): **not possible once enabled.** The class is `irreversible` (section 6). The enable step shows a clear warning and asks for confirmation, because it cannot be undone from the app. Owner's reason: multi-warehouse creates stock movements and staff assignments (who works in which warehouse) that are hard to unwind. Going back to one warehouse would mean moving or rewriting that history. Nothing about the switch is deleted if the plan later drops the feature, see section 7.
 
 Bins (`feature.bin_locations`) are a separate key. If bins turn out to be part of multi-warehouse (decision D3) they inherit the same plan rule and irreversibility. If a single warehouse may use bins, bins stay `structural`: turning them off requires every stock line to sit in the warehouse's default bin or have none (blocker list).
 
@@ -159,13 +159,13 @@ Common rules:
 
 ### Which other features fit `irreversible` (proposal, not decided)
 
-Rule of thumb: a feature is irreversible when turning it off would need existing posted data to be moved or rewritten, and the precheck approach cannot make that safe.
+Owner decision: not every feature is irreversible. The class is kept only for features that create structural data of this kind (stock movements, staff assignments, posted amounts that depend on the feature) that is hard to unwind. Every other feature stays toggleable under the `none`, `new_documents` or `structural` rules, so a customer can switch it on and off. Rule of thumb for proposing the class: turning the feature off would need existing posted data to be moved or rewritten, and a precheck cannot make that safe.
 
 | Feature | Proposed class | Why |
 |---|---|---|
-| `multi_warehouse` | irreversible (decided) | Stock, documents and reservations are per warehouse. |
+| `multi_warehouse` | irreversible (decided) | Creates stock movements and staff assignments per warehouse (owner's reason). |
 | `bin_locations` | irreversible if part of multi-warehouse, otherwise structural | Stock lines point at bins. |
-| `multi_currency` (not built) | irreversible | Posted documents and journals carry foreign amounts and rates. |
+| `multi_currency` (not built) | irreversible, to confirm when designed | Posted documents and journals would carry foreign amounts and rates. Not decided. |
 | `period_close` | structural | Closed periods can be reopened by an admin, so a precheck is enough. |
 | `valuation_choice`, `batch_tracking`, `expiry_tracking` | structural per item | Already locked per item once stock exists (item rule). The org switch only gates new items. |
 | `payment_accounts` | new_documents | Posted documents keep their accounts, nothing needs rewriting (D4 covers drafts). |
