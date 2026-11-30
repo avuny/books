@@ -1,5 +1,6 @@
 // Learn more: https://docs.expo.dev/guides/customizing-metro
 const { getDefaultConfig } = require('expo/metro-config');
+const { withUniwindConfig } = require('uniwind/metro');
 
 const config = getDefaultConfig(__dirname);
 
@@ -14,6 +15,9 @@ config.transformer = {
   },
 };
 
+// Drizzle migrations are .sql files — Metro must resolve them.
+config.resolver.sourceExts.push('sql');
+
 // Monorepo: resolve workspace packages (@avuny/*) from the repo root.
 config.watchFolders = [__dirname, `${__dirname}/../..`];
 config.resolver = {
@@ -21,4 +25,8 @@ config.resolver = {
   nodeModulesPaths: [`${__dirname}/node_modules`, `${__dirname}/../../node_modules`],
 };
 
-module.exports = config;
+// withUniwindConfig MUST be the outermost wrapper.
+module.exports = withUniwindConfig(config, {
+  cssEntryFile: './global.css',
+  dtsFile: './uniwind-types.d.ts',
+});
