@@ -161,11 +161,18 @@ describe("opportunity routes (integration)", { timeout: 120_000 }, () => {
         403
       )
 
-      // Writes: 403, including lifecycle transitions.
+      // Writes: 403, including lifecycle transitions. (Bodies are
+      // schema-valid: route validation runs before the permission check,
+      // so a malformed body would 422 instead of reaching the service.)
       const lead = await createLead(owner, org)
       expectFailure(
         await outsider.api.post(base, {
-          json: { leadId: lead.id, title: "Nope" },
+          json: {
+            leadId: lead.id,
+            title: "Nope",
+            ownerId: outsider.id,
+            currencyCode: "USD",
+          },
         }),
         403
       )
@@ -201,7 +208,12 @@ describe("opportunity routes (integration)", { timeout: 120_000 }, () => {
 
       await expectFailure(
         await owner.api.post(base, {
-          json: { leadId: randomUUID(), title: "Locked Out" },
+          json: {
+            leadId: randomUUID(),
+            title: "Locked Out",
+            ownerId: owner.id,
+            currencyCode: "USD",
+          },
         }),
         403,
         OpportunityErrorCode.CRM_MODULE_DISABLED
@@ -490,6 +502,7 @@ describe("opportunity routes (integration)", { timeout: 120_000 }, () => {
             leadId: lead.id,
             title: `Blocker ${uniqueId()}`,
             ownerId: owner.id,
+            currencyCode: "USD",
           },
         }),
         201
@@ -616,7 +629,12 @@ describe("opportunity routes (integration)", { timeout: 120_000 }, () => {
       const { owner, org } = await createCrmTenant()
       await expectFailure(
         await owner.api.post(opportunityBase(org.id), {
-          json: { leadId: randomUUID(), title: "Ghost lead" },
+          json: {
+            leadId: randomUUID(),
+            title: "Ghost lead",
+            ownerId: owner.id,
+            currencyCode: "USD",
+          },
         }),
         404,
         OpportunityErrorCode.CRM_LEAD_NOT_FOUND
