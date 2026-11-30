@@ -68,6 +68,10 @@ const DIR_PRODUCT_OVERRIDES: Record<string, readonly ProductModuleKey[]> = {
   // Customers and vendors share tables (SPEC 2.4): the dir serves both the
   // sales and the purchasing product modules.
   party: ["sales", "purchasing"],
+  // CRM activities (issue #238): the dir is named after the domain (lead /
+  // opportunity precedent) while the registry resource is `crm_activity`
+  // (SPEC §8), so the kebab-dir = snake-key mapping cannot find it.
+  activity: ["crm"],
 }
 
 const dirProducts = (dir: string): readonly ProductModuleKey[] => {

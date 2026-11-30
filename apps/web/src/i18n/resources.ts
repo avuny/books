@@ -3,6 +3,10 @@ import {
   accountingTranslationsEn,
 } from "@avuny/contracts/accounting"
 import {
+  activityTranslationsAr,
+  activityTranslationsEn,
+} from "@avuny/contracts/activity"
+import {
   billOfMaterialsTranslationsAr,
   billOfMaterialsTranslationsEn,
 } from "@avuny/contracts/bill-of-materials"
@@ -139,6 +143,7 @@ import {
 export const resources = {
   en: {
     accounting: accountingTranslationsEn,
+    activity: activityTranslationsEn,
     batch: batchTranslationsEn,
     common: commonTranslationsEn,
     "assembly-cost-type": assemblyCostTypeTranslationsEn,
@@ -180,6 +185,7 @@ export const resources = {
   },
   ar: {
     accounting: accountingTranslationsAr,
+    activity: activityTranslationsAr,
     batch: batchTranslationsAr,
     common: commonTranslationsAr,
     "assembly-cost-type": assemblyCostTypeTranslationsAr,

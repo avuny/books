@@ -6,6 +6,7 @@ import {
     index,
     pgTable,
     text,
+    unique,
     uuid,
 } from "drizzle-orm/pg-core"
 import {
@@ -91,6 +92,11 @@ export const crmOpportunities = pgTable(
         ...softDelete(),
     },
     (t) => [
+        // Composite FK target for CRM children (activities): the
+        // activity table references (org_id, id) — without this unique
+        // Postgres rejects the FK (42830). Added in ACT-P1 (issue #238);
+        // the lead table has had its equivalent since LP1.
+        unique("ux_crm_opportunity_org_id").on(t.orgId, t.id),
         foreignKey({
             name: "fk_crm_opportunity_lead",
             columns: [t.orgId, t.leadId],

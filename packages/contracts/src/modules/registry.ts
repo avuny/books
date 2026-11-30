@@ -214,6 +214,33 @@ export const MODULES = {
     },
   },
 
+  // -- crm: activity -------------------------------------------------------
+  // Activity (ACT-P1, issue #238): the third CRM resource. `list` is a
+  // distinct action (lead precedent). `complete` is a grantable lifecycle
+  // permission (SPEC §8, ACT-D3); `cancel` is event-only — its endpoint
+  // checks `complete:crm_activity` (SPEC §6.4). Sidebar entry is the
+  // follow-ups view (/crm/follow-ups); the timeline lives on lead/deal
+  // detail pages and needs no separate entry.
+  crm_activity: {
+    product: "crm",
+    sidebar: {
+      group: "crm",
+      icon: "calendar-clock",
+      path: "/crm/follow-ups",
+      label: { en: "Follow-ups", ar: "المتابعات" },
+      requiresModuleEnabled: true,
+    },
+    actions: {
+      list: { permission: true },
+      create: { permission: true, event: "created" },
+      read: { permission: true },
+      update: { permission: true, event: "updated" },
+      delete: { permission: true, event: "deleted" },
+      complete: { permission: true, event: "completed" },
+      cancel: { event: "cancelled" },
+    },
+  },
+
   // -- crm: opportunity ----------------------------------------------------
   // Deal (DEAL-P1, issue #237): the second CRM resource. `list` is a
   // distinct action (lead precedent). `win` / `lose` are grantable

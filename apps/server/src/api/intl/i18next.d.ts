@@ -1,4 +1,5 @@
 import type accountingEn from "./locales/accounting/en.json"
+import type activityEn from "./locales/activity/en.json"
 import type adminEn from "./locales/admin/en.json"
 import type assemblyCostTypeEn from "./locales/assembly-cost-type/en.json"
 import type authEn from "./locales/auth/en.json"
@@ -39,6 +40,7 @@ import type warehouseEn from "./locales/warehouse/en.json"
 import type warehouseLocationEn from "./locales/warehouse-location/en.json"
 
 type AccountingMessages = typeof accountingEn
+type ActivityMessages = typeof activityEn
 type AdminMessages = typeof adminEn
 type AssemblyCostTypeMessages = typeof assemblyCostTypeEn
 type AuthMessages = typeof authEn
@@ -83,6 +85,7 @@ declare module "i18next" {
     defaultNS: "otp"
     resources: {
       accounting: AccountingMessages
+      activity: ActivityMessages
       admin: AdminMessages
       "assembly-cost-type": AssemblyCostTypeMessages
       assemblyCostType: AssemblyCostTypeMessages

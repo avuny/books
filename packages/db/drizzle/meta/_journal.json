@@ -428,6 +428,13 @@
       "when": 1796053165912,
       "tag": "0060_payment_provider_secret_ref_check",
       "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1796056948816,
+      "tag": "0061_crm_activities",
+      "breakpoints": true
     }
   ]
 }

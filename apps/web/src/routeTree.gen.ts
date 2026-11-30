@@ -35,6 +35,7 @@ import { Route as OrganizationOrgIdWarehouseRouteImport } from './routes/organiz
 import { Route as OrganizationOrgIdBomsIndexRouteImport } from './routes/organization/$orgId/boms/index'
 import { Route as OrganizationOrgIdBomsBomIdRouteImport } from './routes/organization/$orgId/boms/$bomId'
 import { Route as OrganizationOrgIdBomsNewRouteImport } from './routes/organization/$orgId/boms/new'
+import { Route as OrganizationOrgIdCrmFollowUpsRouteImport } from './routes/organization/$orgId/crm/follow-ups'
 import { Route as OrganizationOrgIdCrmPipelineRouteImport } from './routes/organization/$orgId/crm/pipeline'
 import { Route as OrganizationOrgIdCustomerPaymentsIndexRouteImport } from './routes/organization/$orgId/customer-payments/index'
 import { Route as OrganizationOrgIdCustomersIndexRouteImport } from './routes/organization/$orgId/customers/index'
@@ -228,6 +229,12 @@ const OrganizationOrgIdBomsNewRoute =
   OrganizationOrgIdBomsNewRouteImport.update({
     id: '/boms/new',
     path: '/boms/new',
+    getParentRoute: () => OrganizationOrgIdRouteRoute,
+  } as any)
+const OrganizationOrgIdCrmFollowUpsRoute =
+  OrganizationOrgIdCrmFollowUpsRouteImport.update({
+    id: '/crm/follow-ups',
+    path: '/crm/follow-ups',
     getParentRoute: () => OrganizationOrgIdRouteRoute,
   } as any)
 const OrganizationOrgIdCrmPipelineRoute =
@@ -593,6 +600,7 @@ export interface FileRoutesByFullPath {
   '/organization/$orgId/': typeof OrganizationOrgIdIndexRoute
   '/organization/$orgId/boms/$bomId': typeof OrganizationOrgIdBomsBomIdRoute
   '/organization/$orgId/boms/new': typeof OrganizationOrgIdBomsNewRoute
+  '/organization/$orgId/crm/follow-ups': typeof OrganizationOrgIdCrmFollowUpsRoute
   '/organization/$orgId/crm/pipeline': typeof OrganizationOrgIdCrmPipelineRoute
   '/organization/$orgId/customers/$partyId': typeof OrganizationOrgIdCustomersPartyIdRoute
   '/organization/$orgId/inventory-adjustments/$adjustmentId': typeof OrganizationOrgIdInventoryAdjustmentsAdjustmentIdRoute
@@ -671,6 +679,7 @@ export interface FileRoutesByTo {
   '/organization/$orgId': typeof OrganizationOrgIdIndexRoute
   '/organization/$orgId/boms/$bomId': typeof OrganizationOrgIdBomsBomIdRoute
   '/organization/$orgId/boms/new': typeof OrganizationOrgIdBomsNewRoute
+  '/organization/$orgId/crm/follow-ups': typeof OrganizationOrgIdCrmFollowUpsRoute
   '/organization/$orgId/crm/pipeline': typeof OrganizationOrgIdCrmPipelineRoute
   '/organization/$orgId/customers/$partyId': typeof OrganizationOrgIdCustomersPartyIdRoute
   '/organization/$orgId/inventory-adjustments/$adjustmentId': typeof OrganizationOrgIdInventoryAdjustmentsAdjustmentIdRoute
@@ -756,6 +765,7 @@ export interface FileRoutesById {
   '/organization/$orgId/': typeof OrganizationOrgIdIndexRoute
   '/organization/$orgId/boms/$bomId': typeof OrganizationOrgIdBomsBomIdRoute
   '/organization/$orgId/boms/new': typeof OrganizationOrgIdBomsNewRoute
+  '/organization/$orgId/crm/follow-ups': typeof OrganizationOrgIdCrmFollowUpsRoute
   '/organization/$orgId/crm/pipeline': typeof OrganizationOrgIdCrmPipelineRoute
   '/organization/$orgId/customers/$partyId': typeof OrganizationOrgIdCustomersPartyIdRoute
   '/organization/$orgId/inventory-adjustments/$adjustmentId': typeof OrganizationOrgIdInventoryAdjustmentsAdjustmentIdRoute
@@ -842,6 +852,7 @@ export interface FileRouteTypes {
     | '/organization/$orgId/'
     | '/organization/$orgId/boms/$bomId'
     | '/organization/$orgId/boms/new'
+    | '/organization/$orgId/crm/follow-ups'
     | '/organization/$orgId/crm/pipeline'
     | '/organization/$orgId/customers/$partyId'
     | '/organization/$orgId/inventory-adjustments/$adjustmentId'
@@ -920,6 +931,7 @@ export interface FileRouteTypes {
     | '/organization/$orgId'
     | '/organization/$orgId/boms/$bomId'
     | '/organization/$orgId/boms/new'
+    | '/organization/$orgId/crm/follow-ups'
     | '/organization/$orgId/crm/pipeline'
     | '/organization/$orgId/customers/$partyId'
     | '/organization/$orgId/inventory-adjustments/$adjustmentId'
@@ -1004,6 +1016,7 @@ export interface FileRouteTypes {
     | '/organization/$orgId/'
     | '/organization/$orgId/boms/$bomId'
     | '/organization/$orgId/boms/new'
+    | '/organization/$orgId/crm/follow-ups'
     | '/organization/$orgId/crm/pipeline'
     | '/organization/$orgId/customers/$partyId'
     | '/organization/$orgId/inventory-adjustments/$adjustmentId'
@@ -1253,6 +1266,13 @@ declare module '@tanstack/react-router' {
       path: '/boms/new'
       fullPath: '/organization/$orgId/boms/new'
       preLoaderRoute: typeof OrganizationOrgIdBomsNewRouteImport
+      parentRoute: typeof OrganizationOrgIdRouteRoute
+    }
+    '/organization/$orgId/crm/follow-ups': {
+      id: '/organization/$orgId/crm/follow-ups'
+      path: '/crm/follow-ups'
+      fullPath: '/organization/$orgId/crm/follow-ups'
+      preLoaderRoute: typeof OrganizationOrgIdCrmFollowUpsRouteImport
       parentRoute: typeof OrganizationOrgIdRouteRoute
     }
     '/organization/$orgId/crm/pipeline': {
@@ -1708,6 +1728,7 @@ interface OrganizationOrgIdRouteRouteChildren {
   OrganizationOrgIdIndexRoute: typeof OrganizationOrgIdIndexRoute
   OrganizationOrgIdBomsBomIdRoute: typeof OrganizationOrgIdBomsBomIdRoute
   OrganizationOrgIdBomsNewRoute: typeof OrganizationOrgIdBomsNewRoute
+  OrganizationOrgIdCrmFollowUpsRoute: typeof OrganizationOrgIdCrmFollowUpsRoute
   OrganizationOrgIdCrmPipelineRoute: typeof OrganizationOrgIdCrmPipelineRoute
   OrganizationOrgIdCustomersPartyIdRoute: typeof OrganizationOrgIdCustomersPartyIdRoute
   OrganizationOrgIdInventoryAdjustmentsAdjustmentIdRoute: typeof OrganizationOrgIdInventoryAdjustmentsAdjustmentIdRoute
@@ -1778,6 +1799,7 @@ const OrganizationOrgIdRouteRouteChildren: OrganizationOrgIdRouteRouteChildren =
     OrganizationOrgIdIndexRoute: OrganizationOrgIdIndexRoute,
     OrganizationOrgIdBomsBomIdRoute: OrganizationOrgIdBomsBomIdRoute,
     OrganizationOrgIdBomsNewRoute: OrganizationOrgIdBomsNewRoute,
+    OrganizationOrgIdCrmFollowUpsRoute: OrganizationOrgIdCrmFollowUpsRoute,
     OrganizationOrgIdCrmPipelineRoute: OrganizationOrgIdCrmPipelineRoute,
     OrganizationOrgIdCustomersPartyIdRoute:
       OrganizationOrgIdCustomersPartyIdRoute,

@@ -1,4 +1,5 @@
 import { relations } from "drizzle-orm"
+import { crmActivities } from "./crm-activities.js"
 import { crmLeads } from "./crm-leads.js"
 import { crmOpportunities } from "./crm-opportunities.js"
 
@@ -17,6 +18,30 @@ export const crmOpportunitiesRelations = relations(
         lead: one(crmLeads, {
             fields: [crmOpportunities.orgId, crmOpportunities.leadId],
             references: [crmLeads.orgId, crmLeads.id],
+        }),
+    })
+)
+
+// crm_activities references exactly one parent (lead XOR opportunity)
+// through composite FKs (org_id, parent_id) -> (org_id, id), and its
+// follow-up through the composite self-FK (org_id,
+// follow_up_activity_id) -> (org_id, id). assignee_id / created_by are
+// plain references to the global users table, so there is intentionally
+// no relation to users here.
+export const crmActivitiesRelations = relations(
+    crmActivities,
+    ({ one }) => ({
+        lead: one(crmLeads, {
+            fields: [crmActivities.orgId, crmActivities.leadId],
+            references: [crmLeads.orgId, crmLeads.id],
+        }),
+        opportunity: one(crmOpportunities, {
+            fields: [crmActivities.orgId, crmActivities.opportunityId],
+            references: [crmOpportunities.orgId, crmOpportunities.id],
+        }),
+        followUp: one(crmActivities, {
+            fields: [crmActivities.orgId, crmActivities.followUpActivityId],
+            references: [crmActivities.orgId, crmActivities.id],
         }),
     })
 )
