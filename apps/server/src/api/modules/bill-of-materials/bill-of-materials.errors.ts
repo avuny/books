@@ -31,6 +31,6 @@ export const billOfMaterialsErrorsHttpMap = {
   },
   ITEM_HAS_ACTIVE_BOM: {
     statusCode: 409,
-    responseMessage: "This item is the output of an active bill of materials. Deactivate that BOM first",
+    responseMessage: "This item is used by an active bill of materials. Deactivate that BOM first",
   },
 } as const satisfies Record<BillOfMaterialsErrorCode, ErrorMeta>

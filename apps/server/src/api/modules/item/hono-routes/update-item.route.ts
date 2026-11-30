@@ -3,6 +3,7 @@ import { z } from "@avuny/zod"
 import { createOpenAPIRouter, handleResult, getRequestLocale } from "@avuny/hono"
 import { globalErrorResponses } from "@avuny/utils"
 import { trans } from "../../../intl/i18next.js"
+import { billOfMaterialsErrorsHttpMap } from "../../bill-of-materials/bill-of-materials.errors.js"
 import { itemErrorsHttpMap as errors } from "../item.errors.js"
 import { requirePermission as defaultRequirePermission } from "../../role/role.middleware.js"
 import { honoPath, jsonError, jsonOk } from "../../shared/route-helpers.js"
@@ -27,9 +28,11 @@ const rawErrorMap = {
   ITEM_UNIT_COLLECTION_INVALID: errors.ITEM_UNIT_COLLECTION_INVALID,
   ITEM_UNIT_INVALID: errors.ITEM_UNIT_INVALID,
   ITEM_UNIT_PRICE_UNIT_INVALID: errors.ITEM_UNIT_PRICE_UNIT_INVALID,
+  // The BOM guard is the update port's bomUsage dep, so this error is not in the item error map.
+  ITEM_HAS_ACTIVE_BOM: billOfMaterialsErrorsHttpMap.ITEM_HAS_ACTIVE_BOM,
 } as const
 
-const errorMap = rawErrorMap as Record<Code, (typeof rawErrorMap)[keyof typeof rawErrorMap]>
+const errorMap = rawErrorMap as unknown as Record<Code, (typeof rawErrorMap)[keyof typeof rawErrorMap]>
 
 export const updateItemRoute = ({
   service,

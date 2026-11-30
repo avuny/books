@@ -12,7 +12,7 @@
     "BOM_COST_TYPE_INVALID": "A cost line needs an active cost type, and the amount must equal quantity times rate when both are given.",
     "BOM_SCRAP_INVALID": "Scrap must be between 0 and 100 with up to 2 decimals.",
     "BOM_IN_USE": "This bill of materials is referenced by an assembly order. Deactivate it instead.",
-    "ITEM_HAS_ACTIVE_BOM": "This item is the output of an active bill of materials. Deactivate that BOM first."
+    "ITEM_HAS_ACTIVE_BOM": "This item is used by an active bill of materials. Deactivate that BOM first."
   },
   "page": {
     "title": "Bills of materials",

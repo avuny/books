@@ -63,8 +63,8 @@ describe("bill-of-materials routes (integration)", { timeout: 120_000 }, () => {
         }),
         201
       )
-    // A: 10 base units in stock at 1.10 major (110 minor) per unit
-    const itemA = await makeItem("Component A", { openingStock: { lines: [{ locationId: bin!.id, quantity: "10", cost: "1.10" }] } })
+    // A: 10 base units in stock at 110 minor per unit (opening stock cost is entered in minor units)
+    const itemA = await makeItem("Component A", { openingStock: { lines: [{ locationId: bin!.id, quantity: "10", cost: "110" }] } })
     // B: no stock, cost price 10 major per base unit
     const itemB = await makeItem("Component B", { costPrice: "10" })
     // OUT and A2 can be assembled
