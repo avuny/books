@@ -1,0 +1,42 @@
+export declare const PARTY_TYPES: readonly ["PERSON", "ORGANIZATION"];
+export type PartyType = (typeof PARTY_TYPES)[number];
+export declare const PARTY_SALUTATIONS: readonly ["MR", "MS", "MRS", "DR", "PROF", "OTHER"];
+export type PartySalutation = (typeof PARTY_SALUTATIONS)[number];
+export declare const PARTY_ROLES: readonly ["CUSTOMER", "VENDOR"];
+export type PartyRole = (typeof PARTY_ROLES)[number];
+export declare const PARTY_OPPOSITE_ROLE: {
+    readonly CUSTOMER: "VENDOR";
+    readonly VENDOR: "CUSTOMER";
+};
+export declare const PARTY_AUDIT_EVENTS: {
+    readonly CUSTOMER_CREATED: "customer.created";
+    readonly CUSTOMER_UPDATED: "customer.updated";
+    readonly CUSTOMER_DEACTIVATED: "customer.deactivated";
+    readonly CUSTOMER_REACTIVATED: "customer.reactivated";
+    readonly VENDOR_CREATED: "vendor.created";
+    readonly VENDOR_UPDATED: "vendor.updated";
+    readonly VENDOR_DEACTIVATED: "vendor.deactivated";
+    readonly VENDOR_REACTIVATED: "vendor.reactivated";
+};
+export declare const PARTY_DISPLAY_NAME_MAX_LENGTH = 150;
+export declare const PARTY_LEGAL_NAME_MAX_LENGTH = 200;
+export declare const PARTY_TAX_NUMBER_MAX_LENGTH = 50;
+export declare const PARTY_WEBSITE_MAX_LENGTH = 255;
+export declare const PARTY_NOTES_MAX_LENGTH = 2000;
+export declare const PARTY_EMAIL_MAX_LENGTH = 254;
+export declare const PARTY_PHONE_MIN_DIGITS = 3;
+export declare const PARTY_PHONE_MAX_LENGTH = 32;
+export declare const PARTY_CONTACT_LABEL_MAX_LENGTH = 50;
+export declare const PARTY_ADDRESS_LINE_MAX_LENGTH = 200;
+export declare const PARTY_CITY_MAX_LENGTH = 100;
+export declare const PARTY_STATE_MAX_LENGTH = 100;
+export declare const PARTY_POSTAL_CODE_MAX_LENGTH = 20;
+export declare const PARTY_COUNTRY_CODE_PATTERN = "^[A-Z]{2}$";
+export declare const PARTY_CONTACTS_MAX_COUNT = 10;
+export declare const PARTY_DEFAULT_PAGE = 1;
+export declare const PARTY_DEFAULT_PAGE_SIZE = 20;
+export declare const PARTY_MAX_PAGE_SIZE = 100;
+export declare const PARTY_SEARCH_MAX_LENGTH = 100;
+export declare const PARTY_OPTION_DEFAULT_LIMIT = 20;
+export declare const PARTY_OPTION_MAX_LIMIT = 50;
+//# sourceMappingURL=constants.d.ts.map

@@ -1,0 +1,65 @@
+import { describe, expect, it } from "vitest";
+import { PRODUCT_MODULES } from "../modules/product-modules.js";
+import { PLAN_CODE_PATTERN } from "./constants.js";
+import { EntitlementKeySchema } from "./schemas.js";
+import { SYSTEM_PLANS, systemPlanEntitlements } from "./system-plans.js";
+describe("system plans", () => {
+    it("have unique valid codes and increasing tiers", () => {
+        const codes = SYSTEM_PLANS.map((p) => p.code);
+        expect(new Set(codes).size).toBe(codes.length);
+        for (const c of codes)
+            expect(c).toMatch(PLAN_CODE_PATTERN);
+        const tiers = SYSTEM_PLANS.map((p) => p.tier);
+        expect([...tiers].sort((a, b) => a - b)).toEqual(tiers);
+    });
+    it("seed only valid catalog keys (R6) and never list core", () => {
+        for (const plan of SYSTEM_PLANS) {
+            expect(plan.modules).not.toContain("core");
+            for (const e of systemPlanEntitlements(plan)) {
+                expect(EntitlementKeySchema.safeParse(e.key).success).toBe(true);
+                expect(typeof e.value).toBe("boolean");
+            }
+        }
+    });
+    it("every included module has its hard dependencies included (dependency closure)", () => {
+        for (const plan of SYSTEM_PLANS) {
+            const included = new Set(systemPlanEntitlements(plan)
+                .filter((e) => e.value)
+                .map((e) => e.key));
+            for (const m of included) {
+                const spec = PRODUCT_MODULES[m.slice(7)];
+                for (const dep of spec.dependsOn) {
+                    if (dep === "core")
+                        continue;
+                    expect(included.has(`module.${dep}`), `${plan.code}: ${m} needs module.${dep}`).toBe(true);
+                }
+            }
+        }
+    });
+    it("legacy is hidden, not purchasable, and has every switchable module", () => {
+        const legacy = SYSTEM_PLANS.find((p) => p.code === "legacy");
+        expect(legacy.isPublic).toBe(false);
+        expect(legacy.isPurchasable).toBe(false);
+        const switchable = Object.entries(PRODUCT_MODULES)
+            .filter(([, s]) => s.switchable)
+            .map(([k]) => `module.${k}`);
+        expect(systemPlanEntitlements(legacy)
+            .filter((e) => e.value)
+            .map((e) => e.key)
+            .sort()).toEqual(switchable.sort());
+    });
+    it("the ladder only grows: each plan includes what the one below it has", () => {
+        const ladder = SYSTEM_PLANS.filter((p) => p.code !== "legacy").sort((a, b) => a.tier - b.tier);
+        for (let i = 1; i < ladder.length; i++) {
+            const below = new Set(ladder[i - 1].modules);
+            for (const m of below)
+                expect(ladder[i].modules).toContain(m);
+        }
+    });
+    it("only hidden plans are unpurchasable among public ones except Free", () => {
+        for (const p of SYSTEM_PLANS) {
+            if (p.isPurchasable)
+                expect(p.isPublic).toBe(true);
+        }
+    });
+});

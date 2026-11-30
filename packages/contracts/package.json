@@ -35,6 +35,11 @@
       "import": "./dist/batch/index.js",
       "default": "./dist/batch/index.js"
     },
+    "./bill-of-materials": {
+      "types": "./dist/bill-of-materials/index.d.ts",
+      "import": "./dist/bill-of-materials/index.js",
+      "default": "./dist/bill-of-materials/index.js"
+    },
     "./common": {
       "types": "./dist/common/index.d.ts",
       "import": "./dist/common/index.js",

@@ -536,6 +536,22 @@ export const MODULES = {
     },
     actions: CRUD,
   },
+  bill_of_materials: {
+    product: "inventory",
+    sidebar: {
+      group: "inventory",
+      icon: "list-tree",
+      path: "/boms",
+      label: { en: "Bills of materials", ar: "قوائم المواد" },
+    },
+    actions: {
+      ...CRUD,
+      // Lifecycle goes through update permission (SPEC section 8); events only.
+      activate: { event: "activated" },
+      deactivate: { event: "deactivated" },
+      set_default: { event: "default_set" },
+    },
+  },
   inventory_adjustment: {
     product: "inventory",
     sidebar: {

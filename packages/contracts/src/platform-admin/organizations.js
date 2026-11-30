@@ -1,0 +1,97 @@
+import { z } from "@avuny/zod";
+/**
+ * Organizations screens (A4-01, PA-R13, PA-R14). Account-level metadata and counts only: never
+ * the customer's business data, never a secret.
+ */
+export const PlatformOrganizationErrorCode = {
+    ORGANIZATION_NOT_FOUND: "ORGANIZATION_NOT_FOUND",
+    INVALID_CURSOR: "INVALID_CURSOR",
+    PLAN_NOT_FOUND: "PLAN_NOT_FOUND",
+    PLAN_NOT_PUBLISHED: "PLAN_NOT_PUBLISHED",
+    ALREADY_ON_PLAN: "ALREADY_ON_PLAN",
+    NO_TRIAL: "NO_TRIAL",
+    ENTITLEMENT_KEY_UNKNOWN: "ENTITLEMENT_KEY_UNKNOWN",
+    OVERRIDE_NOT_FOUND: "OVERRIDE_NOT_FOUND",
+};
+export const PlatformOrganizationListQuerySchema = z.object({
+    search: z.string().trim().max(100).optional(),
+    status: z.enum(["active", "suspended", "closed"]).optional(),
+    country: z.string().length(2).optional(),
+    limit: z.coerce.number().int().min(1).max(100).default(25),
+    cursor: z.string().max(200).optional(),
+});
+export const PlatformOrganizationListItemSchema = z.object({
+    id: z.string().uuid(),
+    code: z.string(),
+    name: z.string(),
+    status: z.string(),
+    countryCode: z.string().nullable(),
+    createdAt: z.string(),
+    ownerEmail: z.string().nullable(),
+    memberCount: z.number().int(),
+    planName: z.string().nullable(),
+    subscriptionStatus: z.string().nullable(),
+    accessState: z.string().nullable(),
+});
+export const PlatformOrganizationListSchema = z.object({
+    items: z.array(PlatformOrganizationListItemSchema),
+    /** Pass back as `cursor` for the next page; null on the last page. */
+    nextCursor: z.string().nullable(),
+});
+export const PlatformOrganizationDetailSchema = PlatformOrganizationListItemSchema.extend({
+    defaultCurrency: z.string(),
+    timezone: z.string(),
+    trialUsedAt: z.string().nullable(),
+    limitsGraceUntil: z.string().nullable(),
+    members: z.object({
+        owner: z.number().int(),
+        managed: z.number().int(),
+        portal: z.number().int(),
+        inactive: z.number().int(),
+    }),
+    subscription: z
+        .object({
+        id: z.string().uuid(),
+        status: z.string(),
+        planCode: z.string(),
+        planVersion: z.number().int().nullable(),
+        pendingPlanVersion: z.number().int().nullable(),
+        trialEndsAt: z.string().nullable(),
+        currentPeriodStart: z.string().nullable(),
+        currentPeriodEnd: z.string().nullable(),
+        cancelAtPeriodEnd: z.boolean(),
+    })
+        .nullable(),
+    /** Owner switches. A module with no row follows the catalog default. */
+    modules: z.array(z.object({ key: z.string(), enabled: z.boolean() })),
+    overrides: z.array(z.object({
+        key: z.string(),
+        value: z.union([z.boolean(), z.string(), z.number()]),
+        reason: z.string(),
+        expiresAt: z.string().nullable(),
+    })),
+    /** Resolved limits from the entitlement snapshot (limit.* keys). Usage counters are not shown yet. */
+    limits: z.array(z.object({ key: z.string(), value: z.unknown() })),
+    entitlementsVersion: z.number().int().nullable(),
+});
+export const PlatformOrganizationParamsSchema = z.object({ orgId: z.string().uuid() });
+/** Back office actions on one organization (A4-02, S5-03). Every action needs a reason and is audited. */
+const ReasonSchema = z.string().trim().min(1).max(500);
+export const PlatformAssignPlanSchema = z.object({
+    planId: z.string().uuid(),
+    reason: ReasonSchema,
+});
+export const PlatformExtendTrialSchema = z.object({
+    days: z.number().int().min(1).max(90),
+    reason: ReasonSchema,
+});
+export const PlatformSetOverrideSchema = z.object({
+    key: z.string().min(3).max(100),
+    value: z.union([z.boolean(), z.string().max(100), z.number().int()]),
+    reason: ReasonSchema,
+    expiresAt: z.string().datetime().nullable().optional(),
+});
+export const PlatformRemoveOverrideSchema = z.object({
+    key: z.string().min(3).max(100),
+    reason: ReasonSchema,
+});

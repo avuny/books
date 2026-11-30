@@ -1,0 +1,13 @@
+export declare const UnitCollectionErrorCode: {
+    readonly UNIT_NOT_FOUND: "UNIT_NOT_FOUND";
+    readonly UNIT_COLLECTION_NOT_FOUND: "UNIT_COLLECTION_NOT_FOUND";
+    readonly UNIT_COLLECTION_FORBIDDEN: "UNIT_COLLECTION_FORBIDDEN";
+    readonly UNIT_COLLECTION_IN_USE: "UNIT_COLLECTION_IN_USE";
+    readonly UNIT_FEATURE_NOT_AVAILABLE: "UNIT_FEATURE_NOT_AVAILABLE";
+    readonly UNIT_TYPE_MISMATCH: "UNIT_TYPE_MISMATCH";
+    readonly UNIT_DUPLICATE_IN_COLLECTION: "UNIT_DUPLICATE_IN_COLLECTION";
+    readonly UNIT_COLLECTION_TOO_MANY_UNITS: "UNIT_COLLECTION_TOO_MANY_UNITS";
+    readonly UNIT_INVALID_CONVERSION_FACTOR: "UNIT_INVALID_CONVERSION_FACTOR";
+};
+export type UnitCollectionErrorCode = (typeof UnitCollectionErrorCode)[keyof typeof UnitCollectionErrorCode];
+//# sourceMappingURL=errors.d.ts.map
