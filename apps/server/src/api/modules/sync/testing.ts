@@ -11,9 +11,13 @@ import type { SyncMutation } from "@avuny/contracts/sync"
 import type {
   ActivityLog,
   ActivityLogEntry,
+  DeliveryPort,
+  InvoicePort,
+  PaymentPort,
   PermissionChecker,
   ReferencePort,
   SalesOrderPort,
+  StockPort,
   SyncRepository,
 } from "./sync.types.js"
 
@@ -187,6 +191,9 @@ export function createFakeSyncRepository(
         id: `capture-${captureSeq++}`,
         createdAt: SYNC_TEST_NOW,
         updatedAt: SYNC_TEST_NOW,
+        // Phase 2 promotion columns (null until promoted / failed).
+        postedDocumentId: null,
+        promotionErrorCode: null,
         ...values,
       }
       captures.set(`${row.orgId}:${row.entity}:${row.entityId}`, row)
@@ -195,6 +202,51 @@ export function createFakeSyncRepository(
 
     async findCapture(orgId, entity, entityId) {
       return captures.get(`${orgId}:${entity}:${entityId}`) ?? null
+    },
+
+    async findCaptureById(orgId, captureId) {
+      for (const row of captures.values()) {
+        if (row.orgId === orgId && row.id === captureId) return { ...row }
+      }
+      return null
+    },
+
+    async updateCapturePromotion(orgId, captureId, values) {
+      for (const row of captures.values()) {
+        if (row.orgId === orgId && row.id === captureId) {
+          row.status = values.status
+          row.postedDocumentId = values.postedDocumentId ?? null
+          row.promotionErrorCode = values.promotionErrorCode ?? null
+        }
+      }
+    },
+
+    async listPendingCaptures(orgId, limit) {
+      return [...captures.values()]
+        .filter((r) => r.orgId === orgId && r.status === "CAPTURED")
+        .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
+        .slice(0, limit)
+        .map((r) => ({ ...r }))
+    },
+
+    async countChangesByEntity(orgId) {
+      const counts: Record<string, number> = {}
+      for (const r of changes) {
+        if (r.orgId === orgId) counts[r.entity] = (counts[r.entity] ?? 0) + 1
+      }
+      return counts
+    },
+
+    async findChangeByServerEntity(orgId, entity, serverEntityId) {
+      const matches = changes
+        .filter(
+          (r) =>
+            r.orgId === orgId &&
+            r.entity === entity &&
+            r.serverEntityId === serverEntityId
+        )
+        .sort((a, b) => b.changeId - a.changeId)
+      return matches[0] ? { ...matches[0] } : null
     },
 
     async updateCaptureStatus(orgId, captureId, status) {
@@ -265,6 +317,34 @@ export class FakeSalesOrderPort implements SalesOrderPort {
   updateResult: Result<{ id: string; number: string; status: string }, string> =
     ok({ data: { id: "server-order-1", number: "SO-000001", status: "DRAFT" }, msg: "ok" })
   deleteResult: Result<{ id: string }, string> = ok({ data: { id: "server-order-1" }, msg: "ok" })
+  getResult: Result<Record<string, unknown>, string> = ok({
+    data: {
+      id: "server-order-1",
+      number: "SO-000001",
+      status: "DRAFT",
+      partyId: "0196a000-0000-7000-8000-000000000003",
+      lines: [
+        {
+          id: "order-line-1",
+          itemId: "0196a000-0000-7000-8000-000000000004",
+          unitId: "0196a000-0000-7000-8000-000000000005",
+          baseUnitFactor: "1",
+          orderedQty: "2",
+          orderedBaseQty: "2",
+          openToDeliverBaseQty: "2",
+          unitPrice: "12500",
+          discountAmount: "0",
+          discountRateBps: 0,
+          taxRateBps: 1500,
+          warehouseId: "0196a000-0000-7000-8000-000000000006",
+          locationId: null,
+        },
+      ],
+    },
+    msg: "ok",
+  })
+  confirmResult: Result<{ id: string; number: string; status: string }, string> =
+    ok({ data: { id: "server-order-1", number: "SO-000001", status: "CONFIRMED" }, msg: "ok" })
 
   async create(actorId: string, orgId: string, input: unknown) {
     this.created.push({ actorId, orgId, input })
@@ -278,6 +358,158 @@ export class FakeSalesOrderPort implements SalesOrderPort {
   async delete(actorId: string, orgId: string, serverId: string) {
     void serverId
     return this.deleteResult as never
+  }
+  async get(actorId: string, orgId: string, serverId: string) {
+    void actorId
+    void orgId
+    void serverId
+    return this.getResult as never
+  }
+  async confirm(actorId: string, orgId: string, serverId: string, input?: unknown) {
+    void actorId
+    void orgId
+    void serverId
+    void input
+    return this.confirmResult as never
+  }
+}
+
+/** Phase 2 promotion fakes: each records calls and returns a canned success the spec can override. */
+export class FakeDeliveryPort implements DeliveryPort {
+  created: unknown[] = []
+  createResult: Result<Record<string, unknown>, string> = ok({
+    data: {
+      id: "delivery-1",
+      number: "DLV-000001",
+      status: "DRAFT",
+      notes: null,
+      salesOrderId: "server-order-1",
+    },
+    msg: "ok",
+  })
+  postResult: Result<Record<string, unknown>, string> = ok({
+    data: {
+      id: "delivery-1",
+      number: "DLV-000001",
+      status: "POSTED",
+      notes: null,
+      salesOrderId: "server-order-1",
+    },
+    msg: "ok",
+  })
+  listResult: Result<Record<string, unknown>[], string> = ok({ data: [], msg: "ok" })
+
+  async createForOrder(actorId: string, orgId: string, salesOrderId: string, input: unknown) {
+    void actorId
+    void orgId
+    void salesOrderId
+    this.created.push(input)
+    return this.createResult as never
+  }
+  async post(actorId: string, orgId: string, deliveryId: string) {
+    void actorId
+    void orgId
+    void deliveryId
+    return this.postResult as never
+  }
+  async listByOrder(actorId: string, orgId: string, salesOrderId: string) {
+    void actorId
+    void orgId
+    void salesOrderId
+    return this.listResult as never
+  }
+}
+
+export class FakeInvoicePort implements InvoicePort {
+  createResult: Result<Record<string, unknown>, string> = ok({
+    data: {
+      id: "invoice-1",
+      number: "INV-000001",
+      status: "DRAFT",
+      notes: null,
+      salesOrderId: "server-order-1",
+    },
+    msg: "ok",
+  })
+  postResult: Result<Record<string, unknown>, string> = ok({
+    data: {
+      id: "invoice-1",
+      number: "INV-000001",
+      status: "POSTED",
+      notes: null,
+      salesOrderId: "server-order-1",
+    },
+    msg: "ok",
+  })
+  listResult: Result<Record<string, unknown>[], string> = ok({ data: [], msg: "ok" })
+
+  async createFromDelivery(actorId: string, orgId: string, deliveryId: string, input: unknown) {
+    void actorId
+    void orgId
+    void deliveryId
+    void input
+    return this.createResult as never
+  }
+  async post(actorId: string, orgId: string, invoiceId: string) {
+    void actorId
+    void orgId
+    void invoiceId
+    return this.postResult as never
+  }
+  async listByOrder(actorId: string, orgId: string, salesOrderId: string, status?: string) {
+    void actorId
+    void orgId
+    void salesOrderId
+    void status
+    return this.listResult as never
+  }
+}
+
+export class FakePaymentPort implements PaymentPort {
+  createResult: Result<Record<string, unknown>, string> = ok({
+    data: {
+      id: "payment-1",
+      number: "CP-000001",
+      status: "DRAFT",
+    },
+    msg: "ok",
+  })
+  postResult: Result<Record<string, unknown>, string> = ok({
+    data: {
+      id: "payment-1",
+      number: "CP-000001",
+      status: "POSTED",
+    },
+    msg: "ok",
+  })
+
+  async create(actorId: string, orgId: string, input: unknown) {
+    void actorId
+    void orgId
+    void input
+    return this.createResult as never
+  }
+  async post(actorId: string, orgId: string, paymentId: string) {
+    void actorId
+    void orgId
+    void paymentId
+    return this.postResult as never
+  }
+}
+
+export class FakeStockPort implements StockPort {
+  posted: unknown[] = []
+  postResult: Result<Record<string, unknown>, string> = ok({
+    data: { id: "movement-1", type: "sale" },
+    msg: "ok",
+  })
+
+  async post(actorId: string | null, orgId: string, input: unknown, tx?: unknown) {
+    void actorId
+    void orgId
+    void tx
+    this.posted.push(input)
+    return this.postResult as never
   }
 }
 
