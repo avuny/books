@@ -8,6 +8,7 @@ import type {
 } from "@avuny/contracts"
 import { recomputeEntitlements } from "@avuny/entitlements"
 import {
+  accountingPeriods,
   organizationEntitlementOverrides,
   organizationModules,
 } from "@avuny/db"
@@ -144,5 +145,35 @@ describe("dashboard ledger widgets against the reports (integration)", { timeout
     expect(breakdown.total).toBe(cashNow.toString())
     expect(breakdown.accounts.find((a) => a.accountId === cash)?.balance).toBe(balance(tbNow, cash).toString())
     expect(breakdown.accounts.find((a) => a.accountId === bank)?.balance).toBe(balance(tbNow, bank).toString())
+
+    // W7 main chart (ledger basis): one point per calendar month, each equal to that month's P&L.
+    const chartRes = expectOk(
+      await owner.api.get<DashboardWidgetResponse>(`/dashboard/organizations/${org.id}/widgets/main_chart`, {
+        query: { range: "custom", from: "2019-12-01", to: "2020-01-31", compare: "false" },
+      }),
+      200
+    )
+    const chart = chartRes.data as { series: { key: string; basis: string; points: { month: string; value: string }[] }[]; truncated: boolean }
+    expect(chart.truncated).toBe(false)
+    const dec = await pl("2019-12-01", "2019-12-31")
+    const jan = await pl("2020-01-01", "2020-01-31")
+    const incomeSeries = chart.series.find((x) => x.key === "income")!
+    const expenseSeries = chart.series.find((x) => x.key === "expenses")!
+    expect(incomeSeries.basis).toBe("ledger")
+    expect(incomeSeries.points).toEqual([
+      { month: "2019-12", value: dec.netRevenue },
+      { month: "2020-01", value: jan.netRevenue },
+    ])
+    expect(incomeSeries.points[0]!.value).toBe("20000")
+    expect(incomeSeries.points[1]!.value).toBe("87777") // 50000 + 30000 + 7777, the draft excluded
+    expect(expenseSeries.points.map((x) => x.value)).toEqual(["0", "12000"])
+
+    // W11: an accounting period still OPEN after its end date is listed; a CLOSED one is not.
+    await db.insert(accountingPeriods).values([
+      { orgId: org.id, name: "Dec 2019", startDate: "2019-12-01", endDate: "2019-12-31", status: "OPEN" },
+      { orgId: org.id, name: "Nov 2019", startDate: "2019-11-01", endDate: "2019-11-30", status: "CLOSED", closedAt: new Date() },
+    ])
+    const attention = (await widget("attention")).data as { rows: { key: string; count: number }[] }
+    expect(attention.rows).toEqual(expect.arrayContaining([expect.objectContaining({ key: "open_accounting_periods", count: 1 })]))
   })
 })
