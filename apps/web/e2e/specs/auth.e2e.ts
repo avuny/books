@@ -8,6 +8,12 @@ const t = copy("user")
 const storedToken = (page: import("@playwright/test").Page) =>
   page.evaluate(() => localStorage.getItem("accessToken"))
 
+// Right after sign-up the app navigates to the organization page. A poll can run in the middle of
+// that navigation and page.evaluate then throws "Execution context was destroyed". That is not a
+// failure of the sign-up, so the polls retry on it. The one-shot check below stays strict.
+const tokenWhenReady = (page: import("@playwright/test").Page) =>
+  storedToken(page).catch(() => null)
+
 test.describe("authentication (real browser, real API, real database)", () => {
   test("a new visitor signs up with the code the API sent", async ({
     page,
@@ -39,7 +45,7 @@ test.describe("authentication (real browser, real API, real database)", () => {
       })
       .click()
 
-    await expect.poll(() => storedToken(page)).toBeTruthy()
+    await expect.poll(() => tokenWhenReady(page)).toBeTruthy()
     await expect(page).not.toHaveURL(/\/auth\//)
   })
 
@@ -62,7 +68,7 @@ test.describe("authentication (real browser, real API, real database)", () => {
       .getByRole("button", { name: t("auth.signIn.submitLabel") })
       .click()
 
-    await expect.poll(() => storedToken(page)).toBeTruthy()
+    await expect.poll(() => tokenWhenReady(page)).toBeTruthy()
     await expect(page).not.toHaveURL(/\/auth\//)
   })
 
