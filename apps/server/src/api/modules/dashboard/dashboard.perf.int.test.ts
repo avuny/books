@@ -59,14 +59,14 @@ describe("dashboard receivables on a large organization (performance)", { timeou
       .values({ orgId: org.id, number: "SO-000001", partyId: parties[0]!, orderDate: "2020-01-01", currency: org.defaultCurrency })
       .returning()
 
-    const day = (n: number) => new Date(Date.UTC(2020, 0, 1 + (n % 900))).toISOString().slice(0, 10)
+    const day = (n: number) => new Date(Date.UTC(2020, 0, 1 + n)).toISOString().slice(0, 10)
     const rows = Array.from({ length: INVOICES }, (_, i) => ({
       orgId: org.id,
       number: `INV-${String(i + 1).padStart(6, "0")}`,
       salesOrderId: order!.id,
       partyId: parties[i % CUSTOMERS]!,
-      invoiceDate: day(i),
-      dueDate: day(i + 30),
+      invoiceDate: day(i % 900),
+      dueDate: day((i % 900) + 30),
       currency: org.defaultCurrency,
       subtotalAmount: 10000 + (i % 97),
       taxAmount: 1400,
