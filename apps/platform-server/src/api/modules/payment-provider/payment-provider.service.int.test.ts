@@ -20,7 +20,7 @@ const has = () => false
 const makeAdmin = async () => {
   const [admin] = await db
     .insert(platformAdmins)
-    .values({ email: `pp-${Date.now()}@avuny.dev`, name: "Gateway Admin", passwordHash: "x", status: "active" })
+    .values({ email: `pp-${Date.now()}@avuny.dev`, name: "Gateway Admin", passwordHash: "x", status: "invited" })
     .returning()
   return admin!
 }
