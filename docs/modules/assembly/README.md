@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| Version | 1.0 · 2026-11-27 |
+| Version | 1.1 · 2026-11-30 (refreshed against `dev`, see section 10) |
 | Status | proposed (docs only, nothing implemented) |
 | Owner | Product owner (requested 2026-11-27) |
-| Base | `main` at `51bf727` (migrations up to `0029_item_unit_prices`) |
+| Base | Written on `main` at `51bf727` (migrations up to `0029_item_unit_prices`). Refreshed on `dev`, see section 10. |
 | Specs | [`bill-of-materials`](../bill-of-materials/SPEC.md), [`assembly-order`](../assembly-order/SPEC.md), [`assembly-cost-type`](../assembly-cost-type/SPEC.md) |
 
 Legend: **[CURRENT]** exists in code today, **[PROPOSED]** recommended, **[OPEN]** needs the owner's answer (section 5).
@@ -130,3 +130,21 @@ The design for staged production with WIP (statuses, movements, WIP account, cos
 4. Worker limits: a post touches many rows. The specs cap components at 100 per order and the output at one line in v1.
 5. `main` moves fast (other agents edit it). Re-run the repository checks before each phase.
 6. Merging to `main` deploys to production. Docs-only changes are safe. Each code phase needs its migration checked in the deploy log.
+
+## 10. Refresh, 2026-11-30: what changed in code since version 1.0
+
+Docs only. No decision in section 5 changes. Sections 2 and 3 above describe the repository on 2026-11-27 and are kept as written for history; read them with the corrections below.
+
+| Section 2 or 3 statement | Now on `dev` |
+|---|---|
+| Finding 1: weighted average is not implemented | A central costing engine with FIFO and weighted average strategies is on `dev` (inventory-costing phases 1 to 3, PRs #57 to #92). `inventoryValuationMethod` accepts `fifo` and `weighted_average`; the guard that refused weighted average is gone (#191). |
+| Finding 2: stock without a cost record exists | Opening stock and positive adjustment lines require a cost. A missing cost is an error, an explicit zero needs a reason. Purchase receipt writes its layers through the stock movement (inventory-costing PROGRESS P2-03). |
+| Finding 3: the adjustment journal never posts | Adjustments are costed by the engine and the journal amount is the engine's costed value (#128, merged). Assembly must still treat a failed journal as a rollback. |
+| Costing API | The stock movement returns costed value in and out when the caller asks for it. Assembly consume lines must use the engine cost they get back; produce passes the inherited cost. Assembly never computes cost itself. |
+| Layers of a source line | `consumeLayersOfSourceLine` is used by supplier returns to take stock out of the receipt's own layers. Assembly reversal (Q9) needs the same kind of exact layer restore, not a fresh average. |
+| Purchase return and supplier credit note | Purchase return (#206) and supplier credit note (#277, #279) are open PRs on `dev`, not merged. They touch GRNI and AP, not assembly. One interaction to test when both exist: a return of a receipt line whose layers an assembly already consumed can only take back what is still on those layers. Add this case to the assembly-order TEST-PLAN as a check, not a decision. |
+| Migrations | Numbers move as other work merges (`dev` took 0054 on Nov 30). Do not hard-code a migration number in a spec or PR; recheck the journal before each push. |
+
+What is not verified in this refresh, and stays open:
+- The inventory-costing PROGRESS file still shows gates as not passed, although phases 1 to 4 are merged. Gate 6 (reports and reconciliation) status must be confirmed by whoever owns that file before assembly phase 4 or later merges. Phases 2 and 3 (cost type, BOM) do not depend on it and can start.
+- Q5, Q6, Q7, Q8, Q10 to Q14 are still at their defaults. Phases 2 and 3 use the defaults for Q7, Q11 to Q14; ask the owner before phase 4 for Q5, Q6, Q8 and Q10.

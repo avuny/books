@@ -11,17 +11,25 @@ import {
   commonTranslationsEn,
 } from "@avuny/contracts/common"
 import {
-  dashboardTranslationsAr,
-  dashboardTranslationsEn,
-} from "@avuny/contracts/dashboard"
-import {
   customerPaymentTranslationsAr,
   customerPaymentTranslationsEn,
 } from "@avuny/contracts/customer-payment"
 import {
+  dashboardTranslationsAr,
+  dashboardTranslationsEn,
+} from "@avuny/contracts/dashboard"
+import {
+  dataExchangeTranslationsAr,
+  dataExchangeTranslationsEn,
+} from "@avuny/contracts/data-exchange"
+import {
   inventoryAdjustmentTranslationsAr,
   inventoryAdjustmentTranslationsEn,
 } from "@avuny/contracts/inventory-adjustment"
+import {
+  inventoryCostingTranslationsAr,
+  inventoryCostingTranslationsEn,
+} from "@avuny/contracts/inventory-costing"
 import {
   inventoryTransferTranslationsAr,
   inventoryTransferTranslationsEn,
@@ -31,6 +39,11 @@ import {
   itemCategoryTranslationsAr,
   itemCategoryTranslationsEn,
 } from "@avuny/contracts/item-category"
+import { leadTranslationsAr, leadTranslationsEn } from "@avuny/contracts/lead"
+import {
+  opportunityTranslationsAr,
+  opportunityTranslationsEn,
+} from "@avuny/contracts/opportunity"
 import {
   organizationTranslationsAr,
   organizationTranslationsEn,
@@ -47,10 +60,6 @@ import {
   partyTranslationsAr,
   partyTranslationsEn,
 } from "@avuny/contracts/party"
-import {
-  dataExchangeTranslationsAr,
-  dataExchangeTranslationsEn,
-} from "@avuny/contracts/data-exchange"
 import {
   paymentTermTranslationsAr,
   paymentTermTranslationsEn,
@@ -125,15 +134,19 @@ export const resources = {
     batch: batchTranslationsEn,
     common: commonTranslationsEn,
     "customer-payment": customerPaymentTranslationsEn,
+    dashboard: dashboardTranslationsEn,
+    "data-exchange": dataExchangeTranslationsEn,
     "inventory-adjustment": inventoryAdjustmentTranslationsEn,
+    "inventory-costing": inventoryCostingTranslationsEn,
     "inventory-transfer": inventoryTransferTranslationsEn,
     item: itemTranslationsEn,
     "item-category": itemCategoryTranslationsEn,
+    lead: leadTranslationsEn,
+    opportunity: opportunityTranslationsEn,
     organization: organizationTranslationsEn,
     "organization-invitation": organizationInvitationTranslationsEn,
     "organization-user": organizationUserTranslationsEn,
     party: partyTranslationsEn,
-    "data-exchange": dataExchangeTranslationsEn,
     "payment-term": paymentTermTranslationsEn,
     "purchase-order": purchaseOrderTranslationsEn,
     "purchase-receipt": purchaseReceiptTranslationsEn,
@@ -149,7 +162,6 @@ export const resources = {
     unit: unitTranslationsEn,
     "unit-collection": unitCollectionTranslationsEn,
     user: userTranslationsEn,
-    dashboard: dashboardTranslationsEn,
     "vendor-bill": vendorBillTranslationsEn,
     "vendor-payment": vendorPaymentTranslationsEn,
     warehouse: warehouseTranslationsEn,
@@ -160,15 +172,19 @@ export const resources = {
     batch: batchTranslationsAr,
     common: commonTranslationsAr,
     "customer-payment": customerPaymentTranslationsAr,
+    dashboard: dashboardTranslationsAr,
+    "data-exchange": dataExchangeTranslationsAr,
     "inventory-adjustment": inventoryAdjustmentTranslationsAr,
+    "inventory-costing": inventoryCostingTranslationsAr,
     "inventory-transfer": inventoryTransferTranslationsAr,
     item: itemTranslationsAr,
     "item-category": itemCategoryTranslationsAr,
+    lead: leadTranslationsAr,
+    opportunity: opportunityTranslationsAr,
     organization: organizationTranslationsAr,
     "organization-invitation": organizationInvitationTranslationsAr,
     "organization-user": organizationUserTranslationsAr,
     party: partyTranslationsAr,
-    "data-exchange": dataExchangeTranslationsAr,
     "payment-term": paymentTermTranslationsAr,
     "purchase-order": purchaseOrderTranslationsAr,
     "purchase-receipt": purchaseReceiptTranslationsAr,
@@ -184,7 +200,6 @@ export const resources = {
     unit: unitTranslationsAr,
     "unit-collection": unitCollectionTranslationsAr,
     user: userTranslationsAr,
-    dashboard: dashboardTranslationsAr,
     "vendor-bill": vendorBillTranslationsAr,
     "vendor-payment": vendorPaymentTranslationsAr,
     warehouse: warehouseTranslationsAr,
