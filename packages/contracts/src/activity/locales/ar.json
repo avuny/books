@@ -58,6 +58,10 @@
     "CRM_OPPORTUNITY_NOT_FOUND": "الصفقة غير موجودة."
   },
   "fields": {
+    "parentKind": {
+      "label": "السجل الأصل",
+      "placeholder": "عميل محتمل أو صفقة"
+    },
     "assignee": {
       "label": "المسؤول",
       "placeholder": "اختر مسؤولًا"
@@ -161,7 +165,8 @@
     "status": "الحالة",
     "title": "العنوان",
     "type": "النوع",
-    "unknownAssignee": "غير معروف"
+    "unknownAssignee": "غير معروف",
+    "unknownParent": "سجل أصل غير معروف"
   },
   "timeline": {
     "completed": "مكتمل",

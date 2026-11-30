@@ -193,6 +193,82 @@ export async function createLead(
   )
 }
 
+export type ActivityListItem = {
+  id: string
+  orgId: string
+  leadId: string | null
+  opportunityId: string | null
+  type: string
+  status: string
+  title: string
+  dueAt: string | null
+  completedAt: string | null
+  cancelledAt: string | null
+  outcome: string | null
+  assigneeId: string
+  followUpActivityId: string | null
+  createdAt: string
+  updatedAt: string
+  deletedAt: string | null
+}
+
+export async function listActivities(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string,
+  params?: { leadId?: string; opportunityId?: string; type?: string }
+): Promise<{ items: ActivityListItem[]; total: number }> {
+  const query = new URLSearchParams()
+  if (params?.leadId) query.set("leadId", params.leadId)
+  if (params?.opportunityId) query.set("opportunityId", params.opportunityId)
+  if (params?.type) query.set("type", params.type)
+  const suffix = query.size ? `?${query}` : ""
+  return get<{ items: ActivityListItem[]; total: number }>(
+    request,
+    `/activity/organizations/${orgId}/crm/activities${suffix}`,
+    account.accessToken
+  )
+}
+
+/** Arrange helper: creates an activity through the real API (needs CRM entitled). */
+export async function createActivity(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string,
+  data: {
+    leadId?: string | null
+    opportunityId?: string | null
+    type: string
+    title: string
+    body?: string | null
+    dueAt?: string | null
+    assigneeId?: string | null
+  }
+): Promise<ActivityListItem> {
+  return post<ActivityListItem>(
+    request,
+    `/activity/organizations/${orgId}/crm/activities`,
+    data,
+    account.accessToken
+  )
+}
+
+/** Arrange helper: completes a TASK through the real API (needs CRM entitled). */
+export async function completeActivity(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string,
+  activityId: string,
+  data?: { outcome?: string | null }
+): Promise<ActivityListItem> {
+  return post<ActivityListItem>(
+    request,
+    `/activity/organizations/${orgId}/crm/activities/${activityId}/complete`,
+    data ?? {},
+    account.accessToken
+  )
+}
+
 async function postNoBody<T>(
   request: APIRequestContext,
   path: string,

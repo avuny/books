@@ -58,6 +58,10 @@
     "CRM_OPPORTUNITY_NOT_FOUND": "Deal not found."
   },
   "fields": {
+    "parentKind": {
+      "label": "Parent",
+      "placeholder": "Lead or deal"
+    },
     "assignee": {
       "label": "Assignee",
       "placeholder": "Select an assignee"
@@ -161,7 +165,8 @@
     "status": "Status",
     "title": "Title",
     "type": "Type",
-    "unknownAssignee": "Unknown"
+    "unknownAssignee": "Unknown",
+    "unknownParent": "Unknown parent"
   },
   "timeline": {
     "completed": "Completed",
