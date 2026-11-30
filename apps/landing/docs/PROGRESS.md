@@ -15,13 +15,13 @@
 - [x] Create `apps/landing/docs/PROGRESS.md` and commit baseline docs
 
 ## Phase 1: Payload CMS Core Integration & Database Setup
-- [ ] Install Payload CMS v3 packages (`payload`, `@payloadcms/next`, `@payloadcms/db-postgres`, `@payloadcms/richtext-lexical`, `lucide-react`, `graphql`, `sharp`)
-- [ ] Update `next.config.ts` with `withPayload` (Next.js server mode for Payload Admin, Draft Preview, and ISR/SSR)
-- [ ] Update `tsconfig.json` with `@payload-config` path alias and `src/payload-types.ts` support
-- [ ] Create `src/payload.config.ts` with `en` / `ar` localization, isolated PostgreSQL adapter (`DATABASE_URI`), Lexical editor, and access-controlled admin config
-- [ ] Create Payload App Router routes under `src/app/(payload)/` (`admin/[[...segments]]`, `api/[...slug]`, `layout.tsx`, `custom.scss`)
-- [ ] Update `.env.example` with `DATABASE_URI`, `PAYLOAD_SECRET`, `NEXT_PUBLIC_SITE_URL`, `PREVIEW_SECRET`
-- [ ] Verify `typecheck` passes
+- [x] Install Payload CMS v3 packages (`payload`, `@payloadcms/next`, `@payloadcms/db-postgres`, `@payloadcms/richtext-lexical`, `lucide-react`, `graphql`, `sharp`)
+- [x] Update `next.config.ts` with `withPayload` (Next.js server mode for Payload Admin, Draft Preview, and ISR/SSR)
+- [x] Update `tsconfig.json` with `@payload-config` path alias and `src/payload-types.ts` support
+- [x] Create `src/payload.config.ts` with `en` / `ar` localization, isolated PostgreSQL adapter (`DATABASE_URI`), Lexical editor, and access-controlled admin config
+- [x] Create Payload App Router routes under `src/app/(payload)/` (`admin/[[...segments]]`, `api/[...slug]`, `layout.tsx`, `custom.scss`)
+- [x] Update `.env.example` with `DATABASE_URI`, `PAYLOAD_SECRET`, `NEXT_PUBLIC_SITE_URL`, `PREVIEW_SECRET`
+- [x] Verify `typecheck` passes (`pnpm --filter @avuny/landing typecheck` — exit 0)
 
 ## Phase 2: Payload Collections, Globals & Page Builder Blocks
 - [ ] Create reusable field groups (`seoFields`, `designOverrideFields`, `ctaFields`, `sectionMetaFields`)
