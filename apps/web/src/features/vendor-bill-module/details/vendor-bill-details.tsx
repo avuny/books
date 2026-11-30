@@ -147,6 +147,7 @@ export function VendorBillDetails({ orgId, billId, onBack }: Props) {
         </div>
       </section>
 
+      {dialog === "edit" ? <EditBillDialog orgId={orgId} bill={bill} onClose={() => setDialog(null)} /> : null}
       {dialog === "post" || dialog === "pay" ? (
         <BillPaymentDialog
           orgId={orgId}
