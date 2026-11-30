@@ -58,8 +58,8 @@ test.describe("vendor bill draft (real browser, real API, real database)", () =>
     await expect(dialog).toHaveCount(0)
 
     await expect(page.getByText("SUP-2026-77")).toBeVisible()
-    // 320.00 net at 14% tax: 45.60 tax, 365.60 total, as the server computed them.
-    await expect(page.getByText("365.60").first()).toBeVisible()
+    // 320.00 net at 14% tax: 44.80 tax, 364.80 total, as the server computed them.
+    await expect(page.getByText("364.80").first()).toBeVisible()
     await page.screenshot({
       path: testInfo.outputPath("bill-draft-after.png"),
       fullPage: true,
