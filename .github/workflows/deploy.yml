@@ -129,6 +129,16 @@ jobs:
             echo "::error::The newest migration is not applied. Not deploying."
             exit 1
           fi
+          # Drizzle runs only migrations newer than the newest applied timestamp, so one with an older
+          # journal timestamp can be skipped silently while the newest check above still passes.
+          # Count them too: every journal entry must be recorded.
+          expected_count=$(node -e 'console.log(require("./packages/db/drizzle/meta/_journal.json").entries.length)')
+          applied_count=$(psql "$DATABASE_URL" -tA -c 'select count(*) from drizzle.__drizzle_migrations')
+          echo "migrations in journal: $expected_count, applied: $applied_count"
+          if [ "$applied_count" -lt "$expected_count" ]; then
+            echo "::error::Some migrations are not applied (count mismatch). Not deploying."
+            exit 1
+          fi
           pnpm seed
 
       # API first, so the web app never goes live pointing at an API that isn't there.
