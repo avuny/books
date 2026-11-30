@@ -22,9 +22,9 @@ test.describe("sales invoice draft (real browser, real API, real database)", () 
     await expect(
       page.getByRole("row", { name: new RegExp(seed.itemName) })
     ).toContainText("4")
-    await page.screenshot({
-      path: testInfo.outputPath("invoice-draft-before.png"),
-      fullPage: true,
+    await testInfo.attach("invoice-draft-before", {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: "image/png",
     })
 
     await page.getByRole("button", { name: t("ui.edit.open") }).click()
@@ -48,8 +48,9 @@ test.describe("sales invoice draft (real browser, real API, real database)", () 
       name: t("ui.edit.qtyFor").replace("{item}", seed.itemName),
     })
     await qty.fill("3")
-    await page.screenshot({
-      path: testInfo.outputPath("invoice-edit-dialog.png"),
+    await testInfo.attach("invoice-edit-dialog", {
+      body: await page.screenshot({}),
+      contentType: "image/png",
     })
     await dialog.getByRole("button", { name: t("ui.edit.save") }).click()
     await expect(dialog).toHaveCount(0)
@@ -58,9 +59,9 @@ test.describe("sales invoice draft (real browser, real API, real database)", () 
     await expect(
       page.getByRole("row", { name: new RegExp(seed.itemName) })
     ).toContainText("3")
-    await page.screenshot({
-      path: testInfo.outputPath("invoice-draft-after.png"),
-      fullPage: true,
+    await testInfo.attach("invoice-draft-after", {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: "image/png",
     })
   })
 
