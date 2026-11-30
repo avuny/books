@@ -310,6 +310,24 @@
     "ready": "Ready to stage",
     "openJob": "Open job",
     "stage": "Stage all files",
-    "note": "Staging only reads the files into import jobs. Nothing is written to your data until you start each job."
+    "note": "Staging only reads the files into import jobs. Nothing is written to your data until you start each job.",
+    "phase": {
+      "mapping": "Mapping",
+      "validating": "Checking",
+      "importing": "Importing"
+    },
+    "chain": {
+      "title": "Check and import everything staged",
+      "explain": "Each staged file is mapped, checked and imported in order. It stops, writing nothing for that file, at the first file that needs you: a mapping that is not certain, a rejected row, or nothing valid. Later files stay staged.",
+      "ack": "I understand this writes real data for every file that passes the checks",
+      "run": "Check and import all",
+      "imported": "imported, {count} rows",
+      "notReached": "waiting, an earlier file needs you",
+      "rowsRejected": "stopped, {count} rows were rejected. Open the job to review them.",
+      "mappingNeedsYou": "stopped, the column mapping needs your confirmation.",
+      "mappingRejected": "stopped, the mapping was not accepted. Open the job to see why.",
+      "nothingValid": "stopped, there are no valid rows.",
+      "error": "stopped because of an error. Nothing more was started."
+    }
   }
 }
