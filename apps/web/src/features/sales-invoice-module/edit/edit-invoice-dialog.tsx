@@ -70,8 +70,10 @@ export function EditInvoiceDialog({ orgId, invoice, onClose }: Props) {
           </DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-3">
-          <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-            <span>{t("ui.invoiceDate")}</span>
+          <label className="flex flex-col gap-1">
+            <span className="text-xs text-muted-foreground">
+              {t("ui.invoiceDate")}
+            </span>
             <Input
               type="date"
               value={values.invoiceDate}
@@ -82,8 +84,10 @@ export function EditInvoiceDialog({ orgId, invoice, onClose }: Props) {
               title={t("ui.invoiceDate")}
             />
           </label>
-          <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-            <span>{t("ui.dueDate")}</span>
+          <label className="flex flex-col gap-1">
+            <span className="text-xs text-muted-foreground">
+              {t("ui.dueDate")}
+            </span>
             <Input
               type="date"
               value={values.dueDate}
@@ -94,8 +98,10 @@ export function EditInvoiceDialog({ orgId, invoice, onClose }: Props) {
               title={t("ui.dueDate")}
             />
           </label>
-          <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-            <span>{t("ui.notes")}</span>
+          <label className="flex flex-col gap-1">
+            <span className="text-xs text-muted-foreground">
+              {t("ui.notes")}
+            </span>
             <Textarea
               value={values.notes}
               onChange={(e) => setValues({ ...values, notes: e.target.value })}

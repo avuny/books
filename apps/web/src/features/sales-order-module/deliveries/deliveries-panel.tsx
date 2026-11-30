@@ -185,9 +185,9 @@ export function DeliveriesPanel({ orgId, order }: Props) {
             <DialogDescription>{error ?? t("ui.noOpenLines")}</DialogDescription>
           </DialogHeader>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <label className="flex flex-col gap-1 text-xs text-muted-foreground"><span>{t("ui.date")}</span><Input type="date" value={date} onChange={(e) => setDate(e.target.value)} aria-label={t("ui.date")} /></label>
-            <Input value={carrier} onChange={(e) => setCarrier(e.target.value)} placeholder={t("ui.carrier")} aria-label={t("ui.carrier")} />
-            <Input value={tracking} onChange={(e) => setTracking(e.target.value)} placeholder={t("ui.tracking")} aria-label={t("ui.tracking")} />
+            <label className="flex flex-col gap-1"><span className="text-xs text-muted-foreground">{t("ui.date")}</span><Input type="date" value={date} onChange={(e) => setDate(e.target.value)} aria-label={t("ui.date")} /></label>
+            <label className="flex flex-col gap-1"><span className="text-xs text-muted-foreground">{t("ui.carrier")}</span><Input value={carrier} onChange={(e) => setCarrier(e.target.value)} placeholder={t("ui.carrier")} aria-label={t("ui.carrier")} /></label>
+            <label className="flex flex-col gap-1"><span className="text-xs text-muted-foreground">{t("ui.tracking")}</span><Input value={tracking} onChange={(e) => setTracking(e.target.value)} placeholder={t("ui.tracking")} aria-label={t("ui.tracking")} /></label>
           </div>
           <div className="flex flex-col gap-3">
             {open.map((l) => (

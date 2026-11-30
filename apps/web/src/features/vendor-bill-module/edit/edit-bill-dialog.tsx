@@ -83,8 +83,10 @@ export function EditBillDialog({ orgId, bill, onClose }: Props) {
           </DialogDescription>
         </DialogHeader>
         <div className="flex max-h-[60vh] flex-col gap-3 overflow-y-auto">
-          <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-            <span>{t("ui.invoiceNo")}</span>
+          <label className="flex flex-col gap-1">
+            <span className="text-xs text-muted-foreground">
+              {t("ui.invoiceNo")}
+            </span>
             <Input
               value={values.supplierInvoiceNumber}
               onChange={(e) =>
@@ -94,8 +96,10 @@ export function EditBillDialog({ orgId, bill, onClose }: Props) {
               aria-label={t("ui.invoiceNo")}
             />
           </label>
-          <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-            <span>{t("ui.invoiceDate")}</span>
+          <label className="flex flex-col gap-1">
+            <span className="text-xs text-muted-foreground">
+              {t("ui.invoiceDate")}
+            </span>
             <Input
               type="date"
               value={values.invoiceDate}
@@ -106,8 +110,10 @@ export function EditBillDialog({ orgId, bill, onClose }: Props) {
               title={t("ui.invoiceDate")}
             />
           </label>
-          <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-            <span>{t("ui.dueDate")}</span>
+          <label className="flex flex-col gap-1">
+            <span className="text-xs text-muted-foreground">
+              {t("ui.dueDate")}
+            </span>
             <Input
               type="date"
               value={values.dueDate}
@@ -118,8 +124,10 @@ export function EditBillDialog({ orgId, bill, onClose }: Props) {
               title={t("ui.dueDate")}
             />
           </label>
-          <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-            <span>{t("ui.notes")}</span>
+          <label className="flex flex-col gap-1">
+            <span className="text-xs text-muted-foreground">
+              {t("ui.notes")}
+            </span>
             <Textarea
               value={values.notes}
               onChange={(e) => setValues({ ...values, notes: e.target.value })}
@@ -142,8 +150,10 @@ export function EditBillDialog({ orgId, bill, onClose }: Props) {
                   {l.unitSymbol ?? ""}
                 </legend>
                 <div className="grid grid-cols-3 gap-2">
-                  <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-                    <span>{t("ui.qty")}</span>
+                  <label className="flex flex-col gap-1">
+                    <span className="text-xs text-muted-foreground">
+                      {t("ui.qty")}
+                    </span>
                     <Input
                       inputMode="decimal"
                       value={values.lines[i]!.billedQty}
@@ -153,8 +163,10 @@ export function EditBillDialog({ orgId, bill, onClose }: Props) {
                       aria-label={t("ui.edit.qtyFor", { item })}
                     />
                   </label>
-                  <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-                    <span>{t("ui.net")}</span>
+                  <label className="flex flex-col gap-1">
+                    <span className="text-xs text-muted-foreground">
+                      {t("ui.net")}
+                    </span>
                     <Input
                       inputMode="decimal"
                       value={values.lines[i]!.netAmount}
@@ -164,8 +176,10 @@ export function EditBillDialog({ orgId, bill, onClose }: Props) {
                       aria-label={t("ui.edit.netFor", { item })}
                     />
                   </label>
-                  <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-                    <span>{t("ui.tax")}</span>
+                  <label className="flex flex-col gap-1">
+                    <span className="text-xs text-muted-foreground">
+                      {t("ui.tax")}
+                    </span>
                     <Input
                       inputMode="decimal"
                       value={values.lines[i]!.taxRate}
