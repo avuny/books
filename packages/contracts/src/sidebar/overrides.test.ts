@@ -3,6 +3,7 @@ import { SIDEBAR_TREE } from "./constants.js"
 import {
   applySidebarOverrides,
   isKnownSidebarKey,
+  isValidGroupMove,
   type SidebarOverride,
 } from "./overrides.js"
 import type { SidebarDto } from "./schemas.js"
@@ -88,5 +89,50 @@ describe("applySidebarOverrides", () => {
         ov({ kind: "option", name: "nope", hidden: true }),
       ])
     ).toEqual(base)
+  })
+})
+
+describe("group move (A3-02)", () => {
+  const tree = SIDEBAR_TREE
+  const from = tree[0]!
+  const to = tree[1]!
+  const opt = from.options[0]!
+
+  it("accepts an option moved to a registry heading only", () => {
+    expect(isValidGroupMove({ kind: "option", groupName: to.name })).toBe(true)
+    expect(isValidGroupMove({ kind: "option", groupName: "nope" })).toBe(false)
+    expect(isValidGroupMove({ kind: "heading", groupName: to.name })).toBe(
+      false
+    )
+    expect(isValidGroupMove({ kind: "option", groupName: null })).toBe(true)
+  })
+
+  it("moves the option when the target heading is in the sidebar, else leaves it", () => {
+    const o = {
+      kind: "option" as const,
+      name: opt.name,
+      labelEn: null,
+      labelAr: null,
+      icon: null,
+      sortOrder: null,
+      hidden: null,
+      groupName: to.name,
+    }
+    const dto = (names: string[]) =>
+      SIDEBAR_TREE.filter((h) => names.includes(h.name)).map((h) => ({
+        name: h.name,
+        label: h.name,
+        icon: "x",
+        options: h.options.map((p) => ({ ...p, label: p.name, icon: "x" })),
+      })) as unknown as SidebarDto
+    const both = applySidebarOverrides(dto([from.name, to.name]), [o])
+    expect(
+      both.find((h) => h.name === to.name)!.options.map((p) => p.name)
+    ).toContain(opt.name)
+    expect(
+      both.find((h) => h.name === from.name)?.options.map((p) => p.name) ?? []
+    ).not.toContain(opt.name)
+    const only = applySidebarOverrides(dto([from.name]), [o])
+    expect(only[0]!.options.map((p) => p.name)).toContain(opt.name)
   })
 })

@@ -200,7 +200,8 @@ Spec: `PLATFORM-ADMIN-SPEC.md`. A1 needs Q15, Q16, Q18, Q23. Docs only so far.
 - [ ] **A3-02** Override storage and resolution order (override then registry) for labels, icons, order, hidden; tenant web reads them (PAC8, PA-R15).
   - [x] storage (migration 0045), resolver, tenant sidebar applies it, platform API (list, set, remove, audited)
   - [x] editor UI in the admin app (label en/ar, icon, order, hidden, reset)
-  - [ ] module name and description overrides, group reassignment
+  - [x] group reassignment (#354)
+  - [ ] module name and description overrides
 - [x] **A3-03** Change request flow for default grants: diff view and exported seed patch, nothing applied silently.
   - [x] pure diff, effective-permission delta and patch export (contracts), storage (migration 0046), platform API (list, create, export, close, audited)
   - [x] admin app screen (Role defaults: per-role grants, propose, diff, export patch, close)

@@ -54,6 +54,7 @@ export function createSidebarRepository({ db }: { db: DB }) {
         icon: sidebarOverrides.icon,
         sortOrder: sidebarOverrides.sortOrder,
         hidden: sidebarOverrides.hidden,
+        groupName: sidebarOverrides.groupName,
       })
       .from(sidebarOverrides)
   }

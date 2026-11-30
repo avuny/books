@@ -8,6 +8,7 @@ import {
 } from "@avuny/contracts/platform-admin"
 import {
   isKnownSidebarKey,
+  isValidGroupMove,
   type SidebarOverride,
   type SidebarOverrideKind,
 } from "@avuny/contracts"
@@ -35,6 +36,7 @@ function toItem(
     icon: r.icon,
     sortOrder: r.sortOrder,
     hidden: r.hidden,
+    groupName: r.groupName,
     stale: !isKnownSidebarKey(r.kind, r.name),
     updatedAt: r.updatedAt.toISOString(),
     updatedBy: r.updatedBy,
@@ -59,7 +61,8 @@ const isEmpty = (o: SidebarOverride) =>
   o.labelAr === null &&
   o.icon === null &&
   o.sortOrder === null &&
-  o.hidden === null
+  o.hidden === null &&
+  o.groupName == null
 
 /** Upsert. An override with every field null is the same as removing it. */
 export async function setSidebarOverride(
@@ -71,6 +74,12 @@ export async function setSidebarOverride(
   if (!isKnownSidebarKey(input.kind, input.name)) {
     return fail({ error: Code.UNKNOWN_KEY, msg: `Unknown ${input.kind} key` })
   }
+  if (!isValidGroupMove(input)) {
+    return fail({
+      error: Code.UNKNOWN_KEY,
+      msg: "A group move needs an option and a registry heading",
+    })
+  }
   if (isEmpty(input)) {
     await removeSidebarOverride(db, admin, input.kind, input.name, ctx)
     return ok({ data: null })
@@ -81,6 +90,7 @@ export async function setSidebarOverride(
     icon: input.icon,
     sortOrder: input.sortOrder,
     hidden: input.hidden,
+    groupName: input.groupName ?? null,
     updatedBy: admin.id,
   }
   const row = await db.transaction(async (tx) => {
