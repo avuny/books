@@ -8,7 +8,7 @@ import { NativeSelect, NativeSelectOption } from "@workspace/ui/components/nativ
 import { Input } from "@workspace/ui/components/input"
 import { MultiStepFlow } from "@workspace/ui/blocks/multi-step"
 import { apiErrorMessage, fill } from "@workspace/ui/lib/api-error"
-import { DATA_EXCHANGE_LIMITS, type ImportAnalysis, type ParseSettings } from "@avuny/contracts"
+import { DATA_EXCHANGE_LIMITS, IMPORT_SOURCE_SYSTEMS, type ImportAnalysis, type ImportSourceSystem, type ParseSettings } from "@avuny/contracts"
 
 import {
   ParseError,
@@ -54,6 +54,7 @@ export function ImportWizard({ orgId, initialEntity }: { orgId: string; initialE
 
   const [step, setStep] = useState<Step>("upload")
   const [entity, setEntity] = useState(initialEntity ?? "")
+  const [sourceSystem, setSourceSystem] = useState<ImportSourceSystem>("generic")
   const [source, setSource] = useState<FileState | null>(null)
   const [settings, setSettings] = useState<ParseSettings | null>(null)
   const [parsed, setParsed] = useState<ParsedFile | null>(null)
@@ -119,7 +120,7 @@ export function ImportWizard({ orgId, initialEntity }: { orgId: string; initialE
         fileSize: source.file.size,
         fileSha256: await sha256Hex(source.bytes),
         parseSettings: settings,
-        sourceSystem: "generic",
+        sourceSystem,
       })
       setJobId(job.id)
       const pages = toPages(parsed.rows)
@@ -159,6 +160,17 @@ export function ImportWizard({ orgId, initialEntity }: { orgId: string; initialE
                 ))}
               </NativeSelect>
             )}
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="import-source-system">{t("import.sourceSystem")}</Label>
+            <NativeSelect id="import-source-system" value={sourceSystem} onChange={(e) => setSourceSystem(e.target.value as ImportSourceSystem)}>
+              {IMPORT_SOURCE_SYSTEMS.map((k) => (
+                <NativeSelectOption key={k} value={k}>
+                  {t(`import.sourceSystems.${k}`)}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+            <p className="text-muted-foreground text-xs">{t("import.sourceSystemHint")}</p>
           </div>
           <div className="space-y-2">
             <Label htmlFor="import-file">{t("import.file")}</Label>
@@ -316,7 +328,7 @@ export function ImportWizard({ orgId, initialEntity }: { orgId: string; initialE
         jobId ? entity === "opening_balance" ? <OpeningBalancesStep orgId={orgId} jobId={jobId} /> : <RunStep orgId={orgId} jobId={jobId} /> : null,
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [entities, isLoading, entity, settings, source, parsed, progress, analysis, jobId, orgId, t]
+    [entities, isLoading, entity, sourceSystem, settings, source, parsed, progress, analysis, jobId, orgId, t]
   )
 
   return (
