@@ -302,6 +302,10 @@ const REQUESTS: Record<
     path: `/platform-payments/${ROLE_ID}/reject`,
     body: { reason: "denied test" },
   },
+  "GET /platform-provider-events": {
+    method: "GET",
+    path: "/platform-provider-events",
+  },
   "GET /platform-bank-details": {
     method: "GET",
     path: "/platform-bank-details",

@@ -20,6 +20,7 @@ import {
   usePlatformSetBankDetails,
   usePlatformConfirmPayment,
   usePlatformListPayments,
+  usePlatformListProviderEvents,
   usePlatformRejectPayment,
 } from "@/api"
 import { useCurrentAdmin } from "@/features/platform-auth-module"
@@ -45,6 +46,79 @@ interface Pay {
   proofFileKey: string | null
   rejectReason: string | null
   createdAt: string
+}
+
+interface GatewayEvent {
+  id: string
+  provider: string
+  eventId: string
+  type: string
+  outcome: string | null
+  error: string | null
+  receivedAt: string
+  payload: Record<string, unknown>
+}
+
+const OUTCOMES = ["applied", "stale", "unmatched", "ignored", "failed"] as const
+
+function GatewayEvents() {
+  const { t } = useTranslation("platform-admin")
+  const [outcome, setOutcome] = useState("")
+  const query = usePlatformListProviderEvents(
+    outcome ? { outcome: outcome as (typeof OUTCOMES)[number] } : undefined
+  )
+  const items = (query.data?.data.items ?? []) as GatewayEvent[]
+  return (
+    <section className="space-y-3 border-t pt-4">
+      <div>
+        <h2 className="text-base font-semibold text-foreground">
+          {t("payments.events.title")}
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          {t("payments.events.description")}
+        </p>
+      </div>
+      <NativeSelect
+        value={outcome}
+        onChange={(e) => setOutcome(e.target.value)}
+      >
+        <NativeSelectOption value="">
+          {t("payments.events.allOutcomes")}
+        </NativeSelectOption>
+        {OUTCOMES.map((v) => (
+          <NativeSelectOption key={v} value={v}>
+            {v}
+          </NativeSelectOption>
+        ))}
+      </NativeSelect>
+      {query.isPending && <Spinner className="size-4" />}
+      {!query.isPending && items.length === 0 && (
+        <p className="text-sm text-muted-foreground">
+          {t("payments.events.none")}
+        </p>
+      )}
+      {items.map((e) => (
+        <details key={e.id} className="rounded-md border p-3 text-sm">
+          <summary className="flex cursor-pointer flex-wrap items-center gap-2">
+            <Badge variant="outline">{e.provider}</Badge>
+            <span>{e.type}</span>
+            <Badge
+              variant={e.outcome === "failed" ? "destructive" : "secondary"}
+            >
+              {e.outcome ?? "-"}
+            </Badge>
+            <span className="text-muted-foreground">
+              {new Date(e.receivedAt).toLocaleString()}
+            </span>
+          </summary>
+          {e.error && <p className="mt-2 text-destructive">{e.error}</p>}
+          <pre className="mt-2 overflow-auto rounded bg-muted p-2 text-xs">
+            {JSON.stringify(e.payload, null, 2)}
+          </pre>
+        </details>
+      ))}
+    </section>
+  )
 }
 
 const money = (minor: number, currency: string) =>
@@ -300,6 +374,7 @@ export function Payments() {
       {items.map((p) => (
         <PayRow key={p.id} p={p} onDone={done} onError={failed} />
       ))}
+      <GatewayEvents />
     </div>
   )
 }

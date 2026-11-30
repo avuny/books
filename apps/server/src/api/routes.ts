@@ -25,6 +25,7 @@ import { inventoryAdjustmentRoutes } from "./modules/inventory-adjustment/index.
 import { inventoryTransferRoutes } from "./modules/inventory-transfer/index.js"
 import { itemRoutes } from "./modules/item/index.js"
 import { itemCategoryRoutes } from "./modules/item-category/index.js"
+import { leadRoutes } from "./modules/lead/index.js"
 import { organizationRoutes } from "./modules/organization/index.js"
 import { organizationInvitationRoutes } from "./modules/organization-invitation/index.js"
 import { organizationUserRoutes } from "./modules/organization-user/index.js"
@@ -122,6 +123,7 @@ app.route("/inventoryAdjustment", inventoryAdjustmentRoutes)
 app.route("/inventoryTransfer", inventoryTransferRoutes)
 app.route("/item", itemRoutes)
 app.route("/itemCategory", itemCategoryRoutes)
+app.route("/lead", leadRoutes)
 app.route("/organizations", organizationRoutes)
 app.route("/organization-invitations", organizationInvitationRoutes)
 app.route("/organization-users", organizationUserRoutes)

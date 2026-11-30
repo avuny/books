@@ -74,3 +74,35 @@ export const PlatformBankDetailsSchema = z.object({
   details: BankTransferDetailsSchema.nullable(),
 })
 export type PlatformBankDetails = z.infer<typeof PlatformBankDetailsSchema>
+
+/** Gateway event ledger viewer (A5-03). Read-only; payloads are redacted (PA-R11). */
+export const PlatformProviderEventSchema = z.object({
+  id: z.string().uuid(),
+  provider: z.string(),
+  eventId: z.string(),
+  type: z.string(),
+  outcome: z.string().nullable(),
+  error: z.string().nullable(),
+  receivedAt: z.string(),
+  processedAt: z.string().nullable(),
+  payload: z.record(z.string(), z.unknown()),
+})
+export type PlatformProviderEvent = z.infer<typeof PlatformProviderEventSchema>
+
+export const PlatformProviderEventListQuerySchema = z.object({
+  provider: z.string().max(32).optional(),
+  outcome: z
+    .enum(["applied", "stale", "unmatched", "ignored", "failed"])
+    .optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+})
+export type PlatformProviderEventListQuery = z.infer<
+  typeof PlatformProviderEventListQuerySchema
+>
+
+export const PlatformProviderEventListSchema = z.object({
+  items: z.array(PlatformProviderEventSchema),
+})
+export type PlatformProviderEventList = z.infer<
+  typeof PlatformProviderEventListSchema
+>

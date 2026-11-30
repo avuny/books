@@ -1,0 +1,12 @@
+{
+  "errors": {
+    "CRM_CONVERSION_REQUIRES_QUALIFIED": "لا يمكن تحويل إلا العميل المحتمل المؤهل إلى عميل.",
+    "CRM_DISQUALIFY_REASON_REQUIRED": "يلزم تقديم سبب لاستبعاد العميل المحتمل.",
+    "CRM_INVALID_TRANSITION": "تغيير الحالة هذا غير مسموح به للعميل المحتمل.",
+    "CRM_LEAD_ALREADY_CONVERTED": "تم تحويل هذا العميل المحتمل إلى عميل بالفعل.",
+    "CRM_LEAD_NOT_FOUND": "العميل المحتمل غير موجود.",
+    "CRM_MODULE_DISABLED": "إدارة العملاء معطلة لهذه المؤسسة.",
+    "CRM_PARTY_NOT_FOUND": "تعذّر العثور على العميل المرتبط.",
+    "CRM_PARTY_ROLE_NOT_ACTIVE": "العميل المرتبط لم يعد نشطًا."
+  }
+}
