@@ -151,5 +151,5 @@ E2E (`apps/web/e2e/specs/crm-deal.e2e.ts`, Playwright chromium,
 - [x] Stage resolver unit tests written and passing (PIP-P1-02)
 - [x] Server rules wired through the resolver; existing lifecycle unit tests pass unmodified (PIP-P2, int suite in CI)
 - [x] Web board/actions wired through the resolver; web unit tests green (PIP-P3)
-- [ ] Full verify green on the final pipeline PR branch; PIP-AC1–PIP-AC11 re-verified (PIP-P4)
+- [x] Full verify green on the final pipeline PR branch; PIP-AC1–PIP-AC11 re-verified (PIP-P4-01)
 - [ ] DEAL-P2-03 ticked in `../deal/PROGRESS.md`; #239 closed with a completion comment

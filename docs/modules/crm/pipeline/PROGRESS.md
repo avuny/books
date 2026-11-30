@@ -11,8 +11,8 @@
 | Deal (owns the pipeline endpoints) | [`../deal/`](../deal/) — issue #237, merged to `dev` |
 | Last updated | 2026-11-30 |
 | Current phase | **PIP-P4 — Verification and acceptance** |
-| Tasks done | 8 / 11 |
-| Gates passed | 3 / 5 |
+| Tasks done | 10 / 11 |
+| Gates passed | 4 / 5 |
 
 > Created 2026-11-30 when SPEC §12's conditional trigger fired: D-CRM-1
 > was decided (fixed seeded stages), so pipeline gained its own plan /
@@ -51,12 +51,10 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` 
 
 ## Next action
 
-> **PIP-P4-01 … PIP-P4-02** — Verification and acceptance: full verify
-> on the resolver PR branch (typecheck, lint, contracts + server unit,
-> web unit; `test:int` + e2e in CI), re-verify PIP-AC1–PIP-AC11, tick
-> DEAL-P2-03 in `../deal/PROGRESS.md`, then tick the #239 issue tasks
-> and close #239 with a completion comment — only after its PRs are
-> merged. No user-visible behaviour change, so no CHANGELOG entry.
+> **PIP-P4-02** — Close-out: tick the #239 issue tasks and close #239
+> with a completion comment (decision recorded, PRs merged,
+> PIP-AC1–PIP-AC11 status) — only after PRs #351 and #357 are merged.
+> Both PRs are 7/7 green on their rebased heads and await review/merge.
 
 ## Status board
 
@@ -64,10 +62,10 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` 
 |---|---|---|---|---|
 | PIP-P0 | Decision record and verification | 3 / 3 | PIP-G0 | done |
 | PIP-P1 | Contracts: canonical stage resolution | 2 / 2 | PIP-G1 | done |
-| PIP-P2 | Server: wire lifecycle validation through the resolver | 1 / 2 | PIP-G2 | in progress (int suite in CI) |
+| PIP-P2 | Server: wire lifecycle validation through the resolver | 2 / 2 | PIP-G2 | done |
 | PIP-P3 | Web: wire the board through the resolver | 2 / 2 | PIP-G3 | done |
-| PIP-P4 | Verification and acceptance | 0 / 2 | PIP-G4 | not started |
-| **Total** | | **8 / 11** | | |
+| PIP-P4 | Verification and acceptance | 1 / 2 | PIP-G4 | in progress (close-out after merge) |
+| **Total** | | **10 / 11** | | |
 
 ---
 
@@ -98,14 +96,7 @@ SPEC §§1–3 read by the implementing agent and signed off in PROGRESS.md.
 | ID | Task | Done when | Status |
 |---|---|---|---|
 | PIP-P2-01 | Server rules: `canAdvance` / `canWin` / `canLose` / `canReopen` derive open/terminal/closable checks from the contracts resolver; unknown stages rejected instead of throwing | Rules spec green; behaviour identical (see PIP-P2-02) | [x] |
-| PIP-P2-02 | Regression proof: existing `opportunity.service.spec.ts` lifecycle tests and `opportunity.routes.int.test.ts` lifecycle + pipeline tests pass unmodified | `pnpm --filter @avuny/books-server test` green; int suite green on the PR branch | [~] |
-
-> **PIP-P2-02 in progress:** unit regression green locally
-> (`opportunity.service.spec.ts` + `opportunity.rules.spec.ts`, 40/40,
-> unmodified except the new unknown-stage test). The int suite
-> (`opportunity.routes.int.test.ts`) needs the test DB, which this VM
-> has no Docker/Postgres for — it runs in CI on the PR branch; tick
-> `[x]` only when CI is green.
+| PIP-P2-02 | Regression proof: existing `opportunity.service.spec.ts` lifecycle tests and `opportunity.routes.int.test.ts` lifecycle + pipeline tests pass unmodified | `pnpm --filter @avuny/books-server test` green; int suite green on the PR branch | [x] |
 
 **Gate PIP-G2:** server lifecycle validation goes through the resolver;
 all existing lifecycle/integration tests pass unmodified.
@@ -124,7 +115,7 @@ server remains the authority.
 
 | ID | Task | Done when | Status |
 |---|---|---|---|
-| PIP-P4-01 | Full verify: `typecheck`, `lint`, contracts + server unit tests green; `pnpm --filter @avuny/books-server test:int` green; web unit tests green | All green with evidence in PROGRESS.md | [ ] |
+| PIP-P4-01 | Full verify: `typecheck`, `lint`, contracts + server unit tests green; `pnpm --filter @avuny/books-server test:int` green; web unit tests green | All green with evidence in PROGRESS.md | [x] |
 | PIP-P4-02 | Acceptance: every SPEC PIP-AC (§11) has a passing named test or code-inspection evidence; `TEST-PLAN.md` complete; tick DEAL-P2-03 in `../deal/PROGRESS.md` with evidence link; tick the #239 issue tasks and close #239 with a completion comment — only after its PRs are merged | PIP-AC1–PIP-AC11 all green/evidenced; #239 closed | [ ] |
 
 **Gate PIP-G4:** PIP-AC1–PIP-AC11 green/evidenced; all gates PIP-G0–
@@ -178,6 +169,7 @@ Newest first. One row per command run that proves a task, gate or suite.
 
 | Date | Task | Command | Result |
 |---|---|---|---|
+| 2026-11-30 | PIP-P4-01 | CI on rebased heads (dev 9654a5b7): PR #351 head `47d3d78f` and PR #357 head `e9de4c4b` — 7 check-runs each | 7/7 green on both (5 success + Deploy/Smoke skipped). Rebased cleanly: dev moved 8 commits (platform/data-exchange/sidebar/sales-invoice work), no file overlap with pipeline files |
 | 2026-11-30 | PIP-P1-01/02 | Contracts: `stage-resolution.ts` + `stage-resolution.test.ts`; `vitest run src/opportunity/` then full `vitest run`; `tsc --noEmit`; `eslint` | 24/24 opportunity tests, 560/560 contracts tests pass; typecheck + lint clean |
 | 2026-11-30 | PIP-P2-01 | Server rules via resolver; `vitest run --project unit src/api/modules/opportunity/__tests__/opportunity.rules.spec.ts src/api/modules/opportunity/__tests__/opportunity.service.spec.ts` | 40/40 pass, lifecycle tests unmodified |
 | 2026-11-30 | PIP-P2/PIP-P3 | Server typecheck `tsc -p tsconfig.json --noEmit` (exit 0, 0 errors); web `vitest run src/features/opportunity-module/` with `VITE_API_URL=http://localhost:3000` (55/55); web `tsc -b --noEmit` clean except pre-existing `e2e/specs/dashboard.e2e.ts` `@axe-core/playwright` errors (uninstalled dep, untouched file); web `eslint` on the 4 touched files clean; `prettier --check` fixed 2 files | Local verify green except int/e2e, which run in CI (no Docker/Postgres/Playwright in this VM) |
