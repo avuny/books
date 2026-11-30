@@ -29,10 +29,38 @@ No env file is needed: `apps/server/.env.test.example` carries test-only values 
 
 ## Things to know
 
-- **Real transactions in tests (opt in).** Set `LOCAL_NEON_WS_PORT=5433` (the `wsproxy` service in the compose file) and `db.transaction` runs on a WebSocket connection with BEGIN, COMMIT, ROLLBACK and row locks, like production. CI sets it for the API integration job. Tests that assert rollback or locking skip themselves when it is unset.
+- **Real transactions in tests (opt in).** Set `LOCAL_NEON_WS_PORT=5433` (the `wsproxy` service in the compose file) and `db.transaction` runs on a WebSocket connection with BEGIN, COMMIT, ROLLBACK and row locks, like production. CI sets it for the API integration job only; the Platform API job does not yet (known gap, #284 follow-up), so Platform transactions are not atomic in tests. Tests that assert rollback or locking skip themselves when it is unset.
 - **`db.transaction` is a pass-through on Neon HTTP when that variable is unset.** `createDbClient` runs the callback on the same client with no BEGIN/COMMIT, so a failure in the middle of a "transaction" leaves the earlier writes in place, in production and in these tests. Rules that rely on rollback (module AGENTS.md §5.2) need an interactive-transaction driver (Neon WebSocket pool) or `db.batch` before a test can assert them.
 - **Use the production driver.** Other Postgres drivers expose constraint errors under different property names, so repositories that detect unique violations (`organization.repository.ts` reads `err.constraint`) report a 500 instead of a 409.
 - Tests that need real data from a seeded database belong in the integration project, not in unit tests (`geo.routes.test.ts` calls the database through its routes today).
+
+## Why the test database is fast, and what not to change (issue #284)
+
+**What was wrong.** CI integration jobs took 12 to 20 minutes and hit time limits (a 30 s subscription test, the 20 min Platform job). Measured on the runner: DNS (0.7 ms) and password hashing in the app (2 ms, `BCRYPT_ROUNDS=4`) were not the cause. The local Neon HTTP proxy repeats the full SCRAM-SHA-256 password exchange with Postgres for every HTTP query and then throws the connection away (its logs show the exchange twice per request and "pool is full"). With the default 4096 iterations that cost about 130 to 190 ms per query. A trivial insert took over a second and a sign-up step 400 to 640 ms.
+
+**The change.** `apps/server/docker/postgres-init/01-scram-iterations.sql` runs once when the compose Postgres starts empty. It sets `scram_iterations = 4` for that session and stores the test password again (`ALTER USER postgres`), so the proxy's repeated exchange is cheap. It is mounted only by `apps/server/docker-compose.test.yml`. The password is the same fixed test password (`postgres`), only how it is stored changed. Same HTTP driver, same tests, same assertions.
+
+**Measured result (one run each, so indicative, not an average).**
+
+| | before | after |
+|---|---|---|
+| API integration job | 703 s | 174 s |
+| API vitest wall time | 783 s | 110 s |
+| Platform API job | 1210 s | 190 s |
+| Platform vitest wall time | 977 s | 128 s |
+| Web e2e job | 264 s | 166 s |
+| lifecycle sweep test | 29.5 s (limit 30 s) | 3.7 s |
+
+Evidence: issue #284, PR #295, probe runs 46359227091 (before) and 46361077248 (after).
+
+**Safety rules for this setting.**
+- It is for the throw-away test database only: in-memory Postgres, fixed test credentials, no data worth keeping. Never apply low SCRAM iterations, or this init file, to a dev, staging, shared or production database, and never copy it into a deploy config. Production password settings are unchanged.
+- It relies on the compose ports being bound to `127.0.0.1` (PR #296). CI fails if a test database port listens on a non-loopback address. Do not publish those ports on all interfaces.
+- Do not "fix" speed by swapping the production driver in tests. Production reads and writes over Neon HTTP and uses WebSocket transactions, so the tests keep that path. A pooled direct TCP mode could be faster still, but it has not been benchmarked and would not exercise the production driver; it needs the user's decision.
+
+**Set up again or undo.** The init file only runs on a fresh data directory. Existing local containers keep the old password hash until you recreate them: `docker compose -f apps/server/docker-compose.test.yml down` then `up -d --wait` (the data is in memory, nothing is lost). To roll back, remove the volume line from the compose file and delete the SQL file; the next fresh start stores the default 4096-iteration hash again.
+
+**Still open from #284.** The e2e teardown deadlock (`DROP SCHEMA` racing the live API server, PR #294). Timeout limits (Platform job 30 min from PR #290) stay until a few fast runs confirm the new times. The Platform job does not set `LOCAL_NEON_WS_PORT`, so `db.transaction` there is a pass-through with no BEGIN/COMMIT, and no Platform test proves rollback or locking yet (see "Things to know"). Do not claim atomicity for Platform services from CI until that is fixed.
 
 ## CI
 

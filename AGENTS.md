@@ -115,6 +115,8 @@ pnpm dlx shadcn@latest add <component-name> -c apps/web
      7. Update centralized documentation (`packages/contracts/src/stock-movement/SPEC.md` and `AGENTS.md`).
      *(Note: Inventory Transfer is a future feature. Do not introduce From/To columns until transfer support is formally implemented).*
 
+- **Test database settings (`docs/TESTING.md`, issue #284).** The compose test database stores its password with few SCRAM iterations so CI is fast. Never apply that to a dev, shared or production database, never publish the test ports beyond 127.0.0.1, and do not replace the production Neon HTTP driver in tests to gain speed without the user's decision.
+
 ---
 
 ## Specs, plans, tests and tracking (read before starting a module)
