@@ -50,3 +50,6 @@ Testing note: the local test database runs a pass-through transaction with no ro
 
 ## Gate
 All rows ticked, invariants green, the repo quality gates (see docs/TESTING-PLAN.md) green, post-deploy smoke recorded in PROGRESS.
+
+## Interaction check added 2026-11-30
+- A purchase return of a receipt line whose cost layers were partly consumed by a posted assembly can only return what is still on those layers; the return fails cleanly otherwise and the assembly is unaffected. (Applies once purchase return is merged.)
