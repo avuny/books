@@ -2,7 +2,7 @@ import type { SyncAuditChainEntry, Tx } from "@avuny/db"
 import type { SyncRepository } from "./sync.types.js"
 
 /**
- * Hash-chained audit log (Phase 3, migration 0062).
+ * Hash-chained audit log (Phase 3, migration 0063).
  *
  * What this is: a tamper-evidence layer over the sync audit trail,
  * NOT a replacement for it. The activity log / platform_audit_events
