@@ -3,7 +3,7 @@ import { verifyAuditChain } from "./sync.audit-chain.js"
 import type { SyncRepository } from "./sync.types.js"
 
 /**
- * Reconciliation (Phase 3, migration 0062).
+ * Reconciliation (Phase 3, migration 0063).
  *
  * A read-only drift check. It compares the sync bookkeeping
  * against itself and flags what does not line up — it never
