@@ -1,0 +1,56 @@
+# Platform admin runbook (A7-02, A7-04)
+
+For the owner. First-time setup is in `platform-deploy.md`. SQL here was written from the schema and has not been run against production; try it on a Neon branch first.
+
+## Database roles (A7-02)
+Two Postgres roles, so a leak of one Worker's `DATABASE_URL` does not give the other's access:
+- Books role: owns the schema, runs migrations (`PRODUCTION_DATABASE_URL`), used by the Books Worker.
+- Platform role: used only by `avuny-platform-api` as its `DATABASE_URL` secret.
+
+Create the platform role once (run as the Books/owner role; choose a strong password and keep it in your password manager, not in chat):
+```sql
+CREATE ROLE platform_app LOGIN PASSWORD '<generated>';
+GRANT USAGE ON SCHEMA public TO platform_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO platform_app;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO platform_app;
+-- Tables added by later migrations (run by the owner role) get the same privileges:
+ALTER DEFAULT PRIVILEGES IN SCHEMA public
+  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO platform_app;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public
+  GRANT USAGE, SELECT ON SEQUENCES TO platform_app;
+```
+Why broad: the platform Worker reads and writes plans, subscriptions, invoices, payments and platform tables, and reads organizations and users for the back office. Tightening to a per-table list is possible later; the audit table is already protected by its own database rules (no UPDATE or TRUNCATE).
+
+Check after any migration batch:
+```sql
+SELECT has_table_privilege('platform_app', 'public.payment_providers', 'INSERT');
+```
+It must return `t`. If a table was created by a different role than the one that set the default privileges, grant on it by hand.
+
+The Books Worker keeps its own role. Reducing it to read-only on plan and catalog tables (PAC13) is a later hardening step and is not done.
+
+## Rotating secrets
+| Secret | Where | Effect of rotating | Steps |
+|---|---|---|---|
+| `PLATFORM_AUTH_TICKET_SECRET` | platform Worker | Signs short-lived login tickets. Anyone mid-login must start again. No stored data depends on it. | Put the new value, deploy or `wrangler secret put`, done. |
+| `PLATFORM_TOTP_ENC_KEY` | platform Worker | Encrypts every admin's stored authenticator secret. The code has no key versioning, so after a change no admin can sign in with a code until re-enrolled, and there is no re-enroll route yet. Do not rotate this unless the key leaked, and then plan the recovery below first. | See "Lost authenticator" below. |
+| `DATABASE_URL` (platform role) | platform Worker | Connection only. | `ALTER ROLE platform_app PASSWORD '<new>'`, then `wrangler secret put DATABASE_URL` right after. Short gap of failed requests. |
+| Gateway secrets (named by each row's `secretRef`) | both Workers | New key at the gateway. | Put the new JSON on both Workers, then revoke the old key at the gateway. A webhook secret change must match on the gateway dashboard. |
+| `CLOUDFLARE_API_TOKEN` | GitHub secret | Deploys. | Create the new token, update the secret, revoke the old one. |
+
+## Backup admin and recovery
+- Always keep at least two active `super_admin` admins. Invite the second one from the admin app (Admins) with a different email and a different authenticator device.
+- Lost password: an admin with the right permission can disable the account and invite again; check the Admins screen for what your role allows.
+- Lost authenticator, with another super admin available: that admin invites a new account for the same person under a new email, then disables the old one. There is no reset-authenticator route yet.
+- Lost the only super admin: the bootstrap command (`pnpm --filter @avuny/platform-server bootstrap:admin`) does nothing while any admin row exists. If no admin ever finished setup (status `invited` and no TOTP), you can delete that row and run it again:
+  ```sql
+  SELECT id, email, status FROM platform_admins;
+  DELETE FROM platform_admins WHERE status = 'invited';
+  ```
+  If an active admin exists but nobody can sign in, this needs a code change (a reset path). Open an issue; do not edit TOTP columns by hand.
+- Invite links expire after 24 hours. If a link expired before use and no admin row exists, run the bootstrap command again.
+
+## Known gaps
+- No authenticator reset route and no key versioning for `PLATFORM_TOTP_ENC_KEY`. Worth building before the key ever needs rotating.
+- No network allow-list for the admin app (Q17 chose none at first).
+- Old `/admin` removal (A7-03) is not done.
