@@ -50,6 +50,7 @@ function fakeRepo() {
     },
     readChunk: async (_o, id, n) => chunks.get(`${id}:${n}`) ?? null,
     deleteChunksOfExpiredJobs: async () => 0,
+    countJobsByStatus: async () => ({}),
   }
   return { repo, jobs }
 }

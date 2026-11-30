@@ -83,6 +83,10 @@ export interface DataExchangeRepository {
   expireAbandonedJobs(cutoff: Date, tx?: Tx): Promise<number>
   /** Retention: deletes the staged rows of final jobs that finished before `cutoff`. Returns the count. */
   deleteStagedRowsOfOldJobs(cutoff: Date, tx?: Tx): Promise<number>
+  /** Diagnostics: number of the org's import jobs per status. */
+  countJobsByStatus(orgId: string, tx?: Tx): Promise<Record<string, number>>
+  /** Diagnostics: PROCESSING jobs with no advance since `cutoff`. */
+  countStalledJobs(orgId: string, cutoff: Date, tx?: Tx): Promise<number>
 }
 
 export interface RowExecution {

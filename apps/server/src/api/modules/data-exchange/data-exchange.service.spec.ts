@@ -151,3 +151,31 @@ describe("suggestMapping with a source system", () => {
     expect(generic).toMatchObject({ success: true, data: { unmatchedHeaders: ["Account Number"] } })
   })
 })
+
+describe("getDiagnostics", () => {
+  const mk = (held: string[]) => {
+    const repository = {
+      countJobsByStatus: async () => ({ READY: 2, PROCESSING: 1 }),
+      countStalledJobs: async () => 1,
+    } as unknown as DataExchangeRepository
+    return createDataExchangeService({
+      repository,
+      exportRepository: { countJobsByStatus: async () => ({ READY: 4 }) } as never,
+      permissions: { check: async (_a, key) => held.includes(key) },
+      entities: [{ key: "item", label: { en: "Items", ar: "الأصناف" } }],
+    })
+  }
+  it("refuses a caller with no import or export key", async () => {
+    expect(await mk([]).getDiagnostics(ME, ORG)).toMatchObject({ success: false, error: "DATA_EXCHANGE_FORBIDDEN" })
+  })
+  it("shows import numbers only with an import key and export numbers only with an export key", async () => {
+    const imp = await mk(["import:item"]).getDiagnostics(ME, ORG)
+    expect(imp).toMatchObject({ success: true, data: { imports: { byStatus: { READY: 2, PROCESSING: 1 }, stalled: 1 }, exports: null } })
+    const exp = await mk(["export:item"]).getDiagnostics(ME, ORG)
+    expect(exp).toMatchObject({ success: true, data: { imports: null, exports: { byStatus: { READY: 4 } } } })
+  })
+  it("returns the limits in force", async () => {
+    const r = await mk(["import:item"]).getDiagnostics(ME, ORG)
+    expect(r).toMatchObject({ success: true, data: { limits: { stalledAfterMinutes: 5, importRetentionDays: 7 } } })
+  })
+})

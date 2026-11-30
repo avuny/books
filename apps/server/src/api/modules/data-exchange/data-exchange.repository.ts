@@ -52,6 +52,29 @@ export function createDataExchangeRepository({ db }: { db: DB }): DataExchangeRe
       return { rows, total: Number(totalRow?.n ?? 0) }
     },
 
+    async countJobsByStatus(orgId, tx) {
+      const rows = await ex(tx)
+        .select({ status: importJobs.status, n: count() })
+        .from(importJobs)
+        .where(eq(importJobs.orgId, orgId))
+        .groupBy(importJobs.status)
+      return Object.fromEntries(rows.map((r) => [r.status, Number(r.n)]))
+    },
+
+    async countStalledJobs(orgId, cutoff, tx) {
+      const [row] = await ex(tx)
+        .select({ n: count() })
+        .from(importJobs)
+        .where(
+          and(
+            eq(importJobs.orgId, orgId),
+            eq(importJobs.status, "PROCESSING"),
+            sql`coalesce(${importJobs.lastAdvanceAt}, ${importJobs.startedAt}, ${importJobs.updatedAt}) < ${cutoff}`
+          )
+        )
+      return Number(row?.n ?? 0)
+    },
+
     async countOpenJobs(orgId, tx) {
       const [row] = await ex(tx)
         .select({ n: count() })

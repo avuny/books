@@ -13,6 +13,8 @@ export interface ExportRepository {
   ): Promise<{ rows: ExportJob[]; total: number }>
   /** Jobs that are not finished (QUEUED or GENERATING). */
   countActiveJobs(orgId: string, tx?: Tx): Promise<number>
+  /** Diagnostics: number of the org's export jobs per status. */
+  countJobsByStatus(orgId: string, tx?: Tx): Promise<Record<string, number>>
   /** Changes the status only when the job is in one of `from`. Returns the job, or null. */
   transition(
     orgId: string,
@@ -63,6 +65,15 @@ export function createExportRepository({ db }: { db: DB }): ExportRepository {
       ])
       return { rows, total: Number(totalRow?.n ?? 0) }
     },
+    async countJobsByStatus(orgId, tx) {
+      const rows = await ex(tx)
+        .select({ status: exportJobs.status, n: count() })
+        .from(exportJobs)
+        .where(eq(exportJobs.orgId, orgId))
+        .groupBy(exportJobs.status)
+      return Object.fromEntries(rows.map((r) => [r.status, Number(r.n)]))
+    },
+
     async countActiveJobs(orgId, tx) {
       const [row] = await ex(tx)
         .select({ n: count() })

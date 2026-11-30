@@ -459,3 +459,13 @@ export const PackagePlanResponseSchema = z.object({
   ),
 })
 export type PackagePlanResponse = z.infer<typeof PackagePlanResponseSchema>
+
+export const DataExchangeDiagnosticsResponseSchema = z.object({
+  /** Null when the caller holds no import key. */
+  imports: z.object({ byStatus: z.record(z.string(), z.number().int()), stalled: z.number().int() }).nullable(),
+  /** Null when the caller holds no export key. */
+  exports: z.object({ byStatus: z.record(z.string(), z.number().int()) }).nullable(),
+  /** Limits in force, so support can read them next to the counts. */
+  limits: z.object({ openImportJobs: z.number().int(), activeExportJobs: z.number().int(), importRetentionDays: z.number().int(), stalledAfterMinutes: z.number().int() }),
+})
+export type DataExchangeDiagnosticsResponse = z.infer<typeof DataExchangeDiagnosticsResponseSchema>
