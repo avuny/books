@@ -136,7 +136,7 @@ export const SYNC_ATTACHMENT_STATUSES = [
 export type SyncAttachmentStatus =
   (typeof SYNC_ATTACHMENT_STATUSES)[number]
 
-/** Daily reconciliation job key (seeded in migration 0062 into scheduled_jobs). */
+/** Daily reconciliation job key (seeded in migration 0063 into scheduled_jobs). */
 export const SYNC_RECONCILIATION_JOB_KEY = "sync_reconciliation"
 
 /** PowerSync Sync Stream names (see apps/server sync.powersync.ts). */
