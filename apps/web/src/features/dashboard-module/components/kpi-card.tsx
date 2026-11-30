@@ -5,7 +5,7 @@ import { Skeleton } from "@workspace/ui/components/skeleton"
 import type { DashboardWidgetId } from "@avuny/contracts/dashboard"
 
 import { useDashboardWidget } from "../dashboard-api"
-import { formatDashboardMoney, parseKpi, type DashboardSearch } from "../lib"
+import { formatDashboardMoney, parseKpi, widgetRangeInput, type DashboardSearch } from "../lib"
 import { DeltaChip } from "./delta-chip"
 import { WidgetShell, ltr } from "./widget-card"
 
@@ -14,7 +14,7 @@ type Props = { orgId: string; id: DashboardWidgetId; search: DashboardSearch; ic
 /** One KPI. Loading, error and a real zero are three different things on screen. */
 export function KpiCard({ orgId, id, search, icon }: Props) {
   const { t, i18n } = useTranslation("dashboard")
-  const q = useDashboardWidget(orgId, id, { range: search.range, compare: search.compare ? "true" : "false" })
+  const q = useDashboardWidget(orgId, id, widgetRangeInput(search))
   const kpi = q.data ? parseKpi(q.data.data) : null
   const state = q.isLoading ? "loading" : kpi ? "ready" : "error"
 

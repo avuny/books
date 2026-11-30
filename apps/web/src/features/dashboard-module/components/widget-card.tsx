@@ -6,7 +6,7 @@ import type { DashboardWidgetId } from "@avuny/contracts/dashboard"
 import type { z } from "@avuny/zod"
 
 import { useDashboardWidget } from "../dashboard-api"
-import { parseWith, type DashboardSearch } from "../lib"
+import { parseWith, widgetRangeInput, type DashboardSearch } from "../lib"
 
 /** The shared look: soft rounded surface, ring, light depth, readable in both themes. */
 export const CARD_CLASS =
@@ -54,7 +54,7 @@ type Props<T> = {
 /** Fetches one widget and shows loading, error (with retry) or the parsed data. Malformed data is an error, never zero. */
 export function WidgetCard<T>({ orgId, id, search, schema, icon, className, children, action }: Props<T>) {
   const { t } = useTranslation("dashboard")
-  const q = useDashboardWidget(orgId, id, { range: search.range, compare: search.compare ? "true" : "false" })
+  const q = useDashboardWidget(orgId, id, widgetRangeInput(search))
   const data = q.data ? parseWith(schema, q.data.data) : null
   const title = t(`widgets.${id}`)
   const state = q.isLoading ? "loading" : data ? "ready" : "error"
