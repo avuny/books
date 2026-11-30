@@ -30,6 +30,7 @@ import {
   PipelineBoardView,
   type PipelineBoardColumn,
 } from "./pipeline-board-view.js"
+import { PipelineReport } from "./pipeline-report.js"
 
 export interface PipelineBoardProps {
   orgId: string
@@ -170,7 +171,9 @@ export function PipelineBoard({
   )
 
   return (
-    <>
+    <div className="flex flex-col gap-4">
+      <PipelineReport orgId={orgId} />
+
       <PipelineBoardView
         columns={columns}
         isLoading={isLoading}
@@ -222,6 +225,6 @@ export function PipelineBoard({
           onSuccess={() => setLoseTarget(null)}
         />
       ) : null}
-    </>
+    </div>
   )
 }

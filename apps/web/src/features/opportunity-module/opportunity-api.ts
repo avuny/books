@@ -21,6 +21,7 @@ import {
   getOpportunityListQueryKey,
   getOpportunityOptionsQueryKey,
   getOpportunityPipelineQueryKey,
+  getOpportunityPipelineReportQueryKey,
   leadOptions,
   listOrganizationUsers,
   useAdvanceOpportunity,
@@ -35,6 +36,7 @@ import {
   useLoseOpportunity,
   useOpportunityList,
   useOpportunityPipeline,
+  useOpportunityPipelineReport,
   useReopenOpportunity,
   useUpdateOpportunity,
   useWinOpportunity,
@@ -48,6 +50,7 @@ import type {
   OpportunityListItemDto,
   OpportunityScope,
   OpportunityStage,
+  PipelineReportResponse,
   PipelineStageSummary,
 } from "./types.js"
 
@@ -205,6 +208,23 @@ export function useOpportunityPipelineQuery(orgId: string) {
   return {
     stages,
     items,
+    isLoading: query.isLoading,
+    isError: query.isError,
+    error: query.error,
+  }
+}
+
+/** Pipeline report: win rate, average deal size and aging (DEAL-P4-01). */
+export function useOpportunityPipelineReportQuery(orgId: string) {
+  const query = useOpportunityPipelineReport(orgId, undefined, {
+    query: { placeholderData: keepPreviousData },
+  })
+  const report = useMemo<PipelineReportResponse | null>(
+    () => (query.data?.data ?? null) as PipelineReportResponse | null,
+    [query.data]
+  )
+  return {
+    report,
     isLoading: query.isLoading,
     isError: query.isError,
     error: query.error,
@@ -471,6 +491,9 @@ function useInvalidateOpportunities(orgId: string) {
         }),
         queryClient.invalidateQueries({
           queryKey: getOpportunityPipelineQueryKey(orgId),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: getOpportunityPipelineReportQueryKey(orgId),
         }),
         queryClient.invalidateQueries({
           queryKey: getOpportunityOptionsQueryKey(orgId),
