@@ -1,0 +1,846 @@
+import { RoleErrorCode, SYNC_SCHEMA_VERSION } from "@avuny/contracts"
+import {
+  CustomerPaymentCapturePatchSchema,
+  SalesInvoiceCapturePatchSchema,
+  StockMovementCapturePatchSchema,
+  SYNC_AUDIT_EVENTS,
+  SyncErrorCode as Code,
+  syncTranslationsEn,
+  type MutationResult,
+  type PostMutationsRequest,
+  type SyncChange,
+  type SyncMutation,
+} from "@avuny/contracts/sync"
+import {
+  CreateSalesOrderSchema,
+  UpdateSalesOrderSchema,
+} from "@avuny/contracts/sales-order"
+import { fail, ok, type Result } from "@avuny/utils"
+import { toSyncChangeDto, toSyncStatusDto } from "./sync.mapper.js"
+import { SYNC_PERMISSIONS as P } from "./sync.permissions.js"
+import { syncRules } from "./sync.rules.js"
+import type { SyncServiceDeps } from "./sync.types.js"
+
+type SyncCode = Code | "ROLE_PERMISSION_DENIED"
+
+const message = (code: Code) => syncTranslationsEn.errors[code]
+const failWith = (code: Code) =>
+  fail({ error: code, msg: message(code) })
+
+/** The placeholder stored when a key is claimed, before the apply finishes. A replay that finds this placeholder re-runs the apply (the first attempt crashed mid-flight); a replay that finds a final result returns it as `duplicate`. */
+const IN_FLIGHT_RESULT = (id: string): MutationResult => ({
+  id,
+  status: "failed",
+  reasonCode: Code.SYNC_IDEMPOTENCY_IN_FLIGHT,
+  reason: message(Code.SYNC_IDEMPOTENCY_IN_FLIGHT),
+})
+
+const failedResult = (
+  mutation: SyncMutation,
+  reasonCode: string,
+  reason: string,
+  serverVersion?: number
+): MutationResult => ({
+  id: mutation.id,
+  status: "failed",
+  ...(serverVersion !== undefined ? { serverVersion } : {}),
+  reason,
+  reasonCode,
+})
+
+export function createSyncService(deps: SyncServiceDeps) {
+  const repo = deps.repository
+
+  const can = (actorId: string, action: (typeof P)[keyof typeof P], orgId: string) =>
+    deps.permissions.check({ userId: actorId }, action, { resourceId: orgId, orgId })
+
+  const forbidden = () =>
+    fail({
+      error: RoleErrorCode.ROLE_PERMISSION_DENIED,
+      msg: "You do not have permission to perform this action",
+    })
+
+  const audit = (
+    orgId: string,
+    actorId: string,
+    action: (typeof SYNC_AUDIT_EVENTS)[keyof typeof SYNC_AUDIT_EVENTS],
+    resourceId: string,
+    metadata?: Record<string, unknown>
+  ) => deps.activityLog.log({ orgId, actorId, action, resourceId, metadata })
+
+  /**
+   * Apply one mutation and return its per-entry result. The caller
+   * (postMutations) owns the batch loop and the claim; this runs
+   * inside the claim transaction for captures, and delegates first for
+   * sales orders (see the atomicity note on postMutations).
+   */
+  const applyMutation = async (
+    actorId: string,
+    orgId: string,
+    mutation: SyncMutation
+  ): Promise<MutationResult> => {
+    const { entity, entityId, op } = mutation
+
+    // ── protocol + writability (per-entry failures, never batch errors)
+    if (!syncRules.isSupportedSchemaVersion(mutation.schemaVersion)) {
+      return failedResult(
+        mutation,
+        Code.SYNC_UNSUPPORTED_SCHEMA_VERSION,
+        message(Code.SYNC_UNSUPPORTED_SCHEMA_VERSION)
+      )
+    }
+    if (!syncRules.isWritableEntity(entity)) {
+      return failedResult(
+        mutation,
+        Code.SYNC_ENTITY_NOT_WRITABLE,
+        message(Code.SYNC_ENTITY_NOT_WRITABLE)
+      )
+    }
+    if (!syncRules.baseVersionIsValid(op, mutation.baseVersion)) {
+      return failedResult(
+        mutation,
+        Code.SYNC_VALIDATION_FAILED,
+        "baseVersion is required for updates and deletes and must be omitted for creates"
+      )
+    }
+
+    // ── version check against the change feed (the single source of versions)
+    const currentVersion = await repo.latestVersion(orgId, entity, entityId)
+    if (op === "create" && currentVersion !== null) {
+      return failedResult(
+        mutation,
+        Code.SYNC_VERSION_CONFLICT,
+        "This record already exists on the server — send an update with the server version instead",
+        currentVersion
+      )
+    }
+    if (
+      (op === "update" || op === "delete") &&
+      !syncRules.baseVersionMatches(mutation.baseVersion, currentVersion)
+    ) {
+      if (currentVersion === null) {
+        return failedResult(
+          mutation,
+          Code.SYNC_ENTITY_NOT_FOUND,
+          message(Code.SYNC_ENTITY_NOT_FOUND)
+        )
+      }
+      return failedResult(
+        mutation,
+        Code.SYNC_VERSION_CONFLICT,
+        message(Code.SYNC_VERSION_CONFLICT),
+        currentVersion
+      )
+    }
+    const serverVersion = syncRules.nextServerVersion(currentVersion)
+
+    // ── sales_order: delegate to the domain service (real DRAFT row)
+    if (entity === "sales_order") {
+      return applySalesOrder(actorId, orgId, mutation, serverVersion)
+    }
+
+    // ── captures: invoice draft / payment capture / stock movement
+    return applyCapture(actorId, orgId, mutation, serverVersion)
+  }
+
+  const applySalesOrder = async (
+    actorId: string,
+    orgId: string,
+    mutation: SyncMutation,
+    serverVersion: number
+  ): Promise<MutationResult> => {
+    const { entityId, op } = mutation
+    if (op === "create") {
+      const parsed = CreateSalesOrderSchema.safeParse(mutation.patch)
+      if (!parsed.success) {
+        return failedResult(
+          mutation,
+          Code.SYNC_VALIDATION_FAILED,
+          parsed.error.issues.map((i) => i.message).join("; ")
+        )
+      }
+      const created = await deps.salesOrders.create(actorId, orgId, parsed.data)
+      if (!created.success) {
+        return failedResult(mutation, created.error, created.msg ?? created.error)
+      }
+      const dto = created.data
+      await repo.transaction(async (tx) => {
+        await repo.insertChange(
+          {
+            orgId,
+            entity: "sales_order",
+            entityId: dto.id,
+            clientEntityId: entityId,
+            serverEntityId: dto.id,
+            op: "upsert",
+            payload: dto as unknown as Record<string, unknown>,
+            version: serverVersion,
+            actorId,
+            deviceId: mutation.deviceId ?? null,
+          },
+          tx
+        )
+        await repo.updateAppliedResult(
+          orgId,
+          mutation.id,
+          appliedResult(mutation, serverVersion, {
+            entity: "sales_order",
+            id: dto.id,
+            clientEntityId: entityId,
+            status: dto.status,
+            number: dto.number,
+          }),
+          tx
+        )
+      })
+      await audit(orgId, actorId, SYNC_AUDIT_EVENTS.MUTATION_APPLIED, dto.id, {
+        entity: "sales_order",
+        mutationId: mutation.id,
+      })
+      return appliedResult(mutation, serverVersion, {
+        entity: "sales_order",
+        id: dto.id,
+        clientEntityId: entityId,
+        status: dto.status,
+        number: dto.number,
+      })
+    }
+
+    // update / delete need the server id the phone's create produced.
+    const serverId = await repo.resolveServerId(orgId, "sales_order", entityId)
+    if (!serverId) {
+      return failedResult(
+        mutation,
+        Code.SYNC_ENTITY_NOT_FOUND,
+        "The offline sales order has not synced yet — sync its create first"
+      )
+    }
+    if (op === "delete") {
+      const deleted = await deps.salesOrders.delete(actorId, orgId, serverId)
+      if (!deleted.success) {
+        return failedResult(mutation, deleted.error, deleted.msg ?? deleted.error)
+      }
+      await repo.transaction(async (tx) => {
+        const change = await repo.insertChange(
+          {
+            orgId,
+            entity: "sales_order",
+            entityId: serverId,
+            clientEntityId: entityId,
+            serverEntityId: serverId,
+            op: "delete",
+            payload: { id: serverId },
+            version: serverVersion,
+            actorId,
+            deviceId: mutation.deviceId ?? null,
+          },
+          tx
+        )
+        await repo.insertTombstone(
+          { orgId, entity: "sales_order", entityId: serverId, changeId: change.changeId },
+          tx
+        )
+        await repo.updateAppliedResult(
+          orgId,
+          mutation.id,
+          appliedResult(mutation, serverVersion, {
+            entity: "sales_order",
+            id: serverId,
+            clientEntityId: entityId,
+            status: "DELETED",
+          }),
+          tx
+        )
+      })
+      await audit(orgId, actorId, SYNC_AUDIT_EVENTS.MUTATION_APPLIED, serverId, {
+        entity: "sales_order",
+        mutationId: mutation.id,
+        op: "delete",
+      })
+      return appliedResult(mutation, serverVersion, {
+        entity: "sales_order",
+        id: serverId,
+        clientEntityId: entityId,
+        status: "DELETED",
+      })
+    }
+
+    const parsed = UpdateSalesOrderSchema.safeParse(mutation.patch)
+    if (!parsed.success) {
+      return failedResult(
+        mutation,
+        Code.SYNC_VALIDATION_FAILED,
+        parsed.error.issues.map((i) => i.message).join("; ")
+      )
+    }
+    const updated = await deps.salesOrders.update(actorId, orgId, serverId, parsed.data)
+    if (!updated.success) {
+      return failedResult(mutation, updated.error, updated.msg ?? updated.error)
+    }
+    const dto = updated.data
+    await repo.transaction(async (tx) => {
+      await repo.insertChange(
+        {
+          orgId,
+          entity: "sales_order",
+          entityId: dto.id,
+          clientEntityId: entityId,
+          serverEntityId: dto.id,
+          op: "upsert",
+          payload: dto as unknown as Record<string, unknown>,
+          version: serverVersion,
+          actorId,
+          deviceId: mutation.deviceId ?? null,
+        },
+        tx
+      )
+      await repo.updateAppliedResult(
+        orgId,
+        mutation.id,
+        appliedResult(mutation, serverVersion, {
+          entity: "sales_order",
+          id: dto.id,
+          clientEntityId: entityId,
+          status: dto.status,
+          number: dto.number,
+        }),
+        tx
+      )
+    })
+    await audit(orgId, actorId, SYNC_AUDIT_EVENTS.MUTATION_APPLIED, dto.id, {
+      entity: "sales_order",
+      mutationId: mutation.id,
+      op: "update",
+    })
+    return appliedResult(mutation, serverVersion, {
+      entity: "sales_order",
+      id: dto.id,
+      clientEntityId: entityId,
+      status: dto.status,
+      number: dto.number,
+    })
+  }
+
+  /**
+   * Capture apply. Everything here — capture row + change_log + final
+   * idempotency result — commits in ONE repository transaction (the
+   * caller already claimed the key). No journal entry, no stock
+   * deduction, no payment allocation, no invoice number: promotion to
+   * a posted domain document is Phase 2.
+   */
+  const applyCapture = async (
+    actorId: string,
+    orgId: string,
+    mutation: SyncMutation,
+    serverVersion: number
+  ): Promise<MutationResult> => {
+    const { entity, entityId, op } = mutation
+
+    // A delete voids the capture (tombstone + change_log delete).
+    if (op === "delete") {
+      const existing = await repo.findCapture(orgId, entity, entityId)
+      if (!existing) {
+        return failedResult(
+          mutation,
+          Code.SYNC_CAPTURE_NOT_FOUND,
+          message(Code.SYNC_CAPTURE_NOT_FOUND)
+        )
+      }
+      const result = appliedResult(mutation, serverVersion, {
+        entity,
+        id: existing.id,
+        clientEntityId: entityId,
+        status: "VOIDED",
+      })
+      await repo.transaction(async (tx) => {
+        await repo.updateCaptureStatus(orgId, existing.id, "VOIDED", tx)
+        const change = await repo.insertChange(
+          {
+            orgId,
+            entity,
+            entityId: existing.id,
+            clientEntityId: entityId,
+            serverEntityId: existing.id,
+            op: "delete",
+            payload: { id: existing.id },
+            version: serverVersion,
+            actorId,
+            deviceId: mutation.deviceId ?? null,
+          },
+          tx
+        )
+        await repo.insertTombstone(
+          { orgId, entity, entityId: existing.id, changeId: change.changeId },
+          tx
+        )
+        await repo.updateAppliedResult(orgId, mutation.id, result, tx)
+      })
+      return result
+    }
+
+    if (op === "update") {
+      // Captures are append-only records of a moment in time; an
+      // offline edit is a NEW capture (new idempotency key), never an
+      // overwrite of the captured price snapshot.
+      return failedResult(
+        mutation,
+        Code.SYNC_VALIDATION_FAILED,
+        "Captures cannot be updated — send a new capture (a new mutation id) instead"
+      )
+    }
+
+    // ── create: validate the patch shape, then re-validate references
+    const patch = mutation.patch as Record<string, unknown>
+    const capturedAtRaw =
+      (patch["capturedAt"] as string | undefined) ??
+      mutation.clientTimestamp ??
+      null
+    const capturedAt = capturedAtRaw ? new Date(capturedAtRaw) : null
+
+    if (entity === "sales_invoice") {
+      const parsed = SalesInvoiceCapturePatchSchema.safeParse(patch)
+      if (!parsed.success) {
+        return failedResult(
+          mutation,
+          Code.SYNC_VALIDATION_FAILED,
+          parsed.error.issues.map((i) => i.message).join("; ")
+        )
+      }
+      const customer = await deps.references.assertActiveCustomer(
+        orgId,
+        parsed.data.partyId
+      )
+      if (!customer.ok) {
+        return failedResult(
+          mutation,
+          Code.SYNC_VALIDATION_FAILED,
+          `Customer check failed: ${customer.reason}`
+        )
+      }
+      for (const line of parsed.data.lines) {
+        const item = await deps.references.assertItemExists(orgId, line.itemId)
+        if (!item.ok) {
+          return failedResult(
+            mutation,
+            Code.SYNC_VALIDATION_FAILED,
+            `Item ${line.itemId}: ${item.reason}`
+          )
+        }
+        if (line.warehouseId) {
+          const loc = await deps.references.assertWarehouseLocation(
+            orgId,
+            line.warehouseId,
+            line.locationId ?? null
+          )
+          if (!loc.ok) {
+            return failedResult(
+              mutation,
+              Code.SYNC_VALIDATION_FAILED,
+              `Warehouse/location check failed: ${loc.reason}`
+            )
+          }
+        }
+      }
+    }
+
+    if (entity === "customer_payment") {
+      const parsed = CustomerPaymentCapturePatchSchema.safeParse(patch)
+      if (!parsed.success) {
+        return failedResult(
+          mutation,
+          Code.SYNC_VALIDATION_FAILED,
+          parsed.error.issues.map((i) => i.message).join("; ")
+        )
+      }
+      // 72h hard expiry, checked at replay (not at capture time).
+      const expiresAt = syncRules.computePaymentExpiry(capturedAt)
+      if (syncRules.isPaymentExpired(expiresAt)) {
+        const result = failedResult(
+          mutation,
+          Code.SYNC_PAYMENT_EXPIRED,
+          message(Code.SYNC_PAYMENT_EXPIRED)
+        )
+        await repo.transaction(async (tx) => {
+          const capture = await repo.insertCapture(
+            {
+              orgId,
+              entity,
+              entityId,
+              status: "EXPIRED",
+              payload: patch,
+              expiresAt,
+            },
+            tx
+          )
+          await repo.updateAppliedResult(orgId, mutation.id, result, tx)
+          void capture
+        })
+        await audit(orgId, actorId, SYNC_AUDIT_EVENTS.CAPTURE_EXPIRED, entityId, {
+          entity,
+          mutationId: mutation.id,
+        })
+        return result
+      }
+      const customer = await deps.references.assertActiveCustomer(
+        orgId,
+        parsed.data.partyId
+      )
+      if (!customer.ok) {
+        return failedResult(
+          mutation,
+          Code.SYNC_VALIDATION_FAILED,
+          `Customer check failed: ${customer.reason}`
+        )
+      }
+      return insertCaptureRow(
+        actorId,
+        orgId,
+        mutation,
+        serverVersion,
+        patch,
+        expiresAt
+      )
+    }
+
+    if (entity === "stock_movement") {
+      const parsed = StockMovementCapturePatchSchema.safeParse(patch)
+      if (!parsed.success) {
+        return failedResult(
+          mutation,
+          Code.SYNC_VALIDATION_FAILED,
+          parsed.error.issues.map((i) => i.message).join("; ")
+        )
+      }
+      for (const line of parsed.data.lines) {
+        const item = await deps.references.assertItemExists(orgId, line.itemId)
+        if (!item.ok) {
+          return failedResult(
+            mutation,
+            Code.SYNC_VALIDATION_FAILED,
+            `Item ${line.itemId}: ${item.reason}`
+          )
+        }
+        const loc = await deps.references.assertWarehouseLocation(
+          orgId,
+          line.warehouseId,
+          line.locationId ?? null
+        )
+        if (!loc.ok) {
+          return failedResult(
+            mutation,
+            Code.SYNC_VALIDATION_FAILED,
+            `Warehouse/location check failed: ${loc.reason}`
+          )
+        }
+      }
+      // NOTE (Phase 1 gap): existence is validated here, but the
+      // balance-level stock-availability re-check at replay
+      // (on-hand minus reservations at replay time) is NOT done here —
+      // it belongs to the Phase 2 promotion, which is what deducts
+      // stock through the stock engine's locked-balance read. A
+      // capture is therefore never a promise that stock exists.
+      return insertCaptureRow(actorId, orgId, mutation, serverVersion, patch, null)
+    }
+
+    return failedResult(
+      mutation,
+      Code.SYNC_UNSUPPORTED_ENTITY,
+      message(Code.SYNC_UNSUPPORTED_ENTITY)
+    )
+  }
+
+  const insertCaptureRow = async (
+    actorId: string,
+    orgId: string,
+    mutation: SyncMutation,
+    serverVersion: number,
+    patch: Record<string, unknown>,
+    expiresAt: Date | null
+  ): Promise<MutationResult> => {
+    const { entity, entityId } = mutation
+    let captureId = ""
+    const result = await repo.transaction(async (tx) => {
+      const capture = await repo.insertCapture(
+        { orgId, entity, entityId, status: "CAPTURED", payload: patch, expiresAt },
+        tx
+      )
+      captureId = capture.id
+      await repo.insertChange(
+        {
+          orgId,
+          entity,
+          entityId: capture.id,
+          clientEntityId: entityId,
+          serverEntityId: capture.id,
+          op: "upsert",
+          payload: { ...patch, _captureId: capture.id, _captureStatus: "CAPTURED" },
+          version: serverVersion,
+          actorId,
+          deviceId: mutation.deviceId ?? null,
+        },
+        tx
+      )
+      const r = appliedResult(mutation, serverVersion, {
+        entity,
+        id: capture.id,
+        clientEntityId: entityId,
+        status: "CAPTURED",
+      })
+      await repo.updateAppliedResult(orgId, mutation.id, r, tx)
+      return r
+    })
+    await audit(orgId, actorId, SYNC_AUDIT_EVENTS.MUTATION_APPLIED, captureId, {
+      entity,
+      mutationId: mutation.id,
+      capture: true,
+    })
+    return result
+  }
+
+  const appliedResult = (
+    mutation: SyncMutation,
+    serverVersion: number,
+    serverEntity: MutationResult["serverEntity"]
+  ): MutationResult => ({
+    id: mutation.id,
+    status: "applied",
+    serverVersion,
+    serverEntity,
+  })
+
+  return {
+    /**
+     * POST /sync/mutations. One result per entry; the batch returns
+     * 200 unless the caller may not push at all (403) or the batch
+     * envelope itself is invalid (422, route-level).
+     *
+     * ATOMICITY (read before relying on it): the idempotency claim and
+     * the capture apply commit in one transaction, so a replayed
+     * capture can never double-post. For sales_order delegation the
+     * domain service has no tx parameter, so the domain row commits
+     * separately from the claim + change_log write that follows it:
+     * a crash in that window leaves a committed order whose mutation
+     * key was never finalised, and a retry creates a SECOND order
+     * (new SO- number). Phase 2 must thread the transaction through
+     * the domain services (or add a server-side dedupe key on sales
+     * orders) before this path is used for money. The Neon
+     * transaction note in the repository applies throughout.
+     */
+    async postMutations(
+      actorId: string,
+      orgId: string,
+      input: PostMutationsRequest,
+      idempotencyKeyHeader?: string | null
+    ): Promise<Result<{ results: MutationResult[] }, SyncCode>> {
+      if (!(await can(actorId, P.PUSH, orgId))) return forbidden()
+      if (
+        idempotencyKeyHeader &&
+        input.mutations.length === 1 &&
+        idempotencyKeyHeader !== input.mutations[0]?.id
+      ) {
+        return failWith(Code.SYNC_IDEMPOTENCY_CONFLICT)
+      }
+
+      const results: MutationResult[] = []
+      // Sequential, in outbox order: a later entry may depend on an
+      // earlier one in the same batch (invoice capture after its order
+      // create), and a delete must never overtake its create.
+      for (const mutation of input.mutations) {
+        // Same key + different OPERATION → 422. A retry that refreshes
+        // only clientTimestamp is the same operation, not a conflict.
+        const hash = syncRules.payloadHash({
+          entity: mutation.entity,
+          entityId: mutation.entityId,
+          op: mutation.op,
+          patch: mutation.patch,
+          baseVersion: mutation.baseVersion,
+          schemaVersion: mutation.schemaVersion,
+          deviceId: mutation.deviceId,
+        })
+        const existing = await repo.findApplied(orgId, mutation.id)
+        if (existing) {
+          const stored = existing.result as unknown as MutationResult
+          if (existing.payloadHash !== hash) {
+            results.push(
+              failedResult(
+                mutation,
+                Code.SYNC_IDEMPOTENCY_CONFLICT,
+                message(Code.SYNC_IDEMPOTENCY_CONFLICT)
+              )
+            )
+            continue
+          }
+          if (stored.reasonCode === Code.SYNC_IDEMPOTENCY_IN_FLIGHT) {
+            // First attempt crashed mid-flight: re-run the apply
+            // below instead of returning the placeholder forever.
+          } else {
+            results.push({ ...stored, status: "duplicate" })
+            await audit(orgId, actorId, SYNC_AUDIT_EVENTS.MUTATION_DUPLICATE, mutation.entityId, {
+              mutationId: mutation.id,
+            })
+            continue
+          }
+        }
+
+        // Claim the key (placeholder) in its own transaction so a
+        // concurrent identical request loses the race and gets the
+        // in-flight answer instead of applying twice.
+        const claimed = await repo.transaction(async (tx) => {
+          const row = await repo.claimApplied(
+            {
+              idempotencyKey: mutation.id,
+              orgId,
+              payloadHash: hash,
+              result: IN_FLIGHT_RESULT(mutation) as unknown as Record<string, unknown>,
+            },
+            tx
+          )
+          return row
+        })
+        if (!claimed) {
+          results.push(
+            failedResult(
+              mutation,
+              Code.SYNC_IDEMPOTENCY_IN_FLIGHT,
+              message(Code.SYNC_IDEMPOTENCY_IN_FLIGHT)
+            )
+          )
+          continue
+        }
+
+        const result = await applyMutation(actorId, orgId, mutation)
+        // Captures and sales-order applies already stored their final
+        // result inside their own transaction; a failed validation
+        // short-circuits before that, so store it here.
+        if (
+          result.status === "failed" &&
+          result.reasonCode !== Code.SYNC_IDEMPOTENCY_IN_FLIGHT
+        ) {
+          const stored = await repo.findApplied(orgId, mutation.id)
+          const storedResult = stored?.result as unknown as MutationResult | undefined
+          if (
+            storedResult?.reasonCode === Code.SYNC_IDEMPOTENCY_IN_FLIGHT
+          ) {
+            await repo.transaction(async (tx) => {
+              await repo.updateAppliedResult(
+                orgId,
+                mutation.id,
+                result as unknown as Record<string, unknown>,
+                tx
+              )
+            })
+            await audit(orgId, actorId, SYNC_AUDIT_EVENTS.MUTATION_FAILED, mutation.entityId, {
+              mutationId: mutation.id,
+              reasonCode: result.reasonCode,
+            })
+          }
+        }
+        results.push(result)
+      }
+      return ok({ data: { results }, msg: "Sync changes applied" })
+    },
+
+    /**
+     * GET /sync/pull. Reads the change feed (never updated_at scans).
+     * 410 when the checkpoint predates the oldest retained tombstone.
+     */
+    async pull(
+      actorId: string,
+      orgId: string,
+      userId: string,
+      deviceId: string | null,
+      checkpoint: string | null | undefined,
+      limit: number
+    ): Promise<
+      Result<
+        {
+          changes: SyncChange[]
+          checkpoint: string
+          hasMore: boolean
+          syncWindowEnd: string
+        },
+        SyncCode
+      >
+    > {
+      if (!(await can(actorId, P.PULL, orgId))) return forbidden()
+      const parsed = syncRules.parseCheckpoint(checkpoint)
+      if (!parsed.ok) return failWith(Code.SYNC_CHECKPOINT_INVALID)
+      const oldestTombstone = await repo.oldestTombstoneChangeId(orgId)
+      if (
+        parsed.changeId !== null &&
+        oldestTombstone !== null &&
+        parsed.changeId < oldestTombstone
+      ) {
+        return failWith(Code.SYNC_CHECKPOINT_EXPIRED)
+      }
+      const rows = await repo.listChanges(orgId, parsed.changeId, limit)
+      const hasMore = rows.length > limit
+      const page = hasMore ? rows.slice(0, limit) : rows
+      const lastChangeId =
+        page.length > 0
+          ? page[page.length - 1]!.changeId
+          : (parsed.changeId ?? 0)
+      const nextCheckpoint = syncRules.formatCheckpoint(lastChangeId)
+      if (deviceId) {
+        await repo.upsertSyncState(orgId, userId, deviceId, {
+          // The position the device REPORTS (its last applied
+          // checkpoint), not the position just pulled: the phone advances
+          // its checkpoint only after durably applying these changes.
+          lastCheckpoint: checkpoint ?? null,
+          schemaVersion: SYNC_SCHEMA_VERSION,
+        })
+      }
+      return ok({
+        data: {
+          changes: page.map(toSyncChangeDto),
+          checkpoint: nextCheckpoint,
+          hasMore,
+          syncWindowEnd: new Date().toISOString(),
+        },
+        msg: "Sync changes retrieved",
+      })
+    },
+
+    /**
+     * GET /sync/status. pendingCount = server-side captures still
+     * awaiting promotion (Phase 2). It is NOT the phone's outbox
+     * size — the phone reports that itself.
+     */
+    async getStatus(
+      actorId: string,
+      orgId: string,
+      userId: string,
+      deviceId: string
+    ): Promise<
+      Result<
+        {
+          deviceId: string
+          tenantId: string
+          lastCheckpoint: string | null
+          lastSyncAt: string | null
+          pendingCount: number
+          schemaVersion: number
+          serverTime: string
+        },
+        SyncCode
+      >
+    > {
+      if (!(await can(actorId, P.READ, orgId))) return forbidden()
+      const [state, pendingCount] = await Promise.all([
+        repo.getSyncState(orgId, userId, deviceId),
+        repo.countPendingCaptures(orgId),
+      ])
+      return ok({
+        data: toSyncStatusDto(state, {
+          orgId,
+          deviceId,
+          pendingCount,
+          schemaVersion: SYNC_SCHEMA_VERSION,
+        }),
+        msg: "Sync status retrieved",
+      })
+    },
+  }
+}
+
+export type SyncService = ReturnType<typeof createSyncService>
