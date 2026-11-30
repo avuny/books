@@ -16,9 +16,12 @@ Do NOT merge, do NOT push to dev/main, do NOT create the PR (coordinator does th
 
 ## In Progress
 
-- [ ] DEAL-P2-02 routes + integration tests — started: 2026-11-30 06:40
+(none — DEAL-P2 complete locally; push/CI is the coordinator's step)
 
 ## Completed
+
+- [x] DEAL-P2-02 routes + integration tests + SPEC.md — completed:
+  2026-11-30 06:55
 
 - [x] DEAL-P2-02 routes: 10 hono-routes (list/options/create/get/
   update/advance/win/lose/reopen/pipeline), mount `/opportunity`,
