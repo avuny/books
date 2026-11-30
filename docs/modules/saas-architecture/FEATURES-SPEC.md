@@ -44,7 +44,7 @@ Each registry entry is code (like the module catalog) and is synced into `catalo
 | `kind` | `flag` (boolean), `enum` (ordered values, lowest first), `limit` (number), `addon` (granted only through an add-on). |
 | `needsOptIn` | True when the org admin must switch it on and may need setup (warehouses, payment accounts). False when entitlement alone is enough. |
 | `dependsOn` | Other feature or module keys that must be effective. Same rules as R2 to R4. |
-| `touchesPostedData` | `none`, `new_documents`, `structural`. Drives the enable and disable rules in section 6. |
+| `touchesPostedData` | `none`, `new_documents`, `structural`, `irreversible`. Drives the enable and disable rules in section 6. |
 | `enforcedBy` | The route group, service or rule that enforces it (R7). A test fails when empty. |
 | `defaultValueNewOrg` | Value for a new organization. |
 | `legacyValue` | Value for organizations that exist before rollout (R20): on when they already use it, so nothing is taken away. |
@@ -59,7 +59,7 @@ Marked **verified** when the code path is known today, **to verify** when the fi
 
 | Key | Module | Kind | Opt-in | Touches data | What changes |
 |---|---|---|---|---|---|
-| `feature.multi_warehouse` | inventory | flag | yes | structural | Section 5.1. Verified. |
+| `feature.multi_warehouse` | inventory | flag | yes | irreversible | Section 5.1. Pro and above (owner decision D1b). Verified. |
 | `feature.bin_locations` | inventory | flag | yes | structural | Locations (bins) inside a warehouse. Depends on `multi_warehouse` or a single warehouse with bins (decision D3). Verified. |
 | `feature.payment_accounts` | accounting | flag | yes | new_documents | Section 5.2. Verified. |
 | `feature.multi_unit` | inventory | flag | no (default on when entitled) | new_documents | Section 5.3. Verified. |
@@ -104,9 +104,11 @@ On:
 
 Enabling: allowed any time. The existing default warehouse stays the default. Nothing is migrated.
 
-Disabling (structural, section 6): allowed only when exactly one active physical warehouse holds stock, no open transfer or in-transit stock exists, and no open reservation points at another warehouse. Otherwise the request fails with a list of blockers and the guided fix (transfer stock into the default warehouse, deactivate the others). Posted history in other warehouses is never changed.
+Plan rule (owner decision): multi-warehouse is a Pro feature. Below Pro it shows as locked with an "upgrade to Pro" prompt (`showLocked`), not hidden. A Pro organization can enable it.
 
-Bins (`feature.bin_locations`) are separate: a single warehouse can use bins. Turning bins off requires every stock line to sit in the warehouse's default bin or have none (same blocker list approach).
+Disabling (owner decision): **not possible once enabled.** The class is `irreversible` (section 6). The enable step shows a clear warning and asks for confirmation, because it cannot be undone from the app. Reason: once stock, documents and reservations exist per warehouse, going back to one warehouse would mean moving or rewriting history. Nothing about the switch is deleted if the plan later drops the feature, see section 7.
+
+Bins (`feature.bin_locations`) are a separate key. If bins turn out to be part of multi-warehouse (decision D3) they inherit the same plan rule and irreversibility. If a single warehouse may use bins, bins stay `structural`: turning them off requires every stock line to sit in the warehouse's default bin or have none (blocker list).
 
 ### 5.2 `feature.payment_accounts` (mandatory cash or bank account on settlement)
 
@@ -146,6 +148,7 @@ Every feature has a `touchesPostedData` class. The rule set is generic, so each 
 | `none` | Anytime. | Anytime. |
 | `new_documents` | Anytime, after setup if `needsOptIn`. Applies to documents created or posted from then on. | Anytime. Posted documents are never touched. Drafts are re-validated at post time against the then-current rules. |
 | `structural` | Anytime, after setup if needed. | Only when a precheck passes. The precheck returns blockers as data (what, how many, a link to fix). No silent data change, no cascade. |
+| `irreversible` | Anytime when entitled, after setup if needed. The switch shows a warning and needs an explicit confirmation naming the consequence. | Never from the app. The API refuses with `FEATURE_IRREVERSIBLE`. Only a platform admin action with a reason, and only if the owner later decides such a path should exist, could undo it. |
 
 Common rules:
 - A change takes effect through a snapshot recompute in the same transaction (R5) and an activity-log event.
@@ -153,6 +156,21 @@ Common rules:
 - A feature never deletes data and never rewrites a posted journal.
 - A per-item flag (batch, expiry, valuation method) keeps its existing "locked once stock exists" rule. The org-level feature only decides whether the flag can be set on new items.
 - Enabling or disabling needs a dedicated permission on the new resource `organization_feature` (`update`), granted to the owner by default. Plan-level changes stay in the admin app.
+
+### Which other features fit `irreversible` (proposal, not decided)
+
+Rule of thumb: a feature is irreversible when turning it off would need existing posted data to be moved or rewritten, and the precheck approach cannot make that safe.
+
+| Feature | Proposed class | Why |
+|---|---|---|
+| `multi_warehouse` | irreversible (decided) | Stock, documents and reservations are per warehouse. |
+| `bin_locations` | irreversible if part of multi-warehouse, otherwise structural | Stock lines point at bins. |
+| `multi_currency` (not built) | irreversible | Posted documents and journals carry foreign amounts and rates. |
+| `period_close` | structural | Closed periods can be reopened by an admin, so a precheck is enough. |
+| `valuation_choice`, `batch_tracking`, `expiry_tracking` | structural per item | Already locked per item once stock exists (item rule). The org switch only gates new items. |
+| `payment_accounts` | new_documents | Posted documents keep their accounts, nothing needs rewriting (D4 covers drafts). |
+| `multi_unit` | new_documents | Storage is always in the base unit, so it can be turned off without moving data. |
+| `tax_rates`, `reservations`, `manual_journals`, `custom_chart`, `custom_roles`, data import and export | new_documents or none | No history to move. |
 
 ## 7. Downgrade and expiry behavior
 
@@ -162,7 +180,7 @@ A plan change, add-on removal or override expiry can remove a feature while the 
 2. **Never delete, never silently change.** After the downgrade the feature is `winding_down`: all data stays readable and reports still work; creating new things that need the feature is blocked with `FEATURE_NOT_IN_PLAN`.
 3. **Per class:**
    - `none` and `new_documents`: new documents behave as if the feature were off. Open drafts are re-validated at post time.
-   - `structural` (multi-warehouse, bins, period close): frozen. Stock stays visible in every warehouse, issues and receipts that reduce or receive stock in an existing warehouse are allowed so work does not stop, but no new warehouses, no new transfers, and new documents default to the default warehouse. The org admin can resolve it later with the same precheck as a manual disable.
+   - `structural` and `irreversible` (multi-warehouse, bins, period close): frozen. An irreversible feature is never switched off by a downgrade either, it stays enabled in the data and only its use is limited. Stock stays visible in every warehouse, issues and receipts that reduce or receive stock in an existing warehouse are allowed so work does not stop, but no new warehouses, no new transfers, and new documents default to the default warehouse. The org admin can resolve it later with the same precheck as a manual disable.
 4. **Limits** follow R12: over the limit blocks creation only. Reads, edits and deletes work, so the customer can get back under.
 5. **Upgrade restores.** Re-entitling a feature returns it to its previous org switch state and config, because the org row was kept.
 
@@ -177,7 +195,7 @@ Plans stay configured in the admin app. These are starter values for the seed (i
 | Expiry tracking | no | yes | yes | yes |
 | Reservations | no | yes | yes | yes |
 | Payment accounts (many cash and bank accounts) | no | yes | yes | yes |
-| Multi warehouse | no | no | yes | yes |
+| Multi warehouse (irreversible once enabled) | locked, upgrade to Pro | yes | yes | yes |
 | Bin locations | no | no | yes | yes |
 | Valuation choice | default method only | default method only | fifo or average | fifo or average |
 | Period close | no | yes | yes | yes |
@@ -188,7 +206,7 @@ Plans stay configured in the admin app. These are starter values for the seed (i
 | Tax rates | to decide | yes | yes | yes |
 | `limit.users` | 2 | 10 | 50 | -1 |
 | `limit.items` | 100 | 5,000 | -1 | -1 |
-| `limit.warehouses` | 1 | 1 | 10 | -1 |
+| `limit.warehouses` | 1 | 5 | 20 | -1 |
 | `limit.orgs_per_user` | 1 | 3 | 10 | -1 |
 | `limit.audit_retention_days` | 30 | 365 | -1 | -1 |
 
@@ -221,9 +239,10 @@ Other bots own sales, purchasing and inventory screens (fleet rules). F1 to F5 n
 
 - **D1.** Is the three-state model (plan includes, org enabled, effective) what you want, including that a plan can include a feature the org has not switched on?
 - **D2.** Name for the cash and bank account feature, and should a settled sale and a vendor payment both require the account?
-- **D3.** Can a single warehouse use bins, or are bins part of multi warehouse?
+- **D3.** Can a single warehouse use bins, or are bins part of multi warehouse (and therefore Pro and irreversible too)?
 - **D4.** When `payment_accounts` is turned off, block it while drafts exist, or let drafts post to the mapped account?
-- **D5.** Downgrade of a structural feature: freeze (this document), or block the downgrade until the customer cleans up?
+- **D5.** Downgrade of a structural or irreversible feature: freeze (this document), or block the downgrade until the customer cleans up? For an irreversible feature such as multi-warehouse, freeze is the only workable choice, since the switch cannot go back.
+- **D9.** Do you agree with the proposed irreversible list above (multi-warehouse decided, bins if tied to it, multi-currency when built)?
 - **D6.** The starter matrix in section 8: which features belong to which plan?
 - **D7.** Should a new organization choose features during setup (a short wizard), or start from its plan defaults and switch them later in Settings?
 - **D8.** Do you want a documents-per-month limit and a storage limit, or only users, items, warehouses and organizations?
