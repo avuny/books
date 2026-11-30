@@ -23,10 +23,6 @@ import {
   dataExchangeTranslationsEn,
 } from "@avuny/contracts/data-exchange"
 import {
-  leadTranslationsAr,
-  leadTranslationsEn,
-} from "@avuny/contracts/lead"
-import {
   inventoryAdjustmentTranslationsAr,
   inventoryAdjustmentTranslationsEn,
 } from "@avuny/contracts/inventory-adjustment"
