@@ -20,7 +20,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
 | 1 | Contracts and server skeleton | AC1, 6, 7 | [x] merged; real-app role/module tests added |
 | 2 | Money widgets | AC3, 4, 8, 10, 11 | [~] W1 to W6, W10, W13 merged (#228, #234); AC4 reconciliation test against the reports still to do |
 | 3 | Receivables, attention, stock, activity, chart | AC2, 5 | [~] W8, W9 (#252) and W12 (#254) merged; W14 (#260), W11 (#261) and W7 (#266) merged: all backend widget handlers exist; see Open gaps |
-| 4 | Web | AC9 | [ ] |
+| 4 | Web | AC9 | [~] query/format foundation #309; no rendered UI yet |
 | 5 | Hardening | SPEC 10 | [ ] |
 
 ## Open gaps (read before calling the dashboard backend or UI done)
@@ -69,3 +69,5 @@ These are known, not hidden by a green CI. Remove a line only when its work is m
 - New dashboard suites, separate from existing module tests: #289 role matrix and deny filtering; #291 sales source rows (posted/draft/reversed, ex tax, currency count, prior period); #292 two-org sales totals and cross-org refusal.
 - Combined dev run 46365111042 at 7251ac7 passed: API 153 tests, Platform 192 tests, e2e green. Evidence: https://github.com/avuny/books/actions/runs/46365111042 . Dashboard role matrix completed in 14.8 s. This is correctness evidence for the covered cases, not the phase 5 p95 proof.
 - Phase 4 has no UI implementation or screenshots yet. Phase 5 performance and Worker parallel-load checks remain open.
+
+- Phase4 foundation (#309): generated-query boundary with response contract validation, exact BigInt money and basis-point formatting;8 focused tests and web typecheck passed locally. No rendered widgets, screenshots, axe or role e2e yet.
