@@ -579,5 +579,24 @@ export const MODULES = {
       ...IMPORT_EXPORT,
     },
   },
+  // -- offline sync --------------------------------------------------------
+  // No sidebar entry: sync has no web page. The phone replays its
+  // outbox through POST /sync/mutations and pulls deltas from
+  // GET /sync/pull. Permissions gate the whole surface; the delegated
+  // domain services enforce their own permissions per entity.
+  // Events are the audit trail for every replayed mutation.
+  sync: {
+    product: "core",
+    actions: {
+      push: { permission: true, event: "mutation_applied" },
+      pull: { permission: true, event: "pull" },
+      read: { permission: true },
+      mutation_duplicate: { event: "mutation_duplicate" },
+      mutation_conflict: { event: "mutation_conflict" },
+      mutation_failed: { event: "mutation_failed" },
+      capture_expired: { event: "capture_expired" },
+    },
+  },
 } as const satisfies Record<string, ModuleSpec>
+
 
