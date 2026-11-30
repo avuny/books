@@ -32,10 +32,10 @@
 - [x] Export strongly typed CMS interfaces (`src/types/cms.ts`) and verify `typecheck` (`pnpm --filter @avuny/landing typecheck` — exit 0)
 
 ## Phase 3: Design Token & Theme Customization Engine
-- [ ] Build validated design-token resolver (`src/lib/theme.ts`) mapping `DesignSettings` & per-section overrides to CSS custom properties (light & dark palettes, typography, spacing, radii, shadows, button/card variants)
-- [ ] Configure self-hosted / zero-network fonts for English & Arabic (`Plus Jakarta Sans` / `Inter` & `IBM Plex Sans Arabic`)
-- [ ] Implement theme switcher & `prefers-reduced-motion` support in `globals.css` and `ThemeProvider`
-- [ ] Add unit tests for design-token & override resolution
+- [x] Build validated design-token resolver (`src/lib/theme.ts`) mapping `DesignSettings` & per-section overrides to CSS custom properties (light & dark palettes, typography, spacing, radii, shadows, button/card variants)
+- [x] Configure self-hosted / zero-network fonts for English & Arabic (`Plus Jakarta Sans` / `Inter` & `IBM Plex Sans Arabic`)
+- [x] Implement theme switcher & `prefers-reduced-motion` support in `globals.css` and `ThemeProvider`
+- [x] Add unit tests for design-token & override resolution (`src/lib/theme.test.ts`, 3/3 passing, `typecheck` exit 0)
 
 ## Phase 4: Frontend Rendering Engine & Premium UI Components
 - [ ] Build motion primitives (`src/components/Motion.tsx`) with scroll-triggered reveals, staggered grids, and `prefers-reduced-motion` respect
