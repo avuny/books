@@ -126,20 +126,24 @@ async function seedCatalog(
   }
 }
 
-/**
- * Arrange helper: confirmed sales order (5), posted delivery (4), then a draft invoice for that delivery.
- */
-export async function seedDraftInvoice(
+export interface ConfirmedOrderSeed {
+  orderId: string
+  orderNumber: string
+  orderLineId: string
+  itemName: string
+  /** Quantity ordered (stock on hand is 50). */
+  orderedQty: string
+  org: string
+}
+
+/** Arrange helper: catalog, customer and a confirmed sales order of 5 at 100.00, nothing delivered yet. */
+export async function seedConfirmedOrder(
   request: APIRequestContext,
   account: Account,
   orgId: string
-): Promise<DraftInvoiceSeed> {
+): Promise<ConfirmedOrderSeed> {
   const c = await seedCatalog(request, account, orgId)
   const { tag, org, itemName } = c
-  const unit = { id: c.unitId }
-  const warehouse = { id: c.warehouseId }
-  const location = { id: c.locationId }
-  const item = { id: c.itemId }
   const customer = await call<IdOnly>(
     request,
     account,
@@ -152,7 +156,7 @@ export async function seedDraftInvoice(
     }
   )
   const today = new Date().toISOString().slice(0, 10)
-  const order = await call<{ id: string; lines: IdOnly[] }>(
+  const order = await call<{ id: string; number: string; lines: IdOnly[] }>(
     request,
     account,
     "POST",
@@ -160,12 +164,12 @@ export async function seedDraftInvoice(
     {
       partyId: customer.id,
       orderDate: today,
-      warehouseId: warehouse.id,
+      warehouseId: c.warehouseId,
       lines: [
         {
-          itemId: item.id,
-          locationId: location.id,
-          unitId: unit.id,
+          itemId: c.itemId,
+          locationId: c.locationId,
+          unitId: c.unitId,
           orderedQty: "5",
           unitPrice: "10000",
         },
@@ -178,6 +182,28 @@ export async function seedDraftInvoice(
     "POST",
     `/salesOrder${org}/sales-orders/${order.id}/confirm`
   )
+  return {
+    orderId: order.id,
+    orderNumber: order.number,
+    orderLineId: order.lines[0]!.id,
+    itemName,
+    orderedQty: "5",
+    org,
+  }
+}
+
+/**
+ * Arrange helper: confirmed sales order (5), posted delivery (4), then a draft invoice for that delivery.
+ */
+export async function seedDraftInvoice(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string
+): Promise<DraftInvoiceSeed> {
+  const o = await seedConfirmedOrder(request, account, orgId)
+  const { org, itemName } = o
+  const order = { id: o.orderId, lines: [{ id: o.orderLineId }] }
+  const today = new Date().toISOString().slice(0, 10)
   const delivery = await call<IdOnly>(
     request,
     account,
