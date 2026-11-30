@@ -4,17 +4,26 @@ import {
   items,
   warehouseLocations,
   warehouses,
+  type Tx,
 } from "@avuny/db"
 import { db } from "../../db.js"
 import { activityLogService } from "../activity-log/index.js"
+import { getCustomerPaymentService } from "../customer-payment/deps.js"
 import { assertActiveRole } from "../party/index.js"
 import { getPermissionChecker } from "../role/deps.js"
+import { getSalesDeliveryService } from "../sales-delivery/deps.js"
+import { getSalesInvoiceService } from "../sales-invoice/deps.js"
 import { getSalesOrderService } from "../sales-order/deps.js"
+import { getStockMovementService } from "../stock-movement/deps.js"
 import { createSyncRepository } from "./sync.repository.js"
 import { createSyncService } from "./sync.service.js"
 import type {
+  DeliveryPort,
+  InvoicePort,
+  PaymentPort,
   ReferencePort,
   SalesOrderPort,
+  StockPort,
   SyncRepository,
   SyncService,
 } from "./sync.types.js"
@@ -34,14 +43,17 @@ export function getSyncRepository(): SyncRepository {
  * normalises its Result to the port shape (identity + string error
  * code). The sync service never reads sales-order tables itself.
  *
- * ATOMICITY LIMIT (see sync.service.ts): the sales-order service has
- * no tx parameter, so its row commits separately from the sync
- * claim + change_log write. Phase 2 must thread the transaction
- * through before this path carries money.
+ * Phase 2: `create` threads the sync transaction through
+ * (`opts.tx`) so the order, the idempotency claim and the
+ * change_log write commit together — the crash window that could
+ * double-create an order on retry is closed (see SPEC §7).
+ * `update`/`delete` are deliberately NOT threaded: the domain
+ * service wraps them in its own transaction, and both are safe to
+ * re-apply by server id.
  */
 const salesOrderPort: SalesOrderPort = {
-  async create(actorId, orgId, input) {
-    const result = await getSalesOrderService().create(actorId, orgId, input)
+  async create(actorId, orgId, input, opts?: { tx?: Tx }) {
+    const result = await getSalesOrderService().create(actorId, orgId, input, opts)
     if (!result.success) return fail({ error: result.error, msg: result.msg })
     return ok({
       data: { id: result.data.id, number: result.data.number, status: result.data.status },
@@ -60,6 +72,88 @@ const salesOrderPort: SalesOrderPort = {
     const result = await getSalesOrderService().delete(actorId, orgId, serverId)
     if (!result.success) return fail({ error: result.error, msg: result.msg })
     return ok({ data: { id: result.data.id }, msg: "Sales order deleted" })
+  },
+  async get(actorId, orgId, serverId) {
+    const result = await getSalesOrderService().get(actorId, orgId, serverId)
+    if (!result.success) return fail({ error: result.error, msg: result.msg })
+    return ok({ data: result.data, msg: "Sales order retrieved" })
+  },
+  async confirm(actorId, orgId, serverId, input) {
+    const result = await getSalesOrderService().confirm(actorId, orgId, serverId, input)
+    if (!result.success) return fail({ error: result.error, msg: result.msg })
+    return ok({
+      data: { id: result.data.id, number: result.data.number, status: result.data.status },
+      msg: "Sales order confirmed",
+    })
+  },
+}
+
+/**
+ * Phase 2 promotion ports. Each delegates to its domain service,
+ * which enforces its own permissions (the syncing user needs the
+ * domain permissions, not just push:sync) and its own validation.
+ * The promotion service only maps Result → port shape; it never
+ * re-implements the domain's rules. Stock `post` receives the
+ * promotion transaction so the movement, the capture flip and the
+ * change_log write commit together.
+ */
+const deliveryPort: DeliveryPort = {
+  async createForOrder(actorId, orgId, salesOrderId, input) {
+    const result = await getSalesDeliveryService().createForOrder(actorId, orgId, salesOrderId, input)
+    if (!result.success) return fail({ error: result.error, msg: result.msg })
+    return ok({ data: result.data, msg: "Sales delivery created" })
+  },
+  async post(actorId, orgId, deliveryId) {
+    const result = await getSalesDeliveryService().post(actorId, orgId, deliveryId)
+    if (!result.success) return fail({ error: result.error, msg: result.msg })
+    return ok({ data: result.data, msg: "Sales delivery posted" })
+  },
+  async listByOrder(actorId, orgId, salesOrderId) {
+    const result = await getSalesDeliveryService().listByOrder(actorId, orgId, salesOrderId)
+    if (!result.success) return fail({ error: result.error, msg: result.msg })
+    return ok({ data: result.data.items, msg: "Sales deliveries retrieved" })
+  },
+}
+
+const invoicePort: InvoicePort = {
+  async createFromDelivery(actorId, orgId, deliveryId, input) {
+    const result = await getSalesInvoiceService().createFromDelivery(actorId, orgId, deliveryId, input)
+    if (!result.success) return fail({ error: result.error, msg: result.msg })
+    return ok({ data: result.data, msg: "Sales invoice created" })
+  },
+  async post(actorId, orgId, invoiceId) {
+    const result = await getSalesInvoiceService().post(actorId, orgId, invoiceId)
+    if (!result.success) return fail({ error: result.error, msg: result.msg })
+    return ok({ data: result.data, msg: "Sales invoice posted" })
+  },
+  async listByOrder(actorId, orgId, salesOrderId, status) {
+    const result = await getSalesInvoiceService().list(actorId, orgId, {
+      salesOrderId,
+      ...(status ? { status } : {}),
+    })
+    if (!result.success) return fail({ error: result.error, msg: result.msg })
+    return ok({ data: result.data.items, msg: "Sales invoices retrieved" })
+  },
+}
+
+const paymentPort: PaymentPort = {
+  async create(actorId, orgId, input) {
+    const result = await getCustomerPaymentService().create(actorId, orgId, input)
+    if (!result.success) return fail({ error: result.error, msg: result.msg })
+    return ok({ data: result.data, msg: "Customer payment created" })
+  },
+  async post(actorId, orgId, paymentId) {
+    const result = await getCustomerPaymentService().post(actorId, orgId, paymentId)
+    if (!result.success) return fail({ error: result.error, msg: result.msg })
+    return ok({ data: result.data, msg: "Customer payment posted" })
+  },
+}
+
+const stockPort: StockPort = {
+  async post(actorId, orgId, input, tx) {
+    const result = await getStockMovementService().post(actorId, orgId, input, tx)
+    if (!result.success) return fail({ error: result.error, msg: result.msg })
+    return ok({ data: result.data, msg: "Stock movement posted" })
   },
 }
 
@@ -121,6 +215,10 @@ export function getSyncService(): SyncService {
       activityLog: activityLogService,
       salesOrders: salesOrderPort,
       references: referencePort,
+      deliveries: deliveryPort,
+      invoices: invoicePort,
+      payments: paymentPort,
+      stock: stockPort,
     })
   }
   return _serviceInstance
