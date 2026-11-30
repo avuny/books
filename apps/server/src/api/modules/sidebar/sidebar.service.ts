@@ -1,7 +1,10 @@
 import { ok, type Result } from "@avuny/utils"
+import { getEntitlementSnapshot } from "@avuny/entitlements"
 import {
   applySidebarOverrides,
   getSidebarLabels,
+  type ModuleState,
+  type ProductModuleKey,
   type SidebarOverride,
   SIDEBAR_TREE,
   type SidebarDto,
@@ -58,6 +61,22 @@ export interface SidebarServiceDeps {
     Partial<Pick<SidebarRepository, "listOverrides">>
   gate: SidebarPermissionGate
   cache?: SidebarCache
+  /**
+   * Optional module gate (lead deps.ts pattern: entitlement snapshot module
+   * states). When absent, no option is hidden on module state — the pre-CRM
+   * permission-only behaviour. The default service wires the real gate.
+   */
+  modules?: SidebarModuleGate
+}
+
+/**
+ * Service-level module gate (lead ModuleGate shape): the entitlement
+ * snapshot's module states for one organization.
+ */
+export interface SidebarModuleGate {
+  getModuleStates(
+    orgId: string
+  ): Promise<Partial<Record<ProductModuleKey, ModuleState>>>
 }
 
 export interface GetSidebarInput {
@@ -71,6 +90,7 @@ export function createSidebarService({
   repository,
   gate,
   cache = new DummyCache(),
+  modules,
 }: SidebarServiceDeps) {
   /** Headings/options rarely change, so the catalog (not the per-user result) is cached. */
   async function loadCatalog(): Promise<SidebarCatalogRow[]> {
@@ -95,6 +115,11 @@ export function createSidebarService({
    *    them; the database only supplies ids and the active flag (a row the registry no
    *    longer knows is ignored until the next seed removes it);
    *  - an option is kept if the user holds at least one of its module's grantable actions;
+   *  - an option whose registry entry sets `requiresModuleEnabled` is also kept only
+   *    when its product module is "enabled" for the organization (lead SPEC §B:
+   *    "Lead entries MUST NOT render when the module is disabled"); options without
+   *    the flag keep the permission-only behaviour — the sales/purchasing/inventory
+   *    routes do not enforce the module gate, so their entries must stay visible;
    *  - a heading is kept only if at least one of its options is kept.
    */
   async function getForUser({
@@ -115,11 +140,29 @@ export function createSidebarService({
       candidates.map(({ option }) => gate.hasAny(subject, option.permissionKeys))
     )
 
+    // Module states are read once, and only when a candidate option requires them.
+    let moduleStates: Partial<Record<ProductModuleKey, ModuleState>> | null =
+      null
+    if (
+      modules &&
+      candidates.some(({ option }) => option.requiresModuleEnabled)
+    ) {
+      moduleStates = await modules.getModuleStates(orgId)
+    }
+
     const labels = getSidebarLabels(lang)
     const items = new Map<string, SidebarItemDto>()
 
     candidates.forEach(({ heading, option, row }, i) => {
       if (!allowed[i]) return
+      // No gate wired (unit tests, non-default services): permission-only
+      // behaviour, nothing is hidden on module state.
+      if (
+        option.requiresModuleEnabled &&
+        moduleStates !== null &&
+        moduleStates[option.product] !== "enabled"
+      )
+        return
 
       let item = items.get(row.headingId)
       if (!item) {
@@ -166,11 +209,22 @@ export function createSidebarService({
 
 export type SidebarService = ReturnType<typeof createSidebarService>
 
+/** Dashboard-pattern module gate: entitlement snapshot module states. */
+const moduleGate: SidebarModuleGate = {
+  async getModuleStates(orgId) {
+    const snapshot = await getEntitlementSnapshot(db, orgId)
+    return Object.fromEntries(
+      Object.entries(snapshot.modules).map(([key, value]) => [key, value.state])
+    ) as Partial<Record<ProductModuleKey, ModuleState>>
+  },
+}
+
 export function createDefaultSidebarService(): SidebarService {
   return createSidebarService({
     repository: createSidebarRepository({ db }),
     gate: createPermissionCheckerGate(),
     cache: new DummyCache(),
+    modules: moduleGate,
   })
 }
 
