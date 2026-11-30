@@ -72,7 +72,7 @@ describe(
         )
       const report = expectOk(
         await owner.api.get<ApAgingResponse>(
-          `/vendor-bill/organizations/${org.id}/ap-reports/aging`
+          `/vendorBill/organizations/${org.id}/ap-reports/aging`
         ),
         200
       )
