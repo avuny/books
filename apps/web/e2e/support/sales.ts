@@ -84,15 +84,13 @@ export async function seedDraftInvoice(
       createDefaultLocation: true,
     }
   )
-  // A fresh organization has one warehouse, so its stockable bin is the only stockable location.
-  const locations = await call<Page<IdOnly & { isStockable?: boolean }>>(
-    request,
-    account,
-    "GET",
-    `/warehouseLocation${org}/locations`
-  )
+  // The org may already hold other warehouses, so take the stockable bin of the one just created.
+  const locations = await call<
+    Page<IdOnly & { warehouseId?: string; isStockable?: boolean }>
+  >(request, account, "GET", `/warehouseLocation${org}/locations`)
   const all = Array.isArray(locations) ? locations : (locations.items ?? [])
-  const location = all.find((l) => l.isStockable) ?? all[0]
+  const mine = all.filter((l) => l.warehouseId === warehouse.id)
+  const location = mine.find((l) => l.isStockable) ?? mine[0]
   if (!location) throw new Error("the warehouse has no default location")
   const itemName = `Widget ${tag}`
   const item = await call<IdOnly>(
