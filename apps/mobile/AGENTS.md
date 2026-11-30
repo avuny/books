@@ -20,7 +20,9 @@ its feature is implemented, typechecked and tested.
 - Web: React 19 SPA (`apps/web`), TanStack Router and Query, Tailwind 4.
 - Mobile: Expo Router file routes (`src/app`), React Native primitives.
 - Database: Drizzle ORM with PostgreSQL (`packages/db`), server only.
-- Offline store: expo-sqlite + PowerSync on the phone (see below).
+- Offline store: Drizzle ORM over SQLite on the phone — expo-sqlite
+  for the fallback path, op-sqlite under PowerSync for the synced
+  path. Never pure SQLite raw SQL. See `src/lib/db/`.
 - API contracts: Zod schemas (`packages/contracts`), single source of truth.
 
 ## Directory map
@@ -30,7 +32,7 @@ its feature is implemented, typechecked and tested.
 | `src/app/` | Expo Router file routes. Mirrors `apps/web/src/routes/`. `(auth)/`, `(tabs)/`, `organization/[orgId]/`. |
 | `src/features/<name>-module/` | One feature per domain. Mirrors web features, e.g. `item-module`, `sales-order-module`, `dashboard-module`, `auth-module`. Each has `types.ts`, `<name>-api.ts`, `forms/`, `list/`, `details/`, `index.ts`. |
 | `src/api/` | Online API client and sync surface. `client.ts` is the online path only. `sync.ts` calls the new sync APIs in `docs/modules/mobile/OFFLINE-SYNC-PLAN.md`. |
-| `src/lib/db/` | expo-sqlite client, offline schema, durable outbox. |
+| `src/lib/db/` | Drizzle ORM client, offline schema, durable outbox, drizzle-kit migrations. |
 | `src/lib/sync/` | PowerSync setup, mutation drain, checkpoint pull, conflict types, sync status view. |
 | `src/lib/auth/` | Session and SecureStore. Tokens live in SecureStore, never in SQLite. |
 | `src/providers/` | App providers. Mirrors `apps/web/src/providers/index.tsx`. |
@@ -52,8 +54,10 @@ Shared verbatim:
 Adapted, never copied blindly:
 
 - UI: `packages/ui` is web shadcn. Mobile uses React Native
-  primitives with semantic tokens. NativeWind is the planned styling
-  route. Do not import `@workspace/ui` into mobile.
+  primitives with semantic tokens and Uniwind (Tailwind v4,
+  CSS-first, `className`). Do not import `@workspace/ui` into
+  mobile, and do not use NativeWind — Uniwind replaced it on
+  2026-11-30. See `global.css` and `src/theme/tokens.ts`.
 - Router: TanStack Router (web) becomes Expo Router (mobile).
   File routes are thin wrappers around features, same as web.
 - Forms: same contracts schemas, same react-hook-form. Forms never
@@ -62,7 +66,7 @@ Adapted, never copied blindly:
 
 Mobile-only:
 
-- SQLite, PowerSync, SecureStore, NetInfo, background sync, camera /
+- Drizzle ORM over SQLite, PowerSync, SecureStore, NetInfo, background sync, camera /
   file attachments for receipts.
 
 ## Core engineering rules
