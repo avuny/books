@@ -1,1 +1,0 @@
-{"version":3,"file":"system-roles.d.ts","sourceRoot":"","sources":["system-roles.ts"],"names":[],"mappings":"AAAA,OAAO,KAAK,EAAE,mBAAmB,EAAE,MAAM,WAAW,CAAA;AAEpD,MAAM,WAAW,oBAAoB;IACnC,IAAI,EAAE,MAAM,CAAA;IACZ,WAAW,EAAE,MAAM,CAAA;IACnB,UAAU,EAAE,SAAS,mBAAmB,EAAE,CAAA;CAC3C;AAmBD;;;;GAIG;AACH,eAAO,MAAM,YAAY,EAAE,SAAS,oBAAoB,EA8BvD,CAAA"}
