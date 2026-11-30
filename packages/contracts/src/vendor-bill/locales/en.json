@@ -194,6 +194,17 @@
         "bill": "Bill",
         "paymentKind": "Payment"
       }
+    },
+    "edit": {
+      "open": "Edit",
+      "title": "Edit {number}",
+      "description": "Match this draft to the supplier invoice: number, dates, and each line's quantity, net amount and tax rate. Set a quantity to 0 to remove the line.",
+      "qtyFor": "Billed quantity for {item}",
+      "netFor": "Net amount for {item}",
+      "taxFor": "Tax rate % for {item}",
+      "save": "Save changes",
+      "invalid-money": "Enter amounts as plain numbers within the currency's decimals.",
+      "invalid-rate": "Enter a tax rate between 0 and 100."
     }
   }
 }

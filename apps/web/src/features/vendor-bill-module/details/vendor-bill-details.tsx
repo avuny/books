@@ -21,6 +21,7 @@ import {
   useVendorBill,
   useVendorBillAbilities,
 } from "../vendor-bill-api"
+import { EditBillDialog } from "../edit"
 import { BillPaymentDialog } from "./payment-dialog"
 import { formatQuantity } from "@/lib/format-quantity"
 
@@ -42,7 +43,7 @@ export function VendorBillDetails({ orgId, billId, onBack }: Props) {
   const abilities = useVendorBillAbilities(orgId)
   const reverseMutation = useReverseBillMutation(orgId)
   const deleteMutation = useDeleteBillMutation(orgId)
-  const [dialog, setDialog] = useState<"post" | "pay" | "reverse" | "delete" | null>(null)
+  const [dialog, setDialog] = useState<"edit" | "post" | "pay" | "reverse" | "delete" | null>(null)
   const [reason, setReason] = useState("")
   const [error, setError] = useState<string | null>(null)
 
@@ -87,6 +88,9 @@ export function VendorBillDetails({ orgId, billId, onBack }: Props) {
           ) : null}
         </div>
         <div className="flex gap-2">
+          {bill.status === "DRAFT" && abilities.canUpdateBill ? (
+            <Button variant="outline" onClick={() => setDialog("edit")}>{t("ui.edit.open")}</Button>
+          ) : null}
           {bill.status === "DRAFT" && abilities.canPostBill ? <Button onClick={() => setDialog("post")}>{t("ui.post")}</Button> : null}
           {bill.status === "DRAFT" && abilities.canDeleteBill ? (
             <Button variant="outline" onClick={() => setDialog("delete")}>{t("ui.delete")}</Button>

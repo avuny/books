@@ -41,16 +41,22 @@ export interface DraftInvoiceSeed {
   billedQty: string
 }
 
-/**
- * Arrange helper: builds the whole chain through the real API, no mocks:
- * unit, category, warehouse with a stockable bin, item with opening stock, customer,
- * confirmed sales order (5), posted delivery (4), then a draft invoice for that delivery.
- */
-export async function seedDraftInvoice(
+export interface Catalog {
+  tag: string
+  org: string
+  unitId: string
+  warehouseId: string
+  locationId: string
+  itemId: string
+  itemName: string
+}
+
+/** Unit, category, warehouse with a stockable bin, and an item with 50 on hand, all through the real API. */
+async function seedCatalog(
   request: APIRequestContext,
   account: Account,
   orgId: string
-): Promise<DraftInvoiceSeed> {
+): Promise<Catalog> {
   const tag = uniqueId()
   const org = `/organizations/${orgId}`
   const unit = await call<IdOnly>(
@@ -109,6 +115,31 @@ export async function seedDraftInvoice(
       },
     }
   )
+  return {
+    tag,
+    org,
+    unitId: unit.id,
+    warehouseId: warehouse.id,
+    locationId: location.id,
+    itemId: item.id,
+    itemName,
+  }
+}
+
+/**
+ * Arrange helper: confirmed sales order (5), posted delivery (4), then a draft invoice for that delivery.
+ */
+export async function seedDraftInvoice(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string
+): Promise<DraftInvoiceSeed> {
+  const c = await seedCatalog(request, account, orgId)
+  const { tag, org, itemName } = c
+  const unit = { id: c.unitId }
+  const warehouse = { id: c.warehouseId }
+  const location = { id: c.locationId }
+  const item = { id: c.itemId }
   const customer = await call<IdOnly>(
     request,
     account,
@@ -177,5 +208,105 @@ export async function seedDraftInvoice(
     deliveryId: delivery.id,
     itemName,
     billedQty: "4",
+  }
+}
+
+export interface DraftBillSeed {
+  billId: string
+  billNumber: string
+  itemName: string
+  /** Billed quantity, net amount (minor units) and tax rate (bps) on the draft. */
+  billedQty: string
+}
+
+/**
+ * Arrange helper: confirmed purchase order (10 at 40.00), posted receipt (10 accepted),
+ * then a draft vendor bill for that receipt.
+ */
+export async function seedDraftBill(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string
+): Promise<DraftBillSeed> {
+  const c = await seedCatalog(request, account, orgId)
+  const org = c.org
+  const vendor = await call<IdOnly>(
+    request,
+    account,
+    "POST",
+    `/party${org}/parties`,
+    {
+      roles: ["VENDOR"],
+      partyType: "ORGANIZATION",
+      displayName: `Vendor ${c.tag}`,
+    }
+  )
+  const today = new Date().toISOString().slice(0, 10)
+  const order = await call<{ id: string; lines: IdOnly[] }>(
+    request,
+    account,
+    "POST",
+    `/purchaseOrder${org}/purchase-orders`,
+    {
+      partyId: vendor.id,
+      orderDate: today,
+      warehouseId: c.warehouseId,
+      lines: [
+        {
+          itemId: c.itemId,
+          locationId: c.locationId,
+          unitId: c.unitId,
+          orderedQty: "10",
+          unitPrice: "4000",
+        },
+      ],
+    }
+  )
+  await call<unknown>(
+    request,
+    account,
+    "POST",
+    `/purchaseOrder${org}/purchase-orders/${order.id}/confirm`
+  )
+  const receipt = await call<IdOnly>(
+    request,
+    account,
+    "POST",
+    `/purchaseReceipt${org}/purchase-orders/${order.id}/receipts`,
+    {
+      receiptDate: today,
+      lines: [
+        {
+          purchaseOrderLineId: order.lines[0]!.id,
+          unitId: c.unitId,
+          locationId: c.locationId,
+          receivedQty: "10",
+          acceptedQty: "10",
+          isDirect: true,
+        },
+      ],
+    }
+  )
+  await call<unknown>(
+    request,
+    account,
+    "POST",
+    `/purchaseReceipt${org}/purchase-receipts/${receipt.id}/post`
+  )
+  const bill = await call<{ id: string; number: string }>(
+    request,
+    account,
+    "POST",
+    `/vendorBill${org}/vendor-bills/from-receipt`,
+    {
+      purchaseReceiptId: receipt.id,
+      invoiceDate: today,
+    }
+  )
+  return {
+    billId: bill.id,
+    billNumber: bill.number,
+    itemName: c.itemName,
+    billedQty: "10",
   }
 }
