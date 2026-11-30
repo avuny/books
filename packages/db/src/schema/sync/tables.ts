@@ -178,6 +178,13 @@ export type NewSyncTombstone = typeof syncTombstones.$inferInsert
  * `expires_at` is set only for customer_payment captures:
  * capturedAt + 72h. An expired capture is never promoted; the phone
  * shows it failed with SYNC_PAYMENT_EXPIRED and the seller bears it.
+ * `posted_document_id` (migration 0058) is written by the Phase 2
+ * promotion step: the id of the posted domain document (invoice,
+ * payment, or stock movement) the capture became. A replay of a
+ * PROMOTED capture returns this id instead of posting twice.
+ * `promotion_error_code` records the last promotion failure's domain
+ * code so the phone can show a visible reason; corrections are
+ * reversing entries on the posted document, never edits here.
  * Integrity: status is text + CHECK from the contracts constants
  * (not a pgEnum — Postgres cannot drop enum values).
  */
@@ -191,6 +198,8 @@ export const syncCaptures = pgTable(
         status: text("status").notNull().default("CAPTURED"),
         payload: jsonb("payload").notNull(),
         expiresAt: timestamptz("expires_at"),
+        postedDocumentId: uuid("posted_document_id"),
+        promotionErrorCode: text("promotion_error_code"),
         ...timestamps(),
     },
     (t) => [
@@ -208,6 +217,7 @@ export const syncCaptures = pgTable(
             t.entityId
         ),
         index("ix_sync_captures_org_status").on(t.orgId, t.status),
+        index("ix_sync_captures_posted_document").on(t.postedDocumentId),
     ]
 )
 export type SyncCapture = typeof syncCaptures.$inferSelect
