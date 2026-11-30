@@ -421,6 +421,13 @@
       "when": 1796029680072,
       "tag": "0059_bill_of_materials",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1796053186174,
+      "tag": "0060_payment_provider_safeguards",
+      "breakpoints": true
     }
   ]
 }

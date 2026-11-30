@@ -3,6 +3,7 @@ import { paymentProviders, type DB, type PlatformAdmin } from "@avuny/db"
 import {
   PLATFORM_AUDIT_ACTIONS,
   PaymentProviderErrorCode as Code,
+  maskPaymentConfig,
   type CreatePaymentProvider,
   type PaymentProvider,
   type PaymentProviderList,
@@ -32,11 +33,11 @@ const toDto = (r: Row, has: SecretPresence): PaymentProvider => ({
   currencies: r.currencies,
   secretRef: r.secretRef,
   secretStatus: r.secretRef && has(r.secretRef) ? "configured" : "missing",
-  config: r.config,
+  config: maskPaymentConfig(r.config) as Record<string, unknown>,
   updatedAt: r.updatedAt.toISOString(),
 })
 
-/** Audit snapshots carry settings only, never a secret value. */
+/** Audit snapshots carry settings only (config included, credential-looking values masked), never a secret value. */
 const snapshot = (r: Row) => ({
   code: r.code,
   environment: r.environment,
@@ -45,6 +46,7 @@ const snapshot = (r: Row) => ({
   countries: r.countries,
   currencies: r.currencies,
   secretRef: r.secretRef,
+  config: maskPaymentConfig(r.config),
 })
 
 export async function listPaymentProviders(

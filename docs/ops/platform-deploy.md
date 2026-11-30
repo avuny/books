@@ -30,7 +30,7 @@ Non-secret Worker vars live in each `wrangler.jsonc`. A deploy replaces dashboar
 
 ## Payment gateway secrets
 
-Each gateway row in the admin app (Payment gateways) has a `secretRef`: the NAME of a Worker secret that holds one JSON object of that gateway's keys, for example `{"apiKey":"...","webhookSecret":"..."}`. Set the same secret on BOTH Workers: the platform Worker verifies webhooks (`POST /api/webhooks/<code>`) and the Books Worker opens checkouts. Set `BILLING_MODE` to `live` on both only when the live rows are ready (default `test`). Gateway callbacks go to `https://<platform-worker>/api/webhooks/<code>`. A gateway turns off immediately when its row is disabled.
+Each gateway row in the admin app (Payment gateways) has a `secretRef`: the NAME of a Worker secret that holds one JSON object of that gateway's keys, for example `{"apiKey":"...","webhookSecret":"..."}`. Set the same secret on BOTH Workers: the platform Worker verifies webhooks (`POST /api/webhooks/<code>`) and the Books Worker opens checkouts. Set `BILLING_MODE` to `live` on both only when the live rows are ready (default `test`). Gateway callbacks go to `https://<platform-worker>/api/webhooks/<code>`. A gateway turns off immediately when its row is disabled. `secretRef` must be a secret NAME (`^[A-Z][A-Z0-9_]{2,63}$`, for example `PAYMOB_TEST`); platform secrets such as `DATABASE_URL` and names starting with `PLATFORM_` are refused. A row's `config` holds non-secret settings only: at most 4 KB, 3 levels deep, and no key that looks like a credential (secret, token, password, api key, hmac...). Config changes are written to the audit log, and credential-looking values are masked on read.
 
 ### Paymob
 

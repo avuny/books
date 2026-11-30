@@ -34,7 +34,7 @@ export const paymentProviders = pgTable(
     check("payment_providers_env_chk", sql`${t.environment} in ('test', 'live')`),
     check(
       "payment_providers_secret_ref_chk",
-      sql`${t.secretRef} is null or ${lengthBetween(t.secretRef, 1, 80)}`
+      sql`${t.secretRef} is null or (${matchesRegex(t.secretRef, "^[A-Z][A-Z0-9_]{2,63}$")} and ${t.secretRef} not like 'PLATFORM\\_%' and ${t.secretRef} not in ('DATABASE_URL', 'RESEND_API_KEY', 'EMAIL_FROM', 'BILLING_MODE', 'CLOUDFLARE_API_TOKEN', 'ACCESS_TOKEN_SECRET', 'REFRESH_TOKEN_SECRET'))`
     ),
   ]
 )
