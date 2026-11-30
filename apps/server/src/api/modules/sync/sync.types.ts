@@ -1,8 +1,27 @@
 import type { PermissionKey } from "@avuny/contracts"
 import type {
+  CreateCustomerPaymentInput,
+  CustomerPaymentDto,
+} from "@avuny/contracts/customer-payment"
+import type {
+  ConfirmSalesOrderInput,
   CreateSalesOrderInput,
+  SalesOrderDto,
   UpdateSalesOrderInput,
 } from "@avuny/contracts/sales-order"
+import type {
+  CreateSalesDeliveryInput,
+  SalesDeliveryDto,
+} from "@avuny/contracts/sales-delivery"
+import type {
+  CreateSalesInvoiceFromDeliveryInput,
+  SalesInvoiceDto,
+} from "@avuny/contracts/sales-invoice"
+import type {
+  PostStockMovementInput,
+  StockMovementDto,
+} from "@avuny/contracts/stock-movement"
+import type { Tx } from "@avuny/db"
 import type { Result } from "@avuny/utils"
 import type { createSyncRepository } from "./sync.repository.js"
 import type { createSyncService } from "./sync.service.js"
@@ -32,24 +51,157 @@ export interface PermissionChecker {
  * The port returns the domain DTO's identity only — sync maps the
  * domain error code to a per-entry `reasonCode` string, it does not
  * re-implement the domain's error taxonomy.
+ *
+ * Phase 2: `create` (and `update`/`delete`) accept an optional
+ * transaction. When the sync service supplies one, the domain row,
+ * the idempotency claim and the change_log write commit together —
+ * the crash window that could double-create an order on retry is
+ * closed (see SPEC §7). The domain service's own `create` gained
+ * the same optional `opts: { tx }` parameter for this; when no tx
+ * is supplied it behaves exactly as before. `confirm` and `get`
+ * exist for promotion: an offline invoice capture promotes through
+ * confirm → delivery → invoice, and the order DTO (with lines) is
+ * what the captured price snapshot is checked against.
  */
 export interface SalesOrderPort {
   create(
     actorId: string,
     orgId: string,
-    input: CreateSalesOrderInput
+    input: CreateSalesOrderInput,
+    opts?: { tx?: Tx }
   ): Promise<Result<{ id: string; number: string; status: string }, string>>
   update(
     actorId: string,
     orgId: string,
     serverId: string,
-    input: UpdateSalesOrderInput
+    input: UpdateSalesOrderInput,
+    opts?: { tx?: Tx }
   ): Promise<Result<{ id: string; number: string; status: string }, string>>
   delete(
     actorId: string,
     orgId: string,
-    serverId: string
+    serverId: string,
+    opts?: { tx?: Tx }
   ): Promise<Result<{ id: string }, string>>
+  get(
+    actorId: string,
+    orgId: string,
+    serverId: string
+  ): Promise<Result<SalesOrderDto, string>>
+  confirm(
+    actorId: string,
+    orgId: string,
+    serverId: string,
+    input?: ConfirmSalesOrderInput
+  ): Promise<Result<{ id: string; number: string; status: string }, string>>
+}
+
+/**
+ * Sales-delivery boundary (Phase 2 promotion only). The offline
+ * invoice path is confirm → create + post delivery → create + post
+ * invoice: the delivery is what deducts stock (through the stock
+ * engine's locked-balance check) and what the invoice's post step
+ * re-validates against, so there is no invoice without a posted
+ * delivery. The delivery service enforces its own permissions and
+ * order-status rules (CONFIRMED only); sync only maps the result.
+ */
+export interface DeliveryPort {
+  createForOrder(
+    actorId: string,
+    orgId: string,
+    salesOrderId: string,
+    input: CreateSalesDeliveryInput
+  ): Promise<Result<SalesDeliveryDto, string>>
+  post(
+    actorId: string,
+    orgId: string,
+    deliveryId: string
+  ): Promise<Result<SalesDeliveryDto, string>>
+  listByOrder(
+    actorId: string,
+    orgId: string,
+    salesOrderId: string
+  ): Promise<Result<SalesDeliveryDto[], string>>
+}
+
+/**
+ * Sales-invoice boundary (Phase 2 promotion only). Promotion never
+ * calls the ordinary `create`: that path rejects DRAFT orders and
+ * requires POSTED delivery lines, and an offline POS sale has
+ * neither. It calls `createFromDelivery` (uninvoiced quantity of
+ * one posted delivery, at the order's agreed prices) and then
+ * `post` (journal Dr AR / Cr revenue + VAT, double-entry balance
+ * enforced by the accounting module). The captured price snapshot
+ * is checked against the order lines BEFORE this port is called —
+ * the invoice prices come from the order, never from the phone.
+ */
+export interface InvoicePort {
+  createFromDelivery(
+    actorId: string,
+    orgId: string,
+    deliveryId: string,
+    input: CreateSalesInvoiceFromDeliveryInput
+  ): Promise<Result<SalesInvoiceDto, string>>
+  post(
+    actorId: string,
+    orgId: string,
+    invoiceId: string
+  ): Promise<Result<SalesInvoiceDto, string>>
+  /**
+   * Retry recovery: find invoices of one order by status. Promotion
+   * marks the invoice it creates with the capture id in `notes`, so
+   * a re-run can find the POSTED invoice (crash after post, before
+   * the capture flip) or a DRAFT one (crash between create and post)
+   * instead of creating a second invoice for the same delivery.
+   */
+  listByOrder(
+    actorId: string,
+    orgId: string,
+    salesOrderId: string,
+    status?: "DRAFT" | "POSTED" | "REVERSED"
+  ): Promise<Result<SalesInvoiceDto[], string>>
+}
+
+/**
+ * Customer-payment boundary (Phase 2 promotion only). Promotion
+ * runs invoice-first: `create` only allocates against POSTED
+ * invoices, so a payment capture can only promote after its
+ * invoice is POSTED. `create` then `post` (journal Dr cash/bank /
+ * Cr AR). The captured amount is used as-is; the payment service
+ * rejects anything above the outstanding amount.
+ */
+export interface PaymentPort {
+  create(
+    actorId: string,
+    orgId: string,
+    input: CreateCustomerPaymentInput
+  ): Promise<Result<CustomerPaymentDto, string>>
+  post(
+    actorId: string,
+    orgId: string,
+    paymentId: string
+  ): Promise<Result<CustomerPaymentDto, string>>
+}
+
+/**
+ * Stock boundary (Phase 2 promotion only). Delegates to
+ * `stockMovementService.post(actorId, orgId, input, tx?)`, which
+ * takes an optional transaction and does the locked-balance
+ * availability check (STOCK_MOVEMENT_INSUFFICIENT_STOCK). Sync
+ * passes its promotion transaction so the stock posting, the
+ * capture flip to PROMOTED and the change_log write commit
+ * together. The `sourceType`/`sourceId` on the input MUST be the
+ * capture (`sync_capture` / capture id): the stock engine posts a
+ * source once, so a crashed promotion that already posted can
+ * never double-deduct on retry.
+ */
+export interface StockPort {
+  post(
+    actorId: string | null,
+    orgId: string,
+    input: PostStockMovementInput,
+    tx?: Tx
+  ): Promise<Result<StockMovementDto, string>>
 }
 
 /**
@@ -101,4 +253,9 @@ export interface SyncServiceDeps {
   activityLog: ActivityLog
   salesOrders: SalesOrderPort
   references: ReferencePort
+  /** Phase 2 promotion ports. All optional at the type level so existing unit-test fakes keep working; the promotion service fails visibly (SYNC_PROMOTION_FAILED) when a port is missing. */
+  deliveries?: DeliveryPort
+  invoices?: InvoicePort
+  payments?: PaymentPort
+  stock?: StockPort
 }
