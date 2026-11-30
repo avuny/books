@@ -1,0 +1,57 @@
+# Trying import and export by hand
+
+For the owner. Run the app on dev (or your dev deploy), sign in to an organization and replace `{orgId}` below with its id. Screen names are the English labels in the app. Use fake data. Imports cannot be undone, so try them in a test organization.
+
+What works without any Cloudflare resource: every screen below. Everything runs while the page is open. What is not available yet is listed at the end.
+
+## 1. Export a small file
+
+1. Open `/organization/{orgId}/data/export`.
+2. "What do you want to export?": pick a data type (for example units or customers).
+3. Pick "Format" CSV, optionally choose "Fields", then press "Export and download".
+4. Open the file. Expect a header row and one row per record. Arabic text should read correctly in Excel when "Add a byte order mark" is on.
+5. Open `/organization/{orgId}/data/export/history`. The export is listed with its status and a "Download" link until it expires (24 hours).
+6. Try XLSX with a few rows. Above its row limit the page says to use CSV.
+
+## 2. Import a CSV, step by step
+
+Make a small CSV for the data type you picked, with a header row (take the file from step 1, change a few rows, add two new ones).
+
+1. Open `/organization/{orgId}/data/import`.
+2. "What do you want to import?": pick the data type. Choose the file.
+3. Format step: check "Encoding", "Delimiter", "Header row". The preview shows "First rows".
+4. Under the file info the wizard says "This looks like a ... file. Change?" or says it could not tell and will use generic mapping. For a plain Avuny file it should say it could not tell, which is fine. You can pick a system in the list.
+5. Press "Upload and analyze". The Analysis table lists each column with its type and examples.
+6. "Map columns": each field shows the column it matched and a "Match %". Matches under 90 percent need "Confirm this match". Dates that can be read two ways ask for a "Date format". Press "Save mapping".
+7. "Check and import": the page checks every row. You see "Ready to import" and "With errors (skipped)". Download the rejected rows if any.
+8. Tick "I understand an import cannot be undone" and press "Start import". When it finishes you see "Created" and "Failed" counts.
+9. Check the data type's own list for the new records.
+
+To test the failures: put a wrong value in one row (for example text in a number column). It should be listed under rejected rows and not imported. Import the same file again: duplicates are reported, not created twice.
+
+## 3. See what happened
+
+`/organization/{orgId}/data/import/history` lists every job with status and counts. "Details" shows one job and the rejected rows. A job that stopped advancing shows "This job has stalled".
+
+`/organization/{orgId}/data/diagnostics` shows counts of jobs per status and stalled jobs.
+
+## 4. Package import
+
+Needs a migration package ZIP. **There is no screen or endpoint yet that builds a package from your data** (the package builder exists in code only, with tests). Until that is added you can only try this with a ZIP built by the tests or by hand.
+
+1. Open `/organization/{orgId}/data/import/package` and choose the ZIP.
+2. The page lists the entities in dependency order with rows, omitted rows, missing relations and whether you may import them.
+3. "Stage all files" reads each file into an import job. Nothing is written yet.
+4. "Check and import all": tick the box that says it writes real data, then press the button. Each file is mapped, checked and imported in order. It stops at the first file that needs you (unsure mapping, a rejected row, nothing valid) and writes nothing for that file. Open that job from the list, fix it on the normal screens, then run the page again for the rest.
+
+## 5. Opening balances
+
+Import accounts with opening balances, then use "Post opening balances" on the job. The whole file posts as one journal entry. You must type the confirmation phrase shown.
+
+## 6. Not available yet
+
+- Background runs, big XLSX files and scheduled cleanup: need the Cloudflare queue, bucket and cron. See `free-plan.md`.
+- Opening stock for items that already exist: waiting on an answer from Bot-003 on issue #117.
+- Stock reconciliation: deferred at the owner's request.
+- Real QuickBooks, Zoho and Odoo sample files: the vendor profiles only use column names the vendors' own documentation shows. Odoo is never auto-detected.
+- A screen that exports a migration package.

@@ -321,3 +321,9 @@ Owner decision (2026-11-30): build vendor-specific synthetic fixtures from offic
 - It stops, writing nothing for that job, at the first job that needs a person: a required field with no column, a match under 90 percent that is not confirmed, a mapping the server refuses, any rejected row, nothing valid, or an error. Later jobs stay staged and untouched because they may refer to earlier ones. A failing advance is retried three times with backoff, as the run screen does.
 - The package page has a "Check and import all" button behind an explicit checkbox that says it writes real data. Results are listed per entity with a link to the job that stopped.
 - Gaps: no component test (typecheck only); staged jobs still use source system "generic" (package files are Avuny's own format); a reload loses the on-page list of staged jobs (they remain in history).
+
+## How-to for trying it by hand (Bot-004, 2026-12-01)
+
+- `HOWTO.md`: click-by-click steps for export, CSV import, history and diagnostics, package import and opening balances, using the app's own English labels. It lists what is not available yet.
+- Found while writing it: no screen or endpoint builds a migration package from the user's data, only the library and its tests (#302). The package import page therefore cannot be tried end to end with real exported data.
+- Not verified by running the UI: the steps are written from the code and the English strings, not from a click-through.
