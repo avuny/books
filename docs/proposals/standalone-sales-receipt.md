@@ -15,58 +15,47 @@ Every sale today starts as a sales order, then a delivery, then the receipt. A s
 
 "Standalone" means one request that takes the sale details and ends with a posted delivery, posted invoice and posted payment, with the normal documents behind it so stock, COGS, AR and cash all stay correct.
 
-## Options
+## What is already live on dev (reconciled)
 
-### A. Orchestrate the existing services (recommended)
+- Sales receipt from a posted delivery (D15, 0.6.0 changelog "POS style sales receipt"): one request, 4 internal steps, with a web dialog on each posted delivery. Live.
+- Quick purchase receipt ("Receive and pay"): live, but runs step by step from the browser with client-side undo (D14, 0.6.1).
+- Not present: any way to start a sale without first creating and confirming an order and posting a delivery. No POS screen, no walk-in customer, no cashier flow. Search of code and docs finds no "quick sale" feature beyond the two above.
 
-New route `POST /organizations/{orgId}/sales-receipts`:
+So the missing capability is only the front half: order, confirm and deliver in the same flow as the receipt. Not a second receipt engine. If Khaled's context says a POS quick sale is already live, it most likely means the delivery-based receipt above. That is the one thing to confirm with him.
 
-```
-{ partyId | walkIn: true, date, warehouseId, method, referenceNumber?, notes?,
-  lines: [{ itemId, locationId, unitId, quantity, unitPrice?, discountRateBps?, taxRateBps? }] }
-```
+## Atomicity: can the services share one transaction?
 
-Steps, in order, each through the existing service (no new accounting code):
-1. create sales order, confirm (reserves stock)
-2. create delivery for all lines, post (stock out, COGS)
-3. invoice from delivery, post
-4. customer payment, post, allocate in full
+Facts from dev:
+- Each posting service opens its own transaction (`repo.transaction` wraps `db.transaction`) and takes no outer transaction. Repository methods do accept a `tx`, and `batch` and `item` services already accept an optional outer `tx`. So a shared transaction is feasible by refactoring each `post` into an inner function that takes `tx` (no duplicated posting logic).
+- The blocker is not atomicity but Cloudflare Workers. D14 (vendor-bill-payment PROGRESS) records that a single request composing receipt, bill and payment hit "Too many subrequests" on prod in 0.6.0 and left half-done results, so it moved to browser orchestration. The same note says the existing 4-step sales receipt works but is "closer to the limit". A full sale (order, confirm, delivery, invoice, payment) with N lines is more calls than that. One transaction does not reduce the number of database calls, so sharing it does not fix the limit.
+- Browser orchestration (the D14 answer) is not atomic and has a known gap: closing the tab mid-way leaves documents posted with no automatic undo.
 
-Unit price defaults to the item's selling price per unit, as the order form does. The response returns the order, delivery, invoice and payment ids and numbers.
+Unknown, needs measuring: the actual database call count of the 5 steps for a typical sale, against the Workers limit. I cannot measure that in CI. It needs a spike on a staging Worker, no prod writes.
 
-Pros: reuses everything that is tested (costing, tax, numbering, audit). Reversal uses the existing reversals. No new tables.
-Cons: not atomic. A failure at step N must undo steps 1 to N-1. Needs a compensation order: reverse payment, reverse invoice, reverse delivery, cancel order. Compensation can itself fail, so the endpoint needs an explicit partial-failure result that names what is left posted.
+## Options (revised)
 
-### B. A first-class sales receipt document
+### A. One server endpoint composing the services in one shared transaction
+Refactor order confirm, delivery post, invoice post and payment post to take an outer `tx`. All or nothing, no compensation, no partial state. Risk: subrequest limit, as above. Viable only if the spike shows a typical sale fits with headroom, and it would need a cap on line count. Largest refactor, touches four posting paths, so regression risk to costing and tax needs the full int suite.
 
-New table and posting service that writes stock and journal entries directly in one transaction. Atomic, fewer documents. But it duplicates delivery, invoice and payment posting logic, adds a third path to keep in step with COGS and tax rules, and needs its own reversal, reports and dashboard wiring. Not recommended until there is a reason option A cannot meet.
+### B. Server endpoint composing the services with compensation
+Rejected as a default. A failed undo leaves posted stock movement, COGS, AR and cash entries that someone must reverse by hand, and it is the same call-count risk as A.
 
-### C. Do nothing in the API, make the UI faster
+### C. Browser orchestration like D14, plus server-side recovery (recommended now)
+New "New sale" screen that calls the existing endpoints step by step (create and confirm order, create and post delivery, then the existing receipt endpoint). Each request stays small. Add what D14 listed as the follow-up: a client-supplied idempotency key per sale and a server record of sale progress, so a closed tab or lost response resumes or reverses on reopen instead of leaving silent partial state. The ledger stays correct at every step because each step is a normal posted document.
 
-One web form that calls the four existing endpoints in sequence. No backend change, but compensation then lives in the browser, which can be closed mid-sale. Worse than A.
+### D. First-class receipt document with its own posting
+Rejected for now. It duplicates delivery, invoice and payment posting.
 
-## Recommendation
+## Revised recommendation
 
-Option A, in this order:
-1. Service `SalesReceiptService.createStandalone` that calls the four services, with an idempotency key (client supplied) so a retry after a timeout does not sell twice.
-2. Compensation with a typed result: `{ status: "COMPLETE" | "ROLLED_BACK" | "PARTIAL", posted: [...] }`. PARTIAL is surfaced to the user with the document numbers.
-3. Permissions: the caller needs create and post on sales order (confirm), delivery, invoice and customer payment. One new composite permission is not needed.
-4. Web: a "New sale" form (customer or walk-in, item rows, payment method) with real-browser e2e on the real API, using the seeding helpers in `apps/web/e2e/support/sales.ts`.
-5. Tests: int tests for each failure point (stock short, payment rejected, period closed) proving the compensation result and that the books and stock end where they started.
-
-## Risks and checks before building
-
-- Stock: the order reserves stock, the delivery then consumes it. Negative stock stays governed by the item setting. A shortage fails at step 1 or 2, before any invoice exists.
-- Closed accounting period: fails at step 2 or 3. Same compensation.
-- Walk-in customer: needs a decision (below). Customer-less AR is not possible, so a per organization "Walk-in" customer party is the likely answer.
-- Tax and rounding: unchanged, they come from the order lines. COGS rounding stays half-up as decided for #164.
-- Dashboard and AR reports see four normal documents, so no widget change.
-- Numbering: four numbers per sale. Acceptable for a shop that wants an audit trail, noisy for a high volume counter.
+1. Do not build a new endpoint yet. Run a spike to count database calls for a typical sale.
+2. If the sale fits the limit with headroom, choose A (shared transaction, true atomic sale). If not, choose C (browser steps plus a server progress record).
+3. Either way the first deliverable is the same: the New sale screen, walk-in customer, and real-browser e2e.
 
 ## Open questions for Khaled
 
-1. Is "standalone" the shop counter sale described above, or something else (for example a payment received with no order at all)?
-2. Walk-in customer: one shared "Walk-in" party per organization, or require a customer on every sale?
-3. Payment: cash and bank only (as today), or also card and split payments?
-4. Is a PARTIAL outcome acceptable (documents left posted, user told), or must a failed sale always roll back fully? Full rollback is what option B would give.
-5. Printed or PDF receipt: in scope now, or later?
+1. Confirm that "POS quick sale is live" means the delivery-based receipt, and the missing part is starting a sale from scratch.
+2. Walk-in customer: one shared Walk-in party per organization (recommended) or a customer on every sale.
+3. Cash and bank only now (recommended), or card and split payments too.
+4. Is a sale that can be resumed or reversed after a failure acceptable, or must it be all-or-nothing? All-or-nothing is only possible if the spike shows it fits the Workers limit.
+5. Printed or PDF receipt: later (recommended) or now.
