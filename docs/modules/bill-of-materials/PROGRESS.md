@@ -17,7 +17,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` 
 Inventory costing (weighted average and cost integrity): [`../inventory-costing/PROGRESS.md`](../inventory-costing/PROGRESS.md). Assembly implementation starts after its gate 6. Documentation and decisions can continue.
 
 ## Next action
-> **P3-05/06**: web list, form, detail + permission/tenant tests. Then the item R12 hook (ITEM_HAS_ACTIVE_BOM) and PR.
+> **P3-05**: web list, form, detail. P3-06 done (int tests + R12 item hook). Then PR.
 
 ## Status board
 | Phase | Title | Tasks | Gate | Status |
@@ -36,7 +36,7 @@ Inventory costing (weighted average and cost integrity): [`../inventory-costing/
 | P3-03 | Estimate and availability endpoints | AC5, AC6 | [x] |
 | P3-04 | Item panels endpoints | Where used correct | [x] |
 | P3-05 | Web list, form, detail | AC10 | [ ] |
-| P3-06 | Permission and tenant tests | AC9 | [ ] |
+| P3-06 | Permission and tenant tests | AC9 | [x] |
 | P8-01 | REGISTRY, FEATURE-TRACKING updates | Docs updated | [ ] |
 
 ## Decision log
