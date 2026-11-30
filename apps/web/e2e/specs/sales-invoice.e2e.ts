@@ -3,6 +3,7 @@ import { expect, test } from "../fixtures.ts"
 import { createOrganization } from "../support/api.ts"
 import { seedDraftInvoice } from "../support/sales.ts"
 import { copy } from "../support/copy.ts"
+import { settled } from "../support/ui.ts"
 
 const t = copy("sales-invoice")
 
@@ -48,6 +49,7 @@ test.describe("sales invoice draft (real browser, real API, real database)", () 
       name: t("ui.edit.qtyFor").replace("{item}", seed.itemName),
     })
     await qty.fill("3")
+    await settled(page.getByRole("dialog"))
     await testInfo.attach("invoice-edit-dialog", {
       body: await page.screenshot({}),
       contentType: "image/png",

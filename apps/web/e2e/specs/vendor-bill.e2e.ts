@@ -3,6 +3,7 @@ import { expect, test } from "../fixtures.ts"
 import { createOrganization } from "../support/api.ts"
 import { seedDraftBill } from "../support/sales.ts"
 import { copy } from "../support/copy.ts"
+import { settled } from "../support/ui.ts"
 
 const t = copy("vendor-bill")
 const label = (key: string, item: string) => t(key).replace("{item}", item)
@@ -53,6 +54,7 @@ test.describe("vendor bill draft (real browser, real API, real database)", () =>
     await dialog
       .getByRole("textbox", { name: label("ui.edit.taxFor", seed.itemName) })
       .fill("14")
+    await settled(page.getByRole("dialog"))
     await testInfo.attach("bill-edit-dialog", {
       body: await page.screenshot({}),
       contentType: "image/png",

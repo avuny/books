@@ -8,6 +8,7 @@ import {
   seedDraftInvoice,
 } from "../support/sales.ts"
 import { copyLocale } from "../support/copy.ts"
+import { settled } from "../support/ui.ts"
 
 /**
  * Layout checks for the draft edit and new-delivery dialogs after their fields got visible labels:
@@ -90,6 +91,7 @@ for (const v of variants) {
       await page.getByRole("button", { name: t("ui.edit.open") }).click()
       const dialog = page.getByRole("dialog")
       await expect(dialog).toBeVisible()
+      await settled(dialog)
       await testInfo.attach(`bill-edit-${v.name}`, {
         body: await page.screenshot({}),
         contentType: "image/png",
@@ -115,6 +117,7 @@ for (const v of variants) {
       await page.getByRole("button", { name: t("ui.edit.open") }).click()
       const dialog = page.getByRole("dialog")
       await expect(dialog).toBeVisible()
+      await settled(dialog)
       await testInfo.attach(`invoice-edit-${v.name}`, {
         body: await page.screenshot({}),
         contentType: "image/png",
@@ -138,6 +141,7 @@ for (const v of variants) {
       await page.getByRole("button", { name: t("ui.new") }).click()
       const dialog = page.getByRole("dialog")
       await expect(dialog).toBeVisible()
+      await settled(dialog)
       await testInfo.attach(`delivery-new-${v.name}`, {
         body: await page.screenshot({}),
         contentType: "image/png",

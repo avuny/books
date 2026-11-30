@@ -2,6 +2,7 @@ import { expect, test } from "../fixtures.ts"
 import { createOrganization } from "../support/api.ts"
 import { seedConfirmedOrder } from "../support/sales.ts"
 import { copy } from "../support/copy.ts"
+import { settled } from "../support/ui.ts"
 
 const t = copy("sales-delivery")
 const ti = copy("sales-invoice")
@@ -26,6 +27,7 @@ test.describe("sales delivery from a sales order (real browser, real API, real d
     })
     await expect(qty).toHaveValue("5") // prefilled with what is still open
     await qty.fill("3")
+    await settled(page.getByRole("dialog"))
     await testInfo.attach("delivery-create-dialog", {
       body: await page.screenshot({}),
       contentType: "image/png",
