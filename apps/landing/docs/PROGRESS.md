@@ -24,12 +24,12 @@
 - [x] Verify `typecheck` passes (`pnpm --filter @avuny/landing typecheck` — exit 0)
 
 ## Phase 2: Payload Collections, Globals & Page Builder Blocks
-- [ ] Create reusable field groups (`seoFields`, `designOverrideFields`, `ctaFields`, `sectionMetaFields`)
-- [ ] Implement Collections: `Users`, `Media`, `Pages`, `Modules`, `Industries`, `Features`, `Integrations`, `Testimonials`, `FAQs`, `Articles`
-- [ ] Implement Globals: `SiteSettings`, `DesignSettings`, `HeaderConfig`, `FooterConfig`, `HomepageConfig`, `DefaultSeo`
-- [ ] Implement all 14 Dynamic Page Builder Blocks (`hero`, `productShowcase`, `featureGrid`, `moduleGrid`, `industryGrid`, `benefits`, `statistics`, `workflowSteps`, `integrations`, `testimonials`, `pricing`, `faq`, `cta`, `richContent`)
-- [ ] Add access control (published-only public reads, admin-only writes) and revalidation hooks
-- [ ] Export strongly typed CMS interfaces (`src/types/cms.ts` / `payload-types.ts`) and verify `typecheck`
+- [x] Create reusable field groups (`seoFields`, `designOverrideFields`, `ctaFields`, `sectionMetaFields`)
+- [x] Implement Collections: `Users`, `Media`, `Pages`, `Modules`, `Industries`, `Features`, `Integrations`, `Testimonials`, `FAQs`, `Articles`
+- [x] Implement Globals: `SiteSettings`, `DesignSettings`, `HeaderConfig`, `FooterConfig`, `HomepageConfig`, `DefaultSeo`
+- [x] Implement all 14 Dynamic Page Builder Blocks (`hero`, `productShowcase`, `featureGrid`, `moduleGrid`, `industryGrid`, `benefits`, `statistics`, `workflowSteps`, `integrations`, `testimonials`, `pricing`, `faq`, `cta`, `richContent`)
+- [x] Add access control (published-only public reads, admin-only writes) and revalidation hooks
+- [x] Export strongly typed CMS interfaces (`src/types/cms.ts`) and verify `typecheck` (`pnpm --filter @avuny/landing typecheck` — exit 0)
 
 ## Phase 3: Design Token & Theme Customization Engine
 - [ ] Build validated design-token resolver (`src/lib/theme.ts`) mapping `DesignSettings` & per-section overrides to CSS custom properties (light & dark palettes, typography, spacing, radii, shadows, button/card variants)
