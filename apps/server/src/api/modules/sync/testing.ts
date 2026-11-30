@@ -1,0 +1,313 @@
+import { fail, ok, type Result } from "@avuny/utils"
+import type {
+  SyncAppliedMutation,
+  SyncCapture,
+  SyncChangeLog,
+  SyncState,
+  SyncTombstone,
+  Tx,
+} from "@avuny/db"
+import type { SyncMutation } from "@avuny/contracts/sync"
+import type {
+  ActivityLog,
+  ActivityLogEntry,
+  PermissionChecker,
+  ReferencePort,
+  SalesOrderPort,
+  SyncRepository,
+} from "./sync.types.js"
+
+export const SYNC_TEST_NOW = new Date("2026-11-30T10:00:00Z")
+
+export function makeSyncMutation(
+  overrides: Partial<SyncMutation> = {}
+): SyncMutation {
+  return {
+    id: "0196a000-0000-7000-8000-000000000001",
+    entity: "sales_order",
+    entityId: "0196a000-0000-7000-8000-000000000002",
+    op: "create",
+    patch: {
+      partyId: "0196a000-0000-7000-8000-000000000003",
+      orderDate: "2026-11-30",
+      lines: [
+        {
+          itemId: "0196a000-0000-7000-8000-000000000004",
+          locationId: "0196a000-0000-7000-8000-000000000005",
+          unitId: "0196a000-0000-7000-8000-000000000006",
+          orderedQty: "1",
+          unitPrice: "12500",
+        },
+      ],
+    },
+    schemaVersion: 1,
+    deviceId: "0196a000-0000-7000-8000-000000000007",
+    clientTimestamp: "2026-11-30T10:00:00.000Z",
+    ...overrides,
+  }
+}
+
+export function makeChangeLogRow(
+  overrides: Partial<SyncChangeLog> = {}
+): SyncChangeLog {
+  return {
+    changeId: 1,
+    orgId: "org-1",
+    entity: "sales_order",
+    entityId: "server-order-1",
+    clientEntityId: "0196a000-0000-7000-8000-000000000002",
+    serverEntityId: "server-order-1",
+    op: "upsert",
+    payload: { id: "server-order-1" },
+    version: 1,
+    actorId: "actor-1",
+    deviceId: "0196a000-0000-7000-8000-000000000007",
+    createdAt: SYNC_TEST_NOW,
+    ...overrides,
+  }
+}
+
+/**
+ * In-memory SyncRepository for unit tests: org-scoped; claim semantics
+ * mirror INSERT ... ON CONFLICT DO NOTHING (a second claim of the same
+ * key returns null); versions resolve by server id OR client id, like
+ * the Drizzle repository.
+ */
+export function createFakeSyncRepository(
+  initialChanges: SyncChangeLog[] = []
+): SyncRepository & {
+  applied: Map<string, SyncAppliedMutation>
+  changes: SyncChangeLog[]
+  captures: Map<string, SyncCapture>
+  tombstones: SyncTombstone[]
+  states: Map<string, SyncState>
+} {
+  const applied = new Map<string, SyncAppliedMutation>()
+  const changes: SyncChangeLog[] = initialChanges.map((r) => ({ ...r }))
+  const captures = new Map<string, SyncCapture>()
+  const tombstones: SyncTombstone[] = []
+  const states = new Map<string, SyncState>()
+  let changeSeq = changes.length + 1
+  let captureSeq = 1
+
+  const keyOf = (orgId: string, key: string) => `${orgId}:${key}`
+
+  const repo: SyncRepository = {
+    async transaction<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
+      return fn({} as Tx)
+    },
+
+    async findApplied(orgId, idempotencyKey) {
+      return applied.get(keyOf(orgId, idempotencyKey)) ?? null
+    },
+
+    async claimApplied(values) {
+      const key = keyOf(values.orgId, values.idempotencyKey)
+      if (applied.has(key)) return null
+      const row: SyncAppliedMutation = {
+        idempotencyKey: values.idempotencyKey,
+        orgId: values.orgId,
+        payloadHash: values.payloadHash,
+        result: values.result,
+        createdAt: SYNC_TEST_NOW,
+      }
+      applied.set(key, row)
+      return { ...row }
+    },
+
+    async updateAppliedResult(orgId, idempotencyKey, result) {
+      const row = applied.get(keyOf(orgId, idempotencyKey))
+      if (row) row.result = result
+    },
+
+    async insertChange(values) {
+      const row: SyncChangeLog = {
+        changeId: changeSeq++,
+        createdAt: SYNC_TEST_NOW,
+        ...values,
+      } as SyncChangeLog
+      changes.push(row)
+      return { ...row }
+    },
+
+    async latestVersion(orgId, entity, entityId) {
+      const matches = changes
+        .filter(
+          (r) =>
+            r.orgId === orgId &&
+            r.entity === entity &&
+            (r.entityId === entityId || r.clientEntityId === entityId)
+        )
+        .sort((a, b) => b.changeId - a.changeId)
+      return matches[0]?.version ?? null
+    },
+
+    async resolveServerId(orgId, entity, clientEntityId) {
+      const matches = changes
+        .filter(
+          (r) =>
+            r.orgId === orgId &&
+            r.entity === entity &&
+            r.clientEntityId === clientEntityId
+        )
+        .sort((a, b) => b.changeId - a.changeId)
+      return matches[0]?.serverEntityId ?? null
+    },
+
+    async listChanges(orgId, afterChangeId, limit) {
+      return changes
+        .filter(
+          (r) =>
+            r.orgId === orgId &&
+            (afterChangeId === null || r.changeId > afterChangeId)
+        )
+        .sort((a, b) => a.changeId - b.changeId)
+        .slice(0, limit + 1)
+        .map((r) => ({ ...r }))
+    },
+
+    async insertTombstone(values) {
+      const row: SyncTombstone = {
+        id: `tombstone-${tombstones.length + 1}`,
+        deletedAt: SYNC_TEST_NOW,
+        ...values,
+      }
+      tombstones.push(row)
+      return { ...row }
+    },
+
+    async oldestTombstoneChangeId(orgId) {
+      const mine = tombstones.filter((t) => t.orgId === orgId)
+      if (mine.length === 0) return null
+      return Math.min(...mine.map((t) => t.changeId))
+    },
+
+    async insertCapture(values) {
+      const row: SyncCapture = {
+        id: `capture-${captureSeq++}`,
+        createdAt: SYNC_TEST_NOW,
+        updatedAt: SYNC_TEST_NOW,
+        ...values,
+      }
+      captures.set(`${row.orgId}:${row.entity}:${row.entityId}`, row)
+      return { ...row }
+    },
+
+    async findCapture(orgId, entity, entityId) {
+      return captures.get(`${orgId}:${entity}:${entityId}`) ?? null
+    },
+
+    async updateCaptureStatus(orgId, captureId, status) {
+      for (const row of captures.values()) {
+        if (row.orgId === orgId && row.id === captureId) row.status = status
+      }
+    },
+
+    async countPendingCaptures(orgId) {
+      return [...captures.values()].filter(
+        (r) => r.orgId === orgId && r.status === "CAPTURED"
+      ).length
+    },
+
+    async getSyncState(orgId, userId, deviceId) {
+      return states.get(`${orgId}:${userId}:${deviceId}`) ?? null
+    },
+
+    async upsertSyncState(orgId, userId, deviceId, values) {
+      const row: SyncState = {
+        orgId,
+        userId,
+        deviceId,
+        lastCheckpoint: values.lastCheckpoint,
+        lastSyncAt: SYNC_TEST_NOW,
+        schemaVersion: values.schemaVersion,
+        createdAt: SYNC_TEST_NOW,
+        updatedAt: SYNC_TEST_NOW,
+      }
+      states.set(`${orgId}:${userId}:${deviceId}`, row)
+      return { ...row }
+    },
+  }
+
+  return { ...repo, applied, changes, captures, tombstones, states }
+}
+
+export class FakeActivityLog implements ActivityLog {
+  entries: ActivityLogEntry[] = []
+  async log(entry: ActivityLogEntry): Promise<void> {
+    this.entries.push(entry)
+  }
+}
+
+export class FakePermissionChecker implements PermissionChecker {
+  private _allow: boolean
+  checks: { key: string; orgId?: string; resourceId?: string }[] = []
+  constructor(allow = true) {
+    this._allow = allow
+  }
+  setAllow(allow: boolean) {
+    this._allow = allow
+  }
+  async check(
+    _subject: { userId: string },
+    key: Parameters<PermissionChecker["check"]>[1],
+    ctx?: { orgId?: string; resourceId?: string }
+  ): Promise<boolean> {
+    this.checks.push({ key, orgId: ctx?.orgId, resourceId: ctx?.resourceId })
+    return this._allow
+  }
+}
+
+export class FakeSalesOrderPort implements SalesOrderPort {
+  created: { actorId: string; orgId: string; input: unknown }[] = []
+  createResult: Result<{ id: string; number: string; status: string }, string> =
+    ok({ data: { id: "server-order-1", number: "SO-000001", status: "DRAFT" }, msg: "ok" })
+  updateResult: Result<{ id: string; number: string; status: string }, string> =
+    ok({ data: { id: "server-order-1", number: "SO-000001", status: "DRAFT" }, msg: "ok" })
+  deleteResult: Result<{ id: string }, string> = ok({ data: { id: "server-order-1" }, msg: "ok" })
+
+  async create(actorId: string, orgId: string, input: unknown) {
+    this.created.push({ actorId, orgId, input })
+    return this.createResult as never
+  }
+  async update(actorId: string, orgId: string, serverId: string, input: unknown) {
+    void serverId
+    void input
+    return this.updateResult as never
+  }
+  async delete(actorId: string, orgId: string, serverId: string) {
+    void serverId
+    return this.deleteResult as never
+  }
+}
+
+export class FakeReferencePort implements ReferencePort {
+  customerResult: Awaited<ReturnType<ReferencePort["assertActiveCustomer"]>> = {
+    ok: true,
+  }
+  itemResult: Awaited<ReturnType<ReferencePort["assertItemExists"]>> = { ok: true }
+  locationResult: Awaited<ReturnType<ReferencePort["assertWarehouseLocation"]>> = {
+    ok: true,
+  }
+
+  async assertActiveCustomer(orgId: string, partyId: string) {
+    void orgId
+    void partyId
+    return this.customerResult
+  }
+  async assertItemExists(orgId: string, itemId: string) {
+    void orgId
+    void itemId
+    return this.itemResult
+  }
+  async assertWarehouseLocation(orgId: string, warehouseId: string, locationId?: string | null) {
+    void orgId
+    void warehouseId
+    void locationId
+    return this.locationResult
+  }
+}
+
+// Re-exported so service specs can fail a port call with a domain code.
+export const fakeDomainFailure = (error: string, msg?: string) =>
+  fail({ error, msg: msg ?? error })
