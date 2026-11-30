@@ -127,6 +127,15 @@ built against them.
 | LEAD-DISQUALIFY | `POST /organizations/{orgId}/crm/leads/{id}/disqualify` | `update:lead` | `DisqualifyLeadSchema` | `LeadDtoSchema` |
 | LEAD-CONVERT | `POST /organizations/{orgId}/crm/leads/{id}/convert` | `convert:lead` | — | `LeadDtoSchema` |
 | LEAD-REOPEN | `POST /organizations/{orgId}/crm/leads/{id}/reopen` | `update:lead` | — | `LeadDtoSchema` |
+| LEAD-CONVERSION-RATE | `GET /organizations/{orgId}/crm/leads/reports/conversion-rate` | `list:lead` | `LeadConversionReportQuerySchema` | `LeadConversionReportSchema` |
+
+Conversion rate (LP4-01, split SPEC §10): `CONVERTED / (CONVERTED +
+DISQUALIFIED)` by source over an inclusive whole-day period on
+`created_at`, derived live from `crm_leads` — no reporting table. The
+rate is `null` when nothing reached a terminal outcome in the window;
+leads with no source group under a `null` source row; soft-deleted and
+other-org rows are excluded. A read, so it is not module-gated (LP2
+decision); a user without `list:lead` must not see the values.
 
 Schemas (reference, not duplicated here): `CreateLeadSchema`,
 `UpdateLeadSchema` (no status field), `LeadDtoSchema`,

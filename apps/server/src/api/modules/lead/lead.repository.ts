@@ -3,8 +3,10 @@ import {
   asc,
   desc,
   eq,
+  gte,
   ilike,
   isNull,
+  lt,
   or,
   sql,
   type SQL,
@@ -37,6 +39,21 @@ export type LeadOptionsFilters = {
 }
 
 export type LeadOptionRow = { id: string; name: string; sortKey: string }
+
+/** One grouped outcome count for the conversion report (LP4-01). */
+export type LeadConversionOutcomeRow = {
+  source: LeadSource | null
+  status: "CONVERTED" | "DISQUALIFIED"
+  count: number
+}
+
+export type LeadConversionOutcomeFilters = {
+  /** Inclusive lower bound on createdAt (start of the `from` day). */
+  from?: Date
+  /** Exclusive upper bound on createdAt (start of the day after `to`). */
+  toExclusive?: Date
+  source?: LeadSource
+}
 
 /** Fields the service may write through `update`. */
 export type LeadPatch = Partial<
@@ -195,6 +212,46 @@ export function createLeadRepository({ db }: { db: DB }) {
         .where(and(alive(orgId), eq(crmLeads.id, id)))
         .returning()
       return row ?? null
+    },
+
+    /**
+     * Conversion outcomes for the report (LP4-01, SPEC §10): live counts
+     * of CONVERTED / DISQUALIFIED leads grouped by source, over an
+     * inclusive whole-day window on createdAt. Soft-deleted rows are
+     * excluded; there is no reporting table, so the report always matches
+     * crm_leads.
+     */
+    async countConversionOutcomes(
+      orgId: string,
+      filters: LeadConversionOutcomeFilters,
+      tx?: Tx
+    ): Promise<LeadConversionOutcomeRow[]> {
+      const where = and(
+        alive(orgId),
+        or(
+          eq(crmLeads.status, "CONVERTED"),
+          eq(crmLeads.status, "DISQUALIFIED")
+        ),
+        filters.source ? eq(crmLeads.source, filters.source) : undefined,
+        filters.from ? gte(crmLeads.createdAt, filters.from) : undefined,
+        filters.toExclusive
+          ? lt(crmLeads.createdAt, filters.toExclusive)
+          : undefined
+      )
+      const rows = await exec(tx)
+        .select({
+          source: crmLeads.source,
+          status: crmLeads.status,
+          count: sql<number>`count(*)::int`,
+        })
+        .from(crmLeads)
+        .where(where)
+        .groupBy(crmLeads.source, crmLeads.status)
+      return rows.map((r) => ({
+        source: r.source as LeadSource | null,
+        status: r.status as "CONVERTED" | "DISQUALIFIED",
+        count: r.count,
+      }))
     },
 
     /**

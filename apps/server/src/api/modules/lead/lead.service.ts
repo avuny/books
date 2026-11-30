@@ -6,6 +6,9 @@ import {
   type CreateLeadInput,
   type DeleteLeadResponse,
   type DisqualifyLeadInput,
+  type LeadConversionReport,
+  type LeadConversionReportQuery,
+  type LeadConversionRateRow,
   type LeadDto,
   type LeadOffsetListQuery,
   type LeadOffsetListResponse,
@@ -516,6 +519,80 @@ export function createLeadService(deps: LeadServiceDeps) {
     return ok({ data: outcome.value, msg: "Lead converted to customer" })
   }
 
+  /* ------------------------------------------------- conversion report */
+
+  /**
+   * Lead conversion rate (LP4-01, SPEC §10): CONVERTED /
+   * (CONVERTED + DISQUALIFIED) by source over an inclusive whole-day
+   * period, derived live from crm_leads (no reporting table). Permission
+   * is `list:lead` — a user who cannot list leads must not see the
+   * values. This is a read, so it is NOT module-gated (LP2 decision:
+   * reads stay open while crm is disabled, for retention and audit
+   * visibility). No audit entry: reporting reads are not domain changes.
+   */
+  async function conversionReport(
+    actorId: string,
+    orgId: string,
+    query: LeadConversionReportQuery
+  ): Promise<Result<LeadConversionReport, Code>> {
+    if (!(await can(actorId, P.LIST, orgId))) return toFailure(forbidden())
+
+    const from = query.from ? new Date(`${query.from}T00:00:00Z`) : undefined
+    const toExclusive = query.to
+      ? new Date(`${query.to}T00:00:00Z`)
+      : undefined
+    if (toExclusive) toExclusive.setUTCDate(toExclusive.getUTCDate() + 1)
+
+    const outcomes = await repo.countConversionOutcomes(orgId, {
+      from,
+      toExclusive,
+      source: query.source,
+    })
+
+    const rateOf = (converted: number, disqualified: number): number | null =>
+      converted + disqualified === 0
+        ? null
+        : converted / (converted + disqualified)
+
+    const bySourceMap = new Map<string, LeadConversionRateRow>()
+    let converted = 0
+    let disqualified = 0
+    for (const o of outcomes) {
+      const key = o.source ?? ""
+      const row = bySourceMap.get(key) ?? {
+        source: o.source,
+        converted: 0,
+        disqualified: 0,
+        rate: null,
+      }
+      if (o.status === "CONVERTED") {
+        row.converted += o.count
+        converted += o.count
+      } else {
+        row.disqualified += o.count
+        disqualified += o.count
+      }
+      bySourceMap.set(key, row)
+    }
+    const bySource = [...bySourceMap.values()]
+      .map((r) => ({ ...r, rate: rateOf(r.converted, r.disqualified) }))
+      .sort((a, b) => (a.source ?? "").localeCompare(b.source ?? ""))
+
+    return ok({
+      data: {
+        from: query.from ?? null,
+        to: query.to ?? null,
+        total: {
+          converted,
+          disqualified,
+          rate: rateOf(converted, disqualified),
+        },
+        bySource,
+      },
+      msg: "Lead conversion report retrieved",
+    })
+  }
+
   /* ------------------------------------------------------------------ reopen */
 
   async function reopen(
@@ -567,6 +644,7 @@ export function createLeadService(deps: LeadServiceDeps) {
     disqualify,
     convert,
     reopen,
+    conversionReport,
   }
 }
 

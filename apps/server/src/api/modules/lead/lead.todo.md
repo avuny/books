@@ -1,32 +1,87 @@
-# Lead — server TODO (LP2, issue #236)
+# Lead — server TODO (LP2 + LP4/LP5, issue #236)
 
-Task overview: LP2 server for the CRM Lead resource (gate LG2).
-Branch: `bot-005/crm-lead-p2` (from `bot-005/crm-lead-p1` head 6f0cb7b4,
-PR #244 open, NOT merged). LP1 done: contracts, registry, migration 0051.
-Companion files: `packages/contracts/src/lead/lead.todo.md` (LP1),
+Task overview: LP2 server for the CRM Lead resource (gate LG2), then
+LP4 reporting/disable (gate LG4) and LP5 hardening/acceptance (gate
+LG5). Branch: `bot-005/crm-lead-p4-p5` (from `bot-005/crm-lead-p3` head
+bf56bd6f, PR #249 open, NOT merged; P1 #244, P2 #246 also open).
+LP1 done: contracts, registry, migration 0051. LP2 done: service,
+lifecycle, routes, integration tests (written, not run — no test DB).
+LP3 done on the p3 branch: web lead-module.
+Companion files: `packages/contracts/src/lead/lead.todo.md` (LP1+LP4-01),
 `packages/db/src/schema/crm/crm.todo.md` (LP1-03),
+`apps/web/src/features/lead-module/lead.todo.md` (LP3+LP5),
 `~/workspace/books-bot-005/crm-split/lead/{SPEC,IMPLEMENTATION-PLAN,TEST-PLAN}.md`.
 Do NOT merge, do NOT push to dev/main, do NOT create the PR (coordinator does that).
+Do NOT edit `docs/modules/crm/lead/TEST-PLAN.md` or `PROGRESS.md` here —
+they live only on the PR #231 branch, not on dev.
+
+## Acceptance — LEAD-AC1–AC8 map (LP5-02)
+
+"Verified" = a named test passes in this VM. Integration rows are
+WRITTEN but NOT run (no Docker/Postgres/`.env.test` in this VM —
+`test:int` cannot start); they are marked as such, not as passing.
+E2E rows are `test.fixme` (LP3 blocker: no plan entitles `module.crm`,
+no Playwright browsers in this VM).
+
+| AC | Status | Evidence (named test) |
+|---|---|---|
+| LEAD-AC1 create, no Party | Verified (unit); int written, not run | unit `lead.service.spec.ts > creates a lead as NEW without creating a Party (LEAD-R2)` — Party port never called. Int `lead.routes.int.test.ts > creates, reads, lists, options, updates, deletes, then 404s` covers the create path but does NOT assert zero new Parties — gap, see Blocked. |
+| LEAD-AC2 qualify bar | Verified (unit); int written, not run | unit `qualifies a NEW lead with a contact channel (LEAD-R4)` + `refuses to qualify…` (bar fail). Int `refuses to qualify a lead with no contact channel (LEAD-R4)`. |
+| LEAD-AC3 disqualify reason | Verified (unit); int written, not run | unit `disqualifies with a reason and stores it (LEAD-R6)` + reason-required reject. Int `disqualifies with a reason and reopens back to NEW` + `rejects a missing disqualify reason with 422`. |
+| LEAD-AC4 convert exactly once | Verified (unit); int + e2e written, not run | unit `converts a QUALIFIED lead: one Party, role verified, lead CONVERTED (LEAD-R5)`, `rejects a second convert and creates no second Party`. Int `converts a qualified lead into a CUSTOMER party, exactly once`. E2E `crm-lead.e2e.ts > convert flow` is `test.fixme`. |
+| LEAD-AC5 tenant isolation | Verified (unit); int written, not run | unit `returns 404 for another organization's lead (LEAD-R1)` + list scoping. Int `keeps Org A's lead out of Org B's list, options and get` + outsider 403 on every route. |
+| LEAD-AC6 disable, retain, re-enable | Verified (unit); int written, not run | unit `retains data while disabled and restores writes on re-enable (LEAD-AC6)` (LP4-02) + `rejects %s writes while crm is disabled` for all 7 write methods. Int `retains data while disabled and restores writes on re-enable (LEAD-AC6)` + `blocks writes while crm is disabled but leaves reads open`. |
+| LEAD-AC7 Sales disabled | Verified (unit); int written, not run; e2e fixme; web view branch untested | unit `runs create → qualify → convert with Sales disabled and creates no Sales document (LEAD-AC7)` (LP4-02). Int `runs create → qualify → convert with Sales disabled and creates no Sales document (LEAD-AC7)` (asserts 0 sales orders + 0 sales invoices). E2E `convert flow with Sales disabled` is `test.fixme`. Web: the Sales-disabled notice branch in `convert-lead-dialog-view.tsx` has no rendered-component test (no @testing-library — LP3 blocker); the preview builder is covered by `lead-preview.test.ts`. |
+| LEAD-AC8 audit every transition | Verified (unit); int NOT verified (no read endpoint) | unit `audits every transition end to end with actor, org and from/to (LEAD-AC8)` (LP4-02: create/qualify/convert/disqualify/reopen, one entry each, metadata ids/field names only) + `writes audit metadata with ids and field names only, no personal data (LEAD-R10)`. Int: NOT verified — no activity-log read endpoint exists, so no int test can observe audit entries (same gap as the web timeline, LP3 todo). Do not claim int coverage. |
 
 ## Pending
 
-- [ ] LP2-01 service: repository, mapper, rules, service, errors/error-map,
-  permissions, types, deps, testing, unit tests
-- [ ] LP2-02 lifecycle: qualify/disqualify/convert/reopen + audit (in service)
-- [ ] LP2-03 RBAC + routes: sidebar map, SYSTEM_ROLES, server locales,
-  10 route files, mount, OpenAPI + client regen
-- [ ] LP2-04 integration tests: `lead.routes.int.test.ts`, run if test DB available
+- [ ] LP5-02 int/e2e rows above (need a test DB + Playwright + a plan
+  that entitles `module.crm`) — not doable in this VM, see Blocked
+- [ ] LEAD-AC1 int assertion: zero new Parties on create (see Blocked)
 
 ## In Progress
 
-(none — LP2 complete)
+(none — LP4+LP5 complete except the Blocked items)
 
 ## Completed
 
-- [x] Push branch via PAT git-data API (`/tmp/push-lead-p2.py`,
-  blobs→trees→commits→ref, no force) — completed: 2026-11-29 20:00.
-  Remote branch `bot-005/crm-lead-p2` already existed at the base
-  6f0cb7b4 (created by the coordinator); the ref was PATCHed, not
+- [x] LP4-01 reporting (SPEC §10): contracts
+  `LeadConversionReportQuery/ReportSchema`, repository
+  `countConversionOutcomes` (grouped by source, inclusive whole-day
+  window on `created_at`), service `conversionReport` (`list:lead`,
+  no module gate — a read), route `GET
+  /organizations/{orgId}/crm/leads/reports/conversion-rate`
+  (`leadConversionRate`, registered before `/{leadId}`), unit tests
+  proving the rate matches live counts (5 tests) — completed:
+  2026-11-29 18:38, commit ec408583
+- [x] LP4-02 disable/suspend + Sales-disabled (SPEC §3.4, LEAD-AC6/AC7)
+  + audit end to end (LEAD-AC8): unit round-trip, Sales-disabled full
+  flow, audit sequence tests; int tests written (report 401/403,
+  disable/re-enable, Sales-disabled with 0 sales orders/invoices,
+  report counts vs live list) — completed: 2026-11-29 18:42, commit
+  c0eece77
+- [x] LP5-01 full verify — completed: 2026-11-29 18:48 (see
+  Verification; test:int and e2e NOT run — no test DB / Playwright)
+- [x] LP5-02 acceptance map — completed: 2026-11-29 18:50 (table
+  above; TEST-PLAN.md NOT edited — it lives only on PR #231)
+- [x] LP5-03 registry/docs/release notes — completed: 2026-11-29
+  18:50 (`docs/features/REGISTRY.md` crm/lead row, CHANGELOG
+  Unreleased entry finalised, SPEC.md endpoint rows, todos updated)
+- [x] Push branch `bot-005/crm-lead-p4-p5` via PAT git-data API
+  (`/tmp/push-lead-p4-p5.py`, recreated — the LP2/LP3 drivers were
+  lost when /tmp was cleaned; blobs→trees→commits→ref, no force) —
+  completed: 2026-11-29 18:56. Remote branch already existed at the
+  base bf56bd6f (created by the coordinator); the ref was PATCHed, not
+  created. Remote SHAs differ from local ones (the API normalizes
+  commit bytes) but trees, messages, author and dates are identical
+  (verified by fetch + `git diff --stat` = empty). Remote commits:
+  LP4-01 2c9e5a83, LP4-02 978ba3fd, LP5 4919fde5. No PR created —
+  branch returned for the coordinator to PR.
+- [x] LP2 push (branch `bot-005/crm-lead-p2`) via PAT git-data API
+  (`/tmp/push-lead-p2.py`, blobs→trees→commits→ref, no force) —
+  completed: 2026-11-29 20:00. Remote branch already existed at the
+  base 6f0cb7b4 (created by the coordinator); the ref was PATCHed, not
   created. Remote SHAs differ from local ones (the API normalizes
   commit bytes) but trees, messages, author and dates are identical
   (verified by fetch + `git diff --stat` = empty). Remote commits:
@@ -50,10 +105,78 @@ Do NOT merge, do NOT push to dev/main, do NOT create the PR (coordinator does th
 
 ## Blocked
 
-- (none)
+- [ ] LEAD-AC1 int assertion (zero new Parties on create): no int test
+  asserts the Party count around a Lead create — the lifecycle test
+  covers create but never counts Parties. Needs a small int addition
+  (count parties before/after create) on a machine with a test DB.
+- [ ] LEAD-AC8 int assertion: no activity-log read endpoint exists, so
+  no int test can observe audit entries. Needs either a read endpoint
+  (activity split) or a direct-DB read in the int test (against the
+  int-test skill's arrange-through-API rule — owner call).
+- [ ] test:int + e2e cannot run in this VM: no Docker, no Postgres
+  client, no `.env.test`, no Playwright browsers. LP4-01/LP4-02 int
+  tests and the 4 e2e `test.fixme` (LP3 blocker: no plan entitles
+  `module.crm`) are unwritten-in-effect until a machine with a test DB
+  runs them.
+- [ ] Owner membership: the service does NOT validate that `ownerId` is
+  a member of the org (no membership port exists for Lead in v1; the DB FK
+  only guarantees the user exists). OPEN — confirm with the owner whether
+  v1 must reject non-member owners. (Carried from LP2.)
 
 ## Decisions and Notes
 
+- LP4/LP5 decisions (2026-11-29):
+  - LP4-01 reporting follows the AR-aging report pattern (service query
+    + GET route, permission checked in the service): service method
+    `conversionReport` + route `GET
+    /organizations/{orgId}/crm/leads/reports/conversion-rate`
+    (operationId `leadConversionRate`). No new reporting framework, no
+    reporting table — the rate is derived live from `crm_leads`.
+  - Report period is an inclusive whole-day window on `created_at`
+    (P&L/dashboard convention); `from`/`to` are YYYY-MM-DD, `from <=
+    to` enforced by the Zod schema (422 otherwise). Rate is `null`
+    when nothing reached a terminal outcome; leads with no source group
+    under a `null` source row (no invented `UNSPECIFIED` enum value);
+    soft-deleted and other-org rows are excluded.
+  - LP4-02 read behaviour while disabled is UNCHANGED by design: reads
+    (list/get/options/report) stay open while `crm` is disabled (LP2
+    decision — retention + audit visibility; TEST-PLAN LEAD-AC6 only
+    requires writes to be 403). No new gate invented. The dashboard
+    pattern gates its widget reads because the widget IS the module's
+    content; Lead reads are the retained data itself.
+  - Sales-disabled (LEAD-AC7) is proven structurally as well as by
+    test: the Lead service has no Sales port in its deps, so no Lead
+    flow can consult or create Sales state. The int test additionally
+    asserts 0 sales orders + 0 sales invoices after the full flow.
+  - LP4-02 test-support: `setModuleOverride` upserts the
+    `(orgId, key)` override (enableCrm previously used
+    `onConflictDoNothing`, which would have silently kept the old
+    value on a disable-after-enable); `enableCrm` now uses the same
+    helper, behaviour for fresh orgs unchanged.
+  - LP5-01 lint: `apps/server` has NO eslint config (eslint 9 exits
+    "couldn't find an eslint.config file"), so server lint is tsc +
+    vitest, per the task. Contracts eslint (`src/lead/`) clean; web
+    eslint clean.
+  - LP5-01 full server unit: 12 failures in 5 files (auth crypto, otp
+    crypto, forgot-password, geo routes, health) — all pre-existing
+    and environmental: `loadConfig` fails on missing env vars in this
+    VM (DATABASE_URL, secrets, EMAIL_FROM undefined); health returns
+    500 for the same reason. None touches Lead code; the same 12 fail
+    with Lead work stashed. Lead files: 70/70 pass.
+  - LP3 quick win NOT done: `dir="ltr"` on the lead-form email/phone
+    inputs. `InputField` has no `dir` prop (it does not forward one to
+    `Input`), and the task forbids refactoring it. The details view
+    already renders email/phone as `<bdi dir="ltr">` (Party pattern),
+    so display is covered; only the form inputs lack it. Adding a
+    `dir` prop to shared `InputField` is a UI-kit change for another
+    owner — recorded here, not done.
+  - Do NOT lift the 4 e2e `test.fixme` (not done — e2e cannot run here).
+  - `sync:i18n:check` NOT run in write mode (LP3: would rename `crm`
+    → `lead`). Locale parity re-checked read-only: OK (122 keys).
+  - OpenAPI/Orval NOT regenerated: no new web hook is consumed yet
+    (the report has no web view in this slice); `openapi.json` and
+    `apps/web/src/api/` are gitignored generated artifacts. The route
+    is in the OpenAPI document when generated (`leadConversionRate`).
 - LP0 deviations (from task, MUST follow, do not redo):
   - No requireModule helper: gate is a service-level entitlement check
     following the dashboard pattern
@@ -139,10 +262,6 @@ Do NOT merge, do NOT push to dev/main, do NOT create the PR (coordinator does th
   wrong for `list` — recorded here.
 - Delete response: no `DeleteLeadResponseSchema` existed in LP1 contracts,
   so one was added in LP2-01 (`{ id }`, item-module pattern).
-- Owner membership: the service does NOT validate that `ownerId` is a
-  member of the org (no membership port exists for Lead in v1; the DB FK
-  only guarantees the user exists). OPEN — confirm with the owner whether
-  v1 must reject non-member owners.
 - Qualify-bar failure (LEAD-R4) has no dedicated error code, so it
   returns `CRM_INVALID_TRANSITION` 409 with an explanatory message.
 - Concurrency: two parallel converts cannot be serialized on the Neon
@@ -161,6 +280,45 @@ Do NOT merge, do NOT push to dev/main, do NOT create the PR (coordinator does th
   the guard a status-only PATCH died with 422 and never reached the
   service check. The service remains the authoritative LEAD-R7 check
   for direct callers.
+
+## Modified Files (LP4-01, commit ec408583)
+
+- `packages/contracts/src/lead/schemas.ts` — `LeadConversionReportQuerySchema`
+  (`from`/`to` YYYY-MM-DD, `from <= to`, optional `source`),
+  `LeadConversionRateRowSchema`, `LeadConversionReportSchema` (rate
+  `number 0..1 | null`); `schemas.test.ts` — query validation + report
+  shape tests (2 tests).
+- `apps/server/src/api/modules/lead/lead.repository.ts` —
+  `countConversionOutcomes` (Drizzle `groupBy(source, status)`,
+  terminal statuses only, alive rows only).
+- `apps/server/src/api/modules/lead/testing.ts` — fake
+  `countConversionOutcomes` mirroring the real query.
+- `apps/server/src/api/modules/lead/lead.service.ts` —
+  `conversionReport` (permission `list:lead` first, no module gate,
+  rate math + per-source rows, null-source row).
+- `apps/server/src/api/modules/lead/hono-routes/lead-conversion-report.route.ts`
+  (new) + `hono-routes/index.ts` (registered before `/{leadId}`).
+- `apps/server/src/api/modules/lead/__tests__/lead.service.spec.ts` —
+  5 report tests (rate math, null rate, period/source filters,
+  null-source row, permission denial).
+- `packages/contracts/src/lead/SPEC.md` (§D row) and
+  `apps/server/src/api/modules/lead/SPEC.md` (§B row, §C method) —
+  report endpoint documented.
+
+## Modified Files (LP4-02, commit c0eece77)
+
+- `apps/server/src/api/modules/lead/__tests__/lead.service.spec.ts` —
+  3 tests: disable/re-enable round-trip (LEAD-AC6), Sales-disabled
+  full flow (LEAD-AC7), audit end to end (LEAD-AC8).
+- `apps/server/src/api/modules/lead/lead.routes.int.test.ts` — report
+  401/outsider-403 + counts-vs-live-list + period/source/422 tests;
+  disable/re-enable round-trip; Sales-disabled full flow (0 sales
+  orders + 0 sales invoices). Written, NOT run (no test DB).
+- `apps/server/src/api/test-support/factories.ts` — `setModuleOverride`
+  (upsert), `disableCrm`, `disableSales`; `enableCrm` refactored onto
+  the helper (same behaviour for fresh orgs).
+- `apps/server/src/api/modules/lead/testing.ts` — type fix for the fake
+  `countConversionOutcomes` source cast.
 
 ## Modified Files (LP2-04)
 
@@ -274,14 +432,48 @@ Do NOT merge, do NOT push to dev/main, do NOT create the PR (coordinator does th
   verification for LP2 is via tsc + vitest; recorded, not fixed here
   (repo-wide change, out of scope).
 
+## Verification (LP4+LP5, 2026-11-29)
+
+- Contracts: `tsc --noEmit` exit 0; build (`tsx
+  ./scripts/generate-barrel.ts && tsc -p tsconfig.build.json`) exit 0,
+  no barrel/package.json diff; `vitest run` (full package) → 61 files,
+  467 tests pass; `eslint src/lead/` clean.
+- Server typecheck (low-memory
+  `NODE_OPTIONS=--max-old-space-size=1400 ./node_modules/.bin/tsc
+  --noEmit`): exit 0 with the report route, the new int tests and the
+  factories helpers included.
+- Server unit (lead): `vitest run --project unit
+  src/api/modules/lead/__tests__/` → 2 files, 70 tests pass (62 LP2
+  + 5 report LP4-01 + 3 LP4-02 disable/Sales/audit).
+- Server unit (full package): 102 files, 1185 pass, 12 fail — all 12
+  pre-existing and environmental (auth crypto, otp crypto,
+  forgot-password, geo routes, health: `loadConfig` fails on missing
+  env vars in this VM; same 12 fail with Lead work stashed).
+- Web: `tsc -b --noEmit` exit 0; `eslint src/features/lead-module/
+  src/i18n/` clean; `vitest run` → 63 files, 275 tests pass;
+  `vite build` exit 0 (routeTree unchanged — no new web routes).
+- Locale parity (read-only): `check-locale-parity.mjs
+  packages/contracts/src/lead/locales` → OK (122 keys).
+- Integration (LP4-01/LP4-02): WRITTEN but NOT run — no Docker
+  (`docker: command not found`), no Postgres client, no `.env.test`
+  in this VM (same as LP2-04). The int-test file typechecks (server
+  `tsc --noEmit` exit 0 covers it).
+- E2E: NOT run — no Playwright browsers (`~/.cache/ms-playwright`
+  absent); the 4 e2e `test.fixme` stay in place.
+
 ## Next Steps
 
-1. Coordinator: open the PR from `bot-005/crm-lead-p2` to `dev`
-   (4 LP2 commits on top of 6f0cb7b4; remote HEAD 925d2edc).
-2. Run `pnpm --filter @avuny/books-server test:int lead` where a test
-   DB exists — `lead.routes.int.test.ts` was written but never run.
-3. LP3 web (lead UI) per issue #236; note the sidebar CRM group
-   already exists in the registry from LP1.
+1. Push `bot-005/crm-lead-p4-p5` via the PAT git-data API (adapt
+   `/tmp/push-lead-p3.py`); verify remote SHAs/trees after push.
+2. Return branch/commits to the coordinator for the PR (refs #236;
+   PRs #244/#246/#249 open, unmerged). Do NOT create the PR, do NOT
+   merge.
+3. Where a test DB exists, run `pnpm --filter @avuny/books-server
+   test:int` for `lead.routes.int.test.ts` (LP4-01 report + LP4-02
+   disable/re-enable + Sales-disabled) and add the LEAD-AC1 zero-Party
+   int assertion (see Blocked).
+4. E2E needs a plan that entitles `module.crm` + Playwright browsers
+   before the 4 `test.fixme` can be lifted (LP3 blocker, unchanged).
 
 ## PR #246 CI fix (2026-11-29 20:35)
 
