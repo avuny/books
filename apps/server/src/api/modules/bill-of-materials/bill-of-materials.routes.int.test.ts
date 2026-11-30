@@ -70,12 +70,11 @@ describe("bill-of-materials routes (integration)", { timeout: 120_000 }, () => {
     // OUT and A2 can be assembled
     const out = await makeItem("Assembled OUT", { canAssembled: true })
     const a2 = await makeItem("Assembled A2", { canAssembled: true })
+    // Cost types seed lazily on first use; reuse the first active seeded one (creating "Labor" would 409).
     const labor = expectOk(
-      await owner.api.post<{ id: string }>(`/assemblyCostType/organizations/${org.id}/assembly-cost-types`, {
-        json: { name: "Labor", kind: "SERVICE" },
-      }),
-      201
-    )
+      await owner.api.get<{ items: { id: string; isActive: boolean }[] }>(`/assemblyCostType/organizations/${org.id}/assembly-cost-types`),
+      200
+    ).items.filter((c) => c.isActive)[0]!
     const base = `/billOfMaterials/organizations/${org.id}/boms`
     const bomBody = {
       code: "BOM-1",
