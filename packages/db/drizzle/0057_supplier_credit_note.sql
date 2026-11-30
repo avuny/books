@@ -72,6 +72,7 @@ CREATE TABLE "supplier_credit_notes" (
 	CONSTRAINT "ck_supplier_credit_note_applied" CHECK ("supplier_credit_notes"."allocated_amount" >= 0 and "supplier_credit_notes"."unapplied_amount" >= 0 and "supplier_credit_notes"."allocated_amount" + "supplier_credit_notes"."unapplied_amount" = "supplier_credit_notes"."total_amount" or "supplier_credit_notes"."status" = 'DRAFT')
 );
 --> statement-breakpoint
+ALTER TABLE "vendor_bill_lines" ADD CONSTRAINT "ux_vendor_bill_line_org_id" UNIQUE("org_id","id");--> statement-breakpoint
 ALTER TABLE "supplier_credit_note_allocations" ADD CONSTRAINT "supplier_credit_note_allocations_org_id_organizations_id_fk" FOREIGN KEY ("org_id") REFERENCES "public"."organizations"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "supplier_credit_note_allocations" ADD CONSTRAINT "fk_supplier_credit_note_alloc_note" FOREIGN KEY ("org_id","supplier_credit_note_id") REFERENCES "public"."supplier_credit_notes"("org_id","id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "supplier_credit_note_allocations" ADD CONSTRAINT "fk_supplier_credit_note_alloc_bill" FOREIGN KEY ("org_id","vendor_bill_id") REFERENCES "public"."vendor_bills"("org_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
@@ -96,5 +97,4 @@ CREATE UNIQUE INDEX "ux_supplier_credit_note_org_number" ON "supplier_credit_not
 CREATE UNIQUE INDEX "ux_supplier_credit_note_reference" ON "supplier_credit_notes" USING btree ("org_id","party_id",lower("supplier_reference")) WHERE "supplier_credit_notes"."supplier_reference" is not null and "supplier_credit_notes"."status" <> 'REVERSED';--> statement-breakpoint
 CREATE INDEX "ix_supplier_credit_note_party" ON "supplier_credit_notes" USING btree ("org_id","party_id");--> statement-breakpoint
 CREATE INDEX "ix_supplier_credit_note_receipt" ON "supplier_credit_notes" USING btree ("org_id","purchase_receipt_id");--> statement-breakpoint
-CREATE INDEX "ix_supplier_credit_note_status" ON "supplier_credit_notes" USING btree ("org_id","status");--> statement-breakpoint
-ALTER TABLE "vendor_bill_lines" ADD CONSTRAINT "ux_vendor_bill_line_org_id" UNIQUE("org_id","id");
+CREATE INDEX "ix_supplier_credit_note_status" ON "supplier_credit_notes" USING btree ("org_id","status");
