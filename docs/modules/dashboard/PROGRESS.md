@@ -19,15 +19,15 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
 | 0 | Decisions and source discovery | decisions logged | [ ] |
 | 1 | Contracts and server skeleton | AC1, 6, 7 | [~] #216 |
 | 2 | Money widgets | AC3, 4, 8, 10, 11 | [~] W1 to W6, W10, W13 merged (#228, #234); AC4 reconciliation test against the reports still to do |
-| 3 | Receivables, attention, stock, activity, chart | AC2, 5 | [~] W8, W9 (#252) and W12 (#254) merged; W14 (#260), W11 first rows (#261), W7 (#266) open; see Open gaps |
+| 3 | Receivables, attention, stock, activity, chart | AC2, 5 | [~] W8, W9 (#252) and W12 (#254) merged; W14 (#260) and W11 (#261) merged, W7 (#266) open; see Open gaps |
 | 4 | Web | AC9 | [ ] |
 | 5 | Hardening | SPEC 10 | [ ] |
 
 ## Open gaps (read before calling the dashboard backend or UI done)
 These are known, not hidden by a green CI. Remove a line only when its work is merged.
-1. **No real database integration tests for the dashboard exist yet.** Unit tests (fake ports) cover permission and handler logic. Nothing yet runs the dashboard SQL, the role matrix, AC3, AC4, AC7, AC8, AC10, AC11, AC13, AC14 or AC15 against the real app and test database. Other modules' integration suites passing says nothing about the dashboard. To do: `dashboard.routes.int.test.ts` following `.agents/skills/api-integration-tests`.
-2. **W11 attention list is incomplete.** Built: draft documents, open purchase orders, accounting periods open past end. Missing: overdue receivables, overdue payables, receipts not yet billed (needs `read:vendor-bill` and `read:purchase-receipt`), items below reorder (needs `read:item` and `read:stock-movement`).
-3. **W11 "purchase orders with quantity still to receive" is an approximation.** It counts orders in the open statuses, not remaining line quantity as the SPEC says. To correct.
+1. **Real database integration coverage is only partial.** Unit tests (fake ports) cover permission and handler logic. New dashboard integration tests exist in `dashboard.routes.int.test.ts` (#269: auth, tenant isolation, layout and widget contract, scope field, range validation, unknown id) and `dashboard.modules.int.test.ts` (#278: module on and off, AC7). Still missing against the real app and test database: the role matrix with managed members (AC1, AC2, AC6), explicit deny (AC3), numbers against the source reports (AC4), two organizations with data (AC8), draft and reversed documents (AC11), second currency (AC14), and the dashboard SQL for W8 to W14 with real rows. Other modules' integration suites passing says nothing about the dashboard. Note: a new organization has only core and inventory enabled, so tests must switch modules on through an entitlement override plus the owner switch and recompute.
+2. **W11 attention list: all rows built** (drafts, purchase orders with quantity still to receive, accounting periods open past end, overdue receivables and payables, items below reorder, receipts not yet billed). Only the unit tests cover them; the SQL has no real-database test yet (see 1).
+3. **W11 purchase orders to receive** now uses remaining base quantity (ordered minus cancelled minus received, above zero, open statuses). No real-database test yet (see 1).
 4. **Web UI (phase 4)** not started: widget states, layout, en and ar (RTL), 360, 768 and 1280 px, light and dark, screenshots, axe scan, role e2e.
 5. **Performance (phase 5)** not started: AR and AP aging load all posted invoices and bills into memory; the chart reads one P&L per month (max 12). Measure p95 before release.
 6. Owner decisions D2 to D6 are unconfirmed implementation defaults.
