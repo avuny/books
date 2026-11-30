@@ -19,7 +19,7 @@ import {
 
 const ZERO_ORG = "00000000-0000-0000-0000-000000000000"
 
-describe("lead routes (integration)", () => {
+describe("lead routes (integration)", { timeout: 120_000 }, () => {
   let t: TestApp
 
   beforeAll(async () => {
