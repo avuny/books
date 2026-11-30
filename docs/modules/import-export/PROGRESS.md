@@ -246,3 +246,10 @@ Owner decision (2026-11-30): build vendor-specific synthetic fixtures from offic
 - Account types: only the three the official example table confirms (Cash and cash equivalents, Income, Cost of Sales) are mapped. The global and US editions word types differently, so every other type needs the user's value map.
 - Checks (`checkQuickBooksContact`, `checkQuickBooksProduct`): name, company, email, phone, tax id, SKU, description, category depth, plus `COMPAT_FIELD_DROPPED` for currency, batch tracking and costing method. `splitForImport` splits at 1,000 rows. Rows are never changed by the checks.
 - Not done: wiring the profile into the import wizard (header suggestions) and the export layouts, Zoho and Odoo profiles, the IIF reader. These come in the next parts.
+
+## Phase 12 (#145), part 1: Zoho Books profile data and checks
+
+- `zoho-books.ts`: accounts, customers, vendors and items from Zoho's own migration page (https://www.zoho.com/us/books/help/migration/quickbooks-online.html), which lists Zoho import fields beside QuickBooks report columns and marks which Zoho fields are mandatory. Field evidence is `headerSeen: "vendor-table"` (new value), not a sample file. US help pages; other regions and editions can differ. Fixtures are synthetic.
+- Mandatory fields recorded as Zoho states them (items: Item Name, Rate, Purchase Rate, Purchase Account; vendors: Vendor Display Name, Currency Code; customers add Tax Rate and Taxable). `checkZohoRow` flags missing mandatory values and `COMPAT_FIELD_DROPPED` for batch tracking and costing method. `Initial Stock` and `Initial Stock Rate` map to our `openingQuantity` and `openingCost`.
+- Zoho's account type names are not on the pages read, so account type needs the user's value map. Export cap of 25,000 rows per module is a constant.
+- Not done: the backup ZIP reader (the ZIP reader exists, the order-by-dependency adapter does not), export layouts, wizard wiring.
