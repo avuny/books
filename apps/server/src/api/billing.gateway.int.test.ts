@@ -33,7 +33,7 @@ describe("billing by gateway (integration)", () => {
   let db: typeof import("./db.js").db
   let planId: string
   const tag = `gw${Date.now()}`
-  const secretVar = `TEST_FAKE_GATEWAY_${tag}`
+  const secretVar = `TEST_FAKE_GATEWAY_${tag.toUpperCase()}`
   const secret = "whsec_test_123"
 
   beforeAll(async () => {

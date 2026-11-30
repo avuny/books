@@ -38,7 +38,6 @@ const makeAdmin = async () => {
       email: "a@example.com",
       name: "A",
       passwordHash: "x",
-      status: "active",
     })
     .returning()
   return admin!
