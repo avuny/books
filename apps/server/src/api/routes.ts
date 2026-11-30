@@ -43,6 +43,7 @@ import { salesInvoiceRoutes } from "./modules/sales-invoice/index.js"
 import { salesOrderRoutes } from "./modules/sales-order/index.js"
 import { sidebarRoutes } from "./modules/sidebar/index.js"
 import { stockMovementRoutes } from "./modules/stock-movement/index.js"
+import { syncRoutes } from "./modules/sync/index.js"
 import { unitRoutes } from "./modules/unit/index.js"
 import { unitCollectionRoutes } from "./modules/unit-collection/index.js"
 import { usersRoutes } from "./modules/users/index.js"
@@ -140,6 +141,7 @@ app.route("/salesInvoice", salesInvoiceRoutes)
 app.route("/salesOrder", salesOrderRoutes)
 app.route("/sidebar", sidebarRoutes)
 app.route("/stockMovement", stockMovementRoutes)
+app.route("/sync", syncRoutes)
 app.route("/unit", unitRoutes)
 app.route("/unitCollection", unitCollectionRoutes)
 app.route("/users", usersRoutes)
@@ -170,3 +172,4 @@ app.doc("/openapi.json", {
 })
 
 app.get("/docs", swaggerUI({ url: `${API_BASE_PATH}/openapi.json` }))
+
