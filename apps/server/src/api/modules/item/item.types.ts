@@ -6,6 +6,7 @@ import type { createItemService } from "./item.service.js"
 import type { ActivityLog, ActivityLogEntry } from "../activity-log/activity-log.port.js"
 import type { PermissionChecker } from "../role/index.js"
 import type { ItemOpeningStockDeps } from "./item-opening-stock.js"
+import type { Tx } from "@avuny/db"
 
 export type { ItemRepository, PermissionChecker }
 export type ItemService = ReturnType<typeof createItemService>
@@ -16,6 +17,11 @@ export type ItemService = ReturnType<typeof createItemService>
  */
 export interface ItemStockHistory {
   hasMovements(orgId: string, itemId: string): Promise<boolean>
+}
+
+/** Port to the bill of materials module for SPEC R12 (active BOM using the item as output). */
+export interface ItemBomUsage {
+  hasActiveBomWithOutput(orgId: string, itemId: string, tx?: Tx): Promise<boolean>
 }
 
 export type { ActivityLog, ActivityLogEntry }
@@ -31,6 +37,8 @@ export interface ItemServiceDeps {
   /** Only what the item needs from the category module. */
   categoryRepository: Pick<ItemCategoryRepository, "findById">
   stockHistory?: ItemStockHistory
+  /** Absent in tests that do not touch assembly: treated as "no active BOM". */
+  bomUsage?: ItemBomUsage
   activityLog?: ActivityLog
   /** Pure business rules. Defaults to the real ones; inject a fake to test orchestration alone. */
   rules?: ItemRules

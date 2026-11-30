@@ -9,6 +9,8 @@ import authEn from "./locales/auth/en.json" with { type: "json" }
 import authAr from "./locales/auth/ar.json" with { type: "json" }
 import batchEn from "./locales/batch/en.json" with { type: "json" }
 import batchAr from "./locales/batch/ar.json" with { type: "json" }
+import billOfMaterialsEn from "./locales/bill-of-materials/en.json" with { type: "json" }
+import billOfMaterialsAr from "./locales/bill-of-materials/ar.json" with { type: "json" }
 import customerPaymentEn from "./locales/customer-payment/en.json" with { type: "json" }
 import customerPaymentAr from "./locales/customer-payment/ar.json" with { type: "json" }
 import dashboardEn from "./locales/dashboard/en.json" with { type: "json" }
@@ -85,6 +87,8 @@ export const resources = {
         assemblyCostType: assemblyCostTypeEn,
         auth: authEn,
         batch: batchEn,
+        "bill-of-materials": billOfMaterialsEn,
+        billOfMaterials: billOfMaterialsEn,
         "customer-payment": customerPaymentEn,
         customerPayment: customerPaymentEn,
         dashboard: dashboardEn,
@@ -146,6 +150,8 @@ export const resources = {
         assemblyCostType: assemblyCostTypeAr,
         auth: authAr,
         batch: batchAr,
+        "bill-of-materials": billOfMaterialsAr,
+        billOfMaterials: billOfMaterialsAr,
         "customer-payment": customerPaymentAr,
         customerPayment: customerPaymentAr,
         dashboard: dashboardAr,

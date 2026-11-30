@@ -1,5 +1,5 @@
-import { and, eq } from "drizzle-orm"
-import { inventoryItemBatches, inventoryItems, organizations, stockMovementLines } from "@avuny/db"
+import { and, eq, isNotNull, or } from "drizzle-orm"
+import { billsOfMaterials, bomLines, inventoryItemBatches, inventoryItems, organizations, stockMovementLines } from "@avuny/db"
 import { db } from "../../db.js"
 import { getAccountingService } from "../accounting/index.js"
 import { activityLogService } from "../activity-log/index.js"
@@ -33,6 +33,24 @@ export function getItemService(): ItemService {
             .select({ id: stockMovementLines.id })
             .from(stockMovementLines)
             .where(and(eq(stockMovementLines.orgId, orgId), eq(stockMovementLines.itemId, itemId)))
+            .limit(1)
+          return !!found
+        },
+      },
+      bomUsage: {
+        // R12: an active BOM "uses" the item as its output or as a component line.
+        async hasActiveBomWithOutput(orgId: string, itemId: string, tx) {
+          const [found] = await (tx ?? db)
+            .select({ id: billsOfMaterials.id })
+            .from(billsOfMaterials)
+            .leftJoin(bomLines, and(eq(bomLines.bomId, billsOfMaterials.id), eq(bomLines.itemId, itemId)))
+            .where(
+              and(
+                eq(billsOfMaterials.orgId, orgId),
+                eq(billsOfMaterials.isActive, true),
+                or(eq(billsOfMaterials.outputItemId, itemId), isNotNull(bomLines.id))
+              )
+            )
             .limit(1)
           return !!found
         },

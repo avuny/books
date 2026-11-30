@@ -47,7 +47,8 @@
       "lead": "عميل محتمل",
       "opportunity": "الصفقات",
       "*": "كل شيء",
-      "assembly_cost_type": "أنواع تكلفة التجميع"
+      "assembly_cost_type": "أنواع تكلفة التجميع",
+      "bill_of_materials": "قوائم المواد"
     },
     "actions": {
       "create": "إنشاء",

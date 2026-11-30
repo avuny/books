@@ -24,6 +24,7 @@ i18n
       "accounting",
       "assembly-cost-type",
       "batch",
+      "bill-of-materials",
       "common",
       "customer-payment",
       "crm",

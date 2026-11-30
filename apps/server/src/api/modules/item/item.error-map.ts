@@ -1,4 +1,6 @@
 import { ItemErrorCode as Code } from "@avuny/contracts"
+import type { ErrorMeta } from "@avuny/utils"
+import { billOfMaterialsErrorsHttpMap } from "../bill-of-materials/bill-of-materials.errors.js"
 import { itemErrorsHttpMap as errors } from "./item.errors.js"
 
 export const itemErrorMap = {
@@ -22,4 +24,6 @@ export const itemErrorMap = {
   ITEM_LOCKED_FIELD: errors.ITEM_LOCKED_FIELD,
   ITEM_HAS_HISTORY: errors.ITEM_HAS_HISTORY,
   ITEM_VALUATION_METHOD_NOT_READY: errors.ITEM_VALUATION_METHOD_NOT_READY,
-} as const satisfies Record<Code, (typeof errors)[keyof typeof errors]>
+  // SPEC bill-of-materials R12 (the code lives in the BOM contract module).
+  ITEM_HAS_ACTIVE_BOM: billOfMaterialsErrorsHttpMap.ITEM_HAS_ACTIVE_BOM,
+} as const satisfies Record<Code | "ITEM_HAS_ACTIVE_BOM", ErrorMeta>

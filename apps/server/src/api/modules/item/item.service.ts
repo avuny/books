@@ -14,6 +14,7 @@ import {
 import type { Tx } from "@avuny/db"
 import { decodeCursor, fail, ok, toCursorPage, type Result } from "@avuny/utils"
 import { createFailureKit, type Failure } from "../shared/service-helpers.js"
+import type { RuleViolation } from "../shared/rules.js"
 import { ItemErrorCode, type ItemErrorCode as Code } from "./item.errors.js"
 import { toItemDto, toItemListItemDto } from "./item.mapper.js"
 import {
@@ -60,6 +61,7 @@ export function createItemService(deps: ItemServiceDeps) {
   const unitRepo = deps.unitRepository
   const categoryRepo = deps.categoryRepository
   const stock = deps.stockHistory ?? new DummyStockHistory()
+  const bomUsage = deps.bomUsage
   const activityLog = deps.activityLog ?? new DummyItemActivityLog()
   const rules = deps.rules ?? itemRules
 
@@ -403,6 +405,17 @@ export function createItemService(deps: ItemServiceDeps) {
             (await repo.barcodeTaken(orgId, input.barcode, itemId, tx))
           )
             return failure(Err.ITEM_BARCODE_EXISTS, MSG.barcodeExists)
+
+          // SPEC bill-of-materials R12: deactivating the item or turning off can_assembled is blocked
+          // while an active BOM uses it as the output.
+          const blocksBom =
+            (input.isActive === false && current.isActive) ||
+            (input.canAssembled === false && current.canAssembled)
+          if (blocksBom && bomUsage) {
+            const bomViolation = rules.checkNoActiveBom(await bomUsage.hasActiveBomWithOutput(orgId, itemId, tx))
+            // The ITEM_HAS_ACTIVE_BOM code lives in the BOM contracts; the item route error maps cover it.
+            if (bomViolation) return fromViolation(bomViolation as unknown as RuleViolation<Code>)
+          }
 
           const trackingViolation = rules.checkTracking(rules.effectiveTracking(current, input))
           if (trackingViolation) return fromViolation(trackingViolation)

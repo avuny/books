@@ -4,6 +4,7 @@ import {
   changedLockedFields,
   checkDeletable,
   checkLock,
+  checkNoActiveBom,
   checkTracking,
   effectiveTracking,
   pickUnitChange,
@@ -103,5 +104,9 @@ describe("locking after stock movements", () => {
   it("items with history are not deletable", () => {
     expect(checkDeletable(false)).toBeNull()
     expect(checkDeletable(true)).toMatchObject({ error: "ITEM_HAS_HISTORY" })
+  })
+  it("blocks deactivating an item used as the output of an active BOM (R12)", () => {
+    expect(checkNoActiveBom(false)).toBeNull()
+    expect(checkNoActiveBom(true)).toMatchObject({ error: "ITEM_HAS_ACTIVE_BOM" })
   })
 })

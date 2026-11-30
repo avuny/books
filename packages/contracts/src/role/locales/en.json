@@ -47,7 +47,8 @@
       "lead": "Lead",
       "opportunity": "Deals",
       "*": "Everything",
-      "assembly_cost_type": "Assembly cost types"
+      "assembly_cost_type": "Assembly cost types",
+      "bill_of_materials": "Bills of materials"
     },
     "actions": {
       "create": "Create",

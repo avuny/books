@@ -414,6 +414,13 @@
       "when": 1796026250239,
       "tag": "0058_assembly_cost_type",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1796029680072,
+      "tag": "0059_bill_of_materials",
+      "breakpoints": true
     }
   ]
 }
