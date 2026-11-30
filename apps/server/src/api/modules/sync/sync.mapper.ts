@@ -1,5 +1,21 @@
-import type { SyncChange, SyncStatusResponse } from "@avuny/contracts/sync"
+import type { SyncCaptureDto, SyncChange, SyncStatusResponse } from "@avuny/contracts/sync"
 import type { SyncCapture, SyncChangeLog, SyncState } from "@avuny/db"
+
+export function toSyncCaptureDto(capture: SyncCapture): SyncCaptureDto {
+  return {
+    id: capture.id,
+    orgId: capture.orgId,
+    entity: capture.entity as SyncCaptureDto["entity"],
+    entityId: capture.entityId,
+    status: capture.status as SyncCaptureDto["status"],
+    payload: (capture.payload ?? {}) as Record<string, unknown>,
+    expiresAt: capture.expiresAt ? capture.expiresAt.toISOString() : null,
+    postedDocumentId: capture.postedDocumentId ?? null,
+    promotionErrorCode: capture.promotionErrorCode ?? null,
+    createdAt: capture.createdAt.toISOString(),
+    updatedAt: capture.updatedAt.toISOString(),
+  }
+}
 
 export function toSyncChangeDto(row: SyncChangeLog): SyncChange {
   return {
