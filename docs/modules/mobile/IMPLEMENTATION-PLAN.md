@@ -90,23 +90,53 @@ the idempotency claim (crash window can double-create on retry);
 balance-level stock availability at replay is NOT re-validated yet;
 no RLS verified; nothing was run. See the sync SPEC §§7–9.
 
-## Phase 2 — Partial sync, conflicts, attachments
+## Phase 2 — Partial sync, conflicts, attachments — implemented (2026-11-30, PR: sync Phase 2)
 
 - PowerSync Sync Streams for partial sync by tenant / warehouse
-  (or the equivalent scope filter in the pull endpoint).
-- Bootstrap + 410 resync (`GET /sync/bootstrap`).
+  (or the equivalent scope filter in the pull endpoint). — NOT
+  done; scope filtering in pull is still the Phase 1 tenant +
+  scope filter, no Sync Streams yet.
+- Bootstrap + 410 resync (`GET /sync/bootstrap`). — Implemented
+  on the server (paginated snapshot, never 410s) and the phone
+  (`bootstrapDevice`, `pullOrBootstrap` in
+  `src/lib/sync/promotion.ts`). The caller replaces its local
+  store and advances its checkpoint only after durably applying a
+  page.
 - Conflict endpoint + human-resolution UI
   (`GET /sync/conflicts/:mutationId`,
-  `POST /sync/conflicts/:mutationId/resolve`).
+  `POST /sync/conflicts/:mutationId/resolve`). — Implemented on
+  the server (resolution is an idempotent mutation) and the phone
+  (`src/features/sync/conflict-view.tsx`, keepMine / keepTheirs /
+  merge).
 - Attachment queue (signed URLs, `POST /sync/attachments/presign`).
+  — Implemented on the server (hand-rolled SigV4 PUT presign,
+  15 min, 10 MiB, 4 types) and the phone (in-memory queue in
+  `src/lib/sync/attachments.ts`). NOT durable: no mobile
+  migration was generated, and there is no server-side confirm
+  endpoint yet — uploaded objects are unreferenced until Phase 3.
+- Capture promotion (`POST /sync/captures/:captureId/promote`) —
+  implemented on the server (confirm → delivery → invoice saga,
+  invoice-first payment, single-tx stock) and the phone
+  (`promotePendingCaptures`, `drainAndPromote`, promotion status
+  in the sync status view). See OFFLINE-SYNC-PLAN.md §7c and the
+  sync SPEC §§2, 5, 7, 9.
+- Mobile changes are delivered as `apps/mobile/phase2-sync.patch`
+  in this PR (apply on `feat/mobile-scaffold`, PR #299, AFTER the
+  Phase 1 patch). It also reconciles the duplicated sync status
+  view: Phase 1 added `features/sync/sync-status-view.tsx` while
+  `lib/sync/sync-status-view.tsx` already existed on the scaffold;
+  Phase 2 makes the lib copy canonical and the features copy a
+  re-export shim.
 - Background sync as a bonus — foreground + reconnect triggers are
   the reliable ones (Android min 15 min, iOS system-chosen,
-  swiping away stops iOS tasks).
+  swiping away stops iOS tasks). — NOT done.
 - Add the remaining web features one module at a time, in web order:
   party, warehouse, purchase-order, sales-invoice, customer-payment,
-  vendor-bill, stock-movement, inventory-adjustment, and so on.
+  vendor-bill, stock-movement, inventory-adjustment, and so on. —
+  NOT done.
 - Deliverable: full feature parity for the field workflows, with
-  conflict UI.
+  conflict UI. — Partial: conflict UI and promotion are done;
+  feature parity is still open.
 
 ## Phase 3 — Hardening
 
