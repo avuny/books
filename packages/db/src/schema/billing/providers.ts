@@ -7,7 +7,8 @@ import { lengthBetween, matchesRegex, pk, timestamps, timestamptz } from "../_he
 /**
  * PAYMENT_PROVIDERS: gateway registry (saas-architecture SPEC, decision Q25). Gateways are data:
  * which exist, whether enabled per environment, for which countries and currencies, in what order.
- * `secretRef` names a secret held by the platform Worker. The secret itself is never stored here.
+ * `secretRef` names a secret held by the platform Worker (an environment variable name, checked by
+ * `payment_providers_secret_ref_chk`). The secret itself is never stored here.
  * Written only by the platform API.
  */
 export const paymentProviders = pgTable(
@@ -34,7 +35,7 @@ export const paymentProviders = pgTable(
     check("payment_providers_env_chk", sql`${t.environment} in ('test', 'live')`),
     check(
       "payment_providers_secret_ref_chk",
-      sql`${t.secretRef} is null or ${lengthBetween(t.secretRef, 1, 80)}`
+      sql`${t.secretRef} is null or ${matchesRegex(t.secretRef, "^[A-Z][A-Z0-9_]{2,63}$")}`
     ),
   ]
 )
