@@ -26,8 +26,9 @@ test.describe("sales delivery from a sales order (real browser, real API, real d
     })
     await expect(qty).toHaveValue("5") // prefilled with what is still open
     await qty.fill("3")
-    await page.screenshot({
-      path: testInfo.outputPath("delivery-create-dialog.png"),
+    await testInfo.attach("delivery-create-dialog", {
+      body: await page.screenshot({}),
+      contentType: "image/png",
     })
     await dialog.getByRole("button", { name: t("ui.create") }).click()
     await expect(dialog).toHaveCount(0)
@@ -53,9 +54,9 @@ test.describe("sales delivery from a sales order (real browser, real API, real d
     await expect(
       page.getByRole("row", { name: new RegExp(seed.itemName) })
     ).toContainText("3")
-    await page.screenshot({
-      path: testInfo.outputPath("invoice-from-delivery.png"),
-      fullPage: true,
+    await testInfo.attach("invoice-from-delivery", {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: "image/png",
     })
   })
 

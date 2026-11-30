@@ -20,9 +20,9 @@ test.describe("vendor bill draft (real browser, real API, real database)", () =>
     await expect(
       page.getByRole("heading", { level: 1, name: seed.billNumber })
     ).toBeVisible()
-    await page.screenshot({
-      path: testInfo.outputPath("bill-draft-before.png"),
-      fullPage: true,
+    await testInfo.attach("bill-draft-before", {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: "image/png",
     })
 
     await page.getByRole("button", { name: t("ui.edit.open") }).click()
@@ -53,16 +53,19 @@ test.describe("vendor bill draft (real browser, real API, real database)", () =>
     await dialog
       .getByRole("textbox", { name: label("ui.edit.taxFor", seed.itemName) })
       .fill("14")
-    await page.screenshot({ path: testInfo.outputPath("bill-edit-dialog.png") })
+    await testInfo.attach("bill-edit-dialog", {
+      body: await page.screenshot({}),
+      contentType: "image/png",
+    })
     await dialog.getByRole("button", { name: t("ui.edit.save") }).click()
     await expect(dialog).toHaveCount(0)
 
     await expect(page.getByText("SUP-2026-77")).toBeVisible()
     // 320.00 net at 14% tax: 44.80 tax, 364.80 total, as the server computed them.
     await expect(page.getByText("364.80").first()).toBeVisible()
-    await page.screenshot({
-      path: testInfo.outputPath("bill-draft-after.png"),
-      fullPage: true,
+    await testInfo.attach("bill-draft-after", {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: "image/png",
     })
   })
 

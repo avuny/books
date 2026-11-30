@@ -41,9 +41,7 @@ test.describe("crm activities (real browser, real API, real database)", () => {
     // The create dialog opens, but the form cannot be submitted without a
     // parent — and no parent can exist while CRM is locked. The server
     // rejection is verified through the API instead.
-    await page
-      .getByRole("button", { name: t("actions.create") })
-      .click()
+    await page.getByRole("button", { name: t("actions.create") }).click()
     const dialog = page.getByRole("dialog")
     await expect(dialog.getByLabel(t("fields.title.label"))).toBeVisible()
 
@@ -64,88 +62,91 @@ test.describe("crm activities (real browser, real API, real database)", () => {
       .toBe(0)
   })
 
-  test.fixme(
-    "follow-up journey: task on a lead shows in the queue, completes in place",
-    async ({ signedInPage: page, account, request }) => {
-      const org = await createOrganization(request, account)
-      const lead = await createLead(request, account, org.id, {
-        ownerId: account.id,
-        contactName: `E2E Lead ${uniqueId()}`,
-      })
-      const title = `E2E Task ${uniqueId()}`
-      const task = await createActivity(request, account, org.id, {
-        leadId: lead.id,
-        type: "TASK",
-        title,
-        dueAt: "2999-01-01T10:00:00.000Z",
-        assigneeId: account.id,
-      })
+  test.fixme("follow-up journey: task on a lead shows in the queue, completes in place", async ({
+    signedInPage: page,
+    account,
+    request,
+  }) => {
+    const org = await createOrganization(request, account)
+    const lead = await createLead(request, account, org.id, {
+      ownerId: account.id,
+      contactName: `E2E Lead ${uniqueId()}`,
+    })
+    const title = `E2E Task ${uniqueId()}`
+    const task = await createActivity(request, account, org.id, {
+      leadId: lead.id,
+      type: "TASK",
+      title,
+      dueAt: "2999-01-01T10:00:00.000Z",
+      assigneeId: account.id,
+    })
 
-      await page.goto(`/organization/${org.id}/crm/follow-ups`)
-      await expect(page.getByText(title)).toBeVisible()
-      await expect(
-        page.getByRole("heading", { name: t("followUps.groups.later") })
-      ).toBeVisible()
+    await page.goto(`/organization/${org.id}/crm/follow-ups`)
+    await expect(page.getByText(title)).toBeVisible()
+    await expect(
+      page.getByRole("heading", { name: t("followUps.groups.later") })
+    ).toBeVisible()
 
-      // Completing happens in place: the queue stays on screen.
-      await page
-        .getByRole("button", { name: t("actions.complete") })
-        .first()
-        .click()
-      const dialog = page.getByRole("dialog")
-      await dialog
-        .getByRole("button", { name: t("complete.submitLabel") })
-        .click()
-      await expect(page.getByText(title)).toHaveCount(0)
+    // Completing happens in place: the queue stays on screen.
+    await page
+      .getByRole("button", { name: t("actions.complete") })
+      .first()
+      .click()
+    const dialog = page.getByRole("dialog")
+    await dialog
+      .getByRole("button", { name: t("complete.submitLabel") })
+      .click()
+    await expect(page.getByText(title)).toHaveCount(0)
 
-      // Side effect verified through the API, not the UI.
-      await expect
-        .poll(async () =>
+    // Side effect verified through the API, not the UI.
+    await expect
+      .poll(
+        async () =>
           (await listActivities(request, account, org.id)).items.find(
             (item) => item.id === task.id
           )?.status
-        )
-        .toBe("COMPLETED")
-    }
-  )
+      )
+      .toBe("COMPLETED")
+  })
 
-  test.fixme(
-    "activity timeline on the lead detail shows the note",
-    async ({ signedInPage: page, account, request }) => {
-      const org = await createOrganization(request, account)
-      const contactName = `E2E Lead ${uniqueId()}`
-      const lead = await createLead(request, account, org.id, {
-        ownerId: account.id,
-        contactName,
-      })
-      const title = `E2E Note ${uniqueId()}`
-      await createActivity(request, account, org.id, {
-        leadId: lead.id,
-        type: "NOTE",
-        title,
-        body: "Called, left a voicemail.",
-        assigneeId: account.id,
-      })
+  test.fixme("activity timeline on the lead detail shows the note", async ({
+    signedInPage: page,
+    account,
+    request,
+  }) => {
+    const org = await createOrganization(request, account)
+    const contactName = `E2E Lead ${uniqueId()}`
+    const lead = await createLead(request, account, org.id, {
+      ownerId: account.id,
+      contactName,
+    })
+    const title = `E2E Note ${uniqueId()}`
+    await createActivity(request, account, org.id, {
+      leadId: lead.id,
+      type: "NOTE",
+      title,
+      body: "Called, left a voicemail.",
+      assigneeId: account.id,
+    })
 
-      await page.goto(`/organization/${org.id}/crm/leads/${lead.id}`)
-      await expect(
-        page.getByRole("heading", { name: t("timeline.title") })
-      ).toBeVisible()
-      await expect(page.getByText(title)).toBeVisible()
+    await page.goto(`/organization/${org.id}/crm/leads/${lead.id}`)
+    await expect(
+      page.getByRole("heading", { name: t("timeline.title") })
+    ).toBeVisible()
+    await expect(page.getByText(title)).toBeVisible()
 
-      // Completing a TASK through the API never moves the parent lead.
-      const task = await createActivity(request, account, org.id, {
-        leadId: lead.id,
-        type: "TASK",
-        title: `E2E Task ${uniqueId()}`,
-        dueAt: "2999-01-01T10:00:00.000Z",
-        assigneeId: account.id,
-      })
-      await completeActivity(request, account, org.id, task.id, {
-        outcome: "Done",
-      })
-      await page.reload()
-      await expect(page.getByText(title)).toBeVisible()
-    }
-  )
+    // Completing a TASK through the API never moves the parent lead.
+    const task = await createActivity(request, account, org.id, {
+      leadId: lead.id,
+      type: "TASK",
+      title: `E2E Task ${uniqueId()}`,
+      dueAt: "2999-01-01T10:00:00.000Z",
+      assigneeId: account.id,
+    })
+    await completeActivity(request, account, org.id, task.id, {
+      outcome: "Done",
+    })
+    await page.reload()
+    await expect(page.getByText(title)).toBeVisible()
+  })
 })
