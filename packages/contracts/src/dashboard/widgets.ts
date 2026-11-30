@@ -36,6 +36,10 @@ const allWith = (
   keys: PermissionKey[],
   extra: PermissionKey[]
 ): DashboardWidgetAccess => ({ mode: "all", keys, extra })
+const anyWith = (
+  keys: PermissionKey[],
+  extra: PermissionKey[]
+): DashboardWidgetAccess => ({ mode: "any", keys, extra })
 const any = (...keys: PermissionKey[]): DashboardWidgetAccess => ({
   mode: "any",
   keys,
@@ -49,14 +53,19 @@ const any = (...keys: PermissionKey[]): DashboardWidgetAccess => ({
 export const DASHBOARD_WIDGETS: readonly DashboardWidgetSpec[] = [
   {
     id: "attention",
-    access: any(
-      "read:sales-invoice",
-      "read:vendor-bill",
-      "read:purchase-order",
-      "read:purchase-receipt",
-      "read:sales-delivery",
-      "read:item",
-      "read:accounting"
+    // read:stock-movement alone never shows the widget; it only lets the below reorder row (which
+    // composes item and stock) appear for a caller who also holds read:item.
+    access: anyWith(
+      [
+        "read:sales-invoice",
+        "read:vendor-bill",
+        "read:purchase-order",
+        "read:purchase-receipt",
+        "read:sales-delivery",
+        "read:item",
+        "read:accounting",
+      ],
+      ["read:stock-movement"]
     ),
     product: "core",
     size: "third",
