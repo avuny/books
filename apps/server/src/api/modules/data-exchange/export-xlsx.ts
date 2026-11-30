@@ -124,7 +124,28 @@ function cell(ref: string, value: unknown, type: ExportColumn["type"]): string {
 
 const NS = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"'
 
-export function buildXlsx(columns: readonly ExportColumn[], rows: readonly Record<string, unknown>[], sheetName = "Export"): Buffer {
+export interface XlsxSheet {
+  name: string
+  columns: readonly ExportColumn[]
+  rows: readonly Record<string, unknown>[]
+}
+
+const CT = "application/vnd.openxmlformats-officedocument.spreadsheetml"
+const REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+
+/** Sheet names: no \\ / ? * [ ] :, at most 31 characters, unique (case-insensitive). */
+export function sheetNames(names: readonly string[]): string[] {
+  const used = new Set<string>()
+  return names.map((n) => {
+    const base = n.replace(/[\\/?*[\]:]/g, "").trim().slice(0, 31) || "Sheet"
+    let name = base
+    for (let i = 2; used.has(name.toLowerCase()); i++) name = `${base.slice(0, 31 - String(i).length - 1)}_${i}`
+    used.add(name.toLowerCase())
+    return name
+  })
+}
+
+function sheetXml(columns: readonly ExportColumn[], rows: readonly Record<string, unknown>[], rtl: boolean): string {
   const header = columns.map((c, i) => textCell(`${columnName(i)}1`, safeCell(c.header), STYLE_HEADER)).join("")
   const body = rows
     .map((r, ri) => {
@@ -132,10 +153,18 @@ export function buildXlsx(columns: readonly ExportColumn[], rows: readonly Recor
       return `<row r="${n}">${columns.map((c, i) => cell(`${columnName(i)}${n}`, r[c.key], c.type)).join("")}</row>`
     })
     .join("")
-  const sheet =
+  const rt = rtl ? ' rightToLeft="1"' : ""
+  return (
     `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet ${NS}>` +
-    `<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>` +
+    `<sheetViews><sheetView workbookViewId="0"${rt}><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>` +
     `<sheetData><row r="1">${header}</row>${body}</sheetData></worksheet>`
+  )
+}
+
+/** One workbook, one sheet per entity (export.md section 1). Set rtl for Arabic layouts. */
+export function buildWorkbook(sheets: readonly XlsxSheet[], options: { rtl?: boolean } = {}): Buffer {
+  if (sheets.length === 0) throw new Error("A workbook needs at least one sheet")
+  const names = sheetNames(sheets.map((s) => s.name))
   const styles =
     `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet ${NS}>` +
     `<numFmts count="1"><numFmt numFmtId="164" formatCode="yyyy\\-mm\\-dd"/></numFmts>` +
@@ -146,38 +175,41 @@ export function buildXlsx(columns: readonly ExportColumn[], rows: readonly Recor
     `<cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>` +
     `<xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>` +
     `<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`
-  const name = esc(sheetName.replace(/[\\/?*[\]:]/g, "").slice(0, 31) || "Export")
-  const files = [
+  const x = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>`
+  const files: { name: string; text: string }[] = [
     {
       name: "[Content_Types].xml",
       text:
-        `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">` +
+        `${x}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">` +
         `<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>` +
-        `<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>` +
-        `<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>` +
-        `<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`,
+        `<Override PartName="/xl/workbook.xml" ContentType="${CT}.sheet.main+xml"/>` +
+        sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="${CT}.worksheet+xml"/>`).join("") +
+        `<Override PartName="/xl/styles.xml" ContentType="${CT}.styles+xml"/></Types>`,
     },
     {
       name: "_rels/.rels",
-      text:
-        `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">` +
-        `<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
+      text: `${x}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL}/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
     },
     {
       name: "xl/workbook.xml",
       text:
-        `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook ${NS} xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">` +
-        `<sheets><sheet name="${name}" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+        `${x}<workbook ${NS} xmlns:r="${REL}"><sheets>` +
+        names.map((n, i) => `<sheet name="${esc(n)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join("") +
+        `</sheets></workbook>`,
     },
     {
       name: "xl/_rels/workbook.xml.rels",
       text:
-        `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">` +
-        `<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>` +
-        `<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`,
+        `${x}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">` +
+        sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="${REL}/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join("") +
+        `<Relationship Id="rId${sheets.length + 1}" Type="${REL}/styles" Target="styles.xml"/></Relationships>`,
     },
     { name: "xl/styles.xml", text: styles },
-    { name: "xl/worksheets/sheet1.xml", text: sheet },
+    ...sheets.map((s, i) => ({ name: `xl/worksheets/sheet${i + 1}.xml`, text: sheetXml(s.columns, s.rows, options.rtl === true) })),
   ]
   return zipStore(files.map((f) => ({ name: f.name, data: Buffer.from(f.text, "utf8") })))
+}
+
+export function buildXlsx(columns: readonly ExportColumn[], rows: readonly Record<string, unknown>[], sheetName = "Export"): Buffer {
+  return buildWorkbook([{ name: sheetName, columns, rows }])
 }
