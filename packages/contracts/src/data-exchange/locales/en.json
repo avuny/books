@@ -88,6 +88,7 @@
       "BINARY": "This looks like a binary file, not a CSV",
       "UNREADABLE": "The file could not be read",
       "UNSUPPORTED_ENCODING": "This encoding is not supported",
+      "UNSAFE_FILE": "This file was refused for safety (very large when unpacked, macros, external links or embedded objects). Save a plain copy and try again",
       "UNSUPPORTED_TYPE": "Choose a .csv, .tsv, .txt, .xlsx or .json file"
     },
     "genericError": "Something went wrong. Try again.",

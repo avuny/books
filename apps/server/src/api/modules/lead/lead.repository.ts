@@ -1,0 +1,215 @@
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  ilike,
+  isNull,
+  or,
+  sql,
+  type SQL,
+} from "drizzle-orm"
+import {
+  crmLeads,
+  type CrmLead,
+  type DB,
+  type NewCrmLead,
+  type Tx,
+} from "@avuny/db"
+import type { LeadSource, LeadStatus } from "@avuny/contracts/lead"
+
+// ── filter types ───────────────────────────────────────────────────────────
+
+export type LeadListFilters = {
+  status?: LeadStatus
+  ownerId?: string
+  source?: LeadSource
+  search?: string
+  page: number
+  pageSize: number
+}
+
+export type LeadOptionsFilters = {
+  search?: string
+  after: { name: string; id: string } | null
+  limit: number
+}
+
+export type LeadOptionRow = { id: string; name: string; sortKey: string }
+
+/** Fields the service may write through `update`. */
+export type LeadPatch = Partial<
+  Pick<
+    NewCrmLead,
+    | "ownerId"
+    | "companyName"
+    | "contactName"
+    | "email"
+    | "phone"
+    | "source"
+    | "status"
+    | "disqualifiedReason"
+    | "convertedPartyId"
+  >
+>
+
+// ── helpers ────────────────────────────────────────────────────────────────
+
+const escapeLike = (s: string) => s.replace(/[\\%_]/g, (m) => `\\${m}`)
+
+/** Options display name: the company when known, else the contact name. */
+const optionName = sql<string>`coalesce(${crmLeads.companyName}, ${crmLeads.contactName})`
+
+function searchCondition(search: string | undefined): SQL | undefined {
+  if (!search) return undefined
+  const pattern = `%${escapeLike(search)}%`
+  return or(
+    ilike(crmLeads.contactName, pattern),
+    ilike(crmLeads.companyName, pattern),
+    ilike(crmLeads.email, pattern),
+    ilike(crmLeads.phone, pattern)
+  )
+}
+
+/** A soft-deleted row is invisible to every read (get → 404, lists exclude). */
+const alive = (orgId: string) =>
+  and(eq(crmLeads.orgId, orgId), isNull(crmLeads.deletedAt))
+
+// ── factory ────────────────────────────────────────────────────────────────
+
+export function createLeadRepository({ db }: { db: DB }) {
+  const exec = (tx?: Tx): DB | Tx => tx ?? db
+
+  return {
+    transaction<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
+      return db.transaction(fn)
+    },
+
+    async insert(
+      orgId: string,
+      values: Omit<NewCrmLead, "id" | "orgId">,
+      tx?: Tx
+    ): Promise<CrmLead> {
+      const [row] = await exec(tx)
+        .insert(crmLeads)
+        .values({ ...values, orgId })
+        .returning()
+      if (!row) throw new Error("Lead insert returned no row")
+      return row
+    },
+
+    async findById(
+      orgId: string,
+      id: string,
+      tx?: Tx,
+      opts: { lock?: boolean } = {}
+    ): Promise<CrmLead | null> {
+      const baseQuery = exec(tx)
+        .select()
+        .from(crmLeads)
+        .where(and(alive(orgId), eq(crmLeads.id, id)))
+        .limit(1)
+      const [row] = opts.lock
+        ? await baseQuery.for("no key update")
+        : await baseQuery
+      return row ?? null
+    },
+
+    async list(
+      orgId: string,
+      filters: LeadListFilters,
+      tx?: Tx
+    ): Promise<{ rows: CrmLead[]; total: number }> {
+      const search = searchCondition(filters.search)
+      const where = and(
+        alive(orgId),
+        filters.status ? eq(crmLeads.status, filters.status) : undefined,
+        filters.ownerId ? eq(crmLeads.ownerId, filters.ownerId) : undefined,
+        filters.source ? eq(crmLeads.source, filters.source) : undefined,
+        search
+      )
+
+      const rows = await exec(tx)
+        .select()
+        .from(crmLeads)
+        .where(where)
+        .orderBy(desc(crmLeads.createdAt), desc(crmLeads.id))
+        .limit(filters.pageSize)
+        .offset((filters.page - 1) * filters.pageSize)
+
+      const [counted] = await exec(tx)
+        .select({ total: sql<number>`count(*)::int` })
+        .from(crmLeads)
+        .where(where)
+
+      return { rows, total: counted?.total ?? 0 }
+    },
+
+    async listOptions(
+      orgId: string,
+      filters: LeadOptionsFilters,
+      tx?: Tx
+    ): Promise<LeadOptionRow[]> {
+      const sortKey = sql<string>`lower(${optionName})`
+      const search = searchCondition(filters.search)
+      const afterCursor = filters.after
+        ? sql`(${sortKey}, ${crmLeads.id}) > (${filters.after.name}::text, ${filters.after.id}::uuid)`
+        : undefined
+
+      return exec(tx)
+        .select({ id: crmLeads.id, name: optionName, sortKey })
+        .from(crmLeads)
+        .where(and(alive(orgId), search, afterCursor))
+        .orderBy(asc(sortKey), asc(crmLeads.id))
+        .limit(filters.limit)
+    },
+
+    async update(
+      orgId: string,
+      id: string,
+      patch: LeadPatch,
+      tx?: Tx
+    ): Promise<CrmLead | null> {
+      const [row] = await exec(tx)
+        .update(crmLeads)
+        .set({ ...patch, updatedAt: new Date() })
+        .where(and(alive(orgId), eq(crmLeads.id, id)))
+        .returning()
+      return row ?? null
+    },
+
+    /**
+     * Soft-delete: sets `deleted_at`, never removes the row (first
+     * soft-delete in the repo). Returns null when the row is missing or
+     * already soft-deleted.
+     */
+    async softDelete(
+      orgId: string,
+      id: string,
+      tx?: Tx
+    ): Promise<CrmLead | null> {
+      const [row] = await exec(tx)
+        .update(crmLeads)
+        .set({ deletedAt: new Date(), updatedAt: new Date() })
+        .where(and(alive(orgId), eq(crmLeads.id, id)))
+        .returning()
+      return row ?? null
+    },
+
+    /**
+     * TODO (Deal split, issue #237): count open Opportunities of this Lead.
+     * The `crm_opportunities` table does not exist yet, so this always
+     * returns 0 and delete is never blocked on Opportunities until Deal
+     * lands. Do NOT create the opportunities table here.
+     */
+    async countOpportunities(
+      _orgId: string,
+      _leadId: string,
+      _tx?: Tx
+    ): Promise<number> {
+      return 0
+    },
+  }
+}
+
+export type LeadRepository = ReturnType<typeof createLeadRepository>
