@@ -16,6 +16,7 @@ import type {
   OutgoingMessage,
 } from "../platform-notification/platform-notification.sender.js"
 import {
+  sendDunningMessages,
   sendRenewalReminders,
   sendTrialEndingReminders,
 } from "./platform-job.reminders.js"
@@ -139,6 +140,35 @@ describe("reminder jobs", () => {
       ...P,
       daysBefore: [3, 2],
     })
+    expect(mine()).toHaveLength(before + 1)
+  })
+
+  it("dunning: sends the step reached once, stops after grace, and stops when recovered", async () => {
+    const failedAt = new Date(NOW.getTime() - 3.5 * DAY)
+    await db
+      .update(subscriptions)
+      .set({
+        status: "past_due",
+        cancelAtPeriodEnd: false,
+        pastDueSince: failedAt,
+      })
+      .where(eq(subscriptions.id, subId))
+    const D = { steps: [0, 3, 6], link: "https://billing.example" }
+    const before = mine().length
+    await sendDunningMessages(db, sender, NOW, D)
+    await sendDunningMessages(db, sender, NOW, D)
+    expect(mine()).toHaveLength(before + 1)
+    expect(mine()[before]!.body).toContain("4 days")
+
+    // Past the grace period (7 days by default): nothing more is sent.
+    await sendDunningMessages(db, sender, new Date(NOW.getTime() + 10 * DAY), D)
+    expect(mine()).toHaveLength(before + 1)
+
+    await db
+      .update(subscriptions)
+      .set({ status: "active", pastDueSince: null })
+      .where(eq(subscriptions.id, subId))
+    await sendDunningMessages(db, sender, new Date(NOW.getTime() + 3 * DAY), D)
     expect(mine()).toHaveLength(before + 1)
   })
 })

@@ -1,5 +1,6 @@
-import { and, eq, isNotNull } from "@avuny/db"
+import { and, desc, eq, isNotNull } from "@avuny/db"
 import {
+  invoices,
   organizationUsers,
   organizations,
   plans,
@@ -7,6 +8,7 @@ import {
   userIdentifiers,
   type DB,
 } from "@avuny/db"
+import { loadLifecyclePolicy } from "@avuny/entitlements"
 import { z } from "@avuny/zod"
 import { sendTemplated } from "../platform-notification/platform-notification.service.js"
 import type { NotificationSender } from "../platform-notification/platform-notification.sender.js"
@@ -154,6 +156,88 @@ export async function sendRenewalReminders(
   return sent
 }
 
+export interface DunningParams {
+  /** Days after the payment failed on which a message goes out. Edited in the admin app. */
+  steps: number[]
+  link: string
+}
+
+const dunningParams = z
+  .object({
+    steps: z.array(z.number().int().min(0).max(60)).min(1).max(8),
+    link: z.string().max(300),
+  })
+  .strict()
+  .default({ steps: [0, 3, 6], link: "" })
+
+/**
+ * Past-due subscriptions: one `payment.failed` message to the owner per step (days since the payment
+ * failed), until the grace period ends. `daysLeft` is what remains of the grace period. The
+ * notification log makes each step once-only, and a recovered payment clears `pastDueSince`, so the
+ * messages stop by themselves. Returns how many messages were sent.
+ */
+export async function sendDunningMessages(
+  db: DB,
+  sender: NotificationSender,
+  now: Date,
+  p: DunningParams
+): Promise<number> {
+  const { graceDays } = await loadLifecyclePolicy(db)
+  const rows = await db
+    .select({
+      id: subscriptions.id,
+      orgId: subscriptions.orgId,
+      orgName: organizations.name,
+      planName: plans.name,
+      pastDueSince: subscriptions.pastDueSince,
+    })
+    .from(subscriptions)
+    .innerJoin(organizations, eq(organizations.id, subscriptions.orgId))
+    .innerJoin(plans, eq(plans.id, subscriptions.planId))
+    .where(
+      and(
+        eq(subscriptions.status, "past_due"),
+        isNotNull(subscriptions.pastDueSince)
+      )
+    )
+  let sent = 0
+  for (const r of rows) {
+    const elapsed = Math.floor(
+      (now.getTime() - r.pastDueSince!.getTime()) / DAY_MS
+    )
+    const left = graceDays - elapsed
+    // The latest step already reached is the one to send; older steps were sent before (logged).
+    const reached = p.steps.filter((d) => d <= elapsed)
+    if (elapsed < 0 || left < 0 || reached.length === 0) continue
+    const step = Math.max(...reached)
+    const to = await ownerEmail(db, r.orgId)
+    if (!to) continue
+    const [inv] = await db
+      .select({ currency: invoices.currency, totalMinor: invoices.totalMinor })
+      .from(invoices)
+      .where(and(eq(invoices.orgId, r.orgId), eq(invoices.status, "open")))
+      .orderBy(desc(invoices.createdAt))
+      .limit(1)
+    const out = await sendTemplated(db, sender, {
+      orgId: r.orgId,
+      templateKey: "payment.failed",
+      periodKey: `dunning:${r.id}:${r.pastDueSince!.toISOString().slice(0, 10)}:${step}`,
+      to,
+      vars: {
+        orgName: r.orgName,
+        planName: r.planName,
+        daysLeft: String(left),
+        amount: inv
+          ? `${inv.currency} ${(inv.totalMinor / 100).toFixed(2)}`
+          : "",
+        link: p.link,
+      },
+    })
+    if (out.status === "sent") sent++
+  }
+  return sent
+}
+
 export const createReminderJobs = (
   sender: () => NotificationSender
 ): JobDefinition[] => [
@@ -184,6 +268,21 @@ export const createReminderJobs = (
         sender(),
         now,
         params as unknown as ReminderParams
+      ),
+  },
+  {
+    key: "payment.failed_dunning",
+    description:
+      "Emails the owner on each configured day after a payment fails, until the grace period ends.",
+    defaultSchedule: "0 * * * *",
+    paramsSchema: dunningParams as never,
+    defaultParams: { steps: [0, 3, 6], link: "" },
+    run: async ({ db, now, params }) =>
+      sendDunningMessages(
+        db,
+        sender(),
+        now,
+        params as unknown as DunningParams
       ),
   },
 ]
