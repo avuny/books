@@ -1,4 +1,5 @@
 export * from "./assembly-cost-type.js"
+export * from "./bill-of-materials.js"
 export * from "./batch.js"
 export * from "./inventory-item.js"
 export * from "./stock-movement.js"

@@ -13,14 +13,10 @@
   },
   "labels": {
     "resources": {
-      "*": "كل شيء",
-      "accounting": "المحاسبة",
-      "activity_log": "سجل النشاط",
-      "assembly_cost_type": "أنواع تكلفة التجميع",
-      "batch": "الدفعات",
-      "bill_of_materials": "قوائم المواد",
-      "customer": "العملاء",
-      "customer_payment": "مدفوعات العملاء",
+      "organization": "المؤسسة",
+      "organization_user": "الأعضاء",
+      "organization_invitation": "الدعوات",
+      "role": "الأدوار",
       "inventory_adjustment": "تسويات المخزون",
       "inventory_transfer": "تحويلات المخزون",
       "customer": "العملاء",
@@ -41,10 +37,18 @@
       "activity_log": "سجل النشاط",
       "item": "الأصناف",
       "item_category": "فئات الأصناف",
+      "unit": "الوحدات",
+      "unit_collection": "مجموعات الوحدات",
+      "warehouse": "المستودعات",
+      "warehouse_location": "مواقع المستودع",
+      "batch": "الدفعات",
+      "stock_movement": "حركات المخزون",
+      "accounting": "المحاسبة",
       "lead": "عميل محتمل",
       "opportunity": "الصفقات",
       "*": "كل شيء",
-      "assembly_cost_type": "أنواع تكلفة التجميع"
+      "assembly_cost_type": "أنواع تكلفة التجميع",
+      "bill_of_materials": "قوائم المواد"
     },
     "actions": {
       "create": "إنشاء",
