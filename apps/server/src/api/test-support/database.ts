@@ -20,7 +20,14 @@ export async function resetSchema(db: Database): Promise<void> {
   // The e2e teardown drops the schema while the API server is still up. Its last queries can
   // deadlock with DROP ... CASCADE (Postgres picks one side as the victim, code 40P01, issue #284).
   // The drop is safe to run again, so retry that one error a few times.
-  await retryOnDeadlock(() => db.execute(sql`DROP SCHEMA IF EXISTS public CASCADE`))
+  // First end every other session on this test database, so a query still running in the API
+  // server cannot hold a lock the drop needs. The retry stays as a second guard.
+  await retryOnDeadlock(async () => {
+    await db.execute(
+      sql`SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid()`
+    )
+    await db.execute(sql`DROP SCHEMA IF EXISTS public CASCADE`)
+  })
   await db.execute(sql`CREATE SCHEMA public`)
 }
 
