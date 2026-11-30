@@ -3,17 +3,13 @@ import {
   accountingTranslationsEn,
 } from "@avuny/contracts/accounting"
 import {
-  assemblyCostTypeTranslationsAr,
-  assemblyCostTypeTranslationsEn,
-} from "@avuny/contracts/assembly-cost-type"
+  billOfMaterialsTranslationsAr,
+  billOfMaterialsTranslationsEn,
+} from "@avuny/contracts/bill-of-materials"
 import {
   batchTranslationsAr,
   batchTranslationsEn,
 } from "@avuny/contracts/batch"
-import {
-  billOfMaterialsTranslationsAr,
-  billOfMaterialsTranslationsEn,
-} from "@avuny/contracts/bill-of-materials"
 import {
   commonTranslationsAr,
   commonTranslationsEn,
@@ -85,10 +81,6 @@ import {
   purchaseReceiptTranslationsEn,
 } from "@avuny/contracts/purchase-receipt"
 import {
-  purchaseReturnTranslationsAr,
-  purchaseReturnTranslationsEn,
-} from "@avuny/contracts/purchase-return"
-import {
   purchaseShipmentTranslationsAr,
   purchaseShipmentTranslationsEn,
 } from "@avuny/contracts/purchase-shipment"
@@ -121,10 +113,6 @@ import {
   stockMovementTranslationsAr,
   stockMovementTranslationsEn,
 } from "@avuny/contracts/stock-movement"
-import {
-  supplierCreditNoteTranslationsAr,
-  supplierCreditNoteTranslationsEn,
-} from "@avuny/contracts/supplier-credit-note"
 import { unitTranslationsAr, unitTranslationsEn } from "@avuny/contracts/unit"
 import {
   unitCollectionTranslationsAr,
@@ -151,11 +139,10 @@ import {
 export const resources = {
   en: {
     accounting: accountingTranslationsEn,
-    "assembly-cost-type": assemblyCostTypeTranslationsEn,
     batch: batchTranslationsEn,
-    "bill-of-materials": billOfMaterialsTranslationsEn,
     common: commonTranslationsEn,
     "assembly-cost-type": assemblyCostTypeTranslationsEn,
+    "bill-of-materials": billOfMaterialsTranslationsEn,
     "customer-payment": customerPaymentTranslationsEn,
     crm: leadTranslationsEn,
     dashboard: dashboardTranslationsEn,
@@ -193,11 +180,10 @@ export const resources = {
   },
   ar: {
     accounting: accountingTranslationsAr,
-    "assembly-cost-type": assemblyCostTypeTranslationsAr,
     batch: batchTranslationsAr,
-    "bill-of-materials": billOfMaterialsTranslationsAr,
     common: commonTranslationsAr,
     "assembly-cost-type": assemblyCostTypeTranslationsAr,
+    "bill-of-materials": billOfMaterialsTranslationsAr,
     "customer-payment": customerPaymentTranslationsAr,
     crm: leadTranslationsAr,
     dashboard: dashboardTranslationsAr,
