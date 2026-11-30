@@ -51,3 +51,14 @@ export const OPPORTUNITY_MAX_PAGE_SIZE = 100
 export const OPPORTUNITY_SEARCH_MAX_LENGTH = 100
 export const OPPORTUNITY_OPTION_DEFAULT_LIMIT = 20
 export const OPPORTUNITY_OPTION_MAX_LIMIT = 50
+
+// Reporting (SPEC §10, DEAL-P4-01): aging buckets in days, by age since
+// creation and by time in the current stage.
+export const PIPELINE_REPORT_AGING_BUCKETS = [
+  "0-7",
+  "8-30",
+  "31-90",
+  "90+",
+] as const
+export type PipelineReportAgingBucket =
+  (typeof PIPELINE_REPORT_AGING_BUCKETS)[number]

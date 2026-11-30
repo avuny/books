@@ -82,3 +82,9 @@ routes exist. Small reviewable PR to `dev`, no self-merge.
    forms / list / board / details to subagents with disjoint file sets.
 2. Wire barrels, routes, `sync:i18n`, CHANGELOG; run web typecheck + lint + tests.
 3. Commit, push, open PR, dispatch CI if needed, comment on #237.
+
+## DEAL-P4 (branch `bot-005/crm-deal-p4`) — completed 2026-11-30
+
+- [x] DEAL-P4-01 web report: `useOpportunityPipelineReportQuery` in `opportunity-api.ts` (report query key invalidated on mutations); `pipeline/pipeline-report.tsx` container + `pipeline/pipeline-report-view.tsx` pure view (win rate %, closed counts, per-currency average sizes, aging by age + by stage); rendered above the board in `PipelineBoard`; `report.*` copy from the contracts `opportunity` namespace (en + ar).
+- [x] E2E `apps/web/e2e/specs/crm-deal.e2e.ts` (see server todo for the journey list); support helpers in `e2e/support/api.ts` + `copyLocale` in `e2e/support/copy.ts`.
+- [x] Verification: web typecheck clean (covers e2e/); opportunity vitest 47/47 with `VITE_API_URL=http://localhost:3000` (without it the `opportunity-api.test.ts` suite fails to import — pre-existing local-only quirk, CI does not run web vitest). e2e NOT run locally (no Docker/test DB in this VM) — CI is the verification path.

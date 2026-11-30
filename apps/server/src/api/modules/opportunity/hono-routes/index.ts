@@ -12,6 +12,7 @@ import { winOpportunityRoute } from "./win-opportunity.route.js"
 import { loseOpportunityRoute } from "./lose-opportunity.route.js"
 import { reopenOpportunityRoute } from "./reopen-opportunity.route.js"
 import { pipelineRoute } from "./pipeline.route.js"
+import { pipelineReportRoute } from "./pipeline-report.route.js"
 
 export const createOpportunityRoutes = (deps: RouteDeps) => {
   const router = createOpenAPIRouter()
@@ -28,6 +29,7 @@ export const createOpportunityRoutes = (deps: RouteDeps) => {
   router.route("/", loseOpportunityRoute(deps))
   router.route("/", reopenOpportunityRoute(deps))
   router.route("/", pipelineRoute(deps))
+  router.route("/", pipelineReportRoute(deps))
 
   return router
 }

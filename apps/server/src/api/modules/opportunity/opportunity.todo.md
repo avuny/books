@@ -12,7 +12,7 @@ Do NOT merge, do NOT push to dev/main, do NOT create the PR (coordinator does th
 ## Pending
 
 - [ ] DEAL-P2-03 D-CRM-1: pipeline-stage resolution — only if D-CRM-1
-  approved; otherwise record the deferral (see Decisions).
+      approved; otherwise record the deferral (see Decisions).
 
 ## In Progress
 
@@ -21,36 +21,36 @@ Do NOT merge, do NOT push to dev/main, do NOT create the PR (coordinator does th
 ## Completed
 
 - [x] DEAL-P2-02 routes + integration tests + SPEC.md — completed:
-  2026-11-30 06:55
+      2026-11-30 06:55
 
 - [x] DEAL-P2-02 routes: 10 hono-routes (list/options/create/get/
-  update/advance/win/lose/reopen/pipeline), mount `/opportunity`,
-  update-route 409 pre-validation guard for `stage`/`leadId`
-  (Lead LP2-02 pattern) — completed: 2026-11-30 06:40
+      update/advance/win/lose/reopen/pipeline), mount `/opportunity`,
+      update-route 409 pre-validation guard for `stage`/`leadId`
+      (Lead LP2-02 pattern) — completed: 2026-11-30 06:40
 - [x] DEAL-P2-02 OpenAPI + Orval client regenerated
-  (`pnpm openapi:generate`, `pnpm api:generate` with
-  VITE_API_URL=http://localhost:3000); both outputs are gitignored
-  build artifacts — the spec carries `opportunityList`,
-  `opportunityPipeline`, `winOpportunity` et al. — completed:
-  2026-11-30 06:50
+      (`pnpm openapi:generate`, `pnpm api:generate` with
+      VITE_API_URL=http://localhost:3000); both outputs are gitignored
+      build artifacts — the spec carries `opportunityList`,
+      `opportunityPipeline`, `winOpportunity` et al. — completed:
+      2026-11-30 06:50
 - [x] DEAL-P2-02 integration tests
-  (`opportunity.routes.int.test.ts`: auth 401 on all 10 routes,
-  outsider 403, entitlement 403 CRM_MODULE_DISABLED on writes with
-  reads open, lifecycle, advance/win/lose/reopen, pipeline sums,
-  404s, 409 stage/leadId, 422 validation, listing filters, options
-  cursor, tenant isolation, convert-links-deal, delete-lead-blocked)
-  — written, NOT run locally (no Docker/Postgres in this VM; the
-  local `test:int` attempt needed an approval that timed out) —
-  completed: 2026-11-30 06:45
+      (`opportunity.routes.int.test.ts`: auth 401 on all 10 routes,
+      outsider 403, entitlement 403 CRM_MODULE_DISABLED on writes with
+      reads open, lifecycle, advance/win/lose/reopen, pipeline sums,
+      404s, 409 stage/leadId, 422 validation, listing filters, options
+      cursor, tenant isolation, convert-links-deal, delete-lead-blocked)
+      — written, NOT run locally (no Docker/Postgres in this VM; the
+      local `test:int` attempt needed an approval that timed out) —
+      completed: 2026-11-30 06:45
 - [x] DEAL-P2-01 service core (create/get/list/listOptions/update/
-  delete, advance/win/lose/reopen/pipeline/linkConvertedParty,
-  repository, mapper, rules, errors/error-map, permissions, types,
-  deps, testing, SPEC.md) + Lead wiring (real `countOpportunities`,
-  convert links deals before marking CONVERTED, dynamic import in
-  lead deps to avoid a static cycle) — completed: 2026-11-30 06:38
+      delete, advance/win/lose/reopen/pipeline/linkConvertedParty,
+      repository, mapper, rules, errors/error-map, permissions, types,
+      deps, testing, SPEC.md) + Lead wiring (real `countOpportunities`,
+      convert links deals before marking CONVERTED, dynamic import in
+      lead deps to avoid a static cycle) — completed: 2026-11-30 06:38
 - [x] Lead service spec: setup passes `FakeOpportunityLink`; new
-  tests — convert links the party to open deals, delete refused when
-  deals exist — completed: 2026-11-30 06:37
+      tests — convert links the party to open deals, delete refused when
+      deals exist — completed: 2026-11-30 06:37
 
 ## Blocked
 
@@ -128,3 +128,65 @@ Do NOT merge, do NOT push to dev/main, do NOT create the PR (coordinator does th
    (no PR — coordinator opens it).
 3. CI: re-dispatch both workflows, monitor to 7/7 green; the int test
    is the new coverage to watch.
+
+## DEAL-P4 (branch `bot-005/crm-deal-p4`, base dev 569137ba) — completed 2026-11-30
+
+- [x] DEAL-P4-01 reporting: contracts `PipelineReport{Query,Response}Schema` + aging-bucket constants + `report.*` en/ar keys; repository `report()` (closed counts + by-owner, avg WON size per currency, open deals with stage-entry time from the audit trail, `updated` excluded); service `report()` (permission `list:opportunity`, reads not module-gated, injectable `now`); route `GET /crm/pipeline/report` (`opportunityPipelineReport`); unit tests (service 5 new incl. range + owner scope, rules win-rate/bucket/days); int tests (report values, from/to + 422, audit-derived stage age via backdated createdAt).
+- [x] DEAL-P4-02 disable/suspend + Sales-disabled: no new code (gate exists). `disableCrm`/`disableSales` helpers in `test-support/factories.ts`. Int tests: every write 403 `CRM_MODULE_DISABLED` while disabled, reads + data retained, re-enable restores the exact prior state; full deal flow with Sales disabled wins and creates no Sales document.
+- [x] E2E `apps/web/e2e/specs/crm-deal.e2e.ts`: disabled journeys run as real tests (list empty + API 403, pipeline + report empty, Arabic/RTL empty state); full journeys are `test.fixme` until CRM is entitled (same tripwire as `crm-lead.e2e.ts`). Support helpers added: `createOpportunity`, `listOpportunities`, `advanceOpportunity`, `winOpportunity`, `loseOpportunity`, `listSalesOrders`, `copyLocale`.
+- [x] Web report UI: `useOpportunityPipelineReportQuery` (+ invalidation on mutations), `pipeline-report.tsx` container + `pipeline-report-view.tsx` pure view, rendered above the board in `PipelineBoard`.
+- [x] Server SPEC.md updated (OPP-REPORT, report method, P4 acceptance). CHANGELOG entry added.
+- [x] Verification (local, 2026-11-30): contracts vitest 18/18; server unit opportunity specs 39/39; full server unit suite 1350 pass / 12 fail — the 12 are the pre-existing clean-dev failures (auth/otp crypto, geo routes, health), none in opportunity; server `tsc --noEmit` clean (after `pnpm install` fixed stale node_modules missing `fflate`); web typecheck clean; web opportunity vitest 47/47 (needs `VITE_API_URL` set locally — CI does not run web vitest). `test:int` + e2e NOT run locally (no Docker/Postgres in this VM) — CI is the verification path.
+- [ ] P5 next: DEAL-AC9 named audit test, win-concurrency test, permission-matrix/tenant-isolation/concurrency deal coverage, TEST-PLAN/PROGRESS evidence (issue #237 comments; docs live on unmerged PR #231).
+
+## Notes (P4)
+
+- The working tree at branch-cut time carried the lead-p3 branch's
+  uncommitted fixes (`resources.ts` duplicate lead import,
+  `routeTree.gen.ts` stale leads routes). They are NOT in this PR:
+  mid-session another agent checked the clone out to
+  `bot-005/crm-lead-p3` (115eb363, LP3 rebase) and those fixes landed
+  there. This branch was recovered with `git stash -u` → checkout
+  `bot-005/crm-deal-p4` → `git stash pop`; the only pop conflict was
+  `apps/web/e2e/support/api.ts` (lead-p3 had added lead/member
+  helpers to it that dev lacks). Resolved by keeping only
+  deal-scoped helpers in `api.ts` (`get`, `postNoBody`,
+  `createOrganization`, opportunity + sales-orders helpers) and
+  moving the lead/member arrange helpers into `crm-deal.e2e.ts` as
+  locals, with a comment to switch to the shared ones once PR #249
+  merges. `registerAccount` gained an optional `identifier` param
+  (the viewer test must register the invited identifier).
+- `pnpm lint` has no eslint config anywhere in the repo (pre-existing); CI does not run lint. Noted, not fixed here.
+- Turbo server typecheck with `NODE_OPTIONS=--max-old-space-size=1400` aborted (exit 134, OOM); plain `tsc --noEmit` with 3000MB passes.
+
+## CI fix (PR #326, head 190b64c3) — 2026-11-30
+
+- Tests workflow failed twice (PR-triggered run 46419911589 + dispatched
+  run 46419918402, same head): API integration tests + Web e2e tests
+  failed; Unit, Platform API integration, Typecheck & build, Deploy +
+  smoke all green. The log/artifact download needs a user approval that
+  timed out, so the cause was diagnosed from the code (see below); the
+  approval is still outstanding — the parent should surface it.
+- Causes (all in the new P4 tests, not production code):
+  1. Reporting from/to test queried May 2026 while the second win closed
+     "now" (Nov 30) — won:0, expected won:1. Fix: backdate the second win
+     into the period (2026-05-15) so the range selects exactly one win.
+  2. Disable/re-enable test created a lead AFTER `disableCrm` — lead
+     writes are module-gated too, so the arrange itself 403s. Fix: reuse
+     the existing deal's `leadId` for the rejected create.
+  3. E2E `getByText(empty.title)` (disabled list + Arabic) and
+     `getByText(report.noClosedDeals)` (pipeline) hit Playwright strict
+     mode: the DataTable renders the empty state twice (desktop + mobile)
+     and the report card renders noClosedDeals twice (win-rate + average
+     sections). Fix: `.first()`, matching the `crm-lead.e2e.ts` precedent.
+- Fix commit: `fix(crm): correct P4 int/e2e test arranges (DEAL-P4-01/02)`.
+
+- Rebase onto dev a6426323 (2026-11-30): lead #249/#251 merged; factories.ts
+  conflict resolved by adopting dev's `setModuleOverride` helpers
+  (`enableCrm`/`disableCrm`/`disableSales`); e2e `api.ts` conflict resolved
+  by keeping dev's lead helpers + the deal opportunity/sales helpers.
+  CI round 2 e2e failures (annotations): sidebar showed "Deals" while CRM
+  disabled — production fix is `requiresModuleEnabled: true` on the
+  opportunity sidebar entry (contracts registry); pipeline heading needs
+  `exact: true`. Spec switched to the shared lead e2e helpers (locals
+  deleted, #249 now merged).

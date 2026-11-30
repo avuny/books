@@ -5,19 +5,25 @@ import {
   eq,
   gte,
   ilike,
+  inArray,
   isNull,
+  lt,
   lte,
   sql,
   type SQL,
 } from "drizzle-orm"
 import {
   crmOpportunities,
+  organizationActivityLogs,
   type CrmOpportunity,
   type DB,
   type NewCrmOpportunity,
   type Tx,
 } from "@avuny/db"
+import { ActivityLogResource } from "@avuny/contracts"
 import {
+  OPPORTUNITY_AUDIT_EVENTS,
+  OPPORTUNITY_OPEN_STAGES,
   OPPORTUNITY_STAGES,
   type OpportunityStage,
 } from "@avuny/contracts/opportunity"
@@ -71,6 +77,44 @@ export type PipelineStageSummary = {
   count: number
   totals: PipelineStageTotal[]
 }
+
+/** Filters for the pipeline report (DEAL-P4-01, SPEC §10). */
+export type OpportunityReportFilters = {
+  /** Inclusive start of the closed-deal period (from `YYYY-MM-DD`). */
+  from?: Date
+  /** Exclusive end of the closed-deal period (day after `to`). */
+  toExclusive?: Date
+  /** Scope the whole report to one owner. */
+  ownerId?: string
+}
+
+export type OpportunityReportData = {
+  closed: {
+    won: number
+    lost: number
+    byOwner: { ownerId: string; won: number; lost: number }[]
+  }
+  averageDealSize: {
+    currencyCode: string
+    averageAmountMinor: string
+    count: number
+  }[]
+  /** Open deals with the moment they entered their current stage. */
+  openDeals: { createdAt: Date; stageEnteredAt: Date }[]
+}
+
+/**
+ * Audit actions that put a deal into a (new) stage. `updated` is excluded
+ * on purpose: an amount/title edit does not restart the stage clock.
+ * `deleted` is excluded: soft-deleted deals are not open.
+ */
+const STAGE_ENTRY_ACTIONS = [
+  OPPORTUNITY_AUDIT_EVENTS.CREATED,
+  OPPORTUNITY_AUDIT_EVENTS.ADVANCED,
+  OPPORTUNITY_AUDIT_EVENTS.WON,
+  OPPORTUNITY_AUDIT_EVENTS.LOST,
+  OPPORTUNITY_AUDIT_EVENTS.REOPENED,
+] as const
 
 // ── helpers ────────────────────────────────────────────────────────────────
 
@@ -284,6 +328,154 @@ export function createOpportunityRepository({ db }: { db: DB }) {
         )
 
       return { summaries: [...byStage.values()], items }
+    },
+
+    /**
+     * Pipeline report data (SPEC §10, DEAL-P4-01). Win rate and average
+     * deal size cover WON/LOST deals closed in the period (`won_at` for
+     * WON, `lost_at` for LOST); aging is a snapshot of open deals now.
+     * "Days in current stage" comes from the audit trail (DEAL-AC9): the
+     * latest stage-entry audit event for the deal, falling back to
+     * `created_at` when no audit row exists (e.g. a deal created before
+     * audit logging). Sums are grouped by currency, never mixed (DEAL-R3);
+     * the average is rounded to the nearest minor unit in SQL.
+     */
+    async report(
+      orgId: string,
+      filters: OpportunityReportFilters,
+      tx?: Tx
+    ): Promise<OpportunityReportData> {
+      const owner = filters.ownerId
+        ? eq(crmOpportunities.ownerId, filters.ownerId)
+        : undefined
+      // The close moment depends on the outcome: won_at for WON, lost_at
+      // for LOST.
+      const closeAt = sql<Date>`case when ${crmOpportunities.stage} = 'WON' then ${crmOpportunities.wonAt} else ${crmOpportunities.lostAt} end`
+      const inRange = and(
+        filters.from ? gte(closeAt, filters.from) : undefined,
+        filters.toExclusive ? lt(closeAt, filters.toExclusive) : undefined
+      )
+
+      const closedRows = await exec(tx)
+        .select({
+          stage: crmOpportunities.stage,
+          ownerId: crmOpportunities.ownerId,
+          count: sql<number>`count(*)::int`,
+        })
+        .from(crmOpportunities)
+        .where(
+          and(
+            alive(orgId),
+            inArray(crmOpportunities.stage, ["WON", "LOST"]),
+            inRange,
+            owner
+          )
+        )
+        .groupBy(crmOpportunities.stage, crmOpportunities.ownerId)
+
+      let won = 0
+      let lost = 0
+      const byOwnerMap = new Map<
+        string,
+        { ownerId: string; won: number; lost: number }
+      >()
+      for (const row of closedRows) {
+        const entry = byOwnerMap.get(row.ownerId) ?? {
+          ownerId: row.ownerId,
+          won: 0,
+          lost: 0,
+        }
+        if (row.stage === "WON") {
+          won += row.count
+          entry.won += row.count
+        } else {
+          lost += row.count
+          entry.lost += row.count
+        }
+        byOwnerMap.set(row.ownerId, entry)
+      }
+      const byOwner = [...byOwnerMap.values()].sort((a, b) =>
+        a.ownerId.localeCompare(b.ownerId)
+      )
+
+      const averageDealSize = await exec(tx)
+        .select({
+          currencyCode: crmOpportunities.currencyCode,
+          averageAmountMinor: sql<string>`round(avg(${crmOpportunities.amountMinor}))::text`,
+          count: sql<number>`count(*)::int`,
+        })
+        .from(crmOpportunities)
+        .where(
+          and(
+            alive(orgId),
+            eq(crmOpportunities.stage, "WON"),
+            filters.from
+              ? gte(crmOpportunities.wonAt, filters.from)
+              : undefined,
+            filters.toExclusive
+              ? lt(crmOpportunities.wonAt, filters.toExclusive)
+              : undefined,
+            owner
+          )
+        )
+        .groupBy(crmOpportunities.currencyCode)
+      averageDealSize.sort((a, b) =>
+        a.currencyCode.localeCompare(b.currencyCode)
+      )
+
+      const openRows = await exec(tx)
+        .select({
+          id: crmOpportunities.id,
+          createdAt: crmOpportunities.createdAt,
+        })
+        .from(crmOpportunities)
+        .where(
+          and(
+            alive(orgId),
+            inArray(crmOpportunities.stage, [...OPPORTUNITY_OPEN_STAGES]),
+            owner
+          )
+        )
+
+      // Latest stage-entry audit row per deal (newest first, so the first
+      // row seen per resource wins). Bounded by the org's opportunity
+      // transition events; the entity index covers the scan.
+      const stageEntries = await exec(tx)
+        .select({
+          resourceId: organizationActivityLogs.resourceId,
+          enteredAt: organizationActivityLogs.createdAt,
+        })
+        .from(organizationActivityLogs)
+        .where(
+          and(
+            eq(organizationActivityLogs.orgId, orgId),
+            eq(
+              organizationActivityLogs.resource,
+              ActivityLogResource.OPPORTUNITY
+            ),
+            inArray(organizationActivityLogs.action, [...STAGE_ENTRY_ACTIONS])
+          )
+        )
+        .orderBy(
+          asc(organizationActivityLogs.resourceId),
+          desc(organizationActivityLogs.createdAt),
+          desc(organizationActivityLogs.id)
+        )
+      const enteredAt = new Map<string, Date>()
+      for (const entry of stageEntries) {
+        if (!enteredAt.has(entry.resourceId)) {
+          enteredAt.set(entry.resourceId, entry.enteredAt)
+        }
+      }
+
+      return {
+        closed: { won, lost, byOwner },
+        averageDealSize,
+        openDeals: openRows.map((row) => ({
+          createdAt: row.createdAt,
+          stageEnteredAt: enteredAt.get(row.id) ?? row.createdAt,
+        })),
+      }
     },
 
     /**

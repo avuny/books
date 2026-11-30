@@ -5,10 +5,13 @@ import {
   canLose,
   canReopen,
   canWin,
+  agingBucket,
+  daysBetween,
   hasLostReason,
   mapPartyNotActiveReason,
   parseAmountMinor,
   patchHasForbiddenField,
+  winRateValue,
 } from "../opportunity.rules.js"
 
 describe("opportunity rules", () => {
@@ -76,5 +79,32 @@ describe("opportunity rules", () => {
     expect(mapPartyNotActiveReason("party_inactive")).toBe(
       OpportunityErrorCode.CRM_PARTY_ROLE_NOT_ACTIVE
     )
+  })
+
+  it("win rate is won over closed, null with no closed deals (DEAL-P4-01)", () => {
+    expect(winRateValue(0, 0)).toBeNull()
+    expect(winRateValue(1, 0)).toBe(1)
+    expect(winRateValue(0, 3)).toBe(0)
+    expect(winRateValue(2, 1)).toBe(0.6667)
+    expect(winRateValue(1, 3)).toBe(0.25)
+  })
+
+  it("aging buckets split at 7, 30 and 90 days (DEAL-P4-01)", () => {
+    expect(agingBucket(0)).toBe("0-7")
+    expect(agingBucket(7)).toBe("0-7")
+    expect(agingBucket(8)).toBe("8-30")
+    expect(agingBucket(30)).toBe("8-30")
+    expect(agingBucket(31)).toBe("31-90")
+    expect(agingBucket(90)).toBe("31-90")
+    expect(agingBucket(91)).toBe("90+")
+    expect(agingBucket(400)).toBe("90+")
+  })
+
+  it("daysBetween counts whole days and never goes negative (DEAL-P4-01)", () => {
+    const now = new Date("2026-06-01T12:00:00Z")
+    expect(daysBetween(new Date("2026-06-01T12:00:00Z"), now)).toBe(0)
+    expect(daysBetween(new Date("2026-05-31T13:00:00Z"), now)).toBe(0)
+    expect(daysBetween(new Date("2026-05-31T11:00:00Z"), now)).toBe(1)
+    expect(daysBetween(new Date("2026-06-02T12:00:00Z"), now)).toBe(0)
   })
 })

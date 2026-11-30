@@ -296,3 +296,116 @@ export async function acceptInvitation(
     account.accessToken
   )
 }
+
+export interface OpportunityListItem {
+  id: string
+  orgId: string
+  leadId: string
+  partyId: string | null
+  ownerId: string
+  title: string
+  amountMinor: string
+  currencyCode: string
+  stage: string
+  expectedCloseDate: string | null
+  createdAt: string
+  updatedAt: string
+  deletedAt: string | null
+}
+
+export async function listOpportunities(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string
+): Promise<{ items: OpportunityListItem[]; total: number }> {
+  return get<{ items: OpportunityListItem[]; total: number }>(
+    request,
+    `/opportunity/organizations/${orgId}/crm/opportunities`,
+    account.accessToken
+  )
+}
+
+/** Arrange helper: creates a deal through the real API (needs CRM entitled). */
+export async function createOpportunity(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string,
+  data: {
+    leadId: string
+    ownerId: string
+    title: string
+    amountMinor?: string
+    currencyCode?: string
+    expectedCloseDate?: string | null
+  }
+): Promise<OpportunityListItem> {
+  return post<OpportunityListItem>(
+    request,
+    `/opportunity/organizations/${orgId}/crm/opportunities`,
+    data,
+    account.accessToken
+  )
+}
+
+/** Arrange helper: advances a deal through the real API. */
+export async function advanceOpportunity(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string,
+  opportunityId: string,
+  stage: string
+): Promise<OpportunityListItem> {
+  return post<OpportunityListItem>(
+    request,
+    `/opportunity/organizations/${orgId}/crm/opportunities/${opportunityId}/advance`,
+    { stage },
+    account.accessToken
+  )
+}
+
+/** Arrange helper: wins a deal through the real API. */
+export async function winOpportunity(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string,
+  opportunityId: string
+): Promise<OpportunityListItem> {
+  return postNoBody<OpportunityListItem>(
+    request,
+    `/opportunity/organizations/${orgId}/crm/opportunities/${opportunityId}/win`,
+    account.accessToken
+  )
+}
+
+/** Arrange helper: loses a deal through the real API. */
+export async function loseOpportunity(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string,
+  opportunityId: string,
+  reason: string
+): Promise<OpportunityListItem> {
+  return post<OpportunityListItem>(
+    request,
+    `/opportunity/organizations/${orgId}/crm/opportunities/${opportunityId}/lose`,
+    { reason },
+    account.accessToken
+  )
+}
+
+export interface SalesOrderListItem {
+  id: string
+  total: number
+}
+
+export async function listSalesOrders(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string
+): Promise<{ items: SalesOrderListItem[]; total: number }> {
+  return get<{ items: SalesOrderListItem[]; total: number }>(
+    request,
+    `/salesOrder/organizations/${orgId}/sales-orders`,
+    account.accessToken
+  )
+}

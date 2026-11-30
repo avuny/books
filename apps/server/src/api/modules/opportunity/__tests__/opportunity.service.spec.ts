@@ -37,7 +37,15 @@ function setup(
     leads: leadsPort,
     party,
   })
-  return { service, repository, permissions, activityLog, modules, leadsPort, party }
+  return {
+    service,
+    repository,
+    permissions,
+    activityLog,
+    modules,
+    leadsPort,
+    party,
+  }
 }
 
 const createInput = {
@@ -55,7 +63,8 @@ describe("opportunity service", () => {
   const requiredCalls = [
     [
       "create",
-      (t: ReturnType<typeof setup>) => t.service.create(ACTOR, ORG, createInput),
+      (t: ReturnType<typeof setup>) =>
+        t.service.create(ACTOR, ORG, createInput),
     ],
     [
       "get",
@@ -101,7 +110,8 @@ describe("opportunity service", () => {
     ],
     [
       "win",
-      (t: ReturnType<typeof setup>) => t.service.win(ACTOR, ORG, "opportunity-1"),
+      (t: ReturnType<typeof setup>) =>
+        t.service.win(ACTOR, ORG, "opportunity-1"),
     ],
     [
       "lose",
@@ -116,6 +126,10 @@ describe("opportunity service", () => {
     [
       "pipeline",
       (t: ReturnType<typeof setup>) => t.service.pipeline(ACTOR, ORG),
+    ],
+    [
+      "report",
+      (t: ReturnType<typeof setup>) => t.service.report(ACTOR, ORG, {}),
     ],
   ] as const
 
@@ -135,9 +149,19 @@ describe("opportunity service", () => {
     const t = setup()
     await t.service.create(ACTOR, ORG, createInput)
     await t.service.get(ACTOR, ORG, "opportunity-1")
-    await t.service.list(ACTOR, ORG, { page: 1, pageSize: 20, search: undefined })
+    await t.service.list(ACTOR, ORG, {
+      page: 1,
+      pageSize: 20,
+      search: undefined,
+    })
     await t.service.listOptions(ACTOR, ORG, { limit: 20 })
-    await t.service.update(ACTOR, ORG, "opportunity-1", { title: "x" }, { title: "x" })
+    await t.service.update(
+      ACTOR,
+      ORG,
+      "opportunity-1",
+      { title: "x" },
+      { title: "x" }
+    )
     await t.service.delete(ACTOR, ORG, "opportunity-1")
     await t.service.win(ACTOR, ORG, "opportunity-1")
     await t.service.lose(ACTOR, ORG, "opportunity-1", { reason: "x" })
@@ -161,13 +185,29 @@ describe("opportunity service", () => {
     if (!created.success) {
       expect(created.error).toBe(OpportunityErrorCode.CRM_MODULE_DISABLED)
     }
-    const updated = await t.service.update(ACTOR, ORG, "opportunity-1", { title: "x" }, { title: "x" })
+    const updated = await t.service.update(
+      ACTOR,
+      ORG,
+      "opportunity-1",
+      { title: "x" },
+      { title: "x" }
+    )
     expect(updated.success).toBe(false)
     const won = await t.service.win(ACTOR, ORG, "opportunity-1")
     expect(won.success).toBe(false)
     // Reads are NOT gated.
-    expect((await t.service.get(ACTOR, ORG, "opportunity-1")).success).toBe(true)
-    expect((await t.service.list(ACTOR, ORG, { page: 1, pageSize: 20, search: undefined })).success).toBe(true)
+    expect((await t.service.get(ACTOR, ORG, "opportunity-1")).success).toBe(
+      true
+    )
+    expect(
+      (
+        await t.service.list(ACTOR, ORG, {
+          page: 1,
+          pageSize: 20,
+          search: undefined,
+        })
+      ).success
+    ).toBe(true)
   })
 
   /* ---------------------------------------------------------- create */
@@ -219,9 +259,7 @@ describe("opportunity service", () => {
     const missing = await t.service.get(ACTOR, ORG, "nope")
     expect(missing.success).toBe(false)
     if (!missing.success) {
-      expect(missing.error).toBe(
-        OpportunityErrorCode.CRM_OPPORTUNITY_NOT_FOUND
-      )
+      expect(missing.error).toBe(OpportunityErrorCode.CRM_OPPORTUNITY_NOT_FOUND)
     }
     const otherOrg = await t.service.get(ACTOR, "org-2", "opportunity-1")
     expect(otherOrg.success).toBe(false)
@@ -265,9 +303,7 @@ describe("opportunity service", () => {
       search: undefined,
       leadId: "lead-2",
     })
-    expect(byLead.success && byLead.data.items.map((i) => i.id)).toEqual([
-      "o2",
-    ])
+    expect(byLead.success && byLead.data.items.map((i) => i.id)).toEqual(["o2"])
     const byClose = await t.service.list(ACTOR, ORG, {
       page: 1,
       pageSize: 20,
@@ -335,7 +371,12 @@ describe("opportunity service", () => {
       expect(result.data.expectedCloseDate).toBeNull()
     }
     expect(t.activityLog.entries[0]?.metadata).toEqual({
-      changedFields: ["title", "amountMinor", "currencyCode", "expectedCloseDate"],
+      changedFields: [
+        "title",
+        "amountMinor",
+        "currencyCode",
+        "expectedCloseDate",
+      ],
     })
   })
 
@@ -403,9 +444,7 @@ describe("opportunity service", () => {
       stage: "PROSPECTING",
     })
     expect(back.success && back.data.stage).toBe("PROSPECTING")
-    expect(
-      t.activityLog.entries.map((e) => [e.action, e.metadata])
-    ).toEqual([
+    expect(t.activityLog.entries.map((e) => [e.action, e.metadata])).toEqual([
       ["opportunity.advanced", { from: "PROSPECTING", to: "QUALIFICATION" }],
       ["opportunity.advanced", { from: "QUALIFICATION", to: "PROSPECTING" }],
     ])
@@ -466,9 +505,7 @@ describe("opportunity service", () => {
       action: "opportunity.won",
       metadata: { from: "NEGOTIATION", to: "WON" },
     })
-    expect(t.party.assertCalls).toEqual([
-      { orgId: ORG, partyId: "party-1" },
-    ])
+    expect(t.party.assertCalls).toEqual([{ orgId: ORG, partyId: "party-1" }])
   })
 
   it("refuses to win without a converted party (DEAL-AC2, DEAL-R5)", async () => {
@@ -484,7 +521,9 @@ describe("opportunity service", () => {
   })
 
   it("refuses to win from any stage but NEGOTIATION, and refuses a second win", async () => {
-    const t = setup([makeOpportunityRow({ stage: "PROPOSAL", partyId: "party-1" })])
+    const t = setup([
+      makeOpportunityRow({ stage: "PROPOSAL", partyId: "party-1" }),
+    ])
     const early = await t.service.win(ACTOR, ORG, "opportunity-1")
     expect(early.success).toBe(false)
     const won = await negotiableSetup("party-1")
@@ -525,9 +564,7 @@ describe("opportunity service", () => {
     })
     expect(noReason.success).toBe(false)
     if (!noReason.success) {
-      expect(noReason.error).toBe(
-        OpportunityErrorCode.CRM_LOST_REASON_REQUIRED
-      )
+      expect(noReason.error).toBe(OpportunityErrorCode.CRM_LOST_REASON_REQUIRED)
     }
     const lost = await t.service.lose(ACTOR, ORG, "opportunity-1", {
       reason: "No budget",
@@ -568,10 +605,30 @@ describe("opportunity service", () => {
 
   it("groups pipeline sums by stage and currency, never mixed (DEAL-AC5, DEAL-R3)", async () => {
     const t = setup([
-      makeOpportunityRow({ id: "o1", stage: "PROSPECTING", amountMinor: 100, currencyCode: "EGP" }),
-      makeOpportunityRow({ id: "o2", stage: "PROSPECTING", amountMinor: 50, currencyCode: "USD" }),
-      makeOpportunityRow({ id: "o3", stage: "PROSPECTING", amountMinor: 25, currencyCode: "EGP" }),
-      makeOpportunityRow({ id: "o4", stage: "WON", amountMinor: 1000, currencyCode: "EGP" }),
+      makeOpportunityRow({
+        id: "o1",
+        stage: "PROSPECTING",
+        amountMinor: 100,
+        currencyCode: "EGP",
+      }),
+      makeOpportunityRow({
+        id: "o2",
+        stage: "PROSPECTING",
+        amountMinor: 50,
+        currencyCode: "USD",
+      }),
+      makeOpportunityRow({
+        id: "o3",
+        stage: "PROSPECTING",
+        amountMinor: 25,
+        currencyCode: "EGP",
+      }),
+      makeOpportunityRow({
+        id: "o4",
+        stage: "WON",
+        amountMinor: 1000,
+        currencyCode: "EGP",
+      }),
     ])
     const result = await t.service.pipeline(ACTOR, ORG)
     expect(result.success).toBe(true)
@@ -624,5 +681,186 @@ describe("opportunity service", () => {
     const serialized = JSON.stringify(t.activityLog.entries)
     expect(serialized).not.toContain("Acme")
     expect(serialized).not.toContain("Ada")
+  })
+
+  /* ---------------------------------------------------------- report (DEAL-P4-01) */
+
+  const REPORT_NOW = new Date("2026-06-01T12:00:00Z")
+
+  it("returns zeros and a null rate with no deals (DEAL-P4-01)", async () => {
+    const t = setup([])
+    const result = await t.service.report(ACTOR, ORG, {}, REPORT_NOW)
+    expect(result.success).toBe(true)
+    if (!result.success) return
+    expect(result.data.winRate).toEqual({
+      won: 0,
+      lost: 0,
+      rate: null,
+      byOwner: [],
+    })
+    expect(result.data.averageDealSize).toEqual([])
+    expect(result.data.aging.byAge).toEqual([
+      { bucket: "0-7", count: 0 },
+      { bucket: "8-30", count: 0 },
+      { bucket: "31-90", count: 0 },
+      { bucket: "90+", count: 0 },
+    ])
+    expect(result.data.aging.byStageAge).toEqual(result.data.aging.byAge)
+  })
+
+  it("computes win rate overall and by owner, and average size per currency (DEAL-P4-01)", async () => {
+    const t = setup([
+      makeOpportunityRow({
+        id: "o1",
+        ownerId: "owner-1",
+        stage: "WON",
+        amountMinor: 1000,
+        currencyCode: "USD",
+        wonAt: new Date("2026-05-10T10:00:00Z"),
+      }),
+      makeOpportunityRow({
+        id: "o2",
+        ownerId: "owner-1",
+        stage: "WON",
+        amountMinor: 3000,
+        currencyCode: "USD",
+        wonAt: new Date("2026-05-12T10:00:00Z"),
+      }),
+      makeOpportunityRow({
+        id: "o3",
+        ownerId: "owner-1",
+        stage: "LOST",
+        amountMinor: 700,
+        currencyCode: "USD",
+        lostAt: new Date("2026-05-11T10:00:00Z"),
+      }),
+      makeOpportunityRow({
+        id: "o4",
+        ownerId: "owner-2",
+        stage: "WON",
+        amountMinor: 500,
+        currencyCode: "EUR",
+        wonAt: new Date("2026-05-09T10:00:00Z"),
+      }),
+    ])
+    const result = await t.service.report(ACTOR, ORG, {}, REPORT_NOW)
+    expect(result.success).toBe(true)
+    if (!result.success) return
+    expect(result.data.winRate).toEqual({
+      won: 3,
+      lost: 1,
+      rate: 0.75,
+      byOwner: [
+        { ownerId: "owner-1", won: 2, lost: 1, rate: 0.6667 },
+        { ownerId: "owner-2", won: 1, lost: 0, rate: 1 },
+      ],
+    })
+    expect(result.data.averageDealSize).toEqual([
+      { currencyCode: "EUR", averageAmountMinor: "500", count: 1 },
+      { currencyCode: "USD", averageAmountMinor: "2000", count: 2 },
+    ])
+  })
+
+  it("restricts win rate and average size to the from/to period (DEAL-P4-01)", async () => {
+    const t = setup([
+      makeOpportunityRow({
+        id: "o1",
+        stage: "WON",
+        amountMinor: 1000,
+        currencyCode: "USD",
+        wonAt: new Date("2026-01-05T10:00:00Z"),
+      }),
+      makeOpportunityRow({
+        id: "o2",
+        stage: "WON",
+        amountMinor: 4000,
+        currencyCode: "USD",
+        wonAt: new Date("2026-05-20T10:00:00Z"),
+      }),
+      makeOpportunityRow({
+        id: "o3",
+        stage: "LOST",
+        amountMinor: 100,
+        currencyCode: "USD",
+        lostAt: new Date("2026-05-21T10:00:00Z"),
+      }),
+    ])
+    const result = await t.service.report(
+      ACTOR,
+      ORG,
+      { from: "2026-05-01", to: "2026-05-31" },
+      REPORT_NOW
+    )
+    expect(result.success).toBe(true)
+    if (!result.success) return
+    expect(result.data.winRate.won).toBe(1)
+    expect(result.data.winRate.lost).toBe(1)
+    expect(result.data.winRate.rate).toBe(0.5)
+    expect(result.data.averageDealSize).toEqual([
+      { currencyCode: "USD", averageAmountMinor: "4000", count: 1 },
+    ])
+  })
+
+  it("buckets open deals by age (DEAL-P4-01)", async () => {
+    const daysAgo = (days: number) =>
+      new Date(REPORT_NOW.getTime() - days * 86_400_000)
+    const t = setup([
+      makeOpportunityRow({ id: "o1", createdAt: daysAgo(2) }),
+      makeOpportunityRow({ id: "o2", createdAt: daysAgo(10) }),
+      makeOpportunityRow({ id: "o3", createdAt: daysAgo(40) }),
+      makeOpportunityRow({ id: "o4", createdAt: daysAgo(100) }),
+      makeOpportunityRow({
+        id: "o5",
+        stage: "WON",
+        createdAt: daysAgo(200),
+        wonAt: daysAgo(5),
+      }),
+    ])
+    const result = await t.service.report(ACTOR, ORG, {}, REPORT_NOW)
+    expect(result.success).toBe(true)
+    if (!result.success) return
+    // Closed deals are not aged; the fake repo derives stage entry from
+    // creation, so both series agree here (the audit-derived stage clock
+    // is covered by the integration test).
+    expect(result.data.aging.byAge).toEqual([
+      { bucket: "0-7", count: 1 },
+      { bucket: "8-30", count: 1 },
+      { bucket: "31-90", count: 1 },
+      { bucket: "90+", count: 1 },
+    ])
+    expect(result.data.aging.byStageAge).toEqual(result.data.aging.byAge)
+  })
+
+  it("scopes the report to one owner when ownerId is given (DEAL-P4-01)", async () => {
+    const t = setup([
+      makeOpportunityRow({
+        id: "o1",
+        ownerId: "owner-1",
+        stage: "WON",
+        amountMinor: 1000,
+        currencyCode: "USD",
+        wonAt: new Date("2026-05-10T10:00:00Z"),
+      }),
+      makeOpportunityRow({
+        id: "o2",
+        ownerId: "owner-2",
+        stage: "WON",
+        amountMinor: 9000,
+        currencyCode: "USD",
+        wonAt: new Date("2026-05-10T10:00:00Z"),
+      }),
+    ])
+    const result = await t.service.report(
+      ACTOR,
+      ORG,
+      { ownerId: "owner-1" },
+      REPORT_NOW
+    )
+    expect(result.success).toBe(true)
+    if (!result.success) return
+    expect(result.data.winRate.won).toBe(1)
+    expect(result.data.averageDealSize).toEqual([
+      { currencyCode: "USD", averageAmountMinor: "1000", count: 1 },
+    ])
   })
 })

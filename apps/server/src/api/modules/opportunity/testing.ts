@@ -4,6 +4,8 @@ import type {
   OpportunityOptionRow,
   OpportunityOptionsFilters,
   OpportunityPatch,
+  OpportunityReportData,
+  OpportunityReportFilters,
   OpportunityRepository,
   PipelineStageSummary,
 } from "./opportunity.repository.js"
@@ -136,9 +138,7 @@ export function createFakeOpportunityRepository(
             (r.expectedCloseDate !== null &&
               r.expectedCloseDate <= filters.closeTo)
         )
-        .filter(
-          (r) => !q || r.title.toLowerCase().includes(q)
-        )
+        .filter((r) => !q || r.title.toLowerCase().includes(q))
         .sort(
           (a, b) =>
             b.createdAt.getTime() - a.createdAt.getTime() ||
@@ -248,6 +248,85 @@ export function createFakeOpportunityRepository(
           b.id.localeCompare(a.id)
       )
       return { summaries, items: items.map((r) => ({ ...r })) }
+    },
+
+    /**
+     * In-memory mirror of the real `report()`: closed counts + by-owner,
+     * average WON size per currency, open deals. The fake has no audit
+     * log, so `stageEnteredAt` is `createdAt` here; the audit-derived
+     * stage clock is covered by the route integration test instead.
+     */
+    async report(
+      orgId: string,
+      filters: OpportunityReportFilters,
+      _tx?: Tx
+    ): Promise<OpportunityReportData> {
+      const live = alive(orgId).filter(
+        (r) => !filters.ownerId || r.ownerId === filters.ownerId
+      )
+      const closeAt = (r: CrmOpportunity): Date | null =>
+        r.stage === "WON" ? r.wonAt : r.stage === "LOST" ? r.lostAt : null
+      const inRange = (d: Date | null): boolean =>
+        d !== null &&
+        (!filters.from || d >= filters.from) &&
+        (!filters.toExclusive || d < filters.toExclusive)
+      const closed = live.filter(
+        (r) => (r.stage === "WON" || r.stage === "LOST") && inRange(closeAt(r))
+      )
+      const won = closed.filter((r) => r.stage === "WON")
+      const lost = closed.filter((r) => r.stage === "LOST")
+      const byOwnerMap = new Map<
+        string,
+        { ownerId: string; won: number; lost: number }
+      >()
+      for (const row of closed) {
+        const entry = byOwnerMap.get(row.ownerId) ?? {
+          ownerId: row.ownerId,
+          won: 0,
+          lost: 0,
+        }
+        if (row.stage === "WON") entry.won += 1
+        else entry.lost += 1
+        byOwnerMap.set(row.ownerId, entry)
+      }
+
+      const sums = new Map<string, { total: bigint; count: number }>()
+      for (const row of won) {
+        const entry = sums.get(row.currencyCode) ?? { total: 0n, count: 0 }
+        entry.total += BigInt(row.amountMinor)
+        entry.count += 1
+        sums.set(row.currencyCode, entry)
+      }
+      // Round-half-up on the exact BigInt quotient (the real repo rounds
+      // in SQL; both round to the nearest minor unit).
+      const averageDealSize = [...sums.entries()]
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([currencyCode, { total, count }]) => {
+          const divisor = BigInt(count)
+          const rounded = (total * 2n + divisor) / (divisor * 2n)
+          return {
+            currencyCode,
+            averageAmountMinor: rounded.toString(),
+            count,
+          }
+        })
+
+      return {
+        closed: {
+          won: won.length,
+          lost: lost.length,
+          byOwner: [...byOwnerMap.values()].sort((a, b) =>
+            a.ownerId.localeCompare(b.ownerId)
+          ),
+        },
+        averageDealSize,
+        openDeals: live
+          .filter((r) => r.stage !== "WON" && r.stage !== "LOST")
+          .map((r) => ({
+            createdAt: r.createdAt,
+            stageEnteredAt: r.createdAt,
+          })),
+      }
     },
 
     async setPartyForLeadDeals(
