@@ -53,6 +53,15 @@ export interface SidebarSpec {
   icon: string
   /** Org-relative path; the web app prefixes it with the active organization. */
   path: string
+  /**
+   * Hide this option when its product module is not "enabled" for the
+   * organization (lead SPEC §B: "Lead entries MUST NOT render when the
+   * module is disabled"). Default (absent): the option shows on permission
+   * alone, like every other module — the sales/purchasing/inventory routes
+   * do not enforce the module gate, so their entries must stay visible
+   * even when their product is not entitled.
+   */
+  requiresModuleEnabled?: boolean
 }
 
 export interface ModuleSpec {
@@ -190,6 +199,7 @@ export const MODULES = {
       icon: "user-plus",
       path: "/crm/leads",
       label: { en: "Leads", ar: "العملاء المحتملون" },
+      requiresModuleEnabled: true,
     },
     actions: {
       list: { permission: true },

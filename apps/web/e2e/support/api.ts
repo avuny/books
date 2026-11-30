@@ -46,17 +46,19 @@ async function post<T>(
  * The UI sign-up flow itself is covered by specs/auth.e2e.ts; everything else starts from here.
  */
 export async function registerAccount(
-  request: APIRequestContext
+  request: APIRequestContext,
+  /** When given, registers exactly this identifier (used for an invitee). */
+  identifier?: string
 ): Promise<Account> {
   const id = uniqueId()
-  const identifier = `e2e-${id}@example.com`
+  const identifierValue = identifier ?? `e2e-${id}@example.com`
   const name = `E2E User ${id}`
 
   const challenge = await post<{ challengeId: string }>(
     request,
     "/auth/sign-up/send-otp",
     {
-      identifier,
+      identifier: identifierValue,
     }
   )
   const verified = await post<{ verificationToken: string }>(
@@ -64,14 +66,14 @@ export async function registerAccount(
     "/otp/verify",
     {
       challengeId: challenge.challengeId,
-      code: await waitForOtp(identifier),
+      code: await waitForOtp(identifierValue),
     }
   )
   const auth = await post<{
     user: { id: string }
     tokens: { accessToken: string }
   }>(request, "/auth/sign-up", {
-    identifier,
+    identifier: identifierValue,
     name,
     password: TEST_PASSWORD,
     verificationToken: verified.verificationToken,
@@ -79,7 +81,7 @@ export async function registerAccount(
   return {
     id: auth.user.id,
     name,
-    identifier,
+    identifier: identifierValue,
     password: TEST_PASSWORD,
     accessToken: auth.tokens.accessToken,
   }
@@ -96,4 +98,201 @@ export async function listOrganizations(
     items: { id: string; code: string; name: string }[]
   }>
   return body.data.items
+}
+
+async function get<T>(
+  request: APIRequestContext,
+  path: string,
+  token: string
+): Promise<T> {
+  const res = await request.get(`${API_URL}/api${path}`, {
+    headers: { authorization: `Bearer ${token}` },
+  })
+  const body = (await res.json()) as Envelope<T>
+  if (!res.ok() || !body.success) {
+    throw new Error(
+      `GET ${path} failed: ${res.status()} ${JSON.stringify(body)}`
+    )
+  }
+  return body.data
+}
+
+export interface Organization {
+  id: string
+  code: string
+  name: string
+}
+
+/** Arrange helper: creates an organization through the real API. */
+export async function createOrganization(
+  request: APIRequestContext,
+  account: Account
+): Promise<Organization> {
+  const id = uniqueId()
+  return post<Organization>(
+    request,
+    "/organizations",
+    {
+      code: `e2e-${id}`,
+      name: `E2E Org ${id}`,
+      defaultCurrency: "USD",
+      timezone: "UTC",
+      ownerUsername: `owner-${id}`,
+    },
+    account.accessToken
+  )
+}
+
+export interface LeadListItem {
+  id: string
+  orgId: string
+  ownerId: string
+  companyName: string | null
+  contactName: string
+  email: string | null
+  phone: string | null
+  source: string | null
+  status: string
+  convertedPartyId: string | null
+  createdAt: string
+  updatedAt: string
+  deletedAt: string | null
+}
+
+export async function listLeads(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string
+): Promise<{ items: LeadListItem[]; total: number }> {
+  return get<{ items: LeadListItem[]; total: number }>(
+    request,
+    `/lead/organizations/${orgId}/crm/leads`,
+    account.accessToken
+  )
+}
+
+/** Arrange helper: creates a lead through the real API (needs CRM entitled). */
+export async function createLead(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string,
+  data: {
+    ownerId: string
+    contactName: string
+    companyName?: string | null
+    email?: string | null
+    phone?: string | null
+    source?: string | null
+  }
+): Promise<LeadListItem> {
+  return post<LeadListItem>(
+    request,
+    `/lead/organizations/${orgId}/crm/leads`,
+    data,
+    account.accessToken
+  )
+}
+
+async function postNoBody<T>(
+  request: APIRequestContext,
+  path: string,
+  token: string
+): Promise<T> {
+  const res = await request.post(`${API_URL}/api${path}`, {
+    headers: { authorization: `Bearer ${token}` },
+  })
+  const body = (await res.json()) as Envelope<T>
+  if (!res.ok() || !body.success) {
+    throw new Error(
+      `POST ${path} failed: ${res.status()} ${JSON.stringify(body)}`
+    )
+  }
+  return body.data
+}
+
+/** Arrange helper: qualifies a lead through the real API. */
+export async function qualifyLead(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string,
+  leadId: string
+): Promise<LeadListItem> {
+  return postNoBody<LeadListItem>(
+    request,
+    `/lead/organizations/${orgId}/crm/leads/${leadId}/qualify`,
+    account.accessToken
+  )
+}
+
+/** Arrange helper: converts a lead through the real API. */
+export async function convertLead(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string,
+  leadId: string
+): Promise<LeadListItem> {
+  return postNoBody<LeadListItem>(
+    request,
+    `/lead/organizations/${orgId}/crm/leads/${leadId}/convert`,
+    account.accessToken
+  )
+}
+
+export interface Role {
+  id: string
+  name: string
+  isSystem: boolean
+}
+
+/** Returns the id of the system Viewer role in this organization. */
+export async function getViewerRoleId(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string
+): Promise<string> {
+  const data = await get<{ items: Role[] }>(
+    request,
+    `/roles/organizations/${orgId}/roles`,
+    account.accessToken
+  )
+  const viewer = data.items.find((role) => role.name === "Viewer")
+  if (!viewer) throw new Error(`No Viewer role in organization ${orgId}`)
+  return viewer.id
+}
+
+export interface Invitation {
+  id: string
+  orgId: string
+  identifier: string
+  roleId: string
+  status: string
+}
+
+/** Arrange helper: invites a user to the organization through the real API. */
+export async function inviteMember(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string,
+  identifier: string,
+  roleId: string
+): Promise<Invitation> {
+  return post<Invitation>(
+    request,
+    `/organization-invitations/organizations/${orgId}/invitations`,
+    { identifier, roleId },
+    account.accessToken
+  )
+}
+
+/** Arrange helper: the invitee accepts their invitation through the real API. */
+export async function acceptInvitation(
+  request: APIRequestContext,
+  account: Account,
+  invitationId: string
+): Promise<{ orgId: string }> {
+  return postNoBody<{ orgId: string }>(
+    request,
+    `/organization-invitations/me/invitations/${invitationId}/accept`,
+    account.accessToken
+  )
 }
