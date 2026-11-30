@@ -15,6 +15,7 @@ import {
   inventoryAdjustmentTranslationsEn,
   RoleErrorCode,
 } from "@avuny/contracts"
+import type { Tx } from "@avuny/db"
 import { fail, ok, toCursorPage, type Result } from "@avuny/utils"
 import {
   toInventoryAdjustmentDto,
@@ -118,6 +119,37 @@ export function createInventoryAdjustmentService(deps: InventoryAdjustmentServic
 
   const makeSnapshotToken = (systemQuantityBase: string) =>
     `${systemQuantityBase}:${Date.now()}`
+
+  /**
+   * Cost columns of one line. The line is a CONFIRMED_PROPOSAL only when the user kept the proposal
+   * the server would give right now; any other typed cost is USER (SPEC R4, R5). Never a silent fill.
+   */
+  const costFields = async (
+    orgId: string,
+    line: {
+      itemId: string
+      locationId: string
+      unitCost?: string | null
+      zeroCostReason?: string | null
+      proposedUnitCost?: string | null
+    },
+    tx: Tx
+  ) => {
+    const unitCost = line.unitCost ?? null
+    const isZero = unitCost !== null && Number(unitCost) === 0
+    let proposed: string | null = null
+    if (unitCost !== null && !isZero && line.proposedUnitCost) {
+      const current = await deps.inventoryCosting.proposeUnitCost(orgId, line.itemId, line.locationId, tx)
+      if (current !== null && current === line.proposedUnitCost && current === unitCost) proposed = current
+    }
+    return {
+      unitCost,
+      costSource: unitCost === null ? null : proposed ? ("CONFIRMED_PROPOSAL" as const) : ("USER" as const),
+      isZeroCost: isZero,
+      zeroCostReason: isZero ? (line.zeroCostReason ?? null) : null,
+      proposedUnitCost: proposed,
+    }
+  }
 
   return {
     async create(
@@ -230,6 +262,7 @@ export function createInventoryAdjustmentService(deps: InventoryAdjustmentServic
             quantityDeltaBase,
             snapshotToken: line.snapshotToken || makeSnapshotToken(systemQuantityBase),
             notes: line.notes ?? null,
+            ...(await costFields(orgId, line, tx)),
           })
         }
 
@@ -377,6 +410,7 @@ export function createInventoryAdjustmentService(deps: InventoryAdjustmentServic
               quantityDeltaBase,
               snapshotToken: line.snapshotToken || makeSnapshotToken(systemQuantityBase),
               notes: line.notes ?? null,
+              ...(await costFields(orgId, line, tx)),
             })
           }
 
@@ -499,7 +533,14 @@ export function createInventoryAdjustmentService(deps: InventoryAdjustmentServic
     async confirm(actorId: string, orgId: string, id: string): Promise<Result<InventoryAdjustmentDto, Code>> {
       if (!(await can(actorId, P.CONFIRM, orgId, id))) return forbidden()
 
-      const outcome = await repo.transaction(async (tx) => {
+      // Anything that fails after the stock movement is written throws, so the whole confirm rolls back
+      // (a returned failure value would commit the movement without its journal).
+      class AbortConfirm extends Error {
+        constructor(readonly code: Err, readonly msg?: string) {
+          super(String(code))
+        }
+      }
+      const run = () => repo.transaction(async (tx) => {
         const current = await repo.findAggregate(orgId, id, tx, { forUpdate: true })
         if (!current) return { ok: false as const, error: Err.INVENTORY_ADJUSTMENT_NOT_FOUND }
         if (current.row.status === "CONFIRMED") {
@@ -552,11 +593,27 @@ export function createInventoryAdjustmentService(deps: InventoryAdjustmentServic
 
             if (comp > 0) {
               // Gain: toLocation is the warehouse location, from is null (resolved to adjustment system location)
+              // A gain needs a cost (SPEC R9). Zero needs a reason (R3). The engine decides the value.
+              if (!line.unitCost || (Number(line.unitCost) === 0 && !line.zeroCostReason)) {
+                return { ok: false as const, error: Err.INVENTORY_ADJUSTMENT_COST_REQUIRED }
+              }
               movementLines.push({
                 itemId: line.itemId,
                 batchId: line.batchId,
                 toLocationId: line.locationId,
                 quantity,
+                cost:
+                  line.costSource === "CONFIRMED_PROPOSAL" && line.proposedUnitCost
+                    ? {
+                        source: "CONFIRMED_PROPOSAL" as const,
+                        unitCost: line.unitCost,
+                        proposedUnitCost: line.proposedUnitCost,
+                      }
+                    : {
+                        source: "USER" as const,
+                        unitCost: line.unitCost,
+                        ...(Number(line.unitCost) === 0 ? { zeroCost: { reason: line.zeroCostReason as any } } : {}),
+                      },
               })
             } else {
               // Loss: fromLocation is the warehouse location, to is null (resolved to adjustment system location)
@@ -585,32 +642,46 @@ export function createInventoryAdjustmentService(deps: InventoryAdjustmentServic
             sourceRef: current.row.number,
             lines: movementLines,
           },
-          tx
+          tx,
+          // Every loss line is costed by the engine (FIFO layers or the WAC pool) and the result carries
+          // the costed value of the lines: that is the journal amount (SPEC R38).
+          { engineCosted: true }
         )
         if (!moveResult.success) {
-          return { ok: false as const, error: moveResult.error as Err }
+          throw new AbortConfirm(moveResult.error as Err, moveResult.msg)
         }
 
         const movement = moveResult.data
 
-        // Post accounting journal entry
-        const isDecrease = reason.direction === "DECREASE" || (reason.direction === "BOTH" && movementLines[0]?.fromLocationId)
-        const eventKind = reason.code === "DAMAGE" ? "damage" : isDecrease ? "shortage" : "value_increase"
-
-        const acctResult = await deps.accounting.postBusinessEvent(
-          actorId,
-          orgId,
-          {
-            event: "inventory_adjustment",
-            kind: eventKind as any,
-            sourceId: current.row.id,
-            date: current.row.date,
-            amountMinor: "0",
-          },
-          tx
-        )
-
-        const journalEntryId = acctResult.success ? acctResult.data.id : null
+        // Post the accounting journal entry with the engine's value. A mixed adjustment (gains and
+        // losses) books the net effect on stock value. No value change (all zero cost): no journal.
+        const valueIn = BigInt(movement.costedValueInMinor ?? "0")
+        const valueOut = BigInt(movement.costedValueOutMinor ?? "0")
+        const net = valueIn - valueOut
+        let journalEntryId: string | null = null
+        if (net !== 0n) {
+          const eventKind = net > 0n ? "value_increase" : reason.code === "DAMAGE" ? "damage" : "shortage"
+          const acctResult = await deps.accounting.postBusinessEvent(
+            actorId,
+            orgId,
+            {
+              event: "inventory_adjustment",
+              kind: eventKind as any,
+              sourceId: current.row.id,
+              date: current.row.date,
+              amountMinor: (net > 0n ? net : -net).toString(),
+            },
+            tx
+          )
+          // A failed journal aborts the confirm: no movement without its journal (AC12).
+          if (!acctResult.success) {
+            throw new AbortConfirm(
+              Err.INVENTORY_ADJUSTMENT_JOURNAL_FAILED,
+              `The accounting entry could not be posted (${String(acctResult.error)}), so the adjustment was not confirmed`
+            )
+          }
+          journalEntryId = acctResult.data.id
+        }
 
         // Mark CONFIRMED
         const now = new Date()
@@ -628,7 +699,7 @@ export function createInventoryAdjustmentService(deps: InventoryAdjustmentServic
         )
 
         if (!confirmed) {
-          return { ok: false as const, error: Err.INVENTORY_ADJUSTMENT_NOT_FOUND }
+          throw new AbortConfirm(Err.INVENTORY_ADJUSTMENT_NOT_FOUND)
         }
 
         const detail = await repo.findDetail(orgId, id, tx)
@@ -639,6 +710,13 @@ export function createInventoryAdjustmentService(deps: InventoryAdjustmentServic
             : toInventoryAdjustmentDto(confirmed, current.lines),
         }
       })
+      let outcome: Awaited<ReturnType<typeof run>>
+      try {
+        outcome = await run()
+      } catch (err) {
+        if (err instanceof AbortConfirm) return fail({ error: err.code, msg: err.msg ?? message(err.code) })
+        throw err
+      }
 
       if (!outcome.ok) return fail({ error: outcome.error, msg: message(outcome.error) })
       await audit(orgId, actorId, "inventory_adjustment.confirmed" as any, id)
@@ -749,6 +827,11 @@ export function createInventoryAdjustmentService(deps: InventoryAdjustmentServic
           systemQuantityBase,
           systemQuantitySelectedUnit,
           snapshotToken,
+          proposedUnitCost: await deps.inventoryCosting.proposeUnitCost(
+            orgId,
+            query.itemId,
+            query.locationId
+          ),
         },
         msg: "Stock snapshot retrieved successfully",
       })

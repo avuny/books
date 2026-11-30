@@ -9,6 +9,8 @@ import batchEn from "./locales/batch/en.json" with { type: "json" }
 import batchAr from "./locales/batch/ar.json" with { type: "json" }
 import customerPaymentEn from "./locales/customer-payment/en.json" with { type: "json" }
 import customerPaymentAr from "./locales/customer-payment/ar.json" with { type: "json" }
+import dashboardEn from "./locales/dashboard/en.json" with { type: "json" }
+import dashboardAr from "./locales/dashboard/ar.json" with { type: "json" }
 import geoEn from "./locales/geo/en.json" with { type: "json" }
 import geoAr from "./locales/geo/ar.json" with { type: "json" }
 import inventoryAdjustmentEn from "./locales/inventory-adjustment/en.json" with { type: "json" }
@@ -19,6 +21,8 @@ import itemEn from "./locales/item/en.json" with { type: "json" }
 import itemAr from "./locales/item/ar.json" with { type: "json" }
 import itemCategoryEn from "./locales/item-category/en.json" with { type: "json" }
 import itemCategoryAr from "./locales/item-category/ar.json" with { type: "json" }
+import leadEn from "./locales/lead/en.json" with { type: "json" }
+import leadAr from "./locales/lead/ar.json" with { type: "json" }
 import organizationEn from "./locales/organization/en.json" with { type: "json" }
 import organizationAr from "./locales/organization/ar.json" with { type: "json" }
 import organizationInvitationEn from "./locales/organization-invitation/en.json" with { type: "json" }
@@ -73,6 +77,7 @@ export const resources = {
         batch: batchEn,
         "customer-payment": customerPaymentEn,
         customerPayment: customerPaymentEn,
+        dashboard: dashboardEn,
         geo: geoEn,
         "inventory-adjustment": inventoryAdjustmentEn,
         inventoryAdjustment: inventoryAdjustmentEn,
@@ -81,6 +86,7 @@ export const resources = {
         item: itemEn,
         "item-category": itemCategoryEn,
         itemCategory: itemCategoryEn,
+        lead: leadEn,
         organization: organizationEn,
         "organization-invitation": organizationInvitationEn,
         organizationInvitation: organizationInvitationEn,
@@ -125,6 +131,7 @@ export const resources = {
         batch: batchAr,
         "customer-payment": customerPaymentAr,
         customerPayment: customerPaymentAr,
+        dashboard: dashboardAr,
         geo: geoAr,
         "inventory-adjustment": inventoryAdjustmentAr,
         inventoryAdjustment: inventoryAdjustmentAr,
@@ -133,6 +140,7 @@ export const resources = {
         item: itemAr,
         "item-category": itemCategoryAr,
         itemCategory: itemCategoryAr,
+        lead: leadAr,
         organization: organizationAr,
         "organization-invitation": organizationInvitationAr,
         organizationInvitation: organizationInvitationAr,
@@ -182,7 +190,7 @@ export function installRequestLanguage(): void {
   i18next.init({
     lng: "en",
     fallbackLng: "en",
-    ns: ["accounting", "admin", "auth", "batch", "customer-payment", "customerPayment", "geo", "inventory-adjustment", "inventoryAdjustment", "inventory-transfer", "inventoryTransfer", "item", "item-category", "itemCategory", "organization", "organization-invitation", "organizationInvitation", "organization-user", "organizationUser", "otp", "party", "payment-term", "paymentTerm", "purchase-order", "purchaseOrder", "purchase-receipt", "purchaseReceipt", "purchase-shipment", "purchaseShipment", "role", "sales-credit-note", "salesCreditNote", "sales-delivery", "salesDelivery", "sales-invoice", "salesInvoice", "sales-order", "salesOrder", "sidebar", "unit", "unit-collection", "unitCollection", "users", "vendor-bill", "vendorBill", "vendor-payment", "vendorPayment", "warehouse", "warehouse-location", "warehouseLocation"],
+    ns: ["accounting", "admin", "auth", "batch", "customer-payment", "customerPayment", "dashboard", "geo", "inventory-adjustment", "inventoryAdjustment", "inventory-transfer", "inventoryTransfer", "item", "item-category", "itemCategory", "lead", "organization", "organization-invitation", "organizationInvitation", "organization-user", "organizationUser", "otp", "party", "payment-term", "paymentTerm", "purchase-order", "purchaseOrder", "purchase-receipt", "purchaseReceipt", "purchase-shipment", "purchaseShipment", "role", "sales-credit-note", "salesCreditNote", "sales-delivery", "salesDelivery", "sales-invoice", "salesInvoice", "sales-order", "salesOrder", "sidebar", "unit", "unit-collection", "unitCollection", "users", "vendor-bill", "vendorBill", "vendor-payment", "vendorPayment", "warehouse", "warehouse-location", "warehouseLocation"],
     defaultNS: "otp",
     resources,
     interpolation: { escapeValue: false },

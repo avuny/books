@@ -186,11 +186,13 @@ export interface StockMovementPort {
     actorId: string | null,
     orgId: string,
     input: PostStockMovementInput,
-    tx?: Tx
-  ): Promise<Result<StockMovementDto, any>>
+    tx?: Tx,
+    opts?: { engineCosted?: boolean }
+  ): Promise<Result<StockMovementDto & { costedValueInMinor?: string; costedValueOutMinor?: string }, any>>
 }
 
 export interface InventoryCostingPort {
+  proposeUnitCost(orgId: string, itemId: string, locationId: string, tx?: Tx): Promise<string | null>
   createCostLayer(input: CreateCostLayerInput, tx?: Tx): Promise<InventoryCostLayer>
   recordAllocation(input: RecordAllocationInput, tx?: Tx): Promise<void>
   getFifoLayers(

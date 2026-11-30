@@ -1,0 +1,325 @@
+import { and, eq, inArray, sql } from "drizzle-orm"
+import {
+  SUBSCRIPTION_LIVE_STATUSES,
+  type AccessState,
+  type EntitlementSnapshot,
+} from "@avuny/contracts/entitlement"
+import {
+  addons,
+  organizationActivityLogs,
+  organizationEntitlementOverrides,
+  organizationEntitlements,
+  organizationModules,
+  planEntitlements,
+  planVersions,
+  plans,
+  subscriptionAddons,
+  subscriptions,
+  type DB,
+  type Tx,
+} from "@avuny/db"
+import type { ProductModuleKey } from "@avuny/contracts/modules"
+import { resolveEntitlements, type ResolverAddon } from "./resolver.js"
+import { mergeGenerous } from "./plan-diff.js"
+import { loadKeyInfo } from "./plan-keys.js"
+
+/**
+ * Snapshot recompute (saas-architecture R5, R8, R22). Call it inside the transaction that changed
+ * subscription, add-ons, overrides or switches, so the snapshot and its inputs commit together.
+ *
+ * Reads the inputs, runs the pure resolver, and stores the result with `version` + 1. When the
+ * result equals the stored one nothing is written and the version stays (readers compare versions).
+ * Every change writes audit rows: one `entitlement.recomputed` with before and after, and one
+ * `entitlement.module_enabled` / `entitlement.module_disabled` per module whose state flipped.
+ */
+
+/**
+ * The plan an organization uses when it has no live subscription (R8) is data: the plan whose
+ * `metadata.defaultForNewOrgs` is true (set by the admin app, starter seed flags Free). No code
+ * names a plan. With none flagged the organization resolves with core only.
+ */
+
+export interface RecomputeOptions {
+  now?: Date
+  /** Why this recompute runs, stored in the audit metadata (R22). */
+  cause: string
+  reason?: string
+  /** Acting user, when a tenant user caused it. Platform admins are recorded in `reason`/cause. */
+  actorId?: string | null
+  /** Overrides the stored access state (subscription lifecycle owns it). */
+  accessState?: AccessState
+  /** Modules whose wind-down is finished (Q6). */
+  windDownDone?: ReadonlySet<ProductModuleKey>
+}
+
+export interface RecomputeResult {
+  snapshot: EntitlementSnapshot
+  /** False when the stored snapshot already matched (no write, no version bump). */
+  changed: boolean
+  previousVersion: number | null
+}
+
+type Stored = Pick<
+  EntitlementSnapshot,
+  "modules" | "features" | "limits" | "accessState"
+>
+
+const toStored = (s: EntitlementSnapshot): Stored => ({
+  modules: s.modules,
+  features: s.features,
+  limits: s.limits,
+  accessState: s.accessState,
+})
+
+/** Key-order independent JSON: jsonb returns object keys in its own order. */
+const canonical = (v: unknown): string =>
+  JSON.stringify(v, (_k, val) =>
+    val && typeof val === "object" && !Array.isArray(val)
+      ? Object.fromEntries(
+          Object.entries(val).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+        )
+      : val
+  )
+
+export async function recomputeEntitlements(
+  tx: DB | Tx,
+  orgId: string,
+  options: RecomputeOptions
+): Promise<RecomputeResult> {
+  const now = options.now ?? new Date()
+
+  // Serialize concurrent recomputes of one organization: the row lock also guards the version.
+  const [prev] = await tx
+    .select()
+    .from(organizationEntitlements)
+    .where(eq(organizationEntitlements.orgId, orgId))
+    .for("update")
+
+  const [sub] = await tx
+    .select({
+      id: subscriptions.id,
+      planId: subscriptions.planId,
+      planVersionId: subscriptions.planVersionId,
+      pendingPlanVersionId: subscriptions.pendingPlanVersionId,
+    })
+    .from(subscriptions)
+    .where(
+      and(
+        eq(subscriptions.orgId, orgId),
+        inArray(subscriptions.status, [...SUBSCRIPTION_LIVE_STATUSES])
+      )
+    )
+
+  const [plan] = sub
+    ? await tx
+        .select({ id: plans.id, code: plans.code })
+        .from(plans)
+        .where(eq(plans.id, sub.planId))
+    : await tx
+        .select({ id: plans.id, code: plans.code })
+        .from(plans)
+        .where(sql`${plans.metadata}->>'defaultForNewOrgs' = 'true'`)
+        .limit(1)
+
+  // The subscription's pinned version, else the plan's published version (Q20).
+  const [version] = plan
+    ? sub?.planVersionId
+      ? await tx
+          .select({ id: planVersions.id })
+          .from(planVersions)
+          .where(eq(planVersions.id, sub.planVersionId))
+      : await tx
+          .select({ id: planVersions.id })
+          .from(planVersions)
+          .where(
+            and(
+              eq(planVersions.planId, plan.id),
+              eq(planVersions.status, "published")
+            )
+          )
+    : []
+
+  const loadRows = (versionId: string) =>
+    tx
+      .select({ key: planEntitlements.key, value: planEntitlements.value })
+      .from(planEntitlements)
+      .where(eq(planEntitlements.planVersionId, versionId))
+  let planRows = version ? await loadRows(version.id) : null
+  // A change waiting for renewal: show the more generous of the pinned and the pending version.
+  if (planRows && sub?.pendingPlanVersionId) {
+    const pending = await loadRows(sub.pendingPlanVersionId)
+    const toMap = (rows: typeof planRows) =>
+      Object.fromEntries(rows!.map((r) => [r.key, r.value]))
+    const merged = mergeGenerous(
+      toMap(planRows),
+      toMap(pending),
+      await loadKeyInfo(tx)
+    )
+    planRows = Object.entries(merged).map(([key, value]) => ({ key, value }))
+  }
+
+  const addonRows: ResolverAddon[] = sub
+    ? await tx
+        .select({
+          key: addons.key,
+          increment: addons.increment,
+          quantity: subscriptionAddons.quantity,
+        })
+        .from(subscriptionAddons)
+        .innerJoin(addons, eq(addons.id, subscriptionAddons.addonId))
+        .where(
+          and(
+            eq(subscriptionAddons.subscriptionId, sub.id),
+            eq(addons.isActive, true)
+          )
+        )
+    : []
+
+  const overrideRows = await tx
+    .select({
+      key: organizationEntitlementOverrides.key,
+      value: organizationEntitlementOverrides.value,
+      expiresAt: organizationEntitlementOverrides.expiresAt,
+    })
+    .from(organizationEntitlementOverrides)
+    .where(eq(organizationEntitlementOverrides.orgId, orgId))
+
+  const switchRows = await tx
+    .select({
+      moduleKey: organizationModules.moduleKey,
+      enabled: organizationModules.enabled,
+    })
+    .from(organizationModules)
+    .where(eq(organizationModules.orgId, orgId))
+
+  const previous = prev ? (prev.resolved as unknown as Stored) : null
+  const previousStates = previous
+    ? (Object.fromEntries(
+        Object.entries(previous.modules).map(([k, m]) => [k, m.state])
+      ) as Partial<
+        Record<
+          ProductModuleKey,
+          EntitlementSnapshot["modules"][ProductModuleKey]["state"]
+        >
+      >)
+    : undefined
+
+  const snapshot = resolveEntitlements({
+    orgId,
+    version: (prev?.version ?? 0) + 1,
+    now,
+    planEntitlements: planRows,
+    addons: addonRows,
+    overrides: overrideRows,
+    switches: switchRows.map((s) => ({
+      moduleKey: s.moduleKey.replace(/^module\./, "") as ProductModuleKey,
+      enabled: s.enabled,
+    })),
+    accessState: options.accessState ?? prev?.accessState ?? "full",
+    previousStates,
+    windDownDone: options.windDownDone,
+  })
+
+  if (
+    prev &&
+    previous &&
+    canonical(toStored(snapshot)) === canonical(previous)
+  ) {
+    return {
+      snapshot: { ...snapshot, version: prev.version },
+      changed: false,
+      previousVersion: prev.version,
+    }
+  }
+
+  const resolved = toStored(snapshot)
+  await tx
+    .insert(organizationEntitlements)
+    .values({
+      orgId,
+      version: snapshot.version,
+      resolved: resolved as unknown as Record<string, unknown>,
+      accessState: snapshot.accessState,
+      computedAt: now,
+    })
+    .onConflictDoUpdate({
+      target: organizationEntitlements.orgId,
+      set: {
+        version: snapshot.version,
+        resolved: resolved as unknown as Record<string, unknown>,
+        accessState: snapshot.accessState,
+        computedAt: now,
+      },
+    })
+
+  const flips = previous
+    ? (Object.keys(snapshot.modules) as ProductModuleKey[]).filter(
+        (k) =>
+          (previous.modules[k]?.state === "enabled") !==
+          (snapshot.modules[k].state === "enabled")
+      )
+    : []
+
+  const base = {
+    orgId,
+    actorId: options.actorId ?? null,
+    resource: "entitlement" as const,
+    resourceId: orgId,
+  }
+  await tx.insert(organizationActivityLogs).values([
+    {
+      ...base,
+      action: "entitlement.recomputed" as const,
+      metadata: {
+        cause: options.cause,
+        reason: options.reason ?? null,
+        planCode: plan?.code ?? null,
+        fromVersion: prev?.version ?? null,
+        toVersion: snapshot.version,
+        before: previous,
+        after: resolved,
+      },
+    },
+    ...flips.map((k) => ({
+      ...base,
+      action: (snapshot.modules[k].state === "enabled"
+        ? "entitlement.module_enabled"
+        : "entitlement.module_disabled") as
+        "entitlement.module_enabled" | "entitlement.module_disabled",
+      metadata: {
+        module: k,
+        cause: options.cause,
+        reason: options.reason ?? null,
+        before: previous?.modules[k]?.state ?? null,
+        after: snapshot.modules[k].state,
+        version: snapshot.version,
+      },
+    })),
+  ])
+
+  return { snapshot, changed: true, previousVersion: prev?.version ?? null }
+}
+
+/** Reads the stored snapshot; computes it first when the organization has none yet (R8). */
+export async function getEntitlementSnapshot(
+  tx: DB | Tx,
+  orgId: string
+): Promise<EntitlementSnapshot> {
+  const [row] = await tx
+    .select()
+    .from(organizationEntitlements)
+    .where(eq(organizationEntitlements.orgId, orgId))
+  if (!row)
+    return (await recomputeEntitlements(tx, orgId, { cause: "first_read" }))
+      .snapshot
+  const stored = row.resolved as unknown as Stored
+  return {
+    orgId,
+    version: row.version,
+    accessState: row.accessState,
+    modules: stored.modules,
+    features: stored.features,
+    limits: stored.limits,
+    computedAt: row.computedAt.toISOString(),
+  } as EntitlementSnapshot
+}

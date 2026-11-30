@@ -19,6 +19,8 @@ const rawErrorMap = {
   ITEM_CATEGORY_INVALID: errors.ITEM_CATEGORY_INVALID,
   ITEM_EXPIRY_REQUIRES_BATCH_AND_TRACKING: errors.ITEM_EXPIRY_REQUIRES_BATCH_AND_TRACKING,
   ITEM_NAME_TAKEN: errors.ITEM_NAME_TAKEN,
+  ITEM_SKU_EXISTS: errors.ITEM_SKU_EXISTS,
+  ITEM_BARCODE_EXISTS: errors.ITEM_BARCODE_EXISTS,
   ITEM_OPENING_STOCK_BATCH_NOT_TRACKED: errors.ITEM_OPENING_STOCK_BATCH_NOT_TRACKED,
   ITEM_OPENING_STOCK_BATCH_REQUIRED: errors.ITEM_OPENING_STOCK_BATCH_REQUIRED,
   ITEM_OPENING_STOCK_NOT_TRACKED: errors.ITEM_OPENING_STOCK_NOT_TRACKED,
@@ -28,6 +30,7 @@ const rawErrorMap = {
   ITEM_UNIT_INVALID: errors.ITEM_UNIT_INVALID,
   ITEM_UNIT_PRICE_UNIT_INVALID: errors.ITEM_UNIT_PRICE_UNIT_INVALID,
   ITEM_OPENING_STOCK_UNIT_INVALID: errors.ITEM_OPENING_STOCK_UNIT_INVALID,
+  ITEM_VALUATION_METHOD_NOT_READY: errors.ITEM_VALUATION_METHOD_NOT_READY,
 } as const
 
 const errorMap = rawErrorMap as Record<Code, (typeof rawErrorMap)[keyof typeof rawErrorMap]>
@@ -53,7 +56,7 @@ export const createItemRoute = ({
     responses: {
       201: jsonOk("Item created", ItemDtoSchema),
       403: jsonError("Forbidden", [RoleErrorCode.ROLE_PERMISSION_DENIED]),
-      409: jsonError("Conflict", [Code.ITEM_NAME_TAKEN]),
+      409: jsonError("Conflict", [Code.ITEM_NAME_TAKEN, Code.ITEM_SKU_EXISTS, Code.ITEM_BARCODE_EXISTS]),
       422: jsonError("Invalid request", [
         Code.ITEM_CATEGORY_INVALID,
         Code.ITEM_UNIT_INVALID,
@@ -67,6 +70,7 @@ export const createItemRoute = ({
         Code.ITEM_UNIT_PRICE_UNIT_INVALID,
         Code.ITEM_OPENING_STOCK_UNIT_INVALID,
         Code.ITEM_EXPIRY_DATE_REQUIRED,
+        Code.ITEM_VALUATION_METHOD_NOT_READY,
       ]),
       ...globalErrorResponses,
     },

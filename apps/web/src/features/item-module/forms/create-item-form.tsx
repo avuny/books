@@ -39,6 +39,8 @@ const STEP_FIELDS: Record<CreateItemStep, (keyof CreateItemFormInput)[]> = {
   details: [
     "name",
     "description",
+    "sku",
+    "barcode",
     "categoryId",
     "baseUnitId",
     "unitCollectionId",

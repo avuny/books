@@ -5,6 +5,7 @@ import { parseApiError } from "@workspace/ui/lib/api-error"
 import { Button } from "@workspace/ui/components/button"
 import { Textarea } from "@workspace/ui/components/textarea"
 import { ConfirmDialog } from "@workspace/ui/blocks/data-table"
+import { StatusProgress } from "@workspace/ui/blocks/ui/status-progress"
 import {
   Dialog,
   DialogContent,
@@ -17,7 +18,13 @@ import {
 import { ReceiptsPanel } from "../receipts"
 import { ShipmentsPanel } from "../shipments"
 import { PurchaseOrderStatusBadge } from "../components"
-import { bpsToPercent, formatMinorAmount, usePurchaseOrderLabels } from "../lib"
+import {
+  bpsToPercent,
+  formatMinorAmount,
+  PURCHASE_ORDER_PROGRESS_STEPS,
+  purchaseOrderProgress,
+  usePurchaseOrderLabels,
+} from "../lib"
 import {
   useCancelPurchaseOrderMutation,
   useClosePurchaseOrderMutation,
@@ -110,6 +117,11 @@ export function PurchaseOrderDetails({ orgId, orderId, onBack, onEdit }: Props) 
           ) : null}
         </div>
       </div>
+
+      <StatusProgress
+        steps={PURCHASE_ORDER_PROGRESS_STEPS.map((key) => ({ key, label: getStatusLabel(key) }))}
+        {...purchaseOrderProgress(order.status)}
+      />
 
       <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <Field label={t("details.supplier")} value={order.partyName ?? "—"} />

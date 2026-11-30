@@ -25,6 +25,14 @@ export function createPaymentTermRepository({ db }: { db: DB }): PaymentTermRepo
         .limit(1)
       return row ?? null
     },
+    async findByCode(orgId, code, tx) {
+      const [row] = await ex(tx)
+        .select()
+        .from(paymentTerms)
+        .where(and(eq(paymentTerms.orgId, orgId), eq(paymentTerms.code, code.trim())))
+        .limit(1)
+      return row ?? null
+    },
     async findActiveByName(orgId, name, exceptId, tx) {
       const [row] = await ex(tx)
         .select()

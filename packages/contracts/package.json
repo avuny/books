@@ -45,6 +45,16 @@
       "import": "./dist/customer-payment/index.js",
       "default": "./dist/customer-payment/index.js"
     },
+    "./dashboard": {
+      "types": "./dist/dashboard/index.d.ts",
+      "import": "./dist/dashboard/index.js",
+      "default": "./dist/dashboard/index.js"
+    },
+    "./data-exchange": {
+      "types": "./dist/data-exchange/index.d.ts",
+      "import": "./dist/data-exchange/index.js",
+      "default": "./dist/data-exchange/index.js"
+    },
     "./entitlement": {
       "types": "./dist/entitlement/index.d.ts",
       "import": "./dist/entitlement/index.js",
@@ -65,6 +75,11 @@
       "import": "./dist/inventory-adjustment/index.js",
       "default": "./dist/inventory-adjustment/index.js"
     },
+    "./inventory-costing": {
+      "types": "./dist/inventory-costing/index.d.ts",
+      "import": "./dist/inventory-costing/index.js",
+      "default": "./dist/inventory-costing/index.js"
+    },
     "./inventory-reservation": {
       "types": "./dist/inventory-reservation/index.d.ts",
       "import": "./dist/inventory-reservation/index.js",
@@ -84,6 +99,11 @@
       "types": "./dist/item-category/index.d.ts",
       "import": "./dist/item-category/index.js",
       "default": "./dist/item-category/index.js"
+    },
+    "./lead": {
+      "types": "./dist/lead/index.d.ts",
+      "import": "./dist/lead/index.js",
+      "default": "./dist/lead/index.js"
     },
     "./modules": {
       "types": "./dist/modules/index.d.ts",

@@ -1,0 +1,237 @@
+import { createRoute } from "@hono/zod-openapi"
+import { createOpenAPIRouter, handleResult } from "@avuny/hono"
+import { globalErrorResponses } from "@avuny/utils"
+import {
+  PlatformBankDetailsSchema,
+  PlatformConfirmPaymentSchema,
+  PlatformPaymentErrorCode as Code,
+  PlatformPaymentListQuerySchema,
+  PlatformPaymentListSchema,
+  PlatformPaymentParamsSchema,
+  PlatformPaymentSchema,
+  PlatformProviderEventListQuerySchema,
+  PlatformProviderEventListSchema,
+  PlatformRejectPaymentSchema,
+  PlatformAuthErrorCode as AuthCode,
+  PlatformManagementErrorCode as MgmtCode,
+} from "@avuny/contracts/platform-admin"
+import {
+  platformPaymentErrorsHttpMap,
+  platformManagementErrorsHttpMap,
+} from "../../platform-admin/platform-management.errors.js"
+import { BankTransferDetailsSchema } from "@avuny/contracts/entitlement"
+import {
+  createRequirePlatformAuth,
+  createRequirePlatformPermission,
+  getRequestContext,
+} from "../../platform-auth/platform-auth.middleware.js"
+import {
+  honoPath,
+  jsonError,
+  jsonOk,
+  type PlatformAuthRouteDeps,
+} from "../../platform-auth/hono-routes/_shared.js"
+import { db as defaultDb } from "../../../db.js"
+import {
+  confirmPlatformPayment,
+  getBankDetails,
+  setBankDetails,
+  listPlatformPayments,
+  listProviderEvents,
+  rejectPlatformPayment,
+} from "../platform-payment.service.js"
+
+const errorMap = {
+  ...platformManagementErrorsHttpMap,
+  ...platformPaymentErrorsHttpMap,
+}
+const codes = Object.values(Code) as [string, ...string[]]
+const base = {
+  404: jsonError("Not found", codes),
+  409: jsonError("Conflict", codes),
+  422: jsonError("Invalid", codes),
+  401: jsonError("Unauthenticated", [AuthCode.UNAUTHENTICATED]),
+  403: jsonError("Permission denied", [MgmtCode.PERMISSION_DENIED, ...codes]),
+  ...globalErrorResponses,
+}
+
+/** Payment review: list, confirm, reject (A5-02). Each decision is audited. */
+export const createPlatformPaymentRoutes = ({
+  db,
+  requireAuth,
+}: PlatformAuthRouteDeps) => {
+  const router = createOpenAPIRouter()
+  const need = (key: Parameters<typeof createRequirePlatformPermission>[1]) =>
+    [requireAuth, createRequirePlatformPermission(db, key)] as [
+      typeof requireAuth,
+      ReturnType<typeof createRequirePlatformPermission>,
+    ]
+  const opts = {
+    successStatus: 200 as const,
+    errorMap,
+    moduleName: "platform-payment",
+  }
+
+  const list = createRoute({
+    method: "get",
+    path: "/platform-payments",
+    operationId: "platformListPayments",
+    tags: ["platform-payment"],
+    summary: "Payments, newest first",
+    middleware: need("read:platform-payment"),
+    request: { query: PlatformPaymentListQuerySchema },
+    responses: {
+      ...base,
+      200: jsonOk("Payments", PlatformPaymentListSchema),
+    },
+  })
+  router.use(honoPath(list.path), requireAuth)
+  router.openapi(list, async (c) =>
+    handleResult({
+      c,
+      result: await listPlatformPayments(db, c.req.valid("query")),
+      ...opts,
+    })
+  )
+
+  const confirm = createRoute({
+    method: "post",
+    path: "/platform-payments/{paymentId}/confirm",
+    operationId: "platformConfirmPayment",
+    tags: ["platform-payment"],
+    summary: "Confirm a manual transfer and activate the subscription",
+    middleware: need("confirm_manual:platform-payment"),
+    request: {
+      params: PlatformPaymentParamsSchema,
+      body: {
+        content: {
+          "application/json": { schema: PlatformConfirmPaymentSchema },
+        },
+      },
+    },
+    responses: { ...base, 200: jsonOk("Payment", PlatformPaymentSchema) },
+  })
+  router.use(honoPath(confirm.path), requireAuth)
+  router.openapi(confirm, async (c) =>
+    handleResult({
+      c,
+      result: await confirmPlatformPayment(
+        db,
+        c.get("platformAdmin"),
+        c.req.valid("param").paymentId,
+        c.req.valid("json"),
+        getRequestContext(c)
+      ),
+      ...opts,
+    })
+  )
+
+  const reject = createRoute({
+    method: "post",
+    path: "/platform-payments/{paymentId}/reject",
+    operationId: "platformRejectPayment",
+    tags: ["platform-payment"],
+    summary: "Reject a manual transfer with a reason",
+    middleware: need("confirm_manual:platform-payment"),
+    request: {
+      params: PlatformPaymentParamsSchema,
+      body: {
+        content: {
+          "application/json": { schema: PlatformRejectPaymentSchema },
+        },
+      },
+    },
+    responses: { ...base, 200: jsonOk("Payment", PlatformPaymentSchema) },
+  })
+  router.use(honoPath(reject.path), requireAuth)
+  router.openapi(reject, async (c) =>
+    handleResult({
+      c,
+      result: await rejectPlatformPayment(
+        db,
+        c.get("platformAdmin"),
+        c.req.valid("param").paymentId,
+        c.req.valid("json"),
+        getRequestContext(c)
+      ),
+      ...opts,
+    })
+  )
+
+  const events = createRoute({
+    method: "get",
+    path: "/platform-provider-events",
+    operationId: "platformListProviderEvents",
+    tags: ["platform-payment"],
+    summary: "Gateway event ledger, newest first, secrets redacted",
+    middleware: need("read:platform-payment-provider"),
+    request: { query: PlatformProviderEventListQuerySchema },
+    responses: {
+      ...base,
+      200: jsonOk("Events", PlatformProviderEventListSchema),
+    },
+  })
+  router.use(honoPath(events.path), requireAuth)
+  router.openapi(events, async (c) =>
+    handleResult({
+      c,
+      result: await listProviderEvents(db, c.req.valid("query")),
+      ...opts,
+    })
+  )
+
+  const getBank = createRoute({
+    method: "get",
+    path: "/platform-bank-details",
+    operationId: "platformGetBankDetails",
+    tags: ["platform-payment"],
+    summary: "Bank details buyers see for transfers",
+    middleware: need("read:platform-payment-provider"),
+    responses: {
+      ...base,
+      200: jsonOk("Bank details", PlatformBankDetailsSchema),
+    },
+  })
+  router.use(honoPath(getBank.path), requireAuth)
+  router.openapi(getBank, async (c) =>
+    handleResult({ c, result: await getBankDetails(db), ...opts })
+  )
+
+  const putBank = createRoute({
+    method: "put",
+    path: "/platform-bank-details",
+    operationId: "platformSetBankDetails",
+    tags: ["platform-payment"],
+    summary: "Set the bank details buyers see",
+    middleware: need("update:platform-payment-provider"),
+    request: {
+      body: {
+        content: { "application/json": { schema: BankTransferDetailsSchema } },
+      },
+    },
+    responses: {
+      ...base,
+      200: jsonOk("Bank details", PlatformBankDetailsSchema),
+    },
+  })
+  router.use(honoPath(putBank.path), requireAuth)
+  router.openapi(putBank, async (c) =>
+    handleResult({
+      c,
+      result: await setBankDetails(
+        db,
+        c.get("platformAdmin"),
+        c.req.valid("json"),
+        getRequestContext(c)
+      ),
+      ...opts,
+    })
+  )
+
+  return router
+}
+
+export const platformPaymentRoutes = createPlatformPaymentRoutes({
+  db: defaultDb,
+  requireAuth: createRequirePlatformAuth(defaultDb),
+})

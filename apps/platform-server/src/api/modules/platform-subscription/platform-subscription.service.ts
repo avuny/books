@@ -1,0 +1,220 @@
+import { and, desc, eq, ilike, or } from "@avuny/db"
+import {
+  organizations,
+  plans,
+  subscriptions,
+  type DB,
+  type PlatformAdmin,
+} from "@avuny/db"
+import {
+  PLATFORM_AUDIT_ACTIONS,
+  PlatformSubscriptionErrorCode as Code,
+  type PlatformCancelSubscription,
+  type PlatformChangeSubscription,
+  type PlatformResumeSubscription,
+  type PlatformSubscription,
+  type PlatformSubscriptionList,
+  type PlatformSubscriptionListQuery,
+} from "@avuny/contracts/platform-admin"
+import { SUBSCRIPTION_LIVE_STATUSES } from "@avuny/contracts/entitlement"
+import { assignPlanByAdmin, transitionSubscription } from "@avuny/entitlements"
+import { fail, ok, type Result } from "@avuny/utils"
+import { writePlatformAudit } from "../platform-auth/platform-auth.audit.js"
+import type { RequestContext } from "../platform-auth/platform-auth.service.js"
+
+type R<T> = Result<T>
+const iso = (d: Date | null) => (d ? d.toISOString() : null)
+const failCode = (code: string) => fail({ error: code, msg: code })
+
+const columns = {
+  id: subscriptions.id,
+  orgId: subscriptions.orgId,
+  orgName: organizations.name,
+  orgCode: organizations.code,
+  planId: subscriptions.planId,
+  planCode: plans.code,
+  planName: plans.name,
+  status: subscriptions.status,
+  provider: subscriptions.provider,
+  trialEndsAt: subscriptions.trialEndsAt,
+  currentPeriodEnd: subscriptions.currentPeriodEnd,
+  cancelAtPeriodEnd: subscriptions.cancelAtPeriodEnd,
+  canceledAt: subscriptions.canceledAt,
+  pastDueSince: subscriptions.pastDueSince,
+  createdAt: subscriptions.createdAt,
+}
+
+const rowsQuery = (db: DB) =>
+  db
+    .select(columns)
+    .from(subscriptions)
+    .innerJoin(organizations, eq(organizations.id, subscriptions.orgId))
+    .innerJoin(plans, eq(plans.id, subscriptions.planId))
+
+type Row = Awaited<ReturnType<typeof rowsQuery>>[number]
+const toDto = (r: Row): PlatformSubscription => ({
+  ...r,
+  trialEndsAt: iso(r.trialEndsAt),
+  currentPeriodEnd: iso(r.currentPeriodEnd),
+  canceledAt: iso(r.canceledAt),
+  pastDueSince: iso(r.pastDueSince),
+  createdAt: r.createdAt.toISOString(),
+})
+
+export async function listPlatformSubscriptions(
+  db: DB,
+  query: PlatformSubscriptionListQuery
+): Promise<R<PlatformSubscriptionList>> {
+  const q = query.q?.replace(/[%_]/g, "")
+  const rows = await rowsQuery(db)
+    .where(
+      and(
+        query.status ? eq(subscriptions.status, query.status) : undefined,
+        q
+          ? or(
+              ilike(organizations.name, `%${q}%`),
+              ilike(organizations.code, `%${q}%`)
+            )
+          : undefined
+      )
+    )
+    .orderBy(desc(subscriptions.createdAt))
+    .limit(query.limit)
+  return ok({ data: { items: rows.map(toDto) } })
+}
+
+const getOne = async (db: DB, id: string) => {
+  const [row] = await rowsQuery(db).where(eq(subscriptions.id, id))
+  return row ? toDto(row) : null
+}
+
+type Live = { orgId: string; status: string; cancelAtPeriodEnd: boolean }
+
+async function withLive(
+  db: DB,
+  id: string,
+  fn: (
+    tx: Parameters<Parameters<DB["transaction"]>[0]>[0],
+    sub: Live
+  ) => Promise<string | null>
+): Promise<R<PlatformSubscription>> {
+  const err = await db.transaction(async (tx) => {
+    const [sub] = await tx
+      .select()
+      .from(subscriptions)
+      .where(eq(subscriptions.id, id))
+      .for("update")
+    if (!sub) return Code.SUBSCRIPTION_NOT_FOUND
+    if (!(SUBSCRIPTION_LIVE_STATUSES as readonly string[]).includes(sub.status))
+      return Code.SUBSCRIPTION_NOT_LIVE
+    return fn(tx, sub)
+  })
+  if (err) return failCode(err)
+  const dto = await getOne(db, id)
+  if (dto) return ok({ data: dto })
+  return failCode(Code.SUBSCRIPTION_NOT_FOUND)
+}
+
+export async function cancelSubscription(
+  db: DB,
+  admin: PlatformAdmin,
+  id: string,
+  input: PlatformCancelSubscription,
+  ctx: RequestContext
+): Promise<R<PlatformSubscription>> {
+  return withLive(db, id, async (tx, sub) => {
+    const r = await transitionSubscription(
+      tx,
+      id,
+      {
+        type: "cancel_requested",
+        at: new Date(),
+        immediately: input.immediately,
+      },
+      { cause: "admin_cancel" }
+    )
+    if (!r.ok)
+      return r.code === "INVALID_TRANSITION"
+        ? Code.INVALID_TRANSITION
+        : Code.SUBSCRIPTION_NOT_FOUND
+    await writePlatformAudit(tx, {
+      adminId: admin.id,
+      action: PLATFORM_AUDIT_ACTIONS.SUBSCRIPTION_CANCELED,
+      resource: "platform-subscription",
+      resourceId: id,
+      before: { status: sub.status },
+      after: { immediately: input.immediately, reason: input.reason },
+      ipAddress: ctx.ipAddress,
+    })
+    return null
+  })
+}
+
+export async function resumeSubscription(
+  db: DB,
+  admin: PlatformAdmin,
+  id: string,
+  input: PlatformResumeSubscription,
+  ctx: RequestContext
+): Promise<R<PlatformSubscription>> {
+  return withLive(db, id, async (tx, sub) => {
+    if (sub.status !== "canceling" && !sub.cancelAtPeriodEnd)
+      return Code.NOTHING_TO_RESUME
+    const r = await transitionSubscription(
+      tx,
+      id,
+      { type: "resume_requested", at: new Date() },
+      { cause: "admin_resume" }
+    )
+    if (!r.ok)
+      return r.code === "INVALID_TRANSITION"
+        ? Code.INVALID_TRANSITION
+        : Code.SUBSCRIPTION_NOT_FOUND
+    await writePlatformAudit(tx, {
+      adminId: admin.id,
+      action: PLATFORM_AUDIT_ACTIONS.SUBSCRIPTION_RESUMED,
+      resource: "platform-subscription",
+      resourceId: id,
+      before: { status: sub.status },
+      after: { reason: input.reason },
+      ipAddress: ctx.ipAddress,
+    })
+    return null
+  })
+}
+
+/** Change plan now (no trial, no provider). Replaces the live subscription, so the result is the new one. */
+export async function changeSubscriptionPlan(
+  db: DB,
+  admin: PlatformAdmin,
+  id: string,
+  input: PlatformChangeSubscription,
+  ctx: RequestContext
+): Promise<R<PlatformSubscription>> {
+  let newId: string | null = null
+  const res = await withLive(db, id, async (tx, sub) => {
+    const r = await assignPlanByAdmin(tx, {
+      orgId: sub.orgId,
+      planId: input.planId,
+      reason: input.reason,
+    })
+    if (!r.ok) return r.code
+    newId = r.subscriptionId
+    await writePlatformAudit(tx, {
+      adminId: admin.id,
+      action: PLATFORM_AUDIT_ACTIONS.SUBSCRIPTION_CHANGED,
+      resource: "platform-subscription",
+      resourceId: id,
+      after: {
+        planId: input.planId,
+        reason: input.reason,
+        newSubscriptionId: r.subscriptionId,
+      },
+      ipAddress: ctx.ipAddress,
+    })
+    return null
+  })
+  if (!res.success || !newId) return res
+  const dto = await getOne(db, newId)
+  return dto ? ok({ data: dto }) : res
+}

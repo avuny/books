@@ -1,4 +1,8 @@
-export const PLATFORM_ADMIN_STATUSES = ["invited", "active", "disabled"] as const
+export const PLATFORM_ADMIN_STATUSES = [
+  "invited",
+  "active",
+  "disabled",
+] as const
 export type PlatformAdminStatus = (typeof PLATFORM_ADMIN_STATUSES)[number]
 
 /** Login and session rules (PLATFORM-ADMIN-SPEC 3.2). */
@@ -25,4 +29,31 @@ export const PLATFORM_AUDIT_ACTIONS = {
   ROLE_DELETED: "deleted",
   ROLES_SEEDED: "seeded",
   BOOTSTRAP_INVITE_CREATED: "bootstrap",
+  PLAN_DRAFT_UPDATED: "draft_updated",
+  PLAN_PUBLISHED: "published",
+  PLAN_ROLLED_BACK: "rolled_back",
+  SIDEBAR_OVERRIDE_SET: "set",
+  SIDEBAR_OVERRIDE_REMOVED: "removed",
+  SEED_CHANGE_CREATED: "created",
+  SEED_CHANGE_EXPORTED: "exported",
+  SEED_CHANGE_CLOSED: "closed",
+  ORG_PLAN_ASSIGNED: "org_plan_assigned",
+  ORG_TRIAL_EXTENDED: "org_trial_extended",
+  ORG_OVERRIDE_SET: "org_override_set",
+  ORG_OVERRIDE_REMOVED: "org_override_removed",
+  USER_DISABLED: "user_disabled",
+  USER_ENABLED: "user_enabled",
+  USER_SESSIONS_REVOKED: "user_sessions_revoked",
+  PAYMENT_PROVIDER_CREATED: "payment_provider_created",
+  PAYMENT_PROVIDER_UPDATED: "payment_provider_updated",
+  SUBSCRIPTION_CANCELED: "subscription_canceled",
+  SUBSCRIPTION_RESUMED: "subscription_resumed",
+  SUBSCRIPTION_CHANGED: "subscription_changed",
+  TEMPLATE_SAVED: "template_saved",
+  TEMPLATE_TEST_SENT: "template_test_sent",
+  JOB_UPDATED: "job_updated",
+  JOB_RUN_NOW: "job_run_now",
+  PAYMENT_CONFIRMED: "payment_confirmed",
+  PAYMENT_REJECTED: "payment_rejected",
+  BANK_DETAILS_UPDATED: "bank_details_updated",
 } as const

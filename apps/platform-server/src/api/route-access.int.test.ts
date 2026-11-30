@@ -24,6 +24,16 @@ import {
   type PlatformRouteAccess,
 } from "./modules/platform-auth/platform-auth.permissions.js"
 import { PLATFORM_ADMIN_ROUTE_ACCESS } from "./modules/platform-admin/platform-admin.permissions.js"
+import { PLATFORM_REGISTRY_ROUTE_ACCESS } from "./modules/platform-registry/platform-registry.permissions.js"
+import { PLATFORM_ORGANIZATION_ROUTE_ACCESS } from "./modules/platform-organization/platform-organization.permissions.js"
+import { PAYMENT_PROVIDER_ROUTE_ACCESS } from "./modules/payment-provider/payment-provider.permissions.js"
+import { PLATFORM_JOB_ROUTE_ACCESS } from "./modules/platform-job/platform-job.permissions.js"
+import { PLATFORM_NOTIFICATION_ROUTE_ACCESS } from "./modules/platform-notification/platform-notification.permissions.js"
+import { PLATFORM_SUBSCRIPTION_ROUTE_ACCESS } from "./modules/platform-subscription/platform-subscription.permissions.js"
+import { PLATFORM_PAYMENT_ROUTE_ACCESS } from "./modules/platform-payment/platform-payment.permissions.js"
+import { PLATFORM_USER_ROUTE_ACCESS } from "./modules/platform-user/platform-user.permissions.js"
+import { PLATFORM_SEED_CHANGE_ROUTE_ACCESS } from "./modules/platform-seed-change/platform-seed-change.permissions.js"
+import { PLATFORM_PLAN_ROUTE_ACCESS } from "./modules/platform-plan/platform-plan.permissions.js"
 import { PLATFORM_ROLE_ROUTE_ACCESS } from "./modules/platform-role/platform-role.permissions.js"
 
 /**
@@ -68,11 +78,16 @@ const request = async <T>(
   }
 }
 
-const get = <T>(path: string, cookie?: string) => request<T>("GET", path, undefined, cookie)
-const post = <T>(path: string, json?: unknown, cookie?: string) => request<T>("POST", path, json, cookie)
-const patch = <T>(path: string, json: unknown, cookie?: string) => request<T>("PATCH", path, json, cookie)
-const put = <T>(path: string, json: unknown, cookie?: string) => request<T>("PUT", path, json, cookie)
-const del = <T>(path: string, cookie?: string) => request<T>("DELETE", path, undefined, cookie)
+const get = <T>(path: string, cookie?: string) =>
+  request<T>("GET", path, undefined, cookie)
+const post = <T>(path: string, json?: unknown, cookie?: string) =>
+  request<T>("POST", path, json, cookie)
+const patch = <T>(path: string, json: unknown, cookie?: string) =>
+  request<T>("PATCH", path, json, cookie)
+const put = <T>(path: string, json: unknown, cookie?: string) =>
+  request<T>("PUT", path, json, cookie)
+const del = <T>(path: string, cookie?: string) =>
+  request<T>("DELETE", path, undefined, cookie)
 
 const sessionCookieFrom = (setCookie: string | null): string => {
   expect(setCookie).toBeTruthy()
@@ -98,7 +113,11 @@ const bootstrapAndSignIn = async (): Promise<{
   expect(boot.created).toBe(true)
   const accept = await post<PlatformAcceptInviteResponse>(
     "/platform-auth/invites/accept",
-    { token: boot.inviteUrl!.split("token=")[1]!, name: "Owner One", password: PASSWORD }
+    {
+      token: boot.inviteUrl!.split("token=")[1]!,
+      name: "Owner One",
+      password: PASSWORD,
+    }
   )
   expect(accept.status, JSON.stringify(accept.body)).toBe(200)
   const { enrollmentTicket, totpSecret } = accept.body.data!
@@ -158,13 +177,26 @@ const ROUTE_ACCESS: Record<string, PlatformRouteAccess> = {
   ...PLATFORM_AUTH_ROUTE_ACCESS,
   ...PLATFORM_ADMIN_ROUTE_ACCESS,
   ...PLATFORM_ROLE_ROUTE_ACCESS,
+  ...PLATFORM_PLAN_ROUTE_ACCESS,
+  ...PLATFORM_REGISTRY_ROUTE_ACCESS,
+  ...PLATFORM_SEED_CHANGE_ROUTE_ACCESS,
+  ...PLATFORM_ORGANIZATION_ROUTE_ACCESS,
+  ...PLATFORM_USER_ROUTE_ACCESS,
+  ...PAYMENT_PROVIDER_ROUTE_ACCESS,
+  ...PLATFORM_JOB_ROUTE_ACCESS,
+  ...PLATFORM_NOTIFICATION_ROUTE_ACCESS,
+  ...PLATFORM_SUBSCRIPTION_ROUTE_ACCESS,
+  ...PLATFORM_PAYMENT_ROUTE_ACCESS,
 }
 
 const ADMIN_ID = "11111111-1111-4111-8111-111111111111"
 const ROLE_ID = "22222222-2222-4222-8222-222222222222"
 
 /** A concrete request for every permission-gated route. */
-const REQUESTS: Record<string, { method: string; path: string; body?: unknown }> = {
+const REQUESTS: Record<
+  string,
+  { method: string; path: string; body?: unknown }
+> = {
   "GET /platform-admins": { method: "GET", path: "/platform-admins" },
   "POST /platform-admins/invite": {
     method: "POST",
@@ -213,6 +245,229 @@ const REQUESTS: Record<string, { method: string; path: string; body?: unknown }>
     method: "POST",
     path: `/platform-roles/${ROLE_ID}/clone`,
     body: { key: "denied_clone", name: "Denied clone" },
+  },
+  "GET /platform-registry": { method: "GET", path: "/platform-registry" },
+  "GET /payment-providers": { method: "GET", path: "/payment-providers" },
+  "POST /payment-providers": {
+    method: "POST",
+    path: "/payment-providers",
+    body: { code: "denied", name: "Denied" },
+  },
+  "PATCH /payment-providers/{providerId}": {
+    method: "PATCH",
+    path: `/payment-providers/${ROLE_ID}`,
+    body: { name: "Denied" },
+  },
+  "GET /platform-jobs": { method: "GET", path: "/platform-jobs" },
+  "PATCH /platform-jobs/{jobKey}": {
+    method: "PATCH",
+    path: "/platform-jobs/override.expiry",
+    body: { enabled: false },
+  },
+  "POST /platform-jobs/{jobKey}/run": {
+    method: "POST",
+    path: "/platform-jobs/override.expiry/run",
+  },
+  "GET /platform-jobs/{jobKey}/runs": {
+    method: "GET",
+    path: "/platform-jobs/override.expiry/runs",
+  },
+  "GET /platform-subscriptions": {
+    method: "GET",
+    path: "/platform-subscriptions",
+  },
+  "POST /platform-subscriptions/{subscriptionId}/cancel": {
+    method: "POST",
+    path: `/platform-subscriptions/${ROLE_ID}/cancel`,
+    body: { reason: "denied test" },
+  },
+  "POST /platform-subscriptions/{subscriptionId}/resume": {
+    method: "POST",
+    path: `/platform-subscriptions/${ROLE_ID}/resume`,
+    body: { reason: "denied test" },
+  },
+  "POST /platform-subscriptions/{subscriptionId}/change": {
+    method: "POST",
+    path: `/platform-subscriptions/${ROLE_ID}/change`,
+    body: { planId: ROLE_ID, reason: "denied test" },
+  },
+  "GET /platform-payments": { method: "GET", path: "/platform-payments" },
+  "POST /platform-payments/{paymentId}/confirm": {
+    method: "POST",
+    path: `/platform-payments/${ROLE_ID}/confirm`,
+    body: {},
+  },
+  "POST /platform-payments/{paymentId}/reject": {
+    method: "POST",
+    path: `/platform-payments/${ROLE_ID}/reject`,
+    body: { reason: "denied test" },
+  },
+  "GET /platform-provider-events": {
+    method: "GET",
+    path: "/platform-provider-events",
+  },
+  "GET /platform-bank-details": {
+    method: "GET",
+    path: "/platform-bank-details",
+  },
+  "PUT /platform-bank-details": {
+    method: "PUT",
+    path: "/platform-bank-details",
+    body: { bankName: "B", accountName: "A", accountNumber: "1" },
+  },
+  "GET /platform-templates": { method: "GET", path: "/platform-templates" },
+  "PUT /platform-templates/{templateKey}/{locale}": {
+    method: "PUT",
+    path: "/platform-templates/trial.ending_reminder/en",
+    body: { subject: "Denied", body: "Denied" },
+  },
+  "POST /platform-templates/{templateKey}/{locale}/preview": {
+    method: "POST",
+    path: "/platform-templates/trial.ending_reminder/en/preview",
+    body: { subject: "Denied", body: "Denied" },
+  },
+  "POST /platform-templates/{templateKey}/{locale}/test": {
+    method: "POST",
+    path: "/platform-templates/trial.ending_reminder/en/test",
+  },
+  "GET /platform-notification-log": {
+    method: "GET",
+    path: "/platform-notification-log",
+  },
+  "GET /platform-users": { method: "GET", path: "/platform-users" },
+  "GET /platform-users/{userId}": {
+    method: "GET",
+    path: `/platform-users/${ROLE_ID}`,
+  },
+  "POST /platform-users/{userId}/disable": {
+    method: "POST",
+    path: `/platform-users/${ROLE_ID}/disable`,
+    body: { reason: "denied" },
+  },
+  "POST /platform-users/{userId}/enable": {
+    method: "POST",
+    path: `/platform-users/${ROLE_ID}/enable`,
+  },
+  "POST /platform-users/{userId}/revoke-sessions": {
+    method: "POST",
+    path: `/platform-users/${ROLE_ID}/revoke-sessions`,
+  },
+  "POST /platform-organizations/{orgId}/assign-plan": {
+    method: "POST",
+    path: `/platform-organizations/${ROLE_ID}/assign-plan`,
+    body: { planId: ROLE_ID, reason: "denied" },
+  },
+  "POST /platform-organizations/{orgId}/extend-trial": {
+    method: "POST",
+    path: `/platform-organizations/${ROLE_ID}/extend-trial`,
+    body: { days: 1, reason: "denied" },
+  },
+  "POST /platform-organizations/{orgId}/overrides": {
+    method: "POST",
+    path: `/platform-organizations/${ROLE_ID}/overrides`,
+    body: { key: "module.sales", value: true, reason: "denied" },
+  },
+  "POST /platform-organizations/{orgId}/overrides/remove": {
+    method: "POST",
+    path: `/platform-organizations/${ROLE_ID}/overrides/remove`,
+    body: { key: "module.sales", reason: "denied" },
+  },
+  "GET /platform-organizations": {
+    method: "GET",
+    path: "/platform-organizations",
+  },
+  "GET /platform-organizations/{orgId}": {
+    method: "GET",
+    path: `/platform-organizations/${ROLE_ID}`,
+  },
+  "GET /platform-role-defaults": {
+    method: "GET",
+    path: "/platform-role-defaults",
+  },
+  "GET /platform-seed-changes": {
+    method: "GET",
+    path: "/platform-seed-changes",
+  },
+  "POST /platform-seed-changes": {
+    method: "POST",
+    path: "/platform-seed-changes",
+    body: {
+      roleName: "Viewer",
+      title: "denied",
+      reason: "denied",
+      ops: [
+        {
+          op: "add",
+          effect: "allow",
+          resource: "role",
+          action: "update",
+          resourceId: "*",
+        },
+      ],
+    },
+  },
+  "POST /platform-seed-changes/{id}/export": {
+    method: "POST",
+    path: `/platform-seed-changes/${ROLE_ID}/export`,
+  },
+  "POST /platform-seed-changes/{id}/close": {
+    method: "POST",
+    path: `/platform-seed-changes/${ROLE_ID}/close`,
+  },
+  "GET /platform-sidebar-overrides": {
+    method: "GET",
+    path: "/platform-sidebar-overrides",
+  },
+  "PUT /platform-sidebar-overrides": {
+    method: "PUT",
+    path: "/platform-sidebar-overrides",
+    body: {
+      kind: "option",
+      name: "denied",
+      labelEn: null,
+      labelAr: null,
+      icon: null,
+      sortOrder: null,
+      hidden: true,
+    },
+  },
+  "DELETE /platform-sidebar-overrides/{kind}/{name}": {
+    method: "DELETE",
+    path: "/platform-sidebar-overrides/option/denied",
+  },
+  "GET /platform-catalog": { method: "GET", path: "/platform-catalog" },
+  "GET /platform-plans": { method: "GET", path: "/platform-plans" },
+  "GET /platform-plans/pricing-preview": {
+    method: "GET",
+    path: "/platform-plans/pricing-preview",
+  },
+  "GET /platform-plans/{planId}": {
+    method: "GET",
+    path: `/platform-plans/${ROLE_ID}`,
+  },
+  "PATCH /platform-plans/{planId}/draft": {
+    method: "PATCH",
+    path: `/platform-plans/${ROLE_ID}/draft`,
+    body: { set: [], remove: [] },
+  },
+  "GET /platform-plans/{planId}/draft/impact": {
+    method: "GET",
+    path: `/platform-plans/${ROLE_ID}/draft/impact`,
+  },
+  "POST /platform-plans/{planId}/draft/validate": {
+    method: "POST",
+    path: `/platform-plans/${ROLE_ID}/draft/validate`,
+    body: {},
+  },
+  "POST /platform-plans/{planId}/publish": {
+    method: "POST",
+    path: `/platform-plans/${ROLE_ID}/publish`,
+    body: {},
+  },
+  "POST /platform-plans/{planId}/rollback": {
+    method: "POST",
+    path: `/platform-plans/${ROLE_ID}/rollback`,
+    body: { version: 1 },
   },
 }
 
@@ -308,7 +563,10 @@ describe("route access (PAC4, generated from the route declarations)", () => {
 describe("audit coverage (PAC11)", () => {
   it("writes before/after audit rows for every mutating route", async () => {
     // Invite -> audited as invited/platform-invite (invites need >= 1 role)
-    const rolesList0 = await get<PlatformRoleDto[]>("/platform-roles", superCookie)
+    const rolesList0 = await get<PlatformRoleDto[]>(
+      "/platform-roles",
+      superCookie
+    )
     const viewerRole0 = rolesList0.body.data!.find((r) => r.key === "viewer")!
     const invite = await post<PlatformInviteAdminResponse>(
       "/platform-admins/invite",
@@ -317,7 +575,10 @@ describe("audit coverage (PAC11)", () => {
     )
     expect(invite.status, JSON.stringify(invite.body)).toBe(201)
     const inviteId = invite.body.data!.inviteId
-    const invited = await auditRows(PLATFORM_AUDIT_ACTIONS.ADMIN_INVITED, inviteId)
+    const invited = await auditRows(
+      PLATFORM_AUDIT_ACTIONS.ADMIN_INVITED,
+      inviteId
+    )
     expect(invited).toHaveLength(1)
     expect(invited[0]!.after).toMatchObject({ email: "target@avuny.dev" })
 
@@ -349,9 +610,13 @@ describe("audit coverage (PAC11)", () => {
       superCookie
     )
     expect(renamed.status, JSON.stringify(renamed.body)).toBe(200)
-    const updates = await auditRows(PLATFORM_AUDIT_ACTIONS.ADMIN_UPDATED, targetId)
+    const updates = await auditRows(
+      PLATFORM_AUDIT_ACTIONS.ADMIN_UPDATED,
+      targetId
+    )
     const rename = updates.find(
-      (row) => (row.after as { name?: string } | null)?.name === "Target Renamed"
+      (row) =>
+        (row.after as { name?: string } | null)?.name === "Target Renamed"
     )
     expect(rename, JSON.stringify(updates)).toBeTruthy()
     expect(rename!.before).toBeTruthy()
@@ -396,7 +661,10 @@ describe("audit coverage (PAC11)", () => {
     )
     expect(created.status, JSON.stringify(created.body)).toBe(201)
     const roleId = created.body.data!.id
-    const roleCreates = await auditRows(PLATFORM_AUDIT_ACTIONS.ROLE_CREATED, roleId)
+    const roleCreates = await auditRows(
+      PLATFORM_AUDIT_ACTIONS.ROLE_CREATED,
+      roleId
+    )
     expect(roleCreates).toHaveLength(1)
     expect(roleCreates[0]!.after).toMatchObject({ key: "audit_role" })
 
@@ -444,7 +712,10 @@ describe("audit coverage (PAC11)", () => {
     )
     expect(sessions.status, JSON.stringify(sessions.body)).toBe(200)
     const other = sessions.body.data!.find((s) => !s.current)!
-    const revoked = await del(`/platform-auth/sessions/${other.id}`, secondCookie)
+    const revoked = await del(
+      `/platform-auth/sessions/${other.id}`,
+      secondCookie
+    )
     expect(revoked.status, JSON.stringify(revoked.body)).toBe(200)
     const revokes = await auditRows(
       PLATFORM_AUDIT_ACTIONS.ADMIN_SESSION_REVOKED,

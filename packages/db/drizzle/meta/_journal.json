@@ -264,8 +264,127 @@
     {
       "idx": 37,
       "version": "7",
-      "when": 1796023092149,
-      "tag": "0037_assembly_cost_type",
+      "when": 1795872056852,
+      "tag": "0037_inventory_costing_foundation",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1795889606050,
+      "tag": "0038_billing_entitlement_schema",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1795898729661,
+      "tag": "0039_legacy_plan_and_subscriptions",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1795900611279,
+      "tag": "0040_items_sku_barcode",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1795901636277,
+      "tag": "0041_data_exchange_foundation",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1795906879816,
+      "tag": "0042_catalog_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1795907806982,
+      "tag": "0043_plan_versions",
+      "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1795917648825,
+      "tag": "0044_subscription_pending_version",
+      "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1795923995360,
+      "tag": "0045_sidebar_overrides",
+      "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1795927630596,
+      "tag": "0046_seed_change_requests",
+      "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1795937514394,
+      "tag": "0047_payment_providers",
+      "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1795943851014,
+      "tag": "0048_subscription_lifecycle",
+      "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1795957419218,
+      "tag": "0049_scheduled_jobs",
+      "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1795968234920,
+      "tag": "0050_notification_templates_and_log",
+      "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1795975186926,
+      "tag": "0051_provider_events",
+      "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1795982241056,
+      "tag": "0052_invoices_and_payments",
+      "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1795986333584,
+      "tag": "0053_invoice_plan",
+      "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1795972070920,
+      "tag": "0054_crm_leads",
       "breakpoints": true
     }
   ]

@@ -1,4 +1,16 @@
-import { PlatformManagementErrorCode as Code } from "@avuny/contracts/platform-admin"
+import {
+  PlatformManagementErrorCode as Code,
+  PlatformPlanErrorCode as PlanCode,
+  PlatformOrganizationErrorCode,
+  PaymentProviderErrorCode,
+  PlatformJobErrorCode,
+  PlatformSubscriptionErrorCode,
+  PlatformPaymentErrorCode,
+  PlatformTemplateErrorCode,
+  PlatformUserErrorCode,
+  PlatformSeedChangeErrorCode,
+  PlatformSidebarOverrideErrorCode,
+} from "@avuny/contracts/platform-admin"
 
 /** HTTP mapping for admin and role management errors (A1-05). */
 export const platformManagementErrorsHttpMap = {
@@ -53,5 +65,222 @@ export const platformManagementErrorsHttpMap = {
   [Code.INVALID_PERMISSIONS]: {
     statusCode: 422,
     responseMessage: "Unknown permission",
+  },
+} as const
+
+/** HTTP mapping for plan configurator errors (A2-02). */
+export const platformPlanErrorsHttpMap = {
+  [PlanCode.PLAN_NOT_FOUND]: {
+    statusCode: 404,
+    responseMessage: "Plan not found",
+  },
+  [PlanCode.VERSION_NOT_FOUND]: {
+    statusCode: 404,
+    responseMessage: "Version not found",
+  },
+  [PlanCode.NO_DRAFT]: {
+    statusCode: 409,
+    responseMessage: "This plan has no draft",
+  },
+  [PlanCode.DRAFT_EXISTS]: {
+    statusCode: 409,
+    responseMessage: "This plan already has a draft",
+  },
+  [PlanCode.PLAN_INVALID]: {
+    statusCode: 422,
+    responseMessage: "The draft has problems",
+  },
+} as const
+
+/** HTTP mapping for sidebar override errors (A3-02). */
+export const platformSidebarOverrideErrorsHttpMap = {
+  [PlatformSidebarOverrideErrorCode.UNKNOWN_KEY]: {
+    statusCode: 422,
+    responseMessage: "That key is not in the registry",
+  },
+  [PlatformSidebarOverrideErrorCode.OVERRIDE_NOT_FOUND]: {
+    statusCode: 404,
+    responseMessage: "No override for that key",
+  },
+} as const
+
+/** HTTP mapping for seed change request errors (A3-03). */
+export const platformSeedChangeErrorsHttpMap = {
+  [PlatformSeedChangeErrorCode.ROLE_NOT_FOUND]: {
+    statusCode: 404,
+    responseMessage: "That built-in role does not exist in code",
+  },
+  [PlatformSeedChangeErrorCode.CHANGE_INVALID]: {
+    statusCode: 422,
+    responseMessage: "The change does not fit the registry or the role",
+  },
+  [PlatformSeedChangeErrorCode.REQUEST_NOT_FOUND]: {
+    statusCode: 404,
+    responseMessage: "Change request not found",
+  },
+  [PlatformSeedChangeErrorCode.REQUEST_CLOSED]: {
+    statusCode: 409,
+    responseMessage: "This change request is closed",
+  },
+} as const
+
+/** HTTP mapping for organization screens (A4-01). */
+export const platformOrganizationErrorsHttpMap = {
+  [PlatformOrganizationErrorCode.ORGANIZATION_NOT_FOUND]: {
+    statusCode: 404,
+    responseMessage: "Organization not found",
+  },
+  [PlatformOrganizationErrorCode.INVALID_CURSOR]: {
+    statusCode: 422,
+    responseMessage: "Invalid cursor",
+  },
+  [PlatformOrganizationErrorCode.PLAN_NOT_FOUND]: {
+    statusCode: 404,
+    responseMessage: "Plan not found",
+  },
+  [PlatformOrganizationErrorCode.PLAN_NOT_PUBLISHED]: {
+    statusCode: 409,
+    responseMessage: "That plan has no published version",
+  },
+  [PlatformOrganizationErrorCode.ALREADY_ON_PLAN]: {
+    statusCode: 409,
+    responseMessage: "The organization is already on that plan",
+  },
+  [PlatformOrganizationErrorCode.NO_TRIAL]: {
+    statusCode: 409,
+    responseMessage: "The organization has no running trial",
+  },
+  [PlatformOrganizationErrorCode.ENTITLEMENT_KEY_UNKNOWN]: {
+    statusCode: 422,
+    responseMessage: "Unknown entitlement key",
+  },
+  [PlatformOrganizationErrorCode.OVERRIDE_NOT_FOUND]: {
+    statusCode: 404,
+    responseMessage: "No such override",
+  },
+} as const
+
+/** HTTP mapping for tenant user screens (A4-03). */
+export const platformUserErrorsHttpMap = {
+  [PlatformUserErrorCode.USER_NOT_FOUND]: {
+    statusCode: 404,
+    responseMessage: "User not found",
+  },
+  [PlatformUserErrorCode.INVALID_CURSOR]: {
+    statusCode: 422,
+    responseMessage: "Invalid cursor",
+  },
+  [PlatformUserErrorCode.ALREADY_DISABLED]: {
+    statusCode: 409,
+    responseMessage: "This user is already disabled",
+  },
+  [PlatformUserErrorCode.NOT_DISABLED]: {
+    statusCode: 409,
+    responseMessage: "This user is not disabled",
+  },
+  [PlatformUserErrorCode.PROTECTED_USER]: {
+    statusCode: 403,
+    responseMessage: "This user cannot be disabled from the panel",
+  },
+} as const
+
+/** HTTP mapping for payment gateways (A5-04). */
+export const paymentProviderErrorsHttpMap = {
+  [PaymentProviderErrorCode.PROVIDER_NOT_FOUND]: {
+    statusCode: 404,
+    responseMessage: "Payment gateway not found",
+  },
+  [PaymentProviderErrorCode.PROVIDER_EXISTS]: {
+    statusCode: 409,
+    responseMessage: "This gateway already exists for that environment",
+  },
+} as const
+
+/** HTTP mapping for scheduled jobs (A6-04). */
+export const platformJobErrorsHttpMap = {
+  [PlatformJobErrorCode.JOB_NOT_FOUND]: {
+    statusCode: 404,
+    responseMessage: "Job not found",
+  },
+  [PlatformJobErrorCode.JOB_BAD_SCHEDULE]: {
+    statusCode: 422,
+    responseMessage:
+      "Schedule must be a valid cron expression, at least 5 minutes apart",
+  },
+  [PlatformJobErrorCode.JOB_BAD_PARAMS]: {
+    statusCode: 422,
+    responseMessage: "Parameters are not valid for this job",
+  },
+} as const
+
+/** HTTP mapping for subscriptions (A4-04). */
+export const platformSubscriptionErrorsHttpMap = {
+  [PlatformSubscriptionErrorCode.SUBSCRIPTION_NOT_FOUND]: {
+    statusCode: 404,
+    responseMessage: "Subscription not found",
+  },
+  [PlatformSubscriptionErrorCode.PLAN_NOT_FOUND]: {
+    statusCode: 404,
+    responseMessage: "Plan not found",
+  },
+  [PlatformSubscriptionErrorCode.SUBSCRIPTION_NOT_LIVE]: {
+    statusCode: 409,
+    responseMessage: "This subscription is no longer live",
+  },
+  [PlatformSubscriptionErrorCode.NOTHING_TO_RESUME]: {
+    statusCode: 409,
+    responseMessage: "This subscription is not set to cancel",
+  },
+  [PlatformSubscriptionErrorCode.ALREADY_ON_PLAN]: {
+    statusCode: 409,
+    responseMessage: "Already on that plan",
+  },
+  [PlatformSubscriptionErrorCode.INVALID_TRANSITION]: {
+    statusCode: 409,
+    responseMessage: "That change is not allowed in the current state",
+  },
+  [PlatformSubscriptionErrorCode.PLAN_NOT_PUBLISHED]: {
+    statusCode: 422,
+    responseMessage: "That plan has no published version",
+  },
+} as const
+
+/** HTTP mapping for notification templates (A6-03). */
+export const platformTemplateErrorsHttpMap = {
+  [PlatformTemplateErrorCode.TEMPLATE_NOT_FOUND]: {
+    statusCode: 404,
+    responseMessage: "Template not found",
+  },
+  [PlatformTemplateErrorCode.TEMPLATE_BAD_VARIABLE]: {
+    statusCode: 422,
+    responseMessage: "The text uses a variable this template does not allow",
+  },
+  [PlatformTemplateErrorCode.TEMPLATE_SEND_FAILED]: {
+    statusCode: 409,
+    responseMessage: "The message could not be sent",
+  },
+} as const
+
+/** HTTP mapping for payment review (A5-02). */
+export const platformPaymentErrorsHttpMap = {
+  [PlatformPaymentErrorCode.PAYMENT_NOT_FOUND]: {
+    statusCode: 404,
+    responseMessage: "Payment not found",
+  },
+  [PlatformPaymentErrorCode.PAYMENT_NOT_PENDING]: {
+    statusCode: 409,
+    responseMessage: "This payment was already reviewed",
+  },
+  [PlatformPaymentErrorCode.INVOICE_NOT_OPEN]: {
+    statusCode: 409,
+    responseMessage: "The invoice is no longer open",
+  },
+  [PlatformPaymentErrorCode.BANK_DETAILS_INVALID]: {
+    statusCode: 422,
+    responseMessage: "Bank details are not valid",
+  },
+  [PlatformPaymentErrorCode.PAYMENT_CURRENCY_MISMATCH]: {
+    statusCode: 422,
+    responseMessage: "Payment currency does not match the invoice",
   },
 } as const

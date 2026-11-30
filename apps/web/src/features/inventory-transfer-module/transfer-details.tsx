@@ -5,6 +5,7 @@ import { toast } from "sonner"
 import { parseApiError } from "@workspace/ui/lib/api-error"
 import { ConfirmDialog } from "@workspace/ui/blocks/data-table"
 import { Button } from "@workspace/ui/components/button"
+import { StatusProgress } from "@workspace/ui/blocks/ui/status-progress"
 import { Input } from "@workspace/ui/components/input"
 import { Label } from "@workspace/ui/components/label"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@workspace/ui/components/dialog"
@@ -23,6 +24,8 @@ import {
   useTransferAbilities,
 } from "./inventory-transfer-api"
 import { TransferStatusBadge } from "./status-badge"
+import { TRANSFER_PROGRESS_STEPS, transferProgress } from "./lib"
+import { ReceiveRow } from "./receive-row"
 import { formatQuantity } from "@/lib/format-quantity"
 
 type Confirm = "dispatch" | "cancel" | "delete" | "returnRest" | "closeShort" | "reverseDispatch" | { receiptId: string }
@@ -114,6 +117,10 @@ export function TransferDetails({ orgId, transferId, onBack }: { orgId: string; 
         <h1 className="text-xl font-semibold text-foreground">{transfer.number}</h1>
         <TransferStatusBadge status={transfer.status} />
       </div>
+      <StatusProgress
+        steps={TRANSFER_PROGRESS_STEPS.map((key) => ({ key, label: t(`labels.status.${key}`, { defaultValue: key }) }))}
+        {...transferProgress(transfer.status)}
+      />
       <div className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-3">
         <div><span className="text-muted-foreground">{t("ui.details.from")}: </span>{transfer.sourceWarehouseName}</div>
         <div><span className="text-muted-foreground">{t("ui.details.to")}: </span>{transfer.destinationWarehouseName}</div>
@@ -219,16 +226,19 @@ export function TransferDetails({ orgId, transferId, onBack }: { orgId: string; 
           </DialogHeader>
           <div className="space-y-3">
             {allocations.map(({ line, a }) => (
-              <div key={a.id} className="grid grid-cols-[1fr_auto_8rem] items-center gap-3 text-sm">
-                <span>{line.itemName}{a.batchNumber ? ` (${t("ui.details.batch")} ${a.batchNumber})` : ""}</span>
-                <span className="tabular-nums text-muted-foreground">{t("ui.details.pending")}: {formatQuantity(a.pendingBaseQty)}</span>
-                <Input
-                  inputMode="decimal"
-                  aria-label={t("ui.details.receiveNow")}
-                  value={qty[a.id] ?? ""}
-                  onChange={(e) => setQty((q) => ({ ...q, [a.id]: e.target.value }))}
-                />
-              </div>
+              <ReceiveRow
+                key={a.id}
+                orgId={orgId}
+                itemId={line.itemId}
+                defaultUnitId={line.unitId}
+                label={`${line.itemName ?? ""}${a.batchNumber ? ` (${t("ui.details.batch")} ${a.batchNumber})` : ""}`}
+                pendingLabel={t("ui.details.pending")}
+                qtyLabel={t("ui.details.receiveNow")}
+                pendingBaseQty={a.pendingBaseQty}
+                baseQty={qty[a.id] ?? ""}
+                baseSymbol={line.baseUnitSymbol ?? ""}
+                onBaseQtyChange={(v) => setQty((q) => ({ ...q, [a.id]: v }))}
+              />
             ))}
             <div className="space-y-1.5">
               <Label>{t("ui.details.note")}</Label>

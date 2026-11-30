@@ -12,6 +12,8 @@ export interface PaymentTermRepository {
   list(orgId: string, opts: { includeInactive: boolean }, tx?: Tx): Promise<PaymentTerm[]>
   findById(orgId: string, id: string, tx?: Tx): Promise<PaymentTerm | null>
   /** Case-insensitive match among ACTIVE terms, optionally ignoring one id. */
+  /** Natural key lookup for the importer: a term by its org-unique code (any status). */
+  findByCode(orgId: string, code: string, tx?: Tx): Promise<PaymentTerm | null>
   findActiveByName(orgId: string, name: string, exceptId?: string, tx?: Tx): Promise<PaymentTerm | null>
   count(orgId: string, tx?: Tx): Promise<number>
   countSystem(orgId: string, tx?: Tx): Promise<number>

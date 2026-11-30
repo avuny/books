@@ -10,6 +10,11 @@ export const itemErrorsHttpMap = {
     responseMessage: "You do not have access to this item",
   },
   ITEM_NAME_TAKEN: { statusCode: 409, responseMessage: "An item with this name already exists" },
+  ITEM_SKU_EXISTS: { statusCode: 409, responseMessage: "An item with this SKU already exists" },
+  ITEM_BARCODE_EXISTS: {
+    statusCode: 409,
+    responseMessage: "An item with this barcode already exists",
+  },
   ITEM_CATEGORY_INVALID: {
     statusCode: 422,
     responseMessage: "Choose an active category from this organization",
@@ -54,6 +59,10 @@ export const itemErrorsHttpMap = {
   ITEM_EXPIRY_DATE_REQUIRED: {
     statusCode: 422,
     responseMessage: "Expiry date is required for expiry-tracked items",
+  },
+  ITEM_VALUATION_METHOD_NOT_READY: {
+    statusCode: 422,
+    responseMessage: "Weighted average costing is not available yet. Use FIFO.",
   },
   ITEM_LOCKED_FIELD: {
     statusCode: 409,

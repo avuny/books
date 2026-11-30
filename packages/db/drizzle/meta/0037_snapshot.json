@@ -1,5 +1,5 @@
 {
-  "id": "e36a1a90-13f0-42ee-ab78-4580a47f1d2c",
+  "id": "85e03290-d7c4-44c3-aad3-f7aa43f6bcc5",
   "prevId": "00b156c3-e711-40f5-a896-49cca6d9c885",
   "version": "7",
   "dialect": "postgresql",
@@ -1567,204 +1567,6 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.assembly_cost_types": {
-      "name": "assembly_cost_types",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "org_id": {
-          "name": "org_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "code": {
-          "name": "code",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kind": {
-          "name": "kind",
-          "type": "assembly_cost_kind",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "default_rate_minor": {
-          "name": "default_rate_minor",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "unit_label": {
-          "name": "unit_label",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "is_active": {
-          "name": "is_active",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": true
-        },
-        "notes": {
-          "name": "notes",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "ux_assembly_cost_type_org_name": {
-          "name": "ux_assembly_cost_type_org_name",
-          "columns": [
-            {
-              "expression": "org_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "lower(\"name\")",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "ix_assembly_cost_type_org_active": {
-          "name": "ix_assembly_cost_type_org_active",
-          "columns": [
-            {
-              "expression": "org_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "is_active",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "assembly_cost_types_org_id_organizations_id_fk": {
-          "name": "assembly_cost_types_org_id_organizations_id_fk",
-          "tableFrom": "assembly_cost_types",
-          "tableTo": "organizations",
-          "columnsFrom": [
-            "org_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "assembly_cost_types_created_by_users_id_fk": {
-          "name": "assembly_cost_types_created_by_users_id_fk",
-          "tableFrom": "assembly_cost_types",
-          "tableTo": "users",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "ux_assembly_cost_type_org_id": {
-          "name": "ux_assembly_cost_type_org_id",
-          "nullsNotDistinct": false,
-          "columns": [
-            "org_id",
-            "id"
-          ]
-        },
-        "ux_assembly_cost_type_org_code": {
-          "name": "ux_assembly_cost_type_org_code",
-          "nullsNotDistinct": false,
-          "columns": [
-            "org_id",
-            "code"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "ck_assembly_cost_type_name_len": {
-          "name": "ck_assembly_cost_type_name_len",
-          "value": "char_length(\"assembly_cost_types\".\"name\") BETWEEN 1 AND 80"
-        },
-        "ck_assembly_cost_type_code_len": {
-          "name": "ck_assembly_cost_type_code_len",
-          "value": "\"assembly_cost_types\".\"code\" is null or char_length(\"assembly_cost_types\".\"code\") between 1 and 40"
-        },
-        "ck_assembly_cost_type_unit_label_len": {
-          "name": "ck_assembly_cost_type_unit_label_len",
-          "value": "\"assembly_cost_types\".\"unit_label\" is null or char_length(\"assembly_cost_types\".\"unit_label\") between 1 and 20"
-        },
-        "ck_assembly_cost_type_notes_len": {
-          "name": "ck_assembly_cost_type_notes_len",
-          "value": "\"assembly_cost_types\".\"notes\" is null or char_length(\"assembly_cost_types\".\"notes\") <= 300"
-        },
-        "ck_assembly_cost_type_rate": {
-          "name": "ck_assembly_cost_type_rate",
-          "value": "\"assembly_cost_types\".\"default_rate_minor\" is null or \"assembly_cost_types\".\"default_rate_minor\" >= 0"
-        }
-      },
       "isRLSEnabled": false
     },
     "public.batches": {
@@ -3445,13 +3247,27 @@
           "name": "outgoing_movement_line_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "cost_layer_id": {
           "name": "cost_layer_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "inventory_cost_allocation_kind",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'ISSUE'"
+        },
+        "conversion_entry_id": {
+          "name": "conversion_entry_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
         },
         "allocated_qty": {
           "name": "allocated_qty",
@@ -3573,6 +3389,21 @@
           ],
           "onDelete": "restrict",
           "onUpdate": "no action"
+        },
+        "fk_inventory_cost_allocation_conversion_entry": {
+          "name": "fk_inventory_cost_allocation_conversion_entry",
+          "tableFrom": "inventory_cost_allocations",
+          "tableTo": "inventory_cost_entries",
+          "columnsFrom": [
+            "org_id",
+            "conversion_entry_id"
+          ],
+          "columnsTo": [
+            "org_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -3588,6 +3419,10 @@
       },
       "policies": {},
       "checkConstraints": {
+        "ck_inventory_cost_allocation_kind_link": {
+          "name": "ck_inventory_cost_allocation_kind_link",
+          "value": "(\"inventory_cost_allocations\".\"kind\" = 'ISSUE' and \"inventory_cost_allocations\".\"outgoing_movement_line_id\" is not null and \"inventory_cost_allocations\".\"conversion_entry_id\" is null) or (\"inventory_cost_allocations\".\"kind\" = 'CONVERSION' and \"inventory_cost_allocations\".\"outgoing_movement_line_id\" is null and \"inventory_cost_allocations\".\"conversion_entry_id\" is not null)"
+        },
         "ck_inventory_cost_allocation_qty_positive": {
           "name": "ck_inventory_cost_allocation_qty_positive",
           "value": "\"inventory_cost_allocations\".\"allocated_qty\" > 0"
@@ -3595,6 +3430,423 @@
         "ck_inventory_cost_allocation_value_non_negative": {
           "name": "ck_inventory_cost_allocation_value_non_negative",
           "value": "\"inventory_cost_allocations\".\"allocated_value\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.inventory_cost_entries": {
+      "name": "inventory_cost_entries",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "org_id": {
+          "name": "org_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "pool_id": {
+          "name": "pool_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "item_id": {
+          "name": "item_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "movement_line_id": {
+          "name": "movement_line_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "kind": {
+          "name": "kind",
+          "type": "inventory_cost_entry_kind",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "qty_delta": {
+          "name": "qty_delta",
+          "type": "numeric(18, 6)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "value_delta": {
+          "name": "value_delta",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "qty_after": {
+          "name": "qty_after",
+          "type": "numeric(18, 6)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "value_after": {
+          "name": "value_after",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "unit_cost": {
+          "name": "unit_cost",
+          "type": "numeric(30, 10)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "seq": {
+          "name": "seq",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cost_source": {
+          "name": "cost_source",
+          "type": "inventory_cost_source",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "is_zero_cost": {
+          "name": "is_zero_cost",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "zero_cost_reason": {
+          "name": "zero_cost_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "proposed_value_minor": {
+          "name": "proposed_value_minor",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "source_entry_id": {
+          "name": "source_entry_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reverses_entry_id": {
+          "name": "reverses_entry_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "currency": {
+          "name": "currency",
+          "type": "char(3)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "effective_at": {
+          "name": "effective_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "is_backdated": {
+          "name": "is_backdated",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "ux_inventory_cost_entry_org_movement_line": {
+          "name": "ux_inventory_cost_entry_org_movement_line",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "movement_line_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"inventory_cost_entries\".\"movement_line_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ux_inventory_cost_entry_org_reverses": {
+          "name": "ux_inventory_cost_entry_org_reverses",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "reverses_entry_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"inventory_cost_entries\".\"reverses_entry_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ix_inventory_cost_entry_org_item_seq": {
+          "name": "ix_inventory_cost_entry_org_item_seq",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "item_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "seq",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ix_inventory_cost_entry_org_source_entry": {
+          "name": "ix_inventory_cost_entry_org_source_entry",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "source_entry_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"inventory_cost_entries\".\"source_entry_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ix_inventory_cost_entry_org_effective": {
+          "name": "ix_inventory_cost_entry_org_effective",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "effective_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "inventory_cost_entries_org_id_organizations_id_fk": {
+          "name": "inventory_cost_entries_org_id_organizations_id_fk",
+          "tableFrom": "inventory_cost_entries",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "org_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "inventory_cost_entries_created_by_users_id_fk": {
+          "name": "inventory_cost_entries_created_by_users_id_fk",
+          "tableFrom": "inventory_cost_entries",
+          "tableTo": "users",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "fk_inventory_cost_entry_pool": {
+          "name": "fk_inventory_cost_entry_pool",
+          "tableFrom": "inventory_cost_entries",
+          "tableTo": "inventory_cost_pools",
+          "columnsFrom": [
+            "org_id",
+            "pool_id"
+          ],
+          "columnsTo": [
+            "org_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "fk_inventory_cost_entry_item": {
+          "name": "fk_inventory_cost_entry_item",
+          "tableFrom": "inventory_cost_entries",
+          "tableTo": "items",
+          "columnsFrom": [
+            "org_id",
+            "item_id"
+          ],
+          "columnsTo": [
+            "org_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "fk_inventory_cost_entry_movement_line": {
+          "name": "fk_inventory_cost_entry_movement_line",
+          "tableFrom": "inventory_cost_entries",
+          "tableTo": "stock_movement_lines",
+          "columnsFrom": [
+            "org_id",
+            "movement_line_id"
+          ],
+          "columnsTo": [
+            "org_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "fk_inventory_cost_entry_source_entry": {
+          "name": "fk_inventory_cost_entry_source_entry",
+          "tableFrom": "inventory_cost_entries",
+          "tableTo": "inventory_cost_entries",
+          "columnsFrom": [
+            "org_id",
+            "source_entry_id"
+          ],
+          "columnsTo": [
+            "org_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "fk_inventory_cost_entry_reverses_entry": {
+          "name": "fk_inventory_cost_entry_reverses_entry",
+          "tableFrom": "inventory_cost_entries",
+          "tableTo": "inventory_cost_entries",
+          "columnsFrom": [
+            "org_id",
+            "reverses_entry_id"
+          ],
+          "columnsTo": [
+            "org_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "ux_inventory_cost_entry_org_id": {
+          "name": "ux_inventory_cost_entry_org_id",
+          "nullsNotDistinct": false,
+          "columns": [
+            "org_id",
+            "id"
+          ]
+        },
+        "ux_inventory_cost_entry_org_pool_seq": {
+          "name": "ux_inventory_cost_entry_org_pool_seq",
+          "nullsNotDistinct": false,
+          "columns": [
+            "org_id",
+            "pool_id",
+            "seq"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "ck_inventory_cost_entry_seq_positive": {
+          "name": "ck_inventory_cost_entry_seq_positive",
+          "value": "\"inventory_cost_entries\".\"seq\" > 0"
+        },
+        "ck_inventory_cost_entry_qty_after_non_negative": {
+          "name": "ck_inventory_cost_entry_qty_after_non_negative",
+          "value": "\"inventory_cost_entries\".\"qty_after\" >= 0"
+        },
+        "ck_inventory_cost_entry_value_after_non_negative": {
+          "name": "ck_inventory_cost_entry_value_after_non_negative",
+          "value": "\"inventory_cost_entries\".\"value_after\" >= 0"
+        },
+        "ck_inventory_cost_entry_empty_has_no_value": {
+          "name": "ck_inventory_cost_entry_empty_has_no_value",
+          "value": "\"inventory_cost_entries\".\"qty_after\" > 0 or \"inventory_cost_entries\".\"value_after\" = 0"
+        },
+        "ck_inventory_cost_entry_movement_line_required": {
+          "name": "ck_inventory_cost_entry_movement_line_required",
+          "value": "\"inventory_cost_entries\".\"movement_line_id\" is not null or \"inventory_cost_entries\".\"kind\" in ('CONVERSION', 'REVALUATION')"
+        },
+        "ck_inventory_cost_entry_zero_reason": {
+          "name": "ck_inventory_cost_entry_zero_reason",
+          "value": "(\"inventory_cost_entries\".\"zero_cost_reason\" is null or \"inventory_cost_entries\".\"zero_cost_reason\" in ('SAMPLE', 'PROMOTION', 'FREE_ISSUE', 'OTHER')) and (\"inventory_cost_entries\".\"is_zero_cost\" = false or \"inventory_cost_entries\".\"cost_source\" = 'INHERITED' or \"inventory_cost_entries\".\"zero_cost_reason\" is not null)"
         }
       },
       "isRLSEnabled": false
@@ -3681,6 +3933,27 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true
+        },
+        "cost_source": {
+          "name": "cost_source",
+          "type": "inventory_cost_source",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "is_zero_cost": {
+          "name": "is_zero_cost",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "needs_review": {
+          "name": "needs_review",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "created_at": {
           "name": "created_at",
@@ -4019,6 +4292,220 @@
       },
       "isRLSEnabled": false
     },
+    "public.inventory_cost_pools": {
+      "name": "inventory_cost_pools",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "org_id": {
+          "name": "org_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "item_id": {
+          "name": "item_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "scope_warehouse_id": {
+          "name": "scope_warehouse_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "currency": {
+          "name": "currency",
+          "type": "char(3)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "on_hand_qty": {
+          "name": "on_hand_qty",
+          "type": "numeric(18, 6)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'0'"
+        },
+        "total_value": {
+          "name": "total_value",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "avg_unit_cost": {
+          "name": "avg_unit_cost",
+          "type": "numeric(30, 10)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'0'"
+        },
+        "last_unit_cost": {
+          "name": "last_unit_cost",
+          "type": "numeric(30, 10)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'0'"
+        },
+        "seq": {
+          "name": "seq",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "ux_inventory_cost_pool_org_item_global": {
+          "name": "ux_inventory_cost_pool_org_item_global",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "item_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"inventory_cost_pools\".\"scope_warehouse_id\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ux_inventory_cost_pool_org_item_warehouse": {
+          "name": "ux_inventory_cost_pool_org_item_warehouse",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "item_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "scope_warehouse_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"inventory_cost_pools\".\"scope_warehouse_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "inventory_cost_pools_org_id_organizations_id_fk": {
+          "name": "inventory_cost_pools_org_id_organizations_id_fk",
+          "tableFrom": "inventory_cost_pools",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "org_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "fk_inventory_cost_pool_item": {
+          "name": "fk_inventory_cost_pool_item",
+          "tableFrom": "inventory_cost_pools",
+          "tableTo": "items",
+          "columnsFrom": [
+            "org_id",
+            "item_id"
+          ],
+          "columnsTo": [
+            "org_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "fk_inventory_cost_pool_warehouse": {
+          "name": "fk_inventory_cost_pool_warehouse",
+          "tableFrom": "inventory_cost_pools",
+          "tableTo": "warehouses",
+          "columnsFrom": [
+            "org_id",
+            "scope_warehouse_id"
+          ],
+          "columnsTo": [
+            "org_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "ux_inventory_cost_pool_org_id": {
+          "name": "ux_inventory_cost_pool_org_id",
+          "nullsNotDistinct": false,
+          "columns": [
+            "org_id",
+            "id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "ck_inventory_cost_pool_qty_non_negative": {
+          "name": "ck_inventory_cost_pool_qty_non_negative",
+          "value": "\"inventory_cost_pools\".\"on_hand_qty\" >= 0"
+        },
+        "ck_inventory_cost_pool_value_non_negative": {
+          "name": "ck_inventory_cost_pool_value_non_negative",
+          "value": "\"inventory_cost_pools\".\"total_value\" >= 0"
+        },
+        "ck_inventory_cost_pool_empty_has_no_value": {
+          "name": "ck_inventory_cost_pool_empty_has_no_value",
+          "value": "\"inventory_cost_pools\".\"on_hand_qty\" > 0 or \"inventory_cost_pools\".\"total_value\" = 0"
+        },
+        "ck_inventory_cost_pool_seq_non_negative": {
+          "name": "ck_inventory_cost_pool_seq_non_negative",
+          "value": "\"inventory_cost_pools\".\"seq\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.inventory_adjustment_lines": {
       "name": "inventory_adjustment_lines",
       "schema": "",
@@ -4111,6 +4598,44 @@
         "notes": {
           "name": "notes",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cost_value_minor": {
+          "name": "cost_value_minor",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "unit_cost": {
+          "name": "unit_cost",
+          "type": "numeric(30, 10)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cost_source": {
+          "name": "cost_source",
+          "type": "inventory_cost_source",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "is_zero_cost": {
+          "name": "is_zero_cost",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "zero_cost_reason": {
+          "name": "zero_cost_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "proposed_unit_cost": {
+          "name": "proposed_unit_cost",
+          "type": "numeric(30, 10)",
           "primaryKey": false,
           "notNull": false
         },
@@ -4310,6 +4835,10 @@
       },
       "policies": {},
       "checkConstraints": {
+        "ck_inventory_adjustment_line_cost_non_negative": {
+          "name": "ck_inventory_adjustment_line_cost_non_negative",
+          "value": "\"inventory_adjustment_lines\".\"cost_value_minor\" is null or \"inventory_adjustment_lines\".\"cost_value_minor\" >= 0"
+        },
         "ck_inventory_adjustment_line_notes_len": {
           "name": "ck_inventory_adjustment_line_notes_len",
           "value": "\"inventory_adjustment_lines\".\"notes\" is null or char_length(\"inventory_adjustment_lines\".\"notes\") <= 500"
@@ -18328,17 +18857,6 @@
         "CLOSED"
       ]
     },
-    "public.assembly_cost_kind": {
-      "name": "assembly_cost_kind",
-      "schema": "public",
-      "values": [
-        "LABOR",
-        "MACHINE",
-        "OVERHEAD",
-        "SERVICE",
-        "OTHER"
-      ]
-    },
     "public.batch_status": {
       "name": "batch_status",
       "schema": "public",
@@ -18370,6 +18888,38 @@
       "values": [
         "ACTIVE",
         "CLOSED"
+      ]
+    },
+    "public.inventory_cost_allocation_kind": {
+      "name": "inventory_cost_allocation_kind",
+      "schema": "public",
+      "values": [
+        "ISSUE",
+        "CONVERSION"
+      ]
+    },
+    "public.inventory_cost_entry_kind": {
+      "name": "inventory_cost_entry_kind",
+      "schema": "public",
+      "values": [
+        "RECEIPT",
+        "ISSUE",
+        "REVERSAL_IN",
+        "REVERSAL_OUT",
+        "REVALUATION",
+        "CONVERSION"
+      ]
+    },
+    "public.inventory_cost_source": {
+      "name": "inventory_cost_source",
+      "schema": "public",
+      "values": [
+        "DOCUMENT",
+        "USER",
+        "INHERITED",
+        "CONFIRMED_PROPOSAL",
+        "METHOD",
+        "CONVERSION"
       ]
     },
     "public.inventory_adjustment_direction": {

@@ -144,7 +144,8 @@
       "settings": "Settings"
     },
     "nav": {
-      "information": "Organization Information"
+      "information": "Organization Information",
+      "billing": "Plan and billing"
     }
   },
   "dashboard": {
@@ -158,8 +159,55 @@
       "overview": "Overview",
       "users": "Users",
       "roles": "Roles"
+    },
+    "userMenu": {
+      "profile": "My Profile",
+      "orgSettings": "Organization Settings",
+      "signOut": "Sign Out"
     }
+  },
+  "billing": {
+    "title": "Plan and billing",
+    "currentPlan": "Current plan",
+    "noPlan": "No active plan",
+    "renews": "Paid until {{date}}",
+    "interval": "Billing period",
+    "monthly": "Monthly",
+    "yearly": "Yearly",
+    "currency": "Currency",
+    "perMonth": "per month",
+    "perYear": "per year",
+    "noPrice": "Not available in this currency",
+    "payWith": "Pay with {{name}}",
+    "payByTransfer": "Pay by bank transfer",
+    "noMethods": "No payment method is available yet. Please contact support.",
+    "redirecting": "Taking you to the payment page...",
+    "paymentNote": "Your plan starts as soon as the payment is confirmed.",
+    "invoices": "Invoices",
+    "noInvoices": "No invoices yet",
+    "number": "Invoice",
+    "status": "Status",
+    "amount": "Amount",
+    "bankTitle": "Bank transfer details",
+    "bankName": "Bank",
+    "accountName": "Account name",
+    "accountNumber": "Account number",
+    "iban": "IBAN",
+    "swift": "SWIFT",
+    "reference": "Transfer reference",
+    "proofUrl": "Link to the transfer slip (optional)",
+    "submitTransfer": "I sent the transfer",
+    "transferPending": "Waiting for review",
+    "transferRejected": "Rejected: {{reason}}",
+    "transferSucceeded": "Confirmed",
+    "paid": "Payment received. Your plan will show here in a moment.",
+    "statuses": {
+      "draft": "Draft",
+      "open": "Open",
+      "paid": "Paid",
+      "void": "Void",
+      "uncollectible": "Uncollectible"
+    },
+    "error": "Something went wrong. Please try again."
   }
 }
-
-

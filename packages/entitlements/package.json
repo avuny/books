@@ -42,6 +42,8 @@
   },
   "dependencies": {
     "@avuny/contracts": "workspace:*",
-    "@avuny/zod": "workspace:*"
+    "@avuny/zod": "workspace:*",
+    "@avuny/db": "workspace:*",
+    "drizzle-orm": "^0.38.0"
   }
 }

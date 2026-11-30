@@ -3,11 +3,13 @@ import type adminEn from "./locales/admin/en.json"
 import type authEn from "./locales/auth/en.json"
 import type batchEn from "./locales/batch/en.json"
 import type customerPaymentEn from "./locales/customer-payment/en.json"
+import type dashboardEn from "./locales/dashboard/en.json"
 import type geoEn from "./locales/geo/en.json"
 import type inventoryAdjustmentEn from "./locales/inventory-adjustment/en.json"
 import type inventoryTransferEn from "./locales/inventory-transfer/en.json"
 import type itemEn from "./locales/item/en.json"
 import type itemCategoryEn from "./locales/item-category/en.json"
+import type leadEn from "./locales/lead/en.json"
 import type organizationEn from "./locales/organization/en.json"
 import type organizationInvitationEn from "./locales/organization-invitation/en.json"
 import type organizationUserEn from "./locales/organization-user/en.json"
@@ -36,11 +38,13 @@ type AdminMessages = typeof adminEn
 type AuthMessages = typeof authEn
 type BatchMessages = typeof batchEn
 type CustomerPaymentMessages = typeof customerPaymentEn
+type DashboardMessages = typeof dashboardEn
 type GeoMessages = typeof geoEn
 type InventoryAdjustmentMessages = typeof inventoryAdjustmentEn
 type InventoryTransferMessages = typeof inventoryTransferEn
 type ItemMessages = typeof itemEn
 type ItemCategoryMessages = typeof itemCategoryEn
+type LeadMessages = typeof leadEn
 type OrganizationMessages = typeof organizationEn
 type OrganizationInvitationMessages = typeof organizationInvitationEn
 type OrganizationUserMessages = typeof organizationUserEn
@@ -74,6 +78,7 @@ declare module "i18next" {
       batch: BatchMessages
       "customer-payment": CustomerPaymentMessages
       customerPayment: CustomerPaymentMessages
+      dashboard: DashboardMessages
       geo: GeoMessages
       "inventory-adjustment": InventoryAdjustmentMessages
       inventoryAdjustment: InventoryAdjustmentMessages
@@ -82,6 +87,7 @@ declare module "i18next" {
       item: ItemMessages
       "item-category": ItemCategoryMessages
       itemCategory: ItemCategoryMessages
+      lead: LeadMessages
       organization: OrganizationMessages
       "organization-invitation": OrganizationInvitationMessages
       organizationInvitation: OrganizationInvitationMessages

@@ -42,6 +42,7 @@
       "batch": "Batches",
       "stock_movement": "Stock movements",
       "accounting": "Accounting",
+      "lead": "Lead",
       "*": "Everything"
     },
     "actions": {
@@ -49,11 +50,15 @@
       "read": "View",
       "update": "Edit",
       "delete": "Delete",
+      "import": "Import",
+      "export": "Export",
       "deactivate": "Deactivate / reactivate",
       "assign": "Assign to members",
       "confirm": "Confirm",
       "cancel": "Cancel",
       "close": "Close",
+      "qualify": "Qualify",
+      "convert": "Convert",
       "post": "Post",
       "reverse": "Reverse",
       "*": "All actions"

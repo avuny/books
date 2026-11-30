@@ -74,6 +74,7 @@ export const PLATFORM_BUILTIN_ROLES: readonly PlatformBuiltinRoleDefinition[] =
         "refund:platform-payment",
         "confirm_manual:platform-payment",
         "void_invoice:platform-payment",
+        "read:platform-payment-provider",
         "read:platform-provider-event",
         "replay:platform-provider-event",
         "read:platform-plan",

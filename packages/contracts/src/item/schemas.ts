@@ -5,8 +5,12 @@ import {
   ITEM_DESCRIPTION_MAX_LENGTH,
   ITEM_LIST_DEFAULT_PAGE_SIZE,
   ITEM_LIST_MAX_PAGE_SIZE,
+  ITEM_BARCODE_MAX_LENGTH,
+  ITEM_BARCODE_MIN_LENGTH,
   ITEM_NAME_MAX_LENGTH,
   ITEM_NAME_MIN_LENGTH,
+  ITEM_SKU_MAX_LENGTH,
+  ITEM_SKU_MIN_LENGTH,
   ITEM_SEARCH_MAX_LENGTH,
   ITEM_UNIT_PRICES_MAX,
 } from "./constants.js"
@@ -18,6 +22,9 @@ import { BatchInputSchema } from "../batch/schemas.js"
 const id = z.string().uuid()
 const timestamp = z.string().datetime()
 const name = z.string().trim().min(ITEM_NAME_MIN_LENGTH).max(ITEM_NAME_MAX_LENGTH)
+/** Optional item codes. Stored trimmed; barcode is text (leading zeros are kept). */
+const sku = z.string().trim().min(ITEM_SKU_MIN_LENGTH).max(ITEM_SKU_MAX_LENGTH)
+const barcode = z.string().trim().min(ITEM_BARCODE_MIN_LENGTH).max(ITEM_BARCODE_MAX_LENGTH)
 const description = z.string().trim().max(ITEM_DESCRIPTION_MAX_LENGTH)
 /** A decimal STRING in the item's base unit, e.g. "12.5" (never a float). */
 const quantity = z.string().trim().regex(UNIT_QUANTITY_PATTERN, "Invalid number")
@@ -120,6 +127,10 @@ export const CreateItemSchema = z
   .object({
     name,
     description: description.nullish(),
+    /** Unique per organization, case-insensitive. */
+    sku: sku.nullish(),
+    /** Unique per organization, exact match. One barcode per item. */
+    barcode: barcode.nullish(),
     categoryId: id,
     /**
      * Provide EXACTLY ONE of the two:
@@ -160,6 +171,9 @@ export const UpdateItemSchema = z
   .object({
     name: name.optional(),
     description: description.nullable().optional(),
+    /** null clears the value. */
+    sku: sku.nullable().optional(),
+    barcode: barcode.nullable().optional(),
     categoryId: id.optional(),
     /** Unit fields are locked once the item has stock movements. Provide at most one. */
     baseUnitId: id.optional(),
@@ -199,6 +213,8 @@ export const ItemDtoSchema = z.object({
   orgId: id,
   name: z.string(),
   description: z.string().nullable(),
+  sku: z.string().nullable(),
+  barcode: z.string().nullable(),
   categoryId: id,
   categoryName: z.string(),
   baseUnit: UnitDtoSchema,
@@ -225,6 +241,8 @@ export type ItemDto = z.infer<typeof ItemDtoSchema>
 export const ItemListItemDtoSchema = z.object({
   id,
   name: z.string(),
+  sku: z.string().nullable(),
+  barcode: z.string().nullable(),
   categoryId: id,
   categoryName: z.string(),
   baseUnit: UnitDtoSchema,

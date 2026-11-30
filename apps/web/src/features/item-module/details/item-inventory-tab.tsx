@@ -17,6 +17,7 @@ import {
 
 import { useGetItemStock, useListStockBalances } from "@/api"
 import { formatQuantity } from "@/lib/format-quantity"
+import { sumQuantities } from "@/lib/sum-quantities"
 import {
   WarehouseLocationFilter,
   type WarehouseLocationFilterValue,
@@ -110,6 +111,27 @@ export function ItemInventoryTab({
 
   const balances = balancesData?.data.items ?? []
 
+  // The item summary endpoint has no warehouse/location filter. When a filter is on,
+  // build the cards from the filtered balance rows so they follow the filter.
+  // In transit is not tracked per location, so it is not shown while filtered.
+  const isFiltered = filter.warehouseIds.length > 0 || filter.locationIds.length > 0
+  const kpi = isFiltered
+    ? {
+        available: sumQuantities(balances.map((b) => b.availableQty ?? b.quantity)),
+        onHand: sumQuantities(balances.map((b) => b.onHandQty ?? b.quantity)),
+        reserved: sumQuantities(balances.map((b) => b.reservedQty)),
+        onOrder: sumQuantities(balances.map((b) => b.onOrderQty)),
+        inTransit: null as string | null,
+      }
+    : {
+        available: stockSummary?.available,
+        onHand: stockSummary?.onHand,
+        reserved: stockSummary?.reserved,
+        onOrder: stockSummary?.onOrder,
+        inTransit: stockSummary?.inTransit as string | null | undefined,
+      }
+  const kpiLoading = isFiltered ? isLoadingBalances : isLoadingSummary
+
   return (
     <div className="flex flex-col gap-6">
       {/* Top Filter and Header */}
@@ -125,6 +147,7 @@ export function ItemInventoryTab({
           orgId={orgId}
           value={filter}
           onChange={setFilter}
+          single
         />
       </div>
 
@@ -137,11 +160,11 @@ export function ItemInventoryTab({
               <span className="text-xs font-medium">{copy.available}</span>
               <PackageCheck className="size-4 text-emerald-600 dark:text-emerald-400" />
             </div>
-            {isLoadingSummary ? (
+            {kpiLoading ? (
               <Skeleton className="h-6 w-16" />
             ) : (
               <p className="text-lg font-bold text-foreground tabular-nums">
-                {formatQuantity(stockSummary?.available)}{" "}
+                {formatQuantity(kpi.available)}{" "}
                 <span className="text-xs font-normal text-muted-foreground">
                   {baseUnitSymbol}
                 </span>
@@ -157,11 +180,11 @@ export function ItemInventoryTab({
               <span className="text-xs font-medium">{copy.onHand}</span>
               <Boxes className="size-4 text-blue-600 dark:text-blue-400" />
             </div>
-            {isLoadingSummary ? (
+            {kpiLoading ? (
               <Skeleton className="h-6 w-16" />
             ) : (
               <p className="text-lg font-bold text-foreground tabular-nums">
-                {formatQuantity(stockSummary?.onHand)}{" "}
+                {formatQuantity(kpi.onHand)}{" "}
                 <span className="text-xs font-normal text-muted-foreground">
                   {baseUnitSymbol}
                 </span>
@@ -177,11 +200,11 @@ export function ItemInventoryTab({
               <span className="text-xs font-medium">{copy.reserved}</span>
               <Clock className="size-4 text-amber-600 dark:text-amber-400" />
             </div>
-            {isLoadingSummary ? (
+            {kpiLoading ? (
               <Skeleton className="h-6 w-16" />
             ) : (
               <p className="text-lg font-bold text-foreground tabular-nums">
-                {formatQuantity(stockSummary?.reserved)}{" "}
+                {formatQuantity(kpi.reserved)}{" "}
                 <span className="text-xs font-normal text-muted-foreground">
                   {baseUnitSymbol}
                 </span>
@@ -197,11 +220,11 @@ export function ItemInventoryTab({
               <span className="text-xs font-medium">{copy.onOrder}</span>
               <ShoppingCart className="size-4 text-indigo-600 dark:text-indigo-400" />
             </div>
-            {isLoadingSummary ? (
+            {kpiLoading ? (
               <Skeleton className="h-6 w-16" />
             ) : (
               <p className="text-lg font-bold text-foreground tabular-nums">
-                {formatQuantity(stockSummary?.onOrder)}{" "}
+                {formatQuantity(kpi.onOrder)}{" "}
                 <span className="text-xs font-normal text-muted-foreground">
                   {baseUnitSymbol}
                 </span>
@@ -217,11 +240,11 @@ export function ItemInventoryTab({
               <span className="text-xs font-medium">{copy.inTransit}</span>
               <Truck className="size-4 text-purple-600 dark:text-purple-400" />
             </div>
-            {isLoadingSummary ? (
+            {kpiLoading ? (
               <Skeleton className="h-6 w-16" />
             ) : (
               <p className="text-lg font-bold text-foreground tabular-nums">
-                {formatQuantity(stockSummary?.inTransit)}{" "}
+                {kpi.inTransit === null ? "-" : formatQuantity(kpi.inTransit)}{" "}
                 <span className="text-xs font-normal text-muted-foreground">
                   {baseUnitSymbol}
                 </span>

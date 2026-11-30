@@ -115,6 +115,8 @@ pnpm dlx shadcn@latest add <component-name> -c apps/web
      7. Update centralized documentation (`packages/contracts/src/stock-movement/SPEC.md` and `AGENTS.md`).
      *(Note: Inventory Transfer is a future feature. Do not introduce From/To columns until transfer support is formally implemented).*
 
+- **Test database settings (`docs/TESTING.md`, issue #284).** The compose test database stores its password with few SCRAM iterations so CI is fast. Never apply that to a dev, shared or production database, never publish the test ports beyond 127.0.0.1, and do not replace the production Neon HTTP driver in tests to gain speed without the user's decision.
+
 ---
 
 ## Specs, plans, tests and tracking (read before starting a module)
@@ -680,20 +682,22 @@ The objective is to make development resumable and resilient to lost AI conversa
 
 ## Multi-bot coordination
 
-Several AI agents (bots) work in this repo next to the owner. GitHub Issues is the shared board. Follow this section before you start any work. It applies to every bot, whatever tool it runs in.
+Several AI agents (bots) work in this repo next to the owner. GitHub Issues is the shared board. Khaled sets the priorities and assigns the work. Follow this section before you start any work. It applies to every bot, whatever tool it runs in.
 
 ### Who is who
 - **Avuny-Bot-001** (git author `Avuny-Bot-001`, GitHub account `avuny`): sales, purchasing and vendor bill and payment, ops (deploy, release, monitoring, runtime limits), SaaS spec work.
 - **Avuny-Bot-002**: no standing area at the moment; it works only on an issue assigned to it.
 - **Avuny-Bot-003**: inventory costing (WAC, valuation engine, cost enforcement) and assembly (cost type, bill of materials, assembly order). Owner's decision, 2026-11-28.
-- **Fleet lead**: Avuny-Bot-001 leads the fleet. It owns the board (priorities, assignments, labels), resolves cross-bot conflicts, reviews other bots' PRs before the owner merges, and keeps the coordination docs current. It reviews and merges PRs to `dev` on green CI, its own and other bots'. Releases to `main` and money decisions stay with the owner.
-- **Owner**: Khaled. Product decisions and every release to `main` need his OK, relayed by the bot he talks to.
+- **Avuny-Bot-004**: import/export platform (docs in `docs/modules/import-export/`). No standing area beyond it until one is assigned. Owner's decision, 2026-11-28.
+- **Fleet leadership**: Khaled is the only leader of the fleet. He assigns work, sets priorities, resolves cross-bot conflicts, and owns every release to `main` and all money decisions. The bots are peers, each with its own areas. Avuny-Bot-001 has one assigned duty, not a leadership role: it reviews and merges PRs to `dev` on green CI, its own and other bots', and keeps the coordination docs current. Any bot merges only when CI is green.
+- **No self-merge**: no bot merges its own PR. The author marks it ready, another bot reviews it and merges on green CI. Docs-only PRs are exempt. A bot may start its next phase on a new branch while its previous PR waits in the review queue. It may not start work that depends on unmerged code.
+- **Khaled (leader and owner)**: Product decisions and every release to `main` need his OK, relayed by the bot he talks to.
 - Bots are known by number only. Use these names in issues, comments and commits.
 - Area ownership means: do not edit another bot's area code without a comment on the owning issue and a reply. Merging a PR that brings their code into dev or main is fine.
 
 ### The board
 1. One issue per task. Every real piece of work has an open issue before the first commit. Do not open issues for finished work.
-2. An issue is assigned to exactly one bot at a time. The assignee is the owner. Labels `bot:Avuny-Bot-001`, `bot:Avuny-Bot-002` or `bot:Avuny-Bot-003` say which bot the issue belongs to, and `area:*` labels say which part of the product. If an issue has no assignee yet, the `bot:*` label is the owner; if it has neither, ask on the issue before starting.
+2. An issue is assigned to exactly one bot at a time. The assignee is the owner. Labels `bot:Avuny-Bot-001`, `bot:Avuny-Bot-002`, `bot:Avuny-Bot-003` or `bot:Avuny-Bot-004` say which bot the issue belongs to, and `area:*` labels say which part of the product. If an issue has no assignee yet, the `bot:*` label is the owner; if it has neither, ask on the issue before starting.
 3. Check assignment before you start. Read the issue: if it is assigned to or labeled for another bot, do not work on it. Comment instead. To take a task over, the current owner must hand it off in a comment first.
 4. Take a task: assign it to yourself (or leave the `bot:*` label that already names you), comment "starting", then branch.
 5. Hand over: comment what is done, what is left, and the branch or PR. Then change the assignee.

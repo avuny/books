@@ -82,6 +82,12 @@ export class InMemoryInventoryAdjustmentRepository implements InventoryAdjustmen
       quantityDeltaBase: l.quantityDeltaBase,
       snapshotToken: l.snapshotToken ?? null,
       notes: l.notes ?? null,
+      unitCost: l.unitCost ?? null,
+      costSource: l.costSource ?? null,
+      isZeroCost: l.isZeroCost ?? false,
+      zeroCostReason: l.zeroCostReason ?? null,
+      costValueMinor: null,
+      proposedUnitCost: l.proposedUnitCost ?? null,
       createdAt: now,
       updatedAt: now,
     }))
@@ -139,6 +145,12 @@ export class InMemoryInventoryAdjustmentRepository implements InventoryAdjustmen
       quantityDeltaBase: l.quantityDeltaBase,
       snapshotToken: l.snapshotToken ?? null,
       notes: l.notes ?? null,
+      unitCost: l.unitCost ?? null,
+      costSource: l.costSource ?? null,
+      isZeroCost: l.isZeroCost ?? false,
+      zeroCostReason: l.zeroCostReason ?? null,
+      costValueMinor: null,
+      proposedUnitCost: l.proposedUnitCost ?? null,
       createdAt: now,
       updatedAt: now,
     }))
@@ -226,7 +238,7 @@ export const dummyBatch: BatchPort = {
 }
 
 export const dummyStockMovement: StockMovementPort = {
-  async post(_actorId, _orgId, input) {
+  async post(_actorId, _orgId, input, _tx, opts) {
     if (input.lines.some((l) => !isPositiveQuantity(l.quantity))) {
       return fail({
         error: StockMovementErrorCode.STOCK_MOVEMENT_INVALID_QUANTITY,
@@ -257,12 +269,24 @@ export const dummyStockMovement: StockMovementPort = {
           fromLocationId: (l as any).fromLocationId ?? "sys-adj",
           toLocationId: (l as any).toLocationId ?? "sys-adj",
         })),
+        // Fake engine value: 100 minor units per unit leaving, 1000 per gain line.
+        ...(opts?.engineCosted
+          ? {
+              costedValueOutMinor: String(
+                input.lines.filter((l) => (l as any).fromLocationId).reduce((n, l) => n + Number(l.quantity) * 100, 0)
+              ),
+              costedValueInMinor: String(input.lines.filter((l) => (l as any).toLocationId).length * 1000),
+            }
+          : {}),
       },
     })
   },
 }
 
 export const dummyInventoryCosting: InventoryCostingPort = {
+  async proposeUnitCost() {
+    return null
+  },
   async createCostLayer(input) {
     return {
       id: "cost-layer-1",
@@ -278,6 +302,9 @@ export const dummyInventoryCosting: InventoryCostingPort = {
       remainingValue: input.receivedValue,
       currency: input.currency,
       receivedAt: input.receivedAt,
+      costSource: null,
+      isZeroCost: false,
+      needsReview: false,
       createdAt: new Date(),
       updatedAt: new Date(),
     }

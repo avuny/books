@@ -11,7 +11,7 @@ const KEY_FORMAT = /^[a-z][a-z0-9_]*:[a-z][a-z0-9-]*$/
 
 describe("platform permission registry (PLATFORM-ADMIN-SPEC 8)", () => {
   it("covers every resource and action of the spec", () => {
-    expect(Object.keys(PLATFORM_MODULES)).toHaveLength(19)
+    expect(Object.keys(PLATFORM_MODULES)).toHaveLength(20)
     for (const key of PLATFORM_PERMISSION_KEYS) {
       expect(key).toMatch(KEY_FORMAT)
     }
@@ -24,9 +24,9 @@ describe("platform permission registry (PLATFORM-ADMIN-SPEC 8)", () => {
     expect(isPlatformPermissionKey("publish:platform-plan")).toBe(true)
     expect(isPlatformPermissionKey("delete:platform-plan")).toBe(false)
     expect(isPlatformPermissionKey("read:users")).toBe(false)
-    expect(
-      findInvalidPlatformPermission(["read:platform-plan", "nope"])
-    ).toBe("nope")
+    expect(findInvalidPlatformPermission(["read:platform-plan", "nope"])).toBe(
+      "nope"
+    )
     expect(findInvalidPlatformPermission(["read:platform-plan"])).toBeNull()
   })
 })
