@@ -216,6 +216,60 @@ const seedPending = async (
 }
 
 describe("manual transfer review (A5-02)", () => {
+  it("records a refund once (ledger only), repeats with the same key, refuses another key and unpaid payments", async () => {
+    const { cookie } = await signInSuperAdmin()
+    const seeded = await seedOrg()
+    try {
+      const { payment } = await seedPending(seeded, `ref-${seeded.tag}-1`)
+      const body = {
+        reason: "Charged twice",
+        idempotencyKey: "refund-key-0001",
+      }
+      const early = await post<PlatformPayment>(
+        `/platform-payments/${payment.id}/refund`,
+        body,
+        cookie
+      )
+      expect(early.status).toBe(409)
+      expect(early.body.code).toBe("PAYMENT_NOT_REFUNDABLE")
+
+      await post(`/platform-payments/${payment.id}/confirm`, {}, cookie)
+      const r1 = await post<PlatformPayment>(
+        `/platform-payments/${payment.id}/refund`,
+        body,
+        cookie
+      )
+      expect(r1.status, JSON.stringify(r1.body)).toBe(200)
+      expect(r1.body.data).toMatchObject({
+        status: "refunded",
+        refundReason: "Charged twice",
+      })
+      const [sub] = await db
+        .select()
+        .from(subscriptions)
+        .where(eq(subscriptions.id, seeded.sub.id))
+      expect(sub!.status).toBe("active")
+
+      const r2 = await post<PlatformPayment>(
+        `/platform-payments/${payment.id}/refund`,
+        body,
+        cookie
+      )
+      expect(r2.status).toBe(200)
+      expect(r2.body.data!.refundedAt).toBe(r1.body.data!.refundedAt)
+
+      const r3 = await post<PlatformPayment>(
+        `/platform-payments/${payment.id}/refund`,
+        { ...body, idempotencyKey: "refund-key-0002" },
+        cookie
+      )
+      expect(r3.status).toBe(409)
+      expect(r3.body.code).toBe("REFUND_KEY_REUSED")
+    } finally {
+      await seeded.cleanup()
+    }
+  })
+
   it("confirms once, activates the subscription, and a repeat changes nothing", async () => {
     const { cookie } = await signInSuperAdmin()
     const seeded = await seedOrg()

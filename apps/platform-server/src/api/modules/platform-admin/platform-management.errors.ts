@@ -279,6 +279,14 @@ export const platformPaymentErrorsHttpMap = {
     statusCode: 422,
     responseMessage: "Bank details are not valid",
   },
+  [PlatformPaymentErrorCode.PAYMENT_NOT_REFUNDABLE]: {
+    statusCode: 409,
+    responseMessage: "Only a succeeded payment can be refunded",
+  },
+  [PlatformPaymentErrorCode.REFUND_KEY_REUSED]: {
+    statusCode: 409,
+    responseMessage: "This key was already used for a different refund",
+  },
   [PlatformPaymentErrorCode.PAYMENT_CURRENCY_MISMATCH]: {
     statusCode: 422,
     responseMessage: "Payment currency does not match the invoice",
