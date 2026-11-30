@@ -99,3 +99,35 @@ describe("data-exchange service", () => {
     expect(r).toMatchObject({ success: true, data: { stalled: true } })
   })
 })
+
+describe("openPackage", () => {
+  const pkg = async () => {
+    const { buildMigrationPackage } = await import("./migration-package.js")
+    const r = buildMigrationPackage("MASTER_DATA", [
+      { entity: "unit", csv: Buffer.from("code\nEA\n"), rowCount: 1 },
+      { entity: "item", csv: Buffer.from("sku\nA\n"), rowCount: 1 },
+    ])
+    if (!r.ok) throw new Error("setup")
+    return new Uint8Array(r.zip)
+  }
+  it("refuses a caller without any import key", async () => {
+    const { service } = setup(["export:item"], [])
+    expect(await service.openPackage(ME, ORG, await pkg())).toMatchObject({ success: false, error: "DATA_EXCHANGE_FORBIDDEN" })
+  })
+  it("returns CSV only for entities the caller may import", async () => {
+    const { service } = setup(["import:item"], [])
+    const r = await service.openPackage(ME, ORG, await pkg())
+    expect(r.success).toBe(true)
+    if (!r.success) return
+    expect(r.data.entities.map((x) => [x.entity, x.allowed, x.csv])).toEqual([
+      ["unit", false, null],
+      ["item", true, "sku\nA\n"],
+    ])
+  })
+  it("rejects missing, empty, oversize and garbage uploads", async () => {
+    const { service } = setup(["import:item"], [])
+    expect(await service.openPackage(ME, ORG, null)).toMatchObject({ success: false, error: "IMPORT_FILE_TOO_LARGE" })
+    expect(await service.openPackage(ME, ORG, new Uint8Array())).toMatchObject({ success: false, error: "IMPORT_FILE_EMPTY" })
+    expect(await service.openPackage(ME, ORG, new Uint8Array([1, 2, 3]))).toMatchObject({ success: false, error: "IMPORT_FILE_UNREADABLE" })
+  })
+})

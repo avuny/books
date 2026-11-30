@@ -23,6 +23,7 @@ import {
   exportFileName,
 } from "./export-format.js"
 import { buildXlsx } from "./export-xlsx.js"
+import { openMigrationPackage } from "./package-open.js"
 import { createExportJobMethods, resolveColumns, toCsvOptions } from "./export-jobs.service.js"
 import { buildRejectedCsv } from "./import-report.js"
 import { createOpeningBalanceMethods } from "./opening-balances.service.js"
@@ -237,6 +238,36 @@ export function createDataExchangeService(deps: DataExchangeServiceDeps) {
         expiresAt: new Date(now().getTime() + 7 * 24 * 3600 * 1000),
       })
       return ok({ data: toImportJobDto(job, now()) })
+    },
+
+    /**
+     * Opens an uploaded migration package: strict ZIP read, manifest check, ordered plan. Nothing is
+     * stored. CSV text is returned only for entities the caller may import, so the wizard can stage
+     * each one through the normal job flow (create job, append rows, map, validate, start).
+     */
+    async openPackage(actorId: string, orgId: string, bytes: Uint8Array | null) {
+      const held = await heldKeys(actorId, orgId)
+      if (!held.some((h) => h.canImport)) return failWith(Err.DATA_EXCHANGE_FORBIDDEN)
+      if (bytes === null) return failWith(Err.IMPORT_FILE_TOO_LARGE)
+      if (bytes.length === 0) return failWith(Err.IMPORT_FILE_EMPTY)
+      const opened = openMigrationPackage(bytes)
+      if (!opened.ok) {
+        return failWith(opened.code === "ZIP_TOO_LARGE" || opened.code === "ZIP_BOMB" ? Err.IMPORT_FILE_TOO_LARGE : Err.IMPORT_FILE_UNREADABLE)
+      }
+      const entities = await Promise.all(
+        opened.steps.map(async (s) => {
+          const allowed = await can(actorId, importKey(s.entity), orgId)
+          return {
+            entity: s.entity as string,
+            rowCount: s.rowCount,
+            omittedCount: s.omittedCount,
+            missingRelations: s.missingRelations,
+            allowed,
+            csv: allowed ? s.csv.toString("utf8") : null,
+          }
+        })
+      )
+      return ok({ data: { scope: opened.manifest.scope as string, entities } })
     },
 
     /** Stages one page of rows. Safe to repeat. `done` moves the job to ANALYZED. */
