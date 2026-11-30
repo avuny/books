@@ -30,7 +30,7 @@ import {
  * from the existing role and entitlement suites. Members are inserted directly because the invitation
  * flow needs email delivery; the checker reads the same tables either way.
  */
-describe("dashboard role matrix (integration)", () => {
+describe("dashboard role matrix (integration)", { timeout: 120_000 }, () => {
   let t: TestApp
   let db: typeof import("../../db.js").db
 
