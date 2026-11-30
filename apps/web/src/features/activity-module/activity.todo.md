@@ -6,9 +6,15 @@ Contracts + server (P1/P2) are done; this file tracks the web part only.
 
 ## Pending
 
-- [ ] Open P3 PR to dev, post #238 comment, dispatch Tests workflow only, monitor to green
+(none — P3 PR #339 is 7/7 green on head `837b481b`; awaiting Bot-001/user merge. Do not merge it myself.)
 
 ## Completed
+
+- [x] ACT-P3-01..04: contracts, registry, table, service, routes, int tests — done in P1/P2 (PRs #332, #336), not this phase
+- [x] ACT-P3-05: activity timeline on lead/deal detail + follow-ups view (overdue / today / this week) — completed: 2026-11-30 20:10
+- [x] ACT-P3-06: create/complete/cancel flows — completed: 2026-11-30 20:10
+- [x] ACT-P3-07: UI strings + routes + nav entry, RTL check, CHANGELOG + todo update — completed: 2026-11-30 20:15
+- [x] Open P3 PR #339 to dev, post #238 comments, monitor CI to 7/7 green — completed: 2026-11-30 17:20
 
 - [x] ACT-P3-01..04: contracts, registry, table, service, routes, int tests — done in P1/P2 (PRs #332, #336), not this phase
 - [x] ACT-P3-05: activity timeline on lead/deal detail + follow-ups view (overdue / today / this week) — completed: 2026-11-30 20:10
