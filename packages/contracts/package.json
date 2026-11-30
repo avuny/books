@@ -20,6 +20,11 @@
       "import": "./dist/accounting/index.js",
       "default": "./dist/accounting/index.js"
     },
+    "./activity": {
+      "types": "./dist/activity/index.d.ts",
+      "import": "./dist/activity/index.js",
+      "default": "./dist/activity/index.js"
+    },
     "./activity-log": {
       "types": "./dist/activity-log/index.d.ts",
       "import": "./dist/activity-log/index.js",

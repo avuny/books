@@ -46,6 +46,7 @@
       "accounting": "المحاسبة",
       "lead": "عميل محتمل",
       "opportunity": "الصفقات",
+      "crm_activity": "الأنشطة",
       "*": "كل شيء",
       "assembly_cost_type": "أنواع تكلفة التجميع",
       "bill_of_materials": "قوائم المواد"
@@ -66,6 +67,7 @@
       "convert": "تحويل",
       "win": "الفوز",
       "lose": "الخسارة",
+      "complete": "إكمال",
       "post": "ترحيل",
       "reverse": "عكس",
       "*": "كل الإجراءات"

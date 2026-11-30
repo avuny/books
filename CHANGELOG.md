@@ -4,6 +4,7 @@
 
 ### Added
 
+- CRM Activities (ACT-P1): contracts, `crm_activities` table (migration 0060), and the `crm_activity` registry resource (product module `crm`). An activity is a dated interaction (CALL / EMAIL / MEETING / NOTE / TASK) attached to exactly one lead or deal; status is derived from `completed_at` / `cancelled_at`, a TASK needs a `due_at`, and completing a TASK never changes its parent. Server routes and web UI land in follow-up PRs.
 - CRM Deals (Opportunities): contracts, `crm_opportunities` table (migration 0055), and the `opportunity` registry resource (product module `crm`). A deal tracks one lead, an amount in minor units with a currency code, and stages PROSPECTING → QUALIFICATION → PROPOSAL → NEGOTIATION → WON / LOST. Server routes and web UI land in follow-up PRs.
 - CRM Deals web UI (DEAL-P3): deal list with stage tabs, search, owner and lead filters; pipeline (kanban) board with drag-to-move plus a confirm dialog and per-currency stage totals; deal detail with stage history and Advance / Win / Lose / Reopen actions; create and edit deal forms. Stage moves go only through the advance/win/lose/reopen endpoints, never a generic stage PATCH. The Deals entry appears under the CRM sidebar group once the module is enabled.
 

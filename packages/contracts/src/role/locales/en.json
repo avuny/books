@@ -46,6 +46,7 @@
       "accounting": "Accounting",
       "lead": "Lead",
       "opportunity": "Deals",
+      "crm_activity": "Activities",
       "*": "Everything",
       "assembly_cost_type": "Assembly cost types",
       "bill_of_materials": "Bills of materials"
@@ -66,6 +67,7 @@
       "convert": "Convert",
       "win": "Win",
       "lose": "Lose",
+      "complete": "Complete",
       "post": "Post",
       "reverse": "Reverse",
       "*": "All actions"
