@@ -6,13 +6,13 @@ Per `SPEC.md` R7, a feature key enters the catalog only together with the code t
 
 ## 1. Vocabulary and the three states
 
-| Term | Meaning |
-|---|---|
-| Permission | A user action on a resource: `create:item`. Granted by roles. Unchanged by this document. |
-| Module | A unit the customer switches on or off (`purchasing`). Already built (`module.*`). |
-| Feature | A capability inside a module that can change data shape, required fields or posting rules (`feature.multi_warehouse`). Boolean or enum. |
-| Limit | A number (`limit.items`). `-1` is unlimited. Built in the resolver, not yet enforced. |
-| Add-on | A paid increment that grants a feature or raises a limit. Already modeled (`addons`, `subscription_addons`). |
+| Term       | Meaning                                                                                                                                 |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Permission | A user action on a resource: `create:item`. Granted by roles. Unchanged by this document.                                               |
+| Module     | A unit the customer switches on or off (`purchasing`). Already built (`module.*`).                                                      |
+| Feature    | A capability inside a module that can change data shape, required fields or posting rules (`feature.multi_warehouse`). Boolean or enum. |
+| Limit      | A number (`limit.items`). `-1` is unlimited. Built in the resolver, not yet enforced.                                                   |
+| Add-on     | A paid increment that grants a feature or raises a limit. Already modeled (`addons`, `subscription_addons`).                            |
 
 Every feature has three separate states. They are never merged into one flag.
 
@@ -37,17 +37,17 @@ Verified in the code on dev:
 
 Each registry entry is code (like the module catalog) and is synced into `catalog_features` or `catalog_limits`. Plan values stay data in the admin app.
 
-| Field | Meaning |
-|---|---|
-| `key` | `feature.<name>` or `limit.<name>`. |
-| `module` | Product module it belongs to. A feature is unreachable when its module is not effective. |
-| `kind` | `flag` (boolean), `enum` (ordered values, lowest first), `limit` (number), `addon` (granted only through an add-on). |
-| `needsOptIn` | True when the org admin must switch it on and may need setup (warehouses, payment accounts). False when entitlement alone is enough. |
-| `dependsOn` | Other feature or module keys that must be effective. Same rules as R2 to R4. |
-| `touchesPostedData` | `none`, `new_documents`, `structural`, `irreversible`. Drives the enable and disable rules in section 6. |
-| `enforcedBy` | The route group, service or rule that enforces it (R7). A test fails when empty. |
-| `defaultValueNewOrg` | Value for a new organization. |
-| `legacyValue` | Value for organizations that exist before rollout (R20): on when they already use it, so nothing is taken away. |
+| Field                | Meaning                                                                                                                              |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `key`                | `feature.<name>` or `limit.<name>`.                                                                                                  |
+| `module`             | Product module it belongs to. A feature is unreachable when its module is not effective.                                             |
+| `kind`               | `flag` (boolean), `enum` (ordered values, lowest first), `limit` (number), `addon` (granted only through an add-on).                 |
+| `needsOptIn`         | True when the org admin must switch it on and may need setup (warehouses, payment accounts). False when entitlement alone is enough. |
+| `dependsOn`          | Other feature or module keys that must be effective. Same rules as R2 to R4.                                                         |
+| `touchesPostedData`  | `none`, `new_documents`, `structural`, `irreversible`. Drives the enable and disable rules in section 6.                             |
+| `enforcedBy`         | The route group, service or rule that enforces it (R7). A test fails when empty.                                                     |
+| `defaultValueNewOrg` | Value for a new organization.                                                                                                        |
+| `legacyValue`        | Value for organizations that exist before rollout (R20): on when they already use it, so nothing is taken away.                      |
 
 Org-level state is stored in a new table, proposed name `organization_features`: `org_id`, `key`, `enabled`, `config jsonb` (setup choices such as the chosen enum value), `changed_by`, `changed_at`, plus an activity-log event on every change (`feature_enabled`, `feature_disabled`), like module switches. Overrides (reason and expiry) keep working through `organization_entitlement_overrides`.
 
@@ -57,48 +57,50 @@ Marked **verified** when the code path is known today, **to verify** when the fi
 
 ### 4.1 Features that change behavior (need design)
 
-| Key | Module | Kind | Opt-in | Touches data | What changes |
-|---|---|---|---|---|---|
-| `feature.multi_warehouse` | inventory | flag | yes | irreversible | Section 5.1. Pro and above (owner decision D1b). Verified. |
-| `feature.bin_locations` | inventory | flag | yes | structural | Locations (bins) inside a warehouse. Depends on `multi_warehouse` or a single warehouse with bins (decision D3). Verified. |
-| `feature.payment_accounts` | accounting | flag | yes | new_documents | Section 5.2. Verified. |
-| `feature.multi_unit` | inventory | flag | no (default on when entitled) | new_documents | Section 5.3. Verified. |
-| `feature.batch_tracking` | inventory_advanced | flag | no | structural per item | Item flag `is_batch_tracked`. Existing item rule keeps it locked once stock exists. Verified. |
-| `feature.expiry_tracking` | inventory_advanced | flag | no | structural per item | Depends on `batch_tracking`. Verified. |
-| `feature.valuation_choice` | inventory_costing | enum `fifo` < `fifo_or_average` | no | structural per item | Free of choice: only the default method. Higher: item can pick `weighted_average`. Existing rule locks the method once stock exists. Verified. |
-| `feature.reservations` | inventory_advanced | flag | no | new_documents | Stock reservation against sales orders. Verified. |
-| `feature.period_close` | accounting | flag | no | structural | Closing accounting periods. To verify. |
-| `feature.manual_journals` | accounting | flag | no | new_documents | Free-form journal entries. To verify. |
-| `feature.custom_chart` | accounting | flag | no | structural | Edit the chart of accounts beyond the starter chart. To verify. |
-| `feature.custom_roles` | core | flag | no | none | Create roles beyond the built-in ones. Already named in `SPEC.md`. |
-| `feature.data_import` / `feature.data_export` | core (data exchange) | flag | no | none | Import and export jobs. Verified module exists. |
-| `feature.tax_rates` | sales, purchasing | flag | yes | new_documents | Tax lines on documents (columns exist on sales and purchase documents). To verify scope. |
-| `feature.multi_currency` | accounting | flag | yes | structural | Documents in a currency other than the organization currency. Not built (no exchange rates in the schema). Listed so the gap is visible, not scheduled. |
-| `feature.approvals` | core | flag | yes | new_documents | Approval steps on documents. Not built. Candidate only. |
-| `feature.api_access` | platform | flag | no | none | API tokens, webhooks. Not built. Candidate only. |
+| Key                                           | Module               | Kind                            | Opt-in                        | Touches data        | What changes                                                                                                                                            |
+| --------------------------------------------- | -------------------- | ------------------------------- | ----------------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `feature.multi_warehouse`                     | inventory            | flag                            | yes                           | irreversible        | Section 5.1. Pro and above (owner decision D1b). Verified.                                                                                              |
+| `feature.bin_locations`                       | inventory            | flag                            | yes                           | structural          | Locations (bins) inside a warehouse. Depends on `multi_warehouse` or a single warehouse with bins (decision D3). Verified.                              |
+| `feature.payment_accounts`                    | accounting           | flag                            | yes                           | new_documents       | Section 5.2. Verified.                                                                                                                                  |
+| `feature.multi_unit`                          | inventory            | flag                            | no (default on when entitled) | new_documents       | Section 5.3. Verified.                                                                                                                                  |
+| `feature.batch_tracking`                      | inventory_advanced   | flag                            | no                            | structural per item | Item flag `is_batch_tracked`. Existing item rule keeps it locked once stock exists. Verified.                                                           |
+| `feature.expiry_tracking`                     | inventory_advanced   | flag                            | no                            | structural per item | Depends on `batch_tracking`. Verified.                                                                                                                  |
+| `feature.valuation_choice`                    | inventory_costing    | enum `fifo` < `fifo_or_average` | no                            | structural per item | Free of choice: only the default method. Higher: item can pick `weighted_average`. Existing rule locks the method once stock exists. Verified.          |
+| `feature.reservations`                        | inventory_advanced   | flag                            | no                            | new_documents       | Stock reservation against sales orders. Verified.                                                                                                       |
+| `feature.period_close`                        | accounting           | flag                            | no                            | structural          | Closing accounting periods. To verify.                                                                                                                  |
+| `feature.manual_journals`                     | accounting           | flag                            | no                            | new_documents       | Free-form journal entries. To verify.                                                                                                                   |
+| `feature.custom_chart`                        | accounting           | flag                            | no                            | structural          | Edit the chart of accounts beyond the starter chart. To verify.                                                                                         |
+| `feature.custom_roles`                        | core                 | flag                            | no                            | none                | Create roles beyond the built-in ones. Already named in `SPEC.md`.                                                                                      |
+| `feature.data_import` / `feature.data_export` | core (data exchange) | flag                            | no                            | none                | Import and export jobs. Verified module exists.                                                                                                         |
+| `feature.tax_rates`                           | sales, purchasing    | flag                            | yes                           | new_documents       | Tax lines on documents (columns exist on sales and purchase documents). To verify scope.                                                                |
+| `feature.multi_currency`                      | accounting           | flag                            | yes                           | structural          | Documents in a currency other than the organization currency. Not built (no exchange rates in the schema). Listed so the gap is visible, not scheduled. |
+| `feature.approvals`                           | core                 | flag                            | yes                           | new_documents       | Approval steps on documents. Not built. Candidate only.                                                                                                 |
+| `feature.api_access`                          | platform             | flag                            | no                            | none                | API tokens, webhooks. Not built. Candidate only.                                                                                                        |
 
 ### 4.2 Limits (numbers, checked in the service layer inside the write transaction, R11 and R12)
 
-| Key | Scope | Notes |
-|---|---|---|
-| `limit.users` | org | Maps to `managedUsers`, wired today to a stub that returns unlimited. |
-| `limit.orgs_per_user` | user | Maps to `maxOwnedPerUser`, stubbed today. |
-| `limit.items` | org | Active items. |
-| `limit.warehouses` | org | Only meaningful with `multi_warehouse`. |
-| `limit.documents_per_month` | org | Optional. Sales and purchase documents created per calendar month. Decision D8. |
-| `limit.storage_mb` | org | Attachments and import files. Optional. |
-| `limit.audit_retention_days` | org | A visibility window only, never deletion (`SPEC.md` 2.4). |
+| Key                          | Scope | Notes                                                                           |
+| ---------------------------- | ----- | ------------------------------------------------------------------------------- |
+| `limit.users`                | org   | Maps to `managedUsers`, wired today to a stub that returns unlimited.           |
+| `limit.orgs_per_user`        | user  | Maps to `maxOwnedPerUser`, stubbed today.                                       |
+| `limit.items`                | org   | Active items.                                                                   |
+| `limit.warehouses`           | org   | Only meaningful with `multi_warehouse`.                                         |
+| `limit.documents_per_month`  | org   | Optional. Sales and purchase documents created per calendar month. Decision D8. |
+| `limit.storage_mb`           | org   | Attachments and import files. Optional.                                         |
+| `limit.audit_retention_days` | org   | A visibility window only, never deletion (`SPEC.md` 2.4).                       |
 
 ## 5. The three features the owner named
 
 ### 5.1 `feature.multi_warehouse` (and bins)
 
 Off (single warehouse mode):
+
 - The default warehouse is the only physical warehouse. Documents use it. Warehouse pickers, warehouse columns, transfers and transit are hidden. Stock queries do not need a warehouse filter.
 - Creating a second warehouse is blocked with `FEATURE_NOT_IN_PLAN` or `FEATURE_OFF`.
 - API callers that pass a `warehouseId` equal to the default still work. A different one is rejected. A missing one resolves to the default.
 
 On:
+
 - Warehouse CRUD, pickers on every stock document, transfers with transit, per-warehouse stock reports, `limit.warehouses`.
 - Documents still default to the org default warehouse, so the first-time flow is unchanged.
 
@@ -110,19 +112,20 @@ Disabling (owner decision): **not possible once enabled.** The class is `irrever
 
 Bins (`feature.bin_locations`) are a separate key. If bins turn out to be part of multi-warehouse (decision D3) they inherit the same plan rule and irreversibility. If a single warehouse may use bins, bins stay `structural`: turning them off requires every stock line to sit in the warehouse's default bin or have none (blocker list).
 
-### 5.2 `feature.payment_accounts` (mandatory cash or bank account on settlement)
+### 5.2 `feature.payment_accounts` (cash and bank accounts)
 
-Name is a placeholder (decision D2).
+User-facing name: "Cash & bank accounts". Decided by the owner (D2). The key `feature.payment_accounts` stays as the internal id.
 
 Today a payment picks `cash` or `bank` and posts to the one mapped account. Off keeps exactly that behavior.
 
 On:
-- An account can be marked as a payment account of kind cash or bank (needs a small account attribute or a `payment_accounts` table, not the single-row `account_mappings`). Many are allowed. One is the default per kind.
-- Every settlement of money must name the account: customer payments, vendor payments, and sales invoices that settle straight to cash or bank. Posting then debits or credits that account instead of the mapped one. Receivable and payable accounts are untouched.
+
+- An account can be marked as a payment account of kind cash or bank (needs a small account attribute or a `payment_accounts` table, not the single-row `account_mappings`). Many are allowed. There are two defaults, named after accounting practice: "Default receipt account" (money in) and "Default payment account" (money out). Each is a cash or bank account chosen in setup.
+- When the feature is on, every settlement of money picks a cash or bank account, pre-filled from the matching default (receipt for money in, payment for money out). Applies to: customer payments, vendor payments, and sales invoices that settle straight to cash or bank. Posting then debits or credits that account instead of the mapped one. Receivable and payable accounts are untouched.
 - Customer payment: Dr chosen cash or bank account, Cr receivable. Vendor payment: Dr payable, Cr chosen account. Settled sale: the same on the sale side.
 - Purchases that are paid on the spot are recorded as a bill plus a vendor payment, so the account is chosen on the payment. This is the answer to "buying reduces a cash or bank account": the reduction happens when the payment posts, always from a named account.
 
-Enabling: needs setup first. The feature cannot become effective until at least one cash or bank payment account exists and a default is chosen (the "needs setup" step of the switch). Existing draft payments get the default account when posted. Posted payments are never rewritten.
+Enabling: needs setup first. The feature cannot become effective until at least one cash or bank payment account exists and both defaults (receipt and payment) are chosen (the "needs setup" step of the switch). Existing draft payments get the matching default account when posted. Posted payments are never rewritten.
 
 Disabling: new documents go back to the mapped account. Posted documents keep their accounts. Drafts that already chose an account keep it until posted, then post to the mapped account (decision D4 asks whether to block disabling while drafts exist instead).
 
@@ -131,10 +134,12 @@ Disabling: new documents go back to the mapped account. Posted documents keep th
 Storage already normalizes to the base unit, so this is a rule on the unit collection, not a refactor.
 
 Off:
+
 - An item has only its base unit. The unit picker is hidden on documents and the unit-collection screen shows the base unit only. Adding extra units to a collection is blocked.
 - Existing extra units and documents that use them stay valid and readable. A document line entered in a pack unit still shows its entered unit and factor snapshot.
 
 On:
+
 - Extra units with factors, per-unit prices (`item_unit_prices`), unit pickers on lines.
 
 Enabling: anytime. Disabling: allowed. Collections that already have extra units become read-only (no new extra units, no factor edits). This is "winding down" for data, with no data change.
@@ -143,14 +148,15 @@ Enabling: anytime. Disabling: allowed. Collections that already have extra units
 
 Every feature has a `touchesPostedData` class. The rule set is generic, so each new feature only declares its class.
 
-| Class | Enable | Disable |
-|---|---|---|
-| `none` | Anytime. | Anytime. |
-| `new_documents` | Anytime, after setup if `needsOptIn`. Applies to documents created or posted from then on. | Anytime. Posted documents are never touched. Drafts are re-validated at post time against the then-current rules. |
-| `structural` | Anytime, after setup if needed. | Only when a precheck passes. The precheck returns blockers as data (what, how many, a link to fix). No silent data change, no cascade. |
-| `irreversible` | Anytime when entitled, after setup if needed. The switch shows a warning and needs an explicit confirmation naming the consequence. | Never from the app. The API refuses with `FEATURE_IRREVERSIBLE`. Only a platform admin action with a reason, and only if the owner later decides such a path should exist, could undo it. |
+| Class           | Enable                                                                                                                              | Disable                                                                                                                                                                                   |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `none`          | Anytime.                                                                                                                            | Anytime.                                                                                                                                                                                  |
+| `new_documents` | Anytime, after setup if `needsOptIn`. Applies to documents created or posted from then on.                                          | Anytime. Posted documents are never touched. Drafts are re-validated at post time against the then-current rules.                                                                         |
+| `structural`    | Anytime, after setup if needed.                                                                                                     | Only when a precheck passes. The precheck returns blockers as data (what, how many, a link to fix). No silent data change, no cascade.                                                    |
+| `irreversible`  | Anytime when entitled, after setup if needed. The switch shows a warning and needs an explicit confirmation naming the consequence. | Never from the app. The API refuses with `FEATURE_IRREVERSIBLE`. Only a platform admin action with a reason, and only if the owner later decides such a path should exist, could undo it. |
 
 Common rules:
+
 - A change takes effect through a snapshot recompute in the same transaction (R5) and an activity-log event.
 - Disabling a feature other features depend on is refused with the dependents named, unless they are disabled in the same action (R4).
 - A feature never deletes data and never rewrites a posted journal.
@@ -161,16 +167,16 @@ Common rules:
 
 Owner decision: not every feature is irreversible. The class is kept only for features that create structural data of this kind (stock movements, staff assignments, posted amounts that depend on the feature) that is hard to unwind. Every other feature stays toggleable under the `none`, `new_documents` or `structural` rules, so a customer can switch it on and off. Rule of thumb for proposing the class: turning the feature off would need existing posted data to be moved or rewritten, and a precheck cannot make that safe.
 
-| Feature | Proposed class | Why |
-|---|---|---|
-| `multi_warehouse` | irreversible (decided) | Creates stock movements and staff assignments per warehouse (owner's reason). |
-| `bin_locations` | irreversible if part of multi-warehouse, otherwise structural | Stock lines point at bins. |
-| `multi_currency` (not built) | irreversible, to confirm when designed | Posted documents and journals would carry foreign amounts and rates. Not decided. |
-| `period_close` | structural | Closed periods can be reopened by an admin, so a precheck is enough. |
-| `valuation_choice`, `batch_tracking`, `expiry_tracking` | structural per item | Already locked per item once stock exists (item rule). The org switch only gates new items. |
-| `payment_accounts` | new_documents | Posted documents keep their accounts, nothing needs rewriting (D4 covers drafts). |
-| `multi_unit` | new_documents | Storage is always in the base unit, so it can be turned off without moving data. |
-| `tax_rates`, `reservations`, `manual_journals`, `custom_chart`, `custom_roles`, data import and export | new_documents or none | No history to move. |
+| Feature                                                                                                | Proposed class                                                | Why                                                                                         |
+| ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `multi_warehouse`                                                                                      | irreversible (decided)                                        | Creates stock movements and staff assignments per warehouse (owner's reason).               |
+| `bin_locations`                                                                                        | irreversible if part of multi-warehouse, otherwise structural | Stock lines point at bins.                                                                  |
+| `multi_currency` (not built)                                                                           | irreversible, to confirm when designed                        | Posted documents and journals would carry foreign amounts and rates. Not decided.           |
+| `period_close`                                                                                         | structural                                                    | Closed periods can be reopened by an admin, so a precheck is enough.                        |
+| `valuation_choice`, `batch_tracking`, `expiry_tracking`                                                | structural per item                                           | Already locked per item once stock exists (item rule). The org switch only gates new items. |
+| `payment_accounts`                                                                                     | new_documents                                                 | Posted documents keep their accounts, nothing needs rewriting (D4 covers drafts).           |
+| `multi_unit`                                                                                           | new_documents                                                 | Storage is always in the base unit, so it can be turned off without moving data.            |
+| `tax_rates`, `reservations`, `manual_journals`, `custom_chart`, `custom_roles`, data import and export | new_documents or none                                         | No history to move.                                                                         |
 
 ## 7. Downgrade and expiry behavior
 
@@ -188,27 +194,27 @@ A plan change, add-on removal or override expiry can remove a feature while the 
 
 Plans stay configured in the admin app. These are starter values for the seed (insert only what is missing, as `system-plans.ts` does) and are a proposal for the owner to change. Legacy keeps everything the organization uses today (R20).
 
-| Feature or limit | Free | Pro | Max | Legacy |
-|---|---|---|---|---|
-| Multi unit | no | yes | yes | yes |
-| Batch tracking | no | yes | yes | yes |
-| Expiry tracking | no | yes | yes | yes |
-| Reservations | no | yes | yes | yes |
-| Payment accounts (many cash and bank accounts) | no | yes | yes | yes |
-| Multi warehouse (irreversible once enabled) | locked, upgrade to Pro | yes | yes | yes |
-| Bin locations | no | no | yes | yes |
-| Valuation choice | default method only | default method only | fifo or average | fifo or average |
-| Period close | no | yes | yes | yes |
-| Manual journals | no | yes | yes | yes |
-| Custom chart of accounts | no | no | yes | yes |
-| Custom roles | no | yes | yes | yes |
-| Data import / export | export only | yes | yes | yes |
-| Tax rates | to decide | yes | yes | yes |
-| `limit.users` | 2 | 10 | 50 | -1 |
-| `limit.items` | 100 | 5,000 | -1 | -1 |
-| `limit.warehouses` | 1 | 5 | 20 | -1 |
-| `limit.orgs_per_user` | 1 | 3 | 10 | -1 |
-| `limit.audit_retention_days` | 30 | 365 | -1 | -1 |
+| Feature or limit                               | Free                   | Pro                 | Max             | Legacy          |
+| ---------------------------------------------- | ---------------------- | ------------------- | --------------- | --------------- |
+| Multi unit                                     | no                     | yes                 | yes             | yes             |
+| Batch tracking                                 | no                     | yes                 | yes             | yes             |
+| Expiry tracking                                | no                     | yes                 | yes             | yes             |
+| Reservations                                   | no                     | yes                 | yes             | yes             |
+| Payment accounts (many cash and bank accounts) | no                     | yes                 | yes             | yes             |
+| Multi warehouse (irreversible once enabled)    | locked, upgrade to Pro | yes                 | yes             | yes             |
+| Bin locations                                  | no                     | no                  | yes             | yes             |
+| Valuation choice                               | default method only    | default method only | fifo or average | fifo or average |
+| Period close                                   | no                     | yes                 | yes             | yes             |
+| Manual journals                                | no                     | yes                 | yes             | yes             |
+| Custom chart of accounts                       | no                     | no                  | yes             | yes             |
+| Custom roles                                   | no                     | yes                 | yes             | yes             |
+| Data import / export                           | export only            | yes                 | yes             | yes             |
+| Tax rates                                      | to decide              | yes                 | yes             | yes             |
+| `limit.users`                                  | 2                      | 10                  | 50              | -1              |
+| `limit.items`                                  | 100                    | 5,000               | -1              | -1              |
+| `limit.warehouses`                             | 1                      | 5                   | 20              | -1              |
+| `limit.orgs_per_user`                          | 1                      | 3                   | 10              | -1              |
+| `limit.audit_retention_days`                   | 30                     | 365                 | -1              | -1              |
 
 Numbers are placeholders to start the discussion, not market data. Plans and prices need the owner's input (`SPEC.md` matrix note).
 
@@ -223,22 +229,22 @@ Numbers are placeholders to start the discussion, not market data. Plans and pri
 
 ## 10. Implementation phases (proposal)
 
-| Phase | Work | Risk |
-|---|---|---|
-| F0 | Decisions D1 to D8 below. Confirm the "to verify" rows against the code. | none |
-| F1 | Resolver and snapshot support for `feature.*` states; `organization_features` table; shared port; real limits for users and organizations per user; `requireModule` gates on the ungated modules. | touches every module route group, one line each |
-| F2 | `multi_unit` (smallest): rule on unit collections, UI hide. | low |
-| F3 | `payment_accounts`: account attribute or table, document field, posting change, setup step. | medium, touches posting |
-| F4 | `multi_warehouse` and bins: single-warehouse mode, prechecks, UI. | highest, touches many screens and stock queries |
-| F5 | Batch, expiry, valuation choice, reservations, accounting features as gates. | low to medium |
-| F6 | Plan preview extension for downgrades, admin matrix columns, starter seed. | low |
+| Phase | Work                                                                                                                                                                                              | Risk                                            |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| F0    | Decisions D1 to D8 below. Confirm the "to verify" rows against the code.                                                                                                                          | none                                            |
+| F1    | Resolver and snapshot support for `feature.*` states; `organization_features` table; shared port; real limits for users and organizations per user; `requireModule` gates on the ungated modules. | touches every module route group, one line each |
+| F2    | `multi_unit` (smallest): rule on unit collections, UI hide.                                                                                                                                       | low                                             |
+| F3    | `payment_accounts`: account attribute or table, document field, posting change, setup step.                                                                                                       | medium, touches posting                         |
+| F4    | `multi_warehouse` and bins: single-warehouse mode, prechecks, UI.                                                                                                                                 | highest, touches many screens and stock queries |
+| F5    | Batch, expiry, valuation choice, reservations, accounting features as gates.                                                                                                                      | low to medium                                   |
+| F6    | Plan preview extension for downgrades, admin matrix columns, starter seed.                                                                                                                        | low                                             |
 
 Other bots own sales, purchasing and inventory screens (fleet rules). F1 to F5 need a note on #117 and agreement with the owning bot before touching their modules.
 
 ## 11. Open decisions for the owner
 
 - **D1.** Is the three-state model (plan includes, org enabled, effective) what you want, including that a plan can include a feature the org has not switched on?
-- **D2.** Name for the cash and bank account feature, and should a settled sale and a vendor payment both require the account?
+- **D2.** Answered. Feature name "Cash & bank accounts". Both customer-side settlements (payments, settled sales) and vendor payments pick an account, with a "Default receipt account" and a "Default payment account".
 - **D3.** Can a single warehouse use bins, or are bins part of multi warehouse (and therefore Pro and irreversible too)?
 - **D4.** When `payment_accounts` is turned off, block it while drafts exist, or let drafts post to the mapped account?
 - **D5.** Downgrade of a structural or irreversible feature: freeze (this document), or block the downgrade until the customer cleans up? For an irreversible feature such as multi-warehouse, freeze is the only workable choice, since the switch cannot go back.
