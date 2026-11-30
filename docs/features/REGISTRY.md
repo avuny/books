@@ -10,6 +10,7 @@ One row per module. Update in the same commit that changes status. Statuses: pro
 | role | done | n/a | n/a | unit | audit B7, B12 |
 | party (customer, vendor) | in-progress | [SPEC](../modules/party/SPEC.md) | [PROGRESS](../modules/party/PROGRESS.md) | int | phase 7 of 9 |
 | crm (lead) | in-progress | [SPEC](../modules/crm/lead/SPEC.md) (PR #231, unmerged) | [PROGRESS](../modules/crm/lead/PROGRESS.md) (PR #231, unmerged) | unit; route integration written, not run (no test DB); e2e fixme | LP1–LP5 done on `bot-005/crm-lead-p4-p5`; PRs #244/#246/#249 open, unmerged; LG4+LG5 evidence in `apps/server/src/api/modules/lead/lead.todo.md` and `apps/web/src/features/lead-module/lead.todo.md`; D-CRM-2/6/9 OPEN |
+| crm (activity) | in-progress | [SPEC](../modules/crm/activity/SPEC.md) (PR #231, unmerged) | [PROGRESS](../modules/crm/activity/PROGRESS.md) (PR #231, unmerged) | unit; route integration written, not run (no test DB); e2e fixme | ACT-P1–P5 done on `bot-005/crm-activity-p4-p5`; PRs #332/#336/#339/#342 open, unmerged; ACT-G5 evidence in `apps/server/src/api/modules/activity/activity.todo.md` and `apps/web/src/features/activity-module/activity.todo.md`; D-CRM-1/2/6/9 OPEN |
 | import-export (data exchange) | in-progress | [SPEC](../modules/import-export/SPEC.md) | [PROGRESS](../modules/import-export/PROGRESS.md) | [TEST-PLAN](../modules/import-export/TEST-PLAN.md) | phase 1 of 15 |
 | unit, unit-collection, item-category | done | n/a | n/a | unit | no int/e2e |
 | item | done | n/a | n/a | unit | audit B2, B8 |
