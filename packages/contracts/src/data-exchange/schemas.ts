@@ -113,7 +113,7 @@ export type ListDataExchangeEntitiesResponse = z.infer<typeof ListDataExchangeEn
 // Phase 2: parse, upload and staging
 // ---------------------------------------------------------------------------
 
-export const IMPORT_FILE_FORMATS = ["csv", "xlsx"] as const
+export const IMPORT_FILE_FORMATS = ["csv", "xlsx", "json"] as const
 export type ImportFileFormat = (typeof IMPORT_FILE_FORMATS)[number]
 
 /** What the browser decided while reading the file. Stored on the job, never secret. */

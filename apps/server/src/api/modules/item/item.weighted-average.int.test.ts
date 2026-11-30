@@ -100,4 +100,70 @@ describe("item weighted average (integration)", { timeout: 120_000 }, () => {
     })
     expect(locked.status).toBeGreaterThanOrEqual(400)
   })
+
+  it("creates a WAC item with opening stock: costed into the pool, and refused without a cost", async () => {
+    const { owner, org } = await createUserWithOrganization(t.app)
+    await db.transaction((tx) => seedDefaults(tx, org.id))
+    await db.transaction(async (tx) => {
+      const chart = await accounting.initializeChartOfAccounts(org.id, tx)
+      if (!chart.success) throw new Error(`chart failed: ${chart.error}`)
+    })
+    const [bin] = await db
+      .select({ id: warehouseLocations.id })
+      .from(warehouseLocations)
+      .where(and(eq(warehouseLocations.orgId, org.id), eq(warehouseLocations.isStockable, true), isNull(warehouseLocations.systemRole)))
+      .limit(1)
+    const [unit] = await db.select({ id: units.id }).from(units).where(isNull(units.orgId)).limit(1)
+    const category = expectOk(
+      await owner.api.post<{ id: string }>(`/itemCategory/organizations/${org.id}/item-categories`, { json: { name: "Opening" } }),
+      201
+    )
+    const body = (name: string, line: Record<string, unknown>) => ({
+      name,
+      categoryId: category.id,
+      baseUnitId: unit!.id,
+      canAssembled: false,
+      isReturnable: true,
+      isInventoryTracked: true,
+      isBatchTracked: false,
+      isExpiryTracked: false,
+      inventoryValuationMethod: "weighted_average",
+      allowNegativeStock: false,
+      openingStock: { lines: [{ locationId: bin!.id, quantity: "10", ...line }] },
+    })
+
+    // Without a cost: refused, and no item is left behind.
+    const refused = await owner.api.post(`/item/organizations/${org.id}/items`, { json: body("WAC no cost", {}) })
+    expect(refused.status).toBeGreaterThanOrEqual(400)
+    const left = await db.select({ id: items.id }).from(items).where(and(eq(items.orgId, org.id), eq(items.name, "WAC no cost")))
+    expect(left).toHaveLength(0)
+
+    // With a cost: on hand and a positive value in the cost entries.
+    const created = expectOk(
+      await owner.api.post<{ id: string }>(`/item/organizations/${org.id}/items`, { json: body("WAC opening", { cost: "100" }) }),
+      201
+    )
+    const rows = await db.select({ q: inventoryItems.onHandQty }).from(inventoryItems).where(eq(inventoryItems.itemId, created.id))
+    expect(rows.reduce((n, r) => n + Number(r.q), 0)).toBe(10)
+    const entries = await db
+      .select()
+      .from(inventoryCostEntries)
+      .where(and(eq(inventoryCostEntries.orgId, org.id), eq(inventoryCostEntries.itemId, created.id)))
+    const total = entries.reduce((n, e) => n + Number(e.valueDelta), 0)
+    expect(total).toBeGreaterThan(0)
+
+    // An issue of 4 of 10 takes 40 percent of the opening value from the pool.
+    const issued = await stock.post(owner.id, org.id, {
+      type: "sale",
+      lines: [{ itemId: created.id, fromLocationId: bin!.id, quantity: "4" }],
+    } as never)
+    expect(issued.success, JSON.stringify(issued)).toBe(true)
+    const issue = (
+      await db
+        .select()
+        .from(inventoryCostEntries)
+        .where(and(eq(inventoryCostEntries.orgId, org.id), eq(inventoryCostEntries.itemId, created.id)))
+    ).filter((e) => e.kind === "ISSUE")
+    expect(issue.reduce((n, e) => n - Number(e.valueDelta), 0)).toBe(Math.round(total * 0.4))
+  })
 })

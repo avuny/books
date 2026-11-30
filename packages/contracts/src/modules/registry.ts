@@ -31,6 +31,7 @@ export type Localized = Record<Locale, string>
 export const SIDEBAR_GROUPS = {
   users: { icon: "users", label: { en: "Users", ar: "المستخدمون" } },
   sales: { icon: "badge-percent", label: { en: "Sales", ar: "المبيعات" } },
+  crm: { icon: "handshake", label: { en: "CRM", ar: "إدارة العملاء" } },
   purchases: { icon: "shopping-cart", label: { en: "Purchases", ar: "المشتريات" } },
   inventory: { icon: "boxes", label: { en: "Inventory", ar: "المخزون" } },
   accounting: { icon: "calculator", label: { en: "Accounting", ar: "المحاسبة" } },
@@ -173,6 +174,34 @@ export const MODULES = {
       ...IMPORT_EXPORT,
     },
     scopable: false,
+  },
+
+  // -- crm -----------------------------------------------------------------
+  // Lead (LP1, issue #236): the only CRM resource in v1. `list` is a
+  // first: no other registry module defines a list action (read covers
+  // list+get elsewhere), but SPEC §6.4 checks `list:lead` on the list and
+  // options endpoints. `qualify` / `convert` are grantable lifecycle
+  // permissions (sales_order confirm/close/cancel precedent); `disqualify`
+  // and `reopen` are event-only — their endpoints check `update:lead`.
+  lead: {
+    product: "crm",
+    sidebar: {
+      group: "crm",
+      icon: "user-plus",
+      path: "/crm/leads",
+      label: { en: "Leads", ar: "العملاء المحتملون" },
+    },
+    actions: {
+      list: { permission: true },
+      create: { permission: true, event: "created" },
+      read: { permission: true },
+      update: { permission: true, event: "updated" },
+      delete: { permission: true, event: "deleted" },
+      qualify: { permission: true, event: "qualified" },
+      convert: { permission: true, event: "converted" },
+      disqualify: { event: "disqualified" },
+      reopen: { event: "reopened" },
+    },
   },
 
   // -- purchases -----------------------------------------------------------

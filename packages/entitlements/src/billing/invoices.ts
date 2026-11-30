@@ -307,3 +307,23 @@ export async function rejectPayment(
     .returning()
   return { payment: out!, changed: true }
 }
+
+/** A gateway reported the payment failed. The invoice stays open so the buyer can try again. */
+export async function failPayment(
+  tx: Exec,
+  paymentId: string,
+  now: Date = new Date()
+) {
+  const [p] = await tx
+    .select()
+    .from(payments)
+    .where(eq(payments.id, paymentId))
+    .for("update")
+  if (!p) throw new InvoiceError("PAYMENT_NOT_FOUND")
+  if (p.status !== "pending") return { changed: false }
+  await tx
+    .update(payments)
+    .set({ status: "failed", updatedAt: now })
+    .where(eq(payments.id, paymentId))
+  return { changed: true }
+}

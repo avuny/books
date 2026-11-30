@@ -1,4 +1,5 @@
 import { z } from "@avuny/zod"
+import { BankTransferDetailsSchema } from "../entitlement/billing.js"
 
 /** Payments review screen (A5-02): manual transfers wait here until a billing admin confirms or rejects them. */
 
@@ -7,6 +8,7 @@ export const PlatformPaymentErrorCode = {
   PAYMENT_NOT_PENDING: "PAYMENT_NOT_PENDING",
   INVOICE_NOT_OPEN: "INVOICE_NOT_OPEN",
   PAYMENT_CURRENCY_MISMATCH: "PAYMENT_CURRENCY_MISMATCH",
+  BANK_DETAILS_INVALID: "BANK_DETAILS_INVALID",
 } as const
 export type PlatformPaymentErrorCode =
   (typeof PlatformPaymentErrorCode)[keyof typeof PlatformPaymentErrorCode]
@@ -66,3 +68,9 @@ export const PlatformRejectPaymentSchema = z.object({
   reason: z.string().trim().min(3).max(500),
 })
 export type PlatformRejectPayment = z.infer<typeof PlatformRejectPaymentSchema>
+
+/** Bank details buyers see when they pay by transfer (setting `billing.bank_transfer`). Null until set. */
+export const PlatformBankDetailsSchema = z.object({
+  details: BankTransferDetailsSchema.nullable(),
+})
+export type PlatformBankDetails = z.infer<typeof PlatformBankDetailsSchema>

@@ -57,7 +57,8 @@ export function createReferenceIndexes(db: DB) {
         break
       }
       case "sales_order":
-      case "purchase_order": {
+      case "purchase_order":
+      case "journal_entry": {
         // Documents are found by the source number only (their external id), never by name.
         const ext = await db
           .select({ externalId: externalIdentifiers.externalId, internalId: externalIdentifiers.internalId })

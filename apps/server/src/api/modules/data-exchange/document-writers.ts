@@ -2,7 +2,8 @@ import { and, asc, eq, inArray, sql } from "drizzle-orm"
 import { importRows, items, warehouseLocations, warehouses, type DB } from "@avuny/db"
 import { purchaseOrderService } from "../purchase-order/index.js"
 import { salesOrderService } from "../sales-order/index.js"
-import { assembleDocument, totalMismatch, type DocumentDefaults, type DocumentRow } from "./document-assemble.js"
+import { accountingService } from "../accounting/index.js"
+import { assembleDocument, assembleJournal, totalMismatch, type DocumentDefaults, type DocumentRow } from "./document-assemble.js"
 import { createExternalIdRecorder } from "./external-ids.js"
 import type { EntityWriter, WriteOutcome } from "./data-exchange.types.js"
 
@@ -70,7 +71,26 @@ export function createDocumentWriters(db: DB): Record<string, EntityWriter> {
       return { ok: true, id: result.data.id, number: result.data.number, warnings: mismatch ? [mismatch] : undefined }
     }
 
+  const journal: EntityWriter = async ({ actorId, orgId, jobId, sourceSystem }, _action, raw): Promise<WriteOutcome> => {
+    const documentKey = String(raw.documentKey ?? "").trim()
+    if (!jobId || !documentKey) return { ok: false, code: "IMPORT_GROUP_INVALID", message: "The entry has no number" }
+    const rows = await db
+      .select({ rowNo: importRows.rowNo, action: importRows.action, input: importRows.input })
+      .from(importRows)
+      .where(and(eq(importRows.orgId, orgId), eq(importRows.jobId, jobId), sql`${importRows.match}->>'key' = ${documentKey.toLowerCase()}`))
+      .orderBy(asc(importRows.rowNo))
+    const built = assembleJournal(rows.map((r) => ({ rowNo: r.rowNo, action: r.action, input: (r.input ?? {}) as Record<string, unknown> })))
+    if (!built.ok) return { ok: false, code: built.code, message: built.message }
+    const result = (await accountingService.createJournalEntry(actorId, orgId, built.input as never)) as
+      | { success: true; data: { id: string; entryNumber?: string } }
+      | { success: false; error: string; msg: string }
+    if (!result.success) return { ok: false, code: result.error, message: result.msg }
+    await recordExternalId({ orgId, entity: "journal_entry", sourceSystem: sourceSystem ?? "generic", externalId: documentKey, internalId: result.data.id, jobId })
+    return { ok: true, id: result.data.id, number: result.data.entryNumber }
+  }
+
   return {
+    journal_entry: journal,
     sales_order: make("sales", "sales_order", (a, o, i) => salesOrderService.create(a, o, i)),
     purchase_order: make("purchase", "purchase_order", (a, o, i) => purchaseOrderService.create(a, o, i)),
   }
