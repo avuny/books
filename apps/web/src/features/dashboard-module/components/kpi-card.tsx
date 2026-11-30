@@ -33,7 +33,7 @@ export function KpiCard({ orgId, id, search, icon }: Props) {
         </div>
       ) : (
         <div className="flex flex-col gap-1">
-          <p className="text-2xl font-semibold tracking-tight tabular-nums [overflow-wrap:anywhere] sm:text-3xl" dir="ltr" style={{ unicodeBidi: "isolate" }}>
+          <p className="text-xl font-semibold tracking-tight tabular-nums [overflow-wrap:anywhere] xl:text-2xl 2xl:text-3xl" dir="ltr" style={{ unicodeBidi: "isolate" }}>
             {formatDashboardMoney(kpi.value, kpi.currency, i18n.language)}
           </p>
           <p className="text-xs text-muted-foreground">
