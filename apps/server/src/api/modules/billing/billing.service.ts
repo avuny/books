@@ -3,6 +3,8 @@ import {
   invoices,
   organizations,
   paymentProviders,
+  planPrices,
+  planVersions,
   payments,
   plans,
   subscriptions,
@@ -12,6 +14,7 @@ import {
   BillingErrorCode as Code,
   type BillingInvoice,
   type BillingOverview,
+  type BillingPlan,
   type BillingProvider,
   type GatewayCheckoutBody,
   type SubmitTransferBody,
@@ -256,4 +259,44 @@ export async function submitTransfer(
   }
   const dto = (await toInvoiceDtos(db, orgId)).find((i) => i.id === invoiceId)
   return dto ? ok({ data: dto }) : failCode(Code.INVOICE_NOT_FOUND)
+}
+
+/** Public, purchasable plans with their active prices (published versions only). */
+export async function listBuyerPlans(
+  db: DB
+): Promise<R<{ plans: BillingPlan[] }>> {
+  const planRows = await db
+    .select()
+    .from(plans)
+    .where(and(eq(plans.isPublic, true), eq(plans.isPurchasable, true)))
+    .orderBy(asc(plans.tier), asc(plans.name))
+  const priceRows = await db
+    .select({
+      planId: planVersions.planId,
+      currency: planPrices.currency,
+      interval: planPrices.interval,
+      amountMinor: planPrices.amountMinor,
+    })
+    .from(planPrices)
+    .innerJoin(planVersions, eq(planVersions.id, planPrices.planVersionId))
+    .where(
+      and(eq(planVersions.status, "published"), eq(planPrices.isActive, true))
+    )
+  return ok({
+    data: {
+      plans: planRows.map((p) => ({
+        id: p.id,
+        code: p.code,
+        name: p.name,
+        tier: p.tier,
+        prices: priceRows
+          .filter((r) => r.planId === p.id)
+          .map((r) => ({
+            currency: r.currency,
+            interval: r.interval as "monthly" | "yearly",
+            amountMinor: r.amountMinor,
+          })),
+      })),
+    },
+  })
 }
