@@ -7,7 +7,7 @@ import type { SyncRepository } from "./sync.types.js"
  *
  * The repo has no jobs module and no runner loop: `scheduled_jobs`
  * (migration 0049) is a generic table that an operator's scheduler
- * reads. Migration 0062 seeds the row for this job
+ * reads. Migration 0063 seeds the row for this job
  * (key `sync_reconciliation`, daily 03:00). This module is the
  * function the scheduler calls — one run per organization — plus
  * the shape a future jobs-module adapter should use.
