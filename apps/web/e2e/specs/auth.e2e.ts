@@ -12,7 +12,11 @@ const storedToken = (page: import("@playwright/test").Page) =>
 // that navigation and page.evaluate then throws "Execution context was destroyed". That is not a
 // failure of the sign-up, so the polls retry on it. The one-shot check below stays strict.
 const tokenWhenReady = (page: import("@playwright/test").Page) =>
-  storedToken(page).catch(() => null)
+  storedToken(page).catch((error: unknown) => {
+    // Only that one navigation error is retried. Anything else (page closed, real failure) throws.
+    if (String(error).includes("Execution context was destroyed")) return null
+    throw error
+  })
 
 test.describe("authentication (real browser, real API, real database)", () => {
   test("a new visitor signs up with the code the API sent", async ({
