@@ -151,6 +151,7 @@ export const vendorBillLines = pgTable(
             columns: [t.orgId, t.itemId],
             foreignColumns: [items.orgId, items.id],
         }).onDelete("restrict"),
+        unique("ux_vendor_bill_line_org_id").on(t.orgId, t.id),
         unique("ux_vendor_bill_line_no").on(t.vendorBillId, t.lineNo),
         unique("ux_vendor_bill_line_receipt_line").on(t.vendorBillId, t.purchaseReceiptLineId),
         check("ck_vendor_bill_line_qty", sql`${t.billedQty} > 0 and ${t.billedBaseQty} > 0`),

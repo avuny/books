@@ -127,6 +127,19 @@ describe("purchasing", () => {
     expect(shape(t.lines)).toEqual(["Dr GOODS_RECEIVED_NOT_INVOICED 46000", "Cr INVENTORY_ASSET 46000"])
   })
 
+  it("supplier credit note debits payable, clears the goods received not invoiced debit and books the variance", () => {
+    const gain = template({ event: "supplier_credit_note", goodsMinor: "50000", taxMinor: "7000", inventoryCostMinor: "46000" })
+    expect(gain.sourceType).toBe(ACCOUNTING_SOURCE_TYPES.SUPPLIER_CREDIT_NOTE)
+    expect(shape(gain.lines)).toEqual([
+      "Dr ACCOUNTS_PAYABLE 57000",
+      "Cr GOODS_RECEIVED_NOT_INVOICED 46000",
+      "Cr PURCHASE_PRICE_VARIANCE 4000",
+      "Cr INPUT_TAX 7000",
+    ])
+    const loss = template({ event: "supplier_credit_note", goodsMinor: "40000", taxMinor: "0", inventoryCostMinor: "46000" })
+    expect(shape(loss.lines)).toEqual(["Dr ACCOUNTS_PAYABLE 40000", "Dr PURCHASE_PRICE_VARIANCE 6000", "Cr GOODS_RECEIVED_NOT_INVOICED 46000"])
+  })
+
   it("landed cost is capitalized or expensed", () => {
     expect(shape(template({ event: "landed_cost", amountMinor: "9000", capitalize: true }).lines)).toEqual([
       "Dr INVENTORY_ASSET 9000",
@@ -254,6 +267,7 @@ describe("every template", () => {
     { event: "purchase_invoice", goodsMinor: "100", taxMinor: "14" },
     { event: "supplier_return", goodsMinor: "100", taxMinor: "14" },
     { event: "supplier_return_goods", inventoryCostMinor: "100" },
+    { event: "supplier_credit_note", goodsMinor: "100", inventoryCostMinor: "90", taxMinor: "14" },
     { event: "landed_cost", amountMinor: "100", capitalize: true },
     { event: "sale_revenue", grossRevenueMinor: "100", discountMinor: "10", taxMinor: "13", settlement: "receivable" },
     { event: "sale_cost", costMinor: "100" },

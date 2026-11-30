@@ -85,6 +85,8 @@ export interface VendorBillRepository {
   deleteById(orgId: string, id: string, tx?: Tx): Promise<void>
   /** True when a posted vendor payment is applied to this bill. */
   hasPostedPayments(orgId: string, id: string, tx?: Tx): Promise<boolean>
+  /** True when a POSTED supplier credit note has an allocation on the bill. */
+  hasCreditNoteAllocations(orgId: string, id: string, tx?: Tx): Promise<boolean>
   /**
    * Receipt lines with their receipt, ordered tax rate and the quantity already billed on posted bills.
    * `lock` takes a row lock on the receipt lines so two bills cannot over-bill the same goods concurrently.

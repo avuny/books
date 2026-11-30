@@ -36,14 +36,6 @@ class PostingAbort extends Error {
   }
 }
 
-/**
- * RELEASE SEQUENCING, NOT A BUSINESS RULE. Posting a return against billed goods leaves a debit in goods received not
- * invoiced until the supplier credit note clears it. Until the supplier credit note document and journal are released
- * this is held back, so no deployment can carry a pending credit that nothing can settle. The supplier credit note PR
- * removes this guard: users must then be able to post a return against billed goods before the credit note exists.
- */
-export const BILLED_RETURNS_HELD_UNTIL_CREDIT_NOTE = true
-
 export const formatPurchaseReturnNumber = (seq: number) =>
   `${PURCHASE_RETURN_NUMBER_PREFIX}${String(seq).padStart(PURCHASE_RETURN_NUMBER_PAD, "0")}`
 
@@ -264,10 +256,6 @@ export function createPurchaseReturnService(deps: PurchaseReturnServiceDeps) {
             }
           }
 
-          if (BILLED_RETURNS_HELD_UNTIL_CREDIT_NOTE && current.lines.some((l) => l.against === "BILLED")) {
-            throw new PostingAbort(Err.PURCHASE_RETURN_BILLED_NOT_AVAILABLE)
-          }
-
           // The movement line of the receipt that put each returned line's goods in (the FIFO layers hang on it).
           const receiptMovementLineId = new Map<string, string>()
           if (receipt.row.stockMovementId) {
@@ -377,6 +365,7 @@ export function createPurchaseReturnService(deps: PurchaseReturnServiceDeps) {
           if (current.row.status !== "POSTED") throw new PostingAbort(Err.PURCHASE_RETURN_NOT_POSTED)
           // Same lock as post, vendor billing and receipt reversal.
           await repo.loadReceipt(orgId, current.row.purchaseReceiptId, { lock: true }, tx)
+          if (await repo.hasPostedCreditNotes(orgId, id, tx)) throw new PostingAbort(Err.PURCHASE_RETURN_HAS_DOWNSTREAM)
 
           if (current.row.stockMovementId) {
             const original = await repo.findMovementLines(orgId, current.row.stockMovementId, tx)

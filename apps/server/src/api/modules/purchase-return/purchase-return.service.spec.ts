@@ -41,6 +41,7 @@ function build(opts: { quantities: ReturnType<typeof q>; against?: "UNBILLED" | 
     }),
     quantities: async () => new Map([["rl1", opts.quantities]]),
     findMovementLines: async () => [{ id: "ml0", lineNo: 1 }],
+    hasPostedCreditNotes: async () => false,
     isWeightedAverage: async () => !opts.fifo,
     setLineCost: async () => void calls.push("lineCost"),
     updateHeader: async (_o: string, _i: string, patch: any) => void calls.push(`header:${patch.status}:${patch.totalCost ?? ""}`),
@@ -105,12 +106,11 @@ describe("purchase return post", () => {
     expect(res.error).toBe("PURCHASE_RETURN_EXCEEDS_RETURNABLE")
   })
 
-  it("holds a return against billed goods back until the supplier credit note workflow is released", async () => {
+  it("posts a return against billed goods before any credit note exists, leaving the pending debit in GRNI", async () => {
     const { svc, calls } = build({ quantities: q("10", "8"), against: "BILLED", qty: "3" })
     const res: any = await svc.post(ACTOR, ORG, "r1")
-    expect(res.success).toBe(false)
-    expect(res.error).toBe("PURCHASE_RETURN_BILLED_NOT_AVAILABLE")
-    expect(calls.some((c) => c.startsWith("journal"))).toBe(false)
-    expect(calls.some((c) => c.startsWith("header:POSTED"))).toBe(false)
+    expect(res.success).toBe(true)
+    expect(calls.some((c) => c.startsWith("journal"))).toBe(true)
   })
+
 })

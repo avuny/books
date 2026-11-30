@@ -9,6 +9,8 @@ import {
   purchaseReceiptLines,
   purchaseReceipts,
   units,
+  supplierCreditNoteAllocations,
+  supplierCreditNotes,
   vendorBillLines,
   vendorBills,
   vendorPaymentAllocations,
@@ -255,6 +257,24 @@ export function createVendorBillRepository({ db }: { db: DB }): VendorBillReposi
           and(eq(vendorPayments.orgId, vendorPaymentAllocations.orgId), eq(vendorPayments.id, vendorPaymentAllocations.vendorPaymentId))
         )
         .where(and(eq(vendorPaymentAllocations.orgId, orgId), eq(vendorPaymentAllocations.vendorBillId, id), eq(vendorPayments.status, "POSTED")))
+      return (r?.n ?? 0) > 0
+    },
+
+    async hasCreditNoteAllocations(orgId, id, tx) {
+      const [r] = await ex(tx)
+        .select({ n: sql<number>`count(*)::int` })
+        .from(supplierCreditNoteAllocations)
+        .innerJoin(
+          supplierCreditNotes,
+          and(eq(supplierCreditNotes.orgId, supplierCreditNoteAllocations.orgId), eq(supplierCreditNotes.id, supplierCreditNoteAllocations.supplierCreditNoteId))
+        )
+        .where(
+          and(
+            eq(supplierCreditNoteAllocations.orgId, orgId),
+            eq(supplierCreditNoteAllocations.vendorBillId, id),
+            eq(supplierCreditNotes.status, "POSTED")
+          )
+        )
       return (r?.n ?? 0) > 0
     },
 

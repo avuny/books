@@ -7,6 +7,8 @@ import {
   purchaseReturnLines,
   purchaseReturns,
   stockMovementLines,
+  supplierCreditNoteLines,
+  supplierCreditNotes,
   units,
   vendorBillLines,
   vendorBills,
@@ -182,6 +184,28 @@ export function createPurchaseReturnRepository({ db }: { db: DB }): PurchaseRetu
         if (fresh) row.status = fresh.status
       }
       return { row, lines }
+    },
+
+    async hasPostedCreditNotes(orgId, id, tx) {
+      const [r] = await ex(tx)
+        .select({ n: sql<number>`count(*)::int` })
+        .from(supplierCreditNoteLines)
+        .innerJoin(
+          supplierCreditNotes,
+          and(eq(supplierCreditNotes.orgId, supplierCreditNoteLines.orgId), eq(supplierCreditNotes.id, supplierCreditNoteLines.supplierCreditNoteId))
+        )
+        .innerJoin(
+          purchaseReturnLines,
+          and(eq(purchaseReturnLines.orgId, supplierCreditNoteLines.orgId), eq(purchaseReturnLines.id, supplierCreditNoteLines.purchaseReturnLineId))
+        )
+        .where(
+          and(
+            eq(supplierCreditNoteLines.orgId, orgId),
+            eq(purchaseReturnLines.purchaseReturnId, id),
+            eq(supplierCreditNotes.status, "POSTED")
+          )
+        )
+      return (r?.n ?? 0) > 0
     },
 
     async quantities(orgId, receiptLineIds, excludeReturnId, tx) {

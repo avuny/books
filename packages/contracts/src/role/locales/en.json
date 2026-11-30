@@ -29,6 +29,7 @@
       "purchase_shipment": "Supplier shipments",
       "purchase_receipt": "Goods receipts",
       "purchase_return": "Purchase returns",
+      "supplier_credit_note": "Supplier credit notes",
       "vendor_bill": "Vendor bills",
       "vendor_payment": "Vendor payments",
       "payment_term": "Payment terms",

@@ -433,6 +433,7 @@ export function createVendorBillService(deps: VendorBillServiceDeps) {
           if (!current) throw new PostingAbort(Err.VENDOR_BILL_NOT_FOUND)
           if (current.row.status !== "POSTED") throw new PostingAbort(Err.VENDOR_BILL_NOT_POSTED)
           if (await repo.hasPostedPayments(orgId, id, tx)) throw new PostingAbort(Err.VENDOR_BILL_HAS_PAYMENTS)
+          if (await repo.hasCreditNoteAllocations(orgId, id, tx)) throw new PostingAbort(Err.VENDOR_BILL_HAS_CREDIT_NOTES)
           // Lock the receipt lines (same lock as return posting), then refuse when billed goods were sent back (PR19a).
           const lineRows = await repo.loadReceiptLines(orgId, current.lines.map((l) => l.purchaseReceiptLineId), { lock: true, excludeBillId: id }, tx)
           if (lineRows.some((r) => cmpQty(r.billedBaseQty, r.returnedBilledBaseQty) < 0)) {

@@ -48,6 +48,7 @@ function setup(opts: { allowed?: boolean; lines?: BillableReceiptLine[] } = {}) 
       bills.get(id).lines = ls.map((l, i) => ({ id: `bl-${i}`, vendorBillId: id, ...l }))
     },
     hasPostedPayments: async () => (globalThis as any).__billPaid ?? false,
+    hasCreditNoteAllocations: async () => false,
     deleteById: async (_o: string, id: string) => void bills.delete(id),
     loadReceiptLines: async (_o: string, ids: string[]) => lines.filter((l) => ids.includes(l.line.id)),
     loadReceiptForBilling: async () => lines,

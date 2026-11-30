@@ -127,6 +127,22 @@ export function buildPostingTemplate(event: PostBusinessEventInput): PostingTemp
       ])
     }
 
+    case "supplier_credit_note": {
+      const goods = amt(event.goodsMinor)
+      const tax = amt(event.taxMinor)
+      const cost = amt(event.inventoryCostMinor)
+      if (goods === null || tax === null || cost === null) return invalid("Invalid credit note amount")
+      // Credit above the cost taken out of stock: the extra is a gain (Cr PPV). Below: a loss (Dr PPV).
+      const variance = goods - cost
+      return done(ACCOUNTING_SOURCE_TYPES.SUPPLIER_CREDIT_NOTE, "Supplier credit note", [
+        dr("ACCOUNTS_PAYABLE", goods + tax),
+        dr("PURCHASE_PRICE_VARIANCE", variance < 0n ? -variance : 0n),
+        cr("GOODS_RECEIVED_NOT_INVOICED", cost),
+        cr("PURCHASE_PRICE_VARIANCE", variance > 0n ? variance : 0n),
+        cr("INPUT_TAX", tax),
+      ])
+    }
+
     case "landed_cost": {
       const cost = amt(event.amountMinor)
       if (cost === null) return invalid("Invalid cost amount")
