@@ -1,1 +1,12 @@
-{"errors":{"CRM_ACTIVITY_DUE_REQUIRED":"A follow-up task needs a due date.","CRM_ACTIVITY_NOT_FOUND":"Activity not found.","CRM_ACTIVITY_PARENT_REQUIRED":"An activity needs exactly one lead or deal.","CRM_INVALID_TRANSITION":"This change is not allowed for the activity.","CRM_LEAD_NOT_FOUND":"Lead not found.","CRM_MODULE_DISABLED":"CRM is disabled for this organization.","CRM_OPPORTUNITY_NOT_FOUND":"Deal not found."}}
+{
+  "errors": {
+    "CRM_ACTIVITY_DUE_REQUIRED": "A follow-up task needs a due date.",
+    "CRM_ACTIVITY_IMMUTABLE_FIELD": "The lead, deal, or type of an activity cannot change.",
+    "CRM_ACTIVITY_NOT_FOUND": "Activity not found.",
+    "CRM_ACTIVITY_PARENT_REQUIRED": "An activity needs exactly one lead or deal.",
+    "CRM_INVALID_TRANSITION": "This change is not allowed for the activity.",
+    "CRM_LEAD_NOT_FOUND": "Lead not found.",
+    "CRM_MODULE_DISABLED": "CRM is disabled for this organization.",
+    "CRM_OPPORTUNITY_NOT_FOUND": "Deal not found."
+  }
+}

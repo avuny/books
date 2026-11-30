@@ -4,6 +4,7 @@ import type {
   ProductModuleKey,
 } from "@avuny/contracts"
 import type { createActivityRepository } from "./activity.repository.js"
+import type { createActivityService } from "./activity.service.js"
 import type {
   ActivityLog,
   ActivityLogEntry,
@@ -12,6 +13,7 @@ import type {
 export type { ActivityLog, ActivityLogEntry }
 
 export type ActivityRepository = ReturnType<typeof createActivityRepository>
+export type ActivityService = ReturnType<typeof createActivityService>
 
 export interface PermissionChecker {
   check(

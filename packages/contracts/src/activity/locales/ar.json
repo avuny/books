@@ -1,1 +1,179 @@
-{"actions":{"cancel":"إلغاء","complete":"إكمال","create":"نشاط جديد","delete":"حذف","edit":"تعديل","view":"عرض"},"cancel":{"description":"سيتم وضع علامة «ملغى» على “{name}”. يتم حفظ السبب وعرضه على النشاط.","submitLabel":"إلغاء النشاط","submittingLabel":"جارٍ الإلغاء...","title":"إلغاء النشاط"},"complete":{"description":"وضع علامة «مكتمل» على “{name}”. إكمال المتابعة لا يغيّر العميل المحتمل أو الصفقة أبدًا.","followUp":{"body":"التفاصيل","dueAt":"تاريخ الاستحقاق","title":"إنشاء مهمة متابعة"},"outcome":"النتيجة","submitLabel":"إكمال","submittingLabel":"جارٍ الإكمال...","title":"إكمال النشاط"},"create":{"description":"سجّل تفاعلًا أو حدّد متابعة على عميل محتمل أو صفقة.","submitLabel":"إنشاء النشاط","submittingLabel":"جارٍ الإنشاء...","title":"نشاط جديد"},"delete":{"description":"سيتم حذف “{name}” حذفًا مؤقتًا.","title":"حذف النشاط؟"},"details":{"back":"العودة إلى المتابعات","completedAt":"اكتمل في","createdAt":"أُنشئ في","dueAt":"الاستحقاق","outcome":"النتيجة","timelineTitle":"الأنشطة"},"empty":{"description":"ستظهر الأنشطة التي تسجّلها هنا.","title":"لا توجد أنشطة بعد — سجّل نشاطك الأول."},"errors":{"CRM_ACTIVITY_DUE_REQUIRED":"تحتاج مهمة المتابعة إلى تاريخ استحقاق.","CRM_ACTIVITY_NOT_FOUND":"النشاط غير موجود.","CRM_ACTIVITY_PARENT_REQUIRED":"يحتاج النشاط إلى عميل محتمل واحد أو صفقة واحدة بالضبط.","CRM_INVALID_TRANSITION":"هذا التغيير غير مسموح به للنشاط.","CRM_LEAD_NOT_FOUND":"العميل المحتمل غير موجود.","CRM_MODULE_DISABLED":"إدارة العملاء معطّلة لهذه المؤسسة.","CRM_OPPORTUNITY_NOT_FOUND":"الصفقة غير موجودة."},"fields":{"assignee":{"label":"المسؤول","placeholder":"اختر مسؤولًا"},"body":{"label":"التفاصيل","placeholder":"ماذا حدث، أو ماذا يجب أن يحدث؟"},"dueAt":{"label":"تاريخ الاستحقاق"},"lead":{"label":"العميل المحتمل","placeholder":"اختر عميلًا محتملًا"},"opportunity":{"label":"الصفقة","placeholder":"اختر صفقة"},"outcome":{"label":"النتيجة","placeholder":"ما النتيجة؟"},"status":{"label":"الحالة"},"title":{"label":"العنوان","placeholder":"مثال: الاتصال بسارة بخصوص العرض"},"type":{"label":"النوع"}},"followUps":{"description":"مهام المتابعة المفتوحة عبر العملاء المحتملين والصفقات، المتأخرة أولًا.","groups":{"dueThisWeek":"مستحقة هذا الأسبوع","dueToday":"مستحقة اليوم","later":"لاحقًا","overdue":"متأخرة"},"title":"المتابعات"},"labels":{"statuses":{"CANCELLED":"ملغى","COMPLETED":"مكتمل","OPEN":"مفتوح"},"types":{"CALL":"مكالمة","EMAIL":"بريد إلكتروني","MEETING":"اجتماع","NOTE":"ملاحظة","TASK":"مهمة"}},"list":{"description":"كل المكالمات والرسائل والاجتماعات والملاحظات والمتابعات على عملائك المحتملين وصفقاتك.","filters":{"allAssignees":"كل المسؤولين","allTypes":"كل الأنواع","assignee":"المسؤول","clear":"مسح عوامل التصفية","type":"النوع"},"search":{"clear":"مسح البحث","placeholder":"ابحث بالعنوان أو التفاصيل..."},"tabs":{"all":"الكل","aria":"تصفية حسب الحالة"},"title":"الأنشطة"},"msgs":{"ACTIVITIES_LISTED":"تم جلب الأنشطة بنجاح.","ACTIVITY_CANCELLED":"تم إلغاء النشاط.","ACTIVITY_COMPLETED":"تم إكمال النشاط.","ACTIVITY_CREATED":"تم إنشاء النشاط بنجاح.","ACTIVITY_DELETED":"تم حذف النشاط.","ACTIVITY_UPDATED":"تم تحديث النشاط بنجاح."},"pagination":{"goTo":"الانتقال إلى الصفحة {page}","nav":"التنقل بين الصفحات","next":"التالي","pageOf":"الصفحة {page} من {pageCount}","previous":"السابق","rowsPerPage":"الصفوف في الصفحة","summary":"{from}–{to} من {total}"},"table":{"actions":"الإجراءات","actionsFor":"إجراءات {name}","assignee":"المسؤول","due":"الاستحقاق","parent":"العميل المحتمل / الصفقة","status":"الحالة","title":"العنوان","type":"النوع","unknownAssignee":"غير معروف"},"timeline":{"completed":"مكتمل","due":"الاستحقاق {date}","empty":"لا توجد أنشطة بعد.","overdue":"متأخر","title":"الأنشطة"},"update":{"description":"حدّث تفاصيل هذا النشاط.","submitLabel":"حفظ التغييرات","submittingLabel":"جارٍ الحفظ...","title":"تعديل النشاط"}}
+{
+  "actions": {
+    "cancel": "إلغاء",
+    "complete": "إكمال",
+    "create": "نشاط جديد",
+    "delete": "حذف",
+    "edit": "تعديل",
+    "view": "عرض"
+  },
+  "cancel": {
+    "description": "سيتم وضع علامة «ملغى» على “{name}”. يتم حفظ السبب وعرضه على النشاط.",
+    "submitLabel": "إلغاء النشاط",
+    "submittingLabel": "جارٍ الإلغاء...",
+    "title": "إلغاء النشاط"
+  },
+  "complete": {
+    "description": "وضع علامة «مكتمل» على “{name}”. إكمال المتابعة لا يغيّر العميل المحتمل أو الصفقة أبدًا.",
+    "followUp": {
+      "body": "التفاصيل",
+      "dueAt": "تاريخ الاستحقاق",
+      "title": "إنشاء مهمة متابعة"
+    },
+    "outcome": "النتيجة",
+    "submitLabel": "إكمال",
+    "submittingLabel": "جارٍ الإكمال...",
+    "title": "إكمال النشاط"
+  },
+  "create": {
+    "description": "سجّل تفاعلًا أو حدّد متابعة على عميل محتمل أو صفقة.",
+    "submitLabel": "إنشاء النشاط",
+    "submittingLabel": "جارٍ الإنشاء...",
+    "title": "نشاط جديد"
+  },
+  "delete": {
+    "description": "سيتم حذف “{name}” حذفًا مؤقتًا.",
+    "title": "حذف النشاط؟"
+  },
+  "details": {
+    "back": "العودة إلى المتابعات",
+    "completedAt": "اكتمل في",
+    "createdAt": "أُنشئ في",
+    "dueAt": "الاستحقاق",
+    "outcome": "النتيجة",
+    "timelineTitle": "الأنشطة"
+  },
+  "empty": {
+    "description": "ستظهر الأنشطة التي تسجّلها هنا.",
+    "title": "لا توجد أنشطة بعد — سجّل نشاطك الأول."
+  },
+  "errors": {
+    "CRM_ACTIVITY_DUE_REQUIRED": "تحتاج مهمة المتابعة إلى تاريخ استحقاق.",
+    "CRM_ACTIVITY_IMMUTABLE_FIELD": "لا يمكن تغيير العميل المحتمل أو الصفقة أو نوع النشاط.",
+    "CRM_ACTIVITY_NOT_FOUND": "النشاط غير موجود.",
+    "CRM_ACTIVITY_PARENT_REQUIRED": "يحتاج النشاط إلى عميل محتمل واحد أو صفقة واحدة بالضبط.",
+    "CRM_INVALID_TRANSITION": "هذا التغيير غير مسموح به للنشاط.",
+    "CRM_LEAD_NOT_FOUND": "العميل المحتمل غير موجود.",
+    "CRM_MODULE_DISABLED": "إدارة العملاء معطّلة لهذه المؤسسة.",
+    "CRM_OPPORTUNITY_NOT_FOUND": "الصفقة غير موجودة."
+  },
+  "fields": {
+    "assignee": {
+      "label": "المسؤول",
+      "placeholder": "اختر مسؤولًا"
+    },
+    "body": {
+      "label": "التفاصيل",
+      "placeholder": "ماذا حدث، أو ماذا يجب أن يحدث؟"
+    },
+    "dueAt": {
+      "label": "تاريخ الاستحقاق"
+    },
+    "lead": {
+      "label": "العميل المحتمل",
+      "placeholder": "اختر عميلًا محتملًا"
+    },
+    "opportunity": {
+      "label": "الصفقة",
+      "placeholder": "اختر صفقة"
+    },
+    "outcome": {
+      "label": "النتيجة",
+      "placeholder": "ما النتيجة؟"
+    },
+    "status": {
+      "label": "الحالة"
+    },
+    "title": {
+      "label": "العنوان",
+      "placeholder": "مثال: الاتصال بسارة بخصوص العرض"
+    },
+    "type": {
+      "label": "النوع"
+    }
+  },
+  "followUps": {
+    "description": "مهام المتابعة المفتوحة عبر العملاء المحتملين والصفقات، المتأخرة أولًا.",
+    "groups": {
+      "dueThisWeek": "مستحقة هذا الأسبوع",
+      "dueToday": "مستحقة اليوم",
+      "later": "لاحقًا",
+      "overdue": "متأخرة"
+    },
+    "title": "المتابعات"
+  },
+  "labels": {
+    "statuses": {
+      "CANCELLED": "ملغى",
+      "COMPLETED": "مكتمل",
+      "OPEN": "مفتوح"
+    },
+    "types": {
+      "CALL": "مكالمة",
+      "EMAIL": "بريد إلكتروني",
+      "MEETING": "اجتماع",
+      "NOTE": "ملاحظة",
+      "TASK": "مهمة"
+    }
+  },
+  "list": {
+    "description": "كل المكالمات والرسائل والاجتماعات والملاحظات والمتابعات على عملائك المحتملين وصفقاتك.",
+    "filters": {
+      "allAssignees": "كل المسؤولين",
+      "allTypes": "كل الأنواع",
+      "assignee": "المسؤول",
+      "clear": "مسح عوامل التصفية",
+      "type": "النوع"
+    },
+    "search": {
+      "clear": "مسح البحث",
+      "placeholder": "ابحث بالعنوان أو التفاصيل..."
+    },
+    "tabs": {
+      "all": "الكل",
+      "aria": "تصفية حسب الحالة"
+    },
+    "title": "الأنشطة"
+  },
+  "msgs": {
+    "ACTIVITIES_LISTED": "تم جلب الأنشطة بنجاح.",
+    "ACTIVITY_CANCELLED": "تم إلغاء النشاط.",
+    "ACTIVITY_COMPLETED": "تم إكمال النشاط.",
+    "ACTIVITY_CREATED": "تم إنشاء النشاط بنجاح.",
+    "ACTIVITY_DELETED": "تم حذف النشاط.",
+    "ACTIVITY_UPDATED": "تم تحديث النشاط بنجاح."
+  },
+  "pagination": {
+    "goTo": "الانتقال إلى الصفحة {page}",
+    "nav": "التنقل بين الصفحات",
+    "next": "التالي",
+    "pageOf": "الصفحة {page} من {pageCount}",
+    "previous": "السابق",
+    "rowsPerPage": "الصفوف في الصفحة",
+    "summary": "{from}–{to} من {total}"
+  },
+  "table": {
+    "actions": "الإجراءات",
+    "actionsFor": "إجراءات {name}",
+    "assignee": "المسؤول",
+    "due": "الاستحقاق",
+    "parent": "العميل المحتمل / الصفقة",
+    "status": "الحالة",
+    "title": "العنوان",
+    "type": "النوع",
+    "unknownAssignee": "غير معروف"
+  },
+  "timeline": {
+    "completed": "مكتمل",
+    "due": "الاستحقاق {date}",
+    "empty": "لا توجد أنشطة بعد.",
+    "overdue": "متأخر",
+    "title": "الأنشطة"
+  },
+  "update": {
+    "description": "حدّث تفاصيل هذا النشاط.",
+    "submitLabel": "حفظ التغييرات",
+    "submittingLabel": "جارٍ الحفظ...",
+    "title": "تعديل النشاط"
+  }
+}

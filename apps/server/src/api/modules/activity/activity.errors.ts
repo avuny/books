@@ -19,6 +19,10 @@ export const activityErrorsHttpMap = {
     statusCode: 422,
     responseMessage: "A follow-up task needs a due date",
   },
+  CRM_ACTIVITY_IMMUTABLE_FIELD: {
+    statusCode: 422,
+    responseMessage: "The lead, deal, or type of an activity cannot change",
+  },
   CRM_INVALID_TRANSITION: {
     statusCode: 409,
     responseMessage: "This change is not allowed for the activity",

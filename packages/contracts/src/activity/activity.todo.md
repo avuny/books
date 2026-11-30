@@ -36,3 +36,8 @@ Task overview: activity contracts (SPEC §6). Branch
 - Update schema carries no status/parent/type fields; the service
   rejects them from the raw body (ACT-R4, lead precedent).
 - `ActivityDto.status` is derived (ACT-D1); the list DTO omits `body`.
+- P2 (2026-11-30): new error code `CRM_ACTIVITY_IMMUTABLE_FIELD`
+  (422) for PATCH changing leadId/opportunityId/type — SPEC §4 ACT-R4
+  requires 422 but names no code; documented as the chosen code.
+  Contracts build regenerated (no barrel/export changes); activity
+  tests 11/11.

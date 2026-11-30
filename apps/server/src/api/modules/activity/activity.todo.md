@@ -7,8 +7,6 @@ Task overview: CRM Activities & follow-ups. Branch
 
 ## Pending
 
-- [ ] ACT-P2 service + routes + integration tests (branch
-  `bot-005/crm-activity-p2`)
 - [ ] ACT-P3 web: timeline, follow-ups view, forms (branch
   `bot-005/crm-activity-p3`)
 - [ ] ACT-P4+P5 reporting, hardening, acceptance (branch
@@ -16,9 +14,15 @@ Task overview: CRM Activities & follow-ups. Branch
 
 ## In Progress
 
-- (none — P1 complete; see Verification)
+- (none — P2 complete; see Verification)
 
 ## Completed
+
+- [x] ACT-P2 service + routes + integration tests (branch
+  `bot-005/crm-activity-p2`) — completed: 2026-11-30 16:20
+  (service 6 methods + complete/cancel/follow-up chain, 8 hono-routes,
+  `activity.routes.int.test.ts`, mounted at `/activity`, OpenAPI +
+  Orval client regenerated)
 
 - [x] ACT-P0-01..04 Decisions and verification — completed: 2026-11-30
   15:50 (ACT-G0: D-CRM-3/6/9 interims + ACT-D1..D4 recorded in SPEC.md)
@@ -65,3 +69,13 @@ Task overview: CRM Activities & follow-ups. Branch
 - P0 repo checks: route prefix, permission-enum mechanism (plain text
   via registry + seed), module-gate pattern, audit mechanism, A6
   reminders deferred — see SPEC.md Verification.
+- P1 CI fix (2026-11-30): migration 0060 failed in CI with 42830 —
+  crm_opportunities had no UNIQUE(org_id, id) for the composite FK.
+  Fix added the unique to the schema + 0060, then moved the unique
+  ALTER to the top of 0060 (drizzle-kit emits it last; applyMigrations
+  runs statements in file order). Re-dispatched; see PR #332.
+- P2 verification (2026-11-30 16:20): server typecheck clean
+  (4096 MB heap); activity service spec 33/33; contracts activity
+  tests 11/11; OpenAPI + Orval client regenerated (activityCreate et
+  al. in apps/web/src/api, gitignored); route integration tests await
+  CI (no Docker in VM).

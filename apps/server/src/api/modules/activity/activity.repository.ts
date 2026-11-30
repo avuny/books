@@ -50,7 +50,14 @@ export type ActivityOptionRow = { id: string; name: string; sortKey: string }
 export type ActivityPatch = Partial<
   Pick<
     NewCrmActivity,
-    "title" | "body" | "dueAt" | "assigneeId"
+    | "title"
+    | "body"
+    | "dueAt"
+    | "assigneeId"
+    | "completedAt"
+    | "cancelledAt"
+    | "outcome"
+    | "followUpActivityId"
   >
 >
 
