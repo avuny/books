@@ -79,6 +79,8 @@ consuming CRM's public interface).
 
 ## 3. Open decisions — Phase 0 blockers
 
+> **Approved 2026-12-01 19:51 (Khaled, relayed by Main):** D-CRM-1 to D-CRM-11 below are approved as recommended. Treat the Recommendation column as the decision. See `KICKOFF.md` section 2.
+
 These are **blockers for Phase 1**. Do not start P1 with any of them `open`.
 
 | ID | Decision | Recommendation (record the final choice in PROGRESS.md) |
