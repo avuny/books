@@ -73,6 +73,19 @@ export function AssemblyOrderDetailPage({ orgId, orderId }: { orgId: string; ord
               {t("page.edit")}
             </Button>
           ) : null}
+          {abilities.canCreate ? (
+            <Button
+              variant="outline"
+              onClick={() =>
+                navigate({
+                  to: "/organization/$orgId/assembly-orders/copy/$orderId",
+                  params: { orgId, orderId },
+                })
+              }
+            >
+              {t("page.copy")}
+            </Button>
+          ) : null}
           {isDraft && abilities.canUpdate ? (
             <Button
               variant="outline"

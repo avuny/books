@@ -80,6 +80,7 @@ import { Route as OrganizationOrgIdVendorPaymentsIndexRouteImport } from './rout
 import { Route as OrganizationOrgIdVendorsIndexRouteImport } from './routes/organization/$orgId/vendors/index'
 import { Route as OrganizationOrgIdVendorsPartyIdRouteImport } from './routes/organization/$orgId/vendors/$partyId'
 import { Route as OrganizationOrgIdWarehousesIndexRouteImport } from './routes/organization/$orgId/warehouses/index'
+import { Route as OrganizationOrgIdAssemblyOrdersCopyOrderIdRouteImport } from './routes/organization/$orgId/assembly-orders/copy.$orderId'
 import { Route as OrganizationOrgIdAssemblyOrdersEditOrderIdRouteImport } from './routes/organization/$orgId/assembly-orders/edit.$orderId'
 import { Route as OrganizationOrgIdBomsEditBomIdRouteImport } from './routes/organization/$orgId/boms/edit.$bomId'
 import { Route as OrganizationOrgIdCrmLeadsIndexRouteImport } from './routes/organization/$orgId/crm/leads/index'
@@ -507,6 +508,12 @@ const OrganizationOrgIdWarehousesIndexRoute =
     path: '/warehouses/',
     getParentRoute: () => OrganizationOrgIdRouteRoute,
   } as any)
+const OrganizationOrgIdAssemblyOrdersCopyOrderIdRoute =
+  OrganizationOrgIdAssemblyOrdersCopyOrderIdRouteImport.update({
+    id: '/assembly-orders/copy/$orderId',
+    path: '/assembly-orders/copy/$orderId',
+    getParentRoute: () => OrganizationOrgIdRouteRoute,
+  } as any)
 const OrganizationOrgIdAssemblyOrdersEditOrderIdRoute =
   OrganizationOrgIdAssemblyOrdersEditOrderIdRouteImport.update({
     id: '/assembly-orders/edit/$orderId',
@@ -688,6 +695,7 @@ export interface FileRoutesByFullPath {
   '/organization/$orgId/vendor-payments/': typeof OrganizationOrgIdVendorPaymentsIndexRoute
   '/organization/$orgId/vendors/': typeof OrganizationOrgIdVendorsIndexRoute
   '/organization/$orgId/warehouses/': typeof OrganizationOrgIdWarehousesIndexRoute
+  '/organization/$orgId/assembly-orders/copy/$orderId': typeof OrganizationOrgIdAssemblyOrdersCopyOrderIdRoute
   '/organization/$orgId/assembly-orders/edit/$orderId': typeof OrganizationOrgIdAssemblyOrdersEditOrderIdRoute
   '/organization/$orgId/boms/edit/$bomId': typeof OrganizationOrgIdBomsEditBomIdRoute
   '/organization/$orgId/crm/leads/$leadId': typeof OrganizationOrgIdCrmLeadsLeadIdRoute
@@ -773,6 +781,7 @@ export interface FileRoutesByTo {
   '/organization/$orgId/vendor-payments': typeof OrganizationOrgIdVendorPaymentsIndexRoute
   '/organization/$orgId/vendors': typeof OrganizationOrgIdVendorsIndexRoute
   '/organization/$orgId/warehouses': typeof OrganizationOrgIdWarehousesIndexRoute
+  '/organization/$orgId/assembly-orders/copy/$orderId': typeof OrganizationOrgIdAssemblyOrdersCopyOrderIdRoute
   '/organization/$orgId/assembly-orders/edit/$orderId': typeof OrganizationOrgIdAssemblyOrdersEditOrderIdRoute
   '/organization/$orgId/boms/edit/$bomId': typeof OrganizationOrgIdBomsEditBomIdRoute
   '/organization/$orgId/crm/leads/$leadId': typeof OrganizationOrgIdCrmLeadsLeadIdRoute
@@ -865,6 +874,7 @@ export interface FileRoutesById {
   '/organization/$orgId/vendor-payments/': typeof OrganizationOrgIdVendorPaymentsIndexRoute
   '/organization/$orgId/vendors/': typeof OrganizationOrgIdVendorsIndexRoute
   '/organization/$orgId/warehouses/': typeof OrganizationOrgIdWarehousesIndexRoute
+  '/organization/$orgId/assembly-orders/copy/$orderId': typeof OrganizationOrgIdAssemblyOrdersCopyOrderIdRoute
   '/organization/$orgId/assembly-orders/edit/$orderId': typeof OrganizationOrgIdAssemblyOrdersEditOrderIdRoute
   '/organization/$orgId/boms/edit/$bomId': typeof OrganizationOrgIdBomsEditBomIdRoute
   '/organization/$orgId/crm/leads/$leadId': typeof OrganizationOrgIdCrmLeadsLeadIdRoute
@@ -958,6 +968,7 @@ export interface FileRouteTypes {
     | '/organization/$orgId/vendor-payments/'
     | '/organization/$orgId/vendors/'
     | '/organization/$orgId/warehouses/'
+    | '/organization/$orgId/assembly-orders/copy/$orderId'
     | '/organization/$orgId/assembly-orders/edit/$orderId'
     | '/organization/$orgId/boms/edit/$bomId'
     | '/organization/$orgId/crm/leads/$leadId'
@@ -1043,6 +1054,7 @@ export interface FileRouteTypes {
     | '/organization/$orgId/vendor-payments'
     | '/organization/$orgId/vendors'
     | '/organization/$orgId/warehouses'
+    | '/organization/$orgId/assembly-orders/copy/$orderId'
     | '/organization/$orgId/assembly-orders/edit/$orderId'
     | '/organization/$orgId/boms/edit/$bomId'
     | '/organization/$orgId/crm/leads/$leadId'
@@ -1134,6 +1146,7 @@ export interface FileRouteTypes {
     | '/organization/$orgId/vendor-payments/'
     | '/organization/$orgId/vendors/'
     | '/organization/$orgId/warehouses/'
+    | '/organization/$orgId/assembly-orders/copy/$orderId'
     | '/organization/$orgId/assembly-orders/edit/$orderId'
     | '/organization/$orgId/boms/edit/$bomId'
     | '/organization/$orgId/crm/leads/$leadId'
@@ -1661,6 +1674,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OrganizationOrgIdWarehousesIndexRouteImport
       parentRoute: typeof OrganizationOrgIdRouteRoute
     }
+    '/organization/$orgId/assembly-orders/copy/$orderId': {
+      id: '/organization/$orgId/assembly-orders/copy/$orderId'
+      path: '/assembly-orders/copy/$orderId'
+      fullPath: '/organization/$orgId/assembly-orders/copy/$orderId'
+      preLoaderRoute: typeof OrganizationOrgIdAssemblyOrdersCopyOrderIdRouteImport
+      parentRoute: typeof OrganizationOrgIdRouteRoute
+    }
     '/organization/$orgId/assembly-orders/edit/$orderId': {
       id: '/organization/$orgId/assembly-orders/edit/$orderId'
       path: '/assembly-orders/edit/$orderId'
@@ -1892,6 +1912,7 @@ interface OrganizationOrgIdRouteRouteChildren {
   OrganizationOrgIdVendorPaymentsIndexRoute: typeof OrganizationOrgIdVendorPaymentsIndexRoute
   OrganizationOrgIdVendorsIndexRoute: typeof OrganizationOrgIdVendorsIndexRoute
   OrganizationOrgIdWarehousesIndexRoute: typeof OrganizationOrgIdWarehousesIndexRoute
+  OrganizationOrgIdAssemblyOrdersCopyOrderIdRoute: typeof OrganizationOrgIdAssemblyOrdersCopyOrderIdRoute
   OrganizationOrgIdAssemblyOrdersEditOrderIdRoute: typeof OrganizationOrgIdAssemblyOrdersEditOrderIdRoute
   OrganizationOrgIdBomsEditBomIdRoute: typeof OrganizationOrgIdBomsEditBomIdRoute
   OrganizationOrgIdCrmLeadsLeadIdRoute: typeof OrganizationOrgIdCrmLeadsLeadIdRoute
@@ -1999,6 +2020,8 @@ const OrganizationOrgIdRouteRouteChildren: OrganizationOrgIdRouteRouteChildren =
     OrganizationOrgIdVendorsIndexRoute: OrganizationOrgIdVendorsIndexRoute,
     OrganizationOrgIdWarehousesIndexRoute:
       OrganizationOrgIdWarehousesIndexRoute,
+    OrganizationOrgIdAssemblyOrdersCopyOrderIdRoute:
+      OrganizationOrgIdAssemblyOrdersCopyOrderIdRoute,
     OrganizationOrgIdAssemblyOrdersEditOrderIdRoute:
       OrganizationOrgIdAssemblyOrdersEditOrderIdRoute,
     OrganizationOrgIdBomsEditBomIdRoute: OrganizationOrgIdBomsEditBomIdRoute,

@@ -31,19 +31,23 @@ const today = () => new Date().toISOString().slice(0, 10)
 export function AssemblyOrderFormPage({
   orgId,
   orderId,
+  copyFromOrderId,
   onSaved,
   onCancel,
 }: {
   orgId: string
   orderId?: string
+  /** Copy: the form starts from this order's lines but saves a new draft (SPEC section 7 actions). */
+  copyFromOrderId?: string
   onSaved: (id: string) => void
   onCancel: () => void
 }) {
-  const existing = useGetAssemblyOrder(orgId, orderId ?? "", { query: { enabled: Boolean(orderId) } })
-  if (orderId && !existing.data?.data) return null
+  const sourceId = orderId ?? copyFromOrderId
+  const existing = useGetAssemblyOrder(orgId, sourceId ?? "", { query: { enabled: Boolean(sourceId) } })
+  if (sourceId && !existing.data?.data) return null
   return (
     <AssemblyOrderFormInner
-      key={orderId ?? "new"}
+      key={sourceId ?? "new"}
       orgId={orgId}
       orderId={orderId}
       initial={existing.data?.data ?? null}
