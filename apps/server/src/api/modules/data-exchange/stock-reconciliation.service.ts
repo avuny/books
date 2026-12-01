@@ -34,12 +34,12 @@ const failWith = (code: Err, msg?: string) => fail({ error: code, msg: msg ?? co
 /** Reconciliation report of a finished "opening stock for existing items" import. Reads only. */
 export function createStockReconciliationMethods(d: Deps) {
   /** Loads and checks the job. */
-  const openJob = async (actorId: string, orgId: string, jobId: string) => {
+  const openJob = async (actorId: string, orgId: string, jobId: string): Promise<{ fail: ReturnType<typeof failWith>; job?: undefined } | { fail?: undefined; job: ImportJob }> => {
     const found = await d.loadVisible(actorId, orgId, jobId)
-    if (!found.ok) return { fail: failWith(found.code) } as const
-    if (found.job.entity !== ENTITY) return { fail: failWith(Err.IMPORT_ENTITY_UNSUPPORTED) } as const
-    if (!(await d.can(actorId, importKey(ENTITY), orgId))) return { fail: failWith(Err.DATA_EXCHANGE_FORBIDDEN) } as const
-    return { job: found.job } as const
+    if (!found.ok) return { fail: failWith(found.code) }
+    if (found.job.entity !== ENTITY) return { fail: failWith(Err.IMPORT_ENTITY_UNSUPPORTED) }
+    if (!(await d.can(actorId, importKey(ENTITY), orgId))) return { fail: failWith(Err.DATA_EXCHANGE_FORBIDDEN) }
+    return { job: found.job }
   }
 
   return {
@@ -50,8 +50,8 @@ export function createStockReconciliationMethods(d: Deps) {
      */
     async verifyImportReconciliation(actorId: string, orgId: string, jobId: string) {
       const opened = await openJob(actorId, orgId, jobId)
-      if ("fail" in opened) return opened.fail
-      const job = opened.job
+      if (opened.fail) return opened.fail
+      const job = opened.job!
       if (!RECONCILABLE.includes(job.status) || !d.postedOpening || !d.reconciliation) return failWith(Err.IMPORT_INVALID_STATE)
       const rows: VerifyRow[] = []
       let after = 0
@@ -92,7 +92,7 @@ export function createStockReconciliationMethods(d: Deps) {
     /** The newest stored run of the job, or null when none was run. */
     async getImportReconciliation(actorId: string, orgId: string, jobId: string) {
       const opened = await openJob(actorId, orgId, jobId)
-      if ("fail" in opened) return opened.fail
+      if (opened.fail) return opened.fail
       if (!d.reconciliation) return failWith(Err.IMPORT_INVALID_STATE)
       const run = await d.reconciliation.latestRun(orgId, "import_job", jobId)
       return ok({ data: { run } satisfies ImportReconciliationResponse })
