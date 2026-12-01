@@ -90,7 +90,7 @@ To answer it, v1 gives an organization a way to:
   is a separate future area and is **not** specified here at all (no schema
   sketch, no criteria, no decisions beyond D-CRM-11b itself).
 - **Segments / segmentation engine.** No segment table, no audience rule,
-  no re-resolution. D-CRM-9 stays OPEN (deferred to Party); campaign
+  no re-resolution. D-CRM-9 is closed (2026-12-02, deferred to Party); campaign
   audiences are static lists only.
 - **Lead scoring models, telephony integrations, and email-provider
   integrations.** Any provider choice is a future platform decision, not
@@ -574,7 +574,7 @@ CAM-P0 MUST confirm each of these against the repository as it is on
 |---|---|---|---|
 | D-CRM-11a | Campaigns / marketing automation: in CRM scope, narrowly (attribution + reporting only, no sending)? | **APPROVED 2026-12-01** | In scope, narrowly as §1: campaign records, static recipient lists, first-touch attribution, reporting-only revenue. Sending, sequences and tracking are cut from v1; platform email infrastructure is a phase-2 prerequisite (§6.6). |
 | D-CRM-11b | Support ticketing: in CRM scope, or planned only? | **OPEN** | Planned only. No spec, no build. Split from D-CRM-11 on 2026-12-01 so closing the campaign half does not drag in a ticketing build. |
-| D-CRM-9 | Contact persons, tags, and segmentation: in CRM, or deferred to Party? | **OPEN** | Deferred to Party. Campaign audiences are static recipient lists only (CAM-R3); no segment table, no audience rule, no re-resolution in v1. |
+| D-CRM-9 | Contact persons, tags, and segmentation: in CRM, or deferred to Party? | **APPROVED 2026-12-02** (Khaled 00:31: contact-person management deferred to Party, no CRM contact directory; tags and segments were covered earlier by the 2026-12-01 19:51 summary) | Deferred to Party. Campaign audiences are static recipient lists only (CAM-R3); no segment table, no audience rule, no re-resolution in v1. |
 | D-CRM-10 | Quotations: estimate-only fields in CRM, or a separate sales-quotation module? | **OPEN** | No quotation fields in CRM. Campaign-attributed revenue is reporting-only and MUST NOT become quotation functionality (§9, CAM-R7). |
 
 ### 14.2 Decisions already made (preserve them)

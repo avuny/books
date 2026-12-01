@@ -74,7 +74,7 @@ subset of the CRM P0–P5 phases only.
 |---|---|---|
 | D-CRM-11a | Campaigns: in CRM scope, narrowly (attribution + reporting only, no sending)? | **APPROVED 2026-12-01** — in scope as SPEC §1. |
 | D-CRM-11b | Support ticketing: in CRM scope, or planned only? | OPEN — planned only, no spec, no build. |
-| D-CRM-9 | Contact persons, tags, and segmentation: in CRM, or deferred to Party? | OPEN — static recipient lists only (CAM-R3); no segment engine in v1. |
+| D-CRM-9 | Contact persons, tags, and segmentation: in CRM, or deferred to Party? | **APPROVED 2026-12-02** (Khaled 00:31: contact-person management deferred to Party, no CRM contact directory; tags and segments were covered earlier by the 2026-12-01 19:51 summary) — static recipient lists only (CAM-R3); no segment engine in v1. |
 | D-CRM-10 | Quotations: estimate-only fields in CRM, or a separate sales-quotation module? | OPEN — no quotation fields in CRM; campaign-attributed revenue is reporting-only (CAM-R7). |
 
 **Gate CAM-G0:** all CAM-P0 tasks done; campaign decisions recorded;

@@ -38,7 +38,7 @@ Statutory rule (Khaled): statutory rates, tax brackets, social insurance rules, 
 
 - HR implementation (D-14): Avuny-Bot-007 (Khaled, WhatsApp 2026-12-01 22:40, relayed by Main). Bot-007 starts at hr_core phase 0 per `docs/modules/hr/KICKOFF.md`. D-15 (Tax owner) and D-18 (statutory signer) are still pending, so payroll stays blocked and statutory figures stay DRAFT.
 
-- CRM (Khaled, WhatsApp 2026-12-01 19:51, "I approve", a reply to the coordinator's list of 11 summarized recommendations): approved D-CRM-1..8, 10 and 11b as summarized (fixed seeded stages, always a new Party, follow-ups as TASK activities, per-opportunity currency with no FX, manual Sales handoff, single owner, standalone crm module, 3 registry resources, no quotation fields, support ticketing planned only). D-CRM-9 stays OPEN: the summary covered tags and segments but not contact persons. D-CRM-11a (campaigns, narrow scope) was approved separately, see `docs/modules/crm/campaign/SPEC.md`. Not recorded in PR #453.
+- CRM (Khaled, WhatsApp 2026-12-01 19:51, "I approve", a reply to the coordinator's list of 11 summarized recommendations): approved D-CRM-1..8, 10 and 11b as summarized (fixed seeded stages, always a new Party, follow-ups as TASK activities, per-opportunity currency with no FX, manual Sales handoff, single owner, standalone crm module, 3 registry resources, no quotation fields, support ticketing planned only). D-CRM-9 stayed OPEN at that point because the summary covered tags and segments but not contact persons (closed 2026-12-02 00:31, see the 2026-12-02 section below). D-CRM-11a (campaigns, narrow scope) was approved separately, see `docs/modules/crm/campaign/SPEC.md`. Not recorded in PR #453.
 
 ## B. Pending, not decided
 - D-15 Tax implementation owner. Pending Khaled.
@@ -57,3 +57,28 @@ Statutory rule (Khaled): statutory rates, tax brackets, social insurance rules, 
 
 ## D. Quick sale refinements, 2026-12-01 20:52 (Khaled, relayed by Main)
 Approved the quick sale approach with the four refinements recorded in `docs/modules/sales-quick-sale/PROGRESS.md`: resumable sale (compensate only on terminal failure, immutable history, try one transaction in a staging Worker and prefer it if safe), browser print or PDF receipt with reprint, Arabic/RTL and thermal layout, auto-created Card Clearing account per organization (changeable, separate from banks, settlement later), and walk-in sales.
+
+
+## Final owner decisions, 2026-12-02 00:31 Cairo
+
+Source: Khaled, WhatsApp 2026-12-02 00:31 (message id ends `...QUM2Qjc5MUIyRjI4MTA5M0I1MzMxMUMwNjEwOTRGRUQA`). Authoritative, not to be asked again. History above is kept; superseded entries are marked.
+
+### Monthly document limit (supersedes the 2026-12-02 00:03 item 5 counting list and the earlier D8 wording)
+- `limit.documents_per_month` counts only sales invoices and purchase bills, once, on first successful posting. Not counted: sales orders, purchase orders, credit notes, quotations, customer or vendor payments, journal entries, delivery notes, goods receipts, stock adjustments and other inventory documents. One commercial transaction uses one document.
+- Drafts never count. Cancel, void and reversal never restore usage. Retries and duplicate requests never count twice. Manual, API, automated and recurring postings use the same enforcement.
+- Quota check, posting and usage recording happen atomically in one database transaction. A dedicated usage ledger (or equivalent auditable mechanism) is unique per organization, document type and document id; only a newly inserted ledger row increments the monthly counter, with database-level uniqueness and concurrency-safe updates, never read-then-increment.
+- The period is the month of the successful posting, not the invoice or document date, in the organization's timezone. The calculated period and the timezone used are stored at posting time so a later timezone change cannot move history.
+- Historical migration exemption: only an explicitly authorized initial historical backfill during onboarding may be exempt. It is auditable and not a user-controlled bypass. Ordinary imports of new operational invoices and bills count when posted.
+- Offline POS: a sale finalized offline with a receipt given to the customer is never rejected at sync because the quota was later reached. It is accepted, its usage is recorded including any overage, its period comes from the immutable POS posting or receipt timestamp captured at finalization (after validating the transaction), and the server sync timestamp is stored separately.
+- At the limit: block new online sales invoice and purchase bill postings. Drafts, reads, payments, stock operations, journal entries and unrelated functions keep working. Show usage and limit in the admin and app UI, warn at about 80%, clear notice at 100%.
+- Owner: Bot-002 (entitlements, usage, admin). Bot-006 for the offline sync path. Changes needed in the current code: `apps/server/src/api/document-limit.ts` counts credit notes and gives the count back on a failed handler; both change (remove credit notes, ledger with uniqueness, atomic with posting, no give-back on later reversal).
+
+### D-CRM-9 contact persons, tags and segmentation: closed 2026-12-02
+- Party owns canonical contact-person master data (records, names and details, email and phone, person to organization relationships, primary contact, shared selection across modules). CRM creates no duplicate contact directory.
+- CRM v1: no CRM contact-person tables or CRUD, no CRM tags or segmentation engine, keep the Lead contact snapshot, no automatic matching or linking to existing Parties. D-CRM-2 conversion is unchanged (one new Party through the Party service, a retry never creates another). Party is the only integration boundary, CRM never queries Party tables directly. Contact persons come to CRM through a Party service contract when Party supports it; the Lead snapshot does not wait.
+- This is a new decision. It is not part of the 2026-12-01 19:51 approval, which did not resolve the contact-person part. Campaign v1 scope is unchanged (records, static recipient lists, first-touch attribution, reporting-only revenue; no sending, sequences, tracking or ticketing).
+
+### Bot-007 GitHub authentication (infrastructure, owner action pending)
+- Preferred: a dedicated GitHub App installed only on `avuny/books`, least privilege: Metadata read; Contents read and write as needed for branches; Pull requests read and write; Issues only as needed for comments. No repository administration or organization-owner permission. Short-lived installation tokens, private key in the bot's approved secret manager, never in logs, chat or comments. A dedicated bot GitHub account is an acceptable temporary alternative. Never the owner's personal account.
+- Verify with `gh auth status`, `gh repo view avuny/books`, `gh pr list --repo avuny/books`; confirm the bot identity. Bot-007 may create branches and PRs but never merges its own PRs. `main` stays protected (rulesets, independent review, CI checks, protected deployment environments). If still blocked, report the exact error and missing permission, do not ask for the owner's credentials.
+- Creating the App or changing external permissions is the owner's action.
