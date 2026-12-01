@@ -79,15 +79,25 @@ Marked **verified** when the code path is known today, **to verify** when the fi
 
 ### 4.2 Limits (numbers, checked in the service layer inside the write transaction, R11 and R12)
 
-| Key                          | Scope | Notes                                                                           |
-| ---------------------------- | ----- | ------------------------------------------------------------------------------- |
-| `limit.users`                | org   | Maps to `managedUsers`, wired today to a stub that returns unlimited.           |
-| `limit.orgs_per_user`        | user  | Maps to `maxOwnedPerUser`, stubbed today.                                       |
-| `limit.items`                | org   | Active items.                                                                   |
-| `limit.warehouses`           | org   | Only meaningful with `multi_warehouse`.                                         |
-| `limit.documents_per_month`  | org   | Optional. Sales and purchase documents created per calendar month. Decision D8. |
-| `limit.storage_mb`           | org   | Attachments and import files. Optional.                                         |
-| `limit.audit_retention_days` | org   | A visibility window only, never deletion (`SPEC.md` 2.4).                       |
+| Key                          | Scope | Notes                                                                                                                                                             |
+| ---------------------------- | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `limit.users`                | org   | Maps to `managedUsers`, wired today to a stub that returns unlimited.                                                                                             |
+| `limit.orgs_per_user`        | user  | Maps to `maxOwnedPerUser`, stubbed today.                                                                                                                         |
+| `limit.items`                | org   | Active items.                                                                                                                                                     |
+| `limit.warehouses`           | org   | Only meaningful with `multi_warehouse`.                                                                                                                           |
+| `limit.documents_per_month`  | org   | Decided (D8). Issued sales and purchase documents per calendar month. Null is unlimited.                                                                          |
+| `limit.storage_bytes`        | org   | Decided (D8). Total stored bytes (attachments, import and export files). Hard-blocked on upload. Null is unlimited. Replaces the earlier `limit.storage_mb` name. |
+| `limit.audit_retention_days` | org   | A visibility window only, never deletion (`SPEC.md` 2.4).                                                                                                         |
+
+### 4.2b Usage limits (owner decision D8)
+
+- **Where the limit lives.** In the plan entitlements as `limit.documents_per_month` and `limit.storage_bytes`, edited in the admin app like every other limit. A missing value or `-1` means unlimited. No new plan table: the owner's note called it `plan_features`, our real table is `plan_entitlements`.
+- **Where usage lives.** A new per-organization table `organization_usage_counters`: `org_id`, `key` (the limit key), `period` (`YYYY-MM` for monthly keys, empty for running totals), `used`. The owner's note called it `usage_counters`. One row per org, key and period, updated with an atomic increment in the same transaction as the action it counts, so two parallel requests cannot both pass a limit (R11).
+- **Documents per month.** Counts documents when they are issued (posted or confirmed), not drafts, and never decreases when a document is later cancelled. The period is the calendar month in the organization's timezone. A new month starts a new row, so nothing is reset or deleted.
+- **Storage.** Total bytes of stored files (attachments, import and export files). Hard-blocked: an upload that would pass the limit is refused with `LIMIT_REACHED` before any bytes are stored. Deleting a file gives the bytes back.
+- **At the limit.** Creation is blocked, reads, edits and deletes keep working (R12), and the freeze rules of section 7 do not apply because limits never freeze data.
+- **Seeds.** Placeholder values only, set per plan in the starter seed. The owner sets the real numbers in the admin app.
+- **Ownership.** The counter table, service and storage hook sit in `packages/entitlements` and the data-exchange module. The document hook is one call inside each issuing service, which belongs to the sales and purchasing owners, so it needs a note on #117 before it is added.
 
 ## 5. The three features the owner named
 
@@ -298,4 +308,4 @@ Other bots own sales, purchasing and inventory screens (fleet rules). F1 to F5 n
 - **D9.** Do you agree with the proposed irreversible list above (multi-warehouse decided, bins if tied to it, multi-currency when built)?
 - **D6.** Answered. The section 8 matrix is approved as the starter seed and stays editable in the admin app. Tax rates on Free: yes for now, still to confirm.
 - **D7.** Answered. Both: Settings is the source of truth, the setup wizard is a skippable one-step shortcut into it (section 8b).
-- **D8.** Do you want a documents-per-month limit and a storage limit, or only users, items, warehouses and organizations?
+- **D8.** Answered. Yes to both. Documents per month counts issued documents only, per calendar month. Storage is total bytes, hard-blocked on upload. Both are limits in the plan entitlements (null is unlimited), tracked with usage counters. Seed placeholder numbers; the owner sets real ones in the admin app (section 4.2b).
