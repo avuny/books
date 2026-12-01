@@ -64,6 +64,7 @@ All paths `/organizations/{orgId}/data-exchange/...`, `requireAuth`, `tags: ["da
 | `resumeImportJob` | POST `/imports/{jobId}/resume` | I | none | job |
 | `retryImportJob` | POST `/imports/{jobId}/retry` | I | `{ scope: "failed" }` | job |
 | `getImportResults` | GET `/imports/{jobId}/results` | I | none | summary, created records, reconciliation |
+| `getStockReconciliation` | GET `/imports/{jobId}/stock-reconciliation` | `import:item_opening_stock` | none | file against posted quantity and value per row (built, read only) |
 | `downloadImportReport` | GET `/imports/{jobId}/reports/{kind}` | I (owner or key holder) | kind rejected, results, warnings | file stream |
 | `countExport` | POST `/exports/count` | `export:<entity>` + `read:<entity>` | `{ entity, scope }` | `{ count }` |
 | `previewExport` | POST `/exports/preview` | E | `ExportRequest` | first 20 rows and warnings |
