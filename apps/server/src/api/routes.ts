@@ -113,8 +113,10 @@ app.use(requestId())
 app.use(requestLogger())
 
 // Module gate: one entry per route group in MODULE_ROUTE_GROUPS (module-gate.ts).
-for (const [prefix, modules] of Object.entries(MODULE_ROUTE_GROUPS)) {
-  app.use(`/${prefix}/*`, createModuleGate(modules))
+if (config.API_MODULE_GATE === "on") {
+  for (const [prefix, modules] of Object.entries(MODULE_ROUTE_GROUPS)) {
+    app.use(`/${prefix}/*`, createModuleGate(modules))
+  }
 }
 
 // ── Routes ────────────────────────────────────────────────────────────────────
