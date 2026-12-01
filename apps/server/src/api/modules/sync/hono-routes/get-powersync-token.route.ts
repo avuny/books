@@ -25,14 +25,17 @@ const errorMap = rawErrorMap as Record<
 
 /**
  * GET /organizations/{orgId}/sync/powersync/token — short-lived JWT
- * the phone presents to PowerSync as its connector auth (HS256,
- * 1 hour, org/user in the claims so the streams can only ever
- * return the caller's tenant). 503 when the server has no
- * PowerSync key configured: the phone then keeps using checkpoint
- * pull, which is the supported path. The streams themselves must
- * be created in PowerSync Cloud / the self-hosted config with the
- * SQL in sync.powersync.ts — this endpoint alone is not a live
- * PowerSync deployment.
+ * the phone presents to PowerSync as its connector auth (RS256,
+ * 15 minutes, org/user in the claims so the streams can only ever
+ * return the caller's tenant; HS256 survives only behind the dev
+ * flags). 503 when the server has no PowerSync signing key
+ * configured: the phone then keeps using checkpoint pull, which is
+ * the supported path. The streams themselves must be created in
+ * PowerSync Cloud / the self-hosted config with the SQL in
+ * sync.powersync.ts — this endpoint alone is not a live PowerSync
+ * deployment. Membership is enforced in the service (on top of the
+ * pull:sync permission check): minting a token for an org the user
+ * is not a member of fails 403.
  */
 export const getPowerSyncTokenRoute = ({ service, requireAuth }: RouteDeps) => {
   const router = createOpenAPIRouter()
