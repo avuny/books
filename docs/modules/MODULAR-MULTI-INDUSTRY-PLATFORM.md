@@ -859,7 +859,7 @@ Add these rules to the applicable `AGENTS.md` files and enforce what can be auto
 8. **Imports:** use `.js` extensions where required by repository conventions.
 9. **Testing:** use Vitest and the existing test utilities. Do not weaken tests to make a module boundary pass.
 10. **Module spec:** each product module has a domain `SPEC.md`; the server module spec references its contract spec.
-11. **Task checklist:** each touched package/app gets the required `<module>.todo.md` checklist, following current repository conventions.
+11. **Progress tracking:** keep the module's `PROGRESS.md` (next to its spec) current; the per-package `<module>.todo.md` rule is retired.
 12. **Server architecture:** preserve route → service → repository, closure-based module factories (no service classes), organization-scoped repositories, and the existing `Result`/`fail`/`handleResult` pattern.
 13. **Registry-derived actions:** module permissions, `ActivityLogAction`, and sidebar metadata must not be duplicated in hand-maintained lists.
 14. **No speculative modules:** do not add a placeholder industry module, table set, or route group without a confirmed domain specification and acceptance criteria.
