@@ -5,7 +5,7 @@
 | Spec | [`SPEC.md`](./SPEC.md) v1.0 · 2026-11-27 |
 | Last updated | 2026-12-01 |
 | Current phase | Phase 4 (drafts) |
-| Tasks done | 3 / 16 |
+| Tasks done | 4 / 16 |
 | Gates passed | 0 / 6 |
 
 ## How to use this file
@@ -17,7 +17,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` 
 Inventory costing (weighted average and cost integrity): [`../inventory-costing/PROGRESS.md`](../inventory-costing/PROGRESS.md). Assembly implementation starts after its gate 6. Documentation and decisions can continue.
 
 ## Next action
-> **P4-02 / P4-03 server side is written** (PR #401, branch `feat/assembly-orders`): repository with advisory-lock numbering, create, update, delete, cancel, list, get and `/preview`, with 17 unit tests. Next: integration tests against a real database (AC1, AC2, AC3), then P7-01 the web feature. Posting (phase 5) still waits for inventory-costing gate 6.
+> **PR #401** (`feat/assembly-orders`) carries P4-01 to P4-03 server side and the P7-01 web feature (list, form with the estimate panel, detail). Waiting on CI: typecheck, API integration tests, web e2e. Then: fix anything CI reports, finish P7-02 (item panels, trace, movement labels), and start phase 5 (post) only after inventory-costing gate 6 passes.
 
 ## Status board
 | Phase (README section 8) | Title | Tasks | Gate | Status |
@@ -47,7 +47,7 @@ Phases 2 and 3 belong to the cost type and bill of materials modules. Phase 4 st
 | P5-02 | Post: movements, layers, output batch, order update | AC4, AC6, AC7, AC9 | [ ] |
 | P5-03 | Journal for additional cost | AC8 | [ ] |
 | P6-01 | Reverse | AC11, AC12 | [ ] |
-| P7-01 | List, form, detail, actions | AC16 | [ ] |
+| P7-01 | List, form, detail, actions | AC16 | [~] |
 | P7-02 | Item details panels, trace view, stock movement labels check | AC17 | [ ] |
 | P8-01 | Reconciliation tests and job, reports | AC15 | [ ] |
 | P8-02 | REGISTRY, FEATURE-TRACKING, TESTING-PLAN updates, post-deploy sidebar seed and smoke | Docs updated | [ ] |
@@ -82,6 +82,8 @@ Q8, Q11, Q12, Q13: see README section 5. Q8 and Q12 are decided (owner, 2026-12-
 | 2026-12-01 | P4-01 | `pnpm --filter @avuny/contracts build && npx tsc --noEmit` (apps/server) | Contracts build clean; server typecheck clean apart from the pre-existing `billing.service.ts` errors on dev |
 | 2026-12-01 | P4-01 | `npx drizzle-kit generate` re-run after the 0063 migration | "No schema changes" (journal ends at 0063_assembly_orders) |
 | 2026-12-01 | P4-02, P4-03 | `npx vitest run src/api/modules/assembly-order/assembly-order.service.spec.ts` | 17 passed (create, R1/R3/R7/R21/R24, BOM scaling R8-R10, draft-only edit/cancel/delete, preview estimate, permission denial) |
+| 2026-12-01 | P7-01 | `npx tsc -b --noEmit` (apps/web) | Clean; `npx vite build` clean; `vitest run src/i18n/i18n.test.ts` 3 passed |
+| 2026-12-01 | P4-02 | Server `tsc --noEmit` after the list-row change | Not completed locally: the 2 GB box kills tsc after the contracts rebuild. CI is the check for commits 89da8f4f and 0302872c. |
 
 ## Owner decision record (2026-12-01)
 Owner reply (WhatsApp wamid.HBgMMjAxMDI3MTAyNjgzFQIAEhggQUNGNjVEMzQ0NERFMzMwN0VBQTc3MDE4RjNEQjA1QkYA, 2026-12-01 06:11 EET): "All defaults: 5a 6a 8a 10a 12a". The options below were offered in the questions sent 2026-11-30 14:03 EET (WhatsApp wamid.HBgMMjAxMDI3MTAyNjgzFQIAERgSRTVFNzI4QjhGODI3NTFBMUVFAA and the two messages after it). Letters map to the exact option text:
