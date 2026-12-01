@@ -151,7 +151,7 @@ Defaults are already applied in SPEC.md. Confirm each one or change it (and upda
 |---|---|---|---|
 | D-CRM-2 | Conversion linking: when a Lead converts, always create a new Party, or allow linking to an existing Party? Safe v1 interim: always create a new Party via the Party service; no automatic matching, no linking UI in v1. | OPEN | — |
 | D-CRM-6 | Ownership: single owner per record, or team / round-robin assignment? Safe v1 interim: single `owner_id` per Lead (LEAD-R3). Team assignment is out of v1. | OPEN | — |
-| D-CRM-9 | Contact persons, tags, and segmentation: in CRM, or deferred to Party? Safe v1 interim: deferred to Party; CRM stores only the Lead contact snapshot (§2.1); no tags / segmentation tables in v1. | OPEN | — |
+| D-CRM-9 | Contact persons, tags, and segmentation: in CRM, or deferred to Party? Safe v1 interim: deferred to Party; CRM stores only the Lead contact snapshot (§2.1); no tags / segmentation tables in v1. | **APPROVED 2026-12-02** (Khaled 00:31: contact-person management deferred to Party, no CRM contact directory; tags and segments were covered earlier by the 2026-12-01 19:51 summary) | — |
 | D-CRM-7 | Product module: standalone `crm` business module, or part of `sales`? Context only — see `../README.md`; not decided in this split. | OPEN | — |
 | D-CRM-8 | Registry granularity: one `crm` resource, or three resources `lead` / `opportunity` / `crm_activity`? Context only — see `../README.md`; not decided in this split. | OPEN | — |
 | D1 | Transaction-capable DB driver is available before CRM multi-row writes are built (lead conversion must be atomic). Confirm the same driver covers Leads, do not assume it. (Carried from the flat CRM PROGRESS.md; see TEST-PLAN.md rollback caveat.) | OPEN | — |

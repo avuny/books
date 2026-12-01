@@ -386,3 +386,14 @@ Owner go: "yes" at 4:28 PM and 4:31 PM EET on 2026-12-01 (WhatsApp, after the of
   - Not done: no real database was read; the audit is of the code paths. Templates are not migrated in bulk because their unit is unknown without the person.
 - Tests: 7 contract tests for the converter, 5 validate tests (5, 125.75, JPY and KWD, no double conversion, canonical step, rounding warning, bad number).
 - Not done: vendor profiles and saved templates were not scanned for missing `toMinorUnits` steps beyond the code; no screen text changed (the web wizard shows the descriptor labels).
+## Phase 15 part 7: persisted reconciliation of opening stock imports, part A (#142, Bot-004, 2026-12-01)
+
+Owner approval: 2026-12-01 6:11 PM. Reconciliation is a reusable accounting capability, not an import only report.
+
+- Tables `reconciliation_runs` and `reconciliation_lines` (migration 0073). A run has a subject (`IMPORT_JOB`), a status and counts. Lines carry the check (`QUANTITY`, `VALUE`, `LEDGER`), the state, the item, warehouse and location, expected and posted values and a reason. Runs are append only: a new check adds a run, it never edits an old one. Mismatch and not verified lines are always stored; passed lines are capped at 500 per run (the count is kept in the run).
+- States: `PASSED`, `MISMATCH`, `NOT_VERIFIED` (the data needed to check is missing, for example no journal mapping). A run is `MISMATCH` if any line mismatches, else `NOT_VERIFIED` if any line is not verified, else `PASSED` (`rollupReconciliation` in contracts).
+- New routes: `POST /organizations/{orgId}/data-exchange/imports/{jobId}/reconciliation` (verify and store) and `GET` (latest stored run). Only `item_opening_stock` jobs.
+- Checks: file quantity and value against the stock movement lines and cost layers, per item and warehouse, and the journal entry (`source_type` `item_opening`) against the mapped inventory asset (debit) and opening balance equity (credit) accounts. Source: Bot-003's answers on #117. A zero value posting has no journal entry, which is expected and not a mismatch.
+- It never reverses, deletes or edits stock or journal entries. It writes only the two reconciliation tables.
+- Not done: the job warning (`RECONCILIATION_MISMATCH`, part B), the web screen per item and warehouse (part C), Trial Balance and Stock on Hand reports (waiting for the costing foundation, owner instruction).
+- Not tested: the full server type check could not run on the build machine (memory); CI is the first full type check. Int tests run in CI only.

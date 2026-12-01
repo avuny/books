@@ -74,7 +74,7 @@ export function createPosSaleService({ db, services, orgSettings }: PosSaleServi
 
       const partyId = body.customerId ?? (await ensureWalkInCustomer(db, orgId))
       const paymentAccountId =
-        body.paymentMethod === "CARD" ? (await ensureCardClearingAccount(db, orgId)).paymentAccountId : (body.paymentAccountId ?? null)
+        body.paymentMethod === "CARD" ? (await ensureCardClearingAccount(db, orgId)).accountId : (body.paymentAccountId ?? null)
       const settings = await orgSettings.get(orgId)
 
       const ports = createPosSalePorts(services, {

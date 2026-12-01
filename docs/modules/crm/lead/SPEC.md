@@ -475,7 +475,7 @@ P0 MUST confirm each of these against the repository as it is on `dev` — this 
 |---|---|---|---|
 | D-CRM-2 | Conversion linking: when a Lead converts, always create a new Party, or allow linking to an existing Party? | **OPEN** | Always create a new Party via the Party service; no automatic matching, no linking UI in v1 (Party SPEC §2.2). |
 | D-CRM-6 | Ownership: single owner per record, or team / round-robin assignment? | **OPEN** | Single `owner_id` per Lead (LEAD-R3). Team assignment is out of v1. |
-| D-CRM-9 | Contact persons, tags, and segmentation: in CRM, or deferred to Party? | **OPEN** | Deferred to Party. CRM stores only the Lead contact snapshot (§2.1); no tags, contact-person, or segmentation tables in v1. |
+| D-CRM-9 | Contact persons, tags, and segmentation: in CRM, or deferred to Party? | **APPROVED 2026-12-02** (Khaled 00:31: contact-person management deferred to Party, no CRM contact directory; tags and segments were covered earlier by the 2026-12-01 19:51 summary) | Deferred to Party. CRM stores only the Lead contact snapshot (§2.1); no tags, contact-person, or segmentation tables in v1. |
 
 ### 14.2 Context-only decisions (reference `../README.md`, do not redefine here)
 
