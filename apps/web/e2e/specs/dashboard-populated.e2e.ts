@@ -104,6 +104,29 @@ for (const v of [
           contentType: "image/png",
         })
       }
+      // AC10: the previous period has no posted income, so the change is null and the
+      // card says "new" instead of inventing a percentage.
+      const compared = page.waitForResponse(
+        (r) =>
+          r
+            .url()
+            .includes(`/dashboard/organizations/${org.id}/widgets/income?`) &&
+          r.status() === 200,
+        { timeout: 20_000 }
+      )
+      await page.goto(`/organization/${org.id}?range=this_month&compare=true`)
+      const cmp = await (await compared).json()
+      expect(cmp.data.data.previous).toBe("0")
+      expect(cmp.data.data.changeBp).toBeNull()
+      const incomeCard = page.getByTestId("kpi-income")
+      await expect(incomeCard.getByTestId("delta-new")).toHaveText(
+        v.locale === "en" ? "New" : "جديد"
+      )
+      await expect(incomeCard).not.toContainText("%")
+      await testInfo.attach(`income-new-${v.locale}`, {
+        body: await incomeCard.screenshot({ animations: "disabled" }),
+        contentType: "image/png",
+      })
       // Last-12-month range gives distinct month controls. Focus is the keyboard path;
       // click is the pointer path. The readout must follow the selected month.
       const monthRange = page.waitForResponse(
