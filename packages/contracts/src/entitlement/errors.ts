@@ -11,6 +11,8 @@ export const EntitlementErrorCode = {
   MODULE_REQUIRED_BY: "MODULE_REQUIRED_BY",
   /** R10: feature not granted by plan, add-on or override. */
   FEATURE_NOT_IN_PLAN: "FEATURE_NOT_IN_PLAN",
+  /** The plan includes the feature but the owner has not switched it on (FEATURES-SPEC 5.1). */
+  FEATURE_OFF: "FEATURE_OFF",
   /** R10/R11/R12: numeric quota reached; creation blocked, reads stay open. */
   LIMIT_REACHED: "LIMIT_REACHED",
   /** R6: unknown catalog key in a plan, add-on, override or seed. */

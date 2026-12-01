@@ -11,6 +11,7 @@ import { requestId } from "hono/request-id"
 import healthRoute from "./health.route.js"
 import { installRequestLanguage } from "./intl/i18next.js"
 import { cors } from "hono/cors"
+import { createMultiWarehouseGate } from "./feature-gates.js"
 // [codegen:imports:start]
 import { accountingRoutes } from "./modules/accounting/index.js"
 import { activityRoutes } from "./modules/activity/index.js"
@@ -129,6 +130,12 @@ for (const [prefix, modules] of Object.entries(MODULE_ROUTE_GROUPS)) {
 const documentLimit = createDocumentLimit()
 app.use("/*", (c, next) =>
   config.API_MODULE_GATE === "on" ? documentLimit(c, next) : next()
+)
+
+// Multi-warehouse (feature-gates.ts). Applies only to creating a physical warehouse.
+const multiWarehouseGate = createMultiWarehouseGate()
+app.use("/*", (c, next) =>
+  config.API_MODULE_GATE === "on" ? multiWarehouseGate(c, next) : next()
 )
 
 // ── Routes ────────────────────────────────────────────────────────────────────

@@ -77,10 +77,21 @@ export const ENTITLEMENT_FEATURE_CATALOG: readonly CatalogFeatureDefinition[] =
       enforcedBy: "payment-account",
       sort: 20,
     },
+    {
+      key: "feature.multi_warehouse",
+      label: "Multiple warehouses",
+      valueType: "boolean",
+      defaultValue: false,
+      enforcedBy: "warehouse create route",
+      sort: 30,
+    },
   ]
 
 /** Features that start off for an entitled organization until the owner switches them on (needs setup first). */
-export const OPT_IN_FEATURES: readonly string[] = ["feature.payment_accounts"]
+export const OPT_IN_FEATURES: readonly string[] = [
+  "feature.payment_accounts",
+  "feature.multi_warehouse",
+]
 export const ENTITLEMENT_LIMIT_CATALOG: readonly CatalogLimitDefinition[] = [
   {
     key: "limit.users",
