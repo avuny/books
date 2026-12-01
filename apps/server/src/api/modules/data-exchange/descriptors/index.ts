@@ -7,6 +7,7 @@ import { openingBalancesDescriptor } from "./opening-balances.js"
 import { inventoryAdjustmentsDescriptor } from "./inventory-adjustments.js"
 import { journalEntriesDescriptor } from "./journals.js"
 import { purchaseOrdersDescriptor, salesOrdersDescriptor } from "./orders.js"
+import { openingStockDescriptor } from "./opening-stock.js"
 import { unitsDescriptor } from "./units.js"
 
 /** Keys match the permission registry module keys (import:<resource>). */
@@ -25,6 +26,7 @@ export const DESCRIPTORS: readonly EntityDescriptor[] = [
   purchaseOrdersDescriptor,
   journalEntriesDescriptor,
   inventoryAdjustmentsDescriptor,
+  openingStockDescriptor,
 ]
 
 const byKey = new Map(DESCRIPTORS.map((d) => [d.key, d]))

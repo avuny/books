@@ -23,6 +23,7 @@ import {
   type NormalizedOpeningLine,
 } from "./item-opening-stock.rules.js"
 import { postOpeningStock } from "./item-opening-stock.js"
+import { checkExistingOpeningRow, existingOpeningSourceId, type ExistingOpeningRow } from "./existing-opening-stock.rules.js"
 import { itemRules, type UnitSource } from "./item.rules.js"
 import { DummyItemActivityLog, DummyPermissionChecker, DummyStockHistory } from "./testing.js"
 import type { ItemServiceDeps } from "./item.types.js"
@@ -364,6 +365,85 @@ export function createItemService(deps: ItemServiceDeps) {
         metadata: { name: outcome.name, categoryId: input.categoryId },
       })
       return ok({ data: dto, msg: "Item created" })
+    },
+
+    /**
+     * Opening stock for an item that already exists (import). Same engine and journal as item creation
+     * (type "opening", Dr Inventory / Cr Opening Balance Equity). Safe to retry: the posting's source id comes from the
+     * import job and the row, so a row that already posted is reported as done and posts nothing. A new row is refused
+     * when the item already has stock movements at that location.
+     */
+    async postExistingOpeningStock(
+      actorId: string,
+      orgId: string,
+      input: ExistingOpeningRow
+    ): Promise<Result<{ itemId: string; sourceId: string; alreadyPosted: boolean }, Code>> {
+      if (!(await can(actorId, "update:item", orgId))) return forbidden()
+      if (!deps.openingStock || !deps.existingStock) return fail({ error: Err.ITEM_OPENING_STOCK_FAILED, msg: "Opening stock is not available" })
+      const existing = deps.existingStock
+      const outcome = await abortable(() =>
+        repo.transaction(async (tx) => {
+          await repo.lockOrgItems(orgId, tx)
+          const current = await repo.findById(orgId, input.itemId, tx)
+          if (!current) return failure(Err.ITEM_NOT_FOUND, MSG.notFound)
+          const bad = checkExistingOpeningRow(input, current)
+          if (bad) return failure(bad.error, bad.msg)
+          const sourceId = existingOpeningSourceId(input)
+          // A retry comes first: its movement is there, so the "already has movements" check below must not see it.
+          if (await existing.openingPosted(orgId, sourceId, tx)) return { itemId: current.id, sourceId, alreadyPosted: true }
+          if (await existing.hasMovementsAt(orgId, input.itemId, input.locationId, tx)) {
+            return failure(
+              Err.ITEM_OPENING_STOCK_LOCATION_HAS_MOVEMENTS,
+              "This item already has stock movements at this location. Opening stock is only for a location with no history."
+            )
+          }
+          const factors = await loadFactors(current.unitCollectionId, tx)
+          const normalized = normalizeOpeningStock(
+            {
+              lines: [
+                {
+                  locationId: input.locationId,
+                  quantity: input.quantity,
+                  unitId: input.unitId ?? null,
+                  cost: input.cost ?? null,
+                  postedAt: input.asOf!,
+                  manufacturedOn: input.manufacturedOn ?? null,
+                  batch: { number: input.batchNumber!.trim(), manufacturedOn: input.manufacturedOn ?? null, expiresOn: input.expiresOn ?? null },
+                },
+              ],
+            },
+            { baseUnitId: current.baseUnitId, factors },
+            new Date().toISOString()
+          )
+          if (!normalized.ok) return failure(normalized.violation.error, normalized.violation.msg)
+          const posted = await postOpeningStock(deps.openingStock!, {
+            tx,
+            actorId,
+            orgId,
+            itemId: current.id,
+            itemName: current.name,
+            isBatchTracked: current.isBatchTracked,
+            opening: { lines: normalized.lines },
+            source: { id: sourceId, ref: `import ${input.importJobId}` },
+          })
+          if (!posted.ok) {
+            const known = posted.error && posted.error in Err ? (posted.error as Code) : Err.ITEM_OPENING_STOCK_FAILED
+            return abort(failure(known, posted.msg))
+          }
+          return { itemId: current.id, sourceId, alreadyPosted: false }
+        })
+      )
+      if (isFailure(outcome)) return toFail(outcome)
+      if (!outcome.alreadyPosted) {
+        await activityLog.log({
+          action: ITEM_AUDIT_EVENTS.UPDATED,
+          actorId,
+          orgId,
+          resourceId: outcome.itemId,
+          metadata: { openingStockImportJob: input.importJobId },
+        })
+      }
+      return ok({ data: outcome, msg: outcome.alreadyPosted ? "Opening stock was already posted" : "Opening stock posted" })
     },
 
     async update(
