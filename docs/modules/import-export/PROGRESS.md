@@ -215,7 +215,7 @@ Phase 8 deviations:
 
 Unblocked by Bot-003's answer on #117 (comment 7271033268, checked against dev 0b12faed). Both go through existing services; no costing code is touched.
 
-- Item opening stock (new items only): optional item columns `openingLocationId`, `openingQuantity`, `openingCost`, `openingPostedAt` become `openingStock.lines[0]` in `itemService.create`. Cost is required and never defaulted (a blank cell is refused, an explicit 0 is allowed), cost is in major units per unit. A row for an existing item that carries opening stock fails with `ITEM_OPENING_STOCK_NEW_ONLY`: there is no service entry point for it. Opening stock for existing items needs an owner decision and is not built.
+- Item opening stock (new items only): optional item columns `openingLocationId`, `openingQuantity`, `openingCost`, `openingPostedAt` become `openingStock.lines[0]` in `itemService.create`. Cost is required and never defaulted (a blank cell is refused, an explicit 0 is allowed), cost units: the posting reads it in MINOR units per unit (corrected 2026-12-01, see Phase 15 part 6; this line said major before). A row for an existing item that carries opening stock fails with `ITEM_OPENING_STOCK_NEW_ONLY`: there is no service entry point for it. Opening stock for existing items needs an owner decision and is not built.
 - Stock adjustment drafts: entity `inventory_adjustment`, grouped rows (one adjustment per document key), `inventoryAdjustmentService.create` only, so DRAFT. Confirm is never called. Cost is only what the user typed (minor units per base unit, zero needs a reason); loss lines are costed by the engine; no snapshot token or proposed cost is sent. Reasons resolve by code or name.
 - Not done: a bulk or draft opening stock document (needs an owner decision).
 
@@ -343,3 +343,32 @@ Owner decision (2026-11-30): build vendor-specific synthetic fixtures from offic
 - The accounting contract only takes source type `item_opening`, whose source id was the item id before. Existing-item postings use a derived id.
 - Permission: guarded by `import:item` (alias) and `update:item` in the service.
 - Not click-tested; the retry and location checks run against fakes here.
+
+## Phase 15 part 3: queue consumer and cron handlers (Bot-004, 2026-12-01)
+
+- `queue-worker.ts` (pure handlers with fakes), `worker-wiring.ts` (real wiring), `src/index.ts` exports `queue` and `scheduled`, `wrangler.jsonc` has the queue bindings, consumer and two crons. R2 not used (needs a credit card, owner declined for now); files stay in the database. Details and limits in `free-plan.md` section 7.
+- Not deployed, not run on Cloudflare. Batch sizes are unchanged and still unmeasured on a Worker. The per-day queue counter is the next part.
+
+## Phase 15 part 4: S3-compatible export storage (Bot-004, 2026-12-01)
+
+- `s3-client.ts` (SigV4 on fetch and Web Crypto, signature checked against an independent computation), `createS3FileStore`, repository option `store`, settings `S3_*` in `config.ts`. Unset means the database, as before. Half configured logs an error and uses the database.
+- In S3 mode the file size is summed while writing (no read-back), the file hash is empty, a file may have at most 40 chunks (`S3_MAX_CHUNKS_PER_FILE`), and the cleanup deletes at most 35 chunks per run. All for the free plan's 50 subrequests.
+- Unit tests with a fake S3 only. Not tried against a real provider. See `storage.md`.
+
+## Phase 15 part 5: per-day queue counter (Bot-004, 2026-12-01)
+
+- Migration `0068_data_exchange_queue_usage` (journal was at 0067 when checked; 0067 was taken by another bot while this PR was open): table `data_exchange_queue_usage` (`day` date primary key, `messages`, `updated_at`), one row per UTC day for the whole platform. No data is changed in existing tables.
+- `queue-usage.ts`: `createQueueUsage` (atomic upsert), `messagesLeftToday`, `countingSender`. The consumer counts the messages it sends; the sweep counts its sends with one write at the end and restarts at most `min(24, messages left today)` jobs.
+- Unit tests with a fake counter (day rollover at UTC midnight, exhausted budget, failed count). Int test for the real upsert, including 10 concurrent adds.
+- Not run on Cloudflare. Old day rows are not deleted yet (one tiny row per day).
+
+## Phase 15 part 6: stock reconciliation for opening stock imports (#142, Bot-004, 2026-12-01)
+
+Owner go: "yes" at 4:28 PM and 4:31 PM EET on 2026-12-01 (WhatsApp, after the offer to build it). No migration, no change to costing or posting code.
+
+- New read only report: `GET /organizations/{orgId}/data-exchange/imports/{jobId}/stock-reconciliation` (`getStockReconciliation`). Per accepted row of an `item_opening_stock` job: file value (`computeLineValueMinor(quantity, cost, 0)`, the posting's own arithmetic) against the cost layer `received_value` of the posting, and file quantity against the movement line quantity. Tolerance: 1 minor unit per row. Reversed postings count as not posted.
+- Quantity is compared only for base unit rows. Rows in another unit get the value check only and are counted as `quantityNotComparedRows`. Nothing is reported as matched that was not compared.
+- Files: `stock-reconciliation.ts` (pure), `stock-reconciliation.service.ts`, `posted-stock-reader.ts` (read only SQL over stock movements, lines and cost layers), route, contract `StockReconciliationSchema`.
+- Tests: 14 unit tests (tolerance, units, zero cost, unreadable value, listing cap, permissions, states) and an int test of the SQL on a real database (posting through the stock movement service, read back, org isolation).
+- Docs fix: the opening stock "Unit cost" column was documented as major units. The code reads it as minor units (10 x 5 = 50 minor). HOWTO and PROGRESS corrected; whether the column should take major units is an open owner question and nothing was changed in behavior.
+- Not done: a screen for the report, the `RECONCILIATION_MISMATCH` row code on the job summary, opening balances totals in the same report (preview already shows them), the trial balance and stock on hand reports in the package (stock on hand needs the costing side, Bot-003), a measured check on a real organization.

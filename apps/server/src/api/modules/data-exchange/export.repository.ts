@@ -1,6 +1,7 @@
 import { and, asc, count, desc, eq, inArray, notInArray, or, sql } from "drizzle-orm"
 import { exportFiles, exportJobs, type DB, type ExportJob, type NewExportJob, type Tx } from "@avuny/db"
 import type { ExportJobStatus } from "@avuny/contracts"
+import type { ExportFileStore } from "./export-file-store.js"
 
 export interface ExportRepository {
   insertJob(values: NewExportJob, tx?: Tx): Promise<ExportJob>
@@ -30,11 +31,30 @@ export interface ExportRepository {
   readChunk(orgId: string, jobId: string, chunkNo: number, tx?: Tx): Promise<Buffer | null>
   /** Deletes the file chunks of the jobs that finished before `cutoff` or expired. Returns the count. */
   deleteChunksOfExpiredJobs(now: Date, tx?: Tx): Promise<number>
+  /**
+   * True when chunks live in an object store (S3). Reading every chunk again at the end to hash the file would cost
+   * one request per chunk, so the service then skips the hash (sha256 stays empty) and sums the size as it goes.
+   */
+  readonly external?: boolean
+  /** Most chunks one file may have in an object store: a download reads them in one request (free plan: 50 subrequests). */
+  readonly maxChunks?: number
 }
 
-export function createExportRepository({ db }: { db: DB }): ExportRepository {
+export interface ExportRepositoryOptions {
+  /** Object store for the file chunks. Absent: the `export_files` table (the default). */
+  store?: ExportFileStore
+  maxChunks?: number
+}
+
+/** Chunks deleted from an object store per cleanup run (one subrequest each, free plan allows 50). */
+export const STORE_DELETES_PER_RUN = 35
+export const STORE_MAX_CHUNKS_DEFAULT = 40
+
+export function createExportRepository({ db, store, maxChunks }: { db: DB } & ExportRepositoryOptions): ExportRepository {
   const ex = (tx?: Tx) => tx ?? db
   return {
+    external: !!store,
+    maxChunks: store ? (maxChunks ?? STORE_MAX_CHUNKS_DEFAULT) : undefined,
     async insertJob(values, tx) {
       const [row] = await ex(tx).insert(exportJobs).values(values).returning()
       return row!
@@ -98,12 +118,17 @@ export function createExportRepository({ db }: { db: DB }): ExportRepository {
       return row ?? null
     },
     async appendChunk(orgId, jobId, chunkNo, bytes, tx) {
+      if (store) return store.putChunk(orgId, jobId, chunkNo, bytes)
       await ex(tx)
         .insert(exportFiles)
         .values({ orgId, ownerKind: "EXPORT", ownerId: jobId, kind: "data", chunkNo, bytes, byteLength: bytes.length })
         .onConflictDoNothing()
     },
     async readChunk(orgId, jobId, chunkNo, tx) {
+      if (store) {
+        const got = await store.getChunk(orgId, jobId, chunkNo)
+        return got ? Buffer.from(got) : null
+      }
       const [row] = await ex(tx)
         .select({ bytes: exportFiles.bytes })
         .from(exportFiles)
@@ -120,6 +145,32 @@ export function createExportRepository({ db }: { db: DB }): ExportRepository {
       return row?.bytes ?? null
     },
     async deleteChunksOfExpiredJobs(now, tx) {
+      const isExpired = or(
+        eq(exportJobs.status, "EXPIRED"),
+        and(notInArray(exportJobs.status, ["QUEUED", "GENERATING"]), sql`${exportJobs.expiresAt} < ${now}`)
+      )
+      let storeDeleted = 0
+      if (store) {
+        // Object store: delete from the last chunk down and record what is left in chunk_count, so the next
+        // run continues where this one stopped. No listing is needed because the keys follow the chunk numbers.
+        const jobs = await ex(tx)
+          .select({ id: exportJobs.id, orgId: exportJobs.orgId, chunkCount: exportJobs.chunkCount })
+          .from(exportJobs)
+          .where(and(isExpired, sql`${exportJobs.chunkCount} > 0`))
+          .orderBy(asc(exportJobs.updatedAt))
+          .limit(STORE_DELETES_PER_RUN)
+        for (const j of jobs) {
+          let left = j.chunkCount
+          while (left > 0 && storeDeleted < STORE_DELETES_PER_RUN) {
+            await store.deleteChunk(j.orgId, j.id, left - 1)
+            left--
+            storeDeleted++
+          }
+          if (left !== j.chunkCount) await ex(tx).update(exportJobs).set({ chunkCount: left }).where(eq(exportJobs.id, j.id))
+          if (storeDeleted >= STORE_DELETES_PER_RUN) break
+        }
+      }
+      // Rows in export_files (from before a switch to the object store, or the default store) go the same way.
       const expired = ex(tx)
         .select({ id: exportJobs.id })
         .from(exportJobs)
@@ -133,7 +184,7 @@ export function createExportRepository({ db }: { db: DB }): ExportRepository {
         .delete(exportFiles)
         .where(and(eq(exportFiles.ownerKind, "EXPORT"), inArray(exportFiles.ownerId, expired)))
         .returning({ id: exportFiles.id })
-      return rows.length
+      return rows.length + storeDeleted
     },
   }
 }

@@ -104,6 +104,7 @@ export function createCustomerPaymentService(deps: CustomerPaymentServiceDeps) {
             paymentDate: input.paymentDate,
             method: input.method,
             referenceNumber: input.referenceNumber?.trim() || null,
+            paymentAccountId: input.paymentAccountId ?? null,
             currency: built.data.currency,
             amount: built.data.amount,
             notes: input.notes ?? null,
@@ -141,6 +142,7 @@ export function createCustomerPaymentService(deps: CustomerPaymentServiceDeps) {
       if (input.method) patch.method = input.method
       if (input.referenceNumber !== undefined) patch.referenceNumber = input.referenceNumber?.trim() || null
       if (input.notes !== undefined) patch.notes = input.notes
+      if (input.paymentAccountId !== undefined) patch.paymentAccountId = input.paymentAccountId
       let newAllocations: NewAllocation[] | null = null
       if (input.allocations) {
         const built = await buildAllocations(orgId, current.row.partyId, input.allocations, { excludePaymentId: id })
@@ -196,6 +198,7 @@ export function createCustomerPaymentService(deps: CustomerPaymentServiceDeps) {
               event: "customer_payment",
               amountMinor: String(built.data.amount),
               method: current.row.method,
+              ...(current.row.paymentAccountId ? { paymentAccountId: current.row.paymentAccountId } : {}),
               sourceId: current.row.id,
               sourceRef: current.row.number,
               date: current.row.paymentDate,

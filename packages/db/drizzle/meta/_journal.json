@@ -467,29 +467,29 @@
     {
       "idx": 66,
       "version": "7",
-      "when": 1796108044466,
-      "tag": "0066_sync_tables",
+      "when": 1796126286308,
+      "tag": "0066_payment_accounts",
       "breakpoints": true
     },
     {
       "idx": 67,
       "version": "7",
-      "when": 1796108045466,
-      "tag": "0067_sync_promotion",
+      "when": 1796137138629,
+      "tag": "0067_payment_account_on_payments",
       "breakpoints": true
     },
     {
       "idx": 68,
       "version": "7",
-      "when": 1796108046466,
-      "tag": "0068_sync_phase3",
+      "when": 1796138197740,
+      "tag": "0068_data_exchange_queue_usage",
       "breakpoints": true
     },
     {
       "idx": 69,
       "version": "7",
-      "when": 1796123694089,
-      "tag": "0069_sync_applied_mutations_pk",
+      "when": 1796142681196,
+      "tag": "0069_offline_sync",
       "breakpoints": true
     }
   ]

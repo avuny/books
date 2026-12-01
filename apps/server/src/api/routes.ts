@@ -11,6 +11,7 @@ import { requestId } from "hono/request-id"
 import healthRoute from "./health.route.js"
 import { installRequestLanguage } from "./intl/i18next.js"
 import { cors } from "hono/cors"
+import { createMultiWarehouseGate } from "./feature-gates.js"
 // [codegen:imports:start]
 import { accountingRoutes } from "./modules/accounting/index.js"
 import { activityRoutes } from "./modules/activity/index.js"
@@ -32,10 +33,12 @@ import { itemCategoryRoutes } from "./modules/item-category/index.js"
 import { leadRoutes } from "./modules/lead/index.js"
 import { opportunityRoutes } from "./modules/opportunity/index.js"
 import { organizationRoutes } from "./modules/organization/index.js"
+import { organizationFeatureRoutes } from "./modules/organization-feature/index.js"
 import { organizationInvitationRoutes } from "./modules/organization-invitation/index.js"
 import { organizationUserRoutes } from "./modules/organization-user/index.js"
 import { otpRoutes } from "./modules/otp/index.js"
 import { partyRoutes } from "./modules/party/index.js"
+import { paymentAccountRoutes } from "./modules/payment-account/index.js"
 import { paymentTermRoutes } from "./modules/payment-term/index.js"
 import { purchaseOrderRoutes } from "./modules/purchase-order/index.js"
 import { purchaseReceiptRoutes } from "./modules/purchase-receipt/index.js"
@@ -47,6 +50,7 @@ import { salesDeliveryRoutes } from "./modules/sales-delivery/index.js"
 import { salesInvoiceRoutes } from "./modules/sales-invoice/index.js"
 import { salesOrderRoutes } from "./modules/sales-order/index.js"
 import { sidebarRoutes } from "./modules/sidebar/index.js"
+import { inventoryCostingReportRoutes } from "./modules/inventory-costing/index.js"
 import { stockMovementRoutes } from "./modules/stock-movement/index.js"
 import { supplierCreditNoteRoutes } from "./modules/supplier-credit-note/index.js"
 import { syncRoutes } from "./modules/sync/index.js"
@@ -130,6 +134,12 @@ app.use("/*", (c, next) =>
   config.API_MODULE_GATE === "on" ? documentLimit(c, next) : next()
 )
 
+// Multi-warehouse (feature-gates.ts). Applies only to creating a physical warehouse.
+const multiWarehouseGate = createMultiWarehouseGate()
+app.use("/*", (c, next) =>
+  config.API_MODULE_GATE === "on" ? multiWarehouseGate(c, next) : next()
+)
+
 // ── Routes ────────────────────────────────────────────────────────────────────
 app.route("/", healthRoute)
 // [codegen:routes:start]
@@ -153,10 +163,12 @@ app.route("/itemCategory", itemCategoryRoutes)
 app.route("/lead", leadRoutes)
 app.route("/opportunity", opportunityRoutes)
 app.route("/organizations", organizationRoutes)
+app.route("/organizationFeature", organizationFeatureRoutes)
 app.route("/organization-invitations", organizationInvitationRoutes)
 app.route("/organization-users", organizationUserRoutes)
 app.route("/otp", otpRoutes)
 app.route("/party", partyRoutes)
+app.route("/paymentAccount", paymentAccountRoutes)
 app.route("/paymentTerm", paymentTermRoutes)
 app.route("/purchaseOrder", purchaseOrderRoutes)
 app.route("/purchaseReceipt", purchaseReceiptRoutes)
@@ -168,6 +180,7 @@ app.route("/salesDelivery", salesDeliveryRoutes)
 app.route("/salesInvoice", salesInvoiceRoutes)
 app.route("/salesOrder", salesOrderRoutes)
 app.route("/sidebar", sidebarRoutes)
+app.route("/inventoryCosting", inventoryCostingReportRoutes)
 app.route("/stockMovement", stockMovementRoutes)
 app.route("/supplierCreditNote", supplierCreditNoteRoutes)
 app.route("/sync", syncRoutes)

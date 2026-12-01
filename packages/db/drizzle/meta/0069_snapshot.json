@@ -1,6 +1,6 @@
 {
-  "id": "c5a1d4bb-6bff-45e7-8919-170912d5dfa0",
-  "prevId": "50430c06-d0d4-4bca-8d7f-bf82d4833aa2",
+  "id": "e8138fd7-0449-418f-b85c-6122cb911bf2",
+  "prevId": "a3ee36b5-2868-4d9d-a4f3-72fbe5f8e45b",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1226,6 +1226,175 @@
         "ck_journal_entry_line_text_len": {
           "name": "ck_journal_entry_line_text_len",
           "value": "\"journal_entry_lines\".\"description\" is null or char_length(\"journal_entry_lines\".\"description\") <= 255"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.payment_accounts": {
+      "name": "payment_accounts",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "org_id": {
+          "name": "org_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "is_default_receipt": {
+          "name": "is_default_receipt",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "is_default_payment": {
+          "name": "is_default_payment",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "ux_payment_account_org_account": {
+          "name": "ux_payment_account_org_account",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "account_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ux_payment_account_default_receipt": {
+          "name": "ux_payment_account_default_receipt",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"payment_accounts\".\"is_default_receipt\"",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ux_payment_account_default_payment": {
+          "name": "ux_payment_account_default_payment",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"payment_accounts\".\"is_default_payment\"",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ix_payment_account_org": {
+          "name": "ix_payment_account_org",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "payment_accounts_org_id_organizations_id_fk": {
+          "name": "payment_accounts_org_id_organizations_id_fk",
+          "tableFrom": "payment_accounts",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "org_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "fk_payment_account_account": {
+          "name": "fk_payment_account_account",
+          "tableFrom": "payment_accounts",
+          "tableTo": "accounts",
+          "columnsFrom": [
+            "org_id",
+            "account_id"
+          ],
+          "columnsTo": [
+            "org_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "ck_payment_account_kind": {
+          "name": "ck_payment_account_kind",
+          "value": "\"payment_accounts\".\"kind\" in ('cash', 'bank')"
         }
       },
       "isRLSEnabled": false
@@ -7198,6 +7367,44 @@
         "ck_export_job_counts": {
           "name": "ck_export_job_counts",
           "value": "\"export_jobs\".\"row_count\" >= 0 and \"export_jobs\".\"chunk_count\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.data_exchange_queue_usage": {
+      "name": "data_exchange_queue_usage",
+      "schema": "",
+      "columns": {
+        "day": {
+          "name": "day",
+          "type": "date",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "messages": {
+          "name": "messages",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "ck_data_exchange_queue_usage_messages": {
+          "name": "ck_data_exchange_queue_usage_messages",
+          "value": "\"data_exchange_queue_usage\".\"messages\" >= 0"
         }
       },
       "isRLSEnabled": false
@@ -23118,6 +23325,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "payment_account_id": {
+          "name": "payment_account_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "currency": {
           "name": "currency",
           "type": "char(3)",
@@ -26659,6 +26872,12 @@
         "reference_number": {
           "name": "reference_number",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "payment_account_id": {
+          "name": "payment_account_id",
+          "type": "uuid",
           "primaryKey": false,
           "notNull": false
         },

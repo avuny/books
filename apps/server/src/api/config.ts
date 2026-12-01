@@ -101,6 +101,17 @@ export const envSchema = z
     // Background work
     // Rollout switch for the API module gate (module-gate.ts). "off" lets every module route through.
     API_MODULE_GATE: z.enum(["on", "off"]).default("on"),
+    // Export file storage (docs/modules/import-export/storage.md). All four of the first group together turn on S3
+    // storage; none set means files stay in the database. Secrets belong in `wrangler secret put`, not in git.
+    S3_ENDPOINT: z.string().optional(),
+    S3_BUCKET: z.string().optional(),
+    S3_REGION: z.string().optional(),
+    S3_ACCESS_KEY_ID: z.string().optional(),
+    S3_SECRET_ACCESS_KEY: z.string().optional(),
+    S3_PATH_STYLE: z.string().optional(),
+    S3_SIGN_PAYLOAD: z.string().optional(),
+    S3_MAX_CHUNKS_PER_FILE: z.string().optional(),
+
     BACKGROUND_RUNNER: z.enum(["waituntil", "node", "inline"]).default("node"),
 
     // Avatar / storage

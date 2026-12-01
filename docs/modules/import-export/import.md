@@ -109,7 +109,7 @@ Resource management: MVP caps 5,000 rows, 200 columns, 10,000 characters per cel
 - Dependency ordering inside a package: R19. Package jobs hold one child job per entity, executed in order; a failed STRICT child blocks the next children (`BLOCKED_BY_DEPENDENCY`).
 - Failure isolation: a failed row never rolls back earlier rows (PARTIAL). In STRICT mode validation must pass entirely first; a runtime failure after validation (for example a concurrent change) fails that row, marks the job COMPLETED_WITH_ERRORS, and lists compensation options: since nothing was posted, created drafts can be cancelled or deleted using the normal screens. The summary offers a "created records" CSV for that purpose.
 - Rollback limits: an import cannot be undone as a whole. Compensation is per entity: delete draft documents, deactivate master data. Opening balances can be reversed through `reverseJournalEntry`. This is stated on the confirm step.
-- Reconciliation: after a job, the summary shows counts per entity created, updated, skipped, rejected, equal to rows total; for opening balances, total debits and credits and the journal number; for opening stock, quantity and value totals compared with the file totals. A mismatch is flagged `RECONCILIATION_MISMATCH`.
+- Reconciliation: after a job, the summary shows counts per entity created, updated, skipped, rejected, equal to rows total; for opening balances, total debits and credits and the journal number; for opening stock, quantity and value totals compared with the file totals. A mismatch is flagged `RECONCILIATION_MISMATCH`. Built for opening stock as a read only report per job (see HOWTO and PROGRESS phase 15 part 6); the flag on the job summary and the screen are not built.
 
 ## 9. Results and error reports
 
