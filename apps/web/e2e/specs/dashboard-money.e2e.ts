@@ -81,6 +81,34 @@ test("money widgets distinguish loading, failure and real zero, then retry real 
       "data-state",
       "ready"
     )
+  const cash = page.getByTestId("widget-cash_breakdown")
+  const overflow = await cash.evaluate((el) =>
+    Array.from(el.querySelectorAll<HTMLElement>("*"))
+      .filter(
+        (c) =>
+          c.clientWidth > 0 &&
+          c.scrollWidth > c.clientWidth + 1 &&
+          getComputedStyle(c).overflowX === "visible"
+      )
+      .map((c) => c.tagName)
+  )
+  expect(overflow, "cash card children fit their boxes").toEqual([])
+  for (const id of ids) {
+    await testInfo.attach(`money-zero-${id}`, {
+      body: await page
+        .getByTestId(`kpi-${id}`)
+        .screenshot({ animations: "disabled" }),
+      contentType: "image/png",
+    })
+  }
+  for (const id of ["receivables", "payables", "cash_breakdown"]) {
+    await testInfo.attach(`money-zero-${id}`, {
+      body: await page
+        .getByTestId(`widget-${id}`)
+        .screenshot({ animations: "disabled" }),
+      contentType: "image/png",
+    })
+  }
   await testInfo.attach("dashboard-money-real-zero", {
     body: await page.screenshot({ fullPage: true, animations: "disabled" }),
     contentType: "image/png",
