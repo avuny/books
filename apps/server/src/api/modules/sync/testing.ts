@@ -16,6 +16,7 @@ import type {
   ActivityLogEntry,
   DeliveryPort,
   InvoicePort,
+  MembershipPort,
   PaymentPort,
   PeriodPort,
   PermissionChecker,
@@ -522,6 +523,25 @@ export class FakePermissionChecker implements PermissionChecker {
   ): Promise<boolean> {
     this.checks.push({ key, orgId: ctx?.orgId, resourceId: ctx?.resourceId })
     return this._allow
+  }
+}
+
+/**
+ * In-memory org-membership port for unit tests. Defaults to
+ * "member"; `setMember(false)` simulates a user outside the org.
+ */
+export class FakeMembershipPort implements MembershipPort {
+  private _isMember: boolean
+  checks: { userId: string; orgId: string }[] = []
+  constructor(isMember = true) {
+    this._isMember = isMember
+  }
+  setMember(isMember: boolean) {
+    this._isMember = isMember
+  }
+  async isMember(userId: string, orgId: string): Promise<boolean> {
+    this.checks.push({ userId, orgId })
+    return this._isMember
   }
 }
 
