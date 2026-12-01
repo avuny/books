@@ -52,10 +52,33 @@ Rejected for now. It duplicates delivery, invoice and payment posting.
 2. If the sale fits the limit with headroom, choose A (shared transaction, true atomic sale). If not, choose C (browser steps plus a server progress record).
 3. Either way the first deliverable is the same: the New sale screen, walk-in customer, and real-browser e2e.
 
-## Open questions for Khaled
+## Decisions (Khaled, WhatsApp 2026-12-01 19:37, recorded in `docs/decisions/DECISIONS-ANSWERS-2026-12-01.md`)
+1. Standalone quick sale is approved (D-4 A): a sale without a sales order or delivery first, reusing inventory, sales, payment and accounting services. The delivery-based receipt stays.
+2. One system-managed Walk-in Customer per organization (D-5 A). No new customer per anonymous sale.
+3. Payments (D-6 B): cash, bank and card, split payments allowed. Card means recording a card payment through accounting mappings. No gateway or terminal integration.
+4. Reliability (D-7 A): investigate transaction limits first. Prefer all-or-nothing. Otherwise safe resumable or reversible processing. Idempotency, duplicate prevention, explicit failure states and safe retries are mandatory. Never silently leave a partly finished financial transaction.
+5. Receipt (D-8 B): customer-facing printable/PDF receipt in the first version on the existing document infrastructure. No template designer, no printer integration.
 
-1. Confirm that "POS quick sale is live" means the delivery-based receipt, and the missing part is starting a sale from scratch.
-2. Walk-in customer: one shared Walk-in party per organization (recommended) or a customer on every sale.
-3. Cash and bank only now (recommended), or card and split payments too.
-4. Is a sale that can be resumed or reversed after a failure acceptable, or must it be all-or-nothing? All-or-nothing is only possible if the spike shows it fits the Workers limit.
-5. Printed or PDF receipt: later (recommended) or now.
+## Spike findings (read from dev code, 2026-12-01; not a Worker measurement)
+- `packages/db/src/client.ts`: plain queries use the Neon HTTP driver, so every plain query is one `fetch`, which counts as one Worker subrequest. `db.transaction` opens one WebSocket pool and runs BEGIN, the statements and COMMIT on that one connection. A pool is created per transaction call.
+- Consequence: the "Too many subrequests" failure in v0.6.0 came from many plain HTTP queries plus several transactions in one request. A sale whose steps all run through one shared transaction handle would cost one WebSocket connect plus the few reads done before it. Whether a WebSocket and the statements on it count against the limit is not stated by Cloudflare. It must be measured on a staging Worker, never on production.
+- `receiptFromDelivery` (sales-invoice.service.ts) is create invoice, post, create payment, post, each its own transaction, with compensation (reverse) on failure. It has no idempotency key, so a retry after a lost response can double post.
+- Each repository already exposes `transaction(fn)` and accepts `tx`, so an outer-transaction refactor is possible but touches four posting paths and needs the full integration suites (costing, tax, accounting).
+
+## Decision on build approach (D-7)
+Build the resumable path first, because it is safe without the measurement and it is required in either case:
+1. **Sale record** (`pos_sale`, append-only migration at the next free number, D-9): `id`, `organization_id`, client `idempotency_key` (unique per organization), `status` (`PENDING`, `ORDER_DONE`, `DELIVERED`, `INVOICED`, `PAID`, `COMPLETED`, `FAILED`, `REVERSED`), the ids of the created order, delivery, invoice and payments, `failed_step`, `error_code`, timestamps. Tenant isolation and permission checks like the other sales documents.
+2. **One server endpoint `POST /organizations/{orgId}/pos-sales`** takes the lines, walk-in or chosen customer, split payments and the idempotency key. A repeat call with the same key returns the stored result or resumes from the last finished step. It never creates a second document.
+3. Each step runs as its own small unit and writes the sale record in the same unit. A failure leaves an explicit `FAILED` state with the failed step. The server then reverses completed steps in reverse order. If a reversal fails the sale stays `FAILED` and is shown on a "needs attention" list. It is never silent.
+4. Stock check before posting; walk-in customer created once per organization by the service (system-managed, not editable, not deletable).
+5. If the staging measurement shows one shared transaction fits with headroom, swap the step runner for a single transaction later. The endpoint, record and tests do not change.
+
+## Build order
+1. This proposal merged with the decisions (this PR).
+2. Phase 0 checks recorded in PROGRESS: payment methods and how a card method maps to accounts, what the delivery and invoice services need from a counter sale (warehouse, price, tax), the document layer for the PDF receipt.
+3. Contracts and migration (`pos_sale`, walk-in customer flag), service, route, route integration tests (idempotent retry, each failure point, reversal, tenant isolation, permissions, stock refusal, split payments sum to total, card mapping).
+4. New sale screen (en, ar, RTL, mobile) with real-browser e2e and inspected screenshots, printable receipt.
+5. Spike on a staging Worker to count subrequests. No production writes.
+
+## Not decided
+Which accounts card payments map to (needs the accountant's mapping, D-HR style approval does not apply here; a default account mapping is proposed in Phase 0 and shown to Khaled). Whether the walk-in customer can have a credit limit (assumed none).
