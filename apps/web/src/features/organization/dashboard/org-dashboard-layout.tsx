@@ -17,6 +17,7 @@ import { HomeButton } from "@/components/buttons/home-button"
 import { LanguageSwitcherButton } from "@/components/buttons/language-button"
 import { UserButtonContainer } from "@/components/buttons/user-button"
 import { OrganizationSwitcher } from "../list/organization-switcher"
+import { BillingBanner } from "@/features/billing-module"
 import { OrgDashboardSidebar } from "./org-dashboard-sidebar"
 
 export type OrgDashboardLayoutProps = {
@@ -31,18 +32,22 @@ export function OrgDashboardLayout({
   return (
     <SidebarProvider>
       <OrgDashboardSidebar orgId={orgId} />
-      <SidebarInset>
+      <SidebarInset className="min-w-0">
         <Navbar
+          className="h-auto min-h-17.5 flex-wrap"
           start={
-            <div className="flex items-center gap-2">
-              <SidebarTrigger className="-ml-1" />
+            <div className="flex max-w-full min-w-0 flex-wrap items-center gap-2">
+              <SidebarTrigger className="-ms-1" />
               <HomeButton />
               <DashboardButton />
             </div>
           }
           end={
-            <div className="flex items-center gap-2">
-              <OrganizationSwitcher currentOrgId={orgId} />
+            <div className="flex max-w-full min-w-0 flex-wrap items-center gap-2">
+              <OrganizationSwitcher
+                currentOrgId={orgId}
+                className="max-w-full min-w-0"
+              />
               <Link
                 to="/organization/$orgId/settings"
                 params={{ orgId }}
@@ -61,6 +66,7 @@ export function OrgDashboardLayout({
             </div>
           }
         />
+        <BillingBanner orgId={orgId} />
         <main className="flex-1 overflow-auto p-6 md:p-8">{children}</main>
       </SidebarInset>
     </SidebarProvider>

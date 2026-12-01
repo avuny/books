@@ -2,6 +2,7 @@ import { and, eq, inArray, sql } from "drizzle-orm"
 import {
   SUBSCRIPTION_LIVE_STATUSES,
   type AccessState,
+  type FeatureState,
   type EntitlementSnapshot,
 } from "@avuny/contracts/entitlement"
 import {
@@ -9,6 +10,7 @@ import {
   organizationActivityLogs,
   organizationEntitlementOverrides,
   organizationEntitlements,
+  organizationFeatures,
   organizationModules,
   planEntitlements,
   planVersions,
@@ -61,12 +63,13 @@ export interface RecomputeResult {
 
 type Stored = Pick<
   EntitlementSnapshot,
-  "modules" | "features" | "limits" | "accessState"
+  "modules" | "features" | "featureStates" | "limits" | "accessState"
 >
 
 const toStored = (s: EntitlementSnapshot): Stored => ({
   modules: s.modules,
   features: s.features,
+  featureStates: s.featureStates,
   limits: s.limits,
   accessState: s.accessState,
 })
@@ -192,6 +195,14 @@ export async function recomputeEntitlements(
     .from(organizationModules)
     .where(eq(organizationModules.orgId, orgId))
 
+  const featureSwitchRows = await tx
+    .select({
+      key: organizationFeatures.featureKey,
+      enabled: organizationFeatures.enabled,
+    })
+    .from(organizationFeatures)
+    .where(eq(organizationFeatures.orgId, orgId))
+
   const previous = prev ? (prev.resolved as unknown as Stored) : null
   const previousStates = previous
     ? (Object.fromEntries(
@@ -211,6 +222,11 @@ export async function recomputeEntitlements(
     planEntitlements: planRows,
     addons: addonRows,
     overrides: overrideRows,
+    featureSwitches: featureSwitchRows,
+    previousFeatureStates: previous
+      ? (previous as { featureStates?: Record<string, FeatureState> })
+          .featureStates
+      : undefined,
     switches: switchRows.map((s) => ({
       moduleKey: s.moduleKey.replace(/^module\./, "") as ProductModuleKey,
       enabled: s.enabled,
@@ -319,6 +335,7 @@ export async function getEntitlementSnapshot(
     accessState: row.accessState,
     modules: stored.modules,
     features: stored.features,
+    featureStates: stored.featureStates,
     limits: stored.limits,
     computedAt: row.computedAt.toISOString(),
   } as EntitlementSnapshot

@@ -436,3 +436,35 @@ describe("resolver: access state", () => {
     ).toBe("grace")
   })
 })
+
+describe("feature states", () => {
+  const base = { orgId: "o", version: 1, now: new Date("2026-12-01T00:00:00Z") }
+  it("enabled when entitled and not switched off", () => {
+    const s = resolveEntitlements({
+      ...base,
+      planEntitlements: [{ key: "feature.x", value: true }],
+    })
+    expect(s.featureStates?.["feature.x"]).toBe("enabled")
+  })
+  it("off when the organization switched it off", () => {
+    const s = resolveEntitlements({
+      ...base,
+      planEntitlements: [{ key: "feature.x", value: true }],
+      featureSwitches: [{ key: "feature.x", enabled: false }],
+    })
+    expect(s.featureStates?.["feature.x"]).toBe("off")
+  })
+  it("frozen when it was enabled and the plan dropped it, locked otherwise", () => {
+    const frozen = resolveEntitlements({
+      ...base,
+      planEntitlements: [{ key: "feature.x", value: false }],
+      previousFeatureStates: { "feature.x": "enabled" },
+    })
+    expect(frozen.featureStates?.["feature.x"]).toBe("frozen")
+    const locked = resolveEntitlements({
+      ...base,
+      planEntitlements: [{ key: "feature.x", value: false }],
+    })
+    expect(locked.featureStates?.["feature.x"]).toBe("locked")
+  })
+})

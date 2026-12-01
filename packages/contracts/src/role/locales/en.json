@@ -28,6 +28,8 @@
       "customer_payment": "Customer payments",
       "purchase_shipment": "Supplier shipments",
       "purchase_receipt": "Goods receipts",
+      "purchase_return": "Purchase returns",
+      "supplier_credit_note": "Supplier credit notes",
       "vendor_bill": "Vendor bills",
       "vendor_payment": "Vendor payments",
       "payment_term": "Payment terms",
@@ -42,7 +44,12 @@
       "batch": "Batches",
       "stock_movement": "Stock movements",
       "accounting": "Accounting",
-      "*": "Everything"
+      "lead": "Lead",
+      "opportunity": "Deals",
+      "crm_activity": "Activities",
+      "*": "Everything",
+      "assembly_cost_type": "Assembly cost types",
+      "bill_of_materials": "Bills of materials"
     },
     "actions": {
       "create": "Create",
@@ -56,6 +63,11 @@
       "confirm": "Confirm",
       "cancel": "Cancel",
       "close": "Close",
+      "qualify": "Qualify",
+      "convert": "Convert",
+      "win": "Win",
+      "lose": "Lose",
+      "complete": "Complete",
       "post": "Post",
       "reverse": "Reverse",
       "*": "All actions"

@@ -41,6 +41,9 @@ export default defineConfig({
       stderr: "pipe",
       env: {
         PORT: String(API_PORT),
+        // The browser specs arrange data through many modules on fresh organizations, so the plan
+        // gate is off here. The API integration tests cover the gate.
+        API_MODULE_GATE: "off",
         CORS_ORIGINS: WEB_URL,
         MESSAGE_OUTBOX_FILE: OUTBOX_FILE,
         // Every browser and API call comes from 127.0.0.1, so lift the per-IP throttles.

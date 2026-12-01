@@ -62,9 +62,12 @@ export async function postOpeningStock(
     itemName: string
     isBatchTracked: boolean
     opening: OpeningStock
+    /** Existing-item import: a deterministic source id (one posting per import row) and a reference such as the job. */
+    source?: { id: string; ref: string }
   }
 ): Promise<{ ok: true } | { ok: false; error?: string; msg: string }> {
-  const { tx, actorId, orgId, itemId, itemName, isBatchTracked, opening } = args
+  const { tx, actorId, orgId, itemId, itemName, isBatchTracked, opening, source } = args
+  const sourceRef = (source?.ref ?? itemName).slice(0, STOCK_MOVEMENT_SOURCE_REF_MAX_LENGTH)
 
   // One batch per distinct number; the same lot can be stocked in several locations.
   const batchIdByKey = new Map<string, string>()
@@ -115,7 +118,7 @@ export async function postOpeningStock(
 
   let groupNumber = 0
   for (const [postedAt, indexes] of groups) {
-    const sourceId = groupNumber === 0 ? itemId : crypto.randomUUID()
+    const sourceId = source ? source.id : groupNumber === 0 ? itemId : crypto.randomUUID()
     groupNumber += 1
     const groupLines = indexes.map((i) => opening.lines[i]!)
 
@@ -124,7 +127,7 @@ export async function postOpeningStock(
       postedAt,
       sourceType: ITEM_OPENING_STOCK_SOURCE_TYPE,
       sourceId,
-      sourceRef: itemName.slice(0, STOCK_MOVEMENT_SOURCE_REF_MAX_LENGTH),
+      sourceRef,
       lines: indexes.map((i) => ({
         itemId,
         batchId: isBatchTracked ? (batchIdByKey.get(batchNumberKey(lineBatchNumbers[i]!)) ?? null) : null,
@@ -158,7 +161,7 @@ export async function postOpeningStock(
       const accountingInput: PostInventoryOpeningBalanceInput = {
         sourceType: ITEM_OPENING_STOCK_SOURCE_TYPE,
         sourceId,
-        sourceRef: itemName.slice(0, STOCK_MOVEMENT_SOURCE_REF_MAX_LENGTH),
+        sourceRef,
         postedAt,
         amountMinor: totalValueMinor.toString(),
         currency,

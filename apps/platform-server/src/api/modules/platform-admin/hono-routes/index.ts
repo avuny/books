@@ -8,6 +8,7 @@ import { getAdminRoute } from "./get-admin.route.js"
 import { updateAdminRoute } from "./update-admin.route.js"
 import { setAdminRolesRoute } from "./set-admin-roles.route.js"
 import { disableAdminRoute } from "./disable-admin.route.js"
+import { resetAuthenticatorRoute } from "./reset-authenticator.route.js"
 
 export const createPlatformAdminRoutes = (deps: PlatformAuthRouteDeps) => {
   const router = createOpenAPIRouter()
@@ -18,6 +19,7 @@ export const createPlatformAdminRoutes = (deps: PlatformAuthRouteDeps) => {
   router.route("/", updateAdminRoute(deps))
   router.route("/", setAdminRolesRoute(deps))
   router.route("/", disableAdminRoute(deps))
+  router.route("/", resetAuthenticatorRoute(deps))
 
   return router
 }

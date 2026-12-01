@@ -248,3 +248,54 @@ describe("organization screens (A4-01)", () => {
     expect(res.body.code).toBe(Code.ORGANIZATION_NOT_FOUND)
   })
 })
+
+describe("back office actions (A4-02)", () => {
+  const NIL = "00000000-0000-4000-8000-000000000000"
+
+  it("rejects bad input with specific codes and writes nothing", async () => {
+    const { cookie } = await signInSuperAdmin()
+    const a = await seedOrg()
+    try {
+      const base = `/platform-organizations/${a.org.id}`
+      const noReason = await post(`${base}/extend-trial`, { days: 3 }, cookie)
+      expect(noReason.status).toBe(422)
+      const noTrial = await post(
+        `${base}/extend-trial`,
+        { days: 3, reason: "support" },
+        cookie
+      )
+      expect(noTrial.status).toBe(409)
+      expect(noTrial.body.code).toBe(Code.NO_TRIAL)
+      const noPlan = await post(
+        `${base}/assign-plan`,
+        { planId: NIL, reason: "pilot" },
+        cookie
+      )
+      expect(noPlan.status).toBe(404)
+      expect(noPlan.body.code).toBe(Code.PLAN_NOT_FOUND)
+      const badKey = await post(
+        `${base}/overrides`,
+        { key: "module.does_not_exist", value: true, reason: "support" },
+        cookie
+      )
+      expect(badKey.status).toBe(422)
+      expect(badKey.body.code).toBe(Code.ENTITLEMENT_KEY_UNKNOWN)
+      const noOverride = await post(
+        `${base}/overrides/remove`,
+        { key: "module.sales", reason: "cleanup" },
+        cookie
+      )
+      expect(noOverride.status).toBe(404)
+      expect(noOverride.body.code).toBe(Code.OVERRIDE_NOT_FOUND)
+      const noOrg = await post(
+        `/platform-organizations/${NIL}/extend-trial`,
+        { days: 3, reason: "support" },
+        cookie
+      )
+      expect(noOrg.status).toBe(404)
+      expect(noOrg.body.code).toBe(Code.ORGANIZATION_NOT_FOUND)
+    } finally {
+      await a.cleanup()
+    }
+  })
+})

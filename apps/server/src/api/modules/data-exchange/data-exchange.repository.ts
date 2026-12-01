@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, inArray, notInArray, or, sql } from "drizzle-orm"
+import { and, asc, count, desc, eq, gt, inArray, lt, ne, notInArray, or, sql } from "drizzle-orm"
 import { importJobs, importRows, type DB, type ImportJob, type Tx } from "@avuny/db"
 import { IMPORT_JOB_FINAL_STATUSES } from "@avuny/contracts"
 import { isUniqueViolation } from "../shared/pg-errors.js"
@@ -52,6 +52,29 @@ export function createDataExchangeRepository({ db }: { db: DB }): DataExchangeRe
       return { rows, total: Number(totalRow?.n ?? 0) }
     },
 
+    async countJobsByStatus(orgId, tx) {
+      const rows = await ex(tx)
+        .select({ status: importJobs.status, n: count() })
+        .from(importJobs)
+        .where(eq(importJobs.orgId, orgId))
+        .groupBy(importJobs.status)
+      return Object.fromEntries(rows.map((r) => [r.status, Number(r.n)]))
+    },
+
+    async countStalledJobs(orgId, cutoff, tx) {
+      const [row] = await ex(tx)
+        .select({ n: count() })
+        .from(importJobs)
+        .where(
+          and(
+            eq(importJobs.orgId, orgId),
+            eq(importJobs.status, "PROCESSING"),
+            sql`coalesce(${importJobs.lastAdvanceAt}, ${importJobs.startedAt}, ${importJobs.updatedAt}) < ${cutoff}`
+          )
+        )
+      return Number(row?.n ?? 0)
+    },
+
     async countOpenJobs(orgId, tx) {
       const [row] = await ex(tx)
         .select({ n: count() })
@@ -90,8 +113,47 @@ export function createDataExchangeRepository({ db }: { db: DB }): DataExchangeRe
 
     async insertRows(rows, tx) {
       if (rows.length === 0) return 0
-      const inserted = await ex(tx).insert(importRows).values(rows).returning({ id: importRows.id })
+      const inserted = await ex(tx)
+        .insert(importRows)
+        .values(rows)
+        .onConflictDoNothing({ target: [importRows.jobId, importRows.rowNo] })
+        .returning({ id: importRows.id })
       return inserted.length
+    },
+
+    async countRows(orgId, jobId, tx) {
+      const [row] = await ex(tx)
+        .select({ n: count() })
+        .from(importRows)
+        .where(and(eq(importRows.orgId, orgId), eq(importRows.jobId, jobId)))
+      return Number(row?.n ?? 0)
+    },
+
+    async listStagedRows(orgId, jobId, limit, tx) {
+      return ex(tx)
+        .select()
+        .from(importRows)
+        .where(and(eq(importRows.orgId, orgId), eq(importRows.jobId, jobId)))
+        .orderBy(asc(importRows.rowNo))
+        .limit(limit)
+    },
+
+    async findJobByIdempotencyKey(orgId, key, tx) {
+      const [row] = await ex(tx)
+        .select()
+        .from(importJobs)
+        .where(and(eq(importJobs.orgId, orgId), eq(importJobs.idempotencyKey, key)))
+        .limit(1)
+      return row ?? null
+    },
+
+    async patchJob(orgId, jobId, patch, tx) {
+      const [row] = await ex(tx)
+        .update(importJobs)
+        .set({ ...patch, updatedAt: new Date() })
+        .where(and(eq(importJobs.orgId, orgId), eq(importJobs.id, jobId)))
+        .returning()
+      return row ?? null
     },
 
     async claimRows(orgId, jobId, limit, leaseSeconds, tx) {
@@ -139,6 +201,144 @@ export function createDataExchangeRepository({ db }: { db: DB }): DataExchangeRe
           )
         )
       return Number(row?.n ?? 0)
+    },
+
+    async listRowsAfter(orgId, jobId, afterRowNo, limit, tx) {
+      return ex(tx)
+        .select()
+        .from(importRows)
+        .where(and(eq(importRows.orgId, orgId), eq(importRows.jobId, jobId), gt(importRows.rowNo, afterRowNo)))
+        .orderBy(asc(importRows.rowNo))
+        .limit(limit)
+    },
+
+    async listAcceptedKeysBefore(orgId, jobId, rowNo, tx) {
+      const rows = await ex(tx)
+        .select({ match: importRows.match })
+        .from(importRows)
+        .where(
+          and(
+            eq(importRows.orgId, orgId),
+            eq(importRows.jobId, jobId),
+            lt(importRows.rowNo, rowNo),
+            sql`${importRows.action} is not null`,
+            ne(importRows.action, "REJECT")
+          )
+        )
+      return rows.map((r) => String((r.match as { key?: string } | null)?.key ?? ""))
+    },
+
+    async saveValidation(orgId, jobId, results, tx) {
+      for (const r of results) {
+        await ex(tx)
+          .update(importRows)
+          .set({
+            input: r.input,
+            action: r.action,
+            match: { key: r.key },
+            issues: r.issues,
+            status: r.action === "REJECT" || r.action === "SKIP" ? "SKIPPED" : "PENDING",
+          })
+          .where(and(eq(importRows.orgId, orgId), eq(importRows.jobId, jobId), eq(importRows.id, r.id)))
+      }
+    },
+
+    async countByAction(orgId, jobId, tx) {
+      const rows = await ex(tx)
+        .select({ action: importRows.action, n: count() })
+        .from(importRows)
+        .where(and(eq(importRows.orgId, orgId), eq(importRows.jobId, jobId)))
+        .groupBy(importRows.action)
+      return Object.fromEntries(rows.map((r) => [r.action ?? "NONE", Number(r.n)]))
+    },
+
+    async saveExecution(orgId, jobId, results, tx) {
+      let created = 0
+      let updated = 0
+      let failed = 0
+      for (const r of results) {
+        await ex(tx)
+          .update(importRows)
+          .set({
+            status: r.ok ? "DONE" : "FAILED",
+            action: r.action,
+            issues: r.issues,
+            resultEntity: r.resultEntity,
+            resultId: r.resultId ?? null,
+            resultNumber: r.resultNumber ?? null,
+            traceId: r.traceId ?? null,
+            executedAt: new Date(),
+            lockedUntil: null,
+          })
+          .where(and(eq(importRows.orgId, orgId), eq(importRows.jobId, jobId), eq(importRows.id, r.id)))
+        if (!r.ok) failed++
+        else if (r.action === "CREATE") created++
+        else updated++
+      }
+      await ex(tx)
+        .update(importJobs)
+        .set({
+          createdCount: sql`${importJobs.createdCount} + ${created}`,
+          updatedCount: sql`${importJobs.updatedCount} + ${updated}`,
+          failedCount: sql`${importJobs.failedCount} + ${failed}`,
+          lastAdvanceAt: new Date(),
+          updatedAt: new Date(),
+        })
+        .where(and(eq(importJobs.orgId, orgId), eq(importJobs.id, jobId)))
+    },
+
+    async previewData(orgId, jobId, sampleLimit, tx) {
+      const rows = await ex(tx)
+        .select({ issues: importRows.issues })
+        .from(importRows)
+        .where(and(eq(importRows.orgId, orgId), eq(importRows.jobId, jobId)))
+      const issueCounts: Record<string, number> = {}
+      for (const r of rows) for (const i of r.issues) issueCounts[i.code] = (issueCounts[i.code] ?? 0) + 1
+      const samples = await ex(tx)
+        .select()
+        .from(importRows)
+        .where(and(eq(importRows.orgId, orgId), eq(importRows.jobId, jobId), sql`${importRows.action} is not null`))
+        .orderBy(asc(importRows.rowNo))
+        .limit(sampleLimit)
+      return { issueCounts, samples }
+    },
+
+    async listRejectedRows(orgId, jobId, limit, tx) {
+      return ex(tx)
+        .select()
+        .from(importRows)
+        .where(
+          and(
+            eq(importRows.orgId, orgId),
+            eq(importRows.jobId, jobId),
+            or(eq(importRows.action, "REJECT"), eq(importRows.status, "FAILED"))
+          )
+        )
+        .orderBy(asc(importRows.rowNo))
+        .limit(limit)
+    },
+
+    async expireAbandonedJobs(cutoff, tx) {
+      const rows = await ex(tx)
+        .update(importJobs)
+        .set({ status: "EXPIRED", finishedAt: new Date(), updatedAt: new Date() })
+        .where(
+          and(
+            notInArray(importJobs.status, [...IMPORT_JOB_FINAL_STATUSES, "PROCESSING"]),
+            lt(importJobs.updatedAt, cutoff)
+          )
+        )
+        .returning({ id: importJobs.id })
+      return rows.length
+    },
+
+    async deleteStagedRowsOfOldJobs(cutoff, tx) {
+      const old = ex(tx)
+        .select({ id: importJobs.id })
+        .from(importJobs)
+        .where(and(inArray(importJobs.status, [...IMPORT_JOB_FINAL_STATUSES]), lt(importJobs.finishedAt, cutoff)))
+      const rows = await ex(tx).delete(importRows).where(inArray(importRows.jobId, old)).returning({ id: importRows.id })
+      return rows.length
     },
   }
 }

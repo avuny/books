@@ -25,6 +25,10 @@ export const envSchema = z.object({
   // AES-256-GCM key material for TOTP secrets at rest (SHA-256 derived to 32 bytes).
   PLATFORM_TOTP_ENC_KEY: z.string().min(32),
 
+  // Which payment_providers environment is live on this deployment. Gateway secrets are Worker
+  // secrets named by each provider row's secretRef (one JSON object per gateway).
+  BILLING_MODE: z.enum(["test", "live"]).default("test"),
+
   // Admin web app origin. The admin cookie is SameSite=Strict by default and
   // CORS never allows the tenant web app origin (PLATFORM-ADMIN-SPEC 2.4).
   WEB_APP_URL: z.string().default("http://localhost:5174"),

@@ -1,20 +1,41 @@
 # Changelog
 
 ## [Unreleased]
+
+### Added
+
+- CRM Activities web UI (ACT-P3): activity timeline on lead and deal detail pages (chronological, newest first, with type icon, assignee, due/completed date, outcome and status, overdue highlighted); follow-ups view (`/crm/follow-ups`) grouping OPEN TASKs into overdue / due today / due this week / later, with in-place complete (optional outcome + optional follow-up TASK) and cancel dialogs; create/edit activity forms (parent picked via lead/deal options, due date required for TASK, assignee defaults to the parent owner). Completing a TASK never changes its parent. English and Arabic copy, RTL-safe.
+- CRM Activities reporting + hardening (ACT-P4+P5): follow-up queue report endpoint `GET /organizations/{orgId}/crm/activities/reports/follow-ups` (open TASK buckets, completed count and volume by type over a period, derived live — no reporting table); completing a TASK on a converted lead or a won deal leaves the parent unchanged and creates no Sales document (regression tests).
+- CRM Activities (ACT-P1): contracts, `crm_activities` table (migration 0061), and the `crm_activity` registry resource (product module `crm`). An activity is a dated interaction (CALL / EMAIL / MEETING / NOTE / TASK) attached to exactly one lead or deal; status is derived from `completed_at` / `cancelled_at`, a TASK needs a `due_at`, and completing a TASK never changes its parent. Server routes and web UI land in follow-up PRs.
+- CRM Deals (Opportunities): contracts, `crm_opportunities` table (migration 0055), and the `opportunity` registry resource (product module `crm`). A deal tracks one lead, an amount in minor units with a currency code, and stages PROSPECTING → QUALIFICATION → PROPOSAL → NEGOTIATION → WON / LOST. Server routes and web UI land in follow-up PRs.
+- CRM Deals web UI (DEAL-P3): deal list with stage tabs, search, owner and lead filters; pipeline (kanban) board with drag-to-move plus a confirm dialog and per-currency stage totals; deal detail with stage history and Advance / Win / Lose / Reopen actions; create and edit deal forms. Stage moves go only through the advance/win/lose/reopen endpoints, never a generic stage PATCH. The Deals entry appears under the CRM sidebar group once the module is enabled.
+- CRM Deals pipeline report (DEAL-P4): win rate (overall and by owner), average deal size of won deals grouped by currency, and aging of open deals by days since creation and days in the current stage, shown on the pipeline board and available at `GET /crm/pipeline/report` with optional `from`/`to`/`ownerId` filters. Disabling CRM rejects deal writes while reads and data stay intact, and re-enabling restores the exact prior state; the full deal flow also works with Sales disabled and winning creates no Sales document.
+
+- Leads web UI (CRM): lead list with status tabs, search and owner/source filters, lead details with contact snapshot and status timeline, create/edit and disqualify dialogs, and a convert dialog that previews the customer to be created and navigates to it on success. Sidebar shows a CRM group with Leads when the module is entitled.
+
+- Lead conversion rate report (CRM): `GET /organizations/{orgId}/crm/leads/reports/conversion-rate` returns `CONVERTED / (CONVERTED + DISQUALIFIED)` by source over a selected period, derived live from leads and gated on `list:lead`.
+- Lead disable/re-enable and Sales-disabled flow verified: writes are rejected while CRM is disabled with data retained, re-enabling restores the exact prior state, and the full create → qualify → convert flow works with Sales disabled and creates no Sales document (unit tests pass; route integration tests are written and await a test database).
 ### Fixed
+
 - Sign-in uses less CPU: default bcrypt cost is 10 (was 12), and a successful sign-in moves an older higher-cost hash to the current cost. Existing hashes still verify. Prod showed intermittent Cloudflare error 1102 (Worker CPU limit) on sign-in.
 
 ## [0.6.2] - 2026-11-28
+
 ### Fixed
+
 - Receive and pay asks for the supplier invoice number (required to post the bill). In 0.6.1 the button posted the receipt, failed on the bill and undid everything.
 
 ## [0.6.1] - 2026-11-28
+
 ### Fixed
+
 - Quick purchase receipt ("Receive and pay") now runs step by step from the web app with undo on failure. The single server endpoint hit the Cloudflare Workers database call limit in production and could leave a half-done receipt.
 - Known limit: the undo runs in the browser. If the tab closes mid-way, or a request gets no answer, the client does not undo automatically and asks the user to check the receipt, bill and payment before retrying.
 
 ## [0.6.0] - 2026-11-28
+
 ### Added
+
 - Sales order, sales delivery (stock out with FIFO COGS), sales invoice and customer payment modules, with posting journals, reversals, en/ar UI and permissions
 - AR aging, customer statement and AR reconciliation reports
 - Sales credit notes (amount based, pro rata tax) that settle invoices and show on statements
@@ -25,22 +46,29 @@
 - Receipt lines take an expiry date, so expiry-tracked items can be received
 
 ## [0.3.0] - 2026-11-26
+
 ### Added
+
 - Purchase receipt module: receive goods against purchase orders into stock (inventory, FIFO cost layers, Dr Inventory / Cr GRNI journal), post and reverse
 - Item default cost and selling price; purchase order lines prefill the unit price from the cost price
 - Purchase order line discount as percent or amount; location picker searches as you type
 
 ### Fixed
+
 - Expiry tracking needs only inventory tracking
 - Stock balances endpoint error and in-transit quantity on item stock
 - Deploys now run database migrations and the seed automatically and stop if the production database secret is missing
 
 ## [0.2.0] - 2026-11-26
+
 ### Added
+
 - Purchase order module: purchase orders with per-line discount and tax rates, supplier shipments (create, post, reverse), payment terms, English and Arabic UI
 - SaaS monetization specs: plan, subscription, payment, billing, feature-gate modules, phased implementation plan
 
 ## [0.1.0] - 2026-11-26
+
 ### Added
+
 - Multi-tenant inventory, accounting and business management platform
 - Unit and unit-collection modules with org-specific units

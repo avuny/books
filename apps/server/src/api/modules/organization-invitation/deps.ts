@@ -4,7 +4,7 @@ import { getMessageSender } from "../messaging/index.js"
 import { organizationUserService } from "../organization-user/index.js"
 import { roleService, permissionChecker } from "../role/index.js"
 import { activityLogService } from "../activity-log/index.js"
-import { DummyLimits } from "../organization-user/organization-user.service.js"
+import { createEntitlementLimits } from "../organization-user/limits.js"
 import { createUserDirectory } from "./user-directory.adapter.js"
 import { createMessageInvitationNotifier } from "./invitation.notifier.js"
 import { createOrganizationInvitationRepository } from "./organization-invitation.repository.js"
@@ -28,7 +28,7 @@ export function getOrganizationInvitationService(): OrganizationInvitationServic
       roleService,
       permissions: permissionChecker,
       activityLog: activityLogService,
-      limits: new DummyLimits(),
+      limits: createEntitlementLimits(),
       users: createUserDirectory(db),
       notifier,
     })

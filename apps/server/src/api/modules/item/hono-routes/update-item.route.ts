@@ -3,6 +3,7 @@ import { z } from "@avuny/zod"
 import { createOpenAPIRouter, handleResult, getRequestLocale } from "@avuny/hono"
 import { globalErrorResponses } from "@avuny/utils"
 import { trans } from "../../../intl/i18next.js"
+import { billOfMaterialsErrorsHttpMap } from "../../bill-of-materials/bill-of-materials.errors.js"
 import { itemErrorsHttpMap as errors } from "../item.errors.js"
 import { requirePermission as defaultRequirePermission } from "../../role/role.middleware.js"
 import { honoPath, jsonError, jsonOk } from "../../shared/route-helpers.js"
@@ -27,9 +28,11 @@ const rawErrorMap = {
   ITEM_UNIT_COLLECTION_INVALID: errors.ITEM_UNIT_COLLECTION_INVALID,
   ITEM_UNIT_INVALID: errors.ITEM_UNIT_INVALID,
   ITEM_UNIT_PRICE_UNIT_INVALID: errors.ITEM_UNIT_PRICE_UNIT_INVALID,
+  // The BOM guard is the update port's bomUsage dep, so this error is not in the item error map.
+  ITEM_HAS_ACTIVE_BOM: billOfMaterialsErrorsHttpMap.ITEM_HAS_ACTIVE_BOM,
 } as const
 
-const errorMap = rawErrorMap as Record<Code, (typeof rawErrorMap)[keyof typeof rawErrorMap]>
+const errorMap = rawErrorMap as unknown as Record<Code, (typeof rawErrorMap)[keyof typeof rawErrorMap]>
 
 export const updateItemRoute = ({
   service,
@@ -53,7 +56,7 @@ export const updateItemRoute = ({
       200: jsonOk("Item updated", ItemDtoSchema),
       403: jsonError("Forbidden", [RoleErrorCode.ROLE_PERMISSION_DENIED]),
       404: jsonError("Not found", [Code.ITEM_NOT_FOUND]),
-      409: jsonError("Conflict", [Code.ITEM_NAME_TAKEN, Code.ITEM_SKU_EXISTS, Code.ITEM_BARCODE_EXISTS, Code.ITEM_LOCKED_FIELD]),
+      409: jsonError("Conflict", [Code.ITEM_NAME_TAKEN, Code.ITEM_SKU_EXISTS, Code.ITEM_BARCODE_EXISTS, Code.ITEM_LOCKED_FIELD, "ITEM_HAS_ACTIVE_BOM"]),
       422: jsonError("Invalid request", [
         Code.ITEM_VALUATION_METHOD_NOT_READY,
         Code.ITEM_CATEGORY_INVALID,

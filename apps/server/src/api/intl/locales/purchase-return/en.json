@@ -1,0 +1,37 @@
+{
+  "errors": {
+    "PURCHASE_RETURN_NOT_FOUND": "Purchase return not found",
+    "PURCHASE_RETURN_NOT_EDITABLE": "Only draft returns can be edited",
+    "PURCHASE_RETURN_NOT_DELETABLE": "Only draft returns can be deleted. Reverse a posted return instead",
+    "PURCHASE_RETURN_ALREADY_POSTED": "The return is already posted",
+    "PURCHASE_RETURN_NOT_POSTED": "Only posted returns can be reversed",
+    "PURCHASE_RETURN_RECEIPT_NOT_FOUND": "The purchase receipt does not exist",
+    "PURCHASE_RETURN_RECEIPT_NOT_POSTED": "Goods can only be returned against a posted receipt",
+    "PURCHASE_RETURN_NO_LINES": "At least one return line is required",
+    "PURCHASE_RETURN_LINE_NOT_ON_RECEIPT": "A return line does not belong to this receipt",
+    "PURCHASE_RETURN_DUPLICATE_LINES": "The same receipt line and bill status appear more than once",
+    "PURCHASE_RETURN_QUANTITY_NOT_POSITIVE": "Returned quantities must be greater than zero",
+    "PURCHASE_RETURN_EXCEEDS_RETURNABLE": "The returned quantity is more than what can still be returned for this line",
+    "PURCHASE_RETURN_BILLED_NOT_AVAILABLE": "Returning billed goods is not available yet. It needs the supplier credit note workflow, which is not released",
+    "PURCHASE_RETURN_LINE_PARTLY_BILLED": "This quantity is partly billed and partly not. Add two lines, one for the billed part and one for the unbilled part",
+    "PURCHASE_RETURN_DATE_BEFORE_RECEIPT": "The return date cannot be before the receipt date",
+    "PURCHASE_RETURN_LOCATION_INVALID": "Choose a stockable location to take the goods from",
+    "PURCHASE_RETURN_STOCK_NOT_AVAILABLE": "There is not enough stock at the chosen location to return",
+    "PURCHASE_RETURN_LAYER_UNAVAILABLE": "The goods from this receipt are no longer all in stock, so they cannot be returned from it. Stock from other receipts is never used",
+    "PURCHASE_RETURN_POSTING_FAILED": "Posting the return failed. Nothing was changed. Please try again",
+    "PURCHASE_RETURN_HAS_DOWNSTREAM": "A supplier credit note or a vendor bill depends on this return. Reverse that first",
+    "PURCHASE_RETURN_STOCK_ALREADY_USED": "The returned stock was used after the return, so it cannot be reversed",
+    "PURCHASE_RETURN_NUMBER_TAKEN": "Could not allocate a return number. Please try again"
+  },
+  "labels": {
+    "status": {
+      "DRAFT": "Draft",
+      "POSTED": "Posted",
+      "REVERSED": "Reversed"
+    },
+    "against": {
+      "UNBILLED": "Not billed yet",
+      "BILLED": "Already billed"
+    }
+  }
+}

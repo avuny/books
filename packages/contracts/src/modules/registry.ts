@@ -31,6 +31,7 @@ export type Localized = Record<Locale, string>
 export const SIDEBAR_GROUPS = {
   users: { icon: "users", label: { en: "Users", ar: "المستخدمون" } },
   sales: { icon: "badge-percent", label: { en: "Sales", ar: "المبيعات" } },
+  crm: { icon: "handshake", label: { en: "CRM", ar: "إدارة العملاء" } },
   purchases: { icon: "shopping-cart", label: { en: "Purchases", ar: "المشتريات" } },
   inventory: { icon: "boxes", label: { en: "Inventory", ar: "المخزون" } },
   accounting: { icon: "calculator", label: { en: "Accounting", ar: "المحاسبة" } },
@@ -52,6 +53,15 @@ export interface SidebarSpec {
   icon: string
   /** Org-relative path; the web app prefixes it with the active organization. */
   path: string
+  /**
+   * Hide this option when its product module is not "enabled" for the
+   * organization (lead SPEC §B: "Lead entries MUST NOT render when the
+   * module is disabled"). Default (absent): the option shows on permission
+   * alone, like every other module — the sales/purchasing/inventory routes
+   * do not enforce the module gate, so their entries must stay visible
+   * even when their product is not entitled.
+   */
+  requiresModuleEnabled?: boolean
 }
 
 export interface ModuleSpec {
@@ -175,6 +185,89 @@ export const MODULES = {
     scopable: false,
   },
 
+  // -- crm -----------------------------------------------------------------
+  // Lead (LP1, issue #236): the only CRM resource in v1. `list` is a
+  // first: no other registry module defines a list action (read covers
+  // list+get elsewhere), but SPEC §6.4 checks `list:lead` on the list and
+  // options endpoints. `qualify` / `convert` are grantable lifecycle
+  // permissions (sales_order confirm/close/cancel precedent); `disqualify`
+  // and `reopen` are event-only — their endpoints check `update:lead`.
+  lead: {
+    product: "crm",
+    sidebar: {
+      group: "crm",
+      icon: "user-plus",
+      path: "/crm/leads",
+      label: { en: "Leads", ar: "العملاء المحتملون" },
+      requiresModuleEnabled: true,
+    },
+    actions: {
+      list: { permission: true },
+      create: { permission: true, event: "created" },
+      read: { permission: true },
+      update: { permission: true, event: "updated" },
+      delete: { permission: true, event: "deleted" },
+      qualify: { permission: true, event: "qualified" },
+      convert: { permission: true, event: "converted" },
+      disqualify: { event: "disqualified" },
+      reopen: { event: "reopened" },
+    },
+  },
+
+  // -- crm: activity -------------------------------------------------------
+  // Activity (ACT-P1, issue #238): the third CRM resource. `list` is a
+  // distinct action (lead precedent). `complete` is a grantable lifecycle
+  // permission (SPEC §8, ACT-D3); `cancel` is event-only — its endpoint
+  // checks `complete:crm_activity` (SPEC §6.4). Sidebar entry is the
+  // follow-ups view (/crm/follow-ups); the timeline lives on lead/deal
+  // detail pages and needs no separate entry.
+  crm_activity: {
+    product: "crm",
+    sidebar: {
+      group: "crm",
+      icon: "calendar-clock",
+      path: "/crm/follow-ups",
+      label: { en: "Follow-ups", ar: "المتابعات" },
+      requiresModuleEnabled: true,
+    },
+    actions: {
+      list: { permission: true },
+      create: { permission: true, event: "created" },
+      read: { permission: true },
+      update: { permission: true, event: "updated" },
+      delete: { permission: true, event: "deleted" },
+      complete: { permission: true, event: "completed" },
+      cancel: { event: "cancelled" },
+    },
+  },
+
+  // -- crm: opportunity ----------------------------------------------------
+  // Deal (DEAL-P1, issue #237): the second CRM resource. `list` is a
+  // distinct action (lead precedent). `win` / `lose` are grantable
+  // lifecycle permissions (SPEC §8); `advance` and `reopen` are
+  // event-only — their endpoints check `update:opportunity`.
+  opportunity: {
+    product: "crm",
+    sidebar: {
+      group: "crm",
+      icon: "target",
+      path: "/crm/opportunities",
+      label: { en: "Deals", ar: "الصفقات" },
+      requiresModuleEnabled: true,
+    },
+    actions: {
+      list: { permission: true },
+      create: { permission: true, event: "created" },
+      read: { permission: true },
+      update: { permission: true, event: "updated" },
+      delete: { permission: true, event: "deleted" },
+      win: { permission: true, event: "won" },
+      lose: { permission: true, event: "lost" },
+      advance: { event: "advanced" },
+      reopen: { event: "reopened" },
+    },
+  },
+
   // -- purchases -----------------------------------------------------------
   vendor: {
     product: "purchasing",
@@ -233,6 +326,22 @@ export const MODULES = {
     },
   },
   purchase_receipt: {
+    product: "purchasing",
+    actions: {
+      ...CRUD,
+      post: { permission: true, event: "posted" },
+      reverse: { permission: true, event: "reversed" },
+    },
+  },
+  supplier_credit_note: {
+    product: "purchasing",
+    actions: {
+      ...CRUD,
+      post: { permission: true, event: "posted" },
+      reverse: { permission: true, event: "reversed" },
+    },
+  },
+  purchase_return: {
     product: "purchasing",
     actions: {
       ...CRUD,
@@ -453,6 +562,32 @@ export const MODULES = {
       ...CRUD,
       post: { permission: true, event: "posted" },
       reverse: { permission: true, event: "reversed" },
+    },
+  },
+  assembly_cost_type: {
+    product: "inventory",
+    sidebar: {
+      group: "inventory",
+      icon: "hammer",
+      path: "/assembly-cost-types",
+      label: { en: "Assembly cost types", ar: "أنواع تكلفة التجميع" },
+    },
+    actions: CRUD,
+  },
+  bill_of_materials: {
+    product: "inventory",
+    sidebar: {
+      group: "inventory",
+      icon: "list-tree",
+      path: "/boms",
+      label: { en: "Bills of materials", ar: "قوائم المواد" },
+    },
+    actions: {
+      ...CRUD,
+      // Lifecycle goes through update permission (SPEC section 8); events only.
+      activate: { event: "activated" },
+      deactivate: { event: "deactivated" },
+      set_default: { event: "default_set" },
     },
   },
   inventory_adjustment: {

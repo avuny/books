@@ -23,6 +23,13 @@ export const SidebarOverrideSchema = z.object({
   /** Position key. Registry items sit at 10, 20, 30 ... so an override can slot between. */
   sortOrder: z.number().int().min(0).max(100000).nullable(),
   hidden: z.boolean().nullable(),
+  /**
+   * Options only: show the option under this other heading (a registry heading name). Display
+   * only, like every override. If the user has no access to that heading's group nothing else
+   * changes: the option moves into it when the heading is in their sidebar, and stays where it
+   * is otherwise.
+   */
+  groupName: z.string().min(1).nullable().optional(),
 })
 export type SidebarOverride = z.infer<typeof SidebarOverrideSchema>
 
@@ -33,6 +40,15 @@ export const SIDEBAR_HEADING_NAMES: readonly string[] = SIDEBAR_TREE.map(
 export const SIDEBAR_OPTION_NAMES: readonly string[] = SIDEBAR_TREE.flatMap(
   (h) => h.options.map((o) => o.name)
 )
+
+/** A group move is valid only for an option and only to a heading the registry has. */
+export function isValidGroupMove(o: {
+  kind: SidebarOverrideKind
+  groupName?: string | null
+}): boolean {
+  if (o.groupName == null) return true
+  return o.kind === "option" && SIDEBAR_HEADING_NAMES.includes(o.groupName)
+}
 
 export function isKnownSidebarKey(
   kind: SidebarOverrideKind,
@@ -69,7 +85,25 @@ export function applySidebarOverrides(
     byKey.get(`${kind}:${name}`)?.sortOrder ??
     ((registry.get(name) ?? 0) + 1) * 10
 
-  return items
+  // Group moves: an option leaves its heading only when the target heading is in this sidebar.
+  const present = new Set<string>(items.map((h) => h.name))
+  const target = (optionName: string, home: string) => {
+    const g = byKey.get(`option:${optionName}`)?.groupName
+    return g && present.has(g) ? g : home
+  }
+  const regrouped = items.map((h) => ({
+    ...h,
+    options: [
+      ...h.options.filter((o) => target(o.name, h.name) === h.name),
+      ...items
+        .filter((other) => other.name !== h.name)
+        .flatMap((other) =>
+          other.options.filter((o) => target(o.name, other.name) === h.name)
+        ),
+    ],
+  }))
+
+  return regrouped
     .filter((h) => byKey.get(`heading:${h.name}`)?.hidden !== true)
     .map((h) => {
       const ho = byKey.get(`heading:${h.name}`)

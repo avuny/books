@@ -57,7 +57,7 @@ Each has a proposed default. "Blocks" says which phase cannot start without the 
 | Q8 | Enterprise | (a) Not self-serve in v1; an admin grants a plan and overrides by hand after a sales conversation; (b) build self-serve custom pricing | (a) (same as fixes plan D7). | S5 |
 | Q9 | Show locked modules in the sidebar with an upgrade prompt | (a) Yes, per module configurable; (b) never, hide them | (a), on for the main modules, because it is how customers discover paid modules. | S4 |
 | Q10 | Existing organizations at launch | (a) Keep them on a hidden Legacy all-access plan until you decide a date, then move them with notice; (b) move everyone to Free or a trial on launch day; (c) grandfather them on Pro forever | (a). Nothing changes for current users, and you choose the migration date and terms later. All current data so far is test data you control, so (b) is safe too if you prefer a clean start. | S2 |
-| Q11 | Trial rules | One trial per organization; question is whether one person creating a second organization gets another trial | One trial per organization, but a second trial for the same owner account is not allowed (tracked on the user). Stops trial farming. | S5 |
+| Q11 | Trial rules | One trial per organization; question is whether one person creating a second organization gets another trial | **Decided by owner (Nov 29): one trial per owner.** A second organization by the same owner gets no trial. Enforced in startSubscription via the owner's organizations. | S5 |
 | Q12 | Invoice numbering | (a) Provider-generated numbers; (b) our own per-organization sequence | (b) if the local processor is used (Egyptian tax invoices may need our own sequence, verify in S0-03), otherwise (a). | S6 |
 | Q13 | Cap on organizations one user may own | Highest cap among the user's organizations, Free default when none | As proposed in SPEC 2.5. | S3 |
 | Q14 | Backfill accounting when Accounting is turned on after Purchasing already ran | (a) Offer a one-time backfill; (b) never, start from the date it is enabled | (b) for v1. Backfill is a separate feature with its own risk. | S3 |
@@ -77,6 +77,7 @@ Each has a proposed default. "Blocks" says which phase cannot start without the 
 | Q23 | Admin hostname | `admin.<your domain>` if you have a domain; otherwise a workers.dev subdomain for now | What domain should the product use? Needed for cookies, email links, provider webhooks. | A1 |
 | Q24 | Reminder channels | (a) Email through the existing messaging module; (b) also WhatsApp or SMS | (a) | A6 |
 | Q25 | Payment gateways | (a) One hardcoded gateway; (b) several gateways side by side, enabled and configured in the admin app, chosen at checkout | (b), owner decision 2026-11-29 (WhatsApp). Paymob first, Stripe second, manual transfer third | S6, A5 |
+| Q25b | Paid plan access: before or after payment | (a) Access when the buyer starts checkout; (b) access only after the payment is confirmed | **Decided by owner (Nov 30):** (b). A paid plan starts only when payment is confirmed (a gateway event or a billing admin confirming a bank transfer). | S6 |
 
 ### Landing site decisions (see `LANDING-SPEC.md`)
 | # | Decision | Options | Proposed default | Blocks |
@@ -151,16 +152,16 @@ Every task: "done when" is checkable. Every phase ends with a gate. Run `pnpm ty
 - **Gate S4**: owner can run the full journey on a staging organization: pick modules, hit a limit, see upgrade prompt.
 
 ### Phase S5: Subscriptions and lifecycle
-- [ ] **S5-01** Subscription state machine, access states (SPEC 3.2), grace and restricted behavior. Done when: AC7 passes with a fake provider.
-- [ ] **S5-02** Trials and trial eligibility (R21, Q11), downgrade preview and period-end downgrade (R17).
-- [ ] **S5-03** Admin back office: assign plan, grant override with reason and expiry (Q8), audit.
-- [ ] **S5-04** Scheduled jobs on Workers cron triggers: trial ending, grace expiry, entitlement drift check.
+- [x] **S5-01** Subscription state machine, access states (SPEC 3.2), grace and restricted behavior. Done when: AC7 passes with a fake provider.
+- [~] **S5-02** Trials and trial eligibility (R21, Q11), downgrade preview and period-end downgrade (R17).
+- [~] **S5-03** Admin back office: assign plan, grant override with reason and expiry (Q8), audit.
+- [x] **S5-04** Scheduled jobs on Workers cron triggers: trial ending, grace expiry, entitlement drift check.
 - **Gate S5**: plans can be assigned by hand and the full lifecycle runs with a fake provider. Requires S0-04.
 
 ### Phase S6: Payments
-- [ ] **S6-01** `BillingProvider` port and `BillingProviderRegistry`, `payment_providers` table, per-provider price refs (`plan_price_provider_refs`), event ledger, ordering guard (R18, AC8). Gateways are data, enabled per environment (Q25).
-- [ ] **S6-02** First adapter: Paymob (fetch HTTP client, raw-body webhook route, test mode), per PROVIDER-SPIKE.md and Q25. Done when: AC12 passes in staging.
-- [ ] **S6-03** Invoices, credits, proration, numbering per Q12.
+- [x] **S6-01** `BillingProvider` port and `BillingProviderRegistry`, `payment_providers` table, per-provider price refs (`plan_price_provider_refs`), event ledger, ordering guard (R18, AC8). Gateways are data, enabled per environment (Q25).
+- [~] **S6-02** (shared plumbing done: gateway factory and registry, `/api/webhooks/:provider` raw-body route, Books `POST /billing/organizations/:id/checkout`, `fake` adapter, payment-ref settlement; Paymob and Stripe adapters done, unit-tested against documented payload shapes, not yet against live sandboxes; Fawry waits for the onboarding pack, whose card-page signature layout is not public) First adapter: Paymob (fetch HTTP client, raw-body webhook route, test mode), per PROVIDER-SPIKE.md and Q25. Done when: AC12 passes in staging.
+- [~] **S6-03** Invoices, credits, proration, numbering per Q12.
 - [ ] **S6-04** Second adapter: Stripe (needs a supported-country entity before live), and the manual bank transfer adapter. Done when: AC13 passes (two gateways enabled at once).
 - **Gate S6**: a real test-mode payment moves a staging organization from Free to Pro and back, with correct invoice and audit.
 
@@ -196,10 +197,11 @@ Spec: `PLATFORM-ADMIN-SPEC.md`. A1 needs Q15, Q16, Q18, Q23. Docs only so far.
 
 #### Phase A3: Sidebar, permissions, catalog viewer and overrides (after S1)
 - [x] **A3-01** Read-only viewer for tenant modules, actions, sidebar tree and platform permissions, derived from the registry and seed.
-- [ ] **A3-02** Override storage and resolution order (override then registry) for labels, icons, order, hidden; tenant web reads them (PAC8, PA-R15).
+- [x] **A3-02** Override storage and resolution order (override then registry) for labels, icons, order, hidden; tenant web reads them (PAC8, PA-R15). Sidebar overrides, group move, and module name and description edit (catalog text, audited, text only) are done.
   - [x] storage (migration 0045), resolver, tenant sidebar applies it, platform API (list, set, remove, audited)
   - [x] editor UI in the admin app (label en/ar, icon, order, hidden, reset)
-  - [ ] module name and description overrides, group reassignment
+  - [x] group reassignment (#354)
+  - [ ] module name and description overrides
 - [x] **A3-03** Change request flow for default grants: diff view and exported seed patch, nothing applied silently.
   - [x] pure diff, effective-permission delta and patch export (contracts), storage (migration 0046), platform API (list, create, export, close, audited)
   - [x] admin app screen (Role defaults: per-role grants, propose, diff, export patch, close)
@@ -207,28 +209,28 @@ Spec: `PLATFORM-ADMIN-SPEC.md`. A1 needs Q15, Q16, Q18, Q23. Docs only so far.
 
 #### Phase A4: Organizations, users, subscriptions (needs S5)
 - [~] **A4-01** Organization list and detail: plan, usage vs limits, module states, subscription timeline (PA-R13, PA-R14). List, search, status filter, keyset pagination and read-only detail done 2026-11-29 (Bot-002); usage vs limits counters and subscription timeline still open.
-- [ ] **A4-02** Organization actions: assign plan, overrides with reason and expiry, extend trial, suspend (audited).
+- [~] **A4-02** Organization actions: assign plan, overrides with reason and expiry, extend trial, suspend (audited).
 - [x] **A4-03** Tenant users screens, migrated from the old `/admin` routes (suspend, reactivate, revoke sessions).
-- [ ] **A4-04** Subscriptions list and detail with cancel, resume, change.
+- [x] **A4-04** Subscriptions list and detail with cancel, resume, change.
 - **Gate A4**: support can look up a customer and fix a plan issue without database access.
 
 #### Phase A5: Payments and provider events (needs S6)
 - [ ] **A5-01** Payments, invoices, refunds with reasons and idempotency (PA-R12).
-- [ ] **A5-02** Manual bank transfer confirmation flow.
-- [ ] **A5-04** Payment gateways screen: enable or disable per environment, countries and currencies, order, credential status and rotation (Q25).
-- [ ] **A5-03** Provider event ledger viewer with safe replay and secret redaction (PA-R11, PAC12).
+- [x] **A5-02** Manual bank transfer confirmation flow.
+- [x] **A5-04** Payment gateways screen: enable or disable per environment, countries and currencies, order, credential status and rotation (Q25).
+- [~] **A5-03** (viewer with redaction and replay of failed or unmatched events done) Provider event ledger viewer with safe replay and secret redaction (PA-R11, PAC12).
 - **Gate A5**: a failed payment and a refund are handled entirely from the panel in staging.
 
 #### Phase A6: Jobs and reminders (dispatcher can start after A1)
-- [ ] **A6-01** Tick dispatcher, `scheduled_jobs`, runs, locks, parameter validation (PAC9).
-- [ ] **A6-02** Built-in jobs from PLATFORM-ADMIN-SPEC 7.2 (those whose dependencies exist), each idempotent.
-- [ ] **A6-03** Templates with variables, preview, test send, locale choice, notification log (PAC10).
-- [ ] **A6-04** Jobs screens: list, enable, schedule, parameters, run now, history, failures on the dashboard.
+- [x] **A6-01** Tick dispatcher, `scheduled_jobs`, runs, locks, parameter validation (PAC9).
+- [~] **A6-02** Built-in jobs from PLATFORM-ADMIN-SPEC 7.2 (those whose dependencies exist), each idempotent. Done: lifecycle sweep, override.expiry, trial.ending_reminder, subscription.renewal_reminder, payment.failed_dunning (2026-11-30: `payment.failed` template at configured day offsets after the failure, until grace ends; steps and link are job parameters in the admin app). Left: usage.limit_warning, entitlement.drift_check, provider.reconcile, invite.cleanup (need payments or usage data).
+- [x] **A6-03** Templates with variables, preview, test send, locale choice, notification log (PAC10).
+- [x] **A6-04** Jobs screens: list, enable, schedule, parameters, run now, history, failures on the dashboard.
 - **Gate A6**: a trial-ending reminder reaches a staging owner exactly once, in the right language.
 
 #### Phase A7: Hardening and migration
 - [ ] **A7-01** Dashboard metrics, CSV exports, audit viewer.
-- [ ] **A7-02** Separate Postgres role for the platform Worker and read-only grants for the tenant Worker on plan and catalog tables (PAC13), if Q15 is option (a).
+- [~] **A7-02** Separate Postgres role for the platform Worker and read-only grants for the tenant Worker on plan and catalog tables (PAC13), if Q15 is option (a).
 - [ ] **A7-03** Remove the old `/admin` routes and `platform_role` usage after a parallel-run period (Q19).
 - [ ] **A7-04** Optional network guard (Q17), runbook, secret rotation procedure, backup admin recovery procedure.
 - **Gate A7**: old admin removed, security checklist signed by the owner.
@@ -307,3 +309,5 @@ Spec: `PLATFORM-ADMIN-SPEC.md`. A1 needs Q15, Q16, Q18, Q23. Docs only so far.
 | 2026-11-28 | S1-02 | server `vitest run --project unit src/api/modules/module-deps.test.ts`; contracts `build`+`test`; server `tsc --noEmit` | 4/4 pass: every module dir classified; all 136 scanned import edges between product modules declared as dependsOn or softDependsOn; soft edges carry reasons; hard graph acyclic (also enforced at catalog load) |
 | 2026-11-28 | S1-03 | broke `organization.product` to an unknown key, ran contracts `vitest` + `tsc`, reverted | catalog load-time guard throws "names unknown product module"; tsc errors on the unknown key; unmapped server dirs fail the scan test; CI unit job runs both on every PR |
 | 2026-11-28 | S2-01 | contracts `build` + `vitest run`; entitlements `build` + `test`; server and platform-server `tsc --noEmit` | contracts build and export (`@avuny/contracts/entitlement`); 307 contract tests pass incl. key format, value-shape-by-kind, exhaustive snapshot modules and the 8 error codes; both servers typecheck |
+
+- Feature entitlements (features vs permissions, three states, candidate registry, rules, starter matrix, open decisions): `FEATURES-SPEC.md`. Draft, no code.

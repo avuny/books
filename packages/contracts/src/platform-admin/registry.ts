@@ -32,6 +32,7 @@ export const PLATFORM_MODULES = {
   "platform-user": ["read", "disable", "revoke_sessions"],
   "platform-subscription": ["read", "cancel", "resume", "change"],
   "platform-payment": ["read", "refund", "confirm_manual", "void_invoice"],
+  "platform-payment-provider": ["read", "update"],
   "platform-provider-event": ["read", "replay"],
   "platform-job": ["read", "update", "run"],
   "platform-template": ["read", "update"],

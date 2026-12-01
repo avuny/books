@@ -22,9 +22,15 @@ import {
   subscriptions,
   userIdentifiers,
   type DB,
+  type PlatformAdmin,
 } from "@avuny/db"
 import {
+  PLATFORM_AUDIT_ACTIONS,
   PlatformOrganizationErrorCode as Code,
+  type PlatformAssignPlan,
+  type PlatformExtendTrial,
+  type PlatformRemoveOverride,
+  type PlatformSetOverride,
   type PlatformOrganizationDetail,
   type PlatformOrganizationList,
   type PlatformOrganizationListItem,
@@ -32,6 +38,14 @@ import {
 } from "@avuny/contracts/platform-admin"
 import { SUBSCRIPTION_LIVE_STATUSES } from "@avuny/contracts/entitlement"
 import { fail, ok, type Result } from "@avuny/utils"
+import {
+  assignPlanByAdmin,
+  extendTrial,
+  removeOverride,
+  setOverride,
+} from "@avuny/entitlements"
+import { writePlatformAudit } from "../platform-auth/platform-auth.audit.js"
+import type { RequestContext } from "../platform-auth/platform-auth.service.js"
 
 /**
  * Organization screens, read only (A4-01). PA-R13: server-side keyset pagination, no unbounded
@@ -330,4 +344,154 @@ export async function getOrganization(
       entitlementsVersion: snap?.version ?? null,
     },
   })
+}
+
+type Actor = PlatformAdmin
+type Mapped<T> = Promise<R<T>>
+
+const failCode = (code: string) => fail({ error: code as Code, msg: code })
+
+/** Back office actions (A4-02). Each runs in one transaction with its platform audit row. */
+export async function assignPlan(
+  db: DB,
+  admin: Actor,
+  orgId: string,
+  input: PlatformAssignPlan,
+  ctx: RequestContext
+): Mapped<PlatformOrganizationDetail> {
+  const res = await db.transaction(async (tx) => {
+    const [org] = await tx
+      .select({ id: organizations.id })
+      .from(organizations)
+      .where(eq(organizations.id, orgId))
+    if (!org) return Code.ORGANIZATION_NOT_FOUND
+    const r = await assignPlanByAdmin(tx, {
+      orgId,
+      planId: input.planId,
+      reason: input.reason,
+    })
+    if (!r.ok) return r.code
+    await writePlatformAudit(tx, {
+      adminId: admin.id,
+      action: PLATFORM_AUDIT_ACTIONS.ORG_PLAN_ASSIGNED,
+      resource: "platform-organization",
+      resourceId: orgId,
+      after: { planId: input.planId, reason: input.reason },
+      ipAddress: ctx.ipAddress,
+    })
+    return null
+  })
+  if (res) return failCode(res)
+  return getOrganization(db, orgId)
+}
+
+export async function extendOrgTrial(
+  db: DB,
+  admin: Actor,
+  orgId: string,
+  input: PlatformExtendTrial,
+  ctx: RequestContext
+): Mapped<PlatformOrganizationDetail> {
+  const res = await db.transaction(async (tx) => {
+    const [org] = await tx
+      .select({ id: organizations.id })
+      .from(organizations)
+      .where(eq(organizations.id, orgId))
+    if (!org) return Code.ORGANIZATION_NOT_FOUND
+    const r = await extendTrial(tx, {
+      orgId,
+      days: input.days,
+      reason: input.reason,
+    })
+    if (!r.ok) return r.code
+    await writePlatformAudit(tx, {
+      adminId: admin.id,
+      action: PLATFORM_AUDIT_ACTIONS.ORG_TRIAL_EXTENDED,
+      resource: "platform-organization",
+      resourceId: orgId,
+      after: {
+        days: input.days,
+        trialEndsAt: r.trialEndsAt.toISOString(),
+        reason: input.reason,
+      },
+      ipAddress: ctx.ipAddress,
+    })
+    return null
+  })
+  if (res) return failCode(res)
+  return getOrganization(db, orgId)
+}
+
+export async function setOrgOverride(
+  db: DB,
+  admin: Actor,
+  orgId: string,
+  input: PlatformSetOverride,
+  ctx: RequestContext
+): Mapped<PlatformOrganizationDetail> {
+  const res = await db.transaction(async (tx) => {
+    const [org] = await tx
+      .select({ id: organizations.id })
+      .from(organizations)
+      .where(eq(organizations.id, orgId))
+    if (!org) return Code.ORGANIZATION_NOT_FOUND
+    const r = await setOverride(tx, {
+      orgId,
+      key: input.key,
+      value: input.value,
+      reason: input.reason,
+      expiresAt: input.expiresAt ? new Date(input.expiresAt) : null,
+      grantedBy: admin.id,
+    })
+    if (!r.ok) return r.code
+    await writePlatformAudit(tx, {
+      adminId: admin.id,
+      action: PLATFORM_AUDIT_ACTIONS.ORG_OVERRIDE_SET,
+      resource: "platform-organization",
+      resourceId: orgId,
+      after: {
+        key: input.key,
+        value: input.value,
+        reason: input.reason,
+        expiresAt: input.expiresAt ?? null,
+      },
+      ipAddress: ctx.ipAddress,
+    })
+    return null
+  })
+  if (res) return failCode(res)
+  return getOrganization(db, orgId)
+}
+
+export async function removeOrgOverride(
+  db: DB,
+  admin: Actor,
+  orgId: string,
+  input: PlatformRemoveOverride,
+  ctx: RequestContext
+): Mapped<PlatformOrganizationDetail> {
+  const res = await db.transaction(async (tx) => {
+    const [org] = await tx
+      .select({ id: organizations.id })
+      .from(organizations)
+      .where(eq(organizations.id, orgId))
+    if (!org) return Code.ORGANIZATION_NOT_FOUND
+    const r = await removeOverride(tx, {
+      orgId,
+      key: input.key,
+      reason: input.reason,
+    })
+    if (!r.ok) return r.code
+    await writePlatformAudit(tx, {
+      adminId: admin.id,
+      action: PLATFORM_AUDIT_ACTIONS.ORG_OVERRIDE_REMOVED,
+      resource: "platform-organization",
+      resourceId: orgId,
+      after: { key: input.key, reason: input.reason },
+      ipAddress: ctx.ipAddress,
+    })
+    return null
+  })
+  if (res) return failCode(res)
+  return getOrganization(db, orgId)
 }

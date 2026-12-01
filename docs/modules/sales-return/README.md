@@ -26,7 +26,7 @@ Also read before coding: `AGENTS.md`, `.agents/rules/*`, `docs/modules/inventory
 ## Dependencies on open work (sequence these)
 - Issue #99 (sales delivery on the new costing engine, Bot-003, open): the return must inherit cost from the delivery's issue entries. Phases 0 and 1 can start before it. Phase 2 (posting with cost) needs #99 merged, or the FIFO fallback in SPEC section 9.4 if the owner wants returns first.
 - PR #128 (costed adjustments, open): not a hard dependency. Do not touch its files.
-- Item `weighted_average` is still blocked on item create and update (`ITEM_VALUATION_METHOD_NOT_READY`); return posting must work for FIFO items and for WAC items once enabled.
+- Item `weighted_average` is selectable on item create and, with no movements, on update; return posting must work for FIFO and WAC items.
 
 ## Out of scope
 Purchase returns (supplier), exchanges (a return plus a new order is two documents), refunds in cash or bank (a refund is a customer payment flow, SPEC section 10), serial numbers (the repo has batches only), restocking fees, returns without a delivery (SPEC Q3), returns across invoices of several customers, inter-company, landed cost.

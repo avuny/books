@@ -30,6 +30,7 @@ import {
   usePostVendorPayment,
   useReverseVendorBill,
   useReverseVendorPayment,
+  useUpdateVendorBill,
 } from "@/api"
 
 import type {
@@ -91,6 +92,7 @@ export function useVendorBillAbilities(orgId: string) {
     if (!snapshot) {
       return {
         canCreateBill: false,
+        canUpdateBill: false,
         canPostBill: false,
         canReverseBill: false,
         canDeleteBill: false,
@@ -106,6 +108,7 @@ export function useVendorBillAbilities(orgId: string) {
     }
     return {
       canCreateBill: hasPermission(s, "create:vendor-bill"),
+      canUpdateBill: hasPermission(s, "update:vendor-bill"),
       canPostBill: hasPermission(s, "post:vendor-bill"),
       canReverseBill: hasPermission(s, "reverse:vendor-bill"),
       canDeleteBill: hasPermission(s, "delete:vendor-bill"),
@@ -142,6 +145,10 @@ export function usePostBillMutation(orgId: string) {
 export function useReverseBillMutation(orgId: string) {
   const invalidate = useInvalidate(orgId)
   return useReverseVendorBill({ mutation: { onSuccess: (_r, v) => invalidate(v.id) } })
+}
+export function useUpdateBillMutation(orgId: string) {
+  const invalidate = useInvalidate(orgId)
+  return useUpdateVendorBill({ mutation: { onSuccess: (_r, v) => invalidate(v.id) } })
 }
 export function useDeleteBillMutation(orgId: string) {
   const invalidate = useInvalidate(orgId)

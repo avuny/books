@@ -1,0 +1,395 @@
+import { useMemo, useState } from "react"
+import { useTranslation } from "react-i18next"
+
+import { Alert, AlertDescription } from "@workspace/ui/components/alert"
+import { Button } from "@workspace/ui/components/button"
+import { Label } from "@workspace/ui/components/label"
+import { NativeSelect, NativeSelectOption } from "@workspace/ui/components/native-select"
+import { Input } from "@workspace/ui/components/input"
+import { MultiStepFlow } from "@workspace/ui/blocks/multi-step"
+import { apiErrorMessage, fill } from "@workspace/ui/lib/api-error"
+import { DATA_EXCHANGE_LIMITS, detectSourceSystem, IMPORT_SOURCE_SYSTEMS, type ImportAnalysis, type ImportSourceSystem, type ParseSettings } from "@avuny/contracts"
+
+import {
+  ParseError,
+  SUPPORTED_ENCODINGS,
+  detectCsvSettings,
+  parseCsvBytes,
+  parseJsonBytes,
+  parseXlsxFile,
+  readXlsxSheetNames,
+  toPages,
+  PARSE_LIMITS,
+  type ParsedFile,
+} from "../parser"
+import { MappingStep } from "./mapping-step"
+import { RunStep } from "./run-step"
+import { OpeningBalancesStep } from "./opening-balances-step"
+import { fetchImportAnalysis, sendImportPage, startImportJob, useImportEntities } from "./import-api"
+
+const STEPS = ["upload", "format", "preview", "mapping", "run"] as const
+type Step = (typeof STEPS)[number]
+
+const DELIMITERS = [
+  { value: ",", key: "comma" },
+  { value: ";", key: "semicolon" },
+  { value: "\t", key: "tab" },
+  { value: "|", key: "pipe" },
+] as const
+
+async function sha256Hex(bytes: ArrayBuffer): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", bytes)
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("")
+}
+
+const isXlsx = (f: File) => f.name.toLowerCase().endsWith(".xlsx")
+const isJson = (f: File) => f.name.toLowerCase().endsWith(".json")
+const isText = (f: File) => /\.(csv|tsv|txt)$/i.test(f.name)
+
+type FileState = { file: File; bytes: ArrayBuffer; sheets: string[] }
+
+export function ImportWizard({ orgId, initialEntity }: { orgId: string; initialEntity?: string }) {
+  const { t } = useTranslation("data-exchange")
+  const { entities, isLoading } = useImportEntities(orgId)
+
+  const [step, setStep] = useState<Step>("upload")
+  const [entity, setEntity] = useState(initialEntity ?? "")
+  const [override, setOverride] = useState<ImportSourceSystem | null>(null)
+  const [source, setSource] = useState<FileState | null>(null)
+  const [settings, setSettings] = useState<ParseSettings | null>(null)
+  const [parsed, setParsed] = useState<ParsedFile | null>(null)
+  const detection = useMemo(() => (parsed && entity ? detectSourceSystem(parsed.headers, entity) : null), [parsed, entity])
+  // The user's choice always wins; otherwise the detected guess, which is "generic" when unsure.
+  const sourceSystem: ImportSourceSystem = override ?? detection?.system ?? "generic"
+  const [error, setError] = useState<string | null>(null)
+  const [progress, setProgress] = useState<{ page: number; pages: number } | null>(null)
+  const [analysis, setAnalysis] = useState<ImportAnalysis | null>(null)
+  const [jobId, setJobId] = useState<string | null>(null)
+
+  const describe = (e: unknown) => {
+    if (e instanceof ParseError) {
+      return t(`import.parseErrors.${e.code}` as never)
+    }
+    return apiErrorMessage(e, { fallback: t("import.genericError") }) ?? t("import.genericError")
+  }
+
+  const reparse = async (s: FileState, next: ParseSettings) => {
+    try {
+      const p =
+        next.format === "xlsx"
+          ? await parseXlsxFile(s.file, next)
+          : next.format === "json"
+            ? parseJsonBytes(new Uint8Array(s.bytes), next)
+            : parseCsvBytes(new Uint8Array(s.bytes), next)
+      setParsed(p)
+      setError(null)
+    } catch (e) {
+      setParsed(null)
+      setError(describe(e))
+    }
+    setSettings(next)
+  }
+
+  const onFile = async (file: File | undefined) => {
+    setError(null)
+    setParsed(null)
+    if (!file) return
+    if (!isXlsx(file) && !isText(file) && !isJson(file)) return setError(t("import.parseErrors.UNSUPPORTED_TYPE"))
+    if (file.size > PARSE_LIMITS.fileBytes) return setError(t("import.parseErrors.FILE_TOO_LARGE"))
+    try {
+      const bytes = await file.arrayBuffer()
+      const sheets = isXlsx(file) ? await readXlsxSheetNames(file) : []
+      const s = { file, bytes, sheets }
+      setSource(s)
+      const initial: ParseSettings = isXlsx(file)
+        ? { format: "xlsx", encoding: "utf-8", delimiter: ",", quote: '"', headerRow: 1, sheet: sheets[0] }
+        : isJson(file)
+          ? { format: "json", encoding: "utf-8", delimiter: ",", quote: '"', headerRow: 1 }
+          : detectCsvSettings(new Uint8Array(bytes))
+      await reparse(s, initial)
+      setStep("format")
+    } catch (e) {
+      setError(describe(e))
+    }
+  }
+
+  const upload = async () => {
+    if (!source || !settings || !parsed) return
+    setError(null)
+    try {
+      const job = await startImportJob(orgId, {
+        entity,
+        fileName: source.file.name,
+        fileSize: source.file.size,
+        fileSha256: await sha256Hex(source.bytes),
+        parseSettings: settings,
+        sourceSystem,
+      })
+      setJobId(job.id)
+      const pages = toPages(parsed.rows)
+      for (const [i, page] of pages.entries()) {
+        setProgress({ page: i + 1, pages: pages.length })
+        await sendImportPage(orgId, job.id, {
+          headers: i === 0 ? parsed.headers : undefined,
+          rows: page.rows,
+          startRowNo: page.startRowNo,
+          done: i === pages.length - 1,
+        })
+      }
+      setAnalysis(await fetchImportAnalysis(orgId, job.id))
+      setStep("preview")
+    } catch (e) {
+      setError(describe(e))
+    } finally {
+      setProgress(null)
+    }
+  }
+
+  const views = useMemo(
+    () => ({
+      upload: () => (
+        <div className="space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="import-entity">{t("import.entity")}</Label>
+            {entities.length === 0 && !isLoading ? (
+              <p className="text-muted-foreground text-sm">{t("import.noEntities")}</p>
+            ) : (
+              <NativeSelect id="import-entity" value={entity} onChange={(e) => setEntity(e.target.value)}>
+                <NativeSelectOption value="" />
+                {entities.map((e) => (
+                  <NativeSelectOption key={e.key} value={e.key}>
+                    {e.label.en}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+            )}
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="import-file">{t("import.file")}</Label>
+            <Input
+              id="import-file"
+              type="file"
+              accept=".csv,.tsv,.txt,.xlsx,.json"
+              disabled={!entity}
+              onChange={(e) => void onFile(e.target.files?.[0])}
+            />
+            <p className="text-muted-foreground text-xs">
+              {fill(t("import.limits"), { rows: DATA_EXCHANGE_LIMITS.totalRows, columns: DATA_EXCHANGE_LIMITS.columns })}
+            </p>
+          </div>
+        </div>
+      ),
+      format: () => (
+        <div className="space-y-4">
+          {settings?.format === "csv" ? (
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="import-encoding">{t("import.encoding")}</Label>
+                <NativeSelect
+                  id="import-encoding"
+                  value={settings.encoding}
+                  onChange={(e) => source && void reparse(source, { ...settings, encoding: e.target.value })}
+                >
+                  {SUPPORTED_ENCODINGS.map((enc) => (
+                    <NativeSelectOption key={enc} value={enc}>
+                      {enc}
+                    </NativeSelectOption>
+                  ))}
+                </NativeSelect>
+                <p className="text-muted-foreground text-xs">{t("import.windows1256Hint")}</p>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="import-delimiter">{t("import.delimiter")}</Label>
+                <NativeSelect
+                  id="import-delimiter"
+                  value={settings.delimiter}
+                  onChange={(e) => source && void reparse(source, { ...settings, delimiter: e.target.value })}
+                >
+                  {DELIMITERS.map((d) => (
+                    <NativeSelectOption key={d.key} value={d.value}>
+                      {t(`import.delimiters.${d.key}`)}
+                    </NativeSelectOption>
+                  ))}
+                </NativeSelect>
+              </div>
+            </div>
+          ) : null}
+          {settings?.format === "xlsx" && source ? (
+            <div className="space-y-2">
+              <Label htmlFor="import-sheet">{t("import.sheet")}</Label>
+              <NativeSelect
+                id="import-sheet"
+                value={settings.sheet ?? ""}
+                onChange={(e) => void reparse(source, { ...settings, sheet: e.target.value })}
+              >
+                {source.sheets.map((s) => (
+                  <NativeSelectOption key={s} value={s}>
+                    {s}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+            </div>
+          ) : null}
+          {settings && source ? (
+            <div className="space-y-2">
+              <Label htmlFor="import-header-row">{t("import.headerRow")}</Label>
+              <Input
+                id="import-header-row"
+                type="number"
+                min={1}
+                max={1000}
+                className="w-24"
+                value={settings.headerRow}
+                onChange={(e) =>
+                  void reparse(source, { ...settings, headerRow: Math.max(1, Number(e.target.value) || 1) })
+                }
+              />
+            </div>
+          ) : null}
+          {parsed ? (
+            <div className="space-y-2" data-testid="import-source-detect">
+              <p className="text-sm">
+                {override
+                  ? fill(t("import.sourceChosen"), { system: t(`import.sourceSystems.${override}`) })
+                  : sourceSystem === "generic"
+                    ? t("import.sourceUnsure")
+                    : fill(t("import.sourceLooksLike"), { system: t(`import.sourceSystems.${sourceSystem}`) })}
+              </p>
+              <Label htmlFor="import-source-system">{t("import.sourceChange")}</Label>
+              <NativeSelect id="import-source-system" value={sourceSystem} onChange={(e) => setOverride(e.target.value as ImportSourceSystem)}>
+                {IMPORT_SOURCE_SYSTEMS.map((k) => (
+                  <NativeSelectOption key={k} value={k}>
+                    {t(`import.sourceSystems.${k}`)}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+              <p className="text-muted-foreground text-xs">{t("import.sourceSystemHint")}</p>
+            </div>
+          ) : null}
+          {parsed ? (
+            <>
+              <p className="text-sm">{fill(t("import.rowsFound"), { count: parsed.rows.length })}</p>
+              {parsed.warnings.map((w) => {
+                const [code, n] = w.split(":")
+                return (
+                  <Alert key={w}>
+                    <AlertDescription>
+                      {fill(t(`import.warnings.${code}` as never), { count: n ?? "" })}
+                    </AlertDescription>
+                  </Alert>
+                )
+              })}
+              <PreviewTable headers={parsed.headers} rows={parsed.rows.slice(0, 20)} title={t("import.previewRows")} />
+            </>
+          ) : null}
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={() => setStep("upload")} disabled={progress !== null}>
+              {t("import.back")}
+            </Button>
+            <Button onClick={() => void upload()} disabled={!parsed || progress !== null}>
+              {progress
+                ? fill(t("import.uploading"), progress)
+                : t("import.upload")}
+            </Button>
+          </div>
+        </div>
+      ),
+      preview: () =>
+        analysis ? (
+          <div className="space-y-4">
+            <p className="text-sm">{fill(t("import.rowsStaged"), { count: analysis.totalRows })}</p>
+            {analysis.warnings.map((w) => (
+              <Alert key={w.code}>
+                <AlertDescription>
+                  {fill(t(`import.warnings.${w.code}` as never), { count: w.count ?? w.columns?.length ?? 0 })}
+                </AlertDescription>
+              </Alert>
+            ))}
+            <h3 className="text-sm font-medium">{t("import.analysis")}</h3>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="text-start">
+                    <th className="p-2 text-start">{t("import.column")}</th>
+                    <th className="p-2 text-start">{t("import.type")}</th>
+                    <th className="p-2 text-start">{t("import.samples")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {analysis.columns.map((c) => (
+                    <tr key={c.index} className="border-t">
+                      <td className="p-2">{c.name || `#${c.index + 1}`}</td>
+                      <td className="p-2">{t(`import.types.${c.type}` as never)}</td>
+                      <td className="p-2">{c.samples.join(", ")}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <PreviewTable headers={analysis.headers} rows={analysis.sampleRows} title={t("import.previewRows")} />
+            <Button onClick={() => setStep("mapping")}>{t("import.continue")}</Button>
+          </div>
+        ) : null,
+      mapping: () => {
+        const ent = entities.find((e) => e.key === entity)
+        return analysis && jobId && ent ? (
+          <MappingStep orgId={orgId} jobId={jobId} entity={ent} analysis={analysis} onSaved={() => setStep("run")} />
+        ) : null
+      },
+      run: () =>
+        jobId ? entity === "opening_balance" ? <OpeningBalancesStep orgId={orgId} jobId={jobId} /> : <RunStep orgId={orgId} jobId={jobId} /> : null,
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [entities, isLoading, entity, sourceSystem, settings, source, parsed, progress, analysis, jobId, orgId, t]
+  )
+
+  return (
+    <div className="space-y-4 p-4">
+      <h1 className="text-xl font-semibold">{t("import.title")}</h1>
+      {error ? (
+        <Alert variant="destructive" role="alert">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      ) : null}
+      <MultiStepFlow
+        className="max-w-4xl"
+        steps={STEPS}
+        current={step}
+        views={views}
+        formatLabel={(p) => fill(t("import.stepLabel"), p)}
+      />
+    </div>
+  )
+}
+
+function PreviewTable({ headers, rows, title }: { headers: string[]; rows: string[][]; title: string }) {
+  return (
+    <div className="space-y-2">
+      <h3 className="text-sm font-medium">{title}</h3>
+      <div className="overflow-x-auto rounded border">
+        <table className="w-full text-sm">
+          <thead>
+            <tr>
+              {headers.map((h, i) => (
+                <th key={i} className="p-2 text-start font-medium">
+                  {h}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r, i) => (
+              <tr key={i} className="border-t">
+                {headers.map((_, j) => (
+                  <td key={j} className="p-2" dir="auto">
+                    {r[j] ?? ""}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  )
+}

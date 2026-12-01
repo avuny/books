@@ -1,14 +1,22 @@
 import i18next from "i18next"
 import accountingEn from "./locales/accounting/en.json" with { type: "json" }
 import accountingAr from "./locales/accounting/ar.json" with { type: "json" }
+import activityEn from "./locales/activity/en.json" with { type: "json" }
+import activityAr from "./locales/activity/ar.json" with { type: "json" }
 import adminEn from "./locales/admin/en.json" with { type: "json" }
 import adminAr from "./locales/admin/ar.json" with { type: "json" }
+import assemblyCostTypeEn from "./locales/assembly-cost-type/en.json" with { type: "json" }
+import assemblyCostTypeAr from "./locales/assembly-cost-type/ar.json" with { type: "json" }
 import authEn from "./locales/auth/en.json" with { type: "json" }
 import authAr from "./locales/auth/ar.json" with { type: "json" }
 import batchEn from "./locales/batch/en.json" with { type: "json" }
 import batchAr from "./locales/batch/ar.json" with { type: "json" }
+import billOfMaterialsEn from "./locales/bill-of-materials/en.json" with { type: "json" }
+import billOfMaterialsAr from "./locales/bill-of-materials/ar.json" with { type: "json" }
 import customerPaymentEn from "./locales/customer-payment/en.json" with { type: "json" }
 import customerPaymentAr from "./locales/customer-payment/ar.json" with { type: "json" }
+import dashboardEn from "./locales/dashboard/en.json" with { type: "json" }
+import dashboardAr from "./locales/dashboard/ar.json" with { type: "json" }
 import geoEn from "./locales/geo/en.json" with { type: "json" }
 import geoAr from "./locales/geo/ar.json" with { type: "json" }
 import inventoryAdjustmentEn from "./locales/inventory-adjustment/en.json" with { type: "json" }
@@ -19,6 +27,10 @@ import itemEn from "./locales/item/en.json" with { type: "json" }
 import itemAr from "./locales/item/ar.json" with { type: "json" }
 import itemCategoryEn from "./locales/item-category/en.json" with { type: "json" }
 import itemCategoryAr from "./locales/item-category/ar.json" with { type: "json" }
+import leadEn from "./locales/lead/en.json" with { type: "json" }
+import leadAr from "./locales/lead/ar.json" with { type: "json" }
+import opportunityEn from "./locales/opportunity/en.json" with { type: "json" }
+import opportunityAr from "./locales/opportunity/ar.json" with { type: "json" }
 import organizationEn from "./locales/organization/en.json" with { type: "json" }
 import organizationAr from "./locales/organization/ar.json" with { type: "json" }
 import organizationInvitationEn from "./locales/organization-invitation/en.json" with { type: "json" }
@@ -35,6 +47,8 @@ import purchaseOrderEn from "./locales/purchase-order/en.json" with { type: "jso
 import purchaseOrderAr from "./locales/purchase-order/ar.json" with { type: "json" }
 import purchaseReceiptEn from "./locales/purchase-receipt/en.json" with { type: "json" }
 import purchaseReceiptAr from "./locales/purchase-receipt/ar.json" with { type: "json" }
+import purchaseReturnEn from "./locales/purchase-return/en.json" with { type: "json" }
+import purchaseReturnAr from "./locales/purchase-return/ar.json" with { type: "json" }
 import purchaseShipmentEn from "./locales/purchase-shipment/en.json" with { type: "json" }
 import purchaseShipmentAr from "./locales/purchase-shipment/ar.json" with { type: "json" }
 import roleEn from "./locales/role/en.json" with { type: "json" }
@@ -49,6 +63,8 @@ import salesOrderEn from "./locales/sales-order/en.json" with { type: "json" }
 import salesOrderAr from "./locales/sales-order/ar.json" with { type: "json" }
 import sidebarEn from "./locales/sidebar/en.json" with { type: "json" }
 import sidebarAr from "./locales/sidebar/ar.json" with { type: "json" }
+import supplierCreditNoteEn from "./locales/supplier-credit-note/en.json" with { type: "json" }
+import supplierCreditNoteAr from "./locales/supplier-credit-note/ar.json" with { type: "json" }
 import unitEn from "./locales/unit/en.json" with { type: "json" }
 import unitAr from "./locales/unit/ar.json" with { type: "json" }
 import unitCollectionEn from "./locales/unit-collection/en.json" with { type: "json" }
@@ -68,11 +84,17 @@ import { Locale } from "@avuny/i18n"
 export const resources = {
   en: {
         accounting: accountingEn,
+        activity: activityEn,
         admin: adminEn,
+        "assembly-cost-type": assemblyCostTypeEn,
+        assemblyCostType: assemblyCostTypeEn,
         auth: authEn,
         batch: batchEn,
+        "bill-of-materials": billOfMaterialsEn,
+        billOfMaterials: billOfMaterialsEn,
         "customer-payment": customerPaymentEn,
         customerPayment: customerPaymentEn,
+        dashboard: dashboardEn,
         geo: geoEn,
         "inventory-adjustment": inventoryAdjustmentEn,
         inventoryAdjustment: inventoryAdjustmentEn,
@@ -81,6 +103,8 @@ export const resources = {
         item: itemEn,
         "item-category": itemCategoryEn,
         itemCategory: itemCategoryEn,
+        lead: leadEn,
+        opportunity: opportunityEn,
         organization: organizationEn,
         "organization-invitation": organizationInvitationEn,
         organizationInvitation: organizationInvitationEn,
@@ -94,6 +118,8 @@ export const resources = {
         purchaseOrder: purchaseOrderEn,
         "purchase-receipt": purchaseReceiptEn,
         purchaseReceipt: purchaseReceiptEn,
+        "purchase-return": purchaseReturnEn,
+        purchaseReturn: purchaseReturnEn,
         "purchase-shipment": purchaseShipmentEn,
         purchaseShipment: purchaseShipmentEn,
         role: roleEn,
@@ -106,6 +132,8 @@ export const resources = {
         "sales-order": salesOrderEn,
         salesOrder: salesOrderEn,
         sidebar: sidebarEn,
+        "supplier-credit-note": supplierCreditNoteEn,
+        supplierCreditNote: supplierCreditNoteEn,
         unit: unitEn,
         "unit-collection": unitCollectionEn,
         unitCollection: unitCollectionEn,
@@ -120,11 +148,17 @@ export const resources = {
   },
   ar: {
         accounting: accountingAr,
+        activity: activityAr,
         admin: adminAr,
+        "assembly-cost-type": assemblyCostTypeAr,
+        assemblyCostType: assemblyCostTypeAr,
         auth: authAr,
         batch: batchAr,
+        "bill-of-materials": billOfMaterialsAr,
+        billOfMaterials: billOfMaterialsAr,
         "customer-payment": customerPaymentAr,
         customerPayment: customerPaymentAr,
+        dashboard: dashboardAr,
         geo: geoAr,
         "inventory-adjustment": inventoryAdjustmentAr,
         inventoryAdjustment: inventoryAdjustmentAr,
@@ -133,6 +167,8 @@ export const resources = {
         item: itemAr,
         "item-category": itemCategoryAr,
         itemCategory: itemCategoryAr,
+        lead: leadAr,
+        opportunity: opportunityAr,
         organization: organizationAr,
         "organization-invitation": organizationInvitationAr,
         organizationInvitation: organizationInvitationAr,
@@ -146,6 +182,8 @@ export const resources = {
         purchaseOrder: purchaseOrderAr,
         "purchase-receipt": purchaseReceiptAr,
         purchaseReceipt: purchaseReceiptAr,
+        "purchase-return": purchaseReturnAr,
+        purchaseReturn: purchaseReturnAr,
         "purchase-shipment": purchaseShipmentAr,
         purchaseShipment: purchaseShipmentAr,
         role: roleAr,
@@ -158,6 +196,8 @@ export const resources = {
         "sales-order": salesOrderAr,
         salesOrder: salesOrderAr,
         sidebar: sidebarAr,
+        "supplier-credit-note": supplierCreditNoteAr,
+        supplierCreditNote: supplierCreditNoteAr,
         unit: unitAr,
         "unit-collection": unitCollectionAr,
         unitCollection: unitCollectionAr,
@@ -182,7 +222,7 @@ export function installRequestLanguage(): void {
   i18next.init({
     lng: "en",
     fallbackLng: "en",
-    ns: ["accounting", "admin", "auth", "batch", "customer-payment", "customerPayment", "geo", "inventory-adjustment", "inventoryAdjustment", "inventory-transfer", "inventoryTransfer", "item", "item-category", "itemCategory", "organization", "organization-invitation", "organizationInvitation", "organization-user", "organizationUser", "otp", "party", "payment-term", "paymentTerm", "purchase-order", "purchaseOrder", "purchase-receipt", "purchaseReceipt", "purchase-shipment", "purchaseShipment", "role", "sales-credit-note", "salesCreditNote", "sales-delivery", "salesDelivery", "sales-invoice", "salesInvoice", "sales-order", "salesOrder", "sidebar", "unit", "unit-collection", "unitCollection", "users", "vendor-bill", "vendorBill", "vendor-payment", "vendorPayment", "warehouse", "warehouse-location", "warehouseLocation"],
+    ns: ["accounting", "activity", "admin", "assembly-cost-type", "assemblyCostType", "auth", "batch", "bill-of-materials", "billOfMaterials", "customer-payment", "customerPayment", "dashboard", "geo", "inventory-adjustment", "inventoryAdjustment", "inventory-transfer", "inventoryTransfer", "item", "item-category", "itemCategory", "lead", "opportunity", "organization", "organization-invitation", "organizationInvitation", "organization-user", "organizationUser", "otp", "party", "payment-term", "paymentTerm", "purchase-order", "purchaseOrder", "purchase-receipt", "purchaseReceipt", "purchase-return", "purchaseReturn", "purchase-shipment", "purchaseShipment", "role", "sales-credit-note", "salesCreditNote", "sales-delivery", "salesDelivery", "sales-invoice", "salesInvoice", "sales-order", "salesOrder", "sidebar", "supplier-credit-note", "supplierCreditNote", "unit", "unit-collection", "unitCollection", "users", "vendor-bill", "vendorBill", "vendor-payment", "vendorPayment", "warehouse", "warehouse-location", "warehouseLocation"],
     defaultNS: "otp",
     resources,
     interpolation: { escapeValue: false },

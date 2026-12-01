@@ -9,6 +9,7 @@
     "ITEM_BATCH_REQUIRES_TRACKING": "Batch tracking requires inventory tracking.",
     "ITEM_LOCKED_FIELD": "These settings cannot change after the item has stock movements.",
     "ITEM_VALUATION_METHOD_NOT_READY": "Weighted average costing is not available yet. Use FIFO.",
-    "ITEM_HAS_HISTORY": "This item has stock history. Deactivate it instead of deleting it."
+    "ITEM_HAS_HISTORY": "This item has stock history. Deactivate it instead of deleting it.",
+    "ITEM_HAS_ACTIVE_BOM": "This item is used by an active bill of materials. Deactivate that BOM first."
   }
 }
