@@ -2,6 +2,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Mock } from 'vitest';
 
 const mockGetToken = vi.hoisted(() => vi.fn());
+const mockGetDbKey = vi.hoisted(() =>
+  vi.fn(async () => 'cd'.repeat(32)),
+);
 
 vi.mock('@powersync/react-native', () => {
   class FakePowerSyncDatabase {
@@ -29,6 +32,10 @@ vi.mock('../db/client', () => ({
   registerPowerSyncDrizzleDb: vi.fn(),
 }));
 
+vi.mock('../db/db-key', () => ({
+  getDbKey: mockGetDbKey,
+}));
+
 vi.mock('../../api/sync', () => ({
   syncApi: { getPowerSyncToken: mockGetToken },
 }));
@@ -52,7 +59,9 @@ import { ApiError } from '../../api/client';
 import {
   connectPowerSyncWithServer,
   createPowerSyncDatabase,
-  powerSyncDb,
+  getPowerSyncDb,
+  initPowerSyncDb,
+  isPowerSyncDbInitialized,
 } from './powersync';
 
 const ORG = 'org-1';
@@ -66,8 +75,9 @@ function tokenResponse(token: string, endpoint: string | null = 'https://ps.exam
   };
 }
 
-function fetchCredentialsOfLastConnect() {
-  const connect = powerSyncDb.connect as unknown as Mock;
+async function fetchCredentialsOfLastConnect() {
+  const { db } = await initPowerSyncDb();
+  const connect = db.connect as unknown as Mock;
   expect(connect).toHaveBeenCalledTimes(1);
   return connect.mock.calls[0][0].fetchCredentials as () => Promise<{
     endpoint: string;
@@ -91,7 +101,7 @@ describe('connectPowerSyncWithServer — token refresh (Phase 1c)', () => {
     expect(result).toEqual({ connected: true, streams: ['sync_reference'] });
     expect(mockGetToken).toHaveBeenCalledTimes(1);
 
-    const fetchCredentials = fetchCredentialsOfLastConnect();
+    const fetchCredentials = await fetchCredentialsOfLastConnect();
     // First SDK refresh: must re-mint, not replay the connect-time token.
     await expect(fetchCredentials()).resolves.toEqual({
       endpoint: 'https://ps.example',
@@ -115,7 +125,7 @@ describe('connectPowerSyncWithServer — token refresh (Phase 1c)', () => {
       .mockResolvedValueOnce(tokenResponse('token-2'));
 
     await connectPowerSyncWithServer(ORG);
-    const fetchCredentials = fetchCredentialsOfLastConnect();
+    const fetchCredentials = await fetchCredentialsOfLastConnect();
 
     // Advance past the 15-minute token TTL, then let the SDK refresh.
     vi.setSystemTime(new Date('2026-12-01T10:16:00Z'));
@@ -134,7 +144,13 @@ describe('connectPowerSyncWithServer — token refresh (Phase 1c)', () => {
       connected: false,
       reason: 'not-configured',
     });
-    expect(powerSyncDb.connect).not.toHaveBeenCalled();
+    // The PowerSync DB was never even created: no token, no key
+    // read, no init. (mockGetDbKey history is cleared each test.
+    // isPowerSyncDbInitialized() is not asserted here — earlier
+    // tests in this file already initialized the shared module;
+    // the pre-init state is covered by the fresh-module test
+    // below.)
+    expect(mockGetDbKey).not.toHaveBeenCalled();
   });
 
   it('throws on 401/403 from the token endpoint mid-session (SDK retries; never a stale token)', async () => {
@@ -144,7 +160,7 @@ describe('connectPowerSyncWithServer — token refresh (Phase 1c)', () => {
         new ApiError('GET', '/sync/powersync/token', 401),
       );
     await connectPowerSyncWithServer(ORG);
-    const fetchCredentials = fetchCredentialsOfLastConnect();
+    const fetchCredentials = await fetchCredentialsOfLastConnect();
     await expect(fetchCredentials()).rejects.toBeInstanceOf(ApiError);
   });
 
@@ -155,7 +171,7 @@ describe('connectPowerSyncWithServer — token refresh (Phase 1c)', () => {
         new ApiError('GET', '/sync/powersync/token', 503),
       );
     await connectPowerSyncWithServer(ORG);
-    const fetchCredentials = fetchCredentialsOfLastConnect();
+    const fetchCredentials = await fetchCredentialsOfLastConnect();
     await expect(fetchCredentials()).rejects.toThrow(
       'POWERSYNC_NOT_CONFIGURED',
     );
@@ -186,5 +202,40 @@ describe('connectPowerSyncWithServer — token refresh (Phase 1c)', () => {
       }
     ).options;
     expect(unkeyedOptions.database.sqliteOptions).toBeUndefined();
+  });
+});
+
+describe('initPowerSyncDb — lazy creation with the SecureStore key', () => {
+  it('passes the SAME per-device key to sqliteOptions and registers the Drizzle instance', async () => {
+    const { db, drizzleDb } = await initPowerSyncDb();
+    const options = (
+      db as unknown as {
+        options: { database: { sqliteOptions?: { encryptionKey?: string } } };
+      }
+    ).options;
+    // The key is the one from SecureStore (db-key.ts), shared with
+    // the expo-sqlite file — one key, two files.
+    expect(options.database.sqliteOptions?.encryptionKey).toBe('cd'.repeat(32));
+    expect(drizzleDb).toEqual({ __fakePowerSyncDrizzle: true });
+    expect(getPowerSyncDb()).toBe(db);
+    expect(isPowerSyncDbInitialized()).toBe(true);
+  });
+
+  it('memoizes: a second init returns the same instance without re-reading the key', async () => {
+    const first = await initPowerSyncDb();
+    mockGetDbKey.mockClear();
+    const second = await initPowerSyncDb();
+    expect(second.db).toBe(first.db);
+    expect(second.drizzleDb).toBe(first.drizzleDb);
+    expect(mockGetDbKey).not.toHaveBeenCalled();
+  });
+
+  it('getPowerSyncDb throws before init', async () => {
+    vi.resetModules();
+    const fresh = await import('./powersync');
+    expect(fresh.isPowerSyncDbInitialized()).toBe(false);
+    expect(() => fresh.getPowerSyncDb()).toThrow(
+      'POWERSYNC_DB_NOT_INITIALIZED',
+    );
   });
 });

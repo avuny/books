@@ -48,6 +48,7 @@ const holder = vi.hoisted(() => {
   return {
     db: null as unknown,
     dbFlips: [] as string[],
+    migrationCalls: [] as number[],
     connectResult: { connected: true, streams: ['sync_reference'] } as
       | { connected: true; streams: string[] }
       | { connected: false; reason: 'not-configured' | 'no-endpoint' },
@@ -58,15 +59,22 @@ const holder = vi.hoisted(() => {
   };
 });
 
+const mockGetToken = vi.hoisted(() => vi.fn());
+const mockConnectPs = vi.hoisted(() => vi.fn());
+const mockEnsureMigration = vi.hoisted(() => vi.fn());
+
 vi.mock('../../db/client', () => ({
   getDb: () => holder.db,
-  setActiveEngine: (name: string) => {
+  setActiveDbEngine: (name: string) => {
     holder.dbFlips.push(name);
   },
+  ensurePowerSyncMigration: mockEnsureMigration,
 }));
 vi.mock('../powersync', () => ({
-  connectPowerSyncWithServer: async () => holder.connectResult,
-  powerSyncDb: holder.powerSyncDb,
+  connectPowerSyncWithServer: mockConnectPs,
+  getPowerSyncToken: mockGetToken,
+  getPowerSyncDb: () => holder.powerSyncDb,
+  isPowerSyncDbInitialized: () => true,
 }));
 vi.mock('../checkpoint', () => ({
   pullSince: async (...args: unknown[]) => {
@@ -88,7 +96,9 @@ function installDb(selectQueue: Record<string, unknown>[][]) {
 
 beforeEach(() => {
   resetSyncEngineRegistry();
+  vi.clearAllMocks();
   holder.dbFlips = [];
+  holder.migrationCalls = [];
   holder.pullCalls = [];
   holder.pullError = null;
   holder.connectResult = { connected: true, streams: ['sync_reference'] };
@@ -99,6 +109,20 @@ beforeEach(() => {
     connecting: false,
     downloading: false,
   };
+  mockGetToken.mockResolvedValue({
+    token: 'tok-1',
+    endpoint: 'https://ps.example',
+    expiresAt: new Date(Date.now() + 900_000).toISOString(),
+    streams: ['sync_reference'],
+  });
+  mockConnectPs.mockImplementation(async () => holder.connectResult);
+  // Simulate the real migration's onMigrated flip: the migration
+  // flips getDb() routing to the PowerSync file when it runs.
+  mockEnsureMigration.mockImplementation(async () => {
+    holder.migrationCalls.push(1);
+    holder.dbFlips.push('powersync');
+    return { verified: { ok: true } };
+  });
   installDb([[{ syncSwitching: 0 }], []]);
   vi.useRealTimers();
 });
@@ -187,13 +211,22 @@ describe('owner guard', () => {
 });
 
 describe('PowerSyncEngine', () => {
-  it('connect claims ownership on success; onRemoteChange fires when a download finishes', async () => {
+  it('connect runs the file migration first, then claims ownership on success', async () => {
     await initSyncEngines(CTX);
     const engine = getEngine('powersync') as PowerSyncEngine;
     expect(engine.status()).toBe('not-configured');
     await engine.connect('org-1');
     expect(getActiveEngineName()).toBe('powersync');
     expect(engine.status()).toBe('connected');
+    // The migration ran exactly once, BEFORE the SDK connect.
+    expect(holder.migrationCalls).toHaveLength(1);
+    expect(mockEnsureMigration.mock.invocationCallOrder[0]).toBeLessThan(
+      mockConnectPs.mock.invocationCallOrder[0],
+    );
+    // Switching engines changed what getDb() returns: the
+    // migration flipped routing to the PowerSync file, and the
+    // claim flipped it again — the last flip is 'powersync'.
+    expect(holder.dbFlips[holder.dbFlips.length - 1]).toBe('powersync');
     const seen: number[] = [];
     const unsub = engine.onRemoteChange(() => seen.push(1));
     firePowerSyncStatus(true);
@@ -203,13 +236,43 @@ describe('PowerSyncEngine', () => {
     unsub();
   });
 
-  it('connect reports not-configured and claims nothing when the token endpoint 503s', async () => {
+  it('connect does not migrate or claim anything when the token endpoint 503s (not-configured)', async () => {
+    await initSyncEngines(CTX);
+    mockGetToken.mockResolvedValueOnce(null);
+    const engine = getEngine('powersync') as PowerSyncEngine;
+    await engine.connect('org-1');
+    expect(engine.status()).toBe('not-configured');
+    expect(getActiveEngineName()).toBe('checkpoint');
+    expect(holder.migrationCalls).toHaveLength(0);
+    expect(mockConnectPs).not.toHaveBeenCalled();
+  });
+
+  it('connect does not migrate when no endpoint is known', async () => {
+    await initSyncEngines(CTX);
+    mockGetToken.mockResolvedValueOnce({
+      token: 'tok-1',
+      endpoint: null,
+      expiresAt: new Date(Date.now() + 900_000).toISOString(),
+      streams: [],
+    });
+    delete process.env.EXPO_PUBLIC_POWERSYNC_URL;
+    const engine = getEngine('powersync') as PowerSyncEngine;
+    await engine.connect('org-1');
+    expect(engine.status()).toBe('not-configured');
+    expect(holder.migrationCalls).toHaveLength(0);
+  });
+
+  it('connect flips routing back to checkpoint when the SDK connect fails after the migration', async () => {
     await initSyncEngines(CTX);
     holder.connectResult = { connected: false, reason: 'not-configured' };
     const engine = getEngine('powersync') as PowerSyncEngine;
     await engine.connect('org-1');
     expect(engine.status()).toBe('not-configured');
     expect(getActiveEngineName()).toBe('checkpoint');
+    // The migration ran (and flipped routing to 'powersync'),
+    // then the failed connect flipped it back.
+    expect(holder.migrationCalls).toHaveLength(1);
+    expect(holder.dbFlips[holder.dbFlips.length - 1]).toBe('checkpoint');
   });
 });
 

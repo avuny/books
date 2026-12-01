@@ -1,7 +1,10 @@
 import { PowerSyncDatabase } from '@powersync/react-native';
 import { DrizzleAppSchema } from '@powersync/drizzle-driver';
+import type { PowerSyncSQLiteDatabase } from '@powersync/drizzle-driver';
 import { schema as drizzleSchema } from '../db/schema';
+import type { Schema } from '../db/schema';
 import { getPowerSyncDrizzleDb, POWER_SYNC_DB_FILENAME, registerPowerSyncDrizzleDb } from '../db/client';
+import { getDbKey } from '../db/db-key';
 import { syncApi } from '../../api/sync';
 import { ApiError } from '../../api/client';
 import type { PowerSyncTokenResponse } from './types';
@@ -38,14 +41,14 @@ import type { PowerSyncTokenResponse } from './types';
 export const AppSchema = new DrizzleAppSchema(drizzleSchema);
 
 /**
- * Build a PowerSyncDatabase for the app file. The encryption key is
- * optional: when the app has a SQLCipher key in SecureStore, pass
- * the SAME key the expo-sqlite file uses, so data stays encrypted
- * under one key. Today no key is wired anywhere (the expo-sqlite
- * file is opened without one — see src/lib/db/client.ts), so the
- * default singleton below is unencrypted, matching the file it
- * replaces. Do not invent a key here; the app must supply the real
- * one before the first connect when encryption is turned on.
+ * Build a PowerSyncDatabase for the app file. The encryption key
+ * is required: it is the SAME per-device key the expo-sqlite
+ * file uses (db-key.ts, via `PRAGMA key`), so data stays
+ * encrypted under one key across the single-DB migration. Pass
+ * the key explicitly — `createPowerSyncDatabase()` with no key
+ * builds an UNENCRYPTED database and must only be used in
+ * tests. Production callers go through `initPowerSyncDb()`,
+ * which fetches the key from SecureStore.
  */
 export function createPowerSyncDatabase(encryptionKey?: string): PowerSyncDatabase {
   return new PowerSyncDatabase({
@@ -57,17 +60,67 @@ export function createPowerSyncDatabase(encryptionKey?: string): PowerSyncDataba
   });
 }
 
-export const powerSyncDb = createPowerSyncDatabase();
+/**
+ * Lazy PowerSync singletons. The encryption key lives in
+ * SecureStore (async), so the database cannot be created at
+ * module load. `initPowerSyncDb()` is the only constructor:
+ * it fetches the key once, builds the database + Drizzle
+ * wrapper, registers the Drizzle instance for getDb() routing,
+ * and memoizes both. `getPowerSyncDb()` is the synchronous
+ * accessor for code that only runs after a connect (engine.ts)
+ * and throws until init ran. Nothing here opens the file twice:
+ * init is idempotent and concurrent callers share the one
+ * in-flight init.
+ */
+let powerSyncDbInstance: PowerSyncDatabase | null = null;
+let powerSyncDrizzleDbInstance: PowerSyncSQLiteDatabase<Schema> | null = null;
+let powerSyncInitPromise: Promise<{
+  db: PowerSyncDatabase;
+  drizzleDb: PowerSyncSQLiteDatabase<Schema>;
+}> | null = null;
 
-// Drizzle over the same PowerSync SQLite file — same schema,
-// same queries as the expo-sqlite fallback in src/lib/db/client.ts.
-export const powerSyncDrizzleDb = getPowerSyncDrizzleDb(powerSyncDb);
+export async function initPowerSyncDb(): Promise<{
+  db: PowerSyncDatabase;
+  drizzleDb: PowerSyncSQLiteDatabase<Schema>;
+}> {
+  if (powerSyncDbInstance && powerSyncDrizzleDbInstance) {
+    return { db: powerSyncDbInstance, drizzleDb: powerSyncDrizzleDbInstance };
+  }
+  if (!powerSyncInitPromise) {
+    powerSyncInitPromise = (async () => {
+      const key = await getDbKey();
+      const db = createPowerSyncDatabase(key);
+      const drizzleDb = getPowerSyncDrizzleDb(db);
+      registerPowerSyncDrizzleDb(drizzleDb);
+      powerSyncDbInstance = db;
+      powerSyncDrizzleDbInstance = drizzleDb;
+      return { db, drizzleDb };
+    })();
+  }
+  try {
+    return await powerSyncInitPromise;
+  } catch (err) {
+    powerSyncInitPromise = null;
+    throw err;
+  }
+}
 
-// Let getDb() route to this instance when the engine is 'powersync'.
-registerPowerSyncDrizzleDb(powerSyncDrizzleDb);
+export function getPowerSyncDb(): PowerSyncDatabase {
+  if (!powerSyncDbInstance) {
+    throw new Error(
+      'POWERSYNC_DB_NOT_INITIALIZED: call initPowerSyncDb() before touching the PowerSync database',
+    );
+  }
+  return powerSyncDbInstance;
+}
+
+export function isPowerSyncDbInitialized(): boolean {
+  return powerSyncDbInstance !== null;
+}
 
 export async function connectPowerSync(getToken: () => Promise<string>) {
-  await powerSyncDb.connect({
+  const { db } = await initPowerSyncDb();
+  await db.connect({
     fetchCredentials: async () => ({
       endpoint: process.env.EXPO_PUBLIC_POWERSYNC_URL ?? '',
       token: await getToken(),
@@ -131,7 +184,8 @@ export async function connectPowerSyncWithServer(
   const endpoint =
     issued.endpoint ?? process.env.EXPO_PUBLIC_POWERSYNC_URL ?? '';
   if (!endpoint) return { connected: false, reason: 'no-endpoint' };
-  await powerSyncDb.connect({
+  const { db } = await initPowerSyncDb();
+  await db.connect({
     fetchCredentials: async () => {
       const fresh = await getPowerSyncToken(orgId);
       if (!fresh) {

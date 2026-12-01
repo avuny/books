@@ -1,12 +1,14 @@
 import { drizzle } from 'drizzle-orm/expo-sqlite';
 import type { ExpoSQLiteDatabase } from 'drizzle-orm/expo-sqlite';
 import { deleteDatabaseSync, openDatabaseSync } from 'expo-sqlite';
+import type { SQLiteDatabase } from 'expo-sqlite';
 import { migrate } from 'drizzle-orm/expo-sqlite/migrator';
 import { wrapPowerSyncWithDrizzle } from '@powersync/drizzle-driver';
 import type { PowerSyncSQLiteDatabase } from '@powersync/drizzle-driver';
 import type { PowerSyncDatabase } from '@powersync/react-native';
 import { schema, type Schema } from './schema';
 import migrations from './migrations/migrations';
+import { dbKeyPragma, dbRekeyPragma, getDbKey } from './db-key';
 import {
   completePowerSyncMigration,
   migrateToPowerSync,
@@ -18,7 +20,7 @@ import {
  *
  * Two drivers, one schema, ONE live database at a time:
  * 1. Fallback / no PowerSync yet: expo-sqlite + drizzle-orm/expo-sqlite
- *    over avuny-books.db. `db` below is that Drizzle instance.
+ *    over avuny-books.db.
  * 2. PowerSync path: `getPowerSyncDrizzleDb(powerSyncDb)` wraps the
  *    PowerSync database (op-sqlite under the hood) with Drizzle
  *    via @powersync/drizzle-driver, over avuny-books-powersync.db.
@@ -29,10 +31,17 @@ import {
  * 'checkpoint') — written by the SyncEngine registry
  * (src/lib/sync/engine.ts) and read here by `refreshActiveDb()`.
  * `getDb()` is synchronous and returns the instance for the
- * currently active engine (default 'checkpoint'); app startup must
- * `await refreshActiveDb()` once so the first read lands on the
- * right file. When PowerSync is not configured at all, the engine
- * is 'checkpoint'.
+ * currently active engine (default 'checkpoint').
+ *
+ * Startup sequence (the app must run this before the first read —
+ * no app code wires it yet, see the Phase 2 shell):
+ *   await initLocalDb()   // opens + keys the expo file
+ *   await runMigrations() // drizzle-kit migrations, expo file only
+ *   await refreshActiveDb() // resumes the persisted engine
+ *   await initSyncEngines(ctx) // SyncEngine registry (engine.ts)
+ * `getDb()` throws DB_NOT_INITIALIZED until `initLocalDb()` has
+ * run: the key lives in SecureStore (async), so the expo file
+ * cannot be opened at module load the way it used to be.
  *
  * Moving from the expo file to the PowerSync file is a one-time
  * migration (src/lib/db/migrate-to-powersync.ts): outbox, syncState,
@@ -52,25 +61,119 @@ import {
  * to reconcile on that file.
  *
  * One database per signed-in user.
- * SQLCipher (AES-256) via expo-sqlite `useSQLCipher` — key from
- * expo-secure-store, never hard-coded, never in the bundle.
- * Wipe on sign-out. Never clear on a 401.
- * NOTE: no encryption key is actually wired today — the expo file
- * is opened without one, and the PowerSync file is created the same
- * way (see createPowerSyncDatabase in src/lib/sync/powersync.ts).
- * When a SecureStore key exists, both must use the SAME key.
+ * SQLCipher (AES-256) is ON for both files, same key (db-key.ts):
+ * the expo file is keyed with `PRAGMA key` right after open (the
+ * SQLCipher build is enabled in app.json via the expo-sqlite
+ * config plugin — a native rebuild is required; without it
+ * `PRAGMA cipher_version` comes back empty and init fails closed
+ * instead of silently running unencrypted), the PowerSync file
+ * with `sqliteOptions.encryptionKey`. A plaintext file left over
+ * from before encryption is encrypted in place with
+ * `PRAGMA rekey` on first init — never deleted, never wiped.
+ * Key rotation is a future decision (see db-key.ts). Wipe on
+ * sign-out. Never clear on a 401.
  */
 export const EXPO_DB_FILENAME = 'avuny-books.db';
 export const POWER_SYNC_DB_FILENAME = 'avuny-books-powersync.db';
 
 export type SyncEngineName = 'powersync' | 'checkpoint';
 
-const expoDb = openDatabaseSync(EXPO_DB_FILENAME);
+/**
+ * Lazy expo-sqlite open. The database key lives in SecureStore
+ * (async), so the file cannot be opened at module load. The
+ * first caller is `initLocalDb()`; everything else reads
+ * through `getDb()` / `getExpoDb()` and throws until init ran.
+ */
+let expoDb: SQLiteDatabase | null = null;
+let expoDrizzleDb: ExpoSQLiteDatabase<Schema> | null = null;
+let localDbInitPromise: Promise<ExpoSQLiteDatabase<Schema>> | null = null;
 
-export const db = drizzle(expoDb, { schema });
+/**
+ * Open the expo-sqlite file and key it with the per-device key
+ * from SecureStore (db-key.ts). Idempotent; concurrent callers
+ * share the one in-flight init.
+ *
+ * Key application, in order (SQLCipher semantics — the key must
+ * be the first operation on a newly opened handle):
+ * 1. `PRAGMA cipher_version` must return a version — otherwise
+ *    the native build has no SQLCipher (app.json flag missing)
+ *    and init fails closed instead of silently running
+ *    unencrypted.
+ * 2. Probe with a read. A plaintext file (brand-new, or left
+ *    over from before encryption) reads fine — it is encrypted
+ *    in place with `PRAGMA rekey`, never deleted. A file that
+ *    is already encrypted refuses the read without a key.
+ * 3. `PRAGMA key` with the stored key, then a probe read: if
+ *    it still fails, the key does not match this file (wrong
+ *    key / corrupt file) — throw DB_KEY_MISMATCH and touch
+ *    nothing. Never delete the file to "fix" it.
+ */
+async function initLocalDbOnce(): Promise<ExpoSQLiteDatabase<Schema>> {
+  const key = await getDbKey();
+  const raw = openDatabaseSync(EXPO_DB_FILENAME);
+  const cipher = raw.getFirstSync<{ cipher_version: string | null }>(
+    'PRAGMA cipher_version',
+  );
+  if (!cipher?.cipher_version) {
+    throw new Error(
+      'DB_SQLCIPHER_NOT_ENABLED: this build has no SQLCipher — enable useSQLCipher on the expo-sqlite config plugin in app.json and rebuild (dev build, not Expo Go)',
+    );
+  }
+  let plaintext = false;
+  try {
+    raw.getFirstSync('SELECT 1 FROM sqlite_master LIMIT 1');
+    plaintext = true;
+  } catch {
+    plaintext = false;
+  }
+  if (plaintext) {
+    raw.execSync(dbRekeyPragma(key));
+  } else {
+    raw.execSync(dbKeyPragma(key));
+    try {
+      raw.getFirstSync('SELECT 1 FROM sqlite_master LIMIT 1');
+    } catch {
+      throw new Error(
+        'DB_KEY_MISMATCH: the stored database key does not open this file — refusing to delete or overwrite it',
+      );
+    }
+  }
+  expoDb = raw;
+  expoDrizzleDb = drizzle(raw, { schema });
+  return expoDrizzleDb;
+}
+
+/**
+ * Initialise the local (expo-sqlite) database: open + key it.
+ * Safe to call repeatedly and concurrently — one init runs.
+ * A failed init clears the in-flight promise so a later call
+ * retries instead of caching the failure.
+ */
+export async function initLocalDb(): Promise<ExpoSQLiteDatabase<Schema>> {
+  if (expoDrizzleDb) return expoDrizzleDb;
+  if (!localDbInitPromise) {
+    localDbInitPromise = initLocalDbOnce();
+  }
+  try {
+    return await localDbInitPromise;
+  } catch (err) {
+    localDbInitPromise = null;
+    throw err;
+  }
+}
+
+/** The raw expo-sqlite handle. Throws until initLocalDb() ran. */
+export function getExpoDb(): SQLiteDatabase {
+  if (!expoDb) {
+    throw new Error(
+      'DB_NOT_INITIALIZED: call initLocalDb() before touching the local database',
+    );
+  }
+  return expoDb;
+}
 
 export async function runMigrations() {
-  await migrate(db, migrations);
+  await migrate(await initLocalDb(), migrations);
 }
 
 export function getPowerSyncDrizzleDb(powerSyncDb: PowerSyncDatabase) {
@@ -100,14 +203,22 @@ export function getActiveEngine(): SyncEngineName {
 }
 
 /**
- * Switch the in-memory engine. Called by the SyncEngine registry
- * on an orchestrated switch, and by the migration entry point
- * after a verified copy. Switching to 'powersync' without a
- * registered PowerSync Drizzle instance is a programmer error and
- * throws — silently serving the expo file while the engine says
- * 'powersync' would split reads across two files.
+ * Switch the in-memory engine (DB routing only). Called by the
+ * SyncEngine registry on an orchestrated switch, and by the
+ * migration entry point after a verified copy. Switching to
+ * 'powersync' without a registered PowerSync Drizzle instance is
+ * a programmer error and throws — silently serving the expo file
+ * while the engine says 'powersync' would split reads across
+ * two files.
+ *
+ * Named setActiveDbEngine (not setActiveEngine) on purpose: the
+ * SyncEngine registry in src/lib/sync/engine.ts owns an
+ * async setActiveEngine that also updates the registry owner
+ * and persists the key. Call the registry's version from sync
+ * code — flipping the file without updating the owner (or vice
+ * versa) splits reads across two files.
  */
-export function setActiveEngine(engine: SyncEngineName): void {
+export function setActiveDbEngine(engine: SyncEngineName): void {
   if (engine === 'powersync' && !registeredPowerSyncDrizzleDb) {
     throw new Error(
       'POWERSYNC_DB_NOT_REGISTERED: cannot activate the PowerSync engine before src/lib/sync/powersync.ts has registered its Drizzle instance',
@@ -140,11 +251,17 @@ export function getDb(): AppDrizzleDb {
     }
     return registeredPowerSyncDrizzleDb as unknown as AppDrizzleDb;
   }
-  return db;
+  if (!expoDrizzleDb) {
+    throw new Error(
+      'DB_NOT_INITIALIZED: call initLocalDb() before touching the local database',
+    );
+  }
+  return expoDrizzleDb;
 }
 
 export function closeDb() {
-  expoDb.closeSync();
+  // No-op before init: there is no handle to close.
+  expoDb?.closeSync();
 }
 
 /**
@@ -158,14 +275,15 @@ export function closeDb() {
  * The `sync_engine` column is added by the SyncEngine seam
  * (schema.ts, owned by that work). Until it exists, this always
  * returns 'checkpoint' and the engine only changes in-memory via
- * setActiveEngine() — so a restart between migration and the
+ * setActiveDbEngine() — so a restart between migration and the
  * registry persisting the key resumes on the expo file. That is a
  * known coordination gap: the registry must persist the key in the
  * same step that triggers the migration.
  */
 export async function readPersistedSyncEngine(): Promise<SyncEngineName> {
   try {
-    const row = expoDb.getFirstSync<{ sync_engine: string | null }>(
+    await initLocalDb();
+    const row = getExpoDb().getFirstSync<{ sync_engine: string | null }>(
       'SELECT sync_engine FROM sync_state LIMIT 1',
     );
     if (row?.sync_engine === 'powersync') return 'powersync';
@@ -173,10 +291,12 @@ export async function readPersistedSyncEngine(): Promise<SyncEngineName> {
     // No syncState rows (fresh/emptied expo file after cutover) —
     // fall through to the PowerSync file.
   } catch {
-    // Missing column/table, or the handle is closed — fall through.
+    // Init failed, or the column/table is missing, or the handle
+    // is closed — fall through.
   }
   try {
-    const { powerSyncDb } = await import('../sync/powersync');
+    const { initPowerSyncDb } = await import('../sync/powersync');
+    const { db: powerSyncDb } = await initPowerSyncDb();
     const row = await powerSyncDb.getOptional<{ sync_engine: string | null }>(
       'SELECT sync_engine FROM sync_state LIMIT 1',
     );
@@ -198,11 +318,12 @@ export async function refreshActiveDb(): Promise<SyncEngineName> {
   const persisted = await readPersistedSyncEngine();
   if (persisted === 'powersync') {
     try {
-      // Loading the module registers its Drizzle instance (above);
-      // register explicitly too, so this never depends on
-      // module-load ordering.
-      const { powerSyncDrizzleDb } = await import('../sync/powersync');
-      registerPowerSyncDrizzleDb(powerSyncDrizzleDb);
+      // Initialising the PowerSync DB registers its Drizzle
+      // instance (above); register explicitly too, so this never
+      // depends on module-load ordering.
+      const { initPowerSyncDb } = await import('../sync/powersync');
+      const { drizzleDb } = await initPowerSyncDb();
+      registerPowerSyncDrizzleDb(drizzleDb);
     } catch {
       return 'checkpoint';
     }
@@ -230,15 +351,18 @@ export async function refreshActiveDb(): Promise<SyncEngineName> {
  * same step that triggers this migration.
  */
 export async function ensurePowerSyncMigration(): Promise<MigrationReport> {
-  const { powerSyncDb, powerSyncDrizzleDb } = await import('../sync/powersync');
+  const expo = await initLocalDb();
+  const { initPowerSyncDb } = await import('../sync/powersync');
+  const { db: powerSyncDb, drizzleDb: powerSyncDrizzleDb } =
+    await initPowerSyncDb();
   // Register explicitly (idempotent): do not rely on the
-  // powersync.ts module-load side effect having run.
+  // powersync.ts init side effect having run.
   registerPowerSyncDrizzleDb(powerSyncDrizzleDb);
   await powerSyncDb.init();
   const report = await migrateToPowerSync({
-    sourceDb: db,
+    sourceDb: expo,
     targetDb: powerSyncDrizzleDb,
-    onMigrated: () => setActiveEngine('powersync'),
+    onMigrated: () => setActiveDbEngine('powersync'),
   });
   try {
     await powerSyncDb.execute(
@@ -261,9 +385,11 @@ export async function ensurePowerSyncMigration(): Promise<MigrationReport> {
 export async function completePowerSyncCutover(): Promise<{
   deletedOldDb: true;
 }> {
-  const { powerSyncDrizzleDb } = await import('../sync/powersync');
+  const expo = await initLocalDb();
+  const { initPowerSyncDb } = await import('../sync/powersync');
+  const { drizzleDb: powerSyncDrizzleDb } = await initPowerSyncDb();
   return completePowerSyncMigration({
-    sourceDb: db,
+    sourceDb: expo,
     targetDb: powerSyncDrizzleDb,
     deleteOldDb: () => {
       closeDb();

@@ -52,6 +52,12 @@ import {
  * Safety:
  * - Re-runnable: every insert uses `onConflictDoNothing`, so a
  *   crash mid-copy followed by a re-run cannot duplicate rows.
+ * - Encryption is preserved, not re-done: both handles are
+ *   opened with the SAME per-device key (db-key.ts) before this
+ *   module ever sees them — the expo file via `PRAGMA key`, the
+ *   PowerSync file via `sqliteOptions.encryptionKey` — so copied
+ *   rows land encrypted without this module knowing about keys.
+ *   Never open either file without the key "just for the copy".
  * - The old file is NEVER touched by this module (read-only
  *   source). Deleting it is a separate, guarded step —
  *   `completePowerSyncMigration` — which refuses while the

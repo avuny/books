@@ -1,11 +1,17 @@
 import { and, eq } from 'drizzle-orm';
 import {
+  ensurePowerSyncMigration,
   getDb,
-  setActiveEngine as setActiveDbEngine,
+  setActiveDbEngine,
   type SyncEngineName,
 } from '../db/client';
 import { syncState } from '../db/schema';
-import { connectPowerSyncWithServer, powerSyncDb } from './powersync';
+import {
+  connectPowerSyncWithServer,
+  getPowerSyncDb,
+  getPowerSyncToken,
+  isPowerSyncDbInitialized,
+} from './powersync';
 import { pullSince } from './checkpoint';
 import type { SyncChange } from './types';
 
@@ -42,13 +48,12 @@ export type { SyncEngineName } from '../db/client';
  *   because no switch is in flight in a fresh process, and the
  *   persisted owner is still valid.
  * - Claiming an owner also flips getDb() routing (client.ts
- *   setActiveEngine, imported here as setActiveDbEngine): the
- *   registry and the database agree on the live file, or the flip
- *   throws BEFORE anything is persisted. The flip to 'powersync'
- *   throws while no PowerSync Drizzle instance is registered —
- *   powersync.ts registers its instance at module load, and this
- *   file imports it, so registration has happened by the time any
- *   claim runs.
+ *   setActiveDbEngine): the registry and the database agree on
+ *   the live file, or the flip throws BEFORE anything is
+ *   persisted. The flip to 'powersync' throws while no PowerSync
+ *   Drizzle instance is registered — powersync.ts registers its
+ *   instance at init, and this file imports it, so registration
+ *   has happened by the time any claim runs.
  *
  * HANDOFF (one-owner switch):
  * - PowerSync → pull: disconnect PowerSync, flip the owner (and
@@ -245,7 +250,7 @@ async function setSwitching(
   await writePersistedSwitching(scope, value);
 }
 
-/** Claim ownership (in-memory + persisted when a scope is given). Called by an engine's connect() on success. Flips getDb() routing FIRST (client.ts setActiveEngine): the flip to 'powersync' throws while no PowerSync Drizzle instance is registered, so a failed flip persists nothing and the owner cannot disagree with the live file. */
+/** Claim ownership (in-memory + persisted when a scope is given). Called by an engine's connect() on success. Flips getDb() routing FIRST (client.ts setActiveDbEngine): the flip to 'powersync' throws while no PowerSync Drizzle instance is registered, so a failed flip persists nothing and the owner cannot disagree with the live file. */
 async function claimOwner(
   name: SyncEngineName,
   scope?: SyncEngineScope,
@@ -256,12 +261,13 @@ async function claimOwner(
 }
 
 /**
- * Registry-level setActiveEngine (PLAN §5 seam). NOTE the namesake
- * in client.ts: this one owns the registry + persisted key, and
- * claims through claimOwner, which flips getDb() routing via
- * client.ts's setActiveEngine. Call this one, never the client's
- * directly, from sync code — flipping the file without updating
- * the owner (or vice versa) splits reads across two files.
+ * Registry-level setActiveEngine (PLAN §5 seam). Distinct by
+ * name from client.ts's setActiveDbEngine on purpose: this one
+ * owns the registry + persisted key, and claims through
+ * claimOwner, which flips getDb() routing via the client's
+ * setter. Call this one, never the client's directly, from sync
+ * code — flipping the file without updating the owner (or vice
+ * versa) splits reads across two files.
  */
 export async function setActiveEngine(
   name: SyncEngineName,
@@ -313,10 +319,43 @@ export class PowerSyncEngine implements SyncEngine {
 
   constructor(private readonly ctx: SyncEngineContext) {}
 
+  /**
+   * Connect PowerSync. Runs the one-time file migration FIRST
+   * (ensurePowerSyncMigration, client.ts) so getDb() never
+   * points at an unmigrated — empty — PowerSync file: the
+   * migration copies the outbox, syncState, pending captures
+   * and attachment queue before the engine claims ownership.
+   * The migration runs only after the token endpoint confirms
+   * PowerSync is configured (a 503 means "not configured",
+   * getPowerSyncToken returns null) and an endpoint is known —
+   * migrating when unconfigured would flip getDb() onto the
+   * PowerSync file while the registry still says 'checkpoint'.
+   * The token is fetched twice here (once for the pre-check,
+   * once inside connectPowerSyncWithServer): connects are rare
+   * (once per session / switch) and the pre-check is what keeps
+   * the migration from running against an unconfigured server.
+   * If the SDK connect then reports not-configured (config
+   * removed between the two calls), the DB routing flips back
+   * to checkpoint — the migration already flipped it, and the
+   * registry never claimed 'powersync'.
+   */
   async connect(orgId: string): Promise<void> {
+    const issued = await getPowerSyncToken(orgId || this.ctx.orgId);
+    if (!issued) {
+      this.configured = false;
+      return;
+    }
+    const endpoint =
+      issued.endpoint ?? process.env.EXPO_PUBLIC_POWERSYNC_URL ?? '';
+    if (!endpoint) {
+      this.configured = false;
+      return;
+    }
+    await ensurePowerSyncMigration();
     const result = await connectPowerSyncWithServer(orgId || this.ctx.orgId);
     if (!result.connected) {
       this.configured = false;
+      setActiveDbEngine('checkpoint');
       return;
     }
     this.configured = true;
@@ -324,12 +363,17 @@ export class PowerSyncEngine implements SyncEngine {
   }
 
   async disconnect(): Promise<void> {
-    await powerSyncDb.disconnect();
+    // Safe when never connected: the PowerSync DB is created
+    // lazily (powersync.ts initPowerSyncDb) and there is nothing
+    // to disconnect before the first connect.
+    if (isPowerSyncDbInitialized()) {
+      await getPowerSyncDb().disconnect();
+    }
   }
 
   onRemoteChange(listener: () => void): () => void {
     let downloading = false;
-    return powerSyncDb.registerListener({
+    return getPowerSyncDb().registerListener({
       statusChanged: (status) => {
         const was = downloading;
         downloading = status.downloading;
@@ -340,7 +384,7 @@ export class PowerSyncEngine implements SyncEngine {
 
   status(): SyncEngineStatus {
     if (!this.configured) return 'not-configured';
-    const current = powerSyncDb.currentStatus;
+    const current = getPowerSyncDb().currentStatus;
     if (current.connected) return 'connected';
     if (current.connecting) return 'connecting';
     return 'offline';
@@ -470,9 +514,11 @@ export interface EngineSwitchHooks {
    * client.ensurePowerSyncMigration): copies outbox / syncState /
    * pending captures / attachment queue into the PowerSync file
    * BEFORE the engine flips, so getDb() never points at an empty
-   * file. Optional only because tests use fake engines; a real
-   * app switch to PowerSync without it flips onto an unmigrated
-   * file and must wire this hook.
+   * file. Redundant since PowerSyncEngine.connect() runs the
+   * migration itself — kept only as an extension point for
+   * extra pre-switch work (the migration is idempotent, so
+   * running it here and again in connect() is harmless).
+   * Optional only because tests use fake engines.
    */
   preparePowerSync?: () => Promise<void>;
 }
