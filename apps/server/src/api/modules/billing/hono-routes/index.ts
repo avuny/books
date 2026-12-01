@@ -6,6 +6,7 @@ import {
   BillingInvoiceParamsSchema,
   BillingInvoiceSchema,
   BillingOrgParamsSchema,
+  BillingReceiptSchema,
   BillingOverviewSchema,
   BillingPlanListSchema,
   GatewayCheckoutBodySchema,
@@ -24,6 +25,7 @@ import { config } from "../../../config.js"
 import {
   changeCancellation,
   getBillingOverview,
+  getBillingReceipt,
   listBuyerPlans,
   startGatewayCheckout,
   startTransferCheckout,
@@ -103,6 +105,30 @@ billingRoutes.openapi(overview, async (c) => {
   return handleResult({
     c,
     result: await getBillingOverview(db, c.req.valid("param").orgId),
+    ...opts,
+  })
+})
+
+const receipt = createRoute({
+  method: "get",
+  path: "/organizations/{orgId}/invoices/{invoiceId}/receipt",
+  operationId: "getBillingReceipt",
+  tags: ["billing"],
+  summary: "Receipt for a paid invoice",
+  middleware: [requireAuth, requirePermission("read:organization")] as const,
+  request: { params: BillingInvoiceParamsSchema },
+  responses: {
+    ...base,
+    200: jsonOk("Receipt", BillingReceiptSchema),
+  },
+})
+billingRoutes.use(honoPath(receipt.path), requireAuth)
+billingRoutes.openapi(receipt, async (c) => {
+  c.header("Cache-Control", "private, no-store")
+  const { orgId, invoiceId } = c.req.valid("param")
+  return handleResult({
+    c,
+    result: await getBillingReceipt(db, orgId, invoiceId),
     ...opts,
   })
 })
