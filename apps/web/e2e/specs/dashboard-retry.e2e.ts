@@ -61,3 +61,39 @@ test("dashboard widget failures show retry rather than plausible zeros, and reco
     contentType: "image/png",
   })
 })
+
+test("dashboard layout failure shows retry and recovers the real widget layout", async ({
+  signedInPage: page,
+  account,
+  request,
+}, testInfo) => {
+  const org = await createOrganization(request, account)
+  // Only the unproducible-on-demand 500 is injected. Successful layout is read from the real API.
+  const pattern = `**/api/dashboard/organizations/${org.id}/layout`
+  await page.route(pattern, (route) =>
+    route.fulfill({
+      status: 500,
+      contentType: "application/json",
+      body: JSON.stringify({ success: false }),
+    })
+  )
+  await page.goto(`/organization/${org.id}`)
+  const retry = page.getByRole("button", { name: t("ui.retry"), exact: true })
+  await expect(retry).toBeVisible({ timeout: 15_000 })
+  await expect(page.getByTestId("dashboard-grid")).toHaveCount(0)
+  await expect(page.getByRole("alert")).toContainText(t("ui.error"))
+  await testInfo.attach("dashboard-layout-error", {
+    body: await page.screenshot({ animations: "disabled" }),
+    contentType: "image/png",
+  })
+  await page.unroute(pattern)
+  await retry.click()
+  await expect(page.getByTestId("dashboard-grid")).toBeVisible()
+  await expect(
+    page.locator('[data-state="loading"], [data-state="error"]')
+  ).toHaveCount(0)
+  await testInfo.attach("dashboard-layout-recovered", {
+    body: await page.screenshot({ animations: "disabled" }),
+    contentType: "image/png",
+  })
+})
