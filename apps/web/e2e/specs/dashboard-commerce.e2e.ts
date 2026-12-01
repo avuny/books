@@ -26,6 +26,14 @@ test("posted invoice and bill populate dashboard sales, purchases and aging card
   const invoice = await seedDraftInvoice(request, account, org.id)
   const bill = await seedDraftBill(request, account, org.id)
   const headers = { authorization: `Bearer ${account.accessToken}` }
+  const supplierReference = await request.patch(
+    `${API_URL}/api/vendorBill/organizations/${org.id}/vendor-bills/${bill.billId}`,
+    {
+      headers,
+      data: { supplierInvoiceNumber: `SUP-${bill.billId}` },
+    }
+  )
+  expect(supplierReference.status()).toBe(200)
   for (const path of [
     `/salesInvoice/organizations/${org.id}/sales-invoices/${invoice.invoiceId}/post`,
     `/vendorBill/organizations/${org.id}/vendor-bills/${bill.billId}/post`,
