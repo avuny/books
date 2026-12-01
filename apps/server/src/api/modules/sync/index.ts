@@ -9,7 +9,8 @@ export { createAttachmentService, createPresignedPutUrl, createPresignedHeadUrl 
 export { appendChainEntry, verifyAuditChain, canonicalJson } from "./sync.audit-chain.js"
 export { runReconciliation } from "./sync.reconciliation.js"
 export { runSyncReconciliationJob } from "./sync.reconciliation-job.js"
-export { issuePowerSyncToken, SYNC_POWERSYNC_STREAM_DEFINITIONS } from "./sync.powersync.js"
+export { issuePowerSyncToken, renderSyncConfigYaml, resolvePowerSyncSigning, SYNC_POWERSYNC_STREAM_DEFINITIONS, POWERSYNC_DEFAULT_AUDIENCE, POWERSYNC_DEFAULT_TOKEN_TTL_SECONDS, POWERSYNC_TOKEN_ISSUER } from "./sync.powersync.js"
+export type { PowerSyncConfig, PowerSyncSigningMode, PowerSyncTokenSigning } from "./sync.powersync.js"
 export { syncRules } from "./sync.rules.js"
 export {
   syncService,
