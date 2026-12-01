@@ -223,8 +223,12 @@ describe("subscription back office (real database)", () => {
     const { orgId: o } = await freshOrg()
     await assignPlanByAdmin(db, { orgId: o, planId: basicId, reason: "start" })
     await Promise.all([
-      assignPlanByAdmin(db, { orgId: o, planId: proId, reason: "a" }),
-      assignPlanByAdmin(db, { orgId: o, planId: proId, reason: "b" }),
+      db.transaction((tx) =>
+        assignPlanByAdmin(tx, { orgId: o, planId: proId, reason: "a" })
+      ),
+      db.transaction((tx) =>
+        assignPlanByAdmin(tx, { orgId: o, planId: proId, reason: "b" })
+      ),
     ])
     const live = await db
       .select()
