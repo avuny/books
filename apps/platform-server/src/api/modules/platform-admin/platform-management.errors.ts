@@ -166,6 +166,35 @@ export const platformOrganizationErrorsHttpMap = {
     statusCode: 404,
     responseMessage: "No such override",
   },
+  [PlatformOrganizationErrorCode.REASON_INVALID]: {
+    statusCode: 422,
+    responseMessage: "A reason is required (up to the allowed length)",
+  },
+  [PlatformOrganizationErrorCode.TRANSITION_FAILED]: {
+    statusCode: 409,
+    responseMessage:
+      "The subscription could not change state, nothing was changed",
+  },
+  [PlatformOrganizationErrorCode.DAYS_INVALID]: {
+    statusCode: 422,
+    responseMessage: "Days must be a whole number from 1 to 90",
+  },
+  [PlatformOrganizationErrorCode.OVERRIDE_REASON_INVALID]: {
+    statusCode: 422,
+    responseMessage: "A reason is required (up to the allowed length)",
+  },
+  [PlatformOrganizationErrorCode.OVERRIDE_VALUE_INVALID]: {
+    statusCode: 422,
+    responseMessage: "The value does not fit this key",
+  },
+  [PlatformOrganizationErrorCode.OVERRIDE_EXPIRED]: {
+    statusCode: 422,
+    responseMessage: "The expiry is already in the past",
+  },
+  [PlatformOrganizationErrorCode.ALREADY_SUBSCRIBED]: {
+    statusCode: 409,
+    responseMessage: "The organization already has a live subscription",
+  },
 } as const
 
 /** HTTP mapping for tenant user screens (A4-03). */
