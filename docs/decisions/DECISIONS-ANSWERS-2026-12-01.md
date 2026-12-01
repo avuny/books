@@ -25,7 +25,7 @@ Source: Khaled, WhatsApp 2026-12-01 19:37 Cairo (message id ends ...QzE5NTA3MUQ4
 | D-19 other defaults | Accepted | 10 MB default plan, 25 MB paid. Strict type allow-list, no SVG, HTML or archives. All plans, configurable storage quotas. 30-day recovery after deletion. No external malware scanner at first, but strict upload validation, private storage, safe download headers, authorization. Rollout order: foundation, invoices/bills, items, parties, other documents, CRM. Included in exports, 30 days to export after organization closure, legal holds and retention rules override automatic deletion. |
 | D-20 #204 | A | Release blocker cleared after #431 review. #202 still needs its own independent review and CI. |
 | D-21 release checklist | A | Prepare the checklist (migrations, evidence, rounding, production errors, open blockers). Preparing it does not authorize a release. No production release without Khaled's explicit approval. |
-| D-22 billing | Direction only | Billing must be flexible enough to add any billing method: a provider-agnostic billing adapter, no hard-wiring to Stripe or Paymob. Which provider ships first is NOT decided. |
+| D-22 billing | Direction only | Billing must be flexible enough to add any billing method: a provider-agnostic billing adapter, no hard-wiring to Stripe or Paymob. Which provider ships first is NOT decided (leaning Paymob, to confirm, see section B). |
 | HR defaults D-HR-2..27 | Accepted | As listed in `docs/modules/hr/DECISIONS.md`, including one module per PR in the registry. |
 | Tax defaults D-TAX-4..13 | Accepted | As listed in `docs/modules/tax/DECISIONS.md`. |
 
@@ -35,7 +35,7 @@ Statutory rule (Khaled): statutory rates, tax brackets, social insurance rules, 
 - D-14 HR implementation owner. Pending Khaled.
 - D-15 Tax implementation owner. Pending Khaled.
 - D-18 named person who signs off statutory figures. The statutory rule above is his stated process, the name is not given (accountant verifies, Khaled approves).
-- D-22 first billing provider.
+- D-22 first billing provider. Khaled 19:39: "Maybe Paymob". Leaning Paymob, to confirm. Tentative only. Keep the adapter provider-agnostic. No Paymob-specific build and no credentials until he confirms.
 - #452 (import money columns in major units): no decision from Khaled, held.
 - Until D-14 and D-15 are answered nobody starts HR or Tax implementation, so there are no competing implementations.
 
