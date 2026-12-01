@@ -41,6 +41,5 @@ describe("pos-sale routes (integration)", () => {
     const res = await b.owner.api.post(`/posSale/organizations/${a.org.id}/pos-sales`, { json: sale() })
     expect([403, 404]).toContain(res.status)
     expect(res.body?.success).toBe(false)
-    expect(expect.getState().currentTestName).toBeTruthy()
   })
 })

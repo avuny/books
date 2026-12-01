@@ -15,7 +15,7 @@ export interface PosSaleRouteDeps {
   requirePermission?: (permission: PermissionKey) => MiddlewareHandler
 }
 
-const body = (code: string, msg: string, sale?: unknown) => ({ success: false as const, error: code, msg, ...(sale ? { data: { sale } } : {}) })
+const body = (code: string, msg: string, sale?: unknown) => ({ success: false as const, code, message: msg, type: "domain" as const, ...(sale ? { data: { sale } } : {}) })
 
 /**
  * Quick sale: one call makes the order, delivery, invoice and payment. The cashier's own permissions apply to every
