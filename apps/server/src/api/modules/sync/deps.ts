@@ -11,7 +11,7 @@ import { activityLogService } from "../activity-log/index.js"
 import { getAccountingService } from "../accounting/deps.js"
 import { getCustomerPaymentService } from "../customer-payment/deps.js"
 import { assertActiveRole } from "../party/index.js"
-import { getPermissionChecker } from "../role/deps.js"
+import { getPermissionChecker, getRoleRepository } from "../role/deps.js"
 import { getSalesDeliveryService } from "../sales-delivery/deps.js"
 import { getSalesInvoiceService } from "../sales-invoice/deps.js"
 import { getSalesOrderService } from "../sales-order/deps.js"
@@ -21,6 +21,7 @@ import { createSyncService } from "./sync.service.js"
 import type {
   DeliveryPort,
   InvoicePort,
+  MembershipPort,
   PaymentPort,
   PeriodPort,
   ReferencePort,
@@ -235,12 +236,28 @@ const referencePort: ReferencePort = {
   },
 }
 
+/**
+ * Org-membership boundary for the PowerSync token mint. Reads the
+ * membership row directly (one indexed query, always fresh — the
+ * role repository's `findMembership`); only an active membership
+ * counts. Portal members are members here — the pull:sync
+ * permission check still denies them, since portal users hold no
+ * roles.
+ */
+const membershipPort: MembershipPort = {
+  async isMember(userId: string, orgId: string): Promise<boolean> {
+    const member = await getRoleRepository().findMembership(orgId, userId)
+    return member !== null && member.isActive
+  },
+}
+
 export function getSyncService(): SyncService {
   if (!_serviceInstance) {
     _serviceInstance = createSyncService({
       repository: getSyncRepository(),
       permissions: getPermissionChecker(),
       activityLog: activityLogService,
+      memberships: membershipPort,
       salesOrders: salesOrderPort,
       references: referencePort,
       deliveries: deliveryPort,
