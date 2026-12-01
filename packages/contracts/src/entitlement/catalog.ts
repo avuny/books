@@ -80,4 +80,22 @@ export const ENTITLEMENT_LIMIT_CATALOG: readonly CatalogLimitDefinition[] = [
     enforcedBy: "organization",
     sort: 20,
   },
+  {
+    key: "limit.documents_per_month",
+    label: "Issued documents per month",
+    unit: "documents",
+    scope: "organization",
+    defaultValue: -1,
+    enforcedBy: "usage counters",
+    sort: 30,
+  },
+  {
+    key: "limit.storage_bytes",
+    label: "Storage",
+    unit: "bytes",
+    scope: "organization",
+    defaultValue: -1,
+    enforcedBy: "usage counters",
+    sort: 40,
+  },
 ]

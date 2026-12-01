@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm"
 import {
+  bigint,
   boolean,
   check,
   index,
@@ -203,6 +204,32 @@ export const organizationEntitlements = pgTable(
   (t) => [
     uniqueIndex("organization_entitlements_org_uidx").on(t.orgId),
     check("organization_entitlements_version_chk", sql`${t.version} >= 1`),
+  ]
+)
+
+/**
+ * ORGANIZATION_USAGE_COUNTERS: how much of a usage limit an organization has used (D8). One row
+ * per organization, limit key and period (`YYYY-MM` for monthly keys, empty for running totals).
+ * Changed with an atomic increment in the same transaction as the action it counts (R11).
+ */
+export const organizationUsageCounters = pgTable(
+  "organization_usage_counters",
+  {
+    id: pk(),
+    orgId: orgRef("cascade"),
+    key: text("key").notNull(),
+    period: text("period").notNull().default(""),
+    used: bigint("used", { mode: "number" }).notNull().default(0),
+    updatedAt: timestamptz("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("organization_usage_counters_org_key_period_uidx").on(
+      t.orgId,
+      t.key,
+      t.period
+    ),
+    check("organization_usage_counters_key_chk", sql`${t.key} like 'limit.%'`),
+    check("organization_usage_counters_used_chk", sql`${t.used} >= 0`),
   ]
 )
 
