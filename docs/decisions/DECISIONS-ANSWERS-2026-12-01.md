@@ -31,6 +31,9 @@ Source: Khaled, WhatsApp 2026-12-01 19:37 Cairo (message id ends ...QzE5NTA3MUQ4
 
 Statutory rule (Khaled): statutory rates, tax brackets, social insurance rules, leave entitlements and end-of-service rules are never activated by an AI agent alone. An accountant verifies them and Khaled gives final approval. Unapproved packs stay DRAFT, with effective dates, legal references and approval history kept.
 
+## A2. Ownership
+- CRM: Avuny-Bot-005 (Khaled, 19:48 WhatsApp, relayed). Matches the owner already named in docs/modules/crm. Bot-005 renumbers and rebases #417 and #420 per D-9 and references #405 per D-11.
+
 ## B. Pending, not decided
 - D-14 HR implementation owner. Pending Khaled.
 - D-15 Tax implementation owner. Pending Khaled.
