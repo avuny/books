@@ -7,10 +7,13 @@ import { recomputeEntitlements } from "@avuny/entitlements"
 import {
   and,
   eq,
+  organizationFeatures,
   organizations,
   planEntitlements,
   planVersions,
   plans,
+  sql,
+  warehouses,
   type Database,
 } from "@avuny/db"
 
@@ -139,7 +142,9 @@ export async function backfillStarterFeatures(
     const done = new Set(
       (row.metadata as { featureBackfill?: string[] }).featureBackfill ?? []
     )
-    const todo = STARTER_FEATURES.filter((f) => !done.has(f.key))
+    const todo = STARTER_FEATURES.filter(
+      (f) => !done.has(f.key) && (!f.plans || f.plans.includes(def.code))
+    )
     if (todo.length === 0) continue
     const [version] = await db
       .select({ id: planVersions.id })
@@ -176,8 +181,36 @@ export async function backfillStarterFeatures(
       })
       .where(eq(plans.id, row.id))
   }
+  // Organizations that already run more than one physical warehouse keep multi-warehouse switched
+  // on: it is opt-in and locked in once a second warehouse exists (FEATURES-SPEC 5.1, D9).
+  const multi = await db
+    .select({ orgId: warehouses.orgId })
+    .from(warehouses)
+    .where(and(eq(warehouses.type, "physical"), eq(warehouses.isSystem, false)))
+    .groupBy(warehouses.orgId)
+    .having(sql`count(*) > 1`)
+  let switchesInserted = 0
+  if (multi.length > 0) {
+    const added = await db
+      .insert(organizationFeatures)
+      .values(
+        multi.map((m) => ({
+          orgId: m.orgId,
+          featureKey: "feature.multi_warehouse",
+          enabled: true,
+        }))
+      )
+      .onConflictDoNothing({
+        target: [organizationFeatures.orgId, organizationFeatures.featureKey],
+      })
+      .returning({ orgId: organizationFeatures.orgId })
+    switchesInserted = added.length
+  }
   let orgsRecomputed = 0
-  if (entitlementsInserted > 0 && options.recompute !== false) {
+  if (
+    (entitlementsInserted > 0 || switchesInserted > 0) &&
+    options.recompute !== false
+  ) {
     const orgs = await db.select({ id: organizations.id }).from(organizations)
     for (const o of orgs) {
       await recomputeEntitlements(db, o.id, { cause: "plan_backfill" })
