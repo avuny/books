@@ -23,6 +23,7 @@ import { batchRoutes } from "./modules/batch/index.js"
 import { billOfMaterialsRoutes } from "./modules/bill-of-materials/index.js"
 import { billingRoutes } from "./modules/billing/index.js"
 import { customerPaymentRoutes } from "./modules/customer-payment/index.js"
+import { posSaleRoutes } from "./modules/pos-sale/index.js"
 import { dashboardRoutes } from "./modules/dashboard/index.js"
 import { dataExchangeRoutes } from "./modules/data-exchange/index.js"
 import { geoRoutes } from "./modules/geo/index.js"
@@ -156,6 +157,7 @@ app.route("/customerPayment", customerPaymentRoutes)
 app.route("/dashboard", dashboardRoutes)
 app.route("/dataExchange", dataExchangeRoutes)
 app.route("/geo", geoRoutes)
+app.route("/posSale", posSaleRoutes)
 app.route("/inventoryAdjustment", inventoryAdjustmentRoutes)
 app.route("/inventoryTransfer", inventoryTransferRoutes)
 app.route("/item", itemRoutes)
