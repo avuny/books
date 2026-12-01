@@ -220,6 +220,25 @@
       "void": "Void",
       "uncollectible": "Uncollectible"
     },
-    "error": "Something went wrong. Please try again."
+    "error": "Something went wrong. Please try again.",
+    "receiptView": {
+      "receipt": "Receipt",
+      "viewReceipt": "Receipt",
+      "print": "Print",
+      "close": "Close",
+      "seller": "From",
+      "buyer": "Billed to",
+      "taxNumber": "Tax number",
+      "paidOn": "Paid on",
+      "method": "Payment method",
+      "reference": "Reference",
+      "description": "Description",
+      "qty": "Qty",
+      "lineTotal": "Amount",
+      "subtotal": "Subtotal",
+      "tax": "Tax",
+      "total": "Total paid",
+      "loadError": "The receipt could not be loaded."
+    }
   }
 }

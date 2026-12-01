@@ -82,6 +82,32 @@ export const BillingOverviewSchema = z.object({
 })
 export type BillingOverview = z.infer<typeof BillingOverviewSchema>
 
+/** Receipt for a paid invoice. The seller block is the platform's legal details and may be empty. */
+export const BillingReceiptSchema = z.object({
+  number: z.string().nullable(),
+  currency: z.string(),
+  subtotalMinor: z.number().int(),
+  taxMinor: z.number().int(),
+  totalMinor: z.number().int(),
+  amountPaidMinor: z.number().int(),
+  issuedAt: z.string().nullable(),
+  paidAt: z.string().nullable(),
+  planName: z.string().nullable(),
+  paymentMethod: z.string().nullable(),
+  paymentReference: z.string().nullable(),
+  buyer: z.object({ name: z.string(), code: z.string() }),
+  seller: LegalDetailsSchema,
+  lines: z.array(
+    z.object({
+      description: z.string(),
+      quantity: z.number().int(),
+      unitAmountMinor: z.number().int(),
+      amountMinor: z.number().int(),
+    })
+  ),
+})
+export type BillingReceipt = z.infer<typeof BillingReceiptSchema>
+
 export const BillingOrgParamsSchema = z.object({ orgId: z.string().uuid() })
 export const BillingInvoiceParamsSchema = z.object({
   orgId: z.string().uuid(),

@@ -141,11 +141,34 @@ describe("billing by bank transfer (integration)", () => {
       .select()
       .from(payments)
       .where(and(eq(payments.invoiceId, first.invoice.id)))
+    expectFailure(
+      await owner.api.get(`${base}/invoices/${first.invoice.id}/receipt`),
+      404,
+      "INVOICE_NOT_FOUND"
+    )
     await db.transaction(async (tx) => {
       const s = await confirmPayment(tx, pay!.id)
       expect(s.invoicePaid).toBe(true)
       await activatePaidInvoice(tx, s.invoiceId)
     })
+    const receiptUrl = `${base}/invoices/${first.invoice.id}/receipt`
+    const receipt = expectOk(
+      await owner.api.get<{
+        number: string
+        totalMinor: number
+        buyer: { code: string }
+        seller: Record<string, string>
+        lines: { amountMinor: number }[]
+      }>(receiptUrl),
+      200
+    )
+    expect(receipt).toMatchObject({
+      number: first.invoice.number,
+      totalMinor: 90000,
+      seller: {},
+    })
+    expect(receipt.buyer.code).toBeTruthy()
+    expect(receipt.lines.length).toBeGreaterThan(0)
     const subs = await db
       .select()
       .from(subscriptions)

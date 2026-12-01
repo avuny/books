@@ -23,6 +23,7 @@ import {
   type BillingInvoiceView,
   type BuyerInterval,
 } from "./billing-api"
+import { ReceiptDialog } from "./receipt-dialog"
 
 const money = (minor: number, currency: string) =>
   `${(minor / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`
@@ -341,7 +342,7 @@ export function BillingPage({ orgId }: { orgId: string }) {
           ) : (
             <ul className="flex flex-col divide-y text-sm">
               {overview.invoices.map((inv) => (
-                <InvoiceRow key={inv.id} inv={inv} />
+                <InvoiceRow key={inv.id} inv={inv} orgId={orgId} />
               ))}
             </ul>
           )}
@@ -351,7 +352,13 @@ export function BillingPage({ orgId }: { orgId: string }) {
   )
 }
 
-function InvoiceRow({ inv }: { inv: BillingInvoiceView }) {
+function InvoiceRow({
+  inv,
+  orgId,
+}: {
+  inv: BillingInvoiceView
+  orgId: string
+}) {
   const { t } = useTranslation("organization")
   return (
     <li className="flex flex-wrap items-center justify-between gap-2 py-2">
@@ -364,6 +371,9 @@ function InvoiceRow({ inv }: { inv: BillingInvoiceView }) {
         )}
         <Badge variant="secondary">{t(`billing.statuses.${inv.status}`)}</Badge>
         <span>{money(inv.totalMinor, inv.currency)}</span>
+        {inv.status === "paid" && (
+          <ReceiptDialog orgId={orgId} invoiceId={inv.id} />
+        )}
       </span>
     </li>
   )
