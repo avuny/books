@@ -1,6 +1,6 @@
 # Decisions needed from Khaled, 2026-12-01
 
-Status: a question sheet. Nothing here is decided until Khaled answers. Answer in one reply like "1 A, 2 yes, 3 B". A marked pick (judgment) is Bot-001's recommendation, not an approval. After the reply, the answers are recorded here with date and source and the actions below are carried out.
+Status: ANSWERED 2026-12-01 19:37, see `DECISIONS-ANSWERS-2026-12-01.md` for the answers, pending items and order. Original status: a question sheet. Nothing here is decided until Khaled answers. Answer in one reply like "1 A, 2 yes, 3 B". A marked pick (judgment) is Bot-001's recommendation, not an approval. After the reply, the answers are recorded here with date and source and the actions below are carried out.
 
 Sources checked live on 2026-12-01: open PRs and CI on dev, dev migration journal (66 entries, last 0065_assembly_orders), issues #204 and #434, docs/proposals/standalone-sales-receipt.md (PR #366), docs/modules/attachments/SPEC.md section 10, docs/modules/hr/DECISIONS.md, docs/modules/tax/DECISIONS.md, docs/proposals/multi-industry-app-model.md.
 

@@ -1,5 +1,7 @@
 # Tax decisions (all OPEN, Khaled decides)
 
+> **Owner answers 2026-12-01 (Khaled, WhatsApp 19:37):** Tax defaults and the module decision are approved as listed here. Implementation owner is not assigned yet, nobody starts. Statutory figures stay DRAFT until an accountant verifies them and Khaled approves. See `docs/decisions/DECISIONS-ANSWERS-2026-12-01.md`.
+
 | ID | Decision | Recommendation |
 |---|---|---|
 | D-TAX-1 | Who owns the tax module (no bot assigned) | Assign one bot, accounting owner reviews |
