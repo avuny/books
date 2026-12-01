@@ -436,11 +436,16 @@ Verified in Phase 3 (2026-11-30, against dev):
       that does NOT prove the store accepts the signature, and the
       HEAD check in confirm is only exercised by a stub in tests).
 - [ ] PowerSync: create the four streams in PowerSync Cloud (or the
-      self-hosted config) with the SQL in `sync.powersync.ts`,
-      set `POWERSYNC_PRIVATE_KEY` / `POWERSYNC_ENDPOINT` on the
-      server, and prove a phone syncs live with its own tenant's
-      rows only. Until then the token endpoint correctly 503s and
-      the phone uses checkpoint pull.
+      self-hosted config) from the canonical
+      `apps/server/src/api/modules/sync/sync-config.yaml` (Edition 3,
+      rendered from `sync.powersync.ts`; NOT yet compile-checked
+      against a live PowerSync instance — no such instance exists,
+      Phase 5 prerequisite), publish the public JWK as JWKS with
+      audience `avuny-powersync`, set `POWERSYNC_PRIVATE_KEY_JWK` /
+      `POWERSYNC_KID` / `POWERSYNC_ENDPOINT` on the server (see
+      `docs/ops/powersync-key-rotation.md`), and prove a phone syncs
+      live with its own tenant's rows only. Until then the token
+      endpoint correctly 503s and the phone uses checkpoint pull.
 - [ ] Reconciliation job wiring: the `sync_reconciliation` row is
       seeded by migration 0068, but no runner loop reads
       `scheduled_jobs` yet — wire a daily cron (Cloudflare Cron
@@ -503,12 +508,16 @@ Phase 3, implemented in this PR:
   link, idempotent replay; unconfirmed uploads surfaced by
   health/reconciliation, never silently attached. Durable phone
   queue in the mobile patch (Phase 3).
-- PowerSync Sync Streams (SQL in `sync.powersync.ts`, verified
-  against the real schema) + `GET /sync/powersync/token` (HS256
-  JWT, 1h, org/user claims). NOT a live deployment: the streams
-  must be created in PowerSync Cloud / self-hosted config and the
-  key configured, or the endpoint 503s and the phone uses
-  checkpoint pull.
+- PowerSync Sync Streams (Edition 3 SQL in `sync.powersync.ts`,
+  canonical `sync-config.yaml` rendered from the same
+  definitions) + `GET /sync/powersync/token` (RS256 JWT with
+  `kid`, audience `avuny-powersync`, `iss: avuny-books`, 15-min
+  TTL, org/user claims; HS256 dev-only behind explicit flags).
+  NOT a live deployment: the streams must be created in
+  PowerSync Cloud / self-hosted config and the key configured, or
+  the endpoint 503s and the phone uses checkpoint pull. The YAML
+  has NOT been compile-checked against a live PowerSync instance
+  (none exists yet — Phase 5 prerequisite).
 - Reconciliation job (`runReconciliation` + `runSyncReconciliationJob`,
   daily `scheduled_jobs` seed, `GET /sync/health` + manual run):
   PROMOTED-without-change_log, stale leases, old FAILED
