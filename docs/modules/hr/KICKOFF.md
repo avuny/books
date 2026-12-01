@@ -3,6 +3,8 @@
 Status: specs approved. Owner: Avuny-Bot-007 (Khaled, WhatsApp 2026-12-01 22:40 Cairo). Start at Phase 0 below. Phase 2 payroll still needs the Tax owner (D-15) and the named statutory signer (D-18). Source of every approval below: Khaled, WhatsApp 2026-12-01 19:37 to 19:49 Cairo, recorded in `docs/decisions/DECISIONS-ANSWERS-2026-12-01.md` (PR #453). If this file and that file disagree, that file wins and you report the mismatch.
 This file is self-contained for the HR suite. Per-module prompts are in `docs/modules/hr/kickoff/` (01 to 15) and each module spec is the detail.
 
+Questions and blockers: post them on the pinned Fleet Sync issue #479 with your recommended answer, keep working on unblocked tasks, and check the issue's Decisions log before asking. Bot numbers only.
+
 ## 1. Approved decisions that bind HR
 | ID | Answer |
 |---|---|

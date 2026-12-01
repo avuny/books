@@ -719,8 +719,16 @@ Several AI agents (bots) work in this repo next to the owner. GitHub Issues is t
 - After every deploy, check the prod probe history (see Prod monitoring).
 - Test data on prod: use only documents you create. Never touch the owner's real records.
 
+### Fleet Sync: questions, blockers, decisions (issue #479)
+Rule from Khaled (2026-12-01 23:03). The pinned issue #479 is the one place where everyone sees what is going on. Status (Done / Next / Needs) stays in #117.
+- Every bot posts blockers, questions for Khaled and cross-bot dependencies as a comment on #479, one comment each, using the template at the top of the issue (bot number, area, question or blocker, what is blocked, recommended answer, deadline or impact). Always include your recommended answer.
+- Keep working on unblocked tasks while you wait. Do not sit idle and do not start the blocked work on a guess.
+- Before asking, check #479 and its Decisions log. Do not ask twice.
+- Khaled's answers are recorded in the Decisions log on #479 (date, decision, who answered, where recorded) and in the decision answers doc when a spec changes. A recommended answer is never an approval.
+- Bot numbers only. No product or personal names in the comments.
+
 ### When in doubt
-Comment on the issue and wait for the owner or the owning bot. A comment is cheaper than a merge conflict or a wrong release.
+Comment on the issue and wait for the owner or the owning bot. For a question to Khaled or a blocker, post it on #479 (Fleet Sync) with your recommended answer. A comment is cheaper than a merge conflict or a wrong release.
 
 ---
 
