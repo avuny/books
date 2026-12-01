@@ -57,7 +57,7 @@ Data type "Opening stock for existing items" (needs the item import permission, 
 | Item, Location, Batch number | all required. The batch number is required because it is part of the retry key |
 | Quantity | above 0, in the unit below |
 | Unit | blank means the item's base unit |
-| Unit cost | required, per unit above. 0 is allowed, a blank is refused. **Units: the posting multiplies quantity by this number and takes the result as minor units** (quantity 10 x cost 5 posts 50 minor units). So the cost is read in minor units, not major. This was documented wrongly as "major units" before 2026-12-01; whether the column should take major units is an open question for the owner |
+| Unit cost | required, per unit above. 0 is allowed, a blank is refused. **Major currency units**: type 5 for 5.00 (also 5.25, 125.75). The import converts to minor units at the boundary using the organization currency precision (2 for EGP, 0 for JPY, 3 for KWD). Posting still multiplies quantity by the stored minor cost (10 x 5.00 posts 500 minor units). A mapping that already has an explicit `toMinorUnits` step on this column is not converted again |
 | Manufactured on, Expires on | an expiry-tracked item needs one of them |
 | As-of date | required, YYYY-MM-DD |
 

@@ -69,11 +69,27 @@ const STEP_BY_TYPE: Record<string, (p: Pick) => { fn: string; args?: Record<stri
   date: (p) => [{ fn: "toDate", args: { formats: [p.dateFormat ?? "YYYY-MM-DD"] } }],
 }
 
+/** The unit of the money columns in the file. "major" means 5 is 5.00 and the import converts it. */
+export type MoneyUnit = "major" | "minor"
+
+/**
+ * The money unit of a saved definition. A definition that maps money columns but has no unit predates the
+ * setting, and its unit is unknown, so it returns null: the person must choose. Never guessed from values.
+ */
+export function moneyUnitFromDefinition(def: Record<string, unknown>, fields: readonly FieldDto[]): MoneyUnit | null {
+  const unit = (def.format as { moneyUnit?: string } | undefined)?.moneyUnit
+  if (unit === "major" || unit === "minor") return unit
+  const moneyKeys = new Set(fields.filter((f) => f.money).map((f) => f.key))
+  const rules = (Array.isArray(def.rules) ? def.rules : []) as { target?: string }[]
+  return rules.some((r) => r.target && moneyKeys.has(r.target)) ? null : "major"
+}
+
 export function buildMappingDefinition(
   entity: string,
   fields: readonly FieldDto[],
   picks: Picks,
-  num: NumberOptions
+  num: NumberOptions,
+  moneyUnit: MoneyUnit = "major"
 ): Record<string, unknown> {
   const rules = fields.flatMap((f) => {
     const p = picks[f.key]
@@ -96,7 +112,7 @@ export function buildMappingDefinition(
     version: 0,
     entity,
     source: { system: "generic" },
-    format: { dateFormats, decimalSeparator: num.decimalSeparator, thousands: num.thousands, trim: true },
+    format: { dateFormats, decimalSeparator: num.decimalSeparator, thousands: num.thousands, trim: true, moneyUnit },
     rules,
     valueMaps: {},
     defaults: {},

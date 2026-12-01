@@ -1,5 +1,5 @@
 import { CreateItemSchema } from "@avuny/contracts"
-import { makeDescriptor, t } from "./make.js"
+import { makeDescriptor, money, t } from "./make.js"
 
 const low = (v: unknown) => (typeof v === "string" ? v.trim().toLowerCase() : "")
 const exact = (v: unknown) => (typeof v === "string" ? v.trim() : "")
@@ -67,7 +67,7 @@ export const itemsDescriptor = makeDescriptor({
     ...[
       t("openingLocationId", "Opening stock location", "موقع الرصيد الافتتاحي", "ref"),
       t("openingQuantity", "Opening stock quantity", "كمية الرصيد الافتتاحي", "decimal"),
-      t("openingCost", "Opening stock unit cost", "تكلفة الوحدة للرصيد الافتتاحي", "decimal"),
+      money(t("openingCost", "Opening stock unit cost", "تكلفة الوحدة للرصيد الافتتاحي", "decimal"), "rate"),
       t("openingPostedAt", "Opening stock date", "تاريخ الرصيد الافتتاحي", "date"),
     ].map((f) => ({ ...f, exportable: false })),
   ],

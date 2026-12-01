@@ -156,6 +156,15 @@ describe("schema and validateMapping", () => {
       ])
     )
   })
+  it("requires a money unit for a money column, unless the rule converts itself", () => {
+    const money = [{ key: "cost", label: { en: "c", ar: "c" }, required: false, importable: true, type: "decimal", money: "rate" }] as never
+    const rule = { target: "cost", from: { column: "Cost" }, steps: [], onEmpty: "ignore" }
+    const codes = (d: ReturnType<typeof def>) => validateMapping(d, money).map((i) => i.code)
+    expect(codes(def({ rules: [rule] as never }))).toEqual(["IMPORT_MAP_MONEY_UNIT_REQUIRED"])
+    expect(codes(def({ rules: [{ ...rule, steps: [{ fn: "toMinorUnits" }] }] as never }))).toEqual([])
+    expect(codes(def({ rules: [rule] as never, format: { moneyUnit: "major" } as never }))).toEqual([])
+    expect(codes(def({ rules: [rule] as never, format: { moneyUnit: "minor" } as never }))).toEqual([])
+  })
   it("passes a good mapping, accepts a default for a required field, checks columns and update set", () => {
     const good = def({ rules: [{ target: "sku", from: { column: "Code" }, steps: [], onEmpty: "ignore" }] as never, defaults: { name: "Unnamed" } })
     expect(validateMapping(good, targets, { headers: ["Code"] })).toEqual([])

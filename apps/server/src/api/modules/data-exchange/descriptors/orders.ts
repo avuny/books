@@ -1,5 +1,5 @@
 import { CreatePurchaseOrderSchema, CreateSalesOrderSchema } from "@avuny/contracts"
-import { makeDescriptor, t } from "./make.js"
+import { makeDescriptor, money, t } from "./make.js"
 
 /** Stand-in for ids that are filled in when the document is written (default unit and location). */
 const PLACEHOLDER_ID = "11111111-1111-4111-8111-111111111111"
@@ -75,14 +75,14 @@ const commonTargets = (kind: Kind) => [
   t("paymentTermId", "Payment term", "شرط الدفع", "ref"),
   t("reference", kind === "sales" ? "Customer reference" : "Supplier reference", kind === "sales" ? "مرجع العميل" : "مرجع المورّد", "text"),
   t("notes", "Notes", "ملاحظات", "text"),
-  t("documentTotal", "Document total (check only)", "إجمالي المستند (للمطابقة فقط)", "integer"),
+  money(t("documentTotal", "Document total (check only)", "إجمالي المستند (للمطابقة فقط)", "integer"), "amount"),
   t("itemId", "Item", "الصنف", "ref", true),
   t("description", "Line description", "وصف السطر", "text"),
   t("unitId", "Unit", "الوحدة", "ref"),
   t("locationId", "Location", "الموقع", "ref"),
   t("orderedQty", "Quantity", "الكمية", "decimal", true),
-  t("unitPrice", "Unit price", "سعر الوحدة", "integer", true),
-  t("discountAmount", "Discount amount", "مبلغ الخصم", "integer"),
+  money(t("unitPrice", "Unit price", "سعر الوحدة", "integer", true), "amount"),
+  money(t("discountAmount", "Discount amount", "مبلغ الخصم", "integer"), "amount"),
   t("discountRateBps", "Discount rate (bps)", "نسبة الخصم (نقطة أساس)", "integer"),
   t("taxRateBps", "Tax rate (bps)", "نسبة الضريبة (نقطة أساس)", "integer"),
   t("lineNotes", "Line notes", "ملاحظات السطر", "text"),

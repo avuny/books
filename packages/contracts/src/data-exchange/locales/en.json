@@ -102,6 +102,13 @@
       "confirm": "Confirm this match",
       "samples": "Examples",
       "dateFormat": "Date format",
+      "moneyUnit": {
+        "label": "Money columns in the file",
+        "choose": "Choose the unit",
+        "major": "Major units (5 means 5.00)",
+        "minor": "Minor units (500 means 5.00)",
+        "legacyNotice": "This saved mapping has money columns but no unit. Choose what your file holds. It is not guessed from the numbers."
+      },
       "chooseFormat": "Choose a format",
       "dateAmbiguous": "These dates can be read two ways. Choose the right one.",
       "decimal": "Decimal separator",
@@ -119,6 +126,7 @@
         "IMPORT_MAP_REQUIRED_MISSING": "Required field is not mapped",
         "IMPORT_MAP_UNCONFIRMED": "Confirm this match",
         "IMPORT_MAP_REF_ON_NON_REF": "Reference step on a plain field",
+        "IMPORT_MAP_MONEY_UNIT_REQUIRED": "This mapping has a money column but no unit. Choose whether the file holds major units (5 = 5.00) or minor units",
         "IMPORT_MAP_UPDATE_FIELD": "This field cannot be updated",
         "IMPORT_MAP_VALUE_MAP_MISSING": "Value map is missing",
         "IMPORT_MAP_COLUMN_UNKNOWN": "Column not found in the file"
@@ -168,6 +176,8 @@
         "IMPORT_TOTAL_MISMATCH": "The total in the file differs from the computed total",
         "IMPORT_GROUP_UNBALANCED": "Debits and credits of this entry are not equal",
         "ITEM_OPENING_STOCK_NEW_ONLY": "Opening stock can only be set when an item is created",
+        "IMPORT_MONEY_LEGACY_UNITS": "This mapping has no money unit. Money columns are read as minor units. Save the mapping again and choose the unit",
+        "IMPORT_MONEY_ROUNDED": "Amount was rounded to the currency's precision",
         "IMPORT_DUPLICATE_EXISTING": "Already exists or was imported before"
       }
     },
