@@ -25,6 +25,7 @@ import type { Tx } from "@avuny/db"
 import type { Result } from "@avuny/utils"
 import type { createSyncRepository } from "./sync.repository.js"
 import type { createSyncService } from "./sync.service.js"
+import type { PowerSyncConfig } from "./sync.powersync.js"
 import type {
   ActivityLog,
   ActivityLogEntry,
@@ -292,4 +293,11 @@ export interface SyncServiceDeps {
   stock?: StockPort
   /** Phase 3: explicit fiscal-period pre-check (see PeriodPort). When absent, promotion still cannot post into a closed period — the journal write enforces it — but the failure surfaces mid-saga as JOURNAL_ENTRY_PERIOD_CLOSED instead of early as SYNC_PERIOD_CLOSED. */
   periods?: PeriodPort
+  /**
+   * PowerSync token-mint config override (RS256 JWK / audience /
+   * TTL / dev flags). Unit tests pass a generated test key here;
+   * production leaves it unset and the service reads the global
+   * server config. Never set from request input.
+   */
+  powerSync?: PowerSyncConfig
 }
