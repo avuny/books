@@ -50,6 +50,11 @@
       "import": "./dist/bill-of-materials/index.js",
       "default": "./dist/bill-of-materials/index.js"
     },
+    "./campaign": {
+      "types": "./dist/campaign/index.d.ts",
+      "import": "./dist/campaign/index.js",
+      "default": "./dist/campaign/index.js"
+    },
     "./common": {
       "types": "./dist/common/index.d.ts",
       "import": "./dist/common/index.js",

@@ -1,12 +1,14 @@
 import { relations } from "drizzle-orm"
 import { crmActivities } from "./crm-activities.js"
+import { crmCampaignRecipients, crmCampaigns } from "./crm-campaigns.js"
 import { crmLeads } from "./crm-leads.js"
 import { crmOpportunities } from "./crm-opportunities.js"
 
 // crm_leads has no child relations in v1: opportunities and activities are
 // owned by the companion splits (deal, activity) and reference the lead
-// through their own tables. converted_party_id is a soft reference (no FK),
-// so there is intentionally no relation to parties here.
+// through their own tables. converted_party_id and campaign_id are soft
+// references (no FK), so there is intentionally no relation to parties or
+// campaigns here.
 export const crmLeadsRelations = relations(crmLeads, () => ({}))
 
 // crm_opportunities references its lead through the composite FK
@@ -42,6 +44,30 @@ export const crmActivitiesRelations = relations(
         followUp: one(crmActivities, {
             fields: [crmActivities.orgId, crmActivities.followUpActivityId],
             references: [crmActivities.orgId, crmActivities.id],
+        }),
+    })
+)
+
+// crm_campaigns owns its recipients through the composite FK
+// (org_id, campaign_id) -> crm_campaigns (org_id, id). lead_id /
+// party_id on the recipient are soft references (no FK), so there is
+// intentionally no relation to leads or parties here.
+export const crmCampaignsRelations = relations(
+    crmCampaigns,
+    ({ many }) => ({
+        recipients: many(crmCampaignRecipients),
+    })
+)
+
+export const crmCampaignRecipientsRelations = relations(
+    crmCampaignRecipients,
+    ({ one }) => ({
+        campaign: one(crmCampaigns, {
+            fields: [
+                crmCampaignRecipients.orgId,
+                crmCampaignRecipients.campaignId,
+            ],
+            references: [crmCampaigns.orgId, crmCampaigns.id],
         }),
     })
 )

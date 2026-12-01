@@ -32,6 +32,10 @@ const sourceList = sql.raw(
  * Integrity:
  *  - ux_crm_lead_org_id (org_id, id) is the composite FK target for future
  *    CRM children (opportunities, activities).
+ *  - campaign_id is a SOFT reference to crm_campaigns.id: a plain uuid
+ *    with NO foreign key (campaign SPEC §5.3, CAM-R2). Set only at lead
+ *    creation, first-touch, never overwritten; the service rejects any
+ *    later write. Indexed (org_id, campaign_id) for campaign reporting.
  *  - status / source are text + CHECKs built from the contracts constants
  *    (SPEC §5.2), not pgEnums.
  *  - converted_party_id is a SOFT reference: a plain uuid with NO foreign
@@ -69,6 +73,7 @@ export const crmLeads = pgTable(
         status: text("status").notNull().default("NEW"),
         disqualifiedReason: text("disqualified_reason"),
         convertedPartyId: uuid("converted_party_id"),
+        campaignId: uuid("campaign_id"),
         ...timestamps(),
         ...softDelete(),
     },
@@ -77,6 +82,7 @@ export const crmLeads = pgTable(
         index("ix_crm_lead_org_status").on(t.orgId, t.status),
         index("ix_crm_lead_org_owner").on(t.orgId, t.ownerId),
         index("ix_crm_lead_org_created").on(t.orgId, t.createdAt),
+        index("ix_crm_lead_org_campaign").on(t.orgId, t.campaignId),
         check(
             "ck_crm_lead_status",
             sql`${t.status} IN (${statusList})`
