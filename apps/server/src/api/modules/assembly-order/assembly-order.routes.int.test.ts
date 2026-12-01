@@ -213,6 +213,18 @@ describe("assembly-order routes (integration)", { timeout: 120_000 }, () => {
     expect(after).toBe(before)
   })
 
+  it("traces a draft: the output is known, nothing is consumed yet", async () => {
+    const { owner, base, orderBody } = await arrange()
+    const created = expectOk(await owner.api.post<any>(base, { json: orderBody }), 201)
+    const trace = expectOk(await owner.api.get<any>(`${base}/${created.id}/trace`), 200)
+    expect(trace.orderId).toBe(created.id)
+    expect(trace.status).toBe("DRAFT")
+    expect(trace.output.itemId).toBe(orderBody.output.itemId)
+    expect(trace.output.valueMinor).toBeNull()
+    expect(trace.components).toEqual([])
+    expectFailure(await t.anonymous.get(`${base}/${created.id}/trace`), 401)
+  })
+
   it("keeps organizations apart", async () => {
     const first = await arrange()
     const created = expectOk(await first.owner.api.post<any>(first.base, { json: first.orderBody }), 201)
