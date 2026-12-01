@@ -178,6 +178,7 @@
     "resume": "Keep my plan",
     "banner": {
       "pastDue": "Your payment failed. Update your payment to keep full access.",
+      "pastDueUntil": "Your payment failed. Update your payment by {{date}} to keep full access.",
       "trialEnds": "Your trial ends on {{date}}.",
       "canceling": "Your plan ends on {{date}}.",
       "open": "Open billing"
