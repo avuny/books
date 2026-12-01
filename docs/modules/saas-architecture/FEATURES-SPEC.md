@@ -60,7 +60,7 @@ Marked **verified** when the code path is known today, **to verify** when the fi
 | Key                                           | Module               | Kind                            | Opt-in                        | Touches data        | What changes                                                                                                                                            |
 | --------------------------------------------- | -------------------- | ------------------------------- | ----------------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `feature.multi_warehouse`                     | inventory            | flag                            | yes                           | irreversible        | Section 5.1. Pro and above (owner decision D1b). Verified.                                                                                              |
-| `feature.bin_locations`                       | inventory            | flag                            | yes                           | structural          | Locations (bins) inside a warehouse. Depends on `multi_warehouse` or a single warehouse with bins (decision D3). Verified.                              |
+| `feature.bin_locations`                       | inventory            | flag                            | yes                           | structural          | Locations (bins) inside a warehouse. Independent of `multi_warehouse`: a single warehouse can use bins (owner decision D3). Verified.                   |
 | `feature.payment_accounts`                    | accounting           | flag                            | yes                           | new_documents       | Section 5.2. Verified.                                                                                                                                  |
 | `feature.multi_unit`                          | inventory            | flag                            | no (default on when entitled) | new_documents       | Section 5.3. Verified.                                                                                                                                  |
 | `feature.batch_tracking`                      | inventory_advanced   | flag                            | no                            | structural per item | Item flag `is_batch_tracked`. Existing item rule keeps it locked once stock exists. Verified.                                                           |
@@ -91,7 +91,7 @@ Marked **verified** when the code path is known today, **to verify** when the fi
 
 ## 5. The three features the owner named
 
-### 5.1 `feature.multi_warehouse` (and bins)
+### 5.1 `feature.multi_warehouse` (bins are separate)
 
 Off (single warehouse mode):
 
@@ -110,7 +110,9 @@ Plan rule (owner decision): multi-warehouse is a Pro feature. Below Pro it shows
 
 Disabling (owner decision): **not possible once enabled.** The class is `irreversible` (section 6). The enable step shows a clear warning and asks for confirmation, because it cannot be undone from the app. Owner's reason: multi-warehouse creates stock movements and staff assignments (who works in which warehouse) that are hard to unwind. Going back to one warehouse would mean moving or rewriting that history. Nothing about the switch is deleted if the plan later drops the feature, see section 7.
 
-Bins (`feature.bin_locations`) are a separate key. If bins turn out to be part of multi-warehouse (decision D3) they inherit the same plan rule and irreversibility. If a single warehouse may use bins, bins stay `structural`: turning them off requires every stock line to sit in the warehouse's default bin or have none (blocker list).
+Bins (`feature.bin_locations`) are a separate feature the organization enables itself (owner decision D3). They are independent of multi-warehouse: a single-warehouse organization can use bins without enabling multi-warehouse, and enabling multi-warehouse does not turn bins on. Bins need no other feature as a dependency. The plan rule for bins is its own row in the matrix, not inherited from multi-warehouse.
+
+Disabling bins (proposal, not decided): bins stay `structural`, not `irreversible`. Turning them off requires every stock line to sit in the warehouse's default bin or have none (blocker list). Reason to reconsider the earlier "irreversible if tied to multi-warehouse" idea: that only held if bins came with multi-warehouse. As a standalone feature they create no per-warehouse staff assignments or transfers, and stock lines can be moved back to the default bin with a precheck.
 
 ### 5.2 `feature.payment_accounts` (cash and bank accounts)
 
@@ -167,16 +169,16 @@ Common rules:
 
 Owner decision: not every feature is irreversible. The class is kept only for features that create structural data of this kind (stock movements, staff assignments, posted amounts that depend on the feature) that is hard to unwind. Every other feature stays toggleable under the `none`, `new_documents` or `structural` rules, so a customer can switch it on and off. Rule of thumb for proposing the class: turning the feature off would need existing posted data to be moved or rewritten, and a precheck cannot make that safe.
 
-| Feature                                                                                                | Proposed class                                                | Why                                                                                         |
-| ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `multi_warehouse`                                                                                      | irreversible (decided)                                        | Creates stock movements and staff assignments per warehouse (owner's reason).               |
-| `bin_locations`                                                                                        | irreversible if part of multi-warehouse, otherwise structural | Stock lines point at bins.                                                                  |
-| `multi_currency` (not built)                                                                           | irreversible, to confirm when designed                        | Posted documents and journals would carry foreign amounts and rates. Not decided.           |
-| `period_close`                                                                                         | structural                                                    | Closed periods can be reopened by an admin, so a precheck is enough.                        |
-| `valuation_choice`, `batch_tracking`, `expiry_tracking`                                                | structural per item                                           | Already locked per item once stock exists (item rule). The org switch only gates new items. |
-| `payment_accounts`                                                                                     | new_documents                                                 | Posted documents keep their accounts, nothing needs rewriting (D4 covers drafts).           |
-| `multi_unit`                                                                                           | new_documents                                                 | Storage is always in the base unit, so it can be turned off without moving data.            |
-| `tax_rates`, `reservations`, `manual_journals`, `custom_chart`, `custom_roles`, data import and export | new_documents or none                                         | No history to move.                                                                         |
+| Feature                                                                                                | Proposed class                                                    | Why                                                                                         |
+| ------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `multi_warehouse`                                                                                      | irreversible (decided)                                            | Creates stock movements and staff assignments per warehouse (owner's reason).               |
+| `bin_locations`                                                                                        | structural (proposal, D3 decided: independent of multi-warehouse) | Stock lines point at bins. A precheck can move them to the default bin.                     |
+| `multi_currency` (not built)                                                                           | irreversible, to confirm when designed                            | Posted documents and journals would carry foreign amounts and rates. Not decided.           |
+| `period_close`                                                                                         | structural                                                        | Closed periods can be reopened by an admin, so a precheck is enough.                        |
+| `valuation_choice`, `batch_tracking`, `expiry_tracking`                                                | structural per item                                               | Already locked per item once stock exists (item rule). The org switch only gates new items. |
+| `payment_accounts`                                                                                     | new_documents                                                     | Posted documents keep their accounts, nothing needs rewriting (D4 covers drafts).           |
+| `multi_unit`                                                                                           | new_documents                                                     | Storage is always in the base unit, so it can be turned off without moving data.            |
+| `tax_rates`, `reservations`, `manual_journals`, `custom_chart`, `custom_roles`, data import and export | new_documents or none                                             | No history to move.                                                                         |
 
 ## 7. Downgrade and expiry behavior
 
@@ -245,10 +247,10 @@ Other bots own sales, purchasing and inventory screens (fleet rules). F1 to F5 n
 
 - **D1.** Is the three-state model (plan includes, org enabled, effective) what you want, including that a plan can include a feature the org has not switched on?
 - **D2.** Answered. Feature name "Cash & bank accounts". Both customer-side settlements (payments, settled sales) and vendor payments pick an account, with a "Default receipt account" and a "Default payment account".
-- **D3.** Can a single warehouse use bins, or are bins part of multi warehouse (and therefore Pro and irreversible too)?
+- **D3.** Answered. Bins are a separate feature the organization enables, usable by a single-warehouse organization, not part of multi-warehouse. Bins stay `structural` (proposal, see section 5.1 and the irreversible list).
 - **D4.** When `payment_accounts` is turned off, block it while drafts exist, or let drafts post to the mapped account?
 - **D5.** Downgrade of a structural or irreversible feature: freeze (this document), or block the downgrade until the customer cleans up? For an irreversible feature such as multi-warehouse, freeze is the only workable choice, since the switch cannot go back.
-- **D9.** Do you agree with the proposed irreversible list above (multi-warehouse decided, bins if tied to it, multi-currency when built)?
+- **D9.** Do you agree with the proposed irreversible list above (multi-warehouse decided, multi-currency when built; bins are proposed as structural, not irreversible, now that D3 made them independent)?
 - **D6.** The starter matrix in section 8: which features belong to which plan?
 - **D7.** Should a new organization choose features during setup (a short wizard), or start from its plan defaults and switch them later in Settings?
 - **D8.** Do you want a documents-per-month limit and a storage limit, or only users, items, warehouses and organizations?
