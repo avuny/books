@@ -45,6 +45,17 @@ describe("sync rules", () => {
     expect(syncRules.payloadHash({ a: 1 })).not.toBe(syncRules.payloadHash({ a: 2 }))
   })
 
+  it("hashes payloads with SHA-256 over the canonical JSON", () => {
+    // SHA-256 of '{"a":1}' — a fixed vector, so a future change of the
+    // hash function (or the canonicalisation) fails loudly here.
+    expect(syncRules.payloadHash({ a: 1 })).toBe(
+      "015abd7f5cc57a2dd94b7590f04ad8084273905ee33ec5cebeae62276a97f862"
+    )
+    const hash = syncRules.payloadHash({ a: 1 })
+    expect(hash).toHaveLength(64)
+    expect(hash).toMatch(/^[0-9a-f]{64}$/)
+  })
+
   it("expires a pending payment 72h after capture", () => {
     const captured = new Date("2026-11-30T10:00:00Z")
     const expiresAt = syncRules.computePaymentExpiry(captured)
