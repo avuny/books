@@ -4,6 +4,7 @@ import {
     index,
     jsonb,
     pgTable,
+    primaryKey,
     text,
     uniqueIndex,
     uuid,
@@ -77,21 +78,23 @@ export type NewSyncChangeLog = typeof syncChangeLog.$inferInsert
  * RETURNING inside the same transaction as the apply, so exactly one
  * request wins a race. A replay returns the stored `result` (duplicate,
  * no second posting); the same key with a different payload hash is a
- * 422. Integrity: the key is scoped to the tenant — one tenant can
- * never be served another tenant's stored response. `payload_hash` is
- * a stable JSON hash of the mutation envelope (see sync.rules).
- * Not expressible here: retention purge (90 days) is a Phase 3 ops job.
+ * 422. Integrity: the primary key is (org_id, idempotency_key) — keys
+ * are client-supplied, so two orgs may legitimately use the same key
+ * and must never collide or be served each other's stored response.
+ * `payload_hash` is a SHA-256 of the canonical JSON of the mutation
+ * envelope (see sync.rules). Not expressible here: retention purge
+ * (90 days) is a Phase 3 ops job.
  */
 export const syncAppliedMutations = pgTable(
     "sync_applied_mutations",
     {
-        idempotencyKey: text("idempotency_key").primaryKey(),
+        idempotencyKey: text("idempotency_key").notNull(),
         orgId: orgRef(),
         payloadHash: text("payload_hash").notNull(),
         result: jsonb("result").notNull(),
         createdAt: createdAt(),
     },
-    (t) => [index("ix_sync_applied_mutations_org").on(t.orgId)]
+    (t) => [primaryKey({ columns: [t.orgId, t.idempotencyKey] })]
 )
 export type SyncAppliedMutation = typeof syncAppliedMutations.$inferSelect
 export type NewSyncAppliedMutation = typeof syncAppliedMutations.$inferInsert
