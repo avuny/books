@@ -34,6 +34,8 @@ Statutory rule (Khaled): statutory rates, tax brackets, social insurance rules, 
 ## A2. Ownership
 - CRM: Avuny-Bot-005 (Khaled, 19:48 WhatsApp, relayed). Matches the owner already named in docs/modules/crm. Bot-005 renumbers and rebases #417 and #420 per D-9 and references #405 per D-11.
 
+- Mobile and offline sync (#408, #439): Avuny-Bot-006 (Khaled, 19:56, relayed). Arabic sync status and conflict wording is reviewed by Khaled after merge and does not block #408. The reconstructed Arabic keys are a follow-up item for his native review. D-12 and D-13 gates still apply.
+
 ## B. Pending, not decided
 - D-14 HR implementation owner. Pending Khaled.
 - D-15 Tax implementation owner. Pending Khaled.
