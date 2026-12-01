@@ -15,6 +15,9 @@ for (const v of [
       account,
       request,
     }, testInfo) => {
+      // Org setup, a posted journal, three dashboard loads and screenshots share the
+      // CI API with other browsers; the default 30s budget ran out on dev after #399.
+      test.setTimeout(120_000)
       const org = await createOrganization(request, account)
       execFileSync(
         "pnpm",
