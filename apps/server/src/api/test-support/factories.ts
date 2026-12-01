@@ -116,7 +116,42 @@ export async function createOrganization(
     await owner.api.post<OrganizationDto>("/organizations", { json: input }),
     201
   )
+  await enableGatedModules(org.id)
   return { ...org, ownerUsername: input.ownerUsername }
+}
+
+/** Product modules that the API module gate guards. CRM is left to its own tests. */
+const GATED_MODULES = [
+  "inventory",
+  "inventory_advanced",
+  "purchasing",
+  "sales",
+  "accounting",
+] as const
+
+/**
+ * A fresh organization is on the default plan, which does not include every module. Route tests
+ * exercise many modules, so the API module gate would refuse them. This grants the guarded modules
+ * through admin overrides, the same data an admin grant uses, and drops the stored snapshot so the
+ * next read recomputes with them. Tests of the gate itself turn a module off with
+ * `setModuleOverride`, which replaces the override for the same key.
+ */
+export async function enableGatedModules(orgId: string): Promise<void> {
+  for (const key of GATED_MODULES) {
+    await db
+      .insert(organizationEntitlementOverrides)
+      .values({
+        orgId,
+        key: `module.${key}`,
+        kind: "module",
+        value: true,
+        reason: "integration test: default modules for route tests",
+      })
+      .onConflictDoNothing()
+  }
+  await db
+    .delete(organizationEntitlements)
+    .where(eq(organizationEntitlements.orgId, orgId))
 }
 
 /** The most common arrange step: a signed-in user who owns a fresh organization. */
