@@ -180,6 +180,22 @@ for (const v of [
       const lastBox = (await monthButtons.last().boundingBox())!
       if (v.locale === "ar") expect(firstBox.x).toBeGreaterThan(lastBox.x)
       else expect(firstBox.x).toBeLessThan(lastBox.x)
+      // Decision D-1: legend items are tab stops, arrows move between them, Enter and Space toggle a series.
+      const legend = page.getByTestId("chart-legend")
+      const legendButtons = legend.getByRole("button")
+      const legendCount = await legendButtons.count()
+      expect(legendCount).toBeGreaterThan(1)
+      await legendButtons.first().focus()
+      await page.keyboard.press(v.locale === "ar" ? "ArrowLeft" : "ArrowRight")
+      await expect(legendButtons.nth(1)).toBeFocused()
+      await page.keyboard.press("Space")
+      await expect(legendButtons.nth(1)).toHaveAttribute("aria-pressed", "false")
+      await page.keyboard.press("Enter")
+      await expect(legendButtons.nth(1)).toHaveAttribute("aria-pressed", "true")
+      await testInfo.attach(`chart-legend-${v.locale}`, {
+        body: await chart.screenshot({ animations: "disabled" }),
+        contentType: "image/png",
+      })
       // Spec section 7: every chart has a "view as table" alternative, reachable by keyboard.
       const toggle = page.getByTestId("chart-table-toggle")
       await toggle.focus()
