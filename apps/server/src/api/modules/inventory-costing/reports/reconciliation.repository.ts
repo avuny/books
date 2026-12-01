@@ -1,0 +1,245 @@
+import { sql, type SQL } from "drizzle-orm"
+import type { DB } from "@avuny/db"
+import { RECONCILIATION_OFFENDER_LIMIT } from "@avuny/contracts"
+
+/** `db.execute` returns `{ rows }` on the pg drivers and the bare array on others. */
+export const rowsOf = <T>(res: unknown): T[] =>
+  (Array.isArray(res) ? res : ((res as { rows?: T[] }).rows ?? [])) as T[]
+
+export type InvariantRows = {
+  count: number
+  skipped: number
+  offenders: { ref: string; detail: Record<string, string | null> }[]
+}
+
+type Raw = { ref: string; detail: Record<string, string | null>; total: string }
+
+/**
+ * Read only SQL for the reconciliation invariants (inventory-costing SPEC section 10). Every query is
+ * scoped to one organization and returns the full offender count plus the first rows. Nothing here
+ * writes. Quantities are numeric(18,6) and values are bigint minor units, compared exactly in SQL.
+ */
+export function createReconciliationRepository({ db }: { db: DB }) {
+  const run = async (query: SQL, skipped = 0): Promise<InvariantRows> => {
+    const rows = rowsOf<Raw>(await db.execute(query))
+    return {
+      count: rows.length === 0 ? 0 : Number(rows[0]!.total),
+      skipped,
+      offenders: rows.map((r) => ({ ref: r.ref, detail: r.detail })),
+    }
+  }
+  const LIMIT = sql.raw(String(RECONCILIATION_OFFENDER_LIMIT))
+
+  return {
+    /**
+     * I1. Weighted average: pool quantity equals the stock on hand of the item (a pool or stock without the
+     * other side counts as zero). FIFO: the remaining quantity of the layers equals on hand per inventory item.
+     */
+    async i1(orgId: string): Promise<InvariantRows> {
+      return run(sql`
+        with stock as (
+          select item_id, sum(on_hand_qty) as qty from inventory_items where org_id = ${orgId} group by item_id
+        ), wac as (
+          select i.id::text as ref,
+                 jsonb_build_object('kind', 'weighted_average', 'poolQty', coalesce(p.on_hand_qty, 0)::text,
+                                    'stockQty', coalesce(s.qty, 0)::text) as detail
+          from items i
+          left join inventory_cost_pools p on p.org_id = i.org_id and p.item_id = i.id and p.scope_warehouse_id is null
+          left join stock s on s.item_id = i.id
+          where i.org_id = ${orgId}
+            and (i.inventory_valuation_method = 'weighted_average' or p.id is not null)
+            and coalesce(p.on_hand_qty, 0) <> coalesce(s.qty, 0)
+        ), fifo as (
+          select ii.id::text as ref,
+                 jsonb_build_object('kind', 'fifo', 'itemId', ii.item_id::text, 'layerQty', coalesce(l.qty, 0)::text,
+                                    'stockQty', ii.on_hand_qty::text) as detail
+          from inventory_items ii
+          join items i on i.org_id = ii.org_id and i.id = ii.item_id
+          left join (
+            select inventory_item_id, sum(remaining_qty) as qty from inventory_cost_layers where org_id = ${orgId} group by inventory_item_id
+          ) l on l.inventory_item_id = ii.id
+          where ii.org_id = ${orgId} and i.inventory_valuation_method = 'fifo'
+            and coalesce(l.qty, 0) <> ii.on_hand_qty
+        ), bad as (select * from wac union all select * from fifo)
+        select ref, detail, count(*) over ()::text as total from bad order by ref limit ${LIMIT}`)
+    },
+
+    /** I2. Pool quantity and value equal the sums of its entries. */
+    async i2(orgId: string): Promise<InvariantRows> {
+      return run(sql`
+        with bad as (
+          select p.id::text as ref,
+                 jsonb_build_object('poolQty', p.on_hand_qty::text, 'entryQty', coalesce(e.q, 0)::text,
+                                    'poolValue', p.total_value::text, 'entryValue', coalesce(e.v, 0)::text) as detail
+          from inventory_cost_pools p
+          left join (
+            select pool_id, sum(qty_delta) as q, sum(value_delta) as v from inventory_cost_entries where org_id = ${orgId} group by pool_id
+          ) e on e.pool_id = p.id
+          where p.org_id = ${orgId} and (p.on_hand_qty <> coalesce(e.q, 0) or p.total_value <> coalesce(e.v, 0))
+        )
+        select ref, detail, count(*) over ()::text as total from bad order by ref limit ${LIMIT}`)
+    },
+
+    /**
+     * I3. Every entry has value_after >= 0 and (qty_after = 0 implies value_after = 0), the running totals of the
+     * deltas equal the stored after values, and seq has no gaps and ends at the pool seq.
+     */
+    async i3(orgId: string): Promise<InvariantRows> {
+      return run(sql`
+        with run as (
+          select e.id, e.pool_id, e.seq, e.qty_after, e.value_after,
+                 sum(e.qty_delta) over (partition by e.pool_id order by e.seq) as cq,
+                 sum(e.value_delta) over (partition by e.pool_id order by e.seq) as cv
+          from inventory_cost_entries e where e.org_id = ${orgId}
+        ), entry_bad as (
+          select id::text as ref,
+                 jsonb_build_object('problem', 'ENTRY', 'poolId', pool_id::text, 'seq', seq::text,
+                                    'valueAfter', value_after::text, 'qtyAfter', qty_after::text) as detail
+          from run
+          where value_after < 0 or (qty_after = 0 and value_after <> 0) or qty_after <> cq or value_after <> cv
+        ), seq_bad as (
+          select p.id::text as ref,
+                 jsonb_build_object('problem', 'SEQ', 'poolSeq', p.seq::text, 'entries', coalesce(s.n, 0)::text,
+                                    'maxSeq', coalesce(s.mx, 0)::text) as detail
+          from inventory_cost_pools p
+          left join (
+            select pool_id, count(*) as n, max(seq) as mx, min(seq) as mn from inventory_cost_entries where org_id = ${orgId} group by pool_id
+          ) s on s.pool_id = p.id
+          where p.org_id = ${orgId}
+            and (p.seq <> coalesce(s.mx, 0) or coalesce(s.n, 0) <> coalesce(s.mx, 0) or (s.n > 0 and s.mn <> 1))
+        ), bad as (select * from entry_bad union all select * from seq_bad)
+        select ref, detail, count(*) over ()::text as total from bad order by ref limit ${LIMIT}`)
+    },
+
+    /**
+     * I4. Every value-in movement line (from a system counterparty location to a real one) has a cost entry or
+     * a cost layer. Layers with no cost source are legacy rows: they are counted as skipped, not as failures.
+     */
+    async i4(orgId: string): Promise<InvariantRows> {
+      const skippedRows = rowsOf<{ n: string }>(
+        await db.execute(
+          sql`select count(*)::text as n from inventory_cost_layers where org_id = ${orgId} and cost_source is null`
+        )
+      )
+      return run(
+        sql`
+        with bad as (
+          select l.id::text as ref,
+                 jsonb_build_object('movementId', l.movement_id::text, 'itemId', l.item_id::text, 'quantity', l.quantity::text) as detail
+          from stock_movement_lines l
+          join warehouse_locations f on f.org_id = l.org_id and f.id = l.from_location_id and f.system_role is not null
+          join warehouse_locations t on t.org_id = l.org_id and t.id = l.to_location_id and t.system_role is null
+          where l.org_id = ${orgId}
+            and not exists (select 1 from inventory_cost_entries e where e.org_id = l.org_id and e.movement_line_id = l.id)
+            and not exists (select 1 from inventory_cost_layers y where y.org_id = l.org_id and y.source_movement_line_id = l.id)
+        )
+        select ref, detail, count(*) over ()::text as total from bad order by ref limit ${LIMIT}`,
+        Number(skippedRows[0]?.n ?? 0)
+      )
+    },
+
+    /**
+     * I5. For stock movements posted by a sales delivery or an inventory adjustment (not reversed): the net credit
+     * of its journal on the Inventory account equals the value the engine took out minus the value it took in.
+     */
+    async i5(orgId: string): Promise<InvariantRows> {
+      return run(sql`
+        with mv as (
+          select m.id, m.source_id, m.source_type from stock_movements m
+          where m.org_id = ${orgId} and m.reversal_of_id is null and m.source_id is not null
+            and m.source_type in ('sales_delivery', 'inventory_adjustment')
+            and not exists (select 1 from stock_movements r where r.org_id = m.org_id and r.reversal_of_id = m.id)
+        ), lines as (
+          select mv.id as movement_id, l.id as line_id from mv join stock_movement_lines l on l.org_id = ${orgId} and l.movement_id = mv.id
+        ), out_alloc as (
+          select ln.movement_id, sum(a.allocated_value) as v from lines ln
+          join inventory_cost_allocations a on a.org_id = ${orgId} and a.outgoing_movement_line_id = ln.line_id and a.kind = 'ISSUE'
+          group by ln.movement_id
+        ), out_entry as (
+          select ln.movement_id, sum(-e.value_delta) as v from lines ln
+          join inventory_cost_entries e on e.org_id = ${orgId} and e.movement_line_id = ln.line_id and e.kind = 'ISSUE'
+          group by ln.movement_id
+        ), in_layer as (
+          select ln.movement_id, sum(y.received_value) as v from lines ln
+          join inventory_cost_layers y on y.org_id = ${orgId} and y.source_movement_line_id = ln.line_id
+          group by ln.movement_id
+        ), in_entry as (
+          select ln.movement_id, sum(e.value_delta) as v from lines ln
+          join inventory_cost_entries e on e.org_id = ${orgId} and e.movement_line_id = ln.line_id and e.kind in ('RECEIPT', 'REVERSAL_IN')
+          group by ln.movement_id
+        ), jr as (
+          select mv.id as movement_id, sum(jl.credit - jl.debit) as v from mv
+          join journal_entries je on je.org_id = ${orgId} and je.source_id = mv.source_id and je.reversal_of_id is null and je.status in ('POSTED', 'REVERSED')
+          join journal_entry_lines jl on jl.org_id = ${orgId} and jl.journal_entry_id = je.id
+          join accounts ac on ac.org_id = ${orgId} and ac.id = jl.account_id and ac.system_key = 'INVENTORY_ASSET'
+          group by mv.id
+        ), cmp as (
+          select mv.id, mv.source_type, mv.source_id,
+                 coalesce(oa.v, 0) + coalesce(oe.v, 0) - coalesce(il.v, 0) - coalesce(ie.v, 0) as engine_net,
+                 coalesce(jr.v, 0) as journal_net
+          from mv
+          left join out_alloc oa on oa.movement_id = mv.id
+          left join out_entry oe on oe.movement_id = mv.id
+          left join in_layer il on il.movement_id = mv.id
+          left join in_entry ie on ie.movement_id = mv.id
+          left join jr on jr.movement_id = mv.id
+        ), bad as (
+          select id::text as ref,
+                 jsonb_build_object('sourceType', source_type, 'sourceId', source_id::text,
+                                    'engineNetOutMinor', engine_net::text, 'journalNetCreditMinor', journal_net::text) as detail
+          from cmp where engine_net <> journal_net
+        )
+        select ref, detail, count(*) over ()::text as total from bad order by ref limit ${LIMIT}`)
+    },
+
+    /**
+     * I6. A reversed entry pairs with its reversal: quantities net to zero. Values net to zero too when no other
+     * entry of the pool sits between the pair (seq adjacent).
+     */
+    async i6(orgId: string): Promise<InvariantRows> {
+      return run(sql`
+        with pair as (
+          select o.id as orig_id, r.id as rev_id, o.pool_id, o.seq as o_seq, r.seq as r_seq,
+                 o.qty_delta + r.qty_delta as q_net, o.value_delta + r.value_delta as v_net,
+                 (select count(*) from inventory_cost_entries x
+                  where x.org_id = ${orgId} and x.pool_id = o.pool_id and x.seq > o.seq and x.seq < r.seq) as between_count
+          from inventory_cost_entries r
+          join inventory_cost_entries o on o.org_id = r.org_id and o.id = r.reverses_entry_id
+          where r.org_id = ${orgId}
+        ), bad as (
+          select rev_id::text as ref,
+                 jsonb_build_object('reverses', orig_id::text, 'qtyNet', q_net::text, 'valueNet', v_net::text,
+                                    'entriesBetween', between_count::text) as detail
+          from pair where q_net <> 0 or (between_count = 0 and v_net <> 0)
+        )
+        select ref, detail, count(*) over ()::text as total from bad order by ref limit ${LIMIT}`)
+    },
+
+    /** I7 inputs: the Inventory account balance (debit minus credit, posted and reversed entries) and stock value. */
+    async ledgerAndStockValue(orgId: string): Promise<{ account: bigint; pools: bigint; layers: bigint }> {
+      const rows = rowsOf<{ account: string; pools: string; layers: string }>(
+        await db.execute(sql`
+          select
+            (select coalesce(sum(jl.debit) - sum(jl.credit), 0) from journal_entry_lines jl
+               join journal_entries je on je.org_id = jl.org_id and je.id = jl.journal_entry_id and je.status in ('POSTED', 'REVERSED')
+               join accounts ac on ac.org_id = jl.org_id and ac.id = jl.account_id and ac.system_key = 'INVENTORY_ASSET'
+              where jl.org_id = ${orgId})::text as account,
+            (select coalesce(sum(total_value), 0) from inventory_cost_pools where org_id = ${orgId})::text as pools,
+            (select coalesce(sum(remaining_value), 0) from inventory_cost_layers where org_id = ${orgId})::text as layers`)
+      )
+      const r = rows[0]
+      return { account: BigInt(r?.account ?? "0"), pools: BigInt(r?.pools ?? "0"), layers: BigInt(r?.layers ?? "0") }
+    },
+
+    /** Organizations that have any cost record, for the scheduled check. */
+    async organizationsWithCostRecords(): Promise<string[]> {
+      const rows = rowsOf<{ org_id: string }>(
+        await db.execute(sql`
+          select org_id from inventory_cost_pools union select org_id from inventory_cost_layers order by 1`)
+      )
+      return rows.map((r) => r.org_id)
+    },
+  }
+}
+
+export type ReconciliationRepository = ReturnType<typeof createReconciliationRepository>

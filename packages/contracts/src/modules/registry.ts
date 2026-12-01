@@ -605,6 +605,12 @@ export const MODULES = {
       cancel: { permission: true, event: "cancelled" },
     },
   },
+  inventory_costing: {
+    product: "inventory_costing",
+    actions: {
+      read: { permission: true },
+    },
+  },
   inventory_adjustment: {
     product: "inventory",
     sidebar: {
