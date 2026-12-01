@@ -859,6 +859,18 @@ export const createAccountingService = ({
         const mapped = await resolveMapped(orgId, template.lines.map((l) => l.mappingKey), t)
         if (isFailure(mapped)) return mapped
 
+        // feature.payment_accounts: the chosen cash or bank account replaces the mapped one.
+        if ("paymentAccountId" in event && event.paymentAccountId) {
+          const cashKey: AccountMappingKey = event.method === "cash" ? "CASH" : "BANK"
+          const [chosen] = await repo.findAccountsByIds(orgId, [event.paymentAccountId], t)
+          if (!chosen || !(await repo.isPaymentAccount(orgId, chosen.id, t))) {
+            return failure(Err.ACCOUNT_MAPPING_MISSING, "The chosen account is not a cash or bank payment account")
+          }
+          const violation = checkMappingTarget(cashKey, chosen)
+          if (violation) return failure(violation.error, `${cashKey}: ${violation.msg}`)
+          mapped.set(cashKey, chosen.id)
+        }
+
         const checked = checkJournalLines(
           template.lines.map((l) => ({
             accountId: mapped.get(l.mappingKey) ?? "",

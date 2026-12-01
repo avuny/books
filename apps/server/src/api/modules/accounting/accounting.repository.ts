@@ -13,6 +13,7 @@ import {
   journalEntries,
   journalEntryLines,
   organizations,
+  paymentAccounts,
   type Account,
   type AccountMapping,
   type AccountingPeriod,
@@ -314,6 +315,15 @@ export function createAccountingRepository({ db }: { db: DB }) {
         .select()
         .from(accountMappings)
         .where(and(eq(accountMappings.orgId, orgId), inArray(accountMappings.mappingKey, [...keys])))
+    },
+
+    /** Whether the ledger account is marked as a cash or bank payment account of the organization. */
+    async isPaymentAccount(orgId: string, accountId: string, tx?: Tx): Promise<boolean> {
+      const rows = await exec(tx)
+        .select({ id: paymentAccounts.id })
+        .from(paymentAccounts)
+        .where(and(eq(paymentAccounts.orgId, orgId), eq(paymentAccounts.accountId, accountId)))
+      return rows.length > 0
     },
 
     /** One row per (organization, role): changing a mapping replaces its account. */
