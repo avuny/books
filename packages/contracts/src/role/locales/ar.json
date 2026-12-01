@@ -49,7 +49,8 @@
       "crm_activity": "الأنشطة",
       "*": "كل شيء",
       "assembly_cost_type": "أنواع تكلفة التجميع",
-      "bill_of_materials": "قوائم المواد"
+      "bill_of_materials": "قوائم المواد",
+      "assembly_order": "أوامر التجميع"
     },
     "actions": {
       "create": "إنشاء",

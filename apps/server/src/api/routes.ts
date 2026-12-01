@@ -15,6 +15,7 @@ import { cors } from "hono/cors"
 import { accountingRoutes } from "./modules/accounting/index.js"
 import { adminRoutes } from "./modules/admin/index.js"
 import { assemblyCostTypeRoutes } from "./modules/assembly-cost-type/index.js"
+import { assemblyOrderRoutes } from "./modules/assembly-order/index.js"
 import { billOfMaterialsRoutes } from "./modules/bill-of-materials/index.js"
 import { authRoutes } from "./modules/auth/index.js"
 import { batchRoutes } from "./modules/batch/index.js"
@@ -127,6 +128,7 @@ app.route("/", healthRoute)
 app.route("/accounting", accountingRoutes)
 app.route("/admin", adminRoutes)
 app.route("/assemblyCostType", assemblyCostTypeRoutes)
+app.route("/assemblyOrder", assemblyOrderRoutes)
 app.route("/billOfMaterials", billOfMaterialsRoutes)
 app.route("/auth", authRoutes)
 app.route("/batch", batchRoutes)

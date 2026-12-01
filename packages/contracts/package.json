@@ -35,6 +35,11 @@
       "import": "./dist/assembly-cost-type/index.js",
       "default": "./dist/assembly-cost-type/index.js"
     },
+    "./assembly-order": {
+      "types": "./dist/assembly-order/index.d.ts",
+      "import": "./dist/assembly-order/index.js",
+      "default": "./dist/assembly-order/index.js"
+    },
     "./batch": {
       "types": "./dist/batch/index.d.ts",
       "import": "./dist/batch/index.js",

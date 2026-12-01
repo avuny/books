@@ -3,8 +3,8 @@
 | | |
 |---|---|
 | Spec | [`SPEC.md`](./SPEC.md) v1.0 · 2026-11-27 |
-| Last updated | 2026-11-30 |
-| Current phase | Phase 3 (backend, tests and web done; PR pending) |
+| Last updated | 2026-12-01 |
+| Current phase | Phase 3 done (PR #321 merged to dev 2026-11-30) |
 | Tasks done | 4 / 9 |
 | Gates passed | 1 / 3 |
 
@@ -17,7 +17,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` 
 Inventory costing (weighted average and cost integrity): [`../inventory-costing/PROGRESS.md`](../inventory-costing/PROGRESS.md). Assembly implementation starts after its gate 6. Documentation and decisions can continue.
 
 ## Next action
-> **Web done**: list, form (components + cost grids), detail with estimate + availability, item detail panels, sidebar entry, web i18n. Next: PR to dev (Refs #98), CI watch.
+> Phase 3 is merged (PR #321). Assembly orders (phase 4 of the assembly-order module) consume these BOMs; the `orderUsage` port in `bill-of-materials/deps.ts` still returns false and must be wired to the orders table once it exists. Remaining task: P8-01 docs.
 
 ## Status board
 | Phase | Title | Tasks | Gate | Status |
@@ -44,7 +44,7 @@ Inventory costing (weighted average and cost integrity): [`../inventory-costing/
 |---|---|---|---|
 | Q7 | No service items as BOM lines | open | no response yet |
 | Q11 | No versions, several BOMs per item, one default | open | no response yet |
-| Q12 | Seed default cost types | open | no response yet |
+| Q12 | Seed default cost types | answered (owner, 2026-12-01): yes, seed Labor and Overhead, editable | 2026-12-01 (WhatsApp wamid.HBgMMjAxMDI3MTAyNjgzFQIAEhggQUNGNjVEMzQ0NERFMzMwN0VBQTc3MDE4RjNEQjA1QkYA via main) |
 | Q13 | Posting does not change item `costPrice` | open | no response yet |
 | Q14 | Role defaults | open | no response yet |
 

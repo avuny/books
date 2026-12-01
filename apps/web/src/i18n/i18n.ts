@@ -23,6 +23,7 @@ i18n
     ns: [
       "accounting",
       "assembly-cost-type",
+      "assembly-order",
       "batch",
       "bill-of-materials",
       "common",
