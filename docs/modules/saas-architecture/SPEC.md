@@ -1,5 +1,8 @@
 # SaaS Architecture (modules, plans, subscriptions, payments) - Implementation Specification
 
+> **Owner direction 2026-12-01 (Khaled, WhatsApp 19:38):** billing must be flexible enough to add any billing method. Build a provider-agnostic billing adapter, no hard-wiring to Stripe or Paymob. Which provider ships first is not decided. See `docs/decisions/DECISIONS-ANSWERS-2026-12-01.md`.
+
+
 |            |                                                                                                                                                                                                                                                          |
 | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Version    | 1.0 · 2026-11-27                                                                                                                                                                                                                                         |

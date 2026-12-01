@@ -1,5 +1,7 @@
 # HR suite: decisions
 
+> **Owner answers 2026-12-01 (Khaled, WhatsApp 19:37):** HR defaults and the module decision are approved as listed here. Implementation owner is not assigned yet, nobody starts. Statutory figures stay DRAFT until an accountant verifies them and Khaled approves. See `docs/decisions/DECISIONS-ANSWERS-2026-12-01.md`.
+
 Every decision is OPEN. The recommendation is a proposal, not an approval. Khaled answers, and the answer is recorded here with its date and source.
 
 | ID | Decision | Recommendation | Status |
