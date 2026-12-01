@@ -484,6 +484,13 @@
       "when": 1796108046466,
       "tag": "0068_sync_phase3",
       "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1796123694089,
+      "tag": "0069_sync_applied_mutations_pk",
+      "breakpoints": true
     }
   ]
 }
