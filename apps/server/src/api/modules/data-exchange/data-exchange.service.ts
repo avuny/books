@@ -33,6 +33,7 @@ import { createExportJobMethods, EXPORT_JOB_LIMITS, resolveColumns, toCsvOptions
 import { buildRejectedCsv } from "./import-report.js"
 import { createOpeningBalanceMethods } from "./opening-balances.service.js"
 import { createStockReconciliationMethods } from "./stock-reconciliation.service.js"
+import { createStockOnHandMethods } from "./stock-on-hand.service.js"
 import { createTemplateMethods } from "./template.service.js"
 import { validateRow } from "./import-validate.js"
 import type { ReferenceIndex } from "./reference-resolve.js"
@@ -109,6 +110,8 @@ export function createDataExchangeService(deps: DataExchangeServiceDeps) {
 
   const stockReconciliation = createStockReconciliationMethods({ repo, can, loadVisible, postedOpeningTotals: deps.postedOpeningTotals })
 
+  const stockOnHandReports = createStockOnHandMethods({ can, stockOnHand: deps.stockOnHand, getTrialBalance: deps.getTrialBalance, now })
+
   const templates = createTemplateMethods({ permissions: deps.permissions, entities: deps.entities, templateRepository: deps.templateRepository })
 
   return {
@@ -116,6 +119,7 @@ export function createDataExchangeService(deps: DataExchangeServiceDeps) {
     ...templates,
     ...openingBalances,
     ...stockReconciliation,
+    ...stockOnHandReports,
     /**
      * Counts of jobs per status for the organization, stalled imports, and the limits in force.
      * Counts only, never row data. Import numbers need an import key, export numbers an export key.
