@@ -207,7 +207,7 @@ describe("dashboard role matrix (integration)", { timeout: 120_000 }, () => {
       ["attention", "cash_breakdown", "cash_on_hand", "expenses", "income", "main_chart", "net_profit", "stock_value"]
     )
     expect(layout).not.toContain("sales")
-    const order = DASHBOARD_WIDGET_IDS.filter((id) => layout.includes(id))
+    const order = DASHBOARD_WIDGETS.map((w) => w.id).filter((id) => layout.includes(id))
     expect(layout).toEqual(order)
   })
 })
