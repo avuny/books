@@ -1,7 +1,16 @@
 import { syncApi } from '../../api/sync';
 import { ApiError } from '../../api/client';
 import { drainOutbox } from './mutations';
-import { CheckpointExpiredError, pullSince } from './checkpoint';
+import {
+  CheckpointExpiredError,
+  pullSince,
+  replaceLocalStore,
+} from './checkpoint';
+import {
+  assertApplyOwner,
+  assertNotSwitching,
+  getActiveEngineName,
+} from './engine';
 import type {
   BootstrapResponse,
   PromotionResult,
@@ -140,6 +149,10 @@ export async function drainAndPromote(
   orgId: string,
   captureIds: string[],
 ): Promise<{ drained: Awaited<ReturnType<typeof drainOutbox>>; promoted: PromotePendingResult }> {
+  // A switch must not interleave with drain/promote: the outbox is
+  // engine-independent, but a bootstrap mid-drain could replace
+  // the capture rows the drain just stored.
+  assertNotSwitching();
   const drained = await drainOutbox(orgId);
   if (drained.stoppedOn !== 'none') return { drained, promoted: { promoted: [], failed: [], inFlight: [], expired: [] } };
   const promoted = await promotePendingCaptures(orgId, captureIds);
@@ -183,10 +196,17 @@ export async function bootstrapDevice(
 
 /**
  * Pull, or bootstrap when the checkpoint expired (410).
- * `replaceLocalStore` is the caller's wipe-and-apply step (one
- * local transaction); it is a callback because the apply logic
- * lives in checkpoint.ts and this helper must not wipe data it
- * cannot restore. Returns 'pulled' or 'bootstrapped'.
+ *
+ * SyncEngine Phase 2 — call-site-only change: this goes through
+ * the ACTIVE engine (src/lib/sync/engine.ts). When PowerSync owns
+ * inbound sync there is nothing to pull — its stream is live — so
+ * this returns 'pulled' without touching the checkpoint path.
+ * When checkpoint owns it, the pull runs under the owner guard
+ * and a 410 bootstraps via the single transactional helper
+ * `replaceLocalStore` (checkpoint.ts) — the old caller-supplied
+ * `replaceLocalStore` callback is gone, so the "apply in one
+ * transaction" rule can no longer be forgotten by a caller.
+ * Returns 'pulled' or 'bootstrapped'.
  *
  * Phase 3 — what bootstrap does NOT do: it replaces the local
  * copy of SERVER data only. It never drops the outbox, the
@@ -202,15 +222,26 @@ export async function pullOrBootstrap(
   userId: string,
   deviceId: string,
   orgId: string,
-  replaceLocalStore: (changes: SyncChange[], checkpoint: string) => Promise<void>,
 ): Promise<'pulled' | 'bootstrapped'> {
+  assertNotSwitching();
+  if (getActiveEngineName() === 'powersync') {
+    // Live stream owns inbound sync — nothing to pull.
+    return 'pulled';
+  }
+  assertApplyOwner('checkpoint');
   try {
     await pullSince(tenantId, userId, deviceId);
     return 'pulled';
   } catch (err) {
     if (!(err instanceof CheckpointExpiredError)) throw err;
     const snapshot = await bootstrapDevice(tenantId, userId, deviceId, orgId);
-    await replaceLocalStore(snapshot.changes, snapshot.checkpoint);
+    await replaceLocalStore(
+      snapshot.changes,
+      snapshot.checkpoint,
+      tenantId,
+      userId,
+      deviceId,
+    );
     return 'bootstrapped';
   }
 }
@@ -228,9 +259,8 @@ export async function bootstrapAndReportHealth(
   userId: string,
   deviceId: string,
   orgId: string,
-  replaceLocalStore: (changes: SyncChange[], checkpoint: string) => Promise<void>,
 ): Promise<{ mode: 'pulled' | 'bootstrapped'; health: SyncHealthResponse }> {
-  const mode = await pullOrBootstrap(tenantId, userId, deviceId, orgId, replaceLocalStore);
+  const mode = await pullOrBootstrap(tenantId, userId, deviceId, orgId);
   const health = (await syncApi.getSyncHealth(orgId)) as unknown as SyncHealthResponse;
   return { mode, health };
 }
