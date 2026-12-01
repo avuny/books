@@ -45,6 +45,21 @@ export interface PermissionChecker {
 }
 
 /**
+ * Org-membership boundary for the PowerSync token mint (Phase 4).
+ * Minting a token for an org the user is not a member of must fail
+ * 403 — even though the RBAC permission check already implies
+ * membership (its resolver reads membership fresh and returns
+ * "none" for non-members), the mint must not depend on that
+ * internal property alone. This port makes the property explicit
+ * and unit-testable, and is a second layer if the permission
+ * checker is ever misconfigured. Production wires it to the role
+ * repository's `findMembership` (active membership row).
+ */
+export interface MembershipPort {
+  isMember(userId: string, orgId: string): Promise<boolean>
+}
+
+/**
  * Sales-order boundary (lead Party-port pattern). The Sync service
  * never touches sales-order tables; it delegates create/update/delete
  * of DRAFT orders to the sales-order service, which re-validates
@@ -300,4 +315,11 @@ export interface SyncServiceDeps {
    * server config. Never set from request input.
    */
   powerSync?: PowerSyncConfig
+  /**
+   * Org-membership check for the PowerSync token mint. When
+   * absent the RBAC permission check remains the membership
+   * enforcement (its resolver reads membership fresh); when
+   * present it is checked as a second, explicit layer.
+   */
+  memberships?: MembershipPort
 }
