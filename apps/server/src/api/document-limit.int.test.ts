@@ -35,8 +35,9 @@ describe("documents per month limit (real database)", () => {
       "/api/salesInvoice/organizations/:id/sales-invoices/:inv/post",
       (c) => c.json({ ok: status < 400 }, status as 200)
     )
-    a.post("/api/salesOrder/organizations/:id/sales-orders/:inv/confirm", (c) =>
-      c.json({ ok: true })
+    a.post(
+      "/api/customerPayment/organizations/:id/customer-payments/:inv/post",
+      (c) => c.json({ ok: true })
     )
     return a
   }
@@ -79,6 +80,24 @@ describe("documents per month limit (real database)", () => {
         "POST",
         `/x/organizations/${orgId}/sales-orders/${id}/confirm`
       )
+    ).toBe(orgId)
+    expect(
+      matchIssuingRoute(
+        "POST",
+        `/x/organizations/${orgId}/purchase-orders/${id}/confirm`
+      )
+    ).toBe(orgId)
+    expect(
+      matchIssuingRoute(
+        "POST",
+        `/x/organizations/${orgId}/sales-orders/${id}/cancel`
+      )
+    ).toBeNull()
+    expect(
+      matchIssuingRoute(
+        "POST",
+        `/x/organizations/${orgId}/customer-payments/${id}/post`
+      )
     ).toBeNull()
   })
 
@@ -101,7 +120,7 @@ describe("documents per month limit (real database)", () => {
 
   it("does not count other routes", async () => {
     const r = await app().request(
-      `/api/salesOrder/organizations/${orgId}/sales-orders/${id}/confirm`,
+      `/api/customerPayment/organizations/${orgId}/customer-payments/${id}/post`,
       { method: "POST" }
     )
     expect(r.status).toBe(200)

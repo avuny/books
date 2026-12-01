@@ -22,20 +22,27 @@ import { db as defaultDb } from "./db.js"
  * count too many; a reconcile job is planned for that (attachments spec section 6 has the same
  * design for bytes).
  *
- * Which document types count is data in this list. Counted: the financial documents (invoices,
- * bills, credit notes). Not counted: orders, receipts, deliveries, payments. Reversing a document
- * does not give the count back.
+ * Which document types count is data in this list (owner decision, Khaled, relayed on #479):
+ * sales invoices, bills and credit notes when posted, sales and purchase orders when confirmed.
+ * Not counted: drafts, quotations, payments, journal entries, deliveries, receipts and other stock
+ * documents. A retry of an already issued document fails (4xx) and so is given back, which keeps
+ * "once at the first transition". Cancelling or reversing a document does not give the count back.
  */
 export const DOCUMENT_LIMIT_KEY = "limit.documents_per_month"
 
 export const ISSUING_ROUTES: readonly RegExp[] = [
-  "sales-invoices",
-  "sales-credit-notes",
-  "vendor-bills",
-  "supplier-credit-notes",
+  ["sales-invoices", "post"],
+  ["sales-credit-notes", "post"],
+  ["vendor-bills", "post"],
+  ["supplier-credit-notes", "post"],
+  ["sales-orders", "confirm"],
+  ["purchase-orders", "confirm"],
 ].map(
-  (seg) =>
-    new RegExp(`/organizations/([0-9a-f-]{36})/${seg}/[0-9a-f-]{36}/post$`, "i")
+  ([seg, action]) =>
+    new RegExp(
+      `/organizations/([0-9a-f-]{36})/${seg}/[0-9a-f-]{36}/${action}$`,
+      "i"
+    )
 )
 
 export function matchIssuingRoute(method: string, path: string): string | null {
