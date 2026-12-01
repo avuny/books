@@ -52,12 +52,24 @@ export const offlineTables = [
   'sales_invoices',
   'customer_payments',
   'stock_movements',
-  'purchase_orders',
+  'stock_movement_lines',
 ] as const;
+// NOTE (2026-12-01, SyncEngine Phase 3): `purchase_orders` was listed
+// here but has NO table in this schema, NO stream, and the server
+// change feed cannot emit it — `SYNC_ENTITIES` in
+// @avuny/contracts/sync is exactly the six entities applyChange
+// handles. It was removed rather than silently adding a table with
+// no feed behind it. If purchase orders ever become syncable, the
+// contract, the stream, the table and the apply mapping must land
+// together; the contract test in
+// src/lib/sync/__tests__/sync-contract.test.ts fails loudly until
+// they do.
 
 /** Per-record sync state shown in the UI: pending / synced / failed. */
 export const syncStatus = () => text('sync_status').notNull().default('pending');
 export const lastSyncedAt = () => text('last_synced_at');
+/** Server `updatedAt` of the row, as carried by the change feed (ISO datetime). Distinct from `lastSyncedAt` (when the phone applied it). */
+export const updatedAtCol = () => text('updated_at');
 export const versionCol = () => integer('version').notNull().default(1);
 
 export const outbox = sqliteTable(
@@ -87,6 +99,22 @@ export const syncState = sqliteTable(
     lastCheckpoint: text('last_checkpoint'),
     lastSyncAt: text('last_sync_at'),
     schemaVersion: integer('schema_version').notNull().default(1),
+    /**
+     * One-owner sync engine (SyncEngine Phase 2/3, see
+     * src/lib/sync/engine.ts). 'powersync' | 'checkpoint'; NULL means
+     * "never chosen" and reads as 'checkpoint' — when PowerSync is
+     * not configured at all, the engine is 'checkpoint'. Restarts
+     * resume the same owner. Read by getDb()'s engine routing.
+     */
+    syncEngine: text('sync_engine'),
+    /**
+     * Engine-switch guard, persisted alongside the owner: 1 while a
+     * switch is in flight (disconnect old engine → snapshot/connect
+     * new engine). While set, no engine's apply path may run — a
+     * pull that lands mid-switch would write rows the new engine
+     * is about to replace. Mirrored in memory in engine.ts.
+     */
+    syncSwitching: integer('sync_switching').notNull().default(0),
   },
   (t) => [primaryKey({ columns: [t.tenantId, t.userId, t.deviceId] })],
 );
@@ -97,9 +125,13 @@ export const items = sqliteTable(
     id: text('id').primaryKey(),
     tenantId: text('tenant_id').notNull(),
     name: text('name').notNull(),
+    /** Server SKU (nullable in the item DTO). Was insert-only-missing before Phase 3: the old apply mapped `name` only. */
+    sku: text('sku'),
+    /** Server `isActive` (1/0). Inactive items stay on the phone (they may still be referenced by old documents) but must not be offered for new sales. */
+    isActive: integer('is_active').notNull().default(1),
     version: versionCol(),
     syncStatus: syncStatus(),
-    updatedAt: text('updated_at'),
+    updatedAt: updatedAtCol(),
     lastSyncedAt: lastSyncedAt(),
   },
   (t) => [index('items_tenant_idx').on(t.tenantId)],
@@ -110,9 +142,13 @@ export const parties = sqliteTable(
   {
     id: text('id').primaryKey(),
     tenantId: text('tenant_id').notNull(),
+    /** Server `displayName` (the party DTO has no `name` field — the old apply read `data.name`, which the server never sends). */
     name: text('name').notNull(),
+    /** Server `partyType` (e.g. CUSTOMER / SUPPLIER). */
+    partyType: text('party_type'),
     version: versionCol(),
     syncStatus: syncStatus(),
+    updatedAt: updatedAtCol(),
     lastSyncedAt: lastSyncedAt(),
   },
   (t) => [index('parties_tenant_idx').on(t.tenantId)],
@@ -126,6 +162,7 @@ export const itemCategories = sqliteTable(
     name: text('name').notNull(),
     version: versionCol(),
     syncStatus: syncStatus(),
+    updatedAt: updatedAtCol(),
     lastSyncedAt: lastSyncedAt(),
   },
   (t) => [index('item_categories_tenant_idx').on(t.tenantId)],
@@ -140,6 +177,7 @@ export const units = sqliteTable(
     symbol: text('symbol'),
     version: versionCol(),
     syncStatus: syncStatus(),
+    updatedAt: updatedAtCol(),
     lastSyncedAt: lastSyncedAt(),
   },
   (t) => [index('units_tenant_idx').on(t.tenantId)],
@@ -153,6 +191,7 @@ export const unitCollections = sqliteTable(
     name: text('name').notNull(),
     version: versionCol(),
     syncStatus: syncStatus(),
+    updatedAt: updatedAtCol(),
     lastSyncedAt: lastSyncedAt(),
   },
   (t) => [index('unit_collections_tenant_idx').on(t.tenantId)],
@@ -166,6 +205,7 @@ export const warehouses = sqliteTable(
     name: text('name').notNull(),
     version: versionCol(),
     syncStatus: syncStatus(),
+    updatedAt: updatedAtCol(),
     lastSyncedAt: lastSyncedAt(),
   },
   (t) => [index('warehouses_tenant_idx').on(t.tenantId)],
@@ -181,6 +221,7 @@ export const warehouseLocations = sqliteTable(
     code: text('code'),
     version: versionCol(),
     syncStatus: syncStatus(),
+    updatedAt: updatedAtCol(),
     lastSyncedAt: lastSyncedAt(),
   },
   (t) => [index('warehouse_locations_tenant_idx').on(t.tenantId)],
@@ -203,6 +244,7 @@ export const salesOrders = sqliteTable(
     totalAmount: text('total_amount'),
     version: versionCol(),
     syncStatus: syncStatus(),
+    updatedAt: updatedAtCol(),
     lastSyncedAt: lastSyncedAt(),
   },
   (t) => [index('sales_orders_tenant_idx').on(t.tenantId)],
@@ -226,6 +268,7 @@ export const salesInvoices = sqliteTable(
     totalAmount: text('total_amount'),
     version: versionCol(),
     syncStatus: syncStatus(),
+    updatedAt: updatedAtCol(),
     lastSyncedAt: lastSyncedAt(),
   },
   (t) => [index('sales_invoices_tenant_idx').on(t.tenantId)],
@@ -251,6 +294,7 @@ export const customerPayments = sqliteTable(
     expiresAt: text('expires_at'),
     version: versionCol(),
     syncStatus: syncStatus(),
+    updatedAt: updatedAtCol(),
     lastSyncedAt: lastSyncedAt(),
   },
   (t) => [index('customer_payments_tenant_idx').on(t.tenantId)],
@@ -272,11 +316,51 @@ export const stockMovements = sqliteTable(
     sourceType: text('source_type'),
     sourceId: text('source_id'),
     status: text('status').notNull().default('CAPTURED'),
+    /** Server `postedAt` (the movement DTO carries it; the old apply dropped it, so movements could not be ordered chronologically for on-hand derivation). */
+    postedAt: text('posted_at'),
     version: versionCol(),
     syncStatus: syncStatus(),
+    updatedAt: updatedAtCol(),
     lastSyncedAt: lastSyncedAt(),
   },
   (t) => [index('stock_movements_tenant_idx').on(t.tenantId)],
+);
+
+/**
+ * Stock movement LINES (SyncEngine Phase 3).
+ *
+ * Decision (pinned, do not silently change): the server change feed
+ * carries `stock_movement_lines` — the posted movement DTO has a
+ * `lines` array and the capture patch has one too — so the client
+ * STORES them in this table instead of deriving from the movement
+ * row. Deriving would drop per-item/per-location quantities, and
+ * on-hand is derived from movements (audit §1.1: "the phone derives
+ * on-hand from movements"), which is impossible without the lines.
+ * Lines are owned by their movement: applyChange replaces a
+ * movement's lines wholesale on upsert and deletes them on movement
+ * delete; bootstrap wipes them with the synced movements. Lines are
+ * never written by local capture code (captures live in the outbox
+ * + the movement row), so wiping them on bootstrap loses no local
+ * work. A capture line has no server id — its stored id is the
+ * deterministic `${movementId}:${lineNo}` (see checkpoint.ts).
+ * No FKs exist in this sqlite schema (see checkpoint.ts) — the
+ * movementId link is by convention, enforced by the apply order.
+ */
+export const stockMovementLines = sqliteTable(
+  'stock_movement_lines',
+  {
+    id: text('id').primaryKey(),
+    movementId: text('movement_id').notNull(),
+    lineNo: integer('line_no').notNull(),
+    itemId: text('item_id').notNull(),
+    batchId: text('batch_id'),
+    fromLocationId: text('from_location_id'),
+    toLocationId: text('to_location_id'),
+    /** Positive decimal string in the item's base unit, as the server sends it. */
+    quantity: text('quantity').notNull(),
+    tenantId: text('tenant_id').notNull(),
+  },
+  (t) => [index('stock_movement_lines_movement_idx').on(t.movementId)],
 );
 
 /**
@@ -327,6 +411,7 @@ export const schema = {
   parties,
   salesInvoices,
   salesOrders,
+  stockMovementLines,
   stockMovements,
   syncState,
   unitCollections,
