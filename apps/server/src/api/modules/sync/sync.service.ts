@@ -1365,8 +1365,11 @@ export function createSyncService(deps: SyncServiceDeps) {
     /**
      * GET /sync/powersync/token (Phase 3). Issues the JWT the phone
      * presents to PowerSync. Fails with
-     * SYNC_POWERSYNC_NOT_CONFIGURED when the server has no key —
-     * the phone then keeps using checkpoint pull.
+     * SYNC_POWERSYNC_NOT_CONFIGURED when the server has no signing
+     * key — the phone then keeps using checkpoint pull. RS256 by
+     * default (15-minute TTL); HS256 only behind the dev flags.
+     * `powerSync` (test override) aside, the signing config comes
+     * from the global server config — never from the request.
      */
     async getPowerSyncToken(
       actorId: string,
@@ -1376,8 +1379,14 @@ export function createSyncService(deps: SyncServiceDeps) {
     ): Promise<Result<PowerSyncTokenResponse, SyncCode>> {
       if (!(await can(actorId, P.PULL, orgId))) return forbidden()
       const result = await issuePowerSyncToken(
-        {
+        deps.powerSync ?? {
           privateKey: config.POWERSYNC_PRIVATE_KEY,
+          privateKeyJwk: config.POWERSYNC_PRIVATE_KEY_JWK,
+          kid: config.POWERSYNC_KID,
+          audience: config.POWERSYNC_AUDIENCE,
+          signingMode: config.POWERSYNC_SIGNING_MODE,
+          tokenTtlSeconds: config.POWERSYNC_TOKEN_TTL_SECONDS,
+          allowDevAuth: config.ALLOW_DEV_POWERSYNC_AUTH,
           endpoint: config.POWERSYNC_ENDPOINT,
         },
         { userId, orgId, deviceId }
