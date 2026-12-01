@@ -1,9 +1,18 @@
-import { readFileSync } from "node:fs"
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs"
 import { dirname, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
-import { beforeAll, describe, expect, it } from "vitest"
+import { beforeAll, describe, expect, it, vi } from "vitest"
 import { PowerSyncTokenResponseSchema } from "@avuny/contracts/sync"
 import { loadConfig } from "../../../config.js"
+import { createSyncService } from "../sync.service.js"
+import {
+  createFakeSyncRepository,
+  FakeActivityLog,
+  FakeMembershipPort,
+  FakePermissionChecker,
+  FakeReferencePort,
+  FakeSalesOrderPort,
+} from "../testing.js"
 import {
   createPowerSyncToken,
   issuePowerSyncToken,
@@ -397,5 +406,205 @@ describe("PowerSync config validation", () => {
       POWERSYNC_KID: KID,
     })
     expect(config.POWERSYNC_KID).toBe(KID)
+  })
+})
+
+describe("getPowerSyncToken — org membership (service)", () => {
+  function setup(opts: {
+    allow: boolean
+    isMember?: boolean
+    withMemberships?: boolean
+  }) {
+    const repository = createFakeSyncRepository()
+    const permissions = new FakePermissionChecker(opts.allow)
+    const activityLog = new FakeActivityLog()
+    const salesOrders = new FakeSalesOrderPort()
+    const references = new FakeReferencePort()
+    const memberships = new FakeMembershipPort(opts.isMember ?? true)
+    const service = createSyncService({
+      repository,
+      permissions,
+      activityLog,
+      salesOrders,
+      references,
+      powerSync: { privateKeyJwk: privateJwk, kid: KID },
+      ...(opts.withMemberships === false ? {} : { memberships }),
+    })
+    return { service, permissions, memberships }
+  }
+
+  it("mints for an active member with pull:sync", async () => {
+    const t = setup({ allow: true, isMember: true })
+    const result = await t.service.getPowerSyncToken(
+      USER_ID,
+      ORG_ID,
+      USER_ID,
+      DEVICE_ID
+    )
+    expect(result.success).toBe(true)
+    if (result.success) {
+      const { payload } = await verifyRs256(
+        result.data.token,
+        publicJwk,
+        POWERSYNC_DEFAULT_AUDIENCE,
+        new Date()
+      )
+      expect(payload.org_id).toBe(ORG_ID)
+    }
+    expect(t.memberships.checks).toEqual([{ userId: USER_ID, orgId: ORG_ID }])
+  })
+
+  it("refuses 403 for a user who is not a member of the org, even with pull:sync allowed", async () => {
+    const t = setup({ allow: true, isMember: false })
+    const result = await t.service.getPowerSyncToken(
+      USER_ID,
+      ORG_ID,
+      USER_ID,
+      DEVICE_ID
+    )
+    expect(result).toMatchObject({
+      success: false,
+      error: "ROLE_PERMISSION_DENIED",
+    })
+  })
+
+  it("refuses 403 without pull:sync even for a member", async () => {
+    const t = setup({ allow: false, isMember: true })
+    const result = await t.service.getPowerSyncToken(
+      USER_ID,
+      ORG_ID,
+      USER_ID,
+      DEVICE_ID
+    )
+    expect(result).toMatchObject({
+      success: false,
+      error: "ROLE_PERMISSION_DENIED",
+    })
+  })
+
+  it("still mints on permission alone when no membership port is wired (RBAC resolver is the fallback)", async () => {
+    const t = setup({ allow: true, withMemberships: false })
+    const result = await t.service.getPowerSyncToken(
+      USER_ID,
+      ORG_ID,
+      USER_ID,
+      DEVICE_ID
+    )
+    expect(result.success).toBe(true)
+  })
+})
+
+describe("PowerSync secrets stay server-side", () => {
+  it("no signing secret appears anywhere in the mobile tree", () => {
+    const mobileRoot = resolve(here, "../../../../../../../apps/mobile")
+    expect(existsSync(mobileRoot)).toBe(true)
+    const skipDirs = new Set(["node_modules", ".git", ".expo", "dist", "build"])
+    const files: string[] = []
+    const walk = (dir: string) => {
+      for (const entry of readdirSync(dir)) {
+        const path = resolve(dir, entry)
+        if (statSync(path).isDirectory()) {
+          if (!skipDirs.has(entry)) walk(path)
+        } else {
+          files.push(path)
+        }
+      }
+    }
+    walk(mobileRoot)
+    expect(files.length).toBeGreaterThan(50)
+
+    // Values / identifiers that must never reach the phone: the
+    // private-JWK env var, any JWK private-key handle, any PEM
+    // private key, or an env-prefixed (bundled) copy of the secret.
+    // (EXPO_PUBLIC_POWERSYNC_URL — the public endpoint — is fine
+    // and intentionally not forbidden: the URL is not a secret.)
+    const forbidden = [
+      "POWERSYNC_PRIVATE_KEY_JWK",
+      "EXPO_PUBLIC_POWERSYNC_PRIVATE_KEY",
+      "EXPO_PUBLIC_POWERSYNC_KEY",
+      "privateKeyJwk",
+      "BEGIN RSA PRIVATE KEY",
+      "BEGIN PRIVATE KEY",
+      "BEGIN EC PRIVATE KEY",
+      "BEGIN OPENSSH PRIVATE KEY",
+    ]
+    // The bare name POWERSYNC_PRIVATE_KEY appears exactly once in
+    // the mobile tree, in a doc comment in powersync.ts naming the
+    // server env var — a name in a comment is not secret material
+    // and cannot reach the bundle. Any other occurrence fails.
+    const commentOnlyOccurrences: string[] = []
+    for (const file of files) {
+      let content: string
+      try {
+        content = readFileSync(file, "utf8")
+      } catch {
+        continue
+      }
+      if (content.includes("\0")) continue
+      for (const needle of forbidden) {
+        expect(content, `${file} must not contain ${needle}`).not.toContain(needle)
+      }
+      for (const [index, line] of content.split("\n").entries()) {
+        if (!line.includes("POWERSYNC_PRIVATE_KEY")) continue
+        const trimmed = line.trim()
+        if (trimmed.startsWith("*") || trimmed.startsWith("//")) {
+          commentOnlyOccurrences.push(`${file}:${index + 1}`)
+        } else {
+          expect(
+            `${file}:${index + 1}: POWERSYNC_PRIVATE_KEY outside a comment`
+          ).toBe("")
+        }
+      }
+    }
+    expect(commentOnlyOccurrences.length).toBeGreaterThanOrEqual(1)
+  })
+
+  it("the config loader never logs secret values, and its errors never echo them", () => {
+    const marker = "SECRET-MARKER-not-json"
+    const spies = [
+      vi.spyOn(console, "log").mockImplementation(() => {}),
+      vi.spyOn(console, "info").mockImplementation(() => {}),
+      vi.spyOn(console, "warn").mockImplementation(() => {}),
+      vi.spyOn(console, "error").mockImplementation(() => {}),
+      vi.spyOn(console, "debug").mockImplementation(() => {}),
+    ]
+    try {
+      const config = loadConfig({
+        NODE_ENV: "test",
+        DATABASE_URL: "postgres://user:pass@localhost:5432/avuny_test",
+        ACCESS_TOKEN_SECRET: "a".repeat(32),
+        VERIFICATION_TOKEN_SECRET: "b".repeat(32),
+        OTP_SECRET: "c".repeat(32),
+        AUDIT_HMAC_SECRET: "d".repeat(32),
+        RESEND_API_KEY: "test-resend-key",
+        EMAIL_FROM: "test@example.com",
+        POWERSYNC_PRIVATE_KEY_JWK: JSON.stringify(privateJwk),
+        POWERSYNC_KID: KID,
+      })
+      expect(config.POWERSYNC_KID).toBe(KID)
+      for (const spy of spies) {
+        expect(spy).not.toHaveBeenCalled()
+      }
+      let message = ""
+      try {
+        loadConfig({
+          NODE_ENV: "test",
+          DATABASE_URL: "postgres://user:pass@localhost:5432/avuny_test",
+          ACCESS_TOKEN_SECRET: "a".repeat(32),
+          VERIFICATION_TOKEN_SECRET: "b".repeat(32),
+          OTP_SECRET: "c".repeat(32),
+          AUDIT_HMAC_SECRET: "d".repeat(32),
+          RESEND_API_KEY: "test-resend-key",
+          EMAIL_FROM: "test@example.com",
+          POWERSYNC_PRIVATE_KEY_JWK: marker,
+        })
+      } catch (err) {
+        message = (err as Error).message
+      }
+      expect(message).toContain("POWERSYNC_PRIVATE_KEY_JWK")
+      expect(message).not.toContain(marker)
+    } finally {
+      for (const spy of spies) spy.mockRestore()
+    }
   })
 })
