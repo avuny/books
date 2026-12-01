@@ -294,7 +294,7 @@ export function toUnitPricesInput(rows: UnitPriceValue[] | undefined) {
  * `currencyDigits` (decimal places of the organization currency) converts each opening-stock cost
  * from the MAJOR units the user sees to the MINOR-unit decimal string the item API expects; the
  * shift is exact, so a cost with up to 6 decimals stays exact ("0.123456" at exponent 2 becomes
- * "12345.6" minor).
+ * "12.3456" minor).
  */
 export function toCreateItemInput(
   values: CreateItemFormValues,
