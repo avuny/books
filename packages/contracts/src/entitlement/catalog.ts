@@ -6,7 +6,7 @@ import {
 /**
  * The entitlement catalog as defined in code (PLATFORM-ADMIN-SPEC 4.1). The seed syncs it into the
  * `catalog_*` tables. Keys are added here only together with the code that enforces them (SPEC 2.4,
- * R7), so `ENTITLEMENT_FEATURE_CATALOG` and `ENTITLEMENT_LIMIT_CATALOG` start empty. What a plan includes, and the values of
+ * R7). `ENTITLEMENT_FEATURE_CATALOG` is still empty; `ENTITLEMENT_LIMIT_CATALOG` holds the limits that are enforced. What a plan includes, and the values of
  * features and limits per plan, are data configured in the admin app, not listed here.
  */
 
@@ -61,4 +61,23 @@ export const ENTITLEMENT_MODULE_CATALOG: readonly CatalogModuleDefinition[] =
 
 export const ENTITLEMENT_FEATURE_CATALOG: readonly CatalogFeatureDefinition[] =
   []
-export const ENTITLEMENT_LIMIT_CATALOG: readonly CatalogLimitDefinition[] = []
+export const ENTITLEMENT_LIMIT_CATALOG: readonly CatalogLimitDefinition[] = [
+  {
+    key: "limit.users",
+    label: "Users",
+    unit: "users",
+    scope: "organization",
+    defaultValue: -1,
+    enforcedBy: "organization-user, organization-invitation",
+    sort: 10,
+  },
+  {
+    key: "limit.orgs_per_user",
+    label: "Organizations per user",
+    unit: "organizations",
+    scope: "user",
+    defaultValue: -1,
+    enforcedBy: "organization",
+    sort: 20,
+  },
+]
