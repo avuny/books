@@ -36,8 +36,9 @@ Statutory rule (Khaled): statutory rates, tax brackets, social insurance rules, 
 
 - Mobile and offline sync (#408, #439): Avuny-Bot-006 (Khaled, 19:56, relayed). Arabic sync status and conflict wording is reviewed by Khaled after merge and does not block #408. The reconstructed Arabic keys are a follow-up item for his native review. D-12 and D-13 gates still apply.
 
+- HR implementation (D-14): Avuny-Bot-007 (Khaled, WhatsApp 2026-12-01 22:40, relayed by Main). Bot-007 starts at hr_core phase 0 per `docs/modules/hr/KICKOFF.md`. D-15 (Tax owner) and D-18 (statutory signer) are still pending, so payroll stays blocked and statutory figures stay DRAFT.
+
 ## B. Pending, not decided
-- D-14 HR implementation owner. Pending Khaled.
 - D-15 Tax implementation owner. Pending Khaled.
 - D-18 named person who signs off statutory figures. The statutory rule above is his stated process, the name is not given (accountant verifies, Khaled approves).
 - D-22 first billing provider. Khaled 19:39: "Maybe Paymob". Leaning Paymob, to confirm. Tentative only. Keep the adapter provider-agnostic. No Paymob-specific build and no credentials until he confirms.
