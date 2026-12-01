@@ -19,6 +19,9 @@
     "NODE_ENV": "production",
     "COOKIE_SAMESITE": "none",
     "WEB_APP_URL": "https://avuny-books-web.khaledeveloper.workers.dev",
-    "CORS_ORIGINS": "https://avuny-books-web.khaledeveloper.workers.dev"
+    "CORS_ORIGINS": "https://avuny-books-web.khaledeveloper.workers.dev",
+    "POWERSYNC_AUDIENCE": "avuny-powersync",
+    "POWERSYNC_SIGNING_MODE": "rs256",
+    "POWERSYNC_TOKEN_TTL_SECONDS": "900"
   }
 }
