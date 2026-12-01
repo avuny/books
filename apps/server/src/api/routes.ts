@@ -57,6 +57,7 @@ import { warehouseRoutes } from "./modules/warehouse/index.js"
 import { warehouseLocationRoutes } from "./modules/warehouse-location/index.js"
 // [codegen:imports:end]
 import { config } from "./index.js"
+import { MODULE_ROUTE_GROUPS, createModuleGate } from "./module-gate.js"
 
 const APP_NAME = "hono-worker-api"
 const APP_VERSION = "1.0.0"
@@ -110,6 +111,11 @@ app.use(
 app.use(resolveRequestLanguageMiddleware)
 app.use(requestId())
 app.use(requestLogger())
+
+// Module gate: one entry per route group in MODULE_ROUTE_GROUPS (module-gate.ts).
+for (const [prefix, modules] of Object.entries(MODULE_ROUTE_GROUPS)) {
+  app.use(`/${prefix}/*`, createModuleGate(modules))
+}
 
 // ── Routes ────────────────────────────────────────────────────────────────────
 app.route("/", healthRoute)
