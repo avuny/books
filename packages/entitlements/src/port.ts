@@ -41,6 +41,9 @@ export function isFeatureEffective(
   snapshot: EntitlementSnapshot,
   key: string
 ): EffectiveResult {
+  const state = snapshot.featureStates?.[key]
+  if (state === "frozen") return { effective: false, reason: "frozen" }
+  if (state === "off") return { effective: false, reason: "off" }
   const value = snapshot.features[key]
   if (value === undefined) return { effective: false, reason: "locked" }
   if (value === false || value === "")
