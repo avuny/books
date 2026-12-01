@@ -1,7 +1,7 @@
 import { db } from "../../db.js"
 import { permissionChecker } from "../role/index.js"
 import { activityLogService } from "../activity-log/index.js"
-import { DummyLimits } from "./testing.js"
+import { createEntitlementLimits } from "./limits.js"
 import { createOrganizationUserRepository } from "./organization-user.repository.js"
 import { createOrganizationUserService } from "./organization-user.service.js"
 import type { OrganizationUserService } from "./organization-user.types.js"
@@ -15,7 +15,7 @@ export function getOrganizationUserService(): OrganizationUserService {
       repository,
       permissions: permissionChecker,
       activityLog: activityLogService,
-      limits: new DummyLimits(),
+      limits: createEntitlementLimits(),
     })
   }
 
