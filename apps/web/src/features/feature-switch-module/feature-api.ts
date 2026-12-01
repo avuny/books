@@ -82,3 +82,17 @@ export function useFeatureActions(orgId: string) {
     },
   }
 }
+
+/**
+ * Whether a feature is on for this organization. Quiet while loading and on error: a feature
+ * counts as off until the answer arrives, so a picker never flashes for an organization without it.
+ * The cache is shared with the Settings > Features page.
+ */
+export function useFeatureEnabled(orgId: string, feature: string): boolean {
+  const q = useListOrganizationFeatures(orgId, {
+    query: { retry: false, staleTime: 60_000 },
+  })
+  const key = feature.startsWith("feature.") ? feature : `feature.${feature}`
+  const list = (q.data?.data?.features ?? []) as FeatureView[]
+  return list.some((f) => f.key === key && f.state === "enabled")
+}
