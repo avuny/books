@@ -33,7 +33,7 @@ describe(
       db
         .select()
         .from(journalEntryLines)
-        .where(eq(journalEntryLines.entryId, entryId))
+        .where(eq(journalEntryLines.journalEntryId, entryId))
 
     it("posts to the chosen payment account, and to the mapped one when none is chosen", async () => {
       const [extra] = await db
