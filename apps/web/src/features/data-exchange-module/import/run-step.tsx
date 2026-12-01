@@ -8,6 +8,7 @@ import { Label } from "@workspace/ui/components/label"
 import { apiErrorMessage, fill } from "@workspace/ui/lib/api-error"
 import type { ImportJobDto, ImportPreviewResponse } from "@avuny/contracts"
 
+import { ReconciliationPanel } from "./reconciliation-panel"
 import { advanceImportJob, beginImport, cancelImportJob, fetchImportPreview, fetchRejectedReport, runValidation } from "./import-api"
 
 type Phase = "validating" | "review" | "processing" | "done"
@@ -189,6 +190,7 @@ export function RunStep({ orgId, jobId }: { orgId: string; jobId: string }) {
               {t("import.run.downloadRejected")}
             </Button>
           ) : null}
+          {job.entity === "item_opening_stock" && job.createdCount > 0 ? <ReconciliationPanel orgId={orgId} jobId={jobId} /> : null}
         </div>
       ) : null}
       {error && phase !== "validating" ? (

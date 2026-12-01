@@ -404,3 +404,10 @@ Owner approval: 2026-12-01 6:11 PM. Reconciliation is a reusable accounting capa
 - A mismatch never changes the job status and never reverses or deletes anything. The warning only appears after a verification was run (POST reconciliation); nothing is verified automatically.
 - Files: `reconciliation-warning.ts` (pure), `data-exchange.service.ts` getJob, contract `ImportJobDtoSchema.warnings`.
 - Not done: the web screen per item and warehouse (part C). Not tested here: full server type check (memory), CI is the first one.
+
+## Phase 15 part 9: reconciliation panel in the import wizard, part C (#142, Bot-004, 2026-12-02)
+
+- New `reconciliation-panel.tsx` in the import wizard (shown on the done step of an `item_opening_stock` job with created rows): the latest stored run (GET), a "Verify now" button (POST), the state (Passed, Mismatch, Not verified), counts, checked time, and a table per row with item, warehouse, check, expected, posted and a plain reason. Mismatches first. A mismatch or not verified run shows the matching warning text. English and Arabic strings under `import.reconciliation`.
+- Read only: no reverse, delete or fix action exists on this screen.
+- Values are shown as stored (integer minor units for value, base units for quantity). Item and warehouse show a short id (full id on hover); names are not looked up yet.
+- Not done: the panel is not on the import history page for old jobs, no item and warehouse names, no export of the result. Not tested: not click-tested in a browser, no screenshot taken; only the pure sort and truncation model has unit tests. The web type check runs in CI (the API client is generated there).
