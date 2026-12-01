@@ -63,7 +63,7 @@ describe("syncCatalog (real database)", () => {
     )
     const dropped = await syncCatalog(db, {
       modules: without,
-      features: [],
+      features: ENTITLEMENT_FEATURE_CATALOG,
       limits: ENTITLEMENT_LIMIT_CATALOG,
     })
     expect(dropped.deactivated).toBe(1)
@@ -74,7 +74,7 @@ describe("syncCatalog (real database)", () => {
     expect(off?.isActive).toBe(false)
     const back = await syncCatalog(db, {
       modules: ENTITLEMENT_MODULE_CATALOG,
-      features: [],
+      features: ENTITLEMENT_FEATURE_CATALOG,
       limits: ENTITLEMENT_LIMIT_CATALOG,
     })
     expect(back.reactivated).toBe(1)
@@ -94,7 +94,7 @@ describe("syncCatalog (real database)", () => {
       (
         await syncCatalog(db, {
           modules: ENTITLEMENT_MODULE_CATALOG,
-          features: [feature],
+          features: [...ENTITLEMENT_FEATURE_CATALOG, feature],
           limits: ENTITLEMENT_LIMIT_CATALOG,
         })
       ).inserted
@@ -106,6 +106,7 @@ describe("syncCatalog (real database)", () => {
     await syncCatalog(db, {
       modules: ENTITLEMENT_MODULE_CATALOG,
       features: [
+        ...ENTITLEMENT_FEATURE_CATALOG,
         {
           ...feature,
           enumValues: ["basic", "plus", "full"],
@@ -126,7 +127,7 @@ describe("syncCatalog (real database)", () => {
     // remove the test feature again so other tests see an empty feature catalog
     await syncCatalog(db, {
       modules: ENTITLEMENT_MODULE_CATALOG,
-      features: [],
+      features: ENTITLEMENT_FEATURE_CATALOG,
       limits: ENTITLEMENT_LIMIT_CATALOG,
     })
   })
