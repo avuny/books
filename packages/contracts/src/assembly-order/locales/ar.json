@@ -96,6 +96,7 @@
     "addComponent": "إضافة مكوّن",
     "outputs": "الناتج",
     "saveDraft": "حفظ كمسودة",
-    "postUnavailable": "النشر غير متاح في هذه النسخة بعد."
+    "postUnavailable": "النشر غير متاح في هذه النسخة بعد.",
+    "itemOrders": "أوامر التجميع"
   }
 }
