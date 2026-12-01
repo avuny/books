@@ -161,6 +161,13 @@ export interface DataExchangeServiceDeps {
     | { success: true; data: import("@avuny/contracts").TrialBalanceResponse }
     | { success: false; error: string; msg: string }
   >
+  /** Read only: stock lines and journal entries of opening stock postings, for the persisted verification. */
+  postedOpening?: (orgId: string, sourceIds: readonly string[]) => Promise<Map<string, import("./opening-stock-verify.js").PostedOpening>>
+  /** Append only storage of reconciliation runs (accounting/reconciliation.repository.ts). */
+  reconciliation?: {
+    insertRun: (run: import("../accounting/reconciliation.repository.js").NewReconciliationRun) => Promise<import("@avuny/contracts").ReconciliationRun>
+    latestRun: (orgId: string, subjectType: string, subjectId: string) => Promise<import("@avuny/contracts").ReconciliationRun | null>
+  }
   /** Per entity: how a validated row is written. Only entities with a writer can be started. */
   writers?: Readonly<Record<string, EntityWriter>>
   /** Per entity: one keyset page of rows for export. Entities without a reader cannot be exported. */
