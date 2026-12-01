@@ -1,12 +1,14 @@
 import { beforeAll, describe, expect, it } from "vitest"
 import {
   DASHBOARD_WIDGET_IDS,
+  DASHBOARD_WIDGETS,
   RoleErrorCode,
   parsePermissionKey,
   type DashboardLayout,
   type PermissionKey,
 } from "@avuny/contracts"
 import { recomputeEntitlements } from "@avuny/entitlements"
+import { getPermissionChecker } from "../role/index.js"
 import {
   organizationEntitlementOverrides,
   organizationModules,
@@ -167,19 +169,44 @@ describe("dashboard role matrix (integration)", { timeout: 120_000 }, () => {
       { key: "read:item" },
     ])
     const layout = expectOk(await mixed.api.get<DashboardLayout>(`${base}/layout`), 200).widgets.map((w) => w.id)
-    // Allowed means "not refused": a widget may still answer another status (for example a failing read),
-    // but a refused one is 403 (not allowed) or 404 (module off / unknown).
-    const direct: string[] = []
+    // Reference: the old serial algorithm, run with the real checker for this member. A widget is
+    // permitted when its access rule passes (mode all: every key; mode any: at least one).
+    const checker = getPermissionChecker()
+    const permitted = new Set<string>()
+    for (const w of DASHBOARD_WIDGETS) {
+      const answers: boolean[] = []
+      for (const key of w.access.keys) answers.push(await checker.check({ userId: mixed.id }, key, { orgId: org.id }))
+      if (w.access.mode === "all" ? answers.every(Boolean) : answers.some(Boolean)) permitted.add(w.id)
+    }
     const statuses: Record<string, number> = {}
+    const codes: Record<string, string | undefined> = {}
     for (const id of DASHBOARD_WIDGET_IDS) {
       const res = await mixed.api.get(`${base}/widgets/${id}`)
       statuses[id] = res.status
-      if (res.status !== 403 && res.status !== 404) direct.push(id)
+      codes[id] = (res.body as { code?: string } | undefined)?.code
     }
-    expect(layout.length).toBeGreaterThan(0)
+    for (const id of DASHBOARD_WIDGET_IDS) {
+      if (layout.includes(id)) {
+        // Listed: the reference allows it and the direct call is not a permission refusal.
+        expect(permitted.has(id), `${id} listed but not permitted`).toBe(true)
+        expect(statuses[id], `${id} listed but direct call refused`).not.toBe(403)
+      } else if (!permitted.has(id)) {
+        // Not permitted: the direct call is refused with 403.
+        expect(statuses[id], `${id} hidden, direct status`).toBe(403)
+      } else {
+        // Permitted but not listed (module off or no handler): it must answer 404, never 200.
+        expect(statuses[id], `${id} permitted but missing from layout`).toBe(404)
+      }
+    }
+    // A listed widget that answers 404 is the handler saying its data is not available (accounting not
+    // initialised in this fresh organization), not a permission refusal: 403 is the permission code.
+    for (const id of layout) {
+      if (statuses[id] === 404) expect(codes[id], `${id} 404 code`).toBe("DASHBOARD_WIDGET_NOT_FOUND")
+    }
+    expect([...layout].sort()).toEqual(
+      ["attention", "cash_breakdown", "cash_on_hand", "expenses", "income", "main_chart", "net_profit", "stock_value"]
+    )
     expect(layout).not.toContain("sales")
-    expect(layout).not.toContain("stock_snapshot")
-    expect({ layout: [...layout].sort(), statuses }).toEqual({ layout: [...direct].sort(), statuses })
     const order = DASHBOARD_WIDGET_IDS.filter((id) => layout.includes(id))
     expect(layout).toEqual(order)
   })
