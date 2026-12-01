@@ -32,6 +32,7 @@ export const SIDEBAR_GROUPS = {
   users: { icon: "users", label: { en: "Users", ar: "المستخدمون" } },
   sales: { icon: "badge-percent", label: { en: "Sales", ar: "المبيعات" } },
   crm: { icon: "handshake", label: { en: "CRM", ar: "إدارة العملاء" } },
+  hr: { icon: "users-round", label: { en: "HR", ar: "الموارد البشرية" } },
   purchases: { icon: "shopping-cart", label: { en: "Purchases", ar: "المشتريات" } },
   inventory: { icon: "boxes", label: { en: "Inventory", ar: "المخزون" } },
   accounting: { icon: "calculator", label: { en: "Accounting", ar: "المحاسبة" } },
