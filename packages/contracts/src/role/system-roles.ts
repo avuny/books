@@ -58,6 +58,8 @@ export const SYSTEM_ROLES: readonly SystemRoleDefinition[] = [
       allow("opportunity", "list"),
       // ACT-P1 (issue #238): same for `list:crm_activity`.
       allow("crm_activity", "list"),
+      // CAM-P1 (issue #240): same for `list:campaign`.
+      allow("campaign", "list"),
     ],
   },
 ]
