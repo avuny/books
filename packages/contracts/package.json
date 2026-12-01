@@ -40,6 +40,11 @@
       "import": "./dist/assembly-order/index.js",
       "default": "./dist/assembly-order/index.js"
     },
+    "./attachment": {
+      "types": "./dist/attachment/index.d.ts",
+      "import": "./dist/attachment/index.js",
+      "default": "./dist/attachment/index.js"
+    },
     "./batch": {
       "types": "./dist/batch/index.d.ts",
       "import": "./dist/batch/index.js",
