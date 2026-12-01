@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest"
 import { and, eq, isNull, sql } from "drizzle-orm"
 import {
+  inventoryCostAllocations,
   inventoryCostEntries,
   inventoryCostLayers,
   inventoryCostPools,
@@ -258,6 +259,7 @@ describe("inventory costing reports (integration)", { timeout: 120_000 }, () => 
         .where(and(eq(inventoryCostLayers.orgId, a.org.id), eq(inventoryCostLayers.itemId, a.fifoId), eq(inventoryCostLayers.remainingQty, "8.000000")))
         .limit(1)
       expect(layer).toBeDefined()
+      await db.delete(inventoryCostAllocations).where(eq(inventoryCostAllocations.costLayerId, layer!.id))
       await db.delete(inventoryCostLayers).where(eq(inventoryCostLayers.id, layer!.id))
       const r = await a.reconcile()
       expect(only(r, "I4")).toMatchObject({ status: "fail", offenderCount: 1 })
