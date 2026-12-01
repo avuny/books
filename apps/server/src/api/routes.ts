@@ -53,6 +53,7 @@ import { sidebarRoutes } from "./modules/sidebar/index.js"
 import { inventoryCostingReportRoutes } from "./modules/inventory-costing/index.js"
 import { stockMovementRoutes } from "./modules/stock-movement/index.js"
 import { supplierCreditNoteRoutes } from "./modules/supplier-credit-note/index.js"
+import { syncRoutes } from "./modules/sync/index.js"
 import { unitRoutes } from "./modules/unit/index.js"
 import { unitCollectionRoutes } from "./modules/unit-collection/index.js"
 import { usersRoutes } from "./modules/users/index.js"
@@ -182,6 +183,7 @@ app.route("/sidebar", sidebarRoutes)
 app.route("/inventoryCosting", inventoryCostingReportRoutes)
 app.route("/stockMovement", stockMovementRoutes)
 app.route("/supplierCreditNote", supplierCreditNoteRoutes)
+app.route("/sync", syncRoutes)
 app.route("/unit", unitRoutes)
 app.route("/unitCollection", unitCollectionRoutes)
 app.route("/users", usersRoutes)
