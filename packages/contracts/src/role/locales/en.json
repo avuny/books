@@ -50,6 +50,7 @@
       "*": "Everything",
       "assembly_cost_type": "Assembly cost types",
       "bill_of_materials": "Bills of materials",
+      "sync": "Sync",
       "assembly_order": "Assembly orders"
     },
     "actions": {
@@ -71,6 +72,8 @@
       "complete": "Complete",
       "post": "Post",
       "reverse": "Reverse",
+      "push": "Push",
+      "pull": "Pull",
       "*": "All actions"
     },
     "effects": {

@@ -674,5 +674,37 @@ export const MODULES = {
       ...IMPORT_EXPORT,
     },
   },
+  // -- offline sync --------------------------------------------------------
+  // No sidebar entry: sync has no web page. The phone replays its
+  // outbox through POST /sync/mutations and pulls deltas from
+  // GET /sync/pull. Permissions gate the whole surface; the delegated
+  // domain services enforce their own permissions per entity.
+  // Events are the audit trail for every replayed mutation.
+  // Phase 2: promotion / conflicts / presign reuse push:sync (and
+  // pull:sync for bootstrap); no new permission keys — the
+  // delegated services check their own permissions per step.
+  // Phase 3: attachment confirm, capture recovery, reconciliation
+  // and the hash-chained audit log reuse the same keys (read:sync
+  // for health / reconciliation reads, push:sync for confirm and
+  // recover); new audit events only, no new permission keys.
+  sync: {
+    product: "core",
+    actions: {
+      push: { permission: true, event: "mutation_applied" },
+      pull: { permission: true, event: "pull" },
+      read: { permission: true },
+      mutation_duplicate: { event: "mutation_duplicate" },
+      mutation_conflict: { event: "mutation_conflict" },
+      mutation_failed: { event: "mutation_failed" },
+      capture_expired: { event: "capture_expired" },
+      capture_promoted: { event: "capture_promoted" },
+      capture_promotion_failed: { event: "capture_promotion_failed" },
+      conflict_resolved: { event: "conflict_resolved" },
+      attachment_presigned: { event: "attachment_presigned" },
+      attachment_confirmed: { event: "attachment_confirmed" },
+      capture_recovered: { event: "capture_recovered" },
+      reconciliation_run: { event: "reconciliation_run" },
+    },
+  },
 } as const satisfies Record<string, ModuleSpec>
 

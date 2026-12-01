@@ -70,6 +70,21 @@ export const PRODUCT_MODULES = {
         reason:
           "Creating an organization seeds its default warehouse and inventory settings (organization.service -> warehouse.defaults).",
       },
+      {
+        module: "sales",
+        reason:
+          "Offline sync promotes captured sales orders, invoices, payments and deliveries through the sales domain services (sync/deps.ts ports); without sales, promotion fails visibly and only checkpoint pull works.",
+      },
+      {
+        module: "accounting",
+        reason:
+          "Offline sync pre-checks the fiscal period through the accounting service before promoting a capture (sync/deps.ts period port); without accounting the check is skipped and a closed period surfaces mid-saga from the journal write instead.",
+      },
+      {
+        module: "purchasing",
+        reason:
+          "The sync reference port imports the party module for customer/vendor checks (sync/deps.ts), and party is shared by the sales and purchasing products, so the edge is declared for both.",
+      },
     ],
     switchable: false,
     defaultOn: true,

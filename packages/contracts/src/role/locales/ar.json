@@ -50,6 +50,7 @@
       "*": "كل شيء",
       "assembly_cost_type": "أنواع تكلفة التجميع",
       "bill_of_materials": "قوائم المواد",
+      "sync": "المزامنة",
       "assembly_order": "أوامر التجميع"
     },
     "actions": {
@@ -71,6 +72,8 @@
       "complete": "إكمال",
       "post": "ترحيل",
       "reverse": "عكس",
+      "push": "إرسال",
+      "pull": "استرجاع",
       "*": "كل الإجراءات"
     },
     "effects": {

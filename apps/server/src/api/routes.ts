@@ -13,12 +13,13 @@ import { installRequestLanguage } from "./intl/i18next.js"
 import { cors } from "hono/cors"
 // [codegen:imports:start]
 import { accountingRoutes } from "./modules/accounting/index.js"
+import { activityRoutes } from "./modules/activity/index.js"
 import { adminRoutes } from "./modules/admin/index.js"
 import { assemblyCostTypeRoutes } from "./modules/assembly-cost-type/index.js"
 import { assemblyOrderRoutes } from "./modules/assembly-order/index.js"
-import { billOfMaterialsRoutes } from "./modules/bill-of-materials/index.js"
 import { authRoutes } from "./modules/auth/index.js"
 import { batchRoutes } from "./modules/batch/index.js"
+import { billOfMaterialsRoutes } from "./modules/bill-of-materials/index.js"
 import { billingRoutes } from "./modules/billing/index.js"
 import { customerPaymentRoutes } from "./modules/customer-payment/index.js"
 import { dashboardRoutes } from "./modules/dashboard/index.js"
@@ -30,7 +31,6 @@ import { itemRoutes } from "./modules/item/index.js"
 import { itemCategoryRoutes } from "./modules/item-category/index.js"
 import { leadRoutes } from "./modules/lead/index.js"
 import { opportunityRoutes } from "./modules/opportunity/index.js"
-import { activityRoutes } from "./modules/activity/index.js"
 import { organizationRoutes } from "./modules/organization/index.js"
 import { organizationInvitationRoutes } from "./modules/organization-invitation/index.js"
 import { organizationUserRoutes } from "./modules/organization-user/index.js"
@@ -49,6 +49,7 @@ import { salesOrderRoutes } from "./modules/sales-order/index.js"
 import { sidebarRoutes } from "./modules/sidebar/index.js"
 import { stockMovementRoutes } from "./modules/stock-movement/index.js"
 import { supplierCreditNoteRoutes } from "./modules/supplier-credit-note/index.js"
+import { syncRoutes } from "./modules/sync/index.js"
 import { unitRoutes } from "./modules/unit/index.js"
 import { unitCollectionRoutes } from "./modules/unit-collection/index.js"
 import { usersRoutes } from "./modules/users/index.js"
@@ -133,12 +134,13 @@ app.use("/*", (c, next) =>
 app.route("/", healthRoute)
 // [codegen:routes:start]
 app.route("/accounting", accountingRoutes)
+app.route("/activity", activityRoutes)
 app.route("/admin", adminRoutes)
 app.route("/assemblyCostType", assemblyCostTypeRoutes)
 app.route("/assemblyOrder", assemblyOrderRoutes)
-app.route("/billOfMaterials", billOfMaterialsRoutes)
 app.route("/auth", authRoutes)
 app.route("/batch", batchRoutes)
+app.route("/billOfMaterials", billOfMaterialsRoutes)
 app.route("/billing", billingRoutes)
 app.route("/customerPayment", customerPaymentRoutes)
 app.route("/dashboard", dashboardRoutes)
@@ -150,7 +152,6 @@ app.route("/item", itemRoutes)
 app.route("/itemCategory", itemCategoryRoutes)
 app.route("/lead", leadRoutes)
 app.route("/opportunity", opportunityRoutes)
-app.route("/activity", activityRoutes)
 app.route("/organizations", organizationRoutes)
 app.route("/organization-invitations", organizationInvitationRoutes)
 app.route("/organization-users", organizationUserRoutes)
@@ -169,6 +170,7 @@ app.route("/salesOrder", salesOrderRoutes)
 app.route("/sidebar", sidebarRoutes)
 app.route("/stockMovement", stockMovementRoutes)
 app.route("/supplierCreditNote", supplierCreditNoteRoutes)
+app.route("/sync", syncRoutes)
 app.route("/unit", unitRoutes)
 app.route("/unitCollection", unitCollectionRoutes)
 app.route("/users", usersRoutes)
