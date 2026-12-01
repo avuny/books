@@ -2,11 +2,17 @@
 
 Spec of record: [`docs/proposals/standalone-sales-receipt.md`](../../proposals/standalone-sales-receipt.md) (decisions D-4 to D-8 recorded there, answers in `docs/decisions/DECISIONS-ANSWERS-2026-12-01.md`). Owner: Bot-001.
 
+## Quick sale refinements (Khaled, WhatsApp 2026-12-01 20:52, relayed by Main)
+1. Reliability: idempotent, resumable processing. A temporary interruption retries or resumes the same sale and does not reverse it. Only a terminal failure compensates already posted operations. Stock and accounting history stays immutable (compensation is a reversal document, never an edit or delete). Test whether one database transaction is feasible in a staging Worker and prefer it if it safely covers the whole sale.
+2. Receipt: browser print or save as PDF is enough for v1. Receipts can be reprinted from the sale history, support Arabic and RTL, and have a proper thermal receipt layout (narrow roll width, print stylesheet).
+3. Card: an automatically created Card Clearing account per organization is the default, changeable in settings, kept distinct from real bank accounts. Accounting mappings are designed to allow later settlement batches, several processors, bank deposits and processing fees. The settlement workflow itself comes later.
+4. Walk-in: a sale without a registered customer must work without weakening accounting or sales history (the system Walk-in Customer carries it).
+
 ## Phase 0: repository checks (dev, 2026-12-01, read from code)
 | Check | Finding |
 |---|---|
 | Payment methods | `ACCOUNTING_PAYMENT_METHODS = ["cash", "bank"]` (`packages/contracts/src/accounting/schemas.ts`). Payment accounts are ledger accounts of kind `cash` or `bank` (`packages/contracts/src/payment-account/index.ts`), chosen per payment through `paymentAccountId`. |
-| Card payments (D-6) | No new method is needed. A card payment is a `bank` method payment to a payment account the organization designates for card settlement (for example a "Card clearing" bank-kind account). The posting already debits the chosen account, so no new mapping key. Proposal: the quick sale takes `method: cash \| bank \| card`, where `card` is stored as `bank` plus a `cardAccountId` setting. Needs the accountant to name the default card account per organization. Shown to Khaled as a default, not decided. |
+| Card payments (D-6) | No new method is needed. A card payment is a `bank` method payment to the organization's Card Clearing payment account (approved default, auto-created, changeable in settings, never a real bank account). The posting already debits the chosen account, so no new mapping key. Proposal: the quick sale takes `method: cash \| bank \| card`, where `card` is stored as `bank` plus a `cardAccountId` setting. Approved 2026-12-01 20:52. Mapping keys are designed so settlement batches, processors, deposits and fees can be added without changing posted history. |
 | Split payments | A customer payment already has `allocations` to invoices. A split sale creates one customer payment per tender, each allocated to the same invoice, and their sum must equal the invoice total. Checked in the service, tested. |
 | Sales order input | Lines carry `warehouseId` (defaults to the header), `unitPrice` minor string, `taxRateBps`. Tax stays on the existing path until the Tax module (D-17) lands. |
 | Delivery | `CreateSalesDeliverySchema` needs a warehouse per line. The quick sale takes one warehouse for the sale. |
