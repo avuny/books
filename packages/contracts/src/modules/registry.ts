@@ -269,6 +269,36 @@ export const MODULES = {
     },
   },
 
+  // -- crm: campaign -------------------------------------------------------
+  // Campaign (CAM-P1, issue #240): the fourth CRM resource. `list` is a
+  // distinct action (lead precedent). Lifecycle `activate` / `complete` /
+  // `cancel` are event-only — their endpoints check `update:campaign`
+  // (SPEC §6.1, CAM-R5). Recipient add/remove are event-only too
+  // (`recipient_added` / `recipient_removed`); their endpoints check
+  // `update:campaign`. Sidebar entry is the campaign list (/crm/campaigns).
+  campaign: {
+    product: "crm",
+    sidebar: {
+      group: "crm",
+      icon: "megaphone",
+      path: "/crm/campaigns",
+      label: { en: "Campaigns", ar: "الحملات" },
+      requiresModuleEnabled: true,
+    },
+    actions: {
+      list: { permission: true },
+      create: { permission: true, event: "created" },
+      read: { permission: true },
+      update: { permission: true, event: "updated" },
+      delete: { permission: true, event: "deleted" },
+      activate: { event: "activated" },
+      complete: { event: "completed" },
+      cancel: { event: "cancelled" },
+      recipient_added: { event: "recipient_added" },
+      recipient_removed: { event: "recipient_removed" },
+    },
+  },
+
   // -- purchases -----------------------------------------------------------
   vendor: {
     product: "purchasing",

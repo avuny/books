@@ -235,6 +235,51 @@ export const StockReconciliationSchema = z.object({
 })
 export type StockReconciliation = z.infer<typeof StockReconciliationSchema>
 
+/**
+ * Stock on hand report (migration package reconciliation, interoperability.md section 5): the books
+ * side, per item per location. Read only; nothing posts. Quantities are in the item's base unit,
+ * amounts are minor-unit strings.
+ */
+export const StockOnHandQuerySchema = z.object({
+  warehouseId: z.string().uuid().optional(),
+})
+export type StockOnHandQuery = z.infer<typeof StockOnHandQuerySchema>
+
+export const StockOnHandRowSchema = z.object({
+  itemId: z.string(),
+  itemName: z.string().nullable(),
+  sku: z.string().nullable(),
+  method: z.enum(["fifo", "weighted_average"]),
+  warehouseId: z.string(),
+  locationId: z.string(),
+  /** On hand in the item's base unit. */
+  qtyOnHand: z.string(),
+  /**
+   * Minor units per base unit, up to 6 decimals. FIFO: exact layer ratio at the location. Weighted
+   * average: the organization pool ratio. Null when nothing is on hand (or no pool exists).
+   */
+  unitCostMinor: z.string().nullable(),
+  /**
+   * FIFO: exact remaining layer value at the location. Weighted average: quantity times the pool
+   * unit cost, rounded to a whole minor unit, so the row values can differ from the exact pool
+   * total by rounding.
+   */
+  valueMinor: z.string(),
+})
+export type StockOnHandRow = z.infer<typeof StockOnHandRowSchema>
+
+export const StockOnHandReportSchema = z.object({
+  generatedAt: z.string(),
+  rows: z.array(StockOnHandRowSchema),
+  /**
+   * Exact books total (FIFO layer value plus weighted average pool value). Only computed for the
+   * unfiltered report: weighted average pools are organization wide, so a warehouse filter cannot
+   * split them exactly, and the total is null then.
+   */
+  totalValueMinor: z.string().nullable(),
+})
+export type StockOnHandReport = z.infer<typeof StockOnHandReportSchema>
+
 // ---------------------------------------------------------------------------
 // Phase 3: mapping
 // ---------------------------------------------------------------------------

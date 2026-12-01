@@ -48,6 +48,7 @@
       "lead": "Lead",
       "opportunity": "Deals",
       "crm_activity": "Activities",
+      "campaign": "Campaigns",
       "*": "Everything",
       "assembly_cost_type": "Assembly cost types",
       "bill_of_materials": "Bills of materials",

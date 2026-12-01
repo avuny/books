@@ -2,27 +2,29 @@
 
 | | |
 |---|---|
-| Spec | [`SPEC.md`](./SPEC.md) v1.0 · 2026-12-01 · Status: Proposed |
+| Spec | [`SPEC.md`](./SPEC.md) v1.0 · 2026-12-01 · Status: Authoritative per D-11 — #405 merged 2026-12-01 |
 | Issue | [#240](https://github.com/avuny/books/issues/240) — implementation tracker |
 | Plan | [`IMPLEMENTATION-PLAN.md`](./IMPLEMENTATION-PLAN.md) · 2026-12-01 · Status: Proposed |
 | Test plan | [`TEST-PLAN.md`](./TEST-PLAN.md) · reconciled to SPEC v1.0 (CAM-AC1–CAM-AC8, CAM-R1–CAM-R9) 2026-12-01 |
 | Canonical spec | [`../crm/SPEC.md`](../crm/SPEC.md) · Status: Proposed |
 | Shared rules | [`../README.md`](../README.md) — referenced, not copied |
 | Last updated | 2026-12-01 |
-| Current phase | **CAM-P0 — Decisions and verification** |
-| Tasks done | 0 / 15 |
-| Gates passed | 0 / 6 |
+| Current phase | **CAM-P2 — Server: campaigns, recipients, attribution** |
+| Tasks done | 6 / 15 |
+| Gates passed | 2 / 6 |
 
-> Docs-only so far. No code has been written for Campaigns. The spec is
-> proposed, not approved, and this file is a tracker for the work in
+> CAM-P1 code is written (contracts, migration `0072_crm_campaigns`,
+> registry). The spec is authoritative per D-11 (#405 merged
+> 2026-12-01, merge `454ca10a`); this file tracks the work in
 > `crm-split/campaign/`.
 >
 > Task structure: the IMPLEMENTATION-PLAN.md campaign tasks exactly
 > (CAM-P0-01..03, CAM-P1-01..03, CAM-P2-01..03, CAM-P3-01..02,
 > CAM-P4-01..02, CAM-P5-01..02 = 15 tasks, gates CAM-G0–CAM-G5), and the
-> decision log follows SPEC.md §14 (D-CRM-11a APPROVED, D-CRM-11b /
-> D-CRM-9 / D-CRM-10 OPEN). Where the plan and the spec disagree, the
-> canonical CRM spec wins — see Deviations.
+> decision log records D-CRM-1..11 — all APPROVED 2026-12-01 (Khaled,
+> WhatsApp 19:51, "I approve" the recommendations as written;
+> `docs/modules/crm/KICKOFF.md` §2). Where the plan and the spec
+> disagree, the canonical CRM spec wins — see Deviations.
 
 ## How to use this file
 
@@ -53,25 +55,23 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` 
 
 ## Next action
 
-> **CAM-P0-01 … CAM-P0-03** — Record **D-CRM-11a (APPROVED), D-CRM-11b,
-> D-CRM-9, D-CRM-10 (OPEN)** (SPEC §14), complete the SPEC §13 repository
-> checks for campaigns (route prefix, permission-registry mechanism,
-> module gate, Party service surface for converted-Party resolution, Lead
-> service surface for the attribution hook, audit mechanism), and map the
-> SPEC acceptance criteria CAM-AC1–CAM-AC8 into TEST-PLAN.md. Do not start
-> CAM-P1 until CAM-G0 is ticked.
+> **CAM-P2-01 … CAM-P2-03** — Server module `apps/server/src/api/modules/campaign/`
+> (service + routes + lead attribution hook), on branch
+> `bot-005/crm-campaign-p2` rebased onto dev only after #417 merges (no
+> stacking — D-9 renumber at merge time). Do not start CAM-P3 until
+> CAM-G2 is ticked.
 
 ## Status board
 
 | Phase | Title | Tasks | Gate | Status |
 |---|---|---|---|---|
-| CAM-P0 | Decisions and verification | 0 / 3 | CAM-G0 | not started |
-| CAM-P1 | Contracts, database, registry | 0 / 3 | CAM-G1 | not started |
+| CAM-P0 | Decisions and verification | 3 / 3 | CAM-G0 | **passed 2026-12-01** |
+| CAM-P1 | Contracts, database, registry | 3 / 3 | CAM-G1 | **passed 2026-12-01** |
 | CAM-P2 | Server: campaigns, recipients, attribution | 0 / 3 | CAM-G2 | not started |
 | CAM-P3 | Web: campaign list, detail, recipients | 0 / 2 | CAM-G3 | not started |
 | CAM-P4 | Reporting, disable, Sales-disabled hardening | 0 / 2 | CAM-G4 | not started |
 | CAM-P5 | Hardening and acceptance | 0 / 2 | CAM-G5 | not started |
-| **Total** | | **0 / 15** | | |
+| **Total** | | **6 / 15** | | |
 
 ---
 
@@ -81,23 +81,43 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` 
 
 | ID | Task | Done when | Status |
 |---|---|---|---|
-| CAM-P0-01 | Record D-CRM-11a (APPROVED 2026-12-01), D-CRM-11b, D-CRM-9, D-CRM-10 (OPEN) in `PROGRESS.md`; confirm the interim for each (SPEC §14) with the product owner | Decisions table filled, interims confirmed | [ ] |
-| CAM-P0-02 | Complete the SPEC §13 repository checks for campaigns: `crm` module registration + permission-registry mechanism, route prefix (§6.1 ⚠ verify), module gate, Party service surface for converted-Party resolution, Lead service surface for the attribution hook (§6.4), audit mechanism | Each item answered in the decision log with file references; no answer inferred from a table name | [ ] |
-| CAM-P0-03 | Create this folder's `PROGRESS.md` and `TEST-PLAN.md` skeletons; map SPEC acceptance criteria CAM-AC1–CAM-AC8 into TEST-PLAN.md | Files exist; TEST-PLAN.md has one row per CAM-AC | [ ] |
+| CAM-P0-01 | Record D-CRM-1..11 (all APPROVED 2026-12-01, Khaled) in `PROGRESS.md`; confirm the interim for each (SPEC §14) with the product owner | Decisions table filled, interims confirmed | [x] |
+| CAM-P0-02 | Complete the SPEC §13 repository checks for campaigns: `crm` module registration + permission-registry mechanism, route prefix (§6.1 ⚠ verify), module gate, Party service surface for converted-Party resolution, Lead service surface for the attribution hook (§6.4), audit mechanism | Each item answered in the decision log with file references; no answer inferred from a table name | [x] |
+| CAM-P0-03 | Create this folder's `PROGRESS.md` and `TEST-PLAN.md` skeletons; map SPEC acceptance criteria CAM-AC1–AC8 into TEST-PLAN.md | Files exist; TEST-PLAN.md has one row per CAM-AC | [x] |
 
 **Gate CAM-G0:** CAM-P0-01..CAM-P0-03 done; campaign decisions recorded;
 SPEC §§1–3 read by the implementing agent and signed off in PROGRESS.md.
+**Signed off 2026-12-01** — decisions in the Decision log below; §13
+answers in Discovery findings. Note: the spec commit cherry-picked as
+`cc6c83f5` (from #405, head `2a7d2ed7`) was dropped on the 2026-12-01
+rebase onto dev — #405 had merged by then (`454ca10a`), so the spec is
+already in dev; this branch carries no spec text of its own (D-11).
 
 ### CAM-P1 — Contracts, database, registry · PLAN §5
 
 | ID | Task | Done when | Status |
 |---|---|---|---|
-| CAM-P1-01 | Contracts: campaign constants, error codes (`CRM_CAMPAIGN_NOT_FOUND`, `CRM_CAMPAIGN_NOT_ATTRIBUTABLE`, `CRM_CAMPAIGN_RECIPIENT_REQUIRED`, `CRM_CAMPAIGN_RECIPIENT_INVALID`, `CRM_CAMPAIGN_RECIPIENT_DUPLICATE`, `CRM_CAMPAIGN_FROZEN`, `CRM_CAMPAIGN_COST_INVALID`, …), Zod schemas (`CreateCampaignSchema`, `CampaignDtoSchema`, `AddRecipientSchema`, `CampaignReportSchema`), locales en/ar | Contracts build; locale parity script passes with `--errors` | [ ] |
-| CAM-P1-02 | DB: `crm_campaigns` + `crm_campaign_recipients` tables + migration (fields per SPEC §5: `name`, `channel`, `status`, `start_date` / `end_date` with CHECK, `cost_minor` bigint + `currency_code` with CHECK, `owner_id`, `organization_id`, timestamps, `deleted_at`; recipient XOR CHECK + unique enrolment indexes; nullable `campaign_id` on `crm_leads` with index) | Migration applies cleanly; tenant-scoped indexes present; no send / tracking / segment / suppression table is created | [ ] |
-| CAM-P1-03 | Registry: resource `campaign` in `packages/contracts/src/modules/registry.ts`; `productModule: "crm"` on the entry; default role grants drafted (§8) | `getCatalog([…, "crm"])` returns campaign permissions; `validate:modules` passes | [ ] |
+| CAM-P1-01 | Contracts: campaign constants, error codes (`CRM_CAMPAIGN_NOT_FOUND`, `CRM_CAMPAIGN_NOT_ATTRIBUTABLE`, `CRM_CAMPAIGN_RECIPIENT_REQUIRED`, `CRM_CAMPAIGN_RECIPIENT_INVALID`, `CRM_CAMPAIGN_RECIPIENT_DUPLICATE`, `CRM_CAMPAIGN_FROZEN`, `CRM_CAMPAIGN_COST_INVALID`, …), Zod schemas (`CreateCampaignSchema`, `CampaignDtoSchema`, `AddRecipientSchema`, `CampaignReportSchema`), locales en/ar | Contracts build; locale parity script passes with `--errors` | [x] |
+| CAM-P1-02 | DB: `crm_campaigns` + `crm_campaign_recipients` tables + migration (fields per SPEC §5: `name`, `channel`, `status`, `start_date` / `end_date` with CHECK, `cost_minor` bigint + `currency_code` with CHECK, `owner_id`, `organization_id`, timestamps, `deleted_at`; recipient XOR CHECK + unique enrolment indexes; nullable `campaign_id` on `crm_leads` with index) | Migration applies cleanly; tenant-scoped indexes present; no send / tracking / segment / suppression table is created | [x] |
+| CAM-P1-03 | Registry: resource `campaign` in `packages/contracts/src/modules/registry.ts`; `productModule: "crm"` on the entry; default role grants drafted (§8) | `getCatalog([…, "crm"])` returns campaign permissions; `validate:modules` passes | [x] |
 
 **Gate CAM-G1:** contracts + migration + registry green; `validate:modules`
 (if present) passes.
+**Passed 2026-12-01** — contracts tests 588/588, typecheck + build green,
+lint 0 errors; db typecheck green; migration `0072_crm_campaigns.sql`
+(renumbered `0063` → `0069` → `0072` across the two 2026-12-01 rebases — dev journal had
+reached idx 71; D-9; snapshot rebuilt from dev `0071` + campaign tables, journal idx 72
+`when` 1796161922662) generated by drizzle-kit (SQL read: only the
+intended change). Notes:
+`validate:modules` does not exist (CAM-P0 finding 9); the boundary check
+is the module-deps test, which runs in CI. Migration application to a
+real database could NOT be verified locally (no Docker/Postgres in the
+VM) — CI integration tests rebuild the test DB per run and will prove it.
+Default grants: Viewer gets `list:campaign` (lead/activity/opportunity
+precedent); Administrator covers all via `allow("*", "*")`. No `campaign`
+options HTTP endpoint in v1 (SPEC §6.1 lists 12 endpoints): the service
+still implements the mandatory `listOptions`, and the Lead create-form
+picker uses the list endpoint filtered client-side to DRAFT/ACTIVE.
 
 ### CAM-P2 — Server: campaigns, recipients, attribution · PLAN §6
 
@@ -152,26 +172,39 @@ linked in PROGRESS.md.
 ## Decision log
 
 Defaults are already applied in SPEC.md. Confirm each one or change it (and
-update SPEC.md accordingly). Campaign decisions only; decisions owned by
-other splits (D-CRM-1 pipeline stages, D-CRM-2 conversion linking, D-CRM-3
-follow-ups, D-CRM-4 currency, D-CRM-5 win handoff, D-CRM-6 ownership,
-D-CRM-7 product-module shape, D-CRM-8 registry granularity) are NOT listed
-here — see the canonical SPEC §14 and `../README.md` §4.
+update SPEC.md accordingly). Campaign decisions first; D-CRM-1..8 (other
+splits) are recorded in the short table below per `../KICKOFF.md` §2 —
+canonical detail stays in SPEC §14 and `../README.md` §4.
 
 | ID | Decision (SPEC §14) | Status | Owner response · date |
 |---|---|---|---|
-| D-CRM-11a | Campaigns / marketing automation: in CRM scope, narrowly (attribution + reporting only, no sending)? | **APPROVED 2026-12-01** | Owner: yes, narrowly — named use case is which campaigns bring in leads that convert and what revenue they produce, reporting only. Nothing else depends on it. |
-| D-CRM-11b | Support ticketing: in CRM scope, or planned only? | OPEN | Owner 2026-12-01: campaigns only; split D-CRM-11 so closing the campaign half does not drag in a ticketing build that has no spec. |
-| D-CRM-9 | Contact persons, tags, and segmentation: in CRM, or deferred to Party? Safe v1 interim: static recipient lists only (CAM-R3); no segment engine in v1. | OPEN | Owner 2026-12-01: defaults accepted — static lists, D-CRM-9 stays OPEN. |
-| D-CRM-10 | Quotations: estimate-only fields in CRM, or a separate sales-quotation module? Safe v1 interim: no quotation fields in CRM; campaign-attributed revenue is reporting-only (CAM-R7). | OPEN | Owner 2026-12-01: defaults accepted — revenue reporting-only, D-CRM-10 stays OPEN. |
+| D-CRM-11a | Campaigns / marketing automation: in CRM scope, narrowly (attribution + reporting only, no sending)? | **APPROVED 2026-12-01** | Owner: yes, narrowly — named use case is which campaigns bring in leads that convert and what revenue they produce, reporting only. Nothing else depends on it. Khaled approved 2026-12-01 19:51 WhatsApp ("I approve" the recommendations as written). |
+| D-CRM-11b | Support ticketing: in CRM scope, or planned only? | **Decided 2026-12-01 — planned only** | Owner 2026-12-01: campaigns only; split D-CRM-11 so closing the campaign half does not drag in a ticketing build that has no spec. Khaled approved 2026-12-01 19:51 as recommended: ticketing planned only, no spec, no build. |
+| D-CRM-9 | Contact persons, tags, and segmentation: in CRM, or deferred to Party? Safe v1 interim: static recipient lists only (CAM-R3); no segment engine in v1. | **APPROVED 2026-12-01** | Owner 2026-12-01: defaults accepted — static lists. Khaled approved 2026-12-01 19:51 as recommended: no tags or segmentation in v1 (static campaign recipient lists only). |
+| D-CRM-10 | Quotations: estimate-only fields in CRM, or a separate sales-quotation module? Safe v1 interim: no quotation fields in CRM; campaign-attributed revenue is reporting-only (CAM-R7). | **APPROVED 2026-12-01** | Owner 2026-12-01: defaults accepted — revenue reporting-only. Khaled approved 2026-12-01 19:51 as recommended: no quotation fields. |
+
+### D-CRM-1..8 (other splits) — all APPROVED 2026-12-01
+
+Khaled, WhatsApp 2026-12-01 19:51, "I approve" the recommendations as
+written (`docs/modules/crm/KICKOFF.md` §2; decisions file PR #453).
+Recorded here per KICKOFF §2; canonical detail in SPEC §14.
+
+| ID | Approved as recommended |
+|---|---|
+| D-CRM-1 | Fixed seeded pipeline stages (no `crm_pipeline_stages` table) |
+| D-CRM-2 | A conversion always creates a new Party via the Party service, no linking |
+| D-CRM-3 | Follow-ups are `TASK` activities |
+| D-CRM-4 | Currency per opportunity, no FX, sums grouped by currency |
+| D-CRM-5 | Manual handoff to Sales, a win creates no Sales document |
+| D-CRM-6 | Single `owner_id` |
+| D-CRM-7 | Standalone `crm` business module, `dependsOn core`, `integratesWith sales` |
+| D-CRM-8 | Three registry resources (`lead`, `opportunity`, `crm_activity`) |
 
 ## Deviations
 
-None yet.
-
 | # | Date | Section | Deviation | Reason | Approved by |
 |---|---|---|---|---|---|
-| — | — | — | — | — | — |
+| 1 | 2026-12-01 | SPEC §6.1 / §6.2 | No `GET …/campaigns/options` HTTP endpoint in v1; the service still implements the mandatory `listOptions` method (server AGENTS.md §5). The Lead create-form campaign picker uses the list endpoint, filtered client-side to DRAFT/ACTIVE campaigns. | SPEC §6.1 lists exactly 12 endpoints; an options route would be a 13th. | — (recorded; SPEC §6.1 unchanged) |
 
 ## Verification log
 
@@ -180,13 +213,26 @@ verification commands have been run yet.
 
 | Date | Task | Command | Result |
 |---|---|---|---|
+| 2026-12-01 | CAM-P1-02 (rebase #2) | Bot-001 answered on #479 (comment 7325984385, 2026-12-01 21:15 UTC): #417 green but not mergeable — dev already had `0069_offline_sync` + `0070_pos_sales`; rebase on fresh dev and renumber to next free (D-9). Rebased `bot-005/crm-campaign-p1` onto dev `8a4ca289` (#478 migration 0071, #481, #482, #484 in dev); migration renumbered `0069_crm_campaigns` → `0072_crm_campaigns` (journal idx 72, `when` 1796161922662, strictly increasing past 0071); snapshot rebuilt as dev `0071` snapshot + campaign tables + `crm_leads.campaign_id` (prevId = 0071 snapshot id); `grep` clean for `0069_crm_campaigns` in code | Rebased tip `39efab77` (before this PROGRESS update). Local checks + CI to be recorded below. |
+| 2026-12-01 | CAM-P1-02 (rebase) | Rebased `bot-005/crm-campaign-p1` onto dev `05c574d0` (#454 kickoff + #405 spec in dev); dropped duplicate spec commit `cc6c83f5`; migration renumbered `0063_crm_campaigns` → `0069_crm_campaigns` (dev journal idx 68, D-9), snapshot renamed, journal idx 69 `when` 1796148171469; `grep` clean for `0063_crm_campaigns`; D-CRM-1..11 recorded APPROVED (Khaled 2026-12-01 19:51) in Decision log | Rebased tip `2da5bbaa` before this PROGRESS update. Local checks on the rebased head: contracts `vitest run` 608/608, `tsc --noEmit` clean, `eslint` 0 errors (23 warnings, none in `src/campaign`), build clean (barrel 50 modules, no diff); `db` typecheck clean; server `tsc --noEmit` clean (0 errors — an initial 86-error run was stale local `dist` for contracts/db/entitlements, fixed by rebuilding them, none in campaign/lead/sidebar files); server unit: lead specs 72/72, sidebar spec 23/23. CI to be recorded below. |
+| 2026-12-01 | CAM-P1-01..03 / CAM-G1 | `pnpm --filter @avuny/contracts test` → 588/588 pass; `typecheck` green; `build` green (barrel regenerated, 47 modules); `lint` 0 errors; `pnpm --filter @avuny/db typecheck` green; `DATABASE_URL=postgres://… pnpm --filter @avuny/db db:generate` → `0063_crm_campaigns.sql` (renamed from `0063_thin_stick`, journal tag updated) | CAM-P1 done, CAM-G1 passed. Migration SQL read: only the intended change. No local Postgres/Docker, so migration application is proven by CI only. |
+| 2026-12-01 | CAM-G0 | SPEC §13 checks completed by reading lead/activity/opportunity precedents; branch `bot-005/crm-campaign-p1` from dev `4b564066`, spec commit cherry-picked `b8315b05` → `cc6c83f5` | CAM-P0-01..03 ticked, CAM-G0 passed; #405 still OPEN (head `2a7d2ed7`) at that point |
 | 2026-12-01 | Draft | Promoted campaign SPEC v0.1 (Planned) to v1.0 (Proposed) + wrote IMPLEMENTATION-PLAN.md, PROGRESS.md, TEST-PLAN.md from owner decisions recorded 2026-12-01 (issue #240) | Docs-only; no code written, no tests run |
 
 ## Discovery findings (fill during CAM-P0)
 
 | # | Task | Question | Finding | Source file |
 |---|---|---|---|---|
-| — | — | — | — | — |
+| 1 | CAM-P0-02 | `crm` module registration + permission-registry mechanism | Registry `packages/contracts/src/modules/registry.ts`: resource key snake_case (`campaign`), `product: "crm"`, sidebar group `crm` exists (icon `handshake`, en/ar labels). Actions: `list` distinct (lead precedent), CRUD + lifecycle events. `PERMISSION_CATALOG` is DERIVED from the registry (`role/permission-catalog.ts` L22); changing the registry needs no migration. Sidebar is server-driven (`/sidebar` routes) from registry metadata + `requiresModuleEnabled`. | `packages/contracts/src/modules/registry.ts`, `packages/contracts/src/role/permission-catalog.ts` |
+| 2 | CAM-P0-02 | Route prefix (§6.1 ⚠ verify) | **Verified:** `/organizations/{orgId}/crm/campaigns` — lead precedent is `/organizations/{orgId}/crm/leads` (`create-lead.route.ts`); routes mount at `app.route("/lead", leadRoutes)` in `apps/server/src/api/routes.ts`, paths are absolute in each route file. | `apps/server/src/api/modules/lead/hono-routes/create-lead.route.ts`, `apps/server/src/api/routes.ts` |
+| 3 | CAM-P0-02 | Module gate | No `requireModule` helper exists. Service-level gate (lead LP0 pattern): `getEntitlementSnapshot(db, orgId)` → `modules["crm"] !== "enabled"` → `CRM_MODULE_DISABLED` 403; permission checked BEFORE the gate; reads NOT gated, writes gated. | `apps/server/src/api/modules/lead/deps.ts` (`moduleGate`), `apps/server/src/api/modules/lead/lead.service.ts` (`assertModuleEnabled`) |
+| 4 | CAM-P0-02 | Party service surface for converted-Party resolution | `assertActiveRole(orgId, partyId, "CUSTOMER")` exported from `apps/server/src/api/modules/party/deps.ts`; returns Result with `PARTY_NOT_FOUND` / `PARTY_ROLE_INACTIVE` / role-missing reasons. Lead precedent wraps it in a `PartyPort` (`assertActiveCustomer` → `party_not_found` / `party_not_customer` / `party_inactive`). Campaign needs `assertActiveCustomer` only (no Party creation). Campaign never queries Party tables. | `apps/server/src/api/modules/party/deps.ts:46`, `apps/server/src/api/modules/lead/lead.types.ts`, `apps/server/src/api/modules/lead/deps.ts` (`partyPort`) |
+| 5 | CAM-P0-02 | Lead service surface for the attribution hook (§6.4) | `lead.service.ts` `create(actorId, orgId, input)` / `update(actorId, orgId, id, input, raw?)`; update receives the raw body and rejects a `status` key via `patchHasStatus` (`lead.rules.ts`) → `CRM_INVALID_TRANSITION` 409 — same pattern for `campaign_id`. Plan: add optional `campaignId` to `CreateLeadSchema` + `LeadDto` (nullable), `campaign_id` column on `crm_leads` (soft ref, index `(org_id, campaign_id)`), lead service validates via a `CampaignAttributionPort` (dynamic import of campaign deps, opportunities-port precedent in `lead/deps.ts`) — campaign must exist, same org, `DRAFT`/`ACTIVE`, else `CRM_CAMPAIGN_NOT_ATTRIBUTABLE` 409 (code lives in campaign errors; lead routes' error map gains that entry). Conversion does not touch `campaign_id`. | `apps/server/src/api/modules/lead/lead.service.ts`, `lead.rules.ts`, `lead/deps.ts`, `packages/contracts/src/lead/schemas.ts` |
+| 6 | CAM-P0-02 | Audit mechanism | `activityLogService` (`apps/server/src/api/modules/activity-log/`), port `ActivityLog.log({orgId, actorId, action, resourceId, metadata})`; actions are `<resource>.<event>` derived from registry events; metadata ids/field names only, no personal data. Audit after successful commit. Campaign audit events: `campaign.created/updated/deleted/activated/completed/cancelled`, recipient `campaign.recipient_added/recipient_removed` (event names follow the registry action names; confirm exact strings at CAM-P1-03). | `apps/server/src/api/modules/activity-log/activity-log.port.ts`, `apps/server/src/api/modules/lead/lead.service.ts` |
+| 7 | CAM-P0-02 | Result / factory / no-`any` | Confirmed: services return `Result<T, E>` (`ok`/`fail` from `@avuny/utils`), closure factories `createXService(deps)`, `deps.ts` lazy singleton + Proxy, `z` from `@avuny/zod`, no `any` in server package. | `apps/server/AGENTS.md` §§5–9 |
+| 8 | CAM-P0-02 | Web conventions + i18n setup for a new namespace | Feature folder `apps/web/src/features/campaign-module/`; routes `apps/web/src/routes/organization/$orgId/crm/campaigns/{index,$campaignId}.tsx` (lead precedent: `.../crm/leads/`); web namespace `campaign` registered in `apps/web/src/i18n/resources.ts` (en+ar) from `@avuny/contracts/campaign` translations; server intl namespace in `apps/server/src/api/intl/i18next.ts` + `apps/server/src/api/intl/locales/campaign/{en,ar}.json`. | `apps/web/AGENTS.md`, `apps/web/src/i18n/resources.ts`, `apps/server/src/api/intl/i18next.ts` |
+| 9 | CAM-P0-02 | `validate:modules` task / import-boundary lint in CI | **No `validate:modules` script exists** (not in `package.json` or `.github/workflows/`). The boundary check is the module-deps test (S1-02): `apps/server/src/api/modules/module-deps.test.ts`, run in `tests.yml` — a new `campaign` dir maps kebab→snake to registry key `campaign`, so no override is needed once the registry entry exists; cross-product edges must be declared in `dependsOn`/`softDependsOn` (campaign↔lead are both `crm`, no declaration needed). | `apps/server/src/api/modules/module-deps.test.ts`, `.github/workflows/tests.yml` |
+| 10 | CAM-P0-02 | Modular Multi-Industry Platform spec (PR #226) + PLATFORM-ADMIN-SPEC §1.2 | No `campaign` mention in either file; no conflict. Campaign is a sub-area of the `crm` product module (`productModule: "crm"`), consistent with platform spec v0.2. | `docs/modules/MODULAR-MULTI-INDUSTRY-PLATFORM.md`, `docs/modules/saas-architecture/PLATFORM-ADMIN-SPEC.md` |
 
 ## Commands (fill in CAM-P0)
 

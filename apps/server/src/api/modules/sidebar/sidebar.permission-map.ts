@@ -44,6 +44,7 @@ export const sidebarOptionResources = {
   lead: "lead",
   opportunity: "opportunity",
   crmActivity: "crm-activity",
+  campaign: "campaign",
 } as const satisfies Record<SidebarOptionName, string>
 
 export interface SidebarPermissionMapper {

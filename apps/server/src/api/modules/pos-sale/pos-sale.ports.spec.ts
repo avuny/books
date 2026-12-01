@@ -7,7 +7,7 @@ const sale = (over: Partial<PosSaleRecord> = {}): PosSaleRecord => ({
   salesInvoiceId: null, customerPaymentId: null, failedStep: null, errorCode: null, ...over,
 })
 const ctx = (method: "CASH" | "CARD" = "CASH"): PosSaleContext => ({
-  actorId: "u", orgId: "o", partyId: "p", today: "2026-12-01", paymentAccountId: "acc",
+  actorId: "u", orgId: "o", partyId: "p", today: "2026-12-01", paymentAccountId: "acc", warehouseByLocation: { lo: "wh" },
   request: {
     paymentMethod: method,
     lines: [{ itemId: "i", quantity: "2", unitId: "un", locationId: "lo", unitPrice: "500", discountAmount: "0", taxRateBps: 1400 }],

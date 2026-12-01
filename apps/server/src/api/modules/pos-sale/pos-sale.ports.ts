@@ -13,8 +13,8 @@ export interface PosSaleServices {
       partyId: string
       orderDate: string
       lines: Array<{
-        itemId: string; locationId: string; unitId: string; orderedQty: string
-        unitPrice: string; discountAmount: string; taxRateBps: number
+        itemId: string; warehouseId: string; locationId: string; unitId: string; orderedQty: string
+        unitPrice: string; discountAmount: string; discountRateBps: number; taxRateBps: number
       }>
     }): Promise<Res<{ id: string }>>
     confirm(actorId: string, orgId: string, id: string): Promise<Res<unknown>>
@@ -46,7 +46,7 @@ export interface PosSaleServices {
       paymentDate: string
       method: "cash" | "bank"
       referenceNumber: string | null
-      paymentAccountId: string
+      paymentAccountId: string | null
       notes: string
       allocations: Array<{ salesInvoiceId: string; amountMinor: string }>
     }): Promise<Res<{ id: string }>>
@@ -64,8 +64,10 @@ export interface PosSaleContext {
   /** Organization-local date, YYYY-MM-DD. */
   today: string
   request: Pick<CreatePosSale, "lines" | "paymentMethod">
-  /** Cash: the chosen or default cash account. Card: the Card Clearing payment account. */
-  paymentAccountId: string
+  /** Cash: the chosen account, or null for the organization's default. Card: the Card Clearing payment account. */
+  paymentAccountId: string | null
+  /** Warehouse of each stock location used by the sale (the order line needs both). */
+  warehouseByLocation: Record<string, string>
 }
 
 const REVERSE_REASON = "Quick sale reversed"
@@ -84,8 +86,9 @@ export function createPosSalePorts(s: PosSaleServices, c: PosSaleContext): PosSa
         partyId: c.partyId,
         orderDate: c.today,
         lines: c.request.lines.map((l) => ({
-          itemId: l.itemId, locationId: l.locationId, unitId: l.unitId, orderedQty: l.quantity,
-          unitPrice: l.unitPrice, discountAmount: l.discountAmount, taxRateBps: l.taxRateBps,
+          itemId: l.itemId, warehouseId: c.warehouseByLocation[l.locationId]!, locationId: l.locationId,
+          unitId: l.unitId, orderedQty: l.quantity, unitPrice: l.unitPrice, discountAmount: l.discountAmount,
+          discountRateBps: 0, taxRateBps: l.taxRateBps,
         })),
       })
       if (!created.success) return fail(created.error)
