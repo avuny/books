@@ -1,4 +1,3 @@
-import { EntitlementErrorCode } from "@avuny/contracts/entitlement"
 import { warehouses, and, eq } from "@avuny/db"
 import { getEntitlementSnapshot, isFeatureEffective } from "@avuny/entitlements"
 import { count } from "drizzle-orm"
@@ -61,8 +60,8 @@ export function createMultiWarehouseGate(
         if ((row?.n ?? 0) >= 1)
           refuse =
             state.reason === "off"
-              ? EntitlementErrorCode.FEATURE_OFF
-              : EntitlementErrorCode.FEATURE_NOT_IN_PLAN
+              ? "FEATURE_OFF"
+              : "FEATURE_NOT_IN_PLAN"
       }
     } catch {
       return next()
