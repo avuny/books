@@ -125,4 +125,5 @@ CREATE INDEX "ix_sync_change_log_org_entity" ON "sync_change_log" USING btree ("
 CREATE INDEX "ix_sync_reconciliation_runs_org_started" ON "sync_reconciliation_runs" USING btree ("org_id","started_at");--> statement-breakpoint
 CREATE UNIQUE INDEX "ux_sync_state_org_user_device" ON "sync_state" USING btree ("org_id","user_id","device_id");--> statement-breakpoint
 CREATE INDEX "ix_sync_tombstones_org_change" ON "sync_tombstones" USING btree ("org_id","change_id");--> statement-breakpoint
-CREATE UNIQUE INDEX "ux_sync_tombstones_org_entity_row" ON "sync_tombstones" USING btree ("org_id","entity","entity_id");INSERT INTO "scheduled_jobs" ("key", "schedule", "params") VALUES ('sync_reconciliation', '0 3 * * *', '{"orgScope":"all"}'::jsonb) ON CONFLICT ("key") DO NOTHING;
+CREATE UNIQUE INDEX "ux_sync_tombstones_org_entity_row" ON "sync_tombstones" USING btree ("org_id","entity","entity_id");--> statement-breakpoint
+INSERT INTO "scheduled_jobs" ("key", "schedule", "params") VALUES ('sync_reconciliation', '0 3 * * *', '{"orgScope":"all"}'::jsonb) ON CONFLICT ("key") DO NOTHING;
