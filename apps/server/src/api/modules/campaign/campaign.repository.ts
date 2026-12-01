@@ -5,6 +5,7 @@ import {
   eq,
   getTableColumns,
   ilike,
+  inArray,
   isNull,
   sql,
   type SQL,
@@ -99,10 +100,6 @@ const attributedLeads = (orgId: string, campaignId: string) =>
     isNull(crmLeads.deletedAt)
   )
 
-const recipientCountSub = sql<number>`(select count(*)::int from ${crmCampaignRecipients} where ${crmCampaignRecipients.orgId} = ${crmCampaigns.orgId} and ${crmCampaignRecipients.campaignId} = ${crmCampaigns.id})`
-
-const attributedLeadCountSub = sql<number>`(select count(*)::int from ${crmLeads} where ${crmLeads.orgId} = ${crmCampaigns.orgId} and ${crmLeads.campaignId} = ${crmCampaigns.id} and ${crmLeads.deletedAt} is null)`
-
 function searchCondition(search: string | undefined): SQL | undefined {
   if (!search) return undefined
   return ilike(crmCampaigns.name, `%${escapeLike(search)}%`)
@@ -123,6 +120,71 @@ function constraintOf(err: unknown, sqlState: string): string | null {
 
 export function createCampaignRepository({ db }: { db: DB }) {
   const exec = (tx?: Tx): DB | Tx => tx ?? db
+
+  /**
+   * Aggregate counts per campaign, as grouped queries (the `getReport`
+   * pattern). A correlated `count(*)` subquery does NOT work here:
+   * columns interpolated into a raw `sql` fragment render unqualified
+   * (`"org_id" = "org_id"` compares a row to itself, `"campaign_id" =
+   * "id"` never matches), so both counts silently came back 0 — caught
+   * by the CAM-P2 integration suite (add-recipient returned
+   * `recipientCount: 0`). Grouped queries keep the counts honest.
+   */
+  async function loadCounts(
+    orgId: string,
+    campaignIds: string[],
+    tx?: Tx
+  ): Promise<
+    Map<string, { recipientCount: number; attributedLeadCount: number }>
+  > {
+    const counts = new Map<
+      string,
+      { recipientCount: number; attributedLeadCount: number }
+    >()
+    for (const id of campaignIds) {
+      counts.set(id, { recipientCount: 0, attributedLeadCount: 0 })
+    }
+    if (campaignIds.length === 0) return counts
+
+    const recipients = await exec(tx)
+      .select({
+        campaignId: crmCampaignRecipients.campaignId,
+        n: sql<number>`count(*)::int`,
+      })
+      .from(crmCampaignRecipients)
+      .where(
+        and(
+          eq(crmCampaignRecipients.orgId, orgId),
+          inArray(crmCampaignRecipients.campaignId, campaignIds)
+        )
+      )
+      .groupBy(crmCampaignRecipients.campaignId)
+    for (const r of recipients) {
+      const c = counts.get(r.campaignId)
+      if (c) c.recipientCount = r.n
+    }
+
+    const leads = await exec(tx)
+      .select({
+        campaignId: crmLeads.campaignId,
+        n: sql<number>`count(*)::int`,
+      })
+      .from(crmLeads)
+      .where(
+        and(
+          eq(crmLeads.orgId, orgId),
+          inArray(crmLeads.campaignId, campaignIds),
+          isNull(crmLeads.deletedAt)
+        )
+      )
+      .groupBy(crmLeads.campaignId)
+    for (const l of leads) {
+      if (!l.campaignId) continue
+      const c = counts.get(l.campaignId)
+      if (c) c.attributedLeadCount = l.n
+    }
+    return counts
+  }
 
   return {
     transaction<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
@@ -151,8 +213,6 @@ export function createCampaignRepository({ db }: { db: DB }) {
       const baseQuery = exec(tx)
         .select({
           ...getTableColumns(crmCampaigns),
-          recipientCount: recipientCountSub,
-          attributedLeadCount: attributedLeadCountSub,
         })
         .from(crmCampaigns)
         .where(and(alive(orgId), eq(crmCampaigns.id, id)))
@@ -160,7 +220,13 @@ export function createCampaignRepository({ db }: { db: DB }) {
       const [row] = opts.lock
         ? await baseQuery.for("no key update")
         : await baseQuery
-      return row ?? null
+      if (!row) return null
+      const counts = await loadCounts(orgId, [row.id], tx)
+      const c = counts.get(row.id) ?? {
+        recipientCount: 0,
+        attributedLeadCount: 0,
+      }
+      return { ...row, ...c }
     },
 
     async list(
@@ -181,8 +247,6 @@ export function createCampaignRepository({ db }: { db: DB }) {
       const rows = await exec(tx)
         .select({
           ...getTableColumns(crmCampaigns),
-          recipientCount: recipientCountSub,
-          attributedLeadCount: attributedLeadCountSub,
         })
         .from(crmCampaigns)
         .where(where)
@@ -190,12 +254,25 @@ export function createCampaignRepository({ db }: { db: DB }) {
         .limit(filters.pageSize)
         .offset((filters.page - 1) * filters.pageSize)
 
+      const counts = await loadCounts(
+        orgId,
+        rows.map((r) => r.id),
+        tx
+      )
+      const aggregates = rows.map((r) => ({
+        ...r,
+        ...(counts.get(r.id) ?? {
+          recipientCount: 0,
+          attributedLeadCount: 0,
+        }),
+      }))
+
       const [counted] = await exec(tx)
         .select({ total: sql<number>`count(*)::int` })
         .from(crmCampaigns)
         .where(where)
 
-      return { rows, total: counted?.total ?? 0 }
+      return { rows: aggregates, total: counted?.total ?? 0 }
     },
 
     async listOptions(

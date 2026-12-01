@@ -431,9 +431,18 @@ describe("campaign routes (integration)", { timeout: 120_000 }, () => {
           `${base}/${campaign.id}/recipients`,
           { json: { leadId: lead.id } }
         ),
-        200
+        201
       )
       expect(added.recipientCount).toBe(1)
+
+      // Regression: the counts come from the repository, not the
+      // enrolment response alone — a fresh read must agree (the
+      // correlated count subquery used before returned 0 always).
+      const reRead = expectOk(
+        await owner.api.get<CampaignDto>(`${base}/${campaign.id}`),
+        200
+      )
+      expect(reRead.recipientCount).toBe(1)
 
       // A converted lead becomes a CUSTOMER party that can be enrolled.
       const converting = await createLead(owner, org, {
@@ -457,7 +466,7 @@ describe("campaign routes (integration)", { timeout: 120_000 }, () => {
           `${base}/${campaign.id}/recipients`,
           { json: { partyId: converted.convertedPartyId } }
         ),
-        200
+        201
       )
       expect(addedParty.recipientCount).toBe(2)
 
@@ -528,7 +537,7 @@ describe("campaign routes (integration)", { timeout: 120_000 }, () => {
           `${base}/${campaign.id}/recipients`,
           { json: { leadId: lead.id } }
         ),
-        200
+        201
       )
       expectFailure(
         await owner.api.post(`${base}/${campaign.id}/recipients`, {
@@ -549,7 +558,7 @@ describe("campaign routes (integration)", { timeout: 120_000 }, () => {
           `${base}/${campaign.id}/recipients`,
           { json: { leadId: lead.id } }
         ),
-        200
+        201
       )
       await expectOk(
         await owner.api.post<CampaignDto>(`${base}/${campaign.id}/activate`),
@@ -671,7 +680,7 @@ describe("campaign routes (integration)", { timeout: 120_000 }, () => {
           `${base}/${campaign.id}/recipients`,
           { json: { leadId: leadC.id } }
         ),
-        200
+        201
       )
 
       const report = expectOk(
