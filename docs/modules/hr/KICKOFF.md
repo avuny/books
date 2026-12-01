@@ -1,6 +1,6 @@
-# Kickoff: HR suite (owner NOT assigned yet, D-14 pending)
+# Kickoff: HR suite (owner Avuny-Bot-007, D-14 settled)
 
-Status: specs approved, implementation blocked only on the owner. Nobody starts HR until Khaled names one bot (D-14). Source of every approval below: Khaled, WhatsApp 2026-12-01 19:37 to 19:49 Cairo, recorded in `docs/decisions/DECISIONS-ANSWERS-2026-12-01.md` (PR #453). If this file and that file disagree, that file wins and you report the mismatch.
+Status: specs approved. Owner: Avuny-Bot-007 (Khaled, WhatsApp 2026-12-01 22:40 Cairo). Start at Phase 0 below. Phase 2 payroll still needs the Tax owner (D-15) and the named statutory signer (D-18). Source of every approval below: Khaled, WhatsApp 2026-12-01 19:37 to 19:49 Cairo, recorded in `docs/decisions/DECISIONS-ANSWERS-2026-12-01.md` (PR #453). If this file and that file disagree, that file wins and you report the mismatch.
 This file is self-contained for the HR suite. Per-module prompts are in `docs/modules/hr/kickoff/` (01 to 15) and each module spec is the detail.
 
 ## 1. Approved decisions that bind HR
@@ -12,7 +12,7 @@ This file is self-contained for the HR suite. Per-module prompts are in `docs/mo
 | Statutory | Leave entitlements, end-of-service, social insurance, income-tax brackets stay DRAFT until accountant verification and Khaled approval. D-18 (who signs) has no name yet: until named, nothing statutory is activated. |
 
 ## 2. Pending, do not decide
-D-14 HR owner. D-18 named statutory signer. Anything not listed above. Until D-14, no HR code, no HR registry PR.
+D-18 named statutory signer. Anything not listed above. D-14 HR owner is settled: owner is Avuny-Bot-007 (Khaled, WhatsApp 2026-12-01 22:40 Cairo, recorded in `docs/decisions/DECISIONS-ANSWERS-2026-12-01.md` section A2).
 
 ## 3. Scope and non-scope
 In scope: the 12 product modules (`hr_core`, `hr_attendance`, `hr_leave`, `hr_payroll`, `hr_expenses`, `hr_recruitment`, `hr_onboarding`, `hr_performance`, `hr_training`, `hr_self_service`, `hr_reports`, `hr_extras`) and the 15 specs under `docs/modules/hr/`. Non-scope: statutory figures as active data, biometric devices, public career site, loan interest, automatic leave-liability journal, performance-based pay changes, non-member self-service, email or SMS reminders, currency design (Bot-002), accounting engine changes beyond the mapping keys in `ACCOUNTING.md` approved by an accountant.

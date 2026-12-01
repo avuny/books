@@ -1,27 +1,84 @@
 # HR suite: progress
 
-Last updated: 2026-12-01 · Status: **Proposed, docs only, no owner**
+Last updated: 2026-12-01 · Status: **Owner Avuny-Bot-007, P0 in progress**
 
 ## Status board
 | Phase | Module | Status | Owner | PR |
 |---|---|---|---|---|
-| P0 | Product module and checks | not started | unassigned | none |
-| 1 | 01 employee, 13 security, 02 structure, 03 attendance, 04 leave | not started | unassigned | none |
-| 2 | 06 rules engine, 05 payroll, 07 expenses, 12 self-service | not started | unassigned | none |
-| 3 | 08, 09, 10, 11, 14 | not started | unassigned | none |
-| 4 | 15 extras | not started | unassigned | none |
+| P0 | Product module and checks | in progress | Avuny-Bot-007 | PR 1, Closes #462 |
+| 1 | 01 employee, 13 security, 02 structure, 03 attendance, 04 leave | not started | Avuny-Bot-007 | #463 employee is next |
+| 2 | 06 rules engine, 05 payroll, 07 expenses, 12 self-service | not started | Avuny-Bot-007 | blocked: payroll needs Tax owner (D-15) and statutory signer (D-18) |
+| 3 | 08, 09, 10, 11, 14 | not started | Avuny-Bot-007 | none |
+| 4 | 15 extras | not started | Avuny-Bot-007 | none |
 
 ## Gates
-- [ ] G0 Owner assigned, D-HR-1 to D-HR-4 decided
+- [x] G0 Owner assigned, D-HR-1 to D-HR-4 decided
 - [ ] G1 Phase 1 done
 - [ ] G2 Phase 2 done
 - [ ] G3 Phase 3 done
 
 ## Verification log
-(empty)
+
+Phase 0 repository checks (SPEC section 10), verified on dev head 8588458cbd350304323dfe54640ce28b22fb8417 via the GitHub REST API, 2026-12-01.
+
+### 1. Product catalog and registry format
+- `packages/contracts/src/modules/product-modules.ts`: `PRODUCT_MODULE_KEYS` line 18, `ProductModuleSpec` lines 38-60 (`dependsOn` line 41, `switchable` line 50, `defaultOn` line 52, `showLocked` line 54, `plannedModules` line 59), `crm` entry line 205 with `switchable: true` line 224, `defaultOn: false` line 225, `showLocked: true` line 226.
+- `packages/contracts/src/modules/registry.ts`: `SIDEBAR_GROUPS` line 31, `crm` line 34, `MODULES` line 92, `lead` entry lines 195-215 with `product: "crm"` line 196 and `requiresModuleEnabled: true` line 202.
+- `packages/contracts/src/modules/catalog.ts`: `MODULE_CATALOG` is derived from the registry by scanning each module `product` key, with a load-time acyclicity guard on hard dependencies.
+- `packages/contracts/src/modules/catalog.test.ts`: a product module with no registry modules must have a non-empty `plannedModules` note, every dependency must be a real product module, and the hard graph must be acyclic. All 12 HR entries in PR 1 have `plannedModules`, so no test change is needed for this rule.
+- Icon `users-round` is already used in the repo: `registry.ts` line 136 for `organization_user`, and `apps/web/src/features/organization/dashboard/org-dashboard-sidebar.tsx` (GitHub code search, 2026-12-01).
+
+### 2. Organization feature switch
+- `packages/entitlements/src/feature-switch.ts`: `FeatureFactsProvider` line 20, `setOrganizationFeature` line 32, `organizationFeatures` insert line 69 with `onConflictDoUpdate` on `(orgId, featureKey)`.
+- `apps/server/src/api/modules/organization-feature/feature-facts.ts`: `FEATURE_FACTS` record, supplied by the owning module, and `featureFactsProvider`.
+- No table named `organization_features` is defined in `packages/db/src/schema/organization/organizations.ts`: a text search of that file for `branch` and for `organization_features` returned no match. The table is imported by `feature-switch.ts` line 1 from `@avuny/db` and used by the insert at line 69.
+- PR 1 adds product modules, not `feature.*` keys. No feature-switch change is needed in this PR.
+
+### 3. Branch concept
+- No existing organisation branch concept was found. `packages/db/src/schema/organization/organizations.ts` has no branch field (search above returned no match).
+- `packages/db/src/schema/warehouse/warehouse.ts` line 81 defines the `warehouses` table: physical and virtual warehouses (storage sites), not organisation branches.
+- Answer: HR-only work units, `hr_branch` as a planned resource in `hr_core`, per D-HR-4.
+
+### 4. Party service surface
+- `apps/server/src/api/modules/party/party.service.ts`: `createPartyService` line 40, `create` line 51, `get` line 291, `list` line 312, `assertActiveRole` line 369.
+- `apps/server/src/api/modules/party/deps.ts`: `getPartyService` line 19. `apps/server/src/api/modules/party/party.types.ts`: `PartyService` line 11 is the return type of `createPartyService`.
+- The employee link to Party is optional (D-HR-2) and is built in PR 2, not in PR 1.
+
+### 5. Accounting service surface
+- `apps/server/src/api/modules/accounting/accounting.service.ts`: `postBusinessEvent` line 846, idempotent on (event type, sourceId) in the comment lines 841-843, duplicate posts fail with `JOURNAL_ENTRY_DUPLICATE_SOURCE` and create nothing, posting goes through `writeEntry`.
+- `apps/server/src/api/modules/accounting/deps.ts`: `getAccountingService` line 17.
+- `docs/modules/hr/ACCOUNTING.md` section 1: a business operation names a mapping key, never an account, and posts through `postBusinessEvent`. Section 7: the accounting PR (new mapping keys, default accounts, templates) is not started and needs accountant approval under D-HR-11. No accounting code is touched in PR 1, and HR never posts its own journals.
+
+### 6. Attachments module status
+- `docs/modules/attachments/SPEC.md` section 1: status draft, no code. No upload or attachment feature exists and the server has no multipart upload route. The only stored bytes are generated export chunks (`export_files`, bytea), which are temporary and removed by retention.
+- HR must not store bytes until the attachments module exists.
+
+### 7. Roles: how built-in role grants are seeded for a new resource
+- `packages/contracts/src/role/system-roles.ts`: `SYSTEM_ROLES` are Administrator, Team manager and Viewer only. No HR roles exist yet.
+- `apps/server/src/api/modules/role/role.seed.ts`: `syncSystemRoles` line 33, with `SYSTEM_ROLES` as the default line 35. The comment lines 29-30 say adding a module or action needs nothing here: the columns are plain text and wildcard statements already cover it.
+- Adding a module or action needs a registry entry only; sync makes system roles exactly match `SYSTEM_ROLES`.
+- `seed-change.ts` could not be verified: `packages/contracts/src/role/seed-change.ts` returned 404, and it is not in the `apps/server/src/api/modules/role` directory listing. The operative file is `role.seed.ts` above. No role seed change is needed in PR 1.
+- No new resource or action exists in PR 1, so no role locale labels are added. `packages/contracts/src/role/locales/en.json` has the `lead` and `assembly_order` pattern for when a new resource lands.
+
+### 8. Activity log action registration
+- `apps/server/src/api/modules/activity-log/activity-log.port.ts`: `ActivityLog` with `log(entry, opts?: ActivityLogOptions)`, where `opts.tx` makes the write atomic with the business change.
+- `packages/contracts/src/activity-log/constants.ts`: `ActivityLogAction` is derived from the registry `MODULES` events, as `<module>.<event>`. The header comment says rows keep their action string forever, so never remove or rename an event that has shipped.
+- No new activity-log event is added in PR 1, because no new registry module or action is added.
+
+### Registry, sidebar and test notes for PR 1
+- No sidebar permission map line is added. `apps/server/src/api/modules/sidebar/sidebar.permission-map.ts` maps one line per sidebar resource (`lead`, `opportunity`, `crm_activity` are present). PR 1 adds no `MODULES` entry and no sidebar item, so no new sidebar resource exists to map. `packages/contracts/src/sidebar/constants.ts` reads `SIDEBAR_GROUPS` and the modules, so the new `hr` group appears with no options until a later PR adds one.
+- No `catalog.test.ts` or `module-deps.test.ts` change is needed. `apps/server/src/api/modules/module-deps.test.ts` classifies every server module dir through `INFRA_DIRS` and `DIR_PRODUCT_OVERRIDES`; PR 1 adds no new server directory, so no override is needed. All soft edges in PR 1 name real product modules and carry a reason, as that test requires.
+- Two soft edges in `REGISTRY.md` section 2 are descriptive, not single module keys, so no soft edge is encoded for them in PR 1: `hr_self_service` on "each owning HR module" and `hr_reports` on "every module a report reads". They are recorded as comments in `product-modules.ts` and gate on their owning modules when those cards and reports land.
 
 ## Decision log
-See [`DECISIONS.md`](DECISIONS.md). All OPEN.
+See [`DECISIONS.md`](DECISIONS.md). D-HR-1 to D-HR-27 are APPROVED 2026-12-01.
+
+## Open questions
+- D-HR-25 asks for an update to `MODULAR-MULTI-INDUSTRY-PLATFORM.md` in P0. That file is not in the PR 1 file list in `KICKOFF.md` section 5 or issue #462, so it is not changed in this PR. It is flagged in the PR description for Khaled / Bot-001 to confirm whether it belongs in PR 1 or in a follow-up.
+- PR 1 registers all 12 product module entries now, with the other 11 keys in `plannedModules`, instead of registering `hr_core` only. Recommended answer: register all 12 now so #463 employee can be PR 2 with no separate registry PR. Later PRs move resources out of `plannedModules` when they add their `MODULES` entries.
+
+## DoD exception
+- Phase 0 and registry PRs are docs plus contracts registry only, not a full module, per `KICKOFF.md` section 5 and issue #462. The full definition of done applies from employee PR 2 onward.
 
 ## Next action
-Khaled picks the owning bot and answers the P0 decisions. Then that bot starts `kickoff/01-employee.md`.
+PR 2 employee (#463): contracts, DB migration, service, routes, RBAC with the 13 security rules, per `docs/modules/hr/kickoff/01-employee.md`.
