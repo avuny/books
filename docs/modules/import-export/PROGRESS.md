@@ -397,3 +397,10 @@ Owner approval: 2026-12-01 6:11 PM. Reconciliation is a reusable accounting capa
 - It never reverses, deletes or edits stock or journal entries. It writes only the two reconciliation tables.
 - Not done: the job warning (`RECONCILIATION_MISMATCH`, part B), the web screen per item and warehouse (part C), Trial Balance and Stock on Hand reports (waiting for the costing foundation, owner instruction).
 - Not tested: the full server type check could not run on the build machine (memory); CI is the first full type check. Int tests run in CI only.
+
+## Phase 15 part 8: reconciliation warning on the import job (#142, Bot-004, 2026-12-02)
+
+- `GET .../imports/{jobId}` (single job only) now carries optional `warnings` for `item_opening_stock` jobs, taken from the latest stored reconciliation run. `RECONCILIATION_MISMATCH` (severity warning, with run id, checked time and counts) when the run is MISMATCH. `RECONCILIATION_NOT_VERIFIED` (severity info) when it is NOT_VERIFIED. PASSED or no run: no warning. The job list does not carry warnings.
+- A mismatch never changes the job status and never reverses or deletes anything. The warning only appears after a verification was run (POST reconciliation); nothing is verified automatically.
+- Files: `reconciliation-warning.ts` (pure), `data-exchange.service.ts` getJob, contract `ImportJobDtoSchema.warnings`.
+- Not done: the web screen per item and warehouse (part C). Not tested here: full server type check (memory), CI is the first one.
