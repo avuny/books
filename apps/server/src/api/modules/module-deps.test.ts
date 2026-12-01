@@ -39,6 +39,8 @@ const MODULES_DIR = path.dirname(fileURLToPath(import.meta.url))
  */
 const INFRA_DIRS = new Set([
   "admin",
+  // Shared file attachments (docs/modules/attachments/SPEC.md): a cross-cutting service, gated by its own feature switch.
+  "attachment",
   "data-exchange",
   "audit",
   "auth",

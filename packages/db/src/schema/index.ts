@@ -1,6 +1,7 @@
 export * from "./access-control/index.js"
 export * from "./accounting/index.js"
 export * from "./activity-log/index.js"
+export * from "./attachment/index.js"
 export * from "./billing/index.js"
 export * from "./crm/index.js"
 export * from "./data-exchange/index.js"
