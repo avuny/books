@@ -8,12 +8,13 @@ Owner: Avuny-Bot-005 (Khaled, 2026-12-01 19:48). This file is self-contained. Th
 |---|---|
 | D-11 | PR #405 (`docs/modules/crm/campaign/SPEC.md` v1.0) is the single authoritative Campaign spec. #417, #420 and every other campaign PR implement and reference it. No competing spec text anywhere. |
 | D-9 | Migration numbers: next free at merge time, first merged takes it, others renumber. Never reuse. |
+| D-CRM-1..11 | Approved as recommended (section 2). |
 | D-5 | Walk-in customer is Sales, not CRM. Do not add one. |
 | Statutory | Not applicable to CRM. |
 | Release | No release to main without Khaled's explicit OK. |
 
-## 2. Not yet approved by Khaled (do not treat as decided)
-The open CRM decisions D-CRM-1 to D-CRM-11 in `docs/modules/crm/IMPLEMENTATION-PLAN.md` section 3 and `campaign/IMPLEMENTATION-PLAN.md` section 3 are proposals with recommendations. Khaled has approved only D-11a (campaigns in scope, attribution and reporting only, no sending). Until he answers the rest, build only what the recommendations make safe: fixed seeded pipeline stages (no `crm_pipeline_stages` table), one `owner_id`, manual handoff to Sales, no tags or segmentation, no quotation fields, no support ticketing, no sending. If a task needs a different choice, record the question in PROGRESS and escalate. Main has asked Khaled to approve the recommendations as a block.
+## 2. CRM decisions D-CRM-1 to D-CRM-11: APPROVED
+Khaled, WhatsApp 2026-12-01 19:51, "I approve" the recommendations as written in `docs/modules/crm/IMPLEMENTATION-PLAN.md` section 3 and `campaign/IMPLEMENTATION-PLAN.md` section 3 (relayed by Main). All are decided, none blocks Phase 1: D-CRM-1 fixed seeded pipeline stages (no `crm_pipeline_stages` table); D-CRM-2 a conversion always creates a new Party via the Party service, no linking; D-CRM-3 follow-ups are `TASK` activities; D-CRM-4 currency per opportunity, no FX, sums grouped by currency; D-CRM-5 manual handoff to Sales, a win creates no Sales document; D-CRM-6 single `owner_id`; D-CRM-7 standalone `crm` business module, `dependsOn core`, `integratesWith sales`; D-CRM-8 three registry resources (`lead`, `opportunity`, `crm_activity`); D-CRM-9 no tags or segmentation in v1 (static campaign recipient lists only); D-CRM-10 no quotation fields; D-CRM-11 campaigns narrow (attribution and reporting only) and support ticketing planned only, no spec, no build. Record each as `decided` in PROGRESS with this date and source in your first commit. Anything beyond these is a new decision: escalate, do not build.
 
 ## 3. Scope and non-scope
 In scope: `crm` product module (leads, opportunities, pipeline stages seeded, activities) and the campaign slice (campaign record, static recipient list, first-touch `campaign_id` on leads, per-campaign report). Non-scope: sending anything (no send endpoint, sequences, open or click tracking), lead scoring, telephony or email-provider integration, customer portal, industry flavours, quoting, invoices, stock, journals, employee records, support ticketing, currency conversion (Bot-002 owns currency; CRM stores `currency_code` per opportunity and groups sums by currency).
