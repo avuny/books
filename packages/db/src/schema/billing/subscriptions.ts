@@ -148,6 +148,39 @@ export const organizationModules = pgTable(
 )
 
 /**
+ * ORGANIZATION_FEATURES: the organization's own switch for a `feature.*` key (FEATURES-SPEC 3).
+ * Plan decides what can be used; this row decides what is on. A missing row means the catalog
+ * default. `config` holds setup choices (for example an enum value).
+ */
+export const organizationFeatures = pgTable(
+  "organization_features",
+  {
+    id: pk(),
+    orgId: orgRef("cascade"),
+    featureKey: text("feature_key").notNull(),
+    enabled: boolean("enabled").notNull(),
+    config: jsonb("config")
+      .$type<Record<string, unknown>>()
+      .notNull()
+      .default({}),
+    changedBy: uuid("changed_by").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    changedAt: timestamptz("changed_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("organization_features_org_feature_uidx").on(
+      t.orgId,
+      t.featureKey
+    ),
+    check(
+      "organization_features_key_chk",
+      sql`${t.featureKey} like 'feature.%'`
+    ),
+  ]
+)
+
+/**
  * ORGANIZATION_ENTITLEMENT_OVERRIDES: admin grants that replace the resolved value last (R1).
  * Every override has a reason; an expired override is ignored by the resolver.
  */
@@ -237,6 +270,7 @@ export type Subscription = typeof subscriptions.$inferSelect
 export type NewSubscription = typeof subscriptions.$inferInsert
 export type SubscriptionAddon = typeof subscriptionAddons.$inferSelect
 export type OrganizationModule = typeof organizationModules.$inferSelect
+export type OrganizationFeature = typeof organizationFeatures.$inferSelect
 export type OrganizationEntitlementOverride =
   typeof organizationEntitlementOverrides.$inferSelect
 export type OrganizationEntitlements =
