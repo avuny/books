@@ -175,7 +175,18 @@ export function createExportJobMethods(deps: Deps) {
       for (let at = 0; at < bytes.length; at += EXPORT_JOB_LIMITS.chunkBytes) {
         await repo.appendChunk(orgId, jobId, chunkNo++, bytes.subarray(at, at + EXPORT_JOB_LIMITS.chunkBytes))
       }
-      const progress = { lastKey: lastKey ?? null, rowCount: total, chunkCount: chunkNo }
+      // Object store: a file may have at most `maxChunks` chunks (a download reads them all in one request).
+      if (repo.maxChunks !== undefined && chunkNo > repo.maxChunks) {
+        const failed = await repo.transition(orgId, jobId, ["GENERATING"], "FAILED", { errorCode: Err.EXPORT_TOO_LARGE, finishedAt: now() })
+        return ok({ data: { job: toExportJobDto(failed ?? job), done: true } as AdvanceExportResponse })
+      }
+      // Object store: the size is summed here, because reading every chunk back at the end would cost a request each.
+      const progress = {
+        lastKey: lastKey ?? null,
+        rowCount: total,
+        chunkCount: chunkNo,
+        ...(repo.external ? { fileSize: (job.fileSize ?? 0) + bytes.length } : {}),
+      }
       if (more) {
         const saved = await repo.patchJob(orgId, jobId, progress)
         return ok({ data: { job: toExportJobDto(saved ?? job), done: false } as AdvanceExportResponse })
@@ -183,11 +194,15 @@ export function createExportJobMethods(deps: Deps) {
 
       const hash = createHash("sha256")
       let size = 0
-      for (let n = 0; n < chunkNo; n++) {
-        const chunk = await repo.readChunk(orgId, jobId, n)
-        if (!chunk) break
-        hash.update(chunk)
-        size += chunk.length
+      if (repo.external) {
+        size = progress.fileSize ?? bytes.length
+      } else {
+        for (let n = 0; n < chunkNo; n++) {
+          const chunk = await repo.readChunk(orgId, jobId, n)
+          if (!chunk) break
+          hash.update(chunk)
+          size += chunk.length
+        }
       }
       const at = now()
       if (size > EXPORT_JOB_LIMITS.maxBytes) {
@@ -198,7 +213,7 @@ export function createExportJobMethods(deps: Deps) {
         ...progress,
         fileName: exportFileName(job.entity, fileInfo(job.format).ext, at),
         fileSize: size,
-        sha256: hash.digest("hex"),
+        sha256: repo.external ? null : hash.digest("hex"),
         finishedAt: at,
         expiresAt: new Date(at.getTime() + EXPORT_JOB_LIMITS.expiryHours * 3600 * 1000),
       })
