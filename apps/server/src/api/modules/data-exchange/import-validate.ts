@@ -28,7 +28,10 @@ const CANONICAL_NUMBER_STEPS = new Set(["toDecimal", "scale", "roundTo", "abs", 
 /**
  * Money import boundary (owner decision 2026-12-01): the file carries major currency units, rows are stored in
  * minor units. A rule that already converts with an explicit toMinorUnits step is left alone, so mappings saved
- * before this rule never convert twice.
+ * before this rule never convert twice. The mapping says which unit its file holds (`format.moneyUnit`):
+ * "major" converts, "minor" keeps the value. A mapping without the setting predates this rule: it is read as
+ * before (minor) and every money value carries a warning, so its meaning never changes silently. The unit is
+ * never guessed from the size of a number.
  */
 export function convertMoneyFields(
   descriptor: EntityDescriptor,
@@ -43,6 +46,12 @@ export function convertMoneyFields(
     if (raw === undefined || raw === null || (typeof raw === "string" && raw.trim() === "")) continue
     const rule = [...mapping.rules].reverse().find((r) => r.target === target.key)
     if (rule?.steps.some((st) => st.fn === "toMinorUnits")) continue
+    const unit = mapping.format.moneyUnit
+    if (unit === "minor") continue
+    if (!unit) {
+      issues.push({ field: target.key, code: "IMPORT_MONEY_LEGACY_UNITS", severity: "warning" })
+      continue
+    }
     const canonical = rule?.steps.some((st) => CANONICAL_NUMBER_STEPS.has(st.fn)) ?? false
     const fmt = canonical ? { decimalSeparator: "." as const, thousands: "" as const } : { decimalSeparator: mapping.format.decimalSeparator, thousands: mapping.format.thousands }
     const res = majorToMinorText(String(raw), target.money, exponent, fmt)

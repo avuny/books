@@ -18,8 +18,10 @@ import {
   columnSamples,
   dateState,
   mappableFields,
+  moneyUnitFromDefinition,
   picksFromDefinition,
   picksFromSuggestion,
+  type MoneyUnit,
   type NumberOptions,
   type Picks,
 } from "./mapping-model"
@@ -37,6 +39,8 @@ export function MappingStep({ orgId, jobId, entity, analysis, onSaved }: Props) 
   const fields = mappableFields(entity.fields)
   const [picks, setPicks] = useState<Picks>({})
   const [num, setNum] = useState<NumberOptions>({ decimalSeparator: ".", thousands: "," })
+  // null: a saved mapping with money columns and no unit. The person chooses, nothing is guessed.
+  const [moneyUnit, setMoneyUnit] = useState<MoneyUnit | null>("major")
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [issues, setIssues] = useState<{ code: string; target?: string }[]>([])
@@ -88,6 +92,7 @@ export function MappingStep({ orgId, jobId, entity, analysis, onSaved }: Props) 
     const r = picksFromDefinition(tpl.definition, analysis, entity.fields)
     setPicks(r.picks)
     setNum(r.num)
+    setMoneyUnit(moneyUnitFromDefinition(tpl.definition, entity.fields))
     setSavedVersion(null)
     setNotice(fill(t("import.mapping.templates.applied"), { name: tpl.name }))
   }
@@ -100,7 +105,7 @@ export function MappingStep({ orgId, jobId, entity, analysis, onSaved }: Props) 
         entity: entity.key,
         name: tplName.trim(),
         visibility: tplVisibility,
-        definition: buildMappingDefinition(entity.key, entity.fields, picks, num),
+        definition: buildMappingDefinition(entity.key, entity.fields, picks, num, moneyUnit ?? "major"),
         headers: analysis.headers.map((h) => h.trim()),
       })
       setMatches((m) => [saved, ...m])
@@ -117,7 +122,7 @@ export function MappingStep({ orgId, jobId, entity, analysis, onSaved }: Props) 
     setBusy(true)
     setError(null)
     try {
-      const r = await storeMapping(orgId, jobId, buildMappingDefinition(entity.key, entity.fields, picks, num))
+      const r = await storeMapping(orgId, jobId, buildMappingDefinition(entity.key, entity.fields, picks, num, moneyUnit ?? "major"))
       setIssues(r.issues)
       setSavedVersion(r.saved ? r.job.mappingVersion : null)
     } catch (e) {
@@ -271,6 +276,28 @@ export function MappingStep({ orgId, jobId, entity, analysis, onSaved }: Props) 
           <AlertDescription>{fill(t("import.mapping.saved"), { version: savedVersion })}</AlertDescription>
         </Alert>
       ) : null}
+      {entity.fields.some((f) => f.money) ? (
+        <div className="space-y-1">
+          <Label htmlFor="money-unit">{t("import.mapping.moneyUnit.label")}</Label>
+          <NativeSelect
+            id="money-unit"
+            value={moneyUnit ?? ""}
+            onChange={(e) => {
+              setSavedVersion(null)
+              setMoneyUnit(e.target.value === "major" || e.target.value === "minor" ? e.target.value : null)
+            }}
+          >
+            <NativeSelectOption value="">{t("import.mapping.moneyUnit.choose")}</NativeSelectOption>
+            <NativeSelectOption value="major">{t("import.mapping.moneyUnit.major")}</NativeSelectOption>
+            <NativeSelectOption value="minor">{t("import.mapping.moneyUnit.minor")}</NativeSelectOption>
+          </NativeSelect>
+          {moneyUnit === null ? (
+            <Alert>
+              <AlertDescription>{t("import.mapping.moneyUnit.legacyNotice")}</AlertDescription>
+            </Alert>
+          ) : null}
+        </div>
+      ) : null}
       <div className="space-y-2 rounded border p-3">
         <p className="text-sm font-medium">{t("import.mapping.templates.saveTitle")}</p>
         <div className="grid gap-2 sm:grid-cols-2">
@@ -286,12 +313,12 @@ export function MappingStep({ orgId, jobId, entity, analysis, onSaved }: Props) 
             </NativeSelect>
           </div>
         </div>
-        <Button variant="outline" onClick={() => void saveTemplate()} disabled={busy || tplName.trim() === "" || blocked.length > 0 || Object.keys(picks).length === 0}>
+        <Button variant="outline" onClick={() => void saveTemplate()} disabled={busy || tplName.trim() === "" || blocked.length > 0 || moneyUnit === null || Object.keys(picks).length === 0}>
           {t("import.mapping.templates.save")}
         </Button>
       </div>
       <div className="flex gap-2">
-        <Button onClick={() => void save()} disabled={busy || blocked.length > 0}>
+        <Button onClick={() => void save()} disabled={busy || blocked.length > 0 || moneyUnit === null}>
           {busy ? t("import.mapping.saving") : t("import.mapping.save")}
         </Button>
         {savedVersion !== null && onSaved ? (

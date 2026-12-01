@@ -268,6 +268,7 @@ export function createDataExchangeService(deps: DataExchangeServiceDeps) {
                   importable: t.importable,
                   exportable: t.exportable !== false,
                   type: t.type,
+                  ...(t.money ? { money: t.money } : {}),
                 })),
               },
             ]

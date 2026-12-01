@@ -11,6 +11,7 @@ export const MAPPING_ISSUE_CODES = [
   "IMPORT_MAP_UPDATE_FIELD",
   "IMPORT_MAP_VALUE_MAP_MISSING",
   "IMPORT_MAP_COLUMN_UNKNOWN",
+  "IMPORT_MAP_MONEY_UNIT_REQUIRED",
 ] as const
 export type MappingIssueCode = (typeof MAPPING_ISSUE_CODES)[number]
 
@@ -55,6 +56,9 @@ export function validateMapping(def: MappingDefinition, targets: readonly Target
       if (step.fn === "resolveRef" && t && t.type !== "ref") issues.push({ code: "IMPORT_MAP_REF_ON_NON_REF", target: rule.target })
       if ((step.fn === "valueMap" || step.fn === "statusMap") && !(typeof step.args?.map === "string" && step.args.map in def.valueMaps))
         issues.push({ code: "IMPORT_MAP_VALUE_MAP_MISSING", target: rule.target })
+    }
+    if (t?.money && !def.format.moneyUnit && !rule.steps.some((st) => st.fn === "toMinorUnits")) {
+      issues.push({ code: "IMPORT_MAP_MONEY_UNIT_REQUIRED", target: rule.target })
     }
     if (opts.headers) {
       const known = new Set(opts.headers.map((h) => h.trim()))

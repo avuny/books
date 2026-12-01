@@ -81,6 +81,12 @@ export const MappingDefinitionSchema = z.object({
     decimalSeparator: z.enum([".", ","]).default("."),
     thousands: z.enum([",", ".", " ", ""]).default(","),
     trim: z.boolean().default(true),
+    /**
+     * Unit of the money columns in the file. "major": 5 means 5.00 and the import converts. "minor": the file
+     * already holds minor units (legacy). Absent: a mapping saved before this setting existed, read as legacy
+     * "minor" with a row warning. The unit is never guessed from the numbers.
+     */
+    moneyUnit: z.enum(["major", "minor"]).optional(),
   }),
   rules: z.array(MappingRuleSchema).max(200),
   valueMaps: z.record(z.string(), ValueMapSchema).default({}),

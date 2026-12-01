@@ -74,7 +74,7 @@ describe("validateRow money (major units at the import boundary)", () => {
     validate: () => ({ ok: true }),
   } as unknown as typeof unitsDescriptor
   const m = (rules: Array<{ target: string; steps?: Array<{ fn: string }> }>, format: Record<string, unknown> = {}) =>
-    MappingDefinitionSchema.parse({ version: 1, entity: "x", source: {}, format, rules: rules.map((r) => ({ target: r.target, from: { column: r.target }, steps: r.steps ?? [], onEmpty: "ignore" })) })
+    MappingDefinitionSchema.parse({ version: 1, entity: "x", source: {}, format: { moneyUnit: "major", ...format }, rules: rules.map((r) => ({ target: r.target, from: { column: r.target }, steps: r.steps ?? [], onEmpty: "ignore" })) })
   const run = (mapping: ReturnType<typeof m>, cells: string[], currencyExponent?: number) =>
     validateRow({ ...base, descriptor: moneyDescriptor, mapping, headers: ["cost", "total", "plain"], cells, currencyExponent })
 
@@ -83,13 +83,27 @@ describe("validateRow money (major units at the import boundary)", () => {
     expect(r.input).toEqual({ cost: "500", total: "12575", plain: "7.5" })
     expect(r.issues).toEqual([])
   })
-  it("uses the currency exponent", () => {
-    expect(run(m([{ target: "cost" }]), ["5", "", ""], 0).input.cost).toBe("5")
-    expect(run(m([{ target: "cost" }]), ["5", "", ""], 3).input.cost).toBe("5000")
+  it.each([
+    [0, "5", "5"],
+    [2, "5", "500"],
+    [3, "5", "5000"],
+    [0, "5.5", "6"],
+    [3, "5.1234", "5123"],
+  ])("amount with %i decimals: %s becomes %s", (exp, typed, stored) => {
+    expect(run(m([{ target: "total" }]), ["", typed, ""], exp).input.total).toBe(stored)
+  })
+  it.each([
+    [0, "5", "5"],
+    [2, "5", "500"],
+    [3, "5.25", "5250"],
+  ])("unit cost with %i decimals: %s becomes %s", (exp, typed, stored) => {
+    expect(run(m([{ target: "cost" }]), [typed, "", ""], exp).input.cost).toBe(stored)
   })
   it("does not convert twice when the mapping already has toMinorUnits", () => {
-    const r = run(m([{ target: "cost", steps: [{ fn: "toMinorUnits" }] }]), ["5", "", ""])
-    expect(r.input.cost).toBe("500")
+    expect(run(m([{ target: "cost", steps: [{ fn: "toMinorUnits" }] }]), ["5", "", ""]).input.cost).toBe("500")
+    const legacy = run(m([{ target: "cost", steps: [{ fn: "toMinorUnits" }] }], { moneyUnit: undefined }), ["5", "", ""])
+    expect(legacy.input.cost).toBe("500")
+    expect(legacy.issues).toEqual([])
   })
   it("reads canonical decimal text produced by an earlier step", () => {
     const r = run(m([{ target: "cost", steps: [{ fn: "toDecimal" }] }], { decimalSeparator: ",", thousands: "." }), ["1.234,5", "", ""])
@@ -102,5 +116,18 @@ describe("validateRow money (major units at the import boundary)", () => {
     const bad = run(m([{ target: "total" }]), ["", "abc", ""])
     expect(bad.action).toBe("REJECT")
     expect(bad.issues[0]?.code).toBe("IMPORT_NUMBER_INVALID")
+  })
+  it("a legacy mapping without a unit keeps its old meaning and warns, whatever the numbers look like", () => {
+    const legacy = m([{ target: "cost" }, { target: "total" }], { moneyUnit: undefined })
+    const small = run(legacy, ["5", "500", ""])
+    expect(small.input).toEqual({ cost: "5", total: "500" })
+    expect(small.issues.map((i) => i.code)).toEqual(["IMPORT_MONEY_LEGACY_UNITS", "IMPORT_MONEY_LEGACY_UNITS"])
+    const big = run(legacy, ["123456789", "99", ""])
+    expect(big.input).toEqual({ cost: "123456789", total: "99" })
+  })
+  it("a mapping set to minor units keeps the value and does not warn", () => {
+    const r = run(m([{ target: "cost" }], { moneyUnit: "minor" }), ["5", "", ""])
+    expect(r.input.cost).toBe("5")
+    expect(r.issues).toEqual([])
   })
 })
