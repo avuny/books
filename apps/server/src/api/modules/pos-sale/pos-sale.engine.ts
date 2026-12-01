@@ -29,7 +29,7 @@ export interface PosSaleStore {
   findByKey(orgId: string, key: string): Promise<PosSaleRecord | undefined>
   /** Insert a PROCESSING sale. Returns the existing row when another request inserted the same key first. */
   insert(orgId: string, key: string): Promise<{ sale: PosSaleRecord; created: boolean }>
-  /** Atomically move FAILED or PROCESSING to PROCESSING for this runner. False when another runner holds it. */
+  /** Take over an existing sale: FAILED, or PROCESSING with an expired lease. False when another runner holds it. */
   claim(orgId: string, id: string): Promise<boolean>
   recordStep(orgId: string, id: string, step: PosSaleStep, documentId: string): Promise<void>
   markFailed(orgId: string, id: string, step: PosSaleStep, errorCode: string): Promise<void>
@@ -81,12 +81,12 @@ const STEPS: readonly PosSaleStep[] = ["ORDER", "DELIVERY", "INVOICE", "PAYMENT"
 export function createPosSaleEngine(store: PosSaleStore, ports: PosSalePorts) {
   return {
     async run(orgId: string, key: string): Promise<PosSaleRunResult> {
-      const { sale: found } = await store.insert(orgId, key)
+      const { sale: found, created } = await store.insert(orgId, key)
       if (found.status === "COMPLETED") return { kind: "COMPLETED", sale: found }
       if (found.status === "COMPENSATED") {
         return { kind: "COMPENSATED", sale: found, code: found.errorCode ?? "POS_SALE_COMPENSATED" }
       }
-      if (!(await store.claim(orgId, found.id))) return { kind: "IN_PROGRESS", sale: found }
+      if (!created && !(await store.claim(orgId, found.id))) return { kind: "IN_PROGRESS", sale: found }
 
       let sale: PosSaleRecord = { ...found, status: "PROCESSING", failedStep: null }
       for (const step of STEPS) {
