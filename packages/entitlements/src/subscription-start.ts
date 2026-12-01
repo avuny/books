@@ -31,6 +31,7 @@ export type StartResult =
         | "PLAN_NOT_PUBLISHED"
         | "ORG_NOT_FOUND"
         | "ALREADY_SUBSCRIBED"
+        | "TRANSITION_FAILED"
     }
 
 /**
@@ -129,7 +130,7 @@ export async function startSubscription(
   let trialEndsAt: Date | null = null
   if (trial) {
     trialEndsAt = new Date(now.getTime() + plan.trialDays * DAY_MS)
-    await transitionSubscription(
+    const started = await transitionSubscription(
       tx,
       sub!.id,
       { type: "trial_started", at: now, trialEndsAt },
@@ -137,6 +138,12 @@ export async function startSubscription(
         cause: "trial_started",
       }
     )
+    // A failed transition must not burn the organization's one trial (#204 item 3), and must not
+    // leave a half-started subscription behind.
+    if (!started.ok) {
+      await tx.delete(subscriptions).where(eq(subscriptions.id, sub!.id))
+      return { ok: false, code: "TRANSITION_FAILED" }
+    }
     await tx
       .update(organizations)
       .set({ trialUsedAt: now })
@@ -169,13 +176,15 @@ export interface DowngradePreview {
 export async function previewPlanChange(
   tx: Exec,
   subscriptionId: string,
-  targetPlanId: string
+  targetPlanId: string,
+  orgId: string
 ): Promise<DowngradePreview | null> {
   const [sub] = await tx
     .select()
     .from(subscriptions)
     .where(eq(subscriptions.id, subscriptionId))
-  if (!sub) return null
+  // Scoped to the organization: a subscription id from another organization gets no preview.
+  if (!sub || sub.orgId !== orgId) return null
   const published = async (planId: string) =>
     (
       await tx

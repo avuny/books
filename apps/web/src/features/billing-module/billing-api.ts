@@ -9,6 +9,7 @@ import {
   useCancelBillingSubscription,
   useResumeBillingSubscription,
   useGetBillingOverview,
+  useGetBillingReceipt,
   useListBillingPlans,
   useStartGatewayCheckout,
   useStartTransferCheckout,
@@ -57,6 +58,7 @@ export interface BillingOverviewView {
     status: string
     currentPeriodEnd: string | null
     trialEndsAt: string | null
+    graceEndsAt: string | null
     cancelAtPeriodEnd: boolean
   } | null
   invoices: BillingInvoiceView[]
@@ -146,5 +148,49 @@ export function useBillingActions(orgId: string) {
         data: { reference: o.reference, proofUrl: o.proofUrl || undefined },
       })
     },
+  }
+}
+
+export interface BillingReceiptView {
+  number: string | null
+  currency: string
+  subtotalMinor: number
+  taxMinor: number
+  totalMinor: number
+  issuedAt: string | null
+  paidAt: string | null
+  planName: string | null
+  paymentMethod: string | null
+  paymentReference: string | null
+  buyer: { name: string; code: string }
+  seller: {
+    legalName?: string
+    taxNumber?: string
+    address?: string
+    email?: string
+    phone?: string
+    footerNote?: string
+  }
+  lines: {
+    description: string
+    quantity: number
+    unitAmountMinor: number
+    amountMinor: number
+  }[]
+}
+
+/** Loads the receipt only while its dialog is open. */
+export function useBillingReceipt(
+  orgId: string,
+  invoiceId: string,
+  enabled: boolean
+) {
+  const q = useGetBillingReceipt(orgId, invoiceId, {
+    query: { enabled, retry: false },
+  })
+  return {
+    isLoading: q.isLoading,
+    isError: q.isError,
+    receipt: q.data?.data as BillingReceiptView | undefined,
   }
 }

@@ -3,6 +3,15 @@ import { createOpenAPIRouter, handleResult } from "@avuny/hono"
 import { globalErrorResponses } from "@avuny/utils"
 import {
   PlatformBankDetailsSchema,
+  PlatformLegalDetailsSchema,
+  PlatformBillingExportQuerySchema,
+  PlatformBillingExportSchema,
+  PlatformBillingMetricsSchema,
+  PlatformInvoiceListQuerySchema,
+  PlatformInvoiceListSchema,
+  PlatformInvoiceParamsSchema,
+  PlatformInvoiceSchema,
+  PlatformVoidInvoiceSchema,
   PlatformConfirmPaymentSchema,
   PlatformPaymentErrorCode as Code,
   PlatformPaymentListQuerySchema,
@@ -22,7 +31,10 @@ import {
   platformPaymentErrorsHttpMap,
   platformManagementErrorsHttpMap,
 } from "../../platform-admin/platform-management.errors.js"
-import { BankTransferDetailsSchema } from "@avuny/contracts/entitlement"
+import {
+  BankTransferDetailsSchema,
+  LegalDetailsSchema,
+} from "@avuny/contracts/entitlement"
 import {
   createRequirePlatformAuth,
   createRequirePlatformPermission,
@@ -38,13 +50,18 @@ import { db as defaultDb } from "../../../db.js"
 import {
   confirmPlatformPayment,
   getBankDetails,
+  getLegalDetails,
+  setLegalDetails,
   setBankDetails,
+  listPlatformInvoices,
   listPlatformPayments,
+  voidPlatformInvoice,
   listProviderEvents,
   rejectPlatformPayment,
   refundPlatformPayment,
   replayPlatformProviderEvent,
 } from "../platform-payment.service.js"
+import { billingMetrics, exportBilling } from "../platform-payment.report.js"
 
 const errorMap = {
   ...platformManagementErrorsHttpMap,
@@ -195,6 +212,91 @@ export const createPlatformPaymentRoutes = ({
     })
   )
 
+  const exportRoute = createRoute({
+    method: "get",
+    path: "/platform-billing-export",
+    operationId: "platformExportBilling",
+    tags: ["platform-payment"],
+    summary: "CSV text of payments or invoices, newest first",
+    middleware: need("read:platform-payment"),
+    request: { query: PlatformBillingExportQuerySchema },
+    responses: { ...base, 200: jsonOk("CSV", PlatformBillingExportSchema) },
+  })
+  router.use(honoPath(exportRoute.path), requireAuth)
+  router.openapi(exportRoute, async (c) =>
+    handleResult({
+      c,
+      result: await exportBilling(db, c.req.valid("query")),
+      ...opts,
+    })
+  )
+
+  const metricsRoute = createRoute({
+    method: "get",
+    path: "/platform-billing-metrics",
+    operationId: "platformBillingMetrics",
+    tags: ["platform-payment"],
+    summary: "Money and subscription counts, per currency",
+    middleware: need("read:platform-payment"),
+    responses: {
+      ...base,
+      200: jsonOk("Metrics", PlatformBillingMetricsSchema),
+    },
+  })
+  router.use(honoPath(metricsRoute.path), requireAuth)
+  router.openapi(metricsRoute, async (c) =>
+    handleResult({ c, result: await billingMetrics(db), ...opts })
+  )
+
+  const listInv = createRoute({
+    method: "get",
+    path: "/platform-invoices",
+    operationId: "platformListInvoices",
+    tags: ["platform-payment"],
+    summary: "Invoices across organizations, newest first",
+    middleware: need("read:platform-payment"),
+    request: { query: PlatformInvoiceListQuerySchema },
+    responses: { ...base, 200: jsonOk("Invoices", PlatformInvoiceListSchema) },
+  })
+  router.use(honoPath(listInv.path), requireAuth)
+  router.openapi(listInv, async (c) =>
+    handleResult({
+      c,
+      result: await listPlatformInvoices(db, c.req.valid("query")),
+      ...opts,
+    })
+  )
+
+  const voidInv = createRoute({
+    method: "post",
+    path: "/platform-invoices/{invoiceId}/void",
+    operationId: "platformVoidInvoice",
+    tags: ["platform-payment"],
+    summary: "Void an open invoice that has no money against it",
+    middleware: need("void_invoice:platform-payment"),
+    request: {
+      params: PlatformInvoiceParamsSchema,
+      body: {
+        content: { "application/json": { schema: PlatformVoidInvoiceSchema } },
+      },
+    },
+    responses: { ...base, 200: jsonOk("Invoice", PlatformInvoiceSchema) },
+  })
+  router.use(honoPath(voidInv.path), requireAuth)
+  router.openapi(voidInv, async (c) =>
+    handleResult({
+      c,
+      result: await voidPlatformInvoice(
+        db,
+        c.get("platformAdmin"),
+        c.req.valid("param").invoiceId,
+        c.req.valid("json"),
+        getRequestContext(c)
+      ),
+      ...opts,
+    })
+  )
+
   const events = createRoute({
     method: "get",
     path: "/platform-provider-events",
@@ -281,6 +383,54 @@ export const createPlatformPaymentRoutes = ({
     handleResult({
       c,
       result: await setBankDetails(
+        db,
+        c.get("platformAdmin"),
+        c.req.valid("json"),
+        getRequestContext(c)
+      ),
+      ...opts,
+    })
+  )
+
+  const getLegal = createRoute({
+    method: "get",
+    path: "/platform-legal-details",
+    operationId: "platformGetLegalDetails",
+    tags: ["platform-payment"],
+    summary: "Legal details printed on buyer receipts",
+    middleware: need("read:platform-payment-provider"),
+    responses: {
+      ...base,
+      200: jsonOk("Legal details", PlatformLegalDetailsSchema),
+    },
+  })
+  router.use(honoPath(getLegal.path), requireAuth)
+  router.openapi(getLegal, async (c) =>
+    handleResult({ c, result: await getLegalDetails(db), ...opts })
+  )
+
+  const putLegal = createRoute({
+    method: "put",
+    path: "/platform-legal-details",
+    operationId: "platformSetLegalDetails",
+    tags: ["platform-payment"],
+    summary: "Set the legal details printed on buyer receipts",
+    middleware: need("update:platform-payment-provider"),
+    request: {
+      body: {
+        content: { "application/json": { schema: LegalDetailsSchema } },
+      },
+    },
+    responses: {
+      ...base,
+      200: jsonOk("Legal details", PlatformLegalDetailsSchema),
+    },
+  })
+  router.use(honoPath(putLegal.path), requireAuth)
+  router.openapi(putLegal, async (c) =>
+    handleResult({
+      c,
+      result: await setLegalDetails(
         db,
         c.get("platformAdmin"),
         c.req.valid("json"),

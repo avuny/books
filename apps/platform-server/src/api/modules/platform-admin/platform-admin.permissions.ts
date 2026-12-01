@@ -9,4 +9,6 @@ export const PLATFORM_ADMIN_ROUTE_ACCESS: Record<string, PlatformRouteAccess> =
     "PATCH /platform-admins/{adminId}": "update:platform-admin",
     "PUT /platform-admins/{adminId}/roles": "update:platform-admin",
     "POST /platform-admins/{adminId}/disable": "disable:platform-admin",
+    "POST /platform-admins/{adminId}/reset-authenticator":
+      "reset:platform-admin",
   } as const

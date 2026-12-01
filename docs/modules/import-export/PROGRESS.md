@@ -171,7 +171,7 @@ Phase 6 deviations:
 |---|---|---|
 | Items descriptor | [x] | part 1: name, sku, barcode, description, category and unit (references), selling price, reorder point, flags. No cost data. Match order: external id, then sku, barcode (must agree, else `IMPORT_MATCH_CONFLICT`), then name. Leading zeros in barcodes are kept. Items are also exportable |
 | Customers and vendors | [x] | part 2: display name, party type, legal name, tax number, website, notes, plus import-only email, phone and address. Match order: external id, (role, tax number), then name. Customers and vendors are also exportable |
-| Item opening stock | [ ] | part 3, waits for Bot-003 on #117 |
+| Item opening stock | [x] | new items: item columns (part 3). Existing items: entity `item_opening_stock` (item, location, batch number, quantity, unit, unit cost, dates, as-of date), posted through `itemService.postExistingOpeningStock` on the same "opening" movement and Dr Inventory / Cr Opening Balance Equity journal. Owner decision 2026-12-01 (option 2). Rows for a location with history are rejected; a retry posts nothing (source id from job and row). Unit tests only here, integration tests run in CI |
 | Opening balances (typed confirmation) | [x] | part 4: entity `opening_balance` (account reference, debit, credit in minor units). The whole file posts as ONE journal entry through `postOpeningBalances`, strict (any invalid row blocks), after a preview of total debit, total credit and the Opening Balance Equity line, and a typed phrase (`POST OPENING BALANCES`). It has no row writer, so the generic start and advance refuse it. Guarded by `import:accounting` and `create:accounting` |
 | Entry points from list pages | [x] | Import and Export links (shown by held key) on units, categories, warehouses, items, customers and vendors; the import wizard takes `?entity=`. Payment terms and accounts have no list page route of their own yet |
 
@@ -215,7 +215,7 @@ Phase 8 deviations:
 
 Unblocked by Bot-003's answer on #117 (comment 7271033268, checked against dev 0b12faed). Both go through existing services; no costing code is touched.
 
-- Item opening stock (new items only): optional item columns `openingLocationId`, `openingQuantity`, `openingCost`, `openingPostedAt` become `openingStock.lines[0]` in `itemService.create`. Cost is required and never defaulted (a blank cell is refused, an explicit 0 is allowed), cost is in major units per unit. A row for an existing item that carries opening stock fails with `ITEM_OPENING_STOCK_NEW_ONLY`: there is no service entry point for it. Opening stock for existing items needs an owner decision and is not built.
+- Item opening stock (new items only): optional item columns `openingLocationId`, `openingQuantity`, `openingCost`, `openingPostedAt` become `openingStock.lines[0]` in `itemService.create`. Cost is required and never defaulted (a blank cell is refused, an explicit 0 is allowed), cost units: the posting reads it in MINOR units per unit (corrected 2026-12-01, see Phase 15 part 6; this line said major before). A row for an existing item that carries opening stock fails with `ITEM_OPENING_STOCK_NEW_ONLY`: there is no service entry point for it. Opening stock for existing items needs an owner decision and is not built.
 - Stock adjustment drafts: entity `inventory_adjustment`, grouped rows (one adjustment per document key), `inventoryAdjustmentService.create` only, so DRAFT. Confirm is never called. Cost is only what the user typed (minor units per base unit, zero needs a reason); loss lines are costed by the engine; no snapshot token or proposed cost is sent. Reasons resolve by code or name.
 - Not done: a bulk or draft opening stock document (needs an owner decision).
 
@@ -299,3 +299,76 @@ Owner decision (2026-11-30): build vendor-specific synthetic fixtures from offic
 - Page `/organization/{orgId}/data/import/package`: upload a ZIP, the server returns the plan (`packages/open`), the page lists entities in dependency order with rows, omitted count, missing relations and whether the caller may import each. "Stage all files" creates one import job per allowed entity (analysed, same flow as a CSV upload) and links to each job.
 - Mapping, validation and the run stay per entity on the existing screens. Nothing is written to business data from this page. Entities the caller may not import are listed and skipped. Staging can be repeated after a failure: entities already staged are skipped within the page session.
 - Gaps: staged jobs use source system "generic"; no automatic chaining of map/validate/run across entities; a reload loses the "already staged" memory of the page (jobs stay in history); no UI test, web typecheck only.
+
+## Source system auto-detect (Bot-004, 2026-12-01)
+
+- The required "where does the file come from" select is gone from the upload step. After the file is parsed, `detectSourceSystem(headers, entity)` (contracts, `profiles/detect.ts`) guesses the system and the format step shows "This looks like a X file. Change?" with the select as the override. The user's choice always wins.
+- Rule: only headers that exactly one vendor shows (from the profiles' sample or vendor-table headers, never documentation-only ones) count, generic words like Name or Type never count. A vendor is named only with two or more such headers and no hit from another vendor. One hit, a QuickBooks/Zoho overlap, or no hit gives "generic", and the page says it could not tell.
+- Odoo is never auto-detected: no Odoo field names are confirmed, so it has no vendor-only headers. It stays available in the override.
+- Not used: sheet names, file names, package manifest (no vendor document confirms a pattern there), and saved mapping templates (they stay a separate suggestion in the mapping step).
+- Staged package jobs still use "generic". Tests: `profiles/detect.test.ts` (7 cases, synthetic header rows). No component test for the wizard line; verified by typecheck only.
+
+## Phase 15 free-plan design (Bot-004, 2026-12-01)
+
+- The owner chose not to pay for Workers Paid. `free-plan.md` records Cloudflare's current Free limits with sources and the design: the database job is the source of truth, the queue is a nudge, the cron sweep re-enqueues stalled or expired-message jobs and is capped by the day's queue operations.
+- Code (offline): `free-plan-budget.ts` (`rowsForCpuBudget`, `SubrequestBudget`, `queueMessagesLeft`, `LOST_MESSAGE_AFTER_SECONDS`) and `runQueueSweep` with an optional `messagesLeftToday` that enqueues longest-waiting jobs first and reports `deferred`. Tests in `free-plan-budget.spec.ts`.
+- Measured: `scripts/bench-data-exchange.ts`. Node timings on a build machine, not Workers, no database driver. Validating 200 rows peaks above 10 ms and a 2,000 row XLSX is at the limit alone, so today's batch sizes are too big for Free. Starting values are listed in `free-plan.md` and are NOT capacity claims.
+- Not done: batch constants are unchanged, the Worker adapters, and the per-row write cost (needs a deployed Worker). Whether R2 asks for a card is unknown.
+
+## Phase 14 part 6: check and import all staged package files (Bot-004, 2026-12-01)
+
+- `package-chain.ts` (`runPackageChain`, injected API, 7 unit tests): for each staged job in dependency order it maps from the suggestion, saves the mapping, validates and, only when every row is valid, starts and runs the import.
+- It stops, writing nothing for that job, at the first job that needs a person: a required field with no column, a match under 90 percent that is not confirmed, a mapping the server refuses, any rejected row, nothing valid, or an error. Later jobs stay staged and untouched because they may refer to earlier ones. A failing advance is retried three times with backoff, as the run screen does.
+- The package page has a "Check and import all" button behind an explicit checkbox that says it writes real data. Results are listed per entity with a link to the job that stopped.
+- Gaps: no component test (typecheck only); staged jobs still use source system "generic" (package files are Avuny's own format); a reload loses the on-page list of staged jobs (they remain in history).
+
+## How-to for trying it by hand (Bot-004, 2026-12-01)
+
+- `HOWTO.md`: click-by-click steps for export, CSV import, history and diagnostics, package import and opening balances, using the app's own English labels. It lists what is not available yet.
+- Found while writing it: no screen or endpoint builds a migration package from the user's data, only the library and its tests (#302). The package import page therefore cannot be tried end to end with real exported data.
+- Not verified by running the UI: the steps are written from the code and the English strings, not from a click-through.
+
+## Phase 14 part 7: migration package export (Bot-004, 2026-12-01)
+
+- `POST /organizations/{orgId}/data-exchange/packages/export` (`exportMigrationPackage`), body `{scope}` (MASTER_DATA, MASTER_AND_OPENING, FULL). Each entity is read with the caller's own export permission through the same reader as the sync export; the package builder (#302) writes the ZIP and manifest. Response is JSON with the ZIP as base64, the entities and row counts, and a `skipped` list (NOT_ALLOWED, NOT_SUPPORTED). Nothing is hidden.
+- An entity above 2,000 rows fails the whole package (EXPORT_TOO_LARGE) rather than producing a silently incomplete one. Not done: large packages as a background job (needs the queue and R2).
+- Button "Build and download package" at the bottom of the export page, en and ar strings. HOWTO.md updated.
+- Tests: `package-export.service.spec.ts` (round trip through the package opener, skipped list, forbidden, too large, scope keys equal). No route int test and no component test.
+
+## Opening stock for existing items (#140, #142)
+
+- Owner's spec (2026-12-01): opening-balance reason on the same stock-movement engine, no separate path; each row has location, batch (quantity, unit cost, expiry) and an as-of date; Dr Inventory / Cr Opening Balance Equity (a seeded system account); reject rows where the item already has movements at that location; stamp the import job so retries do not double-post.
+- Reused `postOpeningStock` (only an optional source id and reference added). No migration, no change to costing.
+- The stock movement has no job column. The stamp is the source id (derived from job, item, location, batch, as-of date, quantity, unit and cost) plus the reference "import <job id>". An identical duplicate row in the same job is therefore treated as already posted; a conflicting duplicate is rejected by the location check.
+- The accounting contract only takes source type `item_opening`, whose source id was the item id before. Existing-item postings use a derived id.
+- Permission: guarded by `import:item` (alias) and `update:item` in the service.
+- Not click-tested; the retry and location checks run against fakes here.
+
+## Phase 15 part 3: queue consumer and cron handlers (Bot-004, 2026-12-01)
+
+- `queue-worker.ts` (pure handlers with fakes), `worker-wiring.ts` (real wiring), `src/index.ts` exports `queue` and `scheduled`, `wrangler.jsonc` has the queue bindings, consumer and two crons. R2 not used (needs a credit card, owner declined for now); files stay in the database. Details and limits in `free-plan.md` section 7.
+- Not deployed, not run on Cloudflare. Batch sizes are unchanged and still unmeasured on a Worker. The per-day queue counter is the next part.
+
+## Phase 15 part 4: S3-compatible export storage (Bot-004, 2026-12-01)
+
+- `s3-client.ts` (SigV4 on fetch and Web Crypto, signature checked against an independent computation), `createS3FileStore`, repository option `store`, settings `S3_*` in `config.ts`. Unset means the database, as before. Half configured logs an error and uses the database.
+- In S3 mode the file size is summed while writing (no read-back), the file hash is empty, a file may have at most 40 chunks (`S3_MAX_CHUNKS_PER_FILE`), and the cleanup deletes at most 35 chunks per run. All for the free plan's 50 subrequests.
+- Unit tests with a fake S3 only. Not tried against a real provider. See `storage.md`.
+
+## Phase 15 part 5: per-day queue counter (Bot-004, 2026-12-01)
+
+- Migration `0068_data_exchange_queue_usage` (journal was at 0067 when checked; 0067 was taken by another bot while this PR was open): table `data_exchange_queue_usage` (`day` date primary key, `messages`, `updated_at`), one row per UTC day for the whole platform. No data is changed in existing tables.
+- `queue-usage.ts`: `createQueueUsage` (atomic upsert), `messagesLeftToday`, `countingSender`. The consumer counts the messages it sends; the sweep counts its sends with one write at the end and restarts at most `min(24, messages left today)` jobs.
+- Unit tests with a fake counter (day rollover at UTC midnight, exhausted budget, failed count). Int test for the real upsert, including 10 concurrent adds.
+- Not run on Cloudflare. Old day rows are not deleted yet (one tiny row per day).
+
+## Phase 15 part 6: stock reconciliation for opening stock imports (#142, Bot-004, 2026-12-01)
+
+Owner go: "yes" at 4:28 PM and 4:31 PM EET on 2026-12-01 (WhatsApp, after the offer to build it). No migration, no change to costing or posting code.
+
+- New read only report: `GET /organizations/{orgId}/data-exchange/imports/{jobId}/stock-reconciliation` (`getStockReconciliation`). Per accepted row of an `item_opening_stock` job: file value (`computeLineValueMinor(quantity, cost, 0)`, the posting's own arithmetic) against the cost layer `received_value` of the posting, and file quantity against the movement line quantity. Tolerance: 1 minor unit per row. Reversed postings count as not posted.
+- Quantity is compared only for base unit rows. Rows in another unit get the value check only and are counted as `quantityNotComparedRows`. Nothing is reported as matched that was not compared.
+- Files: `stock-reconciliation.ts` (pure), `stock-reconciliation.service.ts`, `posted-stock-reader.ts` (read only SQL over stock movements, lines and cost layers), route, contract `StockReconciliationSchema`.
+- Tests: 14 unit tests (tolerance, units, zero cost, unreadable value, listing cap, permissions, states) and an int test of the SQL on a real database (posting through the stock movement service, read back, org isolation).
+- Docs fix: the opening stock "Unit cost" column was documented as major units. The code reads it as minor units (10 x 5 = 50 minor). HOWTO and PROGRESS corrected; whether the column should take major units is an open owner question and nothing was changed in behavior.
+- Not done: a screen for the report, the `RECONCILIATION_MISMATCH` row code on the job summary, opening balances totals in the same report (preview already shows them), the trial balance and stock on hand reports in the package (stock on hand needs the costing side, Bot-003), a measured check on a real organization.

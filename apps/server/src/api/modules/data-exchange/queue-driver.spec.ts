@@ -49,7 +49,7 @@ describe("sweep and retention", () => {
     expect(pickStalled(jobs, NOW).map((j) => j.jobId)).toEqual(["aaaaaaaa-2", "aaaaaaaa-3"])
     const sent: AdvanceMessage[] = []
     const deps = { listRunningJobs: async () => jobs, enqueue: async (m: AdvanceMessage) => void sent.push(m) } as unknown as CronDeps
-    expect(await runQueueSweep(NOW, deps)).toEqual({ enqueued: 2 })
+    expect(await runQueueSweep(NOW, deps)).toEqual({ enqueued: 2, deferred: 0 })
     expect(sent.every((m) => m.steps === 0)).toBe(true)
   })
   it("runs every retention part even when one fails, and reports the failure", async () => {

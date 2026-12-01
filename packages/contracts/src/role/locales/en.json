@@ -18,6 +18,7 @@
       "organization_invitation": "Invitations",
       "role": "Roles",
       "inventory_adjustment": "Inventory adjustments",
+      "inventory_costing": "Inventory costing",
       "inventory_transfer": "Inventory transfers",
       "customer": "Customers",
       "purchase_order": "Purchase orders",
@@ -49,7 +50,8 @@
       "crm_activity": "Activities",
       "*": "Everything",
       "assembly_cost_type": "Assembly cost types",
-      "bill_of_materials": "Bills of materials"
+      "bill_of_materials": "Bills of materials",
+      "assembly_order": "Assembly orders"
     },
     "actions": {
       "create": "Create",

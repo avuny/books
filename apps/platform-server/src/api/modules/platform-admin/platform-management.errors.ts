@@ -38,6 +38,10 @@ export const platformManagementErrorsHttpMap = {
     statusCode: 404,
     responseMessage: "Admin not found",
   },
+  [Code.ADMIN_NOT_ACTIVE]: {
+    statusCode: 409,
+    responseMessage: "Only an active admin can have the authenticator reset",
+  },
   [Code.ROLE_NOT_FOUND]: {
     statusCode: 404,
     responseMessage: "Role not found",
@@ -70,6 +74,10 @@ export const platformManagementErrorsHttpMap = {
 
 /** HTTP mapping for plan configurator errors (A2-02). */
 export const platformPlanErrorsHttpMap = {
+  [PlanCode.MODULE_NOT_FOUND]: {
+    statusCode: 404,
+    responseMessage: "Module not found",
+  },
   [PlanCode.PLAN_NOT_FOUND]: {
     statusCode: 404,
     responseMessage: "Plan not found",
@@ -157,6 +165,35 @@ export const platformOrganizationErrorsHttpMap = {
   [PlatformOrganizationErrorCode.OVERRIDE_NOT_FOUND]: {
     statusCode: 404,
     responseMessage: "No such override",
+  },
+  [PlatformOrganizationErrorCode.REASON_INVALID]: {
+    statusCode: 422,
+    responseMessage: "A reason is required (up to the allowed length)",
+  },
+  [PlatformOrganizationErrorCode.TRANSITION_FAILED]: {
+    statusCode: 409,
+    responseMessage:
+      "The subscription could not change state, nothing was changed",
+  },
+  [PlatformOrganizationErrorCode.DAYS_INVALID]: {
+    statusCode: 422,
+    responseMessage: "Days must be a whole number from 1 to 90",
+  },
+  [PlatformOrganizationErrorCode.OVERRIDE_REASON_INVALID]: {
+    statusCode: 422,
+    responseMessage: "A reason is required (up to the allowed length)",
+  },
+  [PlatformOrganizationErrorCode.OVERRIDE_VALUE_INVALID]: {
+    statusCode: 422,
+    responseMessage: "The value does not fit this key",
+  },
+  [PlatformOrganizationErrorCode.OVERRIDE_EXPIRED]: {
+    statusCode: 422,
+    responseMessage: "The expiry is already in the past",
+  },
+  [PlatformOrganizationErrorCode.ALREADY_SUBSCRIBED]: {
+    statusCode: 409,
+    responseMessage: "The organization already has a live subscription",
   },
 } as const
 
@@ -274,6 +311,15 @@ export const platformPaymentErrorsHttpMap = {
   [PlatformPaymentErrorCode.INVOICE_NOT_OPEN]: {
     statusCode: 409,
     responseMessage: "The invoice is no longer open",
+  },
+  [PlatformPaymentErrorCode.INVOICE_NOT_FOUND]: {
+    statusCode: 404,
+    responseMessage: "Invoice not found",
+  },
+  [PlatformPaymentErrorCode.INVOICE_HAS_PENDING_PAYMENT]: {
+    statusCode: 409,
+    responseMessage:
+      "A payment is waiting for review on this invoice. Reject or confirm it first",
   },
   [PlatformPaymentErrorCode.BANK_DETAILS_INVALID]: {
     statusCode: 422,

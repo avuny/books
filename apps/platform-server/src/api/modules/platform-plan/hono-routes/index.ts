@@ -4,7 +4,10 @@ import { createOpenAPIRouter, handleResult } from "@avuny/hono"
 import { globalErrorResponses, ok } from "@avuny/utils"
 import {
   PlatformAuthErrorCode as AuthCode,
+  PlatformCatalogModuleParamsSchema,
+  PlatformCatalogModuleSchema,
   PlatformCatalogSchema,
+  PlatformUpdateCatalogModuleSchema,
   PlatformManagementErrorCode as MgmtCode,
   PlatformPlanDetailSchema,
   PlatformPlanErrorCode as Code,
@@ -41,6 +44,7 @@ import {
   pricingPreview,
   publishPlan,
   rollbackPlan,
+  updateCatalogModule,
   updateDraft,
   validatePlanDraft,
 } from "../platform-plan.service.js"
@@ -89,6 +93,34 @@ export const createPlatformPlanRoutes = ({
   router.use(honoPath(catalog.path), requireAuth)
   router.openapi(catalog, async (c) =>
     handleResult({ c, result: ok({ data: await listCatalog(db) }), ...opts })
+  )
+
+  const putModule = createRoute({
+    method: "put",
+    path: "/platform-catalog/modules/{moduleKey}",
+    operationId: "platformUpdateCatalogModule",
+    tags: ["platform-plan"],
+    summary: "Rename a module and edit its description (text only)",
+    middleware: need("update:platform-catalog"),
+    request: {
+      params: PlatformCatalogModuleParamsSchema,
+      body: body(PlatformUpdateCatalogModuleSchema),
+    },
+    responses: { ...base, 200: jsonOk("Module", PlatformCatalogModuleSchema) },
+  })
+  router.use(honoPath(putModule.path), requireAuth)
+  router.openapi(putModule, async (c) =>
+    handleResult({
+      c,
+      result: await updateCatalogModule(
+        db,
+        c.get("platformAdmin"),
+        c.req.valid("param").moduleKey,
+        c.req.valid("json"),
+        getRequestContext(c)
+      ),
+      ...opts,
+    })
   )
 
   const list = createRoute({

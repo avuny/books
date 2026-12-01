@@ -112,3 +112,23 @@ export function systemPlanEntitlements(
     value: on.has(m),
   }))
 }
+
+/**
+ * Feature keys every system plan includes as a starter value, applied once per plan (see
+ * `backfillStarterFeatures` in the server). Admin-owned after that. A key listed here keeps what
+ * organizations could already do before the feature became switchable.
+ */
+export const STARTER_FEATURES: readonly {
+  key: string
+  value: boolean
+  /** Plan codes that get the key. Omitted means every system plan. */
+  plans?: readonly string[]
+}[] = [
+  { key: "feature.multi_unit", value: true },
+  // Owner decision D1b: multi-warehouse is a Pro feature. Below Pro it is locked.
+  {
+    key: "feature.multi_warehouse",
+    value: true,
+    plans: ["pro", "max", "legacy"],
+  },
+]

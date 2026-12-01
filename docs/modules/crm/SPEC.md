@@ -44,7 +44,7 @@ Every applicable `AGENTS.md` (`packages/db`, `packages/contracts`, `apps/server`
 
 - Quoting, sales orders, invoices, receipts, credit notes, or any accounting posting. See §9: CRM has **no** accounting or inventory effects.
 - Stock reservation, delivery, or warehouse behaviour.
-- Marketing automation, email campaigns, sequences, or bulk mail.
+- Marketing automation, email campaigns, sequences, or bulk mail (sending). Campaign records, static recipient lists, first-touch attribution and reporting-only revenue are in scope narrowly per D-CRM-11a (see `campaign/SPEC.md` v1.0); support ticketing stays planned only (D-CRM-11b).
 - Automatic lead matching, linking or merging against existing Parties (Party SPEC §2.2: no automatic matching).
 - Team assignment, round-robin, or territory routing (D-CRM-6, OPEN).
 - Per-organization custom pipeline stages in v1 unless D-CRM-1 is approved (the `crm_pipeline_stages` table in §5 is **conditional**).
@@ -507,7 +507,8 @@ All **OPEN**. Safe v1 interim is as stated; do not implement past it.
 | D-CRM-8 | Registry granularity: one `crm` resource, or three resources `lead` / `opportunity` / `crm_activity`? | **OPEN** | Three resources as in §8, each with `productModule: 'crm'`. |
 | D-CRM-9 | Contact persons, tags, and segmentation: in CRM, or deferred to Party? | **OPEN** | Deferred to Party. CRM stores only the Lead contact snapshot (§2.1); no tags, contact-person, or segmentation tables in v1. |
 | D-CRM-10 | Quotations: estimate-only fields in CRM, or a separate sales-quotation module? | **OPEN** | No quotation fields in CRM. Quoting, orders, and invoices live in Sales (§9). |
-| D-CRM-11 | Campaigns / marketing automation and support ticketing: in CRM scope, or planned only? | **OPEN** | Planned only. Both are out of v1 (§1.2); no tables, routes, or permissions for them. |
+| D-CRM-11a | Campaigns / marketing automation: in CRM scope, narrowly (attribution + reporting only, no sending)? | **APPROVED 2026-12-01** | In scope, narrowly: campaign records, static recipient lists, first-touch attribution, reporting-only revenue (see `campaign/SPEC.md` v1.0). Sending, sequences and tracking are cut from v1; platform email infrastructure is a phase-2 prerequisite. |
+| D-CRM-11b | Support ticketing: in CRM scope, or planned only? | **OPEN** | Planned only. No spec, no build. Split from D-CRM-11 on 2026-12-01 so closing the campaign half does not drag in a ticketing build. |
 
 ### 14.2 Decisions already made by this spec (preserve them)
 

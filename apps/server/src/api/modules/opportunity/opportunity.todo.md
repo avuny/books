@@ -217,3 +217,9 @@ Do NOT merge, do NOT push to dev/main, do NOT create the PR (coordinator does th
   forbidden user, Arabic/RTL are covered by the e2e journeys (disabled
   journeys run; full journeys fixme until CRM is entitled) + int tests;
   no live-browser manual pass was possible from this VM.
+
+## Pipeline stage resolution (PIP-P2, issue #239) — completed 2026-11-30
+
+- [x] PIP-P2-01 server rules: `canAdvance` / `canWin` / `canLose` / `canReopen` in `opportunity.rules.ts` derive open/terminal/closable checks from the contracts resolver (`resolveStage`, `isClosableStage`); the allowed-transition table is unchanged. Unknown stages now return `false` instead of throwing on table lookup.
+- [x] PIP-P2-02 regression: `opportunity.rules.spec.ts` + `opportunity.service.spec.ts` 40/40 green locally, lifecycle tests unmodified (one new unknown-stage test). Int suite (`opportunity.routes.int.test.ts`) runs in CI on the PR branch — no Docker/Postgres in this VM.
+- [x] PIP-P3 web wiring (same PR): `opportunity-transitions.ts` and `pipeline-columns.ts` use the resolver (`isOpenStage`, `isClosableStage`, `resolveStage`, `OPPORTUNITY_STAGE_ORDER` via `types.ts`); unknown stage offers no actions. Web unit 55/55 green locally (needs `VITE_API_URL` set); web typecheck clean after regenerating the Orval client (local generated client was stale — ignored file, CI regenerates); web eslint clean on touched files.

@@ -70,34 +70,51 @@ export function EditInvoiceDialog({ orgId, invoice, onClose }: Props) {
           </DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-3">
-          <Input
-            type="date"
-            value={values.invoiceDate}
-            onChange={(e) =>
-              setValues({ ...values, invoiceDate: e.target.value })
-            }
-            aria-label={t("ui.invoiceDate")}
-            title={t("ui.invoiceDate")}
-          />
-          <Input
-            type="date"
-            value={values.dueDate}
-            onChange={(e) => setValues({ ...values, dueDate: e.target.value })}
-            aria-label={t("ui.dueDate")}
-            title={t("ui.dueDate")}
-          />
-          <Textarea
-            value={values.notes}
-            onChange={(e) => setValues({ ...values, notes: e.target.value })}
-            placeholder={t("ui.notes")}
-            aria-label={t("ui.notes")}
-          />
+          <label className="flex flex-col gap-1">
+            <span className="text-xs text-muted-foreground">
+              {t("ui.invoiceDate")}
+            </span>
+            <Input
+              type="date"
+              value={values.invoiceDate}
+              onChange={(e) =>
+                setValues({ ...values, invoiceDate: e.target.value })
+              }
+              aria-label={t("ui.invoiceDate")}
+              title={t("ui.invoiceDate")}
+            />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="text-xs text-muted-foreground">
+              {t("ui.dueDate")}
+            </span>
+            <Input
+              type="date"
+              value={values.dueDate}
+              onChange={(e) =>
+                setValues({ ...values, dueDate: e.target.value })
+              }
+              aria-label={t("ui.dueDate")}
+              title={t("ui.dueDate")}
+            />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="text-xs text-muted-foreground">
+              {t("ui.notes")}
+            </span>
+            <Textarea
+              value={values.notes}
+              onChange={(e) => setValues({ ...values, notes: e.target.value })}
+              placeholder={t("ui.notes")}
+              aria-label={t("ui.notes")}
+            />
+          </label>
           {invoice.lines.map((l, i) => (
             <div
               key={l.id}
-              className="grid grid-cols-[1fr_6rem] items-center gap-2"
+              className="grid grid-cols-[1fr_8rem] items-center gap-2"
             >
-              <span className="truncate text-sm">
+              <span className="text-sm break-words">
                 {l.itemName ?? l.itemId}{" "}
                 {l.salesDeliveryNumber ? `(${l.salesDeliveryNumber})` : ""}{" "}
                 {l.unitSymbol ?? ""}

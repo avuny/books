@@ -5,13 +5,25 @@ import { useTranslation } from "react-i18next"
 import { Alert, AlertDescription } from "@workspace/ui/components/alert"
 import { Button } from "@workspace/ui/components/button"
 import { Input } from "@workspace/ui/components/input"
+import { Checkbox } from "@workspace/ui/components/checkbox"
 import { Label } from "@workspace/ui/components/label"
-import { apiErrorMessage, unwrap } from "@workspace/ui/lib/api-error"
+import { apiErrorMessage, fill, unwrap } from "@workspace/ui/lib/api-error"
 import type { PackagePlanResponse } from "@avuny/contracts"
 
 import { AXIOS_INSTANCE } from "@/mutator/axios-instance"
 import { detectCsvSettings, parseCsvBytes, toPages } from "../parser"
-import { sendImportPage, startImportJob } from "./import-api"
+import {
+  advanceImportJob,
+  beginImport,
+  fetchImportAnalysis,
+  fetchMappingSuggestion,
+  runValidation,
+  sendImportPage,
+  startImportJob,
+  storeMapping,
+  useImportEntities,
+} from "./import-api"
+import { runPackageChain, type ChainApi, type ChainResult } from "./package-chain"
 
 type Staged = { entity: string; jobId: string; rows: number }
 
@@ -38,6 +50,44 @@ export function PackageImport({ orgId }: { orgId: string }) {
   const [staged, setStaged] = useState<Staged[]>([])
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const { entities } = useImportEntities(orgId)
+  const [ack, setAck] = useState(false)
+  const [chain, setChain] = useState<ChainResult[]>([])
+
+  const chainApi: ChainApi = {
+    analysis: (id) => fetchImportAnalysis(orgId, id),
+    suggestion: (id) => fetchMappingSuggestion(orgId, id),
+    saveMapping: (id, def) => storeMapping(orgId, id, def),
+    validate: (id, cursor) => runValidation(orgId, id, cursor),
+    begin: (id) => beginImport(orgId, id),
+    advance: (id) => advanceImportJob(orgId, id),
+    wait: (ms) => new Promise((r) => setTimeout(r, ms)),
+  }
+
+  const importAll = async () => {
+    setError(null)
+    setChain([])
+    try {
+      const result = await runPackageChain(
+        chainApi,
+        entities.map((e) => ({ key: e.key, fields: e.fields })),
+        staged.map((s) => ({ entity: s.entity, jobId: s.jobId })),
+        (entity, phase) => setBusy(`${t(`package.phase.${phase}` as never)} ${entity}`)
+      )
+      setChain(result)
+    } catch (e) {
+      setError(apiErrorMessage(e, { fallback: t("import.genericError") }))
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const chainText = (r: ChainResult): string => {
+    if (r.status === "imported") return fill(t("package.chain.imported"), { count: r.rows })
+    if (r.status === "not-reached") return t("package.chain.notReached")
+    if (r.reason === "rows-rejected") return fill(t("package.chain.rowsRejected"), { count: r.invalid })
+    return t(`package.chain.${r.reason === "mapping-needs-you" ? "mappingNeedsYou" : r.reason === "mapping-rejected" ? "mappingRejected" : r.reason === "nothing-valid" ? "nothingValid" : "error"}` as never)
+  }
 
   const onFile = async (file: File | undefined) => {
     if (!file) return
@@ -147,6 +197,36 @@ export function PackageImport({ orgId }: { orgId: string }) {
             {t("package.stage")}
           </Button>
           <p className="text-muted-foreground text-xs">{t("package.note")}</p>
+          {staged.length > 0 ? (
+            <div className="space-y-2 rounded border p-3" data-testid="package-chain">
+              <p className="text-sm font-medium">{t("package.chain.title")}</p>
+              <p className="text-muted-foreground text-xs">{t("package.chain.explain")}</p>
+              <div className="flex items-center gap-2">
+                <Checkbox id="package-chain-ack" checked={ack} onCheckedChange={(v) => setAck(v === true)} />
+                <Label htmlFor="package-chain-ack">{t("package.chain.ack")}</Label>
+              </div>
+              <Button onClick={() => void importAll()} disabled={busy !== null || !ack}>
+                {t("package.chain.run")}
+              </Button>
+              {chain.length > 0 ? (
+                <ul className="space-y-1 text-sm">
+                  {chain.map((r) => (
+                    <li key={r.jobId}>
+                      <span className="font-medium">{r.entity}</span>: {chainText(r)}
+                      {r.status === "stopped" ? (
+                        <>
+                          {" "}
+                          <Link to="/organization/$orgId/data/import/history/$jobId" params={{ orgId, jobId: r.jobId }} className="underline">
+                            {t("package.openJob")}
+                          </Link>
+                        </>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </div>
+          ) : null}
         </>
       ) : null}
     </div>

@@ -19,6 +19,7 @@ import { cancelImportRoute } from "./cancel-import.route.js"
 import { validateImportRoute } from "./validate-import.route.js"
 import { suggestImportMappingRoute } from "./suggest-import-mapping.route.js"
 import { getImportAnalysisRoute } from "./get-import-analysis.route.js"
+import { getStockReconciliationRoute } from "./get-stock-reconciliation.route.js"
 import { getImportJobRoute } from "./get-import-job.route.js"
 import { listDataExchangeEntitiesRoute } from "./list-data-exchange-entities.route.js"
 import { listImportJobsRoute } from "./list-import-jobs.route.js"
@@ -30,6 +31,7 @@ import { archiveMappingTemplateRoute } from "./archive-mapping-template.route.js
 import { getOpeningBalancesPreviewRoute } from "./get-opening-balances-preview.route.js"
 import { postOpeningBalancesImportRoute } from "./post-opening-balances-import.route.js"
 import { openPackageRoute } from "./open-package.route.js"
+import { exportPackageRoute } from "./export-package.route.js"
 import { getDiagnosticsRoute } from "./get-diagnostics.route.js"
 import type { RouteDeps } from "./module-routes.types.js"
 
@@ -41,6 +43,7 @@ export const createDataExchangeRoutes = (deps: RouteDeps) => {
   router.route("/", createImportJobRoute(deps))
   router.route("/", appendImportRowsRoute(deps))
   router.route("/", getImportAnalysisRoute(deps))
+  router.route("/", getStockReconciliationRoute(deps))
   router.route("/", saveImportMappingRoute(deps))
   router.route("/", suggestImportMappingRoute(deps))
   router.route("/", validateImportRoute(deps))
@@ -64,6 +67,7 @@ export const createDataExchangeRoutes = (deps: RouteDeps) => {
   router.route("/", updateMappingTemplateRoute(deps))
   router.route("/", archiveMappingTemplateRoute(deps))
   router.route("/", openPackageRoute(deps))
+  router.route("/", exportPackageRoute(deps))
   router.route("/", getDiagnosticsRoute(deps))
   return router
 }

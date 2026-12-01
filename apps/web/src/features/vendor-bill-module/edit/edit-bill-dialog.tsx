@@ -83,36 +83,58 @@ export function EditBillDialog({ orgId, bill, onClose }: Props) {
           </DialogDescription>
         </DialogHeader>
         <div className="flex max-h-[60vh] flex-col gap-3 overflow-y-auto">
-          <Input
-            value={values.supplierInvoiceNumber}
-            onChange={(e) =>
-              setValues({ ...values, supplierInvoiceNumber: e.target.value })
-            }
-            placeholder={t("ui.invoiceNo")}
-            aria-label={t("ui.invoiceNo")}
-          />
-          <Input
-            type="date"
-            value={values.invoiceDate}
-            onChange={(e) =>
-              setValues({ ...values, invoiceDate: e.target.value })
-            }
-            aria-label={t("ui.invoiceDate")}
-            title={t("ui.invoiceDate")}
-          />
-          <Input
-            type="date"
-            value={values.dueDate}
-            onChange={(e) => setValues({ ...values, dueDate: e.target.value })}
-            aria-label={t("ui.dueDate")}
-            title={t("ui.dueDate")}
-          />
-          <Textarea
-            value={values.notes}
-            onChange={(e) => setValues({ ...values, notes: e.target.value })}
-            placeholder={t("ui.notes")}
-            aria-label={t("ui.notes")}
-          />
+          <label className="flex flex-col gap-1">
+            <span className="text-xs text-muted-foreground">
+              {t("ui.invoiceNo")}
+            </span>
+            <Input
+              value={values.supplierInvoiceNumber}
+              onChange={(e) =>
+                setValues({ ...values, supplierInvoiceNumber: e.target.value })
+              }
+              placeholder={t("ui.invoiceNo")}
+              aria-label={t("ui.invoiceNo")}
+            />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="text-xs text-muted-foreground">
+              {t("ui.invoiceDate")}
+            </span>
+            <Input
+              type="date"
+              value={values.invoiceDate}
+              onChange={(e) =>
+                setValues({ ...values, invoiceDate: e.target.value })
+              }
+              aria-label={t("ui.invoiceDate")}
+              title={t("ui.invoiceDate")}
+            />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="text-xs text-muted-foreground">
+              {t("ui.dueDate")}
+            </span>
+            <Input
+              type="date"
+              value={values.dueDate}
+              onChange={(e) =>
+                setValues({ ...values, dueDate: e.target.value })
+              }
+              aria-label={t("ui.dueDate")}
+              title={t("ui.dueDate")}
+            />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="text-xs text-muted-foreground">
+              {t("ui.notes")}
+            </span>
+            <Textarea
+              value={values.notes}
+              onChange={(e) => setValues({ ...values, notes: e.target.value })}
+              placeholder={t("ui.notes")}
+              aria-label={t("ui.notes")}
+            />
+          </label>
           {bill.lines.map((l, i) => {
             const item = l.itemName ?? l.itemId
             return (
@@ -127,25 +149,44 @@ export function EditBillDialog({ orgId, bill, onClose }: Props) {
                     : ""}{" "}
                   {l.unitSymbol ?? ""}
                 </legend>
-                <div className="grid grid-cols-3 gap-2">
-                  <Input
-                    inputMode="decimal"
-                    value={values.lines[i]!.billedQty}
-                    onChange={(e) => setLine(i, { billedQty: e.target.value })}
-                    aria-label={t("ui.edit.qtyFor", { item })}
-                  />
-                  <Input
-                    inputMode="decimal"
-                    value={values.lines[i]!.netAmount}
-                    onChange={(e) => setLine(i, { netAmount: e.target.value })}
-                    aria-label={t("ui.edit.netFor", { item })}
-                  />
-                  <Input
-                    inputMode="decimal"
-                    value={values.lines[i]!.taxRate}
-                    onChange={(e) => setLine(i, { taxRate: e.target.value })}
-                    aria-label={t("ui.edit.taxFor", { item })}
-                  />
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                  <label className="flex flex-col gap-1">
+                    <span className="text-xs text-muted-foreground">
+                      {t("ui.qty")}
+                    </span>
+                    <Input
+                      inputMode="decimal"
+                      value={values.lines[i]!.billedQty}
+                      onChange={(e) =>
+                        setLine(i, { billedQty: e.target.value })
+                      }
+                      aria-label={t("ui.edit.qtyFor", { item })}
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1">
+                    <span className="text-xs text-muted-foreground">
+                      {t("ui.net")}
+                    </span>
+                    <Input
+                      inputMode="decimal"
+                      value={values.lines[i]!.netAmount}
+                      onChange={(e) =>
+                        setLine(i, { netAmount: e.target.value })
+                      }
+                      aria-label={t("ui.edit.netFor", { item })}
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1">
+                    <span className="text-xs text-muted-foreground">
+                      {t("ui.tax")}
+                    </span>
+                    <Input
+                      inputMode="decimal"
+                      value={values.lines[i]!.taxRate}
+                      onChange={(e) => setLine(i, { taxRate: e.target.value })}
+                      aria-label={t("ui.edit.taxFor", { item })}
+                    />
+                  </label>
                 </div>
               </fieldset>
             )

@@ -1,5 +1,8 @@
 import { z } from "@avuny/zod"
-import { BankTransferDetailsSchema } from "../entitlement/billing.js"
+import {
+  BankTransferDetailsSchema,
+  LegalDetailsSchema,
+} from "../entitlement/billing.js"
 
 /** Payments review screen (A5-02): manual transfers wait here until a billing admin confirms or rejects them. */
 
@@ -7,6 +10,8 @@ export const PlatformPaymentErrorCode = {
   PAYMENT_NOT_FOUND: "PAYMENT_NOT_FOUND",
   PAYMENT_NOT_PENDING: "PAYMENT_NOT_PENDING",
   INVOICE_NOT_OPEN: "INVOICE_NOT_OPEN",
+  INVOICE_NOT_FOUND: "INVOICE_NOT_FOUND",
+  INVOICE_HAS_PENDING_PAYMENT: "INVOICE_HAS_PENDING_PAYMENT",
   PAYMENT_CURRENCY_MISMATCH: "PAYMENT_CURRENCY_MISMATCH",
   PAYMENT_NOT_REFUNDABLE: "PAYMENT_NOT_REFUNDABLE",
   REFUND_KEY_REUSED: "REFUND_KEY_REUSED",
@@ -75,11 +80,106 @@ export const PlatformRejectPaymentSchema = z.object({
 })
 export type PlatformRejectPayment = z.infer<typeof PlatformRejectPaymentSchema>
 
+/** Invoice list and void (A5-04). Void only applies to an open invoice with no money against it. */
+export const PLATFORM_INVOICE_STATUSES = [
+  "draft",
+  "open",
+  "paid",
+  "void",
+  "uncollectible",
+] as const
+
+export const PlatformInvoiceSchema = z.object({
+  id: z.string().uuid(),
+  orgId: z.string().uuid(),
+  orgName: z.string(),
+  orgCode: z.string(),
+  number: z.string().nullable(),
+  status: z.enum(PLATFORM_INVOICE_STATUSES),
+  currency: z.string(),
+  subtotalMinor: z.number().int(),
+  taxMinor: z.number().int(),
+  totalMinor: z.number().int(),
+  amountPaidMinor: z.number().int(),
+  provider: z.string().nullable(),
+  issuedAt: z.string().nullable(),
+  dueAt: z.string().nullable(),
+  paidAt: z.string().nullable(),
+  voidedAt: z.string().nullable(),
+  createdAt: z.string(),
+})
+export type PlatformInvoice = z.infer<typeof PlatformInvoiceSchema>
+
+export const PlatformInvoiceListQuerySchema = z.object({
+  status: z.enum(PLATFORM_INVOICE_STATUSES).optional(),
+  orgId: z.string().uuid().optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+})
+export type PlatformInvoiceListQuery = z.infer<
+  typeof PlatformInvoiceListQuerySchema
+>
+
+export const PlatformInvoiceListSchema = z.object({
+  items: z.array(PlatformInvoiceSchema),
+})
+export type PlatformInvoiceList = z.infer<typeof PlatformInvoiceListSchema>
+
+export const PlatformInvoiceParamsSchema = z.object({
+  invoiceId: z.string().uuid(),
+})
+
+export const PlatformVoidInvoiceSchema = z.object({
+  reason: z.string().trim().min(3).max(500),
+})
+export type PlatformVoidInvoice = z.infer<typeof PlatformVoidInvoiceSchema>
+
+/** CSV export of payments or invoices (A5-05). The file comes back as text, the screen saves it. */
+export const PlatformBillingExportQuerySchema = z.object({
+  kind: z.enum(["payments", "invoices"]),
+  status: z.string().max(32).optional(),
+  limit: z.coerce.number().int().min(1).max(5000).default(5000),
+})
+export type PlatformBillingExportQuery = z.infer<
+  typeof PlatformBillingExportQuerySchema
+>
+
+export const PlatformBillingExportSchema = z.object({
+  fileName: z.string(),
+  contentType: z.string(),
+  rowCount: z.number().int(),
+  content: z.string(),
+})
+export type PlatformBillingExport = z.infer<typeof PlatformBillingExportSchema>
+
+/** Money totals per currency; amounts in minor units, never mixed across currencies. */
+export const PlatformMoneyTotalSchema = z.object({
+  currency: z.string(),
+  count: z.number().int(),
+  totalMinor: z.number().int(),
+})
+export const PlatformBillingMetricsSchema = z.object({
+  generatedAt: z.string(),
+  subscriptionsByStatus: z.record(z.string(), z.number().int()),
+  pendingPayments: z.number().int(),
+  openInvoices: z.array(PlatformMoneyTotalSchema),
+  paidLast30Days: z.array(PlatformMoneyTotalSchema),
+  refundedLast30Days: z.array(PlatformMoneyTotalSchema),
+})
+export type PlatformBillingMetrics = z.infer<
+  typeof PlatformBillingMetricsSchema
+>
+
 /** Bank details buyers see when they pay by transfer (setting `billing.bank_transfer`). Null until set. */
 export const PlatformBankDetailsSchema = z.object({
   details: BankTransferDetailsSchema.nullable(),
 })
 export type PlatformBankDetails = z.infer<typeof PlatformBankDetailsSchema>
+
+/** Legal details printed on buyer receipts (setting `billing.legal_details`). */
+export const PlatformLegalDetailsSchema = z.object({
+  details: LegalDetailsSchema,
+})
+export type PlatformLegalDetails = z.infer<typeof PlatformLegalDetailsSchema>
 
 /** Gateway event ledger viewer (A5-03). Read-only; payloads are redacted (PA-R11). */
 export const PlatformProviderEventSchema = z.object({

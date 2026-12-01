@@ -14,6 +14,8 @@ import {
   type ListImportJobsQuery,
   type ExportSyncBody,
   type ExportSyncResponse,
+  type ExportPackageBody,
+  type ExportPackageResponse,
   IMPORT_STALLED_AFTER_MS,
 } from "@avuny/contracts"
 import type { ImportJob } from "@avuny/db"
@@ -26,9 +28,11 @@ import {
 } from "./export-format.js"
 import { buildXlsx } from "./export-xlsx.js"
 import { openMigrationPackage } from "./package-open.js"
+import { buildMigrationPackage, PACKAGE_SCOPES, type PackageEntity } from "./migration-package.js"
 import { createExportJobMethods, EXPORT_JOB_LIMITS, resolveColumns, toCsvOptions } from "./export-jobs.service.js"
 import { buildRejectedCsv } from "./import-report.js"
 import { createOpeningBalanceMethods } from "./opening-balances.service.js"
+import { createStockReconciliationMethods } from "./stock-reconciliation.service.js"
 import { createTemplateMethods } from "./template.service.js"
 import { validateRow } from "./import-validate.js"
 import type { ReferenceIndex } from "./reference-resolve.js"
@@ -103,12 +107,15 @@ export function createDataExchangeService(deps: DataExchangeServiceDeps) {
     postOpeningBalances: deps.postOpeningBalances,
   })
 
+  const stockReconciliation = createStockReconciliationMethods({ repo, can, loadVisible, postedOpeningTotals: deps.postedOpeningTotals })
+
   const templates = createTemplateMethods({ permissions: deps.permissions, entities: deps.entities, templateRepository: deps.templateRepository })
 
   return {
     ...exportJobs,
     ...templates,
     ...openingBalances,
+    ...stockReconciliation,
     /**
      * Counts of jobs per status for the organization, stalled imports, and the limits in force.
      * Counts only, never row data. Import numbers need an import key, export numbers an export key.
@@ -186,6 +193,56 @@ export function createDataExchangeService(deps: DataExchangeServiceDeps) {
         }
       } else {
         data = { ...meta, fileName: exportFileName(body.entity, "csv", at), contentType: "text/csv; charset=utf-8", encoding: "utf8", content: buildCsv(columns, rows, csvOptions) }
+      }
+      return ok({ data })
+    },
+
+    /**
+     * Migration package of the caller's own data (export.md section 5): one CSV per entity in
+     * dependency order plus a manifest. Each entity is read with the caller's export permission, so an
+     * entity they may not export is left out and listed as skipped. An entity above the sync row limit
+     * fails the whole package: a silently incomplete migration is worse than an error.
+     */
+    async exportPackage(actorId: string, orgId: string, body: ExportPackageBody) {
+      if (!deps.exportRows) return failWith(Err.EXPORT_ENTITY_UNSUPPORTED)
+      const inputs: { entity: PackageEntity; csv: Buffer; rowCount: number }[] = []
+      const skipped: ExportPackageResponse["skipped"] = []
+      for (const entity of PACKAGE_SCOPES[body.scope]) {
+        const targets = deps.targets?.(entity) ?? []
+        if (!deps.entities.some((e) => e.key === entity) || targets.length === 0) {
+          skipped.push({ entity, reason: "NOT_SUPPORTED" })
+          continue
+        }
+        if (!(await can(actorId, exportKey(entity), orgId))) {
+          skipped.push({ entity, reason: "NOT_ALLOWED" })
+          continue
+        }
+        const columns = resolveColumns(targets, [])
+        if (!columns) return failWith(Err.EXPORT_FIELD_FORBIDDEN)
+        const rows: Record<string, unknown>[] = []
+        let afterId: string | undefined
+        for (;;) {
+          const limit = Math.min(EXPORT_PAGE, EXPORT_SYNC_MAX_ROWS + 1 - rows.length)
+          const page = await deps.exportRows(entity, orgId, { afterId, limit, includeInactive: false })
+          rows.push(...page)
+          if (rows.length > EXPORT_SYNC_MAX_ROWS) return failWith(Err.EXPORT_TOO_LARGE)
+          if (page.length < limit) break
+          afterId = String(page[page.length - 1]!.id)
+        }
+        const csv = buildCsv(columns, rows, { delimiter: ",", bom: false, lineEnding: "lf", quoteAll: false })
+        inputs.push({ entity, csv: Buffer.from(csv, "utf8"), rowCount: rows.length })
+      }
+      if (inputs.length === 0) return failWith(Err.DATA_EXCHANGE_FORBIDDEN)
+      const at = now()
+      const built = buildMigrationPackage(body.scope, inputs, at)
+      if (!built.ok) return failWith(Err.EXPORT_ENTITY_UNSUPPORTED)
+      const data: ExportPackageResponse = {
+        fileName: exportFileName("migration-package", "zip", at),
+        contentType: "application/zip",
+        encoding: "base64",
+        content: built.zip.toString("base64"),
+        entities: built.manifest.entities.map((e) => ({ entity: e.entity, rowCount: e.rowCount })),
+        skipped,
       }
       return ok({ data })
     },

@@ -224,6 +224,11 @@ const REQUESTS: Record<
     path: `/platform-admins/${ADMIN_ID}/disable`,
     body: {},
   },
+  "POST /platform-admins/{adminId}/reset-authenticator": {
+    method: "POST",
+    path: `/platform-admins/${ADMIN_ID}/reset-authenticator`,
+    body: {},
+  },
   "GET /platform-roles": { method: "GET", path: "/platform-roles" },
   "POST /platform-roles": {
     method: "POST",
@@ -309,6 +314,29 @@ const REQUESTS: Record<
     method: "POST",
     path: `/platform-payments/${ROLE_ID}/refund`,
     body: { reason: "denied test", idempotencyKey: "denied-test-key" },
+  },
+  "GET /platform-billing-export": {
+    method: "GET",
+    path: "/platform-billing-export?kind=payments",
+  },
+  "GET /platform-billing-metrics": {
+    method: "GET",
+    path: "/platform-billing-metrics",
+  },
+  "GET /platform-legal-details": {
+    method: "GET",
+    path: "/platform-legal-details",
+  },
+  "PUT /platform-legal-details": {
+    method: "PUT",
+    path: "/platform-legal-details",
+    body: {},
+  },
+  "GET /platform-invoices": { method: "GET", path: "/platform-invoices" },
+  "POST /platform-invoices/{invoiceId}/void": {
+    method: "POST",
+    path: `/platform-invoices/${ROLE_ID}/void`,
+    body: { reason: "denied test" },
   },
   "POST /platform-provider-events/{eventId}/replay": {
     method: "POST",
@@ -449,6 +477,11 @@ const REQUESTS: Record<
     path: "/platform-sidebar-overrides/option/denied",
   },
   "GET /platform-catalog": { method: "GET", path: "/platform-catalog" },
+  "PUT /platform-catalog/modules/{moduleKey}": {
+    method: "PUT",
+    path: "/platform-catalog/modules/clients",
+    body: { label: "Denied", description: "" },
+  },
   "GET /platform-plans": { method: "GET", path: "/platform-plans" },
   "GET /platform-plans/pricing-preview": {
     method: "GET",

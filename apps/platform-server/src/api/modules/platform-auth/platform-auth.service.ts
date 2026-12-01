@@ -485,11 +485,34 @@ export async function acceptInvite(
     return fail({ error: Code.INVALID_INVITE, msg: "Invite not usable" })
   }
   const [existing] = await db
-    .select({ id: platformAdmins.id })
+    .select()
     .from(platformAdmins)
     .where(eq(platformAdmins.email, invite.email))
     .limit(1)
   if (existing) {
+    // Authenticator reset (or a retry of an unfinished enrollment): the admin
+    // is in `invited` status and proves the current password. Roles are kept
+    // and the same enrollment ticket flow runs. Anything else stays generic.
+    if (
+      existing.status === "invited" &&
+      (await verifyPassword(input.password, existing.passwordHash))
+    ) {
+      const resetSecret = generateTotpSecret()
+      const { token: resetTicket, expiresAt: resetExpires } = signTicket({
+        pur: "enroll",
+        sub: invite.id,
+        aid: existing.id,
+        sec: resetSecret,
+      })
+      return ok({
+        data: {
+          enrollmentTicket: resetTicket,
+          totpSecret: resetSecret,
+          otpauthUrl: buildOtpauthUrl(resetSecret, invite.email),
+          expiresAt: resetExpires.toISOString(),
+        },
+      })
+    }
     // Same generic response: the invite state must not reveal account state.
     return fail({ error: Code.INVALID_INVITE, msg: "Admin already exists" })
   }
@@ -588,9 +611,11 @@ export async function confirmEnrollment(
         updatedAt: now,
       })
       .where(eq(platformAdmins.id, admin!.id))
+    // A reset admin already holds these roles, so conflicts are ignored.
     await tx
       .insert(platformAdminRoles)
       .values(invite!.roleIds.map((roleId) => ({ adminId: admin!.id, roleId })))
+      .onConflictDoNothing()
     await tx
       .update(platformInvites)
       .set({ acceptedAt: now, updatedAt: now })

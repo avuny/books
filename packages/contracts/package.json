@@ -35,6 +35,11 @@
       "import": "./dist/assembly-cost-type/index.js",
       "default": "./dist/assembly-cost-type/index.js"
     },
+    "./assembly-order": {
+      "types": "./dist/assembly-order/index.d.ts",
+      "import": "./dist/assembly-order/index.js",
+      "default": "./dist/assembly-order/index.js"
+    },
     "./batch": {
       "types": "./dist/batch/index.d.ts",
       "import": "./dist/batch/index.js",
@@ -130,6 +135,11 @@
       "import": "./dist/organization/index.js",
       "default": "./dist/organization/index.js"
     },
+    "./organization-feature": {
+      "types": "./dist/organization-feature/index.d.ts",
+      "import": "./dist/organization-feature/index.js",
+      "default": "./dist/organization-feature/index.js"
+    },
     "./organization-invitation": {
       "types": "./dist/organization-invitation/index.d.ts",
       "import": "./dist/organization-invitation/index.js",
@@ -144,6 +154,11 @@
       "types": "./dist/party/index.d.ts",
       "import": "./dist/party/index.js",
       "default": "./dist/party/index.js"
+    },
+    "./payment-account": {
+      "types": "./dist/payment-account/index.d.ts",
+      "import": "./dist/payment-account/index.js",
+      "default": "./dist/payment-account/index.js"
     },
     "./payment-term": {
       "types": "./dist/payment-term/index.d.ts",

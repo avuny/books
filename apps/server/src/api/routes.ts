@@ -11,13 +11,16 @@ import { requestId } from "hono/request-id"
 import healthRoute from "./health.route.js"
 import { installRequestLanguage } from "./intl/i18next.js"
 import { cors } from "hono/cors"
+import { createMultiWarehouseGate } from "./feature-gates.js"
 // [codegen:imports:start]
 import { accountingRoutes } from "./modules/accounting/index.js"
+import { activityRoutes } from "./modules/activity/index.js"
 import { adminRoutes } from "./modules/admin/index.js"
 import { assemblyCostTypeRoutes } from "./modules/assembly-cost-type/index.js"
-import { billOfMaterialsRoutes } from "./modules/bill-of-materials/index.js"
+import { assemblyOrderRoutes } from "./modules/assembly-order/index.js"
 import { authRoutes } from "./modules/auth/index.js"
 import { batchRoutes } from "./modules/batch/index.js"
+import { billOfMaterialsRoutes } from "./modules/bill-of-materials/index.js"
 import { billingRoutes } from "./modules/billing/index.js"
 import { customerPaymentRoutes } from "./modules/customer-payment/index.js"
 import { dashboardRoutes } from "./modules/dashboard/index.js"
@@ -29,12 +32,13 @@ import { itemRoutes } from "./modules/item/index.js"
 import { itemCategoryRoutes } from "./modules/item-category/index.js"
 import { leadRoutes } from "./modules/lead/index.js"
 import { opportunityRoutes } from "./modules/opportunity/index.js"
-import { activityRoutes } from "./modules/activity/index.js"
 import { organizationRoutes } from "./modules/organization/index.js"
+import { organizationFeatureRoutes } from "./modules/organization-feature/index.js"
 import { organizationInvitationRoutes } from "./modules/organization-invitation/index.js"
 import { organizationUserRoutes } from "./modules/organization-user/index.js"
 import { otpRoutes } from "./modules/otp/index.js"
 import { partyRoutes } from "./modules/party/index.js"
+import { paymentAccountRoutes } from "./modules/payment-account/index.js"
 import { paymentTermRoutes } from "./modules/payment-term/index.js"
 import { purchaseOrderRoutes } from "./modules/purchase-order/index.js"
 import { purchaseReceiptRoutes } from "./modules/purchase-receipt/index.js"
@@ -46,6 +50,7 @@ import { salesDeliveryRoutes } from "./modules/sales-delivery/index.js"
 import { salesInvoiceRoutes } from "./modules/sales-invoice/index.js"
 import { salesOrderRoutes } from "./modules/sales-order/index.js"
 import { sidebarRoutes } from "./modules/sidebar/index.js"
+import { inventoryCostingReportRoutes } from "./modules/inventory-costing/index.js"
 import { stockMovementRoutes } from "./modules/stock-movement/index.js"
 import { supplierCreditNoteRoutes } from "./modules/supplier-credit-note/index.js"
 import { unitRoutes } from "./modules/unit/index.js"
@@ -57,6 +62,8 @@ import { warehouseRoutes } from "./modules/warehouse/index.js"
 import { warehouseLocationRoutes } from "./modules/warehouse-location/index.js"
 // [codegen:imports:end]
 import { config } from "./index.js"
+import { MODULE_ROUTE_GROUPS, createModuleGate } from "./module-gate.js"
+import { createDocumentLimit } from "./document-limit.js"
 
 const APP_NAME = "hono-worker-api"
 const APP_VERSION = "1.0.0"
@@ -101,7 +108,7 @@ app.use(
       "X-Organization-Id",
       "X-Requested-With",
       "X-Lang",
-      "accept-language"
+      "accept-language",
     ],
     maxAge: 600,
   })
@@ -111,15 +118,38 @@ app.use(resolveRequestLanguageMiddleware)
 app.use(requestId())
 app.use(requestLogger())
 
+// Module gate: one entry per route group in MODULE_ROUTE_GROUPS (module-gate.ts).
+for (const [prefix, modules] of Object.entries(MODULE_ROUTE_GROUPS)) {
+  const gate = createModuleGate(modules)
+  // The switch is read per request, so this file stays free of config reads at load time.
+  app.use(`/${prefix}/*`, (c, next) =>
+    config.API_MODULE_GATE === "on" ? gate(c, next) : next()
+  )
+}
+
+// Issued documents per month (document-limit.ts). Applies only to the listed `post` routes.
+const documentLimit = createDocumentLimit()
+app.use("/*", (c, next) =>
+  config.API_MODULE_GATE === "on" ? documentLimit(c, next) : next()
+)
+
+// Multi-warehouse (feature-gates.ts). Applies only to creating a physical warehouse.
+const multiWarehouseGate = createMultiWarehouseGate()
+app.use("/*", (c, next) =>
+  config.API_MODULE_GATE === "on" ? multiWarehouseGate(c, next) : next()
+)
+
 // ── Routes ────────────────────────────────────────────────────────────────────
 app.route("/", healthRoute)
 // [codegen:routes:start]
 app.route("/accounting", accountingRoutes)
+app.route("/activity", activityRoutes)
 app.route("/admin", adminRoutes)
 app.route("/assemblyCostType", assemblyCostTypeRoutes)
-app.route("/billOfMaterials", billOfMaterialsRoutes)
+app.route("/assemblyOrder", assemblyOrderRoutes)
 app.route("/auth", authRoutes)
 app.route("/batch", batchRoutes)
+app.route("/billOfMaterials", billOfMaterialsRoutes)
 app.route("/billing", billingRoutes)
 app.route("/customerPayment", customerPaymentRoutes)
 app.route("/dashboard", dashboardRoutes)
@@ -131,12 +161,13 @@ app.route("/item", itemRoutes)
 app.route("/itemCategory", itemCategoryRoutes)
 app.route("/lead", leadRoutes)
 app.route("/opportunity", opportunityRoutes)
-app.route("/activity", activityRoutes)
 app.route("/organizations", organizationRoutes)
+app.route("/organizationFeature", organizationFeatureRoutes)
 app.route("/organization-invitations", organizationInvitationRoutes)
 app.route("/organization-users", organizationUserRoutes)
 app.route("/otp", otpRoutes)
 app.route("/party", partyRoutes)
+app.route("/paymentAccount", paymentAccountRoutes)
 app.route("/paymentTerm", paymentTermRoutes)
 app.route("/purchaseOrder", purchaseOrderRoutes)
 app.route("/purchaseReceipt", purchaseReceiptRoutes)
@@ -148,6 +179,7 @@ app.route("/salesDelivery", salesDeliveryRoutes)
 app.route("/salesInvoice", salesInvoiceRoutes)
 app.route("/salesOrder", salesOrderRoutes)
 app.route("/sidebar", sidebarRoutes)
+app.route("/inventoryCosting", inventoryCostingReportRoutes)
 app.route("/stockMovement", stockMovementRoutes)
 app.route("/supplierCreditNote", supplierCreditNoteRoutes)
 app.route("/unit", unitRoutes)

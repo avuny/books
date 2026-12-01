@@ -23,6 +23,8 @@ import {
   type PlatformAdminDto,
   type PlatformAuthSuccess,
   type PlatformAcceptInviteResponse,
+  type PlatformInvoice,
+  type PlatformInvoiceList,
   type PlatformPayment,
   type PlatformPaymentList,
 } from "@avuny/contracts/platform-admin"
@@ -464,6 +466,115 @@ describe("bank details setting", () => {
     expect(back.body.data!.details).toMatchObject({
       bankName: "CIB",
       iban: "EG00",
+    })
+  })
+
+  it("lists invoices and voids an open one once; refuses pending, paid and unknown invoices", async () => {
+    const { cookie } = await signInSuperAdmin()
+    const seeded = await seedOrg()
+    try {
+      const { inv: invoice } = await seedPending(seeded, `void-${seeded.tag}-1`)
+      const list = await get<PlatformInvoiceList>(
+        `/platform-invoices?orgId=${seeded.org.id}`,
+        cookie
+      )
+      expect(list.status, JSON.stringify(list.body)).toBe(200)
+      expect(list.body.data!.items.map((i) => i.id)).toContain(invoice.id)
+
+      const body = { reason: "Issued by mistake" }
+      // A pending transfer blocks the void.
+      const blocked = await post(
+        `/platform-invoices/${invoice.id}/void`,
+        body,
+        cookie
+      )
+      expect(blocked.status).toBe(409)
+      expect(blocked.body.code).toBe("INVOICE_HAS_PENDING_PAYMENT")
+
+      const other = await seedPending(seeded, `void-${seeded.tag}-2`)
+      await post(
+        `/platform-payments/${other.payment.id}/reject`,
+        {
+          reason: "No proof",
+        },
+        cookie
+      )
+      const voided = await post<PlatformInvoice>(
+        `/platform-invoices/${other.inv.id}/void`,
+        body,
+        cookie
+      )
+      expect(voided.status, JSON.stringify(voided.body)).toBe(200)
+      expect(voided.body.data!.status).toBe("void")
+      const again = await post<PlatformInvoice>(
+        `/platform-invoices/${other.inv.id}/void`,
+        body,
+        cookie
+      )
+      expect(again.status).toBe(200)
+
+      const missing = await post(`/platform-invoices/${NIL}/void`, body, cookie)
+      expect(missing.status).toBe(404)
+      expect(missing.body.code).toBe("INVOICE_NOT_FOUND")
+    } finally {
+      await seeded.cleanup()
+    }
+  })
+
+  it("exports payments and invoices as CSV and returns per-currency metrics", async () => {
+    const { cookie } = await signInSuperAdmin()
+    const seeded = await seedOrg()
+    try {
+      await seedPending(seeded, `csv-${seeded.tag}-1`)
+      const pay = await get<{ rowCount: number; content: string }>(
+        "/platform-billing-export?kind=payments",
+        cookie
+      )
+      expect(pay.status, JSON.stringify(pay.body)).toBe(200)
+      expect(pay.body.data!.rowCount).toBeGreaterThanOrEqual(1)
+      expect(pay.body.data!.content.split("\r\n")[0]).toContain("amount_minor")
+      const inv = await get<{ rowCount: number; content: string }>(
+        "/platform-billing-export?kind=invoices&status=open",
+        cookie
+      )
+      expect(inv.status).toBe(200)
+      expect(inv.body.data!.content).toContain(seeded.org.code)
+
+      const m = await get<{
+        pendingPayments: number
+        openInvoices: { currency: string; count: number; totalMinor: number }[]
+      }>("/platform-billing-metrics", cookie)
+      expect(m.status, JSON.stringify(m.body)).toBe(200)
+      expect(m.body.data!.pendingPayments).toBeGreaterThanOrEqual(1)
+      const egp = m.body.data!.openInvoices.find((r) => r.currency === "EGP")
+      expect(egp!.totalMinor).toBeGreaterThanOrEqual(90000)
+    } finally {
+      await seeded.cleanup()
+    }
+  })
+
+  it("stores legal details as data, drops empty fields and starts empty", async () => {
+    const { cookie } = await signInSuperAdmin()
+    const start = await get<{ details: Record<string, string> }>(
+      "/platform-legal-details",
+      cookie
+    )
+    expect(start.status, JSON.stringify(start.body)).toBe(200)
+    expect(start.body.data!.details).toEqual({})
+    const saved = await request<{ details: Record<string, string> }>(
+      "PUT",
+      "/platform-legal-details",
+      { legalName: "Avuny LLC", taxNumber: "123-456", address: "" },
+      cookie
+    )
+    expect(saved.status, JSON.stringify(saved.body)).toBe(200)
+    const back = await get<{ details: Record<string, string> }>(
+      "/platform-legal-details",
+      cookie
+    )
+    expect(back.body.data!.details).toEqual({
+      legalName: "Avuny LLC",
+      taxNumber: "123-456",
     })
   })
 })

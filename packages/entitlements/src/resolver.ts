@@ -4,6 +4,7 @@ import {
   type AccessState,
   type EntitlementSnapshot,
   type EntitlementValue,
+  type FeatureState,
   type ModuleState,
 } from "@avuny/contracts/entitlement"
 import {
@@ -43,7 +44,18 @@ export interface ResolverSwitch {
   enabled: boolean
 }
 
+export interface ResolverFeatureSwitch {
+  key: string
+  enabled: boolean
+}
+
 export interface ResolveInput {
+  /** The organization's own feature switches. A missing row means on when entitled. */
+  featureSwitches?: readonly ResolverFeatureSwitch[]
+  /** Features that start off until the owner switches them on (FEATURES-SPEC 4.1 opt-in). */
+  optInFeatures?: readonly string[]
+  /** Feature states in the previous snapshot, to detect `frozen` (D5). */
+  previousFeatureStates?: Readonly<Record<string, FeatureState>>
   orgId: string
   /** Version of the snapshot being produced (previous version + 1; the caller owns it, R5). */
   version: number
@@ -228,9 +240,28 @@ export function resolveEntitlements(input: ResolveInput): EntitlementSnapshot {
     else if (key.startsWith("limit.")) limits[key] = value as number
   }
 
+  const featureStates: Record<string, FeatureState> = {}
+  const fSwitch = new Map(
+    (input.featureSwitches ?? []).map((f) => [f.key, f.enabled])
+  )
+  const optIn = new Set(input.optInFeatures ?? [])
+  for (const key of Object.keys(features)) {
+    const v = features[key]
+    const entitled = v !== false && v !== ""
+    const on = fSwitch.get(key) ?? !optIn.has(key)
+    if (entitled && on) featureStates[key] = "enabled"
+    else if (entitled) featureStates[key] = "off"
+    else {
+      const prev = input.previousFeatureStates?.[key]
+      featureStates[key] =
+        prev === "enabled" || prev === "frozen" ? "frozen" : "locked"
+    }
+  }
+
   return {
     orgId: input.orgId,
     version: input.version,
+    featureStates,
     accessState: input.accessState ?? "full",
     modules,
     features,

@@ -197,7 +197,7 @@ Spec: `PLATFORM-ADMIN-SPEC.md`. A1 needs Q15, Q16, Q18, Q23. Docs only so far.
 
 #### Phase A3: Sidebar, permissions, catalog viewer and overrides (after S1)
 - [x] **A3-01** Read-only viewer for tenant modules, actions, sidebar tree and platform permissions, derived from the registry and seed.
-- [ ] **A3-02** Override storage and resolution order (override then registry) for labels, icons, order, hidden; tenant web reads them (PAC8, PA-R15).
+- [x] **A3-02** Override storage and resolution order (override then registry) for labels, icons, order, hidden; tenant web reads them (PAC8, PA-R15). Sidebar overrides, group move, and module name and description edit (catalog text, audited, text only) are done.
   - [x] storage (migration 0045), resolver, tenant sidebar applies it, platform API (list, set, remove, audited)
   - [x] editor UI in the admin app (label en/ar, icon, order, hidden, reset)
   - [x] group reassignment (#354)
@@ -230,7 +230,7 @@ Spec: `PLATFORM-ADMIN-SPEC.md`. A1 needs Q15, Q16, Q18, Q23. Docs only so far.
 
 #### Phase A7: Hardening and migration
 - [ ] **A7-01** Dashboard metrics, CSV exports, audit viewer.
-- [ ] **A7-02** Separate Postgres role for the platform Worker and read-only grants for the tenant Worker on plan and catalog tables (PAC13), if Q15 is option (a).
+- [~] **A7-02** Separate Postgres role for the platform Worker and read-only grants for the tenant Worker on plan and catalog tables (PAC13), if Q15 is option (a).
 - [ ] **A7-03** Remove the old `/admin` routes and `platform_role` usage after a parallel-run period (Q19).
 - [ ] **A7-04** Optional network guard (Q17), runbook, secret rotation procedure, backup admin recovery procedure.
 - **Gate A7**: old admin removed, security checklist signed by the owner.

@@ -20,6 +20,7 @@ export const toVendorPaymentDto = (
   paymentDate: r.paymentDate,
   method: r.method,
   referenceNumber: r.referenceNumber ?? null,
+  paymentAccountId: r.paymentAccountId ?? null,
   notes: r.notes ?? null,
   status: r.status,
   currency: r.currency,

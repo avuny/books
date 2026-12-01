@@ -28,6 +28,10 @@ import {
 } from "@/api"
 import { useCurrentAdmin } from "@/features/platform-auth-module"
 
+import { BillingOverview } from "./billing-overview"
+import { Invoices } from "./invoices"
+import { LegalDetails } from "./legal-details"
+
 const STATUSES = [
   "pending",
   "succeeded",
@@ -420,7 +424,9 @@ export function Payments() {
           {t("payments.description")}
         </p>
       </div>
+      <BillingOverview />
       <BankDetails onDone={done} onError={failed} />
+      <LegalDetails onDone={done} onError={failed} />
       <NativeSelect value={status} onChange={(e) => setStatus(e.target.value)}>
         <NativeSelectOption value="">
           {t("payments.allStatuses")}
@@ -448,6 +454,7 @@ export function Payments() {
       {items.map((p) => (
         <PayRow key={p.id} p={p} onDone={done} onError={failed} />
       ))}
+      <Invoices />
       <GatewayEvents />
     </div>
   )

@@ -1,6 +1,7 @@
 import {
-  OPPORTUNITY_CLOSABLE_STAGE,
-  OPPORTUNITY_OPEN_STAGES,
+  isClosableStage,
+  isOpenStage,
+  resolveStage,
   type OpportunityStage,
 } from "@avuny/contracts/opportunity"
 
@@ -18,27 +19,30 @@ export interface AllowedOpportunityActions {
   winNeedsParty: boolean
 }
 
-export function isOpenStage(stage: OpportunityStage): boolean {
-  return (OPPORTUNITY_OPEN_STAGES as readonly string[]).includes(stage)
-}
+/**
+ * Stage-kind check from the canonical contracts resolver (pipeline
+ * PIP-P3). Re-exported so the board and detail views keep importing it
+ * from this feature module.
+ */
+export { isOpenStage }
 
 /**
  * Pure mirror of the server lifecycle (deal SPEC §3.1, DEAL-R5). The server
  * still enforces every transition; this only decides what the UI offers.
  * Stage moves go through advance / win / lose / reopen — never a generic
- * PATCH stage (DEAL-R6).
+ * PATCH stage (DEAL-R6). An unknown stage offers no actions.
  */
 export function allowedOpportunityActions(
   stage: OpportunityStage,
   hasParty: boolean
 ): AllowedOpportunityActions {
   const open = isOpenStage(stage)
-  const closable = stage === OPPORTUNITY_CLOSABLE_STAGE
+  const closable = isClosableStage(stage)
   return {
     canAdvance: open,
     canWin: closable && hasParty,
     canLose: closable,
-    canReopen: stage === "LOST",
+    canReopen: resolveStage(stage)?.stage === "LOST",
     winNeedsParty: closable && !hasParty,
   }
 }

@@ -1,6 +1,7 @@
-import { and, desc, eq, isNull, sql } from "drizzle-orm"
+import { and, desc, eq, isNull, ne, sql } from "drizzle-orm"
 import {
   assemblyCostTypes,
+  assemblyOrders,
   inventoryCostLayers,
   inventoryCostPools,
   inventoryItems,
@@ -118,10 +119,21 @@ const costPort: BomCostPort = {
   },
 }
 
-/** Assembly orders land in phase 4; until then no document references a BOM. */
+/** An assembly order in any status except CANCELLED references its BOM (SPEC R34, BOM delete rule). */
 const orderUsagePort: BomOrderUsagePort = {
-  async isReferenced() {
-    return false
+  async isReferenced(orgId, bomId, tx) {
+    const [row] = await (tx ?? db)
+      .select({ id: assemblyOrders.id })
+      .from(assemblyOrders)
+      .where(
+        and(
+          eq(assemblyOrders.orgId, orgId),
+          eq(assemblyOrders.bomId, bomId),
+          ne(assemblyOrders.status, "CANCELLED")
+        )
+      )
+      .limit(1)
+    return row !== undefined
   },
 }
 

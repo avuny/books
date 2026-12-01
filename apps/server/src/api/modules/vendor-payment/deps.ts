@@ -1,5 +1,6 @@
 import { db } from "../../db.js"
 import { accountingService } from "../accounting/index.js"
+import { withPaymentAccountDefaults } from "../payment-account/payment-account.adapter.js"
 import { activityLogService } from "../activity-log/index.js"
 import { supplierAdapter } from "../purchase-order/deps.js"
 import { permissionChecker } from "../role/index.js"
@@ -18,7 +19,7 @@ export function getVendorPaymentService(): VendorPaymentService {
   return (_service ??= createVendorPaymentService({
     repository: getVendorPaymentRepository(),
     suppliers: supplierAdapter,
-    accounting: accountingService as any,
+    accounting: withPaymentAccountDefaults(accountingService) as any,
     permissions: permissionChecker,
     activityLog: { record: (entry) => activityLogService.log(entry as any) },
   }))

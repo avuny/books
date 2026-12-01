@@ -1,5 +1,5 @@
 import {
-  OPPORTUNITY_STAGES,
+  OPPORTUNITY_STAGE_ORDER,
   type OpportunityListItemDto,
   type OpportunityOpenStage,
   type PipelineStageSummary,
@@ -18,9 +18,10 @@ export type BuildPipelineColumnsArgs = {
 
 /**
  * Pure column builder for the pipeline board (DEAL-AC5): one column per
- * stage in `OPPORTUNITY_STAGES` order, counts and per-currency totals from
- * the server summaries, cards filtered to their own stage. A stage with no
- * summary renders as an empty column (count 0, no total, no cards).
+ * stage in the canonical `OPPORTUNITY_STAGE_ORDER`, counts and per-currency
+ * totals from the server summaries, cards filtered to their own stage. A
+ * stage with no summary renders as an empty column (count 0, no total,
+ * no cards).
  */
 export function buildPipelineColumns({
   stages,
@@ -29,7 +30,7 @@ export function buildPipelineColumns({
   formatTotal,
   buildCardProps,
 }: BuildPipelineColumnsArgs): PipelineBoardColumn[] {
-  return OPPORTUNITY_STAGES.map((stage) => {
+  return OPPORTUNITY_STAGE_ORDER.map((stage) => {
     const summary = stages.find((item) => item.stage === stage)
     return {
       stage,

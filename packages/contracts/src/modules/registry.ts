@@ -590,6 +590,27 @@ export const MODULES = {
       set_default: { event: "default_set" },
     },
   },
+  assembly_order: {
+    product: "inventory",
+    sidebar: {
+      group: "inventory",
+      icon: "clipboard-list",
+      path: "/assembly-orders",
+      label: { en: "Assembly orders", ar: "أوامر التجميع" },
+    },
+    actions: {
+      ...CRUD,
+      post: { permission: true, event: "posted" },
+      reverse: { permission: true, event: "reversed" },
+      cancel: { permission: true, event: "cancelled" },
+    },
+  },
+  inventory_costing: {
+    product: "inventory_costing",
+    actions: {
+      read: { permission: true },
+    },
+  },
   inventory_adjustment: {
     product: "inventory",
     sidebar: {

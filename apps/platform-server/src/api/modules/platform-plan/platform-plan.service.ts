@@ -18,6 +18,7 @@ import {
   type PlatformPlanDetail,
   type PlatformPricingPreview,
   type PlatformPlanListItem,
+  type PlatformUpdateCatalogModule,
   type PlatformUpdateDraftInput,
 } from "@avuny/contracts/platform-admin"
 import { PRODUCT_MODULES, PRODUCT_MODULE_KEYS } from "@avuny/contracts/modules"
@@ -397,4 +398,48 @@ export async function rollbackPlan(
   } catch (e) {
     return mapError(e)
   }
+}
+
+/** Rename a module and edit its description. Text only: no key, permission or entitlement changes. Audited. */
+export async function updateCatalogModule(
+  db: DB,
+  admin: PlatformAdmin,
+  moduleKey: string,
+  input: PlatformUpdateCatalogModule,
+  ctx: RequestContext
+): Promise<Result<PlatformCatalog["modules"][number]>> {
+  const [before] = await db
+    .select()
+    .from(catalogModules)
+    .where(eq(catalogModules.moduleKey, moduleKey))
+  if (!before)
+    return fail({ error: Code.MODULE_NOT_FOUND, msg: "No such module" })
+  await db.transaction(async (tx) => {
+    await tx
+      .update(catalogModules)
+      .set({
+        label: input.label,
+        description: input.description,
+        updatedAt: new Date(),
+      })
+      .where(eq(catalogModules.id, before.id))
+    await writePlatformAudit(tx, {
+      adminId: admin.id,
+      action: PLATFORM_AUDIT_ACTIONS.CATALOG_MODULE_UPDATED,
+      resource: "platform-catalog",
+      resourceId: before.key,
+      before: { label: before.label, description: before.description },
+      after: { label: input.label, description: input.description },
+      ipAddress: ctx.ipAddress,
+    })
+  })
+  return ok({
+    data: {
+      key: before.key,
+      label: input.label,
+      description: input.description,
+      defaultOn: before.defaultOn,
+      isActive: before.isActive,
+    },
+  })
 }

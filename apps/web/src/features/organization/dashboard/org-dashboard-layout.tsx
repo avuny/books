@@ -32,18 +32,22 @@ export function OrgDashboardLayout({
   return (
     <SidebarProvider>
       <OrgDashboardSidebar orgId={orgId} />
-      <SidebarInset>
+      <SidebarInset className="min-w-0">
         <Navbar
+          className="h-auto min-h-17.5 flex-wrap"
           start={
-            <div className="flex items-center gap-2">
-              <SidebarTrigger className="-ml-1" />
+            <div className="flex max-w-full min-w-0 flex-wrap items-center gap-2">
+              <SidebarTrigger className="-ms-1" />
               <HomeButton />
               <DashboardButton />
             </div>
           }
           end={
-            <div className="flex items-center gap-2">
-              <OrganizationSwitcher currentOrgId={orgId} />
+            <div className="flex max-w-full min-w-0 flex-wrap items-center gap-2">
+              <OrganizationSwitcher
+                currentOrgId={orgId}
+                className="max-w-full min-w-0"
+              />
               <Link
                 to="/organization/$orgId/settings"
                 params={{ orgId }}

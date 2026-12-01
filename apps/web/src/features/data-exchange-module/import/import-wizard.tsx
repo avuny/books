@@ -8,7 +8,7 @@ import { NativeSelect, NativeSelectOption } from "@workspace/ui/components/nativ
 import { Input } from "@workspace/ui/components/input"
 import { MultiStepFlow } from "@workspace/ui/blocks/multi-step"
 import { apiErrorMessage, fill } from "@workspace/ui/lib/api-error"
-import { DATA_EXCHANGE_LIMITS, IMPORT_SOURCE_SYSTEMS, type ImportAnalysis, type ImportSourceSystem, type ParseSettings } from "@avuny/contracts"
+import { DATA_EXCHANGE_LIMITS, detectSourceSystem, IMPORT_SOURCE_SYSTEMS, type ImportAnalysis, type ImportSourceSystem, type ParseSettings } from "@avuny/contracts"
 
 import {
   ParseError,
@@ -54,10 +54,13 @@ export function ImportWizard({ orgId, initialEntity }: { orgId: string; initialE
 
   const [step, setStep] = useState<Step>("upload")
   const [entity, setEntity] = useState(initialEntity ?? "")
-  const [sourceSystem, setSourceSystem] = useState<ImportSourceSystem>("generic")
+  const [override, setOverride] = useState<ImportSourceSystem | null>(null)
   const [source, setSource] = useState<FileState | null>(null)
   const [settings, setSettings] = useState<ParseSettings | null>(null)
   const [parsed, setParsed] = useState<ParsedFile | null>(null)
+  const detection = useMemo(() => (parsed && entity ? detectSourceSystem(parsed.headers, entity) : null), [parsed, entity])
+  // The user's choice always wins; otherwise the detected guess, which is "generic" when unsure.
+  const sourceSystem: ImportSourceSystem = override ?? detection?.system ?? "generic"
   const [error, setError] = useState<string | null>(null)
   const [progress, setProgress] = useState<{ page: number; pages: number } | null>(null)
   const [analysis, setAnalysis] = useState<ImportAnalysis | null>(null)
@@ -162,17 +165,6 @@ export function ImportWizard({ orgId, initialEntity }: { orgId: string; initialE
             )}
           </div>
           <div className="space-y-2">
-            <Label htmlFor="import-source-system">{t("import.sourceSystem")}</Label>
-            <NativeSelect id="import-source-system" value={sourceSystem} onChange={(e) => setSourceSystem(e.target.value as ImportSourceSystem)}>
-              {IMPORT_SOURCE_SYSTEMS.map((k) => (
-                <NativeSelectOption key={k} value={k}>
-                  {t(`import.sourceSystems.${k}`)}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
-            <p className="text-muted-foreground text-xs">{t("import.sourceSystemHint")}</p>
-          </div>
-          <div className="space-y-2">
             <Label htmlFor="import-file">{t("import.file")}</Label>
             <Input
               id="import-file"
@@ -252,6 +244,26 @@ export function ImportWizard({ orgId, initialEntity }: { orgId: string; initialE
                   void reparse(source, { ...settings, headerRow: Math.max(1, Number(e.target.value) || 1) })
                 }
               />
+            </div>
+          ) : null}
+          {parsed ? (
+            <div className="space-y-2" data-testid="import-source-detect">
+              <p className="text-sm">
+                {override
+                  ? fill(t("import.sourceChosen"), { system: t(`import.sourceSystems.${override}`) })
+                  : sourceSystem === "generic"
+                    ? t("import.sourceUnsure")
+                    : fill(t("import.sourceLooksLike"), { system: t(`import.sourceSystems.${sourceSystem}`) })}
+              </p>
+              <Label htmlFor="import-source-system">{t("import.sourceChange")}</Label>
+              <NativeSelect id="import-source-system" value={sourceSystem} onChange={(e) => setOverride(e.target.value as ImportSourceSystem)}>
+                {IMPORT_SOURCE_SYSTEMS.map((k) => (
+                  <NativeSelectOption key={k} value={k}>
+                    {t(`import.sourceSystems.${k}`)}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+              <p className="text-muted-foreground text-xs">{t("import.sourceSystemHint")}</p>
             </div>
           ) : null}
           {parsed ? (

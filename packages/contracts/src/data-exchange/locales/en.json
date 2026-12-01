@@ -242,6 +242,10 @@
       "zoho": "Zoho Books",
       "odoo": "Odoo"
     },
+    "sourceLooksLike": "This looks like a {system} file. Change?",
+    "sourceUnsure": "Could not tell where this file came from, so it will use generic mapping. You can pick a system below.",
+    "sourceChosen": "You chose {system}.",
+    "sourceChange": "Change where the file comes from",
     "sourceSystemHint": "Vendor column names are matched only where the vendor's own documentation shows them."
   },
   "export": {
@@ -275,6 +279,24 @@
       "FAILED": "Failed",
       "CANCELLED": "Cancelled",
       "EXPIRED": "Expired"
+    },
+    "package": {
+      "title": "Migration package",
+      "intro": "One ZIP with a CSV per data type, in the order they must be imported, plus a manifest. Only data you are allowed to export is included. Each data type holds up to 2,000 rows.",
+      "scope": "What to include",
+      "scopes": {
+        "MASTER_DATA": "Master data",
+        "MASTER_AND_OPENING": "Master data and opening balances",
+        "FULL": "Everything available"
+      },
+      "run": "Build and download package",
+      "failed": "The package could not be built. Try again.",
+      "done": "Package downloaded with {count} data types.",
+      "skipped": "Left out:",
+      "reasons": {
+        "NOT_ALLOWED": "you do not have export permission",
+        "NOT_SUPPORTED": "not available for export yet"
+      }
     }
   },
   "diagnostics": {
@@ -306,6 +328,24 @@
     "ready": "Ready to stage",
     "openJob": "Open job",
     "stage": "Stage all files",
-    "note": "Staging only reads the files into import jobs. Nothing is written to your data until you start each job."
+    "note": "Staging only reads the files into import jobs. Nothing is written to your data until you start each job.",
+    "phase": {
+      "mapping": "Mapping",
+      "validating": "Checking",
+      "importing": "Importing"
+    },
+    "chain": {
+      "title": "Check and import everything staged",
+      "explain": "Each staged file is mapped, checked and imported in order. It stops, writing nothing for that file, at the first file that needs you: a mapping that is not certain, a rejected row, or nothing valid. Later files stay staged.",
+      "ack": "I understand this writes real data for every file that passes the checks",
+      "run": "Check and import all",
+      "imported": "imported, {count} rows",
+      "notReached": "waiting, an earlier file needs you",
+      "rowsRejected": "stopped, {count} rows were rejected. Open the job to review them.",
+      "mappingNeedsYou": "stopped, the column mapping needs your confirmation.",
+      "mappingRejected": "stopped, the mapping was not accepted. Open the job to see why.",
+      "nothingValid": "stopped, there are no valid rows.",
+      "error": "stopped because of an error. Nothing more was started."
+    }
   }
 }

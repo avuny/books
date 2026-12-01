@@ -27,7 +27,16 @@ SELECT has_table_privilege('platform_app', 'public.payment_providers', 'INSERT')
 ```
 It must return `t`. If a table was created by a different role than the one that set the default privileges, grant on it by hand.
 
-The Books Worker keeps its own role. Reducing it to read-only on plan and catalog tables (PAC13) is a later hardening step and is not done.
+### Books runtime role (optional hardening, PAC13)
+Today the Books Worker connects with the owner role, so it could write plan tables. `packages/db/ops/books-app-role.sql` prepares a separate `books_app` role: tenant data read and write, plans and catalog read only, platform admin tables no access. Nothing runs it automatically. It has not been applied anywhere, and the SQL was written from the schema, not run.
+
+Steps, owner only:
+1. Run the file on a Neon branch as the owner role, replace the password placeholder, then run the verify queries at the bottom of the file.
+2. Point a staging Books Worker at the branch with the `books_app` URL and click through sign-in, a plan change and a manual transfer. A "permission denied for table" error in the logs means the Books code writes a table the file made read only: stop and open an issue with the table name.
+3. Production: run the file, put the `books_app` URL in the Books Worker `DATABASE_URL` secret, deploy. Keep `PRODUCTION_DATABASE_URL` (owner) for migrations and the deploy seed, which write plans and catalog rows.
+4. Rollback: put the owner URL back in the Worker secret. Optional cleanup is at the bottom of the file.
+
+Rule for later migrations: a new platform or catalog table must be added to the revoke lists in the file in the same change.
 
 ## Rotating secrets
 | Secret | Where | Effect of rotating | Steps |
@@ -41,7 +50,7 @@ The Books Worker keeps its own role. Reducing it to read-only on plan and catalo
 ## Backup admin and recovery
 - Always keep at least two active `super_admin` admins. Invite the second one from the admin app (Admins) with a different email and a different authenticator device.
 - Lost password: an admin with the right permission can disable the account and invite again; check the Admins screen for what your role allows.
-- Lost authenticator, with another super admin available: that admin invites a new account for the same person under a new email, then disables the old one. There is no reset-authenticator route yet.
+- Lost authenticator, with another admin holding `reset:platform-admin` (super_admin has it): open the lost admin in Admins and press Reset authenticator. Their sessions end and you get a one-time link (24h, shown once). They open it, enter their name field, their current password, and scan a new code. Roles stay. You cannot reset yourself, and the last active super_admin cannot be reset, so keep two.
 - Lost the only super admin: the bootstrap command (`pnpm --filter @avuny/platform-server bootstrap:admin`) does nothing while any admin row exists. If no admin ever finished setup (status `invited` and no TOTP), you can delete that row and run it again:
   ```sql
   SELECT id, email, status FROM platform_admins;
@@ -51,6 +60,6 @@ The Books Worker keeps its own role. Reducing it to read-only on plan and catalo
 - Invite links expire after 24 hours. If a link expired before use and no admin row exists, run the bootstrap command again.
 
 ## Known gaps
-- No authenticator reset route and no key versioning for `PLATFORM_TOTP_ENC_KEY`. Worth building before the key ever needs rotating.
+- No key versioning for `PLATFORM_TOTP_ENC_KEY`. Worth building before the key ever needs rotating.
 - No network allow-list for the admin app (Q17 chose none at first).
 - Old `/admin` removal (A7-03) is not done.

@@ -15,7 +15,7 @@ function Donut({ data }: { data: CashData }) {
   const sum = positive.reduce((s, a) => s + BigInt(a.balance), 0n).toString()
   const lens = positive.map((a) => (sharePercent(a.balance, sum) / 100) * C)
   return (
-    <div className="flex flex-col items-center gap-4 sm:flex-row">
+    <div className="flex flex-wrap items-center justify-center gap-4">
       <div className="relative size-36 shrink-0">
         <svg viewBox="0 0 100 100" className="size-full -rotate-90" role="img" aria-label={t("widgets.cash_breakdown")}>
           <circle cx="50" cy="50" r={R} fill="none" strokeWidth="12" className="stroke-muted" />
@@ -30,11 +30,11 @@ function Donut({ data }: { data: CashData }) {
           <span className="max-w-[6.5rem] text-xs font-semibold tabular-nums [overflow-wrap:anywhere]" dir="ltr">{formatDashboardMoney(data.total, data.currency, i18n.language)}</span>
         </div>
       </div>
-      <ul className="flex w-full flex-col gap-2 text-sm">
+      <ul className="flex min-w-0 flex-[1_1_10rem] flex-col gap-2 text-sm">
         {data.accounts.map((a, i) => (
           <li key={a.accountId} className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-2"><span className="size-2.5 rounded-full" style={{ background: COLORS[i % COLORS.length] }} aria-hidden />{a.name}</span>
-            <span className="tabular-nums text-muted-foreground">{ltr(formatDashboardMoney(a.balance, data.currency, i18n.language))}</span>
+            <span className="inline-flex min-w-0 items-center gap-2 [overflow-wrap:anywhere]"><span className="size-2.5 shrink-0 rounded-full" style={{ background: COLORS[i % COLORS.length] }} aria-hidden />{a.name}</span>
+            <span className="shrink-0 tabular-nums text-muted-foreground">{ltr(formatDashboardMoney(a.balance, data.currency, i18n.language))}</span>
           </li>
         ))}
         <li className="text-xs text-muted-foreground">{t("ui.asOf", { date: ltr(data.asOf) })}</li>

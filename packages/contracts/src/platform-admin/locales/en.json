@@ -147,6 +147,19 @@
       "confirmingLabel": "Disabling…",
       "cancelLabel": "Cancel"
     },
+    "resetAuthenticator": {
+      "label": "Reset authenticator",
+      "title": "Reset this admin's authenticator?",
+      "description": "Their sessions end now and their current authenticator stops working. You get a one-time link to share with them. They open it, enter their current password and set up a new authenticator. Roles stay as they are.",
+      "confirmLabel": "Reset authenticator",
+      "confirmingLabel": "Resetting…",
+      "cancelLabel": "Cancel",
+      "createdTitle": "Reset link ready",
+      "createdDescription": "Share this link with the admin. It works once, expires in 24 hours and is not shown again. On the page they enter their name, their current password, then scan the new code.",
+      "copyLabel": "Copy link",
+      "copiedLabel": "Copied",
+      "doneLabel": "Done"
+    },
     "detail": {
       "backLabel": "Back to admins",
       "profileTitle": "Profile",
@@ -276,6 +289,13 @@
     "editLabel": "Edit"
   },
   "plans": {
+    "moduleText": {
+      "title": "Module names and descriptions",
+      "hint": "Shown on the pricing page and on locked-module cards. Text only: it never changes access.",
+      "label": "Name",
+      "description": "Description",
+      "save": "Save"
+    },
     "title": "Plans",
     "empty": "No plans yet.",
     "columns": {
@@ -664,8 +684,52 @@
     "iban": "IBAN (optional)",
     "swift": "SWIFT (optional)",
     "instructions": "Instructions for the buyer (optional)",
+    "legal": {
+      "title": "Receipt legal details",
+      "help": "Printed on buyer receipts. Nothing is printed for a field you leave empty. Receipts show a blank header until you fill this in.",
+      "legalName": "Legal name",
+      "taxNumber": "Tax number",
+      "address": "Address",
+      "email": "Contact email",
+      "phone": "Phone",
+      "footerNote": "Footer note",
+      "save": "Save legal details",
+      "saved": "Legal details saved."
+    },
     "bankSave": "Save bank details",
     "bankSaved": "Bank details saved.",
+    "overview": {
+      "title": "Billing overview",
+      "description": "Totals are per currency and never mixed. Paid and refunded cover the last 30 days.",
+      "pending": "Payments waiting for review",
+      "openInvoices": "Open invoices",
+      "paid": "Paid",
+      "refunded": "Refunded",
+      "subscriptions": "Subscriptions by status",
+      "none": "None",
+      "exportPayments": "Export payments (CSV)",
+      "exportInvoices": "Export invoices (CSV)",
+      "exporting": "Preparing…"
+    },
+    "invoices": {
+      "title": "Invoices",
+      "description": "What organizations were billed, newest first. An open invoice with no money against it can be voided.",
+      "allStatuses": "All statuses",
+      "none": "No invoices.",
+      "draftNumber": "Draft",
+      "paid": "Paid",
+      "reasonLabel": "Reason for voiding",
+      "void": "Void invoice",
+      "voiding": "Voiding…",
+      "voided": "Invoice voided.",
+      "status": {
+        "draft": "Draft",
+        "open": "Open",
+        "paid": "Paid",
+        "void": "Void",
+        "uncollectible": "Uncollectible"
+      }
+    },
     "events": {
       "title": "Gateway events",
       "description": "Every callback from a payment gateway, newest first. Secrets are hidden.",

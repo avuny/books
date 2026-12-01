@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, inArray } from "drizzle-orm"
 import {
+  invoiceLines,
   invoices,
   organizations,
   paymentProviders,
@@ -15,6 +16,7 @@ import {
   SUBSCRIPTION_LIVE_STATUSES,
   type BillingInvoice,
   type BillingOverview,
+  type BillingReceipt,
   type BillingPlan,
   type BillingProvider,
   type GatewayCheckoutBody,
@@ -25,10 +27,12 @@ import {
   createGatewayCheckout,
   createTransferCheckout,
   gatewayFactories,
+  loadLifecyclePolicy,
   resolveGateway,
   type BillingMode,
   InvoiceError,
   loadBankTransferDetails,
+  loadLegalDetails,
   submitPayment,
   transitionSubscription,
 } from "@avuny/entitlements"
@@ -96,6 +100,13 @@ export async function getBillingOverview(
       s.sub.status
     )
   )
+  const graceEnd =
+    live?.sub.status === "past_due" && live.sub.pastDueSince
+      ? new Date(
+          live.sub.pastDueSince.getTime() +
+            (await loadLifecyclePolicy(db)).graceDays * 86_400_000
+        )
+      : null
   return ok({
     data: {
       subscription: live
@@ -104,12 +115,73 @@ export async function getBillingOverview(
             status: live.sub.status,
             currentPeriodEnd: iso(live.sub.currentPeriodEnd),
             trialEndsAt: iso(live.sub.trialEndsAt),
+            graceEndsAt: iso(graceEnd),
             cancelAtPeriodEnd: live.sub.cancelAtPeriodEnd,
           }
         : null,
       invoices: await toInvoiceDtos(db, orgId),
       bankTransfer: await loadBankTransferDetails(db),
       providers: await listBuyerProviders(db, orgId, billingMode()),
+    },
+  })
+}
+
+/**
+ * Receipt for a paid invoice of this organization. Another organization's invoice, or one that is
+ * not paid, is "not found". Seller details come from the admin app setting and may be empty.
+ */
+export async function getBillingReceipt(
+  db: DB,
+  orgId: string,
+  invoiceId: string
+): Promise<R<BillingReceipt>> {
+  const [row] = await db
+    .select({
+      inv: invoices,
+      planName: plans.name,
+      orgName: organizations.name,
+      orgCode: organizations.code,
+    })
+    .from(invoices)
+    .innerJoin(organizations, eq(organizations.id, invoices.orgId))
+    .leftJoin(plans, eq(plans.id, invoices.planId))
+    .where(and(eq(invoices.id, invoiceId), eq(invoices.orgId, orgId)))
+  if (!row || row.inv.status !== "paid") return failCode(Code.INVOICE_NOT_FOUND)
+  const [pay] = await db
+    .select()
+    .from(payments)
+    .where(
+      and(eq(payments.invoiceId, invoiceId), eq(payments.status, "succeeded"))
+    )
+    .orderBy(desc(payments.createdAt))
+    .limit(1)
+  const lines = await db
+    .select()
+    .from(invoiceLines)
+    .where(eq(invoiceLines.invoiceId, invoiceId))
+    .orderBy(asc(invoiceLines.sort))
+  const { inv } = row
+  return ok({
+    data: {
+      number: inv.number,
+      currency: inv.currency,
+      subtotalMinor: inv.subtotalMinor,
+      taxMinor: inv.taxMinor ?? 0,
+      totalMinor: inv.totalMinor,
+      amountPaidMinor: inv.amountPaidMinor ?? 0,
+      issuedAt: iso(inv.issuedAt),
+      paidAt: iso(inv.paidAt),
+      planName: row.planName ?? null,
+      paymentMethod: pay?.provider ?? inv.provider ?? null,
+      paymentReference: pay?.transferReference ?? null,
+      buyer: { name: row.orgName, code: row.orgCode },
+      seller: await loadLegalDetails(db),
+      lines: lines.map((l) => ({
+        description: l.description,
+        quantity: l.quantity,
+        unitAmountMinor: l.unitAmountMinor,
+        amountMinor: l.amountMinor,
+      })),
     },
   })
 }

@@ -7,6 +7,10 @@ import {
   activityTranslationsEn,
 } from "@avuny/contracts/activity"
 import {
+  assemblyOrderTranslationsAr,
+  assemblyOrderTranslationsEn,
+} from "@avuny/contracts/assembly-order"
+import {
   billOfMaterialsTranslationsAr,
   billOfMaterialsTranslationsEn,
 } from "@avuny/contracts/bill-of-materials"
@@ -147,6 +151,7 @@ export const resources = {
     batch: batchTranslationsEn,
     common: commonTranslationsEn,
     "assembly-cost-type": assemblyCostTypeTranslationsEn,
+    "assembly-order": assemblyOrderTranslationsEn,
     "bill-of-materials": billOfMaterialsTranslationsEn,
     "customer-payment": customerPaymentTranslationsEn,
     crm: leadTranslationsEn,
@@ -189,6 +194,7 @@ export const resources = {
     batch: batchTranslationsAr,
     common: commonTranslationsAr,
     "assembly-cost-type": assemblyCostTypeTranslationsAr,
+    "assembly-order": assemblyOrderTranslationsAr,
     "bill-of-materials": billOfMaterialsTranslationsAr,
     "customer-payment": customerPaymentTranslationsAr,
     crm: leadTranslationsAr,
