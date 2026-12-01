@@ -54,7 +54,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` 
 > **P0-01 … P0-06** — Complete the SPEC §13 repository checks, write/confirm
 > SPEC.md, resolve **D-CRM-1 … D-CRM-6** (SPEC §14, all OPEN), map the
 > SPEC acceptance criteria into TEST-PLAN.md, draft permission resources and
-> role grants, and set up `crm.todo.md` + CHANGELOG. Confirm ownership with
+> role grants, and set up PROGRESS.md tracking + CHANGELOG. Confirm ownership with
 > Khaled (owner / approver for CRM scope and for D-CRM-1 … D-CRM-11).
 > Do not start Phase 1 until G0 is ticked.
 
@@ -83,7 +83,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` 
 | P0-03 | Resolve D-CRM-1..D-CRM-6 (§3) and record them in PROGRESS.md | All six `decided` with rationale and file references, or deferred with owner + date | [ ] |
 | P0-04 | Copy the TEST-PLAN template and map SPEC acceptance criteria | `TEST-PLAN.md` has one row per AC (see PLAN §10) | [ ] |
 | P0-05 | Add permission resources and default role grants (`.agents/rules/60-rbac.md`, new-module Phase 3) | Resources `lead`, `opportunity`, `crm_activity` drafted in the registry plan; role grants drafted for owner/admin/sales roles | [ ] |
-| P0-06 | Set up `crm.todo.md` tracking and the `CHANGELOG.md` `Unreleased` section for CRM | Checklists exist per touched package/app; first entries written | [ ] |
+| P0-06 | Set up `PROGRESS.md` tracking and the `CHANGELOG.md` `Unreleased` section for CRM | PROGRESS.md exists and first entries are written | [ ] |
 
 **Gate G0:** P0-01..P0-06 done; D-CRM-1..D-CRM-6 decided; SPEC §§1–3 read by the
 implementing agent and signed off in PROGRESS.md.
@@ -100,7 +100,7 @@ implementing agent and signed off in PROGRESS.md.
 | P1-06 | API routes: list/get/create/update/delete (+ archive/disqualify) under `/organizations/{orgId}/leads`, `requireModule("crm")` + permission gate, regenerate client (`pnpm codegen`, `pnpm api:generate`) | OpenAPI shows each `operationId`; typecheck green; web `@/api` exports `useLeadList`, `useCreateLead`, … | [ ] |
 | P1-07 | Route integration tests: one `lead.routes.int.test.ts` driving the real app against the test DB (create → read → update → delete, 401, 403, tenant isolation, every DB-decided conflict, 422) | `pnpm --filter @avuny/books-server test:int` green; file covers every route and every `ErrorCode` the lead routes can return | [ ] |
 | P1-08 | Web: lead list (status tabs + search), details, create/edit dialog, delete/disable confirm; `@/api` imported only in `lead-api.ts`; no `useTranslation` in pure views | Vitest passes; list → details → back works; forbidden user sees hidden buttons and server 403 | [ ] |
-| P1-09 | UI strings + routes + verify: web string map en + ar, route tree regenerates, nav entry, Arabic/RTL check, `CHANGELOG.md` `Unreleased` entry, `crm.todo.md` updated | Parity script passes; no hard-coded strings (`grep -rn '>[A-Z][a-z]' features/lead-module` smoke test); Phase 8 verify green | [ ] |
+| P1-09 | UI strings + routes + verify: web string map en + ar, route tree regenerates, nav entry, Arabic/RTL check, `CHANGELOG.md` `Unreleased` entry, `PROGRESS.md` updated | Parity script passes; no hard-coded strings (`grep -rn '>[A-Z][a-z]' features/lead-module` smoke test); Phase 8 verify green | [ ] |
 
 **Gate G1:** leads work end-to-end against the real API; tenant isolation and permission
 matrix suites include the lead routes; every SPEC AC for leads has a passing named test.
@@ -117,7 +117,7 @@ Dependencies: G1, D-CRM-1, D-CRM-4 decided.
 | P2-04 | RBAC + routes: resources `opportunity`, `pipeline-stage`; routes list/get/create/update/delete + `POST …/move-stage`; regenerate client | OpenAPI `operationId`s present; typecheck green | [ ] |
 | P2-05 | Route integration tests: stage transitions, invalid stage, won/lost terminal states, tenant isolation, 401/403/422 coverage | `test:int` green; every route and `ErrorCode` covered | [ ] |
 | P2-06 | Web: opportunity list + pipeline (kanban) board, drag/confirm stage move, details with stage history, amount + expected-close form; pipeline settings (rename/reorder stages) | Board and list work against the real API; forbidden user blocked server-side | [ ] |
-| P2-07 | UI strings + routes + verify: en/ar strings, routes `opportunities/{index,$opportunityId}.tsx`, nav entry, RTL check, CHANGELOG + `crm.todo.md` | Parity script passes; Phase 8 verify green | [ ] |
+| P2-07 | UI strings + routes + verify: en/ar strings, routes `opportunities/{index,$opportunityId}.tsx`, nav entry, RTL check, CHANGELOG + `PROGRESS.md` | Parity script passes; Phase 8 verify green | [ ] |
 
 > ⚠ SPEC note: `crm_pipeline_stages` and pipeline-stage CRUD/reorder (P2-02, P2-03, P2-04, P2-06) exist **only if D-CRM-1 is approved** (SPEC §5.1: the table MUST NOT be created until then). If D-CRM-1 is not approved, record the deferral and skip those parts; the seeded fixed stages in SPEC §5.2 apply instead.
 >
@@ -139,7 +139,7 @@ Dependencies: G2, D-CRM-3 decided.
 | P3-04 | RBAC + routes: resource `crm_activity`; routes list/get/create/update/delete + `POST …/complete`; regenerate client | OpenAPI `operationId`s present; typecheck green | [ ] |
 | P3-05 | Route integration tests: activity on lead and on opportunity, follow-up creation, completing twice, tenant isolation, 401/403/422 | `test:int` green; every route and `ErrorCode` covered | [ ] |
 | P3-06 | Web: activity timeline on lead/opportunity details, follow-up list (overdue / today / upcoming), create/complete flows | Timeline and follow-up list work against the real API | [ ] |
-| P3-07 | UI strings + routes + verify: en/ar strings, routes, nav entry, RTL check, CHANGELOG + `crm.todo.md` | Parity script passes; Phase 8 verify green | [ ] |
+| P3-07 | UI strings + routes + verify: en/ar strings, routes, nav entry, RTL check, CHANGELOG + `PROGRESS.md` | Parity script passes; Phase 8 verify green | [ ] |
 
 **Gate G3:** every lead/opportunity shows its activity timeline; AC9 green; completing a
 TASK does not change parent status (R12).
@@ -156,7 +156,7 @@ and recorded, not faked).
 | P4-02 | Won/lost events: `crm.opportunity.won` / `crm.opportunity.lost` published on terminal transition, with stable source key `(organization_id, "crm", "opportunity", id, version)` | Events land in the outbox in the same transaction; consumers are idempotent | [ ] |
 | P4-03 | Sales handoff (only when Sales is enabled): from a won opportunity, offer to create a quote / sales order via the Sales public interface; when Sales is disabled the UI hides the handoff and the API returns `MODULE_NOT_ENABLED` for that endpoint only | Handoff creates no Sales document when Sales is disabled; no CRM import of Sales repositories/schemas | [ ] |
 | P4-04 | Route + web: `POST /organizations/{orgId}/leads/{leadId}/convert`, convert dialog (duplicate warnings, choose create-opportunity yes/no), won-opportunity handoff button; regenerate client | OpenAPI + typecheck green; `test:int` covers convert, convert-twice, convert-disqualified, tenant isolation | [ ] |
-| P4-05 | UI strings + verify: en/ar strings, RTL check, e2e lead → convert → opportunity → won journey, CHANGELOG + `crm.todo.md` | E2E main journey and permission-denied journey pass | [ ] |
+| P4-05 | UI strings + verify: en/ar strings, RTL check, e2e lead → convert → opportunity → won journey, CHANGELOG + `PROGRESS.md` | E2E main journey and permission-denied journey pass | [ ] |
 
 > ⚠ SPEC note: SPEC §3.3 / R7 defines conversion as always creating a new Party
 > (no linking, no automatic matching) and a second convert failing with
@@ -178,7 +178,7 @@ Dependencies: G4.
 | P5-02 | Full verify (new-module Phase 8): `typecheck`, `lint`, `test` green; `pnpm --filter @avuny/books-server test:int` green (test DB up); e2e specs added/extended under `apps/web/e2e/specs` and run; manual pass (create/edit/delete incl. blocking rules, search, tabs, pagination, empty state, forbidden user, Arabic/RTL) | All green with evidence in PROGRESS.md; `AGENTS.md` §6 definition of done fully ticked | [ ] |
 | P5-03 | Acceptance: every SPEC AC (§11) has a passing named test; permission matrix, tenant-isolation, and concurrency suites include the CRM routes | AC table in TEST-PLAN.md fully green | [ ] |
 | P5-04 | Registry + docs: update `docs/features/REGISTRY.md`, PROGRESS.md, close audit findings this module resolves; post-deploy smoke covers one CRM write path | Rows updated; smoke spec added | [ ] |
-| P5-05 | Release notes: CHANGELOG `Unreleased` entry finalised, `crm.todo.md` closed, PR to `dev` (no self-merge, never to `main`) | PR open with gate evidence linked | [ ] |
+| P5-05 | Release notes: CHANGELOG `Unreleased` entry finalised, `PROGRESS.md` closed, PR to `dev` (no self-merge, never to `main`) | PR open with gate evidence linked | [ ] |
 
 **Gate G5:** module status `done` in the registry; all gates G0–G4 evidence linked in
 PROGRESS.md.
