@@ -38,7 +38,7 @@ Statutory rule (Khaled): statutory rates, tax brackets, social insurance rules, 
 
 - HR implementation (D-14): Avuny-Bot-007 (Khaled, WhatsApp 2026-12-01 22:40, relayed by Main). Bot-007 starts at hr_core phase 0 per `docs/modules/hr/KICKOFF.md`. D-15 (Tax owner) and D-18 (statutory signer) are still pending, so payroll stays blocked and statutory figures stay DRAFT.
 
-- CRM D-CRM-1..11 (Khaled, WhatsApp 2026-12-01 19:51, "I approve", relayed by Main): all eleven approved as recommended in `docs/modules/crm/IMPLEMENTATION-PLAN.md` section 3 and `docs/modules/crm/campaign/IMPLEMENTATION-PLAN.md` section 3. Details in `docs/modules/crm/KICKOFF.md` section 2 (its section 1 gives the source window as 19:37 to 19:49 for the other answers; 19:51 is this approval).
+- CRM (Khaled, WhatsApp 2026-12-01 19:51, "I approve", a reply to the coordinator's list of 11 summarized recommendations): approved D-CRM-1..8, 10 and 11b as summarized (fixed seeded stages, always a new Party, follow-ups as TASK activities, per-opportunity currency with no FX, manual Sales handoff, single owner, standalone crm module, 3 registry resources, no quotation fields, support ticketing planned only). D-CRM-9 stays OPEN: the summary covered tags and segments but not contact persons. D-CRM-11a (campaigns, narrow scope) was approved separately, see `docs/modules/crm/campaign/SPEC.md`. Not recorded in PR #453.
 
 ## B. Pending, not decided
 - D-15 Tax implementation owner. Pending Khaled.
