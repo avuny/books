@@ -15,6 +15,7 @@ const COLORS = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--cha
 function Bars({ data }: { data: ChartData }) {
   const { t, i18n } = useTranslation("dashboard")
   const [active, setActive] = useState<number | null>(null)
+  const [asTable, setAsTable] = useState(false)
   const months = data.series[0]?.points.map((p) => p.month) ?? []
   const max = Math.max(1, ...data.series.flatMap((s) => s.points.map((p) => Math.max(0, Number(p.value)))))
   if (months.length === 0) return <p className="text-sm text-muted-foreground">{t("ui.none")}</p>
@@ -40,7 +41,36 @@ function Bars({ data }: { data: ChartData }) {
           </span>
         ))}
       </div>
-      <div className="flex h-44 items-end gap-1.5 sm:gap-2" dir="ltr">
+      <div>
+        <button type="button" onClick={() => setAsTable((v) => !v)} aria-pressed={asTable} data-testid="chart-table-toggle"
+          className="rounded-lg px-2 py-1 text-xs font-medium text-muted-foreground underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-ring">
+          {asTable ? t("ui.viewAsChart") : t("ui.viewAsTable")}
+        </button>
+      </div>
+      {asTable ? (
+        <div className="max-h-56 overflow-auto rounded-xl border" data-testid="chart-table">
+          <table className="w-full text-start text-xs">
+            <caption className="sr-only">{t("widgets.main_chart")}</caption>
+            <thead className="bg-muted/40">
+              <tr>
+                <th scope="col" className="px-3 py-1.5 text-start font-medium">{t("ui.month")}</th>
+                {data.series.map((s) => <th key={s.key} scope="col" className="px-3 py-1.5 text-start font-medium">{t(`ui.series.${s.key}`)}</th>)}
+              </tr>
+            </thead>
+            <tbody>
+              {months.map((m, i) => (
+                <tr key={m} className="border-t">
+                  <th scope="row" className="px-3 py-1.5 text-start font-normal">{ltr(m)}</th>
+                  {data.series.map((s) => (
+                    <td key={s.key} className="px-3 py-1.5 tabular-nums">{ltr(formatDashboardMoney(s.points[i]?.value ?? "0", data.currency, i18n.language))}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+      <div className="flex h-44 items-end gap-1.5 sm:gap-2" dir="ltr" role="group" aria-label={t("widgets.main_chart")}>
         {months.map((m, i) => (
           <button key={m} type="button" onMouseEnter={() => setActive(i)} onFocus={() => setActive(i)} onMouseLeave={() => setActive(null)}
             aria-label={`${m}: ${data.series.map((s) => `${t(`ui.series.${s.key}`)} ${formatDashboardMoney(s.points[i]?.value ?? "0", data.currency, i18n.language)}`).join(", ")}`}
@@ -55,6 +85,7 @@ function Bars({ data }: { data: ChartData }) {
           </button>
         ))}
       </div>
+      )}
       {data.truncated && <p className="text-xs text-muted-foreground">{t("ui.truncated")}</p>}
     </div>
   )
