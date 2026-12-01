@@ -75,6 +75,8 @@ Each issue record: `{ rowNo, fileRowNo, field, code, severity, message (localize
 Correction loop: download the rejected file (section 9) which has the original columns plus `error_code`, `error_message`, fix and import it again as a new job (the template reapplies by header). Mapping corrections do not need a new upload (revalidate, R2).
 The business layer reuses services by calling a read-only `precheck` function in the adapter that uses repository reads and the module's pure rule functions (for example `*.rules.ts`). It must not duplicate rules: import the rule function; if the rule is only inside the service, move it to a `*.rules.ts` function in a small refactor PR first (phase 0 list).
 
+Money columns (marked `money` on the descriptor) are typed in major currency units and converted to minor units at this boundary with the organization currency precision. An explicit `toMinorUnits` step in the mapping is not converted again. See PROGRESS.md "Money in imports".
+
 ## 6. Duplicate detection and modes
 
 Scopes: in file (key repeated), existing (natural key or external id exists), in job (key created earlier in this job), previous jobs (external id table has the same `(source_system, external_id)` for another job: warns "already imported on <date> by job X").
