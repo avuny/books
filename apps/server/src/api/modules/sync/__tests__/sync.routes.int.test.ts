@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest"
+import { RoleErrorCode } from "@avuny/contracts"
 import {
   SyncErrorCode,
   type PostMutationsResponse,
@@ -7,9 +8,11 @@ import {
 } from "@avuny/contracts/sync"
 import {
   createTestApp,
+  createUser,
   createUserWithOrganization,
   expectFailure,
   expectOk,
+  signIn,
   type TestApp,
   type TestOrganization,
   type TestUser,
@@ -47,6 +50,7 @@ describe("sync routes (integration)", { timeout: 120_000 }, () => {
       const base = syncBase("00000000-0000-0000-0000-000000000000")
       expectFailure(await t.anonymous.post(`${base}/mutations`, { json: { mutations: [] } }), 401)
       expectFailure(await t.anonymous.get(`${base}/pull`), 401)
+      expectFailure(await t.anonymous.get(`${base}/powersync/token`), 401)
       expectFailure(
         await t.anonymous.get(
           `${base}/status?deviceId=0196a000-0000-7000-8000-000000000007`
@@ -176,6 +180,29 @@ describe("sync routes (integration)", { timeout: 120_000 }, () => {
       expect(body.schemaVersion).toBe(1)
       expect(typeof body.pendingCount).toBe("number")
       expect(typeof body.serverTime).toBe("string")
+    })
+  })
+
+  describe("GET /sync/powersync/token", () => {
+    it("rejects a revoked session (signed out) with 401", async () => {
+      // A fresh session for the owner, so the shared owner.api
+      // token stays valid for the other tests in this file.
+      const session = await signIn(t.app, owner)
+      const signedOut = await session.api.post("/auth/sign-out", {})
+      expect(signedOut.status).toBe(204)
+      expectFailure(
+        await session.api.get(`${syncBase(org.id)}/powersync/token`),
+        401
+      )
+    })
+
+    it("rejects a user who is not a member of the org with 403", async () => {
+      const outsider = await createUser(t.app)
+      expectFailure(
+        await outsider.api.get(`${syncBase(org.id)}/powersync/token`),
+        403,
+        RoleErrorCode.ROLE_PERMISSION_DENIED
+      )
     })
   })
 })
