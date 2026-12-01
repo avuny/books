@@ -124,10 +124,10 @@ describe("assembly-order routes (integration)", { timeout: 120_000 }, () => {
     expect(created.status).toBe("DRAFT")
     expect(created.mode).toBe("SINGLE_STEP")
     expect(created.components).toHaveLength(1)
-    expect(created.components[0].baseQty).toBe("20")
+    expect(created.components[0].baseQty).toBe("20.000000")
     expect(created.components[0].plannedBaseQty).toBeNull()
     expect(created.outputs).toHaveLength(1)
-    expect(created.outputs[0].baseQty).toBe("10")
+    expect(created.outputs[0].baseQty).toBe("10.000000")
     expect(created.totalCostMinor).toBeNull()
 
     const fetched = expectOk(await owner.api.get<any>(`${base}/${created.id}`), 200)
@@ -147,7 +147,7 @@ describe("assembly-order routes (integration)", { timeout: 120_000 }, () => {
       200
     )
     expect(updated.notes).toBe("edited")
-    expect(updated.components[0].baseQty).toBe("5")
+    expect(updated.components[0].baseQty).toBe("5.000000")
 
     const cancelled = expectOk(await owner.api.post<any>(`${base}/${created.id}/cancel`, { json: {} }), 200)
     expect(cancelled.status).toBe("CANCELLED")
@@ -174,9 +174,9 @@ describe("assembly-order routes (integration)", { timeout: 120_000 }, () => {
       201
     )
     expect(created.bomId).toBe(bom.id)
-    expect(created.components[0].plannedBaseQty).toBe("20") // 2 per output x 10 outputs
-    expect(created.components[0].baseQty).toBe("20")
-    expect(created.components[0].quantity).toBe("20")
+    expect(created.components[0].plannedBaseQty).toBe("20.000000") // 2 per output x 10 outputs
+    expect(created.components[0].baseQty).toBe("20.000000")
+    expect(created.components[0].quantity).toBe("20.000000")
     expect(created.components[0].bomLineId).toBeTruthy()
     expect(created.costLines).toHaveLength(1)
     expect(created.costLines[0].amountMinor).toBe("10000") // 1000 x 10
@@ -204,7 +204,7 @@ describe("assembly-order routes (integration)", { timeout: 120_000 }, () => {
     const preview = expectOk(await owner.api.post<any>(`${base}/preview`, { json: orderBody }), 200)
     expect(preview.isEstimate).toBe(true)
     expect(preview.components).toHaveLength(1)
-    expect(preview.components[0].availableBaseQty).toBe("10")
+    expect(preview.components[0].availableBaseQty).toBe("10.000000")
     expect(preview.components[0].isAvailable).toBe(false) // 20 needed, 10 available
     expect(preview.components[0].estimatedValueMinor).toBe("2200") // 20 x 110 minor
     expect(preview.estimatedMaterialCostMinor).toBe("2200")
