@@ -1,0 +1,117 @@
+import type { PosSaleStatus, PosSaleStep } from "@avuny/contracts"
+
+/**
+ * Quick sale step engine. Pure orchestration: the order, delivery, invoice and payment steps are ports, so the
+ * resume and compensation rules can be tested without a database.
+ *
+ * Rules (Khaled, 2026-12-01 20:52):
+ *  - Idempotent: the same key always resolves to the same sale. A COMPLETED sale is returned as is.
+ *  - Resumable: every finished step stores its document id, a retry continues at the first step without one.
+ *  - A temporary failure (transient code or thrown error) leaves the sale FAILED and retryable. Nothing is reversed.
+ *  - Only a terminal failure compensates. Compensation reverses what was posted with reversal documents; stock and
+ *    accounting history is never edited or deleted.
+ */
+
+export type StepOutcome = { ok: true; id: string } | { ok: false; code: string }
+
+export interface PosSaleRecord {
+  id: string
+  status: PosSaleStatus
+  salesOrderId: string | null
+  salesDeliveryId: string | null
+  salesInvoiceId: string | null
+  customerPaymentId: string | null
+  failedStep: PosSaleStep | null
+  errorCode: string | null
+}
+
+export interface PosSaleStore {
+  findByKey(orgId: string, key: string): Promise<PosSaleRecord | undefined>
+  /** Insert a PROCESSING sale. Returns the existing row when another request inserted the same key first. */
+  insert(orgId: string, key: string): Promise<{ sale: PosSaleRecord; created: boolean }>
+  /** Atomically move FAILED or PROCESSING to PROCESSING for this runner. False when another runner holds it. */
+  claim(orgId: string, id: string): Promise<boolean>
+  recordStep(orgId: string, id: string, step: PosSaleStep, documentId: string): Promise<void>
+  markFailed(orgId: string, id: string, step: PosSaleStep, errorCode: string): Promise<void>
+  markCompleted(orgId: string, id: string): Promise<void>
+  markCompensated(orgId: string, id: string, errorCode: string): Promise<void>
+}
+
+export interface PosSalePorts {
+  createOrder(sale: PosSaleRecord): Promise<StepOutcome>
+  createDelivery(sale: PosSaleRecord): Promise<StepOutcome>
+  createInvoice(sale: PosSaleRecord): Promise<StepOutcome>
+  recordPayment(sale: PosSaleRecord): Promise<StepOutcome>
+  /** Reverse every posted document of the sale, newest first. Must itself be safe to repeat. */
+  compensate(sale: PosSaleRecord): Promise<void>
+}
+
+/** Codes that mean "try again": the same request can succeed unchanged. Everything else is terminal. */
+export const TRANSIENT_CODES: ReadonlySet<string> = new Set([
+  "SALES_DELIVERY_PROJECTION_CONFLICT",
+  "SALES_DELIVERY_NUMBER_TAKEN",
+  "SALES_INVOICE_NUMBER_TAKEN",
+  "CUSTOMER_PAYMENT_NUMBER_TAKEN",
+  "SALES_ORDER_NUMBER_TAKEN",
+  "TRANSIENT",
+])
+
+export type PosSaleRunResult =
+  | { kind: "COMPLETED"; sale: PosSaleRecord }
+  | { kind: "RETRYABLE"; sale: PosSaleRecord; step: PosSaleStep; code: string }
+  | { kind: "COMPENSATED"; sale: PosSaleRecord; code: string }
+  | { kind: "IN_PROGRESS"; sale: PosSaleRecord }
+
+const STEP_FIELD = {
+  ORDER: "salesOrderId",
+  DELIVERY: "salesDeliveryId",
+  INVOICE: "salesInvoiceId",
+  PAYMENT: "customerPaymentId",
+} as const satisfies Record<PosSaleStep, keyof PosSaleRecord>
+
+const STEP_PORT = {
+  ORDER: "createOrder",
+  DELIVERY: "createDelivery",
+  INVOICE: "createInvoice",
+  PAYMENT: "recordPayment",
+} as const satisfies Record<PosSaleStep, keyof PosSalePorts>
+
+const STEPS: readonly PosSaleStep[] = ["ORDER", "DELIVERY", "INVOICE", "PAYMENT"]
+
+export function createPosSaleEngine(store: PosSaleStore, ports: PosSalePorts) {
+  return {
+    async run(orgId: string, key: string): Promise<PosSaleRunResult> {
+      const { sale: found } = await store.insert(orgId, key)
+      if (found.status === "COMPLETED") return { kind: "COMPLETED", sale: found }
+      if (found.status === "COMPENSATED") {
+        return { kind: "COMPENSATED", sale: found, code: found.errorCode ?? "POS_SALE_COMPENSATED" }
+      }
+      if (!(await store.claim(orgId, found.id))) return { kind: "IN_PROGRESS", sale: found }
+
+      let sale: PosSaleRecord = { ...found, status: "PROCESSING", failedStep: null }
+      for (const step of STEPS) {
+        if (sale[STEP_FIELD[step]]) continue
+        let outcome: StepOutcome
+        try {
+          outcome = await ports[STEP_PORT[step]](sale)
+        } catch {
+          outcome = { ok: false, code: "TRANSIENT" }
+        }
+        if (outcome.ok) {
+          await store.recordStep(orgId, sale.id, step, outcome.id)
+          sale = { ...sale, [STEP_FIELD[step]]: outcome.id }
+          continue
+        }
+        if (TRANSIENT_CODES.has(outcome.code)) {
+          await store.markFailed(orgId, sale.id, step, outcome.code)
+          return { kind: "RETRYABLE", sale: { ...sale, status: "FAILED", failedStep: step, errorCode: outcome.code }, step, code: outcome.code }
+        }
+        await ports.compensate(sale)
+        await store.markCompensated(orgId, sale.id, outcome.code)
+        return { kind: "COMPENSATED", sale: { ...sale, status: "COMPENSATED", errorCode: outcome.code }, code: outcome.code }
+      }
+      await store.markCompleted(orgId, sale.id)
+      return { kind: "COMPLETED", sale: { ...sale, status: "COMPLETED" } }
+    },
+  }
+}
