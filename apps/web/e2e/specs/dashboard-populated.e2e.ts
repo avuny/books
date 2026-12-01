@@ -160,7 +160,7 @@ for (const v of [
       await monthRange
       mark("twelveMonthLoadMs")
       const chart = page.getByTestId("widget-main_chart")
-      const monthButtons = chart.getByRole("button")
+      const monthButtons = chart.getByRole("group").getByRole("button")
       await expect(monthButtons).toHaveCount(12)
       const first = monthButtons.first()
       const firstMonth = (await first.getAttribute("aria-label"))!.slice(0, 7)
@@ -175,6 +175,23 @@ for (const v of [
         body: await chart.screenshot({ animations: "disabled" }),
         contentType: "image/png",
       })
+      // Spec section 7: every chart has a "view as table" alternative, reachable by keyboard.
+      const toggle = page.getByTestId("chart-table-toggle")
+      await toggle.focus()
+      await page.keyboard.press("Enter")
+      const table = page.getByTestId("chart-table")
+      await expect(table).toBeVisible()
+      await expect(toggle).toHaveAttribute("aria-pressed", "true")
+      await expect(table.getByRole("row")).toHaveCount(13)
+      await expect(table.getByRole("row").last()).toContainText(/12,345\.67/)
+      await expect(monthButtons).toHaveCount(0)
+      await testInfo.attach(`chart-table-${v.locale}`, {
+        body: await chart.screenshot({ animations: "disabled" }),
+        contentType: "image/png",
+      })
+      await page.keyboard.press("Enter")
+      await expect(table).toHaveCount(0)
+      await expect(monthButtons).toHaveCount(12)
       await testInfo.attach(`timing-${v.locale}`, {
         body: JSON.stringify(marks, null, 2),
         contentType: "application/json",
