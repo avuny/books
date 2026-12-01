@@ -1370,6 +1370,10 @@ export function createSyncService(deps: SyncServiceDeps) {
      * default (15-minute TTL); HS256 only behind the dev flags.
      * `powerSync` (test override) aside, the signing config comes
      * from the global server config — never from the request.
+     * Membership is checked explicitly as well as via pull:sync:
+     * the RBAC resolver already denies non-members, but the mint
+     * must not rest on that internal property alone — a user who
+     * is not an (active) member of this org gets 403 here.
      */
     async getPowerSyncToken(
       actorId: string,
@@ -1378,6 +1382,9 @@ export function createSyncService(deps: SyncServiceDeps) {
       deviceId: string | null
     ): Promise<Result<PowerSyncTokenResponse, SyncCode>> {
       if (!(await can(actorId, P.PULL, orgId))) return forbidden()
+      if (deps.memberships && !(await deps.memberships.isMember(actorId, orgId))) {
+        return forbidden()
+      }
       const result = await issuePowerSyncToken(
         deps.powerSync ?? {
           privateKey: config.POWERSYNC_PRIVATE_KEY,
