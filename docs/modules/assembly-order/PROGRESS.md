@@ -5,7 +5,7 @@
 | Spec | [`SPEC.md`](./SPEC.md) v1.0 · 2026-11-27 |
 | Last updated | 2026-12-01 |
 | Current phase | Phase 4 (drafts) |
-| Tasks done | 0 / 16 |
+| Tasks done | 3 / 16 |
 | Gates passed | 0 / 6 |
 
 ## How to use this file
@@ -17,7 +17,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` 
 Inventory costing (weighted average and cost integrity): [`../inventory-costing/PROGRESS.md`](../inventory-costing/PROGRESS.md). Assembly implementation starts after its gate 6. Documentation and decisions can continue.
 
 ## Next action
-> **P4-01**: contracts, registry entry, locales, schema and migration 0063 for the order, its lines and consumptions. Q5, Q6, Q8, Q10 and Q12 are answered by the owner (2026-12-01); Q7, Q11, Q13, Q14 stay bot-proposed defaults. Then P4-02 (repository, numbering, create, update, delete, cancel) and P4-03 (BOM scaling and preview). Posting (phase 5) still waits for inventory-costing gate 6.
+> **P4-02 / P4-03 server side is written** (PR #401, branch `feat/assembly-orders`): repository with advisory-lock numbering, create, update, delete, cancel, list, get and `/preview`, with 17 unit tests. Next: integration tests against a real database (AC1, AC2, AC3), then P7-01 the web feature. Posting (phase 5) still waits for inventory-costing gate 6.
 
 ## Status board
 | Phase (README section 8) | Title | Tasks | Gate | Status |
@@ -40,9 +40,9 @@ Phases 2 and 3 belong to the cost type and bill of materials modules. Phase 4 st
 | P1-01 | Mapping key `ASSEMBLY_COST_ABSORBED`, account 5600 as contra expense, template `assembly_cost`, source type, per account journal builder | Unit test for the template and the netting; chart test | [ ] |
 | P1-02 | Backfill for existing organizations (code collision rule) | Test with a taken code 5600 | [ ] |
 | P1-03 | Use the central costing engine API (consume lines return cost, produce with inherited cost). No own costing code. | Unit and integration tests after inventory-costing gate 6 | [ ] |
-| P4-01 | Contracts, registry entry, locales, schema, migration | Section 5 and 6 reviewed against code | [ ] |
-| P4-02 | Repository, number generation, create, update, delete, cancel | AC1, AC3 | [ ] |
-| P4-03 | BOM scaling and preview | AC2 | [ ] |
+| P4-01 | Contracts, registry entry, locales, schema, migration | Section 5 and 6 reviewed against code | [x] |
+| P4-02 | Repository, number generation, create, update, delete, cancel | AC1, AC3 | [~] |
+| P4-03 | BOM scaling and preview | AC2 | [~] |
 | P5-01 | Component batch pick and availability check | AC5, AC10 | [ ] |
 | P5-02 | Post: movements, layers, output batch, order update | AC4, AC6, AC7, AC9 | [ ] |
 | P5-03 | Journal for additional cost | AC8 | [ ] |
@@ -69,11 +69,19 @@ Same ids as README section 5. Defaults apply until the owner answers.
 Q8, Q11, Q12, Q13: see README section 5. Q8 and Q12 are decided (owner, 2026-12-01): output available by default with a per-order quarantine switch later, and the Labor/Overhead seed confirmed.
 
 ## Deviations
-None yet.
+| # | Deviation | Why | Where |
+|---|---|---|---|
+| D1 | A component line may omit `quantity`; the server then takes the scaled BOM quantity (R9) | The UI prefills the component grid from the BOM, so the server, not the client, must be the one that scales. A component without a BOM line still needs a quantity (422 `ASSEMBLY_COMPONENT_ITEM_INVALID`). | `packages/contracts/src/assembly-order/schemas.ts`, `assembly-order.service.ts` `resolveComponents` |
+| D2 | The BOM supplies the plan (`bom_line_id`, `planned_base_qty`) only for component items that match a BOM line; extra lines are allowed and keep `planned_base_qty` null | A draft may deviate from the recipe; the plan stays recorded for the lines that came from it | same |
+| D3 | `ASSEMBLY_JOURNAL_FAILED` is mapped to 422, not 500 | The shared `ErrorMeta` type only accepts client error statuses; the code is unused until phase 5 | `assembly-order.errors.ts` |
+| D4 | `/preview` warning strings are English sentences, not locale keys | The DTO types them as free strings; the web feature localizes its own labels | `assembly-order.service.ts` `preview` |
 
 ## Verification log
 | Date | Task | Command | Result |
 |---|---|---|---|
+| 2026-12-01 | P4-01 | `pnpm --filter @avuny/contracts build && npx tsc --noEmit` (apps/server) | Contracts build clean; server typecheck clean apart from the pre-existing `billing.service.ts` errors on dev |
+| 2026-12-01 | P4-01 | `npx drizzle-kit generate` re-run after the 0063 migration | "No schema changes" (journal ends at 0063_assembly_orders) |
+| 2026-12-01 | P4-02, P4-03 | `npx vitest run src/api/modules/assembly-order/assembly-order.service.spec.ts` | 17 passed (create, R1/R3/R7/R21/R24, BOM scaling R8-R10, draft-only edit/cancel/delete, preview estimate, permission denial) |
 
 ## Owner decision record (2026-12-01)
 Owner reply (WhatsApp wamid.HBgMMjAxMDI3MTAyNjgzFQIAEhggQUNGNjVEMzQ0NERFMzMwN0VBQTc3MDE4RjNEQjA1QkYA, 2026-12-01 06:11 EET): "All defaults: 5a 6a 8a 10a 12a". The options below were offered in the questions sent 2026-11-30 14:03 EET (WhatsApp wamid.HBgMMjAxMDI3MTAyNjgzFQIAERgSRTVFNzI4QjhGODI3NTFBMUVFAA and the two messages after it). Letters map to the exact option text:

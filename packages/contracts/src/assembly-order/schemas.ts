@@ -30,7 +30,11 @@ export const AssemblyComponentInputSchema = z.object({
   itemId: id,
   fromLocationId: id,
   unitId: id,
-  quantity: positiveQty,
+  /**
+   * Omitted means "take the planned quantity from the BOM" (R9): the server scales the BOM line to
+   * this order's output quantity. A component without a BOM line must send the quantity.
+   */
+  quantity: positiveQty.optional(),
   /** Null or absent means the service picks the batches (FEFO for expiry-tracked items, FIFO otherwise). */
   batchId: id.nullish(),
   notes: z.string().trim().max(ASSEMBLY_COMPONENT_NOTES_MAX_LENGTH).nullish(),
