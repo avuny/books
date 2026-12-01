@@ -8,7 +8,6 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@workspace/ui/components/dialog"
 import { Skeleton } from "@workspace/ui/components/skeleton"
 
@@ -35,126 +34,128 @@ export function ReceiptDialog({
     open
   )
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button size="sm" variant="outline">
-          {t("billing.receiptView.viewReceipt")}
-        </Button>
-      </DialogTrigger>
-      <DialogContent className="max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>{t("billing.receiptView.receipt")}</DialogTitle>
-        </DialogHeader>
-        {isLoading && <Skeleton className="h-40 w-full" />}
-        {isError && (
-          <p className="text-sm text-destructive">
-            {t("billing.receiptView.loadError")}
-          </p>
-        )}
-        {receipt && (
-          <div id="receipt-print" className="space-y-4 text-sm">
-            <div className="flex flex-wrap justify-between gap-4">
-              <div className="space-y-0.5">
-                <div className="text-xs text-muted-foreground">
-                  {t("billing.receiptView.seller")}
-                </div>
-                {receipt.seller.legalName && (
-                  <div className="font-medium">{receipt.seller.legalName}</div>
-                )}
-                {receipt.seller.address && (
-                  <div className="whitespace-pre-line">
-                    {receipt.seller.address}
-                  </div>
-                )}
-                {receipt.seller.taxNumber && (
-                  <div>
-                    {t("billing.receiptView.taxNumber")}:{" "}
-                    {receipt.seller.taxNumber}
-                  </div>
-                )}
-                {receipt.seller.email && <div>{receipt.seller.email}</div>}
-                {receipt.seller.phone && <div>{receipt.seller.phone}</div>}
-              </div>
-              <div className="space-y-0.5">
-                <div className="text-xs text-muted-foreground">
-                  {t("billing.receiptView.buyer")}
-                </div>
-                <div className="font-medium">{receipt.buyer.name}</div>
-                <div>{receipt.number}</div>
-                <div>
-                  {t("billing.receiptView.paidOn")}: {day(receipt.paidAt)}
-                </div>
-                {receipt.paymentMethod && (
-                  <div>
-                    {t("billing.receiptView.method")}: {receipt.paymentMethod}
-                  </div>
-                )}
-                {receipt.paymentReference && (
-                  <div>
-                    {t("billing.receiptView.reference")}:{" "}
-                    {receipt.paymentReference}
-                  </div>
-                )}
-              </div>
-            </div>
-            <table className="w-full">
-              <thead>
-                <tr className="border-b text-start text-xs text-muted-foreground">
-                  <th className="py-1 text-start">
-                    {t("billing.receiptView.description")}
-                  </th>
-                  <th className="py-1 text-end">
-                    {t("billing.receiptView.qty")}
-                  </th>
-                  <th className="py-1 text-end">
-                    {t("billing.receiptView.lineTotal")}
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {receipt.lines.map((l, i) => (
-                  <tr key={i} className="border-b">
-                    <td className="py-1">{l.description}</td>
-                    <td className="py-1 text-end">{l.quantity}</td>
-                    <td className="py-1 text-end">
-                      {money(l.amountMinor, receipt.currency)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            <div className="ms-auto w-56 space-y-0.5">
-              <div className="flex justify-between">
-                <span>{t("billing.receiptView.subtotal")}</span>
-                <span>{money(receipt.subtotalMinor, receipt.currency)}</span>
-              </div>
-              <div className="flex justify-between">
-                <span>{t("billing.receiptView.tax")}</span>
-                <span>{money(receipt.taxMinor, receipt.currency)}</span>
-              </div>
-              <div className="flex justify-between font-semibold">
-                <span>{t("billing.receiptView.total")}</span>
-                <span>{money(receipt.totalMinor, receipt.currency)}</span>
-              </div>
-            </div>
-            {receipt.seller.footerNote && (
-              <p className="text-xs text-muted-foreground">
-                {receipt.seller.footerNote}
-              </p>
-            )}
-          </div>
-        )}
-        <DialogFooter>
-          {receipt && (
-            <Button variant="outline" onClick={() => window.print()}>
-              {t("billing.receiptView.print")}
-            </Button>
+    <>
+      <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
+        {t("billing.receiptView.viewReceipt")}
+      </Button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>{t("billing.receiptView.receipt")}</DialogTitle>
+          </DialogHeader>
+          {isLoading && <Skeleton className="h-40 w-full" />}
+          {isError && (
+            <p className="text-sm text-destructive">
+              {t("billing.receiptView.loadError")}
+            </p>
           )}
-          <Button onClick={() => setOpen(false)}>
-            {t("billing.receiptView.close")}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+          {receipt && (
+            <div id="receipt-print" className="space-y-4 text-sm">
+              <div className="flex flex-wrap justify-between gap-4">
+                <div className="space-y-0.5">
+                  <div className="text-xs text-muted-foreground">
+                    {t("billing.receiptView.seller")}
+                  </div>
+                  {receipt.seller.legalName && (
+                    <div className="font-medium">
+                      {receipt.seller.legalName}
+                    </div>
+                  )}
+                  {receipt.seller.address && (
+                    <div className="whitespace-pre-line">
+                      {receipt.seller.address}
+                    </div>
+                  )}
+                  {receipt.seller.taxNumber && (
+                    <div>
+                      {t("billing.receiptView.taxNumber")}:{" "}
+                      {receipt.seller.taxNumber}
+                    </div>
+                  )}
+                  {receipt.seller.email && <div>{receipt.seller.email}</div>}
+                  {receipt.seller.phone && <div>{receipt.seller.phone}</div>}
+                </div>
+                <div className="space-y-0.5">
+                  <div className="text-xs text-muted-foreground">
+                    {t("billing.receiptView.buyer")}
+                  </div>
+                  <div className="font-medium">{receipt.buyer.name}</div>
+                  <div>{receipt.number}</div>
+                  <div>
+                    {t("billing.receiptView.paidOn")}: {day(receipt.paidAt)}
+                  </div>
+                  {receipt.paymentMethod && (
+                    <div>
+                      {t("billing.receiptView.method")}: {receipt.paymentMethod}
+                    </div>
+                  )}
+                  {receipt.paymentReference && (
+                    <div>
+                      {t("billing.receiptView.reference")}:{" "}
+                      {receipt.paymentReference}
+                    </div>
+                  )}
+                </div>
+              </div>
+              <table className="w-full">
+                <thead>
+                  <tr className="border-b text-start text-xs text-muted-foreground">
+                    <th className="py-1 text-start">
+                      {t("billing.receiptView.description")}
+                    </th>
+                    <th className="py-1 text-end">
+                      {t("billing.receiptView.qty")}
+                    </th>
+                    <th className="py-1 text-end">
+                      {t("billing.receiptView.lineTotal")}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {receipt.lines.map((l, i) => (
+                    <tr key={i} className="border-b">
+                      <td className="py-1">{l.description}</td>
+                      <td className="py-1 text-end">{l.quantity}</td>
+                      <td className="py-1 text-end">
+                        {money(l.amountMinor, receipt.currency)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <div className="ms-auto w-56 space-y-0.5">
+                <div className="flex justify-between">
+                  <span>{t("billing.receiptView.subtotal")}</span>
+                  <span>{money(receipt.subtotalMinor, receipt.currency)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>{t("billing.receiptView.tax")}</span>
+                  <span>{money(receipt.taxMinor, receipt.currency)}</span>
+                </div>
+                <div className="flex justify-between font-semibold">
+                  <span>{t("billing.receiptView.total")}</span>
+                  <span>{money(receipt.totalMinor, receipt.currency)}</span>
+                </div>
+              </div>
+              {receipt.seller.footerNote && (
+                <p className="text-xs text-muted-foreground">
+                  {receipt.seller.footerNote}
+                </p>
+              )}
+            </div>
+          )}
+          <DialogFooter>
+            {receipt && (
+              <Button variant="outline" onClick={() => window.print()}>
+                {t("billing.receiptView.print")}
+              </Button>
+            )}
+            <Button onClick={() => setOpen(false)}>
+              {t("billing.receiptView.close")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   )
 }
