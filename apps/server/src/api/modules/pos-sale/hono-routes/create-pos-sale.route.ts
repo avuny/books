@@ -1,0 +1,73 @@
+import { createRoute } from "@hono/zod-openapi"
+import { z } from "@avuny/zod"
+import { createOpenAPIRouter } from "@avuny/hono"
+import { globalErrorResponses } from "@avuny/utils"
+import { CreatePosSaleSchema, PosSaleErrorCode as Code, PosSaleSchema, RoleErrorCode } from "@avuny/contracts"
+import type { MiddlewareHandler } from "hono"
+import type { PermissionKey } from "@avuny/contracts"
+import { requirePermission as defaultRequirePermission } from "../../role/role.middleware.js"
+import { honoPath, jsonError, jsonOk } from "../../shared/route-helpers.js"
+import type { PosSaleService } from "../pos-sale.service.js"
+
+export interface PosSaleRouteDeps {
+  service: PosSaleService
+  requireAuth: MiddlewareHandler
+  requirePermission?: (permission: PermissionKey) => MiddlewareHandler
+}
+
+const body = (code: string, msg: string, sale?: unknown) => ({ success: false as const, code, message: msg, type: "domain" as const, ...(sale ? { data: { sale } } : {}) })
+
+/**
+ * Quick sale: one call makes the order, delivery, invoice and payment. The cashier's own permissions apply to every
+ * document, and the route itself needs the right to create sales orders, so a user without it never touches setup.
+ * Retry with the same idempotencyKey: a finished sale is returned as is, an interrupted one resumes.
+ */
+export const createPosSaleRoute = ({ service, requireAuth, requirePermission = defaultRequirePermission }: PosSaleRouteDeps) => {
+  const router = createOpenAPIRouter()
+
+  const route = createRoute({
+    method: "post",
+    path: "/organizations/{orgId}/pos-sales",
+    operationId: "createPosSale",
+    tags: ["pos-sale"],
+    summary: "Create a quick sale (order, delivery, invoice and payment in one call)",
+    middleware: [requireAuth, requirePermission("create:sales-order")] as const,
+    request: {
+      params: z.object({ orgId: z.string().uuid() }),
+      body: { content: { "application/json": { schema: CreatePosSaleSchema } } },
+    },
+    responses: {
+      201: jsonOk("Sale completed", PosSaleSchema),
+      403: jsonError("Forbidden", [RoleErrorCode.ROLE_PERMISSION_DENIED]),
+      409: jsonError("Conflict", [Code.POS_SALE_IDEMPOTENCY_CONFLICT, Code.POS_SALE_IN_PROGRESS]),
+      422: jsonError("The sale could not be made and was reversed", [Code.POS_SALE_COMPENSATED]),
+      503: jsonError("Temporary failure, retry with the same key", [Code.POS_SALE_STEP_FAILED]),
+      ...globalErrorResponses,
+    },
+  })
+
+  router.use(honoPath(route.path), requireAuth)
+
+  router.openapi(route, async (c) => {
+    const user = c.get("user")
+    const { orgId } = c.req.valid("param")
+    const input = c.req.valid("json")
+    const out = await service.create(user.id, orgId, input)
+    switch (out.kind) {
+      case "COMPLETED":
+        return c.json({ success: true as const, data: out.sale }, 201) as never
+      case "CONFLICT":
+        return c.json(body(Code.POS_SALE_IDEMPOTENCY_CONFLICT, "This key was used for a different sale"), 409) as never
+      case "IN_PROGRESS":
+        return c.json(body(Code.POS_SALE_IN_PROGRESS, "This sale is still being processed", out.sale), 409) as never
+      case "RETRYABLE":
+        return c.json(body(Code.POS_SALE_STEP_FAILED, out.code, out.sale), 503) as never
+      case "INVALID":
+        return c.json(body(out.code, out.code), 422) as never
+      default:
+        return c.json(body(Code.POS_SALE_COMPENSATED, out.code, out.sale), 422) as never
+    }
+  })
+
+  return router
+}
