@@ -38,6 +38,8 @@ Statutory rule (Khaled): statutory rates, tax brackets, social insurance rules, 
 
 - HR implementation (D-14): Avuny-Bot-007 (Khaled, WhatsApp 2026-12-01 22:40, relayed by Main). Bot-007 starts at hr_core phase 0 per `docs/modules/hr/KICKOFF.md`. D-15 (Tax owner) and D-18 (statutory signer) are still pending, so payroll stays blocked and statutory figures stay DRAFT.
 
+- CRM D-CRM-1..11 (Khaled, WhatsApp 2026-12-01 19:51, "I approve", relayed by Main): all eleven approved as recommended in `docs/modules/crm/IMPLEMENTATION-PLAN.md` section 3 and `docs/modules/crm/campaign/IMPLEMENTATION-PLAN.md` section 3. Details in `docs/modules/crm/KICKOFF.md` section 2 (its section 1 gives the source window as 19:37 to 19:49 for the other answers; 19:51 is this approval).
+
 ## B. Pending, not decided
 - D-15 Tax implementation owner. Pending Khaled.
 - D-18 named person who signs off statutory figures. The statutory rule above is his stated process, the name is not given (accountant verifies, Khaled approves).

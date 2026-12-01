@@ -137,6 +137,8 @@ export interface DataExchangeServiceDeps {
   /** Match key to record id for entities with several match keys (items). */
   matchIds?: (entity: string, orgId: string) => Promise<ReadonlyMap<string, string> | null>
   /** Lookup tables to resolve a reference field against one entity of the organization. */
+  /** Minor unit exponent of the organization currency (2 for EGP, 0 for JPY, 3 for KWD). Money imports convert with it. Defaults to 2. */
+  currencyExponent?: (orgId: string) => Promise<number>
   referenceIndex?: (entity: string, orgId: string) => Promise<import("./reference-resolve.js").ReferenceIndex | null>
   /** Posts the opening balances of an import job as one journal entry (accounting service). */
   postOpeningBalances?: (

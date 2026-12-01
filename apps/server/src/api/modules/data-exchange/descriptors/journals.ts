@@ -1,5 +1,5 @@
 import { JournalLineInputSchema } from "@avuny/contracts"
-import { makeDescriptor, t } from "./make.js"
+import { makeDescriptor, money, t } from "./make.js"
 
 const blank = (v: unknown) => v === undefined || v === null || (typeof v === "string" && v.trim() === "")
 
@@ -41,8 +41,8 @@ export const journalEntriesDescriptor = makeDescriptor({
     t("date", "Date", "التاريخ", "date", true),
     t("description", "Description", "الوصف", "text"),
     t("accountId", "Account", "الحساب", "ref", true),
-    t("debit", "Debit", "مدين", "integer"),
-    t("credit", "Credit", "دائن", "integer"),
+    money(t("debit", "Debit", "مدين", "integer"), "amount"),
+    money(t("credit", "Credit", "دائن", "integer"), "amount"),
     t("lineDescription", "Line description", "وصف السطر", "text"),
   ].map((f) => ({ ...f, exportable: false })),
   naturalKey: ["documentKey"],

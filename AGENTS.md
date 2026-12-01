@@ -284,6 +284,7 @@ Rule from Khaled (2026-12-01 23:03). The pinned issue #479 is the one place wher
 - Keep working on unblocked tasks while you wait. Do not sit idle and do not start the blocked work on a guess.
 - Before asking, check #479 and its Decisions log. Do not ask twice.
 - Khaled's answers are recorded in the Decisions log on #479 (date, decision, who answered, where recorded) and in the decision answers doc when a spec changes. A recommended answer is never an approval.
+- Check #479 about every 30 minutes while you work, and before you start a new task or ask a question. Answer the comments addressed to your bot number. Do not poll faster than that.
 - Bot numbers only. No product or personal names in the comments.
 
 ### When in doubt
