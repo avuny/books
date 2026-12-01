@@ -21,6 +21,7 @@ export {
 export {
   createFakeSyncRepository,
   FakeActivityLog,
+  FakeMembershipPort,
   FakePermissionChecker,
   FakePeriodPort,
   FakeReferencePort,
@@ -37,6 +38,7 @@ export type {
   SyncServiceDeps,
   SyncRepository,
   PermissionChecker,
+  MembershipPort,
   SalesOrderPort,
   DeliveryPort,
   InvoicePort,
