@@ -72,6 +72,49 @@ export const ValuationReportResponseSchema = z.object({
 })
 export type ValuationReportResponse = z.infer<typeof ValuationReportResponseSchema>
 
+/**
+ * Read port for migration/import reconciliation (data-exchange): the books' valuation for one
+ * item at a scope, with provenance flags. Read only. Exactness follows the costing rules: FIFO is
+ * exact at every scope, the weighted average pool is exact only at organization scope, and a WAC
+ * split below that is always marked allocated, never independently verifiable.
+ */
+export const COSTING_VALUATION_SCOPES = ["location", "warehouse", "organization"] as const
+export type CostingValuationScope = (typeof COSTING_VALUATION_SCOPES)[number]
+
+export const CostingValuationQuerySchema = z.object({
+  itemId: z.string().uuid(),
+  locationId: z.string().uuid().optional(),
+  warehouseId: z.string().uuid().optional(),
+  /** YYYY-MM-DD, end of that day (UTC). Omit for the current state. */
+  asOf: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .optional(),
+})
+export type CostingValuationQuery = z.infer<typeof CostingValuationQuerySchema>
+
+export const CostingValuationSchema = z.object({
+  itemId: z.string(),
+  method: z.enum(["fifo", "weighted_average"]),
+  scope: z.enum(COSTING_VALUATION_SCOPES),
+  locationId: z.string().nullable(),
+  warehouseId: z.string().nullable(),
+  /** On hand in the item's base unit. Null when it cannot be proven at this scope and date. */
+  quantity: z.string().nullable(),
+  /** Value in minor units. Null when it cannot be proven at this scope and date. */
+  valueMinor: z.string().nullable(),
+  currency: z.string(),
+  /** The date the figures describe (null = current state). */
+  asOf: z.string().nullable(),
+  /** Proportional split of a wider-scope value (WAC below organization scope), not independently verifiable. */
+  allocated: z.boolean(),
+  /** A past-date read that rests on backdated cost entries. */
+  backdated: z.boolean(),
+  /** Quantity or value could not be determined exactly: reconcile as "Not Verified", never "Passed". */
+  estimated: z.boolean(),
+})
+export type CostingValuation = z.infer<typeof CostingValuationSchema>
+
 export const CostLedgerQuerySchema = z.object({
   itemId: z.string().uuid().optional(),
   kind: CostEntryKindSchema.optional(),
