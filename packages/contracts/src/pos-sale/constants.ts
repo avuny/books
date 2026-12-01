@@ -1,0 +1,27 @@
+/** Quick sale (point of sale): one idempotent request that creates order, delivery, invoice and payment. */
+
+export const POS_SALE_STATUSES = ["PROCESSING", "COMPLETED", "FAILED", "COMPENSATED"] as const
+export type PosSaleStatus = (typeof POS_SALE_STATUSES)[number]
+
+/** Steps in processing order. A resumed sale continues at the first step that has no stored document id. */
+export const POS_SALE_STEPS = ["ORDER", "DELIVERY", "INVOICE", "PAYMENT"] as const
+export type PosSaleStep = (typeof POS_SALE_STEPS)[number]
+
+export const POS_SALE_IDEMPOTENCY_KEY_MIN_LENGTH = 8 // ck_pos_sale_key_len
+export const POS_SALE_IDEMPOTENCY_KEY_MAX_LENGTH = 100 // ck_pos_sale_key_len
+export const POS_SALE_ERROR_CODE_MAX_LENGTH = 100 // ck_pos_sale_error_len
+export const POS_SALE_MAX_LINES = 200
+
+/** Payment account kinds a quick sale can be paid into. Card goes to the Card Clearing account, never a real bank. */
+export const POS_SALE_PAYMENT_METHODS = ["CASH", "CARD"] as const
+export type PosSalePaymentMethod = (typeof POS_SALE_PAYMENT_METHODS)[number]
+
+/** Name of the system-managed customer used when a sale has no registered customer (one per organization). */
+export const POS_WALK_IN_CUSTOMER_NAME = "Walk-in Customer"
+
+export const POS_SALE_AUDIT_EVENTS = {
+  CREATED: "pos_sale.created",
+  COMPLETED: "pos_sale.completed",
+  FAILED: "pos_sale.failed",
+  COMPENSATED: "pos_sale.compensated",
+} as const

@@ -101,6 +101,7 @@ import {
   supplierCreditNoteTranslationsAr,
   supplierCreditNoteTranslationsEn,
 } from "@avuny/contracts/supplier-credit-note"
+import { posSaleTranslationsAr, posSaleTranslationsEn } from "@avuny/contracts/pos-sale"
 import {
   salesCreditNoteTranslationsAr,
   salesCreditNoteTranslationsEn,
@@ -175,6 +176,7 @@ export const resources = {
     "purchase-shipment": purchaseShipmentTranslationsEn,
     role: roleTranslationsEn,
     "sales-credit-note": salesCreditNoteTranslationsEn,
+    "pos-sale": posSaleTranslationsEn,
     "sales-delivery": salesDeliveryTranslationsEn,
     "sales-invoice": salesInvoiceTranslationsEn,
     "sales-order": salesOrderTranslationsEn,
@@ -218,6 +220,7 @@ export const resources = {
     "purchase-shipment": purchaseShipmentTranslationsAr,
     role: roleTranslationsAr,
     "sales-credit-note": salesCreditNoteTranslationsAr,
+    "pos-sale": posSaleTranslationsAr,
     "sales-delivery": salesDeliveryTranslationsAr,
     "sales-invoice": salesInvoiceTranslationsAr,
     "sales-order": salesOrderTranslationsAr,
