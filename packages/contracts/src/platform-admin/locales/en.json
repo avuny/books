@@ -289,6 +289,13 @@
     "editLabel": "Edit"
   },
   "plans": {
+    "moduleText": {
+      "title": "Module names and descriptions",
+      "hint": "Shown on the pricing page and on locked-module cards. Text only: it never changes access.",
+      "label": "Name",
+      "description": "Description",
+      "save": "Save"
+    },
     "title": "Plans",
     "empty": "No plans yet.",
     "columns": {

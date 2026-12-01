@@ -74,6 +74,10 @@ export const platformManagementErrorsHttpMap = {
 
 /** HTTP mapping for plan configurator errors (A2-02). */
 export const platformPlanErrorsHttpMap = {
+  [PlanCode.MODULE_NOT_FOUND]: {
+    statusCode: 404,
+    responseMessage: "Module not found",
+  },
   [PlanCode.PLAN_NOT_FOUND]: {
     statusCode: 404,
     responseMessage: "Plan not found",

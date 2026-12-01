@@ -477,6 +477,11 @@ const REQUESTS: Record<
     path: "/platform-sidebar-overrides/option/denied",
   },
   "GET /platform-catalog": { method: "GET", path: "/platform-catalog" },
+  "PUT /platform-catalog/modules/{moduleKey}": {
+    method: "PUT",
+    path: "/platform-catalog/modules/clients",
+    body: { label: "Denied", description: "" },
+  },
   "GET /platform-plans": { method: "GET", path: "/platform-plans" },
   "GET /platform-plans/pricing-preview": {
     method: "GET",
