@@ -335,6 +335,7 @@ export async function getEntitlementSnapshot(
     accessState: row.accessState,
     modules: stored.modules,
     features: stored.features,
+    featureStates: stored.featureStates,
     limits: stored.limits,
     computedAt: row.computedAt.toISOString(),
   } as EntitlementSnapshot
