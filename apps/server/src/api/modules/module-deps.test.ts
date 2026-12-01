@@ -48,6 +48,8 @@ const INFRA_DIRS = new Set([
   "dashboard",
   "geo",
   "messaging",
+  // Owner feature switches (Settings): cross-cutting, gated by entitlements itself.
+  "organization-feature",
   "otp",
   "shared",
   "sidebar",
