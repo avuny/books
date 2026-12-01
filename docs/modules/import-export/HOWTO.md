@@ -48,10 +48,24 @@ Needs a migration package ZIP. Build one from your own data on `/organization/{o
 
 Import accounts with opening balances, then use "Post opening balances" on the job. The whole file posts as one journal entry. You must type the confirmation phrase shown.
 
+## Opening stock for existing items
+
+Data type "Opening stock for existing items" (needs the item import permission, and update on items). One row is one batch of one item at one location:
+
+| Column | Notes |
+| --- | --- |
+| Item, Location, Batch number | all required. The batch number is required because it is part of the retry key |
+| Quantity | above 0, in the unit below |
+| Unit | blank means the item's base unit |
+| Unit cost | required, per unit above, in major units. 0 is allowed, a blank is refused |
+| Manufactured on, Expires on | an expiry-tracked item needs one of them |
+| As-of date | required, YYYY-MM-DD |
+
+Each row posts an "opening" stock movement and the journal Dr Inventory / Cr Opening Balance Equity, the same path as opening stock on a new item. A row is rejected when the item already has any stock movement at that location. Each posting is stamped with the import job (its source id comes from the job and the row, and its reference reads "import <job id>"), so running the same job again posts nothing twice.
+
 ## 6. Not available yet
 
 - Background runs, big XLSX files and scheduled cleanup: need the Cloudflare queue, bucket and cron. See `free-plan.md`.
-- Opening stock for items that already exist: waiting on an answer from Bot-003 on issue #117.
 - Stock reconciliation: deferred at the owner's request.
 - Real QuickBooks, Zoho and Odoo sample files: the vendor profiles only use column names the vendors' own documentation shows. Odoo is never auto-detected.
 - Packages with more than 2,000 rows in a data type (the package is built in one request).
