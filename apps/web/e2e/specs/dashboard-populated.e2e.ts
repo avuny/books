@@ -104,6 +104,39 @@ for (const v of [
           contentType: "image/png",
         })
       }
+      // Last-12-month range gives distinct month controls. Focus is the keyboard path;
+      // click is the pointer path. The readout must follow the selected month.
+      const monthRange = page.waitForResponse(
+        (r) =>
+          r
+            .url()
+            .includes(
+              `/dashboard/organizations/${org.id}/widgets/main_chart?`
+            ) &&
+          r.url().includes("last_12_months") &&
+          r.status() === 200,
+        { timeout: 20_000 }
+      )
+      await page.goto(
+        `/organization/${org.id}?range=last_12_months&compare=false`
+      )
+      await monthRange
+      const chart = page.getByTestId("widget-main_chart")
+      const monthButtons = chart.getByRole("button")
+      await expect(monthButtons).toHaveCount(12)
+      const first = monthButtons.first()
+      const firstMonth = (await first.getAttribute("aria-label"))!.slice(0, 7)
+      await first.focus()
+      await expect(first).toBeFocused()
+      await expect(page.getByTestId("chart-readout")).toContainText(firstMonth)
+      const last = monthButtons.last()
+      const lastMonth = (await last.getAttribute("aria-label"))!.slice(0, 7)
+      await last.click()
+      await expect(page.getByTestId("chart-readout")).toContainText(lastMonth)
+      await testInfo.attach(`chart-interaction-${v.locale}`, {
+        body: await chart.screenshot({ animations: "disabled" }),
+        contentType: "image/png",
+      })
       const cash = page.getByTestId("widget-cash_breakdown")
       await expect(cash).toContainText(/12,345\.67/)
       await testInfo.attach(`populated-${v.locale}-cash`, {
