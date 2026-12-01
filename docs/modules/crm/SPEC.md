@@ -490,12 +490,12 @@ P0 MUST confirm each of these against the repository as it is on `dev` — this 
 
 | ID | Decision | Status | Safe v1 interim (does not pre-empt the decision) |
 |---|---|---|---|
-| D-CRM-1 | Pipeline stages: fixed seeded stages, or per-organization configurable stages (`crm_pipeline_stages`)? | **OPEN** | Fixed seeded stages (§5.2). The table MUST NOT be created until D-CRM-1 is approved (P3-03). |
-| D-CRM-2 | Conversion linking: when a Lead converts, always create a new Party, or allow linking to an existing Party? | **OPEN** | Always create a new Party via the Party service; no automatic matching, no linking UI in v1 (Party SPEC §2.2). |
-| D-CRM-3 | Follow-ups: `crm_activities` of type `TASK`, or a separate task / follow-up module? | **OPEN** (choice recorded) | Follow-ups are `TASK` activities (§5.4). Confirm at G0 that no separate task module is required for v1. |
-| D-CRM-4 | Opportunity currency: org base currency only, or any currency with no conversion in v1? | **OPEN** | Store `currency_code` per opportunity, no FX conversion, sums grouped by currency (R4). Confirm the restriction, if any, at G0. |
-| D-CRM-5 | Win handoff: manual handoff to Sales, or auto-create a Sales quote/order on win? | **OPEN** | Manual handoff only; a win creates no Sales document (§9). Auto-creation is deferred. |
-| D-CRM-6 | Ownership: single owner per record, or team / round-robin assignment? | **OPEN** | Single `owner_id` per Lead/Opportunity (R5). Team assignment is out of v1. |
+| D-CRM-1 | Pipeline stages: fixed seeded stages, or per-organization configurable stages (`crm_pipeline_stages`)? | **APPROVED 2026-12-01** (Khaled 19:51, \"I approve\" of the summarized recommendation) | Fixed seeded stages (§5.2). The table MUST NOT be created until D-CRM-1 is approved (P3-03). |
+| D-CRM-2 | Conversion linking: when a Lead converts, always create a new Party, or allow linking to an existing Party? | **APPROVED 2026-12-01** (Khaled 19:51, \"I approve\" of the summarized recommendation) | Always create a new Party via the Party service; no automatic matching, no linking UI in v1 (Party SPEC §2.2). |
+| D-CRM-3 | Follow-ups: `crm_activities` of type `TASK`, or a separate task / follow-up module? | **APPROVED 2026-12-01** (Khaled 19:51, \"I approve\" of the summarized recommendation) | Follow-ups are `TASK` activities (§5.4). Confirm at G0 that no separate task module is required for v1. |
+| D-CRM-4 | Opportunity currency: org base currency only, or any currency with no conversion in v1? | **APPROVED 2026-12-01** (Khaled 19:51, \"I approve\" of the summarized recommendation) | Store `currency_code` per opportunity, no FX conversion, sums grouped by currency (R4). Confirm the restriction, if any, at G0. |
+| D-CRM-5 | Win handoff: manual handoff to Sales, or auto-create a Sales quote/order on win? | **APPROVED 2026-12-01** (Khaled 19:51, \"I approve\" of the summarized recommendation) | Manual handoff only; a win creates no Sales document (§9). Auto-creation is deferred. |
+| D-CRM-6 | Ownership: single owner per record, or team / round-robin assignment? | **APPROVED 2026-12-01** (Khaled 19:51, \"I approve\" of the summarized recommendation) | Single `owner_id` per Lead/Opportunity (R5). Team assignment is out of v1. |
 
 ### 14.3 Additional open decisions (added 2026-11-29 during reconciliation)
 
@@ -503,12 +503,12 @@ All **OPEN**. Safe v1 interim is as stated; do not implement past it.
 
 | ID | Decision | Status | Safe v1 interim |
 |---|---|---|---|
-| D-CRM-7 | Product module: is `crm` a standalone business product module, or part of `sales`? | **OPEN** | Standalone `crm` business module, `dependsOn: ["core"]`, `integratesWith: ["sales"]`, as proposed in the Modular Multi-Industry Platform spec v0.2 (PR #226, not merged). The on-dev catalog has no `crm` (INV-CRM-1); registration is P0 work. |
-| D-CRM-8 | Registry granularity: one `crm` resource, or three resources `lead` / `opportunity` / `crm_activity`? | **OPEN** | Three resources as in §8, each with `productModule: 'crm'`. |
-| D-CRM-9 | Contact persons, tags, and segmentation: in CRM, or deferred to Party? | **OPEN** | Deferred to Party. CRM stores only the Lead contact snapshot (§2.1); no tags, contact-person, or segmentation tables in v1. |
-| D-CRM-10 | Quotations: estimate-only fields in CRM, or a separate sales-quotation module? | **OPEN** | No quotation fields in CRM. Quoting, orders, and invoices live in Sales (§9). |
+| D-CRM-7 | Product module: is `crm` a standalone business product module, or part of `sales`? | **APPROVED 2026-12-01** (Khaled 19:51, \"I approve\" of the summarized recommendation) | Standalone `crm` business module, `dependsOn: ["core"]`, `integratesWith: ["sales"]`, as proposed in the Modular Multi-Industry Platform spec v0.2 (PR #226, not merged). The on-dev catalog has no `crm` (INV-CRM-1); registration is P0 work. |
+| D-CRM-8 | Registry granularity: one `crm` resource, or three resources `lead` / `opportunity` / `crm_activity`? | **APPROVED 2026-12-01** (Khaled 19:51, \"I approve\" of the summarized recommendation) | Three resources as in §8, each with `productModule: 'crm'`. |
+| D-CRM-9 | Contact persons, tags, and segmentation: in CRM, or deferred to Party? | **OPEN** (the 19:51 summary covered tags and segments only, not contact persons; to be asked separately) | Deferred to Party. CRM stores only the Lead contact snapshot (§2.1); no tags, contact-person, or segmentation tables in v1. |
+| D-CRM-10 | Quotations: estimate-only fields in CRM, or a separate sales-quotation module? | **APPROVED 2026-12-01** (Khaled 19:51, \"I approve\" of the summarized recommendation) | No quotation fields in CRM. Quoting, orders, and invoices live in Sales (§9). |
 | D-CRM-11a | Campaigns / marketing automation: in CRM scope, narrowly (attribution + reporting only, no sending)? | **APPROVED 2026-12-01** | In scope, narrowly: campaign records, static recipient lists, first-touch attribution, reporting-only revenue (see `campaign/SPEC.md` v1.0). Sending, sequences and tracking are cut from v1; platform email infrastructure is a phase-2 prerequisite. |
-| D-CRM-11b | Support ticketing: in CRM scope, or planned only? | **OPEN** | Planned only. No spec, no build. Split from D-CRM-11 on 2026-12-01 so closing the campaign half does not drag in a ticketing build. |
+| D-CRM-11b | Support ticketing: in CRM scope, or planned only? | **APPROVED 2026-12-01** (Khaled 19:51, \"I approve\" of the summarized recommendation) | Planned only. No spec, no build. Split from D-CRM-11 on 2026-12-01 so closing the campaign half does not drag in a ticketing build. |
 
 ### 14.2 Decisions already made by this spec (preserve them)
 

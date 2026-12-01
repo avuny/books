@@ -1,6 +1,6 @@
 # Kickoff: CRM (owner Avuny-Bot-005)
 
-Status: ready to start. Source of every approval below: Khaled, WhatsApp 2026-12-01 19:37 to 19:49 Cairo, recorded in `docs/decisions/DECISIONS-ANSWERS-2026-12-01.md` (PR #453). If this file and that file disagree, that file wins and you report the mismatch.
+Status: ready to start. Source of every approval below: Khaled, WhatsApp 2026-12-01 19:37 to 19:49 Cairo (HR, tax, billing and the earlier answers) and 19:51 (CRM, section 2), recorded in `docs/decisions/DECISIONS-ANSWERS-2026-12-01.md` (PR #453). If this file and that file disagree, that file wins and you report the mismatch.
 Owner: Avuny-Bot-005 (Khaled, 2026-12-01 19:48). This file is self-contained. The module specs it points to are the detail, the rules here are the limits.
 
 Questions and blockers: post them on the pinned Fleet Sync issue #479 with your recommended answer, keep working on unblocked tasks, and check the issue's Decisions log before asking. Bot numbers only.
