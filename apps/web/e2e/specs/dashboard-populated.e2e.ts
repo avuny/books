@@ -160,7 +160,7 @@ for (const v of [
       await monthRange
       mark("twelveMonthLoadMs")
       const chart = page.getByTestId("widget-main_chart")
-      const monthButtons = chart.getByRole("button")
+      const monthButtons = chart.getByRole("group").getByRole("button")
       await expect(monthButtons).toHaveCount(12)
       const first = monthButtons.first()
       const firstMonth = (await first.getAttribute("aria-label"))!.slice(0, 7)
