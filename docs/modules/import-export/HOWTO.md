@@ -63,6 +63,10 @@ Data type "Opening stock for existing items" (needs the item import permission, 
 
 Each row posts an "opening" stock movement and the journal Dr Inventory / Cr Opening Balance Equity, the same path as opening stock on a new item. A row is rejected when the item already has any stock movement at that location. Each posting is stamped with the import job (its source id comes from the job and the row, and its reference reads "import <job id>"), so running the same job again posts nothing twice.
 
+## Where export files are kept
+
+By default in the database (24 hours, up to 100,000 rows or 50 MB). To use an S3-compatible bucket instead, set the `S3_*` settings, no code change. See `storage.md`.
+
 ## 6. Not available yet
 
 - Background runs, big XLSX files and scheduled cleanup: need the Cloudflare queue, bucket and cron. See `free-plan.md`.

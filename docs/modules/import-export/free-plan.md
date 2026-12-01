@@ -95,3 +95,5 @@ Nothing below is built yet because it needs the queue, bucket and cron to exist:
 - Nothing sends a message on its own when a job is created: the page loop still drives jobs while open, and the sweep picks up the rest. This keeps queue use low.
 - Files stay in the database (`export_files` chunks). Limits that imposes: an export is refused above 100,000 rows or 50 MB, chunks are 250 KB, a finished export is kept 24 hours; an import file follows the upload limit and staged rows live in the database until retention. `ExportFileStore` and `createR2FileStore` exist, so R2 is a later switch (bucket `avuny-books-data-exchange`, binding commented out in `wrangler.jsonc` until the bucket exists, since a binding to a missing bucket breaks the deploy).
 - Not run on Cloudflare. A deploy needs the deploy token to have Queues Edit. The first real run is what will tell us the CPU and subrequest costs (section 5).
+
+- S3-compatible storage is built and switched on by settings only (`storage.md`). It keeps the free-plan limits: one subrequest per operation, no read-back at the end, at most 40 chunks per file.
