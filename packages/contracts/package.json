@@ -155,6 +155,11 @@
       "import": "./dist/party/index.js",
       "default": "./dist/party/index.js"
     },
+    "./payment-account": {
+      "types": "./dist/payment-account/index.d.ts",
+      "import": "./dist/payment-account/index.js",
+      "default": "./dist/payment-account/index.js"
+    },
     "./payment-term": {
       "types": "./dist/payment-term/index.d.ts",
       "import": "./dist/payment-term/index.js",
