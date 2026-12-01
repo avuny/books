@@ -167,15 +167,19 @@ describe("dashboard role matrix (integration)", { timeout: 120_000 }, () => {
       { key: "read:item" },
     ])
     const layout = expectOk(await mixed.api.get<DashboardLayout>(`${base}/layout`), 200).widgets.map((w) => w.id)
+    // Allowed means "not refused": a widget may still answer another status (for example a failing read),
+    // but a refused one is 403 (not allowed) or 404 (module off / unknown).
     const direct: string[] = []
+    const statuses: Record<string, number> = {}
     for (const id of DASHBOARD_WIDGET_IDS) {
       const res = await mixed.api.get(`${base}/widgets/${id}`)
-      if (res.status === 200) direct.push(id)
+      statuses[id] = res.status
+      if (res.status !== 403 && res.status !== 404) direct.push(id)
     }
     expect(layout.length).toBeGreaterThan(0)
     expect(layout).not.toContain("sales")
     expect(layout).not.toContain("stock_snapshot")
-    expect(new Set(layout)).toEqual(new Set(direct))
+    expect({ layout: [...layout].sort(), statuses }).toEqual({ layout: [...direct].sort(), statuses })
     const order = DASHBOARD_WIDGET_IDS.filter((id) => layout.includes(id))
     expect(layout).toEqual(order)
   })
