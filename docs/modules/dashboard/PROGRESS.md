@@ -11,7 +11,7 @@ Resume protocol: 1) read AGENTS.md files, README, SPEC sections 4 to 6 and 12, t
 Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
 
 ## Next action
-> Add purchases numbers and ledger/report reconciliation tests, then real-row coverage for W8 to W14. Start phase 4 web in small slices while the backend coverage finishes. No backend or UI completion claim yet.
+> Continue populated money-widget visual/state coverage, ledger chart correctness/performance and Worker-load hardening. Do not close the dashboard issue until the remaining acceptance criteria are verified.
 
 ## Status board
 | Phase | Title | Gate | Status |
@@ -25,11 +25,11 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
 
 ## Open gaps (read before calling the dashboard backend or UI done)
 These are known, not hidden by a green CI. Remove a line only when its work is merged.
-1. **Real database integration coverage is mostly done.** Merged dashboard suites: routes and tenant/layout contracts (#269), module on/off (#278), managed role matrix and explicit deny (#289), sales numbers with draft/reversed/second-currency rows (#291), two organizations (#292), purchases totals and AP aging reconciliation with bill activity rows (dashboard.purchases and dashboard.payables suites), and, 2026-11-30, ledger widgets against the P&L and trial balance with real posted journal entries (AC4, dashboard.ledger) and receivables against AR aging with a second currency (AC14, dashboard.receivables). Remaining with real rows: W7 main chart, W12 stock snapshot and W14 recent activity beyond the bill rows, and the W11 rows other than drafts and overdue receivables or payables. New organizations need module overrides, owner switches and entitlement recompute for sales and purchasing.
-2. **W11 attention list: all rows built** (drafts, purchase orders with quantity still to receive, accounting periods open past end, overdue receivables and payables, items below reorder, receipts not yet billed). Only the unit tests cover them; the SQL has no real-database test yet (see 1).
-3. **W11 purchase orders to receive** now uses remaining base quantity (ordered minus cancelled minus received, above zero, open statuses). No real-database test yet (see 1).
-4. **Web UI (phase 4)** built (header, KPI row, restyle and widgets #318, custom range #323). Checked on a real API and database in CI (dashboard.e2e, 2026-11-30): the owner dashboard renders with no widget in error state, axe (wcag2a, wcag2aa) is clean in light mode and English, no horizontal overflow at 360px, and a Viewer sees exactly the widgets the API allows. That scan found and fixed one critical button-name violation on the organization switcher. Not yet checked: axe in dark mode and Arabic, 768px and 1280px on a real database, and the empty or error state of each widget. Earlier screenshots came from a mocked API harness, not a real database run.
-5. **Performance (phase 5)** measured once in CI (dashboard.perf, 2026-11-30): 6,000 posted invoices over 40 customers, 10 calls each. AR aging p95 246 ms, receivables widget p95 327 ms, attention p95 587 ms, sales widget p95 278 ms. This is a CI runner with a remote test database, not a production p95. AP aging and the chart (one P&L per month) are not measured yet.
+1. **Real database integration coverage:** source-report reconciliation, roles, tenant isolation, currencies and posted/draft/reversed cases are covered in the dashboard suites. W12 stock (#372), W14 cross-type activity (#373), and W11 purchasing transitions (#377) now have real-row tests. W11 open periods have separate coverage. W7 chart unit tests and the document-chart large-set totals test exist; comprehensive ledger chart source reconciliation remains to be checked.
+2. **W11 purchasing counts:** #377 follows a real API purchase order through confirm, draft receipt, posted receipt, draft bill and posted bill. It checks outstanding receipt quantities, unbilled receipts, draft rows and below-reorder stock. It enables purchasing explicitly in the fixture. This does not prove every reversal, cancellation or partial-quantity edge case.
+3. **Web responsive/accessibility:** #381 checks the real fresh-org dashboard in en/ar, light/dark, at 360/768/1280px. Axe passes at every combination. The check found tablet overflow beside the open sidebar; the fix allows the header to wrap and keeps the period strip within its own scroll container. All 12 screenshots were inspected as a contact sheet, with full-size tablet checks. Populated money widgets remain visually unverified in this real-stack suite.
+4. **Web failure/retry:** #385 injects 500s only for the four fresh-org widget reads (attention, chart, stock, activity), checks error and Retry, then removes interception and checks recovery through the real API. Failure/recovery screenshots were inspected. Money-widget, layout-request failure and loading-state coverage remain open.
+5. **Performance:** #383 measures 6,000 posted bill fixtures over 40 suppliers, 10 calls per target. CI p95: AP aging 512ms, payables 544ms, 12-month document chart 422ms. The same run's existing invoice suite measured AR aging 506ms, receivables 575ms, attention 903ms and sales 440ms. These are small-sample CI regression measurements, not production p95 or concurrent Worker-load proof. Ledger chart performance and production runtime limits remain open.
 6. D1 to D6 are documented implementation defaults and apply to this work, not pending questions. Change them if Khaled asks.
 
 ## Tasks
@@ -71,3 +71,8 @@ These are known, not hidden by a green CI. Remove a line only when its work is m
 - Phase 4 has no UI implementation or screenshots yet. Phase 5 performance and Worker parallel-load checks remain open.
 
 - Phase4 foundation (#309): generated-query boundary with response contract validation, exact BigInt money and basis-point formatting;8 focused tests and web typecheck passed locally. No rendered widgets, screenshots, axe or role e2e yet.
+
+### 2026-12-01 verification checkpoint
+- #381 responsive/RTL/dark CI: https://github.com/avuny/books/actions/runs/46539975089 . Dev after merge: https://github.com/avuny/books/actions/runs/46542195224 .
+- #383 AP/document-chart performance CI: https://github.com/avuny/books/actions/runs/46542325427 . Dev after merge: https://github.com/avuny/books/actions/runs/46544412405 .
+- #385 error/retry screenshots and full CI were reviewed before dev merge. No production deploy or main release was performed.
