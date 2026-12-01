@@ -15,6 +15,8 @@ import {
 
 import { usePlatformListPlans } from "@/api"
 
+import { ModuleTextEditor } from "./module-text-editor"
+
 export function PlansList() {
   const { t } = useTranslation("platform-admin")
   const query = usePlatformListPlans()
@@ -82,6 +84,7 @@ export function PlansList() {
           </TableBody>
         </Table>
       )}
+      <ModuleTextEditor />
     </div>
   )
 }

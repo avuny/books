@@ -3,6 +3,7 @@ import type { PlatformRouteAccess } from "../platform-auth/platform-auth.permiss
 /** Route permission declarations for the plan configurator (A2-02, PA-R7). */
 export const PLATFORM_PLAN_ROUTE_ACCESS: Record<string, PlatformRouteAccess> = {
   "GET /platform-catalog": "read:platform-catalog",
+  "PUT /platform-catalog/modules/{moduleKey}": "update:platform-catalog",
   "GET /platform-plans": "read:platform-plan",
   "GET /platform-plans/pricing-preview": "read:platform-plan",
   "GET /platform-plans/{planId}": "read:platform-plan",

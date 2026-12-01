@@ -7,6 +7,7 @@ import { z } from "@avuny/zod"
 
 export const PlatformPlanErrorCode = {
   PLAN_NOT_FOUND: "PLAN_NOT_FOUND",
+  MODULE_NOT_FOUND: "MODULE_NOT_FOUND",
   DRAFT_EXISTS: "DRAFT_EXISTS",
   NO_DRAFT: "NO_DRAFT",
   VERSION_NOT_FOUND: "VERSION_NOT_FOUND",
@@ -85,6 +86,20 @@ export const PlatformCatalogSchema = z.object({
   ),
 })
 export type PlatformCatalog = z.infer<typeof PlatformCatalogSchema>
+
+/** Display name and description of a module as shown on pricing and locked-module cards (A3-02). Text only, never a permission. */
+export const PlatformCatalogModuleParamsSchema = z.object({
+  moduleKey: z.string().min(1).max(80),
+})
+export const PlatformUpdateCatalogModuleSchema = z.object({
+  label: z.string().trim().min(1).max(80),
+  description: z.string().trim().max(300),
+})
+export type PlatformUpdateCatalogModule = z.infer<
+  typeof PlatformUpdateCatalogModuleSchema
+>
+export const PlatformCatalogModuleSchema =
+  PlatformCatalogSchema.shape.modules.element
 
 /** Sets and removes entries on the draft; opens the draft first when there is none. */
 export const PlatformUpdateDraftSchema = z.object({
