@@ -24,6 +24,14 @@ export interface ItemBomUsage {
   hasActiveBomWithOutput(orgId: string, itemId: string, tx?: Tx): Promise<boolean>
 }
 
+/** Ports for opening stock of an item that already exists (data-exchange import). */
+export interface ItemExistingStock {
+  /** True when an item_opening movement with this source id already exists (a retried import row). */
+  openingPosted(orgId: string, sourceId: string, tx: Tx): Promise<boolean>
+  /** True when the item has any stock movement line into or out of this location. */
+  hasMovementsAt(orgId: string, itemId: string, locationId: string, tx: Tx): Promise<boolean>
+}
+
 export type { ActivityLog, ActivityLogEntry }
 
 export interface ItemServiceDeps {
@@ -43,4 +51,5 @@ export interface ItemServiceDeps {
   /** Pure business rules. Defaults to the real ones; inject a fake to test orchestration alone. */
   rules?: ItemRules
   openingStock?: ItemOpeningStockDeps
+  existingStock?: ItemExistingStock
 }
