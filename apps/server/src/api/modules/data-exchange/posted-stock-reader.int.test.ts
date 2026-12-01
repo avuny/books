@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest"
 import { and, eq, isNull } from "drizzle-orm"
-import { units, warehouseLocations } from "@avuny/db"
+import { items, units, warehouseLocations } from "@avuny/db"
 import { createTestApp, createUserWithOrganization, expectOk, type TestApp } from "../../test-support/index.js"
 import { createPostedStockReader } from "./posted-stock-reader.js"
 import { reconcileOpeningStock } from "./stock-reconciliation.js"
@@ -58,6 +58,8 @@ describe("posted opening stock reader (integration)", { timeout: 120_000 }, () =
       }),
       201
     )
+    // As in the weighted average int test: the create route makes the item batch tracked, this item is posted without a batch.
+    await db.update(items).set({ isBatchTracked: false }).where(eq(items.id, item.id))
     const sourceId = crypto.randomUUID()
     const posted = await stock.post(owner.id, org.id, {
       type: "opening",
