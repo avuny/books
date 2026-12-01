@@ -184,10 +184,14 @@ Owner decision: not every feature is irreversible. The class is kept only for fe
 A plan change, add-on removal or override expiry can remove a feature while the organization uses it.
 
 1. **Preview first.** The existing plan-change preview (`previewPlanChange`) is extended to list every feature that would stop being effective and the data that depends on it (for example "3 extra warehouses, 120 batches"). The buyer confirms with that list on screen.
-2. **Never delete, never silently change.** After the downgrade the feature is `winding_down`: all data stays readable and reports still work; creating new things that need the feature is blocked with `FEATURE_NOT_IN_PLAN`.
-3. **Per class:**
-   - `none` and `new_documents`: new documents behave as if the feature were off. Disabling by the org admin is blocked while drafts depend on the feature (D4). A downgrade cannot block the change, so open drafts are re-validated at post time.
-   - `structural` and `irreversible` (multi-warehouse, bins, period close): frozen. An irreversible feature is never switched off by a downgrade either, it stays enabled in the data and only its use is limited. Stock stays visible in every warehouse, issues and receipts that reduce or receive stock in an existing warehouse are allowed so work does not stop, but no new warehouses, no new transfers, and new documents default to the default warehouse. The org admin can resolve it later with the same precheck as a manual disable.
+2. **Freeze, never block, never delete (owner decision D5, global policy for every feature).** A downgrade is never blocked, and no data is ever deleted or silently changed. A feature the plan no longer includes becomes `frozen`:
+   - **Read-only.** Everything already there stays visible: warehouses, history, documents and reports.
+   - **No new usage.** Creating or editing structure (new warehouses, new transfers, new batches) is refused with `FEATURE_FROZEN`.
+   - **Existing drafts are kept but frozen.** They cannot be completed or posted until the feature is back. They can be cancelled when cancelling that kind of draft is allowed.
+   - **Upgrade restores everything immediately.** Re-entitling the feature returns it to its earlier state, config and data, because nothing was removed.
+   - **A clear notice** appears in every affected module, saying the feature is frozen by the plan and what an upgrade restores.
+3. **Backend states.** The effective feature state is one of `enabled`, `frozen`, `never_enabled`. `frozen` means the organization had turned the feature on but the plan no longer includes it. `never_enabled` means it was never on. The three layers stay separate: plan entitlements (what the plan includes), organization settings (what the org switched on) and user permissions (what a person may do). Freezing changes only the first and never rewrites the other two.
+   - Class notes: `irreversible` features (multi-warehouse) stay enabled in the data and are only frozen in use. For multi-warehouse, stock stays visible in every warehouse. Issues and receipts that reduce or receive stock in an existing warehouse stay allowed so work does not stop, but there are no new warehouses and no new transfers, and new documents default to the default warehouse. `none` and `new_documents` features freeze the same way, new documents behave as if the feature were off.
 4. **Limits** follow R12: over the limit blocks creation only. Reads, edits and deletes work, so the customer can get back under.
 5. **Upgrade restores.** Re-entitling a feature returns it to its previous org switch state and config, because the org row was kept.
 
@@ -248,7 +252,7 @@ Other bots own sales, purchasing and inventory screens (fleet rules). F1 to F5 n
 - **D2.** Answered. Feature name "Cash & bank accounts". Both customer-side settlements (payments, settled sales) and vendor payments pick an account, with a "Default receipt account" and a "Default payment account".
 - **D3.** Can a single warehouse use bins, or are bins part of multi warehouse (and therefore Pro and irreversible too)?
 - **D4.** Answered. A feature cannot be disabled while unresolved draft transactions depend on it: block, with the list of blockers. This is a general rule for all toggleable features (section 6).
-- **D5.** Downgrade of a structural or irreversible feature: freeze (this document), or block the downgrade until the customer cleans up? For an irreversible feature such as multi-warehouse, freeze is the only workable choice, since the switch cannot go back.
+- **D5.** Answered. Freeze, never block a downgrade, as a global policy for all features. Never delete data. Read-only on frozen features, no new usage, existing drafts preserved but frozen (cancellable if cancelling is allowed), upgrade restores everything immediately, clear notice in the affected module. Backend states `enabled`, `frozen`, `never_enabled`. Plan entitlements, org settings and user permissions stay separate (section 7).
 - **D9.** Do you agree with the proposed irreversible list above (multi-warehouse decided, bins if tied to it, multi-currency when built)?
 - **D6.** The starter matrix in section 8: which features belong to which plan?
 - **D7.** Should a new organization choose features during setup (a short wizard), or start from its plan defaults and switch them later in Settings?
