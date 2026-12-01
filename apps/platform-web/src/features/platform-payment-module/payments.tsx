@@ -30,6 +30,7 @@ import { useCurrentAdmin } from "@/features/platform-auth-module"
 
 import { BillingOverview } from "./billing-overview"
 import { Invoices } from "./invoices"
+import { LegalDetails } from "./legal-details"
 
 const STATUSES = [
   "pending",
@@ -425,6 +426,7 @@ export function Payments() {
       </div>
       <BillingOverview />
       <BankDetails onDone={done} onError={failed} />
+      <LegalDetails onDone={done} onError={failed} />
       <NativeSelect value={status} onChange={(e) => setStatus(e.target.value)}>
         <NativeSelectOption value="">
           {t("payments.allStatuses")}
