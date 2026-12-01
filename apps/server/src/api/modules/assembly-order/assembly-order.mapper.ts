@@ -4,6 +4,7 @@ import type {
   AssemblyOrderCostLineDto,
   AssemblyOrderDetailDto,
   AssemblyOrderDto,
+  AssemblyOrderListRow,
   AssemblyOrderOutputDto,
 } from "@avuny/contracts"
 import type {
@@ -61,6 +62,19 @@ export const toAssemblyOrderDto = (row: AssemblyOrder, names: Names): AssemblyOr
   cancelledAt: iso(row.cancelledAt),
   createdAt: row.createdAt.toISOString(),
   updatedAt: row.updatedAt.toISOString(),
+})
+
+/** SPEC section 7: the list shows the output item and quantity from the order's single output row. */
+export const toAssemblyOrderListRowDto = (
+  row: AssemblyOrder,
+  summary: { itemId: string; qty: string; unitId: string } | undefined,
+  names: Names
+): AssemblyOrderListRow => ({
+  ...toAssemblyOrderDto(row, names),
+  outputItemId: summary?.itemId ?? null,
+  outputItemName: summary ? (names.itemNames.get(summary.itemId) ?? null) : null,
+  outputQty: summary?.qty ?? null,
+  outputUnitId: summary?.unitId ?? null,
 })
 
 export const toAssemblyComponentDto = (row: AssemblyOrderComponent, names: Names): AssemblyOrderComponentDto => ({

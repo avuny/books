@@ -88,6 +88,14 @@
     "zeroCostWarning": "The total cost is zero.",
     "uncostedWarning": "Some components have no cost yet.",
     "expiryCapped": "The expiry was capped by the components to {date}.",
-    "invalid": "Check the fields: warehouse, date, output item and quantity, and at least one component."
+    "invalid": "Check the fields: warehouse, date, output item and quantity, and at least one component.",
+    "edit": "Edit",
+    "notes": "Notes",
+    "back": "Back",
+    "allStatuses": "All statuses",
+    "addComponent": "Add component",
+    "outputs": "Output",
+    "saveDraft": "Save draft",
+    "postUnavailable": "Posting is not available in this build yet."
   }
 }

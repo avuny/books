@@ -13,7 +13,7 @@ import {
   type AssemblyComponentInput,
   type AssemblyCostLineInput,
   type AssemblyOrderDetailDto,
-  type AssemblyOrderDto,
+  type AssemblyOrderListRow,
   type AssemblyOrderListQuery,
   type AssemblyOrderListResponse,
   type AssemblyOutputInput,
@@ -29,7 +29,7 @@ import { divQty, lineValueMinor, mulQty, priceToMinor } from "../bill-of-materia
 import {
   emptyNames,
   toAssemblyOrderDetailDto,
-  toAssemblyOrderDto,
+  toAssemblyOrderListRowDto,
   type Names,
 } from "./assembly-order.mapper.js"
 import { ASSEMBLY_ORDER_PERMISSIONS as P } from "./assembly-order.permissions.js"
@@ -106,13 +106,16 @@ export function createAssemblyOrderService(deps: AssemblyOrderServiceDeps) {
     return toAssemblyOrderDetailDto(agg.order, agg, names)
   }
 
-  const listDto = async (orgId: string, rows: AssemblyOrderAggregate["order"][]): Promise<AssemblyOrderDto[]> => {
+  const listRows = async (orgId: string, rows: AssemblyOrderAggregate["order"][]): Promise<AssemblyOrderListRow[]> => {
+    const summaries = await repo.outputSummaries(orgId, rows.map((r) => r.id))
+    const byOrder = new Map(summaries.map((summary) => [summary.assemblyOrderId, summary]))
     const names: Names = {
       ...emptyNames(),
       warehouseNames: await repo.warehouseNames(orgId, rows.map((r) => r.warehouseId)),
       bomCodes: await repo.bomCodes(orgId, rows.map((r) => r.bomId).filter((v): v is string => v !== null)),
+      itemNames: await repo.itemNames(orgId, summaries.map((summary) => summary.itemId)),
     }
-    return rows.map((row) => toAssemblyOrderDto(row, names))
+    return rows.map((row) => toAssemblyOrderListRowDto(row, byOrder.get(row.id), names))
   }
 
   /* ---------- validation (R1 to R10, R21, R24) ---------- */
@@ -329,7 +332,7 @@ export function createAssemblyOrderService(deps: AssemblyOrderServiceDeps) {
         offset: query.offset ?? 0,
         limit: Math.min(query.limit ?? 50, 100),
       })
-      return ok({ data: { items: await listDto(orgId, rows), total } })
+      return ok({ data: { items: await listRows(orgId, rows), total } })
     },
 
     async get(actorId: string, orgId: string, id: string): Promise<Result<AssemblyOrderDetailDto, Code>> {

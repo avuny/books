@@ -114,6 +114,24 @@ export function createAssemblyOrderRepository({ db }: { db: DB }): AssemblyOrder
       return { order, components, outputs, costLines, consumptions }
     },
 
+    async outputSummaries(orgId, orderIds, tx) {
+      if (!orderIds.length) return []
+      return ex(tx)
+        .select({
+          assemblyOrderId: assemblyOrderOutputs.assemblyOrderId,
+          itemId: assemblyOrderOutputs.itemId,
+          qty: assemblyOrderOutputs.qty,
+          unitId: assemblyOrderOutputs.unitId,
+        })
+        .from(assemblyOrderOutputs)
+        .where(
+          and(
+            eq(assemblyOrderOutputs.orgId, orgId),
+            inArray(assemblyOrderOutputs.assemblyOrderId, [...new Set(orderIds)])
+          )
+        )
+    },
+
     async insert(orgId, header, number, components, outputs, costLines, tx) {
       try {
         const [row] = await tx

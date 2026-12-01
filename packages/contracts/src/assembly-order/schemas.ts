@@ -215,8 +215,20 @@ export const AssemblyOrderListQuerySchema = z.object({
 })
 export type AssemblyOrderListQuery = z.infer<typeof AssemblyOrderListQuerySchema>
 
+/**
+ * SPEC section 7: the list shows the output item and quantity, which the header alone does not carry.
+ * The single output row of each order is joined in; a cancelled or empty draft may have none.
+ */
+export const AssemblyOrderListRowSchema = AssemblyOrderDtoSchema.extend({
+  outputItemId: id.nullable(),
+  outputItemName: z.string().nullable(),
+  outputQty: z.string().nullable(),
+  outputUnitId: id.nullable(),
+})
+export type AssemblyOrderListRow = z.infer<typeof AssemblyOrderListRowSchema>
+
 export const AssemblyOrderListResponseSchema = z.object({
-  items: z.array(AssemblyOrderDtoSchema),
+  items: z.array(AssemblyOrderListRowSchema),
   total: z.number().int(),
 })
 export type AssemblyOrderListResponse = z.infer<typeof AssemblyOrderListResponseSchema>

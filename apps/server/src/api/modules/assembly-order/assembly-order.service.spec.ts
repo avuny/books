@@ -118,6 +118,10 @@ function makeWorld() {
       const order = orders.get(id)
       return order ? aggregate(order) : null
     },
+    outputSummaries: async (_o, orderIds) =>
+      orderIds.flatMap((id) =>
+        (outputs.get(id) ?? []).map((o) => ({ assemblyOrderId: id, itemId: o.itemId, qty: o.qty, unitId: o.unitId }))
+      ),
     insert: async (_o, header, number, componentValues, outputValues, costLineValues) => {
       const order = orderRow({ ...header, number } as Partial<AssemblyOrder>)
       orders.set(order.id, order)

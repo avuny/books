@@ -53,6 +53,12 @@ export interface AssemblyOrderRepository {
   /** Row lock, used before any status check that precedes a write (R23). */
   lockById(orgId: string, id: string, tx: Tx): Promise<AssemblyOrder | null>
   findAggregate(orgId: string, id: string, tx?: Tx): Promise<AssemblyOrderAggregate | null>
+  /** The single output row of each listed order, for the list columns (SPEC section 7). */
+  outputSummaries(
+    orgId: string,
+    orderIds: readonly string[],
+    tx?: Tx
+  ): Promise<{ assemblyOrderId: string; itemId: string; qty: string; unitId: string }[]>
   insert(
     orgId: string,
     header: OrderValues,
