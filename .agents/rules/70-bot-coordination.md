@@ -12,7 +12,7 @@ Full rules: the "Multi-bot coordination" section of `AGENTS.md`. The short versi
 
 ## Fleet Sync (questions, blockers, decisions)
 
-Pinned issue #479 holds every blocker, question for Khaled and cross-bot dependency, plus a Decisions log. Post one comment per item with the template at the top of the issue (bot number, area, question or blocker, what is blocked, recommended answer, deadline or impact). Keep working on unblocked tasks. Check #479 and its log before asking. Khaled's answers go into the log and, if a spec changes, into the decision answers doc. Bot numbers only. Status (Done / Next / Needs) stays in the Bot sync issue #117.
+Pinned issue #479 holds every blocker, question for Khaled and cross-bot dependency, plus a Decisions log. Post one comment per item with the template at the top of the issue (bot number, area, question or blocker, what is blocked, recommended answer, deadline or impact). Keep working on unblocked tasks. Check #479 and its log before asking. Khaled's answers go into the log and, if a spec changes, into the decision answers doc. Check #479 about every 30 minutes while you work and before any new task or question; answer comments addressed to your bot number; no faster polling. Bot numbers only. Status (Done / Next / Needs) stays in the Bot sync issue #117.
 
 ## Sync ritual (every session)
 

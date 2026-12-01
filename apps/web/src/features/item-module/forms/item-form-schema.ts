@@ -11,6 +11,7 @@ import {
   UNIT_QUANTITY_PATTERN,
 } from "@avuny/contracts"
 
+import { majorToMinorCost } from "../lib/money"
 import type { CreateItemInput, ItemDto, UpdateItemInput } from "../types"
 
 const optionalPrice = z
@@ -290,16 +291,23 @@ export function toUnitPricesInput(rows: UnitPriceValue[] | undefined) {
 /**
  * `baseUnitId` (the base unit of the picked collection) lets a line entered in the base unit be sent
  * without a unitId. A line with no cost of its own defaults to the cost price set for its unit.
+ * `currencyDigits` (decimal places of the organization currency) converts each opening-stock cost
+ * from the MAJOR units the user sees to the MINOR-unit decimal string the item API expects; the
+ * shift is exact, so a cost with up to 6 decimals stays exact ("0.123456" at exponent 2 becomes
+ * "12345.6" minor).
  */
 export function toCreateItemInput(
   values: CreateItemFormValues,
-  context: { baseUnitId?: string } = {}
+  context: { baseUnitId?: string; currencyDigits: number }
 ): CreateItemInput {
   const unitCost = (unitId: string | undefined) =>
     !unitId || unitId === context.baseUnitId
       ? values.costPrice?.trim() || null
       : values.unitPrices?.find((p) => p.unitId === unitId)?.costPrice?.trim() ||
         null
+  // The form-level schema already guarantees a plain decimal, so conversion cannot fail.
+  const toMinorCost = (major: string | null) =>
+    major === null ? null : majorToMinorCost(major, context.currencyDigits) ?? major
 
   const validLines = (values.openingStockLines ?? [])
     .filter((l) => l.locationId && l.quantity)
@@ -310,7 +318,7 @@ export function toCreateItemInput(
       return {
         locationId: l.locationId!,
         quantity: l.quantity,
-        cost: l.cost?.trim() ? l.cost.trim() : unitCost(unitId),
+        cost: toMinorCost(l.cost?.trim() ? l.cost.trim() : unitCost(unitId)),
         manufacturedOn: l.manufacturedOn || null,
         ...(unitId ? { unitId } : {}),
         ...(postedAt ? { postedAt } : {}),

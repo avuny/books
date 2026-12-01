@@ -1,3 +1,6 @@
+import { eq } from "drizzle-orm"
+import { organizations } from "@avuny/db"
+import { currencyMinorUnitExponent } from "@avuny/contracts/accounting"
 import { accountingService } from "../accounting/index.js"
 import { db } from "../../db.js"
 import { permissionChecker } from "../role/index.js"
@@ -50,6 +53,10 @@ export function getDataExchangeService(): DataExchangeService {
     existingKeys: createExistingKeys(db),
     matchIds: createMatchIds(db),
     referenceIndex: createReferenceIndexes(db),
+    currencyExponent: async (orgId) => {
+      const [row] = await db.select({ c: organizations.defaultCurrency }).from(organizations).where(eq(organizations.id, orgId)).limit(1)
+      return row?.c ? currencyMinorUnitExponent(row.c) : 2
+    },
     writers: createEntityWriters(),
     postOpeningBalances: (a, o, i) => accountingService.postOpeningBalances(a, o, i as never) as never,
     postedOpeningTotals: createPostedStockReader(db),

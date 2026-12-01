@@ -1,4 +1,4 @@
-import { makeDescriptor, t } from "./make.js"
+import { makeDescriptor, money, t } from "./make.js"
 
 const blank = (v: unknown) => v === undefined || v === null || (typeof v === "string" && v.trim() === "")
 const DATE = /^\d{4}-\d{2}-\d{2}$/
@@ -43,7 +43,7 @@ export const openingStockDescriptor = makeDescriptor({
     t("batchNumber", "Batch number", "رقم الدفعة", "text", true),
     t("quantity", "Quantity", "الكمية", "decimal", true),
     t("unitId", "Unit (blank = base unit)", "الوحدة (فارغ = الأساسية)", "ref"),
-    t("unitCost", "Unit cost (per unit above)", "تكلفة الوحدة", "decimal", true),
+    money(t("unitCost", "Unit cost (per unit above)", "تكلفة الوحدة", "decimal", true), "rate"),
     t("manufacturedOn", "Manufactured on", "تاريخ التصنيع", "date"),
     t("expiresOn", "Expires on", "تاريخ الانتهاء", "date"),
     t("asOf", "As-of date", "بتاريخ", "date", true),

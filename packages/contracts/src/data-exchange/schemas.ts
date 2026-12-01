@@ -99,6 +99,7 @@ export const DataExchangeEntityDtoSchema = z.object({
       importable: z.boolean(),
       exportable: z.boolean().optional(),
       type: z.enum(["text", "integer", "decimal", "date", "boolean", "enum", "ref"]),
+      money: z.enum(["amount", "rate"]).optional(),
     })
   ),
 })
