@@ -117,6 +117,19 @@ describe("sync service — postMutations", () => {
     expect(t.repository.changes).toHaveLength(1)
   })
 
+  it("two orgs can use the same idempotency key (keys are client-supplied)", async () => {
+    const t = setup()
+    const input = { mutations: [makeSyncMutation()] }
+    const first = await t.service.postMutations(ACTOR, ORG, input)
+    expect(unwrapOk(first).results[0]!.status).toBe("applied")
+    // Same mutation id, different org: a fresh apply, not org 1's
+    // duplicate and not an idempotency conflict.
+    const second = await t.service.postMutations(ACTOR, OTHER_ORG, input)
+    const entry = unwrapOk(second).results[0]!
+    expect(entry.status).toBe("applied")
+    expect(t.salesOrders.created).toHaveLength(2)
+  })
+
   it("same key + different payload → 422 idempotency conflict, no second apply", async () => {
     const t = setup()
     await t.service.postMutations(ACTOR, ORG, { mutations: [makeSyncMutation()] })
