@@ -15,7 +15,13 @@ for (const v of [
       account,
       request,
     }, testInfo) => {
+      // Org setup, a posted journal, three dashboard loads and screenshots share the
+      // CI API with other browsers; the 30s default ran out on dev after #399 (browser part alone took 10-12s in traces; the rest is sign-in, org setup and the tsx fixture).
+      test.setTimeout(90_000)
+      const marks: Record<string, number> = { start: Date.now() }
+      const mark = (k: string) => (marks[k] = Date.now() - marks.start!)
       const org = await createOrganization(request, account)
+      mark("createOrganizationMs")
       execFileSync(
         "pnpm",
         [
@@ -28,6 +34,7 @@ for (const v of [
         ],
         { cwd: REPO_ROOT, stdio: "pipe" }
       )
+      mark("fixtureMs")
       const headers = { authorization: `Bearer ${account.accessToken}` }
       const base = `${API_URL}/api/accounting/organizations/${org.id}`
       const mappings = await request.get(`${base}/account-mappings`, {
@@ -68,6 +75,7 @@ for (const v of [
       )
       expect(income.status()).toBe(200)
       expect((await income.json()).data.data.value).toBe("1234567")
+      mark("journalAndApiChecksMs")
       await page.addInitScript(
         ([locale, theme]) => {
           localStorage.setItem("i18nextLng", locale!)
@@ -86,8 +94,23 @@ for (const v of [
           response.status() === 200,
         { timeout: 20_000 }
       )
-      await page.goto(`/organization/${org.id}`)
-      await ready
+      await page.goto(`/organization/${org.id}?range=this_month&compare=true`)
+      const cmp = await (await ready).json()
+      mark("firstDashboardLoadMs")
+      await page.waitForLoadState("networkidle")
+      const requestTimings = await page.evaluate(() =>
+        performance
+          .getEntriesByType("resource")
+          .filter((e) => e.name.includes("/api/"))
+          .map((e) => ({
+            path: new URL(e.name).pathname.split("/").slice(-2).join("/"),
+            ms: Math.round(e.duration),
+          }))
+      )
+      await testInfo.attach(`request-timings-${v.locale}`, {
+        body: JSON.stringify(requestTimings, null, 2),
+        contentType: "application/json",
+      })
       await expect(page.getByTestId("kpi-income")).toHaveAttribute(
         "data-state",
         "ready"
@@ -104,6 +127,75 @@ for (const v of [
           contentType: "image/png",
         })
       }
+      // AC10: the previous period has no posted income, so the change is null and the
+      // card says "new" instead of inventing a percentage (same load as the values).
+      expect(cmp.data.data.previous).toBe("0")
+      expect(cmp.data.data.changeBp).toBeNull()
+      const incomeCard = page.getByTestId("kpi-income")
+      await expect(incomeCard.getByTestId("delta-new")).toHaveText(
+        v.locale === "en" ? "New" : "جديد"
+      )
+      await expect(incomeCard).not.toContainText("%")
+      await testInfo.attach(`income-new-${v.locale}`, {
+        body: await incomeCard.screenshot({ animations: "disabled" }),
+        contentType: "image/png",
+      })
+      // Last-12-month range gives distinct month controls. Focus is the keyboard path;
+      // click is the pointer path. The readout must follow the selected month.
+      mark("compareAssertionsMs")
+      const monthRange = page.waitForResponse(
+        (r) =>
+          r
+            .url()
+            .includes(
+              `/dashboard/organizations/${org.id}/widgets/main_chart?`
+            ) &&
+          r.url().includes("last_12_months") &&
+          r.status() === 200,
+        { timeout: 20_000 }
+      )
+      await page.goto(
+        `/organization/${org.id}?range=last_12_months&compare=false`
+      )
+      await monthRange
+      mark("twelveMonthLoadMs")
+      const chart = page.getByTestId("widget-main_chart")
+      const monthButtons = chart.getByRole("group").getByRole("button")
+      await expect(monthButtons).toHaveCount(12)
+      const first = monthButtons.first()
+      const firstMonth = (await first.getAttribute("aria-label"))!.slice(0, 7)
+      await first.focus()
+      await expect(first).toBeFocused()
+      await expect(page.getByTestId("chart-readout")).toContainText(firstMonth)
+      const last = monthButtons.last()
+      const lastMonth = (await last.getAttribute("aria-label"))!.slice(0, 7)
+      await last.click()
+      await expect(page.getByTestId("chart-readout")).toContainText(lastMonth)
+      await testInfo.attach(`chart-interaction-${v.locale}`, {
+        body: await chart.screenshot({ animations: "disabled" }),
+        contentType: "image/png",
+      })
+      // Spec section 7: every chart has a "view as table" alternative, reachable by keyboard.
+      const toggle = page.getByTestId("chart-table-toggle")
+      await toggle.focus()
+      await page.keyboard.press("Enter")
+      const table = page.getByTestId("chart-table")
+      await expect(table).toBeVisible()
+      await expect(toggle).toHaveAttribute("aria-pressed", "true")
+      await expect(table.getByRole("row")).toHaveCount(13)
+      await expect(table.getByRole("row").last()).toContainText(/12,345\.67/)
+      await expect(monthButtons).toHaveCount(0)
+      await testInfo.attach(`chart-table-${v.locale}`, {
+        body: await chart.screenshot({ animations: "disabled" }),
+        contentType: "image/png",
+      })
+      await page.keyboard.press("Enter")
+      await expect(table).toHaveCount(0)
+      await expect(monthButtons).toHaveCount(12)
+      await testInfo.attach(`timing-${v.locale}`, {
+        body: JSON.stringify(marks, null, 2),
+        contentType: "application/json",
+      })
       const cash = page.getByTestId("widget-cash_breakdown")
       await expect(cash).toContainText(/12,345\.67/)
       await testInfo.attach(`populated-${v.locale}-cash`, {

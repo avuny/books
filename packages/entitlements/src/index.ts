@@ -15,6 +15,8 @@ export {
 } from "@avuny/contracts/entitlement"
 export * from "./resolver.js"
 export * from "./recompute.js"
+export * from "./port.js"
+export * from "./usage.js"
 export * from "./catalog-sync.js"
 export * from "./plan-version.js"
 export * from "./plan-diff.js"

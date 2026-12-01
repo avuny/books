@@ -171,7 +171,7 @@ describe("data-exchange foundation (integration)", () => {
       const b = await createUserWithOrganization(t.app)
       const entities = expectOk(await a.owner.api.get<ListDataExchangeEntitiesResponse>(`${base(a.org.id)}/entities`), 200)
       expect(entities.items.map((e) => e.key).sort()).toEqual(
-        ["accounting", "customer", "inventory_adjustment", "item", "item_category", "journal_entry", "opening_balance", "payment_term", "purchase_order", "sales_order", "unit", "vendor", "warehouse"].sort()
+        ["accounting", "customer", "inventory_adjustment", "item", "item_category", "item_opening_stock", "journal_entry", "opening_balance", "payment_term", "purchase_order", "sales_order", "unit", "vendor", "warehouse"].sort()
       )
       expectFailure(await b.owner.api.get(`${base(a.org.id)}/entities`), 403)
       expectFailure(await b.owner.api.get(`${base(a.org.id)}/imports`), 403)

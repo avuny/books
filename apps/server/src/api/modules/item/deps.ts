@@ -1,5 +1,6 @@
 import { and, eq, isNotNull, or } from "drizzle-orm"
-import { billsOfMaterials, bomLines, inventoryItemBatches, inventoryItems, organizations, stockMovementLines } from "@avuny/db"
+import { billsOfMaterials, bomLines, inventoryItemBatches, inventoryItems, organizations, stockMovementLines, stockMovements } from "@avuny/db"
+import { ITEM_OPENING_STOCK_SOURCE_TYPE } from "@avuny/contracts"
 import { db } from "../../db.js"
 import { getAccountingService } from "../accounting/index.js"
 import { activityLogService } from "../activity-log/index.js"
@@ -33,6 +34,30 @@ export function getItemService(): ItemService {
             .select({ id: stockMovementLines.id })
             .from(stockMovementLines)
             .where(and(eq(stockMovementLines.orgId, orgId), eq(stockMovementLines.itemId, itemId)))
+            .limit(1)
+          return !!found
+        },
+      },
+      existingStock: {
+        async openingPosted(orgId: string, sourceId: string, tx) {
+          const [found] = await (tx ?? db)
+            .select({ id: stockMovements.id })
+            .from(stockMovements)
+            .where(and(eq(stockMovements.orgId, orgId), eq(stockMovements.sourceType, ITEM_OPENING_STOCK_SOURCE_TYPE), eq(stockMovements.sourceId, sourceId)))
+            .limit(1)
+          return !!found
+        },
+        async hasMovementsAt(orgId: string, itemId: string, locationId: string, tx) {
+          const [found] = await (tx ?? db)
+            .select({ id: stockMovementLines.id })
+            .from(stockMovementLines)
+            .where(
+              and(
+                eq(stockMovementLines.orgId, orgId),
+                eq(stockMovementLines.itemId, itemId),
+                or(eq(stockMovementLines.toLocationId, locationId), eq(stockMovementLines.fromLocationId, locationId))
+              )
+            )
             .limit(1)
           return !!found
         },

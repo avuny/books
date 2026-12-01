@@ -171,7 +171,7 @@ Phase 6 deviations:
 |---|---|---|
 | Items descriptor | [x] | part 1: name, sku, barcode, description, category and unit (references), selling price, reorder point, flags. No cost data. Match order: external id, then sku, barcode (must agree, else `IMPORT_MATCH_CONFLICT`), then name. Leading zeros in barcodes are kept. Items are also exportable |
 | Customers and vendors | [x] | part 2: display name, party type, legal name, tax number, website, notes, plus import-only email, phone and address. Match order: external id, (role, tax number), then name. Customers and vendors are also exportable |
-| Item opening stock | [ ] | part 3, waits for Bot-003 on #117 |
+| Item opening stock | [x] | new items: item columns (part 3). Existing items: entity `item_opening_stock` (item, location, batch number, quantity, unit, unit cost, dates, as-of date), posted through `itemService.postExistingOpeningStock` on the same "opening" movement and Dr Inventory / Cr Opening Balance Equity journal. Owner decision 2026-12-01 (option 2). Rows for a location with history are rejected; a retry posts nothing (source id from job and row). Unit tests only here, integration tests run in CI |
 | Opening balances (typed confirmation) | [x] | part 4: entity `opening_balance` (account reference, debit, credit in minor units). The whole file posts as ONE journal entry through `postOpeningBalances`, strict (any invalid row blocks), after a preview of total debit, total credit and the Opening Balance Equity line, and a typed phrase (`POST OPENING BALANCES`). It has no row writer, so the generic start and advance refuse it. Guarded by `import:accounting` and `create:accounting` |
 | Entry points from list pages | [x] | Import and Export links (shown by held key) on units, categories, warehouses, items, customers and vendors; the import wizard takes `?entity=`. Payment terms and accounts have no list page route of their own yet |
 
@@ -334,3 +334,12 @@ Owner decision (2026-11-30): build vendor-specific synthetic fixtures from offic
 - An entity above 2,000 rows fails the whole package (EXPORT_TOO_LARGE) rather than producing a silently incomplete one. Not done: large packages as a background job (needs the queue and R2).
 - Button "Build and download package" at the bottom of the export page, en and ar strings. HOWTO.md updated.
 - Tests: `package-export.service.spec.ts` (round trip through the package opener, skipped list, forbidden, too large, scope keys equal). No route int test and no component test.
+
+## Opening stock for existing items (#140, #142)
+
+- Owner's spec (2026-12-01): opening-balance reason on the same stock-movement engine, no separate path; each row has location, batch (quantity, unit cost, expiry) and an as-of date; Dr Inventory / Cr Opening Balance Equity (a seeded system account); reject rows where the item already has movements at that location; stamp the import job so retries do not double-post.
+- Reused `postOpeningStock` (only an optional source id and reference added). No migration, no change to costing.
+- The stock movement has no job column. The stamp is the source id (derived from job, item, location, batch, as-of date, quantity, unit and cost) plus the reference "import <job id>". An identical duplicate row in the same job is therefore treated as already posted; a conflicting duplicate is rejected by the location check.
+- The accounting contract only takes source type `item_opening`, whose source id was the item id before. Existing-item postings use a derived id.
+- Permission: guarded by `import:item` (alias) and `update:item` in the service.
+- Not click-tested; the retry and location checks run against fakes here.
