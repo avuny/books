@@ -17,13 +17,25 @@ import type { StockOnHandRow } from "@avuny/contracts"
 const rowsOf = <T>(res: unknown): T[] =>
   (Array.isArray(res) ? res : ((res as { rows?: T[] }).rows ?? [])) as T[]
 
+type RawRow = {
+  item_id: string
+  item_name: string | null
+  sku: string | null
+  method: StockOnHandRow["method"]
+  warehouse_id: string
+  location_id: string
+  qty_on_hand: string
+  unit_cost_minor: string | null
+  value_minor: string
+}
+
 export function createStockOnHandReader(db: typeof Db) {
   return async function stockOnHand(
     orgId: string,
     warehouseId?: string
   ): Promise<{ rows: StockOnHandRow[]; totalValueMinor: string | null }> {
     const warehouseFilter = warehouseId ? sql`and ii.warehouse_id = ${warehouseId}` : sql``
-    const rows = rowsOf<Record<string, string | null>>(await db.execute(sql`
+    const rows = rowsOf<RawRow>(await db.execute(sql`
       select
         i.id::text as item_id,
         i.name as item_name,
@@ -69,19 +81,17 @@ export function createStockOnHandReader(db: typeof Db) {
     }
 
     return {
-      rows: rows.map((row) => {
-        return {
-          itemId: row.item_id!,
-          itemName: row.item_name,
-          sku: row.sku,
-          method: row.method as StockOnHandRow["method"],
-          warehouseId: row.warehouse_id!,
-          locationId: row.location_id!,
-          qtyOnHand: row.qty_on_hand!,
-          unitCostMinor: row.unit_cost_minor,
-          valueMinor: row.value_minor!,
-        }
-      }),
+      rows: rows.map((row) => ({
+        itemId: row.item_id,
+        itemName: row.item_name,
+        sku: row.sku,
+        method: row.method,
+        warehouseId: row.warehouse_id,
+        locationId: row.location_id,
+        qtyOnHand: row.qty_on_hand,
+        unitCostMinor: row.unit_cost_minor,
+        valueMinor: row.value_minor,
+      })),
       totalValueMinor,
     }
   }
