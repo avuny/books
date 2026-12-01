@@ -323,6 +323,15 @@ const REQUESTS: Record<
     method: "GET",
     path: "/platform-billing-metrics",
   },
+  "GET /platform-legal-details": {
+    method: "GET",
+    path: "/platform-legal-details",
+  },
+  "PUT /platform-legal-details": {
+    method: "PUT",
+    path: "/platform-legal-details",
+    body: {},
+  },
   "GET /platform-invoices": { method: "GET", path: "/platform-invoices" },
   "POST /platform-invoices/{invoiceId}/void": {
     method: "POST",

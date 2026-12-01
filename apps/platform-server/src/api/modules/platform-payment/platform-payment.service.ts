@@ -12,6 +12,7 @@ import {
   PLATFORM_AUDIT_ACTIONS,
   PlatformPaymentErrorCode as Code,
   type PlatformBankDetails,
+  type PlatformLegalDetails,
   type PlatformConfirmPayment,
   type PlatformInvoice,
   type PlatformInvoiceList,
@@ -30,6 +31,8 @@ import {
   activatePaidInvoice,
   BANK_TRANSFER_SETTING_KEY,
   loadBankTransferDetails,
+  loadLegalDetails,
+  LEGAL_DETAILS_SETTING_KEY,
   confirmPayment,
   InvoiceError,
   rejectPayment,
@@ -38,7 +41,9 @@ import {
 } from "@avuny/entitlements"
 import {
   BankTransferDetailsSchema,
+  LegalDetailsSchema,
   type BankTransferDetails,
+  type LegalDetails,
 } from "@avuny/contracts/entitlement"
 import { fail, ok, type Result } from "@avuny/utils"
 import { writePlatformAudit } from "../platform-auth/platform-auth.audit.js"
@@ -284,6 +289,50 @@ export async function setBankDetails(
     })
   })
   return ok({ data: { details: parsed.data } })
+}
+
+export async function getLegalDetails(
+  db: DB
+): Promise<R<PlatformLegalDetails>> {
+  return ok({ data: { details: await loadLegalDetails(db) } })
+}
+
+/** Set the legal details printed on receipts. Empty fields are dropped. Audited. */
+export async function setLegalDetails(
+  db: DB,
+  admin: PlatformAdmin,
+  input: LegalDetails,
+  ctx: RequestContext
+): Promise<R<PlatformLegalDetails>> {
+  const parsed = LegalDetailsSchema.safeParse(input)
+  if (!parsed.success) return failCode(Code.BANK_DETAILS_INVALID)
+  const clean = Object.fromEntries(
+    Object.entries(parsed.data).filter(([, v]) => v)
+  ) as LegalDetails
+  const before = await loadLegalDetails(db)
+  await db.transaction(async (tx) => {
+    await tx
+      .insert(platformSettings)
+      .values({
+        key: LEGAL_DETAILS_SETTING_KEY,
+        value: clean,
+        updatedBy: admin.id,
+      })
+      .onConflictDoUpdate({
+        target: platformSettings.key,
+        set: { value: clean, updatedBy: admin.id, updatedAt: new Date() },
+      })
+    await writePlatformAudit(tx, {
+      adminId: admin.id,
+      action: PLATFORM_AUDIT_ACTIONS.LEGAL_DETAILS_UPDATED,
+      resource: "platform-payment-provider",
+      resourceId: LEGAL_DETAILS_SETTING_KEY,
+      before: { legalName: before.legalName ?? null },
+      after: { legalName: clean.legalName ?? null },
+      ipAddress: ctx.ipAddress,
+    })
+  })
+  return ok({ data: { details: clean } })
 }
 
 const SECRET_KEY =

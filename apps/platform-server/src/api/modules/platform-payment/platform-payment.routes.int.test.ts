@@ -552,4 +552,29 @@ describe("bank details setting", () => {
       await seeded.cleanup()
     }
   })
+
+  it("stores legal details as data, drops empty fields and starts empty", async () => {
+    const { cookie } = await signInSuperAdmin()
+    const start = await get<{ details: Record<string, string> }>(
+      "/platform-legal-details",
+      cookie
+    )
+    expect(start.status, JSON.stringify(start.body)).toBe(200)
+    expect(start.body.data!.details).toEqual({})
+    const saved = await request<{ details: Record<string, string> }>(
+      "PUT",
+      "/platform-legal-details",
+      { legalName: "Avuny LLC", taxNumber: "123-456", address: "" },
+      cookie
+    )
+    expect(saved.status, JSON.stringify(saved.body)).toBe(200)
+    const back = await get<{ details: Record<string, string> }>(
+      "/platform-legal-details",
+      cookie
+    )
+    expect(back.body.data!.details).toEqual({
+      legalName: "Avuny LLC",
+      taxNumber: "123-456",
+    })
+  })
 })

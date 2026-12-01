@@ -1,5 +1,8 @@
 import { z } from "@avuny/zod"
-import { BankTransferDetailsSchema } from "../entitlement/billing.js"
+import {
+  BankTransferDetailsSchema,
+  LegalDetailsSchema,
+} from "../entitlement/billing.js"
 
 /** Payments review screen (A5-02): manual transfers wait here until a billing admin confirms or rejects them. */
 
@@ -171,6 +174,12 @@ export const PlatformBankDetailsSchema = z.object({
   details: BankTransferDetailsSchema.nullable(),
 })
 export type PlatformBankDetails = z.infer<typeof PlatformBankDetailsSchema>
+
+/** Legal details printed on buyer receipts (setting `billing.legal_details`). */
+export const PlatformLegalDetailsSchema = z.object({
+  details: LegalDetailsSchema,
+})
+export type PlatformLegalDetails = z.infer<typeof PlatformLegalDetailsSchema>
 
 /** Gateway event ledger viewer (A5-03). Read-only; payloads are redacted (PA-R11). */
 export const PlatformProviderEventSchema = z.object({

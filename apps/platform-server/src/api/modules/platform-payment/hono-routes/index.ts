@@ -3,6 +3,7 @@ import { createOpenAPIRouter, handleResult } from "@avuny/hono"
 import { globalErrorResponses } from "@avuny/utils"
 import {
   PlatformBankDetailsSchema,
+  PlatformLegalDetailsSchema,
   PlatformBillingExportQuerySchema,
   PlatformBillingExportSchema,
   PlatformBillingMetricsSchema,
@@ -30,7 +31,10 @@ import {
   platformPaymentErrorsHttpMap,
   platformManagementErrorsHttpMap,
 } from "../../platform-admin/platform-management.errors.js"
-import { BankTransferDetailsSchema } from "@avuny/contracts/entitlement"
+import {
+  BankTransferDetailsSchema,
+  LegalDetailsSchema,
+} from "@avuny/contracts/entitlement"
 import {
   createRequirePlatformAuth,
   createRequirePlatformPermission,
@@ -46,6 +50,8 @@ import { db as defaultDb } from "../../../db.js"
 import {
   confirmPlatformPayment,
   getBankDetails,
+  getLegalDetails,
+  setLegalDetails,
   setBankDetails,
   listPlatformInvoices,
   listPlatformPayments,
@@ -377,6 +383,54 @@ export const createPlatformPaymentRoutes = ({
     handleResult({
       c,
       result: await setBankDetails(
+        db,
+        c.get("platformAdmin"),
+        c.req.valid("json"),
+        getRequestContext(c)
+      ),
+      ...opts,
+    })
+  )
+
+  const getLegal = createRoute({
+    method: "get",
+    path: "/platform-legal-details",
+    operationId: "platformGetLegalDetails",
+    tags: ["platform-payment"],
+    summary: "Legal details printed on buyer receipts",
+    middleware: need("read:platform-payment-provider"),
+    responses: {
+      ...base,
+      200: jsonOk("Legal details", PlatformLegalDetailsSchema),
+    },
+  })
+  router.use(honoPath(getLegal.path), requireAuth)
+  router.openapi(getLegal, async (c) =>
+    handleResult({ c, result: await getLegalDetails(db), ...opts })
+  )
+
+  const putLegal = createRoute({
+    method: "put",
+    path: "/platform-legal-details",
+    operationId: "platformSetLegalDetails",
+    tags: ["platform-payment"],
+    summary: "Set the legal details printed on buyer receipts",
+    middleware: need("update:platform-payment-provider"),
+    request: {
+      body: {
+        content: { "application/json": { schema: LegalDetailsSchema } },
+      },
+    },
+    responses: {
+      ...base,
+      200: jsonOk("Legal details", PlatformLegalDetailsSchema),
+    },
+  })
+  router.use(honoPath(putLegal.path), requireAuth)
+  router.openapi(putLegal, async (c) =>
+    handleResult({
+      c,
+      result: await setLegalDetails(
         db,
         c.get("platformAdmin"),
         c.req.valid("json"),

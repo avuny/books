@@ -27,6 +27,17 @@ export const BankTransferDetailsSchema = z.object({
 })
 export type BankTransferDetails = z.infer<typeof BankTransferDetailsSchema>
 
+/** The platform's legal details printed on receipts. Stored as the `billing.legal_details` platform setting. Every field is optional; nothing is invented when empty. */
+export const LegalDetailsSchema = z.object({
+  legalName: z.string().trim().max(160).optional(),
+  taxNumber: z.string().trim().max(60).optional(),
+  address: z.string().trim().max(400).optional(),
+  email: z.string().trim().max(160).optional(),
+  phone: z.string().trim().max(40).optional(),
+  footerNote: z.string().trim().max(500).optional(),
+})
+export type LegalDetails = z.infer<typeof LegalDetailsSchema>
+
 export const BillingInvoiceSchema = z.object({
   id: z.string().uuid(),
   number: z.string().nullable(),

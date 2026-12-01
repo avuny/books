@@ -677,6 +677,18 @@
     "iban": "IBAN (optional)",
     "swift": "SWIFT (optional)",
     "instructions": "Instructions for the buyer (optional)",
+    "legal": {
+      "title": "Receipt legal details",
+      "help": "Printed on buyer receipts. Nothing is printed for a field you leave empty. Receipts show a blank header until you fill this in.",
+      "legalName": "Legal name",
+      "taxNumber": "Tax number",
+      "address": "Address",
+      "email": "Contact email",
+      "phone": "Phone",
+      "footerNote": "Footer note",
+      "save": "Save legal details",
+      "saved": "Legal details saved."
+    },
     "bankSave": "Save bank details",
     "bankSaved": "Bank details saved.",
     "overview": {
