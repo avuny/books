@@ -6,6 +6,7 @@ import type assemblyOrderEn from "./locales/assembly-order/en.json"
 import type authEn from "./locales/auth/en.json"
 import type batchEn from "./locales/batch/en.json"
 import type billOfMaterialsEn from "./locales/bill-of-materials/en.json"
+import type campaignEn from "./locales/campaign/en.json"
 import type customerPaymentEn from "./locales/customer-payment/en.json"
 import type dashboardEn from "./locales/dashboard/en.json"
 import type geoEn from "./locales/geo/en.json"
@@ -50,6 +51,7 @@ type AssemblyOrderMessages = typeof assemblyOrderEn
 type AuthMessages = typeof authEn
 type BatchMessages = typeof batchEn
 type BillOfMaterialsMessages = typeof billOfMaterialsEn
+type CampaignMessages = typeof campaignEn
 type CustomerPaymentMessages = typeof customerPaymentEn
 type DashboardMessages = typeof dashboardEn
 type GeoMessages = typeof geoEn
@@ -101,6 +103,7 @@ declare module "i18next" {
       batch: BatchMessages
       "bill-of-materials": BillOfMaterialsMessages
       billOfMaterials: BillOfMaterialsMessages
+      campaign: CampaignMessages
       "customer-payment": CustomerPaymentMessages
       customerPayment: CustomerPaymentMessages
       dashboard: DashboardMessages

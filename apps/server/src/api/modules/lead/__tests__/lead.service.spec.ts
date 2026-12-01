@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { RoleErrorCode } from "@avuny/contracts"
+import { CampaignErrorCode } from "@avuny/contracts/campaign"
 import { LeadErrorCode } from "@avuny/contracts/lead"
 import { fail } from "@avuny/utils"
 import type { CrmLead } from "@avuny/db"
@@ -369,6 +370,153 @@ describe("lead service", () => {
         status: "NEW",
       },
     })
+  })
+
+  /* --------------------------------------- campaign attribution (CAM-R2) */
+
+  it("attributes a lead to a DRAFT campaign at creation (CAM-R2)", async () => {
+    const t = setup([])
+    const campaigns = {
+      async findAttributableCampaign() {
+        return { id: "campaign-1", status: "DRAFT" }
+      },
+    }
+    const service = createLeadService({
+      repository: t.repository,
+      permissions: t.permissions,
+      activityLog: t.activityLog,
+      modules: t.modules,
+      party: t.party,
+      opportunities: t.opportunities,
+      campaigns,
+    })
+    const result = await service.create(ACTOR, ORG, {
+      ...createInput,
+      campaignId: "campaign-1",
+    })
+    expect(result).toMatchObject({
+      success: true,
+      data: { campaignId: "campaign-1" },
+    })
+    expect(t.repository.rows.get(result.success ? result.data.id : "")?.campaignId).toBe(
+      "campaign-1"
+    )
+  })
+
+  it("attributes a lead to an ACTIVE campaign at creation (CAM-R2)", async () => {
+    const t = setup([])
+    const service = createLeadService({
+      repository: t.repository,
+      permissions: t.permissions,
+      activityLog: t.activityLog,
+      modules: t.modules,
+      party: t.party,
+      opportunities: t.opportunities,
+      campaigns: {
+        async findAttributableCampaign() {
+          return { id: "campaign-1", status: "ACTIVE" }
+        },
+      },
+    })
+    const result = await service.create(ACTOR, ORG, {
+      ...createInput,
+      campaignId: "campaign-1",
+    })
+    expect(result).toMatchObject({
+      success: true,
+      data: { campaignId: "campaign-1" },
+    })
+  })
+
+  it("leaves a lead unattributed when no campaign is supplied (CAM-R2)", async () => {
+    const t = setup([])
+    const result = await t.service.create(ACTOR, ORG, createInput)
+    expect(result).toMatchObject({
+      success: true,
+      data: { campaignId: null },
+    })
+  })
+
+  it("rejects attribution to a COMPLETED campaign (CAM-R2)", async () => {
+    const t = setup([])
+    const service = createLeadService({
+      repository: t.repository,
+      permissions: t.permissions,
+      activityLog: t.activityLog,
+      modules: t.modules,
+      party: t.party,
+      opportunities: t.opportunities,
+      campaigns: {
+        async findAttributableCampaign() {
+          return { id: "campaign-1", status: "COMPLETED" }
+        },
+      },
+    })
+    const result = await service.create(ACTOR, ORG, {
+      ...createInput,
+      campaignId: "campaign-1",
+    })
+    expect(result).toMatchObject({
+      success: false,
+      error: CampaignErrorCode.CRM_CAMPAIGN_NOT_ATTRIBUTABLE,
+    })
+    expect(t.repository.rows.size).toBe(0)
+    expect(t.activityLog.entries).toEqual([])
+  })
+
+  it("rejects attribution to an unknown campaign (CAM-R2)", async () => {
+    const t = setup([])
+    const service = createLeadService({
+      repository: t.repository,
+      permissions: t.permissions,
+      activityLog: t.activityLog,
+      modules: t.modules,
+      party: t.party,
+      opportunities: t.opportunities,
+      campaigns: {
+        async findAttributableCampaign() {
+          return null
+        },
+      },
+    })
+    const result = await service.create(ACTOR, ORG, {
+      ...createInput,
+      campaignId: "campaign-1",
+    })
+    expect(result).toMatchObject({
+      success: false,
+      error: CampaignErrorCode.CRM_CAMPAIGN_NOT_ATTRIBUTABLE,
+    })
+  })
+
+  it("fails closed when the campaign port is absent and a campaign is supplied (CAM-R2)", async () => {
+    const t = setup([])
+    const result = await t.service.create(ACTOR, ORG, {
+      ...createInput,
+      campaignId: "campaign-1",
+    })
+    expect(result).toMatchObject({
+      success: false,
+      error: CampaignErrorCode.CRM_CAMPAIGN_NOT_ATTRIBUTABLE,
+    })
+    expect(t.repository.rows.size).toBe(0)
+  })
+
+  it("rejects a campaign_id field in the patch (CAM-R2)", async () => {
+    const t = setup()
+    const result = await t.service.update(
+      ACTOR,
+      ORG,
+      "lead-1",
+      { contactName: "Ada Byron" },
+      { contactName: "Ada Byron", campaign_id: "campaign-1" }
+    )
+    expect(result).toMatchObject({
+      success: false,
+      error: LeadErrorCode.CRM_INVALID_TRANSITION,
+    })
+    expect(t.repository.rows.get("lead-1")?.campaignId).toBeNull()
+    expect(t.activityLog.entries).toEqual([])
   })
 
   /* ---------------------------------------------------------- get / list */

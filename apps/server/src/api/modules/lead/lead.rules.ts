@@ -67,6 +67,21 @@ export function patchHasStatus(raw: unknown): boolean {
 }
 
 /**
+ * CAM-R2 — first-touch attribution is immutable. A generic update MUST
+ * NOT accept a `campaign_id` field; `UpdateLeadSchema` carries no such
+ * field, so Zod strips the key, and the service must inspect the raw
+ * body. Returns true when the raw patch carries a campaign_id field.
+ */
+export function patchHasCampaignId(raw: unknown): boolean {
+  return (
+    typeof raw === "object" &&
+    raw !== null &&
+    "campaign_id" in raw &&
+    (raw as Record<string, unknown>)["campaign_id"] !== undefined
+  )
+}
+
+/**
  * Maps the Party port's assertActiveCustomer reasons to Lead error codes.
  * Party-side: party_missing → PARTY_NOT_FOUND (404), role_missing →
  * PARTY_ROLE_NOT_FOUND (404), inactive → PARTY_ROLE_INACTIVE (409).
@@ -89,6 +104,7 @@ export const leadRules = {
   canTransition,
   hasDisqualifyReason,
   patchHasStatus,
+  patchHasCampaignId,
   mapPartyNotActiveReason,
 }
 

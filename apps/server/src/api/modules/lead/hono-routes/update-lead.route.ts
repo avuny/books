@@ -4,7 +4,7 @@ import { createOpenAPIRouter, handleResult, getRequestLocale } from "@avuny/hono
 import { fail, globalErrorResponses } from "@avuny/utils"
 import { trans } from "../../../intl/i18next.js"
 import { leadErrorsHttpMap as errors } from "../lead.errors.js"
-import { patchHasStatus } from "../lead.rules.js"
+import { patchHasCampaignId, patchHasStatus } from "../lead.rules.js"
 import { roleErrorsHttpMap } from "../../role/index.js"
 import { jsonError, jsonOk, honoPath } from "./_shared.js"
 import {
@@ -69,6 +69,10 @@ export const updateLeadRoute = ({ service, requireAuth }: RouteDeps) => {
   // (Adding `status` to UpdateLeadSchema was NOT the fix: the contracts
   // test asserts the key is stripped from the parsed output, and the
   // schema deliberately carries no status field.)
+  //
+  // CAM-R2: the same shadow applies to `campaign_id` — a campaign_id-only
+  // patch would 422 before the service's CRM_INVALID_TRANSITION check, so
+  // the guard rejects it here too.
   router.use(honoPath(route.path), async (c, next) => {
     if (c.req.method !== "PATCH") {
       await next()
@@ -82,7 +86,9 @@ export const updateLeadRoute = ({ service, requireAuth }: RouteDeps) => {
       await next()
       return
     }
-    if (!patchHasStatus(raw)) {
+    const hasStatus = patchHasStatus(raw)
+    const hasCampaignId = patchHasCampaignId(raw)
+    if (!hasStatus && !hasCampaignId) {
       await next()
       return
     }
@@ -91,7 +97,9 @@ export const updateLeadRoute = ({ service, requireAuth }: RouteDeps) => {
       c,
       result: fail({
         error: Code.CRM_INVALID_TRANSITION,
-        msg: "Lead status can only change through qualify, disqualify, convert or reopen",
+        msg: hasCampaignId
+          ? "A lead's campaign cannot be changed after creation"
+          : "Lead status can only change through qualify, disqualify, convert or reopen",
       }),
       successStatus: 200,
       errorMap,
