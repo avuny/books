@@ -20,7 +20,17 @@ test("dashboard widget failures show retry rather than plausible zeros, and reco
       body: JSON.stringify({ success: false }),
     })
   )
+  // The layout call took 2 to 3 seconds in parallel CI runs (measured in #423/#407 traces), more than
+  // the default 5s assertion window leaves after sign-in bootstrap. Wait for the real layout response
+  // with its own bounded timeout, then assert the grid.
+  const layout = page.waitForResponse(
+    (r) =>
+      r.url().includes(`/dashboard/organizations/${org.id}/layout`) &&
+      r.status() === 200,
+    { timeout: 20_000 }
+  )
   await page.goto(`/organization/${org.id}`)
+  await layout
   await expect(page.getByTestId("dashboard-grid")).toBeVisible()
   const cards = page.locator('[data-testid^="widget-"]')
   await expect(cards).toHaveCount(4)
