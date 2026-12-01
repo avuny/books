@@ -127,7 +127,7 @@ On:
 
 Enabling: needs setup first. The feature cannot become effective until at least one cash or bank payment account exists and both defaults (receipt and payment) are chosen (the "needs setup" step of the switch). Existing draft payments get the matching default account when posted. Posted payments are never rewritten.
 
-Disabling: new documents go back to the mapped account. Posted documents keep their accounts. Drafts that already chose an account keep it until posted, then post to the mapped account (decision D4 asks whether to block disabling while drafts exist instead).
+Disabling: blocked while unresolved drafts depend on the feature (owner decision D4, general rule in section 6). The blocker list names those drafts. Once none are left, new documents go back to the mapped account. Posted documents keep their accounts.
 
 ### 5.3 `feature.multi_unit`
 
@@ -151,12 +151,13 @@ Every feature has a `touchesPostedData` class. The rule set is generic, so each 
 | Class           | Enable                                                                                                                              | Disable                                                                                                                                                                                   |
 | --------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `none`          | Anytime.                                                                                                                            | Anytime.                                                                                                                                                                                  |
-| `new_documents` | Anytime, after setup if `needsOptIn`. Applies to documents created or posted from then on.                                          | Anytime. Posted documents are never touched. Drafts are re-validated at post time against the then-current rules.                                                                         |
+| `new_documents` | Anytime, after setup if `needsOptIn`. Applies to documents created or posted from then on.                                          | Only when no unresolved draft depends on the feature (owner decision D4). Blockers returned as data. Posted documents are never touched.                                                  |
 | `structural`    | Anytime, after setup if needed.                                                                                                     | Only when a precheck passes. The precheck returns blockers as data (what, how many, a link to fix). No silent data change, no cascade.                                                    |
 | `irreversible`  | Anytime when entitled, after setup if needed. The switch shows a warning and needs an explicit confirmation naming the consequence. | Never from the app. The API refuses with `FEATURE_IRREVERSIBLE`. Only a platform admin action with a reason, and only if the owner later decides such a path should exist, could undo it. |
 
 Common rules:
 
+- **Drafts block disabling (owner decision D4, applies to every toggleable feature, whatever its class).** A feature cannot be turned off while unresolved draft transactions depend on it. The API refuses with `FEATURE_HAS_DRAFTS` and returns the blockers as data: what, how many, and a link to each draft so the user can post or delete it. No draft is changed, moved or deleted automatically. "Depends on" is declared per feature (for example a draft payment that picked a cash or bank account). An irreversible feature never disables, so this rule only matters for the other classes.
 - A change takes effect through a snapshot recompute in the same transaction (R5) and an activity-log event.
 - Disabling a feature other features depend on is refused with the dependents named, unless they are disabled in the same action (R4).
 - A feature never deletes data and never rewrites a posted journal.
@@ -174,7 +175,7 @@ Owner decision: not every feature is irreversible. The class is kept only for fe
 | `multi_currency` (not built)                                                                           | irreversible, to confirm when designed                        | Posted documents and journals would carry foreign amounts and rates. Not decided.           |
 | `period_close`                                                                                         | structural                                                    | Closed periods can be reopened by an admin, so a precheck is enough.                        |
 | `valuation_choice`, `batch_tracking`, `expiry_tracking`                                                | structural per item                                           | Already locked per item once stock exists (item rule). The org switch only gates new items. |
-| `payment_accounts`                                                                                     | new_documents                                                 | Posted documents keep their accounts, nothing needs rewriting (D4 covers drafts).           |
+| `payment_accounts`                                                                                     | new_documents                                                 | Posted documents keep their accounts, nothing needs rewriting. Drafts block disabling (D4). |
 | `multi_unit`                                                                                           | new_documents                                                 | Storage is always in the base unit, so it can be turned off without moving data.            |
 | `tax_rates`, `reservations`, `manual_journals`, `custom_chart`, `custom_roles`, data import and export | new_documents or none                                         | No history to move.                                                                         |
 
@@ -185,7 +186,7 @@ A plan change, add-on removal or override expiry can remove a feature while the 
 1. **Preview first.** The existing plan-change preview (`previewPlanChange`) is extended to list every feature that would stop being effective and the data that depends on it (for example "3 extra warehouses, 120 batches"). The buyer confirms with that list on screen.
 2. **Never delete, never silently change.** After the downgrade the feature is `winding_down`: all data stays readable and reports still work; creating new things that need the feature is blocked with `FEATURE_NOT_IN_PLAN`.
 3. **Per class:**
-   - `none` and `new_documents`: new documents behave as if the feature were off. Open drafts are re-validated at post time.
+   - `none` and `new_documents`: new documents behave as if the feature were off. Disabling by the org admin is blocked while drafts depend on the feature (D4). A downgrade cannot block the change, so open drafts are re-validated at post time.
    - `structural` and `irreversible` (multi-warehouse, bins, period close): frozen. An irreversible feature is never switched off by a downgrade either, it stays enabled in the data and only its use is limited. Stock stays visible in every warehouse, issues and receipts that reduce or receive stock in an existing warehouse are allowed so work does not stop, but no new warehouses, no new transfers, and new documents default to the default warehouse. The org admin can resolve it later with the same precheck as a manual disable.
 4. **Limits** follow R12: over the limit blocks creation only. Reads, edits and deletes work, so the customer can get back under.
 5. **Upgrade restores.** Re-entitling a feature returns it to its previous org switch state and config, because the org row was kept.
@@ -246,7 +247,7 @@ Other bots own sales, purchasing and inventory screens (fleet rules). F1 to F5 n
 - **D1.** Is the three-state model (plan includes, org enabled, effective) what you want, including that a plan can include a feature the org has not switched on?
 - **D2.** Answered. Feature name "Cash & bank accounts". Both customer-side settlements (payments, settled sales) and vendor payments pick an account, with a "Default receipt account" and a "Default payment account".
 - **D3.** Can a single warehouse use bins, or are bins part of multi warehouse (and therefore Pro and irreversible too)?
-- **D4.** When `payment_accounts` is turned off, block it while drafts exist, or let drafts post to the mapped account?
+- **D4.** Answered. A feature cannot be disabled while unresolved draft transactions depend on it: block, with the list of blockers. This is a general rule for all toggleable features (section 6).
 - **D5.** Downgrade of a structural or irreversible feature: freeze (this document), or block the downgrade until the customer cleans up? For an irreversible feature such as multi-warehouse, freeze is the only workable choice, since the switch cannot go back.
 - **D9.** Do you agree with the proposed irreversible list above (multi-warehouse decided, bins if tied to it, multi-currency when built)?
 - **D6.** The starter matrix in section 8: which features belong to which plan?
