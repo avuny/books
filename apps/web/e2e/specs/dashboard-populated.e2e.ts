@@ -1,0 +1,119 @@
+import { execFileSync } from "node:child_process"
+import AxeBuilder from "@axe-core/playwright"
+import { expect, test } from "../fixtures.ts"
+import { createOrganization } from "../support/api.ts"
+import { API_URL, REPO_ROOT } from "../support/env.ts"
+
+for (const v of [
+  { locale: "en", theme: "light", width: 1280 },
+  { locale: "ar", theme: "dark", width: 390 },
+] as const) {
+  test.describe(`populated ledger dashboard ${v.locale} ${v.theme}`, () => {
+    test.use({ locale: v.locale, viewport: { width: v.width, height: 844 } })
+    test("posted journal values reach the dashboard without card overflow", async ({
+      signedInPage: page,
+      account,
+      request,
+    }, testInfo) => {
+      const org = await createOrganization(request, account)
+      execFileSync(
+        "pnpm",
+        [
+          "--filter",
+          "@avuny/books-server",
+          "exec",
+          "tsx",
+          "src/api/test-support/dashboard-e2e-fixture.ts",
+          org.id,
+        ],
+        { cwd: REPO_ROOT, stdio: "pipe" }
+      )
+      const headers = { authorization: `Bearer ${account.accessToken}` }
+      const base = `${API_URL}/api/accounting/organizations/${org.id}`
+      const mappings = await request.get(`${base}/account-mappings`, {
+        headers,
+      })
+      expect(mappings.status()).toBe(200)
+      const items = (await mappings.json()).data.items as {
+        key: string
+        accountId: string
+      }[]
+      const accountId = (key: string) =>
+        items.find((i) => i.key === key)!.accountId
+      const date = new Date().toISOString().slice(0, 10)
+      const entry = await request.post(`${base}/journal-entries`, {
+        headers,
+        data: {
+          date,
+          description: "Dashboard populated e2e",
+          lines: [
+            { accountId: accountId("CASH"), debit: "1234567" },
+            { accountId: accountId("SALES_REVENUE"), credit: "1234567" },
+          ],
+        },
+      })
+      expect(entry.status()).toBe(201)
+      const id = (await entry.json()).data.id as string
+      expect(
+        (
+          await request.post(`${base}/journal-entries/${id}/post`, {
+            headers,
+            data: {},
+          })
+        ).status()
+      ).toBe(200)
+      const income = await request.get(
+        `${API_URL}/api/dashboard/organizations/${org.id}/widgets/income`,
+        { headers }
+      )
+      expect(income.status()).toBe(200)
+      expect((await income.json()).data.data.value).toBe("1234567")
+      await page.addInitScript(
+        ([locale, theme]) => {
+          localStorage.setItem("i18nextLng", locale!)
+          localStorage.setItem("theme", theme!)
+        },
+        [v.locale, v.theme]
+      )
+      await page.goto(`/organization/${org.id}`)
+      await expect(page.getByTestId("kpi-income")).toHaveAttribute(
+        "data-state",
+        "ready"
+      )
+      await page.waitForLoadState("networkidle")
+      await expect(
+        page.locator('[data-state="loading"], [data-state="error"]')
+      ).toHaveCount(0)
+      for (const key of ["income", "cash_on_hand", "net_profit"]) {
+        const card = page.getByTestId(`kpi-${key}`)
+        await expect(card).toContainText(/12,345\.67/)
+        await testInfo.attach(`populated-${v.locale}-${key}`, {
+          body: await card.screenshot({ animations: "disabled" }),
+          contentType: "image/png",
+        })
+      }
+      const cash = page.getByTestId("widget-cash_breakdown")
+      await expect(cash).toContainText(/12,345\.67/)
+      await testInfo.attach(`populated-${v.locale}-cash`, {
+        body: await cash.screenshot({ animations: "disabled" }),
+        contentType: "image/png",
+      })
+      expect(
+        await page.evaluate(
+          () =>
+            document.documentElement.scrollWidth -
+            document.documentElement.clientWidth
+        )
+      ).toBeLessThanOrEqual(0)
+      const axe = await new AxeBuilder({ page })
+        .withTags(["wcag2a", "wcag2aa"])
+        .analyze()
+      expect(
+        axe.violations.map((v) => ({
+          id: v.id,
+          targets: v.nodes.map((n) => n.target),
+        }))
+      ).toEqual([])
+    })
+  })
+}
