@@ -75,7 +75,19 @@ for (const v of [
         },
         [v.locale, v.theme]
       )
+      // The layout and then 14 widget reads share the CI API with another browser.
+      // Wait for the exact successful source read, rather than spending the default
+      // 5-second assertion window on layout/auth/bootstrap as well as the widget.
+      const ready = page.waitForResponse(
+        (response) =>
+          response
+            .url()
+            .includes(`/dashboard/organizations/${org.id}/widgets/income?`) &&
+          response.status() === 200,
+        { timeout: 20_000 }
+      )
       await page.goto(`/organization/${org.id}`)
+      await ready
       await expect(page.getByTestId("kpi-income")).toHaveAttribute(
         "data-state",
         "ready"
