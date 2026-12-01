@@ -30,7 +30,7 @@ export function createCostingValuationRead({ db }: { db: DB }) {
     orgId: string,
     q: CostingValuationQuery
   ): Promise<CostingValuation | null> {
-    const scope = q.locationId ? "location" : q.warehouseId ? "warehouse" : "organization"
+    const scope: CostingValuation["scope"] = q.locationId ? "location" : q.warehouseId ? "warehouse" : "organization"
     const asOfEnd = q.asOf ? `${q.asOf}T23:59:59.999Z` : null
 
     const items = rowsOf<RawRow>(await db.execute(sql`
