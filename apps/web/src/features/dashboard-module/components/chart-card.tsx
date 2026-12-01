@@ -70,7 +70,7 @@ function Bars({ data }: { data: ChartData }) {
           </table>
         </div>
       ) : (
-      <div className="flex h-44 items-end gap-1.5 sm:gap-2" dir="ltr" role="group" aria-label={t("widgets.main_chart")}>
+      <div className="flex h-44 items-end gap-1.5 sm:gap-2" role="group" aria-label={t("widgets.main_chart")}>
         {months.map((m, i) => (
           <button key={m} type="button" onMouseEnter={() => setActive(i)} onFocus={() => setActive(i)} onMouseLeave={() => setActive(null)}
             aria-label={`${m}: ${data.series.map((s) => `${t(`ui.series.${s.key}`)} ${formatDashboardMoney(s.points[i]?.value ?? "0", data.currency, i18n.language)}`).join(", ")}`}
