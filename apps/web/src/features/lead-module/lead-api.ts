@@ -78,6 +78,7 @@ export type RawLead = {
   status: LeadStatus
   disqualifiedReason?: string | null
   convertedPartyId?: string | null
+  campaignId?: string | null
   createdAt: string
   updatedAt: string
   deletedAt?: string | null
@@ -96,6 +97,7 @@ export function normalizeLead(data: RawLead): LeadDto {
     status: data.status,
     disqualifiedReason: data.disqualifiedReason ?? null,
     convertedPartyId: data.convertedPartyId ?? null,
+    campaignId: data.campaignId ?? null,
     createdAt: data.createdAt,
     updatedAt: data.updatedAt,
     deletedAt: data.deletedAt ?? null,
@@ -116,6 +118,7 @@ export function normalizeLeadListItem(data: RawLeadListItem): LeadListItemDto {
     source: data.source ?? null,
     status: data.status,
     convertedPartyId: data.convertedPartyId ?? null,
+    campaignId: data.campaignId ?? null,
     createdAt: data.createdAt,
     updatedAt: data.updatedAt,
     deletedAt: data.deletedAt ?? null,

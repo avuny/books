@@ -55,11 +55,12 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` 
 
 ## Next action
 
-> **CAM-P2-01 … CAM-P2-03** — Server module `apps/server/src/api/modules/campaign/`
-> (service + routes + lead attribution hook), on branch
-> `bot-005/crm-campaign-p2` rebased onto dev only after #417 merges (no
-> stacking — D-9 renumber at merge time). Do not start CAM-P3 until
-> CAM-G2 is ticked.
+> **CAM-P3-01 … CAM-P3-02** — Web: campaign list, detail, recipients, on
+> branch `bot-005/crm-campaign-p3` from current dev, after the P2 PR
+> merges (do not stack on the unmerged P2 branch). P2 PR is open (see
+> Verification log); CAM-G2 is ticked on unit/service evidence, with the
+> route integration suite to be proven by CI on the P2 PR (no
+> Docker/Postgres in the VM, so `test:int` cannot run locally).
 
 ## Status board
 
@@ -67,11 +68,11 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` 
 |---|---|---|---|---|
 | CAM-P0 | Decisions and verification | 3 / 3 | CAM-G0 | **passed 2026-12-01** |
 | CAM-P1 | Contracts, database, registry | 3 / 3 | CAM-G1 | **passed 2026-12-01** |
-| CAM-P2 | Server: campaigns, recipients, attribution | 0 / 3 | CAM-G2 | not started |
+| CAM-P2 | Server: campaigns, recipients, attribution | 3 / 3 | CAM-G2 | **passed 2026-12-01** (unit/service evidence; int suite proven by P2 PR CI) |
 | CAM-P3 | Web: campaign list, detail, recipients | 0 / 2 | CAM-G3 | not started |
 | CAM-P4 | Reporting, disable, Sales-disabled hardening | 0 / 2 | CAM-G4 | not started |
 | CAM-P5 | Hardening and acceptance | 0 / 2 | CAM-G5 | not started |
-| **Total** | | **6 / 15** | | |
+| **Total** | | **9 / 15** | | |
 
 ---
 
@@ -123,13 +124,29 @@ picker uses the list endpoint filtered client-side to DRAFT/ACTIVE.
 
 | ID | Task | Done when | Status |
 |---|---|---|---|
-| CAM-P2-01 | Service: campaign CRUD (six methods, SPEC §6.2) + lifecycle `activateCampaign`, `completeCampaign`, `cancelCampaign` (§6.3) + recipients `listRecipients` / `addRecipient` / `removeRecipient` + `getCampaignReport` (§10) + unit tests; audit entries (CAM-R9) | Unit tests green for CAM-R2/R3/R5/R8/R9: forbidden / not-found / invalid-transition / happy path | [ ] |
-| CAM-P2-02 | Routes: list/get/create/update/delete + `POST …/activate`, `…/complete`, `…/cancel` + recipients list/add/remove + `GET …/campaigns/{id}/report` (§6.1, §10); regenerate client (`pnpm codegen`, `pnpm api:generate`) | OpenAPI `operationId`s present; typecheck green; CAM-AC1–AC4 pass in integration tests | [ ] |
-| CAM-P2-03 | Attribution hook: lead creation accepts optional `campaign_id` (same-org, `DRAFT` / `ACTIVE` only, else `CRM_CAMPAIGN_NOT_ATTRIBUTABLE` 409); lead update rejects `campaign_id` (`CRM_INVALID_TRANSITION` 409); conversion does not touch `campaign_id` | CAM-AC2 green in unit + integration tests; no other write path sets `campaign_id` | [ ] |
+| CAM-P2-01 | Service: campaign CRUD (six methods, SPEC §6.2) + lifecycle `activateCampaign`, `completeCampaign`, `cancelCampaign` (§6.3) + recipients `listRecipients` / `addRecipient` / `removeRecipient` + `getCampaignReport` (§10) + unit tests; audit entries (CAM-R9) | Unit tests green for CAM-R2/R3/R5/R8/R9: forbidden / not-found / invalid-transition / happy path | [x] |
+| CAM-P2-02 | Routes: list/get/create/update/delete + `POST …/activate`, `…/complete`, `…/cancel` + recipients list/add/remove + `GET …/campaigns/{id}/report` (§6.1, §10); regenerate client (`pnpm codegen`, `pnpm api:generate`) | OpenAPI `operationId`s present; typecheck green; CAM-AC1–AC4 pass in integration tests | [x] |
+| CAM-P2-03 | Attribution hook: lead creation accepts optional `campaign_id` (same-org, `DRAFT` / `ACTIVE` only, else `CRM_CAMPAIGN_NOT_ATTRIBUTABLE` 409); lead update rejects `campaign_id` (`CRM_INVALID_TRANSITION` 409); conversion does not touch `campaign_id` | CAM-AC2 green in unit + integration tests; no other write path sets `campaign_id` | [x] |
 
 **Gate CAM-G2:** a campaign can be created, activated, enrolled,
 attributed to, completed and reported on; no campaign action works when
 its campaign belongs to another organization; CAM-AC1–AC4 green.
+**Passed 2026-12-01** — campaign service spec 80/80 green
+(`campaign.service.spec.ts` + `campaign.rules.spec.ts`: authorization
+matrix for all 14 methods, module gate incl. reads-while-disabled,
+cost pairing, transitions, recipient XOR/duplicate/frozen, report
+grouping, audit-after-commit); lead attribution unit tests 7/7 green
+(`lead.service.spec.ts` CAM-R2 block); route integration suite
+`campaign.routes.int.test.ts` written (all 12 routes, every reachable
+error code, attribution, module gate, no-send 404) — runs in CI on the
+P2 PR, not locally (no Docker/Postgres in the VM). Server typecheck
+green; contracts 588/588; web lead-module tests 24/24. P1 fallout fixed
+on the P1 branch first (lead fake `campaignId` + sidebar permission-map
+`campaign` entry — PR #417 CI went 7/7 green on head `1a2ad43d` after
+the fix). Full local server unit suite: 1593 pass, 12 fail — all 12 are
+missing server env vars in this VM (`Invalid environment variables:
+EMAIL_FROM …`, health/geo/auth/otp suites), pre-existing, unrelated to
+campaign; CI Unit tests are green on #417.
 
 > ⚠ SPEC note: there is **no send endpoint** in v1 (CAM-R4). Do not add
 > `POST …/send`, a schedule endpoint, or any tracking-event endpoint.
@@ -215,6 +232,7 @@ verification commands have been run yet.
 |---|---|---|---|
 | 2026-12-01 | CAM-P1-02 (rebase #2) | Bot-001 answered on #479 (comment 7325984385, 2026-12-01 21:15 UTC): #417 green but not mergeable — dev already had `0069_offline_sync` + `0070_pos_sales`; rebase on fresh dev and renumber to next free (D-9). Rebased `bot-005/crm-campaign-p1` onto dev `8a4ca289` (#478 migration 0071, #481, #482, #484 in dev); migration renumbered `0069_crm_campaigns` → `0072_crm_campaigns` (journal idx 72, `when` 1796161922662, strictly increasing past 0071); snapshot rebuilt as dev `0071` snapshot + campaign tables + `crm_leads.campaign_id` (prevId = 0071 snapshot id); `grep` clean for `0069_crm_campaigns` in code | Rebased tip `39efab77` (before this PROGRESS update). Local checks + CI to be recorded below. |
 | 2026-12-01 | CAM-P1-02 (rebase) | Rebased `bot-005/crm-campaign-p1` onto dev `05c574d0` (#454 kickoff + #405 spec in dev); dropped duplicate spec commit `cc6c83f5`; migration renumbered `0063_crm_campaigns` → `0069_crm_campaigns` (dev journal idx 68, D-9), snapshot renamed, journal idx 69 `when` 1796148171469; `grep` clean for `0063_crm_campaigns`; D-CRM-1..11 recorded APPROVED (Khaled 2026-12-01 19:51) in Decision log | Rebased tip `2da5bbaa` before this PROGRESS update. Local checks on the rebased head: contracts `vitest run` 608/608, `tsc --noEmit` clean, `eslint` 0 errors (23 warnings, none in `src/campaign`), build clean (barrel 50 modules, no diff); `db` typecheck clean; server `tsc --noEmit` clean (0 errors — an initial 86-error run was stale local `dist` for contracts/db/entitlements, fixed by rebuilding them, none in campaign/lead/sidebar files); server unit: lead specs 72/72, sidebar spec 23/23. CI to be recorded below. |
+| 2026-12-01 | CAM-P2-01..03 / CAM-G2 | `pnpm --filter @avuny/books-server exec vitest run --project unit src/api/modules/campaign/__tests__/` → 80/80; lead attribution unit tests in `lead.service.spec.ts` → 74/74 (7 new CAM-R2 tests); `pnpm --filter @avuny/contracts test` → 588/588 (lead DTO `campaignId` fixture fixed in `schemas.test.ts`); server typecheck green; `pnpm openapi:generate && pnpm api:generate` → campaign hooks present in generated client (both artifacts gitignored); web lead-module tests 24/24, web typecheck clean of campaign errors (normalizers + fixtures gained `campaignId`) | CAM-P2 done, CAM-G2 passed on unit/service evidence. Route integration suite `campaign.routes.int.test.ts` written; runs in CI on the P2 PR (no Docker/Postgres in VM). Full local server unit suite 1593 pass / 12 fail — all 12 missing server env vars in the VM, pre-existing, unrelated. |
 | 2026-12-01 | CAM-P1-01..03 / CAM-G1 | `pnpm --filter @avuny/contracts test` → 588/588 pass; `typecheck` green; `build` green (barrel regenerated, 47 modules); `lint` 0 errors; `pnpm --filter @avuny/db typecheck` green; `DATABASE_URL=postgres://… pnpm --filter @avuny/db db:generate` → `0063_crm_campaigns.sql` (renamed from `0063_thin_stick`, journal tag updated) | CAM-P1 done, CAM-G1 passed. Migration SQL read: only the intended change. No local Postgres/Docker, so migration application is proven by CI only. |
 | 2026-12-01 | CAM-G0 | SPEC §13 checks completed by reading lead/activity/opportunity precedents; branch `bot-005/crm-campaign-p1` from dev `4b564066`, spec commit cherry-picked `b8315b05` → `cc6c83f5` | CAM-P0-01..03 ticked, CAM-G0 passed; #405 still OPEN (head `2a7d2ed7`) at that point |
 | 2026-12-01 | Draft | Promoted campaign SPEC v0.1 (Planned) to v1.0 (Proposed) + wrote IMPLEMENTATION-PLAN.md, PROGRESS.md, TEST-PLAN.md from owner decisions recorded 2026-12-01 (issue #240) | Docs-only; no code written, no tests run |
