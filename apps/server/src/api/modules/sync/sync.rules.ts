@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto"
 import {
   SYNC_PENDING_PAYMENT_EXPIRY_HOURS,
   SYNC_SCHEMA_VERSION,
@@ -76,19 +77,9 @@ export function stableStringify(value: unknown): string {
     .join(",")}}`
 }
 
-/** Cheap content hash for the idempotency payload comparison (same key + different payload → 422). Not a cryptographic hash. */
+/** SHA-256 (hex) of the canonical JSON of the payload, for the idempotency comparison (same key + different payload → 422). Canonicalisation is stableStringify (key order independent); the hash itself is cryptographic, so two different payloads cannot plausibly collide. Uses node:crypto (sync, like otp.crypto and the warehouse modules); the server runs with the nodejs_compat flag. */
 export function payloadHash(value: unknown): string {
-  const s = stableStringify(value)
-  let h1 = 0xdeadbeef
-  let h2 = 0x41c6ce57
-  for (let i = 0; i < s.length; i++) {
-    const ch = s.charCodeAt(i)
-    h1 = Math.imul(h1 ^ ch, 2654435761)
-    h2 = Math.imul(h2 ^ ch, 1597334677)
-  }
-  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909)
-  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909)
-  return `${(h2 >>> 0).toString(16)}${(h1 >>> 0).toString(16)}`
+  return createHash("sha256").update(stableStringify(value), "utf8").digest("hex")
 }
 
 /**
