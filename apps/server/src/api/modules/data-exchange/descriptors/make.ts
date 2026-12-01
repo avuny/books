@@ -17,6 +17,11 @@ export const EXTERNAL_ID_TARGET: TargetField = {
   type: "text",
 }
 
+/** Marks a field as money: the file carries major currency units, the import converts to minor units (transforms/money.ts). */
+export function money(f: TargetField, kind: NonNullable<TargetField["money"]>): TargetField {
+  return { ...f, money: kind }
+}
+
 export function t(key: string, en: string, ar: string, type: TargetField["type"], required = false): TargetField {
   return { key, label: { en, ar }, required, importable: true, type }
 }

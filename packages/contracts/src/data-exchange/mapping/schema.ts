@@ -99,4 +99,9 @@ export interface TargetField {
   /** False for import-only fields such as the external id. Default true. */
   exportable?: boolean
   type: "text" | "integer" | "decimal" | "date" | "boolean" | "enum" | "ref"
+  /**
+   * Money fields: the person types major currency units and the import converts at the boundary
+   * (amount: integer minor units, rate: minor units per unit as a decimal). See transforms/money.ts.
+   */
+  money?: "amount" | "rate"
 }

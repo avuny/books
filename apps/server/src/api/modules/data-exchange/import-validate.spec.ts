@@ -61,3 +61,46 @@ describe("validateRow external ids", () => {
     expect(r.action).toBe("CREATE")
   })
 })
+
+describe("validateRow money (major units at the import boundary)", () => {
+  const moneyDescriptor = {
+    key: "x",
+    targets: [
+      { key: "cost", label: { en: "c", ar: "c" }, required: false, importable: true, type: "decimal", money: "rate" },
+      { key: "total", label: { en: "t", ar: "t" }, required: false, importable: true, type: "integer", money: "amount" },
+      { key: "plain", label: { en: "p", ar: "p" }, required: false, importable: true, type: "decimal" },
+    ],
+    keyOf: () => "k",
+    validate: () => ({ ok: true }),
+  } as unknown as typeof unitsDescriptor
+  const m = (rules: Array<{ target: string; steps?: Array<{ fn: string }> }>, format: Record<string, unknown> = {}) =>
+    MappingDefinitionSchema.parse({ version: 1, entity: "x", source: {}, format, rules: rules.map((r) => ({ target: r.target, from: { column: r.target }, steps: r.steps ?? [], onEmpty: "ignore" })) })
+  const run = (mapping: ReturnType<typeof m>, cells: string[], currencyExponent?: number) =>
+    validateRow({ ...base, descriptor: moneyDescriptor, mapping, headers: ["cost", "total", "plain"], cells, currencyExponent })
+
+  it("converts major to minor and leaves other fields alone", () => {
+    const r = run(m([{ target: "cost" }, { target: "total" }, { target: "plain" }]), ["5", "125.75", "7.5"])
+    expect(r.input).toEqual({ cost: "500", total: "12575", plain: "7.5" })
+    expect(r.issues).toEqual([])
+  })
+  it("uses the currency exponent", () => {
+    expect(run(m([{ target: "cost" }]), ["5", "", ""], 0).input.cost).toBe("5")
+    expect(run(m([{ target: "cost" }]), ["5", "", ""], 3).input.cost).toBe("5000")
+  })
+  it("does not convert twice when the mapping already has toMinorUnits", () => {
+    const r = run(m([{ target: "cost", steps: [{ fn: "toMinorUnits" }] }]), ["5", "", ""])
+    expect(r.input.cost).toBe("500")
+  })
+  it("reads canonical decimal text produced by an earlier step", () => {
+    const r = run(m([{ target: "cost", steps: [{ fn: "toDecimal" }] }], { decimalSeparator: ",", thousands: "." }), ["1.234,5", "", ""])
+    expect(r.input.cost).toBe("123450")
+  })
+  it("warns when an amount is rounded and rejects non numbers", () => {
+    const rounded = run(m([{ target: "total" }]), ["", "1.005", ""])
+    expect(rounded.input.total).toBe("101")
+    expect(rounded.issues.map((i) => i.code)).toEqual(["IMPORT_MONEY_ROUNDED"])
+    const bad = run(m([{ target: "total" }]), ["", "abc", ""])
+    expect(bad.action).toBe("REJECT")
+    expect(bad.issues[0]?.code).toBe("IMPORT_NUMBER_INVALID")
+  })
+})

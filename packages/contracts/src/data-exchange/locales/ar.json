@@ -168,6 +168,7 @@
         "IMPORT_TOTAL_MISMATCH": "الإجمالي في الملف يختلف عن الإجمالي المحسوب",
         "IMPORT_GROUP_UNBALANCED": "المدين والدائن في هذا القيد غير متساويين",
         "ITEM_OPENING_STOCK_NEW_ONLY": "يمكن تحديد الرصيد الافتتاحي عند إنشاء الصنف فقط",
+        "IMPORT_MONEY_ROUNDED": "تم تقريب المبلغ إلى دقة العملة",
         "IMPORT_DUPLICATE_EXISTING": "موجود مسبقاً أو تم استيراده من قبل"
       }
     },

@@ -1,4 +1,4 @@
-import { applyMapping, type ImportMode, type ImportRowAction, type MappingDefinition, type RowIssue } from "@avuny/contracts"
+import { applyMapping, majorToMinorText, type ImportMode, type ImportRowAction, type MappingDefinition, type RowIssue } from "@avuny/contracts"
 import type { EntityDescriptor } from "./descriptors/types.js"
 import { pickMatch } from "./match-keys.js"
 import { resolveReference, type ReferenceIndex } from "./reference-resolve.js"
@@ -22,6 +22,39 @@ export interface ValidateRowArgs {
   referenceIndexes?: Readonly<Record<string, ReferenceIndex>>
 }
 
+/** Steps whose output is already canonical decimal text ("1234.5", dot separator), so the boundary must not reparse it with the file's separators. */
+const CANONICAL_NUMBER_STEPS = new Set(["toDecimal", "scale", "roundTo", "abs", "negate"])
+
+/**
+ * Money import boundary (owner decision 2026-12-01): the file carries major currency units, rows are stored in
+ * minor units. A rule that already converts with an explicit toMinorUnits step is left alone, so mappings saved
+ * before this rule never convert twice.
+ */
+export function convertMoneyFields(
+  descriptor: EntityDescriptor,
+  mapping: MappingDefinition,
+  input: Record<string, unknown>,
+  exponent: number,
+  issues: RowIssue[]
+): void {
+  for (const target of descriptor.targets) {
+    if (!target.money) continue
+    const raw = input[target.key]
+    if (raw === undefined || raw === null || (typeof raw === "string" && raw.trim() === "")) continue
+    const rule = [...mapping.rules].reverse().find((r) => r.target === target.key)
+    if (rule?.steps.some((st) => st.fn === "toMinorUnits")) continue
+    const canonical = rule?.steps.some((st) => CANONICAL_NUMBER_STEPS.has(st.fn)) ?? false
+    const fmt = canonical ? { decimalSeparator: "." as const, thousands: "" as const } : { decimalSeparator: mapping.format.decimalSeparator, thousands: mapping.format.thousands }
+    const res = majorToMinorText(String(raw), target.money, exponent, fmt)
+    if (!res.ok) {
+      issues.push({ field: target.key, code: "IMPORT_NUMBER_INVALID", severity: "error", params: { fn: "money" } })
+      continue
+    }
+    input[target.key] = res.value
+    if (res.rounded) issues.push({ field: target.key, code: "IMPORT_MONEY_ROUNDED", severity: "warning" })
+  }
+}
+
 export interface ValidatedRow {
   input: Record<string, unknown>
   action: ImportRowAction
@@ -38,6 +71,7 @@ export function validateRow(a: ValidateRowArgs): ValidatedRow {
   const issues: RowIssue[] = [...mapped.issues]
   const input: Record<string, unknown> = {}
   for (const [k, v] of Object.entries(mapped.output)) if (v !== undefined) input[k] = v
+  convertMoneyFields(a.descriptor, a.mapping, input, a.currencyExponent ?? 2, issues)
   let key = a.descriptor.keyOf(input)
   const reject = (): ValidatedRow => ({ input, action: "REJECT", issues, key })
 

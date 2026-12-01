@@ -481,6 +481,7 @@ export function createDataExchangeService(deps: DataExchangeServiceDeps) {
         const index = await deps.referenceIndex?.(ref.entity, orgId)
         if (index) referenceIndexes[ref.entity] = index
       }
+      const currencyExponent = (await deps.currencyExponent?.(orgId)) ?? 2
       const rows = await repo.listRowsAfter(orgId, jobId, cursor, VALIDATE_CHUNK)
       const seen = new Set(rows.length > 0 ? await repo.listAcceptedKeysBefore(orgId, jobId, rows[0]!.rowNo) : [])
       const results = rows.map((row) => {
@@ -493,6 +494,7 @@ export function createDataExchangeService(deps: DataExchangeServiceDeps) {
           seenKeys: seen,
           existingKeys: existing,
           referenceIndexes,
+          currencyExponent,
           externalIds: ownIndex?.external,
           matchIds,
         })

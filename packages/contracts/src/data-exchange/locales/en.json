@@ -168,6 +168,7 @@
         "IMPORT_TOTAL_MISMATCH": "The total in the file differs from the computed total",
         "IMPORT_GROUP_UNBALANCED": "Debits and credits of this entry are not equal",
         "ITEM_OPENING_STOCK_NEW_ONLY": "Opening stock can only be set when an item is created",
+        "IMPORT_MONEY_ROUNDED": "Amount was rounded to the currency's precision",
         "IMPORT_DUPLICATE_EXISTING": "Already exists or was imported before"
       }
     },
