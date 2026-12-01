@@ -10,6 +10,7 @@ import {
   AssemblyOrderListResponseSchema,
   AssemblyPreviewResponseSchema,
   CreateAssemblyOrderSchema,
+  AssemblyTraceResponseSchema,
   PreviewAssemblyOrderSchema,
   RoleErrorCode,
   UpdateAssemblyOrderSchema,
@@ -158,6 +159,17 @@ export const createAssemblyOrderRoutes = ({ service, requireAuth, requirePermiss
   router.openapi(cancel, async (c) => {
     const { orgId, id } = c.req.valid("param")
     return run(c, 200, await service.cancel(c.get("user").id, orgId, id))
+  })
+
+  const trace = createRoute({
+    ...base("read:assembly-order", "get", "/organizations/{orgId}/assembly-orders/{id}/trace", "traceAssemblyOrder", "Component batches that went into the produced batch"),
+    request: { params: ids },
+    responses: { 200: jsonOk("Trace retrieved", AssemblyTraceResponseSchema), ...common },
+  })
+  router.use(honoPath(trace.path), requireAuth)
+  router.openapi(trace, async (c) => {
+    const { orgId, id } = c.req.valid("param")
+    return run(c, 200, await service.trace(c.get("user").id, orgId, id))
   })
 
   return router

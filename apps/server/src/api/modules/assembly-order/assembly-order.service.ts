@@ -18,6 +18,7 @@ import {
   type AssemblyOrderListResponse,
   type AssemblyOutputInput,
   type AssemblyPreviewResponse,
+  type AssemblyTraceResponse,
   type CreateAssemblyOrderInput,
   type UpdateAssemblyOrderInput,
 } from "@avuny/contracts"
@@ -530,6 +531,48 @@ export function createAssemblyOrderService(deps: AssemblyOrderServiceDeps) {
         await audit(orgId, actorId, ASSEMBLY_ORDER_AUDIT_EVENTS.CANCELLED, id)
         const detail = await detailOf(orgId, id, tx)
         return ok({ data: detail! })
+      })
+    },
+
+    /**
+     * SPEC 6.1: which component batches went into the produced batch, with quantities and costs.
+     * Reads the consumption rows written at post, never the movements, so it stays correct for staged
+     * production later (R35). A draft has no consumptions yet.
+     */
+    async trace(actorId: string, orgId: string, id: string): Promise<Result<AssemblyTraceResponse, Code>> {
+      if (!(await can(actorId, P.READ, orgId))) return forbidden()
+      const agg = await repo.findAggregate(orgId, id)
+      if (!agg) return failWith(Err.ASSEMBLY_ORDER_NOT_FOUND)
+      const names = await namesFor(orgId, agg)
+      const output = agg.outputs[0]
+      return ok({
+        data: {
+          orderId: agg.order.id,
+          number: agg.order.number,
+          status: agg.order.status,
+          assemblyDate: agg.order.assemblyDate,
+          output: output
+            ? {
+                itemId: output.itemId,
+                itemName: names.itemNames.get(output.itemId) ?? null,
+                batchId: output.resultBatchId,
+                batchNumber: output.batchNumber,
+                baseQty: output.baseQty,
+                valueMinor: output.resultValueMinor == null ? null : String(output.resultValueMinor),
+              }
+            : null,
+          components: agg.consumptions.map((row) => ({
+            componentId: row.componentId,
+            itemId: row.itemId,
+            itemName: names.itemNames.get(row.itemId) ?? null,
+            fromLocationId: row.fromLocationId,
+            fromLocationName: names.locationNames.get(row.fromLocationId) ?? null,
+            batchId: row.batchId,
+            batchNumber: row.batchId ? (names.batchNumbers.get(row.batchId) ?? null) : null,
+            baseQty: row.baseQty,
+            valueMinor: row.valueMinor == null ? "0" : String(row.valueMinor),
+          })),
+        },
       })
     },
 

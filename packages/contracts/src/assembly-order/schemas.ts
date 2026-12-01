@@ -233,6 +233,43 @@ export const AssemblyOrderListResponseSchema = z.object({
 })
 export type AssemblyOrderListResponse = z.infer<typeof AssemblyOrderListResponseSchema>
 
+/* ---------- trace (SPEC 6.1) ---------- */
+
+/** What went into the produced batch: one row per component batch and location actually consumed. */
+export const AssemblyTraceComponentSchema = z.object({
+  componentId: id,
+  itemId: id,
+  itemName: z.string().nullable(),
+  fromLocationId: id,
+  fromLocationName: z.string().nullable(),
+  batchId: id.nullable(),
+  batchNumber: z.string().nullable(),
+  baseQty: z.string(),
+  valueMinor: z.string(),
+})
+export type AssemblyTraceComponent = z.infer<typeof AssemblyTraceComponentSchema>
+
+export const AssemblyTraceOutputSchema = z.object({
+  itemId: id,
+  itemName: z.string().nullable(),
+  batchId: id.nullable(),
+  batchNumber: z.string().nullable(),
+  baseQty: z.string(),
+  valueMinor: z.string().nullable(),
+})
+export type AssemblyTraceOutput = z.infer<typeof AssemblyTraceOutputSchema>
+
+export const AssemblyTraceResponseSchema = z.object({
+  orderId: id,
+  number: z.string(),
+  status: z.enum(ASSEMBLY_ORDER_STATUSES),
+  assemblyDate: z.string(),
+  /** Null until the order is posted. */
+  output: AssemblyTraceOutputSchema.nullable(),
+  components: z.array(AssemblyTraceComponentSchema),
+})
+export type AssemblyTraceResponse = z.infer<typeof AssemblyTraceResponseSchema>
+
 /* ---------- preview ---------- */
 
 export const AssemblyPreviewComponentSchema = z.object({

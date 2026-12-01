@@ -285,6 +285,7 @@ function makeWorld() {
     components,
     outputs,
     costLines,
+    consumptions,
     items,
     locations,
     factors,
@@ -548,6 +549,60 @@ describe("assembly order service", () => {
     const data = (result as any).data
     expect(data.uncostedItemIds).toEqual(["part"])
     expect(data.estimatedMaterialCostMinor).toBe("0")
+  })
+
+  it("traces a draft with no consumptions yet", async () => {
+    const created = await world.service.create(ACTOR, ORG, world.baseInput())
+    const id = (created as any).data.id
+    const trace = await world.service.trace(ACTOR, ORG, id)
+    expect(trace.success).toBe(true)
+    const data = (trace as any).data
+    expect(data.orderId).toBe(id)
+    expect(data.output.itemId).toBe("kit")
+    expect(data.output.valueMinor).toBeNull()
+    expect(data.components).toEqual([])
+  })
+
+  it("traces the consumed batches of a posted order", async () => {
+    const created = await world.service.create(ACTOR, ORG, world.baseInput())
+    const id = (created as any).data.id
+    const order = world.orders.get(id)!
+    world.orders.set(id, {
+      ...order,
+      status: "POSTED",
+      currency: "USD",
+      materialCostMinor: 300,
+      additionalCostMinor: 0,
+      totalCostMinor: 300,
+      consumeMovementId: "mv-1",
+      produceMovementId: "mv-2",
+      postedAt: NOW,
+    })
+    const line = world.components.get(id)![0]!
+    world.consumptions.set(id, [
+      {
+        id: "cons-1",
+        orgId: ORG,
+        assemblyOrderId: id,
+        componentId: line.id,
+        itemId: "part",
+        fromLocationId: "loc-1",
+        batchId: null,
+        baseQty: "20.000000",
+        postingSeq: 1,
+        movementLineId: "mvl-1",
+        valueMinor: "300",
+        createdAt: NOW,
+        updatedAt: NOW,
+      },
+    ])
+    const trace = await world.service.trace(ACTOR, ORG, id)
+    const data = (trace as any).data
+    expect(data.status).toBe("POSTED")
+    expect(data.components).toHaveLength(1)
+    expect(data.components[0].itemName).toBe("part")
+    expect(data.components[0].baseQty).toBe("20.000000")
+    expect(data.components[0].valueMinor).toBe("300")
   })
 
   it("denies every action without permission", async () => {

@@ -83,6 +83,8 @@ Q8, Q11, Q12, Q13: see README section 5. Q8 and Q12 are decided (owner, 2026-12-
 | 2026-12-01 | P4-01 | `npx drizzle-kit generate` re-run after the 0063 migration | "No schema changes" (journal ends at 0063_assembly_orders) |
 | 2026-12-01 | P4-02, P4-03 | `npx vitest run src/api/modules/assembly-order/assembly-order.service.spec.ts` | 17 passed (create, R1/R3/R7/R21/R24, BOM scaling R8-R10, draft-only edit/cancel/delete, preview estimate, permission denial) |
 | 2026-12-01 | P7-01 | `npx tsc -b --noEmit` (apps/web) | Clean; `npx vite build` clean; `vitest run src/i18n/i18n.test.ts` 3 passed |
+| 2026-12-01 | P7-02 | `GET /assembly-orders/{id}/trace` reads the consumption rows (R35); unit spec covers a draft (no consumptions) and a posted order | 19 unit tests pass |
+| 2026-12-01 | P7-02 | Stock movement labels for `assembly_consume` and `assembly_produce` already exist in en and ar (`packages/contracts/src/stock-movement/locales`) | Verified, no change needed |
 | 2026-12-01 | P4-02 | Server `tsc --noEmit` after the list-row change | Not completed locally: the 2 GB box kills tsc after the contracts rebuild. CI is the check for commits 89da8f4f and 0302872c. |
 
 ## Owner decision record (2026-12-01)
