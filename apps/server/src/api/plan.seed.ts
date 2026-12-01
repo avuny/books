@@ -126,7 +126,8 @@ export async function syncSystemPlans(
  * because the stored snapshot would otherwise lack the key (a missing key reads as locked).
  */
 export async function backfillStarterFeatures(
-  db: Database
+  db: Database,
+  options: { recompute?: boolean } = {}
 ): Promise<{ entitlementsInserted: number; orgsRecomputed: number }> {
   let entitlementsInserted = 0
   for (const def of SYSTEM_PLANS) {
@@ -176,7 +177,7 @@ export async function backfillStarterFeatures(
       .where(eq(plans.id, row.id))
   }
   let orgsRecomputed = 0
-  if (entitlementsInserted > 0) {
+  if (entitlementsInserted > 0 && options.recompute !== false) {
     const orgs = await db.select({ id: organizations.id }).from(organizations)
     for (const o of orgs) {
       await recomputeEntitlements(db, o.id, { cause: "plan_backfill" })

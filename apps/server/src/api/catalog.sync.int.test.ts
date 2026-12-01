@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest"
 import { eq } from "drizzle-orm"
 import {
+  ENTITLEMENT_FEATURE_CATALOG,
   ENTITLEMENT_LIMIT_CATALOG,
   ENTITLEMENT_MODULE_CATALOG,
 } from "@avuny/contracts/entitlement"
@@ -35,7 +36,7 @@ describe("syncCatalog (real database)", () => {
       .where(eq(catalogModules.key, "module.sales"))
     const summary = await syncCatalog(db, {
       modules: ENTITLEMENT_MODULE_CATALOG,
-      features: [],
+      features: ENTITLEMENT_FEATURE_CATALOG,
       limits: ENTITLEMENT_LIMIT_CATALOG,
     })
     expect(summary).toEqual({

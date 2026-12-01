@@ -101,7 +101,7 @@ describe("syncSystemPlans (real database)", () => {
 
   it("backfills starter features once and does not re-add one an admin removed", async () => {
     await syncSystemPlans(db)
-    await backfillStarterFeatures(db)
+    await backfillStarterFeatures(db, { recompute: false })
     const key = "feature.multi_unit"
     const free = await modulesOf("free")
     expect(free.rows.find((r) => r.key === key)?.value).toBe(true)
