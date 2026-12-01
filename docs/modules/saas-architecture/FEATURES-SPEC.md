@@ -223,6 +223,27 @@ Plans stay configured in the admin app. These are starter values for the seed (i
 
 Numbers are placeholders to start the discussion, not market data. Plans and prices need the owner's input (`SPEC.md` matrix note).
 
+## 8b. Setup wizard and Settings (owner decision D7)
+
+Both, with one source of truth. Plan decides what an organization can use. The organization's choice decides what is on.
+
+- **Settings > Modules is the source of truth.** It lists modules (and features) with the same logic as the wizard: on, off, locked by plan, needs another module.
+- **The setup wizard is a one-step shortcut into it.** The user picks a business type, a module preset is preselected, and only what the plan allows is shown. Locked items are visible with an upgrade hint. The step can be skipped, and then the plan's default core modules apply.
+- **Enabling seeds defaults** for that module (for example default accounts or settings the module needs).
+- **Disabling keeps all data.** It is blocked while another enabled module depends on it, or while unresolved drafts depend on it (D4). The blocker list is returned as data.
+- **The registry gets a `requires` field** (list of module or feature keys). It feeds the dependency check, the locked-state hint and the wizard preset.
+- **Enforced in the API**, not only in the sidebar. A hidden menu item is never the guard (section 9).
+
+Schema mapping. The owner's note named three tables from outside our code. Against the real schema on dev:
+
+| Name in the note        | What exists                                                                                           | Use                                                                          |
+| ----------------------- | ----------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `plan_features`         | `plan_entitlements` (per plan version, keyed by catalog key)                                          | Plan decides what can be used. No new table.                                 |
+| `org_feature_overrides` | `organization_entitlement_overrides` (admin overrides) and `organization_entitlements` (the snapshot) | Overrides stay admin-only. The org's own choice is a different thing, below. |
+| `organization_modules`  | `organization_modules` exists (module on/off per organization)                                        | Keep for modules. Features need a per-organization switch, to design in F1.  |
+
+Only the per-organization feature switch is missing; it is added in phase F1 with the `requires` field on `catalog_modules` and `catalog_features`. No other table is needed. Plan entitlements, organization settings and user permissions stay separate (D5).
+
 ## 9. Enforcement design (for later, not built)
 
 - One shared entitlement port in `packages/entitlements`: `isEffective(orgId, key)`, `limitOf(orgId, key)`, with the reason when false. Backed by the snapshot, so no extra query per request.
@@ -255,5 +276,5 @@ Other bots own sales, purchasing and inventory screens (fleet rules). F1 to F5 n
 - **D5.** Answered. Freeze, never block a downgrade, as a global policy for all features. Never delete data. Read-only on frozen features, no new usage, existing drafts preserved but frozen (cancellable if cancelling is allowed), upgrade restores everything immediately, clear notice in the affected module. Backend states `enabled`, `frozen`, `never_enabled`. Plan entitlements, org settings and user permissions stay separate (section 7).
 - **D9.** Do you agree with the proposed irreversible list above (multi-warehouse decided, bins if tied to it, multi-currency when built)?
 - **D6.** The starter matrix in section 8: which features belong to which plan?
-- **D7.** Should a new organization choose features during setup (a short wizard), or start from its plan defaults and switch them later in Settings?
+- **D7.** Answered. Both: Settings is the source of truth, the setup wizard is a skippable one-step shortcut into it (section 8b).
 - **D8.** Do you want a documents-per-month limit and a storage limit, or only users, items, warehouses and organizations?
