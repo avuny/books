@@ -59,9 +59,7 @@ export function createMultiWarehouseGate(
         // The first physical warehouse is always allowed.
         if ((row?.n ?? 0) >= 1)
           refuse =
-            state.reason === "off"
-              ? "FEATURE_OFF"
-              : "FEATURE_NOT_IN_PLAN"
+            state.reason === "off" ? "FEATURE_OFF" : "FEATURE_NOT_IN_PLAN"
       }
     } catch {
       return next()
