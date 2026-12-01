@@ -8,7 +8,13 @@
       "registry": "Registry",
       "roleDefaults": "Role defaults",
       "organizations": "Organizations",
-      "users": "Users"
+      "users": "Users",
+      "gateways": "Gateways",
+      "jobs": "Jobs",
+      "subscriptions": "Subscriptions",
+      "templates": "Templates",
+      "payments": "Payments",
+      "audit": "Audit log"
     },
     "signOut": "Sign out",
     "signingOut": "Signing out…",
@@ -141,6 +147,19 @@
       "confirmingLabel": "Disabling…",
       "cancelLabel": "Cancel"
     },
+    "resetAuthenticator": {
+      "label": "Reset authenticator",
+      "title": "Reset this admin's authenticator?",
+      "description": "Their sessions end now and their current authenticator stops working. You get a one-time link to share with them. They open it, enter their current password and set up a new authenticator. Roles stay as they are.",
+      "confirmLabel": "Reset authenticator",
+      "confirmingLabel": "Resetting…",
+      "cancelLabel": "Cancel",
+      "createdTitle": "Reset link ready",
+      "createdDescription": "Share this link with the admin. It works once, expires in 24 hours and is not shown again. On the page they enter their name, their current password, then scan the new code.",
+      "copyLabel": "Copy link",
+      "copiedLabel": "Copied",
+      "doneLabel": "Done"
+    },
     "detail": {
       "backLabel": "Back to admins",
       "profileTitle": "Profile",
@@ -270,6 +289,13 @@
     "editLabel": "Edit"
   },
   "plans": {
+    "moduleText": {
+      "title": "Module names and descriptions",
+      "hint": "Shown on the pricing page and on locked-module cards. Text only: it never changes access.",
+      "label": "Name",
+      "description": "Description",
+      "save": "Save"
+    },
     "title": "Plans",
     "empty": "No plans yet.",
     "columns": {
@@ -377,6 +403,9 @@
       "labelAr": "Label (Arabic)",
       "icon": "Icon name",
       "order": "Position",
+      "group": "Show under group",
+      "groupDefault": "Registry group",
+      "groupHint": "Display only. If the user cannot see that group, the option stays where it is.",
       "orderHint": "Registry items sit at 10, 20, 30 and so on. Use a number between two to place it there.",
       "hidden": "Hide this link from the sidebar",
       "noPermission": "This never grants or removes a permission. Users keep the access they have.",
@@ -456,6 +485,21 @@
       "limits": "Resolved limits",
       "noLimits": "No snapshot yet.",
       "usageNote": "Usage against limits is not shown yet."
+    },
+    "actions": {
+      "title": "Back office actions",
+      "note": "Every action needs a reason and is written to the audit log.",
+      "reason": "Reason",
+      "assignPlan": "Assign plan",
+      "choosePlan": "Choose a plan",
+      "planAssigned": "Plan assigned.",
+      "extendTrial": "Extend trial (days)",
+      "trialExtended": "Trial extended.",
+      "setOverride": "Grant override",
+      "overrideSet": "Override saved.",
+      "removeOverride": "Remove override",
+      "chooseOverride": "Choose an override",
+      "overrideRemoved": "Override removed."
     }
   },
   "users": {
@@ -488,6 +532,212 @@
       "disabled": "User disabled and signed out everywhere.",
       "enabled": "User enabled.",
       "disableNote": "Disabling signs the user out of every device. A reason is required and is audited."
+    }
+  },
+  "gateways": {
+    "title": "Payment gateways",
+    "description": "Gateways are data. Enable them per environment, set countries, currencies and order. Credentials never live here.",
+    "none": "No gateways yet. Add one below.",
+    "enabled": "enabled",
+    "disabled": "disabled",
+    "secret": {
+      "configured": "secret configured",
+      "missing": "secret missing"
+    },
+    "name": "Name",
+    "sort": "Order",
+    "countries": "Countries (empty = all)",
+    "currencies": "Currencies (empty = all)",
+    "secretRef": "Secret name in the platform Worker",
+    "secretNote": "Only the name of the secret is stored. Set or rotate the secret itself in the Worker secret store.",
+    "reason": "Reason (audited)",
+    "save": "Save",
+    "enable": "Enable",
+    "disable": "Disable",
+    "saved": "Gateway saved.",
+    "nowEnabled": "Gateway enabled.",
+    "nowDisabled": "Gateway disabled. Existing subscriptions keep renewing.",
+    "add": "Add gateway",
+    "addNote": "New gateways start disabled.",
+    "created": "Gateway added."
+  },
+  "jobs": {
+    "title": "Scheduled jobs",
+    "description": "Handlers are code. Enable them, change the schedule (UTC cron, at least 5 minutes apart) and parameters, run now, and read history.",
+    "none": "No jobs registered.",
+    "enabled": "enabled",
+    "disabled": "disabled",
+    "schedule": "Schedule (UTC cron)",
+    "params": "Parameters (JSON)",
+    "lastRun": "Last run",
+    "nextRun": "Next run",
+    "never": "never",
+    "save": "Save",
+    "enable": "Enable",
+    "disable": "Disable",
+    "runNow": "Run now",
+    "history": "History",
+    "hideHistory": "Hide history",
+    "saved": "Job saved",
+    "ran": "Job ran",
+    "badJson": "Parameters must be valid JSON object",
+    "noRuns": "No runs yet",
+    "status": {
+      "running": "running",
+      "succeeded": "succeeded",
+      "failed": "failed"
+    },
+    "by": {
+      "cron": "cron",
+      "admin": "admin"
+    },
+    "processed": "processed"
+  },
+  "subscriptions": {
+    "title": "Subscriptions",
+    "description": "Every subscription with its plan and status. Cancel at period end, cancel now, undo a scheduled cancel, or move to another plan. Each action needs a reason and is audited.",
+    "search": "Search organization name or code",
+    "allStatuses": "All statuses",
+    "none": "No subscriptions found.",
+    "trialEnds": "Trial ends",
+    "periodEnd": "Period ends",
+    "pastDueSince": "Past due since",
+    "actions": "Actions",
+    "close": "Close",
+    "reason": "Reason (required)",
+    "cancelAtEnd": "Cancel at period end",
+    "cancelNow": "Cancel now",
+    "resume": "Resume",
+    "choosePlan": "Choose plan",
+    "change": "Change plan",
+    "cancelScheduled": "Cancellation scheduled",
+    "canceledNow": "Subscription canceled",
+    "resumed": "Subscription resumed",
+    "changed": "Plan changed",
+    "status": {
+      "created": "created",
+      "trialing": "trialing",
+      "active": "active",
+      "past_due": "past due",
+      "canceling": "canceling",
+      "canceled": "canceled",
+      "expired": "expired"
+    }
+  },
+  "templates": {
+    "title": "Notification templates",
+    "description": "Customer messages are data. Edit the text per language. Only the listed variables are allowed. The send log below shows each message once per period.",
+    "customized": "edited",
+    "starter": "starter text",
+    "variables": "Variables",
+    "subject": "Subject",
+    "body": "Body",
+    "preview": "Preview",
+    "save": "Save",
+    "sendTest": "Send test to me",
+    "saved": "Template saved",
+    "testSent": "Test sent to",
+    "logTitle": "Recent sends",
+    "logNone": "Nothing sent yet."
+  },
+  "audit": {
+    "title": "Audit log",
+    "description": "Every admin change, newest first. Values under credential-looking keys are masked.",
+    "resource": "Resource (e.g. payment)",
+    "action": "Action (e.g. confirm)",
+    "none": "No events match.",
+    "system": "System",
+    "details": "Before and after",
+    "newer": "Newer",
+    "older": "Older"
+  },
+  "payments": {
+    "title": "Payments",
+    "description": "Bank transfers wait here for review. Confirm a transfer after you see the money in the bank account: the invoice is paid and the subscription activates. Reject with a reason if the proof does not match. Each decision is audited.",
+    "allStatuses": "All statuses",
+    "none": "No payments yet.",
+    "status": {
+      "pending": "Pending",
+      "succeeded": "Confirmed",
+      "failed": "Failed",
+      "rejected": "Rejected",
+      "refunded": "Refunded"
+    },
+    "invoice": "Invoice",
+    "reference": "Transfer reference",
+    "proof": "Proof",
+    "note": "Note (optional)",
+    "reason": "Reason for rejecting",
+    "confirm": "Confirm payment",
+    "reject": "Reject",
+    "confirmed": "Payment confirmed.",
+    "rejected": "Payment rejected.",
+    "refundReason": "Reason for refund",
+    "refund": "Record refund",
+    "refunded": "Refund recorded.",
+    "refundNote": "Records the refund in the ledger only. Send the money back from the bank or the gateway dashboard yourself; the subscription is not changed.",
+    "bankTitle": "Bank details for transfers",
+    "bankHelp": "Buyers see these when they pay by bank transfer.",
+    "bankName": "Bank name",
+    "accountName": "Account name",
+    "accountNumber": "Account number",
+    "iban": "IBAN (optional)",
+    "swift": "SWIFT (optional)",
+    "instructions": "Instructions for the buyer (optional)",
+    "legal": {
+      "title": "Receipt legal details",
+      "help": "Printed on buyer receipts. Nothing is printed for a field you leave empty. Receipts show a blank header until you fill this in.",
+      "legalName": "Legal name",
+      "taxNumber": "Tax number",
+      "address": "Address",
+      "email": "Contact email",
+      "phone": "Phone",
+      "footerNote": "Footer note",
+      "save": "Save legal details",
+      "saved": "Legal details saved."
+    },
+    "bankSave": "Save bank details",
+    "bankSaved": "Bank details saved.",
+    "overview": {
+      "title": "Billing overview",
+      "description": "Totals are per currency and never mixed. Paid and refunded cover the last 30 days.",
+      "pending": "Payments waiting for review",
+      "openInvoices": "Open invoices",
+      "paid": "Paid",
+      "refunded": "Refunded",
+      "subscriptions": "Subscriptions by status",
+      "none": "None",
+      "exportPayments": "Export payments (CSV)",
+      "exportInvoices": "Export invoices (CSV)",
+      "exporting": "Preparing…"
+    },
+    "invoices": {
+      "title": "Invoices",
+      "description": "What organizations were billed, newest first. An open invoice with no money against it can be voided.",
+      "allStatuses": "All statuses",
+      "none": "No invoices.",
+      "draftNumber": "Draft",
+      "paid": "Paid",
+      "reasonLabel": "Reason for voiding",
+      "void": "Void invoice",
+      "voiding": "Voiding…",
+      "voided": "Invoice voided.",
+      "status": {
+        "draft": "Draft",
+        "open": "Open",
+        "paid": "Paid",
+        "void": "Void",
+        "uncollectible": "Uncollectible"
+      }
+    },
+    "events": {
+      "title": "Gateway events",
+      "description": "Every callback from a payment gateway, newest first. Secrets are hidden.",
+      "none": "No gateway events yet.",
+      "allOutcomes": "All outcomes",
+      "payload": "Payload",
+      "replay": "Replay",
+      "replayed": "Event replayed. The outcome above is updated."
     }
   }
 }

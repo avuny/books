@@ -8,6 +8,12 @@ import { z } from "@avuny/zod"
 export const PlatformOrganizationErrorCode = {
   ORGANIZATION_NOT_FOUND: "ORGANIZATION_NOT_FOUND",
   INVALID_CURSOR: "INVALID_CURSOR",
+  PLAN_NOT_FOUND: "PLAN_NOT_FOUND",
+  PLAN_NOT_PUBLISHED: "PLAN_NOT_PUBLISHED",
+  ALREADY_ON_PLAN: "ALREADY_ON_PLAN",
+  NO_TRIAL: "NO_TRIAL",
+  ENTITLEMENT_KEY_UNKNOWN: "ENTITLEMENT_KEY_UNKNOWN",
+  OVERRIDE_NOT_FOUND: "OVERRIDE_NOT_FOUND",
 } as const
 export type PlatformOrganizationErrorCode =
   (typeof PlatformOrganizationErrorCode)[keyof typeof PlatformOrganizationErrorCode]
@@ -84,3 +90,32 @@ export const PlatformOrganizationDetailSchema = PlatformOrganizationListItemSche
 export type PlatformOrganizationDetail = z.infer<typeof PlatformOrganizationDetailSchema>
 
 export const PlatformOrganizationParamsSchema = z.object({ orgId: z.string().uuid() })
+
+/** Back office actions on one organization (A4-02, S5-03). Every action needs a reason and is audited. */
+const ReasonSchema = z.string().trim().min(1).max(500)
+
+export const PlatformAssignPlanSchema = z.object({
+  planId: z.string().uuid(),
+  reason: ReasonSchema,
+})
+export type PlatformAssignPlan = z.infer<typeof PlatformAssignPlanSchema>
+
+export const PlatformExtendTrialSchema = z.object({
+  days: z.number().int().min(1).max(90),
+  reason: ReasonSchema,
+})
+export type PlatformExtendTrial = z.infer<typeof PlatformExtendTrialSchema>
+
+export const PlatformSetOverrideSchema = z.object({
+  key: z.string().min(3).max(100),
+  value: z.union([z.boolean(), z.string().max(100), z.number().int()]),
+  reason: ReasonSchema,
+  expiresAt: z.string().datetime().nullable().optional(),
+})
+export type PlatformSetOverride = z.infer<typeof PlatformSetOverrideSchema>
+
+export const PlatformRemoveOverrideSchema = z.object({
+  key: z.string().min(3).max(100),
+  reason: ReasonSchema,
+})
+export type PlatformRemoveOverride = z.infer<typeof PlatformRemoveOverrideSchema>

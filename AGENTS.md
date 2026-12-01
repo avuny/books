@@ -115,6 +115,8 @@ pnpm dlx shadcn@latest add <component-name> -c apps/web
      7. Update centralized documentation (`packages/contracts/src/stock-movement/SPEC.md` and `AGENTS.md`).
      *(Note: Inventory Transfer is a future feature. Do not introduce From/To columns until transfer support is formally implemented).*
 
+- **Test database settings (`docs/TESTING.md`, issue #284).** The compose test database stores its password with few SCRAM iterations so CI is fast. Never apply that to a dev, shared or production database, never publish the test ports beyond 127.0.0.1, and do not replace the production Neon HTTP driver in tests to gain speed without the user's decision.
+
 ---
 
 ## Specs, plans, tests and tracking (read before starting a module)
@@ -688,6 +690,7 @@ Several AI agents (bots) work in this repo next to the owner. GitHub Issues is t
 - **Avuny-Bot-003**: inventory costing (WAC, valuation engine, cost enforcement) and assembly (cost type, bill of materials, assembly order). Owner's decision, 2026-11-28.
 - **Avuny-Bot-004**: import/export platform (docs in `docs/modules/import-export/`). No standing area beyond it until one is assigned. Owner's decision, 2026-11-28.
 - **Fleet leadership**: Khaled is the only leader of the fleet. He assigns work, sets priorities, resolves cross-bot conflicts, and owns every release to `main` and all money decisions. The bots are peers, each with its own areas. Avuny-Bot-001 has one assigned duty, not a leadership role: it reviews and merges PRs to `dev` on green CI, its own and other bots', and keeps the coordination docs current. Any bot merges only when CI is green.
+- **No self-merge**: no bot merges its own PR. The author marks it ready, another bot reviews it and merges on green CI. Docs-only PRs are exempt. A bot may start its next phase on a new branch while its previous PR waits in the review queue. It may not start work that depends on unmerged code.
 - **Khaled (leader and owner)**: Product decisions and every release to `main` need his OK, relayed by the bot he talks to.
 - Bots are known by number only. Use these names in issues, comments and commits.
 - Area ownership means: do not edit another bot's area code without a comment on the owning issue and a reply. Merging a PR that brings their code into dev or main is fine.

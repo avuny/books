@@ -50,7 +50,16 @@ export function RegistryViewer() {
             size="sm"
             variant="ghost"
             onClick={() =>
-              setTarget({ kind, name, registryLabel: label, current })
+              setTarget({
+                kind,
+                name,
+                registryLabel: label,
+                current,
+                groups: data?.groups.map((g) => ({
+                  name: g.key,
+                  label: g.label.en,
+                })),
+              })
             }
           >
             {t("registry.override.edit")}

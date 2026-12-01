@@ -17,6 +17,9 @@ The `verify` job also runs `scripts/check-wrangler-vars.mjs` on `apps/platform-s
 4. Set GitHub Actions variables: `VITE_PLATFORM_API_URL` (the platform API origin, for example `https://avuny-platform-api.khaledeveloper.workers.dev`) and `PLATFORM_DEPLOY_ENABLED=true`.
 5. Create the first platform admin with `pnpm --filter @avuny/platform-server bootstrap:admin` against the platform database.
 
+## CI/CD behavior (on push to main)
+Order: verify, then the deploy job: platform preflight (fails before any database change if `VITE_PLATFORM_API_URL` or a platform Worker secret is missing), migrate and verify the newest migration is applied, seed, deploy Books API and web, deploy platform API and web, then the smoke job (health, web root and a CORS preflight for the platform API). Migrations use the Books `PRODUCTION_DATABASE_URL`; the platform Worker's own role must have privileges on new tables (grant after each migration batch, or use default privileges).
+
 ## Check after the first deploy
 - `GET <platform api>/api/health` returns 200.
 - The platform web origin loads and sign-in reaches the API (CORS allows only the platform web origin).
@@ -24,3 +27,15 @@ The `verify` job also runs `scripts/check-wrangler-vars.mjs` on `apps/platform-s
 
 ## Non-secret values
 Non-secret Worker vars live in each `wrangler.jsonc`. A deploy replaces dashboard-set plain variables, so do not set non-secret values in the dashboard.
+
+## Payment gateway secrets
+
+Each gateway row in the admin app (Payment gateways) has a `secretRef`: the NAME of a Worker secret (an environment variable name: uppercase letters, digits and underscores, 3 to 64 characters, starting with a letter, for example `PAYMOB_TEST`; the API and a database check refuse anything else, and names the platform itself uses are reserved) that holds one JSON object of that gateway's keys, for example `{"apiKey":"...","webhookSecret":"..."}`. Set the same secret on BOTH Workers: the platform Worker verifies webhooks (`POST /api/webhooks/<code>`) and the Books Worker opens checkouts. Set `BILLING_MODE` to `live` on both only when the live rows are ready (default `test`). Gateway callbacks go to `https://<platform-worker>/api/webhooks/<code>`. A gateway turns off immediately when its row is disabled.
+
+### Paymob
+
+Admin app: Payment gateways, add `paymob`. Config (JSON): `{"integrationIds":[<card integration id>],"webhookBaseUrl":"https://<platform-worker-origin>"}`; optional `baseUrl`, `fallbackPhone`. Secret (JSON, named by the row's secretRef): `{"secretKey":"...","publicKey":"...","hmacSecret":"..."}`. Paymob uses the same URL for test and live; use test keys and test integration ids in the `test` row. The callback URL is sent per checkout, so nothing to paste in the Paymob dashboard except that the HMAC secret matches.
+
+### Stripe
+
+Admin app: Payment gateways, add `stripe` (currencies as the account allows). Secret: `{"secretKey":"sk_...","webhookSecret":"whsec_..."}`. In the Stripe dashboard add a webhook endpoint `https://<platform-worker-origin>/api/webhooks/stripe` for `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed` and `checkout.session.expired`. Stripe needs a business in a supported country before live use.

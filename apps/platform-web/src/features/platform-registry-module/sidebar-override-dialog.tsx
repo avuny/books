@@ -16,6 +16,10 @@ import {
 } from "@workspace/ui/components/dialog"
 import { Input } from "@workspace/ui/components/input"
 import { Label } from "@workspace/ui/components/label"
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from "@workspace/ui/components/native-select"
 
 import {
   getPlatformListSidebarOverridesQueryKey,
@@ -33,7 +37,10 @@ export interface OverrideTarget {
     icon: string | null
     sortOrder: number | null
     hidden: boolean | null
+    groupName?: string | null
   } | null
+  /** Registry headings an option can be moved under (name and label). */
+  groups?: { name: string; label: string }[]
 }
 
 const blank = (v: string) => (v.trim() === "" ? null : v.trim())
@@ -73,6 +80,7 @@ function Form({
   const [icon, setIcon] = useState(c?.icon ?? "")
   const [sortOrder, setSortOrder] = useState(c?.sortOrder?.toString() ?? "")
   const [hidden, setHidden] = useState(c?.hidden ?? false)
+  const [groupName, setGroupName] = useState(c?.groupName ?? "")
   const [error, setError] = useState<string | null>(null)
 
   const done = async () => {
@@ -101,6 +109,7 @@ function Form({
           icon: blank(icon),
           sortOrder: order,
           hidden: hidden ? true : null,
+          groupName: groupName === "" ? null : groupName,
         },
       })
       await done()
@@ -171,6 +180,28 @@ function Form({
               {t("registry.override.orderHint")}
             </p>
           </div>
+          {target.kind === "option" && target.groups && (
+            <div className="space-y-1">
+              <Label htmlFor="ov-group">{t("registry.override.group")}</Label>
+              <NativeSelect
+                id="ov-group"
+                value={groupName}
+                onChange={(e) => setGroupName(e.target.value)}
+              >
+                <NativeSelectOption value="">
+                  {t("registry.override.groupDefault")}
+                </NativeSelectOption>
+                {target.groups.map((g) => (
+                  <NativeSelectOption key={g.name} value={g.name}>
+                    {g.label}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+              <p className="text-xs text-muted-foreground">
+                {t("registry.override.groupHint")}
+              </p>
+            </div>
+          )}
           <div className="flex items-center gap-2">
             <Checkbox
               id="ov-hidden"

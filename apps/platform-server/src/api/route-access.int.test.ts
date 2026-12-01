@@ -26,6 +26,12 @@ import {
 import { PLATFORM_ADMIN_ROUTE_ACCESS } from "./modules/platform-admin/platform-admin.permissions.js"
 import { PLATFORM_REGISTRY_ROUTE_ACCESS } from "./modules/platform-registry/platform-registry.permissions.js"
 import { PLATFORM_ORGANIZATION_ROUTE_ACCESS } from "./modules/platform-organization/platform-organization.permissions.js"
+import { PAYMENT_PROVIDER_ROUTE_ACCESS } from "./modules/payment-provider/payment-provider.permissions.js"
+import { PLATFORM_JOB_ROUTE_ACCESS } from "./modules/platform-job/platform-job.permissions.js"
+import { PLATFORM_NOTIFICATION_ROUTE_ACCESS } from "./modules/platform-notification/platform-notification.permissions.js"
+import { PLATFORM_SUBSCRIPTION_ROUTE_ACCESS } from "./modules/platform-subscription/platform-subscription.permissions.js"
+import { PLATFORM_PAYMENT_ROUTE_ACCESS } from "./modules/platform-payment/platform-payment.permissions.js"
+import { PLATFORM_AUDIT_ROUTE_ACCESS } from "./modules/platform-audit/platform-audit.permissions.js"
 import { PLATFORM_USER_ROUTE_ACCESS } from "./modules/platform-user/platform-user.permissions.js"
 import { PLATFORM_SEED_CHANGE_ROUTE_ACCESS } from "./modules/platform-seed-change/platform-seed-change.permissions.js"
 import { PLATFORM_PLAN_ROUTE_ACCESS } from "./modules/platform-plan/platform-plan.permissions.js"
@@ -177,6 +183,12 @@ const ROUTE_ACCESS: Record<string, PlatformRouteAccess> = {
   ...PLATFORM_SEED_CHANGE_ROUTE_ACCESS,
   ...PLATFORM_ORGANIZATION_ROUTE_ACCESS,
   ...PLATFORM_USER_ROUTE_ACCESS,
+  ...PAYMENT_PROVIDER_ROUTE_ACCESS,
+  ...PLATFORM_JOB_ROUTE_ACCESS,
+  ...PLATFORM_NOTIFICATION_ROUTE_ACCESS,
+  ...PLATFORM_SUBSCRIPTION_ROUTE_ACCESS,
+  ...PLATFORM_PAYMENT_ROUTE_ACCESS,
+  ...PLATFORM_AUDIT_ROUTE_ACCESS,
 }
 
 const ADMIN_ID = "11111111-1111-4111-8111-111111111111"
@@ -212,6 +224,11 @@ const REQUESTS: Record<
     path: `/platform-admins/${ADMIN_ID}/disable`,
     body: {},
   },
+  "POST /platform-admins/{adminId}/reset-authenticator": {
+    method: "POST",
+    path: `/platform-admins/${ADMIN_ID}/reset-authenticator`,
+    body: {},
+  },
   "GET /platform-roles": { method: "GET", path: "/platform-roles" },
   "POST /platform-roles": {
     method: "POST",
@@ -237,6 +254,127 @@ const REQUESTS: Record<
     body: { key: "denied_clone", name: "Denied clone" },
   },
   "GET /platform-registry": { method: "GET", path: "/platform-registry" },
+  "GET /payment-providers": { method: "GET", path: "/payment-providers" },
+  "POST /payment-providers": {
+    method: "POST",
+    path: "/payment-providers",
+    body: { code: "denied", name: "Denied" },
+  },
+  "PATCH /payment-providers/{providerId}": {
+    method: "PATCH",
+    path: `/payment-providers/${ROLE_ID}`,
+    body: { name: "Denied" },
+  },
+  "GET /platform-jobs": { method: "GET", path: "/platform-jobs" },
+  "PATCH /platform-jobs/{jobKey}": {
+    method: "PATCH",
+    path: "/platform-jobs/override.expiry",
+    body: { enabled: false },
+  },
+  "POST /platform-jobs/{jobKey}/run": {
+    method: "POST",
+    path: "/platform-jobs/override.expiry/run",
+  },
+  "GET /platform-jobs/{jobKey}/runs": {
+    method: "GET",
+    path: "/platform-jobs/override.expiry/runs",
+  },
+  "GET /platform-subscriptions": {
+    method: "GET",
+    path: "/platform-subscriptions",
+  },
+  "POST /platform-subscriptions/{subscriptionId}/cancel": {
+    method: "POST",
+    path: `/platform-subscriptions/${ROLE_ID}/cancel`,
+    body: { reason: "denied test" },
+  },
+  "POST /platform-subscriptions/{subscriptionId}/resume": {
+    method: "POST",
+    path: `/platform-subscriptions/${ROLE_ID}/resume`,
+    body: { reason: "denied test" },
+  },
+  "POST /platform-subscriptions/{subscriptionId}/change": {
+    method: "POST",
+    path: `/platform-subscriptions/${ROLE_ID}/change`,
+    body: { planId: ROLE_ID, reason: "denied test" },
+  },
+  "GET /platform-payments": { method: "GET", path: "/platform-payments" },
+  "GET /platform-audit": { method: "GET", path: "/platform-audit" },
+  "POST /platform-payments/{paymentId}/confirm": {
+    method: "POST",
+    path: `/platform-payments/${ROLE_ID}/confirm`,
+    body: {},
+  },
+  "POST /platform-payments/{paymentId}/reject": {
+    method: "POST",
+    path: `/platform-payments/${ROLE_ID}/reject`,
+    body: { reason: "denied test" },
+  },
+  "POST /platform-payments/{paymentId}/refund": {
+    method: "POST",
+    path: `/platform-payments/${ROLE_ID}/refund`,
+    body: { reason: "denied test", idempotencyKey: "denied-test-key" },
+  },
+  "GET /platform-billing-export": {
+    method: "GET",
+    path: "/platform-billing-export?kind=payments",
+  },
+  "GET /platform-billing-metrics": {
+    method: "GET",
+    path: "/platform-billing-metrics",
+  },
+  "GET /platform-legal-details": {
+    method: "GET",
+    path: "/platform-legal-details",
+  },
+  "PUT /platform-legal-details": {
+    method: "PUT",
+    path: "/platform-legal-details",
+    body: {},
+  },
+  "GET /platform-invoices": { method: "GET", path: "/platform-invoices" },
+  "POST /platform-invoices/{invoiceId}/void": {
+    method: "POST",
+    path: `/platform-invoices/${ROLE_ID}/void`,
+    body: { reason: "denied test" },
+  },
+  "POST /platform-provider-events/{eventId}/replay": {
+    method: "POST",
+    path: `/platform-provider-events/${ROLE_ID}/replay`,
+    body: {},
+  },
+  "GET /platform-provider-events": {
+    method: "GET",
+    path: "/platform-provider-events",
+  },
+  "GET /platform-bank-details": {
+    method: "GET",
+    path: "/platform-bank-details",
+  },
+  "PUT /platform-bank-details": {
+    method: "PUT",
+    path: "/platform-bank-details",
+    body: { bankName: "B", accountName: "A", accountNumber: "1" },
+  },
+  "GET /platform-templates": { method: "GET", path: "/platform-templates" },
+  "PUT /platform-templates/{templateKey}/{locale}": {
+    method: "PUT",
+    path: "/platform-templates/trial.ending_reminder/en",
+    body: { subject: "Denied", body: "Denied" },
+  },
+  "POST /platform-templates/{templateKey}/{locale}/preview": {
+    method: "POST",
+    path: "/platform-templates/trial.ending_reminder/en/preview",
+    body: { subject: "Denied", body: "Denied" },
+  },
+  "POST /platform-templates/{templateKey}/{locale}/test": {
+    method: "POST",
+    path: "/platform-templates/trial.ending_reminder/en/test",
+  },
+  "GET /platform-notification-log": {
+    method: "GET",
+    path: "/platform-notification-log",
+  },
   "GET /platform-users": { method: "GET", path: "/platform-users" },
   "GET /platform-users/{userId}": {
     method: "GET",
@@ -254,6 +392,26 @@ const REQUESTS: Record<
   "POST /platform-users/{userId}/revoke-sessions": {
     method: "POST",
     path: `/platform-users/${ROLE_ID}/revoke-sessions`,
+  },
+  "POST /platform-organizations/{orgId}/assign-plan": {
+    method: "POST",
+    path: `/platform-organizations/${ROLE_ID}/assign-plan`,
+    body: { planId: ROLE_ID, reason: "denied" },
+  },
+  "POST /platform-organizations/{orgId}/extend-trial": {
+    method: "POST",
+    path: `/platform-organizations/${ROLE_ID}/extend-trial`,
+    body: { days: 1, reason: "denied" },
+  },
+  "POST /platform-organizations/{orgId}/overrides": {
+    method: "POST",
+    path: `/platform-organizations/${ROLE_ID}/overrides`,
+    body: { key: "module.sales", value: true, reason: "denied" },
+  },
+  "POST /platform-organizations/{orgId}/overrides/remove": {
+    method: "POST",
+    path: `/platform-organizations/${ROLE_ID}/overrides/remove`,
+    body: { key: "module.sales", reason: "denied" },
   },
   "GET /platform-organizations": {
     method: "GET",
@@ -319,6 +477,11 @@ const REQUESTS: Record<
     path: "/platform-sidebar-overrides/option/denied",
   },
   "GET /platform-catalog": { method: "GET", path: "/platform-catalog" },
+  "PUT /platform-catalog/modules/{moduleKey}": {
+    method: "PUT",
+    path: "/platform-catalog/modules/clients",
+    body: { label: "Denied", description: "" },
+  },
   "GET /platform-plans": { method: "GET", path: "/platform-plans" },
   "GET /platform-plans/pricing-preview": {
     method: "GET",

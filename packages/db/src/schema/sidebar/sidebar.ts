@@ -110,6 +110,8 @@ export const sidebarOverrides = pgTable(
     icon: text("icon"),
     sortOrder: integer("sortOrder"),
     hidden: boolean("hidden"),
+    // Options only: show under this other heading (A3-02).
+    groupName: text("groupName"),
     updatedBy: text("updatedBy"),
     createdAt: timestamp("createdAt", { precision: 3 }).notNull().defaultNow(),
     updatedAt: timestamp("updatedAt", { precision: 3 })

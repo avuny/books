@@ -1,14 +1,20 @@
 import type accountingEn from "./locales/accounting/en.json"
+import type activityEn from "./locales/activity/en.json"
 import type adminEn from "./locales/admin/en.json"
+import type assemblyCostTypeEn from "./locales/assembly-cost-type/en.json"
 import type authEn from "./locales/auth/en.json"
 import type batchEn from "./locales/batch/en.json"
+import type billOfMaterialsEn from "./locales/bill-of-materials/en.json"
 import type customerPaymentEn from "./locales/customer-payment/en.json"
+import type dashboardEn from "./locales/dashboard/en.json"
 import type geoEn from "./locales/geo/en.json"
 import type inventoryAdjustmentEn from "./locales/inventory-adjustment/en.json"
 import type inventoryCostingEn from "./locales/inventory-costing/en.json"
 import type inventoryTransferEn from "./locales/inventory-transfer/en.json"
 import type itemEn from "./locales/item/en.json"
 import type itemCategoryEn from "./locales/item-category/en.json"
+import type leadEn from "./locales/lead/en.json"
+import type opportunityEn from "./locales/opportunity/en.json"
 import type organizationEn from "./locales/organization/en.json"
 import type organizationInvitationEn from "./locales/organization-invitation/en.json"
 import type organizationUserEn from "./locales/organization-user/en.json"
@@ -17,6 +23,7 @@ import type partyEn from "./locales/party/en.json"
 import type paymentTermEn from "./locales/payment-term/en.json"
 import type purchaseOrderEn from "./locales/purchase-order/en.json"
 import type purchaseReceiptEn from "./locales/purchase-receipt/en.json"
+import type purchaseReturnEn from "./locales/purchase-return/en.json"
 import type purchaseShipmentEn from "./locales/purchase-shipment/en.json"
 import type roleEn from "./locales/role/en.json"
 import type salesCreditNoteEn from "./locales/sales-credit-note/en.json"
@@ -24,6 +31,7 @@ import type salesDeliveryEn from "./locales/sales-delivery/en.json"
 import type salesInvoiceEn from "./locales/sales-invoice/en.json"
 import type salesOrderEn from "./locales/sales-order/en.json"
 import type sidebarEn from "./locales/sidebar/en.json"
+import type supplierCreditNoteEn from "./locales/supplier-credit-note/en.json"
 import type unitEn from "./locales/unit/en.json"
 import type unitCollectionEn from "./locales/unit-collection/en.json"
 import type usersEn from "./locales/users/en.json"
@@ -33,16 +41,22 @@ import type warehouseEn from "./locales/warehouse/en.json"
 import type warehouseLocationEn from "./locales/warehouse-location/en.json"
 
 type AccountingMessages = typeof accountingEn
+type ActivityMessages = typeof activityEn
 type AdminMessages = typeof adminEn
+type AssemblyCostTypeMessages = typeof assemblyCostTypeEn
 type AuthMessages = typeof authEn
 type BatchMessages = typeof batchEn
+type BillOfMaterialsMessages = typeof billOfMaterialsEn
 type CustomerPaymentMessages = typeof customerPaymentEn
+type DashboardMessages = typeof dashboardEn
 type GeoMessages = typeof geoEn
 type InventoryAdjustmentMessages = typeof inventoryAdjustmentEn
 type InventoryCostingMessages = typeof inventoryCostingEn
 type InventoryTransferMessages = typeof inventoryTransferEn
 type ItemMessages = typeof itemEn
 type ItemCategoryMessages = typeof itemCategoryEn
+type LeadMessages = typeof leadEn
+type OpportunityMessages = typeof opportunityEn
 type OrganizationMessages = typeof organizationEn
 type OrganizationInvitationMessages = typeof organizationInvitationEn
 type OrganizationUserMessages = typeof organizationUserEn
@@ -51,6 +65,7 @@ type PartyMessages = typeof partyEn
 type PaymentTermMessages = typeof paymentTermEn
 type PurchaseOrderMessages = typeof purchaseOrderEn
 type PurchaseReceiptMessages = typeof purchaseReceiptEn
+type PurchaseReturnMessages = typeof purchaseReturnEn
 type PurchaseShipmentMessages = typeof purchaseShipmentEn
 type RoleMessages = typeof roleEn
 type SalesCreditNoteMessages = typeof salesCreditNoteEn
@@ -58,6 +73,7 @@ type SalesDeliveryMessages = typeof salesDeliveryEn
 type SalesInvoiceMessages = typeof salesInvoiceEn
 type SalesOrderMessages = typeof salesOrderEn
 type SidebarMessages = typeof sidebarEn
+type SupplierCreditNoteMessages = typeof supplierCreditNoteEn
 type UnitMessages = typeof unitEn
 type UnitCollectionMessages = typeof unitCollectionEn
 type UsersMessages = typeof usersEn
@@ -71,11 +87,17 @@ declare module "i18next" {
     defaultNS: "otp"
     resources: {
       accounting: AccountingMessages
+      activity: ActivityMessages
       admin: AdminMessages
+      "assembly-cost-type": AssemblyCostTypeMessages
+      assemblyCostType: AssemblyCostTypeMessages
       auth: AuthMessages
       batch: BatchMessages
+      "bill-of-materials": BillOfMaterialsMessages
+      billOfMaterials: BillOfMaterialsMessages
       "customer-payment": CustomerPaymentMessages
       customerPayment: CustomerPaymentMessages
+      dashboard: DashboardMessages
       geo: GeoMessages
       "inventory-adjustment": InventoryAdjustmentMessages
       inventoryAdjustment: InventoryAdjustmentMessages
@@ -86,6 +108,8 @@ declare module "i18next" {
       item: ItemMessages
       "item-category": ItemCategoryMessages
       itemCategory: ItemCategoryMessages
+      lead: LeadMessages
+      opportunity: OpportunityMessages
       organization: OrganizationMessages
       "organization-invitation": OrganizationInvitationMessages
       organizationInvitation: OrganizationInvitationMessages
@@ -99,6 +123,8 @@ declare module "i18next" {
       purchaseOrder: PurchaseOrderMessages
       "purchase-receipt": PurchaseReceiptMessages
       purchaseReceipt: PurchaseReceiptMessages
+      "purchase-return": PurchaseReturnMessages
+      purchaseReturn: PurchaseReturnMessages
       "purchase-shipment": PurchaseShipmentMessages
       purchaseShipment: PurchaseShipmentMessages
       role: RoleMessages
@@ -111,6 +137,8 @@ declare module "i18next" {
       "sales-order": SalesOrderMessages
       salesOrder: SalesOrderMessages
       sidebar: SidebarMessages
+      "supplier-credit-note": SupplierCreditNoteMessages
+      supplierCreditNote: SupplierCreditNoteMessages
       unit: UnitMessages
       "unit-collection": UnitCollectionMessages
       unitCollection: UnitCollectionMessages

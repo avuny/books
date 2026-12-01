@@ -61,7 +61,7 @@ const supplierErrors = {
 } as const
 
 const unbilledBaseQty = (r: BillableReceiptLine) => {
-  const left = subQty(r.line.acceptedBaseQty, r.billedBaseQty)
+  const left = subQty(subQty(r.line.acceptedBaseQty, r.billedBaseQty), r.returnedUnbilledBaseQty)
   return cmpQty(left, "0") > 0 ? left : "0"
 }
 
@@ -258,7 +258,7 @@ export function createVendorBillService(deps: VendorBillServiceDeps) {
       const asOf = new Date().toISOString().slice(0, 10)
       return ok({
         data: buildApAging(
-          bills.map((b) => ({ id: b.id, number: b.number, partyId: b.partyId, partyName: b.partyName, currency: b.currency, dueDate: b.dueDate, outstanding: String(BigInt(b.total) - BigInt(b.paid)) })),
+          bills.map((b) => ({ id: b.id, number: b.number, partyId: b.partyId, partyName: b.partyName, currency: b.currency, dueDate: b.dueDate, outstanding: String(BigInt(b.total) - BigInt(b.paid) - BigInt(b.credited)) })),
           asOf
         ),
       })
@@ -280,13 +280,15 @@ export function createVendorBillService(deps: VendorBillServiceDeps) {
 
     async apReconciliation(actorId: string, orgId: string): Promise<Result<ApReconciliationResponse, Code>> {
       if (!(await can(actorId, P.READ, orgId))) return forbidden()
-      const [apLedger, grniLedger, bills, openReceipts] = await Promise.all([
+      const [apLedger, grniLedger, bills, openReceipts, unapplied] = await Promise.all([
         repo.ledgerCreditBalance(orgId, "ACCOUNTS_PAYABLE"),
         repo.ledgerCreditBalance(orgId, "GOODS_RECEIVED_NOT_INVOICED"),
         repo.postedBillsWithPaid(orgId),
         repo.openReceiptValue(orgId),
+        repo.unappliedCreditTotal(orgId),
       ])
-      const apSub = bills.reduce((s, b) => s + BigInt(b.total) - BigInt(b.paid), 0n)
+      // What is owed: open bills, less supplier credit notes not applied to any bill (the bill was already paid).
+      const apSub = bills.reduce((s, b) => s + BigInt(b.total) - BigInt(b.paid) - BigInt(b.credited), 0n) - BigInt(unapplied)
       return ok({
         data: {
           accountsPayable: reconcileAmounts(apLedger, String(apSub)),
@@ -433,6 +435,12 @@ export function createVendorBillService(deps: VendorBillServiceDeps) {
           if (!current) throw new PostingAbort(Err.VENDOR_BILL_NOT_FOUND)
           if (current.row.status !== "POSTED") throw new PostingAbort(Err.VENDOR_BILL_NOT_POSTED)
           if (await repo.hasPostedPayments(orgId, id, tx)) throw new PostingAbort(Err.VENDOR_BILL_HAS_PAYMENTS)
+          if (await repo.hasCreditNoteAllocations(orgId, id, tx)) throw new PostingAbort(Err.VENDOR_BILL_HAS_CREDIT_NOTES)
+          // Lock the receipt lines (same lock as return posting), then refuse when billed goods were sent back (PR19a).
+          const lineRows = await repo.loadReceiptLines(orgId, current.lines.map((l) => l.purchaseReceiptLineId), { lock: true, excludeBillId: id }, tx)
+          if (lineRows.some((r) => cmpQty(r.billedBaseQty, r.returnedBilledBaseQty) < 0)) {
+            throw new PostingAbort(Err.VENDOR_BILL_HAS_RETURNS)
+          }
           if (current.row.journalEntryId) {
             const journal = await deps.accounting.reverseJournalEntry(
               actorId,

@@ -99,3 +99,83 @@ describe("data-exchange service", () => {
     expect(r).toMatchObject({ success: true, data: { stalled: true } })
   })
 })
+
+describe("openPackage", () => {
+  const pkg = async () => {
+    const { buildMigrationPackage } = await import("./migration-package.js")
+    const r = buildMigrationPackage("MASTER_DATA", [
+      { entity: "unit", csv: Buffer.from("code\nEA\n"), rowCount: 1 },
+      { entity: "item", csv: Buffer.from("sku\nA\n"), rowCount: 1 },
+    ])
+    if (!r.ok) throw new Error("setup")
+    return new Uint8Array(r.zip)
+  }
+  it("refuses a caller without any import key", async () => {
+    const { service } = setup(["export:item"], [])
+    expect(await service.openPackage(ME, ORG, await pkg())).toMatchObject({ success: false, error: "DATA_EXCHANGE_FORBIDDEN" })
+  })
+  it("returns CSV only for entities the caller may import", async () => {
+    const { service } = setup(["import:item"], [])
+    const r = await service.openPackage(ME, ORG, await pkg())
+    expect(r.success).toBe(true)
+    if (!r.success) return
+    expect(r.data.entities.map((x) => [x.entity, x.allowed, x.csv])).toEqual([
+      ["unit", false, null],
+      ["item", true, "sku\nA\n"],
+    ])
+  })
+  it("rejects missing, empty, oversize and garbage uploads", async () => {
+    const { service } = setup(["import:item"], [])
+    expect(await service.openPackage(ME, ORG, null)).toMatchObject({ success: false, error: "IMPORT_FILE_TOO_LARGE" })
+    expect(await service.openPackage(ME, ORG, new Uint8Array())).toMatchObject({ success: false, error: "IMPORT_FILE_EMPTY" })
+    expect(await service.openPackage(ME, ORG, new Uint8Array([1, 2, 3]))).toMatchObject({ success: false, error: "IMPORT_FILE_UNREADABLE" })
+  })
+})
+
+describe("suggestMapping with a source system", () => {
+  const targets = [{ key: "code", label: { en: "Code", ar: "الرمز" }, type: "text", importable: true, required: false }]
+  const mk = (sourceSystem: string) => {
+    const j = job({ entity: "accounting", status: "ANALYZED", createdBy: ME, sourceSystem, parseSettings: { headers: ["Account Number"] } } as Partial<ImportJob>)
+    const repository = { findJob: async () => j } as unknown as DataExchangeRepository
+    return createDataExchangeService({
+      repository,
+      permissions: { check: async () => true },
+      entities: [{ key: "accounting", label: { en: "Accounting", ar: "x" } }],
+      targets: () => targets as never,
+    })
+  }
+  it("uses the vendor header only when the job came from that vendor", async () => {
+    const qb = await mk("quickbooks").suggestMapping(ME, ORG, "x")
+    const generic = await mk("generic").suggestMapping(ME, ORG, "x")
+    expect(qb).toMatchObject({ success: true, data: { rules: [{ target: "code", confidence: 95 }] } })
+    expect(generic).toMatchObject({ success: true, data: { unmatchedHeaders: ["Account Number"] } })
+  })
+})
+
+describe("getDiagnostics", () => {
+  const mk = (held: string[]) => {
+    const repository = {
+      countJobsByStatus: async () => ({ READY: 2, PROCESSING: 1 }),
+      countStalledJobs: async () => 1,
+    } as unknown as DataExchangeRepository
+    return createDataExchangeService({
+      repository,
+      exportRepository: { countJobsByStatus: async () => ({ READY: 4 }) } as never,
+      permissions: { check: async (_a, key) => held.includes(key) },
+      entities: [{ key: "item", label: { en: "Items", ar: "الأصناف" } }],
+    })
+  }
+  it("refuses a caller with no import or export key", async () => {
+    expect(await mk([]).getDiagnostics(ME, ORG)).toMatchObject({ success: false, error: "DATA_EXCHANGE_FORBIDDEN" })
+  })
+  it("shows import numbers only with an import key and export numbers only with an export key", async () => {
+    const imp = await mk(["import:item"]).getDiagnostics(ME, ORG)
+    expect(imp).toMatchObject({ success: true, data: { imports: { byStatus: { READY: 2, PROCESSING: 1 }, stalled: 1 }, exports: null } })
+    const exp = await mk(["export:item"]).getDiagnostics(ME, ORG)
+    expect(exp).toMatchObject({ success: true, data: { imports: null, exports: { byStatus: { READY: 4 } } } })
+  })
+  it("returns the limits in force", async () => {
+    const r = await mk(["import:item"]).getDiagnostics(ME, ORG)
+    expect(r).toMatchObject({ success: true, data: { limits: { stalledAfterMinutes: 5, importRetentionDays: 7 } } })
+  })
+})

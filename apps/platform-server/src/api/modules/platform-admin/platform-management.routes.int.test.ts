@@ -391,6 +391,60 @@ describe("admin management (A1-05)", () => {
     expect(grantSuper.body.code).toBe(Code.ESCALATION_DENIED)
   })
 
+  it("resets an authenticator: sessions end, link re-enrolls, roles are kept", async () => {
+    const { cookie, admin: superAdmin } = await signInSuperAdmin()
+    const viewer = await inviteAndJoin(cookie, "viewer@avuny.dev", "View Er", [
+      "viewer",
+    ])
+
+    const self = await post(
+      `/platform-admins/${superAdmin.id}/reset-authenticator`,
+      undefined,
+      cookie
+    )
+    expect(self.status).toBe(409)
+    expect(self.body.code).toBe(Code.SELF_EDIT_DENIED)
+
+    const reset = await post<PlatformInviteAdminResponse>(
+      `/platform-admins/${viewer.admin.id}/reset-authenticator`,
+      undefined,
+      cookie
+    )
+    expect(reset.status, JSON.stringify(reset.body)).toBe(200)
+    expect((await get("/platform-auth/me", viewer.cookie)).status).toBe(401)
+
+    // Not active any more.
+    const again = await post(
+      `/platform-admins/${viewer.admin.id}/reset-authenticator`,
+      undefined,
+      cookie
+    )
+    expect(again.status).toBe(409)
+    expect(again.body.code).toBe(Code.ADMIN_NOT_ACTIVE)
+
+    // Wrong current password does not start enrollment.
+    const token = reset.body.data!.inviteUrl.split("token=")[1]!
+    const wrong = await post("/platform-auth/invites/accept", {
+      token,
+      name: "View Er",
+      password: "Wrong-password-123!",
+    })
+    expect(wrong.status).toBe(410)
+
+    const rejoined = await acceptInviteAndSignIn(token, "View Er")
+    expect(rejoined.admin.id).toBe(viewer.admin.id)
+    expect(rejoined.admin.roles).toEqual(["viewer"])
+    expect((await get("/platform-auth/me", rejoined.cookie)).status).toBe(200)
+
+    // The link is single use.
+    const reuse = await post("/platform-auth/invites/accept", {
+      token,
+      name: "View Er",
+      password: PASSWORD,
+    })
+    expect(reuse.status).toBe(410)
+  })
+
   it("disables admins, revokes their sessions and protects the last super admin (PA-R3, PAC3)", async () => {
     const { cookie, admin: superAdmin } = await signInSuperAdmin()
     const viewer = await inviteAndJoin(cookie, "viewer@avuny.dev", "View Er", [

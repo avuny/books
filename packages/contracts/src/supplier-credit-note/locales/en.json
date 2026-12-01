@@ -1,0 +1,82 @@
+{
+  "errors": {
+    "SUPPLIER_CREDIT_NOTE_NOT_FOUND": "Supplier credit note not found",
+    "SUPPLIER_CREDIT_NOTE_NOT_EDITABLE": "Only draft credit notes can be edited",
+    "SUPPLIER_CREDIT_NOTE_NOT_DELETABLE": "Only draft credit notes can be deleted. Reverse a posted credit note instead",
+    "SUPPLIER_CREDIT_NOTE_ALREADY_POSTED": "The credit note is already posted",
+    "SUPPLIER_CREDIT_NOTE_NOT_POSTED": "Only posted credit notes can be reversed",
+    "SUPPLIER_CREDIT_NOTE_RETURN_NOT_FOUND": "A purchase return on the lines does not exist",
+    "SUPPLIER_CREDIT_NOTE_RETURN_NOT_POSTED": "Credit notes can only be raised for posted returns",
+    "SUPPLIER_CREDIT_NOTE_RETURN_NOT_BILLED": "Only returned goods that were billed can be credited. Goods returned before billing have no payable to credit",
+    "SUPPLIER_CREDIT_NOTE_BILL_LINE_INVALID": "The bill line must be on a posted bill of the same supplier for the same receipt line as the return line",
+    "SUPPLIER_CREDIT_NOTE_MIXED_RECEIPTS": "All lines must come from returns of the same receipt",
+    "SUPPLIER_CREDIT_NOTE_NO_LINES": "At least one credit note line is required",
+    "SUPPLIER_CREDIT_NOTE_DUPLICATE_LINES": "The same return line and bill line appear more than once",
+    "SUPPLIER_CREDIT_NOTE_QUANTITY_NOT_POSITIVE": "Credited quantities must be greater than zero",
+    "SUPPLIER_CREDIT_NOTE_VALUE_NOT_POSITIVE": "Credit values must be greater than zero",
+    "SUPPLIER_CREDIT_NOTE_EXCEEDS_RETURNED": "The credited quantity is more than the returned quantity not yet credited",
+    "SUPPLIER_CREDIT_NOTE_EXCEEDS_BILLED_VALUE": "The credit is more than the value that bill line billed for these goods",
+    "SUPPLIER_CREDIT_NOTE_DATE_BEFORE_RETURN": "The credit note date cannot be before the return date",
+    "SUPPLIER_CREDIT_NOTE_REFERENCE_TAKEN": "This supplier credit note reference is already entered for this supplier",
+    "SUPPLIER_CREDIT_NOTE_POSTING_FAILED": "Posting the credit note failed. Nothing was changed. Please try again",
+    "SUPPLIER_CREDIT_NOTE_NUMBER_TAKEN": "Could not allocate a credit note number. Please try again"
+  },
+  "labels": {
+    "status": {
+      "DRAFT": "Draft",
+      "POSTED": "Posted",
+      "REVERSED": "Reversed"
+    }
+  },
+  "ui": {
+    "title": "Supplier credit notes",
+    "description": "Credit the supplier sends for goods you returned after they were billed. A posted note lowers what you owe on the original bill, or becomes supplier credit if the bill is already paid.",
+    "notes": "Credit notes",
+    "none": "No supplier credit notes yet.",
+    "number": "Credit note",
+    "supplier": "Supplier",
+    "date": "Date",
+    "reference": "Supplier reference",
+    "total": "Total",
+    "unapplied": "Supplier credit",
+    "status": "Status",
+    "reason": "Reason",
+    "post": "Post",
+    "delete": "Delete",
+    "reverse": "Reverse",
+    "reverseTitle": "Reverse credit note",
+    "reverseDescription": "Reverses the journal entry. The original bill owes the credited amount again and the goods return to pending credit.",
+    "reasonRequired": "Enter a reason.",
+    "cancel": "Cancel",
+    "pending": {
+      "title": "Waiting for supplier credit",
+      "help": "Goods returned after billing. Stock has left and the cost sits in goods received not invoiced until the supplier credit note is posted.",
+      "total": "Total pending: {amount}",
+      "none": "Nothing is waiting for a supplier credit.",
+      "return": "Return",
+      "receipt": "Receipt",
+      "returned": "Returned cost",
+      "credited": "Cleared",
+      "pending": "Pending",
+      "record": "Record credit note"
+    },
+    "dialog": {
+      "title": "Credit note for {number}",
+      "description": "Pending cost: {amount}",
+      "date": "Credit date",
+      "reference": "Supplier reference",
+      "item": "Item",
+      "returned": "Returned",
+      "bill": "Bill",
+      "noBill": "No posted bill",
+      "quantity": "Quantity",
+      "creditValue": "Net credit ({currency})",
+      "note": "Tax comes from the original bill line. The credit cannot exceed what that line billed for the credited quantity.",
+      "invalidQty": "Enter a quantity greater than zero.",
+      "invalidValue": "Enter a credit value greater than zero.",
+      "noBillLine": "A line with a credit value has no posted bill line to credit.",
+      "nothing": "Enter a credit value on at least one line.",
+      "save": "Save draft"
+    }
+  }
+}

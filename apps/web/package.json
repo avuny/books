@@ -41,11 +41,13 @@
     "react-dom": "^19.3.0",
     "react-hook-form": "^7.90.0",
     "react-i18next": "^17.0.12",
+    "read-excel-file": "^9.3.20",
     "shiki": "^4.5.0",
     "sonner": "^2.0.8",
     "zod": "link:@hookform/resolvers/zod"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.10.2",
     "@eslint/js": "^10",
     "@playwright/test": "^1.65.1",
     "@tailwindcss/vite": "^4",

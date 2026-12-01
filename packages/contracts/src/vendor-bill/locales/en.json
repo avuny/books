@@ -22,6 +22,8 @@
     "VENDOR_BILL_DUPLICATE_SUPPLIER_INVOICE": "This supplier invoice number is already entered for this supplier",
     "VENDOR_BILL_PAYMENT_TERM_NOT_FOUND": "The payment term does not exist",
     "VENDOR_BILL_DUE_DATE_BEFORE_INVOICE": "The due date cannot be before the invoice date",
+    "VENDOR_BILL_HAS_CREDIT_NOTES": "A supplier credit note is applied to this bill. Reverse the credit note first",
+    "VENDOR_BILL_HAS_RETURNS": "Goods billed on this bill were returned to the supplier. Reverse the return first",
     "VENDOR_BILL_HAS_PAYMENTS": "The bill has posted payments. Reverse them first",
     "VENDOR_BILL_POSTING_FAILED": "Posting the bill failed. Nothing was changed. Please try again",
     "VENDOR_BILL_NUMBER_TAKEN": "Could not allocate a bill number. Please try again"
@@ -192,6 +194,17 @@
         "bill": "Bill",
         "paymentKind": "Payment"
       }
+    },
+    "edit": {
+      "open": "Edit",
+      "title": "Edit {number}",
+      "description": "Match this draft to the supplier invoice: number, dates, and each line's quantity, net amount and tax rate. Set a quantity to 0 to remove the line.",
+      "qtyFor": "Billed quantity for {item}",
+      "netFor": "Net amount for {item}",
+      "taxFor": "Tax rate % for {item}",
+      "save": "Save changes",
+      "invalid-money": "Enter amounts as plain numbers within the currency's decimals.",
+      "invalid-rate": "Enter a tax rate between 0 and 100."
     }
   }
 }

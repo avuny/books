@@ -14,9 +14,13 @@ import { cors } from "hono/cors"
 // [codegen:imports:start]
 import { accountingRoutes } from "./modules/accounting/index.js"
 import { adminRoutes } from "./modules/admin/index.js"
+import { assemblyCostTypeRoutes } from "./modules/assembly-cost-type/index.js"
+import { billOfMaterialsRoutes } from "./modules/bill-of-materials/index.js"
 import { authRoutes } from "./modules/auth/index.js"
 import { batchRoutes } from "./modules/batch/index.js"
+import { billingRoutes } from "./modules/billing/index.js"
 import { customerPaymentRoutes } from "./modules/customer-payment/index.js"
+import { dashboardRoutes } from "./modules/dashboard/index.js"
 import { dataExchangeRoutes } from "./modules/data-exchange/index.js"
 import { geoRoutes } from "./modules/geo/index.js"
 import { inventoryAdjustmentRoutes } from "./modules/inventory-adjustment/index.js"
@@ -24,6 +28,9 @@ import { inventoryCostingRoutes } from "./modules/inventory-costing/index.js"
 import { inventoryTransferRoutes } from "./modules/inventory-transfer/index.js"
 import { itemRoutes } from "./modules/item/index.js"
 import { itemCategoryRoutes } from "./modules/item-category/index.js"
+import { leadRoutes } from "./modules/lead/index.js"
+import { opportunityRoutes } from "./modules/opportunity/index.js"
+import { activityRoutes } from "./modules/activity/index.js"
 import { organizationRoutes } from "./modules/organization/index.js"
 import { organizationInvitationRoutes } from "./modules/organization-invitation/index.js"
 import { organizationUserRoutes } from "./modules/organization-user/index.js"
@@ -32,6 +39,7 @@ import { partyRoutes } from "./modules/party/index.js"
 import { paymentTermRoutes } from "./modules/payment-term/index.js"
 import { purchaseOrderRoutes } from "./modules/purchase-order/index.js"
 import { purchaseReceiptRoutes } from "./modules/purchase-receipt/index.js"
+import { purchaseReturnRoutes } from "./modules/purchase-return/index.js"
 import { purchaseShipmentRoutes } from "./modules/purchase-shipment/index.js"
 import { roleRoutes } from "./modules/role/index.js"
 import { salesCreditNoteRoutes } from "./modules/sales-credit-note/index.js"
@@ -40,6 +48,7 @@ import { salesInvoiceRoutes } from "./modules/sales-invoice/index.js"
 import { salesOrderRoutes } from "./modules/sales-order/index.js"
 import { sidebarRoutes } from "./modules/sidebar/index.js"
 import { stockMovementRoutes } from "./modules/stock-movement/index.js"
+import { supplierCreditNoteRoutes } from "./modules/supplier-credit-note/index.js"
 import { unitRoutes } from "./modules/unit/index.js"
 import { unitCollectionRoutes } from "./modules/unit-collection/index.js"
 import { usersRoutes } from "./modules/users/index.js"
@@ -49,6 +58,7 @@ import { warehouseRoutes } from "./modules/warehouse/index.js"
 import { warehouseLocationRoutes } from "./modules/warehouse-location/index.js"
 // [codegen:imports:end]
 import { config } from "./index.js"
+import { MODULE_ROUTE_GROUPS, createModuleGate } from "./module-gate.js"
 
 const APP_NAME = "hono-worker-api"
 const APP_VERSION = "1.0.0"
@@ -103,21 +113,37 @@ app.use(resolveRequestLanguageMiddleware)
 app.use(requestId())
 app.use(requestLogger())
 
+// Module gate: one entry per route group in MODULE_ROUTE_GROUPS (module-gate.ts).
+for (const [prefix, modules] of Object.entries(MODULE_ROUTE_GROUPS)) {
+  const gate = createModuleGate(modules)
+  // The switch is read per request, so this file stays free of config reads at load time.
+  app.use(`/${prefix}/*`, (c, next) =>
+    config.API_MODULE_GATE === "on" ? gate(c, next) : next()
+  )
+}
+
 // ── Routes ────────────────────────────────────────────────────────────────────
 app.route("/", healthRoute)
 // [codegen:routes:start]
 app.route("/accounting", accountingRoutes)
 app.route("/admin", adminRoutes)
+app.route("/assemblyCostType", assemblyCostTypeRoutes)
+app.route("/billOfMaterials", billOfMaterialsRoutes)
 app.route("/auth", authRoutes)
 app.route("/batch", batchRoutes)
+app.route("/billing", billingRoutes)
 app.route("/customerPayment", customerPaymentRoutes)
+app.route("/dashboard", dashboardRoutes)
+app.route("/dataExchange", dataExchangeRoutes)
 app.route("/geo", geoRoutes)
 app.route("/inventoryAdjustment", inventoryAdjustmentRoutes)
 app.route("/inventoryCosting", inventoryCostingRoutes)
 app.route("/inventoryTransfer", inventoryTransferRoutes)
-app.route("/dataExchange", dataExchangeRoutes)
 app.route("/item", itemRoutes)
 app.route("/itemCategory", itemCategoryRoutes)
+app.route("/lead", leadRoutes)
+app.route("/opportunity", opportunityRoutes)
+app.route("/activity", activityRoutes)
 app.route("/organizations", organizationRoutes)
 app.route("/organization-invitations", organizationInvitationRoutes)
 app.route("/organization-users", organizationUserRoutes)
@@ -126,6 +152,7 @@ app.route("/party", partyRoutes)
 app.route("/paymentTerm", paymentTermRoutes)
 app.route("/purchaseOrder", purchaseOrderRoutes)
 app.route("/purchaseReceipt", purchaseReceiptRoutes)
+app.route("/purchaseReturn", purchaseReturnRoutes)
 app.route("/purchaseShipment", purchaseShipmentRoutes)
 app.route("/roles", roleRoutes)
 app.route("/salesCreditNote", salesCreditNoteRoutes)
@@ -134,6 +161,7 @@ app.route("/salesInvoice", salesInvoiceRoutes)
 app.route("/salesOrder", salesOrderRoutes)
 app.route("/sidebar", sidebarRoutes)
 app.route("/stockMovement", stockMovementRoutes)
+app.route("/supplierCreditNote", supplierCreditNoteRoutes)
 app.route("/unit", unitRoutes)
 app.route("/unitCollection", unitCollectionRoutes)
 app.route("/users", usersRoutes)

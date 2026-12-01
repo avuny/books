@@ -88,6 +88,54 @@ export function PlatformShell({ children }: PlatformShellProps) {
               {t("shell.nav.users")}
             </Link>
           )}
+          {hasPermission("read:platform-payment-provider") && (
+            <Link
+              to="/gateways"
+              className={buttonVariants({ variant: "ghost", size: "sm" })}
+            >
+              {t("shell.nav.gateways")}
+            </Link>
+          )}
+          {hasPermission("read:platform-subscription") && (
+            <Link
+              to="/subscriptions"
+              className={buttonVariants({ variant: "ghost", size: "sm" })}
+            >
+              {t("shell.nav.subscriptions")}
+            </Link>
+          )}
+          {hasPermission("read:platform-payment") && (
+            <Link
+              to="/payments"
+              className={buttonVariants({ variant: "ghost", size: "sm" })}
+            >
+              {t("shell.nav.payments")}
+            </Link>
+          )}
+          {hasPermission("read:platform-audit") && (
+            <Link
+              to="/audit"
+              className={buttonVariants({ variant: "ghost", size: "sm" })}
+            >
+              {t("shell.nav.audit")}
+            </Link>
+          )}
+          {hasPermission("read:platform-template") && (
+            <Link
+              to="/templates"
+              className={buttonVariants({ variant: "ghost", size: "sm" })}
+            >
+              {t("shell.nav.templates")}
+            </Link>
+          )}
+          {hasPermission("read:platform-job") && (
+            <Link
+              to="/jobs"
+              className={buttonVariants({ variant: "ghost", size: "sm" })}
+            >
+              {t("shell.nav.jobs")}
+            </Link>
+          )}
           {hasPermission("read:platform-permission-catalog") && (
             <Link
               to="/registry"

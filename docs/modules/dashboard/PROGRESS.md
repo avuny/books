@@ -1,0 +1,90 @@
+# PROGRESS: dashboard
+
+| | |
+|---|---|
+| Spec | [`SPEC.md`](./SPEC.md) v0.1 draft, 2026-11-29 |
+| Last updated | 2026-11-30 08:43 Cairo (06:43 UTC) |
+| Current phase | 2 and 3 coverage; phase 4 web next |
+| Tasks done | Backend handlers present; coverage partial; web and hardening pending |
+
+Resume protocol: 1) read AGENTS.md files, README, SPEC sections 4 to 6 and 12, then your phase in IMPLEMENTATION-PLAN.md. 2) read this file. 3) continue at Next action. Tick a task only when its "done when" is true and evidence is in the Verification log. Never silently edit SPEC; log deviations.
+Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
+
+## Next action
+> Continue populated money-widget visual/state coverage, ledger chart correctness/performance and Worker-load hardening. Do not close the dashboard issue until the remaining acceptance criteria are verified.
+
+## Status board
+| Phase | Title | Gate | Status |
+|---|---|---|---|
+| 0 | Decisions and source discovery | decisions logged | [x] D1 to D6 defaults apply |
+| 1 | Contracts and server skeleton | AC1, 6, 7 | [x] merged; real-app role/module tests added |
+| 2 | Money widgets | AC3, 4, 8, 10, 11 | [~] W1 to W6, W10, W13 merged (#228, #234); AC4 reconciliation against the P&L and trial balance is covered (dashboard.ledger, real posted entries) |
+| 3 | Receivables, attention, stock, activity, chart | AC2, 5 | [~] W8, W9 (#252) and W12 (#254) merged; W14 (#260), W11 (#261) and W7 (#266) merged: all backend widget handlers exist; see Open gaps |
+| 4 | Web | AC9 | [~] query/format foundation #309; header, period/compare (URL) and KPI row (#317). Restyle (pill tabs, delta chips, layered cards) and widgets built on branch feat/dashboard-restyle-widgets: stock value KPI, income/expense bar chart, cash donut, receivables/payables aging, attention, stock snapshot, recent activity. Checked only with a mocked API in en/ar, light/dark, 360/768/1280. Custom range picker built (branch feat/dashboard-custom-range, UTC days, server rules mirrored). Axe, role e2e and real-database checks still to do |
+| 5 | Hardening | SPEC 10 | [ ] |
+
+## Open gaps (read before calling the dashboard backend or UI done)
+These are known, not hidden by a green CI. Remove a line only when its work is merged.
+1. **Real database integration coverage:** source-report reconciliation, roles, tenant isolation, currencies and posted/draft/reversed cases are covered in the dashboard suites. W12 stock (#372), W14 cross-type activity (#373), and W11 purchasing transitions (#377) now have real-row tests. W11 open periods have separate coverage. W7 chart unit tests and the document-chart large-set totals test exist; the ledger suite already reconciles a two-month chart against real P&L reports, including draft exclusion. Clipped month edges are covered by #388, which also measured sparse-ledger 12-month fan-out (10 calls, CI p95 1,044ms). Large-ledger throughput and production Worker limits remain unproven.
+2. **W11 purchasing counts:** #377 follows a real API purchase order through confirm, draft receipt, posted receipt, draft bill and posted bill. It checks outstanding receipt quantities, unbilled receipts, draft rows and below-reorder stock. It enables purchasing explicitly in the fixture. This does not prove every reversal, cancellation or partial-quantity edge case.
+3. **Web responsive/accessibility:** #381 checks the real fresh-org dashboard in en/ar, light/dark, at 360/768/1280px. Axe passes at every combination. The check found tablet overflow beside the open sidebar; the fix allows the header to wrap and keeps the period strip within its own scroll container. All 12 screenshots were inspected as a contact sheet, with full-size tablet checks. Real populated ledger cards were inspected in #394 (English/light desktop and Arabic/dark phone), and posted sales/purchase/aging cards in #396 (English/light desktop). This is representative coverage, not every populated widget in every theme and width.
+4. **Web failure/retry:** #385 injects 500s only for the four fresh-org widget reads (attention, chart, stock, activity), checks error and Retry, then removes interception and checks recovery through the real API. Failure/recovery screenshots were inspected. Money-widget loading/error/retry/real-zero states are covered by #390, including a cash-legend wrap fix found by screenshot inspection. Layout-request failure coverage remains open.
+5. **Performance:** #383 measures 6,000 posted bill fixtures over 40 suppliers, 10 calls per target. CI p95: AP aging 512ms, payables 544ms, 12-month document chart 422ms. The same run's existing invoice suite measured AR aging 506ms, receivables 575ms, attention 903ms and sales 440ms. These are small-sample CI regression measurements, not production p95 or concurrent Worker-load proof. Sparse-ledger chart fan-out is measured by #388; large-ledger and production runtime limits remain open.
+6. D1 to D6 are documented implementation defaults and apply to this work, not pending questions. Change them if Khaled asks.
+
+## Tasks
+| ID | Task | Done when | Status |
+|---|---|---|---|
+| P0-01 | Source discovery and permission matrix | done, SPEC 5.6 (2026-11-29) | [x] |
+| P0-02 | Owner answers SPEC section 12 | Owner told us to start implementing on 2026-11-29 (WhatsApp 15:50 Cairo). He did not answer the six items one by one, so the defaults below are documented implementation defaults, not individually approved decisions. His thumbs up supports the screenshot 4 direction (D1). Change one if he asks. | [x] |
+| P0-03 | Re-check 5.6 against `dev` before phase 1 | no drift, or SPEC updated | [ ] |
+
+## Decision log
+| ID | Decision (default applied) | Status | Owner response |
+|---|---|---|---|
+| D1 | Layout from screenshot 4, polish from the dark ones | default (implementation default) | |
+| D2 | No AI panels in v1 | default (implementation default) | |
+| D3 | No `read:dashboard` permission | default (implementation default) | |
+| D4 | Calendar year, no fiscal year setting | default (implementation default) | |
+| D5 | Latin digits in Arabic | default (implementation default) | |
+| D6 | Stock value only for `read:accounting` | default (implementation default) | |
+
+## Deviations
+- API paths. SPEC 6 says `/organizations/{orgId}/dashboard/...`. The server mounts modules by name, so the real paths are `/api/dashboard/organizations/{orgId}/layout` and `/api/dashboard/organizations/{orgId}/widgets/{widgetId}`. Same shape as `accounting`. (phase 1)
+- `widgetId` is a plain string in the path schema so an unknown id answers 404 after the membership check, as SPEC 6.2 says.
+- The registry has an `access` field with mode `all` or `any` instead of one `requires` list, so W7, W11 and W14 (which show only the parts a caller may see) can be listed. Composite widgets use `all`.
+
+## Verification log
+- Phase 1: contracts and server unit tests pass locally (registry, locales, service, evaluator). Typecheck of the server passes except the `.int.test.ts` files that need a fresh build of `@avuny/entitlements` in CI. Integration and e2e run in CI only.
+- Phase 1 limits: `/layout` lists nothing and every widget id answers 404 until phase 2 and 3 register handlers (`dashboard.handlers.ts`). Permissions are checked one key at a time through `PermissionChecker`; batching the statements load is a phase 5 item if the p95 needs it.
+- Phase 2, ledger widgets (income, expenses, net_profit, cash_on_hand, cash_breakdown, stock_value): handlers call the accounting service reports (`getProfitAndLoss`, `getTrialBalance`, `listMappings`) through a small port, never recompute. `read:accounting` is checked by the dashboard service before any handler runs. Ranges resolve in the organization time zone; the comparison period has equal length and ends the day before; change is in basis points, null for a zero base. A missing CASH, BANK or INVENTORY_ASSET mapping answers 404 for that widget (it is still listed in `/layout`, the web drops it on 404). Unit tests pass locally; typecheck and integration run in CI (the sandbox cannot hold a full server tsc).
+- Phase 2b, documents (sales, purchases): sums posted invoices (subtotal, which is after discount and ex tax), minus posted credit notes (net) when the caller also holds `read:sales-credit-note`, else gross with `basis: "gross"`. Vendor bills use subtotal. Only POSTED rows, so a reversed document is out. Only the organization currency is summed; other currency rows are counted in `otherCurrencyCount`. The registry gained optional keys (`access.extra`): they never decide access, they only tell the handler what else the caller may read. The SQL runs for real in CI only (no local database here); unit tests cover the handler logic.
+- Phase 3d, attention list (W11): draft invoices, bills, receipts and deliveries; purchase orders in an open status with at least one line whose ordered quantity is not yet received or cancelled; accounting periods open past their end date; overdue receivables and payables (from the AR and AP aging services, customers or suppliers with a past-due balance, amount in the organization currency, other currencies never added); items below reorder (needs `read:item` and `read:stock-movement`, composite). Each row needs its own read permission and enabled module; hidden rows are not queried; zero rows are dropped. Receipts not yet billed counts posted receipts with a line whose accepted quantity is not fully covered by posted vendor bills (same rule as the vendor bill service; needs `read:vendor-bill` and `read:purchase-receipt`); its value is not shown yet. The SQL runs for real in CI only.
+- Phase 3c, recent activity (W14): the last 10 posted invoices, bills, customer and vendor payments, receipts and deliveries. A type is fetched only when the caller holds its read permission and its module is enabled (the widget context now carries the module states), so hidden types never affect ordering. Amount and currency for money documents, none for receipts and deliveries. Counterparty name only for sales invoices (the invoice snapshot, as the invoice list does). Drafts and reversed documents are left out. The SQL runs for real in CI only.
+- Phase 3b, stock snapshot (W12): counts of active, inventory tracked items whose on hand (summed over real warehouses, system warehouses left out) is below the item's organization wide reorder point, and items at zero or below, plus the 5 furthest below with name, SKU and quantities. Quantities only, no value. Needs both read:item and read:stock-movement. Per warehouse reorder points are not used in v1. The SQL runs for real in CI only; unit tests cover the handler and the permission rule.
+- Phase 3a, receivables and payables (W8, W9): call the existing AR and AP aging services as the caller (they check read permission themselves, a refusal hides the widget). As of today, no range, as the reports are. Only the organization currency is summed; other currencies are listed in `otherCurrencies` and counted, never added. `overdue` is the total minus the CURRENT bucket.
+- Phase 3e, main chart (W7): monthly series, the newest 12 months of the range (response says `truncated` for longer custom ranges), months clipped to the range. With `read:accounting` the series are income and expenses from the ledger (one P&L read per month, so at most 12 calls); otherwise sales and purchases from posted documents ex tax (one grouped query per series, organization currency only, other currency documents counted). A caller never gets both bases in one response. Series need their module enabled. The SQL runs for real in CI only.
+
+### 2026-11-30 coverage checkpoint
+- New dashboard suites, separate from existing module tests: #289 role matrix and deny filtering; #291 sales source rows (posted/draft/reversed, ex tax, currency count, prior period); #292 two-org sales totals and cross-org refusal.
+- Combined dev run 46365111042 at 7251ac7 passed: API 153 tests, Platform 192 tests, e2e green. Evidence: https://github.com/avuny/books/actions/runs/46365111042 . Dashboard role matrix completed in 14.8 s. This is correctness evidence for the covered cases, not the phase 5 p95 proof.
+- Phase 4 has no UI implementation or screenshots yet. Phase 5 performance and Worker parallel-load checks remain open.
+
+- Phase4 foundation (#309): generated-query boundary with response contract validation, exact BigInt money and basis-point formatting;8 focused tests and web typecheck passed locally. No rendered widgets, screenshots, axe or role e2e yet.
+
+### 2026-12-01 verification checkpoint
+- #381 responsive/RTL/dark CI: https://github.com/avuny/books/actions/runs/46539975089 . Dev after merge: https://github.com/avuny/books/actions/runs/46542195224 .
+- #383 AP/document-chart performance CI: https://github.com/avuny/books/actions/runs/46542325427 . Dev after merge: https://github.com/avuny/books/actions/runs/46544412405 .
+- #385 error/retry screenshots and full CI were reviewed before dev merge. No production deploy or main release was performed.
+
+### 2026-12-01 money-widget checkpoint
+- #390: real zero-balance money widgets, injected loading/failure and real-read recovery. Per-card screenshots inspected; cash legend overflow fixed. Dev: https://github.com/avuny/books/actions/runs/46556345766 .
+- #394: real posted journal populates income, profit, cash-on-hand and cash breakdown. English/light desktop and Arabic/dark phone screenshots inspected. Dev timing failed, then #395 added an exact successful-response wait without dropping assertions. Dev after fix: https://github.com/avuny/books/actions/runs/46563938499 .
+- #396: real posted invoice and bill populate sales, purchases, receivables and payables at 400.00; card and activity screenshots inspected. Full PR CI: https://github.com/avuny/books/actions/runs/46567791148 .
+- #398: layout-request failure and real-API Retry recovery, screenshots inspected.
+- #399: chart month focus and click readout checks (programmatic focus, not full tab-order proof; click, not touch hardware).
+- #407 (AC10 chip + populated e2e): zero comparison base now shows a "New" chip (en/ar), previously nothing. Whole-test budget 90s, grounded by recorded step timings (org create 0.7s, fixture spawn about 5s, first load about 5s, 12-month load about 5s). Dev run after the earlier 30s timeout failure: red https://github.com/avuny/books/actions/runs/46574895679 , green after https://github.com/avuny/books/actions/runs/46577675999 . Layout/widget calls took 0.8-3.0s in parallel e2e; cause not established, the 500ms p95 target is not shown met there.
+- #418: "view as table" toggle for the monthly chart (keyboard, en/ar). Legend keyboard focus from SPEC section 7 is undefined (no behavior given) and not implemented: spec decision needed.
+- #419: chart time axis runs right to left in RTL (SPEC section 8); was forced left to right. Dev after: https://github.com/avuny/books/actions/runs/46583117427 .
+- Acceptance audit (SPEC section 11): AC1 to AC15 each have a located test (AC8 isolation int test, AC14 receivables/payables int tests, AC15 documents.spec and service.spec W12 cases, AC12 contracts key parity test, AC5 service.spec evaluator test); AC10 UI was the confirmed gap, fixed in #407. Not re-run by hand.
+- Remaining: broader populated RTL/dark/responsive combinations, tab-order and touch proof, large-ledger/concurrent Worker load and layout permission-check latency (getLayout awaits permission checks one key at a time; unmeasured hypothesis). No production writes, deployment or main release. Dashboard issue stays open.

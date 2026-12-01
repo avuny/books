@@ -40,7 +40,7 @@ export function NavLeafItem({
   }
   const tooltip = { children: item.label, side: tooltipSide }
   const activeClass = isActive
-    ? "relative bg-sidebar-accent text-sidebar-accent-foreground font-medium before:absolute before:start-0 before:top-1/2 before:-translate-y-1/2 before:h-[60%] before:w-[3px] before:rounded-e-sm before:bg-sidebar-primary"
+    ? "relative bg-sidebar-accent text-sidebar-accent-foreground font-medium shadow-[0_2px_6px_-1px_rgb(0_0_0/0.28),inset_0_1px_0_0_rgb(255_255_255/0.14)] before:absolute before:start-0 before:top-1/2 before:-translate-y-1/2 before:h-[60%] before:w-[3px] before:rounded-e-sm before:bg-sidebar-primary before:shadow-[0_0_8px_0_var(--sidebar-primary)]"
     : ""
 
   const content = (

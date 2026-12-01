@@ -12,8 +12,9 @@
   // a deploy replaces dashboard-set plain variables). Secrets are set with `wrangler secret put`.
   // Added when their phase starts (docs/modules/saas-architecture/PROGRESS.md):
   //   - hyperdrive/Neon database binding or DATABASE_URL secret, and a separate Postgres role (A7-02)
-  //   - cron trigger "*/5 * * * *" for the job dispatcher (A6-01)
   //   - R2 bucket binding for landing media (A8-01)
+  // One tick every 5 minutes; the dispatcher decides which jobs are due (A6-01).
+  "triggers": { "crons": ["*/5 * * * *"] },
   "vars": {
     "ENVIRONMENT": "production",
     "LOG_LEVEL": "info",

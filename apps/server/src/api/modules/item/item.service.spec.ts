@@ -143,10 +143,10 @@ describe("itemService", () => {
   })
 
   describe("create", () => {
-    it("refuses weighted average until the callers use the engine value", async () => {
+    it("accepts weighted average on a new item", async () => {
       const res = await t.service.create("u1", "org-1", { ...createInput, inventoryValuationMethod: "weighted_average" })
-      expect(res).toMatchObject({ success: false, error: "ITEM_VALUATION_METHOD_NOT_READY" })
-      expect(t.repository.insertItem).not.toHaveBeenCalled()
+      expect(res).not.toMatchObject({ error: "ITEM_VALUATION_METHOD_NOT_READY" })
+      expect(t.repository.insertItem).toHaveBeenCalled()
     })
 
     it("rejects caller without permission", async () => {
@@ -519,9 +519,16 @@ describe("itemService", () => {
       t.repository.findById.mockResolvedValue(item())
     })
 
-    it("weighted average cannot be chosen yet, and nothing is written", async () => {
+    it("weighted average can be chosen while the item has no stock movements", async () => {
       const res = await t.service.update("u1", "org-1", "item-1", { inventoryValuationMethod: "weighted_average" })
-      expect(res).toMatchObject({ success: false, error: "ITEM_VALUATION_METHOD_NOT_READY" })
+      expect(res).not.toMatchObject({ error: "ITEM_VALUATION_METHOD_NOT_READY" })
+      expect(t.repository.updateItem).toHaveBeenCalled()
+    })
+
+    it("weighted average cannot be chosen once the item has stock movements, and nothing is written", async () => {
+      t.stockHistory.hasMovements.mockResolvedValue(true)
+      const res = await t.service.update("u1", "org-1", "item-1", { inventoryValuationMethod: "weighted_average" })
+      expect(res).toMatchObject({ success: false, error: "ITEM_LOCKED_FIELD" })
       expect(t.repository.updateItem).not.toHaveBeenCalled()
     })
 

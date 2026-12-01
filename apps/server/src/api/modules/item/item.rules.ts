@@ -1,4 +1,5 @@
 import {
+  BillOfMaterialsErrorCode,
   ItemErrorCode,
   type InventoryValuationMethod,
   type ItemErrorCode as Code,
@@ -146,6 +147,19 @@ export function checkLock(
     : null
 }
 
+/**
+ * SPEC bill-of-materials R12: deactivating an item or turning off can_assembled is blocked while an
+ * ACTIVE bill of materials uses the item as its output. Deactivating a component item stays allowed.
+ */
+export function checkNoActiveBom(hasActiveBom: boolean): RuleViolation<BillOfMaterialsErrorCode> | null {
+  return hasActiveBom
+    ? violation(
+        BillOfMaterialsErrorCode.ITEM_HAS_ACTIVE_BOM,
+        "This item is the output of an active bill of materials. Deactivate that BOM first"
+      )
+    : null
+}
+
 /** Items with history are deactivated, never deleted. */
 export function checkDeletable(hasMovements: boolean): RuleViolation<Code> | null {
   return hasMovements
@@ -167,6 +181,7 @@ export const itemRules = {
   changedLockedFields,
   checkLock,
   checkDeletable,
+  checkNoActiveBom,
 } as const
 
 export type ItemRules = typeof itemRules

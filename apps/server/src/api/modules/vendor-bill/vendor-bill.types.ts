@@ -16,6 +16,8 @@ export interface VendorBillDetailRow extends VendorBill {
   partyName?: string | null
   /** Applied by posted vendor payments, minor units. */
   paidAmount?: number
+  /** Applied by posted supplier credit notes, minor units. */
+  creditedAmount?: number
 }
 export interface VendorBillLineDetailRow extends VendorBillLine {
   purchaseReceiptNumber?: string | null
@@ -33,6 +35,10 @@ export interface BillableReceiptLine {
   taxRateBps: number
   /** Base quantity already billed on POSTED bills (other than the excluded one). */
   billedBaseQty: string
+  /** Base quantity on POSTED returns against the unbilled part. It is no longer billable (spec PR22). */
+  returnedUnbilledBaseQty: string
+  /** Base quantity on POSTED returns against the billed part. Reversing a bill cannot drop billed below it (PR19a). */
+  returnedBilledBaseQty: string
 }
 
 export interface VendorBillListFilter {
@@ -51,12 +57,14 @@ export interface ApReportBillRow {
   dueDate: string
   total: string
   paid: string
+  /** Applied by posted supplier credit notes. */
+  credited: string
 }
 
 export interface StatementSource {
   partyName: string | null
   currency: string | null
-  rows: { kind: "BILL" | "PAYMENT"; date: string; number: string; reference: string | null; amount: string }[]
+  rows: { kind: "BILL" | "PAYMENT" | "CREDIT_NOTE"; date: string; number: string; reference: string | null; amount: string }[]
 }
 
 export interface VendorBillRepository {
@@ -81,6 +89,8 @@ export interface VendorBillRepository {
   deleteById(orgId: string, id: string, tx?: Tx): Promise<void>
   /** True when a posted vendor payment is applied to this bill. */
   hasPostedPayments(orgId: string, id: string, tx?: Tx): Promise<boolean>
+  /** True when a POSTED supplier credit note has an allocation on the bill. */
+  hasCreditNoteAllocations(orgId: string, id: string, tx?: Tx): Promise<boolean>
   /**
    * Receipt lines with their receipt, ordered tax rate and the quantity already billed on posted bills.
    * `lock` takes a row lock on the receipt lines so two bills cannot over-bill the same goods concurrently.
@@ -99,6 +109,8 @@ export interface VendorBillRepository {
   ledgerCreditBalance(orgId: string, systemKey: string): Promise<string>
   /** Posted receipt value less the received value cleared by posted bills. */
   openReceiptValue(orgId: string): Promise<string>
+  /** Total of POSTED credit notes not applied to any bill: supplier credit that the bill subledger does not show. */
+  unappliedCreditTotal(orgId: string): Promise<string>
   /** Unbilled accepted lines of one receipt, for create-from-receipt. */
   loadReceiptForBilling(orgId: string, receiptId: string, tx?: Tx): Promise<BillableReceiptLine[]>
 }

@@ -6,9 +6,10 @@ on:
     branches: [main, dev]
   workflow_dispatch:
 
+# PRs cancel superseded runs. Pushes to dev and main are never cancelled, so every merge gets a finished result.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -59,6 +60,15 @@ jobs:
       - name: Start the test database
         run: docker compose -f apps/server/docker-compose.test.yml up -d --wait
 
+      # The test database has fixed credentials, so it must listen on loopback only.
+      - name: Check the test database ports are loopback only
+        run: |
+          ss -ltnH | grep -E ':(5432|4444|5433)\s' || true
+          if ss -ltnH | grep -E ':(5432|4444|5433)\s' | grep -vE '127\.0\.0\.1:'; then
+            echo "A test database port listens on a non-loopback address" >&2
+            exit 1
+          fi
+
       # The server imports the built workspace packages (contracts, db, utils, ...).
       - run: pnpm --filter "@avuny/books-server^..." build
       - name: API integration tests
@@ -74,7 +84,8 @@ jobs:
   platform-integration:
     name: Platform API integration tests
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # 30, not 20: the job hit 20 min four times on Nov 30 (issue #284). Mitigation only; the cause is not confirmed.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -89,7 +100,12 @@ jobs:
 
       # The platform server imports the built workspace packages (contracts, db, utils, ...).
       - run: pnpm --filter "@avuny/platform-server^..." build
-      - run: pnpm --filter @avuny/platform-server test:int:raw
+      - name: Platform API integration tests
+        run: pnpm --filter @avuny/platform-server test:int:raw
+        env:
+          # Real BEGIN/COMMIT/ROLLBACK through the wsproxy service. Without it db.transaction is a
+          # pass-through and Platform atomicity is not tested (issue #284 follow-up, docs/TESTING.md).
+          LOCAL_NEON_WS_PORT: "5433"
 
       - name: Database logs
         if: failure()
@@ -122,7 +138,7 @@ jobs:
       - run: pnpm --filter @avuny/books-web e2e
 
       - name: Upload Playwright report
-        if: failure()
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: playwright-report

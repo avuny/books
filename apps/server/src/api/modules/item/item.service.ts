@@ -14,6 +14,7 @@ import {
 import type { Tx } from "@avuny/db"
 import { decodeCursor, fail, ok, toCursorPage, type Result } from "@avuny/utils"
 import { createFailureKit, type Failure } from "../shared/service-helpers.js"
+import type { RuleViolation } from "../shared/rules.js"
 import { ItemErrorCode, type ItemErrorCode as Code } from "./item.errors.js"
 import { toItemDto, toItemListItemDto } from "./item.mapper.js"
 import {
@@ -22,6 +23,7 @@ import {
   type NormalizedOpeningLine,
 } from "./item-opening-stock.rules.js"
 import { postOpeningStock } from "./item-opening-stock.js"
+import { checkExistingOpeningRow, existingOpeningSourceId, type ExistingOpeningRow } from "./existing-opening-stock.rules.js"
 import { itemRules, type UnitSource } from "./item.rules.js"
 import { DummyItemActivityLog, DummyPermissionChecker, DummyStockHistory } from "./testing.js"
 import type { ItemServiceDeps } from "./item.types.js"
@@ -33,7 +35,6 @@ const { failure, fromViolation, isFailure, toFail, failWith, abort, abortable } 
   createFailureKit<Code>()
 
 const MSG = {
-  valuationMethodNotReady: "Weighted average costing is not available yet. Use FIFO",
   notFound: "Item not found",
   forbidden: "You do not have access to this item",
   nameTaken: "An item with this name already exists",
@@ -61,6 +62,7 @@ export function createItemService(deps: ItemServiceDeps) {
   const unitRepo = deps.unitRepository
   const categoryRepo = deps.categoryRepository
   const stock = deps.stockHistory ?? new DummyStockHistory()
+  const bomUsage = deps.bomUsage
   const activityLog = deps.activityLog ?? new DummyItemActivityLog()
   const rules = deps.rules ?? itemRules
 
@@ -211,9 +213,6 @@ export function createItemService(deps: ItemServiceDeps) {
       if (!(await can(actorId, "create:item", orgId))) return forbidden()
       const trackingViolation = rules.checkTracking(input)
       if (trackingViolation) return failWith(trackingViolation)
-      if (input.inventoryValuationMethod === "weighted_average") {
-        return fail({ error: Err.ITEM_VALUATION_METHOD_NOT_READY, msg: MSG.valuationMethodNotReady })
-      }
       const openingStockViolation = checkOpeningStock(input)
       if (openingStockViolation)
         return fail({ error: openingStockViolation.error, msg: openingStockViolation.msg })
@@ -368,6 +367,85 @@ export function createItemService(deps: ItemServiceDeps) {
       return ok({ data: dto, msg: "Item created" })
     },
 
+    /**
+     * Opening stock for an item that already exists (import). Same engine and journal as item creation
+     * (type "opening", Dr Inventory / Cr Opening Balance Equity). Safe to retry: the posting's source id comes from the
+     * import job and the row, so a row that already posted is reported as done and posts nothing. A new row is refused
+     * when the item already has stock movements at that location.
+     */
+    async postExistingOpeningStock(
+      actorId: string,
+      orgId: string,
+      input: ExistingOpeningRow
+    ): Promise<Result<{ itemId: string; sourceId: string; alreadyPosted: boolean }, Code>> {
+      if (!(await can(actorId, "update:item", orgId))) return forbidden()
+      if (!deps.openingStock || !deps.existingStock) return fail({ error: Err.ITEM_OPENING_STOCK_FAILED, msg: "Opening stock is not available" })
+      const existing = deps.existingStock
+      const outcome = await abortable(() =>
+        repo.transaction(async (tx) => {
+          await repo.lockOrgItems(orgId, tx)
+          const current = await repo.findById(orgId, input.itemId, tx)
+          if (!current) return failure(Err.ITEM_NOT_FOUND, MSG.notFound)
+          const bad = checkExistingOpeningRow(input, current)
+          if (bad) return failure(bad.error, bad.msg)
+          const sourceId = existingOpeningSourceId(input)
+          // A retry comes first: its movement is there, so the "already has movements" check below must not see it.
+          if (await existing.openingPosted(orgId, sourceId, tx)) return { itemId: current.id, sourceId, alreadyPosted: true }
+          if (await existing.hasMovementsAt(orgId, input.itemId, input.locationId, tx)) {
+            return failure(
+              Err.ITEM_OPENING_STOCK_LOCATION_HAS_MOVEMENTS,
+              "This item already has stock movements at this location. Opening stock is only for a location with no history."
+            )
+          }
+          const factors = await loadFactors(current.unitCollectionId, tx)
+          const normalized = normalizeOpeningStock(
+            {
+              lines: [
+                {
+                  locationId: input.locationId,
+                  quantity: input.quantity,
+                  unitId: input.unitId ?? null,
+                  cost: input.cost ?? null,
+                  postedAt: input.asOf!,
+                  manufacturedOn: input.manufacturedOn ?? null,
+                  batch: { number: input.batchNumber!.trim(), manufacturedOn: input.manufacturedOn ?? null, expiresOn: input.expiresOn ?? null },
+                },
+              ],
+            },
+            { baseUnitId: current.baseUnitId, factors },
+            new Date().toISOString()
+          )
+          if (!normalized.ok) return failure(normalized.violation.error, normalized.violation.msg)
+          const posted = await postOpeningStock(deps.openingStock!, {
+            tx,
+            actorId,
+            orgId,
+            itemId: current.id,
+            itemName: current.name,
+            isBatchTracked: current.isBatchTracked,
+            opening: { lines: normalized.lines },
+            source: { id: sourceId, ref: `import ${input.importJobId}` },
+          })
+          if (!posted.ok) {
+            const known = posted.error && posted.error in Err ? (posted.error as Code) : Err.ITEM_OPENING_STOCK_FAILED
+            return abort(failure(known, posted.msg))
+          }
+          return { itemId: current.id, sourceId, alreadyPosted: false }
+        })
+      )
+      if (isFailure(outcome)) return toFail(outcome)
+      if (!outcome.alreadyPosted) {
+        await activityLog.log({
+          action: ITEM_AUDIT_EVENTS.UPDATED,
+          actorId,
+          orgId,
+          resourceId: outcome.itemId,
+          metadata: { openingStockImportJob: input.importJobId },
+        })
+      }
+      return ok({ data: outcome, msg: outcome.alreadyPosted ? "Opening stock was already posted" : "Opening stock posted" })
+    },
+
     async update(
       actorId: string,
       orgId: string,
@@ -380,11 +458,9 @@ export function createItemService(deps: ItemServiceDeps) {
           await repo.lockOrgItems(orgId, tx)
           const current = await repo.findById(orgId, itemId, tx)
           if (!current) return failure(Err.ITEM_NOT_FOUND, MSG.notFound)
-          // Weighted average is built in the stock engine but the sales, adjustment loss and purchase
-          // return callers still cost from FIFO layers. Remove this check in the phase that moves them.
-          if (input.inventoryValuationMethod === "weighted_average" && current.inventoryValuationMethod !== "weighted_average") {
-            return failure(Err.ITEM_VALUATION_METHOD_NOT_READY, MSG.valuationMethodNotReady)
-          }
+          // Weighted average can be chosen on a new item, or on an item with no stock movements yet (the lock
+          // check below refuses any method change after movements). An item with stock goes through the
+          // conversion endpoint, which checks the stock against the cost records first.
 
           // checks first (reads only) ...
           if (input.categoryId !== undefined && input.categoryId !== current.categoryId) {
@@ -409,6 +485,17 @@ export function createItemService(deps: ItemServiceDeps) {
             (await repo.barcodeTaken(orgId, input.barcode, itemId, tx))
           )
             return failure(Err.ITEM_BARCODE_EXISTS, MSG.barcodeExists)
+
+          // SPEC bill-of-materials R12: deactivating the item or turning off can_assembled is blocked
+          // while an active BOM uses it as the output.
+          const blocksBom =
+            (input.isActive === false && current.isActive) ||
+            (input.canAssembled === false && current.canAssembled)
+          if (blocksBom && bomUsage) {
+            const bomViolation = rules.checkNoActiveBom(await bomUsage.hasActiveBomWithOutput(orgId, itemId, tx))
+            // The ITEM_HAS_ACTIVE_BOM code lives in the BOM contracts; the item route error maps cover it.
+            if (bomViolation) return fromViolation(bomViolation as unknown as RuleViolation<Code>)
+          }
 
           const trackingViolation = rules.checkTracking(rules.effectiveTracking(current, input))
           if (trackingViolation) return fromViolation(trackingViolation)

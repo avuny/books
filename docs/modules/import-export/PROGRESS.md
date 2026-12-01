@@ -14,19 +14,19 @@ Tick a task only when its "done when" is true and evidence is in the Verificatio
 Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` not applicable (say why)
 
 ## Next action
-> **Phase 1**: PR for #134 awaits CI and review. Then start phase 2 (#135).
+> **Phase 7** (#140): items, parties, opening stock and opening balances. Part 1 (items import and export) is in its PR; next customers and vendors, then opening stock (after Bot-003 answers on #117), then opening balances. Read the Phase 7 plan first, and talk to Bot-003 before touching opening stock or costing. Phase 6 (#139) is done (#248, #250, #253 and the part 4 PR); phase 5 (#138) is done (#241, #243, #245).
 
 ## Status board
 | Phase | Title | Gate | Status |
 |---|---|---|---|
 | 0 | Prerequisites and small refactors | existing tests green | [x] merged in #149 |
-| 1 | Foundation | AC27, tenant tests | [~] |
-| 2 | Parse, upload, staging | file limits, fuzz | [ ] |
+| 1 | Foundation | AC27, tenant tests | [x] merged in #169 |
+| 2 | Parse, upload, staging | file limits, fuzz | [~] PR open |
 | 3 | Mapping and transforms | AC10, AC13 | [ ] |
-| 4 | Validation, execution, simple entities | AC1-4, 17, 18, 23, 26-28 | [ ] |
-| 5 | Generic export CSV and JSON | AC7, 8, 24 | [ ] |
-| 6 | References, templates, external ids | AC3, 5, 11 | [ ] |
-| 7 | Items, parties, opening data | AC6, 9, 12, 16 | [ ] |
+| 4 | Validation, execution, simple entities | AC1-4, 17, 18, 23, 26-28 | [x] |
+| 5 | Generic export CSV and JSON | AC7, 8, 24 | [x] |
+| 6 | References, templates, external ids | AC3, 5, 11 | [x] parts 1 to 4 (#248, #250, #253, part 4 PR) |
+| 7 | Items, parties, opening data | AC6, 9, 12, 16 | [~] part 1 items in PR |
 | 8 | Draft SO and PO | AC14, 15 | [ ] |
 | 9 | Inventory and accounting drafts, proposal | draft only | [ ] |
 | 10 | XLSX | AC8 for XLSX | [ ] |
@@ -82,3 +82,264 @@ Later phases: break down at the start of each phase from IMPLEMENTATION-PLAN.md.
 | 2026-11-28 | P0-01, P0-04 | integration tests (`item-sku-barcode.routes.int.test.ts`, `import-natural-keys.int.test.ts`) | written, not run locally (no Docker); CI is the authority |
 | 2026-11-28 | P1-01..05 | `tsc --noEmit` server; `vitest` contracts data-exchange; `vitest --project unit` data-exchange | pass |
 | 2026-11-28 | P1-03..05 | `data-exchange.int.test.ts` (claim, SKIP LOCKED, lease expiry, R12 lock, tenant isolation, routes) | written, not run locally (no Docker); CI is the authority |
+
+## Phase 2: parse, upload and staging (#135)
+| Task | Status | Evidence |
+|---|---|---|
+| Contracts: parse settings, create/append/analysis schemas, en/ar strings | [x] | `packages/contracts/src/data-exchange` |
+| Server: `createImportJob`, `appendImportRows`, `getImportAnalysis` | [x] | service spec (7 tests), `import-analysis.spec.ts` |
+| Browser parser: CSV, XLSX, encoding, delimiter, header row, sheet | [x] | `parser/*.test.ts` (21 tests incl. fuzz, limits, XLSX fixture) |
+| ADR for libraries | [x] | `docs/adr/0001-import-parsing-libraries.md` |
+| Web wizard shell: upload, format, preview, route `/organization/$orgId/data/import` | [x] | typecheck, vite build |
+| E2E: upload CSV, see analysis | [ ] | Deferred: the descriptor registry is empty until phase 4, so no entity can be chosen yet. Service-level tests cover the flow with an injected entity. |
+
+Deviations:
+- `appendImportRows` stores each row as `{ cells: string[] }` and keeps headers in `parse_settings.headers`, so duplicate header names do not collide. No schema change.
+- Idempotency of `appendImportRows` relies on `unique(job_id, row_no)` with `ON CONFLICT DO NOTHING`.
+- `createImportJob` accepts `Idempotency-Key`; the generated client does not send it yet.
+- The wizard route is not linked from the sidebar until phase 4 (plan: sidebar entry hidden until then).
+
+## Phase 3: mapping engine and transforms (#136)
+| Task | Status | Evidence |
+|---|---|---|
+| Pure transforms (text, number, date, misc) | [x] | `packages/contracts/src/data-exchange/transforms` tests |
+| Mapping schema, engine, fingerprint, suggest, validate | [x] | `packages/contracts/src/data-exchange/mapping` tests (contracts: 442 tests pass) |
+| Server: `saveMapping`, `suggestMapping`, routes, `IMPORT_MAPPING_INVALID` | [x] | service unit tests |
+| Web mapping step and model | [x] | `mapping-model.test.ts`, typecheck, vite build |
+| E2E mapping | [ ] | Deferred to phase 4: no descriptors registered yet. |
+
+Deviations:
+- The engine lives in `packages/contracts` (the plan names `packages/core`, which does not exist; field-mapping.md says contracts).
+- The mapping schema is recursive, so the save endpoint takes a plain JSON body (recursive zod breaks OpenAPI generation) and the service validates it.
+
+## Phase 4: validation, execution and first simple entities (#137), part 1
+| Task | Status | Evidence |
+|---|---|---|
+| Descriptor registry and descriptors: units, categories, payment terms, accounts, warehouses | [x] | `data-exchange/descriptors`, specs |
+| Layered row validation: mapping, schema, duplicate in file, duplicate existing, modes | [x] | `import-validate.spec.ts`, `import-validate.service.spec.ts` |
+| `validateImport` (chunked), `startImport`, `advanceImport`, `cancelImport`, routes | [x] | `import-execute.service.spec.ts` (partial failure isolation, stale validation) |
+| Create-only writers through module services | [x] | `writers.ts` |
+| Web: validate, review, confirm, progress, summary | [x] | typecheck, vite build |
+| Preview endpoint with samples and issue counts, review step in the wizard | [x] | `getPreview` unit test, `run-step.tsx` |
+| History and job detail pages | [x] | list and detail pages under /data/import/history, en and ar strings |
+| Rejected rows CSV (formula neutralized) with download button | [x] | `import-report.spec.ts` |
+| Results CSV, retention cleanup, `scheduleBackground` continuation, stalled banner | [x] | rejected rows CSV in part 2; retention (`runRetention`, 7 days) and stalled flag in part 3; lease reclaim covered by the int test; no background continuation (the wizard drives advance) |
+| Crash injection, rollback and E2E tests | [ ] | part 2 (needs a database) |
+| Updates (UPSERT, UPDATE_ONLY) | [x] | writers resolve the id by natural key and call the module update services; a missing target fails with `IMPORT_UPDATE_TARGET_NOT_FOUND` |
+
+Deviations:
+- Warehouse locations are not registered: they need a warehouse reference (phase 6 reference resolution).
+- Inventory adjustment reasons are not registered: the module has no create schema (system reasons are read only).
+- Item category `parentId` and account `parentId` accept ids only until phase 6.
+- Duplicate keys compare in lower case; unit symbols are case sensitive in the database, so `mL` and `ML` count as one key in the file check.
+- The importer checks keys with read-only queries in `existing-keys.ts`; every write goes through the module service.
+
+## Phase 5: generic export (#138)
+
+| Task | Status | Notes |
+|---|---|---|
+| Serializers: CSV (delimiter, BOM, line ending, quote all), JSON, NDJSON, formula neutralization, formatting options | [x] | `export-format.ts`, part 1 |
+| Sync export endpoint `POST /data-exchange/exports/sync` (up to 2,000 rows, keyset pages, `export:<entity>` permission, field check) | [x] | part 1; the file is returned inside the JSON response like the rejected rows report |
+| Org isolation of the reader (AC7) | [x] | int test on `createExportReader` |
+| Export job path with `export_files` chunks, checksum, download endpoint (AC24, AC29 at 5,000 rows) | [x] | part 2: create, advance, get, list, cancel, download routes; CSV and NDJSON; limits 100,000 rows, 50 MB, 2 active per org, 24 h expiry; unit test at 5,000 rows, int test for download |
+| XLSX output | [x] | part 3: dependency-free single-sheet writer (`export-xlsx.ts`), frozen header, real number, boolean and date cells, formulas neutralized; checked by opening a sample in openpyxl; synchronous path only (up to 2,000 rows) |
+| Export screen and history | [x] | part 3: `/data/export` (entity, format, CSV options, fields, include inactive; falls back to a job when over 2,000 rows) and `/data/export/history` |
+| Entry point on a list screen | [x] | link on the units list preselects the unit entity; "export selected ids" and saved filters wait for the shared list block (phase 6 or later) |
+
+Phase 5 deviations:
+- `runRetention` (import) and `runExportRetention` exist as service functions; nothing calls them yet because there is no scheduler before phase 15. Downloads also expire lazily.
+- Job files in JSON format are NDJSON (`.ndjson`), as the spec says for jobs.
+- XLSX over 2,000 rows is not supported until phase 10 (the writer builds the file in memory); CSV and JSON use jobs.
+- Not done in phase 5: field level permissions beyond the entity key (no cost fields exist yet), record id and external id columns, selected-ids scope, saved filters, relation fields. They need descriptors with relations (phase 6 onward).
+
+## Phase 6: references, templates, external ids (#139)
+| Task | Status | Notes |
+|---|---|---|
+| Reference resolution (internal id, external id, natural key, name) | [x] | part 1: `reference-resolve.ts` (pure), `reference-index.ts` (read only), wired into `validateRow` for parent fields of categories and accounts; `IMPORT_REF_MISSING`, `IMPORT_REF_AMBIGUOUS` (blocking), `IMPORT_REF_BY_NAME` (warning) |
+| External id writes and UPSERT by external id | [x] | part 2: every descriptor has an import-only `externalId` column (hidden from export); a known external id makes the row an update of that record; writers record `external_identifiers` (source system of the job, newest import wins per record); an external id that already belongs to a record fails a CREATE row with `IMPORT_DUPLICATE_EXTERNAL_ID` |
+| Mapping templates CRUD, versions, fingerprint | [x] | part 3: routes `listMappingTemplates`, `createMappingTemplate`, `matchMappingTemplates` (by header fingerprint), `updateMappingTemplate` (new definition adds an immutable version), `archiveMappingTemplate`; PRIVATE = owner only, ORG = visible to members who hold the import or export key of the entity, only the owner edits or archives |
+| Template and reference UI | [x] | part 4: the mapping step lists saved templates that match the file columns (by fingerprint) and applies one, and saves the current mapping as a template (private or organization); the run step names reference issue codes in plain words (en, ar). Create-missing and a reference map editor are not done |
+
+Phase 6 deviations:
+- Part 1: a parent that is created by an earlier row of the same file is not resolvable yet (the index reads the database). Import parents first. Locations stay unregistered until the warehouse reference UI exists.
+- Part 2: the source system recorded is the job source (`generic`, `quickbooks`, ...), not `generic:<label>`; a label needs the profile work of phase 11. A repeated external id inside one file is caught at write time (second row fails), not at validation.
+- Part 3: no new permission keys; a template is used with the import or export key of its entity and ORG templates are not limited to admins. Applying a template in the import wizard (pick by fingerprint, load the definition) is UI work in part 4.
+- Part 4: create-missing (categories, units, payment terms) and a per-field reference map editor are not built. A missing or ambiguous reference blocks the row with a readable code; fix the file or add the record first. Phase 7 will need them for items (category and unit), so they come back there.
+
+## Phase 7: items, parties, opening data (#140)
+| Task | Status | Notes |
+|---|---|---|
+| Items descriptor | [x] | part 1: name, sku, barcode, description, category and unit (references), selling price, reorder point, flags. No cost data. Match order: external id, then sku, barcode (must agree, else `IMPORT_MATCH_CONFLICT`), then name. Leading zeros in barcodes are kept. Items are also exportable |
+| Customers and vendors | [x] | part 2: display name, party type, legal name, tax number, website, notes, plus import-only email, phone and address. Match order: external id, (role, tax number), then name. Customers and vendors are also exportable |
+| Item opening stock | [x] | new items: item columns (part 3). Existing items: entity `item_opening_stock` (item, location, batch number, quantity, unit, unit cost, dates, as-of date), posted through `itemService.postExistingOpeningStock` on the same "opening" movement and Dr Inventory / Cr Opening Balance Equity journal. Owner decision 2026-12-01 (option 2). Rows for a location with history are rejected; a retry posts nothing (source id from job and row). Unit tests only here, integration tests run in CI |
+| Opening balances (typed confirmation) | [x] | part 4: entity `opening_balance` (account reference, debit, credit in minor units). The whole file posts as ONE journal entry through `postOpeningBalances`, strict (any invalid row blocks), after a preview of total debit, total credit and the Opening Balance Equity line, and a typed phrase (`POST OPENING BALANCES`). It has no row writer, so the generic start and advance refuse it. Guarded by `import:accounting` and `create:accounting` |
+| Entry points from list pages | [x] | Import and Export links (shown by held key) on units, categories, warehouses, items, customers and vendors; the import wizard takes `?entity=`. Payment terms and accounts have no list page route of their own yet |
+
+Phase 7 deviations:
+- Part 1: units are matched by symbol or name and always create the item with its own single-unit collection (`baseUnitId`); reusing an existing unit collection is not importable yet. `isActive` only applies to updates (the create schema has no such field). Batch and expiry flags other than `isBatchTracked` are not importable, and valuation method is left at the default.
+- Part 2: matching only looks at parties holding the same role. Updates change scalar fields only; email, phone and address collections are not replaced because the update replaces the whole collection. Contact columns are import-only. Salutation is not importable. Duplicate tax numbers or names block the row as ambiguous (`IMPORT_MATCH_CONFLICT`).
+- Part 4: opening balances use their own preview and post routes instead of start and advance, because the books take one balanced entry, not rows. The posting date is chosen at confirmation. A rejected entry fails the job and every row; fix the file and import again. Amounts are minor units, as `postOpeningBalances` expects. Export is not offered. The permission is borrowed from the accounting module (no new registry module).
+
+## Phase 8: draft sales and purchase orders, JSON import (#141)
+| Task | Status | Notes |
+|---|---|---|
+| Grouped document engine | [x] | part 1: rows share a document key. The first valid row leads (CREATE), later rows are lines (SKIP, status SKIPPED). The lead row's writer loads every row of the key and makes ONE service call. All or nothing: a rejected line or a header that differs between rows fails the document (`IMPORT_GROUP_INVALID`, `IMPORT_GROUP_HEADER_MISMATCH`) |
+| Draft purchase orders and sales orders | [x] | part 1: through `purchaseOrderService.create` and `salesOrderService.create`, DRAFT only. Server numbers; source number is the external id, so a rerun of the same file is refused (`IMPORT_DUPLICATE_EXISTING`). Row check uses the module create contract |
+| Totals check | [x] | optional `documentTotal` column (minor units) is compared with the service total; a gap above 1 minor unit per line is the warning `IMPORT_TOTAL_MISMATCH` on the lead row, never an overwrite |
+| JSON import format | [x] | part 2: `.json` is flattened in the browser into the same table: an array of objects, or an object holding one array; an array of objects inside a record (for example `lines`) becomes one row per line with the header repeated. Same mapping, validation and run steps. Server stores `format: json` in the parse settings |
+| Web wizard | [ ] | part 1 reuses the generic run step; document aware preview later |
+
+Phase 8 deviations:
+- Part 1: the unit defaults to the item's base unit; the location defaults to the warehouse's single active, unblocked stockable location, otherwise a location column must be mapped (no guessing). Warehouse defaults to the organization default warehouse. Line-level warehouse, tax code value maps and per line delivery dates are not importable yet. Amounts are minor units (use a money step in the mapping). Counts on the job are per document for created and per row for validation.
+- Part 2: JSON is parsed in the browser (UTF-8 only, 5 MB, same row and column limits). Nested objects other than the lines array are kept as JSON text in one cell. A package manifest is not supported.
+
+## Phase 9 (#142), part 1: journal entry drafts
+
+- `journal_entry` import: grouped rows (one row per line, same entry number), creates DRAFT entries through `accountingService.createJournalEntry`. Never posted by import.
+- Debits must equal credits per entry (IMPORT_GROUP_UNBALANCED); 2 to 500 lines; one date per entry.
+- Stock adjustment drafts: waiting on Bot-003 (costing, #128). Historical documents proposal: separate PR.
+
+## Phase 10 (#143), part 1: XLSX hardening and multi-sheet export
+
+- Import: the ZIP central directory is inspected before the reader runs (nothing inflated). Refused as `UNSAFE_FILE`: over 50 MB uncompressed, ratio above 100, macros (`vbaProject.bin`), external links, embedded objects, ActiveX, odd paths, ZIP64, more than 2,000 entries. Bomb fixtures are synthetic central directories in `xlsx.test.ts`. The reader never evaluates formulas.
+- Export: `buildWorkbook` writes one sheet per entity (valid, unique sheet names, optional right-to-left view). `buildXlsx` stays as the single-sheet wrapper. AC8 neutralizer unchanged and tested on multiple sheets.
+- Not done yet: QuickBooks, Zoho and Odoo XLSX layouts (headers unverified, waits for real sample files, phases 11 to 13); wiring multi-sheet export to a job option.
+
+## Phase 14 (#147), part 1: package manifest and builder (pure)
+
+- `migration-package.ts`: dependency order, scopes (master data, master plus opening balances, full supported data; historical posted documents are not offered), ZIP builder (stored entries, no new library) with `manifest.json` (entity order, row counts, bytes, SHA-256, omitted records with codes, missing relations), and `verifyManifest` (checksums, sizes, order, stray or missing files). AC21 unit part.
+- Not done: wiring to a job and route, package import with resume per entity (needs the ZIP reading library approval from phase 12), reconciliation reports (trial balance, stock on hand; stock on hand touches costing, Bot-003).
+- Note: `module-deps.test.ts` fails on dev itself (`crm -> purchasing` via lead importing party), not from this change.
+
+## Phase 7 part 3 and phase 9 part 2 (#140, #142): opening stock and stock adjustment drafts
+
+Unblocked by Bot-003's answer on #117 (comment 7271033268, checked against dev 0b12faed). Both go through existing services; no costing code is touched.
+
+- Item opening stock (new items only): optional item columns `openingLocationId`, `openingQuantity`, `openingCost`, `openingPostedAt` become `openingStock.lines[0]` in `itemService.create`. Cost is required and never defaulted (a blank cell is refused, an explicit 0 is allowed), cost is in major units per unit. A row for an existing item that carries opening stock fails with `ITEM_OPENING_STOCK_NEW_ONLY`: there is no service entry point for it. Opening stock for existing items needs an owner decision and is not built.
+- Stock adjustment drafts: entity `inventory_adjustment`, grouped rows (one adjustment per document key), `inventoryAdjustmentService.create` only, so DRAFT. Confirm is never called. Cost is only what the user typed (minor units per base unit, zero needs a reason); loss lines are costed by the engine; no snapshot token or proposed cost is sent. Reasons resolve by code or name.
+- Not done: a bulk or draft opening stock document (needs an owner decision).
+
+## Phase 14 (#147), part 2: ZIP reader (fflate 0.8.3)
+
+Owner approved fflate 0.8.3 on 2026-11-30 (WhatsApp) with strict limits and hostile-archive tests. Added to `apps/server` only, pinned exactly.
+
+- `zip-reader.ts` `readZip`: the central directory is read first (pass 1 skips every entry, so nothing is inflated). Limits: 50 MB archive, 64 entries, 50 MB per entry and 100 MB total uncompressed, ratio above 100 refused for entries over 1 MB, only stored or deflate. Entry names must be flat (no folders, no `/`, `\`, `:`, `..`, leading dot, control characters, max 120), unique case-insensitively. After inflating, each entry's real size must equal what its header declared. Names are never used as paths; nothing touches disk.
+- Tests (`zip-reader.spec.ts`): normal and deflated archives, round trip with the package builder and `verifyManifest`, traversal, absolute and backslash names, duplicates, too many entries, ratio bomb, size limits, header size lie, garbage and truncated files.
+- Not done: the package import route and per-entity resume (next part), reconciliation reports.
+
+## Existing-item opening stock: checked, only partly covered by adjustments
+
+Owner decision (2026-11-30): use the stock adjustment workflow only if it truly supports location, batches, quantity, cost and proper movement posting, and keep initial opening balances distinct from ordinary adjustments. Checked in `inventory-adjustment.service.ts` and its contract:
+
+- Location, counted quantity and cost (minor units, zero needs a reason, required at confirm for lines that add stock): supported. Movement, cost layers and journal post atomically at confirm.
+- Batches: partly. A batch-tracked item needs an existing batch id (`INVENTORY_ADJUSTMENT_BATCH_REQUIRED` / `_NOT_FOUND`); an adjustment cannot create a batch or set a manufacture date for expiry-tracked items. New-batch opening stock is not covered.
+- Distinction: an adjustment posts with the adjustment reason, not as an opening balance (Opening Balance Equity). It is an ordinary stock adjustment.
+
+So stock adjustment import (shipped) can bring stock into existing non-batch items with a user-typed cost, but this requirement is NOT marked covered: batch creation and opening-balance semantics for existing items need a decision from the costing owner (Bot-003) or a service change. Raised on #117.
+
+## Phase 11 (#144), part 1: QuickBooks Online profile data and compatibility checks
+
+Owner decision (2026-11-30): build vendor-specific synthetic fixtures from official documentation and sample templates; never present invented CSV structures as official vendor formats.
+
+- `packages/contracts/src/data-exchange/profiles/`: profile types with provenance (sources and read dates, `fixtureOrigin: synthetic-from-documentation`), and the QuickBooks Online profile (chart of accounts, customers, vendors, products and services) with documented fields, limits and support levels (all PARTIAL).
+- Each field records `headerSeen`: `sample` only where an official example table shows the header text (chart of accounts: Account Number, Account Name, Type, Detail Type). Contact and product fields are `documentation`: named in help pages, header text not confirmed. The product sample file and contact sample are only downloadable inside a QuickBooks account, so they are not in the repo.
+- Account types: only the three the official example table confirms (Cash and cash equivalents, Income, Cost of Sales) are mapped. The global and US editions word types differently, so every other type needs the user's value map.
+- Checks (`checkQuickBooksContact`, `checkQuickBooksProduct`): name, company, email, phone, tax id, SKU, description, category depth, plus `COMPAT_FIELD_DROPPED` for currency, batch tracking and costing method. `splitForImport` splits at 1,000 rows. Rows are never changed by the checks.
+- Not done: wiring the profile into the import wizard (header suggestions) and the export layouts, Zoho and Odoo profiles, the IIF reader. These come in the next parts.
+
+## Phase 12 (#145), part 1: Zoho Books profile data and checks
+
+- `zoho-books.ts`: accounts, customers, vendors and items from Zoho's own migration page (https://www.zoho.com/us/books/help/migration/quickbooks-online.html), which lists Zoho import fields beside QuickBooks report columns and marks which Zoho fields are mandatory. Field evidence is `headerSeen: "vendor-table"` (new value), not a sample file. US help pages; other regions and editions can differ. Fixtures are synthetic.
+- Mandatory fields recorded as Zoho states them (items: Item Name, Rate, Purchase Rate, Purchase Account; vendors: Vendor Display Name, Currency Code; customers add Tax Rate and Taxable). `checkZohoRow` flags missing mandatory values and `COMPAT_FIELD_DROPPED` for batch tracking and costing method. `Initial Stock` and `Initial Stock Rate` map to our `openingQuantity` and `openingCost`.
+- Zoho's account type names are not on the pages read, so account type needs the user's value map. Export cap of 25,000 rows per module is a constant.
+- Not done: the backup ZIP reader (the ZIP reader exists, the order-by-dependency adapter does not), export layouts, wizard wiring.
+
+## Phase 13: Odoo profile (part 1, Bot-004, 2026-11-30)
+
+- `profiles/odoo.ts`: profile from the Odoo 19.0 "Export and import data" page. Level BEST_EFFORT/PARTIAL. Fixtures are synthetic-from-documentation.
+- Helpers: `parseOdooHeader` (`/External ID`, `/Database ID`, `/ID` suffixes), `splitOdooMany2many`, `fillDownOrderKey` (one2many continuation rows), `checkOdooExternalIds`, `odooExternalId` (prefixed ids for round trips).
+- Gap: the page does not list model field names (partner, product, account). Those lists stay empty until a real Odoo template or export is available. Not claimed as official.
+- Not done: wizard wiring, export layout, Odoo-specific account type map.
+
+## Phase 14 part 3: package opener (Bot-004, 2026-11-30)
+
+- `package-open.ts`: `openMigrationPackage` reads the ZIP with the strict reader, parses and verifies the manifest (order, size, SHA-256, unlisted files) and returns ordered per-entity steps. `nextPackageStep` and `resumeIsConsistent` give per-entity resume.
+- Each step is meant to run as an ordinary import job for that entity. Route and job linkage are not wired yet; this part is pure and tested (4 specs).
+- Not done: upload route for packages, job creation per step, UI.
+
+## Phase 14 part 4: package import route (Bot-004, 2026-11-30)
+
+- `POST /organizations/{orgId}/data-exchange/packages/open` (raw ZIP body, size checked from Content-Length before reading). Needs at least one import key. Returns the ordered plan: per entity row count, omitted count, missing relations, `allowed`, and the CSV text only when the caller holds that entity's import key.
+- Nothing is stored. The wizard stages each allowed entity through the normal job flow (create job, append rows, map, validate, start), in the plan's dependency order, and resumes with `nextPackageStep` semantics on the client.
+- Errors reuse IMPORT_FILE_TOO_LARGE, IMPORT_FILE_EMPTY, IMPORT_FILE_UNREADABLE. Bad manifest and checksum failures map to IMPORT_FILE_UNREADABLE.
+- Gap: no wizard UI for packages yet and no server-side job chaining. Entities the caller may not import are listed but their data is not returned.
+## Phase 11-13 wizard wiring (Bot-004, 2026-11-30)
+
+- Import wizard has a "Where does the file come from?" select (generic, QuickBooks Online, Zoho Books, Odoo), stored on the job as `sourceSystem`.
+- `profileHeaderNames(system, entity)` returns header names only where `headerSeen` is sample or vendor-table. Documentation-only names are never used. `suggestMapping` for a job uses them at confidence 95 (auto-confirmed at 90 and above).
+- Because the QuickBooks, Zoho and Odoo field lists come from vendor docs and tables and not from real exports, suggestions for those systems are limited to the confirmed headers. Odoo has no field names yet, so choosing Odoo changes nothing until a real template is available.
+- Not done: export layouts per vendor, value maps for account types, a vendor-specific preview of omitted fields.
+## Phase 15 offline part 1: file store and drivers (Bot-004, 2026-11-30)
+
+- `export-file-store.ts`: `ExportFileStore` interface, in-memory store, R2 store written against a minimal bucket interface (`R2BucketLike`). Tested against a fake bucket with R2's `onlyIf` semantics and paged listing. Keys are `exports/{orgId}/{jobId}/{chunk}`, ids are validated, first write of a chunk wins.
+- `queue-driver.ts`: `parseAdvanceMessage` (untrusted body), `handleAdvanceMessage` (ack, continue, retry with backoff, dead letter after 5 attempts, 1000 step cap), `runQueueSweep` (restart stalled jobs only), `runDailyRetention` (parts run independently).
+- Advance runs as the job creator (`actorId` in the message), never elevated.
+- NOT done and NOT assumed: the Worker `queue` and `scheduled` exports, wrangler bindings, the repository adapter for `listRunningJobs`, switching the export job service to the store. Those need the queue, bucket and cron to exist; the owner creates them.
+- Nothing in this PR touches Cloudflare or reads any token.
+
+## Phase 15 offline part 2: diagnostics (Bot-004, 2026-11-30)
+
+- `GET /organizations/{orgId}/data-exchange/diagnostics`: import job counts per status plus stalled imports (PROCESSING, no advance for 5 minutes), export job counts per status, and the limits in force. Counts only, no row data. Import numbers need an import key, export numbers an export key; no key gives 403.
+- Page at `/organization/{orgId}/data/diagnostics` (en and ar strings).
+- New repository methods `countJobsByStatus` (import and export) and `countStalledJobs`, one int test for the tenant scoping and the stalled count.
+- Not done: queue depth and dead letter counts (the queue does not exist yet), R2 object counts, a nav link to the page, alert thresholds.
+
+## Phase 14 part 5: package import page (Bot-004, 2026-12-01)
+
+- Page `/organization/{orgId}/data/import/package`: upload a ZIP, the server returns the plan (`packages/open`), the page lists entities in dependency order with rows, omitted count, missing relations and whether the caller may import each. "Stage all files" creates one import job per allowed entity (analysed, same flow as a CSV upload) and links to each job.
+- Mapping, validation and the run stay per entity on the existing screens. Nothing is written to business data from this page. Entities the caller may not import are listed and skipped. Staging can be repeated after a failure: entities already staged are skipped within the page session.
+- Gaps: staged jobs use source system "generic"; no automatic chaining of map/validate/run across entities; a reload loses the "already staged" memory of the page (jobs stay in history); no UI test, web typecheck only.
+
+## Source system auto-detect (Bot-004, 2026-12-01)
+
+- The required "where does the file come from" select is gone from the upload step. After the file is parsed, `detectSourceSystem(headers, entity)` (contracts, `profiles/detect.ts`) guesses the system and the format step shows "This looks like a X file. Change?" with the select as the override. The user's choice always wins.
+- Rule: only headers that exactly one vendor shows (from the profiles' sample or vendor-table headers, never documentation-only ones) count, generic words like Name or Type never count. A vendor is named only with two or more such headers and no hit from another vendor. One hit, a QuickBooks/Zoho overlap, or no hit gives "generic", and the page says it could not tell.
+- Odoo is never auto-detected: no Odoo field names are confirmed, so it has no vendor-only headers. It stays available in the override.
+- Not used: sheet names, file names, package manifest (no vendor document confirms a pattern there), and saved mapping templates (they stay a separate suggestion in the mapping step).
+- Staged package jobs still use "generic". Tests: `profiles/detect.test.ts` (7 cases, synthetic header rows). No component test for the wizard line; verified by typecheck only.
+
+## Phase 15 free-plan design (Bot-004, 2026-12-01)
+
+- The owner chose not to pay for Workers Paid. `free-plan.md` records Cloudflare's current Free limits with sources and the design: the database job is the source of truth, the queue is a nudge, the cron sweep re-enqueues stalled or expired-message jobs and is capped by the day's queue operations.
+- Code (offline): `free-plan-budget.ts` (`rowsForCpuBudget`, `SubrequestBudget`, `queueMessagesLeft`, `LOST_MESSAGE_AFTER_SECONDS`) and `runQueueSweep` with an optional `messagesLeftToday` that enqueues longest-waiting jobs first and reports `deferred`. Tests in `free-plan-budget.spec.ts`.
+- Measured: `scripts/bench-data-exchange.ts`. Node timings on a build machine, not Workers, no database driver. Validating 200 rows peaks above 10 ms and a 2,000 row XLSX is at the limit alone, so today's batch sizes are too big for Free. Starting values are listed in `free-plan.md` and are NOT capacity claims.
+- Not done: batch constants are unchanged, the Worker adapters, and the per-row write cost (needs a deployed Worker). Whether R2 asks for a card is unknown.
+
+## Phase 14 part 6: check and import all staged package files (Bot-004, 2026-12-01)
+
+- `package-chain.ts` (`runPackageChain`, injected API, 7 unit tests): for each staged job in dependency order it maps from the suggestion, saves the mapping, validates and, only when every row is valid, starts and runs the import.
+- It stops, writing nothing for that job, at the first job that needs a person: a required field with no column, a match under 90 percent that is not confirmed, a mapping the server refuses, any rejected row, nothing valid, or an error. Later jobs stay staged and untouched because they may refer to earlier ones. A failing advance is retried three times with backoff, as the run screen does.
+- The package page has a "Check and import all" button behind an explicit checkbox that says it writes real data. Results are listed per entity with a link to the job that stopped.
+- Gaps: no component test (typecheck only); staged jobs still use source system "generic" (package files are Avuny's own format); a reload loses the on-page list of staged jobs (they remain in history).
+
+## How-to for trying it by hand (Bot-004, 2026-12-01)
+
+- `HOWTO.md`: click-by-click steps for export, CSV import, history and diagnostics, package import and opening balances, using the app's own English labels. It lists what is not available yet.
+- Found while writing it: no screen or endpoint builds a migration package from the user's data, only the library and its tests (#302). The package import page therefore cannot be tried end to end with real exported data.
+- Not verified by running the UI: the steps are written from the code and the English strings, not from a click-through.
+
+## Phase 14 part 7: migration package export (Bot-004, 2026-12-01)
+
+- `POST /organizations/{orgId}/data-exchange/packages/export` (`exportMigrationPackage`), body `{scope}` (MASTER_DATA, MASTER_AND_OPENING, FULL). Each entity is read with the caller's own export permission through the same reader as the sync export; the package builder (#302) writes the ZIP and manifest. Response is JSON with the ZIP as base64, the entities and row counts, and a `skipped` list (NOT_ALLOWED, NOT_SUPPORTED). Nothing is hidden.
+- An entity above 2,000 rows fails the whole package (EXPORT_TOO_LARGE) rather than producing a silently incomplete one. Not done: large packages as a background job (needs the queue and R2).
+- Button "Build and download package" at the bottom of the export page, en and ar strings. HOWTO.md updated.
+- Tests: `package-export.service.spec.ts` (round trip through the package opener, skipped list, forbidden, too large, scope keys equal). No route int test and no component test.
+
+## Opening stock for existing items (#140, #142)
+
+- Owner's spec (2026-12-01): opening-balance reason on the same stock-movement engine, no separate path; each row has location, batch (quantity, unit cost, expiry) and an as-of date; Dr Inventory / Cr Opening Balance Equity (a seeded system account); reject rows where the item already has movements at that location; stamp the import job so retries do not double-post.
+- Reused `postOpeningStock` (only an optional source id and reference added). No migration, no change to costing.
+- The stock movement has no job column. The stamp is the source id (derived from job, item, location, batch, as-of date, quantity, unit and cost) plus the reference "import <job id>". An identical duplicate row in the same job is therefore treated as already posted; a conflicting duplicate is rejected by the location check.
+- The accounting contract only takes source type `item_opening`, whose source id was the item id before. Existing-item postings use a derived id.
+- Permission: guarded by `import:item` (alias) and `update:item` in the service.
+- Not click-tested; the retry and location checks run against fakes here.

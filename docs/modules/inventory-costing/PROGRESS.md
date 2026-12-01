@@ -123,3 +123,12 @@ Owner decisions already given (2026-11-27, WhatsApp): block stock-in with no val
 - #99 conditions from Bot-001's comment: sales delivery unit tests stay green; no failure on legacy stock beyond what failed before; no COGS change for existing items; prod sales smoke with new documents after release; Bot-001 reviews before merge.
 - The ITEM_VALUATION_METHOD_NOT_READY guard stays until purchase return also uses the engine.
 - Not covered: no integration test for sales delivery posting on a real database (needs the sales order setup). Unit tests only.
+
+### Guard removal (ITEM_VALUATION_METHOD_NOT_READY), 2026-11-29
+
+- Behavior change: the item API accepts `inventoryValuationMethod: "weighted_average"` on create, and on update for an item with no stock movements. Before, both were refused.
+- An item with stock movements keeps the existing lock (ITEM_LOCKED_FIELD); it converts through the conversion endpoint (5b, #170), which checks stock against cost records first.
+- Callers on the engine: purchase receipt (and its reversal), adjustment loss (phase 4), sales delivery (#164). Transfer of a WAC item is a no-op (R33). There is no purchase return document yet, so nothing is left on the old FIFO path except inventory transfer's own FIFO consume.
+- The web item form has no valuation method field, so this opens WAC to API callers only until the UI adds it.
+- Integration test `item.weighted-average.int.test.ts`: create WAC, switch a no-movement item, receipt then issue through the pool, method lock after movement. First run is CI.
+- The error code stays in contracts (unused) so older clients do not break.

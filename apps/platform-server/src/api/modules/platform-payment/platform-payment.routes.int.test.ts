@@ -1,0 +1,580 @@
+import { beforeEach, describe, expect, it } from "vitest"
+import { eq } from "@avuny/db"
+import {
+  createDraftInvoice,
+  issueInvoice,
+  submitPayment,
+} from "@avuny/entitlements"
+import {
+  invoices,
+  payments,
+  providerEvents,
+  currencies,
+  organizationUsers,
+  organizations,
+  plans,
+  subscriptions,
+  timezones,
+  userIdentifiers,
+  users,
+} from "@avuny/db"
+import {
+  PLATFORM_AUTH_COOKIE_NAME,
+  type PlatformAdminDto,
+  type PlatformAuthSuccess,
+  type PlatformAcceptInviteResponse,
+  type PlatformInvoice,
+  type PlatformInvoiceList,
+  type PlatformPayment,
+  type PlatformPaymentList,
+} from "@avuny/contracts/platform-admin"
+import { app } from "../../routes.js"
+import { db } from "../../db.js"
+import { resetPlatformTables } from "../../test-support/database.js"
+import { syncPlatformRoles } from "../platform-role/platform-role.seed.js"
+import { bootstrapPlatformAdmin } from "../platform-admin/platform-admin.bootstrap.js"
+import { totpCode } from "../platform-auth/platform-auth.crypto.js"
+
+/** A5-02 manual transfer review over HTTP: confirm activates the subscription once; reject keeps it unpaid. */
+
+interface ApiBody<T> {
+  success: boolean
+  data?: T
+  code?: string
+  message?: string
+}
+
+const request = async <T>(
+  method: string,
+  path: string,
+  json?: unknown,
+  cookie?: string
+): Promise<{ status: number; body: ApiBody<T>; setCookie: string | null }> => {
+  const res = await app.request(`/api${path}`, {
+    method,
+    headers: {
+      ...(json !== undefined ? { "content-type": "application/json" } : {}),
+      ...(cookie ? { cookie } : {}),
+    },
+    body: json === undefined ? undefined : JSON.stringify(json),
+  })
+  return {
+    status: res.status,
+    body: (await res.json()) as ApiBody<T>,
+    setCookie: res.headers.get("set-cookie"),
+  }
+}
+
+const get = <T>(path: string, cookie?: string) =>
+  request<T>("GET", path, undefined, cookie)
+const post = <T>(path: string, json?: unknown, cookie?: string) =>
+  request<T>("POST", path, json, cookie)
+
+const sessionCookieFrom = (setCookie: string | null): string => {
+  expect(setCookie).toBeTruthy()
+  const pair = setCookie!.split(";")[0]!
+  expect(pair.startsWith(`${PLATFORM_AUTH_COOKIE_NAME}=`)).toBe(true)
+  return pair
+}
+
+const PASSWORD = "correct horse battery staple"
+
+/** Seeds roles, bootstraps the first super_admin and signs them in. */
+const signInSuperAdmin = async (): Promise<{
+  cookie: string
+  admin: PlatformAdminDto
+}> => {
+  await syncPlatformRoles(db)
+  const boot = await bootstrapPlatformAdmin(db, {
+    email: "owner@avuny.dev",
+    webAppUrl: "https://admin.example.com",
+  })
+  expect(boot.created).toBe(true)
+  return acceptInviteAndSignIn(boot.inviteUrl!.split("token=")[1]!, "Owner One")
+}
+
+/** Full invite acceptance + TOTP enrollment; returns the session and admin. */
+const acceptInviteAndSignIn = async (
+  token: string,
+  name: string
+): Promise<{ cookie: string; admin: PlatformAdminDto }> => {
+  const accept = await post<PlatformAcceptInviteResponse>(
+    "/platform-auth/invites/accept",
+    { token, name, password: PASSWORD }
+  )
+  expect(accept.status, JSON.stringify(accept.body)).toBe(200)
+  const { enrollmentTicket, totpSecret } = accept.body.data!
+
+  const enroll = await post<PlatformAuthSuccess>(
+    "/platform-auth/invites/enroll-totp",
+    { enrollmentTicket, code: totpCode(totpSecret) }
+  )
+  expect(enroll.status, JSON.stringify(enroll.body)).toBe(200)
+  return {
+    cookie: sessionCookieFrom(enroll.setCookie),
+    admin: enroll.body.data!.admin,
+  }
+}
+
+beforeEach(async () => {
+  await resetPlatformTables(db)
+})
+
+const seedOrg = async () => {
+  const tag = `${Date.now()}${Math.floor(Math.random() * 1000)}`
+  await db
+    .insert(currencies)
+    .values({ code: "EGP", name: "Egyptian pound" })
+    .onConflictDoNothing()
+  await db.insert(timezones).values({ name: "UTC" }).onConflictDoNothing()
+  const [user] = await db
+    .insert(users)
+    .values({ name: "Owner", passwordHash: "x" })
+    .returning()
+  await db.insert(userIdentifiers).values({
+    userId: user!.id,
+    type: "email",
+    value: `owner${tag}@orgtest.example`,
+    isPrimary: true,
+    verifiedAt: new Date(),
+  })
+  const [org] = await db
+    .insert(organizations)
+    .values({
+      code: `orgt${tag}`,
+      name: `Org Test ${tag}`,
+      defaultCurrency: "EGP",
+      timezone: "UTC",
+    })
+    .returning()
+  await db.insert(organizationUsers).values({
+    orgId: org!.id,
+    userId: user!.id,
+    type: "owner",
+    username: "owner",
+  })
+  const [plan] = await db
+    .insert(plans)
+    .values({
+      code: `orgplan${tag}`,
+      name: `Plan ${tag}`,
+      tier: 1,
+      isPublic: false,
+      isPurchasable: false,
+    })
+    .returning()
+  const [sub] = await db
+    .insert(subscriptions)
+    .values({
+      orgId: org!.id,
+      planId: plan!.id,
+      status: "created",
+      provider: "manual_transfer",
+      providerSubscriptionRef: `mt_${tag}`,
+    })
+    .returning()
+  const cleanup = async () => {
+    await db.delete(payments).where(eq(payments.orgId, org!.id))
+    await db.delete(invoices).where(eq(invoices.orgId, org!.id))
+    await db.delete(subscriptions).where(eq(subscriptions.orgId, org!.id))
+    await db
+      .delete(organizationUsers)
+      .where(eq(organizationUsers.orgId, org!.id))
+    await db.delete(organizations).where(eq(organizations.id, org!.id))
+    await db.delete(users).where(eq(users.id, user!.id))
+    await db.delete(plans).where(eq(plans.id, plan!.id))
+  }
+  return {
+    sub: sub!,
+    org: org!,
+    tag,
+    planName: `Plan ${tag}`,
+    email: `owner${tag}@orgtest.example`,
+    cleanup,
+  }
+}
+
+const NIL = "00000000-0000-4000-8000-000000000000"
+
+const seedPending = async (
+  seeded: Awaited<ReturnType<typeof seedOrg>>,
+  key: string
+) => {
+  const d = await createDraftInvoice(db, {
+    orgId: seeded.org.id,
+    subscriptionId: seeded.sub.id,
+    currency: "EGP",
+    lines: [{ description: "Pro, monthly", unitAmountMinor: 90000 }],
+    periodStart: new Date(Date.UTC(2026, 10, 1)),
+    periodEnd: new Date(Date.UTC(2026, 11, 1)),
+  })
+  const inv = await issueInvoice(db, d.id)
+  const { payment } = await submitPayment(db, {
+    invoiceId: inv.id,
+    provider: "manual_transfer",
+    idempotencyKey: key,
+    transferReference: "TRX-9",
+  })
+  return { inv, payment }
+}
+
+describe("manual transfer review (A5-02)", () => {
+  it("replays an unmatched gateway event once its payment exists, and refuses events that landed", async () => {
+    const { cookie } = await signInSuperAdmin()
+    const seeded = await seedOrg()
+    try {
+      const { payment } = await seedPending(seeded, `rpl-${seeded.tag}-1`)
+      const [ev] = await db
+        .insert(providerEvents)
+        .values({
+          provider: "fake",
+          eventId: `evt-${seeded.tag}`,
+          type: "payment_succeeded",
+          outcome: "unmatched",
+          payload: {
+            type: "payment_succeeded",
+            eventId: `evt-${seeded.tag}`,
+            providerPaymentRef: `sess-${seeded.tag}`,
+            occurredAt: new Date().toISOString(),
+          },
+        })
+        .returning()
+      const still = await post<{ outcome: string }>(
+        `/platform-provider-events/${ev!.id}/replay`,
+        undefined,
+        cookie
+      )
+      expect(still.status, JSON.stringify(still.body)).toBe(200)
+      expect(still.body.data!.outcome).toBe("unmatched")
+
+      await db
+        .update(payments)
+        .set({ provider: "fake", providerRef: `sess-${seeded.tag}` })
+        .where(eq(payments.id, payment.id))
+      const done = await post<{ outcome: string }>(
+        `/platform-provider-events/${ev!.id}/replay`,
+        undefined,
+        cookie
+      )
+      expect(done.status, JSON.stringify(done.body)).toBe(200)
+      expect(done.body.data!.outcome).toBe("applied")
+      const [sub] = await db
+        .select()
+        .from(subscriptions)
+        .where(eq(subscriptions.id, seeded.sub.id))
+      expect(sub!.status).toBe("active")
+
+      const again = await post(
+        `/platform-provider-events/${ev!.id}/replay`,
+        undefined,
+        cookie
+      )
+      expect(again.status).toBe(409)
+      const missing = await post(
+        `/platform-provider-events/${NIL}/replay`,
+        undefined,
+        cookie
+      )
+      expect(missing.status).toBe(404)
+    } finally {
+      await db.delete(providerEvents).where(eq(providerEvents.provider, "fake"))
+      await seeded.cleanup()
+    }
+  })
+
+  it("records a refund once (ledger only), repeats with the same key, refuses another key and unpaid payments", async () => {
+    const { cookie } = await signInSuperAdmin()
+    const seeded = await seedOrg()
+    try {
+      const { payment } = await seedPending(seeded, `ref-${seeded.tag}-1`)
+      const body = {
+        reason: "Charged twice",
+        idempotencyKey: "refund-key-0001",
+      }
+      const early = await post<PlatformPayment>(
+        `/platform-payments/${payment.id}/refund`,
+        body,
+        cookie
+      )
+      expect(early.status).toBe(409)
+      expect(early.body.code).toBe("PAYMENT_NOT_REFUNDABLE")
+
+      await post(`/platform-payments/${payment.id}/confirm`, {}, cookie)
+      const r1 = await post<PlatformPayment>(
+        `/platform-payments/${payment.id}/refund`,
+        body,
+        cookie
+      )
+      expect(r1.status, JSON.stringify(r1.body)).toBe(200)
+      expect(r1.body.data).toMatchObject({
+        status: "refunded",
+        refundReason: "Charged twice",
+      })
+      const [sub] = await db
+        .select()
+        .from(subscriptions)
+        .where(eq(subscriptions.id, seeded.sub.id))
+      expect(sub!.status).toBe("active")
+
+      const r2 = await post<PlatformPayment>(
+        `/platform-payments/${payment.id}/refund`,
+        body,
+        cookie
+      )
+      expect(r2.status).toBe(200)
+      expect(r2.body.data!.refundedAt).toBe(r1.body.data!.refundedAt)
+
+      const r3 = await post<PlatformPayment>(
+        `/platform-payments/${payment.id}/refund`,
+        { ...body, idempotencyKey: "refund-key-0002" },
+        cookie
+      )
+      expect(r3.status).toBe(409)
+      expect(r3.body.code).toBe("REFUND_KEY_REUSED")
+    } finally {
+      await seeded.cleanup()
+    }
+  })
+
+  it("confirms once, activates the subscription, and a repeat changes nothing", async () => {
+    const { cookie } = await signInSuperAdmin()
+    const seeded = await seedOrg()
+    try {
+      const { inv, payment } = await seedPending(seeded, `rev-${seeded.tag}-1`)
+      const list = await get<PlatformPaymentList>(
+        "/platform-payments?status=pending",
+        cookie
+      )
+      expect(list.status, JSON.stringify(list.body)).toBe(200)
+      const row = list.body.data!.items.find((p) => p.id === payment.id)
+      expect(row).toMatchObject({
+        orgId: seeded.org.id,
+        invoiceNumber: inv.number,
+        transferReference: "TRX-9",
+      })
+
+      const ok1 = await post<PlatformPayment>(
+        `/platform-payments/${payment.id}/confirm`,
+        {},
+        cookie
+      )
+      expect(ok1.status, JSON.stringify(ok1.body)).toBe(200)
+      expect(ok1.body.data!.status).toBe("succeeded")
+      const [sub] = await db
+        .select()
+        .from(subscriptions)
+        .where(eq(subscriptions.id, seeded.sub.id))
+      expect(sub!.status).toBe("active")
+      expect(sub!.currentPeriodEnd!.toISOString()).toBe(
+        "2026-12-01T00:00:00.000Z"
+      )
+      const [i] = await db
+        .select()
+        .from(invoices)
+        .where(eq(invoices.id, inv.id))
+      expect(i!.status).toBe("paid")
+
+      const again = await post<PlatformPayment>(
+        `/platform-payments/${payment.id}/confirm`,
+        {},
+        cookie
+      )
+      expect(again.status).toBe(200)
+      const [after] = await db
+        .select()
+        .from(invoices)
+        .where(eq(invoices.id, inv.id))
+      expect(after!.amountPaidMinor).toBe(90000)
+
+      const late = await post(
+        `/platform-payments/${payment.id}/reject`,
+        { reason: "too late" },
+        cookie
+      )
+      expect(late.status).toBe(409)
+      expect(late.body.code).toBe("PAYMENT_NOT_PENDING")
+    } finally {
+      await seeded.cleanup()
+    }
+  })
+
+  it("rejects with a reason and leaves the subscription unpaid", async () => {
+    const { cookie } = await signInSuperAdmin()
+    const seeded = await seedOrg()
+    try {
+      const { payment } = await seedPending(seeded, `rev-${seeded.tag}-2`)
+      const bad = await post(
+        `/platform-payments/${payment.id}/reject`,
+        { reason: "x" },
+        cookie
+      )
+      expect(bad.status).toBe(422)
+      const r = await post<PlatformPayment>(
+        `/platform-payments/${payment.id}/reject`,
+        { reason: "Proof does not show our account" },
+        cookie
+      )
+      expect(r.status, JSON.stringify(r.body)).toBe(200)
+      expect(r.body.data).toMatchObject({
+        status: "rejected",
+        rejectReason: "Proof does not show our account",
+      })
+      const [sub] = await db
+        .select()
+        .from(subscriptions)
+        .where(eq(subscriptions.id, seeded.sub.id))
+      expect(sub!.status).toBe("created")
+      const nf = await post(`/platform-payments/${NIL}/confirm`, {}, cookie)
+      expect(nf.status).toBe(404)
+    } finally {
+      await seeded.cleanup()
+    }
+  })
+})
+
+describe("bank details setting", () => {
+  it("is empty at first, saves valid details, and rejects incomplete ones", async () => {
+    const { cookie } = await signInSuperAdmin()
+    const empty = await get<{ details: unknown }>(
+      "/platform-bank-details",
+      cookie
+    )
+    expect(empty.status, JSON.stringify(empty.body)).toBe(200)
+    const bad = await request(
+      "PUT",
+      "/platform-bank-details",
+      { bankName: "B" },
+      cookie
+    )
+    expect(bad.status).toBe(422)
+    const saved = await request<{ details: { bankName: string } }>(
+      "PUT",
+      "/platform-bank-details",
+      {
+        bankName: "CIB",
+        accountName: "Avuny",
+        accountNumber: "1001",
+        iban: "EG00",
+      },
+      cookie
+    )
+    expect(saved.status, JSON.stringify(saved.body)).toBe(200)
+    const back = await get<{ details: { bankName: string; iban: string } }>(
+      "/platform-bank-details",
+      cookie
+    )
+    expect(back.body.data!.details).toMatchObject({
+      bankName: "CIB",
+      iban: "EG00",
+    })
+  })
+
+  it("lists invoices and voids an open one once; refuses pending, paid and unknown invoices", async () => {
+    const { cookie } = await signInSuperAdmin()
+    const seeded = await seedOrg()
+    try {
+      const { inv: invoice } = await seedPending(seeded, `void-${seeded.tag}-1`)
+      const list = await get<PlatformInvoiceList>(
+        `/platform-invoices?orgId=${seeded.org.id}`,
+        cookie
+      )
+      expect(list.status, JSON.stringify(list.body)).toBe(200)
+      expect(list.body.data!.items.map((i) => i.id)).toContain(invoice.id)
+
+      const body = { reason: "Issued by mistake" }
+      // A pending transfer blocks the void.
+      const blocked = await post(
+        `/platform-invoices/${invoice.id}/void`,
+        body,
+        cookie
+      )
+      expect(blocked.status).toBe(409)
+      expect(blocked.body.code).toBe("INVOICE_HAS_PENDING_PAYMENT")
+
+      const other = await seedPending(seeded, `void-${seeded.tag}-2`)
+      await post(
+        `/platform-payments/${other.payment.id}/reject`,
+        {
+          reason: "No proof",
+        },
+        cookie
+      )
+      const voided = await post<PlatformInvoice>(
+        `/platform-invoices/${other.inv.id}/void`,
+        body,
+        cookie
+      )
+      expect(voided.status, JSON.stringify(voided.body)).toBe(200)
+      expect(voided.body.data!.status).toBe("void")
+      const again = await post<PlatformInvoice>(
+        `/platform-invoices/${other.inv.id}/void`,
+        body,
+        cookie
+      )
+      expect(again.status).toBe(200)
+
+      const missing = await post(`/platform-invoices/${NIL}/void`, body, cookie)
+      expect(missing.status).toBe(404)
+      expect(missing.body.code).toBe("INVOICE_NOT_FOUND")
+    } finally {
+      await seeded.cleanup()
+    }
+  })
+
+  it("exports payments and invoices as CSV and returns per-currency metrics", async () => {
+    const { cookie } = await signInSuperAdmin()
+    const seeded = await seedOrg()
+    try {
+      await seedPending(seeded, `csv-${seeded.tag}-1`)
+      const pay = await get<{ rowCount: number; content: string }>(
+        "/platform-billing-export?kind=payments",
+        cookie
+      )
+      expect(pay.status, JSON.stringify(pay.body)).toBe(200)
+      expect(pay.body.data!.rowCount).toBeGreaterThanOrEqual(1)
+      expect(pay.body.data!.content.split("\r\n")[0]).toContain("amount_minor")
+      const inv = await get<{ rowCount: number; content: string }>(
+        "/platform-billing-export?kind=invoices&status=open",
+        cookie
+      )
+      expect(inv.status).toBe(200)
+      expect(inv.body.data!.content).toContain(seeded.org.code)
+
+      const m = await get<{
+        pendingPayments: number
+        openInvoices: { currency: string; count: number; totalMinor: number }[]
+      }>("/platform-billing-metrics", cookie)
+      expect(m.status, JSON.stringify(m.body)).toBe(200)
+      expect(m.body.data!.pendingPayments).toBeGreaterThanOrEqual(1)
+      const egp = m.body.data!.openInvoices.find((r) => r.currency === "EGP")
+      expect(egp!.totalMinor).toBeGreaterThanOrEqual(90000)
+    } finally {
+      await seeded.cleanup()
+    }
+  })
+
+  it("stores legal details as data, drops empty fields and starts empty", async () => {
+    const { cookie } = await signInSuperAdmin()
+    const start = await get<{ details: Record<string, string> }>(
+      "/platform-legal-details",
+      cookie
+    )
+    expect(start.status, JSON.stringify(start.body)).toBe(200)
+    expect(start.body.data!.details).toEqual({})
+    const saved = await request<{ details: Record<string, string> }>(
+      "PUT",
+      "/platform-legal-details",
+      { legalName: "Avuny LLC", taxNumber: "123-456", address: "" },
+      cookie
+    )
+    expect(saved.status, JSON.stringify(saved.body)).toBe(200)
+    const back = await get<{ details: Record<string, string> }>(
+      "/platform-legal-details",
+      cookie
+    )
+    expect(back.body.data!.details).toEqual({
+      legalName: "Avuny LLC",
+      taxNumber: "123-456",
+    })
+  })
+})

@@ -1,3 +1,4 @@
+import { EntityDataLinks } from "@/features/data-exchange-module"
 import { createFileRoute, useNavigate } from "@tanstack/react-router"
 
 import { ItemList } from "@/features/item-module"
@@ -11,6 +12,8 @@ function ItemsPage() {
   const navigate = useNavigate()
 
   return (
+    <>
+      <EntityDataLinks orgId={orgId} entity="item" />
     <ItemList
       orgId={orgId}
       onViewItem={(itemId) =>
@@ -20,5 +23,6 @@ function ItemsPage() {
         })
       }
     />
+    </>
   )
 }
