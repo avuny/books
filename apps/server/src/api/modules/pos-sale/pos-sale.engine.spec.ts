@@ -113,6 +113,7 @@ describe("pos-sale engine", () => {
 
   it("reports in progress when another runner holds the sale", async () => {
     const s = new MemStore()
+    await s.insert("o", "key-12345")
     s.busy = true
     const { p, calls } = ports()
     const r = await createPosSaleEngine(s, p).run("o", "key-12345")

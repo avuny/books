@@ -1,0 +1,95 @@
+import { and, eq, or, sql } from "drizzle-orm"
+import { posSales, type DB, type PosSale } from "@avuny/db"
+import type { PosSaleStep } from "@avuny/contracts"
+import type { PosSaleRecord, PosSaleStore } from "./pos-sale.engine.js"
+
+/** A PROCESSING sale whose last write is older than this is treated as abandoned and can be taken over. */
+export const POS_SALE_LEASE_SECONDS = 60
+
+const STEP_COLUMN = {
+  ORDER: "salesOrderId",
+  DELIVERY: "salesDeliveryId",
+  INVOICE: "salesInvoiceId",
+  PAYMENT: "customerPaymentId",
+} as const satisfies Record<PosSaleStep, keyof typeof posSales.$inferInsert>
+
+const toRecord = (r: PosSale): PosSaleRecord => ({
+  id: r.id,
+  status: r.status,
+  salesOrderId: r.salesOrderId,
+  salesDeliveryId: r.salesDeliveryId,
+  salesInvoiceId: r.salesInvoiceId,
+  customerPaymentId: r.customerPaymentId,
+  failedStep: r.failedStep,
+  errorCode: r.errorCode,
+})
+
+/**
+ * pos_sales store. The sale row is the only thing written here; the business documents are written by the existing
+ * services inside their own transactions. Every write also refreshes updated_at, which is the lease clock.
+ */
+export function createPosSaleStore({ db, partyId, createdBy }: { db: DB; partyId: string; createdBy: string | null }): PosSaleStore {
+  return {
+    async findByKey(orgId, key) {
+      const [row] = await db.select().from(posSales).where(and(eq(posSales.orgId, orgId), eq(posSales.idempotencyKey, key)))
+      return row ? toRecord(row) : undefined
+    },
+
+    async insert(orgId, key) {
+      const [inserted] = await db
+        .insert(posSales)
+        .values({ orgId, idempotencyKey: key, partyId, createdBy })
+        .onConflictDoNothing({ target: [posSales.orgId, posSales.idempotencyKey] })
+        .returning()
+      if (inserted) return { sale: toRecord(inserted), created: true }
+      const [existing] = await db.select().from(posSales).where(and(eq(posSales.orgId, orgId), eq(posSales.idempotencyKey, key)))
+      return { sale: toRecord(existing!), created: false }
+    },
+
+    async claim(orgId, id) {
+      const rows = await db
+        .update(posSales)
+        .set({ status: "PROCESSING", failedStep: null, updatedAt: sql`now()` })
+        .where(
+          and(
+            eq(posSales.orgId, orgId),
+            eq(posSales.id, id),
+            or(
+              eq(posSales.status, "FAILED"),
+              and(eq(posSales.status, "PROCESSING"), sql`${posSales.updatedAt} < now() - make_interval(secs => ${POS_SALE_LEASE_SECONDS})`)
+            )
+          )
+        )
+        .returning({ id: posSales.id })
+      return rows.length === 1
+    },
+
+    async recordStep(orgId, id, step, documentId) {
+      await db
+        .update(posSales)
+        .set({ [STEP_COLUMN[step]]: documentId, updatedAt: sql`now()` })
+        .where(and(eq(posSales.orgId, orgId), eq(posSales.id, id)))
+    },
+
+    async markFailed(orgId, id, step, errorCode) {
+      await db
+        .update(posSales)
+        .set({ status: "FAILED", failedStep: step, errorCode, updatedAt: sql`now()` })
+        .where(and(eq(posSales.orgId, orgId), eq(posSales.id, id)))
+    },
+
+    async markCompleted(orgId, id) {
+      await db
+        .update(posSales)
+        .set({ status: "COMPLETED", failedStep: null, errorCode: null, updatedAt: sql`now()` })
+        .where(and(eq(posSales.orgId, orgId), eq(posSales.id, id)))
+    },
+
+    async markCompensated(orgId, id, errorCode) {
+      await db
+        .update(posSales)
+        .set({ status: "COMPENSATED", failedStep: null, errorCode, updatedAt: sql`now()` })
+        .where(and(eq(posSales.orgId, orgId), eq(posSales.id, id)))
+    },
+  }
+}
