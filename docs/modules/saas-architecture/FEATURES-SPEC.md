@@ -18,7 +18,7 @@ Every feature has three separate states. They are never merged into one flag.
 
 1. **Plan includes it** (entitled): the plan, an add-on or an admin override grants it. Data in the admin app.
 2. **Organization enabled it** (switch): an org admin turned it on in Settings. Stored per organization. A feature that is only plan-gated and has no setup choice can default to on when entitled (flag `needsOptIn` in the registry).
-3. **Effective access**: `entitled AND enabled AND every dependency effective`. The only value code may read. It comes with a reason when false: `locked` (not in plan), `off` (entitled, not switched on), `blocked_by_dependency`, `winding_down` (was effective, now not entitled, see section 7).
+3. **Effective access**: `entitled AND enabled AND every dependency effective`. The only value code may read. It comes with a reason when false: `locked` (not in plan), `off` (entitled, not switched on), `blocked_by_dependency`, `frozen` (was enabled, now not entitled, see section 7; replaces the earlier name winding_down).
 
 This mirrors the module states in `SPEC.md` 3.3, so the resolver, snapshot and the "not in your plan" error (`FEATURE_NOT_IN_PLAN`, R10) are extended, not replaced.
 
