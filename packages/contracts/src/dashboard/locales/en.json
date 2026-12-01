@@ -43,6 +43,7 @@
     "new": "New",
     "viewAsTable": "View as table",
     "viewAsChart": "View as chart",
+    "legend": "Chart legend. Enter or Space shows or hides a series.",
     "month": "Month",
     "error": "This number could not be loaded.",
     "noWidgets": "Nothing to show for your role yet.",
