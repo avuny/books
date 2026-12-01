@@ -354,3 +354,10 @@ Owner decision (2026-11-30): build vendor-specific synthetic fixtures from offic
 - `s3-client.ts` (SigV4 on fetch and Web Crypto, signature checked against an independent computation), `createS3FileStore`, repository option `store`, settings `S3_*` in `config.ts`. Unset means the database, as before. Half configured logs an error and uses the database.
 - In S3 mode the file size is summed while writing (no read-back), the file hash is empty, a file may have at most 40 chunks (`S3_MAX_CHUNKS_PER_FILE`), and the cleanup deletes at most 35 chunks per run. All for the free plan's 50 subrequests.
 - Unit tests with a fake S3 only. Not tried against a real provider. See `storage.md`.
+
+## Phase 15 part 5: per-day queue counter (Bot-004, 2026-12-01)
+
+- Migration `0068_data_exchange_queue_usage` (journal was at 0067 when checked; 0067 was taken by another bot while this PR was open): table `data_exchange_queue_usage` (`day` date primary key, `messages`, `updated_at`), one row per UTC day for the whole platform. No data is changed in existing tables.
+- `queue-usage.ts`: `createQueueUsage` (atomic upsert), `messagesLeftToday`, `countingSender`. The consumer counts the messages it sends; the sweep counts its sends with one write at the end and restarts at most `min(24, messages left today)` jobs.
+- Unit tests with a fake counter (day rollover at UTC midnight, exhausted budget, failed count). Int test for the real upsert, including 10 concurrent adds.
+- Not run on Cloudflare. Old day rows are not deleted yet (one tiny row per day).

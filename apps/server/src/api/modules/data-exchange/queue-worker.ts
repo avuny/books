@@ -70,7 +70,7 @@ export const RETENTION_CRON = "17 3 * * *"
 
 /**
  * Most jobs one sweep restarts: the usable daily queue messages (free-plan.md section 2, about 2,333)
- * spread over the 96 sweeps of a day. A per-day counter in the database replaces this cap later.
+ * spread over the 96 sweeps of a day. The per-day counter (queue-usage.ts) is the day budget; this cap only keeps one sweep inside the subrequest limit.
  */
 export const SWEEP_ENQUEUE_CAP = 24
 
