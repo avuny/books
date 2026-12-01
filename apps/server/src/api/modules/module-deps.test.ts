@@ -76,6 +76,8 @@ const DIR_PRODUCT_OVERRIDES: Record<string, readonly ProductModuleKey[]> = {
   // opportunity precedent) while the registry resource is `crm_activity`
   // (SPEC §8), so the kebab-dir = snake-key mapping cannot find it.
   activity: ["crm"],
+  // Quick sale (point of sale) is part of the sales product; no registry module of its own yet.
+  "pos-sale": ["sales"],
 }
 
 const dirProducts = (dir: string): readonly ProductModuleKey[] => {
