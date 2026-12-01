@@ -64,6 +64,8 @@ Approved the quick sale approach with the four refinements recorded in `docs/mod
 Source: Khaled, WhatsApp 2026-12-02 00:31 (message id ends `...QUM2Qjc5MUIyRjI4MTA5M0I1MzMxMUMwNjEwOTRGRUQA`). Authoritative, not to be asked again. History above is kept; superseded entries are marked.
 
 ### Monthly document limit (supersedes the 2026-12-02 00:03 item 5 counting list and the earlier D8 wording)
+
+> **SUPERSEDED 2026-12-02 12:58 (Khaled, WhatsApp).** Independent monthly quotas per document type, counted at first save including drafts. See `docs/modules/saas-architecture/DOCUMENT-QUOTAS.md`. This section is kept as history.
 - `limit.documents_per_month` counts only sales invoices and purchase bills, once, on first successful posting. Not counted: sales orders, purchase orders, credit notes, quotations, customer or vendor payments, journal entries, delivery notes, goods receipts, stock adjustments and other inventory documents. One commercial transaction uses one document.
 - Drafts never count. Cancel, void and reversal never restore usage. Retries and duplicate requests never count twice. Manual, API, automated and recurring postings use the same enforcement.
 - Quota check, posting and usage recording happen atomically in one database transaction. A dedicated usage ledger (or equivalent auditable mechanism) is unique per organization, document type and document id; only a newly inserted ledger row increments the monthly counter, with database-level uniqueness and concurrency-safe updates, never read-then-increment.
