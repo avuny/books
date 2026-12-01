@@ -20,5 +20,28 @@
     "COOKIE_SAMESITE": "none",
     "WEB_APP_URL": "https://avuny-books-web.khaledeveloper.workers.dev",
     "CORS_ORIGINS": "https://avuny-books-web.khaledeveloper.workers.dev"
-  }
+  },
+  // Data exchange (docs/modules/import-export/free-plan.md). Workers Free plan: one message per delivery
+  // keeps each invocation inside the CPU limit. The queues were created by the owner with wrangler.
+  "queues": {
+    "producers": [
+      { "queue": "data-exchange-advance", "binding": "DATA_EXCHANGE_ADVANCE" },
+      { "queue": "data-exchange-advance-dlq", "binding": "DATA_EXCHANGE_ADVANCE_DLQ" }
+    ],
+    "consumers": [
+      {
+        "queue": "data-exchange-advance",
+        "max_batch_size": 1,
+        "max_batch_timeout": 5,
+        "max_retries": 5,
+        "dead_letter_queue": "data-exchange-advance-dlq"
+      }
+    ]
+  },
+  // Every 15 minutes: restart jobs nobody is advancing. Daily at 03:17 UTC: expire and delete old import
+  // rows and export files. Two of the five triggers the Free plan allows.
+  "triggers": { "crons": ["*/15 * * * *", "17 3 * * *"] }
+  // R2 (not bound yet, on purpose): add this only after the owner confirms the bucket exists, because a
+  // binding to a missing bucket makes the deploy fail.
+  // "r2_buckets": [{ "binding": "DATA_EXCHANGE_BUCKET", "bucket_name": "avuny-books-data-exchange" }]
 }
