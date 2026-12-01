@@ -51,3 +51,6 @@ Statutory rule (Khaled): statutory rates, tax brackets, social insurance rules, 
 4. Attachments: build the foundation on the database-backed adapter (Bot-assigned by Khaled later, not by this file).
 5. D-21 release checklist: prepare only.
 6. HR and Tax implementation: blocked on D-14 and D-15.
+
+## D. Quick sale refinements, 2026-12-01 20:52 (Khaled, relayed by Main)
+Approved the quick sale approach with the four refinements recorded in `docs/modules/sales-quick-sale/PROGRESS.md`: resumable sale (compensate only on terminal failure, immutable history, try one transaction in a staging Worker and prefer it if safe), browser print or PDF receipt with reprint, Arabic/RTL and thermal layout, auto-created Card Clearing account per organization (changeable, separate from banks, settlement later), and walk-in sales.
