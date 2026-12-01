@@ -145,7 +145,8 @@
     },
     "nav": {
       "information": "Organization Information",
-      "billing": "Plan and billing"
+      "billing": "Plan and billing",
+      "features": "Features"
     }
   },
   "dashboard": {
@@ -240,6 +241,56 @@
       "tax": "Tax",
       "total": "Total paid",
       "loadError": "The receipt could not be loaded."
+    }
+  },
+  "features": {
+    "title": "Features",
+    "intro": "Switch features on or off for your organization. A feature your plan does not include is shown locked.",
+    "empty": "No switchable features yet.",
+    "error": "Could not load features.",
+    "state": {
+      "locked": "Not in your plan",
+      "frozen": "Frozen"
+    },
+    "lockedHint": "Your plan does not include this feature.",
+    "upgrade": "See plans",
+    "frozenHint": "Your plan no longer includes this feature. Existing records stay readable. You cannot add new ones until it is back in your plan.",
+    "confirmDefault": "Switch this feature on?",
+    "confirmYes": "Switch on",
+    "confirmNo": "Cancel",
+    "items": {
+      "multi_unit": {
+        "name": "Multiple units of measure",
+        "description": "Extra units with conversion factors, such as boxes and pieces, and a unit picker on document lines."
+      },
+      "payment_accounts": {
+        "name": "Cash & bank accounts",
+        "description": "Choose which cash or bank account each payment moves through. Needs at least one account and a default receipt and payment account first."
+      },
+      "multi_warehouse": {
+        "name": "Multiple warehouses",
+        "description": "Several warehouses, warehouse pickers on stock documents and transfers between warehouses.",
+        "confirm": "You can switch this off only while you have one warehouse. Once you create a second warehouse it stays on. Switch on?"
+      }
+    },
+    "refusal": {
+      "default": "This feature could not be switched.",
+      "FEATURE_NOT_IN_PLAN": "Your plan does not include this feature.",
+      "FEATURE_FROZEN": "This feature is frozen because your plan no longer includes it.",
+      "FEATURE_NEEDS_SETUP": "Finish the setup first:",
+      "FEATURE_CANNOT_DISABLE": "It cannot be switched off yet:"
+    },
+    "missing": {
+      "PAYMENT_ACCOUNT_REQUIRED": "Mark at least one cash or bank account.",
+      "DEFAULT_RECEIPT_ACCOUNT": "Choose a default receipt account.",
+      "DEFAULT_PAYMENT_ACCOUNT": "Choose a default payment account."
+    },
+    "blocker": {
+      "FEATURE_IRREVERSIBLE": "This feature cannot be switched off.",
+      "FEATURE_LOCKED_IN_USE": "{{reason}}",
+      "FEATURE_IN_USE": "{{count}} records use it.",
+      "FEATURE_HAS_DRAFTS": "{{count}} draft documents depend on it. Post or delete them first.",
+      "FEATURE_HAS_DEPENDENTS": "Other features depend on it."
     }
   }
 }
