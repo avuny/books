@@ -99,6 +99,8 @@ export const envSchema = z
     TRUSTED_PROXY_IP_HEADER: z.string().default("x-forwarded-for"),
 
     // Background work
+    // Rollout switch for the API module gate (module-gate.ts). "off" lets every module route through.
+    API_MODULE_GATE: z.enum(["on", "off"]).default("on"),
     BACKGROUND_RUNNER: z.enum(["waituntil", "node", "inline"]).default("node"),
 
     // Avatar / storage
