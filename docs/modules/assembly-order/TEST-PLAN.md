@@ -8,6 +8,7 @@ Testing note: the local test database runs a pass-through transaction with no ro
 | AC / rule | Layer | Test file > name | Status |
 |---|---|---|---|
 | AC1, R1 to R7, R30 | Unit | `modules/assembly-order/assembly-order.service.spec.ts` > draft create, update, delete, cancel, validation | [ ] |
+| R10a, R9, R10, R21 | Unit | `rules.test.ts` > half-up rounding rule (exact ties, just below, scrap before rounding, R21 quantity x rate) | [x] |
 | AC2, R8 to R10 | Unit | `assembly-order.scaling.spec.ts` > factor, scrap, rounding half up, cost line scaling | [ ] |
 | AC3 | Integration | route test > ad hoc order post | [ ] |
 | AC4, R16, R19 | Integration | post > layers consumed, output layer value equals materials plus additional | [ ] |

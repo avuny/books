@@ -100,6 +100,11 @@ Tests reference these ids.
 - R8. Creating from a BOM copies its lines into the order as a snapshot and keeps `bom_id` for reporting. Later BOM edits never change the order.
 - R9. Scale factor = output base qty of the order / output base qty of the BOM. Component base qty = BOM line base qty x factor x (1 + scrap % / 100), rounded half up to 6 decimals per line (bigint math, no floating point). `planned_base_qty` keeps this value. The user may edit `base_qty` in a draft. `planned_base_qty` is never edited.
 - R10. Cost lines with `scales_with_qty = true` are multiplied by the same factor and rounded half up to whole minor units. Others are copied as is.
+- R10a. Rounding rule (one rule everywhere). Every rounded value in this module is rounded half up: a value exactly halfway goes up, anything below goes down. All values are non-negative. Math is exact bigint, never floats, and rounding happens once per value, after the multiply and divide:
+  - component base quantity (R9): half up to 6 decimals, per line, with the scale factor and scrap % applied before the single rounding step;
+  - scaled cost line amount (R10): half up to whole minor units;
+  - cost line amount from quantity x rate (R21): half up to whole minor units.
+  Proof: `packages/contracts/src/assembly-order/rules.test.ts`, block "half-up rounding rule (SPEC R9, R10, R21)".
 
 **Availability and batches**
 
