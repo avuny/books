@@ -591,7 +591,7 @@ describe("assembly order service", () => {
         baseQty: "20.000000",
         postingSeq: 1,
         movementLineId: "mvl-1",
-        valueMinor: "300",
+        valueMinor: 300,
         createdAt: NOW,
         updatedAt: NOW,
       },
