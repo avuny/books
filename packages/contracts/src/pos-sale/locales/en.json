@@ -1,0 +1,14 @@
+{
+  "errors": {
+    "POS_SALE_NOT_FOUND": "Sale not found",
+    "POS_SALE_IDEMPOTENCY_CONFLICT": "This sale reference was already used for a different sale",
+    "POS_SALE_IN_PROGRESS": "This sale is still being processed. Try again in a moment",
+    "POS_SALE_NO_LINES": "Add at least one item to the sale",
+    "POS_SALE_INSUFFICIENT_STOCK": "Not enough stock to complete the sale",
+    "POS_SALE_PAYMENT_ACCOUNT_NOT_FOUND": "The payment account does not exist",
+    "POS_SALE_CARD_CLEARING_MISSING": "The Card Clearing account is not set up",
+    "POS_SALE_WALK_IN_UNAVAILABLE": "The walk-in customer is not available",
+    "POS_SALE_STEP_FAILED": "The sale could not be completed",
+    "POS_SALE_COMPENSATED": "The sale could not be completed and was reversed"
+  }
+}

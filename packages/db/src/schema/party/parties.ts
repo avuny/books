@@ -75,10 +75,13 @@ export const parties = pgTable(
         taxNumber: text("tax_number"),
         website: text("website"),
         notes: text("notes"),
+        /** System-managed walk-in customer for sales without a registered customer. At most one per organization. */
+        isWalkIn: boolean("is_walk_in").notNull().default(false),
         ...timestamps(),
     },
     (t) => [
         unique("ux_party_org_id").on(t.orgId, t.id),
+        uniqueIndex("ux_party_org_walk_in").on(t.orgId).where(sql`${t.isWalkIn}`),
         index("ix_party_org_display_name").on(t.orgId, sql`lower(${t.displayName})`, t.id),
         check("ck_party_display_name_len", lengthBetween(t.displayName, 1, PARTY_DISPLAY_NAME_MAX_LENGTH)),
         check("ck_party_legal_name_len", lengthBetween(t.legalName, 1, PARTY_LEGAL_NAME_MAX_LENGTH)),

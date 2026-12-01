@@ -170,6 +170,11 @@
       "import": "./dist/platform-admin/index.js",
       "default": "./dist/platform-admin/index.js"
     },
+    "./pos-sale": {
+      "types": "./dist/pos-sale/index.d.ts",
+      "import": "./dist/pos-sale/index.js",
+      "default": "./dist/pos-sale/index.js"
+    },
     "./purchase-order": {
       "types": "./dist/purchase-order/index.d.ts",
       "import": "./dist/purchase-order/index.js",
