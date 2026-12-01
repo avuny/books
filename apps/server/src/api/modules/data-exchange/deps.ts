@@ -7,6 +7,7 @@ import { config } from "../../config.js"
 import { createExportRepository, STORE_MAX_CHUNKS_DEFAULT } from "./export.repository.js"
 import { createS3FileStore } from "./export-file-store.js"
 import { createS3Client, s3ConfigFromEnv } from "./s3-client.js"
+import { createPostedStockReader } from "./posted-stock-reader.js"
 import { createExportReader } from "./export-read.js"
 import { createReferenceIndexes } from "./reference-index.js"
 import { createTemplateRepository } from "./template.repository.js"
@@ -50,6 +51,7 @@ export function getDataExchangeService(): DataExchangeService {
     referenceIndex: createReferenceIndexes(db),
     writers: createEntityWriters(),
     postOpeningBalances: (a, o, i) => accountingService.postOpeningBalances(a, o, i as never) as never,
+    postedOpeningTotals: createPostedStockReader(db),
     exportRows: createExportReader(db),
     exportRepository: createConfiguredExportRepository(),
     templateRepository: createTemplateRepository({ db }),

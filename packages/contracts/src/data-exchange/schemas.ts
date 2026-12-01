@@ -204,6 +204,36 @@ export const ImportAnalysisSchema = z.object({
 })
 export type ImportAnalysis = z.infer<typeof ImportAnalysisSchema>
 
+export const STOCK_RECONCILIATION_STATUSES = ["MATCH", "MISMATCH", "NOTHING_TO_COMPARE"] as const
+export const STOCK_RECONCILIATION_MISMATCH_FIELDS = ["NOT_POSTED", "QUANTITY", "VALUE", "UNREADABLE_FILE_VALUE"] as const
+
+/**
+ * Opening stock import: what the file asked for against what the books posted (import.md section 8).
+ * Amounts are minor-unit strings. Quantity is compared only for rows entered in the base unit.
+ */
+export const StockReconciliationSchema = z.object({
+  status: z.enum(STOCK_RECONCILIATION_STATUSES),
+  rowsChecked: z.number().int(),
+  rowsMatched: z.number().int(),
+  fileValueMinor: z.string(),
+  postedValueMinor: z.string(),
+  quantityComparedRows: z.number().int(),
+  quantityNotComparedRows: z.number().int(),
+  fileQuantityCompared: z.string(),
+  postedQuantityCompared: z.string(),
+  mismatchCount: z.number().int(),
+  mismatchesListed: z.number().int(),
+  mismatches: z.array(
+    z.object({
+      rowNo: z.number().int(),
+      field: z.enum(STOCK_RECONCILIATION_MISMATCH_FIELDS),
+      expected: z.string().nullable(),
+      posted: z.string().nullable(),
+    })
+  ),
+})
+export type StockReconciliation = z.infer<typeof StockReconciliationSchema>
+
 // ---------------------------------------------------------------------------
 // Phase 3: mapping
 // ---------------------------------------------------------------------------
