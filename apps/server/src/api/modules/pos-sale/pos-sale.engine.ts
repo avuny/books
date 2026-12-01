@@ -17,6 +17,7 @@ export type StepOutcome = { ok: true; id: string } | { ok: false; code: string }
 export interface PosSaleRecord {
   id: string
   status: PosSaleStatus
+  requestHash: string
   salesOrderId: string | null
   salesDeliveryId: string | null
   salesInvoiceId: string | null
@@ -28,7 +29,7 @@ export interface PosSaleRecord {
 export interface PosSaleStore {
   findByKey(orgId: string, key: string): Promise<PosSaleRecord | undefined>
   /** Insert a PROCESSING sale. Returns the existing row when another request inserted the same key first. */
-  insert(orgId: string, key: string): Promise<{ sale: PosSaleRecord; created: boolean }>
+  insert(orgId: string, key: string, requestHash: string): Promise<{ sale: PosSaleRecord; created: boolean }>
   /** Take over an existing sale: FAILED, or PROCESSING with an expired lease. False when another runner holds it. */
   claim(orgId: string, id: string): Promise<boolean>
   recordStep(orgId: string, id: string, step: PosSaleStep, documentId: string): Promise<void>
@@ -61,6 +62,8 @@ export type PosSaleRunResult =
   | { kind: "RETRYABLE"; sale: PosSaleRecord; step: PosSaleStep; code: string }
   | { kind: "COMPENSATED"; sale: PosSaleRecord; code: string }
   | { kind: "IN_PROGRESS"; sale: PosSaleRecord }
+  /** The key was used before with a different request. Nothing is run. */
+  | { kind: "CONFLICT"; sale: PosSaleRecord }
 
 const STEP_FIELD = {
   ORDER: "salesOrderId",
@@ -80,8 +83,9 @@ const STEPS: readonly PosSaleStep[] = ["ORDER", "DELIVERY", "INVOICE", "PAYMENT"
 
 export function createPosSaleEngine(store: PosSaleStore, ports: PosSalePorts) {
   return {
-    async run(orgId: string, key: string): Promise<PosSaleRunResult> {
-      const { sale: found, created } = await store.insert(orgId, key)
+    async run(orgId: string, key: string, requestHash: string): Promise<PosSaleRunResult> {
+      const { sale: found, created } = await store.insert(orgId, key, requestHash)
+      if (found.requestHash !== requestHash) return { kind: "CONFLICT", sale: found }
       if (found.status === "COMPLETED") return { kind: "COMPLETED", sale: found }
       if (found.status === "COMPENSATED") {
         return { kind: "COMPENSATED", sale: found, code: found.errorCode ?? "POS_SALE_COMPENSATED" }

@@ -4,6 +4,7 @@ import {
     POS_SALE_ERROR_CODE_MAX_LENGTH,
     POS_SALE_IDEMPOTENCY_KEY_MAX_LENGTH,
     POS_SALE_IDEMPOTENCY_KEY_MIN_LENGTH,
+    POS_SALE_REQUEST_HASH_LENGTH,
     POS_SALE_STATUSES,
     POS_SALE_STEPS,
 } from "@avuny/contracts/pos-sale"
@@ -37,6 +38,8 @@ export const posSales = pgTable(
         id: pk(),
         orgId: orgRef(),
         idempotencyKey: text("idempotency_key").notNull(),
+        /** SHA-256 of the canonical request. The same key with a different request is a conflict, never a resume. */
+        requestHash: text("request_hash").notNull(),
         status: posSaleStatusEnum("status").notNull().default("PROCESSING"),
         partyId: uuid("party_id").notNull(),
         salesOrderId: uuid("sales_order_id"),
@@ -80,6 +83,7 @@ export const posSales = pgTable(
             "ck_pos_sale_key_len",
             sql`char_length(${t.idempotencyKey}) between ${sqlNum(POS_SALE_IDEMPOTENCY_KEY_MIN_LENGTH)} and ${sqlNum(POS_SALE_IDEMPOTENCY_KEY_MAX_LENGTH)}`
         ),
+        check("ck_pos_sale_hash_len", sql`char_length(${t.requestHash}) = ${sqlNum(POS_SALE_REQUEST_HASH_LENGTH)}`),
         check(
             "ck_pos_sale_error_len",
             sql`${t.errorCode} is null or char_length(${t.errorCode}) <= ${sqlNum(POS_SALE_ERROR_CODE_MAX_LENGTH)}`
