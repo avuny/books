@@ -56,6 +56,10 @@ export const itemErrorsHttpMap = {
     statusCode: 422,
     responseMessage: "Failed to record opening stock",
   },
+  ITEM_OPENING_STOCK_LOCATION_HAS_MOVEMENTS: {
+    statusCode: 422,
+    responseMessage: "The item already has stock movements at this location",
+  },
   ITEM_EXPIRY_DATE_REQUIRED: {
     statusCode: 422,
     responseMessage: "Expiry date is required for expiry-tracked items",

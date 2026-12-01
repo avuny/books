@@ -16,6 +16,7 @@
     "ITEM_UNIT_PRICE_UNIT_INVALID": "Unit prices can only be set for other units of the item’s unit collection.",
     "ITEM_OPENING_STOCK_UNIT_INVALID": "The opening stock unit must belong to the item’s unit collection.",
     "ITEM_OPENING_STOCK_FAILED": "Failed to record opening stock.",
+    "ITEM_OPENING_STOCK_LOCATION_HAS_MOVEMENTS": "The item already has stock movements at this location, so opening stock cannot be added there.",
     "ITEM_EXPIRY_DATE_REQUIRED": "Expiry date is required for expiry-tracked items.",
     "ITEM_LOCKED_FIELD": "These settings cannot change after the item has stock movements.",
     "ITEM_VALUATION_METHOD_NOT_READY": "Weighted average costing is not available yet. Use FIFO.",

@@ -101,10 +101,28 @@ export function createEntityWriters(): Record<string, EntityWriter> {
     customer: make("customer", (a, o, i) => partyService.create(a, o, prepared("customer", i)), (a, o, id, i) => partyService.update(a, o, id, "CUSTOMER", i)),
     vendor: make("vendor", (a, o, i) => partyService.create(a, o, prepared("vendor", i)), (a, o, id, i) => partyService.update(a, o, id, "VENDOR", i)),
     item: async (ctx, action, raw) =>
-      // Opening stock has no entry point for an existing item (costing owner, #117). Say so instead of dropping it.
+      // Opening stock of an existing item has its own import ("Opening stock for existing items"). Say so instead of dropping it.
       action !== "CREATE" && hasOpeningStock(raw as Record<string, unknown>)
-        ? { ok: false, code: "ITEM_OPENING_STOCK_NEW_ONLY", message: "Opening stock can only be set when an item is created" }
+        ? { ok: false, code: "ITEM_OPENING_STOCK_NEW_ONLY", message: "Opening stock can only be set when an item is created. To add it to an existing item, use the import \"Opening stock for existing items\"." }
         : itemWriter(ctx, action, raw),
+    item_opening_stock: async ({ actorId, orgId, jobId }, _action, raw): Promise<WriteOutcome> => {
+      if (!jobId) return { ok: false, code: "IMPORT_JOB_MISSING", message: "Opening stock can only be imported through an import job" }
+      const text = (v: unknown) => (v === undefined || v === null || String(v).trim() === "" ? null : String(v).trim())
+      const result = await itemService.postExistingOpeningStock(actorId, orgId, {
+        itemId: String(raw.itemId ?? ""),
+        locationId: String(raw.locationId ?? ""),
+        quantity: String(raw.quantity ?? "").trim(),
+        unitId: text(raw.unitId),
+        cost: text(raw.unitCost),
+        batchNumber: text(raw.batchNumber),
+        manufacturedOn: text(raw.manufacturedOn),
+        expiresOn: text(raw.expiresOn),
+        asOf: text(raw.asOf),
+        importJobId: jobId,
+      })
+      if (!result.success) return { ok: false, code: result.error, message: result.msg }
+      return { ok: true, id: result.data.sourceId, warnings: result.data.alreadyPosted ? [{ code: "OPENING_STOCK_ALREADY_POSTED" }] : undefined }
+    },
     warehouse: make("warehouse", (a, o, i) => warehouseService.create(a, o, i), (a, o, id, i) => warehouseService.update(a, o, id, i)),
   }
 }
