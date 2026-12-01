@@ -8,10 +8,10 @@ class MemStore implements PosSaleStore {
   async findByKey(_o: string, k: string) {
     return this.rows.get(k)
   }
-  async insert(_o: string, k: string) {
+  async insert(_o: string, k: string, h: string) {
     const ex = this.rows.get(k)
     if (ex) return { sale: ex, created: false }
-    const sale: PosSaleRecord = { id: "s-" + k, status: "PROCESSING", salesOrderId: null, salesDeliveryId: null, salesInvoiceId: null, customerPaymentId: null, failedStep: null, errorCode: null }
+    const sale: PosSaleRecord = { id: "s-" + k, status: "PROCESSING", requestHash: h, salesOrderId: null, salesDeliveryId: null, salesInvoiceId: null, customerPaymentId: null, failedStep: null, errorCode: null }
     this.rows.set(k, sale)
     return { sale, created: true }
   }
@@ -59,11 +59,23 @@ function ports(script: Partial<Record<"ORDER" | "DELIVERY" | "INVOICE" | "PAYMEN
   return { p, calls }
 }
 
+const H = "a".repeat(64)
+
 describe("pos-sale engine", () => {
+  it("a repeated key with a different request is a conflict and runs nothing", async () => {
+    const s = new MemStore()
+    const { p, calls } = ports()
+    const e = createPosSaleEngine(s, p)
+    await e.run("o", "key-12345", H)
+    const r = await e.run("o", "key-12345", "b".repeat(64))
+    expect(r.kind).toBe("CONFLICT")
+    expect(calls).toHaveLength(4)
+  })
+
   it("runs all four steps once and completes", async () => {
     const s = new MemStore()
     const { p, calls } = ports()
-    const r = await createPosSaleEngine(s, p).run("o", "key-12345")
+    const r = await createPosSaleEngine(s, p).run("o", "key-12345", H)
     expect(r.kind).toBe("COMPLETED")
     expect(calls).toEqual(["order", "delivery", "invoice", "payment"])
   })
@@ -72,8 +84,8 @@ describe("pos-sale engine", () => {
     const s = new MemStore()
     const { p, calls } = ports()
     const e = createPosSaleEngine(s, p)
-    await e.run("o", "key-12345")
-    const again = await e.run("o", "key-12345")
+    await e.run("o", "key-12345", H)
+    const again = await e.run("o", "key-12345", H)
     expect(again.kind).toBe("COMPLETED")
     expect(calls).toHaveLength(4)
   })
@@ -82,10 +94,10 @@ describe("pos-sale engine", () => {
     const s = new MemStore()
     const { p, calls } = ports({ INVOICE: [{ ok: false, code: "SALES_INVOICE_NUMBER_TAKEN" }] })
     const e = createPosSaleEngine(s, p)
-    const first = await e.run("o", "key-12345")
+    const first = await e.run("o", "key-12345", H)
     expect(first).toMatchObject({ kind: "RETRYABLE", step: "INVOICE" })
     expect(calls).not.toContain("compensate")
-    const second = await e.run("o", "key-12345")
+    const second = await e.run("o", "key-12345", H)
     expect(second.kind).toBe("COMPLETED")
     expect(calls).toEqual(["order", "delivery", "invoice", "invoice", "payment"])
   })
@@ -93,7 +105,7 @@ describe("pos-sale engine", () => {
   it("a thrown error is transient, never compensates", async () => {
     const s = new MemStore()
     const { p, calls } = ports({ PAYMENT: "throw" })
-    const r = await createPosSaleEngine(s, p).run("o", "key-12345")
+    const r = await createPosSaleEngine(s, p).run("o", "key-12345", H)
     expect(r).toMatchObject({ kind: "RETRYABLE", step: "PAYMENT", code: "TRANSIENT" })
     expect(calls).not.toContain("compensate")
     expect(s.rows.get("key-12345")!.salesInvoiceId).toBe("invoice-id")
@@ -103,20 +115,20 @@ describe("pos-sale engine", () => {
     const s = new MemStore()
     const { p, calls } = ports({ DELIVERY: [{ ok: false, code: "SALES_DELIVERY_INSUFFICIENT_STOCK" }] })
     const e = createPosSaleEngine(s, p)
-    const r = await e.run("o", "key-12345")
+    const r = await e.run("o", "key-12345", H)
     expect(r).toMatchObject({ kind: "COMPENSATED", code: "SALES_DELIVERY_INSUFFICIENT_STOCK" })
     expect(calls).toEqual(["order", "delivery", "compensate"])
-    const again = await e.run("o", "key-12345")
+    const again = await e.run("o", "key-12345", H)
     expect(again.kind).toBe("COMPENSATED")
     expect(calls).toHaveLength(3)
   })
 
   it("reports in progress when another runner holds the sale", async () => {
     const s = new MemStore()
-    await s.insert("o", "key-12345")
+    await s.insert("o", "key-12345", H)
     s.busy = true
     const { p, calls } = ports()
-    const r = await createPosSaleEngine(s, p).run("o", "key-12345")
+    const r = await createPosSaleEngine(s, p).run("o", "key-12345", H)
     expect(r.kind).toBe("IN_PROGRESS")
     expect(calls).toEqual([])
   })

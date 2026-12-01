@@ -1,0 +1,2 @@
+ALTER TABLE "pos_sales" ADD COLUMN "request_hash" text NOT NULL;--> statement-breakpoint
+ALTER TABLE "pos_sales" ADD CONSTRAINT "ck_pos_sale_hash_len" CHECK (char_length("pos_sales"."request_hash") = 64);

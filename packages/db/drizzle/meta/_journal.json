@@ -498,6 +498,13 @@
       "when": 1796152146642,
       "tag": "0070_pos_sales",
       "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "7",
+      "when": 1796158982787,
+      "tag": "0071_pos_sale_request_hash",
+      "breakpoints": true
     }
   ]
 }

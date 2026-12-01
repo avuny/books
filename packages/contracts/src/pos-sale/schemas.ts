@@ -12,18 +12,28 @@ import {
 const id = z.string().uuid()
 const timestamp = z.string().datetime()
 const quantity = z.string().trim().regex(UNIT_QUANTITY_PATTERN, "Invalid quantity")
+/** Integer minor units as a string (never a decimal). */
+const minorAmount = z.string().trim().regex(/^\d{1,18}$/, "Invalid amount")
 
 export const PosSaleStatusSchema = z.enum(POS_SALE_STATUSES)
 export const PosSaleStepSchema = z.enum(POS_SALE_STEPS)
 export const PosSalePaymentMethodSchema = z.enum(POS_SALE_PAYMENT_METHODS)
 
+/**
+ * One sale line. The client sends the unit, stock location and unit price it shows the cashier (from the item
+ * options), so the server never has to convert a major-unit item price to minor units.
+ */
 export const PosSaleLineInputSchema = z.object({
   itemId: id,
   quantity,
-  /** Defaults to the item's sales unit. */
-  unitId: id.nullish(),
-  /** Defaults to the organization's default warehouse location. */
-  locationId: id.nullish(),
+  unitId: id,
+  locationId: id,
+  /** Price per unit in minor units of the organization currency. */
+  unitPrice: minorAmount,
+  /** Fixed discount on the line, minor units. */
+  discountAmount: minorAmount.default("0"),
+  /** Tax in basis points on the discounted line amount. */
+  taxRateBps: z.number().int().min(0).max(100000).default(0),
 })
 
 /**

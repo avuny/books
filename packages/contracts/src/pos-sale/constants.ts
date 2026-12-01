@@ -9,6 +9,7 @@ export type PosSaleStep = (typeof POS_SALE_STEPS)[number]
 
 export const POS_SALE_IDEMPOTENCY_KEY_MIN_LENGTH = 8 // ck_pos_sale_key_len
 export const POS_SALE_IDEMPOTENCY_KEY_MAX_LENGTH = 100 // ck_pos_sale_key_len
+export const POS_SALE_REQUEST_HASH_LENGTH = 64 // ck_pos_sale_hash_len (sha-256 hex)
 export const POS_SALE_ERROR_CODE_MAX_LENGTH = 100 // ck_pos_sale_error_len
 export const POS_SALE_MAX_LINES = 200
 

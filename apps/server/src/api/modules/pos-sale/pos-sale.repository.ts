@@ -15,6 +15,7 @@ const STEP_COLUMN = {
 
 const toRecord = (r: PosSale): PosSaleRecord => ({
   id: r.id,
+  requestHash: r.requestHash,
   status: r.status,
   salesOrderId: r.salesOrderId,
   salesDeliveryId: r.salesDeliveryId,
@@ -35,10 +36,10 @@ export function createPosSaleStore({ db, partyId, createdBy }: { db: DB; partyId
       return row ? toRecord(row) : undefined
     },
 
-    async insert(orgId, key) {
+    async insert(orgId, key, requestHash) {
       const [inserted] = await db
         .insert(posSales)
-        .values({ orgId, idempotencyKey: key, partyId, createdBy })
+        .values({ orgId, idempotencyKey: key, requestHash, partyId, createdBy })
         .onConflictDoNothing({ target: [posSales.orgId, posSales.idempotencyKey] })
         .returning()
       if (inserted) return { sale: toRecord(inserted), created: true }
