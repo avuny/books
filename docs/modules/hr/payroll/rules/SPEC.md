@@ -15,7 +15,7 @@
 `AGENTS.md`, `docs/modules/hr/SPEC.md` sections 1 to 6, then this file, then your PROGRESS file. The shared SPEC wins over this file. Record any deviation in PROGRESS.
 
 ## 1. Purpose and non-goals
-Social insurance, income tax, and similar statutory calculations are data: effective-dated rule sets with brackets, caps, floors and percentages. Code contains the evaluator only. The Egypt pack is shipped as editable data that the owner or an accountant verifies and signs off before use.
+Income tax and withholding come from the core tax module (docs/modules/tax, TaxCalculationPort, effective-dated bracket sets, signed off by the owner or accountant), HR stores only the result and the rule version id. Social insurance, and similar statutory calculations that are not taxes, are data in HR: effective-dated rule sets with brackets, caps, floors and percentages. Code contains the evaluator only. The Egypt pack is shipped as editable data that the owner or an accountant verifies and signs off before use.
 
 Out of scope: Hardcoded rates, thresholds or dates anywhere in code or tests of production behavior. Legal advice. The spec states no statutory figure on purpose.
 

@@ -25,6 +25,7 @@ Non-goals for v1: bank file generation, biometric devices, public career site, e
 ## 3. Shared rules
 - **H1** Every tenant row has a non-null `org_id`. Every route is org scoped. Services return `Result`.
 - **H2** Money is bigint minor units, strings in contracts, in the organization currency only (no FX in v1). No floats in any calculation. Rounding is half up on the final minor unit, stated in line metadata.
+- **H2b** Tax is never computed in HR. Payroll income tax and withholding call the core tax module (see [`../tax/SPEC.md`](../tax/SPEC.md), D-TAX-12). Currency and multi-currency belong to the currency module owned by Bot-002: HR depends on it, does not design it, and uses organization-currency minor units now and becomes currency-aware when that module lands.
 - **H2a** Every movement of money in HR (payroll, payment of salary, remittance of withheld amounts, expense claims and reimbursement, advances, loans, final settlement) is posted through the accounting module: journal entries, accounts via mapping keys, payments via the accounting payment path. HR has no ledger, no account numbers in code and no separate balance of money. See [`ACCOUNTING.md`](ACCOUNTING.md).
 - **H3** Dates that mean a business day use the organization time zone, never UTC.
 - **H4** Migrations are append-only. Check the journal for the next free number and `when` ordering before adding one.
@@ -57,6 +58,7 @@ Module 06 holds rule sets, versions, parameters and brackets. The evaluator is t
 | With | How |
 |---|---|
 | Roles and permissions | Registry entries, module gate before permission, scope in services |
+| Tax | `TaxCalculationPort` of the core tax module (docs/modules/tax). Payroll income tax and withholding only. HR stores amounts, parameters and the rate version id, never a rate. Hard soft-dependency: payroll income tax is unavailable when `tax` is off |
 | Accounting | Port interface `HrPostingPort` implemented over `accountingService.postBusinessEvent`. Posting templates and mapping keys are in [`ACCOUNTING.md`](ACCOUNTING.md). Domain event name `hr.payroll_run.approved` as in the platform doc, activity-log event `hr_payroll_run.approved`, see [`REGISTRY.md`](REGISTRY.md). Idempotent by source type and source id |
 | Party | Optional `party_id` on employee, via the Party service |
 | Attachments | Target types registered per HR resource when the attachments module exists |
