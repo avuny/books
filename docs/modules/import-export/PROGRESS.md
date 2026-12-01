@@ -343,3 +343,8 @@ Owner decision (2026-11-30): build vendor-specific synthetic fixtures from offic
 - The accounting contract only takes source type `item_opening`, whose source id was the item id before. Existing-item postings use a derived id.
 - Permission: guarded by `import:item` (alias) and `update:item` in the service.
 - Not click-tested; the retry and location checks run against fakes here.
+
+## Phase 15 part 3: queue consumer and cron handlers (Bot-004, 2026-12-01)
+
+- `queue-worker.ts` (pure handlers with fakes), `worker-wiring.ts` (real wiring), `src/index.ts` exports `queue` and `scheduled`, `wrangler.jsonc` has the queue bindings, consumer and two crons. R2 not used (needs a credit card, owner declined for now); files stay in the database. Details and limits in `free-plan.md` section 7.
+- Not deployed, not run on Cloudflare. Batch sizes are unchanged and still unmeasured on a Worker. The per-day queue counter is the next part.
