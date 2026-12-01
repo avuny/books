@@ -6,7 +6,7 @@ import {
 /**
  * The entitlement catalog as defined in code (PLATFORM-ADMIN-SPEC 4.1). The seed syncs it into the
  * `catalog_*` tables. Keys are added here only together with the code that enforces them (SPEC 2.4,
- * R7). `ENTITLEMENT_FEATURE_CATALOG` is still empty; `ENTITLEMENT_LIMIT_CATALOG` holds the limits that are enforced. What a plan includes, and the values of
+ * R7). `ENTITLEMENT_FEATURE_CATALOG` holds the features that are enforced; `ENTITLEMENT_LIMIT_CATALOG` holds the limits that are enforced. What a plan includes, and the values of
  * features and limits per plan, are data configured in the admin app, not listed here.
  */
 
@@ -60,7 +60,16 @@ export const ENTITLEMENT_MODULE_CATALOG: readonly CatalogModuleDefinition[] =
   )
 
 export const ENTITLEMENT_FEATURE_CATALOG: readonly CatalogFeatureDefinition[] =
-  []
+  [
+    {
+      key: "feature.multi_unit",
+      label: "Multiple units of measure",
+      valueType: "boolean",
+      defaultValue: true,
+      enforcedBy: "unit-collection",
+      sort: 10,
+    },
+  ]
 export const ENTITLEMENT_LIMIT_CATALOG: readonly CatalogLimitDefinition[] = [
   {
     key: "limit.users",
