@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest"
 import {
+  DASHBOARD_WIDGET_IDS,
   RoleErrorCode,
   parsePermissionKey,
   type DashboardLayout,
@@ -148,5 +149,34 @@ describe("dashboard role matrix (integration)", { timeout: 120_000 }, () => {
     const res = await inA.api.get(`/dashboard/organizations/${b.org.id}/layout`)
     expect([403, 404]).toContain(res.status)
     expect(res.body?.success).toBe(false)
+  })
+  it("layout lists exactly the widgets a mixed-role member may open, in registry order", async () => {
+    // The layout checks permissions together and shares answers inside one request. This pins that the
+    // result still equals the per-widget direct answer for an allow plus an explicit deny plus a
+    // composite input held alone.
+    const { org } = await createUserWithOrganization(t.app)
+    await enable(org.id, "accounting")
+    await enable(org.id, "sales")
+    await enable(org.id, "inventory")
+    await recomputeEntitlements(db, org.id, { cause: "dashboard_test" })
+    const base = `/dashboard/organizations/${org.id}`
+    const mixed = await member(org.id, [
+      { key: "read:accounting" },
+      { key: "read:sales-invoice" },
+      { key: "read:sales-invoice", effect: "deny" },
+      { key: "read:item" },
+    ])
+    const layout = expectOk(await mixed.api.get<DashboardLayout>(`${base}/layout`), 200).widgets.map((w) => w.id)
+    const direct: string[] = []
+    for (const id of DASHBOARD_WIDGET_IDS) {
+      const res = await mixed.api.get(`${base}/widgets/${id}`)
+      if (res.status === 200) direct.push(id)
+    }
+    expect(layout.length).toBeGreaterThan(0)
+    expect(layout).not.toContain("sales")
+    expect(layout).not.toContain("stock_snapshot")
+    expect(new Set(layout)).toEqual(new Set(direct))
+    const order = DASHBOARD_WIDGET_IDS.filter((id) => layout.includes(id))
+    expect(layout).toEqual(order)
   })
 })

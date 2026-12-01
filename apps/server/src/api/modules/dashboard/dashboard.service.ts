@@ -101,24 +101,45 @@ export function createDashboardService({
   now = () => new Date(),
 }: DashboardServiceDeps) {
   /** Which keys of the widget's access list the caller holds, or null when the widget is not allowed. */
+  type KeyCheck = (key: PermissionKey) => Promise<boolean>
+
+  /**
+   * One request's checks. A key asked for twice in the same request is checked once and the answer is
+   * reused. The memo lives only for this call (never across requests), so a role change is seen by the
+   * next request. The answer for every key is exactly what the checker returns.
+   */
+  function memoCheck(userId: string, orgId: string): KeyCheck {
+    const seen = new Map<PermissionKey, Promise<boolean>>()
+    return (key) => {
+      let r = seen.get(key)
+      if (!r) {
+        r = checker.check({ userId }, key, { orgId })
+        seen.set(key, r)
+      }
+      return r
+    }
+  }
+
   async function grantedKeys(
     userId: string,
     orgId: string,
-    widget: DashboardWidgetSpec
+    widget: DashboardWidgetSpec,
+    check: KeyCheck = (key) => checker.check({ userId }, key, { orgId })
   ): Promise<PermissionKey[] | null> {
-    const granted: PermissionKey[] = []
-    for (const key of widget.access.keys) {
-      if (await checker.check({ userId }, key, { orgId })) granted.push(key)
-    }
+    // Independent checks run together; the result keeps the access list order.
+    const answers = await Promise.all(widget.access.keys.map((key) => check(key)))
+    const granted: PermissionKey[] = widget.access.keys.filter((_, i) => answers[i])
     const needed =
       widget.access.mode === "all"
         ? granted.length === widget.access.keys.length
         : granted.length > 0
     if (!needed) return null
     // Optional keys never decide access, they only tell the handler what else the caller may see.
-    for (const key of widget.access.extra ?? []) {
-      if (await checker.check({ userId }, key, { orgId })) granted.push(key)
-    }
+    const extra = widget.access.extra ?? []
+    const extraAnswers = await Promise.all(extra.map((key) => check(key)))
+    extra.forEach((key, i) => {
+      if (extraAnswers[i]) granted.push(key)
+    })
     return granted
   }
 
@@ -130,13 +151,12 @@ export function createDashboardService({
   > {
     if (!(await repository.isOrgMember(orgId, userId))) return denied()
     const states = await repository.getModuleStates(orgId)
-    const widgets: DashboardLayout["widgets"] = []
-    for (const widget of registry) {
-      if (!handlers[widget.id]) continue
-      if (states[widget.product] !== "enabled") continue
-      if (!(await grantedKeys(userId, orgId, widget))) continue
-      widgets.push({ id: widget.id, size: widget.size })
-    }
+    const check = memoCheck(userId, orgId)
+    const candidates = registry.filter((w) => handlers[w.id] && states[w.product] === "enabled")
+    const allowed = await Promise.all(candidates.map((w) => grantedKeys(userId, orgId, w, check)))
+    const widgets: DashboardLayout["widgets"] = candidates
+      .filter((_, i) => allowed[i])
+      .map((w) => ({ id: w.id, size: w.size }))
     return ok({ data: { widgets } })
   }
 
