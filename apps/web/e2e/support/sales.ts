@@ -47,6 +47,7 @@ export interface Catalog {
   unitId: string
   warehouseId: string
   locationId: string
+  categoryId: string
   itemId: string
   itemName: string
 }
@@ -121,6 +122,7 @@ async function seedCatalog(
     unitId: unit.id,
     warehouseId: warehouse.id,
     locationId: location.id,
+    categoryId: category.id,
     itemId: item.id,
     itemName,
   }
@@ -234,6 +236,121 @@ export async function seedDraftInvoice(
     deliveryId: delivery.id,
     itemName,
     billedQty: "4",
+  }
+}
+
+export interface TwoLineInvoiceSeed {
+  invoiceId: string
+  invoiceNumber: string
+  /** First line: 4 billed at 100.00. Second line: 3 billed at 50.00. Draft subtotal 550.00. */
+  firstItem: string
+  secondItem: string
+}
+
+/**
+ * Arrange helper: confirmed order with two lines (5 at 100.00 and 4 at 50.00), one posted delivery of
+ * 4 and 3, then a draft invoice for that delivery. Everything goes through the real API.
+ */
+export async function seedTwoLineDraftInvoice(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string
+): Promise<TwoLineInvoiceSeed> {
+  const c = await seedCatalog(request, account, orgId)
+  const { org, tag } = c
+  const secondName = `Gadget ${tag}`
+  const second = await call<IdOnly>(
+    request,
+    account,
+    "POST",
+    `/item${org}/items`,
+    {
+      name: secondName,
+      categoryId: c.categoryId,
+      baseUnitId: c.unitId,
+      sellingPrice: "50",
+      costPrice: "20",
+      openingStock: {
+        lines: [{ locationId: c.locationId, quantity: "50", cost: "20" }],
+      },
+    }
+  )
+  const customer = await call<IdOnly>(
+    request,
+    account,
+    "POST",
+    `/party${org}/parties`,
+    {
+      roles: ["CUSTOMER"],
+      partyType: "ORGANIZATION",
+      displayName: `Customer ${tag}`,
+    }
+  )
+  const today = new Date().toISOString().slice(0, 10)
+  const order = await call<{ id: string; lines: IdOnly[] }>(
+    request,
+    account,
+    "POST",
+    `/salesOrder${org}/sales-orders`,
+    {
+      partyId: customer.id,
+      orderDate: today,
+      warehouseId: c.warehouseId,
+      lines: [
+        {
+          itemId: c.itemId,
+          locationId: c.locationId,
+          unitId: c.unitId,
+          orderedQty: "5",
+          unitPrice: "10000",
+        },
+        {
+          itemId: second.id,
+          locationId: c.locationId,
+          unitId: c.unitId,
+          orderedQty: "4",
+          unitPrice: "5000",
+        },
+      ],
+    }
+  )
+  await call<unknown>(
+    request,
+    account,
+    "POST",
+    `/salesOrder${org}/sales-orders/${order.id}/confirm`
+  )
+  const delivery = await call<IdOnly>(
+    request,
+    account,
+    "POST",
+    `/salesDelivery${org}/sales-orders/${order.id}/deliveries`,
+    {
+      deliveryDate: today,
+      lines: [
+        { salesOrderLineId: order.lines[0]!.id, quantity: "4" },
+        { salesOrderLineId: order.lines[1]!.id, quantity: "3" },
+      ],
+    }
+  )
+  await call<unknown>(
+    request,
+    account,
+    "POST",
+    `/salesDelivery${org}/sales-deliveries/${delivery.id}/post`
+  )
+  const invoice = await call<{ id: string; number: string }>(
+    request,
+    account,
+    "POST",
+    `/salesInvoice${org}/sales-deliveries/${delivery.id}/invoice-draft`,
+    { invoiceDate: today }
+  )
+  return {
+    invoiceId: invoice.id,
+    invoiceNumber: invoice.number,
+    firstItem: c.itemName,
+    secondItem: secondName,
   }
 }
 
