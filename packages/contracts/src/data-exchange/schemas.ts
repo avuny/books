@@ -73,6 +73,10 @@ export const ImportJobDtoSchema = ImportJobCountersSchema.extend({
   expiresAt: z.string().datetime().nullable(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
+  /** Set on the single job read only: notes about the job result that need a look, e.g. a reconciliation mismatch. */
+  warnings: z
+    .array(z.object({ code: z.string(), severity: z.enum(["warning", "info"]), params: z.record(z.string(), z.unknown()).optional() }))
+    .optional(),
 })
 export type ImportJobDto = z.infer<typeof ImportJobDtoSchema>
 
