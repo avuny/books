@@ -6,7 +6,7 @@ import {
 } from "@avuny/contracts/entitlement"
 import { planEntitlements, planVersions, plans } from "@avuny/db"
 import { createTestApp } from "./test-support/index.js"
-import { syncSystemPlans } from "./plan.seed.js"
+import { backfillStarterFeatures, syncSystemPlans } from "./plan.seed.js"
 
 describe("syncSystemPlans (real database)", () => {
   let db: typeof import("./db.js").db
@@ -45,9 +45,12 @@ describe("syncSystemPlans (real database)", () => {
       expect(plan?.isPurchasable).toBe(def.isPurchasable)
       expect(plan?.trialDays).toBe(def.trialDays)
       const expected = systemPlanEntitlements(def)
-      expect(rows.map((r) => [r.key, r.value]).sort()).toEqual(
-        expected.map((e) => [e.key, e.value]).sort()
-      )
+      expect(
+        rows
+          .filter((r) => r.key.startsWith("module."))
+          .map((r) => [r.key, r.value])
+          .sort()
+      ).toEqual(expected.map((e) => [e.key, e.value]).sort())
     }
   })
 
@@ -94,5 +97,27 @@ describe("syncSystemPlans (real database)", () => {
       (p) => (p.metadata as { defaultForNewOrgs?: boolean }).defaultForNewOrgs
     )
     expect(flagged.map((p) => p.code)).toEqual(["free"])
+  })
+
+  it("backfills starter features once and does not re-add one an admin removed", async () => {
+    await syncSystemPlans(db)
+    await backfillStarterFeatures(db)
+    const key = "feature.multi_unit"
+    const free = await modulesOf("free")
+    expect(free.rows.find((r) => r.key === key)?.value).toBe(true)
+
+    await db
+      .delete(planEntitlements)
+      .where(
+        and(
+          eq(planEntitlements.planVersionId, free.version!.id),
+          eq(planEntitlements.key, key)
+        )
+      )
+    const again = await backfillStarterFeatures(db)
+    expect(again.entitlementsInserted).toBe(0)
+    expect(
+      (await modulesOf("free")).rows.find((r) => r.key === key)
+    ).toBeUndefined()
   })
 })

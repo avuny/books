@@ -112,3 +112,12 @@ export function systemPlanEntitlements(
     value: on.has(m),
   }))
 }
+
+/**
+ * Feature keys every system plan includes as a starter value, applied once per plan (see
+ * `backfillStarterFeatures` in the server). Admin-owned after that. A key listed here keeps what
+ * organizations could already do before the feature became switchable.
+ */
+export const STARTER_FEATURES: readonly { key: string; value: boolean }[] = [
+  { key: "feature.multi_unit", value: true },
+]

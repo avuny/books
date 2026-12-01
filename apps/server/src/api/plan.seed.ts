@@ -1,10 +1,13 @@
 import {
+  STARTER_FEATURES,
   SYSTEM_PLANS,
   systemPlanEntitlements,
 } from "@avuny/contracts/entitlement"
+import { recomputeEntitlements } from "@avuny/entitlements"
 import {
   and,
   eq,
+  organizations,
   planEntitlements,
   planVersions,
   plans,
@@ -113,4 +116,72 @@ export async function syncSystemPlans(
   }
 
   return { plansCreated, entitlementsInserted }
+}
+
+/**
+ * One-time starter backfill of feature keys (`STARTER_FEATURES`) into the published version of
+ * each system plan, so turning a behaviour into a feature does not take it away from anyone.
+ * Tracked per plan in `metadata.featureBackfill`, so an admin who later removes a key from a plan
+ * does not get it back. When something was added, every organization's snapshot is recomputed,
+ * because the stored snapshot would otherwise lack the key (a missing key reads as locked).
+ */
+export async function backfillStarterFeatures(
+  db: Database
+): Promise<{ entitlementsInserted: number; orgsRecomputed: number }> {
+  let entitlementsInserted = 0
+  for (const def of SYSTEM_PLANS) {
+    const [row] = await db
+      .select({ id: plans.id, metadata: plans.metadata })
+      .from(plans)
+      .where(eq(plans.code, def.code))
+    if (!row) continue
+    const done = new Set(
+      (row.metadata as { featureBackfill?: string[] }).featureBackfill ?? []
+    )
+    const todo = STARTER_FEATURES.filter((f) => !done.has(f.key))
+    if (todo.length === 0) continue
+    const [version] = await db
+      .select({ id: planVersions.id })
+      .from(planVersions)
+      .where(
+        and(
+          eq(planVersions.planId, row.id),
+          eq(planVersions.status, "published")
+        )
+      )
+    if (!version) continue
+    const added = await db
+      .insert(planEntitlements)
+      .values(
+        todo.map((f) => ({
+          planVersionId: version.id,
+          key: f.key,
+          kind: "feature" as const,
+          value: f.value,
+        }))
+      )
+      .onConflictDoNothing({
+        target: [planEntitlements.planVersionId, planEntitlements.key],
+      })
+      .returning({ id: planEntitlements.id })
+    entitlementsInserted += added.length
+    await db
+      .update(plans)
+      .set({
+        metadata: {
+          ...row.metadata,
+          featureBackfill: [...done, ...todo.map((f) => f.key)],
+        },
+      })
+      .where(eq(plans.id, row.id))
+  }
+  let orgsRecomputed = 0
+  if (entitlementsInserted > 0) {
+    const orgs = await db.select({ id: organizations.id }).from(organizations)
+    for (const o of orgs) {
+      await recomputeEntitlements(db, o.id, { cause: "plan_backfill" })
+      orgsRecomputed += 1
+    }
+  }
+  return { entitlementsInserted, orgsRecomputed }
 }
