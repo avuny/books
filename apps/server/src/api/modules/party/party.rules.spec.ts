@@ -16,6 +16,7 @@ function makeParty(overrides: Partial<Party> = {}): Party {
     taxNumber: null,
     website: null,
     notes: null,
+    isWalkIn: false,
     createdAt: NOW,
     updatedAt: NOW,
     ...overrides,
