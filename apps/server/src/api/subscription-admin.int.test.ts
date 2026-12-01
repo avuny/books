@@ -11,7 +11,9 @@ import {
   setOverride,
   startSubscription,
 } from "@avuny/entitlements"
-import { plans } from "@avuny/db"
+import { and, eq, inArray } from "drizzle-orm"
+import { SUBSCRIPTION_LIVE_STATUSES } from "@avuny/contracts/entitlement"
+import { plans, subscriptions } from "@avuny/db"
 import {
   createTestApp,
   createUserWithOrganization,
@@ -148,6 +150,92 @@ describe("subscription back office (real database)", () => {
       now: new Date("2026-11-02T00:00:00Z"),
     })
     expect(e.ok && e.trialEndsAt).toEqual(new Date("2026-11-18T00:00:00Z"))
+  })
+
+  it("validates in the service, not only on the route (#204)", async () => {
+    const { orgId: o } = await freshOrg()
+    for (const days of [0, 91, 1.5]) {
+      expect(
+        await extendTrial(db, { orgId: o, days, reason: "x" })
+      ).toMatchObject({ ok: false, code: "DAYS_INVALID" })
+    }
+    expect(
+      await extendTrial(db, { orgId: o, days: 3, reason: "  " })
+    ).toMatchObject({ ok: false, code: "REASON_INVALID" })
+    expect(
+      await assignPlanByAdmin(db, { orgId: o, planId: proId, reason: "" })
+    ).toMatchObject({ ok: false, code: "REASON_INVALID" })
+    expect(
+      await removeOverride(db, {
+        orgId: o,
+        key: "module.purchasing",
+        reason: "",
+      })
+    ).toMatchObject({ ok: false, code: "OVERRIDE_REASON_INVALID" })
+  })
+
+  it("checks override value against the key and refuses a past expiry (#204)", async () => {
+    const { orgId: o } = await freshOrg()
+    expect(
+      await setOverride(db, {
+        orgId: o,
+        key: "module.purchasing",
+        value: 5,
+        reason: "x",
+      })
+    ).toMatchObject({ ok: false, code: "OVERRIDE_VALUE_INVALID" })
+    expect(
+      await setOverride(db, {
+        orgId: o,
+        key: "limit.users",
+        value: true,
+        reason: "x",
+      })
+    ).toMatchObject({ ok: false, code: "OVERRIDE_VALUE_INVALID" })
+    expect(
+      await setOverride(db, {
+        orgId: o,
+        key: "limit.users",
+        value: -5,
+        reason: "x",
+      })
+    ).toMatchObject({ ok: false, code: "OVERRIDE_VALUE_INVALID" })
+    expect(
+      await setOverride(db, {
+        orgId: o,
+        key: "limit.users",
+        value: 7,
+        reason: "x",
+        expiresAt: new Date("2020-01-01T00:00:00Z"),
+      })
+    ).toMatchObject({ ok: false, code: "OVERRIDE_EXPIRED" })
+    expect(
+      await setOverride(db, {
+        orgId: o,
+        key: "limit.users",
+        value: 7,
+        reason: "x",
+      })
+    ).toEqual({ ok: true })
+  })
+
+  it("two concurrent assigns end with one live subscription (#204)", async () => {
+    const { orgId: o } = await freshOrg()
+    await assignPlanByAdmin(db, { orgId: o, planId: basicId, reason: "start" })
+    await Promise.all([
+      assignPlanByAdmin(db, { orgId: o, planId: proId, reason: "a" }),
+      assignPlanByAdmin(db, { orgId: o, planId: proId, reason: "b" }),
+    ])
+    const live = await db
+      .select()
+      .from(subscriptions)
+      .where(
+        and(
+          eq(subscriptions.orgId, o),
+          inArray(subscriptions.status, [...SUBSCRIPTION_LIVE_STATUSES])
+        )
+      )
+    expect(live).toHaveLength(1)
   })
 
   async function freshOrg() {
