@@ -118,8 +118,11 @@ export const createOrganizationFeatureRoutes = () => {
               ? "This feature is not part of the organization's plan."
               : result.code === Code.FEATURE_FROZEN
                 ? "This feature is frozen because the plan no longer includes it."
-                : "This feature cannot be switched off yet.",
+                : result.code === Code.FEATURE_NEEDS_SETUP
+                  ? "This feature needs setup before it can be switched on."
+                  : "This feature cannot be switched off yet.",
           blockers,
+          missing,
         },
         409
       )

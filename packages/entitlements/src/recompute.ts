@@ -20,6 +20,7 @@ import {
   type DB,
   type Tx,
 } from "@avuny/db"
+import { OPT_IN_FEATURES } from "@avuny/contracts/entitlement"
 import type { ProductModuleKey } from "@avuny/contracts/modules"
 import { resolveEntitlements, type ResolverAddon } from "./resolver.js"
 import { mergeGenerous } from "./plan-diff.js"
@@ -223,6 +224,7 @@ export async function recomputeEntitlements(
     addons: addonRows,
     overrides: overrideRows,
     featureSwitches: featureSwitchRows,
+    optInFeatures: OPT_IN_FEATURES,
     previousFeatureStates: previous
       ? (previous as { featureStates?: Record<string, FeatureState> })
           .featureStates

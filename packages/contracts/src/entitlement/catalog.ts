@@ -69,7 +69,18 @@ export const ENTITLEMENT_FEATURE_CATALOG: readonly CatalogFeatureDefinition[] =
       enforcedBy: "unit-collection",
       sort: 10,
     },
+    {
+      key: "feature.payment_accounts",
+      label: "Cash & bank accounts",
+      valueType: "boolean",
+      defaultValue: false,
+      enforcedBy: "payment-account",
+      sort: 20,
+    },
   ]
+
+/** Features that start off for an entitled organization until the owner switches them on (needs setup first). */
+export const OPT_IN_FEATURES: readonly string[] = ["feature.payment_accounts"]
 export const ENTITLEMENT_LIMIT_CATALOG: readonly CatalogLimitDefinition[] = [
   {
     key: "limit.users",

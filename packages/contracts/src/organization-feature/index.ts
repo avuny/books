@@ -6,6 +6,7 @@ import { FEATURE_STATES } from "../entitlement/constants.js"
 export const OrganizationFeatureErrorCode = {
   FEATURE_NOT_IN_PLAN: "FEATURE_NOT_IN_PLAN",
   FEATURE_FROZEN: "FEATURE_FROZEN",
+  FEATURE_NEEDS_SETUP: "FEATURE_NEEDS_SETUP",
   FEATURE_CANNOT_DISABLE: "FEATURE_CANNOT_DISABLE",
 } as const
 export type OrganizationFeatureErrorCode =
@@ -52,4 +53,6 @@ export const OrganizationFeatureBlockedResponseSchema = z.object({
   code: z.string(),
   message: z.string(),
   blockers: z.array(DisableBlockerSchema).optional(),
+  /** Setup steps still missing, when the code is FEATURE_NEEDS_SETUP. */
+  missing: z.array(z.string()).optional(),
 })
