@@ -59,6 +59,7 @@ import { warehouseLocationRoutes } from "./modules/warehouse-location/index.js"
 // [codegen:imports:end]
 import { config } from "./index.js"
 import { MODULE_ROUTE_GROUPS, createModuleGate } from "./module-gate.js"
+import { createDocumentLimit } from "./document-limit.js"
 
 const APP_NAME = "hono-worker-api"
 const APP_VERSION = "1.0.0"
@@ -103,7 +104,7 @@ app.use(
       "X-Organization-Id",
       "X-Requested-With",
       "X-Lang",
-      "accept-language"
+      "accept-language",
     ],
     maxAge: 600,
   })
@@ -121,6 +122,12 @@ for (const [prefix, modules] of Object.entries(MODULE_ROUTE_GROUPS)) {
     config.API_MODULE_GATE === "on" ? gate(c, next) : next()
   )
 }
+
+// Issued documents per month (document-limit.ts). Applies only to the listed `post` routes.
+const documentLimit = createDocumentLimit()
+app.use("/*", (c, next) =>
+  config.API_MODULE_GATE === "on" ? documentLimit(c, next) : next()
+)
 
 // ── Routes ────────────────────────────────────────────────────────────────────
 app.route("/", healthRoute)
