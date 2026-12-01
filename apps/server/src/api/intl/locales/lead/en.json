@@ -1,5 +1,6 @@
 {
   "errors": {
+    "CRM_CAMPAIGN_NOT_ATTRIBUTABLE": "Leads cannot be attributed to this campaign: it does not exist or is completed or cancelled.",
     "CRM_CONVERSION_REQUIRES_QUALIFIED": "Only a qualified lead can be converted to a customer.",
     "CRM_DISQUALIFY_REASON_REQUIRED": "A reason is required to disqualify a lead.",
     "CRM_INVALID_TRANSITION": "This status change is not allowed for the lead.",

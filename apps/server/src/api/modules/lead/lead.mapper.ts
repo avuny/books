@@ -22,6 +22,7 @@ export function toLeadDto(row: CrmLead): LeadDto {
     status: row.status as LeadStatus,
     disqualifiedReason: row.disqualifiedReason,
     convertedPartyId: row.convertedPartyId,
+    campaignId: row.campaignId,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
     deletedAt: row.deletedAt ? row.deletedAt.toISOString() : null,
