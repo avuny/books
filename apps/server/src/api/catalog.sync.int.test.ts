@@ -1,6 +1,9 @@
 import { beforeAll, describe, expect, it } from "vitest"
 import { eq } from "drizzle-orm"
-import { ENTITLEMENT_MODULE_CATALOG } from "@avuny/contracts/entitlement"
+import {
+  ENTITLEMENT_LIMIT_CATALOG,
+  ENTITLEMENT_MODULE_CATALOG,
+} from "@avuny/contracts/entitlement"
 import { syncCatalog } from "@avuny/entitlements"
 import { catalogFeatures, catalogModules } from "@avuny/db"
 import { createTestApp } from "./test-support/index.js"
@@ -33,7 +36,7 @@ describe("syncCatalog (real database)", () => {
     const summary = await syncCatalog(db, {
       modules: ENTITLEMENT_MODULE_CATALOG,
       features: [],
-      limits: [],
+      limits: ENTITLEMENT_LIMIT_CATALOG,
     })
     expect(summary).toEqual({
       inserted: 0,
@@ -60,7 +63,7 @@ describe("syncCatalog (real database)", () => {
     const dropped = await syncCatalog(db, {
       modules: without,
       features: [],
-      limits: [],
+      limits: ENTITLEMENT_LIMIT_CATALOG,
     })
     expect(dropped.deactivated).toBe(1)
     const [off] = await db
@@ -71,7 +74,7 @@ describe("syncCatalog (real database)", () => {
     const back = await syncCatalog(db, {
       modules: ENTITLEMENT_MODULE_CATALOG,
       features: [],
-      limits: [],
+      limits: ENTITLEMENT_LIMIT_CATALOG,
     })
     expect(back.reactivated).toBe(1)
   })
@@ -91,7 +94,7 @@ describe("syncCatalog (real database)", () => {
         await syncCatalog(db, {
           modules: ENTITLEMENT_MODULE_CATALOG,
           features: [feature],
-          limits: [],
+          limits: ENTITLEMENT_LIMIT_CATALOG,
         })
       ).inserted
     ).toBe(1)
@@ -108,7 +111,7 @@ describe("syncCatalog (real database)", () => {
           enforcedBy: "accounting routes",
         },
       ],
-      limits: [],
+      limits: ENTITLEMENT_LIMIT_CATALOG,
     })
     const [row] = await db
       .select()
@@ -123,7 +126,7 @@ describe("syncCatalog (real database)", () => {
     await syncCatalog(db, {
       modules: ENTITLEMENT_MODULE_CATALOG,
       features: [],
-      limits: [],
+      limits: ENTITLEMENT_LIMIT_CATALOG,
     })
   })
 })

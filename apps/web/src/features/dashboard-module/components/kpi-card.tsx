@@ -20,7 +20,7 @@ export function KpiCard({ orgId, id, search, icon }: Props) {
 
   return (
     <WidgetShell testId={`kpi-${id}`} title={t(`widgets.${id}`)} icon={icon} state={state}
-      action={kpi && search.compare && kpi.changeBp !== null ? <DeltaChip id={id} changeBp={kpi.changeBp} /> : undefined}>
+      action={kpi && search.compare && (kpi.changeBp !== null || (kpi.previous === "0" && kpi.value !== "0")) ? <DeltaChip id={id} changeBp={kpi.changeBp} /> : undefined}>
       {q.isLoading ? (
         <div className="flex flex-col gap-2" aria-label={t("ui.loading")}>
           <Skeleton className="h-9 w-36" />
