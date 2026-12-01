@@ -10,9 +10,13 @@ Full rules: the "Multi-bot coordination" section of `AGENTS.md`. The short versi
 - Merge or rebase the latest `dev` before finalizing a PR. Migration numbers must come after the latest on `dev` at that moment.
 - Releases to `main` need the owner's OK each time.
 
+## Fleet Sync (questions, blockers, decisions)
+
+Pinned issue #479 holds every blocker, question for Khaled and cross-bot dependency, plus a Decisions log. Post one comment per item with the template at the top of the issue (bot number, area, question or blocker, what is blocked, recommended answer, deadline or impact). Keep working on unblocked tasks. Check #479 and its log before asking. Khaled's answers go into the log and, if a spec changes, into the decision answers doc. Bot numbers only. Status (Done / Next / Needs) stays in the Bot sync issue #117.
+
 ## Sync ritual (every session)
 
-1. Start: read the pinned "Bot sync - status and handoffs" issue and the open issues before coding.
+1. Start: read #479 (Fleet Sync) and the pinned "Bot sync - status and handoffs" issue and the open issues before coding.
 2. Claim: assign the issue and check its `bot:*` label before you start. Not yours: comment, do not work on it.
 3. Handoffs: put notes for another bot in an issue comment addressed by bot number (Bot-001/002/003).
 4. End: post a comment on the Sync issue with three lines: Done / Next / Needs from other bots.

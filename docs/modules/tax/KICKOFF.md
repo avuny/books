@@ -3,6 +3,8 @@
 Status: specs approved, blocked only on the owner. Nobody starts Tax until Khaled names one bot (D-15). Source of every approval below: Khaled, WhatsApp 2026-12-01 19:37 to 19:49 Cairo, recorded in `docs/decisions/DECISIONS-ANSWERS-2026-12-01.md` (PR #453). If this file and that file disagree, that file wins and you report the mismatch.
 Prompts A, B and C in `docs/modules/tax/KICKOFF-PROMPTS.md` are the session prompts. This file holds the limits and order and is self-contained.
 
+Questions and blockers: post them on the pinned Fleet Sync issue #479 with your recommended answer, keep working on unblocked tasks, and check the issue's Decisions log before asking. Bot numbers only.
+
 ## 1. Approved decisions that bind Tax
 | ID | Answer |
 |---|---|
