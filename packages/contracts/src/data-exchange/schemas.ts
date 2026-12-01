@@ -12,6 +12,7 @@ import {
   MAPPING_TEMPLATE_VISIBILITIES,
 } from "./constants.js"
 import { MAPPING_ISSUE_CODES, MappingDefinitionSchema } from "./mapping/index.js"
+import { ReconciliationRunSchema } from "../accounting/reconciliation.js"
 
 export const ImportJobStatusSchema = z.enum(IMPORT_JOB_STATUSES)
 export const ImportModeSchema = z.enum(IMPORT_MODES)
@@ -563,3 +564,7 @@ export const DataExchangeDiagnosticsResponseSchema = z.object({
   limits: z.object({ openImportJobs: z.number().int(), activeExportJobs: z.number().int(), importRetentionDays: z.number().int(), stalledAfterMinutes: z.number().int() }),
 })
 export type DataExchangeDiagnosticsResponse = z.infer<typeof DataExchangeDiagnosticsResponseSchema>
+
+/** Persisted reconciliation of an import job (accounting/reconciliation.ts). `run` is null until a check was run. */
+export const ImportReconciliationResponseSchema = z.object({ run: ReconciliationRunSchema.nullable() })
+export type ImportReconciliationResponse = z.infer<typeof ImportReconciliationResponseSchema>
