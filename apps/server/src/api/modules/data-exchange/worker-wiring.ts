@@ -3,6 +3,7 @@ import { exportJobs, importJobs } from "@avuny/db"
 import { db } from "../../db.js"
 import { dataExchangeService } from "./deps.js"
 import type { AdvanceMessage, StalledJob } from "./queue-driver.js"
+import { createQueueUsage, countingSender, messagesLeftToday } from "./queue-usage.js"
 import { SWEEP_ENQUEUE_CAP, handleQueueBatch, handleScheduled, toAdvanceOutcome, type QueueMessageLike, type QueueSender } from "./queue-worker.js"
 
 /** Bindings this code uses. Both are optional: without them the Worker still serves requests and runs retention. */
@@ -46,21 +47,49 @@ export const dataExchangeWorker = {
       for (const m of batch.messages) m.retry({ delaySeconds: 60 })
       return
     }
-    await handleQueueBatch(batch.messages, { advance, queue: env.DATA_EXCHANGE_ADVANCE, dlq: env.DATA_EXCHANGE_ADVANCE_DLQ, log })
+    const usage = createQueueUsage(db)
+    await handleQueueBatch(batch.messages, {
+      advance,
+      queue: countingSender(env.DATA_EXCHANGE_ADVANCE, usage, log),
+      dlq: env.DATA_EXCHANGE_ADVANCE_DLQ ? countingSender(env.DATA_EXCHANGE_ADVANCE_DLQ, usage, log) : undefined,
+      log,
+    })
   },
 
   async scheduled(controller: { cron: string; scheduledTime?: number }, env: DataExchangeWorkerEnv): Promise<void> {
     const now = controller.scheduledTime ? new Date(controller.scheduledTime) : new Date()
     const queue = env.DATA_EXCHANGE_ADVANCE
-    await handleScheduled(controller.cron, now, {
-      messagesLeftToday: async () => (queue ? SWEEP_ENQUEUE_CAP : 0),
-      listRunningJobs,
-      enqueue: async (msg) => {
-        if (queue) await queue.send(msg)
-      },
-      runImportRetention: (at) => dataExchangeService.runRetention(at),
-      runExportRetention: (at) => dataExchangeService.runExportRetention(at),
-      log,
-    })
+    const usage = createQueueUsage(db)
+    let sent = 0
+    try {
+      await handleScheduled(controller.cron, now, {
+        // The day's budget from the counter, and never more than SWEEP_ENQUEUE_CAP per run: that keeps one
+        // sweep inside the free plan's 50 subrequests (one queue send each, counted with one write at the end).
+        messagesLeftToday: async () => {
+          if (!queue) return 0
+          try {
+            return Math.min(SWEEP_ENQUEUE_CAP, await messagesLeftToday(usage, now))
+          } catch (error) {
+            log("data-exchange.queue.count-read-failed", { error: error instanceof Error ? error.message : "unknown" })
+            return 0
+          }
+        },
+        listRunningJobs,
+        enqueue: async (msg) => {
+          if (!queue) return
+          await queue.send(msg)
+          sent += 1
+        },
+        runImportRetention: (at) => dataExchangeService.runRetention(at),
+        runExportRetention: (at) => dataExchangeService.runExportRetention(at),
+        log,
+      })
+    } finally {
+      try {
+        await usage.add(sent, now)
+      } catch (error) {
+        log("data-exchange.queue.count-failed", { error: error instanceof Error ? error.message : "unknown" })
+      }
+    }
   },
 }
