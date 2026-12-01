@@ -108,6 +108,8 @@ export const createOrganizationFeatureRoutes = () => {
         result.code === Code.FEATURE_CANNOT_DISABLE
           ? result.blockers
           : undefined
+      const missing =
+        result.code === Code.FEATURE_NEEDS_SETUP ? result.missing : undefined
       return c.json(
         {
           success: false as const,

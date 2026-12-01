@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest"
-import { accounts, and, eq } from "@avuny/db"
+import { accounts } from "@avuny/db"
 import { organizationEntitlementOverrides } from "@avuny/db"
 import { recomputeEntitlements } from "@avuny/entitlements"
 
@@ -41,34 +41,22 @@ describe(
       owner = made.owner
     })
 
-    const assetAccounts = async () =>
-      db
-        .select()
-        .from(accounts)
-        .where(
-          and(
-            eq(accounts.orgId, orgId),
-            eq(accounts.type, "ASSET"),
-            eq(accounts.allowPosting, true)
-          )
-        )
+    const makeAccount = async (
+      code: string,
+      type: "ASSET" | "LIABILITY",
+      normalBalance: "DEBIT" | "CREDIT"
+    ) => {
+      const [row] = await db
+        .insert(accounts)
+        .values({ orgId, code, name: `Test ${code}`, type, normalBalance })
+        .returning()
+      return row!
+    }
 
     it("marks accounts, refuses bad ones, sets defaults, and gates the switch on setup", async () => {
-      const assets = await assetAccounts()
-      expect(assets.length).toBeGreaterThan(1)
-      const [a, b] = assets
-      const liability = (
-        await db
-          .select()
-          .from(accounts)
-          .where(
-            and(
-              eq(accounts.orgId, orgId),
-              eq(accounts.type, "LIABILITY"),
-              eq(accounts.allowPosting, true)
-            )
-          )
-      )[0]!
+      const a = await makeAccount("9101", "ASSET", "DEBIT")
+      const b = await makeAccount("9102", "ASSET", "DEBIT")
+      const liability = await makeAccount("9201", "LIABILITY", "CREDIT")
 
       await db.insert(organizationEntitlementOverrides).values({
         orgId,
@@ -97,19 +85,19 @@ describe(
       )
       const cash = expectOk(
         await owner.api.post<{ id: string }>(pa(), {
-          json: { accountId: a!.id, kind: "cash" },
+          json: { accountId: a.id, kind: "cash" },
         }),
         201
       )
       const bank = expectOk(
         await owner.api.post<{ id: string }>(pa(), {
-          json: { accountId: b!.id, kind: "bank" },
+          json: { accountId: b.id, kind: "bank" },
         }),
         201
       )
       expectFailure(
         await owner.api.post<{ id: string }>(pa(), {
-          json: { accountId: a!.id, kind: "cash" },
+          json: { accountId: a.id, kind: "cash" },
         }),
         409
       )
