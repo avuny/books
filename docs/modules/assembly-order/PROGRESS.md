@@ -3,8 +3,8 @@
 | | |
 |---|---|
 | Spec | [`SPEC.md`](./SPEC.md) v1.0 · 2026-11-27 |
-| Last updated | 2026-11-27 |
-| Current phase | Phase 0 |
+| Last updated | 2026-12-01 |
+| Current phase | Phase 4 (drafts) |
 | Tasks done | 0 / 16 |
 | Gates passed | 0 / 6 |
 
@@ -17,7 +17,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` 
 Inventory costing (weighted average and cost integrity): [`../inventory-costing/PROGRESS.md`](../inventory-costing/PROGRESS.md). Assembly implementation starts after its gate 6. Documentation and decisions can continue.
 
 ## Next action
-> **P0-01**: owner answers the remaining questions in [`../assembly/README.md`](../assembly/README.md) section 5 (Q5, Q6, Q7, Q8, Q10 to Q14). Q1, Q2, Q3, Q4, Q9 are decided.
+> **P4-01**: contracts, registry entry, locales, schema and migration 0063 for the order, its lines and consumptions. Q5, Q6, Q8, Q10 and Q12 are answered by the owner (2026-12-01); Q7, Q11, Q13, Q14 stay bot-proposed defaults. Then P4-02 (repository, numbering, create, update, delete, cancel) and P4-03 (BOM scaling and preview). Posting (phase 5) still waits for inventory-costing gate 6.
 
 ## Status board
 | Phase (README section 8) | Title | Tasks | Gate | Status |
@@ -56,17 +56,17 @@ Phases 2 and 3 belong to the cost type and bill of materials modules. Phase 4 st
 Same ids as README section 5. Defaults apply until the owner answers.
 | ID | Decision (default applied) | Status | Owner response · date |
 |---|---|---|---|
-| Q1 | Both in phases: single-step v1 with extension hooks (SPEC R35), staged WIP later | open | no response yet |
+| Q1 | Both in phases: single-step v1 with extension hooks (SPEC R35), staged WIP later | open (default in use) | no response yet |
 | Q2 | DECIDED: block when cost cannot be determined, cost integrity enforced centrally for all stock-in | decided | owner, 2026-11-27 (WhatsApp) |
 | Q3 | DECIDED: implement weighted average first, no FIFO fallback, assembly reuses the central engine | decided | owner, 2026-11-27 (WhatsApp) |
 | Q4 | DECIDED: Manufacturing Cost Absorbed 5600, contra expense, variance tracking and period end treatment | decided | owner, 2026-11-27 (WhatsApp) |
-| Q5 | One warehouse per order | open | no response yet |
-| Q6 | Output expiry from shelf life, capped by components | open | no response yet |
-| Q7 | No service items as components | open | no response yet |
+| Q5 | DECIDED: one warehouse per order, stock moves by transfer first | decided | owner, 2026-12-01 (WhatsApp wamid.HBgMMjAxMDI3MTAyNjgzFQIAEhggQUNGNjVEMzQ0NERFMzMwN0VBQTc3MDE4RjNEQjA1QkYA via main) |
+| Q6 | DECIDED: output expiry from shelf life, capped by the earliest component expiry, user may shorten | decided | owner, 2026-12-01 (WhatsApp wamid.HBgMMjAxMDI3MTAyNjgzFQIAEhggQUNGNjVEMzQ0NERFMzMwN0VBQTc3MDE4RjNEQjA1QkYA via main) |
+| Q7 | No service items as components | open (bot-proposed default) | no response yet |
 | Q9 | DECIDED: reverse only when the whole output is untouched, disassembly is a separate future document | decided | owner, 2026-11-27 (WhatsApp) |
-| Q10 | Assembly date today or earlier, open period | open | no response yet |
-| Q14 | Role defaults: inventory roles can post | open | no response yet |
-Q8, Q11, Q12, Q13: see README section 5.
+| Q10 | DECIDED: assembly date today or earlier, open period; **"today" judged in the organization's time zone, never UTC** (owner's build note) | decided | owner, 2026-12-01 (WhatsApp wamid.HBgMMjAxMDI3MTAyNjgzFQIAEhggQUNGNjVEMzQ0NERFMzMwN0VBQTc3MDE4RjNEQjA1QkYA via main) |
+| Q14 | Role defaults: inventory roles can post | open (bot-proposed default) | no response yet |
+Q8, Q11, Q12, Q13: see README section 5. Q8 and Q12 are decided (owner, 2026-12-01): output available by default with a per-order quarantine switch later, and the Labor/Overhead seed confirmed.
 
 ## Deviations
 None yet.
@@ -74,3 +74,15 @@ None yet.
 ## Verification log
 | Date | Task | Command | Result |
 |---|---|---|---|
+
+## Owner decision record (2026-12-01)
+Owner reply (WhatsApp wamid.HBgMMjAxMDI3MTAyNjgzFQIAEhggQUNGNjVEMzQ0NERFMzMwN0VBQTc3MDE4RjNEQjA1QkYA, 2026-12-01 06:11 EET): "All defaults: 5a 6a 8a 10a 12a". The options below were offered in the questions sent 2026-11-30 14:03 EET (WhatsApp wamid.HBgMMjAxMDI3MTAyNjgzFQIAERgSRTVFNzI4QjhGODI3NTFBMUVFAA and the two messages after it). Letters map to the exact option text:
+| Q | Question | Chosen option (exact text) | Rejected |
+|---|---|---|---|
+| Q5 | One warehouse per assembly order, or components from several warehouses? | (a) One warehouse per order: transfer stock first, simpler costing and genealogy. Build: R7. | (b) Several warehouses per order |
+| Q6 | Output expiry for expiry-tracked products: shelf life from the item, capped by the earliest component expiry? | (a) Item shelf life capped by earliest component expiry; the user may enter an earlier date, never a later one. Build: R14. | (b) shelf life only; (c) always manual |
+| Q8 | Can a produced batch start quarantined, pending QC? | (a) Available by default, plus a per-order "produce as quarantined" switch later. No change to v1 posting. | (b) never quarantine; (c) always quarantine |
+| Q10 | Can a user backdate an assembly? | (a) Today or earlier within an open period; stock movement keeps the real posting time. Owner build note: "today" is judged in the organization's time zone, not UTC (use businessToday(org.timezone)). Build: R24. | (b) today only; (c) any past date |
+| Q12 | Seed Labor (unit hour) and Overhead for every organization? | (a) Seed both, editable. Already built in PR #316 (merged 2026-11-30). | (b) seed nothing; (c) Labor only |
+
+Q12 mechanism (verified in code, no migration): lazy idempotent seed in assembly-cost-type.service.ts ensureDefaultCostTypes, run on first list or create per organization. Existing organizations get the rows the first time that screen or picker loads; there is no backfill migration. Duplicates are blocked by unique (org_id, code), unique (org_id, lower(name)) and INSERT ... ON CONFLICT DO NOTHING. No production seed or backfill is authorized.

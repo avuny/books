@@ -216,7 +216,7 @@ export const PRODUCT_MODULES = {
     switchable: true,
     defaultOn: false,
     showLocked: true,
-    plannedModules: ["assembly", "bill_of_materials"],
+    plannedModules: ["assembly", "bill_of_materials", "assembly_order"],
   },
 } as const satisfies Record<ProductModuleKey, unknown> as Record<
   ProductModuleKey,
