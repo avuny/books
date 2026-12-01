@@ -175,6 +175,11 @@ for (const v of [
         body: await chart.screenshot({ animations: "disabled" }),
         contentType: "image/png",
       })
+      // Spec section 8: in RTL the time axis runs right to left (newest month at the left edge).
+      const firstBox = (await monthButtons.first().boundingBox())!
+      const lastBox = (await monthButtons.last().boundingBox())!
+      if (v.locale === "ar") expect(firstBox.x).toBeGreaterThan(lastBox.x)
+      else expect(firstBox.x).toBeLessThan(lastBox.x)
       // Spec section 7: every chart has a "view as table" alternative, reachable by keyboard.
       const toggle = page.getByTestId("chart-table-toggle")
       await toggle.focus()
