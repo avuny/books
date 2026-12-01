@@ -60,7 +60,7 @@ Marked **verified** when the code path is known today, **to verify** when the fi
 | Key                                           | Module               | Kind                            | Opt-in                        | Touches data        | What changes                                                                                                                                            |
 | --------------------------------------------- | -------------------- | ------------------------------- | ----------------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `feature.multi_warehouse`                     | inventory            | flag                            | yes                           | irreversible        | Section 5.1. Pro and above (owner decision D1b). Verified.                                                                                              |
-| `feature.bin_locations`                       | inventory            | flag                            | yes                           | structural          | Locations (bins) inside a warehouse. Depends on `multi_warehouse` or a single warehouse with bins (decision D3). Verified.                              |
+| `feature.bin_locations`                       | inventory            | flag                            | yes                           | structural          | Locations (bins) inside a warehouse. Independent of `multi_warehouse`: a single warehouse can use bins (owner decision D3). Verified.                   |
 | `feature.payment_accounts`                    | accounting           | flag                            | yes                           | new_documents       | Section 5.2. Verified.                                                                                                                                  |
 | `feature.multi_unit`                          | inventory            | flag                            | no (default on when entitled) | new_documents       | Section 5.3. Verified.                                                                                                                                  |
 | `feature.batch_tracking`                      | inventory_advanced   | flag                            | no                            | structural per item | Item flag `is_batch_tracked`. Existing item rule keeps it locked once stock exists. Verified.                                                           |
@@ -101,7 +101,7 @@ Marked **verified** when the code path is known today, **to verify** when the fi
 
 ## 5. The three features the owner named
 
-### 5.1 `feature.multi_warehouse` (and bins)
+### 5.1 `feature.multi_warehouse` (bins are separate)
 
 Off (single warehouse mode):
 
@@ -118,9 +118,11 @@ Enabling: allowed any time. The existing default warehouse stays the default. No
 
 Plan rule (owner decision): multi-warehouse is a Pro feature. Below Pro it shows as locked with an "upgrade to Pro" prompt (`showLocked`), not hidden. A Pro organization can enable it.
 
-Disabling (owner decision): **not possible once enabled.** The class is `irreversible` (section 6). The enable step shows a clear warning and asks for confirmation, because it cannot be undone from the app. Owner's reason: multi-warehouse creates stock movements and staff assignments (who works in which warehouse) that are hard to unwind. Going back to one warehouse would mean moving or rewriting that history. Nothing about the switch is deleted if the plan later drops the feature, see section 7.
+Disabling (owner decisions D1b, D9): one-way, but locked later than enable time. Enabling multi-warehouse is allowed and can still be switched off while the organization has only its one default warehouse. The lock happens when the **second warehouse is created**: from then on the feature cannot be disabled from the app and the API refuses with `FEATURE_IRREVERSIBLE`. Owner's reason: from the second warehouse on, stock movements and staff assignments per warehouse are hard to unwind. The enable step warns about this. Nothing is deleted if the plan later drops the feature, see section 7.
 
-Bins (`feature.bin_locations`) are a separate key. If bins turn out to be part of multi-warehouse (decision D3) they inherit the same plan rule and irreversibility. If a single warehouse may use bins, bins stay `structural`: turning them off requires every stock line to sit in the warehouse's default bin or have none (blocker list).
+Bins (`feature.bin_locations`) are a separate feature the organization enables itself (owner decision D3). They are independent of multi-warehouse: a single-warehouse organization can use bins without enabling multi-warehouse, and enabling multi-warehouse does not turn bins on. Bins need no other feature as a dependency. The plan rule for bins is its own row in the matrix, not inherited from multi-warehouse.
+
+Disabling bins (proposal, not decided): bins stay `structural`, not `irreversible`. Turning them off requires every stock line to sit in the warehouse's default bin or have none (blocker list). Reason to reconsider the earlier "irreversible if tied to multi-warehouse" idea: that only held if bins came with multi-warehouse. As a standalone feature they create no per-warehouse staff assignments or transfers, and stock lines can be moved back to the default bin with a precheck.
 
 ### 5.2 `feature.payment_accounts` (cash and bank accounts)
 
@@ -158,12 +160,12 @@ Enabling: anytime. Disabling: allowed. Collections that already have extra units
 
 Every feature has a `touchesPostedData` class. The rule set is generic, so each new feature only declares its class.
 
-| Class           | Enable                                                                                                                              | Disable                                                                                                                                                                                   |
-| --------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `none`          | Anytime.                                                                                                                            | Anytime.                                                                                                                                                                                  |
-| `new_documents` | Anytime, after setup if `needsOptIn`. Applies to documents created or posted from then on.                                          | Only when no unresolved draft depends on the feature (owner decision D4). Blockers returned as data. Posted documents are never touched.                                                  |
-| `structural`    | Anytime, after setup if needed.                                                                                                     | Only when a precheck passes. The precheck returns blockers as data (what, how many, a link to fix). No silent data change, no cascade.                                                    |
-| `irreversible`  | Anytime when entitled, after setup if needed. The switch shows a warning and needs an explicit confirmation naming the consequence. | Never from the app. The API refuses with `FEATURE_IRREVERSIBLE`. Only a platform admin action with a reason, and only if the owner later decides such a path should exist, could undo it. |
+| Class           | Enable                                                                                                                              | Disable                                                                                                                                                                                                                                                                                                       |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `none`          | Anytime.                                                                                                                            | Anytime.                                                                                                                                                                                                                                                                                                      |
+| `new_documents` | Anytime, after setup if `needsOptIn`. Applies to documents created or posted from then on.                                          | Only when no unresolved draft depends on the feature (owner decision D4). Blockers returned as data. Posted documents are never touched.                                                                                                                                                                      |
+| `structural`    | Anytime, after setup if needed.                                                                                                     | Only when a precheck passes. The precheck returns blockers as data (what, how many, a link to fix). No silent data change, no cascade.                                                                                                                                                                        |
+| `irreversible`  | Anytime when entitled, after setup if needed. The switch shows a warning and needs an explicit confirmation naming the consequence. | Allowed until the feature's lock event happens (D9: second warehouse, first foreign-currency document). After that, never from the app: the API refuses with `FEATURE_IRREVERSIBLE`. Only a platform admin action with a reason, and only if the owner later decides such a path should exist, could undo it. |
 
 Common rules:
 
@@ -174,20 +176,24 @@ Common rules:
 - A per-item flag (batch, expiry, valuation method) keeps its existing "locked once stock exists" rule. The org-level feature only decides whether the flag can be set on new items.
 - Enabling or disabling needs a dedicated permission on the new resource `organization_feature` (`update`), granted to the owner by default. Plan-level changes stay in the admin app.
 
-### Which other features fit `irreversible` (proposal, not decided)
+### Class per feature (owner decision D9)
 
-Owner decision: not every feature is irreversible. The class is kept only for features that create structural data of this kind (stock movements, staff assignments, posted amounts that depend on the feature) that is hard to unwind. Every other feature stays toggleable under the `none`, `new_documents` or `structural` rules, so a customer can switch it on and off. Rule of thumb for proposing the class: turning the feature off would need existing posted data to be moved or rewritten, and a precheck cannot make that safe.
+Not every feature is one-way. Only multi-warehouse and multi-currency are, and they lock at the first real use, not at enable time. Everything else can be switched off, some only while unused.
 
-| Feature                                                                                                | Proposed class                                                | Why                                                                                         |
-| ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `multi_warehouse`                                                                                      | irreversible (decided)                                        | Creates stock movements and staff assignments per warehouse (owner's reason).               |
-| `bin_locations`                                                                                        | irreversible if part of multi-warehouse, otherwise structural | Stock lines point at bins.                                                                  |
-| `multi_currency` (not built)                                                                           | irreversible, to confirm when designed                        | Posted documents and journals would carry foreign amounts and rates. Not decided.           |
-| `period_close`                                                                                         | structural                                                    | Closed periods can be reopened by an admin, so a precheck is enough.                        |
-| `valuation_choice`, `batch_tracking`, `expiry_tracking`                                                | structural per item                                           | Already locked per item once stock exists (item rule). The org switch only gates new items. |
-| `payment_accounts`                                                                                     | new_documents                                                 | Posted documents keep their accounts, nothing needs rewriting. Drafts block disabling (D4). |
-| `multi_unit`                                                                                           | new_documents                                                 | Storage is always in the base unit, so it can be turned off without moving data.            |
-| `tax_rates`, `reservations`, `manual_journals`, `custom_chart`, `custom_roles`, data import and export | new_documents or none                                         | No history to move.                                                                         |
+| Feature                                                                                                | Class                         | Disable rule                                                                                        |
+| ------------------------------------------------------------------------------------------------------ | ----------------------------- | --------------------------------------------------------------------------------------------------- |
+| `multi_warehouse`                                                                                      | irreversible                  | Locked when the **second warehouse** is created. Before that it can be turned off.                  |
+| `multi_currency` (not built)                                                                           | irreversible                  | Locked at the **first foreign-currency document**. Before that it can be turned off.                |
+| `multi_unit`                                                                                           | none                          | Always switchable. Presentation and validation rule only.                                           |
+| `bin_locations`                                                                                        | structural, only while unused | Allowed when all stock sits in the default location.                                                |
+| `batch_tracking`                                                                                       | structural, only while unused | Allowed when no stock is batch-tracked. `expiry_tracking` requires batch, so expiry goes off first. |
+| `expiry_tracking`                                                                                      | structural per item           | Item rule already locks it once stock exists.                                                       |
+| `period_close`                                                                                         | structural, only while unused | Allowed as a switch that never reopens closed periods. Closed periods stay closed.                  |
+| `payment_accounts` (cash and bank)                                                                     | structural, only while unused | Allowed when no posted transaction uses an account.                                                 |
+| `valuation_choice`                                                                                     | structural per item           | Item rule already locks it once stock exists.                                                       |
+| `tax_rates`, `reservations`, `manual_journals`, `custom_chart`, `custom_roles`, data import and export | new_documents or none         | Switchable, drafts block (D4).                                                                      |
+
+**`canDisable` check.** Every feature declares a `canDisable(orgId)` that returns `{ allowed: true }` or `{ allowed: false, blockers }`. Blockers are data: a code, what blocks it, how many, and a link to fix. The same check covers the D4 draft rule, the dependency rule (another enabled module needs it, D7) and the D9 unused or locked rule. Settings shows the blockers next to the switch, and the API runs the same check, so the screen and the server cannot disagree. It is built together with the per-organization feature switch in phase F1.
 
 ## 7. Downgrade and expiry behavior
 
@@ -209,27 +215,27 @@ A plan change, add-on removal or override expiry can remove a feature while the 
 
 Plans stay configured in the admin app. These are starter values for the seed (insert only what is missing, as `system-plans.ts` does) and are a proposal for the owner to change. Legacy keeps everything the organization uses today (R20).
 
-| Feature or limit                               | Free                   | Pro                 | Max             | Legacy          |
-| ---------------------------------------------- | ---------------------- | ------------------- | --------------- | --------------- |
-| Multi unit                                     | no                     | yes                 | yes             | yes             |
-| Batch tracking                                 | no                     | yes                 | yes             | yes             |
-| Expiry tracking                                | no                     | yes                 | yes             | yes             |
-| Reservations                                   | no                     | yes                 | yes             | yes             |
-| Payment accounts (many cash and bank accounts) | no                     | yes                 | yes             | yes             |
-| Multi warehouse (irreversible once enabled)    | locked, upgrade to Pro | yes                 | yes             | yes             |
-| Bin locations                                  | no                     | no                  | yes             | yes             |
-| Valuation choice                               | default method only    | default method only | fifo or average | fifo or average |
-| Period close                                   | no                     | yes                 | yes             | yes             |
-| Manual journals                                | no                     | yes                 | yes             | yes             |
-| Custom chart of accounts                       | no                     | no                  | yes             | yes             |
-| Custom roles                                   | no                     | yes                 | yes             | yes             |
-| Data import / export                           | export only            | yes                 | yes             | yes             |
-| Tax rates                                      | yes (to confirm)       | yes                 | yes             | yes             |
-| `limit.users`                                  | 2                      | 10                  | 50              | -1              |
-| `limit.items`                                  | 100                    | 5,000               | -1              | -1              |
-| `limit.warehouses`                             | 1                      | 5                   | 20              | -1              |
-| `limit.orgs_per_user`                          | 1                      | 3                   | 10              | -1              |
-| `limit.audit_retention_days`                   | 30                     | 365                 | -1              | -1              |
+| Feature or limit                                    | Free                   | Pro                 | Max             | Legacy          |
+| --------------------------------------------------- | ---------------------- | ------------------- | --------------- | --------------- |
+| Multi unit                                          | no                     | yes                 | yes             | yes             |
+| Batch tracking                                      | no                     | yes                 | yes             | yes             |
+| Expiry tracking                                     | no                     | yes                 | yes             | yes             |
+| Reservations                                        | no                     | yes                 | yes             | yes             |
+| Payment accounts (many cash and bank accounts)      | no                     | yes                 | yes             | yes             |
+| Multi warehouse (one-way from the second warehouse) | locked, upgrade to Pro | yes                 | yes             | yes             |
+| Bin locations                                       | no                     | no                  | yes             | yes             |
+| Valuation choice                                    | default method only    | default method only | fifo or average | fifo or average |
+| Period close                                        | no                     | yes                 | yes             | yes             |
+| Manual journals                                     | no                     | yes                 | yes             | yes             |
+| Custom chart of accounts                            | no                     | no                  | yes             | yes             |
+| Custom roles                                        | no                     | yes                 | yes             | yes             |
+| Data import / export                                | export only            | yes                 | yes             | yes             |
+| Tax rates                                           | yes (to confirm)       | yes                 | yes             | yes             |
+| `limit.users`                                       | 2                      | 10                  | 50              | -1              |
+| `limit.items`                                       | 100                    | 5,000               | -1              | -1              |
+| `limit.warehouses`                                  | 1                      | 5                   | 20              | -1              |
+| `limit.orgs_per_user`                               | 1                      | 3                   | 10              | -1              |
+| `limit.audit_retention_days`                        | 30                     | 365                 | -1              | -1              |
 
 Owner decision D6: this matrix is approved as the starter seed. What matters is that it stays editable in the admin app. Still open: tax rates on Free are set to yes for now and need a final answer. Numbers are placeholders, not market data. Plans and prices need the owner's input (`SPEC.md` matrix note).
 
@@ -281,10 +287,10 @@ Other bots own sales, purchasing and inventory screens (fleet rules). F1 to F5 n
 
 - **D1.** Is the three-state model (plan includes, org enabled, effective) what you want, including that a plan can include a feature the org has not switched on?
 - **D2.** Answered. Feature name "Cash & bank accounts". Both customer-side settlements (payments, settled sales) and vendor payments pick an account, with a "Default receipt account" and a "Default payment account".
-- **D3.** Can a single warehouse use bins, or are bins part of multi warehouse (and therefore Pro and irreversible too)?
+- **D3.** Answered. Bins are a separate feature the organization enables, usable by a single-warehouse organization, not part of multi-warehouse. Bins stay `structural` (proposal, see section 5.1 and the irreversible list).
 - **D4.** Answered. A feature cannot be disabled while unresolved draft transactions depend on it: block, with the list of blockers. This is a general rule for all toggleable features (section 6).
 - **D5.** Answered. Freeze, never block a downgrade, as a global policy for all features. Never delete data. Read-only on frozen features, no new usage, existing drafts preserved but frozen (cancellable if cancelling is allowed), upgrade restores everything immediately, clear notice in the affected module. Backend states `enabled`, `frozen`, `never_enabled`. Plan entitlements, org settings and user permissions stay separate (section 7).
-- **D9.** Do you agree with the proposed irreversible list above (multi-warehouse decided, bins if tied to it, multi-currency when built)?
+- **D9.** Answered. Multi-warehouse and multi-currency are one-way, locked at the second warehouse and the first foreign-currency document, not at enable time. Multi-unit stays switchable. Bins, batch, period close and cash and bank are switchable only while unused. Built as a `canDisable` check that returns blockers, shown in Settings (section 6).
 - **D6.** Answered. The section 8 matrix is approved as the starter seed and stays editable in the admin app. Tax rates on Free: yes for now, still to confirm.
 - **D7.** Answered. Both: Settings is the source of truth, the setup wizard is a skippable one-step shortcut into it (section 8b).
 - **D8.** Answered. Yes to both. Documents per month counts issued documents only, per calendar month. Storage is total bytes, hard-blocked on upload. Both are limits in the plan entitlements (null is unlimited), tracked with usage counters. Seed placeholder numbers; the owner sets real ones in the admin app (section 4.2b).
