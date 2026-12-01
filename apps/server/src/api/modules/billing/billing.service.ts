@@ -27,6 +27,7 @@ import {
   createGatewayCheckout,
   createTransferCheckout,
   gatewayFactories,
+  loadLifecyclePolicy,
   resolveGateway,
   type BillingMode,
   InvoiceError,
@@ -99,6 +100,13 @@ export async function getBillingOverview(
       s.sub.status
     )
   )
+  const graceEnd =
+    live?.sub.status === "past_due" && live.sub.pastDueSince
+      ? new Date(
+          live.sub.pastDueSince.getTime() +
+            (await loadLifecyclePolicy(db)).graceDays * 86_400_000
+        )
+      : null
   return ok({
     data: {
       subscription: live
@@ -107,6 +115,7 @@ export async function getBillingOverview(
             status: live.sub.status,
             currentPeriodEnd: iso(live.sub.currentPeriodEnd),
             trialEndsAt: iso(live.sub.trialEndsAt),
+            graceEndsAt: iso(graceEnd),
             cancelAtPeriodEnd: live.sub.cancelAtPeriodEnd,
           }
         : null,

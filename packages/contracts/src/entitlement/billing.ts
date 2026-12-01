@@ -70,6 +70,8 @@ export const BillingOverviewSchema = z.object({
       status: z.string(),
       currentPeriodEnd: z.string().nullable(),
       trialEndsAt: z.string().nullable(),
+      /** When the grace period ends for a past_due subscription (from the admin-set grace days). Null otherwise. */
+      graceEndsAt: z.string().nullable(),
       /** True once the buyer asked to cancel: access continues until `currentPeriodEnd`. */
       cancelAtPeriodEnd: z.boolean(),
     })

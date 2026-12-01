@@ -23,7 +23,9 @@ export function BillingBanner({ orgId }: { orgId: string }) {
   let text: string | null = null
   let tone: "warn" | "info" = "info"
   if (sub.status === "past_due") {
-    text = t("billing.banner.pastDue")
+    text = sub.graceEndsAt
+      ? t("billing.banner.pastDueUntil", { date: date(sub.graceEndsAt) })
+      : t("billing.banner.pastDue")
     tone = "warn"
   } else if (sub.status === "canceling" || sub.cancelAtPeriodEnd) {
     text = t("billing.banner.canceling", { date: date(sub.currentPeriodEnd) })
