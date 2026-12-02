@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest"
-import { and, eq, isNull } from "drizzle-orm"
-import { accountMappings, journalEntries, journalEntryLines, stockMovements, units, warehouseLocations } from "@avuny/db"
+import { and, eq, isNull, sql } from "drizzle-orm"
+import { accountMappings, journalEntries, journalEntryLines, organizationEntitlements, stockMovements, units, warehouseLocations } from "@avuny/db"
+import { getEntitlementSnapshot } from "@avuny/entitlements"
 import { AssemblyOrderErrorCode as Code } from "@avuny/contracts/assembly-order"
 import {
   createTestApp,
@@ -29,8 +30,18 @@ describe("assembly-order post (integration)", { timeout: 120_000 }, () => {
     seedDefaults = (await import("../warehouse/warehouse.defaults.js")).seedInventoryDefaults
   })
 
-  async function arrange() {
+  async function arrange(grantQuota = true) {
     const { owner, org } = await createUserWithOrganization(t.app)
+    if (grantQuota) {
+      // The free plan starts with 0 assembly orders per month (starter data); the tests grant 1000.
+      await getEntitlementSnapshot(db, org.id)
+      await db
+        .update(organizationEntitlements)
+        .set({
+          resolved: sql`jsonb_set(resolved, '{limits}', coalesce(resolved->'limits', '{}'::jsonb) || '{"limit.assembly_orders_per_month": 1000}'::jsonb)`,
+        })
+        .where(eq(organizationEntitlements.orgId, org.id))
+    }
     await db.transaction((tx) => seedDefaults(tx, org.id))
     // A new organization has no chart of accounts in tests (the seed runs once before them).
     await db.transaction(async (tx) => {
@@ -236,6 +247,15 @@ describe("assembly-order post (integration)", { timeout: 120_000 }, () => {
     expect((await a.movementCount()).length).toBe(before)
     const fetched = expectOk(await a.owner.api.get<any>(`${a.base}/${created.id}`), 200)
     expect(fetched.status).toBe("DRAFT")
+  })
+
+  it("refuses the create when the plan has no assembly quota left (403)", async () => {
+    const a = await arrange(false)
+    expectFailure(
+      await a.owner.api.post(a.base, { json: a.orderBody() }),
+      403,
+      Code.ASSEMBLY_ORDER_LIMIT_REACHED
+    )
   })
 
   it("rejects an unauthenticated post", async () => {

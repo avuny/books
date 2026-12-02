@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest"
-import { and, eq, isNull } from "drizzle-orm"
-import { units, warehouseLocations } from "@avuny/db"
+import { and, eq, isNull, sql } from "drizzle-orm"
+import { organizationEntitlements, units, warehouseLocations } from "@avuny/db"
+import { getEntitlementSnapshot } from "@avuny/entitlements"
 import { AssemblyOrderErrorCode as Code } from "@avuny/contracts/assembly-order"
 import {
   createTestApp,
@@ -33,6 +34,14 @@ describe("assembly-order routes (integration)", { timeout: 120_000 }, () => {
 
   async function arrange() {
     const { owner, org } = await createUserWithOrganization(t.app)
+    // The free plan starts with 0 assembly orders per month (starter data); the tests grant 1000.
+    await getEntitlementSnapshot(db, org.id)
+    await db
+      .update(organizationEntitlements)
+      .set({
+        resolved: sql`jsonb_set(resolved, '{limits}', coalesce(resolved->'limits', '{}'::jsonb) || '{"limit.assembly_orders_per_month": 1000}'::jsonb)`,
+      })
+      .where(eq(organizationEntitlements.orgId, org.id))
     await db.transaction((tx) => seedDefaults(tx, org.id))
     const [bin] = await db
       .select({ id: warehouseLocations.id, warehouseId: warehouseLocations.warehouseId })
