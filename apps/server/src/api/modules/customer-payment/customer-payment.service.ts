@@ -87,33 +87,59 @@ export function createCustomerPaymentService(deps: CustomerPaymentServiceDeps) {
   }
 
   return {
-    async create(actorId: string, orgId: string, input: CreateCustomerPaymentInput): Promise<Result<CustomerPaymentDto, Code>> {
+    async create(
+      actorId: string,
+      orgId: string,
+      input: CreateCustomerPaymentInput,
+      opts?: { skipQuota?: boolean }
+    ): Promise<Result<CustomerPaymentDto, Code>> {
       if (!(await can(actorId, P.CREATE, orgId))) return forbidden()
       const customer = await deps.customers.assertActiveCustomer(orgId, input.partyId)
       if (!customer.ok) return failWith(customerErrors[customer.reason])
       const built = await buildAllocations(orgId, input.partyId, input.allocations, {})
       if (!built.success) return built
 
-      let createdId: string | null = null
-      for (let attempt = 0; attempt < 5 && !createdId; attempt++) {
-        const inserted = await repo.insertAggregate(
-          orgId,
-          {
-            number: formatCustomerPaymentNumber((await repo.maxNumberSuffix(orgId)) + 1),
-            partyId: input.partyId,
-            paymentDate: input.paymentDate,
-            method: input.method,
-            referenceNumber: input.referenceNumber?.trim() || null,
-            paymentAccountId: input.paymentAccountId ?? null,
-            currency: built.data.currency,
-            amount: built.data.amount,
-            notes: input.notes ?? null,
-            status: "DRAFT",
-            createdBy: actorId,
-          },
-          built.data.allocations
-        )
-        if (inserted.ok) createdId = inserted.row.id
+      // The payment and its quota unit are written in one transaction, so a refused or failed
+      // create never consumes quota (DOCUMENT-QUOTAS.md, rule 8).
+      class QuotaRefused extends Error {}
+      const insertWithQuota = async (t: Tx | undefined): Promise<string | null> => {
+        let id: string | null = null
+        for (let attempt = 0; attempt < 5 && !id; attempt++) {
+          const inserted = await repo.insertAggregate(
+            orgId,
+            {
+              number: formatCustomerPaymentNumber((await repo.maxNumberSuffix(orgId, t)) + 1),
+              partyId: input.partyId,
+              paymentDate: input.paymentDate,
+              method: input.method,
+              referenceNumber: input.referenceNumber?.trim() || null,
+              paymentAccountId: input.paymentAccountId ?? null,
+              currency: built.data.currency,
+              amount: built.data.amount,
+              notes: input.notes ?? null,
+              status: "DRAFT",
+              createdBy: actorId,
+            },
+            built.data.allocations,
+            t
+          )
+          if (inserted.ok) id = inserted.row.id
+        }
+        if (id && deps.quota && t && !opts?.skipQuota) {
+          const q = await deps.quota.consume(t, { orgId, documentId: id })
+          if (!q.ok) throw new QuotaRefused()
+        }
+        return id
+      }
+      let createdId: string | null
+      try {
+        createdId =
+          deps.quota && !opts?.skipQuota
+            ? await repo.transaction((t) => insertWithQuota(t))
+            : await insertWithQuota(undefined)
+      } catch (err) {
+        if (err instanceof QuotaRefused) return failWith(Err.CUSTOMER_PAYMENT_LIMIT_REACHED)
+        throw err
       }
       if (!createdId) return failWith(Err.CUSTOMER_PAYMENT_NUMBER_TAKEN)
       await audit(orgId, actorId, CUSTOMER_PAYMENT_AUDIT_EVENTS.CREATED, createdId)
