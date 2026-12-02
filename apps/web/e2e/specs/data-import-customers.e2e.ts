@@ -60,7 +60,7 @@ test.describe("customers import (real browser, real API, real database)", () => 
 
     // Read back through the real API: both customers exist with the imported fields.
     const res = await request.get(
-      `${API_URL}/api/party/organizations/${org.id}/parties?limit=100`,
+      `${API_URL}/api/party/organizations/${org.id}/parties?role=CUSTOMER&limit=100`,
       { headers: { authorization: `Bearer ${account.accessToken}` } }
     )
     expect(res.ok(), await res.text()).toBe(true)
