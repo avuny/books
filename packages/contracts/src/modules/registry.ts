@@ -460,6 +460,11 @@ export const MODULES = {
       list: { permission: true },
       create: { permission: true, event: "created" },
       read: { permission: true },
+      // No standalone update route: the decide endpoint is the update
+      // for this resource (PENDING -> APPROVED / REJECTED), and the
+      // service logs `hr_attendance_correction.updated` on rejection.
+      // The action must exist so the event is a valid ActivityLogAction.
+      update: { permission: true, event: "updated" },
     },
   },
 
