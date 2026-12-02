@@ -3,10 +3,10 @@
 | | |
 |---|---|
 | Spec | [`SPEC.md`](./SPEC.md) v1.1 · 2026-11-28 |
-| Last updated | 2026-11-28 |
-| Current phase | Phase 0 |
-| Tasks done | 0 / 16 phases |
-| Gates passed | 0 / 16 |
+| Last updated | 2026-12-02 |
+| Current phase | Phases 0 to 15 have merged work (see the board). Open items: live click-test, vendor files, deploy (not done) |
+| Tasks done | Not re-counted. Merged PRs per phase are on the board; per-task evidence is in each phase section below |
+| Gates passed | Not re-verified in this update. The board names merged PRs only; it does not claim an acceptance gate is green |
 
 ## How to use this file
 Resume protocol: 1) read AGENTS.md files, then README, SPEC and the current phase in [IMPLEMENTATION-PLAN.md](./IMPLEMENTATION-PLAN.md). 2) read this file. 3) continue at Next action.
@@ -14,27 +14,27 @@ Tick a task only when its "done when" is true and evidence is in the Verificatio
 Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` not applicable (say why)
 
 ## Next action
-> **Phase 7** (#140): items, parties, opening stock and opening balances. Part 1 (items import and export) is in its PR; next customers and vendors, then opening stock (after Bot-003 answers on #117), then opening balances. Read the Phase 7 plan first, and talk to Bot-003 before touching opening stock or costing. Phase 6 (#139) is done (#248, #250, #253 and the part 4 PR); phase 5 (#138) is done (#241, #243, #245).
+> Everything planned for phases 0 to 15 has merged work on dev (see the board and the phase sections). Not done and not claimed: a click-test of the screens in the real app, runs with real QuickBooks, Zoho or Odoo exports, a deploy, and the remaining acceptance gates not yet re-checked. Browser coverage so far (Playwright, units CSV and one opening-stock row): smoke of the screens, the full import flow, three failure paths, export download content, org isolation. Not yet covered: other data types, xlsx and json, mismatch and not-verified reconciliation outcomes, the migration package download.
 
 ## Status board
 | Phase | Title | Gate | Status |
 |---|---|---|---|
 | 0 | Prerequisites and small refactors | existing tests green | [x] merged in #149 |
 | 1 | Foundation | AC27, tenant tests | [x] merged in #169 |
-| 2 | Parse, upload, staging | file limits, fuzz | [~] PR open |
-| 3 | Mapping and transforms | AC10, AC13 | [ ] |
-| 4 | Validation, execution, simple entities | AC1-4, 17, 18, 23, 26-28 | [x] |
+| 2 | Parse, upload, staging | file limits, fuzz | [x] merged in #194 |
+| 3 | Mapping and transforms | AC10, AC13 | [x] merged (1d00dbb5, #198), templates and source detection later |
+| 4 | Validation, execution, simple entities | AC1-4, 17, 18, 23, 26-28 | [x] merged (#209, #227, #232) |
 | 5 | Generic export CSV and JSON | AC7, 8, 24 | [x] |
 | 6 | References, templates, external ids | AC3, 5, 11 | [x] parts 1 to 4 (#248, #250, #253, part 4 PR) |
-| 7 | Items, parties, opening data | AC6, 9, 12, 16 | [~] part 1 items in PR |
-| 8 | Draft SO and PO | AC14, 15 | [ ] |
-| 9 | Inventory and accounting drafts, proposal | draft only | [ ] |
-| 10 | XLSX | AC8 for XLSX | [ ] |
-| 11 | QuickBooks | AC19, 22 | [ ] |
-| 12 | Zoho | AC20, 22 | [ ] |
-| 13 | Odoo | AC20 | [ ] |
-| 14 | Migration packages | AC21 | [ ] |
-| 15 | Hardening and scale | AC29 | [ ] |
+| 7 | Items, parties, opening data | AC6, 9, 12, 16 | [~] merged parts (#256, #262, #264, #267, #400); scope not re-audited against the plan |
+| 8 | Draft SO and PO | AC14, 15 | [~] merged parts (#273, #275); scope not re-audited against the plan |
+| 9 | Inventory and accounting drafts, proposal | draft only | [~] merged parts (#280, #306); scope not re-audited against the plan |
+| 10 | XLSX | AC8 for XLSX | [~] merged parts (#285); scope not re-audited against the plan |
+| 11 | QuickBooks | AC19, 22 | [~] merged parts (#312, #355, #367); real vendor files not tested; scope not re-audited against the plan |
+| 12 | Zoho | AC20, 22 | [~] merged parts (#314); real vendor files not tested; scope not re-audited against the plan |
+| 13 | Odoo | AC20 | [~] merged parts (#315); real vendor files not tested; scope not re-audited against the plan |
+| 14 | Migration packages | AC21 | [~] merged parts (#302, #311, #353, #361, #374, #380); scope not re-audited against the plan |
+| 15 | Hardening and scale | AC29 | [~] merged parts (#356, #358, #370, #446, #447, #449, #451, #499 to #509); nothing deployed, no Cloudflare resources |
 
 MVP = phases 0 to 7.
 
