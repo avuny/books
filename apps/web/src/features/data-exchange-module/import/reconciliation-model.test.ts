@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import type { ReconciliationRun } from "@avuny/contracts"
 
-import { hasTruncatedPassedLines, reconciliationAvailability, shortId, sortReconciliationLines } from "./reconciliation-model"
+import { hasTruncatedPassedLines, reconciliationAvailability, shouldAutoVerify, shortId, sortReconciliationLines } from "./reconciliation-model"
 
 type Line = ReconciliationRun["lines"][number]
 const line = (state: Line["state"], rowNo: number, check: Line["check"] = "QUANTITY"): Line =>
@@ -33,5 +33,15 @@ describe("reconciliation model", () => {
     expect(reconciliationAvailability(j({ status: "PROCESSING" })).show).toBe(false)
     expect(reconciliationAvailability(j({ createdCount: 0 })).show).toBe(false)
     expect(reconciliationAvailability(j({ entity: "items" })).show).toBe(false)
+  })
+  it("auto verifies once, only small jobs with nothing stored", () => {
+    const base = { autoVerify: true, loaded: true, hasRun: false, canVerify: true, createdCount: 10, alreadyTried: false }
+    expect(shouldAutoVerify(base)).toBe(true)
+    expect(shouldAutoVerify({ ...base, hasRun: true })).toBe(false)
+    expect(shouldAutoVerify({ ...base, alreadyTried: true })).toBe(false)
+    expect(shouldAutoVerify({ ...base, loaded: false })).toBe(false)
+    expect(shouldAutoVerify({ ...base, autoVerify: false })).toBe(false)
+    expect(shouldAutoVerify({ ...base, createdCount: 501 })).toBe(false)
+    expect(shouldAutoVerify({ ...base, createdCount: 500 })).toBe(true)
   })
 })
