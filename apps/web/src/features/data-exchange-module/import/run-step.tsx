@@ -190,7 +190,7 @@ export function RunStep({ orgId, jobId }: { orgId: string; jobId: string }) {
               {t("import.run.downloadRejected")}
             </Button>
           ) : null}
-          {job.entity === "item_opening_stock" && job.createdCount > 0 ? <ReconciliationPanel orgId={orgId} jobId={jobId} /> : null}
+          {job.entity === "item_opening_stock" && job.createdCount > 0 ? <ReconciliationPanel orgId={orgId} jobId={jobId} autoVerify createdCount={job.createdCount} /> : null}
         </div>
       ) : null}
       {error && phase !== "validating" ? (

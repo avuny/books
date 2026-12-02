@@ -1,5 +1,5 @@
 import { enrichRun } from "./reconciliation-names.js"
-import { DataExchangeErrorCode as Err, type ImportReconciliationResponse, type ReconciliationRun, type StockReconciliation } from "@avuny/contracts"
+import { DataExchangeErrorCode as Err, RECONCILIATION_MAX_ROWS, type ImportReconciliationResponse, type ReconciliationRun, type StockReconciliation } from "@avuny/contracts"
 import type { ImportJob } from "@avuny/db"
 import { fail, ok } from "@avuny/utils"
 import { importKey } from "./data-exchange.permissions.js"
@@ -56,6 +56,22 @@ export function createStockReconciliationMethods(d: Deps) {
       if (opened.fail) return opened.fail
       const job = opened.job!
       if (!RECONCILABLE.includes(job.status) || !d.postedOpening || !d.reconciliation) return failWith(Err.IMPORT_INVALID_STATE)
+      if (job.createdCount > RECONCILIATION_MAX_ROWS) {
+        // Too big for one request on the free plan: say so in a stored run instead of a partial or silent check.
+        const run = await d.reconciliation.insertRun({
+          orgId,
+          subjectType: "import_job",
+          subjectId: jobId,
+          kind: "opening_stock",
+          status: "NOT_VERIFIED",
+          checkedBy: actorId,
+          rowsChecked: 0,
+          lines: [
+            { check: "QUANTITY", state: "NOT_VERIFIED", rowNo: null, itemId: null, warehouseId: null, locationId: null, expected: String(job.createdCount), posted: null, reason: "ROWS_OVER_LIMIT" },
+          ],
+        })
+        return ok({ data: { run: (await enrichRun(d.names, orgId, run)) ?? run } satisfies ImportReconciliationResponse })
+      }
       const rows: VerifyRow[] = []
       let after = 0
       for (;;) {

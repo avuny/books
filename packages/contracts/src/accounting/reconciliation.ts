@@ -18,6 +18,13 @@ export type ReconciliationState = (typeof RECONCILIATION_STATES)[number]
 export const RECONCILIATION_CHECKS = ["QUANTITY", "VALUE", "LEDGER"] as const
 export type ReconciliationCheck = (typeof RECONCILIATION_CHECKS)[number]
 
+/**
+ * Most opening stock rows one verification checks in a single request. The Workers free plan refuses a request
+ * with too many database calls, and each 200 rows cost several. Above this the run is stored as NOT_VERIFIED
+ * with reason ROWS_OVER_LIMIT, never as passed.
+ */
+export const RECONCILIATION_MAX_ROWS = 500
+
 export const RECONCILIATION_SUBJECT_TYPES = ["import_job"] as const
 export const RECONCILIATION_KINDS = ["opening_stock"] as const
 

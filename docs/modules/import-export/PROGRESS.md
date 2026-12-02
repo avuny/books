@@ -426,3 +426,12 @@ User approved 2026-12-02 7:38 AM ("Yes to all three").
 - The job detail page of the import history shows the reconciliation panel for an `item_opening_stock` job that created rows and is finished (COMPLETED, COMPLETED_WITH_ERRORS, FAILED, CANCELLED): the stored result plus "Verify now". For an EXPIRED job it shows the stored result only, with no verify button, because its staged rows were deleted (the server refuses a new check then).
 - Web only. No migration, no server change. Never reverses or deletes.
 - Not click-tested in a browser. Only the show/verify decision (`reconciliationAvailability`) has unit tests.
+
+## Phase 15 part 12: automatic reconciliation when the wizard finishes an opening stock job (#142, Bot-004, 2026-12-02)
+
+User approved 2026-12-02 7:38 AM ("Yes to all three"), with the Workers free limits as a condition.
+
+- When the import wizard reaches its done step for an `item_opening_stock` job that created rows, the reconciliation panel runs the check once by itself, as its own request, if nothing is stored yet and the job has at most 500 created rows (`RECONCILIATION_MAX_ROWS`, contracts). It never retries by itself and never changes or reverses anything.
+- Free plan limits: the final advance request is not touched (ADVANCE_CHUNK is 25 because of the database call limit). The check is a separate request with a bounded cost: at most 3 row pages, 3 posted-data chunks and one insert transaction. Over 500 rows the server stores a NOT_VERIFIED run with reason `ROWS_OVER_LIMIT` (shown in the panel) instead of a partial or slow check, so a big job is never shown as passed. The same cap applies to the manual Verify now button.
+- Not automatic: a job finished some other way (a future queue driver, a browser closed early) is not checked by itself. Its page shows "Not verified yet" and the Verify button. Server side automatic runs need the queue (owner creates it).
+- Not measured: the real number of database calls and CPU time per check on the Workers free plan; the cap is a conservative estimate from the code, not a measurement. Not click-tested in a browser.
