@@ -139,52 +139,60 @@ export function createReconciliationRepository({ db }: { db: DB }) {
     },
 
     /**
-     * I5. For stock movements posted by a sales delivery or an inventory adjustment (not reversed): the net credit
-     * of its journal on the Inventory account equals the value the engine took out minus the value it took in.
+     * I5. For stock movements posted by a sales delivery, inventory adjustment, purchase receipt, purchase return
+     * or assembly order (not reversed): the net credit of the source document's journal on the Inventory account
+     * equals the value the engine took out minus the value it took in. Comparison is per source document, not per
+     * movement, because an assembly posts two movements (consume and produce) against one journal. A reversed
+     * movement drops out with its journal; a journal failure rolls the whole posting back (R39), so a mismatch
+     * here always means broken data.
      */
     async i5(orgId: string): Promise<InvariantRows> {
       return run(sql`
         with mv as (
           select m.id, m.source_id, m.source_type from stock_movements m
           where m.org_id = ${orgId} and m.reversal_of_id is null and m.source_id is not null
-            and m.source_type in ('sales_delivery', 'inventory_adjustment')
+            and m.source_type in ('sales_delivery', 'inventory_adjustment', 'purchase_receipt', 'purchase_return',
+                                  'assembly_order_consume', 'assembly_order_produce')
             and not exists (select 1 from stock_movements r where r.org_id = m.org_id and r.reversal_of_id = m.id)
+        ), src as (
+          select distinct source_id from mv
         ), lines as (
-          select mv.id as movement_id, l.id as line_id from mv join stock_movement_lines l on l.org_id = ${orgId} and l.movement_id = mv.id
+          select mv.source_id, l.id as line_id from mv join stock_movement_lines l on l.org_id = ${orgId} and l.movement_id = mv.id
         ), out_alloc as (
-          select ln.movement_id, sum(a.allocated_value) as v from lines ln
+          select ln.source_id, sum(a.allocated_value) as v from lines ln
           join inventory_cost_allocations a on a.org_id = ${orgId} and a.outgoing_movement_line_id = ln.line_id and a.kind = 'ISSUE'
-          group by ln.movement_id
+          group by ln.source_id
         ), out_entry as (
-          select ln.movement_id, sum(-e.value_delta) as v from lines ln
+          select ln.source_id, sum(-e.value_delta) as v from lines ln
           join inventory_cost_entries e on e.org_id = ${orgId} and e.movement_line_id = ln.line_id and e.kind = 'ISSUE'
-          group by ln.movement_id
+          group by ln.source_id
         ), in_layer as (
-          select ln.movement_id, sum(y.received_value) as v from lines ln
+          select ln.source_id, sum(y.received_value) as v from lines ln
           join inventory_cost_layers y on y.org_id = ${orgId} and y.source_movement_line_id = ln.line_id
-          group by ln.movement_id
+          group by ln.source_id
         ), in_entry as (
-          select ln.movement_id, sum(e.value_delta) as v from lines ln
+          select ln.source_id, sum(e.value_delta) as v from lines ln
           join inventory_cost_entries e on e.org_id = ${orgId} and e.movement_line_id = ln.line_id and e.kind in ('RECEIPT', 'REVERSAL_IN')
-          group by ln.movement_id
+          group by ln.source_id
         ), jr as (
-          select mv.id as movement_id, sum(jl.credit - jl.debit) as v from mv
-          join journal_entries je on je.org_id = ${orgId} and je.source_id = mv.source_id and je.reversal_of_id is null and je.status in ('POSTED', 'REVERSED')
+          select s.source_id, sum(jl.credit - jl.debit) as v from src s
+          join journal_entries je on je.org_id = ${orgId} and je.source_id = s.source_id and je.reversal_of_id is null and je.status in ('POSTED', 'REVERSED')
           join journal_entry_lines jl on jl.org_id = ${orgId} and jl.journal_entry_id = je.id
           join accounts ac on ac.org_id = ${orgId} and ac.id = jl.account_id and ac.system_key = 'INVENTORY_ASSET'
-          group by mv.id
+          group by s.source_id
         ), cmp as (
-          select mv.id, mv.source_type, mv.source_id,
+          select s.source_id,
+                 (select min(mv2.source_type) from mv mv2 where mv2.source_id = s.source_id) as source_type,
                  coalesce(oa.v, 0) + coalesce(oe.v, 0) - coalesce(il.v, 0) - coalesce(ie.v, 0) as engine_net,
                  coalesce(jr.v, 0) as journal_net
-          from mv
-          left join out_alloc oa on oa.movement_id = mv.id
-          left join out_entry oe on oe.movement_id = mv.id
-          left join in_layer il on il.movement_id = mv.id
-          left join in_entry ie on ie.movement_id = mv.id
-          left join jr on jr.movement_id = mv.id
+          from src s
+          left join out_alloc oa on oa.source_id = s.source_id
+          left join out_entry oe on oe.source_id = s.source_id
+          left join in_layer il on il.source_id = s.source_id
+          left join in_entry ie on ie.source_id = s.source_id
+          left join jr on jr.source_id = s.source_id
         ), bad as (
-          select id::text as ref,
+          select source_id::text as ref,
                  jsonb_build_object('sourceType', source_type, 'sourceId', source_id::text,
                                     'engineNetOutMinor', engine_net::text, 'journalNetCreditMinor', journal_net::text) as detail
           from cmp where engine_net <> journal_net
