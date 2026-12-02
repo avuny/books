@@ -419,3 +419,10 @@ User approved 2026-12-02 7:38 AM ("Yes to all three").
 - The run read (POST and GET reconciliation) adds optional `itemName` and `warehouseName` to each line, looked up read only by id for the organization at read time (`reconciliation-names.ts`). Names are not stored, so they follow later renames. If the lookup fails or an id is gone, the line keeps its id and the panel shows the short id.
 - No migration. No writes. Never reverses or deletes.
 - Not click-tested in a browser.
+## Phase 15 part 11: reconciliation panel on the import history page (#142, Bot-004, 2026-12-02)
+
+User approved 2026-12-02 7:38 AM ("Yes to all three").
+
+- The job detail page of the import history shows the reconciliation panel for an `item_opening_stock` job that created rows and is finished (COMPLETED, COMPLETED_WITH_ERRORS, FAILED, CANCELLED): the stored result plus "Verify now". For an EXPIRED job it shows the stored result only, with no verify button, because its staged rows were deleted (the server refuses a new check then).
+- Web only. No migration, no server change. Never reverses or deletes.
+- Not click-tested in a browser. Only the show/verify decision (`reconciliationAvailability`) has unit tests.

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import type { ReconciliationRun } from "@avuny/contracts"
 
-import { hasTruncatedPassedLines, shortId, sortReconciliationLines } from "./reconciliation-model"
+import { hasTruncatedPassedLines, reconciliationAvailability, shortId, sortReconciliationLines } from "./reconciliation-model"
 
 type Line = ReconciliationRun["lines"][number]
 const line = (state: Line["state"], rowNo: number, check: Line["check"] = "QUANTITY"): Line =>
@@ -25,5 +25,13 @@ describe("reconciliation model", () => {
   it("shortens ids", () => {
     expect(shortId("12345678-aaaa")).toBe("12345678")
     expect(shortId(null)).toBe("")
+  })
+  it("shows the panel only for finished or expired opening stock jobs that created rows", () => {
+    const j = (over: object) => ({ entity: "item_opening_stock", status: "COMPLETED", createdCount: 3, ...over })
+    expect(reconciliationAvailability(j({}))).toEqual({ show: true, canVerify: true })
+    expect(reconciliationAvailability(j({ status: "EXPIRED" }))).toEqual({ show: true, canVerify: false })
+    expect(reconciliationAvailability(j({ status: "PROCESSING" })).show).toBe(false)
+    expect(reconciliationAvailability(j({ createdCount: 0 })).show).toBe(false)
+    expect(reconciliationAvailability(j({ entity: "items" })).show).toBe(false)
   })
 })
