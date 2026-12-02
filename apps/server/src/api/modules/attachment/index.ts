@@ -6,3 +6,8 @@ export {
   ATTACHMENT_TARGETS,
   type AttachmentTarget,
 } from "./attachment.targets.js"
+export {
+  runAttachmentRetention,
+  RETENTION_MAX_FILES_PER_RUN,
+  type RetentionResult,
+} from "./attachment-retention.js"

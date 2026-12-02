@@ -60,7 +60,22 @@ describe("sweep and retention", () => {
       runExportRetention: async () => ({ chunksDeleted: 3 }),
       deleteStoredFiles: async () => 7,
     } as unknown as CronDeps
-    expect(await runDailyRetention(NOW, deps)).toEqual({ imports: null, exports: { chunksDeleted: 3 }, storedFilesDeleted: 7, failed: ["imports"] })
+    expect(await runDailyRetention(NOW, deps)).toEqual({ imports: null, exports: { chunksDeleted: 3 }, storedFilesDeleted: 7, attachments: null, failed: ["imports"] })
     expect(await runDailyRetention(NOW, { ...deps, runImportRetention: async () => ({ expired: 1, rowsDeleted: 2 }), deleteStoredFiles: undefined } as CronDeps)).toMatchObject({ storedFilesDeleted: null, failed: [] })
+  })
+  it("runs the attachment retention and reports its failure without stopping the rest", async () => {
+    const base = {
+      runImportRetention: async () => ({ expired: 0, rowsDeleted: 0 }),
+      runExportRetention: async () => ({ chunksDeleted: 0 }),
+    }
+    const ok = await runDailyRetention(NOW, { ...base, runAttachmentRetention: async () => ({ deletedFiles: 2, closedOrgFiles: 5 }) } as unknown as CronDeps)
+    expect(ok).toMatchObject({ attachments: { deletedFiles: 2, closedOrgFiles: 5 }, failed: [] })
+    const bad = await runDailyRetention(NOW, {
+      ...base,
+      runAttachmentRetention: async () => {
+        throw new Error("x")
+      },
+    } as unknown as CronDeps)
+    expect(bad).toMatchObject({ attachments: null, failed: ["attachments"], exports: { chunksDeleted: 0 } })
   })
 })
