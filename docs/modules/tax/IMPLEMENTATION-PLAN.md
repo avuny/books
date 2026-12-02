@@ -1,6 +1,6 @@
 # Tax implementation plan
 
-Status: Proposed, no owner. Build order follows the repo workflow: contracts, db migration (append-only, next free number checked against the journal and `when` ordering), server service and repository, RBAC, routes, route integration tests, codegen, web, copy (en, ar), e2e with inspected screenshots, product module gate wiring, verify.
+Status: Proposed, owner Avuny-Bot-008. Build order follows the repo workflow: contracts, db migration (append-only, next free number checked against the journal and `when` ordering), server service and repository, RBAC, routes, route integration tests, codegen, web, copy (en, ar), e2e with inspected screenshots, product module gate wiring, verify.
 
 ## 1. Phases of the tax module itself
 | Phase | Content | Exit |
