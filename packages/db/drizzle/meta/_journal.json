@@ -456,6 +456,97 @@
       "when": 1796105476112,
       "tag": "0064_org_features",
       "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1796108043466,
+      "tag": "0065_assembly_orders",
+      "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1796126286308,
+      "tag": "0066_payment_accounts",
+      "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1796137138629,
+      "tag": "0067_payment_account_on_payments",
+      "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1796138197740,
+      "tag": "0068_data_exchange_queue_usage",
+      "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1796142681196,
+      "tag": "0069_offline_sync",
+      "breakpoints": true
+    },
+    {
+      "idx": 70,
+      "version": "7",
+      "when": 1796152146642,
+      "tag": "0070_pos_sales",
+      "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "7",
+      "when": 1796158982787,
+      "tag": "0071_pos_sale_request_hash",
+      "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1796161922662,
+      "tag": "0072_crm_campaigns",
+      "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1796164649952,
+      "tag": "0073_accounting_reconciliation",
+      "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1796167116501,
+      "tag": "0074_attachments",
+      "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1796189346474,
+      "tag": "0075_document_usage_ledger",
+      "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1796194713735,
+      "tag": "0076_hr_employee",
+      "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1796208231813,
+      "tag": "0077_org_structure",
+      "breakpoints": true
     }
   ]
 }

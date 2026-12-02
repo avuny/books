@@ -32,6 +32,7 @@ export const SIDEBAR_GROUPS = {
   users: { icon: "users", label: { en: "Users", ar: "المستخدمون" } },
   sales: { icon: "badge-percent", label: { en: "Sales", ar: "المبيعات" } },
   crm: { icon: "handshake", label: { en: "CRM", ar: "إدارة العملاء" } },
+  hr: { icon: "users-round", label: { en: "HR", ar: "الموارد البشرية" } },
   purchases: { icon: "shopping-cart", label: { en: "Purchases", ar: "المشتريات" } },
   inventory: { icon: "boxes", label: { en: "Inventory", ar: "المخزون" } },
   accounting: { icon: "calculator", label: { en: "Accounting", ar: "المحاسبة" } },
@@ -265,6 +266,114 @@ export const MODULES = {
       lose: { permission: true, event: "lost" },
       advance: { event: "advanced" },
       reopen: { event: "reopened" },
+    },
+  },
+
+  // -- crm: campaign -------------------------------------------------------
+  // Campaign (CAM-P1, issue #240): the fourth CRM resource. `list` is a
+  // distinct action (lead precedent). Lifecycle `activate` / `complete` /
+  // `cancel` are event-only — their endpoints check `update:campaign`
+  // (SPEC §6.1, CAM-R5). Recipient add/remove are event-only too
+  // (`recipient_added` / `recipient_removed`); their endpoints check
+  // `update:campaign`. Sidebar entry is the campaign list (/crm/campaigns).
+  campaign: {
+    product: "crm",
+    sidebar: {
+      group: "crm",
+      icon: "megaphone",
+      path: "/crm/campaigns",
+      label: { en: "Campaigns", ar: "الحملات" },
+      requiresModuleEnabled: true,
+    },
+    actions: {
+      list: { permission: true },
+      create: { permission: true, event: "created" },
+      read: { permission: true },
+      update: { permission: true, event: "updated" },
+      delete: { permission: true, event: "deleted" },
+      activate: { event: "activated" },
+      complete: { event: "completed" },
+      cancel: { event: "cancelled" },
+      recipient_added: { event: "recipient_added" },
+      recipient_removed: { event: "recipient_removed" },
+    },
+  },
+
+  // -- hr --------------------------------------------------------------------
+  // Employee (HR-01, issue #463): the first HR resource. `list` is a
+  // distinct action (lead precedent). `terminate` is a grantable lifecycle
+  // permission (D-EMP-4) with event `terminated`; TERMINATED is terminal.
+  // `read_sensitive` is grantable but never logged: the D-HR-21 sensitive
+  // access log is not built (D-EMP-3). Activation / suspension go through
+  // `update` with a status limited to ACTIVE / SUSPENDED (D-EMP-6).
+  employee: {
+    product: "hr_core",
+    sidebar: {
+      group: "hr",
+      icon: "user",
+      path: "/hr/employees",
+      label: { en: "Employees", ar: "الموظفون" },
+      requiresModuleEnabled: true,
+    },
+    actions: {
+      list: { permission: true },
+      ...CRUD,
+      read_sensitive: { permission: true },
+      terminate: { permission: true, event: "terminated" },
+    },
+  },
+
+  // -- hr: org structure -----------------------------------------------------
+  // Organization structure (HR-02, issue #465): departments, positions,
+  // branches and grades. `list` is a distinct action (lead precedent).
+  // Departments and positions have sidebar entries (NAV.md rows 3-4);
+  // branches and grades are tabs inside those screens, so they have no
+  // sidebar entry. Statuses are ACTIVE / INACTIVE only (no DRAFT).
+  // Grade salary bands are sensitive (H7 / D-ORG-10): `read_sensitive`
+  // is grantable but never logged — the D-HR-21 sensitive access log is
+  // not built (D-EMP-3). Bot-001 was asked about this key in #479
+  // (comment 7342632855); if he answers no it is a one-line removal.
+  hr_department: {
+    product: "hr_core",
+    sidebar: {
+      group: "hr",
+      icon: "network",
+      path: "/hr/departments",
+      label: { en: "Departments", ar: "الأقسام" },
+      requiresModuleEnabled: true,
+    },
+    actions: {
+      list: { permission: true },
+      ...CRUD,
+    },
+  },
+  hr_position: {
+    product: "hr_core",
+    sidebar: {
+      group: "hr",
+      icon: "briefcase",
+      path: "/hr/positions",
+      label: { en: "Positions", ar: "الوظائف" },
+      requiresModuleEnabled: true,
+    },
+    actions: {
+      list: { permission: true },
+      ...CRUD,
+    },
+  },
+  hr_branch: {
+    product: "hr_core",
+    actions: {
+      list: { permission: true },
+      ...CRUD,
+    },
+  },
+  hr_grade: {
+    product: "hr_core",
+    actions: {
+      list: { permission: true },
+      ...CRUD,
+      read_sensitive: { permission: true },
     },
   },
 
@@ -598,6 +707,27 @@ export const MODULES = {
       set_default: { event: "default_set" },
     },
   },
+  assembly_order: {
+    product: "inventory",
+    sidebar: {
+      group: "inventory",
+      icon: "clipboard-list",
+      path: "/assembly-orders",
+      label: { en: "Assembly orders", ar: "أوامر التجميع" },
+    },
+    actions: {
+      ...CRUD,
+      post: { permission: true, event: "posted" },
+      reverse: { permission: true, event: "reversed" },
+      cancel: { permission: true, event: "cancelled" },
+    },
+  },
+  inventory_costing: {
+    product: "inventory_costing",
+    actions: {
+      read: { permission: true },
+    },
+  },
   inventory_adjustment: {
     product: "inventory",
     sidebar: {
@@ -665,6 +795,38 @@ export const MODULES = {
       create_period: { event: "period_created" },
       close_period: { event: "period_closed" },
       ...IMPORT_EXPORT,
+    },
+  },
+  // -- offline sync --------------------------------------------------------
+  // No sidebar entry: sync has no web page. The phone replays its
+  // outbox through POST /sync/mutations and pulls deltas from
+  // GET /sync/pull. Permissions gate the whole surface; the delegated
+  // domain services enforce their own permissions per entity.
+  // Events are the audit trail for every replayed mutation.
+  // Phase 2: promotion / conflicts / presign reuse push:sync (and
+  // pull:sync for bootstrap); no new permission keys — the
+  // delegated services check their own permissions per step.
+  // Phase 3: attachment confirm, capture recovery, reconciliation
+  // and the hash-chained audit log reuse the same keys (read:sync
+  // for health / reconciliation reads, push:sync for confirm and
+  // recover); new audit events only, no new permission keys.
+  sync: {
+    product: "core",
+    actions: {
+      push: { permission: true, event: "mutation_applied" },
+      pull: { permission: true, event: "pull" },
+      read: { permission: true },
+      mutation_duplicate: { event: "mutation_duplicate" },
+      mutation_conflict: { event: "mutation_conflict" },
+      mutation_failed: { event: "mutation_failed" },
+      capture_expired: { event: "capture_expired" },
+      capture_promoted: { event: "capture_promoted" },
+      capture_promotion_failed: { event: "capture_promotion_failed" },
+      conflict_resolved: { event: "conflict_resolved" },
+      attachment_presigned: { event: "attachment_presigned" },
+      attachment_confirmed: { event: "attachment_confirmed" },
+      capture_recovered: { event: "capture_recovered" },
+      reconciliation_run: { event: "reconciliation_run" },
     },
   },
 } as const satisfies Record<string, ModuleSpec>

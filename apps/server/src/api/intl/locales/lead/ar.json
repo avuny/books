@@ -1,5 +1,6 @@
 {
   "errors": {
+    "CRM_CAMPAIGN_NOT_ATTRIBUTABLE": "لا يمكن نسب عملاء محتملين إلى هذه الحملة: فهي غير موجودة أو مكتملة أو ملغاة.",
     "CRM_CONVERSION_REQUIRES_QUALIFIED": "لا يمكن تحويل إلا العميل المحتمل المؤهل إلى عميل.",
     "CRM_DISQUALIFY_REASON_REQUIRED": "يلزم تقديم سبب لاستبعاد العميل المحتمل.",
     "CRM_INVALID_TRANSITION": "تغيير الحالة هذا غير مسموح به للعميل المحتمل.",

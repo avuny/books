@@ -7,6 +7,7 @@ import { failStep, type StepResult, type TransformContext, type Value } from "./
 export * from "./types.js"
 export { DATE_FORMATS, detectDateFormat, excelSerialToIso, parseDateWithFormat } from "./date.js"
 export { parseDecimalText, toMinorUnitsText, type NumberFormat } from "./number.js"
+export { majorToMinorText, RATE_MAX_PLACES, type MoneyKind, type MoneyResult } from "./money.js"
 export { normalizeArabicDigits } from "./text.js"
 
 export const TRANSFORM_NAMES = [...TEXT_STEP_NAMES, ...NUMBER_STEP_NAMES, ...DATE_STEP_NAMES, ...MISC_STEP_NAMES] as const

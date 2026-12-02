@@ -52,7 +52,9 @@ second customer master.
 
 Quoting, sales orders, invoices, receipts, credit notes, or any accounting
 posting; stock reservation, delivery, or warehouse behaviour; marketing
-automation, email campaigns, sequences, or bulk mail; automatic lead
+automation, email campaigns, sequences, or bulk mail (sending — campaign
+records, static lists, first-touch attribution and reporting-only revenue
+are in scope narrowly per D-CRM-11a); automatic lead
 matching / linking / merging against existing Parties; team assignment,
 round-robin, or territory routing; per-organization custom pipeline stages
 unless D-CRM-1 is approved; multi-currency conversion or FX; automatic
@@ -67,7 +69,7 @@ module. See SPEC §1.2.
 | Deal (Opportunity) | `deal/` | `crm_opportunities`: exactly one `lead_id` (immutable), `amount_minor` + `currency_code`, stage `PROSPECTING → QUALIFICATION → PROPOSAL → NEGOTIATION → WON / LOST`, `party_id` (set at conversion, required to win), owner | SPEC + plan + progress + tests to be split here |
 | Activity | `activity/` | `crm_activities`: `CALL` / `EMAIL` / `MEETING` / `NOTE` / `TASK`; exactly one parent (Lead XOR Opportunity); `TASK` follow-ups with required `due_at` | SPEC + plan + progress + tests to be split here |
 | Pipeline | `pipeline/` | **SPEC + own plan/progress/tests since D-CRM-1 was decided 2026-11-30 (fixed seeded stages)** — the pipeline board view and `GET /organizations/{orgId}/crm/pipeline` (opportunities grouped by stage, sums grouped by currency), plus the canonical stage resolver. No separate table, routes, or permissions in v1. `crm_pipeline_stages` is **conditional** — it MUST NOT be created, seeded, or referenced (SPEC §5.1, P3-03; D-CRM-1 decided fixed seeded stages). | SPEC + plan + progress + tests in this folder; endpoints built in `deal/` |
-| Campaign | `campaign/` | **PLANNED-only** — campaigns / marketing automation and support ticketing. Out of v1 (SPEC §1.2, D-CRM-11). No tables, routes, or permissions. | PLANNED-only; no implementation |
+| Campaign | `campaign/` | **Proposed (implementable)** — campaigns, attribution + reporting only, no sending (D-CRM-11a APPROVED 2026-12-01): `crm_campaigns` + `crm_campaign_recipients`, first-touch `campaign_id` on Leads, per-campaign report. Support ticketing is still PLANNED-only (D-CRM-11b, OPEN). | SPEC v1.0 + plan + progress + tests in this folder; implementation per `campaign/IMPLEMENTATION-PLAN.md` |
 
 Each submodule directory, when split, holds its own `SPEC.md`,
 `IMPLEMENTATION-PLAN.md`, `PROGRESS.md`, and `TEST-PLAN.md` excerpted from
@@ -103,11 +105,12 @@ propagated — never fixed locally in one submodule.
 | 11 | **Soft delete only.** Lists MUST exclude `deleted_at IS NOT NULL` rows; `get` on a soft-deleted row MUST return 404. Nothing in v1 hard-deletes a CRM row. `delete:lead` MUST be rejected when the Lead has Opportunities; `delete:opportunity` MUST be rejected for a `WON` opportunity. | SPEC §5.5, §8 |
 | 12 | **Module gate before permission check.** All endpoints are permission-checked and module-gated (`requireModule('crm')`, once registered). The module gate runs before the permission check. Registry granularity is three resources — `lead`, `opportunity`, `crm_activity` — each with `productModule: 'crm'` (D-CRM-8 interim). | SPEC §6.1, §8 |
 
-## 4. Shared decisions — D-CRM-1..11 (all OPEN)
+## 4. Shared decisions — D-CRM-1..11
 
-All decisions are **OPEN**. Do not implement past the safe v1 interim.
-The safe v1 interim is as stated; confirming a decision means updating
-SPEC §14, this table, and the affected submodule SPEC together.
+All decisions are **OPEN** unless a row says otherwise. Do not implement
+past the safe v1 interim. The safe v1 interim is as stated; confirming a
+decision means updating SPEC §14, this table, and the affected submodule
+SPEC together.
 
 | ID | Decision | Status | Safe v1 interim |
 |---|---|---|---|
@@ -119,9 +122,10 @@ SPEC §14, this table, and the affected submodule SPEC together.
 | D-CRM-6 | Ownership: single owner per record, or team / round-robin assignment? | OPEN | Single `owner_id` per Lead/Opportunity (R5). Team assignment is out of v1. |
 | D-CRM-7 | Product module: is `crm` a standalone business product module, or part of `sales`? | OPEN | Standalone `crm` business module, `dependsOn: ["core"]`, `integratesWith: ["sales"]`, as proposed in the Modular Multi-Industry Platform spec v0.2 (PR #226, not merged). The on-dev catalog has no `crm` (INV-CRM-1); registration is P0 work. |
 | D-CRM-8 | Registry granularity: one `crm` resource, or three resources `lead` / `opportunity` / `crm_activity`? | OPEN | Three resources as in SPEC §8, each with `productModule: 'crm'`. |
-| D-CRM-9 | Contact persons, tags, and segmentation: in CRM, or deferred to Party? | OPEN | Deferred to Party. CRM stores only the Lead contact snapshot (SPEC §2.1); no tags, contact-person, or segmentation tables in v1. |
+| D-CRM-9 | Contact persons, tags, and segmentation: in CRM, or deferred to Party? | **APPROVED 2026-12-02** (Khaled 00:31: contact-person management deferred to Party, no CRM contact directory; tags and segments were covered earlier by the 2026-12-01 19:51 summary) | Deferred to Party. CRM stores only the Lead contact snapshot (SPEC §2.1); no tags, contact-person, or segmentation tables in v1. |
 | D-CRM-10 | Quotations: estimate-only fields in CRM, or a separate sales-quotation module? | OPEN | No quotation fields in CRM. Quoting, orders, and invoices live in Sales (SPEC §9). |
-| D-CRM-11 | Campaigns / marketing automation and support ticketing: in CRM scope, or planned only? | OPEN | Planned only. Both are out of v1 (SPEC §1.2); no tables, routes, or permissions for them. |
+| D-CRM-11a | Campaigns / marketing automation: in CRM scope, narrowly (attribution + reporting only, no sending)? | **APPROVED 2026-12-01** | In scope, narrowly: campaign records, static recipient lists, first-touch attribution, reporting-only revenue. Sending, sequences and tracking are cut from v1; platform email infrastructure is a phase-2 prerequisite. |
+| D-CRM-11b | Support ticketing: in CRM scope, or planned only? | OPEN | Planned only. No spec, no build. Split from D-CRM-11 on 2026-12-01 so closing the campaign half does not drag in a ticketing build. |
 
 ## 5. Reading order
 
@@ -166,9 +170,11 @@ Lead / Opportunity ── Activity timeline (activity/)
   TASK = follow-up: required due_at, completed_at on completion;
   completing a TASK never changes the parent's status/stage (R12).
 
-Campaign (campaign/) ── PLANNED-only future surface:
-  campaigns / marketing automation and support ticketing.
-  Nothing in lead/, deal/, activity/ or pipeline/ may assume it exists.
+Campaign (campaign/) ── implementable surface (D-CRM-11a, 2026-12-01):
+  campaign records, static recipient lists, first-touch attribution,
+  reporting-only revenue. No sending in v1. Support ticketing stays
+  PLANNED-only (D-CRM-11b). Nothing in lead/, deal/, activity/ or
+  pipeline/ may assume sending exists.
 ```
 
 The end-to-end journey is: create a Lead → log activities and set a

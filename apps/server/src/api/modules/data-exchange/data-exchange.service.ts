@@ -1,3 +1,4 @@
+import { reconciliationJobWarnings } from "./reconciliation-warning.js"
 import {
   DataExchangeErrorCode as Err,
   dataExchangeTranslationsEn,
@@ -32,6 +33,8 @@ import { buildMigrationPackage, PACKAGE_SCOPES, type PackageEntity } from "./mig
 import { createExportJobMethods, EXPORT_JOB_LIMITS, resolveColumns, toCsvOptions } from "./export-jobs.service.js"
 import { buildRejectedCsv } from "./import-report.js"
 import { createOpeningBalanceMethods } from "./opening-balances.service.js"
+import { createStockReconciliationMethods } from "./stock-reconciliation.service.js"
+import { createStockOnHandMethods } from "./stock-on-hand.service.js"
 import { createTemplateMethods } from "./template.service.js"
 import { validateRow } from "./import-validate.js"
 import type { ReferenceIndex } from "./reference-resolve.js"
@@ -106,12 +109,18 @@ export function createDataExchangeService(deps: DataExchangeServiceDeps) {
     postOpeningBalances: deps.postOpeningBalances,
   })
 
+  const stockReconciliation = createStockReconciliationMethods({ repo, can, loadVisible, postedOpeningTotals: deps.postedOpeningTotals, postedOpening: deps.postedOpening, names: deps.names, reconciliation: deps.reconciliation })
+
+  const stockOnHandReports = createStockOnHandMethods({ can, stockOnHand: deps.stockOnHand, getTrialBalance: deps.getTrialBalance, now })
+
   const templates = createTemplateMethods({ permissions: deps.permissions, entities: deps.entities, templateRepository: deps.templateRepository })
 
   return {
     ...exportJobs,
     ...templates,
     ...openingBalances,
+    ...stockReconciliation,
+    ...stockOnHandReports,
     /**
      * Counts of jobs per status for the organization, stalled imports, and the limits in force.
      * Counts only, never row data. Import numbers need an import key, export numbers an export key.
@@ -264,6 +273,7 @@ export function createDataExchangeService(deps: DataExchangeServiceDeps) {
                   importable: t.importable,
                   exportable: t.exportable !== false,
                   type: t.type,
+                  ...(t.money ? { money: t.money } : {}),
                 })),
               },
             ]
@@ -280,7 +290,14 @@ export function createDataExchangeService(deps: DataExchangeServiceDeps) {
       if (!job) return failWith(Err.DATA_EXCHANGE_JOB_NOT_FOUND)
       const holdsEntity = held.some((h) => h.canImport && h.key === job.entity)
       if (job.createdBy !== actorId && !holdsEntity) return failWith(Err.DATA_EXCHANGE_JOB_NOT_FOUND)
-      return ok({ data: toImportJobDto(job, now()) })
+      const dto = toImportJobDto(job, now())
+      // Read only: the latest stored reconciliation run of an opening stock job becomes a job warning.
+      if (job.entity === "item_opening_stock" && deps.reconciliation) {
+        const run = await deps.reconciliation.latestRun(orgId, "import_job", jobId)
+        const warnings = reconciliationJobWarnings(run)
+        if (warnings.length > 0) return ok({ data: { ...dto, warnings } })
+      }
+      return ok({ data: dto })
     },
 
     async listJobs(actorId: string, orgId: string, query: ListImportJobsQuery) {
@@ -477,6 +494,7 @@ export function createDataExchangeService(deps: DataExchangeServiceDeps) {
         const index = await deps.referenceIndex?.(ref.entity, orgId)
         if (index) referenceIndexes[ref.entity] = index
       }
+      const currencyExponent = (await deps.currencyExponent?.(orgId)) ?? 2
       const rows = await repo.listRowsAfter(orgId, jobId, cursor, VALIDATE_CHUNK)
       const seen = new Set(rows.length > 0 ? await repo.listAcceptedKeysBefore(orgId, jobId, rows[0]!.rowNo) : [])
       const results = rows.map((row) => {
@@ -489,6 +507,7 @@ export function createDataExchangeService(deps: DataExchangeServiceDeps) {
           seenKeys: seen,
           existingKeys: existing,
           referenceIndexes,
+          currencyExponent,
           externalIds: ownIndex?.external,
           matchIds,
         })

@@ -1,5 +1,5 @@
 import { z } from "@avuny/zod"
-import { makeDescriptor, t } from "./make.js"
+import { makeDescriptor, money, t } from "./make.js"
 
 const minor = z.string().trim().regex(/^\d{1,15}$/, "Expected a whole number of minor units").transform((v) => v)
 
@@ -28,8 +28,8 @@ export const openingBalancesDescriptor = makeDescriptor({
   permissions: { create: "create:accounting", update: "update:accounting" },
   targets: [
     t("accountId", "Account", "الحساب", "ref", true),
-    t("debit", "Debit", "مدين", "integer"),
-    t("credit", "Credit", "دائن", "integer"),
+    money(t("debit", "Debit", "مدين", "integer"), "amount"),
+    money(t("credit", "Credit", "دائن", "integer"), "amount"),
   ].map((f) => ({ ...f, exportable: false })),
   naturalKey: ["accountId"],
   references: [{ field: "accountId", entity: "accounting" }],

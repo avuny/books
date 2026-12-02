@@ -1,476 +1,609 @@
-# CRM — Campaigns / Marketing Automation — Implementation Specification
+# CRM — Campaigns — Implementation Specification
 
 | | |
 |---|---|
-| Version | 0.1 · 2026-11-29 |
-| Status | **Planned** — not proposed for implementation, not approved |
+| Version | 1.0 · 2026-12-01 |
+| Status | **Proposed** — implementable spec (promoted from Planned v0.1) |
 | Owner | Avuny-Bot-005 |
-| Depends on | `core`, Party (shared contacts — via the Party service only), CRM v1 (`lead`, `opportunity`, `crm_activity`) — all **future**, see §12 |
-| Product module | `crm` — campaign is a **future sub-area of CRM**, not a separate product module |
-| Companion | None. There is **no** `IMPLEMENTATION-PLAN.md`, `PROGRESS.md`, or `TEST-PLAN.md` for campaign, and none is to be created in v1. |
+| Depends on | `core`, Party (shared contacts — via the Party service only), CRM v1 (`lead`, `opportunity`, `crm_activity`) — all **shipped** |
+| Product module | `crm` — campaign is a sub-area of CRM, not a separate product module |
+| Companion | [`IMPLEMENTATION-PLAN.md`](./IMPLEMENTATION-PLAN.md) · [`PROGRESS.md`](./PROGRESS.md) · [`TEST-PLAN.md`](./TEST-PLAN.md) |
+| Issue | [#240](https://github.com/avuny/books/issues/240) — Campaigns (implementation tracker) |
 
-> **PLANNED ONLY — do not implement in v1. No tables, no routes, no permissions, no migrations.**
+> **v1 scope — attribution + reporting only, NO SENDING.**
 >
-> This file records intent and open questions so a future owner does not have to
-> re-derive them. It authorises **no** code, **no** migration, **no** contract,
-> **no** registry entry, **no** route, and **no** UI. Any agent that finds itself
-> writing campaign code, a campaign migration, or a campaign permission on the
-> basis of this file has misread it: stop and re-read this banner.
+> This spec authorises campaign records, static recipient lists, first-touch
+> lead attribution, and reporting-only revenue. It authorises **no sending,
+> no sequences, no delivery/open/click/bounce tracking** — v1 sends nothing.
+> Sending is a phase-2 concern whose prerequisite is platform email
+> infrastructure (see §12, row 4, and §6.5). Any agent that finds itself
+> writing send code, a send endpoint, a tracking event, or a mail-provider
+> integration on the basis of this file has misread it: stop and re-read
+> this banner.
+>
+> This spec **promotes** the planned v0.1 file (2026-11-29). The planned
+> file's sketches (§§5–8 there) are replaced below by normative sections.
+> The planned acceptance criteria CAM-AC1–AC8 (v0.1 §11) described a
+> sending implementation and do **not** carry over: v1 criteria are
+> CAM-AC1–AC8 in §11 below, renumbered for this scope; the sending
+> criteria are recorded as phase-2 criteria in §11.1 and are not testable
+> in v1.
 
 ## 0. Reading order for agents
 
-This file (§§0–2, then §12 and §14) → the canonical CRM spec
-`../crm/SPEC.md` (in the source workspace `~/workspace/books-bot-005/crm/SPEC.md`;
-in the repo, `docs/modules/crm/SPEC.md`) → `../README.md`.
+AGENTS.md, then this file sections 1 to 3, then the section for the current
+phase, then §12 (implementation tasks / gates).
 
-**Precedence.** (1) The canonical CRM spec; (2) `../README.md` (shared rules for
-the CRM split); (3) this planned spec. Where this file and the canonical CRM spec
-disagree, the canonical CRM spec wins and this file MUST be corrected, not followed.
+**Precedence.** (1) The nearest `AGENTS.md`; (2) the canonical CRM spec
+`../crm/SPEC.md`; (3) `../README.md` (shared rules for the CRM split);
+(4) this campaign spec. Where this file and the canonical CRM spec
+disagree, the canonical CRM spec wins and this file MUST be corrected, not
+followed.
 
 **Shared rules are referenced, not duplicated.** Tenant isolation, money as
-`bigint` minor units, the module gate, Party-service-only access, no parallel
-customer master, no accounting or inventory effects, audit, and the
-no-self-merge / branch rules are defined in `../README.md` and in the canonical
-CRM spec (§§2, 4, 9). They are **not** restated here as normative rules, so that
-no second, conflicting copy can drift. A future implementable campaign spec MUST
-re-derive its rules from `../README.md` and the canonical CRM spec at that time,
-not copy them from this file.
+`bigint` minor units, the module gate, Party-service-only access, no
+parallel customer master, no accounting or inventory effects, audit, and
+the no-self-merge / branch rules are defined in `../README.md` and in the
+canonical CRM spec (§§2, 4, 9). They are **not** restated here as normative
+rules, so that no second, conflicting copy can drift. Campaign-specific
+rules are numbered `CAM-R#` in §4.
 
-**Notation.** MUST / SHOULD / MAY in this file are normative **only for a future
-implementation, if and when this spec is promoted** (see §12). In v1 they impose
-nothing. IDs: decisions `D-CRM-#` (§14, all OPEN), future acceptance criteria
-`CAM-AC#` (§11, all PLANNED). There are **no** v1 business rules (`R#`) and
-**no** v1 acceptance criteria (`AC#`) for campaign.
-
-**Explicit v1 statement.** No global AC/R applies to campaign implementation in
-v1 — because there is no campaign implementation in v1. The canonical CRM
-acceptance criteria AC1–AC14 (§11 of the canonical spec) cover Leads,
-Opportunities, and Activities only; none of them covers, implies, or may be
-extended to cover campaigns, segments, email automation, or tracking.
-
----
+**Notation.** MUST / SHOULD / MAY are normative. IDs: business rules
+`CAM-R#` (§4), acceptance criteria `CAM-AC#` (§11), decisions `D-CRM-#`
+(§14), phases `CAM-P#` (§12). There are no v1 `R#` rules for campaign
+beyond CAM-R#; the canonical CRM rules R1–R15 apply through
+`../README.md` §3.
 
 ## 1. Goals and non-goals
 
-### 1.1 Purpose (future only)
+### 1.1 Purpose
 
-When — and only when — D-CRM-11 (§14) is decided in favour of building it,
-campaigns would give an organization a way to:
+Campaigns answer one question: **which campaigns bring in leads that
+convert, and what revenue do they end up producing?** That is the named
+use case (owner request, 2026-12-01). Nothing else depends on campaigns.
 
-1. Define a marketing campaign (a named, dated effort with a goal, e.g. a
-   product launch, a re-engagement drive, or an event follow-up).
-2. Address a defined audience, built from segments over Leads and converted
-   Parties (see §1.2 and D-CRM-9 — segmentation itself is a separate open
-   decision, deferred to Party).
-3. Send, or schedule, email to that audience — one-off sends and simple
-   automated sequences (e.g. welcome, follow-up after N days) — through the
-   platform's notification / email infrastructure, not through a
-   campaign-owned mail sender.
-4. Track delivery, opens, clicks, bounces, and unsubscribes per recipient,
-   and attribute later Lead / Opportunity outcomes to the campaign that
-   sourced or influenced them (lead source attribution, §2.3).
-5. Stop cleanly: unsubscribes and bounces MUST suppress future sends, and
-   disabling the campaign area MUST NOT delete campaign, recipient, or
-   tracking history (by analogy with INV-CRM-7; the future spec must confirm
-   the exact rule in `../README.md`).
+To answer it, v1 gives an organization a way to:
+
+1. Define a campaign (a named, dated, channelled effort with a cost and a
+   status).
+2. Address a defined audience as a **static recipient list** over Leads and
+   converted Parties — named people, recorded once, never re-resolved.
+3. Attribute leads to the campaign that sourced them, **first-touch only**
+   (CAM-R2): one `campaign_id`, set at lead creation, never overwritten.
+4. Report, per campaign, how many leads it sourced, how many converted,
+   how many opportunities were won, and what revenue those wins produced
+   (reporting only, §10). No Sales document is ever created by a campaign
+   action.
 
 ### 1.2 Non-goals (v1) — explicit
 
-The following are **explicitly NOT in v1**. Listing them here does not make
-them planned work; it records the boundary so v1 work is not pulled into them.
-
-- Marketing automation, email campaigns, sequences, or bulk mail — canonical
-  CRM spec §1.2, third bullet. This is the whole subject of this file.
-- Support ticketing. D-CRM-11 covers campaigns **and** support ticketing
-  together as "planned only"; ticketing is a separate future area and is
-  **not** specified here at all (no schema sketch, no criteria, no decisions
-  beyond D-CRM-11 itself).
-- Lead scoring models, telephony integrations, and email-provider
-  integrations (canonical CRM `IMPLEMENTATION-PLAN.md` §1, §11 — out of scope
-  for the CRM plan; any provider choice is a future decision, not a v1 task).
-- A customer portal, and any industry-specific CRM flavour.
-- Quoting, sales orders, invoices, or any accounting posting; stock
-  reservation, delivery, or warehouse behaviour. Campaigns MUST NOT acquire
-  accounting or inventory effects when they are eventually built (§9).
-- Automatic lead matching, linking, or merging against existing Parties
+- **Sending, sequences, and bulk mail.** No send endpoint, no scheduled
+  send, no automated sequence. A campaign in v1 cannot send anything to
+  anyone. Sending needs platform email infrastructure, which is a phase-2
+  prerequisite (§12, row 4), not a campaign decision.
+- **Delivery / open / click / bounce / unsubscribe tracking.** There is no
+  tracking event table and no tracking endpoint in v1. Consent, bounces
+  and unsubscribes are handled by the platform email infrastructure when
+  it exists (suppression list keyed by address, owned there, not in the
+  campaign module). Campaign v1 records no consent state.
+- **Support ticketing.** D-CRM-11b is still OPEN and planned only; ticketing
+  is a separate future area and is **not** specified here at all (no schema
+  sketch, no criteria, no decisions beyond D-CRM-11b itself).
+- **Segments / segmentation engine.** No segment table, no audience rule,
+  no re-resolution. D-CRM-9 is closed (2026-12-02, deferred to Party); campaign
+  audiences are static lists only.
+- **Lead scoring models, telephony integrations, and email-provider
+  integrations.** Any provider choice is a future platform decision, not
+  a campaign decision.
+- **A customer portal, and any industry-specific CRM flavour.**
+- **Quoting, sales orders, invoices, or any accounting posting; stock
+  reservation, delivery, or warehouse behaviour.** Campaign-attributed
+  revenue is reporting-only and MUST NOT become quotation functionality
+  (D-CRM-10, OPEN).
+- **Automatic lead matching, linking, or merging against existing Parties**
   (Party SPEC §2.2: no automatic matching). Campaign enrolment MUST NOT
   become a back door to automatic matching.
 - Per-organization custom pipeline stages, multi-currency conversion / FX,
-  automatic creation of a Sales quote or order on win, and team / round-robin
-  assignment — these are the canonical spec's other v1 non-goals and are
+  automatic creation of a Sales quote or order on win, and team /
+  round-robin assignment — the canonical spec's other v1 non-goals,
   unaffected by this file.
-
-Campaigns / marketing automation are also recorded as an explicit v1 non-goal
-in PLATFORM-ADMIN-SPEC §1.2 (per the split brief; that spec is the global
-mapping source for this statement). The canonical CRM spec §1.2 and D-CRM-11
-(§14) are the CRM-side source of truth for the same boundary.
-
----
 
 ## 2. Domain model and boundaries
 
-### 2.1 Future entities (sketch only — no tables exist)
+### 2.1 Entities
 
-| Entity | Would own (future) | Description |
+| Entity | Owns | Description |
 |---|---|---|
-| **Campaign** | Campaign (future) | A named marketing effort: goal, audience definition, content template reference, schedule, status. |
-| **Segment** | Campaign / Party (future, undecided — see D-CRM-9) | A named, reusable audience definition over Leads and Parties. Ownership is **undecided**: D-CRM-9 defers tags / segmentation to Party, so a future campaign spec MUST NOT assume CRM owns segments. |
-| **Campaign enrolment / recipient** | Campaign (future) | One addressee of one campaign: the Lead or Party addressed, send state, suppression state. |
-| **Campaign send / message** | Campaign (future) | One send (one-off or one step of a sequence) to one recipient, with its delivery outcome. |
-| **Campaign event** | Campaign (future) | A tracking event: delivered, opened, clicked, bounced, unsubscribed, complained. |
+| **Campaign** | Campaign | A named marketing effort: name, channel, dates, cost, status. The only campaign-owned aggregate. |
+| **Campaign recipient** | Campaign | One addressee of one campaign: the Lead or converted Party addressed, recorded at enrolment time. A static snapshot, not a rule. |
+| **Lead attribution** | Lead (reference only) | A Lead's `campaign_id`: the campaign that sourced it, first-touch. Stored on the Lead row, set at creation, immutable. Campaign owns no Lead field beyond this reference. |
 
-None of the above exists in v1. No row, table, contract, or DTO for any of
-them may be created until §12 is satisfied.
+No other campaign entity exists in v1. In particular there is no send,
+no message, no tracking event, no segment, and no suppression record.
 
-### 2.2 What campaign would own and must not touch (future)
+### 2.2 What campaign owns and must not touch
 
-A future campaign implementation would own only its own campaign, enrolment,
-send, and tracking records. It **must not**:
+Campaign owns only its own campaign rows and recipient rows, plus the
+`campaign_id` reference written onto a Lead at creation. It **must not**:
 
 - **Query Party tables directly.** All Party reads go through the Party
   service (canonical CRM spec INV-CRM-2, referenced from `../README.md`).
-  Audience building MUST resolve Parties through that service.
+  A recipient that is a Party is resolved through that service; the
+  campaign stores the Party id as a plain `uuid` soft reference (no DB FK
+  into Party tables).
 - **Create a parallel customers table, or a parallel contacts table.**
-  Party is the only customer identity (INV-CRM-3). A campaign recipient list
-  is a *reference* to Leads / Parties for one campaign, not a second contact
+  Party is the only customer identity (INV-CRM-3). A recipient list is a
+  *reference* to Leads / Parties for one campaign, not a second contact
   master, and MUST NOT be synced into a standing contact collection.
 - **Write to Sales, Inventory, Purchasing, or Accounting tables**, or call
   their private services/repositories (INV-CRM-4).
-- **Send mail directly.** Sending, deliverability, bounce handling, and
-  unsubscribe enforcement belong to the platform's notification / email
-  infrastructure; campaign would request sends through it and record the
-  outcomes. The provider, the sending domain, and consent handling are all
-  future decisions — this file chooses none of them.
-- **Post journals, move stock, create invoices, or change an organization's
-  entitlement or module state.**
+- **Send mail directly, or at all in v1.** There is no send path.
+- **Post journals, move stock, create invoices, or change an
+  organization's entitlement or module state.**
+- **Own segments.** Audience building is a static list (CAM-R3). If
+  segmentation is ever decided (D-CRM-9), a later spec revision owns that
+  change; this spec MUST NOT assume CRM owns segments.
 
-### 2.3 Relationships (future sketch)
+### 2.3 Relationships
 
-- One Campaign → zero or more Segments (audience definition); one Segment →
-  zero or more Campaigns that use it. Whether a segment is CRM-owned or
-  Party-owned is undecided (D-CRM-9).
-- One Campaign → zero or more Enrolments; one Enrolment → exactly one
-  addressee — a Lead **or** a Party, never both, never neither (by analogy
-  with canonical CRM R11; the future spec must confirm this rule).
-- One Enrolment → zero or more Sends; one Send → zero or more Tracking
-  events.
-- A Lead records its source today as a fixed `LeadSource` value (canonical
-  spec §5.2: `WEBSITE`, `REFERRAL`, `WALK_IN`, `PHONE`, `SOCIAL`, `EVENT`,
-  `OTHER`). Campaign attribution in future would mean: a Lead created from a
-  campaign link / form records that campaign as its source, in addition to
-  (not instead of) the fixed source list. Whether that is a new source value,
-  a separate `campaign_id` reference, or both, is a future decision. **No
-  change to `LeadSource` is authorised by this file.**
-- An Opportunity's win / loss is a CRM state change only (§9 of the canonical
-  spec). Campaign influence on an Opportunity would be reporting-only
-  attribution, never a trigger for a Sales document.
+- One Campaign → zero or more Recipients; one Recipient → exactly one
+  addressee — a Lead **or** a converted Party, never both, never neither
+  (by analogy with canonical CRM R11).
+- One Lead → zero or one Campaign (`campaign_id`, nullable): the campaign
+  that sourced it, first-touch (CAM-R2). A Lead created without a campaign
+  stays unattributed (`campaign_id` NULL).
+- One converted Party → zero or more Campaigns that listed it as a
+  recipient. Recipient rows are never back-filled from attribution: a Lead
+  attributed to a campaign is **not** automatically a recipient of it, and
+  a recipient is **not** automatically attributed — the two are separate
+  facts.
+- An Opportunity's win / loss is a CRM state change only (canonical spec
+  §9). Campaign influence on an Opportunity is reporting-only attribution
+  through its Lead's `campaign_id`, never a trigger for a Sales document.
 
-### 2.4 Invariants (future — to be confirmed at promotion)
+### 2.4 Invariants
 
-No campaign invariant is in force in v1. The following are the invariants a
-future implementable spec is expected to confirm (from `../README.md` and the
-canonical spec), not invariants this file creates:
+- Every campaign row carries a non-null `organization_id`, and every query
+  is scoped by it (cf. INV-CRM-5).
+- Disabling the campaign area never deletes campaign data (cf. INV-CRM-7,
+  CAM-R6).
+- Campaigns work with Sales disabled (cf. INV-CRM-8); no campaign action
+  requires Sales.
+- Money, if a campaign carries a cost, is `bigint` minor units plus
+  `currency_code`, with no FX conversion (cf. INV-CRM-6, CAM-R8). Cost is
+  optional (nullable) — a campaign with unknown cost has `cost_minor`
+  NULL.
+- Attribution is first-touch and immutable (CAM-R2). No campaign action
+  may rewrite a Lead's `campaign_id`.
 
-- Every campaign row would carry a non-null `organization_id`, and every
-  query would be scoped by it (cf. INV-CRM-5).
-- Disabling the campaign area would never delete campaign data (cf. INV-CRM-7,
-  R14).
-- Campaigns would work with Sales disabled (cf. INV-CRM-8); a campaign send
-  MUST NOT require Sales.
-- Money, if a campaign ever carries a budget or cost, would be `bigint` minor
-  units plus `currency_code`, with no FX conversion (cf. INV-CRM-6, R4).
-  No budget / cost field is specified here.
+## 3. Lifecycle and status model
 
----
+### 3.1 Campaign status
 
-## 3. Lifecycle and status model (future sketch only)
+| Status | Meaning | Entry |
+|---|---|---|
+| `DRAFT` | Being set up: name, channel, dates, cost, recipients may change. No reporting restriction. | Creation |
+| `ACTIVE` | Running: the campaign window is open; recipients may still be added; leads may be attributed to it. | `activateCampaign` from `DRAFT` |
+| `COMPLETED` | Ended: the window is closed; reporting only. No new recipients, no new attribution. | `completeCampaign` from `ACTIVE` |
+| `CANCELLED` | Abandoned: reporting only. No new recipients, no new attribution. | `cancelCampaign` from `DRAFT` or `ACTIVE` |
 
-No lifecycle exists in v1. The statuses below are a **discussion sketch** for
-the future spec author; they are not states any code may implement, and the
-future spec is free to replace them.
+Status changes only through the lifecycle methods in §6.3
+(`activateCampaign`, `completeCampaign`, `cancelCampaign`). A generic
+`PATCH` supplying a status field MUST be rejected with
+`CRM_INVALID_TRANSITION` (409) (CAM-R5). There is no reopen: `COMPLETED`
+and `CANCELLED` are terminal.
 
-- Campaign (sketch): `DRAFT` → `SCHEDULED` → `SENDING` → `SENT` /
-  `COMPLETED`; `PAUSED` from `SCHEDULED` / `SENDING`; `CANCELLED` from
-  `DRAFT` / `SCHEDULED` / `PAUSED`. A sent campaign would be terminal except
-  for reporting.
-- Enrolment / recipient (sketch): `PENDING` → `SENT` → `DELIVERED` /
-  `BOUNCED`; `UNSUBSCRIBED` and `SUPPRESSED` as terminal suppression states
-  that block all future sends to that addressee.
-- Send / sequence step (sketch): `QUEUED` → `SENT` → `DELIVERED` / `FAILED`
-  (retry policy undecided — a future decision, not specified here).
+**Attribution and status.** A Lead may be attributed to a campaign only
+while that campaign is `DRAFT` or `ACTIVE`. Attributing to a `COMPLETED`
+or `CANCELLED` campaign is rejected (`CRM_CAMPAIGN_NOT_ATTRIBUTABLE`,
+409). Attributing to a `DRAFT` campaign is allowed — the campaign is
+being set up and leads are already arriving from it.
 
-Unsubscribe and bounce handling are the only lifecycle points this file
-insists on for the future: an unsubscribe MUST suppress future sends to that
-addressee across all campaigns in the organization, and a hard bounce MUST
-suppress future sends to that address. The mechanism (platform-level
-suppression list vs campaign-owned flag) is undecided.
+**Recipients and status.** Recipients may be added or removed while the
+campaign is `DRAFT` or `ACTIVE` only. A `COMPLETED` or `CANCELLED`
+campaign's recipient list is frozen (read-only).
 
----
+### 3.2 Recipient lifecycle
 
-## 4. Business rules (future sketch — none in force in v1)
+A recipient row has no status of its own in v1: it exists (enrolled) or
+it does not (removed). Removal is a hard delete of the recipient row
+only — it deletes no Lead, no Party, and no campaign, and it is audited
+(CAM-R9). There is no suppression state in v1 (no sending, §1.2).
 
-There are **no** normative business rules for campaign in v1. The candidate
-rules below are prompts for the future spec author, numbered `CAM-R#` so they
-cannot be confused with the canonical CRM rules R1–R15:
+## 4. Business rules
 
-- **CAM-R1 (candidate)** — Tenant isolation: every campaign read and write
-  scoped by `organization_id`, from the authenticated session.
-- **CAM-R2 (candidate)** — No send without consent / suppression check: a
-  send MUST be refused for an unsubscribed, bounced, or suppressed addressee.
-- **CAM-R3 (candidate)** — Audience is a snapshot plus a rule: sending to a
-  segment MUST resolve the segment at send time and record exactly who was
-  addressed; later segment changes MUST NOT rewrite send history.
-- **CAM-R4 (candidate)** — No silent status writes: campaign status changes
-  only through lifecycle methods, never by a generic `PATCH` of a status
-  field (cf. canonical R10).
-- **CAM-R5 (candidate)** — Every send and every status change is audited,
-  with actor, organization, record id, previous and new values, and no
-  personal data in log metadata (cf. canonical R15).
-- **CAM-R6 (candidate)** — A campaign send MUST NOT create a Sales document,
-  invoice, journal, or stock movement.
-
-None of CAM-R1–CAM-R6 is approved, and none may be cited as a requirement
-until a promoted spec adopts it.
-
----
-
-## 5. Database design (deferred schema sketch only)
-
-**No migration. No table creation. No seeding.** This section is a sketch of
-what a future spec *might* name, so the future author can see the shape that
-was in mind. Naming a table here does not reserve the name, and no agent may
-create any of these tables, or reference them from code, on the basis of this
-file.
-
-| Proposed name only — DO NOT CREATE | Sketch purpose and key fields (indicative only) |
+| ID | Rule |
 |---|---|
-| `crm_campaigns` | `id`, `organization_id`, `name`, `goal` (text), `status`, `scheduled_at`, `created_at`, `updated_at`, `deleted_at`. |
-| `crm_campaign_segments` | Only if CRM (not Party) owns segments — **undecided, D-CRM-9**. `id`, `organization_id`, `name`, audience rule (format undecided). |
-| `crm_campaign_enrolments` | `id`, `organization_id`, `campaign_id`, `lead_id` XOR `party_id` (soft reference to Party — no DB FK into Party tables), send / suppression state. |
-| `crm_campaign_sends` | `id`, `organization_id`, `campaign_id`, `enrolment_id`, template reference, `sent_at`, delivery outcome. |
-| `crm_campaign_events` | `id`, `organization_id`, `send_id`, `type` (`DELIVERED` \| `OPENED` \| `CLICKED` \| `BOUNCED` \| `UNSUBSCRIBED` \| `COMPLAINED`), `occurred_at`. |
+| CAM-R1 | **Tenant isolation.** Every campaign read and write is scoped by `organization_id` from the authenticated session, never from a client-supplied tenant id alone. Cross-organization references are impossible by construction; other-org rows return 404 / empty. |
+| CAM-R2 | **First-touch attribution, immutable.** A Lead's `campaign_id` is set only at lead creation (from the create request, when the caller supplies a campaign of the same organization in `DRAFT` or `ACTIVE` status). It is never overwritten by a later campaign, never changed by an update, and never cleared. A generic update supplying `campaign_id` is rejected (`CRM_INVALID_TRANSITION`, 409). A Lead created without a campaign stays unattributed (`campaign_id` NULL). |
+| CAM-R3 | **Static recipient lists, no segments.** A recipient is added explicitly, one addressee at a time, and is a snapshot: exactly one of `lead_id` / `party_id`, both soft references (no DB FK into Party tables), belonging to the same organization as the campaign. The addressee MUST be a Lead or a **converted** Party (a Party with an active `CUSTOMER` role, resolved via the Party service). Later changes to the Lead / Party do not rewrite the recipient row. There is no segment table, no audience rule, and no re-resolution. |
+| CAM-R4 | **No sending in v1.** There is no send endpoint, no sequence, and no tracking event. Any request that would send, schedule a send, or record a delivery/open/click/bounce event has no endpoint to call. Sending is a phase-2 concern whose prerequisite is platform email infrastructure (§12, row 4). |
+| CAM-R5 | **No silent status writes.** Campaign status changes only through the lifecycle methods in §6.3. A generic `PATCH` supplying a `status` field is rejected with `CRM_INVALID_TRANSITION` (409). |
+| CAM-R6 | **Disable never deletes.** Disabling or suspending the `crm` module MUST NOT delete, archive-away, or purge any campaign row, recipient row, or audit record, and MUST NOT set `deleted_at` on any row. While disabled, writes MUST be rejected (`CRM_MODULE_DISABLED`, 403). Re-enabling MUST restore the exact prior state, including stored role permissions, without rewriting role assignments. |
+| CAM-R7 | **No Sales / accounting / inventory effects.** A campaign action MUST NOT post journal entries, create invoices, credit notes, payments, or receivables, reserve or move stock, or create a Sales document of any kind. Campaign-attributed revenue is reporting-only (§10) and MUST NOT become quotation functionality (D-CRM-10). |
+| CAM-R8 | **Money is `bigint` minor units + `currency_code`, no FX.** `cost_minor` is a `bigint` of minor currency units, `>= 0`, or NULL when the cost is unknown. No float / decimal money, no FX conversion. Reporting MUST group sums by currency, never sum across currencies. |
+| CAM-R9 | **Every mutation is audited.** Every campaign create, update, status change, recipient add/remove, and delete writes an audit / activity-log entry with actor, organization, record id, previous value, new value and timestamp, in the same transaction as the state change where the driver allows it. Audit metadata MUST contain ids and field names only — no personal data (names, emails, phones) in log metadata. Audit entries are never deleted. |
 
-Constraints the future spec is expected to consider (not imposed here):
-one addressee per enrolment (cf. §2.3); soft references to Party, never a DB
-foreign key into Party tables (cf. canonical spec §5.1); `organization_id`
-non-null on every row; soft delete via `deleted_at`; money (if any) as
-`bigint` minor units. One logical change per migration; never hand-edit
-generated SQL — per `../README.md` and the canonical spec §5.6, when (and
-only when) a migration is eventually authorised.
 
----
+## 5. Database design
 
-## 6. Contracts and API (future sketch only)
+**Tables created in v1:** `crm_campaigns`, `crm_campaign_recipients`, plus
+one nullable column on the existing `crm_leads` table. No other table is
+created. In particular there is no send table, no tracking-event table, no
+segment table, and no suppression table in v1.
 
-**No routes exist in v1. No endpoints are specified.** The sketch below shows
-the shape a future API *might* take, under the canonical route prefix
-convention (`/organizations/{orgId}/crm/…`, canonical spec §6.1, ⚠ verify at
-promotion). It is not an API contract.
+### 5.1 `crm_campaigns`
 
-| Future endpoint (sketch — DO NOT IMPLEMENT) | Purpose (future) | Permission (sketch — DO NOT REGISTER) |
+| Column | Type | Notes |
 |---|---|---|
-| `GET /organizations/{orgId}/crm/campaigns` | List campaigns. | `list:campaign` (planned) |
-| `POST /organizations/{orgId}/crm/campaigns` | Create a campaign (draft). | `create:campaign` (planned) |
-| `GET /organizations/{orgId}/crm/campaigns/{id}` | Get one campaign (with audience summary). | `read:campaign` (planned) |
-| `POST /organizations/{orgId}/crm/campaigns/{id}/schedule` | Schedule a draft campaign. | `update:campaign` (planned) |
-| `POST /organizations/{orgId}/crm/campaigns/{id}/send` | Send / start sending. | `update:campaign` (planned) |
-| `POST /organizations/{orgId}/crm/campaigns/{id}/cancel` | Cancel a draft / scheduled campaign. | `update:campaign` (planned) |
-| `GET /organizations/{orgId}/crm/campaigns/{id}/recipients` | List enrolments and their send state. | `list:campaign` (planned) |
-| `GET /organizations/{orgId}/crm/campaigns/{id}/events` | List tracking events. | `list:campaign` (planned) |
+| `id` | `uuid` PK, default `gen_random_uuid()` | |
+| `organization_id` | `uuid` NOT NULL | Tenant scope (CAM-R1); indexed, first in tenant indexes |
+| `name` | `text` NOT NULL | Non-empty; max 200 chars (contract-level) |
+| `channel` | `campaign_channel` enum NOT NULL | See §5.4 |
+| `status` | `campaign_status` enum NOT NULL, default `'DRAFT'` | See §3.1 |
+| `start_date` | `date` NULL | Campaign window start; NULL = no start bound |
+| `end_date` | `date` NULL | Campaign window end; NULL = no end bound; CHECK `end_date IS NULL OR start_date IS NULL OR end_date >= start_date` |
+| `cost_minor` | `bigint` NULL | Cost in minor units, `>= 0` when present (CAM-R8); NULL = unknown cost |
+| `currency_code` | `varchar(3)` NULL | Required when `cost_minor` is present, MUST be NULL when `cost_minor` is NULL; CHECK enforces both directions |
+| `owner_id` | `uuid` NOT NULL | Single owner in v1 (cf. canonical R5); a user of the organization |
+| `created_at` / `updated_at` | `timestamptz` NOT NULL, default `now()` | |
+| `deleted_at` | `timestamptz` NULL | Soft delete only |
 
-Service methods, Zod schemas, DTOs, error codes (`UPPER_SNAKE`, e.g. a future
-`CAMPAIGN_NOT_FOUND`), and idempotency rules are all **unspecified** and must
-be written from scratch by the future spec author. No campaign error code
-exists in v1 and none may be added by citing this file.
+Indexes: `(organization_id, status)`, `(organization_id, created_at DESC)`.
+Unique: none beyond PK (campaign names are not unique).
 
-**No global AC/R applies to campaign implementation in v1** — restated here
-because §6 is where an implementer would look for it: there is no campaign
-implementation in v1, so no acceptance criterion and no business rule governs
-one.
+### 5.2 `crm_campaign_recipients`
 
----
-
-## 7. UI (future sketch only)
-
-No screens exist in v1. A future UI *might* include, under the canonical
-feature-folder convention (`features/crm-module`, canonical spec §7):
-
-- A campaign list (name, status, audience size, sent / delivered / opened
-  counts, scheduled date), with an empty state such as "No campaigns yet".
-- A campaign detail: audience definition, content/template reference,
-  schedule, send history, tracking summary, and the suppression list.
-- A campaign builder: name, goal, audience (segment picker), content, and
-  schedule — draft-only until scheduled.
-- A recipient view: who was addressed, per-recipient delivery state, and
-  unsubscribe / bounce flags.
-- Copy keys in a future `campaign` (or `crm`) locale namespace, English and
-  Arabic parity, RTL behaviour — per `../README.md`; no keys are defined here.
-
-The UI is a usability layer only; every future server operation remains
-protected by the module gate and permissions (§8).
-
----
-
-## 8. Permissions (future sketch only — nothing registered)
-
-**No campaign permission exists in v1. No registry entry exists or may be
-added.** The sketch below is the shape a future registry entry *might* take;
-it is not a proposal to register it.
-
-| Resource (planned) | Actions (planned) | Meaning (future) |
+| Column | Type | Notes |
 |---|---|---|
-| `campaign` | `list:campaign`, `create:campaign`, `read:campaign`, `update:campaign`, `delete:campaign` | `delete:campaign` would be soft-delete only; deleting a sent campaign MUST NOT delete its send / tracking history. |
+| `id` | `uuid` PK, default `gen_random_uuid()` | |
+| `organization_id` | `uuid` NOT NULL | Tenant scope; indexed, first in tenant indexes |
+| `campaign_id` | `uuid` NOT NULL, FK → `crm_campaigns.id` | Same-organization enforced by service (CAM-R3); DB CHECK cannot cross tables — the service rejects cross-org enrolment |
+| `lead_id` | `uuid` NULL, soft reference | Exactly one of `lead_id` / `party_id` NOT NULL (DB CHECK); no DB FK into Party tables; no FK into `crm_leads` either (soft reference, consistent with the CRM pattern for Party ids) |
+| `party_id` | `uuid` NULL, soft reference | See above; the Party MUST have an active `CUSTOMER` role at enrolment (resolved via the Party service, CAM-R3) |
+| `created_at` | `timestamptz` NOT NULL, default `now()` | Enrolment snapshot time |
 
-Default grants for built-in roles are **undecided** and must be proposed by
-the future spec (P0 of that work must confirm against how built-in roles hold
-the closest business resource, per the canonical spec §8 pattern). The module
-gate runs before any permission check. Portal users are out of scope for the
-future sketch unless a later decision adds them.
+Indexes: `(organization_id, campaign_id)`, `(organization_id, lead_id)`,
+`(organization_id, party_id)`. Unique: `(campaign_id, lead_id)` and
+`(campaign_id, party_id)` where the respective column is NOT NULL — the
+same addressee cannot be enrolled twice in one campaign.
 
----
+### 5.3 Lead attribution column
+
+`crm_leads` gains one nullable column, added by the campaign migration
+(append-only, one logical change per migration):
+
+| Column | Type | Notes |
+|---|---|---|
+| `campaign_id` | `uuid` NULL | Soft reference to `crm_campaigns.id` (no DB FK). Set only at lead creation (CAM-R2); the service rejects any later write. Index `(organization_id, campaign_id)` for reporting. |
+
+No change to the fixed `LeadSource` enum. Attribution is a separate
+reference, not a new source value.
+
+### 5.4 Enums
+
+- `campaign_channel`: `EMAIL` | `SOCIAL_MEDIA` | `EVENT` |
+  `ADVERTISING` | `REFERRAL` | `OTHER`. The channel records where the
+  campaign ran; it is descriptive only and implies no sending capability
+  in v1 — an `EMAIL` channel campaign still sends nothing.
+- `campaign_status`: `DRAFT` | `ACTIVE` | `COMPLETED` | `CANCELLED`
+  (§3.1).
+
+### 5.5 Constraints the implementation must enforce
+
+- One addressee per enrolment (CAM-R3, §2.3); enforced by DB CHECK +
+  service validation + the unique indexes in §5.2.
+- Soft references to Party, never a DB foreign key into Party tables (cf.
+  canonical spec §5.1).
+- `organization_id` non-null on every row; soft delete via `deleted_at`
+  on campaigns (recipient rows are hard-deleted on removal, §3.2).
+- Money (cost) as `bigint` minor units; one logical change per migration;
+  never hand-edit generated SQL — per `../README.md` and canonical spec
+  §5.6.
+
+## 6. Contracts and API
+
+Route prefix follows the canonical convention
+(`/organizations/{orgId}/crm/…`, canonical spec §6.1, ⚠ verify at
+CAM-P0). All endpoints are permission-checked and module-gated
+(`requireModule('crm')`, once registered); the module gate runs before
+the permission check.
+
+### 6.1 Endpoints
+
+| Endpoint | Purpose | Permission |
+|---|---|---|
+| `GET /organizations/{orgId}/crm/campaigns` | List campaigns (filter by `status`, `channel`; paginated) | `list:campaign` |
+| `POST /organizations/{orgId}/crm/campaigns` | Create a campaign in `DRAFT` | `create:campaign` |
+| `GET /organizations/{orgId}/crm/campaigns/{id}` | Get one campaign (with recipient count) | `read:campaign` |
+| `PATCH /organizations/{orgId}/crm/campaigns/{id}` | Update name / channel / dates / cost / owner. A `status` field in the body is rejected (`CRM_INVALID_TRANSITION`, 409, CAM-R5) | `update:campaign` |
+| `DELETE /organizations/{orgId}/crm/campaigns/{id}` | Soft-delete a campaign (sets `deleted_at`); recipients and attribution history are retained | `delete:campaign` |
+| `POST /organizations/{orgId}/crm/campaigns/{id}/activate` | `DRAFT` → `ACTIVE` | `update:campaign` |
+| `POST /organizations/{orgId}/crm/campaigns/{id}/complete` | `ACTIVE` → `COMPLETED` | `update:campaign` |
+| `POST /organizations/{orgId}/crm/campaigns/{id}/cancel` | `DRAFT` / `ACTIVE` → `CANCELLED` | `update:campaign` |
+| `GET /organizations/{orgId}/crm/campaigns/{id}/recipients` | List recipients (paginated, with addressee summary) | `list:campaign` |
+| `POST /organizations/{orgId}/crm/campaigns/{id}/recipients` | Enrol one addressee (`lead_id` XOR `party_id`) | `update:campaign` |
+| `DELETE /organizations/{orgId}/crm/campaigns/{id}/recipients/{recipientId}` | Remove one recipient (hard delete of the recipient row only) | `update:campaign` |
+| `GET /organizations/{orgId}/crm/campaigns/{id}/report` | Per-campaign report (§10): leads sourced, converted leads, won opportunities, revenue by currency | `read:campaign` |
+
+There is **no** send endpoint, no schedule endpoint, and no tracking
+endpoint in v1 (CAM-R4). A `POST …/send` MUST NOT be added by citing
+this spec.
+
+### 6.2 Service methods
+
+Six mandatory `Result`-returning methods (canonical pattern) plus the
+lifecycle and recipient methods:
+
+- `listCampaigns`, `getCampaign`, `createCampaign`, `updateCampaign`,
+  `deleteCampaign` (soft delete), `restoreCampaign` (clear `deleted_at`;
+  restores the exact prior state).
+- Lifecycle: `activateCampaign`, `completeCampaign`, `cancelCampaign`
+  (§6.3).
+- Recipients: `listRecipients`, `addRecipient`, `removeRecipient`.
+- Reporting: `getCampaignReport` (§10).
+
+### 6.3 Lifecycle rules
+
+- `activateCampaign`: `DRAFT` → `ACTIVE` only; any other source state is
+  rejected with `CRM_INVALID_TRANSITION` (409).
+- `completeCampaign`: `ACTIVE` → `COMPLETED` only; otherwise 409.
+- `cancelCampaign`: `DRAFT` / `ACTIVE` → `CANCELLED` only; otherwise 409.
+- `COMPLETED` and `CANCELLED` are terminal: no lifecycle method, no
+  recipient add/remove, and no new attribution may touch them (CAM-R2,
+  §3.1).
+- Every lifecycle transition writes an audit entry (CAM-R9).
+
+### 6.4 Attribution hook on lead creation
+
+Lead creation accepts an optional `campaign_id` in the create request.
+The lead service (not the campaign service) validates it: the campaign
+MUST exist, belong to the same organization, and be in `DRAFT` or
+`ACTIVE` status; otherwise creation is rejected
+(`CRM_CAMPAIGN_NOT_ATTRIBUTABLE`, 409). On success the Lead row stores
+`campaign_id` and it is returned in the Lead DTO. No other write path
+sets `campaign_id`: lead update rejects a `campaign_id` field
+(`CRM_INVALID_TRANSITION`, 409, CAM-R2), and conversion does not touch
+it — the converted Party carries no campaign reference; attribution lives
+on the Lead and is reported through it.
+
+### 6.5 Error codes (UPPER_SNAKE)
+
+| Code | Meaning |
+|---|---|
+| `CRM_CAMPAIGN_NOT_FOUND` | Campaign id does not exist (or is soft-deleted / other-org → 404) |
+| `CRM_CAMPAIGN_NOT_ATTRIBUTABLE` | Lead attribution to a campaign that does not exist, is other-org, or is `COMPLETED` / `CANCELLED` |
+| `CRM_CAMPAIGN_RECIPIENT_REQUIRED` | Enrolment supplies neither `lead_id` nor `party_id`, or both |
+| `CRM_CAMPAIGN_RECIPIENT_INVALID` | Addressee does not exist, is other-org, or (for a Party) has no active `CUSTOMER` role |
+| `CRM_CAMPAIGN_RECIPIENT_DUPLICATE` | Addressee already enrolled in this campaign (409) |
+| `CRM_CAMPAIGN_FROZEN` | Recipient add/remove on a `COMPLETED` / `CANCELLED` campaign (409) |
+| `CRM_INVALID_TRANSITION` | Illegal lifecycle move, or a `status` / `campaign_id` field in a generic update (409) |
+| `CRM_MODULE_DISABLED` | Write while the `crm` module is disabled (403) |
+| `CRM_CAMPAIGN_COST_INVALID` | `cost_minor` negative, or `cost_minor` / `currency_code` supplied without the other (422) |
+
+### 6.6 Phase-2 prerequisite (not v1)
+
+Sending, sequences and tracking require platform email infrastructure:
+a send API, delivery and bounce webhooks, and a suppression list keyed by
+address, owned by the platform — with consent, bounces and unsubscribes
+handled there, not in the campaign module. Provider and sending domain
+are the owner's decision when that platform piece is scheduled. The
+owner's recorded guidance: marketing mail MUST be sent from a **separate
+subdomain**, so spam complaints cannot hurt password-reset and invoice
+emails. No phase-2 work starts until that infrastructure exists and this
+spec is revised to reference it.
+
+## 7. UI
+
+Screens live under the canonical feature-folder convention
+(`features/crm-module`, canonical spec §7), in the CRM sidebar group
+alongside Lead / Deal / Activity:
+
+- **Campaign list** (`/crm/campaigns`): name, channel, status, dates,
+  cost (with currency), recipient count, attributed-lead count; filters
+  by status and channel; empty state "No campaigns yet".
+- **Campaign detail** (`/crm/campaigns/$campaignId`): fields, status
+  with lifecycle buttons (Activate / Complete / Cancel, only the legal
+  moves shown), recipient list with add/remove, attribution summary, and
+  the §10 report (leads sourced, converted, won, revenue by currency).
+- **Campaign form** (create / edit): name, channel, dates, cost +
+  currency, owner. Status is never an editable form field.
+- **Lead detail attribution display**: a Lead attributed to a campaign
+  shows the campaign name (linking to the campaign detail); an
+  unattributed Lead shows nothing. Lead create/edit forms accept an
+  optional campaign picker (only `DRAFT` / `ACTIVE` campaigns of the
+  organization); the picker is hidden once the Lead has a `campaign_id`.
+- Copy keys in the `campaign` locale namespace (or the `crm` namespace if
+  that is the established pattern at implementation time), English and
+  Arabic parity, RTL behaviour — per `../README.md`; no keys are defined
+  here. Every server operation remains protected by the module gate and
+  permissions (§8); the UI is a usability layer only.
+
+## 8. Permissions
+
+| Resource | Actions | Meaning |
+|---|---|---|
+| `campaign` | `list:campaign`, `create:campaign`, `read:campaign`, `update:campaign`, `delete:campaign` | `delete:campaign` is soft-delete only; deleting a campaign MUST NOT delete its recipient rows, its attributed Leads, or its audit history. Recipient add/remove is `update:campaign`. |
+
+Registry entry: resource `campaign` with `productModule: 'crm'`
+(D-CRM-8 interim: one resource per CRM area). Default grants for
+built-in roles follow the closest business resource (`opportunity`) at
+implementation time and MUST be proposed in CAM-P1 and confirmed at
+CAM-G1. The module gate runs before any permission check. Portal users
+are out of scope.
 
 ## 9. Accounting and inventory effects
 
-**None — now or in future.**
+**None — now or in v1.**
 
-- A campaign MUST NOT post journal entries, create invoices, credit notes,
-  payments, or receivables.
+- A campaign MUST NOT post journal entries, create invoices, credit
+  notes, payments, or receivables.
 - A campaign MUST NOT reserve, issue, receive, or move stock.
-- A campaign send, open, click, or unsubscribe MUST NOT create a Sales
-  document of any kind.
-- If a future integration is ever approved (e.g. campaign-attributed revenue
-  reporting), it MUST be specified as a new, explicit integration section in
-  the promoted spec — event or service call, idempotency key, and the exact
-  effect — and MUST NOT be added silently inside a send method (cf. canonical
-  spec §9).
+- A campaign create, status change, recipient add/remove, or report read
+  MUST NOT create a Sales document of any kind.
+- Campaign-attributed revenue (§10) is computed from Opportunities that
+  were won through the normal Deal flow; the report reads Deal state, it
+  never writes it and never triggers a commercial document.
+- If a future integration is ever approved (e.g. campaign-attributed
+  revenue posting), it MUST be specified as a new, explicit integration
+  section in a revised spec — event or service call, idempotency key, and
+  the exact effect — and MUST NOT be added silently inside a report or
+  lifecycle method (cf. canonical spec §9).
 
----
+## 10. Reporting and reconciliation
 
-## 10. Reporting and reconciliation (future sketch only)
+`GET /organizations/{orgId}/crm/campaigns/{id}/report` returns live
+aggregates for one campaign (no reporting table or snapshot in v1):
 
-No reports exist in v1. A future implementation *might* report:
+- **Leads sourced:** count of Leads with `campaign_id` = this campaign
+  (first-touch, CAM-R2).
+- **Converted leads:** count of those Leads with status `CONVERTED`.
+- **Opportunities won:** count of Opportunities whose Lead is attributed
+  to this campaign and whose stage is `WON`.
+- **Revenue:** sum of `amount_minor` of those won Opportunities, grouped
+  by `currency_code`, never summed across currencies (CAM-R8).
+- **Cost:** the campaign's `cost_minor` + `currency_code` as stored
+  (NULL when unknown). No ROI is computed in v1 — cost and revenue are
+  reported side by side, in their own currencies, and any ROI is a
+  human judgement, not a stored number.
 
-- **Delivery funnel by campaign:** sent → delivered → opened → clicked,
-  plus bounced, unsubscribed, and complained counts.
-- **Attribution:** Leads created and Opportunities won where the Lead's
-  campaign source is this campaign (see §2.3) — reporting-only, never a
-  trigger for a commercial document.
-- **Suppression list:** unsubscribed / bounced addressees per organization,
-  and whether each suppression is still in force.
-- **Audience reconciliation:** enrolments recorded at send time vs the
-  segment as currently defined — the send-time snapshot is the record; the
-  segment is not re-resolved for history.
+Reconciliation: attributed Leads are the record — the report counts the
+Lead rows, it does not re-resolve recipients. Recipient rows and
+attribution are separate facts (§2.3); the report MUST NOT count
+recipients as sourced leads. Reports MUST respect module access and
+organization scoping, and MUST NOT include personal data beyond what the
+viewer is permitted to read on the underlying records (cf. canonical
+spec §10).
 
-Reports MUST respect module access and organization scoping, and MUST NOT
-include personal data beyond what the viewer is permitted to read on the
-underlying records (cf. canonical spec §10). No reporting table or snapshot
-is specified here.
+## 11. Acceptance criteria
 
----
+Numbered `CAM-AC#`. Each maps to a test in TEST-PLAN.md.
 
-## 11. Acceptance criteria (PLANNED — none testable in v1)
-
-Numbered `CAM-AC1…`. Each is **PLANNED**: it describes what a future
-implementation would have to demonstrate, and maps to a test that does not
-exist and must not be written in v1. There is **no** `TEST-PLAN.md` for
-campaign.
-
-| ID | Criterion (PLANNED) | Maps to |
+| ID | Criterion | Maps to |
 |---|---|---|
-| CAM-AC1 | A user with `create:campaign` can create a campaign in `DRAFT`; no send, no enrolment, and no Party write occurs on creation. | §2, §6 |
-| CAM-AC2 | A campaign cannot be sent to an unsubscribed or hard-bounced addressee; the send is refused / suppressed for that addressee and the suppression is recorded. | CAM-R2 |
-| CAM-AC3 | Sending a campaign records exactly the addressees resolved at send time; later segment changes do not rewrite send history. | CAM-R3 |
-| CAM-AC4 | A Lead created from a campaign link records that campaign as its attribution source, without changing the fixed `LeadSource` list by stealth and without creating a Party. | §2.3 |
-| CAM-AC5 | A user from organization A cannot read, list, or send organization B's campaigns (404 / empty). | CAM-R1 |
-| CAM-AC6 | With the campaign area disabled, writes are rejected, data is retained, and re-enabling restores the exact prior state. | §2.4 |
-| CAM-AC7 | With Sales disabled, the full campaign flow (create → schedule → send → track) works end to end; no Sales document is created. | §9 |
-| CAM-AC8 | Every campaign status change and every send writes an audit entry with actor, organization, previous and new values; audit metadata contains ids and field names only. | CAM-R5 |
+| CAM-AC1 | A user with `create:campaign` can create a campaign in `DRAFT`; no send, no enrolment, and no Party write occurs on creation. | §2, §6, CAM-R4 |
+| CAM-AC2 | First-touch attribution: a Lead created with a `campaign_id` keeps it; a later campaign cannot overwrite it; a generic update supplying `campaign_id` is rejected (409); a Lead created without a campaign stays unattributed (`campaign_id` NULL); attribution to a `COMPLETED` / `CANCELLED` campaign is rejected (409). | CAM-R2, §6.4 |
+| CAM-AC3 | Static recipient list: a campaign can enrol a Lead or a converted Party, exactly one addressee per enrolment; enrolling the same addressee twice is rejected (409); enrolment records the snapshot at enrolment time and is not re-resolved. | CAM-R3 |
+| CAM-AC4 | Reporting-only revenue: the per-campaign report shows leads sourced, converted leads, won opportunities, and revenue grouped by currency; no campaign action creates a Sales document, invoice, or journal. | §10, CAM-R7 |
+| CAM-AC5 | A user from organization A cannot read, list, update or delete organization B's campaigns (404 / empty). | CAM-R1 |
+| CAM-AC6 | With the campaign area disabled, writes are rejected (`CRM_MODULE_DISABLED`, 403), data is retained, and re-enabling restores the exact prior state. | CAM-R6 |
+| CAM-AC7 | With Sales disabled, the full campaign flow (create → activate → enrol → attribute → complete → report) works end to end; no Sales document is created. | §9, CAM-R7 |
+| CAM-AC8 | Every campaign status change, recipient add/remove, and mutation writes an audit entry with actor, organization, previous and new values; audit metadata contains ids and field names only. | CAM-R9 |
 
-CAM-AC1–CAM-AC8 are **not** acceptance criteria for v1. They become criteria
-only when a promoted spec adopts them (see §12).
+### 11.1 Phase-2 criteria (NOT testable in v1)
 
----
+The planned v0.1 criteria that described sending are deferred, not
+deleted. They become criteria only when the phase-2 prerequisite (§6.6)
+exists and this spec is revised:
 
-## 12. Implementation tasks (none in v1)
+- **P2-AC1 (planned):** A campaign cannot be sent to an unsubscribed or
+  hard-bounced addressee; the send is refused / suppressed for that
+  addressee and the suppression is recorded (platform suppression list).
+- **P2-AC2 (planned):** Sending a campaign records exactly the addressees
+  resolved at send time; later list changes do not rewrite send history.
+- **P2-AC3 (planned):** Delivery, open, click, bounce and unsubscribe
+  events are tracked per send and reported per campaign.
 
-There are **no** implementation tasks, phases, or gates for campaign in v1.
-The table below is the **promotion checklist**: what must happen before
-campaign becomes implementable at all. Until every row is satisfied, §11
-stays PLANNED and §§5–8 stay sketches.
+No test for P2-AC1–P2-AC3 may be written in v1.
 
-| # | Precondition | Done when |
+## 12. Implementation tasks
+
+Phases with task ids, "done when", and gates. Tracker: PROGRESS.md.
+Implementation follows the per-module plan in
+[`IMPLEMENTATION-PLAN.md`](./IMPLEMENTATION-PLAN.md).
+
+| Phase | Title | Tasks | Gate |
+|---|---|---|---|
+| CAM-P0 | Decisions and verification | CAM-P0-01..03 | CAM-G0 |
+| CAM-P1 | Contracts, database, registry | CAM-P1-01..03 | CAM-G1 |
+| CAM-P2 | Server: campaigns, recipients, attribution | CAM-P2-01..03 | CAM-G2 |
+| CAM-P3 | Web: campaign list, detail, recipients | CAM-P3-01..02 | CAM-G3 |
+| CAM-P4 | Reporting, disable, Sales-disabled hardening | CAM-P4-01..02 | CAM-G4 |
+| CAM-P5 | Hardening and acceptance | CAM-P5-01..02 | CAM-G5 |
+
+**Gate CAM-G5:** CAM-AC1–AC8 green; lint, typecheck, unit, integration
+and e2e tests pass. The module is ready for review — **not** for
+self-merge.
+
+### 12.1 Promotion checklist (from planned v0.1 §12) — satisfied
+
+| # | Precondition | Status / evidence |
 |---|---|---|
-| 1 | **Owner demand.** A product owner asks for campaigns / marketing automation explicitly, with a named use case (not "someday"). | A dated, attributed request exists; D-CRM-11 is re-opened on that basis. |
-| 2 | **D-CRM-11 decided.** The decision in §14 is resolved (in scope, with a scope statement) — not left OPEN while work starts. | Decision recorded with rationale; this file's status changes from `Planned` to `Proposed` as a new, implementable spec. |
-| 3 | **Party tags / segmentation decided (D-CRM-9).** Audience building depends on it: CRM-owned segments, Party-owned segments, or a third shape. | D-CRM-9 resolved; §2.1 ownership is no longer "undecided". |
-| 4 | **Email / notification infrastructure decided.** Sending provider, sending domain, consent and suppression handling, and bounce/unsubscribe ingestion are chosen at platform level — not invented inside the campaign module. | Platform decision recorded; campaign spec references it instead of choosing a provider. |
-| 5 | **Separate spec approval.** A new, implementable campaign spec is written from `docs/templates/MODULE-SPEC.md` (§§0–14, full), reviewed, and approved — this planned file is **not** that spec and must not be promoted by editing its status line alone. | Approved spec exists; it defines real R# rules, real AC# criteria, a real TEST-PLAN.md, and real phases with gates. |
-| 6 | **CRM v1 shipped and stable.** Campaign work starts only after the v1 CRM (Leads, Opportunities, Activities) has passed its gates — campaign must not be built on an unproven CRM core, and must not delay v1. | Canonical CRM spec §12, gate G5, is green. |
-| 7 | **Quotations boundary confirmed (D-CRM-10 context).** Campaign-attributed revenue reporting must not become a back door to quoting inside CRM. | D-CRM-10 outcome recorded in the promoted spec; §9 restated there. |
+| 1 | **Owner demand.** A product owner asks for campaigns explicitly, with a named use case. | ✅ 2026-12-01 — owner request: "which campaigns bring in leads that convert, and what revenue they end up producing (reporting only)". Nothing else depends on it. |
+| 2 | **D-CRM-11 decided.** Resolved in scope, with a scope statement — not left OPEN while work starts. | ✅ D-CRM-11 split 2026-12-01: **D-CRM-11a campaigns APPROVED** (in scope, narrowly as §1); **D-CRM-11b support ticketing OPEN**, planned only. See §14. |
+| 3 | **Party tags / segmentation decided (D-CRM-9).** Audience building depends on it. | ✅ Interim confirmed 2026-12-01: static recipient lists, no segment engine; segments deferred to Party. D-CRM-9 stays OPEN; campaign does not own segments. |
+| 4 | **Email / notification infrastructure decided.** | ✅ Deferred as a **phase-2 prerequisite**, recorded in §6.6: v1 sends nothing, so no provider decision is needed for v1. Provider and sending domain are the owner's decision when the platform piece is scheduled; marketing mail from a separate subdomain (owner guidance, 2026-12-01). |
+| 5 | **Separate spec approval.** A new, implementable campaign spec written from `docs/templates/MODULE-SPEC.md`, reviewed and approved. | ⏳ This file (v1.0, 2026-12-01) + IMPLEMENTATION-PLAN.md, PROGRESS.md, TEST-PLAN.md — PR to `dev`, awaiting review. |
+| 6 | **CRM v1 shipped and stable.** | ✅ Lead #236, Deal #237, Activity #238, Pipeline #239 all merged to `dev`; issues #236/#237/#238/#239 and umbrella #235 closed. |
+| 7 | **Quotations boundary confirmed (D-CRM-10 context).** | ✅ Campaign-attributed revenue is reporting-only and MUST NOT become quotation functionality (§9, §10, CAM-R7). D-CRM-10 stays OPEN; no quotation fields in CRM. |
 
-If any row is not satisfied, the correct action is to leave this file as
-`Planned` and do nothing else.
+## 13. Repository checks before implementation
 
----
+CAM-P0 MUST confirm each of these against the repository as it is on
+`dev` — this spec does not assert them, it lists them as checks:
 
-## 13. Repository checks before implementation (future — do not run in v1)
-
-P0 of the *future* promoted spec MUST confirm each of these against the
-repository as it is at that time — this file does not assert them, it lists
-them as checks for that future work:
-
-1. The `crm` product module registration and the permission-registry mechanism
-   (how a new `campaign` resource would be added — enum vs text, migration
-   vs seed).
-2. The route prefix and organization-segment convention (§6.1 of the
-   canonical spec, ⚠ verify).
-3. The module-gate mechanism and how a not-yet-registered sub-area is handled.
-4. The Party service surface available for audience building: how segments /
-   tags (D-CRM-9) are queried, and what `assertActiveRole` covers.
-5. The platform notification / email infrastructure: send API, delivery and
-   bounce webhooks, suppression-list ownership, and rate limits.
+1. The `crm` product module registration and the permission-registry
+   mechanism (how a new `campaign` resource is added — enum vs text,
+   migration vs seed).
+2. The route prefix and organization-segment convention (§6.1, ⚠ verify).
+3. The module-gate mechanism and how a not-yet-registered sub-area is
+   handled.
+4. The Party service surface available for recipient validation: how a
+   converted Party (active `CUSTOMER` role) is resolved, and what
+   `assertActiveRole` covers.
+5. The Lead service surface for the attribution hook (§6.4): where
+   `campaign_id` is accepted at creation and rejected on update.
 6. The audit / activity-log mechanism: how entries are written and what
    metadata is allowed.
 7. The `Result` / `fail` / `handleResult` pattern, closure-based module
-   factories, and the no-`any` rule in the server package (as at promotion).
-8. The web conventions for a new feature area, and the i18next locale setup
-   for a new namespace.
-9. Whether a `validate:modules` task and import-boundary lint exist in CI at
-   that time, and what they check.
-10. The status of the Modular Multi-Industry Platform spec (PR #226) at that
-    time, and of PLATFORM-ADMIN-SPEC §1.2 — re-check both and record any
-    conflict with the promoted spec.
-
----
+   factories, and the no-`any` rule in the server package (as at
+   implementation time).
+8. The web conventions for a new feature area, and the i18next locale
+   setup for a new namespace.
+9. Whether a `validate:modules` task and import-boundary lint exist in CI
+   at that time, and what they check.
+10. The status of the Modular Multi-Industry Platform spec (PR #226,
+    merged 2026-11-29) and of PLATFORM-ADMIN-SPEC §1.2 — re-check both
+    and record any conflict with this spec.
 
 ## 14. Decisions to preserve
 
-### 14.1 Open decisions
+### 14.1 Campaign decisions
 
-| ID | Decision | Status | Safe v1 interim (does not pre-empt the decision) |
+| ID | Decision | Status | Outcome / interim |
 |---|---|---|---|
-| D-CRM-11 | Campaigns / marketing automation and support ticketing: in CRM scope, or planned only? | **OPEN** | **Planned only.** Both are out of v1 (canonical CRM spec §1.2; PLATFORM-ADMIN-SPEC §1.2). No tables, routes, or permissions for them. This file is the campaign half of that record; ticketing has no file of its own in this split. |
-| D-CRM-9 | Contact persons, tags, and segmentation: in CRM, or deferred to Party? | **OPEN** | Deferred to Party. CRM stores only the Lead contact snapshot (canonical spec §2.1); no tags, contact-person, or segmentation tables in v1. Campaign audience building depends on this decision (§12, row 3) — a future campaign spec MUST NOT assume CRM owns segments. |
-| D-CRM-10 | Quotations: estimate-only fields in CRM, or a separate sales-quotation module? | **OPEN** | No quotation fields in CRM. Quoting, orders, and invoices live in Sales (canonical spec §9). Campaign-attributed revenue reporting (§10) MUST NOT become quotation functionality; confirm at promotion (§12, row 7). |
+| D-CRM-11a | Campaigns / marketing automation: in CRM scope, narrowly (attribution + reporting only, no sending)? | **APPROVED 2026-12-01** | In scope, narrowly as §1: campaign records, static recipient lists, first-touch attribution, reporting-only revenue. Sending, sequences and tracking are cut from v1; platform email infrastructure is a phase-2 prerequisite (§6.6). |
+| D-CRM-11b | Support ticketing: in CRM scope, or planned only? | **OPEN** | Planned only. No spec, no build. Split from D-CRM-11 on 2026-12-01 so closing the campaign half does not drag in a ticketing build. |
+| D-CRM-9 | Contact persons, tags, and segmentation: in CRM, or deferred to Party? | **APPROVED 2026-12-02** (Khaled 00:31: contact-person management deferred to Party, no CRM contact directory; tags and segments were covered earlier by the 2026-12-01 19:51 summary) | Deferred to Party. Campaign audiences are static recipient lists only (CAM-R3); no segment table, no audience rule, no re-resolution in v1. |
+| D-CRM-10 | Quotations: estimate-only fields in CRM, or a separate sales-quotation module? | **OPEN** | No quotation fields in CRM. Campaign-attributed revenue is reporting-only and MUST NOT become quotation functionality (§9, CAM-R7). |
 
 ### 14.2 Decisions already made (preserve them)
 
-- Campaigns / marketing automation are **out of v1**; this file is planned-only
-  (canonical spec §1.2, §14.3 D-CRM-11).
-- Support ticketing is likewise planned only and is **not** specified here.
-- No global AC/R applies to campaign implementation in v1 (§0, §6).
-- CRM v1 is Leads, Opportunities, and Activities only; a won opportunity is a
-  CRM state change only and creates no Sales document (canonical spec §9,
-  INV-CRM-8).
-- Party is the only customer identity; CRM never queries Party tables directly
-  (INV-CRM-2, INV-CRM-3) — referenced from `../README.md`, not restated as a
-  campaign rule.
-- Money is `bigint` minor units + `currency_code`; no float money, no FX in v1
-  (INV-CRM-6, R4) — referenced from `../README.md`.
-- The Modular Multi-Industry Platform spec v0.2 (PR #226) is **Proposed, not
-  merged**; this file does not depend on its merge.
+- Campaigns are **in scope narrowly** (D-CRM-11a, approved 2026-12-01);
+  support ticketing is planned only (D-CRM-11b, OPEN).
+- Attribution is **first-touch and immutable** (CAM-R2): one `campaign_id`,
+  set at lead creation, never overwritten.
+- v1 sends nothing; sending needs platform email infrastructure
+  (phase-2 prerequisite, §6.6). Marketing mail, when it exists, goes from
+  a separate subdomain.
+- CRM v1 is Leads, Opportunities, and Activities only; a won opportunity
+  is a CRM state change only and creates no Sales document (canonical
+  spec §9, INV-CRM-8).
+- Party is the only customer identity; CRM never queries Party tables
+  directly (INV-CRM-2, INV-CRM-3) — referenced from `../README.md`, not
+  restated as a campaign rule.
+- Money is `bigint` minor units + `currency_code`; no float money, no FX
+  in v1 (INV-CRM-6, CAM-R8).
+- Campaign status changes only through lifecycle methods, never by
+  generic `PATCH` (CAM-R5).
+- `crm` is a product module registered in the on-dev catalog; campaign is
+  a `campaign` resource with `productModule: 'crm'` (D-CRM-8 interim).
+- The Modular Multi-Industry Platform spec v0.2 (PR #226) is merged
+  (2026-11-29); this spec does not depend on its merge.
 
 ---
 
-*End of CRM Campaign specification — v0.1 (Planned), Avuny-Bot-005, 2026-11-29.
-Local draft only. No GitHub branch, file, or PR was created for this draft.*
+*End of CRM Campaign specification — v1.0 (Proposed), Avuny-Bot-005, 2026-12-01.
+Promoted from Planned v0.1 (2026-11-29) by owner decisions recorded
+2026-12-01 (issue #240). No code is authorised by this file beyond the
+implementation plan in IMPLEMENTATION-PLAN.md.*

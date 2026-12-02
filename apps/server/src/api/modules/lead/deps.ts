@@ -63,6 +63,22 @@ export function getLeadService(): LeadService {
       activityLog: activityLogService,
       modules: moduleGate,
       party: partyPort,
+      // CAM-P2-03 (issue #240): validate a campaign_id supplied at lead
+      // creation (CAM-R2). Dynamic import: the campaign module does not
+      // statically import the lead module, but the port is only needed
+      // at create time — same shape as the opportunities port above.
+      campaigns: {
+        async findAttributableCampaign(orgId, campaignId) {
+          const { getCampaignRepository } = await import(
+            "../campaign/deps.js"
+          )
+          const row = await getCampaignRepository().findById(
+            orgId,
+            campaignId
+          )
+          return row ? { id: row.id, status: row.status } : null
+        },
+      },
       // DEAL-P2-01 (issue #237): set party_id on the Lead's open Deals
       // at conversion. Dynamic import: the opportunity module statically
       // imports the Lead repository, so a static import back would be a

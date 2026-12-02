@@ -19,6 +19,7 @@
       "role": "الأدوار",
       "inventory_costing": "تكلفة المخزون",
       "inventory_adjustment": "تسويات المخزون",
+      "inventory_costing": "تكلفة المخزون",
       "inventory_transfer": "تحويلات المخزون",
       "customer": "العملاء",
       "purchase_order": "أوامر الشراء",
@@ -48,9 +49,17 @@
       "lead": "عميل محتمل",
       "opportunity": "الصفقات",
       "crm_activity": "الأنشطة",
+      "campaign": "الحملات",
+      "employee": "الموظفون",
+      "hr_department": "الأقسام",
+      "hr_position": "الوظائف",
+      "hr_branch": "الفروع",
+      "hr_grade": "الدرجات",
       "*": "كل شيء",
       "assembly_cost_type": "أنواع تكلفة التجميع",
-      "bill_of_materials": "قوائم المواد"
+      "bill_of_materials": "قوائم المواد",
+      "sync": "المزامنة",
+      "assembly_order": "أوامر التجميع"
     },
     "actions": {
       "create": "إنشاء",
@@ -69,9 +78,13 @@
       "win": "الفوز",
       "lose": "الخسارة",
       "complete": "إكمال",
+      "terminate": "إنهاء الخدمة",
+      "read_sensitive": "عرض البيانات الحساسة",
       "post": "ترحيل",
       "convert": "تحويل طريقة التقييم",
       "reverse": "عكس",
+      "push": "إرسال",
+      "pull": "استرجاع",
       "*": "كل الإجراءات"
     },
     "effects": {

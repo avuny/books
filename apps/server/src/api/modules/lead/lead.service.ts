@@ -16,6 +16,7 @@ import {
   type LeadStatus,
   type UpdateLeadInput,
 } from "@avuny/contracts/lead"
+import { CampaignErrorCode } from "@avuny/contracts/campaign"
 import {
   RoleErrorCode,
   type ActivityLogAction,
@@ -32,11 +33,14 @@ import {
   canTransition,
   hasDisqualifyReason,
   mapPartyNotActiveReason,
+  patchHasCampaignId,
   patchHasStatus,
 } from "./lead.rules.js"
 import type { LeadServiceDeps } from "./lead.types.js"
 
 type Code = LeadErrorCode | RoleErrorCode
+/** `create` can also fail with the campaign attribution code (CAM-R2). */
+type CreateCode = Code | CampaignErrorCode
 
 type Failure = { ok: false; error: Code; msg: string }
 
@@ -102,10 +106,30 @@ export function createLeadService(deps: LeadServiceDeps) {
     actorId: string,
     orgId: string,
     input: CreateLeadInput
-  ): Promise<Result<LeadDto, Code>> {
+  ): Promise<Result<LeadDto, CreateCode>> {
     if (!(await can(actorId, P.CREATE, orgId))) return toFailure(forbidden())
     const gate = await assertModuleEnabled(orgId)
     if (!gate.ok) return toFailure(gate)
+
+    // CAM-R2: first-touch attribution. A supplied campaign_id must exist,
+    // belong to this organization, and be DRAFT or ACTIVE; anything else
+    // rejects creation with CRM_CAMPAIGN_NOT_ATTRIBUTABLE. A Lead created
+    // without a campaign stays unattributed (campaign_id NULL).
+    if (input.campaignId !== undefined && input.campaignId !== null) {
+      const campaign = await deps.campaigns?.findAttributableCampaign(
+        orgId,
+        input.campaignId
+      )
+      if (
+        !campaign ||
+        (campaign.status !== "DRAFT" && campaign.status !== "ACTIVE")
+      ) {
+        return fail({
+          error: CampaignErrorCode.CRM_CAMPAIGN_NOT_ATTRIBUTABLE,
+          msg: "Leads cannot be attributed to this campaign: it does not exist or is completed or cancelled",
+        })
+      }
+    }
 
     // LEAD-R2: creating a Lead creates no Party and touches no Party table.
     const row = await repo.transaction(async (tx) => {
@@ -122,6 +146,7 @@ export function createLeadService(deps: LeadServiceDeps) {
           status: "NEW",
           disqualifiedReason: null,
           convertedPartyId: null,
+          campaignId: input.campaignId ?? null,
         },
         tx
       )
@@ -222,6 +247,17 @@ export function createLeadService(deps: LeadServiceDeps) {
         stop(
           LeadErrorCode.CRM_INVALID_TRANSITION,
           "Lead status can only change through qualify, disqualify, convert or reopen"
+        )
+      )
+    }
+
+    // CAM-R2: a campaign_id field in the patch is rejected the same way —
+    // attribution is set only at creation and never overwritten.
+    if (patchHasCampaignId(raw ?? input)) {
+      return toFailure(
+        stop(
+          LeadErrorCode.CRM_INVALID_TRANSITION,
+          "A lead's campaign cannot be changed after creation"
         )
       )
     }

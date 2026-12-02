@@ -2,12 +2,15 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { Alert, AlertDescription } from "@workspace/ui/components/alert"
+import { CheckCircle2Icon, DownloadIcon, PlayIcon, RotateCcwIcon, XIcon } from "lucide-react"
+
 import { Button } from "@workspace/ui/components/button"
 import { Checkbox } from "@workspace/ui/components/checkbox"
 import { Label } from "@workspace/ui/components/label"
 import { apiErrorMessage, fill } from "@workspace/ui/lib/api-error"
 import type { ImportJobDto, ImportPreviewResponse } from "@avuny/contracts"
 
+import { ReconciliationPanel } from "./reconciliation-panel"
 import { advanceImportJob, beginImport, cancelImportJob, fetchImportPreview, fetchRejectedReport, runValidation } from "./import-api"
 
 type Phase = "validating" | "review" | "processing" | "done"
@@ -159,19 +162,22 @@ export function RunStep({ orgId, jobId }: { orgId: string; jobId: string }) {
           ) : null}
           {job.invalidRows > 0 ? (
             <Button variant="outline" onClick={() => void downloadRejected()}>
+              <DownloadIcon aria-hidden="true" />
               {t("import.run.downloadRejected")}
             </Button>
           ) : null}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 rounded-lg border bg-muted/50 p-3">
             <Checkbox id="ack" checked={ack} onCheckedChange={(v) => setAck(v === true)} />
             <Label htmlFor="ack">{t("import.run.confirm")}</Label>
           </div>
-          <div className="flex gap-2">
-            <Button onClick={() => void run(false)} disabled={!ack || job.validRows === 0}>
-              {t("import.run.start")}
-            </Button>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-4">
             <Button variant="outline" onClick={() => void cancel()}>
+              <XIcon aria-hidden="true" />
               {t("import.run.cancel")}
+            </Button>
+            <Button size="lg" disabled={!ack || job.validRows === 0} onClick={() => void run(false)}>
+              <PlayIcon aria-hidden="true" />
+              {t("import.run.start")}
             </Button>
           </div>
         </div>
@@ -181,18 +187,24 @@ export function RunStep({ orgId, jobId }: { orgId: string; jobId: string }) {
       ) : null}
       {phase === "done" && job ? (
         <div className="space-y-1">
-          <p className="font-medium">{job.failedCount > 0 ? t("import.run.doneErrors") : t("import.run.done")}</p>
+          <p className="flex items-center gap-2 font-medium">
+            <CheckCircle2Icon className="size-4 text-muted-foreground" aria-hidden="true" />
+            {job.failedCount > 0 ? t("import.run.doneErrors") : t("import.run.done")}
+          </p>
           <p>{fill(t("import.run.created"), { count: job.createdCount })}</p>
           {job.failedCount > 0 ? <p>{fill(t("import.run.failed"), { count: job.failedCount })}</p> : null}
           {job.failedCount > 0 || job.invalidRows > 0 ? (
             <Button variant="outline" onClick={() => void downloadRejected()}>
+              <DownloadIcon aria-hidden="true" />
               {t("import.run.downloadRejected")}
             </Button>
           ) : null}
+          {job.entity === "item_opening_stock" && job.createdCount > 0 ? <ReconciliationPanel orgId={orgId} jobId={jobId} autoVerify createdCount={job.createdCount} /> : null}
         </div>
       ) : null}
       {error && phase !== "validating" ? (
         <Button variant="outline" onClick={() => (phase === "review" ? void validate() : void run(true))}>
+          <RotateCcwIcon aria-hidden="true" />
           {t("import.run.retry")}
         </Button>
       ) : null}

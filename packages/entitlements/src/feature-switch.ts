@@ -19,11 +19,14 @@ export type FeatureSwitchFacts = Omit<CanDisableInput, "key">
 /** Each feature's owning module supplies its facts; the package stays free of feature knowledge. */
 export interface FeatureFactsProvider {
   facts(tx: DB | Tx, orgId: string, key: string): Promise<FeatureSwitchFacts>
+  /** Setup steps still missing before the feature can be switched on (FEATURES-SPEC 6, needs setup). Empty or absent means ready. */
+  setupMissing?(tx: DB | Tx, orgId: string, key: string): Promise<string[]>
 }
 
 export type FeatureSwitchResult =
   | { ok: true; changed: boolean }
   | { ok: false; code: "FEATURE_NOT_IN_PLAN" | "FEATURE_FROZEN" }
+  | { ok: false; code: "FEATURE_NEEDS_SETUP"; missing: string[] }
   | { ok: false; code: "FEATURE_CANNOT_DISABLE"; blockers: DisableBlocker[] }
 
 export async function setOrganizationFeature(
@@ -47,6 +50,9 @@ export async function setOrganizationFeature(
     if (state === undefined || state === "locked")
       return { ok: false, code: "FEATURE_NOT_IN_PLAN" }
     if (state === "enabled") return { ok: true, changed: false }
+    const missing = (await provider.setupMissing?.(tx, orgId, key)) ?? []
+    if (missing.length > 0)
+      return { ok: false, code: "FEATURE_NEEDS_SETUP", missing }
   } else {
     if (state === "off") return { ok: true, changed: false }
     const facts = await provider.facts(tx, orgId, key)

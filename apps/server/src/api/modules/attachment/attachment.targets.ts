@@ -1,0 +1,62 @@
+import {
+  type DB,
+  type Tx,
+  and,
+  eq,
+  salesInvoices,
+  items,
+  vendorBills,
+} from "@avuny/db"
+import type { AttachmentTargetType } from "@avuny/contracts/attachment"
+import type { PermissionKey } from "@avuny/contracts"
+
+/**
+ * Registry of what a file can be attached to (attachments SPEC section 3). Each target type has
+ * its own existence check (always scoped to the organization) and its own permissions: reading or
+ * downloading a file needs `read` on the target, adding, deleting or restoring needs `update`.
+ * A target type that is in the contracts list but not here is refused, so `party` stays closed
+ * until its permission rule (customer or vendor role) is settled.
+ */
+export interface AttachmentTarget {
+  read: PermissionKey
+  write: PermissionKey
+  exists(db: DB | Tx, orgId: string, id: string): Promise<boolean>
+}
+
+export const ATTACHMENT_TARGETS: Partial<
+  Record<AttachmentTargetType, AttachmentTarget>
+> = {
+  sales_invoice: {
+    read: "read:sales-invoice",
+    write: "update:sales-invoice",
+    async exists(db, orgId, id) {
+      const [r] = await db
+        .select({ id: salesInvoices.id })
+        .from(salesInvoices)
+        .where(and(eq(salesInvoices.orgId, orgId), eq(salesInvoices.id, id)))
+      return !!r
+    },
+  },
+  vendor_bill: {
+    read: "read:vendor-bill",
+    write: "update:vendor-bill",
+    async exists(db, orgId, id) {
+      const [r] = await db
+        .select({ id: vendorBills.id })
+        .from(vendorBills)
+        .where(and(eq(vendorBills.orgId, orgId), eq(vendorBills.id, id)))
+      return !!r
+    },
+  },
+  item: {
+    read: "read:item",
+    write: "update:item",
+    async exists(db, orgId, id) {
+      const [r] = await db
+        .select({ id: items.id })
+        .from(items)
+        .where(and(eq(items.orgId, orgId), eq(items.id, id)))
+      return !!r
+    },
+  },
+}

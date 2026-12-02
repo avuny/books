@@ -4,19 +4,25 @@ import { createOpenAPIRouter, handleResult, getRequestLocale } from "@avuny/hono
 import { globalErrorResponses } from "@avuny/utils"
 import { trans } from "../../../intl/i18next.js"
 import { leadErrorsHttpMap as errors } from "../lead.errors.js"
+import { campaignErrorsHttpMap as campaignErrors } from "../../campaign/index.js"
 import { roleErrorsHttpMap } from "../../role/index.js"
 import { jsonError, jsonOk, honoPath } from "./_shared.js"
 import {
   CreateLeadSchema,
   LeadDtoSchema,
-  LeadErrorCode as Code,
+  LeadErrorCode,
 } from "@avuny/contracts/lead"
+import { CampaignErrorCode } from "@avuny/contracts/campaign"
 import { RoleErrorCode } from "@avuny/contracts"
 import type { RouteDeps } from "./module-routes.types.js"
+
+type Code = LeadErrorCode | CampaignErrorCode
 
 const rawErrorMap = {
   ROLE_PERMISSION_DENIED: roleErrorsHttpMap.ROLE_PERMISSION_DENIED,
   CRM_MODULE_DISABLED: errors.CRM_MODULE_DISABLED,
+  CRM_CAMPAIGN_NOT_ATTRIBUTABLE:
+    campaignErrors.CRM_CAMPAIGN_NOT_ATTRIBUTABLE,
 } as const
 
 const errorMap = rawErrorMap as Record<
@@ -42,7 +48,10 @@ export const createLeadRoute = ({ service, requireAuth }: RouteDeps) => {
       201: jsonOk("Lead created", LeadDtoSchema),
       403: jsonError("Forbidden", [
         RoleErrorCode.ROLE_PERMISSION_DENIED,
-        Code.CRM_MODULE_DISABLED,
+        LeadErrorCode.CRM_MODULE_DISABLED,
+      ]),
+      409: jsonError("Conflict", [
+        CampaignErrorCode.CRM_CAMPAIGN_NOT_ATTRIBUTABLE,
       ]),
       ...globalErrorResponses,
     },

@@ -1,0 +1,164 @@
+import type { CreatePosSale } from "@avuny/contracts"
+import type { PosSalePorts, PosSaleRecord, StepOutcome } from "./pos-sale.engine.js"
+
+type Res<T> = { success: true; data: T } | { success: false; error: string }
+
+/**
+ * The slice of each document service the quick sale uses. The real services satisfy these shapes, tests pass fakes.
+ * Every call is made as the cashier, so the cashier's own permissions apply to every document.
+ */
+export interface PosSaleServices {
+  orders: {
+    create(actorId: string, orgId: string, input: {
+      partyId: string
+      orderDate: string
+      lines: Array<{
+        itemId: string; warehouseId: string; locationId: string; unitId: string; orderedQty: string
+        unitPrice: string; discountAmount: string; discountRateBps: number; taxRateBps: number
+      }>
+    }): Promise<Res<{ id: string }>>
+    confirm(actorId: string, orgId: string, id: string): Promise<Res<unknown>>
+    get(actorId: string, orgId: string, id: string): Promise<Res<{ lines: Array<{ id: string; orderedQty: string }> }>>
+    delete(actorId: string, orgId: string, id: string): Promise<Res<unknown>>
+    cancel(actorId: string, orgId: string, id: string, input: { reason: string }): Promise<Res<unknown>>
+  }
+  deliveries: {
+    createForOrder(actorId: string, orgId: string, orderId: string, input: {
+      deliveryDate: string
+      lines: Array<{ salesOrderLineId: string; quantity: string }>
+    }): Promise<Res<{ id: string }>>
+    post(actorId: string, orgId: string, id: string): Promise<Res<unknown>>
+    delete(actorId: string, orgId: string, id: string): Promise<Res<unknown>>
+    reverse(actorId: string, orgId: string, id: string, input: { reason: string }): Promise<Res<unknown>>
+  }
+  invoices: {
+    createFromDelivery(actorId: string, orgId: string, deliveryId: string, input: {
+      invoiceDate: string; dueDate: string
+    }): Promise<Res<{ id: string }>>
+    post(actorId: string, orgId: string, id: string): Promise<Res<unknown>>
+    get(actorId: string, orgId: string, id: string): Promise<Res<{ id: string; partyId: string; total: string }>>
+    delete(actorId: string, orgId: string, id: string): Promise<Res<unknown>>
+    reverse(actorId: string, orgId: string, id: string, input: { reason: string }): Promise<Res<unknown>>
+  }
+  payments: {
+    create(actorId: string, orgId: string, input: {
+      partyId: string
+      paymentDate: string
+      method: "cash" | "bank"
+      referenceNumber: string | null
+      paymentAccountId: string | null
+      notes: string
+      allocations: Array<{ salesInvoiceId: string; amountMinor: string }>
+    }): Promise<Res<{ id: string }>>
+    post(actorId: string, orgId: string, id: string): Promise<Res<unknown>>
+    delete(actorId: string, orgId: string, id: string): Promise<Res<unknown>>
+    reverse(actorId: string, orgId: string, id: string, input: { reason: string }): Promise<Res<unknown>>
+  }
+}
+
+export interface PosSaleContext {
+  actorId: string
+  orgId: string
+  /** Customer id, or the walk-in customer. */
+  partyId: string
+  /** Organization-local date, YYYY-MM-DD. */
+  today: string
+  request: Pick<CreatePosSale, "lines" | "paymentMethod">
+  /** Cash: the chosen account, or null for the organization's default. Card: the Card Clearing payment account. */
+  paymentAccountId: string | null
+  /** Warehouse of each stock location used by the sale (the order line needs both). */
+  warehouseByLocation: Record<string, string>
+}
+
+const REVERSE_REASON = "Quick sale reversed"
+const fail = (code: string): StepOutcome => ({ ok: false, code })
+
+/**
+ * Quick sale ports over the existing sales documents. A step that leaves a half-made document behind removes it
+ * again, so a retry never finds a stray draft. Compensation uses reversal documents only, newest first, and
+ * ignores a document that is already reversed, so it is safe to repeat.
+ */
+export function createPosSalePorts(s: PosSaleServices, c: PosSaleContext): PosSalePorts {
+  const { actorId: a, orgId: o } = c
+  return {
+    async createOrder() {
+      const created = await s.orders.create(a, o, {
+        partyId: c.partyId,
+        orderDate: c.today,
+        lines: c.request.lines.map((l) => ({
+          itemId: l.itemId, warehouseId: c.warehouseByLocation[l.locationId]!, locationId: l.locationId,
+          unitId: l.unitId, orderedQty: l.quantity, unitPrice: l.unitPrice, discountAmount: l.discountAmount,
+          discountRateBps: 0, taxRateBps: l.taxRateBps,
+        })),
+      })
+      if (!created.success) return fail(created.error)
+      const confirmed = await s.orders.confirm(a, o, created.data.id)
+      if (!confirmed.success) {
+        await s.orders.delete(a, o, created.data.id)
+        return fail(confirmed.error)
+      }
+      return { ok: true, id: created.data.id }
+    },
+
+    async createDelivery(sale: PosSaleRecord) {
+      if (!sale.salesOrderId) return fail("POS_SALE_ORDER_MISSING")
+      const order = await s.orders.get(a, o, sale.salesOrderId)
+      if (!order.success) return fail(order.error)
+      const created = await s.deliveries.createForOrder(a, o, sale.salesOrderId, {
+        deliveryDate: c.today,
+        lines: order.data.lines.map((l) => ({ salesOrderLineId: l.id, quantity: l.orderedQty })),
+      })
+      if (!created.success) return fail(created.error)
+      const posted = await s.deliveries.post(a, o, created.data.id)
+      if (!posted.success) {
+        await s.deliveries.delete(a, o, created.data.id)
+        return fail(posted.error)
+      }
+      return { ok: true, id: created.data.id }
+    },
+
+    async createInvoice(sale: PosSaleRecord) {
+      if (!sale.salesDeliveryId) return fail("POS_SALE_DELIVERY_MISSING")
+      const created = await s.invoices.createFromDelivery(a, o, sale.salesDeliveryId, {
+        invoiceDate: c.today,
+        dueDate: c.today,
+      })
+      if (!created.success) return fail(created.error)
+      const posted = await s.invoices.post(a, o, created.data.id)
+      if (!posted.success) {
+        await s.invoices.delete(a, o, created.data.id)
+        return fail(posted.error)
+      }
+      return { ok: true, id: created.data.id }
+    },
+
+    async recordPayment(sale: PosSaleRecord) {
+      if (!sale.salesInvoiceId) return fail("POS_SALE_INVOICE_MISSING")
+      const invoice = await s.invoices.get(a, o, sale.salesInvoiceId)
+      if (!invoice.success) return fail(invoice.error)
+      const draft = await s.payments.create(a, o, {
+        partyId: invoice.data.partyId,
+        paymentDate: c.today,
+        method: c.request.paymentMethod === "CASH" ? "cash" : "bank",
+        referenceNumber: null,
+        paymentAccountId: c.paymentAccountId,
+        notes: "Quick sale",
+        allocations: [{ salesInvoiceId: invoice.data.id, amountMinor: invoice.data.total }],
+      })
+      if (!draft.success) return fail(draft.error)
+      const posted = await s.payments.post(a, o, draft.data.id)
+      if (!posted.success) {
+        await s.payments.delete(a, o, draft.data.id)
+        return fail(posted.error)
+      }
+      return { ok: true, id: draft.data.id }
+    },
+
+    async compensate(sale: PosSaleRecord) {
+      if (sale.customerPaymentId) await s.payments.reverse(a, o, sale.customerPaymentId, { reason: REVERSE_REASON })
+      if (sale.salesInvoiceId) await s.invoices.reverse(a, o, sale.salesInvoiceId, { reason: REVERSE_REASON })
+      if (sale.salesDeliveryId) await s.deliveries.reverse(a, o, sale.salesDeliveryId, { reason: REVERSE_REASON })
+      if (sale.salesOrderId) await s.orders.cancel(a, o, sale.salesOrderId, { reason: REVERSE_REASON })
+    },
+  }
+}

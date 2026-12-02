@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import type { ImportAnalysis } from "@avuny/contracts"
 import { MappingDefinitionSchema } from "@avuny/contracts"
-import { picksFromDefinition, blockers, buildMappingDefinition, dateState, mappableFields, picksFromSuggestion, type FieldDto } from "./mapping-model"
+import { picksFromDefinition, blockers, buildMappingDefinition, dateState, mappableFields, picksFromSuggestion, moneyUnitFromDefinition, type FieldDto } from "./mapping-model"
 
 const fields: FieldDto[] = [
   { key: "price", label: { en: "Price", ar: "السعر" }, required: false, importable: true, type: "decimal" },
@@ -74,5 +74,25 @@ describe("picksFromDefinition", () => {
   it("restores the saved date format", () => {
     const def = buildMappingDefinition("unit", fields, { since: { column: "Date", confidence: 100, confirmed: true, dateFormat: "DD/MM/YYYY" } }, { decimalSeparator: ".", thousands: "," })
     expect(picksFromDefinition(def, analysis(["01/02/2026"]), fields).picks.since?.dateFormat).toBe("DD/MM/YYYY")
+  })
+})
+
+describe("moneyUnitFromDefinition", () => {
+  const money: FieldDto[] = [{ ...fields[0]!, money: "rate" }, fields[1]!]
+  const rules = (target: string) => [{ target, from: { column: "C" }, steps: [] }]
+  it("keeps a stored unit", () => {
+    expect(moneyUnitFromDefinition({ format: { moneyUnit: "minor" }, rules: rules("price") }, money)).toBe("minor")
+    expect(moneyUnitFromDefinition({ format: { moneyUnit: "major" }, rules: rules("price") }, money)).toBe("major")
+  })
+  it("a legacy definition with a money column has no known unit, whatever it contains", () => {
+    expect(moneyUnitFromDefinition({ format: {}, rules: rules("price") }, money)).toBeNull()
+    expect(moneyUnitFromDefinition({ rules: [{ target: "price", from: { column: "C" }, steps: [{ fn: "toMinorUnits" }] }] }, money)).toBeNull()
+  })
+  it("a legacy definition without money columns needs no choice", () => {
+    expect(moneyUnitFromDefinition({ format: {}, rules: rules("name") }, money)).toBe("major")
+  })
+  it("new definitions carry the unit", () => {
+    const d = buildMappingDefinition("item", money, { price: { column: "P", confidence: 100, confirmed: true } }, { decimalSeparator: ".", thousands: "," })
+    expect((d.format as { moneyUnit: string }).moneyUnit).toBe("major")
   })
 })

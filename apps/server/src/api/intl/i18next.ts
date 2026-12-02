@@ -7,12 +7,16 @@ import adminEn from "./locales/admin/en.json" with { type: "json" }
 import adminAr from "./locales/admin/ar.json" with { type: "json" }
 import assemblyCostTypeEn from "./locales/assembly-cost-type/en.json" with { type: "json" }
 import assemblyCostTypeAr from "./locales/assembly-cost-type/ar.json" with { type: "json" }
+import assemblyOrderEn from "./locales/assembly-order/en.json" with { type: "json" }
+import assemblyOrderAr from "./locales/assembly-order/ar.json" with { type: "json" }
 import authEn from "./locales/auth/en.json" with { type: "json" }
 import authAr from "./locales/auth/ar.json" with { type: "json" }
 import batchEn from "./locales/batch/en.json" with { type: "json" }
 import batchAr from "./locales/batch/ar.json" with { type: "json" }
 import billOfMaterialsEn from "./locales/bill-of-materials/en.json" with { type: "json" }
 import billOfMaterialsAr from "./locales/bill-of-materials/ar.json" with { type: "json" }
+import campaignEn from "./locales/campaign/en.json" with { type: "json" }
+import campaignAr from "./locales/campaign/ar.json" with { type: "json" }
 import customerPaymentEn from "./locales/customer-payment/en.json" with { type: "json" }
 import customerPaymentAr from "./locales/customer-payment/ar.json" with { type: "json" }
 import dashboardEn from "./locales/dashboard/en.json" with { type: "json" }
@@ -67,6 +71,8 @@ import sidebarEn from "./locales/sidebar/en.json" with { type: "json" }
 import sidebarAr from "./locales/sidebar/ar.json" with { type: "json" }
 import supplierCreditNoteEn from "./locales/supplier-credit-note/en.json" with { type: "json" }
 import supplierCreditNoteAr from "./locales/supplier-credit-note/ar.json" with { type: "json" }
+import syncEn from "./locales/sync/en.json" with { type: "json" }
+import syncAr from "./locales/sync/ar.json" with { type: "json" }
 import unitEn from "./locales/unit/en.json" with { type: "json" }
 import unitAr from "./locales/unit/ar.json" with { type: "json" }
 import unitCollectionEn from "./locales/unit-collection/en.json" with { type: "json" }
@@ -90,10 +96,13 @@ export const resources = {
         admin: adminEn,
         "assembly-cost-type": assemblyCostTypeEn,
         assemblyCostType: assemblyCostTypeEn,
+        "assembly-order": assemblyOrderEn,
+        assemblyOrder: assemblyOrderEn,
         auth: authEn,
         batch: batchEn,
         "bill-of-materials": billOfMaterialsEn,
         billOfMaterials: billOfMaterialsEn,
+        campaign: campaignEn,
         "customer-payment": customerPaymentEn,
         customerPayment: customerPaymentEn,
         dashboard: dashboardEn,
@@ -138,6 +147,7 @@ export const resources = {
         sidebar: sidebarEn,
         "supplier-credit-note": supplierCreditNoteEn,
         supplierCreditNote: supplierCreditNoteEn,
+        sync: syncEn,
         unit: unitEn,
         "unit-collection": unitCollectionEn,
         unitCollection: unitCollectionEn,
@@ -156,10 +166,13 @@ export const resources = {
         admin: adminAr,
         "assembly-cost-type": assemblyCostTypeAr,
         assemblyCostType: assemblyCostTypeAr,
+        "assembly-order": assemblyOrderAr,
+        assemblyOrder: assemblyOrderAr,
         auth: authAr,
         batch: batchAr,
         "bill-of-materials": billOfMaterialsAr,
         billOfMaterials: billOfMaterialsAr,
+        campaign: campaignAr,
         "customer-payment": customerPaymentAr,
         customerPayment: customerPaymentAr,
         dashboard: dashboardAr,
@@ -204,6 +217,7 @@ export const resources = {
         sidebar: sidebarAr,
         "supplier-credit-note": supplierCreditNoteAr,
         supplierCreditNote: supplierCreditNoteAr,
+        sync: syncAr,
         unit: unitAr,
         "unit-collection": unitCollectionAr,
         unitCollection: unitCollectionAr,
@@ -228,7 +242,7 @@ export function installRequestLanguage(): void {
   i18next.init({
     lng: "en",
     fallbackLng: "en",
-    ns: ["accounting", "activity", "admin", "assembly-cost-type", "assemblyCostType", "auth", "batch", "bill-of-materials", "billOfMaterials", "customer-payment", "customerPayment", "dashboard", "geo", "inventory-adjustment", "inventoryAdjustment", "inventory-costing", "inventoryCosting", "inventory-transfer", "inventoryTransfer", "item", "item-category", "itemCategory", "lead", "opportunity", "organization", "organization-invitation", "organizationInvitation", "organization-user", "organizationUser", "otp", "party", "payment-term", "paymentTerm", "purchase-order", "purchaseOrder", "purchase-receipt", "purchaseReceipt", "purchase-return", "purchaseReturn", "purchase-shipment", "purchaseShipment", "role", "sales-credit-note", "salesCreditNote", "sales-delivery", "salesDelivery", "sales-invoice", "salesInvoice", "sales-order", "salesOrder", "sidebar", "supplier-credit-note", "supplierCreditNote", "unit", "unit-collection", "unitCollection", "users", "vendor-bill", "vendorBill", "vendor-payment", "vendorPayment", "warehouse", "warehouse-location", "warehouseLocation"],
+    ns: ["accounting", "activity", "admin", "assembly-cost-type", "assemblyCostType", "assembly-order", "assemblyOrder", "auth", "batch", "bill-of-materials", "billOfMaterials", "campaign", "customer-payment", "customerPayment", "dashboard", "geo", "inventory-adjustment", "inventoryAdjustment", "inventory-costing", "inventoryCosting", "inventory-transfer", "inventoryTransfer", "item", "item-category", "itemCategory", "lead", "opportunity", "organization", "organization-invitation", "organizationInvitation", "organization-user", "organizationUser", "otp", "party", "payment-term", "paymentTerm", "purchase-order", "purchaseOrder", "purchase-receipt", "purchaseReceipt", "purchase-return", "purchaseReturn", "purchase-shipment", "purchaseShipment", "role", "sales-credit-note", "salesCreditNote", "sales-delivery", "salesDelivery", "sales-invoice", "salesInvoice", "sales-order", "salesOrder", "sidebar", "supplier-credit-note", "supplierCreditNote", "sync", "unit", "unit-collection", "unitCollection", "users", "vendor-bill", "vendorBill", "vendor-payment", "vendorPayment", "warehouse", "warehouse-location", "warehouseLocation"],
     defaultNS: "otp",
     resources,
     interpolation: { escapeValue: false },

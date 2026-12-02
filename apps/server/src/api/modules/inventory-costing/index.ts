@@ -22,3 +22,6 @@ export type { ConversionResult, DriftRow, ReadinessReport, ReadinessItem, Invent
 export { createInventoryCostingApi } from "./inventory-costing.api.js"
 export type { InventoryCostingApi, InventoryCostingApiDeps } from "./inventory-costing.api.js"
 export { inventoryCostingRoutes, createInventoryCostingRoutes } from "./hono-routes/index.js"
+export { getInventoryCostingReports, getCostingValuationRead } from "./reports/deps.js"
+export { inventoryCostingReportRoutes } from "./reports/reports.routes.js"
+export type { InventoryCostingReports } from "./reports/index.js"

@@ -1,4 +1,5 @@
 import { and, desc, eq, inArray } from "drizzle-orm"
+import { isFiniteOnlyLimit } from "@avuny/contracts/entitlement"
 import { propagatePublish, type PropagateResult } from "./plan-propagation.js"
 import {
   catalogFeatures,
@@ -101,12 +102,12 @@ export function validatePlanVersion(input: ValidateInput): PlanVersionIssue[] {
       } else if (
         typeof value !== "number" ||
         !Number.isInteger(value) ||
-        value < -1
+        value < (isFiniteOnlyLimit(key) ? 0 : -1)
       ) {
         issues.push({
           code: "VALUE_INVALID",
           key,
-          message: `${key} must be a whole number, or -1 for unlimited`,
+          message: `${key} ${isFiniteOnlyLimit(key) ? "must be a whole number, 0 or more. It can never be unlimited" : "must be a whole number, or -1 for unlimited"}`,
         })
       }
     } else {

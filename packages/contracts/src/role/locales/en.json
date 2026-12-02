@@ -19,6 +19,7 @@
       "role": "Roles",
       "inventory_costing": "Inventory costing",
       "inventory_adjustment": "Inventory adjustments",
+      "inventory_costing": "Inventory costing",
       "inventory_transfer": "Inventory transfers",
       "customer": "Customers",
       "purchase_order": "Purchase orders",
@@ -48,9 +49,17 @@
       "lead": "Lead",
       "opportunity": "Deals",
       "crm_activity": "Activities",
+      "campaign": "Campaigns",
+      "employee": "Employees",
+      "hr_department": "Departments",
+      "hr_position": "Positions",
+      "hr_branch": "Branches",
+      "hr_grade": "Grades",
       "*": "Everything",
       "assembly_cost_type": "Assembly cost types",
-      "bill_of_materials": "Bills of materials"
+      "bill_of_materials": "Bills of materials",
+      "sync": "Sync",
+      "assembly_order": "Assembly orders"
     },
     "actions": {
       "create": "Create",
@@ -69,9 +78,13 @@
       "win": "Win",
       "lose": "Lose",
       "complete": "Complete",
+      "terminate": "Terminate",
+      "read_sensitive": "View sensitive data",
       "post": "Post",
       "convert": "Convert valuation method",
       "reverse": "Reverse",
+      "push": "Push",
+      "pull": "Pull",
       "*": "All actions"
     },
     "effects": {

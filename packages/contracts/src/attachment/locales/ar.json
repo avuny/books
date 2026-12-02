@@ -1,0 +1,28 @@
+{
+  "errors": {
+    "ATTACHMENT_NOT_FOUND": "الملف غير موجود",
+    "ATTACHMENT_TARGET_INVALID": "لا يمكن إرفاق ملفات بهذا السجل",
+    "ATTACHMENT_TYPE_NOT_ALLOWED": "نوع هذا الملف غير مسموح به",
+    "ATTACHMENT_TOO_LARGE": "حجم الملف أكبر مما تسمح به خطتك",
+    "ATTACHMENT_EMPTY": "الملف فارغ",
+    "ATTACHMENT_UPLOADS_UNAVAILABLE": "رفع الملفات غير متاح لهذه المؤسسة حاليًا",
+    "LIMIT_REACHED": "مساحة تخزين الملفات في خطتك ممتلئة. احذف بعض الملفات أو قم بترقية الخطة"
+  },
+  "ui": {
+    "title": "المرفقات",
+    "upload": "إضافة ملف",
+    "uploading": "جارٍ الرفع…",
+    "empty": "لا توجد ملفات مرفقة بعد",
+    "loading": "جارٍ تحميل الملفات…",
+    "loadFailed": "تعذر تحميل الملفات",
+    "uploadFailed": "تعذر رفع الملف",
+    "download": "تنزيل",
+    "delete": "حذف",
+    "restore": "تراجع",
+    "removed": "تم حذف {name}. يمكنك التراجع عن ذلك خلال {days} يومًا.",
+    "removedShort": "تم حذف {name}",
+    "restored": "تمت استعادة {name}",
+    "allowedHint": "ملفات PDF والصور وWord وExcel وPowerPoint وCSV والنصوص",
+    "uploadedOn": "أُضيف في {date}"
+  }
+}

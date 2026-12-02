@@ -1,0 +1,3 @@
+# Tax test plan
+
+See [`IMPLEMENTATION-PLAN.md`](IMPLEMENTATION-PLAN.md) section 4 for the per-module list. Module level tests: calculator property tests (inclusive round trip within one minor unit, line sums equal document sums, credit note equals original negated), effective-date boundaries (day before, first day, last day, open ended), range overlap refused, sign-off required for statutory kinds, tenant isolation on every table, permissions per action, activity log entries, seed idempotency and no overwrite of signed-off rows, reconciliation between `tax_line` and journals, en and ar labels with parity test, RTL screenshots. Every statutory number in a test is a named TEST fixture.

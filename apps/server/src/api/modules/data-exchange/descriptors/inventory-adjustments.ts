@@ -1,5 +1,5 @@
 import { InventoryAdjustmentLineInputSchema } from "@avuny/contracts"
-import { makeDescriptor, t } from "./make.js"
+import { makeDescriptor, money, t } from "./make.js"
 
 const blank = (v: unknown) => v === undefined || v === null || (typeof v === "string" && v.trim() === "")
 
@@ -50,7 +50,7 @@ export const inventoryAdjustmentsDescriptor = makeDescriptor({
     t("locationId", "Location", "الموقع", "ref", true),
     t("unitId", "Unit", "الوحدة", "ref", true),
     t("countedQuantity", "Counted quantity", "الكمية المعدودة", "decimal", true),
-    t("unitCost", "Unit cost (minor units)", "تكلفة الوحدة (بالوحدة الصغرى)", "decimal"),
+    money(t("unitCost", "Unit cost", "تكلفة الوحدة", "decimal"), "rate"),
     t("zeroCostReason", "Zero cost reason", "سبب التكلفة صفر", "text"),
     t("notes", "Line notes", "ملاحظات السطر", "text"),
   ].map((f) => ({ ...f, exportable: false })),

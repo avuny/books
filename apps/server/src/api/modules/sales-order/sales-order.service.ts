@@ -204,19 +204,35 @@ export function createSalesOrderService(deps: SalesOrderServiceDeps) {
       return loadDto(orgId, id)
     },
 
+    /**
+     * Create a DRAFT sales order. `opts.tx` (Phase 2, offline sync):
+     * when the caller supplies a transaction, every read and the
+     * insert run inside it and this method does NOT audit (the
+     * caller owns the transaction and the audit trail) — that is
+     * what lets the sync service commit the order, the idempotency
+     * claim and the change_log write atomically, closing the crash
+     * window that could double-create an order on retry. Without
+     * `opts.tx` the behaviour is exactly as before: reads and the
+     * insert run on the pool connection and the creation is audited
+     * here. The number-retry loop is safe inside a supplied tx:
+     * insertAggregate catches the unique-number violation and
+     * returns `number_taken` instead of throwing.
+     */
     async create(
       actorId: string,
       orgId: string,
-      input: CreateSalesOrderInput
+      input: CreateSalesOrderInput,
+      opts?: { tx?: Tx }
     ): Promise<Result<SalesOrderDto, Code>> {
+      const tx = opts?.tx
       if (!(await can(actorId, P.CREATE, orgId))) return forbidden()
       if (input.lines.length === 0) return failWith(Err.SALES_ORDER_NO_LINES)
 
-      const customerFailure = await assertCustomer(orgId, input.partyId)
+      const customerFailure = await assertCustomer(orgId, input.partyId, tx)
       if (customerFailure) return customerFailure
-      const term = await resolvePaymentTerm(orgId, input.paymentTermId)
+      const term = await resolvePaymentTerm(orgId, input.paymentTermId, tx)
       if (!term.success) return term
-      const built = await buildLines(orgId, input.warehouseId, input.lines)
+      const built = await buildLines(orgId, input.warehouseId, input.lines, tx)
       if (!built.success) return built
       const settings = await deps.orgSettings.get(orgId)
       if (!settings) return failWith(Err.SALES_ORDER_CURRENCY_MISMATCH)
@@ -224,7 +240,7 @@ export function createSalesOrderService(deps: SalesOrderServiceDeps) {
       const { lines, subtotal, discount, tax, total } = built.data
       let created: string | null = null
       for (let attempt = 0; attempt < 5 && !created; attempt++) {
-        const number = formatSalesOrderNumber((await repo.maxNumberSuffix(orgId)) + 1)
+        const number = formatSalesOrderNumber((await repo.maxNumberSuffix(orgId, tx)) + 1)
         const inserted = await repo.insertAggregate(
           orgId,
           {
@@ -244,14 +260,17 @@ export function createSalesOrderService(deps: SalesOrderServiceDeps) {
             totalAmount: Number(total),
             createdBy: actorId,
           },
-          lines
+          lines,
+          tx
         )
         if (inserted.ok) created = inserted.row.id
       }
       if (!created) return failWith(Err.SALES_ORDER_NUMBER_TAKEN)
 
-      await audit(orgId, actorId, SALES_ORDER_AUDIT_EVENTS.CREATED, created)
-      return loadDto(orgId, created)
+      // With a supplied tx the caller audits (its transaction is
+      // still open — this audit would otherwise land outside it).
+      if (!tx) await audit(orgId, actorId, SALES_ORDER_AUDIT_EVENTS.CREATED, created)
+      return loadDto(orgId, created, tx)
     },
 
     async update(
@@ -456,3 +475,4 @@ export function createSalesOrderService(deps: SalesOrderServiceDeps) {
 }
 
 export type SalesOrderService = ReturnType<typeof createSalesOrderService>
+

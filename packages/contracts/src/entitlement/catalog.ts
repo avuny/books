@@ -1,3 +1,4 @@
+import { DOCUMENT_QUOTA_TYPES } from "./document-quotas.js"
 import {
   PRODUCT_MODULES,
   PRODUCT_MODULE_KEYS,
@@ -6,7 +7,7 @@ import {
 /**
  * The entitlement catalog as defined in code (PLATFORM-ADMIN-SPEC 4.1). The seed syncs it into the
  * `catalog_*` tables. Keys are added here only together with the code that enforces them (SPEC 2.4,
- * R7). `ENTITLEMENT_FEATURE_CATALOG` is still empty; `ENTITLEMENT_LIMIT_CATALOG` holds the limits that are enforced. What a plan includes, and the values of
+ * R7). `ENTITLEMENT_FEATURE_CATALOG` holds the features that are enforced; `ENTITLEMENT_LIMIT_CATALOG` holds the limits that are enforced. What a plan includes, and the values of
  * features and limits per plan, are data configured in the admin app, not listed here.
  */
 
@@ -40,7 +41,7 @@ export interface CatalogLimitDefinition {
   label: string
   unit: string
   scope?: string | null
-  /** -1 = unlimited. */
+  /** -1 = unlimited, except for finite-only limits (FINITE_ONLY_LIMIT_KEYS), whose default is 0. */
   defaultValue: number
   enforcedBy: string | null
   sort: number
@@ -60,7 +61,46 @@ export const ENTITLEMENT_MODULE_CATALOG: readonly CatalogModuleDefinition[] =
   )
 
 export const ENTITLEMENT_FEATURE_CATALOG: readonly CatalogFeatureDefinition[] =
-  []
+  [
+    {
+      key: "feature.multi_unit",
+      label: "Multiple units of measure",
+      valueType: "boolean",
+      defaultValue: true,
+      enforcedBy: "unit-collection",
+      sort: 10,
+    },
+    {
+      key: "feature.payment_accounts",
+      label: "Cash & bank accounts",
+      valueType: "boolean",
+      defaultValue: false,
+      enforcedBy: "payment-account",
+      sort: 20,
+    },
+    {
+      key: "feature.multi_warehouse",
+      label: "Multiple warehouses",
+      valueType: "boolean",
+      defaultValue: false,
+      enforcedBy: "warehouse create route",
+      sort: 30,
+    },
+    {
+      key: "feature.attachments",
+      label: "File attachments",
+      valueType: "boolean",
+      defaultValue: true,
+      enforcedBy: "attachment upload route",
+      sort: 40,
+    },
+  ]
+
+/** Features that start off for an entitled organization until the owner switches them on (needs setup first). */
+export const OPT_IN_FEATURES: readonly string[] = [
+  "feature.payment_accounts",
+  "feature.multi_warehouse",
+]
 export const ENTITLEMENT_LIMIT_CATALOG: readonly CatalogLimitDefinition[] = [
   {
     key: "limit.users",
@@ -81,21 +121,30 @@ export const ENTITLEMENT_LIMIT_CATALOG: readonly CatalogLimitDefinition[] = [
     sort: 20,
   },
   {
-    key: "limit.documents_per_month",
-    label: "Issued documents per month",
-    unit: "documents",
-    scope: "organization",
-    defaultValue: -1,
-    enforcedBy: "usage counters",
-    sort: 30,
-  },
-  {
     key: "limit.storage_bytes",
     label: "Storage",
     unit: "bytes",
     scope: "organization",
-    defaultValue: -1,
-    enforcedBy: "usage counters",
+    defaultValue: 0,
+    enforcedBy: "attachment upload route (usage counters)",
     sort: 40,
   },
+  {
+    key: "limit.attachment_max_bytes",
+    label: "Largest attachment",
+    unit: "bytes",
+    scope: "organization",
+    defaultValue: 0,
+    enforcedBy: "attachment upload route",
+    sort: 50,
+  },
+  ...DOCUMENT_QUOTA_TYPES.filter((t) => t.enforced).map((t, i) => ({
+    key: t.key,
+    label: t.label,
+    unit: "documents",
+    scope: "organization",
+    defaultValue: 0,
+    enforcedBy: "document quota service (ledger, monthly)",
+    sort: 100 + i * 10,
+  })),
 ]

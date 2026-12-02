@@ -1,9 +1,17 @@
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { BarChart3 } from "lucide-react"
 import type { DashboardWidgetId } from "@avuny/contracts/dashboard"
 
-import { ChartDataSchema, formatDashboardMoney, type ChartData, type DashboardSearch } from "../lib"
+import {
+  ChartDataSchema,
+  formatDashboardMoney,
+  legendMoveForKey,
+  legendTargetIndex,
+  toggleHiddenSeries,
+  type ChartData,
+  type DashboardSearch,
+} from "../lib"
 import { WidgetCard, ltr } from "./widget-card"
 
 const COLORS = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)"]
@@ -16,23 +24,39 @@ function Bars({ data }: { data: ChartData }) {
   const { t, i18n } = useTranslation("dashboard")
   const [active, setActive] = useState<number | null>(null)
   const [asTable, setAsTable] = useState(false)
+  const [hidden, setHidden] = useState<string[]>([])
+  const legendRefs = useRef<(HTMLButtonElement | null)[]>([])
+  const allKeys = data.series.map((s) => s.key)
+  const shown = data.series.filter((s) => !hidden.includes(s.key))
+  const rtl = i18n.dir() === "rtl"
   const months = data.series[0]?.points.map((p) => p.month) ?? []
   const max = Math.max(1, ...data.series.flatMap((s) => s.points.map((p) => Math.max(0, Number(p.value)))))
   if (months.length === 0) return <p className="text-sm text-muted-foreground">{t("ui.none")}</p>
   const selected = active ?? months.length - 1
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-        {data.series.map((s, i) => (
-          <span key={s.key} className="inline-flex items-center gap-1.5">
-            <span className="size-2.5 rounded-full" style={{ background: COLORS[i % COLORS.length] }} aria-hidden />
-            {t(`ui.series.${s.key}`)}
-          </span>
-        ))}
+      <div role="toolbar" aria-label={t("ui.legend")} data-testid="chart-legend" className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+        {data.series.map((s, i) => {
+          const off = hidden.includes(s.key)
+          return (
+            <button key={s.key} type="button" ref={(el) => { legendRefs.current[i] = el }} aria-pressed={!off} data-testid={`legend-${s.key}`}
+              onClick={() => setHidden((h) => toggleHiddenSeries(h, s.key, allKeys))}
+              onKeyDown={(e) => {
+                const move = legendMoveForKey(e.key, rtl)
+                if (!move) return
+                e.preventDefault()
+                legendRefs.current[legendTargetIndex(move, i, data.series.length)]?.focus()
+              }}
+              className="inline-flex items-center gap-1.5 rounded-lg px-1.5 py-1 hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-ring">
+              <span className="size-2.5 rounded-full" style={{ background: off ? "transparent" : COLORS[i % COLORS.length], border: `2px solid ${COLORS[i % COLORS.length]}` }} aria-hidden />
+              <span className={off ? "line-through opacity-60" : ""}>{t(`ui.series.${s.key}`)}</span>
+            </button>
+          )
+        })}
       </div>
       <div className="rounded-xl bg-muted/40 px-3 py-2 text-sm" role="status" data-testid="chart-readout">
         <span className="font-medium">{ltr(months[selected]!)}</span>
-        {data.series.map((s) => (
+        {shown.map((s) => (
           <span key={s.key} className="ms-3 inline-block text-muted-foreground">
             {t(`ui.series.${s.key}`)}{" "}
             <span className="font-medium text-foreground tabular-nums">
@@ -54,14 +78,14 @@ function Bars({ data }: { data: ChartData }) {
             <thead className="bg-muted/40">
               <tr>
                 <th scope="col" className="px-3 py-1.5 text-start font-medium">{t("ui.month")}</th>
-                {data.series.map((s) => <th key={s.key} scope="col" className="px-3 py-1.5 text-start font-medium">{t(`ui.series.${s.key}`)}</th>)}
+                {shown.map((s) => <th key={s.key} scope="col" className="px-3 py-1.5 text-start font-medium">{t(`ui.series.${s.key}`)}</th>)}
               </tr>
             </thead>
             <tbody>
               {months.map((m, i) => (
                 <tr key={m} className="border-t">
                   <th scope="row" className="px-3 py-1.5 text-start font-normal">{ltr(m)}</th>
-                  {data.series.map((s) => (
+                  {shown.map((s) => (
                     <td key={s.key} className="px-3 py-1.5 tabular-nums">{ltr(formatDashboardMoney(s.points[i]?.value ?? "0", data.currency, i18n.language))}</td>
                   ))}
                 </tr>
@@ -73,10 +97,11 @@ function Bars({ data }: { data: ChartData }) {
       <div className="flex h-44 items-end gap-1.5 sm:gap-2" role="group" aria-label={t("widgets.main_chart")}>
         {months.map((m, i) => (
           <button key={m} type="button" onMouseEnter={() => setActive(i)} onFocus={() => setActive(i)} onMouseLeave={() => setActive(null)}
-            aria-label={`${m}: ${data.series.map((s) => `${t(`ui.series.${s.key}`)} ${formatDashboardMoney(s.points[i]?.value ?? "0", data.currency, i18n.language)}`).join(", ")}`}
+            aria-label={`${m}: ${shown.map((s) => `${t(`ui.series.${s.key}`)} ${formatDashboardMoney(s.points[i]?.value ?? "0", data.currency, i18n.language)}`).join(", ")}`}
             className={`flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1 rounded-lg px-0.5 transition-colors focus-visible:outline-2 focus-visible:outline-ring ${i === selected ? "bg-muted/60" : ""}`}>
             <span className="flex h-full w-full items-end justify-center gap-0.5">
               {data.series.map((s, k) => {
+                if (hidden.includes(s.key)) return null
                 const v = Math.max(0, Number(s.points[i]?.value ?? 0))
                 return <span key={s.key} className="w-full max-w-5 rounded-t-md" style={{ height: `${Math.max(v > 0 ? 3 : 0, (v / max) * 100)}%`, background: COLORS[k % COLORS.length] }} />
               })}

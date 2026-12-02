@@ -9,6 +9,8 @@ export interface ExportFileStore {
   /** Stores a chunk. A chunk number that already exists is kept, so a retried call is safe. */
   putChunk(orgId: string, jobId: string, chunkNo: number, bytes: Uint8Array): Promise<void>
   getChunk(orgId: string, jobId: string, chunkNo: number): Promise<Uint8Array | null>
+  /** Deletes one chunk. Succeeds when it is already gone. */
+  deleteChunk(orgId: string, jobId: string, chunkNo: number): Promise<void>
   /** Deletes every chunk of one job. Returns how many were removed. */
   deleteJob(orgId: string, jobId: string): Promise<number>
 }
@@ -33,6 +35,10 @@ export function createMemoryFileStore(): ExportFileStore & { size(): number } {
     async getChunk(orgId, jobId, chunkNo) {
       checkIds(orgId, jobId)
       return m.get(exportChunkKey(orgId, jobId, chunkNo)) ?? null
+    },
+    async deleteChunk(orgId, jobId, chunkNo) {
+      checkIds(orgId, jobId)
+      m.delete(exportChunkKey(orgId, jobId, chunkNo))
     },
     async deleteJob(orgId, jobId) {
       checkIds(orgId, jobId)
@@ -65,6 +71,10 @@ export function createR2FileStore(bucket: R2BucketLike): ExportFileStore {
       const o = await bucket.get(exportChunkKey(orgId, jobId, chunkNo))
       return o ? new Uint8Array(await o.arrayBuffer()) : null
     },
+    async deleteChunk(orgId, jobId, chunkNo) {
+      checkIds(orgId, jobId)
+      await bucket.delete(exportChunkKey(orgId, jobId, chunkNo))
+    },
     async deleteJob(orgId, jobId) {
       checkIds(orgId, jobId)
       // List from the start each round: deleted keys leave the listing, so no cursor is carried over a delete.
@@ -77,6 +87,34 @@ export function createR2FileStore(bucket: R2BucketLike): ExportFileStore {
         n += keys.length
       }
       return n
+    },
+  }
+}
+
+/**
+ * S3-compatible store (s3-client.ts). Same keys as the R2 store. A put overwrites: a retried step writes the
+ * same bytes to the same key, so overwriting is safe and no conditional header is needed (providers differ on those).
+ */
+export function createS3FileStore(client: { put(key: string, body: Uint8Array): Promise<void>; get(key: string): Promise<Uint8Array | null>; delete(key: string): Promise<void>; list(prefix: string, limit: number): Promise<string[]> }): ExportFileStore {
+  return {
+    async putChunk(orgId, jobId, chunkNo, bytes) {
+      checkIds(orgId, jobId)
+      await client.put(exportChunkKey(orgId, jobId, chunkNo), bytes)
+    },
+    async getChunk(orgId, jobId, chunkNo) {
+      checkIds(orgId, jobId)
+      return client.get(exportChunkKey(orgId, jobId, chunkNo))
+    },
+    async deleteChunk(orgId, jobId, chunkNo) {
+      checkIds(orgId, jobId)
+      await client.delete(exportChunkKey(orgId, jobId, chunkNo))
+    },
+    async deleteJob(orgId, jobId) {
+      checkIds(orgId, jobId)
+      // One list call and up to 40 deletes per call (free plan: 50 subrequests). Call again for the rest.
+      const keys = await client.list(exportJobPrefix(orgId, jobId), 40)
+      for (const k of keys) await client.delete(k)
+      return keys.length
     },
   }
 }

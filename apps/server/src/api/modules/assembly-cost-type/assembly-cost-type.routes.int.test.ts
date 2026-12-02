@@ -68,6 +68,17 @@ describe("assembly-cost-type routes (integration)", () => {
     expect(after.items.some((i) => i.id === created.id)).toBe(false)
   })
 
+  it("seeds exactly the two defaults once, however many times the list is read (Q12 idempotence)", async () => {
+    const { owner, org } = await createUserWithOrganization(t.app)
+    const base = `/assemblyCostType/organizations/${org.id}/assembly-cost-types`
+    const first = expectOk(await owner.api.get<AssemblyCostTypeListResponse>(base), 200)
+    const second = expectOk(await owner.api.get<AssemblyCostTypeListResponse>(base), 200)
+    const third = expectOk(await owner.api.get<AssemblyCostTypeListResponse>(`${base}?includeInactive=true`), 200)
+    expect(first.items.map((i) => i.name).sort()).toEqual(["Labor", "Overhead"])
+    expect(second.items.map((i) => i.id).sort()).toEqual(first.items.map((i) => i.id).sort())
+    expect(third.items.map((i) => i.id).sort()).toEqual(first.items.map((i) => i.id).sort())
+  })
+
   it("does not leak cost types across organizations", async () => {
     const a = await createUserWithOrganization(t.app)
     const b = await createUserWithOrganization(t.app)

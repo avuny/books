@@ -137,6 +137,8 @@ export interface DataExchangeServiceDeps {
   /** Match key to record id for entities with several match keys (items). */
   matchIds?: (entity: string, orgId: string) => Promise<ReadonlyMap<string, string> | null>
   /** Lookup tables to resolve a reference field against one entity of the organization. */
+  /** Minor unit exponent of the organization currency (2 for EGP, 0 for JPY, 3 for KWD). Money imports convert with it. Defaults to 2. */
+  currencyExponent?: (orgId: string) => Promise<number>
   referenceIndex?: (entity: string, orgId: string) => Promise<import("./reference-resolve.js").ReferenceIndex | null>
   /** Posts the opening balances of an import job as one journal entry (accounting service). */
   postOpeningBalances?: (
@@ -144,6 +146,30 @@ export interface DataExchangeServiceDeps {
     orgId: string,
     input: { date: string; description?: string; lines: { accountId: string; debit: string; credit: string }[] }
   ) => Promise<{ success: true; data: { id: string } } | { success: false; error: string; msg: string }>
+  /** Read only: what the books posted for opening stock imports (for the stock reconciliation report). */
+  postedOpeningTotals?: (orgId: string, sourceIds: readonly string[]) => Promise<Map<string, import("./stock-reconciliation.js").PostedTotals>>
+  /** Read only: the books' stock on hand per item per location (migration package reconciliation report). */
+  stockOnHand?: (
+    orgId: string,
+    warehouseId?: string
+  ) => Promise<{ rows: import("@avuny/contracts").StockOnHandRow[]; totalValueMinor: string | null }>
+  /** Read only: trial balance from posted journal entries (accounting service). */
+  getTrialBalance?: (
+    orgId: string,
+    query: import("@avuny/contracts").TrialBalanceQuery
+  ) => Promise<
+    | { success: true; data: import("@avuny/contracts").TrialBalanceResponse }
+    | { success: false; error: string; msg: string }
+  >
+  /** Read only: stock lines and journal entries of opening stock postings, for the persisted verification. */
+  postedOpening?: (orgId: string, sourceIds: readonly string[]) => Promise<Map<string, import("./opening-stock-verify.js").PostedOpening>>
+  /** Read only display names for the lines of a reconciliation run. */
+  names?: import("./reconciliation-names.js").NameReader
+  /** Append only storage of reconciliation runs (accounting/reconciliation.repository.ts). */
+  reconciliation?: {
+    insertRun: (run: import("../accounting/reconciliation.repository.js").NewReconciliationRun) => Promise<import("@avuny/contracts").ReconciliationRun>
+    latestRun: (orgId: string, subjectType: string, subjectId: string) => Promise<import("@avuny/contracts").ReconciliationRun | null>
+  }
   /** Per entity: how a validated row is written. Only entities with a writer can be started. */
   writers?: Readonly<Record<string, EntityWriter>>
   /** Per entity: one keyset page of rows for export. Entities without a reader cannot be exported. */

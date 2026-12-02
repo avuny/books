@@ -103,7 +103,7 @@ describe("CreateItemFormSchema", () => {
     const base = { ...filled, baseUnitId: uuid(2), isInventoryTracked: true, isBatchTracked: false, isExpiryTracked: true }
     const res = CreateItemFormSchema.safeParse(base)
     expect(res.success).toBe(true)
-    if (res.success) expect(toCreateItemInput(res.data).isBatchTracked).toBe(true)
+    if (res.success) expect(toCreateItemInput(res.data, { currencyDigits: 2 }).isBatchTracked).toBe(true)
     expect(CreateItemFormSchema.safeParse({ ...base, isInventoryTracked: false }).success).toBe(false)
   })
 
@@ -127,7 +127,7 @@ describe("form values -> API input", () => {
       ...filled,
       baseUnitId: uuid(2),
     })
-    const input = toCreateItemInput(values)
+    const input = toCreateItemInput(values, { currencyDigits: 2 })
     expect(input).toMatchObject({
       name: "Royal Cement",
       description: null,
@@ -139,7 +139,8 @@ describe("form values -> API input", () => {
     expect(input).not.toHaveProperty("unitCollectionId")
 
     const viaCollection = toCreateItemInput(
-      CreateItemFormSchema.parse({ ...filled, unitCollectionId: uuid(3) })
+      CreateItemFormSchema.parse({ ...filled, unitCollectionId: uuid(3) }),
+      { currencyDigits: 2 }
     )
     expect(viaCollection).toMatchObject({ unitCollectionId: uuid(3) })
     expect(viaCollection).not.toHaveProperty("baseUnitId")
@@ -154,7 +155,7 @@ describe("form values -> API input", () => {
         { locationId: uuid(5), quantity: "7", manufacturedOn: "" },
       ],
     })
-    const input = toCreateItemInput(values)
+    const input = toCreateItemInput(values, { currencyDigits: 2 })
     expect(input.openingStock?.lines).toEqual([
       { locationId: uuid(5), quantity: "50", cost: null, manufacturedOn: null, postedAt: "2026-11-15" },
       { locationId: uuid(5), quantity: "7", cost: null, manufacturedOn: null },
@@ -171,7 +172,8 @@ describe("form values -> API input", () => {
         { unitId: uuid(8), costPrice: "", sellingPrice: "" },
       ],
     })
-    expect(toCreateItemInput(values).unitPrices).toEqual([
+    // Item cost/selling prices stay MAJOR at the API (only opening-stock cost is minor).
+    expect(toCreateItemInput(values, { currencyDigits: 2 }).unitPrices).toEqual([
       { unitId: uuid(7), costPrice: "900", sellingPrice: null },
     ])
   })
@@ -188,11 +190,12 @@ describe("form values -> API input", () => {
         { locationId: uuid(5), quantity: "4", unitId: uuid(7), cost: "850", manufacturedOn: "" },
       ],
     })
-    const lines = toCreateItemInput(values, { baseUnitId: uuid(2) }).openingStock?.lines
+    // Opening-stock cost is MINOR: typed and defaulted costs are converted with the currency exponent.
+    const lines = toCreateItemInput(values, { baseUnitId: uuid(2), currencyDigits: 2 }).openingStock?.lines
     expect(lines?.map((l) => [l.unitId, l.cost])).toEqual([
-      [uuid(7), "900"],
-      [undefined, "1"],
-      [uuid(7), "850"],
+      [uuid(7), "90000"],
+      [undefined, "100"],
+      [uuid(7), "85000"],
     ])
   })
 
@@ -209,15 +212,38 @@ describe("form values -> API input", () => {
         },
       ],
     })
-    const input = toCreateItemInput(values)
+    const input = toCreateItemInput(values, { currencyDigits: 2 })
     expect(input.openingStock?.lines).toEqual([
       {
         locationId: uuid(5),
         quantity: "50",
-        cost: "12.50",
+        cost: "1250",
         manufacturedOn: null,
       },
     ])
+  })
+
+  it("create: opening-stock cost converts major to minor with the currency exponent", () => {
+    const values = CreateItemFormSchema.parse({
+      ...filled,
+      baseUnitId: uuid(2),
+      openingStockLines: [
+        { locationId: uuid(5), quantity: "1", cost: "12.50", manufacturedOn: "" },
+        { locationId: uuid(5), quantity: "1", cost: "5", manufacturedOn: "" },
+        { locationId: uuid(5), quantity: "1", cost: "0.123456", manufacturedOn: "" },
+      ],
+    })
+    expect(
+      toCreateItemInput(values, { currencyDigits: 2 }).openingStock?.lines.map((l) => l.cost)
+    ).toEqual(["1250", "500", "12.3456"])
+    // Zero-exponent currency (e.g. JPY): the cost is already minor, no shift.
+    expect(
+      toCreateItemInput(values, { currencyDigits: 0 }).openingStock?.lines.map((l) => l.cost)
+    ).toEqual(["12.50", "5", "0.123456"])
+    // Three-exponent currency (e.g. KWD).
+    expect(
+      toCreateItemInput(values, { currencyDigits: 3 }).openingStock?.lines.map((l) => l.cost)
+    ).toEqual(["12500", "5000", "123.456"])
   })
 
   it("create: requires manufacture date on opening stock lines when expiry tracked", () => {
@@ -265,7 +291,8 @@ describe("form values -> API input", () => {
 
   it("sku and barcode: blank is sent as null, padded text is trimmed and leading zeros stay", () => {
     const blank = toCreateItemInput(
-      CreateItemFormSchema.parse({ ...filled, baseUnitId: uuid(2) })
+      CreateItemFormSchema.parse({ ...filled, baseUnitId: uuid(2) }),
+      { currencyDigits: 2 }
     )
     expect(blank).toMatchObject({ sku: null, barcode: null })
 
@@ -275,7 +302,8 @@ describe("form values -> API input", () => {
         baseUnitId: uuid(2),
         sku: " CEM-50 ",
         barcode: " 0012345 ",
-      })
+      }),
+      { currencyDigits: 2 }
     )
     expect(given).toMatchObject({ sku: "CEM-50", barcode: "0012345" })
   })

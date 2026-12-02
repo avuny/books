@@ -52,6 +52,8 @@ export interface ResolverFeatureSwitch {
 export interface ResolveInput {
   /** The organization's own feature switches. A missing row means on when entitled. */
   featureSwitches?: readonly ResolverFeatureSwitch[]
+  /** Features that start off until the owner switches them on (FEATURES-SPEC 4.1 opt-in). */
+  optInFeatures?: readonly string[]
   /** Feature states in the previous snapshot, to detect `frozen` (D5). */
   previousFeatureStates?: Readonly<Record<string, FeatureState>>
   orgId: string
@@ -242,10 +244,11 @@ export function resolveEntitlements(input: ResolveInput): EntitlementSnapshot {
   const fSwitch = new Map(
     (input.featureSwitches ?? []).map((f) => [f.key, f.enabled])
   )
+  const optIn = new Set(input.optInFeatures ?? [])
   for (const key of Object.keys(features)) {
     const v = features[key]
     const entitled = v !== false && v !== ""
-    const on = fSwitch.get(key) ?? true
+    const on = fSwitch.get(key) ?? !optIn.has(key)
     if (entitled && on) featureStates[key] = "enabled"
     else if (entitled) featureStates[key] = "off"
     else {

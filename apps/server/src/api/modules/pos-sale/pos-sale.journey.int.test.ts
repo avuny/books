@@ -1,0 +1,106 @@
+import { beforeAll, describe, expect, it } from "vitest"
+import { randomUUID } from "node:crypto"
+import { createTestApp, createUserWithOrganization, expectFailure, expectOk, uniqueId, type TestApp } from "../../test-support/index.js"
+
+interface Sale {
+  id: string
+  status: string
+  isWalkIn: boolean
+  salesOrderId: string | null
+  salesDeliveryId: string | null
+  salesInvoiceId: string | null
+  customerPaymentId: string | null
+}
+
+/** Quick sale on real rows: a catalog item with opening stock, then cash and card sales through the whole chain. */
+describe("pos-sale journey (integration)", { timeout: 120_000 }, () => {
+  let t: TestApp
+
+  beforeAll(async () => {
+    t = await createTestApp()
+  })
+
+  async function fixture() {
+    const { owner, org } = await createUserWithOrganization(t.app)
+    const base = `/organizations/${org.id}`
+    const tag = uniqueId()
+    const unit = expectOk(
+      await owner.api.post<{ id: string }>(`/unit${base}/units`, { json: { name: `Piece ${tag}`, symbol: `pc${tag}`.slice(0, 8), type: "count" } }),
+      201
+    )
+    const category = expectOk(await owner.api.post<{ id: string }>(`/itemCategory${base}/item-categories`, { json: { name: `Cat ${tag}` } }), 201)
+    const warehouse = expectOk(
+      await owner.api.post<{ id: string }>(`/warehouse${base}/warehouses`, {
+        json: { code: `W${tag}`.slice(0, 12).toUpperCase(), name: `WH ${tag}`, createDefaultLocation: true },
+      }),
+      201
+    )
+    const locs = expectOk(
+      await owner.api.get<{ items?: { id: string; warehouseId?: string; isStockable?: boolean }[] } | { id: string; warehouseId?: string; isStockable?: boolean }[]>(
+        `/warehouseLocation${base}/locations`
+      ),
+      200
+    )
+    const all = Array.isArray(locs) ? locs : (locs.items ?? [])
+    const mine = all.filter((l) => l.warehouseId === warehouse.id)
+    const location = mine.find((l) => l.isStockable) ?? mine[0]!
+    const item = expectOk(
+      await owner.api.post<{ id: string }>(`/item${base}/items`, {
+        json: {
+          name: `Widget ${tag}`,
+          categoryId: category.id,
+          baseUnitId: unit.id,
+          costPrice: "10",
+          sellingPrice: "20",
+          openingStock: { lines: [{ locationId: location.id, quantity: "50", cost: "1000" }] },
+        },
+      }),
+      201
+    )
+    const url = `/posSale${base}/pos-sales`
+    const sale = (over: Record<string, unknown> = {}, qty = "2") => ({
+      idempotencyKey: randomUUID(),
+      paymentMethod: "CASH",
+      lines: [{ itemId: item.id, quantity: qty, unitId: unit.id, locationId: location.id, unitPrice: "2000", taxRateBps: 0 }],
+      ...over,
+    })
+    return { owner, url, sale }
+  }
+
+  it("completes a cash sale: order, delivery, invoice and payment, walk-in customer", async () => {
+    const f = await fixture()
+    const body = f.sale()
+    const made = expectOk(await f.owner.api.post<Sale>(f.url, { json: body }), 201)
+    expect(made.status).toBe("COMPLETED")
+    expect(made.isWalkIn).toBe(true)
+    for (const id of [made.salesOrderId, made.salesDeliveryId, made.salesInvoiceId, made.customerPaymentId]) expect(id).toBeTruthy()
+  })
+
+  it("returns the same sale for a retry with the same key and a conflict when the sale changed", async () => {
+    const f = await fixture()
+    const body = f.sale()
+    const first = expectOk(await f.owner.api.post<Sale>(f.url, { json: body }), 201)
+    const again = expectOk(await f.owner.api.post<Sale>(f.url, { json: body }), 201)
+    expect(again.id).toBe(first.id)
+    expect(again.salesInvoiceId).toBe(first.salesInvoiceId)
+    const other = { ...body, lines: [{ ...body.lines[0]!, quantity: "3" }] }
+    expectFailure(await f.owner.api.post(f.url, { json: other }), 409, "POS_SALE_IDEMPOTENCY_CONFLICT")
+  })
+
+  it("completes a card sale on the Card Clearing account", async () => {
+    const f = await fixture()
+    const made = expectOk(await f.owner.api.post<Sale>(f.url, { json: f.sale({ paymentMethod: "CARD" }) }), 201)
+    expect(made.status).toBe("COMPLETED")
+    expect(made.customerPaymentId).toBeTruthy()
+  })
+
+  it("reverses everything when the stock is not enough", async () => {
+    const f = await fixture()
+    const body = f.sale({}, "1000")
+    const res = await f.owner.api.post(f.url, { json: body })
+    expect(res.status).toBe(422)
+    expect((res.body as { code?: string }).code).toBe("POS_SALE_COMPENSATED")
+    const retry = await f.owner.api.post(f.url, { json: body })
+    expect(retry.status).toBe(422)
+  })
+})

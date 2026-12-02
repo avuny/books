@@ -75,6 +75,8 @@ Each issue record: `{ rowNo, fileRowNo, field, code, severity, message (localize
 Correction loop: download the rejected file (section 9) which has the original columns plus `error_code`, `error_message`, fix and import it again as a new job (the template reapplies by header). Mapping corrections do not need a new upload (revalidate, R2).
 The business layer reuses services by calling a read-only `precheck` function in the adapter that uses repository reads and the module's pure rule functions (for example `*.rules.ts`). It must not duplicate rules: import the rule function; if the rule is only inside the service, move it to a `*.rules.ts` function in a small refactor PR first (phase 0 list).
 
+Money columns (marked `money` on the descriptor) are typed in major currency units and converted to minor units at this boundary with the organization currency precision. An explicit `toMinorUnits` step in the mapping is not converted again. See PROGRESS.md "Money in imports".
+
 ## 6. Duplicate detection and modes
 
 Scopes: in file (key repeated), existing (natural key or external id exists), in job (key created earlier in this job), previous jobs (external id table has the same `(source_system, external_id)` for another job: warns "already imported on <date> by job X").
@@ -109,7 +111,7 @@ Resource management: MVP caps 5,000 rows, 200 columns, 10,000 characters per cel
 - Dependency ordering inside a package: R19. Package jobs hold one child job per entity, executed in order; a failed STRICT child blocks the next children (`BLOCKED_BY_DEPENDENCY`).
 - Failure isolation: a failed row never rolls back earlier rows (PARTIAL). In STRICT mode validation must pass entirely first; a runtime failure after validation (for example a concurrent change) fails that row, marks the job COMPLETED_WITH_ERRORS, and lists compensation options: since nothing was posted, created drafts can be cancelled or deleted using the normal screens. The summary offers a "created records" CSV for that purpose.
 - Rollback limits: an import cannot be undone as a whole. Compensation is per entity: delete draft documents, deactivate master data. Opening balances can be reversed through `reverseJournalEntry`. This is stated on the confirm step.
-- Reconciliation: after a job, the summary shows counts per entity created, updated, skipped, rejected, equal to rows total; for opening balances, total debits and credits and the journal number; for opening stock, quantity and value totals compared with the file totals. A mismatch is flagged `RECONCILIATION_MISMATCH`.
+- Reconciliation: after a job, the summary shows counts per entity created, updated, skipped, rejected, equal to rows total; for opening balances, total debits and credits and the journal number; for opening stock, quantity and value totals compared with the file totals. A mismatch is flagged `RECONCILIATION_MISMATCH`. Built for opening stock as a read only report per job (see HOWTO and PROGRESS phase 15 part 6); the flag on the job summary and the screen are not built.
 
 ## 9. Results and error reports
 

@@ -38,6 +38,8 @@ export const vendorPayments = pgTable(
         paymentDate: date("payment_date", { mode: "string" }).notNull(),
         method: vendorPaymentMethodEnum("method").notNull(),
         referenceNumber: text("reference_number"),
+        /** Ledger account of the cash or bank account the money moves through. Null: the default or the method account at post time. */
+        paymentAccountId: uuid("payment_account_id"),
         currency: currency("currency"),
         amount: money("amount").default(0),
         notes: text("notes"),
