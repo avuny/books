@@ -55,7 +55,7 @@ test.describe("data export (real browser, real API, real database)", () => {
 
     // Header row carries the chosen fields, and the file has this organization's row.
     const header = csv.replace(/^\uFEFF/, "").split(/\r?\n/)[0] ?? ""
-    expect(header).toContain("Symbol")
+    expect(header).toBe("name,symbol,type,isActive")
     expect(csv).toContain(mine.symbol)
     expect(csv).toContain(mine.name)
     // Nothing from the other organization.
