@@ -1,3 +1,4 @@
+import { consumeDocumentQuota } from "@avuny/entitlements"
 import { db } from "../../db.js"
 import { accountingService } from "../accounting/index.js"
 import { activityLogService } from "../activity-log/index.js"
@@ -19,6 +20,10 @@ export function getSalesInvoiceService(): SalesInvoiceService {
   return (_service ??= createSalesInvoiceService({
     repository: getSalesInvoiceRepository(),
     orders: getSalesOrderRepository(),
+    quota: {
+      consume: (tx, input) =>
+        consumeDocumentQuota(tx, { ...input, quotaKey: "limit.sales_invoices_per_month", source: "user" }),
+    },
     customers: customerAdapter,
     paymentTerms: paymentTermAdapter,
     accounting: accountingService as any,

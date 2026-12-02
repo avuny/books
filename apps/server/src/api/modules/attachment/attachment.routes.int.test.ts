@@ -1,6 +1,13 @@
 import { beforeAll, describe, expect, it } from "vitest"
 import { and, eq, isNull } from "drizzle-orm"
-import { attachments, organizationEntitlements, sql, units } from "@avuny/db"
+import {
+  attachmentChunks,
+  attachments,
+  organizationEntitlements,
+  organizations,
+  sql,
+  units,
+} from "@avuny/db"
 import { getEntitlementSnapshot, readUsage } from "@avuny/entitlements"
 import {
   createTestApp,
@@ -9,6 +16,8 @@ import {
   expectOk,
   type TestApp,
 } from "../../test-support/index.js"
+import { runAttachmentRetention } from "./attachment-retention.js"
+import { createPostgresAttachmentStore } from "./attachment-store.js"
 
 const PDF = (text: string) =>
   new TextEncoder().encode(`%PDF-1.4\n${text}\n%%EOF`)
@@ -305,5 +314,96 @@ describe("attachment routes (integration)", { timeout: 120_000 }, () => {
       403,
       "ATTACHMENT_ARCHIVE_FORBIDDEN"
     )
+  })
+
+  describe("retention", () => {
+    const DAY = 86_400_000
+    const run = () =>
+      runAttachmentRetention(
+        { db, store: createPostgresAttachmentStore(db) },
+        new Date()
+      )
+    const exists = async (id: string) =>
+      (
+        await db
+          .select({ id: attachments.id })
+          .from(attachments)
+          .where(eq(attachments.id, id))
+      ).length > 0
+    const chunks = async (id: string) =>
+      (
+        await db
+          .select({ id: attachmentChunks.id })
+          .from(attachmentChunks)
+          .where(eq(attachmentChunks.attachmentId, id))
+      ).length
+
+    it("removes a deleted file only after 30 days, gives the bytes back, and keeps restored files", async () => {
+      const { owner, org, base, upload } = await arrange()
+      const gone = expectOk(await upload("gone.pdf", PDF("gone")), 201)
+      const young = expectOk(await upload("young.pdf", PDF("young")), 201)
+      const saved = expectOk(await upload("saved.pdf", PDF("saved")), 201)
+      for (const f of [gone, young, saved])
+        expectOk(await owner.api.delete(`${base}/${f.id}`), 200)
+      const before = await readUsage(db, org.id, "limit.storage_bytes")
+      expect(before).toBeGreaterThan(0)
+
+      await db
+        .update(attachments)
+        .set({ deletedAt: new Date(Date.now() - 31 * DAY) })
+        .where(eq(attachments.id, gone.id))
+      await db
+        .update(attachments)
+        .set({ deletedAt: new Date(Date.now() - 29 * DAY) })
+        .where(eq(attachments.id, young.id))
+      expectOk(await owner.api.post(`${base}/${saved.id}/restore`), 200)
+
+      const r = await run()
+      expect(r.deletedFiles).toBeGreaterThanOrEqual(1)
+      expect(await exists(gone.id)).toBe(false)
+      expect(await chunks(gone.id)).toBe(0)
+      expect(await exists(young.id)).toBe(true)
+      expect(await chunks(young.id)).toBeGreaterThan(0)
+      expect(await exists(saved.id)).toBe(true)
+      expect(await readUsage(db, org.id, "limit.storage_bytes")).toBe(
+        before - gone.sizeBytes
+      )
+    })
+
+    it("removes every file of an organization 30 days after it closed, and not before", async () => {
+      const { org, upload } = await arrange()
+      const f = expectOk(await upload("keep.pdf", PDF("keep")), 201)
+
+      // Open organization: nothing happens, however old the file is.
+      await run()
+      expect(await exists(f.id)).toBe(true)
+
+      // Closed 10 days ago: still inside the window.
+      await db
+        .update(organizations)
+        .set({ status: "closed", deletedAt: new Date(Date.now() - 10 * DAY) })
+        .where(eq(organizations.id, org.id))
+      await run()
+      expect(await exists(f.id)).toBe(true)
+
+      // Reopened: files stay.
+      await db
+        .update(organizations)
+        .set({ status: "active", deletedAt: null })
+        .where(eq(organizations.id, org.id))
+      await run()
+      expect(await exists(f.id)).toBe(true)
+
+      // Closed 31 days ago: removed, and the counter goes back to zero.
+      await db
+        .update(organizations)
+        .set({ status: "closed", deletedAt: new Date(Date.now() - 31 * DAY) })
+        .where(eq(organizations.id, org.id))
+      const r = await run()
+      expect(r.closedOrgFiles).toBeGreaterThanOrEqual(1)
+      expect(await exists(f.id)).toBe(false)
+      expect(await chunks(f.id)).toBe(0)
+      expect(await readUsage(db, org.id, "limit.storage_bytes")).toBe(0)
+    })
   })
 })

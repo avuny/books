@@ -99,6 +99,8 @@ export interface CronDeps {
   runExportRetention(now: Date): Promise<{ chunksDeleted: number }>
   /** Deletes stored export files of jobs the retention above expired. Optional (no R2 store yet). */
   deleteStoredFiles?(now: Date): Promise<number>
+  /** Attachment retention (30 day purge of deleted files and of closed organizations' files). Optional. */
+  runAttachmentRetention?(now: Date): Promise<{ deletedFiles: number; closedOrgFiles: number }>
 }
 
 export const SWEEP_STALL_SECONDS = 120
@@ -131,10 +133,17 @@ export async function runDailyRetention(now: Date, deps: CronDeps) {
   const imports = await part(() => deps.runImportRetention(now))
   const exports_ = await part(() => deps.runExportRetention(now))
   const files = deps.deleteStoredFiles ? await part(() => deps.deleteStoredFiles!(now)) : null
+  const attachmentFiles = deps.runAttachmentRetention ? await part(() => deps.runAttachmentRetention!(now)) : null
   return {
     imports: imports.ok ? imports.value : null,
     exports: exports_.ok ? exports_.value : null,
     storedFilesDeleted: files && files.ok ? files.value : null,
-    failed: [!imports.ok && "imports", !exports_.ok && "exports", files && !files.ok && "storedFiles"].filter(Boolean) as string[],
+    attachments: attachmentFiles && attachmentFiles.ok ? attachmentFiles.value : null,
+    failed: [
+      !imports.ok && "imports",
+      !exports_.ok && "exports",
+      files && !files.ok && "storedFiles",
+      attachmentFiles && !attachmentFiles.ok && "attachments",
+    ].filter(Boolean) as string[],
   }
 }

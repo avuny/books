@@ -11,3 +11,7 @@ export {
   getArchiveManifest,
   type ArchiveManifest,
 } from "./attachment-archive.js"
+  runAttachmentRetention,
+  RETENTION_MAX_FILES_PER_RUN,
+  type RetentionResult,
+} from "./attachment-retention.js"
