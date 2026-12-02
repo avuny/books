@@ -34,7 +34,7 @@ export interface PosSaleServices {
   invoices: {
     createFromDelivery(actorId: string, orgId: string, deliveryId: string, input: {
       invoiceDate: string; dueDate: string
-    }): Promise<Res<{ id: string }>>
+    }, opts?: { skipQuota?: boolean }): Promise<Res<{ id: string }>>
     post(actorId: string, orgId: string, id: string): Promise<Res<unknown>>
     get(actorId: string, orgId: string, id: string): Promise<Res<{ id: string; partyId: string; total: string }>>
     delete(actorId: string, orgId: string, id: string): Promise<Res<unknown>>
@@ -123,7 +123,8 @@ export function createPosSalePorts(s: PosSaleServices, c: PosSaleContext): PosSa
       const created = await s.invoices.createFromDelivery(a, o, sale.salesDeliveryId, {
         invoiceDate: c.today,
         dueDate: c.today,
-      })
+      // The sale counts once as a pos_sale. Its generated invoice is an internal artifact (DOCUMENT-QUOTAS.md, answer 3).
+      }, { skipQuota: true })
       if (!created.success) return fail(created.error)
       const posted = await s.invoices.post(a, o, created.data.id)
       if (!posted.success) {
