@@ -271,6 +271,51 @@ describe("attachment routes (integration)", { timeout: 120_000 }, () => {
       .where(and(eq(attachments.orgId, a.org.id), eq(attachments.id, made.id)))
     expect(row?.status).toBe("active")
   })
+  it("downloads every active file as a ZIP organized by document, for administrators only", async () => {
+    const a = await arrange()
+    const b = await arrange()
+    const keep = expectOk(await a.upload("scan.pdf", PDF("one")), 201)
+    expectOk(await a.upload("scan.pdf", PDF("two")), 201)
+    const gone = expectOk(await a.upload("removed.pdf", PDF("three")), 201)
+    expectOk(await a.owner.api.delete(`${a.base}/${gone.id}`), 200)
+
+    const manifest = expectOk(
+      await a.owner.api.get<{
+        totalFiles: number
+        totalBytes: number
+        parts: { part: number; files: number }[]
+      }>(`${a.base}/archive`)
+    )
+    expect(manifest.totalFiles).toBe(2)
+    expect(manifest.parts).toHaveLength(1)
+
+    const zip = await a.owner.api.get(`${a.base}/archive/1`)
+    expect(zip.status).toBe(200)
+    expect(zip.headers.get("content-type")).toBe("application/zip")
+    expect(zip.headers.get("content-disposition")).toContain("part-1-of-1")
+    const text = JSON.stringify(zip.body)
+    expect(text).toContain("Items/")
+    expect(text).toContain("Widget")
+    expect(text).toContain("scan.pdf")
+    expect(text).toContain("scan (2).pdf")
+    expect(text).not.toContain("removed.pdf")
+    expect(text).toContain("index-part-1.csv")
+    expect(keep.id).toBeTruthy()
+
+    expectFailure(await a.owner.api.get(`${a.base}/archive/2`), 404)
+    // Another organization's administrator gets nothing from this organization.
+    expectFailure(
+      await b.owner.api.get(`${a.base}/archive`),
+      403,
+      "ATTACHMENT_ARCHIVE_FORBIDDEN"
+    )
+    expectFailure(
+      await b.owner.api.get(`${a.base}/archive/1`),
+      403,
+      "ATTACHMENT_ARCHIVE_FORBIDDEN"
+    )
+  })
+
   describe("retention", () => {
     const DAY = 86_400_000
     const run = () =>
