@@ -26,7 +26,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` 
 | 2 | Valuation engine, FIFO strategy, cost input enforced | 4 | gate 2 | [ ] |
 | 3 | WAC strategy | 4 | gate 3 | [ ] |
 | 4 | Adjustments | 2 | gate 4 | [~] |
-| 5 | Conversion and backfill | 2 | gate 5 | [ ] |
+| 5 | Conversion and backfill | 2 | gate 5 | [~] |
 | 6 | Reports and reconciliation | 2 | gate 6 | [~] |
 | 7 | Web UI | 1 | gate 7 | [ ] |
 | 8 | Hardening and docs | 1 | gate 8 | [ ] |
@@ -50,8 +50,8 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` 
 | P3-04 | Concurrency and idempotency tests on a real database | AC11 | [~] 3d: `inventory-costing.wac.int.test.ts` written against the real stock movement path (worked example, 25 concurrent receipts and issues with no drift, negative block, reversal block with clean rollback, missing cost). Written without a local database, so CI is its first run. |
 | P4-01 | Adjustment lines with cost, gain requires cost, loss uses engine | AC12 | [~] 4: confirm posts with `engineCosted`, so every value-out line of any method is costed by the engine (FIFO layers or WAC pool) and the stock movement returns the costed value. A loss with no cost layers fails. Unit tests only, no integration test yet. |
 | P4-02 | Adjustment journal with real amount, failure aborts | AC12 | [~] 4: journal amount is the net costed value (gain posts value_increase, loss posts damage or shortage, zero posts none). A journal failure throws and rolls back the whole confirm (INVENTORY_ADJUSTMENT_JOURNAL_FAILED, 422). Unit tests only. |
-| P5-01 | Conversion operation with drift check | AC13 | [ ] |
-| P5-02 | Readiness report for weighted average items with stock | AC17 | [ ] |
+| P5-01 | Conversion operation with drift check | AC13 | [~] `inventory-costing.conversion.ts`: FIFO to WAC in one transaction (item, stock rows and layers locked; totals reconciled, else COST_CONVERSION_DRIFT with per location rows; CONVERSION entry and allocations; pool; method flip; no journal; idempotent). Integration test written without a local database, CI is its first run. The HTTP endpoint and the `inventory_costing.convert` permission are NOT done yet (needs a module registry entry, role defaults, route and OpenAPI). |
+| P5-02 | Readiness report for weighted average items with stock | AC17 | [~] `readinessReport`: lists weighted average items with stock and no matching pool, and flags legacy zero value layers (needs_review, idempotent, no value change). Done as an on demand service call, not a data migration. No endpoint yet. |
 | P6-01 | Valuation report and cost ledger endpoints | AC15 | [~] Built: `GET /inventory-costing/valuation` (item, method, warehouse, as of date), `/ledger` (entries, zero cost and backdated filters, paging), `/legacy-review`. Integration test in CI. Open: web UI is phase 7. |
 | P6-02 | Reconciliation endpoint and scheduled check | AC15 | [~] Built: `GET /inventory-costing/reconciliation` runs I1 to I7 read only, I8 is a static unit test. `checkAllOrganizations()` is the scheduled check body. Open: no cron trigger is wired (a deploy setting, owner decision). |
 | P7-01 | Web: item, opening stock, adjustment forms, ledger, reports | e2e journeys | [ ] |
@@ -140,6 +140,12 @@ Owner decisions already given (2026-11-27, WhatsApp): block stock-in with no val
 - Behavior change: a confirmed loss adjustment used to post a journal of 0 and consume no FIFO layers. It now consumes layers (or WAC pool) and posts the real value. A loss on stock with no cost layers fails. Confirm rolls back if the journal fails. No migration.
 - The item guard ITEM_VALUATION_METHOD_NOT_READY stays: sales delivery and purchase return still do not use the engine.
 - AC12 integration test `inventory-adjustment.costing.int.test.ts` (real database): loss books the engine value for FIFO and WAC items; a forced journal failure rolls back the movement, the cost entries and the balance. Written without a local database, so CI is its first run.
+
+### Phase 5 (conversion and readiness), 2026-11-28
+
+- Service level only in this PR. No migration, no route yet. Owner approved starting phase 5 (2026-11-28, relayed by the main agent).
+- Conversion needs all stock rows to match the FIFO layers in total (R36). A drift returns the rows that differ. Nothing is converted automatically, and nothing in this PR calls the conversion.
+- Open: the endpoint `POST /items/:id/convert-valuation-method` with permission `inventory_costing.convert`, the readiness endpoint, and the web UI.
 
 ### Sales delivery on the engine (#99), 2026-11-28
 
