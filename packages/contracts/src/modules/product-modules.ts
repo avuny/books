@@ -257,13 +257,6 @@ export const PRODUCT_MODULES = {
   hr_core: {
     label: { en: "HR", ar: "الموارد البشرية" },
     dependsOn: ["core"],
-    softDependsOn: [
-      {
-        module: "party",
-        reason:
-          "Employee party_id link is validated against active vendor parties via the PartyPort.",
-      },
-    ],
     switchable: true,
     defaultOn: false,
     showLocked: true,
