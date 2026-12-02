@@ -114,9 +114,9 @@ test.describe("data export (real browser, real API, real database)", () => {
       let text: string
       if (format === "json") {
         text = bytes.toString("utf8")
-        // One JSON object per line, and this organization's unit is among them.
-        const lines = text.split(/\r?\n/).filter((l) => l.trim() !== "")
-        const rows = lines.map((l) => JSON.parse(l) as Record<string, unknown>)
+        // A small export is one JSON array of objects (large exports become a job and use one object per line).
+        const rows = JSON.parse(text) as Record<string, unknown>[]
+        expect(Array.isArray(rows)).toBe(true)
         expect(rows.some((r) => r.symbol === mine.symbol && r.name === mine.name)).toBe(true)
       } else {
         expect(bytes.subarray(0, 2).toString("latin1")).toBe("PK")
