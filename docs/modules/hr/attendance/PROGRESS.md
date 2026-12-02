@@ -30,7 +30,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` 
 | A3 | Role locales: resource + action labels en/ar | Same keys en/ar | [~] |
 | A4 | Sidebar permission map: `hrAttendance`, `hrShift`, `hrHoliday` | Typecheck passes | [~] |
 | A5 | DB schema: `packages/db/src/schema/hr/` (7 tables) + barrel | Follows crm-leads.ts shape; text + CHECK, never pgEnum | [~] |
-| A6 | Migration 0078 (verify number at merge time; 0077 was org structure) | Journal no gaps, `when` strictly increasing | [~] |
+| A6 | Migration 0079 (renumbered 2026-12-03: PR #535 took 0078 on dev; 0077 was org structure) | Journal no gaps, `when` strictly increasing | [~] |
 | A7 | Server: `apps/server/src/api/modules/attendance/` + mount + intl locales | Every route returns `Result`; org scoping on every query; R1–R6 enforced | [~] |
 | A8 | RBAC: grants validatable; scope all / direct reports / own in service | Permission matrix test exists | [~] |
 | A9 | Routes + integration tests | Every route + every reachable error code; isolation, scope, feature switch | [~] |
@@ -95,11 +95,11 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` 
 | 2026-12-02 | Gate | Helper: DECISIONS.md D-HR-5/D-HR-6; attendance SPEC §9 | Both APPROVED 2026-12-01; §9 lists only D-HR-5/D-HR-6 |
 | 2026-12-02 | Gate | Helper: PR #513 merged 2026-12-02T08:35:54Z, merge commit bb931caba99f2cdc43b16aa770c5ea8cd1c54ad8; PR #515 merged 2026-12-02T12:36:03Z, merge commit 729310418c4708539ce97f8060c11b2f0bb28508 | Employee (hard dependency) and org structure (soft dependency) merged; #466 unblocked |
 | 2026-12-02 | Gate | Helper: branch `bot-007/hr-attendance` created off dev b9eeb9e9 (Merge PR #519) | Branch base verified |
-| 2026-12-02 | A6 | Helper: `packages/db/drizzle/meta/_journal.json` on dev | Latest migration is 0077_org_structure (idx 77); 0078 is next free (verify again at merge time) |
+| 2026-12-02 | A6 | Helper: `packages/db/drizzle/meta/_journal.json` on dev | Latest migration on dev is 0078_talented_marvel_zombies (idx 78, PR #535); 0079 is the renumbered attendance migration (verify again at merge time) |
 | 2026-12-02 | A1–A12 | Helper: compare b9eeb9e9...4b3da8ee89ce2abb354aac13d880ae2043445046 | 24 commits, 190 files, +19608 -2 (contracts 16, db 11, server 62, web 101; 173 new, 17 modified) |
 | 2026-12-02 | A1 | Helper: `packages/contracts/src/attendance/` on branch | constants, errors, schemas, locales en/ar + index, constants.test, locales.test, schemas.test; 29 `HR_*` codes |
 | 2026-12-02 | A2 | Helper: registry/product-modules on branch | `hr_shift`, `hr_attendance`, `hr_holiday` MODULES entries (product `hr_attendance`); no-sidebar `hr_holiday_calendar`, `hr_overtime_rule`, `hr_attendance_correction`; `approve_correction` + `read_all` on `hr_attendance` |
-| 2026-12-02 | A5–A6 | Helper: `packages/db/src/schema/hr/` + `drizzle/0078_hr_attendance.sql` on branch | 7 tables (hr_shifts, hr_shift_assignments, hr_attendance_records, hr_attendance_corrections, hr_holiday_calendars, hr_holidays, hr_overtime_rules) + 0078 snapshot + journal idx 78 |
+| 2026-12-02 | A5–A6 | Helper: `packages/db/src/schema/hr/` + `drizzle/0079_hr_attendance.sql` on branch | 7 tables (hr_shifts, hr_shift_assignments, hr_attendance_records, hr_attendance_corrections, hr_holiday_calendars, hr_holidays, hr_overtime_rules) + 0079 snapshot + journal idx 79 |
 | 2026-12-02 | A7 | Helper: `apps/server/src/api/modules/attendance/` on branch | service, repository, mapper, rules, holiday-resolver (R6), types, permissions, errors, error-map, deps, testing fakes, 35 hono-routes (one file per endpoint) + mount in `routes.ts`; server intl locales attendance/{en,ar}.json |
 | 2026-12-02 | A7 | Helper: `apps/server/src/api/modules/attendance/attendance.todo.md` on branch | Working notes record the R6 function, D-EMP-5 deviation, intl gap fix, feature-facts decision and all open questions |
 | 2026-12-02 | A9 | Helper: service + rules specs, int test on branch | `attendance.service.spec.ts` (AC1–AC5, R1–R6, scope, canDisable), `attendance.rules.spec.ts` (rules + R6 resolver), `attendance.routes.int.test.ts` (auth, authorization, entitlement, lifecycle per resource, AC1/AC2, R5, conflicts/validation, tenant isolation, audit log, scope) |
