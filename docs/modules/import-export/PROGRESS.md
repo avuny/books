@@ -411,3 +411,11 @@ Owner approval: 2026-12-01 6:11 PM. Reconciliation is a reusable accounting capa
 - Read only: no reverse, delete or fix action exists on this screen.
 - Values are shown as stored (integer minor units for value, base units for quantity). Item and warehouse show a short id (full id on hover); names are not looked up yet.
 - Not done: the panel is not on the import history page for old jobs, no item and warehouse names, no export of the result. Not tested: not click-tested in a browser, no screenshot taken; only the pure sort and truncation model has unit tests. The web type check runs in CI (the API client is generated there).
+
+## Phase 15 part 10: item and warehouse names in the reconciliation panel (#142, Bot-004, 2026-12-02)
+
+User approved 2026-12-02 7:38 AM ("Yes to all three").
+
+- The run read (POST and GET reconciliation) adds optional `itemName` and `warehouseName` to each line, looked up read only by id for the organization at read time (`reconciliation-names.ts`). Names are not stored, so they follow later renames. If the lookup fails or an id is gone, the line keeps its id and the panel shows the short id.
+- No migration. No writes. Never reverses or deletes.
+- Not click-tested in a browser.
