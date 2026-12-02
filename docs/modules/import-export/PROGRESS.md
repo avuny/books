@@ -249,7 +249,7 @@ Owner decision (2026-11-30): build vendor-specific synthetic fixtures from offic
 
 ## Phase 12 (#145), part 1: layout 2 profile data and checks
 
-- `layout-2.ts`: accounts, customers, vendors and items from layout 2's own migration page (https://www.layout_2.com/us/books/help/migration/layout-1.html), which lists layout 2 import fields beside layout 1 report columns and marks which layout 2 fields are mandatory. Field evidence is `headerSeen: "vendor-table"` (new value), not a sample file. US help pages; other regions and editions can differ. Fixtures are synthetic.
+- `layout-2.ts`: accounts, customers, vendors and items from layout 2's own migration page, which lists layout 2 import fields beside layout 1 report columns and marks which layout 2 fields are mandatory. Field evidence is `headerSeen: "vendor-table"` (new value), not a sample file. US help pages; other regions and editions can differ. Fixtures are synthetic.
 - Mandatory fields recorded as layout 2 states them (items: Item Name, Rate, Purchase Rate, Purchase Account; vendors: Vendor Display Name, Currency Code; customers add Tax Rate and Taxable). `checkLayout2Row` flags missing mandatory values and `COMPAT_FIELD_DROPPED` for batch tracking and costing method. `Initial Stock` and `Initial Stock Rate` map to our `openingQuantity` and `openingCost`.
 - layout 2's account type names are not on the pages read, so account type needs the user's value map. Export cap of 25,000 rows per module is a constant.
 - Not done: the backup ZIP reader (the ZIP reader exists, the order-by-dependency adapter does not), export layouts, wizard wiring.

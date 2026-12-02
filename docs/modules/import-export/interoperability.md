@@ -5,7 +5,7 @@ Research date: 2026-11-28. **Verified** = read in the vendor's official help on 
 ## 1. Verified facts per platform
 
 ### layout 1 (US help)
-Sources: [common import questions](https://layout_1.intuit.com/learn-support/en-us/help-article/import-export-data-files/common-questions-importing-data-layout-1/L4OYJRFdj_US_en_US), [products and services](https://layout_1.intuit.com/learn-support/en-us/help-article/list-management/import-products-services-layout-1/L4o3mXx2u_US_en_US), [chart of accounts (global)](https://layout_1.intuit.com/learn-support/en-global/help-article/import-export-files/import-chart-accounts-layout-1/L9Res1eb1_ROW_en), [export data](https://layout_1.intuit.com/learn-support/en-us/help-article/list-management/export-reports-lists-data-layout-1/L1xleDrLp_US_en_US).
+Sources: common import questions, products and services, chart of accounts (global), export data.
 - Importable: bank data, customers, vendors, chart of accounts, products and services, invoices, bills (Advanced and higher tiers in the US), checks, class, deposits, employee, estimates, expenses, journal entries, locations, purchase orders, sales receipts, time activities.
 - Formats: CSV, Google Sheets, XLS/XLSX. The first row is used for mapping and is not imported. Imports can be limited to 1,000 rows (and 2 MB for contact imports); larger files must be split.
 - Order: lists first (chart of accounts, customers, vendors, employee, class, locations, products and services), then transactions in any order.
@@ -15,18 +15,18 @@ Sources: [common import questions](https://layout_1.intuit.com/learn-support/en-
 - Export: Settings, Export data gives reports and lists as Excel files in one ZIP; non-posting transactions (estimates, purchase orders) export from their own lists. Third-party apps are suggested for full backups.
 
 ### layout 1 Desktop (IIF)
-Source: [IIF help](https://layout_1.intuit.com/learn-support/en-us/help-article/import-export-data-files/export-import-edit-iif-files/L56LT9Z0Q_US_en_US).
-- IIF can import lists and transactions, but only lists can be exported (transactions cannot). Import does not link transactions (a payment is not linked to its invoice). Leading zeros need text formatting. IIF does not move between country versions. Intuit does not support IIF problems. Price levels set per item are not exchanged.
-- The "Move your lists from Desktop to Online" article says lists move by Excel or CSV and transactions are not moved by that route (source: [move lists](https://layout_1.intuit.com/learn-support/en-us/help-article/migrate-services/move-lists-layout-1/L6v7AmS9l_US_en_US), search excerpt; not fully read).
+Source: IIF help.
+- IIF can import lists and transactions, but only lists can be exported (transactions cannot). Import does not link transactions (a payment is not linked to its invoice). Leading zeros need text formatting. IIF does not move between country versions. The vendor does not support IIF problems. Price levels set per item are not exchanged.
+- The "Move your lists from Desktop to Online" article says lists move by Excel or CSV and transactions are not moved by that route (source: move lists, search excerpt; not fully read).
 
 ### layout 2
-Sources: [import](https://www.layout_2.com/in/books/help/import-export/import.html), [invoice import](https://www.layout_2.com/us/books/kb/invoices/imp-inv.md), [export](https://www.layout_2.com/us/books/help/import-export/export.html), [backup](https://www.layout_2.com/us/books/help/import-export/backup-your-data.html).
+Sources: import, invoice import, export, backup.
 - Import per module (More, Import): CSV, TSV, XLS; user picks character encoding and field delimiter; field mapping page with a "save selections for future imports" option; preview then import. Invoice import: file up to 10 MB; option to link invoices to sales orders by sales order number; default date format "select at field level" and decimal format `1234567.89`, both editable.
 - Export per module: choose status and date range, optional export template (choose fields), format CSV, XLS or XLSX, optional PII inclusion, optional file password. Only the first 25,000 rows can be exported; more requires a backup.
 - Data backup: one compressed file of CSV files for the modules; the download link is emailed (about 30 minutes), expires after 30 days; a new backup cannot be started for 15 days after one is initiated.
 
 ### layout 3 (19.0 documentation; 17 and 18 behave the same for these points per the docs read, not checked separately)
-Source: [export and import data](https://www.layout_3.com/documentation/19.0/applications/essentials/export_import_data.html).
+Source: export and import data.
 - Import on any business object: XLSX or CSV (contacts, products, bank statements, journal entries, orders). A Test button validates before import. Imports are permanent.
 - External ID (`id`) column: gives each record an identifier; importing a file with External ID or Database ID updates existing records instead of creating duplicates. Conflicts if two records share an External ID.
 - Relations: `Field/External ID` columns reference records by external id; relation by name works but picks the first match when names repeat (ambiguity risk); many2many values go in one cell separated by commas without spaces; one2many (order lines) uses one row per line, the first line on the order row and extra lines on following rows with the order columns empty.
