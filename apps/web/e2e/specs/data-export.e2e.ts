@@ -63,17 +63,32 @@ test.describe("data export (real browser, real API, real database)", () => {
     expect(csv).not.toContain(theirs.name)
   })
 
-  test("a user outside an organization cannot reach its data exchange API", async ({
+  test("a user outside an organization cannot export its data through the API", async ({
     account,
     request,
   }) => {
+    const id = uniqueId().slice(-6)
     const org = await createOrganization(request, account)
+    const unit = { name: `E2E Private ${id}`, symbol: `ep${id}` }
+    await createUnit(request, account.accessToken, org.id, unit)
     const outsider = await registerAccount(request)
-    const res = await request.get(
-      `${API_URL}/api/dataExchange/organizations/${org.id}/data-exchange/exports/00000000-0000-4000-8000-000000000000`,
-      { headers: { authorization: `Bearer ${outsider.accessToken}` } }
-    )
-    // Refused before the job lookup. A 404 for an unknown job would mean no isolation.
-    expect([401, 403]).toContain(res.status())
+    const url = `${API_URL}/api/dataExchange/organizations/${org.id}/data-exchange/exports/sync`
+    const data = { entity: "unit", format: "csv" }
+
+    // Control: the owner can export with this exact request, so a refusal below is about access.
+    const owner = await request.post(url, {
+      data,
+      headers: { authorization: `Bearer ${account.accessToken}` },
+    })
+    expect(owner.status()).toBe(200)
+    expect(await owner.text()).toContain(unit.symbol)
+
+    const refused = await request.post(url, {
+      data,
+      headers: { authorization: `Bearer ${outsider.accessToken}` },
+    })
+    expect(refused.status()).not.toBe(200)
+    expect(refused.status()).toBeLessThan(500)
+    expect(await refused.text()).not.toContain(unit.symbol)
   })
 })
