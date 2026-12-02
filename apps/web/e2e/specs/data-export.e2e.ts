@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises"
+import { inflateRawSync } from "node:zlib"
 import type { APIRequestContext } from "@playwright/test"
 import { expect, test } from "../fixtures.ts"
 import {
@@ -25,6 +26,28 @@ async function createUnit(
     }
   )
   expect(res.ok(), await res.text()).toBe(true)
+}
+
+/** Reads every entry of a zip (an .xlsx file is one) into text, using the central directory. No extra library. */
+function unzipText(buf: Buffer): Record<string, string> {
+  const out: Record<string, string> = {}
+  const end = buf.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]))
+  const count = buf.readUInt16LE(end + 10)
+  let p = buf.readUInt32LE(end + 16)
+  for (let i = 0; i < count; i++) {
+    const method = buf.readUInt16LE(p + 10)
+    const size = buf.readUInt32LE(p + 20)
+    const nameLen = buf.readUInt16LE(p + 28)
+    const extraLen = buf.readUInt16LE(p + 30)
+    const commentLen = buf.readUInt16LE(p + 32)
+    const local = buf.readUInt32LE(p + 42)
+    const name = buf.toString("utf8", p + 46, p + 46 + nameLen)
+    const data = local + 30 + buf.readUInt16LE(local + 26) + buf.readUInt16LE(local + 28)
+    const raw = buf.subarray(data, data + size)
+    out[name] = (method === 8 ? inflateRawSync(raw) : raw).toString("utf8")
+    p += 46 + nameLen + extraLen + commentLen
+  }
+  return out
 }
 
 // Real export through the screen, with the downloaded file read back and checked.
@@ -62,6 +85,51 @@ test.describe("data export (real browser, real API, real database)", () => {
     expect(csv).not.toContain(theirs.symbol)
     expect(csv).not.toContain(theirs.name)
   })
+
+  for (const format of ["json", "xlsx"] as const) {
+    test(`the downloaded ${format.toUpperCase()} holds this organization's units and none from another organization`, async ({
+      signedInPage: page,
+      account,
+      request,
+    }) => {
+      const id = uniqueId().slice(-6)
+      const orgA = await createOrganization(request, account)
+      const other = await registerAccount(request)
+      const orgB = await createOrganization(request, other)
+      const mine = { name: `E2E Mine ${id}`, symbol: `em${id}` }
+      const theirs = { name: `E2E Theirs ${id}`, symbol: `et${id}` }
+      await createUnit(request, account.accessToken, orgA.id, mine)
+      await createUnit(request, other.accessToken, orgB.id, theirs)
+
+      await page.goto(`/organization/${orgA.id}/data/export`)
+      await page.getByLabel(t("export.entity")).selectOption({ label: "Units" })
+      await page.getByLabel(t("export.format")).selectOption(format)
+
+      const [download] = await Promise.all([
+        page.waitForEvent("download"),
+        page.getByRole("button", { name: t("export.download") }).click(),
+      ])
+      expect(download.suggestedFilename()).toMatch(new RegExp(`\\.${format}$`))
+      const bytes = await readFile(await download.path())
+      let text: string
+      if (format === "json") {
+        text = bytes.toString("utf8")
+        // A small export is one JSON array of objects (large exports become a job and use one object per line).
+        const rows = JSON.parse(text) as Record<string, unknown>[]
+        expect(Array.isArray(rows)).toBe(true)
+        expect(rows.some((r) => r.symbol === mine.symbol && r.name === mine.name)).toBe(true)
+      } else {
+        expect(bytes.subarray(0, 2).toString("latin1")).toBe("PK")
+        const files = unzipText(bytes)
+        expect(Object.keys(files)).toContain("xl/workbook.xml")
+        text = Object.values(files).join("\n")
+        expect(text).toContain(mine.symbol)
+        expect(text).toContain(mine.name)
+      }
+      expect(text).not.toContain(theirs.symbol)
+      expect(text).not.toContain(theirs.name)
+    })
+  }
 
   test("a user outside an organization cannot export its data through the API", async ({
     account,
