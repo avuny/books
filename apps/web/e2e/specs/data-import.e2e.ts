@@ -94,7 +94,7 @@ test.describe("data import workflow (real browser, real API, real database)", ()
     ).toBeVisible()
     const start = page.getByRole("button", { name: t("import.run.start") })
     await expect(start).toBeDisabled()
-    await page.getByLabel(t("import.run.confirm")).check()
+    await page.getByRole("checkbox", { name: t("import.run.confirm") }).check()
     await start.click()
 
     await expect(page.getByText(t("import.run.done"))).toBeVisible()
