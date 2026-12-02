@@ -42,4 +42,17 @@ describe("pos-sale routes (integration)", () => {
     expect([403, 404]).toContain(res.status)
     expect(res.body?.success).toBe(false)
   })
+
+  it("lists the sales history and rejects reads without authentication", async () => {
+    expectFailure(await t.anonymous.get(`/posSale/organizations/${nil}/pos-sales`), 401)
+    const { owner, org } = await createUserWithOrganization(t.app)
+    const res = await owner.api.get<any>(`/posSale/organizations/${org.id}/pos-sales`)
+    expect(res.status).toBe(200)
+    expect((res.body as { data?: { items?: unknown[] } } | undefined)?.data?.items).toEqual([])
+  })
+
+  it("returns 404 for a receipt of an unknown sale", async () => {
+    const { owner, org } = await createUserWithOrganization(t.app)
+    expectFailure(await owner.api.get(`/posSale/organizations/${org.id}/pos-sales/${nil}/receipt`), 404, "POS_SALE_NOT_FOUND")
+  })
 })
