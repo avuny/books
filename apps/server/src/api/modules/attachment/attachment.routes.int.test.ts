@@ -250,8 +250,12 @@ describe("attachment routes (integration)", { timeout: 120_000 }, () => {
       404
     )
     expectFailure(await b.upload("x.pdf", PDF("x"), a.item.id), 404)
-    // B using A's organization path is refused by the permission check.
-    expectFailure(await b.owner.api.get(`${a.base}/${made.id}/download`), 403)
+    // B using A's organization path gets the same "not found" (no hint that the file exists).
+    expectFailure(
+      await b.owner.api.get(`${a.base}/${made.id}/download`),
+      404,
+      "ATTACHMENT_NOT_FOUND"
+    )
     const [row] = await db
       .select({ status: attachments.status })
       .from(attachments)
