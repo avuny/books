@@ -28,4 +28,13 @@ describe("memory attachment store", () => {
     const s = createMemoryAttachmentStore()
     await expect(s.put("../x", ID, new Uint8Array(1))).rejects.toThrow()
   })
+  it("deletes many at once and leaves the rest", async () => {
+    const s = createMemoryAttachmentStore()
+    const ID2 = "dddddddd-dddd-4ddd-8ddd-dddddddddddd"
+    await s.put(ORG_A, ID, Uint8Array.from([1]))
+    await s.put(ORG_A, ID2, Uint8Array.from([2]))
+    await s.deleteMany(ORG_A, [ID, "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee"])
+    expect(await s.get(ORG_A, ID)).toBeNull()
+    expect([...(await s.get(ORG_A, ID2))!]).toEqual([2])
+  })
 })
