@@ -885,7 +885,7 @@ export function createAttendanceService(deps: AttendanceServiceDeps) {
 
     // R1 — the work date is derived from the check-in instant in the
     // organization time zone, never UTC and never the client's zone.
-    const timeZone = (await repo.getOrgTimezone(orgId, tx)) ?? "UTC"
+    const timeZone = (await repo.getOrgTimezone(orgId)) ?? "UTC"
     const workDate = workDateInTimezone(new Date(input.checkInAt), timeZone)
 
     // R5 — a second open check-in for one employee and date is refused.
