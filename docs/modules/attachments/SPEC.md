@@ -4,7 +4,6 @@ Status: draft, no code. Companion to `docs/modules/saas-architecture/FEATURES-SP
 
 > **Owner decision 2026-12-01 (Khaled, WhatsApp 19:37), supersedes the R2 recommendation below.** Keep a database-backed adapter as the current provider behind the provider-independent `AttachmentStore`. Do not add R2 now, no R2 binding or migration for it. Provider-specific code stays inside its adapter so a later switch is adapter, configuration and credentials only. Other defaults accepted: 10 MB default and 25 MB paid, strict allow-list (no SVG, HTML, archives), all plans with configurable quotas, 30-day recovery, no external malware scan at first, export with 30 days after organization closure, legal holds override deletion. Note: today only export chunks are stored in the database, so the user-file database adapter is new work. See `docs/decisions/DECISIONS-ANSWERS-2026-12-01.md`.
 
-
 ## 1. What exists today (verified on dev)
 
 - No upload or attachment feature exists. The server has no multipart upload route.
@@ -84,8 +83,9 @@ Other bots own sales, purchasing and inventory screens. Each hook (a route group
 - **Soft delete first.** A user delete marks the row `deleted` and hides it. The object stays for a grace period (default 30 days, config) so a mistake can be undone. After that a sweep deletes the object and releases the bytes.
 - **Posted documents.** Deleting an attachment on a posted document is allowed but always leaves the audit event. The document itself is never changed by it.
 - **Deleting the target.** Drafts that are deleted take their attachments with them (soft delete, same grace). Posted documents cannot be deleted, so their files stay.
-- **Organization closed or deleted.** Objects are removed by prefix (`attachments/<org_id>/`). A legal hold or export before deletion is an owner decision.
-- **Export.** The data export can include attachments as an optional step because they are large. Not in phase 1.
+- **Organization closed.** The files stay for 30 days after the organization closes, so they can still be downloaded and nothing is lost if the organization is reopened. After 30 days a cleanup removes every file of that organization and gives the bytes back. A reopen inside the window cancels it. (Owner decision, Dec 2, 2026.)
+- **The sweep.** One bounded pass in the daily 03:17 UTC cron (the same one that expires old import rows and export files) removes soft deleted files older than 30 days and the files of organizations closed for more than 30 days. Each run handles up to 500 files, and the next run continues. The rows are removed first and the stored bytes second, then `limit.storage_bytes` is released by the freed size. Legal holds are not built.
+- **Export.** Attachments are never part of the records export (CSV or spreadsheet). Admins get a separate "download attachments" ZIP of all files on invoices, bills and items, organized by document (phase AT6, next PR). (Owner decision, Dec 2, 2026.)
 
 ## 8. Feature and plan entry
 
@@ -114,4 +114,4 @@ Other bots own sales, purchasing and inventory screens. Each hook (a route group
 - **A5.** Delete: 30 day grace before the file is really removed, then the space is given back. Agree, or a different period?
 - **A6.** Malware scanning: skip for now, or add an outside scanning service early?
 - **A7.** Module order in section 4. Anything that must come before invoices and bills?
-- **A8.** Include attachments in the data export, and what happens to files when an organization closes?
+- **A8.** Decided Dec 2, 2026: attachments are not in the records export; a separate admin ZIP covers them (AT6). Files are kept 30 days after an organization closes, then removed. Import renames are still undecided.
