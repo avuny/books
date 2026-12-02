@@ -279,7 +279,6 @@ export const PRODUCT_MODULES = {
     switchable: true,
     defaultOn: false,
     showLocked: true,
-    plannedModules: ["hr_attendance", "hr_shift", "hr_holiday"],
   },
   hr_leave: {
     label: { en: "Leave", ar: "الإجازات" },

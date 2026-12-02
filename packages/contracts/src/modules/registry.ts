@@ -377,6 +377,65 @@ export const MODULES = {
     },
   },
 
+  // -- hr: attendance ------------------------------------------------------
+  // Attendance (HR-03, issue #466): shifts, attendance records with
+  // approval-only corrections, holiday calendars / holidays and overtime
+  // rules. `list` is a distinct action (lead precedent). Records are
+  // never deleted (H8 / R3): a closed record changes only through an
+  // approved correction, so hr_attendance has no `delete` action and
+  // `approve_correction` logs the `corrected` event (REGISTRY.md §4).
+  // Holiday calendars and overtime rules are tabs inside the Holidays /
+  // Shifts screens, so they have no sidebar entry and no MODULES entry
+  // of their own; corrections are covered by `approve_correction`.
+  // Sidebar icons are the builder's pick (REGISTRY.md / NAV.md name no
+  // icon for these three items, only the `users-round` group icon).
+  hr_attendance: {
+    product: "hr_attendance",
+    sidebar: {
+      group: "hr",
+      icon: "clock",
+      path: "/hr/attendance",
+      label: { en: "Attendance", ar: "الحضور" },
+      requiresModuleEnabled: true,
+    },
+    actions: {
+      list: { permission: true },
+      create: { permission: true, event: "created" },
+      read: { permission: true },
+      update: { permission: true, event: "updated" },
+      approve_correction: { permission: true, event: "corrected" },
+      read_all: { permission: true },
+    },
+  },
+  hr_shift: {
+    product: "hr_attendance",
+    sidebar: {
+      group: "hr",
+      icon: "calendar-clock",
+      path: "/hr/shifts",
+      label: { en: "Shifts", ar: "الورديات" },
+      requiresModuleEnabled: true,
+    },
+    actions: {
+      list: { permission: true },
+      ...CRUD,
+    },
+  },
+  hr_holiday: {
+    product: "hr_attendance",
+    sidebar: {
+      group: "hr",
+      icon: "calendar-days",
+      path: "/hr/holidays",
+      label: { en: "Holidays", ar: "العطلات" },
+      requiresModuleEnabled: true,
+    },
+    actions: {
+      list: { permission: true },
+      ...CRUD,
+    },
+  },
+
   // -- purchases -----------------------------------------------------------
   vendor: {
     product: "purchasing",
