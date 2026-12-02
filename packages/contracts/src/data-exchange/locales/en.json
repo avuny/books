@@ -256,7 +256,58 @@
     "sourceUnsure": "Could not tell where this file came from, so it will use generic mapping. You can pick a system below.",
     "sourceChosen": "You chose {system}.",
     "sourceChange": "Change where the file comes from",
-    "sourceSystemHint": "Vendor column names are matched only where the vendor's own documentation shows them."
+    "sourceSystemHint": "Vendor column names are matched only where the vendor's own documentation shows them.",
+    "reconciliation": {
+      "title": "Reconciliation",
+      "intro": "Checks that the quantity and value in your file match what the books posted: stock, cost layers and the journal entry. It never reverses or deletes anything.",
+      "verify": "Verify now",
+      "verifying": "Verifying...",
+      "notRun": "Not verified yet. Run the check to compare the file with the books.",
+      "checkedAt": "Checked at {at}",
+      "counts": "Passed: {passed}. Mismatch: {mismatch}. Not verified: {notVerified}.",
+      "noLines": "No lines to show.",
+      "truncated": "Only the first passed lines are kept. Every mismatch and every not verified line is kept.",
+      "error": "Could not run the reconciliation.",
+      "states": {
+        "PASSED": "Passed",
+        "MISMATCH": "Mismatch",
+        "NOT_VERIFIED": "Not verified"
+      },
+      "checks": {
+        "QUANTITY": "Quantity",
+        "VALUE": "Value",
+        "LEDGER": "Ledger entry"
+      },
+      "cols": {
+        "state": "State",
+        "row": "Row",
+        "item": "Item",
+        "warehouse": "Warehouse",
+        "check": "Check",
+        "expected": "Expected",
+        "posted": "Posted",
+        "reason": "Note"
+      },
+      "warnings": {
+        "RECONCILIATION_MISMATCH": "The books do not match this file for some rows. See the reconciliation below. Nothing was changed or reversed.",
+        "RECONCILIATION_NOT_VERIFIED": "Some rows could not be verified. See the reconciliation below."
+      },
+      "reasons": {
+        "NOT_POSTED": "Nothing was posted for this row",
+        "NO_STOCK_POSTING": "No stock posting to check the journal against",
+        "ITEM_OR_LOCATION_DIFFERS": "Posted to a different item or location",
+        "UNIT_NOT_CONVERTED": "The file unit differs from the base unit, so the quantity was not compared",
+        "UNREADABLE_FILE_VALUE": "The file value could not be read",
+        "QUANTITY_DIFFERS": "Quantity differs",
+        "VALUE_DIFFERS": "Value differs",
+        "JOURNAL_MISSING": "No journal entry was found",
+        "JOURNAL_REVERSED": "The journal entry was reversed",
+        "JOURNAL_NOT_POSTED": "The journal entry is not posted",
+        "JOURNAL_AMOUNT_DIFFERS": "The journal amount differs from the stock value",
+        "ACCOUNT_MAPPING_MISSING": "The inventory or opening balance account mapping is missing",
+        "ACCOUNT_DIFFERS_FROM_MAPPING": "The journal accounts differ from the account mapping"
+      }
+    }
   },
   "export": {
     "title": "Export data",
