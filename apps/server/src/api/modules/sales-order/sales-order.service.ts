@@ -222,7 +222,7 @@ export function createSalesOrderService(deps: SalesOrderServiceDeps) {
       actorId: string,
       orgId: string,
       input: CreateSalesOrderInput,
-      opts?: { tx?: Tx }
+      opts?: { tx?: Tx; skipQuota?: boolean }
     ): Promise<Result<SalesOrderDto, Code>> {
       const tx = opts?.tx
       if (!(await can(actorId, P.CREATE, orgId))) return forbidden()
@@ -269,7 +269,7 @@ export function createSalesOrderService(deps: SalesOrderServiceDeps) {
           )
           if (inserted.ok) id = inserted.row.id
         }
-        if (id && deps.quota && t) {
+        if (id && deps.quota && t && !opts?.skipQuota) {
           const q = await deps.quota.consume(t, { orgId, documentId: id })
           if (!q.ok) throw new QuotaRefused()
         }
@@ -280,7 +280,7 @@ export function createSalesOrderService(deps: SalesOrderServiceDeps) {
         // A supplied tx gets a savepoint, so a refusal undoes only this document, not the caller's work.
         created = tx
           ? await tx.transaction((sp) => insertWithQuota(sp as Tx))
-          : deps.quota
+          : deps.quota && !opts?.skipQuota
             ? await repo.transaction((t) => insertWithQuota(t))
             : await insertWithQuota(undefined)
       } catch (err) {

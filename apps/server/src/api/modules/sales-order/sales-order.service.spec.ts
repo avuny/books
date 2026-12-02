@@ -94,6 +94,14 @@ describe("SalesOrderService", () => {
       expect(calls).toEqual([{ orgId, documentId: po.id }])
     })
 
+    it("does not consume quota for an internal order (skipQuota, POS)", async () => {
+      let n = 0
+      overrides = { quota: { consume: async () => (n++, { ok: true as const }) } }
+      const res = await make().create(actorId, orgId, input(), { skipQuota: true })
+      expect(res.success).toBe(true)
+      expect(n).toBe(0)
+    })
+
     it("refuses with SALES_ORDER_LIMIT_REACHED when the quota is used up", async () => {
       overrides = { quota: { consume: async () => ({ ok: false as const, limit: 50, used: 50 }) } }
       const res = await make().create(actorId, orgId, input())
