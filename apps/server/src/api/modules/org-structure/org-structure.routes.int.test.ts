@@ -274,23 +274,47 @@ describe("org-structure routes (integration)", { timeout: 120_000 }, () => {
       const branch = await createBranch(owner, org)
       const grade = await createGrade(owner, org)
 
-      for (const [base, id] of [
-        [departmentBase(org.id), department.id],
-        [positionBase(org.id), position.id],
-        [branchBase(org.id), branch.id],
-        [gradeBase(org.id), grade.id],
+      // Create/patch bodies must be valid for the resource: request
+      // validation runs before the service's permission check, so an
+      // empty or wrong-field body would 422 instead of 403 (employee
+      // precedent: outsider patch sends a valid field).
+      for (const [base, id, postBody, patchBody] of [
+        [
+          departmentBase(org.id),
+          department.id,
+          { code: "X", nameEn: "Nope", nameAr: "لا" },
+          { nameEn: "x" },
+        ],
+        [
+          positionBase(org.id),
+          position.id,
+          { code: "X", titleEn: "Nope", titleAr: "لا" },
+          { titleEn: "x" },
+        ],
+        [
+          branchBase(org.id),
+          branch.id,
+          { code: "X", name: "Nope" },
+          { name: "x" },
+        ],
+        [
+          gradeBase(org.id),
+          grade.id,
+          { code: "X", name: "Nope", rank: 1 },
+          { name: "x" },
+        ],
       ] as const) {
         expectFailure(await outsider.api.get(base), 403)
         expectFailure(await outsider.api.get(`${base}/options`), 403)
         expectFailure(await outsider.api.get(`${base}/${id}`), 403)
         expectFailure(
           await outsider.api.post(base, {
-            json: { code: "X", nameEn: "Nope", nameAr: "لا" },
+            json: postBody,
           }),
           403
         )
         expectFailure(
-          await outsider.api.patch(`${base}/${id}`, { json: {} }),
+          await outsider.api.patch(`${base}/${id}`, { json: patchBody }),
           403
         )
         expectFailure(await outsider.api.delete(`${base}/${id}`), 403)
@@ -658,13 +682,37 @@ describe("org-structure routes (integration)", { timeout: 120_000 }, () => {
     it("returns 404 NOT_FOUND for unknown ids on every id route", async () => {
       const { owner, org } = await createHrTenant()
       const unknown = randomUUID()
-      const cases: [string, OrgStructureErrorCode][] = [
-        [departmentBase(org.id), OrgStructureErrorCode.HR_DEPARTMENT_NOT_FOUND],
-        [positionBase(org.id), OrgStructureErrorCode.HR_POSITION_NOT_FOUND],
-        [branchBase(org.id), OrgStructureErrorCode.HR_BRANCH_NOT_FOUND],
-        [gradeBase(org.id), OrgStructureErrorCode.HR_GRADE_NOT_FOUND],
+      // The patch body must be valid for the resource: request validation
+      // ("at least one field") runs before the service's not-found check,
+      // so a wrong-field body would 422 instead of 404 (employee
+      // precedent: unknown-id patch sends a valid field).
+      const cases: [
+        string,
+        OrgStructureErrorCode,
+        Record<string, unknown>,
+      ][] = [
+        [
+          departmentBase(org.id),
+          OrgStructureErrorCode.HR_DEPARTMENT_NOT_FOUND,
+          { nameEn: "x" },
+        ],
+        [
+          positionBase(org.id),
+          OrgStructureErrorCode.HR_POSITION_NOT_FOUND,
+          { titleEn: "x" },
+        ],
+        [
+          branchBase(org.id),
+          OrgStructureErrorCode.HR_BRANCH_NOT_FOUND,
+          { name: "x" },
+        ],
+        [
+          gradeBase(org.id),
+          OrgStructureErrorCode.HR_GRADE_NOT_FOUND,
+          { name: "x" },
+        ],
       ]
-      for (const [base, code] of cases) {
+      for (const [base, code, patchBody] of cases) {
         await expectFailure(
           await owner.api.get(`${base}/${unknown}`),
           404,
@@ -672,7 +720,7 @@ describe("org-structure routes (integration)", { timeout: 120_000 }, () => {
         )
         await expectFailure(
           await owner.api.patch(`${base}/${unknown}`, {
-            json: { nameEn: "x" },
+            json: patchBody,
           }),
           404,
           code
@@ -752,13 +800,16 @@ describe("org-structure routes (integration)", { timeout: 120_000 }, () => {
         422,
         "VALIDATION_ERROR"
       )
+      // A status is not a create field (departments start ACTIVE), so a
+      // stray `status` key is stripped by zod — a malformed body needs a
+      // field the schema actually validates, e.g. a non-uuid parentId.
       await expectFailure(
         await owner.api.post(departmentBase(org.id), {
           json: {
             code: "TEST-DEPT-BAD",
             nameEn: "Bad",
             nameAr: "سيئ",
-            status: "DRAFT",
+            parentId: "not-a-uuid",
           },
         }),
         422,

@@ -118,7 +118,10 @@ describe("CreatePositionFormSchema", () => {
     expect(parsed.success).toBe(true)
     if (parsed.success) {
       expect(parsed.data.headcountPlanned).toBe(3)
-      expect(toCreatePositionInput(parsed.data).departmentId).toBe(DEPARTMENT)
+      expect(
+        toCreatePositionInput({ ...parsed.data, status: undefined })
+          .departmentId
+      ).toBe(DEPARTMENT)
     }
   })
 
@@ -181,7 +184,9 @@ describe("CreateGradeFormSchema", () => {
     if (parsed.success) {
       expect(parsed.data.salaryBandMin).toBe(100000)
       expect(parsed.data.salaryBandMax).toBe(200000)
-      expect(toCreateGradeInput(parsed.data).rank).toBe(1)
+      expect(
+        toCreateGradeInput({ ...parsed.data, status: undefined }).rank
+      ).toBe(1)
     }
   })
 

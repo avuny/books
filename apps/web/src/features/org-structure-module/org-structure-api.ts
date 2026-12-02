@@ -17,6 +17,7 @@ import type {
   PermissionSnapshot,
   PermissionStatement,
 } from "@avuny/contracts"
+import { ORG_CHART_MAX_DEPTH } from "@avuny/contracts/org-structure"
 import type {
   AsyncOptionsSource,
   ComboboxOption,
@@ -346,7 +347,9 @@ export function normalizeOrgChart(data: RawOrgChart): OrgChartResponse {
       normalizeOrgChartEmployeeNode,
     ),
     depth: data.depth,
-    depthCap: data.depthCap,
+    // The server's depthCap is the literal ORG_CHART_MAX_DEPTH (10) by
+    // contract — the response schema types it as that literal, not number.
+    depthCap: ORG_CHART_MAX_DEPTH,
     truncated: data.truncated ?? false,
   }
 }

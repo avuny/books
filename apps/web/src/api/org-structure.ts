@@ -43,6 +43,7 @@ import type {
   GradeOptionsResponse,
   GradeResponse,
   OrgChartResponse,
+  OrgStructureStatus,
   DeleteResponse,
   PositionListResponse,
   PositionOptionsResponse,
