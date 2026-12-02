@@ -145,10 +145,23 @@ The following is the recommended catalog. `Available in MVP` identifies what the
 | `inventory` | business | `core` | `sales`, `purchasing`, `accounting`, `manufacturing` | Items, units, categories, warehouses, locations, batches, stock ledger, adjustments, and stock valuation inputs. |
 | `sales` | business | `core` | `inventory`, `accounting`, `crm`, `purchasing` | Quotes, sales orders, invoices, receipts, customer billing, recurring invoices, and sales channels including POS workflows. |
 | `purchasing` | business | `core` | `inventory`, `accounting` | Suppliers, purchase orders, receiving, purchase returns, and vendor bills. |
-| `accounting` | business | `core` | `sales`, `purchasing`, `inventory`, `manufacturing`, `hr` | Chart of accounts, journals, ledgers, fiscal periods, reconciliation, and financial reports. |
+| `accounting` | business | `core` | `sales`, `purchasing`, `inventory`, `manufacturing`, `hr_payroll`, `hr_expenses`, `hr_onboarding` | Chart of accounts, journals, ledgers, fiscal periods, reconciliation, and financial reports. |
 | `manufacturing` | business | `core`, `inventory` | `purchasing`, `sales`, `accounting` | Bills of materials, work orders, production operations, material consumption, finished goods, and production costing. |
 | `crm` | business | `core` | `sales` | Leads, opportunities, pipelines, interactions, and follow-up activities. |
-| `hr` | business | `core` | `accounting` | Employees, departments, attendance, leave, schedules, and later payroll. |
+| `hr_core` | business | `core` | - | Employees, departments, positions, branches and grades; shared HR Core. |
+| `hr_attendance` | business | `hr_core` | - | Attendance, shifts and holidays. |
+| `hr_leave` | business | `hr_core`, `hr_attendance` | - | Leave requests, leave types, leave policies and leave ledger. |
+| `hr_payroll` | business | `hr_core`, `hr_attendance`, `hr_leave` | `accounting` | Payroll runs, payslips, salary structures, compensation and rule sets. Goes last. |
+| `hr_expenses` | business | `hr_core` | `hr_payroll`, `accounting` | Expense claims, advances and loans; reimburse and recover through payroll. |
+| `hr_recruitment` | business | `hr_core` | - | Job openings, applicants, applications, interviews and offers. |
+| `hr_onboarding` | business | `hr_core` | `hr_payroll`, `hr_leave`, `hr_expenses`, `accounting` | Onboarding and exit checklists and final settlement. |
+| `hr_performance` | business | `hr_core` | - | Goals, review cycles and reviews. |
+| `hr_training` | business | `hr_core` | - | Courses, training sessions, enrolments and certifications. |
+| `hr_self_service` | business | `hr_core` | - | Self-service (My HR) for employees. |
+| `hr_reports` | business | `hr_core` | - | HR reports. |
+| `hr_extras` | business | `hr_core` | - | HR assets, letters and disciplinary records. |
+
+> **HR availability (D-HR-25):** `hr_core` is live on dev (PR #481 merged 2026-12-01). The other 11 HR product modules are registered in `product-modules.ts` as `plannedModules` and are not yet implemented; they must not be selectable for activation until the PR that adds their registry modules lands. `hr_payroll` goes last - it depends on the Tax module, which has no owner yet (D-15), and statutory rates, tax brackets, social insurance rules, leave entitlements and end-of-service rules stay DRAFT until an accountant verifies and Khaled approves (D-18).
 
 **Catalog notes**
 
@@ -228,7 +241,18 @@ export const PRODUCT_MODULE_IDS = [
   "accounting",
   "manufacturing",
   "crm",
-  "hr",
+  "hr_core",
+  "hr_attendance",
+  "hr_leave",
+  "hr_payroll",
+  "hr_expenses",
+  "hr_recruitment",
+  "hr_onboarding",
+  "hr_performance",
+  "hr_training",
+  "hr_self_service",
+  "hr_reports",
+  "hr_extras",
   "gym",
   "nursery",
 ] as const;
@@ -345,7 +369,7 @@ Examples:
 - `purchasing` → `inventory`: create stock movements from posted receipts.
 - `gym` → `sales`: create membership invoices or recurring billing records.
 - `nursery` → `sales`: create tuition invoices and receipts.
-- `gym` / `nursery` → `hr`: associate staff members with employees.
+- `gym` / `nursery` → `hr_core`: associate staff members with employees.
 
 Optional integrations must degrade safely. If the target module is disabled, the source workflow must either remain valid without the integration or show a clear validation error before an action that requires it.
 
@@ -637,7 +661,7 @@ Do not rely only on in-memory deduplication or dispatcher timing.
 | `sales.invoice.issued` | Accounting | Create receivable and revenue entries; create COGS/inventory entries only when the inventory integration is active and valuation data is available. |
 | `purchasing.receipt.posted` | Inventory | Create stock movements and batch/location updates. |
 | `purchasing.receipt.posted` | Accounting | Record the appropriate payable or goods-received accounting effect according to the accounting policy. |
-| `hr.payroll_run.approved` | Accounting | Create payroll journals only after payroll is implemented and the event contract is finalized. |
+| `hr_payroll.payroll_run.approved` | Accounting | Create payroll journals only after payroll is implemented and the event contract is finalized. |
 | `gym.membership.activated` | Sales | Optionally initiate membership billing according to the configured billing workflow. |
 | `nursery.enrollment.confirmed` | Sales | Optionally create tuition billing according to the configured fee schedule. |
 
@@ -725,13 +749,13 @@ The selection UI must:
 |---|---|---|
 | Retail / wholesale | `inventory`, `sales`, `purchasing`, `accounting` | CRM optional; multiple branches can be configured separately. |
 | Manufacturing | `manufacturing`, `inventory`, `purchasing`, `sales`, `accounting` | HR optional; manufacturing requires inventory. |
-| Services / agency | `crm`, `sales`, `accounting`, `hr` | Must work without Inventory. Projects can be added when available. |
-| Gym | `gym` plus its declared hard dependencies; `sales`, `accounting`, `hr` recommended | Inventory optional for merchandise. Final dependency decision is D1 below. |
-| Nursery / childcare | `nursery` plus its declared hard dependencies; `sales`, `accounting`, `hr` recommended | Guardian portal and child-data permissions are required. |
+| Services / agency | `crm`, `sales`, `accounting`, `hr_core` | Must work without Inventory. Projects can be added when available. |
+| Gym | `gym` plus its declared hard dependencies; `sales`, `accounting`, `hr_core` recommended | Inventory optional for merchandise. Final dependency decision is D1 below. |
+| Nursery / childcare | `nursery` plus its declared hard dependencies; `sales`, `accounting`, `hr_core` recommended | Guardian portal and child-data permissions are required. |
 | Restaurant / café | `sales`, `inventory`, `purchasing`, `accounting` | Hospitality vertical module is a future addition; recipe/kitchen workflows must not be implied until implemented. |
-| Clinic | `sales`, `accounting`, `hr` | Healthcare vertical module is planned; do not present generic CRM as a clinical record system. |
-| Education / training | `sales`, `accounting`, `hr`, `crm` | Education vertical module is planned. |
-| Construction / property | `sales`, `purchasing`, `accounting`, `inventory`, `hr` | Projects/assets modules may be needed before a full construction solution is available. |
+| Clinic | `sales`, `accounting`, `hr_core` | Healthcare vertical module is planned; do not present generic CRM as a clinical record system. |
+| Education / training | `sales`, `accounting`, `hr_core`, `crm` | Education vertical module is planned. |
+| Construction / property | `sales`, `purchasing`, `accounting`, `inventory`, `hr_core` | Projects/assets modules may be needed before a full construction solution is available. |
 | Custom | Any available and entitled combination | Always validate hard dependencies. |
 
 Selecting multiple presets creates the union of their recommended modules. It must not duplicate modules or override organization settings. Changing a preset after onboarding must never silently disable modules or rewrite historical data.
