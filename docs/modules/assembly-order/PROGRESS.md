@@ -62,11 +62,11 @@ Same ids as README section 5. Defaults apply until the owner answers.
 | Q4 | DECIDED: Manufacturing Cost Absorbed 5600, contra expense, variance tracking and period end treatment | decided | owner, 2026-11-27 (WhatsApp) |
 | Q5 | DECIDED: one warehouse per order, stock moves by transfer first | decided | owner, 2026-12-01 (WhatsApp wamid.HBgMMjAxMDI3MTAyNjgzFQIAEhggQUNGNjVEMzQ0NERFMzMwN0VBQTc3MDE4RjNEQjA1QkYA via main) |
 | Q6 | DECIDED: output expiry from shelf life, capped by the earliest component expiry, user may shorten | decided | owner, 2026-12-01 (WhatsApp wamid.HBgMMjAxMDI3MTAyNjgzFQIAEhggQUNGNjVEMzQ0NERFMzMwN0VBQTc3MDE4RjNEQjA1QkYA via main) |
-| Q7 | No service items as components | open (bot-proposed default) | no response yet |
+| Q7 | No service items as components | **DECIDED** (owner, 2026-12-02) | no service lines; packaging stays stock items, labor/packing/overhead are cost types |
 | Q9 | DECIDED: reverse only when the whole output is untouched, disassembly is a separate future document | decided | owner, 2026-11-27 (WhatsApp) |
 | Q10 | DECIDED: assembly date today or earlier, open period; **"today" judged in the organization's time zone, never UTC** (owner's build note) | decided | owner, 2026-12-01 (WhatsApp wamid.HBgMMjAxMDI3MTAyNjgzFQIAEhggQUNGNjVEMzQ0NERFMzMwN0VBQTc3MDE4RjNEQjA1QkYA via main) |
-| Q14 | Role defaults: inventory roles can post | open (bot-proposed default) | no response yet |
-Q8, Q11, Q12, Q13: see README section 5. Q8 and Q12 are decided (owner, 2026-12-01): output available by default with a per-order quarantine switch later, and the Labor/Overhead seed confirmed.
+| Q14 | Role defaults: inventory roles can post | **DECIDED** (owner, 2026-12-02) | confirmed; server-enforced, posted assemblies never directly editable or deletable, corrections via reversal |
+Q8, Q11, Q12, Q13: see README section 5. Q8 and Q12 are decided (owner, 2026-12-01): output available by default with a per-order quarantine switch later, and the Labor/Overhead seed confirmed. Q11 and Q13 are decided (owner, 2026-12-02): no BOM versioning, orders keep an immutable snapshot of BOM lines, quantities, units and cost info at draft time with BOM changes in the audit log; posting never updates the item's default cost_price, actual cost is recorded and estimated versus last actual cost stays available for reporting.
 
 ## Deviations
 | # | Deviation | Why | Where |
