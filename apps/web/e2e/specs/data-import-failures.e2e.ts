@@ -40,9 +40,10 @@ test.describe("data import failures (real browser, real API, real database)", ()
     await chooseFile(page, "empty.csv", "text/csv", "name,symbol,type\n")
 
     await expect(page.getByText(t("import.parseErrors.EMPTY"))).toBeVisible()
+    // The wizard moves on to the format step, but with nothing parsed the upload stays disabled.
     await expect(
       page.getByRole("button", { name: t("import.upload") })
-    ).toHaveCount(0)
+    ).toBeDisabled()
   })
 
   test("a rejected row is skipped and reported, and the valid row is still imported", async ({
