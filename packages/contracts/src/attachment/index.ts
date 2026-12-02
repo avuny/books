@@ -46,6 +46,8 @@ export const AttachmentErrorCode = {
   ATTACHMENT_TYPE_NOT_ALLOWED: "ATTACHMENT_TYPE_NOT_ALLOWED",
   ATTACHMENT_TOO_LARGE: "ATTACHMENT_TOO_LARGE",
   ATTACHMENT_EMPTY: "ATTACHMENT_EMPTY",
+  /** Uploads are off for this organization (plan, switch or frozen). Existing files stay readable. */
+  ATTACHMENT_UPLOADS_UNAVAILABLE: "ATTACHMENT_UPLOADS_UNAVAILABLE",
 } as const
 export type AttachmentErrorCode =
   (typeof AttachmentErrorCode)[keyof typeof AttachmentErrorCode]
@@ -68,3 +70,43 @@ export const AttachmentListResponseSchema = z.object({
 export type AttachmentListResponse = z.infer<
   typeof AttachmentListResponseSchema
 >
+
+export const ATTACHMENT_FEATURE_KEY = "feature.attachments"
+export const ATTACHMENT_MAX_BYTES_KEY = "limit.attachment_max_bytes"
+export const ATTACHMENT_STORAGE_KEY = "limit.storage_bytes"
+
+/**
+ * Starter plan values (the owner confirmed these parameters by WhatsApp at 12:19 AM on 2026-12-02, per the coordinator): 10 MB per file on Free,
+ * 25 MB on paid plans, 100 MB storage on Free. Paid storage was not decided: starter is unlimited,
+ * to be set in the admin app. Plan data after the first seed, never code.
+ */
+export const ATTACHMENT_STARTER_LIMITS: readonly {
+  key: string
+  plan: "free" | "pro" | "max" | "legacy"
+  value: number
+}[] = [
+  {
+    key: ATTACHMENT_MAX_BYTES_KEY,
+    plan: "free",
+    value: ATTACHMENT_DEFAULT_MAX_BYTES_FREE,
+  },
+  {
+    key: ATTACHMENT_MAX_BYTES_KEY,
+    plan: "pro",
+    value: ATTACHMENT_DEFAULT_MAX_BYTES_PAID,
+  },
+  {
+    key: ATTACHMENT_MAX_BYTES_KEY,
+    plan: "max",
+    value: ATTACHMENT_DEFAULT_MAX_BYTES_PAID,
+  },
+  {
+    key: ATTACHMENT_MAX_BYTES_KEY,
+    plan: "legacy",
+    value: ATTACHMENT_DEFAULT_MAX_BYTES_PAID,
+  },
+  { key: ATTACHMENT_STORAGE_KEY, plan: "free", value: 100 * 1024 * 1024 },
+  { key: ATTACHMENT_STORAGE_KEY, plan: "pro", value: -1 },
+  { key: ATTACHMENT_STORAGE_KEY, plan: "max", value: -1 },
+  { key: ATTACHMENT_STORAGE_KEY, plan: "legacy", value: -1 },
+]

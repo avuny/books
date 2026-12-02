@@ -131,4 +131,6 @@ export const STARTER_FEATURES: readonly {
     value: true,
     plans: ["pro", "max", "legacy"],
   },
+  // Attachments: on for every system plan. Limits (file size, storage) are plan data.
+  { key: "feature.attachments", value: true },
 ]

@@ -28,6 +28,8 @@ export interface RequestOptions {
   json?: unknown
   query?: Record<string, string | number | boolean | undefined>
   headers?: Record<string, string>
+  /** Raw request body (file upload). Sent as is, with an octet-stream content type. */
+  raw?: Uint8Array
 }
 
 interface ClientState {
@@ -101,7 +103,7 @@ export class ApiClient {
   async request<T = unknown>(
     method: string,
     path: string,
-    { json, query, headers }: RequestOptions = {}
+    { json, query, headers, raw }: RequestOptions = {}
   ): Promise<ApiResponse<T>> {
     const search = new URLSearchParams()
     for (const [key, value] of Object.entries(query ?? {})) {
@@ -117,6 +119,8 @@ export class ApiClient {
       ...headers,
     }
     if (json !== undefined) requestHeaders["content-type"] = "application/json"
+    if (raw !== undefined)
+      requestHeaders["content-type"] = "application/octet-stream"
     if (this.state.token)
       requestHeaders.authorization = `Bearer ${this.state.token}`
     if (this.cookies.size) {
@@ -128,7 +132,12 @@ export class ApiClient {
     const res = await this.app.request(url, {
       method,
       headers: requestHeaders,
-      body: json === undefined ? undefined : JSON.stringify(json),
+      body:
+        raw !== undefined
+          ? raw
+          : json === undefined
+            ? undefined
+            : JSON.stringify(json),
     })
     this.storeCookies(res)
 

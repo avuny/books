@@ -1,0 +1,235 @@
+import { beforeAll, describe, expect, it } from "vitest"
+import { and, eq, isNull } from "drizzle-orm"
+import { attachments, organizationEntitlements, sql, units } from "@avuny/db"
+import { readUsage } from "@avuny/entitlements"
+import {
+  createTestApp,
+  createUserWithOrganization,
+  expectFailure,
+  expectOk,
+  type TestApp,
+} from "../../test-support/index.js"
+
+const PDF = (text: string) =>
+  new TextEncoder().encode(`%PDF-1.4\n${text}\n%%EOF`)
+const EXE = new Uint8Array([0x4d, 0x5a, 0x90, 0x00, 0x03, 0x00])
+
+type Dto = {
+  id: string
+  fileName: string
+  contentType: string
+  sizeBytes: number
+}
+
+/**
+ * Attachment routes on a real database: upload checks, size and storage limits, soft delete and
+ * restore, downloads, the feature switch and tenant isolation between two organizations.
+ */
+describe("attachment routes (integration)", { timeout: 120_000 }, () => {
+  let t: TestApp
+  let db: typeof import("../../db.js").db
+
+  beforeAll(async () => {
+    t = await createTestApp()
+    db = (await import("../../db.js")).db
+  })
+
+  async function arrange() {
+    const { owner, org } = await createUserWithOrganization(t.app)
+    const category = expectOk(
+      await owner.api.post<{ id: string }>(
+        `/itemCategory/organizations/${org.id}/item-categories`,
+        { json: { name: "Files" } }
+      ),
+      201
+    )
+    const [unit] = await db
+      .select({ id: units.id })
+      .from(units)
+      .where(isNull(units.orgId))
+      .limit(1)
+    const item = expectOk(
+      await owner.api.post<{ id: string }>(
+        `/item/organizations/${org.id}/items`,
+        {
+          json: {
+            name: "Widget",
+            categoryId: category.id,
+            baseUnitId: unit!.id,
+            canAssembled: false,
+            isReturnable: false,
+            isInventoryTracked: false,
+            isBatchTracked: false,
+            isExpiryTracked: false,
+            inventoryValuationMethod: "fifo",
+            allowNegativeStock: false,
+          },
+        }
+      ),
+      201
+    )
+    const base = `/attachment/organizations/${org.id}/attachments`
+    const upload = (name: string, bytes: Uint8Array, targetId = item.id) =>
+      owner.api.post<Dto>(base, {
+        query: { targetType: "item", targetId, fileName: name },
+        raw: bytes,
+      })
+    return { owner, org, item, base, upload }
+  }
+
+  async function setLimits(orgId: string, limits: Record<string, number>) {
+    await db
+      .update(organizationEntitlements)
+      .set({
+        resolved: sql`jsonb_set(resolved, '{limits}', coalesce(resolved->'limits', '{}'::jsonb) || ${JSON.stringify(limits)}::jsonb)`,
+      })
+      .where(eq(organizationEntitlements.orgId, orgId))
+  }
+
+  it("rejects unauthenticated requests", async () => {
+    expectFailure(
+      await t.anonymous.get(
+        `/attachment/organizations/${crypto.randomUUID()}/attachments`
+      ),
+      401
+    )
+  })
+
+  it("uploads, lists, downloads, soft deletes and restores a file", async () => {
+    const { owner, base, item, upload } = await arrange()
+    const bytes = PDF("invoice scan")
+    const made = expectOk(await upload("scan.pdf", bytes), 201)
+    expect(made).toMatchObject({
+      fileName: "scan.pdf",
+      contentType: "application/pdf",
+      sizeBytes: bytes.length,
+    })
+
+    const list = () =>
+      owner.api.get<{ items: Dto[] }>(base, {
+        query: { targetType: "item", targetId: item.id },
+      })
+    expect(expectOk(await list()).items.map((i) => i.id)).toEqual([made.id])
+
+    const dl = await owner.api.get(`${base}/${made.id}/download`)
+    expect(dl.status).toBe(200)
+    expect(dl.headers.get("content-disposition")).toContain("attachment")
+    expect(dl.headers.get("x-content-type-options")).toBe("nosniff")
+    expect(JSON.stringify(dl.body)).toContain("invoice scan")
+
+    expectOk(await owner.api.delete(`${base}/${made.id}`), 200)
+    expect(expectOk(await list()).items).toHaveLength(0)
+    expectFailure(await owner.api.get(`${base}/${made.id}/download`), 404)
+
+    expectOk(await owner.api.post(`${base}/${made.id}/restore`), 200)
+    expect(expectOk(await list()).items).toHaveLength(1)
+  })
+
+  it("refuses empty files, disallowed types and unknown or unsupported targets", async () => {
+    const { owner, base, upload } = await arrange()
+    expectFailure(
+      await upload("a.pdf", new Uint8Array()),
+      400,
+      "ATTACHMENT_EMPTY"
+    )
+    expectFailure(
+      await upload("run.exe", EXE),
+      415,
+      "ATTACHMENT_TYPE_NOT_ALLOWED"
+    )
+    expectFailure(
+      await upload("x.pdf", PDF("x"), crypto.randomUUID()),
+      404,
+      "ATTACHMENT_NOT_FOUND"
+    )
+    expectFailure(
+      await owner.api.post(base, {
+        query: {
+          targetType: "party",
+          targetId: crypto.randomUUID(),
+          fileName: "a.pdf",
+        },
+        raw: PDF("x"),
+      }),
+      422,
+      "ATTACHMENT_TARGET_INVALID"
+    )
+  })
+
+  it("enforces the per-file cap and the storage limit, and the counter does not move on a refusal", async () => {
+    const { org, upload } = await arrange()
+    const warm = PDF("w")
+    expectOk(await upload("warm.pdf", warm), 201) // makes sure the snapshot exists
+    await setLimits(org.id, {
+      "limit.attachment_max_bytes": 200,
+      "limit.storage_bytes": warm.length + 250,
+    })
+    expectFailure(
+      await upload("big.pdf", PDF("x".repeat(300))),
+      413,
+      "ATTACHMENT_TOO_LARGE"
+    )
+    expectOk(await upload("a.pdf", PDF("a".repeat(100))), 201)
+    expectOk(await upload("b.pdf", PDF("b".repeat(100))), 201)
+    const used = await readUsage(db, org.id, "limit.storage_bytes")
+    expectFailure(
+      await upload("c.pdf", PDF("c".repeat(100))),
+      403,
+      "LIMIT_REACHED"
+    )
+    expect(await readUsage(db, org.id, "limit.storage_bytes")).toBe(used)
+  })
+
+  it("keeps reads open and refuses new uploads when the feature is off", async () => {
+    const { owner, org, base, item, upload } = await arrange()
+    const made = expectOk(await upload("keep.pdf", PDF("keep")), 201)
+    await db
+      .update(organizationEntitlements)
+      .set({
+        resolved: sql`jsonb_set(resolved, '{features}', coalesce(resolved->'features', '{}'::jsonb) || '{"feature.attachments": false}'::jsonb)`,
+      })
+      .where(eq(organizationEntitlements.orgId, org.id))
+    expectFailure(
+      await upload("new.pdf", PDF("new")),
+      403,
+      "ATTACHMENT_UPLOADS_UNAVAILABLE"
+    )
+    const list = expectOk(
+      await owner.api.get<{ items: Dto[] }>(base, {
+        query: { targetType: "item", targetId: item.id },
+      })
+    )
+    expect(list.items.map((i) => i.id)).toEqual([made.id])
+    expect((await owner.api.get(`${base}/${made.id}/download`)).status).toBe(
+      200
+    )
+  })
+
+  it("isolates organizations: B cannot list, download, delete or attach to A's records", async () => {
+    const a = await arrange()
+    const b = await arrange()
+    const made = expectOk(await a.upload("secret.pdf", PDF("secret")), 201)
+
+    // B uses A's ids under B's own organization path.
+    expectFailure(
+      await b.owner.api.get(`${b.base}/${made.id}/download`),
+      404,
+      "ATTACHMENT_NOT_FOUND"
+    )
+    expectFailure(await b.owner.api.delete(`${b.base}/${made.id}`), 404)
+    expectFailure(
+      await b.owner.api.get(b.base, {
+        query: { targetType: "item", targetId: a.item.id },
+      }),
+      404
+    )
+    expectFailure(await b.upload("x.pdf", PDF("x"), a.item.id), 404)
+    // B using A's organization path is refused by the permission check.
+    expectFailure(await b.owner.api.get(`${a.base}/${made.id}/download`), 403)
+    const [row] = await db
+      .select({ status: attachments.status })
+      .from(attachments)
+      .where(and(eq(attachments.orgId, a.org.id), eq(attachments.id, made.id)))
+    expect(row?.status).toBe("active")
+  })
+})

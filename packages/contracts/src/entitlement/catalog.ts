@@ -86,6 +86,14 @@ export const ENTITLEMENT_FEATURE_CATALOG: readonly CatalogFeatureDefinition[] =
       enforcedBy: "warehouse create route",
       sort: 30,
     },
+    {
+      key: "feature.attachments",
+      label: "File attachments",
+      valueType: "boolean",
+      defaultValue: true,
+      enforcedBy: "attachment upload route",
+      sort: 40,
+    },
   ]
 
 /** Features that start off for an entitled organization until the owner switches them on (needs setup first). */
@@ -118,8 +126,17 @@ export const ENTITLEMENT_LIMIT_CATALOG: readonly CatalogLimitDefinition[] = [
     unit: "bytes",
     scope: "organization",
     defaultValue: -1,
-    enforcedBy: "usage counters",
+    enforcedBy: "attachment upload route (usage counters)",
     sort: 40,
+  },
+  {
+    key: "limit.attachment_max_bytes",
+    label: "Largest attachment",
+    unit: "bytes",
+    scope: "organization",
+    defaultValue: -1,
+    enforcedBy: "attachment upload route",
+    sort: 50,
   },
   ...DOCUMENT_QUOTA_TYPES.filter((t) => t.enforced).map((t, i) => ({
     key: t.key,
