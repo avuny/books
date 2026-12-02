@@ -16,5 +16,15 @@ export function hasTruncatedPassedLines(run: ReconciliationRun): boolean {
   return run.passedCount + run.mismatchCount + run.notVerifiedCount > run.linesStored
 }
 
+/** Statuses after which the staged rows still exist, so a new verification can run (mirrors the server). */
+const VERIFIABLE = ["COMPLETED", "COMPLETED_WITH_ERRORS", "FAILED", "CANCELLED"]
+
+/** The panel shows for an opening stock job that created rows and is finished or expired. A new check needs the rows. */
+export function reconciliationAvailability(job: { entity: string; status: string; createdCount: number }): { show: boolean; canVerify: boolean } {
+  if (job.entity !== "item_opening_stock" || job.createdCount <= 0) return { show: false, canVerify: false }
+  if (VERIFIABLE.includes(job.status)) return { show: true, canVerify: true }
+  return { show: job.status === "EXPIRED", canVerify: false }
+}
+
 /** Short form of an id for a table cell. The full id stays in the title attribute. */
 export const shortId = (id: string | null): string => (id ? id.slice(0, 8) : "")

@@ -306,7 +306,8 @@
         "JOURNAL_AMOUNT_DIFFERS": "The journal amount differs from the stock value",
         "ACCOUNT_MAPPING_MISSING": "The inventory or opening balance account mapping is missing",
         "ACCOUNT_DIFFERS_FROM_MAPPING": "The journal accounts differ from the account mapping"
-      }
+      },
+      "expired": "The staged rows of this job were deleted, so no new check can run. No saved check exists."
     }
   },
   "export": {

@@ -7,6 +7,8 @@ import { Button } from "@workspace/ui/components/button"
 import { apiErrorMessage, fill } from "@workspace/ui/lib/api-error"
 import type { ImportJobDto } from "@avuny/contracts"
 
+import { ReconciliationPanel } from "./reconciliation-panel"
+import { reconciliationAvailability } from "./reconciliation-model"
 import { fetchImportJob, fetchImportJobList, fetchRejectedReport } from "./import-api"
 
 const PAGE_SIZE = 20
@@ -167,6 +169,9 @@ export function ImportJobDetail({ orgId, jobId }: { orgId: string; jobId: string
             <Button variant="outline" onClick={() => void downloadRejected()}>
               {t("import.history.downloadRejected")}
             </Button>
+          ) : null}
+          {reconciliationAvailability(job).show ? (
+            <ReconciliationPanel orgId={orgId} jobId={jobId} canVerify={reconciliationAvailability(job).canVerify} />
           ) : null}
         </>
       ) : null}
