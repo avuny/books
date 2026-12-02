@@ -12,7 +12,8 @@ import { useGetMyPermissions } from "@/api"
 
 import type { AttachmentDto, AttachmentTargetType } from "./types"
 
-const base = (orgId: string) => `/attachment/organizations/${orgId}/attachments`
+const base = (orgId: string) =>
+  `/api/attachment/organizations/${orgId}/attachments`
 
 const READ: Record<string, string> = {
   sales_invoice: "read:sales-invoice",
@@ -145,6 +146,57 @@ export async function downloadAttachmentFile(
   const a = document.createElement("a")
   a.href = url
   a.download = item.fileName
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  URL.revokeObjectURL(url)
+}
+
+export type ArchiveManifest = {
+  totalFiles: number
+  totalBytes: number
+  parts: { part: number; files: number; bytes: number }[]
+}
+
+/** The archive is for organization administrators. The server enforces it, this only hides the card. */
+export function useCanDownloadArchive(orgId: string) {
+  const query = useGetMyPermissions(orgId)
+  const snapshot = query.data?.data
+  return useMemo(() => {
+    if (!snapshot) return false
+    const s: PermissionSnapshot = {
+      isOwner: snapshot.isOwner,
+      statements: (snapshot.statements ?? []).map((x) => ({
+        effect: x.effect === "deny" ? ("deny" as const) : ("allow" as const),
+        resource: x.resource as never,
+        action: x.action as never,
+        resourceId: x.resourceId ?? "*",
+      })),
+    }
+    return hasPermission(s, "update:organization" as never)
+  }, [snapshot])
+}
+
+export async function fetchArchiveManifest(
+  orgId: string
+): Promise<ArchiveManifest> {
+  const res = await AXIOS_INSTANCE.get(`${base(orgId)}/archive`)
+  return res.data?.data as ArchiveManifest
+}
+
+/** Downloads one ZIP part through the authenticated instance and hands it to the browser. */
+export async function downloadArchivePart(orgId: string, part: number) {
+  const res = await AXIOS_INSTANCE.get(`${base(orgId)}/archive/${part}`, {
+    responseType: "blob",
+  })
+  const disposition = String(res.headers["content-disposition"] ?? "")
+  const name =
+    /filename="([^"]+)"/.exec(disposition)?.[1] ??
+    `attachments-part-${part}.zip`
+  const url = URL.createObjectURL(res.data as Blob)
+  const a = document.createElement("a")
+  a.href = url
+  a.download = name
   document.body.appendChild(a)
   a.click()
   a.remove()

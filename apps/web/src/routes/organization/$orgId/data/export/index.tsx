@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router"
 
+import { AttachmentsArchive } from "@/features/attachment-module"
 import { ExportWizard, PackageExport } from "@/features/data-exchange-module"
 
 export const Route = createFileRoute("/organization/$orgId/data/export/")({
@@ -15,6 +16,7 @@ function ExportPage() {
     <>
       <ExportWizard orgId={orgId} initialEntity={entity} />
       <PackageExport orgId={orgId} />
+      <AttachmentsArchive orgId={orgId} />
     </>
   )
 }

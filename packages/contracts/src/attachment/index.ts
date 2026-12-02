@@ -49,6 +49,8 @@ export const AttachmentErrorCode = {
   ATTACHMENT_EMPTY: "ATTACHMENT_EMPTY",
   /** Uploads are off for this organization (plan, switch or frozen). Existing files stay readable. */
   ATTACHMENT_UPLOADS_UNAVAILABLE: "ATTACHMENT_UPLOADS_UNAVAILABLE",
+  /** Downloading every file is for organization administrators only. */
+  ATTACHMENT_ARCHIVE_FORBIDDEN: "ATTACHMENT_ARCHIVE_FORBIDDEN",
 } as const
 export type AttachmentErrorCode =
   (typeof AttachmentErrorCode)[keyof typeof AttachmentErrorCode]
