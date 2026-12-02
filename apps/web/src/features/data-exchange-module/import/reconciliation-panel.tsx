@@ -7,13 +7,13 @@ import { apiErrorMessage, fill } from "@workspace/ui/lib/api-error"
 import type { ReconciliationRun } from "@avuny/contracts"
 
 import { fetchImportReconciliation, runImportReconciliation } from "./import-api"
-import { hasTruncatedPassedLines, shortId, sortReconciliationLines } from "./reconciliation-model"
+import { hasTruncatedPassedLines, shortId, shouldAutoVerify, sortReconciliationLines } from "./reconciliation-model"
 
 /**
  * Reconciliation of an opening stock import: the stored run, per item and warehouse, and a button to verify.
  * Read only: there is no reverse or delete action here, a mismatch is something to investigate.
  */
-export function ReconciliationPanel({ orgId, jobId, canVerify = true }: { orgId: string; jobId: string; canVerify?: boolean }) {
+export function ReconciliationPanel({ orgId, jobId, canVerify = true, autoVerify = false, createdCount = 0 }: { orgId: string; jobId: string; canVerify?: boolean; autoVerify?: boolean; createdCount?: number }) {
   const { t } = useTranslation("data-exchange")
   const [run, setRun] = useState<ReconciliationRun | null>(null)
   const [loaded, setLoaded] = useState(false)
@@ -55,6 +55,14 @@ export function ReconciliationPanel({ orgId, jobId, canVerify = true }: { orgId:
       if (alive.current) setBusy(false)
     }
   }
+
+  const tried = useRef(false)
+  useEffect(() => {
+    if (!shouldAutoVerify({ autoVerify, loaded, hasRun: run !== null, canVerify, createdCount, alreadyTried: tried.current })) return
+    tried.current = true
+    void verify()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoVerify, loaded, run, canVerify, createdCount])
 
   const k = (key: string, def?: string) => String(t(`import.reconciliation.${key}` as never, { defaultValue: def ?? key } as never))
 
