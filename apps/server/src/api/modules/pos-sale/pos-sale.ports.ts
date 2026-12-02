@@ -49,7 +49,7 @@ export interface PosSaleServices {
       paymentAccountId: string | null
       notes: string
       allocations: Array<{ salesInvoiceId: string; amountMinor: string }>
-    }): Promise<Res<{ id: string }>>
+    }, opts?: { skipQuota?: boolean }): Promise<Res<{ id: string }>>
     post(actorId: string, orgId: string, id: string): Promise<Res<unknown>>
     delete(actorId: string, orgId: string, id: string): Promise<Res<unknown>>
     reverse(actorId: string, orgId: string, id: string, input: { reason: string }): Promise<Res<unknown>>
@@ -146,7 +146,7 @@ export function createPosSalePorts(s: PosSaleServices, c: PosSaleContext): PosSa
         paymentAccountId: c.paymentAccountId,
         notes: "Quick sale",
         allocations: [{ salesInvoiceId: invoice.data.id, amountMinor: invoice.data.total }],
-      })
+      }, { skipQuota: true })
       if (!draft.success) return fail(draft.error)
       const posted = await s.payments.post(a, o, draft.data.id)
       if (!posted.success) {
