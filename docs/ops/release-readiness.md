@@ -1,0 +1,71 @@
+# Release readiness checklist (dev to main)
+
+Written 2026-12-02 by Bot-002 from the code on dev (head c4025441) and the workflow files. Read-only check: nothing was run against production. Merging dev to main and every production setting below is Khaled's decision, not a bot's.
+
+## 1. What a merge to main does
+
+`.github/workflows/deploy.yml` runs on every push to main. After Typecheck & build it:
+
+1. Runs the platform preflight (only when the repository variable `PLATFORM_DEPLOY_ENABLED` is `true`).
+2. Migrates the production database (`PRODUCTION_DATABASE_URL`) and runs `pnpm seed`.
+3. Deploys the Books API and web Workers, then the platform API and web Workers (same variable).
+4. Runs the smoke test.
+
+So the merge itself is the production release. There is no manual step in between except the `production` environment.
+
+Size of the jump, measured on 2026-12-02: main is 736 commits behind dev. The main journal has 37 migrations, dev has 77, so 40 migrations would run. Main has no module gate and no plan seed, so the whole plans, entitlements and billing layer arrives at once. Migration 0039 gives every existing organization a `legacy` subscription (all modules on), so existing organizations keep what they have.
+
+Before promoting, the owner (or a bot he names, read-only) should compare the real production database with `docs/ops/migration-ledger.md`:
+
+- The workflow stops with "Some migrations are not applied" when the applied count is below the journal count. The ledger says the count can differ legitimately (0036 was skipped on the database checked Nov 30). If that is still true, the deploy job fails before deploying. Read both numbers and the missing tags first.
+- The seed inserts starter features and limits into existing plan rows once (`backfillStarterFeatures`, `backfillStarterLimits`). After that, the admin app owns the values. Existing Free organizations get the finite Free limits at that moment.
+
+## 2. Free and Legacy module gate (checked on dev)
+
+How it works: `apps/server/src/api/module-gate.ts` lists route groups and the product modules that serve them. A request to an organization route whose module is not on for that organization gets 403 `MODULE_NOT_ENABLED`. The switch `API_MODULE_GATE` defaults to `on` and is not set in `wrangler.jsonc`, so production has the gate on unless someone sets it to `off`.
+
+Plans (`packages/contracts/src/entitlement/system-plans.ts`): Free has inventory only; Pro adds inventory_advanced, purchasing, sales, accounting; Max adds inventory_costing and assembly; Legacy has every switchable module and is hidden and not purchasable.
+
+Tests that exist: unit test for the gate, a real-database test (plan includes the module, plan does not, unknown organization), and `feature-gates` and plan seed tests.
+
+**Gap found (not fixed).** These route groups are mounted in `routes.ts` but are not in `MODULE_ROUTE_GROUPS` and have no gate of their own in the server code:
+
+| Route prefix        | Module it belongs to            | Effect today                                    |
+| ------------------- | ------------------------------- | ----------------------------------------------- |
+| `/assemblyOrder`    | assembly (Max, Legacy)          | Free and Pro organizations can call it directly |
+| `/inventoryCosting` | inventory_costing (Max, Legacy) | same                                            |
+| `/posSale`          | sales (Pro, Max, Legacy)        | Free organizations can call it directly         |
+| `/sync`             | depends on the synced tables    | not gated at all                                |
+
+Groups that are fine: CRM (`lead`, `opportunity`, `activity`, `campaign`) and `employee` have service-level gates, `attachment` is gated by its own feature and by the target's permission, `dashboard` gates its widgets itself.
+
+Recommended fix (small, needs the owner's go because it changes who can call which API): add `assemblyOrder: ["assembly"]`, `inventoryCosting: ["inventory_costing"]` and `posSale: ["sales"]` to `MODULE_ROUTE_GROUPS`, add a test that lists every mounted prefix as gated or deliberately exempt, and decide the `sync` rule with the mobile owner. The web sidebar already hides these modules, so the exposure is direct API calls only.
+
+## 3. #204 (S5 gate) on the dev head
+
+All seven items are in dev through #431 (commit cb187b5b is an ancestor of dev). Checked in code: the cancel result is checked, the organization row is locked before reading subscriptions, a failed trial transition no longer burns the trial and removes the half-started subscription, override values are validated against the key and a past expiry is refused, the live status list uses `SUBSCRIPTION_LIVE_STATUSES`, and reasons and days are validated in the service. Real-database tests cover concurrent assigns, override validation and service-level validation. `previewPlanChange` has no caller outside the package, so item 6 is not reachable today; a route that adds one must check the subscription belongs to the path organization. #202 is merged. Whether #204 stops being a release blocker is Khaled's call.
+
+## 4. Document quotas
+
+Dev has the quota service and ledger (#503), but no module calls `consumeDocumentQuota` yet (only its own integration test does). Until the owning bots add the calls, no document type is enforced. Each module owner adds one call after its document insert, in the same transaction.
+
+## 5. What needs Khaled's explicit authorization
+
+- Merging dev to main (this is the production deploy, section 1).
+- Running the seed or any migration on production.
+- Any production secret, variable or feature switch: `API_MODULE_GATE`, `PLATFORM_DEPLOY_ENABLED`, `BILLING_MODE`, gateway rows.
+- Turning on payments for real organizations, and which gateway goes first.
+- Plan prices (none are seeded) and the final plan limits (all starters, editable in the admin app).
+- Whether the users and organizations-per-user limits get finite caps (they are still unlimited by default).
+
+## 6. Owner steps outside the repository
+
+From `docs/ops/platform-deploy.md`:
+
+1. A Cloudflare API token that can deploy Workers (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`), and the two platform Workers `avuny-platform-api` and `avuny-platform-web`.
+2. Secrets on `avuny-platform-api`: `DATABASE_URL` (a Postgres role separate from the Books role), `PLATFORM_AUTH_TICKET_SECRET` and `PLATFORM_TOTP_ENC_KEY` (32 characters or more each).
+3. GitHub variables: `VITE_API_URL`, `VITE_PLATFORM_API_URL`, `PLATFORM_DEPLOY_ENABLED=true`. GitHub secret `PRODUCTION_DATABASE_URL` in the `production` environment.
+4. Create the first platform admin: `pnpm --filter @avuny/platform-server bootstrap:admin`.
+5. Grant the platform role privileges on new tables after the migration batch.
+6. Payment gateway: the gateway row's `secretRef` names a Worker secret holding the gateway keys JSON, set on both the platform Worker and the Books Worker. For Paymob the secret is `{"secretKey","publicKey","hmacSecret"}` and the row config has the card integration ids and the platform Worker origin. Keep `BILLING_MODE` at `test` until the live rows are ready. The repo notes list Paymob as the likely first provider but not confirmed, and the payment adapters are tested against documented payloads, not live sandboxes. Do not enter provider credentials until Khaled confirms the provider.
+7. After the first deploy: `/api/health` on both APIs, platform web sign-in, and the prod probe history (`docs/ops/prod-monitoring.md`).
