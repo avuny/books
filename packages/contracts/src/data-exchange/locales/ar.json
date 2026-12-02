@@ -252,10 +252,11 @@
       "zoho": "Zoho Books",
       "odoo": "Odoo"
     },
-    "sourceLooksLike": "يبدو أن هذا ملف من {system}. تغيير؟",
+    "sourceLooksLike": "يبدو أن هذا ملف من {system}.",
     "sourceUnsure": "تعذّر معرفة مصدر الملف، لذا سيُستخدم الربط العام. يمكنك اختيار نظام أدناه.",
     "sourceChosen": "اخترت {system}.",
     "sourceChange": "غيّر مصدر الملف",
+    "sourceChangeAction": "تغيير",
     "sourceSystemHint": "تُطابَق أسماء أعمدة النظام فقط حيث تظهر في وثائقه الرسمية.",
     "reconciliation": {
       "title": "المطابقة",
