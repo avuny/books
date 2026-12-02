@@ -53,7 +53,11 @@ export async function chooseFile(
 }
 
 /** From the chosen file through upload, analysis and a saved mapping, to the check step. */
-export async function uploadAndMap(page: Page, rowCount: number) {
+export async function uploadAndMap(
+  page: Page,
+  rowCount: number,
+  fields: string[] = ["name", "symbol", "type"]
+) {
   await expect(
     page.getByText(fill(t("import.rowsFound"), { count: rowCount }))
   ).toBeVisible()
@@ -63,7 +67,7 @@ export async function uploadAndMap(page: Page, rowCount: number) {
   ).toBeVisible()
   await page.getByRole("button", { name: t("import.continue") }).click()
   // The suggestion arrives after the step renders, so wait for it before saving.
-  for (const field of ["name", "symbol", "type"]) {
+  for (const field of fields) {
     await expect(page.locator(`#map-${field}`)).toHaveValue(field)
   }
   await page.getByRole("button", { name: t("import.mapping.save") }).click()
