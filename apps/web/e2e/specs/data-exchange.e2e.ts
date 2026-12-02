@@ -19,6 +19,8 @@ test.describe("data exchange screens (real browser, real API, real database)", (
     await expect(
       page.getByRole("heading", { name: t("export.title") })
     ).toBeVisible()
+    // The download button appears once a data type is chosen. Index 0 is the placeholder.
+    await page.getByLabel(t("export.entity")).selectOption({ index: 1 })
     await expect(
       page.getByRole("button", { name: t("export.download") })
     ).toBeVisible()
