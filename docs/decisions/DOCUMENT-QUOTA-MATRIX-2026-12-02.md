@@ -4,6 +4,20 @@ Status: **PROPOSED. Not approved. No implementation starts until Khaled approves
 Source: Khaled, WhatsApp 2026-12-02 00:58 Cairo ("I am changing the document quota architecture"). Prepared by Bot-001.
 Supersedes (history kept, do not delete): the 00:31 item 1 rule (invoices and bills only, one shared `limit.documents_per_month`), the 00:03 rule (orders and credit notes also counted), and D8 as first written. `limit.documents_per_month` and the transaction-root deduplication model are to be removed, not kept.
 
+## Owner-confirmed rules (recorded 2026-12-02)
+
+Source: Khaled via Main, WhatsApp 14:53 (wamid ending `...QUM2QjIwODBGQUNFODRCNjk5RjhDMkM2NUY4QTY1REEA`), confirming that he gave these to the bots directly. Also Khaled, WhatsApp 08:55 (wamid ending `...QUM4OEYyQjI2OTlBMEI0RDM3MTZDQTY4Q0E1QkJGQjUA`) for imports. Logged in the #479 Decisions log.
+
+- A draft consumes a unit on first save. Delete, cancel and void never restore. Edits never consume again.
+- Customer payments and vendor payments have separate monthly quotas.
+- A POS sale uses exactly one POS-sale quota. Its generated invoice, payment and internal records add none.
+- Limits are finite only. A missing value or -1 reads as 0.
+- Assembly orders consume `limit.assembly_orders_per_month` on first save.
+- Imported documents count, except an explicitly authorized initial historical migration.
+- Attachments: per-file 10/25/50/50 MB and storage Free 100 MB, Pro 1 GB, Max 5 GB, Legacy 25 GB (Free/Pro/Max/Legacy).
+
+**Still NOT approved as a whole matrix:** the per-type Free/Pro/Max numbers for every other type, the HR and CRM campaign quota question (Q4), and offline overage billed or only reported. This file stays a draft until Khaled approves it.
+
 ## Model (from the owner message)
 - One quota per document type, each its own key `limit.<doc_type>_per_month`. No shared counter, no transaction-level dedup. An order and its invoice are two documents, one unit each.
 - A unit is consumed when a new document is first persisted, drafts included. Not on form open, edit, confirm/post, cancel, void, reversal or delete (nothing is restored). Failed transactions consume nothing.
