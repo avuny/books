@@ -85,6 +85,20 @@ describe("PurchaseOrderService", () => {
       expect(projection.calls).toHaveLength(0)
     })
 
+    it("consumes one quota unit for the new order, inside the create", async () => {
+      const calls: { orgId: string; documentId: string }[] = []
+      overrides = { quota: { consume: async (_tx, i) => (calls.push(i), { ok: true as const }) } }
+      const po = await createDraft()
+      expect(calls).toEqual([{ orgId, documentId: po.id }])
+    })
+
+    it("refuses with PURCHASE_ORDER_LIMIT_REACHED when the quota is used up", async () => {
+      overrides = { quota: { consume: async () => ({ ok: false as const, limit: 50, used: 50 }) } }
+      const res = await make().create(actorId, orgId, input())
+      expect(res.success).toBe(false)
+      if (!res.success) expect(res.error).toBe(Err.PURCHASE_ORDER_LIMIT_REACHED)
+    })
+
     it("numbers sequentially and retries when a number is taken", async () => {
       await createDraft()
       repo.takenSuffixes.add(2)

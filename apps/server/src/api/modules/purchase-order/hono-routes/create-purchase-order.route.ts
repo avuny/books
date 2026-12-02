@@ -19,6 +19,7 @@ import type { RouteDeps } from "./module-routes.types.js"
 const rawErrorMap = {
   ROLE_PERMISSION_DENIED: roleErrorsHttpMap.ROLE_PERMISSION_DENIED,
   PURCHASE_ORDER_NUMBER_TAKEN: errors.PURCHASE_ORDER_NUMBER_TAKEN,
+  PURCHASE_ORDER_LIMIT_REACHED: errors.PURCHASE_ORDER_LIMIT_REACHED,
   PURCHASE_ORDER_PARTY_NOT_FOUND: errors.PURCHASE_ORDER_PARTY_NOT_FOUND,
   PURCHASE_ORDER_PARTY_NOT_VENDOR: errors.PURCHASE_ORDER_PARTY_NOT_VENDOR,
   PURCHASE_ORDER_PARTY_INACTIVE: errors.PURCHASE_ORDER_PARTY_INACTIVE,
@@ -63,7 +64,7 @@ export const createPurchaseOrderRoute = ({
     },
     responses: {
       201: jsonOk("Purchase order created", PurchaseOrderDtoSchema),
-      403: jsonError("Forbidden", [RoleErrorCode.ROLE_PERMISSION_DENIED]),
+      403: jsonError("Forbidden", [RoleErrorCode.ROLE_PERMISSION_DENIED, Code.PURCHASE_ORDER_LIMIT_REACHED]),
       409: jsonError("Conflict", [
         Code.PURCHASE_ORDER_NUMBER_TAKEN,
       ]),
