@@ -299,6 +299,30 @@ export const MODULES = {
     },
   },
 
+  // -- hr --------------------------------------------------------------------
+  // Employee (HR-01, issue #463): the first HR resource. `list` is a
+  // distinct action (lead precedent). `terminate` is a grantable lifecycle
+  // permission (D-EMP-4) with event `terminated`; TERMINATED is terminal.
+  // `read_sensitive` is grantable but never logged: the D-HR-21 sensitive
+  // access log is not built (D-EMP-3). Activation / suspension go through
+  // `update` with a status limited to ACTIVE / SUSPENDED (D-EMP-6).
+  employee: {
+    product: "hr_core",
+    sidebar: {
+      group: "hr",
+      icon: "user",
+      path: "/hr/employees",
+      label: { en: "Employees", ar: "الموظفون" },
+      requiresModuleEnabled: true,
+    },
+    actions: {
+      list: { permission: true },
+      ...CRUD,
+      read_sensitive: { permission: true },
+      terminate: { permission: true, event: "terminated" },
+    },
+  },
+
   // -- purchases -----------------------------------------------------------
   vendor: {
     product: "purchasing",

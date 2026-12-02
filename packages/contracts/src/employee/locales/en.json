@@ -1,0 +1,242 @@
+{
+  "actions": {
+    "cancel": "Cancel",
+    "create": "New employee",
+    "delete": "Delete",
+    "edit": "Edit",
+    "terminate": "Terminate",
+    "view": "View",
+    "activate": "Activate",
+    "suspend": "Suspend"
+  },
+  "create": {
+    "description": "Add a person who works for your organization.",
+    "submitLabel": "Create employee",
+    "submittingLabel": "Creating...",
+    "title": "New employee"
+  },
+  "delete": {
+    "description": "“{name}” will be soft-deleted. Only draft employees with no history can be deleted.",
+    "title": "Delete employee?"
+  },
+  "details": {
+    "back": "Back to employees",
+    "createdAt": "Created",
+    "sensitiveHidden": "National ID and birth date are hidden. You need the view sensitive data permission to see them.",
+    "timelineCreated": "Employee created",
+    "timelineCurrentStatus": "Current status",
+    "timelineTitle": "Status history",
+    "updatedAt": "Updated",
+    "contactsTitle": "Emergency contacts",
+    "documentsHiddenNote": "Documents are hidden until the attachments module exists.",
+    "employmentTitle": "Employment",
+    "historyTitle": "History",
+    "maskedLabel": "Hidden",
+    "maskedReason": "You need the view sensitive data permission to see this.",
+    "noEmergencyContacts": "No emergency contacts yet.",
+    "noHistory": "No history yet.",
+    "profileTitle": "Profile",
+    "tabs": {
+      "aria": "Employee tabs",
+      "contacts": "Contacts",
+      "employment": "Employment",
+      "history": "History",
+      "profile": "Profile"
+    }
+  },
+  "empty": {
+    "description": "Employees you add will show up here.",
+    "title": "No employees yet — add your first employee."
+  },
+  "errors": {
+    "HR_EMPLOYEE_ALREADY_TERMINATED": "This employee has already been terminated.",
+    "HR_EMPLOYEE_DELETE_NOT_ALLOWED": "Only a draft employee with no history can be deleted.",
+    "HR_EMPLOYEE_INVALID_TRANSITION": "This status change is not allowed for the employee.",
+    "HR_EMPLOYEE_MANAGER_CYCLE": "The manager cannot be the employee or one of their reports.",
+    "HR_EMPLOYEE_MANAGER_NOT_FOUND": "The manager could not be found in this organization.",
+    "HR_EMPLOYEE_MODULE_DISABLED": "HR is disabled for this organization.",
+    "HR_EMPLOYEE_NOT_FOUND": "Employee not found.",
+    "HR_EMPLOYEE_PARTY_NOT_FOUND": "The linked vendor could not be found.",
+    "HR_EMPLOYEE_PARTY_ROLE_NOT_ACTIVE": "The linked vendor is no longer active.",
+    "HR_EMPLOYEE_TERMINATE_REASON_REQUIRED": "A reason is required to terminate an employee.",
+    "HR_EMPLOYEE_USER_ALREADY_LINKED": "This organization member is already linked to another employee."
+  },
+  "fields": {
+    "birthDate": {
+      "label": "Birth date",
+      "placeholder": "YYYY-MM-DD"
+    },
+    "branch": {
+      "label": "Branch",
+      "placeholder": "Select a branch"
+    },
+    "code": {
+      "label": "Employee code"
+    },
+    "department": {
+      "label": "Department",
+      "placeholder": "Select a department"
+    },
+    "firstNameAr": {
+      "label": "First name (Arabic)",
+      "placeholder": "e.g. سارة أحمد"
+    },
+    "firstNameEn": {
+      "label": "First name (English)",
+      "placeholder": "e.g. Sara Ahmed"
+    },
+    "hireDate": {
+      "label": "Hire date",
+      "placeholder": "YYYY-MM-DD"
+    },
+    "lastNameAr": {
+      "label": "Last name (Arabic)",
+      "placeholder": "e.g. سارة أحمد"
+    },
+    "lastNameEn": {
+      "label": "Last name (English)",
+      "placeholder": "e.g. Sara Ahmed"
+    },
+    "manager": {
+      "label": "Manager",
+      "placeholder": "Select a manager"
+    },
+    "nationalId": {
+      "label": "National ID",
+      "placeholder": "e.g. 29001011234567"
+    },
+    "party": {
+      "label": "Linked vendor party",
+      "placeholder": "Select a vendor party"
+    },
+    "position": {
+      "label": "Position",
+      "placeholder": "Select a position"
+    },
+    "status": {
+      "label": "Status",
+      "placeholder": "Select a status"
+    },
+    "terminationDate": {
+      "label": "Termination date",
+      "placeholder": "YYYY-MM-DD"
+    },
+    "user": {
+      "label": "Linked member",
+      "placeholder": "Select a member"
+    },
+    "branchId": {
+      "label": "Branch",
+      "placeholder": "Select a branch"
+    },
+    "departmentId": {
+      "label": "Department",
+      "placeholder": "Select a department"
+    },
+    "email": {
+      "label": "Email",
+      "placeholder": "e.g. name@example.com"
+    },
+    "managerId": {
+      "label": "Manager",
+      "placeholder": "Select a manager"
+    },
+    "partyId": {
+      "label": "Linked vendor"
+    },
+    "phone": {
+      "label": "Phone",
+      "placeholder": "e.g. 01000000000"
+    },
+    "positionId": {
+      "label": "Position",
+      "placeholder": "Select a position"
+    },
+    "terminationReason": {
+      "label": "Termination reason",
+      "placeholder": "Enter the reason for termination"
+    },
+    "userId": {
+      "label": "Linked organization member"
+    }
+  },
+  "labels": {
+    "statuses": {
+      "ACTIVE": "Active",
+      "DRAFT": "Draft",
+      "ON_LEAVE": "On leave",
+      "SUSPENDED": "Suspended",
+      "TERMINATED": "Terminated"
+    }
+  },
+  "list": {
+    "description": "One record per person who works for your organization.",
+    "filters": {
+      "allBranches": "All branches",
+      "allDepartments": "All departments",
+      "branch": "Branch",
+      "clear": "Clear filters",
+      "department": "Department",
+      "branchPlaceholder": "All branches",
+      "departmentPlaceholder": "All departments"
+    },
+    "search": {
+      "clear": "Clear search",
+      "placeholder": "Search by name or code..."
+    },
+    "tabs": {
+      "ACTIVE": "Active",
+      "DRAFT": "Draft",
+      "ON_LEAVE": "On leave",
+      "SUSPENDED": "Suspended",
+      "TERMINATED": "Terminated",
+      "all": "All",
+      "aria": "Filter by status"
+    },
+    "title": "Employees"
+  },
+  "msgs": {
+    "EMPLOYEES_LISTED": "Employees retrieved successfully.",
+    "EMPLOYEE_CREATED": "Employee created successfully.",
+    "EMPLOYEE_DELETED": "Employee deleted.",
+    "EMPLOYEE_TERMINATED": "Employee terminated.",
+    "EMPLOYEE_UPDATED": "Employee updated successfully."
+  },
+  "pagination": {
+    "goTo": "Go to page {page}",
+    "nav": "Pagination Navigation",
+    "next": "Next",
+    "pageOf": "Page {page} of {pageCount}",
+    "previous": "Previous",
+    "rowsPerPage": "Rows per page",
+    "summary": "{from}–{to} of {total}"
+  },
+  "table": {
+    "actions": "Actions",
+    "actionsFor": "Actions for {name}",
+    "branch": "Branch",
+    "code": "Code",
+    "created": "Created",
+    "department": "Department",
+    "hireDate": "Hire date",
+    "name": "Name",
+    "status": "Status",
+    "unknownManager": "Unknown manager"
+  },
+  "terminate": {
+    "description": "“{name}” will be terminated. Termination keeps all history and cannot be undone.",
+    "reason": {
+      "label": "Reason",
+      "placeholder": "Why is this employee being terminated?"
+    },
+    "submitLabel": "Terminate",
+    "submittingLabel": "Terminating...",
+    "title": "Terminate employee"
+  },
+  "update": {
+    "description": "Update this employee's details.",
+    "submitLabel": "Save changes",
+    "submittingLabel": "Saving...",
+    "title": "Edit employee"
+  }
+}
