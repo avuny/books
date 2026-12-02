@@ -4,8 +4,6 @@ import { useTranslation } from "react-i18next"
 import { Alert, AlertDescription } from "@workspace/ui/components/alert"
 import { ShieldCheckIcon } from "lucide-react"
 
-import { ShieldCheckIcon } from "lucide-react"
-
 import { Button } from "@workspace/ui/components/button"
 import { apiErrorMessage, fill } from "@workspace/ui/lib/api-error"
 import type { ReconciliationRun } from "@avuny/contracts"

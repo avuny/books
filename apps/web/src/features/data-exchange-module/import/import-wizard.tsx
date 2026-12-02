@@ -15,7 +15,6 @@ import { apiErrorMessage, fill } from "@workspace/ui/lib/api-error"
 import { DATA_EXCHANGE_LIMITS, detectSourceSystem, IMPORT_SOURCE_SYSTEMS, type ImportAnalysis, type ImportSourceSystem, type ParseSettings } from "@avuny/contracts"
 
 import { PageHeader } from "../page-header"
-import { PageHeader } from "../page-header"
 import {
   ParseError,
   SUPPORTED_ENCODINGS,
@@ -290,7 +289,6 @@ export function ImportWizard({ orgId, initialEntity }: { orgId: string; initialE
           ) : null}
           <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-4">
             <Button variant="outline" onClick={() => setStep("upload")} disabled={progress !== null}>
-              <ArrowLeftIcon className="rtl:rotate-180" aria-hidden="true" />
               <ArrowLeftIcon className="rtl:rotate-180" aria-hidden="true" />
               {t("import.back")}
             </Button>

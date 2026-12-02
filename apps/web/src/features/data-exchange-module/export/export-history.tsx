@@ -11,7 +11,6 @@ import type { ExportJobDto } from "@avuny/contracts"
 
 import { fetchExportFile, fetchExportList } from "./export-api"
 import { PageHeader } from "../page-header"
-import { PageHeader } from "../page-header"
 import { saveFile } from "./save-file"
 
 const PAGE_SIZE = 20

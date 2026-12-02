@@ -4,8 +4,6 @@ import { useTranslation } from "react-i18next"
 import { Alert, AlertDescription } from "@workspace/ui/components/alert"
 import { CheckCircle2Icon, DownloadIcon, PlayIcon, RotateCcwIcon, XIcon } from "lucide-react"
 
-import { CheckCircle2Icon, DownloadIcon, PlayIcon, RotateCcwIcon, XIcon } from "lucide-react"
-
 import { Button } from "@workspace/ui/components/button"
 import { Checkbox } from "@workspace/ui/components/checkbox"
 import { Label } from "@workspace/ui/components/label"
@@ -165,7 +163,6 @@ export function RunStep({ orgId, jobId }: { orgId: string; jobId: string }) {
           {job.invalidRows > 0 ? (
             <Button variant="outline" onClick={() => void downloadRejected()}>
               <DownloadIcon aria-hidden="true" />
-              <DownloadIcon aria-hidden="true" />
               {t("import.run.downloadRejected")}
             </Button>
           ) : null}
@@ -199,7 +196,6 @@ export function RunStep({ orgId, jobId }: { orgId: string; jobId: string }) {
           {job.failedCount > 0 || job.invalidRows > 0 ? (
             <Button variant="outline" onClick={() => void downloadRejected()}>
               <DownloadIcon aria-hidden="true" />
-              <DownloadIcon aria-hidden="true" />
               {t("import.run.downloadRejected")}
             </Button>
           ) : null}
@@ -208,7 +204,6 @@ export function RunStep({ orgId, jobId }: { orgId: string; jobId: string }) {
       ) : null}
       {error && phase !== "validating" ? (
         <Button variant="outline" onClick={() => (phase === "review" ? void validate() : void run(true))}>
-          <RotateCcwIcon aria-hidden="true" />
           <RotateCcwIcon aria-hidden="true" />
           {t("import.run.retry")}
         </Button>

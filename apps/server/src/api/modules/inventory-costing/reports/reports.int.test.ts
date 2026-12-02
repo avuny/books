@@ -8,7 +8,6 @@ import {
   inventoryItems,
   items,
   stockMovementLines,
-  stockMovementLines,
   units,
   warehouseLocations,
 } from "@avuny/db"
@@ -36,7 +35,6 @@ describe("inventory costing reports (integration)", { timeout: 120_000 }, () => 
   let db: typeof import("../../../db.js").db
   let stock: typeof import("../../stock-movement/index.js").stockMovementService
   let accounting: typeof import("../../accounting/index.js").accountingService
-  let accounting: typeof import("../../accounting/index.js").accountingService
   let seedDefaults: typeof import("../../warehouse/warehouse.defaults.js").seedInventoryDefaults
 
   beforeAll(async () => {
@@ -44,18 +42,12 @@ describe("inventory costing reports (integration)", { timeout: 120_000 }, () => 
     db = (await import("../../../db.js")).db
     stock = (await import("../../stock-movement/index.js")).stockMovementService
     accounting = (await import("../../accounting/index.js")).accountingService
-    accounting = (await import("../../accounting/index.js")).accountingService
     seedDefaults = (await import("../../warehouse/warehouse.defaults.js")).seedInventoryDefaults
   })
 
   async function arrange() {
     const { owner, org } = await createUserWithOrganization(t.app)
     await db.transaction((tx) => seedDefaults(tx, org.id))
-    // A new organization has no chart of accounts in tests, and posting a journal needs the default mappings.
-    await db.transaction(async (tx) => {
-      const chart = await accounting.initializeChartOfAccounts(org.id, tx)
-      if (!chart.success) throw new Error(`chart failed: ${chart.error}`)
-    })
     // A new organization has no chart of accounts in tests, and posting a journal needs the default mappings.
     await db.transaction(async (tx) => {
       const chart = await accounting.initializeChartOfAccounts(org.id, tx)
@@ -114,63 +106,6 @@ describe("inventory costing reports (integration)", { timeout: 120_000 }, () => 
       )
       if (!res.success) throw new Error(`issue failed: ${res.error}`)
       return res.data
-    }
-    /** A purchase-receipt-sourced movement plus its goods_receipt journal, as the real flow posts them (I5). */
-    const receiveWithJournal = async (itemId: string, quantity: string, valueMinor: string, journalValueMinor?: string) => {
-      const sourceId = crypto.randomUUID()
-      const res = await stock.post(owner.id, org.id, {
-        type: "purchase",
-        sourceType: "purchase_receipt",
-        sourceId,
-        sourceRef: "RCPT-TEST",
-        lines: [{ itemId, toLocationId: bin!.id, quantity, cost: { source: "DOCUMENT", totalValueMinor: valueMinor } }],
-      })
-      if (!res.success) throw new Error(`receive failed: ${res.error}`)
-      const journal = await accounting.postBusinessEvent(owner.id, org.id, {
-        event: "goods_receipt",
-        goodsMinor: journalValueMinor ?? valueMinor,
-        sourceId,
-        sourceRef: "RCPT-TEST",
-        date: "2026-01-15",
-      })
-      if (!journal.success) throw new Error(`journal failed: ${journal.error}`)
-      return { movement: res.data, sourceId }
-    }
-    /** A purchase-return-sourced issue plus its supplier_return_goods journal at the engine value (I5). */
-    const returnWithJournal = async (itemId: string, quantity: string) => {
-      const sourceId = crypto.randomUUID()
-      const res = await stock.post(
-        owner.id,
-        org.id,
-        { type: "purchase_return", sourceType: "purchase_return", sourceId, sourceRef: "RET-TEST", lines: [{ itemId, fromLocationId: bin!.id, quantity }] },
-        undefined,
-        { engineCosted: true }
-      )
-      if (!res.success) throw new Error(`return failed: ${res.error}`)
-      const lines = await db
-        .select({ id: stockMovementLines.id })
-        .from(stockMovementLines)
-        .where(and(eq(stockMovementLines.orgId, org.id), eq(stockMovementLines.movementId, res.data.id)))
-      const entries = await db
-        .select({ v: inventoryCostEntries.valueDelta })
-        .from(inventoryCostEntries)
-        .where(
-          and(
-            eq(inventoryCostEntries.orgId, org.id),
-            inArray(inventoryCostEntries.movementLineId, lines.map((l) => l.id)),
-            eq(inventoryCostEntries.kind, "ISSUE")
-          )
-        )
-      const cost = entries.reduce((sum, e) => sum - BigInt(e.v), 0n)
-      const journal = await accounting.postBusinessEvent(owner.id, org.id, {
-        event: "supplier_return_goods",
-        inventoryCostMinor: cost.toString(),
-        sourceId,
-        sourceRef: "RET-TEST",
-        date: "2026-01-16",
-      })
-      if (!journal.success) throw new Error(`journal failed: ${journal.error}`)
-      return { movement: res.data, sourceId }
     }
     /** A purchase-receipt-sourced movement plus its goods_receipt journal, as the real flow posts them (I5). */
     const receiveWithJournal = async (itemId: string, quantity: string, valueMinor: string, journalValueMinor?: string) => {
@@ -404,26 +339,6 @@ describe("inventory costing reports (integration)", { timeout: 120_000 }, () => 
       const r = await a.reconcile()
       expect(only(r, "I6")).toMatchObject({ status: "fail", offenderCount: 1 })
     })
-  })
-
-  it("I5: journaled purchase receipts and a purchase return reconcile clean", async () => {
-    const a = await arrange()
-    await a.receiveWithJournal(a.wacId, "10", "1000")
-    await a.receiveWithJournal(a.fifoId, "5", "2000")
-    await a.returnWithJournal(a.wacId, "4")
-    const r = await a.reconcile()
-    expect(r.invariants.find((i) => i.id === "I5")).toMatchObject({ status: "pass", offenderCount: 0 })
-  })
-
-  it("I5: a journal that does not match the engine is named, and a reversed source drops out", async () => {
-    const a = await arrange()
-    const bad = await a.receiveWithJournal(a.wacId, "10", "1000", "1001")
-    let r = await a.reconcile()
-    expect(r.invariants.find((i) => i.id === "I5")).toMatchObject({ status: "fail", offenderCount: 1 })
-    expect(r.invariants.find((i) => i.id === "I5")!.offenders.some((o) => o.ref === bad.sourceId)).toBe(true)
-    await stock.reverse(a.owner.id, a.org.id, bad.movement.id)
-    r = await a.reconcile()
-    expect(r.invariants.find((i) => i.id === "I5")).toMatchObject({ status: "pass", offenderCount: 0 })
   })
 
   it("I5: journaled purchase receipts and a purchase return reconcile clean", async () => {

@@ -11,7 +11,6 @@ import {
   type Tx,
 } from "@avuny/db"
 import { consumeDocumentQuota } from "@avuny/entitlements"
-import { consumeDocumentQuota } from "@avuny/entitlements"
 import { db } from "../../db.js"
 import { activityLogService } from "../activity-log/index.js"
 import { createInventoryReservation } from "../inventory-reservation/index.js"
@@ -143,10 +142,6 @@ export function getSalesOrderService(): SalesOrderService {
     paymentTerms: paymentTermAdapter,
     orgSettings: orgSettingsAdapter,
     reservations: createInventoryReservation({ db }),
-    quota: {
-      consume: (tx, input) =>
-        consumeDocumentQuota(tx, { ...input, quotaKey: "limit.sales_orders_per_month", source: "user" }),
-    },
     quota: {
       consume: (tx, input) =>
         consumeDocumentQuota(tx, { ...input, quotaKey: "limit.sales_orders_per_month", source: "user" }),

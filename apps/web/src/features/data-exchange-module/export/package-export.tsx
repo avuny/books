@@ -4,10 +4,7 @@ import { useTranslation } from "react-i18next"
 import { Alert, AlertDescription } from "@workspace/ui/components/alert"
 import { PackageIcon } from "lucide-react"
 
-import { PackageIcon } from "lucide-react"
-
 import { Button } from "@workspace/ui/components/button"
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@workspace/ui/components/card"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@workspace/ui/components/card"
 import { Label } from "@workspace/ui/components/label"
 import { NativeSelect, NativeSelectOption } from "@workspace/ui/components/native-select"

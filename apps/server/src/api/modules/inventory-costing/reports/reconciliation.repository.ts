@@ -156,8 +156,6 @@ export function createReconciliationRepository({ db }: { db: DB }) {
             and not exists (select 1 from stock_movements r where r.org_id = m.org_id and r.reversal_of_id = m.id)
         ), src as (
           select distinct source_id from mv
-        ), src as (
-          select distinct source_id from mv
         ), lines as (
           select mv.source_id, l.id as line_id from mv join stock_movement_lines l on l.org_id = ${orgId} and l.movement_id = mv.id
         ), out_alloc as (
