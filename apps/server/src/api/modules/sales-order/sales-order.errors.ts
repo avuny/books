@@ -34,5 +34,6 @@ export const salesOrderErrorsHttpMap = {
   SALES_ORDER_DISCOUNT_EXCEEDS_LINE: { statusCode: 422, responseMessage: "A line discount cannot be more than the line amount" },
   SALES_ORDER_DISCOUNT_CONFLICT: { statusCode: 422, responseMessage: "Use either a discount rate or a discount amount on a line, not both" },
   SALES_ORDER_CURRENCY_MISMATCH: { statusCode: 422, responseMessage: "The order currency does not match the organization currency" },
+  SALES_ORDER_LIMIT_REACHED: { statusCode: 403, responseMessage: "Monthly sales order limit reached for your plan" },
   SALES_ORDER_NUMBER_TAKEN: { statusCode: 409, responseMessage: "Could not allocate a sales order number. Please try again" },
 } as const satisfies Record<SalesOrderErrorCode, ErrorMeta>

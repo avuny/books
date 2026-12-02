@@ -238,32 +238,54 @@ export function createSalesOrderService(deps: SalesOrderServiceDeps) {
       if (!settings) return failWith(Err.SALES_ORDER_CURRENCY_MISMATCH)
 
       const { lines, subtotal, discount, tax, total } = built.data
-      let created: string | null = null
-      for (let attempt = 0; attempt < 5 && !created; attempt++) {
-        const number = formatSalesOrderNumber((await repo.maxNumberSuffix(orgId, tx)) + 1)
-        const inserted = await repo.insertAggregate(
-          orgId,
-          {
-            number,
-            partyId: input.partyId,
-            orderDate: input.orderDate,
-            requestedDeliveryDate: input.requestedDeliveryDate ?? null,
-            ...termSnapshot(term.data),
-            currency: settings.currency,
-            warehouseId: input.warehouseId ?? null,
-            customerReference: input.customerReference ?? null,
-            notes: input.notes ?? null,
-            status: "DRAFT",
-            subtotalAmount: Number(subtotal),
-            discountAmount: Number(discount),
-            taxAmount: Number(tax),
-            totalAmount: Number(total),
-            createdBy: actorId,
-          },
-          lines,
-          tx
-        )
-        if (inserted.ok) created = inserted.row.id
+      // The document and its quota unit are written in one transaction, so a refused or failed
+      // create never consumes quota (DOCUMENT-QUOTAS.md, rule 8). A caller-supplied tx is reused.
+      class QuotaRefused extends Error {}
+      const insertWithQuota = async (t: Tx | undefined): Promise<string | null> => {
+        let id: string | null = null
+        for (let attempt = 0; attempt < 5 && !id; attempt++) {
+          const number = formatSalesOrderNumber((await repo.maxNumberSuffix(orgId, t)) + 1)
+          const inserted = await repo.insertAggregate(
+            orgId,
+            {
+              number,
+              partyId: input.partyId,
+              orderDate: input.orderDate,
+              requestedDeliveryDate: input.requestedDeliveryDate ?? null,
+              ...termSnapshot(term.data),
+              currency: settings.currency,
+              warehouseId: input.warehouseId ?? null,
+              customerReference: input.customerReference ?? null,
+              notes: input.notes ?? null,
+              status: "DRAFT",
+              subtotalAmount: Number(subtotal),
+              discountAmount: Number(discount),
+              taxAmount: Number(tax),
+              totalAmount: Number(total),
+              createdBy: actorId,
+            },
+            lines,
+            t
+          )
+          if (inserted.ok) id = inserted.row.id
+        }
+        if (id && deps.quota && t) {
+          const q = await deps.quota.consume(t, { orgId, documentId: id })
+          if (!q.ok) throw new QuotaRefused()
+        }
+        return id
+      }
+      let created: string | null
+      try {
+        // A supplied tx gets a savepoint, so a refusal undoes only this document, not the caller's work.
+        created = tx
+          ? await tx.transaction((sp) => insertWithQuota(sp as Tx))
+          : deps.quota
+            ? await repo.transaction((t) => insertWithQuota(t))
+            : await insertWithQuota(undefined)
+      } catch (err) {
+        if (err instanceof QuotaRefused) return failWith(Err.SALES_ORDER_LIMIT_REACHED)
+        throw err
       }
       if (!created) return failWith(Err.SALES_ORDER_NUMBER_TAKEN)
 

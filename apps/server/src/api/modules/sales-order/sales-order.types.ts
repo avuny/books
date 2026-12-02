@@ -142,8 +142,18 @@ export interface ReservationPort {
   release(orgId: string, sourceType: string, sourceId: string, tx: Tx): Promise<ReleaseLineResult[]>
 }
 
+/** Document quota port (DOCUMENT-QUOTAS.md). Runs inside the creating transaction. */
+export interface DocumentQuotaPort {
+  consume(
+    tx: Tx,
+    input: { orgId: string; documentId: string; createdAt?: Date }
+  ): Promise<{ ok: true } | { ok: false; limit: number; used: number }>
+}
+
 export interface SalesOrderServiceDeps {
   repository: SalesOrderRepository
+  /** Optional so unit tests without a database can omit it. Production wiring always sets it. */
+  quota?: DocumentQuotaPort
   items: ItemUnitPort
   locations: LocationPort
   customers: CustomerPort

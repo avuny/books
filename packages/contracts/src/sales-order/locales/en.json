@@ -76,6 +76,7 @@
     "SALES_ORDER_DISCOUNT_EXCEEDS_LINE": "A line discount cannot be more than the line amount",
     "SALES_ORDER_DISCOUNT_CONFLICT": "Use either a discount rate or a discount amount on a line, not both",
     "SALES_ORDER_CURRENCY_MISMATCH": "The order currency does not match the organization currency",
+    "SALES_ORDER_LIMIT_REACHED": "You have reached this month's limit of sales orders for your plan",
     "SALES_ORDER_NUMBER_TAKEN": "Could not allocate a sales order number. Please try again",
     "SALES_ORDER_INSUFFICIENT_STOCK": "Not enough available stock to reserve the full quantity"
   },
