@@ -46,12 +46,12 @@ describe("document quota service (real database)", () => {
     await db
       .update(organizationEntitlements)
       .set({
-        resolved: sql`jsonb_set(resolved, '{limits}', (resolved->'limits') - 'limit.credit_notes_per_month')`,
+        resolved: sql`jsonb_set(resolved, '{limits}', (resolved->'limits') - 'limit.sales_credit_notes_per_month')`,
       })
       .where(eq(organizationEntitlements.orgId, orgId))
     const r = await consumeDocumentQuota(db, {
       orgId,
-      quotaKey: "limit.credit_notes_per_month",
+      quotaKey: "limit.sales_credit_notes_per_month",
       documentId: randomUUID(),
       createdAt: AT,
       timezone: "UTC",
