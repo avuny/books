@@ -26,14 +26,14 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` 
 | 4 | Validation, execution, simple entities | AC1-4, 17, 18, 23, 26-28 | [x] merged (#209, #227, #232) |
 | 5 | Generic export CSV and JSON | AC7, 8, 24 | [x] |
 | 6 | References, templates, external ids | AC3, 5, 11 | [x] parts 1 to 4 (#248, #250, #253, part 4 PR) |
-| 7 | Items, parties, opening data | AC6, 9, 12, 16 | [~] merged parts (#256, #262, #264, #267, #400) |; scope not re-audited against the plan
-| 8 | Draft SO and PO | AC14, 15 | [~] merged parts (#273, #275) |; scope not re-audited against the plan
-| 9 | Inventory and accounting drafts, proposal | draft only | [~] merged parts (#280, #306) |; scope not re-audited against the plan
-| 10 | XLSX | AC8 for XLSX | [~] merged parts (#285) |; scope not re-audited against the plan
-| 11 | QuickBooks | AC19, 22 | [~] merged parts (#312, #355, #367); real vendor files not tested |; scope not re-audited against the plan
-| 12 | Zoho | AC20, 22 | [~] merged parts (#314); real vendor files not tested |; scope not re-audited against the plan
-| 13 | Odoo | AC20 | [~] merged parts (#315); real vendor files not tested |; scope not re-audited against the plan
-| 14 | Migration packages | AC21 | [~] merged parts (#302, #311, #353, #361, #374, #380) |; scope not re-audited against the plan
+| 7 | Items, parties, opening data | AC6, 9, 12, 16 | [~] merged parts (#256, #262, #264, #267, #400); scope not re-audited against the plan |
+| 8 | Draft SO and PO | AC14, 15 | [~] merged parts (#273, #275); scope not re-audited against the plan |
+| 9 | Inventory and accounting drafts, proposal | draft only | [~] merged parts (#280, #306); scope not re-audited against the plan |
+| 10 | XLSX | AC8 for XLSX | [~] merged parts (#285); scope not re-audited against the plan |
+| 11 | QuickBooks | AC19, 22 | [~] merged parts (#312, #355, #367); real vendor files not tested; scope not re-audited against the plan |
+| 12 | Zoho | AC20, 22 | [~] merged parts (#314); real vendor files not tested; scope not re-audited against the plan |
+| 13 | Odoo | AC20 | [~] merged parts (#315); real vendor files not tested; scope not re-audited against the plan |
+| 14 | Migration packages | AC21 | [~] merged parts (#302, #311, #353, #361, #374, #380); scope not re-audited against the plan |
 | 15 | Hardening and scale | AC29 | [~] merged parts (#356, #358, #370, #446, #447, #449, #451, #499 to #509); nothing deployed, no Cloudflare resources |
 
 MVP = phases 0 to 7.
