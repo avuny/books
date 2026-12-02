@@ -241,7 +241,7 @@ describe("assembly-order post (integration)", { timeout: 120_000 }, () => {
     const before = (await a.movementCount()).length
     expectFailure(
       await a.owner.api.post(`${a.base}/${created.id}/post`, { json: {} }),
-      409,
+      422,
       Code.ASSEMBLY_MAPPING_MISSING
     )
     expect((await a.movementCount()).length).toBe(before)
