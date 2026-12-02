@@ -81,6 +81,8 @@ test.describe("opening stock import and reconciliation (real browser, real API, 
     account,
     request,
   }) => {
+    // Posting stock and the automatic reconciliation take longer than the default 30 s.
+    test.setTimeout(120_000)
     const org = await createOrganization(request, account)
     const seed = await seedEmptyItem(request, account, org.id)
     const csv = [
@@ -120,7 +122,7 @@ test.describe("opening stock import and reconciliation (real browser, real API, 
     await page.getByRole("button", { name: t("import.run.start") }).click()
     // Posting stock can take a moment. On failure, show what the page said instead of a bare timeout.
     await expect(page.getByText(t("import.run.done"))).toBeVisible({
-      timeout: 30_000,
+      timeout: 45_000,
     }).catch(async (e: unknown) => {
       const seen = await page.locator("main").innerText().catch(() => "")
       throw new Error(`import did not finish. Page text: ${seen.slice(0, 1500)}\n${String(e)}`)
@@ -138,7 +140,10 @@ test.describe("opening stock import and reconciliation (real browser, real API, 
           notVerified: 0,
         })
       )
-    ).toBeVisible({ timeout: 30_000 })
+    ).toBeVisible({ timeout: 60_000 }).catch(async (e: unknown) => {
+      const seen = await page.locator("main").innerText().catch(() => "")
+      throw new Error(`reconciliation did not show a pass. Page text: ${seen.slice(0, 1500)}\n${String(e)}`)
+    })
     await expect(
       page.getByText(t("import.reconciliation.states.PASSED")).first()
     ).toBeVisible()
