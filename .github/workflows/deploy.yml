@@ -205,6 +205,9 @@ jobs:
             -H "Access-Control-Request-Headers: content-type" | tr -d '\r')
           echo "$hdrs" | grep -qi "^access-control-allow-origin: $WEB_URL\$" || { echo "::error::CORS preflight does not allow the web origin"; fail=1; }
           echo "$hdrs" | grep -qi '^access-control-allow-credentials: true' || { echo "::error::CORS preflight does not allow credentials"; fail=1; }
+          # Inventory costing reconciliation route exists (read only, requires auth): 401, never 404.
+          recon=$(curl -s -o /dev/null -w '%{http_code}' "$API_URL/api/inventoryCosting/organizations/00000000-0000-0000-0000-000000000000/inventory-costing/reconciliation" || true)
+          echo "Reconciliation route: $recon"; [ "$recon" = 401 ] || { echo "::error::reconciliation route is not 401"; fail=1; }
           if [ "$PLATFORM_DEPLOY_ENABLED" = "true" ]; then
             pcode=$(curl -s -o /dev/null -w '%{http_code}' "$PLATFORM_API_URL/api/health" || true)
             echo "Platform API health: $pcode"; [ "$pcode" = 200 ] || { echo "::error::Platform API /api/health is not 200"; fail=1; }
