@@ -42,6 +42,7 @@ i18n
       "organization",
       "organization-invitation",
       "organization-user",
+      "org-structure",
       "party",
       "payment-term",
       "purchase-order",

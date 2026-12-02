@@ -36,6 +36,7 @@ import { itemRoutes } from "./modules/item/index.js"
 import { itemCategoryRoutes } from "./modules/item-category/index.js"
 import { leadRoutes } from "./modules/lead/index.js"
 import { opportunityRoutes } from "./modules/opportunity/index.js"
+import { orgStructureRoutes } from "./modules/org-structure/index.js"
 import { organizationRoutes } from "./modules/organization/index.js"
 import { organizationFeatureRoutes } from "./modules/organization-feature/index.js"
 import { organizationInvitationRoutes } from "./modules/organization-invitation/index.js"
@@ -163,6 +164,7 @@ app.route("/itemCategory", itemCategoryRoutes)
 app.route("/lead", leadRoutes)
 app.route("/opportunity", opportunityRoutes)
 app.route("/campaign", campaignRoutes)
+app.route("/orgStructure", orgStructureRoutes)
 app.route("/organizations", organizationRoutes)
 app.route("/organizationFeature", organizationFeatureRoutes)
 app.route("/organization-invitations", organizationInvitationRoutes)

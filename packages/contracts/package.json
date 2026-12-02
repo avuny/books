@@ -165,6 +165,11 @@
       "import": "./dist/organization-user/index.js",
       "default": "./dist/organization-user/index.js"
     },
+    "./org-structure": {
+      "types": "./dist/org-structure/index.d.ts",
+      "import": "./dist/org-structure/index.js",
+      "default": "./dist/org-structure/index.js"
+    },
     "./party": {
       "types": "./dist/party/index.d.ts",
       "import": "./dist/party/index.js",
