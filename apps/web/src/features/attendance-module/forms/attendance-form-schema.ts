@@ -233,7 +233,16 @@ export type ShiftFormValues = z.output<typeof UpdateShiftFormSchema>
 
 export function toCreateShiftInput(values: ShiftFormValues): CreateShiftInput {
   const { status: _status, ...create } = values
-  return create
+  return {
+    ...create,
+    // The update form leaves these optional (blank = unchanged); the
+    // create contract requires them, with the same defaults the
+    // contract declares (0 / false / []).
+    breakMinutes: create.breakMinutes ?? 0,
+    graceMinutes: create.graceMinutes ?? 0,
+    crossesMidnight: create.crossesMidnight ?? false,
+    weeklyOffDays: create.weeklyOffDays ?? [],
+  }
 }
 
 export function toUpdateShiftInput(values: ShiftFormValues): UpdateShiftInput {
@@ -340,6 +349,9 @@ export function toClockInInput(
     employeeId: values.employeeId,
     workDate: values.workDate,
     checkInAt: toIso(values.workDate, values.checkInAt),
+    // The form does not collect a source: a clock-in from the web UI
+    // is WEB (the contract defaults it to WEB too).
+    source: "WEB",
   }
 }
 

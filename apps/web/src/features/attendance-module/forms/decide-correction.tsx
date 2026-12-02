@@ -41,7 +41,7 @@ export function DecideCorrection({
         correctionId,
         data: toDecideCorrectionInput(values),
       })
-      onSuccess?.(normalizeAttendanceCorrection(response.data))
+      onSuccess?.(normalizeAttendanceCorrection(response.data.correction))
     } catch (e) {
       setServerError(parseApiError(e).message || null)
     }

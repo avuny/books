@@ -12,6 +12,7 @@ import {
   DataTableViewTabs,
   getTablePaginationProps,
   useDataTable,
+  type DataTablePaginationCopy,
   type RowAction,
 } from "@workspace/ui/blocks/data-table"
 import { parseApiError } from "@workspace/ui/lib/api-error"
@@ -296,7 +297,7 @@ export function ShiftList({ orgId, onViewShift }: ShiftListProps) {
   })
   const assignmentPaginationProps = getTablePaginationProps(assignmentTable)
 
-  const paginationCopy = useMemo(
+  const paginationCopy = useMemo<DataTablePaginationCopy>(
     () => ({
       navLabel: t("pagination.nav"),
       previous: t("pagination.previous"),

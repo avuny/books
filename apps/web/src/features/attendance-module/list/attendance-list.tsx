@@ -11,6 +11,7 @@ import {
   DataTableViewTabs,
   getTablePaginationProps,
   useDataTable,
+  type DataTablePaginationCopy,
   type RowAction,
 } from "@workspace/ui/blocks/data-table"
 import { AsyncCombobox } from "@workspace/ui/blocks/form"
@@ -347,7 +348,7 @@ export function AttendanceList({ orgId, onViewRecord }: AttendanceListProps) {
   })
   const correctionPaginationProps = getTablePaginationProps(correctionTable)
 
-  const paginationCopy = useMemo(
+  const paginationCopy = useMemo<DataTablePaginationCopy>(
     () => ({
       navLabel: t("pagination.nav"),
       previous: t("pagination.previous"),
