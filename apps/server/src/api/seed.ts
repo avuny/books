@@ -7,7 +7,11 @@ import {
   ENTITLEMENT_MODULE_CATALOG,
 } from "@avuny/contracts/entitlement"
 import { syncCatalog } from "@avuny/entitlements"
-import { backfillStarterFeatures, syncSystemPlans } from "./plan.seed.js"
+import {
+  backfillStarterFeatures,
+  backfillStarterLimits,
+  syncSystemPlans,
+} from "./plan.seed.js"
 import { syncSystemRoles } from "./modules/role/role.seed.js"
 import { seedSidebar } from "./modules/sidebar/sidebar.seed.js"
 import { syncSystemUnits } from "./modules/unit/unit.seed.js"
@@ -29,6 +33,7 @@ console.log(
 )
 console.log("plans:", await syncSystemPlans(db))
 console.log("feature-backfill:", await backfillStarterFeatures(db))
+console.log("limit-backfill:", await backfillStarterLimits(db))
 console.log("accounting:", await syncAccountingDefaults(db))
 console.log(
   "inventory-adjustment-reasons:",

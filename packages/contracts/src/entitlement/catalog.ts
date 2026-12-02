@@ -1,3 +1,4 @@
+import { DOCUMENT_QUOTA_TYPES } from "./document-quotas.js"
 import {
   PRODUCT_MODULES,
   PRODUCT_MODULE_KEYS,
@@ -112,15 +113,6 @@ export const ENTITLEMENT_LIMIT_CATALOG: readonly CatalogLimitDefinition[] = [
     sort: 20,
   },
   {
-    key: "limit.documents_per_month",
-    label: "Issued documents per month",
-    unit: "documents",
-    scope: "organization",
-    defaultValue: -1,
-    enforcedBy: "usage counters",
-    sort: 30,
-  },
-  {
     key: "limit.storage_bytes",
     label: "Storage",
     unit: "bytes",
@@ -129,4 +121,14 @@ export const ENTITLEMENT_LIMIT_CATALOG: readonly CatalogLimitDefinition[] = [
     enforcedBy: "usage counters",
     sort: 40,
   },
+  ...DOCUMENT_QUOTA_TYPES.filter((t) => t.enforced).map((t, i) => ({
+    key: t.key,
+    label: t.label,
+    unit: "documents",
+    scope: "organization",
+    defaultValue: -1,
+    enforcedBy: "document quota service (ledger, monthly)",
+    sort: 100 + i * 10,
+  })),
 ]
+

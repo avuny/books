@@ -526,6 +526,13 @@
       "when": 1796167116501,
       "tag": "0074_attachments",
       "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1796189346474,
+      "tag": "0075_document_usage_ledger",
+      "breakpoints": true
     }
   ]
 }
