@@ -1,5 +1,6 @@
 import { MODULES, PRODUCT_MODULES } from "@avuny/contracts/modules"
 import type { EntitlementPort } from "@avuny/entitlements"
+import { readFileSync } from "node:fs"
 import { Hono } from "hono"
 import { describe, expect, it } from "vitest"
 
@@ -60,5 +61,45 @@ describe("module gate", () => {
         ?.product
       if (product) expect(mods).toContain(product)
     }
+  })
+
+  it("gates every mounted route group unless it is listed as ungated", () => {
+    // Groups that are always on (auth, billing, organization, sidebar and so on), CRM groups with
+    // their own service-level gate, and groups whose module mapping is still open with their owner.
+    const UNGATED = new Set([
+      "activity",
+      "admin",
+      "attachment",
+      "auth",
+      "billing",
+      "campaign",
+      "dashboard",
+      "dataExchange",
+      "employee",
+      "geo",
+      "lead",
+      "opportunity",
+      "organizationFeature",
+      "organizations",
+      "otp",
+      "paymentAccount",
+      "roles",
+      "sidebar",
+      "sync",
+      "users",
+    ])
+    const src = readFileSync(new URL("./routes.ts", import.meta.url), "utf8")
+    const mounted = [...src.matchAll(/app\.route\("\/(\w+)"/g)].map(
+      (m) => m[1] ?? ""
+    )
+    const missing = mounted.filter(
+      (p) => !(p in MODULE_ROUTE_GROUPS) && !UNGATED.has(p)
+    )
+    expect(missing).toEqual([])
+  })
+  it("gates the assembly, costing and POS sale groups", () => {
+    expect(MODULE_ROUTE_GROUPS.assemblyOrder).toEqual(["inventory"])
+    expect(MODULE_ROUTE_GROUPS.inventoryCosting).toEqual(["inventory_costing"])
+    expect(MODULE_ROUTE_GROUPS.posSale).toEqual(["sales"])
   })
 })
