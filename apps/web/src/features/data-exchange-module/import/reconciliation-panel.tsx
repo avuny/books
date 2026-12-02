@@ -13,7 +13,7 @@ import { hasTruncatedPassedLines, shortId, sortReconciliationLines } from "./rec
  * Reconciliation of an opening stock import: the stored run, per item and warehouse, and a button to verify.
  * Read only: there is no reverse or delete action here, a mismatch is something to investigate.
  */
-export function ReconciliationPanel({ orgId, jobId }: { orgId: string; jobId: string }) {
+export function ReconciliationPanel({ orgId, jobId, canVerify = true }: { orgId: string; jobId: string; canVerify?: boolean }) {
   const { t } = useTranslation("data-exchange")
   const [run, setRun] = useState<ReconciliationRun | null>(null)
   const [loaded, setLoaded] = useState(false)
@@ -62,9 +62,11 @@ export function ReconciliationPanel({ orgId, jobId }: { orgId: string; jobId: st
     <section className="space-y-3 rounded border p-3" aria-label={k("title")} aria-busy={busy}>
       <div className="flex items-center justify-between gap-2">
         <h3 className="font-medium">{k("title")}</h3>
-        <Button variant="outline" onClick={() => void verify()} disabled={busy}>
-          {busy ? k("verifying") : k("verify")}
-        </Button>
+        {canVerify ? (
+          <Button variant="outline" onClick={() => void verify()} disabled={busy}>
+            {busy ? k("verifying") : k("verify")}
+          </Button>
+        ) : null}
       </div>
       <p className="text-sm text-muted-foreground">{k("intro")}</p>
       {run && run.status !== "PASSED" ? (
@@ -77,7 +79,7 @@ export function ReconciliationPanel({ orgId, jobId }: { orgId: string; jobId: st
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       ) : null}
-      {loaded && !run ? <p className="text-sm">{k("notRun")}</p> : null}
+      {loaded && !run ? <p className="text-sm">{canVerify ? k("notRun") : k("expired")}</p> : null}
       {run ? (
         <div className="space-y-2">
           <p className="font-medium">{k(`states.${run.status}`)}</p>
