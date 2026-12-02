@@ -14,21 +14,6 @@ import type {
   ShiftFormCopy,
 } from "./attendance-form-types.js"
 
-function field(t: (key: string) => string, key: string, required = false) {
-  return {
-    label: t(`fields.${key}.label`),
-    placeholder: t(`fields.${key}.label`),
-    ...(required ? { required: true } : null),
-  }
-}
-
-function booleanOptions(t: (key: string) => string): { value: string; label: string }[] {
-  return [
-    { value: "true", label: t("labels.yes") },
-    { value: "false", label: t("labels.no") },
-  ]
-}
-
 function useStatusOptions(): AttendanceSelectFieldCopy["options"] {
   const { getStatusLabel } = useAttendanceLabels()
   return (["ACTIVE", "INACTIVE"] as const).map((value) => ({
@@ -65,24 +50,24 @@ export function useShiftFormCopy(mode: FormMode): ShiftFormCopy {
   return {
     title: t(`shift.${mode}.title`),
     description: t(`shift.${mode}.description`),
-    code: field(t, "code", true),
-    nameEn: field(t, "nameEn", true),
-    nameAr: field(t, "nameAr", true),
-    startTime: field(t, "startTime", true),
-    endTime: field(t, "endTime", true),
-    breakMinutes: field(t, "breakMinutes"),
-    graceMinutes: field(t, "graceMinutes"),
+    code: { label: t("fields.code.label"), placeholder: t("fields.code.label"), required: true },
+    nameEn: { label: t("fields.nameEn.label"), placeholder: t("fields.nameEn.label"), required: true },
+    nameAr: { label: t("fields.nameAr.label"), placeholder: t("fields.nameAr.label"), required: true },
+    startTime: { label: t("fields.startTime.label"), placeholder: t("fields.startTime.label"), required: true },
+    endTime: { label: t("fields.endTime.label"), placeholder: t("fields.endTime.label"), required: true },
+    breakMinutes: { label: t("fields.breakMinutes.label"), placeholder: t("fields.breakMinutes.label") },
+    graceMinutes: { label: t("fields.graceMinutes.label"), placeholder: t("fields.graceMinutes.label") },
     crossesMidnight: {
-      ...field(t, "crossesMidnight", true),
-      options: booleanOptions(t),
+      ...{ label: t("fields.crossesMidnight.label"), placeholder: t("fields.crossesMidnight.label"), required: true },
+      options: [{ value: "true", label: t("labels.yes") }, { value: "false", label: t("labels.no") }],
     },
     weeklyOffDays: {
-      ...field(t, "weeklyOffDays"),
+      ...{ label: t("fields.weeklyOffDays.label"), placeholder: t("fields.weeklyOffDays.label") },
       // Weekday numbers, 0 = Sunday — the placeholder shows the format.
       placeholder: "5,6",
     },
     ...(mode === "update"
-      ? { status: { ...field(t, "status"), options: statusOptions } }
+      ? { status: { ...{ label: t("fields.status.label"), placeholder: t("fields.status.label") }, options: statusOptions } }
       : null),
     submitLabel: t(`shift.${mode}.submitLabel`),
     submittingLabel: t(`shift.${mode}.submittingLabel`),
@@ -96,10 +81,10 @@ export function useShiftAssignmentFormCopy(
   return {
     title: t(`shiftAssignment.${mode}.title`),
     description: t(`shiftAssignment.${mode}.description`),
-    employee: field(t, "employee", true),
-    shift: field(t, "shift", true),
-    effectiveFrom: field(t, "effectiveFrom", true),
-    effectiveTo: field(t, "effectiveTo"),
+    employee: { label: t("fields.employee.label"), placeholder: t("fields.employee.label"), required: true },
+    shift: { label: t("fields.shift.label"), placeholder: t("fields.shift.label"), required: true },
+    effectiveFrom: { label: t("fields.effectiveFrom.label"), placeholder: t("fields.effectiveFrom.label"), required: true },
+    effectiveTo: { label: t("fields.effectiveTo.label"), placeholder: t("fields.effectiveTo.label") },
     submitLabel: t(`shiftAssignment.${mode}.submitLabel`),
     submittingLabel: t(`shiftAssignment.${mode}.submittingLabel`),
   }
@@ -110,9 +95,9 @@ export function useClockInFormCopy(): ClockInFormCopy {
   return {
     title: t("record.clockIn.title"),
     description: t("record.clockIn.description"),
-    employee: field(t, "employee", true),
-    workDate: field(t, "workDate", true),
-    checkInAt: field(t, "checkInAt", true),
+    employee: { label: t("fields.employee.label"), placeholder: t("fields.employee.label"), required: true },
+    workDate: { label: t("fields.workDate.label"), placeholder: t("fields.workDate.label"), required: true },
+    checkInAt: { label: t("fields.checkInAt.label"), placeholder: t("fields.checkInAt.label"), required: true },
     submitLabel: t("record.clockIn.submitLabel"),
     submittingLabel: t("record.clockIn.submittingLabel"),
   }
@@ -123,7 +108,7 @@ export function useClockOutFormCopy(): ClockOutFormCopy {
   return {
     title: t("record.clockOut.title"),
     description: t("record.clockOut.description"),
-    checkOutAt: field(t, "checkOutAt", true),
+    checkOutAt: { label: t("fields.checkOutAt.label"), placeholder: t("fields.checkOutAt.label"), required: true },
     submitLabel: t("record.clockOut.submitLabel"),
     submittingLabel: t("record.clockOut.submittingLabel"),
   }
@@ -134,10 +119,10 @@ export function useCorrectionFormCopy(): CorrectionFormCopy {
   return {
     title: t("correction.create.title"),
     description: t("correction.create.description"),
-    reason: field(t, "reason", true),
-    proposedCheckInAt: field(t, "proposedCheckInAt"),
-    proposedCheckOutAt: field(t, "proposedCheckOutAt"),
-    proposedWorkDate: field(t, "proposedWorkDate"),
+    reason: { label: t("fields.reason.label"), placeholder: t("fields.reason.label"), required: true },
+    proposedCheckInAt: { label: t("fields.proposedCheckInAt.label"), placeholder: t("fields.proposedCheckInAt.label") },
+    proposedCheckOutAt: { label: t("fields.proposedCheckOutAt.label"), placeholder: t("fields.proposedCheckOutAt.label") },
+    proposedWorkDate: { label: t("fields.proposedWorkDate.label"), placeholder: t("fields.proposedWorkDate.label") },
     submitLabel: t("correction.create.submitLabel"),
     submittingLabel: t("correction.create.submittingLabel"),
   }
@@ -150,10 +135,10 @@ export function useDecideCorrectionFormCopy(): DecideCorrectionFormCopy {
     title: t("correction.decide.title"),
     description: t("correction.decide.description"),
     decision: {
-      ...field(t, "decision", true),
+      ...{ label: t("fields.decision.label"), placeholder: t("fields.decision.label"), required: true },
       options: decisionOptions,
     },
-    note: field(t, "decisionNote"),
+    note: { label: t("fields.decisionNote.label"), placeholder: t("fields.decisionNote.label") },
     submitLabel: t("correction.decide.submitLabel"),
     submittingLabel: t("correction.decide.submittingLabel"),
   }
@@ -171,12 +156,12 @@ export function useHolidayCalendarFormCopy(
   return {
     title: t(`holidayCalendar.${mode}.title`),
     description: t(`holidayCalendar.${mode}.description`),
-    code: field(t, "code", true),
-    nameEn: field(t, "nameEn", true),
-    nameAr: field(t, "nameAr", true),
-    branch: field(t, "branch"),
+    code: { label: t("fields.code.label"), placeholder: t("fields.code.label"), required: true },
+    nameEn: { label: t("fields.nameEn.label"), placeholder: t("fields.nameEn.label"), required: true },
+    nameAr: { label: t("fields.nameAr.label"), placeholder: t("fields.nameAr.label"), required: true },
+    branch: { label: t("fields.branch.label"), placeholder: t("fields.branch.label") },
     ...(mode === "update"
-      ? { status: { ...field(t, "status"), options: statusOptions } }
+      ? { status: { ...{ label: t("fields.status.label"), placeholder: t("fields.status.label") }, options: statusOptions } }
       : null),
     submitLabel: t(`holidayCalendar.${mode}.submitLabel`),
     submittingLabel: t(`holidayCalendar.${mode}.submittingLabel`),
@@ -188,13 +173,13 @@ export function useHolidayFormCopy(mode: FormMode): HolidayFormCopy {
   return {
     title: t(`holiday.${mode}.title`),
     description: t(`holiday.${mode}.description`),
-    calendar: field(t, "calendar", true),
-    date: field(t, "date", true),
-    nameEn: field(t, "nameEn", true),
-    nameAr: field(t, "nameAr", true),
+    calendar: { label: t("fields.calendar.label"), placeholder: t("fields.calendar.label"), required: true },
+    date: { label: t("fields.date.label"), placeholder: t("fields.date.label"), required: true },
+    nameEn: { label: t("fields.nameEn.label"), placeholder: t("fields.nameEn.label"), required: true },
+    nameAr: { label: t("fields.nameAr.label"), placeholder: t("fields.nameAr.label"), required: true },
     paid: {
-      ...field(t, "paid", true),
-      options: booleanOptions(t),
+      ...{ label: t("fields.paid.label"), placeholder: t("fields.paid.label"), required: true },
+      options: [{ value: "true", label: t("labels.yes") }, { value: "false", label: t("labels.no") }],
     },
     submitLabel: t(`holiday.${mode}.submitLabel`),
     submittingLabel: t(`holiday.${mode}.submittingLabel`),
@@ -208,14 +193,14 @@ export function useOvertimeRuleFormCopy(mode: FormMode): OvertimeRuleFormCopy {
     title: t(`overtimeRule.${mode}.title`),
     description: t(`overtimeRule.${mode}.description`),
     dayType: {
-      ...field(t, "dayType", true),
+      ...{ label: t("fields.dayType.label"), placeholder: t("fields.dayType.label"), required: true },
       options: dayTypeOptions,
     },
-    multiplier: field(t, "multiplier", true),
-    dailyCapMinutes: field(t, "dailyCapMinutes"),
-    monthlyCapMinutes: field(t, "monthlyCapMinutes"),
-    effectiveFrom: field(t, "effectiveFrom", true),
-    effectiveTo: field(t, "effectiveTo"),
+    multiplier: { label: t("fields.multiplier.label"), placeholder: t("fields.multiplier.label"), required: true },
+    dailyCapMinutes: { label: t("fields.dailyCapMinutes.label"), placeholder: t("fields.dailyCapMinutes.label") },
+    monthlyCapMinutes: { label: t("fields.monthlyCapMinutes.label"), placeholder: t("fields.monthlyCapMinutes.label") },
+    effectiveFrom: { label: t("fields.effectiveFrom.label"), placeholder: t("fields.effectiveFrom.label"), required: true },
+    effectiveTo: { label: t("fields.effectiveTo.label"), placeholder: t("fields.effectiveTo.label") },
     submitLabel: t(`overtimeRule.${mode}.submitLabel`),
     submittingLabel: t(`overtimeRule.${mode}.submittingLabel`),
   }
