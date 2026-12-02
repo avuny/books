@@ -4,6 +4,11 @@ import { ATTACHMENT_ALLOWED_TYPES } from "@avuny/contracts/attachment"
 import { requireAuth } from "../../auth/index.js"
 import { permissionChecker } from "../../role/deps.js"
 import { db } from "../../../db.js"
+import {
+  buildArchivePart,
+  getArchiveManifest,
+  type ArchiveDeps,
+} from "../attachment-archive.js"
 import { createPostgresAttachmentStore } from "../attachment-store.js"
 import {
   deleteAttachment,
@@ -54,6 +59,55 @@ export function createAttachmentRoutes(
       },
       404
     )
+
+  // Download all files (administrators): the manifest lists parts, each part is a ZIP organized by document.
+  const archiveDeps = deps as ArchiveDeps
+  const archiveFail = (
+    c: any,
+    f: { status: 403 | 404; code: string; message: string }
+  ) =>
+    c.json(
+      {
+        success: false as const,
+        type: "domain",
+        code: f.code,
+        message: f.message,
+      },
+      f.status
+    )
+  router.get(`${base}/archive`, async (c) => {
+    const orgId = c.req.param("orgId")
+    if (!UUID.test(orgId)) return notFound(c)
+    const r = await getArchiveManifest(archiveDeps, {
+      orgId,
+      userId: c.get("user").id,
+    })
+    return r.ok
+      ? c.json({ success: true as const, data: r.data }, 200)
+      : archiveFail(c, r)
+  })
+  router.get(`${base}/archive/:part`, async (c) => {
+    const orgId = c.req.param("orgId")
+    const part = Number(c.req.param("part"))
+    if (!UUID.test(orgId) || !Number.isInteger(part) || part < 1)
+      return notFound(c)
+    const r = await buildArchivePart(archiveDeps, {
+      orgId,
+      userId: c.get("user").id,
+      part,
+    })
+    if (!r.ok) return archiveFail(c, r)
+    return new Response(r.data.zip as unknown as BodyInit, {
+      status: 200,
+      headers: {
+        "Content-Type": "application/zip",
+        "Content-Length": String(r.data.zip.length),
+        "Content-Disposition": `attachment; filename="${r.data.fileName}"`,
+        "X-Content-Type-Options": "nosniff",
+        "Cache-Control": "private, no-store",
+      },
+    })
+  })
 
   // List: GET ?targetType=&targetId=
   router.get(base, async (c) => {
