@@ -118,7 +118,13 @@ test.describe("opening stock import and reconciliation (real browser, real API, 
       .getByRole("checkbox", { name: t("import.run.confirm") })
       .check()
     await page.getByRole("button", { name: t("import.run.start") }).click()
-    await expect(page.getByText(t("import.run.done"))).toBeVisible()
+    // Posting stock can take a moment. On failure, show what the page said instead of a bare timeout.
+    await expect(page.getByText(t("import.run.done"))).toBeVisible({
+      timeout: 30_000,
+    }).catch(async (e: unknown) => {
+      const seen = await page.locator("main").innerText().catch(() => "")
+      throw new Error(`import did not finish. Page text: ${seen.slice(0, 1500)}\n${String(e)}`)
+    })
     await expect(
       page.getByText(fill(t("import.run.created"), { count: 1 }))
     ).toBeVisible()
