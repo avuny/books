@@ -532,7 +532,9 @@ export const OrgChartEmployeeNodeSchema: z.ZodType<OrgChartEmployeeNode> = z
   // Recursive schema: register it as a named OpenAPI component so the
   // spec generator emits a `$ref` instead of inlining it forever
   // (zod-to-openapi recurses into `z.lazy` and overflows the stack).
-  .openapi({ ref: "OrgChartEmployeeNode" })
+  // The ref id is the string first argument — `ref` is not a valid
+  // key of the metadata object.
+  .openapi("OrgChartEmployeeNode")
 
 /**
  * One department node. `headEmployee` is null when the department
@@ -570,7 +572,7 @@ export const OrgChartDepartmentNodeSchema: z.ZodType<OrgChartDepartmentNode> = z
   })
   // Recursive schema: named OpenAPI component, see the employee node
   // above — without the ref the spec generator recurses forever.
-  .openapi({ ref: "OrgChartDepartmentNode" })
+  .openapi("OrgChartDepartmentNode")
 
 /**
  * Org chart response (SPEC §4 R4). `depth` is the deepest department
