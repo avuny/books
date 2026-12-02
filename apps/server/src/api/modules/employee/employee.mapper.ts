@@ -30,19 +30,16 @@ export function toEmployeeDto(
     lastNameEn: row.lastNameEn,
     firstNameAr: row.firstNameAr,
     lastNameAr: row.lastNameAr,
-    // D-EMP-3: sensitive fields are masked unless the actor holds
-    // `read_sensitive:employee`; the boolean comes from the service.
+    // Drizzle `date()` columns are plain YYYY-MM-DD strings, never
+    // Date objects: pass them through, never call toISOString() on
+    // them. (createdAt/updatedAt/deletedAt are timestamps, so they
+    // stay Date -> toISOString() below.) There is no termination
+    // reason on the DTO: hr_employees has no reason column (SPEC §3);
+    // the terminate reason lives on the hr_employee_job_history row.
     nationalId: includeSensitive ? row.nationalId : maskNationalId(row.nationalId),
-    birthDate: includeSensitive
-      ? row.birthDate
-        ? row.birthDate.toISOString()
-        : null
-      : null,
-    hireDate: row.hireDate ? row.hireDate.toISOString() : null,
-    terminationDate: row.terminationDate
-      ? row.terminationDate.toISOString()
-      : null,
-    terminationReason: row.terminationReason,
+    birthDate: includeSensitive ? row.birthDate : null,
+    hireDate: row.hireDate,
+    terminationDate: row.terminationDate,
     departmentId: row.departmentId,
     positionId: row.positionId,
     branchId: row.branchId,

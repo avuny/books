@@ -60,7 +60,6 @@ export type EmployeePatch = Partial<
     | "birthDate"
     | "hireDate"
     | "terminationDate"
-    | "terminationReason"
     | "departmentId"
     | "positionId"
     | "branchId"
@@ -71,14 +70,21 @@ export type EmployeePatch = Partial<
   >
 >
 
-/** One append-only job-history row (SPEC §4 R6). */
+/**
+ * One append-only job-history row (SPEC §4 R6). The field names are the
+ * service-level ones the tests assert on (`field`, `previousValue`,
+ * `newValue`); `insertJobHistory` maps them to the hr_employee_job_history
+ * columns (`changed_field`, `old_value`, `new_value`). `effectiveDate` is
+ * a YYYY-MM-DD string: the column is a Drizzle `date()`, not a timestamp.
+ * The terminate reason is recorded here (`reason`), never on hr_employees.
+ */
 export type EmployeeJobHistoryValues = {
   employeeId: string
   /** Tracked field that changed: "status" | "departmentId" | "positionId" | "managerId". */
   field: string
   previousValue: string | null
   newValue: string | null
-  effectiveDate: Date
+  effectiveDate: string
   reason: string | null
 }
 
@@ -292,7 +298,7 @@ export function createEmployeeRepository({ db }: { db: DB }) {
         .limit(1)
         .for("update")
       const match = row?.code.match(/(\d+)$/)
-      return match ? Number.parseInt(match[1], 10) + 1 : 1
+      return match ? Number.parseInt(match[1] ?? "0", 10) + 1 : 1
     },
 
     /** Number of DRAFT (unresolved) employees — a canDisable blocker. */
@@ -314,7 +320,19 @@ export function createEmployeeRepository({ db }: { db: DB }) {
       values: EmployeeJobHistoryValues,
       tx?: Tx
     ): Promise<void> {
-      await exec(tx).insert(hrEmployeeJobHistory).values({ ...values, orgId })
+      // Map the service-level field names to the table columns:
+      // field -> changed_field, previousValue -> old_value,
+      // newValue -> new_value. effectiveDate is a YYYY-MM-DD string
+      // (the column is a date(), not a timestamp).
+      await exec(tx).insert(hrEmployeeJobHistory).values({
+        orgId,
+        employeeId: values.employeeId,
+        changedField: values.field,
+        oldValue: values.previousValue,
+        newValue: values.newValue,
+        effectiveDate: values.effectiveDate,
+        reason: values.reason,
+      })
     },
 
     /** Job-history rows for one employee — the delete guard reads this. */

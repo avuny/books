@@ -8,6 +8,7 @@ import type {
 import { EmployeeErrorCode } from "@avuny/contracts/employee"
 import type { OptionListResponse } from "@avuny/contracts"
 import {
+  hrEmployeeJobHistory,
   organizationActivityLogs,
   organizationEntitlementOverrides,
   organizationEntitlements,
@@ -387,7 +388,23 @@ describe("employee routes (integration)", { timeout: 120_000 }, () => {
       )
       expect(terminated.status).toBe("TERMINATED")
       expect(terminated.terminationDate).not.toBeNull()
-      expect(terminated.terminationReason).toBe("Role eliminated")
+
+      // The reason lives on the job-history row (SPEC R6), not on the
+      // employee DTO: hr_employees has no reason column. The
+      // activation above wrote one status row too, so find the
+      // termination row by its new value.
+      const history = await db
+        .select()
+        .from(hrEmployeeJobHistory)
+        .where(eq(hrEmployeeJobHistory.employeeId, employee.id))
+      expect(
+        history.find((h) => h.newValue === "TERMINATED")
+      ).toMatchObject({
+        changedField: "status",
+        oldValue: "ACTIVE",
+        newValue: "TERMINATED",
+        reason: "Role eliminated",
+      })
 
       // Terminated rows stay readable.
       const fetched = expectOk(
@@ -625,7 +642,11 @@ describe("employee routes (integration)", { timeout: 120_000 }, () => {
 
       const byDepartment = expectOk(
         await owner.api.get<EmployeeOffsetListResponse>(base, {
-          query: { page: 1, pageSize: 20, departmentId: first.departmentId },
+          query: {
+            page: 1,
+            pageSize: 20,
+            departmentId: first.departmentId ?? undefined,
+          },
         }),
         200
       )
@@ -634,7 +655,11 @@ describe("employee routes (integration)", { timeout: 120_000 }, () => {
 
       const byBranch = expectOk(
         await owner.api.get<EmployeeOffsetListResponse>(base, {
-          query: { page: 1, pageSize: 20, branchId: second.branchId },
+          query: {
+            page: 1,
+            pageSize: 20,
+            branchId: second.branchId ?? undefined,
+          },
         }),
         200
       )
@@ -768,7 +793,7 @@ describe("employee routes (integration)", { timeout: 120_000 }, () => {
         200
       )
       expect(fetched.nationalId).toBe(`TEST-${id}`)
-      expect(fetched.birthDate).toBe("1990-05-01T00:00:00.000Z")
+      expect(fetched.birthDate).toBe("1990-05-01")
     })
 
     it("writes audit rows with no sensitive values (SPEC R3 / H7)", async () => {

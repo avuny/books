@@ -32,14 +32,14 @@ export function makeEmployeeRow(overrides: Partial<HrEmployee> = {}): HrEmployee
     status: "DRAFT",
     firstNameEn: "Ada",
     lastNameEn: "Lovelace",
-    firstNameAr: null,
-    lastNameAr: null,
+    firstNameAr: "أدا",
+    lastNameAr: "لوفليس",
     // Synthetic test value (H9: test data is labeled TEST).
     nationalId: "TEST-NATIONAL-ID-0001",
-    birthDate: new Date("1998-01-01T00:00:00Z"),
-    hireDate: new Date("2026-01-01T00:00:00Z"),
+    // Date columns are YYYY-MM-DD strings, never Date objects.
+    birthDate: "1998-01-01",
+    hireDate: "2026-01-01",
     terminationDate: null,
-    terminationReason: null,
     departmentId: null,
     positionId: null,
     branchId: null,
@@ -104,9 +104,8 @@ export function createFakeEmployeeRepository(
         lastNameAr: values.lastNameAr ?? null,
         nationalId: values.nationalId ?? null,
         birthDate: values.birthDate ?? null,
-        hireDate: values.hireDate ?? null,
+        hireDate: values.hireDate,
         terminationDate: values.terminationDate ?? null,
-        terminationReason: values.terminationReason ?? null,
         departmentId: values.departmentId ?? null,
         positionId: values.positionId ?? null,
         branchId: values.branchId ?? null,
@@ -256,7 +255,7 @@ export function createFakeEmployeeRepository(
         if (row.orgId !== orgId) continue
         if (!row.code.startsWith(EMPLOYEE_CODE_PREFIX)) continue
         const match = row.code.match(/(\d+)$/)
-        if (match) max = Math.max(max, Number.parseInt(match[1], 10))
+        if (match) max = Math.max(max, Number.parseInt(match[1] ?? "0", 10))
       }
       return max + 1
     },

@@ -96,16 +96,20 @@ describe("employee schemas", () => {
     expect(UpdateEmployeeSchema.parse({ managerId: null }).managerId).toBeNull()
   })
 
-  it("update status is limited to ACTIVE / SUSPENDED (D-EMP-6)", () => {
-    expect(UpdateEmployeeSchema.parse({ status: "ACTIVE" }).status).toBe(
+  it("update status accepts the full enum; the service rejects disallowed targets with 409 (D-EMP-6 as amended)", () => {
+    for (const status of [
+      "DRAFT",
       "ACTIVE",
-    )
-    expect(UpdateEmployeeSchema.parse({ status: "SUSPENDED" }).status).toBe(
+      "ON_LEAVE",
       "SUSPENDED",
-    )
-    for (const status of ["DRAFT", "ON_LEAVE", "TERMINATED"]) {
-      expect(UpdateEmployeeSchema.safeParse({ status }).success).toBe(false)
+      "TERMINATED",
+    ]) {
+      expect(UpdateEmployeeSchema.parse({ status }).status).toBe(status)
     }
+    // A non-enum value is still rejected at the schema.
+    expect(UpdateEmployeeSchema.safeParse({ status: "ARCHIVED" }).success).toBe(
+      false,
+    )
   })
 
   it("terminate requires a non-empty reason (D-EMP-4)", () => {
@@ -122,6 +126,10 @@ describe("employee schemas", () => {
     const parsed = EmployeeOffsetListQuerySchema.parse({})
     expect(parsed.page).toBe(1)
     expect(parsed.pageSize).toBe(20)
+    // `search` is a genuinely optional key: callers may omit it
+    // (a `.transform()` after `.optional()` would make it required
+    // in the inferred type).
+    expect(parsed.search).toBeUndefined()
     const filtered = EmployeeOffsetListQuerySchema.parse({
       status: "ACTIVE",
       departmentId,

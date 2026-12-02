@@ -21,7 +21,18 @@ import {
 
 export const EmployeeStatusSchema = z.enum(EMPLOYEE_STATUSES)
 
-/** Statuses the update endpoint accepts (D-EMP-6). */
+/**
+ * Statuses the update endpoint accepts (D-EMP-6, as amended 2026-12-02:
+ * the schema accepts the FULL status enum and the service rejects
+ * disallowed targets with HR_EMPLOYEE_INVALID_TRANSITION, 409. The
+ * rejection moved from schema validation (422) to the service (409) so
+ * the service-level transition table is the single authority; the
+ * intent is unchanged — `update` can only move between ACTIVE and
+ * SUSPENDED. TERMINATED is set only by the terminate endpoint, ON_LEAVE
+ * only by the leave module (D-EMP-7), and DRAFT is never re-entered.
+ * Kept for reference: the ACTIVE/SUSPENDED subset below is no longer
+ * the schema's status type.
+ */
 export const EmployeeUpdatableStatusSchema = z.enum(
   EMPLOYEE_UPDATABLE_STATUSES,
 )
@@ -91,13 +102,14 @@ export type CreateEmployeeInput = z.infer<typeof CreateEmployeeSchema>
 /* ---------- update employee ---------- */
 
 /**
- * UpdateEmployeeSchema — PATCH body (SPEC §4 R5, R6; D-EMP-6).
- * Status changes go through this schema, limited to ACTIVE / SUSPENDED:
- * TERMINATED is set only by the terminate endpoint, ON_LEAVE only by the
- * leave module (D-EMP-7), and DRAFT is never re-entered. The schema is not
- * `.strict()` — an out-of-range status key is rejected by the enum above.
- * Whether a status value is a legal transition from the current status is
- * a service rule (HR_EMPLOYEE_INVALID_TRANSITION, 409).
+ * UpdateEmployeeSchema — PATCH body (SPEC §4 R5, R6; D-EMP-6 as amended
+ * 2026-12-02). The schema accepts any valid status value; whether a
+ * status value is a legal transition from the current status is a
+ * service rule (HR_EMPLOYEE_INVALID_TRANSITION, 409). Only ACTIVE /
+ * SUSPENDED moves succeed: TERMINATED is set only by the terminate
+ * endpoint, ON_LEAVE only by the leave module (D-EMP-7), and DRAFT is
+ * never re-entered. The schema is not `.strict()` — an out-of-range
+ * status key is rejected by the enum above.
  *
  * Scalars: omitted = unchanged · null = clear (nullable fields only) · value = set.
  */
@@ -117,7 +129,7 @@ export const UpdateEmployeeSchema = z
     branchId: z.string().uuid().nullable().optional(),
     userId: z.string().uuid().nullable().optional(),
     partyId: z.string().uuid().nullable().optional(),
-    status: EmployeeUpdatableStatusSchema.optional(),
+    status: EmployeeStatusSchema.optional(),
   })
   .refine((v) => Object.values(v).some((x) => x !== undefined), {
     message: "Send at least one field to update",
@@ -160,12 +172,13 @@ export const EmployeeOffsetListQuerySchema = z.object({
   status: EmployeeStatusSchema.optional(),
   departmentId: z.string().uuid().optional(),
   branchId: z.string().uuid().optional(),
-  search: z
-    .string()
-    .trim()
-    .max(EMPLOYEE_SEARCH_MAX_LENGTH)
-    .optional()
-    .transform((v) => (v && v.length > 0 ? v : undefined)),
+  // No `.transform()` here: a transform after `.optional()` makes the
+  // key REQUIRED in the inferred output type (`search: string |
+  // undefined`), which breaks direct service callers that omit it.
+  // Empty strings are normalized downstream instead: the service
+  // passes `query.search || undefined` and the repository treats a
+  // falsy search as no filter.
+  search: z.string().trim().max(EMPLOYEE_SEARCH_MAX_LENGTH).optional(),
 })
 export type EmployeeOffsetListQuery = z.infer<
   typeof EmployeeOffsetListQuerySchema
@@ -180,12 +193,9 @@ export const EmployeeOptionsSchema = z.object({
     .max(EMPLOYEE_OPTION_MAX_LIMIT)
     .default(EMPLOYEE_OPTION_DEFAULT_LIMIT),
   cursor: z.string().optional(),
-  search: z
-    .string()
-    .trim()
-    .max(EMPLOYEE_SEARCH_MAX_LENGTH)
-    .optional()
-    .transform((v) => (v && v.length > 0 ? v : undefined)),
+  // No `.transform()` here either (see the list query above): the
+  // repository treats a falsy search as no filter.
+  search: z.string().trim().max(EMPLOYEE_SEARCH_MAX_LENGTH).optional(),
 })
 export type EmployeeOptionsQuery = z.infer<typeof EmployeeOptionsSchema>
 

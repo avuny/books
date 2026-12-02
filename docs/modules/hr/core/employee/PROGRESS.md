@@ -50,7 +50,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` 
 | D-EMP-3 | List DTO omits sensitive fields; get masks unless `read_sensitive:employee`; no D-HR-21 access log in this PR (D-HR-21 OPEN) | Decided by Bot-007, for Bot-001 review | — |
 | D-EMP-4 | `terminate:employee` is a grantable action, event `employee.terminated`, TERMINATED terminal | Decided by Bot-007, for Bot-001 review | — |
 | D-EMP-5 | Permission check first, then module gate on writes (lead precedent); deviates from security R2 | Decided by Bot-007, for Bot-001 review | — |
-| D-EMP-6 | Activate/suspend via `update` with `status` limited to ACTIVE/SUSPENDED (no `activate` action in REGISTRY.md) | Decided by Bot-007, for Bot-001 review | — |
+| D-EMP-6 | Activate/suspend via `update` with `status` limited to ACTIVE/SUSPENDED (no `activate` action in REGISTRY.md). Amended 2026-12-02 (fix on PR #513): the update schema now accepts the FULL status enum and the service rejects any target other than ACTIVE/SUSPENDED with HR_EMPLOYEE_INVALID_TRANSITION (409) — the rejection moved from schema validation (422) to the service, which is what the service + integration tests expect. Intent preserved: `update` still cannot set TERMINATED / ON_LEAVE / DRAFT. | Decided by Bot-007, for Bot-001 review | — |
 | D-EMP-7 | Employee service never sets ON_LEAVE (leave module owns it, #467) | Decided by Bot-007, for Bot-001 review | — |
 | D-EMP-8 | Scope applied in service (all / direct reports / own); no scoped grants exist yet | Decided by Bot-007, for Bot-001 review | — |
 | D-EMP-9 | `grade_id` omitted (absent from SPEC §3) | Decided by Bot-007, for Bot-001 review | — |
@@ -58,7 +58,8 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` 
 
 ## Deviations
 - D-EMP-5: permission-before-gate deviates from security SPEC R2 ("gate before permission"). Lead code is the precedent; recorded here, not silently.
-- D-EMP-6: `status` in the update body deviates from the lead pattern (lead rejects a smuggled status with 409) because employee has no `activate` lifecycle endpoint in REGISTRY.md.
+- D-EMP-6: `status` in the update body deviates from the lead pattern (lead rejects a smuggled status with 409) because employee has no `activate` lifecycle endpoint in REGISTRY.md. Amended 2026-12-02: the update schema accepts the full enum and the service 409s disallowed targets, so the schema no longer narrows `status` to ACTIVE/SUSPENDED — the transition table is the single authority.
+- Type fix 2026-12-02 (PR #513): Drizzle `date()` columns are strings — the mapper passes birth/hire/termination dates through, the service writes YYYY-MM-DD strings, and the terminate reason lives only on the hr_employee_job_history row (no `terminationReason` on hr_employees or the DTO).
 - SPEC §9 header still says "all OPEN"; DECISIONS.md (APPROVED 2026-12-01) is the authority — gate verified, not a deviation in code.
 
 ## Verification log

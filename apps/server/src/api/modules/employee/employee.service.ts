@@ -336,10 +336,10 @@ export function createEmployeeService(deps: EmployeeServiceDeps) {
           firstNameAr: input.firstNameAr ?? null,
           lastNameAr: input.lastNameAr ?? null,
           nationalId: input.nationalId ?? null,
-          birthDate: input.birthDate ? new Date(input.birthDate) : null,
-          hireDate: input.hireDate ? new Date(input.hireDate) : null,
+          // Date columns are YYYY-MM-DD strings, never Date objects.
+          birthDate: input.birthDate ?? null,
+          hireDate: input.hireDate,
           terminationDate: null,
-          terminationReason: null,
           departmentId: input.departmentId ?? null,
           positionId: input.positionId ?? null,
           branchId: input.branchId ?? null,
@@ -515,9 +515,9 @@ export function createEmployeeService(deps: EmployeeServiceDeps) {
         if (input.lastNameAr !== undefined) patch.lastNameAr = input.lastNameAr
         if (input.nationalId !== undefined) patch.nationalId = input.nationalId
         if (input.birthDate !== undefined)
-          patch.birthDate = input.birthDate ? new Date(input.birthDate) : null
+          patch.birthDate = input.birthDate
         if (input.hireDate !== undefined)
-          patch.hireDate = input.hireDate ? new Date(input.hireDate) : null
+          patch.hireDate = input.hireDate
         if (input.departmentId !== undefined)
           patch.departmentId = input.departmentId
         if (input.positionId !== undefined) patch.positionId = input.positionId
@@ -534,7 +534,9 @@ export function createEmployeeService(deps: EmployeeServiceDeps) {
 
         // SPEC §4 R6: one job-history row per tracked change, in the
         // same transaction. Tracked: status, department, position,
-        // manager. A same-value "change" writes no row.
+        // manager. A same-value "change" writes no row. The effective
+        // date is a YYYY-MM-DD string (date column, not a timestamp).
+        const today = new Date().toISOString().slice(0, 10)
         const history: EmployeeJobHistoryValues[] = []
         const track = (
           field: string,
@@ -547,7 +549,7 @@ export function createEmployeeService(deps: EmployeeServiceDeps) {
               field,
               previousValue,
               newValue,
-              effectiveDate: new Date(),
+              effectiveDate: today,
               reason: null,
             })
           }
@@ -669,14 +671,17 @@ export function createEmployeeService(deps: EmployeeServiceDeps) {
             "This employee cannot be terminated from its current status"
           )
         }
-        const now = new Date()
+        // Termination sets status + termination date (SPEC R2). The
+        // reason is NOT stored on the employee: hr_employees has no
+        // reason column — it is recorded on the job-history row below.
+        // Date columns are YYYY-MM-DD strings, never Date objects.
+        const today = new Date().toISOString().slice(0, 10)
         const updated = await repo.update(
           orgId,
           id,
           {
             status: "TERMINATED",
-            terminationDate: now,
-            terminationReason: input.reason.trim(),
+            terminationDate: today,
           },
           tx
         )
@@ -689,7 +694,7 @@ export function createEmployeeService(deps: EmployeeServiceDeps) {
             field: "status",
             previousValue: current.status,
             newValue: "TERMINATED",
-            effectiveDate: now,
+            effectiveDate: today,
             reason: input.reason.trim(),
           },
           tx

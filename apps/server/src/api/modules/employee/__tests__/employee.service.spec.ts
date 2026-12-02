@@ -288,7 +288,7 @@ describe("employee service", () => {
     expect(result.success).toBe(true)
     if (!result.success) return
     expect(result.data.nationalId).toBe("TEST-NATIONAL-ID-0001")
-    expect(result.data.birthDate).toBe("1998-01-01T00:00:00.000Z")
+    expect(result.data.birthDate).toBe("1998-01-01")
   })
 
   it("never puts sensitive values in audit metadata (SPEC R3 / H7)", async () => {
@@ -661,7 +661,8 @@ describe("employee service", () => {
     if (!result.success) return
     expect(result.data.status).toBe("TERMINATED")
     expect(result.data.terminationDate).not.toBeNull()
-    expect(result.data.terminationReason).toBe("Role eliminated")
+    // The reason lives on the job-history row, not on the employee
+    // DTO (hr_employees has no reason column); asserted below.
     expect(t.repository.jobHistory).toEqual([
       expect.objectContaining({
         field: "status",
