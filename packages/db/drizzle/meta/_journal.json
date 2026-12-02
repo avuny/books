@@ -547,6 +547,13 @@
       "when": 1796208231813,
       "tag": "0077_org_structure",
       "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1796218062545,
+      "tag": "0078_hr_attendance",
+      "breakpoints": true
     }
   ]
 }
