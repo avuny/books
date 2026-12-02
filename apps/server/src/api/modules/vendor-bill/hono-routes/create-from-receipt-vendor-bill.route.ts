@@ -35,6 +35,7 @@ const rawErrorMap = {
   VENDOR_BILL_NOTHING_TO_BILL: errors.VENDOR_BILL_NOTHING_TO_BILL,
   VENDOR_BILL_DUPLICATE_SUPPLIER_INVOICE: errors.VENDOR_BILL_DUPLICATE_SUPPLIER_INVOICE,
   VENDOR_BILL_NUMBER_TAKEN: errors.VENDOR_BILL_NUMBER_TAKEN,
+  VENDOR_BILL_LIMIT_REACHED: errors.VENDOR_BILL_LIMIT_REACHED,
 } as const
 
 const errorMap = rawErrorMap as unknown as Record<Code | RoleErrorCode, (typeof rawErrorMap)[keyof typeof rawErrorMap]>
@@ -59,7 +60,7 @@ export const createFromReceiptVendorBillRoute = ({
     },
     responses: {
       201: jsonOk("Create a draft vendor bill from a posted receipt", VendorBillDtoSchema),
-      403: jsonError("Forbidden", [RoleErrorCode.ROLE_PERMISSION_DENIED]),
+      403: jsonError("Forbidden", [RoleErrorCode.ROLE_PERMISSION_DENIED, Code.VENDOR_BILL_LIMIT_REACHED]),
       404: jsonError("Not found", [
         Code.VENDOR_BILL_SUPPLIER_NOT_FOUND,
         Code.VENDOR_BILL_RECEIPT_NOT_FOUND,
