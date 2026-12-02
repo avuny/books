@@ -161,6 +161,17 @@ export const createAssemblyOrderRoutes = ({ service, requireAuth, requirePermiss
     return run(c, 200, await service.cancel(c.get("user").id, orgId, id))
   })
 
+  const postOrder = createRoute({
+    ...base("post:assembly-order", "post", "/organizations/{orgId}/assembly-orders/{id}/post", "postAssemblyOrder", "Post a draft assembly order (consume, produce, journal)"),
+    request: { params: ids },
+    responses: { 200: jsonOk("Assembly order posted", AssemblyOrderDetailDtoSchema), ...common },
+  })
+  router.use(honoPath(postOrder.path), requireAuth)
+  router.openapi(postOrder, async (c) => {
+    const { orgId, id } = c.req.valid("param")
+    return run(c, 200, await service.post(c.get("user").id, orgId, id))
+  })
+
   const trace = createRoute({
     ...base("read:assembly-order", "get", "/organizations/{orgId}/assembly-orders/{id}/trace", "traceAssemblyOrder", "Component batches that went into the produced batch"),
     request: { params: ids },

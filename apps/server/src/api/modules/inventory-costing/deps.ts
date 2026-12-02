@@ -1,4 +1,5 @@
 import { createInventoryCostingConversion, type InventoryCostingConversion } from "./inventory-costing.conversion.js"
+import { createInventoryCostingConversion, type InventoryCostingConversion } from "./inventory-costing.conversion.js"
 import { db } from "../../db.js"
 import { createInventoryCostingRepository } from "./inventory-costing.repository.js"
 import { createInventoryCostingService } from "./inventory-costing.service.js"
@@ -32,6 +33,12 @@ export const inventoryCostingService = new Proxy({} as InventoryCostingService, 
     return (getInventoryCostingService() as any)[prop]
   },
 })
+
+let _conversion: InventoryCostingConversion | undefined
+/** Method conversion (FIFO to WAC) and the readiness report. */
+export function getInventoryCostingConversion(): InventoryCostingConversion {
+  return (_conversion ??= createInventoryCostingConversion({ db }))
+}
 
 let _conversion: InventoryCostingConversion | undefined
 /** Method conversion (FIFO to WAC) and the readiness report. */

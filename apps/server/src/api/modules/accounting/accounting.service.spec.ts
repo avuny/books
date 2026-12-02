@@ -105,6 +105,21 @@ describe("initializeChartOfAccounts", () => {
     expect(await t.repository.listMappings(ORG)).toHaveLength(0)
   })
 
+  it("leaves account 5600 and its mapping out when a custom account already uses the code (P1-02)", async () => {
+    const t = setup()
+    unwrap(await t.service.createAccount(ACTOR, ORG, account({ code: "5600", name: "My own expense" })))
+
+    const result = unwrap(await t.initChart())
+
+    expect(result.accountsCreated).toBe(DEFAULT_ACCOUNTS.length - 1)
+    expect(result.mappingsCreated).toBe(DEFAULT_ACCOUNT_MAPPINGS.length - 1)
+    const accounts = await t.repository.listAllAccounts(ORG)
+    expect(accounts.find((a) => a.systemKey === "ASSEMBLY_COST_ABSORBED")).toBeUndefined()
+    expect(accounts.filter((a) => a.code === "5600")).toHaveLength(1)
+    expect(await t.repository.listMappings(ORG)).toHaveLength(ACCOUNT_MAPPING_KEYS.length - 1)
+    expect(await t.repository.findMappings(ORG, ["ASSEMBLY_COST_ABSORBED"])).toHaveLength(0)
+  })
+
   it("never touches another organization", async () => {
     const t = setup()
     await t.initChart(ORG)

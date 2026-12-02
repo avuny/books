@@ -9,6 +9,7 @@ describe("attachment locales", () => {
   it("en and ar have identical keys", () => {
     expect(keys(ar.errors)).toEqual(keys(en.errors))
     expect(keys(ar.ui)).toEqual(keys(en.ui))
+    expect(keys(ar.archive)).toEqual(keys(en.archive))
   })
   it("every error code has a translation in both locales", () => {
     for (const code of Object.values(AttachmentErrorCode)) {
@@ -21,6 +22,10 @@ describe("attachment locales", () => {
     for (const k of keys(en.ui))
       expect(ph((ar.ui as Record<string, string>)[k]!)).toEqual(
         ph((en.ui as Record<string, string>)[k]!)
+      )
+    for (const k of keys(en.archive))
+      expect(ph((ar.archive as Record<string, string>)[k]!)).toEqual(
+        ph((en.archive as Record<string, string>)[k]!)
       )
   })
 })

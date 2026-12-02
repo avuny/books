@@ -185,6 +185,22 @@ export function createAssemblyOrderRepository({ db }: { db: DB }): AssemblyOrder
       }
     },
 
+    async insertConsumptions(orgId, rows, tx) {
+      if (rows.length === 0) return
+      await tx.insert(assemblyOrderConsumptions).values(rows.map((r) => ({ ...r, orgId })) as any)
+    },
+    async updateOutputResult(orgId, outputId, patch, tx) {
+      await tx
+        .update(assemblyOrderOutputs)
+        .set({ ...patch, updatedAt: new Date() } as any)
+        .where(and(eq(assemblyOrderOutputs.orgId, orgId), eq(assemblyOrderOutputs.id, outputId)))
+    },
+    async markPosted(orgId, id, patch, tx) {
+      await tx
+        .update(assemblyOrders)
+        .set({ ...patch, updatedAt: new Date() } as any)
+        .where(and(eq(assemblyOrders.orgId, orgId), eq(assemblyOrders.id, id)))
+    },
     async markCancelled(orgId, id, now, tx) {
       await tx
         .update(assemblyOrders)

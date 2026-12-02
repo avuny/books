@@ -1,5 +1,5 @@
-import { and, eq } from "drizzle-orm"
-import { inventoryItemBatches, inventoryItems, organizations, type Tx } from "@avuny/db"
+import { and, eq, sql } from "drizzle-orm"
+import { inventoryCostAllocations, inventoryCostEntries, inventoryItemBatches, inventoryItems, organizations, stockMovementLines, type Tx } from "@avuny/db"
 import { db } from "../../db.js"
 import { getInventoryCostingService } from "../inventory-costing/index.js"
 import { getInventoryCostingRepository, getValuationEngine } from "../inventory-costing/deps.js"
@@ -178,6 +178,40 @@ export function getStockMovementService(): StockMovementService {
         return res.ok ? { ok: true } : { ok: false, error: res.error, msg: res.msg }
       },
       async receiveLine(line, tx) {
+        // INHERITED cost from a movement (assembly produce from its consume, R19): the value the
+        // engine recorded on that movement's value-out lines, from FIFO allocations and WAC issues.
+        let inherited: { valueMinor: bigint; originCostLayerId: string | null } | undefined
+        if (line.cost?.source === "INHERITED" && line.cost.fromMovementId) {
+          const [alloc] = await tx
+            .select({ value: sql<string>`coalesce(sum(${inventoryCostAllocations.allocatedValue}), 0)` })
+            .from(inventoryCostAllocations)
+            .innerJoin(
+              stockMovementLines,
+              and(
+                eq(stockMovementLines.id, inventoryCostAllocations.outgoingMovementLineId),
+                eq(stockMovementLines.orgId, inventoryCostAllocations.orgId)
+              )
+            )
+            .where(and(eq(stockMovementLines.movementId, line.cost.fromMovementId), eq(stockMovementLines.orgId, line.orgId)))
+          const [issue] = await tx
+            .select({ value: sql<string>`coalesce(sum(-${inventoryCostEntries.valueDelta}), 0)` })
+            .from(inventoryCostEntries)
+            .innerJoin(
+              stockMovementLines,
+              and(
+                eq(stockMovementLines.id, inventoryCostEntries.movementLineId),
+                eq(stockMovementLines.orgId, inventoryCostEntries.orgId)
+              )
+            )
+            .where(
+              and(
+                eq(stockMovementLines.movementId, line.cost.fromMovementId),
+                eq(stockMovementLines.orgId, line.orgId),
+                eq(inventoryCostEntries.kind, "ISSUE")
+              )
+            )
+          inherited = { valueMinor: BigInt(alloc?.value ?? "0") + BigInt(issue?.value ?? "0"), originCostLayerId: null }
+        }
         const [inv] = await tx
           .select({ id: inventoryItems.id })
           .from(inventoryItems)
@@ -227,11 +261,12 @@ export function getStockMovementService(): StockMovementService {
             currency,
             receivedAt: line.receivedAt,
             cost: line.cost,
+            inherited,
           },
           tx
         )
         return res.ok
-          ? { ok: true, valueMinor: res.cost.valueMinor }
+          ? { ok: true, valueMinor: res.cost.valueMinor, layerId: res.layerId || null }
           : { ok: false, error: res.error, msg: res.msg }
       },
     },

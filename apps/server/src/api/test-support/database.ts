@@ -110,6 +110,8 @@ export async function seedReferenceData(db: Database): Promise<void> {
   await syncSystemPlans(db)
   // Same as the deploy seed: every plan carries the starter document quota limits.
   await backfillStarterLimits(db)
+  // Same as the deploy seed: every plan carries the starter document quota limits.
+  await backfillStarterLimits(db)
   await syncAccountingDefaults(db)
   await seedInventoryAdjustmentReasons({ db })
 }

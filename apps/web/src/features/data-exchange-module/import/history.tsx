@@ -10,6 +10,7 @@ import { apiErrorMessage, fill } from "@workspace/ui/lib/api-error"
 import type { ImportJobDto } from "@avuny/contracts"
 
 import { PageHeader } from "../page-header"
+import { PageHeader } from "../page-header"
 import { ReconciliationPanel } from "./reconciliation-panel"
 import { reconciliationAvailability } from "./reconciliation-model"
 import { fetchImportJob, fetchImportJobList, fetchRejectedReport } from "./import-api"
@@ -176,6 +177,7 @@ export function ImportJobDetail({ orgId, jobId }: { orgId: string; jobId: string
           <p>{t("import.history.expiresAt")}: {when(job.expiresAt)}</p>
           {job.invalidRows + job.failedCount > 0 ? (
             <Button variant="outline" onClick={() => void downloadRejected()}>
+              <DownloadIcon aria-hidden="true" />
               <DownloadIcon aria-hidden="true" />
               {t("import.history.downloadRejected")}
             </Button>

@@ -60,6 +60,7 @@ describe("default chart of accounts", () => {
 
   it("gives every other account the natural side of its type", () => {
     const contra = new Set([
+      "ASSEMBLY_COST_ABSORBED",
       "ACCUMULATED_DEPRECIATION",
       "OWNERS_DRAWINGS",
       "SALES_RETURNS",

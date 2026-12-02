@@ -78,6 +78,7 @@ export const ACCOUNT_MAPPING_KEYS = [
   "LONG_TERM_LOANS",
   "INVENTORY_VALUATION_ADJUSTMENT",
   "PURCHASE_PRICE_VARIANCE",
+  "ASSEMBLY_COST_ABSORBED",
 ] as const
 export type AccountMappingKey = (typeof ACCOUNT_MAPPING_KEYS)[number]
 
@@ -126,6 +127,7 @@ export const ACCOUNTING_SOURCE_TYPES = {
   SUPPLIER_PAYMENT: "supplier_payment",
   CUSTOMER_ADVANCE: "customer_advance",
   SUPPLIER_ADVANCE: "supplier_advance",
+  ASSEMBLY_COST: "assembly_cost",
 } as const
 export type AccountingSourceType =
   (typeof ACCOUNTING_SOURCE_TYPES)[keyof typeof ACCOUNTING_SOURCE_TYPES]

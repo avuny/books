@@ -26,7 +26,7 @@ const receiptLine = (over: Partial<BillableReceiptLine> = {}): BillableReceiptLi
     ...over,
   }) as unknown as BillableReceiptLine
 
-function setup(opts: { allowed?: boolean; lines?: BillableReceiptLine[] } = {}) {
+function setup(opts: { allowed?: boolean; lines?: BillableReceiptLine[]; quota?: any } = {}) {
   const bills = new Map<string, any>()
   const lines = opts.lines ?? [receiptLine()]
   const repository = {
@@ -71,6 +71,7 @@ function setup(opts: { allowed?: boolean; lines?: BillableReceiptLine[] } = {}) 
     accounting: { postBusinessEvent, reverseJournalEntry } as any,
     permissions: { check: async () => opts.allowed ?? true },
     activityLog: { record: async () => undefined },
+    quota: opts.quota,
   }
   return { service: createVendorBillService(deps), bills, postBusinessEvent, reverseJournalEntry }
 }
@@ -80,6 +81,20 @@ describe("vendor bill service", () => {
     const { service } = setup({ allowed: false })
     const res = await service.createFromReceipt(ACTOR, ORG, { purchaseReceiptId: "rc-1", invoiceDate: "2026-11-26" })
     expect(res.success).toBe(false)
+  })
+
+  it("consumes one bill quota unit on create", async () => {
+    const calls: any[] = []
+    const { service } = setup({ quota: { consume: async (_tx: any, i: any) => (calls.push(i), { ok: true as const }) } })
+    const res = await service.createFromReceipt(ACTOR, ORG, { purchaseReceiptId: "rc-1", invoiceDate: "2026-11-26" })
+    expect(res.success && calls).toEqual([{ orgId: ORG, documentId: res.success ? res.data.id : "" }])
+  })
+
+  it("refuses with VENDOR_BILL_LIMIT_REACHED when the quota is used up", async () => {
+    const { service } = setup({ quota: { consume: async () => ({ ok: false as const, limit: 50, used: 50 }) } })
+    const res = await service.createFromReceipt(ACTOR, ORG, { purchaseReceiptId: "rc-1", invoiceDate: "2026-11-26" })
+    expect(res.success).toBe(false)
+    if (!res.success) expect(res.error).toBe("VENDOR_BILL_LIMIT_REACHED")
   })
 
   it("creates a draft from a receipt at the receipt value, ordered tax and the default term's due date", async () => {

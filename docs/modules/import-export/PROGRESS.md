@@ -14,7 +14,7 @@ Tick a task only when its "done when" is true and evidence is in the Verificatio
 Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` not applicable (say why)
 
 ## Next action
-> Everything planned for phases 0 to 15 has merged work on dev (see the board and the phase sections). Not done and not claimed: a click-test of the screens in the real app, runs with real QuickBooks, Zoho or Odoo exports, a deploy, and the remaining acceptance gates not yet re-checked. Browser coverage so far (Playwright, units CSV and one opening-stock row): smoke of the screens, the full import flow, three failure paths, export download content, org isolation. Not yet covered: other data types, xlsx and json, mismatch and not-verified reconciliation outcomes, the migration package download.
+> Everything planned for phases 0 to 15 has merged work on dev (see the board and the phase sections). Not done and not claimed: a click-test of the screens in the real app, runs with real QuickBooks, Zoho or Odoo exports, a deploy, and the remaining acceptance gates not yet re-checked. Browser coverage (Playwright, real browser, real API, real database) is listed in the section "Browser coverage" at the end of this file, with its gaps. Still not done and not claimed: update-on-match by import (the screen has no mode for it), a large export job (over 2,000 rows), the reconciliation mismatch and not-verified outcomes in a browser, a click-test of the real app by a person, runs with real QuickBooks, Zoho or Odoo files, and a deploy.
 
 ## Status board
 | Phase | Title | Gate | Status |
@@ -435,3 +435,27 @@ User approved 2026-12-02 7:38 AM ("Yes to all three"), with the Workers free lim
 - Free plan limits: the final advance request is not touched (ADVANCE_CHUNK is 25 because of the database call limit). The check is a separate request with a bounded cost: at most 3 row pages, 3 posted-data chunks and one insert transaction. Over 500 rows the server stores a NOT_VERIFIED run with reason `ROWS_OVER_LIMIT` (shown in the panel) instead of a partial or slow check, so a big job is never shown as passed. The same cap applies to the manual Verify now button.
 - Not automatic: a job finished some other way (a future queue driver, a browser closed early) is not checked by itself. Its page shows "Not verified yet" and the Verify button. Server side automatic runs need the queue (owner creates it).
 - Not measured: the real number of database calls and CPU time per check on the Workers free plan; the cap is a conservative estimate from the code, not a measurement. Not click-tested in a browser.
+
+## Browser coverage (Playwright, Bot-004, 2026-12-02)
+
+Run in CI against the real API and a real database. Files are synthetic and built in the specs. Web e2e on dev: 59 passed, 24 skipped (other modules), 0 failed at the last check, with one known flaky dashboard test that passes on retry. These are smoke and workflow tests, not complete coverage of import and export. Pure logic stays in the unit specs.
+
+| Spec (apps/web/e2e/specs) | What it does |
+|---|---|
+| data-exchange.e2e.ts | Smoke: the import, export, history and package pages open |
+| data-import.e2e.ts | Full units import through upload, preview, mapping, check and run |
+| data-import-failures.e2e.ts | Wrong file type, header-only CSV, a rejected row skipped while the valid row imports, rejected-rows CSV |
+| data-import-rejections.e2e.ts | An existing unit is skipped and not duplicated; an item with an unknown category is rejected |
+| data-import-in-file-duplicate.e2e.ts | A unit listed twice in one file is created once |
+| data-import-customers.e2e.ts, data-import-vendors.e2e.ts | Two-row party import (name, legal name, tax number), read back from the record |
+| data-import-items.e2e.ts | Two-row items import, category and unit resolved by name |
+| data-import-opening-stock.e2e.ts | One-row opening stock import, reconciliation panel shows a pass |
+| data-export.e2e.ts | Downloaded CSV, JSON, XLSX and migration package, content read back, no rows from another organization, outsider refused |
+| data-export-options.e2e.ts | Chosen fields, semicolon delimiter, with and without a byte order mark |
+
+Gaps, not covered and not claimed:
+- Update-on-match: the import screen has no mode for it. Existing records are always skipped as "already exists" (create-only). The server has CREATE_ONLY and UPDATE_ONLY; nothing in the UI picks one.
+- Large export: the background job path for over 2,000 rows is not run in a browser (heavy and slow in CI).
+- Reconciliation: only the passed case for one row. Mismatch and not-verified (over 500 rows) are covered by unit specs only, because a mismatch cannot be produced through the product.
+- Contact columns of parties, opening stock columns of items, ambiguous references, the history page panel, the package import side, opening balance and full package scopes.
+- Not click-tested by a person in the real app. No real QuickBooks, Zoho or Odoo files. Nothing deployed.

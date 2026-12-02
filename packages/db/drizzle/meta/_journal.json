@@ -549,6 +549,13 @@
       "breakpoints": true
     },
     {
+      "idx": 78,
+      "version": "7",
+      "when": 1796230165974,
+      "tag": "0078_talented_marvel_zombies",
+      "breakpoints": true
+    },
+    {
       "idx": 79,
       "version": "7",
       "when": 1796250511191,

@@ -150,8 +150,18 @@ export interface DocumentQuotaPort {
   ): Promise<{ ok: true } | { ok: false; limit: number; used: number }>
 }
 
+/** Document quota port (DOCUMENT-QUOTAS.md). Runs inside the creating transaction. */
+export interface DocumentQuotaPort {
+  consume(
+    tx: Tx,
+    input: { orgId: string; documentId: string; createdAt?: Date }
+  ): Promise<{ ok: true } | { ok: false; limit: number; used: number }>
+}
+
 export interface SalesOrderServiceDeps {
   repository: SalesOrderRepository
+  /** Optional so unit tests without a database can omit it. Production wiring always sets it. */
+  quota?: DocumentQuotaPort
   /** Optional so unit tests without a database can omit it. Production wiring always sets it. */
   quota?: DocumentQuotaPort
   items: ItemUnitPort

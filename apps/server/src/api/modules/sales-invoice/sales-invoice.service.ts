@@ -175,20 +175,44 @@ export function createSalesInvoiceService(deps: SalesInvoiceServiceDeps) {
     }
   }
 
+  class QuotaRefused extends Error {}
+  type Opts = { skipQuota?: boolean }
+
+  /**
+   * Inserts the invoice and, unless it is an internal one (POS sale), its quota unit in one transaction,
+   * so a refused or failed create never consumes quota (DOCUMENT-QUOTAS.md, rule 8).
+   */
   const insertWithNumber = async (
     orgId: string,
     values: Omit<Parameters<typeof repo.insertAggregate>[1], "number">,
-    lines: readonly NewInvoiceLine[]
+    lines: readonly NewInvoiceLine[],
+    opts: Opts = {}
   ): Promise<Result<string, Code>> => {
-    for (let attempt = 0; attempt < 5; attempt++) {
-      const inserted = await repo.insertAggregate(
-        orgId,
-        { ...values, number: formatSalesInvoiceNumber((await repo.maxNumberSuffix(orgId)) + 1) },
-        lines
-      )
-      if (inserted.ok) return ok({ data: inserted.row.id })
+    const attempt = async (t: Tx | undefined): Promise<string | null> => {
+      for (let i = 0; i < 5; i++) {
+        const inserted = await repo.insertAggregate(
+          orgId,
+          { ...values, number: formatSalesInvoiceNumber((await repo.maxNumberSuffix(orgId, t)) + 1) },
+          lines,
+          t
+        )
+        if (inserted.ok) {
+          if (deps.quota && t && !opts.skipQuota) {
+            const q = await deps.quota.consume(t, { orgId, documentId: inserted.row.id })
+            if (!q.ok) throw new QuotaRefused()
+          }
+          return inserted.row.id
+        }
+      }
+      return null
     }
-    return failWith(Err.SALES_INVOICE_NUMBER_TAKEN)
+    try {
+      const id = deps.quota && !opts.skipQuota ? await repo.transaction((t) => attempt(t)) : await attempt(undefined)
+      return id ? ok({ data: id }) : failWith(Err.SALES_INVOICE_NUMBER_TAKEN)
+    } catch (err) {
+      if (err instanceof QuotaRefused) return failWith(Err.SALES_INVOICE_LIMIT_REACHED)
+      throw err
+    }
   }
 
   const createFor = async (
@@ -196,7 +220,8 @@ export function createSalesInvoiceService(deps: SalesInvoiceServiceDeps) {
     orgId: string,
     salesOrderId: string,
     input: { invoiceDate: string; dueDate?: string | null; paymentTermId?: string | null; notes?: string | null },
-    lineInputs: readonly SalesInvoiceLineInput[]
+    lineInputs: readonly SalesInvoiceLineInput[],
+    opts: Opts = {}
   ): Promise<Result<SalesInvoiceDto, Code>> => {
     const order = await repo.findOrder(orgId, salesOrderId)
     if (!order) return failWith(Err.SALES_INVOICE_SALES_ORDER_NOT_FOUND)
@@ -226,7 +251,8 @@ export function createSalesInvoiceService(deps: SalesInvoiceServiceDeps) {
         status: "DRAFT",
         createdBy: actorId,
       },
-      built.data
+      built.data,
+      opts
     )
     if (!created.success) return created
     await audit(orgId, actorId, SALES_INVOICE_AUDIT_EVENTS.CREATED, created.data)
@@ -244,7 +270,8 @@ export function createSalesInvoiceService(deps: SalesInvoiceServiceDeps) {
       actorId: string,
       orgId: string,
       deliveryId: string,
-      input: CreateSalesInvoiceFromDeliveryInput
+      input: CreateSalesInvoiceFromDeliveryInput,
+      opts: Opts = {}
     ): Promise<Result<SalesInvoiceDto, Code>> {
       if (!(await can(actorId, P.CREATE, orgId))) return forbidden()
       const rows = await repo.loadDeliveryForInvoicing(orgId, deliveryId)
@@ -261,7 +288,7 @@ export function createSalesInvoiceService(deps: SalesInvoiceServiceDeps) {
         lines.push({ salesDeliveryLineId: r.line.id, quantity })
       }
       if (lines.length === 0) return failWith(Err.SALES_INVOICE_NOTHING_TO_INVOICE)
-      return createFor(actorId, orgId, first.delivery.salesOrderId, input, lines)
+      return createFor(actorId, orgId, first.delivery.salesOrderId, input, lines, opts)
     },
 
     /**
@@ -299,7 +326,7 @@ export function createSalesInvoiceService(deps: SalesInvoiceServiceDeps) {
         referenceNumber: input.referenceNumber ?? null,
         notes: `Sales receipt ${invoice.number}`,
         allocations: [{ salesInvoiceId: invoice.id, amountMinor: invoice.total }],
-      })
+      }, { skipQuota: true })
       if (!draft.success) return rollback()
       const paid = await payments.post(actorId, orgId, draft.data.id)
       if (!paid.success) {

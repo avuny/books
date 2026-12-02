@@ -348,6 +348,8 @@ const eventBase = {
 export const PostBusinessEventSchema = z.discriminatedUnion("event", [
   /** Receipt before the supplier invoice: Dr Inventory, Cr Goods Received Not Invoiced. */
   z.object({ event: z.literal("goods_receipt"), ...eventBase, goodsMinor: positiveAmount }),
+  /** Assembly additional cost: Dr Inventory, Cr Manufacturing Cost Absorbed (SPEC assembly-order 9.5). */
+  z.object({ event: z.literal("assembly_cost"), ...eventBase, amountMinor: positiveAmount }),
   /**
    * Invoice for goods already received: Dr GRNI (what the receipt booked), Dr Input Tax,
    * Dr/Cr Purchase Price Variance for the difference, Cr Accounts Payable.

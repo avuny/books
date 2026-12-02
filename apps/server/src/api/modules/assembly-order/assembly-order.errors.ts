@@ -32,4 +32,5 @@ export const assemblyOrderErrorsHttpMap = {
   ASSEMBLY_JOURNAL_FAILED: { statusCode: 422, responseMessage: "The journal entry for the additional cost could not be posted, so nothing was posted" },
   ASSEMBLY_OUTPUT_ALREADY_USED: { statusCode: 409, responseMessage: "The produced stock was already used ({documents}), so this order cannot be reversed" },
   ASSEMBLY_MAPPING_MISSING: { statusCode: 422, responseMessage: "The Manufacturing cost absorbed account is not mapped" },
+  ASSEMBLY_ORDER_LIMIT_REACHED: { statusCode: 403, responseMessage: "Monthly assembly order limit reached for your plan" },
 } as const satisfies Record<AssemblyOrderErrorCode, ErrorMeta>
