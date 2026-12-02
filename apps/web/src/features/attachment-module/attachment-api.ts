@@ -12,7 +12,8 @@ import { useGetMyPermissions } from "@/api"
 
 import type { AttachmentDto, AttachmentTargetType } from "./types"
 
-const base = (orgId: string) => `/attachment/organizations/${orgId}/attachments`
+const base = (orgId: string) =>
+  `/api/attachment/organizations/${orgId}/attachments`
 
 const READ: Record<string, string> = {
   sales_invoice: "read:sales-invoice",

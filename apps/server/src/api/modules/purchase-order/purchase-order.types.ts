@@ -136,8 +136,18 @@ export interface InventoryProjectionDeps {
   applyInboundDeltas(orgId: string, deltas: readonly InboundDelta[], tx?: Tx): Promise<void>
 }
 
+/** Document quota port (DOCUMENT-QUOTAS.md). Runs inside the creating transaction. */
+export interface DocumentQuotaPort {
+  consume(
+    tx: Tx,
+    input: { orgId: string; documentId: string; createdAt?: Date }
+  ): Promise<{ ok: true } | { ok: false; limit: number; used: number }>
+}
+
 export interface PurchaseOrderServiceDeps {
   repository: PurchaseOrderRepository
+  /** Optional so unit tests without a database can omit it. Production wiring always sets it. */
+  quota?: DocumentQuotaPort
   items: ItemUnitPort
   locations: LocationPort
   suppliers: SupplierPort
