@@ -134,7 +134,7 @@ export class ApiClient {
       headers: requestHeaders,
       body:
         raw !== undefined
-          ? raw
+          ? (raw as unknown as BodyInit)
           : json === undefined
             ? undefined
             : JSON.stringify(json),
