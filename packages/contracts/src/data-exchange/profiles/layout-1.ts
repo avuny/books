@@ -3,35 +3,31 @@ import type { CompatibilityProfile, CompatWarning } from "./types.js"
 const READ = "2026-11-30"
 
 /**
- * QuickBooks Online, global help pages. Everything here comes from the pages in `sources`. The US
+ * layout 1, global help pages. Everything here comes from the pages in `sources`. The US
  * and global editions word some things differently (for example account types), so type names
  * outside the three seen in the official example table are NOT mapped here: they need a user map.
  */
-export const QUICKBOOKS_ONLINE_PROFILE: CompatibilityProfile = {
-  system: "quickbooks",
+export const LAYOUT_1_PROFILE: CompatibilityProfile = {
+  system: "layout_1",
   edition: "online (global help pages; US pages for products)",
   version: "help pages updated 2026",
   verifiedOn: READ,
   fixtureOrigin: "synthetic-from-documentation",
   sources: [
     {
-      title: "Import your chart of accounts to QuickBooks Online",
-      url: "https://quickbooks.intuit.com/learn-support/en-global/help-article/import-export-files/import-chart-accounts-quickbooks-online/L9Res1eb1_ROW_en",
+      title: "Import your chart of accounts to layout 1",
       readOn: READ,
     },
     {
       title: "Which contact fields are imported from Excel?",
-      url: "https://quickbooks.intuit.com/learn-support/en-global/help-article/list-management/contact-fields-imported-excel/L0fwkOCms_ROW_en",
       readOn: READ,
     },
     {
-      title: "Import products and services into QuickBooks Online",
-      url: "https://quickbooks.intuit.com/learn-support/en-us/help-article/list-management/import-products-services-quickbooks-online/L4o3mXx2u_US_en_US",
+      title: "Import products and services into layout 1",
       readOn: READ,
     },
     {
-      title: "Import data into QuickBooks Online (order of import)",
-      url: "https://quickbooks.intuit.com/learn-support/en-global/help-article/import-export-files/import-data-software-quickbooks-online/L6LbxyKFZ_ROW_en",
+      title: "Import data into layout 1 (order of import)",
       readOn: READ,
     },
   ],
@@ -62,7 +58,7 @@ export const QUICKBOOKS_ONLINE_PROFILE: CompatibilityProfile = {
         { name: "Expense account", target: null, headerSeen: "documentation", note: "Cannot be a subaccount" },
       ],
       limits: ["1,000 rows per import", "An import cannot be undone", "Product variants are no longer supported (June 1, 2026)", "Old batch import: name limit 100"],
-      notes: ["Per-location stock, batches and costing method have no QuickBooks field."],
+      notes: ["Per-location stock, batches and costing method have no layout 1 field."],
       maxRowsPerFile: 1000,
     },
   },
@@ -100,41 +96,41 @@ function contactEntity(kind: "customer" | "vendor") {
 
 const w = (code: CompatWarning["code"], field: string, message: string): CompatWarning => ({ code, field, message })
 
-/** Checks one contact against the documented QuickBooks Online limits. Never changes the row. */
-export function checkQuickBooksContact(row: Record<string, unknown>, role: "customer" | "vendor"): CompatWarning[] {
+/** Checks one contact against the documented layout 1 limits. Never changes the row. */
+export function checkLayout1Contact(row: Record<string, unknown>, role: "customer" | "vendor"): CompatWarning[] {
   const out: CompatWarning[] = []
   const s = (k: string) => (typeof row[k] === "string" ? (row[k] as string) : "")
   const name = s("displayName")
-  if (name.length > 100) out.push(w("COMPAT_VALUE_APPROXIMATED", "displayName", "QuickBooks names are limited to 100 characters"))
-  if (/[\t\n\r:"]/.test(name)) out.push(w("COMPAT_VALUE_APPROXIMATED", "displayName", "QuickBooks names cannot contain a tab, newline, colon or quotation mark"))
-  if (s("legalName").length > 50) out.push(w("COMPAT_VALUE_APPROXIMATED", "legalName", "QuickBooks company is limited to 50 characters"))
+  if (name.length > 100) out.push(w("COMPAT_VALUE_APPROXIMATED", "displayName", "layout 1 names are limited to 100 characters"))
+  if (/[\t\n\r:"]/.test(name)) out.push(w("COMPAT_VALUE_APPROXIMATED", "displayName", "layout 1 names cannot contain a tab, newline, colon or quotation mark"))
+  if (s("legalName").length > 50) out.push(w("COMPAT_VALUE_APPROXIMATED", "legalName", "layout 1 company is limited to 50 characters"))
   const email = s("email")
-  if (email && (!/^\S+@\S+\.\S+$/.test(email) || email.length > 100)) out.push(w("COMPAT_VALUE_APPROXIMATED", "email", "QuickBooks needs an address with @ and a dot, up to 100 characters"))
-  for (const k of ["phone", "mobile"]) if (s(k).length > 21) out.push(w("COMPAT_VALUE_APPROXIMATED", k, "QuickBooks phone numbers are limited to 21 characters"))
+  if (email && (!/^\S+@\S+\.\S+$/.test(email) || email.length > 100)) out.push(w("COMPAT_VALUE_APPROXIMATED", "email", "layout 1 needs an address with @ and a dot, up to 100 characters"))
+  for (const k of ["phone", "mobile"]) if (s(k).length > 21) out.push(w("COMPAT_VALUE_APPROXIMATED", k, "layout 1 phone numbers are limited to 21 characters"))
   const tax = s("taxNumber")
   const taxMax = role === "vendor" ? 20 : 16
-  if (tax.length > taxMax) out.push(w("COMPAT_VALUE_APPROXIMATED", "taxNumber", `QuickBooks tax id is limited to ${taxMax} characters`))
-  if (row.currency) out.push(w("COMPAT_FIELD_DROPPED", "currency", "QuickBooks does not import currency from a contact list"))
+  if (tax.length > taxMax) out.push(w("COMPAT_VALUE_APPROXIMATED", "taxNumber", `layout 1 tax id is limited to ${taxMax} characters`))
+  if (row.currency) out.push(w("COMPAT_FIELD_DROPPED", "currency", "layout 1 does not import currency from a contact list"))
   return out
 }
 
 /** Product and category path checks. `path` is the category chain from the root. */
-export function checkQuickBooksProduct(row: Record<string, unknown>, path: readonly string[] = []): CompatWarning[] {
+export function checkLayout1Product(row: Record<string, unknown>, path: readonly string[] = []): CompatWarning[] {
   const out: CompatWarning[] = []
   const s = (k: string) => (typeof row[k] === "string" ? (row[k] as string) : "")
-  if (s("name").length > 512) out.push(w("COMPAT_VALUE_APPROXIMATED", "name", "QuickBooks names are limited to 512 characters (100 in the old import)"))
-  if (s("sku").length > 100) out.push(w("COMPAT_VALUE_APPROXIMATED", "sku", "QuickBooks SKU is limited to 100 characters"))
-  if (s("description").length > 4000) out.push(w("COMPAT_VALUE_APPROXIMATED", "description", "QuickBooks descriptions are limited to 4,000 characters"))
-  if (path.length > 4) out.push(w("COMPAT_VALUE_APPROXIMATED", "category", "QuickBooks categories go up to four levels; deeper levels are flattened"))
-  if (row.isBatchTracked) out.push(w("COMPAT_FIELD_DROPPED", "isBatchTracked", "QuickBooks has no batch or expiry tracking"))
+  if (s("name").length > 512) out.push(w("COMPAT_VALUE_APPROXIMATED", "name", "layout 1 names are limited to 512 characters (100 in the old import)"))
+  if (s("sku").length > 100) out.push(w("COMPAT_VALUE_APPROXIMATED", "sku", "layout 1 SKU is limited to 100 characters"))
+  if (s("description").length > 4000) out.push(w("COMPAT_VALUE_APPROXIMATED", "description", "layout 1 descriptions are limited to 4,000 characters"))
+  if (path.length > 4) out.push(w("COMPAT_VALUE_APPROXIMATED", "category", "layout 1 categories go up to four levels; deeper levels are flattened"))
+  if (row.isBatchTracked) out.push(w("COMPAT_FIELD_DROPPED", "isBatchTracked", "layout 1 has no batch or expiry tracking"))
   if (row.costingMethod || row.inventoryValuationMethod) out.push(w("COMPAT_FIELD_DROPPED", "inventoryValuationMethod", "The costing method is not exchanged"))
   return out
 }
 
-/** A category chain as QuickBooks writes it: `Clothing:Jackets`, up to four levels. */
-export const quickBooksCategoryPath = (path: readonly string[]): string => path.slice(0, 4).join(":")
+/** A category chain as layout 1 writes it: `Clothing:Jackets`, up to four levels. */
+export const layout1CategoryPath = (path: readonly string[]): string => path.slice(0, 4).join(":")
 
-/** Splits rows into files of at most `max` rows (1,000 for QuickBooks product and list imports). */
+/** Splits rows into files of at most `max` rows (1,000 for layout 1 product and list imports). */
 export function splitForImport<T>(rows: readonly T[], max: number): T[][] {
   const out: T[][] = []
   for (let i = 0; i < rows.length; i += max) out.push(rows.slice(i, i + max))
@@ -142,7 +138,7 @@ export function splitForImport<T>(rows: readonly T[], max: number): T[][] {
 }
 
 /** The only type names the official example table confirms. Others need the user's value map. */
-export const QUICKBOOKS_CONFIRMED_TYPES: Readonly<Record<string, string>> = {
+export const LAYOUT_1_CONFIRMED_TYPES: Readonly<Record<string, string>> = {
   "Cash and cash equivalents": "ASSET",
   Income: "REVENUE",
   "Cost of Sales": "EXPENSE",

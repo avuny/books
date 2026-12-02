@@ -6,7 +6,7 @@ No migration or endpoint is created by this document. Follow the repo convention
 
 ### `import_jobs`
 Purpose: one import run. Lifecycle R11.
-Columns: `id`, `org_id`, `entity` (text, descriptor key or `package`), `parent_job_id` (package child), `status` (enum), `mode` (enum), `error_policy` (enum), `created_by`, `source_system` (generic, quickbooks, zoho, odoo), `profile_key`, `profile_version`, `template_id`, `template_version`, `file_name` (sanitized), `file_size`, `file_sha256`, `parse_settings` jsonb (encoding, delimiter, header row, sheet), `mapping` jsonb (the MappingDefinition used), `mapping_version` int, `validated_mapping_version` int, `reference_maps` jsonb, `options` jsonb (updatable field set, blank handling, create-missing entities, dry run), `lock_key` text, `idempotency_key`, `total_rows`, `valid_rows`, `invalid_rows`, `created_count`, `updated_count`, `unchanged_count`, `skipped_count`, `failed_count`, `warning_count`, `last_advance_at`, `error_count`, `last_error_code`, `started_at`, `finished_at`, `expires_at`, `cancelled_by`, timestamps.
+Columns: `id`, `org_id`, `entity` (text, descriptor key or `package`), `parent_job_id` (package child), `status` (enum), `mode` (enum), `error_policy` (enum), `created_by`, `source_system` (generic, layout_1, layout_2, layout_3), `profile_key`, `profile_version`, `template_id`, `template_version`, `file_name` (sanitized), `file_size`, `file_sha256`, `parse_settings` jsonb (encoding, delimiter, header row, sheet), `mapping` jsonb (the MappingDefinition used), `mapping_version` int, `validated_mapping_version` int, `reference_maps` jsonb, `options` jsonb (updatable field set, blank handling, create-missing entities, dry run), `lock_key` text, `idempotency_key`, `total_rows`, `valid_rows`, `invalid_rows`, `created_count`, `updated_count`, `unchanged_count`, `skipped_count`, `failed_count`, `warning_count`, `last_advance_at`, `error_count`, `last_error_code`, `started_at`, `finished_at`, `expires_at`, `cancelled_by`, timestamps.
 Constraints and indexes: unique `(org_id, id)`; unique `(org_id, idempotency_key)` where not null; partial unique `(org_id, lock_key)` where `status = 'PROCESSING'` (R12); index `(org_id, created_by, created_at desc)`; index `(org_id, status)`; check `validated_mapping_version <= mapping_version`.
 Retention and security: 90 days after final state; owner or holder of the entity key only; `mapping` has no secrets (R39).
 
@@ -22,7 +22,7 @@ Template versions: `mapping_template_versions (template_id, version, definition,
 
 ### `external_identifiers`
 Purpose: stable ids across systems and re-imports (D8, gap G3).
-Columns: `id`, `org_id`, `entity`, `source_system` (text: `quickbooks`, `zoho`, `odoo`, `generic:<label>`, `avuny`), `external_id` (text, max 200), `internal_id` uuid, `first_job_id`, `last_job_id`, timestamps.
+Columns: `id`, `org_id`, `entity`, `source_system` (text: `layout_1`, `layout_2`, `layout_3`, `generic:<label>`, `avuny`), `external_id` (text, max 200), `internal_id` uuid, `first_job_id`, `last_job_id`, timestamps.
 Constraints: unique `(org_id, entity, source_system, external_id)`; unique `(org_id, entity, source_system, internal_id)`; index `(org_id, entity, internal_id)`. No FK to the target table (polymorphic); the resolver verifies existence. A trigger-free cleanup removes rows whose record is gone (checked lazily).
 Retention: kept while the record exists.
 

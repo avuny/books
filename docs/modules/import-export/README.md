@@ -7,7 +7,7 @@
 | Implementer | Avuny-Bot-004 (Bot-001 reviews its PRs) |
 | Tracking issue | see [PROGRESS.md](./PROGRESS.md) |
 
-A reusable data exchange platform for the ERP: import and export of master data, documents and opening balances, with field mapping, reference resolution, validation, staging, jobs and compatibility profiles for QuickBooks, Zoho and Odoo.
+A reusable data exchange platform for the ERP: import and export of master data, documents and opening balances, with field mapping, reference resolution, validation, staging, jobs and compatibility profiles for layout 1, layout 2 and layout 3.
 
 This folder is written so a coding agent can implement one phase without redoing the repository analysis. Read in this order.
 
@@ -24,7 +24,7 @@ This folder is written so a coding agent can implement one phase without redoing
 | Import wizard, validation, staging, results | [import.md](./import.md) |
 | Export wizard, formats, packages | [export.md](./export.md) |
 | Mapping and transformation engine, templates, reference resolution | [field-mapping.md](./field-mapping.md) |
-| QuickBooks, Zoho, Odoo profiles and round trips | [interoperability.md](./interoperability.md) |
+| layout 1, layout 2, layout 3 profiles and round trips | [interoperability.md](./interoperability.md) |
 | Permissions, file safety, isolation, audit | [security.md](./security.md) |
 | Tables, API contracts, error codes | [data-and-api.md](./data-and-api.md) |
 | Tests and acceptance mapping | [TEST-PLAN.md](./TEST-PLAN.md) |
@@ -39,12 +39,12 @@ This folder is written so a coding agent can implement one phase without redoing
 - Imports never write tables. Each row goes through the same module service the API uses, as the importing user, inside one transaction per row (or per document). That keeps permissions, validation, numbering, costing and accounting intact.
 - Files are parsed in the browser for the first release (the Worker has tight CPU and subrequest limits). The server receives rows, stages them in Postgres, validates, previews, then executes in small chunks driven by the client and by background continuation.
 - Today the repo has no SKU or barcode on items (the owner approved adding both in phase 0), no external id on any record, no tax rate master, no multi-currency, and no way to create an invoice or bill without its delivery or receipt lines. These facts shape what can be imported (see ANALYSIS.md section 3 and entity-matrix.md).
-- Compatibility with QuickBooks, Zoho and Odoo is delivered as versioned profiles (data) plus three small adapters for structural differences, verified against sample files. Direct API integration is deferred.
+- Compatibility with layout 1, layout 2 and layout 3 is delivered as versioned profiles (data) plus three small adapters for structural differences, verified against sample files. Direct API integration is deferred.
 
 ## MVP versus later
 
 MVP (phases 0 to 7): generic CSV and XLSX import and export, mapping with saved templates, validation, preview, execution for master data (units, categories, payment terms, accounts, warehouses, locations, items, parties) and opening balances, CSV, XLSX and JSON export of every exportable entity, job history and error reports.
-Later: draft documents (8), accounting and inventory workflows (9), advanced XLSX (10), QuickBooks (11), Zoho (12), Odoo (13), migration packages (14), hardening, scheduled exports, queues (15).
+Later: draft documents (8), accounting and inventory workflows (9), advanced XLSX (10), layout 1 (11), layout 2 (12), layout 3 (13), migration packages (14), hardening, scheduled exports, queues (15).
 
 ## Hard rules for this folder
 

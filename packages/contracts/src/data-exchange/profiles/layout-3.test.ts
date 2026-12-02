@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest"
-import { ODOO_PROFILE as P, checkOdooExternalIds, fillDownOrderKey, odooExternalId, parseOdooHeader, splitOdooMany2many } from "./index.js"
+import { LAYOUT_3_PROFILE as P, checkLayout3ExternalIds, fillDownOrderKey, layout3ExternalId, parseLayout3Header, splitLayout3Many2many } from "./index.js"
 
-/** SYNTHETIC rows from the documentation, not an Odoo export. */
-describe("Odoo profile", () => {
+/** SYNTHETIC rows from the documentation, not an layout 3 export. */
+describe("layout 3 profile", () => {
   it("states provenance and marks only the documented example headers as seen", () => {
     expect(P.fixtureOrigin).toBe("synthetic-from-documentation")
     const seen = P.entities.customer!.fields.filter((f) => f.headerSeen === "sample").map((f) => f.name)
@@ -11,14 +11,14 @@ describe("Odoo profile", () => {
     expect(P.entities.item!.supportLevel).toBe("BEST_EFFORT")
   })
   it("parses relation suffixes", () => {
-    expect(parseOdooHeader("Country/External ID")).toEqual({ field: "Country", by: "external-id" })
-    expect(parseOdooHeader("Country/Database ID")).toEqual({ field: "Country", by: "database-id" })
-    expect(parseOdooHeader("Product Attributes / Attribute / ID")).toEqual({ field: "Product Attributes / Attribute", by: "external-id" })
-    expect(parseOdooHeader("Name")).toEqual({ field: "Name", by: "name" })
+    expect(parseLayout3Header("Country/External ID")).toEqual({ field: "Country", by: "external-id" })
+    expect(parseLayout3Header("Country/Database ID")).toEqual({ field: "Country", by: "database-id" })
+    expect(parseLayout3Header("Product Attributes / Attribute / ID")).toEqual({ field: "Product Attributes / Attribute", by: "external-id" })
+    expect(parseLayout3Header("Name")).toEqual({ field: "Name", by: "name" })
   })
   it("splits many2many cells", () => {
-    expect(splitOdooMany2many("Manufacturer,Retailer")).toEqual(["Manufacturer", "Retailer"])
-    expect(splitOdooMany2many(" a , b ,")).toEqual(["a", "b"])
+    expect(splitLayout3Many2many("Manufacturer,Retailer")).toEqual(["Manufacturer", "Retailer"])
+    expect(splitLayout3Many2many(" a , b ,")).toEqual(["a", "b"])
   })
   it("fills order keys down over continuation rows (one2many)", () => {
     const rows = [
@@ -39,7 +39,7 @@ describe("Odoo profile", () => {
     expect(extra.rows[1]!.Order).toBe("SO1")
   })
   it("builds prefixed External IDs and flags duplicates and bare numbers", () => {
-    expect(odooExternalId("item", "abc")).toBe("avuny:item:abc")
-    expect(checkOdooExternalIds(["a_1", "a_1", "7", ""]).map((x) => x.message.slice(0, 20))).toEqual(["External ID a_1 is u", "External ID 7 has no"])
+    expect(layout3ExternalId("item", "abc")).toBe("avuny:item:abc")
+    expect(checkLayout3ExternalIds(["a_1", "a_1", "7", ""]).map((x) => x.message.slice(0, 20))).toEqual(["External ID a_1 is u", "External ID 7 has no"])
   })
 })
