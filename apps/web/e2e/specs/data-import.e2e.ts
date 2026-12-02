@@ -75,7 +75,14 @@ test.describe("data import workflow (real browser, real API, real database)", ()
     await page.getByRole("button", { name: t("import.continue") }).click()
 
     // Step 4: columns are matched by name, so the mapping can be saved as proposed.
+    // The suggestion arrives after the step renders, so wait for it before saving.
+    for (const field of ["name", "symbol", "type"]) {
+      await expect(page.locator(`#map-${field}`)).toHaveValue(field)
+    }
     await page.getByRole("button", { name: t("import.mapping.save") }).click()
+    await expect(
+      page.getByText(fill(t("import.mapping.saved"), { version: 1 }))
+    ).toBeVisible()
     await page.getByRole("button", { name: t("import.continue") }).click()
 
     // Step 5: validation runs by itself, the import needs an explicit acknowledgement.
