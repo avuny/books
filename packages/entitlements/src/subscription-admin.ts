@@ -1,6 +1,7 @@
 import { and, eq, inArray } from "drizzle-orm"
 import {
   ENTITLEMENT_KINDS,
+  isFiniteOnlyLimit,
   LIMIT_UNLIMITED,
   OVERRIDE_REASON_MAX_LENGTH,
   SUBSCRIPTION_LIVE_STATUSES,
@@ -166,7 +167,7 @@ export async function setOverride(
       : kind === "limit"
         ? typeof o.value === "number" &&
           Number.isInteger(o.value) &&
-          o.value >= LIMIT_UNLIMITED
+          o.value >= (isFiniteOnlyLimit(o.key) ? 0 : LIMIT_UNLIMITED)
         : info.kind === "enum"
           ? typeof o.value === "string" && info.enumValues.includes(o.value)
           : typeof o.value === "boolean"

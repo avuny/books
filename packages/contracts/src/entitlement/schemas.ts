@@ -1,3 +1,4 @@
+import { isFiniteOnlyLimit } from "./finite-limits.js"
 import { z } from "@avuny/zod"
 
 import { PRODUCT_MODULE_KEYS } from "../modules/product-modules.js"
@@ -171,6 +172,16 @@ export const PlanEntitlementSchema = z
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         message: "Limit entitlements are integers, -1 = unlimited",
+      })
+    }
+    if (
+      isFiniteOnlyLimit(row.key) &&
+      typeof row.value === "number" &&
+      row.value < 0
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Storage and document limits can never be unlimited",
       })
     }
   })
