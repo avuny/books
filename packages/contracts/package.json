@@ -45,6 +45,11 @@
       "import": "./dist/attachment/index.js",
       "default": "./dist/attachment/index.js"
     },
+    "./attendance": {
+      "types": "./dist/attendance/index.d.ts",
+      "import": "./dist/attendance/index.js",
+      "default": "./dist/attendance/index.js"
+    },
     "./batch": {
       "types": "./dist/batch/index.d.ts",
       "import": "./dist/batch/index.js",
