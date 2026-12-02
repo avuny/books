@@ -114,3 +114,4 @@ export const ATTACHMENT_STARTER_LIMITS: readonly {
     value: 25 * 1024 * 1024 * 1024,
   },
 ]
+export * from "./locales/index.js"

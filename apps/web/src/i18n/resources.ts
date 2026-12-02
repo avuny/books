@@ -1,4 +1,8 @@
 import {
+  attachmentTranslationsAr,
+  attachmentTranslationsEn,
+} from "@avuny/contracts/attachment"
+import {
   accountingTranslationsAr,
   accountingTranslationsEn,
 } from "@avuny/contracts/accounting"
@@ -183,6 +187,7 @@ export const resources = {
     "sales-credit-note": salesCreditNoteTranslationsEn,
     "pos-sale": posSaleTranslationsEn,
     "sales-delivery": salesDeliveryTranslationsEn,
+    attachment: attachmentTranslationsEn,
     "sales-invoice": salesInvoiceTranslationsEn,
     "sales-order": salesOrderTranslationsEn,
     "stock-movement": stockMovementTranslationsEn,
@@ -228,6 +233,7 @@ export const resources = {
     "sales-credit-note": salesCreditNoteTranslationsAr,
     "pos-sale": posSaleTranslationsAr,
     "sales-delivery": salesDeliveryTranslationsAr,
+    attachment: attachmentTranslationsAr,
     "sales-invoice": salesInvoiceTranslationsAr,
     "sales-order": salesOrderTranslationsAr,
     "stock-movement": stockMovementTranslationsAr,
