@@ -64,7 +64,7 @@ export function isMaskedSentinel(value: string | null | undefined): boolean {
 }
 
 /**
- * Grade salary-band display. Without `read_sensitive:hr_grade` the client
+ * Grade salary-band display. Without `read_sensitive:hr-grade` the client
  * cannot tell "masked" from "unset", and must never show a value: the
  * lock label is the safe display either way (SPEC §7, security R3;
  * D-HR-21). The band is never rendered in lists at all.

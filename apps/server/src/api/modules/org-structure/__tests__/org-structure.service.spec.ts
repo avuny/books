@@ -242,13 +242,13 @@ describe("org-structure service", () => {
     const t = setup()
     await t.service.createDepartment(ACTOR, ORG, departmentInput)
     expect(t.permissions.checks[0]).toEqual({
-      key: "create:hr_department",
+      key: "create:hr-department",
       orgId: ORG,
       resourceId: ORG,
     })
     await t.service.createGrade(ACTOR, ORG, gradeInput)
     expect(t.permissions.checks).toContainEqual({
-      key: "create:hr_grade",
+      key: "create:hr-grade",
       orgId: ORG,
       resourceId: ORG,
     })
@@ -791,9 +791,9 @@ describe("org-structure service", () => {
     expect(cleared.success).toBe(true)
   })
 
-  it("nulls the salary band without read_sensitive:hr_grade (D-ORG-10)", async () => {
+  it("nulls the salary band without read_sensitive:hr-grade (D-ORG-10)", async () => {
     const t = setup({ grades: [makeGradeRow()] })
-    t.permissions.deny("read_sensitive:hr_grade")
+    t.permissions.deny("read_sensitive:hr-grade")
 
     const got = await t.service.getGrade(ACTOR, ORG, "grade-1")
     expect(got.success).toBe(true)
@@ -802,7 +802,7 @@ describe("org-structure service", () => {
     expect(got.data.salaryBandMax).toBeNull()
   })
 
-  it("returns the full band with read_sensitive:hr_grade (D-ORG-10)", async () => {
+  it("returns the full band with read_sensitive:hr-grade (D-ORG-10)", async () => {
     const t = setup({ grades: [makeGradeRow()] })
 
     const got = await t.service.getGrade(ACTOR, ORG, "grade-1")
@@ -812,7 +812,7 @@ describe("org-structure service", () => {
     expect(got.data.salaryBandMax).toBe(9000000)
     // The sensitive check runs after the read permission.
     expect(t.permissions.checks.map((c) => c.key)).toContain(
-      "read_sensitive:hr_grade"
+      "read_sensitive:hr-grade"
     )
   })
 

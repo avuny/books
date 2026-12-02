@@ -28,7 +28,7 @@ type GradeColumnsOptions = {
 }
 
 // The salary band is never a list column: it is sensitive and only ever
-// shown on the grade detail, to callers with `read_sensitive:hr_grade`.
+// shown on the grade detail, to callers with `read_sensitive:hr-grade`.
 export function createGradeColumns({
   copy,
   getActions,

@@ -842,9 +842,9 @@ export class FakeActivityLog implements ActivityLog {
 
 /**
  * Per-key permission fake (employee precedent: per-key control because
- * `get` checks `read_sensitive:hr_grade` independently of
- * `read:hr_grade`). With no denied keys, every check passes.
- * `deny("read_sensitive:hr_grade")` models an actor without the
+ * `get` checks `read_sensitive:hr-grade` independently of
+ * `read:hr-grade`). With no denied keys, every check passes.
+ * `deny("read_sensitive:hr-grade")` models an actor without the
  * sensitive grant.
  */
 export class FakePermissionChecker implements PermissionChecker {

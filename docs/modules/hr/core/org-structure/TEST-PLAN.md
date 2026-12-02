@@ -14,7 +14,7 @@ Standard: docs/TESTING-PLAN.md section 4. Tick when written and passing; record 
 | R3 Planned headcount is advice only; exceeding it warns, does not block hiring | Unit | org-structure.service.spec.ts > vacancy / headcount warning | [ ] |
 | R4 Org chart built from employee.manager_id + department.parent_id, read-only, one query per level, depth cap 10 with truncated flag | Integration + unit | org-structure.routes.int.test.ts > org chart; org-structure.service.spec.ts > org chart depth | [ ] |
 | H14 Cross-tenant isolation per resource | Integration | org-structure.routes.int.test.ts > tenant isolation | [ ] |
-| AC-H2 Sensitive-field matrix: grade band min/max never without read_sensitive:hr_grade, in any list, detail, export or log | Integration | org-structure.routes.int.test.ts > sensitive-field matrix | [ ] |
+| AC-H2 Sensitive-field matrix: grade band min/max never without read_sensitive:hr-grade, in any list, detail, export or log | Integration | org-structure.routes.int.test.ts > sensitive-field matrix | [ ] |
 | Scope: own / direct reports / all applied in service (org chart visibility follows scope) | Integration + unit | org-structure.routes.int.test.ts > scope; org-structure.service.spec.ts > scope | [ ] |
 | Security R5 Activity-log event per state change, no sensitive values | Integration | org-structure.routes.int.test.ts > audit entries | [ ] |
 | Feature switch: writes refused while hr_core off; reads open; data retained on re-enable | Integration | org-structure.routes.int.test.ts > entitlement | [ ] |

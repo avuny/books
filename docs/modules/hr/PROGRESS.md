@@ -77,7 +77,7 @@ See [`DECISIONS.md`](DECISIONS.md). D-HR-1 to D-HR-27 are APPROVED 2026-12-01.
 - D-HR-25: RESOLVED. Docs-only follow-up PR #504 ("docs(hr): D-HR-25 platform doc with 12 HR product modules", head 5ce3a6509bdf6f753b393f1cdd03cd1c18ed9ce2) merged 2026-12-02T06:35:12Z, merge commit 2a3cd903388a22925919da60e53b6997689d336d. The D-HR-25 gate on #463 is cleared.
 - All 12 vs hr_core only: RESOLVED. Khaled confirmed (2026-12-02 00:03 Cairo, relayed by Bot-001 in #479 comment 7327254747): register all 12 now; #481 merged. Later PRs move resources out of `plannedModules` when they add their `MODULES` entries.
 - Employee open questions (D-EMP-1 to D-EMP-10): see `docs/modules/hr/core/employee/IMPLEMENTATION-PLAN.md` and the PR #463 description. The biggest: department/position/branch ids are plain uuid soft references until #465; activate/suspend go through `update.status`; D-HR-22 default grants are decided in #464 review, not silently encoded.
-- Org-structure open questions (D-ORG-1 to D-ORG-11): see `docs/modules/hr/core/org-structure/IMPLEMENTATION-PLAN.md` and the PR #465 description. The biggest: grade band sensitivity — `read_sensitive:hr_grade` added on the employee pattern (asked in #479 comment 7342632855, recommended answer implemented); SPEC §5 "product module hr" is a typo for `hr_core` (recorded, SPEC not edited); the #513 route-generator follow-up is inspection-verified, Bot-001 to run the generators on fresh dev (#479 comment 7342684553).
+- Org-structure open questions (D-ORG-1 to D-ORG-11): see `docs/modules/hr/core/org-structure/IMPLEMENTATION-PLAN.md` and the PR #465 description. The biggest: grade band sensitivity — `read_sensitive:hr-grade` added on the employee pattern (asked in #479 comment 7342632855, recommended answer implemented); SPEC §5 "product module hr" is a typo for `hr_core` (recorded, SPEC not edited); the #513 route-generator follow-up is inspection-verified, Bot-001 to run the generators on fresh dev (#479 comment 7342684553).
 
 ## DoD exception
 - Phase 0 and registry PRs are docs plus contracts registry only, not a full module, per `KICKOFF.md` section 5 and issue #462. The full definition of done applies from employee PR 2 onward.
@@ -97,4 +97,4 @@ See [`DECISIONS.md`](DECISIONS.md). D-HR-1 to D-HR-27 are APPROVED 2026-12-01.
 - TODO: PR #465 CI 5/5 green, Bot-001 review and merge — PR number, head SHA and merge commit go here when they exist. Nothing is ticked without that evidence.
 
 ## Next action
-PR 3 org structure (#465) in progress: contracts, DB migration 0077, service, routes, RBAC (incl. `read_sensitive:hr_grade`), per `docs/modules/hr/kickoff/02-org-structure.md`, branch `bot-007/hr-org-structure`. After merge: #466 attendance.
+PR 3 org structure (#465) in progress: contracts, DB migration 0077, service, routes, RBAC (incl. `read_sensitive:hr-grade`), per `docs/modules/hr/kickoff/02-org-structure.md`, branch `bot-007/hr-org-structure`. After merge: #466 attendance.

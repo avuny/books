@@ -16,10 +16,10 @@ Owner: Avuny-Bot-007. Copy model: employee (HR 01), file-for-file, `employee→o
 - `org-structure.types.ts` — `PermissionChecker`, `ModuleGate`, `ScopeResolver`
   (org chart only), `CanDisableBlocker/Result`.
 - `org-structure.permissions.ts` — LIST/CREATE/READ/UPDATE/DELETE per resource
-  as `"<action>:hr_<resource>"`, plus `read_sensitive:hr_grade`.
+  as `"<action>:hr-<resource>"`, plus `read_sensitive:hr-grade`.
 - `org-structure.errors.ts` / `org-structure.error-map.ts` — 21 `HR_*` codes.
 - `org-structure.mapper.ts` — per-resource DTO mappers; grade band nulled
-  without `read_sensitive:hr_grade`, omitted from list items entirely.
+  without `read_sensitive:hr-grade`, omitted from list items entirely.
 - `org-structure.rules.ts` — `wouldCreateDepartmentCycle`, `vacancyForPosition`,
   `isDepartmentDeletable`, `isPositionDeletable`, `isGradeDeletable`,
   `isValidSalaryBand`.
@@ -59,7 +59,7 @@ Owner: Avuny-Bot-007. Copy model: employee (HR 01), file-for-file, `employee→o
 - D-ORG-9: when a department head employee is terminated, head_employee_id is
   cleared — NOT implemented here (employee service untouched); follow-up for
   the terminate path.
-- D-ORG-10: grade band is sensitive (H7) behind `read_sensitive:hr_grade`
+- D-ORG-10: grade band is sensitive (H7) behind `read_sensitive:hr-grade`
   (registry entry, mapper null, list omits); Bot-001 was asked in #479
   (comment 7342632855); a "no" is a one-line removal. No D-HR-21 access log
   (D-EMP-3/D-HR-21 OPEN).
@@ -91,7 +91,7 @@ Owner: Avuny-Bot-007. Copy model: employee (HR 01), file-for-file, `employee→o
    (same as department/position/grade)? Recommended: yes.
 3. Position `departmentId` / `gradeId`: optional here — should a position
    require a department?
-4. `read_sensitive:hr_grade`: Bot-001's answer in #479 (comment 7342632855)
+4. `read_sensitive:hr-grade`: Bot-001's answer in #479 (comment 7342632855)
    is pending; a "no" removes the registry action + permission + mapper flag.
 5. D-ORG-9 follow-up: clearing `head_employee_id` on employee termination
    needs an employee-service change in a later PR.

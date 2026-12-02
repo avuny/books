@@ -26,13 +26,13 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` 
 | ID | Task | Done when | Status |
 |---|---|---|---|
 | O1 | Contracts: `packages/contracts/src/org-structure/` | Schemas mirror lead shape; statuses ACTIVE/INACTIVE; `HR_*` codes; en/ar same keys | [~] |
-| O2 | Registry: remove `hr_department`, `hr_position`, `hr_branch`, `hr_grade` from `hr_core.plannedModules`; add 4 MODULES entries | Entries match REGISTRY.md §4 + NAV.md L20–21 (departments, positions) and REGISTRY.md L77–78 (branches, grades as tabs); `read_sensitive:hr_grade` on the grade entry | [~] |
+| O2 | Registry: remove `hr_department`, `hr_position`, `hr_branch`, `hr_grade` from `hr_core.plannedModules`; add 4 MODULES entries | Entries match REGISTRY.md §4 + NAV.md L20–21 (departments, positions) and REGISTRY.md L77–78 (branches, grades as tabs); `read_sensitive:hr-grade` on the grade entry | [~] |
 | O3 | Role locales: resource labels + `read_sensitive` label en/ar | Same keys en/ar | [~] |
 | O4 | Sidebar permission map: `hrDepartment: "hr-department"`, `hrPosition: "hr-position"` | Typecheck passes | [~] |
 | O5 | DB schema: `packages/db/src/schema/hr/` (4 tables) + barrel + relations | Follows crm-leads.ts shape; text + CHECK, never pgEnum | [~] |
 | O6 | Migration 0077 (verify number at merge time; 0076 was employee) | Journal no gaps, `when` strictly increasing | [~] |
 | O7 | Server: `apps/server/src/api/modules/org-structure/` + mount + intl locales | Every route returns `Result`; org scoping on every query; R1–R4 enforced | [~] |
-| O8 | RBAC: grants validatable; `read_sensitive:hr_grade` masks band min/max | Permission matrix test exists | [~] |
+| O8 | RBAC: grants validatable; `read_sensitive:hr-grade` masks band min/max | Permission matrix test exists | [~] |
 | O9 | Routes + integration tests | Every route + every reachable error code; isolation, sensitive matrix, scope, feature switch, org chart depth cap | [~] |
 | O10 | Web: `org-structure-module` feature + routes + en/ar | Pure views; only `org-structure-api.ts` knows `@/api`; departments tree, positions list with vacancy, org chart page; branches tab in Departments, grades tab in Positions | [~] |
 | O11 | E2E journey spec (en + ar RTL) | Spec exists; CI runs it | [~] |
@@ -46,7 +46,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` 
 | D-HR-4 | Branches are HR-only work units (`hr_branch`); no shared organization branch concept exists (Phase 0 check) | APPROVED | Khaled, 2026-12-01 (DECISIONS.md) |
 | D-ORG-1 | Q1: Branches and grades get their own REST prefixes (`/hr/branches`, `/hr/grades`) even though they have no sidebar item; in the web UI they are tabs inside the Departments and Positions screens (REGISTRY.md L77–78 "tab or sub-resource"; NAV.md L53) | Decided by Bot-007, for Bot-001 review | — |
 | D-ORG-2 | Q2: SPEC section 5 "product module hr" is a typo for `hr_core` (SPEC §2 and REGISTRY.md both say `hr_core`). Do NOT edit the SPEC in this PR; record here | Decided by Bot-007, for Bot-001 review | — |
-| D-ORG-3 | Q3: Grade salary band min/max are sensitive: add `read_sensitive:hr_grade` on the employee pattern (SPEC §3 marks bands "sensitive"; REGISTRY.md had no such action). List responses omit bands; read nulls them without the grant. Asked in #479 comment 7342632855; the recommended answer (yes, add it) is implemented in this PR. REGISTRY.md and NAV.md updated in this PR per Bot-001's answer (#479 comment 7343258846); the D-HR-21 access log stays open with Khaled | Decided by Bot-007; agreed by Bot-001, 2026-12-02 | — |
+| D-ORG-3 | Q3: Grade salary band min/max are sensitive: add `read_sensitive:hr-grade` on the employee pattern (SPEC §3 marks bands "sensitive"; REGISTRY.md had no such action). List responses omit bands; read nulls them without the grant. Asked in #479 comment 7342632855; the recommended answer (yes, add it) is implemented in this PR. REGISTRY.md and NAV.md updated in this PR per Bot-001's answer (#479 comment 7343258846); the D-HR-21 access log stays open with Khaled | Decided by Bot-007; agreed by Bot-001, 2026-12-02 | — |
 | D-ORG-4 | Q4: Org-chart depth cap 10; deeper levels are not returned and the response carries a `truncated` flag | Decided by Bot-007, for Bot-001 review | — |
 | D-ORG-5 | Q5: Status is ACTIVE/INACTIVE only (no DRAFT) for departments, branches, positions and grades | Decided by Bot-007, for Bot-001 review | — |
 | D-ORG-6 | Q6: `head_employee_id` is nullable; it is cleared (set null) when the head employee is terminated. NOT implemented in this PR (employee service untouched); follow-up for the terminate path in a later PR | Decided by Bot-007, for Bot-001 review | — |
@@ -70,7 +70,7 @@ Note: the backend draft numbered its decisions D-ORG-1–14 independently of the
 
 ## Deviations
 - D-ORG-10: permission-before-gate deviates from security SPEC R2 ("gate before permission"). Lead code is the precedent, copied from employee (D-EMP-5); recorded here, not silently.
-- D-ORG-3: `read_sensitive:hr_grade` is a new registry action not named in SPEC §5 or REGISTRY.md; SPEC §3 marks the band "sensitive" and the employee pattern is the precedent. The known gap is inherited: `read_sensitive` has no activity-log event (D-EMP-3 / D-HR-21 OPEN), so grade-band reads have no access log either.
+- D-ORG-3: `read_sensitive:hr-grade` is a new registry action not named in SPEC §5 or REGISTRY.md; SPEC §3 marks the band "sensitive" and the employee pattern is the precedent. The known gap is inherited: `read_sensitive` has no activity-log event (D-EMP-3 / D-HR-21 OPEN), so grade-band reads have no access log either.
 - D-ORG-2: SPEC §5 says "product module hr" where `hr_core` is meant. SPEC not edited in this PR.
 - SPEC §9 header still says "all OPEN"; DECISIONS.md (APPROVED 2026-12-01) is the authority — gate verified, not a deviation in code.
 - Sidebar permission map: only 2 lines, not 4 (D-ORG-13 — branches/grades have no sidebar entry; the map type forbids their names).

@@ -10,6 +10,7 @@ import {
   sql,
   type SQL,
 } from "drizzle-orm"
+import type { AnyPgColumn } from "drizzle-orm/pg-core"
 import {
   hrBranches,
   hrDepartments,
@@ -117,13 +118,17 @@ const aliveEmployee = (orgId: string) =>
   and(eq(hrEmployees.orgId, orgId), isNull(hrEmployees.deletedAt))
 
 function searchCondition(
+  // Columns are typed loosely on purpose: the four tables share the
+  // `code` column but each has its own name/title columns, and the
+  // concrete PgColumn types differ per table (tableName literal).
+  // `AnyPgColumn` is the repo idiom for this (packages/db _helpers).
   table: {
-    code: typeof hrDepartments.code
-    nameEn?: typeof hrDepartments.nameEn
-    nameAr?: typeof hrDepartments.nameAr
-    titleEn?: typeof hrPositions.titleEn
-    titleAr?: typeof hrPositions.titleAr
-    name?: typeof hrBranches.name
+    code: AnyPgColumn
+    nameEn?: AnyPgColumn
+    nameAr?: AnyPgColumn
+    titleEn?: AnyPgColumn
+    titleAr?: AnyPgColumn
+    name?: AnyPgColumn
   },
   search: string | undefined
 ): SQL | undefined {
@@ -144,7 +149,9 @@ async function countWhere(
     | typeof hrEmployees
     | typeof hrPositions
     | typeof hrDepartments,
-  where: SQL
+  // `and()` returns `SQL | undefined` in drizzle's typings, and
+  // `.where()` accepts undefined (no filter) — same as the party repo.
+  where: SQL | undefined
 ): Promise<number> {
   const [counted] = await exec
     .select({ total: sql<number>`count(*)::int` })

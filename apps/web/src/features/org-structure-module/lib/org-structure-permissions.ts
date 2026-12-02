@@ -11,7 +11,7 @@ import type {
  * resource so each screen only asks about its own resource; the tab
  * screens (branches inside Departments, grades inside Positions) derive
  * the tab resource separately and hide the tab without its list grant.
- * `read_sensitive:hr_grade` is the only sensitive grant in this module
+ * `read_sensitive:hr-grade` is the only sensitive grant in this module
  * (grade salary band); the other resources never grant it.
  */
 export function deriveResourceAbilities(

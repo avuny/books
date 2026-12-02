@@ -21,7 +21,7 @@ export type GradeFormProps = {
   onSubmit: (values: GradeFormValues) => void
   isPending: boolean
   /**
-   * The caller lacks `read_sensitive:hr_grade`: the salary-band fields
+   * The caller lacks `read_sensitive:hr-grade`: the salary-band fields
    * are locked (lock label, disabled) and the container strips them from
    * the submitted payload so a masked band is never cleared by an edit.
    */

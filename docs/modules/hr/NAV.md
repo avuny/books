@@ -17,8 +17,8 @@ Each item is one registry module (resource) with `product` set to its product mo
 |---|---|---|---|---|---|---|
 | 1 | `hr_self_service` | `hr_self` | My HR / موارد البشرية الخاصة بي | `/hr/me` | `/organizations/{orgId}/hr/me` | read:hr_self |
 | 2 | `hr_core` | `employee` | Employees / الموظفون | `/hr/employees` | `/organizations/{orgId}/hr/employees` | list:employee create:employee read:employee update:employee delete:employee read_sensitive:employee terminate:employee |
-| 3 | `hr_core` | `hr_department` | Departments / الأقسام | `/hr/departments` | `/organizations/{orgId}/hr/departments` | list:hr_department create:hr_department read:hr_department update:hr_department delete:hr_department |
-| 4 | `hr_core` | `hr_position` | Positions / الوظائف | `/hr/positions` | `/organizations/{orgId}/hr/positions` | list:hr_position create:hr_position read:hr_position update:hr_position delete:hr_position |
+| 3 | `hr_core` | `hr_department` | Departments / الأقسام | `/hr/departments` | `/organizations/{orgId}/hr/departments` | list:hr-department create:hr-department read:hr-department update:hr-department delete:hr-department |
+| 4 | `hr_core` | `hr_position` | Positions / الوظائف | `/hr/positions` | `/organizations/{orgId}/hr/positions` | list:hr-position create:hr-position read:hr-position update:hr-position delete:hr-position |
 | 5 | `hr_attendance` | `hr_attendance` | Attendance / الحضور | `/hr/attendance` | `/organizations/{orgId}/hr/attendance` | list:hr_attendance create:hr_attendance read:hr_attendance update:hr_attendance approve_correction:hr_attendance read_all:hr_attendance |
 | 6 | `hr_attendance` | `hr_shift` | Shifts / الورديات | `/hr/shifts` | `/organizations/{orgId}/hr/shifts` | list:hr_shift create:hr_shift read:hr_shift update:hr_shift delete:hr_shift |
 | 7 | `hr_attendance` | `hr_holiday` | Holidays / العطلات | `/hr/holidays` | `/organizations/{orgId}/hr/holidays` | list:hr_holiday create:hr_holiday read:hr_holiday update:hr_holiday delete:hr_holiday |
@@ -50,7 +50,7 @@ Web routes live under `/organization/$orgId/hr/...`. Icons are suggestions, conf
 - A group with no visible items is hidden.
 - A disabled module keeps stored role grants inert. Re-enabling restores them without role edits (H11).
 - Locked modules (not in plan) show locked with the upgrade prompt only where `showLocked` is true, as for CRM. HR modules use `showLocked: true`.
-- Tabs inside a screen (grades, branches, advances, applications, interviews, offers, sessions, enrollments) are gated by their own resource permission and the same product module. The grades tab additionally requires `read_sensitive:hr_grade` to show salary bands.
+- Tabs inside a screen (grades, branches, advances, applications, interviews, offers, sessions, enrollments) are gated by their own resource permission and the same product module. The grades tab additionally requires `read_sensitive:hr-grade` to show salary bands.
 - My HR is visible to every active employee member with a linked employee record (permission `read:hr_self`), without any list permission.
 
 ## 4. Product modules, dependencies and sidebar summary

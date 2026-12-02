@@ -4,6 +4,7 @@ import {
   DEPARTMENT_AUDIT_EVENTS,
   GRADE_AUDIT_EVENTS,
   ORG_CHART_MAX_DEPTH,
+  POSITION_AUDIT_EVENTS,
   OrgStructureErrorCode,
   BranchOptionCursorSchema,
   DepartmentOptionCursorSchema,
@@ -48,7 +49,13 @@ import {
   type OptionListResponse,
   type PermissionKey,
 } from "@avuny/contracts"
-import type { HrDepartment, HrEmployee, HrPosition } from "@avuny/db"
+import type {
+  HrBranch,
+  HrDepartment,
+  HrEmployee,
+  HrGrade,
+  HrPosition,
+} from "@avuny/db"
 import {
   toBranchDto,
   toBranchListItemDto,
@@ -126,7 +133,7 @@ const toFailure = (outcome: Failure) =>
  * gated, so data stays readable while `hr_core` is disabled (H11).
  *
  * Sensitive fields (D-ORG-10, SPEC R3/H7) — the service asks the
- * permission checker for `read_sensitive:hr_grade` and passes the
+ * permission checker for `read_sensitive:hr-grade` and passes the
  * boolean to the mapper; `get` nulls the band without it, and `list`
  * never carries it at all. No sensitive value ever goes into an
  * audit-log entry or a log line.
@@ -197,7 +204,7 @@ export function createOrgStructureService(deps: OrgStructureServiceDeps) {
     )
   }
 
-  /** D-ORG-10 — does the actor hold `read_sensitive:hr_grade`? */
+  /** D-ORG-10 — does the actor hold `read_sensitive:hr-grade`? */
   const canReadGradeSensitive = (actorId: string, orgId: string) =>
     can(actorId, P.GRADE_READ_SENSITIVE, orgId)
 
@@ -1352,7 +1359,7 @@ export function createOrgStructureService(deps: OrgStructureServiceDeps) {
    * no sensitive field is ever carried — chart nodes have no national
    * id, birth date or compensation data at all. Reads are not
    * module-gated (D-EMP-5); the endpoint gates on
-   * `list:hr_department`.
+   * `list:hr-department`.
    */
   async function getOrgChart(
     actorId: string,

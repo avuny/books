@@ -31,7 +31,7 @@ export const getGradeRoute = ({ service, requireAuth }: RouteDeps) => {
     path: "/organizations/{orgId}/hr/grades/{gradeId}",
     operationId: "getGrade",
     tags: ["org-structure"],
-    summary: "Get one grade (salary band null without read_sensitive:hr_grade)",
+    summary: "Get one grade (salary band null without read_sensitive:hr-grade)",
     middleware: [requireAuth] as const,
     request: {
       params: z.object({ orgId: z.string().uuid(), gradeId: z.string().uuid() }),

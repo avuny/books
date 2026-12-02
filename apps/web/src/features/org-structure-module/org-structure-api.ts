@@ -252,7 +252,7 @@ export type RawGrade = {
 
 /**
  * The grade salary band is sensitive: it is only ever present on the
- * single-record read, and only for callers with `read_sensitive:hr_grade`.
+ * single-record read, and only for callers with `read_sensitive:hr-grade`.
  * The list DTO omits it entirely.
  */
 export function normalizeGrade(data: RawGrade): GradeDto {

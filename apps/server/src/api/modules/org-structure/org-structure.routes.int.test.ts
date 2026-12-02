@@ -998,7 +998,7 @@ describe("org-structure routes (integration)", { timeout: 120_000 }, () => {
     })
 
     // NOTE — masked get over HTTP is not exercised here: it needs an org
-    // member who holds `read:hr_grade` but NOT `read_sensitive:hr_grade`,
+    // member who holds `read:hr-grade` but NOT `read_sensitive:hr-grade`,
     // and building such a member needs the invitation flow plus a role
     // assignment (`setMemberRoles`) — a fixture #464 owns. Masking
     // itself is fully covered in `__tests__/org-structure.service.spec.ts`

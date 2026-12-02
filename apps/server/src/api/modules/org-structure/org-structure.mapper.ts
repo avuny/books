@@ -18,7 +18,7 @@ import type {
 
 /**
  * D-ORG-10 / SPEC R3 — the salary band is sensitive (H7): a grade DTO
- * carries the band only for callers WITH `read_sensitive:hr_grade`;
+ * carries the band only for callers WITH `read_sensitive:hr-grade`;
  * without it the band reads as null (employee birthDate precedent —
  * a null, not a masked string, because the field is a number).
  * Masked values never round-trip back into a write: the service never
@@ -119,7 +119,7 @@ export function toGradeDto(row: HrGrade, includeSensitive: boolean): GradeDto {
 /**
  * List rows NEVER carry sensitive fields (SPEC R3 / H7): the salary
  * band is omitted entirely, for every caller — even one holding
- * `read_sensitive:hr_grade`.
+ * `read_sensitive:hr-grade`.
  */
 export function toGradeListItemDto(row: HrGrade): GradeListItemDto {
   const { salaryBandMin: _salaryBandMin, salaryBandMax: _salaryBandMax, ...dto } =
