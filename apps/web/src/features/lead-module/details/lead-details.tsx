@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next"
 import { ConfirmDialog } from "@workspace/ui/blocks/data-table"
 import { Button } from "@workspace/ui/components/button"
 import { parseApiError } from "@workspace/ui/lib/api-error"
+import { useCampaign } from "@/features/campaign-module/campaign-api"
 
 import { ConvertLeadDialog } from "../convert/index.js"
 import { DisqualifyLeadDialog, LeadButton } from "../forms/index.js"
@@ -29,6 +30,8 @@ export type LeadDetailsProps = {
   onBack?: () => void
   /** The route decides where "View customer" goes. */
   onViewCustomer?: (partyId: string) => void
+  /** The route decides where "View campaign" goes. */
+  onViewCampaign?: (campaignId: string) => void
 }
 
 // Composition only: strings + API behavior wired into the pure view.
@@ -37,12 +40,18 @@ export function LeadDetails({
   leadId,
   onBack,
   onViewCustomer,
+  onViewCampaign,
 }: LeadDetailsProps) {
   const { t, i18n } = useTranslation("crm")
   const { lead, isLoading, error } = useLead(orgId, leadId)
   const abilities = useLeadAbilities(orgId)
   const { getStatusLabel, getSourceLabel } = useLeadLabels()
   const { getOwnerName } = useMemberNames(orgId)
+  // First-touch attribution display (CAM-R2): the campaign name, when the
+  // Lead has one. A failed lookup (e.g. no read:campaign) shows nothing.
+  const { campaign } = useCampaign(orgId, lead?.campaignId ?? "", {
+    enabled: Boolean(lead?.campaignId),
+  })
 
   const [isDisqualifyOpen, setIsDisqualifyOpen] = useState(false)
   const [isConvertOpen, setIsConvertOpen] = useState(false)
@@ -67,6 +76,7 @@ export function LeadDetails({
 
   const allowed = lead ? allowedLeadActions(lead.status) : null
   const convertedPartyId = lead?.convertedPartyId ?? null
+  const attributedCampaignId = lead?.campaignId ?? null
   const busy =
     qualifyMutation.isPending ||
     reopenMutation.isPending ||
@@ -120,6 +130,7 @@ export function LeadDetails({
     disqualifiedReasonLabel: t("fields.disqualifiedReason.label"),
     convertedCustomerLabel: t("details.convertedCustomer"),
     viewCustomerLabel: t("details.viewCustomer"),
+    campaignLabel: t("fields.campaign.label"),
     opportunitiesTitle: t("details.opportunitiesTitle"),
     noOpportunities: t("details.noOpportunities"),
     createdLabel: t("details.createdAt"),
@@ -129,11 +140,7 @@ export function LeadDetails({
   const actions = lead ? (
     <>
       {allowed?.canQualify && abilities.canQualify ? (
-        <Button
-          type="button"
-          onClick={handleQualify}
-          disabled={busy}
-        >
+        <Button type="button" onClick={handleQualify} disabled={busy}>
           {t("actions.qualify")}
         </Button>
       ) : null}
@@ -214,6 +221,12 @@ export function LeadDetails({
         onViewCustomer={
           convertedPartyId && onViewCustomer
             ? () => onViewCustomer(convertedPartyId)
+            : undefined
+        }
+        campaignName={campaign?.name ?? null}
+        onViewCampaign={
+          attributedCampaignId && onViewCampaign
+            ? () => onViewCampaign(attributedCampaignId)
             : undefined
         }
         actions={actions}

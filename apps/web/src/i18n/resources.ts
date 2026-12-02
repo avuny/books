@@ -23,6 +23,10 @@ import {
   batchTranslationsEn,
 } from "@avuny/contracts/batch"
 import {
+  campaignTranslationsAr,
+  campaignTranslationsEn,
+} from "@avuny/contracts/campaign"
+import {
   commonTranslationsAr,
   commonTranslationsEn,
 } from "@avuny/contracts/common"
@@ -166,6 +170,7 @@ export const resources = {
     accounting: accountingTranslationsEn,
     activity: activityTranslationsEn,
     batch: batchTranslationsEn,
+    campaign: campaignTranslationsEn,
     common: commonTranslationsEn,
     "assembly-cost-type": assemblyCostTypeTranslationsEn,
     "assembly-order": assemblyOrderTranslationsEn,
@@ -214,6 +219,7 @@ export const resources = {
     accounting: accountingTranslationsAr,
     activity: activityTranslationsAr,
     batch: batchTranslationsAr,
+    campaign: campaignTranslationsAr,
     common: commonTranslationsAr,
     "assembly-cost-type": assemblyCostTypeTranslationsAr,
     "assembly-order": assemblyOrderTranslationsAr,

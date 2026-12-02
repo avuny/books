@@ -12,6 +12,8 @@ export type LeadFormCopy = {
   email: FieldCopy
   phone: FieldCopy
   source: FieldCopy & { options: { value: LeadSource; label: string }[] }
+  /** Create form only: the campaign picker. Hidden once a Lead has a campaign_id. */
+  campaign: FieldCopy
   submitLabel: string
   submittingLabel: string
 }
