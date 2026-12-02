@@ -16,7 +16,8 @@
     "CUSTOMER_PAYMENT_AMOUNT_NOT_POSITIVE": "يجب أن تكون المبالغ أكبر من صفر",
     "CUSTOMER_PAYMENT_EXCEEDS_OUTSTANDING": "إحدى الدفعات أكبر من المبلغ المتبقي على الفاتورة",
     "CUSTOMER_PAYMENT_POSTING_FAILED": "فشل ترحيل الدفعة. لم يتم تغيير أي شيء. حاول مرة أخرى",
-    "CUSTOMER_PAYMENT_NUMBER_TAKEN": "تعذر تخصيص رقم للدفعة. حاول مرة أخرى"
+    "CUSTOMER_PAYMENT_NUMBER_TAKEN": "تعذر تخصيص رقم للدفعة. حاول مرة أخرى",
+    "CUSTOMER_PAYMENT_LIMIT_REACHED": "لقد وصلت إلى الحد الشهري لمدفوعات العملاء في خطتك"
   },
   "labels": {
     "status": {

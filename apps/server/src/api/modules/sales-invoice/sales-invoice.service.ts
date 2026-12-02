@@ -326,7 +326,7 @@ export function createSalesInvoiceService(deps: SalesInvoiceServiceDeps) {
         referenceNumber: input.referenceNumber ?? null,
         notes: `Sales receipt ${invoice.number}`,
         allocations: [{ salesInvoiceId: invoice.id, amountMinor: invoice.total }],
-      })
+      }, { skipQuota: true })
       if (!draft.success) return rollback()
       const paid = await payments.post(actorId, orgId, draft.data.id)
       if (!paid.success) {
