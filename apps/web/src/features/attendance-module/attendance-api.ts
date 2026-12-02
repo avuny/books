@@ -24,7 +24,9 @@ import type {
 } from "@workspace/ui/blocks/form"
 
 import {
+  branchOptions,
   employeeOptions,
+  getBranchOptionsQueryKey,
   getEmployeeOptionsQueryKey,
   getGetAttendanceCorrectionQueryKey,
   getGetAttendanceRecordQueryKey,
@@ -44,6 +46,7 @@ import {
   getShiftOptionsQueryKey,
   holidayCalendarOptions,
   shiftOptions,
+  useBranchOptions,
   useClockIn,
   useClockOut,
   useCreateAttendanceCorrection,
@@ -1155,6 +1158,21 @@ export function useAttendanceEmployeeOptionsSource(
   )
 }
 
+/**
+ * Branches as an async combobox source (holiday-calendar branch
+ * picker). Same shape as the org-structure module's branch source,
+ * implemented here so this feature never imports another feature's
+ * API file.
+ */
+export function useBranchOptionsSource(orgId: string): AsyncOptionsSource {
+  return useCursorOptionsSource(
+    orgId,
+    branchOptions,
+    getBranchOptionsQueryKey(orgId),
+    "attendance-branch-options",
+  )
+}
+
 /* ------------------------------- display names ------------------------------ */
 
 /** Shift display names (assignment columns). First options page only. */
@@ -1224,6 +1242,29 @@ export function useAttendanceEmployeeNames(orgId: string): {
     [byId],
   )
   return { getEmployeeName }
+}
+
+/** Branch display names (holiday-calendar columns). First options page only. */
+export function useBranchNames(orgId: string): {
+  getBranchName: (branchId: string) => string | null
+} {
+  const query = useBranchOptions(
+    orgId,
+    { limit: ATTENDANCE_NAME_PAGE_SIZE },
+    { query: { placeholderData: keepPreviousData } },
+  )
+  const byId = useMemo(() => {
+    const map = new Map<string, string>()
+    for (const item of query.data?.data.items ?? []) {
+      map.set(item.id, item.name)
+    }
+    return map
+  }, [query.data])
+  const getBranchName = useCallback(
+    (branchId: string) => byId.get(branchId) ?? null,
+    [byId],
+  )
+  return { getBranchName }
 }
 
 /* ------------------------------- mutations ------------------------------- */
