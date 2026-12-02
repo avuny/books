@@ -84,17 +84,13 @@ export type AttendanceWeekday = (typeof ATTENDANCE_WEEKDAYS)[number]
 // fail typecheck otherwise. Approving a correction logs
 // `hr_attendance.corrected` (REGISTRY.md §4 event note); `read_all` has
 // no event, like `read` and `read_sensitive` (D-HR-21 log not built,
-// D-EMP-3). Holiday calendars share the hr_holiday events (they are a
-// tab under Holidays, with no MODULES entry of their own). Overtime
-// rules have no audit-events object yet: they have no registry entry,
-// so no `hr_overtime_rule.*` event exists to satisfy against — the
-// server phase must decide with Bot-001 whether the registry gains
-// no-sidebar entries for `hr_overtime_rule` (and `hr_holiday_calendar`,
-// `hr_attendance_correction`, hr_branch / hr_grade precedent), which
-// would also give correction requests and rejections their events (a
-// request creates no attendance record and a rejection changes no
-// record, so neither can log under hr_attendance today). See the PR
-// notes.
+// D-EMP-3). Holiday calendars, overtime rules and corrections have
+// their own no-sidebar MODULES entries (hr_branch / hr_grade
+// precedent, server phase of #466), so their events typecheck here.
+// A correction request logs `hr_attendance_correction.created`; a
+// rejection logs `hr_attendance_correction.updated`; an approval logs
+// `hr_attendance.corrected` on the record (see above), not on the
+// correction — the record is what changed.
 export const ATTENDANCE_RECORD_AUDIT_EVENTS = {
   CREATED: "hr_attendance.created",
   UPDATED: "hr_attendance.updated",
@@ -111,6 +107,23 @@ export const HOLIDAY_AUDIT_EVENTS = {
   CREATED: "hr_holiday.created",
   UPDATED: "hr_holiday.updated",
   DELETED: "hr_holiday.deleted",
+} as const satisfies Record<string, ActivityLogAction>
+
+export const HOLIDAY_CALENDAR_AUDIT_EVENTS = {
+  CREATED: "hr_holiday_calendar.created",
+  UPDATED: "hr_holiday_calendar.updated",
+  DELETED: "hr_holiday_calendar.deleted",
+} as const satisfies Record<string, ActivityLogAction>
+
+export const OVERTIME_RULE_AUDIT_EVENTS = {
+  CREATED: "hr_overtime_rule.created",
+  UPDATED: "hr_overtime_rule.updated",
+  DELETED: "hr_overtime_rule.deleted",
+} as const satisfies Record<string, ActivityLogAction>
+
+export const ATTENDANCE_CORRECTION_AUDIT_EVENTS = {
+  CREATED: "hr_attendance_correction.created",
+  UPDATED: "hr_attendance_correction.updated",
 } as const satisfies Record<string, ActivityLogAction>
 
 // Limits that back database check constraints

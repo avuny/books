@@ -385,8 +385,12 @@ export const MODULES = {
   // approved correction, so hr_attendance has no `delete` action and
   // `approve_correction` logs the `corrected` event (REGISTRY.md §4).
   // Holiday calendars and overtime rules are tabs inside the Holidays /
-  // Shifts screens, so they have no sidebar entry and no MODULES entry
-  // of their own; corrections are covered by `approve_correction`.
+  // Shifts screens and corrections are a tab under Attendance, so none
+  // of the three has a sidebar entry — but each has a MODULES entry of
+  // its own (hr_branch / hr_grade precedent, server phase of #466), so
+  // their activity-log events can be typed and their permissions
+  // granted per resource. Correction approval itself still logs
+  // `hr_attendance.corrected` on the record (see hr_attendance above).
   // Sidebar icons are the builder's pick (REGISTRY.md / NAV.md name no
   // icon for these three items, only the `users-round` group icon).
   hr_attendance: {
@@ -433,6 +437,29 @@ export const MODULES = {
     actions: {
       list: { permission: true },
       ...CRUD,
+    },
+  },
+
+  hr_holiday_calendar: {
+    product: "hr_attendance",
+    actions: {
+      list: { permission: true },
+      ...CRUD,
+    },
+  },
+  hr_overtime_rule: {
+    product: "hr_attendance",
+    actions: {
+      list: { permission: true },
+      ...CRUD,
+    },
+  },
+  hr_attendance_correction: {
+    product: "hr_attendance",
+    actions: {
+      list: { permission: true },
+      create: { permission: true, event: "created" },
+      read: { permission: true },
     },
   },
 
