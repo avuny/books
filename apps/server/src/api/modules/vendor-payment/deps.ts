@@ -1,3 +1,4 @@
+import { consumeDocumentQuota } from "@avuny/entitlements"
 import { db } from "../../db.js"
 import { accountingService } from "../accounting/index.js"
 import { withPaymentAccountDefaults } from "../payment-account/payment-account.adapter.js"
@@ -19,6 +20,10 @@ export function getVendorPaymentService(): VendorPaymentService {
   return (_service ??= createVendorPaymentService({
     repository: getVendorPaymentRepository(),
     suppliers: supplierAdapter,
+    quota: {
+      consume: (tx, input) =>
+        consumeDocumentQuota(tx, { ...input, quotaKey: "limit.vendor_payments_per_month", source: "user" }),
+    },
     accounting: withPaymentAccountDefaults(accountingService) as any,
     permissions: permissionChecker,
     activityLog: { record: (entry) => activityLogService.log(entry as any) },

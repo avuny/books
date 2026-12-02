@@ -29,6 +29,7 @@ const rawErrorMap = {
   VENDOR_PAYMENT_AMOUNT_NOT_POSITIVE: errors.VENDOR_PAYMENT_AMOUNT_NOT_POSITIVE,
   VENDOR_PAYMENT_EXCEEDS_OUTSTANDING: errors.VENDOR_PAYMENT_EXCEEDS_OUTSTANDING,
   VENDOR_PAYMENT_NUMBER_TAKEN: errors.VENDOR_PAYMENT_NUMBER_TAKEN,
+  VENDOR_PAYMENT_LIMIT_REACHED: errors.VENDOR_PAYMENT_LIMIT_REACHED,
 } as const
 
 const errorMap = rawErrorMap as unknown as Record<Code | RoleErrorCode, (typeof rawErrorMap)[keyof typeof rawErrorMap]>
@@ -53,7 +54,7 @@ export const createVendorPaymentRoute = ({
     },
     responses: {
       201: jsonOk("Create a draft vendor payment", VendorPaymentDtoSchema),
-      403: jsonError("Forbidden", [RoleErrorCode.ROLE_PERMISSION_DENIED]),
+      403: jsonError("Forbidden", [RoleErrorCode.ROLE_PERMISSION_DENIED, Code.VENDOR_PAYMENT_LIMIT_REACHED]),
       404: jsonError("Not found", [
         Code.VENDOR_PAYMENT_SUPPLIER_NOT_FOUND,
         Code.VENDOR_PAYMENT_BILL_NOT_FOUND,
