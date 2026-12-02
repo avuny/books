@@ -4,7 +4,6 @@ Status: draft, no code. Companion to `docs/modules/saas-architecture/FEATURES-SP
 
 > **Owner decision 2026-12-01 (Khaled, WhatsApp 19:37), supersedes the R2 recommendation below.** Keep a database-backed adapter as the current provider behind the provider-independent `AttachmentStore`. Do not add R2 now, no R2 binding or migration for it. Provider-specific code stays inside its adapter so a later switch is adapter, configuration and credentials only. Other defaults accepted: 10 MB default and 25 MB paid, strict allow-list (no SVG, HTML, archives), all plans with configurable quotas, 30-day recovery, no external malware scan at first, export with 30 days after organization closure, legal holds override deletion. Note: today only export chunks are stored in the database, so the user-file database adapter is new work. See `docs/decisions/DECISIONS-ANSWERS-2026-12-01.md`.
 
-
 ## 1. What exists today (verified on dev)
 
 - No upload or attachment feature exists. The server has no multipart upload route.
@@ -115,3 +114,13 @@ Other bots own sales, purchasing and inventory screens. Each hook (a route group
 - **A6.** Malware scanning: skip for now, or add an outside scanning service early?
 - **A7.** Module order in section 4. Anything that must come before invoices and bills?
 - **A8.** Include attachments in the data export, and what happens to files when an organization closes?
+
+## 11. Download all files (AT6)
+
+Owner decision (Dec 2, 2026): administrators can download all attachments as a ZIP, separate from the records export (CSV or spreadsheet), which never contains files.
+
+- **What is included.** Every active file on sales invoices, vendor bills and items. Deleted files are not included. Folders are `Sales invoices/<invoice number>/`, `Vendor bills/<bill number>/` and `Items/<sku - name>/`, with the original file names (a second file with the same name becomes `name (2).pdf`).
+- **Who.** An organization administrator (`update:organization`), and only for kinds of document the person may read. Others get 403 `ATTACHMENT_ARCHIVE_FORBIDDEN`.
+- **How.** `GET /attachment/organizations/:orgId/attachments/archive` returns the manifest: total files, total bytes and the list of parts (about 20 MB each, a file larger than that has its own part). `GET .../archive/:part` returns that part as a ZIP with an `index-part-N.csv` (path, document, file name, type, size, checksum, upload time, included or missing). Parts are cut from a fixed order and do not overlap. If files are added while a download runs, take the manifest again.
+- **Why parts.** A Worker cannot hold a multi-gigabyte ZIP in memory. Each part is built from a bounded set of files and downloaded on its own.
+- **Not built.** A background job that bundles everything into one ZIP, a notification when it is ready, and an activity log entry for the download.
