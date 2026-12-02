@@ -1,4 +1,4 @@
-import { getEntitlementSnapshot } from "@avuny/entitlements"
+import { consumeDocumentQuota, getEntitlementSnapshot } from "@avuny/entitlements"
 import type { ModuleState, ProductModuleKey } from "@avuny/contracts"
 import { db } from "../../db.js"
 import { activityLogService } from "../activity-log/index.js"
@@ -64,6 +64,14 @@ export function getCampaignService(): CampaignService {
       activityLog: activityLogService,
       modules: moduleGate,
       party: partyPort,
+      quota: {
+        consume: (tx, input) =>
+          consumeDocumentQuota(tx, {
+            ...input,
+            quotaKey: "limit.crm_campaigns_per_month",
+            source: "user",
+          }),
+      },
     })
   }
   return _serviceInstance
