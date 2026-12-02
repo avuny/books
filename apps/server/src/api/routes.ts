@@ -31,6 +31,7 @@ import { dataExchangeRoutes } from "./modules/data-exchange/index.js"
 import { employeeRoutes } from "./modules/employee/index.js"
 import { geoRoutes } from "./modules/geo/index.js"
 import { inventoryAdjustmentRoutes } from "./modules/inventory-adjustment/index.js"
+import { inventoryCostingRoutes } from "./modules/inventory-costing/index.js"
 import { inventoryTransferRoutes } from "./modules/inventory-transfer/index.js"
 import { itemRoutes } from "./modules/item/index.js"
 import { itemCategoryRoutes } from "./modules/item-category/index.js"
@@ -158,6 +159,7 @@ app.route("/employee", employeeRoutes)
 app.route("/geo", geoRoutes)
 app.route("/posSale", posSaleRoutes)
 app.route("/inventoryAdjustment", inventoryAdjustmentRoutes)
+app.route("/inventoryCosting", inventoryCostingRoutes)
 app.route("/inventoryTransfer", inventoryTransferRoutes)
 app.route("/item", itemRoutes)
 app.route("/itemCategory", itemCategoryRoutes)
