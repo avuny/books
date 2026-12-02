@@ -26,7 +26,7 @@ const deliveryLine = (over: Partial<InvoiceableDeliveryLine> = {}): InvoiceableD
     ...over,
   }) as unknown as InvoiceableDeliveryLine
 
-function setup(opts: { allowed?: boolean; credited?: boolean; arInvoices?: any[]; statement?: any; ledger?: string; lines?: InvoiceableDeliveryLine[]; orderStatus?: string; paid?: boolean; payments?: any } = {}) {
+function setup(opts: { allowed?: boolean; credited?: boolean; arInvoices?: any[]; statement?: any; ledger?: string; lines?: InvoiceableDeliveryLine[]; orderStatus?: string; paid?: boolean; payments?: any; quota?: any } = {}) {
   const invoices = new Map<string, any>()
   const lines = opts.lines ?? [deliveryLine()]
   const counters: Record<string, string> = { "sol-1": "0" }
@@ -73,6 +73,7 @@ function setup(opts: { allowed?: boolean; credited?: boolean; arInvoices?: any[]
     permissions: { check: async () => opts.allowed ?? true },
     activityLog: { record: async () => undefined },
     payments: opts.payments as any,
+    quota: opts.quota,
   }
   return { service: createSalesInvoiceService(deps), invoices, counters, postBusinessEvent, reverseJournalEntry }
 }
@@ -82,6 +83,25 @@ describe("sales invoice service", () => {
     const { service } = setup({ allowed: false })
     const res = await service.createFromDelivery(ACTOR, ORG, "dl-1", { invoiceDate: "2026-11-26" })
     expect(res.success).toBe(false)
+  })
+
+  it("consumes one invoice quota unit on create, none when skipQuota is set", async () => {
+    const calls: any[] = []
+    const quota = { consume: async (_tx: any, i: any) => (calls.push(i), { ok: true as const }) }
+    const first = setup({ quota })
+    const a = await first.service.createFromDelivery(ACTOR, ORG, "dl-1", { invoiceDate: "2026-11-26" })
+    expect(a.success && calls).toEqual([{ orgId: ORG, documentId: a.success ? a.data.id : "" }])
+    calls.length = 0
+    const second = setup({ quota })
+    await second.service.createFromDelivery(ACTOR, ORG, "dl-1", { invoiceDate: "2026-11-26" }, { skipQuota: true })
+    expect(calls).toHaveLength(0)
+  })
+
+  it("refuses with SALES_INVOICE_LIMIT_REACHED when the quota is used up", async () => {
+    const { service } = setup({ quota: { consume: async () => ({ ok: false as const, limit: 50, used: 50 }) } })
+    const res = await service.createFromDelivery(ACTOR, ORG, "dl-1", { invoiceDate: "2026-11-26" })
+    expect(res.success).toBe(false)
+    if (!res.success) expect(res.error).toBe("SALES_INVOICE_LIMIT_REACHED")
   })
 
   it("creates a draft from a delivery at the order's price, discount and tax, due per the default term", async () => {

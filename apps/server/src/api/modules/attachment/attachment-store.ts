@@ -4,7 +4,7 @@
  * behind this interface plus configuration, and a one-time copy; nothing else changes.
  * Files are private: they are read only through the API after a permission check.
  */
-import { and, asc, eq } from "drizzle-orm"
+import { and, asc, eq, inArray } from "drizzle-orm"
 import { attachmentChunks, type DB, type Tx } from "@avuny/db"
 
 export interface AttachmentStore {
@@ -14,6 +14,8 @@ export interface AttachmentStore {
   get(orgId: string, attachmentId: string): Promise<Uint8Array | null>
   /** Removes the bytes. Succeeds when they are already gone. */
   delete(orgId: string, attachmentId: string): Promise<void>
+  /** Removes the bytes of many attachments of one organization. Succeeds for ids already gone. */
+  deleteMany(orgId: string, attachmentIds: readonly string[]): Promise<void>
 }
 
 export const ATTACHMENT_CHUNK_BYTES = 256 * 1024
@@ -43,6 +45,12 @@ export function createMemoryAttachmentStore(): AttachmentStore & {
     async delete(orgId, id) {
       checkIds(orgId, id)
       m.delete(key(orgId, id))
+    },
+    async deleteMany(orgId, ids) {
+      for (const id of ids) {
+        checkIds(orgId, id)
+        m.delete(key(orgId, id))
+      }
     },
     size: () => m.size,
   }
@@ -105,6 +113,19 @@ export function createPostgresAttachmentStore(db: DB): AttachmentStore {
           and(
             eq(attachmentChunks.orgId, orgId),
             eq(attachmentChunks.attachmentId, id)
+          )
+        )
+    },
+    async deleteMany(orgId, ids) {
+      checkIds(orgId, "x")
+      for (const id of ids) checkIds(orgId, id)
+      if (ids.length === 0) return
+      await db
+        .delete(attachmentChunks)
+        .where(
+          and(
+            eq(attachmentChunks.orgId, orgId),
+            inArray(attachmentChunks.attachmentId, [...ids])
           )
         )
     },
