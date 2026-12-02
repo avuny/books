@@ -53,7 +53,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` 
 | P5-01 | Conversion operation with drift check | AC13 | [~] `inventory-costing.conversion.ts`: FIFO to WAC in one transaction (item, stock rows and layers locked; totals reconciled, else COST_CONVERSION_DRIFT with per location rows; CONVERSION entry and allocations; pool; method flip; no journal; idempotent). Integration test written without a local database, CI is its first run. Phase 5b adds the `inventory_costing` registry module, permission `convert:inventory-costing`, `POST /organizations/{orgId}/inventory-costing/items/{itemId}/convert-valuation-method` (409 with drift report on refusal) and an activity log entry. Web UI is NOT done yet. |
 | P5-02 | Readiness report for weighted average items with stock | AC17 | [~] `readinessReport`: lists weighted average items with stock and no matching pool, and flags legacy zero value layers (needs_review, idempotent, no value change). Done as an on demand service call, not a data migration. Endpoint `GET /organizations/{orgId}/inventory-costing/readiness` (permission `read:inventory-costing`) added in 5b. No web UI yet. |
 | P6-01 | Valuation report and cost ledger endpoints | AC15 | [~] Built: `GET /inventory-costing/valuation` (item, method, warehouse, as of date), `/ledger` (entries, zero cost and backdated filters, paging), `/legacy-review`. Integration test in CI. Open: web UI is phase 7. |
-| P6-02 | Reconciliation endpoint and scheduled check | AC15 | [~] Built: `GET /inventory-costing/reconciliation` runs I1 to I7 read only, I8 is a static unit test. `checkAllOrganizations()` is the scheduled check body. Open: no cron trigger is wired (a deploy setting, owner decision). |
+| P6-02 | Reconciliation endpoint and scheduled check | AC15 | [~] Built: `GET /inventory-costing/reconciliation` runs I1 to I7 read only, I8 is a static unit test. `checkAllOrganizations()` is the scheduled check body. Cron wiring added in this PR: a daily `47 3 * * *` trigger runs `checkAllOrganizations()` and logs `inventory-costing.reconciliation.ok` / `.failed` (owner approved 2026-12-02, WhatsApp 18:35 EET). It goes live with the owner's release to main and deploy. |
 | P7-01 | Web: item, opening stock, adjustment forms, ledger, reports | e2e journeys | [ ] |
 | P8-01 | REGISTRY, FEATURE-TRACKING, TESTING docs, post-deploy smoke | Docs updated | [ ] |
 
@@ -65,7 +65,7 @@ Nothing below was run against production. Evidence is dev CI only.
 |---|---|---|
 | 1 to 4 | merged, not signed off | Phases 1 to 4 merged to dev (#66, #79, #80, #89, #90, #92, #128). Real-database integration tests run in CI. P1-04 (migration on production-shaped data) was never run. TEST-PLAN checklist rows are unticked. |
 | 5 | not passed | Conversion and readiness are built in #165 and #170, both held by the owner and not merged. Decisions W7 and W8 are open. |
-| 6 | not passed | P6-01 and P6-02 are in review (this change). Gate 6 needs: invariants I1 to I8 implemented (done in the PR), integration scenarios green in CI (pending the PR run), merged to dev with green CI, post-deploy smoke recorded (not done), owner sign-off. The I5 extension to purchase receipts, purchase returns and assembly journals is owner-approved (2026-12-02, WhatsApp); cron wiring and post-deploy smoke still need his separate approval. |
+| 6 | not passed | P6-01 and P6-02 are in review (this change). Gate 6 needs: invariants I1 to I8 implemented (done), integration scenarios green in CI (done), merged to dev with green CI (done), post-deploy smoke recorded (not done, runs after the owner's release to main), owner sign-off. The I5 extension is owner-approved (2026-12-02, WhatsApp 08:10 EET); cron wiring and the smoke check are owner-approved (2026-12-02, WhatsApp 18:35 EET) and added in this PR: a daily `47 3 * * *` reconciliation cron and a 401-check smoke step in the deploy workflow. |
 | 7, 8 | not started | Web UI and hardening docs. |
 
 ### Gate 6 criteria and how each is covered
@@ -86,7 +86,7 @@ Known limits, stated so nobody reads green as more than it is:
 - I4 treats a line as value-in when it goes from a system location to a real one. Value-in produced inside one location (none today) would be missed.
 - I7 compares the whole Inventory account (system key INVENTORY_ASSET). Manual journals on that account show as a difference. In-transit stock follows the engine rules.
 - FIFO "as of" valuation replays received value minus allocations posted by that date (movement posted_at, conversion entry effective_at). It is derived, not stored.
-- The scheduled check has no trigger. Wiring a cron is a deploy setting and needs the owner.
+- The scheduled check trigger is wired in this PR (daily 03:47, owner-approved). It starts running when the owner releases to main and deploys; until then the endpoint check stays the manual path. The post-deploy smoke recording needs a release, so the owner records it.
 
 ## Decision log
 | ID | Decision (default applied) | Status | Owner response · date |
