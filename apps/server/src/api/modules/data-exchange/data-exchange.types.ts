@@ -163,6 +163,8 @@ export interface DataExchangeServiceDeps {
   >
   /** Read only: stock lines and journal entries of opening stock postings, for the persisted verification. */
   postedOpening?: (orgId: string, sourceIds: readonly string[]) => Promise<Map<string, import("./opening-stock-verify.js").PostedOpening>>
+  /** Read only display names for the lines of a reconciliation run. */
+  names?: import("./reconciliation-names.js").NameReader
   /** Append only storage of reconciliation runs (accounting/reconciliation.repository.ts). */
   reconciliation?: {
     insertRun: (run: import("../accounting/reconciliation.repository.js").NewReconciliationRun) => Promise<import("@avuny/contracts").ReconciliationRun>

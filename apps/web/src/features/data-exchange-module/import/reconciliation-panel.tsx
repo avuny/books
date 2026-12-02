@@ -104,10 +104,10 @@ export function ReconciliationPanel({ orgId, jobId }: { orgId: string; jobId: st
                       <td className="p-2">{k(`states.${l.state}`)}</td>
                       <td className="p-2">{l.rowNo ?? ""}</td>
                       <td className="p-2" title={l.itemId ?? undefined}>
-                        {shortId(l.itemId)}
+                        {l.itemName ?? shortId(l.itemId)}
                       </td>
                       <td className="p-2" title={l.warehouseId ?? undefined}>
-                        {shortId(l.warehouseId)}
+                        {l.warehouseName ?? shortId(l.warehouseId)}
                       </td>
                       <td className="p-2">{k(`checks.${l.check}`)}</td>
                       <td className="p-2">{l.expected ?? ""}</td>

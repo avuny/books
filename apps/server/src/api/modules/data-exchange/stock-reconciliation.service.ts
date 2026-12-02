@@ -1,3 +1,4 @@
+import { enrichRun } from "./reconciliation-names.js"
 import { DataExchangeErrorCode as Err, type ImportReconciliationResponse, type ReconciliationRun, type StockReconciliation } from "@avuny/contracts"
 import type { ImportJob } from "@avuny/db"
 import { fail, ok } from "@avuny/utils"
@@ -22,6 +23,8 @@ interface Deps {
   postedOpeningTotals?: (orgId: string, sourceIds: readonly string[]) => Promise<Map<string, PostedTotals>>
   /** Read only: stock lines and journal entries of these postings, for the persisted verification. */
   postedOpening?: (orgId: string, sourceIds: readonly string[]) => Promise<Map<string, PostedOpening>>
+  /** Read only display names for the lines of a run. */
+  names?: import("./reconciliation-names.js").NameReader
   /** Append only storage of reconciliation runs. Absent: verification is not available. */
   reconciliation?: {
     insertRun: (run: NewReconciliationRun) => Promise<ReconciliationRun>
@@ -86,7 +89,7 @@ export function createStockReconciliationMethods(d: Deps) {
         rowsChecked: rows.length,
         lines,
       })
-      return ok({ data: { run } satisfies ImportReconciliationResponse })
+      return ok({ data: { run: (await enrichRun(d.names, orgId, run)) ?? run } satisfies ImportReconciliationResponse })
     },
 
     /** The newest stored run of the job, or null when none was run. */
@@ -94,7 +97,7 @@ export function createStockReconciliationMethods(d: Deps) {
       const opened = await openJob(actorId, orgId, jobId)
       if (opened.fail) return opened.fail
       if (!d.reconciliation) return failWith(Err.IMPORT_INVALID_STATE)
-      const run = await d.reconciliation.latestRun(orgId, "import_job", jobId)
+      const run = await enrichRun(d.names, orgId, await d.reconciliation.latestRun(orgId, "import_job", jobId))
       return ok({ data: { run } satisfies ImportReconciliationResponse })
     },
 

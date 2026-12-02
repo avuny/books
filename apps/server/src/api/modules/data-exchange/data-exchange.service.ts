@@ -109,7 +109,7 @@ export function createDataExchangeService(deps: DataExchangeServiceDeps) {
     postOpeningBalances: deps.postOpeningBalances,
   })
 
-  const stockReconciliation = createStockReconciliationMethods({ repo, can, loadVisible, postedOpeningTotals: deps.postedOpeningTotals, postedOpening: deps.postedOpening, reconciliation: deps.reconciliation })
+  const stockReconciliation = createStockReconciliationMethods({ repo, can, loadVisible, postedOpeningTotals: deps.postedOpeningTotals, postedOpening: deps.postedOpening, names: deps.names, reconciliation: deps.reconciliation })
 
   const stockOnHandReports = createStockOnHandMethods({ can, stockOnHand: deps.stockOnHand, getTrialBalance: deps.getTrialBalance, now })
 
