@@ -1,0 +1,234 @@
+{
+  "actions": {
+    "cancel": "إلغاء",
+    "create": "موظف جديد",
+    "delete": "حذف",
+    "edit": "تعديل",
+    "terminate": "إنهاء الخدمة",
+    "view": "عرض",
+    "activate": "تفعيل",
+    "suspend": "إيقاف مؤقت"
+  },
+  "create": {
+    "description": "أضف شخصًا يعمل في مؤسستك.",
+    "submitLabel": "إنشاء الموظف",
+    "submittingLabel": "جارٍ الإنشاء...",
+    "title": "موظف جديد"
+  },
+  "delete": {
+    "description": "سيتم حذف «{name}» حذفًا مؤقتًا. لا يمكن حذف إلا موظف في حالة المسودة وليس له سجل.",
+    "title": "حذف الموظف؟"
+  },
+  "details": {
+    "back": "العودة إلى الموظفين",
+    "createdAt": "أُنشئ في",
+    "sensitiveHidden": "الرقم القومي وتاريخ الميلاد مخفيان. تحتاج إلى صلاحية عرض البيانات الحساسة لرؤيتهما.",
+    "timelineCreated": "تم إنشاء الموظف",
+    "timelineCurrentStatus": "الحالة الحالية",
+    "timelineTitle": "سجل الحالة",
+    "updatedAt": "آخر تحديث",
+    "contactsTitle": "جهات اتصال الطوارئ",
+    "documentsHiddenNote": "المستندات مخفية حتى تتوفر وحدة المرفقات.",
+    "employmentTitle": "التوظيف",
+    "historyTitle": "السجل",
+    "maskedLabel": "مخفي",
+    "maskedReason": "تحتاج إلى صلاحية عرض البيانات الحساسة لرؤية هذا.",
+    "noEmergencyContacts": "لا توجد جهات اتصال طوارئ بعد.",
+    "noHistory": "لا يوجد سجل بعد.",
+    "profileTitle": "الملف الشخصي",
+    "tabs": {
+      "aria": "تبويبات الموظف",
+      "contacts": "جهات الاتصال",
+      "employment": "التوظيف",
+      "history": "السجل",
+      "profile": "الملف الشخصي"
+    }
+  },
+  "empty": {
+    "description": "سيظهر هنا الموظفون الذين تضيفهم.",
+    "title": "لا يوجد موظفون بعد — أضف أول موظف."
+  },
+  "errors": {
+    "HR_EMPLOYEE_ALREADY_TERMINATED": "تم إنهاء خدمة هذا الموظف بالفعل.",
+    "HR_EMPLOYEE_DELETE_NOT_ALLOWED": "لا يمكن حذف إلا موظف في حالة المسودة وليس له سجل.",
+    "HR_EMPLOYEE_INVALID_TRANSITION": "تغيير الحالة هذا غير مسموح به للموظف.",
+    "HR_EMPLOYEE_MANAGER_CYCLE": "لا يمكن أن يكون المدير هو الموظف نفسه أو أحد مرؤوسيه.",
+    "HR_EMPLOYEE_MANAGER_NOT_FOUND": "تعذّر العثور على المدير في هذه المؤسسة.",
+    "HR_EMPLOYEE_MODULE_DISABLED": "الموارد البشرية معطلة لهذه المؤسسة.",
+    "HR_EMPLOYEE_NOT_FOUND": "الموظف غير موجود.",
+    "HR_EMPLOYEE_PARTY_NOT_FOUND": "تعذّر العثور على المورّد المرتبط.",
+    "HR_EMPLOYEE_PARTY_ROLE_NOT_ACTIVE": "المورّد المرتبط لم يعد نشطًا.",
+    "HR_EMPLOYEE_TERMINATE_REASON_REQUIRED": "يلزم تقديم سبب لإنهاء خدمة الموظف.",
+    "HR_EMPLOYEE_USER_ALREADY_LINKED": "عضو المؤسسة هذا مرتبط بالفعل بموظف آخر."
+  },
+  "fields": {
+    "birthDate": {
+      "label": "تاريخ الميلاد",
+      "placeholder": "YYYY-MM-DD"
+    },
+    "branch": {
+      "label": "الفرع",
+      "placeholder": "اختر فرعًا"
+    },
+    "code": {
+      "label": "رمز الموظف"
+    },
+    "department": {
+      "label": "القسم",
+      "placeholder": "اختر قسمًا"
+    },
+    "firstNameAr": {
+      "label": "الاسم الأول (بالعربية)",
+      "placeholder": "مثال: سارة أحمد"
+    },
+    "firstNameEn": {
+      "label": "الاسم الأول (بالإنجليزية)",
+      "placeholder": "مثال: Sara Ahmed"
+    },
+    "hireDate": {
+      "label": "تاريخ التعيين",
+      "placeholder": "YYYY-MM-DD"
+    },
+    "lastNameAr": {
+      "label": "اسم العائلة (بالعربية)",
+      "placeholder": "مثال: سارة أحمد"
+    },
+    "lastNameEn": {
+      "label": "اسم العائلة (بالإنجليزية)",
+      "placeholder": "مثال: Sara Ahmed"
+    },
+    "manager": {
+      "label": "المدير المباشر",
+      "placeholder": "اختر مديرًا"
+    },
+    "nationalId": {
+      "label": "رقم الهوية الوطنية",
+      "placeholder": "مثال: 29001011234567"
+    },
+    "party": {
+      "label": "طرف المورّد المرتبط",
+      "placeholder": "اختر طرف مورّد"
+    },
+    "position": {
+      "label": "المنصب",
+      "placeholder": "اختر منصبًا"
+    },
+    "status": {
+      "label": "الحالة",
+      "placeholder": "اختر حالة"
+    },
+    "terminationDate": {
+      "label": "تاريخ إنهاء الخدمة",
+      "placeholder": "YYYY-MM-DD"
+    },
+    "user": {
+      "label": "العضو المرتبط",
+      "placeholder": "اختر عضوًا"
+    },
+    "branchId": {
+      "label": "الفرع",
+      "placeholder": "اختر فرعًا"
+    },
+    "departmentId": {
+      "label": "القسم",
+      "placeholder": "اختر قسمًا"
+    },
+    "managerId": {
+      "label": "المدير المباشر",
+      "placeholder": "اختر مديرًا"
+    },
+    "partyId": {
+      "label": "المورّد المرتبط"
+    },
+    "positionId": {
+      "label": "المنصب",
+      "placeholder": "اختر منصبًا"
+    },
+    "terminationReason": {
+      "label": "سبب الإنهاء",
+      "placeholder": "اكتب سبب إنهاء الخدمة"
+    },
+    "userId": {
+      "label": "عضو المؤسسة المرتبط"
+    }
+  },
+  "labels": {
+    "statuses": {
+      "ACTIVE": "نشط",
+      "DRAFT": "مسودة",
+      "ON_LEAVE": "في إجازة",
+      "SUSPENDED": "موقوف",
+      "TERMINATED": "منتهية خدمته"
+    }
+  },
+  "list": {
+    "description": "سجل واحد لكل شخص يعمل في مؤسستك.",
+    "filters": {
+      "allBranches": "كل الفروع",
+      "allDepartments": "كل الأقسام",
+      "branch": "الفرع",
+      "clear": "مسح عوامل التصفية",
+      "department": "القسم",
+      "branchPlaceholder": "كل الفروع",
+      "departmentPlaceholder": "كل الأقسام"
+    },
+    "search": {
+      "clear": "مسح البحث",
+      "placeholder": "ابحث بالاسم أو الرمز..."
+    },
+    "tabs": {
+      "ACTIVE": "نشط",
+      "DRAFT": "مسودة",
+      "ON_LEAVE": "في إجازة",
+      "SUSPENDED": "موقوف",
+      "TERMINATED": "منتهية خدمته",
+      "all": "الكل",
+      "aria": "تصفية حسب الحالة"
+    },
+    "title": "الموظفون"
+  },
+  "msgs": {
+    "EMPLOYEES_LISTED": "تم استرجاع الموظفين بنجاح.",
+    "EMPLOYEE_CREATED": "تم إنشاء الموظف بنجاح.",
+    "EMPLOYEE_DELETED": "تم حذف الموظف.",
+    "EMPLOYEE_TERMINATED": "تم إنهاء خدمة الموظف.",
+    "EMPLOYEE_UPDATED": "تم تحديث الموظف بنجاح."
+  },
+  "pagination": {
+    "goTo": "الانتقال إلى الصفحة {page}",
+    "nav": "التنقل بين الصفحات",
+    "next": "التالي",
+    "pageOf": "الصفحة {page} من {pageCount}",
+    "previous": "السابق",
+    "rowsPerPage": "عدد الصفوف في الصفحة",
+    "summary": "{from}–{to} من {total}"
+  },
+  "table": {
+    "actions": "الإجراءات",
+    "actionsFor": "إجراءات {name}",
+    "branch": "الفرع",
+    "code": "الرمز",
+    "created": "أُنشئ في",
+    "department": "القسم",
+    "hireDate": "تاريخ التعيين",
+    "name": "الاسم",
+    "status": "الحالة",
+    "unknownManager": "مدير غير معروف"
+  },
+  "terminate": {
+    "description": "سيتم إنهاء خدمة «{name}». إنهاء الخدمة يُبقي كل السجل ولا يمكن التراجع عنه.",
+    "reason": {
+      "label": "السبب",
+      "placeholder": "لماذا يتم إنهاء خدمة هذا الموظف؟"
+    },
+    "submitLabel": "إنهاء الخدمة",
+    "submittingLabel": "جارٍ إنهاء الخدمة...",
+    "title": "إنهاء خدمة الموظف"
+  },
+  "update": {
+    "description": "حدّث بيانات هذا الموظف.",
+    "submitLabel": "حفظ التغييرات",
+    "submittingLabel": "جارٍ الحفظ...",
+    "title": "تعديل الموظف"
+  }
+}

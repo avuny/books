@@ -259,6 +259,10 @@
     "confirmYes": "Switch on",
     "confirmNo": "Cancel",
     "items": {
+      "attachments": {
+        "name": "File attachments",
+        "description": "Attach files, such as scans and PDFs, to invoices, bills and items. Switching it off hides the file panels and stops new uploads. Existing files stay and can still be downloaded."
+      },
       "multi_unit": {
         "name": "Multiple units of measure",
         "description": "Extra units with conversion factors, such as boxes and pieces, and a unit picker on document lines."

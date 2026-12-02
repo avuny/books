@@ -677,6 +677,11 @@ export class FakeInvoicePort implements InvoicePort {
     msg: "ok",
   })
   listResult: Result<Record<string, unknown>[], string> = ok({ data: [], msg: "ok" })
+  /** Default: not found, so the "invoice not posted yet" test stays green unless a test seeds a POSTED invoice. */
+  getResult: Result<Record<string, unknown>, string> = fail({
+    error: "SALES_INVOICE_NOT_FOUND",
+    msg: "Sales invoice not found",
+  })
 
   async createFromDelivery(actorId: string, orgId: string, deliveryId: string, input: unknown) {
     void actorId
@@ -697,6 +702,12 @@ export class FakeInvoicePort implements InvoicePort {
     void salesOrderId
     void status
     return this.listResult as never
+  }
+  async get(actorId: string, orgId: string, invoiceId: string) {
+    void actorId
+    void orgId
+    void invoiceId
+    return this.getResult as never
   }
 }
 

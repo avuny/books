@@ -80,6 +80,11 @@
       "import": "./dist/data-exchange/index.js",
       "default": "./dist/data-exchange/index.js"
     },
+    "./employee": {
+      "types": "./dist/employee/index.d.ts",
+      "import": "./dist/employee/index.js",
+      "default": "./dist/employee/index.js"
+    },
     "./entitlement": {
       "types": "./dist/entitlement/index.d.ts",
       "import": "./dist/entitlement/index.js",
@@ -159,6 +164,11 @@
       "types": "./dist/organization-user/index.d.ts",
       "import": "./dist/organization-user/index.js",
       "default": "./dist/organization-user/index.js"
+    },
+    "./org-structure": {
+      "types": "./dist/org-structure/index.d.ts",
+      "import": "./dist/org-structure/index.js",
+      "default": "./dist/org-structure/index.js"
     },
     "./party": {
       "types": "./dist/party/index.d.ts",

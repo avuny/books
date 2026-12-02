@@ -18,6 +18,7 @@ import { activityRoutes } from "./modules/activity/index.js"
 import { adminRoutes } from "./modules/admin/index.js"
 import { assemblyCostTypeRoutes } from "./modules/assembly-cost-type/index.js"
 import { assemblyOrderRoutes } from "./modules/assembly-order/index.js"
+import { attachmentRoutes } from "./modules/attachment/index.js"
 import { authRoutes } from "./modules/auth/index.js"
 import { batchRoutes } from "./modules/batch/index.js"
 import { billOfMaterialsRoutes } from "./modules/bill-of-materials/index.js"
@@ -27,6 +28,7 @@ import { customerPaymentRoutes } from "./modules/customer-payment/index.js"
 import { posSaleRoutes } from "./modules/pos-sale/index.js"
 import { dashboardRoutes } from "./modules/dashboard/index.js"
 import { dataExchangeRoutes } from "./modules/data-exchange/index.js"
+import { employeeRoutes } from "./modules/employee/index.js"
 import { geoRoutes } from "./modules/geo/index.js"
 import { inventoryAdjustmentRoutes } from "./modules/inventory-adjustment/index.js"
 import { inventoryTransferRoutes } from "./modules/inventory-transfer/index.js"
@@ -34,6 +36,7 @@ import { itemRoutes } from "./modules/item/index.js"
 import { itemCategoryRoutes } from "./modules/item-category/index.js"
 import { leadRoutes } from "./modules/lead/index.js"
 import { opportunityRoutes } from "./modules/opportunity/index.js"
+import { orgStructureRoutes } from "./modules/org-structure/index.js"
 import { organizationRoutes } from "./modules/organization/index.js"
 import { organizationFeatureRoutes } from "./modules/organization-feature/index.js"
 import { organizationInvitationRoutes } from "./modules/organization-invitation/index.js"
@@ -143,6 +146,7 @@ app.route("/activity", activityRoutes)
 app.route("/admin", adminRoutes)
 app.route("/assemblyCostType", assemblyCostTypeRoutes)
 app.route("/assemblyOrder", assemblyOrderRoutes)
+app.route("/attachment", attachmentRoutes)
 app.route("/auth", authRoutes)
 app.route("/batch", batchRoutes)
 app.route("/billOfMaterials", billOfMaterialsRoutes)
@@ -150,6 +154,7 @@ app.route("/billing", billingRoutes)
 app.route("/customerPayment", customerPaymentRoutes)
 app.route("/dashboard", dashboardRoutes)
 app.route("/dataExchange", dataExchangeRoutes)
+app.route("/employee", employeeRoutes)
 app.route("/geo", geoRoutes)
 app.route("/posSale", posSaleRoutes)
 app.route("/inventoryAdjustment", inventoryAdjustmentRoutes)
@@ -159,6 +164,7 @@ app.route("/itemCategory", itemCategoryRoutes)
 app.route("/lead", leadRoutes)
 app.route("/opportunity", opportunityRoutes)
 app.route("/campaign", campaignRoutes)
+app.route("/orgStructure", orgStructureRoutes)
 app.route("/organizations", organizationRoutes)
 app.route("/organizationFeature", organizationFeatureRoutes)
 app.route("/organization-invitations", organizationInvitationRoutes)

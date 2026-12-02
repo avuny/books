@@ -29,6 +29,8 @@ import {
 } from "../sales-invoice-api"
 import { formatQuantity } from "@/lib/format-quantity"
 
+import { AttachmentsPanel } from "../../attachment-module"
+
 type Props = { orgId: string; invoiceId: string; onBack: () => void }
 
 function Field({ label, value }: { label: string; value: React.ReactNode }) {
@@ -167,6 +169,8 @@ export function SalesInvoiceDetails({ orgId, invoiceId, onBack }: Props) {
           </table>
         </div>
       </section>
+
+      <AttachmentsPanel orgId={orgId} targetType="sales_invoice" targetId={invoice.id} />
 
       {dialog === "edit" ? <EditInvoiceDialog orgId={orgId} invoice={invoice} onClose={() => setDialog(null)} /> : null}
       {dialog === "credit" ? <InvoiceCreditNoteDialog orgId={orgId} invoice={invoice} onClose={() => setDialog(null)} /> : null}

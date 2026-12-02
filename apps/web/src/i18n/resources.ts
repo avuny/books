@@ -1,4 +1,8 @@
 import {
+  attachmentTranslationsAr,
+  attachmentTranslationsEn,
+} from "@avuny/contracts/attachment"
+import {
   accountingTranslationsAr,
   accountingTranslationsEn,
 } from "@avuny/contracts/accounting"
@@ -34,6 +38,14 @@ import {
   dataExchangeTranslationsAr,
   dataExchangeTranslationsEn,
 } from "@avuny/contracts/data-exchange"
+import {
+  employeeTranslationsAr,
+  employeeTranslationsEn,
+} from "@avuny/contracts/employee"
+import {
+  orgStructureTranslationsAr,
+  orgStructureTranslationsEn,
+} from "@avuny/contracts/org-structure"
 import {
   inventoryAdjustmentTranslationsAr,
   inventoryAdjustmentTranslationsEn,
@@ -158,6 +170,8 @@ export const resources = {
     crm: leadTranslationsEn,
     dashboard: dashboardTranslationsEn,
     "data-exchange": dataExchangeTranslationsEn,
+    employee: employeeTranslationsEn,
+    "org-structure": orgStructureTranslationsEn,
     "inventory-adjustment": inventoryAdjustmentTranslationsEn,
     "inventory-costing": inventoryCostingTranslationsEn,
     "inventory-transfer": inventoryTransferTranslationsEn,
@@ -178,6 +192,7 @@ export const resources = {
     "sales-credit-note": salesCreditNoteTranslationsEn,
     "pos-sale": posSaleTranslationsEn,
     "sales-delivery": salesDeliveryTranslationsEn,
+    attachment: attachmentTranslationsEn,
     "sales-invoice": salesInvoiceTranslationsEn,
     "sales-order": salesOrderTranslationsEn,
     "stock-movement": stockMovementTranslationsEn,
@@ -202,6 +217,8 @@ export const resources = {
     crm: leadTranslationsAr,
     dashboard: dashboardTranslationsAr,
     "data-exchange": dataExchangeTranslationsAr,
+    employee: employeeTranslationsAr,
+    "org-structure": orgStructureTranslationsAr,
     "inventory-adjustment": inventoryAdjustmentTranslationsAr,
     "inventory-costing": inventoryCostingTranslationsAr,
     "inventory-transfer": inventoryTransferTranslationsAr,
@@ -222,6 +239,7 @@ export const resources = {
     "sales-credit-note": salesCreditNoteTranslationsAr,
     "pos-sale": posSaleTranslationsAr,
     "sales-delivery": salesDeliveryTranslationsAr,
+    attachment: attachmentTranslationsAr,
     "sales-invoice": salesInvoiceTranslationsAr,
     "sales-order": salesOrderTranslationsAr,
     "stock-movement": stockMovementTranslationsAr,

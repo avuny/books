@@ -31,9 +31,33 @@ describe("document quota service (real database)", () => {
     const t = await createTestApp()
     const { org } = await createUserWithOrganization(t.app)
     orgId = org.id
+    await getEntitlementSnapshot(db, orgId)
+    await db
+      .update(organizationEntitlements)
+      .set({
+        resolved: sql`jsonb_set(resolved, '{limits}', coalesce(resolved->'limits', '{}'::jsonb) || ${JSON.stringify(
+          { [KEY]: 1000, [OTHER]: 1000 }
+        )}::jsonb)`,
+      })
+      .where(eq(organizationEntitlements.orgId, orgId))
   })
 
-  // This organization has no limit in its snapshot, which reads as unlimited.
+  it("refuses a type with no limit in the snapshot, never unlimited", async () => {
+    await db
+      .update(organizationEntitlements)
+      .set({
+        resolved: sql`jsonb_set(resolved, '{limits}', (resolved->'limits') - 'limit.sales_credit_notes_per_month')`,
+      })
+      .where(eq(organizationEntitlements.orgId, orgId))
+    const r = await consumeDocumentQuota(db, {
+      orgId,
+      quotaKey: "limit.sales_credit_notes_per_month",
+      documentId: randomUUID(),
+      createdAt: AT,
+      timezone: "UTC",
+    })
+    expect(r).toMatchObject({ ok: false, limit: 0 })
+  })
 
   it("counts a document once and ignores a retry of the same document", async () => {
     const documentId = randomUUID()

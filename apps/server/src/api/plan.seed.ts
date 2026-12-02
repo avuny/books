@@ -1,3 +1,4 @@
+import { ATTACHMENT_STARTER_LIMITS } from "@avuny/contracts/attachment"
 import {
   STARTER_FEATURES,
   STARTER_LIMITS,
@@ -242,7 +243,7 @@ export async function backfillStarterLimits(
     const done = new Set(
       (row.metadata as { limitBackfill?: string[] }).limitBackfill ?? []
     )
-    const todo = STARTER_LIMITS.filter(
+    const todo = [...STARTER_LIMITS, ...ATTACHMENT_STARTER_LIMITS].filter(
       (l) => l.plan === def.code && !done.has(l.key)
     )
     if (todo.length === 0) continue
