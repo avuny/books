@@ -8,6 +8,8 @@ import {
   matchMappingTemplates,
   getImportAnalysis,
   getImportJob,
+  getImportReconciliation,
+  verifyImportReconciliation,
   listImportJobs,
   getImportPreview,
   getOpeningBalancesPreview,
@@ -28,6 +30,7 @@ import type {
   MappingTemplateDto,
   AdvanceImportResponse,
   ImportJobDto,
+  ImportReconciliationResponse,
   ImportPreviewResponse,
   OpeningBalancesPreview,
   ImportRejectedReport,
@@ -117,4 +120,14 @@ export async function fetchOpeningBalancesPreview(orgId: string, jobId: string) 
 
 export async function postOpeningBalances(orgId: string, jobId: string, body: { date: string; confirmation: string }) {
   return unwrap<{ journalEntryId: string; job: ImportJobDto }>(await postOpeningBalancesImport(orgId, jobId, body as never))
+}
+
+/** The newest stored reconciliation run of an opening stock job, or null when none was run. */
+export async function fetchImportReconciliation(orgId: string, jobId: string) {
+  return unwrap<ImportReconciliationResponse>((await getImportReconciliation(orgId, jobId)) as never).run
+}
+
+/** Runs the read only verification and stores the result as a new run. Never changes stock or the journal. */
+export async function runImportReconciliation(orgId: string, jobId: string) {
+  return unwrap<ImportReconciliationResponse>((await verifyImportReconciliation(orgId, jobId)) as never).run
 }

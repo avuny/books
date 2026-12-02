@@ -120,6 +120,7 @@ describe("lead form defaults", () => {
       status: "NEW",
       disqualifiedReason: null,
       convertedPartyId: null,
+      campaignId: null,
       createdAt: "2026-11-29T00:00:00.000Z",
       updatedAt: "2026-11-29T00:00:00.000Z",
       deletedAt: null,

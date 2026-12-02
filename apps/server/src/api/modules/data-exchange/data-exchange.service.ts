@@ -1,3 +1,4 @@
+import { reconciliationJobWarnings } from "./reconciliation-warning.js"
 import {
   DataExchangeErrorCode as Err,
   dataExchangeTranslationsEn,
@@ -108,7 +109,7 @@ export function createDataExchangeService(deps: DataExchangeServiceDeps) {
     postOpeningBalances: deps.postOpeningBalances,
   })
 
-  const stockReconciliation = createStockReconciliationMethods({ repo, can, loadVisible, postedOpeningTotals: deps.postedOpeningTotals })
+  const stockReconciliation = createStockReconciliationMethods({ repo, can, loadVisible, postedOpeningTotals: deps.postedOpeningTotals, postedOpening: deps.postedOpening, reconciliation: deps.reconciliation })
 
   const stockOnHandReports = createStockOnHandMethods({ can, stockOnHand: deps.stockOnHand, getTrialBalance: deps.getTrialBalance, now })
 
@@ -289,7 +290,14 @@ export function createDataExchangeService(deps: DataExchangeServiceDeps) {
       if (!job) return failWith(Err.DATA_EXCHANGE_JOB_NOT_FOUND)
       const holdsEntity = held.some((h) => h.canImport && h.key === job.entity)
       if (job.createdBy !== actorId && !holdsEntity) return failWith(Err.DATA_EXCHANGE_JOB_NOT_FOUND)
-      return ok({ data: toImportJobDto(job, now()) })
+      const dto = toImportJobDto(job, now())
+      // Read only: the latest stored reconciliation run of an opening stock job becomes a job warning.
+      if (job.entity === "item_opening_stock" && deps.reconciliation) {
+        const run = await deps.reconciliation.latestRun(orgId, "import_job", jobId)
+        const warnings = reconciliationJobWarnings(run)
+        if (warnings.length > 0) return ok({ data: { ...dto, warnings } })
+      }
+      return ok({ data: dto })
     },
 
     async listJobs(actorId: string, orgId: string, query: ListImportJobsQuery) {

@@ -72,10 +72,31 @@ export interface LeadServiceDeps {
   modules: ModuleGate
   party: PartyPort
   /**
+   * Campaign attribution (CAM-P2-03, issue #240): validate a `campaign_id`
+   * supplied at lead creation — the campaign must exist, belong to the
+   * same organization, and be DRAFT or ACTIVE. Optional so existing
+   * callers keep working; when absent, a supplied campaign_id is rejected
+   * (fail closed). Type-only import — no runtime cycle with the campaign
+   * module.
+   */
+  campaigns?: CampaignAttributionPort
+  /**
    * Deal link (DEAL-P2-01, issue #237): set `party_id` on the Lead's
    * open Deals at conversion (SPEC §2.3). Optional so existing callers
    * keep working; when absent the link is skipped. Type-only import —
    * no runtime cycle with the opportunity module.
    */
   opportunities?: OpportunityLinkPort
+}
+
+/**
+ * Campaign attribution port (CAM-R2). The campaign module owns the
+ * campaign rows; the lead service only asks whether a campaign may
+ * receive attribution. `status` is the campaign's current status string.
+ */
+export interface CampaignAttributionPort {
+  findAttributableCampaign(
+    orgId: string,
+    campaignId: string
+  ): Promise<{ id: string; status: string } | null>
 }

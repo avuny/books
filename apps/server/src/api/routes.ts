@@ -22,6 +22,7 @@ import { authRoutes } from "./modules/auth/index.js"
 import { batchRoutes } from "./modules/batch/index.js"
 import { billOfMaterialsRoutes } from "./modules/bill-of-materials/index.js"
 import { billingRoutes } from "./modules/billing/index.js"
+import { campaignRoutes } from "./modules/campaign/index.js"
 import { customerPaymentRoutes } from "./modules/customer-payment/index.js"
 import { posSaleRoutes } from "./modules/pos-sale/index.js"
 import { dashboardRoutes } from "./modules/dashboard/index.js"
@@ -164,6 +165,7 @@ app.route("/item", itemRoutes)
 app.route("/itemCategory", itemCategoryRoutes)
 app.route("/lead", leadRoutes)
 app.route("/opportunity", opportunityRoutes)
+app.route("/campaign", campaignRoutes)
 app.route("/organizations", organizationRoutes)
 app.route("/organizationFeature", organizationFeatureRoutes)
 app.route("/organization-invitations", organizationInvitationRoutes)
