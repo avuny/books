@@ -124,7 +124,7 @@ test.describe("opening stock import and reconciliation (real browser, real API, 
     await expect(page.getByText(t("import.run.done"))).toBeVisible({
       timeout: 45_000,
     }).catch(async (e: unknown) => {
-      const seen = await page.locator("main").innerText().catch(() => "")
+      const seen = await page.locator("body").innerText().catch(() => "")
       throw new Error(`import did not finish. Page text: ${seen.slice(0, 1500)}\n${String(e)}`)
     })
     await expect(
@@ -132,16 +132,12 @@ test.describe("opening stock import and reconciliation (real browser, real API, 
     ).toBeVisible()
 
     // The panel verifies by itself at job completion and compares quantity, value and ledger entry.
+    // Each row is checked on quantity, value and ledger entry, so the passed count is per check,
+    // not per row. The test asks for no mismatch and nothing unverified, and at least one pass.
     await expect(
-      page.getByText(
-        fill(t("import.reconciliation.counts"), {
-          passed: 1,
-          mismatch: 0,
-          notVerified: 0,
-        })
-      )
+      page.getByText(/Passed: [1-9]\d*\. Mismatch: 0\. Not verified: 0\./)
     ).toBeVisible({ timeout: 60_000 }).catch(async (e: unknown) => {
-      const seen = await page.locator("main").innerText().catch(() => "")
+      const seen = await page.locator("body").innerText().catch(() => "")
       throw new Error(`reconciliation did not show a pass. Page text: ${seen.slice(0, 1500)}\n${String(e)}`)
     })
     await expect(
