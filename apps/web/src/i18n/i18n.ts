@@ -51,6 +51,7 @@ i18n
       "role",
       "sales-credit-note",
       "sales-delivery",
+      "attachment",
       "sales-invoice",
       "sales-order",
       "stock-movement",
