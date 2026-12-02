@@ -9,6 +9,7 @@ import type billOfMaterialsEn from "./locales/bill-of-materials/en.json"
 import type campaignEn from "./locales/campaign/en.json"
 import type customerPaymentEn from "./locales/customer-payment/en.json"
 import type dashboardEn from "./locales/dashboard/en.json"
+import type employeeEn from "./locales/employee/en.json"
 import type geoEn from "./locales/geo/en.json"
 import type inventoryAdjustmentEn from "./locales/inventory-adjustment/en.json"
 import type inventoryCostingEn from "./locales/inventory-costing/en.json"
@@ -54,6 +55,7 @@ type BillOfMaterialsMessages = typeof billOfMaterialsEn
 type CampaignMessages = typeof campaignEn
 type CustomerPaymentMessages = typeof customerPaymentEn
 type DashboardMessages = typeof dashboardEn
+type EmployeeMessages = typeof employeeEn
 type GeoMessages = typeof geoEn
 type InventoryAdjustmentMessages = typeof inventoryAdjustmentEn
 type InventoryCostingMessages = typeof inventoryCostingEn
@@ -107,6 +109,7 @@ declare module "i18next" {
       "customer-payment": CustomerPaymentMessages
       customerPayment: CustomerPaymentMessages
       dashboard: DashboardMessages
+      employee: EmployeeMessages
       geo: GeoMessages
       "inventory-adjustment": InventoryAdjustmentMessages
       inventoryAdjustment: InventoryAdjustmentMessages

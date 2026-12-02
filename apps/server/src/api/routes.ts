@@ -25,12 +25,12 @@ import { billOfMaterialsRoutes } from "./modules/bill-of-materials/index.js"
 import { billingRoutes } from "./modules/billing/index.js"
 import { campaignRoutes } from "./modules/campaign/index.js"
 import { customerPaymentRoutes } from "./modules/customer-payment/index.js"
-import { posSaleRoutes } from "./modules/pos-sale/index.js"
 import { dashboardRoutes } from "./modules/dashboard/index.js"
 import { dataExchangeRoutes } from "./modules/data-exchange/index.js"
 import { employeeRoutes } from "./modules/employee/index.js"
 import { geoRoutes } from "./modules/geo/index.js"
 import { inventoryAdjustmentRoutes } from "./modules/inventory-adjustment/index.js"
+import { inventoryCostingReportRoutes } from "./modules/inventory-costing/index.js"
 import { inventoryTransferRoutes } from "./modules/inventory-transfer/index.js"
 import { itemRoutes } from "./modules/item/index.js"
 import { itemCategoryRoutes } from "./modules/item-category/index.js"
@@ -44,6 +44,7 @@ import { otpRoutes } from "./modules/otp/index.js"
 import { partyRoutes } from "./modules/party/index.js"
 import { paymentAccountRoutes } from "./modules/payment-account/index.js"
 import { paymentTermRoutes } from "./modules/payment-term/index.js"
+import { posSaleRoutes } from "./modules/pos-sale/index.js"
 import { purchaseOrderRoutes } from "./modules/purchase-order/index.js"
 import { purchaseReceiptRoutes } from "./modules/purchase-receipt/index.js"
 import { purchaseReturnRoutes } from "./modules/purchase-return/index.js"
@@ -54,7 +55,6 @@ import { salesDeliveryRoutes } from "./modules/sales-delivery/index.js"
 import { salesInvoiceRoutes } from "./modules/sales-invoice/index.js"
 import { salesOrderRoutes } from "./modules/sales-order/index.js"
 import { sidebarRoutes } from "./modules/sidebar/index.js"
-import { inventoryCostingReportRoutes } from "./modules/inventory-costing/index.js"
 import { stockMovementRoutes } from "./modules/stock-movement/index.js"
 import { supplierCreditNoteRoutes } from "./modules/supplier-credit-note/index.js"
 import { syncRoutes } from "./modules/sync/index.js"
@@ -150,19 +150,19 @@ app.route("/auth", authRoutes)
 app.route("/batch", batchRoutes)
 app.route("/billOfMaterials", billOfMaterialsRoutes)
 app.route("/billing", billingRoutes)
+app.route("/campaign", campaignRoutes)
 app.route("/customerPayment", customerPaymentRoutes)
 app.route("/dashboard", dashboardRoutes)
 app.route("/dataExchange", dataExchangeRoutes)
 app.route("/employee", employeeRoutes)
 app.route("/geo", geoRoutes)
-app.route("/posSale", posSaleRoutes)
 app.route("/inventoryAdjustment", inventoryAdjustmentRoutes)
+app.route("/inventoryCosting", inventoryCostingReportRoutes)
 app.route("/inventoryTransfer", inventoryTransferRoutes)
 app.route("/item", itemRoutes)
 app.route("/itemCategory", itemCategoryRoutes)
 app.route("/lead", leadRoutes)
 app.route("/opportunity", opportunityRoutes)
-app.route("/campaign", campaignRoutes)
 app.route("/organizations", organizationRoutes)
 app.route("/organizationFeature", organizationFeatureRoutes)
 app.route("/organization-invitations", organizationInvitationRoutes)
@@ -171,6 +171,7 @@ app.route("/otp", otpRoutes)
 app.route("/party", partyRoutes)
 app.route("/paymentAccount", paymentAccountRoutes)
 app.route("/paymentTerm", paymentTermRoutes)
+app.route("/posSale", posSaleRoutes)
 app.route("/purchaseOrder", purchaseOrderRoutes)
 app.route("/purchaseReceipt", purchaseReceiptRoutes)
 app.route("/purchaseReturn", purchaseReturnRoutes)
@@ -181,7 +182,6 @@ app.route("/salesDelivery", salesDeliveryRoutes)
 app.route("/salesInvoice", salesInvoiceRoutes)
 app.route("/salesOrder", salesOrderRoutes)
 app.route("/sidebar", sidebarRoutes)
-app.route("/inventoryCosting", inventoryCostingReportRoutes)
 app.route("/stockMovement", stockMovementRoutes)
 app.route("/supplierCreditNote", supplierCreditNoteRoutes)
 app.route("/sync", syncRoutes)
