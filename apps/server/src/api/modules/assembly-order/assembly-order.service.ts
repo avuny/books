@@ -549,7 +549,11 @@ export function createAssemblyOrderService(deps: AssemblyOrderServiceDeps) {
      */
     async post(actorId: string, orgId: string, id: string): Promise<Result<AssemblyOrderDetailDto, Code>> {
       if (!(await can(actorId, P.POST, orgId))) return forbidden()
-      if (!deps.stock || !deps.batches || !deps.accounting || !deps.itemExpiry) {
+      const stockPort = deps.stock
+      const batchesPort = deps.batches
+      const accountingPort = deps.accounting
+      const expiryPort = deps.itemExpiry
+      if (!stockPort || !batchesPort || !accountingPort || !expiryPort) {
         throw new Error("The assembly post ports are not wired")
       }
       return repo.transaction(async (tx) => {
@@ -567,7 +571,7 @@ export function createAssemblyOrderService(deps: AssemblyOrderServiceDeps) {
         if (!header.ok) return failWith(header.code, header.vars)
         const settings = header.value
         // R24 (Q10): the assembly date must sit in an open accounting period.
-        if (await deps.accounting.isPeriodClosed(orgId, locked.assemblyDate, tx)) {
+        if (await accountingPort.isPeriodClosed(orgId, locked.assemblyDate, tx)) {
           return failWith(Err.ASSEMBLY_PERIOD_CLOSED, { date: locked.assemblyDate })
         }
 
@@ -595,7 +599,7 @@ export function createAssemblyOrderService(deps: AssemblyOrderServiceDeps) {
           if (!(await deps.costTypes.findActive(orgId, line.costTypeId, tx))) return failWith(Err.ASSEMBLY_COST_TYPE_INVALID)
         }
         const additionalCost = agg.costLines.reduce((sum, l) => sum + BigInt(l.amountMinor), 0n)
-        if (additionalCost > 0n && !(await deps.accounting.hasMapping(orgId, "ASSEMBLY_COST_ABSORBED", tx))) {
+        if (additionalCost > 0n && !(await accountingPort.hasMapping(orgId, "ASSEMBLY_COST_ABSORBED", tx))) {
           return failWith(Err.ASSEMBLY_MAPPING_MISSING)
         }
 
@@ -606,10 +610,10 @@ export function createAssemblyOrderService(deps: AssemblyOrderServiceDeps) {
         for (const c of agg.components) {
           const item = itemInfos.get(c.itemId)!
           if (item.isBatchTracked) {
-            const pool = (await deps.batches.listAllocatable(orgId, c.itemId, c.fromLocationId, tx)).filter((b) => b.issuable)
+            const pool = (await batchesPort.listAllocatable(orgId, c.itemId, c.fromLocationId, tx)).filter((b) => b.issuable)
             if (c.batchId) {
               const chosen = pool.find((b) => b.batchId === c.batchId)
-              const info = await deps.batches.findForPosting(orgId, [c.batchId], tx)
+              const info = await batchesPort.findForPosting(orgId, [c.batchId], tx)
               if (!chosen || info.get(c.batchId)?.itemId !== c.itemId) return failWith(Err.ASSEMBLY_BATCH_UNAVAILABLE)
               if (toScaled6(chosen.available) < toScaled6(c.baseQty)) {
                 return failWith(Err.ASSEMBLY_INSUFFICIENT_STOCK, { item: item.name, required: c.baseQty, available: chosen.available })
@@ -653,7 +657,7 @@ export function createAssemblyOrderService(deps: AssemblyOrderServiceDeps) {
             if (cap && output.expiresOn > cap) return failWith(Err.ASSEMBLY_OUTPUT_EXPIRY_AFTER_COMPONENT, { cap })
             outputExpiry = output.expiresOn
           } else {
-            const shelf = await deps.itemExpiry.findExpirySettings(orgId, output.itemId, tx)
+            const shelf = await expiryPort.findExpirySettings(orgId, output.itemId, tx)
             if (!shelf?.defaultShelfLifeValue || !shelf.defaultShelfLifeUnit) return failWith(Err.ASSEMBLY_OUTPUT_EXPIRY_REQUIRED)
             const d = new Date(`${locked.assemblyDate}T00:00:00Z`)
             if (shelf.defaultShelfLifeUnit === "DAY") d.setUTCDate(d.getUTCDate() + shelf.defaultShelfLifeValue)
@@ -666,7 +670,7 @@ export function createAssemblyOrderService(deps: AssemblyOrderServiceDeps) {
 
         // 5. consume movement; the engine costs every line (R16). A costing failure aborts before
         // anything else is written (R17).
-        const consume = await deps.stock.post(
+        const consume = await stockPort.post(
           actorId,
           orgId,
           {
@@ -711,7 +715,7 @@ export function createAssemblyOrderService(deps: AssemblyOrderServiceDeps) {
         // 8. output batch (R13): typed number or ASM-<order number>, manufactured on the assembly date.
         let outputBatchId: string | null = null
         if (outItem.isBatchTracked) {
-          const ensured = await deps.batches.ensureBatches(
+          const ensured = await batchesPort.ensureBatches(
             orgId,
             output.itemId,
             [{ number: output.batchNumber ?? defaultAssemblyBatchNumber(locked.number), manufacturedOn: locked.assemblyDate, expiresOn: outputExpiry }],
@@ -722,7 +726,7 @@ export function createAssemblyOrderService(deps: AssemblyOrderServiceDeps) {
         }
 
         // 9 + 10. produce movement with the inherited consume cost plus the additional cost (R19).
-        const produce = await deps.stock.post(
+        const produce = await stockPort.post(
           actorId,
           orgId,
           {
@@ -758,7 +762,7 @@ export function createAssemblyOrderService(deps: AssemblyOrderServiceDeps) {
         // 11. the journal only when the additional cost is above zero; a failure rolls back (R25).
         let journalEntryId: string | null = null
         if (additionalCost > 0n) {
-          const journal = await deps.accounting.postBusinessEvent(
+          const journal = await accountingPort.postBusinessEvent(
             actorId,
             orgId,
             {

@@ -726,7 +726,8 @@ describe("assembly order service", () => {
       expect(posted.success).toBe(true)
 
       expect(world.stockCalls).toHaveLength(2)
-      const [consume, produce] = world.stockCalls
+      const consume = world.stockCalls[0]!
+      const produce = world.stockCalls[1]!
       expect(consume.input.type).toBe("assembly_consume")
       expect(consume.input.sourceType).toBe("assembly_order_consume")
       expect(consume.opts?.engineCosted).toBe(true)
@@ -756,7 +757,7 @@ describe("assembly order service", () => {
       const created = await world.service.create(
         ACTOR,
         ORG,
-        world.baseInput({ costLines: [{ costTypeId: "ct-1", amountMinor: "500" }] })
+        world.baseInput({ costLines: [{ costTypeId: "ct-1", amountMinor: "500", scalesWithQty: false }] })
       )
       const id = (created as any).data.id as string
       world.setConsumeValues({ "mov-assembly_consume-line-0": "300" })
@@ -777,7 +778,7 @@ describe("assembly order service", () => {
       const created = await world.service.create(
         ACTOR,
         ORG,
-        world.baseInput({ costLines: [{ costTypeId: "ct-1", amountMinor: "500" }] })
+        world.baseInput({ costLines: [{ costTypeId: "ct-1", amountMinor: "500", scalesWithQty: false }] })
       )
       const id = (created as any).data.id as string
       world.setConsumeValues({ "mov-assembly_consume-line-0": "300" })
@@ -793,7 +794,7 @@ describe("assembly order service", () => {
       const created = await world.service.create(
         ACTOR,
         ORG,
-        world.baseInput({ costLines: [{ costTypeId: "ct-1", amountMinor: "500" }] })
+        world.baseInput({ costLines: [{ costTypeId: "ct-1", amountMinor: "500", scalesWithQty: false }] })
       )
       const id = (created as any).data.id as string
       world.setMappingPresent(false)

@@ -183,7 +183,7 @@ export function getStockMovementService(): StockMovementService {
         let inherited: { valueMinor: bigint; originCostLayerId: string | null } | undefined
         if (line.cost?.source === "INHERITED" && line.cost.fromMovementId) {
           const [alloc] = await tx
-            .select({ value: sql<string>`coalesce(sum(${inventoryCostAllocations.valueMinor}), 0)` })
+            .select({ value: sql<string>`coalesce(sum(${inventoryCostAllocations.allocatedValue}), 0)` })
             .from(inventoryCostAllocations)
             .innerJoin(
               stockMovementLines,

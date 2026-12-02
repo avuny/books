@@ -13,6 +13,7 @@ import type {
   AssemblyOrderOutput,
   NewAssemblyOrder,
   NewAssemblyOrderComponent,
+  NewAssemblyOrderConsumption,
   NewAssemblyOrderCostLine,
   NewAssemblyOrderOutput,
   Tx,
@@ -208,7 +209,7 @@ export interface AssemblyBatchPort {
     itemId: string,
     locationId: string,
     tx?: Tx
-  ): Promise<{ batchId: string; available: string; expiresOn: string | null; receivedAt: Date; issuable: boolean }[]>
+  ): Promise<{ batchId: string; available: string; expiresOn: string | null; receivedAt: string; issuable: boolean }[]>
   /** Finds batches by id for validation (explicitly chosen batches). */
   findForPosting(
     orgId: string,

@@ -223,7 +223,7 @@ const orgPort: AssemblyOrgPort = {
 }
 
 const batchPort = {
-  listAllocatable: (orgId: string, itemId: string, locationId: string, tx?: Parameters<typeof getBatchService>[0] extends never ? never : any) =>
+  listAllocatable: (orgId: string, itemId: string, locationId: string, tx?: any) =>
     getBatchService().listAllocatable(orgId, itemId, locationId, tx),
   findForPosting: (orgId: string, ids: readonly string[], tx?: any) => getBatchService().findForPosting(orgId, ids, tx),
   ensureBatches: async (orgId: string, itemId: string, specs: readonly { number: string; manufacturedOn?: string | null; expiresOn?: string | null }[], tx?: any) => {
