@@ -60,6 +60,7 @@ export function ImportWizard({ orgId, initialEntity }: { orgId: string; initialE
   const [step, setStep] = useState<Step>("upload")
   const [entity, setEntity] = useState(initialEntity ?? "")
   const [override, setOverride] = useState<ImportSourceSystem | null>(null)
+  const [showSourcePicker, setShowSourcePicker] = useState(false)
   const [source, setSource] = useState<FileState | null>(null)
   const [settings, setSettings] = useState<ParseSettings | null>(null)
   const [parsed, setParsed] = useState<ParsedFile | null>(null)
@@ -260,15 +261,24 @@ export function ImportWizard({ orgId, initialEntity }: { orgId: string; initialE
                     ? t("import.sourceUnsure")
                     : fill(t("import.sourceLooksLike"), { system: t(`import.sourceSystems.${sourceSystem}`) })}
               </p>
-              <Label htmlFor="import-source-system">{t("import.sourceChange")}</Label>
-              <NativeSelect id="import-source-system" value={sourceSystem} onChange={(e) => setOverride(e.target.value as ImportSourceSystem)}>
-                {IMPORT_SOURCE_SYSTEMS.map((k) => (
-                  <NativeSelectOption key={k} value={k}>
-                    {t(`import.sourceSystems.${k}`)}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
-              <p className="text-muted-foreground text-xs">{t("import.sourceSystemHint")}</p>
+              {/* Detection decides first. The list of source systems is shown only when detection is unsure or the user asks to change it. */}
+              {showSourcePicker || (sourceSystem === "generic" && !override) ? (
+                <>
+                  <Label htmlFor="import-source-system">{t("import.sourceChange")}</Label>
+                  <NativeSelect id="import-source-system" value={sourceSystem} onChange={(e) => setOverride(e.target.value as ImportSourceSystem)}>
+                    {IMPORT_SOURCE_SYSTEMS.map((k) => (
+                      <NativeSelectOption key={k} value={k}>
+                        {t(`import.sourceSystems.${k}`)}
+                      </NativeSelectOption>
+                    ))}
+                  </NativeSelect>
+                  <p className="text-muted-foreground text-xs">{t("import.sourceSystemHint")}</p>
+                </>
+              ) : (
+                <Button type="button" variant="link" className="h-auto p-0" onClick={() => setShowSourcePicker(true)}>
+                  {t("import.sourceChangeAction")}
+                </Button>
+              )}
             </div>
           ) : null}
           {parsed ? (

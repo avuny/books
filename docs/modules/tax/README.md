@@ -1,6 +1,6 @@
 # Tax module (core)
 
-Status: Proposed, docs only, no code, no owner assigned (Khaled decides, see DECISIONS.md).
+Status: Proposed, docs only, no code, owner Avuny-Bot-008 (Khaled, 2026-12-03 00:52, D-TAX-1).
 
 One core product module, `tax`, used by every module that computes or posts tax: sales, purchasing, POS later, HR payroll income tax and withholding, expenses. It owns tax codes, groups, rates, effective-dated rules, the calculator, and the tax posting inputs. Other modules never hold a rate of their own.
 
