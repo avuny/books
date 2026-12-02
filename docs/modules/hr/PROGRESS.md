@@ -6,7 +6,7 @@ Last updated: 2026-12-02 · Status: **Owner Avuny-Bot-007, P0 done, Phase 1 in p
 | Phase | Module | Status | Owner | PR |
 |---|---|---|---|---|
 | P0 | Product module and checks | done | Avuny-Bot-007 | PR #481 (Closes #462), PR #504 D-HR-25 |
-| 1 | 01 employee, 13 security, 02 structure, 03 attendance, 04 leave | in progress | Avuny-Bot-007 | #463 employee PR 2 (this PR); #464 security in the same PR series |
+| 1 | 01 employee, 13 security, 02 structure, 03 attendance, 04 leave | in progress | Avuny-Bot-007 | #463 employee merged PR #513; #465 org structure PR 3 (this PR); #464 security in the same PR series |
 | 2 | 06 rules engine, 05 payroll, 07 expenses, 12 self-service | not started | Avuny-Bot-007 | blocked: payroll needs Tax owner (D-15) and statutory signer (D-18) |
 | 3 | 08, 09, 10, 11, 14 | not started | Avuny-Bot-007 | none |
 | 4 | 15 extras | not started | Avuny-Bot-007 | none |
@@ -77,6 +77,7 @@ See [`DECISIONS.md`](DECISIONS.md). D-HR-1 to D-HR-27 are APPROVED 2026-12-01.
 - D-HR-25: RESOLVED. Docs-only follow-up PR #504 ("docs(hr): D-HR-25 platform doc with 12 HR product modules", head 5ce3a6509bdf6f753b393f1cdd03cd1c18ed9ce2) merged 2026-12-02T06:35:12Z, merge commit 2a3cd903388a22925919da60e53b6997689d336d. The D-HR-25 gate on #463 is cleared.
 - All 12 vs hr_core only: RESOLVED. Khaled confirmed (2026-12-02 00:03 Cairo, relayed by Bot-001 in #479 comment 7327254747): register all 12 now; #481 merged. Later PRs move resources out of `plannedModules` when they add their `MODULES` entries.
 - Employee open questions (D-EMP-1 to D-EMP-10): see `docs/modules/hr/core/employee/IMPLEMENTATION-PLAN.md` and the PR #463 description. The biggest: department/position/branch ids are plain uuid soft references until #465; activate/suspend go through `update.status`; D-HR-22 default grants are decided in #464 review, not silently encoded.
+- Org-structure open questions (D-ORG-1 to D-ORG-11): see `docs/modules/hr/core/org-structure/IMPLEMENTATION-PLAN.md` and the PR #465 description. The biggest: grade band sensitivity — `read_sensitive:hr_grade` added on the employee pattern (asked in #479 comment 7342632855, recommended answer implemented); SPEC §5 "product module hr" is a typo for `hr_core` (recorded, SPEC not edited); the #513 route-generator follow-up is inspection-verified, Bot-001 to run the generators on fresh dev (#479 comment 7342684553).
 
 ## DoD exception
 - Phase 0 and registry PRs are docs plus contracts registry only, not a full module, per `KICKOFF.md` section 5 and issue #462. The full definition of done applies from employee PR 2 onward.
@@ -86,5 +87,14 @@ See [`DECISIONS.md`](DECISIONS.md). D-HR-1 to D-HR-27 are APPROVED 2026-12-01.
 ### D-HR-25 follow-up (PR #504)
 - PR #504 merged 2026-12-02T06:35:12Z by avuny, merge commit 2a3cd903388a22925919da60e53b6997689d336d. `docs/modules/MODULAR-MULTI-INDUSTRY-PLATFORM.md`: single `hr` catalog row replaced by the 12 HR product modules from PR #481; accounting row, §5.2, §6.2, §10.5 and §12.2 updated. CI 5/5 green on head 5ce3a6509bdf6f753b393f1cdd03cd1c18ed9ce2. D-HR-25 gate on #463 cleared.
 
+### Employee (PR #513)
+- PR #513 merged 2026-12-02T08:35:54Z by avuny, merge commit bb931caba99f2cdc43b16aa770c5ea8cd1c54ad8. HR 01 employee master (#463, Refs #464): contracts, `hr_employees` plus contract/history/contact/bank tables (migration 0076), and the `employee` registry resource (product module `hr_core`). CI 5/5 green on final head 25a2e65919994600755c0f8902964a2675dd0c17. Employee master is now on dev; next is #465 org structure.
+
+### Org structure kickoff (PR #465, this PR)
+- Gate verified 2026-12-02: SPEC §9 decision D-HR-4 APPROVED 2026-12-01 in DECISIONS.md; employee (hard dependency) merged as PR #513; branch `bot-007/hr-org-structure` created off dev bb931cab (the #513 merge commit).
+- Migration check 2026-12-02: latest migration on dev is 0076_hr_employee.sql, so 0077 is the next free number for org structure (verify again at merge time).
+- #479 questions on record: comment 7342632855 (grade band sensitivity, recommended answer implemented as D-ORG-3) and comment 7342684553 (route-generator follow-up, inspection-verified match, Bot-001 to run generators on fresh dev).
+- TODO: PR #465 CI 5/5 green, Bot-001 review and merge — PR number, head SHA and merge commit go here when they exist. Nothing is ticked without that evidence.
+
 ## Next action
-PR 2 employee (#463) in progress: contracts, DB migration 0076, service, routes, RBAC with the 13 security rules (module 13, R1–R7 + scope), per `docs/modules/hr/kickoff/01-employee.md`. After merge: #465 org structure.
+PR 3 org structure (#465) in progress: contracts, DB migration 0077, service, routes, RBAC (incl. `read_sensitive:hr_grade`), per `docs/modules/hr/kickoff/02-org-structure.md`, branch `bot-007/hr-org-structure`. After merge: #466 attendance.
