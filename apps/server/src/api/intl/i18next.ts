@@ -9,6 +9,8 @@ import assemblyCostTypeEn from "./locales/assembly-cost-type/en.json" with { typ
 import assemblyCostTypeAr from "./locales/assembly-cost-type/ar.json" with { type: "json" }
 import assemblyOrderEn from "./locales/assembly-order/en.json" with { type: "json" }
 import assemblyOrderAr from "./locales/assembly-order/ar.json" with { type: "json" }
+import attendanceEn from "./locales/attendance/en.json" with { type: "json" }
+import attendanceAr from "./locales/attendance/ar.json" with { type: "json" }
 import authEn from "./locales/auth/en.json" with { type: "json" }
 import authAr from "./locales/auth/ar.json" with { type: "json" }
 import batchEn from "./locales/batch/en.json" with { type: "json" }
@@ -21,6 +23,8 @@ import customerPaymentEn from "./locales/customer-payment/en.json" with { type: 
 import customerPaymentAr from "./locales/customer-payment/ar.json" with { type: "json" }
 import dashboardEn from "./locales/dashboard/en.json" with { type: "json" }
 import dashboardAr from "./locales/dashboard/ar.json" with { type: "json" }
+import employeeEn from "./locales/employee/en.json" with { type: "json" }
+import employeeAr from "./locales/employee/ar.json" with { type: "json" }
 import geoEn from "./locales/geo/en.json" with { type: "json" }
 import geoAr from "./locales/geo/ar.json" with { type: "json" }
 import inventoryAdjustmentEn from "./locales/inventory-adjustment/en.json" with { type: "json" }
@@ -37,6 +41,8 @@ import leadEn from "./locales/lead/en.json" with { type: "json" }
 import leadAr from "./locales/lead/ar.json" with { type: "json" }
 import opportunityEn from "./locales/opportunity/en.json" with { type: "json" }
 import opportunityAr from "./locales/opportunity/ar.json" with { type: "json" }
+import orgStructureEn from "./locales/org-structure/en.json" with { type: "json" }
+import orgStructureAr from "./locales/org-structure/ar.json" with { type: "json" }
 import organizationEn from "./locales/organization/en.json" with { type: "json" }
 import organizationAr from "./locales/organization/ar.json" with { type: "json" }
 import organizationInvitationEn from "./locales/organization-invitation/en.json" with { type: "json" }
@@ -98,6 +104,7 @@ export const resources = {
         assemblyCostType: assemblyCostTypeEn,
         "assembly-order": assemblyOrderEn,
         assemblyOrder: assemblyOrderEn,
+        attendance: attendanceEn,
         auth: authEn,
         batch: batchEn,
         "bill-of-materials": billOfMaterialsEn,
@@ -106,6 +113,7 @@ export const resources = {
         "customer-payment": customerPaymentEn,
         customerPayment: customerPaymentEn,
         dashboard: dashboardEn,
+        employee: employeeEn,
         geo: geoEn,
         "inventory-adjustment": inventoryAdjustmentEn,
         inventoryAdjustment: inventoryAdjustmentEn,
@@ -118,6 +126,8 @@ export const resources = {
         itemCategory: itemCategoryEn,
         lead: leadEn,
         opportunity: opportunityEn,
+        "org-structure": orgStructureEn,
+        orgStructure: orgStructureEn,
         organization: organizationEn,
         "organization-invitation": organizationInvitationEn,
         organizationInvitation: organizationInvitationEn,
@@ -168,6 +178,7 @@ export const resources = {
         assemblyCostType: assemblyCostTypeAr,
         "assembly-order": assemblyOrderAr,
         assemblyOrder: assemblyOrderAr,
+        attendance: attendanceAr,
         auth: authAr,
         batch: batchAr,
         "bill-of-materials": billOfMaterialsAr,
@@ -176,6 +187,7 @@ export const resources = {
         "customer-payment": customerPaymentAr,
         customerPayment: customerPaymentAr,
         dashboard: dashboardAr,
+        employee: employeeAr,
         geo: geoAr,
         "inventory-adjustment": inventoryAdjustmentAr,
         inventoryAdjustment: inventoryAdjustmentAr,
@@ -188,6 +200,8 @@ export const resources = {
         itemCategory: itemCategoryAr,
         lead: leadAr,
         opportunity: opportunityAr,
+        "org-structure": orgStructureAr,
+        orgStructure: orgStructureAr,
         organization: organizationAr,
         "organization-invitation": organizationInvitationAr,
         organizationInvitation: organizationInvitationAr,
@@ -242,7 +256,7 @@ export function installRequestLanguage(): void {
   i18next.init({
     lng: "en",
     fallbackLng: "en",
-    ns: ["accounting", "activity", "admin", "assembly-cost-type", "assemblyCostType", "assembly-order", "assemblyOrder", "auth", "batch", "bill-of-materials", "billOfMaterials", "campaign", "customer-payment", "customerPayment", "dashboard", "geo", "inventory-adjustment", "inventoryAdjustment", "inventory-costing", "inventoryCosting", "inventory-transfer", "inventoryTransfer", "item", "item-category", "itemCategory", "lead", "opportunity", "organization", "organization-invitation", "organizationInvitation", "organization-user", "organizationUser", "otp", "party", "payment-term", "paymentTerm", "purchase-order", "purchaseOrder", "purchase-receipt", "purchaseReceipt", "purchase-return", "purchaseReturn", "purchase-shipment", "purchaseShipment", "role", "sales-credit-note", "salesCreditNote", "sales-delivery", "salesDelivery", "sales-invoice", "salesInvoice", "sales-order", "salesOrder", "sidebar", "supplier-credit-note", "supplierCreditNote", "sync", "unit", "unit-collection", "unitCollection", "users", "vendor-bill", "vendorBill", "vendor-payment", "vendorPayment", "warehouse", "warehouse-location", "warehouseLocation"],
+    ns: ["accounting", "activity", "admin", "assembly-cost-type", "assemblyCostType", "assembly-order", "assemblyOrder", "attendance", "auth", "batch", "bill-of-materials", "billOfMaterials", "campaign", "customer-payment", "customerPayment", "dashboard", "employee", "geo", "inventory-adjustment", "inventoryAdjustment", "inventory-costing", "inventoryCosting", "inventory-transfer", "inventoryTransfer", "item", "item-category", "itemCategory", "lead", "opportunity", "org-structure", "orgStructure", "organization", "organization-invitation", "organizationInvitation", "organization-user", "organizationUser", "otp", "party", "payment-term", "paymentTerm", "purchase-order", "purchaseOrder", "purchase-receipt", "purchaseReceipt", "purchase-return", "purchaseReturn", "purchase-shipment", "purchaseShipment", "role", "sales-credit-note", "salesCreditNote", "sales-delivery", "salesDelivery", "sales-invoice", "salesInvoice", "sales-order", "salesOrder", "sidebar", "supplier-credit-note", "supplierCreditNote", "sync", "unit", "unit-collection", "unitCollection", "users", "vendor-bill", "vendorBill", "vendor-payment", "vendorPayment", "warehouse", "warehouse-location", "warehouseLocation"],
     defaultNS: "otp",
     resources,
     interpolation: { escapeValue: false },

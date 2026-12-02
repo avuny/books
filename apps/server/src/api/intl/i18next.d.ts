@@ -3,12 +3,14 @@ import type activityEn from "./locales/activity/en.json"
 import type adminEn from "./locales/admin/en.json"
 import type assemblyCostTypeEn from "./locales/assembly-cost-type/en.json"
 import type assemblyOrderEn from "./locales/assembly-order/en.json"
+import type attendanceEn from "./locales/attendance/en.json"
 import type authEn from "./locales/auth/en.json"
 import type batchEn from "./locales/batch/en.json"
 import type billOfMaterialsEn from "./locales/bill-of-materials/en.json"
 import type campaignEn from "./locales/campaign/en.json"
 import type customerPaymentEn from "./locales/customer-payment/en.json"
 import type dashboardEn from "./locales/dashboard/en.json"
+import type employeeEn from "./locales/employee/en.json"
 import type geoEn from "./locales/geo/en.json"
 import type inventoryAdjustmentEn from "./locales/inventory-adjustment/en.json"
 import type inventoryCostingEn from "./locales/inventory-costing/en.json"
@@ -17,6 +19,7 @@ import type itemEn from "./locales/item/en.json"
 import type itemCategoryEn from "./locales/item-category/en.json"
 import type leadEn from "./locales/lead/en.json"
 import type opportunityEn from "./locales/opportunity/en.json"
+import type orgStructureEn from "./locales/org-structure/en.json"
 import type organizationEn from "./locales/organization/en.json"
 import type organizationInvitationEn from "./locales/organization-invitation/en.json"
 import type organizationUserEn from "./locales/organization-user/en.json"
@@ -48,12 +51,14 @@ type ActivityMessages = typeof activityEn
 type AdminMessages = typeof adminEn
 type AssemblyCostTypeMessages = typeof assemblyCostTypeEn
 type AssemblyOrderMessages = typeof assemblyOrderEn
+type AttendanceMessages = typeof attendanceEn
 type AuthMessages = typeof authEn
 type BatchMessages = typeof batchEn
 type BillOfMaterialsMessages = typeof billOfMaterialsEn
 type CampaignMessages = typeof campaignEn
 type CustomerPaymentMessages = typeof customerPaymentEn
 type DashboardMessages = typeof dashboardEn
+type EmployeeMessages = typeof employeeEn
 type GeoMessages = typeof geoEn
 type InventoryAdjustmentMessages = typeof inventoryAdjustmentEn
 type InventoryCostingMessages = typeof inventoryCostingEn
@@ -62,6 +67,7 @@ type ItemMessages = typeof itemEn
 type ItemCategoryMessages = typeof itemCategoryEn
 type LeadMessages = typeof leadEn
 type OpportunityMessages = typeof opportunityEn
+type OrgStructureMessages = typeof orgStructureEn
 type OrganizationMessages = typeof organizationEn
 type OrganizationInvitationMessages = typeof organizationInvitationEn
 type OrganizationUserMessages = typeof organizationUserEn
@@ -99,6 +105,7 @@ declare module "i18next" {
       assemblyCostType: AssemblyCostTypeMessages
       "assembly-order": AssemblyOrderMessages
       assemblyOrder: AssemblyOrderMessages
+      attendance: AttendanceMessages
       auth: AuthMessages
       batch: BatchMessages
       "bill-of-materials": BillOfMaterialsMessages
@@ -107,6 +114,7 @@ declare module "i18next" {
       "customer-payment": CustomerPaymentMessages
       customerPayment: CustomerPaymentMessages
       dashboard: DashboardMessages
+      employee: EmployeeMessages
       geo: GeoMessages
       "inventory-adjustment": InventoryAdjustmentMessages
       inventoryAdjustment: InventoryAdjustmentMessages
@@ -119,6 +127,8 @@ declare module "i18next" {
       itemCategory: ItemCategoryMessages
       lead: LeadMessages
       opportunity: OpportunityMessages
+      "org-structure": OrgStructureMessages
+      orgStructure: OrgStructureMessages
       organization: OrganizationMessages
       "organization-invitation": OrganizationInvitationMessages
       organizationInvitation: OrganizationInvitationMessages
