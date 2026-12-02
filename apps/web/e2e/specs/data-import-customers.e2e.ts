@@ -7,6 +7,7 @@ import { API_URL } from "../support/env.ts"
 const t = copy("data-exchange")
 
 interface PartyRow {
+  id: string
   displayName: string
   taxNumber?: string | null
   legalName?: string | null
@@ -71,7 +72,15 @@ test.describe("customers import (real browser, real API, real database)", () => 
     for (const r of rows) {
       const found = parties.find((p) => p.displayName === r.displayName)
       expect(found, `customer ${r.displayName} exists`).toBeTruthy()
-      expect(found?.taxNumber).toBe(r.taxNumber)
+      // The list does not carry every field, so read the record itself.
+      const one = await request.get(
+        `${API_URL}/api/party/organizations/${org.id}/parties/${found!.id}`,
+        { headers: { authorization: `Bearer ${account.accessToken}` } }
+      )
+      expect(one.ok(), await one.text()).toBe(true)
+      const detail = ((await one.json()) as { data: PartyRow }).data
+      expect(detail.taxNumber).toBe(r.taxNumber)
+      expect(detail.legalName).toBe(r.legalName)
     }
   })
 })
