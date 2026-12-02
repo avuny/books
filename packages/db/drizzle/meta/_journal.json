@@ -533,6 +533,13 @@
       "when": 1796189346474,
       "tag": "0075_document_usage_ledger",
       "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1796194713735,
+      "tag": "0076_hr_employee",
+      "breakpoints": true
     }
   ]
 }
