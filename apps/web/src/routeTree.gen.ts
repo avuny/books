@@ -43,13 +43,19 @@ import { Route as OrganizationOrgIdCrmPipelineRouteImport } from './routes/organ
 import { Route as OrganizationOrgIdCustomerPaymentsIndexRouteImport } from './routes/organization/$orgId/customer-payments/index'
 import { Route as OrganizationOrgIdCustomersIndexRouteImport } from './routes/organization/$orgId/customers/index'
 import { Route as OrganizationOrgIdCustomersPartyIdRouteImport } from './routes/organization/$orgId/customers/$partyId'
+import { Route as OrganizationOrgIdHrAttendanceIndexRouteImport } from './routes/organization/$orgId/hr/attendance/index'
+import { Route as OrganizationOrgIdHrAttendanceRecordIdRouteImport } from './routes/organization/$orgId/hr/attendance/$recordId'
 import { Route as OrganizationOrgIdHrDepartmentsIndexRouteImport } from './routes/organization/$orgId/hr/departments/index'
 import { Route as OrganizationOrgIdHrDepartmentsDepartmentIdRouteImport } from './routes/organization/$orgId/hr/departments/$departmentId'
 import { Route as OrganizationOrgIdHrEmployeesIndexRouteImport } from './routes/organization/$orgId/hr/employees/index'
 import { Route as OrganizationOrgIdHrEmployeesEmployeeIdRouteImport } from './routes/organization/$orgId/hr/employees/$employeeId'
+import { Route as OrganizationOrgIdHrHolidaysIndexRouteImport } from './routes/organization/$orgId/hr/holidays/index'
+import { Route as OrganizationOrgIdHrHolidaysHolidayIdRouteImport } from './routes/organization/$orgId/hr/holidays/$holidayId'
 import { Route as OrganizationOrgIdHrOrgChartIndexRouteImport } from './routes/organization/$orgId/hr/org-chart/index'
 import { Route as OrganizationOrgIdHrPositionsIndexRouteImport } from './routes/organization/$orgId/hr/positions/index'
 import { Route as OrganizationOrgIdHrPositionsPositionIdRouteImport } from './routes/organization/$orgId/hr/positions/$positionId'
+import { Route as OrganizationOrgIdHrShiftsIndexRouteImport } from './routes/organization/$orgId/hr/shifts/index'
+import { Route as OrganizationOrgIdHrShiftsShiftIdRouteImport } from './routes/organization/$orgId/hr/shifts/$shiftId'
 import { Route as OrganizationOrgIdInventoryAdjustmentsIndexRouteImport } from './routes/organization/$orgId/inventory-adjustments/index'
 import { Route as OrganizationOrgIdInventoryAdjustmentsAdjustmentIdRouteImport } from './routes/organization/$orgId/inventory-adjustments/$adjustmentId'
 import { Route as OrganizationOrgIdInventoryTransfersIndexRouteImport } from './routes/organization/$orgId/inventory-transfers/index'
@@ -294,6 +300,18 @@ const OrganizationOrgIdCustomersPartyIdRoute =
     path: '/customers/$partyId',
     getParentRoute: () => OrganizationOrgIdRouteRoute,
   } as any)
+const OrganizationOrgIdHrAttendanceIndexRoute =
+  OrganizationOrgIdHrAttendanceIndexRouteImport.update({
+    id: '/hr/attendance/',
+    path: '/hr/attendance/',
+    getParentRoute: () => OrganizationOrgIdRouteRoute,
+  } as any)
+const OrganizationOrgIdHrAttendanceRecordIdRoute =
+  OrganizationOrgIdHrAttendanceRecordIdRouteImport.update({
+    id: '/hr/attendance/$recordId',
+    path: '/hr/attendance/$recordId',
+    getParentRoute: () => OrganizationOrgIdRouteRoute,
+  } as any)
 const OrganizationOrgIdHrDepartmentsIndexRoute =
   OrganizationOrgIdHrDepartmentsIndexRouteImport.update({
     id: '/hr/departments/',
@@ -318,6 +336,18 @@ const OrganizationOrgIdHrEmployeesEmployeeIdRoute =
     path: '/hr/employees/$employeeId',
     getParentRoute: () => OrganizationOrgIdRouteRoute,
   } as any)
+const OrganizationOrgIdHrHolidaysIndexRoute =
+  OrganizationOrgIdHrHolidaysIndexRouteImport.update({
+    id: '/hr/holidays/',
+    path: '/hr/holidays/',
+    getParentRoute: () => OrganizationOrgIdRouteRoute,
+  } as any)
+const OrganizationOrgIdHrHolidaysHolidayIdRoute =
+  OrganizationOrgIdHrHolidaysHolidayIdRouteImport.update({
+    id: '/hr/holidays/$holidayId',
+    path: '/hr/holidays/$holidayId',
+    getParentRoute: () => OrganizationOrgIdRouteRoute,
+  } as any)
 const OrganizationOrgIdHrOrgChartIndexRoute =
   OrganizationOrgIdHrOrgChartIndexRouteImport.update({
     id: '/hr/org-chart/',
@@ -334,6 +364,18 @@ const OrganizationOrgIdHrPositionsPositionIdRoute =
   OrganizationOrgIdHrPositionsPositionIdRouteImport.update({
     id: '/hr/positions/$positionId',
     path: '/hr/positions/$positionId',
+    getParentRoute: () => OrganizationOrgIdRouteRoute,
+  } as any)
+const OrganizationOrgIdHrShiftsIndexRoute =
+  OrganizationOrgIdHrShiftsIndexRouteImport.update({
+    id: '/hr/shifts/',
+    path: '/hr/shifts/',
+    getParentRoute: () => OrganizationOrgIdRouteRoute,
+  } as any)
+const OrganizationOrgIdHrShiftsShiftIdRoute =
+  OrganizationOrgIdHrShiftsShiftIdRouteImport.update({
+    id: '/hr/shifts/$shiftId',
+    path: '/hr/shifts/$shiftId',
     getParentRoute: () => OrganizationOrgIdRouteRoute,
   } as any)
 const OrganizationOrgIdInventoryAdjustmentsIndexRoute =
@@ -710,9 +752,12 @@ export interface FileRoutesByFullPath {
   '/organization/$orgId/crm/follow-ups': typeof OrganizationOrgIdCrmFollowUpsRoute
   '/organization/$orgId/crm/pipeline': typeof OrganizationOrgIdCrmPipelineRoute
   '/organization/$orgId/customers/$partyId': typeof OrganizationOrgIdCustomersPartyIdRoute
+  '/organization/$orgId/hr/attendance/$recordId': typeof OrganizationOrgIdHrAttendanceRecordIdRoute
   '/organization/$orgId/hr/departments/$departmentId': typeof OrganizationOrgIdHrDepartmentsDepartmentIdRoute
   '/organization/$orgId/hr/employees/$employeeId': typeof OrganizationOrgIdHrEmployeesEmployeeIdRoute
+  '/organization/$orgId/hr/holidays/$holidayId': typeof OrganizationOrgIdHrHolidaysHolidayIdRoute
   '/organization/$orgId/hr/positions/$positionId': typeof OrganizationOrgIdHrPositionsPositionIdRoute
+  '/organization/$orgId/hr/shifts/$shiftId': typeof OrganizationOrgIdHrShiftsShiftIdRoute
   '/organization/$orgId/inventory-adjustments/$adjustmentId': typeof OrganizationOrgIdInventoryAdjustmentsAdjustmentIdRoute
   '/organization/$orgId/inventory-transfers/$transferId': typeof OrganizationOrgIdInventoryTransfersTransferIdRoute
   '/organization/$orgId/item-categories/$categoryId': typeof OrganizationOrgIdItemCategoriesCategoryIdRoute
@@ -735,10 +780,13 @@ export interface FileRoutesByFullPath {
   '/organization/$orgId/boms/': typeof OrganizationOrgIdBomsIndexRoute
   '/organization/$orgId/customer-payments/': typeof OrganizationOrgIdCustomerPaymentsIndexRoute
   '/organization/$orgId/customers/': typeof OrganizationOrgIdCustomersIndexRoute
+  '/organization/$orgId/hr/attendance/': typeof OrganizationOrgIdHrAttendanceIndexRoute
   '/organization/$orgId/hr/departments/': typeof OrganizationOrgIdHrDepartmentsIndexRoute
   '/organization/$orgId/hr/employees/': typeof OrganizationOrgIdHrEmployeesIndexRoute
+  '/organization/$orgId/hr/holidays/': typeof OrganizationOrgIdHrHolidaysIndexRoute
   '/organization/$orgId/hr/org-chart/': typeof OrganizationOrgIdHrOrgChartIndexRoute
   '/organization/$orgId/hr/positions/': typeof OrganizationOrgIdHrPositionsIndexRoute
+  '/organization/$orgId/hr/shifts/': typeof OrganizationOrgIdHrShiftsIndexRoute
   '/organization/$orgId/inventory-adjustments/': typeof OrganizationOrgIdInventoryAdjustmentsIndexRoute
   '/organization/$orgId/inventory-transfers/': typeof OrganizationOrgIdInventoryTransfersIndexRoute
   '/organization/$orgId/invitations/': typeof OrganizationOrgIdInvitationsIndexRoute
@@ -804,9 +852,12 @@ export interface FileRoutesByTo {
   '/organization/$orgId/crm/follow-ups': typeof OrganizationOrgIdCrmFollowUpsRoute
   '/organization/$orgId/crm/pipeline': typeof OrganizationOrgIdCrmPipelineRoute
   '/organization/$orgId/customers/$partyId': typeof OrganizationOrgIdCustomersPartyIdRoute
+  '/organization/$orgId/hr/attendance/$recordId': typeof OrganizationOrgIdHrAttendanceRecordIdRoute
   '/organization/$orgId/hr/departments/$departmentId': typeof OrganizationOrgIdHrDepartmentsDepartmentIdRoute
   '/organization/$orgId/hr/employees/$employeeId': typeof OrganizationOrgIdHrEmployeesEmployeeIdRoute
+  '/organization/$orgId/hr/holidays/$holidayId': typeof OrganizationOrgIdHrHolidaysHolidayIdRoute
   '/organization/$orgId/hr/positions/$positionId': typeof OrganizationOrgIdHrPositionsPositionIdRoute
+  '/organization/$orgId/hr/shifts/$shiftId': typeof OrganizationOrgIdHrShiftsShiftIdRoute
   '/organization/$orgId/inventory-adjustments/$adjustmentId': typeof OrganizationOrgIdInventoryAdjustmentsAdjustmentIdRoute
   '/organization/$orgId/inventory-transfers/$transferId': typeof OrganizationOrgIdInventoryTransfersTransferIdRoute
   '/organization/$orgId/item-categories/$categoryId': typeof OrganizationOrgIdItemCategoriesCategoryIdRoute
@@ -829,10 +880,13 @@ export interface FileRoutesByTo {
   '/organization/$orgId/boms': typeof OrganizationOrgIdBomsIndexRoute
   '/organization/$orgId/customer-payments': typeof OrganizationOrgIdCustomerPaymentsIndexRoute
   '/organization/$orgId/customers': typeof OrganizationOrgIdCustomersIndexRoute
+  '/organization/$orgId/hr/attendance': typeof OrganizationOrgIdHrAttendanceIndexRoute
   '/organization/$orgId/hr/departments': typeof OrganizationOrgIdHrDepartmentsIndexRoute
   '/organization/$orgId/hr/employees': typeof OrganizationOrgIdHrEmployeesIndexRoute
+  '/organization/$orgId/hr/holidays': typeof OrganizationOrgIdHrHolidaysIndexRoute
   '/organization/$orgId/hr/org-chart': typeof OrganizationOrgIdHrOrgChartIndexRoute
   '/organization/$orgId/hr/positions': typeof OrganizationOrgIdHrPositionsIndexRoute
+  '/organization/$orgId/hr/shifts': typeof OrganizationOrgIdHrShiftsIndexRoute
   '/organization/$orgId/inventory-adjustments': typeof OrganizationOrgIdInventoryAdjustmentsIndexRoute
   '/organization/$orgId/inventory-transfers': typeof OrganizationOrgIdInventoryTransfersIndexRoute
   '/organization/$orgId/invitations': typeof OrganizationOrgIdInvitationsIndexRoute
@@ -905,9 +959,12 @@ export interface FileRoutesById {
   '/organization/$orgId/crm/follow-ups': typeof OrganizationOrgIdCrmFollowUpsRoute
   '/organization/$orgId/crm/pipeline': typeof OrganizationOrgIdCrmPipelineRoute
   '/organization/$orgId/customers/$partyId': typeof OrganizationOrgIdCustomersPartyIdRoute
+  '/organization/$orgId/hr/attendance/$recordId': typeof OrganizationOrgIdHrAttendanceRecordIdRoute
   '/organization/$orgId/hr/departments/$departmentId': typeof OrganizationOrgIdHrDepartmentsDepartmentIdRoute
   '/organization/$orgId/hr/employees/$employeeId': typeof OrganizationOrgIdHrEmployeesEmployeeIdRoute
+  '/organization/$orgId/hr/holidays/$holidayId': typeof OrganizationOrgIdHrHolidaysHolidayIdRoute
   '/organization/$orgId/hr/positions/$positionId': typeof OrganizationOrgIdHrPositionsPositionIdRoute
+  '/organization/$orgId/hr/shifts/$shiftId': typeof OrganizationOrgIdHrShiftsShiftIdRoute
   '/organization/$orgId/inventory-adjustments/$adjustmentId': typeof OrganizationOrgIdInventoryAdjustmentsAdjustmentIdRoute
   '/organization/$orgId/inventory-transfers/$transferId': typeof OrganizationOrgIdInventoryTransfersTransferIdRoute
   '/organization/$orgId/item-categories/$categoryId': typeof OrganizationOrgIdItemCategoriesCategoryIdRoute
@@ -930,10 +987,13 @@ export interface FileRoutesById {
   '/organization/$orgId/boms/': typeof OrganizationOrgIdBomsIndexRoute
   '/organization/$orgId/customer-payments/': typeof OrganizationOrgIdCustomerPaymentsIndexRoute
   '/organization/$orgId/customers/': typeof OrganizationOrgIdCustomersIndexRoute
+  '/organization/$orgId/hr/attendance/': typeof OrganizationOrgIdHrAttendanceIndexRoute
   '/organization/$orgId/hr/departments/': typeof OrganizationOrgIdHrDepartmentsIndexRoute
   '/organization/$orgId/hr/employees/': typeof OrganizationOrgIdHrEmployeesIndexRoute
+  '/organization/$orgId/hr/holidays/': typeof OrganizationOrgIdHrHolidaysIndexRoute
   '/organization/$orgId/hr/org-chart/': typeof OrganizationOrgIdHrOrgChartIndexRoute
   '/organization/$orgId/hr/positions/': typeof OrganizationOrgIdHrPositionsIndexRoute
+  '/organization/$orgId/hr/shifts/': typeof OrganizationOrgIdHrShiftsIndexRoute
   '/organization/$orgId/inventory-adjustments/': typeof OrganizationOrgIdInventoryAdjustmentsIndexRoute
   '/organization/$orgId/inventory-transfers/': typeof OrganizationOrgIdInventoryTransfersIndexRoute
   '/organization/$orgId/invitations/': typeof OrganizationOrgIdInvitationsIndexRoute
@@ -1007,9 +1067,12 @@ export interface FileRouteTypes {
     | '/organization/$orgId/crm/follow-ups'
     | '/organization/$orgId/crm/pipeline'
     | '/organization/$orgId/customers/$partyId'
+    | '/organization/$orgId/hr/attendance/$recordId'
     | '/organization/$orgId/hr/departments/$departmentId'
     | '/organization/$orgId/hr/employees/$employeeId'
+    | '/organization/$orgId/hr/holidays/$holidayId'
     | '/organization/$orgId/hr/positions/$positionId'
+    | '/organization/$orgId/hr/shifts/$shiftId'
     | '/organization/$orgId/inventory-adjustments/$adjustmentId'
     | '/organization/$orgId/inventory-transfers/$transferId'
     | '/organization/$orgId/item-categories/$categoryId'
@@ -1032,10 +1095,13 @@ export interface FileRouteTypes {
     | '/organization/$orgId/boms/'
     | '/organization/$orgId/customer-payments/'
     | '/organization/$orgId/customers/'
+    | '/organization/$orgId/hr/attendance/'
     | '/organization/$orgId/hr/departments/'
     | '/organization/$orgId/hr/employees/'
+    | '/organization/$orgId/hr/holidays/'
     | '/organization/$orgId/hr/org-chart/'
     | '/organization/$orgId/hr/positions/'
+    | '/organization/$orgId/hr/shifts/'
     | '/organization/$orgId/inventory-adjustments/'
     | '/organization/$orgId/inventory-transfers/'
     | '/organization/$orgId/invitations/'
@@ -1101,9 +1167,12 @@ export interface FileRouteTypes {
     | '/organization/$orgId/crm/follow-ups'
     | '/organization/$orgId/crm/pipeline'
     | '/organization/$orgId/customers/$partyId'
+    | '/organization/$orgId/hr/attendance/$recordId'
     | '/organization/$orgId/hr/departments/$departmentId'
     | '/organization/$orgId/hr/employees/$employeeId'
+    | '/organization/$orgId/hr/holidays/$holidayId'
     | '/organization/$orgId/hr/positions/$positionId'
+    | '/organization/$orgId/hr/shifts/$shiftId'
     | '/organization/$orgId/inventory-adjustments/$adjustmentId'
     | '/organization/$orgId/inventory-transfers/$transferId'
     | '/organization/$orgId/item-categories/$categoryId'
@@ -1126,10 +1195,13 @@ export interface FileRouteTypes {
     | '/organization/$orgId/boms'
     | '/organization/$orgId/customer-payments'
     | '/organization/$orgId/customers'
+    | '/organization/$orgId/hr/attendance'
     | '/organization/$orgId/hr/departments'
     | '/organization/$orgId/hr/employees'
+    | '/organization/$orgId/hr/holidays'
     | '/organization/$orgId/hr/org-chart'
     | '/organization/$orgId/hr/positions'
+    | '/organization/$orgId/hr/shifts'
     | '/organization/$orgId/inventory-adjustments'
     | '/organization/$orgId/inventory-transfers'
     | '/organization/$orgId/invitations'
@@ -1201,9 +1273,12 @@ export interface FileRouteTypes {
     | '/organization/$orgId/crm/follow-ups'
     | '/organization/$orgId/crm/pipeline'
     | '/organization/$orgId/customers/$partyId'
+    | '/organization/$orgId/hr/attendance/$recordId'
     | '/organization/$orgId/hr/departments/$departmentId'
     | '/organization/$orgId/hr/employees/$employeeId'
+    | '/organization/$orgId/hr/holidays/$holidayId'
     | '/organization/$orgId/hr/positions/$positionId'
+    | '/organization/$orgId/hr/shifts/$shiftId'
     | '/organization/$orgId/inventory-adjustments/$adjustmentId'
     | '/organization/$orgId/inventory-transfers/$transferId'
     | '/organization/$orgId/item-categories/$categoryId'
@@ -1226,10 +1301,13 @@ export interface FileRouteTypes {
     | '/organization/$orgId/boms/'
     | '/organization/$orgId/customer-payments/'
     | '/organization/$orgId/customers/'
+    | '/organization/$orgId/hr/attendance/'
     | '/organization/$orgId/hr/departments/'
     | '/organization/$orgId/hr/employees/'
+    | '/organization/$orgId/hr/holidays/'
     | '/organization/$orgId/hr/org-chart/'
     | '/organization/$orgId/hr/positions/'
+    | '/organization/$orgId/hr/shifts/'
     | '/organization/$orgId/inventory-adjustments/'
     | '/organization/$orgId/inventory-transfers/'
     | '/organization/$orgId/invitations/'
@@ -1519,6 +1597,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OrganizationOrgIdCustomersPartyIdRouteImport
       parentRoute: typeof OrganizationOrgIdRouteRoute
     }
+    '/organization/$orgId/hr/attendance/': {
+      id: '/organization/$orgId/hr/attendance/'
+      path: '/hr/attendance'
+      fullPath: '/organization/$orgId/hr/attendance/'
+      preLoaderRoute: typeof OrganizationOrgIdHrAttendanceIndexRouteImport
+      parentRoute: typeof OrganizationOrgIdRouteRoute
+    }
+    '/organization/$orgId/hr/attendance/$recordId': {
+      id: '/organization/$orgId/hr/attendance/$recordId'
+      path: '/hr/attendance/$recordId'
+      fullPath: '/organization/$orgId/hr/attendance/$recordId'
+      preLoaderRoute: typeof OrganizationOrgIdHrAttendanceRecordIdRouteImport
+      parentRoute: typeof OrganizationOrgIdRouteRoute
+    }
     '/organization/$orgId/hr/departments/': {
       id: '/organization/$orgId/hr/departments/'
       path: '/hr/departments'
@@ -1547,6 +1639,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OrganizationOrgIdHrEmployeesEmployeeIdRouteImport
       parentRoute: typeof OrganizationOrgIdRouteRoute
     }
+    '/organization/$orgId/hr/holidays/': {
+      id: '/organization/$orgId/hr/holidays/'
+      path: '/hr/holidays'
+      fullPath: '/organization/$orgId/hr/holidays/'
+      preLoaderRoute: typeof OrganizationOrgIdHrHolidaysIndexRouteImport
+      parentRoute: typeof OrganizationOrgIdRouteRoute
+    }
+    '/organization/$orgId/hr/holidays/$holidayId': {
+      id: '/organization/$orgId/hr/holidays/$holidayId'
+      path: '/hr/holidays/$holidayId'
+      fullPath: '/organization/$orgId/hr/holidays/$holidayId'
+      preLoaderRoute: typeof OrganizationOrgIdHrHolidaysHolidayIdRouteImport
+      parentRoute: typeof OrganizationOrgIdRouteRoute
+    }
     '/organization/$orgId/hr/org-chart/': {
       id: '/organization/$orgId/hr/org-chart/'
       path: '/hr/org-chart'
@@ -1566,6 +1672,20 @@ declare module '@tanstack/react-router' {
       path: '/hr/positions/$positionId'
       fullPath: '/organization/$orgId/hr/positions/$positionId'
       preLoaderRoute: typeof OrganizationOrgIdHrPositionsPositionIdRouteImport
+      parentRoute: typeof OrganizationOrgIdRouteRoute
+    }
+    '/organization/$orgId/hr/shifts/': {
+      id: '/organization/$orgId/hr/shifts/'
+      path: '/hr/shifts'
+      fullPath: '/organization/$orgId/hr/shifts/'
+      preLoaderRoute: typeof OrganizationOrgIdHrShiftsIndexRouteImport
+      parentRoute: typeof OrganizationOrgIdRouteRoute
+    }
+    '/organization/$orgId/hr/shifts/$shiftId': {
+      id: '/organization/$orgId/hr/shifts/$shiftId'
+      path: '/hr/shifts/$shiftId'
+      fullPath: '/organization/$orgId/hr/shifts/$shiftId'
+      preLoaderRoute: typeof OrganizationOrgIdHrShiftsShiftIdRouteImport
       parentRoute: typeof OrganizationOrgIdRouteRoute
     }
     '/organization/$orgId/inventory-adjustments/': {
@@ -2036,9 +2156,12 @@ interface OrganizationOrgIdRouteRouteChildren {
   OrganizationOrgIdCrmFollowUpsRoute: typeof OrganizationOrgIdCrmFollowUpsRoute
   OrganizationOrgIdCrmPipelineRoute: typeof OrganizationOrgIdCrmPipelineRoute
   OrganizationOrgIdCustomersPartyIdRoute: typeof OrganizationOrgIdCustomersPartyIdRoute
+  OrganizationOrgIdHrAttendanceRecordIdRoute: typeof OrganizationOrgIdHrAttendanceRecordIdRoute
   OrganizationOrgIdHrDepartmentsDepartmentIdRoute: typeof OrganizationOrgIdHrDepartmentsDepartmentIdRoute
   OrganizationOrgIdHrEmployeesEmployeeIdRoute: typeof OrganizationOrgIdHrEmployeesEmployeeIdRoute
+  OrganizationOrgIdHrHolidaysHolidayIdRoute: typeof OrganizationOrgIdHrHolidaysHolidayIdRoute
   OrganizationOrgIdHrPositionsPositionIdRoute: typeof OrganizationOrgIdHrPositionsPositionIdRoute
+  OrganizationOrgIdHrShiftsShiftIdRoute: typeof OrganizationOrgIdHrShiftsShiftIdRoute
   OrganizationOrgIdInventoryAdjustmentsAdjustmentIdRoute: typeof OrganizationOrgIdInventoryAdjustmentsAdjustmentIdRoute
   OrganizationOrgIdInventoryTransfersTransferIdRoute: typeof OrganizationOrgIdInventoryTransfersTransferIdRoute
   OrganizationOrgIdItemCategoriesCategoryIdRoute: typeof OrganizationOrgIdItemCategoriesCategoryIdRoute
@@ -2059,10 +2182,13 @@ interface OrganizationOrgIdRouteRouteChildren {
   OrganizationOrgIdBomsIndexRoute: typeof OrganizationOrgIdBomsIndexRoute
   OrganizationOrgIdCustomerPaymentsIndexRoute: typeof OrganizationOrgIdCustomerPaymentsIndexRoute
   OrganizationOrgIdCustomersIndexRoute: typeof OrganizationOrgIdCustomersIndexRoute
+  OrganizationOrgIdHrAttendanceIndexRoute: typeof OrganizationOrgIdHrAttendanceIndexRoute
   OrganizationOrgIdHrDepartmentsIndexRoute: typeof OrganizationOrgIdHrDepartmentsIndexRoute
   OrganizationOrgIdHrEmployeesIndexRoute: typeof OrganizationOrgIdHrEmployeesIndexRoute
+  OrganizationOrgIdHrHolidaysIndexRoute: typeof OrganizationOrgIdHrHolidaysIndexRoute
   OrganizationOrgIdHrOrgChartIndexRoute: typeof OrganizationOrgIdHrOrgChartIndexRoute
   OrganizationOrgIdHrPositionsIndexRoute: typeof OrganizationOrgIdHrPositionsIndexRoute
+  OrganizationOrgIdHrShiftsIndexRoute: typeof OrganizationOrgIdHrShiftsIndexRoute
   OrganizationOrgIdInventoryAdjustmentsIndexRoute: typeof OrganizationOrgIdInventoryAdjustmentsIndexRoute
   OrganizationOrgIdInventoryTransfersIndexRoute: typeof OrganizationOrgIdInventoryTransfersIndexRoute
   OrganizationOrgIdInvitationsIndexRoute: typeof OrganizationOrgIdInvitationsIndexRoute
@@ -2124,12 +2250,18 @@ const OrganizationOrgIdRouteRouteChildren: OrganizationOrgIdRouteRouteChildren =
     OrganizationOrgIdCrmPipelineRoute: OrganizationOrgIdCrmPipelineRoute,
     OrganizationOrgIdCustomersPartyIdRoute:
       OrganizationOrgIdCustomersPartyIdRoute,
+    OrganizationOrgIdHrAttendanceRecordIdRoute:
+      OrganizationOrgIdHrAttendanceRecordIdRoute,
     OrganizationOrgIdHrDepartmentsDepartmentIdRoute:
       OrganizationOrgIdHrDepartmentsDepartmentIdRoute,
     OrganizationOrgIdHrEmployeesEmployeeIdRoute:
       OrganizationOrgIdHrEmployeesEmployeeIdRoute,
+    OrganizationOrgIdHrHolidaysHolidayIdRoute:
+      OrganizationOrgIdHrHolidaysHolidayIdRoute,
     OrganizationOrgIdHrPositionsPositionIdRoute:
       OrganizationOrgIdHrPositionsPositionIdRoute,
+    OrganizationOrgIdHrShiftsShiftIdRoute:
+      OrganizationOrgIdHrShiftsShiftIdRoute,
     OrganizationOrgIdInventoryAdjustmentsAdjustmentIdRoute:
       OrganizationOrgIdInventoryAdjustmentsAdjustmentIdRoute,
     OrganizationOrgIdInventoryTransfersTransferIdRoute:
@@ -2163,13 +2295,19 @@ const OrganizationOrgIdRouteRouteChildren: OrganizationOrgIdRouteRouteChildren =
     OrganizationOrgIdCustomerPaymentsIndexRoute:
       OrganizationOrgIdCustomerPaymentsIndexRoute,
     OrganizationOrgIdCustomersIndexRoute: OrganizationOrgIdCustomersIndexRoute,
+    OrganizationOrgIdHrAttendanceIndexRoute:
+      OrganizationOrgIdHrAttendanceIndexRoute,
     OrganizationOrgIdHrDepartmentsIndexRoute:
       OrganizationOrgIdHrDepartmentsIndexRoute,
     OrganizationOrgIdHrEmployeesIndexRoute: OrganizationOrgIdHrEmployeesIndexRoute,
+    OrganizationOrgIdHrHolidaysIndexRoute:
+      OrganizationOrgIdHrHolidaysIndexRoute,
     OrganizationOrgIdHrOrgChartIndexRoute:
       OrganizationOrgIdHrOrgChartIndexRoute,
     OrganizationOrgIdHrPositionsIndexRoute:
       OrganizationOrgIdHrPositionsIndexRoute,
+    OrganizationOrgIdHrShiftsIndexRoute:
+      OrganizationOrgIdHrShiftsIndexRoute,
     OrganizationOrgIdInventoryAdjustmentsIndexRoute:
       OrganizationOrgIdInventoryAdjustmentsIndexRoute,
     OrganizationOrgIdInventoryTransfersIndexRoute:
