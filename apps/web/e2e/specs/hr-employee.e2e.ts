@@ -190,6 +190,9 @@ test.describe("hr employees (real browser, real API, real database)", () => {
     await dialog
       .getByLabel(t("fields.lastNameEn.label"))
       .fill(`Employee ${uniqueId()}`)
+    await dialog.getByLabel(t("fields.firstNameAr.label")).fill("موظف")
+    await dialog.getByLabel(t("fields.lastNameAr.label")).fill("اختبار")
+    await dialog.getByLabel(t("fields.hireDate.label")).fill("2026-01-05")
     await dialog.getByRole("button", { name: t("create.submitLabel") }).click()
     await expect(dialog.getByRole("alert")).toContainText(
       t("errors.HR_EMPLOYEE_MODULE_DISABLED"),

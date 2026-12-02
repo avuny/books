@@ -65,7 +65,10 @@ describe("CreateEmployeeFormSchema", () => {
       expect(parsed.data.birthDate).toBeNull()
       expect(parsed.data.departmentId).toBeNull()
       expect(parsed.data.managerId).toBeNull()
-      expect(toCreateEmployeeInput(parsed.data).firstNameEn).toBe("Jane")
+      expect(
+        toCreateEmployeeInput({ ...parsed.data, status: undefined })
+          .firstNameEn
+      ).toBe("Jane")
     }
   })
 
@@ -193,8 +196,8 @@ describe("employee form defaults", () => {
       status: "DRAFT",
       firstNameEn: "Jane",
       lastNameEn: "Smith",
-      firstNameAr: null,
-      lastNameAr: null,
+      firstNameAr: "جين",
+      lastNameAr: "سميث",
       nationalId: null,
       birthDate: null,
       hireDate: "2026-01-05",
@@ -212,8 +215,8 @@ describe("employee form defaults", () => {
     expect(defaults).toEqual({
       firstNameEn: "Jane",
       lastNameEn: "Smith",
-      firstNameAr: "",
-      lastNameAr: "",
+      firstNameAr: "جين",
+      lastNameAr: "سميث",
       nationalId: "",
       birthDate: "",
       hireDate: "2026-01-05",
@@ -233,11 +236,11 @@ describe("employee form defaults", () => {
       status: "ACTIVE",
       firstNameEn: "Jane",
       lastNameEn: "Smith",
-      firstNameAr: null,
-      lastNameAr: null,
+      firstNameAr: "جين",
+      lastNameAr: "سميث",
       nationalId: null,
       birthDate: null,
-      hireDate: null,
+      hireDate: "2026-01-05",
       terminationDate: null,
       departmentId: null,
       positionId: null,

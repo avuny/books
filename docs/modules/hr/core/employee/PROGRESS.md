@@ -55,6 +55,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` 
 | D-EMP-8 | Scope applied in service (all / direct reports / own); no scoped grants exist yet | Decided by Bot-007, for Bot-001 review | — |
 | D-EMP-9 | `grade_id` omitted (absent from SPEC §3) | Decided by Bot-007, for Bot-001 review | — |
 | D-EMP-10 | Verify whether `packages/contracts/src/index.ts` is build-generated before hand-editing | Open | — |
+| D-EMP-11 | `hr_core` soft-depends on `sales` + `purchasing` in PRODUCT_MODULES: the employee vendor link (D-HR-2) is validated through the party module (`employee/deps.ts` → `assertActiveRole`), and party is shared by sales and purchasing, so the S1-02 module-deps test requires both edges declared (same precedent as `core` → `purchasing`). Soft only — nothing is gated on sales/purchasing. | Decided by Bot-007, for Bot-001 review | — |
 
 ## Deviations
 - D-EMP-5: permission-before-gate deviates from security SPEC R2 ("gate before permission"). Lead code is the precedent; recorded here, not silently.
@@ -70,3 +71,4 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` 
 | 2026-12-02 | Gate | Helper: dev head 9a1575d04ada5a43b7fcff3e57964838e7590398; check-runs | Unit, API integration, Platform API integration, Web e2e all success — dev green |
 | 2026-12-02 | Gate | Helper: #479 comments since 7336110822 | 69 total, max 7337253763; none addressed to Bot-007; Decisions log unchanged for HR |
 | 2026-12-02 | D-EMP-2 | Helper code search "encrypt" / "field encryption" | No field-encryption helper; only platform-auth crypto (unrelated) |
+| 2026-12-02 | D-EMP-11 | Helper: module-deps.test.ts S1-02 failure on PR #513 head `8f0e4b5e` (employee imports party → hr_core -> sales/purchasing undeclared); `employee/deps.ts` imports `assertActiveRole` from `../party/deps.js` | Added `softDependsOn` sales + purchasing to `hr_core` in `product-modules.ts`; CI re-run pending |

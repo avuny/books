@@ -257,6 +257,18 @@ export const PRODUCT_MODULES = {
   hr_core: {
     label: { en: "HR", ar: "الموارد البشرية" },
     dependsOn: ["core"],
+    softDependsOn: [
+      {
+        module: "purchasing",
+        reason:
+          "Employee records may link to a vendor party (D-HR-2); the link is validated through the party module (employee/deps.ts), and party is shared by the sales and purchasing products, so the edge is declared for both.",
+      },
+      {
+        module: "sales",
+        reason:
+          "Employee records may link to a party (D-HR-2); the link is validated through the party module (employee/deps.ts), and party is shared by the sales and purchasing products, so the edge is declared for both.",
+      },
+    ],
     switchable: true,
     defaultOn: false,
     showLocked: true,

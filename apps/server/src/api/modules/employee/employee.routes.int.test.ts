@@ -171,7 +171,13 @@ describe("employee routes (integration)", { timeout: 120_000 }, () => {
       // Writes: 403, including terminate.
       expectFailure(
         await outsider.api.post(base, {
-          json: { firstNameEn: "Nope", lastNameEn: "Nope" },
+          json: {
+            firstNameEn: "Nope",
+            lastNameEn: "Nope",
+            firstNameAr: "لا",
+            lastNameAr: "لا",
+            hireDate: "2026-01-05",
+          },
         }),
         403
       )
@@ -285,6 +291,8 @@ describe("employee routes (integration)", { timeout: 120_000 }, () => {
           json: {
             firstNameEn: `Ada ${id}`,
             lastNameEn: "Lovelace",
+            firstNameAr: "أدا",
+            lastNameAr: "لوفلايس",
             nationalId: `TEST-${id}`,
             birthDate: "1990-05-01",
             hireDate: "2026-01-05",
