@@ -52,6 +52,16 @@ describe("entitlement port (pure)", () => {
       reason: "locked",
     })
   })
+  it("never reads storage or document quotas as unlimited", () => {
+    const s2 = { ...snap, limits: { "limit.storage_bytes": -1 } }
+    expect(checkLimit(s2, "limit.storage_bytes", 0)).toMatchObject({
+      allowed: false,
+    })
+    expect(checkLimit(s2, "limit.sales_invoices_per_month", 0)).toMatchObject({
+      allowed: false,
+    })
+  })
+
   it("checks limits, -1 and missing are unlimited", () => {
     expect(limitFromSnapshot(snap, "limit.items")).toBeNull()
     expect(limitFromSnapshot(snap, "limit.none")).toBeNull()

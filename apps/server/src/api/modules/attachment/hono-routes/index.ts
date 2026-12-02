@@ -118,7 +118,7 @@ export function createAttachmentRoutes(
     )
       ? r.data.dto.contentType
       : "application/octet-stream"
-    return new Response(r.data.bytes, {
+    return new Response(r.data.bytes as unknown as BodyInit, {
       status: 200,
       headers: {
         "Content-Type": type,

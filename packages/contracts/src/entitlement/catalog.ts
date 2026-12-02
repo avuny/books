@@ -41,7 +41,7 @@ export interface CatalogLimitDefinition {
   label: string
   unit: string
   scope?: string | null
-  /** -1 = unlimited. */
+  /** -1 = unlimited, except for finite-only limits (FINITE_ONLY_LIMIT_KEYS), whose default is 0. */
   defaultValue: number
   enforcedBy: string | null
   sort: number
@@ -125,7 +125,7 @@ export const ENTITLEMENT_LIMIT_CATALOG: readonly CatalogLimitDefinition[] = [
     label: "Storage",
     unit: "bytes",
     scope: "organization",
-    defaultValue: -1,
+    defaultValue: 0,
     enforcedBy: "attachment upload route (usage counters)",
     sort: 40,
   },
@@ -134,7 +134,7 @@ export const ENTITLEMENT_LIMIT_CATALOG: readonly CatalogLimitDefinition[] = [
     label: "Largest attachment",
     unit: "bytes",
     scope: "organization",
-    defaultValue: -1,
+    defaultValue: 0,
     enforcedBy: "attachment upload route",
     sort: 50,
   },
@@ -143,9 +143,8 @@ export const ENTITLEMENT_LIMIT_CATALOG: readonly CatalogLimitDefinition[] = [
     label: t.label,
     unit: "documents",
     scope: "organization",
-    defaultValue: -1,
+    defaultValue: 0,
     enforcedBy: "document quota service (ledger, monthly)",
     sort: 100 + i * 10,
   })),
 ]
-

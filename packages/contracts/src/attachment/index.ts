@@ -21,6 +21,7 @@ export type AttachmentTargetType = (typeof ATTACHMENT_TARGET_TYPES)[number]
 /** Placeholder defaults (owner decision A2). Plans override them through entitlements. */
 export const ATTACHMENT_DEFAULT_MAX_BYTES_FREE = 10 * 1024 * 1024
 export const ATTACHMENT_DEFAULT_MAX_BYTES_PAID = 25 * 1024 * 1024
+export const ATTACHMENT_DEFAULT_MAX_BYTES_MAX = 50 * 1024 * 1024
 /** Days a deleted file can be recovered before its bytes are removed (A5). */
 export const ATTACHMENT_RECOVERY_DAYS = 30
 export const ATTACHMENT_FILE_NAME_MAX_LENGTH = 200
@@ -77,8 +78,7 @@ export const ATTACHMENT_STORAGE_KEY = "limit.storage_bytes"
 
 /**
  * Starter plan values (the owner confirmed these parameters by WhatsApp at 12:19 AM on 2026-12-02, per the coordinator): 10 MB per file on Free,
- * 25 MB on paid plans, 100 MB storage on Free. Paid storage starters (Pro 1 GB, Max 5 GB, Legacy 25 GB) are proposals pending the owner's
- * confirmation; nothing starts unlimited. Plan data after the first seed, never code.
+ * 100 MB storage on Free. Per-file size rises by plan (Free 10 MB, Pro 25 MB, Max and Legacy 50 MB). Paid storage starters (Pro 1 GB, Max 5 GB, Legacy 25 GB) follow the "each plan increases" direction; nothing starts unlimited. Plan data after the first seed, never code.
  */
 export const ATTACHMENT_STARTER_LIMITS: readonly {
   key: string
@@ -98,12 +98,12 @@ export const ATTACHMENT_STARTER_LIMITS: readonly {
   {
     key: ATTACHMENT_MAX_BYTES_KEY,
     plan: "max",
-    value: ATTACHMENT_DEFAULT_MAX_BYTES_PAID,
+    value: ATTACHMENT_DEFAULT_MAX_BYTES_MAX,
   },
   {
     key: ATTACHMENT_MAX_BYTES_KEY,
     plan: "legacy",
-    value: ATTACHMENT_DEFAULT_MAX_BYTES_PAID,
+    value: ATTACHMENT_DEFAULT_MAX_BYTES_MAX,
   },
   { key: ATTACHMENT_STORAGE_KEY, plan: "free", value: 100 * 1024 * 1024 },
   { key: ATTACHMENT_STORAGE_KEY, plan: "pro", value: 1024 * 1024 * 1024 },

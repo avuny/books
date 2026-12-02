@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest"
 import { and, eq, isNull } from "drizzle-orm"
 import { attachments, organizationEntitlements, sql, units } from "@avuny/db"
-import { readUsage } from "@avuny/entitlements"
+import { getEntitlementSnapshot, readUsage } from "@avuny/entitlements"
 import {
   createTestApp,
   createUserWithOrganization,
@@ -36,6 +36,19 @@ describe("attachment routes (integration)", { timeout: 120_000 }, () => {
 
   async function arrange() {
     const { owner, org } = await createUserWithOrganization(t.app)
+    // A fresh test organization has no plan data. Give it the feature and finite starter limits.
+    await getEntitlementSnapshot(db, org.id)
+    await db
+      .update(organizationEntitlements)
+      .set({
+        resolved: sql`jsonb_set(jsonb_set(resolved, '{features}', coalesce(resolved->'features', '{}'::jsonb) || '{"feature.attachments": true}'::jsonb), '{limits}', coalesce(resolved->'limits', '{}'::jsonb) || ${JSON.stringify(
+          {
+            "limit.attachment_max_bytes": 10 * 1024 * 1024,
+            "limit.storage_bytes": 100 * 1024 * 1024,
+          }
+        )}::jsonb)`,
+      })
+      .where(eq(organizationEntitlements.orgId, org.id))
     const category = expectOk(
       await owner.api.post<{ id: string }>(
         `/itemCategory/organizations/${org.id}/item-categories`,
@@ -178,6 +191,19 @@ describe("attachment routes (integration)", { timeout: 120_000 }, () => {
       "LIMIT_REACHED"
     )
     expect(await readUsage(db, org.id, "limit.storage_bytes")).toBe(used)
+  })
+
+  it("refuses uploads when the storage limit is missing or -1, never unlimited", async () => {
+    const { org, upload } = await arrange()
+    await db
+      .update(organizationEntitlements)
+      .set({
+        resolved: sql`jsonb_set(resolved, '{limits}', (resolved->'limits') - 'limit.storage_bytes')`,
+      })
+      .where(eq(organizationEntitlements.orgId, org.id))
+    expectFailure(await upload("a.pdf", PDF("a")), 403, "LIMIT_REACHED")
+    await setLimits(org.id, { "limit.storage_bytes": -1 })
+    expectFailure(await upload("a.pdf", PDF("a")), 403, "LIMIT_REACHED")
   })
 
   it("keeps reads open and refuses new uploads when the feature is off", async () => {
