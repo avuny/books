@@ -16,7 +16,7 @@ export interface PosSaleServices {
         itemId: string; warehouseId: string; locationId: string; unitId: string; orderedQty: string
         unitPrice: string; discountAmount: string; discountRateBps: number; taxRateBps: number
       }>
-    }): Promise<Res<{ id: string }>>
+    }, opts?: { skipQuota?: boolean }): Promise<Res<{ id: string }>>
     confirm(actorId: string, orgId: string, id: string): Promise<Res<unknown>>
     get(actorId: string, orgId: string, id: string): Promise<Res<{ lines: Array<{ id: string; orderedQty: string }> }>>
     delete(actorId: string, orgId: string, id: string): Promise<Res<unknown>>
@@ -90,7 +90,8 @@ export function createPosSalePorts(s: PosSaleServices, c: PosSaleContext): PosSa
           unitId: l.unitId, orderedQty: l.quantity, unitPrice: l.unitPrice, discountAmount: l.discountAmount,
           discountRateBps: 0, taxRateBps: l.taxRateBps,
         })),
-      })
+      // The sale counts once as a pos_sale. Its generated order is an internal artifact (DOCUMENT-QUOTAS.md, answer 3).
+      }, { skipQuota: true })
       if (!created.success) return fail(created.error)
       const confirmed = await s.orders.confirm(a, o, created.data.id)
       if (!confirmed.success) {

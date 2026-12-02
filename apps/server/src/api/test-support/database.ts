@@ -7,7 +7,7 @@ import {
   ENTITLEMENT_MODULE_CATALOG,
 } from "@avuny/contracts/entitlement"
 import { syncCatalog } from "@avuny/entitlements"
-import { syncSystemPlans } from "../plan.seed.js"
+import { backfillStarterLimits, syncSystemPlans } from "../plan.seed.js"
 import { syncAccountingDefaults } from "../modules/accounting/accounting.seed.js"
 import { seedInventoryAdjustmentReasons } from "../modules/inventory-adjustment/inventory-adjustment.seed.js"
 import { syncSystemRoles } from "../modules/role/role.seed.js"
@@ -108,6 +108,8 @@ export async function seedReferenceData(db: Database): Promise<void> {
     limits: ENTITLEMENT_LIMIT_CATALOG,
   })
   await syncSystemPlans(db)
+  // Same as the deploy seed: every plan carries the starter document quota limits.
+  await backfillStarterLimits(db)
   await syncAccountingDefaults(db)
   await seedInventoryAdjustmentReasons({ db })
 }
