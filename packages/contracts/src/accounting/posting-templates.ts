@@ -143,6 +143,15 @@ export function buildPostingTemplate(event: PostBusinessEventInput): PostingTemp
       ])
     }
 
+    case "assembly_cost": {
+      const amount = amt(event.amountMinor)
+      if (amount === null) return invalid("Invalid assembly cost amount")
+      return done(ACCOUNTING_SOURCE_TYPES.ASSEMBLY_COST, "Assembly additional cost", [
+        dr("INVENTORY_ASSET", amount),
+        cr("ASSEMBLY_COST_ABSORBED", amount),
+      ])
+    }
+
     case "landed_cost": {
       const cost = amt(event.amountMinor)
       if (cost === null) return invalid("Invalid cost amount")

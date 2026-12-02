@@ -29,7 +29,8 @@
     "ASSEMBLY_DATE_IN_FUTURE": "The assembly date cannot be in the future.",
     "ASSEMBLY_JOURNAL_FAILED": "The journal entry for the additional cost could not be posted, so nothing was posted.",
     "ASSEMBLY_OUTPUT_ALREADY_USED": "The produced stock was already used ({documents}), so this order cannot be reversed.",
-    "ASSEMBLY_MAPPING_MISSING": "The Manufacturing cost absorbed account is not mapped."
+    "ASSEMBLY_MAPPING_MISSING": "The Manufacturing cost absorbed account is not mapped.",
+    "ASSEMBLY_ORDER_LIMIT_REACHED": "Monthly assembly order limit reached for your plan."
   },
   "page": {
     "title": "Assembly orders",

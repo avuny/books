@@ -35,6 +35,8 @@ type Def = {
   parentSystemKey: string | null
   allowPosting: boolean
   normalBalance?: AccountNormalBalance
+  /** A custom account already using this code: leave the account and its mapping out instead of failing the whole initialization (P1-02). */
+  skipWhenCodeTaken?: boolean
 }
 
 const account = <const D extends Def>(d: D) =>
@@ -97,8 +99,11 @@ export const DEFAULT_ACCOUNTS = [
   account({ code: "5400", name: "Inventory Valuation Adjustment", systemKey: "INVENTORY_VALUATION_ADJUSTMENT", type: "EXPENSE", parentSystemKey: "COST_OF_SALES", allowPosting: true }),
   account({ code: "5500", name: "Purchase Price Variance", systemKey: "PURCHASE_PRICE_VARIANCE", type: "EXPENSE", parentSystemKey: "COST_OF_SALES", allowPosting: true }),
 
+
   /* ---------- 6000 Operating expenses ---------- */
   account({ code: "6000", name: "Operating Expenses", systemKey: "OPERATING_EXPENSES", type: "EXPENSE", parentSystemKey: null, allowPosting: false }),
+  /** Q4: contra expense with a credit normal balance, presented with the production costs it offsets. */
+  account({ code: "5600", name: "Manufacturing Cost Absorbed", systemKey: "ASSEMBLY_COST_ABSORBED", type: "EXPENSE", normalBalance: "CREDIT", parentSystemKey: "OPERATING_EXPENSES", allowPosting: true, skipWhenCodeTaken: true }),
   account({ code: "6100", name: "Salaries and Wages", systemKey: "SALARIES", type: "EXPENSE", parentSystemKey: "OPERATING_EXPENSES", allowPosting: true }),
   account({ code: "6200", name: "Rent Expense", systemKey: "RENT", type: "EXPENSE", parentSystemKey: "OPERATING_EXPENSES", allowPosting: true }),
   account({ code: "6300", name: "Utilities Expense", systemKey: "UTILITIES", type: "EXPENSE", parentSystemKey: "OPERATING_EXPENSES", allowPosting: true }),
@@ -168,6 +173,7 @@ export const DEFAULT_ACCOUNT_MAPPINGS = [
   { key: "LONG_TERM_LOANS", accountSystemKey: "LONG_TERM_LOANS" },
   { key: "INVENTORY_VALUATION_ADJUSTMENT", accountSystemKey: "INVENTORY_VALUATION_ADJUSTMENT" },
   { key: "PURCHASE_PRICE_VARIANCE", accountSystemKey: "PURCHASE_PRICE_VARIANCE" },
+  { key: "ASSEMBLY_COST_ABSORBED", accountSystemKey: "ASSEMBLY_COST_ABSORBED" },
 ] as const satisfies readonly DefaultAccountMappingDefinition[]
 
 /**
@@ -212,6 +218,7 @@ export const ACCOUNT_MAPPING_ALLOWED_TYPES = {
   LONG_TERM_LOANS: ["LIABILITY"],
   INVENTORY_VALUATION_ADJUSTMENT: ["EXPENSE"],
   PURCHASE_PRICE_VARIANCE: ["EXPENSE"],
+  ASSEMBLY_COST_ABSORBED: ["EXPENSE"],
 } as const satisfies Record<AccountMappingKey, readonly AccountType[]>
 
 /**
