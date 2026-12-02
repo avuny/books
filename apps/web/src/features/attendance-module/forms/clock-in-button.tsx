@@ -9,6 +9,10 @@ import { ClockInDialog } from "./clock-in-dialog.js"
 
 export type ClockInButtonProps = {
   orgId: string
+  /** Prefill the employee picker (Today board). Omit for a blank form. */
+  initialEmployeeId?: string
+  /** Prefill the work date (Today board). Defaults to today. */
+  initialWorkDate?: string
   display?: "icon" | "text"
   className?: string
   onSuccess?: (record: AttendanceRecordDto) => void
@@ -16,6 +20,8 @@ export type ClockInButtonProps = {
 
 export function ClockInButton({
   orgId,
+  initialEmployeeId,
+  initialWorkDate,
   display = "text",
   className,
   onSuccess,
@@ -52,6 +58,8 @@ export function ClockInButton({
 
       <ClockInDialog
         orgId={orgId}
+        initialEmployeeId={initialEmployeeId}
+        initialWorkDate={initialWorkDate}
         open={open}
         onOpenChange={setOpen}
         onSuccess={onSuccess}

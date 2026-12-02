@@ -13,6 +13,10 @@ import { ClockIn } from "./clock-in.js"
 
 export type ClockInDialogProps = {
   orgId: string
+  /** Prefill the employee picker (Today board). Omit for a blank form. */
+  initialEmployeeId?: string
+  /** Prefill the work date (Today board). Defaults to today. */
+  initialWorkDate?: string
   open: boolean
   onOpenChange: (open: boolean) => void
   onSuccess?: (record: AttendanceRecordDto) => void
@@ -20,6 +24,8 @@ export type ClockInDialogProps = {
 
 export function ClockInDialog({
   orgId,
+  initialEmployeeId,
+  initialWorkDate,
   open,
   onOpenChange,
   onSuccess,
@@ -41,7 +47,12 @@ export function ClockInDialog({
           <DialogDescription>{t("record.clockIn.description")}</DialogDescription>
         </DialogHeader>
 
-        <ClockIn orgId={orgId} onSuccess={handleSuccess} />
+        <ClockIn
+          orgId={orgId}
+          initialEmployeeId={initialEmployeeId}
+          initialWorkDate={initialWorkDate}
+          onSuccess={handleSuccess}
+        />
       </DialogContent>
     </Dialog>
   )

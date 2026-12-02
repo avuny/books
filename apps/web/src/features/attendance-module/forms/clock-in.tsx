@@ -4,6 +4,7 @@ import { parseApiError } from "@workspace/ui/lib/api-error"
 
 import {
   normalizeAttendanceRecord,
+  useAttendanceEmployeeNames,
   useAttendanceEmployeeOptionsSource,
   useClockInMutation,
 } from "../attendance-api.js"
@@ -23,6 +24,10 @@ import { useClockInFormCopy } from "./use-attendance-form-copy.js"
 
 export type ClockInProps = {
   orgId: string
+  /** Prefill the employee picker (Today board). Omit for a blank form. */
+  initialEmployeeId?: string
+  /** Prefill the work date (Today board). Defaults to today. */
+  initialWorkDate?: string
   onSuccess?: (record: AttendanceRecordDto) => void
 }
 
@@ -30,13 +35,22 @@ export type ClockInProps = {
 // The work date defaults to today (local date) and the time to now;
 // both stay editable because the server, not the browser, decides
 // the work date in the organization time zone (R1).
-export function ClockIn({ orgId, onSuccess }: ClockInProps) {
+export function ClockIn({
+  orgId,
+  initialEmployeeId,
+  initialWorkDate,
+  onSuccess,
+}: ClockInProps) {
   const [serverError, setServerError] = useState<string | null>(null)
   const clockInMutation = useClockInMutation(orgId)
   const copy = useClockInFormCopy()
 
   const employeeSource = useAttendanceEmployeeOptionsSource(orgId)
   const comboboxCopy = useAsyncComboboxCopy()
+  const { getEmployeeName } = useAttendanceEmployeeNames(orgId)
+  const employeeName = initialEmployeeId
+    ? getEmployeeName(initialEmployeeId)
+    : null
 
   const handleSubmit = async (values: ClockInFormValues) => {
     setServerError(null)
@@ -55,12 +69,17 @@ export function ClockIn({ orgId, onSuccess }: ClockInProps) {
     <ClockInForm
       copy={copy}
       defaultValues={{
-        employeeId: "",
-        workDate: todayIsoDate(),
+        employeeId: initialEmployeeId ?? "",
+        workDate: initialWorkDate ?? todayIsoDate(),
         checkInAt: nowTimeOfDay(),
       }}
       employeeSource={employeeSource}
       employeeCombobox={comboboxCopy}
+      employeeInitialOption={
+        initialEmployeeId && employeeName
+          ? { id: initialEmployeeId, name: employeeName }
+          : null
+      }
       onSubmit={handleSubmit}
       isPending={clockInMutation.isPending}
       errorMessage={serverError}
