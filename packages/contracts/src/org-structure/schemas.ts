@@ -519,8 +519,8 @@ export interface OrgChartEmployeeNode {
   reports: OrgChartEmployeeNode[]
 }
 
-export const OrgChartEmployeeNodeSchema: z.ZodType<OrgChartEmployeeNode> =
-  z.object({
+export const OrgChartEmployeeNodeSchema: z.ZodType<OrgChartEmployeeNode> = z
+  .object({
     id: z.string().uuid(),
     code: z.string(),
     name: z.string(),
@@ -529,6 +529,10 @@ export const OrgChartEmployeeNodeSchema: z.ZodType<OrgChartEmployeeNode> =
     managerId: z.string().uuid().nullable(),
     reports: z.array(z.lazy(() => OrgChartEmployeeNodeSchema)),
   })
+  // Recursive schema: register it as a named OpenAPI component so the
+  // spec generator emits a `$ref` instead of inlining it forever
+  // (zod-to-openapi recurses into `z.lazy` and overflows the stack).
+  .openapi({ ref: "OrgChartEmployeeNode" })
 
 /**
  * One department node. `headEmployee` is null when the department
@@ -552,8 +556,8 @@ export interface OrgChartDepartmentNode {
   employees: OrgChartEmployeeNode[]
 }
 
-export const OrgChartDepartmentNodeSchema: z.ZodType<OrgChartDepartmentNode> =
-  z.object({
+export const OrgChartDepartmentNodeSchema: z.ZodType<OrgChartDepartmentNode> = z
+  .object({
     id: z.string().uuid(),
     code: z.string(),
     nameEn: z.string(),
@@ -564,6 +568,9 @@ export const OrgChartDepartmentNodeSchema: z.ZodType<OrgChartDepartmentNode> =
     children: z.array(z.lazy(() => OrgChartDepartmentNodeSchema)),
     employees: z.array(OrgChartEmployeeNodeSchema),
   })
+  // Recursive schema: named OpenAPI component, see the employee node
+  // above — without the ref the spec generator recurses forever.
+  .openapi({ ref: "OrgChartDepartmentNode" })
 
 /**
  * Org chart response (SPEC §4 R4). `depth` is the deepest department
