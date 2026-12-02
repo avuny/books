@@ -3,15 +3,12 @@
 | Item | State |
 |---|---|
 | Spec, accounting, registry, seed structure, plan, tests, decisions, kickoff prompts | Written (docs only), awaiting review |
-| Owner | Avuny-Bot-008, named by Khaled in a Telegram message on 2026-12-03 00:51 Cairo (D-15 answered, `KICKOFF.md` and the 2026-12-01 answers file still list it as pending, see mismatch below) |
+| Owner | Avuny-Bot-008 (Khaled, 2026-12-03 00:52, D-15, logged in the 2026-12-01 answers file section E) |
 | T0 findings | Done, below |
 | T1 pure calculator and property tests | PR 1 (this PR). `packages/contracts/src/tax/`. CI is the only proof for integration, nothing integration-level in this phase |
 | T2 to T4 | Not started |
 | T5 to T7, consumers M1 to M8 | Not started |
 | Statutory figures | None entered. Tests use named TEST fixtures only. Sign-off by Khaled or his accountant (D-TAX-3) |
-
-## Mismatch to report
-`docs/modules/tax/KICKOFF.md` section 2 and `docs/decisions/DECISIONS-ANSWERS-2026-12-01.md` (lines 44 and 48) say D-15 is pending and nobody starts Tax. The owner assignment (Bot-008, core tax T1 to T4) now comes from Khaled's Telegram instruction of 2026-12-03. The answers file wins on conflicts, and it has no later entry for D-15. Needs a Decisions log entry on #479 and an update of both docs.
 
 ## T0 findings (formats verified on dev at f9792354)
 - Module registry: `packages/contracts/src/modules/product-modules.ts` holds `PRODUCT_MODULE_KEYS` (line 18) and per-module entries with `dependsOn`, `softDependsOn` (line 60) and `defaultOn` (line 64). `registry.ts` and `catalog.ts` hold sidebar and catalog entries, `catalog.test.ts` checks them. `tax` is not added in T1 (registry is T3, no registry PR in PR 1).

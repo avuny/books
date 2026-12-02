@@ -43,6 +43,7 @@ function fake(over: { [K in keyof PosSaleServices]?: Partial<PosSaleServices[K]>
     payments: {
       create: rec("pay.create", good({ id: "pay" })) as never,
       post: rec("pay.post", good(null)) as never,
+      get: rec("pay.get", good({ number: "RC-1", method: "CASH" })) as never,
       delete: rec("pay.delete", good(null)) as never,
       reverse: rec("pay.reverse", good(null)) as never,
     },
