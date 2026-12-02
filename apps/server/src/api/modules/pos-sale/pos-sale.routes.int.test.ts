@@ -48,7 +48,7 @@ describe("pos-sale routes (integration)", () => {
     const { owner, org } = await createUserWithOrganization(t.app)
     const res = await owner.api.get<any>(`/posSale/organizations/${org.id}/pos-sales`)
     expect(res.status).toBe(200)
-    expect(res.body?.data?.items).toEqual([])
+    expect((res.body as { data?: { items?: unknown[] } } | undefined)?.data?.items).toEqual([])
   })
 
   it("returns 404 for a receipt of an unknown sale", async () => {
