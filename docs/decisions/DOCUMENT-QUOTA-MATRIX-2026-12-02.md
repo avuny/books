@@ -29,10 +29,10 @@ Proposed limits are my numbers for review (Free / Pro / Max / Legacy; -1 unlimit
 | Sales invoice | sales_invoices | D | `limit.sales_invoices_per_month` | yes | first save incl. convert from order/delivery | yes | 30 / 1,000 / -1 |
 | Sales credit note | sales_credit_notes | D | `limit.sales_credit_notes_per_month` | yes | first save | yes | 10 / 200 / -1 |
 | Customer payment | customer_payments | D | `limit.customer_payments_per_month` | yes | first save | yes | 30 / 1,000 / -1 |
-| POS sale (quick sale) | pos_sales | D (wrapper) | none own; see note | no (note) | n/a | yes | n/a |
+| POS sale (quick sale) | pos_sales | saga row, not an owner-listed document | NO KEY PROPOSED | open, see Q1 | n/a | yes | n/a |
 | Sales return (documents) | docs/modules/sales-return, no table (credit note path) | D | folds into credit note until built | see note | | | |
 
-POS note: a quick sale creates an order, delivery, invoice and payment through the normal services, so under the owner's rule it would consume one unit in each of those four quotas. `pos_sales` is the idempotency/saga row, an internal artifact. Decision needed (Q1).
+POS note: a quick sale creates an order, delivery, invoice and payment through the normal services. Under the owner's 00:58 rule each independently created document consumes one unit of its own type. This matrix therefore meters all four as independent documents by default and proposes NO separate POS quota. Any exemption for POS-generated documents would be an explicit exception to his rule and is his decision (Q1). `pos_sales` itself is the saga/idempotency row, not a document he listed.
 
 ### Purchasing
 | Type | Table | Class | Quota key | Consumes | Event | Free? | Proposed Free / Pro / Max |
@@ -97,7 +97,7 @@ Customer, supplier (party roles): `limit.customers`, `limit.suppliers`. Users, m
 
 ## Existing things that do NOT fit the model
 1. `limit.documents_per_month` and `apps/server/src/api/document-limit.ts`: a request middleware counting on `/post` before the handler, with give-back on failure. Wrong event (post, not create), wrong key, not atomic, count-back. To be removed. Open PR #492 extends it and stays on hold; its work is replaced.
-2. Quick sale (`pos_sales`): one sale creates four documents (order, delivery, invoice, payment), so one sale would consume four units from four quotas. Needs an owner decision (Q1).
+2. Quick sale (`pos_sales`): one sale creates four documents (order, delivery, invoice, payment), so by his rule one sale consumes four units from four quotas. Any exemption is his explicit exception (Q1).
 3. Offline POS sync: documents already finalized on a device must never be rejected at sync, so the quota service needs an "allow overage, still record" mode, used only by the sync path. The audited migration exemption needs the same mode.
 4. Documents created by the system from other documents (delivery from order, invoice from delivery, reversal documents, auto credit notes, quick-sale compensation reversals, recurring documents): the rule says convert consumes one unit, but reversal and compensation documents created by the system are not independently created by a person. Needs an owner decision (Q2).
 5. Drafts counted at creation: users who create and delete drafts burn quota with no restore. That is the rule as written; flagging so the 80%/100% UI explains it.
@@ -109,10 +109,25 @@ Customer, supplier (party roles): `limit.customers`, `limit.suppliers`. Users, m
 11. Entitlement spec text (FEATURES-SPEC 4.2b, section 11 table) and `limit.storage_bytes` neighbors need rewriting once approved.
 
 ## Decisions needed from the owner
-- Q1 Quick sale: count as one unit of a single `limit.pos_sales_per_month`, and exempt the four documents it creates? Or four units? Recommendation: one unit of its own POS key, internal documents exempt (one transaction, one unit, matches the intent of the 00:31 message).
+- Q1 Quick sale (explicit exception to his rule, his decision). Default in this matrix: each of the four documents a quick sale creates is independently metered (one unit each from order, delivery, invoice and payment quotas). Question: for a quick sale, which of order, delivery, invoice and payment stay independently metered, and which (if any) are POS-generated artifacts you exempt? Offline sync stays as you specified: counted exactly once at sync, a sale already finalized with a receipt is never rejected, overage is recorded (period from the immutable POS receipt time). Bot-002 proposed metering only a `pos_sale` unit; that is not in your rule, so it is listed as an option, not the default.
 - Q2 System-created documents (reversals, compensation, auto-generated from a process rather than a person's convert): recommendation: exempt reversals and compensation; user-triggered conversions count.
 - Q3 Free-plan numbers above are proposals; adjust.
 - Q4 HR and CRM campaign quotas: keep or leave HR/CRM to record limits only?
 
 ## Implementation order after approval
 (1) migration: `document_usage_ledger` + quota keys in entitlement catalog; (2) shared quota service (atomic, idempotent, overage mode); (3) integrate into each creation service; (4) remove `limit.documents_per_month` and the middleware; (5) admin config and usage report; (6) UI usage and 80%/100% notices; (7) tests incl. concurrency, retry, convert, duplicate, offline sync, import.
+
+
+## Folded in from Bot-002's proposal (PR #498, closed in favor of this file)
+Bot-002's full draft stays in git history as `docs/modules/saas-architecture/DOCUMENT-QUOTAS.md` on branch `bot-002/document-quota-matrix`. Points it adds, merged here so the owner reviews one matrix:
+- Key names Bot-002 proposed for HR (use these if approved): `limit.employees`, `limit.hr_leave_requests_per_month`, `limit.hr_expense_claims_per_month`, `limit.hr_loans_per_month`, `limit.hr_advances_per_month`, `limit.hr_payroll_runs_per_month` (replaces my `leave_requests`, `expense_claims`, `employee_loans`, `payroll_runs`). Record limits also listed: `limit.customers`, `limit.vendors` (use `limit.suppliers` only if the party role is named supplier), `limit.users`, `limit.items`, `limit.warehouses`.
+- Drafts burn quota: keep the rule, show used/remaining on the create screen.
+- Documents created by the system from another document (delivery from order, invoice from several deliveries, bill from receipt): one unit of the destination type each, same for API and automatic creation; one invoice from several deliveries is one unit.
+- Customer and vendor payments: metered under their own keys, generous limits (unlimited on paid plans). Owner to confirm.
+- Inventory reservations: artifact, no quota. CRM campaigns: monthly quota, not on Free.
+- HR lifecycle documents (applications, offers, settlements, reviews, letters, disciplinary): decide per module with Bot-007 when built; reserve keys, meter nothing until then.
+- Reversal documents: a reversal journal is an artifact; a sales or purchase return is a user-created document and consumes its own unit.
+- Offline POS: counted at sync; over the limit the sale is accepted and flagged `over_limit = true`. Owner to confirm whether overage is billed or only reported.
+- Existing usage under the old shared counter: not back-counted; every new key starts at zero for the current month (same as my item 10).
+- Cross-bot: Bot-002 builds the shared service, ledger and tests first; each module then adds one call in its create path (Bot-001 sales/purchasing/POS, Bot-006 offline POS, Bot-003 costing/assembly, Bot-005 CRM, Bot-007 HR), each after a #117 note and the owner bot's agreement.
+- Differences from this file: Bot-002 recommends a single `pos_sale` unit (see Q1, not in the owner's rule) and reserves-but-does-not-meter HR; this file lists HR planned keys with proposed limits for review.
