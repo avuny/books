@@ -3,11 +3,14 @@ import { Link } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 
 import { Alert, AlertDescription } from "@workspace/ui/components/alert"
-import { Button } from "@workspace/ui/components/button"
+import { PlusIcon } from "lucide-react"
+
+import { Button, buttonVariants } from "@workspace/ui/components/button"
 import { apiErrorMessage, fill } from "@workspace/ui/lib/api-error"
 import type { ExportJobDto } from "@avuny/contracts"
 
 import { fetchExportFile, fetchExportList } from "./export-api"
+import { PageHeader } from "../page-header"
 import { saveFile } from "./save-file"
 
 const PAGE_SIZE = 20
@@ -41,13 +44,16 @@ export function ExportHistory({ orgId }: { orgId: string }) {
 
   const pages = Math.max(1, Math.ceil((data?.total ?? 0) / PAGE_SIZE))
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h1 className="text-xl font-semibold">{t("export.historyTitle")}</h1>
-        <Link to="/organization/$orgId/data/export" params={{ orgId }} className="underline">
-          {t("export.newExport")}
-        </Link>
-      </div>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        title={t("export.historyTitle")}
+        actions={
+          <Link to="/organization/$orgId/data/export" params={{ orgId }} className={buttonVariants({ variant: "outline" })}>
+            <PlusIcon aria-hidden="true" />
+            {t("export.newExport")}
+          </Link>
+        }
+      />
       {error ? (
         <Alert variant="destructive">
           <AlertDescription>{error}</AlertDescription>

@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { Alert, AlertDescription } from "@workspace/ui/components/alert"
+import { ShieldCheckIcon } from "lucide-react"
+
 import { Button } from "@workspace/ui/components/button"
 import { apiErrorMessage, fill } from "@workspace/ui/lib/api-error"
 import type { ReconciliationRun } from "@avuny/contracts"
@@ -67,11 +69,12 @@ export function ReconciliationPanel({ orgId, jobId, canVerify = true, autoVerify
   const k = (key: string, def?: string) => String(t(`import.reconciliation.${key}` as never, { defaultValue: def ?? key } as never))
 
   return (
-    <section className="space-y-3 rounded border p-3" aria-label={k("title")} aria-busy={busy}>
+    <section className="space-y-3 rounded-lg border bg-card p-4" aria-label={k("title")} aria-busy={busy}>
       <div className="flex items-center justify-between gap-2">
         <h3 className="font-medium">{k("title")}</h3>
         {canVerify ? (
-          <Button variant="outline" onClick={() => void verify()} disabled={busy}>
+          <Button variant="outline" loading={busy} onClick={() => void verify()}>
+            {busy ? null : <ShieldCheckIcon aria-hidden="true" />}
             {busy ? k("verifying") : k("verify")}
           </Button>
         ) : null}
