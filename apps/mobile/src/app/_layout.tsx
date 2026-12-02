@@ -1,4 +1,4 @@
-import 'react-native-polyfill-globals/auto';
+import '../polyfills';
 import '../../global.css';
 import { Stack } from 'expo-router';
 import { AppProviders } from '../providers/app-providers';
