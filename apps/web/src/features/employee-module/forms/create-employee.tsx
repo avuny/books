@@ -6,7 +6,7 @@ import {
   normalizeEmployee,
   useCreateEmployeeMutation,
   useEmployeeAbilities,
-  useEmployeeOptions,
+  useEmployeeManagerOptions,
 } from "../employee-api.js"
 import { useAsyncComboboxCopy } from "../../lib/options/use-async-combobox-copy.js"
 import type { EmployeeDto } from "../types.js"
@@ -28,7 +28,7 @@ export function CreateEmployee({ orgId, onSuccess }: CreateEmployeeProps) {
   const [serverError, setServerError] = useState<string | null>(null)
   const createMutation = useCreateEmployeeMutation(orgId)
   const copy = useEmployeeFormCopy("create")
-  const managerSource = useEmployeeOptions(orgId)
+  const managerSource = useEmployeeManagerOptions(orgId)
   const managerCombobox = useAsyncComboboxCopy()
   const abilities = useEmployeeAbilities(orgId)
 

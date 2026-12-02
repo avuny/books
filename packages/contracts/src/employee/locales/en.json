@@ -133,20 +133,12 @@
       "label": "Department",
       "placeholder": "Select a department"
     },
-    "email": {
-      "label": "Email",
-      "placeholder": "e.g. name@example.com"
-    },
     "managerId": {
       "label": "Manager",
       "placeholder": "Select a manager"
     },
     "partyId": {
       "label": "Linked vendor"
-    },
-    "phone": {
-      "label": "Phone",
-      "placeholder": "e.g. 01000000000"
     },
     "positionId": {
       "label": "Position",

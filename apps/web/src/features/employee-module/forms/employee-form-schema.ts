@@ -1,6 +1,5 @@
 import { z } from "@avuny/zod"
 import {
-  EMPLOYEE_EMAIL_MAX_LENGTH,
   EMPLOYEE_FIRST_NAME_AR_MAX_LENGTH,
   EMPLOYEE_FIRST_NAME_MAX_LENGTH,
   EMPLOYEE_FIRST_NAME_MIN_LENGTH,
@@ -8,8 +7,6 @@ import {
   EMPLOYEE_LAST_NAME_MAX_LENGTH,
   EMPLOYEE_LAST_NAME_MIN_LENGTH,
   EMPLOYEE_NATIONAL_ID_MAX_LENGTH,
-  EMPLOYEE_PHONE_MAX_LENGTH,
-  EMPLOYEE_PHONE_MIN_DIGITS,
 } from "@avuny/contracts/employee"
 
 import type {
@@ -23,8 +20,6 @@ import type {
 // truth); this form schema only adds what a form needs: text inputs are
 // always strings, and a blank optional field means "not set" (sent as null,
 // or omitted for the status and the id links).
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-const PHONE_PATTERN = /^[\d\s+()./-]+$/
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -40,6 +35,9 @@ const optionalDate = z
       .regex(DATE_PATTERN, "Invalid date")
       .nullable(),
   )
+
+/** A date the API requires: blank is a validation error, never null. */
+const requiredDate = z.string().trim().regex(DATE_PATTERN, "Invalid date")
 
 /** Blank → null; a non-blank value must be a uuid. */
 const optionalUuid = z
@@ -62,41 +60,20 @@ export const CreateEmployeeFormSchema = z.object({
   firstNameAr: z
     .string()
     .trim()
-    .max(EMPLOYEE_FIRST_NAME_AR_MAX_LENGTH)
-    .transform((value) => (value === "" ? null : value)),
+    .min(EMPLOYEE_FIRST_NAME_MIN_LENGTH)
+    .max(EMPLOYEE_FIRST_NAME_AR_MAX_LENGTH),
   lastNameAr: z
     .string()
     .trim()
-    .max(EMPLOYEE_LAST_NAME_AR_MAX_LENGTH)
-    .transform((value) => (value === "" ? null : value)),
-  email: z
-    .string()
-    .trim()
-    .max(EMPLOYEE_EMAIL_MAX_LENGTH)
-    .refine(
-      (value) => value === "" || EMAIL_PATTERN.test(value),
-      "Invalid email address",
-    )
-    .transform((value) => (value === "" ? null : value)),
-  phone: z
-    .string()
-    .trim()
-    .max(EMPLOYEE_PHONE_MAX_LENGTH)
-    .refine(
-      (value) =>
-        value === "" ||
-        (PHONE_PATTERN.test(value) &&
-          (value.match(/\d/g) ?? []).length >= EMPLOYEE_PHONE_MIN_DIGITS),
-      "Invalid phone number",
-    )
-    .transform((value) => (value === "" ? null : value)),
+    .min(EMPLOYEE_LAST_NAME_MIN_LENGTH)
+    .max(EMPLOYEE_LAST_NAME_AR_MAX_LENGTH),
   nationalId: z
     .string()
     .trim()
     .max(EMPLOYEE_NATIONAL_ID_MAX_LENGTH)
     .transform((value) => (value === "" ? null : value)),
   birthDate: optionalDate,
-  hireDate: optionalDate,
+  hireDate: requiredDate,
   departmentId: optionalUuid,
   positionId: optionalUuid,
   branchId: optionalUuid,
@@ -144,8 +121,6 @@ export function getCreateEmployeeDefaults(): EmployeeFormInput {
     lastNameEn: "",
     firstNameAr: "",
     lastNameAr: "",
-    email: "",
-    phone: "",
     nationalId: "",
     birthDate: "",
     hireDate: "",
@@ -164,8 +139,6 @@ export function getUpdateEmployeeDefaults(
     lastNameEn: employee.lastNameEn,
     firstNameAr: employee.firstNameAr ?? "",
     lastNameAr: employee.lastNameAr ?? "",
-    email: employee.email ?? "",
-    phone: employee.phone ?? "",
     nationalId: employee.nationalId ?? "",
     birthDate: employee.birthDate ?? "",
     hireDate: employee.hireDate ?? "",

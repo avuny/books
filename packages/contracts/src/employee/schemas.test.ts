@@ -89,7 +89,7 @@ describe("employee schemas", () => {
 
   it("update accepts a partial patch and rejects an empty one", () => {
     expect(UpdateEmployeeSchema.parse({ firstNameEn: "Sara" }).firstNameEn).toBe(
-      "Sara Ali",
+      "Sara",
     )
     expect(UpdateEmployeeSchema.safeParse({}).success).toBe(false)
     expect(UpdateEmployeeSchema.parse({ nationalId: null }).nationalId).toBeNull()

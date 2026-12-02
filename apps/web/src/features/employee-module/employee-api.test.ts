@@ -25,13 +25,10 @@ describe("employee-api normalization", () => {
       lastNameEn: "Smith",
       firstNameAr: null,
       lastNameAr: null,
-      email: null,
-      phone: null,
       nationalId: null,
       birthDate: null,
       hireDate: "2026-01-05",
       terminationDate: null,
-      terminationReason: null,
       departmentId: null,
       positionId: null,
       branchId: null,
@@ -49,8 +46,6 @@ describe("employee-api normalization", () => {
       ...raw,
       firstNameAr: "جين",
       lastNameAr: "سميث",
-      email: "jane@example.com",
-      phone: "+1 234 567 8900",
       nationalId: "12345678901234",
       birthDate: "1990-05-01",
       departmentId: "dept-1",
@@ -58,7 +53,6 @@ describe("employee-api normalization", () => {
       deletedAt: "2026-11-29T01:00:00.000Z",
     })
     expect(employee.firstNameAr).toBe("جين")
-    expect(employee.email).toBe("jane@example.com")
     expect(employee.nationalId).toBe("12345678901234")
     expect(employee.birthDate).toBe("1990-05-01")
     expect(employee.departmentId).toBe("dept-1")

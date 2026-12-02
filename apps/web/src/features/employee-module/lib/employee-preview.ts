@@ -1,11 +1,13 @@
-import type { EmployeeDto } from "../types.js"
 
 /** Display name for lists, cards and dialogs: names, falling back to code. */
 export function getEmployeeDisplayName(
-  employee: Pick<
-    EmployeeDto,
-    "firstNameEn" | "lastNameEn" | "firstNameAr" | "lastNameAr" | "code"
-  >,
+  employee: {
+    firstNameEn: string | null
+    lastNameEn: string | null
+    firstNameAr: string | null
+    lastNameAr: string | null
+    code: string
+  },
 ): string {
   const latin = `${employee.firstNameEn ?? ""} ${employee.lastNameEn ?? ""}`.trim()
   if (latin) return latin

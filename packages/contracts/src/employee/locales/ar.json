@@ -133,20 +133,12 @@
       "label": "القسم",
       "placeholder": "اختر قسمًا"
     },
-    "email": {
-      "label": "البريد الإلكتروني",
-      "placeholder": "مثال: name@example.com"
-    },
     "managerId": {
       "label": "المدير المباشر",
       "placeholder": "اختر مديرًا"
     },
     "partyId": {
       "label": "المورّد المرتبط"
-    },
-    "phone": {
-      "label": "الهاتف",
-      "placeholder": "مثال: 01000000000"
     },
     "positionId": {
       "label": "المنصب",

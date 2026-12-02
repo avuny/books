@@ -119,24 +119,6 @@ export function EmployeeForm({
         />
         <InputField
           control={form.control}
-          name="email"
-          copy={copy.email}
-          type="email"
-          autoComplete="off"
-          inputMode="email"
-          disabled={isPending}
-        />
-        <InputField
-          control={form.control}
-          name="phone"
-          copy={copy.phone}
-          type="tel"
-          autoComplete="off"
-          inputMode="tel"
-          disabled={isPending}
-        />
-        <InputField
-          control={form.control}
           name="nationalId"
           copy={nationalIdCopy}
           type="text"

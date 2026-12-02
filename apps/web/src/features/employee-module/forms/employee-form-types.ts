@@ -11,8 +11,6 @@ export type EmployeeFormCopy = {
   firstNameAr: FieldCopy
   lastNameAr: FieldCopy
   manager: FieldCopy
-  email: FieldCopy
-  phone: FieldCopy
   nationalId: FieldCopy
   birthDate: FieldCopy
   hireDate: FieldCopy

@@ -19,8 +19,6 @@ describe("CreateEmployeeFormSchema", () => {
       lastNameEn: "Smith",
       firstNameAr: "جين",
       lastNameAr: "سميث",
-      email: "jane@example.com",
-      phone: "+1 234 567 8900",
       nationalId: "12345678901234",
       birthDate: "1990-05-01",
       hireDate: "2026-01-05",
@@ -36,9 +34,7 @@ describe("CreateEmployeeFormSchema", () => {
         lastNameEn: "Smith",
         firstNameAr: "جين",
         lastNameAr: "سميث",
-        email: "jane@example.com",
-        phone: "+1 234 567 8900",
-        nationalId: "12345678901234",
+            nationalId: "12345678901234",
         birthDate: "1990-05-01",
         hireDate: "2026-01-05",
         departmentId: DEPARTMENT,
@@ -53,13 +49,11 @@ describe("CreateEmployeeFormSchema", () => {
     const parsed = CreateEmployeeFormSchema.safeParse({
       firstNameEn: "Jane",
       lastNameEn: "Smith",
-      firstNameAr: "",
-      lastNameAr: "   ",
-      email: "   ",
-      phone: "",
+      firstNameAr: "جين",
+      lastNameAr: "سميث",
       nationalId: "",
       birthDate: "",
-      hireDate: "",
+      hireDate: "2026-01-05",
       departmentId: "",
       positionId: "",
       branchId: "",
@@ -67,13 +61,8 @@ describe("CreateEmployeeFormSchema", () => {
     })
     expect(parsed.success).toBe(true)
     if (parsed.success) {
-      expect(parsed.data.firstNameAr).toBeNull()
-      expect(parsed.data.lastNameAr).toBeNull()
-      expect(parsed.data.email).toBeNull()
-      expect(parsed.data.phone).toBeNull()
       expect(parsed.data.nationalId).toBeNull()
       expect(parsed.data.birthDate).toBeNull()
-      expect(parsed.data.hireDate).toBeNull()
       expect(parsed.data.departmentId).toBeNull()
       expect(parsed.data.managerId).toBeNull()
       expect(toCreateEmployeeInput(parsed.data).firstNameEn).toBe("Jane")
@@ -97,19 +86,12 @@ describe("CreateEmployeeFormSchema", () => {
     ).toBe(false)
   })
 
-  it("rejects an invalid email, a phone with too few digits and a bad date", () => {
+  it("rejects a bad date", () => {
     const base = {
       ...getCreateEmployeeDefaults(),
       firstNameEn: "Jane",
       lastNameEn: "Smith",
     }
-    expect(
-      CreateEmployeeFormSchema.safeParse({ ...base, email: "not-an-email" })
-        .success,
-    ).toBe(false)
-    expect(
-      CreateEmployeeFormSchema.safeParse({ ...base, phone: "12" }).success,
-    ).toBe(false)
     expect(
       CreateEmployeeFormSchema.safeParse({ ...base, birthDate: "01/05/1990" })
         .success,
@@ -135,8 +117,6 @@ describe("UpdateEmployeeFormSchema", () => {
       lastNameEn: "Smith",
       firstNameAr: "",
       lastNameAr: "",
-      email: "",
-      phone: "",
       nationalId: "",
       birthDate: "",
       hireDate: "",
@@ -171,8 +151,6 @@ describe("UpdateEmployeeFormSchema", () => {
       lastNameEn: "Smith",
       firstNameAr: "",
       lastNameAr: "",
-      email: "",
-      phone: "",
       nationalId: "",
       birthDate: "",
       hireDate: "",
@@ -197,8 +175,6 @@ describe("employee form defaults", () => {
       lastNameEn: "",
       firstNameAr: "",
       lastNameAr: "",
-      email: "",
-      phone: "",
       nationalId: "",
       birthDate: "",
       hireDate: "",
@@ -219,13 +195,10 @@ describe("employee form defaults", () => {
       lastNameEn: "Smith",
       firstNameAr: null,
       lastNameAr: null,
-      email: null,
-      phone: "+1 234 567 8900",
       nationalId: null,
       birthDate: null,
       hireDate: "2026-01-05",
       terminationDate: null,
-      terminationReason: null,
       departmentId: DEPARTMENT,
       positionId: null,
       branchId: null,
@@ -241,8 +214,6 @@ describe("employee form defaults", () => {
       lastNameEn: "Smith",
       firstNameAr: "",
       lastNameAr: "",
-      email: "",
-      phone: "+1 234 567 8900",
       nationalId: "",
       birthDate: "",
       hireDate: "2026-01-05",
@@ -264,13 +235,10 @@ describe("employee form defaults", () => {
       lastNameEn: "Smith",
       firstNameAr: null,
       lastNameAr: null,
-      email: null,
-      phone: null,
       nationalId: null,
       birthDate: null,
       hireDate: null,
       terminationDate: null,
-      terminationReason: null,
       departmentId: null,
       positionId: null,
       branchId: null,

@@ -8,7 +8,7 @@ import {
   useEmployee,
   useEmployeeAbilities,
   useEmployeeNames,
-  useEmployeeOptions,
+  useEmployeeManagerOptions,
   useUpdateEmployeeMutation,
 } from "../employee-api.js"
 import { allowedStatusOptions } from "../lib/employee-transitions.js"
@@ -38,7 +38,7 @@ export function UpdateEmployee({ orgId, employeeId, onSuccess }: UpdateEmployeeP
     "update",
     employee ? allowedStatusOptions(employee.status) : [],
   )
-  const managerSource = useEmployeeOptions(orgId)
+  const managerSource = useEmployeeManagerOptions(orgId)
   const managerCombobox = useAsyncComboboxCopy()
   const { getEmployeeName } = useEmployeeNames(orgId)
   const managerName = employee?.managerId

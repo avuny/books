@@ -27,22 +27,16 @@ export function useEmployeeFormCopy(
     firstNameAr: {
       label: t("fields.firstNameAr.label"),
       placeholder: t("fields.firstNameAr.placeholder"),
+      required: true,
     },
     lastNameAr: {
       label: t("fields.lastNameAr.label"),
       placeholder: t("fields.lastNameAr.placeholder"),
+      required: true,
     },
     manager: {
       label: t("fields.managerId.label"),
       placeholder: t("fields.managerId.placeholder"),
-    },
-    email: {
-      label: t("fields.email.label"),
-      placeholder: t("fields.email.placeholder"),
-    },
-    phone: {
-      label: t("fields.phone.label"),
-      placeholder: t("fields.phone.placeholder"),
     },
     nationalId: {
       label: t("fields.nationalId.label"),
@@ -55,6 +49,7 @@ export function useEmployeeFormCopy(
     hireDate: {
       label: t("fields.hireDate.label"),
       placeholder: t("fields.hireDate.placeholder"),
+      required: true,
     },
     departmentId: {
       label: t("fields.departmentId.label"),

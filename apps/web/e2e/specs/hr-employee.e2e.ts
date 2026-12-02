@@ -70,8 +70,6 @@ export interface EmployeeListItem {
   status: string
   firstNameEn: string
   lastNameEn: string
-  email: string | null
-  phone: string | null
   hireDate: string | null
   terminationDate: string | null
   departmentId: string | null
@@ -101,8 +99,8 @@ async function createEmployee(
   data: {
     firstNameEn: string
     lastNameEn: string
-    email?: string | null
-    phone?: string | null
+    firstNameAr: string
+    lastNameAr: string
     nationalId?: string | null
     birthDate?: string | null
     hireDate?: string | null
@@ -211,11 +209,11 @@ test.describe("hr employees (real browser, real API, real database)", () => {
     const org = await createOrganization(request, account)
     const firstNameEn = `E2E ${uniqueId()}`
     const lastNameEn = "Employee"
-    const email = `e2e-${uniqueId()}@example.com`
     const employee = await createEmployee(request, account, org.id, {
       firstNameEn,
       lastNameEn,
-      email,
+      firstNameAr: "موظف",
+      lastNameAr: "اختبار",
       nationalId: "12345678901234",
       birthDate: "1990-05-01",
       hireDate: "2026-01-05",
@@ -233,7 +231,6 @@ test.describe("hr employees (real browser, real API, real database)", () => {
       page.getByRole("heading", { name: `${firstNameEn} ${lastNameEn}` }),
     ).toBeVisible()
     await expect(page.getByText("12345678901234")).toBeVisible()
-    await expect(page.getByText(email)).toBeVisible()
 
     // Activate through the API (DRAFT → ACTIVE), then edit the last name
     // in the UI.
@@ -301,6 +298,9 @@ test.describe("hr employees (real browser, real API, real database)", () => {
     const employee = await createEmployee(request, account, org.id, {
       firstNameEn: `E2E ${uniqueId()}`,
       lastNameEn: "Employee",
+      firstNameAr: "موظف",
+      lastNameAr: "اختبار",
+      hireDate: "2026-01-05",
     })
 
     // Same locale mechanism as the app's detector: i18next caches the
@@ -346,8 +346,11 @@ test.describe("hr employees (real browser, real API, real database)", () => {
     const employee = await createEmployee(request, account, org.id, {
       firstNameEn: `E2E ${uniqueId()}`,
       lastNameEn: "Employee",
+      firstNameAr: "موظف",
+      lastNameAr: "اختبار",
       nationalId: "12345678901234",
       birthDate: "1990-05-01",
+      hireDate: "2026-01-05",
     })
 
     const viewerRoleId = await getViewerRoleId(request, account, org.id)

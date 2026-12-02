@@ -120,6 +120,8 @@ describe("employee routes (integration)", { timeout: 120_000 }, () => {
         json: {
           firstNameEn: `Emp ${id}`,
           lastNameEn: "Test",
+          firstNameAr: "موظف",
+          lastNameAr: "اختبار",
           nationalId: `TEST-${id}`,
           birthDate: "1990-05-01",
           hireDate: "2026-01-05",
@@ -198,7 +200,13 @@ describe("employee routes (integration)", { timeout: 120_000 }, () => {
 
       await expectFailure(
         await owner.api.post(base, {
-          json: { firstNameEn: "Locked", lastNameEn: "Out" },
+          json: {
+            firstNameEn: "Locked",
+            lastNameEn: "Out",
+            firstNameAr: "مقفل",
+            lastNameAr: "خارج",
+            hireDate: "2026-01-05",
+          },
         }),
         403,
         EmployeeErrorCode.HR_EMPLOYEE_MODULE_DISABLED
@@ -223,7 +231,13 @@ describe("employee routes (integration)", { timeout: 120_000 }, () => {
 
       await expectFailure(
         await owner.api.post(base, {
-          json: { firstNameEn: "Still", lastNameEn: "Locked" },
+          json: {
+            firstNameEn: "Still",
+            lastNameEn: "Locked",
+            firstNameAr: "مازال",
+            lastNameAr: "مقفل",
+            hireDate: "2026-01-05",
+          },
         }),
         403,
         EmployeeErrorCode.HR_EMPLOYEE_MODULE_DISABLED

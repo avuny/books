@@ -24,8 +24,6 @@ export type EmployeeDetailsViewCopy = {
   lastNameLabel: string
   firstNameArLabel: string
   lastNameArLabel: string
-  emailLabel: string
-  phoneLabel: string
   nationalIdLabel: string
   birthDateLabel: string
   hireDateLabel: string
@@ -37,7 +35,6 @@ export type EmployeeDetailsViewCopy = {
   userLabel: string
   partyLabel: string
   terminationDateLabel: string
-  terminationReasonLabel: string
   timelineCreated: string
   timelineCurrentStatus: string
   noHistory: string
@@ -263,28 +260,6 @@ export function EmployeeDetailsView({
             <Field label={copy.lastNameArLabel}>
               <TextValue value={employee.lastNameAr} />
             </Field>
-            <Field label={copy.emailLabel}>
-              <dd className="font-medium text-foreground">
-                {employee.email ? (
-                  <bdi dir="ltr" className="text-start">
-                    {employee.email}
-                  </bdi>
-                ) : (
-                  "—"
-                )}
-              </dd>
-            </Field>
-            <Field label={copy.phoneLabel}>
-              <dd className="font-medium text-foreground">
-                {employee.phone ? (
-                  <bdi dir="ltr" className="text-start">
-                    {employee.phone}
-                  </bdi>
-                ) : (
-                  "—"
-                )}
-              </dd>
-            </Field>
             <Field label={copy.nationalIdLabel}>
               <MaskedValue field={nationalId} reason={copy.maskedReason} />
             </Field>
@@ -335,9 +310,6 @@ export function EmployeeDetailsView({
             <Field label={copy.terminationDateLabel}>
               <dd className="text-foreground">{terminationDate || "—"}</dd>
             </Field>
-            <Field label={copy.terminationReasonLabel}>
-              <TextValue value={employee.terminationReason} />
-            </Field>
             <Field label={copy.createdLabel}>
               <dd className="text-foreground">{createdAt}</dd>
             </Field>
@@ -383,30 +355,6 @@ export function EmployeeDetailsView({
           <h2 className="mb-4 text-sm font-semibold uppercase tracking-wider text-muted-foreground">
             {copy.contactsTitle}
           </h2>
-          <dl className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
-            <Field label={copy.emailLabel}>
-              <dd className="font-medium text-foreground">
-                {employee.email ? (
-                  <bdi dir="ltr" className="text-start">
-                    {employee.email}
-                  </bdi>
-                ) : (
-                  "—"
-                )}
-              </dd>
-            </Field>
-            <Field label={copy.phoneLabel}>
-              <dd className="font-medium text-foreground">
-                {employee.phone ? (
-                  <bdi dir="ltr" className="text-start">
-                    {employee.phone}
-                  </bdi>
-                ) : (
-                  "—"
-                )}
-              </dd>
-            </Field>
-          </dl>
           <p className="mt-4 text-sm text-muted-foreground">
             {copy.noEmergencyContacts}
           </p>

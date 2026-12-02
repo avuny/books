@@ -70,13 +70,10 @@ export type RawEmployee = {
   lastNameEn: string
   firstNameAr?: string | null
   lastNameAr?: string | null
-  email?: string | null
-  phone?: string | null
   nationalId?: string | null
   birthDate?: string | null
   hireDate?: string | null
   terminationDate?: string | null
-  terminationReason?: string | null
   departmentId?: string | null
   positionId?: string | null
   branchId?: string | null
@@ -96,15 +93,12 @@ export function normalizeEmployee(data: RawEmployee): EmployeeDto {
     status: data.status,
     firstNameEn: data.firstNameEn,
     lastNameEn: data.lastNameEn,
-    firstNameAr: data.firstNameAr ?? null,
-    lastNameAr: data.lastNameAr ?? null,
-    email: data.email ?? null,
-    phone: data.phone ?? null,
+    firstNameAr: data.firstNameAr ?? "",
+    lastNameAr: data.lastNameAr ?? "",
     nationalId: data.nationalId ?? null,
     birthDate: data.birthDate ?? null,
-    hireDate: data.hireDate ?? null,
+    hireDate: data.hireDate ?? "",
     terminationDate: data.terminationDate ?? null,
-    terminationReason: data.terminationReason ?? null,
     departmentId: data.departmentId ?? null,
     positionId: data.positionId ?? null,
     branchId: data.branchId ?? null,
@@ -130,13 +124,10 @@ export function normalizeEmployeeListItem(
     status: data.status,
     firstNameEn: data.firstNameEn,
     lastNameEn: data.lastNameEn,
-    firstNameAr: data.firstNameAr ?? null,
-    lastNameAr: data.lastNameAr ?? null,
-    email: data.email ?? null,
-    phone: data.phone ?? null,
-    hireDate: data.hireDate ?? null,
+    firstNameAr: data.firstNameAr ?? "",
+    lastNameAr: data.lastNameAr ?? "",
+    hireDate: data.hireDate ?? "",
     terminationDate: data.terminationDate ?? null,
-    terminationReason: data.terminationReason ?? null,
     departmentId: data.departmentId ?? null,
     positionId: data.positionId ?? null,
     branchId: data.branchId ?? null,
@@ -262,7 +253,7 @@ const EMPLOYEE_NAME_PAGE_SIZE = 50
  * member-options source: debounced search, nothing fetched until the list
  * is first opened.
  */
-export function useEmployeeOptions(orgId: string): AsyncOptionsSource {
+export function useEmployeeManagerOptions(orgId: string): AsyncOptionsSource {
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState("")
   const [committed, setCommitted] = useState("")
