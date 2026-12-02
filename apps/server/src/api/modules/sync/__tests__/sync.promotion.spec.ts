@@ -178,7 +178,7 @@ describe("sync service — promoteCapture (invoice)", () => {
 })
 
 describe("sync service — promoteCapture (payment)", () => {
-  const paymentCapture = () =>
+  const paymentCapture = (patchOverrides = {}) =>
     makeSyncMutation({
       id: "0196a000-0000-7000-8000-000000000021",
       entity: "customer_payment",
@@ -190,6 +190,7 @@ describe("sync service — promoteCapture (payment)", () => {
         method: "cash",
         amountMinor: "25000",
         capturedAt: "2026-11-30T10:00:00.000Z",
+        ...patchOverrides,
       },
     })
 
@@ -212,6 +213,56 @@ describe("sync service — promoteCapture (payment)", () => {
     expect(unwrapOk(result).status).toBe("PROMOTED")
     expect(unwrapOk(result).postedDocumentId).toBe("payment-1")
     expect(unwrapOk(result).postedNumber).toBe("CP-000001")
+  })
+
+  it("promotes the payment for an ordinary online-created POSTED invoice (no change_log row)", async () => {
+    const t = setup([orderChange()])
+    // The invoice exists on the server (created online) but was never
+    // synced, so there is no change_log row for it — resolveServerId
+    // misses and the InvoicePort.get fallback must find it.
+    const ONLINE_INVOICE_ID = "0196a000-0000-7000-8000-000000000031"
+    t.invoices.getResult = {
+      success: true,
+      data: {
+        id: ONLINE_INVOICE_ID,
+        number: "INV-000042",
+        status: "POSTED",
+        notes: null,
+        salesOrderId: "server-order-1",
+      },
+      msg: "ok",
+    } as never
+    await t.service.postMutations(ACTOR, ORG, {
+      mutations: [paymentCapture({ salesInvoiceId: ONLINE_INVOICE_ID })],
+    })
+    const capture = (await t.repository.findCapture(ORG, "customer_payment", "0196a000-0000-7000-8000-000000000022"))!
+    const result = await t.service.promoteCapture(ACTOR, ORG, capture.id)
+    expect(unwrapOk(result).status).toBe("PROMOTED")
+    expect(unwrapOk(result).postedDocumentId).toBe("payment-1")
+    expect(unwrapOk(result).postedNumber).toBe("CP-000001")
+  })
+
+  it("still fails visibly when the online-created invoice is DRAFT", async () => {
+    const t = setup([orderChange()])
+    const ONLINE_INVOICE_ID = "0196a000-0000-7000-8000-000000000031"
+    t.invoices.getResult = {
+      success: true,
+      data: {
+        id: ONLINE_INVOICE_ID,
+        number: "INV-000042",
+        status: "DRAFT",
+        notes: null,
+        salesOrderId: "server-order-1",
+      },
+      msg: "ok",
+    } as never
+    await t.service.postMutations(ACTOR, ORG, {
+      mutations: [paymentCapture({ salesInvoiceId: ONLINE_INVOICE_ID })],
+    })
+    const capture = (await t.repository.findCapture(ORG, "customer_payment", "0196a000-0000-7000-8000-000000000022"))!
+    const result = await t.service.promoteCapture(ACTOR, ORG, capture.id)
+    expect(unwrapOk(result).status).toBe("FAILED")
+    expect(unwrapOk(result).reasonCode).toBe(SyncErrorCode.SYNC_ENTITY_NOT_FOUND)
   })
 })
 
