@@ -504,17 +504,31 @@ export type DeleteGradeResponse = z.infer<typeof DeleteGradeResponseSchema>
  * the caller may see are present (scope-filtered by the service);
  * no sensitive fields are ever carried — the node has no national id,
  * birth date or compensation data at all.
+ *
+ * The interface is written out by hand because the schema is
+ * recursive: `z.lazy` refers back to the schema itself, so TypeScript
+ * cannot infer the type and needs the explicit `z.ZodType` annotation.
  */
-export const OrgChartEmployeeNodeSchema = z.object({
-  id: z.string().uuid(),
-  code: z.string(),
-  name: z.string(),
-  positionId: z.string().uuid().nullable(),
-  positionTitle: z.string().nullable(),
-  managerId: z.string().uuid().nullable(),
-  reports: z.array(z.lazy(() => OrgChartEmployeeNodeSchema)),
-})
-export type OrgChartEmployeeNode = z.infer<typeof OrgChartEmployeeNodeSchema>
+export interface OrgChartEmployeeNode {
+  id: string
+  code: string
+  name: string
+  positionId: string | null
+  positionTitle: string | null
+  managerId: string | null
+  reports: OrgChartEmployeeNode[]
+}
+
+export const OrgChartEmployeeNodeSchema: z.ZodType<OrgChartEmployeeNode> =
+  z.object({
+    id: z.string().uuid(),
+    code: z.string(),
+    name: z.string(),
+    positionId: z.string().uuid().nullable(),
+    positionTitle: z.string().nullable(),
+    managerId: z.string().uuid().nullable(),
+    reports: z.array(z.lazy(() => OrgChartEmployeeNodeSchema)),
+  })
 
 /**
  * One department node. `headEmployee` is null when the department
@@ -523,21 +537,33 @@ export type OrgChartEmployeeNode = z.infer<typeof OrgChartEmployeeNodeSchema>
  * `manager_id` (a report whose manager sits in another department, or
  * outside the caller's scope, is a root of this department's list).
  * `children` are the sub-departments, one level deeper.
+ *
+ * Recursive like the employee node above, so the interface is written
+ * out by hand and the schema carries an explicit `z.ZodType`
+ * annotation (TypeScript cannot infer a recursive schema's type).
  */
-export const OrgChartDepartmentNodeSchema = z.object({
-  id: z.string().uuid(),
-  code: z.string(),
-  nameEn: z.string(),
-  nameAr: z.string(),
-  headEmployee: z
-    .object({ id: z.string().uuid(), name: z.string() })
-    .nullable(),
-  children: z.array(z.lazy(() => OrgChartDepartmentNodeSchema)),
-  employees: z.array(OrgChartEmployeeNodeSchema),
-})
-export type OrgChartDepartmentNode = z.infer<
-  typeof OrgChartDepartmentNodeSchema
->
+export interface OrgChartDepartmentNode {
+  id: string
+  code: string
+  nameEn: string
+  nameAr: string
+  headEmployee: { id: string; name: string } | null
+  children: OrgChartDepartmentNode[]
+  employees: OrgChartEmployeeNode[]
+}
+
+export const OrgChartDepartmentNodeSchema: z.ZodType<OrgChartDepartmentNode> =
+  z.object({
+    id: z.string().uuid(),
+    code: z.string(),
+    nameEn: z.string(),
+    nameAr: z.string(),
+    headEmployee: z
+      .object({ id: z.string().uuid(), name: z.string() })
+      .nullable(),
+    children: z.array(z.lazy(() => OrgChartDepartmentNodeSchema)),
+    employees: z.array(OrgChartEmployeeNodeSchema),
+  })
 
 /**
  * Org chart response (SPEC §4 R4). `depth` is the deepest department
