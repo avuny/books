@@ -137,6 +137,11 @@ const invoicePort: InvoicePort = {
     if (!result.success) return fail({ error: result.error, msg: result.msg })
     return ok({ data: result.data.items, msg: "Sales invoices retrieved" })
   },
+  async get(actorId, orgId, invoiceId) {
+    const result = await getSalesInvoiceService().get(actorId, orgId, invoiceId)
+    if (!result.success) return fail({ error: result.error, msg: result.msg })
+    return ok({ data: result.data, msg: "Sales invoice retrieved" })
+  },
 }
 
 const paymentPort: PaymentPort = {

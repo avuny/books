@@ -176,6 +176,20 @@ export interface InvoicePort {
     salesOrderId: string,
     status?: "DRAFT" | "POSTED" | "REVERSED"
   ): Promise<Result<SalesInvoiceDto[], string>>
+  /**
+   * Promotion fallback for ordinary online-created invoices. The
+   * invoice a payment capture names usually has no `change_log`
+   * row (only the sync module writes those), so `resolveServerId`
+   * cannot find it. `promotePayment` falls back to this read and
+   * accepts the invoice only when it exists in this org and is
+   * POSTED — the payment service only allocates against POSTED
+   * invoices, so anything else still fails visibly.
+   */
+  get(
+    actorId: string,
+    orgId: string,
+    invoiceId: string
+  ): Promise<Result<SalesInvoiceDto, string>>
 }
 
 /**
