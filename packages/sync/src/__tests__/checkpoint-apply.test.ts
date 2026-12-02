@@ -1,9 +1,11 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { getTableName } from 'drizzle-orm';
-import { createFakeDb, createFakeTx } from './fake-tx';
-import { applyChange, pullSince, replaceLocalStore, serverSyncTables } from '../checkpoint';
-import { CheckpointExpiredError, OutboxNotEmptyError } from '../checkpoint';
-import type { SyncChange } from '../types';
+import { createFakeDb, createFakeTx } from './fake-tx.js';
+import { applyChange, pullSince, replaceLocalStore, serverSyncTables } from '../checkpoint.js';
+import { CheckpointExpiredError, OutboxNotEmptyError } from '../checkpoint.js';
+import { configureSync, resetSyncHost } from '../host.js';
+import { attachmentUploads, syncState } from '../schema.js';
+import type { SyncChange } from '../types.js';
 
 const holder = vi.hoisted(() => ({
   db: null as unknown,
@@ -11,12 +13,8 @@ const holder = vi.hoisted(() => ({
   pullResponse: null as unknown,
 }));
 
-vi.mock('../../db/client', () => ({ getDb: () => holder.db }));
-vi.mock('../../db/outbox', () => ({
+vi.mock('../outbox.js', () => ({
   getOutboxCounts: async () => holder.outbox,
-}));
-vi.mock('../../../api/sync', () => ({
-  syncApi: { pull: async () => holder.pullResponse },
 }));
 
 const NOW = '2026-12-01T10:00:00.000Z';
@@ -46,6 +44,16 @@ function insertValues(calls: { kind: string; table: string; values?: Record<stri
 describe('applyChange full-field round-trip', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    resetSyncHost();
+    configureSync({
+      getDb: () => holder.db as never,
+      api: { pull: async () => holder.pullResponse } as never,
+      newId: () => 'test-id',
+      tables: { syncState, attachmentUploads },
+      powerSync: {} as never,
+      setActiveDbEngine: () => {},
+      ensurePowerSyncMigration: async () => undefined,
+    });
   });
 
   it('sales_order: insert then update refreshes number/party/status/total', async () => {

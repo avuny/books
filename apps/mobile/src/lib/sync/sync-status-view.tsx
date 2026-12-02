@@ -1,6 +1,6 @@
 import { Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import type { PromotionUiStatus } from './types';
+import type { PromotionUiStatus } from '@avuny/sync';
 
 /**
  * Sync status view — the CANONICAL one (Phase 3).
