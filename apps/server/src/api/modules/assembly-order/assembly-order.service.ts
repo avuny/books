@@ -349,7 +349,9 @@ export function createAssemblyOrderService(deps: AssemblyOrderServiceDeps) {
     async create(actorId: string, orgId: string, input: CreateAssemblyOrderInput): Promise<Result<AssemblyOrderDetailDto, Code>> {
       if (!(await can(actorId, P.CREATE, orgId))) return forbidden()
 
-      return repo.transaction(async (tx) => {
+      class QuotaRefused extends Error {}
+      try {
+        return await repo.transaction(async (tx) => {
         const header = await checkHeader(orgId, input, tx)
         if (!header.ok) return failWith(header.code, header.vars)
 
@@ -404,13 +406,18 @@ export function createAssemblyOrderService(deps: AssemblyOrderServiceDeps) {
         // DOCUMENT-QUOTAS.md rule 8: the document and its quota unit commit together, on first save.
         if (deps.quota) {
           const q = await deps.quota.consume(tx, { orgId, documentId: inserted.row.id })
-          if (!q.ok) return failWith(Err.ASSEMBLY_ORDER_LIMIT_REACHED)
+          // A returned failure does not roll back: throw so the order row and its lines do not commit.
+          if (!q.ok) throw new QuotaRefused()
         }
 
         await audit(orgId, actorId, ASSEMBLY_ORDER_AUDIT_EVENTS.CREATED, inserted.row.id)
         const detail = await detailOf(orgId, inserted.row.id, tx)
         return ok({ data: detail! })
-      })
+        })
+      } catch (err) {
+        if (err instanceof QuotaRefused) return failWith(Err.ASSEMBLY_ORDER_LIMIT_REACHED)
+        throw err
+      }
     },
 
     async update(

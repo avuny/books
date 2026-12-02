@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest"
 import { and, eq, isNull, sql } from "drizzle-orm"
-import { accountMappings, journalEntries, journalEntryLines, organizationEntitlements, stockMovements, units, warehouseLocations } from "@avuny/db"
+import { accountMappings, assemblyOrders, journalEntries, journalEntryLines, organizationEntitlements, stockMovements, units, warehouseLocations } from "@avuny/db"
 import { getEntitlementSnapshot } from "@avuny/entitlements"
 import { AssemblyOrderErrorCode as Code } from "@avuny/contracts/assembly-order"
 import {
@@ -249,13 +249,23 @@ describe("assembly-order post (integration)", { timeout: 120_000 }, () => {
     expect(fetched.status).toBe("DRAFT")
   })
 
-  it("refuses the create when the plan has no assembly quota left (403)", async () => {
+  it("refuses the create when the plan has no assembly quota left and writes nothing (403)", async () => {
     const a = await arrange(false)
+    const orderCount = () =>
+      db
+        .select({ id: assemblyOrders.id })
+        .from(assemblyOrders)
+        .where(eq(assemblyOrders.orgId, a.org.id))
+    const before = (await orderCount()).length
     expectFailure(
       await a.owner.api.post(a.base, { json: a.orderBody() }),
       403,
       Code.ASSEMBLY_ORDER_LIMIT_REACHED
     )
+    // The refused create must roll back: no order row or lines may commit.
+    expect((await orderCount()).length).toBe(before)
+    const listed = expectOk(await a.owner.api.get<any>(a.base), 200)
+    expect(listed.items).toHaveLength(before)
   })
 
   it("rejects an unauthenticated post", async () => {
