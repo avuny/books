@@ -125,7 +125,7 @@ export function AttachmentsView({
                   {r.fileName}
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  {r.sizeLabel} · {r.dateLabel}
+                  <span dir="ltr">{r.sizeLabel}</span> · {r.dateLabel}
                 </p>
               </div>
               <Button
