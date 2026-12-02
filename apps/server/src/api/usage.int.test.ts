@@ -8,7 +8,7 @@ import {
   createUserWithOrganization,
 } from "./test-support/index.js"
 
-const KEY = "limit.documents_per_month"
+const KEY = "limit.sales_invoices_per_month"
 
 describe("usage counters (real database)", () => {
   let orgId: string
@@ -76,7 +76,7 @@ describe("usage counters (real database)", () => {
   })
 
   it("treats a null limit as unlimited and gives usage back without going below zero", async () => {
-    const key = "limit.documents_per_month"
+    const key = "limit.sales_invoices_per_month"
     await consumeUsage(db, {
       orgId,
       key,

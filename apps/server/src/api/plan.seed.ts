@@ -1,5 +1,6 @@
 import {
   STARTER_FEATURES,
+  STARTER_LIMITS,
   SYSTEM_PLANS,
   systemPlanEntitlements,
 } from "@avuny/contracts/entitlement"
@@ -211,6 +212,77 @@ export async function backfillStarterFeatures(
     (entitlementsInserted > 0 || switchesInserted > 0) &&
     options.recompute !== false
   ) {
+    const orgs = await db.select({ id: organizations.id }).from(organizations)
+    for (const o of orgs) {
+      await recomputeEntitlements(db, o.id, { cause: "plan_backfill" })
+      orgsRecomputed += 1
+    }
+  }
+  return { entitlementsInserted, orgsRecomputed }
+}
+
+/**
+ * One-time starter backfill of the document quota limits (`STARTER_LIMITS`) into the published
+ * version of each system plan. Every document type gets an explicit value on every plan (owner
+ * direction 2026-12-02), `-1` meaning unlimited. Tracked per plan in `metadata.limitBackfill`, so an
+ * admin who changes or removes a value does not get the starter value back. Counters start at zero
+ * from the rollout: nothing is counted for documents created before.
+ */
+export async function backfillStarterLimits(
+  db: Database,
+  options: { recompute?: boolean } = {}
+): Promise<{ entitlementsInserted: number; orgsRecomputed: number }> {
+  let entitlementsInserted = 0
+  for (const def of SYSTEM_PLANS) {
+    const [row] = await db
+      .select({ id: plans.id, metadata: plans.metadata })
+      .from(plans)
+      .where(eq(plans.code, def.code))
+    if (!row) continue
+    const done = new Set(
+      (row.metadata as { limitBackfill?: string[] }).limitBackfill ?? []
+    )
+    const todo = STARTER_LIMITS.filter(
+      (l) => l.plan === def.code && !done.has(l.key)
+    )
+    if (todo.length === 0) continue
+    const [version] = await db
+      .select({ id: planVersions.id })
+      .from(planVersions)
+      .where(
+        and(
+          eq(planVersions.planId, row.id),
+          eq(planVersions.status, "published")
+        )
+      )
+    if (!version) continue
+    const added = await db
+      .insert(planEntitlements)
+      .values(
+        todo.map((l) => ({
+          planVersionId: version.id,
+          key: l.key,
+          kind: "limit" as const,
+          value: l.value,
+        }))
+      )
+      .onConflictDoNothing({
+        target: [planEntitlements.planVersionId, planEntitlements.key],
+      })
+      .returning({ id: planEntitlements.id })
+    entitlementsInserted += added.length
+    await db
+      .update(plans)
+      .set({
+        metadata: {
+          ...row.metadata,
+          limitBackfill: [...done, ...todo.map((l) => l.key)],
+        },
+      })
+      .where(eq(plans.id, row.id))
+  }
+  let orgsRecomputed = 0
+  if (entitlementsInserted > 0 && options.recompute !== false) {
     const orgs = await db.select({ id: organizations.id }).from(organizations)
     for (const o of orgs) {
       await recomputeEntitlements(db, o.id, { cause: "plan_backfill" })
