@@ -133,7 +133,8 @@
       "PREPAID_EXPENSES": "Prepaid expenses",
       "LONG_TERM_LOANS": "Long-term loans",
       "INVENTORY_VALUATION_ADJUSTMENT": "Inventory valuation adjustment",
-      "PURCHASE_PRICE_VARIANCE": "Purchase price variance"
+      "PURCHASE_PRICE_VARIANCE": "Purchase price variance",
+      "ASSEMBLY_COST_ABSORBED": "Manufacturing Cost Absorbed"
     },
     "sourceTypes": {
       "manual": "Manual entry",

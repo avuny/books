@@ -37,15 +37,15 @@ Phases 2 and 3 belong to the cost type and bill of materials modules. Phase 4 st
 |---|---|---|---|
 | P0-01 | Close open decisions with the owner | Decision log filled | [ ] |
 | P0-02 | Run SPEC section 13.2 checks and record results | Each check has a result in the verification log | [ ] |
-| P1-01 | Mapping key `ASSEMBLY_COST_ABSORBED`, account 5600 as contra expense, template `assembly_cost`, source type, per account journal builder | Unit test for the template and the netting; chart test | [ ] |
-| P1-02 | Backfill for existing organizations (code collision rule) | Test with a taken code 5600 | [ ] |
-| P1-03 | Use the central costing engine API (consume lines return cost, produce with inherited cost). No own costing code. | Unit and integration tests after inventory-costing gate 6 | [ ] |
+| P1-01 | Mapping key `ASSEMBLY_COST_ABSORBED`, account 5600 as contra expense, template `assembly_cost`, source type, per account journal builder | Unit test for the template and the netting; chart test | [x] |
+| P1-02 | Backfill for existing organizations (code collision rule) | Test with a taken code 5600 | [x] |
+| P1-03 | Use the central costing engine API (consume lines return cost, produce with inherited cost). No own costing code. | Unit and integration tests after inventory-costing gate 6 | [x] |
 | P4-01 | Contracts, registry entry, locales, schema, migration | Section 5 and 6 reviewed against code | [x] |
 | P4-02 | Repository, number generation, create, update, delete, cancel | AC1, AC3 | [~] |
 | P4-03 | BOM scaling and preview | AC2 | [~] |
-| P5-01 | Component batch pick and availability check | AC5, AC10 | [ ] |
-| P5-02 | Post: movements, layers, output batch, order update | AC4, AC6, AC7, AC9 | [ ] |
-| P5-03 | Journal for additional cost | AC8 | [ ] |
+| P5-01 | Component batch pick and availability check | AC5, AC10 | [x] |
+| P5-02 | Post: movements, layers, output batch, order update | AC4, AC6, AC7, AC9 | [x] |
+| P5-03 | Journal for additional cost | AC8 | [x] |
 | P6-01 | Reverse | AC11, AC12 | [ ] |
 | P7-01 | List, form, detail, actions | AC16 | [~] |
 | P7-02 | Item details panels, trace view, stock movement labels check | AC17 | [ ] |

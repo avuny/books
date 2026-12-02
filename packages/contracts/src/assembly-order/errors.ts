@@ -33,6 +33,7 @@ export const AssemblyOrderErrorCode = {
   ASSEMBLY_JOURNAL_FAILED: "ASSEMBLY_JOURNAL_FAILED",
   ASSEMBLY_OUTPUT_ALREADY_USED: "ASSEMBLY_OUTPUT_ALREADY_USED",
   ASSEMBLY_MAPPING_MISSING: "ASSEMBLY_MAPPING_MISSING",
+  ASSEMBLY_ORDER_LIMIT_REACHED: "ASSEMBLY_ORDER_LIMIT_REACHED",
 } as const
 
 export type AssemblyOrderErrorCode = (typeof AssemblyOrderErrorCode)[keyof typeof AssemblyOrderErrorCode]

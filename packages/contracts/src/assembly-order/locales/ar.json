@@ -29,7 +29,8 @@
     "ASSEMBLY_DATE_IN_FUTURE": "لا يمكن أن يكون تاريخ التجميع في المستقبل.",
     "ASSEMBLY_JOURNAL_FAILED": "تعذر ترحيل قيد اليومية للتكلفة الإضافية، لذلك لم يتم ترحيل أي شيء.",
     "ASSEMBLY_OUTPUT_ALREADY_USED": "تم استخدام المخزون المنتج ({documents})، لذلك لا يمكن عكس هذا الأمر.",
-    "ASSEMBLY_MAPPING_MISSING": "حساب التكلفة التصنيعية المستنفدة غير مربوط."
+    "ASSEMBLY_MAPPING_MISSING": "حساب التكلفة التصنيعية المستنفدة غير مربوط.",
+    "ASSEMBLY_ORDER_LIMIT_REACHED": "تم بلوغ الحد الشهري لأوامر التجميع في خطتك."
   },
   "page": {
     "title": "أوامر التجميع",

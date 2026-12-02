@@ -39,6 +39,10 @@ describe("inventory opening template", () => {
 
 describe("purchasing", () => {
   it("goods receipt: Dr Inventory, Cr GRNI", () => {
+    const t0 = template({ event: "assembly_cost", amountMinor: "12500" })
+    expect(t0.sourceType).toBe(ACCOUNTING_SOURCE_TYPES.ASSEMBLY_COST)
+    expect(shape(t0.lines)).toEqual(["Dr INVENTORY_ASSET 12500", "Cr ASSEMBLY_COST_ABSORBED 12500"])
+
     const t = template({ event: "goods_receipt", goodsMinor: "100000" })
     expect(t.sourceType).toBe(ACCOUNTING_SOURCE_TYPES.GOODS_RECEIPT)
     expect(shape(t.lines)).toEqual(["Dr INVENTORY_ASSET 100000", "Cr GOODS_RECEIVED_NOT_INVOICED 100000"])
@@ -278,6 +282,7 @@ describe("every template", () => {
     { event: "supplier_payment", amountMinor: "100", method: "cash" },
     { event: "customer_advance", amountMinor: "100", method: "cash" },
     { event: "supplier_advance", amountMinor: "100", method: "cash" },
+    { event: "assembly_cost", amountMinor: "100" },
   ]
 
   it.each(events.map((e) => [String(e.event), e] as const))("%s balances and uses real mapping keys", (_name, e) => {
