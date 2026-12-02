@@ -74,7 +74,7 @@ test.describe("customers import (real browser, real API, real database)", () => 
       expect(found, `customer ${r.displayName} exists`).toBeTruthy()
       // The list does not carry every field, so read the record itself.
       const one = await request.get(
-        `${API_URL}/api/party/organizations/${org.id}/parties/${found!.id}`,
+        `${API_URL}/api/party/organizations/${org.id}/parties/${found!.id}?role=CUSTOMER`,
         { headers: { authorization: `Bearer ${account.accessToken}` } }
       )
       expect(one.ok(), await one.text()).toBe(true)
