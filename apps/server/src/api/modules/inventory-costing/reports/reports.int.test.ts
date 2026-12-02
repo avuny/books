@@ -48,6 +48,11 @@ describe("inventory costing reports (integration)", { timeout: 120_000 }, () => 
   async function arrange() {
     const { owner, org } = await createUserWithOrganization(t.app)
     await db.transaction((tx) => seedDefaults(tx, org.id))
+    // A new organization has no chart of accounts in tests, and posting a journal needs the default mappings.
+    await db.transaction(async (tx) => {
+      const chart = await accounting.initializeChartOfAccounts(org.id, tx)
+      if (!chart.success) throw new Error(`chart failed: ${chart.error}`)
+    })
     const [bin] = await db
       .select({ id: warehouseLocations.id, warehouseId: warehouseLocations.warehouseId })
       .from(warehouseLocations)
