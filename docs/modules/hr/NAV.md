@@ -50,7 +50,7 @@ Web routes live under `/organization/$orgId/hr/...`. Icons are suggestions, conf
 - A group with no visible items is hidden.
 - A disabled module keeps stored role grants inert. Re-enabling restores them without role edits (H11).
 - Locked modules (not in plan) show locked with the upgrade prompt only where `showLocked` is true, as for CRM. HR modules use `showLocked: true`.
-- Tabs inside a screen (grades, branches, advances, applications, interviews, offers, sessions, enrollments) are gated by their own resource permission and the same product module.
+- Tabs inside a screen (grades, branches, advances, applications, interviews, offers, sessions, enrollments) are gated by their own resource permission and the same product module. The grades tab additionally requires `read_sensitive:hr_grade` to show salary bands.
 - My HR is visible to every active employee member with a linked employee record (permission `read:hr_self`), without any list permission.
 
 ## 4. Product modules, dependencies and sidebar summary

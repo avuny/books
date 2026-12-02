@@ -75,7 +75,7 @@ Resources without their own sidebar item:
 | Resource | Product module | Sidebar | Actions |
 |---|---|---|---|
 | `hr_branch` | `hr_core` | none (tab or sub-resource) | CRUD |
-| `hr_grade` | `hr_core` | none (tab or sub-resource) | CRUD |
+| `hr_grade` | `hr_core` | none (tab or sub-resource) | CRUD + read_sensitive |
 | `hr_leave_policy` | `hr_leave` | none (tab or sub-resource) | CRUD |
 | `hr_leave_ledger` | `hr_leave` | none (tab or sub-resource) | adjust |
 | `hr_compensation` | `hr_payroll` | none (tab or sub-resource) | CRUD + read_sensitive |
@@ -88,9 +88,9 @@ Resources without their own sidebar item:
 | `hr_training_session` | `hr_training` | none (tab or sub-resource) | CRUD |
 | `hr_enrollment` | `hr_training` | none (tab or sub-resource) | CRUD |
 
-Action events (logged as `<resource>.<event>`, proposal): `created`, `updated`, `deleted` from CRUD, plus `terminated` (employee), `activated` and `signed_off` (hr_rule_set), `calculated`, `approved`, `posted`, `reversed` (hr_payroll_run), `approved` and `reimbursed` (hr_expense_claim), `approved` (hr_loan, hr_advance, hr_leave_request, hr_offer, hr_final_settlement), `closed` (hr_review, hr_review_cycle), `generated` (hr_letter), `corrected` (hr_attendance). Read-only actions and sensitive reads have no event, except `read_sensitive` on employee, hr_compensation and hr_payslip when the optional access log is on (D-HR-21).
+Action events (logged as `<resource>.<event>`, proposal): `created`, `updated`, `deleted` from CRUD, plus `terminated` (employee), `activated` and `signed_off` (hr_rule_set), `calculated`, `approved`, `posted`, `reversed` (hr_payroll_run), `approved` and `reimbursed` (hr_expense_claim), `approved` (hr_loan, hr_advance, hr_leave_request, hr_offer, hr_final_settlement), `closed` (hr_review, hr_review_cycle), `generated` (hr_letter), `corrected` (hr_attendance). Read-only actions and sensitive reads have no event, except `read_sensitive` on employee, hr_compensation, hr_grade and hr_payslip when the optional access log is on (D-HR-21).
 
-Sensitive permission actions: `read_sensitive:employee`, `read_sensitive:hr_compensation`, and `read:hr_payslip` for payslips. Default grants for built-in roles are proposals in D-HR-22.
+Sensitive permission actions: `read_sensitive:employee`, `read_sensitive:hr_compensation`, `read_sensitive:hr_grade`, and `read:hr_payslip` for payslips. Default grants for built-in roles are proposals in D-HR-22.
 
 ## 5. Domain events (platform spec section 10)
 These are the cross-module events in `MODULAR-MULTI-INDUSTRY-PLATFORM.md` format. They are separate from activity-log event names. The event bus and outbox in that spec are not in the repo today (Phase 0 checks), so v1 calls the accounting service through `HrPostingPort` in the same transaction, and these names are reserved for when the bus exists.
