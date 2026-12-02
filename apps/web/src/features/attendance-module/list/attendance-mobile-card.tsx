@@ -4,7 +4,8 @@ import {
   type RowAction,
 } from "@workspace/ui/blocks/data-table"
 
-import { formatMinutes, isoToTimeOfDay } from "../lib/attendance-dates.js"import { AttendanceRecordStatusBadge } from "../components/index.js"
+import { formatMinutes, isoToTimeOfDay } from "../lib/attendance-dates.js"
+import { AttendanceRecordStatusBadge } from "../components/index.js"
 import type {
   AttendanceRecordDto,
   AttendanceRecordStatus,
