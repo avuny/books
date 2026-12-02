@@ -40,12 +40,20 @@ export function AttachmentsPanel({ orgId, targetType, targetId }: Props) {
 
   if (!abilities.canRead) return null
 
-  const message = (e: unknown, fallbackKey: string) => {
+  const message = (e: unknown, fallback: "uploadFailed" | "loadFailed") => {
+    const known: Record<string, string> = {
+      ATTACHMENT_NOT_FOUND: t("errors.ATTACHMENT_NOT_FOUND"),
+      ATTACHMENT_TARGET_INVALID: t("errors.ATTACHMENT_TARGET_INVALID"),
+      ATTACHMENT_TYPE_NOT_ALLOWED: t("errors.ATTACHMENT_TYPE_NOT_ALLOWED"),
+      ATTACHMENT_TOO_LARGE: t("errors.ATTACHMENT_TOO_LARGE"),
+      ATTACHMENT_EMPTY: t("errors.ATTACHMENT_EMPTY"),
+      ATTACHMENT_UPLOADS_UNAVAILABLE: t(
+        "errors.ATTACHMENT_UPLOADS_UNAVAILABLE"
+      ),
+      LIMIT_REACHED: t("errors.LIMIT_REACHED"),
+    }
     const code = parseApiError(e).code
-    const key = code ? `errors.${code}` : ""
-    return key && i18n.exists(key, { ns: "attachment" })
-      ? t(key)
-      : t(fallbackKey)
+    return (code && known[code]) || t(`ui.${fallback}`)
   }
 
   const rows: AttachmentRow[] = list.items.map((a) => ({
@@ -90,7 +98,7 @@ export function AttachmentsPanel({ orgId, targetType, targetId }: Props) {
                       await restore.mutateAsync(id)
                       setNotice(null)
                     } catch (e) {
-                      setError(message(e, "ui.uploadFailed"))
+                      setError(message(e, "uploadFailed"))
                     }
                   }
                 : undefined,
@@ -104,7 +112,7 @@ export function AttachmentsPanel({ orgId, targetType, targetId }: Props) {
         try {
           await upload.mutateAsync(file)
         } catch (e) {
-          setError(message(e, "ui.uploadFailed"))
+          setError(message(e, "uploadFailed"))
         }
       }}
       onDownload={async (row) => {
@@ -112,7 +120,7 @@ export function AttachmentsPanel({ orgId, targetType, targetId }: Props) {
         try {
           await downloadAttachmentFile(orgId, row)
         } catch (e) {
-          setError(message(e, "ui.loadFailed"))
+          setError(message(e, "loadFailed"))
         }
       }}
       onDelete={async (row) => {
@@ -127,7 +135,7 @@ export function AttachmentsPanel({ orgId, targetType, targetId }: Props) {
             undoId: row.id,
           })
         } catch (e) {
-          setError(message(e, "ui.loadFailed"))
+          setError(message(e, "loadFailed"))
         }
       }}
     />
