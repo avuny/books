@@ -23,6 +23,8 @@ interface FakeItem {
   isActive: boolean
   isInventoryTracked: boolean
   canAssembled: boolean
+  isBatchTracked: boolean
+  isExpiryTracked: boolean
   baseUnitId: string
   unitCollectionId: string
   costPrice: string | null
@@ -50,6 +52,18 @@ function makeWorld() {
   const costTypes = new Map<string, { id: string; name: string; isActive: boolean }>()
   const boms = new Map<string, AssemblyBomSnapshot>()
   const availability = new Map<string, string>() // `${itemId}:${locationId}` -> available base qty
+  const batchPools = new Map<string, { batchId: string; available: string; expiresOn: string | null; receivedAt: Date; issuable: boolean }[]>() // `${itemId}:${locationId}`
+  const batchesById = new Map<string, { itemId: string; status: string; expiresOn: string | null }>()
+  const expirySettings = new Map<string, { defaultShelfLifeValue: number | null; defaultShelfLifeUnit: string | null }>()
+  const stockCalls: { input: any; opts?: { engineCosted?: boolean } }[] = []
+  const journals: any[] = []
+  const quotaCalls: { orgId: string; documentId: string }[] = []
+  let stockFailures = new Map<string, string>() // movement type -> error code
+  let consumeValues: Record<string, string> = {}
+  let journalFails = false
+  let mappingPresent = true
+  let periodClosed = false
+  let quotaOk = true
   const poolCosts = new Map<string, string>() // itemId -> last unit cost minor per base unit
   const audits: string[] = []
   let allow = true
@@ -59,6 +73,8 @@ function makeWorld() {
       isActive: true,
       isInventoryTracked: true,
       canAssembled: false,
+      isBatchTracked: false,
+      isExpiryTracked: false,
       baseUnitId: `base-${id}`,
       unitCollectionId: `uc-${id}`,
       costPrice: null,
@@ -211,6 +227,26 @@ function makeWorld() {
           })) as AssemblyOrderCostLine[]
         )
     },
+    insertConsumptions: async (_o, rows) => {
+      for (const r of rows) {
+        const orderId = r.assemblyOrderId
+        consumptions.set(orderId, [
+          ...(consumptions.get(orderId) ?? []),
+          { id: `cons-${++seq}`, orgId: ORG, createdAt: NOW, updatedAt: NOW, ...r } as AssemblyOrderConsumption,
+        ])
+      }
+    },
+    updateOutputResult: async (_o, outputId, patch) => {
+      for (const [orderId, rows] of outputs) {
+        const i = rows.findIndex((o) => o.id === outputId)
+        if (i >= 0) rows[i] = { ...rows[i]!, ...patch } as AssemblyOrderOutput
+        outputs.set(orderId, rows)
+      }
+    },
+    markPosted: async (_o, id, patch) => {
+      const order = orders.get(id)
+      if (order) orders.set(id, { ...order, ...patch } as AssemblyOrder)
+    },
     markCancelled: async (_o, id, now) => {
       const order = orders.get(id)
       if (order) orders.set(id, { ...order, status: "CANCELLED", cancelledAt: now })
@@ -258,6 +294,46 @@ function makeWorld() {
     orgs: {
       findSettings: async () => ({ currency: "USD", timezone: "UTC" }),
     },
+    batches: {
+      listAllocatable: async (_o, itemId, locationId) => batchPools.get(`${itemId}:${locationId}`) ?? [],
+      findForPosting: async (_o, ids) => new Map(ids.flatMap((id) => (batchesById.has(id) ? [[id, batchesById.get(id)!] as const] : []))),
+      ensureBatches: async (_o, itemId, specs) => ({
+        success: true as const,
+        data: specs.map((spec, i) => {
+          const id = `batch-${itemId}-${i}`
+          batchesById.set(id, { itemId, status: "available", expiresOn: spec.expiresOn ?? null })
+          return { id, batchNumber: spec.number }
+        }),
+      }),
+    },
+    itemExpiry: {
+      findExpirySettings: async (_o, itemId) => expirySettings.get(itemId) ?? null,
+    },
+    stock: {
+      post: async (_a, _o, input, _tx, opts) => {
+        stockCalls.push({ input, opts })
+        const failure = stockFailures.get(input.type)
+        if (failure) return { success: false as const, error: failure }
+        const id = `mov-${input.type}`
+        const lines = input.lines.map((l: any, i: number) => ({ id: `${id}-line-${i}`, lineNo: i + 1, ...l }))
+        return { success: true as const, data: { id, lines, costedOutByLineId: consumeValues } }
+      },
+    },
+    accounting: {
+      isPeriodClosed: async () => periodClosed,
+      hasMapping: async () => mappingPresent,
+      postBusinessEvent: async (_a, _o, event) => {
+        if (journalFails) return { success: false as const, error: "ACCOUNTING_INVALID_AMOUNT" }
+        journals.push(event)
+        return { success: true as const, data: { id: `je-${journals.length}` } }
+      },
+    },
+    quota: {
+      consume: async (_tx, input) => {
+        quotaCalls.push(input)
+        return { ok: quotaOk }
+      },
+    },
     permissions: {
       check: async () => allow,
     },
@@ -297,6 +373,28 @@ function makeWorld() {
     addItem,
     addLocation,
     baseInput,
+    batchPools,
+    batchesById,
+    expirySettings,
+    stockCalls,
+    journals,
+    quotaCalls,
+    setStockFailure: (type: string, error: string) => stockFailures.set(type, error),
+    setConsumeValues: (values: Record<string, string>) => {
+      consumeValues = values
+    },
+    setJournalFails: (value: boolean) => {
+      journalFails = value
+    },
+    setMappingPresent: (value: boolean) => {
+      mappingPresent = value
+    },
+    setPeriodClosed: (value: boolean) => {
+      periodClosed = value
+    },
+    setQuotaOk: (value: boolean) => {
+      quotaOk = value
+    },
     setAllow: (value: boolean) => {
       allow = value
     },
@@ -610,5 +708,242 @@ describe("assembly order service", () => {
     expect(codeOf(await world.service.list(ACTOR, ORG, {}))).toBe("ROLE_PERMISSION_DENIED")
     expect(codeOf(await world.service.create(ACTOR, ORG, world.baseInput()))).toBe("ROLE_PERMISSION_DENIED")
     expect(codeOf(await world.service.preview(ACTOR, ORG, world.baseInput()))).toBe("ROLE_PERMISSION_DENIED")
+    expect(codeOf(await world.service.post(ACTOR, ORG, "ao-1"))).toBe("ROLE_PERMISSION_DENIED")
+  })
+
+  describe("post (SPEC 9.2)", () => {
+    const makePosted = async () => {
+      const created = await world.service.create(ACTOR, ORG, world.baseInput())
+      return (created as any).data.id as string
+    }
+
+    it("posts a simple order: consume engine costed, produce inherits, totals land on the order", async () => {
+      world.availability.set("part:loc-1", "50")
+      const id = await makePosted()
+      world.setConsumeValues({ "mov-assembly_consume-line-0": "300" })
+
+      const posted = await world.service.post(ACTOR, ORG, id)
+      expect(posted.success).toBe(true)
+
+      expect(world.stockCalls).toHaveLength(2)
+      const [consume, produce] = world.stockCalls
+      expect(consume.input.type).toBe("assembly_consume")
+      expect(consume.input.sourceType).toBe("assembly_order_consume")
+      expect(consume.opts?.engineCosted).toBe(true)
+      expect(produce.input.type).toBe("assembly_produce")
+      expect(produce.input.lines[0].cost).toMatchObject({ source: "INHERITED", fromMovementId: "mov-assembly_consume" })
+      expect(produce.input.lines[0].cost.additionalValueMinor).toBeUndefined()
+
+      expect(world.journals).toHaveLength(0)
+      const order = world.orders.get(id)!
+      expect(order.status).toBe("POSTED")
+      expect(order.materialCostMinor).toBe(300)
+      expect(order.additionalCostMinor).toBe(0)
+      expect(order.totalCostMinor).toBe(300)
+      expect(order.consumeMovementId).toBe("mov-assembly_consume")
+      expect(order.produceMovementId).toBe("mov-assembly_produce")
+      expect(order.currency).toBe("USD")
+      const cons = world.consumptions.get(id)!
+      expect(cons).toHaveLength(1)
+      expect(cons[0]!.valueMinor).toBe(300)
+      expect(cons[0]!.movementLineId).toBe("mov-assembly_consume-line-0")
+      expect(world.audits).toContain("assembly_order.posted")
+    })
+
+    it("posts the journal only when the additional cost is above zero (R25)", async () => {
+      world.availability.set("part:loc-1", "50")
+      world.costTypes.set("ct-1", { id: "ct-1", name: "Labor", isActive: true })
+      const created = await world.service.create(
+        ACTOR,
+        ORG,
+        world.baseInput({ costLines: [{ costTypeId: "ct-1", amountMinor: "500" }] })
+      )
+      const id = (created as any).data.id as string
+      world.setConsumeValues({ "mov-assembly_consume-line-0": "300" })
+
+      const posted = await world.service.post(ACTOR, ORG, id)
+      expect(posted.success).toBe(true)
+      expect(world.journals).toHaveLength(1)
+      expect(world.journals[0]).toMatchObject({ event: "assembly_cost", amountMinor: "500", sourceId: id })
+      const order = world.orders.get(id)!
+      expect(order.totalCostMinor).toBe(800)
+      expect(order.journalEntryId).toBe("je-1")
+      expect(world.stockCalls[1]!.input.lines[0].cost.additionalValueMinor).toBe("500")
+    })
+
+    it("rolls the post back when the journal fails (R25)", async () => {
+      world.availability.set("part:loc-1", "50")
+      world.costTypes.set("ct-1", { id: "ct-1", name: "Labor", isActive: true })
+      const created = await world.service.create(
+        ACTOR,
+        ORG,
+        world.baseInput({ costLines: [{ costTypeId: "ct-1", amountMinor: "500" }] })
+      )
+      const id = (created as any).data.id as string
+      world.setConsumeValues({ "mov-assembly_consume-line-0": "300" })
+      world.setJournalFails(true)
+
+      const posted = await world.service.post(ACTOR, ORG, id)
+      expect(codeOf(posted)).toBe("ASSEMBLY_JOURNAL_FAILED")
+    })
+
+    it("fails with ASSEMBLY_MAPPING_MISSING when the absorbed account is unmapped and additional cost is above zero", async () => {
+      world.availability.set("part:loc-1", "50")
+      world.costTypes.set("ct-1", { id: "ct-1", name: "Labor", isActive: true })
+      const created = await world.service.create(
+        ACTOR,
+        ORG,
+        world.baseInput({ costLines: [{ costTypeId: "ct-1", amountMinor: "500" }] })
+      )
+      const id = (created as any).data.id as string
+      world.setMappingPresent(false)
+
+      const posted = await world.service.post(ACTOR, ORG, id)
+      expect(codeOf(posted)).toBe("ASSEMBLY_MAPPING_MISSING")
+      expect(world.stockCalls).toHaveLength(0)
+    })
+
+    it("rejects a post on a non draft order (R23)", async () => {
+      world.availability.set("part:loc-1", "50")
+      const id = await makePosted()
+      world.setConsumeValues({ "mov-assembly_consume-line-0": "300" })
+      expect((await world.service.post(ACTOR, ORG, id)).success).toBe(true)
+      const second = await world.service.post(ACTOR, ORG, id)
+      expect(codeOf(second)).toBe("ASSEMBLY_ORDER_NOT_DRAFT")
+      expect(world.stockCalls).toHaveLength(2)
+    })
+
+    it("blocks the post when stock is short even if the item allows negative stock (R11)", async () => {
+      world.availability.set("part:loc-1", "5")
+      const id = await makePosted()
+      const posted = await world.service.post(ACTOR, ORG, id)
+      expect(codeOf(posted)).toBe("ASSEMBLY_INSUFFICIENT_STOCK")
+      expect(world.stockCalls).toHaveLength(0)
+    })
+
+    it("picks component batches FEFO for expiry tracked items (R12)", async () => {
+      world.addItem("exp-part", { isBatchTracked: true, isExpiryTracked: true })
+      const created = await world.service.create(
+        ACTOR,
+        ORG,
+        world.baseInput({ components: [{ itemId: "exp-part", fromLocationId: "loc-1", unitId: "base-exp-part", quantity: "5" }] })
+      )
+      const id = (created as any).data.id as string
+      world.batchPools.set("exp-part:loc-1", [
+        { batchId: "b-late", available: "10", expiresOn: "2027-06-01", receivedAt: new Date("2026-01-01"), issuable: true },
+        { batchId: "b-early", available: "3", expiresOn: "2027-01-01", receivedAt: new Date("2026-06-01"), issuable: true },
+      ])
+      world.setConsumeValues({ "mov-assembly_consume-line-0": "30", "mov-assembly_consume-line-1": "20" })
+
+      const posted = await world.service.post(ACTOR, ORG, id)
+      expect(posted.success).toBe(true)
+      const lines = world.stockCalls[0]!.input.lines
+      expect(lines).toHaveLength(2)
+      expect(lines[0].batchId).toBe("b-early")
+      expect(lines[0].quantity).toBe("3")
+      expect(lines[1].batchId).toBe("b-late")
+      expect(lines[1].quantity).toBe("2")
+      const cons = world.consumptions.get(id)!
+      expect(cons).toHaveLength(2)
+    })
+
+    it("honors an explicitly chosen batch and checks its availability (R11, R12)", async () => {
+      world.addItem("batched", { isBatchTracked: true })
+      const created = await world.service.create(
+        ACTOR,
+        ORG,
+        world.baseInput({
+          components: [{ itemId: "batched", fromLocationId: "loc-1", unitId: "base-batched", quantity: "4", batchId: "b-1" }],
+        })
+      )
+      const id = (created as any).data.id as string
+      world.batchesById.set("b-1", { itemId: "batched", status: "available", expiresOn: null })
+      world.batchPools.set("batched:loc-1", [
+        { batchId: "b-1", available: "2", expiresOn: null, receivedAt: new Date(), issuable: true },
+      ])
+
+      const posted = await world.service.post(ACTOR, ORG, id)
+      expect(codeOf(posted)).toBe("ASSEMBLY_INSUFFICIENT_STOCK")
+    })
+
+    it("maps an engine cost failure to ASSEMBLY_COMPONENT_UNCOSTED (R17)", async () => {
+      world.availability.set("part:loc-1", "50")
+      const id = await makePosted()
+      world.setStockFailure("assembly_consume", "COST_UNDETERMINED")
+      const posted = await world.service.post(ACTOR, ORG, id)
+      expect(codeOf(posted)).toBe("ASSEMBLY_COMPONENT_UNCOSTED")
+    })
+
+    it("fails a closed accounting period with ASSEMBLY_PERIOD_CLOSED (R24)", async () => {
+      world.availability.set("part:loc-1", "50")
+      const id = await makePosted()
+      world.setPeriodClosed(true)
+      const posted = await world.service.post(ACTOR, ORG, id)
+      expect(codeOf(posted)).toBe("ASSEMBLY_PERIOD_CLOSED")
+      expect(world.stockCalls).toHaveLength(0)
+    })
+
+    it("creates the output batch with the default number for a batch tracked output (R13)", async () => {
+      world.availability.set("part:loc-1", "50")
+      world.items.set("kit", { ...world.items.get("kit")!, isBatchTracked: true })
+      const id = await makePosted()
+      world.setConsumeValues({ "mov-assembly_consume-line-0": "300" })
+
+      const posted = await world.service.post(ACTOR, ORG, id)
+      expect(posted.success).toBe(true)
+      expect(world.stockCalls[1]!.input.lines[0].batchId).toBe("batch-kit-0")
+      const out = world.outputs.get(id)![0]!
+      expect(out.resultBatchId).toBe("batch-kit-0")
+      expect(out.resultValueMinor).toBe(300)
+    })
+
+    it("caps the output expiry at the earliest consumed component expiry (R14)", async () => {
+      world.availability.set("part:loc-1", "50")
+      world.items.set("part", { ...world.items.get("part")!, isBatchTracked: true, isExpiryTracked: true })
+      world.items.set("kit", { ...world.items.get("kit")!, isBatchTracked: true, isExpiryTracked: true })
+      world.expirySettings.set("kit", { defaultShelfLifeValue: 1, defaultShelfLifeUnit: "YEAR" })
+      const id = await makePosted()
+      world.batchPools.set("part:loc-1", [
+        { batchId: "pb", available: "30", expiresOn: "2027-02-01", receivedAt: new Date(), issuable: true },
+      ])
+      world.setConsumeValues({ "mov-assembly_consume-line-0": "300" })
+
+      const posted = await world.service.post(ACTOR, ORG, id)
+      expect(posted.success).toBe(true)
+      // assembly date 2026-11-30 + 1 year = 2027-11-30, capped at 2027-02-01
+      expect(world.batchesById.get("batch-kit-0")?.expiresOn).toBe("2027-02-01")
+    })
+
+    it("rejects a user expiry later than the component cap (R14)", async () => {
+      world.availability.set("part:loc-1", "50")
+      world.items.set("part", { ...world.items.get("part")!, isBatchTracked: true, isExpiryTracked: true })
+      world.items.set("kit", { ...world.items.get("kit")!, isBatchTracked: true, isExpiryTracked: true })
+      const created = await world.service.create(
+        ACTOR,
+        ORG,
+        world.baseInput({
+          output: { itemId: "kit", toLocationId: "loc-1", unitId: "base-kit", quantity: "10", expiresOn: "2027-03-01" },
+        })
+      )
+      const id = (created as any).data.id as string
+      world.batchPools.set("part:loc-1", [
+        { batchId: "pb", available: "30", expiresOn: "2027-02-01", receivedAt: new Date(), issuable: true },
+      ])
+
+      const posted = await world.service.post(ACTOR, ORG, id)
+      expect(codeOf(posted)).toBe("ASSEMBLY_OUTPUT_EXPIRY_AFTER_COMPONENT")
+    })
+
+    it("consumes the monthly quota on create and refuses when the plan limit is reached", async () => {
+      world.availability.set("part:loc-1", "50")
+      const created = await world.service.create(ACTOR, ORG, world.baseInput())
+      expect(created.success).toBe(true)
+      expect(world.quotaCalls).toHaveLength(1)
+      expect(world.quotaCalls[0]!.orgId).toBe(ORG)
+
+      world.setQuotaOk(false)
+      const refused = await world.service.create(ACTOR, ORG, world.baseInput())
+      expect(codeOf(refused)).toBe("ASSEMBLY_ORDER_LIMIT_REACHED")
+    })
   })
 })

@@ -413,6 +413,15 @@ Phases and task ids live in [`PROGRESS.md`](./PROGRESS.md). Order: 0 decisions, 
 6. The warehouse "stockable, receivable, pickable" rules for the PRODUCTION location (it is a counterparty, so no check) and for output locations of purpose `production`.
 7. Max request time of a post with 100 components on the Worker (measure on a copy before raising limits).
 
+Results (Bot-003, 2026-12-02, PR #535):
+1. Every organization has the PRODUCTION system location from `warehouse.defaults.ts`; the assembly movement sides map both assembly types to it. No backfill needed.
+2. `post:assembly-order` is a registry permission with en and ar labels; role defaults grant it to the inventory roles (Q14).
+3. Account 5600 is an EXPENSE with CREDIT normal balance and sits in the contra list of the chart test, so the profit and loss nets it against operating expenses.
+4. `postBusinessEvent` accepts the new `assembly_cost` event through the contracts schema with no migration; only the mapping key needed the enum migration (0078).
+5. `allocateBatches` is reused as-is, including its tie-break for equal expiry dates.
+6. The PRODUCTION location is the counterparty side of both assembly movements, so stockable/receivable/pickable do not apply to it; output locations are checked stockable and active.
+7. Not measured yet; the post runs in one transaction over the component count.
+
 ## 14. Decisions to preserve
 
 - Single-step post with two movements and one transaction in v1. WIP is a later phase with its own location role.

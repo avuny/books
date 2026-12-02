@@ -25,6 +25,8 @@ export interface DefaultAccountDefinition {
   normalBalance: AccountNormalBalance
   parentSystemKey: string | null
   allowPosting: boolean
+  /** A custom account already using this code: initialization leaves the account and its mapping out instead of failing (P1-02). */
+  skipWhenCodeTaken?: boolean
 }
 
 type Def = {
@@ -48,6 +50,7 @@ const account = <const D extends Def>(d: D) =>
     normalBalance: d.normalBalance ?? DEFAULT_NORMAL_BALANCE_BY_TYPE[d.type],
     parentSystemKey: d.parentSystemKey,
     allowPosting: d.allowPosting,
+    skipWhenCodeTaken: d.skipWhenCodeTaken,
   }) as const satisfies DefaultAccountDefinition
 
 export const DEFAULT_ACCOUNTS = [
