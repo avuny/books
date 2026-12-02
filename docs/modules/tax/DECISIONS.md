@@ -4,7 +4,7 @@
 
 | ID | Decision | Recommendation |
 |---|---|---|
-| D-TAX-1 | Who owns the tax module (no bot assigned) | Assign one bot, accounting owner reviews |
+| D-TAX-1 | Who owns the tax module | ANSWERED 2026-12-03: Avuny-Bot-008 (Khaled, relayed by Main). Bot-001 reviews and merges |
 | D-TAX-2 | Is tax a separate product module (`tax`) used by all | Yes, as asked |
 | D-TAX-3 | Who signs off statutory rates and brackets | Khaled or his accountant, never a bot |
 | D-TAX-4 | Rounding default | Per line, half up, per document as an option |
