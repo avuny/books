@@ -52,7 +52,7 @@ function makeWorld() {
   const costTypes = new Map<string, { id: string; name: string; isActive: boolean }>()
   const boms = new Map<string, AssemblyBomSnapshot>()
   const availability = new Map<string, string>() // `${itemId}:${locationId}` -> available base qty
-  const batchPools = new Map<string, { batchId: string; available: string; expiresOn: string | null; receivedAt: Date; issuable: boolean }[]>() // `${itemId}:${locationId}`
+  const batchPools = new Map<string, { batchId: string; available: string; expiresOn: string | null; receivedAt: string; issuable: boolean }[]>() // `${itemId}:${locationId}`
   const batchesById = new Map<string, { itemId: string; status: string; expiresOn: string | null }>()
   const expirySettings = new Map<string, { defaultShelfLifeValue: number | null; defaultShelfLifeUnit: string | null }>()
   const stockCalls: { input: any; opts?: { engineCosted?: boolean } }[] = []
@@ -831,8 +831,8 @@ describe("assembly order service", () => {
       )
       const id = (created as any).data.id as string
       world.batchPools.set("exp-part:loc-1", [
-        { batchId: "b-late", available: "10", expiresOn: "2027-06-01", receivedAt: new Date("2026-01-01"), issuable: true },
-        { batchId: "b-early", available: "3", expiresOn: "2027-01-01", receivedAt: new Date("2026-06-01"), issuable: true },
+        { batchId: "b-late", available: "10", expiresOn: "2027-06-01", receivedAt: "2026-01-01T00:00:00Z", issuable: true },
+        { batchId: "b-early", available: "3", expiresOn: "2027-01-01", receivedAt: "2026-06-01T00:00:00Z", issuable: true },
       ])
       world.setConsumeValues({ "mov-assembly_consume-line-0": "30", "mov-assembly_consume-line-1": "20" })
 
@@ -860,7 +860,7 @@ describe("assembly order service", () => {
       const id = (created as any).data.id as string
       world.batchesById.set("b-1", { itemId: "batched", status: "available", expiresOn: null })
       world.batchPools.set("batched:loc-1", [
-        { batchId: "b-1", available: "2", expiresOn: null, receivedAt: new Date(), issuable: true },
+        { batchId: "b-1", available: "2", expiresOn: null, receivedAt: "2026-06-01T00:00:00Z", issuable: true },
       ])
 
       const posted = await world.service.post(ACTOR, ORG, id)
@@ -905,7 +905,7 @@ describe("assembly order service", () => {
       world.expirySettings.set("kit", { defaultShelfLifeValue: 1, defaultShelfLifeUnit: "YEAR" })
       const id = await makePosted()
       world.batchPools.set("part:loc-1", [
-        { batchId: "pb", available: "30", expiresOn: "2027-02-01", receivedAt: new Date(), issuable: true },
+        { batchId: "pb", available: "30", expiresOn: "2027-02-01", receivedAt: "2026-06-01T00:00:00Z", issuable: true },
       ])
       world.setConsumeValues({ "mov-assembly_consume-line-0": "300" })
 
@@ -928,7 +928,7 @@ describe("assembly order service", () => {
       )
       const id = (created as any).data.id as string
       world.batchPools.set("part:loc-1", [
-        { batchId: "pb", available: "30", expiresOn: "2027-02-01", receivedAt: new Date(), issuable: true },
+        { batchId: "pb", available: "30", expiresOn: "2027-02-01", receivedAt: "2026-06-01T00:00:00Z", issuable: true },
       ])
 
       const posted = await world.service.post(ACTOR, ORG, id)
