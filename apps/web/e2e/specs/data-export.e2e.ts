@@ -131,6 +131,37 @@ test.describe("data export (real browser, real API, real database)", () => {
     })
   }
 
+  test("the migration package ZIP holds this organization's units and none from another organization", async ({
+    signedInPage: page,
+    account,
+    request,
+  }) => {
+    const id = uniqueId().slice(-6)
+    const orgA = await createOrganization(request, account)
+    const other = await registerAccount(request)
+    const orgB = await createOrganization(request, other)
+    const mine = { name: `E2E Mine ${id}`, symbol: `em${id}` }
+    const theirs = { name: `E2E Theirs ${id}`, symbol: `et${id}` }
+    await createUnit(request, account.accessToken, orgA.id, mine)
+    await createUnit(request, other.accessToken, orgB.id, theirs)
+
+    await page.goto(`/organization/${orgA.id}/data/export`)
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByRole("button", { name: t("export.package.run") }).click(),
+    ])
+    expect(download.suggestedFilename()).toMatch(/\.zip$/)
+    const files = unzipText(await readFile(await download.path()))
+    const names = Object.keys(files)
+    // The package carries a manifest and one CSV per data type; this organization's unit is in one of them.
+    expect(names.some((n) => /manifest/i.test(n))).toBe(true)
+    const all = Object.values(files).join("\n")
+    expect(all).toContain(mine.symbol)
+    expect(all).toContain(mine.name)
+    expect(all).not.toContain(theirs.symbol)
+    expect(all).not.toContain(theirs.name)
+  })
+
   test("a user outside an organization cannot export its data through the API", async ({
     account,
     request,
