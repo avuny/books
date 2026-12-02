@@ -272,12 +272,6 @@ export const PRODUCT_MODULES = {
     switchable: true,
     defaultOn: false,
     showLocked: true,
-    plannedModules: [
-      "hr_department",
-      "hr_position",
-      "hr_branch",
-      "hr_grade",
-    ],
   },
   hr_attendance: {
     label: { en: "Attendance", ar: "الحضور" },

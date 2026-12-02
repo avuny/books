@@ -323,6 +323,60 @@ export const MODULES = {
     },
   },
 
+  // -- hr: org structure -----------------------------------------------------
+  // Organization structure (HR-02, issue #465): departments, positions,
+  // branches and grades. `list` is a distinct action (lead precedent).
+  // Departments and positions have sidebar entries (NAV.md rows 3-4);
+  // branches and grades are tabs inside those screens, so they have no
+  // sidebar entry. Statuses are ACTIVE / INACTIVE only (no DRAFT).
+  // Grade salary bands are sensitive (H7 / D-ORG-10): `read_sensitive`
+  // is grantable but never logged — the D-HR-21 sensitive access log is
+  // not built (D-EMP-3). Bot-001 was asked about this key in #479
+  // (comment 7342632855); if he answers no it is a one-line removal.
+  hr_department: {
+    product: "hr_core",
+    sidebar: {
+      group: "hr",
+      icon: "network",
+      path: "/hr/departments",
+      label: { en: "Departments", ar: "الأقسام" },
+      requiresModuleEnabled: true,
+    },
+    actions: {
+      list: { permission: true },
+      ...CRUD,
+    },
+  },
+  hr_position: {
+    product: "hr_core",
+    sidebar: {
+      group: "hr",
+      icon: "briefcase",
+      path: "/hr/positions",
+      label: { en: "Positions", ar: "الوظائف" },
+      requiresModuleEnabled: true,
+    },
+    actions: {
+      list: { permission: true },
+      ...CRUD,
+    },
+  },
+  hr_branch: {
+    product: "hr_core",
+    actions: {
+      list: { permission: true },
+      ...CRUD,
+    },
+  },
+  hr_grade: {
+    product: "hr_core",
+    actions: {
+      list: { permission: true },
+      ...CRUD,
+      read_sensitive: { permission: true },
+    },
+  },
+
   // -- purchases -----------------------------------------------------------
   vendor: {
     product: "purchasing",
