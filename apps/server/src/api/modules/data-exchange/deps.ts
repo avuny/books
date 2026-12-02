@@ -12,6 +12,7 @@ import { createS3FileStore } from "./export-file-store.js"
 import { createS3Client, s3ConfigFromEnv } from "./s3-client.js"
 import { createPostedStockReader } from "./posted-stock-reader.js"
 import { createStockOnHandReader } from "./stock-on-hand-reader.js"
+import { createNameReader } from "./reconciliation-names.js"
 import { createPostedOpeningReader } from "./posted-opening-reader.js"
 import { createReconciliationRepository } from "../accounting/reconciliation.repository.js"
 import { createExportReader } from "./export-read.js"
@@ -65,6 +66,7 @@ export function getDataExchangeService(): DataExchangeService {
     stockOnHand: createStockOnHandReader(db),
     getTrialBalance: (orgId, q) => accountingService.getTrialBalance(orgId, q) as never,
     postedOpening: createPostedOpeningReader(db),
+    names: createNameReader(db),
     reconciliation: createReconciliationRepository(db),
     exportRows: createExportReader(db),
     exportRepository: createConfiguredExportRepository(),

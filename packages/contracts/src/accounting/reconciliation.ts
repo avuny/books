@@ -29,6 +29,9 @@ export const ReconciliationLineSchema = z.object({
   rowNo: z.number().int().nullable(),
   itemId: z.string().nullable(),
   warehouseId: z.string().nullable(),
+  /** Display names, filled when a run is read. Never stored: they follow the current item and warehouse names. */
+  itemName: z.string().nullable().optional(),
+  warehouseName: z.string().nullable().optional(),
   locationId: z.string().nullable(),
   /** Expected and posted values as text: a decimal quantity, or integer minor units for money. */
   expected: z.string().nullable(),
