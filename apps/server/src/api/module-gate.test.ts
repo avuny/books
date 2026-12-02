@@ -89,7 +89,9 @@ describe("module gate", () => {
       "users",
     ])
     const src = readFileSync(new URL("./routes.ts", import.meta.url), "utf8")
-    const mounted = [...src.matchAll(/app\.route\("\/(\w+)"/g)].map((m) => m[1])
+    const mounted = [...src.matchAll(/app\.route\("\/(\w+)"/g)].map(
+      (m) => m[1] ?? ""
+    )
     const missing = mounted.filter(
       (p) => !(p in MODULE_ROUTE_GROUPS) && !UNGATED.has(p)
     )
