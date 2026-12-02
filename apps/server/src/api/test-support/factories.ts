@@ -159,7 +159,11 @@ export async function setModuleOverride(
     })
   await db
     .insert(organizationModules)
-    .values({ orgId, moduleKey: "module.crm", enabled: true })
+    // The row marks the module as installed for the org; the override
+    // value above drives its state (enabled/disabled), so this stays
+    // `enabled: true` even when the override disables the module —
+    // the employee int tests rely on the same shape for hr_core.
+    .values({ orgId, moduleKey: key, enabled: true })
     .onConflictDoUpdate({
       target: [organizationModules.orgId, organizationModules.moduleKey],
       set: { enabled: true },
@@ -205,5 +209,55 @@ export async function disableSales(orgId: string): Promise<void> {
     "module.sales",
     false,
     "integration test: disable sales for lead tests"
+  )
+}
+
+/**
+ * Enables the `hr_core` product module for one organization in the test
+ * DB. Fresh orgs have it locked (no system plan includes it), so
+ * employee writes return 403 HR_EMPLOYEE_MODULE_DISABLED until it is
+ * enabled. Shared helper (HR 03, #466): the employee and org-structure
+ * int tests used inline copies of this before it lived here.
+ */
+export async function enableHrCore(orgId: string): Promise<void> {
+  await setModuleOverride(
+    orgId,
+    "module.hr_core",
+    true,
+    "integration test: enable hr_core for HR tests"
+  )
+}
+
+/** Disables the `hr_core` product module for one organization. */
+export async function disableHrCore(orgId: string): Promise<void> {
+  await setModuleOverride(
+    orgId,
+    "module.hr_core",
+    false,
+    "integration test: disable hr_core for HR tests"
+  )
+}
+
+/**
+ * Enables the `hr_attendance` product module for one organization in
+ * the test DB (HR 03, #466). Fresh orgs have it locked, so attendance
+ * writes return 403 HR_*_MODULE_DISABLED until it is enabled.
+ */
+export async function enableHrAttendance(orgId: string): Promise<void> {
+  await setModuleOverride(
+    orgId,
+    "module.hr_attendance",
+    true,
+    "integration test: enable hr_attendance for attendance tests"
+  )
+}
+
+/** Disables the `hr_attendance` product module for one organization. */
+export async function disableHrAttendance(orgId: string): Promise<void> {
+  await setModuleOverride(
+    orgId,
+    "module.hr_attendance",
+    false,
+    "integration test: disable hr_attendance for attendance tests"
   )
 }
