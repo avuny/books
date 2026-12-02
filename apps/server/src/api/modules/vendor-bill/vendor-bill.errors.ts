@@ -28,5 +28,6 @@ export const vendorBillErrorsHttpMap = {
   VENDOR_BILL_HAS_RETURNS: { statusCode: 409, responseMessage: "Goods billed on this bill were returned to the supplier. Reverse the return first" },
   VENDOR_BILL_HAS_PAYMENTS: { statusCode: 409, responseMessage: "The bill has posted payments. Reverse them first" },
   VENDOR_BILL_POSTING_FAILED: { statusCode: 409, responseMessage: "Posting the bill failed. Nothing was changed. Please try again" },
+  VENDOR_BILL_LIMIT_REACHED: { statusCode: 403, responseMessage: "Monthly vendor bill limit reached for your plan" },
   VENDOR_BILL_NUMBER_TAKEN: { statusCode: 409, responseMessage: "Could not allocate a bill number. Please try again" },
 } as const satisfies Record<VendorBillErrorCode, ErrorMeta>
