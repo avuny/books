@@ -65,24 +65,19 @@ describe("module gate", () => {
 
   it("gates every mounted route group unless it is listed as ungated", () => {
     // Groups that are always on (auth, billing, organization, sidebar and so on), CRM groups with
-    // their own service-level gate, and groups whose module mapping is still open with their owner.
+    // their own service-level gate, and sync (offline checkpoint and promotion path, open on purpose).
     const UNGATED = new Set([
       "activity",
       "admin",
-      "attachment",
       "auth",
       "billing",
-      "campaign",
       "dashboard",
-      "dataExchange",
-      "employee",
       "geo",
       "lead",
       "opportunity",
       "organizationFeature",
       "organizations",
       "otp",
-      "paymentAccount",
       "roles",
       "sidebar",
       "sync",

@@ -2,7 +2,11 @@ import { useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { Alert, AlertDescription } from "@workspace/ui/components/alert"
-import { Button } from "@workspace/ui/components/button"
+import { ArrowLeftIcon, HistoryIcon, UploadIcon } from "lucide-react"
+import { Link } from "@tanstack/react-router"
+
+import { Button, buttonVariants } from "@workspace/ui/components/button"
+import { Card, CardContent } from "@workspace/ui/components/card"
 import { Label } from "@workspace/ui/components/label"
 import { NativeSelect, NativeSelectOption } from "@workspace/ui/components/native-select"
 import { Input } from "@workspace/ui/components/input"
@@ -10,6 +14,7 @@ import { MultiStepFlow } from "@workspace/ui/blocks/multi-step"
 import { apiErrorMessage, fill } from "@workspace/ui/lib/api-error"
 import { DATA_EXCHANGE_LIMITS, detectSourceSystem, IMPORT_SOURCE_SYSTEMS, type ImportAnalysis, type ImportSourceSystem, type ParseSettings } from "@avuny/contracts"
 
+import { PageHeader } from "../page-header"
 import {
   ParseError,
   SUPPORTED_ENCODINGS,
@@ -282,11 +287,13 @@ export function ImportWizard({ orgId, initialEntity }: { orgId: string; initialE
               <PreviewTable headers={parsed.headers} rows={parsed.rows.slice(0, 20)} title={t("import.previewRows")} />
             </>
           ) : null}
-          <div className="flex gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-4">
             <Button variant="outline" onClick={() => setStep("upload")} disabled={progress !== null}>
+              <ArrowLeftIcon className="rtl:rotate-180" aria-hidden="true" />
               {t("import.back")}
             </Button>
-            <Button onClick={() => void upload()} disabled={!parsed || progress !== null}>
+            <Button size="lg" loading={progress !== null} disabled={!parsed} onClick={() => void upload()}>
+              {progress ? null : <UploadIcon aria-hidden="true" />}
               {progress
                 ? fill(t("import.uploading"), progress)
                 : t("import.upload")}
@@ -344,20 +351,26 @@ export function ImportWizard({ orgId, initialEntity }: { orgId: string; initialE
   )
 
   return (
-    <div className="space-y-4 p-4">
-      <h1 className="text-xl font-semibold">{t("import.title")}</h1>
+    <div className="flex max-w-4xl flex-col gap-6">
+      <PageHeader
+        title={t("import.title")}
+        actions={
+          <Link to="/organization/$orgId/data/import/history" params={{ orgId }} className={buttonVariants({ variant: "outline" })}>
+            <HistoryIcon aria-hidden="true" />
+            {t("import.history.title")}
+          </Link>
+        }
+      />
       {error ? (
         <Alert variant="destructive" role="alert">
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       ) : null}
-      <MultiStepFlow
-        className="max-w-4xl"
-        steps={STEPS}
-        current={step}
-        views={views}
-        formatLabel={(p) => fill(t("import.stepLabel"), p)}
-      />
+      <Card>
+        <CardContent>
+          <MultiStepFlow className="max-w-4xl" steps={STEPS} current={step} views={views} formatLabel={(p) => fill(t("import.stepLabel"), p)} />
+        </CardContent>
+      </Card>
     </div>
   )
 }
