@@ -38,6 +38,7 @@ export const getOvertimeRuleRoute = ({ service, requireAuth }: RouteDeps) => {
     },
     responses: {
       200: jsonOk("Overtime rule retrieved", OvertimeRuleDtoSchema),
+      403: jsonError("Forbidden", [RoleErrorCode.ROLE_PERMISSION_DENIED]),
       404: jsonError("Not found", [
         Code.HR_OVERTIME_RULE_NOT_FOUND,
       ]),

@@ -38,6 +38,7 @@ export const getAttendanceRecordRoute = ({ service, requireAuth }: RouteDeps) =>
     },
     responses: {
       200: jsonOk("Attendance record retrieved", AttendanceRecordDtoSchema),
+      403: jsonError("Forbidden", [RoleErrorCode.ROLE_PERMISSION_DENIED]),
       404: jsonError("Not found", [
         Code.HR_ATTENDANCE_RECORD_NOT_FOUND,
       ]),

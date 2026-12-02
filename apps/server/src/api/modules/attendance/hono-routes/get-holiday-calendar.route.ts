@@ -38,6 +38,7 @@ export const getHolidayCalendarRoute = ({ service, requireAuth }: RouteDeps) => 
     },
     responses: {
       200: jsonOk("Holiday calendar retrieved", HolidayCalendarDtoSchema),
+      403: jsonError("Forbidden", [RoleErrorCode.ROLE_PERMISSION_DENIED]),
       404: jsonError("Not found", [
         Code.HR_HOLIDAY_CALENDAR_NOT_FOUND,
       ]),

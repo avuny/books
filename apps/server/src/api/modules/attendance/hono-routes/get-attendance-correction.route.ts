@@ -38,6 +38,7 @@ export const getAttendanceCorrectionRoute = ({ service, requireAuth }: RouteDeps
     },
     responses: {
       200: jsonOk("Attendance correction retrieved", AttendanceCorrectionDtoSchema),
+      403: jsonError("Forbidden", [RoleErrorCode.ROLE_PERMISSION_DENIED]),
       404: jsonError("Not found", [
         Code.HR_ATTENDANCE_CORRECTION_NOT_FOUND,
       ]),

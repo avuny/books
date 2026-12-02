@@ -38,6 +38,7 @@ export const getHolidayRoute = ({ service, requireAuth }: RouteDeps) => {
     },
     responses: {
       200: jsonOk("Holiday retrieved", HolidayDtoSchema),
+      403: jsonError("Forbidden", [RoleErrorCode.ROLE_PERMISSION_DENIED]),
       404: jsonError("Not found", [
         Code.HR_HOLIDAY_NOT_FOUND,
       ]),

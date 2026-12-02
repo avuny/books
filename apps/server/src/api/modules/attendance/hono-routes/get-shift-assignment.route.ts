@@ -38,6 +38,7 @@ export const getShiftAssignmentRoute = ({ service, requireAuth }: RouteDeps) => 
     },
     responses: {
       200: jsonOk("Shift assignment retrieved", ShiftAssignmentDtoSchema),
+      403: jsonError("Forbidden", [RoleErrorCode.ROLE_PERMISSION_DENIED]),
       404: jsonError("Not found", [
         Code.HR_SHIFT_ASSIGNMENT_NOT_FOUND,
       ]),
