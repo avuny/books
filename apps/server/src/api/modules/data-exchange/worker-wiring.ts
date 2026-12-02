@@ -1,6 +1,8 @@
 import { and, inArray, eq } from "drizzle-orm"
 import { exportJobs, importJobs } from "@avuny/db"
 import { db } from "../../db.js"
+import { createPostgresAttachmentStore } from "../attachment/attachment-store.js"
+import { runAttachmentRetention } from "../attachment/attachment-retention.js"
 import { dataExchangeService } from "./deps.js"
 import type { AdvanceMessage, StalledJob } from "./queue-driver.js"
 import { createQueueUsage, countingSender, messagesLeftToday } from "./queue-usage.js"
@@ -82,6 +84,7 @@ export const dataExchangeWorker = {
         },
         runImportRetention: (at) => dataExchangeService.runRetention(at),
         runExportRetention: (at) => dataExchangeService.runExportRetention(at),
+        runAttachmentRetention: (at) => runAttachmentRetention({ db, store: createPostgresAttachmentStore(db) }, at),
         log,
       })
     } finally {
