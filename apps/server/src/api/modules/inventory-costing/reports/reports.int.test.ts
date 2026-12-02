@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest"
-import { and, eq, isNull, sql } from "drizzle-orm"
+import { and, eq, inArray, isNull, sql } from "drizzle-orm"
 import {
   inventoryCostAllocations,
   inventoryCostEntries,
@@ -7,6 +7,7 @@ import {
   inventoryCostPools,
   inventoryItems,
   items,
+  stockMovementLines,
   units,
   warehouseLocations,
 } from "@avuny/db"
@@ -33,12 +34,14 @@ describe("inventory costing reports (integration)", { timeout: 120_000 }, () => 
   let t: TestApp
   let db: typeof import("../../../db.js").db
   let stock: typeof import("../../stock-movement/index.js").stockMovementService
+  let accounting: typeof import("../../accounting/index.js").accountingService
   let seedDefaults: typeof import("../../warehouse/warehouse.defaults.js").seedInventoryDefaults
 
   beforeAll(async () => {
     t = await createTestApp()
     db = (await import("../../../db.js")).db
     stock = (await import("../../stock-movement/index.js")).stockMovementService
+    accounting = (await import("../../accounting/index.js")).accountingService
     seedDefaults = (await import("../../warehouse/warehouse.defaults.js")).seedInventoryDefaults
   })
 
@@ -99,9 +102,66 @@ describe("inventory costing reports (integration)", { timeout: 120_000 }, () => 
       if (!res.success) throw new Error(`issue failed: ${res.error}`)
       return res.data
     }
+    /** A purchase-receipt-sourced movement plus its goods_receipt journal, as the real flow posts them (I5). */
+    const receiveWithJournal = async (itemId: string, quantity: string, valueMinor: string, journalValueMinor?: string) => {
+      const sourceId = crypto.randomUUID()
+      const res = await stock.post(owner.id, org.id, {
+        type: "purchase",
+        sourceType: "purchase_receipt",
+        sourceId,
+        sourceRef: "RCPT-TEST",
+        lines: [{ itemId, toLocationId: bin!.id, quantity, cost: { source: "DOCUMENT", totalValueMinor: valueMinor } }],
+      })
+      if (!res.success) throw new Error(`receive failed: ${res.error}`)
+      const journal = await accounting.postBusinessEvent(owner.id, org.id, {
+        event: "goods_receipt",
+        goodsMinor: journalValueMinor ?? valueMinor,
+        sourceId,
+        sourceRef: "RCPT-TEST",
+        date: "2026-01-15",
+      })
+      if (!journal.success) throw new Error(`journal failed: ${journal.error}`)
+      return { movement: res.data, sourceId }
+    }
+    /** A purchase-return-sourced issue plus its supplier_return_goods journal at the engine value (I5). */
+    const returnWithJournal = async (itemId: string, quantity: string) => {
+      const sourceId = crypto.randomUUID()
+      const res = await stock.post(
+        owner.id,
+        org.id,
+        { type: "purchase_return", sourceType: "purchase_return", sourceId, sourceRef: "RET-TEST", lines: [{ itemId, fromLocationId: bin!.id, quantity }] },
+        undefined,
+        { engineCosted: true }
+      )
+      if (!res.success) throw new Error(`return failed: ${res.error}`)
+      const lines = await db
+        .select({ id: stockMovementLines.id })
+        .from(stockMovementLines)
+        .where(and(eq(stockMovementLines.orgId, org.id), eq(stockMovementLines.movementId, res.data.id)))
+      const entries = await db
+        .select({ v: inventoryCostEntries.valueDelta })
+        .from(inventoryCostEntries)
+        .where(
+          and(
+            eq(inventoryCostEntries.orgId, org.id),
+            inArray(inventoryCostEntries.movementLineId, lines.map((l) => l.id)),
+            eq(inventoryCostEntries.kind, "ISSUE")
+          )
+        )
+      const cost = entries.reduce((sum, e) => sum - BigInt(e.v), 0n)
+      const journal = await accounting.postBusinessEvent(owner.id, org.id, {
+        event: "supplier_return_goods",
+        inventoryCostMinor: cost.toString(),
+        sourceId,
+        sourceRef: "RET-TEST",
+        date: "2026-01-16",
+      })
+      if (!journal.success) throw new Error(`journal failed: ${journal.error}`)
+      return { movement: res.data, sourceId }
+    }
     const base = `/inventoryCosting/organizations/${org.id}/inventory-costing`
     const reconcile = async () => expectOk(await owner.api.get<InventoryReconciliationResponse>(`${base}/reconciliation`), 200)
-    return { owner, org, bin: bin!, wacId, fifoId, receive, issue, base, reconcile }
+    return { owner, org, bin: bin!, wacId, fifoId, receive, issue, receiveWithJournal, returnWithJournal, base, reconcile }
   }
 
   const failing = (r: InventoryReconciliationResponse) => r.invariants.filter((i) => i.status === "fail").map((i) => i.id)
@@ -274,6 +334,26 @@ describe("inventory costing reports (integration)", { timeout: 120_000 }, () => 
       const r = await a.reconcile()
       expect(only(r, "I6")).toMatchObject({ status: "fail", offenderCount: 1 })
     })
+  })
+
+  it("I5: journaled purchase receipts and a purchase return reconcile clean", async () => {
+    const a = await arrange()
+    await a.receiveWithJournal(a.wacId, "10", "1000")
+    await a.receiveWithJournal(a.fifoId, "5", "2000")
+    await a.returnWithJournal(a.wacId, "4")
+    const r = await a.reconcile()
+    expect(r.invariants.find((i) => i.id === "I5")).toMatchObject({ status: "pass", offenderCount: 0 })
+  })
+
+  it("I5: a journal that does not match the engine is named, and a reversed source drops out", async () => {
+    const a = await arrange()
+    const bad = await a.receiveWithJournal(a.wacId, "10", "1000", "1001")
+    let r = await a.reconcile()
+    expect(r.invariants.find((i) => i.id === "I5")).toMatchObject({ status: "fail", offenderCount: 1 })
+    expect(r.invariants.find((i) => i.id === "I5")!.offenders.some((o) => o.ref === bad.sourceId)).toBe(true)
+    await stock.reverse(a.owner.id, a.org.id, bad.movement.id)
+    r = await a.reconcile()
+    expect(r.invariants.find((i) => i.id === "I5")).toMatchObject({ status: "pass", offenderCount: 0 })
   })
 
   it("the scheduled check finds the organization that fails and not the clean one", async () => {
