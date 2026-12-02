@@ -25,6 +25,8 @@ import { EditBillDialog } from "../edit"
 import { BillPaymentDialog } from "./payment-dialog"
 import { formatQuantity } from "@/lib/format-quantity"
 
+import { AttachmentsPanel } from "../../attachment-module"
+
 type Props = { orgId: string; billId: string; onBack: () => void }
 
 function Field({ label, value }: { label: string; value: React.ReactNode }) {
@@ -146,6 +148,8 @@ export function VendorBillDetails({ orgId, billId, onBack }: Props) {
           </table>
         </div>
       </section>
+
+      <AttachmentsPanel orgId={orgId} targetType="vendor_bill" targetId={bill.id} />
 
       {dialog === "edit" ? <EditBillDialog orgId={orgId} bill={bill} onClose={() => setDialog(null)} /> : null}
       {dialog === "post" || dialog === "pay" ? (

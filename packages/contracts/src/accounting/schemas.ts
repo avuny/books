@@ -325,6 +325,13 @@ export const ACCOUNTING_INVENTORY_ADJUSTMENT_KINDS = [
 ] as const
 export type AccountingInventoryAdjustmentKind = (typeof ACCOUNTING_INVENTORY_ADJUSTMENT_KINDS)[number]
 
+/**
+ * With feature.payment_accounts on, the ledger account the money moved through. It must be marked
+ * as a cash or bank payment account. It replaces the mapped Cash or Bank account for this entry;
+ * without it the mapped account is used, exactly as before.
+ */
+const paymentAccountLedgerId = id.optional()
+
 const eventBase = {
   /** The business document. With the event it forms the idempotency key: a retry cannot post twice. */
   sourceId: id,
@@ -437,6 +444,7 @@ export const PostBusinessEventSchema = z.discriminatedUnion("event", [
     ...eventBase,
     amountMinor: positiveAmount,
     method: z.enum(ACCOUNTING_PAYMENT_METHODS),
+    paymentAccountId: paymentAccountLedgerId,
   }),
   /** Dr Accounts Payable, Cr Cash/Bank. */
   z.object({
@@ -444,6 +452,7 @@ export const PostBusinessEventSchema = z.discriminatedUnion("event", [
     ...eventBase,
     amountMinor: positiveAmount,
     method: z.enum(ACCOUNTING_PAYMENT_METHODS),
+    paymentAccountId: paymentAccountLedgerId,
   }),
   /** Dr Cash/Bank, Cr Customer Advances. */
   z.object({
@@ -451,6 +460,7 @@ export const PostBusinessEventSchema = z.discriminatedUnion("event", [
     ...eventBase,
     amountMinor: positiveAmount,
     method: z.enum(ACCOUNTING_PAYMENT_METHODS),
+    paymentAccountId: paymentAccountLedgerId,
   }),
   /** Dr Supplier Advances, Cr Cash/Bank. */
   z.object({
@@ -458,6 +468,7 @@ export const PostBusinessEventSchema = z.discriminatedUnion("event", [
     ...eventBase,
     amountMinor: positiveAmount,
     method: z.enum(ACCOUNTING_PAYMENT_METHODS),
+    paymentAccountId: paymentAccountLedgerId,
   }),
 ])
 export type PostBusinessEventInput = z.infer<typeof PostBusinessEventSchema>

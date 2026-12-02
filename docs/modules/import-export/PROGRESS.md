@@ -172,7 +172,7 @@ Phase 6 deviations:
 | Items descriptor | [x] | part 1: name, sku, barcode, description, category and unit (references), selling price, reorder point, flags. No cost data. Match order: external id, then sku, barcode (must agree, else `IMPORT_MATCH_CONFLICT`), then name. Leading zeros in barcodes are kept. Items are also exportable |
 | Customers and vendors | [x] | part 2: display name, party type, legal name, tax number, website, notes, plus import-only email, phone and address. Match order: external id, (role, tax number), then name. Customers and vendors are also exportable |
 | Item opening stock | [x] | new items: item columns (part 3). Existing items: entity `item_opening_stock` (item, location, batch number, quantity, unit, unit cost, dates, as-of date), posted through `itemService.postExistingOpeningStock` on the same "opening" movement and Dr Inventory / Cr Opening Balance Equity journal. Owner decision 2026-12-01 (option 2). Rows for a location with history are rejected; a retry posts nothing (source id from job and row). Unit tests only here, integration tests run in CI |
-| Opening balances (typed confirmation) | [x] | part 4: entity `opening_balance` (account reference, debit, credit in minor units). The whole file posts as ONE journal entry through `postOpeningBalances`, strict (any invalid row blocks), after a preview of total debit, total credit and the Opening Balance Equity line, and a typed phrase (`POST OPENING BALANCES`). It has no row writer, so the generic start and advance refuse it. Guarded by `import:accounting` and `create:accounting` |
+| Opening balances (typed confirmation) | [x] | part 4: entity `opening_balance` (account reference, debit, credit in major units, converted at the import boundary). The whole file posts as ONE journal entry through `postOpeningBalances`, strict (any invalid row blocks), after a preview of total debit, total credit and the Opening Balance Equity line, and a typed phrase (`POST OPENING BALANCES`). It has no row writer, so the generic start and advance refuse it. Guarded by `import:accounting` and `create:accounting` |
 | Entry points from list pages | [x] | Import and Export links (shown by held key) on units, categories, warehouses, items, customers and vendors; the import wizard takes `?entity=`. Payment terms and accounts have no list page route of their own yet |
 
 Phase 7 deviations:
@@ -185,7 +185,7 @@ Phase 7 deviations:
 |---|---|---|
 | Grouped document engine | [x] | part 1: rows share a document key. The first valid row leads (CREATE), later rows are lines (SKIP, status SKIPPED). The lead row's writer loads every row of the key and makes ONE service call. All or nothing: a rejected line or a header that differs between rows fails the document (`IMPORT_GROUP_INVALID`, `IMPORT_GROUP_HEADER_MISMATCH`) |
 | Draft purchase orders and sales orders | [x] | part 1: through `purchaseOrderService.create` and `salesOrderService.create`, DRAFT only. Server numbers; source number is the external id, so a rerun of the same file is refused (`IMPORT_DUPLICATE_EXISTING`). Row check uses the module create contract |
-| Totals check | [x] | optional `documentTotal` column (minor units) is compared with the service total; a gap above 1 minor unit per line is the warning `IMPORT_TOTAL_MISMATCH` on the lead row, never an overwrite |
+| Totals check | [x] | optional `documentTotal` column (major units, converted at the import boundary) is compared with the service total; a gap above 1 minor unit per line is the warning `IMPORT_TOTAL_MISMATCH` on the lead row, never an overwrite |
 | JSON import format | [x] | part 2: `.json` is flattened in the browser into the same table: an array of objects, or an object holding one array; an array of objects inside a record (for example `lines`) becomes one row per line with the header repeated. Same mapping, validation and run steps. Server stores `format: json` in the parse settings |
 | Web wizard | [ ] | part 1 reuses the generic run step; document aware preview later |
 
@@ -215,7 +215,7 @@ Phase 8 deviations:
 
 Unblocked by Bot-003's answer on #117 (comment 7271033268, checked against dev 0b12faed). Both go through existing services; no costing code is touched.
 
-- Item opening stock (new items only): optional item columns `openingLocationId`, `openingQuantity`, `openingCost`, `openingPostedAt` become `openingStock.lines[0]` in `itemService.create`. Cost is required and never defaulted (a blank cell is refused, an explicit 0 is allowed), cost is in major units per unit. A row for an existing item that carries opening stock fails with `ITEM_OPENING_STOCK_NEW_ONLY`: there is no service entry point for it. Opening stock for existing items needs an owner decision and is not built.
+- Item opening stock (new items only): optional item columns `openingLocationId`, `openingQuantity`, `openingCost`, `openingPostedAt` become `openingStock.lines[0]` in `itemService.create`. Cost is required and never defaulted (a blank cell is refused, an explicit 0 is allowed), cost units: the posting reads it in MINOR units per unit (corrected 2026-12-01, see Phase 15 part 6; this line said major before). A row for an existing item that carries opening stock fails with `ITEM_OPENING_STOCK_NEW_ONLY`: there is no service entry point for it. Opening stock for existing items needs an owner decision and is not built.
 - Stock adjustment drafts: entity `inventory_adjustment`, grouped rows (one adjustment per document key), `inventoryAdjustmentService.create` only, so DRAFT. Confirm is never called. Cost is only what the user typed (minor units per base unit, zero needs a reason); loss lines are costed by the engine; no snapshot token or proposed cost is sent. Reasons resolve by code or name.
 - Not done: a bulk or draft opening stock document (needs an owner decision).
 
@@ -231,7 +231,7 @@ Owner approved fflate 0.8.3 on 2026-11-30 (WhatsApp) with strict limits and host
 
 Owner decision (2026-11-30): use the stock adjustment workflow only if it truly supports location, batches, quantity, cost and proper movement posting, and keep initial opening balances distinct from ordinary adjustments. Checked in `inventory-adjustment.service.ts` and its contract:
 
-- Location, counted quantity and cost (minor units, zero needs a reason, required at confirm for lines that add stock): supported. Movement, cost layers and journal post atomically at confirm.
+- Location, counted quantity and cost (major units per unit, converted at the import boundary, zero needs a reason, required at confirm for lines that add stock): supported. Movement, cost layers and journal post atomically at confirm.
 - Batches: partly. A batch-tracked item needs an existing batch id (`INVENTORY_ADJUSTMENT_BATCH_REQUIRED` / `_NOT_FOUND`); an adjustment cannot create a batch or set a manufacture date for expiry-tracked items. New-batch opening stock is not covered.
 - Distinction: an adjustment posts with the adjustment reason, not as an opening balance (Opening Balance Equity). It is an ordinary stock adjustment.
 
@@ -343,3 +343,95 @@ Owner decision (2026-11-30): build vendor-specific synthetic fixtures from offic
 - The accounting contract only takes source type `item_opening`, whose source id was the item id before. Existing-item postings use a derived id.
 - Permission: guarded by `import:item` (alias) and `update:item` in the service.
 - Not click-tested; the retry and location checks run against fakes here.
+
+## Phase 15 part 3: queue consumer and cron handlers (Bot-004, 2026-12-01)
+
+- `queue-worker.ts` (pure handlers with fakes), `worker-wiring.ts` (real wiring), `src/index.ts` exports `queue` and `scheduled`, `wrangler.jsonc` has the queue bindings, consumer and two crons. R2 not used (needs a credit card, owner declined for now); files stay in the database. Details and limits in `free-plan.md` section 7.
+- Not deployed, not run on Cloudflare. Batch sizes are unchanged and still unmeasured on a Worker. The per-day queue counter is the next part.
+
+## Phase 15 part 4: S3-compatible export storage (Bot-004, 2026-12-01)
+
+- `s3-client.ts` (SigV4 on fetch and Web Crypto, signature checked against an independent computation), `createS3FileStore`, repository option `store`, settings `S3_*` in `config.ts`. Unset means the database, as before. Half configured logs an error and uses the database.
+- In S3 mode the file size is summed while writing (no read-back), the file hash is empty, a file may have at most 40 chunks (`S3_MAX_CHUNKS_PER_FILE`), and the cleanup deletes at most 35 chunks per run. All for the free plan's 50 subrequests.
+- Unit tests with a fake S3 only. Not tried against a real provider. See `storage.md`.
+
+## Phase 15 part 5: per-day queue counter (Bot-004, 2026-12-01)
+
+- Migration `0068_data_exchange_queue_usage` (journal was at 0067 when checked; 0067 was taken by another bot while this PR was open): table `data_exchange_queue_usage` (`day` date primary key, `messages`, `updated_at`), one row per UTC day for the whole platform. No data is changed in existing tables.
+- `queue-usage.ts`: `createQueueUsage` (atomic upsert), `messagesLeftToday`, `countingSender`. The consumer counts the messages it sends; the sweep counts its sends with one write at the end and restarts at most `min(24, messages left today)` jobs.
+- Unit tests with a fake counter (day rollover at UTC midnight, exhausted budget, failed count). Int test for the real upsert, including 10 concurrent adds.
+- Not run on Cloudflare. Old day rows are not deleted yet (one tiny row per day).
+
+## Phase 15 part 6: stock reconciliation for opening stock imports (#142, Bot-004, 2026-12-01)
+
+Owner go: "yes" at 4:28 PM and 4:31 PM EET on 2026-12-01 (WhatsApp, after the offer to build it). No migration, no change to costing or posting code.
+
+- New read only report: `GET /organizations/{orgId}/data-exchange/imports/{jobId}/stock-reconciliation` (`getStockReconciliation`). Per accepted row of an `item_opening_stock` job: file value (`computeLineValueMinor(quantity, cost, 0)`, the posting's own arithmetic) against the cost layer `received_value` of the posting, and file quantity against the movement line quantity. Tolerance: 1 minor unit per row. Reversed postings count as not posted.
+- Quantity is compared only for base unit rows. Rows in another unit get the value check only and are counted as `quantityNotComparedRows`. Nothing is reported as matched that was not compared.
+- Files: `stock-reconciliation.ts` (pure), `stock-reconciliation.service.ts`, `posted-stock-reader.ts` (read only SQL over stock movements, lines and cost layers), route, contract `StockReconciliationSchema`.
+- Tests: 14 unit tests (tolerance, units, zero cost, unreadable value, listing cap, permissions, states) and an int test of the SQL on a real database (posting through the stock movement service, read back, org isolation).
+- Docs fix: the opening stock "Unit cost" column was documented as major units. The code reads it as minor units (10 x 5 = 50 minor). HOWTO and PROGRESS corrected; whether the column should take major units is an open owner question and nothing was changed in behavior.
+- Not done: a screen for the report, the `RECONCILIATION_MISMATCH` row code on the job summary, opening balances totals in the same report (preview already shows them), the trial balance and stock on hand reports in the package (stock on hand needs the costing side, Bot-003), a measured check on a real organization.
+
+## Money in imports: major units (2026-12-01)
+- Owner decision: a person types major currency units ("5" is 5.00, also "5.25", "125.75"). Storage and services stay in integer minor units. The import converts once, in `validateRow` after the mapping and before the descriptor check (`convertMoneyFields`, `majorToMinorText` in contracts `transforms/money.ts`), using the organization currency exponent (`currencyExponent` dependency).
+- Fields marked `money` on the descriptors: opening stock `unitCost`, item `openingCost`, adjustment `unitCost` (rate: exact minor units per unit, up to 6 decimals), journal and opening balance `debit`/`credit`, order `unitPrice`, `discountAmount`, `documentTotal` (amount: integer minor units, half up). Rounding an amount shows the warning `IMPORT_MONEY_ROUNDED`. Item `sellingPrice` is a plain decimal in the item service and is not touched. Percent and bps fields are not money.
+- Double conversion guard: a mapping rule with an explicit `toMinorUnits` step on a money field is not converted again. A rule with `toDecimal`, `scale`, `roundTo`, `abs` or `negate` is read as canonical dot decimal text.
+- Compatibility: a mapping or template WITHOUT a `toMinorUnits` step whose file holds raw minor integers now means 100x more for 2-decimal currencies. Jobs validated before this change keep their stored values. Export CSV and XLSX already write major units; JSON keeps minor strings plus currency.
+- Unit versioning (compatibility audit, owner request 2026-12-01): a mapping carries `format.moneyUnit` ("major" converts, "minor" keeps the value). The unit is never guessed from the numbers.
+  - Persisted places that hold a mapping: saved templates and their versions (`mapping_templates`, `mapping_template_versions`, definition JSON) and `import_jobs.mapping`. Neither stores money values or defaults of its own for money columns unless `defaults` has one, only column mappings and steps. Rows already validated store converted minor values in the row input and are never touched.
+  - A mapping WITHOUT `moneyUnit` is legacy. A job validated again with it reads money as before (minor, no conversion) and every money value gets the warning `IMPORT_MONEY_LEGACY_UNITS`, so a pending or failed job cannot change meaning silently. Rules with an explicit `toMinorUnits` step keep converting by themselves in every case.
+  - Saving a mapping with a money column, no unit and no explicit `toMinorUnits` step is refused (`IMPORT_MAP_MONEY_UNIT_REQUIRED`). The wizard stamps "major" on new mappings. Applying a saved template that has money columns and no unit makes the wizard ask which unit the file holds (the wizard rebuilds rules from the picks, so old steps do not carry over). No template is rewritten automatically.
+  - Currency: imports have no currency column. All amounts are in the organization currency, so its precision (0, 2 or 3 decimals) is the one used.
+  - Not done: no real database was read; the audit is of the code paths. Templates are not migrated in bulk because their unit is unknown without the person.
+- Tests: 7 contract tests for the converter, 5 validate tests (5, 125.75, JPY and KWD, no double conversion, canonical step, rounding warning, bad number).
+- Not done: vendor profiles and saved templates were not scanned for missing `toMinorUnits` steps beyond the code; no screen text changed (the web wizard shows the descriptor labels).
+## Phase 15 part 7: persisted reconciliation of opening stock imports, part A (#142, Bot-004, 2026-12-01)
+
+Owner approval: 2026-12-01 6:11 PM. Reconciliation is a reusable accounting capability, not an import only report.
+
+- Tables `reconciliation_runs` and `reconciliation_lines` (migration 0073). A run has a subject (`IMPORT_JOB`), a status and counts. Lines carry the check (`QUANTITY`, `VALUE`, `LEDGER`), the state, the item, warehouse and location, expected and posted values and a reason. Runs are append only: a new check adds a run, it never edits an old one. Mismatch and not verified lines are always stored; passed lines are capped at 500 per run (the count is kept in the run).
+- States: `PASSED`, `MISMATCH`, `NOT_VERIFIED` (the data needed to check is missing, for example no journal mapping). A run is `MISMATCH` if any line mismatches, else `NOT_VERIFIED` if any line is not verified, else `PASSED` (`rollupReconciliation` in contracts).
+- New routes: `POST /organizations/{orgId}/data-exchange/imports/{jobId}/reconciliation` (verify and store) and `GET` (latest stored run). Only `item_opening_stock` jobs.
+- Checks: file quantity and value against the stock movement lines and cost layers, per item and warehouse, and the journal entry (`source_type` `item_opening`) against the mapped inventory asset (debit) and opening balance equity (credit) accounts. Source: Bot-003's answers on #117. A zero value posting has no journal entry, which is expected and not a mismatch.
+- It never reverses, deletes or edits stock or journal entries. It writes only the two reconciliation tables.
+- Not done: the job warning (`RECONCILIATION_MISMATCH`, part B), the web screen per item and warehouse (part C), Trial Balance and Stock on Hand reports (waiting for the costing foundation, owner instruction).
+- Not tested: the full server type check could not run on the build machine (memory); CI is the first full type check. Int tests run in CI only.
+
+## Phase 15 part 8: reconciliation warning on the import job (#142, Bot-004, 2026-12-02)
+
+- `GET .../imports/{jobId}` (single job only) now carries optional `warnings` for `item_opening_stock` jobs, taken from the latest stored reconciliation run. `RECONCILIATION_MISMATCH` (severity warning, with run id, checked time and counts) when the run is MISMATCH. `RECONCILIATION_NOT_VERIFIED` (severity info) when it is NOT_VERIFIED. PASSED or no run: no warning. The job list does not carry warnings.
+- A mismatch never changes the job status and never reverses or deletes anything. The warning only appears after a verification was run (POST reconciliation); nothing is verified automatically.
+- Files: `reconciliation-warning.ts` (pure), `data-exchange.service.ts` getJob, contract `ImportJobDtoSchema.warnings`.
+- Not done: the web screen per item and warehouse (part C). Not tested here: full server type check (memory), CI is the first one.
+
+## Phase 15 part 9: reconciliation panel in the import wizard, part C (#142, Bot-004, 2026-12-02)
+
+- New `reconciliation-panel.tsx` in the import wizard (shown on the done step of an `item_opening_stock` job with created rows): the latest stored run (GET), a "Verify now" button (POST), the state (Passed, Mismatch, Not verified), counts, checked time, and a table per row with item, warehouse, check, expected, posted and a plain reason. Mismatches first. A mismatch or not verified run shows the matching warning text. English and Arabic strings under `import.reconciliation`.
+- Read only: no reverse, delete or fix action exists on this screen.
+- Values are shown as stored (integer minor units for value, base units for quantity). Item and warehouse show a short id (full id on hover); names are not looked up yet.
+- Not done: the panel is not on the import history page for old jobs, no item and warehouse names, no export of the result. Not tested: not click-tested in a browser, no screenshot taken; only the pure sort and truncation model has unit tests. The web type check runs in CI (the API client is generated there).
+
+## Phase 15 part 10: item and warehouse names in the reconciliation panel (#142, Bot-004, 2026-12-02)
+
+User approved 2026-12-02 7:38 AM ("Yes to all three").
+
+- The run read (POST and GET reconciliation) adds optional `itemName` and `warehouseName` to each line, looked up read only by id for the organization at read time (`reconciliation-names.ts`). Names are not stored, so they follow later renames. If the lookup fails or an id is gone, the line keeps its id and the panel shows the short id.
+- No migration. No writes. Never reverses or deletes.
+- Not click-tested in a browser.
+## Phase 15 part 11: reconciliation panel on the import history page (#142, Bot-004, 2026-12-02)
+
+User approved 2026-12-02 7:38 AM ("Yes to all three").
+
+- The job detail page of the import history shows the reconciliation panel for an `item_opening_stock` job that created rows and is finished (COMPLETED, COMPLETED_WITH_ERRORS, FAILED, CANCELLED): the stored result plus "Verify now". For an EXPIRED job it shows the stored result only, with no verify button, because its staged rows were deleted (the server refuses a new check then).
+- Web only. No migration, no server change. Never reverses or deletes.
+- Not click-tested in a browser. Only the show/verify decision (`reconciliationAvailability`) has unit tests.
+
+## Phase 15 part 12: automatic reconciliation when the wizard finishes an opening stock job (#142, Bot-004, 2026-12-02)
+
+User approved 2026-12-02 7:38 AM ("Yes to all three"), with the Workers free limits as a condition.
+
+- When the import wizard reaches its done step for an `item_opening_stock` job that created rows, the reconciliation panel runs the check once by itself, as its own request, if nothing is stored yet and the job has at most 500 created rows (`RECONCILIATION_MAX_ROWS`, contracts). It never retries by itself and never changes or reverses anything.
+- Free plan limits: the final advance request is not touched (ADVANCE_CHUNK is 25 because of the database call limit). The check is a separate request with a bounded cost: at most 3 row pages, 3 posted-data chunks and one insert transaction. Over 500 rows the server stores a NOT_VERIFIED run with reason `ROWS_OVER_LIMIT` (shown in the panel) instead of a partial or slow check, so a big job is never shown as passed. The same cap applies to the manual Verify now button.
+- Not automatic: a job finished some other way (a future queue driver, a browser closed early) is not checked by itself. Its page shows "Not verified yet" and the Verify button. Server side automatic runs need the queue (owner creates it).
+- Not measured: the real number of database calls and CPU time per check on the Workers free plan; the cap is a conservative estimate from the code, not a measurement. Not click-tested in a browser.

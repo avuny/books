@@ -511,7 +511,7 @@ touch activities; the rest live in [`../README.md`](../README.md)):
 |---|---|---|---|
 | D-CRM-3 | Follow-ups: `crm_activities` of type `TASK`, or a separate task / follow-up module? | **OPEN** (choice recorded) | Follow-ups are `TASK` activities (§3.5). Confirm at ACT-G0 that no separate task module is required for v1. |
 | D-CRM-6 | Ownership: single owner per record, or team / round-robin assignment? | **OPEN** | Single `assignee_id` per activity (ACT-R8); default assignee is the parent record's owner. Team assignment is out of v1. |
-| D-CRM-9 | Contact persons, tags, and segmentation: in CRM, or deferred to Party? | **OPEN** | Deferred to Party. No tags, contact-person, or segmentation fields on activities in v1. |
+| D-CRM-9 | Contact persons, tags, and segmentation: in CRM, or deferred to Party? | **APPROVED 2026-12-02** (Khaled 00:31: contact-person management deferred to Party, no CRM contact directory; tags and segments were covered earlier by the 2026-12-01 19:51 summary) | Deferred to Party. No tags, contact-person, or segmentation fields on activities in v1. |
 
 All other global decisions (D-CRM-1, D-CRM-2, D-CRM-4, D-CRM-5, D-CRM-7, D-CRM-8,
 D-CRM-10, D-CRM-11) are recorded in [`../README.md`](../README.md) and in the

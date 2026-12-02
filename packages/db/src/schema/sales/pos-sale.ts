@@ -1,0 +1,97 @@
+import { sql } from "drizzle-orm"
+import { check, foreignKey, index, pgEnum, pgTable, text, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core"
+import {
+    POS_SALE_ERROR_CODE_MAX_LENGTH,
+    POS_SALE_IDEMPOTENCY_KEY_MAX_LENGTH,
+    POS_SALE_IDEMPOTENCY_KEY_MIN_LENGTH,
+    POS_SALE_REQUEST_HASH_LENGTH,
+    POS_SALE_STATUSES,
+    POS_SALE_STEPS,
+} from "@avuny/contracts/pos-sale"
+import { pk, timestamps } from "../_helpers.js"
+import { orgRef } from "../organization/organizations.js"
+import { users } from "../user/users.js"
+import { parties } from "../party/parties.js"
+import { salesOrders } from "./sales-order.js"
+import { salesDeliveries } from "./sales-delivery.js"
+import { salesInvoices } from "./sales-invoice.js"
+import { customerPayments } from "./customer-payment.js"
+
+export const posSaleStatusEnum = pgEnum("pos_sale_status", POS_SALE_STATUSES)
+export const posSaleStepEnum = pgEnum("pos_sale_step", POS_SALE_STEPS)
+
+const sqlNum = (n: number) => sql.raw(String(n))
+
+/**
+ * POS_SALES: one quick sale. Ties the sales order, delivery, invoice and payment that one idempotent request creates.
+ * Flow: inserted PROCESSING with the client's idempotency key; each step stores its document id as it completes, so
+ * a retry with the same key resumes at the first step without an id. COMPLETED when all four exist. FAILED keeps the
+ * failed step and error code and can be retried. COMPENSATED only after a terminal failure, once posted documents
+ * were reversed by reversal documents (history is never edited or deleted).
+ * Integrity: unique idempotency key per organization; composite FKs to the customer party and each document in the
+ * same organization; key and error code lengths checked.
+ * Not expressible here: that every document belongs to the same sale, status transitions (service).
+ */
+export const posSales = pgTable(
+    "pos_sales",
+    {
+        id: pk(),
+        orgId: orgRef(),
+        idempotencyKey: text("idempotency_key").notNull(),
+        /** SHA-256 of the canonical request. The same key with a different request is a conflict, never a resume. */
+        requestHash: text("request_hash").notNull(),
+        status: posSaleStatusEnum("status").notNull().default("PROCESSING"),
+        partyId: uuid("party_id").notNull(),
+        salesOrderId: uuid("sales_order_id"),
+        salesDeliveryId: uuid("sales_delivery_id"),
+        salesInvoiceId: uuid("sales_invoice_id"),
+        customerPaymentId: uuid("customer_payment_id"),
+        failedStep: posSaleStepEnum("failed_step"),
+        errorCode: text("error_code"),
+        createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+        ...timestamps(),
+    },
+    (t) => [
+        unique("ux_pos_sale_org_id").on(t.orgId, t.id),
+        uniqueIndex("ux_pos_sale_org_key").on(t.orgId, t.idempotencyKey),
+        foreignKey({
+            name: "fk_pos_sale_party",
+            columns: [t.orgId, t.partyId],
+            foreignColumns: [parties.orgId, parties.id],
+        }).onDelete("restrict"),
+        foreignKey({
+            name: "fk_pos_sale_order",
+            columns: [t.orgId, t.salesOrderId],
+            foreignColumns: [salesOrders.orgId, salesOrders.id],
+        }).onDelete("restrict"),
+        foreignKey({
+            name: "fk_pos_sale_delivery",
+            columns: [t.orgId, t.salesDeliveryId],
+            foreignColumns: [salesDeliveries.orgId, salesDeliveries.id],
+        }).onDelete("restrict"),
+        foreignKey({
+            name: "fk_pos_sale_invoice",
+            columns: [t.orgId, t.salesInvoiceId],
+            foreignColumns: [salesInvoices.orgId, salesInvoices.id],
+        }).onDelete("restrict"),
+        foreignKey({
+            name: "fk_pos_sale_payment",
+            columns: [t.orgId, t.customerPaymentId],
+            foreignColumns: [customerPayments.orgId, customerPayments.id],
+        }).onDelete("restrict"),
+        check(
+            "ck_pos_sale_key_len",
+            sql`char_length(${t.idempotencyKey}) between ${sqlNum(POS_SALE_IDEMPOTENCY_KEY_MIN_LENGTH)} and ${sqlNum(POS_SALE_IDEMPOTENCY_KEY_MAX_LENGTH)}`
+        ),
+        check("ck_pos_sale_hash_len", sql`char_length(${t.requestHash}) = ${sqlNum(POS_SALE_REQUEST_HASH_LENGTH)}`),
+        check(
+            "ck_pos_sale_error_len",
+            sql`${t.errorCode} is null or char_length(${t.errorCode}) <= ${sqlNum(POS_SALE_ERROR_CODE_MAX_LENGTH)}`
+        ),
+        check("ck_pos_sale_failed_fields", sql`(${t.status} = 'FAILED') = (${t.failedStep} is not null)`),
+        index("ix_pos_sale_status").on(t.orgId, t.status, t.createdAt),
+        index("ix_pos_sale_party").on(t.orgId, t.partyId, t.createdAt),
+    ]
+)
+export type PosSale = typeof posSales.$inferSelect
+export type NewPosSale = typeof posSales.$inferInsert

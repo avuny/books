@@ -125,7 +125,7 @@ describe("subscription start and trials (real database)", () => {
 
   it("previews what a move to a smaller plan would lose", async () => {
     const live = await startSubscriptionId()
-    const preview = await previewPlanChange(db, live, freeId)
+    const preview = await previewPlanChange(db, live, freeId, orgId)
     expect(preview!.hasLoss).toBe(true)
     expect(preview!.losses.map((c) => c.key)).toEqual(["module.purchasing"])
   })

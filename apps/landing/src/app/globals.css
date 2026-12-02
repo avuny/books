@@ -1,16 +1,66 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
-/* Placeholder animated hero and scroll reveal. Both are disabled for reduced motion. */
-.hero-bg {
-  background: linear-gradient(120deg, #e0e7ff, #fae8ff, #dbeafe, #e0e7ff);
-  background-size: 300% 300%;
-  animation: drift 14s ease infinite;
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    background-color: var(--avuny-bg, #ffffff);
+    color: var(--avuny-text, #0f172a);
+    font-family: var(--avuny-font-body, ui-sans-serif, system-ui, sans-serif);
+  }
+
+  html[dir="rtl"] {
+    font-family: var(--avuny-font-arabic, Tahoma, system-ui, sans-serif);
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--avuny-font-heading, ui-sans-serif, system-ui, sans-serif);
+  }
+
+  html[dir="rtl"] h1,
+  html[dir="rtl"] h2,
+  html[dir="rtl"] h3,
+  html[dir="rtl"] h4 {
+    font-family: var(--avuny-font-arabic, Tahoma, system-ui, sans-serif);
+  }
 }
-.reveal {
-  animation: rise 0.8s ease both;
+
+.bg-grid-pattern {
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--avuny-border) 55%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--avuny-border) 55%, transparent) 1px, transparent 1px);
+  background-size: 40px 40px;
 }
-@keyframes drift { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
-@keyframes rise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+
+.avuny-hero-glow {
+  background-image: var(--avuny-hero-glow);
+}
+
+@keyframes avunyFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.avuny-reveal {
+  animation: avunyFadeUp 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .hero-bg, .reveal { animation: none; }
+  html {
+    scroll-behavior: auto;
+  }
+  .avuny-reveal,
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

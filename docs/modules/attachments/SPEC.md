@@ -2,6 +2,9 @@
 
 Status: draft, no code. Companion to `docs/modules/saas-architecture/FEATURES-SPEC.md` (features, limits, usage counters). The owner wants file uploads on documents and records (invoices, bills, items, parties and more). Many modules are touched, so one shared service comes first and each module then adds a thin hook.
 
+> **Owner decision 2026-12-01 (Khaled, WhatsApp 19:37), supersedes the R2 recommendation below.** Keep a database-backed adapter as the current provider behind the provider-independent `AttachmentStore`. Do not add R2 now, no R2 binding or migration for it. Provider-specific code stays inside its adapter so a later switch is adapter, configuration and credentials only. Other defaults accepted: 10 MB default and 25 MB paid, strict allow-list (no SVG, HTML, archives), all plans with configurable quotas, 30-day recovery, no external malware scan at first, export with 30 days after organization closure, legal holds override deletion. Note: today only export chunks are stored in the database, so the user-file database adapter is new work. See `docs/decisions/DECISIONS-ANSWERS-2026-12-01.md`.
+
+
 ## 1. What exists today (verified on dev)
 
 - No upload or attachment feature exists. The server has no multipart upload route.

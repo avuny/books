@@ -25,6 +25,18 @@ export const PRODUCT_MODULE_KEYS = [
   "accounting",
   "assembly",
   "crm",
+  "hr_core",
+  "hr_attendance",
+  "hr_leave",
+  "hr_payroll",
+  "hr_expenses",
+  "hr_recruitment",
+  "hr_onboarding",
+  "hr_performance",
+  "hr_training",
+  "hr_self_service",
+  "hr_reports",
+  "hr_extras",
 ] as const
 
 export type ProductModuleKey = (typeof PRODUCT_MODULE_KEYS)[number]
@@ -69,6 +81,21 @@ export const PRODUCT_MODULES = {
         module: "inventory",
         reason:
           "Creating an organization seeds its default warehouse and inventory settings (organization.service -> warehouse.defaults).",
+      },
+      {
+        module: "sales",
+        reason:
+          "Offline sync promotes captured sales orders, invoices, payments and deliveries through the sales domain services (sync/deps.ts ports); without sales, promotion fails visibly and only checkpoint pull works.",
+      },
+      {
+        module: "accounting",
+        reason:
+          "Offline sync pre-checks the fiscal period through the accounting service before promoting a capture (sync/deps.ts period port); without accounting the check is skipped and a closed period surfaces mid-saga from the journal write instead.",
+      },
+      {
+        module: "purchasing",
+        reason:
+          "The sync reference port imports the party module for customer/vendor checks (sync/deps.ts), and party is shared by the sales and purchasing products, so the edge is declared for both.",
       },
     ],
     switchable: false,
@@ -216,7 +243,194 @@ export const PRODUCT_MODULES = {
     switchable: true,
     defaultOn: false,
     showLocked: true,
-    plannedModules: ["assembly", "bill_of_materials"],
+    plannedModules: ["assembly", "bill_of_materials", "assembly_order"],
+  },
+  /**
+   * HR suite (issue #462, PR 1 Phase 0): 12 independently switchable
+   * product modules, shared HR Core, dependencies enforced (D-16).
+   * All switchable, defaultOn false, showLocked true, like crm.
+   * Each entry lists its registry modules in plannedModules until the
+   * PR that adds its MODULES entry moves them out (REGISTRY.md section 2).
+   * No MODULES entries are added in this PR, so no HR module gates
+   * anything yet.
+   */
+  hr_core: {
+    label: { en: "HR", ar: "الموارد البشرية" },
+    dependsOn: ["core"],
+    softDependsOn: [
+      {
+        module: "purchasing",
+        reason:
+          "Employee records may link to a vendor party (D-HR-2); the link is validated through the party module (employee/deps.ts), and party is shared by the sales and purchasing products, so the edge is declared for both.",
+      },
+      {
+        module: "sales",
+        reason:
+          "Employee records may link to a party (D-HR-2); the link is validated through the party module (employee/deps.ts), and party is shared by the sales and purchasing products, so the edge is declared for both.",
+      },
+    ],
+    switchable: true,
+    defaultOn: false,
+    showLocked: true,
+  },
+  hr_attendance: {
+    label: { en: "Attendance", ar: "الحضور" },
+    dependsOn: ["hr_core"],
+    switchable: true,
+    defaultOn: false,
+    showLocked: true,
+    plannedModules: ["hr_attendance", "hr_shift", "hr_holiday"],
+  },
+  hr_leave: {
+    label: { en: "Leave", ar: "الإجازات" },
+    dependsOn: ["hr_core", "hr_attendance"],
+    switchable: true,
+    defaultOn: false,
+    showLocked: true,
+    plannedModules: [
+      "hr_leave_request",
+      "hr_leave_type",
+      "hr_leave_policy",
+      "hr_leave_ledger",
+    ],
+  },
+  hr_payroll: {
+    label: { en: "Payroll", ar: "الرواتب" },
+    dependsOn: ["hr_core", "hr_attendance", "hr_leave"],
+    softDependsOn: [
+      {
+        module: "accounting",
+        reason:
+          "Payroll journals are posted when Accounting is on, and posting is refused with a clear code when off.",
+      },
+    ],
+    switchable: true,
+    defaultOn: false,
+    showLocked: true,
+    plannedModules: [
+      "hr_payroll_run",
+      "hr_payslip",
+      "hr_salary_structure",
+      "hr_compensation",
+      "hr_rule_set",
+    ],
+  },
+  hr_expenses: {
+    label: { en: "Expenses and loans", ar: "المصروفات والقروض" },
+    dependsOn: ["hr_core"],
+    softDependsOn: [
+      {
+        module: "hr_payroll",
+        reason: "Reimburse and recover through payroll.",
+      },
+      {
+        module: "accounting",
+        reason:
+          "Expense claims, advances and loans post journal entries when Accounting is on (JOURNAL_NOT_POSTED_MODULE_OFF when off).",
+      },
+    ],
+    switchable: true,
+    defaultOn: false,
+    showLocked: true,
+    plannedModules: ["hr_expense_claim", "hr_advance", "hr_loan"],
+  },
+  hr_recruitment: {
+    label: { en: "Recruitment", ar: "التوظيف" },
+    dependsOn: ["hr_core"],
+    switchable: true,
+    defaultOn: false,
+    showLocked: true,
+    plannedModules: [
+      "hr_job_opening",
+      "hr_applicant",
+      "hr_application",
+      "hr_interview",
+      "hr_offer",
+    ],
+  },
+  hr_onboarding: {
+    label: { en: "Onboarding and exit", ar: "التعيين والإنهاء" },
+    dependsOn: ["hr_core"],
+    softDependsOn: [
+      {
+        module: "hr_payroll",
+        reason: "Final settlement is calculated through payroll.",
+      },
+      {
+        module: "hr_leave",
+        reason: "Final settlement includes leave payout.",
+      },
+      {
+        module: "hr_expenses",
+        reason: "Final settlement recovers advances and loans.",
+      },
+      {
+        module: "accounting",
+        reason:
+          "Final settlement journals are posted when Accounting is on.",
+      },
+    ],
+    switchable: true,
+    defaultOn: false,
+    showLocked: true,
+    plannedModules: [
+      "hr_checklist_template",
+      "hr_checklist_instance",
+      "hr_final_settlement",
+    ],
+  },
+  hr_performance: {
+    label: { en: "Performance", ar: "الأداء" },
+    dependsOn: ["hr_core"],
+    switchable: true,
+    defaultOn: false,
+    showLocked: true,
+    plannedModules: ["hr_goal", "hr_review_cycle", "hr_review"],
+  },
+  hr_training: {
+    label: { en: "Training", ar: "التدريب" },
+    dependsOn: ["hr_core"],
+    switchable: true,
+    defaultOn: false,
+    showLocked: true,
+    plannedModules: [
+      "hr_course",
+      "hr_training_session",
+      "hr_enrollment",
+      "hr_certification",
+    ],
+  },
+  hr_self_service: {
+    label: { en: "My HR", ar: "موارد بشرية الخاصة بي" },
+    dependsOn: ["hr_core"],
+    switchable: true,
+    defaultOn: false,
+    showLocked: true,
+    // REGISTRY.md section 2 lists the soft edge as "each owning HR
+    // module", which is descriptive, not a single module key, so no
+    // soft edge is encoded here. A card gates on its owning module
+    // when it lands.
+    plannedModules: ["hr_self"],
+  },
+  hr_reports: {
+    label: { en: "HR reports", ar: "تقارير الموارد البشرية" },
+    dependsOn: ["hr_core"],
+    switchable: true,
+    defaultOn: false,
+    showLocked: true,
+    // REGISTRY.md section 2 lists the soft edge as "every module a
+    // report reads", which is descriptive, not a single module key,
+    // so no soft edge is encoded here. A report gates on the modules
+    // it reads when it lands.
+    plannedModules: ["hr_report"],
+  },
+  hr_extras: {
+    label: { en: "HR extras", ar: "إضافات الموارد البشرية" },
+    dependsOn: ["hr_core"],
+    switchable: true,
+    defaultOn: false,
+    showLocked: true,
+    plannedModules: ["hr_asset", "hr_letter", "hr_disciplinary"],
   },
 } as const satisfies Record<ProductModuleKey, unknown> as Record<
   ProductModuleKey,

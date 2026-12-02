@@ -2,13 +2,16 @@ import type accountingEn from "./locales/accounting/en.json"
 import type activityEn from "./locales/activity/en.json"
 import type adminEn from "./locales/admin/en.json"
 import type assemblyCostTypeEn from "./locales/assembly-cost-type/en.json"
+import type assemblyOrderEn from "./locales/assembly-order/en.json"
 import type authEn from "./locales/auth/en.json"
 import type batchEn from "./locales/batch/en.json"
 import type billOfMaterialsEn from "./locales/bill-of-materials/en.json"
+import type campaignEn from "./locales/campaign/en.json"
 import type customerPaymentEn from "./locales/customer-payment/en.json"
 import type dashboardEn from "./locales/dashboard/en.json"
 import type geoEn from "./locales/geo/en.json"
 import type inventoryAdjustmentEn from "./locales/inventory-adjustment/en.json"
+import type inventoryCostingEn from "./locales/inventory-costing/en.json"
 import type inventoryTransferEn from "./locales/inventory-transfer/en.json"
 import type itemEn from "./locales/item/en.json"
 import type itemCategoryEn from "./locales/item-category/en.json"
@@ -31,6 +34,7 @@ import type salesInvoiceEn from "./locales/sales-invoice/en.json"
 import type salesOrderEn from "./locales/sales-order/en.json"
 import type sidebarEn from "./locales/sidebar/en.json"
 import type supplierCreditNoteEn from "./locales/supplier-credit-note/en.json"
+import type syncEn from "./locales/sync/en.json"
 import type unitEn from "./locales/unit/en.json"
 import type unitCollectionEn from "./locales/unit-collection/en.json"
 import type usersEn from "./locales/users/en.json"
@@ -43,13 +47,16 @@ type AccountingMessages = typeof accountingEn
 type ActivityMessages = typeof activityEn
 type AdminMessages = typeof adminEn
 type AssemblyCostTypeMessages = typeof assemblyCostTypeEn
+type AssemblyOrderMessages = typeof assemblyOrderEn
 type AuthMessages = typeof authEn
 type BatchMessages = typeof batchEn
 type BillOfMaterialsMessages = typeof billOfMaterialsEn
+type CampaignMessages = typeof campaignEn
 type CustomerPaymentMessages = typeof customerPaymentEn
 type DashboardMessages = typeof dashboardEn
 type GeoMessages = typeof geoEn
 type InventoryAdjustmentMessages = typeof inventoryAdjustmentEn
+type InventoryCostingMessages = typeof inventoryCostingEn
 type InventoryTransferMessages = typeof inventoryTransferEn
 type ItemMessages = typeof itemEn
 type ItemCategoryMessages = typeof itemCategoryEn
@@ -72,6 +79,7 @@ type SalesInvoiceMessages = typeof salesInvoiceEn
 type SalesOrderMessages = typeof salesOrderEn
 type SidebarMessages = typeof sidebarEn
 type SupplierCreditNoteMessages = typeof supplierCreditNoteEn
+type SyncMessages = typeof syncEn
 type UnitMessages = typeof unitEn
 type UnitCollectionMessages = typeof unitCollectionEn
 type UsersMessages = typeof usersEn
@@ -89,16 +97,21 @@ declare module "i18next" {
       admin: AdminMessages
       "assembly-cost-type": AssemblyCostTypeMessages
       assemblyCostType: AssemblyCostTypeMessages
+      "assembly-order": AssemblyOrderMessages
+      assemblyOrder: AssemblyOrderMessages
       auth: AuthMessages
       batch: BatchMessages
       "bill-of-materials": BillOfMaterialsMessages
       billOfMaterials: BillOfMaterialsMessages
+      campaign: CampaignMessages
       "customer-payment": CustomerPaymentMessages
       customerPayment: CustomerPaymentMessages
       dashboard: DashboardMessages
       geo: GeoMessages
       "inventory-adjustment": InventoryAdjustmentMessages
       inventoryAdjustment: InventoryAdjustmentMessages
+      "inventory-costing": InventoryCostingMessages
+      inventoryCosting: InventoryCostingMessages
       "inventory-transfer": InventoryTransferMessages
       inventoryTransfer: InventoryTransferMessages
       item: ItemMessages
@@ -135,6 +148,7 @@ declare module "i18next" {
       sidebar: SidebarMessages
       "supplier-credit-note": SupplierCreditNoteMessages
       supplierCreditNote: SupplierCreditNoteMessages
+      sync: SyncMessages
       unit: UnitMessages
       "unit-collection": UnitCollectionMessages
       unitCollection: UnitCollectionMessages

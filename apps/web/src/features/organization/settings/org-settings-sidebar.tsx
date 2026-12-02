@@ -1,6 +1,11 @@
 import { Link, useLocation } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
-import { Building2Icon, CreditCardIcon, SettingsIcon } from "lucide-react"
+import {
+  Building2Icon,
+  CreditCardIcon,
+  SettingsIcon,
+  ToggleRightIcon,
+} from "lucide-react"
 
 import { AppSidebar } from "@workspace/ui/blocks/app-sidebar"
 import type {
@@ -37,6 +42,12 @@ export function OrgSettingsSidebar({ orgId }: { orgId: string }) {
           label: t("settings.nav.billing"),
           icon: <CreditCardIcon className="size-4" />,
           href: `${ROUTES.app.settings(orgId)}/billing`,
+        },
+        {
+          id: "organization-features",
+          label: t("settings.nav.features"),
+          icon: <ToggleRightIcon className="size-4" />,
+          href: `${ROUTES.app.settings(orgId)}/features`,
         },
       ],
     },

@@ -16,11 +16,12 @@ const targets: TargetField[] = [
   { key: "days", label: { en: "Days", ar: "الأيام" }, required: false, importable: true, type: "integer" },
 ]
 
-function fakeRepo() {
+function fakeRepo(opts: { external?: boolean; maxChunks?: number } = {}) {
   const jobs = new Map<string, ExportJob>()
   const chunks = new Map<string, Buffer>()
   let seq = 0
   const repo: ExportRepository = {
+    ...opts,
     insertJob: async (v: NewExportJob) => {
       const j = {
         id: `job${++seq}`, rowCount: 0, chunkCount: 0, status: "QUEUED", lastKey: null, fileName: null, fileSize: null, sha256: null,
@@ -55,13 +56,13 @@ function fakeRepo() {
   return { repo, jobs }
 }
 
-function setup(total: number, at = new Date("2026-11-29T09:05:00Z")) {
+function setup(total: number, at = new Date("2026-11-29T09:05:00Z"), opts: { external?: boolean; maxChunks?: number } = {}) {
   const all = Array.from({ length: total }, (_, i) => ({ id: String(i + 1).padStart(7, "0"), name: i === 0 ? "=cmd" : `row ${i}`, days: i }))
   const exportRows: ExportReader = async (_e, org, o) => {
     expect(org).toBe(ORG)
     return all.filter((r) => !o.afterId || r.id > o.afterId).slice(0, o.limit)
   }
-  const { repo, jobs } = fakeRepo()
+  const { repo, jobs } = fakeRepo(opts)
   let clock = at
   const service = createDataExchangeService({
     repository: {} as DataExchangeRepository,
@@ -97,6 +98,25 @@ async function download(service: ReturnType<typeof setup>["service"], id: string
   for (let n = 0; n < r.data.chunkCount; n++) parts.push((await r.data.readChunk(n))!)
   return { bytes: Buffer.concat(parts), fileName: r.data.fileName }
 }
+
+describe("export jobs in an object store (S3)", () => {
+  it("sums the size while writing, skips the read-back hash, and the file is still complete", async () => {
+    const { service, jobs } = setup(5_000, undefined, { external: true, maxChunks: 40 })
+    const { id, last } = await run(service)
+    expect(last.data.job.status).toBe("READY")
+    const { bytes } = await download(service, id)
+    const job = jobs.get(id)!
+    expect(job.fileSize).toBe(bytes.length)
+    expect(job.sha256).toBeNull()
+    expect(bytes.toString("utf8").split("\n")).toHaveLength(5_002)
+  })
+  it("fails the export when it needs more chunks than the object store allows in one download", async () => {
+    const { service, jobs } = setup(5_000, undefined, { external: true, maxChunks: 2 })
+    const { id, last } = await run(service)
+    expect(last.data.job.status).toBe("FAILED")
+    expect(jobs.get(id)!.errorCode).toBe("EXPORT_TOO_LARGE")
+  })
+})
 
 describe("export jobs", () => {
   it("exports 5,000 rows in steps, with the header once and a matching checksum (AC29 at 5,000)", async () => {

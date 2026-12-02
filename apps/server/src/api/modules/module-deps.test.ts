@@ -39,6 +39,8 @@ const MODULES_DIR = path.dirname(fileURLToPath(import.meta.url))
  */
 const INFRA_DIRS = new Set([
   "admin",
+  // Shared file attachments (docs/modules/attachments/SPEC.md): a cross-cutting service, gated by its own feature switch.
+  "attachment",
   "data-exchange",
   "audit",
   "auth",
@@ -48,6 +50,8 @@ const INFRA_DIRS = new Set([
   "dashboard",
   "geo",
   "messaging",
+  // Owner feature switches (Settings): cross-cutting, gated by entitlements itself.
+  "organization-feature",
   "otp",
   "shared",
   "sidebar",
@@ -68,10 +72,19 @@ const DIR_PRODUCT_OVERRIDES: Record<string, readonly ProductModuleKey[]> = {
   // Customers and vendors share tables (SPEC 2.4): the dir serves both the
   // sales and the purchasing product modules.
   party: ["sales", "purchasing"],
+  // Cash and bank accounts are ledger accounts marked for payments (FEATURES-SPEC 5.2).
+  "payment-account": ["accounting"],
   // CRM activities (issue #238): the dir is named after the domain (lead /
   // opportunity precedent) while the registry resource is `crm_activity`
   // (SPEC §8), so the kebab-dir = snake-key mapping cannot find it.
   activity: ["crm"],
+  // Quick sale (point of sale) is part of the sales product; no registry module of its own yet.
+  "pos-sale": ["sales"],
+  // Org structure (HR 02, issue #465): the dir is named after the
+  // domain while the registry resources are `hr_department`,
+  // `hr_position`, `hr_branch` and `hr_grade`, so the kebab-dir =
+  // snake-key mapping cannot find it. All four resources are hr_core.
+  "org-structure": ["hr_core"],
 }
 
 const dirProducts = (dir: string): readonly ProductModuleKey[] => {

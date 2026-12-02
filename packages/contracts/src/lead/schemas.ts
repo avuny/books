@@ -50,6 +50,10 @@ const LeadPhoneSchema = z
  * Initial status is always NEW (set by the service, never by the client).
  * No contact channel is required at creation; the qualification bar
  * (LEAD-R4: name + email or phone) is enforced by qualifyLead, not here.
+ * `campaignId` is first-touch attribution (CAM-R2): the campaign that
+ * sourced this lead, set only here, never overwritten. The lead service
+ * validates it (same org, DRAFT / ACTIVE) and rejects anything else with
+ * CRM_CAMPAIGN_NOT_ATTRIBUTABLE.
  */
 export const CreateLeadSchema = z.object({
   ownerId: z.string().uuid(),
@@ -67,6 +71,7 @@ export const CreateLeadSchema = z.object({
   email: LeadEmailSchema.nullish(),
   phone: LeadPhoneSchema.nullish(),
   source: LeadSourceSchema.nullish(),
+  campaignId: z.string().uuid().nullish(),
 })
 export type CreateLeadInput = z.infer<typeof CreateLeadSchema>
 
@@ -186,6 +191,8 @@ export const LeadDtoSchema = z.object({
   status: LeadStatusSchema,
   disqualifiedReason: z.string().nullable(),
   convertedPartyId: z.string().uuid().nullable(),
+  // First-touch attribution (CAM-R2): set at creation, never overwritten.
+  campaignId: z.string().uuid().nullable(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
   deletedAt: z.string().datetime().nullable(),

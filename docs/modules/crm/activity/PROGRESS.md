@@ -151,7 +151,7 @@ activity behaviour and are not repeated here.
 |---|---|---|---|
 | D-CRM-3 | Follow-ups: `crm_activities` of type `TASK`, or a separate task / follow-up module? Safe v1 interim: follow-ups are `TASK` activities (§3.5). | OPEN | — |
 | D-CRM-6 | Ownership: single owner per record, or team / round-robin assignment? Safe v1 interim: single `assignee_id` per activity (ACT-R8); default assignee is the parent record's owner. | OPEN | — |
-| D-CRM-9 | Contact persons, tags, and segmentation: in CRM, or deferred to Party? Safe v1 interim: deferred to Party; no tags / segmentation fields on activities in v1. | OPEN | — |
+| D-CRM-9 | Contact persons, tags, and segmentation: in CRM, or deferred to Party? Safe v1 interim: deferred to Party; no tags / segmentation fields on activities in v1. | **APPROVED 2026-12-02** (Khaled 00:31: contact-person management deferred to Party, no CRM contact directory; tags and segments were covered earlier by the 2026-12-01 19:51 summary) | — |
 | ACT-D1 | Activity status: derived from `completed_at` / `cancelled_at`, or a stored status column? Proposal: derived (§3.1); non-TASK activities created `COMPLETED` (§3.3). | OPEN | — |
 | ACT-D2 | Activity endpoints: canonical 3 (list / create / complete) or the standard resource set? Proposal: standard set incl. get, options, PATCH, soft-delete, cancel (§6.4). | OPEN | — |
 | ACT-D3 | Complete/cancel permission: dedicated `complete:crm_activity`, or canonical `update:crm_activity`? Proposal: dedicated action, fallback to `update:crm_activity`. | OPEN | — |

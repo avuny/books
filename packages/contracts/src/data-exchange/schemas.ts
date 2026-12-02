@@ -12,6 +12,7 @@ import {
   MAPPING_TEMPLATE_VISIBILITIES,
 } from "./constants.js"
 import { MAPPING_ISSUE_CODES, MappingDefinitionSchema } from "./mapping/index.js"
+import { ReconciliationRunSchema } from "../accounting/reconciliation.js"
 
 export const ImportJobStatusSchema = z.enum(IMPORT_JOB_STATUSES)
 export const ImportModeSchema = z.enum(IMPORT_MODES)
@@ -72,6 +73,10 @@ export const ImportJobDtoSchema = ImportJobCountersSchema.extend({
   expiresAt: z.string().datetime().nullable(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
+  /** Set on the single job read only: notes about the job result that need a look, e.g. a reconciliation mismatch. */
+  warnings: z
+    .array(z.object({ code: z.string(), severity: z.enum(["warning", "info"]), params: z.record(z.string(), z.unknown()).optional() }))
+    .optional(),
 })
 export type ImportJobDto = z.infer<typeof ImportJobDtoSchema>
 
@@ -99,6 +104,7 @@ export const DataExchangeEntityDtoSchema = z.object({
       importable: z.boolean(),
       exportable: z.boolean().optional(),
       type: z.enum(["text", "integer", "decimal", "date", "boolean", "enum", "ref"]),
+      money: z.enum(["amount", "rate"]).optional(),
     })
   ),
 })
@@ -203,6 +209,81 @@ export const ImportAnalysisSchema = z.object({
   ),
 })
 export type ImportAnalysis = z.infer<typeof ImportAnalysisSchema>
+
+export const STOCK_RECONCILIATION_STATUSES = ["MATCH", "MISMATCH", "NOTHING_TO_COMPARE"] as const
+export const STOCK_RECONCILIATION_MISMATCH_FIELDS = ["NOT_POSTED", "QUANTITY", "VALUE", "UNREADABLE_FILE_VALUE"] as const
+
+/**
+ * Opening stock import: what the file asked for against what the books posted (import.md section 8).
+ * Amounts are minor-unit strings. Quantity is compared only for rows entered in the base unit.
+ */
+export const StockReconciliationSchema = z.object({
+  status: z.enum(STOCK_RECONCILIATION_STATUSES),
+  rowsChecked: z.number().int(),
+  rowsMatched: z.number().int(),
+  fileValueMinor: z.string(),
+  postedValueMinor: z.string(),
+  quantityComparedRows: z.number().int(),
+  quantityNotComparedRows: z.number().int(),
+  fileQuantityCompared: z.string(),
+  postedQuantityCompared: z.string(),
+  mismatchCount: z.number().int(),
+  mismatchesListed: z.number().int(),
+  mismatches: z.array(
+    z.object({
+      rowNo: z.number().int(),
+      field: z.enum(STOCK_RECONCILIATION_MISMATCH_FIELDS),
+      expected: z.string().nullable(),
+      posted: z.string().nullable(),
+    })
+  ),
+})
+export type StockReconciliation = z.infer<typeof StockReconciliationSchema>
+
+/**
+ * Stock on hand report (migration package reconciliation, interoperability.md section 5): the books
+ * side, per item per location. Read only; nothing posts. Quantities are in the item's base unit,
+ * amounts are minor-unit strings.
+ */
+export const StockOnHandQuerySchema = z.object({
+  warehouseId: z.string().uuid().optional(),
+})
+export type StockOnHandQuery = z.infer<typeof StockOnHandQuerySchema>
+
+export const StockOnHandRowSchema = z.object({
+  itemId: z.string(),
+  itemName: z.string().nullable(),
+  sku: z.string().nullable(),
+  method: z.enum(["fifo", "weighted_average"]),
+  warehouseId: z.string(),
+  locationId: z.string(),
+  /** On hand in the item's base unit. */
+  qtyOnHand: z.string(),
+  /**
+   * Minor units per base unit, up to 6 decimals. FIFO: exact layer ratio at the location. Weighted
+   * average: the organization pool ratio. Null when nothing is on hand (or no pool exists).
+   */
+  unitCostMinor: z.string().nullable(),
+  /**
+   * FIFO: exact remaining layer value at the location. Weighted average: quantity times the pool
+   * unit cost, rounded to a whole minor unit, so the row values can differ from the exact pool
+   * total by rounding.
+   */
+  valueMinor: z.string(),
+})
+export type StockOnHandRow = z.infer<typeof StockOnHandRowSchema>
+
+export const StockOnHandReportSchema = z.object({
+  generatedAt: z.string(),
+  rows: z.array(StockOnHandRowSchema),
+  /**
+   * Exact books total (FIFO layer value plus weighted average pool value). Only computed for the
+   * unfiltered report: weighted average pools are organization wide, so a warehouse filter cannot
+   * split them exactly, and the total is null then.
+   */
+  totalValueMinor: z.string().nullable(),
+})
+export type StockOnHandReport = z.infer<typeof StockOnHandReportSchema>
 
 // ---------------------------------------------------------------------------
 // Phase 3: mapping
@@ -487,3 +568,7 @@ export const DataExchangeDiagnosticsResponseSchema = z.object({
   limits: z.object({ openImportJobs: z.number().int(), activeExportJobs: z.number().int(), importRetentionDays: z.number().int(), stalledAfterMinutes: z.number().int() }),
 })
 export type DataExchangeDiagnosticsResponse = z.infer<typeof DataExchangeDiagnosticsResponseSchema>
+
+/** Persisted reconciliation of an import job (accounting/reconciliation.ts). `run` is null until a check was run. */
+export const ImportReconciliationResponseSchema = z.object({ run: ReconciliationRunSchema.nullable() })
+export type ImportReconciliationResponse = z.infer<typeof ImportReconciliationResponseSchema>
