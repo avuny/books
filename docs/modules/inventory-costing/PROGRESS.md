@@ -65,7 +65,7 @@ Nothing below was run against production. Evidence is dev CI only.
 |---|---|---|
 | 1 to 4 | merged, not signed off | Phases 1 to 4 merged to dev (#66, #79, #80, #89, #90, #92, #128). Real-database integration tests run in CI. P1-04 (migration on production-shaped data) was never run. TEST-PLAN checklist rows are unticked. |
 | 5 | not passed | Conversion and readiness are built in #165 and #170, both held by the owner and not merged. Decisions W7 and W8 are open. |
-| 6 | not passed | P6-01 and P6-02 are in review (this change). Gate 6 needs: invariants I1 to I8 implemented (done in the PR), integration scenarios green in CI (pending the PR run), merged to dev with green CI, post-deploy smoke recorded (not done), owner sign-off. |
+| 6 | not passed | P6-01 and P6-02 are in review (this change). Gate 6 needs: invariants I1 to I8 implemented (done in the PR), integration scenarios green in CI (pending the PR run), merged to dev with green CI, post-deploy smoke recorded (not done), owner sign-off. The I5 extension to purchase receipts, purchase returns and assembly journals is owner-approved (2026-12-02, WhatsApp); cron wiring and post-deploy smoke still need his separate approval. |
 | 7, 8 | not started | Web UI and hardening docs. |
 
 ### Gate 6 criteria and how each is covered
@@ -82,7 +82,7 @@ Nothing below was run against production. Evidence is dev CI only.
 | I8 | no `cost_price` or `costPrice` in costing sources | unit: static scan of the module |
 
 Known limits, stated so nobody reads green as more than it is:
-- I5 covers only `sales_delivery` and `inventory_adjustment` movements. Purchase receipt, purchase return and assembly journals are not compared yet.
+- I5 covers `sales_delivery`, `inventory_adjustment`, `purchase_receipt` and `purchase_return` movements and the `assembly_order_consume`/`assembly_order_produce` movements (which have no postings until assembly posting lands). The comparison is per source document, since one assembly posts two movements against one journal. Reversed movements drop out with their journals; a failed journal rolls the whole posting back (R39), so a mismatch always means broken data.
 - I4 treats a line as value-in when it goes from a system location to a real one. Value-in produced inside one location (none today) would be missed.
 - I7 compares the whole Inventory account (system key INVENTORY_ASSET). Manual journals on that account show as a difference. In-transit stock follows the engine rules.
 - FIFO "as of" valuation replays received value minus allocations posted by that date (movement posted_at, conversion entry effective_at). It is derived, not stored.
