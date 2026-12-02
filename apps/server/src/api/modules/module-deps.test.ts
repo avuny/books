@@ -80,6 +80,11 @@ const DIR_PRODUCT_OVERRIDES: Record<string, readonly ProductModuleKey[]> = {
   activity: ["crm"],
   // Quick sale (point of sale) is part of the sales product; no registry module of its own yet.
   "pos-sale": ["sales"],
+  // Org structure (HR 02, issue #465): the dir is named after the
+  // domain while the registry resources are `hr_department`,
+  // `hr_position`, `hr_branch` and `hr_grade`, so the kebab-dir =
+  // snake-key mapping cannot find it. All four resources are hr_core.
+  "org-structure": ["hr_core"],
 }
 
 const dirProducts = (dir: string): readonly ProductModuleKey[] => {
