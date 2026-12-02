@@ -77,8 +77,8 @@ export const ATTACHMENT_STORAGE_KEY = "limit.storage_bytes"
 
 /**
  * Starter plan values (the owner confirmed these parameters by WhatsApp at 12:19 AM on 2026-12-02, per the coordinator): 10 MB per file on Free,
- * 25 MB on paid plans, 100 MB storage on Free. Paid storage was not decided: starter is unlimited,
- * to be set in the admin app. Plan data after the first seed, never code.
+ * 25 MB on paid plans, 100 MB storage on Free. Paid storage starters (Pro 1 GB, Max 5 GB, Legacy 25 GB) are proposals pending the owner's
+ * confirmation; nothing starts unlimited. Plan data after the first seed, never code.
  */
 export const ATTACHMENT_STARTER_LIMITS: readonly {
   key: string
@@ -106,7 +106,11 @@ export const ATTACHMENT_STARTER_LIMITS: readonly {
     value: ATTACHMENT_DEFAULT_MAX_BYTES_PAID,
   },
   { key: ATTACHMENT_STORAGE_KEY, plan: "free", value: 100 * 1024 * 1024 },
-  { key: ATTACHMENT_STORAGE_KEY, plan: "pro", value: -1 },
-  { key: ATTACHMENT_STORAGE_KEY, plan: "max", value: -1 },
-  { key: ATTACHMENT_STORAGE_KEY, plan: "legacy", value: -1 },
+  { key: ATTACHMENT_STORAGE_KEY, plan: "pro", value: 1024 * 1024 * 1024 },
+  { key: ATTACHMENT_STORAGE_KEY, plan: "max", value: 5 * 1024 * 1024 * 1024 },
+  {
+    key: ATTACHMENT_STORAGE_KEY,
+    plan: "legacy",
+    value: 25 * 1024 * 1024 * 1024,
+  },
 ]
