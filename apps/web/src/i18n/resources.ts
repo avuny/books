@@ -35,6 +35,10 @@ import {
   dataExchangeTranslationsEn,
 } from "@avuny/contracts/data-exchange"
 import {
+  employeeTranslationsAr,
+  employeeTranslationsEn,
+} from "@avuny/contracts/employee"
+import {
   inventoryAdjustmentTranslationsAr,
   inventoryAdjustmentTranslationsEn,
 } from "@avuny/contracts/inventory-adjustment"
@@ -158,6 +162,7 @@ export const resources = {
     crm: leadTranslationsEn,
     dashboard: dashboardTranslationsEn,
     "data-exchange": dataExchangeTranslationsEn,
+    employee: employeeTranslationsEn,
     "inventory-adjustment": inventoryAdjustmentTranslationsEn,
     "inventory-costing": inventoryCostingTranslationsEn,
     "inventory-transfer": inventoryTransferTranslationsEn,
@@ -202,6 +207,7 @@ export const resources = {
     crm: leadTranslationsAr,
     dashboard: dashboardTranslationsAr,
     "data-exchange": dataExchangeTranslationsAr,
+    employee: employeeTranslationsAr,
     "inventory-adjustment": inventoryAdjustmentTranslationsAr,
     "inventory-costing": inventoryCostingTranslationsAr,
     "inventory-transfer": inventoryTransferTranslationsAr,

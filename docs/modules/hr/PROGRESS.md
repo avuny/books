@@ -1,12 +1,12 @@
 # HR suite: progress
 
-Last updated: 2026-12-01 · Status: **Owner Avuny-Bot-007, P0 in progress**
+Last updated: 2026-12-02 · Status: **Owner Avuny-Bot-007, P0 done, Phase 1 in progress**
 
 ## Status board
 | Phase | Module | Status | Owner | PR |
 |---|---|---|---|---|
-| P0 | Product module and checks | in progress | Avuny-Bot-007 | PR 1, Closes #462 |
-| 1 | 01 employee, 13 security, 02 structure, 03 attendance, 04 leave | not started | Avuny-Bot-007 | #463 employee is next |
+| P0 | Product module and checks | done | Avuny-Bot-007 | PR #481 (Closes #462), PR #504 D-HR-25 |
+| 1 | 01 employee, 13 security, 02 structure, 03 attendance, 04 leave | in progress | Avuny-Bot-007 | #463 employee PR 2 (this PR); #464 security in the same PR series |
 | 2 | 06 rules engine, 05 payroll, 07 expenses, 12 self-service | not started | Avuny-Bot-007 | blocked: payroll needs Tax owner (D-15) and statutory signer (D-18) |
 | 3 | 08, 09, 10, 11, 14 | not started | Avuny-Bot-007 | none |
 | 4 | 15 extras | not started | Avuny-Bot-007 | none |
@@ -74,11 +74,17 @@ Phase 0 repository checks (SPEC section 10), verified on dev head 8588458cbd3503
 See [`DECISIONS.md`](DECISIONS.md). D-HR-1 to D-HR-27 are APPROVED 2026-12-01.
 
 ## Open questions
-- D-HR-25 asks for an update to `MODULAR-MULTI-INDUSTRY-PLATFORM.md` in P0. That file is not in the PR 1 file list in `KICKOFF.md` section 5 or issue #462, so it is not changed in this PR. It is flagged in the PR description for Khaled / Bot-001 to confirm whether it belongs in PR 1 or in a follow-up.
-- PR 1 registers all 12 product module entries now, with the other 11 keys in `plannedModules`, instead of registering `hr_core` only. Recommended answer: register all 12 now so #463 employee can be PR 2 with no separate registry PR. Later PRs move resources out of `plannedModules` when they add their `MODULES` entries.
+- D-HR-25: RESOLVED. Docs-only follow-up PR #504 ("docs(hr): D-HR-25 platform doc with 12 HR product modules", head 5ce3a6509bdf6f753b393f1cdd03cd1c18ed9ce2) merged 2026-12-02T06:35:12Z, merge commit 2a3cd903388a22925919da60e53b6997689d336d. The D-HR-25 gate on #463 is cleared.
+- All 12 vs hr_core only: RESOLVED. Khaled confirmed (2026-12-02 00:03 Cairo, relayed by Bot-001 in #479 comment 7327254747): register all 12 now; #481 merged. Later PRs move resources out of `plannedModules` when they add their `MODULES` entries.
+- Employee open questions (D-EMP-1 to D-EMP-10): see `docs/modules/hr/core/employee/IMPLEMENTATION-PLAN.md` and the PR #463 description. The biggest: department/position/branch ids are plain uuid soft references until #465; activate/suspend go through `update.status`; D-HR-22 default grants are decided in #464 review, not silently encoded.
 
 ## DoD exception
 - Phase 0 and registry PRs are docs plus contracts registry only, not a full module, per `KICKOFF.md` section 5 and issue #462. The full definition of done applies from employee PR 2 onward.
 
+## Verification log (Phase 1)
+
+### D-HR-25 follow-up (PR #504)
+- PR #504 merged 2026-12-02T06:35:12Z by avuny, merge commit 2a3cd903388a22925919da60e53b6997689d336d. `docs/modules/MODULAR-MULTI-INDUSTRY-PLATFORM.md`: single `hr` catalog row replaced by the 12 HR product modules from PR #481; accounting row, §5.2, §6.2, §10.5 and §12.2 updated. CI 5/5 green on head 5ce3a6509bdf6f753b393f1cdd03cd1c18ed9ce2. D-HR-25 gate on #463 cleared.
+
 ## Next action
-PR 2 employee (#463): contracts, DB migration, service, routes, RBAC with the 13 security rules, per `docs/modules/hr/kickoff/01-employee.md`.
+PR 2 employee (#463) in progress: contracts, DB migration 0076, service, routes, RBAC with the 13 security rules (module 13, R1–R7 + scope), per `docs/modules/hr/kickoff/01-employee.md`. After merge: #465 org structure.

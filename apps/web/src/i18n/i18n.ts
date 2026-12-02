@@ -31,6 +31,7 @@ i18n
       "crm",
       "dashboard",
       "data-exchange",
+      "employee",
       "inventory-adjustment",
       "inventory-costing",
       "inventory-transfer",
