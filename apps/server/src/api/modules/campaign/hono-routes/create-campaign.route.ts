@@ -18,6 +18,7 @@ const rawErrorMap = {
   ROLE_PERMISSION_DENIED: roleErrorsHttpMap.ROLE_PERMISSION_DENIED,
   CRM_MODULE_DISABLED: errors.CRM_MODULE_DISABLED,
   CRM_CAMPAIGN_COST_INVALID: errors.CRM_CAMPAIGN_COST_INVALID,
+  CRM_CAMPAIGN_LIMIT_REACHED: errors.CRM_CAMPAIGN_LIMIT_REACHED,
 } as const
 
 const errorMap = rawErrorMap as Record<
@@ -44,6 +45,7 @@ export const createCampaignRoute = ({ service, requireAuth }: RouteDeps) => {
       403: jsonError("Forbidden", [
         RoleErrorCode.ROLE_PERMISSION_DENIED,
         Code.CRM_MODULE_DISABLED,
+        Code.CRM_CAMPAIGN_LIMIT_REACHED,
       ]),
       422: jsonError("Unprocessable entity", [Code.CRM_CAMPAIGN_COST_INVALID]),
       ...globalErrorResponses,

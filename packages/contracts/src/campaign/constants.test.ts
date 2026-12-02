@@ -25,7 +25,7 @@ describe("campaign constants (CT-ENUM)", () => {
   })
 
   it("defines campaign error codes where keys equal values", () => {
-    expect(Object.keys(CampaignErrorCode).length).toBe(9)
+    expect(Object.keys(CampaignErrorCode).length).toBe(10)
     for (const [key, value] of Object.entries(CampaignErrorCode)) {
       expect(key).toBe(value)
     }
