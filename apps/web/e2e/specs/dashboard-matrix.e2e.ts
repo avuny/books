@@ -101,9 +101,11 @@ for (const locale of ["en", "ar"] as const) {
 
         // Touch at phone width: tap a period pill and a chart month.
         await page.setViewportSize({ width: 360, height: 800 })
-        const other = page
+        const otherName = (await page
           .locator('[role="radio"][aria-checked="false"]')
           .first()
+          .textContent())!.trim()
+        const other = page.getByRole("radio", { name: otherName, exact: true })
         await other.tap()
         await expect(other).toHaveAttribute("aria-checked", "true")
         await page.waitForLoadState("networkidle")
