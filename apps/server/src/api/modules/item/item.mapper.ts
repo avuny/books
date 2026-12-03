@@ -27,6 +27,7 @@ export function toItemDto(row: ItemRow): ItemDto {
     categoryName: row.categoryName,
     baseUnit: toUnit(row.unit),
     unitCollectionId: item.unitCollectionId,
+    unitMode: item.unitMode,
     canAssembled: item.canAssembled,
     isReturnable: item.isReturnable,
     isInventoryTracked: item.isInventoryTracked,
