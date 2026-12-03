@@ -1,0 +1,16 @@
+{
+  "errors": {
+    "UNIT_CONVERSION_NOT_FOUND": "Unit conversion not found.",
+    "UNIT_CONVERSION_FORBIDDEN": "You do not have access to this unit conversion.",
+    "UNIT_CONVERSION_UNIT_NOT_FOUND": "Unit not found.",
+    "UNIT_CONVERSION_SAME_UNIT": "A conversion needs two different units.",
+    "UNIT_CONVERSION_TYPE_MISMATCH": "Both units must measure the same thing, for example kilogram and gram.",
+    "UNIT_CONVERSION_DUPLICATE": "A conversion between these two units already exists. Edit it instead.",
+    "UNIT_CONVERSION_INVALID_FACTOR": "The factor must be a number greater than zero."
+  },
+  "msgs": {
+    "UNIT_CONVERSION_CREATED": "Unit conversion created.",
+    "UNIT_CONVERSION_UPDATED": "Unit conversion updated.",
+    "UNIT_CONVERSION_DELETED": "Unit conversion deleted."
+  }
+}

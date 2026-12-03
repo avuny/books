@@ -41,6 +41,7 @@ import type syncEn from "./locales/sync/en.json"
 import type taxEn from "./locales/tax/en.json"
 import type unitEn from "./locales/unit/en.json"
 import type unitCollectionEn from "./locales/unit-collection/en.json"
+import type unitConversionEn from "./locales/unit-conversion/en.json"
 import type usersEn from "./locales/users/en.json"
 import type vendorBillEn from "./locales/vendor-bill/en.json"
 import type vendorPaymentEn from "./locales/vendor-payment/en.json"
@@ -90,6 +91,7 @@ type SyncMessages = typeof syncEn
 type TaxMessages = typeof taxEn
 type UnitMessages = typeof unitEn
 type UnitCollectionMessages = typeof unitCollectionEn
+type UnitConversionMessages = typeof unitConversionEn
 type UsersMessages = typeof usersEn
 type VendorBillMessages = typeof vendorBillEn
 type VendorPaymentMessages = typeof vendorPaymentEn
@@ -165,6 +167,8 @@ declare module "i18next" {
       unit: UnitMessages
       "unit-collection": UnitCollectionMessages
       unitCollection: UnitCollectionMessages
+      "unit-conversion": UnitConversionMessages
+      unitConversion: UnitConversionMessages
       users: UsersMessages
       "vendor-bill": VendorBillMessages
       vendorBill: VendorBillMessages

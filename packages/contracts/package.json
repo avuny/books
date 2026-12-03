@@ -280,6 +280,11 @@
       "import": "./dist/unit-collection/index.js",
       "default": "./dist/unit-collection/index.js"
     },
+    "./unit-conversion": {
+      "types": "./dist/unit-conversion/index.d.ts",
+      "import": "./dist/unit-conversion/index.js",
+      "default": "./dist/unit-conversion/index.js"
+    },
     "./user": {
       "types": "./dist/user/index.d.ts",
       "import": "./dist/user/index.js",
