@@ -102,7 +102,6 @@ test.describe("opening stock import and reconciliation (real browser, real API, 
     await expect(
       page.getByText(fill(t("import.rowsStaged"), { count: 1 }))
     ).toBeVisible()
-    await page.getByRole("button", { name: t("import.continue") }).click()
 
     for (const field of ["itemId", "locationId", "batchNumber", "quantity", "unitCost", "asOf"]) {
       await expect(page.locator(`#map-${field}`)).toHaveValue(field)

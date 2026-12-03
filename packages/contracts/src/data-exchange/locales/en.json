@@ -33,7 +33,6 @@
     "steps": {
       "upload": "File",
       "format": "Format",
-      "preview": "Preview",
       "mapping": "Mapping",
       "run": "Import"
     },

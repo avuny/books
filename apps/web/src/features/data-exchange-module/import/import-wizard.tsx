@@ -32,7 +32,7 @@ import { RunStep } from "./run-step"
 import { OpeningBalancesStep } from "./opening-balances-step"
 import { fetchImportAnalysis, sendImportPage, startImportJob, useImportEntities } from "./import-api"
 
-const STEPS = ["upload", "format", "preview", "mapping", "run"] as const
+const STEPS = ["upload", "format", "mapping", "run"] as const
 type Step = (typeof STEPS)[number]
 
 const DELIMITERS = [
@@ -148,13 +148,49 @@ export function ImportWizard({ orgId, initialEntity }: { orgId: string; initialE
         })
       }
       setAnalysis(await fetchImportAnalysis(orgId, job.id))
-      setStep("preview")
+      setStep("mapping")
     } catch (e) {
       setError(describe(e))
     } finally {
       setProgress(null)
     }
   }
+
+  const analysisSummary =
+        analysis ? (
+          <div className="space-y-4">
+            <p className="text-sm">{fill(t("import.rowsStaged"), { count: analysis.totalRows })}</p>
+            {analysis.warnings.map((w) => (
+              <Alert key={w.code}>
+                <AlertDescription>
+                  {fill(t(`import.warnings.${w.code}` as never), { count: w.count ?? w.columns?.length ?? 0 })}
+                </AlertDescription>
+              </Alert>
+            ))}
+            <h3 className="text-sm font-medium">{t("import.analysis")}</h3>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="text-start">
+                    <th className="p-2 text-start">{t("import.column")}</th>
+                    <th className="p-2 text-start">{t("import.type")}</th>
+                    <th className="p-2 text-start">{t("import.samples")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {analysis.columns.map((c) => (
+                    <tr key={c.index} className="border-t">
+                      <td className="p-2">{c.name || `#${c.index + 1}`}</td>
+                      <td className="p-2">{t(`import.types.${c.type}` as never)}</td>
+                      <td className="p-2">{c.samples.join(", ")}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <PreviewTable headers={analysis.headers} rows={analysis.sampleRows} title={t("import.previewRows")} />
+          </div>
+        ) : null
 
   const views = useMemo(
     () => ({
@@ -329,53 +365,20 @@ export function ImportWizard({ orgId, initialEntity }: { orgId: string; initialE
           </div>
         </div>
       ),
-      preview: () =>
-        analysis ? (
-          <div className="space-y-4">
-            <p className="text-sm">{fill(t("import.rowsStaged"), { count: analysis.totalRows })}</p>
-            {analysis.warnings.map((w) => (
-              <Alert key={w.code}>
-                <AlertDescription>
-                  {fill(t(`import.warnings.${w.code}` as never), { count: w.count ?? w.columns?.length ?? 0 })}
-                </AlertDescription>
-              </Alert>
-            ))}
-            <h3 className="text-sm font-medium">{t("import.analysis")}</h3>
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="text-start">
-                    <th className="p-2 text-start">{t("import.column")}</th>
-                    <th className="p-2 text-start">{t("import.type")}</th>
-                    <th className="p-2 text-start">{t("import.samples")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {analysis.columns.map((c) => (
-                    <tr key={c.index} className="border-t">
-                      <td className="p-2">{c.name || `#${c.index + 1}`}</td>
-                      <td className="p-2">{t(`import.types.${c.type}` as never)}</td>
-                      <td className="p-2">{c.samples.join(", ")}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <PreviewTable headers={analysis.headers} rows={analysis.sampleRows} title={t("import.previewRows")} />
-            <Button onClick={() => setStep("mapping")}>{t("import.continue")}</Button>
-          </div>
-        ) : null,
       mapping: () => {
         const ent = entities.find((e) => e.key === entity)
         return analysis && jobId && ent ? (
-          <MappingStep orgId={orgId} jobId={jobId} entity={ent} analysis={analysis} onSaved={() => setStep("run")} />
+          <div className="space-y-6">
+            {analysisSummary}
+            <MappingStep orgId={orgId} jobId={jobId} entity={ent} analysis={analysis} onSaved={() => setStep("run")} />
+          </div>
         ) : null
       },
       run: () =>
         jobId ? entity === "opening_balance" ? <OpeningBalancesStep orgId={orgId} jobId={jobId} /> : <RunStep orgId={orgId} jobId={jobId} /> : null,
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [entities, isLoading, entity, sourceSystem, settings, source, parsed, progress, analysis, jobId, orgId, t]
+    [entities, isLoading, entity, sourceSystem, settings, source, parsed, progress, analysis, analysisSummary, jobId, orgId, t]
   )
 
   return (

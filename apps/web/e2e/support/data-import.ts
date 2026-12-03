@@ -65,7 +65,6 @@ export async function uploadAndMap(
   await expect(
     page.getByText(fill(t("import.rowsStaged"), { count: rowCount }))
   ).toBeVisible()
-  await page.getByRole("button", { name: t("import.continue") }).click()
   // The suggestion arrives after the step renders, so wait for it before saving.
   for (const field of fields) {
     await expect(page.locator(`#map-${field}`)).toHaveValue(field)
