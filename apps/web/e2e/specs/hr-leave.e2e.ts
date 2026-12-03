@@ -477,7 +477,10 @@ test.describe("hr leave (real browser, real API, real database)", () => {
     await memberPage.getByRole("button", { name: t("actions.create") }).click()
     const dialog = memberPage.getByRole("dialog")
     await dialog.getByLabel(t("fields.leaveTypeId.label")).click()
-    await dialog
+    // The combobox popup renders in a Base UI portal on document.body,
+    // outside the dialog element, so a dialog-scoped option locator
+    // never matches; scope the option to the page instead.
+    await memberPage
       .getByRole("option", { name: leaveType.nameEn })
       .first()
       .click()
@@ -583,7 +586,10 @@ test.describe("hr leave (real browser, real API, real database)", () => {
     await page.getByRole("button", { name: t("actions.create") }).click()
     const dialog = page.getByRole("dialog")
     await dialog.getByLabel(t("fields.leaveTypeId.label")).click()
-    await dialog
+    // The combobox popup is portaled to document.body (see the leave
+    // journey above), so the option is scoped to the page, not the
+    // dialog.
+    await page
       .getByRole("option", { name: leaveType.nameEn })
       .first()
       .click()
@@ -701,6 +707,11 @@ test.describe("hr leave (real browser, real API, real database)", () => {
     account,
     request,
   }, testInfo) => {
+    // Four variants x (list + dialog + detail axe + screenshots) does
+    // not fit the 30s default test timeout (job 144359971960 timed out
+    // inside AxeBuilder.analyze and at the detail heading wait);
+    // dashboard-matrix.e2e.ts uses the same 150s budget.
+    test.setTimeout(150_000)
     const org = await createOrganization(request, account)
     await enableHrModulesForE2E(org.id)
     const employee = await createEmployee(request, account, org.id)
@@ -864,6 +875,10 @@ test.describe("hr leave (real browser, real API, real database)", () => {
 
     const viewerRoleId = await getViewerRoleId(request, account, org.id)
     const inviteeIdentifier = `e2e-viewer-${uniqueId()}@example.com`
+    // Register first: the sign-up auto-link is not wired (see
+    // inviteRequester), so inviting an unregistered identifier leaves
+    // invitee_user_id unset and accept-by-id 404s.
+    const member = await registerAccount(request, inviteeIdentifier)
     const invitation = await inviteMember(
       request,
       account,
@@ -871,7 +886,6 @@ test.describe("hr leave (real browser, real API, real database)", () => {
       inviteeIdentifier,
       viewerRoleId,
     )
-    const member = await registerAccount(request, inviteeIdentifier)
     await acceptInvitation(request, member, invitation.id)
 
     // The signed-in fixture page carries the owner's token, so the member
