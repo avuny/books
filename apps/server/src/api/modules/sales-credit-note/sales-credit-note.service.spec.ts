@@ -9,7 +9,7 @@ const INV = "22222222-2222-4222-8222-222222222222"
 
 /** Invoice of 114000 minor: net 100000 + 14% VAT 14000. */
 const invoice = (over: Record<string, unknown> = {}, settledAmount = 0): CreditableInvoice =>
-  ({ invoice: { id: INV, status: "POSTED", partyId: CUSTOMER, customerNameSnapshot: "Acme", totalAmount: 114000, taxAmount: 14000, currency: "EGP", ...over }, settledAmount }) as unknown as CreditableInvoice
+  ({ invoice: { id: INV, status: "POSTED", partyId: CUSTOMER, customerNameSnapshot: "Acme", totalAmount: 114000, withheldAmount: 0, taxAmount: 14000, currency: "EGP", ...over }, settledAmount }) as unknown as CreditableInvoice
 
 function setup(opts: { allowed?: boolean; invoice?: CreditableInvoice | null } = {}) {
   const notes = new Map<string, any>()

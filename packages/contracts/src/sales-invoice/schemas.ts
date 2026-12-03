@@ -51,6 +51,9 @@ export const SalesInvoiceLineDtoSchema = z.object({
   discountAmount: z.string(),
   netAmount: z.string(),
   taxRateBps: z.number().int(),
+  /** Tax module: inherited from the order line, null on a legacy line. */
+  taxCodeId: id.nullable(),
+  taxRateVersionId: id.nullable(),
   taxAmount: z.string(),
   lineTotal: z.string(),
 })
@@ -125,6 +128,12 @@ export const SalesInvoiceDtoSchema = z.object({
   discountAmount: z.string(),
   taxAmount: z.string(),
   total: z.string(),
+  /** Tax module: withheld by the customer, part of the total, settled by a certificate and not by cash (T11). "0" on legacy invoices. */
+  withheldAmount: z.string(),
+  /** Total minus withheld: what payments settle. Equals the total on legacy invoices. */
+  netDue: z.string(),
+  /** Tax module: the tax date of the snapshot, the invoice date. Null on legacy invoices. */
+  taxDate: z.string().nullable(),
   /** Applied by posted customer payments. */
   paidAmount: z.string(),
   /** Posted credit notes against this invoice. They reduce the outstanding amount like a payment does. */

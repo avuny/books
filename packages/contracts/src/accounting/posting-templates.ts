@@ -191,9 +191,13 @@ export function buildPostingTemplate(event: PostBusinessEventInput): PostingTemp
       const comps = taxComponents(event, "OUTPUT_TAX", amt)
       if (gross === null || discount === null || comps === null) return invalid("Invalid sale amount")
       const tax = sum(comps)
+      const withheld = amt(event.withheldMinor)
+      if (withheld === null) return invalid("Invalid withheld amount")
       if (discount > gross) return invalid("The discount cannot exceed the gross revenue")
+      if (withheld > gross - discount + tax) return invalid("The withheld amount cannot exceed the invoice total")
       return done(ACCOUNTING_SOURCE_TYPES.SALE_REVENUE, "Sale", [
-        dr(settlementKey(event.settlement), gross - discount + tax),
+        dr(settlementKey(event.settlement), gross - discount + tax - withheld),
+        dr("WITHHOLDING_TAX_RECEIVABLE", withheld),
         dr("SALES_DISCOUNTS", discount),
         cr("SALES_REVENUE", gross),
         ...comps.map((c) => cr(c.key, c.amount)),

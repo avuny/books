@@ -63,7 +63,7 @@ export function createSalesCreditNoteService(deps: SalesCreditNoteServiceDeps) {
     if (found.invoice.status !== "POSTED") return failWith(Err.SALES_CREDIT_NOTE_INVOICE_NOT_POSTED)
     const gross = BigInt(grossMinor)
     if (gross <= 0n) return failWith(Err.SALES_CREDIT_NOTE_AMOUNT_NOT_POSITIVE)
-    if (gross > BigInt(found.invoice.totalAmount) - BigInt(found.settledAmount)) return failWith(Err.SALES_CREDIT_NOTE_EXCEEDS_OUTSTANDING)
+    if (gross > BigInt(found.invoice.totalAmount) - BigInt(found.invoice.withheldAmount) - BigInt(found.settledAmount)) return failWith(Err.SALES_CREDIT_NOTE_EXCEEDS_OUTSTANDING)
     const { net, tax } = splitCreditAmount(String(found.invoice.taxAmount), String(found.invoice.totalAmount), grossMinor)
     return ok({ data: { invoice: found.invoice, net: Number(net), tax: Number(tax), total: Number(gross) } })
   }

@@ -3,6 +3,7 @@ import { SalesOrderErrorCode as Err, RoleErrorCode, type CreateSalesOrderInput }
 import { createSalesOrderService } from "./sales-order.service.js"
 import {
   FakeReservations,
+  FakeTax,
   InMemorySalesOrderRepository,
   allowAll,
   denyAll,
@@ -328,6 +329,85 @@ describe("SalesOrderService", () => {
       await make().confirm(actorId, orgId, a.id)
       const res = await make().list(actorId, orgId, { page: 1, pageSize: 10, status: "CONFIRMED" })
       expect(res.success && res.data).toMatchObject({ total: 1, page: 1 })
+    })
+  })
+
+  describe("tax codes (tax module M1)", () => {
+    const VAT = "aaaaaaaa-0000-4000-a000-000000000001"
+    const INC = "aaaaaaaa-0000-4000-a000-000000000002"
+    const WHT = "aaaaaaaa-0000-4000-a000-000000000003"
+    let tax: FakeTax
+    beforeEach(() => {
+      tax = new FakeTax()
+      // Test fixtures only. These are not statutory figures.
+      tax.codes.set(VAT, { behavior: "ADDED", bps: 1000 })
+      tax.codes.set(INC, { behavior: "INCLUDED", bps: 1000 })
+      tax.codes.set(WHT, { behavior: "WITHHELD", bps: 500 })
+      overrides = { tax: tax as any }
+    })
+
+    it("prices a code line through the tax port at the order date", async () => {
+      const po = await createDraft({ lines: [line({ taxCodeId: VAT })] })
+      expect(tax.calls[0].taxDate).toBe("2026-11-26")
+      expect(po.lines[0]).toMatchObject({ taxCodeId: VAT, lineNetAmount: "25000", taxAmount: "2500", lineTotalAmount: "27500" })
+      expect(po).toMatchObject({ subtotalAmount: "25000", taxAmount: "2500", totalAmount: "27500", withheldAmount: "0", taxDate: "2026-11-26" })
+    })
+
+    it("treats an inclusive code as part of the price", async () => {
+      const po = await createDraft({ lines: [line({ taxCodeId: INC, unitPrice: "1100", orderedQty: "1" })] })
+      expect(po.lines[0]).toMatchObject({ lineNetAmount: "1000", taxAmount: "100", lineTotalAmount: "1100" })
+      expect(po.totalAmount).toBe("1100")
+    })
+
+    it("keeps withholding out of the total and reports it on the header", async () => {
+      const po = await createDraft({ lines: [line({ taxCodeId: WHT })] })
+      expect(po).toMatchObject({ totalAmount: "25000", withheldAmount: "1250" })
+    })
+
+    it("leaves legacy rate lines exactly as before and allows them next to code lines", async () => {
+      const po = await createDraft({ lines: [line({ taxRateBps: 1400 }), line({ taxCodeId: VAT })] })
+      expect(po.lines[0]).toMatchObject({ taxCodeId: null, taxAmount: "3500" })
+      expect(po.lines[1]).toMatchObject({ taxAmount: "2500" })
+      expect(po.taxAmount).toBe("6000")
+    })
+
+    it("refuses a line with both a code and a legacy rate", async () => {
+      const res = await make().create(actorId, orgId, input({ lines: [line({ taxCodeId: VAT, taxRateBps: 1400 })] }))
+      expect(!res.success && res.error).toBe(Err.SALES_ORDER_TAX_CONFLICT)
+    })
+
+    it("maps a tax refusal and a missing tax module to SALES_ORDER_TAX_REJECTED", async () => {
+      tax.failWith = "TAX_CODE_INACTIVE"
+      const a = await make().create(actorId, orgId, input({ lines: [line({ taxCodeId: VAT })] }))
+      expect(!a.success && a.error).toBe(Err.SALES_ORDER_TAX_REJECTED)
+      overrides = {}
+      const b = await make().create(actorId, orgId, input({ lines: [line({ taxCodeId: VAT })] }))
+      expect(!b.success && b.error).toBe(Err.SALES_ORDER_TAX_REJECTED)
+    })
+
+    it("re-prices at confirm with the rate effective on the order date and writes the snapshot once", async () => {
+      const po = await createDraft({ lines: [line({ taxCodeId: VAT })] })
+      tax.codes.set(VAT, { behavior: "ADDED", bps: 1200, rateVersionId: "rate-v2" })
+      const res = await make().confirm(actorId, orgId, po.id)
+      expect(res.success && res.data).toMatchObject({ status: "CONFIRMED", taxAmount: "3000", totalAmount: "28000", taxDate: "2026-11-26" })
+      expect(res.success && res.data.lines[0]?.taxRateVersionId).toBe("rate-v2")
+      expect(tax.written).toHaveLength(1)
+      expect(tax.written[0]!.documentId).toBe(po.id)
+      expect(tax.written[0]!.rows[0]).toMatchObject({ lineId: po.lines[0]!.id, taxCodeId: VAT })
+    })
+
+    it("rolls the reservation back when the tax calculation is refused at confirm", async () => {
+      const po = await createDraft({ lines: [line({ taxCodeId: VAT })] })
+      tax.failWith = "TAX_RATE_NOT_EFFECTIVE"
+      const res = await make().confirm(actorId, orgId, po.id)
+      expect(!res.success && res.error).toBe(Err.SALES_ORDER_TAX_REJECTED)
+      expect(tax.written).toHaveLength(0)
+    })
+
+    it("writes no snapshot for an order without code lines", async () => {
+      const po = await createDraft({ lines: [line({ taxRateBps: 1400 })] })
+      await make().confirm(actorId, orgId, po.id)
+      expect(tax.written).toHaveLength(0)
     })
   })
 })

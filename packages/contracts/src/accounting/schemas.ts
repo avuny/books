@@ -427,6 +427,8 @@ export const PostBusinessEventSchema = z.discriminatedUnion("event", [
     discountMinor: amount.default("0"),
     taxMinor: amount.default("0"),
     taxLines,
+    /** Tax module (ACCOUNTING 3.1): withheld by the customer. Dr Withholding Tax Receivable instead of part of the receivable. */
+    withheldMinor: amount.default("0"),
     settlement: z.enum(ACCOUNTING_SALE_SETTLEMENTS),
   }),
   /** Dr Cost of Goods Sold, Cr Inventory, at the cost the stock ledger reports. */

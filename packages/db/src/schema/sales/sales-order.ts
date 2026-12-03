@@ -35,6 +35,7 @@ import {
     timestamptz,
 } from "../_helpers.js"
 import { orgRef } from "../organization/organizations.js"
+import { taxCodes, taxRates } from "../tax/tax-codes.js"
 import { users } from "../user/users.js"
 import { parties } from "../party/parties.js"
 import { items } from "../item/item.js"
@@ -80,6 +81,10 @@ export const salesOrders = pgTable(
         discountAmount: money("discount_amount").default(0),
         taxAmount: money("tax_amount").default(0),
         totalAmount: money("total_amount").default(0),
+        /** Tax module: withheld by the customer, never part of the total (T11). 0 on legacy orders. */
+        withheldAmount: money("withheld_amount").default(0),
+        /** Tax module: the tax date the snapshot was resolved on (the order date at confirmation). Null on legacy orders. */
+        taxDate: date("tax_date", { mode: "string" }),
         closeReason: text("close_reason"),
         createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
         confirmedBy: uuid("confirmed_by").references(() => users.id, { onDelete: "set null" }),
@@ -114,6 +119,7 @@ export const salesOrders = pgTable(
             "ck_sales_order_text_len",
             sql`(${t.customerReference} is null or char_length(${t.customerReference}) <= ${sqlNum(SALES_ORDER_CUSTOMER_REFERENCE_MAX_LENGTH)}) and (${t.notes} is null or char_length(${t.notes}) <= ${sqlNum(SALES_ORDER_NOTES_MAX_LENGTH)}) and (${t.closeReason} is null or char_length(${t.closeReason}) <= ${sqlNum(SALES_ORDER_REASON_MAX_LENGTH)})`
         ),
+        check("ck_sales_order_withheld", sql`${t.withheldAmount} between 0 and ${t.totalAmount}`),
         check(
             "ck_sales_order_amount_max",
             sql`${t.subtotalAmount} between 0 and ${sqlNum(SALES_ORDER_MAX_MINOR_AMOUNT)} and ${t.discountAmount} between 0 and ${sqlNum(SALES_ORDER_MAX_MINOR_AMOUNT)} and ${t.taxAmount} between 0 and ${sqlNum(SALES_ORDER_MAX_MINOR_AMOUNT)} and ${t.totalAmount} between 0 and ${sqlNum(SALES_ORDER_MAX_MINOR_AMOUNT)}`
@@ -164,6 +170,10 @@ export const salesOrderLines = pgTable(
         discountAmount: money("discount_amount").default(0),
         discountRateBps: integer("discount_rate_bps").notNull().default(0),
         taxRateBps: integer("tax_rate_bps").notNull().default(0),
+        /** Tax module: the code the line was taxed with. Null means the legacy rate path (T1), never both. */
+        taxCodeId: uuid("tax_code_id"),
+        /** Tax module: the rate row the snapshot used, set at confirmation. */
+        taxRateVersionId: uuid("tax_rate_version_id"),
         lineNetAmount: money("line_net_amount"),
         taxAmount: money("tax_amount").default(0),
         lineTotalAmount: money("line_total_amount").default(0),
@@ -215,6 +225,16 @@ export const salesOrderLines = pgTable(
             "ck_sales_order_line_rate_bps",
             sql`${t.discountRateBps} between 0 and ${sqlNum(SALES_ORDER_MAX_RATE_BPS)} and ${t.taxRateBps} between 0 and ${sqlNum(SALES_ORDER_MAX_RATE_BPS)}`
         ),
+        foreignKey({
+            name: "fk_sales_order_line_tax_code",
+            columns: [t.orgId, t.taxCodeId],
+            foreignColumns: [taxCodes.orgId, taxCodes.id],
+        }).onDelete("restrict"),
+        foreignKey({
+            name: "fk_sales_order_line_tax_rate",
+            columns: [t.orgId, t.taxRateVersionId],
+            foreignColumns: [taxRates.orgId, taxRates.id],
+        }).onDelete("restrict"),
         check(
             "ck_sales_order_line_tax_amount",
             sql`${t.taxAmount} between 0 and ${sqlNum(SALES_ORDER_MAX_MINOR_AMOUNT)} and ${t.lineTotalAmount} between 0 and ${sqlNum(SALES_ORDER_MAX_MINOR_AMOUNT)}`

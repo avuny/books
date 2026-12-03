@@ -76,6 +76,8 @@
     "SALES_ORDER_DISCOUNT_EXCEEDS_LINE": "لا يمكن أن يزيد خصم السطر عن مبلغ السطر",
     "SALES_ORDER_DISCOUNT_CONFLICT": "استخدم نسبة خصم أو مبلغ خصم في السطر، وليس الاثنين معًا",
     "SALES_ORDER_CURRENCY_MISMATCH": "عملة الأمر لا تطابق عملة المؤسسة",
+    "SALES_ORDER_TAX_CONFLICT": "استخدم رمز ضريبة أو نسبة ضريبة في البند، وليس الاثنين معًا",
+    "SALES_ORDER_TAX_REJECTED": "تعذر احتساب الضريبة لهذا الأمر. تأكد من أن كل رمز ضريبة نشط وله نسبة سارية في تاريخ الأمر",
     "SALES_ORDER_LIMIT_REACHED": "لقد وصلت إلى الحد الشهري لأوامر البيع في خطتك",
     "SALES_ORDER_NUMBER_TAKEN": "تعذر تخصيص رقم لأمر الشراء. حاول مرة أخرى",
     "SALES_ORDER_INSUFFICIENT_STOCK": "المخزون المتاح لا يكفي لحجز كامل الكمية"

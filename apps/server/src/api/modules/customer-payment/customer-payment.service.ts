@@ -79,7 +79,7 @@ export function createCustomerPaymentService(deps: CustomerPaymentServiceDeps) {
       if (r.invoice.partyId !== partyId) return failWith(Err.CUSTOMER_PAYMENT_INVOICE_CUSTOMER_MISMATCH)
       const amount = BigInt(input.amountMinor)
       if (amount <= 0n) return failWith(Err.CUSTOMER_PAYMENT_AMOUNT_NOT_POSITIVE)
-      if (amount > BigInt(r.invoice.totalAmount) - BigInt(r.paidAmount)) return failWith(Err.CUSTOMER_PAYMENT_EXCEEDS_OUTSTANDING)
+      if (amount > BigInt(r.invoice.totalAmount) - BigInt(r.invoice.withheldAmount) - BigInt(r.paidAmount)) return failWith(Err.CUSTOMER_PAYMENT_EXCEEDS_OUTSTANDING)
       currency ||= r.invoice.currency
       built.push({ salesInvoiceId: r.invoice.id, allocatedAmount: Number(amount) })
     }

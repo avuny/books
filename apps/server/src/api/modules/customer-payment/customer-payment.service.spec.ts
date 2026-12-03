@@ -9,7 +9,7 @@ const INVOICE1 = "22222222-2222-4222-8222-222222222222"
 const INVOICE2 = "33333333-3333-4333-8333-333333333333"
 
 const invoice = (id: string, over: Record<string, unknown> = {}, paidAmount = 0): PayableInvoice =>
-  ({ invoice: { id, status: "POSTED", partyId: CUSTOMER, totalAmount: 57000, currency: "EGP", ...over }, paidAmount }) as unknown as PayableInvoice
+  ({ invoice: { id, status: "POSTED", partyId: CUSTOMER, totalAmount: 57000, withheldAmount: 0, currency: "EGP", ...over }, paidAmount }) as unknown as PayableInvoice
 
 function setup(opts: { quota?: any; allowed?: boolean; invoices?: PayableInvoice[] } = {}) {
   const payments = new Map<string, any>()
@@ -91,6 +91,14 @@ describe("customer payment service", () => {
     expect(ok1.success).toBe(true)
     const res = await service.create(ACTOR, ORG, input([{ salesInvoiceId: INVOICE2, amountMinor: "50001" }]))
     expect(!res.success && res.error).toBe("CUSTOMER_PAYMENT_EXCEEDS_OUTSTANDING")
+  })
+
+  it("caps a payment at the total less the withheld amount", async () => {
+    const { service } = setup({ invoices: [invoice(INVOICE1, { withheldAmount: 1000 })] })
+    const res = await service.create(ACTOR, ORG, input([{ salesInvoiceId: INVOICE1, amountMinor: "56001" }]))
+    expect(!res.success && res.error).toBe("CUSTOMER_PAYMENT_EXCEEDS_OUTSTANDING")
+    const ok1 = await service.create(ACTOR, ORG, input([{ salesInvoiceId: INVOICE1, amountMinor: "56000" }]))
+    expect(ok1.success).toBe(true)
   })
 
   it("blocks unposted invoices, another customer's invoices and duplicates", async () => {
