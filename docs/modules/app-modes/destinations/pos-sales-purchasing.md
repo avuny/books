@@ -10,7 +10,7 @@ Columns follow IMPLEMENTATION-PLAN section 4. Docs only, no code changed.
 |---|---|---|
 | Sidebar source | Options come from `sidebar` entries on `MODULES` in the registry. Only resources with a `sidebar` entry appear. | `packages/contracts/src/modules/registry.ts`, `apps/server/src/api/modules/sidebar/sidebar.seed.ts` |
 | Sidebar visibility rule | An option shows when the user holds at least one of `read`, `create`, `update`, `delete` on the resource. A create-only or delete-only role sees the entry today. | `sidebar.permission-map.ts` (`SIDEBAR_VISIBILITY_ACTIONS`) |
-| Sidebar suite filter | `SidebarServiceDeps.modules` is optional; when absent no option is hidden by module state. The service docs say the default service wires the real gate. | `sidebar.service.ts` |
+| Sidebar suite filter | `SidebarServiceDeps.modules` is optional; when absent no option is hidden by module state. The default service wires the real entitlement gate (`getModuleStates`, `sidebar.service.ts` line ~214), so the legacy sidebar does hide suites that are off. | `sidebar.service.ts` |
 | Web route guards | No sales, purchasing or POS route file calls a permission check or `beforeLoad`. A page opens for any signed-in member; the API refuses what the role cannot do. | `apps/web/src/routes/organization/$orgId/**` (all files below read) |
 | API suite gate | `MODULE_ROUTE_GROUPS` maps route prefixes to product modules and returns 403 `MODULE_NOT_ENABLED`. It only runs when `API_MODULE_GATE` is `on` (default `on`). | `apps/server/src/api/module-gate.ts`, `routes.ts`, `config.ts` |
 | Resource permission | Each module's routes call `requirePermission("<action>:<resource>")`. | `apps/server/src/api/modules/<module>/hono-routes/*.ts` |
@@ -36,7 +36,7 @@ Suite is `MODULES[resource].product`. "Nav perm today" is the legacy sidebar rul
 | purchasing.orders | purchasing | `purchase_order` | purchasing | `/purchase-orders` (+ `new`, `edit.$orderId`, `$orderId`) | yes, Purchase orders | `read:purchase_order` | `purchaseOrder`: purchasing | shipped | absent | online-only | docs/modules/purchase-order |
 | purchasing.shipments | purchasing | `purchase_shipment` | purchasing | no standalone route; `features/purchase-order-module/shipments` | no | `read:purchase_shipment` | `purchaseShipment`: purchasing | partial (embedded) | absent | online-only | docs/modules/purchase-order |
 | purchasing.receipts | purchasing | `purchase_receipt` | purchasing | no standalone route; `features/purchase-order-module/receipts` | no | `read:purchase_receipt` | `purchaseReceipt`: purchasing | partial (embedded) | absent | online-only | docs/modules/purchase-receipt |
-| purchasing.returns | purchasing | `purchase_return` | purchasing | no route file; feature `features/purchase-return-module` exists | no | `read:purchase_return` | `purchaseReturn`: purchasing | partial (feature, no route verified) | absent | online-only | docs/modules/purchase-return |
+| purchasing.returns | purchasing | `purchase_return` | purchasing | no route file; feature `features/purchase-return-module` is used inside `purchase-order-module/receipts/receipts-panel.tsx` | no | `read:purchase_return` | `purchaseReturn`: purchasing | partial (embedded in receipts panel) | absent | online-only | docs/modules/purchase-return |
 | purchasing.supplier-credit-notes | purchasing | `supplier_credit_note` | purchasing | `/supplier-credit-notes` | no (page only) | `read:supplier_credit_note` | `supplierCreditNote`: purchasing | shipped | absent | online-only | docs/modules/purchase-return |
 | purchasing.vendor-bills | purchasing | `vendor_bill` | purchasing | `/vendor-bills` (+ `$billId`, `reports`) | yes, Vendor bills | `read:vendor_bill` | `vendorBill`: purchasing | shipped | absent | online-only | docs/modules/vendor-bill-payment |
 | purchasing.ap-reports | purchasing | `vendor_bill` | purchasing | `/vendor-bills/reports` | no (page only) | `read:vendor_bill` | `vendorBill`: purchasing | shipped | absent | online-only | docs/modules/vendor-bill-payment |
@@ -59,7 +59,7 @@ Notes on the table:
 
 ## 4. API entitlement and compatibility gaps
 
-1. `API_MODULE_GATE` can be set to `off`, and then no route group is gated. The sidebar service's module gate is optional. Confirm production runs `on` and the sidebar wiring uses the real gate (not verified from a running org, only from code).
+1. `API_MODULE_GATE` can be set to `off`, and then no route group is gated. The sidebar service's module gate is optional. Confirm production runs `on` (not verified, only the default is).
 2. The sync surface has no module gate (`sync/deps.ts` says it is reserved for a future gate). A member of an org without the sales suite can still reach sales_order, sales_invoice and customer_payment through `/sync/*`, limited only by `push:sync`/`pull:sync`/`read:sync` and the delegated service permissions. Relevant to P5 offline continuity.
 3. `attachment` and `dataExchange` groups accept any of several suites; they are outside my areas but cover my resources.
 4. No sales, purchasing or POS web route checks a permission before rendering. Hiding a destination by mode must not be treated as protection.
@@ -77,5 +77,5 @@ Notes on the table:
 ## 6. Not verified
 
 - Real role statements and sidebar visibility in a running org (no production reads).
-- Whether `purchase-return-module` is routed anywhere (no route file found under `routes/organization/$orgId`).
+- Purchase returns have no route file; the only use found is inside the receipts panel.
 - Mobile tab routes beyond the files listed in `apps/mobile/src/app` (placeholders only).
