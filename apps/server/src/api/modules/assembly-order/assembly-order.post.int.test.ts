@@ -32,16 +32,15 @@ describe("assembly-order post (integration)", { timeout: 120_000 }, () => {
 
   async function arrange(grantQuota = true) {
     const { owner, org } = await createUserWithOrganization(t.app)
-    if (grantQuota) {
-      // The free plan starts with 0 assembly orders per month (starter data); the tests grant 1000.
-      await getEntitlementSnapshot(db, org.id)
-      await db
-        .update(organizationEntitlements)
-        .set({
-          resolved: sql`jsonb_set(resolved, '{limits}', coalesce(resolved->'limits', '{}'::jsonb) || '{"limit.assembly_orders_per_month": 1000}'::jsonb)`,
-        })
-        .where(eq(organizationEntitlements.orgId, org.id))
-    }
+    // The starter matrix gives the free plan 10 assembly orders per month; the tests set the
+    // limit explicitly: 1000 for the happy paths, 0 for the quota-refusal case.
+    await getEntitlementSnapshot(db, org.id)
+    await db
+      .update(organizationEntitlements)
+      .set({
+        resolved: sql`jsonb_set(resolved, '{limits}', coalesce(resolved->'limits', '{}'::jsonb) || ${sql.raw(`'{"limit.assembly_orders_per_month": ${grantQuota ? 1000 : 0}}'::jsonb`)})`,
+      })
+      .where(eq(organizationEntitlements.orgId, org.id))
     await db.transaction((tx) => seedDefaults(tx, org.id))
     // A new organization has no chart of accounts in tests (the seed runs once before them).
     await db.transaction(async (tx) => {
