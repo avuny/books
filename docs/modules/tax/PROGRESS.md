@@ -6,7 +6,8 @@
 | Owner | Avuny-Bot-008 (Khaled, 2026-12-03 00:52, D-15, logged in the 2026-12-01 answers file section E) |
 | T0 findings | Done, below |
 | T1 pure calculator and property tests | PR 1 (this PR). `packages/contracts/src/tax/`. CI is the only proof for integration, nothing integration-level in this phase |
-| T2 to T4 | Not started |
+| T2 DB and service | PR 2: migration `0080_tax_core` (numbered at branch time, recheck at merge, D-9), schema `packages/db/src/schema/tax`, server module `apps/server/src/api/modules/tax` (repository, service, `TaxCalculationPort`), unit specs. Integration and tenant isolation tests are written but CI is the only proof, not run locally (no Postgres here) |
+| T3, T4 | Not started |
 | T5 to T7, consumers M1 to M8 | Not started |
 | Statutory figures | None entered. Tests use named TEST fixtures only. Sign-off by Khaled or his accountant (D-TAX-3) |
 
@@ -25,3 +26,10 @@
 - Per-document rounding groups by tax code per component position. A code used at two different positions on different lines is rounded once per position.
 - Inclusive lines do not take part in per-document adjustment, their tax stays the remainder.
 - Locales for the new error codes come with the API and web phases (T3, T4).
+
+## T2 notes
+- Tables: `tax_codes`, `tax_rates`, `tax_groups`, `tax_group_members`, `tax_classes`, `tax_rules`, `tax_party_profiles`, `tax_policies`, `tax_lines`. Bracket sets (progressive income tax) are not in T2: the plan lists them with HR payroll (M7), and the calculator already takes brackets as input.
+- Rate overlap: enforced by the service under a row lock on the code, plus a partial unique index (one open ended row per code) and a unique start date. No exclusion constraint, it needs `btree_gist`, which the repo does not use.
+- Sign-off: `signed_off_by` and `signed_off_at` on the code, a CHECK refuses ACTIVE on a statutory kind without them, the service needs the separate `signoff` action. The service takes an `authorize` function, T3 binds it to the RBAC permissions (`signoff:tax_code` etc.). Nothing here activates a statutory figure and no rate is seeded.
+- `TaxCalculationPort.calculate` returns the calculation plus snapshot rows. The owning document writes them with `writeSnapshot` in its own transaction (T12). One call per document.
+- Not wired yet (T3): routes, permission catalog entries, sidebar, registry, activity-log action names (the service passes `tax_code.created` style strings), locale files for the new error codes.
