@@ -14,7 +14,7 @@ Tick a task only when its "done when" is true and evidence is in the Verificatio
 Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` not applicable (say why)
 
 ## Next action
-> **L1** — Contracts: `packages/contracts/src/leave/` (constants, schemas, errors, locales en/ar, index, tests). Branch `bot-007/hr-leave` off dev `f33158b8`. Kickoff gate verified 2026-12-03 (see Verification log): D-HR-7, D-HR-8, D-HR-26 APPROVED 2026-12-01; employee (PR #513) and attendance (PR #529) merged; migration 0082 is the next free number (re-verify at merge time).
+> **L1** — Contracts: `packages/contracts/src/leave/` (constants, schemas, errors, locales en/ar, index, tests). Branch `bot-007/hr-leave` off dev `f33158b8`. Kickoff gate verified 2026-12-03 (see Verification log): D-HR-7, D-HR-8, D-HR-26 APPROVED 2026-12-01; employee (PR #513) and attendance (PR #529) merged; migration 0083 (renumbered from 0082 on 2026-12-03 after PR #592 took 0082 on dev; re-verify at merge time).
 
 ## Status board
 | Phase | Title | Tasks | Gate | Status |
@@ -30,7 +30,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` 
 | L3 | Role locales: resource + action labels en/ar | Same keys en/ar | [ ] |
 | L4 | Sidebar permission map: `hrLeave`, `hrLeaveType` | Typecheck passes | [ ] |
 | L5 | DB schema: `packages/db/src/schema/hr/` (4 tables: hr_leave_types, hr_leave_policies, hr_leave_ledger, hr_leave_requests) + barrel | Follows crm-leads.ts shape; text + CHECK, never pgEnum | [ ] |
-| L6 | Migration 0082 (next free number on dev at branch time; latest on dev is 0081_hr_attendance — re-verify at merge time) | Journal no gaps, `when` strictly increasing | [ ] |
+| L6 | Migration 0083 (renumbered from 0082 on 2026-12-03 after PR #592 took 0082 on dev; latest on dev is 0082_tax_accounting_keys — re-verify at merge time) | Journal no gaps, `when` strictly increasing | [ ] |
 | L7 | Server: `apps/server/src/api/modules/leave/` + mount + intl locales | Every route returns `Result`; org scoping on every query; R1–R6 enforced; day count imports the R6 holiday resolver from attendance (D-LVE-2), never re-implemented | [ ] |
 | L8 | RBAC: grants validatable; scope all / direct reports / own in service; `approve:hr_leave_request` refuses self-approval | Permission matrix test exists | [ ] |
 | L9 | Routes + integration tests | Every route + every reachable error code; isolation, scope, feature switch | [ ] |
@@ -100,7 +100,7 @@ Five agents wrote drafts that did not agree; reconciled into ONE surface with co
 | 2026-12-03 09:43 | Gate | Helper: DECISIONS.md D-HR-7/D-HR-8/D-HR-26; leave SPEC §9 | All three APPROVED 2026-12-01; §9 lists only D-HR-7/D-HR-8 (D-HR-26 is in DECISIONS.md) |
 | 2026-12-03 09:43 | Gate | Helper: PR #513 merged 2026-12-02T08:35:54Z, merge commit bb931caba99f2cdc43b16aa770c5ea8cd1c54ad8; PR #529 merged 2026-12-03T02:36:18Z, merge commit afed830e5376b1e64af2e914a66cbeb2218b492f | Employee (hard dependency) and attendance (hard dependency, R6 resolver) merged; #467 unblocked |
 | 2026-12-03 09:43 | Gate | Task handoff: branch `bot-007/hr-leave` off dev f33158b8 | Branch base as handed off — NOT verified via the API by this agent; coordinator fills at branch time |
-| 2026-12-03 09:43 | L6 | Helper: `packages/db/drizzle/meta/_journal.json` on dev | Latest migration on dev is 0081_hr_attendance (idx 81, PR #529); 0082 is the next free number for leave (verify again at merge time) |
+| 2026-12-03 09:43 | L6 | Helper: `packages/db/drizzle/meta/_journal.json` on dev | Latest migration on dev is 0081_hr_attendance (idx 81, PR #529); 0082 was the next free number for leave at branch time — renumbered to 0083 on 2026-12-03 after PR #592 took 0082 on dev (D-9 rule; latest on dev is now 0082_tax_accounting_keys, verify again at merge time) |
 | 2026-12-03 09:43 | L2 | Helper: REGISTRY.md §4 line 53 + NAV.md §2 line 25 vs leave SPEC §5 | SPEC §5 lists `delete` for `hr_leave_request`; REGISTRY + NAV omit it — D-LVE-1 recorded, recommended NO delete |
 | 2026-12-03 09:43 | L13 | Docs | `docs/modules/hr/leave/PROGRESS.md`, `TEST-PLAN.md`, `IMPLEMENTATION-PLAN.md` written from `docs/templates/` with evidence per tick; all open questions recorded with recommended answers (D-LVE-1 to D-LVE-9) |
 | TODO | L1 | TODO: contracts tests — CI Unit job | TODO: CI is the proof |

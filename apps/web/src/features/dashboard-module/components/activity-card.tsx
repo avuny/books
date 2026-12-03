@@ -8,7 +8,7 @@ const CHIP: Record<string, string> = {
   sales_invoice: "bg-primary/10 text-primary",
   customer_payment: "bg-success/15 text-success",
   sales_delivery: "bg-muted text-muted-foreground",
-  vendor_bill: "bg-destructive/10 text-destructive",
+  vendor_bill: "bg-destructive/10 text-[oklch(0.5_0.2_25)] dark:text-destructive",
   vendor_payment: "bg-success/15 text-success",
   purchase_receipt: "bg-muted text-muted-foreground",
 }
@@ -21,7 +21,7 @@ export function ActivityCard({ orgId, search, className }: { orgId: string; sear
         d.rows.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t("ui.none")}</p>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto rounded-lg focus-visible:outline-2 focus-visible:outline-ring" tabIndex={0} role="region" aria-label={t("widgets.recent_activity")}>
             <table className="w-full text-sm">
               <thead className="text-xs text-muted-foreground">
                 <tr>{[t("ui.colNumber"), t("ui.colType"), t("ui.colDate"), t("ui.colAmount")].map((h) => <th key={h} className="px-2 py-2 text-start font-medium">{h}</th>)}</tr>

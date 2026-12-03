@@ -113,8 +113,8 @@ file-for-file. Server slice only; web/docs/PR are later phases.
   `hr_leave_requests`, `hr_leave_ledger` (+ exports `hrLeaveTypes`,
   `hrLeavePolicies`, `hrLeaveRequests`, `hrLeaveLedger`,
   `HrLeaveType` / `HrLeavePolicy` / `HrLeaveRequest` /
-  `HrLeaveLedger` + `New*` types) and migration 0082 (next free
-  number at branch time — re-verify at merge time, D-9 rule).
+  `HrLeaveLedger` + `New*` types) and migration 0083 (renumbered from 0082 on 2026-12-03 after PR #592
+  took 0082 on dev — re-verify at merge time, D-9 rule).
 - Reconciliation (2026-12-03): the contracts + DB surfaces above now
   exist in reconciled form — contracts is the authority, 24 error
   codes, integer half-day units throughout, `leaveTypeId` /

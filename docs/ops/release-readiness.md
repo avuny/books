@@ -20,6 +20,21 @@ Before promoting, the owner (or a bot he names, read-only) should compare the re
 - The workflow stops with "Some migrations are not applied" when the applied count is below the journal count. The ledger says the count can differ legitimately (0036 was skipped on the database checked Nov 30). If that is still true, the deploy job fails before deploying. Read both numbers and the missing tags first.
 - The seed inserts starter features and limits into existing plan rows once (`backfillStarterFeatures`, `backfillStarterLimits`). After that, the admin app owns the values. Existing Free organizations get the finite Free limits at that moment.
 
+## 1a. Migration preflight (required before Khaled runs the release)
+
+Added 2026-12-03 (Khaled's release owner, relayed by Main). Nothing here is a production action by a bot. Dev head at the time of writing: journal 82 entries (0000 to 0081), main journal 37.
+
+**Why a blocked deploy does not mean an unchanged database.** In `deploy.yml` the step runs `pnpm --filter @avuny/db db:migrate` first. The newest-timestamp check and the migration count check run after it, and `pnpm seed` runs only after both pass. The count check fails only when applied count is below the journal count. Production skipped 0036 (see `migration-ledger.md`), so after 45 new migrations the applied count is one below the journal count. The job then stops with "Some migrations are not applied (count mismatch). Not deploying." That is after every migration has been committed, including 0079 (rewrites stored import source values), and before the Workers deploy and the seed. Production would then be running the old Workers against the migrated schema and rewritten import values. Do not treat a red deploy as a no-op.
+
+**Rules.** Do not rewrite applied ledger rows. Do not relax or remove the count check. Do not run the release until every step below is done and written up.
+
+1. **Owner OK for a read-only prod check.** Khaled says yes first. Then, SELECT only: `select count(*), max(created_at) from drizzle.__drizzle_migrations`, the list of stored hashes, and a comparison with the journal tags (reconcile entry by entry, expect 0036 missing). Also re-run the account 5600 SELECT (code in use per org).
+2. **Full rehearsal on a disposable copy** built from the actual ledger state found in step 1 (restore a recent backup into a separate database, never the production one), running the real `deploy.yml` migrate, count check and seed steps against it with the promotion head. Record the result: does the count check pass or stop, and what state is the copy in after a stop.
+3. **Staged checks 7.1 to 7.4** below (PR #559) on that copy, with `ZZ-TEST` data only.
+4. **Postcondition for the missing guard.** After the rehearsal, verify on the copy that the platform audit TRUNCATE guard exists (the corrective migration from PR #203, renumbered to the next free number at merge time) and that the schema matches the journal. Decide with Khaled how the count mismatch is resolved, by a corrective migration path that keeps the ledger honest. The decision is open; no option is chosen here.
+5. **Neon snapshot or branch of production taken immediately before the deploy**, with its time written in the release issue. This is the only real database rollback (no down migrations; old Workers against the migrated schema is not safe, see section 7 step 2).
+6. Release notes: migrations 0078 (assembly), 0080 (tax), 0081 (HR attendance); the deploy seed creates the plans, limits and the Free assembly limit of 10 on first run; tax is on by default and legacy gets every module at the first seed.
+
 ## 2. Free and Legacy module gate (checked on dev)
 
 How it works: `apps/server/src/api/module-gate.ts` lists route groups and the product modules that serve them. A request to an organization route whose module is not on for that organization gets 403 `MODULE_NOT_ENABLED`. The switch `API_MODULE_GATE` defaults to `on` and is not set in `wrangler.jsonc`, so production has the gate on unless someone sets it to `off`.

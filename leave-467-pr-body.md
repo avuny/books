@@ -10,7 +10,7 @@ Contents (reconciled 2026-12-03 — five implementation drafts merged into one s
 
 - Contracts: `packages/contracts/src/leave/` — schemas, **24** `HR_LEAVE_*` error codes, en/ar locales (421 keys, identical files), statuses DRAFT / PENDING / APPROVED / REJECTED / CANCELLED (types DRAFT / ACTIVE / INACTIVE); days are integer half-units (1 = half day, 2 = one day)
 - Registry: `hr_leave_request`, `hr_leave_type`, `hr_leave_policy`, `hr_leave_ledger` MODULES entries (product `hr_leave`); removed from `hr_core.plannedModules`
-- DB: `hr_leave_types`, `hr_leave_policies`, `hr_leave_ledger`, `hr_leave_requests` tables — migration **0082** (next free number on dev at branch time; latest on dev is 0081_hr_attendance, re-verify at merge time)
+- DB: `hr_leave_types`, `hr_leave_policies`, `hr_leave_ledger`, `hr_leave_requests` tables — migration **0083** (renumbered from 0082 on 2026-12-03 after PR #592 took 0082 on dev; latest on dev is 0082_tax_accounting_keys, re-verify at merge time)
 - Server: `apps/server/src/api/modules/leave/` — service, repository, rules, routes (one file per endpoint, **22** operationIds), RBAC scope (own / direct reports / all), `canDisable` blockers-as-data; new `previewLeaveDayCount` endpoint (POST `/organizations/{orgId}/hr/leave/day-count-preview`)
 - Web: `leave-module` feature — request form with live balance and day count, my leave page, approvals inbox, team calendar, balance statement; en/ar, RTL, dark/light
 - E2E: journey spec en + ar RTL (5 journeys, zero `test.fixme`; two accounts — a "Leave requester" member creates/submits, the owner approves, because H12 forbids self-approval)
@@ -27,7 +27,7 @@ Contents (reconciled 2026-12-03 — five implementation drafts merged into one s
 
 ## Migration
 
-`0082_hr_leave.sql` — next free number after 0081 on dev at branch time. Re-check the latest migration on dev at merge time and renumber if another PR landed first with the same number.
+`0083_hr_leave.sql` — renumbered from 0082 on 2026-12-03 after PR #592 took 0082 on dev. Re-check the latest migration on dev at merge time and renumber if another PR lands first with the same number.
 
 ## CI
 

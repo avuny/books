@@ -84,7 +84,7 @@ function Bars({ data }: { data: ChartData }) {
             <tbody>
               {months.map((m, i) => (
                 <tr key={m} className="border-t">
-                  <th scope="row" className="px-3 py-1.5 text-start font-normal">{ltr(m)}</th>
+                  <th scope="row" className="whitespace-nowrap px-3 py-1.5 text-start font-normal">{ltr(m)}</th>
                   {shown.map((s) => (
                     <td key={s.key} className="px-3 py-1.5 tabular-nums">{ltr(formatDashboardMoney(s.points[i]?.value ?? "0", data.currency, i18n.language))}</td>
                   ))}

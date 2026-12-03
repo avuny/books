@@ -87,6 +87,8 @@ import { Route as OrganizationOrgIdWarehousesIndexRouteImport } from './routes/o
 import { Route as OrganizationOrgIdAssemblyOrdersCopyOrderIdRouteImport } from './routes/organization/$orgId/assembly-orders/copy.$orderId'
 import { Route as OrganizationOrgIdAssemblyOrdersEditOrderIdRouteImport } from './routes/organization/$orgId/assembly-orders/edit.$orderId'
 import { Route as OrganizationOrgIdBomsEditBomIdRouteImport } from './routes/organization/$orgId/boms/edit.$bomId'
+import { Route as OrganizationOrgIdCrmCampaignsIndexRouteImport } from './routes/organization/$orgId/crm/campaigns/index'
+import { Route as OrganizationOrgIdCrmCampaignsCampaignIdRouteImport } from './routes/organization/$orgId/crm/campaigns/$campaignId'
 import { Route as OrganizationOrgIdCrmLeadsIndexRouteImport } from './routes/organization/$orgId/crm/leads/index'
 import { Route as OrganizationOrgIdCrmLeadsLeadIdRouteImport } from './routes/organization/$orgId/crm/leads/$leadId'
 import { Route as OrganizationOrgIdCrmOpportunitiesIndexRouteImport } from './routes/organization/$orgId/crm/opportunities/index'
@@ -564,6 +566,18 @@ const OrganizationOrgIdBomsEditBomIdRoute =
     path: '/boms/edit/$bomId',
     getParentRoute: () => OrganizationOrgIdRouteRoute,
   } as any)
+const OrganizationOrgIdCrmCampaignsIndexRoute =
+  OrganizationOrgIdCrmCampaignsIndexRouteImport.update({
+    id: '/crm/campaigns/',
+    path: '/crm/campaigns/',
+    getParentRoute: () => OrganizationOrgIdRouteRoute,
+  } as any)
+const OrganizationOrgIdCrmCampaignsCampaignIdRoute =
+  OrganizationOrgIdCrmCampaignsCampaignIdRouteImport.update({
+    id: '/crm/campaigns/$campaignId',
+    path: '/crm/campaigns/$campaignId',
+    getParentRoute: () => OrganizationOrgIdRouteRoute,
+  } as any)
 const OrganizationOrgIdCrmLeadsIndexRoute =
   OrganizationOrgIdCrmLeadsIndexRouteImport.update({
     id: '/crm/leads/',
@@ -800,6 +814,7 @@ export interface FileRoutesByFullPath {
   '/organization/$orgId/assembly-orders/copy/$orderId': typeof OrganizationOrgIdAssemblyOrdersCopyOrderIdRoute
   '/organization/$orgId/assembly-orders/edit/$orderId': typeof OrganizationOrgIdAssemblyOrdersEditOrderIdRoute
   '/organization/$orgId/boms/edit/$bomId': typeof OrganizationOrgIdBomsEditBomIdRoute
+  '/organization/$orgId/crm/campaigns/$campaignId': typeof OrganizationOrgIdCrmCampaignsCampaignIdRoute
   '/organization/$orgId/crm/leads/$leadId': typeof OrganizationOrgIdCrmLeadsLeadIdRoute
   '/organization/$orgId/crm/opportunities/$opportunityId': typeof OrganizationOrgIdCrmOpportunitiesOpportunityIdRoute
   '/organization/$orgId/data/export/history': typeof OrganizationOrgIdDataExportHistoryRoute
@@ -809,6 +824,7 @@ export interface FileRoutesByFullPath {
   '/organization/$orgId/hr/positions/$positionId': typeof OrganizationOrgIdHrPositionsPositionIdRoute
   '/organization/$orgId/purchase-orders/edit/$orderId': typeof OrganizationOrgIdPurchaseOrdersEditOrderIdRoute
   '/organization/$orgId/sales-orders/edit/$orderId': typeof OrganizationOrgIdSalesOrdersEditOrderIdRoute
+  '/organization/$orgId/crm/campaigns/': typeof OrganizationOrgIdCrmCampaignsIndexRoute
   '/organization/$orgId/crm/leads/': typeof OrganizationOrgIdCrmLeadsIndexRoute
   '/organization/$orgId/crm/opportunities/': typeof OrganizationOrgIdCrmOpportunitiesIndexRoute
   '/organization/$orgId/data/diagnostics/': typeof OrganizationOrgIdDataDiagnosticsIndexRoute
@@ -900,6 +916,7 @@ export interface FileRoutesByTo {
   '/organization/$orgId/assembly-orders/copy/$orderId': typeof OrganizationOrgIdAssemblyOrdersCopyOrderIdRoute
   '/organization/$orgId/assembly-orders/edit/$orderId': typeof OrganizationOrgIdAssemblyOrdersEditOrderIdRoute
   '/organization/$orgId/boms/edit/$bomId': typeof OrganizationOrgIdBomsEditBomIdRoute
+  '/organization/$orgId/crm/campaigns/$campaignId': typeof OrganizationOrgIdCrmCampaignsCampaignIdRoute
   '/organization/$orgId/crm/leads/$leadId': typeof OrganizationOrgIdCrmLeadsLeadIdRoute
   '/organization/$orgId/crm/opportunities/$opportunityId': typeof OrganizationOrgIdCrmOpportunitiesOpportunityIdRoute
   '/organization/$orgId/data/export/history': typeof OrganizationOrgIdDataExportHistoryRoute
@@ -909,6 +926,7 @@ export interface FileRoutesByTo {
   '/organization/$orgId/hr/positions/$positionId': typeof OrganizationOrgIdHrPositionsPositionIdRoute
   '/organization/$orgId/purchase-orders/edit/$orderId': typeof OrganizationOrgIdPurchaseOrdersEditOrderIdRoute
   '/organization/$orgId/sales-orders/edit/$orderId': typeof OrganizationOrgIdSalesOrdersEditOrderIdRoute
+  '/organization/$orgId/crm/campaigns': typeof OrganizationOrgIdCrmCampaignsIndexRoute
   '/organization/$orgId/crm/leads': typeof OrganizationOrgIdCrmLeadsIndexRoute
   '/organization/$orgId/crm/opportunities': typeof OrganizationOrgIdCrmOpportunitiesIndexRoute
   '/organization/$orgId/data/diagnostics': typeof OrganizationOrgIdDataDiagnosticsIndexRoute
@@ -1007,6 +1025,7 @@ export interface FileRoutesById {
   '/organization/$orgId/assembly-orders/copy/$orderId': typeof OrganizationOrgIdAssemblyOrdersCopyOrderIdRoute
   '/organization/$orgId/assembly-orders/edit/$orderId': typeof OrganizationOrgIdAssemblyOrdersEditOrderIdRoute
   '/organization/$orgId/boms/edit/$bomId': typeof OrganizationOrgIdBomsEditBomIdRoute
+  '/organization/$orgId/crm/campaigns/$campaignId': typeof OrganizationOrgIdCrmCampaignsCampaignIdRoute
   '/organization/$orgId/crm/leads/$leadId': typeof OrganizationOrgIdCrmLeadsLeadIdRoute
   '/organization/$orgId/crm/opportunities/$opportunityId': typeof OrganizationOrgIdCrmOpportunitiesOpportunityIdRoute
   '/organization/$orgId/data/export/history': typeof OrganizationOrgIdDataExportHistoryRoute
@@ -1016,6 +1035,7 @@ export interface FileRoutesById {
   '/organization/$orgId/hr/positions/$positionId': typeof OrganizationOrgIdHrPositionsPositionIdRoute
   '/organization/$orgId/purchase-orders/edit/$orderId': typeof OrganizationOrgIdPurchaseOrdersEditOrderIdRoute
   '/organization/$orgId/sales-orders/edit/$orderId': typeof OrganizationOrgIdSalesOrdersEditOrderIdRoute
+  '/organization/$orgId/crm/campaigns/': typeof OrganizationOrgIdCrmCampaignsIndexRoute
   '/organization/$orgId/crm/leads/': typeof OrganizationOrgIdCrmLeadsIndexRoute
   '/organization/$orgId/crm/opportunities/': typeof OrganizationOrgIdCrmOpportunitiesIndexRoute
   '/organization/$orgId/data/diagnostics/': typeof OrganizationOrgIdDataDiagnosticsIndexRoute
@@ -1115,6 +1135,7 @@ export interface FileRouteTypes {
     | '/organization/$orgId/assembly-orders/copy/$orderId'
     | '/organization/$orgId/assembly-orders/edit/$orderId'
     | '/organization/$orgId/boms/edit/$bomId'
+    | '/organization/$orgId/crm/campaigns/$campaignId'
     | '/organization/$orgId/crm/leads/$leadId'
     | '/organization/$orgId/crm/opportunities/$opportunityId'
     | '/organization/$orgId/data/export/history'
@@ -1124,6 +1145,7 @@ export interface FileRouteTypes {
     | '/organization/$orgId/hr/positions/$positionId'
     | '/organization/$orgId/purchase-orders/edit/$orderId'
     | '/organization/$orgId/sales-orders/edit/$orderId'
+    | '/organization/$orgId/crm/campaigns/'
     | '/organization/$orgId/crm/leads/'
     | '/organization/$orgId/crm/opportunities/'
     | '/organization/$orgId/data/diagnostics/'
@@ -1215,6 +1237,7 @@ export interface FileRouteTypes {
     | '/organization/$orgId/assembly-orders/copy/$orderId'
     | '/organization/$orgId/assembly-orders/edit/$orderId'
     | '/organization/$orgId/boms/edit/$bomId'
+    | '/organization/$orgId/crm/campaigns/$campaignId'
     | '/organization/$orgId/crm/leads/$leadId'
     | '/organization/$orgId/crm/opportunities/$opportunityId'
     | '/organization/$orgId/data/export/history'
@@ -1224,6 +1247,7 @@ export interface FileRouteTypes {
     | '/organization/$orgId/hr/positions/$positionId'
     | '/organization/$orgId/purchase-orders/edit/$orderId'
     | '/organization/$orgId/sales-orders/edit/$orderId'
+    | '/organization/$orgId/crm/campaigns'
     | '/organization/$orgId/crm/leads'
     | '/organization/$orgId/crm/opportunities'
     | '/organization/$orgId/data/diagnostics'
@@ -1321,6 +1345,7 @@ export interface FileRouteTypes {
     | '/organization/$orgId/assembly-orders/copy/$orderId'
     | '/organization/$orgId/assembly-orders/edit/$orderId'
     | '/organization/$orgId/boms/edit/$bomId'
+    | '/organization/$orgId/crm/campaigns/$campaignId'
     | '/organization/$orgId/crm/leads/$leadId'
     | '/organization/$orgId/crm/opportunities/$opportunityId'
     | '/organization/$orgId/data/export/history'
@@ -1330,6 +1355,7 @@ export interface FileRouteTypes {
     | '/organization/$orgId/hr/positions/$positionId'
     | '/organization/$orgId/purchase-orders/edit/$orderId'
     | '/organization/$orgId/sales-orders/edit/$orderId'
+    | '/organization/$orgId/crm/campaigns/'
     | '/organization/$orgId/crm/leads/'
     | '/organization/$orgId/crm/opportunities/'
     | '/organization/$orgId/data/diagnostics/'
@@ -1905,6 +1931,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OrganizationOrgIdBomsEditBomIdRouteImport
       parentRoute: typeof OrganizationOrgIdRouteRoute
     }
+    '/organization/$orgId/crm/campaigns/': {
+      id: '/organization/$orgId/crm/campaigns/'
+      path: '/crm/campaigns'
+      fullPath: '/organization/$orgId/crm/campaigns/'
+      preLoaderRoute: typeof OrganizationOrgIdCrmCampaignsIndexRouteImport
+      parentRoute: typeof OrganizationOrgIdRouteRoute
+    }
+    '/organization/$orgId/crm/campaigns/$campaignId': {
+      id: '/organization/$orgId/crm/campaigns/$campaignId'
+      path: '/crm/campaigns/$campaignId'
+      fullPath: '/organization/$orgId/crm/campaigns/$campaignId'
+      preLoaderRoute: typeof OrganizationOrgIdCrmCampaignsCampaignIdRouteImport
+      parentRoute: typeof OrganizationOrgIdRouteRoute
+    }
     '/organization/$orgId/crm/leads/': {
       id: '/organization/$orgId/crm/leads/'
       path: '/crm/leads'
@@ -2201,6 +2241,7 @@ interface OrganizationOrgIdRouteRouteChildren {
   OrganizationOrgIdAssemblyOrdersCopyOrderIdRoute: typeof OrganizationOrgIdAssemblyOrdersCopyOrderIdRoute
   OrganizationOrgIdAssemblyOrdersEditOrderIdRoute: typeof OrganizationOrgIdAssemblyOrdersEditOrderIdRoute
   OrganizationOrgIdBomsEditBomIdRoute: typeof OrganizationOrgIdBomsEditBomIdRoute
+  OrganizationOrgIdCrmCampaignsCampaignIdRoute: typeof OrganizationOrgIdCrmCampaignsCampaignIdRoute
   OrganizationOrgIdCrmLeadsLeadIdRoute: typeof OrganizationOrgIdCrmLeadsLeadIdRoute
   OrganizationOrgIdCrmOpportunitiesOpportunityIdRoute: typeof OrganizationOrgIdCrmOpportunitiesOpportunityIdRoute
   OrganizationOrgIdDataExportHistoryRoute: typeof OrganizationOrgIdDataExportHistoryRoute
@@ -2210,6 +2251,7 @@ interface OrganizationOrgIdRouteRouteChildren {
   OrganizationOrgIdHrPositionsPositionIdRoute: typeof OrganizationOrgIdHrPositionsPositionIdRoute
   OrganizationOrgIdPurchaseOrdersEditOrderIdRoute: typeof OrganizationOrgIdPurchaseOrdersEditOrderIdRoute
   OrganizationOrgIdSalesOrdersEditOrderIdRoute: typeof OrganizationOrgIdSalesOrdersEditOrderIdRoute
+  OrganizationOrgIdCrmCampaignsIndexRoute: typeof OrganizationOrgIdCrmCampaignsIndexRoute
   OrganizationOrgIdCrmLeadsIndexRoute: typeof OrganizationOrgIdCrmLeadsIndexRoute
   OrganizationOrgIdCrmOpportunitiesIndexRoute: typeof OrganizationOrgIdCrmOpportunitiesIndexRoute
   OrganizationOrgIdDataDiagnosticsIndexRoute: typeof OrganizationOrgIdDataDiagnosticsIndexRoute
@@ -2324,6 +2366,8 @@ const OrganizationOrgIdRouteRouteChildren: OrganizationOrgIdRouteRouteChildren =
     OrganizationOrgIdAssemblyOrdersEditOrderIdRoute:
       OrganizationOrgIdAssemblyOrdersEditOrderIdRoute,
     OrganizationOrgIdBomsEditBomIdRoute: OrganizationOrgIdBomsEditBomIdRoute,
+    OrganizationOrgIdCrmCampaignsCampaignIdRoute:
+      OrganizationOrgIdCrmCampaignsCampaignIdRoute,
     OrganizationOrgIdCrmLeadsLeadIdRoute: OrganizationOrgIdCrmLeadsLeadIdRoute,
     OrganizationOrgIdCrmOpportunitiesOpportunityIdRoute:
       OrganizationOrgIdCrmOpportunitiesOpportunityIdRoute,
@@ -2341,6 +2385,8 @@ const OrganizationOrgIdRouteRouteChildren: OrganizationOrgIdRouteRouteChildren =
       OrganizationOrgIdPurchaseOrdersEditOrderIdRoute,
     OrganizationOrgIdSalesOrdersEditOrderIdRoute:
       OrganizationOrgIdSalesOrdersEditOrderIdRoute,
+    OrganizationOrgIdCrmCampaignsIndexRoute:
+      OrganizationOrgIdCrmCampaignsIndexRoute,
     OrganizationOrgIdCrmLeadsIndexRoute: OrganizationOrgIdCrmLeadsIndexRoute,
     OrganizationOrgIdCrmOpportunitiesIndexRoute:
       OrganizationOrgIdCrmOpportunitiesIndexRoute,

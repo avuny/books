@@ -23,6 +23,7 @@ export type LeadDetailsViewCopy = {
   disqualifiedReasonLabel: string
   convertedCustomerLabel: string
   viewCustomerLabel: string
+  campaignLabel: string
   opportunitiesTitle: string
   noOpportunities: string
   createdLabel: string
@@ -47,6 +48,9 @@ export interface LeadDetailsViewProps {
   updatedAt: string
   onBack?: () => void
   onViewCustomer?: () => void
+  /** Attributed campaign name; shown only when the Lead has a campaign_id. */
+  campaignName?: string | null
+  onViewCampaign?: () => void
   /** Usually the lifecycle + edit actions; omit when the user can't act. */
   actions?: ReactNode
 }
@@ -65,6 +69,8 @@ export function LeadDetailsView({
   updatedAt,
   onBack,
   onViewCustomer,
+  campaignName,
+  onViewCampaign,
   actions,
 }: LeadDetailsViewProps) {
   if (isLoading) {
@@ -140,7 +146,7 @@ export function LeadDetailsView({
       <div className="grid gap-6 md:grid-cols-2">
         {/* Contact snapshot */}
         <div className="rounded-lg border border-border bg-card p-5 text-card-foreground">
-          <h2 className="mb-4 text-sm font-semibold uppercase tracking-wider text-muted-foreground">
+          <h2 className="mb-4 text-sm font-semibold tracking-wider text-muted-foreground uppercase">
             {copy.contactTitle}
           </h2>
           <dl className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
@@ -253,12 +259,33 @@ export function LeadDetailsView({
                 </dd>
               </div>
             ) : null}
+            {campaignName ? (
+              <div className="sm:col-span-2">
+                <dt className="text-xs text-muted-foreground">
+                  {copy.campaignLabel}
+                </dt>
+                <dd className="font-medium text-foreground">
+                  {onViewCampaign ? (
+                    <Button
+                      type="button"
+                      variant="link"
+                      className="h-auto p-0"
+                      onClick={onViewCampaign}
+                    >
+                      {campaignName}
+                    </Button>
+                  ) : (
+                    campaignName
+                  )}
+                </dd>
+              </div>
+            ) : null}
           </dl>
         </div>
 
         {/* Status history (from the lead record; no audit read endpoint exists yet) */}
         <div className="rounded-lg border border-border bg-card p-5 text-card-foreground">
-          <h2 className="mb-4 text-sm font-semibold uppercase tracking-wider text-muted-foreground">
+          <h2 className="mb-4 text-sm font-semibold tracking-wider text-muted-foreground uppercase">
             {copy.timelineTitle}
           </h2>
           <dl className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
@@ -285,12 +312,10 @@ export function LeadDetailsView({
 
       {/* Linked opportunities (summary only; the deal split owns the detail) */}
       <div className="rounded-lg border border-border bg-card p-5 text-card-foreground">
-        <h2 className="mb-4 text-sm font-semibold uppercase tracking-wider text-muted-foreground">
+        <h2 className="mb-4 text-sm font-semibold tracking-wider text-muted-foreground uppercase">
           {copy.opportunitiesTitle}
         </h2>
-        <p className="text-sm text-muted-foreground">
-          {copy.noOpportunities}
-        </p>
+        <p className="text-sm text-muted-foreground">{copy.noOpportunities}</p>
       </div>
     </div>
   )

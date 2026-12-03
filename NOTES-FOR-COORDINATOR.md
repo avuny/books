@@ -197,11 +197,12 @@ plain uuids with NO foreign keys, money rule N/A — days are
   text null. Partial unique index on `(org_id, idempotencyKey)`
   where not null (R6). Index `(org_id, employee_id, type_id)`.
 - Barrel `packages/db/src/schema/hr/index.ts` + `relations.ts`
-  updated; migration **0082** at branch time — the coordinator MUST
+  updated; migration **0083** (renumbered from 0082 on 2026-12-03 after PR #592
+  took 0082 on dev, D-9 merge-order rule) — the coordinator MUST
   re-verify the drizzle journal on fresh dev at assembly/merge time
-  (D-9 merge-order rule; the kickoff brief notes tax PRs #561–#563
-  landed after the 0081 attendance migration, so 0082 is NOT
-  re-verified here). Renumber if another PR lands first.
+  (the kickoff brief notes tax PRs #561–#563 landed after the 0081
+  attendance migration, so 0083 was NOT re-verified here). Renumber
+  if another PR lands first.
 - No statutory figures seeded (D-HR-8): no seed rows for statutory
   leave types; nothing is seeded by this module at all.
 

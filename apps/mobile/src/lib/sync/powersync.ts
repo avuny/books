@@ -7,7 +7,13 @@ import { getPowerSyncDrizzleDb, POWER_SYNC_DB_FILENAME, registerPowerSyncDrizzle
 import { getDbKey } from '../db/db-key';
 import { syncApi } from '../../api/sync';
 import { ApiError } from '../../api/client';
-import type { PowerSyncTokenResponse } from './types';
+import type {
+  PowerSyncConnectResult,
+  PowerSyncPort,
+  PowerSyncTokenResponse,
+} from '@avuny/sync';
+
+export type { PowerSyncConnectResult } from '@avuny/sync';
 
 /**
  * PowerSync — read sync only. Writes go through POST /sync/mutations
@@ -150,10 +156,6 @@ export async function getPowerSyncToken(
   }
 }
 
-export type PowerSyncConnectResult =
-  | { connected: true; streams: string[] }
-  | { connected: false; reason: 'not-configured' | 'no-endpoint' };
-
 /**
  * Phase 3 — connect PowerSync with a server-issued token.
  * Endpoint priority: the token response's `endpoint`, then
@@ -207,3 +209,29 @@ export async function connectPowerSyncWithServer(
   } as never);
   return { connected: true, streams: issued.streams };
 }
+
+/**
+ * The `PowerSyncPort` `@avuny/sync` runs against (see host.ts):
+ * the only place the PowerSync SDK is touched. `subscribeStatus`
+ * forwards the SDK's download state; the package engine fires its
+ * remote-change listeners when a download finishes (downloading
+ * true → false). `disconnect` is safe before init (no-op).
+ */
+export const powerSyncPort: PowerSyncPort = {
+  getToken: (orgId) => getPowerSyncToken(orgId),
+  connect: (orgId) => connectPowerSyncWithServer(orgId),
+  disconnect: async () => {
+    if (isPowerSyncDbInitialized()) {
+      await getPowerSyncDb().disconnect();
+    }
+  },
+  isInitialized: () => isPowerSyncDbInitialized(),
+  subscribeStatus: (listener) =>
+    getPowerSyncDb().registerListener({
+      statusChanged: (status) => listener({ downloading: status.downloading }),
+    }),
+  status: () => {
+    const current = getPowerSyncDb().currentStatus;
+    return { connected: current.connected, connecting: current.connecting };
+  },
+};

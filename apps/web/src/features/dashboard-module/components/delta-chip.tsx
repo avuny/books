@@ -4,7 +4,7 @@ import { ltr } from "./widget-card"
 
 const TONE = {
   good: "bg-success/15 text-success",
-  bad: "bg-destructive/15 text-destructive",
+  bad: "bg-destructive/15 text-[oklch(0.5_0.2_25)] dark:text-destructive",
   neutral: "bg-muted text-muted-foreground",
 } as const
 

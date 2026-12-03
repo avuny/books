@@ -25,11 +25,14 @@ function LeadDetailsPage() {
             params: { orgId, partyId },
           })
         }
+        onViewCampaign={(campaignId) =>
+          navigate({
+            to: "/organization/$orgId/crm/campaigns/$campaignId",
+            params: { orgId, campaignId },
+          })
+        }
       />
-      <ActivityTimeline
-        orgId={orgId}
-        parent={{ kind: "lead", id: leadId }}
-      />
+      <ActivityTimeline orgId={orgId} parent={{ kind: "lead", id: leadId }} />
     </div>
   )
 }

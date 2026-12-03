@@ -5,6 +5,7 @@ import {
   getCreateLeadDefaults,
   getUpdateLeadDefaults,
   toCreateLeadInput,
+  toUpdateLeadInput,
 } from "./lead-form-schema"
 
 const OWNER = "11111111-1111-4111-8111-111111111111"
@@ -60,7 +61,7 @@ describe("CreateLeadFormSchema", () => {
         email: "",
         phone: "",
         source: "",
-      }).success,
+      }).success
     ).toBe(false)
   })
 
@@ -73,7 +74,7 @@ describe("CreateLeadFormSchema", () => {
         email: "not-an-email",
         phone: "",
         source: "",
-      }).success,
+      }).success
     ).toBe(false)
     expect(
       CreateLeadFormSchema.safeParse({
@@ -83,7 +84,55 @@ describe("CreateLeadFormSchema", () => {
         email: "",
         phone: "12",
         source: "",
-      }).success,
+      }).success
+    ).toBe(false)
+  })
+
+  it("accepts an optional campaign id for first-touch attribution", () => {
+    const campaignId = "22222222-2222-4222-8222-222222222222"
+    const parsed = CreateLeadFormSchema.safeParse({
+      ownerId: OWNER,
+      contactName: "Jane Smith",
+      companyName: "",
+      email: "",
+      phone: "",
+      source: "",
+      campaignId,
+    })
+    expect(parsed.success).toBe(true)
+    if (parsed.success) {
+      expect(parsed.data.campaignId).toBe(campaignId)
+      expect(toCreateLeadInput(parsed.data).campaignId).toBe(campaignId)
+    }
+  })
+
+  it("turns a blank campaign id into undefined", () => {
+    const parsed = CreateLeadFormSchema.safeParse({
+      ownerId: OWNER,
+      contactName: "Jane Smith",
+      companyName: "",
+      email: "",
+      phone: "",
+      source: "",
+      campaignId: "",
+    })
+    expect(parsed.success).toBe(true)
+    if (parsed.success) {
+      expect(parsed.data.campaignId).toBeUndefined()
+    }
+  })
+
+  it("rejects a non-uuid campaign id", () => {
+    expect(
+      CreateLeadFormSchema.safeParse({
+        ownerId: OWNER,
+        contactName: "Jane Smith",
+        companyName: "",
+        email: "",
+        phone: "",
+        source: "",
+        campaignId: "not-a-uuid",
+      }).success
     ).toBe(false)
   })
 
@@ -96,7 +145,7 @@ describe("CreateLeadFormSchema", () => {
         email: "",
         phone: "",
         source: "SMOKE_SIGNAL",
-      }).success,
+      }).success
     ).toBe(false)
   })
 })
@@ -132,6 +181,23 @@ describe("lead form defaults", () => {
       email: "",
       phone: "+1 234 567 8900",
       source: "REFERRAL",
+      campaignId: "",
     })
+  })
+
+  it("never sends campaign_id on update (first-touch attribution)", () => {
+    const parsed = CreateLeadFormSchema.safeParse({
+      ownerId: OWNER,
+      contactName: "Jane Smith",
+      companyName: "",
+      email: "",
+      phone: "",
+      source: "",
+      campaignId: "22222222-2222-4222-8222-222222222222",
+    })
+    expect(parsed.success).toBe(true)
+    if (parsed.success) {
+      expect(toUpdateLeadInput(parsed.data)).not.toHaveProperty("campaignId")
+    }
   })
 })

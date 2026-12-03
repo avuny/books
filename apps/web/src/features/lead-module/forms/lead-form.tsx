@@ -26,6 +26,12 @@ export type LeadFormProps = {
   ownerCombobox: AsyncComboboxCopy
   /** Edit forms: the already-selected owner, so its name shows before the list loads. */
   ownerInitialOption?: ComboboxOption | null
+  /**
+   * Create form only: the campaign picker (DRAFT / ACTIVE campaigns).
+   * Omitted on edit — the picker is hidden once a Lead has a campaign_id.
+   */
+  campaignSource?: AsyncOptionsSource
+  campaignCombobox?: AsyncComboboxCopy
   onSubmit: (values: LeadFormValues) => void
   isPending: boolean
   /** Already localized. Shown in the form-level alert. */
@@ -39,6 +45,8 @@ export function LeadForm({
   ownerSource,
   ownerCombobox,
   ownerInitialOption,
+  campaignSource,
+  campaignCombobox,
   onSubmit,
   isPending,
   errorMessage,
@@ -111,6 +119,17 @@ export function LeadForm({
           options={copy.source.options}
           disabled={isPending}
         />
+        {campaignSource && campaignCombobox ? (
+          <AsyncComboboxField
+            control={form.control}
+            name="campaignId"
+            copy={copy.campaign}
+            comboboxCopy={campaignCombobox}
+            source={campaignSource}
+            disabled={isPending}
+            placeholder={copy.campaign.placeholder}
+          />
+        ) : null}
         <SubmitButton
           className="w-full"
           loading={isPending}
