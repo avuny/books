@@ -57,16 +57,18 @@ export async function seedBillOfMaterials(
   const category = await call<IdOnly>(request, account, "POST", `/itemCategory${org}/item-categories`, {
     name: `BOM ${tag}`,
   })
-  const makeItem = (name: string) =>
+  const makeItem = (name: string, extra: Record<string, unknown> = {}) =>
     call<IdOnly>(request, account, "POST", `/item${org}/items`, {
       name,
       categoryId: category.id,
       baseUnitId: unit.id,
+      ...extra,
     })
   const componentName = `Panel ${tag}`
   const outputName = `Cabinet ${tag}`
   const panel = await makeItem(componentName)
-  const cabinet = await makeItem(outputName)
+  // The BOM service rejects an output item that is not marked as assembled (R2).
+  const cabinet = await makeItem(outputName, { canAssembled: true })
 
   const costTypes = await call<Page<IdOnly & { isActive?: boolean }>>(
     request,
