@@ -22,7 +22,6 @@ i18n
     },
     ns: [
       "accounting",
-      "attendance",
       "assembly-cost-type",
       "assembly-order",
       "batch",

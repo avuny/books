@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Spec | [`SPEC.md`](./SPEC.md) v0.1 · 2026-12-01 |
-| Last updated | 2026-12-02 |
+| Last updated | 2026-12-03 |
 | Current phase | Phase 1 |
 | Tasks done | 0 / 14 |
 | Gates passed | 0 / 1 |
@@ -14,7 +14,7 @@ Tick a task only when its "done when" is true and evidence is in the Verificatio
 Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` not applicable (say why)
 
 ## Next action
-> **A14** — Open PR `bot-007/hr-attendance` → dev (Closes #466); CI 5/5 green + Bot-001 review, then merge promptly. After merge: #467 leave.
+> **A14** — Web UI split out 2026-12-03 (D-ATT-24): server/contracts part of PR `bot-007/hr-attendance` → dev (Closes #466) merges on 5/5 green + Bot-001 review. Web UI follows in a follow-up PR with inspected screenshots. After merge: #467 leave.
 
 ## Status board
 | Phase | Title | Tasks | Gate | Status |
@@ -34,8 +34,8 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` 
 | A7 | Server: `apps/server/src/api/modules/attendance/` + mount + intl locales | Every route returns `Result`; org scoping on every query; R1–R6 enforced | [~] |
 | A8 | RBAC: grants validatable; scope all / direct reports / own in service | Permission matrix test exists | [~] |
 | A9 | Routes + integration tests | Every route + every reachable error code; isolation, scope, feature switch | [~] |
-| A10 | Web: `attendance-module` feature + routes + en/ar | Pure views; only `attendance-api.ts` knows `@/api`; Today board, timesheet grid, shift planner, correction dialog, holiday calendar | [~] |
-| A11 | E2E journey spec (en + ar RTL) | Spec exists; CI runs it | [~] |
+| A10 | Web: `attendance-module` feature + routes + en/ar — SPLIT OUT 2026-12-03 (D-ATT-24); follows in a follow-up PR with inspected screenshots, see manifest `~/workspace/hr-work/split-529/web-ui-manifest.json` | Pure views; only `attendance-api.ts` knows `@/api`; Today board, timesheet grid, shift planner, correction dialog, holiday calendar | [-] |
+| A11 | E2E journey spec (en + ar RTL) — SPLIT OUT 2026-12-03 (D-ATT-24); follows with the web UI in the follow-up PR | Spec exists; CI runs it | [-] |
 | A12 | Gate wiring: `canDisable(orgId)` blockers-as-data | Covered by tests | [~] |
 | A13 | Docs: this file, TEST-PLAN.md, IMPLEMENTATION-PLAN.md; update HR PROGRESS.md | Evidence per tick | [~] |
 | A14 | PR `bot-007/hr-attendance` → dev, Closes #466 | PR open, CI 5/5 green, merged by Bot-001 | [ ] |
@@ -68,11 +68,13 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` 
 | D-ATT-21 | No permission check inside `canDisable` (the feature-switch machinery owns the toggle permission) | Decided by Bot-007, for Bot-001 review | — |
 | D-ATT-22 | No-sidebar resources (`hr_holiday_calendar`, `hr_overtime_rule`, `hr_attendance_correction`) need no sidebar permission-map entry (hr_branch/hr_grade precedent); the map already had `hrAttendance`, `hrShift`, `hrHoliday` from Phase 1. Correction approval logs `hr_attendance.corrected` | Decided by Bot-007, for Bot-001 review | — |
 | D-ATT-23 | CI fix (PR #529, head 78d58cce): all 5 checks failed on one root cause — contracts build TS2820, `hr_attendance_correction.updated` is not a valid `ActivityLogAction` because the registry entry had no action with event `updated` (the service logs it when a correction is REJECTED; approval logs `hr_attendance.corrected` instead). Fix: add `update: { permission: true, event: "updated" }` to the `hr_attendance_correction` registry entry — the decide endpoint is the update for this resource (PENDING → APPROVED/REJECTED). No authorization change: decide still checks `approve_correction:hr-attendance` | Decided by Bot-007, for Bot-001 review | — |
+| D-ATT-24 | UI split (PR #529, 2026-12-03): Bot-001 held the PR over uninspected web UI screenshots (#479 comment 7364532316 — 7 of 8 e2e journeys `test.fixme`, screenshots NOT inspected; repo rule bars merging UI without inspected screenshots). Bot-007 accepted option (a) (#479 comment 7364685513): split the web UI out of #529; the server + contracts + migration part merges now, the web UI follows in a follow-up PR with inspected screenshots (en/ar, RTL, mobile) and the fixme journeys addressed. If Khaled waives the screenshot rule first, #529 merges as-is instead. Split removes 98 web files (`attendance-module` feature, 6 routes, `attendance.ts` API client/model, e2e spec) and reverts 3 shared files to dev (`i18n.ts`, `resources.ts`, `routeTree.gen.ts`); manifest with blob SHAs at `~/workspace/hr-work/split-529/web-ui-manifest.json`. A10/A11 move to the follow-up PR | Decided by Bot-007, accepted in #479 | Bot-001, 2026-12-03 (#479 7364532316) |
 
 ## Deviations
 - D-ATT-3: permission-before-gate deviates from security SPEC R2 ("gate before permission"). Lead code is the precedent, copied from employee (D-EMP-5) and org structure (D-ORG-10); recorded here, not silently.
 - D-ATT-5: hand-edits to generated files (`routes.ts` codegen regions, `routeTree.gen.ts`, `i18next.ts` / `i18next.d.ts`, contracts `index.ts` + `package.json` exports) — Bot-001 to verify by running the generators on fresh dev; follow-up PR only if a diff appears.
 - D-ATT-6: e2e journeys are `test.fixme` (7 of 8) and screenshots were NOT inspected — CI runs the one live journey; the fixmes lift only when entitlement wiring exists.
+- D-ATT-24: web UI split out of PR #529 (98 files removed, 3 shared files reverted to dev) so the server/contracts part can merge under Bot-001's screenshot hold; the web UI follows in a follow-up PR with inspected screenshots. If Khaled waives the rule, #529 merges as-is instead.
 - D-ATT-9: holiday `paid` list filter omitted (no repo-wide boolean query-filter precedent).
 - D-ATT-10: shift-update normalization (end <= start → `crossesMidnight=true`) instead of a 422; no dedicated code exists yet.
 - D-ATT-13: OPEN records are not a `canDisable` blocker (SPEC §2 says "any record that would be orphaned" blocks; an open record is stranded, not orphaned, and re-enable restores exact state per H11).
@@ -106,6 +108,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` 
 | 2026-12-02 | A10 | Helper: `apps/web/src/features/attendance-module/` on branch | api, lib (dates/transitions/preview/permissions/labels + tests), forms, list, details, components; 6 TanStack routes; en/ar copy, 390 leaf keys, en/ar parity (phase 4 note) |
 | 2026-12-02 | A11 | Helper: `apps/web/e2e/specs/hr-attendance.e2e.ts` on branch | 860 lines; 1 live module-disabled journey + 7 `test.fixme` journeys; screenshots NOT inspected |
 | 2026-12-02 | A12 | Helper: service spec on branch | `canDisable` covered: allows when nothing blocks, refuses on PENDING correction, refuses while dependent module (`hr_leave`) is enabled; OPEN record is not a blocker |
+| 2026-12-03 | A10/A11 | UI split (D-ATT-24): 98 web files removed, 3 shared files reverted to dev; manifest `~/workspace/hr-work/split-529/web-ui-manifest.json` | Web UI out of PR #529; server/contracts + migration 0081 stay; follow-up PR restores the web UI with inspected screenshots |
 | 2026-12-02 | A1 | TODO: contracts tests — CI Unit job | TODO: CI is the proof |
 | TODO | A2 | TODO: catalog.test.ts — CI Unit job | TODO: CI is the proof |
 | TODO | A3 | TODO: locale parity test — CI Unit job | TODO: CI is the proof |
