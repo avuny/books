@@ -84,31 +84,43 @@
     "kinds": {
       "VAT": "ضريبة القيمة المضافة",
       "WITHHOLDING": "خصم من المنبع",
-      "EXCISE": "جدول",
-      "CUSTOM": "مخصص"
+      "INCOME": "ضريبة دخل",
+      "TABLE": "ضريبة جدول",
+      "STAMP": "دمغة",
+      "OTHER": "أخرى"
     },
     "directions": {
       "SALES": "مبيعات",
       "PURCHASES": "مشتريات",
-      "BOTH": "كلاهما"
+      "BOTH": "كلاهما",
+      "PAYROLL": "رواتب"
     },
     "behaviors": {
-      "EXCLUSIVE": "تضاف على السعر",
-      "INCLUSIVE": "ضمن السعر",
+      "ADDED": "تضاف على السعر",
+      "INCLUDED": "ضمن السعر",
+      "WITHHELD": "مخصومة",
       "EXEMPT": "معفى",
       "ZERO_RATED": "صفرية"
     },
     "withholdingBases": {
       "NET": "صافي المبلغ",
       "GROSS": "إجمالي المبلغ"
-    }
+    },
+    "edit": "تعديل",
+    "invalid": "أدخل الكود والاسمين"
   },
   "groups": {
     "title": "مجموعات الضريبة",
     "new": "مجموعة ضريبة جديدة",
     "members": "الأكواد الأعضاء",
     "membersHint": "المجموعة تطبق عدة أكواد كخيار واحد",
-    "deleteDraftOnly": "يمكن حذف المجموعة وهي مسودة فقط"
+    "deleteDraftOnly": "يمكن حذف المجموعة وهي مسودة فقط",
+    "bases": {
+      "NET": "على صافي المبلغ",
+      "NET_PLUS_PREVIOUS": "على الصافي مضافا إليه المكونات السابقة"
+    },
+    "invalid": "أدخل الكود والاسمين وعضوا واحدا على الأقل",
+    "base": "الأساس"
   },
   "classes": {
     "title": "فئات الضريبة",
@@ -117,7 +129,8 @@
     "kinds": {
       "ITEM": "صنف",
       "PARTY": "طرف"
-    }
+    },
+    "invalid": "أدخل الكود والاسمين"
   },
   "rules": {
     "title": "قواعد الضريبة",
@@ -130,7 +143,24 @@
     "result": "النتيجة",
     "resultCode": "كود الضريبة",
     "resultGroup": "مجموعة الضريبة",
-    "anyClass": "أي فئة"
+    "anyClass": "أي فئة",
+    "directions": {
+      "SALES": "مبيعات",
+      "PURCHASES": "مشتريات",
+      "BOTH": "كلاهما",
+      "PAYROLL": "رواتب"
+    },
+    "documentTypes": {
+      "SALES_ORDER": "أمر بيع",
+      "SALES_INVOICE": "فاتورة بيع",
+      "SALES_CREDIT_NOTE": "إشعار دائن بيع",
+      "PURCHASE_ORDER": "أمر شراء",
+      "PURCHASE_RECEIPT": "سند استلام",
+      "VENDOR_BILL": "فاتورة مورد",
+      "SUPPLIER_CREDIT_NOTE": "إشعار دائن مورد",
+      "EXPENSE": "مصروف"
+    },
+    "invalid": "أدخل الأولوية وتاريخ البدء والنتيجة"
   },
   "profiles": {
     "title": "الملفات الضريبية للأطراف",
@@ -140,8 +170,12 @@
     "partyClass": "فئة الطرف",
     "partyTypes": {
       "CUSTOMER": "عميل",
-      "SUPPLIER": "مورد"
-    }
+      "VENDOR": "مورد"
+    },
+    "invalid": "اختر طرفا",
+    "registrationNumber": "رقم التسجيل",
+    "taxOffice": "مأمورية الضرائب",
+    "withholdingApplies": "يسري الخصم"
   },
   "policy": {
     "title": "سياسة الضريبة",
@@ -164,6 +198,8 @@
     "taxTotal": "إجمالي الضريبة",
     "withheld": "المخصوم",
     "total": "الإجمالي",
-    "result": "النتيجة"
+    "result": "النتيجة",
+    "invalid": "اختر تاريخا وسطرا واحدا على الأقل بمبلغ وكود",
+    "invalidAmount": "المبالغ أعداد صحيحة بالوحدات الصغرى"
   }
 }

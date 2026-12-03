@@ -84,31 +84,43 @@
     "kinds": {
       "VAT": "VAT",
       "WITHHOLDING": "Withholding",
-      "EXCISE": "Excise",
-      "CUSTOM": "Custom"
+      "INCOME": "Income tax",
+      "TABLE": "Schedule tax",
+      "STAMP": "Stamp duty",
+      "OTHER": "Other"
     },
     "directions": {
       "SALES": "Sales",
       "PURCHASES": "Purchases",
-      "BOTH": "Both"
+      "BOTH": "Both",
+      "PAYROLL": "Payroll"
     },
     "behaviors": {
-      "EXCLUSIVE": "Added on top",
-      "INCLUSIVE": "Included in the price",
+      "ADDED": "Added on top",
+      "INCLUDED": "Included in the price",
+      "WITHHELD": "Withheld",
       "EXEMPT": "Exempt",
       "ZERO_RATED": "Zero rated"
     },
     "withholdingBases": {
       "NET": "Net amount",
       "GROSS": "Gross amount"
-    }
+    },
+    "edit": "Edit",
+    "invalid": "Fill code and both names"
   },
   "groups": {
     "title": "Tax groups",
     "new": "New tax group",
     "members": "Member codes",
     "membersHint": "A group applies several codes as one choice",
-    "deleteDraftOnly": "Only a draft group can be deleted"
+    "deleteDraftOnly": "Only a draft group can be deleted",
+    "bases": {
+      "NET": "On the net amount",
+      "NET_PLUS_PREVIOUS": "On net plus previous components"
+    },
+    "invalid": "Fill code, both names and at least one member",
+    "base": "Base"
   },
   "classes": {
     "title": "Tax classes",
@@ -117,7 +129,8 @@
     "kinds": {
       "ITEM": "Item",
       "PARTY": "Party"
-    }
+    },
+    "invalid": "Fill code and both names"
   },
   "rules": {
     "title": "Tax rules",
@@ -130,7 +143,24 @@
     "result": "Result",
     "resultCode": "Tax code",
     "resultGroup": "Tax group",
-    "anyClass": "Any class"
+    "anyClass": "Any class",
+    "directions": {
+      "SALES": "Sales",
+      "PURCHASES": "Purchases",
+      "BOTH": "Both",
+      "PAYROLL": "Payroll"
+    },
+    "documentTypes": {
+      "SALES_ORDER": "Sales order",
+      "SALES_INVOICE": "Sales invoice",
+      "SALES_CREDIT_NOTE": "Sales credit note",
+      "PURCHASE_ORDER": "Purchase order",
+      "PURCHASE_RECEIPT": "Purchase receipt",
+      "VENDOR_BILL": "Vendor bill",
+      "SUPPLIER_CREDIT_NOTE": "Supplier credit note",
+      "EXPENSE": "Expense"
+    },
+    "invalid": "Fill priority, start date and a result"
   },
   "profiles": {
     "title": "Party profiles",
@@ -140,8 +170,12 @@
     "partyClass": "Party class",
     "partyTypes": {
       "CUSTOMER": "Customer",
-      "SUPPLIER": "Supplier"
-    }
+      "VENDOR": "Vendor"
+    },
+    "invalid": "Pick a party",
+    "registrationNumber": "Registration number",
+    "taxOffice": "Tax office",
+    "withholdingApplies": "Withholding applies"
   },
   "policy": {
     "title": "Tax policy",
@@ -164,6 +198,8 @@
     "taxTotal": "Tax total",
     "withheld": "Withheld",
     "total": "Total",
-    "result": "Result"
+    "result": "Result",
+    "invalid": "Pick a date and at least one line with an amount and a code",
+    "invalidAmount": "Amounts are integers in minor units"
   }
 }

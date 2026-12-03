@@ -49,7 +49,7 @@ export const SYSTEM_PLANS: readonly SystemPlanDefinition[] = [
     isPurchasable: false,
     trialDays: 0,
     sort: 10,
-    modules: ["inventory"],
+    modules: ["inventory", "tax"],
     isDefaultForNewOrgs: true,
   },
   {
@@ -67,6 +67,7 @@ export const SYSTEM_PLANS: readonly SystemPlanDefinition[] = [
       "purchasing",
       "sales",
       "accounting",
+      "tax",
     ],
   },
   {
@@ -85,6 +86,7 @@ export const SYSTEM_PLANS: readonly SystemPlanDefinition[] = [
       "sales",
       "accounting",
       "assembly",
+      "tax",
     ],
   },
   {
