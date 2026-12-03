@@ -185,6 +185,21 @@ describe("campaign service", () => {
         t.service.activate(ACTOR, ORG, "campaign-1"),
     ],
     [
+      "complete",
+      (t: ReturnType<typeof setup>) =>
+        t.service.complete(ACTOR, ORG, "campaign-1"),
+    ],
+    [
+      "cancel",
+      (t: ReturnType<typeof setup>) =>
+        t.service.cancel(ACTOR, ORG, "campaign-1"),
+    ],
+    [
+      "restore",
+      (t: ReturnType<typeof setup>) =>
+        t.service.restore(ACTOR, ORG, "campaign-1"),
+    ],
+    [
       "addRecipient",
       (t: ReturnType<typeof setup>) =>
         t.service.addRecipient(ACTOR, ORG, "campaign-1", {
