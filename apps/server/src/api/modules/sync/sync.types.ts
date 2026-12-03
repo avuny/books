@@ -23,6 +23,7 @@ import type {
 } from "@avuny/contracts/stock-movement"
 import type { Tx } from "@avuny/db"
 import type { Result } from "@avuny/utils"
+import type { ConsumeDocumentQuotaResult } from "@avuny/entitlements"
 import type { createSyncRepository } from "./sync.repository.js"
 import type { createSyncService } from "./sync.service.js"
 import type { PowerSyncConfig } from "./sync.powersync.js"
@@ -156,7 +157,8 @@ export interface InvoicePort {
     actorId: string,
     orgId: string,
     deliveryId: string,
-    input: CreateSalesInvoiceFromDeliveryInput
+    input: CreateSalesInvoiceFromDeliveryInput,
+    opts?: { skipQuota?: boolean }
   ): Promise<Result<SalesInvoiceDto, string>>
   post(
     actorId: string,
@@ -204,7 +206,8 @@ export interface PaymentPort {
   create(
     actorId: string,
     orgId: string,
-    input: CreateCustomerPaymentInput
+    input: CreateCustomerPaymentInput,
+    opts?: { skipQuota?: boolean }
   ): Promise<Result<CustomerPaymentDto, string>>
   post(
     actorId: string,
@@ -232,6 +235,29 @@ export interface StockPort {
     input: PostStockMovementInput,
     tx?: Tx
   ): Promise<Result<StockMovementDto, string>>
+}
+
+/**
+ * POS-sale quota boundary (DOCUMENT-QUOTAS.md, rule 10). An offline
+ * POS sale consumes exactly one `pos_sale` unit
+ * (`limit.pos_sales_per_month`) when its invoice capture promotes —
+ * in the same transaction that flips the capture to PROMOTED, so a
+ * failed promotion consumes nothing and a retry counts once (the
+ * usage ledger is unique per org + quota key + document id).
+ *
+ * The quota key, source and overage behaviour are fixed in the
+ * production wiring (deps.ts), not by the caller: `source:
+ * "pos_sync"`, `allowOverage: true` — a finalized offline sale is
+ * never rejected on overage, the overage is recorded. The port
+ * receives only the document identity and its receipt time (the
+ * `capturedAt` from the capture patch, which decides the quota
+ * period); the period is never the sync time.
+ */
+export interface QuotaPort {
+  consume(
+    tx: Tx,
+    input: { orgId: string; documentId: string; createdAt?: Date }
+  ): Promise<ConsumeDocumentQuotaResult>
 }
 
 /**
@@ -322,6 +348,14 @@ export interface SyncServiceDeps {
   stock?: StockPort
   /** Phase 3: explicit fiscal-period pre-check (see PeriodPort). When absent, promotion still cannot post into a closed period — the journal write enforces it — but the failure surfaces mid-saga as JOURNAL_ENTRY_PERIOD_CLOSED instead of early as SYNC_PERIOD_CLOSED. */
   periods?: PeriodPort
+  /**
+   * POS-sale quota (see QuotaPort). Optional at the type level so
+   * existing unit-test fakes keep working; when absent, an invoice
+   * capture promotes without consuming a quota unit (the production
+   * wiring always provides it). A refusal from this port fails the
+   * promotion visibly — it never silently skips the count.
+   */
+  quota?: QuotaPort
   /**
    * PowerSync token-mint config override (RS256 JWK / audience /
    * TTL / dev flags). Unit tests pass a generated test key here;
