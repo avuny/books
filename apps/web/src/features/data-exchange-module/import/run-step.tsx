@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
+import { useQueryClient } from "@tanstack/react-query"
 
 import { Alert, AlertDescription } from "@workspace/ui/components/alert"
 import { CheckCircle2Icon, DownloadIcon, PlayIcon, RotateCcwIcon, XIcon } from "lucide-react"
@@ -19,6 +20,7 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 /** Validate, review, confirm, run and summarize. State lives in the job, so a reload can resume. */
 export function RunStep({ orgId, jobId }: { orgId: string; jobId: string }) {
+  const queryClient = useQueryClient()
   const { t } = useTranslation("data-exchange")
   const issueLabel = (code: string) => String(t(`import.run.issueCodes.${code}` as never, { defaultValue: code } as never))
   const [phase, setPhase] = useState<Phase>("validating")
@@ -89,6 +91,11 @@ export function RunStep({ orgId, jobId }: { orgId: string; jobId: string }) {
       setPhase("done")
     } catch (e) {
       fail(e)
+    } finally {
+      // Rows may be written even when the run stops early, and the imported records live in other
+      // modules' lists (items, customers, ...). Mark every cached list stale so an open or later
+      // screen refetches instead of showing the old rows for up to the default stale time.
+      void queryClient.invalidateQueries()
     }
   }
 
