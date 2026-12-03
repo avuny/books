@@ -20,6 +20,17 @@ const forbidden = () => fail({ error: RoleErrorCode.ROLE_PERMISSION_DENIED, msg:
 
 const isStatutory = (kind: TaxCodeKind) => (TAX_STATUTORY_KINDS as readonly string[]).includes(kind)
 
+/**
+ * A sign-off reviews the code as a whole: its rate set, the recoverable flag and the source
+ * ref (Khaled's review, 3 Dec 2026). A change to any of them clears the sign-off, and a
+ * statutory ACTIVE code drops back to DRAFT until a person signs the new state (D-TAX-3).
+ */
+function clearSignOffPatch(code: TaxCode): { signedOffBy: null; signedOffAt: null; status?: "DRAFT" } {
+  const patch: { signedOffBy: null; signedOffAt: null; status?: "DRAFT" } = { signedOffBy: null, signedOffAt: null }
+  if (isStatutory(code.kind as TaxCodeKind) && code.status === "ACTIVE") patch.status = "DRAFT"
+  return patch
+}
+
 export type CreateTaxCodeInput = {
   code: string
   nameEn: string
@@ -129,9 +140,14 @@ export function createTaxService(deps: TaxServiceDeps) {
     if (patch.nameAr !== undefined) set.nameAr = patch.nameAr.trim()
     if (patch.recoverable !== undefined) set.recoverable = patch.recoverable
     if (patch.sourceRef !== undefined) set.sourceRef = patch.sourceRef
+    const sensitive =
+      (patch.recoverable !== undefined && patch.recoverable !== code.recoverable) ||
+      (patch.sourceRef !== undefined && patch.sourceRef !== (code.sourceRef ?? null))
+    const signOffCleared = sensitive && !!code.signedOffBy
+    if (signOffCleared) Object.assign(set, clearSignOffPatch(code))
     const row = await repo.updateCode(orgId, taxCodeId, set)
     if (!row) return failWith(Err.TAX_CODE_NOT_FOUND)
-    await audit(orgId, actorId, "tax_code.updated", taxCodeId, { before: code, after: row })
+    await audit(orgId, actorId, "tax_code.updated", taxCodeId, { before: code, after: row, signOffCleared })
     return done(row)
   }
 
@@ -154,6 +170,7 @@ export function createTaxService(deps: TaxServiceDeps) {
    * Adds a rate row. A later open ended row closes the current open ended one in the same transaction (T5).
    * The code row is locked first, so two writers for one code are serialized and the overlap check holds.
    * A rate on a statutory code is data entered by a person: this method never invents a figure.
+   * Adding a rate to a signed-off code clears the sign-off (the rate set was part of the review).
    */
   async function createRate(actorId: string, orgId: string, input: CreateTaxRateInput): Promise<Result<TaxRate, Code>> {
     if (!(await can(actorId, orgId, "create:tax-rate"))) return forbidden()
@@ -169,6 +186,10 @@ export function createTaxService(deps: TaxServiceDeps) {
         { taxCodeId: input.taxCodeId, rateBps: input.rateBps, effectiveFrom: input.effectiveFrom, effectiveTo: input.effectiveTo ?? null, note: input.note ?? null },
         tx
       )
+      if (code.signedOffBy) {
+        await repo.updateCode(orgId, code.id, clearSignOffPatch(code), tx)
+        await audit(orgId, actorId, "tax_code.signoff_cleared", code.id, { reason: "rate_added", rateId: row.id })
+      }
       await audit(orgId, actorId, "tax_rate.created", row.id, { after: { taxCodeId: row.taxCodeId, rateBps: row.rateBps, effectiveFrom: row.effectiveFrom, effectiveTo: row.effectiveTo }, closed: plan.closeRateId })
       return done(row)
     })
