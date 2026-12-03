@@ -10,6 +10,7 @@ import {
   taxRates,
   taxRules,
   salesInvoices,
+  salesCreditNotes,
   journalEntryLines,
   accountMappings,
   type DB,
@@ -221,7 +222,7 @@ export function createTaxRepository({ db }: { db: DB }): TaxRepository {
         .select({
           documentType: taxLines.documentType,
           documentId: taxLines.documentId,
-          documentNumber: salesInvoices.number,
+          documentNumber: sql<string>`coalesce(${salesInvoices.number}, ${salesCreditNotes.number})`,
           lineId: taxLines.lineId,
           taxCodeId: taxLines.taxCodeId,
           code: taxCodes.code,
@@ -235,12 +236,24 @@ export function createTaxRepository({ db }: { db: DB }): TaxRepository {
         })
         .from(taxLines)
         .innerJoin(taxCodes, and(eq(taxCodes.orgId, taxLines.orgId), eq(taxCodes.id, taxLines.taxCodeId)))
-        .innerJoin(
+        .leftJoin(
           salesInvoices,
           and(eq(salesInvoices.orgId, taxLines.orgId), eq(salesInvoices.id, taxLines.documentId), eq(taxLines.documentType, "SALES_INVOICE"))
         )
-        .where(and(eq(taxLines.orgId, orgId), eq(salesInvoices.status, "POSTED"), gte(taxLines.taxDate, from), lte(taxLines.taxDate, to)))
-        .orderBy(asc(taxLines.taxDate), asc(salesInvoices.number), asc(taxLines.lineId), asc(taxLines.position))
+        .leftJoin(
+          salesCreditNotes,
+          and(eq(salesCreditNotes.orgId, taxLines.orgId), eq(salesCreditNotes.id, taxLines.documentId), eq(taxLines.documentType, "SALES_CREDIT_NOTE"))
+        )
+        .where(
+          and(
+            eq(taxLines.orgId, orgId),
+            // Only POSTED documents are reported. A reversed credit note nets out of the journal and is not listed.
+            or(eq(salesInvoices.status, "POSTED"), eq(salesCreditNotes.status, "POSTED")),
+            gte(taxLines.taxDate, from),
+            lte(taxLines.taxDate, to)
+          )
+        )
+        .orderBy(asc(taxLines.taxDate), asc(sql`coalesce(${salesInvoices.number}, ${salesCreditNotes.number})`), asc(taxLines.lineId), asc(taxLines.position))
       const rows = await (limit === undefined ? query : query.limit(limit))
       return rows.map(
         (r): TaxReportLine => ({
@@ -274,6 +287,17 @@ export function createTaxRepository({ db }: { db: DB }): TaxRepository {
                 AND EXISTS (
                   SELECT 1 FROM ${taxLines} t
                    WHERE t.org_id = i.org_id AND t.document_type = 'SALES_INVOICE' AND t.document_id = i.id
+                     AND t.tax_date >= ${from} AND t.tax_date <= ${to}
+                )
+             UNION
+             SELECT c.journal_entry_id
+               FROM ${salesCreditNotes} c
+              WHERE c.org_id = ${orgId}
+                AND c.status = 'POSTED'
+                AND c.journal_entry_id IS NOT NULL
+                AND EXISTS (
+                  SELECT 1 FROM ${taxLines} t
+                   WHERE t.org_id = c.org_id AND t.document_type = 'SALES_CREDIT_NOTE' AND t.document_id = c.id
                      AND t.tax_date >= ${from} AND t.tax_date <= ${to}
                 )
            )

@@ -169,6 +169,22 @@ export function createSalesCreditNoteService(deps: SalesCreditNoteServiceDeps) {
             tx
           )
           if (!journal.success) throw new PostingAbort(Err.SALES_CREDIT_NOTE_POSTING_FAILED)
+          if (deps.taxReversal) {
+            // T9: the credit takes its share of the invoice's own snapshot. An invoice without one is legacy and writes nothing.
+            const reversed = await deps.taxReversal.reverse(
+              orgId,
+              {
+                originalId: checked.data.invoice.id,
+                creditId: current.id,
+                taxDate: current.creditDate,
+                originalNetMinor: BigInt(checked.data.invoice.totalAmount) - BigInt(checked.data.invoice.taxAmount),
+                creditNetMinor: BigInt(checked.data.net),
+                creditTaxMinor: BigInt(checked.data.tax),
+              },
+              tx
+            )
+            if (!reversed.ok) throw new PostingAbort(Err.SALES_CREDIT_NOTE_TAX_REJECTED)
+          }
           await repo.updateHeader(
             orgId,
             id,

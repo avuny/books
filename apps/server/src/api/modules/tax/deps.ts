@@ -1,9 +1,10 @@
+import type { Tx } from "@avuny/db"
 import { db } from "../../db.js"
 import { activityLogService } from "../activity-log/index.js"
 import { permissionChecker } from "../role/index.js"
 import { createTaxRepository } from "./tax.repository.js"
 import { createTaxService, type TaxService } from "./tax.service.js"
-import type { TaxRepository } from "./tax.types.js"
+import type { TaxDocumentType, TaxRepository } from "./tax.types.js"
 
 let _repo: TaxRepository | undefined
 let _service: TaxService | undefined
@@ -25,5 +26,28 @@ export function getTaxService(): TaxService {
 export const taxService = new Proxy({} as TaxService, {
   get(_target, prop) {
     return (getTaxService() as any)[prop]
+  },
+})
+
+/** What a credit document needs from the tax module: write the credited share of the original snapshot (T9). */
+export interface TaxReversalPort {
+  reverse(
+    orgId: string,
+    input: {
+      originalId: string
+      creditId: string
+      taxDate: string
+      originalNetMinor: bigint
+      creditNetMinor: bigint
+      creditTaxMinor: bigint
+    },
+    tx: Tx
+  ): Promise<{ ok: true; written: number } | { ok: false; error: string }>
+}
+
+export const taxReversalAdapter = (originalType: TaxDocumentType, creditType: TaxDocumentType): TaxReversalPort => ({
+  async reverse(orgId, input, tx) {
+    const r = await getTaxService().reverseSnapshot(orgId, { ...input, originalType, creditType }, tx)
+    return r.success ? { ok: true, written: r.data.written } : { ok: false, error: String((r as any).error) }
   },
 })
