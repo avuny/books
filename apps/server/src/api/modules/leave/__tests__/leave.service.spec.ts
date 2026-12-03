@@ -101,7 +101,7 @@ const createTypeInput = {
   paid: true,
   requiresAttachment: false,
   maxConsecutiveDays: 10,
-  carryOverMode: "NONE",
+  carryOverMode: "NONE" as const,
 }
 
 const createRequestInput = {
