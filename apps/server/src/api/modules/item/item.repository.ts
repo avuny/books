@@ -414,6 +414,16 @@ export function createItemRepository({ db }: { db: DB }) {
       return !!row
     },
 
+    /** True when an item in single-unit mode already owns this collection (the hidden auto collection). */
+    async collectionBacksSingleItem(orgId: string, collectionId: string, tx?: Tx): Promise<boolean> {
+      const [row] = await exec(tx)
+        .select({ id: items.id })
+        .from(items)
+        .where(and(eq(items.orgId, orgId), eq(items.unitCollectionId, collectionId), eq(items.unitMode, "single")))
+        .limit(1)
+      return !!row
+    },
+
     async insertItem(values: NewItem, tx?: Tx): Promise<ItemWriteResult> {
       try {
         const [row] = await exec(tx).insert(items).values(values).returning()

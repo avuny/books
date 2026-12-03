@@ -20,6 +20,7 @@ const raw = {
     updatedAt: "2026-01-01T00:00:00Z",
   },
   unitCollectionId: "uc1",
+  unitMode: "single" as const,
   canAssembled: false,
   isReturnable: true,
   isInventoryTracked: true,

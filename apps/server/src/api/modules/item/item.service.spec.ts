@@ -14,6 +14,7 @@ const item = (o: Partial<Item> = {}): Item => ({
   barcode: null,
   baseUnitId: "u-kg",
   unitCollectionId: "c-1",
+  unitMode: "single",
   categoryId: "cat-1",
   canAssembled: false,
   isReturnable: true,
@@ -78,6 +79,7 @@ function setup() {
     nameTaken: vi.fn(async () => false),
     skuTaken: vi.fn(async () => false),
     barcodeTaken: vi.fn(async () => false),
+    collectionBacksSingleItem: vi.fn(async () => false),
     findSaleOptions: vi.fn(async () => []),
     insertItem: vi.fn(async () => ({ ok: true as const, row: item() })),
     updateItem: vi.fn(async () => ({ ok: true as const, row: item() })),
@@ -96,7 +98,7 @@ function setup() {
     listCollectionUnits: vi.fn(async () => []),
   }
   const categoryRepository = { findById: vi.fn(async () => category()) }
-  const stockHistory = { hasMovements: vi.fn(async () => false) }
+  const stockHistory = { hasMovements: vi.fn(async () => false), hasAnyTransaction: vi.fn(async () => false) }
   const activityLog = { log: vi.fn(async () => {}) }
   const permissions = { check: vi.fn(async () => true) }
   const openingStock = {
@@ -243,7 +245,7 @@ describe("itemService", () => {
         expect.anything()
       )
       expect(t.repository.insertItem).toHaveBeenCalledWith(
-        expect.objectContaining({ baseUnitId: "u-kg", unitCollectionId: "c-1", categoryId: "cat-1" }),
+        expect.objectContaining({ baseUnitId: "u-kg", unitCollectionId: "c-1", categoryId: "cat-1", unitMode: "single" }),
         expect.anything()
       )
       expect(t.repository.upsertSettings).toHaveBeenCalledWith(
@@ -261,9 +263,23 @@ describe("itemService", () => {
       await t.service.create("u1", "org-1", { ...rest, unitCollectionId: "c-9" })
       expect(t.unitRepository.insertCollection).not.toHaveBeenCalled()
       expect(t.repository.insertItem).toHaveBeenCalledWith(
-        expect.objectContaining({ baseUnitId: "u-m", unitCollectionId: "c-9" }),
+        expect.objectContaining({ baseUnitId: "u-m", unitCollectionId: "c-9", unitMode: "collection" }),
         expect.anything()
       )
+    })
+
+    it("the hidden collection of a single-unit item is not a valid collection choice", async () => {
+      t.repository.collectionBacksSingleItem.mockResolvedValue(true)
+      const { baseUnitId: _drop, ...rest } = createInput
+      const res = await t.service.create("u1", "org-1", { ...rest, unitCollectionId: "c-hidden" })
+      expect(res).toMatchObject({ success: false, error: "ITEM_UNIT_COLLECTION_INVALID" })
+      expect(t.repository.insertItem).not.toHaveBeenCalled()
+    })
+
+    it("an explicit unitMode must match the unit field that was sent", async () => {
+      const res = await t.service.create("u1", "org-1", { ...createInput, unitMode: "collection" })
+      expect(res).toMatchObject({ success: false, error: "ITEM_UNIT_INVALID" })
+      expect(t.repository.insertItem).not.toHaveBeenCalled()
     })
 
     it("an unknown collection is refused", async () => {
@@ -527,7 +543,7 @@ describe("itemService", () => {
     })
 
     it("weighted average cannot be chosen once the item has stock movements, and nothing is written", async () => {
-      t.stockHistory.hasMovements.mockResolvedValue(true)
+      t.stockHistory.hasAnyTransaction.mockResolvedValue(true)
       const res = await t.service.update("u1", "org-1", "item-1", { inventoryValuationMethod: "weighted_average" })
       expect(res).toMatchObject({ success: false, error: "ITEM_LOCKED_FIELD" })
       expect(t.repository.updateItem).not.toHaveBeenCalled()
@@ -573,8 +589,8 @@ describe("itemService", () => {
       expect(res).toMatchObject({ success: true })
     })
 
-    it("unit and tracking changes are refused once the item has stock movements", async () => {
-      t.stockHistory.hasMovements.mockResolvedValue(true)
+    it("tracking changes are refused once the item has any transaction", async () => {
+      t.stockHistory.hasAnyTransaction.mockResolvedValue(true)
       const res = await t.service.update("u1", "org-1", "item-1", { isBatchTracked: true })
       expect(res).toMatchObject({ success: false, error: "ITEM_LOCKED_FIELD" })
       expect(t.repository.updateItem).not.toHaveBeenCalled()
@@ -598,16 +614,41 @@ describe("itemService", () => {
       expect(res).toMatchObject({ success: false, error: "ITEM_EXPIRY_REQUIRES_BATCH_AND_TRACKING" })
     })
 
-    it("switching to another base unit builds a new collection and writes the unit pair together", async () => {
-      t.unitRepository.findUnitsByIds.mockResolvedValue([unit({ id: "u-g", name: "Gram", symbol: "g" })])
-      t.unitRepository.insertCollection.mockResolvedValue(collection({ id: "c-2", baseUnitId: "u-g" }))
-      await t.service.update("u1", "org-1", "item-1", { baseUnitId: "u-g" })
-      expect(t.repository.updateItem).toHaveBeenCalledWith(
-        "org-1",
-        "item-1",
-        { baseUnitId: "u-g", unitCollectionId: "c-2" },
-        expect.anything()
-      )
+    it("a different base unit is refused and nothing is written (the unit never changes on update)", async () => {
+      const res = await t.service.update("u1", "org-1", "item-1", { baseUnitId: "u-g" })
+      expect(res).toMatchObject({ success: false, error: "ITEM_UNIT_MODE_LOCKED" })
+      expect(t.repository.updateItem).not.toHaveBeenCalled()
+      expect(t.unitRepository.insertCollection).not.toHaveBeenCalled()
+    })
+
+    it("a different base unit on an item with any transaction is ITEM_BASE_UNIT_LOCKED", async () => {
+      t.stockHistory.hasAnyTransaction.mockResolvedValue(true)
+      const res = await t.service.update("u1", "org-1", "item-1", { baseUnitId: "u-g" })
+      expect(res).toMatchObject({ success: false, error: "ITEM_BASE_UNIT_LOCKED" })
+      expect(t.repository.updateItem).not.toHaveBeenCalled()
+    })
+
+    it("a different unit collection is refused with ITEM_UNIT_MODE_LOCKED", async () => {
+      t.stockHistory.hasAnyTransaction.mockResolvedValue(true)
+      const res = await t.service.update("u1", "org-1", "item-1", { unitCollectionId: "c-other" })
+      expect(res).toMatchObject({ success: false, error: "ITEM_UNIT_MODE_LOCKED" })
+      expect(t.repository.updateItem).not.toHaveBeenCalled()
+    })
+
+    it("sending the unit the item already has is not a change", async () => {
+      const current = item()
+      t.repository.findById.mockResolvedValue(current)
+      const res = await t.service.update("u1", "org-1", "item-1", { baseUnitId: current.baseUnitId, description: "x" })
+      expect(res).not.toMatchObject({ success: false })
+      expect(t.repository.updateItem).toHaveBeenCalled()
+    })
+
+    it("a draft document (any transaction, no posted movement) locks tracking fields", async () => {
+      t.stockHistory.hasMovements.mockResolvedValue(false)
+      t.stockHistory.hasAnyTransaction.mockResolvedValue(true)
+      const res = await t.service.update("u1", "org-1", "item-1", { inventoryValuationMethod: "weighted_average" })
+      expect(res).toMatchObject({ success: false, error: "ITEM_LOCKED_FIELD" })
+      expect(t.repository.updateItem).not.toHaveBeenCalled()
     })
 
     it("default prices go to the item row", async () => {

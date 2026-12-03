@@ -12,6 +12,7 @@ import {
   ITEM_SKU_MAX_LENGTH,
   ITEM_SKU_MIN_LENGTH,
   ITEM_SEARCH_MAX_LENGTH,
+  ITEM_UNIT_MODES,
   ITEM_UNIT_PRICES_MAX,
 } from "./constants.js"
 import { UNIT_QUANTITY_PATTERN } from "../unit/constants.js"
@@ -139,6 +140,11 @@ export const CreateItemSchema = z
      */
     baseUnitId: id.optional(),
     unitCollectionId: id.optional(),
+    /**
+     * Optional. Derived from which unit field is sent. When sent it must match: "single" needs
+     * baseUnitId, "collection" needs unitCollectionId.
+     */
+    unitMode: z.enum(ITEM_UNIT_MODES).optional(),
     canAssembled: z.boolean().default(false),
     isReturnable: z.boolean().default(true),
     isInventoryTracked: z.boolean().default(true),
@@ -161,6 +167,15 @@ export const CreateItemSchema = z
     message: "Provide exactly one of baseUnitId or unitCollectionId",
     path: ["baseUnitId"],
   })
+  .refine(
+    (v) =>
+      v.unitMode === undefined ||
+      (v.unitMode === "single" ? v.baseUnitId !== undefined : v.unitCollectionId !== undefined),
+    {
+      message: "unitMode single needs baseUnitId and unitMode collection needs unitCollectionId",
+      path: ["unitMode"],
+    }
+  )
   .refine((v) => !v.isExpiryTracked || (v.isInventoryTracked && v.isBatchTracked), {
     message: "Expiry tracking requires both inventory tracking and batch tracking",
     path: ["isExpiryTracked"],
@@ -175,7 +190,7 @@ export const UpdateItemSchema = z
     sku: sku.nullable().optional(),
     barcode: barcode.nullable().optional(),
     categoryId: id.optional(),
-    /** Unit fields are locked once the item has stock movements. Provide at most one. */
+    /** Unit fields never change on update (mode, base unit, collection are locked). Sending a different value is rejected. */
     baseUnitId: id.optional(),
     unitCollectionId: id.optional(),
     canAssembled: z.boolean().optional(),
@@ -219,6 +234,8 @@ export const ItemDtoSchema = z.object({
   categoryName: z.string(),
   baseUnit: UnitDtoSchema,
   unitCollectionId: id,
+  /** Chosen at create, never changes (U0). */
+  unitMode: z.enum(ITEM_UNIT_MODES),
   canAssembled: z.boolean(),
   isReturnable: z.boolean(),
   isInventoryTracked: z.boolean(),
