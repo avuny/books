@@ -192,6 +192,8 @@ export function RunStep({ orgId, jobId }: { orgId: string; jobId: string }) {
             {job.failedCount > 0 ? t("import.run.doneErrors") : t("import.run.done")}
           </p>
           <p>{fill(t("import.run.created"), { count: job.createdCount })}</p>
+          {job.mode !== "CREATE_ONLY" ? <p>{fill(t("import.run.updated"), { count: job.updatedCount })}</p> : null}
+          {job.unchangedCount > 0 ? <p>{fill(t("import.run.unchanged"), { count: job.unchangedCount })}</p> : null}
           {job.failedCount > 0 ? <p>{fill(t("import.run.failed"), { count: job.failedCount })}</p> : null}
           {job.failedCount > 0 || job.invalidRows > 0 ? (
             <Button variant="outline" onClick={() => void downloadRejected()}>
