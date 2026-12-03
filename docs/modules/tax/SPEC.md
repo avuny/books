@@ -52,6 +52,7 @@ Input: lines (net or gross amount minor, quantity not needed, tax_code or group 
 - A document keeps its snapshot. Reversal and credit notes use the snapshot of the original document, not the current rate (T9).
 - A date with no rate for an ACTIVE code is refused with `TAX_RATE_NOT_EFFECTIVE`, not silently zero.
 - Activation of any code of kind `VAT`, `WITHHOLDING`, `INCOME`, `TABLE` or `STAMP` requires sign-off recorded by a user with `signoff:tax_code`. A bot cannot sign off (D-TAX-3).
+- The sign-off reviews the code as a whole: its rate set, the recoverable flag and the source ref. Adding a rate or changing one of those fields clears the sign-off; a statutory ACTIVE code returns to DRAFT until a person re-signs (review, 3 Dec 2026).
 
 ## 7. Integration contracts (how other modules use it)
 | Module | Use |

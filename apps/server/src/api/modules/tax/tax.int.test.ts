@@ -117,7 +117,9 @@ describe("tax storage and service (integration)", { timeout: 120_000 }, () => {
       expect(w.success).toBe(true)
     })
 
+    // A new rate clears the sign-off and returns the code to DRAFT; a person re-signs the new rate set.
     await service.createRate(actorA, orgA, { taxCodeId: c.id, rateBps: TEST_RATE_12, effectiveFrom: "2026-07-01" })
+    await activate(orgA, c.id)
     const late = await service.calculate(orgA, req("2026-03-01"))
     const current = await service.calculate(orgA, req("2026-08-01"))
     if (!late.success || !current.success) throw new Error("calc")
