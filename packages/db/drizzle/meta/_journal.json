@@ -589,6 +589,13 @@
       "when": 1796262572555,
       "tag": "0083_tax_sales_adoption",
       "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "7",
+      "when": 1796312516867,
+      "tag": "0084_platform_audit_truncate_guard_restore",
+      "breakpoints": true
     }
   ]
 }
