@@ -301,3 +301,95 @@ describe("every template", () => {
     for (const name of accepted) expect(covered.has(name)).toBe(true)
   })
 })
+
+describe("taxLines (tax module T5)", () => {
+  const sale = { event: "sale_revenue", grossRevenueMinor: "100000", discountMinor: "0", settlement: "receivable" }
+
+  it("one OUTPUT_TAX component posts exactly like the legacy taxMinor path", () => {
+    const legacy = template({ ...sale, taxMinor: "14000" })
+    const lines = template({ ...sale, taxLines: [{ mappingKey: "OUTPUT_TAX", minor: "14000" }] })
+    expect(shape(lines.lines)).toEqual(shape(legacy.lines))
+  })
+
+  it("posts one line per component to its own key and balances", () => {
+    const t = template({
+      ...sale,
+      taxLines: [
+        { mappingKey: "OUTPUT_TAX", minor: "14000" },
+        { mappingKey: "TAX_PAYABLE_OTHER", minor: "500" },
+      ],
+    })
+    expect(shape(t.lines)).toEqual([
+      "Dr ACCOUNTS_RECEIVABLE 114500",
+      "Cr SALES_REVENUE 100000",
+      "Cr OUTPUT_TAX 14000",
+      "Cr TAX_PAYABLE_OTHER 500",
+    ])
+    expect(sum(t.lines, "debit")).toBe(sum(t.lines, "credit"))
+  })
+
+  it("drops zero components", () => {
+    const t = template({
+      ...sale,
+      taxLines: [
+        { mappingKey: "OUTPUT_TAX", minor: "14000" },
+        { mappingKey: "TAX_PAYABLE_OTHER", minor: "0" },
+      ],
+    })
+    expect(shape(t.lines)).not.toContain("Cr TAX_PAYABLE_OTHER 0")
+    expect(t.lines.some((l) => l.mappingKey === "TAX_PAYABLE_OTHER")).toBe(false)
+  })
+
+  it("purchase side: input tax and non-recoverable tax each debit their own key", () => {
+    const legacy = template({ event: "purchase_invoice", goodsMinor: "1000", taxMinor: "140" })
+    const split = template({
+      event: "purchase_invoice",
+      goodsMinor: "1000",
+      taxLines: [{ mappingKey: "INPUT_TAX", minor: "140" }],
+    })
+    expect(shape(split.lines)).toEqual(shape(legacy.lines))
+    const mixed = template({
+      event: "purchase_invoice",
+      goodsMinor: "1000",
+      taxLines: [
+        { mappingKey: "INPUT_TAX", minor: "100" },
+        { mappingKey: "TAX_EXPENSE_NONRECOVERABLE", minor: "40" },
+      ],
+    })
+    expect(shape(mixed.lines)).toEqual([
+      "Dr INVENTORY_ASSET 1000",
+      "Dr INPUT_TAX 100",
+      "Dr TAX_EXPENSE_NONRECOVERABLE 40",
+      "Cr ACCOUNTS_PAYABLE 1140",
+    ])
+  })
+
+  it("returns reverse each component on the opposite side", () => {
+    const t = template({
+      event: "sale_return_revenue",
+      netMinor: "1000",
+      settlement: "bank",
+      taxLines: [
+        { mappingKey: "OUTPUT_TAX", minor: "140" },
+        { mappingKey: "TAX_PAYABLE_OTHER", minor: "5" },
+      ],
+    })
+    expect(shape(t.lines)).toEqual([
+      "Dr SALES_RETURNS 1000",
+      "Dr OUTPUT_TAX 140",
+      "Dr TAX_PAYABLE_OTHER 5",
+      "Cr BANK 1145",
+    ])
+  })
+
+  it("the new mapping keys are appended after the existing ones", () => {
+    const tail = ACCOUNT_MAPPING_KEYS.slice(-5)
+    expect(tail).toEqual([
+      "WITHHOLDING_TAX_RECEIVABLE",
+      "WITHHOLDING_TAX_PAYABLE",
+      "TAX_PAYABLE_OTHER",
+      "TAX_EXPENSE_NONRECOVERABLE",
+      "INCOME_TAX_PAYABLE_EMPLOYEES",
+    ])
+  })
+})

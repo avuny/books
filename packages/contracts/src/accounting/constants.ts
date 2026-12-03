@@ -79,6 +79,13 @@ export const ACCOUNT_MAPPING_KEYS = [
   "INVENTORY_VALUATION_ADJUSTMENT",
   "PURCHASE_PRICE_VARIANCE",
   "ASSEMBLY_COST_ABSORBED",
+  // Tax module (docs/modules/tax/ACCOUNTING.md): unmapped until an admin maps them,
+  // posting a component naming an unmapped key refuses with ACCOUNT_MAPPING_MISSING.
+  "WITHHOLDING_TAX_RECEIVABLE",
+  "WITHHOLDING_TAX_PAYABLE",
+  "TAX_PAYABLE_OTHER",
+  "TAX_EXPENSE_NONRECOVERABLE",
+  "INCOME_TAX_PAYABLE_EMPLOYEES",
 ] as const
 export type AccountMappingKey = (typeof ACCOUNT_MAPPING_KEYS)[number]
 

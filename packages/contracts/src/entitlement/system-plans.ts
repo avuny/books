@@ -135,4 +135,10 @@ export const STARTER_FEATURES: readonly {
   },
   // Attachments: on for every system plan. Limits (file size, storage) are plan data.
   { key: "feature.attachments", value: true },
+  // Custom roles: a paid-plan feature (Pro and above). Free keeps the three system roles.
+  {
+    key: "feature.custom_roles",
+    value: true,
+    plans: ["pro", "max", "legacy"],
+  },
 ]

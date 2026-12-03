@@ -14,7 +14,7 @@ Tick a task only when its "done when" is true and evidence is in the Verificatio
 Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` not applicable (say why)
 
 ## Next action
-> Everything planned for phases 0 to 15 has merged work on dev (see the board and the phase sections). Not done and not claimed: a click-test of the screens in the real app, runs with real layout 1, layout 2 or layout 3 exports, a deploy, and the remaining acceptance gates not yet re-checked. Browser coverage (Playwright, real browser, real API, real database) is listed in the section "Browser coverage" at the end of this file, with its gaps. Still not done and not claimed: update-on-match by import (the screen has no mode for it), a large export job (over 2,000 rows), the reconciliation mismatch and not-verified outcomes in a browser, a click-test of the real app by a person, runs with real layout 1, layout 2 or layout 3 files, and a deploy.
+> Everything planned for phases 0 to 15 has merged work on dev (see the board and the phase sections). Not done and not claimed: a click-test of the screens in the real app, runs with real layout 1, layout 2 or layout 3 exports, a deploy, and the remaining acceptance gates not yet re-checked. Browser coverage (Playwright, real browser, real API, real database) is listed in the section "Browser coverage" at the end of this file, with its gaps. Still not done and not claimed: a large export job (over 2,000 rows), the reconciliation mismatch and not-verified outcomes in a browser, a click-test of the real app by a person, runs with real layout 1, layout 2 or layout 3 files, and a deploy.
 
 ## Status board
 | Phase | Title | Gate | Status |
@@ -454,7 +454,7 @@ Run in CI against the real API and a real database. Files are synthetic and buil
 | data-export-options.e2e.ts | Chosen fields, semicolon delimiter, with and without a byte order mark |
 
 Gaps, not covered and not claimed:
-- Update-on-match: the import screen has no mode for it. Existing records are always skipped as "already exists" (create-only). The server has CREATE_ONLY and UPDATE_ONLY; nothing in the UI picks one.
+- Update-on-match: the import screen now has a mode (add new only, update existing only, update and add) for the types that have an update writer (units, customers, vendors, items, item categories, payment terms, accounts, warehouses). Playwright covers update only and update-and-add on vendors. Not covered in a browser: the other types, items with opening stock columns, what a blank cell in a mapped column does on update, and a person click-test.
 - Large export: the background job path for over 2,000 rows is not run in a browser (heavy and slow in CI).
 - Reconciliation: only the passed case for one row. Mismatch and not-verified (over 500 rows) are covered by unit specs only, because a mismatch cannot be produced through the product.
 - Contact columns of parties, opening stock columns of items, ambiguous references, the history page panel, the package import side, opening balance and full package scopes.

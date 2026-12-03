@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest"
 import type { ImportJob } from "@avuny/db"
 import { createDataExchangeService, sanitizeFileName } from "./data-exchange.service.js"
 import type { DataExchangeRepository } from "./data-exchange.types.js"
+import { IMPORT_UPDATE_ENTITIES } from "@avuny/contracts"
+import { UPDATABLE } from "./update-fields.js"
 
 const ORG = "11111111-1111-4111-8111-111111111111"
 const ME = "22222222-2222-4222-8222-222222222222"
@@ -56,7 +58,10 @@ function setup(held: string[], openJobs = 0) {
   const service = createDataExchangeService({
     repository,
     permissions: { check: async (_a, key) => held.includes(key) },
-    entities: [{ key: "item", label: { en: "Items", ar: "الأصناف" } }],
+    entities: [
+      { key: "item", label: { en: "Items", ar: "الأصناف" } },
+      { key: "journal_entry", label: { en: "Journal entries", ar: "القيود" } },
+    ],
     targets: () => [
       { key: "name", label: { en: "Name", ar: "الاسم" }, required: true, importable: true, type: "text" },
       { key: "sku", label: { en: "SKU", ar: "رمز" }, required: false, importable: true, type: "text" },
@@ -73,6 +78,7 @@ const body = {
   fileSha256: SHA,
   parseSettings: { format: "csv" as const, encoding: "utf-8", delimiter: ",", quote: '"', headerRow: 1 },
   sourceSystem: "generic" as const,
+  mode: "CREATE_ONLY" as const,
 }
 const KEYS = ["import:item", "create:item"]
 
@@ -81,6 +87,33 @@ describe("import upload", () => {
     expect((await setup(["import:item"]).service.createJob(ME, ORG, body)).success).toBe(false)
     expect((await setup(["create:item"]).service.createJob(ME, ORG, body)).success).toBe(false)
     expect((await setup(KEYS).service.createJob(ME, ORG, body)).success).toBe(true)
+  })
+
+  it("stores the chosen mode and defaults to create only", async () => {
+    const keys = [...KEYS, "update:item"]
+    const a = (await setup(keys).service.createJob(ME, ORG, body)) as any
+    expect(a.data.mode).toBe("CREATE_ONLY")
+    for (const mode of ["UPDATE_ONLY", "UPSERT"] as const) {
+      const r = (await setup(keys).service.createJob(ME, ORG, { ...body, mode })) as any
+      expect(r.data.mode).toBe(mode)
+    }
+  })
+
+  it("needs the update key to change existing records", async () => {
+    for (const mode of ["UPDATE_ONLY", "UPSERT"] as const) {
+      expect(await setup(KEYS).service.createJob(ME, ORG, { ...body, mode })).toMatchObject({ success: false, error: "DATA_EXCHANGE_FORBIDDEN" })
+    }
+    expect((await setup(KEYS).service.createJob(ME, ORG, body)).success).toBe(true)
+  })
+
+  it("refuses update modes for types that have no update writer", async () => {
+    const keys = ["import:accounting", "create:accounting", "update:accounting"]
+    const r = await setup(keys).service.createJob(ME, ORG, { ...body, entity: "journal_entry", mode: "UPDATE_ONLY" })
+    expect(r).toMatchObject({ success: false, error: "IMPORT_MODE_UNSUPPORTED" })
+  })
+
+  it("keeps the update entity list in step with the writers", () => {
+    expect([...IMPORT_UPDATE_ENTITIES].sort()).toEqual(Object.keys(UPDATABLE).sort())
   })
 
   it("refuses an entity without a descriptor", async () => {
