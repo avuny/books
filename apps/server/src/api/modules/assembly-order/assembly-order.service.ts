@@ -22,6 +22,7 @@ import {
   type AssemblyPreviewResponse,
   type AssemblyTraceResponse,
   type CreateAssemblyOrderInput,
+  type ReverseAssemblyOrderInput,
   type UpdateAssemblyOrderInput,
 } from "@avuny/contracts"
 import { businessToday, currencyMinorUnitExponent } from "@avuny/contracts/accounting"
@@ -821,6 +822,158 @@ export function createAssemblyOrderService(deps: AssemblyOrderServiceDeps) {
         const detail = await detailOf(orgId, id, tx)
         return ok({ data: detail! })
       })
+    },
+
+    /**
+     * SPEC 9.4, R27 to R29 (AC11, AC12), one transaction. The reverse is allowed only while the
+     * whole output is untouched (R28); otherwise it is blocked with ASSEMBLY_OUTPUT_ALREADY_USED
+     * naming the documents that used it. Order: reverse the produce movement and consume the
+     * output layer back, reverse the consume movement and restore the component allocations at
+     * their original value, reverse the journal. Weighted average items cost the reversal inside
+     * the movement post; FIFO items go through the costing port calls below.
+     */
+    async reverse(actorId: string, orgId: string, id: string, input: ReverseAssemblyOrderInput): Promise<Result<AssemblyOrderDetailDto, Code>> {
+      if (!(await can(actorId, P.REVERSE, orgId))) return forbidden()
+      const stockPort = deps.stock
+      const costingPort = deps.costing
+      const accountingPort = deps.accounting
+      if (!stockPort?.reverse || !costingPort || !accountingPort) {
+        throw new Error("The assembly reverse ports are not wired")
+      }
+      class ReverseAbort extends Error {
+        constructor(readonly code: Err, readonly vars?: Record<string, string>) {
+          super(code)
+        }
+      }
+      try {
+        const result = await repo.transaction(async (tx) => {
+          const locked = await repo.lockById(orgId, id, tx)
+          if (!locked) return failWith(Err.ASSEMBLY_ORDER_NOT_FOUND)
+          // R27: only POSTED orders can be reversed, once.
+          if (locked.status === "REVERSED") return failWith(Err.ASSEMBLY_ORDER_ALREADY_REVERSED)
+          if (locked.status !== "POSTED") return failWith(Err.ASSEMBLY_ORDER_NOT_POSTED)
+          const agg = await repo.findAggregate(orgId, id, tx)
+          const output = agg?.outputs[0]
+          if (!agg || !output || !locked.produceMovementId || !locked.consumeMovementId) {
+            return failWith(Err.ASSEMBLY_ORDER_NOT_POSTED)
+          }
+
+          // R28: the whole output must be untouched.
+          // 1. the full produced quantity is still on hand and not reserved at the output
+          //    location (and batch, when tracked).
+          const outItem = await deps.items.findItem(orgId, output.itemId, tx)
+          const available = await deps.inventory.availableBaseQty(orgId, output.itemId, output.toLocationId, tx)
+          if (toScaled6(available) < toScaled6(output.baseQty)) {
+            return failWith(Err.ASSEMBLY_OUTPUT_ALREADY_USED, { documents: output.itemId })
+          }
+          // 2. no movement after the produce took the output item out of its location/batch.
+          const usages = await repo.findOutputUsages(
+            orgId,
+            {
+              itemId: output.itemId,
+              toLocationId: output.toLocationId,
+              batchId: outItem?.isBatchTracked ? output.resultBatchId : null,
+              produceMovementId: locked.produceMovementId,
+            },
+            tx
+          )
+          if (usages.length > 0) {
+            const documents = usages.map((u) => u.sourceRef ?? u.sourceType ?? "?").join(", ")
+            return failWith(Err.ASSEMBLY_OUTPUT_ALREADY_USED, { documents })
+          }
+          // 3. the output layer is untouched (FIFO; weighted average has no layers).
+          const outWA = await costingPort.isWeightedAverage(orgId, output.itemId, tx)
+          let outputLayers: { id: string; receivedQty: string; remainingQty: string }[] = []
+          if (!outWA && output.resultMovementLineId) {
+            outputLayers = await costingPort.getLayersBySourceLine(orgId, output.resultMovementLineId, tx)
+            if (outputLayers.some((l) => toScaled6(l.remainingQty) !== toScaled6(l.receivedQty))) {
+              return failWith(Err.ASSEMBLY_OUTPUT_ALREADY_USED, { documents: locked.number })
+            }
+          }
+          // 5 (checked before the writes): the journal reversal needs an open period.
+          const settings = await deps.orgs.findSettings(orgId, tx)
+          if (locked.journalEntryId && settings) {
+            const today = businessToday(settings.timezone)
+            if (await accountingPort.isPeriodClosed(orgId, today, tx)) {
+              return failWith(Err.ASSEMBLY_PERIOD_CLOSED, { date: today })
+            }
+          }
+
+          // R29 step 1: reverse the produce movement; the output stock leaves again.
+          const produceRev = await stockPort.reverse(
+            actorId,
+            orgId,
+            locked.produceMovementId,
+            { note: `Reversal of ${locked.number}` },
+            tx
+          )
+          if (!produceRev.success) throw new ReverseAbort(Err.ASSEMBLY_OUTPUT_ALREADY_USED, { documents: outItem?.name ?? output.itemId })
+          if (!outWA && output.resultMovementLineId) {
+            const revLine = [...produceRev.data.lines].sort((a: any, b: any) => a.lineNo - b.lineNo)[0] as any
+            const consumed = await costingPort.consumeLayersOfSourceLine(
+              {
+                orgId,
+                sourceMovementLineId: output.resultMovementLineId,
+                qty: output.baseQty,
+                outgoingMovementLineId: revLine.id as string,
+              },
+              tx
+            )
+            if (toScaled6(consumed.uncoveredQty) > 0n) {
+              throw new ReverseAbort(Err.ASSEMBLY_OUTPUT_ALREADY_USED, { documents: locked.number })
+            }
+          }
+
+          // R29 step 2: reverse the consume movement; the component layers get their cost back.
+          const consumeRev = await stockPort.reverse(
+            actorId,
+            orgId,
+            locked.consumeMovementId,
+            { note: `Reversal of ${locked.number}` },
+            tx
+          )
+          // Inbound stock cannot run short; a failure here means the movement was already
+          // reversed outside this flow (a race with a direct movement reversal).
+          if (!consumeRev.success) throw new ReverseAbort(Err.ASSEMBLY_ORDER_ALREADY_REVERSED)
+          for (const c of agg.consumptions) {
+            if (!c.movementLineId) continue
+            if (await costingPort.isWeightedAverage(orgId, c.itemId, tx)) continue
+            await costingPort.restoreAllocationsOfLine(orgId, c.movementLineId, tx)
+          }
+
+          // R29 step 3: reverse the journal when one was posted.
+          if (locked.journalEntryId) {
+            const journal = await accountingPort.reverseJournalEntry(
+              actorId,
+              orgId,
+              locked.journalEntryId,
+              { description: `Reversal of ${locked.number}` },
+              tx
+            )
+            if (!journal.success) throw new ReverseAbort(Err.ASSEMBLY_JOURNAL_FAILED)
+          }
+
+          await repo.markReversed(
+            orgId,
+            id,
+            {
+              status: "REVERSED",
+              reversedAt: now(),
+              reversedBy: actorId,
+              reverseReason: input.reason,
+              updatedBy: actorId,
+            },
+            tx
+          )
+          await audit(orgId, actorId, ASSEMBLY_ORDER_AUDIT_EVENTS.REVERSED, id)
+          const detail = await detailOf(orgId, id, tx)
+          return ok({ data: detail! })
+        })
+        return result
+      } catch (err) {
+        if (err instanceof ReverseAbort) return failWith(err.code, err.vars)
+        throw err
+      }
     },
 
     /**

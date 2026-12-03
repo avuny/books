@@ -114,6 +114,19 @@ export interface AssemblyOrderRepository {
     >,
     tx: Tx
   ): Promise<void>
+  markReversed(
+    orgId: string,
+    id: string,
+    patch: Pick<NewAssemblyOrder, "status" | "reversedAt" | "reversedBy" | "reverseReason" | "updatedBy">,
+    tx: Tx
+  ): Promise<void>
+  /** Distinct source refs of posted movements that took the output item out of its location
+   * (and batch, when tracked) after the produce movement: the documents that used the output (R28.2). */
+  findOutputUsages(
+    orgId: string,
+    output: { itemId: string; toLocationId: string; batchId: string | null; produceMovementId: string },
+    tx: Tx
+  ): Promise<{ sourceType: string | null; sourceRef: string | null }[]>
   deleteDraft(orgId: string, id: string, tx: Tx): Promise<void>
   /** Names for DTOs. */
   itemNames(orgId: string, ids: readonly string[], tx?: Tx): Promise<Map<string, string>>
@@ -236,6 +249,14 @@ export interface AssemblyExpiryPort {
 
 /** The stock engine the posting runs through (SPEC 2.2). */
 export interface AssemblyStockPort {
+  /** Reverses a posted movement (stock-movement service): a movement reverses once, never a reversal. */
+  reverse(
+    actorId: string | null,
+    orgId: string,
+    movementId: string,
+    input: { note?: string | undefined },
+    tx: Tx
+  ): Promise<{ success: boolean; data?: any; error?: string; msg?: string }>
   post(
     actorId: string | null,
     orgId: string,
@@ -277,6 +298,32 @@ export interface AssemblyAccountingPort {
     },
     tx?: Tx
   ): Promise<{ success: boolean; data?: { id: string }; error?: string; msg?: string }>
+  /** Reverses a posted journal entry (the absorbed-cost entry of a reversed order). */
+  reverseJournalEntry(
+    actorId: string,
+    orgId: string,
+    id: string,
+    input: { description?: string | undefined },
+    tx?: Tx
+  ): Promise<{ success: boolean; data?: { id: string }; error?: string; msg?: string }>
+}
+
+export interface AssemblyCostingPort {
+  /** Layers one inbound movement line created (the output layer of a produce line). */
+  getLayersBySourceLine(
+    orgId: string,
+    sourceMovementLineId: string,
+    tx: Tx
+  ): Promise<{ id: string; receivedQty: string; remainingQty: string }[]>
+  /** Depletes exactly the layers one earlier movement line created (engine side of a produce reversal). */
+  consumeLayersOfSourceLine(
+    input: { orgId: string; sourceMovementLineId: string; qty: string; outgoingMovementLineId: string },
+    tx: Tx
+  ): Promise<{ uncoveredQty: string }>
+  /** Undoes every allocation one outgoing line made (engine side of a consume reversal). */
+  restoreAllocationsOfLine(orgId: string, outgoingMovementLineId: string, tx: Tx): Promise<number>
+  /** True when the item costs by weighted average (the movement reversal costs it by itself). */
+  isWeightedAverage(orgId: string, itemId: string, tx: Tx): Promise<boolean>
 }
 
 export interface AssemblyQuotaPort {
@@ -294,6 +341,7 @@ export interface AssemblyOrderServiceDeps {
   batches?: AssemblyBatchPort
   itemExpiry?: AssemblyExpiryPort
   stock?: AssemblyStockPort
+  costing?: AssemblyCostingPort
   accounting?: AssemblyAccountingPort
   quota?: AssemblyQuotaPort
   now?: () => Date
