@@ -38,7 +38,9 @@
     "tax": "Tax",
     "taxRate": "Tax rate",
     "discountRate": "Discount rate",
-    "lineTotal": "Total"
+    "lineTotal": "Total",
+    "withheld": "Withheld by customer",
+    "netDue": "Net due"
   },
   "empty": {
     "title": "No sales orders",
@@ -119,7 +121,9 @@
     "rateConflict": "Use either a discount % or a discount amount on a line",
     "editTitle": "Edit sales order",
     "update": "Save changes",
-    "updating": "Saving…"
+    "updating": "Saving…",
+    "taxCode": "Tax code",
+    "taxCodeNone": "Legacy rate (no code)"
   },
   "labels": {
     "status": {
