@@ -102,6 +102,9 @@ class Fake {
     this.lines.push(...rows.map((r) => ({ ...r, orgId: o })))
     return { ok: true as const }
   }
+  async listTaxLines(o: string, documentType: string, documentId: string) {
+    return this.lines.filter((x) => x.orgId === o && x.documentType === documentType && x.documentId === documentId)
+  }
 }
 
 const ORG = "00000000-0000-4000-b000-000000000001"
@@ -338,6 +341,35 @@ describe("tax service", () => {
       const doc = "00000000-0000-4000-d000-000000000009"
       expect((await svc.writeSnapshot(ORG, "SALES_INVOICE", doc, r.data.snapshot, tx)).success).toBe(true)
       expect(code(await svc.writeSnapshot(ORG, "SALES_INVOICE", doc, r.data.snapshot, tx))).toBe(Err.TAX_LINE_SNAPSHOT_EXISTS)
+    })
+
+    it("T9: a credit note writes its share of the original snapshot, not a recalculation", async () => {
+      const c = await setup()
+      const r = await svc.calculate(ORG, req(c.id))
+      if (!r.success) throw new Error("calc")
+      const inv = "00000000-0000-4000-d000-0000000000a1"
+      const cn = "00000000-0000-4000-d000-0000000000a2"
+      await svc.writeSnapshot(ORG, "SALES_INVOICE", inv, r.data.snapshot, tx)
+      // the rate changes after the invoice; the credit must still use the invoice's snapshot
+      await svc.createRate(PERSON, ORG, { taxCodeId: c.id, rateBps: TEST_RATE_12, effectiveFrom: "2026-07-01" })
+      const base = { originalType: "SALES_INVOICE" as const, originalId: inv, creditType: "SALES_CREDIT_NOTE" as const, creditId: cn, taxDate: "2026-09-01", originalNetMinor: 10000n }
+      const res = await svc.reverseSnapshot(ORG, { ...base, creditNetMinor: 5000n, creditTaxMinor: 500n }, tx)
+      expect(res.success && res.data.written).toBe(1)
+      const row = fake.lines.find((l) => l.documentId === cn)
+      expect(row).toMatchObject({ documentType: "SALES_CREDIT_NOTE", rateBps: TEST_RATE_10, baseMinor: 5000n, taxMinor: 500n, taxDate: "2026-09-01", rateVersionId: fake.rates[0]?.id })
+      // the original is untouched and a second credit write for the same document is refused
+      expect(fake.lines.find((l) => l.documentId === inv)).toMatchObject({ baseMinor: 10000n, taxMinor: 1000n })
+      expect(code(await svc.reverseSnapshot(ORG, { ...base, creditNetMinor: 5000n, creditTaxMinor: 500n }, tx))).toBe(Err.TAX_LINE_SNAPSHOT_EXISTS)
+    })
+
+    it("T9: an original with no snapshot is a legacy document and nothing is written", async () => {
+      const res = await svc.reverseSnapshot(
+        ORG,
+        { originalType: "SALES_INVOICE", originalId: "00000000-0000-4000-d000-0000000000b1", creditType: "SALES_CREDIT_NOTE", creditId: "00000000-0000-4000-d000-0000000000b2", taxDate: "2026-09-01", originalNetMinor: 10000n, creditNetMinor: 5000n, creditTaxMinor: 700n },
+        tx
+      )
+      expect(res.success && res.data.written).toBe(0)
+      expect(fake.lines).toHaveLength(0)
     })
 
     it("uses the organization rounding policy unless the request overrides it", async () => {

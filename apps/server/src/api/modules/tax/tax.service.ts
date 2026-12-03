@@ -5,6 +5,8 @@ import {
   TaxErrorCode as Err,
   RoleErrorCode,
   calculateTax,
+  reverseTaxSnapshot,
+  type TaxBehavior,
   type TaxCalcOutput,
   type TaxComponentInput,
   buildReconciliation,
@@ -643,6 +645,52 @@ export function createTaxService(deps: TaxServiceDeps) {
   }
 
   /**
+   * Credit note and return reversal (T9): writes the credited share of the original document's snapshot rows as new
+   * rows of the credit document, in the caller's transaction. Nothing is recalculated, so a rate change after the
+   * original never changes a credit. An original with no snapshot rows is a legacy document: nothing is written and
+   * the caller keeps its legacy path.
+   */
+  async function reverseSnapshot(
+    orgId: string,
+    input: {
+      originalType: TaxDocumentType
+      originalId: string
+      creditType: TaxDocumentType
+      creditId: string
+      taxDate: string
+      originalNetMinor: bigint
+      creditNetMinor: bigint
+      creditTaxMinor: bigint
+    },
+    tx: Tx
+  ): Promise<Result<{ written: number }, Code>> {
+    const original = await repo.listTaxLines(orgId, input.originalType, input.originalId, tx)
+    if (original.length === 0) return done({ written: 0 })
+    const reversed = reverseTaxSnapshot(
+      original.map((r) => ({
+        lineId: r.lineId,
+        position: r.position,
+        taxCodeId: r.taxCodeId,
+        rateVersionId: r.rateVersionId,
+        rateBps: r.rateBps,
+        behavior: r.behavior as TaxBehavior,
+        baseMinor: r.baseMinor,
+        taxMinor: r.taxMinor,
+        recoverable: r.recoverable,
+      })),
+      input.originalNetMinor,
+      input.creditNetMinor,
+      input.creditTaxMinor
+    )
+    const r = await repo.insertTaxLines(
+      orgId,
+      reversed.map((row) => ({ ...row, taxDate: input.taxDate, documentType: input.creditType, documentId: input.creditId })),
+      tx
+    )
+    return r.ok ? done({ written: reversed.length }) : failWith(Err.TAX_LINE_SNAPSHOT_EXISTS)
+  }
+
+  /**
    * Seeds a country pack as DRAFT structure (SEED-EGYPT.md, T6). Idempotent: a code is matched by system_key, a class
    * by kind and code, a rule by priority, and an existing row is never touched, so an edited or signed-off row stays
    * as it is. The pack has no rate, so nothing seeded can be used by a document until a person adds a rate with its
@@ -769,6 +817,7 @@ export function createTaxService(deps: TaxServiceDeps) {
     setPolicy,
     calculate,
     writeSnapshot,
+    reverseSnapshot,
     vatSummaryReport,
     withholdingReport,
     taxLinesReport,
