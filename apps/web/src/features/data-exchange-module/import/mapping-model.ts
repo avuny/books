@@ -143,3 +143,8 @@ export function picksFromDefinition(
   const thousands = ([",", ".", " ", ""] as const).find((x) => x === format.thousands) ?? ","
   return { picks, num: { decimalSeparator: decimal, thousands } }
 }
+
+/** Name for a saved mapping when the user leaves it empty: "Import <entity> <date> <short id>". */
+export function defaultTemplateName(entityLabel: string, now: Date = new Date(), shortId: string = Math.random().toString(36).slice(2, 6)): string {
+  return `Import ${entityLabel} ${now.toISOString().slice(0, 10)} ${shortId}`.slice(0, 120)
+}

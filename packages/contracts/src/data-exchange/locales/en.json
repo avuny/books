@@ -139,6 +139,7 @@
         "applied": "Applied {name}. Check the columns below.",
         "saveTitle": "Save this mapping",
         "name": "Name",
+        "namePlaceholder": "Optional. Left empty, a name is generated.",
         "visibility": "Who can use it",
         "private": "Only me",
         "org": "Everyone in the organization",
