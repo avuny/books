@@ -19,6 +19,7 @@ import { adminRoutes } from "./modules/admin/index.js"
 import { assemblyCostTypeRoutes } from "./modules/assembly-cost-type/index.js"
 import { assemblyOrderRoutes } from "./modules/assembly-order/index.js"
 import { attachmentRoutes } from "./modules/attachment/index.js"
+import { attendanceRoutes } from "./modules/attendance/index.js"
 import { authRoutes } from "./modules/auth/index.js"
 import { batchRoutes } from "./modules/batch/index.js"
 import { billOfMaterialsRoutes } from "./modules/bill-of-materials/index.js"
@@ -148,6 +149,7 @@ app.route("/admin", adminRoutes)
 app.route("/assemblyCostType", assemblyCostTypeRoutes)
 app.route("/assemblyOrder", assemblyOrderRoutes)
 app.route("/attachment", attachmentRoutes)
+app.route("/attendance", attendanceRoutes)
 app.route("/auth", authRoutes)
 app.route("/batch", batchRoutes)
 app.route("/billOfMaterials", billOfMaterialsRoutes)
