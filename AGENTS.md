@@ -179,6 +179,7 @@ Never define a request/response shape twice. If the web needs a type, it comes f
 | Write or extend integration tests for a module's HTTP routes (real DB, real user flows) | `.agents/skills/api-integration-tests/SKILL.md` |
 | Write or extend browser end-to-end tests for the web app | `.agents/skills/web-e2e-tests/SKILL.md` |
 | Build a whole new module end to end | `.agents/workflows/new-module.md` (it links the skills in order) |
+| Review one PR or a batch of PRs | `.agents/rules/80-pr-review.md`, `.agents/workflows/review-pr.md`, `.agents/skills/pr-review/SKILL.md` |
 
 Rules (read the ones touching your task, they are short): `.agents/rules/*.md`.
 
@@ -267,6 +268,8 @@ Several AI agents (bots) work in this repo next to the owner. GitHub Issues is t
 8. A bot token may lack the right to set assignees or labels. Then put `Owner: <bot>` as the first line of the issue body or a comment, and tell the owner.
 
 ### Pull requests
+- Before reviewing any PR, follow `.agents/workflows/review-pr.md` and `.agents/skills/pr-review/SKILL.md`, using the mandatory constraints in `.agents/rules/80-pr-review.md`.
+- Review the actual base branch, linked issue, applicable Books specs and package rules, exact-head CI, and dependency order. Record a clear verdict in GitHub; do not approve or merge while a critical gate is unverified.
 - Every PR links its issue (`Closes #N` or `Refs #N`) and is opened against `dev`. Only the release flow opens a PR to `main` (see Releases).
 - Before you finalize a PR: fetch, then merge or rebase the latest `dev` into your branch, rerun the checks, and only then ask for merge. Another bot may have shipped since you branched.
 - Migration numbers must come after the latest migration on `dev` at the moment you finalize, not at the time you branched. If two PRs collide, the one that merges later renumbers. Never renumber a migration that is already on `main`.

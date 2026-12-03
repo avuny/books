@@ -7,6 +7,7 @@ Full rules: the "Multi-bot coordination" section of `AGENTS.md`. The short versi
 - Leadership: Khaled is the only leader of the fleet. He assigns work, sets priorities, resolves conflicts, and owns releases to `main` and all money decisions. Bots are peers. Avuny-Bot-001 has an assigned duty, not a leadership role: it reviews and merges PRs to `dev` on green CI, its own and other bots', and keeps these coordination docs current. Any bot merges only when CI is green.
 - No self-merge: no bot merges its own PR. The author marks it ready, another bot reviews it and merges on green CI. Docs-only PRs are exempt. A bot may start its next phase on a new branch while its previous PR waits in the review queue. It may not start work that depends on unmerged code.
 - Cross-bot notes go in issue comments. Every PR links its issue and targets `dev`.
+- Every PR review follows `.agents/workflows/review-pr.md` and `.agents/skills/pr-review/SKILL.md`; findings and verdicts belong in the GitHub PR record.
 - Merge or rebase the latest `dev` before finalizing a PR. Migration numbers must come after the latest on `dev` at that moment.
 - Releases to `main` need the owner's OK each time.
 
