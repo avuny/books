@@ -372,6 +372,29 @@ describe("tax service", () => {
       expect(fake.lines).toHaveLength(0)
     })
 
+    it("T9: a supplier credit previews its share of a bill line snapshot and writes the same rows later", async () => {
+      const c = await setup()
+      const r = await svc.calculate(ORG, req(c.id))
+      if (!r.success) throw new Error("calc")
+      const bill = "00000000-0000-4000-d000-0000000000c1"
+      const note = "00000000-0000-4000-d000-0000000000c2"
+      await svc.writeSnapshot(ORG, "VENDOR_BILL", bill, r.data.snapshot, tx)
+      await svc.createRate(PERSON, ORG, { taxCodeId: c.id, rateBps: TEST_RATE_12, effectiveFrom: "2026-07-01" })
+      const shares = [{ key: "0", originalId: bill, lineId: "l1", originalNetMinor: 10000n, creditNetMinor: 2500n }]
+      const p = await svc.previewLineReversal(ORG, { originalType: "VENDOR_BILL", shares }, tx)
+      if (!p.success) throw new Error(code(p))
+      expect(p.data.lines.get("0")).toEqual({ recoverableMinor: 250n, nonRecoverableMinor: 0n })
+      expect(p.data.rows[0]).toMatchObject({ rateBps: TEST_RATE_10, baseMinor: 2500n, taxMinor: 250n })
+      // preview writes nothing
+      expect(fake.lines.filter((l) => l.documentId === note)).toHaveLength(0)
+      const w = await svc.writeReversalRows(ORG, { creditType: "SUPPLIER_CREDIT_NOTE", creditId: note, taxDate: "2026-09-01", rows: p.data.rows }, tx)
+      expect(w.success && w.data.written).toBe(1)
+      expect(fake.lines.find((l) => l.documentId === note)).toMatchObject({ documentType: "SUPPLIER_CREDIT_NOTE", taxMinor: 250n, taxDate: "2026-09-01" })
+      // a legacy bill (no snapshot) is absent from the preview
+      const legacy = await svc.previewLineReversal(ORG, { originalType: "VENDOR_BILL", shares: [{ ...shares[0]!, originalId: "00000000-0000-4000-d000-0000000000c9" }] }, tx)
+      expect(legacy.success && legacy.data.lines.size).toBe(0)
+    })
+
     it("uses the organization rounding policy unless the request overrides it", async () => {
       const c = await setup()
       fake.policy = { orgId: ORG, roundingMode: "PER_DOCUMENT" }

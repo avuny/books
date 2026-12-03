@@ -144,6 +144,18 @@ describe("purchasing", () => {
     expect(shape(loss.lines)).toEqual(["Dr ACCOUNTS_PAYABLE 40000", "Dr PURCHASE_PRICE_VARIANCE 6000", "Cr GOODS_RECEIVED_NOT_INVOICED 46000"])
   })
 
+  it("supplier credit note reverses non-recoverable tax out of the expense and zero drops away", () => {
+    const t = template({ event: "supplier_credit_note", goodsMinor: "50000", taxMinor: "7000", nonRecoverableTaxMinor: "2000", inventoryCostMinor: "50000" })
+    expect(shape(t.lines)).toEqual([
+      "Dr ACCOUNTS_PAYABLE 59000",
+      "Cr GOODS_RECEIVED_NOT_INVOICED 50000",
+      "Cr INPUT_TAX 7000",
+      "Cr TAX_EXPENSE_NONRECOVERABLE 2000",
+    ])
+    const plain = template({ event: "supplier_credit_note", goodsMinor: "50000", taxMinor: "7000", nonRecoverableTaxMinor: "0", inventoryCostMinor: "50000" })
+    expect(shape(plain.lines)).toEqual(["Dr ACCOUNTS_PAYABLE 57000", "Cr GOODS_RECEIVED_NOT_INVOICED 50000", "Cr INPUT_TAX 7000"])
+  })
+
   it("landed cost is capitalized or expensed", () => {
     expect(shape(template({ event: "landed_cost", amountMinor: "9000", capitalize: true }).lines)).toEqual([
       "Dr INVENTORY_ASSET 9000",

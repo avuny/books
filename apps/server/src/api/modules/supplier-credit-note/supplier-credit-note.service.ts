@@ -63,6 +63,8 @@ export interface PricedLine {
   creditValue: bigint
   taxAmount: bigint
   engineCost: bigint
+  /** Part of `taxAmount` that the bill expensed as non-recoverable (T10). Zero for legacy lines. */
+  nonRecoverableTax: bigint
 }
 
 export function createSupplierCreditNoteService(deps: SupplierCreditNoteServiceDeps) {
@@ -95,7 +97,7 @@ export function createSupplierCreditNoteService(deps: SupplierCreditNoteServiceD
     inputs: readonly SupplierCreditNoteLineInput[],
     opts: { strict: boolean; excludeNoteId: string | null; creditDate?: string },
     tx?: Tx
-  ): Promise<Result<{ priced: PricedLine[]; partyId: string; receiptId: string; currency: string }, Code>> => {
+  ): Promise<Result<{ priced: PricedLine[]; taxRows: readonly Record<string, unknown>[]; partyId: string; receiptId: string; currency: string }, Code>> => {
     if (inputs.length === 0) return failWith(Err.SUPPLIER_CREDIT_NOTE_NO_LINES)
     const seen = new Set<string>()
     for (const l of inputs) {
@@ -164,9 +166,26 @@ export function createSupplierCreditNoteService(deps: SupplierCreditNoteServiceD
       const cost = proRata(BigInt(r.engineCostAmount), costBefore + q, whole) - proRata(BigInt(r.engineCostAmount), costBefore, whole)
       costUsedQty.set(r.id, costBefore + q)
 
-      priced.push({ input: l, ret: r, bill: b, baseQuantity, creditValue: value, taxAmount: taxOf(value, b.taxRateBps), engineCost: cost })
+      priced.push({ input: l, ret: r, bill: b, baseQuantity, creditValue: value, taxAmount: taxOf(value, b.taxRateBps), engineCost: cost, nonRecoverableTax: 0n })
     }
-    return ok({ data: { priced, partyId: first.partyId, receiptId: first.receiptId, currency: first.currency } })
+    // T9: a bill line with a tax snapshot credits its share of that snapshot, never a recalculation. A legacy line keeps taxOf.
+    let taxRows: readonly Record<string, unknown>[] = []
+    if (deps.taxReversal && priced.length > 0) {
+      const previewed = await deps.taxReversal.preview(
+        orgId,
+        priced.map((p, i) => ({ key: String(i), originalId: p.bill.billId, lineId: p.bill.id, originalNetMinor: BigInt(p.bill.netAmount), creditNetMinor: p.creditValue })),
+        tx
+      )
+      if (!previewed.ok) return failWith(Err.SUPPLIER_CREDIT_NOTE_TAX_REJECTED)
+      for (const [i, p] of priced.entries()) {
+        const share = previewed.lines.get(String(i))
+        if (!share) continue
+        p.taxAmount = share.recoverableMinor + share.nonRecoverableMinor
+        p.nonRecoverableTax = share.nonRecoverableMinor
+      }
+      taxRows = previewed.rows
+    }
+    return ok({ data: { priced, taxRows, partyId: first.partyId, receiptId: first.receiptId, currency: first.currency } })
   }
 
   const toRows = (priced: readonly PricedLine[]): NewCreditNoteLine[] =>
@@ -191,7 +210,8 @@ export function createSupplierCreditNoteService(deps: SupplierCreditNoteServiceD
     const subtotal = priced.reduce((n, p) => n + p.creditValue, 0n)
     const tax = priced.reduce((n, p) => n + p.taxAmount, 0n)
     const cost = priced.reduce((n, p) => n + p.engineCost, 0n)
-    return { subtotal, tax, cost }
+    const nonRecoverable = priced.reduce((n, p) => n + p.nonRecoverableTax, 0n)
+    return { subtotal, tax, cost, nonRecoverable }
   }
 
   return {
@@ -388,7 +408,9 @@ export function createSupplierCreditNoteService(deps: SupplierCreditNoteServiceD
             {
               event: "supplier_credit_note",
               goodsMinor: t.subtotal.toString(),
-              taxMinor: t.tax.toString(),
+              // Recoverable input tax only; the non-recoverable part goes back to the expense it was booked to (T10).
+              taxMinor: (t.tax - t.nonRecoverable).toString(),
+              nonRecoverableTaxMinor: t.nonRecoverable.toString(),
               inventoryCostMinor: t.cost.toString(),
               sourceId: current.row.id,
               sourceRef: current.row.number,
@@ -397,6 +419,10 @@ export function createSupplierCreditNoteService(deps: SupplierCreditNoteServiceD
             tx
           )
           if (!journal.success) throw new PostingAbort(Err.SUPPLIER_CREDIT_NOTE_POSTING_FAILED)
+          if (deps.taxReversal && checked.data.taxRows.length > 0) {
+            const written = await deps.taxReversal.write(orgId, { creditId: id, taxDate: current.row.creditDate, rows: checked.data.taxRows }, tx)
+            if (!written.ok) throw new PostingAbort(Err.SUPPLIER_CREDIT_NOTE_TAX_REJECTED)
+          }
 
           await repo.replaceAllocations(orgId, id, allocations, tx)
           const upd = await repo.updateHeader(

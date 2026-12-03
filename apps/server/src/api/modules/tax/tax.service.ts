@@ -6,6 +6,7 @@ import {
   RoleErrorCode,
   calculateTax,
   reverseTaxSnapshot,
+  reverseLineTax,
   type TaxBehavior,
   type TaxCalcOutput,
   type TaxComponentInput,
@@ -691,6 +692,67 @@ export function createTaxService(deps: TaxServiceDeps) {
   }
 
   /**
+   * Per line credit (supplier credit notes, T9): the credited share of each original document line's snapshot rows,
+   * read-only, so a draft can show the tax it will credit and the post can write exactly the same rows. A line whose
+   * original has no snapshot rows is legacy and is absent from the result.
+   */
+  async function previewLineReversal(
+    orgId: string,
+    input: { originalType: TaxDocumentType; shares: readonly { key: string; originalId: string; lineId: string; originalNetMinor: bigint; creditNetMinor: bigint }[] },
+    tx?: Tx
+  ): Promise<
+    Result<
+      {
+        lines: Map<string, { recoverableMinor: bigint; nonRecoverableMinor: bigint }>
+        rows: { lineId: string; position: number; taxCodeId: string; rateVersionId: string | null; rateBps: number; behavior: TaxBehavior; baseMinor: bigint; taxMinor: bigint; recoverable: boolean }[]
+      },
+      Code
+    >
+  > {
+    const lines = new Map<string, { recoverableMinor: bigint; nonRecoverableMinor: bigint }>()
+    const rows: { lineId: string; position: number; taxCodeId: string; rateVersionId: string | null; rateBps: number; behavior: TaxBehavior; baseMinor: bigint; taxMinor: bigint; recoverable: boolean }[] = []
+    const byDoc = new Map<string, Awaited<ReturnType<typeof repo.listTaxLines>>>()
+    for (const share of input.shares) {
+      if (!byDoc.has(share.originalId)) byDoc.set(share.originalId, await repo.listTaxLines(orgId, input.originalType, share.originalId, tx))
+      const original = (byDoc.get(share.originalId) ?? []).filter((r) => r.lineId === share.lineId)
+      if (original.length === 0) continue
+      const r = reverseLineTax(
+        original.map((o) => ({
+          lineId: o.lineId,
+          position: o.position,
+          taxCodeId: o.taxCodeId,
+          rateVersionId: o.rateVersionId,
+          rateBps: o.rateBps,
+          behavior: o.behavior as TaxBehavior,
+          baseMinor: o.baseMinor,
+          taxMinor: o.taxMinor,
+          recoverable: o.recoverable,
+        })),
+        share.originalNetMinor,
+        share.creditNetMinor
+      )
+      const prior = lines.get(share.key) ?? { recoverableMinor: 0n, nonRecoverableMinor: 0n }
+      lines.set(share.key, { recoverableMinor: prior.recoverableMinor + r.recoverableMinor, nonRecoverableMinor: prior.nonRecoverableMinor + r.nonRecoverableMinor })
+      rows.push(...r.rows)
+    }
+    return done({ lines, rows })
+  }
+
+  /** Writes previewed credit rows as the snapshot of the credit document, in the caller's transaction (T12). */
+  async function writeReversalRows(
+    orgId: string,
+    input: { creditType: TaxDocumentType; creditId: string; taxDate: string; rows: readonly TaxSnapshotRow[] },
+    tx: Tx
+  ): Promise<Result<{ written: number }, Code>> {
+    const r = await repo.insertTaxLines(
+      orgId,
+      input.rows.map((row) => ({ ...row, taxDate: input.taxDate, documentType: input.creditType, documentId: input.creditId })),
+      tx
+    )
+    return r.ok ? done({ written: input.rows.length }) : failWith(Err.TAX_LINE_SNAPSHOT_EXISTS)
+  }
+
+  /**
    * Seeds a country pack as DRAFT structure (SEED-EGYPT.md, T6). Idempotent: a code is matched by system_key, a class
    * by kind and code, a rule by priority, and an existing row is never touched, so an edited or signed-off row stays
    * as it is. The pack has no rate, so nothing seeded can be used by a document until a person adds a rate with its
@@ -818,6 +880,8 @@ export function createTaxService(deps: TaxServiceDeps) {
     calculate,
     writeSnapshot,
     reverseSnapshot,
+    previewLineReversal,
+    writeReversalRows,
     vatSummaryReport,
     withholdingReport,
     taxLinesReport,

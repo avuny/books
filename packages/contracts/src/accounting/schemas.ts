@@ -415,6 +415,8 @@ export const PostBusinessEventSchema = z.discriminatedUnion("event", [
     inventoryCostMinor: amount,
     taxMinor: amount.default("0"),
     taxLines,
+    /** Tax module (T9, T10): the non-recoverable input tax of the credited bill lines. It was expensed, so the credit reverses that expense and reduces the payable. */
+    nonRecoverableTaxMinor: amount.optional(),
   }),
   /** Freight and similar: capitalized into inventory only when directly attributable, else expensed. */
   z.object({
