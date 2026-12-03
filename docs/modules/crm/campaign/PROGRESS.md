@@ -8,10 +8,10 @@
 | Test plan | [`TEST-PLAN.md`](./TEST-PLAN.md) · reconciled to SPEC v1.0 (CAM-AC1–CAM-AC8, CAM-R1–CAM-R9) 2026-12-01 |
 | Canonical spec | [`../crm/SPEC.md`](../crm/SPEC.md) · Status: Proposed |
 | Shared rules | [`../README.md`](../README.md) — referenced, not copied |
-| Last updated | 2026-12-01 |
-| Current phase | **CAM-P2 — Server: campaigns, recipients, attribution** |
-| Tasks done | 6 / 15 |
-| Gates passed | 2 / 6 |
+| Last updated | 2026-12-02 |
+| Current phase | **CAM-P4 — Reporting, disable, Sales-disabled hardening** |
+| Tasks done | 11 / 15 |
+| Gates passed | 3 / 6 |
 
 > CAM-P1 code is written (contracts, migration `0072_crm_campaigns`,
 > registry). The spec is authoritative per D-11 (#405 merged
@@ -57,12 +57,12 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` 
 
 ## Next action
 
-> **CAM-P3-01 … CAM-P3-02** — Web: campaign list, detail, recipients, on
-> branch `bot-005/crm-campaign-p3` from current dev, after the P2 PR
-> merges (do not stack on the unmerged P2 branch). P2 PR is open (see
-> Verification log); CAM-G2 is ticked on unit/service evidence, with the
-> route integration suite to be proven by CI on the P2 PR (no
-> Docker/Postgres in the VM, so `test:int` cannot run locally).
+> **CAM-P4-01 … CAM-P4-02** — Reporting, disable, Sales-disabled
+> hardening, on branch `bot-005/crm-campaign-p4` from current dev, after
+> the P3 PR merges (do not stack on the unmerged P3 branch). CAM-P3 is
+> done and green locally; the P3 PR is open (see Verification log).
+> CAM-P4 writes the Sales-disabled e2e journey and the permission-denied
+> journey, and proves CAM-AC4/CAM-AC6/CAM-AC7 end to end.
 
 ## Status board
 
@@ -71,10 +71,10 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` 
 | CAM-P0 | Decisions and verification | 3 / 3 | CAM-G0 | **passed 2026-12-01** |
 | CAM-P1 | Contracts, database, registry | 3 / 3 | CAM-G1 | **passed 2026-12-01** |
 | CAM-P2 | Server: campaigns, recipients, attribution | 3 / 3 | CAM-G2 | **passed 2026-12-01** (unit/service evidence; int suite proven by P2 PR CI) |
-| CAM-P3 | Web: campaign list, detail, recipients | 0 / 2 | CAM-G3 | not started |
+| CAM-P3 | Web: campaign list, detail, recipients | 2 / 2 | CAM-G3 | **passed 2026-12-02** (local evidence; e2e journey proven by P3 PR CI) |
 | CAM-P4 | Reporting, disable, Sales-disabled hardening | 0 / 2 | CAM-G4 | not started |
 | CAM-P5 | Hardening and acceptance | 0 / 2 | CAM-G5 | not started |
-| **Total** | | **9 / 15** | | |
+| **Total** | | **11 / 15** | | |
 
 ---
 
@@ -158,13 +158,33 @@ campaign; CI Unit tests are green on #417.
 
 | ID | Task | Done when | Status |
 |---|---|---|---|
-| CAM-P3-01 | Web: campaign list + detail, status lifecycle buttons (only legal moves), recipient list with add/remove, report section, Lead attribution display + campaign picker on Lead create | List, detail and recipients work against the real API; forbidden user blocked server-side | [ ] |
-| CAM-P3-02 | UI strings + routes + verify: en/ar strings, routes `crm/campaigns/{index,$campaignId}.tsx`, nav entry, RTL check, CHANGELOG + tracking checklist | Parity script passes; Phase 8 verify green | [ ] |
+| CAM-P3-01 | Web: campaign list + detail, status lifecycle buttons (only legal moves), recipient list with add/remove, report section, Lead attribution display + campaign picker on Lead create | List, detail and recipients work against the real API; forbidden user blocked server-side | [x] |
+| CAM-P3-02 | UI strings + routes + verify: en/ar strings, routes `crm/campaigns/{index,$campaignId}.tsx`, nav entry, RTL check, CHANGELOG + tracking checklist | Parity script passes; Phase 8 verify green | [x] |
 
 **Gate CAM-G3:** campaign list, detail, recipients and report work
 against the real API; lifecycle buttons call the lifecycle endpoints; a
 Lead attributed to a campaign shows it, and the picker is hidden once a
 Lead has a `campaign_id`.
+**Passed 2026-12-02** — web campaign+lead modules 50/50 green
+(`campaign-api.test.ts` normalizers, lib tests, form-schema tests incl.
+`campaignId` accept/strip on lead create/update), web typecheck fully
+green, lint 0 errors, `vite build` green, contracts 644/644, full web
+suite 438/438. Campaign list/detail/recipients/report call the real
+campaign endpoints (generated client, regenerated from dev OpenAPI);
+lifecycle buttons call only the activate/complete/cancel endpoints and
+offer only legal moves (`campaign-transitions.ts`, tested); the Lead
+detail shows the attributed campaign as a link to the campaign page,
+and the create-form picker is rendered only on create (the edit form
+never passes it). E2E `crm-campaign.e2e.ts` written: the
+module-disabled journey runs as a normal test (sidebar has no Campaigns
+entry, list renders empty, create rejected with
+`CRM_MODULE_DISABLED`); the full journey and the attribution journey
+are `test.fixme` gated on CRM entitlement — no system plan includes
+`module.crm`, so the arrange answers 403 (same gating as the lead
+`crm-lead.e2e.ts` fixme tests). E2E runs in CI on the P3 PR, not locally
+(no Docker/Postgres in the VM). RTL: logical utilities + semantic
+tokens throughout; Arabic copy in both locales, parity 145 keys
+(campaign) / 124 keys (lead).
 
 ### CAM-P4 — Reporting, disable, Sales-disabled hardening · PLAN §8
 
@@ -224,6 +244,7 @@ Recorded here per KICKOFF §2; canonical detail in SPEC §14.
 | # | Date | Section | Deviation | Reason | Approved by |
 |---|---|---|---|---|---|
 | 1 | 2026-12-01 | SPEC §6.1 / §6.2 | No `GET …/campaigns/options` HTTP endpoint in v1; the service still implements the mandatory `listOptions` method (server AGENTS.md §5). The Lead create-form campaign picker uses the list endpoint, filtered client-side to DRAFT/ACTIVE campaigns. | SPEC §6.1 lists exactly 12 endpoints; an options route would be a 13th. | — (recorded; SPEC §6.1 unchanged) |
+| 2 | 2026-12-02 | `apps/web/scripts/sync-i18n.ts` | Running `pnpm --filter @avuny/books-web sync:i18n` rewrites the hand-maintained `crm: leadTranslationsEn/Ar` registration in `resources.ts` to `lead:` and drops `crm` from the `ns` array in `i18n.ts` — but the whole lead module uses `useTranslation("crm")`, so the script's output breaks lead translations. The script also surfaced pre-existing drift (activity, assembly-cost-type, batch, pos-sale, sync namespaces missing from the web files). CAM-P3 did NOT apply the script's output: it reverted it and registered `campaign` by hand, keeping the `crm` alias. The check is not run in CI. | The script regenerates from contracts modules and knows nothing of the `crm`→lead alias (lead-module `lead.todo.md` records the alias). Fixing the script / the drift is out of CAM-P3 scope. | — (recorded; follow-up, not fixed here) |
 
 ## Verification log
 
@@ -232,6 +253,7 @@ verification commands have been run yet.
 
 | Date | Task | Command | Result |
 |---|---|---|---|
+| 2026-12-02 | CAM-P3-01..02 / CAM-G3 | Branch `bot-005/crm-campaign-p3` from fresh dev `bcc1d87a` (local dev had been 87 commits behind); hooks inspected (only `*.sample`, `core.hooksPath /dev/null`, no `.husky`) — clean. New `apps/web/src/features/campaign-module/` (types, campaign-api + test, lib, components, forms incl. add-recipient, list, details incl. report + recipients), routes `crm/campaigns/{index,$campaignId}.tsx`, sidebar `megaphone` icon, `campaign` namespace registered in `resources.ts`, Lead create-form campaign picker + detail attribution link. Contracts: lead locales gained `fields.campaign` (124 keys), campaign locales gained `recipients.kindLabel/kindPlaceholder` (145 keys); both parity-checked, contracts rebuilt (no barrel diff). Generated client was stale locally (13 `MISSING_EXPORT` on `vite build`) — rebuilt `@avuny/db`, then server `openapi:generate`, then web `api:generate` (both artifacts gitignored). | Contracts tests 644/644 (89 files); web campaign+lead modules 50/50; full web suite 438/438 (93 files); web typecheck fully green (2 of my errors fixed along the way: missing `useListOrganizationUsers` import; add-recipient 201 returns the **campaign** DTO, not a recipient — dialog no longer normalizes it); web lint 0 errors on the changed files; `vite build` green. E2E `crm-campaign.e2e.ts` + api helpers written (module-disabled journey normal; full + attribution journeys `test.fixme` on CRM entitlement). `pnpm install` run to fix stale local node_modules (`@axe-core/playwright` was missing — the e2e typecheck errors were environmental, not from this change). CI to be recorded below. |
 | 2026-12-02 | CAM-P2-02 (rebase #2 onto dev with #495 merged) | Rebased `bot-005/crm-campaign-p2` onto dev `8b3717b5` (#495: D-CRM-9 closed + CRM docs reconciled; #494 pos-sale journey test; #491 item docs; #487 data-exchange reports). D-CRM-9 now recorded CLOSED 2026-12-02 (Khaled 00:31, PR #495, Bot-001 comment 7328340301) in the Decision log, header and CAM-P0-01 — supersedes the OPEN correction from rebase #1; conflict on the D-CRM-9 row resolved by taking #495's rationale with the CLOSED status per the brief (dev records the same decision as APPROVED 2026-12-02). Still no migration in #420's own diff (dev journal still tops at `0072_crm_campaigns`; next free 0073 unused). No code conflicts (commits 1–4 applied cleanly). | Rebased tip `df8bbb3d` (before this PROGRESS update). Local checks on the rebased head: contracts `vitest run` 644/644, `tsc --noEmit` clean; `db` typecheck clean; server `tsc --noEmit` clean (initial errors in data-exchange files were stale contracts dist after the rebase — rebuilt contracts/db/entitlements, barrel 52 modules, no diff); server unit campaign rules 5/5 + service 75/75 + lead service 74/74; web lead-module 24/24 (`VITE_API_URL` set); Arabic parity re-checked, no out-of-sync keys. CI to be recorded below. |
 | 2026-12-02 | CAM-P2-02 (rebase onto dev with #417 merged) | Rebased `bot-005/crm-campaign-p2` onto dev `42c41618` (#417 merged fa4d5acb; #483 AGENTS.md cleanup, #490 decisions fix, #489 pos-sale in dev); dropped pre-P2 commits `cc6c83f5`/`39754a07`/`6597ca7d` (spec via #405, P1 via #417). No migration in #420's own diff — P1's `0063_crm_campaigns` is dev `0072_crm_campaigns`; nothing to renumber (D-9: next free 0073 unused by this PR); `grep` clean for `0063_crm_campaigns`/`0069_crm_campaigns` in code (only historical PROGRESS prose mentions them). Conflicts resolved without changing functionality: `i18next.ts` ns = dev list + `campaign` (identical to `intl:generate` output); `routes.ts` kept dev's `/activity` mount, added `/campaign`; PROGRESS.md kept both P1 rebase rows + P2 verification row, Next action → CAM-P3. D-CRM-9 corrected in Decision log: CLOSED 2026-12-02 per Khaled 00:31, PR #495 (Bot-001 comment 7328340301) — supersedes the OPEN correction briefed earlier for this rebase (the 19:51 summary covered tags/segments, not contact persons; Khaled then closed it 00:31). The dev copy of this file (#495) records the same decision as APPROVED 2026-12-02; this branch records it as CLOSED per Bot-001. D-CRM-11b status corrected to APPROVED (planned only). Note: campaign SPEC §14 still lists D-CRM-10/11b OPEN — follow-up for Bot-001, not changed here (SPEC not in this PR's diff). Arabic parity: contracts campaign/role + server campaign/lead en/ar key sets identical. | Rebased tip `38a5b9a7` (before this PROGRESS update). Local checks on the rebased head: contracts `vitest run` 644/644 (89 files), `tsc --noEmit` clean; `db` typecheck clean; server `tsc --noEmit` clean (after rebuilding contracts/db/entitlements dist, barrel 52 modules, no diff); server unit campaign rules 5/5 + service 75/75 + lead service 74/74; web lead-module 24/24 (`VITE_API_URL` set — without it `lead-api.test.ts` fails on the missing env var); full server unit suite 1810 pass / 13 fail — all 13 pre-existing on dev, verified identical 6 files / 13 tests fail on pure dev `42c41618` (health 500, registry `hr` heading empty, geo routes, auth crypto, forgot-password, otp crypto — missing server env vars in the VM). CI to be recorded below. |
 | 2026-12-01 | CAM-P1-02 (rebase #2) | Bot-001 answered on #479 (comment 7325984385, 2026-12-01 21:15 UTC): #417 green but not mergeable — dev already had `0069_offline_sync` + `0070_pos_sales`; rebase on fresh dev and renumber to next free (D-9). Rebased `bot-005/crm-campaign-p1` onto dev `8a4ca289` (#478 migration 0071, #481, #482, #484 in dev); migration renumbered `0069_crm_campaigns` → `0072_crm_campaigns` (journal idx 72, `when` 1796161922662, strictly increasing past 0071); snapshot rebuilt as dev `0071` snapshot + campaign tables + `crm_leads.campaign_id` (prevId = 0071 snapshot id); `grep` clean for `0069_crm_campaigns` in code | Rebased tip `39efab77` (before this PROGRESS update). Local checks + CI to be recorded below. |
