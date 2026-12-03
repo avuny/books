@@ -35,6 +35,23 @@ describe("campaign routes (integration)", { timeout: 120_000 }, () => {
   })
 
   /**
+   * Grants the monthly campaign quota directly into the entitlement
+   * snapshot's `resolved.limits`. The snapshot is derived state: any
+   * later `setModuleOverride` (enable/disable a module) recomputes it
+   * and wipes a directly-inserted grant, so tests that toggle a module
+   * must re-grant afterwards.
+   */
+  async function grantCampaignQuota(orgId: string): Promise<void> {
+    await getEntitlementSnapshot(db, orgId)
+    await db
+      .update(organizationEntitlements)
+      .set({
+        resolved: sql`jsonb_set(resolved, '{limits}', coalesce(resolved->'limits', '{}'::jsonb) || '{"limit.crm_campaigns_per_month": 1000}'::jsonb)`,
+      })
+      .where(eq(organizationEntitlements.orgId, orgId))
+  }
+
+  /**
    * Fresh tenant with the `crm` module enabled (fresh orgs have it
    * locked). The free plan starts with 0 campaigns per month (starter
    * data), so the tests grant 1000 — the same pattern as the
@@ -48,13 +65,7 @@ describe("campaign routes (integration)", { timeout: 120_000 }, () => {
     const { owner, org } = await createUserWithOrganization(t.app)
     await enableCrm(org.id)
     if (options.grantQuota !== false) {
-      await getEntitlementSnapshot(db, org.id)
-      await db
-        .update(organizationEntitlements)
-        .set({
-          resolved: sql`jsonb_set(resolved, '{limits}', coalesce(resolved->'limits', '{}'::jsonb) || '{"limit.crm_campaigns_per_month": 1000}'::jsonb)`,
-        })
-        .where(eq(organizationEntitlements.orgId, org.id))
+      await grantCampaignQuota(org.id)
     }
     return { owner, org }
   }
@@ -988,6 +999,9 @@ describe("campaign routes (integration)", { timeout: 120_000 }, () => {
       expect(retained.name).toBe(campaign.name)
 
       await enableCrm(org.id)
+      // Re-enabling recomputes the entitlement snapshot, which wipes
+      // the directly-inserted quota grant — re-grant before creating.
+      await grantCampaignQuota(org.id)
       await createCampaign(owner, org)
       expectOk(
         await owner.api.post<CampaignDto>(`${base}/${campaign.id}/activate`),
@@ -1002,6 +1016,10 @@ describe("campaign routes (integration)", { timeout: 120_000 }, () => {
     it("runs the full campaign flow with Sales disabled and creates no Sales document (CAM-AC7)", async () => {
       const { owner, org } = await createCrmTenant()
       await disableSales(org.id)
+      // Disabling a module recomputes the entitlement snapshot, which
+      // wipes the directly-inserted quota grant — re-grant before
+      // creating.
+      await grantCampaignQuota(org.id)
       const base = campaignBase(org.id)
 
       const campaign = await createCampaign(owner, org, {
