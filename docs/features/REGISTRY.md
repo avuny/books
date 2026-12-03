@@ -4,6 +4,7 @@ One row per module. Update in the same commit that changes status. Statuses: pro
 
 | Module | Status | Spec | Progress | Tests | Notes |
 |---|---|---|---|---|---|
+| app-modes (cross-cutting workspace navigation) | planned | [SPEC](../modules/app-modes/SPEC.md) | [PROGRESS](../modules/app-modes/PROGRESS.md) | [TEST-PLAN](../modules/app-modes/TEST-PLAN.md) | Docs baseline only on docs/app-modes-workspaces; implementation not started |
 | auth, otp | done | n/a | n/a | unit; e2e auth | audit B6 invite link host |
 | organization | done | n/a | n/a | int, e2e | audit B1 orphan org, B10 defaults |
 | organization-invitation, organization-user | done | n/a | n/a | unit | no int/e2e |
