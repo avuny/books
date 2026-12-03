@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest"
 import { and, eq, isNull, ne } from "drizzle-orm"
-import { units, warehouseLocations } from "@avuny/db"
+import { items, units, warehouseLocations } from "@avuny/db"
 import type { ItemDto } from "@avuny/contracts/item"
 import { ItemErrorCode } from "@avuny/contracts/item"
 import {
@@ -124,6 +124,8 @@ describe("item unit lock (integration)", { timeout: 120_000 }, () => {
       .where(and(eq(warehouseLocations.orgId, org.id), eq(warehouseLocations.isStockable, true), isNull(warehouseLocations.systemRole)))
       .limit(1)
     const item = expectOk(await create({ baseUnitId: unitId, isInventoryTracked: true }), 201)
+    // Batch tracking is on for tracked items; a plain receipt needs it off (as the weighted average test does).
+    await db.update(items).set({ isBatchTracked: false }).where(eq(items.id, item.id))
     const { stockMovementService } = await import("../stock-movement/index.js")
     const posted = await stockMovementService.post(owner.id, org.id, {
       type: "purchase",
