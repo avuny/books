@@ -27,7 +27,9 @@
     "VENDOR_BILL_HAS_PAYMENTS": "The bill has posted payments. Reverse them first",
     "VENDOR_BILL_POSTING_FAILED": "Posting the bill failed. Nothing was changed. Please try again",
     "VENDOR_BILL_LIMIT_REACHED": "You have reached this month's limit of vendor bills for your plan",
-    "VENDOR_BILL_NUMBER_TAKEN": "Could not allocate a bill number. Please try again"
+    "VENDOR_BILL_NUMBER_TAKEN": "Could not allocate a bill number. Please try again",
+    "VENDOR_BILL_TAX_CONFLICT": "Use either a tax code or a tax rate on a line, not both",
+    "VENDOR_BILL_TAX_REJECTED": "The tax for this bill could not be calculated. Check that each tax code is active and has a rate for the bill date"
   },
   "labels": {
     "status": {
@@ -206,6 +208,10 @@
       "save": "Save changes",
       "invalid-money": "Enter amounts as plain numbers within the currency's decimals.",
       "invalid-rate": "Enter a tax rate between 0 and 100."
-    }
+    },
+    "withheld": "Withheld from supplier",
+    "netDue": "Net due",
+    "taxDate": "Tax date",
+    "taxCode": "Tax code"
   }
 }

@@ -168,6 +168,11 @@ export const PRODUCT_MODULES = {
         module: "inventory_costing",
         reason: "Purchase receipts feed landed cost into the costing service.",
       },
+      {
+        module: "tax",
+        reason:
+          "Purchase orders and vendor bills resolve tax codes, rates and withholding through the tax service (TaxCalculationPort); without tax, lines keep the legacy typed rate.",
+      },
     ],
     switchable: true,
     defaultOn: false,

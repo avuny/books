@@ -504,3 +504,76 @@ export async function seedTaxedOrder(
   }
   return { orderId: order.id, orderNumber: order.number, vatCode: vat.code, whtCode: wht.code }
 }
+
+export interface TaxedPurchaseSeed {
+  orderId: string
+  orderNumber: string
+  billId: string
+  billNumber: string
+  vatCode: string
+  whtCode: string
+}
+
+/**
+ * Arrange helper for the purchasing tax screens (issue #586): two TEST PURCHASES tax codes (ADDED at 1000 bps and
+ * WITHHELD at 500 bps, never statutory figures) and a purchase order with one line on each. A draft stays a draft
+ * unless `confirm` is set. `withBill` also receives both lines and creates the draft vendor bill from the receipt,
+ * which carries the codes of the order lines.
+ */
+export async function seedTaxedPurchase(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string,
+  opts: { confirm?: boolean; withBill?: boolean } = {}
+): Promise<TaxedPurchaseSeed> {
+  const c = await seedCatalog(request, account, orgId)
+  const { org, tag } = c
+  const vat = await createActiveTestTaxCode(request, account, orgId, `TEST-VAT-${tag}`, 1000, "ADDED", "PURCHASES")
+  const wht = await createActiveTestTaxCode(request, account, orgId, `TEST-WHT-${tag}`, 500, "WITHHELD", "PURCHASES")
+  const vendor = await call<IdOnly>(request, account, "POST", `/party${org}/parties`, {
+    roles: ["VENDOR"],
+    partyType: "ORGANIZATION",
+    displayName: `Vendor ${tag}`,
+  })
+  const today = new Date().toISOString().slice(0, 10)
+  const line = (taxCodeId: string) => ({
+    itemId: c.itemId,
+    locationId: c.locationId,
+    unitId: c.unitId,
+    orderedQty: "2",
+    unitPrice: "10000",
+    discountAmount: "0",
+    discountRateBps: 0,
+    taxRateBps: 0,
+    taxCodeId,
+  })
+  const order = await call<{ id: string; number: string; lines: IdOnly[] }>(request, account, "POST", `/purchaseOrder${org}/purchase-orders`, {
+    partyId: vendor.id,
+    orderDate: today,
+    warehouseId: c.warehouseId,
+    lines: [line(vat.id), line(wht.id)],
+  })
+  let bill = { id: "", number: "" }
+  if (opts.confirm || opts.withBill) {
+    await call<unknown>(request, account, "POST", `/purchaseOrder${org}/purchase-orders/${order.id}/confirm`)
+  }
+  if (opts.withBill) {
+    const receipt = await call<IdOnly>(request, account, "POST", `/purchaseReceipt${org}/purchase-orders/${order.id}/receipts`, {
+      receiptDate: today,
+      lines: order.lines.map((l) => ({
+        purchaseOrderLineId: l.id,
+        unitId: c.unitId,
+        locationId: c.locationId,
+        receivedQty: "2",
+        acceptedQty: "2",
+        isDirect: true,
+      })),
+    })
+    await call<unknown>(request, account, "POST", `/purchaseReceipt${org}/purchase-receipts/${receipt.id}/post`)
+    bill = await call<{ id: string; number: string }>(request, account, "POST", `/vendorBill${org}/vendor-bills/from-receipt`, {
+      purchaseReceiptId: receipt.id,
+      invoiceDate: today,
+    })
+  }
+  return { orderId: order.id, orderNumber: order.number, billId: bill.id, billNumber: bill.number, vatCode: vat.code, whtCode: wht.code }
+}

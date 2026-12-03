@@ -38,8 +38,9 @@ export function EditBillDialog({ orgId, bill, onClose }: Props) {
     lines: bill.lines.map((l) => ({
       purchaseReceiptLineId: l.purchaseReceiptLineId,
       billedQty: l.billedQty,
-      netAmount: fromMinorUnits(l.netAmount, digits),
+      netAmount: fromMinorUnits(l.taxCodeId ? (l.taxInputAmount ?? l.netAmount) : l.netAmount, digits),
       taxRate: bpsToPercent(l.taxRateBps),
+      taxCodeId: l.taxCodeId,
       description: l.description ?? "",
     })),
   })
@@ -183,6 +184,7 @@ export function EditBillDialog({ orgId, bill, onClose }: Props) {
                     <Input
                       inputMode="decimal"
                       value={values.lines[i]!.taxRate}
+                      disabled={Boolean(values.lines[i]!.taxCodeId)}
                       onChange={(e) => setLine(i, { taxRate: e.target.value })}
                       aria-label={t("ui.edit.taxFor", { item })}
                     />

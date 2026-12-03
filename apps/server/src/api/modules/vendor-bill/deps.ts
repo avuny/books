@@ -3,6 +3,7 @@ import { db } from "../../db.js"
 import { accountingService } from "../accounting/index.js"
 import { activityLogService } from "../activity-log/index.js"
 import { paymentTermAdapter, supplierAdapter } from "../purchase-order/deps.js"
+import { taxPortAdapter } from "../tax/tax-port.adapter.js"
 import { permissionChecker } from "../role/index.js"
 import { createVendorBillRepository } from "./vendor-bill.repository.js"
 import { createVendorBillService, type VendorBillService } from "./vendor-bill.service.js"
@@ -25,6 +26,7 @@ export function getVendorBillService(): VendorBillService {
     },
     paymentTerms: paymentTermAdapter,
     accounting: accountingService as any,
+    tax: taxPortAdapter("VENDOR_BILL"),
     permissions: permissionChecker,
     activityLog: { record: (entry) => activityLogService.log(entry as any) },
   }))
