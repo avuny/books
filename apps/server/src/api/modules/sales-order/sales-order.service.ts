@@ -26,6 +26,8 @@ import {
   type SalesOrderOffsetListResponse,
   type UpdateSalesOrderInput,
 } from "@avuny/contracts"
+
+type LineAmounts = ReturnType<typeof computeLineAmounts>
 import type { Tx } from "@avuny/db"
 import { fail, ok, type Result } from "@avuny/utils"
 import { toListItemDto, toSalesOrderDto } from "./sales-order.mapper.js"
@@ -65,6 +67,17 @@ const CUSTOMER_ERRORS = {
   party_inactive: Err.SALES_ORDER_PARTY_INACTIVE,
 } as const
 
+/** Thrown inside the confirm transaction so a refused tax calculation rolls the reservation back too. */
+class TaxRefused extends Error {}
+const runConfirm = async <T>(fn: () => Promise<T>): Promise<T | "tax"> => {
+  try {
+    return await fn()
+  } catch (err) {
+    if (err instanceof TaxRefused) return "tax"
+    throw err
+  }
+}
+
 const todayIn = (timezone: string) => new Intl.DateTimeFormat("en-CA", { timeZone: timezone }).format(new Date())
 
 export function createSalesOrderService(deps: SalesOrderServiceDeps) {
@@ -97,10 +110,12 @@ export function createSalesOrderService(deps: SalesOrderServiceDeps) {
     orgId: string,
     headerWarehouseId: string | null | undefined,
     inputs: readonly SalesOrderLineInput[],
+    taxDate: string,
     tx?: Tx
-  ): Promise<Result<{ lines: NewLine[]; subtotal: bigint; discount: bigint; tax: bigint; total: bigint }, Code>> => {
+  ): Promise<Result<{ lines: NewLine[]; subtotal: bigint; discount: bigint; tax: bigint; total: bigint; withheld: bigint }, Code>> => {
     const lines: NewLine[] = []
-    const amounts = []
+    const amounts: LineAmounts[] = []
+    const coded: { index: number; lineId: string; amountMinor: bigint; taxCodeId: string }[] = []
     for (const [i, input] of inputs.entries()) {
       const warehouseId = input.warehouseId ?? headerWarehouseId
       if (!warehouseId) return failWith(Err.SALES_ORDER_WAREHOUSE_REQUIRED)
@@ -113,6 +128,9 @@ export function createSalesOrderService(deps: SalesOrderServiceDeps) {
 
       const discountRateBps = input.discountRateBps ?? 0
       const taxRateBps = input.taxRateBps ?? 0
+      // A line carries a tax code or a legacy rate, never both (tax module M1).
+      if (input.taxCodeId && taxRateBps > 0) return failWith(Err.SALES_ORDER_TAX_CONFLICT)
+      if (input.taxCodeId && !deps.tax) return failWith(Err.SALES_ORDER_TAX_REJECTED)
       if (discountRateBps > 0 && BigInt(input.discountAmount ?? "0") > 0n) {
         return failWith(Err.SALES_ORDER_DISCOUNT_CONFLICT)
       }
@@ -124,8 +142,13 @@ export function createSalesOrderService(deps: SalesOrderServiceDeps) {
       const max = BigInt(SALES_ORDER_MAX_MINOR_AMOUNT)
       if (amount.gross > max || amount.total > max) return failWith(Err.SALES_ORDER_AMOUNT_OUT_OF_RANGE)
       amounts.push(amount)
+      if (input.taxCodeId) {
+        coded.push({ index: i, lineId: String(i + 1), amountMinor: amount.gross - amount.discount, taxCodeId: input.taxCodeId })
+      }
 
       lines.push({
+        taxCodeId: input.taxCodeId ?? null,
+        taxRateVersionId: null,
         lineNo: i + 1,
         itemId: input.itemId,
         descriptionSnapshot: input.description ?? null,
@@ -146,9 +169,32 @@ export function createSalesOrderService(deps: SalesOrderServiceDeps) {
         notes: input.notes ?? null,
       })
     }
+    let withheld = 0n
+    if (coded.length > 0 && deps.tax) {
+      const calc = await deps.tax.calculate(
+        orgId,
+        { taxDate, direction: "SALES", lines: coded.map(({ lineId, amountMinor, taxCodeId }) => ({ lineId, amountMinor, taxCodeId })) },
+        tx
+      )
+      if (!calc.ok) return failWith(Err.SALES_ORDER_TAX_REJECTED)
+      for (const r of calc.lines) {
+        const c = coded.find((x) => x.lineId === r.lineId)!
+        const base: LineAmounts = amounts[c.index]!
+        // Inclusive codes lower the net; the stored subtotal stays gross of discount minus the net it implies.
+        const amount: LineAmounts = { gross: r.netMinor + base.discount, discount: base.discount, net: r.netMinor, tax: r.taxMinor, total: r.grossMinor }
+        amounts[c.index] = amount
+        const l = lines[c.index]!
+        l.lineNetAmount = Number(amount.net)
+        l.taxAmount = Number(amount.tax)
+        l.lineTotalAmount = Number(amount.total)
+        l.taxRateVersionId = r.rateVersionId
+        withheld += r.withheldMinor
+        if (amount.total > BigInt(SALES_ORDER_MAX_MINOR_AMOUNT)) return failWith(Err.SALES_ORDER_AMOUNT_OUT_OF_RANGE)
+      }
+    }
     const sum = sumLineAmounts(amounts)
     if (sum.subtotal > BigInt(SALES_ORDER_MAX_MINOR_AMOUNT) || sum.total > BigInt(SALES_ORDER_MAX_MINOR_AMOUNT)) return failWith(Err.SALES_ORDER_AMOUNT_OUT_OF_RANGE)
-    return ok({ data: { lines, subtotal: sum.subtotal, discount: sum.discount, tax: sum.tax, total: sum.total } })
+    return ok({ data: { lines, subtotal: sum.subtotal, discount: sum.discount, tax: sum.tax, total: sum.total, withheld } })
   }
 
   const resolvePaymentTerm = async (
@@ -232,12 +278,12 @@ export function createSalesOrderService(deps: SalesOrderServiceDeps) {
       if (customerFailure) return customerFailure
       const term = await resolvePaymentTerm(orgId, input.paymentTermId, tx)
       if (!term.success) return term
-      const built = await buildLines(orgId, input.warehouseId, input.lines, tx)
+      const built = await buildLines(orgId, input.warehouseId, input.lines, input.orderDate, tx)
       if (!built.success) return built
       const settings = await deps.orgSettings.get(orgId)
       if (!settings) return failWith(Err.SALES_ORDER_CURRENCY_MISMATCH)
 
-      const { lines, subtotal, discount, tax, total } = built.data
+      const { lines, subtotal, discount, tax, total, withheld } = built.data
       // The document and its quota unit are written in one transaction, so a refused or failed
       // create never consumes quota (DOCUMENT-QUOTAS.md, rule 8). A caller-supplied tx is reused.
       class QuotaRefused extends Error {}
@@ -262,6 +308,8 @@ export function createSalesOrderService(deps: SalesOrderServiceDeps) {
               discountAmount: Number(discount),
               taxAmount: Number(tax),
               totalAmount: Number(total),
+              withheldAmount: Number(withheld),
+              taxDate: input.orderDate,
               createdBy: actorId,
             },
             lines,
@@ -327,13 +375,15 @@ export function createSalesOrderService(deps: SalesOrderServiceDeps) {
       let newLines: NewLine[] | null = null
       if (input.lines) {
         const warehouseId = input.warehouseId === undefined ? current.row.warehouseId : input.warehouseId
-        const built = await buildLines(orgId, warehouseId, input.lines)
+        const built = await buildLines(orgId, warehouseId, input.lines, input.orderDate ?? current.row.orderDate)
         if (!built.success) return built
         newLines = built.data.lines
         header.subtotalAmount = Number(built.data.subtotal)
         header.discountAmount = Number(built.data.discount)
         header.taxAmount = Number(built.data.tax)
         header.totalAmount = Number(built.data.total)
+        header.withheldAmount = Number(built.data.withheld)
+        header.taxDate = input.orderDate ?? current.row.orderDate
       }
 
       await repo.transaction(async (tx) => {
@@ -381,7 +431,7 @@ export function createSalesOrderService(deps: SalesOrderServiceDeps) {
       const today = todayIn(settings?.timezone ?? "UTC")
 
       // One transaction: reserve stock, write the line counters, flip the status. Any failure rolls all back.
-      const outcome = await repo.transaction(async (tx) => {
+      const outcome = await runConfirm(() => repo.transaction(async (tx) => {
         const reserved = await deps.reservations.reserve(
           orgId,
           {
@@ -405,14 +455,49 @@ export function createSalesOrderService(deps: SalesOrderServiceDeps) {
         for (const r of reserved.lines) {
           await repo.setLineCounters(orgId, r.sourceLineId, { reservedBaseQty: r.reservedBaseQty }, tx)
         }
+        // Tax module: re-stamp coded lines at the order date and write the immutable snapshot (T5, T12).
+        let taxPatch: Parameters<typeof repo.updateHeader>[2] = {}
+        const codedLines = current.lines.filter((l) => l.taxCodeId)
+        if (codedLines.length > 0) {
+          if (!deps.tax) throw new TaxRefused()
+          const calc = await deps.tax.calculate(
+            orgId,
+            {
+              taxDate: current.row.orderDate,
+              direction: "SALES",
+              lines: codedLines.map((l) => ({ lineId: l.id, amountMinor: (() => { const a = computeLineAmounts(l.orderedQty, String(l.unitPrice), String(l.discountAmount)); return a.gross - a.discount })(), taxCodeId: l.taxCodeId! })),
+            },
+            tx
+          )
+          if (!calc.ok) throw new TaxRefused()
+          const written = await deps.tax.writeSnapshot(orgId, id, calc.snapshot, tx)
+          if (!written.ok) throw new TaxRefused()
+          let withheld = 0n
+          let tax = BigInt(current.row.taxAmount)
+          let total = BigInt(current.row.totalAmount)
+          for (const r of calc.lines) {
+            const l = codedLines.find((x) => x.id === r.lineId)!
+            tax += r.taxMinor - BigInt(l.taxAmount)
+            total += r.grossMinor - BigInt(l.lineTotalAmount)
+            await repo.setLineTax(
+              orgId,
+              l.id,
+              { lineNetAmount: Number(r.netMinor), taxAmount: Number(r.taxMinor), lineTotalAmount: Number(r.grossMinor), taxRateVersionId: r.rateVersionId },
+              tx
+            )
+            withheld += r.withheldMinor
+          }
+          taxPatch = { taxAmount: Number(tax), totalAmount: Number(total), subtotalAmount: Number(total - tax) + current.row.discountAmount, withheldAmount: Number(withheld), taxDate: current.row.orderDate }
+        }
         await repo.updateHeader(
           orgId,
           id,
-          { status: "CONFIRMED", confirmedAt: new Date(), confirmedBy: actorId, ...termSnapshot(term.data) },
+          { status: "CONFIRMED", confirmedAt: new Date(), confirmedBy: actorId, ...termSnapshot(term.data), ...taxPatch },
           tx
         )
         return reserved
-      })
+      }))
+      if (outcome === "tax") return failWith(Err.SALES_ORDER_TAX_REJECTED)
       if (!outcome.ok) return failWith(Err.SALES_ORDER_INSUFFICIENT_STOCK)
       await audit(orgId, actorId, SALES_ORDER_AUDIT_EVENTS.CONFIRMED, id, { policy: input.policy })
       return loadDto(orgId, id)

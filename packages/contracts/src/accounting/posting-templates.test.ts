@@ -393,3 +393,36 @@ describe("taxLines (tax module T5)", () => {
     ])
   })
 })
+
+describe("customer withholding on sale_revenue (tax module M1)", () => {
+  const sale = {
+    event: "sale_revenue",
+    grossRevenueMinor: "100000",
+    discountMinor: "0",
+    settlement: "receivable",
+    taxLines: [{ mappingKey: "OUTPUT_TAX", minor: "14000" }],
+  }
+
+  it("books the withheld part to the withholding asset and the rest to the receivable", () => {
+    const t = template({ ...sale, withheldMinor: "1000" })
+    expect(shape(t.lines)).toEqual([
+      "Dr ACCOUNTS_RECEIVABLE 113000",
+      "Dr WITHHOLDING_TAX_RECEIVABLE 1000",
+      "Cr SALES_REVENUE 100000",
+      "Cr OUTPUT_TAX 14000",
+    ])
+    expect(sum(t.lines, "debit")).toBe(sum(t.lines, "credit"))
+  })
+
+  it("no withholding posts exactly like before", () => {
+    const withZero = template({ ...sale, withheldMinor: "0" })
+    const without = template(sale)
+    expect(shape(withZero.lines)).toEqual(shape(without.lines))
+    expect(shape(without.lines)).toEqual(["Dr ACCOUNTS_RECEIVABLE 114000", "Cr SALES_REVENUE 100000", "Cr OUTPUT_TAX 14000"])
+  })
+
+  it("refuses a withheld amount above the invoice total", () => {
+    const result = buildPostingTemplate(event({ ...sale, withheldMinor: "114001" }))
+    expect(result.ok).toBe(false)
+  })
+})

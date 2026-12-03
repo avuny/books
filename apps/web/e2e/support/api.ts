@@ -596,7 +596,8 @@ export async function createActiveTestTaxCode(
   account: Account,
   orgId: string,
   code: string,
-  rateBps: number
+  rateBps: number,
+  behavior: "ADDED" | "WITHHELD" = "ADDED"
 ): Promise<TaxCodeItem> {
   const created = await post<TaxCodeItem>(
     request,
@@ -607,7 +608,8 @@ export async function createActiveTestTaxCode(
       nameAr: `اختبار ${code}`,
       kind: "OTHER",
       direction: "SALES",
-      behavior: "ADDED",
+      behavior,
+      ...(behavior === "WITHHELD" ? { withholdingBase: "NET" } : {}),
     },
     account.accessToken
   )

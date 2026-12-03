@@ -22,6 +22,7 @@ import {
   type SalesOrderFormValues,
 } from "../build-payload"
 import { bpsToPercent, currencyDigits, fromMinorUnits } from "../lib"
+import { useTaxCodes } from "@/features/tax-module/tax-api"
 import type { SalesOrderDto } from "../types"
 import {
   fetchItemUnits,
@@ -46,6 +47,7 @@ const blankLine = (locationId = ""): SalesOrderFormLine => ({
   discountAmount: "0",
   discountRate: "0",
   taxRate: "0",
+  taxCodeId: "",
   requestedDeliveryDate: "",
   notes: "",
 })
@@ -78,6 +80,7 @@ function orderToFormValues(order: SalesOrderDto): SalesOrderFormValues {
       discountAmount: fromMinorUnits(l.discountAmount, digits),
       discountRate: bpsToPercent(l.discountRateBps),
       taxRate: bpsToPercent(l.taxRateBps),
+      taxCodeId: l.taxCodeId ?? "",
       requestedDeliveryDate: l.requestedDeliveryDate ?? "",
       notes: l.notes ?? "",
     })),
@@ -92,6 +95,11 @@ export function CreateSalesOrder({ orgId, order, onCreated, onCancel }: Props) {
   const paymentTerms = usePaymentTermOptions(orgId)
   const { options: warehouseOptions } = useWarehouseOptions(orgId)
   const defaults = useSalesOrderDefaults(orgId)
+  const { codes: taxCodes } = useTaxCodes(orgId)
+  const salesCodes = useMemo(
+    () => taxCodes.filter((c) => c.status === "ACTIVE" && (c.direction === "SALES" || c.direction === "BOTH")),
+    [taxCodes]
+  )
   const createMutation = useCreateSalesOrderMutation(orgId)
   const confirmMutation = useConfirmSalesOrderMutation(orgId)
   const updateMutation = useUpdateSalesOrderMutation(orgId)
@@ -358,15 +366,42 @@ export function CreateSalesOrder({ orgId, order, onCreated, onCancel }: Props) {
                     )}
                   </fieldset>
                 </div>
-                <div className="sm:col-span-3">
-                  <InputField
-                    control={form.control}
-                    name={`lines.${index}.taxRate` as const}
-                    copy={{ label: t("form.taxRate") }}
-                    type="text"
-                    disabled={disabled}
-                  />
-                </div>
+                {salesCodes.length > 0 || (line as SalesOrderFormLine | undefined)?.taxCodeId ? (
+                  <div className="sm:col-span-3">
+                    <label className="flex flex-col gap-1 text-sm">
+                      <span className="text-muted-foreground">{t("form.taxCode")}</span>
+                      <select
+                        className="h-9 rounded-md border bg-background px-2 text-sm"
+                        key={salesCodes.length}
+                        data-testid={`line-tax-code-${index}`}
+                        disabled={disabled}
+                        {...form.register(`lines.${index}.taxCodeId` as const, {
+                          onChange: (e) => {
+                            if (e.target.value) form.setValue(`lines.${index}.taxRate` as const, "0")
+                          },
+                        })}
+                      >
+                        <option value="">{t("form.taxCodeNone")}</option>
+                        {salesCodes.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.code}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
+                ) : null}
+                {(line as SalesOrderFormLine | undefined)?.taxCodeId ? null : (
+                  <div className="sm:col-span-3">
+                    <InputField
+                      control={form.control}
+                      name={`lines.${index}.taxRate` as const}
+                      copy={{ label: t("form.taxRate") }}
+                      type="text"
+                      disabled={disabled}
+                    />
+                  </div>
+                )}
               </>
             )
           }}

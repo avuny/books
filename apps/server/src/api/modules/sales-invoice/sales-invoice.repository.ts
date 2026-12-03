@@ -62,8 +62,11 @@ export function createSalesInvoiceRepository({ db }: { db: DB }): SalesInvoiceRe
     salesInvoiceId: string,
     lines: Parameters<SalesInvoiceRepository["replaceLines"]>[2]
   ) => {
-    if (lines.length === 0) return
-    await exec.insert(salesInvoiceLines).values(lines.map((l) => ({ ...l, orgId, salesInvoiceId })))
+    if (lines.length === 0) return []
+    return exec
+      .insert(salesInvoiceLines)
+      .values(lines.map((l) => ({ ...l, orgId, salesInvoiceId })))
+      .returning({ id: salesInvoiceLines.id, lineNo: salesInvoiceLines.lineNo })
   }
 
   const detailLines = (exec: DB | Tx, orgId: string, invoiceIds: readonly string[]) =>
@@ -249,7 +252,7 @@ export function createSalesInvoiceRepository({ db }: { db: DB }): SalesInvoiceRe
     async replaceLines(orgId, id, lines, tx) {
       const exec = ex(tx)
       await exec.delete(salesInvoiceLines).where(and(eq(salesInvoiceLines.orgId, orgId), eq(salesInvoiceLines.salesInvoiceId, id)))
-      await insertLines(exec, orgId, id, lines)
+      return insertLines(exec, orgId, id, lines)
     },
 
     async deleteById(orgId, id, tx) {
@@ -266,7 +269,8 @@ export function createSalesInvoiceRepository({ db }: { db: DB }): SalesInvoiceRe
           currency: salesInvoices.currency,
           invoiceDate: salesInvoices.invoiceDate,
           dueDate: salesInvoices.dueDate,
-          total: sql<string>`${salesInvoices.totalAmount}::text`,
+          // Receivable only: what the customer withholds is not owed in cash (tax module T11).
+          total: sql<string>`(${salesInvoices.totalAmount} - ${salesInvoices.withheldAmount})::text`,
           paid: sql<string>`(coalesce((select sum(cpa.allocated_amount) from ${customerPaymentAllocations} cpa join ${customerPayments} cp on cp.org_id = cpa.org_id and cp.id = cpa.customer_payment_id where cpa.org_id = ${salesInvoices.orgId} and cpa.sales_invoice_id = ${salesInvoices.id} and cp.status = 'POSTED'), 0) + coalesce((select sum(cn.total_amount) from ${salesCreditNotes} cn where cn.org_id = ${salesInvoices.orgId} and cn.sales_invoice_id = ${salesInvoices.id} and cn.status = 'POSTED'), 0))::text`,
         })
         .from(salesInvoices)
@@ -283,7 +287,7 @@ export function createSalesInvoiceRepository({ db }: { db: DB }): SalesInvoiceRe
         .limit(1)
       if (!party) return null
       const invoices = await db
-        .select({ number: salesInvoices.number, date: salesInvoices.invoiceDate, amount: sql<string>`${salesInvoices.totalAmount}::text`, currency: salesInvoices.currency })
+        .select({ number: salesInvoices.number, date: salesInvoices.invoiceDate, amount: sql<string>`(${salesInvoices.totalAmount} - ${salesInvoices.withheldAmount})::text`, currency: salesInvoices.currency })
         .from(salesInvoices)
         .where(and(eq(salesInvoices.orgId, orgId), eq(salesInvoices.partyId, partyId), eq(salesInvoices.status, "POSTED")))
       const pays = await db

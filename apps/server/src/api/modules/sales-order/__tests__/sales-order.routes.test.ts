@@ -44,7 +44,7 @@ const po: SalesOrderDto = {
   id: poId, number: "SO-000001", partyId, partyName: "Customer", orderDate: "2026-11-26", requestedDeliveryDate: null,
   paymentTermId: null, paymentTermName: null, paymentTermMethod: null, paymentTermDays: null, currency: "EGP",
   warehouseId: null, customerReference: null, notes: null, status: "DRAFT", subtotalAmount: "0", discountAmount: "0",
-  taxAmount: "0", totalAmount: "0", closeReason: null, createdBy: userId, confirmedAt: null, confirmedBy: null, closedAt: null,
+  taxAmount: "0", totalAmount: "0", withheldAmount: "0", taxDate: null, closeReason: null, createdBy: userId, confirmedAt: null, confirmedBy: null, closedAt: null,
   cancelledAt: null, lines: [], createdAt: iso, updatedAt: iso,
 }
 const body = {

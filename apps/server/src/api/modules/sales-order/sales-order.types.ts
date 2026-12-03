@@ -65,6 +65,13 @@ export interface SalesOrderRepository {
     tx?: Tx
   ): Promise<SalesOrder | null>
   replaceLines(orgId: string, id: string, lines: readonly NewLine[], tx?: Tx): Promise<SalesOrderLine[]>
+  /** Re-stamps the tax fields of one line at confirmation (amounts, rate version). */
+  setLineTax(
+    orgId: string,
+    lineId: string,
+    patch: { lineNetAmount: number; taxAmount: number; lineTotalAmount: number; taxRateVersionId: string | null },
+    tx: Tx
+  ): Promise<void>
   /** Writes the reserved and cancelled counters of one line in a single update. */
   setLineCounters(
     orgId: string,
@@ -150,6 +157,23 @@ export interface DocumentQuotaPort {
   ): Promise<{ ok: true } | { ok: false; limit: number; used: number }>
 }
 
+/** What the order needs from the tax module (one call per document, writes in the caller's transaction). */
+export interface TaxPort {
+  calculate(
+    orgId: string,
+    request: { taxDate: string; direction: "SALES"; lines: readonly { lineId: string; amountMinor: bigint; taxCodeId: string }[] },
+    tx?: Tx
+  ): Promise<
+    | {
+        ok: true
+        lines: { lineId: string; netMinor: bigint; taxMinor: bigint; grossMinor: bigint; withheldMinor: bigint; rateVersionId: string | null }[]
+        snapshot: readonly Record<string, unknown>[]
+      }
+    | { ok: false; error: string }
+  >
+  writeSnapshot(orgId: string, documentId: string, rows: readonly Record<string, unknown>[], tx: Tx): Promise<{ ok: true } | { ok: false; error: string }>
+}
+
 export interface SalesOrderServiceDeps {
   repository: SalesOrderRepository
   /** Optional so unit tests without a database can omit it. Production wiring always sets it. */
@@ -160,6 +184,8 @@ export interface SalesOrderServiceDeps {
   paymentTerms: PaymentTermPort
   orgSettings: OrgSettingsPort
   reservations: ReservationPort
+  /** Optional so tests and orgs without the tax module keep the legacy rate-in-basis-points path. */
+  tax?: TaxPort
   permissions: {
     check(
       actor: { userId: string },
