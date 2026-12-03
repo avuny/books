@@ -1,7 +1,7 @@
 import { getEntitlementSnapshot, isFeatureEffective } from "@avuny/entitlements"
 
 import { db } from "../../db.js"
-import { config } from "../../index.js"
+import { config } from "../../config.js"
 import { activityLogService } from "../activity-log/index.js"
 import { createRoleRepository } from "./role.repository.js"
 import {
