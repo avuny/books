@@ -35,7 +35,7 @@ const tAr = copyLocale("leave", "ar")
 // and API calls need: create/read/list/update on hr_leave_request
 // (submit is `update`), list/read on hr_leave_type (combobox),
 // list on hr_leave_ledger (the balance display), list/read on
-// hr_employee (name resolution). Wildcard `resourceId: "*"` gives the
+// employee (name resolution). Wildcard `resourceId: "*"` gives the
 // member the "all" scope, so the arranged employee is visible to them.
 const LEAVE_MOUNT = "/leave"
 const EMPLOYEE_MOUNT = "/employee"
@@ -379,8 +379,8 @@ async function inviteRequester(
         { resource: "hr_leave_type", action: "list" },
         { resource: "hr_leave_type", action: "read" },
         { resource: "hr_leave_ledger", action: "list" },
-        { resource: "hr_employee", action: "list" },
-        { resource: "hr_employee", action: "read" },
+        { resource: "employee", action: "list" },
+        { resource: "employee", action: "read" },
       ],
     },
     account.accessToken,
@@ -508,7 +508,14 @@ test.describe("hr leave (real browser, real API, real database)", () => {
       page.getByRole("heading", { name: t("details.overviewTitle") }),
     ).toBeVisible()
     await page.getByRole("button", { name: t("actions.approve") }).click()
-    const approveDialog = page.getByRole("dialog")
+    // ConfirmDialog is a Base UI AlertDialog (role "alertdialog"), not a
+    // Dialog (role "dialog"): getByRole("dialog") never matches it, so
+    // the confirm click timed out after 30s (Web e2e job 144297502841).
+    // Scope by the dialog title so the confirm button is found.
+    const approveDialog = page.getByRole("alertdialog", {
+      name: t("approve.title"),
+    })
+    await expect(approveDialog).toBeVisible()
     await approveDialog
       .getByRole("button", { name: t("approve.submitLabel") })
       .click()
@@ -647,7 +654,14 @@ test.describe("hr leave (real browser, real API, real database)", () => {
     // Approving it in the UI is refused by the server (D-HR-7 / R4).
     await page.goto(`/organization/${org.id}/hr/leave/${mine.id}`)
     await page.getByRole("button", { name: t("actions.approve") }).click()
-    const approveDialog = page.getByRole("dialog")
+    // ConfirmDialog is a Base UI AlertDialog (role "alertdialog"), not a
+    // Dialog (role "dialog"): getByRole("dialog") never matches it, so
+    // the confirm click timed out after 30s (Web e2e job 144297502841).
+    // Scope by the dialog title so the confirm button is found.
+    const approveDialog = page.getByRole("alertdialog", {
+      name: t("approve.title"),
+    })
+    await expect(approveDialog).toBeVisible()
     await approveDialog
       .getByRole("button", { name: t("approve.submitLabel") })
       .click()
