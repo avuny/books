@@ -10,6 +10,8 @@ import { syncCatalog } from "@avuny/entitlements"
 import {
   backfillStarterFeatures,
   backfillStarterLimits,
+  backfillStarterModules,
+  seedDevCrmHr,
   syncSystemPlans,
 } from "./plan.seed.js"
 import { syncSystemRoles } from "./modules/role/role.seed.js"
@@ -35,6 +37,8 @@ console.log(
 )
 console.log("plans:", await syncSystemPlans(db))
 console.log("feature-backfill:", await backfillStarterFeatures(db))
+console.log("module-backfill:", await backfillStarterModules(db))
+console.log("dev-crm-hr:", await seedDevCrmHr(db))
 console.log("limit-backfill:", await backfillStarterLimits(db))
 console.log("accounting:", await syncAccountingDefaults(db))
 console.log(

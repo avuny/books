@@ -1,7 +1,10 @@
 import { ATTACHMENT_STARTER_LIMITS } from "@avuny/contracts/attachment"
 import {
+  CRM_HR_MODULES,
+  planModuleKey,
   STARTER_FEATURES,
   STARTER_LIMITS,
+  STARTER_MODULES,
   SYSTEM_PLANS,
   systemPlanEntitlements,
 } from "@avuny/contracts/entitlement"
@@ -10,6 +13,7 @@ import {
   and,
   eq,
   organizationFeatures,
+  organizationEntitlementOverrides,
   organizations,
   planEntitlements,
   planVersions,
@@ -121,6 +125,113 @@ export async function syncSystemPlans(
   }
 
   return { plansCreated, entitlementsInserted }
+}
+
+/**
+ * One-time starter backfill of module keys (`STARTER_MODULES`: CRM and HR on Pro and Max) into the
+ * published version of each system plan that already exists. Same rules as the feature backfill:
+ * tracked per plan in `metadata.moduleBackfill`, insert-only, so an admin who later switches a
+ * module off on a plan does not get it back. Snapshots are recomputed when something was added.
+ */
+export async function backfillStarterModules(
+  db: Database,
+  options: { recompute?: boolean } = {}
+): Promise<{ entitlementsInserted: number; orgsRecomputed: number }> {
+  let entitlementsInserted = 0
+  for (const def of SYSTEM_PLANS) {
+    const [row] = await db
+      .select({ id: plans.id, metadata: plans.metadata })
+      .from(plans)
+      .where(eq(plans.code, def.code))
+    if (!row) continue
+    const done = new Set(
+      (row.metadata as { moduleBackfill?: string[] }).moduleBackfill ?? []
+    )
+    const todo = STARTER_MODULES.filter(
+      (m) => !done.has(m.key) && m.plans.includes(def.code)
+    )
+    if (todo.length === 0) continue
+    const [version] = await db
+      .select({ id: planVersions.id })
+      .from(planVersions)
+      .where(
+        and(
+          eq(planVersions.planId, row.id),
+          eq(planVersions.status, "published")
+        )
+      )
+    if (!version) continue
+    const added = await db
+      .insert(planEntitlements)
+      .values(
+        todo.map((m) => ({
+          planVersionId: version.id,
+          key: m.key,
+          kind: "module" as const,
+          value: m.value,
+        }))
+      )
+      .onConflictDoNothing({
+        target: [planEntitlements.planVersionId, planEntitlements.key],
+      })
+      .returning({ id: planEntitlements.id })
+    entitlementsInserted += added.length
+    await db
+      .update(plans)
+      .set({
+        metadata: {
+          ...row.metadata,
+          moduleBackfill: [...done, ...todo.map((m) => m.key)],
+        },
+      })
+      .where(eq(plans.id, row.id))
+  }
+  let orgsRecomputed = 0
+  if (entitlementsInserted > 0 && options.recompute !== false) {
+    const orgs = await db.select({ id: organizations.id }).from(organizations)
+    for (const o of orgs) {
+      await recomputeEntitlements(db, o.id, { cause: "plan_backfill" })
+      orgsRecomputed += 1
+    }
+  }
+  return { entitlementsInserted, orgsRecomputed }
+}
+
+/**
+ * Development only: switches CRM and HR on for every organization in a development database, as
+ * entitlement overrides, so the sidebar shows them after migrate and seed. Plans are untouched.
+ * Does nothing unless `NODE_ENV` is `development`, so a deploy seed never grants anything.
+ */
+export async function seedDevCrmHr(
+  db: Database,
+  env: { NODE_ENV?: string } = process.env
+): Promise<{ overridesInserted: number; orgsRecomputed: number }> {
+  if (env.NODE_ENV !== "development")
+    return { overridesInserted: 0, orgsRecomputed: 0 }
+  const orgs = await db.select({ id: organizations.id }).from(organizations)
+  let overridesInserted = 0
+  for (const o of orgs) {
+    const added = await db
+      .insert(organizationEntitlementOverrides)
+      .values(
+        CRM_HR_MODULES.map((m) => ({
+          orgId: o.id,
+          key: planModuleKey(m),
+          kind: "module" as const,
+          value: true,
+          reason: "Dev seed: CRM and HR on for development",
+        }))
+      )
+      .onConflictDoNothing()
+      .returning({ id: organizationEntitlementOverrides.id })
+    overridesInserted += added.length
+    if (added.length > 0)
+      await recomputeEntitlements(db, o.id, { cause: "dev_seed" })
+  }
+  return {
+    overridesInserted,
+    orgsRecomputed: overridesInserted > 0 ? orgs.length : 0,
+  }
 }
 
 /**

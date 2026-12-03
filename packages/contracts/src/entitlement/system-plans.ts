@@ -39,6 +39,14 @@ const SWITCHABLE_MODULES = PRODUCT_MODULE_KEYS.filter(
   (k): k is Exclude<ProductModuleKey, "core"> => PRODUCT_MODULES[k].switchable
 )
 
+/**
+ * CRM and the whole HR suite (owner rule, 2026-12-03): included on Pro and Max, not on Free.
+ * Starter data like everything here: the admin app edits plan content.
+ */
+export const CRM_HR_MODULES = SWITCHABLE_MODULES.filter(
+  (k) => k === "crm" || k.startsWith("hr_")
+)
+
 export const SYSTEM_PLANS: readonly SystemPlanDefinition[] = [
   {
     // Q1 (a), Q4 (b): free forever after the trial, small footprint.
@@ -68,6 +76,7 @@ export const SYSTEM_PLANS: readonly SystemPlanDefinition[] = [
       "sales",
       "accounting",
       "tax",
+      ...CRM_HR_MODULES,
     ],
   },
   {
@@ -87,6 +96,7 @@ export const SYSTEM_PLANS: readonly SystemPlanDefinition[] = [
       "accounting",
       "assembly",
       "tax",
+      ...CRM_HR_MODULES,
     ],
   },
   {
@@ -114,6 +124,20 @@ export function systemPlanEntitlements(
     value: on.has(m),
   }))
 }
+
+/**
+ * Module keys added to plans that already exist, applied once per plan (see
+ * `backfillStarterModules` in the server). Same rule as `STARTER_FEATURES`: admin-owned after that.
+ */
+export const STARTER_MODULES: readonly {
+  key: string
+  value: boolean
+  plans: readonly string[]
+}[] = CRM_HR_MODULES.map((m) => ({
+  key: planModuleKey(m),
+  value: true,
+  plans: ["pro", "max"],
+}))
 
 /**
  * Feature keys every system plan includes as a starter value, applied once per plan (see
