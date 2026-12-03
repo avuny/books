@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest"
 import type {
   TaxCalculateResponse,
+  TaxClassDto,
   TaxCodeDto,
   TaxCodeListResponse,
   TaxGroupDto,
@@ -181,13 +182,13 @@ describe("tax routes (integration)", () => {
     )
 
     const itemClass = expectOk(
-      await owner.api.post(`${base}/classes`, {
+      await owner.api.post<TaxClassDto>(`${base}/classes`, {
         json: { kind: "ITEM", code: "STD", nameEn: "Standard", nameAr: "قياسي" },
       }),
       201
     )
     const partyClass = expectOk(
-      await owner.api.post(`${base}/classes`, {
+      await owner.api.post<TaxClassDto>(`${base}/classes`, {
         json: { kind: "PARTY", code: "GOV", nameEn: "Government", nameAr: "حكومة" },
       }),
       201
