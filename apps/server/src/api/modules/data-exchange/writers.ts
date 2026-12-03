@@ -14,7 +14,7 @@ import { createDocumentWriters } from "./document-writers.js"
 import { createExternalIdRecorder } from "./external-ids.js"
 import { createReferenceIndexes } from "./reference-index.js"
 import type { EntityWriter, WriteOutcome } from "./data-exchange.types.js"
-import { UPDATABLE } from "./update-fields.js"
+import { pickUpdatable as pick } from "./update-fields.js"
 
 type R = { success: true; data: { id: string } } | { success: false; error: string; msg: string }
 
@@ -34,11 +34,6 @@ const duplicateExternalId: WriteOutcome = {
   message: "This external id already belongs to another record (an earlier row of the file or an earlier import)",
 }
 
-const pick = (entity: string, input: Record<string, unknown>) => {
-  const out: Record<string, unknown> = {}
-  for (const k of UPDATABLE[entity] ?? []) if (input[k] !== undefined) out[k] = input[k]
-  return out
-}
 
 /**
  * Writers go through the owning module service as the user, so the service applies its own
