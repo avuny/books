@@ -13,13 +13,19 @@ function SalesInvoicesPage() {
   const { orgId } = Route.useParams()
   const navigate = useNavigate()
   const { t } = useTranslation("sales-invoice")
+  const { t: tPos } = useTranslation("pos-sale")
   return (
     <SalesInvoiceList
       orgId={orgId}
       headerAction={
-        <Button variant="outline" onClick={() => navigate({ to: "/organization/$orgId/sales-invoices/reports", params: { orgId } })}>
-          {t("ui.reports.open")}
-        </Button>
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={() => navigate({ to: "/organization/$orgId/sales-invoices/reports", params: { orgId } })}>
+            {t("ui.reports.open")}
+          </Button>
+          <Button onClick={() => navigate({ to: "/organization/$orgId/pos-sales/new", params: { orgId } })}>
+            {tPos("ui.newSale")}
+          </Button>
+        </div>
       }
       onViewInvoice={(invoiceId) =>
         navigate({ to: "/organization/$orgId/sales-invoices/$invoiceId", params: { orgId, invoiceId } })

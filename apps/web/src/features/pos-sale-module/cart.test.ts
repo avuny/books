@@ -1,0 +1,61 @@
+import { describe, expect, it } from "vitest"
+import { addToCart, buildPosSale, cartTotals, formatMinor, lineGross, parseMoney, parseQty, type CartLine } from "./cart"
+
+const line = (over: Partial<CartLine> = {}): CartLine => ({
+  key: "a", itemId: "i1", name: "Tea", unitId: "u1", unitLabel: "Box", qty: "2", price: "12.50", discount: "0", ...over,
+})
+
+describe("pos cart", () => {
+  it("parses quantities and money without floats", () => {
+    expect(parseQty("2.5")).toBe(2500000n)
+    expect(parseQty("0")).toBeNull()
+    expect(parseQty("1.1234567")).toBeNull()
+    expect(parseQty("-1")).toBeNull()
+    expect(parseMoney("12.5", 2)).toBe(1250n)
+    expect(parseMoney("1,200", 2)).toBe(120000n)
+    expect(parseMoney("12.505", 2)).toBeNull()
+    expect(parseMoney("12", 0)).toBe(12n)
+  })
+
+  it("rounds quantity x price half up", () => {
+    expect(lineGross(1500000n, 333n)).toBe(500n) // 499.5
+    expect(lineGross(2000000n, 1250n)).toBe(2500n)
+  })
+
+  it("totals a cart and flags invalid lines", () => {
+    const t = cartTotals([line(), line({ key: "b", itemId: "i2", qty: "1", price: "10", discount: "2" })], 2)
+    expect(t).toEqual({ subtotal: 3500n, discount: 200n, total: 3300n, valid: true })
+    expect(cartTotals([line({ qty: "x" })], 2).valid).toBe(false)
+    expect(cartTotals([line({ discount: "999" })], 2).valid).toBe(false)
+    expect(cartTotals([], 2).valid).toBe(false)
+  })
+
+  it("merges the same item and unit by adding one", () => {
+    const merged = addToCart([line({ qty: "2" })], line({ key: "z" }))
+    expect(merged).toHaveLength(1)
+    expect(merged[0]!.qty).toBe("3")
+    expect(addToCart([line({ qty: "1.5" })], line({ key: "z" }))[0]!.qty).toBe("2.5")
+    expect(addToCart([line()], line({ key: "y", unitId: "u2" }))).toHaveLength(2)
+  })
+
+  it("builds the request body in minor units", () => {
+    const body = buildPosSale({ lines: [line()], digits: 2, locationId: "loc", customerId: null, method: "CARD", idempotencyKey: "k-123456789" })
+    expect(body).toEqual({
+      idempotencyKey: "k-123456789",
+      customerId: null,
+      paymentMethod: "CARD",
+      paymentAccountId: null,
+      lines: [{ itemId: "i1", quantity: "2", unitId: "u1", locationId: "loc", unitPrice: "1250", discountAmount: "0", taxRateBps: 0 }],
+    })
+    expect(buildPosSale({ lines: [], digits: 2, locationId: "loc", customerId: null, method: "CASH", idempotencyKey: "k" })).toBeNull()
+    expect(buildPosSale({ lines: [line({ qty: "" })], digits: 2, locationId: "loc", customerId: null, method: "CASH", idempotencyKey: "k" })).toBeNull()
+    expect(buildPosSale({ lines: [line()], digits: 2, locationId: "", customerId: null, method: "CASH", idempotencyKey: "k" })).toBeNull()
+  })
+
+  it("formats minor units", () => {
+    expect(formatMinor(12550n, 2, "en")).toBe("125.50")
+    expect(formatMinor("5", 2, "en")).toBe("0.05")
+    expect(formatMinor(-1200n, 2, "en")).toBe("-12.00")
+    expect(formatMinor(1234500n, 0, "en")).toBe("1,234,500")
+  })
+})

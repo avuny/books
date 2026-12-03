@@ -1,0 +1,87 @@
+/**
+ * The only file in this module that knows the shape of the generated API client (@/api).
+ */
+import { useMemo } from "react"
+import { useQueryClient } from "@tanstack/react-query"
+import type { PosSaleList, PosSaleReceipt } from "@avuny/contracts"
+
+import {
+  getItem,
+  getListPosSalesQueryKey,
+  useCreatePosSale,
+  useGetPosSaleReceipt,
+  useListPosSales,
+} from "@/api"
+import {
+  useListWarehouseLocationOptions,
+  useListWarehouseOptions,
+  usePreviewSalesOrderNumber,
+} from "@/api"
+
+export { useItemSource } from "../sales-order-module/sales-order-api"
+export { usePartyOptions } from "../party-module/options"
+
+const NO_ITEMS: PosSaleList["items"] = []
+
+export function usePosSales(orgId: string) {
+  const query = useListPosSales(orgId, { limit: 100 })
+  const items = useMemo(() => (query.data?.data?.items ?? NO_ITEMS) as PosSaleList["items"], [query.data])
+  return { items, isLoading: query.isLoading, error: query.error }
+}
+
+export function usePosSaleReceipt(orgId: string, saleId: string | null) {
+  const query = useGetPosSaleReceipt(orgId, saleId ?? "", { query: { enabled: Boolean(saleId) } })
+  const receipt = useMemo(() => (query.data?.data ?? null) as PosSaleReceipt | null, [query.data])
+  return { receipt, isLoading: query.isLoading, error: query.error }
+}
+
+export function useCreatePosSaleMutation(orgId: string) {
+  const queryClient = useQueryClient()
+  return useCreatePosSale({
+    mutation: { onSuccess: () => queryClient.invalidateQueries({ queryKey: getListPosSalesQueryKey(orgId) }) },
+  })
+}
+
+/** Currency of the organization and today's date, from the same preview the sales order form uses. */
+export function usePosDefaults(orgId: string) {
+  const query = usePreviewSalesOrderNumber(orgId)
+  return { currency: query.data?.data?.currency as string | undefined }
+}
+
+/** The first warehouse and its stockable locations, so a sale has a stock location without extra clicks. */
+export function usePosLocations(orgId: string, warehouseId?: string) {
+  const warehouses = useListWarehouseOptions(orgId, { limit: 50 })
+  const warehouseList = useMemo(
+    () => (warehouses.data?.data?.items ?? []).map((w: { id: string; name: string }) => ({ value: w.id, label: w.name })),
+    [warehouses.data]
+  )
+  const activeWarehouse = warehouseId || warehouseList[0]?.value || ""
+  const locations = useListWarehouseLocationOptions(
+    orgId,
+    { warehouseId: activeWarehouse || undefined, stockableOnly: "true" as never, limit: 50 },
+    { query: { enabled: Boolean(activeWarehouse) } }
+  )
+  const locationList = useMemo(
+    () =>
+      (locations.data?.data?.items ?? []).map((l: { id: string; name?: string; code?: string }) => ({
+        value: l.id,
+        label: (l.name ?? l.code ?? l.id) as string,
+      })),
+    [locations.data]
+  )
+  return { warehouses: warehouseList, activeWarehouse, locations: locationList }
+}
+
+/** Unit, selling price and unit label of an item, for adding it to the cart. Price is a major-unit decimal string. */
+export async function fetchSaleItem(
+  orgId: string,
+  itemId: string
+): Promise<{ name: string; unitId: string; unitLabel: string; sellingPrice: string | null } | null> {
+  try {
+    const item = (await getItem(orgId, itemId)).data
+    const price = item.sellingPrice ? item.sellingPrice.replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "") : null
+    return { name: item.name, unitId: item.baseUnit.id, unitLabel: item.baseUnit.symbol, sellingPrice: price }
+  } catch {
+    return null
+  }
+}
