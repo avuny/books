@@ -12,6 +12,7 @@ import {
 } from "../support/api.ts"
 import { copy, copyLocale } from "../support/copy.ts"
 import { API_URL } from "../support/env.ts"
+import { enableHrModulesForE2E } from "../support/hr-modules.ts"
 
 const t = copy("leave")
 const tAr = copyLocale("leave", "ar")
@@ -415,19 +416,19 @@ async function snap(page: Page, testInfo: TestInfo, name: string) {
   })
 }
 
-// Every journey below is a real test — no `test.fixme`. (The employee
-// and org-structure specs needed fixme for the same reason: no system
-// plan includes `module.hr_core` or `module.hr_leave` — a fresh org
-// resolves to the `free` plan (inventory + tax only) — and no HTTP
-// endpoint enables a module per-org. `organizationFeature` switches
-// `feature.*` keys only; the subscription back office is DB-level with
-// no HTTP route; no purchasable plan includes HR. So there is no
-// arrange step in this spec that can entitle the test org: until
-// entitlement is sorted (Khaled / Bot-001 decision via #479 — e.g. HR
-// modules on a system plan, or an admin module-override endpoint),
-// the arrange steps below answer 403 HR_EMPLOYEE_MODULE_DISABLED,
-// and entitlement — not the UI — is the blocker, and the failure
-// names it.)
+// Every journey below is a real test — no `test.fixme`. A fresh org
+// resolves to the `free` plan (inventory + tax only), so no system plan
+// includes `module.hr_core` or `module.hr_leave`, and there is no HTTP
+// endpoint that enables a module per-org. Per Bot-001's decision (#479
+// comment 7379895270), each arrange step below therefore enables the HR
+// modules for its own org directly in the CI test database first
+// (`enableHrModulesForE2E`, e2e support only): it inserts the
+// organization_modules rows and runs the same entitlement recompute the
+// integration tests use (`setModuleOverride` + `recomputeEntitlements`).
+// No new endpoint, no plan change, nothing in production code; the
+// helper refuses unless TEST_DATABASE_URL points at localhost or
+// localtest.me. hr_attendance is enabled too because hr_leave depends on
+// it (PRODUCT_MODULES: hr_leave dependsOn hr_core + hr_attendance).
 
 test.describe("hr leave (real browser, real API, real database)", () => {
   test("leave journey: request in the UI → live day count → approve → balance drops", async ({
@@ -436,6 +437,7 @@ test.describe("hr leave (real browser, real API, real database)", () => {
     request,
   }, testInfo) => {
     const org = await createOrganization(request, account)
+    await enableHrModulesForE2E(org.id)
     const employee = await createEmployee(request, account, org.id)
     const leaveType = await createLeaveType(request, account, org.id)
     await activateLeaveType(request, account, org.id, leaveType.id)
@@ -532,6 +534,7 @@ test.describe("hr leave (real browser, real API, real database)", () => {
     request,
   }) => {
     const org = await createOrganization(request, account)
+    await enableHrModulesForE2E(org.id)
     const employee = await createEmployee(request, account, org.id)
     const leaveType = await createLeaveType(request, account, org.id)
     await activateLeaveType(request, account, org.id, leaveType.id)
@@ -617,6 +620,7 @@ test.describe("hr leave (real browser, real API, real database)", () => {
     request,
   }) => {
     const org = await createOrganization(request, account)
+    await enableHrModulesForE2E(org.id)
     const employee = await createEmployee(request, account, org.id)
     const leaveType = await createLeaveType(request, account, org.id)
     await activateLeaveType(request, account, org.id, leaveType.id)
@@ -666,6 +670,7 @@ test.describe("hr leave (real browser, real API, real database)", () => {
     request,
   }, testInfo) => {
     const org = await createOrganization(request, account)
+    await enableHrModulesForE2E(org.id)
     const employee = await createEmployee(request, account, org.id)
     const leaveType = await createLeaveType(request, account, org.id)
     await activateLeaveType(request, account, org.id, leaveType.id)
@@ -803,6 +808,7 @@ test.describe("hr leave (real browser, real API, real database)", () => {
     request,
   }) => {
     const org = await createOrganization(request, account)
+    await enableHrModulesForE2E(org.id)
     const employee = await createEmployee(request, account, org.id)
     const leaveType = await createLeaveType(request, account, org.id)
     await activateLeaveType(request, account, org.id, leaveType.id)
