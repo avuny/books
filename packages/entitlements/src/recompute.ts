@@ -25,6 +25,7 @@ import type { ProductModuleKey } from "@avuny/contracts/modules"
 import { resolveEntitlements, type ResolverAddon } from "./resolver.js"
 import { mergeGenerous } from "./plan-diff.js"
 import { loadKeyInfo } from "./plan-keys.js"
+import { withTrialEntitlements } from "./trial.js"
 
 /**
  * Snapshot recompute (saas-architecture R5, R8, R22). Call it inside the transaction that changed
@@ -105,6 +106,8 @@ export async function recomputeEntitlements(
       planId: subscriptions.planId,
       planVersionId: subscriptions.planVersionId,
       pendingPlanVersionId: subscriptions.pendingPlanVersionId,
+      status: subscriptions.status,
+      trialEndsAt: subscriptions.trialEndsAt,
     })
     .from(subscriptions)
     .where(
@@ -160,6 +163,16 @@ export async function recomputeEntitlements(
       await loadKeyInfo(tx)
     )
     planRows = Object.entries(merged).map(([key, value]) => ({ key, value }))
+  }
+
+  // A running trial enables every module and feature, whatever the plan (owner rule 2026-12-03).
+  if (
+    planRows &&
+    sub?.status === "trialing" &&
+    sub.trialEndsAt &&
+    sub.trialEndsAt > now
+  ) {
+    planRows = withTrialEntitlements(planRows, await loadKeyInfo(tx))
   }
 
   const addonRows: ResolverAddon[] = sub

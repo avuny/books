@@ -6,7 +6,11 @@ import {
 } from "@avuny/contracts/entitlement"
 import { planEntitlements, planVersions, plans } from "@avuny/db"
 import { createTestApp } from "./test-support/index.js"
-import { backfillStarterFeatures, syncSystemPlans } from "./plan.seed.js"
+import {
+  backfillStarterFeatures,
+  backfillStarterModules,
+  syncSystemPlans,
+} from "./plan.seed.js"
 
 describe("syncSystemPlans (real database)", () => {
   let db: typeof import("./db.js").db
@@ -119,5 +123,19 @@ describe("syncSystemPlans (real database)", () => {
     expect(
       (await modulesOf("free")).rows.find((r) => r.key === key)
     ).toBeUndefined()
+  })
+
+  it("backfills CRM and HR into Pro and Max once, never into Free", async () => {
+    await syncSystemPlans(db)
+    await backfillStarterModules(db, { recompute: false })
+    for (const code of ["pro", "max"]) {
+      const { rows } = await modulesOf(code)
+      expect(rows.find((r) => r.key === "module.crm")?.value).toBe(true)
+      expect(rows.find((r) => r.key === "module.hr_core")?.value).toBe(true)
+    }
+    const free = await modulesOf("free")
+    expect(free.rows.find((r) => r.key === "module.crm")?.value).not.toBe(true)
+    const again = await backfillStarterModules(db)
+    expect(again.entitlementsInserted).toBe(0)
   })
 })

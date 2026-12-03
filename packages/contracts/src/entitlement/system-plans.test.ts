@@ -3,7 +3,13 @@ import { PRODUCT_MODULES } from "../modules/product-modules.js"
 import { PLAN_CODE_PATTERN } from "./constants.js"
 import { EntitlementKeySchema } from "./schemas.js"
 import { ENTITLEMENT_FEATURE_CATALOG } from "./catalog.js"
-import { STARTER_FEATURES, SYSTEM_PLANS, systemPlanEntitlements } from "./system-plans.js"
+import {
+  CRM_HR_MODULES,
+  STARTER_FEATURES,
+  STARTER_MODULES,
+  SYSTEM_PLANS,
+  systemPlanEntitlements,
+} from "./system-plans.js"
 
 describe("system plans", () => {
   it("have unique valid codes and increasing tiers", () => {
@@ -80,5 +86,27 @@ describe("system plans", () => {
     expect(row.value).toBe(true)
     expect([...row.plans!].sort()).toEqual(["legacy", "max", "pro"])
     expect(ENTITLEMENT_FEATURE_CATALOG.some((f) => f.key === "feature.custom_roles")).toBe(true)
+  })
+
+  it("includes CRM and HR on Pro, Max and Legacy, not on Free", () => {
+    expect(CRM_HR_MODULES).toContain("crm")
+    expect(CRM_HR_MODULES).toContain("hr_core")
+    expect(CRM_HR_MODULES).toContain("hr_leave")
+    for (const plan of SYSTEM_PLANS) {
+      const on = systemPlanEntitlements(plan).filter((e) => e.value)
+      const keys = on.map((e) => e.key)
+      for (const m of CRM_HR_MODULES) {
+        expect(keys.includes(`module.${m}`), `${plan.code} ${m}`).toBe(
+          plan.code !== "free"
+        )
+      }
+    }
+  })
+
+  it("backfills the same CRM and HR modules into Pro and Max", () => {
+    expect(STARTER_MODULES.map((m) => m.key).sort()).toEqual(
+      CRM_HR_MODULES.map((m) => `module.${m}`).sort()
+    )
+    for (const m of STARTER_MODULES) expect(m.plans).toEqual(["pro", "max"])
   })
 })
