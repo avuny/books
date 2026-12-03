@@ -134,6 +134,8 @@ export const vendorBillLines = pgTable(
         /** Tax module: the code the line was taxed with. Null means the legacy rate path (T1). */
         taxCodeId: uuid("tax_code_id"),
         taxRateVersionId: uuid("tax_rate_version_id"),
+        /** The amount typed on the line before the code priced it (an inclusive code lowers the stored net). Re-pricing at posting starts from it. */
+        taxInputAmount: money("tax_input_amount"),
         taxAmount: money("tax_amount").default(0),
         lineTotalAmount: money("line_total_amount").default(0),
         matchedValue: money("matched_value").default(0),

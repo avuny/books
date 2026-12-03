@@ -364,7 +364,7 @@ export function createSupplierCreditNoteRepository({ db }: { db: DB }): Supplier
       if (billIds.length === 0) return out
       const ids = [...billIds]
       const bills = await tx
-        .select({ id: vendorBills.id, total: vendorBills.totalAmount })
+        .select({ id: vendorBills.id, total: sql<string>`(${vendorBills.totalAmount} - ${vendorBills.withheldAmount})::text` })
         .from(vendorBills)
         .where(and(eq(vendorBills.orgId, orgId), inArray(vendorBills.id, ids)))
         .orderBy(asc(vendorBills.id))

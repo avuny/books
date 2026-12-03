@@ -182,7 +182,7 @@ export const allowAll = { check: async () => true }
 export const denyAll = { check: async () => false }
 export const noopActivityLog = { record: async () => undefined }
 
-type FakeCode = { behavior: "ADDED" | "INCLUDED" | "WITHHELD"; bps: number; rateVersionId?: string }
+type FakeCode = { behavior: "ADDED" | "INCLUDED" | "WITHHELD"; bps: number; rateVersionId?: string; recoverable?: boolean }
 
 /** A tax port over a small table of codes. Records every snapshot write. Test fixtures only, never statutory data. */
 export class FakeTax {
@@ -191,7 +191,7 @@ export class FakeTax {
   written: { documentId: string; rows: readonly Record<string, unknown>[] }[] = []
   failWith: string | null = null
 
-  async calculate(_orgId: string, request: { taxDate: string; lines: readonly { lineId: string; amountMinor: bigint; taxCodeId: string }[] }) {
+  async calculate(_orgId: string, request: { taxDate: string; direction?: string; lines: readonly { lineId: string; amountMinor: bigint; taxCodeId: string }[] }) {
     this.calls.push(request)
     if (this.failWith) return { ok: false as const, error: this.failWith }
     const lines = []
@@ -207,7 +207,7 @@ export class FakeTax {
       if (c.behavior === "WITHHELD") withheld = (a * bps) / 10000n
       const rateVersionId = c.rateVersionId ?? `rate-${request.taxDate}`
       lines.push({ lineId: l.lineId, netMinor: net, taxMinor: tax, grossMinor: gross, withheldMinor: withheld, rateVersionId })
-      snapshot.push({ lineId: l.lineId, position: 0, taxCodeId: l.taxCodeId, rateVersionId, rateBps: c.bps, behavior: c.behavior, baseMinor: a, taxMinor: c.behavior === "WITHHELD" ? withheld : tax, taxDate: request.taxDate })
+      snapshot.push({ lineId: l.lineId, position: 0, taxCodeId: l.taxCodeId, rateVersionId, rateBps: c.bps, behavior: c.behavior, baseMinor: a, taxMinor: c.behavior === "WITHHELD" ? withheld : tax, recoverable: c.recoverable ?? true, taxDate: request.taxDate })
     }
     return { ok: true as const, lines, snapshot }
   }

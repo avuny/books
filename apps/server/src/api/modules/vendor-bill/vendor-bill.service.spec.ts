@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest"
+import { FakeTax } from "../sales-order/testing.js"
 import { createVendorBillService } from "./vendor-bill.service.js"
 import type { BillableReceiptLine, VendorBillRepository, VendorBillServiceDeps } from "./vendor-bill.types.js"
 
@@ -26,7 +27,7 @@ const receiptLine = (over: Partial<BillableReceiptLine> = {}): BillableReceiptLi
     ...over,
   }) as unknown as BillableReceiptLine
 
-function setup(opts: { allowed?: boolean; lines?: BillableReceiptLine[]; quota?: any } = {}) {
+function setup(opts: { allowed?: boolean; lines?: BillableReceiptLine[]; quota?: any; tax?: FakeTax } = {}) {
   const bills = new Map<string, any>()
   const lines = opts.lines ?? [receiptLine()]
   const repository = {
@@ -46,6 +47,7 @@ function setup(opts: { allowed?: boolean; lines?: BillableReceiptLine[]; quota?:
     },
     replaceLines: async (_o: string, id: string, ls: any[]) => {
       bills.get(id).lines = ls.map((l, i) => ({ id: `bl-${i}`, vendorBillId: id, ...l }))
+      return bills.get(id).lines.map((l: any) => ({ id: l.id, lineNo: l.lineNo }))
     },
     hasPostedPayments: async () => (globalThis as any).__billPaid ?? false,
     hasCreditNoteAllocations: async () => false,
@@ -69,6 +71,7 @@ function setup(opts: { allowed?: boolean; lines?: BillableReceiptLine[]; quota?:
       get: async () => null,
     },
     accounting: { postBusinessEvent, reverseJournalEntry } as any,
+    tax: opts.tax as any,
     permissions: { check: async () => opts.allowed ?? true },
     activityLog: { record: async () => undefined },
     quota: opts.quota,
@@ -281,5 +284,104 @@ describe("AP reports", () => {
     const { service } = setup({ allowed: false })
     expect((await service.apAging(ACTOR, ORG)).success).toBe(false)
     expect((await service.apReconciliation(ACTOR, ORG)).success).toBe(false)
+  })
+})
+
+describe("vendor bill tax codes (tax module M3)", () => {
+  // Test fixtures only. These are not statutory figures.
+  const VAT = "aaaaaaaa-0000-4000-a000-000000000001"
+  const NONREC = "aaaaaaaa-0000-4000-a000-000000000002"
+  const WHT = "aaaaaaaa-0000-4000-a000-000000000003"
+  const INC = "aaaaaaaa-0000-4000-a000-000000000004"
+  const fakeTax = () => {
+    const tax = new FakeTax()
+    tax.codes.set(VAT, { behavior: "ADDED", bps: 1000 })
+    tax.codes.set(NONREC, { behavior: "ADDED", bps: 1000, recoverable: false })
+    tax.codes.set(WHT, { behavior: "WITHHELD", bps: 500 })
+    tax.codes.set(INC, { behavior: "INCLUDED", bps: 1000 })
+    return tax
+  }
+  const bill = (taxCodeId: string, net = "50000", extra: Record<string, unknown> = {}) => ({
+    partyId: SUPPLIER,
+    supplierInvoiceNumber: "INV-9",
+    invoiceDate: "2026-11-26",
+    lines: [{ purchaseReceiptLineId: RL1, billedQty: "10", netAmountMinor: net, taxRateBps: 0, taxCodeId, ...extra }],
+  })
+
+  it("prices a coded line through the tax port at the bill date and defaults the code from the order line", async () => {
+    const tax = fakeTax()
+    const { service } = setup({ tax, lines: [receiptLine({ taxCodeId: VAT, taxRateBps: 0 })] })
+    const res = await service.createFromReceipt(ACTOR, ORG, { purchaseReceiptId: "rc-1", invoiceDate: "2026-11-26" })
+    expect(res.success && res.data).toMatchObject({ subtotal: "50000", taxAmount: "5000", total: "55000", withheldAmount: "0", netDue: "55000", taxDate: "2026-11-26" })
+    expect(tax.calls[0]).toMatchObject({ taxDate: "2026-11-26", direction: "PURCHASES" })
+  })
+
+  it("refuses a line with both a code and a legacy rate, and a code without the tax module", async () => {
+    const { service } = setup({ tax: fakeTax(), lines: [receiptLine()] })
+    const a = await service.create(ACTOR, ORG, bill(VAT, "50000", { taxRateBps: 1400 }))
+    expect(!a.success && a.error).toBe("VENDOR_BILL_TAX_CONFLICT")
+    const b = await setup({ lines: [receiptLine()] }).service.create(ACTOR, ORG, bill(VAT))
+    expect(!b.success && b.error).toBe("VENDOR_BILL_TAX_REJECTED")
+  })
+
+  it("maps a tax refusal to VENDOR_BILL_TAX_REJECTED", async () => {
+    const tax = fakeTax()
+    tax.failWith = "TAX_CODE_INACTIVE"
+    const { service } = setup({ tax })
+    const res = await service.create(ACTOR, ORG, bill(VAT))
+    expect(!res.success && res.error).toBe("VENDOR_BILL_TAX_REJECTED")
+  })
+
+  it("posts recoverable tax to input tax and writes the snapshot with the real line ids", async () => {
+    const tax = fakeTax()
+    const { service, postBusinessEvent } = setup({ tax })
+    const created = await service.create(ACTOR, ORG, bill(VAT))
+    if (!created.success) throw new Error("setup")
+    const res = await service.post(ACTOR, ORG, created.data.id)
+    expect(res.success).toBe(true)
+    expect(postBusinessEvent).toHaveBeenCalledWith(
+      ACTOR, ORG,
+      expect.objectContaining({ event: "supplier_invoice", receivedGoodsMinor: "50000", invoicedGoodsMinor: "50000", taxMinor: "5000", nonRecoverableTaxMinor: "0", withheldMinor: "0" }),
+      expect.anything()
+    )
+    expect(tax.written).toHaveLength(1)
+    expect(tax.written[0]!.documentId).toBe(created.data.id)
+    expect(tax.written[0]!.rows[0]).toMatchObject({ lineId: "bl-0", taxCodeId: VAT })
+  })
+
+  it("sends non-recoverable tax to expense, not to input tax", async () => {
+    const { service, postBusinessEvent } = setup({ tax: fakeTax() })
+    const created = await service.create(ACTOR, ORG, bill(NONREC))
+    if (!created.success) throw new Error("setup")
+    await service.post(ACTOR, ORG, created.data.id)
+    expect(postBusinessEvent).toHaveBeenCalledWith(ACTOR, ORG, expect.objectContaining({ taxMinor: "0", nonRecoverableTaxMinor: "5000" }), expect.anything())
+  })
+
+  it("keeps withholding in the total, out of what is due, and posts it separately", async () => {
+    const { service, postBusinessEvent } = setup({ tax: fakeTax() })
+    const created = await service.create(ACTOR, ORG, bill(WHT))
+    if (!created.success) throw new Error("setup")
+    expect(created.data).toMatchObject({ total: "50000", withheldAmount: "2500", netDue: "47500" })
+    await service.post(ACTOR, ORG, created.data.id)
+    expect(postBusinessEvent).toHaveBeenCalledWith(ACTOR, ORG, expect.objectContaining({ withheldMinor: "2500" }), expect.anything())
+  })
+
+  it("re-prices an inclusive line from the typed amount at posting, not from the derived net", async () => {
+    const tax = fakeTax()
+    const { service } = setup({ tax })
+    const created = await service.create(ACTOR, ORG, bill(INC, "55000"))
+    if (!created.success) throw new Error("setup")
+    expect(created.data).toMatchObject({ subtotal: "50000", taxAmount: "5000", total: "55000" })
+    const res = await service.post(ACTOR, ORG, created.data.id)
+    expect(res.success && res.data).toMatchObject({ subtotal: "50000", taxAmount: "5000", total: "55000" })
+  })
+
+  it("writes no snapshot for a legacy bill", async () => {
+    const tax = fakeTax()
+    const { service } = setup({ tax })
+    const created = await service.create(ACTOR, ORG, { ...bill(VAT), lines: [{ purchaseReceiptLineId: RL1, billedQty: "10", netAmountMinor: "50000", taxRateBps: 1400 }] })
+    if (!created.success) throw new Error("setup")
+    await service.post(ACTOR, ORG, created.data.id)
+    expect(tax.written).toHaveLength(0)
   })
 })

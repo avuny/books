@@ -33,8 +33,11 @@ export function createVendorBillRepository({ db }: { db: DB }): VendorBillReposi
     vendorBillId: string,
     lines: Parameters<VendorBillRepository["replaceLines"]>[2]
   ) => {
-    if (lines.length === 0) return
-    await exec.insert(vendorBillLines).values(lines.map((l) => ({ ...l, orgId, vendorBillId })))
+    if (lines.length === 0) return []
+    return exec
+      .insert(vendorBillLines)
+      .values(lines.map((l) => ({ ...l, orgId, vendorBillId })))
+      .returning({ id: vendorBillLines.id, lineNo: vendorBillLines.lineNo })
   }
 
   const detailLines = (exec: DB | Tx, orgId: string, billIds: readonly string[]) =>
@@ -113,6 +116,7 @@ export function createVendorBillRepository({ db }: { db: DB }): VendorBillReposi
           purchaseOrderId: purchaseReceipts.purchaseOrderId,
         },
         taxRateBps: purchaseOrderLines.taxRateBps,
+        taxCodeId: purchaseOrderLines.taxCodeId,
       })
       .from(purchaseReceiptLines)
       .innerJoin(
@@ -241,7 +245,7 @@ export function createVendorBillRepository({ db }: { db: DB }): VendorBillReposi
     async replaceLines(orgId, id, lines, tx) {
       const exec = ex(tx)
       await exec.delete(vendorBillLines).where(and(eq(vendorBillLines.orgId, orgId), eq(vendorBillLines.vendorBillId, id)))
-      await insertLines(exec, orgId, id, lines)
+      return insertLines(exec, orgId, id, lines)
     },
 
     async deleteById(orgId, id, tx) {
@@ -294,7 +298,7 @@ export function createVendorBillRepository({ db }: { db: DB }): VendorBillReposi
           currency: vendorBills.currency,
           invoiceDate: vendorBills.invoiceDate,
           dueDate: vendorBills.dueDate,
-          total: sql<string>`${vendorBills.totalAmount}::text`,
+          total: sql<string>`(${vendorBills.totalAmount} - ${vendorBills.withheldAmount})::text`,
           paid: sql<string>`coalesce((select sum(vpa.allocated_amount) from ${vendorPaymentAllocations} vpa join ${vendorPayments} vp on vp.org_id = vpa.org_id and vp.id = vpa.vendor_payment_id where vpa.org_id = ${vendorBills.orgId} and vpa.vendor_bill_id = ${vendorBills.id} and vp.status = 'POSTED'), 0)::text`,
           credited: sql<string>`coalesce((select sum(sca.allocated_amount) from ${supplierCreditNoteAllocations} sca join ${supplierCreditNotes} scn on scn.org_id = sca.org_id and scn.id = sca.supplier_credit_note_id where sca.org_id = ${vendorBills.orgId} and sca.vendor_bill_id = ${vendorBills.id} and scn.status = 'POSTED'), 0)::text`,
         })
@@ -313,7 +317,7 @@ export function createVendorBillRepository({ db }: { db: DB }): VendorBillReposi
         .limit(1)
       if (!party) return null
       const bills = await db
-        .select({ number: vendorBills.number, date: vendorBills.invoiceDate, reference: vendorBills.supplierInvoiceNumber, amount: sql<string>`${vendorBills.totalAmount}::text`, currency: vendorBills.currency })
+        .select({ number: vendorBills.number, date: vendorBills.invoiceDate, reference: vendorBills.supplierInvoiceNumber, amount: sql<string>`(${vendorBills.totalAmount} - ${vendorBills.withheldAmount})::text`, currency: vendorBills.currency })
         .from(vendorBills)
         .where(and(eq(vendorBills.orgId, orgId), eq(vendorBills.partyId, partyId), eq(vendorBills.status, "POSTED")))
       const pays = await db
