@@ -485,3 +485,44 @@ export async function listSalesOrders(
     account.accessToken
   )
 }
+
+export interface TaxCodeItem {
+  id: string
+  code: string
+  status: string
+}
+
+/** Arrange helper: creates and activates a TEST tax code with one TEST rate (no statutory figures). */
+export async function createActiveTestTaxCode(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string,
+  code: string,
+  rateBps: number
+): Promise<TaxCodeItem> {
+  const created = await post<TaxCodeItem>(
+    request,
+    `/tax/organizations/${orgId}/tax/codes`,
+    {
+      code,
+      nameEn: `TEST ${code}`,
+      nameAr: `اختبار ${code}`,
+      kind: "OTHER",
+      direction: "SALES",
+      behavior: "ADDED",
+    },
+    account.accessToken
+  )
+  await post<unknown>(
+    request,
+    `/tax/organizations/${orgId}/tax/rates`,
+    { taxCodeId: created.id, rateBps, effectiveFrom: "2026-01-01" },
+    account.accessToken
+  )
+  await postNoBody<TaxCodeItem>(
+    request,
+    `/tax/organizations/${orgId}/tax/codes/${created.id}/activate`,
+    account.accessToken
+  )
+  return created
+}

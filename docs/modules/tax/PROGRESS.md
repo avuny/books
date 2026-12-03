@@ -8,7 +8,7 @@
 | T1 pure calculator and property tests | PR 1 (this PR). `packages/contracts/src/tax/`. CI is the only proof for integration, nothing integration-level in this phase |
 | T2 DB and service | PR 2: migration `0080_tax_core` (numbered at branch time, recheck at merge, D-9), schema `packages/db/src/schema/tax`, server module `apps/server/src/api/modules/tax` (repository, service, `TaxCalculationPort`), unit specs. Integration and tenant isolation tests are written but CI is the only proof, not run locally (no Postgres here) |
 | T3 API and registry | PR 3 (this PR). Permission catalog, error map, mappers, hono routes (`/organizations/{orgId}/tax/...`), module gate, sidebar map, contracts registry entries, en/ar locales, route integration tests (CI is the only proof, no Postgres here) |
-| T4 | Not started |
+| T4 Web | PR 4 (this PR). Settings screens (codes, rates, groups, classes, rules, party profiles, policy) and the calculation preview, en and ar copy, RTL screenshots in e2e. D-17: `tax` added to the free/pro/max plan module lists |
 | T5 to T7, consumers M1 to M8 | Not started |
 | Statutory figures | None entered. Tests use named TEST fixtures only. Sign-off by Khaled or his accountant (D-TAX-3) |
 
@@ -43,3 +43,9 @@
 - Registry: 9 tax module entries (codes with sidebar under the accounting group, rates, groups, rules, classes, party profiles, bracket sets with signoff, policy read/update, report read). `plannedModules` no longer lists tax. Sidebar key `taxCode` under `tax-code`, module gate `tax: ["tax"]`.
 - Locales: 9 resource labels plus the signoff action in en.json and ar.json.
 - Tenant isolation: every repository query filters `org_id`; the int tests create a second org and cross-check reads, writes and activation. CI runs them against Postgres.
+
+## T4 notes
+- One feature module `apps/web/src/features/tax-module` behind the single `/organization/{orgId}/tax` route the registry sidebar entry points to, with tabs: codes (rates panel per code, signoff/activate/deactivate, draft-only delete), groups (member picker), classes, rules, party profiles (party combobox from the party module), policy (rounding mode), calculate (preview against POST /tax/calculate).
+- Copy lives in `packages/contracts/src/tax/locales` (en/ar, parity test) and flows to the web namespace `tax` and to the server intl namespace (error messages for `errorTrans`). Enum labels are static maps in `labels.ts` because typed i18n keys cannot be template strings.
+- D-17 (answers file, 2026-12-01): "basic tax on by default across plans", so `tax` is added to the free, pro and max plan module lists in `system-plans.ts`. The plan seed test derives its expectations from the same definitions, no snapshot to update.
+- e2e `apps/web/e2e/specs/tax.e2e.ts`: en, ar (RTL) and narrow variants, full-page screenshots attached to the report, sideways-scroll and axe checks, TEST fixtures only. e2e runs in CI; there is no browser here.
