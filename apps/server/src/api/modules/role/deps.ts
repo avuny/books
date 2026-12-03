@@ -1,4 +1,7 @@
+import { getEntitlementSnapshot, isFeatureEffective } from "@avuny/entitlements"
+
 import { db } from "../../db.js"
+import { config } from "../../config.js"
 import { activityLogService } from "../activity-log/index.js"
 import { createRoleRepository } from "./role.repository.js"
 import {
@@ -6,13 +9,28 @@ import {
   createRbacPermissionChecker,
 } from "./role.permissions.js"
 import { createRoleService } from "./role.service.js"
-import { DummyPlanFeatures } from "./testing.js"
 import type {
   PermissionChecker,
   PermissionResolver,
   RoleRepository,
+  PlanFeatures,
   RoleService,
 } from "./role.types.js"
+
+export const CUSTOM_ROLES_FEATURE = "feature.custom_roles"
+
+/**
+ * Custom roles follow the organization's `feature.custom_roles` entitlement (Pro, Max and Legacy by
+ * default; editable per plan in the admin app). With the module gate off (tests, local) the rule
+ * is not applied, like the other entitlement gates. Reading roles is never gated.
+ */
+const planFeatures: PlanFeatures = {
+  async has(orgId) {
+    if (config.API_MODULE_GATE === "off") return true
+    const snapshot = await getEntitlementSnapshot(db, orgId)
+    return isFeatureEffective(snapshot, CUSTOM_ROLES_FEATURE).effective
+  },
+}
 
 let _repoInstance: RoleRepository | undefined
 let _resolverInstance: PermissionResolver | undefined
@@ -49,7 +67,7 @@ export function getRoleService(): RoleService {
     _serviceInstance = createRoleService({
       repository: getRoleRepository(),
       resolver: getPermissionResolver(),
-      features: new DummyPlanFeatures(),
+      features: planFeatures,
       activityLog: activityLogService,
     })
   }
