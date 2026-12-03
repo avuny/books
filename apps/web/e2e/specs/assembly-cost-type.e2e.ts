@@ -89,12 +89,14 @@ for (const v of variants) {
       await dialog.getByLabel(t("fields.unitLabel.label")).fill("hour")
       await dialog.getByRole("button", { name: t("form.submitCreate") }).click()
 
-      // The table row and the mobile card both render the name; only one is visible per viewport.
-      await expect(page.getByText(name).first()).toBeVisible(BOOT)
+      // The table row and the mobile card both render the name, and the one that does not fit
+      // the viewport stays in the DOM hidden, so match the visible one.
+      const created = page.getByText(name).filter({ visible: true })
+      await expect(created).toBeVisible(BOOT)
       await expectClean(page, v.theme === "dark" ? darkExcludes : [])
       await attach(page, testInfo, `list-${v.name}`)
 
-      await page.getByText(name).first().click()
+      await created.click()
       await expect(page.getByRole("heading", { level: 1, name })).toBeVisible(BOOT)
       await expectClean(page, v.theme === "dark" ? darkExcludes : [])
       await attach(page, testInfo, `details-${v.name}`)
