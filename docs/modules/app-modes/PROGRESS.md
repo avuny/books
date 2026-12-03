@@ -8,7 +8,7 @@
 | Last updated | 2026-12-04 |
 | Status | Planned — documentation baseline; application implementation not started |
 | Current phase | P0 — repository and destination audit |
-| Tasks done | 3 / 40 (read-only audit preparation only) |
+| Tasks done | 3 / 75 (read-only audit preparation only) |
 | Gates passed | 0 / 8 |
 
 ## How to resume
