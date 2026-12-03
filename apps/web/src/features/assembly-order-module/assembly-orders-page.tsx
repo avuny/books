@@ -81,7 +81,7 @@ export function AssemblyOrdersPage({ orgId }: { orgId: string }) {
         />
       </div>
 
-      <div className="overflow-x-auto rounded-md border">
+      <div className="overflow-x-auto rounded-md border" tabIndex={0} role="region" aria-label={t("page.title")}>
         <table className="w-full text-sm">
           <thead className="bg-muted/50 text-xs text-muted-foreground">
             <tr>
@@ -124,7 +124,7 @@ export function AssemblyOrdersPage({ orgId }: { orgId: string }) {
           </tbody>
         </table>
       </div>
-      <p className="text-xs text-muted-foreground">{total}</p>
+      <p className="text-xs text-muted-foreground">{t("page.totalCount", { count: total })}</p>
     </div>
   )
 }

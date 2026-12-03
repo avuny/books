@@ -98,6 +98,8 @@
     "outputs": "الناتج",
     "saveDraft": "حفظ كمسودة",
     "postUnavailable": "النشر غير متاح في هذه النسخة بعد.",
-    "itemOrders": "أوامر التجميع"
+    "itemOrders": "أوامر التجميع",
+    "trace": "تتبع الدُفعة",
+    "totalCount": "{count, number} أمر"
   }
 }

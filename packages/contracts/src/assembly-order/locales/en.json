@@ -98,6 +98,8 @@
     "outputs": "Output",
     "saveDraft": "Save draft",
     "postUnavailable": "Posting is not available in this build yet.",
-    "itemOrders": "Assembly orders"
+    "itemOrders": "Assembly orders",
+    "trace": "Batch trace",
+    "totalCount": "{count, number} orders"
   }
 }
