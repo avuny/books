@@ -7,7 +7,7 @@ interface Envelope<T> {
   data: T
 }
 
-async function call<T>(
+export async function call<T>(
   request: APIRequestContext,
   account: Account,
   method: "GET" | "POST",
@@ -53,7 +53,7 @@ export interface Catalog {
 }
 
 /** Unit, category, warehouse with a stockable bin, and an item with 50 on hand, all through the real API. */
-async function seedCatalog(
+export async function seedCatalog(
   request: APIRequestContext,
   account: Account,
   orgId: string
