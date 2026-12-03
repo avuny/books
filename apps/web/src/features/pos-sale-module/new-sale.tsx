@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useForm, useWatch } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 import { parseApiError } from "@workspace/ui/lib/api-error"
+import { toast } from "sonner"
 import { AsyncComboboxField } from "@workspace/ui/blocks/form"
 import { Button } from "@workspace/ui/components/button"
 import { Input } from "@workspace/ui/components/input"
@@ -16,16 +17,18 @@ import {
   cartTotals,
   formatMinor,
   lineFigures,
+  unitSellingPrice,
   type CartLine,
 } from "./cart"
 import {
-  fetchSaleItem,
+  type SaleOption,
+  type SaleUnit,
   useCreatePosSaleMutation,
-  useItemSource,
   usePartyOptions,
   usePosDefaults,
   usePosLocations,
 } from "./pos-sale-api"
+import { OmniField } from "./omni-field"
 import { ReceiptDialog } from "./receipt-dialog"
 
 type Props = { orgId: string; onOpenHistory?: () => void }
@@ -40,7 +43,6 @@ const newKey = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? 
 export function NewSale({ orgId, onOpenHistory }: Props) {
   const { t, i18n } = useTranslation("pos-sale")
   const comboboxCopy = useAsyncComboboxCopy()
-  const itemSource = useItemSource(orgId)
   const customerSource = usePartyOptions(orgId, "CUSTOMER")
   const { currency } = usePosDefaults(orgId)
   const digits = useMemo(() => currencyDigits(currency ?? "USD"), [currency])
@@ -57,39 +59,42 @@ export function NewSale({ orgId, onOpenHistory }: Props) {
   const keyRef = useRef(newKey())
   const mutation = useCreatePosSaleMutation(orgId)
 
-  const picker = useForm<{ itemId: string; customerId: string }>({ defaultValues: { itemId: "", customerId: "" } })
+  const picker = useForm<{ customerId: string }>({ defaultValues: { customerId: "" } })
   const customerId = useWatch({ control: picker.control, name: "customerId" })
+  const [focusSignal, setFocusSignal] = useState(0)
+  const [flashKey, setFlashKey] = useState<string | null>(null)
+  const flashTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
 
   const add = useCallback(
-    async (itemId: string) => {
-      const item = await fetchSaleItem(orgId, itemId)
-      picker.setValue("itemId", "")
-      if (!item) return
+    (item: SaleOption, unit: SaleUnit) => {
+      const price = unitSellingPrice(item.sellingPrice, unit, digits)
+      const lineKey = newKey()
+      const existing = cart.find((l) => l.itemId === item.id && l.unitId === unit.unitId)
       setCart((prev) =>
         addToCart(prev, {
-          key: newKey(),
-          itemId,
+          key: lineKey,
+          itemId: item.id,
           name: item.name,
-          unitId: item.unitId,
-          unitLabel: item.unitLabel,
+          unitId: unit.unitId,
+          unitLabel: unit.symbol,
           qty: "1",
-          price: item.sellingPrice ?? "",
+          price: price ?? "",
           discount: "0",
         })
       )
+      setFlashKey(existing?.key ?? lineKey)
+      clearTimeout(flashTimer.current)
+      flashTimer.current = setTimeout(() => setFlashKey(null), 900)
+      toast.success(t("ui.added", { name: item.name }))
       // A different cart is a different sale: the old key must not be reused for changed contents.
       keyRef.current = newKey()
       setRetry(false)
+      setFocusSignal((n) => n + 1)
     },
-    [orgId, picker]
+    [cart, digits, t]
   )
 
-  useEffect(() => {
-    const sub = picker.watch((values, { name }) => {
-      if (name === "itemId" && values.itemId) void add(values.itemId)
-    })
-    return () => sub.unsubscribe()
-  }, [picker, add])
+  useEffect(() => () => clearTimeout(flashTimer.current), [])
 
   const patch = (key: string, p: Partial<CartLine>) => {
     setCart((prev) => prev.map((l) => (l.key === key ? { ...l, ...p } : l)))
@@ -136,7 +141,8 @@ export function NewSale({ orgId, onOpenHistory }: Props) {
     setError(null)
     setRetry(false)
     keyRef.current = newKey()
-    picker.reset({ itemId: "", customerId: "" })
+    picker.reset({ customerId: "" })
+    setFocusSignal((x) => x + 1)
   }
 
   const pending = mutation.isPending
@@ -153,14 +159,7 @@ export function NewSale({ orgId, onOpenHistory }: Props) {
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <div className="flex flex-col gap-4 lg:col-span-2">
-          <AsyncComboboxField
-            control={picker.control}
-            name="itemId"
-            copy={{ label: t("ui.addItem"), placeholder: t("ui.addItemPlaceholder") }}
-            comboboxCopy={comboboxCopy}
-            source={itemSource}
-            disabled={pending}
-          />
+          <OmniField orgId={orgId} warehouseId={activeWarehouse || undefined} locationId={effectiveLocation || undefined} locationLabel={locations.find((l) => l.value === effectiveLocation)?.label} disabled={pending} onPick={add} focusSignal={focusSignal} />
 
           <div className="flex flex-col gap-2" data-testid="pos-cart">
             {cart.length === 0 ? (
@@ -169,7 +168,7 @@ export function NewSale({ orgId, onOpenHistory }: Props) {
               cart.map((l) => {
                 const f = lineFigures(l, digits)
                 return (
-                  <div key={l.key} className="grid grid-cols-12 items-end gap-2 rounded-md border p-3">
+                  <div key={l.key} className={`grid grid-cols-12 items-end gap-2 rounded-md border p-3 transition-colors ${flashKey === l.key ? "bg-accent" : ""}`}>
                     <div className="col-span-12 flex items-center justify-between gap-2 sm:col-span-4">
                       <div className="min-w-0">
                         <div className="truncate font-medium">{l.name}</div>

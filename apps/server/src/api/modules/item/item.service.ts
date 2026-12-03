@@ -4,8 +4,11 @@ import {
   itemOptionCursorSchema,
   type CreateItemInput,
   type ItemDto,
+  type ItemLookupQuery,
   type ItemOffsetListQuery,
   type ItemOffsetListResponse,
+  type ItemSaleOption,
+  type ItemSaleOptionsQuery,
   type OptionListQuery,
   type OptionListResponse,
   type PermissionKey,
@@ -16,7 +19,7 @@ import { decodeCursor, fail, ok, toCursorPage, type Result } from "@avuny/utils"
 import { createFailureKit, type Failure } from "../shared/service-helpers.js"
 import type { RuleViolation } from "../shared/rules.js"
 import { ItemErrorCode, type ItemErrorCode as Code } from "./item.errors.js"
-import { toItemDto, toItemListItemDto } from "./item.mapper.js"
+import { toItemDto, toItemListItemDto, toItemSaleOption } from "./item.mapper.js"
 import {
   checkOpeningStock,
   normalizeOpeningStock,
@@ -195,6 +198,38 @@ export function createItemService(deps: ItemServiceDeps) {
         },
         msg: "Item options retrieved successfully",
       })
+    },
+
+    /** Exact lookup of one item by barcode (first) or SKU: one call per scan. Null when nothing matches. */
+    async lookupByCode(
+      orgId: string,
+      query: ItemLookupQuery,
+      actorId?: string
+    ): Promise<Result<ItemSaleOption | null, Code>> {
+      if (actorId && !(await can(actorId, "read:item", orgId))) return forbidden()
+      const [row] = await repo.findSaleOptions(orgId, {
+        code: query.code,
+        warehouseId: query.warehouseId,
+        locationId: query.locationId,
+        limit: 1,
+      })
+      return ok({ data: row ? toItemSaleOption(row) : null, msg: "Item lookup done" })
+    },
+
+    /** Picker rows for a sale screen: name, SKU, price, stock on hand and the item's units. */
+    async searchSaleOptions(
+      orgId: string,
+      query: ItemSaleOptionsQuery,
+      actorId?: string
+    ): Promise<Result<{ items: ItemSaleOption[] }, Code>> {
+      if (actorId && !(await can(actorId, "read:item", orgId))) return forbidden()
+      const rows = await repo.findSaleOptions(orgId, {
+        search: query.search || undefined,
+        warehouseId: query.warehouseId,
+        locationId: query.locationId,
+        limit: query.limit,
+      })
+      return ok({ data: { items: rows.map(toItemSaleOption) }, msg: "Item options retrieved" })
     },
 
     async getById(orgId: string, id: string, actorId?: string): Promise<Result<ItemDto, Code>> {

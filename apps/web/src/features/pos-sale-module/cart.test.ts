@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { addToCart, buildPosSale, cartTotals, formatMinor, lineGross, parseMoney, parseQty, type CartLine } from "./cart"
+import { addToCart, buildPosSale, cartTotals, formatMinor, lineGross, parseMoney, parseQty, stockLevel, unitSellingPrice, type CartLine } from "./cart"
 
 const line = (over: Partial<CartLine> = {}): CartLine => ({
   key: "a", itemId: "i1", name: "Tea", unitId: "u1", unitLabel: "Box", qty: "2", price: "12.50", discount: "0", ...over,
@@ -57,5 +57,30 @@ describe("pos cart", () => {
     expect(formatMinor("5", 2, "en")).toBe("0.05")
     expect(formatMinor(-1200n, 2, "en")).toBe("-12.00")
     expect(formatMinor(1234500n, 0, "en")).toBe("1,234,500")
+  })
+})
+
+describe("unit price and stock level", () => {
+  const base = { factor: "1", isBase: true, sellingPrice: null }
+  it("uses the item price for the base unit", () => {
+    expect(unitSellingPrice("12.5000", base, 2)).toBe("12.5")
+    expect(unitSellingPrice(null, base, 2)).toBeNull()
+  })
+  it("prefers the unit's own price", () => {
+    expect(unitSellingPrice("2.00", { factor: "12", isBase: false, sellingPrice: "22.0000" }, 2)).toBe("22")
+  })
+  it("falls back to base price times factor, rounded to the currency digits", () => {
+    expect(unitSellingPrice("2.50", { factor: "12", isBase: false, sellingPrice: null }, 2)).toBe("30")
+    expect(unitSellingPrice("0.335", { factor: "3", isBase: false, sellingPrice: null }, 2)).toBe("1.01")
+    expect(unitSellingPrice("10", { factor: "0.5", isBase: false, sellingPrice: null }, 0)).toBe("5")
+    expect(unitSellingPrice(null, { factor: "12", isBase: false, sellingPrice: null }, 2)).toBeNull()
+  })
+  it("flags low and out of stock", () => {
+    expect(stockLevel("0", true)).toBe("out")
+    expect(stockLevel("-2", true)).toBe("out")
+    expect(stockLevel("5", true)).toBe("low")
+    expect(stockLevel("6", true)).toBe("ok")
+    expect(stockLevel("0", false)).toBe("ok")
+    expect(stockLevel(null, true)).toBe("ok")
   })
 })
