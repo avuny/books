@@ -9,7 +9,6 @@ export type CompatCode = "COMPAT_FIELD_DROPPED" | "COMPAT_RECORD_OMITTED" | "COM
 
 export interface ProfileSource {
   title: string
-  url: string
   /** Date the page was read, YYYY-MM-DD. */
   readOn: string
 }
@@ -23,8 +22,8 @@ export interface ProfileField {
   maxLength?: number
   /**
    * "sample" = the exact header text appears in a vendor sample or an official example table.
-   * "vendor-table" = the header text is in a vendor's own field mapping table (for example Zoho's
-   * migration page lists the Zoho import fields and the QuickBooks report columns side by side).
+   * "vendor-table" = the header text is in a vendor's own field mapping table (for example layout 2's
+   * migration page lists the layout 2 import fields and the layout 1 report columns side by side).
    * "documentation" = the field is named in documentation but the column header text is not confirmed.
    */
   headerSeen: "sample" | "vendor-table" | "documentation"
@@ -42,7 +41,7 @@ export interface ProfileEntity {
 }
 
 export interface CompatibilityProfile {
-  system: "quickbooks" | "zoho" | "odoo"
+  system: "layout_1" | "layout_2" | "layout_3"
   edition: string
   version: string
   verifiedOn: string

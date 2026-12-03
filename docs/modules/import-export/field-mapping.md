@@ -8,7 +8,7 @@ Shared by import and export. Code location: `packages/contracts/src/data-exchang
 type MappingDefinition = {
   version: number                      // increments on any change
   entity: EntityKey
-  source: { system: "generic"|"quickbooks"|"zoho"|"odoo"; profile?: string; profileVersion?: string }
+  source: { system: "generic"|"layout_1"|"layout_2"|"layout_3"; profile?: string; profileVersion?: string }
   format: { dateFormats: Record<field, string>; decimalSeparator: "." | ","; thousands: "," | "." | " " | ""; trim: boolean }
   rules: MappingRule[]                 // one per destination field (or group)
   valueMaps: Record<string, ValueMap>  // named, reusable inside rules
@@ -55,7 +55,7 @@ No user supplied code or expressions beyond this catalog (no eval, no regex from
 
 Order of matching for each destination field against each unused source header (normalize: trim, lower, strip BOM, collapse spaces, replace `_ - .` with space, remove diacritics for Latin only):
 1. Exact match to field key or label: confidence 100.
-2. Profile name (for QuickBooks, Zoho, Odoo headers from the profile's `externalNames`, verified lists only): 95.
+2. Profile name (for layout 1, layout 2, layout 3 headers from the profile's `externalNames`, verified lists only): 95.
 3. Alias from descriptor `aliases` (en and ar): 90.
 4. Case-insensitive and punctuation-insensitive equality with label or alias: 90.
 5. Token overlap and edit distance on labels and aliases: 60 to 80 (only above threshold 0.75).

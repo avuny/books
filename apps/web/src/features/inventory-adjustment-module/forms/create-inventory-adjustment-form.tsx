@@ -305,7 +305,7 @@ export function CreateInventoryAdjustmentForm({
           />
         </div>
 
-        {/* Reusable Zoho-style Line Items Component */}
+        {/* Reusable Line Items Component */}
         <LineItems
           control={form.control}
           name="lines"
