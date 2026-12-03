@@ -207,9 +207,9 @@ export function createSalesInvoiceService(deps: SalesInvoiceServiceDeps) {
     let discount = t.discount
     let tax = t.tax
     for (const l of lines.filter((x) => x.taxCodeId)) {
-      subtotal += BigInt(l.netAmount)
-      discount += BigInt(l.discountAmount)
-      tax += BigInt(l.taxAmount)
+      subtotal += BigInt(l.netAmount ?? 0)
+      discount += BigInt(l.discountAmount ?? 0)
+      tax += BigInt(l.taxAmount ?? 0)
     }
     return {
       subtotalAmount: Number(subtotal),

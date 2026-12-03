@@ -26,6 +26,8 @@ import {
   type SalesOrderOffsetListResponse,
   type UpdateSalesOrderInput,
 } from "@avuny/contracts"
+
+type LineAmounts = ReturnType<typeof computeLineAmounts>
 import type { Tx } from "@avuny/db"
 import { fail, ok, type Result } from "@avuny/utils"
 import { toListItemDto, toSalesOrderDto } from "./sales-order.mapper.js"
@@ -112,7 +114,7 @@ export function createSalesOrderService(deps: SalesOrderServiceDeps) {
     tx?: Tx
   ): Promise<Result<{ lines: NewLine[]; subtotal: bigint; discount: bigint; tax: bigint; total: bigint; withheld: bigint }, Code>> => {
     const lines: NewLine[] = []
-    const amounts = []
+    const amounts: LineAmounts[] = []
     const coded: { index: number; lineId: string; amountMinor: bigint; taxCodeId: string }[] = []
     for (const [i, input] of inputs.entries()) {
       const warehouseId = input.warehouseId ?? headerWarehouseId
@@ -177,9 +179,9 @@ export function createSalesOrderService(deps: SalesOrderServiceDeps) {
       if (!calc.ok) return failWith(Err.SALES_ORDER_TAX_REJECTED)
       for (const r of calc.lines) {
         const c = coded.find((x) => x.lineId === r.lineId)!
-        const base = amounts[c.index]!
+        const base: LineAmounts = amounts[c.index]!
         // Inclusive codes lower the net; the stored subtotal stays gross of discount minus the net it implies.
-        const amount = { gross: r.netMinor + base.discount, discount: base.discount, net: r.netMinor, tax: r.taxMinor, total: r.grossMinor }
+        const amount: LineAmounts = { gross: r.netMinor + base.discount, discount: base.discount, net: r.netMinor, tax: r.taxMinor, total: r.grossMinor }
         amounts[c.index] = amount
         const l = lines[c.index]!
         l.lineNetAmount = Number(amount.net)
