@@ -19,6 +19,8 @@ import {
   useSetBomDefaultMutation,
 } from "../bom-api"
 import { fromMinorUnits } from "../lib"
+import type { BomEstimateResponse } from "../types"
+import type { BomAvailabilityView } from "./bom-details-view"
 import { BomDetailsView } from "./bom-details-view"
 
 type BomDetailsProps = {
@@ -110,11 +112,11 @@ export function BomDetails({
       formatMoney={formatMoney}
       estimateQty={estimateQty}
       onEstimateQtyChange={setEstimateQty}
-      estimate={estimate}
+      estimate={estimate ? (estimate as BomEstimateResponse) : null}
       warehouseOptions={warehouseOptions}
       warehouseId={effectiveWarehouse}
       onWarehouseChange={setWarehouseId}
-      availability={availability}
+      availability={availability ? (availability as BomAvailabilityView) : null}
       onBack={onBack}
       actionError={actionError}
       actions={

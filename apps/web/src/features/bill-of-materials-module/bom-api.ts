@@ -9,11 +9,11 @@ import {
   getGetBomQueryKey,
   getListBomsQueryKey,
   useActivateBom,
-  useBomAvailability,
+  useBomAvailability as useBomAvailabilityQuery,
   useCreateBom,
   useDeactivateBom,
   useDeleteBom,
-  useEstimateBom,
+  useEstimateBom as useEstimateBomQuery,
   useGetBom,
   useGetOrganization,
   useListBoms,
@@ -53,12 +53,12 @@ export function useBom(orgId: string, bomId: string) {
 }
 
 export function useBomEstimate(orgId: string, bomId: string, qty: string, enabled: boolean) {
-  const query = useEstimateBom(orgId, bomId, { qty: qty || undefined }, { query: { enabled } })
+  const query = useEstimateBomQuery(orgId, bomId, { qty: qty || undefined }, { query: { enabled } })
   return { estimate: query.data?.data ?? null, isLoading: query.isLoading }
 }
 
 export function useBomAvailability(orgId: string, bomId: string, warehouseId: string) {
-  const query = useBomAvailability(
+  const query = useBomAvailabilityQuery(
     orgId,
     bomId,
     { warehouseId },
