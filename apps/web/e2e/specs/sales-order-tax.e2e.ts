@@ -67,7 +67,11 @@ for (const v of variants) {
       await expect(page.getByTestId("order-withheld")).toBeVisible()
       await expect(page.getByTestId("order-net-due")).toBeVisible()
       await expectClean(page)
-      await attach(page, testInfo, `order-details-${v.name}`)
+      // The app scrolls inside its own container, so bring each area into view before the shot.
+      await taxCells.nth(1).scrollIntoViewIfNeeded()
+      await attach(page, testInfo, `order-lines-${v.name}`)
+      await page.getByTestId("order-net-due").scrollIntoViewIfNeeded()
+      await attach(page, testInfo, `order-totals-${v.name}`)
     })
 
     test("draft edit form offers the tax code select", async ({ signedInPage: page, account, request }, testInfo) => {
@@ -77,6 +81,7 @@ for (const v of variants) {
       const select = page.getByTestId("line-tax-code-0")
       await expect(select).toBeVisible()
       await expect(select.locator("option:checked")).toHaveText(seed.vatCode)
+      await select.scrollIntoViewIfNeeded()
       // The shared order date input has a nested-interactive axe finding that predates this change (#orderDate).
       await expectClean(page, ["#orderDate"])
       await attach(page, testInfo, `order-form-${v.name}`)
