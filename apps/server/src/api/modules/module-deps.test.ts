@@ -92,6 +92,11 @@ const DIR_PRODUCT_OVERRIDES: Record<string, readonly ProductModuleKey[]> = {
   // kebab-dir = snake-key mapping cannot find it. All of them are
   // hr_attendance.
   attendance: ["hr_attendance"],
+  // Leave (HR 04, issue #467): the dir is named after the domain
+  // while the registry resources are `hr_leave_request`, `hr_leave_type`,
+  // `hr_leave_policy` and `hr_leave_ledger`, so the kebab-dir =
+  // snake-key mapping cannot find it. All of them are hr_leave.
+  leave: ["hr_leave"],
   // Tax (issue #479): server code exists ahead of its registry module
   // (plannedModules in PRODUCT_MODULES, SPEC 2.4; the registry entry
   // lands with the routes PR, docs/modules/tax/REGISTRY.md).

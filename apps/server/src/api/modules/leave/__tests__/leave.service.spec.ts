@@ -101,6 +101,7 @@ const createTypeInput = {
   paid: true,
   requiresAttachment: false,
   maxConsecutiveDays: 10,
+  carryOverMode: "NONE",
 }
 
 const createRequestInput = {
@@ -261,6 +262,7 @@ describe("leave service", () => {
       startDate: "2026-01-05",
       endDate: "2026-01-05",
       startHalfDay: true,
+      endHalfDay: false,
     })
     expect(halfDay.success).toBe(true)
     if (!halfDay.success) throw new Error("preview failed")
@@ -389,7 +391,7 @@ describe("leave service", () => {
     expect(updated?.metadata).toMatchObject({ decision: "REJECTED" })
     expect(
       t.activityLog.entries.some(
-        (e) => e.action === "hr_leave_request.rejected"
+        (e) => (e.action as string) === "hr_leave_request.rejected"
       )
     ).toBe(false)
 
@@ -467,6 +469,7 @@ describe("leave service", () => {
     })
     const first = await t.service.runLeaveAccrual(ACTOR, ORG, {
       period: "2026-01",
+      limit: 100,
     })
     expect(first.success).toBe(true)
     if (!first.success) throw new Error("accrual failed")
@@ -481,6 +484,7 @@ describe("leave service", () => {
 
     const second = await t.service.runLeaveAccrual(ACTOR, ORG, {
       period: "2026-01",
+      limit: 100,
     })
     expect(second.success).toBe(true)
     if (!second.success) throw new Error("accrual failed")
@@ -497,6 +501,7 @@ describe("leave service", () => {
     })
     const run = await t.service.runLeaveAccrual(ACTOR, ORG, {
       period: "2026-01",
+      limit: 100,
     })
     expect(run.success).toBe(true)
     if (!run.success) throw new Error("accrual failed")
@@ -510,6 +515,7 @@ describe("leave service", () => {
     const t = setup()
     const run = await t.service.runLeaveAccrual(ACTOR, ORG, {
       period: "2026-13",
+      limit: 100,
     })
     expect(run.success).toBe(false)
     if (run.success) throw new Error("expected failure")

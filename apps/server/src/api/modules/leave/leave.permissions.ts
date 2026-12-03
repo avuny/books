@@ -30,6 +30,5 @@ export const LEAVE_PERMISSIONS = {
   POLICY_UPDATE: "update:hr-leave-policy",
   POLICY_DELETE: "delete:hr-leave-policy",
   LEDGER_LIST: "list:hr-leave-ledger",
-  LEDGER_READ: "read:hr-leave-ledger",
   LEDGER_ADJUST: "adjust:hr-leave-ledger",
 } as const satisfies Record<string, PermissionKey>

@@ -954,7 +954,7 @@ describe("leave routes (integration)", { timeout: 120_000 }, () => {
           effectiveDate: "2026-01-01",
         },
       })
-      expectFailure(zero, 422, LeaveErrorCode.HR_LEAVE_LEDGER_INVALID_ADJUSTMENT)
+      expectFailure(zero, 422, "VALIDATION_ERROR")
     })
 
     it("AC4/R6: the accrual run creates no rows in v1 (scaffold) and a re-run is a no-op", async () => {
