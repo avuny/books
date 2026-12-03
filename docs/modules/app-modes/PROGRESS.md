@@ -97,6 +97,19 @@ Legend: [ ] todo · [~] in progress · [x] done · [!] blocked · [-] not applic
 
 None. Any implementation deviation from SPEC.md requires a dated row here before or in the same change as code.
 
+### Bot-004 P0 rows (global, import/export, CRM, people) — 2026-12-04
+
+Files: `destinations/global.md`, `destinations/import-export.md`, `destinations/crm.md`, `destinations/people.md` (P0-04, Bot-004's share of #618). All rows verified from code on `origin/dev`: web routes under `apps/web/src/routes/organization/$orgId/`, contracts registry/sidebar (`packages/contracts/src/modules/registry.ts`, `sidebar/constants.ts`), server middleware and services, mobile sources under `apps/mobile/src/app`.
+
+Deviations / decisions for review:
+- D1: import/export classified as `global` shared tooling (IMPLEMENTATION-PLAN §4 grouping never names it); each operation is owned by the business resource's ModuleKey. If review places import/export inside operational modes, only the Mode column changes.
+- F-D1 (API entitlement gap, P0-05 candidate): data-exchange endpoints check `import:<resource>`/`export:<resource>` only; no product module-state gate exists in the data-exchange service.
+- F-P1: `hr_attendance`/`hr_shift`/`hr_holiday` have registry sidebar entries but no web routes and are not in `OPTIONS_WITHOUT_WEB_PAGE`; hidden today only by module state.
+- F-G1: `global.activity` has `read:activity-log` grantable but no web route and no public read API.
+- F-C1: CRM service gates writes on the `crm` module state; reads are permission-only (lead pattern).
+
+Next action: Bot-002 reviews and merges these files into DESTINATIONS.md with the other bots' files.
+
 ## GitHub delivery tracking
 
 Epic / delivery tracker: [#626](https://github.com/avuny/books/issues/626)
