@@ -188,14 +188,14 @@ for (const locale of ["en", "ar"] as const) {
     expect(new Set(names).size, "tab walk repeats elements (trap)").toBe(
       names.length
     )
-    // Required stops, in this order: period choice, compare, legend, month bars, table toggle.
+    // Required stops, in this order: period choice, compare, legend, table toggle, month bars (the toggle sits above the bars).
     const idx = (needle: RegExp) => names.findIndex((n) => needle.test(n))
     const stops = [
       /\|radio\|/,
       /input\|\|/,
       /legend-/,
-      /\|group|button\|\|\d{4}-\d{2}/,
       /chart-table-toggle/,
+      /button\|\|\d{4}-\d{2}/,
     ]
     const found = stops.map(idx)
     expect(
