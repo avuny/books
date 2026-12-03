@@ -1,6 +1,14 @@
 import { beforeAll, describe, expect, it } from "vitest"
 import { eq, and, sql } from "drizzle-orm"
-import { organizationActivityLogs, organizationEntitlements } from "@avuny/db"
+import { RoleErrorCode, parsePermissionKey } from "@avuny/contracts"
+import {
+  organizationActivityLogs,
+  organizationEntitlements,
+  organizationUserRoles,
+  organizationUsers,
+  rolePermissions,
+  roles,
+} from "@avuny/db"
 import { getEntitlementSnapshot } from "@avuny/entitlements"
 import type { CampaignDto, CampaignOffsetListResponse, CampaignRecipientDto, CampaignRecipientOffsetListResponse, CampaignReport } from "@avuny/contracts/campaign"
 import { CampaignErrorCode } from "@avuny/contracts/campaign"
@@ -232,6 +240,70 @@ describe("campaign routes (integration)", { timeout: 120_000 }, () => {
     })
   })
 
+  /* ---------------------------------------------------------- Permission matrix */
+
+  describe("permission matrix", () => {
+    it("lets a read-only member list and read but not write (CAM-AC5)", async () => {
+      const { owner, org } = await createCrmTenant()
+      const base = campaignBase(org.id)
+      const campaign = await createCampaign(owner, org)
+
+      // Managed member whose only campaign permissions are list + read
+      // (dashboard role-matrix precedent: inserted directly because the
+      // invitation flow needs email delivery; the checker reads the same
+      // tables either way).
+      const viewer = await createUser(t.app)
+      const [member] = await db
+        .insert(organizationUsers)
+        .values({
+          orgId: org.id,
+          userId: viewer.id,
+          type: "managed",
+          username: `viewer-${uniqueId()}`,
+        })
+        .returning()
+      const [role] = await db
+        .insert(roles)
+        .values({ orgId: org.id, name: `Campaign viewer ${uniqueId()}` })
+        .returning()
+      await db.insert(rolePermissions).values([
+        {
+          roleId: role!.id,
+          effect: "allow",
+          ...parsePermissionKey("list:campaign"),
+        },
+        {
+          roleId: role!.id,
+          effect: "allow",
+          ...parsePermissionKey("read:campaign"),
+        },
+      ] as never)
+      await db
+        .insert(organizationUserRoles)
+        .values({ orgId: org.id, orgUserId: member!.id, roleId: role!.id })
+
+      expectOk(
+        await viewer.api.get(base, { query: { page: 1, pageSize: 20 } }),
+        200
+      )
+      expectOk(await viewer.api.get(`${base}/${campaign.id}`), 200)
+      expectFailure(
+        await viewer.api.post(base, {
+          json: { name: "Nope", channel: "EMAIL", ownerId: viewer.id },
+        }),
+        403,
+        RoleErrorCode.ROLE_PERMISSION_DENIED
+      )
+      expectFailure(
+        await viewer.api.patch(`${base}/${campaign.id}`, {
+          json: { name: "Nope" },
+        }),
+        403,
+        RoleErrorCode.ROLE_PERMISSION_DENIED
+      )
+    })
+  })
+
   /* ----------------------------------------------------------------- Lifecycle */
 
   describe("lifecycle", () => {
@@ -320,6 +392,19 @@ describe("campaign routes (integration)", { timeout: 120_000 }, () => {
       )
       expectFailure(
         await owner.api.post(base, { json: { channel: "EMAIL" } }),
+        422
+      )
+      // CAM-R8: money is a digit string of minor units, never negative.
+      expectFailure(
+        await owner.api.post(base, {
+          json: {
+            name: "Negative cost",
+            channel: "EMAIL",
+            ownerId: owner.id,
+            costMinor: "-5000",
+            currencyCode: "USD",
+          },
+        }),
         422
       )
     })
@@ -655,6 +740,35 @@ describe("campaign routes (integration)", { timeout: 120_000 }, () => {
       )
     })
 
+    it("rejects enrolment of a party without an active CUSTOMER role (CAM-R3)", async () => {
+      const { owner, org } = await createCrmTenant()
+      const base = campaignBase(org.id)
+      const campaign = await createCampaign(owner, org)
+      // A party that exists but is only a VENDOR is not a converted
+      // customer, so it cannot be enrolled (CAM-R3).
+      const vendor = expectOk(
+        await owner.api.post<{ id: string }>(
+          `/party/organizations/${org.id}/parties`,
+          {
+            json: {
+              partyType: "ORGANIZATION",
+              displayName: "Vendor Co",
+              legalName: "Vendor Co Ltd",
+              roles: ["VENDOR"],
+            },
+          }
+        ),
+        201
+      )
+      expectFailure(
+        await owner.api.post(`${base}/${campaign.id}/recipients`, {
+          json: { partyId: vendor.id },
+        }),
+        422,
+        CampaignErrorCode.CRM_CAMPAIGN_RECIPIENT_INVALID
+      )
+    })
+
     it("freezes the recipient list on a COMPLETED campaign (CAM-R3)", async () => {
       const { owner, org } = await createCrmTenant()
       const base = campaignBase(org.id)
@@ -872,6 +986,12 @@ describe("campaign routes (integration)", { timeout: 120_000 }, () => {
         409,
         CampaignErrorCode.CRM_CAMPAIGN_NOT_ATTRIBUTABLE
       )
+    })
+
+    it("leaves a lead unattributed when no campaign is supplied (CAM-R2)", async () => {
+      const { owner, org } = await createCrmTenant()
+      const lead = await createLead(owner, org)
+      expect(lead.campaignId).toBeNull()
     })
 
     it("rejects a campaign_id in a lead PATCH (CAM-R2)", async () => {

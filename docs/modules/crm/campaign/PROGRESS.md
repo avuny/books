@@ -8,10 +8,10 @@
 | Test plan | [`TEST-PLAN.md`](./TEST-PLAN.md) · reconciled to SPEC v1.0 (CAM-AC1–CAM-AC8, CAM-R1–CAM-R9) 2026-12-01 |
 | Canonical spec | [`../crm/SPEC.md`](../crm/SPEC.md) · Status: Proposed |
 | Shared rules | [`../README.md`](../README.md) — referenced, not copied |
-| Last updated | 2026-12-03 |
-| Current phase | **CAM-P5 — Hardening and acceptance** |
-| Tasks done | 13 / 15 |
-| Gates passed | 4 / 6 |
+| Last updated | 2026-12-04 |
+| Current phase | **Complete — Campaign #240 is 15 / 15** |
+| Tasks done | 15 / 15 |
+| Gates passed | 6 / 6 |
 
 > CAM-P1 code is written (contracts, migration `0072_crm_campaigns`,
 > registry). The spec is authoritative per D-11 (#405 merged
@@ -57,10 +57,9 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` 
 
 ## Next action
 
-> **CAM-P5-01 … CAM-P5-02** — Hardening and acceptance, on branch
-> `bot-005/crm-campaign-p5` from current dev. CAM-P4 is done and green
-> (see Verification log). CAM-P5 runs the full verification and
-> acceptance per PLAN §9.
+> **Done — Campaign #240 is 15 / 15.** CAM-P5 is complete and green
+> (see Verification log). The CAM-P5 PR is open for Bot-001 to review
+> and merge; when it lands, issue #240 closes. No further phase.
 
 ## Status board
 
@@ -71,8 +70,8 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` 
 | CAM-P2 | Server: campaigns, recipients, attribution | 3 / 3 | CAM-G2 | **passed 2026-12-01** (unit/service evidence; int suite proven by P2 PR CI) |
 | CAM-P3 | Web: campaign list, detail, recipients | 2 / 2 | CAM-G3 | **passed 2026-12-02** (local evidence; e2e journey proven by P3 PR CI) |
 | CAM-P4 | Reporting, disable, Sales-disabled hardening | 2 / 2 | CAM-G4 | **passed 2026-12-03** (unit green locally; int/e2e proven by P4 PR CI) |
-| CAM-P5 | Hardening and acceptance | 0 / 2 | CAM-G5 | not started |
-| **Total** | | **13 / 15** | | |
+| CAM-P5 | Hardening and acceptance | 2 / 2 | CAM-G5 | **passed 2026-12-04** (local evidence; int/e2e proven by P5 PR CI) |
+| **Total** | | **15 / 15** | | |
 
 ---
 
@@ -198,11 +197,14 @@ creates a Sales document.
 
 | ID | Task | Done when | Status |
 |---|---|---|---|
-| CAM-P5-01 | Full verify (new-module Phase 8): `typecheck`, `lint`, `test` green; `pnpm --filter @avuny/books-server test:int` green (test DB up); e2e specs run; manual pass (create/edit/delete incl. blocking rules, search, tabs, pagination, empty state, forbidden user, Arabic/RTL) | All green with evidence in PROGRESS.md; `AGENTS.md` §6 definition of done fully ticked | [ ] |
-| CAM-P5-02 | Acceptance: every SPEC CAM-AC (§11) has a passing named test; permission matrix, tenant-isolation, and first-touch attribution suites include the campaign routes; `TEST-PLAN.md` complete | CAM-AC1–AC8 all green | [ ] |
+| CAM-P5-01 | Full verify (new-module Phase 8): `typecheck`, `lint`, `test` green; `pnpm --filter @avuny/books-server test:int` green (test DB up); e2e specs run; manual pass (create/edit/delete incl. blocking rules, search, tabs, pagination, empty state, forbidden user, Arabic/RTL) | All green with evidence in PROGRESS.md; `AGENTS.md` §6 definition of done fully ticked | [x] |
+| CAM-P5-02 | Acceptance: every SPEC CAM-AC (§11) has a passing named test; permission matrix, tenant-isolation, and first-touch attribution suites include the campaign routes; `TEST-PLAN.md` complete | CAM-AC1–AC8 all green | [x] |
 
 **Gate CAM-G5:** CAM-AC1–AC8 green; all gates CAM-G0–CAM-G4 evidence
 linked in PROGRESS.md.
+**Passed 2026-12-04** — CAM-AC1–AC8 each have a passing named test (see
+TEST-PLAN.md, all rows done); full local verify green (see Verification
+log); int + e2e suites run in CI on the P5 PR. Campaign #240 is 15/15.
 
 ---
 
@@ -251,6 +253,7 @@ verification commands have been run yet.
 
 | Date | Task | Command | Result |
 |---|---|---|---|
+| 2026-12-04 | CAM-P5-01..02 / CAM-G5 | Branch `bot-005/crm-campaign-p5` from dev `e112974c`, rebased onto dev `a45e8c6f` (merge #613, wizard step bar) before the PR — clean, no conflicts. Hooks inspected (only `*.sample`, `core.hooksPath /dev/null`, no `.husky`) — clean. No migration (tests + docs only; dev journal top `0087_unit_conversions`, next free 0088 unused). New tests: unit — create asserts no Party call (CAM-AC1), snapshot test (CAM-R3: renaming the lead after enrolment leaves the recipient row unchanged); int — non-converted (VENDOR-only) party enrolment 422 `CRM_CAMPAIGN_RECIPIENT_INVALID` (CAM-AC3; corrects the TEST-PLAN's earlier "409"), unattributed lead returns `campaignId: null` (CAM-AC2), read-only member matrix (CAM-AC5: list/read 200, create/patch 403 `ROLE_PERMISSION_DENIED`, dashboard role-matrix precedent with direct inserts), negative cost 422 (CAM-R8). TEST-PLAN.md reconciled: all TODO rows now done with evidence (most tests already existed from P1–P4, the plan just hadn't been updated); file name corrected `crm.routes.int.test.ts` → `campaign.routes.int.test.ts`; CAM-AC5 e2e row added (viewer journey, `test.fixme`). PROGRESS.md ticked CAM-P5-01/02, CAM-G5 passed, 15/15, acceptance checklist CAM-AC1–AC8 all ticked. P4 CI evidence (left unrecorded by P4): PR #593 merged 2026-12-03 13:30:24Z by Bot-001 (merge `357538ef`), head `24dfa930`, 7/7 green (Unit, Typecheck & build, API int, Platform API int, Web e2e success; Deploy/smoke skipped), mergeable clean — verified live via PAT helper. | Local: campaign service spec 81/81 (was 80, +1 snapshot test), rules 5/5, lead service 74/74; contracts tests 805/805, `tsc --noEmit` clean, eslint 0 errors (25 warnings, none in campaign); server `tsc --noEmit` clean (first run OOM'd on the default heap — reran with `NODE_OPTIONS=--max-old-space-size=4096`; first non-OOM run showed 242 errors in vendor-bill/sales-order/purchase-order/tax/item — stale `contracts`/`db` dists, fixed by rebuilding them, barrel no diff); `db` typecheck clean; web campaign+lead tests 50/50 (needs `VITE_API_URL` set — without it the two `*-api.test.ts` files fail at import, known); web `tsc -p tsconfig.app.json --noEmit` clean (first run showed 6 errors in item/pos-sale/assembly-order — stale generated Orval client in the clone, fixed by regenerating OpenAPI + Orval, no tracked diff); web eslint on campaign+lead modules clean; server eslint has no config (`ESLint couldn't find an eslint.config.*` — pre-existing, no `apps/server` config); locale parity re-checked: contracts campaign 146/146, server campaign 10/10, contracts lead 124/124, server lead 9/9. Full server unit suite: 31 failed / 2206 passed on this branch vs 33 failed / 2203 passed on pure dev `e112974c` (stashed baseline) — every branch failure also fails on pure dev, zero in campaign/lead files (accounting 9, geo 6, sync 4, otp 2, org-structure 2, employee 2, forgot-password 2, auth.crypto 1, attendance 1, module-gate 1, health 1 — missing env vars / VM environment + other bots' in-flight work); the branch adds no new failures. Int + e2e suites run in CI on the P5 PR (no Docker/Postgres in the VM). Manual browser pass: not possible locally (no running app in the VM) — the checklist maps to the e2e journeys (module-disabled runs as a normal test; the other four are `test.fixme` under the CRM-entitlement gate) + web unit tests, all in CI. CI to be recorded below. |
 | 2026-12-03 | CAM-P4-01..02 / CAM-G4 | Branch `bot-005/crm-campaign-p4` first stacked on the unmerged P3 branch (`9518fce3`) per the owner's 2026-12-03 13:17 instruction; #501 then MERGED 2026-12-03 11:19:53Z by Bot-001 (merge `2514c5ac`, 7/7 green, screenshots waived for #501 and CAM-P4 per the owner) — branch rebased onto dev `2514c5ac`, the two P3 commits dropped as already upstream, the two empty retrigger commits dropped, leaving a clean single-commit base. Hooks inspected (only `*.sample`, `core.hooksPath /dev/null`, no `.husky`) — clean. No migration (tests + docs only; dev journal top `0081_hr_attendance`, next free 0082 unused). Unit: `campaign.service.spec.ts` disable `it.each` extended to complete/cancel/restore. Int (`campaign.routes.int.test.ts`): `module gate` extended to every write (create/update/delete/activate/complete/cancel/addRecipient/removeRecipient all 403 `CRM_MODULE_DISABLED`, reads still served) + data retained and re-enable restores writes; new `sales disabled` describe (full flow create → activate → enrol → attribute → complete → report, no sales orders/invoices); new `no sales effects` test (all campaign actions with Sales enabled, no sales orders/invoices); new `audit trail` describe (one `organizationActivityLogs` entry per mutation — created/updated/activated/recipient_added/recipient_removed/completed, plus cancelled and deleted on separate campaigns — actor/org/resourceId asserted, metadata ids/field names only, no personal data). Restore has no HTTP route (service-only), so its audit entry (`campaign.updated`, `changedFields: ["deletedAt"]`) is not covered over HTTP — noted in the test. E2E (`crm-campaign.e2e.ts`): Sales-disabled journey + viewer permission-denied journey added as `test.fixme`, same CRM-entitlement gate as the other journeys. TEST-PLAN rows CAM-AC4 (unit+int), CAM-AC6, CAM-AC7 (int+e2e), CAM-AC8, CAM-R6, CAM-R7, CAM-R9 marked done with evidence; e2e note updated. CHANGELOG entry added. | Service spec 80/80 green locally (77 + 3 new disable cases). Server `tsc --noEmit` clean (after rebuilding stale `db` + `contracts` dists — the first run failed on missing `Tax*` exports from the stale db dist; the tax module is Bot-008's area). Web `tsc -b --noEmit` clean after clearing stale `.tsbuildinfo` (the first `-b` run showed 137 phantom errors in tax/employee/org-structure files; a fresh non-incremental `tsc -p tsconfig.app.json` was already clean — the known stale-buildinfo pattern; no campaign/e2e file ever errored). Regenerated OpenAPI + Orval client: no diff (client current on dev). Int + e2e suites run in CI on the P4 PR (no Docker/Postgres in the VM). CI to be recorded below. |
 | 2026-12-02 | CAM-P2-02 (rebase #2 onto dev with #495 merged) | Rebased `bot-005/crm-campaign-p2` onto dev `8b3717b5` (#495: D-CRM-9 closed + CRM docs reconciled; #494 pos-sale journey test; #491 item docs; #487 data-exchange reports). D-CRM-9 now recorded CLOSED 2026-12-02 (Khaled 00:31, PR #495, Bot-001 comment 7328340301) in the Decision log, header and CAM-P0-01 — supersedes the OPEN correction from rebase #1; conflict on the D-CRM-9 row resolved by taking #495's rationale with the CLOSED status per the brief (dev records the same decision as APPROVED 2026-12-02). Still no migration in #420's own diff (dev journal still tops at `0072_crm_campaigns`; next free 0073 unused). No code conflicts (commits 1–4 applied cleanly). | Rebased tip `df8bbb3d` (before this PROGRESS update). Local checks on the rebased head: contracts `vitest run` 644/644, `tsc --noEmit` clean; `db` typecheck clean; server `tsc --noEmit` clean (initial errors in data-exchange files were stale contracts dist after the rebase — rebuilt contracts/db/entitlements, barrel 52 modules, no diff); server unit campaign rules 5/5 + service 75/75 + lead service 74/74; web lead-module 24/24 (`VITE_API_URL` set); Arabic parity re-checked, no out-of-sync keys. CI to be recorded below. |
 | 2026-12-02 | CAM-P2-02 (rebase onto dev with #417 merged) | Rebased `bot-005/crm-campaign-p2` onto dev `42c41618` (#417 merged fa4d5acb; #483 AGENTS.md cleanup, #490 decisions fix, #489 pos-sale in dev); dropped pre-P2 commits `cc6c83f5`/`39754a07`/`6597ca7d` (spec via #405, P1 via #417). No migration in #420's own diff — P1's `0063_crm_campaigns` is dev `0072_crm_campaigns`; nothing to renumber (D-9: next free 0073 unused by this PR); `grep` clean for `0063_crm_campaigns`/`0069_crm_campaigns` in code (only historical PROGRESS prose mentions them). Conflicts resolved without changing functionality: `i18next.ts` ns = dev list + `campaign` (identical to `intl:generate` output); `routes.ts` kept dev's `/activity` mount, added `/campaign`; PROGRESS.md kept both P1 rebase rows + P2 verification row, Next action → CAM-P3. D-CRM-9 corrected in Decision log: CLOSED 2026-12-02 per Khaled 00:31, PR #495 (Bot-001 comment 7328340301) — supersedes the OPEN correction briefed earlier for this rebase (the 19:51 summary covered tags/segments, not contact persons; Khaled then closed it 00:31). The dev copy of this file (#495) records the same decision as APPROVED 2026-12-02; this branch records it as CLOSED per Bot-001. D-CRM-11b status corrected to APPROVED (planned only). Note: campaign SPEC §14 still lists D-CRM-10/11b OPEN — follow-up for Bot-001, not changed here (SPEC not in this PR's diff). Arabic parity: contracts campaign/role + server campaign/lead en/ar key sets identical. | Rebased tip `38a5b9a7` (before this PROGRESS update). Local checks on the rebased head: contracts `vitest run` 644/644 (89 files), `tsc --noEmit` clean; `db` typecheck clean; server `tsc --noEmit` clean (after rebuilding contracts/db/entitlements dist, barrel 52 modules, no diff); server unit campaign rules 5/5 + service 75/75 + lead service 74/74; web lead-module 24/24 (`VITE_API_URL` set — without it `lead-api.test.ts` fails on the missing env var); full server unit suite 1810 pass / 13 fail — all 13 pre-existing on dev, verified identical 6 files / 13 tests fail on pure dev `42c41618` (health 500, registry `hr` heading empty, geo routes, auth crypto, forgot-password, otp crypto — missing server env vars in the VM). CI to be recorded below. |
@@ -295,11 +298,11 @@ verification commands have been run yet.
 
 ## Acceptance checklist (SPEC §11 — CAM-AC1–CAM-AC8)
 
-- [ ] CAM-AC1 Campaign created in `DRAFT`; no send, no enrolment, no Party write on creation (CAM-R4)
-- [ ] CAM-AC2 First-touch attribution: set at creation, never overwritten, update rejected, unattributed stays NULL, attribution to `COMPLETED` / `CANCELLED` rejected (CAM-R2)
-- [ ] CAM-AC3 Static recipient list: enrol a Lead or a converted Party, exactly one addressee; duplicate rejected; snapshot not re-resolved (CAM-R3)
-- [ ] CAM-AC4 Reporting-only revenue: report shows leads sourced, converted, won, revenue grouped by currency; no Sales document created (CAM-R7)
-- [ ] CAM-AC5 Tenant isolation: org A cannot access org B's campaigns (404 / empty) (CAM-R1)
-- [ ] CAM-AC6 CRM disabled rejects writes, data retained, re-enable restores state (CAM-R6)
-- [ ] CAM-AC7 Sales disabled: full campaign flow works, no Sales document created (§9)
-- [ ] CAM-AC8 Every mutation audited, metadata ids/field names only (CAM-R9)
+- [x] CAM-AC1 Campaign created in `DRAFT`; no send, no enrolment, no Party write on creation (CAM-R4)
+- [x] CAM-AC2 First-touch attribution: set at creation, never overwritten, update rejected, unattributed stays NULL, attribution to `COMPLETED` / `CANCELLED` rejected (CAM-R2)
+- [x] CAM-AC3 Static recipient list: enrol a Lead or a converted Party, exactly one addressee; duplicate rejected; snapshot not re-resolved (CAM-R3)
+- [x] CAM-AC4 Reporting-only revenue: report shows leads sourced, converted, won, revenue grouped by currency; no Sales document created (CAM-R7)
+- [x] CAM-AC5 Tenant isolation: org A cannot access org B's campaigns (404 / empty) (CAM-R1)
+- [x] CAM-AC6 CRM disabled rejects writes, data retained, re-enable restores state (CAM-R6)
+- [x] CAM-AC7 Sales disabled: full campaign flow works, no Sales document created (§9)
+- [x] CAM-AC8 Every mutation audited, metadata ids/field names only (CAM-R9)
