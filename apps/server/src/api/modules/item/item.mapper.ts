@@ -1,6 +1,6 @@
-import type { ItemDto, ItemListItemDto, UnitDto } from "@avuny/contracts"
+import type { ItemDto, ItemListItemDto, ItemSaleOption, UnitDto } from "@avuny/contracts"
 import type { Unit } from "@avuny/db"
-import type { ItemRow } from "./item.repository.js"
+import type { ItemRow, SaleOptionRow } from "./item.repository.js"
 
 const toUnit = (unit: Unit): UnitDto => ({
   id: unit.id,
@@ -71,5 +71,33 @@ export function toItemListItemDto(row: ItemRow): ItemListItemDto {
     availableQuantity: row.availableQuantity ?? (item.isInventoryTracked ? "0" : null),
     createdAt: item.createdAt.toISOString(),
     updatedAt: item.updatedAt.toISOString(),
+  }
+}
+
+/** "1000.000000000000" -> "1000", "0.500000" -> "0.5". */
+const trimDecimal = (v: string): string =>
+  v.includes(".") ? v.replace(/0+$/, "").replace(/\.$/, "") : v
+
+export function toItemSaleOption(row: SaleOptionRow): ItemSaleOption {
+  const { item, unit } = row
+  const others = row.units
+    .filter((u) => u.unit.id !== unit.id)
+    .map((u) => ({
+      unitId: u.unit.id,
+      name: u.unit.name,
+      symbol: u.unit.symbol,
+      factor: trimDecimal(u.factor),
+      isBase: false,
+    }))
+  return {
+    id: item.id,
+    name: item.name,
+    sku: item.sku,
+    barcode: item.barcode,
+    sellingPrice: item.sellingPrice ?? null,
+    baseUnit: toUnit(unit),
+    stockOnHand: row.stockOnHand,
+    isInventoryTracked: item.isInventoryTracked,
+    units: [{ unitId: unit.id, name: unit.name, symbol: unit.symbol, factor: "1", isBase: true }, ...others],
   }
 }

@@ -78,6 +78,7 @@ function setup() {
     nameTaken: vi.fn(async () => false),
     skuTaken: vi.fn(async () => false),
     barcodeTaken: vi.fn(async () => false),
+    findSaleOptions: vi.fn(async () => []),
     insertItem: vi.fn(async () => ({ ok: true as const, row: item() })),
     updateItem: vi.fn(async () => ({ ok: true as const, row: item() })),
     upsertSettings: vi.fn(async () => {}),
@@ -657,6 +658,43 @@ describe("itemService", () => {
         page: 2,
         pageSize: 10,
       })
+    })
+  })
+
+  describe("sale lookup and options", () => {
+    const saleRow = () => ({
+      item: item({ sku: "S1", barcode: "0012", sellingPrice: "5" }),
+      unit: unit(),
+      stockOnHand: "3",
+      units: [{ unit: unit({ id: "u-t", name: "Ton", symbol: "t" }), factor: "1000.000000000000" }],
+    })
+
+    it("lookupByCode asks the repository for one exact match and maps units, base first", async () => {
+      t.repository.findSaleOptions.mockResolvedValue([saleRow()] as never)
+      const res = await t.service.lookupByCode("org-1", { code: "0012" }, "u1")
+      expect(t.repository.findSaleOptions).toHaveBeenCalledWith("org-1", { code: "0012", warehouseId: undefined, limit: 1 })
+      expect(res).toMatchObject({ success: true })
+      const data = (res as { data: { units: { isBase: boolean; factor: string }[]; stockOnHand: string } }).data
+      expect(data.stockOnHand).toBe("3")
+      expect(data.units.map((u) => [u.isBase, u.factor])).toEqual([[true, "1"], [false, "1000"]])
+    })
+
+    it("lookupByCode returns null for a miss", async () => {
+      const res = await t.service.lookupByCode("org-1", { code: "nope" }, "u1")
+      expect(res).toMatchObject({ success: true, data: null })
+    })
+
+    it("lookupByCode needs read:item", async () => {
+      t.permissions.check.mockResolvedValueOnce(false)
+      const res = await t.service.lookupByCode("org-1", { code: "x" }, "u1")
+      expect(res).toMatchObject({ success: false, error: "ITEM_FORBIDDEN" })
+    })
+
+    it("searchSaleOptions passes search, warehouse and limit through", async () => {
+      t.repository.findSaleOptions.mockResolvedValue([saleRow()] as never)
+      const res = await t.service.searchSaleOptions("org-1", { search: "ce", warehouseId: "w-1", limit: 20 }, "u1")
+      expect(t.repository.findSaleOptions).toHaveBeenCalledWith("org-1", { search: "ce", warehouseId: "w-1", limit: 20 })
+      expect((res as { data: { items: unknown[] } }).data.items).toHaveLength(1)
     })
   })
 })
