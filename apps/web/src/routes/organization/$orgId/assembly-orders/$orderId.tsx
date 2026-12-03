@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router"
 
-import { AssemblyOrderDetailPage } from "@/features/assembly-order-module"
+import { AssemblyOrderDetails } from "@/features/assembly-order-module"
 
 export const Route = createFileRoute("/organization/$orgId/assembly-orders/$orderId")({
   component: AssemblyOrderDetailRoute,
@@ -8,5 +8,5 @@ export const Route = createFileRoute("/organization/$orgId/assembly-orders/$orde
 
 function AssemblyOrderDetailRoute() {
   const { orgId, orderId } = Route.useParams()
-  return <AssemblyOrderDetailPage orgId={orgId} orderId={orderId} />
+  return <AssemblyOrderDetails orgId={orgId} orderId={orderId} />
 }

@@ -1,22 +1,15 @@
 import { Link } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 
-import { useListAssemblyOrders } from "@/api"
-import { useResourceAbilities } from "../lib/permissions/use-resource-abilities"
+import { useAssemblyOrderAbilities, useItemAssemblyOrders } from "./assembly-order-api"
 import { statusLabel } from "./lib/labels"
 
 /** "Assembly orders" section on the item detail overview: what was built from or into this item. */
 export function ItemAssemblyPanel({ orgId, itemId }: { orgId: string; itemId: string }) {
   const { t } = useTranslation("assembly-order")
-  const abilities = useResourceAbilities(orgId, "assembly-order")
-  const orders = useListAssemblyOrders(
-    orgId,
-    { outputItemId: itemId, limit: "10" },
-    { query: { enabled: abilities.canRead } }
-  )
+  const abilities = useAssemblyOrderAbilities(orgId)
+  const items = useItemAssemblyOrders(orgId, itemId, abilities.canRead)
   if (!abilities.canRead) return null
-
-  const items = orders.data?.data?.items ?? []
 
   return (
     <section>
