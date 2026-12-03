@@ -1,6 +1,6 @@
-# Kickoff: Tax module (owner NOT assigned yet, D-15 pending)
+# Kickoff: Tax module (owner: Avuny-Bot-008, D-15 answered)
 
-Status: specs approved, blocked only on the owner. Nobody starts Tax until Khaled names one bot (D-15). Source of every approval below: Khaled, WhatsApp 2026-12-01 19:37 to 19:49 Cairo, recorded in `docs/decisions/DECISIONS-ANSWERS-2026-12-01.md` (PR #453). If this file and that file disagree, that file wins and you report the mismatch.
+Status: specs approved. Owner: Avuny-Bot-008 (Khaled, "Bot 8 will do it", 2026-12-03 00:52 Cairo, relayed by Main). Start at T0 and T1. Source of every approval below: Khaled, WhatsApp 2026-12-01 19:37 to 19:49 Cairo, recorded in `docs/decisions/DECISIONS-ANSWERS-2026-12-01.md` (PR #453). If this file and that file disagree, that file wins and you report the mismatch.
 Prompts A, B and C in `docs/modules/tax/KICKOFF-PROMPTS.md` are the session prompts. This file holds the limits and order and is self-contained.
 
 Questions and blockers: post them on the pinned Fleet Sync issue #479 with your recommended answer, keep working on unblocked tasks, and check the issue's Decisions log before asking. Bot numbers only.
@@ -22,7 +22,7 @@ Questions and blockers: post them on the pinned Fleet Sync issue #479 with your 
 | Statutory | Rates, brackets and any Egypt figures are DRAFT data only. Accountant verifies, Khaled approves. The Egypt seed (`SEED-EGYPT.md`) contains no rates entered by a bot. D-18 (named signer) not yet given. |
 
 ## 2. Pending, do not decide
-D-15 Tax owner. D-18 named signer. Until D-15, no Tax code, no registry PR.
+D-18 named signer. Until it is given no statutory figure is activated. D-15 is answered: Avuny-Bot-008.
 
 ## 3. Scope and non-scope
 In scope: calculator (exclusive, inclusive, group, withholding, progressive, rounding policy), codes, rates, groups, classes, rules, party profiles, policy, `tax_line` snapshots, effective-date lookup, sign-off permission, settings screens, accounting mapping keys and `taxLines` posting, Egypt seed as DRAFT, reports, then consumer adoption M1 to M8. Non-scope: e-invoicing adapters, VAT settlement journals, social insurance, multi-currency design (Bot-002), any statutory figure active, rewriting posted documents (never rewritten, reversals use the original snapshot).

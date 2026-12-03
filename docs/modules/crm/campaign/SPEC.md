@@ -380,6 +380,7 @@ on the Lead and is reported through it.
 | `CRM_INVALID_TRANSITION` | Illegal lifecycle move, or a `status` / `campaign_id` field in a generic update (409) |
 | `CRM_MODULE_DISABLED` | Write while the `crm` module is disabled (403) |
 | `CRM_CAMPAIGN_COST_INVALID` | `cost_minor` negative, or `cost_minor` / `currency_code` supplied without the other (422) |
+| `CRM_CAMPAIGN_LIMIT_REACHED` | Monthly campaign quota used up on first save (403) |
 
 ### 6.6 Phase-2 prerequisite (not v1)
 

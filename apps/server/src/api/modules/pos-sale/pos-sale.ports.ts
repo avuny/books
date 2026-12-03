@@ -36,11 +36,20 @@ export interface PosSaleServices {
       invoiceDate: string; dueDate: string
     }, opts?: { skipQuota?: boolean }): Promise<Res<{ id: string }>>
     post(actorId: string, orgId: string, id: string): Promise<Res<unknown>>
-    get(actorId: string, orgId: string, id: string): Promise<Res<{ id: string; partyId: string; total: string }>>
+    get(actorId: string, orgId: string, id: string): Promise<Res<{
+      id: string; partyId: string; total: string
+      number?: string; invoiceDate?: string; customerName?: string | null; currency?: string
+      subtotal?: string; discountAmount?: string; taxAmount?: string
+      lines?: Array<{
+        itemName?: string | null; unitSymbol?: string | null; quantity: string; unitPrice: string
+        discountAmount: string; taxRateBps: number; lineTotal: string
+      }>
+    }>>
     delete(actorId: string, orgId: string, id: string): Promise<Res<unknown>>
     reverse(actorId: string, orgId: string, id: string, input: { reason: string }): Promise<Res<unknown>>
   }
   payments: {
+    get(actorId: string, orgId: string, id: string): Promise<Res<{ number?: string; method: string }>>
     create(actorId: string, orgId: string, input: {
       partyId: string
       paymentDate: string

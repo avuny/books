@@ -41,11 +41,11 @@ Statutory rule (Khaled): statutory rates, tax brackets, social insurance rules, 
 - CRM (Khaled, WhatsApp 2026-12-01 19:51, "I approve", a reply to the coordinator's list of 11 summarized recommendations): approved D-CRM-1..8, 10 and 11b as summarized (fixed seeded stages, always a new Party, follow-ups as TASK activities, per-opportunity currency with no FX, manual Sales handoff, single owner, standalone crm module, 3 registry resources, no quotation fields, support ticketing planned only). D-CRM-9 stayed OPEN at that point because the summary covered tags and segments but not contact persons (closed 2026-12-02 00:31, see the 2026-12-02 section below). D-CRM-11a (campaigns, narrow scope) was approved separately, see `docs/modules/crm/campaign/SPEC.md`. Not recorded in PR #453.
 
 ## B. Pending, not decided
-- D-15 Tax implementation owner. Pending Khaled.
+- D-15 Tax implementation owner: ANSWERED, see section E (Avuny-Bot-008). Still pending below: D-18.
 - D-18 named person who signs off statutory figures. The statutory rule above is his stated process, the name is not given (accountant verifies, Khaled approves).
 - D-22 first billing provider. Khaled 19:39: "Maybe Paymob". Leaning Paymob, to confirm. Tentative only. Keep the adapter provider-agnostic. No Paymob-specific build and no credentials until he confirms.
 - #452 (import money columns in major units): no decision from Khaled, held.
-- Until D-14 and D-15 are answered nobody starts HR or Tax implementation, so there are no competing implementations.
+- D-14 and D-15 are answered (HR: Bot-007, Tax: Bot-008). Statutory figures stay DRAFT until D-18.
 
 ## C. Implementation tasks and order
 1. Sales and Dashboard (Bot-001, primary): D-1 legend, then D-7 transaction spike, then D-4 to D-8 quick sale (walk-in customer, payments, receipt), D-3 multi-delivery invoicing, populated screenshots (RTL, dark, mobile), measured dashboard performance.
@@ -53,7 +53,7 @@ Statutory rule (Khaled): statutory rates, tax brackets, social insurance rules, 
 3. #408: finish review after Bot-003 gets CI green on the current head. #439 waits for #408 and for screenshots (D-13).
 4. Attachments: build the foundation on the database-backed adapter (Bot-assigned by Khaled later, not by this file).
 5. D-21 release checklist: prepare only.
-6. HR and Tax implementation: blocked on D-14 and D-15.
+6. HR (Bot-007) and Tax (Bot-008) implementation: owners assigned. Payroll still waits for Tax T1 to T3 and D-18.
 
 ## D. Quick sale refinements, 2026-12-01 20:52 (Khaled, relayed by Main)
 Approved the quick sale approach with the four refinements recorded in `docs/modules/sales-quick-sale/PROGRESS.md`: resumable sale (compensate only on terminal failure, immutable history, try one transaction in a staging Worker and prefer it if safe), browser print or PDF receipt with reprint, Arabic/RTL and thermal layout, auto-created Card Clearing account per organization (changeable, separate from banks, settlement later), and walk-in sales.
@@ -82,3 +82,6 @@ Source: Khaled, WhatsApp 2026-12-02 00:31 (message id ends `...QUM2Qjc5MUIyRjI4M
 - Preferred: a dedicated GitHub App installed only on `avuny/books`, least privilege: Metadata read; Contents read and write as needed for branches; Pull requests read and write; Issues only as needed for comments. No repository administration or organization-owner permission. Short-lived installation tokens, private key in the bot's approved secret manager, never in logs, chat or comments. A dedicated bot GitHub account is an acceptable temporary alternative. Never the owner's personal account.
 - Verify with `gh auth status`, `gh repo view avuny/books`, `gh pr list --repo avuny/books`; confirm the bot identity. Bot-007 may create branches and PRs but never merges its own PRs. `main` stays protected (rulesets, independent review, CI checks, protected deployment environments). If still blocked, report the exact error and missing permission, do not ask for the owner's credentials.
 - Creating the App or changing external permissions is the owner's action.
+
+## E. Tax owner (D-15), 2026-12-03 00:52 Cairo
+- D-15 Tax implementation owner: Avuny-Bot-008. Source: Khaled, "Bot 8 will do it", 2026-12-03 00:52 Cairo, relayed by Main. Bot-008 starts at `docs/modules/tax/KICKOFF.md` (T0 and T1 first). D-18 (statutory signer) is still pending, so no statutory figure is activated. Consumer adoption M1 to M6 edits Bot-001 sales and purchasing modules and Bot-003 costing: comment on the owning issue first (AGENTS.md area rule).

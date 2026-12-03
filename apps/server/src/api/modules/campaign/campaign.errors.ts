@@ -52,4 +52,8 @@ export const campaignErrorsHttpMap = {
     statusCode: 403,
     responseMessage: "CRM is disabled for this organization",
   },
+  CRM_CAMPAIGN_LIMIT_REACHED: {
+    statusCode: 403,
+    responseMessage: "Monthly campaign limit reached for your plan",
+  },
 } as const satisfies Record<CampaignErrorCode, ErrorMeta>

@@ -7,7 +7,7 @@ Last updated: 2026-12-02 · Status: **Owner Avuny-Bot-007, P0 done, Phase 1 in p
 |---|---|---|---|---|
 | P0 | Product module and checks | done | Avuny-Bot-007 | PR #481 (Closes #462), PR #504 D-HR-25 |
 | 1 | 01 employee, 13 security, 02 structure, 03 attendance, 04 leave | in progress | Avuny-Bot-007 | #463 employee merged PR #513; #465 org structure merged PR #515; #466 attendance in progress (this PR); #464 security in the same PR series |
-| 2 | 06 rules engine, 05 payroll, 07 expenses, 12 self-service | not started | Avuny-Bot-007 | blocked: payroll needs Tax owner (D-15) and statutory signer (D-18) |
+| 2 | 06 rules engine, 05 payroll, 07 expenses, 12 self-service | not started | Avuny-Bot-007 | blocked: payroll needs Tax T1 to T3 (owner Avuny-Bot-008) and statutory signer (D-18) |
 | 3 | 08, 09, 10, 11, 14 | not started | Avuny-Bot-007 | none |
 | 4 | 15 extras | not started | Avuny-Bot-007 | none |
 

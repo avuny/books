@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto"
-import { and, eq } from "drizzle-orm"
-import { posSales, warehouseLocations, type DB } from "@avuny/db"
-import type { CreatePosSale, PosSale } from "@avuny/contracts"
+import { and, desc, eq } from "drizzle-orm"
+import { organizations, parties, posSales, salesInvoices, warehouseLocations, type DB } from "@avuny/db"
+import type { CreatePosSale, PosSale, PosSaleList, PosSaleReceipt } from "@avuny/contracts"
 import { createPosSaleEngine, type PosSaleRunResult } from "./pos-sale.engine.js"
 import { createPosSalePorts, type PosSaleServices } from "./pos-sale.ports.js"
 import { createPosSaleStore } from "./pos-sale.repository.js"
@@ -59,6 +59,84 @@ export function createPosSaleService({ db, services, orgSettings }: PosSaleServi
   }
 
   return {
+    /** Sales history, newest first. Needs the right to read sales invoices (checked by the route). */
+    async list(orgId: string, limit: number): Promise<PosSaleList> {
+      const rows = await db
+        .select({
+          id: posSales.id,
+          status: posSales.status,
+          createdAt: posSales.createdAt,
+          isWalkIn: parties.isWalkIn,
+          invoiceId: posSales.salesInvoiceId,
+          invoiceNumber: salesInvoices.number,
+          customerName: salesInvoices.customerNameSnapshot,
+          partyName: parties.displayName,
+          currency: salesInvoices.currency,
+          total: salesInvoices.totalAmount,
+        })
+        .from(posSales)
+        .leftJoin(parties, and(eq(parties.orgId, posSales.orgId), eq(parties.id, posSales.partyId)))
+        .leftJoin(salesInvoices, and(eq(salesInvoices.orgId, posSales.orgId), eq(salesInvoices.id, posSales.salesInvoiceId)))
+        .where(eq(posSales.orgId, orgId))
+        .orderBy(desc(posSales.createdAt), desc(posSales.id))
+        .limit(limit)
+      return {
+        items: rows.map((r) => ({
+          id: r.id,
+          status: r.status,
+          createdAt: r.createdAt.toISOString(),
+          customerName: r.customerName ?? r.partyName ?? null,
+          isWalkIn: r.isWalkIn ?? false,
+          invoiceId: r.invoiceId,
+          invoiceNumber: r.invoiceNumber ?? null,
+          currency: r.currency ?? null,
+          total: r.total == null ? null : String(r.total),
+        })),
+      }
+    },
+
+    /** The receipt of a completed sale, read from its own invoice and payment so a reprint never changes. */
+    async receipt(actorId: string, orgId: string, id: string): Promise<PosSaleReceipt | { error: "NOT_FOUND" | "NOT_COMPLETED" | "UNAVAILABLE" }> {
+      const [sale] = await db
+        .select({ row: posSales, isWalkIn: parties.isWalkIn })
+        .from(posSales)
+        .leftJoin(parties, and(eq(parties.orgId, posSales.orgId), eq(parties.id, posSales.partyId)))
+        .where(and(eq(posSales.orgId, orgId), eq(posSales.id, id)))
+      if (!sale) return { error: "NOT_FOUND" }
+      if (sale.row.status !== "COMPLETED" || !sale.row.salesInvoiceId || !sale.row.customerPaymentId) return { error: "NOT_COMPLETED" }
+      const invoice = await services.invoices.get(actorId, orgId, sale.row.salesInvoiceId)
+      const payment = await services.payments.get(actorId, orgId, sale.row.customerPaymentId)
+      if (!invoice.success || !payment.success) return { error: "UNAVAILABLE" }
+      const [org] = await db.select({ name: organizations.name }).from(organizations).where(eq(organizations.id, orgId))
+      const inv = invoice.data
+      return {
+        saleId: sale.row.id,
+        organizationName: org?.name ?? "",
+        invoiceNumber: inv.number ?? "",
+        date: inv.invoiceDate ?? sale.row.createdAt.toISOString().slice(0, 10),
+        createdAt: sale.row.createdAt.toISOString(),
+        customerName: inv.customerName ?? null,
+        isWalkIn: sale.isWalkIn ?? false,
+        currency: inv.currency ?? "",
+        lines: (inv.lines ?? []).map((l) => ({
+          itemName: l.itemName ?? null,
+          unitSymbol: l.unitSymbol ?? null,
+          quantity: l.quantity,
+          unitPrice: l.unitPrice,
+          discountAmount: l.discountAmount,
+          taxRateBps: l.taxRateBps,
+          lineTotal: l.lineTotal,
+        })),
+        subtotal: inv.subtotal ?? inv.total,
+        discountAmount: inv.discountAmount ?? "0",
+        taxAmount: inv.taxAmount ?? "0",
+        total: inv.total,
+        // A quick sale pays either cash or the Card Clearing account, which is a bank-kind payment account.
+        paymentMethod: payment.data.method === "cash" ? "CASH" : "CARD",
+        paymentNumber: payment.data.number ?? null,
+      }
+    },
+
     /** Create a quick sale, or resume the one that already has this idempotency key. */
     async create(actorId: string, orgId: string, body: CreatePosSale): Promise<PosSaleOutcome> {
       const locationIds = [...new Set(body.lines.map((l) => l.locationId))]
