@@ -12,7 +12,7 @@ import { NativeSelect, NativeSelectOption } from "@workspace/ui/components/nativ
 import { Input } from "@workspace/ui/components/input"
 import { MultiStepFlow } from "@workspace/ui/blocks/multi-step"
 import { apiErrorMessage, fill } from "@workspace/ui/lib/api-error"
-import { DATA_EXCHANGE_LIMITS, detectSourceSystem, IMPORT_SOURCE_SYSTEMS, type ImportAnalysis, type ImportSourceSystem, type ParseSettings } from "@avuny/contracts"
+import { DATA_EXCHANGE_LIMITS, detectSourceSystem, IMPORT_SOURCE_SYSTEMS, IMPORT_UPDATE_ENTITIES, type ImportAnalysis, type ImportMode, type ImportSourceSystem, type ParseSettings } from "@avuny/contracts"
 
 import { PageHeader } from "../page-header"
 import {
@@ -61,6 +61,10 @@ export function ImportWizard({ orgId, initialEntity }: { orgId: string; initialE
   const [entity, setEntity] = useState(initialEntity ?? "")
   const [override, setOverride] = useState<ImportSourceSystem | null>(null)
   const [showSourcePicker, setShowSourcePicker] = useState(false)
+  const [mode, setMode] = useState<ImportMode>("CREATE_ONLY")
+  // Only types with an update writer can change existing records; every other type stays create-only.
+  const canUpdate = (IMPORT_UPDATE_ENTITIES as readonly string[]).includes(entity)
+  const effectiveMode: ImportMode = canUpdate ? mode : "CREATE_ONLY"
   const [source, setSource] = useState<FileState | null>(null)
   const [settings, setSettings] = useState<ParseSettings | null>(null)
   const [parsed, setParsed] = useState<ParsedFile | null>(null)
@@ -130,6 +134,7 @@ export function ImportWizard({ orgId, initialEntity }: { orgId: string; initialE
         fileSha256: await sha256Hex(source.bytes),
         parseSettings: settings,
         sourceSystem,
+        mode: effectiveMode,
       })
       setJobId(job.id)
       const pages = toPages(parsed.rows)
@@ -279,6 +284,19 @@ export function ImportWizard({ orgId, initialEntity }: { orgId: string; initialE
                   {t("import.sourceChangeAction")}
                 </Button>
               )}
+            </div>
+          ) : null}
+          {parsed && canUpdate ? (
+            <div className="space-y-2">
+              <Label htmlFor="import-mode">{t("import.mode")}</Label>
+              <NativeSelect id="import-mode" value={mode} onChange={(e) => setMode(e.target.value as ImportMode)}>
+                {(["CREATE_ONLY", "UPDATE_ONLY", "UPSERT"] as const).map((m) => (
+                  <NativeSelectOption key={m} value={m}>
+                    {t(`import.modes.${m}`)}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+              <p className="text-muted-foreground text-xs">{t(`import.modeHints.${mode}`)}</p>
             </div>
           ) : null}
           {parsed ? (

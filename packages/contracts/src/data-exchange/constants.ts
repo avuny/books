@@ -43,6 +43,12 @@ export const IMPORT_JOB_TRANSITIONS: Readonly<Record<ImportJobStatus, readonly I
 export const IMPORT_MODES = ["CREATE_ONLY", "UPDATE_ONLY", "UPSERT"] as const
 export type ImportMode = (typeof IMPORT_MODES)[number]
 
+/**
+ * Import types whose existing records an import may change (UPDATE_ONLY and UPSERT). Each has a writer
+ * that calls the owning module's update service. Every other type is create-only.
+ */
+export const IMPORT_UPDATE_ENTITIES = ["unit", "customer", "vendor", "item", "item_category", "payment_term", "accounting", "warehouse"] as const
+
 export const IMPORT_ERROR_POLICIES = ["SKIP_INVALID", "STOP_ON_ERROR"] as const
 export type ImportErrorPolicy = (typeof IMPORT_ERROR_POLICIES)[number]
 
