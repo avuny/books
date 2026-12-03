@@ -126,7 +126,9 @@
     "tax": "Tax",
     "taxRate": "Tax rate",
     "discountRate": "Discount rate",
-    "lineTotal": "Total"
+    "lineTotal": "Total",
+    "withheld": "Withheld from supplier",
+    "netDue": "Net due"
   },
   "lineFields": {
     "item": "Item",
@@ -176,7 +178,9 @@
     "rateConflict": "Use either a discount % or a discount amount on a line",
     "editTitle": "Edit purchase order",
     "update": "Save changes",
-    "updating": "Saving…"
+    "updating": "Saving…",
+    "taxCode": "Tax code",
+    "taxCodeNone": "Legacy rate (no code)"
   },
   "shipments": {
     "title": "Shipments",

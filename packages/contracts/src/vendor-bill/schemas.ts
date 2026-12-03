@@ -60,6 +60,8 @@ export const VendorBillLineDtoSchema = z.object({
   /** Tax module: null on a legacy line. */
   taxCodeId: id.nullable(),
   taxRateVersionId: id.nullable(),
+  /** Amount typed on a coded line before the code priced it. Edit forms resend it, because an inclusive code lowers `netAmount`. Null on a legacy line. */
+  taxInputAmount: z.string().nullable(),
   taxAmount: z.string(),
   lineTotal: z.string(),
   /** Value of the received goods this line clears from GRNI, minor units. */

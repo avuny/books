@@ -18,6 +18,7 @@ const toLineDto = (l: VendorBillLineDetailRow): VendorBillLineDto => ({
   taxRateBps: l.taxRateBps,
   taxCodeId: l.taxCodeId ?? null,
   taxRateVersionId: l.taxRateVersionId ?? null,
+  taxInputAmount: l.taxInputAmount == null ? null : String(l.taxInputAmount),
   taxAmount: String(l.taxAmount),
   lineTotal: String(l.lineTotalAmount),
   matchedValue: String(l.matchedValue),
