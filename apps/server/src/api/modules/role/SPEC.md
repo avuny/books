@@ -60,8 +60,11 @@ The role module provides Role-Based Access Control (RBAC) and permissions manage
 - System roles (`isSystem: true`) are seeded via `syncSystemRoles`.
 - System roles cannot be renamed, edited, or deleted (`ROLE_SYSTEM_READONLY`).
 
+### 3.2a Viewer grants
+- Viewer holds `read` on every resource and `list` on every resource that has a `list` action (derived from the registry, so new suites are covered). Sensitive reads (`read_sensitive`, `read_all`) are separate actions and are not granted. Team manager is unchanged.
+
 ### 3.3 Custom Roles (`POST /organizations/{orgId}/roles`, `PATCH ...`, `DELETE ...`)
-- Creation and modification require the `customRoles` plan feature (`features.has(orgId, "customRoles")`). Fails with `ROLE_FEATURE_NOT_AVAILABLE` if absent.
+- Creation and modification require the plan feature `feature.custom_roles` (`features.has(orgId, "customRoles")`, wired to the entitlement snapshot in `deps.ts`). Fails with `ROLE_FEATURE_NOT_AVAILABLE` if absent. Starter plans: Pro, Max and Legacy have it, Free does not (editable per plan in the admin app). Reading roles is never gated, and existing custom roles keep working after a downgrade. With `API_MODULE_GATE=off` (tests, local) the check passes.
 - Names must be unique within the organization (`ROLE_NAME_TAKEN`).
 - Every permission statement must be validated against `PERMISSION_CATALOG` (`ROLE_INVALID_PERMISSION`).
 - A role currently assigned to any member cannot be deleted (`ROLE_IN_USE`).

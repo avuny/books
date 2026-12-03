@@ -199,6 +199,13 @@ export function createSalesOrderRepository({ db }: { db: DB }): SalesOrderReposi
       return insertLines(exec, orgId, id, lines)
     },
 
+    async setLineTax(orgId, lineId, patch, tx) {
+      await tx
+        .update(salesOrderLines)
+        .set(patch)
+        .where(and(eq(salesOrderLines.orgId, orgId), eq(salesOrderLines.id, lineId)))
+    },
+
     async setLineCounters(orgId, lineId, counters, tx) {
       if (Object.keys(counters).length === 0) return
       await ex(tx)

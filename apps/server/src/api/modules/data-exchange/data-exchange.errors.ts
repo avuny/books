@@ -12,6 +12,7 @@ export const dataExchangeErrorsHttpMap = {
   IMPORT_FILE_EMPTY: { statusCode: 422, responseMessage: "The file has no rows" },
   IMPORT_FILE_UNREADABLE: { statusCode: 422, responseMessage: "The file could not be read" },
   IMPORT_ENTITY_UNSUPPORTED: { statusCode: 400, responseMessage: "This type of data cannot be imported yet" },
+  IMPORT_MODE_UNSUPPORTED: { statusCode: 400, responseMessage: "Existing records of this type cannot be updated by import" },
   IMPORT_MAPPING_INVALID: { statusCode: 422, responseMessage: "The mapping is not valid" },
   IMPORT_PERMISSION_REVOKED: { statusCode: 403, responseMessage: "Your permission changed, so the import was paused" },
   IMPORT_CONFIRMATION_REQUIRED: { statusCode: 422, responseMessage: "Type the confirmation phrase to post" },

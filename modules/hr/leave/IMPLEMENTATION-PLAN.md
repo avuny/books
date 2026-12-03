@@ -12,7 +12,7 @@
 
 ## Phases
 1. **Contracts** (L1–L4): `packages/contracts/src/leave/` (constants, schemas, errors, locales en/ar, index, tests); registry entries in `product-modules.ts` + `registry.ts`; role locales; sidebar permission map.
-2. **Migration 0083** (L5–L6): DB schema (4 tables) + barrel; migration `0083_hr_leave.sql` + snapshot + `_journal.json` entry (idx 83); renumbered from 0082 on 2026-12-03 after PR #592 took 0082 on dev — re-verify the next free number at merge time.
+2. **Migration 0084** (L5–L6): DB schema (4 tables) + barrel; migration `0084_hr_leave.sql` + snapshot + `_journal.json` entry (idx 84); renumbered 0082 → 0083 after PR #592 took 0082, then 0083 → 0084 after PR #597 took 0083 on dev — re-verify the next free number at merge time.
 3. **Server** (L7–L8): `apps/server/src/api/modules/leave/` (service, repository, mapper, rules, types, permissions, errors, error-map, deps, testing fakes, hono-routes one file per endpoint) + mount in `routes.ts` + server intl locales; RBAC scope in the service; day count imports the attendance R6 resolver (D-LVE-2).
 4. **Web** (L10): `apps/web/src/features/leave-module/` + TanStack routes `organization/$orgId/hr/leave/`, `.../hr/leave-types/` (+ detail routes) + en/ar via `sync:i18n`. Ships WITH inspected screenshots from the start (D-LVE-9) — no split, no waiver.
 5. **Tests** (L9, L11): routes + integration tests per TEST-PLAN.md; e2e journey spec en + ar RTL with screenshots inspected before the work is called done.
@@ -44,7 +44,7 @@
 | L3 | Role locales: `labels.resources.hr_leave_request/hr_leave_type/hr_leave_policy/hr_leave_ledger`, `labels.actions.approve/read_all` in en.json + ar.json | Same keys en/ar | locale parity test passes |
 | L4 | Sidebar permission map: `hrLeave`, `hrLeaveType` | Typecheck passes | — |
 | L5 | DB: `packages/db/src/schema/hr/` (hr-leave-types, hr-leave-policies, hr-leave-ledger, hr-leave-requests) + barrel; text + CHECK from contracts consts, never pgEnum; `orgRef()`, `pk()`, `timestamps()` | Schema files follow crm-leads.ts shape | db build in CI |
-| L6 | Migration `0083`: SQL + `0083_snapshot.json` + `_journal.json` entry (idx 83), replicating `0081_hr_attendance` format | Journal has no gaps, `when` strictly increasing | migration-journal.test.ts passes |
+| L6 | Migration `0084`: SQL + `0084_snapshot.json` + `_journal.json` entry (idx 84), replicating `0081_hr_attendance` format | Journal has no gaps, `when` strictly increasing | migration-journal.test.ts passes |
 | L7 | Server: `apps/server/src/api/modules/leave/` (service, repository, mapper, rules, types, permissions, errors, error-map, deps, testing fakes, hono-routes one file per endpoint) + mount in `routes.ts` (`app.route("/leave", …)` in codegen block) + `locales/leave/{en,ar}.json` (errors for all `HR_LEAVE_*` codes) | Every route returns `Result`; org scoping on every query; R1–R6 enforced; R6 resolver imported from attendance (D-LVE-2) | int tests pass in CI |
 | L8 | RBAC: registry grants validate; scope applied in service (all / direct reports / own, `read_all` bypass); `approve:hr_leave_request` refuses self-approval | Permission matrix test exists | — |
 | L9 | Routes + integration tests: `leave.routes.int.test.ts` covering every route + every reachable error code, tenant isolation (H14), scope tests, feature switch on/off, dependency enforcement | All describes green in CI | CI int tests pass |

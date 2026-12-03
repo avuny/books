@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest"
 import { PRODUCT_MODULES } from "../modules/product-modules.js"
 import { PLAN_CODE_PATTERN } from "./constants.js"
 import { EntitlementKeySchema } from "./schemas.js"
-import { SYSTEM_PLANS, systemPlanEntitlements } from "./system-plans.js"
+import { ENTITLEMENT_FEATURE_CATALOG } from "./catalog.js"
+import { STARTER_FEATURES, SYSTEM_PLANS, systemPlanEntitlements } from "./system-plans.js"
 
 describe("system plans", () => {
   it("have unique valid codes and increasing tiers", () => {
@@ -72,5 +73,12 @@ describe("system plans", () => {
     for (const p of SYSTEM_PLANS) {
       if (p.isPurchasable) expect(p.isPublic).toBe(true)
     }
+  })
+
+  it("gives custom roles to Pro, Max and Legacy only, and the key is in the catalog", () => {
+    const row = STARTER_FEATURES.find((f) => f.key === "feature.custom_roles")!
+    expect(row.value).toBe(true)
+    expect([...row.plans!].sort()).toEqual(["legacy", "max", "pro"])
+    expect(ENTITLEMENT_FEATURE_CATALOG.some((f) => f.key === "feature.custom_roles")).toBe(true)
   })
 })

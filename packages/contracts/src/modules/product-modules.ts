@@ -196,6 +196,11 @@ export const PRODUCT_MODULES = {
         reason:
           "Sales orders reference payment terms, which live in the purchasing product (shared party tables, SPEC 2.4).",
       },
+      {
+        module: "tax",
+        reason:
+          "Sales orders and invoices resolve tax codes, rates and withholding through the tax service (TaxCalculationPort); without tax, lines keep the legacy typed rate.",
+      },
     ],
     switchable: true,
     defaultOn: false,

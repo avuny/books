@@ -1,6 +1,6 @@
 import type { APIRequestContext } from "@playwright/test"
 import { API_URL } from "./env.ts"
-import { uniqueId, type Account } from "./api.ts"
+import { createActiveTestTaxCode, uniqueId, type Account } from "./api.ts"
 
 interface Envelope<T> {
   success: boolean
@@ -452,4 +452,55 @@ export async function seedDraftBill(
     itemName: c.itemName,
     billedQty: "10",
   }
+}
+
+export interface TaxedOrderSeed {
+  orderId: string
+  orderNumber: string
+  vatCode: string
+  whtCode: string
+}
+
+/**
+ * Arrange helper for the tax adoption screens (issue #583): two TEST tax codes (VAT-like ADDED at 1000 bps and a
+ * WITHHELD one at 500 bps, never statutory figures) and a sales order with one line on each. Drafts stay drafts
+ * unless `confirm` is set, which also writes the tax snapshot.
+ */
+export async function seedTaxedOrder(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string,
+  opts: { confirm?: boolean } = {}
+): Promise<TaxedOrderSeed> {
+  const c = await seedCatalog(request, account, orgId)
+  const { org, tag } = c
+  const vat = await createActiveTestTaxCode(request, account, orgId, `TEST-VAT-${tag}`, 1000)
+  const wht = await createActiveTestTaxCode(request, account, orgId, `TEST-WHT-${tag}`, 500, "WITHHELD")
+  const customer = await call<IdOnly>(request, account, "POST", `/party${org}/parties`, {
+    roles: ["CUSTOMER"],
+    partyType: "ORGANIZATION",
+    displayName: `Customer ${tag}`,
+  })
+  const today = new Date().toISOString().slice(0, 10)
+  const line = (taxCodeId: string) => ({
+    itemId: c.itemId,
+    locationId: c.locationId,
+    unitId: c.unitId,
+    orderedQty: "2",
+    unitPrice: "10000",
+    discountAmount: "0",
+    discountRateBps: 0,
+    taxRateBps: 0,
+    taxCodeId,
+  })
+  const order = await call<{ id: string; number: string }>(request, account, "POST", `/salesOrder${org}/sales-orders`, {
+    partyId: customer.id,
+    orderDate: today,
+    warehouseId: c.warehouseId,
+    lines: [line(vat.id), line(wht.id)],
+  })
+  if (opts.confirm) {
+    await call<unknown>(request, account, "POST", `/salesOrder${org}/sales-orders/${order.id}/confirm`)
+  }
+  return { orderId: order.id, orderNumber: order.number, vatCode: vat.code, whtCode: wht.code }
 }

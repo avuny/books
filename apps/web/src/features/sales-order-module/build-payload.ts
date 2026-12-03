@@ -13,8 +13,10 @@ export type SalesOrderFormLine = {
   discountMode?: "percent" | "amount"
   /** Percent as typed, e.g. "10". Use this or discountAmount, not both. */
   discountRate: string
-  /** Percent as typed, e.g. "14". */
+  /** Percent as typed, e.g. "14". Ignored when a tax code is chosen. */
   taxRate: string
+  /** Tax module code. Empty keeps the legacy rate above. */
+  taxCodeId?: string
   requestedDeliveryDate: string
   notes: string
 }
@@ -32,7 +34,7 @@ export type SalesOrderFormValues = {
 
 export type BuildResult =
   | { ok: true; data: CreateSalesOrderInput }
-  | { ok: false; message: "invalid-money" | "invalid-rate" | "rate-conflict" | string }
+  | { ok: false; message: "invalid-money" | "invalid-rate" | "rate-conflict" | "tax-conflict" | string }
 
 /** Turn form values into the API payload: drop blank lines, convert money, validate with the contract schema. */
 export function buildSalesOrderPayload(
@@ -55,6 +57,8 @@ export function buildSalesOrderPayload(
     if (discountRateBps > 0 && BigInt(discountAmount) > 0n) {
       return { ok: false, message: "rate-conflict" }
     }
+    // A line carries a tax code or a legacy rate, never both.
+    if (l.taxCodeId && taxRateBps > 0) return { ok: false, message: "tax-conflict" }
     converted.push({
       itemId: l.itemId,
       locationId: l.locationId,
@@ -64,6 +68,7 @@ export function buildSalesOrderPayload(
       discountAmount,
       discountRateBps,
       taxRateBps,
+      ...(l.taxCodeId ? { taxCodeId: l.taxCodeId } : {}),
       requestedDeliveryDate: l.requestedDeliveryDate || null,
       notes: l.notes.trim() || null,
     })

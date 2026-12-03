@@ -15,6 +15,7 @@ import {
 } from "@workspace/ui/components/dialog"
 
 import { SALES_ORDER_DEFAULT_RESERVATION_POLICY, SALES_ORDER_RESERVATION_POLICIES, type SalesOrderReservationPolicy } from "@avuny/contracts"
+import { useTaxCodes } from "@/features/tax-module/tax-api"
 import { SalesOrderStatusBadge } from "../components"
 import { DeliveriesPanel } from "../deliveries"
 import {
@@ -49,6 +50,7 @@ export function SalesOrderDetails({ orgId, orderId, onBack, onEdit }: Props) {
   const { t, i18n } = useTranslation("sales-order")
   const { order, isLoading } = useSalesOrder(orgId, orderId)
   const abilities = useSalesOrderAbilities(orgId)
+  const { codes: taxCodes } = useTaxCodes(orgId)
   const { getStatusLabel } = useSalesOrderLabels()
   const [action, setAction] = useState<Action>(null)
   const [reason, setReason] = useState("")
@@ -137,7 +139,7 @@ export function SalesOrderDetails({ orgId, orderId, onBack, onEdit }: Props) {
 
       <section className="flex flex-col gap-2">
         <h2 className="text-sm font-semibold text-foreground">{t("details.lines")}</h2>
-        <div className="overflow-x-auto rounded-md border">
+        <div className="overflow-x-auto rounded-md border" tabIndex={0} role="region" aria-label={t("lineFields.item")}>
           <table className="w-full text-sm">
             <thead className="bg-muted/50 text-start text-xs text-muted-foreground">
               <tr>
@@ -172,7 +174,9 @@ export function SalesOrderDetails({ orgId, orderId, onBack, onEdit }: Props) {
                   <td className="px-3 py-2 tabular-nums">{money(l.unitPrice)}</td>
                   <td className="px-3 py-2 tabular-nums">{bpsToPercent(l.discountRateBps)}%</td>
                   <td className="px-3 py-2 tabular-nums">{money(l.lineNetAmount)}</td>
-                  <td className="px-3 py-2 tabular-nums">{bpsToPercent(l.taxRateBps)}%</td>
+                  <td className="px-3 py-2 tabular-nums" data-testid="line-tax">
+                    {l.taxCodeId ? (taxCodes.find((c) => c.id === l.taxCodeId)?.code ?? "—") : `${bpsToPercent(l.taxRateBps)}%`}
+                  </td>
                   <td className="px-3 py-2 tabular-nums">{money(l.lineTotalAmount)}</td>
                 </tr>
               ))}
@@ -188,6 +192,16 @@ export function SalesOrderDetails({ orgId, orderId, onBack, onEdit }: Props) {
           <dd className="text-end tabular-nums">{money(order.taxAmount)}</dd>
           <dt className="font-medium">{t("details.total")}</dt>
           <dd className="text-end font-medium tabular-nums">{money(order.totalAmount)}</dd>
+          {BigInt(order.withheldAmount) > 0n ? (
+            <>
+              <dt className="text-muted-foreground">{t("details.withheld")}</dt>
+              <dd className="text-end tabular-nums" data-testid="order-withheld">{money(order.withheldAmount)}</dd>
+              <dt className="font-medium">{t("details.netDue")}</dt>
+              <dd className="text-end font-medium tabular-nums" data-testid="order-net-due">
+                {money(String(BigInt(order.totalAmount) - BigInt(order.withheldAmount)))}
+              </dd>
+            </>
+          ) : null}
         </dl>
       </section>
 
