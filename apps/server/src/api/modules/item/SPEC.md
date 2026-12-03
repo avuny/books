@@ -28,6 +28,8 @@ Items: what the organization buys, sells, stores and assembles. Each item has on
 |---|---|---|---|
 | GET | `/organizations/{orgId}/items` | `read:item` | filters `search`, `categoryId` (+`includeSubcategories`, default true), `isActive` |
 | GET | `/organizations/{orgId}/item-options` | `read:item` | pickers: active items, id + name, cursor paging |
+| GET | `/organizations/{orgId}/items/lookup?code=&warehouseId=` | `read:item` | exact lookup for scanning: the active item whose barcode (checked first) or SKU (case-insensitive) equals `code`, else `null`. One call per scan. Returns the sale option shape (below). Registered before `{itemId}` |
+| GET | `/organizations/{orgId}/item-sale-options?search=&warehouseId=&limit=` | `read:item` | sale picker rows: id, name, SKU, barcode, selling price, base unit, `stockOnHand` (on hand minus reserved in the warehouse, or all physical warehouses; null when not inventory tracked) and `units` (base unit first with factor 1, then the other collection units). `search` matches name, SKU or barcode by contains. Max 50 |
 | GET | `/organizations/{orgId}/items/{itemId}` | `read:item` | with category name, base unit, settings |
 | POST | `/organizations/{orgId}/items` | `create:item` | |
 | PATCH | `/organizations/{orgId}/items/{itemId}` | `update:item` | only provided fields are written |

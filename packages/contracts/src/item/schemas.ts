@@ -238,6 +238,63 @@ export const ItemDtoSchema = z.object({
 })
 export type ItemDto = z.infer<typeof ItemDtoSchema>
 
+/* ---------- sale item options and exact code lookup (POS omni field) ---------- */
+
+/** One unit an item can be sold in: the base unit (factor 1) and the other units of its collection. */
+export const ItemSaleUnitSchema = z.object({
+  unitId: id,
+  name: z.string(),
+  symbol: z.string(),
+  /** How many base units one of this unit equals, a decimal string. */
+  factor: z.string(),
+  isBase: z.boolean(),
+  /** Selling price per 1 of this unit when the item has one set for it (not for the base unit, see the item). Null otherwise. */
+  sellingPrice: z.string().nullable(),
+})
+export type ItemSaleUnit = z.infer<typeof ItemSaleUnitSchema>
+
+/** What a sale screen needs to show and add an item in one go. */
+export const ItemSaleOptionSchema = z.object({
+  id,
+  name: z.string(),
+  sku: z.string().nullable(),
+  barcode: z.string().nullable(),
+  /** Default selling price per base unit, a decimal string in major units. */
+  sellingPrice: z.string().nullable(),
+  baseUnit: UnitDtoSchema,
+  /** On hand minus reserved in the chosen warehouse (all physical warehouses when none is chosen). Null when the item is not inventory tracked. */
+  stockOnHand: z.string().nullable(),
+  isInventoryTracked: z.boolean(),
+  /** Base unit first, then the other units of the collection. */
+  units: z.array(ItemSaleUnitSchema),
+})
+export type ItemSaleOption = z.infer<typeof ItemSaleOptionSchema>
+
+export const ITEM_LOOKUP_CODE_MAX_LENGTH = ITEM_BARCODE_MAX_LENGTH
+
+/** Exact lookup of ONE item by barcode or SKU. */
+export const ItemLookupQuerySchema = z.object({
+  code: z.string().trim().min(1).max(ITEM_LOOKUP_CODE_MAX_LENGTH),
+  warehouseId: id.optional(),
+  /** Count stock at this one location only (wins over the warehouse). */
+  locationId: id.optional(),
+})
+export type ItemLookupQuery = z.infer<typeof ItemLookupQuerySchema>
+
+/** The item whose barcode (checked first) or SKU equals the code, or null. */
+export const ItemLookupResponseSchema = ItemSaleOptionSchema.nullable()
+
+export const ItemSaleOptionsQuerySchema = z.object({
+  search: z.string().trim().max(ITEM_SEARCH_MAX_LENGTH).optional(),
+  warehouseId: id.optional(),
+  /** Count stock at this one location only (wins over the warehouse). */
+  locationId: id.optional(),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+})
+export type ItemSaleOptionsQuery = z.infer<typeof ItemSaleOptionsQuerySchema>
+
+export const ItemSaleOptionsResponseSchema = z.object({ items: z.array(ItemSaleOptionSchema) })
+
 export const ItemListItemDtoSchema = z.object({
   id,
   name: z.string(),

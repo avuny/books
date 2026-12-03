@@ -144,3 +144,40 @@ export function formatMinor(minor: bigint | string, digits: number, locale?: str
   const decimal = digits > 0 ? (locale?.startsWith("ar") ? "٫" : ".") : ""
   return `${negative ? "-" : ""}${wholeText}${decimal}${frac}`
 }
+
+export const trimDecimal = (v: string) => (v.includes(".") ? v.replace(/0+$/, "").replace(/\.$/, "") : v)
+
+/**
+ * Selling price text for one unit of an item. The base unit uses the item price. Another unit uses its own
+ * price when it has one, else the base price times the unit factor, rounded half up to the currency digits.
+ * Null when there is nothing to base a price on.
+ */
+export function unitSellingPrice(
+  basePrice: string | null,
+  unit: { factor: string; isBase: boolean; sellingPrice: string | null },
+  digits: number
+): string | null {
+  if (unit.isBase) return basePrice ? trimDecimal(basePrice) : null
+  if (unit.sellingPrice) return trimDecimal(unit.sellingPrice)
+  if (!basePrice) return null
+  const [pw = "0", pf = ""] = basePrice.split(".")
+  const [fw = "0", ff = ""] = unit.factor.split(".")
+  if (!/^\d+$/.test(pw + pf + fw + ff || "x")) return null
+  const S = 6
+  const p = BigInt(pw + pf.slice(0, S).padEnd(S, "0"))
+  const f = BigInt(fw + ff.slice(0, S).padEnd(S, "0"))
+  const scaled = (p * f) / 10n ** BigInt(S) // price x factor at 6 places
+  const drop = 10n ** BigInt(S - digits)
+  const minor = (scaled + drop / 2n) / drop
+  return trimDecimal(formatMinor(minor, digits, "en").replace(/,/g, ""))
+}
+
+/** Stock level of a sale option: out, low (at or below LOW_STOCK_THRESHOLD base units) or ok. Untracked items are always ok. */
+export const LOW_STOCK_THRESHOLD = 5
+export function stockLevel(stockOnHand: string | null, tracked: boolean): "ok" | "low" | "out" {
+  if (!tracked || stockOnHand === null) return "ok"
+  const n = Number(stockOnHand)
+  if (!Number.isFinite(n)) return "ok"
+  if (n <= 0) return "out"
+  return n <= LOW_STOCK_THRESHOLD ? "low" : "ok"
+}

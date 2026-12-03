@@ -60,7 +60,7 @@
 
 ## M3 and M4 notes (issue #586, purchase order and vendor bill)
 
-- Purchase order lines and vendor bill lines take an optional `taxCodeId`. A line carries a code or a legacy rate, never both (`PURCHASE_ORDER_TAX_CONFLICT`, `VENDOR_BILL_TAX_CONFLICT`). A refused calculation or a code without the tax module returns `*_TAX_REJECTED`. Codes only, not groups. Migration 0084 adds the columns and the `ck_*_withheld` checks.
+- Purchase order lines and vendor bill lines take an optional `taxCodeId`. A line carries a code or a legacy rate, never both (`PURCHASE_ORDER_TAX_CONFLICT`, `VENDOR_BILL_TAX_CONFLICT`). A refused calculation or a code without the tax module returns `*_TAX_REJECTED`. Codes only, not groups. Migration 0086 adds the columns and the `ck_*_withheld` checks.
 - Purchase order: priced with direction PURCHASES at the order date, re-stamped at confirm, snapshot written once (document type PURCHASE_ORDER). Header carries `withheldAmount` and `taxDate`.
 - Vendor bill: the code defaults from the order line through the receipt (create from receipt). The typed amount is the line amount; an inclusive code treats it as gross. `tax_input_amount` keeps the typed amount so re-pricing at posting and the edit form start from it. Priced at the bill date, snapshot written at post with the real line ids (document type VENDOR_BILL).
 - Posting: `supplier_invoice` takes `nonRecoverableTaxMinor` and `withheldMinor`. Recoverable tax debits input tax, non-recoverable tax debits TAX_EXPENSE_NONRECOVERABLE (expensed, not capitalised into inventory cost layers), withheld credits WITHHOLDING_TAX_PAYABLE, and Accounts Payable is credited with total minus withheld.

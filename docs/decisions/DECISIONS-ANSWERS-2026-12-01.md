@@ -59,6 +59,8 @@ Statutory rule (Khaled): statutory rates, tax brackets, social insurance rules, 
 Approved the quick sale approach with the four refinements recorded in `docs/modules/sales-quick-sale/PROGRESS.md`: resumable sale (compensate only on terminal failure, immutable history, try one transaction in a staging Worker and prefer it if safe), browser print or PDF receipt with reprint, Arabic/RTL and thermal layout, auto-created Card Clearing account per organization (changeable, separate from banks, settlement later), and walk-in sales.
 
 
+> **SUPERSEDED (item 1, monthly document limit) by the owner's 2026-12-02 00:58 Cairo decision**: independent per-document-type monthly quotas, not one shared `limit.documents_per_month`. Item 1 below is kept for history only. Design and matrix (proposal, not yet approved): `DOCUMENT-QUOTA-MATRIX-2026-12-02.md`. The D-CRM-9 closure and the Bot-007 GitHub authentication items in this section remain in force.
+
 ## Final owner decisions, 2026-12-02 00:31 Cairo
 
 Source: Khaled, WhatsApp 2026-12-02 00:31 (message id ends `...QUM2Qjc5MUIyRjI4MTA5M0I1MzMxMUMwNjEwOTRGRUQA`). Authoritative, not to be asked again. History above is kept; superseded entries are marked.
