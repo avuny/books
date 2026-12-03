@@ -19,7 +19,6 @@
       "role": "الأدوار",
       "inventory_costing": "تكلفة المخزون",
       "inventory_adjustment": "تسويات المخزون",
-      "inventory_costing": "تكلفة المخزون",
       "inventory_transfer": "تحويلات المخزون",
       "customer": "العملاء",
       "purchase_order": "أوامر الشراء",
@@ -59,7 +58,16 @@
       "assembly_cost_type": "أنواع تكلفة التجميع",
       "bill_of_materials": "قوائم المواد",
       "sync": "المزامنة",
-      "assembly_order": "أوامر التجميع"
+      "assembly_order": "أوامر التجميع",
+      "tax_code": "أكواد الضرائب",
+      "tax_rate": "أسعار الضرائب",
+      "tax_group": "مجموعات الضرائب",
+      "tax_rule": "قواعد الضرائب",
+      "tax_class": "فئات الضرائب",
+      "tax_party_profile": "الملفات الضريبية للأطراف",
+      "tax_bracket_set": "مجموعات شرائح الضرائب",
+      "tax_policy": "سياسة الضرائب",
+      "tax_report": "التقارير الضريبية"
     },
     "actions": {
       "create": "إنشاء",
@@ -74,18 +82,18 @@
       "cancel": "إلغاء",
       "close": "إغلاق",
       "qualify": "تأهيل",
-      "convert": "تحويل",
+      "convert": "تحويل طريقة التقييم",
       "win": "الفوز",
       "lose": "الخسارة",
       "complete": "إكمال",
       "terminate": "إنهاء الخدمة",
       "read_sensitive": "عرض البيانات الحساسة",
       "post": "ترحيل",
-      "convert": "تحويل طريقة التقييم",
       "reverse": "عكس",
       "push": "إرسال",
       "pull": "استرجاع",
-      "*": "كل الإجراءات"
+      "*": "كل الإجراءات",
+      "signoff": "اعتماد"
     },
     "effects": {
       "allow": "السماح",

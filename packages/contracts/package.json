@@ -145,6 +145,11 @@
       "import": "./dist/opportunity/index.js",
       "default": "./dist/opportunity/index.js"
     },
+    "./org-structure": {
+      "types": "./dist/org-structure/index.d.ts",
+      "import": "./dist/org-structure/index.js",
+      "default": "./dist/org-structure/index.js"
+    },
     "./organization": {
       "types": "./dist/organization/index.d.ts",
       "import": "./dist/organization/index.js",
@@ -164,11 +169,6 @@
       "types": "./dist/organization-user/index.d.ts",
       "import": "./dist/organization-user/index.js",
       "default": "./dist/organization-user/index.js"
-    },
-    "./org-structure": {
-      "types": "./dist/org-structure/index.d.ts",
-      "import": "./dist/org-structure/index.js",
-      "default": "./dist/org-structure/index.js"
     },
     "./party": {
       "types": "./dist/party/index.d.ts",

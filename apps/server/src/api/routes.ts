@@ -46,6 +46,7 @@ import { otpRoutes } from "./modules/otp/index.js"
 import { partyRoutes } from "./modules/party/index.js"
 import { paymentAccountRoutes } from "./modules/payment-account/index.js"
 import { paymentTermRoutes } from "./modules/payment-term/index.js"
+import { taxRoutes } from "./modules/tax/index.js"
 import { purchaseOrderRoutes } from "./modules/purchase-order/index.js"
 import { purchaseReceiptRoutes } from "./modules/purchase-receipt/index.js"
 import { purchaseReturnRoutes } from "./modules/purchase-return/index.js"
@@ -175,6 +176,7 @@ app.route("/otp", otpRoutes)
 app.route("/party", partyRoutes)
 app.route("/paymentAccount", paymentAccountRoutes)
 app.route("/paymentTerm", paymentTermRoutes)
+app.route("/tax", taxRoutes)
 app.route("/purchaseOrder", purchaseOrderRoutes)
 app.route("/purchaseReceipt", purchaseReceiptRoutes)
 app.route("/purchaseReturn", purchaseReturnRoutes)
