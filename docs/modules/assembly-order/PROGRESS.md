@@ -46,7 +46,7 @@ Phases 2 and 3 belong to the cost type and bill of materials modules. Phase 4 st
 | P5-01 | Component batch pick and availability check | AC5, AC10 | [x] |
 | P5-02 | Post: movements, layers, output batch, order update | AC4, AC6, AC7, AC9 | [x] |
 | P5-03 | Journal for additional cost | AC8 | [x] |
-| P6-01 | Reverse | AC11, AC12 | [ ] |
+| P6-01 | Reverse | AC11, AC12 | [~] Built: `POST /assembly-orders/{id}/reverse` (R27 status gate, R28 untouched-output checks, R29 reverse order: produce, consume layers, consume movement, allocations, journal, mark). Unit tests and integration test in CI. Open: web UI is phase 7. |
 | P7-01 | List, form, detail, actions | AC16 | [~] |
 | P7-02 | Item details panels, trace view, stock movement labels check | AC17 | [ ] |
 | P8-01 | Reconciliation tests and job, reports | AC15 | [ ] |

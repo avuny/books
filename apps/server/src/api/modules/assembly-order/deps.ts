@@ -19,6 +19,7 @@ import { activityLogService } from "../activity-log/index.js"
 import { getAccountingRepository, getAccountingService } from "../accounting/index.js"
 import { getBatchService } from "../batch/index.js"
 import { getStockMovementService } from "../stock-movement/index.js"
+import { inventoryCostingService } from "../inventory-costing/index.js"
 import { permissionChecker } from "../role/index.js"
 import { createAssemblyOrderRepository } from "./assembly-order.repository.js"
 import { createAssemblyOrderService, type AssemblyOrderService } from "./assembly-order.service.js"
@@ -250,6 +251,27 @@ const itemExpiryPort = {
 const stockPort = {
   post: (actorId: string | null, orgId: string, input: any, tx: any, opts?: { engineCosted?: boolean }) =>
     getStockMovementService().post(actorId, orgId, input, tx, opts),
+  reverse: (actorId: string | null, orgId: string, movementId: string, input: { note?: string | undefined }, tx: any) =>
+    getStockMovementService().reverse(actorId, orgId, movementId, input, tx),
+}
+
+const costingPort = {
+  getLayersBySourceLine: (orgId: string, sourceMovementLineId: string, tx: any) =>
+    inventoryCostingService.getLayersBySourceLine(orgId, sourceMovementLineId, tx),
+  consumeLayersOfSourceLine: (
+    input: { orgId: string; sourceMovementLineId: string; qty: string; outgoingMovementLineId: string },
+    tx: any
+  ) => inventoryCostingService.consumeLayersOfSourceLine(input, tx),
+  restoreAllocationsOfLine: (orgId: string, outgoingMovementLineId: string, tx: any) =>
+    inventoryCostingService.restoreAllocationsOfLine(orgId, outgoingMovementLineId, tx),
+  async isWeightedAverage(orgId: string, itemId: string, tx: any) {
+    const [row] = await (tx ?? db)
+      .select({ method: items.inventoryValuationMethod })
+      .from(items)
+      .where(and(eq(items.orgId, orgId), eq(items.id, itemId)))
+      .limit(1)
+    return row?.method === "weighted_average"
+  },
 }
 
 const accountingPort = {
@@ -262,6 +284,8 @@ const accountingPort = {
   },
   postBusinessEvent: (actorId: string | null, orgId: string, event: any, tx?: any) =>
     getAccountingService().postBusinessEvent(actorId, orgId, event, tx),
+  reverseJournalEntry: (actorId: string, orgId: string, id: string, input: { description?: string }, tx?: any) =>
+    getAccountingService().reverseJournalEntry(actorId, orgId, id, input, tx),
 }
 
 export function getAssemblyOrderRepository(): AssemblyOrderRepository {
@@ -280,6 +304,7 @@ export function getAssemblyOrderService(): AssemblyOrderService {
     batches: batchPort,
     itemExpiry: itemExpiryPort,
     stock: stockPort,
+    costing: costingPort,
     accounting: accountingPort,
     quota: {
       consume: (tx, input) =>
