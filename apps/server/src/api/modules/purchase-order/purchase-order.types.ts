@@ -8,7 +8,7 @@ import type {
 } from "@avuny/contracts"
 import type { NewPurchaseOrder, NewPurchaseOrderLine, PurchaseOrder, PurchaseOrderLine, Tx } from "@avuny/db"
 import type { InboundDelta } from "../inventory-projection/index.js"
-import type { TaxPort } from "../sales-order/sales-order.types.js"
+import type { TaxPort } from "../tax/tax-port.js"
 
 export type Code = PurchaseOrderErrorCode | RoleErrorCode
 

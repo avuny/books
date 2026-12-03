@@ -29,5 +29,7 @@ export const vendorBillErrorsHttpMap = {
   VENDOR_BILL_HAS_PAYMENTS: { statusCode: 409, responseMessage: "The bill has posted payments. Reverse them first" },
   VENDOR_BILL_POSTING_FAILED: { statusCode: 409, responseMessage: "Posting the bill failed. Nothing was changed. Please try again" },
   VENDOR_BILL_LIMIT_REACHED: { statusCode: 403, responseMessage: "Monthly vendor bill limit reached for your plan" },
+  VENDOR_BILL_TAX_CONFLICT: { statusCode: 422, responseMessage: "Use either a tax code or a tax rate on a line, not both" },
+  VENDOR_BILL_TAX_REJECTED: { statusCode: 422, responseMessage: "The tax for this bill could not be calculated. Check that each tax code is active and has a rate for the bill date" },
   VENDOR_BILL_NUMBER_TAKEN: { statusCode: 409, responseMessage: "Could not allocate a bill number. Please try again" },
 } as const satisfies Record<VendorBillErrorCode, ErrorMeta>

@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm"
-import { check, date, foreignKey, index, integer, pgEnum, pgTable, text, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core"
+import { bigint, check, date, foreignKey, index, integer, pgEnum, pgTable, text, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core"
 import {
     VENDOR_BILL_LINE_DESCRIPTION_MAX_LENGTH,
     VENDOR_BILL_MAX_MINOR_AMOUNT,
@@ -135,7 +135,7 @@ export const vendorBillLines = pgTable(
         taxCodeId: uuid("tax_code_id"),
         taxRateVersionId: uuid("tax_rate_version_id"),
         /** The amount typed on the line before the code priced it (an inclusive code lowers the stored net). Re-pricing at posting starts from it. */
-        taxInputAmount: money("tax_input_amount"),
+        taxInputAmount: bigint("tax_input_amount", { mode: "number" }),
         taxAmount: money("tax_amount").default(0),
         lineTotalAmount: money("line_total_amount").default(0),
         matchedValue: money("matched_value").default(0),

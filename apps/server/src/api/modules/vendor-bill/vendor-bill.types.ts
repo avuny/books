@@ -9,7 +9,7 @@ import type {
 } from "@avuny/contracts"
 import type { NewVendorBill, NewVendorBillLine, PurchaseReceiptLine, Tx, VendorBill, VendorBillLine } from "@avuny/db"
 import type { Result } from "@avuny/utils"
-import type { TaxPort } from "../sales-order/sales-order.types.js"
+import type { TaxPort } from "../tax/tax-port.js"
 
 export type Code = VendorBillErrorCode | RoleErrorCode
 

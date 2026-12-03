@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest"
 import { PurchaseOrderErrorCode as Err, RoleErrorCode, type CreatePurchaseOrderInput } from "@avuny/contracts"
 import { createPurchaseOrderService } from "./purchase-order.service.js"
-import { FakeTax } from "../sales-order/testing.js"
+import { FakeTax } from "../tax/tax-port.testing.js"
 import {
   FakeProjection,
   InMemoryPurchaseOrderRepository,

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest"
-import { FakeTax } from "../sales-order/testing.js"
+import { FakeTax } from "../tax/tax-port.testing.js"
 import { createVendorBillService } from "./vendor-bill.service.js"
 import type { BillableReceiptLine, VendorBillRepository, VendorBillServiceDeps } from "./vendor-bill.types.js"
 
