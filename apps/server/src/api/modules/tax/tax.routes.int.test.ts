@@ -69,9 +69,6 @@ describe("tax routes (integration)", () => {
       TaxErrorCode.TAX_SIGNOFF_REQUIRED
     )
 
-    const signed = expectOk(await owner.api.post<TaxCodeDto>(`${base}/codes/${created.id}/signoff`, {}), 200)
-    expect(signed.signedOffBy).not.toBeNull()
-
     const rate = expectOk(
       await owner.api.post<TaxRateDto>(`${base}/rates`, {
         json: { taxCodeId: created.id, rateBps: TEST_RATE_10, effectiveFrom: "2026-01-01" },
@@ -79,6 +76,10 @@ describe("tax routes (integration)", () => {
       201
     )
     expect(rate.rateBps).toBe(TEST_RATE_10)
+
+    // Sign-off after the rate set is final: adding a rate clears an earlier sign-off.
+    const signed = expectOk(await owner.api.post<TaxCodeDto>(`${base}/codes/${created.id}/signoff`, {}), 200)
+    expect(signed.signedOffBy).not.toBeNull()
 
     const active = expectOk(await owner.api.post<TaxCodeDto>(`${base}/codes/${created.id}/activate`, {}), 200)
     expect(active.status).toBe("ACTIVE")

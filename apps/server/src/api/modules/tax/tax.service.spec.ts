@@ -165,6 +165,54 @@ describe("tax service", () => {
     expect(fake.codes[0]?.signedOffBy).toBe(PERSON)
   })
 
+  it("adding a rate to a signed-off statutory code clears the sign-off and returns it to DRAFT", async () => {
+    const c = await mkCode()
+    await activate(c.id)
+    const r = await svc.createRate(PERSON, ORG, { taxCodeId: c.id, rateBps: TEST_RATE_10, effectiveFrom: "2026-01-01" })
+    expect(r.success).toBe(true)
+    const after = fake.codes.find((x) => x.id === c.id)!
+    expect(after.signedOffBy).toBeNull()
+    expect(after.signedOffAt).toBeNull()
+    expect(after.status).toBe("DRAFT")
+    expect(audits).toContain("tax_code.signoff_cleared")
+    // Re-activation needs a fresh sign-off of the new rate set.
+    expect(code(await svc.activateCode(PERSON, ORG, c.id))).toBe(Err.TAX_SIGNOFF_REQUIRED)
+  })
+
+  it("adding a rate to a signed-off non-statutory code clears the sign-off but keeps it ACTIVE", async () => {
+    const c = await mkCode({ code: "OTHER_TEST", kind: "OTHER" })
+    expect((await svc.signOffCode(PERSON, ORG, c.id)).success).toBe(true)
+    expect((await svc.activateCode(PERSON, ORG, c.id)).success).toBe(true)
+    expect((await svc.createRate(PERSON, ORG, { taxCodeId: c.id, rateBps: TEST_RATE_10, effectiveFrom: "2026-01-01" })).success).toBe(true)
+    const after = fake.codes.find((x) => x.id === c.id)!
+    expect(after.signedOffBy).toBeNull()
+    expect(after.status).toBe("ACTIVE")
+  })
+
+  it("changing recoverable or the source ref on a signed-off code clears the sign-off", async () => {
+    const c = await mkCode()
+    await activate(c.id)
+    expect((await svc.updateCode(PERSON, ORG, c.id, { recoverable: false })).success).toBe(true)
+    let after = fake.codes.find((x) => x.id === c.id)!
+    expect(after.signedOffBy).toBeNull()
+    expect(after.status).toBe("DRAFT")
+
+    await activate(c.id)
+    expect((await svc.updateCode(PERSON, ORG, c.id, { sourceRef: "TEST-REF-2" })).success).toBe(true)
+    after = fake.codes.find((x) => x.id === c.id)!
+    expect(after.signedOffBy).toBeNull()
+    expect(after.status).toBe("DRAFT")
+  })
+
+  it("renaming a signed-off code keeps the sign-off", async () => {
+    const c = await mkCode()
+    await activate(c.id)
+    expect((await svc.updateCode(PERSON, ORG, c.id, { nameEn: "Renamed TEST VAT" })).success).toBe(true)
+    const after = fake.codes.find((x) => x.id === c.id)!
+    expect(after.signedOffBy).toBe(PERSON)
+    expect(after.status).toBe("ACTIVE")
+  })
+
   it("a bot with write permission cannot activate a statutory code (D-TAX-3)", async () => {
     const c = await mkCode()
     expect(code(await svc.activateCode(BOT, ORG, c.id))).toBe(Err.TAX_SIGNOFF_REQUIRED)
@@ -221,7 +269,9 @@ describe("tax service", () => {
     it("a late dated document picks the rate valid on its tax date, a new rate changes nothing stored", async () => {
       const c = await setup()
       const before = await svc.calculate(ORG, req(c.id))
+      // The new rate clears the sign-off and drops the code to DRAFT; a person re-signs it.
       await svc.createRate(PERSON, ORG, { taxCodeId: c.id, rateBps: TEST_RATE_12, effectiveFrom: "2026-07-01" })
+      await activate(c.id)
       const late = await svc.calculate(ORG, req(c.id, { taxDate: "2026-03-01" }))
       const after = await svc.calculate(ORG, req(c.id, { taxDate: "2026-08-01" }))
       if (!before.success || !late.success || !after.success) throw new Error("calc")
