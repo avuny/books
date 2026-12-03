@@ -666,7 +666,7 @@ describe("itemService", () => {
       item: item({ sku: "S1", barcode: "0012", sellingPrice: "5" }),
       unit: unit(),
       stockOnHand: "3",
-      units: [{ unit: unit({ id: "u-t", name: "Ton", symbol: "t" }), factor: "1000.000000000000" }],
+      units: [{ unit: unit({ id: "u-t", name: "Ton", symbol: "t" }), factor: "1000.000000000000", sellingPrice: "4500.50" }],
     })
 
     it("lookupByCode asks the repository for one exact match and maps units, base first", async () => {
@@ -677,6 +677,7 @@ describe("itemService", () => {
       const data = (res as { data: { units: { isBase: boolean; factor: string }[]; stockOnHand: string } }).data
       expect(data.stockOnHand).toBe("3")
       expect(data.units.map((u) => [u.isBase, u.factor])).toEqual([[true, "1"], [false, "1000"]])
+      expect((data.units[1] as { sellingPrice: string }).sellingPrice).toBe("4500.5")
     })
 
     it("lookupByCode returns null for a miss", async () => {

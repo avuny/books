@@ -248,6 +248,8 @@ export const ItemSaleUnitSchema = z.object({
   /** How many base units one of this unit equals, a decimal string. */
   factor: z.string(),
   isBase: z.boolean(),
+  /** Selling price per 1 of this unit when the item has one set for it (not for the base unit, see the item). Null otherwise. */
+  sellingPrice: z.string().nullable(),
 })
 export type ItemSaleUnit = z.infer<typeof ItemSaleUnitSchema>
 

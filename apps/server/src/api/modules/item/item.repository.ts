@@ -57,7 +57,7 @@ export type SaleOptionRow = {
   item: Item
   unit: Unit
   stockOnHand: string | null
-  units: { unit: Unit; factor: string }[]
+  units: { unit: Unit; factor: string; sellingPrice: string | null }[]
 }
 export type ItemWriteResult =
   | { ok: true; row: Item }
@@ -331,11 +331,19 @@ export function createItemRepository({ db }: { db: DB }) {
         .from(unitCollectionUnits)
         .innerJoin(units, eq(units.id, unitCollectionUnits.unitId))
         .where(inArray(unitCollectionUnits.unitCollectionId, rows.map((r) => r.item.unitCollectionId)))
+      const prices = await exec(tx)
+        .select({ itemId: itemUnitPrices.itemId, unitId: itemUnitPrices.unitId, sellingPrice: itemUnitPrices.sellingPrice })
+        .from(itemUnitPrices)
+        .where(and(eq(itemUnitPrices.orgId, orgId), inArray(itemUnitPrices.itemId, rows.map((r) => r.item.id))))
       return rows.map((r) => ({
         ...r,
         units: links
           .filter((l) => l.unitCollectionId === r.item.unitCollectionId)
-          .map((l) => ({ unit: l.unit, factor: l.factor })),
+          .map((l) => ({
+            unit: l.unit,
+            factor: l.factor,
+            sellingPrice: prices.find((p) => p.itemId === r.item.id && p.unitId === l.unit.id)?.sellingPrice ?? null,
+          })),
       }))
     },
 

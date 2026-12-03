@@ -88,6 +88,7 @@ export function toItemSaleOption(row: SaleOptionRow): ItemSaleOption {
       symbol: u.unit.symbol,
       factor: trimDecimal(u.factor),
       isBase: false,
+      sellingPrice: u.sellingPrice === null ? null : trimDecimal(u.sellingPrice),
     }))
   return {
     id: item.id,
@@ -98,6 +99,6 @@ export function toItemSaleOption(row: SaleOptionRow): ItemSaleOption {
     baseUnit: toUnit(unit),
     stockOnHand: row.stockOnHand,
     isInventoryTracked: item.isInventoryTracked,
-    units: [{ unitId: unit.id, name: unit.name, symbol: unit.symbol, factor: "1", isBase: true }, ...others],
+    units: [{ unitId: unit.id, name: unit.name, symbol: unit.symbol, factor: "1", isBase: true, sellingPrice: null }, ...others],
   }
 }
