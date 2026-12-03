@@ -600,6 +600,13 @@ test.describe("hr leave (real browser, real API, real database)", () => {
     await dialog
       .getByRole("button", { name: t("create.submitLabel") })
       .click()
+    // The dialog only closes when the create mutation succeeds, so wait
+    // for it before reading the list through the API: the list already
+    // shows this type name (the approved request), so a plain getByText
+    // assertion resolves immediately and the list read races the create
+    // POST — the overlapping request was not there yet (Web e2e job
+    // 144384525618).
+    await expect(dialog).toBeHidden()
     await expect(page.getByText(leaveType.nameEn).first()).toBeVisible()
     const overlapping = (await listLeaveRequests(request, account, org.id))
       .items.find((item) => item.id !== approved.id)
