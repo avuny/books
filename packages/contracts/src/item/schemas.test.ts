@@ -5,6 +5,13 @@ const uuid = (n: number) => `a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a0${n}`
 const base = { name: "Royal Cement", categoryId: uuid(1) }
 
 describe("CreateItemSchema", () => {
+  it("unitMode, when sent, must match the unit field", () => {
+    expect(CreateItemSchema.safeParse({ ...base, baseUnitId: uuid(2), unitMode: "single" }).success).toBe(true)
+    expect(CreateItemSchema.safeParse({ ...base, unitCollectionId: uuid(3), unitMode: "collection" }).success).toBe(true)
+    expect(CreateItemSchema.safeParse({ ...base, baseUnitId: uuid(2), unitMode: "collection" }).success).toBe(false)
+    expect(CreateItemSchema.safeParse({ ...base, unitCollectionId: uuid(3), unitMode: "single" }).success).toBe(false)
+  })
+
   it("needs exactly one of baseUnitId / unitCollectionId", () => {
     expect(CreateItemSchema.safeParse(base).success).toBe(false)
     expect(CreateItemSchema.safeParse({ ...base, baseUnitId: uuid(2) }).success).toBe(true)

@@ -11,7 +11,7 @@ const INV = "22222222-2222-4222-8222-222222222222"
 const invoice = (over: Record<string, unknown> = {}, settledAmount = 0): CreditableInvoice =>
   ({ invoice: { id: INV, status: "POSTED", partyId: CUSTOMER, customerNameSnapshot: "Acme", totalAmount: 114000, withheldAmount: 0, taxAmount: 14000, currency: "EGP", ...over }, settledAmount }) as unknown as CreditableInvoice
 
-function setup(opts: { allowed?: boolean; invoice?: CreditableInvoice | null } = {}) {
+function setup(opts: { allowed?: boolean; invoice?: CreditableInvoice | null; taxReversal?: SalesCreditNoteServiceDeps["taxReversal"] } = {}) {
   const notes = new Map<string, any>()
   const found = opts.invoice === undefined ? invoice() : opts.invoice
   const repository = {
@@ -34,6 +34,7 @@ function setup(opts: { allowed?: boolean; invoice?: CreditableInvoice | null } =
   const deps: SalesCreditNoteServiceDeps = {
     repository,
     accounting: { postBusinessEvent, reverseJournalEntry } as any,
+    taxReversal: opts.taxReversal,
     permissions: { check: async () => opts.allowed ?? true },
     activityLog: { record: async () => undefined },
   }
@@ -126,5 +127,34 @@ describe("sales credit note service", () => {
     const res = await service.post(ACTOR, ORG, created.data.id)
     expect(res.success).toBe(false)
     expect(postBusinessEvent).not.toHaveBeenCalled()
+  })
+
+  it("T9: credits its share of the invoice snapshot in the same transaction as the journal", async () => {
+    const reverse = vi.fn(async () => ({ ok: true as const, written: 2 }))
+    const { service } = setup({ taxReversal: { reverse } })
+    const created = await service.create(ACTOR, ORG, input)
+    if (!created.success) throw new Error("setup")
+    const res = await service.post(ACTOR, ORG, created.data.id)
+    expect(res.success).toBe(true)
+    expect(reverse).toHaveBeenCalledTimes(1)
+    const [org, call] = reverse.mock.calls[0] as unknown as [string, Record<string, unknown>]
+    expect(org).toBe(ORG)
+    expect(call).toMatchObject({
+      originalId: INV,
+      creditId: created.data.id,
+      taxDate: "2026-11-26",
+      originalNetMinor: 100000n,
+      creditNetMinor: 50000n,
+      creditTaxMinor: 7000n,
+    })
+  })
+
+  it("rolls the posting back with its own code when the tax snapshot is refused", async () => {
+    const { service } = setup({ taxReversal: { reverse: async () => ({ ok: false as const, error: "TAX_LINE_SNAPSHOT_EXISTS" }) } })
+    const created = await service.create(ACTOR, ORG, input)
+    if (!created.success) throw new Error("setup")
+    const res = await service.post(ACTOR, ORG, created.data.id)
+    expect(res.success).toBe(false)
+    if (!res.success) expect(res.error).toBe("SALES_CREDIT_NOTE_TAX_REJECTED")
   })
 })

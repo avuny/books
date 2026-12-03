@@ -8,6 +8,8 @@
     "ITEM_UNIT_COLLECTION_INVALID": "The selected unit collection does not exist.",
     "ITEM_BATCH_REQUIRES_TRACKING": "Batch tracking requires inventory tracking.",
     "ITEM_LOCKED_FIELD": "These settings cannot change after the item has stock movements.",
+    "ITEM_UNIT_MODE_LOCKED": "This item's unit mode and unit cannot change. Use a unit migration instead.",
+    "ITEM_BASE_UNIT_LOCKED": "The base unit cannot change because the item has transactions.",
     "ITEM_VALUATION_METHOD_NOT_READY": "Weighted average costing is not available yet. Use FIFO.",
     "ITEM_HAS_HISTORY": "This item has stock history. Deactivate it instead of deleting it.",
     "ITEM_HAS_ACTIVE_BOM": "This item is used by an active bill of materials. Deactivate that BOM first."

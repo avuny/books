@@ -601,6 +601,13 @@
       "idx": 85,
       "version": "7",
       "when": 1796312616867,
+      "tag": "0085_item_unit_mode",
+      "breakpoints": true
+    },
+    {
+      "idx": 86,
+      "version": "7",
+      "when": 1796312716867,
       "tag": "0086_tax_purchasing_adoption",
       "breakpoints": true
     }

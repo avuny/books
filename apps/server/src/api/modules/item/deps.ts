@@ -10,6 +10,7 @@ import { getInventoryCostingService } from "../inventory-costing/index.js"
 import { permissionChecker } from "../role/index.js"
 import { getStockMovementService } from "../stock-movement/index.js"
 import { getUnitCollectionRepository } from "../unit-collection/deps.js"
+import { itemHasAnyTransaction } from "./item-transactions.js"
 import { createItemRepository } from "./item.repository.js"
 import { createItemService } from "./item.service.js"
 import type { ItemRepository, ItemService } from "./item.types.js"
@@ -37,6 +38,7 @@ export function getItemService(): ItemService {
             .limit(1)
           return !!found
         },
+        hasAnyTransaction: itemHasAnyTransaction,
       },
       existingStock: {
         async openingPosted(orgId: string, sourceId: string, tx) {

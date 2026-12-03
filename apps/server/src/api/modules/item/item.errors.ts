@@ -72,6 +72,14 @@ export const itemErrorsHttpMap = {
     statusCode: 409,
     responseMessage: "These settings cannot change after the item has stock movements",
   },
+  ITEM_UNIT_MODE_LOCKED: {
+    statusCode: 409,
+    responseMessage: "The unit mode and unit of an item cannot change. Use a unit migration instead",
+  },
+  ITEM_BASE_UNIT_LOCKED: {
+    statusCode: 409,
+    responseMessage: "The base unit cannot change because the item has transactions",
+  },
   ITEM_HAS_HISTORY: {
     statusCode: 409,
     responseMessage: "This item has stock history. Deactivate it instead of deleting it",

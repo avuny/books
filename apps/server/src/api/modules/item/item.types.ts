@@ -17,6 +17,11 @@ export type ItemService = ReturnType<typeof createItemService>
  */
 export interface ItemStockHistory {
   hasMovements(orgId: string, itemId: string): Promise<boolean>
+  /**
+   * True when the item is in ANY transaction row (posted movements, opening stock, document lines in
+   * any status including draft and cancelled, batches, BOM lines). Falls back to hasMovements when absent.
+   */
+  hasAnyTransaction?(orgId: string, itemId: string, tx?: Tx): Promise<boolean>
 }
 
 /** Port to the bill of materials module for SPEC R12 (active BOM using the item as output). */
