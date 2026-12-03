@@ -139,7 +139,7 @@ export function SalesOrderDetails({ orgId, orderId, onBack, onEdit }: Props) {
 
       <section className="flex flex-col gap-2">
         <h2 className="text-sm font-semibold text-foreground">{t("details.lines")}</h2>
-        <div className="overflow-x-auto rounded-md border">
+        <div className="overflow-x-auto rounded-md border" tabIndex={0} role="region" aria-label={t("lineFields.item")}>
           <table className="w-full text-sm">
             <thead className="bg-muted/50 text-start text-xs text-muted-foreground">
               <tr>
