@@ -99,6 +99,9 @@ import { Route as OrganizationOrgIdHrDepartmentsIndexRouteImport } from './route
 import { Route as OrganizationOrgIdHrDepartmentsDepartmentIdRouteImport } from './routes/organization/$orgId/hr/departments/$departmentId'
 import { Route as OrganizationOrgIdHrEmployeesIndexRouteImport } from './routes/organization/$orgId/hr/employees/index'
 import { Route as OrganizationOrgIdHrEmployeesEmployeeIdRouteImport } from './routes/organization/$orgId/hr/employees/$employeeId'
+import { Route as OrganizationOrgIdHrLeaveIndexRouteImport } from './routes/organization/$orgId/hr/leave/index'
+import { Route as OrganizationOrgIdHrLeaveLeaveRequestIdRouteImport } from './routes/organization/$orgId/hr/leave/$leaveRequestId'
+import { Route as OrganizationOrgIdHrLeaveTypesIndexRouteImport } from './routes/organization/$orgId/hr/leave-types/index'
 import { Route as OrganizationOrgIdHrOrgChartIndexRouteImport } from './routes/organization/$orgId/hr/org-chart/index'
 import { Route as OrganizationOrgIdHrPositionsIndexRouteImport } from './routes/organization/$orgId/hr/positions/index'
 import { Route as OrganizationOrgIdHrPositionsPositionIdRouteImport } from './routes/organization/$orgId/hr/positions/$positionId'
@@ -633,6 +636,24 @@ const OrganizationOrgIdHrEmployeesEmployeeIdRoute =
     path: '/hr/employees/$employeeId',
     getParentRoute: () => OrganizationOrgIdRouteRoute,
   } as any)
+const OrganizationOrgIdHrLeaveIndexRoute =
+  OrganizationOrgIdHrLeaveIndexRouteImport.update({
+    id: '/hr/leave/',
+    path: '/hr/leave/',
+    getParentRoute: () => OrganizationOrgIdRouteRoute,
+  } as any)
+const OrganizationOrgIdHrLeaveLeaveRequestIdRoute =
+  OrganizationOrgIdHrLeaveLeaveRequestIdRouteImport.update({
+    id: '/hr/leave/$leaveRequestId',
+    path: '/hr/leave/$leaveRequestId',
+    getParentRoute: () => OrganizationOrgIdRouteRoute,
+  } as any)
+const OrganizationOrgIdHrLeaveTypesIndexRoute =
+  OrganizationOrgIdHrLeaveTypesIndexRouteImport.update({
+    id: '/hr/leave-types/',
+    path: '/hr/leave-types/',
+    getParentRoute: () => OrganizationOrgIdRouteRoute,
+  } as any)
 const OrganizationOrgIdHrOrgChartIndexRoute =
   OrganizationOrgIdHrOrgChartIndexRouteImport.update({
     id: '/hr/org-chart/',
@@ -784,6 +805,7 @@ export interface FileRoutesByFullPath {
   '/organization/$orgId/data/export/history': typeof OrganizationOrgIdDataExportHistoryRoute
   '/organization/$orgId/hr/departments/$departmentId': typeof OrganizationOrgIdHrDepartmentsDepartmentIdRoute
   '/organization/$orgId/hr/employees/$employeeId': typeof OrganizationOrgIdHrEmployeesEmployeeIdRoute
+  '/organization/$orgId/hr/leave/$leaveRequestId': typeof OrganizationOrgIdHrLeaveLeaveRequestIdRoute
   '/organization/$orgId/hr/positions/$positionId': typeof OrganizationOrgIdHrPositionsPositionIdRoute
   '/organization/$orgId/purchase-orders/edit/$orderId': typeof OrganizationOrgIdPurchaseOrdersEditOrderIdRoute
   '/organization/$orgId/sales-orders/edit/$orderId': typeof OrganizationOrgIdSalesOrdersEditOrderIdRoute
@@ -794,6 +816,8 @@ export interface FileRoutesByFullPath {
   '/organization/$orgId/data/import/': typeof OrganizationOrgIdDataImportIndexRoute
   '/organization/$orgId/hr/departments/': typeof OrganizationOrgIdHrDepartmentsIndexRoute
   '/organization/$orgId/hr/employees/': typeof OrganizationOrgIdHrEmployeesIndexRoute
+  '/organization/$orgId/hr/leave/': typeof OrganizationOrgIdHrLeaveIndexRoute
+  '/organization/$orgId/hr/leave-types/': typeof OrganizationOrgIdHrLeaveTypesIndexRoute
   '/organization/$orgId/hr/org-chart/': typeof OrganizationOrgIdHrOrgChartIndexRoute
   '/organization/$orgId/hr/positions/': typeof OrganizationOrgIdHrPositionsIndexRoute
   '/organization/$orgId/warehouses/$warehouseId/': typeof OrganizationOrgIdWarehousesWarehouseIdIndexRoute
@@ -881,6 +905,7 @@ export interface FileRoutesByTo {
   '/organization/$orgId/data/export/history': typeof OrganizationOrgIdDataExportHistoryRoute
   '/organization/$orgId/hr/departments/$departmentId': typeof OrganizationOrgIdHrDepartmentsDepartmentIdRoute
   '/organization/$orgId/hr/employees/$employeeId': typeof OrganizationOrgIdHrEmployeesEmployeeIdRoute
+  '/organization/$orgId/hr/leave/$leaveRequestId': typeof OrganizationOrgIdHrLeaveLeaveRequestIdRoute
   '/organization/$orgId/hr/positions/$positionId': typeof OrganizationOrgIdHrPositionsPositionIdRoute
   '/organization/$orgId/purchase-orders/edit/$orderId': typeof OrganizationOrgIdPurchaseOrdersEditOrderIdRoute
   '/organization/$orgId/sales-orders/edit/$orderId': typeof OrganizationOrgIdSalesOrdersEditOrderIdRoute
@@ -891,6 +916,8 @@ export interface FileRoutesByTo {
   '/organization/$orgId/data/import': typeof OrganizationOrgIdDataImportIndexRoute
   '/organization/$orgId/hr/departments': typeof OrganizationOrgIdHrDepartmentsIndexRoute
   '/organization/$orgId/hr/employees': typeof OrganizationOrgIdHrEmployeesIndexRoute
+  '/organization/$orgId/hr/leave': typeof OrganizationOrgIdHrLeaveIndexRoute
+  '/organization/$orgId/hr/leave-types': typeof OrganizationOrgIdHrLeaveTypesIndexRoute
   '/organization/$orgId/hr/org-chart': typeof OrganizationOrgIdHrOrgChartIndexRoute
   '/organization/$orgId/hr/positions': typeof OrganizationOrgIdHrPositionsIndexRoute
   '/organization/$orgId/warehouses/$warehouseId': typeof OrganizationOrgIdWarehousesWarehouseIdIndexRoute
@@ -985,6 +1012,7 @@ export interface FileRoutesById {
   '/organization/$orgId/data/export/history': typeof OrganizationOrgIdDataExportHistoryRoute
   '/organization/$orgId/hr/departments/$departmentId': typeof OrganizationOrgIdHrDepartmentsDepartmentIdRoute
   '/organization/$orgId/hr/employees/$employeeId': typeof OrganizationOrgIdHrEmployeesEmployeeIdRoute
+  '/organization/$orgId/hr/leave/$leaveRequestId': typeof OrganizationOrgIdHrLeaveLeaveRequestIdRoute
   '/organization/$orgId/hr/positions/$positionId': typeof OrganizationOrgIdHrPositionsPositionIdRoute
   '/organization/$orgId/purchase-orders/edit/$orderId': typeof OrganizationOrgIdPurchaseOrdersEditOrderIdRoute
   '/organization/$orgId/sales-orders/edit/$orderId': typeof OrganizationOrgIdSalesOrdersEditOrderIdRoute
@@ -995,6 +1023,8 @@ export interface FileRoutesById {
   '/organization/$orgId/data/import/': typeof OrganizationOrgIdDataImportIndexRoute
   '/organization/$orgId/hr/departments/': typeof OrganizationOrgIdHrDepartmentsIndexRoute
   '/organization/$orgId/hr/employees/': typeof OrganizationOrgIdHrEmployeesIndexRoute
+  '/organization/$orgId/hr/leave/': typeof OrganizationOrgIdHrLeaveIndexRoute
+  '/organization/$orgId/hr/leave-types/': typeof OrganizationOrgIdHrLeaveTypesIndexRoute
   '/organization/$orgId/hr/org-chart/': typeof OrganizationOrgIdHrOrgChartIndexRoute
   '/organization/$orgId/hr/positions/': typeof OrganizationOrgIdHrPositionsIndexRoute
   '/organization/$orgId/warehouses/$warehouseId/': typeof OrganizationOrgIdWarehousesWarehouseIdIndexRoute
@@ -1090,6 +1120,7 @@ export interface FileRouteTypes {
     | '/organization/$orgId/data/export/history'
     | '/organization/$orgId/hr/departments/$departmentId'
     | '/organization/$orgId/hr/employees/$employeeId'
+    | '/organization/$orgId/hr/leave/$leaveRequestId'
     | '/organization/$orgId/hr/positions/$positionId'
     | '/organization/$orgId/purchase-orders/edit/$orderId'
     | '/organization/$orgId/sales-orders/edit/$orderId'
@@ -1100,6 +1131,8 @@ export interface FileRouteTypes {
     | '/organization/$orgId/data/import/'
     | '/organization/$orgId/hr/departments/'
     | '/organization/$orgId/hr/employees/'
+    | '/organization/$orgId/hr/leave/'
+    | '/organization/$orgId/hr/leave-types/'
     | '/organization/$orgId/hr/org-chart/'
     | '/organization/$orgId/hr/positions/'
     | '/organization/$orgId/warehouses/$warehouseId/'
@@ -1187,6 +1220,7 @@ export interface FileRouteTypes {
     | '/organization/$orgId/data/export/history'
     | '/organization/$orgId/hr/departments/$departmentId'
     | '/organization/$orgId/hr/employees/$employeeId'
+    | '/organization/$orgId/hr/leave/$leaveRequestId'
     | '/organization/$orgId/hr/positions/$positionId'
     | '/organization/$orgId/purchase-orders/edit/$orderId'
     | '/organization/$orgId/sales-orders/edit/$orderId'
@@ -1197,6 +1231,8 @@ export interface FileRouteTypes {
     | '/organization/$orgId/data/import'
     | '/organization/$orgId/hr/departments'
     | '/organization/$orgId/hr/employees'
+    | '/organization/$orgId/hr/leave'
+    | '/organization/$orgId/hr/leave-types'
     | '/organization/$orgId/hr/org-chart'
     | '/organization/$orgId/hr/positions'
     | '/organization/$orgId/warehouses/$warehouseId'
@@ -1290,6 +1326,7 @@ export interface FileRouteTypes {
     | '/organization/$orgId/data/export/history'
     | '/organization/$orgId/hr/departments/$departmentId'
     | '/organization/$orgId/hr/employees/$employeeId'
+    | '/organization/$orgId/hr/leave/$leaveRequestId'
     | '/organization/$orgId/hr/positions/$positionId'
     | '/organization/$orgId/purchase-orders/edit/$orderId'
     | '/organization/$orgId/sales-orders/edit/$orderId'
@@ -1300,6 +1337,8 @@ export interface FileRouteTypes {
     | '/organization/$orgId/data/import/'
     | '/organization/$orgId/hr/departments/'
     | '/organization/$orgId/hr/employees/'
+    | '/organization/$orgId/hr/leave/'
+    | '/organization/$orgId/hr/leave-types/'
     | '/organization/$orgId/hr/org-chart/'
     | '/organization/$orgId/hr/positions/'
     | '/organization/$orgId/warehouses/$warehouseId/'
@@ -1950,6 +1989,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OrganizationOrgIdHrEmployeesEmployeeIdRouteImport
       parentRoute: typeof OrganizationOrgIdRouteRoute
     }
+    '/organization/$orgId/hr/leave/': {
+      id: '/organization/$orgId/hr/leave/'
+      path: '/hr/leave'
+      fullPath: '/organization/$orgId/hr/leave/'
+      preLoaderRoute: typeof OrganizationOrgIdHrLeaveIndexRouteImport
+      parentRoute: typeof OrganizationOrgIdRouteRoute
+    }
+    '/organization/$orgId/hr/leave/$leaveRequestId': {
+      id: '/organization/$orgId/hr/leave/$leaveRequestId'
+      path: '/hr/leave/$leaveRequestId'
+      fullPath: '/organization/$orgId/hr/leave/$leaveRequestId'
+      preLoaderRoute: typeof OrganizationOrgIdHrLeaveLeaveRequestIdRouteImport
+      parentRoute: typeof OrganizationOrgIdRouteRoute
+    }
+    '/organization/$orgId/hr/leave-types/': {
+      id: '/organization/$orgId/hr/leave-types/'
+      path: '/hr/leave-types'
+      fullPath: '/organization/$orgId/hr/leave-types/'
+      preLoaderRoute: typeof OrganizationOrgIdHrLeaveTypesIndexRouteImport
+      parentRoute: typeof OrganizationOrgIdRouteRoute
+    }
     '/organization/$orgId/hr/org-chart/': {
       id: '/organization/$orgId/hr/org-chart/'
       path: '/hr/org-chart'
@@ -2146,6 +2206,7 @@ interface OrganizationOrgIdRouteRouteChildren {
   OrganizationOrgIdDataExportHistoryRoute: typeof OrganizationOrgIdDataExportHistoryRoute
   OrganizationOrgIdHrDepartmentsDepartmentIdRoute: typeof OrganizationOrgIdHrDepartmentsDepartmentIdRoute
   OrganizationOrgIdHrEmployeesEmployeeIdRoute: typeof OrganizationOrgIdHrEmployeesEmployeeIdRoute
+  OrganizationOrgIdHrLeaveLeaveRequestIdRoute: typeof OrganizationOrgIdHrLeaveLeaveRequestIdRoute
   OrganizationOrgIdHrPositionsPositionIdRoute: typeof OrganizationOrgIdHrPositionsPositionIdRoute
   OrganizationOrgIdPurchaseOrdersEditOrderIdRoute: typeof OrganizationOrgIdPurchaseOrdersEditOrderIdRoute
   OrganizationOrgIdSalesOrdersEditOrderIdRoute: typeof OrganizationOrgIdSalesOrdersEditOrderIdRoute
@@ -2156,6 +2217,8 @@ interface OrganizationOrgIdRouteRouteChildren {
   OrganizationOrgIdDataImportIndexRoute: typeof OrganizationOrgIdDataImportIndexRoute
   OrganizationOrgIdHrDepartmentsIndexRoute: typeof OrganizationOrgIdHrDepartmentsIndexRoute
   OrganizationOrgIdHrEmployeesIndexRoute: typeof OrganizationOrgIdHrEmployeesIndexRoute
+  OrganizationOrgIdHrLeaveIndexRoute: typeof OrganizationOrgIdHrLeaveIndexRoute
+  OrganizationOrgIdHrLeaveTypesIndexRoute: typeof OrganizationOrgIdHrLeaveTypesIndexRoute
   OrganizationOrgIdHrOrgChartIndexRoute: typeof OrganizationOrgIdHrOrgChartIndexRoute
   OrganizationOrgIdHrPositionsIndexRoute: typeof OrganizationOrgIdHrPositionsIndexRoute
   OrganizationOrgIdWarehousesWarehouseIdIndexRoute: typeof OrganizationOrgIdWarehousesWarehouseIdIndexRoute
@@ -2270,6 +2333,8 @@ const OrganizationOrgIdRouteRouteChildren: OrganizationOrgIdRouteRouteChildren =
       OrganizationOrgIdHrDepartmentsDepartmentIdRoute,
     OrganizationOrgIdHrEmployeesEmployeeIdRoute:
       OrganizationOrgIdHrEmployeesEmployeeIdRoute,
+    OrganizationOrgIdHrLeaveLeaveRequestIdRoute:
+      OrganizationOrgIdHrLeaveLeaveRequestIdRoute,
     OrganizationOrgIdHrPositionsPositionIdRoute:
       OrganizationOrgIdHrPositionsPositionIdRoute,
     OrganizationOrgIdPurchaseOrdersEditOrderIdRoute:
@@ -2289,6 +2354,10 @@ const OrganizationOrgIdRouteRouteChildren: OrganizationOrgIdRouteRouteChildren =
       OrganizationOrgIdHrDepartmentsIndexRoute,
     OrganizationOrgIdHrEmployeesIndexRoute:
       OrganizationOrgIdHrEmployeesIndexRoute,
+    OrganizationOrgIdHrLeaveIndexRoute:
+      OrganizationOrgIdHrLeaveIndexRoute,
+    OrganizationOrgIdHrLeaveTypesIndexRoute:
+      OrganizationOrgIdHrLeaveTypesIndexRoute,
     OrganizationOrgIdHrOrgChartIndexRoute:
       OrganizationOrgIdHrOrgChartIndexRoute,
     OrganizationOrgIdHrPositionsIndexRoute:
