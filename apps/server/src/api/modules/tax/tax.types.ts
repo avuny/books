@@ -5,6 +5,8 @@ import type {
   TaxDirection,
   TaxDocumentType,
   TaxRoundingMode,
+  TaxReportLine,
+  TaxJournalTotal,
   TaxErrorCode,
   RoleErrorCode,
   PermissionKey,
@@ -110,6 +112,11 @@ export interface TaxRepository {
 
   insertTaxLines(orgId: string, rows: readonly Omit<NewTaxLine, "orgId" | "id">[], tx: Tx): Promise<{ ok: true } | { ok: false; reason: "snapshot_exists" }>
   listTaxLines(orgId: string, documentType: TaxDocumentType, documentId: string, tx?: Tx): Promise<TaxLine[]>
+
+  /** Snapshot lines of posted documents with a tax date in the period (T7). Oldest first. Aggregates pass no limit so totals are never cut short. */
+  listReportLines(orgId: string, from: string, to: string, limit?: number, tx?: Tx): Promise<TaxReportLine[]>
+  /** Net journal amount per tax key over the journal entries of the posted documents in the period (X5). */
+  journalTaxTotals(orgId: string, from: string, to: string, tx?: Tx): Promise<TaxJournalTotal[]>
 }
 
 /**
