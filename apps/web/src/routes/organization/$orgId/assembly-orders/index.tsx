@@ -1,6 +1,6 @@
-import { createFileRoute } from "@tanstack/react-router"
+import { createFileRoute, useNavigate } from "@tanstack/react-router"
 
-import { AssemblyOrdersPage } from "@/features/assembly-order-module"
+import { AssemblyOrderList } from "@/features/assembly-order-module"
 
 export const Route = createFileRoute("/organization/$orgId/assembly-orders/")({
   component: AssemblyOrdersRoute,
@@ -8,5 +8,17 @@ export const Route = createFileRoute("/organization/$orgId/assembly-orders/")({
 
 function AssemblyOrdersRoute() {
   const { orgId } = Route.useParams()
-  return <AssemblyOrdersPage orgId={orgId} />
+  const navigate = useNavigate()
+  return (
+    <AssemblyOrderList
+      orgId={orgId}
+      onViewOrder={(orderId) =>
+        navigate({ to: "/organization/$orgId/assembly-orders/$orderId", params: { orgId, orderId } })
+      }
+      onCreateOrder={() => navigate({ to: "/organization/$orgId/assembly-orders/new", params: { orgId } })}
+      onEditOrder={(orderId) =>
+        navigate({ to: "/organization/$orgId/assembly-orders/edit/$orderId", params: { orgId, orderId } })
+      }
+    />
+  )
 }
