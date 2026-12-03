@@ -54,7 +54,7 @@ test.describe("lists refresh after an import (real browser, real API, real datab
     await page.goto(`/organization/${org.id}/items`)
     await expect(page).toHaveURL(new RegExp(`/organization/${org.id}/items`))
     await page.waitForLoadState("networkidle")
-    await expect(page.getByText(itemName)).toHaveCount(0)
+    await expect(page.getByRole("table").getByText(itemName)).toHaveCount(0)
 
     // 2. Import one item without reloading the page.
     await navigate(`/organization/${org.id}/data/import`)
@@ -75,6 +75,8 @@ test.describe("lists refresh after an import (real browser, real API, real datab
 
     // 3. Back to the item table, still without a reload: the new row is there.
     await navigate(`/organization/${org.id}/items`)
-    await expect(page.getByText(itemName)).toBeVisible({ timeout: 15_000 })
+    await expect(page.getByRole("table").getByText(itemName)).toBeVisible({
+      timeout: 15_000,
+    })
   })
 })
