@@ -54,7 +54,7 @@ export const SYSTEM_ROLES: readonly SystemRoleDefinition[] = [
       // resource that has one. Derived from the registry: a new suite is covered without editing
       // this list. Sensitive reads (`read_sensitive`, `read_all`) are separate actions and stay off.
       ...PERMISSION_CATALOG.filter((e) => e.actions.includes("list")).map((e) =>
-        allow(e.resource, "list")
+        allow(e.resource as PermissionStatement["resource"], "list")
       ),
     ],
   },
