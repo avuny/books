@@ -1,13 +1,13 @@
 import { normalizeHeader } from "../mapping/fingerprint.js"
-import { ODOO_PROFILE } from "./odoo.js"
-import { QUICKBOOKS_ONLINE_PROFILE } from "./quickbooks-online.js"
+import { LAYOUT_3_PROFILE } from "./layout-3.js"
+import { LAYOUT_1_PROFILE } from "./layout-1.js"
 import type { CompatibilityProfile } from "./types.js"
-import { ZOHO_BOOKS_PROFILE } from "./zoho-books.js"
+import { LAYOUT_2_PROFILE } from "./layout-2.js"
 
 const VENDORS = {
-  quickbooks: QUICKBOOKS_ONLINE_PROFILE,
-  zoho: ZOHO_BOOKS_PROFILE,
-  odoo: ODOO_PROFILE,
+  layout_1: LAYOUT_1_PROFILE,
+  layout_2: LAYOUT_2_PROFILE,
+  layout_3: LAYOUT_3_PROFILE,
 } as const satisfies Record<string, CompatibilityProfile>
 type Vendor = keyof typeof VENDORS
 

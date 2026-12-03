@@ -45,7 +45,7 @@ test.describe("import source detection (real browser, real API, real database)",
     await expect(
       page.getByText(
         fill(t("import.sourceLooksLike"), {
-          system: t("import.sourceSystems.zoho"),
+          system: t("import.sourceSystems.layout_2"),
         })
       )
     ).toBeVisible()
@@ -58,6 +58,6 @@ test.describe("import source detection (real browser, real API, real database)",
       })
       .click()
     await expect(page.locator("#import-source-system")).toBeVisible()
-    await expect(page.locator("#import-source-system")).toHaveValue("zoho")
+    await expect(page.locator("#import-source-system")).toHaveValue("layout_2")
   })
 })
