@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull, gt, or, lte, sql } from "drizzle-orm"
+import { and, asc, eq, inArray, isNull, gt, gte, or, lte, sql } from "drizzle-orm"
 import {
   taxClasses,
   taxCodes,
@@ -9,10 +9,14 @@ import {
   taxPolicies,
   taxRates,
   taxRules,
+  salesInvoices,
+  journalEntryLines,
+  accountMappings,
   type DB,
   type Tx,
 } from "@avuny/db"
 import { isUniqueViolation } from "../shared/pg-errors.js"
+import { TAX_RECONCILIATION_KEYS, type TaxJournalTotal, type TaxReportLine } from "@avuny/contracts"
 import type { TaxRepository } from "./tax.types.js"
 
 export function createTaxRepository({ db }: { db: DB }): TaxRepository {
@@ -206,6 +210,77 @@ export function createTaxRepository({ db }: { db: DB }): TaxRepository {
         .from(taxLines)
         .where(and(eq(taxLines.orgId, orgId), eq(taxLines.documentType, documentType), eq(taxLines.documentId, documentId)))
         .orderBy(asc(taxLines.lineId), asc(taxLines.position))
+    },
+
+    /**
+     * Reports read snapshot lines of POSTED documents only (SPEC section 7). A document type is listed once its module
+     * writes snapshots and has a header to join; sales invoices are the first. Each adopting module adds its type.
+     */
+    async listReportLines(orgId, from, to, limit, tx) {
+      const query = ex(tx)
+        .select({
+          documentType: taxLines.documentType,
+          documentId: taxLines.documentId,
+          documentNumber: salesInvoices.number,
+          lineId: taxLines.lineId,
+          taxCodeId: taxLines.taxCodeId,
+          code: taxCodes.code,
+          kind: taxCodes.kind,
+          behavior: taxLines.behavior,
+          recoverable: taxLines.recoverable,
+          rateBps: taxLines.rateBps,
+          baseMinor: taxLines.baseMinor,
+          taxMinor: taxLines.taxMinor,
+          taxDate: taxLines.taxDate,
+        })
+        .from(taxLines)
+        .innerJoin(taxCodes, and(eq(taxCodes.orgId, taxLines.orgId), eq(taxCodes.id, taxLines.taxCodeId)))
+        .innerJoin(
+          salesInvoices,
+          and(eq(salesInvoices.orgId, taxLines.orgId), eq(salesInvoices.id, taxLines.documentId), eq(taxLines.documentType, "SALES_INVOICE"))
+        )
+        .where(and(eq(taxLines.orgId, orgId), eq(salesInvoices.status, "POSTED"), gte(taxLines.taxDate, from), lte(taxLines.taxDate, to)))
+        .orderBy(asc(taxLines.taxDate), asc(salesInvoices.number), asc(taxLines.lineId), asc(taxLines.position))
+      const rows = await (limit === undefined ? query : query.limit(limit))
+      return rows.map(
+        (r): TaxReportLine => ({
+          ...r,
+          kind: r.kind as TaxReportLine["kind"],
+          behavior: r.behavior as TaxReportLine["behavior"],
+          baseMinor: String(r.baseMinor),
+          taxMinor: String(r.taxMinor),
+        })
+      )
+    },
+    async journalTaxTotals(orgId, from, to, tx) {
+      const keys = sql.join(
+        TAX_RECONCILIATION_KEYS.map((k) => sql`${k}`),
+        sql`, `
+      )
+      const res = await ex(tx).execute(sql`
+        SELECT m.mapping_key::text AS key,
+               COALESCE(SUM(CASE WHEN m.mapping_key IN ('OUTPUT_TAX', 'WITHHOLDING_TAX_PAYABLE')
+                                 THEN l.credit - l.debit ELSE l.debit - l.credit END), 0)::text AS minor
+          FROM ${journalEntryLines} l
+          JOIN ${accountMappings} m ON m.org_id = l.org_id AND m.account_id = l.account_id
+         WHERE l.org_id = ${orgId}
+           AND m.mapping_key::text IN (${keys})
+           AND l.journal_entry_id IN (
+             SELECT i.journal_entry_id
+               FROM ${salesInvoices} i
+              WHERE i.org_id = ${orgId}
+                AND i.status = 'POSTED'
+                AND i.journal_entry_id IS NOT NULL
+                AND EXISTS (
+                  SELECT 1 FROM ${taxLines} t
+                   WHERE t.org_id = i.org_id AND t.document_type = 'SALES_INVOICE' AND t.document_id = i.id
+                     AND t.tax_date >= ${from} AND t.tax_date <= ${to}
+                )
+           )
+         GROUP BY m.mapping_key
+      `)
+      const rows = (Array.isArray(res) ? res : ((res as { rows?: unknown[] }).rows ?? [])) as { key: string; minor: string }[]
+      return rows.map((r): TaxJournalTotal => ({ key: r.key as TaxJournalTotal["key"], minor: String(r.minor) }))
     },
 
     async deleteCode(orgId, id, tx) {

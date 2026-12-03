@@ -8,6 +8,7 @@ import { taxClassRoutes } from "./tax-classes.route.js"
 import { taxRuleRoutes } from "./tax-rules.route.js"
 import { taxPartyProfileRoutes } from "./tax-party-profiles.route.js"
 import { taxPolicyRoutes } from "./tax-policy.route.js"
+import { taxReportRoutes } from "./tax-reports.route.js"
 import { taxCalculateRoutes } from "./tax-calculate.route.js"
 import type { RouteDeps } from "./module-routes.types.js"
 
@@ -21,6 +22,7 @@ export const createTaxRoutes = (deps: RouteDeps) => {
   router.route("/", taxPartyProfileRoutes(deps))
   router.route("/", taxPolicyRoutes(deps))
   router.route("/", taxCalculateRoutes(deps))
+  router.route("/", taxReportRoutes(deps))
   return router
 }
 

@@ -251,9 +251,9 @@
     "sourceSystem": "من أين جاء الملف؟",
     "sourceSystems": {
       "generic": "مصدر آخر أو عام",
-      "layout_1": "التخطيط 1",
-      "layout_2": "التخطيط 2",
-      "layout_3": "التخطيط 3"
+      "layout_1": "QuickBooks Online",
+      "layout_2": "Zoho Books",
+      "layout_3": "Odoo"
     },
     "sourceLooksLike": "يبدو أن هذا ملف من {system}.",
     "sourceUnsure": "تعذّر معرفة مصدر الملف، لذا سيُستخدم الربط العام. يمكنك اختيار نظام أدناه.",

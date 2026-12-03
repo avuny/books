@@ -32,4 +32,5 @@ export const TAX_PERMISSIONS = {
   PARTY_PROFILE_DELETE: "delete:tax-party-profile",
   POLICY_READ: "read:tax-policy",
   POLICY_UPDATE: "update:tax-policy",
+  REPORT_READ: "read:tax-report",
 } as const satisfies Record<string, PermissionKey>
