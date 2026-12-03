@@ -81,7 +81,7 @@ export function AssemblyOrdersPage({ orgId }: { orgId: string }) {
         />
       </div>
 
-      <div className="overflow-x-auto rounded-md border">
+      <div className="overflow-x-auto rounded-md border" tabIndex={0} role="region" aria-label={t("page.title")}>
         <table className="w-full text-sm">
           <thead className="bg-muted/50 text-xs text-muted-foreground">
             <tr>

@@ -163,6 +163,7 @@ export function AssemblyOrderDetailPage({ orgId, orderId }: { orgId: string; ord
 
       <Section title={t("page.components")}>
         <Table
+          label={t("page.components")}
           head={[t("page.component"), t("page.location"), t("page.quantity"), t("page.plannedQuantity"), t("page.batch")]}
           rows={order.components.map((c) => [
             c.itemName ?? c.itemId,
@@ -176,6 +177,7 @@ export function AssemblyOrderDetailPage({ orgId, orderId }: { orgId: string; ord
 
       <Section title={t("page.costLines")}>
         <Table
+          label={t("page.costLines")}
           head={[t("page.costType"), t("page.quantity"), t("page.rate"), t("page.amount")]}
           rows={order.costLines.map((c) => [
             c.costTypeName ?? c.costTypeId,
@@ -189,6 +191,7 @@ export function AssemblyOrderDetailPage({ orgId, orderId }: { orgId: string; ord
       {order.consumptions.length ? (
         <Section title={t("page.consumptions")}>
           <Table
+            label={t("page.consumptions")}
             head={[t("page.component"), t("page.location"), t("page.batch"), t("page.quantity"), t("page.value")]}
             rows={order.consumptions.map((c) => [
               c.itemName ?? c.itemId,
@@ -211,6 +214,7 @@ export function AssemblyOrderDetailPage({ orgId, orderId }: { orgId: string; ord
             </p>
           ) : null}
           <Table
+            label={t("page.trace")}
             head={[t("page.component"), t("page.location"), t("page.batch"), t("page.quantity"), t("page.value")]}
             rows={trace.data.data.components.map((c) => [
               c.itemName ?? c.itemId,
@@ -244,9 +248,9 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   )
 }
 
-function Table({ head, rows }: { head: string[]; rows: string[][] }) {
+function Table({ head, rows, label }: { head: string[]; rows: string[][]; label: string }) {
   return (
-    <div className="overflow-x-auto">
+    <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={label}>
       <table className="w-full text-sm">
         <thead className="bg-muted/50 text-xs text-muted-foreground">
           <tr>
