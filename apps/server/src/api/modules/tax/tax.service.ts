@@ -741,7 +741,7 @@ export function createTaxService(deps: TaxServiceDeps) {
   /** Writes previewed credit rows as the snapshot of the credit document, in the caller's transaction (T12). */
   async function writeReversalRows(
     orgId: string,
-    input: { creditType: TaxDocumentType; creditId: string; taxDate: string; rows: readonly TaxSnapshotRow[] },
+    input: { creditType: TaxDocumentType; creditId: string; taxDate: string; rows: readonly Omit<TaxSnapshotRow, "taxDate">[] },
     tx: Tx
   ): Promise<Result<{ written: number }, Code>> {
     const r = await repo.insertTaxLines(
