@@ -7,6 +7,8 @@ import type { PosSaleList, PosSaleReceipt } from "@avuny/contracts"
 
 import {
   getItem,
+  listItemSaleOptions,
+  lookupItemByCode,
   getListPosSalesQueryKey,
   useCreatePosSale,
   useGetPosSaleReceipt,
@@ -81,6 +83,39 @@ export async function fetchSaleItem(
     const item = (await getItem(orgId, itemId)).data
     const price = item.sellingPrice ? item.sellingPrice.replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "") : null
     return { name: item.name, unitId: item.baseUnit.id, unitLabel: item.baseUnit.symbol, sellingPrice: price }
+  } catch {
+    return null
+  }
+}
+
+export type SaleUnit = { unitId: string; name: string; symbol: string; factor: string; isBase: boolean; sellingPrice: string | null }
+export type SaleOption = {
+  id: string
+  name: string
+  sku: string | null
+  barcode: string | null
+  sellingPrice: string | null
+  baseUnit: { id: string; symbol: string; name: string }
+  stockOnHand: string | null
+  isInventoryTracked: boolean
+  units: SaleUnit[]
+}
+
+/** Search active items for the sale field. Empty on failure so the field never throws mid-sale. */
+export async function searchSaleOptions(orgId: string, search: string, warehouseId?: string, signal?: AbortSignal): Promise<SaleOption[]> {
+  try {
+    const res = await listItemSaleOptions(orgId, { search, warehouseId: warehouseId || undefined, limit: 8 }, undefined, signal)
+    return ((res as { data?: { items?: unknown[] } }).data?.items ?? []) as SaleOption[]
+  } catch {
+    return []
+  }
+}
+
+/** Exact barcode or SKU match, or null. Throws nothing. */
+export async function lookupSaleOption(orgId: string, code: string, warehouseId?: string): Promise<SaleOption | null> {
+  try {
+    const res = await lookupItemByCode(orgId, { code, warehouseId: warehouseId || undefined })
+    return ((res as { data?: unknown }).data ?? null) as SaleOption | null
   } catch {
     return null
   }

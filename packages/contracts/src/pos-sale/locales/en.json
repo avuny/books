@@ -81,6 +81,20 @@
       "COMPLETED": "Completed",
       "FAILED": "Not finished",
       "COMPENSATED": "Reversed"
-    }
+    },
+    "omniLabel": "Scan or search an item",
+    "omniPlaceholder": "Scan a barcode or type a name or SKU",
+    "scan": "Scan",
+    "chooseUnit": "Which unit of {name}?",
+    "cancel": "Cancel",
+    "noPriceShort": "No price",
+    "outOfStock": "Out of stock",
+    "inStock": "{qty} in stock",
+    "itemNotFound": "Item not found",
+    "createItem": "Create item",
+    "scanUnavailable": "The camera is not available. Type the code instead.",
+    "manualCode": "Type the code",
+    "useCode": "Use code",
+    "added": "Added {name}"
   }
 }

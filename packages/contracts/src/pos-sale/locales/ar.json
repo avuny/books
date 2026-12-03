@@ -81,6 +81,20 @@
       "COMPLETED": "مكتمل",
       "FAILED": "لم يكتمل",
       "COMPENSATED": "ملغى بالعكس"
-    }
+    },
+    "omniLabel": "امسح صنفاً أو ابحث عنه",
+    "omniPlaceholder": "امسح الباركود أو اكتب الاسم أو رمز الصنف",
+    "scan": "مسح",
+    "chooseUnit": "أي وحدة من {name}؟",
+    "cancel": "إلغاء",
+    "noPriceShort": "بلا سعر",
+    "outOfStock": "نفد المخزون",
+    "inStock": "{qty} في المخزون",
+    "itemNotFound": "الصنف غير موجود",
+    "createItem": "إنشاء صنف",
+    "scanUnavailable": "الكاميرا غير متاحة. اكتب الرمز بدلاً من ذلك.",
+    "manualCode": "اكتب الرمز",
+    "useCode": "استخدم الرمز",
+    "added": "تمت إضافة {name}"
   }
 }
