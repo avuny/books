@@ -20,7 +20,7 @@ import {
   useAssemblyOrderList,
   useDeleteAssemblyOrderMutation,
 } from "../assembly-order-api"
-import { fromMinorUnits } from "../lib"
+import { fromMinorUnits, statusLabel } from "../lib"
 import type { AssemblyOrderListRow } from "../types"
 import { createAssemblyOrderColumns } from "./assembly-order-columns"
 import { AssemblyOrderMobileCard } from "./assembly-order-mobile-card"
@@ -69,14 +69,7 @@ export function AssemblyOrderList({
     [digits]
   )
   const getStatusLabel = useCallback(
-    (value: AssemblyOrderListRow["status"]) =>
-      t(
-        `status.${value.toLowerCase()}` as
-          | "status.draft"
-          | "status.posted"
-          | "status.reversed"
-          | "status.cancelled"
-      ),
+    (value: AssemblyOrderListRow["status"]) => statusLabel(t, value),
     [t]
   )
 
@@ -86,7 +79,7 @@ export function AssemblyOrderList({
       const actions: RowAction[] = [
         {
           id: "view",
-          label: t("actions.view"),
+          label: t("page.view"),
           icon: <Eye className="size-4" />,
           onSelect: () => onViewOrder(order.id),
         },
@@ -94,7 +87,7 @@ export function AssemblyOrderList({
       if (abilities.canUpdate && order.status === "DRAFT") {
         actions.push({
           id: "edit",
-          label: t("actions.edit"),
+          label: t("page.edit"),
           icon: <Pencil className="size-4" />,
           onSelect: () => onEditOrder(order.id),
         })
@@ -102,7 +95,7 @@ export function AssemblyOrderList({
       if (abilities.canDelete && order.status === "DRAFT") {
         actions.push({
           id: "delete",
-          label: t("actions.delete"),
+          label: t("page.delete"),
           icon: <Trash2 className="size-4" />,
           variant: "destructive",
           separatorBefore: true,
@@ -119,15 +112,15 @@ export function AssemblyOrderList({
     () =>
       createAssemblyOrderColumns({
         copy: {
-          number: t("table.number"),
-          date: t("table.date"),
-          outputItem: t("table.outputItem"),
-          outputQty: t("table.outputQty"),
-          warehouse: t("table.warehouse"),
-          totalCost: t("table.totalCost"),
-          status: t("table.status"),
-          actions: t("table.actions"),
-          actionsFor: (number) => t("table.actionsFor", { number }),
+          number: t("page.number"),
+          date: t("page.date"),
+          outputItem: t("page.outputItem"),
+          outputQty: t("page.outputQty"),
+          warehouse: t("page.warehouse"),
+          totalCost: t("page.totalCost"),
+          status: t("page.status"),
+          actions: t("page.actions"),
+          actionsFor: (number) => t("page.actionsFor", { number }),
           getStatusLabel,
           formatMoney,
         },
@@ -163,9 +156,9 @@ export function AssemblyOrderList({
     <div className="flex flex-col gap-4">
       <div className="min-w-0">
         <h1 className="text-xl font-semibold text-foreground">
-          {t("list.title")}
+          {t("page.title")}
         </h1>
-        <p className="text-sm text-muted-foreground">{t("list.description")}</p>
+        <p className="text-sm text-muted-foreground">{t("page.description")}</p>
       </div>
 
       <DataTableToolbar
@@ -173,8 +166,8 @@ export function AssemblyOrderList({
           <DataTableSearch
             value={search}
             onChange={setSearch}
-            placeholder={t("list.search.placeholder")}
-            clearLabel={t("list.search.clear")}
+            placeholder={t("page.search")}
+            clearLabel={t("page.clearSearch")}
           />
         }
         actions={
@@ -183,9 +176,9 @@ export function AssemblyOrderList({
               className="h-9 rounded-md border bg-background px-2 text-sm"
               value={status}
               onChange={(e) => setStatus(e.target.value)}
-              aria-label={t("table.status")}
+              aria-label={t("page.status")}
             >
-              <option value="">{t("list.allStatuses")}</option>
+              <option value="">{t("page.allStatuses")}</option>
               {STATUSES.map((value) => (
                 <option key={value} value={value}>
                   {getStatusLabel(value)}
@@ -197,17 +190,17 @@ export function AssemblyOrderList({
               type="date"
               value={from}
               onChange={(e) => setFrom(e.target.value)}
-              aria-label={t("list.fromDate")}
+              aria-label={t("page.fromDate")}
             />
             <Input
               className="w-40"
               type="date"
               value={to}
               onChange={(e) => setTo(e.target.value)}
-              aria-label={t("list.toDate")}
+              aria-label={t("page.toDate")}
             />
             {abilities.canCreate ? (
-              <Button onClick={onCreateOrder}>{t("actions.create")}</Button>
+              <Button onClick={onCreateOrder}>{t("page.new")}</Button>
             ) : null}
           </div>
         }
@@ -220,10 +213,10 @@ export function AssemblyOrderList({
         emptyState={
           <div className="flex flex-col items-center gap-1 px-6 py-16 text-center">
             <p className="text-sm font-medium text-foreground">
-              {t("empty.title")}
+              {t("page.emptyTitle")}
             </p>
             <p className="text-sm text-muted-foreground">
-              {t("empty.description")}
+              {t("page.emptyDescription")}
             </p>
           </div>
         }
@@ -231,17 +224,17 @@ export function AssemblyOrderList({
           <AssemblyOrderMobileCard
             order={row.original}
             copy={{
-              dateLabel: t("table.date"),
-              outputItemLabel: t("table.outputItem"),
-              outputQtyLabel: t("table.outputQty"),
-              warehouseLabel: t("table.warehouse"),
-              totalCostLabel: t("table.totalCost"),
-              statusLabel: t("table.status"),
+              dateLabel: t("page.date"),
+              outputItemLabel: t("page.outputItem"),
+              outputQtyLabel: t("page.outputQty"),
+              warehouseLabel: t("page.warehouse"),
+              totalCostLabel: t("page.totalCost"),
+              statusLabel: t("page.status"),
               getStatusLabel,
               formatMoney,
             }}
             actions={getActions(row.original)}
-            actionsTriggerLabel={t("table.actionsFor", {
+            actionsTriggerLabel={t("page.actionsFor", {
               number: row.original.number,
             })}
             onClick={() => onViewOrder(row.original.id)}
@@ -250,7 +243,7 @@ export function AssemblyOrderList({
       />
 
       <p className="text-xs text-muted-foreground">
-        {t("list.totalCount", { count: total })}
+        {t("page.totalCount", { count: total })}
       </p>
 
       <ConfirmDialog
@@ -258,13 +251,13 @@ export function AssemblyOrderList({
         onOpenChange={(open) => {
           if (!open) closeDeleteDialog()
         }}
-        title={t("delete.title")}
+        title={t("page.deleteTitle")}
         description={
           deleteError ??
-          t("delete.description", { number: orderToDelete?.number })
+          t("page.deleteConfirm")
         }
-        confirmLabel={t("actions.delete")}
-        cancelLabel={t("actions.cancel")}
+        confirmLabel={t("page.delete")}
+        cancelLabel={t("page.cancel")}
         isLoading={deleteMutation.isPending}
         onConfirm={handleDelete}
       />

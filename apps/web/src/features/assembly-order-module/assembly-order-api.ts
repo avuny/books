@@ -78,17 +78,6 @@ export function useAssemblyOrderTrace(orgId: string, orderId: string, enabled: b
   return { trace: query.data?.data ?? null, isLoading: query.isLoading }
 }
 
-export function useAssemblyOrderPreview(
-  orgId: string,
-  input: unknown,
-  enabled: boolean
-) {
-  const query = usePreviewAssemblyOrder(orgId, input as never, {
-    query: { enabled },
-  })
-  return { preview: query.data?.data ?? null, isLoading: query.isLoading }
-}
-
 function useInvalidateOrders(orgId: string) {
   const queryClient = useQueryClient()
   return (orderId?: string) => {
@@ -232,7 +221,7 @@ export function useAssemblyOrderBomOptions(orgId: string, outputItemId: string) 
 }
 
 /** Dry-run of the order: what it would consume, what it would cost, what is short. */
-export function usePreviewAssemblyOrderMutation(orgId: string) {
+export function usePreviewAssemblyOrderMutation() {
   return usePreviewAssemblyOrder()
 }
 

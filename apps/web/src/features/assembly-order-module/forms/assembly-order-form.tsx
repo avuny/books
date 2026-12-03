@@ -171,7 +171,7 @@ function AssemblyOrderFormInner({
 
   const create = useCreateAssemblyOrderMutation(orgId)
   const update = useUpdateAssemblyOrderMutation(orgId)
-  const previewMutation = usePreviewAssemblyOrderMutation(orgId)
+  const previewMutation = usePreviewAssemblyOrderMutation()
   const [preview, setPreview] = useState<PreviewAssemblyOrder200Data | null>(null)
   const [error, setError] = useState<string | null>(null)
   const pending = create.isPending || update.isPending || previewMutation.isPending
