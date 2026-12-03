@@ -1,0 +1,169 @@
+{
+  "errors": {
+    "TAX_CODE_NOT_FOUND": "كود الضريبة غير موجود",
+    "TAX_CODE_INACTIVE": "كود الضريبة هذا غير نشط",
+    "TAX_RATE_NOT_EFFECTIVE": "لا توجد نسبة سارية لهذا الكود في التاريخ المحدد",
+    "TAX_RATE_OVERLAP": "هذه النسبة تتداخل مع نسبة موجودة لنفس الكود",
+    "TAX_SIGNOFF_REQUIRED": "يجب اعتماد كود الضريبة القانوني قبل تفعيله",
+    "TAX_CURRENCY_UNSUPPORTED": "هذه العملة غير مدعومة في حساب الضريبة",
+    "TAX_ACCOUNT_MAPPING_MISSING": "لا يوجد حساب مرتبط بهذا المفتاح الضريبي",
+    "TAX_LEGACY_MIXED_LINE": "لا يمكن جمع كود ضريبة مع نسبة قديمة في نفس السطر",
+    "TAX_CODE_TAKEN": "يوجد سجل بهذا الكود بالفعل",
+    "TAX_CODE_NOT_DRAFT": "يمكن تعديل أو حذف كود الضريبة وهو مسودة فقط",
+    "TAX_DIRECTION_MISMATCH": "اتجاه كود الضريبة لا يطابق هذا المستند",
+    "TAX_GROUP_NOT_FOUND": "مجموعة الضريبة غير موجودة",
+    "TAX_GROUP_INVALID": "مجموعة الضريبة غير صالحة",
+    "TAX_GROUP_NOT_DRAFT": "يمكن تعديل أو حذف مجموعة الضريبة وهي مسودة فقط",
+    "TAX_CLASS_NOT_FOUND": "فئة الضريبة غير موجودة",
+    "TAX_CLASS_IN_USE": "هذه الفئة مستخدمة في قاعدة أو ملف ولا يمكن حذفها",
+    "TAX_RULE_INVALID": "قاعدة الضريبة غير صالحة",
+    "TAX_RULE_NOT_FOUND": "قاعدة الضريبة غير موجودة",
+    "TAX_PARTY_PROFILE_NOT_FOUND": "الملف الضريبي للطرف غير موجود",
+    "TAX_LINE_SNAPSHOT_EXISTS": "توجد لقطة ضريبية لهذا المستند بالفعل",
+    "TAX_CALC_NO_LINES": "أضف سطرا واحدا على الأقل للحساب",
+    "TAX_CALC_TOO_MANY_LINES": "عدد الأسطر كبير جدا في عملية حساب واحدة",
+    "TAX_CALC_NO_COMPONENTS": "أضف مكونا ضريبيا واحدا على الأقل لكل سطر",
+    "TAX_CALC_TOO_MANY_COMPONENTS": "عدد المكونات الضريبية كبير جدا في سطر واحد",
+    "TAX_CALC_INVALID_RATE": "النسبة يجب أن تكون رقما غير سالب من نقاط الأساس",
+    "TAX_CALC_MIXED_BEHAVIOR": "لا يمكن خلط ضريبة شاملة وأخرى غير شاملة في سطر واحد",
+    "TAX_CALC_INVALID_BASE": "أساس الخصم غير صالح لهذا الحساب",
+    "TAX_CALC_AMOUNT_OUT_OF_BOUNDS": "أحد المبالغ خارج النطاق المدعوم",
+    "TAX_CALC_INVALID_BRACKETS": "شرائح الضريبة غير صالحة",
+    "TAX_CALC_INVALID_PERIOD_SCALE": "المقياس الزمني غير صالح لهذه الشرائح"
+  },
+  "page": {
+    "title": "الضرائب",
+    "description": "أكواد الضريبة والمجموعات والفئات والقواعد والملفات الضريبية لهذه المنظمة",
+    "back": "رجوع"
+  },
+  "tabs": {
+    "codes": "الأكواد",
+    "groups": "المجموعات",
+    "classes": "الفئات",
+    "rules": "القواعد",
+    "profiles": "الملفات الضريبية",
+    "policy": "السياسة",
+    "calculate": "الحساب"
+  },
+  "common": {
+    "new": "جديد",
+    "save": "حفظ",
+    "cancel": "إلغاء",
+    "delete": "حذف",
+    "activate": "تفعيل",
+    "deactivate": "إيقاف",
+    "signoff": "اعتماد",
+    "code": "الكود",
+    "nameEn": "الاسم (بالإنجليزية)",
+    "nameAr": "الاسم (بالعربية)",
+    "status": "الحالة",
+    "actions": "إجراءات",
+    "empty": "لا يوجد شيء هنا بعد",
+    "confirmDelete": "حذف هذا السجل؟ لا يمكن التراجع",
+    "draft": "مسودة",
+    "active": "نشط",
+    "inactive": "متوقف"
+  },
+  "codes": {
+    "title": "أكواد الضريبة",
+    "new": "كود ضريبة جديد",
+    "kind": "النوع",
+    "direction": "الاتجاه",
+    "behavior": "السلوك",
+    "withholdingBase": "أساس الخصم",
+    "recoverable": "قابل للاسترداد",
+    "sourceRef": "المرجع",
+    "rates": "النسب",
+    "rateBps": "النسبة (نقاط الأساس)",
+    "effectiveFrom": "سارية من",
+    "effectiveTo": "سارية حتى",
+    "note": "ملاحظة",
+    "addRate": "إضافة نسبة",
+    "deleteDraftOnly": "يمكن حذف كود مسودة بلا نسب فقط",
+    "signoffHint": "يجب اعتماد الكود القانوني قبل تفعيله",
+    "kinds": {
+      "VAT": "ضريبة القيمة المضافة",
+      "WITHHOLDING": "خصم من المنبع",
+      "EXCISE": "جدول",
+      "CUSTOM": "مخصص"
+    },
+    "directions": {
+      "SALES": "مبيعات",
+      "PURCHASES": "مشتريات",
+      "BOTH": "كلاهما"
+    },
+    "behaviors": {
+      "EXCLUSIVE": "تضاف على السعر",
+      "INCLUSIVE": "ضمن السعر",
+      "EXEMPT": "معفى",
+      "ZERO_RATED": "صفرية"
+    },
+    "withholdingBases": {
+      "NET": "صافي المبلغ",
+      "GROSS": "إجمالي المبلغ"
+    }
+  },
+  "groups": {
+    "title": "مجموعات الضريبة",
+    "new": "مجموعة ضريبة جديدة",
+    "members": "الأكواد الأعضاء",
+    "membersHint": "المجموعة تطبق عدة أكواد كخيار واحد",
+    "deleteDraftOnly": "يمكن حذف المجموعة وهي مسودة فقط"
+  },
+  "classes": {
+    "title": "فئات الضريبة",
+    "new": "فئة ضريبة جديدة",
+    "kind": "النوع",
+    "kinds": {
+      "ITEM": "صنف",
+      "PARTY": "طرف"
+    }
+  },
+  "rules": {
+    "title": "قواعد الضريبة",
+    "new": "قاعدة ضريبة جديدة",
+    "priority": "الأولوية",
+    "effectiveFrom": "سارية من",
+    "direction": "الاتجاه",
+    "itemClass": "فئة الصنف",
+    "partyClass": "فئة الطرف",
+    "result": "النتيجة",
+    "resultCode": "كود الضريبة",
+    "resultGroup": "مجموعة الضريبة",
+    "anyClass": "أي فئة"
+  },
+  "profiles": {
+    "title": "الملفات الضريبية للأطراف",
+    "new": "ملف ضريبي جديد",
+    "partyType": "نوع الطرف",
+    "partyId": "الطرف",
+    "partyClass": "فئة الطرف",
+    "partyTypes": {
+      "CUSTOMER": "عميل",
+      "SUPPLIER": "مورد"
+    }
+  },
+  "policy": {
+    "title": "سياسة الضريبة",
+    "rounding": "التقريب",
+    "roundingModes": {
+      "PER_LINE": "لكل سطر",
+      "PER_DOCUMENT": "لكل مستند"
+    },
+    "saved": "تم حفظ السياسة"
+  },
+  "calculate": {
+    "title": "معاينة الحساب",
+    "lines": "الأسطر",
+    "addLine": "إضافة سطر",
+    "addComponent": "إضافة مكون",
+    "amount": "المبلغ (بالوحدات الصغرى)",
+    "taxCode": "كود الضريبة",
+    "run": "احسب",
+    "subtotal": "المجموع الفرعي",
+    "taxTotal": "إجمالي الضريبة",
+    "withheld": "المخصوم",
+    "total": "الإجمالي",
+    "result": "النتيجة"
+  }
+}

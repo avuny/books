@@ -38,6 +38,7 @@ import type salesOrderEn from "./locales/sales-order/en.json"
 import type sidebarEn from "./locales/sidebar/en.json"
 import type supplierCreditNoteEn from "./locales/supplier-credit-note/en.json"
 import type syncEn from "./locales/sync/en.json"
+import type taxEn from "./locales/tax/en.json"
 import type unitEn from "./locales/unit/en.json"
 import type unitCollectionEn from "./locales/unit-collection/en.json"
 import type usersEn from "./locales/users/en.json"
@@ -86,6 +87,7 @@ type SalesOrderMessages = typeof salesOrderEn
 type SidebarMessages = typeof sidebarEn
 type SupplierCreditNoteMessages = typeof supplierCreditNoteEn
 type SyncMessages = typeof syncEn
+type TaxMessages = typeof taxEn
 type UnitMessages = typeof unitEn
 type UnitCollectionMessages = typeof unitCollectionEn
 type UsersMessages = typeof usersEn
@@ -159,6 +161,7 @@ declare module "i18next" {
       "supplier-credit-note": SupplierCreditNoteMessages
       supplierCreditNote: SupplierCreditNoteMessages
       sync: SyncMessages
+      tax: TaxMessages
       unit: UnitMessages
       "unit-collection": UnitCollectionMessages
       unitCollection: UnitCollectionMessages
