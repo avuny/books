@@ -78,7 +78,7 @@ export function DashboardPage({ orgId, search, onSearchChange, onOpenOrganizatio
       </div>
       <div className="flex flex-wrap items-center gap-3">
         <PeriodTabs value={search} onChange={onSearchChange} />
-        <label className="flex items-center gap-2 text-sm">
+        <label className="flex min-h-8 items-center gap-2 text-sm">
           <input type="checkbox" className="size-4 accent-primary" checked={search.compare} onChange={(e) => onSearchChange({ ...search, compare: e.target.checked })} />
           <span>{t("ui.compare")}</span>
         </label>

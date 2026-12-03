@@ -133,6 +133,8 @@ for (const locale of ["en", "ar"] as const) {
           for (const el of root.querySelectorAll(sel)) {
             const box = (el.closest("label") ?? el).getBoundingClientRect()
             if (box.width === 0 || box.height === 0) continue
+            // visually hidden proxy inputs (1x1 clipped, aria-hidden) are not touch targets
+            if (el.closest('[aria-hidden="true"]') || (box.width <= 1 && box.height <= 1)) continue
             if (box.width < 24 || box.height < 24)
               bad.push(
                 `${el.tagName.toLowerCase()} ${el.getAttribute("aria-label") ?? el.textContent?.trim().slice(0, 20) ?? ""} ${Math.round(box.width)}x${Math.round(box.height)}`
