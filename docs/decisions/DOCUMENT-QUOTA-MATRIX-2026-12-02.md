@@ -1,6 +1,12 @@
-# Document quota matrix (PROPOSAL for owner review)
+# Document quota matrix (APPROVED 2026-12-03)
 
-Status: **PROPOSED. Not approved. No implementation starts until Khaled approves this matrix.**
+Status: **APPROVED by Khaled, WhatsApp 2026-12-03 17:39 Cairo** (wamid `HBgMMjAxMTI4NjYzNjYzFQIAEhggQUMxRDNBNzMwNUJCREQ4OUE1MUMyMTI3MUY3OTlDRTMA`, relayed by Main). His words: "I agree with the matrix quota with some notes: 1. Important thing is those quotas will be configured in admin app. 2. CRM and HR should also have starter quotas (you can pick starter quotas) as anyway it will be configured in admin app."
+
+Owner notes applied:
+1. Every quota in this matrix is a plan entitlement value edited in the admin app. The numbers below are starter values only. No limit is hard-coded in the product code.
+2. CRM and HR have starter quotas (picked by Bot-001, see the CRM and HR sections, adjustable in the admin app).
+
+He did not answer Q1 to Q4 one by one. They are resolved below from his earlier confirmed rules where one exists, otherwise by the default stated. Anything marked DEFAULT can be changed in the admin app or by one message from him.
 Source: Khaled, WhatsApp 2026-12-02 00:58 Cairo ("I am changing the document quota architecture"). Prepared by Bot-001.
 Supersedes (history kept, do not delete): the 00:31 item 1 rule (invoices and bills only, one shared `limit.documents_per_month`), the 00:03 rule (orders and credit notes also counted), and D8 as first written. `limit.documents_per_month` and the transaction-root deduplication model are to be removed, not kept.
 
@@ -16,7 +22,16 @@ Source: Khaled via Main, WhatsApp 14:53 (wamid ending `...QUM2QjIwODBGQUNFODRCNj
 - Imported documents count, except an explicitly authorized initial historical migration.
 - Attachments: per-file 10/25/50/50 MB and storage Free 100 MB, Pro 1 GB, Max 5 GB, Legacy 25 GB (Free/Pro/Max/Legacy).
 
-**Still NOT approved as a whole matrix:** the per-type Free/Pro/Max numbers for every other type, the HR and CRM campaign quota question (Q4), and offline overage billed or only reported. This file stays a draft until Khaled approves it.
+**Approved as a whole matrix on 2026-12-03 17:39**, with the per-type Free/Pro/Max numbers as starter values (admin app edits them).
+
+## Resolution of the open questions (2026-12-03)
+- Q1 Quick sale: **a POS sale uses exactly one POS-sale quota; its generated order, delivery, invoice and payment add none.** Source: the owner-confirmed rule above (14:53 Dec 2). The "Model" paragraph and the POS note below that meter all four documents are superseded by this rule. Key `limit.pos_sales_per_month`, starter 100 / 5,000 / -1.
+- Q2 System-created documents: DEFAULT as recommended. Reversals and compensation documents are exempt. User-triggered conversions count one unit of the destination type.
+- Q3 Numbers: accepted as starter values, admin app edits them.
+- Q4 HR and CRM: both get starter quotas (below), per owner note 2.
+- Drafts burn a unit on first save and never restore: owner-confirmed rule, kept. Show used and remaining on the create screen.
+- Customer and vendor payments: metered under their own keys (owner-confirmed rule).
+- Offline POS over the limit: DEFAULT, the sale is accepted and flagged `over_limit`; overage is reported, not billed.
 
 ## Model (from the owner message)
 - One quota per document type, each its own key `limit.<doc_type>_per_month`. No shared counter, no transaction-level dedup. An order and its invoice are two documents, one unit each.
@@ -91,17 +106,19 @@ POS note: a quick sale creates an order, delivery, invoice and payment through t
 | Opportunity (deal) | crm_opportunities | M | `limit.crm_opportunities` | no | | | 100 / 5,000 / -1 |
 | Activity | crm_activities | A | none | no | | | unlimited |
 | Campaign | crm_campaigns | D | `limit.crm_campaigns_per_month` | yes | first save | follows `feature.crm_campaigns` | 2 / 50 / -1 |
+| Customer-facing CRM starter set (owner note 2) | | | | | | | leads 100 / 5,000 / -1, opportunities 100 / 5,000 / -1, campaigns 2 / 50 / -1, campaign recipients per campaign 500 / 5,000 / -1 (`limit.crm_campaign_recipients`) |
 | Campaign recipient | crm_campaign_recipients | A | none | no | | | |
 | Contact person | not built (Party owns, D-CRM-9) | M | none in CRM | no | | | |
 
-### HR (none built yet; Bot-007; proposal for planned types)
+### HR starter quotas (owner note 2; none built yet; Bot-007). Keys follow Bot-002's names
+HR starts on Pro. Free has no HR unless the plan enables `hr_core`.
 | Type | Class | Quota key | Consumes | Event | Proposed Free / Pro / Max |
 |---|---|---|---|---|---|
-| Employee | M | `limit.employees` | no | | HR not on Free / 25 / -1 |
-| Leave request | D | `limit.leave_requests_per_month` | yes | first save | n/a / 500 / -1 |
-| Expense claim | D | `limit.expense_claims_per_month` | yes | first save | n/a / 500 / -1 |
-| Loan / advance | D | `limit.employee_loans_per_month` | yes | first save | n/a / 200 / -1 |
-| Payroll run | D | `limit.payroll_runs_per_month` | yes | first save | n/a / 12 / -1 |
+| Employee | M | `limit.employees` | no | | n/a / 25 / -1 |
+| Leave request | D | `limit.hr_leave_requests_per_month` | yes | first save | n/a / 200 / -1 |
+| Expense claim | D | `limit.hr_expense_claims_per_month` | yes | first save | n/a / 500 / -1 |
+| Loan / advance | D | `limit.hr_loans_per_month` | yes | first save | n/a / 200 / -1 |
+| Payroll run | D | `limit.hr_payroll_runs_per_month` | yes | first save | n/a / 12 / -1 |
 | Payslip | A (generated by a payroll run) | none | no | | |
 | Attendance record | A (system-captured) | none | no | | |
 | Contract, recruitment, training, performance | M/D per HR spec; Bot-007 to propose in the HR matrix | | | | |
