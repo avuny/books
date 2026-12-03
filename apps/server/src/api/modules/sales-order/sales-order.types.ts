@@ -161,12 +161,13 @@ export interface DocumentQuotaPort {
 export interface TaxPort {
   calculate(
     orgId: string,
-    request: { taxDate: string; direction: "SALES"; lines: readonly { lineId: string; amountMinor: bigint; taxCodeId: string }[] },
+    request: { taxDate: string; direction: "SALES" | "PURCHASES"; lines: readonly { lineId: string; amountMinor: bigint; taxCodeId: string }[] },
     tx?: Tx
   ): Promise<
     | {
         ok: true
         lines: { lineId: string; netMinor: bigint; taxMinor: bigint; grossMinor: bigint; withheldMinor: bigint; rateVersionId: string | null }[]
+        /** Snapshot rows as the tax module writes them. Purchasing reads `recoverable` and `behavior` to split the posting. */
         snapshot: readonly Record<string, unknown>[]
       }
     | { ok: false; error: string }

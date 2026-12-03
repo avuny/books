@@ -369,6 +369,10 @@ export const PostBusinessEventSchema = z.discriminatedUnion("event", [
     invoicedGoodsMinor: positiveAmount,
     taxMinor: amount.default("0"),
     taxLines,
+    /** Tax module (ACCOUNTING 3.3): non-recoverable input tax, expensed instead of recovered (T10). Payable includes it. */
+    nonRecoverableTaxMinor: amount.optional(),
+    /** Tax module (ACCOUNTING 3.3): withheld from the supplier. Cr Withholding Tax Payable instead of part of Accounts Payable. */
+    withheldMinor: amount.optional(),
   }),
   /** Receipt and invoice together: Dr Inventory, Dr Input Tax, Cr Accounts Payable. */
   z.object({

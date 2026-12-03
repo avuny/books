@@ -39,6 +39,7 @@ export class InMemoryPurchaseOrderRepository implements PurchaseOrderRepository 
     }
     const now = new Date()
     const row = {
+      withheldAmount: 0, taxDate: null,
       closeReason: null, confirmedBy: null, confirmedAt: null, closedBy: null, closedAt: null,
       cancelledBy: null, cancelledAt: null, createdAt: now, updatedAt: now,
       ...values, id: fakeId(), orgId,
@@ -53,6 +54,7 @@ export class InMemoryPurchaseOrderRepository implements PurchaseOrderRepository 
     const made = lines.map(
       (l) =>
         ({
+          taxCodeId: null, taxRateVersionId: null,
           shippedBaseQty: "0", receivedBaseQty: "0", acceptedBaseQty: "0", rejectedBaseQty: "0",
           invoicedBaseQty: "0", cancelledBaseQty: "0", createdAt: now, updatedAt: now,
           ...l, id: fakeId(), orgId, purchaseOrderId,
@@ -90,6 +92,11 @@ export class InMemoryPurchaseOrderRepository implements PurchaseOrderRepository 
     if (!row) return null
     Object.assign(row, patch, { updatedAt: new Date() })
     return row
+  }
+
+  async setLineTax(_orgId: string, lineId: string, patch: any) {
+    const l = this.lines.find((x) => x.id === lineId)
+    if (l) Object.assign(l, patch)
   }
 
   async replaceLines(orgId: string, id: string, lines: readonly NewLine[]) {

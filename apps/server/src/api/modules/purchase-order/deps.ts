@@ -16,6 +16,7 @@ import { activityLogService } from "../activity-log/index.js"
 import { createInventoryProjection } from "../inventory-projection/index.js"
 import { assertActiveRole } from "../party/index.js"
 import { getPaymentTermService } from "../payment-term/index.js"
+import { taxPortAdapter } from "../sales-order/deps.js"
 import { permissionChecker } from "../role/index.js"
 import { createPurchaseOrderRepository } from "./purchase-order.repository.js"
 import { createPurchaseOrderService, type PurchaseOrderService } from "./purchase-order.service.js"
@@ -146,6 +147,7 @@ export function getPurchaseOrderService(): PurchaseOrderService {
         consumeDocumentQuota(tx, { ...input, quotaKey: "limit.purchase_orders_per_month", source: "user" }),
     },
     projection: createInventoryProjection({ db }),
+    tax: taxPortAdapter("PURCHASE_ORDER"),
     permissions: permissionChecker,
     activityLog: { record: (entry) => activityLogService.log(entry as any) },
   }))

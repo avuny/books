@@ -15,6 +15,7 @@ import { users } from "../user/users.js"
 import { parties } from "../party/parties.js"
 import { items } from "../item/item.js"
 import { units } from "../item/unit.js"
+import { taxCodes, taxRates } from "../tax/tax-codes.js"
 import { journalEntries } from "../accounting/journal-entries.js"
 import { paymentTermMethodEnum, paymentTerms } from "./payment-term.js"
 import { purchaseReceiptLines, purchaseReceipts } from "./purchase-receipt.js"
@@ -50,6 +51,10 @@ export const vendorBills = pgTable(
         subtotalAmount: money("subtotal_amount").default(0),
         taxAmount: money("tax_amount").default(0),
         totalAmount: money("total_amount").default(0),
+        /** Tax module: withheld from the supplier. Net due is total minus withheld (T11). 0 on legacy bills. */
+        withheldAmount: money("withheld_amount").default(0),
+        /** Tax module: the tax date of the snapshot (the bill date). Null on legacy bills. */
+        taxDate: date("tax_date", { mode: "string" }),
         receivedValue: money("received_value").default(0),
         notes: text("notes"),
         status: vendorBillStatusEnum("status").notNull().default("DRAFT"),
@@ -92,6 +97,7 @@ export const vendorBills = pgTable(
             "ck_vendor_bill_amount_max",
             sql`${t.subtotalAmount} between 0 and ${sqlNum(VENDOR_BILL_MAX_MINOR_AMOUNT)} and ${t.taxAmount} between 0 and ${sqlNum(VENDOR_BILL_MAX_MINOR_AMOUNT)} and ${t.totalAmount} between 0 and ${sqlNum(VENDOR_BILL_MAX_MINOR_AMOUNT)} and ${t.receivedValue} between 0 and ${sqlNum(VENDOR_BILL_MAX_MINOR_AMOUNT)}`
         ),
+        check("ck_vendor_bill_withheld", sql`${t.withheldAmount} between 0 and ${t.totalAmount}`),
         check("ck_vendor_bill_total", sql`${t.totalAmount} = ${t.subtotalAmount} + ${t.taxAmount}`),
         check("ck_vendor_bill_due_date", sql`${t.dueDate} >= ${t.invoiceDate}`),
         index("ix_vendor_bill_party").on(t.orgId, t.partyId),
@@ -125,6 +131,9 @@ export const vendorBillLines = pgTable(
         billedBaseQty: quantity("billed_base_qty").notNull(),
         netAmount: money("net_amount").default(0),
         taxRateBps: integer("tax_rate_bps").notNull().default(0),
+        /** Tax module: the code the line was taxed with. Null means the legacy rate path (T1). */
+        taxCodeId: uuid("tax_code_id"),
+        taxRateVersionId: uuid("tax_rate_version_id"),
         taxAmount: money("tax_amount").default(0),
         lineTotalAmount: money("line_total_amount").default(0),
         matchedValue: money("matched_value").default(0),
@@ -145,6 +154,16 @@ export const vendorBillLines = pgTable(
             name: "fk_vendor_bill_line_receipt_line",
             columns: [t.orgId, t.purchaseReceiptLineId],
             foreignColumns: [purchaseReceiptLines.orgId, purchaseReceiptLines.id],
+        }).onDelete("restrict"),
+        foreignKey({
+            name: "fk_vendor_bill_line_tax_code",
+            columns: [t.orgId, t.taxCodeId],
+            foreignColumns: [taxCodes.orgId, taxCodes.id],
+        }).onDelete("restrict"),
+        foreignKey({
+            name: "fk_vendor_bill_line_tax_rate",
+            columns: [t.orgId, t.taxRateVersionId],
+            foreignColumns: [taxRates.orgId, taxRates.id],
         }).onDelete("restrict"),
         foreignKey({
             name: "fk_vendor_bill_line_item",

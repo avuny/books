@@ -32,6 +32,11 @@ export const VendorBillLineInputSchema = z.object({
   billedQty: quantity,
   netAmountMinor: minor,
   taxRateBps: z.number().int().min(0).max(VENDOR_BILL_MAX_RATE_BPS).default(0),
+  /**
+   * Tax module: the tax code for this line. Use it or the legacy `taxRateBps`, never both (T1). With a code the server
+   * resolves the rate on the tax date, so a typed rate is refused.
+   */
+  taxCodeId: z.string().uuid().nullish(),
   description: text(VENDOR_BILL_LINE_DESCRIPTION_MAX_LENGTH).nullish(),
 })
 export type VendorBillLineInput = z.infer<typeof VendorBillLineInputSchema>
@@ -52,6 +57,9 @@ export const VendorBillLineDtoSchema = z.object({
   /** Net amount on the supplier invoice, minor units. */
   netAmount: z.string(),
   taxRateBps: z.number().int(),
+  /** Tax module: null on a legacy line. */
+  taxCodeId: id.nullable(),
+  taxRateVersionId: id.nullable(),
   taxAmount: z.string(),
   lineTotal: z.string(),
   /** Value of the received goods this line clears from GRNI, minor units. */
@@ -116,6 +124,12 @@ export const VendorBillDtoSchema = z.object({
   subtotal: z.string(),
   taxAmount: z.string(),
   total: z.string(),
+  /** Tax module: withheld from the supplier, part of the total, owed to the authority and not to the supplier (T11). "0" on legacy bills. */
+  withheldAmount: z.string(),
+  /** Total minus withheld: what payments settle. Equals the total on legacy bills. */
+  netDue: z.string(),
+  /** Tax module: the tax date of the snapshot, the bill date. Null on legacy bills. */
+  taxDate: z.string().nullable(),
   /** Goods value cleared from GRNI. Variance = subtotal - receivedValue. */
   receivedValue: z.string(),
   priceVariance: z.string(),

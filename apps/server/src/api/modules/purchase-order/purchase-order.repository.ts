@@ -199,6 +199,13 @@ export function createPurchaseOrderRepository({ db }: { db: DB }): PurchaseOrder
       return insertLines(exec, orgId, id, lines)
     },
 
+    async setLineTax(orgId, lineId, patch, tx) {
+      await tx
+        .update(purchaseOrderLines)
+        .set(patch)
+        .where(and(eq(purchaseOrderLines.orgId, orgId), eq(purchaseOrderLines.id, lineId)))
+    },
+
     async setLineCancelled(orgId, lineId, cancelledBaseQty, tx) {
       await ex(tx)
         .update(purchaseOrderLines)

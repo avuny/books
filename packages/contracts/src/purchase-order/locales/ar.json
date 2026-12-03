@@ -33,7 +33,9 @@
     "PURCHASE_ORDER_DISCOUNT_CONFLICT": "استخدم نسبة خصم أو مبلغ خصم في السطر، وليس الاثنين معًا",
     "PURCHASE_ORDER_CURRENCY_MISMATCH": "عملة الأمر لا تطابق عملة المؤسسة",
     "PURCHASE_ORDER_LIMIT_REACHED": "لقد وصلت إلى الحد الشهري لأوامر الشراء في خطتك",
-    "PURCHASE_ORDER_NUMBER_TAKEN": "تعذر تخصيص رقم لأمر الشراء. حاول مرة أخرى"
+    "PURCHASE_ORDER_NUMBER_TAKEN": "تعذر تخصيص رقم لأمر الشراء. حاول مرة أخرى",
+    "PURCHASE_ORDER_TAX_CONFLICT": "استخدم رمز ضريبة أو نسبة ضريبة في البند، وليس الاثنين معاً",
+    "PURCHASE_ORDER_TAX_REJECTED": "تعذر احتساب ضريبة هذا الأمر. تأكد أن كل رمز ضريبة نشط وله نسبة سارية في تاريخ الأمر"
   },
   "labels": {
     "status": {

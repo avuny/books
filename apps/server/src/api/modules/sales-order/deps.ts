@@ -136,7 +136,7 @@ export const orgSettingsAdapter: OrgSettingsPort = {
 }
 
 /** Adapts the tax module's calculation port and snapshot writer to what the sales documents need. */
-export const taxPortAdapter = (documentType: "SALES_ORDER" | "SALES_INVOICE"): TaxPort => ({
+export const taxPortAdapter = (documentType: "SALES_ORDER" | "SALES_INVOICE" | "PURCHASE_ORDER" | "VENDOR_BILL"): TaxPort => ({
   async calculate(orgId, request, tx) {
     const r = await getTaxService().calculate(orgId, request, tx)
     if (!r.success) return { ok: false, error: String((r as any).error) }
