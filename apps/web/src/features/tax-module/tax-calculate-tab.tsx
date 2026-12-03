@@ -92,7 +92,7 @@ export function TaxCalculateTab({ orgId }: { orgId: string }) {
             onClick={() => setLines([...lines, { lineId: `L${++nextId}`, amountMinor: "", taxCodeId: "" }])}>
             {t("calculate.addLine")}
           </Button>
-          <Button size="sm" onClick={run} disabled={calculate.isPending} data-testid="tax-calculate-run">
+          <Button variant="outline" size="sm" onClick={run} disabled={calculate.isPending} data-testid="tax-calculate-run">
             {t("calculate.run")}
           </Button>
         </div>

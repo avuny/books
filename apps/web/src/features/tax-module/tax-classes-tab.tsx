@@ -63,7 +63,7 @@ export function TaxClassesTab({ orgId }: { orgId: string }) {
     <div className="flex flex-col gap-4" data-testid="tax-classes-tab">
       <div className="flex items-start justify-between gap-3">
         <h2 className="text-lg font-semibold text-foreground">{t("classes.title")}</h2>
-        {abilities.canCreate ? <Button onClick={() => setDraft(EMPTY)}>{t("classes.new")}</Button> : null}
+        {abilities.canCreate ? <Button variant="outline" onClick={() => setDraft(EMPTY)}>{t("classes.new")}</Button> : null}
       </div>
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
 
@@ -84,7 +84,7 @@ export function TaxClassesTab({ orgId }: { orgId: string }) {
             placeholder={t("common.nameEn")} aria-label={t("common.nameEn")} />
           <Input className="w-48" value={draft.nameAr} onChange={(e) => setDraft({ ...draft, nameAr: e.target.value })}
             placeholder={t("common.nameAr")} aria-label={t("common.nameAr")} dir="rtl" />
-          <Button onClick={save}>{t("common.save")}</Button>
+          <Button variant="outline" onClick={save}>{t("common.save")}</Button>
           <Button variant="ghost" onClick={() => setDraft(null)}>{t("common.cancel")}</Button>
         </div>
       ) : null}

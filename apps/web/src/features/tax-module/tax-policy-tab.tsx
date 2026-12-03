@@ -37,7 +37,7 @@ export function TaxPolicyTab({ orgId }: { orgId: string }) {
           <Button
             key={mode}
             size="sm"
-            variant={policy?.roundingMode === mode ? "default" : "outline"}
+            variant={policy?.roundingMode === mode ? "secondary" : "outline"}
             disabled={!abilities.canUpdate || update.isPending}
             onClick={() => setMode(mode)}
             data-testid={`policy-${mode}`}

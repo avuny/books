@@ -108,7 +108,7 @@ export function TaxRulesTab({ orgId }: { orgId: string }) {
     <div className="flex flex-col gap-4" data-testid="tax-rules-tab">
       <div className="flex items-start justify-between gap-3">
         <h2 className="text-lg font-semibold text-foreground">{t("rules.title")}</h2>
-        {abilities.canCreate ? <Button onClick={() => setDraft(EMPTY)}>{t("rules.new")}</Button> : null}
+        {abilities.canCreate ? <Button variant="outline" onClick={() => setDraft(EMPTY)}>{t("rules.new")}</Button> : null}
       </div>
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
 
@@ -143,7 +143,7 @@ export function TaxRulesTab({ orgId }: { orgId: string }) {
             <option value="">-</option>
             {(draft.resultType === "code" ? codes : groups).map((x) => <option key={x.id} value={x.id}>{x.code}</option>)}
           </select>
-          <Button onClick={save}>{t("common.save")}</Button>
+          <Button variant="outline" onClick={save}>{t("common.save")}</Button>
           <Button variant="ghost" onClick={() => setDraft(null)}>{t("common.cancel")}</Button>
         </div>
       ) : null}

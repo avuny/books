@@ -107,7 +107,7 @@ function RatesPanel({ orgId, code }: { orgId: string; code: TaxCode }) {
             onChange={(e) => setDraft({ ...draft, effectiveFrom: e.target.value })} aria-label={t("codes.effectiveFrom")} />
           <Input className="w-48" value={draft.note} onChange={(e) => setDraft({ ...draft, note: e.target.value })}
             placeholder={t("codes.note")} aria-label={t("codes.note")} />
-          <Button size="sm" onClick={save}>{t("common.save")}</Button>
+          <Button variant="outline" size="sm" onClick={save}>{t("common.save")}</Button>
           <Button size="sm" variant="ghost" onClick={() => setDraft(null)}>{t("common.cancel")}</Button>
         </div>
       ) : null}
@@ -195,7 +195,7 @@ export function TaxCodesTab({ orgId }: { orgId: string }) {
     <div className="flex flex-col gap-4" data-testid="tax-codes-tab">
       <div className="flex items-start justify-between gap-3">
         <h2 className="text-lg font-semibold text-foreground">{t("codes.title")}</h2>
-        {abilities.canCreate ? <Button onClick={() => setDraft(EMPTY)}>{t("codes.new")}</Button> : null}
+        {abilities.canCreate ? <Button variant="outline" onClick={() => setDraft(EMPTY)}>{t("codes.new")}</Button> : null}
       </div>
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
 
@@ -238,7 +238,7 @@ export function TaxCodesTab({ orgId }: { orgId: string }) {
           </label>
           <Input className="w-40" value={draft.sourceRef} onChange={(e) => setDraft({ ...draft, sourceRef: e.target.value })}
             placeholder={t("codes.sourceRef")} aria-label={t("codes.sourceRef")} />
-          <Button onClick={save}>{t("common.save")}</Button>
+          <Button variant="outline" onClick={save}>{t("common.save")}</Button>
           <Button variant="ghost" onClick={() => setDraft(null)}>{t("common.cancel")}</Button>
         </div>
       ) : null}

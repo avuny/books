@@ -81,7 +81,7 @@ export function TaxProfilesTab({ orgId }: { orgId: string }) {
     <div className="flex flex-col gap-4" data-testid="tax-profiles-tab">
       <div className="flex items-start justify-between gap-3">
         <h2 className="text-lg font-semibold text-foreground">{t("profiles.title")}</h2>
-        {abilities.canCreate ? <Button onClick={() => setDraft(EMPTY)}>{t("profiles.new")}</Button> : null}
+        {abilities.canCreate ? <Button variant="outline" onClick={() => setDraft(EMPTY)}>{t("profiles.new")}</Button> : null}
       </div>
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
 
@@ -118,7 +118,7 @@ export function TaxProfilesTab({ orgId }: { orgId: string }) {
               onChange={(e) => setDraft({ ...draft, withholdingApplies: e.target.checked })} />
             {t("profiles.withholdingApplies")}
           </label>
-          <Button onClick={save}>{t("common.save")}</Button>
+          <Button variant="outline" onClick={save}>{t("common.save")}</Button>
           <Button variant="ghost" onClick={() => setDraft(null)}>{t("common.cancel")}</Button>
         </div>
       ) : null}
