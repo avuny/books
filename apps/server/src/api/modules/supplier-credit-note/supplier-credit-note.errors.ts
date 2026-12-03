@@ -20,6 +20,7 @@ export const supplierCreditNoteErrorsHttpMap = {
   SUPPLIER_CREDIT_NOTE_EXCEEDS_BILLED_VALUE: { statusCode: 409, responseMessage: "The credit is more than the billed value of the credited quantity" },
   SUPPLIER_CREDIT_NOTE_DATE_BEFORE_RETURN: { statusCode: 422, responseMessage: "The credit date cannot be before the return date" },
   SUPPLIER_CREDIT_NOTE_REFERENCE_TAKEN: { statusCode: 409, responseMessage: "This supplier reference is already used by another credit note of the supplier" },
+  SUPPLIER_CREDIT_NOTE_TAX_REJECTED: { statusCode: 409, responseMessage: "The tax of the bill could not be credited. Nothing was changed. Please try again" },
   SUPPLIER_CREDIT_NOTE_POSTING_FAILED: { statusCode: 409, responseMessage: "Posting the credit note to accounting failed" },
   SUPPLIER_CREDIT_NOTE_NUMBER_TAKEN: { statusCode: 409, responseMessage: "Could not allocate a credit note number. Please try again" },
 } as const satisfies Record<SupplierCreditNoteErrorCode, ErrorMeta>

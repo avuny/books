@@ -68,3 +68,11 @@
 - Reports: `listReportLines` and `journalTaxTotals` now include POSTED vendor bills. Purchase orders post nothing and are not reported.
 - Receipt valuation is unchanged: receipt value never included tax.
 - Open: a database-backed posting test that reconciles bill tax lines to the journal needs the seeded receipt chain and is not in this PR. The amounts are covered by the posting template tests and the pure reconciliation test.
+
+## M5 and M6 notes (issue #587, credit notes and returns)
+
+- Sales credit note (M5, PR #604): at post it writes its share of the invoice snapshot as SALES_CREDIT_NOTE rows, in the posting transaction. Rows are stored positive and `taxReportSign` counts them against the period. Withheld rows are left out (the credit journal reverses revenue and output tax only). A legacy invoice (no snapshot rows) writes nothing.
+- Supplier credit note (M6): each credited bill line takes its share of that bill line's VENDOR_BILL snapshot (`reverseLineTax`, half up on each row, whole line returns the original). The preview is read-only so a draft and the post use the same numbers. Recoverable tax reverses input tax. Non-recoverable tax goes back to TAX_EXPENSE_NONRECOVERABLE through `nonRecoverableTaxMinor` on `supplier_credit_note`, and the payable debit includes it, mirroring `supplier_invoice`. A legacy bill line keeps the rate in basis points. Rows are written with the post, error `SUPPLIER_CREDIT_NOTE_TAX_REJECTED` rolls it back.
+- Purchase return: posts goods at engine cost only (`supplier_return_goods`) and no tax, so it has nothing to reverse. Cost layers are unchanged because #586 expenses non-recoverable tax instead of capitalising it, so there is no non-recoverable part inside a cost layer to take out.
+- Reports: `listReportLines` and `journalTaxTotals` include POSTED sales and supplier credit notes. A reversed note drops out of both.
+- Not covered: withholding on a credit (the journal debits payable for goods plus tax, as before), and rounding across several partial credits of one bill line (each credit rounds on its own, so the sum can differ from the original by a minor unit). A sales return document does not exist in the code.

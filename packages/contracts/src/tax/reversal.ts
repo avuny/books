@@ -68,3 +68,30 @@ export function reverseTaxSnapshot(
     taxMinor: taxParts[i] ?? 0n,
   }))
 }
+
+/**
+ * Credits one document line (supplier credit notes are priced per bill line). The row amounts are the original's
+ * scaled by credited net over original net, half up, so crediting the whole line returns its rows unchanged. Withheld
+ * components are left out. `recoverableMinor` and `nonRecoverableMinor` split the credited tax by what the original
+ * recorded: the first reverses input tax, the second reverses the expense it was booked to (T10).
+ */
+export function reverseLineTax(
+  original: readonly OriginalTaxRow[],
+  originalNetMinor: bigint,
+  creditNetMinor: bigint
+): { rows: ReversedTaxRow[]; recoverableMinor: bigint; nonRecoverableMinor: bigint } {
+  const rows = original
+    .filter((r) => r.behavior !== "WITHHELD")
+    .map((r) => ({
+      ...r,
+      baseMinor: originalNetMinor > 0n ? divRoundHalfUp(r.baseMinor * creditNetMinor, originalNetMinor) : 0n,
+      taxMinor: originalNetMinor > 0n ? divRoundHalfUp(r.taxMinor * creditNetMinor, originalNetMinor) : 0n,
+    }))
+  let recoverableMinor = 0n
+  let nonRecoverableMinor = 0n
+  for (const r of rows) {
+    if (r.recoverable) recoverableMinor += r.taxMinor
+    else nonRecoverableMinor += r.taxMinor
+  }
+  return { rows, recoverableMinor, nonRecoverableMinor }
+}
