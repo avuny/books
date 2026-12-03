@@ -1,6 +1,6 @@
 -- Reseed the assembly order monthly limit to 10 for Free organizations whose stored
--- entitlement snapshot still reads 0 (approved by the owner 2026-12-03, WhatsApp 15:16 EET,
--- as a prod write script to run only on his separate go).
+-- entitlement snapshot still reads 0.
+-- Prod write: run only after the owner's explicit separate go. Do not run it otherwise.
 --
 -- Why: starter plan limits are written into organization_entitlements.resolved at snapshot
 -- time and are insert-only. Free orgs snapshotted before PR #552 have no
