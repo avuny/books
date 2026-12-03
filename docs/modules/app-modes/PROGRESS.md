@@ -96,3 +96,20 @@ Legend: [ ] todo · [~] in progress · [x] done · [!] blocked · [-] not applic
 ## Deviations
 
 None. Any implementation deviation from SPEC.md requires a dated row here before or in the same change as code.
+
+## GitHub delivery tracking
+
+Epic / delivery tracker: [#626](https://github.com/avuny/books/issues/626)
+
+| Phase | Issue | Scope |
+|---|---:|---|
+| P0 | [#618](https://github.com/avuny/books/issues/618) | Destination, permissions, entitlements and platform audit |
+| P1 | [#619](https://github.com/avuny/books/issues/619) | Contracts and APP_MODES registry |
+| P2 | [#620](https://github.com/avuny/books/issues/620) | RBAC, role editor and custom-role backfill |
+| P3 | [#621](https://github.com/avuny/books/issues/621) | Backend navigation API |
+| P4 | [#622](https://github.com/avuny/books/issues/622) | Web workspace shell |
+| P5 | [#623](https://github.com/avuny/books/issues/623) | Mobile navigation and offline continuity |
+| P6 | [#624](https://github.com/avuny/books/issues/624) | POS workspace |
+| P7 | [#625](https://github.com/avuny/books/issues/625) | Regression, cleanup and release |
+
+Documentation PR: [#617](https://github.com/avuny/books/pull/617).
