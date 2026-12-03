@@ -10,24 +10,33 @@ import {
   useCancelAssemblyOrder,
   useDeleteAssemblyOrder,
   useGetAssemblyOrder,
+  usePostAssemblyOrder,
+  useReverseAssemblyOrder,
+  useTraceAssemblyOrder,
 } from "@/api"
-import { useResourceAbilities } from "../lib/permissions/use-resource-abilities"
+import { useAssemblyOrderAbilities } from "./lib/abilities"
 import { statusLabel } from "./lib/labels"
 
 export function AssemblyOrderDetailPage({ orgId, orderId }: { orgId: string; orderId: string }) {
   const { t } = useTranslation("assembly-order")
   const navigate = useNavigate()
-  const abilities = useResourceAbilities(orgId, "assembly-order")
+  const abilities = useAssemblyOrderAbilities(orgId)
   const queryClient = useQueryClient()
   const detail = useGetAssemblyOrder(orgId, orderId)
   const order = detail.data?.data
 
   const cancel = useCancelAssemblyOrder()
   const del = useDeleteAssemblyOrder()
+  const post = usePostAssemblyOrder()
+  const reverse = useReverseAssemblyOrder()
   const [error, setError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: getGetAssemblyOrderQueryKey(orgId, orderId) })
+  const status = detail.data?.data?.status
+  const trace = useTraceAssemblyOrder(orgId, orderId, {
+    query: { enabled: status === "POSTED" || status === "REVERSED" },
+  })
   const act = async (fn: () => Promise<unknown>, after?: () => void) => {
     setError(null)
     setPending(true)
@@ -45,7 +54,22 @@ export function AssemblyOrderDetailPage({ orgId, orderId }: { orgId: string; ord
   if (!order) return detail.isLoading ? <p className="text-sm text-muted-foreground">{t("page.saving")}</p> : null
 
   const isDraft = order.status === "DRAFT"
+  const isPosted = order.status === "POSTED"
   const back = () => navigate({ to: "/organization/$orgId/assembly-orders", params: { orgId } })
+
+  const onPost = () => {
+    if (!window.confirm(t("page.postConfirm"))) return
+    void act(() => post.mutateAsync({ orgId, id: orderId }))
+  }
+  const onReverse = () => {
+    const reason = window.prompt(t("page.reverseReason"))
+    if (reason === null) return
+    if (!reason.trim()) {
+      setError(t("page.invalid"))
+      return
+    }
+    void act(() => reverse.mutateAsync({ orgId, id: orderId, data: { reason: reason.trim() } }))
+  }
 
   return (
     <div className="flex flex-col gap-4">
@@ -86,7 +110,17 @@ export function AssemblyOrderDetailPage({ orgId, orderId }: { orgId: string; ord
               {t("page.copy")}
             </Button>
           ) : null}
-          {isDraft && abilities.canUpdate ? (
+          {isDraft && abilities.canPost ? (
+            <Button variant="outline" loading={pending} onClick={onPost}>
+              {t("page.post")}
+            </Button>
+          ) : null}
+          {isPosted && abilities.canReverse ? (
+            <Button variant="outline" loading={pending} onClick={onReverse}>
+              {t("page.reverse")}
+            </Button>
+          ) : null}
+          {isDraft && abilities.canCancel ? (
             <Button
               variant="outline"
               loading={pending}
@@ -114,7 +148,6 @@ export function AssemblyOrderDetailPage({ orgId, orderId }: { orgId: string; ord
       </div>
 
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
-      {isDraft ? <p className="text-sm text-muted-foreground">{t("page.postUnavailable")}</p> : null}
 
       <div className="grid grid-cols-2 gap-3 rounded-md border p-3 text-sm sm:grid-cols-4">
         <Field label={t("page.outputItem")} value={order.outputs[0]?.itemName ?? order.outputs[0]?.itemId ?? "—"} />
@@ -124,6 +157,7 @@ export function AssemblyOrderDetailPage({ orgId, orderId }: { orgId: string; ord
         <Field label={t("page.totalCost")} value={order.totalCostMinor ?? "—"} />
         <Field label={t("page.resultBatch")} value={order.outputs[0]?.batchNumber ?? "—"} />
         <Field label={t("page.consumeMovement")} value={order.consumeMovementId ?? "—"} />
+        <Field label={t("page.produceMovement")} value={order.produceMovementId ?? "—"} />
         <Field label={t("page.journalEntry")} value={order.journalEntryId ?? "—"} />
       </div>
 
@@ -159,6 +193,28 @@ export function AssemblyOrderDetailPage({ orgId, orderId }: { orgId: string; ord
             rows={order.consumptions.map((c) => [
               c.itemName ?? c.itemId,
               c.fromLocationId,
+              c.batchNumber ?? "—",
+              c.baseQty,
+              c.valueMinor,
+            ])}
+          />
+        </Section>
+      ) : null}
+
+      {trace.data?.data ? (
+        <Section title={t("page.trace")}>
+          {trace.data.data.output ? (
+            <p className="text-sm text-muted-foreground">
+              {trace.data.data.output.itemName ?? trace.data.data.output.itemId}
+              {trace.data.data.output.batchNumber ? ` · ${trace.data.data.output.batchNumber}` : ""}
+              {trace.data.data.output.valueMinor ? ` · ${trace.data.data.output.valueMinor}` : ""}
+            </p>
+          ) : null}
+          <Table
+            head={[t("page.component"), t("page.location"), t("page.batch"), t("page.quantity"), t("page.value")]}
+            rows={trace.data.data.components.map((c) => [
+              c.itemName ?? c.itemId,
+              c.fromLocationName ?? c.fromLocationId,
               c.batchNumber ?? "—",
               c.baseQty,
               c.valueMinor,
