@@ -19,6 +19,7 @@ import { activityLogService } from "../activity-log/index.js"
 import { getAccountingRepository, getAccountingService } from "../accounting/index.js"
 import { getBatchService } from "../batch/index.js"
 import { getStockMovementService } from "../stock-movement/index.js"
+import { inventoryCostingService } from "../inventory-costing/index.js"
 import { permissionChecker } from "../role/index.js"
 import { createAssemblyOrderRepository } from "./assembly-order.repository.js"
 import { createAssemblyOrderService, type AssemblyOrderService } from "./assembly-order.service.js"
@@ -262,6 +263,8 @@ const accountingPort = {
   },
   postBusinessEvent: (actorId: string | null, orgId: string, event: any, tx?: any) =>
     getAccountingService().postBusinessEvent(actorId, orgId, event, tx),
+  reverseJournalEntry: (actorId: string | null, orgId: string, id: string, input: { description?: string }, tx?: any) =>
+    getAccountingService().reverseJournalEntry(actorId, orgId, id, input, tx),
 }
 
 export function getAssemblyOrderRepository(): AssemblyOrderRepository {
@@ -280,6 +283,7 @@ export function getAssemblyOrderService(): AssemblyOrderService {
     batches: batchPort,
     itemExpiry: itemExpiryPort,
     stock: stockPort,
+    costing: costingPort,
     accounting: accountingPort,
     quota: {
       consume: (tx, input) =>
