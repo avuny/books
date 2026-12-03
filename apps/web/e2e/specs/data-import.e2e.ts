@@ -68,13 +68,12 @@ test.describe("data import workflow (real browser, real API, real database)", ()
     await expect(page.getByText(rows[0]!.name).first()).toBeVisible()
     await page.getByRole("button", { name: t("import.upload") }).click()
 
-    // Step 3: the server analysis of the staged rows.
+    // Step 3: the server analysis of the staged rows sits above the mapping.
     await expect(
       page.getByText(fill(t("import.rowsStaged"), { count: rows.length }))
     ).toBeVisible()
-    await page.getByRole("button", { name: t("import.continue") }).click()
 
-    // Step 4: columns are matched by name, so the mapping can be saved as proposed.
+    // Columns are matched by name, so the mapping can be saved as proposed.
     // The suggestion arrives after the step renders, so wait for it before saving.
     for (const field of ["name", "symbol", "type"]) {
       await expect(page.locator(`#map-${field}`)).toHaveValue(field)
@@ -85,7 +84,7 @@ test.describe("data import workflow (real browser, real API, real database)", ()
     ).toBeVisible()
     await page.getByRole("button", { name: t("import.continue") }).click()
 
-    // Step 5: validation runs by itself, the import needs an explicit acknowledgement.
+    // Step 4: validation runs by itself, the import needs an explicit acknowledgement.
     await expect(
       page.getByText(fill(t("import.run.valid"), { count: rows.length }))
     ).toBeVisible()

@@ -461,3 +461,5 @@ Gaps, not covered and not claimed:
 - Not click-tested by a person in the real app. No real QuickBooks Online, Zoho Books or Odoo files. Nothing deployed.
 
 - Brand names restored (owner decision 2026-12-03 3:25 PM EET, relayed by the coordinator): the import screen names the sources QuickBooks Online, Zoho Books and Odoo again. The internal ids stay `layout_1`, `layout_2`, `layout_3` (stored in the database and file names), so no new migration was needed. Docs use the brand names again.
+
+- Import wizard step bar (2026-12-04, owner "All four" on the #479 list): the bar had 5 steps (File, Format, Preview, Mapping, Import) and now has 4 (File, Format, Mapping, Import). The read-only analysis (row count, column types, sample rows) that was its own "Preview" step now sits above the mapping, so nothing was removed from the flow, only one Continue click. The export wizard is a single form with no step bar. Which step the user counted as extra was not stated; Preview was chosen because it only showed information. Playwright specs updated for the missing click; not click-tested by a person.
