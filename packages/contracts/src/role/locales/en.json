@@ -19,7 +19,6 @@
       "role": "Roles",
       "inventory_costing": "Inventory costing",
       "inventory_adjustment": "Inventory adjustments",
-      "inventory_costing": "Inventory costing",
       "inventory_transfer": "Inventory transfers",
       "customer": "Customers",
       "purchase_order": "Purchase orders",
@@ -65,7 +64,16 @@
       "assembly_cost_type": "Assembly cost types",
       "bill_of_materials": "Bills of materials",
       "sync": "Sync",
-      "assembly_order": "Assembly orders"
+      "assembly_order": "Assembly orders",
+      "tax_code": "Tax codes",
+      "tax_rate": "Tax rates",
+      "tax_group": "Tax groups",
+      "tax_rule": "Tax rules",
+      "tax_class": "Tax classes",
+      "tax_party_profile": "Party tax profiles",
+      "tax_bracket_set": "Tax bracket sets",
+      "tax_policy": "Tax policy",
+      "tax_report": "Tax reports"
     },
     "actions": {
       "create": "Create",
@@ -80,7 +88,7 @@
       "cancel": "Cancel",
       "close": "Close",
       "qualify": "Qualify",
-      "convert": "Convert",
+      "convert": "Convert valuation method",
       "win": "Win",
       "lose": "Lose",
       "complete": "Complete",
@@ -89,11 +97,11 @@
       "read_all": "View all",
       "read_sensitive": "View sensitive data",
       "post": "Post",
-      "convert": "Convert valuation method",
       "reverse": "Reverse",
       "push": "Push",
       "pull": "Pull",
-      "*": "All actions"
+      "*": "All actions",
+      "signoff": "Sign off"
     },
     "effects": {
       "allow": "Allow",

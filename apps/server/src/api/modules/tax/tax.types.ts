@@ -7,6 +7,7 @@ import type {
   TaxRoundingMode,
   TaxErrorCode,
   RoleErrorCode,
+  PermissionKey,
 } from "@avuny/contracts"
 import type {
   NewTaxClass,
@@ -39,6 +40,7 @@ export interface TaxRepository {
   /** Locks the code row for the rest of the transaction, so two rate writers serialize. */
   lockCode(orgId: string, id: string, tx: Tx): Promise<TaxCode | null>
   insertCode(orgId: string, values: Omit<NewTaxCode, "orgId" | "id">, tx?: Tx): Promise<{ ok: true; row: TaxCode } | { ok: false; reason: "code_taken" }>
+  deleteCode(orgId: string, id: string, tx?: Tx): Promise<boolean>
   updateCode(
     orgId: string,
     id: string,
@@ -52,6 +54,20 @@ export interface TaxRepository {
   closeRate(orgId: string, rateId: string, effectiveTo: string, tx?: Tx): Promise<void>
 
   findGroup(orgId: string, id: string, tx?: Tx): Promise<{ group: TaxGroup; members: TaxGroupMember[] } | null>
+  listGroups(orgId: string, tx?: Tx): Promise<TaxGroup[]>
+  updateGroup(
+    orgId: string,
+    id: string,
+    patch: Partial<Pick<TaxGroup, "nameEn" | "nameAr" | "status">>,
+    tx?: Tx
+  ): Promise<TaxGroup | null>
+  replaceGroupMembers(
+    orgId: string,
+    groupId: string,
+    members: readonly { taxCodeId: string; position: number; base: "NET" | "NET_PLUS_PREVIOUS" }[],
+    tx?: Tx
+  ): Promise<TaxGroupMember[]>
+  deleteGroup(orgId: string, id: string, tx?: Tx): Promise<boolean>
   insertGroup(
     orgId: string,
     group: { code: string; nameEn: string; nameAr: string; status: TaxCodeStatus },
@@ -60,12 +76,33 @@ export interface TaxRepository {
   ): Promise<{ ok: true; group: TaxGroup; members: TaxGroupMember[] } | { ok: false; reason: "code_taken" }>
 
   findClass(orgId: string, id: string, tx?: Tx): Promise<TaxClass | null>
+  listClasses(orgId: string, tx?: Tx): Promise<TaxClass[]>
+  updateClass(
+    orgId: string,
+    id: string,
+    patch: Partial<Pick<TaxClass, "nameEn" | "nameAr" | "isActive">>,
+    tx?: Tx
+  ): Promise<TaxClass | null>
+  deleteClass(orgId: string, id: string, tx?: Tx): Promise<boolean>
+  /** References from rules (item or party class) and party profiles. A class in use is not deleted. */
+  countClassRefs(orgId: string, id: string, tx?: Tx): Promise<number>
   insertClass(orgId: string, values: Omit<NewTaxClass, "orgId" | "id">, tx?: Tx): Promise<{ ok: true; row: TaxClass } | { ok: false; reason: "code_taken" }>
 
   listActiveRules(orgId: string, taxDate: string, tx?: Tx): Promise<TaxRule[]>
+  listRules(orgId: string, tx?: Tx): Promise<TaxRule[]>
+  updateRule(
+    orgId: string,
+    id: string,
+    patch: Partial<Omit<NewTaxRule, "orgId" | "id">>,
+    tx?: Tx
+  ): Promise<{ ok: true; row: TaxRule } | { ok: false; reason: "priority_taken" | "not_found" }>
+  deleteRule(orgId: string, id: string, tx?: Tx): Promise<boolean>
   insertRule(orgId: string, values: Omit<NewTaxRule, "orgId" | "id">, tx?: Tx): Promise<{ ok: true; row: TaxRule } | { ok: false; reason: "priority_taken" }>
 
   findPartyProfile(orgId: string, partyId: string, tx?: Tx): Promise<TaxPartyProfile | null>
+  findPartyProfileById(orgId: string, id: string, tx?: Tx): Promise<TaxPartyProfile | null>
+  listPartyProfiles(orgId: string, tx?: Tx): Promise<TaxPartyProfile[]>
+  deletePartyProfile(orgId: string, id: string, tx?: Tx): Promise<boolean>
   upsertPartyProfile(orgId: string, values: Omit<NewTaxPartyProfile, "orgId" | "id">, tx?: Tx): Promise<TaxPartyProfile>
 
   findPolicy(orgId: string, tx?: Tx): Promise<TaxPolicy | null>
@@ -75,16 +112,17 @@ export interface TaxRepository {
   listTaxLines(orgId: string, documentType: TaxDocumentType, documentId: string, tx?: Tx): Promise<TaxLine[]>
 }
 
-export type TaxAction = "read" | "write" | "signoff"
+/**
+ * The permission key a service method checks, e.g. `create:tax-code`. `signoff:tax-code` is a
+ * separate permission from any write (T13) and a bot actor never holds it (D-TAX-3).
+ */
+export type TaxAction = PermissionKey
 
 export interface TaxServiceDeps {
   repository: TaxRepository
   /** Wraps one database transaction. */
   transaction: <T>(fn: (tx: Tx) => Promise<T>) => Promise<T>
-  /**
-   * Whether the actor may do the action. Wired to the RBAC permissions in the routes phase (T3).
-   * `signoff` is a separate permission from `write` (T13) and a bot actor never holds it (D-TAX-3).
-   */
+  /** Whether the actor holds the permission key inside the organization. Wired to RBAC in deps. */
   authorize: (actorId: string, orgId: string, action: TaxAction) => Promise<boolean>
   activityLog: {
     record(entry: { orgId: string; actorId: string; action: string; resourceId: string; metadata?: Record<string, unknown> }): Promise<unknown>

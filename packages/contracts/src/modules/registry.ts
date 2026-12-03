@@ -882,6 +882,107 @@ export const MODULES = {
       ...IMPORT_EXPORT,
     },
   },
+  // -- tax -----------------------------------------------------------------
+  // Tax (issue #479, docs/modules/tax/REGISTRY.md): standalone product
+  // module `tax` (D-TAX-9). One sidebar entry under the accounting group
+  // (D-TAX-7) on tax_code; the other resources are managed inside that
+  // page. `list` is a distinct action (lead precedent). `signoff` is the
+  // separate statutory sign-off permission (D-TAX-3, T13); activate and
+  // deactivate log events but check `update:tax_code`. Bracket sets belong
+  // to payroll and reports land in T7; both are registered here so their
+  // permissions and events exist when the code arrives.
+  tax_code: {
+    product: "tax",
+    sidebar: {
+      group: "accounting",
+      icon: "percent",
+      path: "/tax",
+      label: { en: "Tax", ar: "الضرائب" },
+      requiresModuleEnabled: true,
+    },
+    actions: {
+      list: { permission: true },
+      create: { permission: true, event: "created" },
+      read: { permission: true },
+      update: { permission: true, event: "updated" },
+      delete: { permission: true, event: "deleted" },
+      signoff: { permission: true, event: "signed_off" },
+      activate: { event: "activated" },
+      deactivate: { event: "deactivated" },
+    },
+  },
+  tax_rate: {
+    product: "tax",
+    actions: {
+      list: { permission: true },
+      create: { permission: true, event: "created" },
+      read: { permission: true },
+    },
+  },
+  tax_group: {
+    product: "tax",
+    actions: {
+      list: { permission: true },
+      create: { permission: true, event: "created" },
+      read: { permission: true },
+      update: { permission: true, event: "updated" },
+      delete: { permission: true, event: "deleted" },
+    },
+  },
+  tax_rule: {
+    product: "tax",
+    actions: {
+      list: { permission: true },
+      create: { permission: true, event: "created" },
+      read: { permission: true },
+      update: { permission: true, event: "updated" },
+      delete: { permission: true, event: "deleted" },
+    },
+  },
+  tax_class: {
+    product: "tax",
+    actions: {
+      list: { permission: true },
+      create: { permission: true, event: "created" },
+      read: { permission: true },
+      update: { permission: true, event: "updated" },
+      delete: { permission: true, event: "deleted" },
+    },
+  },
+  tax_party_profile: {
+    product: "tax",
+    actions: {
+      list: { permission: true },
+      create: { permission: true, event: "created" },
+      read: { permission: true },
+      update: { permission: true, event: "updated" },
+      delete: { permission: true, event: "deleted" },
+    },
+  },
+  tax_bracket_set: {
+    product: "tax",
+    actions: {
+      list: { permission: true },
+      create: { permission: true, event: "created" },
+      read: { permission: true },
+      update: { permission: true, event: "updated" },
+      signoff: { permission: true, event: "signed_off" },
+    },
+  },
+  tax_policy: {
+    product: "tax",
+    actions: {
+      read: { permission: true },
+      update: { permission: true, event: "updated" },
+    },
+  },
+  tax_report: {
+    product: "tax",
+    actions: {
+      read: { permission: true },
+    },
+  },
+
   // -- offline sync --------------------------------------------------------
   // No sidebar entry: sync has no web page. The phone replays its
   // outbox through POST /sync/mutations and pulls deltas from

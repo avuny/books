@@ -93,10 +93,29 @@ describe("tax service", () => {
   let allowed: Record<string, TaxAction[]>
   let svc: ReturnType<typeof createTaxService>
 
+  const ALL_WRITES: TaxAction[] = [
+    "create:tax-code",
+    "update:tax-code",
+    "delete:tax-code",
+    "create:tax-rate",
+    "create:tax-group",
+    "update:tax-group",
+    "delete:tax-group",
+    "create:tax-class",
+    "update:tax-class",
+    "delete:tax-class",
+    "create:tax-rule",
+    "update:tax-rule",
+    "delete:tax-rule",
+    "update:tax-party-profile",
+    "delete:tax-party-profile",
+    "update:tax-policy",
+  ]
+
   beforeEach(() => {
     fake = new Fake()
     audits = []
-    allowed = { [PERSON]: ["read", "write", "signoff"], [BOT]: ["read", "write"] }
+    allowed = { [PERSON]: [...ALL_WRITES, "signoff:tax-code"], [BOT]: [...ALL_WRITES] }
     svc = createTaxService({
       repository: fake as unknown as TaxRepository,
       transaction: (fn) => fn(tx),
@@ -130,9 +149,9 @@ describe("tax service", () => {
   })
 
   it("needs permission for each write and a separate permission for sign-off (T13)", async () => {
-    allowed[BOT] = ["read"]
+    allowed[BOT] = []
     expect(code(await svc.createCode(BOT, ORG, { code: "X", nameEn: "x", nameAr: "x", kind: "OTHER", direction: "SALES", behavior: "ADDED" }))).toBe(RoleErrorCode.ROLE_PERMISSION_DENIED)
-    allowed[BOT] = ["read", "write"]
+    allowed[BOT] = [...ALL_WRITES]
     const c = await mkCode()
     expect(code(await svc.signOffCode(BOT, ORG, c.id))).toBe(RoleErrorCode.ROLE_PERMISSION_DENIED)
     expect(fake.codes[0]?.signedOffBy).toBeNull()

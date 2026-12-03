@@ -207,5 +207,121 @@ export function createTaxRepository({ db }: { db: DB }): TaxRepository {
         .where(and(eq(taxLines.orgId, orgId), eq(taxLines.documentType, documentType), eq(taxLines.documentId, documentId)))
         .orderBy(asc(taxLines.lineId), asc(taxLines.position))
     },
+
+    async deleteCode(orgId, id, tx) {
+      const rows = await ex(tx)
+        .delete(taxCodes)
+        .where(and(eq(taxCodes.orgId, orgId), eq(taxCodes.id, id)))
+        .returning({ id: taxCodes.id })
+      return rows.length > 0
+    },
+
+    async listGroups(orgId, tx) {
+      return ex(tx).select().from(taxGroups).where(eq(taxGroups.orgId, orgId)).orderBy(asc(taxGroups.code))
+    },
+    async updateGroup(orgId, id, patch, tx) {
+      const [row] = await ex(tx)
+        .update(taxGroups)
+        .set(patch)
+        .where(and(eq(taxGroups.orgId, orgId), eq(taxGroups.id, id)))
+        .returning()
+      return row ?? null
+    },
+    async replaceGroupMembers(orgId, groupId, members, tx) {
+      await ex(tx)
+        .delete(taxGroupMembers)
+        .where(and(eq(taxGroupMembers.orgId, orgId), eq(taxGroupMembers.groupId, groupId)))
+      if (members.length === 0) return []
+      return ex(tx)
+        .insert(taxGroupMembers)
+        .values(members.map((m) => ({ ...m, orgId, groupId })))
+        .returning()
+    },
+    async deleteGroup(orgId, id, tx) {
+      const run = async (t: Tx | DB) => {
+        await t
+          .delete(taxGroupMembers)
+          .where(and(eq(taxGroupMembers.orgId, orgId), eq(taxGroupMembers.groupId, id)))
+        const rows = await t
+          .delete(taxGroups)
+          .where(and(eq(taxGroups.orgId, orgId), eq(taxGroups.id, id)))
+          .returning({ id: taxGroups.id })
+        return rows.length > 0
+      }
+      return tx ? run(tx) : db.transaction((t) => run(t))
+    },
+
+    async listClasses(orgId, tx) {
+      return ex(tx).select().from(taxClasses).where(eq(taxClasses.orgId, orgId)).orderBy(asc(taxClasses.kind), asc(taxClasses.code))
+    },
+    async updateClass(orgId, id, patch, tx) {
+      const [row] = await ex(tx)
+        .update(taxClasses)
+        .set(patch)
+        .where(and(eq(taxClasses.orgId, orgId), eq(taxClasses.id, id)))
+        .returning()
+      return row ?? null
+    },
+    async deleteClass(orgId, id, tx) {
+      const rows = await ex(tx)
+        .delete(taxClasses)
+        .where(and(eq(taxClasses.orgId, orgId), eq(taxClasses.id, id)))
+        .returning({ id: taxClasses.id })
+      return rows.length > 0
+    },
+    async countClassRefs(orgId, id, tx) {
+      const [ruleRefs] = await ex(tx)
+        .select({ n: sql<number>`count(*)::int` })
+        .from(taxRules)
+        .where(and(eq(taxRules.orgId, orgId), or(eq(taxRules.itemClassId, id), eq(taxRules.partyClassId, id))))
+      const [profileRefs] = await ex(tx)
+        .select({ n: sql<number>`count(*)::int` })
+        .from(taxPartyProfiles)
+        .where(and(eq(taxPartyProfiles.orgId, orgId), eq(taxPartyProfiles.partyClassId, id)))
+      return (ruleRefs?.n ?? 0) + (profileRefs?.n ?? 0)
+    },
+
+    async listRules(orgId, tx) {
+      return ex(tx).select().from(taxRules).where(eq(taxRules.orgId, orgId)).orderBy(asc(taxRules.priority))
+    },
+    async updateRule(orgId, id, patch, tx) {
+      try {
+        const [row] = await ex(tx)
+          .update(taxRules)
+          .set(patch)
+          .where(and(eq(taxRules.orgId, orgId), eq(taxRules.id, id)))
+          .returning()
+        return row ? { ok: true as const, row } : { ok: false as const, reason: "not_found" as const }
+      } catch (err) {
+        if (isUniqueViolation(err, "ux_tax_rule_org_priority")) return { ok: false as const, reason: "priority_taken" as const }
+        throw err
+      }
+    },
+    async deleteRule(orgId, id, tx) {
+      const rows = await ex(tx)
+        .delete(taxRules)
+        .where(and(eq(taxRules.orgId, orgId), eq(taxRules.id, id)))
+        .returning({ id: taxRules.id })
+      return rows.length > 0
+    },
+
+    async listPartyProfiles(orgId, tx) {
+      return ex(tx).select().from(taxPartyProfiles).where(eq(taxPartyProfiles.orgId, orgId)).orderBy(asc(taxPartyProfiles.createdAt))
+    },
+    async findPartyProfileById(orgId, id, tx) {
+      const [row] = await ex(tx)
+        .select()
+        .from(taxPartyProfiles)
+        .where(and(eq(taxPartyProfiles.orgId, orgId), eq(taxPartyProfiles.id, id)))
+        .limit(1)
+      return row ?? null
+    },
+    async deletePartyProfile(orgId, id, tx) {
+      const rows = await ex(tx)
+        .delete(taxPartyProfiles)
+        .where(and(eq(taxPartyProfiles.orgId, orgId), eq(taxPartyProfiles.id, id)))
+        .returning({ id: taxPartyProfiles.id })
+      return rows.length > 0
+    },
   }
 }

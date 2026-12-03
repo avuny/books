@@ -7,7 +7,8 @@
 | T0 findings | Done, below |
 | T1 pure calculator and property tests | PR 1 (this PR). `packages/contracts/src/tax/`. CI is the only proof for integration, nothing integration-level in this phase |
 | T2 DB and service | PR 2: migration `0080_tax_core` (numbered at branch time, recheck at merge, D-9), schema `packages/db/src/schema/tax`, server module `apps/server/src/api/modules/tax` (repository, service, `TaxCalculationPort`), unit specs. Integration and tenant isolation tests are written but CI is the only proof, not run locally (no Postgres here) |
-| T3, T4 | Not started |
+| T3 API and registry | PR 3 (this PR). Permission catalog, error map, mappers, hono routes (`/organizations/{orgId}/tax/...`), module gate, sidebar map, contracts registry entries, en/ar locales, route integration tests (CI is the only proof, no Postgres here) |
+| T4 | Not started |
 | T5 to T7, consumers M1 to M8 | Not started |
 | Statutory figures | None entered. Tests use named TEST fixtures only. Sign-off by Khaled or his accountant (D-TAX-3) |
 
@@ -33,3 +34,12 @@
 - Sign-off: `signed_off_by` and `signed_off_at` on the code, a CHECK refuses ACTIVE on a statutory kind without them, the service needs the separate `signoff` action. The service takes an `authorize` function, T3 binds it to the RBAC permissions (`signoff:tax_code` etc.). Nothing here activates a statutory figure and no rate is seeded.
 - `TaxCalculationPort.calculate` returns the calculation plus snapshot rows. The owning document writes them with `writeSnapshot` in its own transaction (T12). One call per document.
 - Not wired yet (T3): routes, permission catalog entries, sidebar, registry, activity-log action names (the service passes `tax_code.created` style strings), locale files for the new error codes.
+
+## T3 notes
+- Permission catalog: `tax.permissions.ts` maps every registry action to a `PermissionKey` (`list/create/read/update/delete/signoff` per resource). The service's `can()` calls now use the precise keys; T2's broad `write` action is gone.
+- Routes: one hono file per resource under `hono-routes/`, mounted at `/organizations/{orgId}/tax` in `routes.ts`. Codes CRUD plus signoff/activate/deactivate, rates list/create, groups CRUD plus activate/deactivate with member replacement, classes CRUD, rules CRUD, party profiles list/upsert/read/delete, policy read/update, `POST /calculate` (preview, `read:tax-code`). Bracket sets stay deferred to payroll (M7), reports to T7.
+- Error maps are per route (payment-term precedent): `pickTaxErrors(...)` in `tax.error-map.ts` keeps each route's error statuses inside its declared OpenAPI responses. New codes `TAX_CODE_NOT_DRAFT`, `TAX_GROUP_NOT_DRAFT`, `TAX_CLASS_IN_USE`, `TAX_RULE_NOT_FOUND`, `TAX_PARTY_PROFILE_NOT_FOUND` with en/ar messages.
+- Deletes stay conservative: codes only while DRAFT with no rates, groups only while DRAFT, classes blocked while referenced (`TAX_CLASS_IN_USE`). Updates to codes/groups/rules/classes revalidate references (`validateGroupMembers`, `validateRuleRefs`).
+- Registry: 9 tax module entries (codes with sidebar under the accounting group, rates, groups, rules, classes, party profiles, bracket sets with signoff, policy read/update, report read). `plannedModules` no longer lists tax. Sidebar key `taxCode` under `tax-code`, module gate `tax: ["tax"]`.
+- Locales: 9 resource labels plus the signoff action in en.json and ar.json.
+- Tenant isolation: every repository query filters `org_id`; the int tests create a second org and cross-check reads, writes and activation. CI runs them against Postgres.

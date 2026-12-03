@@ -37,6 +37,7 @@ export const sidebarOptionResources = {
   billOfMaterials: "bill-of-materials",
   warehouse: "warehouse",
   accounting: "accounting",
+  taxCode: "tax-code",
   organizationUser: "organization-user",
   // report: "report",
   // receipt: "receipt",

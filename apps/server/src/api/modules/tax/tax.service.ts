@@ -62,7 +62,7 @@ export function createTaxService(deps: TaxServiceDeps) {
   /* ---------- codes ---------- */
 
   async function createCode(actorId: string, orgId: string, input: CreateTaxCodeInput): Promise<Result<TaxCode, Code>> {
-    if (!(await can(actorId, orgId, "write"))) return forbidden()
+    if (!(await can(actorId, orgId, "create:tax-code"))) return forbidden()
     const r = await repo.insertCode(orgId, {
       code: input.code.trim(),
       nameEn: input.nameEn.trim(),
@@ -82,7 +82,7 @@ export function createTaxService(deps: TaxServiceDeps) {
 
   /** Records a person's sign-off. Needs the separate sign-off permission, never granted to a bot (T13, D-TAX-3). */
   async function signOffCode(actorId: string, orgId: string, taxCodeId: string): Promise<Result<TaxCode, Code>> {
-    if (!(await can(actorId, orgId, "signoff"))) return forbidden()
+    if (!(await can(actorId, orgId, "signoff:tax-code"))) return forbidden()
     const code = await repo.findCodeById(orgId, taxCodeId)
     if (!code) return failWith(Err.TAX_CODE_NOT_FOUND)
     const row = await repo.updateCode(orgId, taxCodeId, { signedOffBy: actorId, signedOffAt: new Date() })
@@ -93,7 +93,7 @@ export function createTaxService(deps: TaxServiceDeps) {
 
   /** DRAFT or INACTIVE to ACTIVE. A statutory kind needs a recorded sign-off first (SPEC section 6). */
   async function activateCode(actorId: string, orgId: string, taxCodeId: string): Promise<Result<TaxCode, Code>> {
-    if (!(await can(actorId, orgId, "write"))) return forbidden()
+    if (!(await can(actorId, orgId, "update:tax-code"))) return forbidden()
     const code = await repo.findCodeById(orgId, taxCodeId)
     if (!code) return failWith(Err.TAX_CODE_NOT_FOUND)
     if (isStatutory(code.kind as TaxCodeKind) && (!code.signedOffBy || !code.signedOffAt)) return failWith(Err.TAX_SIGNOFF_REQUIRED)
@@ -105,13 +105,47 @@ export function createTaxService(deps: TaxServiceDeps) {
 
   /** Hides the code from new documents. Existing documents keep it (T15). */
   async function deactivateCode(actorId: string, orgId: string, taxCodeId: string): Promise<Result<TaxCode, Code>> {
-    if (!(await can(actorId, orgId, "write"))) return forbidden()
+    if (!(await can(actorId, orgId, "update:tax-code"))) return forbidden()
     const code = await repo.findCodeById(orgId, taxCodeId)
     if (!code) return failWith(Err.TAX_CODE_NOT_FOUND)
     const row = await repo.updateCode(orgId, taxCodeId, { status: "INACTIVE" })
     if (!row) return failWith(Err.TAX_CODE_NOT_FOUND)
     await audit(orgId, actorId, "tax_code.deactivated", taxCodeId, { before: { status: code.status }, after: { status: "INACTIVE" } })
     return done(row)
+  }
+
+  /** Names, recoverable flag and source reference. Kind, direction and behavior never change. */
+  async function updateCode(
+    actorId: string,
+    orgId: string,
+    taxCodeId: string,
+    patch: { nameEn?: string; nameAr?: string; recoverable?: boolean; sourceRef?: string | null }
+  ): Promise<Result<TaxCode, Code>> {
+    if (!(await can(actorId, orgId, "update:tax-code"))) return forbidden()
+    const code = await repo.findCodeById(orgId, taxCodeId)
+    if (!code) return failWith(Err.TAX_CODE_NOT_FOUND)
+    const set: Parameters<TaxServiceDeps["repository"]["updateCode"]>[2] = {}
+    if (patch.nameEn !== undefined) set.nameEn = patch.nameEn.trim()
+    if (patch.nameAr !== undefined) set.nameAr = patch.nameAr.trim()
+    if (patch.recoverable !== undefined) set.recoverable = patch.recoverable
+    if (patch.sourceRef !== undefined) set.sourceRef = patch.sourceRef
+    const row = await repo.updateCode(orgId, taxCodeId, set)
+    if (!row) return failWith(Err.TAX_CODE_NOT_FOUND)
+    await audit(orgId, actorId, "tax_code.updated", taxCodeId, { before: code, after: row })
+    return done(row)
+  }
+
+  /** Draft only, and never once it carries rates (T15: a used code is never deleted). */
+  async function deleteCode(actorId: string, orgId: string, taxCodeId: string): Promise<Result<true, Code>> {
+    if (!(await can(actorId, orgId, "delete:tax-code"))) return forbidden()
+    const code = await repo.findCodeById(orgId, taxCodeId)
+    if (!code) return failWith(Err.TAX_CODE_NOT_FOUND)
+    if (code.status !== "DRAFT") return failWith(Err.TAX_CODE_NOT_DRAFT)
+    const rates = await repo.listRates(orgId, taxCodeId)
+    if (rates.length > 0) return failWith(Err.TAX_CODE_NOT_DRAFT)
+    await repo.deleteCode(orgId, taxCodeId)
+    await audit(orgId, actorId, "tax_code.deleted", taxCodeId, { before: { code: code.code, kind: code.kind } })
+    return done(true)
   }
 
   /* ---------- rates ---------- */
@@ -122,7 +156,7 @@ export function createTaxService(deps: TaxServiceDeps) {
    * A rate on a statutory code is data entered by a person: this method never invents a figure.
    */
   async function createRate(actorId: string, orgId: string, input: CreateTaxRateInput): Promise<Result<TaxRate, Code>> {
-    if (!(await can(actorId, orgId, "write"))) return forbidden()
+    if (!(await can(actorId, orgId, "create:tax-rate"))) return forbidden()
     return deps.transaction(async (tx) => {
       const code = await repo.lockCode(orgId, input.taxCodeId, tx)
       if (!code) return failWith(Err.TAX_CODE_NOT_FOUND)
@@ -152,7 +186,7 @@ export function createTaxService(deps: TaxServiceDeps) {
     orgId: string,
     input: { code: string; nameEn: string; nameAr: string; members: readonly { taxCodeId: string; base?: "NET" | "NET_PLUS_PREVIOUS" }[] }
   ): Promise<Result<{ group: TaxGroup; members: TaxGroupMember[] }, Code>> {
-    if (!(await can(actorId, orgId, "write"))) return forbidden()
+    if (!(await can(actorId, orgId, "create:tax-group"))) return forbidden()
     if (input.members.length === 0) return failWith(Err.TAX_GROUP_INVALID)
     const ids = input.members.map((m) => m.taxCodeId)
     if (new Set(ids).size !== ids.length) return failWith(Err.TAX_GROUP_INVALID)
@@ -172,16 +206,125 @@ export function createTaxService(deps: TaxServiceDeps) {
     return done({ group: r.group, members: r.members })
   }
 
+  /** Validates group members the way createGroup does: non-empty, distinct, existing, never mixed behavior. */
+  async function validateGroupMembers(
+    orgId: string,
+    members: readonly { taxCodeId: string; base?: "NET" | "NET_PLUS_PREVIOUS" }[]
+  ): Promise<Result<true, Code>> {
+    if (members.length === 0) return failWith(Err.TAX_GROUP_INVALID)
+    const ids = members.map((m) => m.taxCodeId)
+    if (new Set(ids).size !== ids.length) return failWith(Err.TAX_GROUP_INVALID)
+    const codes = await repo.findCodesByIds(orgId, ids)
+    if (codes.length !== ids.length) return failWith(Err.TAX_CODE_NOT_FOUND)
+    const added = codes.some((c) => c.behavior === "ADDED")
+    const included = codes.some((c) => c.behavior === "INCLUDED")
+    if (added && included) return failWith(Err.TAX_GROUP_INVALID)
+    return done(true)
+  }
+
+  async function updateGroup(
+    actorId: string,
+    orgId: string,
+    groupId: string,
+    patch: { nameEn?: string; nameAr?: string; members?: readonly { taxCodeId: string; base?: "NET" | "NET_PLUS_PREVIOUS" }[] }
+  ): Promise<Result<{ group: TaxGroup; members: TaxGroupMember[] }, Code>> {
+    if (!(await can(actorId, orgId, "update:tax-group"))) return forbidden()
+    const before = await repo.findGroup(orgId, groupId)
+    if (!before) return failWith(Err.TAX_GROUP_NOT_FOUND)
+    if (patch.members) {
+      const valid = await validateGroupMembers(orgId, patch.members)
+      if (!valid.success) return valid
+    }
+    const r = await deps.transaction(async (tx) => {
+      const set: Parameters<TaxServiceDeps["repository"]["updateGroup"]>[2] = {}
+      if (patch.nameEn !== undefined) set.nameEn = patch.nameEn.trim()
+      if (patch.nameAr !== undefined) set.nameAr = patch.nameAr.trim()
+      const group = Object.keys(set).length > 0 ? await repo.updateGroup(orgId, groupId, set, tx) : before.group
+      if (!group) return null
+      const members = patch.members
+        ? await repo.replaceGroupMembers(orgId, groupId, patch.members.map((m, position) => ({ taxCodeId: m.taxCodeId, position, base: m.base ?? "NET" })), tx)
+        : before.members
+      return { group, members }
+    })
+    if (!r) return failWith(Err.TAX_GROUP_NOT_FOUND)
+    await audit(orgId, actorId, "tax_group.updated", groupId, { before: { nameEn: before.group.nameEn, nameAr: before.group.nameAr, members: before.members.map((m) => m.taxCodeId) }, after: { nameEn: r.group.nameEn, nameAr: r.group.nameAr, members: r.members.map((m) => m.taxCodeId) } })
+    return done(r)
+  }
+
+  /** DRAFT or INACTIVE to ACTIVE. Every member code must be ACTIVE first. */
+  async function activateGroup(actorId: string, orgId: string, groupId: string): Promise<Result<TaxGroup, Code>> {
+    if (!(await can(actorId, orgId, "update:tax-group"))) return forbidden()
+    const before = await repo.findGroup(orgId, groupId)
+    if (!before) return failWith(Err.TAX_GROUP_NOT_FOUND)
+    const codes = await repo.findCodesByIds(orgId, before.members.map((m) => m.taxCodeId))
+    if (codes.some((c) => c.status !== "ACTIVE")) return failWith(Err.TAX_CODE_INACTIVE)
+    const row = await repo.updateGroup(orgId, groupId, { status: "ACTIVE" })
+    if (!row) return failWith(Err.TAX_GROUP_NOT_FOUND)
+    await audit(orgId, actorId, "tax_group.updated", groupId, { before: { status: before.group.status }, after: { status: "ACTIVE" } })
+    return done(row)
+  }
+
+  async function deactivateGroup(actorId: string, orgId: string, groupId: string): Promise<Result<TaxGroup, Code>> {
+    if (!(await can(actorId, orgId, "update:tax-group"))) return forbidden()
+    const before = await repo.findGroup(orgId, groupId)
+    if (!before) return failWith(Err.TAX_GROUP_NOT_FOUND)
+    const row = await repo.updateGroup(orgId, groupId, { status: "INACTIVE" })
+    if (!row) return failWith(Err.TAX_GROUP_NOT_FOUND)
+    await audit(orgId, actorId, "tax_group.updated", groupId, { before: { status: before.group.status }, after: { status: "INACTIVE" } })
+    return done(row)
+  }
+
+  /** Draft only: a group a rule resolves to is never deleted. */
+  async function deleteGroup(actorId: string, orgId: string, groupId: string): Promise<Result<true, Code>> {
+    if (!(await can(actorId, orgId, "delete:tax-group"))) return forbidden()
+    const before = await repo.findGroup(orgId, groupId)
+    if (!before) return failWith(Err.TAX_GROUP_NOT_FOUND)
+    if (before.group.status !== "DRAFT") return failWith(Err.TAX_GROUP_NOT_DRAFT)
+    await repo.deleteGroup(orgId, groupId)
+    await audit(orgId, actorId, "tax_group.deleted", groupId, { before: { code: before.group.code } })
+    return done(true)
+  }
+
   async function createClass(
     actorId: string,
     orgId: string,
     input: { kind: TaxClass["kind"]; code: string; nameEn: string; nameAr: string }
   ): Promise<Result<TaxClass, Code>> {
-    if (!(await can(actorId, orgId, "write"))) return forbidden()
+    if (!(await can(actorId, orgId, "create:tax-class"))) return forbidden()
     const r = await repo.insertClass(orgId, { kind: input.kind, code: input.code.trim(), nameEn: input.nameEn.trim(), nameAr: input.nameAr.trim() })
     if (!r.ok) return failWith(Err.TAX_CODE_TAKEN)
     await audit(orgId, actorId, "tax_class.created", r.row.id, { after: { kind: r.row.kind, code: r.row.code } })
     return done(r.row)
+  }
+
+  async function updateClass(
+    actorId: string,
+    orgId: string,
+    classId: string,
+    patch: { nameEn?: string; nameAr?: string; isActive?: boolean }
+  ): Promise<Result<TaxClass, Code>> {
+    if (!(await can(actorId, orgId, "update:tax-class"))) return forbidden()
+    const before = await repo.findClass(orgId, classId)
+    if (!before) return failWith(Err.TAX_CLASS_NOT_FOUND)
+    const set: Parameters<TaxServiceDeps["repository"]["updateClass"]>[2] = {}
+    if (patch.nameEn !== undefined) set.nameEn = patch.nameEn.trim()
+    if (patch.nameAr !== undefined) set.nameAr = patch.nameAr.trim()
+    if (patch.isActive !== undefined) set.isActive = patch.isActive
+    const row = await repo.updateClass(orgId, classId, set)
+    if (!row) return failWith(Err.TAX_CLASS_NOT_FOUND)
+    await audit(orgId, actorId, "tax_class.updated", classId, { before, after: row })
+    return done(row)
+  }
+
+  /** A class referenced by a rule or a party profile is not deleted. */
+  async function deleteClass(actorId: string, orgId: string, classId: string): Promise<Result<true, Code>> {
+    if (!(await can(actorId, orgId, "delete:tax-class"))) return forbidden()
+    const before = await repo.findClass(orgId, classId)
+    if (!before) return failWith(Err.TAX_CLASS_NOT_FOUND)
+    if ((await repo.countClassRefs(orgId, classId)) > 0) return failWith(Err.TAX_CLASS_IN_USE)
+    await repo.deleteClass(orgId, classId)
+    await audit(orgId, actorId, "tax_class.deleted", classId, { before: { kind: before.kind, code: before.code } })
+    return done(true)
   }
 
   async function createRule(
@@ -200,7 +343,7 @@ export function createTaxService(deps: TaxServiceDeps) {
       resultTaxGroupId?: string | null
     }
   ): Promise<Result<TaxRule, Code>> {
-    if (!(await can(actorId, orgId, "write"))) return forbidden()
+    if (!(await can(actorId, orgId, "create:tax-rule"))) return forbidden()
     const hasCode = !!input.resultTaxCodeId
     const hasGroup = !!input.resultTaxGroupId
     if (hasCode === hasGroup) return failWith(Err.TAX_RULE_INVALID)
@@ -233,6 +376,68 @@ export function createTaxService(deps: TaxServiceDeps) {
     return done(r.row)
   }
 
+  /** The result must be exactly one code or group, and the classes must exist with the right kind. */
+  async function validateRuleRefs(
+    orgId: string,
+    refs: { itemClassId?: string | null; partyClassId?: string | null; resultTaxCodeId?: string | null; resultTaxGroupId?: string | null }
+  ): Promise<Result<true, Code>> {
+    if (refs.resultTaxCodeId && !(await repo.findCodeById(orgId, refs.resultTaxCodeId))) return failWith(Err.TAX_CODE_NOT_FOUND)
+    if (refs.resultTaxGroupId && !(await repo.findGroup(orgId, refs.resultTaxGroupId))) return failWith(Err.TAX_GROUP_NOT_FOUND)
+    if (refs.itemClassId) {
+      const c = await repo.findClass(orgId, refs.itemClassId)
+      if (!c) return failWith(Err.TAX_CLASS_NOT_FOUND)
+      if (c.kind !== "ITEM") return failWith(Err.TAX_RULE_INVALID)
+    }
+    if (refs.partyClassId) {
+      const c = await repo.findClass(orgId, refs.partyClassId)
+      if (!c) return failWith(Err.TAX_CLASS_NOT_FOUND)
+      if (c.kind !== "PARTY") return failWith(Err.TAX_RULE_INVALID)
+    }
+    return done(true)
+  }
+
+  async function updateRule(
+    actorId: string,
+    orgId: string,
+    ruleId: string,
+    patch: Partial<{
+      priority: number
+      effectiveFrom: string
+      effectiveTo: string | null
+      direction: TaxDirection | null
+      documentType: TaxDocumentType | null
+      region: string | null
+      itemClassId: string | null
+      partyClassId: string | null
+      resultTaxCodeId: string | null
+      resultTaxGroupId: string | null
+      isActive: boolean
+    }>
+  ): Promise<Result<TaxRule, Code>> {
+    if (!(await can(actorId, orgId, "update:tax-rule"))) return forbidden()
+    const before = (await repo.listRules(orgId)).find((r) => r.id === ruleId) ?? null
+    if (!before) return failWith(Err.TAX_RULE_NOT_FOUND)
+    const next = { ...before, ...patch }
+    const hasCode = !!next.resultTaxCodeId
+    const hasGroup = !!next.resultTaxGroupId
+    if (hasCode === hasGroup) return failWith(Err.TAX_RULE_INVALID)
+    const valid = await validateRuleRefs(orgId, next)
+    if (!valid.success) return fail({ error: valid.error, msg: valid.msg })
+    const r = await repo.updateRule(orgId, ruleId, patch)
+    if (!r.ok) return failWith(Err.TAX_RULE_INVALID)
+    await audit(orgId, actorId, "tax_rule.updated", ruleId, { before, after: r.row })
+    return done(r.row)
+  }
+
+  async function deleteRule(actorId: string, orgId: string, ruleId: string): Promise<Result<true, Code>> {
+    if (!(await can(actorId, orgId, "delete:tax-rule"))) return forbidden()
+    const before = (await repo.listRules(orgId)).find((r) => r.id === ruleId) ?? null
+    if (!before) return failWith(Err.TAX_RULE_NOT_FOUND)
+    await repo.deleteRule(orgId, ruleId)
+    await audit(orgId, actorId, "tax_rule.deleted", ruleId, { before: { priority: before.priority } })
+    return done(true)
+  }
+
   /** Default tax code or group for a line from the rules, by the line's tax date. Null when no rule matches. */
   async function resolveDefault(orgId: string, taxDate: string, ctx: RuleContext): Promise<{ taxCodeId: string | null; taxGroupId: string | null } | null> {
     const rules = await repo.listActiveRules(orgId, taxDate)
@@ -245,15 +450,25 @@ export function createTaxService(deps: TaxServiceDeps) {
     orgId: string,
     input: Parameters<TaxServiceDeps["repository"]["upsertPartyProfile"]>[1]
   ): Promise<Result<TaxPartyProfile, Code>> {
-    if (!(await can(actorId, orgId, "write"))) return forbidden()
+    if (!(await can(actorId, orgId, "update:tax-party-profile"))) return forbidden()
     if (input.partyClassId) {
       const c = await repo.findClass(orgId, input.partyClassId)
       if (!c) return failWith(Err.TAX_CLASS_NOT_FOUND)
       if (c.kind !== "PARTY") return failWith(Err.TAX_RULE_INVALID)
     }
+    const existing = await repo.findPartyProfile(orgId, input.partyId)
     const row = await repo.upsertPartyProfile(orgId, input)
-    await audit(orgId, actorId, "tax_party_profile.updated", row.id, { partyId: row.partyId })
+    await audit(orgId, actorId, existing ? "tax_party_profile.updated" : "tax_party_profile.created", row.id, { partyId: row.partyId })
     return done(row)
+  }
+
+  async function deletePartyProfile(actorId: string, orgId: string, profileId: string): Promise<Result<true, Code>> {
+    if (!(await can(actorId, orgId, "delete:tax-party-profile"))) return forbidden()
+    const before = await repo.findPartyProfileById(orgId, profileId)
+    if (!before) return failWith(Err.TAX_PARTY_PROFILE_NOT_FOUND)
+    await repo.deletePartyProfile(orgId, profileId)
+    await audit(orgId, actorId, "tax_party_profile.deleted", profileId, { partyId: before.partyId })
+    return done(true)
   }
 
   async function getPolicy(orgId: string): Promise<{ roundingMode: TaxRoundingMode }> {
@@ -262,7 +477,7 @@ export function createTaxService(deps: TaxServiceDeps) {
   }
 
   async function setPolicy(actorId: string, orgId: string, roundingMode: TaxRoundingMode): Promise<Result<TaxPolicy, Code>> {
-    if (!(await can(actorId, orgId, "write"))) return forbidden()
+    if (!(await can(actorId, orgId, "update:tax-policy"))) return forbidden()
     const before = await getPolicy(orgId)
     const row = await repo.upsertPolicy(orgId, roundingMode)
     await audit(orgId, actorId, "tax_policy.updated", row.id, { before, after: { roundingMode } })
@@ -378,19 +593,37 @@ export function createTaxService(deps: TaxServiceDeps) {
     signOffCode,
     activateCode,
     deactivateCode,
+    updateCode,
+    deleteCode,
     createRate,
     getEffectiveRate,
     createGroup,
+    updateGroup,
+    activateGroup,
+    deactivateGroup,
+    deleteGroup,
     createClass,
+    updateClass,
+    deleteClass,
     createRule,
+    updateRule,
+    deleteRule,
     resolveDefault,
     upsertPartyProfile,
+    deletePartyProfile,
     getPolicy,
     setPolicy,
     calculate,
     writeSnapshot,
+    getCode: (orgId: string, id: string) => repo.findCodeById(orgId, id),
+    getGroup: (orgId: string, id: string) => repo.findGroup(orgId, id),
     listCodes: (orgId: string) => repo.listCodes(orgId),
     listRates: (orgId: string, taxCodeId: string) => repo.listRates(orgId, taxCodeId),
+    listGroups: (orgId: string) => repo.listGroups(orgId),
+    listClasses: (orgId: string) => repo.listClasses(orgId),
+    listRules: (orgId: string) => repo.listRules(orgId),
+    listPartyProfiles: (orgId: string) => repo.listPartyProfiles(orgId),
+    getPartyProfile: (orgId: string, id: string) => repo.findPartyProfileById(orgId, id),
     listTaxLines: (orgId: string, documentType: TaxDocumentType, documentId: string) => repo.listTaxLines(orgId, documentType, documentId),
   }
 }

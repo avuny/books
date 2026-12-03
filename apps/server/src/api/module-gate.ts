@@ -40,6 +40,7 @@ export const MODULE_ROUTE_GROUPS: Readonly<
   party: ["sales", "purchasing"],
   paymentAccount: ["accounting", "sales", "purchasing"],
   paymentTerm: ["purchasing"],
+  tax: ["tax"],
   posSale: ["sales"],
   purchaseOrder: ["purchasing"],
   purchaseReceipt: ["purchasing"],

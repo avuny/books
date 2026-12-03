@@ -434,9 +434,7 @@ export const PRODUCT_MODULES = {
   },
   /**
    * Tax (issue #479, docs/modules/tax/REGISTRY.md): standalone product
-   * module, replaces `feature.tax_rates` (D-TAX-9). The server module
-   * landed ahead of its registry entries, so the registry resources stay
-   * in plannedModules until the routes/registry PR moves them out.
+   * module, replaces `feature.tax_rates` (D-TAX-9).
    */
   tax: {
     label: { en: "Tax", ar: "الضرائب" },
@@ -461,17 +459,6 @@ export const PRODUCT_MODULES = {
     switchable: true,
     defaultOn: true, // D-TAX-9: on by default for new organizations.
     showLocked: true,
-    plannedModules: [
-      "tax_code",
-      "tax_rate",
-      "tax_group",
-      "tax_rule",
-      "tax_class",
-      "tax_party_profile",
-      "tax_bracket_set",
-      "tax_policy",
-      "tax_report",
-    ],
   },
 } as const satisfies Record<ProductModuleKey, unknown> as Record<
   ProductModuleKey,
