@@ -102,9 +102,9 @@ export type SaleOption = {
 }
 
 /** Search active items for the sale field. Empty on failure so the field never throws mid-sale. */
-export async function searchSaleOptions(orgId: string, search: string, warehouseId?: string, signal?: AbortSignal): Promise<SaleOption[]> {
+export async function searchSaleOptions(orgId: string, search: string, warehouseId?: string, locationId?: string, signal?: AbortSignal): Promise<SaleOption[]> {
   try {
-    const res = await listItemSaleOptions(orgId, { search, warehouseId: warehouseId || undefined, limit: 8 }, undefined, signal)
+    const res = await listItemSaleOptions(orgId, { search, warehouseId: warehouseId || undefined, locationId: locationId || undefined, limit: 8 }, undefined, signal)
     return ((res as { data?: { items?: unknown[] } }).data?.items ?? []) as SaleOption[]
   } catch {
     return []
@@ -112,9 +112,9 @@ export async function searchSaleOptions(orgId: string, search: string, warehouse
 }
 
 /** Exact barcode or SKU match, or null. Throws nothing. */
-export async function lookupSaleOption(orgId: string, code: string, warehouseId?: string): Promise<SaleOption | null> {
+export async function lookupSaleOption(orgId: string, code: string, warehouseId?: string, locationId?: string): Promise<SaleOption | null> {
   try {
-    const res = await lookupItemByCode(orgId, { code, warehouseId: warehouseId || undefined })
+    const res = await lookupItemByCode(orgId, { code, warehouseId: warehouseId || undefined, locationId: locationId || undefined })
     return ((res as { data?: unknown }).data ?? null) as SaleOption | null
   } catch {
     return null

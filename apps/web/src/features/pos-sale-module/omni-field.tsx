@@ -10,6 +10,10 @@ import { lookupSaleOption, searchSaleOptions, type SaleOption, type SaleUnit } f
 type Props = {
   orgId: string
   warehouseId?: string
+  /** Stock is counted at this location only. */
+  locationId?: string
+  /** Name of that location, shown under the field so the stock figure has a named source. */
+  locationLabel?: string
   disabled?: boolean
   /** Called once an item and unit are settled. */
   onPick: (item: SaleOption, unit: SaleUnit) => void
@@ -40,7 +44,7 @@ function baseUnitOf(item: SaleOption): SaleUnit {
  * presses Enter). Enter on an exact barcode or SKU adds the item with no extra tap. An item with several units asks
  * which unit before it is added.
  */
-export function OmniField({ orgId, warehouseId, disabled, onPick, focusSignal }: Props) {
+export function OmniField({ orgId, warehouseId, locationId, locationLabel, disabled, onPick, focusSignal }: Props) {
   const { t } = useTranslation("pos-sale")
   const listId = useId()
   const inputRef = useRef<HTMLInputElement>(null)
@@ -62,13 +66,13 @@ export function OmniField({ orgId, warehouseId, disabled, onPick, focusSignal }:
     if (!q) return
     const id = ++seq.current
     const timer = setTimeout(async () => {
-      const found = await searchSaleOptions(orgId, q, warehouseId)
+      const found = await searchSaleOptions(orgId, q, warehouseId, locationId)
       if (id !== seq.current) return
       setOptions(found)
       setActive(-1)
     }, DEBOUNCE_MS)
     return () => clearTimeout(timer)
-  }, [query, orgId, warehouseId])
+  }, [query, orgId, warehouseId, locationId])
 
   const onQueryChange = (value: string) => {
     setQuery(value)
@@ -112,13 +116,13 @@ export function OmniField({ orgId, warehouseId, disabled, onPick, focusSignal }:
     async (raw: string) => {
       const code = raw.trim()
       if (!code) return
-      const hit = await lookupSaleOption(orgId, code, warehouseId)
+      const hit = await lookupSaleOption(orgId, code, warehouseId, locationId)
       if (hit) {
         choose(hit)
         return
       }
       // No exact code: decide from a fresh search, never from a dropdown that may be stale.
-      const found = await searchSaleOptions(orgId, code, warehouseId)
+      const found = await searchSaleOptions(orgId, code, warehouseId, locationId)
       if (found.length === 1) {
         choose(found[0]!)
         return
@@ -127,7 +131,7 @@ export function OmniField({ orgId, warehouseId, disabled, onPick, focusSignal }:
       if (found.length === 0) setNotFound(true)
       else setActive(0)
     },
-    [orgId, warehouseId, choose]
+    [orgId, warehouseId, locationId, choose]
   )
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -180,6 +184,8 @@ export function OmniField({ orgId, warehouseId, disabled, onPick, focusSignal }:
           </Button>
         ) : null}
       </div>
+
+      {locationLabel ? <p className="text-xs text-muted-foreground">{t("ui.stockAt", { location: locationLabel })}</p> : null}
 
       {unitFor ? (
         <div className="absolute inset-x-0 top-full z-20 mt-1 rounded-md border bg-popover p-2 shadow-md" role="group" aria-label={t("ui.chooseUnit", { name: unitFor.name })}>

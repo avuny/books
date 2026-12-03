@@ -95,6 +95,7 @@
     "scanUnavailable": "The camera is not available. Type the code instead.",
     "manualCode": "Type the code",
     "useCode": "Use code",
-    "added": "Added {name}"
+    "added": "Added {name}",
+    "stockAt": "Stock shown for {location}"
   }
 }

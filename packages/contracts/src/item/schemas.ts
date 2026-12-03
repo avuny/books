@@ -276,6 +276,8 @@ export const ITEM_LOOKUP_CODE_MAX_LENGTH = ITEM_BARCODE_MAX_LENGTH
 export const ItemLookupQuerySchema = z.object({
   code: z.string().trim().min(1).max(ITEM_LOOKUP_CODE_MAX_LENGTH),
   warehouseId: id.optional(),
+  /** Count stock at this one location only (wins over the warehouse). */
+  locationId: id.optional(),
 })
 export type ItemLookupQuery = z.infer<typeof ItemLookupQuerySchema>
 
@@ -285,6 +287,8 @@ export const ItemLookupResponseSchema = ItemSaleOptionSchema.nullable()
 export const ItemSaleOptionsQuerySchema = z.object({
   search: z.string().trim().max(ITEM_SEARCH_MAX_LENGTH).optional(),
   warehouseId: id.optional(),
+  /** Count stock at this one location only (wins over the warehouse). */
+  locationId: id.optional(),
   limit: z.coerce.number().int().min(1).max(50).default(20),
 })
 export type ItemSaleOptionsQuery = z.infer<typeof ItemSaleOptionsQuerySchema>

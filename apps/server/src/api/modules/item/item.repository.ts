@@ -287,7 +287,7 @@ export function createItemRepository({ db }: { db: DB }) {
      */
     async findSaleOptions(
       orgId: string,
-      f: { code?: string; search?: string; warehouseId?: string; limit: number },
+      f: { code?: string; search?: string; warehouseId?: string; locationId?: string; limit: number },
       tx?: Tx
     ): Promise<SaleOptionRow[]> {
       const conditions: SQL[] = [eq(items.orgId, orgId), eq(items.isActive, true)]
@@ -296,6 +296,7 @@ export function createItemRepository({ db }: { db: DB }) {
       else if (f.search) conditions.push(searchCondition(f.search))
       const whConditions: SQL[] = [eq(inventoryItems.orgId, items.orgId), eq(inventoryItems.itemId, items.id)]
       whConditions.push(f.warehouseId ? eq(inventoryItems.warehouseId, f.warehouseId) : eq(warehouses.isSystem, false))
+      if (f.locationId) whConditions.push(eq(inventoryItems.locationId, f.locationId))
       const stockSql = sql<string | null>`
         case when ${items.isInventoryTracked} = true then
           coalesce(

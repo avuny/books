@@ -159,7 +159,7 @@ export function NewSale({ orgId, onOpenHistory }: Props) {
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <div className="flex flex-col gap-4 lg:col-span-2">
-          <OmniField orgId={orgId} warehouseId={activeWarehouse || undefined} disabled={pending} onPick={add} focusSignal={focusSignal} />
+          <OmniField orgId={orgId} warehouseId={activeWarehouse || undefined} locationId={effectiveLocation || undefined} locationLabel={locations.find((l) => l.value === effectiveLocation)?.label} disabled={pending} onPick={add} focusSignal={focusSignal} />
 
           <div className="flex flex-col gap-2" data-testid="pos-cart">
             {cart.length === 0 ? (

@@ -210,6 +210,7 @@ export function createItemService(deps: ItemServiceDeps) {
       const [row] = await repo.findSaleOptions(orgId, {
         code: query.code,
         warehouseId: query.warehouseId,
+        locationId: query.locationId,
         limit: 1,
       })
       return ok({ data: row ? toItemSaleOption(row) : null, msg: "Item lookup done" })
@@ -225,6 +226,7 @@ export function createItemService(deps: ItemServiceDeps) {
       const rows = await repo.findSaleOptions(orgId, {
         search: query.search || undefined,
         warehouseId: query.warehouseId,
+        locationId: query.locationId,
         limit: query.limit,
       })
       return ok({ data: { items: rows.map(toItemSaleOption) }, msg: "Item options retrieved" })

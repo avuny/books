@@ -95,6 +95,7 @@
     "scanUnavailable": "الكاميرا غير متاحة. اكتب الرمز بدلاً من ذلك.",
     "manualCode": "اكتب الرمز",
     "useCode": "استخدم الرمز",
-    "added": "تمت إضافة {name}"
+    "added": "تمت إضافة {name}",
+    "stockAt": "المخزون المعروض في {location}"
   }
 }

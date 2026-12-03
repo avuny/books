@@ -693,8 +693,8 @@ describe("itemService", () => {
 
     it("searchSaleOptions passes search, warehouse and limit through", async () => {
       t.repository.findSaleOptions.mockResolvedValue([saleRow()] as never)
-      const res = await t.service.searchSaleOptions("org-1", { search: "ce", warehouseId: "w-1", limit: 20 }, "u1")
-      expect(t.repository.findSaleOptions).toHaveBeenCalledWith("org-1", { search: "ce", warehouseId: "w-1", limit: 20 })
+      const res = await t.service.searchSaleOptions("org-1", { search: "ce", warehouseId: "w-1", locationId: "l-1", limit: 20 }, "u1")
+      expect(t.repository.findSaleOptions).toHaveBeenCalledWith("org-1", { search: "ce", warehouseId: "w-1", locationId: "l-1", limit: 20 })
       expect((res as { data: { items: unknown[] } }).data.items).toHaveLength(1)
     })
   })
