@@ -159,6 +159,9 @@
       "description": "Change the dates, notes or billed quantities of this draft. Set a quantity to 0 to remove the line.",
       "qtyFor": "Quantity for {item}",
       "save": "Save changes"
-    }
+    },
+    "withheld": "Withheld by customer",
+    "netDue": "Net due",
+    "taxDate": "Tax date"
   }
 }
