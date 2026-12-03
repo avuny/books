@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest"
-import { eq, sql } from "drizzle-orm"
-import { organizationEntitlements } from "@avuny/db"
+import { eq, and, sql } from "drizzle-orm"
+import { organizationActivityLogs, organizationEntitlements } from "@avuny/db"
 import { getEntitlementSnapshot } from "@avuny/entitlements"
 import type { CampaignDto, CampaignOffsetListResponse, CampaignRecipientDto, CampaignRecipientOffsetListResponse, CampaignReport } from "@avuny/contracts/campaign"
 import { CampaignErrorCode } from "@avuny/contracts/campaign"
@@ -12,6 +12,7 @@ import {
   createUser,
   createUserWithOrganization,
   disableCrm,
+  disableSales,
   enableCrm,
   expectFailure,
   expectOk,
@@ -106,6 +107,41 @@ describe("campaign routes (integration)", { timeout: 120_000 }, () => {
       }),
       201
     )
+  }
+
+  async function expectNoSalesDocuments(
+    owner: TestUser,
+    org: TestOrganization
+  ): Promise<void> {
+    const orders = expectOk(
+      await owner.api.get<{ total: number }>(
+        `/salesOrder/organizations/${org.id}/sales-orders`,
+        { query: { page: 1, pageSize: 20 } }
+      ),
+      200
+    )
+    expect(orders.total).toBe(0)
+    // The sales-invoices list returns `{ items }` with no `total`.
+    const invoices = expectOk(
+      await owner.api.get<{ items: unknown[] }>(
+        `/salesInvoice/organizations/${org.id}/sales-invoices`
+      ),
+      200
+    )
+    expect(invoices.items).toHaveLength(0)
+  }
+
+  async function listAuditEntries(orgId: string, resourceId: string) {
+    return db
+      .select()
+      .from(organizationActivityLogs)
+      .where(
+        and(
+          eq(organizationActivityLogs.orgId, orgId),
+          eq(organizationActivityLogs.resourceId, resourceId)
+        )
+      )
+      .orderBy(organizationActivityLogs.createdAt, organizationActivityLogs.id)
   }
 
   /* -------------------------------------------------------------- Authentication */
@@ -849,7 +885,90 @@ describe("campaign routes (integration)", { timeout: 120_000 }, () => {
   /* -------------------------------------------------------------- Module gate */
 
   describe("module gate", () => {
-    it("rejects writes while crm is disabled but still serves reads", async () => {
+    it("rejects every campaign write while crm is disabled but still serves reads (CAM-AC6)", async () => {
+      const { owner, org } = await createCrmTenant()
+      const base = campaignBase(org.id)
+      const campaign = await createCampaign(owner, org)
+      const lead = await createLead(owner, org)
+      const added = expectOk(
+        await owner.api.post<CampaignDto>(
+          `${base}/${campaign.id}/recipients`,
+          { json: { leadId: lead.id } }
+        ),
+        201
+      )
+      expect(added.recipientCount).toBe(1)
+      const recipients = expectOk(
+        await owner.api.get<CampaignRecipientOffsetListResponse>(
+          `${base}/${campaign.id}/recipients`,
+          { query: { page: 1, pageSize: 20 } }
+        ),
+        200
+      )
+      const recipientId = recipients.items[0]?.id
+      expect(recipientId).toBeDefined()
+      // Both leads exist before the module is disabled: lead creation is
+      // itself a gated CRM write.
+      const otherLead = await createLead(owner, org)
+      await disableCrm(org.id)
+
+      expectFailure(
+        await owner.api.post(base, {
+          json: { name: "Blocked", channel: "EMAIL", ownerId: owner.id },
+        }),
+        403,
+        CampaignErrorCode.CRM_MODULE_DISABLED
+      )
+      expectFailure(
+        await owner.api.patch(`${base}/${campaign.id}`, {
+          json: { name: "Blocked rename" },
+        }),
+        403,
+        CampaignErrorCode.CRM_MODULE_DISABLED
+      )
+      expectFailure(
+        await owner.api.delete(`${base}/${campaign.id}`),
+        403,
+        CampaignErrorCode.CRM_MODULE_DISABLED
+      )
+      expectFailure(
+        await owner.api.post(`${base}/${campaign.id}/activate`),
+        403,
+        CampaignErrorCode.CRM_MODULE_DISABLED
+      )
+      expectFailure(
+        await owner.api.post(`${base}/${campaign.id}/complete`),
+        403,
+        CampaignErrorCode.CRM_MODULE_DISABLED
+      )
+      expectFailure(
+        await owner.api.post(`${base}/${campaign.id}/cancel`),
+        403,
+        CampaignErrorCode.CRM_MODULE_DISABLED
+      )
+      expectFailure(
+        await owner.api.post(`${base}/${campaign.id}/recipients`, {
+          json: { leadId: otherLead.id },
+        }),
+        403,
+        CampaignErrorCode.CRM_MODULE_DISABLED
+      )
+      expectFailure(
+        await owner.api.delete(
+          `${base}/${campaign.id}/recipients/${recipientId}`
+        ),
+        403,
+        CampaignErrorCode.CRM_MODULE_DISABLED
+      )
+
+      expectOk(await owner.api.get<CampaignDto>(`${base}/${campaign.id}`), 200)
+      expectOk(
+        await owner.api.get<CampaignReport>(`${base}/${campaign.id}/report`),
+        200
+      )
+    })
+
+    it("retains data while disabled and restores writes on re-enable (CAM-AC6)", async () => {
       const { owner, org } = await createCrmTenant()
       const base = campaignBase(org.id)
       const campaign = await createCampaign(owner, org)
@@ -862,17 +981,202 @@ describe("campaign routes (integration)", { timeout: 120_000 }, () => {
         403,
         CampaignErrorCode.CRM_MODULE_DISABLED
       )
-      expectFailure(
-        await owner.api.post(`${base}/${campaign.id}/activate`),
-        403,
-        CampaignErrorCode.CRM_MODULE_DISABLED
+      const retained = expectOk(
+        await owner.api.get<CampaignDto>(`${base}/${campaign.id}`),
+        200
       )
+      expect(retained.name).toBe(campaign.name)
 
-      expectOk(await owner.api.get<CampaignDto>(`${base}/${campaign.id}`), 200)
+      await enableCrm(org.id)
+      await createCampaign(owner, org)
       expectOk(
+        await owner.api.post<CampaignDto>(`${base}/${campaign.id}/activate`),
+        200
+      )
+    })
+  })
+
+  /* ------------------------------------------------------------ Sales disabled (CAM-AC7) */
+
+  describe("sales disabled", () => {
+    it("runs the full campaign flow with Sales disabled and creates no Sales document (CAM-AC7)", async () => {
+      const { owner, org } = await createCrmTenant()
+      await disableSales(org.id)
+      const base = campaignBase(org.id)
+
+      const campaign = await createCampaign(owner, org, {
+        costMinor: "10000",
+        currencyCode: "USD",
+      })
+      await expectOk(
+        await owner.api.post<CampaignDto>(`${base}/${campaign.id}/activate`),
+        200
+      )
+      const lead = await createLead(owner, org, { campaignId: campaign.id })
+      await expectOk(
+        await owner.api.post<CampaignDto>(`${base}/${campaign.id}/recipients`, {
+          json: { leadId: lead.id },
+        }),
+        201
+      )
+      await expectOk(
+        await owner.api.post<CampaignDto>(`${base}/${campaign.id}/complete`),
+        200
+      )
+      const report = expectOk(
         await owner.api.get<CampaignReport>(`${base}/${campaign.id}/report`),
         200
       )
+      expect(report).toMatchObject({
+        campaignId: campaign.id,
+        leadsSourced: 1,
+        convertedLeads: 0,
+        opportunitiesWon: 0,
+      })
+
+      await expectNoSalesDocuments(owner, org)
+    })
+  })
+
+  /* ------------------------------------------------------------ No sales effects (CAM-AC4, CAM-R7) */
+
+  describe("no sales effects", () => {
+    it("creates no Sales document from any campaign action (CAM-AC4, CAM-R7)", async () => {
+      const { owner, org } = await createCrmTenant()
+      const base = campaignBase(org.id)
+      const campaign = await createCampaign(owner, org, {
+        costMinor: "5000",
+        currencyCode: "EUR",
+      })
+      await expectOk(
+        await owner.api.post<CampaignDto>(`${base}/${campaign.id}/activate`),
+        200
+      )
+      const lead = await createLead(owner, org, { campaignId: campaign.id })
+      await expectOk(
+        await owner.api.post<CampaignDto>(`${base}/${campaign.id}/recipients`, {
+          json: { leadId: lead.id },
+        }),
+        201
+      )
+      await expectOk(
+        await owner.api.get<CampaignReport>(`${base}/${campaign.id}/report`),
+        200
+      )
+      await expectOk(
+        await owner.api.post<CampaignDto>(`${base}/${campaign.id}/complete`),
+        200
+      )
+
+      await expectNoSalesDocuments(owner, org)
+    })
+  })
+
+  /* ------------------------------------------------------------ Audit trail (CAM-AC8, CAM-R9) */
+
+  describe("audit trail", () => {
+    it("writes one audit entry per mutation, ids and field names only (CAM-AC8, CAM-R9)", async () => {
+      const { owner, org } = await createCrmTenant()
+      const base = campaignBase(org.id)
+
+      const campaign = await createCampaign(owner, org)
+      await expectOk(
+        await owner.api.patch<CampaignDto>(`${base}/${campaign.id}`, {
+          json: { name: "Renamed campaign" },
+        }),
+        200
+      )
+      await expectOk(
+        await owner.api.post<CampaignDto>(`${base}/${campaign.id}/activate`),
+        200
+      )
+      const lead = await createLead(owner, org)
+      const recipients = expectOk(
+        await owner.api.post<CampaignDto>(`${base}/${campaign.id}/recipients`, {
+          json: { leadId: lead.id },
+        }),
+        201
+      )
+      expect(recipients.recipientCount).toBe(1)
+      const listed = expectOk(
+        await owner.api.get<CampaignRecipientOffsetListResponse>(
+          `${base}/${campaign.id}/recipients`,
+          { query: { page: 1, pageSize: 20 } }
+        ),
+        200
+      )
+      const recipientId = listed.items[0]?.id
+      expect(recipientId).toBeDefined()
+      await expectOk(
+        await owner.api.delete(
+          `${base}/${campaign.id}/recipients/${recipientId}`
+        ),
+        200
+      )
+      await expectOk(
+        await owner.api.post<CampaignDto>(`${base}/${campaign.id}/complete`),
+        200
+      )
+
+      // A second campaign covers cancel; a third covers delete. (Restore
+      // is service-only — no HTTP route exposes it — so its audit entry,
+      // campaign.updated with changedFields ["deletedAt"], is covered by
+      // the service spec's disable matrix, not here.)
+      const cancelled = await createCampaign(owner, org)
+      await expectOk(
+        await owner.api.post<CampaignDto>(`${base}/${cancelled.id}/cancel`),
+        200
+      )
+      const deleted = await createCampaign(owner, org)
+      await expectOk(
+        await owner.api.delete(`${base}/${deleted.id}`),
+        200
+      )
+
+      const entries = await listAuditEntries(org.id, campaign.id)
+      expect(entries.map((e) => e.action)).toEqual([
+        "campaign.created",
+        "campaign.updated",
+        "campaign.activated",
+        "campaign.recipient_added",
+        "campaign.recipient_removed",
+        "campaign.completed",
+      ])
+      for (const entry of entries) {
+        expect(entry.orgId).toBe(org.id)
+        expect(entry.actorId).toBe(owner.id)
+        expect(entry.resource).toBe("campaign")
+        expect(entry.resourceId).toBe(campaign.id)
+        // Metadata carries ids and field names only — no personal data.
+        const metadata = JSON.stringify(entry.metadata ?? {})
+        expect(metadata).not.toContain("Renamed campaign")
+        expect(metadata).not.toContain(lead.contactName)
+      }
+      const updated = entries.find((e) => e.action === "campaign.updated")
+      expect(updated?.metadata).toMatchObject({ changedFields: ["name"] })
+      const activated = entries.find((e) => e.action === "campaign.activated")
+      expect(activated?.metadata).toMatchObject({
+        from: "DRAFT",
+        to: "ACTIVE",
+      })
+      const added = entries.find(
+        (e) => e.action === "campaign.recipient_added"
+      )
+      expect(added?.metadata).toMatchObject({
+        recipientId,
+        addresseeId: lead.id,
+      })
+
+      const cancelledEntries = await listAuditEntries(org.id, cancelled.id)
+      expect(cancelledEntries.map((e) => e.action)).toEqual([
+        "campaign.created",
+        "campaign.cancelled",
+      ])
+      const deletedEntries = await listAuditEntries(org.id, deleted.id)
+      expect(deletedEntries.map((e) => e.action)).toEqual([
+        "campaign.created",
+        "campaign.deleted",
+      ])
     })
   })
 
