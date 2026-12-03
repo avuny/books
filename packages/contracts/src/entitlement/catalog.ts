@@ -94,6 +94,14 @@ export const ENTITLEMENT_FEATURE_CATALOG: readonly CatalogFeatureDefinition[] =
       enforcedBy: "attachment upload route",
       sort: 40,
     },
+    {
+      key: "feature.custom_roles",
+      label: "Custom roles",
+      valueType: "boolean",
+      defaultValue: false,
+      enforcedBy: "role create and update",
+      sort: 50,
+    },
   ]
 
 /** Features that start off for an entitled organization until the owner switches them on (needs setup first). */
