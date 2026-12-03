@@ -316,7 +316,7 @@ export function createItemRepository({ db }: { db: DB }) {
         .where(and(...conditions))
         // A barcode hit outranks a SKU hit when a code matches both.
         .orderBy(
-          ...(f.code !== undefined ? [sql`(${items.barcode} = ${f.code}) desc`] : []),
+          ...(f.code !== undefined ? [sql`coalesce(${items.barcode} = ${f.code}, false) desc`] : []),
           asc(items.name),
           asc(items.id)
         )
