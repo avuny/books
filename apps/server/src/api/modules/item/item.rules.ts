@@ -90,6 +90,32 @@ export function pickUnitChange(
   return null
 }
 
+/**
+ * Update never changes the unit mode, base unit or collection (rule R-A/R-B: only an explicit
+ * migration does). A base unit change on an item with any transaction is the more specific
+ * ITEM_BASE_UNIT_LOCKED (rule R-C); every other unit change is ITEM_UNIT_MODE_LOCKED.
+ */
+export function checkUnitUpdate(
+  change: UnitSource | null,
+  hasAnyTransaction: boolean
+): RuleViolation<Code> | null {
+  if (!change) return null
+  if (change.kind === "base" && hasAnyTransaction)
+    return violation(
+      Err.ITEM_BASE_UNIT_LOCKED,
+      "The base unit cannot change because the item has transactions"
+    )
+  return violation(
+    Err.ITEM_UNIT_MODE_LOCKED,
+    "The unit mode and unit of an item cannot change. Use a unit migration instead"
+  )
+}
+
+/** The mode a create request asks for: derived from the unit field sent. */
+export function modeOfSource(source: UnitSource): "single" | "collection" {
+  return source.kind === "base" ? "single" : "collection"
+}
+
 /** An item needs an existing, active category of its own organization. */
 export function requireCategory<T extends { isActive: boolean }>(
   category: T | null | undefined
@@ -175,6 +201,8 @@ export const itemRules = {
   effectiveTracking,
   selectUnitSource,
   pickUnitChange,
+  checkUnitUpdate,
+  modeOfSource,
   requireCategory,
   requireBaseUnit,
   autoCollectionName,

@@ -7,6 +7,7 @@ import {
   itemInventorySettings,
   itemUnitPrices,
   items,
+  unitCollectionUnits,
   units,
   warehouses,
   type DB,
@@ -51,6 +52,12 @@ export type ItemRow = {
   availableQuantity?: string | null
   /** Prices of non-base units. Filled by findDetail only. */
   unitPrices?: { price: ItemUnitPrice; unit: Unit }[]
+}
+export type SaleOptionRow = {
+  item: Item
+  unit: Unit
+  stockOnHand: string | null
+  units: { unit: Unit; factor: string; sellingPrice: string | null }[]
 }
 export type ItemWriteResult =
   | { ok: true; row: Item }
@@ -273,6 +280,74 @@ export function createItemRepository({ db }: { db: DB }) {
         .limit(f.limit)
     },
 
+    /**
+     * Rows for a sale screen: active items with their base unit, stock on hand (on hand minus reserved,
+     * in the warehouse or in all physical warehouses) and the units of their collection.
+     * `code` is an exact match (barcode first, then SKU case-insensitively); `search` is "contains".
+     */
+    async findSaleOptions(
+      orgId: string,
+      f: { code?: string; search?: string; warehouseId?: string; locationId?: string; limit: number },
+      tx?: Tx
+    ): Promise<SaleOptionRow[]> {
+      const conditions: SQL[] = [eq(items.orgId, orgId), eq(items.isActive, true)]
+      if (f.code !== undefined)
+        conditions.push(or(eq(items.barcode, f.code), sql`lower(${items.sku}) = lower(${f.code})`) as SQL)
+      else if (f.search) conditions.push(searchCondition(f.search))
+      const whConditions: SQL[] = [eq(inventoryItems.orgId, items.orgId), eq(inventoryItems.itemId, items.id)]
+      whConditions.push(f.warehouseId ? eq(inventoryItems.warehouseId, f.warehouseId) : eq(warehouses.isSystem, false))
+      if (f.locationId) whConditions.push(eq(inventoryItems.locationId, f.locationId))
+      const stockSql = sql<string | null>`
+        case when ${items.isInventoryTracked} = true then
+          coalesce(
+            (
+              select sum(${inventoryItems.onHandQty} - ${inventoryItems.reservedQty})::text
+              from ${inventoryItems}
+              inner join ${warehouses} on ${warehouses.id} = ${inventoryItems.warehouseId} and ${warehouses.orgId} = ${inventoryItems.orgId}
+              where ${and(...whConditions)}
+            ),
+            '0'
+          )
+        else null end
+      `
+      const rows = await exec(tx)
+        .select({ item: items, unit: units, stockOnHand: stockSql })
+        .from(items)
+        .innerJoin(units, eq(units.id, items.baseUnitId))
+        .where(and(...conditions))
+        // A barcode hit outranks a SKU hit when a code matches both.
+        .orderBy(
+          ...(f.code !== undefined ? [sql`coalesce(${items.barcode} = ${f.code}, false) desc`] : []),
+          asc(items.name),
+          asc(items.id)
+        )
+        .limit(f.limit)
+      if (rows.length === 0) return []
+      const links = await exec(tx)
+        .select({
+          unitCollectionId: unitCollectionUnits.unitCollectionId,
+          unit: units,
+          factor: unitCollectionUnits.conversionFactor,
+        })
+        .from(unitCollectionUnits)
+        .innerJoin(units, eq(units.id, unitCollectionUnits.unitId))
+        .where(inArray(unitCollectionUnits.unitCollectionId, rows.map((r) => r.item.unitCollectionId)))
+      const prices = await exec(tx)
+        .select({ itemId: itemUnitPrices.itemId, unitId: itemUnitPrices.unitId, sellingPrice: itemUnitPrices.sellingPrice })
+        .from(itemUnitPrices)
+        .where(and(eq(itemUnitPrices.orgId, orgId), inArray(itemUnitPrices.itemId, rows.map((r) => r.item.id))))
+      return rows.map((r) => ({
+        ...r,
+        units: links
+          .filter((l) => l.unitCollectionId === r.item.unitCollectionId)
+          .map((l) => ({
+            unit: l.unit,
+            factor: l.factor,
+            sellingPrice: prices.find((p) => p.itemId === r.item.id && p.unitId === l.unit.id)?.sellingPrice ?? null,
+          })),
+      }))
+    },
+
     /** Case-insensitive, like ux_item_org_name. */
     async nameTaken(
       orgId: string,
@@ -336,6 +411,16 @@ export function createItemRepository({ db }: { db: DB }) {
       const conditions: SQL[] = [eq(items.orgId, orgId), eq(items.barcode, barcode)]
       if (excludeId) conditions.push(ne(items.id, excludeId))
       const [row] = await exec(tx).select({ id: items.id }).from(items).where(and(...conditions)).limit(1)
+      return !!row
+    },
+
+    /** True when an item in single-unit mode already owns this collection (the hidden auto collection). */
+    async collectionBacksSingleItem(orgId: string, collectionId: string, tx?: Tx): Promise<boolean> {
+      const [row] = await exec(tx)
+        .select({ id: items.id })
+        .from(items)
+        .where(and(eq(items.orgId, orgId), eq(items.unitCollectionId, collectionId), eq(items.unitMode, "single")))
+        .limit(1)
       return !!row
     },
 

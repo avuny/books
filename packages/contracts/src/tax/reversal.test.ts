@@ -1,0 +1,59 @@
+import { describe, expect, it } from "vitest"
+import { allocateProportional, reverseTaxSnapshot, type OriginalTaxRow } from "./reversal.js"
+
+const row = (over: Partial<OriginalTaxRow>): OriginalTaxRow => ({
+  lineId: "l1",
+  position: 0,
+  taxCodeId: "c1",
+  rateVersionId: "r1",
+  rateBps: 1000,
+  behavior: "ADDED",
+  baseMinor: 100000n,
+  taxMinor: 10000n,
+  recoverable: true,
+  ...over,
+})
+
+describe("allocateProportional", () => {
+  it("always adds up to the total", () => {
+    for (const total of [0n, 1n, 7n, 100n, 99999n]) {
+      const parts = allocateProportional(total, [3n, 5n, 7n])
+      expect(parts.reduce((s, p) => s + p, 0n)).toBe(total)
+    }
+  })
+  it("gives the extra unit to the largest remainder, earlier row on a tie", () => {
+    expect(allocateProportional(1n, [1n, 1n])).toEqual([1n, 0n])
+    expect(allocateProportional(2n, [1n, 1n, 1n])).toEqual([1n, 1n, 0n])
+  })
+  it("returns zeros when there is nothing to weigh", () => {
+    expect(allocateProportional(5n, [0n, 0n])).toEqual([0n, 0n])
+  })
+})
+
+describe("reverseTaxSnapshot (T9)", () => {
+  const original = [
+    row({ lineId: "l1", baseMinor: 100000n, taxMinor: 10000n }),
+    row({ lineId: "l2", baseMinor: 33333n, taxMinor: 3333n }),
+    row({ lineId: "l3", baseMinor: 5000n, taxMinor: 0n, behavior: "ZERO_RATED", rateBps: 0 }),
+    row({ lineId: "l1", position: 1, behavior: "WITHHELD", baseMinor: 100000n, taxMinor: 500n }),
+  ]
+  const net = 138333n
+
+  it("a credit of the whole document returns every row unchanged and leaves withholding out", () => {
+    const out = reverseTaxSnapshot(original, net, net, 13333n)
+    expect(out).toHaveLength(3)
+    expect(out.map((r) => r.baseMinor)).toEqual([100000n, 33333n, 5000n])
+    expect(out.map((r) => r.taxMinor)).toEqual([10000n, 3333n, 0n])
+  })
+
+  it("a partial credit keeps the code, rate and rate version of the original and sums to the credited tax", () => {
+    const out = reverseTaxSnapshot(original, net, 69167n, 6667n)
+    expect(out.reduce((s, r) => s + r.taxMinor, 0n)).toBe(6667n)
+    expect(out.every((r) => r.rateVersionId === original[0]?.rateVersionId && r.taxCodeId === "c1")).toBe(true)
+    expect(out.every((r) => r.baseMinor >= 0n && r.taxMinor >= 0n)).toBe(true)
+  })
+
+  it("returns nothing for a document with no taxed rows", () => {
+    expect(reverseTaxSnapshot([], net, net, 0n)).toEqual([])
+  })
+})

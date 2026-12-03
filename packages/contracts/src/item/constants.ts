@@ -7,6 +7,14 @@ export const INVENTORY_VALUATION_METHODS = ["fifo", "weighted_average"] as const
 export type InventoryValuationMethod = (typeof INVENTORY_VALUATION_METHODS)[number]
 export const DEFAULT_INVENTORY_VALUATION_METHOD: InventoryValuationMethod = "fifo"
 
+/**
+ * How an item holds its units, chosen at create and then locked (U0, rule R-A):
+ *  - "single": one unit, no collection of its own choosing (a hidden one-unit collection backs it);
+ *  - "collection": a unit collection the user picked.
+ */
+export const ITEM_UNIT_MODES = ["single", "collection"] as const
+export type ItemUnitMode = (typeof ITEM_UNIT_MODES)[number]
+
 export const ITEM_NAME_MIN_LENGTH = 1
 export const ITEM_NAME_MAX_LENGTH = 200 // ck_item_name_len
 export const ITEM_DESCRIPTION_MAX_LENGTH = 2000

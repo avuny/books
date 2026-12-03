@@ -18,6 +18,7 @@ import {
     ITEM_BARCODE_MAX_LENGTH,
     ITEM_BARCODE_MIN_LENGTH,
     ITEM_NAME_MAX_LENGTH,
+    ITEM_UNIT_MODES,
     ITEM_NAME_MIN_LENGTH,
     ITEM_SKU_MAX_LENGTH,
     ITEM_SKU_MIN_LENGTH,
@@ -35,6 +36,9 @@ export const inventoryValuationMethodEnum = pgEnum(
 )
 export type InventoryValuationMethod =
     (typeof inventoryValuationMethodEnum.enumValues)[number]
+
+/** How the item holds its units: one unit or a collection. Chosen at create, never changes (U0). */
+export type ItemUnitMode = (typeof ITEM_UNIT_MODES)[number]
 
 export const shelfLifeUnitEnum = pgEnum("shelf_life_unit", SHELF_LIFE_UNITS)
 export type ShelfLifeUnit = (typeof shelfLifeUnitEnum.enumValues)[number]
@@ -79,6 +83,7 @@ export const items = pgTable(
         baseUnitId: uuid("base_unit_id").notNull(),
         unitCollectionId: uuid("unit_collection_id").notNull(),
         categoryId: uuid("category_id").notNull(),
+        unitMode: text("unit_mode").$type<ItemUnitMode>().notNull(),
 
         canAssembled: boolean("can_assembled").notNull().default(false),
         isReturnable: boolean("is_returnable").notNull().default(true),
@@ -124,6 +129,10 @@ export const items = pgTable(
             .where(sql`${t.barcode} is not null`),
         index("ix_item_org_category").on(t.orgId, t.categoryId),
         index("ix_item_unit_collection").on(t.unitCollectionId),
+        check(
+            "ck_item_unit_mode",
+            sql`${t.unitMode} in (${sql.raw(ITEM_UNIT_MODES.map((m) => `'${m}'`).join(", "))})`
+        ),
         check("ck_item_prices_non_negative", sql`(${t.costPrice} is null or ${t.costPrice} >= 0) and (${t.sellingPrice} is null or ${t.sellingPrice} >= 0)`),
         check(
             "ck_item_name_len",

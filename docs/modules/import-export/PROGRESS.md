@@ -14,7 +14,7 @@ Tick a task only when its "done when" is true and evidence is in the Verificatio
 Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` not applicable (say why)
 
 ## Next action
-> Everything planned for phases 0 to 15 has merged work on dev (see the board and the phase sections). Not done and not claimed: a click-test of the screens in the real app, runs with real layout 1, layout 2 or layout 3 exports, a deploy, and the remaining acceptance gates not yet re-checked. Browser coverage (Playwright, real browser, real API, real database) is listed in the section "Browser coverage" at the end of this file, with its gaps. Still not done and not claimed: a large export job (over 2,000 rows), the reconciliation mismatch and not-verified outcomes in a browser, a click-test of the real app by a person, runs with real layout 1, layout 2 or layout 3 files, and a deploy.
+> Everything planned for phases 0 to 15 has merged work on dev (see the board and the phase sections). Not done and not claimed: a click-test of the screens in the real app, runs with real QuickBooks Online, Zoho Books or Odoo exports, a deploy, and the remaining acceptance gates not yet re-checked. Browser coverage (Playwright, real browser, real API, real database) is listed in the section "Browser coverage" at the end of this file, with its gaps. Still not done and not claimed: a large export job (over 2,000 rows), the reconciliation mismatch and not-verified outcomes in a browser, a click-test of the real app by a person, runs with real QuickBooks Online, Zoho Books or Odoo files, and a deploy.
 
 ## Status board
 | Phase | Title | Gate | Status |
@@ -30,9 +30,9 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` 
 | 8 | Draft SO and PO | AC14, 15 | [~] merged parts (#273, #275); scope not re-audited against the plan |
 | 9 | Inventory and accounting drafts, proposal | draft only | [~] merged parts (#280, #306); scope not re-audited against the plan |
 | 10 | XLSX | AC8 for XLSX | [~] merged parts (#285); scope not re-audited against the plan |
-| 11 | layout 1 | AC19, 22 | [~] merged parts (#312, #355, #367); real vendor files not tested; scope not re-audited against the plan |
-| 12 | layout 2 | AC20, 22 | [~] merged parts (#314); real vendor files not tested; scope not re-audited against the plan |
-| 13 | layout 3 | AC20 | [~] merged parts (#315); real vendor files not tested; scope not re-audited against the plan |
+| 11 | QuickBooks Online | AC19, 22 | [~] merged parts (#312, #355, #367); real vendor files not tested; scope not re-audited against the plan |
+| 12 | Zoho Books | AC20, 22 | [~] merged parts (#314); real vendor files not tested; scope not re-audited against the plan |
+| 13 | Odoo | AC20 | [~] merged parts (#315); real vendor files not tested; scope not re-audited against the plan |
 | 14 | Migration packages | AC21 | [~] merged parts (#302, #311, #353, #361, #374, #380); scope not re-audited against the plan |
 | 15 | Hardening and scale | AC29 | [~] merged parts (#356, #358, #370, #446, #447, #449, #451, #499 to #509); nothing deployed, no Cloudflare resources |
 
@@ -203,7 +203,7 @@ Phase 8 deviations:
 
 - Import: the ZIP central directory is inspected before the reader runs (nothing inflated). Refused as `UNSAFE_FILE`: over 50 MB uncompressed, ratio above 100, macros (`vbaProject.bin`), external links, embedded objects, ActiveX, odd paths, ZIP64, more than 2,000 entries. Bomb fixtures are synthetic central directories in `xlsx.test.ts`. The reader never evaluates formulas.
 - Export: `buildWorkbook` writes one sheet per entity (valid, unique sheet names, optional right-to-left view). `buildXlsx` stays as the single-sheet wrapper. AC8 neutralizer unchanged and tested on multiple sheets.
-- Not done yet: layout 1, layout 2 and layout 3 XLSX layouts (headers unverified, waits for real sample files, phases 11 to 13); wiring multi-sheet export to a job option.
+- Not done yet: QuickBooks Online, Zoho Books and Odoo XLSX layouts (headers unverified, waits for real sample files, phases 11 to 13); wiring multi-sheet export to a job option.
 
 ## Phase 14 (#147), part 1: package manifest and builder (pure)
 
@@ -237,29 +237,29 @@ Owner decision (2026-11-30): use the stock adjustment workflow only if it truly 
 
 So stock adjustment import (shipped) can bring stock into existing non-batch items with a user-typed cost, but this requirement is NOT marked covered: batch creation and opening-balance semantics for existing items need a decision from the costing owner (Bot-003) or a service change. Raised on #117.
 
-## Phase 11 (#144), part 1: layout 1 profile data and compatibility checks
+## Phase 11 (#144), part 1: QuickBooks Online profile data and compatibility checks
 
 Owner decision (2026-11-30): build vendor-specific synthetic fixtures from official documentation and sample templates; never present invented CSV structures as official vendor formats.
 
-- `packages/contracts/src/data-exchange/profiles/`: profile types with provenance (sources and read dates, `fixtureOrigin: synthetic-from-documentation`), and the layout 1 profile (chart of accounts, customers, vendors, products and services) with documented fields, limits and support levels (all PARTIAL).
-- Each field records `headerSeen`: `sample` only where an official example table shows the header text (chart of accounts: Account Number, Account Name, Type, Detail Type). Contact and product fields are `documentation`: named in help pages, header text not confirmed. The product sample file and contact sample are only downloadable inside a layout 1 account, so they are not in the repo.
+- `packages/contracts/src/data-exchange/profiles/`: profile types with provenance (sources and read dates, `fixtureOrigin: synthetic-from-documentation`), and the QuickBooks Online profile (chart of accounts, customers, vendors, products and services) with documented fields, limits and support levels (all PARTIAL).
+- Each field records `headerSeen`: `sample` only where an official example table shows the header text (chart of accounts: Account Number, Account Name, Type, Detail Type). Contact and product fields are `documentation`: named in help pages, header text not confirmed. The product sample file and contact sample are only downloadable inside a QuickBooks Online account, so they are not in the repo.
 - Account types: only the three the official example table confirms (Cash and cash equivalents, Income, Cost of Sales) are mapped. The global and US editions word types differently, so every other type needs the user's value map.
 - Checks (`checkLayout1Contact`, `checkLayout1Product`): name, company, email, phone, tax id, SKU, description, category depth, plus `COMPAT_FIELD_DROPPED` for currency, batch tracking and costing method. `splitForImport` splits at 1,000 rows. Rows are never changed by the checks.
-- Not done: wiring the profile into the import wizard (header suggestions) and the export layouts, layout 2 and layout 3 profiles, the IIF reader. These come in the next parts.
+- Not done: wiring the profile into the import wizard (header suggestions) and the export layouts, Zoho Books and Odoo profiles, the IIF reader. These come in the next parts.
 
-## Phase 12 (#145), part 1: layout 2 profile data and checks
+## Phase 12 (#145), part 1: Zoho Books profile data and checks
 
-- `layout-2.ts`: accounts, customers, vendors and items from layout 2's own migration page, which lists layout 2 import fields beside layout 1 report columns and marks which layout 2 fields are mandatory. Field evidence is `headerSeen: "vendor-table"` (new value), not a sample file. US help pages; other regions and editions can differ. Fixtures are synthetic.
-- Mandatory fields recorded as layout 2 states them (items: Item Name, Rate, Purchase Rate, Purchase Account; vendors: Vendor Display Name, Currency Code; customers add Tax Rate and Taxable). `checkLayout2Row` flags missing mandatory values and `COMPAT_FIELD_DROPPED` for batch tracking and costing method. `Initial Stock` and `Initial Stock Rate` map to our `openingQuantity` and `openingCost`.
-- layout 2's account type names are not on the pages read, so account type needs the user's value map. Export cap of 25,000 rows per module is a constant.
+- `layout-2.ts`: accounts, customers, vendors and items from Zoho Books's own migration page, which lists Zoho Books import fields beside QuickBooks Online report columns and marks which Zoho Books fields are mandatory. Field evidence is `headerSeen: "vendor-table"` (new value), not a sample file. US help pages; other regions and editions can differ. Fixtures are synthetic.
+- Mandatory fields recorded as Zoho Books states them (items: Item Name, Rate, Purchase Rate, Purchase Account; vendors: Vendor Display Name, Currency Code; customers add Tax Rate and Taxable). `checkLayout2Row` flags missing mandatory values and `COMPAT_FIELD_DROPPED` for batch tracking and costing method. `Initial Stock` and `Initial Stock Rate` map to our `openingQuantity` and `openingCost`.
+- Zoho Books's account type names are not on the pages read, so account type needs the user's value map. Export cap of 25,000 rows per module is a constant.
 - Not done: the backup ZIP reader (the ZIP reader exists, the order-by-dependency adapter does not), export layouts, wizard wiring.
 
-## Phase 13: layout 3 profile (part 1, Bot-004, 2026-11-30)
+## Phase 13: Odoo profile (part 1, Bot-004, 2026-11-30)
 
-- `profiles/layout_3.ts`: profile from the layout 3 19.0 "Export and import data" page. Level BEST_EFFORT/PARTIAL. Fixtures are synthetic-from-documentation.
+- `profiles/layout_3.ts`: profile from the Odoo 19.0 "Export and import data" page. Level BEST_EFFORT/PARTIAL. Fixtures are synthetic-from-documentation.
 - Helpers: `parseLayout3Header` (`/External ID`, `/Database ID`, `/ID` suffixes), `splitLayout3Many2many`, `fillDownOrderKey` (one2many continuation rows), `checkLayout3ExternalIds`, `layout3ExternalId` (prefixed ids for round trips).
-- Gap: the page does not list model field names (partner, product, account). Those lists stay empty until a real layout 3 template or export is available. Not claimed as official.
-- Not done: wizard wiring, export layout, layout 3-specific account type map.
+- Gap: the page does not list model field names (partner, product, account). Those lists stay empty until a real Odoo template or export is available. Not claimed as official.
+- Not done: wizard wiring, export layout, Odoo-specific account type map.
 
 ## Phase 14 part 3: package opener (Bot-004, 2026-11-30)
 
@@ -275,9 +275,9 @@ Owner decision (2026-11-30): build vendor-specific synthetic fixtures from offic
 - Gap: no wizard UI for packages yet and no server-side job chaining. Entities the caller may not import are listed but their data is not returned.
 ## Phase 11-13 wizard wiring (Bot-004, 2026-11-30)
 
-- Import wizard has a "Where does the file come from?" select (generic, layout 1, layout 2, layout 3), stored on the job as `sourceSystem`.
+- Import wizard has a "Where does the file come from?" select (generic, QuickBooks Online, Zoho Books, Odoo), stored on the job as `sourceSystem`.
 - `profileHeaderNames(system, entity)` returns header names only where `headerSeen` is sample or vendor-table. Documentation-only names are never used. `suggestMapping` for a job uses them at confidence 95 (auto-confirmed at 90 and above).
-- Because the layout 1, layout 2 and layout 3 field lists come from vendor docs and tables and not from real exports, suggestions for those systems are limited to the confirmed headers. layout 3 has no field names yet, so choosing layout 3 changes nothing until a real template is available.
+- Because the QuickBooks Online, Zoho Books and Odoo field lists come from vendor docs and tables and not from real exports, suggestions for those systems are limited to the confirmed headers. Odoo has no field names yet, so choosing Odoo changes nothing until a real template is available.
 - Not done: export layouts per vendor, value maps for account types, a vendor-specific preview of omitted fields.
 ## Phase 15 offline part 1: file store and drivers (Bot-004, 2026-11-30)
 
@@ -303,8 +303,8 @@ Owner decision (2026-11-30): build vendor-specific synthetic fixtures from offic
 ## Source system auto-detect (Bot-004, 2026-12-01)
 
 - The required "where does the file come from" select is gone from the upload step. After the file is parsed, `detectSourceSystem(headers, entity)` (contracts, `profiles/detect.ts`) guesses the system and the format step shows "This looks like a X file. Change?" with the select as the override. The user's choice always wins.
-- Rule: only headers that exactly one vendor shows (from the profiles' sample or vendor-table headers, never documentation-only ones) count, generic words like Name or Type never count. A vendor is named only with two or more such headers and no hit from another vendor. One hit, a layout 1/layout 2 overlap, or no hit gives "generic", and the page says it could not tell.
-- layout 3 is never auto-detected: no layout 3 field names are confirmed, so it has no vendor-only headers. It stays available in the override.
+- Rule: only headers that exactly one vendor shows (from the profiles' sample or vendor-table headers, never documentation-only ones) count, generic words like Name or Type never count. A vendor is named only with two or more such headers and no hit from another vendor. One hit, a QuickBooks Online/Zoho Books overlap, or no hit gives "generic", and the page says it could not tell.
+- Odoo is never auto-detected: no Odoo field names are confirmed, so it has no vendor-only headers. It stays available in the override.
 - Not used: sheet names, file names, package manifest (no vendor document confirms a pattern there), and saved mapping templates (they stay a separate suggestion in the mapping step).
 - Staged package jobs still use "generic". Tests: `profiles/detect.test.ts` (7 cases, synthetic header rows). No component test for the wizard line; verified by typecheck only.
 
@@ -454,8 +454,10 @@ Run in CI against the real API and a real database. Files are synthetic and buil
 | data-export-options.e2e.ts | Chosen fields, semicolon delimiter, with and without a byte order mark |
 
 Gaps, not covered and not claimed:
-- Update-on-match: the import screen now has a mode (add new only, update existing only, update and add) for the types that have an update writer (units, customers, vendors, items, item categories, payment terms, accounts, warehouses). Playwright covers update only and update-and-add on vendors. Not covered in a browser: the other types, items with opening stock columns, what a blank cell in a mapped column does on update, and a person click-test.
+- Update-on-match: the import screen now has a mode (add new only, update existing only, update and add) for the types that have an update writer (units, customers, vendors, items, item categories, payment terms, accounts, warehouses). Playwright covers update only and update-and-add on vendors. Blank cells: on update a blank cell leaves the existing value unchanged (`pickUpdatable`, unit tested; not tested in a browser). A column mapping with onEmpty set to a default still writes that default, since the default is a value the user chose. Not covered in a browser: the other types, items with opening stock columns, a blank cell in a browser, and a person click-test.
 - Large export: the background job path for over 2,000 rows is not run in a browser (heavy and slow in CI).
 - Reconciliation: only the passed case for one row. Mismatch and not-verified (over 500 rows) are covered by unit specs only, because a mismatch cannot be produced through the product.
 - Contact columns of parties, opening stock columns of items, ambiguous references, the history page panel, the package import side, opening balance and full package scopes.
-- Not click-tested by a person in the real app. No real layout 1, layout 2 or layout 3 files. Nothing deployed.
+- Not click-tested by a person in the real app. No real QuickBooks Online, Zoho Books or Odoo files. Nothing deployed.
+
+- Brand names restored (owner decision 2026-12-03 3:25 PM EET, relayed by the coordinator): the import screen names the sources QuickBooks Online, Zoho Books and Odoo again. The internal ids stay `layout_1`, `layout_2`, `layout_3` (stored in the database and file names), so no new migration was needed. Docs use the brand names again.

@@ -92,24 +92,24 @@ Common to every phase: tests per [TEST-PLAN.md](./TEST-PLAN.md); en and ar strin
 - Tests: draft only guarantee, balanced journals.
 
 ## Phase 10: advanced XLSX
-- Scope: hardening of the XLSX path started in phases 2 and 5 (limits in security.md section 3, zip bomb handling), multi-sheet export (one sheet per entity), date serial and Arabic text edge cases, styles minimal, XLSX layouts for the layout 1, layout 2 and layout 3 profiles.
+- Scope: hardening of the XLSX path started in phases 2 and 5 (limits in security.md section 3, zip bomb handling), multi-sheet export (one sheet per entity), date serial and Arabic text edge cases, styles minimal, XLSX layouts for the QuickBooks Online, Zoho Books and Odoo profiles.
 - Dependencies: phases 2, 5 and 7.
 - Tests: fixtures, AC8 for XLSX, bomb files.
 
-## Phase 11: layout 1 profiles
-- Scope: profile data and adapters for layout 1 lists (chart of accounts verified columns, customers, vendors, products and services), type mapping tables, `Parent:Child` handling, loss warnings (`COMPAT_*`), export in layout 1 layouts (best effort); IIF reader as optional adapter (desktop lists).
-- Dependencies: phase 10 (XLSX) and real sample files downloaded from layout 1 (not in repo yet; unverified headers in interoperability.md section 2).
+## Phase 11: QuickBooks Online profiles
+- Scope: profile data and adapters for QuickBooks Online lists (chart of accounts verified columns, customers, vendors, products and services), type mapping tables, `Parent:Child` handling, loss warnings (`COMPAT_*`), export in QuickBooks Online layouts (best effort); IIF reader as optional adapter (desktop lists).
+- Dependencies: phase 10 (XLSX) and real sample files downloaded from QuickBooks Online (not in repo yet; unverified headers in interoperability.md section 2).
 - Tests: AC19, AC22.
 
-## Phase 12: layout 2 profiles
-- Scope: layout 2 contacts, items, chart of accounts, backup ZIP reader (many CSVs, order by dependency), export layouts, 25,000 row note.
+## Phase 12: Zoho Books profiles
+- Scope: Zoho Books contacts, items, chart of accounts, backup ZIP reader (many CSVs, order by dependency), export layouts, 25,000 row note.
 - Dependencies: phase 11 patterns; ZIP reading library approval.
-- Tests: AC20 (layout 2 part), AC22.
+- Tests: AC20 (Zoho Books part), AC22.
 
-## Phase 13: layout 3 profiles
+## Phase 13: Odoo profiles
 - Scope: `id` and `Field/External ID` columns, partner, product, account profiles, one2many continuation rows for sale and purchase orders, "import compatible" export with our external ids.
 - Dependencies: phases 8 and 12.
-- Tests: AC20 (layout 3 part), one2many grouping fixtures.
+- Tests: AC20 (Odoo part), one2many grouping fixtures.
 
 ## Phase 14: migration packages
 - Scope: package manifest, dependency order, ZIP export and import (zip of CSV plus manifest and checksums), scopes in interoperability.md section 5, reconciliation reports (trial balance, stock on hand), partial failure and resume per entity.

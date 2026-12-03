@@ -4,8 +4,11 @@ import {
   itemOptionCursorSchema,
   type CreateItemInput,
   type ItemDto,
+  type ItemLookupQuery,
   type ItemOffsetListQuery,
   type ItemOffsetListResponse,
+  type ItemSaleOption,
+  type ItemSaleOptionsQuery,
   type OptionListQuery,
   type OptionListResponse,
   type PermissionKey,
@@ -16,7 +19,7 @@ import { decodeCursor, fail, ok, toCursorPage, type Result } from "@avuny/utils"
 import { createFailureKit, type Failure } from "../shared/service-helpers.js"
 import type { RuleViolation } from "../shared/rules.js"
 import { ItemErrorCode, type ItemErrorCode as Code } from "./item.errors.js"
-import { toItemDto, toItemListItemDto } from "./item.mapper.js"
+import { toItemDto, toItemListItemDto, toItemSaleOption } from "./item.mapper.js"
 import {
   checkOpeningStock,
   normalizeOpeningStock,
@@ -63,6 +66,8 @@ export function createItemService(deps: ItemServiceDeps) {
   const categoryRepo = deps.categoryRepository
   const stock = deps.stockHistory ?? new DummyStockHistory()
   const bomUsage = deps.bomUsage
+  const hasAnyTransaction = (orgId: string, itemId: string, tx?: Tx) =>
+    stock.hasAnyTransaction ? stock.hasAnyTransaction(orgId, itemId, tx) : stock.hasMovements(orgId, itemId)
   const activityLog = deps.activityLog ?? new DummyItemActivityLog()
   const rules = deps.rules ?? itemRules
 
@@ -197,6 +202,38 @@ export function createItemService(deps: ItemServiceDeps) {
       })
     },
 
+    /** Exact lookup of one item by barcode (first) or SKU: one call per scan. Null when nothing matches. */
+    async lookupByCode(
+      orgId: string,
+      query: ItemLookupQuery,
+      actorId?: string
+    ): Promise<Result<ItemSaleOption | null, Code>> {
+      if (actorId && !(await can(actorId, "read:item", orgId))) return forbidden()
+      const [row] = await repo.findSaleOptions(orgId, {
+        code: query.code,
+        warehouseId: query.warehouseId,
+        locationId: query.locationId,
+        limit: 1,
+      })
+      return ok({ data: row ? toItemSaleOption(row) : null, msg: "Item lookup done" })
+    },
+
+    /** Picker rows for a sale screen: name, SKU, price, stock on hand and the item's units. */
+    async searchSaleOptions(
+      orgId: string,
+      query: ItemSaleOptionsQuery,
+      actorId?: string
+    ): Promise<Result<{ items: ItemSaleOption[] }, Code>> {
+      if (actorId && !(await can(actorId, "read:item", orgId))) return forbidden()
+      const rows = await repo.findSaleOptions(orgId, {
+        search: query.search || undefined,
+        warehouseId: query.warehouseId,
+        locationId: query.locationId,
+        limit: query.limit,
+      })
+      return ok({ data: { items: rows.map(toItemSaleOption) }, msg: "Item options retrieved" })
+    },
+
     async getById(orgId: string, id: string, actorId?: string): Promise<Result<ItemDto, Code>> {
       if (actorId && !(await can(actorId, "read:item", orgId))) return forbidden()
       const dto = await loadDetail(orgId, id)
@@ -218,6 +255,9 @@ export function createItemService(deps: ItemServiceDeps) {
         return fail({ error: openingStockViolation.error, msg: openingStockViolation.msg })
       const source = rules.selectUnitSource(input)
       if (!source) return fail({ error: Err.ITEM_UNIT_INVALID, msg: MSG.unitRequired })
+      const unitMode = rules.modeOfSource(source)
+      if (input.unitMode !== undefined && input.unitMode !== unitMode)
+        return fail({ error: Err.ITEM_UNIT_INVALID, msg: MSG.unitRequired })
 
       const executeTx = <T>(fn: (tx: Tx) => Promise<T>): Promise<T> =>
         outerTx ? fn(outerTx) : repo.transaction(fn)
@@ -244,6 +284,9 @@ export function createItemService(deps: ItemServiceDeps) {
             (input.unitPrices?.length ?? 0) > 0 ||
             (input.openingStock?.lines.some((l) => l.unitId) ?? false)
           if (source.kind === "collection") {
+            // The hidden one-unit collection of a single-unit item is never a user choice.
+            if (await repo.collectionBacksSingleItem(orgId, source.collectionId, tx))
+              return failure(Err.ITEM_UNIT_COLLECTION_INVALID, MSG.collectionInvalid)
             const collection = await unitRepo.findCollection(orgId, source.collectionId, tx)
             if (collection) {
               baseUnitId = collection.baseUnitId
@@ -279,6 +322,7 @@ export function createItemService(deps: ItemServiceDeps) {
               categoryId: input.categoryId,
               baseUnitId: unit.baseUnitId,
               unitCollectionId: unit.unitCollectionId,
+              unitMode,
               canAssembled: input.canAssembled,
               isReturnable: input.isReturnable,
               isInventoryTracked: input.isInventoryTracked,
@@ -500,37 +544,23 @@ export function createItemService(deps: ItemServiceDeps) {
           const trackingViolation = rules.checkTracking(rules.effectiveTracking(current, input))
           if (trackingViolation) return fromViolation(trackingViolation)
 
+          // The unit mode, base unit and collection never change on update (U0). Only a migration does.
           const unitChange = rules.pickUnitChange(current, input)
-          const changed = rules.changedLockedFields(current, input, unitChange !== null)
+          const anyTransaction = () => hasAnyTransaction(orgId, itemId, tx)
+          const unitViolation = rules.checkUnitUpdate(unitChange, unitChange ? await anyTransaction() : false)
+          if (unitViolation) return fromViolation(unitViolation)
+
+          const changed = rules.changedLockedFields(current, input, false)
           if (changed.length > 0) {
-            const lock = rules.checkLock(changed, await stock.hasMovements(orgId, itemId))
+            const lock = rules.checkLock(changed, await anyTransaction())
             if (lock) return fromViolation(lock)
           }
 
           if (input.unitPrices !== undefined && input.unitPrices.length > 0) {
-            // Prices are checked against the collection the item will have after this update.
-            let baseUnitId = current.baseUnitId
-            let factors = new Map<string, string>()
-            if (!unitChange) {
-              factors = await loadFactors(current.unitCollectionId, tx)
-            } else if (unitChange.kind === "collection") {
-              const collection = await unitRepo.findCollection(orgId, unitChange.collectionId, tx)
-              if (collection) {
-                baseUnitId = collection.baseUnitId
-                factors = await loadFactors(collection.id, tx)
-              }
-            } else {
-              baseUnitId = unitChange.baseUnitId
-            }
-            const bad = checkUnitPrices(input.unitPrices, baseUnitId, factors)
+            // Prices are checked against the item's own collection (it never changes on update).
+            const factors = await loadFactors(current.unitCollectionId, tx)
+            const bad = checkUnitPrices(input.unitPrices, current.baseUnitId, factors)
             if (bad) return bad
-          }
-
-          let unit: ResolvedUnit | null = null
-          if (unitChange) {
-            const resolved = await resolveUnit(orgId, unitChange, tx)
-            if (isFailure(resolved)) return resolved
-            unit = resolved
           }
 
           // ... then writes
@@ -543,7 +573,6 @@ export function createItemService(deps: ItemServiceDeps) {
               ...(input.sku !== undefined && { sku: input.sku }),
               ...(input.barcode !== undefined && { barcode: input.barcode }),
               ...(input.categoryId !== undefined && { categoryId: input.categoryId }),
-              ...(unit && { baseUnitId: unit.baseUnitId, unitCollectionId: unit.unitCollectionId }),
               ...(input.canAssembled !== undefined && { canAssembled: input.canAssembled }),
               ...(input.isReturnable !== undefined && { isReturnable: input.isReturnable }),
               ...(input.costPrice !== undefined && { costPrice: input.costPrice }),
@@ -564,9 +593,7 @@ export function createItemService(deps: ItemServiceDeps) {
 
           if (input.unitPrices !== undefined)
             await repo.replaceUnitPrices(orgId, itemId, toUnitPriceRows(input.unitPrices), tx)
-          else if (unit)
-            // A different unit collection invalidates the old per-unit prices.
-            await repo.replaceUnitPrices(orgId, itemId, [], tx)
+
 
           if (input.allowNegativeStock !== undefined || input.reorderPoint !== undefined)
             await repo.upsertSettings(

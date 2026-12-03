@@ -51,9 +51,19 @@ export interface AccountingPort {
   ): Promise<Result<JournalEntryDto, any>>
 }
 
+/** Tax module port: writes the credited share of the invoice's tax snapshot (T9). Optional so orgs and tests without it keep the legacy path. */
+export interface TaxReversalPort {
+  reverse(
+    orgId: string,
+    input: { originalId: string; creditId: string; taxDate: string; originalNetMinor: bigint; creditNetMinor: bigint; creditTaxMinor: bigint },
+    tx: Tx
+  ): Promise<{ ok: true; written: number } | { ok: false; error: string }>
+}
+
 export interface SalesCreditNoteServiceDeps {
   repository: SalesCreditNoteRepository
   accounting: AccountingPort
+  taxReversal?: TaxReversalPort
   permissions: {
     check(actor: { userId: string }, action: PermissionKey, scope: { resourceId: string; orgId: string }): Promise<boolean>
   }
