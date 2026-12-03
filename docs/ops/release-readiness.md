@@ -69,3 +69,43 @@ From `docs/ops/platform-deploy.md`:
 5. Grant the platform role privileges on new tables after the migration batch.
 6. Payment gateway: the gateway row's `secretRef` names a Worker secret holding the gateway keys JSON, set on both the platform Worker and the Books Worker. For Paymob the secret is `{"secretKey","publicKey","hmacSecret"}` and the row config has the card integration ids and the platform Worker origin. Keep `BILLING_MODE` at `test` until the live rows are ready. Paymob is the approved launch processor, with Fawry as the fallback. The payment adapters are tested against documented payloads, not live sandboxes, and no provider credentials exist yet. Do not enter credentials until Khaled provides them; bank transfer is the live path until then.
 7. After the first deploy: `/api/health` on both APIs, platform web sign-in, and the prod probe history (`docs/ops/prod-monitoring.md`).
+
+## 7. Staged release checks (before promotion to main)
+
+There is no staging environment in the repository: `deploy.yml` has one environment, `production`, and CI has no copy of production data. These checks therefore run by hand, by the owner or an operator, against a **database copy** and a **staging deploy of the promotion head** (the dev commit that would become main). Nothing here touches production, and nothing here purges real files. Use only test data named with the prefix `ZZ-TEST` (organization, customers, vendors, items, invoices, bills, files), so it is easy to find and remove.
+
+Set up once:
+
+1. Restore a recent production backup into a separate Postgres database (never the production one). Point a staging Worker pair (API and web) at it with its own secrets and `BILLING_MODE=test`. Keep the daily cron off, or run it by hand only where a step below says so.
+2. Check out the promotion head, apply migrations to the copy, run the seed, and note the result. Migration 0079 rewrites stored import source values (`import_jobs`, `external_identifiers`, `mapping_templates`). Before and after, run `SELECT source_system, count(*) FROM import_jobs GROUP BY 1` and the same for the other two tables. Expected: the old values are gone, the neutral `layout_1`, `layout_2`, `layout_3` counts equal the old counts, and `generic` is unchanged.
+
+### 7.1 Import with migrated records
+
+On the database copy, after migrations:
+
+1. Open an organization that already has imports and external ids from before the migration. Check that an old import job opens and its report downloads.
+2. Re-import a small file for an entity that has stored external ids (customers or items). Expected: existing rows are matched and updated, no duplicates are created, and the job shows the neutral layout label (or "Other or generic").
+3. Import a plain file with no layout hints. Expected: it uses generic mapping and says so.
+4. Open a saved mapping template created before the migration and apply it. Expected: it loads without error.
+5. Pass condition: no duplicates, no errors in the job report, and the row counts in step 2 of the setup still match.
+
+### 7.2 Attachment download and export (staging, ZZ-TEST data)
+
+1. In a `ZZ-TEST` organization, attach files to an invoice, a bill and an item (a small PDF and a PNG each).
+2. As an admin, open Data export and choose "Download all attachments". Expected: a ZIP, in parts when large (parts of about 20 MB, `GET /api/attachment/organizations/:orgId/attachments/archive` and `.../archive/:part`), organized by document, with every file present and openable.
+3. As a user without the admin permission, open the same address. Expected: refused with `ATTACHMENT_ARCHIVE_FORBIDDEN`.
+4. Run the normal records export (CSV or XLSX). Expected: it still works and is separate from the attachment ZIP.
+
+### 7.3 Closure and reopen retention (staging, ZZ-TEST data)
+
+Files are removed 30 days after an organization closes (or 30 days after a file is deleted). Do not wait 30 days: on the database copy only, move the dates back by hand.
+
+1. Close the `ZZ-TEST` organization. Expected: it is closed, its files are still downloadable (step 7.2 works), and nothing is deleted.
+2. Reopen it inside the window. Expected: files are intact and the close date is cleared.
+3. Close it again, then on the copy set `organizations.deleted_at` to 31 days ago for the `ZZ-TEST` organization only, and run the daily cron once by hand (it runs `runAttachmentRetention`, up to 500 files per run). Expected: only the `ZZ-TEST` organization's files are removed; every other organization's files are untouched (compare file counts before and after).
+4. Soft-delete one `ZZ-TEST` file, set its deleted date to 31 days ago, run the cron again. Expected: that file is gone and its siblings remain.
+5. Never run steps 3 and 4 on production or on a copy where the date change could match a real organization.
+
+### 7.4 Result
+
+Write the outcome of each step (pass, fail, date, commit hash tested) in the release notes. Any failure blocks promotion until it is fixed on dev. Promotion to main, production migrations, the seed and any purge stay with Khaled (section 5).

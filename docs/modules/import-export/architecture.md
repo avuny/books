@@ -61,7 +61,7 @@ type FieldDescriptor = {
   required: boolean; nullable: boolean
   enum?: readonly string[]; ref?: { entity; strategies }  // reference fields
   aliases: string[]                               // header synonyms for auto map (en and ar)
-  externalNames: Record<"quickbooks"|"zoho"|"odoo", string[]>  // from profiles, verified only
+  externalNames: Record<"layout_1"|"layout_2"|"layout_3", string[]>  // from profiles, verified only
   sensitive?: boolean; importable: boolean; exportable: boolean
 }
 ```
@@ -96,10 +96,10 @@ Facts (ANALYSIS section 2): Workers CPU limit and "too many subrequests" have al
 |---|---|---|---|
 | CSV | yes, phase 2 | yes, phase 5 | Encoding UTF-8 default with detect for UTF-8 BOM, UTF-16, Windows-1256 and Windows-1252 (Arabic and Western Excel exports). Delimiter detect among comma, semicolon, tab, pipe; user can override. |
 | XLSX | phase 2 | phase 5 (hardening and multi-sheet in phase 10) | Sheet selection, first sheet default. Dates arrive as serial numbers: convert with the workbook date system, not as text. |
-| XLS (legacy) | not supported, ask for XLSX or CSV | no | Zoho accepts XLS (verified), but legacy binary parsing is not worth a dependency. State it in the wizard. |
+| XLS (legacy) | not supported, ask for XLSX or CSV | no | layout 2 accepts XLS (verified), but legacy binary parsing is not worth a dependency. State it in the wizard. |
 | JSON | yes (array of objects, or the package manifest format), phase 8 | yes, phase 5 | Nested lines allowed for documents. |
-| TSV | yes (CSV with tab) | optional | Zoho accepts TSV (verified). |
-| IIF | phase 11, QuickBooks Desktop lists only | no | Verified: IIF exports lists but not transactions; tab delimited, multi line records (TRNS, SPL). |
+| TSV | yes (CSV with tab) | optional | layout 2 accepts TSV (verified). |
+| IIF | phase 11, layout 1 Desktop lists only | no | Verified: IIF exports lists but not transactions; tab delimited, multi line records (TRNS, SPL). |
 | ZIP | package import and export, phase 14 | yes | Manifest plus one file per entity. |
 
 ## 7. Dependencies

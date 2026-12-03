@@ -71,6 +71,7 @@ import { Route as OrganizationOrgIdSettingsBillingRouteImport } from './routes/o
 import { Route as OrganizationOrgIdSettingsFeaturesRouteImport } from './routes/organization/$orgId/settings/features'
 import { Route as OrganizationOrgIdStockMovementsIndexRouteImport } from './routes/organization/$orgId/stock-movements/index'
 import { Route as OrganizationOrgIdSupplierCreditNotesIndexRouteImport } from './routes/organization/$orgId/supplier-credit-notes/index'
+import { Route as OrganizationOrgIdTaxIndexRouteImport } from './routes/organization/$orgId/tax/index'
 import { Route as OrganizationOrgIdUnitCollectionsIndexRouteImport } from './routes/organization/$orgId/unit-collections/index'
 import { Route as OrganizationOrgIdUnitCollectionsCollectionIdRouteImport } from './routes/organization/$orgId/unit-collections/$collectionId'
 import { Route as OrganizationOrgIdUnitsIndexRouteImport } from './routes/organization/$orgId/units/index'
@@ -464,6 +465,12 @@ const OrganizationOrgIdSupplierCreditNotesIndexRoute =
     path: '/supplier-credit-notes/',
     getParentRoute: () => OrganizationOrgIdRouteRoute,
   } as any)
+const OrganizationOrgIdTaxIndexRoute =
+  OrganizationOrgIdTaxIndexRouteImport.update({
+    id: '/tax/',
+    path: '/tax/',
+    getParentRoute: () => OrganizationOrgIdRouteRoute,
+  } as any)
 const OrganizationOrgIdUnitCollectionsIndexRoute =
   OrganizationOrgIdUnitCollectionsIndexRouteImport.update({
     id: '/unit-collections/',
@@ -761,6 +768,7 @@ export interface FileRoutesByFullPath {
   '/organization/$orgId/settings/': typeof OrganizationOrgIdSettingsIndexRoute
   '/organization/$orgId/stock-movements/': typeof OrganizationOrgIdStockMovementsIndexRoute
   '/organization/$orgId/supplier-credit-notes/': typeof OrganizationOrgIdSupplierCreditNotesIndexRoute
+  '/organization/$orgId/tax/': typeof OrganizationOrgIdTaxIndexRoute
   '/organization/$orgId/unit-collections/': typeof OrganizationOrgIdUnitCollectionsIndexRoute
   '/organization/$orgId/units/': typeof OrganizationOrgIdUnitsIndexRoute
   '/organization/$orgId/users/': typeof OrganizationOrgIdUsersIndexRoute
@@ -857,6 +865,7 @@ export interface FileRoutesByTo {
   '/organization/$orgId/settings': typeof OrganizationOrgIdSettingsIndexRoute
   '/organization/$orgId/stock-movements': typeof OrganizationOrgIdStockMovementsIndexRoute
   '/organization/$orgId/supplier-credit-notes': typeof OrganizationOrgIdSupplierCreditNotesIndexRoute
+  '/organization/$orgId/tax': typeof OrganizationOrgIdTaxIndexRoute
   '/organization/$orgId/unit-collections': typeof OrganizationOrgIdUnitCollectionsIndexRoute
   '/organization/$orgId/units': typeof OrganizationOrgIdUnitsIndexRoute
   '/organization/$orgId/users': typeof OrganizationOrgIdUsersIndexRoute
@@ -960,6 +969,7 @@ export interface FileRoutesById {
   '/organization/$orgId/settings/': typeof OrganizationOrgIdSettingsIndexRoute
   '/organization/$orgId/stock-movements/': typeof OrganizationOrgIdStockMovementsIndexRoute
   '/organization/$orgId/supplier-credit-notes/': typeof OrganizationOrgIdSupplierCreditNotesIndexRoute
+  '/organization/$orgId/tax/': typeof OrganizationOrgIdTaxIndexRoute
   '/organization/$orgId/unit-collections/': typeof OrganizationOrgIdUnitCollectionsIndexRoute
   '/organization/$orgId/units/': typeof OrganizationOrgIdUnitsIndexRoute
   '/organization/$orgId/users/': typeof OrganizationOrgIdUsersIndexRoute
@@ -1064,6 +1074,7 @@ export interface FileRouteTypes {
     | '/organization/$orgId/settings/'
     | '/organization/$orgId/stock-movements/'
     | '/organization/$orgId/supplier-credit-notes/'
+    | '/organization/$orgId/tax/'
     | '/organization/$orgId/unit-collections/'
     | '/organization/$orgId/units/'
     | '/organization/$orgId/users/'
@@ -1160,6 +1171,7 @@ export interface FileRouteTypes {
     | '/organization/$orgId/settings'
     | '/organization/$orgId/stock-movements'
     | '/organization/$orgId/supplier-credit-notes'
+    | '/organization/$orgId/tax'
     | '/organization/$orgId/unit-collections'
     | '/organization/$orgId/units'
     | '/organization/$orgId/users'
@@ -1262,6 +1274,7 @@ export interface FileRouteTypes {
     | '/organization/$orgId/settings/'
     | '/organization/$orgId/stock-movements/'
     | '/organization/$orgId/supplier-credit-notes/'
+    | '/organization/$orgId/tax/'
     | '/organization/$orgId/unit-collections/'
     | '/organization/$orgId/units/'
     | '/organization/$orgId/users/'
@@ -1741,6 +1754,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OrganizationOrgIdSupplierCreditNotesIndexRouteImport
       parentRoute: typeof OrganizationOrgIdRouteRoute
     }
+    '/organization/$orgId/tax/': {
+      id: '/organization/$orgId/tax/'
+      path: '/tax'
+      fullPath: '/organization/$orgId/tax/'
+      preLoaderRoute: typeof OrganizationOrgIdTaxIndexRouteImport
+      parentRoute: typeof OrganizationOrgIdRouteRoute
+    }
     '/organization/$orgId/unit-collections/': {
       id: '/organization/$orgId/unit-collections/'
       path: '/unit-collections'
@@ -2110,6 +2130,7 @@ interface OrganizationOrgIdRouteRouteChildren {
   OrganizationOrgIdSalesOrdersIndexRoute: typeof OrganizationOrgIdSalesOrdersIndexRoute
   OrganizationOrgIdStockMovementsIndexRoute: typeof OrganizationOrgIdStockMovementsIndexRoute
   OrganizationOrgIdSupplierCreditNotesIndexRoute: typeof OrganizationOrgIdSupplierCreditNotesIndexRoute
+  OrganizationOrgIdTaxIndexRoute: typeof OrganizationOrgIdTaxIndexRoute
   OrganizationOrgIdUnitCollectionsIndexRoute: typeof OrganizationOrgIdUnitCollectionsIndexRoute
   OrganizationOrgIdUnitsIndexRoute: typeof OrganizationOrgIdUnitsIndexRoute
   OrganizationOrgIdUsersIndexRoute: typeof OrganizationOrgIdUsersIndexRoute
@@ -2223,6 +2244,7 @@ const OrganizationOrgIdRouteRouteChildren: OrganizationOrgIdRouteRouteChildren =
       OrganizationOrgIdStockMovementsIndexRoute,
     OrganizationOrgIdSupplierCreditNotesIndexRoute:
       OrganizationOrgIdSupplierCreditNotesIndexRoute,
+    OrganizationOrgIdTaxIndexRoute: OrganizationOrgIdTaxIndexRoute,
     OrganizationOrgIdUnitCollectionsIndexRoute:
       OrganizationOrgIdUnitCollectionsIndexRoute,
     OrganizationOrgIdUnitsIndexRoute: OrganizationOrgIdUnitsIndexRoute,

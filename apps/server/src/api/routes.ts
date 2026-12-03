@@ -19,6 +19,7 @@ import { adminRoutes } from "./modules/admin/index.js"
 import { assemblyCostTypeRoutes } from "./modules/assembly-cost-type/index.js"
 import { assemblyOrderRoutes } from "./modules/assembly-order/index.js"
 import { attachmentRoutes } from "./modules/attachment/index.js"
+import { attendanceRoutes } from "./modules/attendance/index.js"
 import { authRoutes } from "./modules/auth/index.js"
 import { batchRoutes } from "./modules/batch/index.js"
 import { billOfMaterialsRoutes } from "./modules/bill-of-materials/index.js"
@@ -46,6 +47,7 @@ import { otpRoutes } from "./modules/otp/index.js"
 import { partyRoutes } from "./modules/party/index.js"
 import { paymentAccountRoutes } from "./modules/payment-account/index.js"
 import { paymentTermRoutes } from "./modules/payment-term/index.js"
+import { taxRoutes } from "./modules/tax/index.js"
 import { purchaseOrderRoutes } from "./modules/purchase-order/index.js"
 import { purchaseReceiptRoutes } from "./modules/purchase-receipt/index.js"
 import { purchaseReturnRoutes } from "./modules/purchase-return/index.js"
@@ -148,6 +150,7 @@ app.route("/admin", adminRoutes)
 app.route("/assemblyCostType", assemblyCostTypeRoutes)
 app.route("/assemblyOrder", assemblyOrderRoutes)
 app.route("/attachment", attachmentRoutes)
+app.route("/attendance", attendanceRoutes)
 app.route("/auth", authRoutes)
 app.route("/batch", batchRoutes)
 app.route("/billOfMaterials", billOfMaterialsRoutes)
@@ -175,6 +178,7 @@ app.route("/otp", otpRoutes)
 app.route("/party", partyRoutes)
 app.route("/paymentAccount", paymentAccountRoutes)
 app.route("/paymentTerm", paymentTermRoutes)
+app.route("/tax", taxRoutes)
 app.route("/purchaseOrder", purchaseOrderRoutes)
 app.route("/purchaseReceipt", purchaseReceiptRoutes)
 app.route("/purchaseReturn", purchaseReturnRoutes)

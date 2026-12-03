@@ -37,6 +37,7 @@ export const PRODUCT_MODULE_KEYS = [
   "hr_self_service",
   "hr_reports",
   "hr_extras",
+  "tax",
 ] as const
 
 export type ProductModuleKey = (typeof PRODUCT_MODULE_KEYS)[number]
@@ -279,7 +280,6 @@ export const PRODUCT_MODULES = {
     switchable: true,
     defaultOn: false,
     showLocked: true,
-    plannedModules: ["hr_attendance", "hr_shift", "hr_holiday"],
   },
   hr_leave: {
     label: { en: "Leave", ar: "الإجازات" },
@@ -431,6 +431,34 @@ export const PRODUCT_MODULES = {
     defaultOn: false,
     showLocked: true,
     plannedModules: ["hr_asset", "hr_letter", "hr_disciplinary"],
+  },
+  /**
+   * Tax (issue #479, docs/modules/tax/REGISTRY.md): standalone product
+   * module, replaces `feature.tax_rates` (D-TAX-9).
+   */
+  tax: {
+    label: { en: "Tax", ar: "الضرائب" },
+    dependsOn: ["core"],
+    softDependsOn: [
+      {
+        module: "accounting",
+        reason:
+          "Tax posting journals are posted when Accounting is on, and posting is refused with a clear code when off.",
+      },
+      {
+        module: "sales",
+        reason:
+          "Sales documents consume tax codes and rates resolved by the tax service; without sales there are no sales documents to tax.",
+      },
+      {
+        module: "purchasing",
+        reason:
+          "Purchasing documents consume tax codes and rates resolved by the tax service; without purchasing there are no purchasing documents to tax.",
+      },
+    ],
+    switchable: true,
+    defaultOn: true, // D-TAX-9: on by default for new organizations.
+    showLocked: true,
   },
 } as const satisfies Record<ProductModuleKey, unknown> as Record<
   ProductModuleKey,

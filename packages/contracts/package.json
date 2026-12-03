@@ -45,6 +45,11 @@
       "import": "./dist/attachment/index.js",
       "default": "./dist/attachment/index.js"
     },
+    "./attendance": {
+      "types": "./dist/attendance/index.d.ts",
+      "import": "./dist/attendance/index.js",
+      "default": "./dist/attendance/index.js"
+    },
     "./batch": {
       "types": "./dist/batch/index.d.ts",
       "import": "./dist/batch/index.js",
@@ -145,6 +150,11 @@
       "import": "./dist/opportunity/index.js",
       "default": "./dist/opportunity/index.js"
     },
+    "./org-structure": {
+      "types": "./dist/org-structure/index.d.ts",
+      "import": "./dist/org-structure/index.js",
+      "default": "./dist/org-structure/index.js"
+    },
     "./organization": {
       "types": "./dist/organization/index.d.ts",
       "import": "./dist/organization/index.js",
@@ -164,11 +174,6 @@
       "types": "./dist/organization-user/index.d.ts",
       "import": "./dist/organization-user/index.js",
       "default": "./dist/organization-user/index.js"
-    },
-    "./org-structure": {
-      "types": "./dist/org-structure/index.d.ts",
-      "import": "./dist/org-structure/index.js",
-      "default": "./dist/org-structure/index.js"
     },
     "./party": {
       "types": "./dist/party/index.d.ts",
@@ -259,6 +264,11 @@
       "types": "./dist/sync/index.d.ts",
       "import": "./dist/sync/index.js",
       "default": "./dist/sync/index.js"
+    },
+    "./tax": {
+      "types": "./dist/tax/index.d.ts",
+      "import": "./dist/tax/index.js",
+      "default": "./dist/tax/index.js"
     },
     "./unit": {
       "types": "./dist/unit/index.d.ts",

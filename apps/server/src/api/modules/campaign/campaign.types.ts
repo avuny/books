@@ -3,6 +3,7 @@ import type {
   PermissionKey,
   ProductModuleKey,
 } from "@avuny/contracts"
+import type { Tx } from "@avuny/db"
 import type { createCampaignRepository } from "./campaign.repository.js"
 import type { createCampaignService } from "./campaign.service.js"
 import type {
@@ -65,4 +66,14 @@ export interface CampaignServiceDeps {
   activityLog: ActivityLog
   modules: ModuleGate
   party: PartyPort
+  /** Document quota port (DOCUMENT-QUOTAS.md). Runs inside the creating transaction. */
+  quota?: DocumentQuotaPort
+}
+
+/** Document quota port (DOCUMENT-QUOTAS.md). Runs inside the creating transaction. */
+export interface DocumentQuotaPort {
+  consume(
+    tx: Tx,
+    input: { orgId: string; documentId: string; createdAt?: Date }
+  ): Promise<{ ok: true } | { ok: false; limit: number; used: number }>
 }

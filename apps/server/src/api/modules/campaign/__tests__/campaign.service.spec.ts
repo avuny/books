@@ -3,6 +3,7 @@ import { RoleErrorCode } from "@avuny/contracts"
 import { CampaignErrorCode } from "@avuny/contracts/campaign"
 import type { CrmCampaign } from "@avuny/db"
 import { createCampaignService } from "../campaign.service.js"
+import type { DocumentQuotaPort } from "../campaign.types.js"
 import {
   CAMPAIGN_TEST_NOW,
   FakeActivityLog,
@@ -17,7 +18,10 @@ import {
 const ACTOR = "actor-1"
 const ORG = "org-1"
 
-function setup(initial: CrmCampaign[] = [makeCampaignRow()]) {
+function setup(
+  initial: CrmCampaign[] = [makeCampaignRow()],
+  quota?: DocumentQuotaPort
+) {
   const repository = createFakeCampaignRepository({ campaigns: initial })
   const permissions = new FakePermissionChecker(true)
   const activityLog = new FakeActivityLog()
@@ -29,6 +33,7 @@ function setup(initial: CrmCampaign[] = [makeCampaignRow()]) {
     activityLog,
     modules,
     party,
+    ...(quota ? { quota } : {}),
   })
   return { service, repository, permissions, activityLog, modules, party }
 }
@@ -301,6 +306,33 @@ describe("campaign service", () => {
     if (!result.success) return
     expect(result.data.costMinor).toBeNull()
     expect(result.data.currencyCode).toBeNull()
+  })
+
+  it("consumes one quota unit for the new campaign, inside the create", async () => {
+    const calls: { orgId: string; documentId: string }[] = []
+    const t = setup([], {
+      consume: async (_tx, i) => {
+        calls.push(i)
+        return { ok: true as const }
+      },
+    })
+    const result = await t.service.create(ACTOR, ORG, createInput)
+    expect(result.success).toBe(true)
+    if (!result.success) return
+    expect(calls).toEqual([{ orgId: ORG, documentId: result.data.id }])
+  })
+
+  it("refuses with CRM_CAMPAIGN_LIMIT_REACHED when the quota is used up", async () => {
+    const t = setup([], {
+      consume: async () => ({ ok: false as const, limit: 0, used: 0 }),
+    })
+    const result = await t.service.create(ACTOR, ORG, createInput)
+    expect(result.success).toBe(false)
+    if (!result.success) {
+      expect(result.error).toBe(
+        CampaignErrorCode.CRM_CAMPAIGN_LIMIT_REACHED
+      )
+    }
   })
 
   it.each([

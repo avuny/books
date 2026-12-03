@@ -3,7 +3,49 @@
 | Item | State |
 |---|---|
 | Spec, accounting, registry, seed structure, plan, tests, decisions, kickoff prompts | Written (docs only), awaiting review |
-| Owner | Avuny-Bot-008 (Khaled, 2026-12-03 00:52, D-15) |
-| Phases T0 to T7 | Not started |
-| Consumer migrations M1 to M8 | Not started |
-| Statutory figures | None entered. Sign-off by Khaled or his accountant (D-TAX-3) |
+| Owner | Avuny-Bot-008 (Khaled, 2026-12-03 00:52, D-15, logged in the 2026-12-01 answers file section E) |
+| T0 findings | Done, below |
+| T1 pure calculator and property tests | PR 1 (this PR). `packages/contracts/src/tax/`. CI is the only proof for integration, nothing integration-level in this phase |
+| T2 DB and service | PR 2: migration `0080_tax_core` (numbered at branch time, recheck at merge, D-9), schema `packages/db/src/schema/tax`, server module `apps/server/src/api/modules/tax` (repository, service, `TaxCalculationPort`), unit specs. Integration and tenant isolation tests are written but CI is the only proof, not run locally (no Postgres here) |
+| T3 API and registry | PR 3 (this PR). Permission catalog, error map, mappers, hono routes (`/organizations/{orgId}/tax/...`), module gate, sidebar map, contracts registry entries, en/ar locales, route integration tests (CI is the only proof, no Postgres here) |
+| T4 Web | PR 4 (this PR). Settings screens (codes, rates, groups, classes, rules, party profiles, policy) and the calculation preview, en and ar copy, RTL screenshots in e2e. D-17: `tax` added to the free/pro/max plan module lists |
+| T5 to T7, consumers M1 to M8 | Not started |
+| Statutory figures | None entered. Tests use named TEST fixtures only. Sign-off by Khaled or his accountant (D-TAX-3) |
+
+## T0 findings (formats verified on dev at f9792354)
+- Module registry: `packages/contracts/src/modules/product-modules.ts` holds `PRODUCT_MODULE_KEYS` (line 18) and per-module entries with `dependsOn`, `softDependsOn` (line 60) and `defaultOn` (line 64). `registry.ts` and `catalog.ts` hold sidebar and catalog entries, `catalog.test.ts` checks them. `tax` is not added in T1 (registry is T3, no registry PR in PR 1).
+- Accounting keys: `INPUT_TAX` (account 1150) and `OUTPUT_TAX` (2120) in `packages/contracts/src/accounting/chart-of-accounts.ts` lines 64, 76, 148, 149, 193, 194, enum list in `constants.ts` lines 49 and 50. New keys come in T5.
+- Posting today: templates take a single `taxMinor` per event (`accounting/schemas.ts` lines 362 to 426, used in `posting-templates.ts` around lines 89 to 142). `taxLines` is a T5 change, the legacy `taxMinor` path is golden-tested there.
+- Legacy rate math: `packages/contracts/src/purchase-order/rules.ts` `applyRateBps` (line 71) and `calcLine` (line 108), exclusive only, per line. Not touched in T1.
+- `feature.tax_rates` is in `docs/modules/saas-architecture/FEATURES-SPEC.md` lines 75 and 195, replaced by the `tax` module gate in T3.
+- Contracts module wiring is generated: `scripts/generate-barrel.ts` updates `src/index.ts` and the `package.json` exports map, both included in PR 1.
+- `fast-check` is not a dependency. T1 property tests use a seeded PRNG (fixed seeds, so failures reproduce) to avoid changing the lockfile.
+
+## T1 notes
+- Calculator: `calculateTax` (exclusive, inclusive, group, compound, withholding, exempt, zero rated, per-line and per-document rounding) and `calcProgressive` (brackets, annualization, exemption and relief as parameters). Pure, bigint, no floats, errors as `TAX_CALC_*` codes.
+- Inclusive lines: tax is the remainder of the entered gross, residual moved to the largest component.
+- Per-document rounding groups by tax code per component position. A code used at two different positions on different lines is rounded once per position.
+- Inclusive lines do not take part in per-document adjustment, their tax stays the remainder.
+- Locales for the new error codes come with the API and web phases (T3, T4).
+
+## T2 notes
+- Tables: `tax_codes`, `tax_rates`, `tax_groups`, `tax_group_members`, `tax_classes`, `tax_rules`, `tax_party_profiles`, `tax_policies`, `tax_lines`. Bracket sets (progressive income tax) are not in T2: the plan lists them with HR payroll (M7), and the calculator already takes brackets as input.
+- Rate overlap: enforced by the service under a row lock on the code, plus a partial unique index (one open ended row per code) and a unique start date. No exclusion constraint, it needs `btree_gist`, which the repo does not use.
+- Sign-off: `signed_off_by` and `signed_off_at` on the code, a CHECK refuses ACTIVE on a statutory kind without them, the service needs the separate `signoff` action. The service takes an `authorize` function, T3 binds it to the RBAC permissions (`signoff:tax_code` etc.). Nothing here activates a statutory figure and no rate is seeded.
+- `TaxCalculationPort.calculate` returns the calculation plus snapshot rows. The owning document writes them with `writeSnapshot` in its own transaction (T12). One call per document.
+- Not wired yet (T3): routes, permission catalog entries, sidebar, registry, activity-log action names (the service passes `tax_code.created` style strings), locale files for the new error codes.
+
+## T3 notes
+- Permission catalog: `tax.permissions.ts` maps every registry action to a `PermissionKey` (`list/create/read/update/delete/signoff` per resource). The service's `can()` calls now use the precise keys; T2's broad `write` action is gone.
+- Routes: one hono file per resource under `hono-routes/`, mounted at `/organizations/{orgId}/tax` in `routes.ts`. Codes CRUD plus signoff/activate/deactivate, rates list/create, groups CRUD plus activate/deactivate with member replacement, classes CRUD, rules CRUD, party profiles list/upsert/read/delete, policy read/update, `POST /calculate` (preview, `read:tax-code`). Bracket sets stay deferred to payroll (M7), reports to T7.
+- Error maps are per route (payment-term precedent): `pickTaxErrors(...)` in `tax.error-map.ts` keeps each route's error statuses inside its declared OpenAPI responses. New codes `TAX_CODE_NOT_DRAFT`, `TAX_GROUP_NOT_DRAFT`, `TAX_CLASS_IN_USE`, `TAX_RULE_NOT_FOUND`, `TAX_PARTY_PROFILE_NOT_FOUND` with en/ar messages.
+- Deletes stay conservative: codes only while DRAFT with no rates, groups only while DRAFT, classes blocked while referenced (`TAX_CLASS_IN_USE`). Updates to codes/groups/rules/classes revalidate references (`validateGroupMembers`, `validateRuleRefs`).
+- Registry: 9 tax module entries (codes with sidebar under the accounting group, rates, groups, rules, classes, party profiles, bracket sets with signoff, policy read/update, report read). `plannedModules` no longer lists tax. Sidebar key `taxCode` under `tax-code`, module gate `tax: ["tax"]`.
+- Locales: 9 resource labels plus the signoff action in en.json and ar.json.
+- Tenant isolation: every repository query filters `org_id`; the int tests create a second org and cross-check reads, writes and activation. CI runs them against Postgres.
+
+## T4 notes
+- One feature module `apps/web/src/features/tax-module` behind the single `/organization/{orgId}/tax` route the registry sidebar entry points to, with tabs: codes (rates panel per code, signoff/activate/deactivate, draft-only delete), groups (member picker), classes, rules, party profiles (party combobox from the party module), policy (rounding mode), calculate (preview against POST /tax/calculate).
+- Copy lives in `packages/contracts/src/tax/locales` (en/ar, parity test) and flows to the web namespace `tax` and to the server intl namespace (error messages for `errorTrans`). Enum labels are static maps in `labels.ts` because typed i18n keys cannot be template strings.
+- D-17 (answers file, 2026-12-01): "basic tax on by default across plans", so `tax` is added to the free, pro and max plan module lists in `system-plans.ts`. The plan seed test derives its expectations from the same definitions, no snapshot to update.
+- e2e `apps/web/e2e/specs/tax.e2e.ts`: en, ar (RTL) and narrow variants, full-page screenshots attached to the report, sideways-scroll and axe checks, TEST fixtures only. e2e runs in CI; there is no browser here.

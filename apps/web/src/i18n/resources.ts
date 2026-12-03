@@ -39,6 +39,10 @@ import {
   dataExchangeTranslationsEn,
 } from "@avuny/contracts/data-exchange"
 import {
+  taxTranslationsAr,
+  taxTranslationsEn,
+} from "@avuny/contracts/tax"
+import {
   employeeTranslationsAr,
   employeeTranslationsEn,
 } from "@avuny/contracts/employee"
@@ -185,6 +189,7 @@ export const resources = {
     party: partyTranslationsEn,
     "payment-term": paymentTermTranslationsEn,
     "purchase-order": purchaseOrderTranslationsEn,
+    tax: taxTranslationsEn,
     "purchase-receipt": purchaseReceiptTranslationsEn,
     "purchase-return": purchaseReturnTranslationsEn,
     "purchase-shipment": purchaseShipmentTranslationsEn,
@@ -232,6 +237,7 @@ export const resources = {
     party: partyTranslationsAr,
     "payment-term": paymentTermTranslationsAr,
     "purchase-order": purchaseOrderTranslationsAr,
+    tax: taxTranslationsAr,
     "purchase-receipt": purchaseReceiptTranslationsAr,
     "purchase-return": purchaseReturnTranslationsAr,
     "purchase-shipment": purchaseShipmentTranslationsAr,

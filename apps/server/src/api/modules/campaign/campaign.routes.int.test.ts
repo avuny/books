@@ -1,4 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest"
+import { eq, sql } from "drizzle-orm"
+import { organizationEntitlements } from "@avuny/db"
+import { getEntitlementSnapshot } from "@avuny/entitlements"
 import type { CampaignDto, CampaignOffsetListResponse, CampaignRecipientDto, CampaignRecipientOffsetListResponse, CampaignReport } from "@avuny/contracts/campaign"
 import { CampaignErrorCode } from "@avuny/contracts/campaign"
 import type { LeadDto } from "@avuny/contracts/lead"
@@ -23,18 +26,35 @@ const ZERO_ID = "00000000-0000-0000-0000-000000000000"
 
 describe("campaign routes (integration)", { timeout: 120_000 }, () => {
   let t: TestApp
+  let db: typeof import("../../db.js").db
 
   beforeAll(async () => {
     t = await createTestApp()
+    db = (await import("../../db.js")).db
   })
 
-  /** Fresh tenant with the `crm` module enabled (fresh orgs have it locked). */
-  async function createCrmTenant(): Promise<{
+  /**
+   * Fresh tenant with the `crm` module enabled (fresh orgs have it
+   * locked). The free plan starts with 0 campaigns per month (starter
+   * data), so the tests grant 1000 — the same pattern as the
+   * assembly-order int tests. Pass `grantQuota: false` to prove the
+   * refusal path instead.
+   */
+  async function createCrmTenant(options: { grantQuota?: boolean } = {}): Promise<{
     owner: TestUser
     org: TestOrganization
   }> {
     const { owner, org } = await createUserWithOrganization(t.app)
     await enableCrm(org.id)
+    if (options.grantQuota !== false) {
+      await getEntitlementSnapshot(db, org.id)
+      await db
+        .update(organizationEntitlements)
+        .set({
+          resolved: sql`jsonb_set(resolved, '{limits}', coalesce(resolved->'limits', '{}'::jsonb) || '{"limit.crm_campaigns_per_month": 1000}'::jsonb)`,
+        })
+        .where(eq(organizationEntitlements.orgId, org.id))
+    }
     return { owner, org }
   }
 
@@ -300,6 +320,46 @@ describe("campaign routes (integration)", { timeout: 120_000 }, () => {
         422,
         CampaignErrorCode.CRM_CAMPAIGN_COST_INVALID
       )
+    })
+  })
+
+  /* -------------------------------------------------------------------- Quota */
+
+  describe("quota (DOCUMENT-QUOTAS.md)", () => {
+    it("refuses the create when the plan has no campaign quota left and writes nothing (403)", async () => {
+      const { owner, org } = await createCrmTenant({ grantQuota: false })
+      const base = campaignBase(org.id)
+      expectFailure(
+        await owner.api.post(base, {
+          json: {
+            name: "No quota",
+            channel: "EMAIL",
+            ownerId: owner.id,
+          },
+        }),
+        403,
+        CampaignErrorCode.CRM_CAMPAIGN_LIMIT_REACHED
+      )
+      // The refused create must roll back: no campaign row may commit.
+      const listed = expectOk(
+        await owner.api.get<CampaignOffsetListResponse>(base),
+        200
+      )
+      expect(listed.total).toBe(0)
+      expect(listed.items).toHaveLength(0)
+    })
+
+    it("consumes one quota unit on the first save (create succeeds with quota granted)", async () => {
+      const { owner, org } = await createCrmTenant()
+      const campaign = await createCampaign(owner, org)
+      expect(campaign.id).toBeTruthy()
+      const listed = expectOk(
+        await owner.api.get<CampaignOffsetListResponse>(
+          campaignBase(org.id)
+        ),
+        200
+      )
+      expect(listed.total).toBe(1)
     })
   })
 

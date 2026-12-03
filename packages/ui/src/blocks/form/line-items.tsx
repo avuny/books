@@ -61,7 +61,7 @@ export type LineItemsProps<
 }
 
 /**
- * Reusable Zoho-style document line items component.
+ * Reusable document line items component.
  *
  * Behaviors:
  * 1. Default line: Always ensures at least one default line is present.
@@ -114,7 +114,7 @@ export function LineItems<
   // Track the highest row index that triggered an auto-append to ensure exactly ONE row is added per filled line
   const lastAppendedIndexRef = useRef<number>(-1)
 
-  // 2. Zoho-style auto-append: when user selects an item in the last row, auto-append a new blank row exactly once
+  // 2. auto-append: when user selects an item in the last row, auto-append a new blank row exactly once
   useEffect(() => {
     const currentLines = linesWatch as any[] | undefined
     if (!currentLines || currentLines.length === 0) return
