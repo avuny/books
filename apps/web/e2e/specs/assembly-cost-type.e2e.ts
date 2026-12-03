@@ -89,7 +89,8 @@ for (const v of variants) {
       await dialog.getByLabel(t("fields.unitLabel.label")).fill("hour")
       await dialog.getByRole("button", { name: t("form.submitCreate") }).click()
 
-      await expect(page.getByText(name)).toBeVisible(BOOT)
+      // The table row and the mobile card both render the name; only one is visible per viewport.
+      await expect(page.getByText(name).first()).toBeVisible(BOOT)
       await expectClean(page, v.theme === "dark" ? darkExcludes : [])
       await attach(page, testInfo, `list-${v.name}`)
 
