@@ -9,6 +9,7 @@ import type {
 } from "@avuny/contracts"
 import type { NewVendorBill, NewVendorBillLine, PurchaseReceiptLine, Tx, VendorBill, VendorBillLine } from "@avuny/db"
 import type { Result } from "@avuny/utils"
+import type { TaxPort } from "../tax/tax-port.js"
 
 export type Code = VendorBillErrorCode | RoleErrorCode
 
@@ -33,6 +34,8 @@ export interface BillableReceiptLine {
   receipt: { id: string; number: string; status: "DRAFT" | "POSTED" | "REVERSED"; partyId: string; currency: string; purchaseOrderId: string }
   /** Tax rate of the purchase order line the goods were ordered on. */
   taxRateBps: number
+  /** Tax code of the purchase order line, null on a legacy line. */
+  taxCodeId: string | null
   /** Base quantity already billed on POSTED bills (other than the excluded one). */
   billedBaseQty: string
   /** Base quantity on POSTED returns against the unbilled part. It is no longer billable (spec PR22). */
@@ -85,7 +88,7 @@ export interface VendorBillRepository {
     patch: Partial<Omit<NewVendorBill, "orgId" | "id">>,
     tx?: Tx
   ): Promise<{ ok: true } | { ok: false; reason: "duplicate_invoice" }>
-  replaceLines(orgId: string, id: string, lines: readonly NewBillLine[], tx?: Tx): Promise<void>
+  replaceLines(orgId: string, id: string, lines: readonly NewBillLine[], tx?: Tx): Promise<{ id: string; lineNo: number }[]>
   deleteById(orgId: string, id: string, tx?: Tx): Promise<void>
   /** True when a posted vendor payment is applied to this bill. */
   hasPostedPayments(orgId: string, id: string, tx?: Tx): Promise<boolean>
@@ -161,6 +164,8 @@ export interface VendorBillServiceDeps {
   suppliers: SupplierPort
   paymentTerms: PaymentTermPort
   accounting: AccountingPort
+  /** Optional so tests and orgs without the tax module keep the legacy rate-in-basis-points path. */
+  tax?: TaxPort
   permissions: {
     check(actor: { userId: string }, action: PermissionKey, scope: { resourceId: string; orgId: string }): Promise<boolean>
   }

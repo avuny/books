@@ -24,6 +24,8 @@ import {
   type PurchaseOrderOffsetListResponse,
   type UpdatePurchaseOrderInput,
 } from "@avuny/contracts"
+type LineAmounts = ReturnType<typeof computeLineAmounts>
+
 import type { Tx } from "@avuny/db"
 import { fail, ok, type Result } from "@avuny/utils"
 import { toListItemDto, toPurchaseOrderDto } from "./purchase-order.mapper.js"
@@ -38,6 +40,9 @@ import type { InboundDelta } from "../inventory-projection/index.js"
 
 const message = (code: Err) => purchaseOrderTranslationsEn.errors[code]
 const failWith = (code: Err) => fail({ error: code, msg: message(code) })
+
+/** Thrown inside the confirm transaction so a refused tax calculation rolls the status change back too. */
+class TaxRefused extends Error {}
 
 export const formatPurchaseOrderNumber = (seq: number) =>
   `${PURCHASE_ORDER_NUMBER_PREFIX}${String(seq).padStart(PURCHASE_ORDER_NUMBER_PAD, "0")}`
@@ -96,10 +101,12 @@ export function createPurchaseOrderService(deps: PurchaseOrderServiceDeps) {
     orgId: string,
     headerWarehouseId: string | null | undefined,
     inputs: readonly PurchaseOrderLineInput[],
+    taxDate: string,
     tx?: Tx
-  ): Promise<Result<{ lines: NewLine[]; subtotal: bigint; discount: bigint; tax: bigint; total: bigint }, Code>> => {
+  ): Promise<Result<{ lines: NewLine[]; subtotal: bigint; discount: bigint; tax: bigint; total: bigint; withheld: bigint }, Code>> => {
     const lines: NewLine[] = []
-    const amounts = []
+    const amounts: LineAmounts[] = []
+    const coded: { index: number; lineId: string; amountMinor: bigint; taxCodeId: string }[] = []
     for (const [i, input] of inputs.entries()) {
       const warehouseId = input.warehouseId ?? headerWarehouseId
       if (!warehouseId) return failWith(Err.PURCHASE_ORDER_WAREHOUSE_REQUIRED)
@@ -112,6 +119,9 @@ export function createPurchaseOrderService(deps: PurchaseOrderServiceDeps) {
 
       const discountRateBps = input.discountRateBps ?? 0
       const taxRateBps = input.taxRateBps ?? 0
+      // A line carries a tax code or a legacy rate, never both (tax module M4).
+      if (input.taxCodeId && taxRateBps > 0) return failWith(Err.PURCHASE_ORDER_TAX_CONFLICT)
+      if (input.taxCodeId && !deps.tax) return failWith(Err.PURCHASE_ORDER_TAX_REJECTED)
       if (discountRateBps > 0 && BigInt(input.discountAmount ?? "0") > 0n) {
         return failWith(Err.PURCHASE_ORDER_DISCOUNT_CONFLICT)
       }
@@ -123,8 +133,13 @@ export function createPurchaseOrderService(deps: PurchaseOrderServiceDeps) {
       const max = BigInt(PURCHASE_ORDER_MAX_MINOR_AMOUNT)
       if (amount.gross > max || amount.total > max) return failWith(Err.PURCHASE_ORDER_AMOUNT_OUT_OF_RANGE)
       amounts.push(amount)
+      if (input.taxCodeId) {
+        coded.push({ index: i, lineId: String(i + 1), amountMinor: amount.gross - amount.discount, taxCodeId: input.taxCodeId })
+      }
 
       lines.push({
+        taxCodeId: input.taxCodeId ?? null,
+        taxRateVersionId: null,
         lineNo: i + 1,
         itemId: input.itemId,
         descriptionSnapshot: input.description ?? null,
@@ -145,9 +160,32 @@ export function createPurchaseOrderService(deps: PurchaseOrderServiceDeps) {
         notes: input.notes ?? null,
       })
     }
+    let withheld = 0n
+    if (coded.length > 0 && deps.tax) {
+      const calc = await deps.tax.calculate(
+        orgId,
+        { taxDate, direction: "PURCHASES", lines: coded.map(({ lineId, amountMinor, taxCodeId }) => ({ lineId, amountMinor, taxCodeId })) },
+        tx
+      )
+      if (!calc.ok) return failWith(Err.PURCHASE_ORDER_TAX_REJECTED)
+      for (const r of calc.lines) {
+        const c = coded.find((x) => x.lineId === r.lineId)!
+        const base: LineAmounts = amounts[c.index]!
+        // Inclusive codes lower the net; the stored subtotal stays gross of discount minus the net it implies.
+        const amount: LineAmounts = { gross: r.netMinor + base.discount, discount: base.discount, net: r.netMinor, tax: r.taxMinor, total: r.grossMinor }
+        amounts[c.index] = amount
+        const l = lines[c.index]!
+        l.lineNetAmount = Number(amount.net)
+        l.taxAmount = Number(amount.tax)
+        l.lineTotalAmount = Number(amount.total)
+        l.taxRateVersionId = r.rateVersionId
+        withheld += r.withheldMinor
+        if (amount.total > BigInt(PURCHASE_ORDER_MAX_MINOR_AMOUNT)) return failWith(Err.PURCHASE_ORDER_AMOUNT_OUT_OF_RANGE)
+      }
+    }
     const sum = sumLineAmounts(amounts)
     if (sum.subtotal > BigInt(PURCHASE_ORDER_MAX_MINOR_AMOUNT) || sum.total > BigInt(PURCHASE_ORDER_MAX_MINOR_AMOUNT)) return failWith(Err.PURCHASE_ORDER_AMOUNT_OUT_OF_RANGE)
-    return ok({ data: { lines, subtotal: sum.subtotal, discount: sum.discount, tax: sum.tax, total: sum.total } })
+    return ok({ data: { lines, subtotal: sum.subtotal, discount: sum.discount, tax: sum.tax, total: sum.total, withheld } })
   }
 
   const resolvePaymentTerm = async (
@@ -215,12 +253,12 @@ export function createPurchaseOrderService(deps: PurchaseOrderServiceDeps) {
       if (supplierFailure) return supplierFailure
       const term = await resolvePaymentTerm(orgId, input.paymentTermId)
       if (!term.success) return term
-      const built = await buildLines(orgId, input.warehouseId, input.lines)
+      const built = await buildLines(orgId, input.warehouseId, input.lines, input.orderDate)
       if (!built.success) return built
       const settings = await deps.orgSettings.get(orgId)
       if (!settings) return failWith(Err.PURCHASE_ORDER_CURRENCY_MISMATCH)
 
-      const { lines, subtotal, discount, tax, total } = built.data
+      const { lines, subtotal, discount, tax, total, withheld } = built.data
       // The document and its quota unit are written in one transaction, so a refused or failed
       // create never consumes quota (DOCUMENT-QUOTAS.md, rule 8).
       class QuotaRefused extends Error {}
@@ -245,6 +283,8 @@ export function createPurchaseOrderService(deps: PurchaseOrderServiceDeps) {
               discountAmount: Number(discount),
               taxAmount: Number(tax),
               totalAmount: Number(total),
+              withheldAmount: Number(withheld),
+              taxDate: input.orderDate,
               createdBy: actorId,
             },
             lines,
@@ -305,13 +345,15 @@ export function createPurchaseOrderService(deps: PurchaseOrderServiceDeps) {
       let newLines: NewLine[] | null = null
       if (input.lines) {
         const warehouseId = input.warehouseId === undefined ? current.row.warehouseId : input.warehouseId
-        const built = await buildLines(orgId, warehouseId, input.lines)
+        const built = await buildLines(orgId, warehouseId, input.lines, input.orderDate ?? current.row.orderDate)
         if (!built.success) return built
         newLines = built.data.lines
         header.subtotalAmount = Number(built.data.subtotal)
         header.discountAmount = Number(built.data.discount)
         header.taxAmount = Number(built.data.tax)
         header.totalAmount = Number(built.data.total)
+        header.withheldAmount = Number(built.data.withheld)
+        header.taxDate = input.orderDate ?? current.row.orderDate
       }
 
       await repo.transaction(async (tx) => {
@@ -357,15 +399,67 @@ export function createPurchaseOrderService(deps: PurchaseOrderServiceDeps) {
         locationId: l.locationId,
         onOrderDelta: l.orderedBaseQty,
       }))
-      await repo.transaction(async (tx) => {
-        await repo.updateHeader(
-          orgId,
-          id,
-          { status: "CONFIRMED", confirmedAt: new Date(), confirmedBy: actorId, ...termSnapshot(term.data) },
-          tx
-        )
-        await deps.projection.applyInboundDeltas(orgId, deltas, tx)
-      })
+      try {
+        await repo.transaction(async (tx) => {
+          // Tax module: re-stamp coded lines at the order date and write the immutable snapshot (T5, T12).
+          let taxPatch: Parameters<typeof repo.updateHeader>[2] = {}
+          const codedLines = current.lines.filter((l) => l.taxCodeId)
+          if (codedLines.length > 0) {
+            if (!deps.tax) throw new TaxRefused()
+            const calc = await deps.tax.calculate(
+              orgId,
+              {
+                taxDate: current.row.orderDate,
+                direction: "PURCHASES",
+                lines: codedLines.map((l) => ({
+                  lineId: l.id,
+                  amountMinor: (() => {
+                    const a = computeLineAmounts(l.orderedQty, String(l.unitPrice), String(l.discountAmount))
+                    return a.gross - a.discount
+                  })(),
+                  taxCodeId: l.taxCodeId!,
+                })),
+              },
+              tx
+            )
+            if (!calc.ok) throw new TaxRefused()
+            const written = await deps.tax.writeSnapshot(orgId, id, calc.snapshot, tx)
+            if (!written.ok) throw new TaxRefused()
+            let withheld = 0n
+            let tax = BigInt(current.row.taxAmount)
+            let total = BigInt(current.row.totalAmount)
+            for (const r of calc.lines) {
+              const l = codedLines.find((x) => x.id === r.lineId)!
+              tax += r.taxMinor - BigInt(l.taxAmount)
+              total += r.grossMinor - BigInt(l.lineTotalAmount)
+              await repo.setLineTax(
+                orgId,
+                l.id,
+                { lineNetAmount: Number(r.netMinor), taxAmount: Number(r.taxMinor), lineTotalAmount: Number(r.grossMinor), taxRateVersionId: r.rateVersionId },
+                tx
+              )
+              withheld += r.withheldMinor
+            }
+            taxPatch = {
+              taxAmount: Number(tax),
+              totalAmount: Number(total),
+              subtotalAmount: Number(total - tax) + current.row.discountAmount,
+              withheldAmount: Number(withheld),
+              taxDate: current.row.orderDate,
+            }
+          }
+          await repo.updateHeader(
+            orgId,
+            id,
+            { status: "CONFIRMED", confirmedAt: new Date(), confirmedBy: actorId, ...termSnapshot(term.data), ...taxPatch },
+            tx
+          )
+          await deps.projection.applyInboundDeltas(orgId, deltas, tx)
+        })
+      } catch (err) {
+        if (err instanceof TaxRefused) return failWith(Err.PURCHASE_ORDER_TAX_REJECTED)
+        throw err
+      }
       await audit(orgId, actorId, PURCHASE_ORDER_AUDIT_EVENTS.CONFIRMED, id)
       return loadDto(orgId, id)
     },

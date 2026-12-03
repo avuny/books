@@ -1,0 +1,16 @@
+{
+  "errors": {
+    "UNIT_CONVERSION_NOT_FOUND": "تحويل الوحدات غير موجود.",
+    "UNIT_CONVERSION_FORBIDDEN": "ليس لديك صلاحية الوصول إلى تحويل الوحدات هذا.",
+    "UNIT_CONVERSION_UNIT_NOT_FOUND": "الوحدة غير موجودة.",
+    "UNIT_CONVERSION_SAME_UNIT": "التحويل يحتاج إلى وحدتين مختلفتين.",
+    "UNIT_CONVERSION_TYPE_MISMATCH": "يجب أن تقيس الوحدتان الشيء نفسه، مثل الكيلوغرام والغرام.",
+    "UNIT_CONVERSION_DUPLICATE": "يوجد تحويل بين هاتين الوحدتين بالفعل. عدّله بدلاً من ذلك.",
+    "UNIT_CONVERSION_INVALID_FACTOR": "يجب أن يكون المعامل رقماً أكبر من الصفر."
+  },
+  "msgs": {
+    "UNIT_CONVERSION_CREATED": "تم إنشاء تحويل الوحدات.",
+    "UNIT_CONVERSION_UPDATED": "تم تحديث تحويل الوحدات.",
+    "UNIT_CONVERSION_DELETED": "تم حذف تحويل الوحدات."
+  }
+}

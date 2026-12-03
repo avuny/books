@@ -14,6 +14,7 @@ import {
   DialogTitle,
 } from "@workspace/ui/components/dialog"
 
+import { useTaxCodes } from "@/features/tax-module/tax-api"
 import { formatMinorAmount } from "../../purchase-order-module/lib/format-money"
 import {
   useDeleteBillMutation,
@@ -42,6 +43,7 @@ export function VendorBillDetails({ orgId, billId, onBack }: Props) {
   const { t, i18n } = useTranslation("vendor-bill")
   const { t: tp } = useTranslation("vendor-payment")
   const { bill, isLoading } = useVendorBill(orgId, billId)
+  const { codes: taxCodes } = useTaxCodes(orgId)
   const abilities = useVendorBillAbilities(orgId)
   const reverseMutation = useReverseBillMutation(orgId)
   const deleteMutation = useDeleteBillMutation(orgId)
@@ -114,6 +116,13 @@ export function VendorBillDetails({ orgId, billId, onBack }: Props) {
         <Field label={t("ui.dueDate")} value={bill.dueDate} />
         <Field label={t("ui.paymentTerm")} value={bill.paymentTermName} />
         <Field label={t("ui.total")} value={money(bill.total)} />
+        {BigInt(bill.withheldAmount) > 0n ? (
+          <>
+            <Field label={t("ui.withheld")} value={money(bill.withheldAmount)} />
+            <Field label={t("ui.netDue")} value={money(bill.netDue)} />
+          </>
+        ) : null}
+        {bill.taxDate && bill.taxDate !== bill.invoiceDate ? <Field label={t("ui.taxDate")} value={bill.taxDate} /> : null}
         <Field label={t("ui.paid")} value={money(bill.paidAmount)} />
         <Field label={t("ui.outstanding")} value={money(bill.outstandingAmount)} />
         <Field label={t("ui.receivedValue")} value={money(bill.receivedValue)} />
@@ -124,7 +133,7 @@ export function VendorBillDetails({ orgId, billId, onBack }: Props) {
 
       <section className="flex flex-col gap-2">
         <h2 className="text-sm font-semibold">{t("ui.lines")}</h2>
-        <div className="overflow-x-auto rounded-md border">
+        <div className="overflow-x-auto rounded-md border" tabIndex={0} role="region" aria-label={t("ui.lines")}>
           <table className="w-full text-sm">
             <thead className="bg-muted/50 text-xs text-muted-foreground">
               <tr>
@@ -140,7 +149,10 @@ export function VendorBillDetails({ orgId, billId, onBack }: Props) {
                   <td className="px-3 py-2">{l.purchaseReceiptNumber ?? ""}</td>
                   <td className="px-3 py-2">{formatQuantity(l.billedQty)} {l.unitSymbol ?? ""}</td>
                   <td className="px-3 py-2">{money(l.netAmount)}</td>
-                  <td className="px-3 py-2">{money(l.taxAmount)}</td>
+                  <td className="px-3 py-2" data-testid="line-tax">
+                    {money(l.taxAmount)}
+                    {l.taxCodeId ? ` (${taxCodes.find((c) => c.id === l.taxCodeId)?.code ?? "-"})` : ""}
+                  </td>
                   <td className="px-3 py-2">{money(l.lineTotal)}</td>
                 </tr>
               ))}

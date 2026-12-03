@@ -65,6 +65,7 @@ import { supplierCreditNoteRoutes } from "./modules/supplier-credit-note/index.j
 import { syncRoutes } from "./modules/sync/index.js"
 import { unitRoutes } from "./modules/unit/index.js"
 import { unitCollectionRoutes } from "./modules/unit-collection/index.js"
+import { unitConversionRoutes } from "./modules/unit-conversion/index.js"
 import { usersRoutes } from "./modules/users/index.js"
 import { vendorBillRoutes } from "./modules/vendor-bill/index.js"
 import { vendorPaymentRoutes } from "./modules/vendor-payment/index.js"
@@ -197,6 +198,7 @@ app.route("/supplierCreditNote", supplierCreditNoteRoutes)
 app.route("/sync", syncRoutes)
 app.route("/unit", unitRoutes)
 app.route("/unitCollection", unitCollectionRoutes)
+app.route("/unitConversion", unitConversionRoutes)
 app.route("/users", usersRoutes)
 app.route("/vendorBill", vendorBillRoutes)
 app.route("/vendorPayment", vendorPaymentRoutes)

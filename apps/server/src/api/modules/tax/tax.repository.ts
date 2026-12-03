@@ -10,7 +10,9 @@ import {
   taxRates,
   taxRules,
   salesInvoices,
+  vendorBills,
   salesCreditNotes,
+  supplierCreditNotes,
   journalEntryLines,
   accountMappings,
   type DB,
@@ -222,7 +224,7 @@ export function createTaxRepository({ db }: { db: DB }): TaxRepository {
         .select({
           documentType: taxLines.documentType,
           documentId: taxLines.documentId,
-          documentNumber: sql<string>`coalesce(${salesInvoices.number}, ${salesCreditNotes.number})`,
+          documentNumber: sql<string>`coalesce(${salesInvoices.number}, ${salesCreditNotes.number}, ${vendorBills.number}, ${supplierCreditNotes.number})`,
           lineId: taxLines.lineId,
           taxCodeId: taxLines.taxCodeId,
           code: taxCodes.code,
@@ -241,19 +243,27 @@ export function createTaxRepository({ db }: { db: DB }): TaxRepository {
           and(eq(salesInvoices.orgId, taxLines.orgId), eq(salesInvoices.id, taxLines.documentId), eq(taxLines.documentType, "SALES_INVOICE"))
         )
         .leftJoin(
+          vendorBills,
+          and(eq(vendorBills.orgId, taxLines.orgId), eq(vendorBills.id, taxLines.documentId), eq(taxLines.documentType, "VENDOR_BILL"))
+        )
+        .leftJoin(
           salesCreditNotes,
           and(eq(salesCreditNotes.orgId, taxLines.orgId), eq(salesCreditNotes.id, taxLines.documentId), eq(taxLines.documentType, "SALES_CREDIT_NOTE"))
+        )
+        .leftJoin(
+          supplierCreditNotes,
+          and(eq(supplierCreditNotes.orgId, taxLines.orgId), eq(supplierCreditNotes.id, taxLines.documentId), eq(taxLines.documentType, "SUPPLIER_CREDIT_NOTE"))
         )
         .where(
           and(
             eq(taxLines.orgId, orgId),
-            // Only POSTED documents are reported. A reversed credit note nets out of the journal and is not listed.
-            or(eq(salesInvoices.status, "POSTED"), eq(salesCreditNotes.status, "POSTED")),
+            // Only POSTED documents are reported. A draft has no snapshot and a reversed one nets out of the journal.
+            or(eq(salesInvoices.status, "POSTED"), eq(salesCreditNotes.status, "POSTED"), eq(vendorBills.status, "POSTED"), eq(supplierCreditNotes.status, "POSTED")),
             gte(taxLines.taxDate, from),
             lte(taxLines.taxDate, to)
           )
         )
-        .orderBy(asc(taxLines.taxDate), asc(sql`coalesce(${salesInvoices.number}, ${salesCreditNotes.number})`), asc(taxLines.lineId), asc(taxLines.position))
+        .orderBy(asc(taxLines.taxDate), asc(sql`coalesce(${salesInvoices.number}, ${salesCreditNotes.number}, ${vendorBills.number}, ${supplierCreditNotes.number})`), asc(taxLines.lineId), asc(taxLines.position))
       const rows = await (limit === undefined ? query : query.limit(limit))
       return rows.map(
         (r): TaxReportLine => ({
@@ -290,6 +300,17 @@ export function createTaxRepository({ db }: { db: DB }): TaxRepository {
                      AND t.tax_date >= ${from} AND t.tax_date <= ${to}
                 )
              UNION
+             SELECT b.journal_entry_id
+               FROM ${vendorBills} b
+              WHERE b.org_id = ${orgId}
+                AND b.status = 'POSTED'
+                AND b.journal_entry_id IS NOT NULL
+                AND EXISTS (
+                  SELECT 1 FROM ${taxLines} t
+                   WHERE t.org_id = b.org_id AND t.document_type = 'VENDOR_BILL' AND t.document_id = b.id
+                     AND t.tax_date >= ${from} AND t.tax_date <= ${to}
+                )
+             UNION
              SELECT c.journal_entry_id
                FROM ${salesCreditNotes} c
               WHERE c.org_id = ${orgId}
@@ -298,6 +319,17 @@ export function createTaxRepository({ db }: { db: DB }): TaxRepository {
                 AND EXISTS (
                   SELECT 1 FROM ${taxLines} t
                    WHERE t.org_id = c.org_id AND t.document_type = 'SALES_CREDIT_NOTE' AND t.document_id = c.id
+                     AND t.tax_date >= ${from} AND t.tax_date <= ${to}
+                )
+             UNION
+             SELECT s.journal_entry_id
+               FROM ${supplierCreditNotes} s
+              WHERE s.org_id = ${orgId}
+                AND s.status = 'POSTED'
+                AND s.journal_entry_id IS NOT NULL
+                AND EXISTS (
+                  SELECT 1 FROM ${taxLines} t
+                   WHERE t.org_id = s.org_id AND t.document_type = 'SUPPLIER_CREDIT_NOTE' AND t.document_id = s.id
                      AND t.tax_date >= ${from} AND t.tax_date <= ${to}
                 )
            )

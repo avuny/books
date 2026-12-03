@@ -214,6 +214,14 @@ A plan change, add-on removal or override expiry can remove a feature while the 
 4. **Limits** follow R12: over the limit blocks creation only. Reads, edits and deletes work, so the customer can get back under.
 5. **Upgrade restores.** Re-entitling a feature returns it to its previous org switch state and config, because the org row was kept.
 
+## 8a. Owner rules on plan content (2026-12-03)
+
+Source: Khaled, WhatsApp 2026-12-03 21:26 Cairo, relayed by Main (wamid `HBgMMjAxMTI4NjYzNjYzFQIAEhggQUM3RDNDN0U5MUNFOUNDQTM2OEExQTcxNzY0MTZEMTgA`).
+
+- CRM and HR (`crm`, `hr_core`, `hr_leave` and the modules that depend on them) are included on Pro and Max. They are not on Free or Starter. The plan content is editable data in the admin app.
+- The 14-day free trial enables every module and every feature, whatever the target plan.
+- The development seed enables CRM and HR for the dev organization so the sidebar shows them after migrate and seed.
+
 ## 8. Proposed starter matrix (editable data)
 
 Plans stay configured in the admin app. These are starter values for the seed (insert only what is missing, as `system-plans.ts` does) and are a proposal for the owner to change. Legacy keeps everything the organization uses today (R20).

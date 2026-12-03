@@ -34,6 +34,7 @@ import {
     timestamps,
     timestamptz,
 } from "../_helpers.js"
+import { taxCodes, taxRates } from "../tax/tax-codes.js"
 import { orgRef } from "../organization/organizations.js"
 import { users } from "../user/users.js"
 import { parties } from "../party/parties.js"
@@ -82,6 +83,10 @@ export const purchaseOrders = pgTable(
         discountAmount: money("discount_amount").default(0),
         taxAmount: money("tax_amount").default(0),
         totalAmount: money("total_amount").default(0),
+        /** Tax module: withheld from the supplier, never part of the total (T11). 0 on legacy orders. */
+        withheldAmount: money("withheld_amount").default(0),
+        /** Tax module: the tax date the snapshot was resolved on (the order date at confirmation). Null on legacy orders. */
+        taxDate: date("tax_date", { mode: "string" }),
         closeReason: text("close_reason"),
         createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
         confirmedBy: uuid("confirmed_by").references(() => users.id, { onDelete: "set null" }),
@@ -110,6 +115,7 @@ export const purchaseOrders = pgTable(
             columns: [t.orgId, t.paymentTermId],
             foreignColumns: [paymentTerms.orgId, paymentTerms.id],
         }).onDelete("restrict"),
+        check("ck_purchase_order_withheld", sql`${t.withheldAmount} between 0 and ${t.totalAmount}`),
         check("ck_purchase_order_number_fmt", matchesRegex(t.number, "^PO-[0-9]{6,}$")),
         check("ck_purchase_order_currency_fmt", isCurrency(t.currency)),
         check(
@@ -169,6 +175,10 @@ export const purchaseOrderLines = pgTable(
         discountAmount: money("discount_amount").default(0),
         discountRateBps: integer("discount_rate_bps").notNull().default(0),
         taxRateBps: integer("tax_rate_bps").notNull().default(0),
+        /** Tax module: the code the line was taxed with. Null means the legacy rate path (T1), never both. */
+        taxCodeId: uuid("tax_code_id"),
+        /** Tax module: the rate row the snapshot used, set at confirmation. */
+        taxRateVersionId: uuid("tax_rate_version_id"),
         lineNetAmount: money("line_net_amount"),
         taxAmount: money("tax_amount").default(0),
         lineTotalAmount: money("line_total_amount").default(0),
@@ -184,6 +194,16 @@ export const purchaseOrderLines = pgTable(
             columns: [t.orgId, t.purchaseOrderId],
             foreignColumns: [purchaseOrders.orgId, purchaseOrders.id],
         }).onDelete("cascade"),
+        foreignKey({
+            name: "fk_purchase_order_line_tax_code",
+            columns: [t.orgId, t.taxCodeId],
+            foreignColumns: [taxCodes.orgId, taxCodes.id],
+        }).onDelete("restrict"),
+        foreignKey({
+            name: "fk_purchase_order_line_tax_rate",
+            columns: [t.orgId, t.taxRateVersionId],
+            foreignColumns: [taxRates.orgId, taxRates.id],
+        }).onDelete("restrict"),
         foreignKey({
             name: "fk_purchase_order_line_item",
             columns: [t.orgId, t.itemId],

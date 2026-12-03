@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { allocateProportional, reverseTaxSnapshot, type OriginalTaxRow } from "./reversal.js"
+import { allocateProportional, reverseLineTax, reverseTaxSnapshot, type OriginalTaxRow } from "./reversal.js"
 
 const row = (over: Partial<OriginalTaxRow>): OriginalTaxRow => ({
   lineId: "l1",
@@ -55,5 +55,27 @@ describe("reverseTaxSnapshot (T9)", () => {
 
   it("returns nothing for a document with no taxed rows", () => {
     expect(reverseTaxSnapshot([], net, net, 0n)).toEqual([])
+  })
+})
+
+describe("reverseLineTax", () => {
+  const line = [
+    row({ lineId: "b1", baseMinor: 10000n, taxMinor: 1000n }),
+    row({ lineId: "b1", position: 1, taxCodeId: "c2", baseMinor: 10000n, taxMinor: 400n, recoverable: false }),
+    row({ lineId: "b1", position: 2, behavior: "WITHHELD", baseMinor: 10000n, taxMinor: 300n }),
+  ]
+  it("crediting the whole line returns its rows unchanged and splits recoverable from non-recoverable", () => {
+    const r = reverseLineTax(line, 10000n, 10000n)
+    expect(r.rows.map((x) => x.taxMinor)).toEqual([1000n, 400n])
+    expect(r.recoverableMinor).toBe(1000n)
+    expect(r.nonRecoverableMinor).toBe(400n)
+  })
+  it("a partial credit scales every row half up and keeps the original code and rate version", () => {
+    const r = reverseLineTax(line, 10000n, 2500n)
+    expect(r.rows.map((x) => [x.baseMinor, x.taxMinor])).toEqual([[2500n, 250n], [2500n, 100n]])
+    expect(r.rows.every((x) => x.rateVersionId === "r1")).toBe(true)
+  })
+  it("a line with no net credits nothing", () => {
+    expect(reverseLineTax(line, 0n, 0n).recoverableMinor).toBe(0n)
   })
 })

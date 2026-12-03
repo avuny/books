@@ -8,6 +8,7 @@ import type {
 } from "@avuny/contracts"
 import type { NewPurchaseOrder, NewPurchaseOrderLine, PurchaseOrder, PurchaseOrderLine, Tx } from "@avuny/db"
 import type { InboundDelta } from "../inventory-projection/index.js"
+import type { TaxPort } from "../tax/tax-port.js"
 
 export type Code = PurchaseOrderErrorCode | RoleErrorCode
 
@@ -65,6 +66,13 @@ export interface PurchaseOrderRepository {
     tx?: Tx
   ): Promise<PurchaseOrder | null>
   replaceLines(orgId: string, id: string, lines: readonly NewLine[], tx?: Tx): Promise<PurchaseOrderLine[]>
+  /** Re-stamps the tax fields of one line at confirmation (amounts, rate version). */
+  setLineTax(
+    orgId: string,
+    lineId: string,
+    patch: { lineNetAmount: number; taxAmount: number; lineTotalAmount: number; taxRateVersionId: string | null },
+    tx: Tx
+  ): Promise<void>
   setLineCancelled(orgId: string, lineId: string, cancelledBaseQty: string, tx?: Tx): Promise<void>
   setLineShipped(orgId: string, lineId: string, shippedBaseQty: string, tx?: Tx): Promise<void>
   /** Sets both counters in one write: a receipt can change shipped (rejected goods) and received together. */
@@ -154,6 +162,8 @@ export interface PurchaseOrderServiceDeps {
   paymentTerms: PaymentTermPort
   orgSettings: OrgSettingsPort
   projection: InventoryProjectionDeps
+  /** Optional so tests and orgs without the tax module keep the legacy rate-in-basis-points path. */
+  tax?: TaxPort
   permissions: {
     check(
       actor: { userId: string },

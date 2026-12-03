@@ -158,21 +158,8 @@ export interface DocumentQuotaPort {
 }
 
 /** What the order needs from the tax module (one call per document, writes in the caller's transaction). */
-export interface TaxPort {
-  calculate(
-    orgId: string,
-    request: { taxDate: string; direction: "SALES"; lines: readonly { lineId: string; amountMinor: bigint; taxCodeId: string }[] },
-    tx?: Tx
-  ): Promise<
-    | {
-        ok: true
-        lines: { lineId: string; netMinor: bigint; taxMinor: bigint; grossMinor: bigint; withheldMinor: bigint; rateVersionId: string | null }[]
-        snapshot: readonly Record<string, unknown>[]
-      }
-    | { ok: false; error: string }
-  >
-  writeSnapshot(orgId: string, documentId: string, rows: readonly Record<string, unknown>[], tx: Tx): Promise<{ ok: true } | { ok: false; error: string }>
-}
+export type { TaxPort } from "../tax/tax-port.js"
+import type { TaxPort } from "../tax/tax-port.js"
 
 export interface SalesOrderServiceDeps {
   repository: SalesOrderRepository

@@ -32,6 +32,7 @@ import {
   usePurchaseOrder,
   usePurchaseOrderAbilities,
 } from "../purchase-order-api"
+import { useTaxCodes } from "@/features/tax-module/tax-api"
 import { formatQuantity } from "@/lib/format-quantity"
 
 type Props = { orgId: string; orderId: string; onBack: () => void; onEdit?: () => void }
@@ -48,6 +49,7 @@ function Field({ label, value }: { label: string; value: React.ReactNode }) {
 
 export function PurchaseOrderDetails({ orgId, orderId, onBack, onEdit }: Props) {
   const { t, i18n } = useTranslation("purchase-order")
+  const { codes: taxCodes } = useTaxCodes(orgId)
   const { order, isLoading } = usePurchaseOrder(orgId, orderId)
   const abilities = usePurchaseOrderAbilities(orgId)
   const { getStatusLabel } = usePurchaseOrderLabels()
@@ -136,7 +138,7 @@ export function PurchaseOrderDetails({ orgId, orderId, onBack, onEdit }: Props) 
 
       <section className="flex flex-col gap-2">
         <h2 className="text-sm font-semibold text-foreground">{t("details.lines")}</h2>
-        <div className="overflow-x-auto rounded-md border">
+        <div className="overflow-x-auto rounded-md border" tabIndex={0} role="region" aria-label={t("lineFields.item")}>
           <table className="w-full text-sm">
             <thead className="bg-muted/50 text-start text-xs text-muted-foreground">
               <tr>
@@ -171,7 +173,9 @@ export function PurchaseOrderDetails({ orgId, orderId, onBack, onEdit }: Props) 
                   <td className="px-3 py-2 tabular-nums">{money(l.unitPrice)}</td>
                   <td className="px-3 py-2 tabular-nums">{bpsToPercent(l.discountRateBps)}%</td>
                   <td className="px-3 py-2 tabular-nums">{money(l.lineNetAmount)}</td>
-                  <td className="px-3 py-2 tabular-nums">{bpsToPercent(l.taxRateBps)}%</td>
+                  <td className="px-3 py-2 tabular-nums" data-testid="line-tax">
+                    {l.taxCodeId ? (taxCodes.find((c) => c.id === l.taxCodeId)?.code ?? "—") : `${bpsToPercent(l.taxRateBps)}%`}
+                  </td>
                   <td className="px-3 py-2 tabular-nums">{money(l.lineTotalAmount)}</td>
                 </tr>
               ))}
@@ -187,6 +191,16 @@ export function PurchaseOrderDetails({ orgId, orderId, onBack, onEdit }: Props) 
           <dd className="text-end tabular-nums">{money(order.taxAmount)}</dd>
           <dt className="font-medium">{t("details.total")}</dt>
           <dd className="text-end font-medium tabular-nums">{money(order.totalAmount)}</dd>
+          {BigInt(order.withheldAmount) > 0n ? (
+            <>
+              <dt className="text-muted-foreground">{t("details.withheld")}</dt>
+              <dd className="text-end tabular-nums" data-testid="order-withheld">{money(order.withheldAmount)}</dd>
+              <dt className="font-medium">{t("details.netDue")}</dt>
+              <dd className="text-end font-medium tabular-nums" data-testid="order-net-due">
+                {money(String(BigInt(order.totalAmount) - BigInt(order.withheldAmount)))}
+              </dd>
+            </>
+          ) : null}
         </dl>
       </section>
 

@@ -87,6 +87,8 @@ import unitEn from "./locales/unit/en.json" with { type: "json" }
 import unitAr from "./locales/unit/ar.json" with { type: "json" }
 import unitCollectionEn from "./locales/unit-collection/en.json" with { type: "json" }
 import unitCollectionAr from "./locales/unit-collection/ar.json" with { type: "json" }
+import unitConversionEn from "./locales/unit-conversion/en.json" with { type: "json" }
+import unitConversionAr from "./locales/unit-conversion/ar.json" with { type: "json" }
 import usersEn from "./locales/users/en.json" with { type: "json" }
 import usersAr from "./locales/users/ar.json" with { type: "json" }
 import vendorBillEn from "./locales/vendor-bill/en.json" with { type: "json" }
@@ -167,6 +169,8 @@ export const resources = {
         unit: unitEn,
         "unit-collection": unitCollectionEn,
         unitCollection: unitCollectionEn,
+        "unit-conversion": unitConversionEn,
+        unitConversion: unitConversionEn,
         users: usersEn,
         "vendor-bill": vendorBillEn,
         vendorBill: vendorBillEn,
@@ -243,6 +247,8 @@ export const resources = {
         unit: unitAr,
         "unit-collection": unitCollectionAr,
         unitCollection: unitCollectionAr,
+        "unit-conversion": unitConversionAr,
+        unitConversion: unitConversionAr,
         users: usersAr,
         "vendor-bill": vendorBillAr,
         vendorBill: vendorBillAr,
@@ -264,7 +270,7 @@ export function installRequestLanguage(): void {
   i18next.init({
     lng: "en",
     fallbackLng: "en",
-    ns: ["accounting", "activity", "admin", "assembly-cost-type", "assemblyCostType", "assembly-order", "assemblyOrder", "attendance", "auth", "batch", "bill-of-materials", "billOfMaterials", "campaign", "customer-payment", "customerPayment", "dashboard", "employee", "geo", "inventory-adjustment", "inventoryAdjustment", "inventory-costing", "inventoryCosting", "inventory-transfer", "inventoryTransfer", "item", "item-category", "itemCategory", "lead", "leave", "opportunity", "org-structure", "orgStructure", "organization", "organization-invitation", "organizationInvitation", "organization-user", "organizationUser", "otp", "party", "payment-term", "paymentTerm", "purchase-order", "purchaseOrder", "purchase-receipt", "purchaseReceipt", "purchase-return", "purchaseReturn", "purchase-shipment", "purchaseShipment", "role", "sales-credit-note", "salesCreditNote", "sales-delivery", "salesDelivery", "sales-invoice", "salesInvoice", "sales-order", "salesOrder", "sidebar", "supplier-credit-note", "supplierCreditNote", "sync", "tax", "unit", "unit-collection", "unitCollection", "users", "vendor-bill", "vendorBill", "vendor-payment", "vendorPayment", "warehouse", "warehouse-location", "warehouseLocation"],
+    ns: ["accounting", "activity", "admin", "assembly-cost-type", "assemblyCostType", "assembly-order", "assemblyOrder", "attendance", "auth", "batch", "bill-of-materials", "billOfMaterials", "campaign", "customer-payment", "customerPayment", "dashboard", "employee", "geo", "inventory-adjustment", "inventoryAdjustment", "inventory-costing", "inventoryCosting", "inventory-transfer", "inventoryTransfer", "item", "item-category", "itemCategory", "lead", "leave", "opportunity", "org-structure", "orgStructure", "organization", "organization-invitation", "organizationInvitation", "organization-user", "organizationUser", "otp", "party", "payment-term", "paymentTerm", "purchase-order", "purchaseOrder", "purchase-receipt", "purchaseReceipt", "purchase-return", "purchaseReturn", "purchase-shipment", "purchaseShipment", "role", "sales-credit-note", "salesCreditNote", "sales-delivery", "salesDelivery", "sales-invoice", "salesInvoice", "sales-order", "salesOrder", "sidebar", "supplier-credit-note", "supplierCreditNote", "sync", "tax", "unit", "unit-collection", "unitCollection", "unit-conversion", "unitConversion", "users", "vendor-bill", "vendorBill", "vendor-payment", "vendorPayment", "warehouse", "warehouse-location", "warehouseLocation"],
     defaultNS: "otp",
     resources,
     interpolation: { escapeValue: false },

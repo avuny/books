@@ -14,6 +14,8 @@ export type BillEditLine = {
   netAmount: string
   /** Percent as typed, e.g. "14". */
   taxRate: string
+  /** Tax module code of the line. A coded line is resent with its code and no rate. */
+  taxCodeId?: string | null
   description: string
 }
 
@@ -40,13 +42,14 @@ export function buildBillUpdate(
     if (l.billedQty.trim() === "" || Number(l.billedQty) === 0) continue
     const netAmountMinor = toMinorUnits(l.netAmount || "0", digits)
     if (netAmountMinor === null) return { ok: false, message: "invalid-money" }
-    const taxRateBps = percentToBps(l.taxRate)
+    const taxRateBps = l.taxCodeId ? 0 : percentToBps(l.taxRate)
     if (taxRateBps === null) return { ok: false, message: "invalid-rate" }
     lines.push({
       purchaseReceiptLineId: l.purchaseReceiptLineId,
       billedQty: l.billedQty.trim(),
       netAmountMinor,
       taxRateBps,
+      ...(l.taxCodeId ? { taxCodeId: l.taxCodeId } : {}),
       description: l.description.trim() || null,
     })
   }

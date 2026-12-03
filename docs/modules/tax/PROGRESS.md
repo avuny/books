@@ -57,3 +57,22 @@
 - VAT totals use codes of kind VAT only. Other kinds are listed in rows and never netted against VAT. Withheld lines are in the withholding report, not the VAT summary.
 - Reconciliation (X5) compares, per account mapping key (`OUTPUT_TAX`, `INPUT_TAX`, `WITHHOLDING_TAX_RECEIVABLE`, `WITHHOLDING_TAX_PAYABLE`), the tax line totals with the net journal amount of the same documents' journal entries on the mapped account. The journal has no tax code, so the comparison is per key; the tax-line side shows the per-code split to trace a difference. Non-recoverable input tax posts into cost (T10) and has no key.
 - Not in this step: the report screens in web (SPEC section 10, reports under accounting), a posted-journal link column on `tax_lines`, and the settlement of withholding.
+
+## M3 and M4 notes (issue #586, purchase order and vendor bill)
+
+- Purchase order lines and vendor bill lines take an optional `taxCodeId`. A line carries a code or a legacy rate, never both (`PURCHASE_ORDER_TAX_CONFLICT`, `VENDOR_BILL_TAX_CONFLICT`). A refused calculation or a code without the tax module returns `*_TAX_REJECTED`. Codes only, not groups. Migration 0086 adds the columns and the `ck_*_withheld` checks.
+- Purchase order: priced with direction PURCHASES at the order date, re-stamped at confirm, snapshot written once (document type PURCHASE_ORDER). Header carries `withheldAmount` and `taxDate`.
+- Vendor bill: the code defaults from the order line through the receipt (create from receipt). The typed amount is the line amount; an inclusive code treats it as gross. `tax_input_amount` keeps the typed amount so re-pricing at posting and the edit form start from it. Priced at the bill date, snapshot written at post with the real line ids (document type VENDOR_BILL).
+- Posting: `supplier_invoice` takes `nonRecoverableTaxMinor` and `withheldMinor`. Recoverable tax debits input tax, non-recoverable tax debits TAX_EXPENSE_NONRECOVERABLE (expensed, not capitalised into inventory cost layers), withheld credits WITHHOLDING_TAX_PAYABLE, and Accounts Payable is credited with total minus withheld.
+- Net due (total minus withheld) is used by the vendor payment cap, supplier credit note cap, AP aging, supplier statement and the AP reconciliation subledger.
+- Reports: `listReportLines` and `journalTaxTotals` now include POSTED vendor bills. Purchase orders post nothing and are not reported.
+- Receipt valuation is unchanged: receipt value never included tax.
+- Open: a database-backed posting test that reconciles bill tax lines to the journal needs the seeded receipt chain and is not in this PR. The amounts are covered by the posting template tests and the pure reconciliation test.
+
+## M5 and M6 notes (issue #587, credit notes and returns)
+
+- Sales credit note (M5, PR #604): at post it writes its share of the invoice snapshot as SALES_CREDIT_NOTE rows, in the posting transaction. Rows are stored positive and `taxReportSign` counts them against the period. Withheld rows are left out (the credit journal reverses revenue and output tax only). A legacy invoice (no snapshot rows) writes nothing.
+- Supplier credit note (M6): each credited bill line takes its share of that bill line's VENDOR_BILL snapshot (`reverseLineTax`, half up on each row, whole line returns the original). The preview is read-only so a draft and the post use the same numbers. Recoverable tax reverses input tax. Non-recoverable tax goes back to TAX_EXPENSE_NONRECOVERABLE through `nonRecoverableTaxMinor` on `supplier_credit_note`, and the payable debit includes it, mirroring `supplier_invoice`. A legacy bill line keeps the rate in basis points. Rows are written with the post, error `SUPPLIER_CREDIT_NOTE_TAX_REJECTED` rolls it back.
+- Purchase return: posts goods at engine cost only (`supplier_return_goods`) and no tax, so it has nothing to reverse. Cost layers are unchanged because #586 expenses non-recoverable tax instead of capitalising it, so there is no non-recoverable part inside a cost layer to take out.
+- Reports: `listReportLines` and `journalTaxTotals` include POSTED sales and supplier credit notes. A reversed note drops out of both.
+- Not covered: withholding on a credit (the journal debits payable for goods plus tax, as before), and rounding across several partial credits of one bill line (each credit rounds on its own, so the sum can differ from the original by a minor unit). A sales return document does not exist in the code.

@@ -51,3 +51,31 @@ export const taxReversalAdapter = (originalType: TaxDocumentType, creditType: Ta
     return r.success ? { ok: true, written: r.data.written } : { ok: false, error: String((r as any).error) }
   },
 })
+
+/** Per line credit port for documents priced line by line (supplier credit notes). */
+export interface TaxLineReversalPort {
+  preview(
+    orgId: string,
+    shares: readonly { key: string; originalId: string; lineId: string; originalNetMinor: bigint; creditNetMinor: bigint }[],
+    tx?: Tx
+  ): Promise<
+    | {
+        ok: true
+        lines: Map<string, { recoverableMinor: bigint; nonRecoverableMinor: bigint }>
+        rows: readonly Record<string, unknown>[]
+      }
+    | { ok: false; error: string }
+  >
+  write(orgId: string, input: { creditId: string; taxDate: string; rows: readonly Record<string, unknown>[] }, tx: Tx): Promise<{ ok: true; written: number } | { ok: false; error: string }>
+}
+
+export const taxLineReversalAdapter = (originalType: TaxDocumentType, creditType: TaxDocumentType): TaxLineReversalPort => ({
+  async preview(orgId, shares, tx) {
+    const r = await getTaxService().previewLineReversal(orgId, { originalType, shares }, tx)
+    return r.success ? { ok: true, lines: r.data.lines, rows: r.data.rows } : { ok: false, error: String((r as any).error) }
+  },
+  async write(orgId, input, tx) {
+    const r = await getTaxService().writeReversalRows(orgId, { creditType, ...input, rows: input.rows as any }, tx)
+    return r.success ? { ok: true, written: r.data.written } : { ok: false, error: String((r as any).error) }
+  },
+})

@@ -135,9 +135,23 @@ export interface AccountingPort {
   ): Promise<Result<JournalEntryDto, any>>
 }
 
+/** Tax module port (T9): the credited share of each original bill line's snapshot. Optional so tests and orgs without the tax module keep the legacy rate. */
+export interface TaxLineReversalPort {
+  preview(
+    orgId: string,
+    shares: readonly { key: string; originalId: string; lineId: string; originalNetMinor: bigint; creditNetMinor: bigint }[],
+    tx?: Tx
+  ): Promise<
+    | { ok: true; lines: Map<string, { recoverableMinor: bigint; nonRecoverableMinor: bigint }>; rows: readonly Record<string, unknown>[] }
+    | { ok: false; error: string }
+  >
+  write(orgId: string, input: { creditId: string; taxDate: string; rows: readonly Record<string, unknown>[] }, tx: Tx): Promise<{ ok: true; written: number } | { ok: false; error: string }>
+}
+
 export interface SupplierCreditNoteServiceDeps {
   repository: SupplierCreditNoteRepository
   accounting: AccountingPort
+  taxReversal?: TaxLineReversalPort
   permissions: {
     check(actor: { userId: string }, action: PermissionKey, scope: { resourceId: string; orgId: string }): Promise<boolean>
   }

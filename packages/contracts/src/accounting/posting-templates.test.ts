@@ -144,6 +144,18 @@ describe("purchasing", () => {
     expect(shape(loss.lines)).toEqual(["Dr ACCOUNTS_PAYABLE 40000", "Dr PURCHASE_PRICE_VARIANCE 6000", "Cr GOODS_RECEIVED_NOT_INVOICED 46000"])
   })
 
+  it("supplier credit note reverses non-recoverable tax out of the expense and zero drops away", () => {
+    const t = template({ event: "supplier_credit_note", goodsMinor: "50000", taxMinor: "7000", nonRecoverableTaxMinor: "2000", inventoryCostMinor: "50000" })
+    expect(shape(t.lines)).toEqual([
+      "Dr ACCOUNTS_PAYABLE 59000",
+      "Cr GOODS_RECEIVED_NOT_INVOICED 50000",
+      "Cr INPUT_TAX 7000",
+      "Cr TAX_EXPENSE_NONRECOVERABLE 2000",
+    ])
+    const plain = template({ event: "supplier_credit_note", goodsMinor: "50000", taxMinor: "7000", nonRecoverableTaxMinor: "0", inventoryCostMinor: "50000" })
+    expect(shape(plain.lines)).toEqual(["Dr ACCOUNTS_PAYABLE 57000", "Cr GOODS_RECEIVED_NOT_INVOICED 50000", "Cr INPUT_TAX 7000"])
+  })
+
   it("landed cost is capitalized or expensed", () => {
     expect(shape(template({ event: "landed_cost", amountMinor: "9000", capitalize: true }).lines)).toEqual([
       "Dr INVENTORY_ASSET 9000",
@@ -424,5 +436,48 @@ describe("customer withholding on sale_revenue (tax module M1)", () => {
   it("refuses a withheld amount above the invoice total", () => {
     const result = buildPostingTemplate(event({ ...sale, withheldMinor: "114001" }))
     expect(result.ok).toBe(false)
+  })
+})
+
+describe("supplier invoice tax: non-recoverable tax and withholding (tax module M3)", () => {
+  const bill = {
+    event: "supplier_invoice",
+    receivedGoodsMinor: "100000",
+    invoicedGoodsMinor: "100000",
+    taxLines: [{ mappingKey: "INPUT_TAX", minor: "10000" }],
+  }
+
+  it("withholding is credited to the payable account of the authority, not to the supplier", () => {
+    const t = template({ ...bill, withheldMinor: "5000" })
+    expect(shape(t.lines)).toEqual([
+      "Dr GOODS_RECEIVED_NOT_INVOICED 100000",
+      "Dr INPUT_TAX 10000",
+      "Cr ACCOUNTS_PAYABLE 105000",
+      "Cr WITHHOLDING_TAX_PAYABLE 5000",
+    ])
+    expect(sum(t.lines, "debit")).toBe(sum(t.lines, "credit"))
+  })
+
+  it("non-recoverable tax is expensed and still owed to the supplier", () => {
+    const t = template({ ...bill, taxLines: [], nonRecoverableTaxMinor: "2000" })
+    expect(shape(t.lines)).toEqual([
+      "Dr GOODS_RECEIVED_NOT_INVOICED 100000",
+      "Dr TAX_EXPENSE_NONRECOVERABLE 2000",
+      "Cr ACCOUNTS_PAYABLE 102000",
+    ])
+  })
+
+  it("no withholding and no non-recoverable tax posts exactly like before", () => {
+    const withZero = template({ ...bill, withheldMinor: "0", nonRecoverableTaxMinor: "0" })
+    expect(shape(withZero.lines)).toEqual(shape(template(bill).lines))
+    expect(shape(template(bill).lines)).toEqual([
+      "Dr GOODS_RECEIVED_NOT_INVOICED 100000",
+      "Dr INPUT_TAX 10000",
+      "Cr ACCOUNTS_PAYABLE 110000",
+    ])
+  })
+
+  it("refuses a withheld amount above the bill total", () => {
+    expect(buildPostingTemplate(event({ ...bill, withheldMinor: "110001" })).ok).toBe(false)
   })
 })

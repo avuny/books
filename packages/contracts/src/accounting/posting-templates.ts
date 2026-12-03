@@ -102,13 +102,20 @@ export function buildPostingTemplate(event: PostBusinessEventInput): PostingTemp
       const comps = taxComponents(event, "INPUT_TAX", amt)
       if (received === null || invoiced === null || comps === null) return invalid("Invalid invoice amount")
       const tax = sum(comps)
+      const nonRecoverable = amt(event.nonRecoverableTaxMinor ?? "0")
+      const withheld = amt(event.withheldMinor ?? "0")
+      if (nonRecoverable === null || withheld === null) return invalid("Invalid tax amount")
+      const total = invoiced + tax + nonRecoverable
+      if (withheld > total) return invalid("The withheld amount cannot exceed the invoice total")
       const variance = invoiced - received
       return done(ACCOUNTING_SOURCE_TYPES.SUPPLIER_INVOICE, "Supplier invoice", [
         dr("GOODS_RECEIVED_NOT_INVOICED", received),
         dr("PURCHASE_PRICE_VARIANCE", variance > 0n ? variance : 0n),
         cr("PURCHASE_PRICE_VARIANCE", variance < 0n ? -variance : 0n),
         ...comps.map((c) => dr(c.key, c.amount)),
-        cr("ACCOUNTS_PAYABLE", invoiced + tax),
+        dr("TAX_EXPENSE_NONRECOVERABLE", nonRecoverable),
+        cr("ACCOUNTS_PAYABLE", total - withheld),
+        cr("WITHHOLDING_TAX_PAYABLE", withheld),
       ])
     }
 
@@ -155,15 +162,18 @@ export function buildPostingTemplate(event: PostBusinessEventInput): PostingTemp
       const comps = taxComponents(event, "INPUT_TAX", amt)
       const cost = amt(event.inventoryCostMinor)
       if (goods === null || comps === null || cost === null) return invalid("Invalid credit note amount")
+      const nonRecoverable = amt(event.nonRecoverableTaxMinor ?? "0")
+      if (nonRecoverable === null) return invalid("Invalid tax amount")
       const tax = sum(comps)
       // Credit above the cost taken out of stock: the extra is a gain (Cr PPV). Below: a loss (Dr PPV).
       const variance = goods - cost
       return done(ACCOUNTING_SOURCE_TYPES.SUPPLIER_CREDIT_NOTE, "Supplier credit note", [
-        dr("ACCOUNTS_PAYABLE", goods + tax),
+        dr("ACCOUNTS_PAYABLE", goods + tax + nonRecoverable),
         dr("PURCHASE_PRICE_VARIANCE", variance < 0n ? -variance : 0n),
         cr("GOODS_RECEIVED_NOT_INVOICED", cost),
         cr("PURCHASE_PRICE_VARIANCE", variance > 0n ? variance : 0n),
         ...comps.map((c) => cr(c.key, c.amount)),
+        cr("TAX_EXPENSE_NONRECOVERABLE", nonRecoverable),
       ])
     }
 

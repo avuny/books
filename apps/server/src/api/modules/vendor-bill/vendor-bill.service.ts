@@ -6,7 +6,6 @@ import {
   VendorBillErrorCode as Err,
   cmpQty,
   computeBillLineTax,
-  computeBillTotals,
   computeDueDate,
   computeMatchedValue,
   buildApAging,
@@ -49,6 +48,14 @@ class PostingAbort extends Error {
   constructor(readonly code: Err) {
     super(code)
   }
+}
+
+type BuiltBill = {
+  lines: NewBillLine[]
+  currency: string
+  withheld: bigint
+  nonRecoverable: bigint
+  snapshot: readonly Record<string, unknown>[]
 }
 
 export const formatVendorBillNumber = (seq: number) =>
@@ -106,15 +113,16 @@ export function createVendorBillService(deps: VendorBillServiceDeps) {
     orgId: string,
     partyId: string,
     inputs: readonly VendorBillLineInput[],
-    opts: { excludeBillId?: string; lock?: boolean },
+    opts: { excludeBillId?: string; lock?: boolean; taxDate: string },
     tx?: Tx
-  ): Promise<Result<{ lines: NewBillLine[]; currency: string }, Code>> => {
+  ): Promise<Result<BuiltBill, Code>> => {
     if (inputs.length === 0) return failWith(Err.VENDOR_BILL_NO_LINES)
     const ids = inputs.map((i) => i.purchaseReceiptLineId)
     if (new Set(ids).size !== ids.length) return failWith(Err.VENDOR_BILL_DUPLICATE_LINES)
     const rows = await repo.loadReceiptLines(orgId, ids, opts, tx)
     const byId = new Map(rows.map((r) => [r.line.id, r]))
     const built: NewBillLine[] = []
+    const coded: { index: number; lineId: string; amountMinor: bigint; taxCodeId: string }[] = []
     let currency = ""
     for (const [i, input] of inputs.entries()) {
       const r = byId.get(input.purchaseReceiptLineId)
@@ -126,8 +134,15 @@ export function createVendorBillService(deps: VendorBillServiceDeps) {
       const billedBase = mulQty(input.billedQty, r.line.baseUnitFactorSnapshot)
       if (cmpQty(billedBase, unbilledBaseQty(r)) > 0) return failWith(Err.VENDOR_BILL_EXCEEDS_UNBILLED)
       currency ||= r.receipt.currency
-      const tax = computeBillLineTax(input.netAmountMinor, input.taxRateBps)
+      // A line carries a tax code or a legacy rate, never both (tax module T1).
+      if (input.taxCodeId && input.taxRateBps > 0) return failWith(Err.VENDOR_BILL_TAX_CONFLICT)
+      if (input.taxCodeId && !deps.tax) return failWith(Err.VENDOR_BILL_TAX_REJECTED)
+      const tax = input.taxCodeId ? 0n : computeBillLineTax(input.netAmountMinor, input.taxRateBps)
+      if (input.taxCodeId) coded.push({ index: i, lineId: String(i + 1), amountMinor: BigInt(input.netAmountMinor), taxCodeId: input.taxCodeId })
       built.push({
+        taxCodeId: input.taxCodeId ?? null,
+        taxRateVersionId: null,
+        taxInputAmount: input.taxCodeId ? Number(input.netAmountMinor) : null,
         lineNo: i + 1,
         purchaseReceiptId: r.receipt.id,
         purchaseReceiptLineId: r.line.id,
@@ -144,18 +159,50 @@ export function createVendorBillService(deps: VendorBillServiceDeps) {
         matchedValue: Number(computeMatchedValue(billedBase, r.line.acceptedBaseQty, String(r.line.receiptValue))),
       })
     }
-    return ok({ data: { lines: built, currency } })
+    let withheld = 0n
+    let nonRecoverable = 0n
+    let snapshot: readonly Record<string, unknown>[] = []
+    if (coded.length > 0 && deps.tax) {
+      const calc = await deps.tax.calculate(
+        orgId,
+        { taxDate: opts.taxDate, direction: "PURCHASES", lines: coded.map(({ lineId, amountMinor, taxCodeId }) => ({ lineId, amountMinor, taxCodeId })) },
+        tx
+      )
+      if (!calc.ok) return failWith(Err.VENDOR_BILL_TAX_REJECTED)
+      snapshot = calc.snapshot
+      for (const r of calc.lines) {
+        const c = coded.find((x) => x.lineId === r.lineId)!
+        const l = built[c.index]!
+        l.netAmount = Number(r.netMinor)
+        l.taxAmount = Number(r.taxMinor)
+        l.lineTotalAmount = Number(r.grossMinor)
+        l.taxRateVersionId = r.rateVersionId
+        withheld += r.withheldMinor
+      }
+      // Tax that cannot be recovered (T10) goes to expense, not to the input tax account.
+      for (const row of snapshot) {
+        if (row.recoverable === false && (row.behavior === "ADDED" || row.behavior === "INCLUDED")) nonRecoverable += BigInt(row.taxMinor as bigint | string)
+      }
+    }
+    return ok({ data: { lines: built, currency, withheld, nonRecoverable, snapshot } })
   }
 
-  const totalsOf = (lines: readonly NewBillLine[]) => {
-    const t = computeBillTotals(
-      lines.map((l) => ({ netMinor: String(l.netAmount), taxRateBps: l.taxRateBps ?? 0, matchedValueMinor: String(l.matchedValue) }))
-    )
+  /** Header amounts. Code lines carry their own tax; legacy lines carry the rate-in-basis-points tax. */
+  const totalsOf = (lines: readonly NewBillLine[], withheld = 0n) => {
+    let subtotal = 0n
+    let tax = 0n
+    let matched = 0n
+    for (const l of lines) {
+      subtotal += BigInt(l.netAmount ?? 0)
+      tax += BigInt(l.taxAmount ?? 0)
+      matched += BigInt(l.matchedValue ?? 0)
+    }
     return {
-      subtotalAmount: Number(t.subtotal),
-      taxAmount: Number(t.tax),
-      totalAmount: Number(t.total),
-      receivedValue: Number(t.matched),
+      subtotalAmount: Number(subtotal),
+      taxAmount: Number(tax),
+      totalAmount: Number(subtotal + tax),
+      receivedValue: Number(matched),
+      withheldAmount: Number(withheld),
     }
   }
 
@@ -205,7 +252,7 @@ export function createVendorBillService(deps: VendorBillServiceDeps) {
     if (!supplier.ok) return failWith(supplierErrors[supplier.reason])
     const terms = await resolveTerms(orgId, input.invoiceDate, input)
     if (!terms.success) return terms
-    const built = await buildLines(orgId, partyId, lineInputs, {})
+    const built = await buildLines(orgId, partyId, lineInputs, { taxDate: input.invoiceDate })
     if (!built.success) return built
     const { term, dueDate } = terms.data
     const created = await insertWithNumber(
@@ -220,7 +267,8 @@ export function createVendorBillService(deps: VendorBillServiceDeps) {
         paymentTermMethodSnapshot: term?.method ?? null,
         paymentTermDaysSnapshot: term?.days ?? null,
         currency: built.data.currency,
-        ...totalsOf(built.data.lines),
+        ...totalsOf(built.data.lines, built.data.withheld),
+        taxDate: input.invoiceDate,
         notes: input.notes ?? null,
         status: "DRAFT",
         createdBy: actorId,
@@ -258,7 +306,7 @@ export function createVendorBillService(deps: VendorBillServiceDeps) {
         const billedQty = cmpQty(left, r.line.acceptedBaseQty) === 0 ? r.line.acceptedQty : mulQty(left, divFactor(factor))
         const net = computeMatchedValue(left, r.line.acceptedBaseQty, String(r.line.receiptValue))
         if (net <= 0n) continue
-        lines.push({ purchaseReceiptLineId: r.line.id, billedQty, netAmountMinor: String(net), taxRateBps: r.taxRateBps })
+        lines.push({ purchaseReceiptLineId: r.line.id, billedQty, netAmountMinor: String(net), taxRateBps: r.taxCodeId ? 0 : r.taxRateBps, taxCodeId: r.taxCodeId })
       }
       if (lines.length === 0) return failWith(Err.VENDOR_BILL_NOTHING_TO_BILL)
       return createFrom(actorId, orgId, first.receipt.partyId, input, lines)
@@ -346,10 +394,10 @@ export function createVendorBillService(deps: VendorBillServiceDeps) {
       }
       let newLines: NewBillLine[] | null = null
       if (input.lines) {
-        const built = await buildLines(orgId, current.row.partyId, input.lines, { excludeBillId: id })
+        const built = await buildLines(orgId, current.row.partyId, input.lines, { excludeBillId: id, taxDate: invoiceDate })
         if (!built.success) return built
         newLines = built.data.lines
-        Object.assign(patch, totalsOf(newLines))
+        Object.assign(patch, totalsOf(newLines, built.data.withheld), { taxDate: invoiceDate })
       }
 
       let duplicate = false
@@ -400,15 +448,17 @@ export function createVendorBillService(deps: VendorBillServiceDeps) {
             current.lines.map((l) => ({
               purchaseReceiptLineId: l.purchaseReceiptLineId,
               billedQty: l.billedQty,
-              netAmountMinor: String(l.netAmount),
-              taxRateBps: l.taxRateBps,
+              // A coded line is re-priced from the amount that was typed, not from the net the code derived.
+              netAmountMinor: String(l.taxCodeId ? (l.taxInputAmount ?? l.netAmount) : l.netAmount),
+              taxRateBps: l.taxCodeId ? 0 : l.taxRateBps,
+              taxCodeId: l.taxCodeId,
               description: l.description,
             })),
-            { excludeBillId: id, lock: true },
+            { excludeBillId: id, lock: true, taxDate: current.row.invoiceDate },
             tx
           )
           if (!built.success) throw new PostingAbort(built.error as Err)
-          const totals = totalsOf(built.data.lines)
+          const totals = totalsOf(built.data.lines, built.data.withheld)
           if (totals.receivedValue <= 0 || totals.subtotalAmount <= 0) throw new PostingAbort(Err.VENDOR_BILL_POSTING_FAILED)
 
           const journal = await deps.accounting.postBusinessEvent(
@@ -418,7 +468,9 @@ export function createVendorBillService(deps: VendorBillServiceDeps) {
               event: "supplier_invoice",
               receivedGoodsMinor: String(totals.receivedValue),
               invoicedGoodsMinor: String(totals.subtotalAmount),
-              taxMinor: String(totals.taxAmount),
+              taxMinor: String(BigInt(totals.taxAmount) - built.data.nonRecoverable),
+              nonRecoverableTaxMinor: String(built.data.nonRecoverable),
+              withheldMinor: String(totals.withheldAmount),
               sourceId: current.row.id,
               sourceRef: current.row.number,
               date: current.row.invoiceDate,
@@ -428,11 +480,18 @@ export function createVendorBillService(deps: VendorBillServiceDeps) {
           if (!journal.success) throw new PostingAbort(Err.VENDOR_BILL_POSTING_FAILED)
 
           // Quantities may not have changed, but matched values are recomputed from the receipt at posting time.
-          await repo.replaceLines(orgId, id, built.data.lines, tx)
+          const inserted = await repo.replaceLines(orgId, id, built.data.lines, tx)
+          if (built.data.snapshot.length > 0 && deps.tax) {
+            // Tax module T5/T12: the immutable snapshot is written with the posting, keyed by the real line ids.
+            const idByNo = new Map((inserted ?? []).map((r) => [String(r.lineNo), r.id]))
+            const rows = built.data.snapshot.map((row) => ({ ...row, lineId: idByNo.get(String(row.lineId)) }))
+            const written = await deps.tax.writeSnapshot(orgId, id, rows, tx)
+            if (!written.ok) throw new PostingAbort(Err.VENDOR_BILL_TAX_REJECTED)
+          }
           await repo.updateHeader(
             orgId,
             id,
-            { ...totals, status: "POSTED", postedAt: new Date(), postedBy: actorId, journalEntryId: journal.data.id },
+            { ...totals, taxDate: current.row.invoiceDate, status: "POSTED", postedAt: new Date(), postedBy: actorId, journalEntryId: journal.data.id },
             tx
           )
         })
