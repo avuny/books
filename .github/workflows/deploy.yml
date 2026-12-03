@@ -57,8 +57,10 @@ jobs:
   deploy:
     name: Deploy to Cloudflare
     needs: verify
-    # Runs on pushes to main and manual runs, never on pull requests.
-    if: github.event_name != 'pull_request'
+    # Runs only on main (push or manual run on main), never on pull requests and never on a
+    # feature branch: a manual run on a branch would otherwise migrate the production database
+    # with that branch's migrations. The `production` environment should also be limited to main.
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: production
@@ -179,7 +181,7 @@ jobs:
   smoke:
     name: Post-deploy smoke test
     needs: deploy
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
