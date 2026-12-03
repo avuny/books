@@ -575,6 +575,13 @@
       "when": 1796262372555,
       "tag": "0081_hr_attendance",
       "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1796262472555,
+      "tag": "0082_tax_accounting_keys",
+      "breakpoints": true
     }
   ]
 }
