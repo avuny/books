@@ -77,13 +77,16 @@ for (const v of variants) {
       await attach(page, testInfo, `list-empty-${v.name}`)
 
       await page.getByRole("button", { name: t("actions.create") }).click()
-      await expect(page.getByLabel(t("fields.name.label"))).toBeVisible(BOOT)
+      // Scope to the dialog: the list search box is labelled "Search by name", which also
+      // matches a bare getByLabel("Name").
+      const dialog = page.getByRole("dialog")
+      await expect(dialog.getByLabel(t("fields.name.label"), { exact: true })).toBeVisible(BOOT)
       await attach(page, testInfo, `form-${v.name}`)
 
-      await page.getByLabel(t("fields.name.label")).fill(name)
-      await page.getByLabel(t("fields.rate.label")).fill("12.50")
-      await page.getByLabel(t("fields.unitLabel.label")).fill("hour")
-      await page.getByRole("button", { name: t("form.submitCreate") }).click()
+      await dialog.getByLabel(t("fields.name.label"), { exact: true }).fill(name)
+      await dialog.getByLabel(t("fields.rate.label"), { exact: true }).fill("12.50")
+      await dialog.getByLabel(t("fields.unitLabel.label"), { exact: true }).fill("hour")
+      await dialog.getByRole("button", { name: t("form.submitCreate") }).click()
 
       await expect(page.getByText(name)).toBeVisible(BOOT)
       await expectClean(page, v.theme === "dark" ? darkExcludes : [])
