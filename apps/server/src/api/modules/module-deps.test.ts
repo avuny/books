@@ -85,6 +85,10 @@ const DIR_PRODUCT_OVERRIDES: Record<string, readonly ProductModuleKey[]> = {
   // `hr_position`, `hr_branch` and `hr_grade`, so the kebab-dir =
   // snake-key mapping cannot find it. All four resources are hr_core.
   "org-structure": ["hr_core"],
+  // Tax (issue #479): server code exists ahead of its registry module
+  // (plannedModules in PRODUCT_MODULES, SPEC 2.4; the registry entry
+  // lands with the routes PR, docs/modules/tax/REGISTRY.md).
+  tax: ["tax"],
 }
 
 const dirProducts = (dir: string): readonly ProductModuleKey[] => {
