@@ -47,7 +47,6 @@ export function OmniField({ orgId, warehouseId, disabled, onPick, focusSignal }:
   const [query, setQuery] = useState("")
   const [options, setOptions] = useState<SaleOption[]>([])
   const [active, setActive] = useState(-1)
-  const [searched, setSearched] = useState(false)
   const [unitFor, setUnitFor] = useState<SaleOption | null>(null)
   const [notFound, setNotFound] = useState(false)
   const [scanning, setScanning] = useState(false)
@@ -66,7 +65,6 @@ export function OmniField({ orgId, warehouseId, disabled, onPick, focusSignal }:
       const found = await searchSaleOptions(orgId, q, warehouseId)
       if (id !== seq.current) return
       setOptions(found)
-      setSearched(true)
       setActive(-1)
     }, DEBOUNCE_MS)
     return () => clearTimeout(timer)
@@ -75,10 +73,10 @@ export function OmniField({ orgId, warehouseId, disabled, onPick, focusSignal }:
   const onQueryChange = (value: string) => {
     setQuery(value)
     setNotFound(false)
+    setActive(-1)
     if (!value.trim()) {
       seq.current++
       setOptions([])
-      setSearched(false)
       setActive(-1)
     }
   }
@@ -88,7 +86,6 @@ export function OmniField({ orgId, warehouseId, disabled, onPick, focusSignal }:
     setQuery("")
     setOptions([])
     setActive(-1)
-    setSearched(false)
     setUnitFor(null)
     setNotFound(false)
     focus()
@@ -120,14 +117,17 @@ export function OmniField({ orgId, warehouseId, disabled, onPick, focusSignal }:
         choose(hit)
         return
       }
-      if (options.length === 1 && searched) {
-        choose(options[0]!)
+      // No exact code: decide from a fresh search, never from a dropdown that may be stale.
+      const found = await searchSaleOptions(orgId, code, warehouseId)
+      if (found.length === 1) {
+        choose(found[0]!)
         return
       }
-      if (options.length === 0) setNotFound(true)
+      setOptions(found)
+      if (found.length === 0) setNotFound(true)
       else setActive(0)
     },
-    [orgId, warehouseId, choose, options, searched]
+    [orgId, warehouseId, choose]
   )
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
