@@ -1,3 +1,4 @@
+import type { ReactNode } from "react"
 import type { ColumnDef } from "@tanstack/react-table"
 
 import {
@@ -27,12 +28,15 @@ export type AssemblyOrderColumnsCopy = {
 type AssemblyOrderColumnsOptions = {
   copy: AssemblyOrderColumnsCopy
   getActions: (order: AssemblyOrderListRow) => RowAction[]
+  /** Renders the order number; the list supplies the link so columns stay router-free. */
+  renderNumber: (order: AssemblyOrderListRow) => ReactNode
 }
 
 // UI only. No i18n, API, auth or navigation knowledge.
 export function createAssemblyOrderColumns({
   copy,
   getActions,
+  renderNumber,
 }: AssemblyOrderColumnsOptions): ColumnDef<AssemblyOrderListRow>[] {
   return [
     {
@@ -40,7 +44,7 @@ export function createAssemblyOrderColumns({
       header: copy.number,
       enableSorting: false,
       cell: ({ row }) => (
-        <div className="font-medium text-foreground">{row.original.number}</div>
+        <div className="font-medium text-foreground">{renderNumber(row.original)}</div>
       ),
     },
     {

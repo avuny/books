@@ -1,3 +1,5 @@
+import type { ReactNode } from "react"
+
 import {
   DataTableMobileCard,
   DataTableRowActions,
@@ -25,6 +27,8 @@ export interface AssemblyOrderMobileCardProps {
   actions: RowAction[]
   /** aria-label of the row menu button. */
   actionsTriggerLabel: string
+  /** Renders the order number; the list supplies the link so the card stays router-free. */
+  renderTitle: ReactNode
   onClick?: () => void
 }
 
@@ -34,11 +38,12 @@ export function AssemblyOrderMobileCard({
   copy,
   actions,
   actionsTriggerLabel,
+  renderTitle,
   onClick,
 }: AssemblyOrderMobileCardProps) {
   return (
     <DataTableMobileCard
-      title={order.number}
+      title={renderTitle}
       fields={[
         { label: copy.dateLabel, value: order.assemblyDate },
         {

@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from "react"
+import { Link } from "@tanstack/react-router"
 import { Eye, Pencil, Trash2 } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
@@ -111,6 +112,15 @@ export function AssemblyOrderList({
   const columns = useMemo(
     () =>
       createAssemblyOrderColumns({
+        renderNumber: (order) => (
+          <Link
+            to="/organization/$orgId/assembly-orders/$orderId"
+            params={{ orgId, orderId: order.id }}
+            className="text-primary underline-offset-4 hover:underline"
+          >
+            {order.number}
+          </Link>
+        ),
         copy: {
           number: t("page.number"),
           date: t("page.date"),
@@ -126,7 +136,7 @@ export function AssemblyOrderList({
         },
         getActions,
       }),
-    [t, getActions, getStatusLabel, formatMoney]
+    [t, getActions, getStatusLabel, formatMoney, orgId]
   )
 
   const table = useDataTable<AssemblyOrderListRow>({
@@ -223,6 +233,15 @@ export function AssemblyOrderList({
         renderMobileCard={(row) => (
           <AssemblyOrderMobileCard
             order={row.original}
+            renderTitle={
+              <Link
+                to="/organization/$orgId/assembly-orders/$orderId"
+                params={{ orgId, orderId: row.original.id }}
+                className="text-primary underline-offset-4 hover:underline"
+              >
+                {row.original.number}
+              </Link>
+            }
             copy={{
               dateLabel: t("page.date"),
               outputItemLabel: t("page.outputItem"),
