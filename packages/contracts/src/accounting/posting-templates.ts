@@ -50,6 +50,26 @@ export function buildInventoryOpeningTemplate(amount: bigint): PostingTemplateLi
   return [dr("INVENTORY_ASSET", amount), cr("OPENING_BALANCE_EQUITY", amount)]
 }
 
+/**
+ * Tax components of an event. With `taxLines` each component posts to its own mapping key; without
+ * them the legacy single `taxMinor` posts to `fallbackKey` exactly as before (golden-tested).
+ */
+function taxComponents(
+  event: { taxMinor: string; taxLines?: { mappingKey: AccountMappingKey; minor: string }[] },
+  fallbackKey: AccountMappingKey,
+  amt: (value: string) => bigint | null
+): { key: AccountMappingKey; amount: bigint }[] | null {
+  const raw = event.taxLines ?? [{ mappingKey: fallbackKey, minor: event.taxMinor }]
+  const out: { key: AccountMappingKey; amount: bigint }[] = []
+  for (const l of raw) {
+    const a = amt(l.minor)
+    if (a === null) return null
+    out.push({ key: l.mappingKey, amount: a })
+  }
+  return out
+}
+const sum = (c: { amount: bigint }[]) => c.reduce((t, x) => t + x.amount, 0n)
+
 export function buildPostingTemplate(event: PostBusinessEventInput): PostingTemplateResult {
   const invalid = (msg: string): PostingTemplateResult => ({
     ok: false,
@@ -79,34 +99,37 @@ export function buildPostingTemplate(event: PostBusinessEventInput): PostingTemp
     case "supplier_invoice": {
       const received = amt(event.receivedGoodsMinor)
       const invoiced = amt(event.invoicedGoodsMinor)
-      const tax = amt(event.taxMinor)
-      if (received === null || invoiced === null || tax === null) return invalid("Invalid invoice amount")
+      const comps = taxComponents(event, "INPUT_TAX", amt)
+      if (received === null || invoiced === null || comps === null) return invalid("Invalid invoice amount")
+      const tax = sum(comps)
       const variance = invoiced - received
       return done(ACCOUNTING_SOURCE_TYPES.SUPPLIER_INVOICE, "Supplier invoice", [
         dr("GOODS_RECEIVED_NOT_INVOICED", received),
         dr("PURCHASE_PRICE_VARIANCE", variance > 0n ? variance : 0n),
         cr("PURCHASE_PRICE_VARIANCE", variance < 0n ? -variance : 0n),
-        dr("INPUT_TAX", tax),
+        ...comps.map((c) => dr(c.key, c.amount)),
         cr("ACCOUNTS_PAYABLE", invoiced + tax),
       ])
     }
 
     case "purchase_invoice": {
       const goods = amt(event.goodsMinor)
-      const tax = amt(event.taxMinor)
-      if (goods === null || tax === null) return invalid("Invalid purchase amount")
+      const comps = taxComponents(event, "INPUT_TAX", amt)
+      if (goods === null || comps === null) return invalid("Invalid purchase amount")
+      const tax = sum(comps)
       return done(ACCOUNTING_SOURCE_TYPES.PURCHASE_INVOICE, "Purchase invoice", [
         dr("INVENTORY_ASSET", goods),
-        dr("INPUT_TAX", tax),
+        ...comps.map((c) => dr(c.key, c.amount)),
         cr("ACCOUNTS_PAYABLE", goods + tax),
       ])
     }
 
     case "supplier_return": {
       const goods = amt(event.goodsMinor)
-      const tax = amt(event.taxMinor)
+      const comps = taxComponents(event, "INPUT_TAX", amt)
       const stock = event.inventoryCostMinor === undefined ? goods : amt(event.inventoryCostMinor)
-      if (goods === null || tax === null || stock === null) return invalid("Invalid return amount")
+      if (goods === null || comps === null || stock === null) return invalid("Invalid return amount")
+      const tax = sum(comps)
       // Credit note above the stock cost: the extra is a gain (Cr PPV). Below: a loss (Dr PPV).
       const variance = goods - stock
       return done(ACCOUNTING_SOURCE_TYPES.SUPPLIER_RETURN, "Supplier return", [
@@ -114,7 +137,7 @@ export function buildPostingTemplate(event: PostBusinessEventInput): PostingTemp
         dr("PURCHASE_PRICE_VARIANCE", variance < 0n ? -variance : 0n),
         cr("INVENTORY_ASSET", stock),
         cr("PURCHASE_PRICE_VARIANCE", variance > 0n ? variance : 0n),
-        cr("INPUT_TAX", tax),
+        ...comps.map((c) => cr(c.key, c.amount)),
       ])
     }
 
@@ -129,9 +152,10 @@ export function buildPostingTemplate(event: PostBusinessEventInput): PostingTemp
 
     case "supplier_credit_note": {
       const goods = amt(event.goodsMinor)
-      const tax = amt(event.taxMinor)
+      const comps = taxComponents(event, "INPUT_TAX", amt)
       const cost = amt(event.inventoryCostMinor)
-      if (goods === null || tax === null || cost === null) return invalid("Invalid credit note amount")
+      if (goods === null || comps === null || cost === null) return invalid("Invalid credit note amount")
+      const tax = sum(comps)
       // Credit above the cost taken out of stock: the extra is a gain (Cr PPV). Below: a loss (Dr PPV).
       const variance = goods - cost
       return done(ACCOUNTING_SOURCE_TYPES.SUPPLIER_CREDIT_NOTE, "Supplier credit note", [
@@ -139,7 +163,7 @@ export function buildPostingTemplate(event: PostBusinessEventInput): PostingTemp
         dr("PURCHASE_PRICE_VARIANCE", variance < 0n ? -variance : 0n),
         cr("GOODS_RECEIVED_NOT_INVOICED", cost),
         cr("PURCHASE_PRICE_VARIANCE", variance > 0n ? variance : 0n),
-        cr("INPUT_TAX", tax),
+        ...comps.map((c) => cr(c.key, c.amount)),
       ])
     }
 
@@ -164,14 +188,15 @@ export function buildPostingTemplate(event: PostBusinessEventInput): PostingTemp
     case "sale_revenue": {
       const gross = amt(event.grossRevenueMinor)
       const discount = amt(event.discountMinor)
-      const tax = amt(event.taxMinor)
-      if (gross === null || discount === null || tax === null) return invalid("Invalid sale amount")
+      const comps = taxComponents(event, "OUTPUT_TAX", amt)
+      if (gross === null || discount === null || comps === null) return invalid("Invalid sale amount")
+      const tax = sum(comps)
       if (discount > gross) return invalid("The discount cannot exceed the gross revenue")
       return done(ACCOUNTING_SOURCE_TYPES.SALE_REVENUE, "Sale", [
         dr(settlementKey(event.settlement), gross - discount + tax),
         dr("SALES_DISCOUNTS", discount),
         cr("SALES_REVENUE", gross),
-        cr("OUTPUT_TAX", tax),
+        ...comps.map((c) => cr(c.key, c.amount)),
       ])
     }
 
@@ -186,11 +211,12 @@ export function buildPostingTemplate(event: PostBusinessEventInput): PostingTemp
 
     case "sale_return_revenue": {
       const net = amt(event.netMinor)
-      const tax = amt(event.taxMinor)
-      if (net === null || tax === null) return invalid("Invalid return amount")
+      const comps = taxComponents(event, "OUTPUT_TAX", amt)
+      if (net === null || comps === null) return invalid("Invalid return amount")
+      const tax = sum(comps)
       return done(ACCOUNTING_SOURCE_TYPES.SALE_RETURN_REVENUE, "Sales return", [
         dr("SALES_RETURNS", net),
-        dr("OUTPUT_TAX", tax),
+        ...comps.map((c) => dr(c.key, c.amount)),
         cr(settlementKey(event.settlement), net + tax),
       ])
     }
