@@ -7,7 +7,14 @@ import {
   calculateTax,
   type TaxCalcOutput,
   type TaxComponentInput,
+  buildReconciliation,
+  buildVatSummary,
+  buildWithholdingReport,
+  type TaxLinesReport,
+  type TaxReconciliationReport,
   type TaxRoundingMode,
+  type VatSummaryReport,
+  type WithholdingReport,
 } from "@avuny/contracts"
 import type { NewTaxLine, TaxCode, TaxGroup, TaxGroupMember, TaxRate, TaxRule, TaxClass, TaxPartyProfile, TaxPolicy, Tx } from "@avuny/db"
 import { fail, ok, type Result } from "@avuny/utils"
@@ -494,6 +501,30 @@ export function createTaxService(deps: TaxServiceDeps) {
     return done(true)
   }
 
+  /* ---------- reports (T7) ---------- */
+
+  async function vatSummaryReport(actorId: string, orgId: string, from: string, to: string): Promise<Result<VatSummaryReport, Code>> {
+    if (!(await can(actorId, orgId, "read:tax-report"))) return forbidden()
+    return done(buildVatSummary(from, to, await repo.listReportLines(orgId, from, to)))
+  }
+
+  async function withholdingReport(actorId: string, orgId: string, from: string, to: string): Promise<Result<WithholdingReport, Code>> {
+    if (!(await can(actorId, orgId, "read:tax-report"))) return forbidden()
+    return done(buildWithholdingReport(from, to, await repo.listReportLines(orgId, from, to)))
+  }
+
+  async function taxLinesReport(actorId: string, orgId: string, from: string, to: string, limit: number): Promise<Result<TaxLinesReport, Code>> {
+    if (!(await can(actorId, orgId, "read:tax-report"))) return forbidden()
+    const rows = await repo.listReportLines(orgId, from, to, limit + 1)
+    return done({ from, to, truncated: rows.length > limit, lines: rows.slice(0, limit) })
+  }
+
+  async function reconciliationReport(actorId: string, orgId: string, from: string, to: string): Promise<Result<TaxReconciliationReport, Code>> {
+    if (!(await can(actorId, orgId, "read:tax-report"))) return forbidden()
+    const [lines, journal] = await Promise.all([repo.listReportLines(orgId, from, to), repo.journalTaxTotals(orgId, from, to)])
+    return done(buildReconciliation(from, to, lines, journal))
+  }
+
   async function getPolicy(orgId: string): Promise<{ roundingMode: TaxRoundingMode }> {
     const row = await repo.findPolicy(orgId)
     return { roundingMode: (row?.roundingMode as TaxRoundingMode | undefined) ?? "PER_LINE" }
@@ -738,6 +769,10 @@ export function createTaxService(deps: TaxServiceDeps) {
     setPolicy,
     calculate,
     writeSnapshot,
+    vatSummaryReport,
+    withholdingReport,
+    taxLinesReport,
+    reconciliationReport,
     getCode: (orgId: string, id: string) => repo.findCodeById(orgId, id),
     getGroup: (orgId: string, id: string) => repo.findGroup(orgId, id),
     listCodes: (orgId: string) => repo.listCodes(orgId),

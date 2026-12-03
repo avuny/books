@@ -1,6 +1,10 @@
 import { beforeAll, describe, expect, it } from "vitest"
 import type {
   TaxCalculateResponse,
+  TaxReconciliationReport,
+  VatSummaryReport,
+  WithholdingReport,
+  TaxLinesReport,
   TaxClassDto,
   TaxCodeDto,
   TaxCodeListResponse,
@@ -267,5 +271,27 @@ describe("tax routes (integration)", () => {
     expectFailure(res, 404, TaxErrorCode.TAX_CODE_NOT_FOUND)
     const list = expectOk(await b.owner.api.get<TaxCodeListResponse>(`/tax/organizations/${b.org.id}/tax/codes`), 200)
     expect(list.items.some((c) => c.id === created.id)).toBe(false)
+  })
+  it("serves the tax reports: empty period matches, bad range refused, anonymous refused", async () => {
+    const { owner, org } = await createUserWithOrganization(t.app)
+    const base = `/tax/organizations/${org.id}/tax/reports`
+    const period = "from=2026-12-01&to=2026-12-31"
+
+    const vat = expectOk(await owner.api.get<VatSummaryReport>(`${base}/vat-summary?${period}`), 200)
+    expect(vat.rows).toEqual([])
+    expect(vat.totals.netVatPayableMinor).toBe("0")
+    const wht = expectOk(await owner.api.get<WithholdingReport>(`${base}/withholding?${period}`), 200)
+    expect(wht.totals).toEqual({ withheldFromUsMinor: "0", withheldByUsMinor: "0" })
+    const lines = expectOk(await owner.api.get<TaxLinesReport>(`${base}/tax-lines?${period}&limit=10`), 200)
+    expect(lines).toMatchObject({ truncated: false, lines: [] })
+    const rec = expectOk(await owner.api.get<TaxReconciliationReport>(`${base}/reconciliation?${period}`), 200)
+    expect(rec.balanced).toBe(true)
+    expect(rec.rows.map((r) => r.key)).toEqual(["OUTPUT_TAX", "INPUT_TAX", "WITHHOLDING_TAX_RECEIVABLE", "WITHHOLDING_TAX_PAYABLE"])
+
+    const bad = await owner.api.get(`${base}/vat-summary?from=2026-12-31&to=2026-12-01`)
+    expect(bad.status).toBeGreaterThanOrEqual(400)
+    expect(bad.status).toBeLessThan(500)
+
+    expectFailure(await t.anonymous.get(`${base}/vat-summary?${period}`), 401)
   })
 })
