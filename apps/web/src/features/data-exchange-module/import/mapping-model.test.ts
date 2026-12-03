@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import type { ImportAnalysis } from "@avuny/contracts"
 import { MappingDefinitionSchema } from "@avuny/contracts"
-import { picksFromDefinition, blockers, buildMappingDefinition, dateState, mappableFields, picksFromSuggestion, moneyUnitFromDefinition, type FieldDto } from "./mapping-model"
+import { picksFromDefinition, blockers, buildMappingDefinition, dateState, mappableFields, picksFromSuggestion, moneyUnitFromDefinition, defaultTemplateName, type FieldDto } from "./mapping-model"
 
 const fields: FieldDto[] = [
   { key: "price", label: { en: "Price", ar: "السعر" }, required: false, importable: true, type: "decimal" },
@@ -94,5 +94,14 @@ describe("moneyUnitFromDefinition", () => {
   it("new definitions carry the unit", () => {
     const d = buildMappingDefinition("item", money, { price: { column: "P", confidence: 100, confirmed: true } }, { decimalSeparator: ".", thousands: "," })
     expect((d.format as { moneyUnit: string }).moneyUnit).toBe("major")
+  })
+})
+
+describe("defaultTemplateName", () => {
+  it("is Import, entity, date and short id", () => {
+    expect(defaultTemplateName("Items", new Date("2026-12-04T10:00:00Z"), "ab12")).toBe("Import Items 2026-12-04 ab12")
+  })
+  it("stays within the 120 character limit", () => {
+    expect(defaultTemplateName("x".repeat(200), new Date("2026-12-04T10:00:00Z"), "ab12").length).toBe(120)
   })
 })
