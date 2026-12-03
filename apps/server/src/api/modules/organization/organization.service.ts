@@ -14,6 +14,7 @@ import {
 import { isUniqueViolation } from "./organization.repository.js"
 import { toOrganizationDto } from "./organization.mapper.js"
 import { seedInventoryDefaults } from "../warehouse/warehouse.defaults.js"
+import { seedUnitConversionDefaults } from "../unit-conversion/unit-conversion.seed.js"
 import type { OrganizationServiceDeps } from "./organization.types.js"
 
 export type {
@@ -42,6 +43,7 @@ const clamp = (n: number, min: number, max: number) =>
  */
 const seedOrganizationDefaults = async (tx: Tx, orgId: string) => {
   await seedInventoryDefaults(tx, orgId)
+  await seedUnitConversionDefaults(tx, orgId)
   await recomputeEntitlements(tx, orgId, { cause: "organization_created" })
 }
 

@@ -713,6 +713,10 @@ export const MODULES = {
     },
     actions: { ...CRUD, ...IMPORT_EXPORT },
   },
+  unit_conversion: {
+    product: "inventory",
+    actions: { ...CRUD },
+  },
   warehouse: {
     product: "inventory",
     sidebar: {

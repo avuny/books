@@ -15,6 +15,7 @@ import {
 import { syncSystemRoles } from "./modules/role/role.seed.js"
 import { seedSidebar } from "./modules/sidebar/sidebar.seed.js"
 import { syncSystemUnits } from "./modules/unit/unit.seed.js"
+import { syncUnitConversions } from "./modules/unit-conversion/unit-conversion.seed.js"
 
 // Every deploy-time sync in one command. Each one is idempotent and takes its data from
 // @avuny/contracts (system roles are validated against the module registry, the sidebar
@@ -23,6 +24,7 @@ import { syncSystemUnits } from "./modules/unit/unit.seed.js"
 console.log("roles:", await syncSystemRoles(db))
 console.log("sidebar:", await seedSidebar({ db }))
 console.log("units:", await syncSystemUnits(db))
+console.log("unit-conversions:", await syncUnitConversions(db))
 console.log(
   "catalog:",
   await syncCatalog(db, {

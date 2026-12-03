@@ -1,0 +1,107 @@
+import {
+  UNIT_CONVERSION_FACTOR_PATTERN,
+  UnitConversionErrorCode,
+  type UnitConversionErrorCode as Code,
+  type UnitType,
+} from "@avuny/contracts"
+import { pass, reject, type RuleResult } from "../shared/rules.js"
+
+const Err = UnitConversionErrorCode
+
+export interface ConversionUnitRef {
+  id: string
+  type: UnitType
+  isActive: boolean
+}
+
+/** Fits numeric(24, 12) and is strictly greater than zero. */
+export function isValidFactor(value: string): boolean {
+  return UNIT_CONVERSION_FACTOR_PATTERN.test(value) && /[1-9]/.test(value)
+}
+
+/** "0.010000000000" -> "0.01", "007" -> "7": makes numeric strings comparable. */
+export function normalizeDecimal(value: string): string {
+  const [rawInt = "", rawFrac = ""] = value.trim().split(".")
+  const int = rawInt.replace(/^0+(?=\d)/, "") || "0"
+  const frac = rawFrac.replace(/0+$/, "")
+  return frac ? `${int}.${frac}` : int
+}
+
+/**
+ * Two different, active units of the SAME type. Returns the pair when valid.
+ * (A collection may mix types, a global rule may not: kg to metre has no meaning.)
+ */
+export function checkConversionUnits(
+  fromUnitId: string,
+  toUnitId: string,
+  found: readonly ConversionUnitRef[]
+): RuleResult<{ from: ConversionUnitRef; to: ConversionUnitRef }, Code> {
+  if (fromUnitId === toUnitId)
+    return reject(Err.UNIT_CONVERSION_SAME_UNIT, "A conversion needs two different units")
+  const from = found.find((u) => u.id === fromUnitId)
+  const to = found.find((u) => u.id === toUnitId)
+  if (!from || !to || !from.isActive || !to.isActive)
+    return reject(Err.UNIT_CONVERSION_UNIT_NOT_FOUND, "Unit not found")
+  if (from.type !== to.type)
+    return reject(Err.UNIT_CONVERSION_TYPE_MISMATCH, "Both units must measure the same thing")
+  return pass({ from, to })
+}
+
+export function checkFactor(value: string): RuleResult<string, Code> {
+  return isValidFactor(value)
+    ? pass(normalizeDecimal(value))
+    : reject(Err.UNIT_CONVERSION_INVALID_FACTOR, "The factor must be a number greater than zero")
+}
+
+export interface StoredRule {
+  fromUnitId: string
+  toUnitId: string
+  factor: string
+  isActive: boolean
+}
+
+/**
+ * Direct lookup only, no chaining. A stored rule (from, to, f) answers (from, to) with f and
+ * (to, from) with 1 / f. Inactive rules never answer. Returns null when there is no direct rule.
+ * The inverse is computed with BigInt at 12 decimals (the column scale) and trimmed.
+ */
+export function lookupFactor(
+  rules: readonly StoredRule[],
+  fromUnitId: string,
+  toUnitId: string
+): { factor: string; inverse: boolean } | null {
+  const direct = rules.find((r) => r.isActive && r.fromUnitId === fromUnitId && r.toUnitId === toUnitId)
+  if (direct) return { factor: normalizeDecimal(direct.factor), inverse: false }
+  const reverse = rules.find((r) => r.isActive && r.fromUnitId === toUnitId && r.toUnitId === fromUnitId)
+  if (reverse) return { factor: invertFactor(reverse.factor), inverse: true }
+  return null
+}
+
+const SCALE = 12
+const toScaled = (value: string): bigint => {
+  const [int = "0", frac = ""] = normalizeDecimal(value).split(".")
+  return BigInt(int + frac.padEnd(SCALE, "0").slice(0, SCALE))
+}
+
+/** 1 / factor, to 12 decimals, rounded half up, as a normalized decimal string. */
+export function invertFactor(factor: string): string {
+  const scaled = toScaled(factor)
+  if (scaled <= 0n) throw new Error("factor must be greater than zero")
+  const one = 10n ** BigInt(SCALE * 2)
+  const q = (one * 2n + scaled) / (scaled * 2n)
+  const s = q.toString().padStart(SCALE + 1, "0")
+  const int = s.slice(0, s.length - SCALE)
+  const frac = s.slice(s.length - SCALE)
+  return normalizeDecimal(`${int}.${frac}`)
+}
+
+export const unitConversionRules = {
+  isValidFactor,
+  normalizeDecimal,
+  checkConversionUnits,
+  checkFactor,
+  lookupFactor,
+  invertFactor,
+} as const
+
+export type UnitConversionRules = typeof unitConversionRules
