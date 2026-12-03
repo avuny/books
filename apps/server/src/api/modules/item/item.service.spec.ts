@@ -677,7 +677,7 @@ describe("itemService", () => {
       const data = (res as { data: { units: { isBase: boolean; factor: string }[]; stockOnHand: string } }).data
       expect(data.stockOnHand).toBe("3")
       expect(data.units.map((u) => [u.isBase, u.factor])).toEqual([[true, "1"], [false, "1000"]])
-      expect((data.units[1] as { sellingPrice: string }).sellingPrice).toBe("4500.5")
+      expect((data.units[1] as unknown as { sellingPrice: string }).sellingPrice).toBe("4500.5")
     })
 
     it("lookupByCode returns null for a miss", async () => {

@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest"
 import { isNull } from "drizzle-orm"
 import { units } from "@avuny/db"
-import type { ItemDto, ItemLookupResponse, ItemSaleOptionsResponse } from "@avuny/contracts"
+import type { ItemDto, ItemSaleOption } from "@avuny/contracts"
 import { createTestApp, createUserWithOrganization, expectOk, type TestApp } from "../../test-support/index.js"
 
 /** POS omni field: exact lookup by barcode or SKU, and the richer sale picker. */
@@ -30,7 +30,7 @@ describe("item lookup and sale options (integration)", { timeout: 120_000 }, () 
       })
     const lookup = async (code: string) =>
       expectOk(
-        await owner.api.get<ItemLookupResponse>(
+        await owner.api.get<ItemSaleOption | null>(
           `/item/organizations/${org.id}/items/lookup?code=${encodeURIComponent(code)}`
         ),
         200
@@ -72,7 +72,7 @@ describe("item lookup and sale options (integration)", { timeout: 120_000 }, () 
     const { owner, org, create } = await arrange()
     expectOk(await create({ name: "Royal Cement", sku: "CEM-50", sellingPrice: "90" }), 201)
     const res = expectOk(
-      await owner.api.get<ItemSaleOptionsResponse>(`/item/organizations/${org.id}/item-sale-options?search=cem`),
+      await owner.api.get<{ items: ItemSaleOption[] }>(`/item/organizations/${org.id}/item-sale-options?search=cem`),
       200
     )
     expect(res.items).toHaveLength(1)
