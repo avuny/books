@@ -9,12 +9,12 @@ Rules are in SPEC.md (R1 to R25, R34 to R40). Architecture in architecture.md. M
 | Generic CSV, TSV | File picked in the browser | Generic profile plus user mapping and template | 2 to 4 |
 | XLSX | File picked in the browser, sheet chosen | Same pipeline after sheet to rows conversion | 2 |
 | JSON | Array of objects, or package manifest | Same pipeline, nested lines allowed | 8 |
-| layout 1 | Online CSV/XLSX per list, Desktop IIF lists | Source profile plus IIF adapter | 11 |
-| layout 2 | CSV, TSV, XLS (convert to XLSX or CSV), module exports and backup CSVs | Source profile | 12 |
-| layout 3 | CSV or XLSX with External ID (`id`), `/id` columns | Source profile plus one2many row adapter | 13 |
+| QuickBooks Online | Online CSV/XLSX per list, Desktop IIF lists | Source profile plus IIF adapter | 11 |
+| Zoho Books | CSV, TSV, XLS (convert to XLSX or CSV), module exports and backup CSVs | Source profile | 12 |
+| Odoo | CSV or XLSX with External ID (`id`), `/id` columns | Source profile plus one2many row adapter | 13 |
 | Direct APIs | none | Not in scope. Evaluate after phase 14 (OAuth, rate limits, incremental sync are separate projects). | later |
 
-Approach: reusable transformation pipeline (shared engine) + source profiles (data) + small adapters only where the file structure differs (IIF multi-line records, layout 3 one2many rows). Mapping templates cover the user level. Reason: most differences are names, formats and value maps, which are data. Code adapters multiply test cost.
+Approach: reusable transformation pipeline (shared engine) + source profiles (data) + small adapters only where the file structure differs (IIF multi-line records, Odoo one2many rows). Mapping templates cover the user level. Reason: most differences are names, formats and value maps, which are data. Code adapters multiply test cost.
 
 ## 2. Wizard (web feature `data-exchange-module/import`)
 
@@ -25,7 +25,7 @@ Uses `blocks/multi-step`. State is kept server side in the job, so a refresh res
 | 1 Entity | Cards grouped by class with labels, dependency hints ("import categories first"), link to download a template file (CSV with headers and one example row). Shows only entities the user may create. | `GET /data-exchange/entities` (permission filtered) | none available |
 | 2 Upload | Drop zone, accepts `.csv .tsv .txt` (later `.xlsx`, `.json`, `.iif`). Browser computes SHA-256, size, row count. Limits shown. | `POST /imports` creates the job (UPLOADED) with file metadata | file over limit, empty, binary, unsupported type |
 | 3 Format | Detected encoding, delimiter, header row, quote char, decimal and date hints shown and editable. For XLSX: sheet select and header row. | none, browser; result sent as `ParseSettings` with the rows | cannot decode |
-| 4 Source | Source profile picker: Generic, layout 1, layout 2, layout 3, or a saved template. Auto suggestion from headers (profile fingerprints). | `PUT /imports/{id}/source` | none |
+| 4 Source | Source profile picker: Generic, QuickBooks Online, Zoho Books, Odoo, or a saved template. Auto suggestion from headers (profile fingerprints). | `PUT /imports/{id}/source` | none |
 | 5 Preview | First 20 rows, column types guessed, header list, empty column warning, duplicate headers flagged. | rows pages sent (`POST /imports/{id}/rows`), job ANALYZED | duplicate header names need rename |
 | 6 Mapping | See section 4. Auto map with confidence, manual searchable dropdowns, skip column, required fields listed first. | `PUT /imports/{id}/mapping` | required field unmapped |
 | 7 Transform and defaults | Per field: transform pipeline (field-mapping.md), static default, date and number formats, value maps. Live before/after on sample rows. | none (shared engine in browser), saved with mapping | transform error on sample |
@@ -43,7 +43,7 @@ Every step has loading, empty and error states, uses logical CSS properties for 
 
 - Encoding: BOM check, then UTF-8 validity, then fall back to the user chosen set. The preview shows decoded text so mojibake is visible. Arabic text decoded as Windows-1252 is the common failure, so the wizard offers Windows-1256 as one click.
 - Delimiter: count candidates across the first 20 lines; require a consistent column count; ties go to the user.
-- Header row: first row is header unless more than 60 percent of its cells parse as numbers or dates; user can override. layout 1 drops the first row without a header (verified, QB common questions), so a header is always required here.
+- Header row: first row is header unless more than 60 percent of its cells parse as numbers or dates; user can override. QuickBooks Online drops the first row without a header (verified, QB common questions), so a header is always required here.
 - Types per column: sample 200 non-empty cells. Infer integer, decimal (note separators), date (candidate formats listed with counts), boolean, enum-like (few distinct values). Inference only proposes (R23).
 - BOM, trailing empty lines, trailing empty columns, and Excel's `="0123"` text forcing are normalized and counted in a warnings list.
 

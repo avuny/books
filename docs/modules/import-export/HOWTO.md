@@ -81,5 +81,5 @@ By default in the database (24 hours, up to 100,000 rows or 50 MB). To use an S3
 
 - Background runs, big XLSX files and scheduled cleanup: need the Cloudflare queue, bucket and cron. See `free-plan.md`.
 - Stock reconciliation screen: it exists now (the Reconciliation panel on the import done step and the history job page). The older `stock-reconciliation` API report has no screen of its own.
-- Real layout 1, layout 2 and layout 3 sample files: the vendor profiles only use column names the vendors' own documentation shows. layout 3 is never auto-detected.
+- Real QuickBooks Online, Zoho Books and Odoo sample files: the vendor profiles only use column names the vendors' own documentation shows. Odoo is never auto-detected.
 - Packages with more than 2,000 rows in a data type (the package is built in one request).

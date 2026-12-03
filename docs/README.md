@@ -10,5 +10,5 @@
 | [audits/](./audits) | findings from product audits |
 | [modules/COMMERCE-IMPLEMENTATION-PLAN.md](./modules/COMMERCE-IMPLEMENTATION-PLAN.md) | building purchasing and sales |
 | [modules/IMPLEMENTATION-PLAN.md](./modules/IMPLEMENTATION-PLAN.md) | building the SaaS layer |
-| [modules/import-export/README.md](./modules/import-export/README.md) | building data import and export (CSV, XLSX, layout 1, layout 2, layout 3) |
+| [modules/import-export/README.md](./modules/import-export/README.md) | building data import and export (CSV, XLSX, QuickBooks Online, Zoho Books, Odoo) |
 | [FORMS.md](./FORMS.md), [COPY.md](./COPY.md), [FRONTEND.md](./FRONTEND.md), [GIT.md](./GIT.md) | web conventions and commits |

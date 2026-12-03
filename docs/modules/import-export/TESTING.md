@@ -21,8 +21,8 @@ How to report a failure: write the step number, what you saw, and a screenshot. 
 
 ## C. Source system auto-detect
 
-10. In step 5 use a file with the layout 1 chart of accounts headers: `Account Number, Account Name, Type, Detail Type`. See "This looks like a layout 1 file. Change?". Failure: it says nothing, or names the wrong system.
-11. Use a plain Avuny file. See "Could not tell where this file came from, so it will use generic mapping." This is correct. layout 3 is never auto-detected, so a vendor file named for layout 3 showing this message is not a failure.
+10. In step 5 use a file with the QuickBooks Online chart of accounts headers: `Account Number, Account Name, Type, Detail Type`. See "This looks like a QuickBooks Online file. Change?". Failure: it says nothing, or names the wrong system.
+11. Use a plain Avuny file. See "Could not tell where this file came from, so it will use generic mapping." This is correct. Odoo is never auto-detected, so a vendor file named for Odoo showing this message is not a failure.
 
 ## D. Opening stock
 
@@ -51,4 +51,4 @@ How to report a failure: write the step number, what you saw, and a screenshot. 
 
 ## Not covered by this list
 
-Background queue runs, big XLSX files, real layout 1, layout 2 and layout 3 files, and S3 storage need Cloudflare resources or real vendor files. See `free-plan.md` and the end of `HOWTO.md`.
+Background queue runs, big XLSX files, real QuickBooks Online, Zoho Books and Odoo files, and S3 storage need Cloudflare resources or real vendor files. See `free-plan.md` and the end of `HOWTO.md`.
