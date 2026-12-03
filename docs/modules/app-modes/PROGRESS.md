@@ -48,8 +48,10 @@ Legend: [ ] todo · [~] in progress · [x] done · [!] blocked · [-] not applic
 - [x] P0-03 Audit sidebar/entitlement and platform status.  
   Evidence: inspected packages/contracts/src/sidebar/constants.ts, apps/server/src/api/modules/sidebar/sidebar.service.ts, SaaS SPEC/PROGRESS and mobile SPEC/AGENTS.
 - [ ] P0-04 Create/review exhaustive destination matrix with route/API/permission/entitlement/platform/offline evidence.
-- [ ] P0-05 Map legacy sidebar behavior and API suite-entitlement gaps.
-- [ ] P0-06 Confirm role statement cap/backfill behavior and verify Drizzle migration diff.
+- [x] P0-05 Map legacy sidebar behavior and API suite-entitlement gaps.  
+  Evidence: [destinations/entitlement-platform.md](./destinations/entitlement-platform.md) sections 1 and 2 (gaps: unitConversion outside the gate, dataExchange on any of four suites, dead sidebar links on plans without the suite).
+- [x] P0-06 Confirm role statement cap/backfill behavior and verify Drizzle migration diff.  
+  Evidence: same file, sections 3 to 5 (cap 200, seed hazard for a virtual resource, no migration needed, `drizzle-kit generate` shows no `role_permissions` change).
 - [ ] P0-07 Confirm initial web/mobile release scope; keep unimplemented destinations planned.
 
 ### Audit findings established
