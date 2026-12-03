@@ -244,7 +244,11 @@ export const PRODUCT_MODULES = {
     switchable: true,
     defaultOn: false,
     showLocked: true,
-    plannedModules: ["assembly", "bill_of_materials", "assembly_order"],
+    // Single-step assembly (bill of materials, assembly orders, cost types) is built and lives under
+    // the Inventory product module, with its monthly quota on every plan. This product module is
+    // reserved for the advanced items that do not exist yet: production orders with work in
+    // progress (docs/modules/assembly/STAGED-PRODUCTION.md) and disassembly. It gates nothing today.
+    plannedModules: ["assembly_production_order", "assembly_disassembly_order"],
   },
   /**
    * HR suite (issue #462, PR 1 Phase 0): 12 independently switchable
