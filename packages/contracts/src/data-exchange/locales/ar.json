@@ -187,6 +187,13 @@
     "history": {
       "title": "سجل الاستيراد",
       "empty": "لا توجد عمليات استيراد بعد.",
+      "filterEntity": "البيانات",
+      "filterStatus": "الحالة",
+      "filterFrom": "من",
+      "filterTo": "إلى",
+      "filterAll": "الكل",
+      "filterClear": "مسح التصفية",
+      "emptyFiltered": "لا توجد عمليات استيراد تطابق هذه التصفية.",
       "newImport": "استيراد جديد",
       "entity": "البيانات",
       "file": "الملف",

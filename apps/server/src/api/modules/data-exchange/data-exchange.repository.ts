@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, gt, inArray, lt, ne, notInArray, or, sql } from "drizzle-orm"
+import { and, asc, count, desc, eq, gt, gte, inArray, lt, lte, ne, notInArray, or, sql } from "drizzle-orm"
 import { importJobs, importRows, type DB, type ImportJob, type Tx } from "@avuny/db"
 import { IMPORT_JOB_FINAL_STATUSES } from "@avuny/contracts"
 import { isUniqueViolation } from "../shared/pg-errors.js"
@@ -37,7 +37,9 @@ export function createDataExchangeRepository({ db }: { db: DB }): DataExchangeRe
         eq(importJobs.orgId, orgId),
         visible,
         query.status ? eq(importJobs.status, query.status) : undefined,
-        query.entity ? eq(importJobs.entity, query.entity) : undefined
+        query.entity ? eq(importJobs.entity, query.entity) : undefined,
+        query.createdFrom ? gte(importJobs.createdAt, new Date(query.createdFrom)) : undefined,
+        query.createdTo ? lte(importJobs.createdAt, new Date(query.createdTo)) : undefined
       )
       const [rows, [totalRow]] = await Promise.all([
         ex(tx)

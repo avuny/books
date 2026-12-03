@@ -36,6 +36,10 @@ export const ListImportJobsQuerySchema = z.object({
     .default(DATA_EXCHANGE_DEFAULT_PAGE_SIZE),
   status: ImportJobStatusSchema.optional(),
   entity: z.string().trim().min(1).max(60).optional(),
+  /** Created at or after this instant. */
+  createdFrom: z.string().datetime().optional(),
+  /** Created at or before this instant. */
+  createdTo: z.string().datetime().optional(),
 })
 export type ListImportJobsQuery = z.infer<typeof ListImportJobsQuerySchema>
 

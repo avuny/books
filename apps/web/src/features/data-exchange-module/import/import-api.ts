@@ -92,9 +92,9 @@ export async function fetchRejectedReport(orgId: string, jobId: string) {
   return unwrap<ImportRejectedReport>(await getImportRejected(orgId, jobId))
 }
 
-export async function fetchImportJobList(orgId: string, params: { page: number; pageSize: number }) {
+export async function fetchImportJobList(orgId: string, params: { page: number; pageSize: number; status?: string; entity?: string; createdFrom?: string; createdTo?: string }) {
   return unwrap<{ items: ImportJobDto[]; page: number; pageSize: number; total: number }>(
-    (await listImportJobs(orgId, params)) as never
+    (await listImportJobs(orgId, params as never)) as never
   )
 }
 

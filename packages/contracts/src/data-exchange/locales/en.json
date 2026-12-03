@@ -187,6 +187,13 @@
     "history": {
       "title": "Import history",
       "empty": "No imports yet.",
+      "filterEntity": "Data",
+      "filterStatus": "Status",
+      "filterFrom": "From",
+      "filterTo": "To",
+      "filterAll": "All",
+      "filterClear": "Clear filters",
+      "emptyFiltered": "No imports match these filters.",
       "newImport": "New import",
       "entity": "Data",
       "file": "File",
