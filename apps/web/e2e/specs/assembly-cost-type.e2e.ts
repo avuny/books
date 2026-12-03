@@ -78,14 +78,15 @@ for (const v of variants) {
 
       await page.getByRole("button", { name: t("actions.create") }).click()
       // Scope to the dialog: the list search box is labelled "Search by name", which also
-      // matches a bare getByLabel("Name").
+      // matches a bare getByLabel("Name"). Not exact, because the field label carries the
+      // required mark, so the accessible name is "Name*" rather than "Name".
       const dialog = page.getByRole("dialog")
-      await expect(dialog.getByLabel(t("fields.name.label"), { exact: true })).toBeVisible(BOOT)
+      await expect(dialog.getByLabel(t("fields.name.label"))).toBeVisible(BOOT)
       await attach(page, testInfo, `form-${v.name}`)
 
-      await dialog.getByLabel(t("fields.name.label"), { exact: true }).fill(name)
-      await dialog.getByLabel(t("fields.rate.label"), { exact: true }).fill("12.50")
-      await dialog.getByLabel(t("fields.unitLabel.label"), { exact: true }).fill("hour")
+      await dialog.getByLabel(t("fields.name.label")).fill(name)
+      await dialog.getByLabel(t("fields.rate.label")).fill("12.50")
+      await dialog.getByLabel(t("fields.unitLabel.label")).fill("hour")
       await dialog.getByRole("button", { name: t("form.submitCreate") }).click()
 
       await expect(page.getByText(name)).toBeVisible(BOOT)
