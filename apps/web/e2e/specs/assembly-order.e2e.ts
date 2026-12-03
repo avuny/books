@@ -89,6 +89,9 @@ for (const v of variants) {
     })
 
     test("post lands on the trace view and reverse lands on the reversed detail", async ({ signedInPage: page, account, request }, testInfo) => {
+      // Four full-page screenshots, two mutations and two cold app boots do not fit the 30s
+      // default on a loaded runner; the flow itself is fine, it just needs the room.
+      test.setTimeout(120_000)
       const org = await createOrganization(request, account)
       const seed = await seedAssemblyOrders(request, account, org.id)
 
