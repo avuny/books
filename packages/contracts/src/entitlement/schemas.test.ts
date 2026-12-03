@@ -203,6 +203,7 @@ describe("plans, switches and snapshots", () => {
         },
         hr_reports: { state: "locked", entitled: false, switchedOn: false },
         hr_extras: { state: "locked", entitled: false, switchedOn: false },
+        tax: { state: "locked", entitled: false, switchedOn: false },
       },
       features: { "feature.custom_roles": true },
       limits: { "limit.items": 500 },

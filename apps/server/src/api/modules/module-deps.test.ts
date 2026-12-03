@@ -92,6 +92,10 @@ const DIR_PRODUCT_OVERRIDES: Record<string, readonly ProductModuleKey[]> = {
   // kebab-dir = snake-key mapping cannot find it. All of them are
   // hr_attendance.
   attendance: ["hr_attendance"],
+  // Tax (issue #479): server code exists ahead of its registry module
+  // (plannedModules in PRODUCT_MODULES, SPEC 2.4; the registry entry
+  // lands with the routes PR, docs/modules/tax/REGISTRY.md).
+  tax: ["tax"],
 }
 
 const dirProducts = (dir: string): readonly ProductModuleKey[] => {

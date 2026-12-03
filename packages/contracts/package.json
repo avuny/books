@@ -265,6 +265,11 @@
       "import": "./dist/sync/index.js",
       "default": "./dist/sync/index.js"
     },
+    "./tax": {
+      "types": "./dist/tax/index.d.ts",
+      "import": "./dist/tax/index.js",
+      "default": "./dist/tax/index.js"
+    },
     "./unit": {
       "types": "./dist/unit/index.d.ts",
       "import": "./dist/unit/index.js",

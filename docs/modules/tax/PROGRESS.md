@@ -3,7 +3,33 @@
 | Item | State |
 |---|---|
 | Spec, accounting, registry, seed structure, plan, tests, decisions, kickoff prompts | Written (docs only), awaiting review |
-| Owner | Avuny-Bot-008 (Khaled, 2026-12-03 00:52, D-15) |
-| Phases T0 to T7 | Not started |
-| Consumer migrations M1 to M8 | Not started |
-| Statutory figures | None entered. Sign-off by Khaled or his accountant (D-TAX-3) |
+| Owner | Avuny-Bot-008 (Khaled, 2026-12-03 00:52, D-15, logged in the 2026-12-01 answers file section E) |
+| T0 findings | Done, below |
+| T1 pure calculator and property tests | PR 1 (this PR). `packages/contracts/src/tax/`. CI is the only proof for integration, nothing integration-level in this phase |
+| T2 DB and service | PR 2: migration `0080_tax_core` (numbered at branch time, recheck at merge, D-9), schema `packages/db/src/schema/tax`, server module `apps/server/src/api/modules/tax` (repository, service, `TaxCalculationPort`), unit specs. Integration and tenant isolation tests are written but CI is the only proof, not run locally (no Postgres here) |
+| T3, T4 | Not started |
+| T5 to T7, consumers M1 to M8 | Not started |
+| Statutory figures | None entered. Tests use named TEST fixtures only. Sign-off by Khaled or his accountant (D-TAX-3) |
+
+## T0 findings (formats verified on dev at f9792354)
+- Module registry: `packages/contracts/src/modules/product-modules.ts` holds `PRODUCT_MODULE_KEYS` (line 18) and per-module entries with `dependsOn`, `softDependsOn` (line 60) and `defaultOn` (line 64). `registry.ts` and `catalog.ts` hold sidebar and catalog entries, `catalog.test.ts` checks them. `tax` is not added in T1 (registry is T3, no registry PR in PR 1).
+- Accounting keys: `INPUT_TAX` (account 1150) and `OUTPUT_TAX` (2120) in `packages/contracts/src/accounting/chart-of-accounts.ts` lines 64, 76, 148, 149, 193, 194, enum list in `constants.ts` lines 49 and 50. New keys come in T5.
+- Posting today: templates take a single `taxMinor` per event (`accounting/schemas.ts` lines 362 to 426, used in `posting-templates.ts` around lines 89 to 142). `taxLines` is a T5 change, the legacy `taxMinor` path is golden-tested there.
+- Legacy rate math: `packages/contracts/src/purchase-order/rules.ts` `applyRateBps` (line 71) and `calcLine` (line 108), exclusive only, per line. Not touched in T1.
+- `feature.tax_rates` is in `docs/modules/saas-architecture/FEATURES-SPEC.md` lines 75 and 195, replaced by the `tax` module gate in T3.
+- Contracts module wiring is generated: `scripts/generate-barrel.ts` updates `src/index.ts` and the `package.json` exports map, both included in PR 1.
+- `fast-check` is not a dependency. T1 property tests use a seeded PRNG (fixed seeds, so failures reproduce) to avoid changing the lockfile.
+
+## T1 notes
+- Calculator: `calculateTax` (exclusive, inclusive, group, compound, withholding, exempt, zero rated, per-line and per-document rounding) and `calcProgressive` (brackets, annualization, exemption and relief as parameters). Pure, bigint, no floats, errors as `TAX_CALC_*` codes.
+- Inclusive lines: tax is the remainder of the entered gross, residual moved to the largest component.
+- Per-document rounding groups by tax code per component position. A code used at two different positions on different lines is rounded once per position.
+- Inclusive lines do not take part in per-document adjustment, their tax stays the remainder.
+- Locales for the new error codes come with the API and web phases (T3, T4).
+
+## T2 notes
+- Tables: `tax_codes`, `tax_rates`, `tax_groups`, `tax_group_members`, `tax_classes`, `tax_rules`, `tax_party_profiles`, `tax_policies`, `tax_lines`. Bracket sets (progressive income tax) are not in T2: the plan lists them with HR payroll (M7), and the calculator already takes brackets as input.
+- Rate overlap: enforced by the service under a row lock on the code, plus a partial unique index (one open ended row per code) and a unique start date. No exclusion constraint, it needs `btree_gist`, which the repo does not use.
+- Sign-off: `signed_off_by` and `signed_off_at` on the code, a CHECK refuses ACTIVE on a statutory kind without them, the service needs the separate `signoff` action. The service takes an `authorize` function, T3 binds it to the RBAC permissions (`signoff:tax_code` etc.). Nothing here activates a statutory figure and no rate is seeded.
+- `TaxCalculationPort.calculate` returns the calculation plus snapshot rows. The owning document writes them with `writeSnapshot` in its own transaction (T12). One call per document.
+- Not wired yet (T3): routes, permission catalog entries, sidebar, registry, activity-log action names (the service passes `tax_code.created` style strings), locale files for the new error codes.

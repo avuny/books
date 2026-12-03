@@ -72,7 +72,7 @@ file-for-file. Server slice only (Phase 3); web/docs/PR are later phases.
 - `apps/server/src/api/modules/module-deps.test.ts` — added
   `"attendance": ["hr_attendance"]` to `DIR_PRODUCT_OVERRIDES` (dir name
   maps to no registry key).
-- `packages/db/src/schema/hr/hr-*.ts` (Phase 2) + migration 0080 (frozen).
+- `packages/db/src/schema/hr/hr-*.ts` (Phase 2) + migration 0081 (frozen).
 
 ## Design decisions
 
