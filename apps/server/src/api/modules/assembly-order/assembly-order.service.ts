@@ -841,7 +841,7 @@ export function createAssemblyOrderService(deps: AssemblyOrderServiceDeps) {
         throw new Error("The assembly reverse ports are not wired")
       }
       class ReverseAbort extends Error {
-        constructor(readonly code: Code, readonly vars?: Record<string, string>) {
+        constructor(readonly code: Err, readonly vars?: Record<string, string>) {
           super(code)
         }
       }

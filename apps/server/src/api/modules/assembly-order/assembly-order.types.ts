@@ -300,7 +300,7 @@ export interface AssemblyAccountingPort {
   ): Promise<{ success: boolean; data?: { id: string }; error?: string; msg?: string }>
   /** Reverses a posted journal entry (the absorbed-cost entry of a reversed order). */
   reverseJournalEntry(
-    actorId: string | null,
+    actorId: string,
     orgId: string,
     id: string,
     input: { description?: string | undefined },
