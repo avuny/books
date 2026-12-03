@@ -1,4 +1,6 @@
 import {
+  TAX_COUNTRY_PACKS,
+  EGYPT_RULE_PLACEHOLDER_FROM,
   TAX_STATUTORY_KINDS,
   TaxErrorCode as Err,
   RoleErrorCode,
@@ -609,8 +611,108 @@ export function createTaxService(deps: TaxServiceDeps) {
     return r.ok ? done(true) : failWith(Err.TAX_LINE_SNAPSHOT_EXISTS)
   }
 
+  /**
+   * Seeds a country pack as DRAFT structure (SEED-EGYPT.md, T6). Idempotent: a code is matched by system_key, a class
+   * by kind and code, a rule by priority, and an existing row is never touched, so an edited or signed-off row stays
+   * as it is. The pack has no rate, so nothing seeded can be used by a document until a person adds a rate with its
+   * source and signs the code off (D-TAX-3). Rules are seeded inactive. An unknown pack id seeds nothing.
+   */
+  async function seedCountryPack(
+    actorId: string,
+    orgId: string,
+    packId: string
+  ): Promise<Result<{ codesCreated: number; classesCreated: number; rulesCreated: number; skipped: number }, Code>> {
+    if (!(await can(actorId, orgId, "create:tax-code"))) return forbidden()
+    if (!(await can(actorId, orgId, "create:tax-class"))) return forbidden()
+    if (!(await can(actorId, orgId, "create:tax-rule"))) return forbidden()
+    const pack = TAX_COUNTRY_PACKS[packId]
+    const counts = { codesCreated: 0, classesCreated: 0, rulesCreated: 0, skipped: 0 }
+    if (!pack) return done(counts)
+
+    const codeByKey = new Map<string, TaxCode>()
+    for (const c of await repo.listCodes(orgId)) if (c.systemKey) codeByKey.set(c.systemKey, c)
+    for (const def of pack.codes) {
+      if (codeByKey.has(def.systemKey)) {
+        counts.skipped++
+        continue
+      }
+      const r = await repo.insertCode(orgId, {
+        code: def.systemKey,
+        nameEn: def.nameEn,
+        nameAr: def.nameAr,
+        kind: def.kind,
+        direction: def.direction,
+        behavior: def.behavior,
+        withholdingBase: def.withholdingBase,
+        recoverable: def.recoverable,
+        status: "DRAFT",
+        sourceRef: null,
+        systemKey: def.systemKey,
+      })
+      if (!r.ok) {
+        // The code string is taken by an organization row: leave it alone and do not bind the pack to it.
+        counts.skipped++
+        continue
+      }
+      codeByKey.set(def.systemKey, r.row)
+      counts.codesCreated++
+    }
+
+    const classByCode = new Map<string, TaxClass>()
+    for (const c of await repo.listClasses(orgId)) classByCode.set(`${c.kind}:${c.code}`, c)
+    for (const def of pack.classes) {
+      const existing = classByCode.get(`${def.kind}:${def.code}`)
+      if (existing) {
+        counts.skipped++
+        continue
+      }
+      const r = await repo.insertClass(orgId, { kind: def.kind, code: def.code, nameEn: def.nameEn, nameAr: def.nameAr })
+      if (!r.ok) {
+        counts.skipped++
+        continue
+      }
+      classByCode.set(`${def.kind}:${def.code}`, r.row)
+      counts.classesCreated++
+    }
+
+    const takenPriorities = new Set((await repo.listRules(orgId)).map((r) => r.priority))
+    for (const def of pack.rules) {
+      const result = codeByKey.get(def.resultCodeKey)
+      const itemClass = def.itemClassCode ? classByCode.get(`ITEM:${def.itemClassCode}`) : undefined
+      const partyClass = def.partyClassCode ? classByCode.get(`PARTY:${def.partyClassCode}`) : undefined
+      const missing = !result || (def.itemClassCode && !itemClass) || (def.partyClassCode && !partyClass)
+      if (missing || takenPriorities.has(def.priority)) {
+        counts.skipped++
+        continue
+      }
+      const r = await repo.insertRule(orgId, {
+        priority: def.priority,
+        effectiveFrom: EGYPT_RULE_PLACEHOLDER_FROM,
+        effectiveTo: null,
+        direction: def.direction,
+        documentType: null,
+        region: null,
+        itemClassId: itemClass?.id ?? null,
+        partyClassId: partyClass?.id ?? null,
+        resultTaxCodeId: result.id,
+        resultTaxGroupId: null,
+        isActive: false,
+      })
+      if (!r.ok) {
+        counts.skipped++
+        continue
+      }
+      takenPriorities.add(def.priority)
+      counts.rulesCreated++
+    }
+
+    await audit(orgId, actorId, "tax_pack.seeded", orgId, { after: { pack: packId, ...counts } })
+    return done(counts)
+  }
+
   return {
     createCode,
+    seedCountryPack,
     signOffCode,
     activateCode,
     deactivateCode,

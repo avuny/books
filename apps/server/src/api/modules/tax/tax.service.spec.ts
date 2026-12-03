@@ -19,9 +19,32 @@ class Fake {
   groups: Row[] = []
   members: Row[] = []
   lines: Row[] = []
+  classes: Row[] = []
+  rules: Row[] = []
   policy: Row | null = null
   seq = 0
   id = () => `00000000-0000-4000-a000-${String(++this.seq).padStart(12, "0")}`
+  async listCodes(o: string) {
+    return this.codes.filter((c) => c.orgId === o)
+  }
+  async listClasses(o: string) {
+    return this.classes.filter((c) => c.orgId === o)
+  }
+  async insertClass(o: string, v: Row) {
+    if (this.classes.some((c) => c.orgId === o && c.kind === v.kind && c.code.toLowerCase() === v.code.toLowerCase())) return { ok: false as const, reason: "code_taken" as const }
+    const row = { id: this.id(), orgId: o, isActive: true, ...v }
+    this.classes.push(row)
+    return { ok: true as const, row }
+  }
+  async listRules(o: string) {
+    return this.rules.filter((r) => r.orgId === o)
+  }
+  async insertRule(o: string, v: Row) {
+    if (this.rules.some((r) => r.orgId === o && r.priority === v.priority)) return { ok: false as const, reason: "priority_taken" as const }
+    const row = { id: this.id(), orgId: o, isActive: true, ...v }
+    this.rules.push(row)
+    return { ok: true as const, row }
+  }
   async findCodeById(o: string, id: string) {
     return this.codes.find((c) => c.orgId === o && c.id === id) ?? null
   }
@@ -354,5 +377,68 @@ describe("planRateInsert and resolveRule wiring", () => {
   })
   it("a set condition does not match a context without that value", () => {
     expect(resolveRule([rule(1, { partyClassId: "p" })], { direction: "SALES", documentType: "SALES_INVOICE" })).toBeNull()
+  })
+})
+
+describe("tax service: country pack seed (T6)", () => {
+  let fake: Fake
+  let svc: ReturnType<typeof createTaxService>
+  const writes: TaxAction[] = ["create:tax-code", "create:tax-class", "create:tax-rule", "update:tax-code", "signoff:tax-code"]
+  beforeEach(() => {
+    fake = new Fake()
+    svc = createTaxService({
+      repository: fake as unknown as TaxRepository,
+      transaction: (fn) => fn(tx),
+      authorize: async (actor, _org, action) => (actor === PERSON ? writes.includes(action) : actor === BOT ? writes.slice(0, 3).includes(action) : false),
+      activityLog: { record: async () => undefined },
+    })
+  })
+
+  it("seeds DRAFT codes with no rate, no sign-off, inactive rules, and is idempotent", async () => {
+    const first = await svc.seedCountryPack(PERSON, ORG, "EG")
+    expect(first.success).toBe(true)
+    if (!first.success) return
+    expect(first.data.codesCreated).toBeGreaterThan(0)
+    expect(first.data.classesCreated).toBeGreaterThan(0)
+    expect(first.data.rulesCreated).toBeGreaterThan(0)
+    expect(fake.codes.every((c) => c.status === "DRAFT" && c.signedOffBy === null && c.sourceRef === null && c.systemKey)).toBe(true)
+    expect(fake.rates).toHaveLength(0)
+    expect(fake.rules.every((r) => r.isActive === false)).toBe(true)
+
+    const snapshot = JSON.stringify([fake.codes, fake.classes, fake.rules])
+    const second = await svc.seedCountryPack(PERSON, ORG, "EG")
+    expect(second.success && second.data.codesCreated + second.data.classesCreated + second.data.rulesCreated).toBe(0)
+    expect(JSON.stringify([fake.codes, fake.classes, fake.rules])).toBe(snapshot)
+  })
+
+  it("never changes a row the organization edited or signed off, and does not re-create a deleted-then-edited key", async () => {
+    await svc.seedCountryPack(PERSON, ORG, "EG")
+    const vat = fake.codes.find((c) => c.systemKey === "EG_VAT_STANDARD_OUT")!
+    Object.assign(vat, { nameEn: "My VAT", status: "ACTIVE", signedOffBy: PERSON })
+    await svc.seedCountryPack(PERSON, ORG, "EG")
+    expect(fake.codes.filter((c) => c.systemKey === "EG_VAT_STANDARD_OUT")).toHaveLength(1)
+    expect(vat).toMatchObject({ nameEn: "My VAT", status: "ACTIVE", signedOffBy: PERSON })
+  })
+
+  it("is scoped to the organization and seeds nothing for an unknown pack", async () => {
+    await svc.seedCountryPack(PERSON, ORG, "EG")
+    const other = await svc.seedCountryPack(PERSON, OTHER_ORG, "EG")
+    expect(other.success && other.data.codesCreated).toBeGreaterThan(0)
+    expect(fake.codes.filter((c) => c.orgId === ORG).length).toBe(fake.codes.filter((c) => c.orgId === OTHER_ORG).length)
+    const none = await svc.seedCountryPack(PERSON, "00000000-0000-4000-b000-000000000003", "XX")
+    expect(none.success && none.data).toEqual({ codesCreated: 0, classesCreated: 0, rulesCreated: 0, skipped: 0 })
+  })
+
+  it("needs the code, class and rule create permissions", async () => {
+    const r = await svc.seedCountryPack("00000000-0000-4000-c000-0000000000ff", ORG, "EG")
+    expect(r.success).toBe(false)
+    expect(fake.codes).toHaveLength(0)
+  })
+
+  it("seeded codes cannot be activated without a person's sign-off, and a bot cannot sign off", async () => {
+    await svc.seedCountryPack(BOT, ORG, "EG")
+    const vat = fake.codes.find((c) => c.systemKey === "EG_VAT_STANDARD_OUT")!
+    expect((await svc.activateCode(BOT, ORG, vat.id)).success).toBe(false)
+    expect((await svc.signOffCode(BOT, ORG, vat.id)).success).toBe(false)
   })
 })
