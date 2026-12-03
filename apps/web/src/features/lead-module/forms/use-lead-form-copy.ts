@@ -41,6 +41,10 @@ export function useLeadFormCopy(mode: "create" | "update"): LeadFormCopy {
         label: getSourceLabel(value),
       })),
     },
+    campaign: {
+      label: t("fields.campaign.label"),
+      placeholder: t("fields.campaign.placeholder"),
+    },
     submitLabel: t(`${mode}.submitLabel`),
     submittingLabel: t(`${mode}.submittingLabel`),
   }

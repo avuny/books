@@ -9,11 +9,7 @@ import {
   LEAD_SOURCES,
 } from "@avuny/contracts/lead"
 
-import type {
-  CreateLeadInput,
-  LeadDto,
-  UpdateLeadInput,
-} from "../types.js"
+import type { CreateLeadInput, LeadDto, UpdateLeadInput } from "../types.js"
 
 // Same bounds and rules as the contract schemas
 // (`CreateLeadSchema` in `@avuny/contracts/lead` is the source of truth);
@@ -41,7 +37,7 @@ export const CreateLeadFormSchema = z.object({
     .max(LEAD_EMAIL_MAX_LENGTH)
     .refine(
       (value) => value === "" || EMAIL_PATTERN.test(value),
-      "Invalid email address",
+      "Invalid email address"
     )
     .transform((value) => (value === "" ? null : value)),
   phone: z
@@ -53,14 +49,24 @@ export const CreateLeadFormSchema = z.object({
         value === "" ||
         (PHONE_PATTERN.test(value) &&
           (value.match(/\d/g) ?? []).length >= LEAD_PHONE_MIN_DIGITS),
-      "Invalid phone number",
+      "Invalid phone number"
     )
     .transform((value) => (value === "" ? null : value)),
   source: z
     .union([z.enum(LEAD_SOURCES), z.literal("")])
     .optional()
     .transform((value) =>
-      value === "" || value === undefined ? undefined : value,
+      value === "" || value === undefined ? undefined : value
+    ),
+  // First-touch attribution (CAM-R2): an optional campaign picked at
+  // creation. The picker only offers DRAFT / ACTIVE campaigns; the update
+  // form never renders this field, and the service rejects campaign_id on
+  // update — so a value here can only come from the create form.
+  campaignId: z
+    .union([z.string().uuid(), z.literal("")])
+    .optional()
+    .transform((value) =>
+      value === "" || value === undefined ? undefined : value
     ),
 })
 
@@ -74,13 +80,24 @@ export function toCreateLeadInput(values: LeadFormValues): CreateLeadInput {
   return values
 }
 
-/** The validated form output is already an update input (full replacement). */
+/**
+ * The validated form output as an update input. `campaignId` is stripped:
+ * first-touch attribution is set at creation only, and the service rejects
+ * `campaign_id` on update (CAM-R2).
+ */
 export function toUpdateLeadInput(values: LeadFormValues): UpdateLeadInput {
-  return values
+  return {
+    ownerId: values.ownerId,
+    contactName: values.contactName,
+    companyName: values.companyName,
+    email: values.email,
+    phone: values.phone,
+    source: values.source,
+  }
 }
 
 export function getCreateLeadDefaults(
-  defaultOwnerId?: string | null,
+  defaultOwnerId?: string | null
 ): LeadFormInput {
   return {
     ownerId: defaultOwnerId ?? "",
@@ -89,6 +106,7 @@ export function getCreateLeadDefaults(
     email: "",
     phone: "",
     source: "",
+    campaignId: "",
   }
 }
 
@@ -100,5 +118,6 @@ export function getUpdateLeadDefaults(lead: LeadDto): LeadFormInput {
     email: lead.email ?? "",
     phone: lead.phone ?? "",
     source: lead.source ?? "",
+    campaignId: "",
   }
 }
