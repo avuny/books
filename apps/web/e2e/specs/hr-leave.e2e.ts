@@ -138,12 +138,19 @@ async function apiPostNoBodyExpectError(
   })
   const body = (await res.json()) as {
     success: boolean
+    code?: string
     error?: { code?: string }
   }
   if (res.ok() && body.success) {
     throw new Error(`POST ${path} unexpectedly succeeded`)
   }
-  return { status: res.status(), code: body.error?.code ?? "" }
+  // The API envelope carries the code at the top level
+  // (`handleResult` returns `{ success: false, code, message, type }`;
+  // the 422/404 bodies in earlier Web e2e logs show the same shape,
+  // and the web UI's parseApiError reads `body.code`). Reading
+  // `body.error?.code` always yields "" here, so the overlap submit
+  // looked like it returned no code (Web e2e job 144433337845).
+  return { status: res.status(), code: body.code ?? body.error?.code ?? "" }
 }
 
 export interface LeaveType {
