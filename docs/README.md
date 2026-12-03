@@ -6,6 +6,7 @@
 | [TESTING-PLAN.md](./TESTING-PLAN.md) | deciding what to test, standard for new modules, post-deploy smoke |
 | [FEATURE-TRACKING.md](./FEATURE-TRACKING.md) | creating, resuming or refactoring a module; monitoring |
 | [features/REGISTRY.md](./features/REGISTRY.md) | status of every module |
+| [modules/app-modes/](./modules/app-modes/) | App Modes / Workspace navigation: product spec, implementation plan, progress and test plan |
 | [templates/](./templates) | starting a new SPEC, PROGRESS, TEST-PLAN or small feature |
 | [audits/](./audits) | findings from product audits |
 | [modules/COMMERCE-IMPLEMENTATION-PLAN.md](./modules/COMMERCE-IMPLEMENTATION-PLAN.md) | building purchasing and sales |
