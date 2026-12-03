@@ -44,10 +44,7 @@ export function LeaveRequestDetails({
   const abilities = useLeaveAbilities(orgId)
   const { getStatusLabel, getLedgerKindLabel } = useLeaveLabels()
   const { getLeaveTypeName } = useLeaveTypeNames(orgId)
-  const { getEmployeeName } = useEmployeeNames(
-    orgId,
-    request ? [request.employeeId] : [],
-  )
+  const { getEmployeeName } = useEmployeeNames(orgId)
 
   const ledger = useLeaveLedgerQuery(orgId, {
     page: 1,
@@ -137,7 +134,7 @@ export function LeaveRequestDetails({
       // Approve is a decision, not a separate endpoint.
       await decideMutation.mutateAsync({
         orgId,
-        leaveRequestId: request.id,
+        requestId: request.id,
         data: { decision: "APPROVED" },
       })
       setIsApproveOpen(false)
@@ -150,7 +147,7 @@ export function LeaveRequestDetails({
     if (!request) return
     setActionError(null)
     try {
-      await cancelMutation.mutateAsync({ orgId, leaveRequestId: request.id })
+      await cancelMutation.mutateAsync({ orgId, requestId: request.id })
       setIsCancelOpen(false)
     } catch (e) {
       setActionError(parseApiError(e).message || null)

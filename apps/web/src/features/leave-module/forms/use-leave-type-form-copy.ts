@@ -43,6 +43,17 @@ export function useLeaveTypeFormCopy(
         },
       ],
     },
+    carryOverMode: {
+      label: t("fields.carryOverMode.label"),
+      options: [
+        { value: "NONE", label: t("labels.carryOverModes.NONE") },
+        { value: "CARRY_ALL", label: t("labels.carryOverModes.CARRY_ALL") },
+        {
+          value: "CARRY_UP_TO_DAYS",
+          label: t("labels.carryOverModes.CARRY_UP_TO_DAYS"),
+        },
+      ],
+    },
     maxConsecutiveDays: {
       label: t("fields.maxConsecutiveDays.label"),
       placeholder: t("fields.maxConsecutiveDays.placeholder"),

@@ -13,6 +13,12 @@ export type LeaveTypeFormCopy = {
   requiresAttachment: FieldCopy & {
     options: { value: "required" | "not-required"; label: string }[]
   }
+  carryOverMode: FieldCopy & {
+    options: {
+      value: "NONE" | "CARRY_ALL" | "CARRY_UP_TO_DAYS"
+      label: string
+    }[]
+  }
   maxConsecutiveDays: FieldCopy
   submitLabel: string
   submittingLabel: string

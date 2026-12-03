@@ -172,7 +172,7 @@ export function LeaveTypeList({ orgId }: LeaveTypeListProps) {
     try {
       await deleteMutation.mutateAsync({
         orgId,
-        leaveTypeId: typeToDelete.id,
+        typeId: typeToDelete.id,
       })
       closeDeleteDialog()
     } catch (e) {

@@ -61,7 +61,7 @@ export function RejectLeaveRequestDialog({
       // `hr_leave_request.updated` (there is no `rejected` event).
       const response = await decideMutation.mutateAsync({
         orgId,
-        leaveRequestId: request.id,
+        requestId: request.id,
         data: { decision: "REJECTED", note: values.reason },
       })
       onOpenChange(false)

@@ -227,7 +227,7 @@ export function LeaveRequestDetailsView({
                 >
                   <div className="min-w-0">
                     <p className="text-sm font-medium text-foreground">
-                      {copy.getLedgerKindLabel(entry.kind)}
+                      {copy.getLedgerKindLabel(entry.entryType)}
                     </p>
                     <p className="text-sm text-muted-foreground">
                       {entry.reason ?? "—"}
@@ -235,7 +235,7 @@ export function LeaveRequestDetailsView({
                   </div>
                   <div className="text-end">
                     <p className="text-sm font-medium text-foreground tabular-nums">
-                      {formatLedgerDays(entry.halfUnits)}
+                      {formatLedgerDays(entry.quantityHalfUnits)}
                     </p>
                     <p className="text-xs text-muted-foreground tabular-nums">
                       {formatLedgerDate(entry.createdAt)}

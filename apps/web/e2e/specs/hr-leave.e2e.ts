@@ -127,26 +127,6 @@ async function apiPatch<T>(
   return body.data
 }
 
-async function apiPostExpectError(
-  request: APIRequestContext,
-  path: string,
-  data: unknown,
-  token: string,
-): Promise<{ status: number; code: string }> {
-  const res = await request.post(`${API_URL}/api${path}`, {
-    data,
-    headers: { authorization: `Bearer ${token}` },
-  })
-  const body = (await res.json()) as {
-    success: boolean
-    error?: { code?: string }
-  }
-  if (res.ok() && body.success) {
-    throw new Error(`POST ${path} unexpectedly succeeded`)
-  }
-  return { status: res.status(), code: body.error?.code ?? "" }
-}
-
 async function apiPostNoBodyExpectError(
   request: APIRequestContext,
   path: string,
@@ -436,10 +416,18 @@ async function snap(page: Page, testInfo: TestInfo, name: string) {
 }
 
 // Every journey below is a real test — no `test.fixme`. (The employee
-// spec needed fixme because `hr_core` was not entitled for the test
-// org; leave needs `hr_leave` entitled the same way. If the arrange
-// steps below answer 403 HR_LEAVE_REQUEST_MODULE_DISABLED, entitlement
-// — not the UI — is the blocker, and the failure names it.)
+// and org-structure specs needed fixme for the same reason: no system
+// plan includes `module.hr_core` or `module.hr_leave` — a fresh org
+// resolves to the `free` plan (inventory + tax only) — and no HTTP
+// endpoint enables a module per-org. `organizationFeature` switches
+// `feature.*` keys only; the subscription back office is DB-level with
+// no HTTP route; no purchasable plan includes HR. So there is no
+// arrange step in this spec that can entitle the test org: until
+// entitlement is sorted (Khaled / Bot-001 decision via #479 — e.g. HR
+// modules on a system plan, or an admin module-override endpoint),
+// the arrange steps below answer 403 HR_EMPLOYEE_MODULE_DISABLED,
+// and entitlement — not the UI — is the blocker, and the failure
+// names it.)
 
 test.describe("hr leave (real browser, real API, real database)", () => {
   test("leave journey: request in the UI → live day count → approve → balance drops", async ({

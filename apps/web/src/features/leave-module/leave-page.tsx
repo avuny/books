@@ -3,11 +3,11 @@ import { useTranslation } from "react-i18next"
 
 import { Button } from "@workspace/ui/components/button"
 
-import { LeaveApprovalsInbox } from "../approvals/index.js"
-import { LeaveBalanceStatement } from "../balances/index.js"
-import { TeamCalendar } from "../calendar/index.js"
-import { LeaveRequestList } from "../list/index.js"
-import { MyLeave } from "../my-leave/index.js"
+import { LeaveApprovalsInbox } from "./approvals/index.js"
+import { LeaveBalanceStatement } from "./balances/index.js"
+import { TeamCalendar } from "./calendar/index.js"
+import { LeaveRequestList } from "./list/index.js"
+import { MyLeave } from "./my-leave/index.js"
 
 export type LeaveTab =
   | "requests"

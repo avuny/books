@@ -132,7 +132,7 @@ export function UpdateLeaveRequest({
     try {
       const response = await updateMutation.mutateAsync({
         orgId,
-        leaveRequestId,
+        requestId: leaveRequestId,
         data: toUpdateLeaveRequestInput(values),
       })
       onSuccess?.(normalizeLeaveRequest(response.data))

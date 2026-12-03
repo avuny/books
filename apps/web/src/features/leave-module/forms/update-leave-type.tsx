@@ -40,7 +40,7 @@ export function UpdateLeaveType({
     try {
       const response = await updateMutation.mutateAsync({
         orgId,
-        leaveTypeId,
+        typeId: leaveTypeId,
         data: toUpdateLeaveTypeInput(values),
       })
       onSuccess?.(normalizeLeaveType(response.data))

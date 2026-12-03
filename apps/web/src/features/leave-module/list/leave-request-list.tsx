@@ -106,17 +106,14 @@ export function LeaveRequestList({
     useLeaveRequestListQuery(orgId, {
       page: pagination.pageIndex + 1,
       pageSize: pagination.pageSize,
-      status: scope === "all" ? undefined : scope,
+      scope,
       search,
       employeeId: employeeId.trim() || undefined,
       leaveTypeId: leaveTypeId.trim() || undefined,
     })
   const abilities = useLeaveAbilities(orgId)
   const { getStatusLabel } = useLeaveLabels()
-  const { getEmployeeName } = useEmployeeNames(
-    orgId,
-    requests.map((request) => request.employeeId),
-  )
+  const { getEmployeeName } = useEmployeeNames(orgId)
   const { getLeaveTypeName } = useLeaveTypeNames(orgId)
   const cancelMutation = useCancelLeaveRequestMutation(orgId)
   const decideMutation = useDecideLeaveRequestMutation(orgId)
@@ -277,7 +274,7 @@ export function LeaveRequestList({
     try {
       await submitMutation.mutateAsync({
         orgId,
-        leaveRequestId: requestToSubmit.id,
+        requestId: requestToSubmit.id,
       })
       closeDialogs()
     } catch (e) {
@@ -291,7 +288,7 @@ export function LeaveRequestList({
     try {
       await cancelMutation.mutateAsync({
         orgId,
-        leaveRequestId: requestToCancel.id,
+        requestId: requestToCancel.id,
       })
       closeDialogs()
     } catch (e) {
@@ -306,7 +303,7 @@ export function LeaveRequestList({
       // Approve is a decision, not a separate endpoint.
       await decideMutation.mutateAsync({
         orgId,
-        leaveRequestId: requestToApprove.id,
+        requestId: requestToApprove.id,
         data: { decision: "APPROVED" },
       })
       closeDialogs()

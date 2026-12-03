@@ -4,11 +4,12 @@ import {
   normalizeLeaveRequest,
   normalizeLeaveType,
 } from "./leave-api"
+import type { LeaveRequestDto } from "./types"
 
 // Complete contracts DTOs: the normalizers are pass-throughs of what
 // the server sends (the API always returns every field), so the tests
 // assert shape preservation, not default-filling.
-const rawRequest = {
+const rawRequest: LeaveRequestDto = {
   id: "request-1",
   orgId: "org-1",
   employeeId: "employee-1",
@@ -37,7 +38,7 @@ const rawRequest = {
   createdAt: "2026-12-03T00:00:00.000Z",
   updatedAt: "2026-12-03T00:00:00.000Z",
   deletedAt: null,
-} as const
+}
 
 describe("leave-api normalization", () => {
   it("passes a request DTO through unchanged", () => {

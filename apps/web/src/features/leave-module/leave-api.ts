@@ -35,14 +35,13 @@ import type {
 import {
   getGetLeaveRequestQueryKey,
   getGetLeaveTypeQueryKey,
-  getLeaveTypeOptionsQueryKey,
   getListLeaveBalancesQueryKey,
   getListLeaveLedgerQueryKey,
   getListLeavePoliciesQueryKey,
   getListLeaveRequestsQueryKey,
   getListLeaveTypesQueryKey,
-  leaveTypeOptions,
   listLeaveRequests,
+  listLeaveTypes,
   previewLeaveDayCount,
   useAdjustLeaveLedger,
   useCancelLeaveRequest,
@@ -61,7 +60,6 @@ import {
   useListLeavePolicies,
   useListLeaveRequests,
   useListLeaveTypes,
-  usePreviewLeaveDayCount,
   useRunLeaveAccrual,
   useSubmitLeaveRequest,
   useUpdateLeavePolicy,
@@ -78,7 +76,6 @@ import type {
   LeavePolicyDto,
   LeaveRequestDto,
   LeaveRequestScope,
-  LeaveRequestStatus,
   LeaveTypeDto,
   LeaveTypeStatus,
   TeamCalendarEntryDto,
@@ -547,12 +544,28 @@ export function useTeamCalendarQuery(
  * Live day count for the request form. Returns null while the dates are
  * incomplete or invalid — the form then shows its loading / unavailable
  * state, never a client-side count.
+ *
+ * NOTE: the generated `usePreviewLeaveDayCount` is a mutation hook
+ * (Orval generates a mutation for this POST read), so the live count is
+ * driven here with `useQuery` over the plain `previewLeaveDayCount`
+ * function instead — same pattern as `useTeamCalendarQuery`.
+ * The query key is local to this file: the generated client has no
+ * preview query-key helper (there is no GET preview endpoint).
  */
 export function useLeaveDayCountPreview(
   orgId: string,
   params: PreviewLeaveDayCountInput | null,
 ) {
-  const query = usePreviewLeaveDayCount(orgId, params)
+  const query = useQuery({
+    queryKey: ["leave-day-count-preview", orgId, params],
+    queryFn: async ({ signal }) =>
+      previewLeaveDayCount(
+        orgId,
+        params as PreviewLeaveDayCountInput,
+        { signal },
+      ),
+    enabled: Boolean(orgId) && params !== null,
+  })
   return {
     daysHalfUnits: query.data?.data.daysHalfUnits ?? null,
     workingDates: query.data?.data.workingDates ?? null,
@@ -629,22 +642,30 @@ export function useLeaveTypeOptions(orgId: string): AsyncOptionsSource {
 
   const query = useInfiniteQuery({
     queryKey: [
-      ...getLeaveTypeOptionsQueryKey(orgId),
+      ...getListLeaveTypesQueryKey(orgId),
       "leave-type-options",
       { search: committed, locale },
     ],
     queryFn: async ({ pageParam, signal }) => {
-      const res = await leaveTypeOptions(
+      // No generated leave-type options endpoint exists: page
+      // `listLeaveTypes` and map each type to `{ id, name }` here,
+      // with the display name in the UI locale.
+      const res = await listLeaveTypes(
         orgId,
         {
           page: pageParam,
           pageSize: LEAVE_TYPE_OPTIONS_PAGE_SIZE,
           search: committed || undefined,
-          locale,
         },
         { signal },
       )
-      return res.data
+      return {
+        ...res.data,
+        items: res.data.items.map((item) => ({
+          id: item.id,
+          name: locale === "ar" ? item.nameAr : item.nameEn,
+        })),
+      }
     },
     initialPageParam: 1,
     getNextPageParam: (lastPage) =>
@@ -787,28 +808,28 @@ export function useCreateLeaveRequestMutation(orgId: string) {
   return useCreateLeaveRequest({ mutation: { onSuccess: () => invalidate() } })
 }
 
-/** `mutateAsync({ orgId, leaveRequestId, data })` */
+/** `mutateAsync({ orgId, requestId, data })` */
 export function useUpdateLeaveRequestMutation(orgId: string) {
   const invalidate = useInvalidateLeave(orgId)
   return useUpdateLeaveRequest({
     mutation: {
-      onSuccess: (_res, vars) => invalidate(vars.leaveRequestId),
+      onSuccess: (_res, vars) => invalidate(vars.requestId),
     },
   })
 }
 
-/** `mutateAsync({ orgId, leaveRequestId })` */
+/** `mutateAsync({ orgId, requestId })` */
 export function useSubmitLeaveRequestMutation(orgId: string) {
   const invalidate = useInvalidateLeave(orgId)
   return useSubmitLeaveRequest({
     mutation: {
-      onSuccess: (_res, vars) => invalidate(vars.leaveRequestId),
+      onSuccess: (_res, vars) => invalidate(vars.requestId),
     },
   })
 }
 
 /**
- * `mutateAsync({ orgId, leaveRequestId, data: { decision, note? } })`.
+ * `mutateAsync({ orgId, requestId, data: { decision, note? } })`.
  * Covers approve AND reject: `decision: "APPROVED"` approves,
  * `decision: "REJECTED"` rejects (D-LVE-8: a rejection logs
  * `hr_leave_request.updated`, there is no `rejected` event).
@@ -817,17 +838,17 @@ export function useDecideLeaveRequestMutation(orgId: string) {
   const invalidate = useInvalidateLeave(orgId)
   return useDecideLeaveRequest({
     mutation: {
-      onSuccess: (_res, vars) => invalidate(vars.leaveRequestId),
+      onSuccess: (_res, vars) => invalidate(vars.requestId),
     },
   })
 }
 
-/** `mutateAsync({ orgId, leaveRequestId })` */
+/** `mutateAsync({ orgId, requestId })` */
 export function useCancelLeaveRequestMutation(orgId: string) {
   const invalidate = useInvalidateLeave(orgId)
   return useCancelLeaveRequest({
     mutation: {
-      onSuccess: (_res, vars) => invalidate(vars.leaveRequestId),
+      onSuccess: (_res, vars) => invalidate(vars.requestId),
     },
   })
 }
@@ -838,17 +859,17 @@ export function useCreateLeaveTypeMutation(orgId: string) {
   return useCreateLeaveType({ mutation: { onSuccess: () => invalidate() } })
 }
 
-/** `mutateAsync({ orgId, leaveTypeId, data })` */
+/** `mutateAsync({ orgId, typeId, data })` */
 export function useUpdateLeaveTypeMutation(orgId: string) {
   const invalidate = useInvalidateLeave(orgId)
   return useUpdateLeaveType({
     mutation: {
-      onSuccess: (_res, vars) => invalidate(undefined, vars.leaveTypeId),
+      onSuccess: (_res, vars) => invalidate(undefined, vars.typeId),
     },
   })
 }
 
-/** `mutateAsync({ orgId, leaveTypeId })` */
+/** `mutateAsync({ orgId, typeId })` */
 export function useDeleteLeaveTypeMutation(orgId: string) {
   const invalidate = useInvalidateLeave(orgId)
   return useDeleteLeaveType({ mutation: { onSuccess: () => invalidate() } })

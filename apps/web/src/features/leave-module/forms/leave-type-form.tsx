@@ -87,6 +87,13 @@ export function LeaveTypeForm({
           options={copy.requiresAttachment.options}
           disabled={isPending}
         />
+        <SelectField
+          control={form.control}
+          name="carryOverMode"
+          copy={copy.carryOverMode}
+          options={copy.carryOverMode.options}
+          disabled={isPending}
+        />
         <InputField
           control={form.control}
           name="maxConsecutiveDays"

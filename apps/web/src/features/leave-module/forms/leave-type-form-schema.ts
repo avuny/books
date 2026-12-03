@@ -35,10 +35,13 @@ const baseLeaveTypeFormSchema = z.object({
     .min(LEAVE_TYPE_CODE_MIN_LENGTH)
     .max(LEAVE_TYPE_CODE_MAX_LENGTH)
     .regex(/^[A-Z0-9_]+$/, "Code must be uppercase letters, digits or _"),
-  nameEn: z.string().trim().min(1).max(LEAVE_TYPE_NAME_MAX_LENGTH),
-  nameAr: z.string().trim().min(1).max(LEAVE_TYPE_NAME_MAX_LENGTH),
+  nameEn: z.string().trim().min(1).max(LEAVE_NAME_MAX_LENGTH),
+  nameAr: z.string().trim().min(1).max(LEAVE_NAME_MAX_LENGTH),
   paid: z.enum(["paid", "unpaid"]),
   requiresAttachment: z.enum(["required", "not-required"]),
+  // Required by CreateLeaveTypeInput (contracts): the select defaults
+  // to "NONE" (no carry-over), matching the contract default.
+  carryOverMode: z.enum(["NONE", "CARRY_ALL", "CARRY_UP_TO_DAYS"]),
   maxConsecutiveDays: optionalMaxDays,
 })
 
@@ -60,6 +63,7 @@ export function toCreateLeaveTypeInput(
     nameAr: values.nameAr,
     paid: values.paid === "paid",
     requiresAttachment: values.requiresAttachment === "required",
+    carryOverMode: values.carryOverMode,
     maxConsecutiveDays: values.maxConsecutiveDays ?? undefined,
   }
 }
@@ -73,6 +77,7 @@ export function toUpdateLeaveTypeInput(
     nameAr: values.nameAr,
     paid: values.paid === "paid",
     requiresAttachment: values.requiresAttachment === "required",
+    carryOverMode: values.carryOverMode,
     maxConsecutiveDays: values.maxConsecutiveDays ?? undefined,
   }
 }
@@ -84,6 +89,7 @@ export function getCreateLeaveTypeDefaults(): LeaveTypeFormInput {
     nameAr: "",
     paid: "paid",
     requiresAttachment: "not-required",
+    carryOverMode: "NONE",
     maxConsecutiveDays: "",
   }
 }
@@ -99,6 +105,7 @@ export function getUpdateLeaveTypeDefaults(
     requiresAttachment: leaveType.requiresAttachment
       ? "required"
       : "not-required",
+    carryOverMode: leaveType.carryOverMode,
     maxConsecutiveDays:
       leaveType.maxConsecutiveDays === null
         ? ""
