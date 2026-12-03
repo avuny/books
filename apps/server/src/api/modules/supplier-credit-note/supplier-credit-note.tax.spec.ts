@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest"
 import { createSupplierCreditNoteService } from "./supplier-credit-note.service.js"
 import type { BillLineFacts, ReturnLineFacts, SupplierCreditNoteServiceDeps } from "./supplier-credit-note.types.js"
 
+type Share = { recoverableMinor: bigint; nonRecoverableMinor: bigint }
 const ORG = "org-1"
 const ACTOR = "user-1"
 const NOTE = "scn-1"
@@ -41,7 +42,7 @@ function setup(taxReversal?: SupplierCreditNoteServiceDeps["taxReversal"]) {
     loadReturnLines: async () => [ret],
     loadBillLines: async () => [bill],
     creditedSoFar: async () => ({ byReturnLine: new Map(), byBillLine: new Map() }),
-    lockBillOutstanding: async () => new Map([[BILL, 1_000_000n]]),
+    lockBillOutstanding: async () => new Map<string, bigint>([[BILL, 1_000_000n]]),
     setLineAmounts: async () => undefined,
     replaceAllocations: async () => undefined,
     updateHeader: vi.fn(async () => ({ ok: true, row: null })),
@@ -59,7 +60,7 @@ function setup(taxReversal?: SupplierCreditNoteServiceDeps["taxReversal"]) {
 
 describe("supplier credit note tax (T9, T10)", () => {
   it("a legacy bill line keeps the rate in basis points and posts no snapshot", async () => {
-    const preview = vi.fn(async () => ({ ok: true as const, lines: new Map(), rows: [] }))
+    const preview = vi.fn(async () => ({ ok: true as const, lines: new Map<string, Share>(), rows: [] as Record<string, unknown>[] }))
     const write = vi.fn()
     const { service, postBusinessEvent } = setup({ preview, write } as any)
     await service.post(ACTOR, ORG, NOTE)
@@ -70,7 +71,7 @@ describe("supplier credit note tax (T9, T10)", () => {
 
   it("a snapshot line credits its share, splits recoverable from non-recoverable and writes the rows with the post", async () => {
     const rows = [{ lineId: BILL_LINE, position: 0, taxMinor: 5000n }]
-    const preview = vi.fn(async () => ({ ok: true as const, lines: new Map([["0", { recoverableMinor: 5000n, nonRecoverableMinor: 2000n }]]), rows }))
+    const preview = vi.fn(async () => ({ ok: true as const, lines: new Map<string, Share>([["0", { recoverableMinor: 5000n, nonRecoverableMinor: 2000n }]]), rows }))
     const write = vi.fn(async () => ({ ok: true as const, written: 1 }))
     const { service, postBusinessEvent, repository } = setup({ preview, write })
     const res = await service.post(ACTOR, ORG, NOTE)
@@ -85,7 +86,7 @@ describe("supplier credit note tax (T9, T10)", () => {
   })
 
   it("rolls the posting back with its own code when the tax rows are refused", async () => {
-    const preview = vi.fn(async () => ({ ok: true as const, lines: new Map([["0", { recoverableMinor: 5000n, nonRecoverableMinor: 0n }]]), rows: [{ lineId: BILL_LINE }] }))
+    const preview = vi.fn(async () => ({ ok: true as const, lines: new Map<string, Share>([["0", { recoverableMinor: 5000n, nonRecoverableMinor: 0n }]]), rows: [{ lineId: BILL_LINE }] }))
     const { service } = setup({ preview, write: async () => ({ ok: false as const, error: "TAX_LINE_SNAPSHOT_EXISTS" }) })
     const res = await service.post(ACTOR, ORG, NOTE)
     expect(res.success).toBe(false)
