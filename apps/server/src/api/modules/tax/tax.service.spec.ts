@@ -382,7 +382,7 @@ describe("tax service", () => {
       await svc.createRate(PERSON, ORG, { taxCodeId: c.id, rateBps: TEST_RATE_12, effectiveFrom: "2026-07-01" })
       const shares = [{ key: "0", originalId: bill, lineId: "l1", originalNetMinor: 10000n, creditNetMinor: 2500n }]
       const p = await svc.previewLineReversal(ORG, { originalType: "VENDOR_BILL", shares }, tx)
-      if (!p.success) throw new Error(code(p))
+      if (!p.success) throw new Error("preview")
       expect(p.data.lines.get("0")).toEqual({ recoverableMinor: 250n, nonRecoverableMinor: 0n })
       expect(p.data.rows[0]).toMatchObject({ rateBps: TEST_RATE_10, baseMinor: 2500n, taxMinor: 250n })
       // preview writes nothing
