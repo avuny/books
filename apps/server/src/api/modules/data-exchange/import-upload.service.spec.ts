@@ -78,6 +78,7 @@ const body = {
   fileSha256: SHA,
   parseSettings: { format: "csv" as const, encoding: "utf-8", delimiter: ",", quote: '"', headerRow: 1 },
   sourceSystem: "generic" as const,
+  mode: "CREATE_ONLY" as const,
 }
 const KEYS = ["import:item", "create:item"]
 

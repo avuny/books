@@ -45,7 +45,8 @@ export function useImportEntities(orgId: string) {
   return { entities: items.filter((e) => e.canImport), isLoading: q.isLoading }
 }
 
-export async function startImportJob(orgId: string, body: CreateImportJobBody) {
+/** `mode` is optional: the server defaults it to create-only. */
+export async function startImportJob(orgId: string, body: Omit<CreateImportJobBody, "mode"> & { mode?: CreateImportJobBody["mode"] }) {
   return unwrap<ImportJobDto>(await createImportJob(orgId, body as never))
 }
 
