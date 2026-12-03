@@ -25,6 +25,7 @@
     "SALES_INVOICE_HAS_CREDIT_NOTES": "Reverse the credit notes on this invoice first",
     "SALES_INVOICE_RECEIPT_PAYMENT_FAILED": "The receipt payment could not be recorded. The invoice was reversed. Please try again",
     "SALES_INVOICE_POSTING_FAILED": "The invoice could not be posted",
+    "SALES_INVOICE_TAX_REJECTED": "The tax for this invoice could not be calculated. Check that each tax code is active and has a rate for the invoice date",
     "SALES_INVOICE_LIMIT_REACHED": "You have reached this month's limit of sales invoices for your plan",
     "SALES_INVOICE_NUMBER_TAKEN": "Could not allocate an invoice number, try again"
   },
@@ -158,6 +159,9 @@
       "description": "Change the dates, notes or billed quantities of this draft. Set a quantity to 0 to remove the line.",
       "qtyFor": "Quantity for {item}",
       "save": "Save changes"
-    }
+    },
+    "withheld": "Withheld by customer",
+    "netDue": "Net due",
+    "taxDate": "Tax date"
   }
 }

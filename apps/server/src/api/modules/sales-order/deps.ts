@@ -17,6 +17,7 @@ import { createInventoryReservation } from "../inventory-reservation/index.js"
 import { assertActiveRole } from "../party/index.js"
 import { getPaymentTermService } from "../payment-term/index.js"
 import { permissionChecker } from "../role/index.js"
+import { getTaxService } from "../tax/index.js"
 import { createSalesOrderRepository } from "./sales-order.repository.js"
 import { createSalesOrderService, type SalesOrderService } from "./sales-order.service.js"
 import type {
@@ -26,6 +27,7 @@ import type {
   PaymentTermPort,
   SalesOrderRepository,
   CustomerPort,
+  TaxPort,
 } from "./sales-order.types.js"
 
 let _repo: SalesOrderRepository | undefined
@@ -133,6 +135,31 @@ export const orgSettingsAdapter: OrgSettingsPort = {
   },
 }
 
+/** Adapts the tax module's calculation port and snapshot writer to what the sales documents need. */
+export const taxPortAdapter = (documentType: "SALES_ORDER" | "SALES_INVOICE"): TaxPort => ({
+  async calculate(orgId, request, tx) {
+    const r = await getTaxService().calculate(orgId, request, tx)
+    if (!r.success) return { ok: false, error: String((r as any).error) }
+    const { output, snapshot } = r.data
+    return {
+      ok: true,
+      lines: output.lines.map((l) => ({
+        lineId: l.lineId,
+        netMinor: l.netMinor,
+        taxMinor: l.taxMinor,
+        grossMinor: l.grossMinor,
+        withheldMinor: l.withheldMinor,
+        rateVersionId: snapshot.find((x) => x.lineId === l.lineId)?.rateVersionId ?? null,
+      })),
+      snapshot: snapshot as unknown as Record<string, unknown>[],
+    }
+  },
+  async writeSnapshot(orgId, documentId, rows, tx) {
+    const r = await getTaxService().writeSnapshot(orgId, documentType, documentId, rows as any, tx)
+    return r.success ? { ok: true } : { ok: false, error: String((r as any).error) }
+  },
+})
+
 export function getSalesOrderService(): SalesOrderService {
   return (_service ??= createSalesOrderService({
     repository: getSalesOrderRepository(),
@@ -142,6 +169,7 @@ export function getSalesOrderService(): SalesOrderService {
     paymentTerms: paymentTermAdapter,
     orgSettings: orgSettingsAdapter,
     reservations: createInventoryReservation({ db }),
+    tax: taxPortAdapter("SALES_ORDER"),
     quota: {
       consume: (tx, input) =>
         consumeDocumentQuota(tx, { ...input, quotaKey: "limit.sales_orders_per_month", source: "user" }),

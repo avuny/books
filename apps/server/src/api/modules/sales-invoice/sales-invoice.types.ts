@@ -17,7 +17,7 @@ import type {
   Tx,
 } from "@avuny/db"
 import type { Result } from "@avuny/utils"
-import type { CustomerPort } from "../sales-order/sales-order.types.js"
+import type { CustomerPort, TaxPort } from "../sales-order/sales-order.types.js"
 
 export type Code = SalesInvoiceErrorCode | RoleErrorCode
 
@@ -85,7 +85,7 @@ export interface SalesInvoiceRepository {
   ): Promise<{ row: SalesInvoiceDetailRow; lines: SalesInvoiceLineDetailRow[] } | null>
   list(orgId: string, filter: SalesInvoiceListFilter): Promise<{ row: SalesInvoiceDetailRow; lines: SalesInvoiceLineDetailRow[] }[]>
   updateHeader(orgId: string, id: string, patch: Partial<Omit<NewSalesInvoice, "orgId" | "id">>, tx?: Tx): Promise<void>
-  replaceLines(orgId: string, id: string, lines: readonly NewInvoiceLine[], tx?: Tx): Promise<void>
+  replaceLines(orgId: string, id: string, lines: readonly NewInvoiceLine[], tx?: Tx): Promise<{ id: string; lineNo: number }[]>
   deleteById(orgId: string, id: string, tx?: Tx): Promise<void>
   /** Every posted invoice with what posted payments have applied to it (AR aging, reconciliation). */
   postedInvoicesWithPaid(orgId: string): Promise<PostedInvoiceWithPaid[]>
@@ -172,6 +172,8 @@ export interface SalesInvoiceServiceDeps {
   customers: CustomerPort
   paymentTerms: PaymentTermPort
   accounting: AccountingPort
+  /** Optional so tests and orgs without the tax module keep the legacy rate path. */
+  tax?: TaxPort
   permissions: {
     check(actor: { userId: string }, action: PermissionKey, scope: { resourceId: string; orgId: string }): Promise<boolean>
   }

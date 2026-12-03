@@ -64,6 +64,16 @@ function makeWorld() {
   let mappingPresent = true
   let periodClosed = false
   let quotaOk = true
+  const reverseCalls: string[] = []
+  const restoreCalls: string[] = []
+  const consumeLayerCalls: { sourceMovementLineId: string; qty: string; outgoingMovementLineId: string }[] = []
+  const reversedJournals: string[] = []
+  let reverseFailures = new Map<string, string>() // movementId -> error code
+  let layerRows = new Map<string, { id: string; receivedQty: string; remainingQty: string }[]>() // produce line id -> layers
+  let uncoveredQty = "0"
+  let outputUsages: { sourceType: string | null; sourceRef: string | null }[] = []
+  let reverseJournalFails = false
+  const waItems = new Set<string>()
   const poolCosts = new Map<string, string>() // itemId -> last unit cost minor per base unit
   const audits: string[] = []
   let allow = true
@@ -247,6 +257,11 @@ function makeWorld() {
       const order = orders.get(id)
       if (order) orders.set(id, { ...order, ...patch } as AssemblyOrder)
     },
+    markReversed: async (_o, id, patch) => {
+      const order = orders.get(id)
+      if (order) orders.set(id, { ...order, ...patch } as AssemblyOrder)
+    },
+    findOutputUsages: async () => outputUsages,
     markCancelled: async (_o, id, now) => {
       const order = orders.get(id)
       if (order) orders.set(id, { ...order, status: "CANCELLED", cancelledAt: now })
@@ -318,6 +333,28 @@ function makeWorld() {
         const lines = input.lines.map((l: any, i: number) => ({ id: `${id}-line-${i}`, lineNo: i + 1, ...l }))
         return { success: true as const, data: { id, lines, costedOutByLineId: consumeValues } }
       },
+      reverse: async (_a, _o, movementId, _input, _tx) => {
+        reverseCalls.push(movementId)
+        const failure = reverseFailures.get(movementId)
+        if (failure) return { success: false as const, error: failure }
+        return {
+          success: true as const,
+          data: { id: `${movementId}-rev`, lines: [{ id: `${movementId}-rev-line-0`, lineNo: 1 }] },
+        }
+      },
+    },
+    costing: {
+      getLayersBySourceLine: async (_o, lineId) =>
+        layerRows.get(lineId) ?? [{ id: `layer-${lineId}`, receivedQty: "10", remainingQty: "10" }],
+      consumeLayersOfSourceLine: async (input) => {
+        consumeLayerCalls.push(input)
+        return { uncoveredQty }
+      },
+      restoreAllocationsOfLine: async (_o, lineId) => {
+        restoreCalls.push(lineId)
+        return 1
+      },
+      isWeightedAverage: async (_o, itemId) => waItems.has(itemId),
     },
     accounting: {
       isPeriodClosed: async () => periodClosed,
@@ -326,6 +363,11 @@ function makeWorld() {
         if (journalFails) return { success: false as const, error: "ACCOUNTING_INVALID_AMOUNT" }
         journals.push(event)
         return { success: true as const, data: { id: `je-${journals.length}` } }
+      },
+      reverseJournalEntry: async (_a, _o, id) => {
+        if (reverseJournalFails) return { success: false as const, error: "ACCOUNTING_PERIOD_CLOSED" }
+        reversedJournals.push(id)
+        return { success: true as const, data: { id: `${id}-rev` } }
       },
     },
     quota: {
@@ -379,6 +421,23 @@ function makeWorld() {
     stockCalls,
     journals,
     quotaCalls,
+    reverseCalls,
+    restoreCalls,
+    consumeLayerCalls,
+    reversedJournals,
+    setReverseFailure: (movementId: string, error: string) => reverseFailures.set(movementId, error),
+    setLayers: (lineId: string, layers: { id: string; receivedQty: string; remainingQty: string }[]) =>
+      layerRows.set(lineId, layers),
+    setUncoveredQty: (qty: string) => {
+      uncoveredQty = qty
+    },
+    setOutputUsages: (usages: { sourceType: string | null; sourceRef: string | null }[]) => {
+      outputUsages = usages
+    },
+    setReverseJournalFails: (value: boolean) => {
+      reverseJournalFails = value
+    },
+    waItems,
     setStockFailure: (type: string, error: string) => stockFailures.set(type, error),
     setConsumeValues: (values: Record<string, string>) => {
       consumeValues = values
@@ -945,6 +1004,121 @@ describe("assembly order service", () => {
       world.setQuotaOk(false)
       const refused = await world.service.create(ACTOR, ORG, world.baseInput())
       expect(codeOf(refused)).toBe("ASSEMBLY_ORDER_LIMIT_REACHED")
+    })
+  })
+
+  describe("reverse (SPEC 9.4, R27 to R29)", () => {
+    const makePosted = async (over: Parameters<typeof world.baseInput>[0] = {}) => {
+      world.availability.set("part:loc-1", "50")
+      const created = await world.service.create(ACTOR, ORG, world.baseInput(over))
+      const id = (created as any).data.id as string
+      world.setConsumeValues({ "mov-assembly_consume-line-0": "300" })
+      const posted = await world.service.post(ACTOR, ORG, id)
+      expect(posted.success).toBe(true)
+      // The produced stock is back on hand for the reverse checks.
+      world.availability.set("kit:loc-1", "10")
+      return id
+    }
+
+    it("reverses a posted order: movements reversed, layers restored, journal reversed (AC11)", async () => {
+      world.costTypes.set("ct-1", { id: "ct-1", name: "Labor", isActive: true })
+      const id = await makePosted({ costLines: [{ costTypeId: "ct-1", amountMinor: "500", scalesWithQty: false }] })
+
+      const reversed = await world.service.reverse(ACTOR, ORG, id, { reason: "wrong item" })
+      expect(reversed.success).toBe(true)
+
+      const order = world.orders.get(id)!
+      expect(world.reverseCalls).toEqual([order.produceMovementId, order.consumeMovementId])
+      expect(world.consumeLayerCalls).toEqual([
+        {
+          orgId: ORG,
+          sourceMovementLineId: "mov-assembly_produce-line-0",
+          qty: "10",
+          outgoingMovementLineId: "mov-assembly_produce-rev-line-0",
+        },
+      ])
+      expect(world.restoreCalls).toEqual(["mov-assembly_consume-line-0"])
+      expect(world.reversedJournals).toEqual([order.journalEntryId])
+      expect(order.status).toBe("REVERSED")
+      expect(order.reverseReason).toBe("wrong item")
+      expect(order.reversedBy).toBe(ACTOR)
+      expect(world.audits).toContain("assembly_order.reversed")
+    })
+
+    it("skips the journal reversal when the post had no additional cost", async () => {
+      const id = await makePosted()
+      const reversed = await world.service.reverse(ACTOR, ORG, id, { reason: "redo" })
+      expect(reversed.success).toBe(true)
+      expect(world.reversedJournals).toHaveLength(0)
+      expect(world.orders.get(id)!.status).toBe("REVERSED")
+    })
+
+    it("skips the layer calls for a weighted average output (the movement reversal costs it)", async () => {
+      world.waItems.add("kit")
+      world.waItems.add("part")
+      const id = await makePosted()
+      const reversed = await world.service.reverse(ACTOR, ORG, id, { reason: "redo" })
+      expect(reversed.success).toBe(true)
+      expect(world.consumeLayerCalls).toHaveLength(0)
+      expect(world.restoreCalls).toHaveLength(0)
+    })
+
+    it("refuses a draft and an already reversed order (R27)", async () => {
+      const created = await world.service.create(ACTOR, ORG, world.baseInput())
+      const id = (created as any).data.id as string
+      expect(codeOf(await world.service.reverse(ACTOR, ORG, id, { reason: "x" }))).toBe("ASSEMBLY_ORDER_NOT_POSTED")
+
+      const postedId = await makePosted()
+      expect((await world.service.reverse(ACTOR, ORG, postedId, { reason: "x" })).success).toBe(true)
+      expect(codeOf(await world.service.reverse(ACTOR, ORG, postedId, { reason: "again" }))).toBe(
+        "ASSEMBLY_ORDER_ALREADY_REVERSED"
+      )
+    })
+
+    it("blocks the reverse when the output is no longer fully on hand (AC12)", async () => {
+      const id = await makePosted()
+      world.availability.set("kit:loc-1", "4")
+      expect(codeOf(await world.service.reverse(ACTOR, ORG, id, { reason: "x" }))).toBe("ASSEMBLY_OUTPUT_ALREADY_USED")
+      expect(world.reverseCalls).toHaveLength(0)
+    })
+
+    it("blocks the reverse naming the documents that used the output (R28.2)", async () => {
+      const id = await makePosted()
+      world.setOutputUsages([{ sourceType: "sales_invoice", sourceRef: "SI-000042" }])
+      const result = await world.service.reverse(ACTOR, ORG, id, { reason: "x" })
+      expect(codeOf(result)).toBe("ASSEMBLY_OUTPUT_ALREADY_USED")
+      expect((result as any).msg).toContain("SI-000042")
+      expect(world.reverseCalls).toHaveLength(0)
+    })
+
+    it("blocks the reverse when the output layer was partly consumed (R28.3, FIFO)", async () => {
+      const id = await makePosted()
+      world.setLayers("mov-assembly_produce-line-0", [{ id: "layer-1", receivedQty: "10", remainingQty: "6" }])
+      expect(codeOf(await world.service.reverse(ACTOR, ORG, id, { reason: "x" }))).toBe("ASSEMBLY_OUTPUT_ALREADY_USED")
+      expect(world.reverseCalls).toHaveLength(0)
+    })
+
+    it("blocks the reverse when the journal period is closed (R28.5)", async () => {
+      world.costTypes.set("ct-1", { id: "ct-1", name: "Labor", isActive: true })
+      const id = await makePosted({ costLines: [{ costTypeId: "ct-1", amountMinor: "500", scalesWithQty: false }] })
+      world.setPeriodClosed(true)
+      expect(codeOf(await world.service.reverse(ACTOR, ORG, id, { reason: "x" }))).toBe("ASSEMBLY_PERIOD_CLOSED")
+      expect(world.reverseCalls).toHaveLength(0)
+    })
+
+    it("rolls the whole reverse back when the consume movement was already reversed elsewhere", async () => {
+      const id = await makePosted()
+      world.setReverseFailure("mov-assembly_consume", "STOCK_MOVEMENT_ALREADY_REVERSED")
+      expect(codeOf(await world.service.reverse(ACTOR, ORG, id, { reason: "x" }))).toBe("ASSEMBLY_ORDER_ALREADY_REVERSED")
+      expect(world.orders.get(id)!.status).toBe("POSTED")
+    })
+
+    it("denies without the reverse permission and touches nothing", async () => {
+      const id = await makePosted()
+      world.setAllow(false)
+      const result = await world.service.reverse(ACTOR, ORG, id, { reason: "x" })
+      expect(codeOf(result)).toBe("ROLE_PERMISSION_DENIED")
+      expect(world.reverseCalls).toHaveLength(0)
     })
   })
 })
