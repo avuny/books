@@ -159,21 +159,39 @@ export function createVendorBillService(deps: VendorBillServiceDeps) {
     }
   }
 
+  class QuotaRefused extends Error {}
+
+  /** Inserts the bill and its quota unit in one transaction, so a refused or failed create never consumes quota. */
   const insertWithNumber = async (
     orgId: string,
     values: Omit<Parameters<typeof repo.insertAggregate>[1], "number">,
     lines: readonly NewBillLine[]
   ): Promise<Result<string, Code>> => {
-    for (let attempt = 0; attempt < 5; attempt++) {
-      const inserted = await repo.insertAggregate(
-        orgId,
-        { ...values, number: formatVendorBillNumber((await repo.maxNumberSuffix(orgId)) + 1) },
-        lines
-      )
-      if (inserted.ok) return ok({ data: inserted.row.id })
-      if (inserted.reason === "duplicate_invoice") return failWith(Err.VENDOR_BILL_DUPLICATE_SUPPLIER_INVOICE)
+    const attempt = async (t: Tx | undefined): Promise<Result<string, Code>> => {
+      for (let i = 0; i < 5; i++) {
+        const inserted = await repo.insertAggregate(
+          orgId,
+          { ...values, number: formatVendorBillNumber((await repo.maxNumberSuffix(orgId, t)) + 1) },
+          lines,
+          t
+        )
+        if (inserted.ok) {
+          if (deps.quota && t) {
+            const q = await deps.quota.consume(t, { orgId, documentId: inserted.row.id })
+            if (!q.ok) throw new QuotaRefused()
+          }
+          return ok({ data: inserted.row.id })
+        }
+        if (inserted.reason === "duplicate_invoice") return failWith(Err.VENDOR_BILL_DUPLICATE_SUPPLIER_INVOICE)
+      }
+      return failWith(Err.VENDOR_BILL_NUMBER_TAKEN)
     }
-    return failWith(Err.VENDOR_BILL_NUMBER_TAKEN)
+    try {
+      return deps.quota ? await repo.transaction((t) => attempt(t)) : await attempt(undefined)
+    } catch (err) {
+      if (err instanceof QuotaRefused) return failWith(Err.VENDOR_BILL_LIMIT_REACHED)
+      throw err
+    }
   }
 
   const createFrom = async (

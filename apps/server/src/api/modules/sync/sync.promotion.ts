@@ -456,7 +456,32 @@ export function createPromotionService(deps: PromotionDeps) {
         "This payment capture names no invoice — allocate it online"
       )
     }
-    const invoiceId = await repo.resolveServerId(orgId, "sales_invoice", data.salesInvoiceId)
+    let invoiceId = await repo.resolveServerId(orgId, "sales_invoice", data.salesInvoiceId)
+    if (!invoiceId && deps.invoices) {
+      // Fallback for ordinary online-created invoices: they have no
+      // `change_log` row (only the sync module writes those), so the
+      // lookup above cannot find them. Accept the named invoice only
+      // when it exists in this org and is POSTED — the payment
+      // service only allocates against POSTED invoices.
+      const found = await deps.invoices.get(actorId, orgId, data.salesInvoiceId)
+      if (found.success) {
+        if (found.data.status === "POSTED") {
+          invoiceId = found.data.id
+        } else {
+          return markFailed(
+            orgId,
+            actorId,
+            capture,
+            Code.SYNC_ENTITY_NOT_FOUND,
+            "The invoice for this payment is not posted yet — promote the invoice first"
+          )
+        }
+      } else if (found.error === "ROLE_PERMISSION_DENIED") {
+        return markFailed(orgId, actorId, capture, found.error, found.msg ?? found.error)
+      }
+      // Any other failure (not found) falls through to the existing
+      // SYNC_ENTITY_NOT_FOUND below.
+    }
     if (!invoiceId) {
       return markFailed(
         orgId,

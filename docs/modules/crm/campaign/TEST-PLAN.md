@@ -43,15 +43,15 @@ for the criterion.
 | CAM-AC2 | First-touch attribution (CAM-R2) | integration | `crm.routes.int.test.ts` > create lead with campaign_id is 201 and returns it; PATCH lead with campaign_id is 409; create lead with COMPLETED campaign is 409 | TODO |
 | CAM-AC3 | Static recipient list: enrol a Lead or a converted Party, exactly one addressee; duplicate enrolment rejected; snapshot not re-resolved (CAM-R3) | unit | `campaign.service.spec.ts` > add lead recipient succeeds; add party recipient succeeds; add with both ids rejected; add same addressee twice rejected | TODO |
 | CAM-AC3 | Static recipient list (CAM-R3) | integration | `crm.routes.int.test.ts` > enrol lead is 201; enrol same lead again is 409; enrol with neither id is 422; enrol non-converted party is 409 | TODO |
-| CAM-AC4 | Reporting-only revenue: report shows leads sourced, converted, won, revenue grouped by currency; no campaign action creates a Sales document (CAM-R7) | unit | `campaign.service.spec.ts` > report counts sourced / converted / won; revenue grouped by currency_code; cost shown side by side | TODO |
-| CAM-AC4 | Reporting-only revenue (CAM-R7) | integration | `crm.routes.int.test.ts` > report endpoint returns the aggregates; no invoice / journal created by any campaign route | TODO |
-| CAM-AC4 | Reporting-only revenue (CAM-R7) | web unit | `campaign-report.test.tsx` > report renders leads / converted / won / revenue per currency; recipients are not counted as sourced leads | TODO |
+| CAM-AC4 | Reporting-only revenue: report shows leads sourced, converted, won, revenue grouped by currency; no campaign action creates a Sales document (CAM-R7) | unit | `campaign.service.spec.ts` > report counts sourced / converted / won; revenue grouped by currency_code; cost shown side by side | done (report test in `campaign.service.spec.ts`; 80/80 service spec green locally 2026-12-03) |
+| CAM-AC4 | Reporting-only revenue (CAM-R7) | integration | `crm.routes.int.test.ts` > report endpoint returns the aggregates; no invoice / journal created by any campaign route | done (report endpoint int test + `no sales effects` int test, written in CAM-P4; runs in P4 PR CI) |
+| CAM-AC4 | Reporting-only revenue (CAM-R7) | web unit | `campaign-api.test.ts` > `normalizeCampaignReport` keeps counts and per-currency revenue grouped; `format-money.test.ts` > minor-unit amounts format per currency; report view renders counts + revenue by currency + cost side by side, no ROI | done (50/50 web campaign+lead tests green locally 2026-12-02) |
 | CAM-AC5 | User from org A cannot read, list, update or delete org B's campaigns (404 / empty) (CAM-R1) | integration | `crm.routes.int.test.ts` > get / list / update / delete other-org campaign are 404 / empty | TODO |
-| CAM-AC6 | CRM module disabled: writes rejected (`CRM_MODULE_DISABLED`, 403), data retained, re-enabling restores exact prior state (CAM-R6) | integration | `crm.routes.int.test.ts` > every campaign write with module disabled is 403; data retained after re-enable | TODO |
-| CAM-AC6 | CRM module disabled rejects writes (CAM-R6) | e2e | `crm.e2e.ts` > module-disabled journey: CRM nav hidden, direct route shows "Module not enabled", no campaign data reachable | TODO |
-| CAM-AC7 | Sales disabled: full campaign flow (create → activate → enrol → attribute → complete → report) works; no Sales document created (§9) | integration | `crm.routes.int.test.ts` > full flow with Sales disabled succeeds; no Sales document is created | TODO |
-| CAM-AC7 | Sales disabled: full flow works | e2e | `crm.e2e.ts` > campaign journey with Sales disabled: report renders; no invoice is offered | TODO |
-| CAM-AC8 | Every status change, recipient add/remove, and mutation writes an audit entry with actor, organization, previous and new values; audit metadata contains ids and field names only (CAM-R9) | integration | `crm.routes.int.test.ts` > each mutating campaign route writes one activity-log/audit entry with actor, org, entity, previous and new values | TODO |
+| CAM-AC6 | CRM module disabled: writes rejected (`CRM_MODULE_DISABLED`, 403), data retained, re-enabling restores exact prior state (CAM-R6) | integration | `crm.routes.int.test.ts` > every campaign write with module disabled is 403; data retained after re-enable | done (extended `module gate` int tests: every write 403 + data retained + re-enable restores writes, written in CAM-P4; runs in P4 PR CI) |
+| CAM-AC6 | CRM module disabled rejects writes (CAM-R6) | e2e | `crm-campaign.e2e.ts` > with CRM disabled the sidebar has no Campaigns entry, the list is empty, and create is rejected (reads are not gated, so the list renders empty; the server rejects the create with `CRM_MODULE_DISABLED`; nothing is created) | written — runs in CI (cannot run locally: needs the test DB + server) |
+| CAM-AC7 | Sales disabled: full campaign flow (create → activate → enrol → attribute → complete → report) works; no Sales document created (§9) | integration | `crm.routes.int.test.ts` > full flow with Sales disabled succeeds; no Sales document is created | done (`sales disabled` int test, written in CAM-P4; runs in P4 PR CI) |
+| CAM-AC7 | Sales disabled: full flow works | e2e | `crm-campaign.e2e.ts` > campaign journey with Sales disabled: report renders; no sales order is created | written — `test.fixme`, gated on CRM entitlement (same gate as the other campaign journeys) |
+| CAM-AC8 | Every status change, recipient add/remove, and mutation writes an audit entry with actor, organization, previous and new values; audit metadata contains ids and field names only (CAM-R9) | integration | `crm.routes.int.test.ts` > each mutating campaign route writes one activity-log/audit entry with actor, org, entity, previous and new values | done (`audit trail` int test: one entry per mutation, ids/field names only, written in CAM-P4; runs in P4 PR CI) |
 
 ## Business rules to tests
 
@@ -68,10 +68,10 @@ case and an illegal-move case.
 | CAM-R4 No sending in v1 | integration | `crm.routes.int.test.ts` > no send / schedule / tracking endpoint exists (404 on POST …/send) | TODO |
 | CAM-R5 No silent status writes | unit | `campaign.service.spec.ts` > generic update with status rejected (see CAM-AC2 pattern) | TODO |
 | CAM-R5 No silent status writes | integration | `crm.routes.int.test.ts` > PATCH campaign with status is 409; lifecycle endpoints change status | TODO |
-| CAM-R6 Disable never deletes | unit | `campaign.service.spec.ts` > service rejects writes when `crm` is disabled/suspended (see CAM-AC6) | TODO |
-| CAM-R7 No Sales / accounting effects | integration | `crm.routes.int.test.ts` > no campaign route creates a Sales document (see CAM-AC4, CAM-AC7) | TODO |
+| CAM-R6 Disable never deletes | unit | `campaign.service.spec.ts` > service rejects writes when `crm` is disabled/suspended (see CAM-AC6) | done (disable `it.each` extended to complete/cancel/restore; 80/80 service spec green locally 2026-12-03) |
+| CAM-R7 No Sales / accounting effects | integration | `crm.routes.int.test.ts` > no campaign route creates a Sales document (see CAM-AC4, CAM-AC7) | done (`no sales effects` int test, written in CAM-P4; runs in P4 PR CI) |
 | CAM-R8 Money minor units | unit | `campaign.service.spec.ts` > negative cost_minor rejected; cost without currency rejected; currency without cost rejected; sums grouped by currency (see CAM-AC4) | TODO |
-| CAM-R9 Every mutation is audited | integration | `crm.routes.int.test.ts` > each mutation writes an audit entry with ids and field names only, no personal data in metadata (see CAM-AC8) | TODO |
+| CAM-R9 Every mutation is audited | integration | `crm.routes.int.test.ts` > each mutation writes an audit entry with ids and field names only, no personal data in metadata (see CAM-AC8) | done (`audit trail` int test, written in CAM-P4; runs in P4 PR CI) |
 
 ## Unit tests
 
@@ -97,21 +97,48 @@ case and an illegal-move case.
 
 ## Web unit tests
 
-- `campaign-list.test.tsx` > filters by status/channel, empty state,
-  cost rendered with currency.
-- `campaign-detail.test.tsx` > lifecycle buttons show only legal moves;
-  recipient list add/remove; report section renders.
-- `campaign-report.test.tsx` > aggregates render per currency; recipients
-  are not counted as sourced leads.
-- `lead-attribution.test.tsx` > attributed Lead shows the campaign name;
-  campaign picker hidden once a Lead has a `campaign_id`.
+No component render tests, following the lead-module precedent (pure
+logic + normalizers + schemas only). Actual files, all passing locally
+2026-12-02 (web campaign+lead modules 50/50):
+
+- `campaign-api.test.ts` > `normalizeCampaign` / `normalizeCampaignRecipient`
+  / `normalizeCampaignReport` (counts, per-currency revenue, cost pairing);
+  list/detail/recipients/report query-key and invalidation behaviour.
+- `lib/campaign-transitions.test.ts` > lifecycle buttons show only legal
+  moves (DRAFT→ACTIVE/CANCELLED, ACTIVE→COMPLETED/CANCELLED, terminal
+  states none).
+- `lib/campaign-permissions.test.ts` > abilities (`create/read/update/delete:campaign`;
+  recipient add/remove is `update:campaign`).
+- `lib/format-money.test.ts` > minor-unit amounts format per currency,
+  display only, no float arithmetic.
+- `forms/campaign-form-schema.test.ts` > cost+currency pairing, end date ≥
+  start date, blank optionals become null.
+- `forms/lead-form-schema.test.ts` (lead module) > `campaignId` accepted on
+  create, blank becomes undefined, rejected on update (`toUpdateLeadInput`
+  strips it, CAM-R2); attributed Lead shows the campaign name (details
+  view renders the campaign link when `campaignName` is set); the campaign
+  picker is hidden once a Lead has a `campaign_id` (create form only
+  renders the picker via props; the edit form never passes them).
 
 ## E2E tests
 
-- `crm.e2e.ts` (campaign parts only): create campaign → activate → enrol
-  a Lead → create a Lead attributed to the campaign → complete → report
-  renders; module-disabled journey; Sales-disabled journey; permission
-  denied; Arabic/RTL.
+- `crm-campaign.e2e.ts` (per-area file, following the `crm-lead.e2e.ts`
+  precedent — not a single `crm.e2e.ts`): module-disabled journey runs as
+  a normal test (sidebar has no Campaigns entry, list renders empty,
+  create rejected with `CRM_MODULE_DISABLED`, nothing created); the full
+  journey (create campaign → activate → enrol a Lead → create a Lead
+  attributed to the campaign → complete → report renders) and the
+  attribution journey (attributed Lead shows its campaign as a link;
+  campaign picker hidden on edit) are `test.fixme`, gated on CRM
+  entitlement — no system plan includes `module.crm` and no endpoint
+  enables a module per-org, so every `createCampaign` arrange answers
+  403. A fixme test that passes fails the suite, which is the tripwire
+  that the flag must come off once CRM is entitled. Sales-disabled
+  journey and permission-denied (viewer) journey are written as
+  `test.fixme` in CAM-P4, same entitlement gate.
+- Arrange helpers in `apps/web/e2e/support/api.ts`: `createCampaign`,
+  `listCampaigns`, `activateCampaign`, `completeCampaign`,
+  `addCampaignRecipient`; `createLead` takes an optional `campaignId`.
 
 ## Manual verification
 

@@ -45,6 +45,14 @@ const isoDate = z
 /** Integer minor units, 1 to 15 digits: "500000" is 5,000.00 in a two-decimal currency. */
 const amount = z.string().trim().regex(ACCOUNTING_AMOUNT_REGEX, "Expected a whole number of minor units")
 const positiveAmount = amount.refine((v) => BigInt(v) > 0n, { message: "Amount must be greater than zero" })
+
+/**
+ * Tax module (docs/modules/tax/ACCOUNTING.md): one component per tax code, each naming its own
+ * mapping key (from the tax code's account keys, never a raw account id). The template emits one
+ * journal line per component. The legacy single `taxMinor` stays accepted for documents created
+ * before adoption and posts exactly as before.
+ */
+const taxLines = z.array(z.object({ mappingKey: z.enum(ACCOUNT_MAPPING_KEYS), minor: amount })).optional()
 /** A report figure: minor units, negative when it reduces the section it sits in. */
 const signedAmount = z.string().regex(/^-?\d{1,18}$/)
 const currencyCode = z.string().trim().toUpperCase().regex(/^[A-Z]{3}$/)
@@ -348,6 +356,8 @@ const eventBase = {
 export const PostBusinessEventSchema = z.discriminatedUnion("event", [
   /** Receipt before the supplier invoice: Dr Inventory, Cr Goods Received Not Invoiced. */
   z.object({ event: z.literal("goods_receipt"), ...eventBase, goodsMinor: positiveAmount }),
+  /** Assembly additional cost: Dr Inventory, Cr Manufacturing Cost Absorbed (SPEC assembly-order 9.5). */
+  z.object({ event: z.literal("assembly_cost"), ...eventBase, amountMinor: positiveAmount }),
   /**
    * Invoice for goods already received: Dr GRNI (what the receipt booked), Dr Input Tax,
    * Dr/Cr Purchase Price Variance for the difference, Cr Accounts Payable.
@@ -358,6 +368,7 @@ export const PostBusinessEventSchema = z.discriminatedUnion("event", [
     receivedGoodsMinor: positiveAmount,
     invoicedGoodsMinor: positiveAmount,
     taxMinor: amount.default("0"),
+    taxLines,
   }),
   /** Receipt and invoice together: Dr Inventory, Dr Input Tax, Cr Accounts Payable. */
   z.object({
@@ -365,6 +376,7 @@ export const PostBusinessEventSchema = z.discriminatedUnion("event", [
     ...eventBase,
     goodsMinor: positiveAmount,
     taxMinor: amount.default("0"),
+    taxLines,
   }),
   /**
    * Dr Accounts Payable, Cr Inventory, Cr Input Tax. `inventoryCostMinor` is what the stock engine
@@ -377,6 +389,7 @@ export const PostBusinessEventSchema = z.discriminatedUnion("event", [
     goodsMinor: positiveAmount,
     inventoryCostMinor: amount.optional(),
     taxMinor: amount.default("0"),
+    taxLines,
   }),
   /**
    * Goods sent back against a purchase receipt: Dr Goods Received Not Invoiced, Cr Inventory, both at the cost the
@@ -397,6 +410,7 @@ export const PostBusinessEventSchema = z.discriminatedUnion("event", [
     goodsMinor: positiveAmount,
     inventoryCostMinor: amount,
     taxMinor: amount.default("0"),
+    taxLines,
   }),
   /** Freight and similar: capitalized into inventory only when directly attributable, else expensed. */
   z.object({
@@ -412,6 +426,9 @@ export const PostBusinessEventSchema = z.discriminatedUnion("event", [
     grossRevenueMinor: positiveAmount,
     discountMinor: amount.default("0"),
     taxMinor: amount.default("0"),
+    taxLines,
+    /** Tax module (ACCOUNTING 3.1): withheld by the customer. Dr Withholding Tax Receivable instead of part of the receivable. */
+    withheldMinor: amount.optional(),
     settlement: z.enum(ACCOUNTING_SALE_SETTLEMENTS),
   }),
   /** Dr Cost of Goods Sold, Cr Inventory, at the cost the stock ledger reports. */
@@ -422,6 +439,7 @@ export const PostBusinessEventSchema = z.discriminatedUnion("event", [
     ...eventBase,
     netMinor: positiveAmount,
     taxMinor: amount.default("0"),
+    taxLines,
     settlement: z.enum(ACCOUNTING_SALE_SETTLEMENTS),
   }),
   /** Restocked: Dr Inventory, Cr COGS. Unusable: Dr Inventory Write-Off, Cr COGS. */

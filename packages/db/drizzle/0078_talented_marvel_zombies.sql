@@ -1,0 +1,1 @@
+ALTER TYPE "public"."account_mapping_key" ADD VALUE 'ASSEMBLY_COST_ABSORBED';

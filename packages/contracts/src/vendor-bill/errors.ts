@@ -26,6 +26,7 @@ export const VendorBillErrorCode = {
   VENDOR_BILL_HAS_CREDIT_NOTES: "VENDOR_BILL_HAS_CREDIT_NOTES",
   VENDOR_BILL_POSTING_FAILED: "VENDOR_BILL_POSTING_FAILED",
   VENDOR_BILL_NUMBER_TAKEN: "VENDOR_BILL_NUMBER_TAKEN",
+  VENDOR_BILL_LIMIT_REACHED: "VENDOR_BILL_LIMIT_REACHED",
 } as const
 
 export type VendorBillErrorCode = (typeof VendorBillErrorCode)[keyof typeof VendorBillErrorCode]

@@ -29,6 +29,7 @@ import {
 } from "./campaign.mapper.js"
 import { CAMPAIGN_PERMISSIONS as P } from "./campaign.permissions.js"
 import type { CampaignPatch } from "./campaign.repository.js"
+import type { CampaignAggregateRow } from "./campaign.repository.js"
 import {
   campaignRules,
   canTransitionCampaign,
@@ -122,29 +123,53 @@ export function createCampaignService(deps: CampaignServiceDeps) {
 
     // CAM-R4: creating a campaign sends nothing, enrols nobody, writes
     // no Party row — it inserts exactly one campaign row.
-    const row = await repo.transaction(async (tx) => {
-      const inserted = await repo.insert(
-        orgId,
-        {
-          name: input.name,
-          channel: input.channel,
-          // Initial status is always DRAFT, set by the service (CAM-R5).
-          status: "DRAFT",
-          startDate: input.startDate ?? null,
-          endDate: input.endDate ?? null,
-          costMinor:
-            input.costMinor === undefined || input.costMinor === null
-              ? null
-              : Number(input.costMinor),
-          currencyCode: input.currencyCode ?? null,
-          ownerId: input.ownerId,
-        },
-        tx
-      )
-      const aggregate = await repo.findById(orgId, inserted.id, tx)
-      if (!aggregate) throw new Error("Campaign insert returned no row")
-      return aggregate
-    })
+    // DOCUMENT-QUOTAS.md rule 8: the campaign row and its quota unit
+    // commit together, on first save, so a refused or failed create
+    // consumes nothing. A refusal throws so the row does not commit.
+    class QuotaRefused extends Error {}
+    let row: CampaignAggregateRow
+    try {
+      row = await repo.transaction(async (tx) => {
+        const inserted = await repo.insert(
+          orgId,
+          {
+            name: input.name,
+            channel: input.channel,
+            // Initial status is always DRAFT, set by the service (CAM-R5).
+            status: "DRAFT",
+            startDate: input.startDate ?? null,
+            endDate: input.endDate ?? null,
+            costMinor:
+              input.costMinor === undefined || input.costMinor === null
+                ? null
+                : Number(input.costMinor),
+            currencyCode: input.currencyCode ?? null,
+            ownerId: input.ownerId,
+          },
+          tx
+        )
+        if (deps.quota) {
+          const q = await deps.quota.consume(tx, {
+            orgId,
+            documentId: inserted.id,
+          })
+          if (!q.ok) throw new QuotaRefused()
+        }
+        const aggregate = await repo.findById(orgId, inserted.id, tx)
+        if (!aggregate) throw new Error("Campaign insert returned no row")
+        return aggregate
+      })
+    } catch (err) {
+      if (err instanceof QuotaRefused) {
+        return toFailure(
+          stop(
+            CampaignErrorCode.CRM_CAMPAIGN_LIMIT_REACHED,
+            "You have reached this month's limit of campaigns for your plan"
+          )
+        )
+      }
+      throw err
+    }
 
     const dto = toCampaignDto(row)
     await audit(orgId, actorId, CAMPAIGN_AUDIT_EVENTS.CREATED, dto.id)

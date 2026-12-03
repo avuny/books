@@ -526,6 +526,69 @@
       "when": 1796167116501,
       "tag": "0074_attachments",
       "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1796189346474,
+      "tag": "0075_document_usage_ledger",
+      "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1796194713735,
+      "tag": "0076_hr_employee",
+      "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1796208231813,
+      "tag": "0077_org_structure",
+      "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1796230165974,
+      "tag": "0078_talented_marvel_zombies",
+      "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "7",
+      "when": 1796230166974,
+      "tag": "0079_neutral_import_layouts",
+      "breakpoints": true
+    },
+    {
+      "idx": 80,
+      "version": "7",
+      "when": 1796259252605,
+      "tag": "0080_tax_core",
+      "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1796262372555,
+      "tag": "0081_hr_attendance",
+      "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1796262472555,
+      "tag": "0082_tax_accounting_keys",
+      "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
+      "when": 1796262572555,
+      "tag": "0083_tax_sales_adoption",
+      "breakpoints": true
     }
   ]
 }

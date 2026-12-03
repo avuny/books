@@ -1,6 +1,8 @@
 import {
   ASSEMBLY_MAX_COMPONENT_LINES,
   ASSEMBLY_MAX_COST_LINES,
+  ASSEMBLY_MAX_MOVEMENT_LINES,
+  defaultAssemblyBatchNumber,
   ASSEMBLY_ORDER_AUDIT_EVENTS,
   AssemblyOrderErrorCode as Err,
   RoleErrorCode,
@@ -20,9 +22,11 @@ import {
   type AssemblyPreviewResponse,
   type AssemblyTraceResponse,
   type CreateAssemblyOrderInput,
+  type ReverseAssemblyOrderInput,
   type UpdateAssemblyOrderInput,
 } from "@avuny/contracts"
 import { businessToday, currencyMinorUnitExponent } from "@avuny/contracts/accounting"
+import { allocateBatches } from "@avuny/contracts/stock-movement"
 import type { ActivityLogAction } from "@avuny/contracts"
 import type { Tx } from "@avuny/db"
 import { fail, ok, type Result } from "@avuny/utils"
@@ -346,7 +350,9 @@ export function createAssemblyOrderService(deps: AssemblyOrderServiceDeps) {
     async create(actorId: string, orgId: string, input: CreateAssemblyOrderInput): Promise<Result<AssemblyOrderDetailDto, Code>> {
       if (!(await can(actorId, P.CREATE, orgId))) return forbidden()
 
-      return repo.transaction(async (tx) => {
+      class QuotaRefused extends Error {}
+      try {
+        return await repo.transaction(async (tx) => {
         const header = await checkHeader(orgId, input, tx)
         if (!header.ok) return failWith(header.code, header.vars)
 
@@ -398,11 +404,21 @@ export function createAssemblyOrderService(deps: AssemblyOrderServiceDeps) {
           tx
         )
         if (!inserted.ok) return failWith(Err.ASSEMBLY_ORDER_NUMBER_TAKEN)
+        // DOCUMENT-QUOTAS.md rule 8: the document and its quota unit commit together, on first save.
+        if (deps.quota) {
+          const q = await deps.quota.consume(tx, { orgId, documentId: inserted.row.id })
+          // A returned failure does not roll back: throw so the order row and its lines do not commit.
+          if (!q.ok) throw new QuotaRefused()
+        }
 
         await audit(orgId, actorId, ASSEMBLY_ORDER_AUDIT_EVENTS.CREATED, inserted.row.id)
         const detail = await detailOf(orgId, inserted.row.id, tx)
         return ok({ data: detail! })
-      })
+        })
+      } catch (err) {
+        if (err instanceof QuotaRefused) return failWith(Err.ASSEMBLY_ORDER_LIMIT_REACHED)
+        throw err
+      }
     },
 
     async update(
@@ -532,6 +548,432 @@ export function createAssemblyOrderService(deps: AssemblyOrderServiceDeps) {
         const detail = await detailOf(orgId, id, tx)
         return ok({ data: detail! })
       })
+    },
+
+    /**
+     * SPEC 9.2: post a draft in one transaction: consume components (engine costed), produce the
+     * output with the inherited cost plus additional cost, journal the additional cost. A failure
+     * anywhere rolls everything back (R22, R25).
+     */
+    async post(actorId: string, orgId: string, id: string): Promise<Result<AssemblyOrderDetailDto, Code>> {
+      if (!(await can(actorId, P.POST, orgId))) return forbidden()
+      const stockPort = deps.stock
+      const batchesPort = deps.batches
+      const accountingPort = deps.accounting
+      const expiryPort = deps.itemExpiry
+      if (!stockPort || !batchesPort || !accountingPort || !expiryPort) {
+        throw new Error("The assembly post ports are not wired")
+      }
+      return repo.transaction(async (tx) => {
+        // 1. lock, then status (R23); the unique movement source is the second guard.
+        const locked = await repo.lockById(orgId, id, tx)
+        if (!locked) return failWith(Err.ASSEMBLY_ORDER_NOT_FOUND)
+        if (locked.status !== "DRAFT") return failWith(Err.ASSEMBLY_ORDER_NOT_DRAFT)
+
+        const agg = await repo.findAggregate(orgId, id, tx)
+        if (!agg) return failWith(Err.ASSEMBLY_ORDER_NOT_DRAFT)
+        const output = agg.outputs[0]
+        if (!output || agg.outputs.length !== 1) return failWith(Err.ASSEMBLY_OUTPUT_COUNT_INVALID)
+
+        const header = await checkHeader(orgId, { warehouseId: locked.warehouseId, assemblyDate: locked.assemblyDate }, tx)
+        if (!header.ok) return failWith(header.code, header.vars)
+        const settings = header.value
+        // R24 (Q10): the assembly date must sit in an open accounting period.
+        if (await accountingPort.isPeriodClosed(orgId, locked.assemblyDate, tx)) {
+          return failWith(Err.ASSEMBLY_PERIOD_CLOSED, { date: locked.assemblyDate })
+        }
+
+        // 2. re-validate items, locations, cost types and the account mapping (R1 to R3, R7, R21).
+        const outItem = await deps.items.findItem(orgId, output.itemId, tx)
+        if (!outItem || !outItem.isActive || !outItem.isInventoryTracked || !outItem.canAssembled) {
+          return failWith(Err.ASSEMBLY_OUTPUT_ITEM_NOT_ASSEMBLABLE)
+        }
+        const outLoc = await deps.locations.findLocation(orgId, output.toLocationId, tx)
+        if (!outLoc || outLoc.warehouseId !== locked.warehouseId || !outLoc.isActive || !outLoc.isStockable || outLoc.isBlocked) {
+          return failWith(Err.ASSEMBLY_WAREHOUSE_MISMATCH)
+        }
+        const itemInfos = new Map<string, NonNullable<typeof outItem>>()
+        for (const c of agg.components) {
+          const item = await deps.items.findItem(orgId, c.itemId, tx)
+          if (!item || !item.isActive || !item.isInventoryTracked) return failWith(Err.ASSEMBLY_COMPONENT_ITEM_INVALID)
+          if (c.itemId === output.itemId) return failWith(Err.ASSEMBLY_OUTPUT_IS_COMPONENT)
+          itemInfos.set(c.itemId, item)
+          const loc = await deps.locations.findLocation(orgId, c.fromLocationId, tx)
+          if (!loc || loc.warehouseId !== locked.warehouseId || !loc.isActive || !loc.isStockable || loc.isBlocked) {
+            return failWith(Err.ASSEMBLY_WAREHOUSE_MISMATCH)
+          }
+        }
+        for (const line of agg.costLines) {
+          if (!(await deps.costTypes.findActive(orgId, line.costTypeId, tx))) return failWith(Err.ASSEMBLY_COST_TYPE_INVALID)
+        }
+        const additionalCost = agg.costLines.reduce((sum, l) => sum + BigInt(l.amountMinor), 0n)
+        if (additionalCost > 0n && !(await accountingPort.hasMapping(orgId, "ASSEMBLY_COST_ABSORBED", tx))) {
+          return failWith(Err.ASSEMBLY_MAPPING_MISSING)
+        }
+
+        // 3. resolve component batches (R12) and check availability (R11: even when the item allows
+        // negative stock, assembly never creates it).
+        const picks: { componentId: string; itemId: string; fromLocationId: string; batchId: string | null; baseQty: string }[] = []
+        const batchExpires = new Map<string, string | null>()
+        for (const c of agg.components) {
+          const item = itemInfos.get(c.itemId)!
+          if (item.isBatchTracked) {
+            const pool = (await batchesPort.listAllocatable(orgId, c.itemId, c.fromLocationId, tx)).filter((b) => b.issuable)
+            if (c.batchId) {
+              const chosen = pool.find((b) => b.batchId === c.batchId)
+              const info = await batchesPort.findForPosting(orgId, [c.batchId], tx)
+              if (!chosen || info.get(c.batchId)?.itemId !== c.itemId) return failWith(Err.ASSEMBLY_BATCH_UNAVAILABLE)
+              if (toScaled6(chosen.available) < toScaled6(c.baseQty)) {
+                return failWith(Err.ASSEMBLY_INSUFFICIENT_STOCK, { item: item.name, required: c.baseQty, available: chosen.available })
+              }
+              batchExpires.set(c.batchId, chosen.expiresOn)
+              picks.push({ componentId: c.id, itemId: c.itemId, fromLocationId: c.fromLocationId, batchId: c.batchId, baseQty: c.baseQty })
+            } else {
+              const res = allocateBatches(c.baseQty, pool, item.isExpiryTracked ? "fefo" : "fifo")
+              if (!res.ok) {
+                const available = pool.reduce((sum, b) => (sum + toScaled6(b.available)).toString(), "0")
+                return failWith(Err.ASSEMBLY_INSUFFICIENT_STOCK, { item: item.name, required: c.baseQty, available })
+              }
+              for (const part of res.lines) {
+                batchExpires.set(part.batchId, pool.find((b) => b.batchId === part.batchId)?.expiresOn ?? null)
+                picks.push({ componentId: c.id, itemId: c.itemId, fromLocationId: c.fromLocationId, batchId: part.batchId, baseQty: part.quantity })
+              }
+            }
+          } else {
+            const available = await deps.inventory.availableBaseQty(orgId, c.itemId, c.fromLocationId, tx)
+            if (toScaled6(available) < toScaled6(c.baseQty)) {
+              return failWith(Err.ASSEMBLY_INSUFFICIENT_STOCK, { item: item.name, required: c.baseQty, available })
+            }
+            picks.push({ componentId: c.id, itemId: c.itemId, fromLocationId: c.fromLocationId, batchId: null, baseQty: c.baseQty })
+          }
+        }
+        // R6: the batch expansion must stay under the movement line limit.
+        if (picks.length > ASSEMBLY_MAX_MOVEMENT_LINES) return failWith(Err.ASSEMBLY_TOO_MANY_LINES)
+
+        // 4. output batch inputs (R14): expiry from the user or the item shelf life, capped by the
+        // earliest consumed component expiry. The batch itself is created after the consume posts.
+        let outputExpiry: string | null = null
+        if (outItem.isExpiryTracked) {
+          let cap: string | null = null
+          for (const p of picks) {
+            const item = itemInfos.get(p.itemId)!
+            if (!p.batchId || !item.isExpiryTracked) continue
+            const exp = batchExpires.get(p.batchId) ?? null
+            if (exp && (!cap || exp < cap)) cap = exp
+          }
+          if (output.expiresOn) {
+            if (cap && output.expiresOn > cap) return failWith(Err.ASSEMBLY_OUTPUT_EXPIRY_AFTER_COMPONENT, { cap })
+            outputExpiry = output.expiresOn
+          } else {
+            const shelf = await expiryPort.findExpirySettings(orgId, output.itemId, tx)
+            if (!shelf?.defaultShelfLifeValue || !shelf.defaultShelfLifeUnit) return failWith(Err.ASSEMBLY_OUTPUT_EXPIRY_REQUIRED)
+            const d = new Date(`${locked.assemblyDate}T00:00:00Z`)
+            if (shelf.defaultShelfLifeUnit === "DAY") d.setUTCDate(d.getUTCDate() + shelf.defaultShelfLifeValue)
+            else if (shelf.defaultShelfLifeUnit === "MONTH") d.setUTCMonth(d.getUTCMonth() + shelf.defaultShelfLifeValue)
+            else d.setUTCFullYear(d.getUTCFullYear() + shelf.defaultShelfLifeValue)
+            const derived = d.toISOString().slice(0, 10)
+            outputExpiry = cap && derived > cap ? cap : derived
+          }
+        }
+
+        // 5. consume movement; the engine costs every line (R16). A costing failure aborts before
+        // anything else is written (R17).
+        const consume = await stockPort.post(
+          actorId,
+          orgId,
+          {
+            type: "assembly_consume",
+            sourceType: "assembly_order_consume",
+            sourceId: id,
+            sourceRef: locked.number,
+            currency: settings.currency,
+            lines: picks.map((p) => ({ itemId: p.itemId, batchId: p.batchId ?? undefined, fromLocationId: p.fromLocationId, quantity: p.baseQty })),
+          },
+          tx,
+          { engineCosted: true }
+        )
+        if (!consume.success) {
+          const e = String((consume as any).error ?? "")
+          if (e === "COST_CURRENCY_MISMATCH") return failWith(Err.ASSEMBLY_CURRENCY_MISMATCH)
+          if (e.startsWith("COST_")) return failWith(Err.ASSEMBLY_COMPONENT_UNCOSTED)
+          if (e === "STOCK_MOVEMENT_INSUFFICIENT_STOCK") return failWith(Err.ASSEMBLY_INSUFFICIENT_STOCK)
+          return failWith(Err.ASSEMBLY_COMPONENT_UNCOSTED)
+        }
+        const consumeData = consume.data!
+        const postedLines = [...consumeData.lines].sort((a: any, b: any) => a.lineNo - b.lineNo)
+        let materialCost = 0n
+        const consumptionRows = picks.map((p, i) => {
+          const movementLineId = postedLines[i]!.id as string
+          const value = BigInt(consumeData.costedOutByLineId?.[movementLineId] ?? "0")
+          materialCost += value
+          return {
+            assemblyOrderId: id,
+            componentId: p.componentId,
+            itemId: p.itemId,
+            fromLocationId: p.fromLocationId,
+            batchId: p.batchId,
+            baseQty: p.baseQty,
+            postingSeq: 1,
+            movementLineId,
+            valueMinor: Number(value),
+          }
+        })
+        const totalCost = materialCost + additionalCost
+
+        // 8. output batch (R13): typed number or ASM-<order number>, manufactured on the assembly date.
+        let outputBatchId: string | null = null
+        if (outItem.isBatchTracked) {
+          const ensured = await batchesPort.ensureBatches(
+            orgId,
+            output.itemId,
+            [{ number: output.batchNumber ?? defaultAssemblyBatchNumber(locked.number), manufacturedOn: locked.assemblyDate, expiresOn: outputExpiry }],
+            tx
+          )
+          if (!ensured.success || !ensured.data?.[0]) return failWith(Err.ASSEMBLY_OUTPUT_BATCH_REQUIRED)
+          outputBatchId = ensured.data[0].id
+        }
+
+        // 9 + 10. produce movement with the inherited consume cost plus the additional cost (R19).
+        const produce = await stockPort.post(
+          actorId,
+          orgId,
+          {
+            type: "assembly_produce",
+            sourceType: "assembly_order_produce",
+            sourceId: id,
+            sourceRef: locked.number,
+            currency: settings.currency,
+            lines: [
+              {
+                itemId: output.itemId,
+                batchId: outputBatchId ?? undefined,
+                toLocationId: output.toLocationId,
+                quantity: output.baseQty,
+                cost: {
+                  source: "INHERITED",
+                  fromMovementId: consumeData.id,
+                  ...(additionalCost > 0n ? { additionalValueMinor: additionalCost.toString() } : {}),
+                },
+              },
+            ],
+          },
+          tx
+        )
+        if (!produce.success) {
+          const e = String((produce as any).error ?? "")
+          if (e === "COST_CURRENCY_MISMATCH") return failWith(Err.ASSEMBLY_CURRENCY_MISMATCH)
+          return failWith(Err.ASSEMBLY_COMPONENT_UNCOSTED)
+        }
+        const produceData = produce.data!
+        const produceLineId = ([...produceData.lines].sort((a: any, b: any) => a.lineNo - b.lineNo)[0] as any).id as string
+
+        // 11. the journal only when the additional cost is above zero; a failure rolls back (R25).
+        let journalEntryId: string | null = null
+        if (additionalCost > 0n) {
+          const journal = await accountingPort.postBusinessEvent(
+            actorId,
+            orgId,
+            {
+              event: "assembly_cost",
+              sourceId: id,
+              sourceRef: locked.number,
+              date: locked.assemblyDate,
+              description: `Assembly order ${locked.number} additional cost`,
+              amountMinor: additionalCost.toString(),
+            },
+            tx
+          )
+          if (!journal.success) return failWith(Err.ASSEMBLY_JOURNAL_FAILED)
+          journalEntryId = journal.data!.id
+        }
+
+        // 12. consumptions, output result columns and the order totals (R19, R26).
+        await repo.insertConsumptions(orgId, consumptionRows, tx)
+        await repo.updateOutputResult(
+          orgId,
+          output.id,
+          {
+            resultBatchId: outputBatchId,
+            resultMovementLineId: produceLineId,
+            resultCostLayerId: null,
+            resultValueMinor: Number(totalCost),
+          },
+          tx
+        )
+        await repo.markPosted(
+          orgId,
+          id,
+          {
+            status: "POSTED",
+            currency: settings.currency,
+            materialCostMinor: Number(materialCost),
+            additionalCostMinor: Number(additionalCost),
+            totalCostMinor: Number(totalCost),
+            consumeMovementId: consumeData.id,
+            produceMovementId: produceData.id,
+            journalEntryId,
+            postedAt: now(),
+            postedBy: actorId,
+            updatedBy: actorId,
+          },
+          tx
+        )
+        await audit(orgId, actorId, ASSEMBLY_ORDER_AUDIT_EVENTS.POSTED, id)
+        const detail = await detailOf(orgId, id, tx)
+        return ok({ data: detail! })
+      })
+    },
+
+    /**
+     * SPEC 9.4, R27 to R29 (AC11, AC12), one transaction. The reverse is allowed only while the
+     * whole output is untouched (R28); otherwise it is blocked with ASSEMBLY_OUTPUT_ALREADY_USED
+     * naming the documents that used it. Order: reverse the produce movement and consume the
+     * output layer back, reverse the consume movement and restore the component allocations at
+     * their original value, reverse the journal. Weighted average items cost the reversal inside
+     * the movement post; FIFO items go through the costing port calls below.
+     */
+    async reverse(actorId: string, orgId: string, id: string, input: ReverseAssemblyOrderInput): Promise<Result<AssemblyOrderDetailDto, Code>> {
+      if (!(await can(actorId, P.REVERSE, orgId))) return forbidden()
+      const stockPort = deps.stock
+      const costingPort = deps.costing
+      const accountingPort = deps.accounting
+      if (!stockPort?.reverse || !costingPort || !accountingPort) {
+        throw new Error("The assembly reverse ports are not wired")
+      }
+      class ReverseAbort extends Error {
+        constructor(readonly code: Err, readonly vars?: Record<string, string>) {
+          super(code)
+        }
+      }
+      try {
+        const result = await repo.transaction(async (tx) => {
+          const locked = await repo.lockById(orgId, id, tx)
+          if (!locked) return failWith(Err.ASSEMBLY_ORDER_NOT_FOUND)
+          // R27: only POSTED orders can be reversed, once.
+          if (locked.status === "REVERSED") return failWith(Err.ASSEMBLY_ORDER_ALREADY_REVERSED)
+          if (locked.status !== "POSTED") return failWith(Err.ASSEMBLY_ORDER_NOT_POSTED)
+          const agg = await repo.findAggregate(orgId, id, tx)
+          const output = agg?.outputs[0]
+          if (!agg || !output || !locked.produceMovementId || !locked.consumeMovementId) {
+            return failWith(Err.ASSEMBLY_ORDER_NOT_POSTED)
+          }
+
+          // R28: the whole output must be untouched.
+          // 1. the full produced quantity is still on hand and not reserved at the output
+          //    location (and batch, when tracked).
+          const outItem = await deps.items.findItem(orgId, output.itemId, tx)
+          const available = await deps.inventory.availableBaseQty(orgId, output.itemId, output.toLocationId, tx)
+          if (toScaled6(available) < toScaled6(output.baseQty)) {
+            return failWith(Err.ASSEMBLY_OUTPUT_ALREADY_USED, { documents: output.itemId })
+          }
+          // 2. no movement after the produce took the output item out of its location/batch.
+          const usages = await repo.findOutputUsages(
+            orgId,
+            {
+              itemId: output.itemId,
+              toLocationId: output.toLocationId,
+              batchId: outItem?.isBatchTracked ? output.resultBatchId : null,
+              produceMovementId: locked.produceMovementId,
+            },
+            tx
+          )
+          if (usages.length > 0) {
+            const documents = usages.map((u) => u.sourceRef ?? u.sourceType ?? "?").join(", ")
+            return failWith(Err.ASSEMBLY_OUTPUT_ALREADY_USED, { documents })
+          }
+          // 3. the output layer is untouched (FIFO; weighted average has no layers).
+          const outWA = await costingPort.isWeightedAverage(orgId, output.itemId, tx)
+          let outputLayers: { id: string; receivedQty: string; remainingQty: string }[] = []
+          if (!outWA && output.resultMovementLineId) {
+            outputLayers = await costingPort.getLayersBySourceLine(orgId, output.resultMovementLineId, tx)
+            if (outputLayers.some((l) => toScaled6(l.remainingQty) !== toScaled6(l.receivedQty))) {
+              return failWith(Err.ASSEMBLY_OUTPUT_ALREADY_USED, { documents: locked.number })
+            }
+          }
+          // 5 (checked before the writes): the journal reversal needs an open period.
+          const settings = await deps.orgs.findSettings(orgId, tx)
+          if (locked.journalEntryId && settings) {
+            const today = businessToday(settings.timezone)
+            if (await accountingPort.isPeriodClosed(orgId, today, tx)) {
+              return failWith(Err.ASSEMBLY_PERIOD_CLOSED, { date: today })
+            }
+          }
+
+          // R29 step 1: reverse the produce movement; the output stock leaves again.
+          const produceRev = await stockPort.reverse(
+            actorId,
+            orgId,
+            locked.produceMovementId,
+            { note: `Reversal of ${locked.number}` },
+            tx
+          )
+          if (!produceRev.success) throw new ReverseAbort(Err.ASSEMBLY_OUTPUT_ALREADY_USED, { documents: outItem?.name ?? output.itemId })
+          if (!outWA && output.resultMovementLineId) {
+            const revLine = [...produceRev.data.lines].sort((a: any, b: any) => a.lineNo - b.lineNo)[0] as any
+            const consumed = await costingPort.consumeLayersOfSourceLine(
+              {
+                orgId,
+                sourceMovementLineId: output.resultMovementLineId,
+                qty: output.baseQty,
+                outgoingMovementLineId: revLine.id as string,
+              },
+              tx
+            )
+            if (toScaled6(consumed.uncoveredQty) > 0n) {
+              throw new ReverseAbort(Err.ASSEMBLY_OUTPUT_ALREADY_USED, { documents: locked.number })
+            }
+          }
+
+          // R29 step 2: reverse the consume movement; the component layers get their cost back.
+          const consumeRev = await stockPort.reverse(
+            actorId,
+            orgId,
+            locked.consumeMovementId,
+            { note: `Reversal of ${locked.number}` },
+            tx
+          )
+          // Inbound stock cannot run short; a failure here means the movement was already
+          // reversed outside this flow (a race with a direct movement reversal).
+          if (!consumeRev.success) throw new ReverseAbort(Err.ASSEMBLY_ORDER_ALREADY_REVERSED)
+          for (const c of agg.consumptions) {
+            if (!c.movementLineId) continue
+            if (await costingPort.isWeightedAverage(orgId, c.itemId, tx)) continue
+            await costingPort.restoreAllocationsOfLine(orgId, c.movementLineId, tx)
+          }
+
+          // R29 step 3: reverse the journal when one was posted.
+          if (locked.journalEntryId) {
+            const journal = await accountingPort.reverseJournalEntry(
+              actorId,
+              orgId,
+              locked.journalEntryId,
+              { description: `Reversal of ${locked.number}` },
+              tx
+            )
+            if (!journal.success) throw new ReverseAbort(Err.ASSEMBLY_JOURNAL_FAILED)
+          }
+
+          await repo.markReversed(
+            orgId,
+            id,
+            {
+              status: "REVERSED",
+              reversedAt: now(),
+              reversedBy: actorId,
+              reverseReason: input.reason,
+              updatedBy: actorId,
+            },
+            tx
+          )
+          await audit(orgId, actorId, ASSEMBLY_ORDER_AUDIT_EVENTS.REVERSED, id)
+          const detail = await detailOf(orgId, id, tx)
+          return ok({ data: detail! })
+        })
+        return result
+      } catch (err) {
+        if (err instanceof ReverseAbort) return failWith(err.code, err.vars)
+        throw err
+      }
     },
 
     /**

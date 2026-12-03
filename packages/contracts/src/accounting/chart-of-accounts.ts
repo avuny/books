@@ -25,6 +25,8 @@ export interface DefaultAccountDefinition {
   normalBalance: AccountNormalBalance
   parentSystemKey: string | null
   allowPosting: boolean
+  /** A custom account already using this code: initialization leaves the account and its mapping out instead of failing (P1-02). */
+  skipWhenCodeTaken?: boolean
 }
 
 type Def = {
@@ -35,6 +37,8 @@ type Def = {
   parentSystemKey: string | null
   allowPosting: boolean
   normalBalance?: AccountNormalBalance
+  /** A custom account already using this code: leave the account and its mapping out instead of failing the whole initialization (P1-02). */
+  skipWhenCodeTaken?: boolean
 }
 
 const account = <const D extends Def>(d: D) =>
@@ -46,6 +50,7 @@ const account = <const D extends Def>(d: D) =>
     normalBalance: d.normalBalance ?? DEFAULT_NORMAL_BALANCE_BY_TYPE[d.type],
     parentSystemKey: d.parentSystemKey,
     allowPosting: d.allowPosting,
+    skipWhenCodeTaken: d.skipWhenCodeTaken,
   }) as const satisfies DefaultAccountDefinition
 
 export const DEFAULT_ACCOUNTS = [
@@ -60,6 +65,7 @@ export const DEFAULT_ACCOUNTS = [
   account({ code: "1160", name: "Inventory in Transit", systemKey: "INVENTORY_IN_TRANSIT", type: "ASSET", parentSystemKey: "CURRENT_ASSETS", allowPosting: true }),
   account({ code: "1170", name: "Supplier Advances", systemKey: "SUPPLIER_ADVANCES", type: "ASSET", parentSystemKey: "CURRENT_ASSETS", allowPosting: true }),
   account({ code: "1180", name: "Prepaid Expenses", systemKey: "PREPAID_EXPENSES", type: "ASSET", parentSystemKey: "CURRENT_ASSETS", allowPosting: true }),
+  account({ code: "1190", name: "Withholding Tax Receivable", systemKey: "WITHHOLDING_TAX_RECEIVABLE", type: "ASSET", parentSystemKey: "CURRENT_ASSETS", allowPosting: true, skipWhenCodeTaken: true }),
   account({ code: "1200", name: "Non-Current Assets", systemKey: "NON_CURRENT_ASSETS", type: "ASSET", parentSystemKey: "ASSETS", allowPosting: false }),
   account({ code: "1210", name: "Fixed Assets", systemKey: "FIXED_ASSETS", type: "ASSET", parentSystemKey: "NON_CURRENT_ASSETS", allowPosting: true }),
   account({ code: "1220", name: "Accumulated Depreciation", systemKey: "ACCUMULATED_DEPRECIATION", type: "ASSET", normalBalance: "CREDIT", parentSystemKey: "NON_CURRENT_ASSETS", allowPosting: true }),
@@ -71,6 +77,9 @@ export const DEFAULT_ACCOUNTS = [
   account({ code: "2120", name: "Output VAT", systemKey: "OUTPUT_TAX", type: "LIABILITY", parentSystemKey: "CURRENT_LIABILITIES", allowPosting: true }),
   account({ code: "2130", name: "Customer Advances", systemKey: "CUSTOMER_ADVANCES", type: "LIABILITY", parentSystemKey: "CURRENT_LIABILITIES", allowPosting: true }),
   account({ code: "2140", name: "Goods Received Not Invoiced", systemKey: "GOODS_RECEIVED_NOT_INVOICED", type: "LIABILITY", parentSystemKey: "CURRENT_LIABILITIES", allowPosting: true }),
+  account({ code: "2150", name: "Withholding Tax Payable", systemKey: "WITHHOLDING_TAX_PAYABLE", type: "LIABILITY", parentSystemKey: "CURRENT_LIABILITIES", allowPosting: true, skipWhenCodeTaken: true }),
+  account({ code: "2160", name: "Other Taxes Payable", systemKey: "TAX_PAYABLE_OTHER", type: "LIABILITY", parentSystemKey: "CURRENT_LIABILITIES", allowPosting: true, skipWhenCodeTaken: true }),
+  account({ code: "2170", name: "Payroll Income Tax Payable", systemKey: "INCOME_TAX_PAYABLE_EMPLOYEES", type: "LIABILITY", parentSystemKey: "CURRENT_LIABILITIES", allowPosting: true, skipWhenCodeTaken: true }),
   account({ code: "2200", name: "Long-Term Liabilities", systemKey: "LONG_TERM_LIABILITIES", type: "LIABILITY", parentSystemKey: "LIABILITIES", allowPosting: false }),
   account({ code: "2210", name: "Long-Term Loans", systemKey: "LONG_TERM_LOANS", type: "LIABILITY", parentSystemKey: "LONG_TERM_LIABILITIES", allowPosting: true }),
 
@@ -97,8 +106,11 @@ export const DEFAULT_ACCOUNTS = [
   account({ code: "5400", name: "Inventory Valuation Adjustment", systemKey: "INVENTORY_VALUATION_ADJUSTMENT", type: "EXPENSE", parentSystemKey: "COST_OF_SALES", allowPosting: true }),
   account({ code: "5500", name: "Purchase Price Variance", systemKey: "PURCHASE_PRICE_VARIANCE", type: "EXPENSE", parentSystemKey: "COST_OF_SALES", allowPosting: true }),
 
+
   /* ---------- 6000 Operating expenses ---------- */
   account({ code: "6000", name: "Operating Expenses", systemKey: "OPERATING_EXPENSES", type: "EXPENSE", parentSystemKey: null, allowPosting: false }),
+  /** Q4: contra expense with a credit normal balance, presented with the production costs it offsets. */
+  account({ code: "5600", name: "Manufacturing Cost Absorbed", systemKey: "ASSEMBLY_COST_ABSORBED", type: "EXPENSE", normalBalance: "CREDIT", parentSystemKey: "OPERATING_EXPENSES", allowPosting: true, skipWhenCodeTaken: true }),
   account({ code: "6100", name: "Salaries and Wages", systemKey: "SALARIES", type: "EXPENSE", parentSystemKey: "OPERATING_EXPENSES", allowPosting: true }),
   account({ code: "6200", name: "Rent Expense", systemKey: "RENT", type: "EXPENSE", parentSystemKey: "OPERATING_EXPENSES", allowPosting: true }),
   account({ code: "6300", name: "Utilities Expense", systemKey: "UTILITIES", type: "EXPENSE", parentSystemKey: "OPERATING_EXPENSES", allowPosting: true }),
@@ -108,6 +120,7 @@ export const DEFAULT_ACCOUNTS = [
   account({ code: "6700", name: "Depreciation Expense", systemKey: "DEPRECIATION_EXPENSE", type: "EXPENSE", parentSystemKey: "OPERATING_EXPENSES", allowPosting: true }),
   account({ code: "6800", name: "Bank Fees", systemKey: "BANK_FEES", type: "EXPENSE", parentSystemKey: "OPERATING_EXPENSES", allowPosting: true }),
   account({ code: "6900", name: "General and Administrative Expenses", systemKey: "GENERAL_EXPENSES", type: "EXPENSE", parentSystemKey: "OPERATING_EXPENSES", allowPosting: true }),
+  account({ code: "6950", name: "Non-Recoverable Tax Expense", systemKey: "TAX_EXPENSE_NONRECOVERABLE", type: "EXPENSE", parentSystemKey: "OPERATING_EXPENSES", allowPosting: true, skipWhenCodeTaken: true }),
 ] as const
 
 /** The stable identity of every default account, e.g. "CASH" | "CURRENT_ASSETS". */
@@ -168,6 +181,12 @@ export const DEFAULT_ACCOUNT_MAPPINGS = [
   { key: "LONG_TERM_LOANS", accountSystemKey: "LONG_TERM_LOANS" },
   { key: "INVENTORY_VALUATION_ADJUSTMENT", accountSystemKey: "INVENTORY_VALUATION_ADJUSTMENT" },
   { key: "PURCHASE_PRICE_VARIANCE", accountSystemKey: "PURCHASE_PRICE_VARIANCE" },
+  { key: "ASSEMBLY_COST_ABSORBED", accountSystemKey: "ASSEMBLY_COST_ABSORBED" },
+  { key: "WITHHOLDING_TAX_RECEIVABLE", accountSystemKey: "WITHHOLDING_TAX_RECEIVABLE" },
+  { key: "WITHHOLDING_TAX_PAYABLE", accountSystemKey: "WITHHOLDING_TAX_PAYABLE" },
+  { key: "TAX_PAYABLE_OTHER", accountSystemKey: "TAX_PAYABLE_OTHER" },
+  { key: "TAX_EXPENSE_NONRECOVERABLE", accountSystemKey: "TAX_EXPENSE_NONRECOVERABLE" },
+  { key: "INCOME_TAX_PAYABLE_EMPLOYEES", accountSystemKey: "INCOME_TAX_PAYABLE_EMPLOYEES" },
 ] as const satisfies readonly DefaultAccountMappingDefinition[]
 
 /**
@@ -212,6 +231,12 @@ export const ACCOUNT_MAPPING_ALLOWED_TYPES = {
   LONG_TERM_LOANS: ["LIABILITY"],
   INVENTORY_VALUATION_ADJUSTMENT: ["EXPENSE"],
   PURCHASE_PRICE_VARIANCE: ["EXPENSE"],
+  ASSEMBLY_COST_ABSORBED: ["EXPENSE"],
+  WITHHOLDING_TAX_RECEIVABLE: ["ASSET"],
+  WITHHOLDING_TAX_PAYABLE: ["LIABILITY"],
+  TAX_PAYABLE_OTHER: ["LIABILITY"],
+  TAX_EXPENSE_NONRECOVERABLE: ["EXPENSE"],
+  INCOME_TAX_PAYABLE_EMPLOYEES: ["LIABILITY"],
 } as const satisfies Record<AccountMappingKey, readonly AccountType[]>
 
 /**

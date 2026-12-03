@@ -39,6 +39,9 @@ jobs:
       # Catalog derivation and product-module graph (S1-01, S1-02).
       - run: pnpm --filter @avuny/contracts test
 
+      # The extracted sync engine's tests (pure, no database).
+      - run: pnpm --filter @avuny/sync test
+
       # The module dependency scan test (S1-02). It is run by path on
       # purpose: the wider server unit suite needs service env this job
       # does not provide, while this test is pure filesystem + contracts.

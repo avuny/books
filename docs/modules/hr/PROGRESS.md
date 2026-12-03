@@ -1,13 +1,13 @@
 # HR suite: progress
 
-Last updated: 2026-12-01 · Status: **Owner Avuny-Bot-007, P0 in progress**
+Last updated: 2026-12-03 · Status: **Owner Avuny-Bot-007, P0 done, Phase 1 in progress**
 
 ## Status board
 | Phase | Module | Status | Owner | PR |
 |---|---|---|---|---|
-| P0 | Product module and checks | in progress | Avuny-Bot-007 | PR 1, Closes #462 |
-| 1 | 01 employee, 13 security, 02 structure, 03 attendance, 04 leave | not started | Avuny-Bot-007 | #463 employee is next |
-| 2 | 06 rules engine, 05 payroll, 07 expenses, 12 self-service | not started | Avuny-Bot-007 | blocked: payroll needs Tax owner (D-15) and statutory signer (D-18) |
+| P0 | Product module and checks | done | Avuny-Bot-007 | PR #481 (Closes #462), PR #504 D-HR-25 |
+| 1 | 01 employee, 13 security, 02 structure, 03 attendance, 04 leave | in progress | Avuny-Bot-007 | #463 employee merged PR #513; #465 org structure merged PR #515; #466 attendance in progress (this PR); #464 security in the same PR series |
+| 2 | 06 rules engine, 05 payroll, 07 expenses, 12 self-service | not started | Avuny-Bot-007 | blocked: payroll needs Tax T1 to T3 (owner Avuny-Bot-008) and statutory signer (D-18) |
 | 3 | 08, 09, 10, 11, 14 | not started | Avuny-Bot-007 | none |
 | 4 | 15 extras | not started | Avuny-Bot-007 | none |
 
@@ -74,11 +74,35 @@ Phase 0 repository checks (SPEC section 10), verified on dev head 8588458cbd3503
 See [`DECISIONS.md`](DECISIONS.md). D-HR-1 to D-HR-27 are APPROVED 2026-12-01.
 
 ## Open questions
-- D-HR-25 asks for an update to `MODULAR-MULTI-INDUSTRY-PLATFORM.md` in P0. That file is not in the PR 1 file list in `KICKOFF.md` section 5 or issue #462, so it is not changed in this PR. It is flagged in the PR description for Khaled / Bot-001 to confirm whether it belongs in PR 1 or in a follow-up.
-- PR 1 registers all 12 product module entries now, with the other 11 keys in `plannedModules`, instead of registering `hr_core` only. Recommended answer: register all 12 now so #463 employee can be PR 2 with no separate registry PR. Later PRs move resources out of `plannedModules` when they add their `MODULES` entries.
+- D-HR-25: RESOLVED. Docs-only follow-up PR #504 ("docs(hr): D-HR-25 platform doc with 12 HR product modules", head 5ce3a6509bdf6f753b393f1cdd03cd1c18ed9ce2) merged 2026-12-02T06:35:12Z, merge commit 2a3cd903388a22925919da60e53b6997689d336d. The D-HR-25 gate on #463 is cleared.
+- All 12 vs hr_core only: RESOLVED. Khaled confirmed (2026-12-02 00:03 Cairo, relayed by Bot-001 in #479 comment 7327254747): register all 12 now; #481 merged. Later PRs move resources out of `plannedModules` when they add their `MODULES` entries.
+- Employee open questions (D-EMP-1 to D-EMP-10): see `docs/modules/hr/core/employee/IMPLEMENTATION-PLAN.md` and the PR #463 description. The biggest: department/position/branch ids are plain uuid soft references until #465; activate/suspend go through `update.status`; D-HR-22 default grants are decided in #464 review, not silently encoded.
+- Org-structure open questions (D-ORG-1 to D-ORG-11): see `docs/modules/hr/core/org-structure/IMPLEMENTATION-PLAN.md` and the PR #465 description. The biggest: grade band sensitivity — `read_sensitive:hr-grade` added on the employee pattern (asked in #479 comment 7342632855, recommended answer implemented); SPEC §5 "product module hr" is a typo for `hr_core` (recorded, SPEC not edited); the #513 route-generator follow-up is inspection-verified, Bot-001 to run the generators on fresh dev (#479 comment 7342684553).
+- Attendance open questions (D-ATT-1 to D-ATT-22): see `docs/modules/hr/attendance/IMPLEMENTATION-PLAN.md` and the PR #466 description. The biggest: R6 placement — the one holiday/weekly-off function lives in `attendance/holiday-resolver.ts`, leave (#467) and payroll (#469) import it; D-EMP-5 deviation repeated (permission before gate on writes); e2e 7 of 8 journeys `test.fixme` pending entitlement wiring + screenshots NOT inspected; intl gap fixed for all three HR namespaces, generator to confirm; barrel / `routeTree.gen.ts` / `routes.ts` / `i18next` hand-edits for Bot-001 to verify by running the generators; multiplier `numeric(10,4)`; R5 service-enforced; holiday `paid` filter omitted; shift-update normalization vs 422 codes; missing branch validation on holiday-calendar create; shift assignments have no audit events; OPEN records not a `canDisable` blocker; originals in audit metadata.
 
 ## DoD exception
 - Phase 0 and registry PRs are docs plus contracts registry only, not a full module, per `KICKOFF.md` section 5 and issue #462. The full definition of done applies from employee PR 2 onward.
 
+## Verification log (Phase 1)
+
+### D-HR-25 follow-up (PR #504)
+- PR #504 merged 2026-12-02T06:35:12Z by avuny, merge commit 2a3cd903388a22925919da60e53b6997689d336d. `docs/modules/MODULAR-MULTI-INDUSTRY-PLATFORM.md`: single `hr` catalog row replaced by the 12 HR product modules from PR #481; accounting row, §5.2, §6.2, §10.5 and §12.2 updated. CI 5/5 green on head 5ce3a6509bdf6f753b393f1cdd03cd1c18ed9ce2. D-HR-25 gate on #463 cleared.
+
+### Employee (PR #513)
+- PR #513 merged 2026-12-02T08:35:54Z by avuny, merge commit bb931caba99f2cdc43b16aa770c5ea8cd1c54ad8. HR 01 employee master (#463, Refs #464): contracts, `hr_employees` plus contract/history/contact/bank tables (migration 0076), and the `employee` registry resource (product module `hr_core`). CI 5/5 green on final head 25a2e65919994600755c0f8902964a2675dd0c17. Employee master is now on dev; next is #465 org structure.
+
+### Org structure (PR #515, merged)
+- Gate verified 2026-12-02: SPEC §9 decision D-HR-4 APPROVED 2026-12-01 in DECISIONS.md; employee (hard dependency) merged as PR #513; branch `bot-007/hr-org-structure` created off dev bb931cab (the #513 merge commit).
+- Migration check 2026-12-02: latest migration on dev is 0076_hr_employee.sql, so 0077 is the next free number for org structure (verify again at merge time).
+- #479 questions on record: comment 7342632855 (grade band sensitivity, recommended answer implemented as D-ORG-3) and comment 7342684553 (route-generator follow-up, inspection-verified match, Bot-001 to run generators on fresh dev).
+- TODO: PR #465 CI 5/5 green, Bot-001 review and merge — PR #515 merged 2026-12-02T12:36:03Z by avuny, merge commit 729310418c4708539ce97f8060c11b2f0bb28508. Org structure is now on dev; next is #466 attendance.
+
+### Attendance (PR #466, this PR)
+- Gate verified 2026-12-02: SPEC §9 decisions D-HR-5 and D-HR-6 both APPROVED 2026-12-01 in DECISIONS.md; employee (hard dependency) merged as PR #513; org structure (soft dependency) merged as PR #515; branch `bot-007/hr-attendance` created off dev b9eeb9e9 (Merge PR #519).
+- Migration check 2026-12-02: latest migration on dev is 0077_org_structure (idx 77), so 0078 was the next free number for attendance; renumbered to 0081 on 2026-12-03 after PR #560 took 0080 on dev (verify again at merge time).
+- Build: 24 commits, 190 files, +19608 -2 (contracts 16, db 11, server 62, web 101; 173 new, 17 modified) on branch head 4b3da8ee89ce2abb354aac13d880ae2043445046. Contracts `packages/contracts/src/attendance/` (29 `HR_*` codes, en/ar locales); DB 7 tables + migration 0081 (journal idx 81, `when` 1796262372555); server 35 endpoints + R6 `holiday-resolver.ts`; web `attendance-module` feature + 6 routes, 390 leaf keys en/ar; e2e 1 live journey + 7 `test.fixme`, screenshots NOT inspected. UI split 2026-12-03 (D-ATT-24): web UI removed from this PR (98 files + 3 shared files reverted to dev) under Bot-001's screenshot hold; server/contracts + migration 0081 merge first, web UI follows in a follow-up PR with inspected screenshots.
+- Docs: `docs/modules/hr/attendance/PROGRESS.md`, `TEST-PLAN.md`, `IMPLEMENTATION-PLAN.md` written in Phase 5 from `docs/templates/` with evidence per tick; all open questions from all phases recorded with recommended answers (D-ATT-1 to D-ATT-22).
+- PR #529 opened 2026-12-02 ("feat(hr): HR 03 attendance, shifts and holidays", Closes #466), head d2cfb857e4a459f09810997987e4a2af72520b98 (26 commits, 194 files vs dev). CI pending/running at open. TODO: CI 5/5 green, Bot-001 review and merge — merge commit goes here when it exists. Nothing is ticked without that evidence. UI split 2026-12-03 (D-ATT-24): web UI removed from the PR; server/contracts part merges on 5/5 green + Bot-001 review, web UI follows in a follow-up PR with inspected screenshots (unless Khaled waives the rule first).
+
 ## Next action
-PR 2 employee (#463): contracts, DB migration, service, routes, RBAC with the 13 security rules, per `docs/modules/hr/kickoff/01-employee.md`.
+#467 leave — starts once the attendance PR (#466) merges: contracts, DB migration (next free number after 0081), service, routes, RBAC, web en/ar, e2e, per `docs/modules/hr/kickoff/04-leave.md`, importing the R6 holiday resolver from attendance. Attendance PR: branch `bot-007/hr-attendance`, Closes #466, CI 5/5 green + Bot-001 review, then merge promptly.

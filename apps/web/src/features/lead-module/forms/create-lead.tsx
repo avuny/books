@@ -8,6 +8,7 @@ import {
   useCurrentUser,
   useMemberOptions,
 } from "../lead-api.js"
+import { useCampaignOptions } from "@/features/campaign-module/options"
 import { useAsyncComboboxCopy } from "../../lib/options/use-async-combobox-copy.js"
 import type { LeadDto } from "../types.js"
 import { LeadForm } from "./lead-form.js"
@@ -30,6 +31,8 @@ export function CreateLead({ orgId, onSuccess }: CreateLeadProps) {
   const copy = useLeadFormCopy("create")
   const ownerSource = useMemberOptions(orgId)
   const ownerCombobox = useAsyncComboboxCopy()
+  const campaignSource = useCampaignOptions(orgId)
+  const campaignCombobox = useAsyncComboboxCopy()
   const { userId, name } = useCurrentUser()
 
   const handleSubmit = async (values: LeadFormValues) => {
@@ -51,9 +54,9 @@ export function CreateLead({ orgId, onSuccess }: CreateLeadProps) {
       defaultValues={getCreateLeadDefaults(userId)}
       ownerSource={ownerSource}
       ownerCombobox={ownerCombobox}
-      ownerInitialOption={
-        userId && name ? { id: userId, name } : null
-      }
+      ownerInitialOption={userId && name ? { id: userId, name } : null}
+      campaignSource={campaignSource}
+      campaignCombobox={campaignCombobox}
       onSubmit={handleSubmit}
       isPending={createMutation.isPending}
       errorMessage={serverError}

@@ -2,14 +2,19 @@ import { useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { Alert, AlertDescription } from "@workspace/ui/components/alert"
-import { Button } from "@workspace/ui/components/button"
+import { ArrowLeftIcon, HistoryIcon, UploadIcon } from "lucide-react"
+import { Link } from "@tanstack/react-router"
+
+import { Button, buttonVariants } from "@workspace/ui/components/button"
+import { Card, CardContent } from "@workspace/ui/components/card"
 import { Label } from "@workspace/ui/components/label"
 import { NativeSelect, NativeSelectOption } from "@workspace/ui/components/native-select"
 import { Input } from "@workspace/ui/components/input"
 import { MultiStepFlow } from "@workspace/ui/blocks/multi-step"
 import { apiErrorMessage, fill } from "@workspace/ui/lib/api-error"
-import { DATA_EXCHANGE_LIMITS, detectSourceSystem, IMPORT_SOURCE_SYSTEMS, type ImportAnalysis, type ImportSourceSystem, type ParseSettings } from "@avuny/contracts"
+import { DATA_EXCHANGE_LIMITS, detectSourceSystem, IMPORT_SOURCE_SYSTEMS, IMPORT_UPDATE_ENTITIES, type ImportAnalysis, type ImportMode, type ImportSourceSystem, type ParseSettings } from "@avuny/contracts"
 
+import { PageHeader } from "../page-header"
 import {
   ParseError,
   SUPPORTED_ENCODINGS,
@@ -55,6 +60,11 @@ export function ImportWizard({ orgId, initialEntity }: { orgId: string; initialE
   const [step, setStep] = useState<Step>("upload")
   const [entity, setEntity] = useState(initialEntity ?? "")
   const [override, setOverride] = useState<ImportSourceSystem | null>(null)
+  const [showSourcePicker, setShowSourcePicker] = useState(false)
+  const [mode, setMode] = useState<ImportMode>("CREATE_ONLY")
+  // Only types with an update writer can change existing records; every other type stays create-only.
+  const canUpdate = (IMPORT_UPDATE_ENTITIES as readonly string[]).includes(entity)
+  const effectiveMode: ImportMode = canUpdate ? mode : "CREATE_ONLY"
   const [source, setSource] = useState<FileState | null>(null)
   const [settings, setSettings] = useState<ParseSettings | null>(null)
   const [parsed, setParsed] = useState<ParsedFile | null>(null)
@@ -124,6 +134,7 @@ export function ImportWizard({ orgId, initialEntity }: { orgId: string; initialE
         fileSha256: await sha256Hex(source.bytes),
         parseSettings: settings,
         sourceSystem,
+        mode: effectiveMode,
       })
       setJobId(job.id)
       const pages = toPages(parsed.rows)
@@ -255,15 +266,37 @@ export function ImportWizard({ orgId, initialEntity }: { orgId: string; initialE
                     ? t("import.sourceUnsure")
                     : fill(t("import.sourceLooksLike"), { system: t(`import.sourceSystems.${sourceSystem}`) })}
               </p>
-              <Label htmlFor="import-source-system">{t("import.sourceChange")}</Label>
-              <NativeSelect id="import-source-system" value={sourceSystem} onChange={(e) => setOverride(e.target.value as ImportSourceSystem)}>
-                {IMPORT_SOURCE_SYSTEMS.map((k) => (
-                  <NativeSelectOption key={k} value={k}>
-                    {t(`import.sourceSystems.${k}`)}
+              {/* Detection decides first. The list of source systems is shown only when detection is unsure or the user asks to change it. */}
+              {showSourcePicker || (sourceSystem === "generic" && !override) ? (
+                <>
+                  <Label htmlFor="import-source-system">{t("import.sourceChange")}</Label>
+                  <NativeSelect id="import-source-system" value={sourceSystem} onChange={(e) => setOverride(e.target.value as ImportSourceSystem)}>
+                    {IMPORT_SOURCE_SYSTEMS.map((k) => (
+                      <NativeSelectOption key={k} value={k}>
+                        {t(`import.sourceSystems.${k}`)}
+                      </NativeSelectOption>
+                    ))}
+                  </NativeSelect>
+                  <p className="text-muted-foreground text-xs">{t("import.sourceSystemHint")}</p>
+                </>
+              ) : (
+                <Button type="button" variant="link" className="h-auto p-0" onClick={() => setShowSourcePicker(true)}>
+                  {t("import.sourceChangeAction")}
+                </Button>
+              )}
+            </div>
+          ) : null}
+          {parsed && canUpdate ? (
+            <div className="space-y-2">
+              <Label htmlFor="import-mode">{t("import.mode")}</Label>
+              <NativeSelect id="import-mode" value={mode} onChange={(e) => setMode(e.target.value as ImportMode)}>
+                {(["CREATE_ONLY", "UPDATE_ONLY", "UPSERT"] as const).map((m) => (
+                  <NativeSelectOption key={m} value={m}>
+                    {t(`import.modes.${m}`)}
                   </NativeSelectOption>
                 ))}
               </NativeSelect>
-              <p className="text-muted-foreground text-xs">{t("import.sourceSystemHint")}</p>
+              <p className="text-muted-foreground text-xs">{t(`import.modeHints.${mode}`)}</p>
             </div>
           ) : null}
           {parsed ? (
@@ -282,11 +315,13 @@ export function ImportWizard({ orgId, initialEntity }: { orgId: string; initialE
               <PreviewTable headers={parsed.headers} rows={parsed.rows.slice(0, 20)} title={t("import.previewRows")} />
             </>
           ) : null}
-          <div className="flex gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-4">
             <Button variant="outline" onClick={() => setStep("upload")} disabled={progress !== null}>
+              <ArrowLeftIcon className="rtl:rotate-180" aria-hidden="true" />
               {t("import.back")}
             </Button>
-            <Button onClick={() => void upload()} disabled={!parsed || progress !== null}>
+            <Button size="lg" loading={progress !== null} disabled={!parsed} onClick={() => void upload()}>
+              {progress ? null : <UploadIcon aria-hidden="true" />}
               {progress
                 ? fill(t("import.uploading"), progress)
                 : t("import.upload")}
@@ -344,20 +379,26 @@ export function ImportWizard({ orgId, initialEntity }: { orgId: string; initialE
   )
 
   return (
-    <div className="space-y-4 p-4">
-      <h1 className="text-xl font-semibold">{t("import.title")}</h1>
+    <div className="flex max-w-4xl flex-col gap-6">
+      <PageHeader
+        title={t("import.title")}
+        actions={
+          <Link to="/organization/$orgId/data/import/history" params={{ orgId }} className={buttonVariants({ variant: "outline" })}>
+            <HistoryIcon aria-hidden="true" />
+            {t("import.history.title")}
+          </Link>
+        }
+      />
       {error ? (
         <Alert variant="destructive" role="alert">
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       ) : null}
-      <MultiStepFlow
-        className="max-w-4xl"
-        steps={STEPS}
-        current={step}
-        views={views}
-        formatLabel={(p) => fill(t("import.stepLabel"), p)}
-      />
+      <Card>
+        <CardContent>
+          <MultiStepFlow className="max-w-4xl" steps={STEPS} current={step} views={views} formatLabel={(p) => fill(t("import.stepLabel"), p)} />
+        </CardContent>
+      </Card>
     </div>
   )
 }

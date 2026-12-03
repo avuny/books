@@ -97,7 +97,7 @@ export interface StockCostingMoveLine {
   strict: boolean
 }
 
-type CostingResult = { ok: true; valueMinor?: bigint } | { ok: false; error: InventoryCostingErrorCode; msg: string }
+type CostingResult = { ok: true; valueMinor?: bigint; layerId?: string | null } | { ok: false; error: InventoryCostingErrorCode; msg: string }
 
 /** One value-out line (stock leaves the company: sale, purchase return, adjustment loss). */
 export interface StockCostingIssueLine {

@@ -37,6 +37,7 @@ export const sidebarOptionResources = {
   billOfMaterials: "bill-of-materials",
   warehouse: "warehouse",
   accounting: "accounting",
+  taxCode: "tax-code",
   organizationUser: "organization-user",
   // report: "report",
   // receipt: "receipt",
@@ -45,6 +46,12 @@ export const sidebarOptionResources = {
   opportunity: "opportunity",
   crmActivity: "crm-activity",
   campaign: "campaign",
+  employee: "employee",
+  hrDepartment: "hr-department",
+  hrPosition: "hr-position",
+  hrAttendance: "hr-attendance",
+  hrShift: "hr-shift",
+  hrHoliday: "hr-holiday",
 } as const satisfies Record<SidebarOptionName, string>
 
 export interface SidebarPermissionMapper {

@@ -10,6 +10,7 @@
     "IMPORT_FILE_EMPTY": "الملف لا يحتوي على صفوف",
     "IMPORT_FILE_UNREADABLE": "تعذّرت قراءة الملف",
     "IMPORT_ENTITY_UNSUPPORTED": "لا يمكن استيراد هذا النوع من البيانات بعد",
+    "IMPORT_MODE_UNSUPPORTED": "لا يمكن تحديث السجلات الموجودة من هذا النوع بالاستيراد",
     "IMPORT_MAPPING_INVALID": "الربط غير صالح",
     "IMPORT_PERMISSION_REVOKED": "تغيّرت صلاحياتك لذلك تم إيقاف الاستيراد مؤقتاً",
     "IMPORT_CONFIRMATION_REQUIRED": "اكتب عبارة التأكيد لترحيل الأرصدة الافتتاحية",
@@ -158,6 +159,8 @@
       "cancel": "إلغاء",
       "importing": "جارٍ الاستيراد... متبقي {remaining} صفًا",
       "created": "تم إنشاء: {count}",
+      "updated": "تم تحديثها: {count}",
+      "unchanged": "محدّثة مسبقاً: {count}",
       "failed": "فشل: {count}",
       "done": "اكتمل الاستيراد",
       "doneErrors": "اكتمل الاستيراد مع أخطاء",
@@ -248,14 +251,26 @@
     "sourceSystem": "من أين جاء الملف؟",
     "sourceSystems": {
       "generic": "مصدر آخر أو عام",
-      "quickbooks": "QuickBooks Online",
-      "zoho": "Zoho Books",
-      "odoo": "Odoo"
+      "layout_1": "QuickBooks Online",
+      "layout_2": "Zoho Books",
+      "layout_3": "Odoo"
     },
-    "sourceLooksLike": "يبدو أن هذا ملف من {system}. تغيير؟",
+    "sourceLooksLike": "يبدو أن هذا ملف من {system}.",
     "sourceUnsure": "تعذّر معرفة مصدر الملف، لذا سيُستخدم الربط العام. يمكنك اختيار نظام أدناه.",
+    "mode": "ماذا نفعل بالسجلات الموجودة مسبقاً",
+    "modes": {
+      "CREATE_ONLY": "إضافة سجلات جديدة فقط",
+      "UPDATE_ONLY": "تحديث السجلات الموجودة فقط",
+      "UPSERT": "تحديث الموجود وإضافة الجديد"
+    },
+    "modeHints": {
+      "CREATE_ONLY": "الصفوف المطابقة لسجل موجود تُرفض لأنها موجودة. لا يتغير أي سجل موجود.",
+      "UPDATE_ONLY": "الصفوف المطابقة لسجل موجود تحدّثه. الصفوف غير المطابقة تُرفض ولا يُضاف شيء جديد. تتغير الأعمدة التي ربطتها فقط.",
+      "UPSERT": "الصفوف المطابقة لسجل موجود تحدّثه. الصفوف غير المطابقة تُضاف كسجلات جديدة. تتغير الأعمدة التي ربطتها فقط."
+    },
     "sourceChosen": "اخترت {system}.",
     "sourceChange": "غيّر مصدر الملف",
+    "sourceChangeAction": "تغيير",
     "sourceSystemHint": "تُطابَق أسماء أعمدة النظام فقط حيث تظهر في وثائقه الرسمية.",
     "reconciliation": {
       "title": "المطابقة",
@@ -305,8 +320,10 @@
         "JOURNAL_NOT_POSTED": "قيد اليومية غير مرحّل",
         "JOURNAL_AMOUNT_DIFFERS": "مبلغ اليومية يختلف عن قيمة المخزون",
         "ACCOUNT_MAPPING_MISSING": "ربط حساب المخزون أو الرصيد الافتتاحي غير موجود",
-        "ACCOUNT_DIFFERS_FROM_MAPPING": "حسابات اليومية تختلف عن الربط"
-      }
+        "ACCOUNT_DIFFERS_FROM_MAPPING": "حسابات اليومية تختلف عن الربط",
+        "ROWS_OVER_LIMIT": "عدد الصفوف أكبر من أن يُفحص في طلب واحد على الخطة المجانية، فلم يتم التحقق من هذه المهمة. لا تُحتسب كمطابقة."
+      },
+      "expired": "حُذفت صفوف هذه المهمة المؤقتة فلا يمكن تشغيل فحص جديد. لا يوجد فحص محفوظ."
     }
   },
   "export": {

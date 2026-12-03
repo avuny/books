@@ -17,7 +17,9 @@ import {
   ListTreeIcon,
   LogOutIcon,
   MailIcon,
+  MegaphoneIcon,
   PackageIcon,
+  PercentIcon,
   ReceiptIcon,
   RulerIcon,
   Settings2Icon,
@@ -97,7 +99,9 @@ const ICON_MAP: Record<string, ComponentType<{ className?: string }>> = {
   "arrow-left-right": ArrowLeftRightIcon,
   "list-tree": ListTreeIcon,
   hammer: HammerIcon,
+  percent: PercentIcon,
   mail: MailIcon,
+  megaphone: MegaphoneIcon,
   organizationInvitation: MailIcon,
 }
 

@@ -1,4 +1,8 @@
 import {
+  attachmentTranslationsAr,
+  attachmentTranslationsEn,
+} from "@avuny/contracts/attachment"
+import {
   accountingTranslationsAr,
   accountingTranslationsEn,
 } from "@avuny/contracts/accounting"
@@ -19,6 +23,10 @@ import {
   batchTranslationsEn,
 } from "@avuny/contracts/batch"
 import {
+  campaignTranslationsAr,
+  campaignTranslationsEn,
+} from "@avuny/contracts/campaign"
+import {
   commonTranslationsAr,
   commonTranslationsEn,
 } from "@avuny/contracts/common"
@@ -34,6 +42,18 @@ import {
   dataExchangeTranslationsAr,
   dataExchangeTranslationsEn,
 } from "@avuny/contracts/data-exchange"
+import {
+  taxTranslationsAr,
+  taxTranslationsEn,
+} from "@avuny/contracts/tax"
+import {
+  employeeTranslationsAr,
+  employeeTranslationsEn,
+} from "@avuny/contracts/employee"
+import {
+  orgStructureTranslationsAr,
+  orgStructureTranslationsEn,
+} from "@avuny/contracts/org-structure"
 import {
   inventoryAdjustmentTranslationsAr,
   inventoryAdjustmentTranslationsEn,
@@ -150,6 +170,7 @@ export const resources = {
     accounting: accountingTranslationsEn,
     activity: activityTranslationsEn,
     batch: batchTranslationsEn,
+    campaign: campaignTranslationsEn,
     common: commonTranslationsEn,
     "assembly-cost-type": assemblyCostTypeTranslationsEn,
     "assembly-order": assemblyOrderTranslationsEn,
@@ -158,6 +179,8 @@ export const resources = {
     crm: leadTranslationsEn,
     dashboard: dashboardTranslationsEn,
     "data-exchange": dataExchangeTranslationsEn,
+    employee: employeeTranslationsEn,
+    "org-structure": orgStructureTranslationsEn,
     "inventory-adjustment": inventoryAdjustmentTranslationsEn,
     "inventory-costing": inventoryCostingTranslationsEn,
     "inventory-transfer": inventoryTransferTranslationsEn,
@@ -171,6 +194,7 @@ export const resources = {
     party: partyTranslationsEn,
     "payment-term": paymentTermTranslationsEn,
     "purchase-order": purchaseOrderTranslationsEn,
+    tax: taxTranslationsEn,
     "purchase-receipt": purchaseReceiptTranslationsEn,
     "purchase-return": purchaseReturnTranslationsEn,
     "purchase-shipment": purchaseShipmentTranslationsEn,
@@ -178,6 +202,7 @@ export const resources = {
     "sales-credit-note": salesCreditNoteTranslationsEn,
     "pos-sale": posSaleTranslationsEn,
     "sales-delivery": salesDeliveryTranslationsEn,
+    attachment: attachmentTranslationsEn,
     "sales-invoice": salesInvoiceTranslationsEn,
     "sales-order": salesOrderTranslationsEn,
     "stock-movement": stockMovementTranslationsEn,
@@ -194,6 +219,7 @@ export const resources = {
     accounting: accountingTranslationsAr,
     activity: activityTranslationsAr,
     batch: batchTranslationsAr,
+    campaign: campaignTranslationsAr,
     common: commonTranslationsAr,
     "assembly-cost-type": assemblyCostTypeTranslationsAr,
     "assembly-order": assemblyOrderTranslationsAr,
@@ -202,6 +228,8 @@ export const resources = {
     crm: leadTranslationsAr,
     dashboard: dashboardTranslationsAr,
     "data-exchange": dataExchangeTranslationsAr,
+    employee: employeeTranslationsAr,
+    "org-structure": orgStructureTranslationsAr,
     "inventory-adjustment": inventoryAdjustmentTranslationsAr,
     "inventory-costing": inventoryCostingTranslationsAr,
     "inventory-transfer": inventoryTransferTranslationsAr,
@@ -215,6 +243,7 @@ export const resources = {
     party: partyTranslationsAr,
     "payment-term": paymentTermTranslationsAr,
     "purchase-order": purchaseOrderTranslationsAr,
+    tax: taxTranslationsAr,
     "purchase-receipt": purchaseReceiptTranslationsAr,
     "purchase-return": purchaseReturnTranslationsAr,
     "purchase-shipment": purchaseShipmentTranslationsAr,
@@ -222,6 +251,7 @@ export const resources = {
     "sales-credit-note": salesCreditNoteTranslationsAr,
     "pos-sale": posSaleTranslationsAr,
     "sales-delivery": salesDeliveryTranslationsAr,
+    attachment: attachmentTranslationsAr,
     "sales-invoice": salesInvoiceTranslationsAr,
     "sales-order": salesOrderTranslationsAr,
     "stock-movement": stockMovementTranslationsAr,

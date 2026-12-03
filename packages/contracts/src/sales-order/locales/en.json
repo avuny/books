@@ -38,7 +38,9 @@
     "tax": "Tax",
     "taxRate": "Tax rate",
     "discountRate": "Discount rate",
-    "lineTotal": "Total"
+    "lineTotal": "Total",
+    "withheld": "Withheld by customer",
+    "netDue": "Net due"
   },
   "empty": {
     "title": "No sales orders",
@@ -76,6 +78,9 @@
     "SALES_ORDER_DISCOUNT_EXCEEDS_LINE": "A line discount cannot be more than the line amount",
     "SALES_ORDER_DISCOUNT_CONFLICT": "Use either a discount rate or a discount amount on a line, not both",
     "SALES_ORDER_CURRENCY_MISMATCH": "The order currency does not match the organization currency",
+    "SALES_ORDER_TAX_CONFLICT": "Use either a tax code or a tax rate on a line, not both",
+    "SALES_ORDER_TAX_REJECTED": "The tax for this order could not be calculated. Check that each tax code is active and has a rate for the order date",
+    "SALES_ORDER_LIMIT_REACHED": "You have reached this month's limit of sales orders for your plan",
     "SALES_ORDER_NUMBER_TAKEN": "Could not allocate a sales order number. Please try again",
     "SALES_ORDER_INSUFFICIENT_STOCK": "Not enough available stock to reserve the full quantity"
   },
@@ -116,7 +121,9 @@
     "rateConflict": "Use either a discount % or a discount amount on a line",
     "editTitle": "Edit sales order",
     "update": "Save changes",
-    "updating": "Saving…"
+    "updating": "Saving…",
+    "taxCode": "Tax code",
+    "taxCodeNone": "Legacy rate (no code)"
   },
   "labels": {
     "status": {

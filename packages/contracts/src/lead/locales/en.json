@@ -69,6 +69,10 @@
     "CRM_PARTY_ROLE_NOT_ACTIVE": "The linked customer is no longer active."
   },
   "fields": {
+    "campaign": {
+      "label": "Campaign",
+      "placeholder": "Select a campaign"
+    },
     "companyName": {
       "label": "Company",
       "placeholder": "e.g. Acme Corp"

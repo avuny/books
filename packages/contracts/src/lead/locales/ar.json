@@ -69,6 +69,10 @@
     "CRM_PARTY_ROLE_NOT_ACTIVE": "العميل المرتبط لم يعد نشطًا."
   },
   "fields": {
+    "campaign": {
+      "label": "الحملة",
+      "placeholder": "اختر حملة"
+    },
     "companyName": {
       "label": "الشركة",
       "placeholder": "مثال: شركة أكمي"

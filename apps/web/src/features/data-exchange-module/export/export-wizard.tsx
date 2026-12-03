@@ -1,9 +1,11 @@
 import { useMemo, useState } from "react"
 import { Link } from "@tanstack/react-router"
+import { DownloadIcon, HistoryIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 import { Alert, AlertDescription } from "@workspace/ui/components/alert"
-import { Button } from "@workspace/ui/components/button"
+import { Button, buttonVariants } from "@workspace/ui/components/button"
+import { Card, CardContent, CardFooter } from "@workspace/ui/components/card"
 import { Checkbox } from "@workspace/ui/components/checkbox"
 import { Label } from "@workspace/ui/components/label"
 import { NativeSelect, NativeSelectOption } from "@workspace/ui/components/native-select"
@@ -11,6 +13,7 @@ import { apiErrorMessage, fill } from "@workspace/ui/lib/api-error"
 import { DataExchangeErrorCode, type ExportSyncBody } from "@avuny/contracts"
 
 import { advanceExportJob, fetchExportFile, runSyncExport, startExportJob, useExportEntities } from "./export-api"
+import { PageHeader } from "../page-header"
 import { saveFile } from "./save-file"
 
 type Format = ExportSyncBody["format"]
@@ -93,20 +96,25 @@ export function ExportWizard({ orgId, initialEntity }: { orgId: string; initialE
   }
 
   return (
-    <div className="max-w-xl space-y-4">
-      <div className="flex items-center justify-between">
-        <h1 className="text-xl font-semibold">{t("export.title")}</h1>
-        <Link to="/organization/$orgId/data/export/history" params={{ orgId }} className="underline">
-          {t("export.history")}
-        </Link>
-      </div>
+    <div className="flex max-w-2xl flex-col gap-6">
+      <PageHeader
+        title={t("export.title")}
+        actions={
+          <Link to="/organization/$orgId/data/export/history" params={{ orgId }} className={buttonVariants({ variant: "outline" })}>
+            <HistoryIcon aria-hidden="true" />
+            {t("export.history")}
+          </Link>
+        }
+      />
       {error ? (
         <Alert variant="destructive">
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       ) : null}
       {!isLoading && entities.length === 0 ? <p>{t("export.noEntities")}</p> : null}
-      <div className="space-y-1">
+      <Card>
+        <CardContent className="flex flex-col gap-5">
+      <div className="space-y-1.5">
         <Label htmlFor="export-entity">{t("export.entity")}</Label>
         <NativeSelect
           id="export-entity"
@@ -155,8 +163,8 @@ export function ExportWizard({ orgId, initialEntity }: { orgId: string; initialE
             <Checkbox id="export-inactive" checked={includeInactive} onCheckedChange={(v) => setIncludeInactive(v === true)} />
             <Label htmlFor="export-inactive">{t("export.includeInactive")}</Label>
           </div>
-          <fieldset className="space-y-1">
-            <legend className="text-sm font-medium">{t("export.fields")}</legend>
+          <fieldset className="flex flex-col gap-2">
+            <legend className="mb-1 text-sm font-medium">{t("export.fields")}</legend>
             {fields.map((f) => (
               <div key={f.key} className="flex items-center gap-2">
                 <Checkbox id={`f-${f.key}`} checked={selected.has(f.key)} onCheckedChange={() => toggle(f.key)} />
@@ -164,13 +172,21 @@ export function ExportWizard({ orgId, initialEntity }: { orgId: string; initialE
               </div>
             ))}
           </fieldset>
-          <Button disabled={busy || ordered.length === 0} onClick={() => void run()}>
-            {busy ? t("export.running") : t("export.download")}
-          </Button>
         </>
       ) : null}
-      {message ? <p>{message}</p> : null}
-      {rows !== null ? <p>{fill(t("export.rows"), { count: rows })}</p> : null}
+        </CardContent>
+        {current ? (
+          <CardFooter className="flex flex-wrap items-center justify-between gap-3 border-t bg-muted/50">
+            <p className="text-sm text-muted-foreground" aria-live="polite">
+              {message ?? (rows !== null ? fill(t("export.rows"), { count: rows }) : "")}
+            </p>
+            <Button size="lg" loading={busy} disabled={ordered.length === 0} onClick={() => void run()}>
+              {busy ? null : <DownloadIcon aria-hidden="true" />}
+              {busy ? t("export.running") : t("export.download")}
+            </Button>
+          </CardFooter>
+        ) : null}
+      </Card>
     </div>
   )
 }

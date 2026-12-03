@@ -9,9 +9,9 @@ const INVOICE1 = "22222222-2222-4222-8222-222222222222"
 const INVOICE2 = "33333333-3333-4333-8333-333333333333"
 
 const invoice = (id: string, over: Record<string, unknown> = {}, paidAmount = 0): PayableInvoice =>
-  ({ invoice: { id, status: "POSTED", partyId: CUSTOMER, totalAmount: 57000, currency: "EGP", ...over }, paidAmount }) as unknown as PayableInvoice
+  ({ invoice: { id, status: "POSTED", partyId: CUSTOMER, totalAmount: 57000, withheldAmount: 0, currency: "EGP", ...over }, paidAmount }) as unknown as PayableInvoice
 
-function setup(opts: { allowed?: boolean; invoices?: PayableInvoice[] } = {}) {
+function setup(opts: { quota?: any; allowed?: boolean; invoices?: PayableInvoice[] } = {}) {
   const payments = new Map<string, any>()
   const invoices = opts.invoices ?? [invoice(INVOICE1), invoice(INVOICE2, {}, 7000)]
   const repository = {
@@ -36,6 +36,7 @@ function setup(opts: { allowed?: boolean; invoices?: PayableInvoice[] } = {}) {
   const reverseJournalEntry = vi.fn(async () => ({ success: true, data: { id: "je-2" } }))
   const deps: CustomerPaymentServiceDeps = {
     repository,
+    quota: opts.quota,
     customers: { assertActiveCustomer: async () => ({ ok: true }) },
     accounting: { postBusinessEvent, reverseJournalEntry } as any,
     permissions: { check: async () => opts.allowed ?? true },
@@ -67,12 +68,37 @@ describe("customer payment service", () => {
     expect(res.data.allocations).toHaveLength(2)
   })
 
+  it("consumes one payment quota unit on create and none when skipQuota is set", async () => {
+    const calls: any[] = []
+    const { service } = setup({ quota: { consume: async (_tx: any, i: any) => (calls.push(i), { ok: true as const }) } })
+    const lines = [{ salesInvoiceId: INVOICE1, amountMinor: "20000" }]
+    const res = await service.create(ACTOR, ORG, input(lines))
+    expect(res.success && calls).toEqual([{ orgId: ORG, documentId: res.success ? res.data.id : "" }])
+    await service.create(ACTOR, ORG, input(lines), { skipQuota: true })
+    expect(calls).toHaveLength(1)
+  })
+
+  it("refuses with CUSTOMER_PAYMENT_LIMIT_REACHED when the quota is used up", async () => {
+    const { service } = setup({ quota: { consume: async () => ({ ok: false as const, limit: 100, used: 100 }) } })
+    const res = await service.create(ACTOR, ORG, input([{ salesInvoiceId: INVOICE1, amountMinor: "20000" }]))
+    expect(res.success).toBe(false)
+    if (!res.success) expect(res.error).toBe("CUSTOMER_PAYMENT_LIMIT_REACHED")
+  })
+
   it("blocks paying more than what is outstanding (partial earlier payments count)", async () => {
     const { service } = setup()
     const ok1 = await service.create(ACTOR, ORG, input([{ salesInvoiceId: INVOICE2, amountMinor: "50000" }]))
     expect(ok1.success).toBe(true)
     const res = await service.create(ACTOR, ORG, input([{ salesInvoiceId: INVOICE2, amountMinor: "50001" }]))
     expect(!res.success && res.error).toBe("CUSTOMER_PAYMENT_EXCEEDS_OUTSTANDING")
+  })
+
+  it("caps a payment at the total less the withheld amount", async () => {
+    const { service } = setup({ invoices: [invoice(INVOICE1, { withheldAmount: 1000 })] })
+    const res = await service.create(ACTOR, ORG, input([{ salesInvoiceId: INVOICE1, amountMinor: "56001" }]))
+    expect(!res.success && res.error).toBe("CUSTOMER_PAYMENT_EXCEEDS_OUTSTANDING")
+    const ok1 = await service.create(ACTOR, ORG, input([{ salesInvoiceId: INVOICE1, amountMinor: "56000" }]))
+    expect(ok1.success).toBe(true)
   })
 
   it("blocks unposted invoices, another customer's invoices and duplicates", async () => {

@@ -13,6 +13,7 @@ import type {
   AssemblyOrderOutput,
   NewAssemblyOrder,
   NewAssemblyOrderComponent,
+  NewAssemblyOrderConsumption,
   NewAssemblyOrderCostLine,
   NewAssemblyOrderOutput,
   Tx,
@@ -85,6 +86,47 @@ export interface AssemblyOrderRepository {
     tx: Tx
   ): Promise<void>
   markCancelled(orgId: string, id: string, now: Date, tx: Tx): Promise<void>
+  insertConsumptions(orgId: string, rows: readonly Omit<NewAssemblyOrderConsumption, "orgId" | "id" | "createdAt" | "updatedAt">[], tx: Tx): Promise<void>
+  updateOutputResult(
+    orgId: string,
+    outputId: string,
+    patch: Partial<Pick<NewAssemblyOrderOutput, "resultBatchId" | "resultMovementLineId" | "resultCostLayerId" | "resultValueMinor">>,
+    tx: Tx
+  ): Promise<void>
+  markPosted(
+    orgId: string,
+    id: string,
+    patch: Partial<
+      Pick<
+        NewAssemblyOrder,
+        | "status"
+        | "currency"
+        | "materialCostMinor"
+        | "additionalCostMinor"
+        | "totalCostMinor"
+        | "consumeMovementId"
+        | "produceMovementId"
+        | "journalEntryId"
+        | "postedAt"
+        | "postedBy"
+        | "updatedBy"
+      >
+    >,
+    tx: Tx
+  ): Promise<void>
+  markReversed(
+    orgId: string,
+    id: string,
+    patch: Pick<NewAssemblyOrder, "status" | "reversedAt" | "reversedBy" | "reverseReason" | "updatedBy">,
+    tx: Tx
+  ): Promise<void>
+  /** Distinct source refs of posted movements that took the output item out of its location
+   * (and batch, when tracked) after the produce movement: the documents that used the output (R28.2). */
+  findOutputUsages(
+    orgId: string,
+    output: { itemId: string; toLocationId: string; batchId: string | null; produceMovementId: string },
+    tx: Tx
+  ): Promise<{ sourceType: string | null; sourceRef: string | null }[]>
   deleteDraft(orgId: string, id: string, tx: Tx): Promise<void>
   /** Names for DTOs. */
   itemNames(orgId: string, ids: readonly string[], tx?: Tx): Promise<Map<string, string>>
@@ -100,6 +142,8 @@ export interface AssemblyItemInfo {
   isActive: boolean
   isInventoryTracked: boolean
   canAssembled: boolean
+  isBatchTracked: boolean
+  isExpiryTracked: boolean
   baseUnitId: string
   unitCollectionId: string
   costPrice: string | null
@@ -171,6 +215,121 @@ export interface AssemblyOrgPort {
   findSettings(orgId: string, tx?: Tx): Promise<{ currency: string; timezone: string } | null>
 }
 
+export interface AssemblyBatchPort {
+  /** Batches with stock at a location, with their issuable flag (same source the stock engine uses, R12). */
+  listAllocatable(
+    orgId: string,
+    itemId: string,
+    locationId: string,
+    tx?: Tx
+  ): Promise<{ batchId: string; available: string; expiresOn: string | null; receivedAt: string; issuable: boolean }[]>
+  /** Finds batches by id for validation (explicitly chosen batches). */
+  findForPosting(
+    orgId: string,
+    ids: readonly string[],
+    tx?: Tx
+  ): Promise<Map<string, { itemId: string; status: string; expiresOn: string | null }>>
+  /** Creates or reuses the output batch (R13). */
+  ensureBatches(
+    orgId: string,
+    itemId: string,
+    specs: readonly { number: string; manufacturedOn?: string | null; expiresOn?: string | null }[],
+    tx?: Tx
+  ): Promise<{ success: boolean; data?: { id: string; batchNumber: string }[] }>
+}
+
+export interface AssemblyExpiryPort {
+  /** Default shelf life of an expiry tracked item (R14). */
+  findExpirySettings(
+    orgId: string,
+    itemId: string,
+    tx?: Tx
+  ): Promise<{ defaultShelfLifeValue: number | null; defaultShelfLifeUnit: string | null } | null>
+}
+
+/** The stock engine the posting runs through (SPEC 2.2). */
+export interface AssemblyStockPort {
+  /** Reverses a posted movement (stock-movement service): a movement reverses once, never a reversal. */
+  reverse(
+    actorId: string | null,
+    orgId: string,
+    movementId: string,
+    input: { note?: string | undefined },
+    tx: Tx
+  ): Promise<{ success: boolean; data?: any; error?: string; msg?: string }>
+  post(
+    actorId: string | null,
+    orgId: string,
+    input: {
+      type: "assembly_consume" | "assembly_produce"
+      sourceType: string
+      sourceId: string
+      sourceRef: string
+      currency: string
+      lines: {
+        itemId: string
+        batchId?: string | undefined
+        fromLocationId?: string | undefined
+        toLocationId?: string | undefined
+        quantity: string
+        cost?: { source: "INHERITED"; fromMovementId: string; additionalValueMinor?: string | undefined } | undefined
+      }[]
+    },
+    tx: Tx,
+    opts?: { engineCosted?: boolean }
+  ): Promise<{ success: boolean; data?: any; error?: string; msg?: string }>
+}
+
+export interface AssemblyAccountingPort {
+  /** True when the assembly date falls in a closed accounting period (R24). */
+  isPeriodClosed(orgId: string, date: string, tx?: Tx): Promise<boolean>
+  /** True when the organization maps the given account mapping key (R2 of section 9.2). */
+  hasMapping(orgId: string, mappingKey: string, tx?: Tx): Promise<boolean>
+  postBusinessEvent(
+    actorId: string | null,
+    orgId: string,
+    event: {
+      event: "assembly_cost"
+      sourceId: string
+      sourceRef?: string | undefined
+      date: string
+      description?: string | undefined
+      amountMinor: string
+    },
+    tx?: Tx
+  ): Promise<{ success: boolean; data?: { id: string }; error?: string; msg?: string }>
+  /** Reverses a posted journal entry (the absorbed-cost entry of a reversed order). */
+  reverseJournalEntry(
+    actorId: string,
+    orgId: string,
+    id: string,
+    input: { description?: string | undefined },
+    tx?: Tx
+  ): Promise<{ success: boolean; data?: { id: string }; error?: string; msg?: string }>
+}
+
+export interface AssemblyCostingPort {
+  /** Layers one inbound movement line created (the output layer of a produce line). */
+  getLayersBySourceLine(
+    orgId: string,
+    sourceMovementLineId: string,
+    tx: Tx
+  ): Promise<{ id: string; receivedQty: string; remainingQty: string }[]>
+  /** Depletes exactly the layers one earlier movement line created (engine side of a produce reversal). */
+  consumeLayersOfSourceLine(
+    input: { orgId: string; sourceMovementLineId: string; qty: string; outgoingMovementLineId: string },
+    tx: Tx
+  ): Promise<{ uncoveredQty: string }>
+  /** Undoes every allocation one outgoing line made (engine side of a consume reversal). */
+  restoreAllocationsOfLine(orgId: string, outgoingMovementLineId: string, tx: Tx): Promise<number>
+  /** True when the item costs by weighted average (the movement reversal costs it by itself). */
+  isWeightedAverage(orgId: string, itemId: string, tx: Tx): Promise<boolean>
+}
+
+export interface AssemblyQuotaPort {
+  consume(tx: Tx, input: { orgId: string; documentId: string }): Promise<{ ok: boolean }>
+}
+
 export interface AssemblyOrderServiceDeps {
   repository: AssemblyOrderRepository
   items: AssemblyItemPort
@@ -179,6 +338,12 @@ export interface AssemblyOrderServiceDeps {
   costTypes: AssemblyCostTypePort
   inventory: AssemblyInventoryPort
   orgs: AssemblyOrgPort
+  batches?: AssemblyBatchPort
+  itemExpiry?: AssemblyExpiryPort
+  stock?: AssemblyStockPort
+  costing?: AssemblyCostingPort
+  accounting?: AssemblyAccountingPort
+  quota?: AssemblyQuotaPort
   now?: () => Date
   permissions: {
     check(actor: { userId: string }, action: PermissionKey, scope: { resourceId: string; orgId: string }): Promise<boolean>

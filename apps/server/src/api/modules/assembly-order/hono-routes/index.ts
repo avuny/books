@@ -12,6 +12,7 @@ import {
   CreateAssemblyOrderSchema,
   AssemblyTraceResponseSchema,
   PreviewAssemblyOrderSchema,
+  ReverseAssemblyOrderSchema,
   RoleErrorCode,
   UpdateAssemblyOrderSchema,
   type PermissionKey,
@@ -159,6 +160,28 @@ export const createAssemblyOrderRoutes = ({ service, requireAuth, requirePermiss
   router.openapi(cancel, async (c) => {
     const { orgId, id } = c.req.valid("param")
     return run(c, 200, await service.cancel(c.get("user").id, orgId, id))
+  })
+
+  const postOrder = createRoute({
+    ...base("post:assembly-order", "post", "/organizations/{orgId}/assembly-orders/{id}/post", "postAssemblyOrder", "Post a draft assembly order (consume, produce, journal)"),
+    request: { params: ids },
+    responses: { 200: jsonOk("Assembly order posted", AssemblyOrderDetailDtoSchema), ...common },
+  })
+  router.use(honoPath(postOrder.path), requireAuth)
+  router.openapi(postOrder, async (c) => {
+    const { orgId, id } = c.req.valid("param")
+    return run(c, 200, await service.post(c.get("user").id, orgId, id))
+  })
+
+  const reverse = createRoute({
+    ...base("reverse:assembly-order", "post", "/organizations/{orgId}/assembly-orders/{id}/reverse", "reverseAssemblyOrder", "Reverse a posted assembly order (whole output must be untouched)"),
+    request: { params: ids, body: { content: { "application/json": { schema: ReverseAssemblyOrderSchema } } } },
+    responses: { 200: jsonOk("Assembly order reversed", AssemblyOrderDetailDtoSchema), ...common },
+  })
+  router.use(honoPath(reverse.path), requireAuth)
+  router.openapi(reverse, async (c) => {
+    const { orgId, id } = c.req.valid("param")
+    return run(c, 200, await service.reverse(c.get("user").id, orgId, id, c.req.valid("json")))
   })
 
   const trace = createRoute({

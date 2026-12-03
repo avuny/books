@@ -16,7 +16,8 @@
     "VENDOR_PAYMENT_AMOUNT_NOT_POSITIVE": "Amounts must be greater than zero",
     "VENDOR_PAYMENT_EXCEEDS_OUTSTANDING": "A payment is more than what is still owed on the bill",
     "VENDOR_PAYMENT_POSTING_FAILED": "Posting the payment failed. Nothing was changed. Please try again",
-    "VENDOR_PAYMENT_NUMBER_TAKEN": "Could not allocate a payment number. Please try again"
+    "VENDOR_PAYMENT_NUMBER_TAKEN": "Could not allocate a payment number. Please try again",
+    "VENDOR_PAYMENT_LIMIT_REACHED": "You have reached this month's limit of vendor payments for your plan"
   },
   "labels": {
     "status": {

@@ -133,7 +133,13 @@
       "PREPAID_EXPENSES": "مصروفات مدفوعة مقدمًا",
       "LONG_TERM_LOANS": "القروض طويلة الأجل",
       "INVENTORY_VALUATION_ADJUSTMENT": "تسوية تقييم المخزون",
-      "PURCHASE_PRICE_VARIANCE": "فروق أسعار الشراء"
+      "PURCHASE_PRICE_VARIANCE": "فروق أسعار الشراء",
+      "ASSEMBLY_COST_ABSORBED": "التكلفة التصنيعية المستنفدة",
+      "WITHHOLDING_TAX_RECEIVABLE": "ضريبة الخصم من المنبع المستحقة القبض",
+      "WITHHOLDING_TAX_PAYABLE": "ضريبة الخصم من المنبع المستحقة الدفع",
+      "TAX_PAYABLE_OTHER": "ضرائب أخرى مستحقة الدفع",
+      "TAX_EXPENSE_NONRECOVERABLE": "مصروف الضريبة غير القابلة للاسترداد",
+      "INCOME_TAX_PAYABLE_EMPLOYEES": "ضريبة دخل الرواتب المستحقة الدفع"
     },
     "sourceTypes": {
       "manual": "قيد يدوي",

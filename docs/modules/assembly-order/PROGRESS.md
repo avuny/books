@@ -37,16 +37,16 @@ Phases 2 and 3 belong to the cost type and bill of materials modules. Phase 4 st
 |---|---|---|---|
 | P0-01 | Close open decisions with the owner | Decision log filled | [ ] |
 | P0-02 | Run SPEC section 13.2 checks and record results | Each check has a result in the verification log | [ ] |
-| P1-01 | Mapping key `ASSEMBLY_COST_ABSORBED`, account 5600 as contra expense, template `assembly_cost`, source type, per account journal builder | Unit test for the template and the netting; chart test | [ ] |
-| P1-02 | Backfill for existing organizations (code collision rule) | Test with a taken code 5600 | [ ] |
-| P1-03 | Use the central costing engine API (consume lines return cost, produce with inherited cost). No own costing code. | Unit and integration tests after inventory-costing gate 6 | [ ] |
+| P1-01 | Mapping key `ASSEMBLY_COST_ABSORBED`, account 5600 as contra expense, template `assembly_cost`, source type, per account journal builder | Unit test for the template and the netting; chart test | [x] |
+| P1-02 | Backfill for existing organizations (code collision rule) | Test with a taken code 5600 | [x] |
+| P1-03 | Use the central costing engine API (consume lines return cost, produce with inherited cost). No own costing code. | Unit and integration tests after inventory-costing gate 6 | [x] |
 | P4-01 | Contracts, registry entry, locales, schema, migration | Section 5 and 6 reviewed against code | [x] |
 | P4-02 | Repository, number generation, create, update, delete, cancel | AC1, AC3 | [~] |
 | P4-03 | BOM scaling and preview | AC2 | [~] |
-| P5-01 | Component batch pick and availability check | AC5, AC10 | [ ] |
-| P5-02 | Post: movements, layers, output batch, order update | AC4, AC6, AC7, AC9 | [ ] |
-| P5-03 | Journal for additional cost | AC8 | [ ] |
-| P6-01 | Reverse | AC11, AC12 | [ ] |
+| P5-01 | Component batch pick and availability check | AC5, AC10 | [x] |
+| P5-02 | Post: movements, layers, output batch, order update | AC4, AC6, AC7, AC9 | [x] |
+| P5-03 | Journal for additional cost | AC8 | [x] |
+| P6-01 | Reverse | AC11, AC12 | [~] Built: `POST /assembly-orders/{id}/reverse` (R27 status gate, R28 untouched-output checks, R29 reverse order: produce, consume layers, consume movement, allocations, journal, mark). Unit tests and integration test in CI. Open: web UI is phase 7. |
 | P7-01 | List, form, detail, actions | AC16 | [~] |
 | P7-02 | Item details panels, trace view, stock movement labels check | AC17 | [ ] |
 | P8-01 | Reconciliation tests and job, reports | AC15 | [ ] |
@@ -62,11 +62,11 @@ Same ids as README section 5. Defaults apply until the owner answers.
 | Q4 | DECIDED: Manufacturing Cost Absorbed 5600, contra expense, variance tracking and period end treatment | decided | owner, 2026-11-27 (WhatsApp) |
 | Q5 | DECIDED: one warehouse per order, stock moves by transfer first | decided | owner, 2026-12-01 (WhatsApp wamid.HBgMMjAxMDI3MTAyNjgzFQIAEhggQUNGNjVEMzQ0NERFMzMwN0VBQTc3MDE4RjNEQjA1QkYA via main) |
 | Q6 | DECIDED: output expiry from shelf life, capped by the earliest component expiry, user may shorten | decided | owner, 2026-12-01 (WhatsApp wamid.HBgMMjAxMDI3MTAyNjgzFQIAEhggQUNGNjVEMzQ0NERFMzMwN0VBQTc3MDE4RjNEQjA1QkYA via main) |
-| Q7 | No service items as components | open (bot-proposed default) | no response yet |
+| Q7 | No service items as components | **DECIDED** (owner, 2026-12-02) | no service lines; packaging stays stock items, labor/packing/overhead are cost types |
 | Q9 | DECIDED: reverse only when the whole output is untouched, disassembly is a separate future document | decided | owner, 2026-11-27 (WhatsApp) |
 | Q10 | DECIDED: assembly date today or earlier, open period; **"today" judged in the organization's time zone, never UTC** (owner's build note) | decided | owner, 2026-12-01 (WhatsApp wamid.HBgMMjAxMDI3MTAyNjgzFQIAEhggQUNGNjVEMzQ0NERFMzMwN0VBQTc3MDE4RjNEQjA1QkYA via main) |
-| Q14 | Role defaults: inventory roles can post | open (bot-proposed default) | no response yet |
-Q8, Q11, Q12, Q13: see README section 5. Q8 and Q12 are decided (owner, 2026-12-01): output available by default with a per-order quarantine switch later, and the Labor/Overhead seed confirmed.
+| Q14 | Role defaults: inventory roles can post | **DECIDED** (owner, 2026-12-02) | confirmed; server-enforced, posted assemblies never directly editable or deletable, corrections via reversal |
+Q8, Q11, Q12, Q13: see README section 5. Q8 and Q12 are decided (owner, 2026-12-01): output available by default with a per-order quarantine switch later, and the Labor/Overhead seed confirmed. Q11 and Q13 are decided (owner, 2026-12-02): no BOM versioning, orders keep an immutable snapshot of BOM lines, quantities, units and cost info at draft time with BOM changes in the audit log; posting never updates the item's default cost_price, actual cost is recorded and estimated versus last actual cost stays available for reporting.
 
 ## Deviations
 | # | Deviation | Why | Where |

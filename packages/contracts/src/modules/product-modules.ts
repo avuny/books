@@ -37,6 +37,7 @@ export const PRODUCT_MODULE_KEYS = [
   "hr_self_service",
   "hr_reports",
   "hr_extras",
+  "tax",
 ] as const
 
 export type ProductModuleKey = (typeof PRODUCT_MODULE_KEYS)[number]
@@ -195,6 +196,11 @@ export const PRODUCT_MODULES = {
         reason:
           "Sales orders reference payment terms, which live in the purchasing product (shared party tables, SPEC 2.4).",
       },
+      {
+        module: "tax",
+        reason:
+          "Sales orders and invoices resolve tax codes, rates and withholding through the tax service (TaxCalculationPort); without tax, lines keep the legacy typed rate.",
+      },
     ],
     switchable: true,
     defaultOn: false,
@@ -243,7 +249,11 @@ export const PRODUCT_MODULES = {
     switchable: true,
     defaultOn: false,
     showLocked: true,
-    plannedModules: ["assembly", "bill_of_materials", "assembly_order"],
+    // Single-step assembly (bill of materials, assembly orders, cost types) is built and lives under
+    // the Inventory product module, with its monthly quota on every plan. This product module is
+    // reserved for the advanced items that do not exist yet: production orders with work in
+    // progress (docs/modules/assembly/STAGED-PRODUCTION.md) and disassembly. It gates nothing today.
+    plannedModules: ["assembly_production_order", "assembly_disassembly_order"],
   },
   /**
    * HR suite (issue #462, PR 1 Phase 0): 12 independently switchable
@@ -257,16 +267,21 @@ export const PRODUCT_MODULES = {
   hr_core: {
     label: { en: "HR", ar: "الموارد البشرية" },
     dependsOn: ["core"],
+    softDependsOn: [
+      {
+        module: "purchasing",
+        reason:
+          "Employee records may link to a vendor party (D-HR-2); the link is validated through the party module (employee/deps.ts), and party is shared by the sales and purchasing products, so the edge is declared for both.",
+      },
+      {
+        module: "sales",
+        reason:
+          "Employee records may link to a party (D-HR-2); the link is validated through the party module (employee/deps.ts), and party is shared by the sales and purchasing products, so the edge is declared for both.",
+      },
+    ],
     switchable: true,
     defaultOn: false,
     showLocked: true,
-    plannedModules: [
-      "employee",
-      "hr_department",
-      "hr_position",
-      "hr_branch",
-      "hr_grade",
-    ],
   },
   hr_attendance: {
     label: { en: "Attendance", ar: "الحضور" },
@@ -274,7 +289,6 @@ export const PRODUCT_MODULES = {
     switchable: true,
     defaultOn: false,
     showLocked: true,
-    plannedModules: ["hr_attendance", "hr_shift", "hr_holiday"],
   },
   hr_leave: {
     label: { en: "Leave", ar: "الإجازات" },
@@ -426,6 +440,34 @@ export const PRODUCT_MODULES = {
     defaultOn: false,
     showLocked: true,
     plannedModules: ["hr_asset", "hr_letter", "hr_disciplinary"],
+  },
+  /**
+   * Tax (issue #479, docs/modules/tax/REGISTRY.md): standalone product
+   * module, replaces `feature.tax_rates` (D-TAX-9).
+   */
+  tax: {
+    label: { en: "Tax", ar: "الضرائب" },
+    dependsOn: ["core"],
+    softDependsOn: [
+      {
+        module: "accounting",
+        reason:
+          "Tax posting journals are posted when Accounting is on, and posting is refused with a clear code when off.",
+      },
+      {
+        module: "sales",
+        reason:
+          "Sales documents consume tax codes and rates resolved by the tax service; without sales there are no sales documents to tax.",
+      },
+      {
+        module: "purchasing",
+        reason:
+          "Purchasing documents consume tax codes and rates resolved by the tax service; without purchasing there are no purchasing documents to tax.",
+      },
+    ],
+    switchable: true,
+    defaultOn: true, // D-TAX-9: on by default for new organizations.
+    showLocked: true,
   },
 } as const satisfies Record<ProductModuleKey, unknown> as Record<
   ProductModuleKey,

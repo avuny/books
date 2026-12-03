@@ -10,6 +10,7 @@ import {
   warehouses,
   type Tx,
 } from "@avuny/db"
+import { consumeDocumentQuota } from "@avuny/entitlements"
 import { db } from "../../db.js"
 import { activityLogService } from "../activity-log/index.js"
 import { createInventoryProjection } from "../inventory-projection/index.js"
@@ -140,6 +141,10 @@ export function getPurchaseOrderService(): PurchaseOrderService {
     suppliers: supplierAdapter,
     paymentTerms: paymentTermAdapter,
     orgSettings: orgSettingsAdapter,
+    quota: {
+      consume: (tx, input) =>
+        consumeDocumentQuota(tx, { ...input, quotaKey: "limit.purchase_orders_per_month", source: "user" }),
+    },
     projection: createInventoryProjection({ db }),
     permissions: permissionChecker,
     activityLog: { record: (entry) => activityLogService.log(entry as any) },

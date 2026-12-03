@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest"
+import { FakeTax } from "../sales-order/testing.js"
 import { createSalesInvoiceService } from "./sales-invoice.service.js"
 import type { InvoiceableDeliveryLine, SalesInvoiceRepository, SalesInvoiceServiceDeps } from "./sales-invoice.types.js"
 
@@ -15,6 +16,7 @@ const deliveryLine = (over: Partial<InvoiceableDeliveryLine> = {}): InvoiceableD
     delivery: { id: "dl-1", number: "DEL-000001", status: "POSTED", partyId: CUSTOMER, currency: "EGP", salesOrderId: SO },
     orderLine: {
       id: "sol-1",
+      orderedQty: "10",
       orderedBaseQty: "10",
       invoicedBaseQty: "0",
       unitPrice: 10000,
@@ -26,7 +28,7 @@ const deliveryLine = (over: Partial<InvoiceableDeliveryLine> = {}): InvoiceableD
     ...over,
   }) as unknown as InvoiceableDeliveryLine
 
-function setup(opts: { allowed?: boolean; credited?: boolean; arInvoices?: any[]; statement?: any; ledger?: string; lines?: InvoiceableDeliveryLine[]; orderStatus?: string; paid?: boolean; payments?: any } = {}) {
+function setup(opts: { allowed?: boolean; credited?: boolean; arInvoices?: any[]; statement?: any; ledger?: string; lines?: InvoiceableDeliveryLine[]; orderStatus?: string; paid?: boolean; payments?: any; quota?: any; tax?: FakeTax } = {}) {
   const invoices = new Map<string, any>()
   const lines = opts.lines ?? [deliveryLine()]
   const counters: Record<string, string> = { "sol-1": "0" }
@@ -44,6 +46,7 @@ function setup(opts: { allowed?: boolean; credited?: boolean; arInvoices?: any[]
     updateHeader: async (_o: string, id: string, patch: any) => void Object.assign(invoices.get(id).row, patch),
     replaceLines: async (_o: string, id: string, ls: any[]) => {
       invoices.get(id).lines = ls.map((l, i) => ({ id: `il-${i}`, salesInvoiceId: id, ...l }))
+      return invoices.get(id).lines.map((l: any) => ({ id: l.id, lineNo: l.lineNo }))
     },
     hasPostedPayments: async () => opts.paid ?? false,
     hasPostedCreditNotes: async () => opts.credited ?? false,
@@ -70,9 +73,11 @@ function setup(opts: { allowed?: boolean; credited?: boolean; arInvoices?: any[]
       get: async () => null,
     },
     accounting: { postBusinessEvent, reverseJournalEntry } as any,
+    tax: opts.tax as any,
     permissions: { check: async () => opts.allowed ?? true },
     activityLog: { record: async () => undefined },
     payments: opts.payments as any,
+    quota: opts.quota,
   }
   return { service: createSalesInvoiceService(deps), invoices, counters, postBusinessEvent, reverseJournalEntry }
 }
@@ -82,6 +87,25 @@ describe("sales invoice service", () => {
     const { service } = setup({ allowed: false })
     const res = await service.createFromDelivery(ACTOR, ORG, "dl-1", { invoiceDate: "2026-11-26" })
     expect(res.success).toBe(false)
+  })
+
+  it("consumes one invoice quota unit on create, none when skipQuota is set", async () => {
+    const calls: any[] = []
+    const quota = { consume: async (_tx: any, i: any) => (calls.push(i), { ok: true as const }) }
+    const first = setup({ quota })
+    const a = await first.service.createFromDelivery(ACTOR, ORG, "dl-1", { invoiceDate: "2026-11-26" })
+    expect(a.success && calls).toEqual([{ orgId: ORG, documentId: a.success ? a.data.id : "" }])
+    calls.length = 0
+    const second = setup({ quota })
+    await second.service.createFromDelivery(ACTOR, ORG, "dl-1", { invoiceDate: "2026-11-26" }, { skipQuota: true })
+    expect(calls).toHaveLength(0)
+  })
+
+  it("refuses with SALES_INVOICE_LIMIT_REACHED when the quota is used up", async () => {
+    const { service } = setup({ quota: { consume: async () => ({ ok: false as const, limit: 50, used: 50 }) } })
+    const res = await service.createFromDelivery(ACTOR, ORG, "dl-1", { invoiceDate: "2026-11-26" })
+    expect(res.success).toBe(false)
+    if (!res.success) expect(res.error).toBe("SALES_INVOICE_LIMIT_REACHED")
   })
 
   it("creates a draft from a delivery at the order's price, discount and tax, due per the default term", async () => {
@@ -310,6 +334,82 @@ describe("sales invoice service", () => {
     it("needs read permission", async () => {
       const { service } = setup({ allowed: false })
       expect((await service.arAging(ACTOR, ORG)).success).toBe(false)
+    })
+  })
+
+  describe("tax codes (tax module M1)", () => {
+    const VAT = "aaaaaaaa-0000-4000-a000-000000000001"
+    const WHT = "aaaaaaaa-0000-4000-a000-000000000003"
+    const INC = "aaaaaaaa-0000-4000-a000-000000000002"
+    const fakeTax = () => {
+      const tax = new FakeTax()
+      // Test fixtures only. These are not statutory figures.
+      tax.codes.set(VAT, { behavior: "ADDED", bps: 1000 })
+      tax.codes.set(WHT, { behavior: "WITHHELD", bps: 500 })
+      tax.codes.set(INC, { behavior: "INCLUDED", bps: 1000 })
+      return tax
+    }
+    const coded = (code: string) =>
+      deliveryLine({ orderLine: { ...deliveryLine().orderLine, taxCodeId: code, taxRateBps: 0, taxAmount: 0 } as any })
+
+    it("prices a code line at the invoice date and keeps the code on the invoice line", async () => {
+      const tax = fakeTax()
+      const { service } = setup({ tax, lines: [coded(VAT)] })
+      const res = await service.createFromDelivery(ACTOR, ORG, "dl-1", { invoiceDate: "2026-12-02" })
+      expect(res.success).toBe(true)
+      if (!res.success) return
+      expect(tax.calls[0].taxDate).toBe("2026-12-02")
+      expect(res.data).toMatchObject({ subtotal: "90000", taxAmount: "9000", total: "99000", withheldAmount: "0", netDue: "99000", taxDate: "2026-12-02" })
+      expect(res.data.lines[0]).toMatchObject({ taxCodeId: VAT, taxRateBps: 0 })
+    })
+
+    it("pro-rates the price basis of a partial invoice", async () => {
+      const { service } = setup({ tax: fakeTax(), lines: [coded(VAT)] })
+      const res = await service.create(ACTOR, ORG, { salesOrderId: SO, invoiceDate: "2026-11-26", lines: [{ salesDeliveryLineId: DL1, quantity: "4" }] })
+      expect(res.success && res.data).toMatchObject({ subtotal: "36000", taxAmount: "3600", total: "39600" })
+    })
+
+    it("reports withholding separately: total stays gross, net due is lower", async () => {
+      const { service } = setup({ tax: fakeTax(), lines: [coded(WHT)] })
+      const res = await service.createFromDelivery(ACTOR, ORG, "dl-1", { invoiceDate: "2026-11-26" })
+      expect(res.success && res.data).toMatchObject({ total: "90000", withheldAmount: "4500", netDue: "85500" })
+    })
+
+    it("treats an inclusive code as part of the price", async () => {
+      const { service } = setup({ tax: fakeTax(), lines: [coded(INC)] })
+      const res = await service.createFromDelivery(ACTOR, ORG, "dl-1", { invoiceDate: "2026-11-26" })
+      expect(res.success && res.data).toMatchObject({ subtotal: "81818", taxAmount: "8182", total: "90000" })
+    })
+
+    it("posts the withheld amount in the journal event and writes the snapshot under the real line ids", async () => {
+      const tax = fakeTax()
+      const { service, postBusinessEvent } = setup({ tax, lines: [coded(WHT)] })
+      const created = await service.createFromDelivery(ACTOR, ORG, "dl-1", { invoiceDate: "2026-11-26" })
+      if (!created.success) throw new Error("create failed")
+      const posted = await service.post(ACTOR, ORG, created.data.id)
+      expect(posted.success).toBe(true)
+      expect(postBusinessEvent.mock.calls[0]![2]).toMatchObject({ event: "sale_revenue", withheldMinor: "4500", taxMinor: "0" })
+      expect(tax.written).toHaveLength(1)
+      expect(tax.written[0]!.documentId).toBe(created.data.id)
+      expect(tax.written[0]!.rows[0]).toMatchObject({ lineId: "il-0", taxCodeId: WHT })
+    })
+
+    it("writes no snapshot and no withholding for a legacy invoice", async () => {
+      const tax = fakeTax()
+      const { service, postBusinessEvent } = setup({ tax })
+      const created = await service.createFromDelivery(ACTOR, ORG, "dl-1", { invoiceDate: "2026-11-26" })
+      if (!created.success) throw new Error("create failed")
+      await service.post(ACTOR, ORG, created.data.id)
+      expect(tax.written).toHaveLength(0)
+      expect(postBusinessEvent.mock.calls[0]![2]).toMatchObject({ withheldMinor: "0", taxMinor: "12600" })
+    })
+
+    it("refuses a refused tax calculation with SALES_INVOICE_TAX_REJECTED", async () => {
+      const tax = fakeTax()
+      tax.failWith = "TAX_RATE_NOT_EFFECTIVE"
+      const { service } = setup({ tax, lines: [coded(VAT)] })
+      const res = await service.createFromDelivery(ACTOR, ORG, "dl-1", { invoiceDate: "2026-11-26" })
+      expect(!res.success && res.error).toBe("SALES_INVOICE_TAX_REJECTED")
     })
   })
 })

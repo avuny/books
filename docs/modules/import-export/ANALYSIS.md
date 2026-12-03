@@ -32,7 +32,7 @@ Read from the repo on 2026-11-28 (branch dev after PR #129, migrations up to 003
 
 | # | Gap | Effect on import / export | Proposed fix (not done here) |
 |---|---|---|---|
-| G1 | Items have no SKU or code. Unique key is `lower(name)` per org. | QuickBooks, Zoho and Odoo all key products by name plus SKU or reference. SKU cannot round trip. | Owner decision 2026-11-28: add `sku` and `barcode` to items (phase 0, see IMPLEMENTATION-PLAN.md). Customers and vendors get no code: they keep name plus external id matching. |
+| G1 | Items have no SKU or code. Unique key is `lower(name)` per org. | QuickBooks Online, Zoho Books and Odoo all key products by name plus SKU or reference. SKU cannot round trip. | Owner decision 2026-11-28: add `sku` and `barcode` to items (phase 0, see IMPLEMENTATION-PLAN.md). Customers and vendors get no code: they keep name plus external id matching. |
 | G2 | Parties have no code or external reference. Only `displayName` (indexed, not unique), `taxNumber`, `legalName`. | Duplicate display names are legal, so name matching is ambiguous by design. | Match by external id first, then tax number, then exact name only when unique. Ambiguity blocks the row (R17). |
 | G3 | No external id table. | Re-import and round trip need stable ids. | New `external_identifiers` table (data-and-api.md). |
 | G4 | No tax rate master. Tax is `taxRateBps` per line. | "Tax Code" columns cannot resolve to a record. | Tax code mapping lives in the mapping template as a value map to basis points. A tax master is a future refactor. |

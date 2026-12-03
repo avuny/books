@@ -40,8 +40,8 @@ Rule: every phase adds tests before its gate; no phase gate passes on manual che
 | AC16 | int: balanced file posts through `postOpeningBalances`; unbalanced fails the job whole with no journal | 7 |
 | AC17 | int: cancel during a multi-chunk job stops after the current chunk | 4 |
 | AC18 | int: set `expires_at` in the past, run cleanup, rows gone, job EXPIRED | 4 |
-| AC19 | unit + int: QuickBooks chart of accounts fixture | 11 |
-| AC20 | unit + int: Zoho items and Odoo partners fixtures | 12, 13 |
+| AC19 | unit + int: QuickBooks Online chart of accounts fixture | 11 |
+| AC20 | unit + int: Zoho Books items and Odoo partners fixtures | 12, 13 |
 | AC21 | int: package manifest content and checksums | 14 |
 | AC22 | unit: profile lossy mapping yields `COMPAT_*` warnings in preview | 11 |
 | AC23 | int + e2e: history shows owner, counts; non owner without manage cannot see | 4 |
@@ -61,7 +61,7 @@ Check in small synthetic files only (no real customer data). Keep each under 50 
 - Parsing: UTF-8 with and without BOM, UTF-16, Windows-1256 Arabic sample, semicolon and tab delimiters, quoted newlines, ragged rows, duplicate headers, blank headers, 10,000 char cell, empty file, header only, XLSX with dates as serials, merged cells, hidden sheets, formulas (cached values), macro workbook (rejected).
 - Values: Arabic-Indic digits, `1.234,56`, `1,234.56`, `12/03/2026` ambiguity, ISO dates, boolean words in en and ar, leading zeros, scientific notation, whitespace, non-breaking space.
 - Entities: items with categories and units, parties with duplicate names, accounts with parents, payment terms, warehouses and locations, sales order lines grouped by key, purchase order lines, opening balances balanced and unbalanced, opening stock with cost.
-- Profiles (from real vendor samples, anonymized, noted in README of the fixture folder with download date and version): QuickBooks chart of accounts (verified columns) and products; Zoho items and contacts; Odoo partners with External ID and `/id` columns; Odoo order with one2many continuation rows; QuickBooks IIF sample (phase 11 optional).
+- Profiles (from real vendor samples, anonymized, noted in README of the fixture folder with download date and version): QuickBooks Online chart of accounts (verified columns) and products; Zoho Books items and contacts; Odoo partners with External ID and `/id` columns; Odoo order with one2many continuation rows; QuickBooks Online IIF sample (phase 11 optional).
 - Security: formula payloads, zip bomb (small crafted high-ratio file), path-like file names, oversized column counts.
 
 ## 4. Security and robustness tests

@@ -7,7 +7,7 @@ import { orgRef } from "../organization/organizations.js"
 /**
  * EXTERNAL_IDENTIFIERS: stable ids across systems and re-imports. Polymorphic on purpose:
  * no FK to the target table, the resolver verifies the record still exists. source_system is
- * "quickbooks", "zoho", "odoo", "generic:<label>" or "avuny".
+ * "layout_1", "layout_2", "layout_3", "generic:<label>" or "avuny".
  */
 export const externalIdentifiers = pgTable(
   "external_identifiers",

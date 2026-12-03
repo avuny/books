@@ -18,5 +18,6 @@ export const vendorPaymentErrorsHttpMap = {
   VENDOR_PAYMENT_AMOUNT_NOT_POSITIVE: { statusCode: 422, responseMessage: "Amounts must be greater than zero" },
   VENDOR_PAYMENT_EXCEEDS_OUTSTANDING: { statusCode: 409, responseMessage: "A payment is more than what is still owed on the bill" },
   VENDOR_PAYMENT_POSTING_FAILED: { statusCode: 409, responseMessage: "Posting the payment failed. Nothing was changed. Please try again" },
+  VENDOR_PAYMENT_LIMIT_REACHED: { statusCode: 403, responseMessage: "Monthly vendor payment limit reached for your plan" },
   VENDOR_PAYMENT_NUMBER_TAKEN: { statusCode: 409, responseMessage: "Could not allocate a payment number. Please try again" },
 } as const satisfies Record<VendorPaymentErrorCode, ErrorMeta>

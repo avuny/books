@@ -88,8 +88,18 @@ export interface AccountingPort {
   ): Promise<Result<JournalEntryDto, any>>
 }
 
+/** Document quota port (DOCUMENT-QUOTAS.md). Runs inside the creating transaction. */
+export interface DocumentQuotaPort {
+  consume(
+    tx: Tx,
+    input: { orgId: string; documentId: string; createdAt?: Date }
+  ): Promise<{ ok: true } | { ok: false; limit: number; used: number }>
+}
+
 export interface CustomerPaymentServiceDeps {
   repository: CustomerPaymentRepository
+  /** Optional so unit tests without a database can omit it. Production wiring always sets it. */
+  quota?: DocumentQuotaPort
   customers: CustomerPort
   accounting: AccountingPort
   permissions: {

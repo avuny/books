@@ -145,7 +145,7 @@ describe("suggestMapping with a source system", () => {
     })
   }
   it("uses the vendor header only when the job came from that vendor", async () => {
-    const qb = await mk("quickbooks").suggestMapping(ME, ORG, "x")
+    const qb = await mk("layout_1").suggestMapping(ME, ORG, "x")
     const generic = await mk("generic").suggestMapping(ME, ORG, "x")
     expect(qb).toMatchObject({ success: true, data: { rules: [{ target: "code", confidence: 95 }] } })
     expect(generic).toMatchObject({ success: true, data: { unmatchedHeaders: ["Account Number"] } })

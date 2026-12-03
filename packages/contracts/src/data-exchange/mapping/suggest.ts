@@ -6,7 +6,7 @@ export const SUGGEST_FUZZY_THRESHOLD = 0.75
 export const AUTO_CONFIRM_CONFIDENCE = 90
 
 export interface SuggestOptions {
-  /** Verified header names per target for a source profile (QuickBooks, Zoho, Odoo): confidence 95. */
+  /** Verified header names per target for a source profile (layout 1, layout 2, layout 3): confidence 95. */
   profileNames?: Record<string, string[]>
 }
 

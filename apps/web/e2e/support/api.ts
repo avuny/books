@@ -183,11 +183,109 @@ export async function createLead(
     email?: string | null
     phone?: string | null
     source?: string | null
+    campaignId?: string | null
   }
 ): Promise<LeadListItem> {
   return post<LeadListItem>(
     request,
     `/lead/organizations/${orgId}/crm/leads`,
+    data,
+    account.accessToken
+  )
+}
+
+export type CampaignListItem = {
+  id: string
+  orgId: string
+  name: string
+  channel: string
+  status: string
+  startDate: string | null
+  endDate: string | null
+  costMinor: string | null
+  currencyCode: string | null
+  ownerId: string
+  recipientCount: number
+  attributedLeadCount: number
+  createdAt: string
+  updatedAt: string
+  deletedAt: string | null
+}
+
+export async function listCampaigns(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string
+): Promise<{ items: CampaignListItem[]; total: number }> {
+  return get<{ items: CampaignListItem[]; total: number }>(
+    request,
+    `/campaign/organizations/${orgId}/crm/campaigns`,
+    account.accessToken
+  )
+}
+
+/** Arrange helper: creates a campaign through the real API (needs CRM entitled). */
+export async function createCampaign(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string,
+  data: {
+    ownerId: string
+    name: string
+    channel: string
+    startDate?: string | null
+    endDate?: string | null
+    costMinor?: string | null
+    currencyCode?: string | null
+  }
+): Promise<CampaignListItem> {
+  return post<CampaignListItem>(
+    request,
+    `/campaign/organizations/${orgId}/crm/campaigns`,
+    data,
+    account.accessToken
+  )
+}
+
+/** Arrange helper: activates a campaign through the real API. */
+export async function activateCampaign(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string,
+  campaignId: string
+): Promise<CampaignListItem> {
+  return postNoBody<CampaignListItem>(
+    request,
+    `/campaign/organizations/${orgId}/crm/campaigns/${campaignId}/activate`,
+    account.accessToken
+  )
+}
+
+/** Arrange helper: completes a campaign through the real API. */
+export async function completeCampaign(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string,
+  campaignId: string
+): Promise<CampaignListItem> {
+  return postNoBody<CampaignListItem>(
+    request,
+    `/campaign/organizations/${orgId}/crm/campaigns/${campaignId}/complete`,
+    account.accessToken
+  )
+}
+
+/** Arrange helper: enrols a lead or a converted customer as a recipient. */
+export async function addCampaignRecipient(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string,
+  campaignId: string,
+  data: { leadId?: string; partyId?: string }
+): Promise<CampaignListItem> {
+  return post<CampaignListItem>(
+    request,
+    `/campaign/organizations/${orgId}/crm/campaigns/${campaignId}/recipients`,
     data,
     account.accessToken
   )
@@ -484,4 +582,47 @@ export async function listSalesOrders(
     `/salesOrder/organizations/${orgId}/sales-orders`,
     account.accessToken
   )
+}
+
+export interface TaxCodeItem {
+  id: string
+  code: string
+  status: string
+}
+
+/** Arrange helper: creates and activates a TEST tax code with one TEST rate (no statutory figures). */
+export async function createActiveTestTaxCode(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string,
+  code: string,
+  rateBps: number,
+  behavior: "ADDED" | "WITHHELD" = "ADDED"
+): Promise<TaxCodeItem> {
+  const created = await post<TaxCodeItem>(
+    request,
+    `/tax/organizations/${orgId}/tax/codes`,
+    {
+      code,
+      nameEn: `TEST ${code}`,
+      nameAr: `اختبار ${code}`,
+      kind: "OTHER",
+      direction: "SALES",
+      behavior,
+      ...(behavior === "WITHHELD" ? { withholdingBase: "NET" } : {}),
+    },
+    account.accessToken
+  )
+  await post<unknown>(
+    request,
+    `/tax/organizations/${orgId}/tax/rates`,
+    { taxCodeId: created.id, rateBps, effectiveFrom: "2026-01-01" },
+    account.accessToken
+  )
+  await postNoBody<TaxCodeItem>(
+    request,
+    `/tax/organizations/${orgId}/tax/codes/${created.id}/activate`,
+    account.accessToken
+  )
+  return created
 }

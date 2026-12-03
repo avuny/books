@@ -8,7 +8,7 @@ Goals
 - Move data in and out of the ERP safely: master data, draft documents, opening balances, and read-only exports of everything that is reportable.
 - One mapping engine, one validation pipeline, one job model, shared by import and export.
 - Repeatable: saved templates, external ids, idempotent retry.
-- Compatible with QuickBooks, Zoho and Odoo files, claimed only where verified (interoperability.md).
+- Compatible with QuickBooks Online, Zoho Books and Odoo files, claimed only where verified (interoperability.md).
 
 Non-goals (first release)
 - Direct API integrations and sync (OAuth, webhooks, incremental sync).
@@ -26,7 +26,7 @@ Non-goals (first release)
 | D4 | Parse files in the browser in the first release; the server receives JSON rows (capped) and stages them in Postgres. | Worker CPU and subrequest limits (1102 history). No file storage exists. |
 | D5 | Execute in chunks. One chunk per request, claimed with `FOR UPDATE SKIP LOCKED` and a lease. Drivers: client advance loop, `scheduleBackground` continuation, later queues. | Works today with zero new infrastructure; survives tab close through continuation and resume. |
 | D6 | One database transaction per row for master data, one per document (header plus lines) for documents. The row status and external id are written in the same transaction as the domain write. | Idempotent retry, no half-created records. |
-| D7 | Mapping templates and value maps are data in the DB (org scoped); compatibility profiles for QuickBooks, Zoho and Odoo are versioned code in contracts, tested with fixtures. | Profiles must be reviewed and tested like code; user templates must be editable. |
+| D7 | Mapping templates and value maps are data in the DB (org scoped); compatibility profiles for QuickBooks Online, Zoho Books and Odoo are versioned code in contracts, tested with fixtures. | Profiles must be reviewed and tested like code; user templates must be editable. |
 | D8 | External ids live in `external_identifiers (org, entity, source_system, external_id) -> internal id`. | No external id column exists on any record. |
 | D9 | Ambiguous or missing references never auto-resolve. They block the row until the user maps them or the template says create-missing for that entity. | Never silently select an ambiguous reference. |
 | D10 | Documents import as DRAFT only. Posting, confirming and receiving stay explicit user actions in the app, or a later opt-in step per entity. | Financial and stock side effects must not hide inside a file load. |
@@ -111,8 +111,8 @@ Each maps to tests in [TEST-PLAN.md](./TEST-PLAN.md).
 - AC16 Opening balances import posts through `postOpeningBalances` and the job fails whole if debits and credits differ.
 - AC17 Cancel stops processing within one chunk.
 - AC18 Staging data older than the retention window is removed and its job shows EXPIRED.
-- AC19 A QuickBooks chart of accounts sample file imports with the QuickBooks profile and a correct type mapping for every row of the fixture.
-- AC20 A Zoho items sample and an Odoo partners sample import with their profiles (fixtures checked in).
+- AC19 A QuickBooks Online chart of accounts sample file imports with the QuickBooks Online profile and a correct type mapping for every row of the fixture.
+- AC20 A Zoho Books items sample and an Odoo partners sample import with their profiles (fixtures checked in).
 - AC21 A migration package ZIP contains a manifest with entity order, row counts, omitted records and a checksum per file.
 - AC22 Every unsupported or lossy mapping in a profile appears in the preview as a warning.
 - AC23 Job history shows who ran what, when, with counts, and respects visibility rules.

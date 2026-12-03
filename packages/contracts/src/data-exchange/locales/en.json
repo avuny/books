@@ -10,6 +10,7 @@
     "IMPORT_FILE_EMPTY": "The file has no rows",
     "IMPORT_FILE_UNREADABLE": "The file could not be read",
     "IMPORT_ENTITY_UNSUPPORTED": "This type of data cannot be imported yet",
+    "IMPORT_MODE_UNSUPPORTED": "Existing records of this type cannot be updated by import",
     "IMPORT_MAPPING_INVALID": "The mapping is not valid",
     "IMPORT_PERMISSION_REVOKED": "Your permission changed, so the import was paused",
     "IMPORT_CONFIRMATION_REQUIRED": "Type the confirmation phrase to post",
@@ -158,6 +159,8 @@
       "cancel": "Cancel",
       "importing": "Importing... {remaining} rows left",
       "created": "Created: {count}",
+      "updated": "Updated: {count}",
+      "unchanged": "Already up to date: {count}",
       "failed": "Failed: {count}",
       "done": "Import finished",
       "doneErrors": "Import finished with errors",
@@ -248,14 +251,26 @@
     "sourceSystem": "Where does the file come from?",
     "sourceSystems": {
       "generic": "Other or generic",
-      "quickbooks": "QuickBooks Online",
-      "zoho": "Zoho Books",
-      "odoo": "Odoo"
+      "layout_1": "QuickBooks Online",
+      "layout_2": "Zoho Books",
+      "layout_3": "Odoo"
     },
-    "sourceLooksLike": "This looks like a {system} file. Change?",
+    "sourceLooksLike": "This looks like a {system} file.",
     "sourceUnsure": "Could not tell where this file came from, so it will use generic mapping. You can pick a system below.",
+    "mode": "What to do with records that already exist",
+    "modes": {
+      "CREATE_ONLY": "Add new records only",
+      "UPDATE_ONLY": "Update existing records only",
+      "UPSERT": "Update existing and add new"
+    },
+    "modeHints": {
+      "CREATE_ONLY": "Rows that match an existing record are rejected as already existing. Nothing existing is changed.",
+      "UPDATE_ONLY": "Rows that match an existing record update it. Rows with no match are rejected, nothing new is added. Only the columns you map are changed.",
+      "UPSERT": "Rows that match an existing record update it. Rows with no match are added as new records. Only the columns you map are changed."
+    },
     "sourceChosen": "You chose {system}.",
     "sourceChange": "Change where the file comes from",
+    "sourceChangeAction": "Change",
     "sourceSystemHint": "Vendor column names are matched only where the vendor's own documentation shows them.",
     "reconciliation": {
       "title": "Reconciliation",
@@ -305,8 +320,10 @@
         "JOURNAL_NOT_POSTED": "The journal entry is not posted",
         "JOURNAL_AMOUNT_DIFFERS": "The journal amount differs from the stock value",
         "ACCOUNT_MAPPING_MISSING": "The inventory or opening balance account mapping is missing",
-        "ACCOUNT_DIFFERS_FROM_MAPPING": "The journal accounts differ from the account mapping"
-      }
+        "ACCOUNT_DIFFERS_FROM_MAPPING": "The journal accounts differ from the account mapping",
+        "ROWS_OVER_LIMIT": "Too many rows to check in one request on the free plan, so this job was not verified. It is not counted as passed."
+      },
+      "expired": "The staged rows of this job were deleted, so no new check can run. No saved check exists."
     }
   },
   "export": {

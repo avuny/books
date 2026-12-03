@@ -1,4 +1,5 @@
 import {
+  isFiniteOnlyLimit,
   LIMIT_UNLIMITED,
   type EntitlementSnapshot,
 } from "@avuny/contracts/entitlement"
@@ -57,6 +58,10 @@ export function limitFromSnapshot(
   key: string
 ): number | null {
   const value = snapshot.limits[key]
+  // Storage and document quotas are never unlimited: a missing or -1 value allows nothing.
+  if (isFiniteOnlyLimit(key)) {
+    return typeof value === "number" && value >= 0 ? value : 0
+  }
   if (value === undefined || value === LIMIT_UNLIMITED) return null
   return value
 }

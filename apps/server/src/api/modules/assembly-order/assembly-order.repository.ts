@@ -10,6 +10,8 @@ import {
   batches,
   billsOfMaterials,
   items,
+  stockMovementLines,
+  stockMovements,
   units,
   warehouseLocations,
   warehouses,
@@ -185,6 +187,60 @@ export function createAssemblyOrderRepository({ db }: { db: DB }): AssemblyOrder
       }
     },
 
+    async insertConsumptions(orgId, rows, tx) {
+      if (rows.length === 0) return
+      await tx.insert(assemblyOrderConsumptions).values(rows.map((r) => ({ ...r, orgId })) as any)
+    },
+    async updateOutputResult(orgId, outputId, patch, tx) {
+      await tx
+        .update(assemblyOrderOutputs)
+        .set({ ...patch, updatedAt: new Date() } as any)
+        .where(and(eq(assemblyOrderOutputs.orgId, orgId), eq(assemblyOrderOutputs.id, outputId)))
+    },
+    async markPosted(orgId, id, patch, tx) {
+      await tx
+        .update(assemblyOrders)
+        .set({ ...patch, updatedAt: new Date() } as any)
+        .where(and(eq(assemblyOrders.orgId, orgId), eq(assemblyOrders.id, id)))
+    },
+    async markReversed(orgId, id, patch, tx) {
+      await tx
+        .update(assemblyOrders)
+        .set({ ...patch, updatedAt: new Date() } as any)
+        .where(and(eq(assemblyOrders.orgId, orgId), eq(assemblyOrders.id, id)))
+    },
+    async findOutputUsages(orgId, output, tx) {
+      // R28.2: any posted outbound line of the output item from its location (and batch, when
+      // tracked) after the produce movement. The produce line itself is inbound, so it never
+      // matches; reversal lines of unrelated movements still count as usage.
+      const produce = await tx
+        .select({ postedAt: stockMovements.postedAt })
+        .from(stockMovements)
+        .where(and(eq(stockMovements.orgId, orgId), eq(stockMovements.id, output.produceMovementId)))
+        .limit(1)
+      const since = produce[0]?.postedAt
+      if (!since) return []
+      const rows = await tx
+        .selectDistinct({ sourceType: stockMovements.sourceType, sourceRef: stockMovements.sourceRef })
+        .from(stockMovementLines)
+        .innerJoin(
+          stockMovements,
+          and(
+            eq(stockMovementLines.orgId, stockMovements.orgId),
+            eq(stockMovementLines.movementId, stockMovements.id)
+          )
+        )
+        .where(
+          and(
+            eq(stockMovementLines.orgId, orgId),
+            eq(stockMovementLines.itemId, output.itemId),
+            eq(stockMovementLines.fromLocationId, output.toLocationId),
+            output.batchId ? eq(stockMovementLines.batchId, output.batchId) : undefined,
+            gte(stockMovements.postedAt, since)
+          )
+        )
+      return rows
+    },
     async markCancelled(orgId, id, now, tx) {
       await tx
         .update(assemblyOrders)

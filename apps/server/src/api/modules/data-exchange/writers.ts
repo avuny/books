@@ -14,6 +14,7 @@ import { createDocumentWriters } from "./document-writers.js"
 import { createExternalIdRecorder } from "./external-ids.js"
 import { createReferenceIndexes } from "./reference-index.js"
 import type { EntityWriter, WriteOutcome } from "./data-exchange.types.js"
+import { pickUpdatable as pick } from "./update-fields.js"
 
 type R = { success: true; data: { id: string } } | { success: false; error: string; msg: string }
 
@@ -33,23 +34,6 @@ const duplicateExternalId: WriteOutcome = {
   message: "This external id already belongs to another record (an earlier row of the file or an earlier import)",
 }
 
-/** Fields an import may change on an existing record. Immutable fields (type, normal balance) are left out. */
-const UPDATABLE: Record<string, readonly string[]> = {
-  unit: ["name", "symbol"],
-  customer: ["displayName", "legalName", "taxNumber", "website", "notes"],
-  vendor: ["displayName", "legalName", "taxNumber", "website", "notes"],
-  item: ["name", "sku", "barcode", "description", "categoryId", "sellingPrice", "reorderPoint", "isReturnable", "isActive"],
-  item_category: ["name", "description", "parentId"],
-  payment_term: ["name", "method", "days"],
-  accounting: ["code", "name", "description", "parentId", "allowPosting"],
-  warehouse: ["code", "name", "description", "addressLine", "city", "region", "postalCode", "countryCode"],
-}
-
-const pick = (entity: string, input: Record<string, unknown>) => {
-  const out: Record<string, unknown> = {}
-  for (const k of UPDATABLE[entity] ?? []) if (input[k] !== undefined) out[k] = input[k]
-  return out
-}
 
 /**
  * Writers go through the owning module service as the user, so the service applies its own

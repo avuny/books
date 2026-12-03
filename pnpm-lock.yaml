@@ -111,6 +111,9 @@ importers:
       '@avuny/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n
+      '@avuny/sync':
+        specifier: workspace:*
+        version: link:../../packages/sync
       '@avuny/utils':
         specifier: workspace:*
         version: link:../../packages/utils
@@ -937,6 +940,28 @@ importers:
       vitest:
         specifier: ^3.2.3
         version: 3.2.7(@types/debug@4.1.13)(@types/node@24.19.1)(@vitest/ui@3.2.7)(happy-dom@20.14.6)(jiti@2.7.0)(jsdom@30.1.2)(lightningcss@1.33.0)(sass@1.77.4)(supports-color@10.2.2)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1)
+
+  packages/sync:
+    dependencies:
+      drizzle-orm:
+        specifier: ^0.45.0
+        version: 0.45.2(@cloudflare/workers-types@4.20260702.1)(@neondatabase/serverless@0.10.4)(@op-engineering/op-sqlite@14.1.4(react-native@0.81.5(@babel/core@7.29.7(supports-color@10.2.2))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0))(@types/pg@8.20.0)(expo-sqlite@16.0.10(expo@54.0.38)(react-native@0.81.5(@babel/core@7.29.7(supports-color@10.2.2))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0))(gel@2.2.1(supports-color@10.2.2))(pg@8.20.0)(postgres@3.4.9)
+    devDependencies:
+      '@avuny/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@avuny/eslint-config':
+        specifier: workspace:*
+        version: link:../eslint-config
+      '@avuny/typescript-config':
+        specifier: workspace:*
+        version: link:../typescript-config
+      typescript:
+        specifier: ~5.8.3
+        version: 5.8.3
+      vitest:
+        specifier: ^3.2.3
+        version: 3.2.7(@types/debug@4.1.13)(@types/node@26.6.5)(@vitest/ui@3.2.7)(happy-dom@20.14.6)(jiti@2.7.0)(jsdom@30.1.2)(lightningcss@1.33.0)(sass@1.77.4)(supports-color@10.2.2)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1)
 
   packages/typescript-config: {}
 

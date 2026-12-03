@@ -1,6 +1,6 @@
 # Trying import and export by hand
 
-For the owner. Run the app on dev (or your dev deploy), sign in to an organization and replace `{orgId}` below with its id. Screen names are the English labels in the app. Use fake data. Imports cannot be undone, so try them in a test organization.
+For the owner. Run the app on dev (or your dev deploy), sign in to an organization and replace `{orgId}` below with its id. Screen names are the English labels in the app. Use fake data. A click-by-click test list is in `TESTING.md`. Imports cannot be undone, so try them in a test organization.
 
 What works without any Cloudflare resource: every screen below. Everything runs while the page is open. What is not available yet is listed at the end.
 
@@ -80,6 +80,6 @@ By default in the database (24 hours, up to 100,000 rows or 50 MB). To use an S3
 ## 6. Not available yet
 
 - Background runs, big XLSX files and scheduled cleanup: need the Cloudflare queue, bucket and cron. See `free-plan.md`.
-- Stock reconciliation: the report exists as an API (`GET /organizations/{orgId}/data-exchange/imports/{jobId}/stock-reconciliation`, section below). There is no screen for it yet.
-- Real QuickBooks, Zoho and Odoo sample files: the vendor profiles only use column names the vendors' own documentation shows. Odoo is never auto-detected.
+- Stock reconciliation screen: it exists now (the Reconciliation panel on the import done step and the history job page). The older `stock-reconciliation` API report has no screen of its own.
+- Real QuickBooks Online, Zoho Books and Odoo sample files: the vendor profiles only use column names the vendors' own documentation shows. Odoo is never auto-detected.
 - Packages with more than 2,000 rows in a data type (the package is built in one request).

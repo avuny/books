@@ -88,3 +88,10 @@ These are known, not hidden by a green CI. Remove a line only when its work is m
 - #419: chart time axis runs right to left in RTL (SPEC section 8); was forced left to right. Dev after: https://github.com/avuny/books/actions/runs/46583117427 .
 - Acceptance audit (SPEC section 11): AC1 to AC15 each have a located test (AC8 isolation int test, AC14 receivables/payables int tests, AC15 documents.spec and service.spec W12 cases, AC12 contracts key parity test, AC5 service.spec evaluator test); AC10 UI was the confirmed gap, fixed in #407. Not re-run by hand.
 - Remaining: broader populated RTL/dark/responsive combinations, tab-order and touch proof, large-ledger/concurrent Worker load and layout permission-check latency (getLayout awaits permission checks one key at a time; unmeasured hypothesis). No production writes, deployment or main release. Dashboard issue stays open.
+
+### 2026-12-03 populated acceptance matrix (#575)
+- `dashboard-matrix.e2e.ts` runs the populated dashboard in en/ar, light/dark, at 360/768/1280: no page overflow, every card inside the viewport, axe with no violations, touch taps on the chart (first bar and table toggle), a 24px minimum target size check, and a keyboard tab walk (en and ar). 16 screenshots are attached to the CI report (12 matrix, 4 touch table).
+- It found and fixed three real problems: the recent-activity scroll region was not keyboard focusable, the red delta chip failed contrast in light mode, and the compare toggle was 20px high (now 32px).
+- Inspected by hand from the CI artifact: en light 1280, en dark 768, ar dark 360, ar light 1280, and the touch table shots en light and ar dark. Not all 16 were opened. Findings: the period strip scrolls sideways at 768 and 360 (by design, inside its own container); in the Arabic table view the month label "2026-01" wrapped onto two lines (fixed here with no-wrap).
+- Layout permission checks already run in parallel with a memoized checker; the existing integration test stays as the measurement.
+- Still open: production-scale load (large ledger, concurrent Workers), which needs a real dataset and is not claimed.

@@ -49,7 +49,7 @@ export const SYSTEM_PLANS: readonly SystemPlanDefinition[] = [
     isPurchasable: false,
     trialDays: 0,
     sort: 10,
-    modules: ["inventory"],
+    modules: ["inventory", "tax"],
     isDefaultForNewOrgs: true,
   },
   {
@@ -67,6 +67,7 @@ export const SYSTEM_PLANS: readonly SystemPlanDefinition[] = [
       "purchasing",
       "sales",
       "accounting",
+      "tax",
     ],
   },
   {
@@ -85,6 +86,7 @@ export const SYSTEM_PLANS: readonly SystemPlanDefinition[] = [
       "sales",
       "accounting",
       "assembly",
+      "tax",
     ],
   },
   {
@@ -128,6 +130,14 @@ export const STARTER_FEATURES: readonly {
   // Owner decision D1b: multi-warehouse is a Pro feature. Below Pro it is locked.
   {
     key: "feature.multi_warehouse",
+    value: true,
+    plans: ["pro", "max", "legacy"],
+  },
+  // Attachments: on for every system plan. Limits (file size, storage) are plan data.
+  { key: "feature.attachments", value: true },
+  // Custom roles: a paid-plan feature (Pro and above). Free keeps the three system roles.
+  {
+    key: "feature.custom_roles",
     value: true,
     plans: ["pro", "max", "legacy"],
   },

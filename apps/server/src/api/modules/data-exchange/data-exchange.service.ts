@@ -18,6 +18,7 @@ import {
   type ExportPackageBody,
   type ExportPackageResponse,
   IMPORT_STALLED_AFTER_MS,
+  IMPORT_UPDATE_ENTITIES,
 } from "@avuny/contracts"
 import type { ImportJob } from "@avuny/db"
 import { fail, ok } from "@avuny/utils"
@@ -109,7 +110,7 @@ export function createDataExchangeService(deps: DataExchangeServiceDeps) {
     postOpeningBalances: deps.postOpeningBalances,
   })
 
-  const stockReconciliation = createStockReconciliationMethods({ repo, can, loadVisible, postedOpeningTotals: deps.postedOpeningTotals, postedOpening: deps.postedOpening, reconciliation: deps.reconciliation })
+  const stockReconciliation = createStockReconciliationMethods({ repo, can, loadVisible, postedOpeningTotals: deps.postedOpeningTotals, postedOpening: deps.postedOpening, names: deps.names, reconciliation: deps.reconciliation })
 
   const stockOnHandReports = createStockOnHandMethods({ can, stockOnHand: deps.stockOnHand, getTrialBalance: deps.getTrialBalance, now })
 
@@ -320,6 +321,12 @@ export function createDataExchangeService(deps: DataExchangeServiceDeps) {
         (await can(actorId, importKey(body.entity), orgId)) &&
         (await can(actorId, `create:${permissionResource(body.entity)}` as ReturnType<typeof importKey>, orgId))
       if (!allowed) return failWith(Err.DATA_EXCHANGE_FORBIDDEN)
+      const mode = body.mode ?? "CREATE_ONLY"
+      if (mode !== "CREATE_ONLY") {
+        if (!(IMPORT_UPDATE_ENTITIES as readonly string[]).includes(body.entity)) return failWith(Err.IMPORT_MODE_UNSUPPORTED)
+        // Changing existing records needs the update key of the owning module, not only create.
+        if (!(await can(actorId, `update:${permissionResource(body.entity)}` as ReturnType<typeof importKey>, orgId))) return failWith(Err.DATA_EXCHANGE_FORBIDDEN)
+      }
       if (idempotencyKey) {
         const existing = await repo.findJobByIdempotencyKey(orgId, idempotencyKey)
         if (existing && existing.createdBy === actorId) return ok({ data: toImportJobDto(existing, now()) })
@@ -332,6 +339,7 @@ export function createDataExchangeService(deps: DataExchangeServiceDeps) {
         entity: body.entity,
         createdBy: actorId,
         sourceSystem: body.sourceSystem,
+        mode,
         fileName: sanitizeFileName(body.fileName),
         fileSize: body.fileSize,
         fileSha256: body.fileSha256,

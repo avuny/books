@@ -71,3 +71,52 @@ export const PosSaleSchema = z.object({
   updatedAt: timestamp,
 })
 export type PosSale = z.infer<typeof PosSaleSchema>
+
+/** One row of the sales history: a quick sale with the figures a cashier looks for. */
+export const PosSaleListItemSchema = z.object({
+  id,
+  status: PosSaleStatusSchema,
+  createdAt: timestamp,
+  customerName: z.string().nullable(),
+  isWalkIn: z.boolean(),
+  invoiceId: id.nullable(),
+  invoiceNumber: z.string().nullable(),
+  currency: z.string().nullable(),
+  /** Invoice total, minor units. */
+  total: z.string().nullable(),
+})
+export type PosSaleListItem = z.infer<typeof PosSaleListItemSchema>
+
+export const PosSaleListSchema = z.object({ items: z.array(PosSaleListItemSchema) })
+export type PosSaleList = z.infer<typeof PosSaleListSchema>
+
+export const PosSaleReceiptLineSchema = z.object({
+  itemName: z.string().nullable(),
+  unitSymbol: z.string().nullable(),
+  quantity: z.string(),
+  /** Minor units. */
+  unitPrice: z.string(),
+  discountAmount: z.string(),
+  taxRateBps: z.number().int(),
+  lineTotal: z.string(),
+})
+
+/** Everything the printed receipt shows. Built from the sale's own invoice and payment, so a reprint never changes. */
+export const PosSaleReceiptSchema = z.object({
+  saleId: id,
+  organizationName: z.string(),
+  invoiceNumber: z.string(),
+  date: z.string(),
+  createdAt: timestamp,
+  customerName: z.string().nullable(),
+  isWalkIn: z.boolean(),
+  currency: z.string(),
+  lines: z.array(PosSaleReceiptLineSchema),
+  subtotal: z.string(),
+  discountAmount: z.string(),
+  taxAmount: z.string(),
+  total: z.string(),
+  paymentMethod: PosSalePaymentMethodSchema,
+  paymentNumber: z.string().nullable(),
+})
+export type PosSaleReceipt = z.infer<typeof PosSaleReceiptSchema>

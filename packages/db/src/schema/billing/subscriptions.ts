@@ -266,6 +266,45 @@ export const organizationUsageCounters = pgTable(
   ]
 )
 
+/**
+ * DOCUMENT_USAGE_LEDGER: one row per independently created business document that counted against
+ * a monthly document quota (DOCUMENT-QUOTAS.md). Unique per organization, quota key and document, so a
+ * retried request never counts twice. Written in the same transaction as the document it counts.
+ * `period` is the month of the first successful save in the organization timezone, kept as stored.
+ * `over_limit` marks an offline sale accepted at sync after the quota was already used up.
+ */
+export const documentUsageLedger = pgTable(
+  "document_usage_ledger",
+  {
+    id: pk(),
+    orgId: orgRef("cascade"),
+    quotaKey: text("quota_key").notNull(),
+    documentId: uuid("document_id").notNull(),
+    period: text("period").notNull(),
+    timezone: text("timezone").notNull().default("UTC"),
+    source: text("source").notNull().default("user"),
+    overLimit: boolean("over_limit").notNull().default(false),
+    createdAt: timestamptz("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("document_usage_ledger_org_key_doc_uidx").on(
+      t.orgId,
+      t.quotaKey,
+      t.documentId
+    ),
+    index("document_usage_ledger_org_key_period_idx").on(
+      t.orgId,
+      t.quotaKey,
+      t.period
+    ),
+    check("document_usage_ledger_key_chk", sql`${t.quotaKey} like 'limit.%'`),
+    check(
+      "document_usage_ledger_source_chk",
+      sql`${t.source} in ('user', 'api', 'import', 'pos_sync', 'historical_migration')`
+    ),
+  ]
+)
+
 export type Subscription = typeof subscriptions.$inferSelect
 export type NewSubscription = typeof subscriptions.$inferInsert
 export type SubscriptionAddon = typeof subscriptionAddons.$inferSelect

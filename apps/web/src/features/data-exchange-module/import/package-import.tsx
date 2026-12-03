@@ -3,13 +3,17 @@ import { Link } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 
 import { Alert, AlertDescription } from "@workspace/ui/components/alert"
+import { ArrowRightIcon, CheckCheckIcon, LayersIcon } from "lucide-react"
+
 import { Button } from "@workspace/ui/components/button"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@workspace/ui/components/card"
 import { Input } from "@workspace/ui/components/input"
 import { Checkbox } from "@workspace/ui/components/checkbox"
 import { Label } from "@workspace/ui/components/label"
 import { apiErrorMessage, fill, unwrap } from "@workspace/ui/lib/api-error"
 import type { PackagePlanResponse } from "@avuny/contracts"
 
+import { PageHeader } from "../page-header"
 import { AXIOS_INSTANCE } from "@/mutator/axios-instance"
 import { detectCsvSettings, parseCsvBytes, toPages } from "../parser"
 import {
@@ -143,13 +147,15 @@ export function PackageImport({ orgId }: { orgId: string }) {
 
   const allowedCount = plan?.entities.filter((e) => e.allowed).length ?? 0
   return (
-    <div className="space-y-4">
-      <h1 className="text-xl font-semibold">{t("package.title")}</h1>
-      <div className="space-y-2">
-        <Label htmlFor="package-file">{t("package.file")}</Label>
-        <Input id="package-file" type="file" accept=".zip" disabled={busy !== null} onChange={(e) => void onFile(e.target.files?.[0])} />
-      </div>
-      {busy ? <p className="text-muted-foreground text-sm">{busy}</p> : null}
+    <div className="flex max-w-4xl flex-col gap-6">
+      <PageHeader title={t("package.title")} />
+      <Card>
+        <CardContent className="flex flex-col gap-2">
+          <Label htmlFor="package-file">{t("package.file")}</Label>
+          <Input id="package-file" type="file" accept=".zip" disabled={busy !== null} onChange={(e) => void onFile(e.target.files?.[0])} />
+          {busy ? <p className="text-muted-foreground text-sm" aria-live="polite">{busy}</p> : null}
+        </CardContent>
+      </Card>
       {error ? (
         <Alert variant="destructive">
           <AlertDescription>{error}</AlertDescription>
@@ -157,7 +163,14 @@ export function PackageImport({ orgId }: { orgId: string }) {
       ) : null}
       {plan ? (
         <>
-          <p className="text-sm">{t("package.order")}</p>
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <LayersIcon className="size-4 text-muted-foreground" aria-hidden="true" />
+                {t("package.order")}
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-4">
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b">
@@ -193,21 +206,32 @@ export function PackageImport({ orgId }: { orgId: string }) {
               })}
             </tbody>
           </table>
-          <Button onClick={() => void stage()} disabled={busy !== null || allowedCount === 0 || staged.length >= allowedCount}>
-            {t("package.stage")}
-          </Button>
-          <p className="text-muted-foreground text-xs">{t("package.note")}</p>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
+            <p className="text-muted-foreground text-xs">{t("package.note")}</p>
+            <Button size="lg" loading={busy !== null} disabled={allowedCount === 0 || staged.length >= allowedCount} onClick={() => void stage()}>
+              {busy !== null ? null : <ArrowRightIcon className="rtl:rotate-180" aria-hidden="true" />}
+              {t("package.stage")}
+            </Button>
+          </div>
+            </CardContent>
+          </Card>
           {staged.length > 0 ? (
-            <div className="space-y-2 rounded border p-3" data-testid="package-chain">
-              <p className="text-sm font-medium">{t("package.chain.title")}</p>
-              <p className="text-muted-foreground text-xs">{t("package.chain.explain")}</p>
+            <Card data-testid="package-chain">
+              <CardHeader>
+                <CardTitle>{t("package.chain.title")}</CardTitle>
+                <CardDescription>{t("package.chain.explain")}</CardDescription>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-4">
               <div className="flex items-center gap-2">
                 <Checkbox id="package-chain-ack" checked={ack} onCheckedChange={(v) => setAck(v === true)} />
                 <Label htmlFor="package-chain-ack">{t("package.chain.ack")}</Label>
               </div>
-              <Button onClick={() => void importAll()} disabled={busy !== null || !ack}>
-                {t("package.chain.run")}
-              </Button>
+              <div>
+                <Button size="lg" loading={busy !== null} disabled={!ack} onClick={() => void importAll()}>
+                  {busy !== null ? null : <CheckCheckIcon aria-hidden="true" />}
+                  {t("package.chain.run")}
+                </Button>
+              </div>
               {chain.length > 0 ? (
                 <ul className="space-y-1 text-sm">
                   {chain.map((r) => (
@@ -225,7 +249,8 @@ export function PackageImport({ orgId }: { orgId: string }) {
                   ))}
                 </ul>
               ) : null}
-            </div>
+              </CardContent>
+            </Card>
           ) : null}
         </>
       ) : null}

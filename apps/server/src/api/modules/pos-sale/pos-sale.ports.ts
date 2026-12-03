@@ -16,7 +16,7 @@ export interface PosSaleServices {
         itemId: string; warehouseId: string; locationId: string; unitId: string; orderedQty: string
         unitPrice: string; discountAmount: string; discountRateBps: number; taxRateBps: number
       }>
-    }): Promise<Res<{ id: string }>>
+    }, opts?: { skipQuota?: boolean }): Promise<Res<{ id: string }>>
     confirm(actorId: string, orgId: string, id: string): Promise<Res<unknown>>
     get(actorId: string, orgId: string, id: string): Promise<Res<{ lines: Array<{ id: string; orderedQty: string }> }>>
     delete(actorId: string, orgId: string, id: string): Promise<Res<unknown>>
@@ -34,13 +34,22 @@ export interface PosSaleServices {
   invoices: {
     createFromDelivery(actorId: string, orgId: string, deliveryId: string, input: {
       invoiceDate: string; dueDate: string
-    }): Promise<Res<{ id: string }>>
+    }, opts?: { skipQuota?: boolean }): Promise<Res<{ id: string }>>
     post(actorId: string, orgId: string, id: string): Promise<Res<unknown>>
-    get(actorId: string, orgId: string, id: string): Promise<Res<{ id: string; partyId: string; total: string }>>
+    get(actorId: string, orgId: string, id: string): Promise<Res<{
+      id: string; partyId: string; total: string
+      number?: string; invoiceDate?: string; customerName?: string | null; currency?: string
+      subtotal?: string; discountAmount?: string; taxAmount?: string
+      lines?: Array<{
+        itemName?: string | null; unitSymbol?: string | null; quantity: string; unitPrice: string
+        discountAmount: string; taxRateBps: number; lineTotal: string
+      }>
+    }>>
     delete(actorId: string, orgId: string, id: string): Promise<Res<unknown>>
     reverse(actorId: string, orgId: string, id: string, input: { reason: string }): Promise<Res<unknown>>
   }
   payments: {
+    get(actorId: string, orgId: string, id: string): Promise<Res<{ number?: string; method: string }>>
     create(actorId: string, orgId: string, input: {
       partyId: string
       paymentDate: string
@@ -49,7 +58,7 @@ export interface PosSaleServices {
       paymentAccountId: string | null
       notes: string
       allocations: Array<{ salesInvoiceId: string; amountMinor: string }>
-    }): Promise<Res<{ id: string }>>
+    }, opts?: { skipQuota?: boolean }): Promise<Res<{ id: string }>>
     post(actorId: string, orgId: string, id: string): Promise<Res<unknown>>
     delete(actorId: string, orgId: string, id: string): Promise<Res<unknown>>
     reverse(actorId: string, orgId: string, id: string, input: { reason: string }): Promise<Res<unknown>>
@@ -90,7 +99,8 @@ export function createPosSalePorts(s: PosSaleServices, c: PosSaleContext): PosSa
           unitId: l.unitId, orderedQty: l.quantity, unitPrice: l.unitPrice, discountAmount: l.discountAmount,
           discountRateBps: 0, taxRateBps: l.taxRateBps,
         })),
-      })
+      // The sale counts once as a pos_sale. Its generated order is an internal artifact (DOCUMENT-QUOTAS.md, answer 3).
+      }, { skipQuota: true })
       if (!created.success) return fail(created.error)
       const confirmed = await s.orders.confirm(a, o, created.data.id)
       if (!confirmed.success) {
@@ -122,7 +132,8 @@ export function createPosSalePorts(s: PosSaleServices, c: PosSaleContext): PosSa
       const created = await s.invoices.createFromDelivery(a, o, sale.salesDeliveryId, {
         invoiceDate: c.today,
         dueDate: c.today,
-      })
+      // The sale counts once as a pos_sale. Its generated invoice is an internal artifact (DOCUMENT-QUOTAS.md, answer 3).
+      }, { skipQuota: true })
       if (!created.success) return fail(created.error)
       const posted = await s.invoices.post(a, o, created.data.id)
       if (!posted.success) {
@@ -144,7 +155,7 @@ export function createPosSalePorts(s: PosSaleServices, c: PosSaleContext): PosSa
         paymentAccountId: c.paymentAccountId,
         notes: "Quick sale",
         allocations: [{ salesInvoiceId: invoice.data.id, amountMinor: invoice.data.total }],
-      })
+      }, { skipQuota: true })
       if (!draft.success) return fail(draft.error)
       const posted = await s.payments.post(a, o, draft.data.id)
       if (!posted.success) {

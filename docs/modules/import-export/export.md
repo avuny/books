@@ -26,7 +26,7 @@ Serialization rules shared by all formats (configurable, defaults in bold):
 |---|---|---|
 | 1 Entity | Pick entity (only those where the user holds `export:<entity>` and `read:<entity>`). Also reachable as an "Export" button from each list screen that preselects the entity and the current filters. | `GET /data-exchange/entities` |
 | 2 Format | CSV, XLSX, JSON, ZIP package (phase 14). Short guidance per format. | none |
-| 3 Destination | Generic (our field names), or a profile: QuickBooks, Zoho, Odoo (versions listed, support level badge FULL, PARTIAL, BEST_EFFORT). Picking a profile pre-sets columns, names and value maps and shows limits and omitted data. | `GET /data-exchange/profiles` |
+| 3 Destination | Generic (our field names), or a profile: QuickBooks Online, Zoho Books, Odoo (versions listed, support level badge FULL, PARTIAL, BEST_EFFORT). Picking a profile pre-sets columns, names and value maps and shows limits and omitted data. | `GET /data-exchange/profiles` |
 | 4 Scope and filters | All authorized records, selected records (ids from the list), filter set (entity filters from the descriptor: date range, status, party, warehouse, location, active flag, category), saved filters. Shows live count. | `POST /exports/count` |
 | 5 Fields | Checkbox tree of fields and related fields (see section 4), drag to reorder, rename header, readable vs technical names toggle, include external ids, include internal ids (only if the user has `manage` on export). Default sets: Minimal, Standard, Everything allowed. Forbidden fields are not listed. | descriptor |
 | 6 Related data | One-to-many layout choice per format (section 4), nested depth (1 by default). | descriptor |
@@ -51,7 +51,7 @@ Serialization rules shared by all formats (configurable, defaults in bold):
 
 | Format | Representation |
 |---|---|
-| CSV flat | One row per line, header fields repeated. A header-only mode (one row per document) exists too. Default for generic and for Odoo and Zoho profiles. |
+| CSV flat | One row per line, header fields repeated. A header-only mode (one row per document) exists too. Default for generic and for Odoo and Zoho Books profiles. |
 | CSV split | Two files in a ZIP: `<entity>.csv` (headers) and `<entity>_lines.csv` (lines with parent id and line number). |
 | XLSX | Two sheets, joined by document id. |
 | JSON | Nested `lines` array. |

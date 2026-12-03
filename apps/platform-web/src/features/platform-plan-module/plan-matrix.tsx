@@ -6,6 +6,7 @@ import {
 } from "@workspace/ui/components/native-select"
 import { Badge } from "@workspace/ui/components/badge"
 
+import { isFiniteOnlyLimit } from "@avuny/contracts/entitlement"
 import { withValue, type EntryMap, type EntryValue } from "./plan-draft"
 
 export type MatrixCatalog = {
@@ -137,20 +138,27 @@ export function PlanMatrix({
           >
             <Input
               type="number"
-              min={-1}
+              min={isFiniteOnlyLimit(row.key) ? 0 : -1}
+              required={isFiniteOnlyLimit(row.key)}
               step={1}
               className="w-32"
               value={
                 typeof value[row.key] === "number" ? String(value[row.key]) : ""
               }
-              onChange={(e) =>
+              onChange={(e) => {
+                // Storage and document limits are never unlimited: no -1, and never left empty.
+                if (isFiniteOnlyLimit(row.key)) {
+                  if (e.target.value === "") return
+                  set(row.key, Math.max(0, Math.trunc(Number(e.target.value))))
+                  return
+                }
                 set(
                   row.key,
                   e.target.value === ""
                     ? null
                     : Math.trunc(Number(e.target.value))
                 )
-              }
+              }}
               aria-label={row.label}
             />
           </Row>

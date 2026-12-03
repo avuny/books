@@ -29,6 +29,8 @@ import {
 } from "../sales-invoice-api"
 import { formatQuantity } from "@/lib/format-quantity"
 
+import { AttachmentsPanel } from "../../attachment-module"
+
 type Props = { orgId: string; invoiceId: string; onBack: () => void }
 
 function Field({ label, value }: { label: string; value: React.ReactNode }) {
@@ -134,6 +136,13 @@ export function SalesInvoiceDetails({ orgId, invoiceId, onBack }: Props) {
         <Field label={t("ui.discount")} value={money(invoice.discountAmount)} />
         <Field label={t("ui.tax")} value={money(invoice.taxAmount)} />
         <Field label={t("ui.total")} value={money(invoice.total)} />
+        {BigInt(invoice.withheldAmount) > 0n ? (
+          <>
+            <Field label={t("ui.withheld")} value={money(invoice.withheldAmount)} />
+            <Field label={t("ui.netDue")} value={money(invoice.netDue)} />
+          </>
+        ) : null}
+        {invoice.taxDate && invoice.taxDate !== invoice.invoiceDate ? <Field label={t("ui.taxDate")} value={invoice.taxDate} /> : null}
         <Field label={t("ui.paid")} value={money(invoice.paidAmount)} />
         <Field label={t("ui.outstanding")} value={money(invoice.outstandingAmount)} />
         <Field label={t("ui.notes")} value={invoice.notes} />
@@ -167,6 +176,8 @@ export function SalesInvoiceDetails({ orgId, invoiceId, onBack }: Props) {
           </table>
         </div>
       </section>
+
+      <AttachmentsPanel orgId={orgId} targetType="sales_invoice" targetId={invoice.id} />
 
       {dialog === "edit" ? <EditInvoiceDialog orgId={orgId} invoice={invoice} onClose={() => setDialog(null)} /> : null}
       {dialog === "credit" ? <InvoiceCreditNoteDialog orgId={orgId} invoice={invoice} onClose={() => setDialog(null)} /> : null}

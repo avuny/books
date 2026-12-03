@@ -299,6 +299,175 @@ export const MODULES = {
     },
   },
 
+  // -- hr --------------------------------------------------------------------
+  // Employee (HR-01, issue #463): the first HR resource. `list` is a
+  // distinct action (lead precedent). `terminate` is a grantable lifecycle
+  // permission (D-EMP-4) with event `terminated`; TERMINATED is terminal.
+  // `read_sensitive` is grantable but never logged: the D-HR-21 sensitive
+  // access log is not built (D-EMP-3). Activation / suspension go through
+  // `update` with a status limited to ACTIVE / SUSPENDED (D-EMP-6).
+  employee: {
+    product: "hr_core",
+    sidebar: {
+      group: "hr",
+      icon: "user",
+      path: "/hr/employees",
+      label: { en: "Employees", ar: "الموظفون" },
+      requiresModuleEnabled: true,
+    },
+    actions: {
+      list: { permission: true },
+      ...CRUD,
+      read_sensitive: { permission: true },
+      terminate: { permission: true, event: "terminated" },
+    },
+  },
+
+  // -- hr: org structure -----------------------------------------------------
+  // Organization structure (HR-02, issue #465): departments, positions,
+  // branches and grades. `list` is a distinct action (lead precedent).
+  // Departments and positions have sidebar entries (NAV.md rows 3-4);
+  // branches and grades are tabs inside those screens, so they have no
+  // sidebar entry. Statuses are ACTIVE / INACTIVE only (no DRAFT).
+  // Grade salary bands are sensitive (H7 / D-ORG-10): `read_sensitive`
+  // is grantable but never logged — the D-HR-21 sensitive access log is
+  // not built (D-EMP-3). Bot-001 was asked about this key in #479
+  // (comment 7342632855); if he answers no it is a one-line removal.
+  hr_department: {
+    product: "hr_core",
+    sidebar: {
+      group: "hr",
+      icon: "network",
+      path: "/hr/departments",
+      label: { en: "Departments", ar: "الأقسام" },
+      requiresModuleEnabled: true,
+    },
+    actions: {
+      list: { permission: true },
+      ...CRUD,
+    },
+  },
+  hr_position: {
+    product: "hr_core",
+    sidebar: {
+      group: "hr",
+      icon: "briefcase",
+      path: "/hr/positions",
+      label: { en: "Positions", ar: "الوظائف" },
+      requiresModuleEnabled: true,
+    },
+    actions: {
+      list: { permission: true },
+      ...CRUD,
+    },
+  },
+  hr_branch: {
+    product: "hr_core",
+    actions: {
+      list: { permission: true },
+      ...CRUD,
+    },
+  },
+  hr_grade: {
+    product: "hr_core",
+    actions: {
+      list: { permission: true },
+      ...CRUD,
+      read_sensitive: { permission: true },
+    },
+  },
+
+  // -- hr: attendance ------------------------------------------------------
+  // Attendance (HR-03, issue #466): shifts, attendance records with
+  // approval-only corrections, holiday calendars / holidays and overtime
+  // rules. `list` is a distinct action (lead precedent). Records are
+  // never deleted (H8 / R3): a closed record changes only through an
+  // approved correction, so hr_attendance has no `delete` action and
+  // `approve_correction` logs the `corrected` event (REGISTRY.md §4).
+  // Holiday calendars and overtime rules are tabs inside the Holidays /
+  // Shifts screens and corrections are a tab under Attendance, so none
+  // of the three has a sidebar entry — but each has a MODULES entry of
+  // its own (hr_branch / hr_grade precedent, server phase of #466), so
+  // their activity-log events can be typed and their permissions
+  // granted per resource. Correction approval itself still logs
+  // `hr_attendance.corrected` on the record (see hr_attendance above).
+  // Sidebar icons are the builder's pick (REGISTRY.md / NAV.md name no
+  // icon for these three items, only the `users-round` group icon).
+  hr_attendance: {
+    product: "hr_attendance",
+    sidebar: {
+      group: "hr",
+      icon: "clock",
+      path: "/hr/attendance",
+      label: { en: "Attendance", ar: "الحضور" },
+      requiresModuleEnabled: true,
+    },
+    actions: {
+      list: { permission: true },
+      create: { permission: true, event: "created" },
+      read: { permission: true },
+      update: { permission: true, event: "updated" },
+      approve_correction: { permission: true, event: "corrected" },
+      read_all: { permission: true },
+    },
+  },
+  hr_shift: {
+    product: "hr_attendance",
+    sidebar: {
+      group: "hr",
+      icon: "calendar-clock",
+      path: "/hr/shifts",
+      label: { en: "Shifts", ar: "الورديات" },
+      requiresModuleEnabled: true,
+    },
+    actions: {
+      list: { permission: true },
+      ...CRUD,
+    },
+  },
+  hr_holiday: {
+    product: "hr_attendance",
+    sidebar: {
+      group: "hr",
+      icon: "calendar-days",
+      path: "/hr/holidays",
+      label: { en: "Holidays", ar: "العطلات" },
+      requiresModuleEnabled: true,
+    },
+    actions: {
+      list: { permission: true },
+      ...CRUD,
+    },
+  },
+
+  hr_holiday_calendar: {
+    product: "hr_attendance",
+    actions: {
+      list: { permission: true },
+      ...CRUD,
+    },
+  },
+  hr_overtime_rule: {
+    product: "hr_attendance",
+    actions: {
+      list: { permission: true },
+      ...CRUD,
+    },
+  },
+  hr_attendance_correction: {
+    product: "hr_attendance",
+    actions: {
+      list: { permission: true },
+      create: { permission: true, event: "created" },
+      read: { permission: true },
+      // No standalone update route: the decide endpoint is the update
+      // for this resource (PENDING -> APPROVED / REJECTED), and the
+      // service logs `hr_attendance_correction.updated` on rejection.
+      // The action must exist so the event is a valid ActivityLogAction.
+      update: { permission: true, event: "updated" },
+    },
+  },
+
   // -- purchases -----------------------------------------------------------
   vendor: {
     product: "purchasing",
@@ -595,6 +764,14 @@ export const MODULES = {
       reverse: { permission: true, event: "reversed" },
     },
   },
+  inventory_costing: {
+    product: "inventory_costing",
+    actions: {
+      read: { permission: true },
+      // FIFO to weighted average conversion of one item (inventory-costing SPEC R36).
+      convert: { permission: true, event: "converted" },
+    },
+  },
   assembly_cost_type: {
     product: "inventory",
     sidebar: {
@@ -634,12 +811,6 @@ export const MODULES = {
       post: { permission: true, event: "posted" },
       reverse: { permission: true, event: "reversed" },
       cancel: { permission: true, event: "cancelled" },
-    },
-  },
-  inventory_costing: {
-    product: "inventory_costing",
-    actions: {
-      read: { permission: true },
     },
   },
   inventory_adjustment: {
@@ -711,6 +882,107 @@ export const MODULES = {
       ...IMPORT_EXPORT,
     },
   },
+  // -- tax -----------------------------------------------------------------
+  // Tax (issue #479, docs/modules/tax/REGISTRY.md): standalone product
+  // module `tax` (D-TAX-9). One sidebar entry under the accounting group
+  // (D-TAX-7) on tax_code; the other resources are managed inside that
+  // page. `list` is a distinct action (lead precedent). `signoff` is the
+  // separate statutory sign-off permission (D-TAX-3, T13); activate and
+  // deactivate log events but check `update:tax_code`. Bracket sets belong
+  // to payroll and reports land in T7; both are registered here so their
+  // permissions and events exist when the code arrives.
+  tax_code: {
+    product: "tax",
+    sidebar: {
+      group: "accounting",
+      icon: "percent",
+      path: "/tax",
+      label: { en: "Tax", ar: "الضرائب" },
+      requiresModuleEnabled: true,
+    },
+    actions: {
+      list: { permission: true },
+      create: { permission: true, event: "created" },
+      read: { permission: true },
+      update: { permission: true, event: "updated" },
+      delete: { permission: true, event: "deleted" },
+      signoff: { permission: true, event: "signed_off" },
+      activate: { event: "activated" },
+      deactivate: { event: "deactivated" },
+    },
+  },
+  tax_rate: {
+    product: "tax",
+    actions: {
+      list: { permission: true },
+      create: { permission: true, event: "created" },
+      read: { permission: true },
+    },
+  },
+  tax_group: {
+    product: "tax",
+    actions: {
+      list: { permission: true },
+      create: { permission: true, event: "created" },
+      read: { permission: true },
+      update: { permission: true, event: "updated" },
+      delete: { permission: true, event: "deleted" },
+    },
+  },
+  tax_rule: {
+    product: "tax",
+    actions: {
+      list: { permission: true },
+      create: { permission: true, event: "created" },
+      read: { permission: true },
+      update: { permission: true, event: "updated" },
+      delete: { permission: true, event: "deleted" },
+    },
+  },
+  tax_class: {
+    product: "tax",
+    actions: {
+      list: { permission: true },
+      create: { permission: true, event: "created" },
+      read: { permission: true },
+      update: { permission: true, event: "updated" },
+      delete: { permission: true, event: "deleted" },
+    },
+  },
+  tax_party_profile: {
+    product: "tax",
+    actions: {
+      list: { permission: true },
+      create: { permission: true, event: "created" },
+      read: { permission: true },
+      update: { permission: true, event: "updated" },
+      delete: { permission: true, event: "deleted" },
+    },
+  },
+  tax_bracket_set: {
+    product: "tax",
+    actions: {
+      list: { permission: true },
+      create: { permission: true, event: "created" },
+      read: { permission: true },
+      update: { permission: true, event: "updated" },
+      signoff: { permission: true, event: "signed_off" },
+    },
+  },
+  tax_policy: {
+    product: "tax",
+    actions: {
+      read: { permission: true },
+      update: { permission: true, event: "updated" },
+    },
+  },
+  tax_report: {
+    product: "tax",
+    actions: {
+      read: { permission: true },
+    },
+  },
+
   // -- offline sync --------------------------------------------------------
   // No sidebar entry: sync has no web page. The phone replays its
   // outbox through POST /sync/mutations and pulls deltas from

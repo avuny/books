@@ -144,6 +144,8 @@ export const CreateImportJobBodySchema = z.object({
   fileSha256: z.string().regex(/^[a-f0-9]{64}$/),
   parseSettings: ParseSettingsSchema,
   sourceSystem: ImportSourceSystemSchema.default("generic"),
+  /** What to do with a row that matches an existing record. Create-only unless the user picks otherwise. */
+  mode: ImportModeSchema.default("CREATE_ONLY"),
 })
 export type CreateImportJobBody = z.infer<typeof CreateImportJobBodySchema>
 
