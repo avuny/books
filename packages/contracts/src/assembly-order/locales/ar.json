@@ -99,6 +99,7 @@
     "saveDraft": "حفظ كمسودة",
     "postUnavailable": "النشر غير متاح في هذه النسخة بعد.",
     "itemOrders": "أوامر التجميع",
-    "trace": "تتبع الدُفعة"
+    "trace": "تتبع الدُفعة",
+    "totalCount": "{count, number} أمر"
   }
 }

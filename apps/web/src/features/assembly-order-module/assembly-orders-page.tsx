@@ -124,7 +124,7 @@ export function AssemblyOrdersPage({ orgId }: { orgId: string }) {
           </tbody>
         </table>
       </div>
-      <p className="text-xs text-muted-foreground">{total}</p>
+      <p className="text-xs text-muted-foreground">{t("page.totalCount", { count: total })}</p>
     </div>
   )
 }

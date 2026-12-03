@@ -99,6 +99,7 @@
     "saveDraft": "Save draft",
     "postUnavailable": "Posting is not available in this build yet.",
     "itemOrders": "Assembly orders",
-    "trace": "Batch trace"
+    "trace": "Batch trace",
+    "totalCount": "{count, number} orders"
   }
 }
