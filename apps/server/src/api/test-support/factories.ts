@@ -261,3 +261,27 @@ export async function disableHrAttendance(orgId: string): Promise<void> {
     "integration test: disable hr_attendance for attendance tests"
   )
 }
+
+/**
+ * Enables the `hr_leave` product module for one organization in the
+ * test DB (HR 04, #467). Fresh orgs have it locked, so leave writes
+ * return 403 HR_*_MODULE_DISABLED until it is enabled.
+ */
+export async function enableHrLeave(orgId: string): Promise<void> {
+  await setModuleOverride(
+    orgId,
+    "module.hr_leave",
+    true,
+    "integration test: enable hr_leave for leave tests"
+  )
+}
+
+/** Disables the `hr_leave` product module for one organization. */
+export async function disableHrLeave(orgId: string): Promise<void> {
+  await setModuleOverride(
+    orgId,
+    "module.hr_leave",
+    false,
+    "integration test: disable hr_leave for leave tests"
+  )
+}
