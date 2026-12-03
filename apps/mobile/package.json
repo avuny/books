@@ -2,6 +2,7 @@
   "dependencies": {
     "@avuny/contracts": "workspace:*",
     "@avuny/i18n": "workspace:*",
+    "@avuny/sync": "workspace:*",
     "@avuny/utils": "workspace:*",
     "@avuny/zod": "workspace:*",
     "@azure/core-asynciterator-polyfill": "^1.0.2",

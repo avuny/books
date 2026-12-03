@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
-import { createFakeQueryTarget } from './fake-tx';
-import type { SyncChange } from '../types';
+import { createFakeQueryTarget } from './fake-tx.js';
+import type { SyncChange } from '../types.js';
 import {
   assertApplyOwner,
   assertNotSwitching,
@@ -18,7 +18,9 @@ import {
   switchEngine,
   writePersistedEngineName,
   type SyncEngineContext,
-} from '../engine';
+} from '../engine.js';
+import { configureSync, resetSyncHost } from '../host.js';
+import { attachmentUploads, syncState } from '../schema.js';
 
 const CTX: SyncEngineContext = {
   tenantId: 'org-1',
@@ -28,19 +30,17 @@ const CTX: SyncEngineContext = {
 };
 
 const holder = vi.hoisted(() => {
-  // powerSyncDb must be ONE stable object: the vi.mock factory
-  // below captures the reference at import time, so replacing it
-  // in beforeEach would leave the mock pointing at null.
+  // powerSyncDb must be ONE stable object: the port below captures
+  // the reference at configureSync time, so replacing it in
+  // beforeEach would leave the port pointing at null.
   const psListeners: ((s: { downloading: boolean }) => void)[] = [];
   const powerSyncDb = {
     disconnectCalls: 0,
     disconnect: async () => {
       powerSyncDb.disconnectCalls++;
     },
-    registerListener: (l: {
-      statusChanged?: (s: { downloading: boolean }) => void;
-    }) => {
-      if (l.statusChanged) psListeners.push(l.statusChanged);
+    subscribeStatus: (l: (s: { downloading: boolean }) => void) => {
+      psListeners.push(l);
       return () => undefined;
     },
     currentStatus: { connected: true, connecting: false, downloading: false },
@@ -63,20 +63,7 @@ const mockGetToken = vi.hoisted(() => vi.fn());
 const mockConnectPs = vi.hoisted(() => vi.fn());
 const mockEnsureMigration = vi.hoisted(() => vi.fn());
 
-vi.mock('../../db/client', () => ({
-  getDb: () => holder.db,
-  setActiveDbEngine: (name: string) => {
-    holder.dbFlips.push(name);
-  },
-  ensurePowerSyncMigration: mockEnsureMigration,
-}));
-vi.mock('../powersync', () => ({
-  connectPowerSyncWithServer: mockConnectPs,
-  getPowerSyncToken: mockGetToken,
-  getPowerSyncDb: () => holder.powerSyncDb,
-  isPowerSyncDbInitialized: () => true,
-}));
-vi.mock('../checkpoint', () => ({
+vi.mock('../checkpoint.js', () => ({
   pullSince: async (...args: unknown[]) => {
     holder.pullCalls.push(args);
     if (holder.pullError) throw holder.pullError;
@@ -96,7 +83,29 @@ function installDb(selectQueue: Record<string, unknown>[][]) {
 
 beforeEach(() => {
   resetSyncEngineRegistry();
+  resetSyncHost();
   vi.clearAllMocks();
+  // The host the package runs against in these tests: the
+  // PowerSyncPort is a thin mapping onto the holder's fake
+  // PowerSync database, the db is the fake query target.
+  configureSync({
+    getDb: () => holder.db as never,
+    api: {} as never,
+    newId: () => 'test-id',
+    tables: { syncState, attachmentUploads },
+    powerSync: {
+      getToken: mockGetToken,
+      connect: mockConnectPs,
+      disconnect: () => holder.powerSyncDb.disconnect(),
+      isInitialized: () => true,
+      subscribeStatus: (l) => holder.powerSyncDb.subscribeStatus(l),
+      status: () => holder.powerSyncDb.currentStatus,
+    },
+    setActiveDbEngine: (name: string) => {
+      holder.dbFlips.push(name);
+    },
+    ensurePowerSyncMigration: mockEnsureMigration,
+  });
   holder.dbFlips = [];
   holder.migrationCalls = [];
   holder.pullCalls = [];
@@ -220,8 +229,8 @@ describe('PowerSyncEngine', () => {
     expect(engine.status()).toBe('connected');
     // The migration ran exactly once, BEFORE the SDK connect.
     expect(holder.migrationCalls).toHaveLength(1);
-    expect(mockEnsureMigration.mock.invocationCallOrder[0]).toBeLessThan(
-      mockConnectPs.mock.invocationCallOrder[0],
+    expect(mockEnsureMigration.mock.invocationCallOrder[0]!).toBeLessThan(
+      mockConnectPs.mock.invocationCallOrder[0]!,
     );
     // Switching engines changed what getDb() returns: the
     // migration flipped routing to the PowerSync file, and the
@@ -255,7 +264,8 @@ describe('PowerSyncEngine', () => {
       expiresAt: new Date(Date.now() + 900_000).toISOString(),
       streams: [],
     });
-    delete process.env.EXPO_PUBLIC_POWERSYNC_URL;
+    // No endpoint on the token and no host fallback configured —
+    // the engine stays not-configured and the migration never runs.
     const engine = getEngine('powersync') as PowerSyncEngine;
     await engine.connect('org-1');
     expect(engine.status()).toBe('not-configured');

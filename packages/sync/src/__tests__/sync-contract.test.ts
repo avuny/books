@@ -1,20 +1,14 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { getTableName } from 'drizzle-orm';
 import { SYNC_ENTITIES } from '@avuny/contracts/sync';
-import { applyChange, serverSyncTables } from '../checkpoint';
-import { offlineTables, schema } from '../../db/schema';
-import { createFakeTx } from './fake-tx';
-import type { SyncChange } from '../types';
+import { applyChange, serverSyncTables } from '../checkpoint.js';
+import { offlineTables, schema } from '../schema.js';
+import { createFakeTx } from './fake-tx.js';
+import type { SyncChange } from '../types.js';
 
-// checkpoint.ts loads the real db client (expo-sqlite, native) and
-// the real sync API (which throws without EXPO_PUBLIC_API_URL) on
-// import — mock both away; these tests drive applyChange with a
-// fake tx and never touch a database.
-vi.mock('../../db/client', () => ({ getDb: () => undefined }));
-vi.mock('../../db/outbox', () => ({
-  getOutboxCounts: async () => ({ pending: 0, failed: 0, total: 0 }),
-}));
-vi.mock('../../../api/sync', () => ({ syncApi: {} }));
+// The package has no side effects on import (the host is injected
+// via configureSync, never loaded): these tests drive applyChange
+// with a fake tx and never touch a database, so no mocks are needed.
 
 const NOW = '2026-12-01T10:00:00.000Z';
 
