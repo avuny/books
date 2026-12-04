@@ -11,13 +11,35 @@
 | Tasks done | 3 / 48 (read-only discovery only) |
 | Gates passed | 0 / 9 |
 
+## Delivery tracking
+
+- Overall: [Shared ERP Foundations tracker #653](https://github.com/avuny/books/issues/653)
+- Module tracker: [Operational Branches #654](https://github.com/avuny/books/issues/654)
+- Contributor protocol: [docs/WORK-TRACKING.md](../../WORK-TRACKING.md)
+
+| Phase / slice | Issue | Current status |
+|---|---:|---|
+| B0 — enterprise policy/preflight | [#657](https://github.com/avuny/books/issues/657) | [~] Partial baseline audit is recorded; issue unassigned |
+| B1 — branch contracts/master/MAIN | [#658](https://github.com/avuny/books/issues/658) | [ ] Not started |
+| B2 — warehouse ownership/migration | [#659](https://github.com/avuny/books/issues/659) | [ ] Not started |
+| B3 — member scope/API enforcement | [#660](https://github.com/avuny/books/issues/660) | [ ] Not started |
+| B4 — Inventory/transfers/costing | [#661](https://github.com/avuny/books/issues/661) | [ ] Not started |
+| B5-SALES — Sales/Purchasing/fulfillment | [#662](https://github.com/avuny/books/issues/662) | [ ] Not started |
+| B5-ARAP — Customer/Vendor Payment allocations | [#663](https://github.com/avuny/books/issues/663) | [ ] Not started |
+| B5-PEOPLE-ASSETS-TAX — Expenses/Payroll/Assets/Tax | [#664](https://github.com/avuny/books/issues/664) | [ ] Not started |
+| B6 — shared branch UX across ERP | [#665](https://github.com/avuny/books/issues/665) | [ ] Not started |
+| B7 — Treasury/POS branch-account integration | [#666](https://github.com/avuny/books/issues/666) | [ ] Not started |
+| B8 — cross-module reconciliation/release | [#667](https://github.com/avuny/books/issues/667) | [ ] Not started |
+
+All task issues are currently unassigned. Claim/assignment and handoff follow WORK-TRACKING.md; update this table and the issue in the same implementation PR.
+
 ## How to resume
 
 Read root and relevant package/app AGENTS.md files, then SPEC sections 0-3 and the current implementation-plan phase. Continue at Next action. A checkbox requires source/test evidence. Keep HR branch and Operational Branch separate.
 
 ## Next action
 
-> B0-04: complete the document-to-branch attribution matrix for Sales, deliveries/invoices/returns, Purchasing/receipts/bills, AR/AP allocations and payments, Inventory, Expenses, Payroll, Fixed Assets, Tax, POS and journal lines. Distinguish header, line, fulfillment and payment-allocation branch.
+> Assign/claim [B0 issue #657](https://github.com/avuny/books/issues/657). Finish the full enterprise-wide source-to-branch attribution matrix, scope/security audit and read-only migration preflight before B1 starts.
 
 ## Enterprise-wide scope
 
@@ -43,15 +65,15 @@ Operational Branches is an organization-wide operating dimension. Its implementa
 
 | Phase | Title | Gate | Status |
 |---|---|---|---|
-| B0 | Policy and repository preflight | Owner policy + migration preflight approved | [~] |
-| B1 | Branch contracts and master | Service/registry tests pass | [ ] |
-| B2 | Warehouse ownership and MAIN migration | Stock remains unchanged | [ ] |
-| B3 | Member branch scope and API enforcement | Cross-branch API tests pass | [ ] |
-| B4 | Inventory/transfers/costing | Stock/cost reconciliation passes | [ ] |
-| B5 | Accounting/document attribution | Branch reports reconcile | [ ] |
-| B6 | Web Settings and context | Web e2e/RTL tests pass | [ ] |
-| B7 | POS/Treasury integration | Register/cash branch scope passes | [ ] |
-| B8 | Migration hardening and release | Legacy migration/access check signed | [ ] |
+| B0 | Policy and repository preflight | Owner policy + migration preflight approved | [~] #657 — partial baseline only |
+| B1 | Branch contracts and master | Service/registry tests pass | [ ] #658 |
+| B2 | Warehouse ownership and MAIN migration | Stock remains unchanged | [ ] #659 |
+| B3 | Member branch scope and API enforcement | Cross-branch API tests pass | [ ] #660 |
+| B4 | Inventory/transfers/costing | Stock/cost reconciliation passes | [ ] #661 |
+| B5 | Sales/Purchasing, AR/AP, people/assets/tax attribution | Branch reports reconcile | [ ] #662-#664 |
+| B6 | Shared branch Settings/context across ERP | Web e2e/RTL tests pass | [ ] #665 |
+| B7 | Treasury/POS branch-account integration | Cross-domain scope/reconciliation passes | [ ] #666 |
+| B8 | Migration hardening and release | Legacy migration/access check signed | [ ] #667 |
 
 ## B0 tasks
 
