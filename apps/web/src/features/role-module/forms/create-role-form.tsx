@@ -6,6 +6,7 @@ import { FormShell, InputField, SubmitButton } from "@workspace/ui/blocks/form"
 
 import type { CreateRoleInput, PermissionStatementDto } from "../types"
 import type { RoleFormCopy, RolePermissionsOptions } from "./role-form-types"
+import { RoleModeAccessField } from "./role-mode-access-field"
 import { RolePermissionsField } from "./role-permissions-field"
 
 import type { z } from "@avuny/zod"
@@ -75,14 +76,22 @@ export function CreateRoleForm({
           control={form.control}
           name="permissions"
           render={({ field, fieldState }) => (
-            <RolePermissionsField
-              copy={copy.permissions}
-              options={permissions}
-              value={(field.value ?? []) as PermissionStatementDto[]}
-              onChange={field.onChange}
-              disabled={isPending}
-              errorMessage={fieldState.error?.message}
-            />
+            <>
+              <RolePermissionsField
+                copy={copy.permissions}
+                options={permissions}
+                value={(field.value ?? []) as PermissionStatementDto[]}
+                onChange={field.onChange}
+                disabled={isPending}
+                errorMessage={fieldState.error?.message}
+              />
+              <RoleModeAccessField
+                copy={copy.modeAccess}
+                value={(field.value ?? []) as PermissionStatementDto[]}
+                onChange={field.onChange}
+                disabled={isPending}
+              />
+            </>
           )}
         />
 
