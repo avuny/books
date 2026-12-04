@@ -121,8 +121,10 @@ pnpm dlx shadcn@latest add <component-name> -c apps/web
 
 ## Specs, plans, tests and tracking (read before starting a module)
 
-- Index: `docs/README.md`. Module status: `docs/features/REGISTRY.md`.
+- Index: `docs/README.md`. Module status: `docs/features/REGISTRY.md`. Contributor lifecycle: `docs/WORK-TRACKING.md`.
+- For a new multi-phase, cross-module or major initiative, start with `.agents/workflows/project-kickoff.md` (repository analysis → architecture/specs → plan/progress/test plan → trackers/issues → docs PR). Do not jump straight to module implementation.
 - Each module lives in `docs/modules/<name>/` with `SPEC.md`, `IMPLEMENTATION-PLAN.md`, `PROGRESS.md`, `TEST-PLAN.md`. Resume at "Next action" in PROGRESS.md; tick tasks only with evidence.
+- For a bounded new module whose requirements and issue are already approved, use `.agents/workflows/new-module.md`. For each assigned issue use `.agents/workflows/issue-delivery.md`.
 - Purchasing and sales build order: `docs/modules/COMMERCE-IMPLEMENTATION-PLAN.md`.
 - Tests: `docs/TESTING-PLAN.md` section 4 is the definition of done for every module. Lifecycle and monitoring: `docs/FEATURE-TRACKING.md`. Templates: `docs/templates/`.
 - Non-secret production vars belong in `apps/server/wrangler.jsonc` (a deploy overwrites dashboard-set plain vars). Secrets never go in git.
@@ -178,7 +180,12 @@ Never define a request/response shape twice. If the web needs a type, it comes f
 | Add a permission, resource, system role, hide a button by permission | `.agents/skills/rbac-permissions/SKILL.md` |
 | Write or extend integration tests for a module's HTTP routes (real DB, real user flows) | `.agents/skills/api-integration-tests/SKILL.md` |
 | Write or extend browser end-to-end tests for the web app | `.agents/skills/web-e2e-tests/SKILL.md` |
-| Build a whole new module end to end | `.agents/workflows/new-module.md` (it links the skills in order) |
+| Analyze an existing repository before proposing a design or implementation | `.agents/skills/repository-analysis/SKILL.md` |
+| Plan a multi-phase / cross-module initiative and its documentation set | `.agents/workflows/project-kickoff.md` → `.agents/skills/project-planning/SKILL.md` |
+| Split an approved plan into trackers and independently assignable issues | `.agents/skills/issue-decomposition/SKILL.md` |
+| Claim an issue, create a branch, commit and open a PR | `.agents/workflows/issue-delivery.md` → `.agents/skills/branch-pr-lifecycle/SKILL.md` |
+| Independently review/re-review a pull request | `.agents/skills/pull-request-review/SKILL.md` |
+| Build a whole new module end to end after its scope/docs/issues exist | `.agents/workflows/new-module.md` (it links implementation skills in order) |
 
 Rules (read the ones touching your task, they are short): `.agents/rules/*.md`.
 
