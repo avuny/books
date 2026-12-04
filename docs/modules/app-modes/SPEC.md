@@ -330,7 +330,7 @@ Planned/unimplemented modes must not appear as working workspaces.
 
 ### 5.6 POS specialized layout
 
-POS uses the same mode permission and Sales resource permissions, but has a specialized layout when its workflow is shipped.
+POS has a specialized layout, but App Mode access remains navigation-only. Today the POS API reuses Sales Order create and Sales Invoice read permissions; the dedicated POS business authorization and narrow internal service delegation are open implementation decisions in the POS specification.
 
 Requirements:
 
@@ -338,11 +338,14 @@ Requirements:
 - Large touch targets and clear scan/search, cart and payment regions.
 - Minimal unrelated navigation.
 - Clear POS identity and explicit exit/switch action.
-- Visible connectivity, offline capture and pending-promotion status.
-- Switching from a non-empty/active cart requires explicit preserve, park or cancel decision. Never discard silently.
-- Reuse existing POS capture, payment, outbox and server-promotion lifecycle. Do not create another transaction lifecycle.
+- Visible connectivity, processing and retry state.
+- Switching from a non-empty/active cart requires an explicit preserve, park or cancel decision. Never discard silently.
+- Reuse the existing pos-sale orchestrator and canonical Sales Order, Delivery, Invoice and Customer Payment services. Do not create a duplicate sales, inventory, payment or outbox lifecycle.
+- The current quick-sale path is online-only. Do not advertise offline sales or card acceptance until a separate offline authorization, payment, replay and reconciliation design is implemented.
+- Register/shift, operational branch scope and Treasury tender/account rules are separate prerequisites for production cashier operations.
 - Hide POS on platforms where the full transaction path and exit protection are unimplemented or untested.
-- Register/branch authorization remains a separate prerequisite for multi-register production use.
+
+The full cashier, register, shift, tender, branch and payment-control specification is [POS SPEC](../pos/SPEC.md). It depends on [Operational Branches](../operational-branches/SPEC.md) and [Treasury](../treasury/SPEC.md).
 
 ## 6. Shared mode registry
 

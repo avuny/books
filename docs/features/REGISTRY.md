@@ -4,7 +4,10 @@ One row per module. Update in the same commit that changes status. Statuses: pro
 
 | Module | Status | Spec | Progress | Tests | Notes |
 |---|---|---|---|---|---|
-| app-modes (cross-cutting workspace navigation) | planned | [SPEC](../modules/app-modes/SPEC.md) | [PROGRESS](../modules/app-modes/PROGRESS.md) | [TEST-PLAN](../modules/app-modes/TEST-PLAN.md) | Docs baseline only on docs/app-modes-workspaces; implementation not started |
+| app-modes (cross-cutting workspace navigation) | planned | [SPEC](../modules/app-modes/SPEC.md) | [PROGRESS](../modules/app-modes/PROGRESS.md) | [TEST-PLAN](../modules/app-modes/TEST-PLAN.md) | Shared mode registry and virtual mode RBAC are implemented; navigation resolver and full shell release remain staged |
+| pos (cashier workspace and register operations) | planned | [SPEC](../modules/pos/SPEC.md) | [PROGRESS](../modules/pos/PROGRESS.md) | [TEST-PLAN](../modules/pos/TEST-PLAN.md) | Cashier/register/shift workflow consuming global Branch and Financial Operations foundations; existing idempotent pos-sale orchestration remains canonical |
+| operational-branches | planned | [SPEC](../modules/operational-branches/SPEC.md) | [PROGRESS](../modules/operational-branches/PROGRESS.md) | [TEST-PLAN](../modules/operational-branches/TEST-PLAN.md) | Organization-wide operating dimension for Inventory, Sales, Purchasing, payments, Accounting, Expenses, Payroll, Assets, Tax and POS; existing hr_branches remains HR-only |
+| treasury / financial operations | planned | [SPEC](../modules/treasury/SPEC.md) | [PROGRESS](../modules/treasury/PROGRESS.md) | [TEST-PLAN](../modules/treasury/TEST-PLAN.md) | Shared payment-account/method/settlement foundation across all money flows; GL remains authoritative; existing Payment Accounts foundation exists; transfers, vouchers, reconciliation and reporting remain |
 | auth, otp | done | n/a | n/a | unit; e2e auth | audit B6 invite link host |
 | organization | done | n/a | n/a | int, e2e | audit B1 orphan org, B10 defaults |
 | organization-invitation, organization-user | done | n/a | n/a | unit | no int/e2e |

@@ -29,7 +29,9 @@ P0 Repository / destination audit
  |
  +--> Existing SaaS entitlement enforcement for every released destination
                                   |
-                                  +--> P6 POS specialized layout (after POS workflow + register scope)
+                                  +--> Operational Branches B1-B3 + Treasury T1-T3 + POS P1-P3
+                                  |
+                                  +--> P6 POS specialized layout (see docs/modules/pos/IMPLEMENTATION-PLAN.md)
                                                |
                                                +--> P7 Regression and release
 ~~~
@@ -185,16 +187,16 @@ Initial grouping direction:
 
 ### P6 — POS specialized workspace
 
-**Prerequisite:** POS workflow exists on target platform, Sales entitlement/resource permissions are enforced, and register/branch authorization requirements are settled.
+**Prerequisite:** [POS P0-P5](../pos/IMPLEMENTATION-PLAN.md), [Operational Branches B1-B3](../operational-branches/IMPLEMENTATION-PLAN.md), [Treasury T1-T3](../treasury/IMPLEMENTATION-PLAN.md), POS-specific business authorization, and register/shift scope are ready. Existing pos-sale orchestration is reused; the mode project does not implement a second checkout engine.
 
-- [ ] P6-01 Confirm POS capture/payment/promotion lifecycle and existing specs.
-- [ ] P6-02 Add specialized POS shell/layout selected by registry.
-- [ ] P6-03 Implement preserve/park/cancel when leaving active cart.
-- [ ] P6-04 Keep cashier/terminal and pending offline status visible.
-- [ ] P6-05 Ensure mode access does not replace Sales permission or register/branch scope.
-- [ ] P6-06 Test cart, capture, pending promotion, disconnect/reconnect, app restart and exit.
+- [ ] P6-01 Confirm the existing pos-sale state machine, retries, compensation and receipt behavior; record the current online-only boundary.
+- [ ] P6-02 Add the specialized POS shell/layout selected by APP_MODES.
+- [ ] P6-03 Preserve/park/cancel active cart safely on exit; never imply offline sale support.
+- [ ] P6-04 Keep register, branch, cashier, shift and payment status visible.
+- [ ] P6-05 Ensure access:mode does not replace POS sale/shift permissions or branch/register scope.
+- [ ] P6-06 Test cart, payment, receipt, retry, register/shift, branch scope and exit behavior.
 
-**Gate P6:** no transaction silently lost; existing payment/sync lifecycle intact; terminal scope independently tested.
+**Gate P6:** the cashier journey passes end to end; no transaction is silently lost; existing Sales/Inventory/Accounting source documents are canonical; register/branch/tender authorization is independently tested; no offline capability is advertised unless separately implemented.
 
 ### P7 — Regression, cleanup and release
 

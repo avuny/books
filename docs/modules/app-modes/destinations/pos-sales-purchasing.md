@@ -79,3 +79,15 @@ Notes on the table:
 - Real role statements and sidebar visibility in a running org (no production reads).
 - Purchase returns have no route file; the only use found is inside the receipts panel.
 - Mobile tab routes beyond the files listed in `apps/mobile/src/app` (placeholders only).
+
+
+## 7. Repository follow-up — 2026-12-04
+
+The P0 destination audit above remains valid for App Modes authorization: POS still has no dedicated business resource/permission in the registry, and the terminal route currently reuses Sales permissions. A further source audit confirmed that the backend quick-sale implementation exists in apps/server/src/api/modules/pos-sale/:
+- pos_sales persists the idempotency key, request hash, state and links to the resulting Sales Order, Delivery, Invoice and Customer Payment.
+- pos-sale engine resumes the workflow after transient failure and compensates terminal failures using canonical reversal/cancellation services.
+- Current checkout supports one tender per sale (CASH or CARD); Card uses the system Card Clearing Payment Account.
+- Register, shift, operational branch, cashier assignment, split tender and dedicated POS business permissions are absent.
+- Current route is online-only; the mobile POS destination is not ready.
+
+See the canonical [POS SPEC](../../pos/SPEC.md). Do not interpret "POS API reuses Sales permissions" as a long-term cashier authorization decision. P0 of the POS plan must resolve the dedicated POS business permission and safe internal service delegation before production cashier roles are assigned.
