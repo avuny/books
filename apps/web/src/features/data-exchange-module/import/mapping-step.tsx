@@ -16,6 +16,7 @@ import {
   blockers,
   buildMappingDefinition,
   columnSamples,
+  defaultTemplateName,
   dateState,
   mappableFields,
   moneyUnitFromDefinition,
@@ -103,7 +104,7 @@ export function MappingStep({ orgId, jobId, entity, analysis, onSaved }: Props) 
     try {
       const saved = await saveMappingTemplate(orgId, {
         entity: entity.key,
-        name: tplName.trim(),
+        name: tplName.trim() || defaultTemplateName(entity.label.en),
         visibility: tplVisibility,
         definition: buildMappingDefinition(entity.key, entity.fields, picks, num, moneyUnit ?? "major"),
         headers: analysis.headers.map((h) => h.trim()),
@@ -303,7 +304,7 @@ export function MappingStep({ orgId, jobId, entity, analysis, onSaved }: Props) 
         <div className="grid gap-2 sm:grid-cols-2">
           <div className="space-y-1">
             <Label htmlFor="tpl-name">{t("import.mapping.templates.name")}</Label>
-            <Input id="tpl-name" value={tplName} maxLength={120} onChange={(e) => setTplName(e.target.value)} />
+            <Input id="tpl-name" value={tplName} maxLength={120} placeholder={t("import.mapping.templates.namePlaceholder")} onChange={(e) => setTplName(e.target.value)} />
           </div>
           <div className="space-y-1">
             <Label htmlFor="tpl-visibility">{t("import.mapping.templates.visibility")}</Label>
@@ -313,7 +314,7 @@ export function MappingStep({ orgId, jobId, entity, analysis, onSaved }: Props) 
             </NativeSelect>
           </div>
         </div>
-        <Button variant="outline" onClick={() => void saveTemplate()} disabled={busy || tplName.trim() === "" || blocked.length > 0 || moneyUnit === null || Object.keys(picks).length === 0}>
+        <Button variant="outline" onClick={() => void saveTemplate()} disabled={busy || blocked.length > 0 || moneyUnit === null || Object.keys(picks).length === 0}>
           {t("import.mapping.templates.save")}
         </Button>
       </div>

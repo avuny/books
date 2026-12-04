@@ -1,75 +1,40 @@
-import { useState } from "react"
-import { useNavigate } from "@tanstack/react-router"
+import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
-import { useQueryClient } from "@tanstack/react-query"
-import { parseApiError } from "@workspace/ui/lib/api-error"
 import { Button } from "@workspace/ui/components/button"
 
-import {
-  getGetAssemblyOrderQueryKey,
-  useCancelAssemblyOrder,
-  useDeleteAssemblyOrder,
-  useGetAssemblyOrder,
-  usePostAssemblyOrder,
-  useReverseAssemblyOrder,
-  useTraceAssemblyOrder,
-} from "@/api"
-import { useAssemblyOrderAbilities } from "./lib/abilities"
-import { statusLabel } from "./lib/labels"
+import type { TraceAssemblyOrder200Data } from "@/api/model"
+import { statusLabel } from "../lib/labels"
+import type { AssemblyOrderDetailDto } from "../types"
 
-export function AssemblyOrderDetailPage({ orgId, orderId }: { orgId: string; orderId: string }) {
+export type AssemblyOrderAbilities = {
+  canUpdate: boolean
+  canCreate: boolean
+  canPost: boolean
+  canReverse: boolean
+  canCancel: boolean
+  canDelete: boolean
+}
+
+export type AssemblyOrderDetailsViewProps = {
+  order: AssemblyOrderDetailDto
+  trace: TraceAssemblyOrder200Data | null
+  abilities: AssemblyOrderAbilities
+  pending: boolean
+  error: string | null
+  onEdit: () => void
+  onCopy: () => void
+  onPost: () => void
+  onReverse: () => void
+  onCancel: () => void
+  onDelete: () => void
+  onBack: () => void
+}
+
+export function AssemblyOrderDetailsView(props: AssemblyOrderDetailsViewProps) {
   const { t } = useTranslation("assembly-order")
-  const navigate = useNavigate()
-  const abilities = useAssemblyOrderAbilities(orgId)
-  const queryClient = useQueryClient()
-  const detail = useGetAssemblyOrder(orgId, orderId)
-  const order = detail.data?.data
-
-  const cancel = useCancelAssemblyOrder()
-  const del = useDeleteAssemblyOrder()
-  const post = usePostAssemblyOrder()
-  const reverse = useReverseAssemblyOrder()
-  const [error, setError] = useState<string | null>(null)
-  const [pending, setPending] = useState(false)
-
-  const refresh = () => queryClient.invalidateQueries({ queryKey: getGetAssemblyOrderQueryKey(orgId, orderId) })
-  const status = detail.data?.data?.status
-  const trace = useTraceAssemblyOrder(orgId, orderId, {
-    query: { enabled: status === "POSTED" || status === "REVERSED" },
-  })
-  const act = async (fn: () => Promise<unknown>, after?: () => void) => {
-    setError(null)
-    setPending(true)
-    try {
-      await fn()
-      refresh()
-      after?.()
-    } catch (e) {
-      setError(parseApiError(e).message || t("page.invalid"))
-    } finally {
-      setPending(false)
-    }
-  }
-
-  if (!order) return detail.isLoading ? <p className="text-sm text-muted-foreground">{t("page.saving")}</p> : null
-
+  const { order, trace, abilities, pending, error, onEdit, onCopy, onPost, onReverse, onCancel, onDelete, onBack } = props
   const isDraft = order.status === "DRAFT"
   const isPosted = order.status === "POSTED"
-  const back = () => navigate({ to: "/organization/$orgId/assembly-orders", params: { orgId } })
-
-  const onPost = () => {
-    if (!window.confirm(t("page.postConfirm"))) return
-    void act(() => post.mutateAsync({ orgId, id: orderId }))
-  }
-  const onReverse = () => {
-    const reason = window.prompt(t("page.reverseReason"))
-    if (reason === null) return
-    if (!reason.trim()) {
-      setError(t("page.invalid"))
-      return
-    }
-    void act(() => reverse.mutateAsync({ orgId, id: orderId, data: { reason: reason.trim() } }))
-  }
 
   return (
     <div className="flex flex-col gap-4">
@@ -85,28 +50,12 @@ export function AssemblyOrderDetailPage({ orgId, orderId }: { orgId: string; ord
         </div>
         <div className="flex flex-wrap gap-2">
           {isDraft && abilities.canUpdate ? (
-            <Button
-              variant="outline"
-              onClick={() =>
-                navigate({
-                  to: "/organization/$orgId/assembly-orders/edit/$orderId",
-                  params: { orgId, orderId },
-                })
-              }
-            >
+            <Button variant="outline" onClick={onEdit}>
               {t("page.edit")}
             </Button>
           ) : null}
           {abilities.canCreate ? (
-            <Button
-              variant="outline"
-              onClick={() =>
-                navigate({
-                  to: "/organization/$orgId/assembly-orders/copy/$orderId",
-                  params: { orgId, orderId },
-                })
-              }
-            >
+            <Button variant="outline" onClick={onCopy}>
               {t("page.copy")}
             </Button>
           ) : null}
@@ -121,27 +70,16 @@ export function AssemblyOrderDetailPage({ orgId, orderId }: { orgId: string; ord
             </Button>
           ) : null}
           {isDraft && abilities.canCancel ? (
-            <Button
-              variant="outline"
-              loading={pending}
-              onClick={() => act(() => cancel.mutateAsync({ orgId, id: orderId }))}
-            >
+            <Button variant="outline" loading={pending} onClick={onCancel}>
               {t("page.cancelOrder")}
             </Button>
           ) : null}
           {isDraft && abilities.canDelete ? (
-            <Button
-              variant="outline"
-              loading={pending}
-              onClick={() => {
-                if (!window.confirm(t("page.deleteConfirm"))) return
-                void act(() => del.mutateAsync({ orgId, id: orderId }), back)
-              }}
-            >
+            <Button variant="outline" loading={pending} onClick={onDelete}>
               {t("page.delete")}
             </Button>
           ) : null}
-          <Button variant="outline" onClick={back}>
+          <Button variant="outline" onClick={onBack}>
             {t("page.back")}
           </Button>
         </div>
@@ -204,19 +142,19 @@ export function AssemblyOrderDetailPage({ orgId, orderId }: { orgId: string; ord
         </Section>
       ) : null}
 
-      {trace.data?.data ? (
+      {trace ? (
         <Section title={t("page.trace")}>
-          {trace.data.data.output ? (
+          {trace.output ? (
             <p className="text-sm text-muted-foreground">
-              {trace.data.data.output.itemName ?? trace.data.data.output.itemId}
-              {trace.data.data.output.batchNumber ? ` · ${trace.data.data.output.batchNumber}` : ""}
-              {trace.data.data.output.valueMinor ? ` · ${trace.data.data.output.valueMinor}` : ""}
+              {trace.output.itemName ?? trace.output.itemId}
+              {trace.output.batchNumber ? ` · ${trace.output.batchNumber}` : ""}
+              {trace.output.valueMinor ? ` · ${trace.output.valueMinor}` : ""}
             </p>
           ) : null}
           <Table
             label={t("page.trace")}
             head={[t("page.component"), t("page.location"), t("page.batch"), t("page.quantity"), t("page.value")]}
-            rows={trace.data.data.components.map((c) => [
+            rows={trace.components.map((c) => [
               c.itemName ?? c.itemId,
               c.fromLocationName ?? c.fromLocationId,
               c.batchNumber ?? "—",
@@ -239,7 +177,7 @@ function Field({ label, value }: { label: string; value: string }) {
   )
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-2 rounded-md border p-3">
       <h2 className="text-sm font-medium">{title}</h2>

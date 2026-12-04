@@ -222,6 +222,12 @@ Source: Khaled, WhatsApp 2026-12-03 21:26 Cairo, relayed by Main (wamid `HBgMMjA
 - The 14-day free trial enables every module and every feature, whatever the target plan.
 - The development seed enables CRM and HR for the dev organization so the sidebar shows them after migrate and seed.
 
+How it is built:
+
+- `CRM_HR_MODULES` (`crm` and every `hr_*` module) are in the starter modules of Pro and Max (`system-plans.ts`). Plans that already exist get them once through `backfillStarterModules` on the deploy seed, tracked in `metadata.moduleBackfill`. Insert only, so an admin who later removes one is not overruled.
+- The trial rule lives in the snapshot recompute (`withTrialEntitlements`): while a subscription is `trialing` and `trialEndsAt` is in the future, every switchable module and every boolean feature resolves on. Limits and enum features keep the plan's value. No plan data is rewritten, so when the trial ends the organization resolves to what its plan includes (the sweep recomputes at trial end).
+- The dev seed (`seedDevCrmHr`) adds entitlement overrides for CRM and HR to every organization, and only when `NODE_ENV` is `development`. A deploy seed never runs it.
+
 ## 8. Proposed starter matrix (editable data)
 
 Plans stay configured in the admin app. These are starter values for the seed (insert only what is missing, as `system-plans.ts` does) and are a proposal for the owner to change. Legacy keeps everything the organization uses today (R20).
