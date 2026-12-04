@@ -1,5 +1,7 @@
 # PROGRESS — Deals (Opportunities)
 
+> **Status 2026-12-05:** Deal (#237): shipped to `dev` via #298, #308, #320, #326, #327. The table below was not re-ticked; see the `opportunity.todo.md` files in the server and web modules.
+
 | | |
 |---|---|
 | Spec | [`SPEC.md`](./SPEC.md) v0.1 · 2026-11-29 · Status: Proposed |
