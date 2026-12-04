@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Project kickoff and planning workflow
+    url: https://github.com/avuny/books/blob/dev/.agents/workflows/project-kickoff.md
+    about: For repository analysis, architecture/spec planning, documentation sets and issue decomposition.
+  - name: Work tracking and contributor handoff
+    url: https://github.com/avuny/books/blob/dev/docs/WORK-TRACKING.md
+    about: For claiming, resuming, handing off and completing implementation issues.
