@@ -11,6 +11,25 @@
 | Tasks done | 5 / 45 (read-only baseline verification only) |
 | Gates passed | 0 / 8 |
 
+## Delivery tracking
+
+- Overall: [Shared ERP Foundations tracker #653](https://github.com/avuny/books/issues/653)
+- Module tracker: [POS tracker #656](https://github.com/avuny/books/issues/656)
+- Contributor protocol: [docs/WORK-TRACKING.md](../../WORK-TRACKING.md)
+
+| Phase | Issue | Current status |
+|---|---:|---|
+| P0 — repository/security/dependency audit | [#681](https://github.com/avuny/books/issues/681) | [~] Partial baseline evidence exists; issue unassigned |
+| P1 — POS permission boundary | [#682](https://github.com/avuny/books/issues/682) | [ ] Not started |
+| P2 — register API/configuration | [#683](https://github.com/avuny/books/issues/683) | [ ] Not started |
+| P3 — shifts/cash count | [#684](https://github.com/avuny/books/issues/684) | [ ] Not started |
+| P4 — cashier terminal UI | [#685](https://github.com/avuny/books/issues/685) | [ ] Not started; reuse #572 item search |
+| P5 — shared tender integration | [#686](https://github.com/avuny/books/issues/686) | [ ] Not started |
+| P6 — returns/refunds/reports | [#687](https://github.com/avuny/books/issues/687) | [ ] Not started; Sales Return #162 prerequisite |
+| P7 — mobile/platform release | [#688](https://github.com/avuny/books/issues/688) | [ ] Not started; App Modes #624 is shell only |
+
+All task issues are currently unassigned. Keep POS as a consumer of Branches and Financial Operations. Follow WORK-TRACKING.md when claiming, handing off or closing an issue.
+
 ## How to resume
 
 Read relevant AGENTS.md files, then SPEC sections 0-2 and the current phase in IMPLEMENTATION-PLAN.md. Read this file and continue at Next action. Mark a task complete only with named source/test/build evidence. Update this log in the same commit as implementation. Do not treat existing quick-sale implementation as proof that registers, shifts or payment tender features are done.
@@ -19,7 +38,7 @@ Legend: [ ] todo · [~] in progress · [x] done · [!] blocked · [-] not applic
 
 ## Next action
 
-> P0-06: audit Sales Return and the refund/payment state needed for POS returns. Then close P0 with a reviewed permission/dependency decision before code.
+> Assign/claim [P0 issue #681](https://github.com/avuny/books/issues/681). Finish the Sales Return/refund audit and the POS business-permission/branch/tender dependency decision before P1.
 
 ## Verified baseline
 
@@ -37,14 +56,14 @@ Legend: [ ] todo · [~] in progress · [x] done · [!] blocked · [-] not applic
 
 | Phase | Title | Gate | Status |
 |---|---|---|---|
-| P0 | Repository audit and decisions | Permission and dependency decision approved | [~] |
-| P1 | Contracts, RBAC and POS domain context | Resource and role tests pass | [ ] |
-| P2 | Register configuration and assignment | Branch/register scope tests pass | [ ] |
-| P3 | Shift lifecycle and cash controls | Shift and GL reconciliation pass | [ ] |
-| P4 | Cashier terminal UX | End-to-end cashier journey passes | [ ] |
-| P5 | Country-aware methods and tenders | Tender/settlement tests pass | [ ] |
-| P6 | Returns, refunds and advanced operations | Stock/credit/refund reconciliation passes | [ ] |
-| P7 | Mobile and release hardening | Platform release checklist passes | [ ] |
+| P0 | Repository audit and decisions | Permission and dependency decision approved | [~] #681 — partial baseline only |
+| P1 | Contracts, RBAC and POS domain context | Resource and role tests pass | [ ] #682 |
+| P2 | Register configuration and assignment | Branch/register scope tests pass | [ ] #683 |
+| P3 | Shift lifecycle and cash controls | Shift and GL reconciliation pass | [ ] #684 |
+| P4 | Cashier terminal UX | End-to-end cashier journey passes | [ ] #685 |
+| P5 | Shared Payment Method/account tenders | Tender/settlement tests pass | [ ] #686 |
+| P6 | Returns, refunds and operational reports | Stock/credit/refund reconciliation passes | [ ] #687 |
+| P7 | Mobile and release hardening | Platform release checklist passes | [ ] #688 |
 
 ## P0 tasks
 
