@@ -228,12 +228,15 @@ export function createAssemblyReconciliationRepository({ db }: { db: DB }) {
           where l.org_id = ${orgId} and wl.is_stockable
         ), led as (
           select item_id, batch_id, location_id, sum(q) as q from mv group by 1, 2, 3
+        ), led_item as (
+          -- The inventory item row is the total at its location, so a batch tracked item adds up its batches.
+          select item_id, location_id, sum(q) as q from led group by 1, 2
         ), item_bad as (
           select ii.id::text as ref,
                  jsonb_build_object('problem', 'ITEM', 'itemId', ii.item_id::text, 'locationId', ii.location_id::text,
                                     'stockQty', ii.on_hand_qty::text, 'ledgerQty', coalesce(l.q, 0)::text) as detail
           from inventory_items ii
-          left join led l on l.item_id = ii.item_id and l.location_id = ii.location_id and l.batch_id is null
+          left join led_item l on l.item_id = ii.item_id and l.location_id = ii.location_id
           where ii.org_id = ${orgId} and ii.item_id in (select item_id from touched)
             and ii.on_hand_qty <> coalesce(l.q, 0)
         ), batch_bad as (
