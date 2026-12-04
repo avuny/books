@@ -60,11 +60,12 @@ test.describe("warehouses import update mode (real browser, real API, real datab
       await expect(page.getByText(t("import.run.done"))).toBeVisible({
         timeout: 30_000,
       })
-      // Whole page text, so a failure here shows what the run actually reported.
+      // Whole page text, so a failure here shows what the run actually reported. The app shell
+      // nests a <main> inside a <main>, so read the inner content one.
       const wanted = fill(t("import.run.created"), {
         count: mode === "UPSERT" ? 1 : 0,
       })
-      expect(await page.locator("main").innerText()).toContain(wanted)
+      expect(await page.locator("main").last().innerText()).toContain(wanted)
       await expect(
         page.getByText(fill(t("import.run.updated"), { count: 1 }))
       ).toBeVisible()
