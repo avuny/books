@@ -49,7 +49,7 @@ test.describe("items import update mode (real browser, real API, real database)"
         description: `Keep desc ${id}`,
         categoryId,
         baseUnitId: unitId,
-        sellingPrice: 25,
+        sellingPrice: "25",
       }
       const created = await request.post(
         `${API_URL}/api/item/organizations/${org.id}/items`,
