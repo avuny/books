@@ -414,3 +414,14 @@ See IMPLEMENTATION-PLAN.md. Implementation is gated by:
 | POS-08 | POS business permission is separate from mode access | Resolve secure service delegation in P0 |
 | POS-09 | Cash count is not a sale or receipt | Only physical variance/movement posts |
 | POS-10 | Refunds use original sale and approved Sales Return/refund services | No destructive edits |
+
+## 15. External product-pattern references
+
+These sources inform workflow patterns; they do not imply that Avuny has the same integrations or capabilities.
+
+- [Odoo POS overview](https://www.odoo.com/documentation/18.0/applications/sales/point_of_sale.html) — cashier session, payment and closing concepts.
+- [Odoo POS payment methods](https://www.odoo.com/documentation/18.0/applications/sales/point_of_sale/payment_methods.html) — separating checkout payment methods from the journals/accounts that receive funds.
+- [Odoo POS payment terminals](https://www.odoo.com/documentation/18.0/applications/sales/point_of_sale/payment_methods/terminals.html) — provider/terminal integration and explicit payment status.
+- [Odoo POS employee login and rights](https://www.odoo.com/documentation/18.0/applications/sales/point_of_sale/employee_login.html) — cashier versus manager capabilities.
+
+Avuny's existing pos-sale state machine, RBAC, Accounting, Treasury and operational branch rules remain authoritative. Validate provider, terminal, fiscal receipt and offline behavior against each chosen provider/country before implementation.

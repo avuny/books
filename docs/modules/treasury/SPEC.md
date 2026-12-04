@@ -626,3 +626,15 @@ See IMPLEMENTATION-PLAN.md. Treasury feature keys must be introduced only in the
 | TR-13 | V1 stays in organization currency | Multi-currency is separate feature |
 | TR-14 | Branch and POS drawer scope is enforced server-side | Shared bank account allowed where assigned |
 | TR-15 | POS/Payroll/Sales returns remain domain owners | Treasury handles settlement, not re-recognition |
+
+## 15. External accounting and ERP references
+
+These sources are design references, not an assertion that Avuny has an integration or the same feature coverage.
+
+- [IFRS IAS 7 — Statement of Cash Flows](https://www.ifrs.org/issued-standards/list-of-standards/ias-7-statement-of-cash-flows/) — cash/cash equivalents, operating/investing/financing classification, direct/indirect operating presentation and balance-sheet reconciliation.
+- [Central Bank of Egypt — Instant Payment Network](https://www.cbe.org.eg/en/payment-systems-and-services/instant-payment-network) — IPN destinations and InstaPay context; this does not define an Avuny API integration.
+- [ERPNext — Mode of Payment](https://docs.frappe.io/erpnext/mode-of-payment) — payment method configuration and its separate default ledger account.
+- [ERPNext — Bank Reconciliation](https://docs.frappe.io/erpnext/bank-reconciliation) — matching imported bank statement lines to existing payment/journal entries before creating missing postings.
+- [Dynamics 365 — Cash flow forecasting](https://learn.microsoft.com/en-us/dynamics365/finance/cash-bank-management/cash-flow-forecasting) — forecast inputs from AR, AP, GL, budgets and other expected cash events.
+
+Before release, the owner's accountant must approve the cash-equivalent policy, clearing accounts, fees, branch attribution and IAS 7 classification. Provider-specific API/settlement claims require current technical documentation and onboarding evidence.
