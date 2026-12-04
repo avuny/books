@@ -4,6 +4,9 @@
 |---|---|
 | [architecture/SHARED-ERP-FOUNDATIONS.md](./architecture/SHARED-ERP-FOUNDATIONS.md) | understanding organization-wide branch dimensions, financial operations and cross-module ERP integration |
 | [WORK-TRACKING.md](./WORK-TRACKING.md) | how bots and humans claim, resume, hand off, test and close implementation issues |
+| [Project kickoff workflow](../.agents/workflows/project-kickoff.md) | evidence-based repository analysis, architecture/docs planning and tracker/issue decomposition |
+| [Issue delivery workflow](../.agents/workflows/issue-delivery.md) | claim one assigned issue, branch, implement, verify, PR, review and hand off |
+| [Agent skills and rules](../.agents/) | repository analysis, project planning, issue decomposition, branch/PR lifecycle and PR review |
 | [TESTING.md](./TESTING.md) | running tests, how the harness works |
 | [TESTING-PLAN.md](./TESTING-PLAN.md) | deciding what to test, standard for new modules, post-deploy smoke |
 | [FEATURE-TRACKING.md](./FEATURE-TRACKING.md) | creating, resuming or refactoring a module; monitoring |
