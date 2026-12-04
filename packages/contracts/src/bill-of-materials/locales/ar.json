@@ -15,63 +15,148 @@
     "ITEM_HAS_ACTIVE_BOM": "هذا الصنف مستخدم في قائمة مواد نشطة. عطّل قائمة المواد أولاً."
   },
   "page": {
+    "itemBoms": "قوائم المواد",
+    "usedIn": "مستخدم في",
+    "active": "نشطة",
+    "inactive": "غير نشطة",
+    "default": "افتراضية",
+    "empty": "لا توجد قوائم مواد بعد."
+  },
+  "list": {
     "title": "قوائم المواد",
     "description": "وصفات قابلة لإعادة الاستخدام: الأصناف والتكاليف الإضافية اللازمة لإنتاج كمية معينة من صنف الإخراج.",
-    "new": "قائمة مواد جديدة",
-    "search": "بحث بالرمز أو الاسم",
-    "showInactive": "إظهار غير النشطة",
+    "search": {
+      "placeholder": "بحث بالرمز أو الاسم",
+      "clear": "مسح البحث"
+    },
+    "showInactive": "إظهار غير النشطة"
+  },
+  "table": {
     "code": "الرمز",
     "name": "الاسم",
     "outputItem": "صنف الإخراج",
     "outputQty": "كمية الإخراج",
-    "lines": "المكونات",
-    "lineCount": "السطور",
-    "estimate": "التقدير",
-    "default": "افتراضي",
+    "lines": "السطور",
     "status": "الحالة",
-    "active": "نشطة",
-    "inactive": "غير نشطة",
-    "empty": "لا توجد قوائم مواد بعد.",
-    "edit": "تعديل",
-    "save": "حفظ",
-    "saving": "جارٍ الحفظ…",
-    "cancel": "إلغاء",
-    "delete": "حذف",
-    "deleteConfirm": "حذف قائمة المواد هذه؟ لا يمكن التراجع.",
-    "activate": "تفعيل",
-    "deactivate": "إيقاف",
-    "setDefault": "تعيين كافتراضية",
-    "notes": "ملاحظات",
-    "components": "الأصناف المكونة",
+    "actions": "إجراءات",
+    "actionsFor": "إجراءات {name}",
     "component": "الصنف",
     "quantity": "الكمية",
     "unit": "الوحدة",
     "scrap": "الهالك %",
-    "addComponent": "إضافة مكوّن",
-    "costLines": "تكاليف إضافية",
     "costType": "نوع التكلفة",
-    "descriptionField": "الوصف",
-    "rate": "السعر",
+    "description": "الوصف",
     "amount": "المبلغ",
     "scalesWithQty": "يتناسب مع الكمية",
+    "available": "المتاح",
+    "needed": "المطلوب للوحدة"
+  },
+  "status": {
+    "default": "افتراضية",
+    "active": "نشطة",
+    "inactive": "غير نشطة"
+  },
+  "actions": {
+    "create": "قائمة مواد جديدة",
+    "view": "عرض",
+    "edit": "تعديل",
+    "delete": "حذف",
+    "cancel": "إلغاء",
+    "setDefault": "تعيين كافتراضية",
+    "activate": "تفعيل",
+    "deactivate": "إيقاف",
+    "addComponent": "إضافة مكوّن",
+    "removeComponent": "حذف المكوّن",
     "addCostLine": "إضافة تكلفة",
+    "removeCostLine": "حذف سطر التكلفة"
+  },
+  "empty": {
+    "title": "لا توجد قوائم مواد",
+    "description": "تسرد قائمة المواد المكونات والتكاليف الإضافية لصنف مجمّع واحد."
+  },
+  "delete": {
+    "title": "حذف قائمة المواد؟",
+    "description": "سيُحذف «{name}» نهائيًا. لا يمكن التراجع عن ذلك.",
+    "confirm": "حذف قائمة المواد هذه؟ لا يمكن التراجع."
+  },
+  "details": {
+    "back": "رجوع",
+    "components": "الأصناف المكونة",
+    "costLines": "تكاليف إضافية",
+    "inactiveItem": "صنف غير نشط",
     "estimatePanel": "تقدير التكلفة",
     "estimateNote": "تقدير فقط: التكلفة الفعلية تأتي من ترحيل أمر التجميع.",
-    "perUnit": "للوحدة",
-    "total": "الإجمالي",
     "componentsTotal": "المكونات",
     "costsTotal": "التكاليف الإضافية",
+    "total": "الإجمالي",
+    "perUnit": "للوحدة",
     "availability": "التوفر",
     "warehouse": "المستودع",
     "maxBuildable": "يمكن إنتاجه الآن",
-    "limitingItem": "الصنف المحدد",
-    "available": "المتاح",
-    "needed": "المطلوب للوحدة",
-    "createOrder": "إنشاء أمر تجميع",
-    "usedIn": "مستخدم في",
-    "itemBoms": "قوائم المواد",
-    "inactiveItem": "صنف غير نشط",
-    "cycleError": "دورة: {chain}",
+    "limitingItem": "الصنف المحدد"
+  },
+  "create": {
+    "title": "قائمة مواد جديدة",
+    "description": "وصفة قابلة لإعادة الاستخدام: المكونات والتكاليف الإضافية لكمية من صنف الإخراج."
+  },
+  "update": {
+    "title": "تعديل قائمة المواد",
+    "description": "حدّث الترويسة أو المكونات أو التكاليف الإضافية."
+  },
+  "fields": {
+    "code": {
+      "label": "الرمز",
+      "placeholder": "BOM-001"
+    },
+    "name": {
+      "label": "الاسم",
+      "placeholder": "مثال: هيكل كرسي"
+    },
+    "outputItem": {
+      "label": "صنف الإخراج"
+    },
+    "unit": {
+      "label": "الوحدة"
+    },
+    "outputQty": {
+      "label": "كمية الإخراج",
+      "placeholder": "1"
+    },
+    "notes": {
+      "label": "ملاحظات",
+      "placeholder": "اختياري"
+    },
+    "component": {
+      "label": "الصنف"
+    },
+    "quantity": {
+      "label": "الكمية"
+    },
+    "scrap": {
+      "label": "الهالك %"
+    },
+    "costType": {
+      "label": "نوع التكلفة"
+    },
+    "costDescription": {
+      "label": "الوصف"
+    },
+    "rate": {
+      "label": "السعر"
+    },
+    "amount": {
+      "label": "المبلغ"
+    },
+    "scalesWithQty": {
+      "label": "يتناسب مع الكمية"
+    }
+  },
+  "form": {
+    "components": "الأصناف المكونة",
+    "costLines": "تكاليف إضافية",
+    "submitCreate": "إنشاء",
+    "submitUpdate": "حفظ",
+    "submitting": "جارٍ الحفظ…",
     "invalid": "راجع الحقول: الرمز والاسم وصنف الإخراج وكمية الإخراج ومكوّن واحد على الأقل مطلوبة."
   }
 }

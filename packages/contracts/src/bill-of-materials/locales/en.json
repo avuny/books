@@ -15,63 +15,148 @@
     "ITEM_HAS_ACTIVE_BOM": "This item is used by an active bill of materials. Deactivate that BOM first."
   },
   "page": {
+    "itemBoms": "Bills of materials",
+    "usedIn": "Used in",
+    "active": "Active",
+    "inactive": "Inactive",
+    "default": "Default",
+    "empty": "No bills of materials yet."
+  },
+  "list": {
     "title": "Bills of materials",
     "description": "Reusable recipes: which items and extra costs make a given quantity of an output item.",
-    "new": "New BOM",
-    "search": "Search by code or name",
-    "showInactive": "Show inactive",
+    "search": {
+      "placeholder": "Search by code or name",
+      "clear": "Clear search"
+    },
+    "showInactive": "Show inactive"
+  },
+  "table": {
     "code": "Code",
     "name": "Name",
     "outputItem": "Output item",
     "outputQty": "Output quantity",
-    "lines": "Components",
-    "lineCount": "Lines",
-    "estimate": "Estimate",
-    "default": "Default",
+    "lines": "Lines",
     "status": "Status",
-    "active": "Active",
-    "inactive": "Inactive",
-    "empty": "No bills of materials yet.",
-    "edit": "Edit",
-    "save": "Save",
-    "saving": "Saving…",
-    "cancel": "Cancel",
-    "delete": "Delete",
-    "deleteConfirm": "Delete this bill of materials? This cannot be undone.",
-    "activate": "Activate",
-    "deactivate": "Deactivate",
-    "setDefault": "Set as default",
-    "notes": "Notes",
-    "components": "Component items",
+    "actions": "Actions",
+    "actionsFor": "Actions for {name}",
     "component": "Item",
     "quantity": "Quantity",
     "unit": "Unit",
     "scrap": "Scrap %",
-    "addComponent": "Add component",
-    "costLines": "Additional costs",
     "costType": "Cost type",
-    "descriptionField": "Description",
-    "rate": "Rate",
+    "description": "Description",
     "amount": "Amount",
     "scalesWithQty": "Scales with quantity",
+    "available": "Available",
+    "needed": "Needed per unit"
+  },
+  "status": {
+    "default": "Default",
+    "active": "Active",
+    "inactive": "Inactive"
+  },
+  "actions": {
+    "create": "New BOM",
+    "view": "View",
+    "edit": "Edit",
+    "delete": "Delete",
+    "cancel": "Cancel",
+    "setDefault": "Set as default",
+    "activate": "Activate",
+    "deactivate": "Deactivate",
+    "addComponent": "Add component",
+    "removeComponent": "Remove component",
     "addCostLine": "Add cost",
+    "removeCostLine": "Remove cost line"
+  },
+  "empty": {
+    "title": "No bills of materials found",
+    "description": "A bill of materials lists the components and extra costs behind one assembled item."
+  },
+  "delete": {
+    "title": "Delete bill of materials?",
+    "description": "\"{name}\" will be permanently deleted. This can't be undone.",
+    "confirm": "Delete this bill of materials? This can't be undone."
+  },
+  "details": {
+    "back": "Back",
+    "components": "Component items",
+    "costLines": "Additional costs",
+    "inactiveItem": "Inactive item",
     "estimatePanel": "Cost estimate",
     "estimateNote": "Estimate only: the real cost comes from posting an assembly order.",
-    "perUnit": "per unit",
-    "total": "Total",
     "componentsTotal": "Components",
     "costsTotal": "Additional costs",
+    "total": "Total",
+    "perUnit": "per unit",
     "availability": "Availability",
     "warehouse": "Warehouse",
     "maxBuildable": "Can build now",
-    "limitingItem": "Limiting item",
-    "available": "Available",
-    "needed": "Needed per unit",
-    "createOrder": "Create assembly order",
-    "usedIn": "Used in",
-    "itemBoms": "Bills of materials",
-    "inactiveItem": "Inactive item",
-    "cycleError": "Cycle: {chain}",
+    "limitingItem": "Limiting item"
+  },
+  "create": {
+    "title": "New BOM",
+    "description": "Reusable recipe: components and extra costs for a quantity of an output item."
+  },
+  "update": {
+    "title": "Edit BOM",
+    "description": "Update the header, components or additional costs."
+  },
+  "fields": {
+    "code": {
+      "label": "Code",
+      "placeholder": "BOM-001"
+    },
+    "name": {
+      "label": "Name",
+      "placeholder": "e.g. Chair frame"
+    },
+    "outputItem": {
+      "label": "Output item"
+    },
+    "unit": {
+      "label": "Unit"
+    },
+    "outputQty": {
+      "label": "Output quantity",
+      "placeholder": "1"
+    },
+    "notes": {
+      "label": "Notes",
+      "placeholder": "Optional"
+    },
+    "component": {
+      "label": "Item"
+    },
+    "quantity": {
+      "label": "Quantity"
+    },
+    "scrap": {
+      "label": "Scrap %"
+    },
+    "costType": {
+      "label": "Cost type"
+    },
+    "costDescription": {
+      "label": "Description"
+    },
+    "rate": {
+      "label": "Rate"
+    },
+    "amount": {
+      "label": "Amount"
+    },
+    "scalesWithQty": {
+      "label": "Scales with quantity"
+    }
+  },
+  "form": {
+    "components": "Component items",
+    "costLines": "Additional costs",
+    "submitCreate": "Create",
+    "submitUpdate": "Save",
+    "submitting": "Saving…",
     "invalid": "Check the fields: code, name, output item, output quantity and at least one component are required."
   }
 }
