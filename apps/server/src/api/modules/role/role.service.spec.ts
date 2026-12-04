@@ -246,6 +246,77 @@ describe("roleService", () => {
     })
   })
 
+  describe("mode access through the role API (SPEC 4.2, 4.7)", () => {
+    const modeAllow = (modeId: string): PermissionStatement => ({
+      effect: "allow",
+      resource: "mode" as PermissionStatement["resource"],
+      action: "access" as PermissionStatement["action"],
+      resourceId: modeId,
+    })
+
+    beforeEach(() => {
+      t.repository.findMember.mockResolvedValue(member())
+      t.repository.findVisibleByIds.mockImplementation(
+        async (_o: string, ids: string[]) => ids.map((id) => role({ id }))
+      )
+    })
+
+    it("accepts a scoped mode grant and a wildcard mode grant", async () => {
+      t.repository.insertRole.mockResolvedValue({ ok: true, row: role() })
+      const res = await t.service.create("u-owner", "org-1", {
+        name: "Warehouse",
+        permissions: [modeAllow("inventory"), modeAllow("*")],
+      })
+      expect(res).toMatchObject({ success: true })
+      expect(t.repository.replaceStatements).toHaveBeenCalledWith(
+        "role-1",
+        [modeAllow("inventory"), modeAllow("*")],
+        expect.anything()
+      )
+    })
+
+    it("rejects a mode ID that is not registered", async () => {
+      const res = await t.service.create("u-owner", "org-1", {
+        name: "Ghost",
+        permissions: [modeAllow("warehouse-mode")],
+      })
+      expect(res).toMatchObject({ success: false, error: "ROLE_INVALID_PERMISSION" })
+      expect(JSON.stringify(res)).toContain("unknown_mode")
+      expect(t.repository.insertRole).not.toHaveBeenCalled()
+    })
+
+    it("a member holding one mode cannot grant another mode", async () => {
+      t.resolver.resolve.mockResolvedValue({
+        kind: "member",
+        orgUserId: "m-mgr",
+        statements: [allow("role", "assign"), allow("role", "read"), modeAllow("inventory")],
+      })
+      t.repository.listStatementsForRoles.mockResolvedValue(
+        new Map([["sales-role", [modeAllow("sales")]]])
+      )
+      const res = await t.service.setMemberRoles("u-mgr", "org-1", "m-sara", {
+        roleIds: ["sales-role"],
+      })
+      expect(res).toMatchObject({ success: false, error: "ROLE_ESCALATION_NOT_ALLOWED" })
+      expect(t.repository.applyMemberRoles).not.toHaveBeenCalled()
+    })
+
+    it("a member holding a wildcard mode grant can hand out any mode", async () => {
+      t.resolver.resolve.mockResolvedValue({
+        kind: "member",
+        orgUserId: "m-mgr",
+        statements: [allow("role", "assign"), allow("role", "read"), modeAllow("*")],
+      })
+      t.repository.listStatementsForRoles.mockResolvedValue(
+        new Map([["sales-role", [modeAllow("sales")]]])
+      )
+      const res = await t.service.setMemberRoles("u-mgr", "org-1", "m-sara", {
+        roleIds: ["sales-role"],
+      })
+      expect(res).toMatchObject({ success: true })
+    })
+  })
+
   describe("myPermissions", () => {
     it("reports owners, members and outsiders", async () => {
       t.resolver.resolve.mockResolvedValueOnce({ kind: "owner" })
