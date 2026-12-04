@@ -11,7 +11,7 @@ interface ItemRow {
   name: string
   sku?: string | null
   description?: string | null
-  units?: { sellingPrice?: string | null }[]
+  sellingPrice?: string | null
 }
 
 // Update mode on items, matched by SKU. A blank description cell keeps the old text
@@ -121,12 +121,13 @@ test.describe("items import update mode (real browser, real API, real database)"
 
       const a = await readDetail(itemA.name)
       expect(a.detail.description).toBe(itemA.description)
-      expect(Number(a.list.units?.[0]?.sellingPrice)).toBe(99)
+      expect(Number(a.detail.sellingPrice)).toBe(99)
 
       const ghostRow = items.find((i) => i.name === ghost)
       if (mode === "UPSERT") {
         expect(ghostRow, `item ${ghost} created`).toBeTruthy()
-        expect(Number(ghostRow!.units?.[0]?.sellingPrice)).toBe(55)
+        const ghostDetail = (await readDetail(ghost)).detail
+        expect(Number(ghostDetail.sellingPrice)).toBe(55)
       } else {
         expect(ghostRow).toBeUndefined()
       }
