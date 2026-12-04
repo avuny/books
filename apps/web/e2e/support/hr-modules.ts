@@ -1,0 +1,89 @@
+import { execFile } from "node:child_process"
+import { promisify } from "node:util"
+import { REPO_ROOT } from "./env.ts"
+
+const execFileAsync = promisify(execFile)
+
+// Hosts a test database may live on. `*.localtest.me` resolves to 127.0.0.1
+// through public DNS (see packages/db/src/client.ts); the CI e2e job sets
+// TEST_DATABASE_URL to postgres://...@db.localtest.me:5432/avuny_test.
+const LOCAL_TEST_DB_HOSTS = new Set([
+  "localhost",
+  "127.0.0.1",
+  "::1",
+  "[::1]",
+  "db.localtest.me",
+])
+
+function assertLocalTestDatabase(): void {
+  const raw = process.env.TEST_DATABASE_URL
+  if (!raw)
+    throw new Error(
+      "TEST_DATABASE_URL is not set; refusing to enable HR modules",
+    )
+  let hostname: string
+  try {
+    hostname = new URL(raw).hostname
+  } catch {
+    throw new Error(
+      "TEST_DATABASE_URL is not a valid URL; refusing to enable HR modules",
+    )
+  }
+  if (
+    !LOCAL_TEST_DB_HOSTS.has(hostname) &&
+    !hostname.endsWith(".localtest.me")
+  ) {
+    throw new Error(
+      `Refusing to enable HR modules: TEST_DATABASE_URL points at non-local host "${hostname}".`,
+    )
+  }
+}
+
+/**
+ * Enables hr_core, hr_attendance and hr_leave for one e2e organization
+ * directly in the CI test database, in e2e support code only (Bot-001
+ * decision, #479 comment 7379895270). No new HTTP endpoint, no plan change,
+ * nothing in production code: it spawns the server's test-only script
+ * `apps/server/src/api/test-support/enable-hr-modules.ts`, which inserts the
+ * organization_modules rows and runs the same entitlement recompute the
+ * integration tests use (`setModuleOverride` + `recomputeEntitlements`).
+ * hr_attendance is enabled too because hr_leave depends on it
+ * (PRODUCT_MODULES: hr_leave dependsOn hr_core + hr_attendance); without it
+ * the recompute reports hr_leave `blocked_by_dependency` instead of
+ * `enabled`. The server reads the stored entitlement snapshot fresh on
+ * every request (no in-memory cache), so the modules are effective for the
+ * API calls that follow in the same journey.
+ *
+ * Refuses to run unless TEST_DATABASE_URL points at localhost or
+ * localtest.me (same guard again inside the server script, which also
+ * requires a test/e2e database name).
+ */
+export async function enableHrModulesForE2E(orgId: string): Promise<void> {
+  assertLocalTestDatabase()
+  try {
+    const { stdout, stderr } = await execFileAsync(
+      "pnpm",
+      [
+        "--filter",
+        "@avuny/books-server",
+        "exec",
+        "tsx",
+        "src/api/test-support/enable-hr-modules.ts",
+        orgId,
+      ],
+      { cwd: REPO_ROOT, timeout: 120_000 },
+    )
+    if (stdout.trim()) console.log(stdout.trim())
+    if (stderr.trim()) console.log(stderr.trim())
+  } catch (error) {
+    const detail =
+      error instanceof Error
+        ? (error as Error & { stdout?: string; stderr?: string }).stdout ||
+          (error as Error & { stdout?: string; stderr?: string }).stderr ||
+          error.message
+        : String(error)
+    throw new Error(
+      `Failed to enable HR modules for org ${orgId}: ${String(detail).trim()}`,
+    )
+  }
+}
