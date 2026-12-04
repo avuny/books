@@ -57,8 +57,9 @@ test.describe("payment terms import update mode (real browser, real API, real da
       await expect(page.getByText(t("import.run.done"))).toBeVisible({
         timeout: 30_000,
       })
-      // Whole page text, so a failure here shows what the run actually reported.
-      const main = await page.locator("main").innerText()
+      // Whole page text, so a failure here shows what the run actually reported. The app shell
+      // nests a <main> inside a <main>, so read the inner content one.
+      const main = await page.locator("main").last().innerText()
       expect(main).toContain(fill(t("import.run.updated"), { count: 2 }))
       expect(main).toContain(
         fill(t("import.run.created"), { count: mode === "UPSERT" ? 1 : 0 })
