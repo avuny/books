@@ -185,6 +185,7 @@ Never define a request/response shape twice. If the web needs a type, it comes f
 | Split an approved plan into trackers and independently assignable issues | `.agents/skills/issue-decomposition/SKILL.md` |
 | Claim an issue, create a branch, commit and open a PR | `.agents/workflows/issue-delivery.md` → `.agents/skills/branch-pr-lifecycle/SKILL.md` |
 | Independently review/re-review a pull request | `.agents/skills/pull-request-review/SKILL.md` |
+| Split a working tree into logical Conventional Commits or prepare a safe commit script | `.agents/skills/git-commit-script-skill/SKILL.md` + `docs/GIT.md` |
 | Build a whole new module end to end after its scope/docs/issues exist | `.agents/workflows/new-module.md` (it links implementation skills in order) |
 
 Rules (read the ones touching your task, they are short): `.agents/rules/*.md`.
