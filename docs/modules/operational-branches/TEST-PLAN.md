@@ -2,6 +2,8 @@
 
 Standard: docs/TESTING-PLAN.md section 4. Every acceptance criterion in SPEC.md §10 needs tests. Record actual test names and evidence in PROGRESS.md after implementation.
 
+The enterprise-wide source attribution and security matrix is defined in [Shared ERP Foundations](../../architecture/SHARED-ERP-FOUNDATIONS.md). Tests must verify each applicable domain, not only Inventory and POS.
+
 ## Acceptance criteria to tests
 
 | AC / rules | Layer | Required test | Status |
