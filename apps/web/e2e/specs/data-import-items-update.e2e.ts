@@ -71,7 +71,8 @@ test.describe("items import update mode (real browser, real API, real database)"
       const select = page.locator("#import-mode")
       await expect(select).toHaveValue("CREATE_ONLY")
       await select.selectOption({ label: t(`import.modes.${mode}`) })
-      await uploadAndMap(page, mode === "UPSERT" ? 2 : 1, [
+      // The file always has 2 rows; the mode decides how many are valid.
+      await uploadAndMap(page, 2, [
         "name",
         "sku",
         "description",
