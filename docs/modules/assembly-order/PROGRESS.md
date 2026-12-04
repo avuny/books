@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Spec | [`SPEC.md`](./SPEC.md) v1.0 · 2026-11-27 |
-| Last updated | 2026-12-01 |
+| Last updated | 2026-12-04 |
 | Current phase | Phase 4 (drafts) |
 | Tasks done | 4 / 16 |
 | Gates passed | 0 / 6 |
@@ -17,7 +17,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` 
 Inventory costing (weighted average and cost integrity): [`../inventory-costing/PROGRESS.md`](../inventory-costing/PROGRESS.md). Assembly implementation starts after its gate 6. Documentation and decisions can continue.
 
 ## Next action
-> **PR #401** (`feat/assembly-orders`) carries P4-01 to P4-03 server side and the P7-01 web feature (list, form with the estimate panel, detail). Waiting on CI: typecheck, API integration tests, web e2e. Then: fix anything CI reports, finish P7-02 (item panels, trace, movement labels), and start phase 5 (post) only after inventory-costing gate 6 passes.
+> **P8-01** (phase 8, #651): plan in [`P8-REPORTS-PLAN.md`](./P8-REPORTS-PLAN.md). Slices in order: reconciliation invariants I1 to I6 and the read only endpoint, the nightly job, reports R1 to R3, web views, then P8-02 docs. R5 (absorbed versus actual) is blocked on an expense account on cost types and the accountant confirmation in SPEC section 9, so it gets its own issue.
 
 ## Status board
 | Phase (README section 8) | Title | Tasks | Gate | Status |
@@ -49,8 +49,8 @@ Phases 2 and 3 belong to the cost type and bill of materials modules. Phase 4 st
 | P6-01 | Reverse | AC11, AC12 | [~] Built: `POST /assembly-orders/{id}/reverse` (R27 status gate, R28 untouched-output checks, R29 reverse order: produce, consume layers, consume movement, allocations, journal, mark). Unit tests and integration test in CI. Open: web UI is phase 7. |
 | P7-01 | List, form, detail, actions | AC16 | [~] |
 | P7-02 | Item details panels, trace view, stock movement labels check | AC17 | [ ] |
-| P8-01 | Reconciliation tests and job, reports | AC15 | [ ] |
-| P8-02 | REGISTRY, FEATURE-TRACKING, TESTING-PLAN updates, post-deploy sidebar seed and smoke | Docs updated | [ ] |
+| P8-01 | Reconciliation tests and job, reports | AC15 | [~] Plan and slices in [`P8-REPORTS-PLAN.md`](./P8-REPORTS-PLAN.md) (#651) |
+| P8-02 | REGISTRY, FEATURE-TRACKING, TESTING-PLAN updates, post-deploy sidebar seed and smoke | Docs updated | [ ] Sidebar seed and post-deploy smoke need the deployer; Bot-003 has no production access |
 
 ## Decision log
 Same ids as README section 5. Defaults apply until the owner answers.
