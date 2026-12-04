@@ -17,7 +17,11 @@ Read root and relevant package/app AGENTS.md files, then SPEC sections 0-3 and t
 
 ## Next action
 
-> B0-04: create a document-to-branch attribution matrix covering sales, purchasing, stock transfers, adjustments, POS, payments, treasury and journal entries.
+> B0-04: complete the document-to-branch attribution matrix for Sales, deliveries/invoices/returns, Purchasing/receipts/bills, AR/AP allocations and payments, Inventory, Expenses, Payroll, Fixed Assets, Tax, POS and journal lines. Distinguish header, line, fulfillment and payment-allocation branch.
+
+## Enterprise-wide scope
+
+Operational Branches is an organization-wide operating dimension. Its implementation must cover Sales, Purchasing, Inventory, AR/AP payments, Returns, Expenses, Payroll, Fixed Assets, Tax, Accounting reports and POS. POS is a downstream consumer, not a dependency or owner. The cross-module source-of-truth matrix is defined in [Shared ERP Foundations](../../architecture/SHARED-ERP-FOUNDATIONS.md).
 
 ## Verified repository baseline
 
