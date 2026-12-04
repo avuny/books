@@ -537,8 +537,10 @@ test.describe("hr attendance (real browser, real API, real database)", () => {
       .getByRole("button", { name: t("shift.create.submitLabel") })
       .click()
 
-    // The new shift is in the list; its id comes from the API.
-    await expect(page.getByText(code)).toBeVisible()
+    // The new shift is in the list; its id comes from the API. Scope to the
+    // table: the master/detail layout also renders the code in the detail
+    // pane's <dl>, so an unscoped getByText matches twice.
+    await expect(page.getByRole("table").getByText(code)).toBeVisible()
     await expect
       .poll(async () =>
         (await listShifts(request, account, org.id)).items.some(
@@ -626,7 +628,9 @@ test.describe("hr attendance (real browser, real API, real database)", () => {
     await page
       .getByRole("tab", { name: t("record.list.resourceTabs.corrections") })
       .click()
-    await expect(page.getByText(reason)).toBeVisible()
+    // Scope to the table for the same reason as the shift journey: the row is
+    // rendered in the list and in the detail pane.
+    await expect(page.getByRole("table").getByText(reason)).toBeVisible()
     await expect(
       page.getByText(t("labels.correctionStatuses.PENDING")).first(),
     ).toBeVisible()
@@ -712,7 +716,8 @@ test.describe("hr attendance (real browser, real API, real database)", () => {
     await dialog
       .getByRole("button", { name: t("holidayCalendar.create.submitLabel") })
       .click()
-    await expect(page.getByText(calendarName)).toBeVisible()
+    // Scoped to the list table: the calendar is also rendered in the detail pane.
+    await expect(page.getByRole("table").getByText(calendarName)).toBeVisible()
 
     // Add a holiday for today in that calendar via the API (the holiday
     // form's calendar picker is the same AsyncCombobox pattern the
