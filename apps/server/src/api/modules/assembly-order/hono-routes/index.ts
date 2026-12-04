@@ -10,6 +10,7 @@ import {
   AssemblyOrderListResponseSchema,
   AssemblyPreviewResponseSchema,
   CreateAssemblyOrderSchema,
+  AssemblyReconciliationResponseSchema,
   AssemblyTraceResponseSchema,
   PreviewAssemblyOrderSchema,
   ReverseAssemblyOrderSchema,
@@ -23,12 +24,16 @@ import { honoPath, jsonError, jsonOk } from "../../shared/route-helpers.js"
 import { requireAuth as defaultRequireAuth } from "../../auth/index.js"
 import { assemblyOrderErrorMap } from "../assembly-order.error-map.js"
 import { assemblyOrderService } from "../deps.js"
+import { getAssemblyReconciliation } from "../reports/deps.js"
+import type { AssemblyReconciliation } from "../reports/reports.service.js"
 import type { AssemblyOrderService } from "../assembly-order.service.js"
 
 export interface RouteDeps {
   service: AssemblyOrderService
   requireAuth: MiddlewareHandler
   requirePermission?: (permission: PermissionKey) => MiddlewareHandler
+  /** Read only reconciliation (SPEC section 10). Defaults to the real one. */
+  reconciliation?: Pick<AssemblyReconciliation, "reconciliation">
 }
 
 const errorMap = assemblyOrderErrorMap as any
@@ -70,7 +75,12 @@ const UNPROCESSABLE: [string, ...string[]] = [
 const orgParam = z.object({ orgId: z.string().uuid() })
 const ids = z.object({ orgId: z.string().uuid(), id: z.string().uuid() })
 
-export const createAssemblyOrderRoutes = ({ service, requireAuth, requirePermission = defaultRequirePermission }: RouteDeps) => {
+export const createAssemblyOrderRoutes = ({
+  service,
+  requireAuth,
+  requirePermission = defaultRequirePermission,
+  reconciliation,
+}: RouteDeps) => {
   const router = createOpenAPIRouter()
 
   const base = (permission: PermissionKey, method: "get" | "post" | "patch" | "delete", path: string, operationId: string, summary: string) =>
@@ -116,6 +126,18 @@ export const createAssemblyOrderRoutes = ({ service, requireAuth, requirePermiss
   router.openapi(preview, async (c) => {
     const { orgId } = c.req.valid("param")
     return run(c, 200, await service.preview(c.get("user").id, orgId, c.req.valid("json")))
+  })
+
+  const reconciliationRoute = createRoute({
+    ...base("read:assembly-order", "get", "/organizations/{orgId}/assembly-orders/reconciliation", "getAssemblyOrderReconciliation", "Run the assembly reconciliation invariants I1 to I6 (read only)"),
+    request: { params: orgParam },
+    responses: { 200: jsonOk("Reconciliation result", AssemblyReconciliationResponseSchema), ...common },
+  })
+  router.use(honoPath(reconciliationRoute.path), requireAuth)
+  router.openapi(reconciliationRoute, async (c) => {
+    const { orgId } = c.req.valid("param")
+    const reports = reconciliation ?? getAssemblyReconciliation()
+    return run(c, 200, await reports.reconciliation(c.get("user").id, orgId))
   })
 
   const get = createRoute({

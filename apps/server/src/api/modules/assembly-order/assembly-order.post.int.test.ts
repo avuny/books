@@ -10,6 +10,7 @@ import {
   expectOk,
   type TestApp,
 } from "../../test-support/index.js"
+import { assertAssemblyReconciled } from "./assembly-order.reconciliation.check.js"
 
 /**
  * Assembly order posting on a real database (SPEC 9.2, AC3-AC10): the consume is costed by the
@@ -173,6 +174,9 @@ describe("assembly-order post (integration)", { timeout: 120_000 }, () => {
     const credit = journal!.lines.find((l) => String(l.accountId) === String(absorbedAccount))
     expect(Number(debit?.debit)).toBe(500)
     expect(Number(credit?.credit)).toBe(500)
+
+    // AC15: the invariants hold after the post.
+    await assertAssemblyReconciled(a.org.id)
   })
 
   it("posts an order without cost lines: no journal, the output inherits the material cost only (AC10)", async () => {
@@ -187,6 +191,9 @@ describe("assembly-order post (integration)", { timeout: 120_000 }, () => {
     expect(posted.journalEntryId).toBeNull()
     expect(posted.outputs[0].resultValueMinor).toBe("2200")
     expect(await a.journalFor(created.id)).toBeNull()
+
+    // AC15: the invariants hold without a journal too.
+    await assertAssemblyReconciled(a.org.id)
   })
 
   it("refuses a second post (AC6)", async () => {
