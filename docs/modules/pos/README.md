@@ -19,4 +19,8 @@ Avuny's cashier workspace and retail point-of-sale operating model. POS is a cha
 - Financial Operations owns the shared account/method/settlement capabilities. POS uses the same services as Sales, Purchasing, Expenses, Payroll and Tax; it does not create its own money model.
 - App Mode navigation is separate from POS business authorization. See [App Modes](../app-modes/SPEC.md).
 
+## Contributor workflow
+
+Implementation work is assigned through [POS tracker #656](https://github.com/avuny/books/issues/656). Read [Work Tracking](../../WORK-TRACKING.md) before claiming, resuming or closing an issue.
+
 **Status:** proposed product and technical baseline. The existing quick-sale backend is present; register, shift, cashier-control and complete retail terminal capabilities are not yet complete.
