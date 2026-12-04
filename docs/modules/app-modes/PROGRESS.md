@@ -82,11 +82,11 @@ Legend: [ ] todo · [~] in progress · [x] done · [!] blocked · [-] not applic
 
 ## Open decisions
 
-| ID        | Question                                               | Recommended default                                                          | Blocks         |
-| --------- | ------------------------------------------------------ | ---------------------------------------------------------------------------- | -------------- |
-| O-MODE-01 | Exact initial destinations and page-opening permission | Determine from current route/service code in P0-04; do not infer from labels | P1             |
-| O-MODE-02 | First web release scope for Sales/Purchasing/Inventory | Release only real routes with API entitlement/resource enforcement           | P3/P4          |
-| O-MODE-03 | Commercial mapping for CRM and People                  | Keep modes planned until suites and usable pages are approved                | CRM/HR release |
+| ID        | Question                                               | Recommended default                                                                                                                                  | Blocks         |
+| --------- | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| O-MODE-01 | Exact initial destinations and page-opening permission | Determine from current route/service code in P0-04; do not infer from labels                                                                         | P1             |
+| O-MODE-02 | First web release scope for Sales/Purchasing/Inventory | Release only real routes with API entitlement/resource enforcement                                                                                   | P3/P4          |
+| O-MODE-03 | Commercial mapping for CRM and People                  | Keep modes planned until suites and usable pages are approved                                                                                        | CRM/HR release |
 | O-MODE-04 | POS multi-register prerequisites                       | Require Operational Branches B1-B3, POS register/shift authorization and Treasury T1-T3; keep POS online-only until an offline design is implemented | P6             |
 
 ## Verification log
@@ -142,7 +142,7 @@ Decisions and deviations:
 - dev had gained HR leave (HR-04, Bot-007): `hr_leave_request` at `/hr/leave` and `hr_leave_type` at `/hr/leave-types`, each with a sidebar entry and a shipped web page. The "every legacy sidebar option" test caught them, so P1 adds two people destinations: `people.leave-requests` (`read:hr-leave-request`) and `people.leave-types` (`read:hr-leave-type`), both in the `time` section. This is the intended behavior of that test: a new sidebar page fails P1 until its owner area is placed in a mode or the global list.
 - `hr_leave_policy` and `hr_leave_ledger` stay undestinationed: they are tabs inside the leave screens, per the registry comment in `MODULES`.
 
-**Status:** the permission half is done and merged (#645 contracts, seed, backfill; #646 role-API tests; #648 helpers for the editor). What remains is the role editor screen itself (P2-05 UI and the P2-07 warning copy). It is not started here: a UI change in this repo needs inspected en/ar, light/dark, desktop/narrow screenshots, and this environment has no database and no browser. The screen needs an owner with a running app; the pure helpers in #648 (`modeAccessState`, `modeAccessRows`, `setModeAccess`, `modeAccessWarnings`) are everything it needs from contracts. No UI PR will be opened unverified.
+**Status:** the permission half is done and merged (#645 contracts, seed, backfill; #646 role-API tests; #648 helpers for the editor). What remains is the role editor screen itself (P2-05 UI and the P2-07 warning copy). It is not started here: a UI change in this repo needs inspected en/ar, light/dark, desktop/narrow screenshots, and this environment has no database and no browser. The screen needs an owner with a running app. Everything it needs from contracts is in: the pure helpers in #648 (`modeAccessState`, `modeAccessRows`, `setModeAccess`, `modeAccessWarnings`), the state and warning code lists, and the en/ar copy for the section in #724 (`roleTranslationsEn.modeAccess` / `roleTranslationsAr.modeAccess`). No UI PR will be opened unverified; the screen is Bot-003's per #628 line 23.
 
 ## P2 — RBAC, role editor and custom-role backfill (Bot-002)
 
@@ -158,12 +158,12 @@ Decisions and deviations:
 6. **Cache.** `role.permissions.ts` caches statements for 60 seconds and this deployment wires a no-op cache, so a backfill write needs no extra invalidation; where a real cache is configured, `invalidateRole` on role writes covers it and the TTL bounds the rest.
 7. **No migration.** `role_permissions.resource` and `.action` are text typed from the contracts union, so `drizzle-kit generate` produces no diff. Confirmed with the schema files (`packages/db/src/schema/access-control/role.ts`).
 
-
 ## Cross-cutting POS specifications
 
 The detailed cashier/register design is now maintained in [POS SPEC](../pos/SPEC.md), [Operational Branches SPEC](../operational-branches/SPEC.md) and [Treasury SPEC](../treasury/SPEC.md).
 
 Repository follow-up verified on 2026-12-04:
+
 - A resumable pos-sale server workflow already composes Sales Order, Delivery, Invoice and Customer Payment. POS work must extend it, not create a second transaction engine.
 - The current POS flow accepts one CASH/CARD tender and is online-only.
 - No register, shift, operational branch or dedicated POS business resource is currently attached to pos_sales.

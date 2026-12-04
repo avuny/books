@@ -12,8 +12,16 @@ import type { PermissionStatement } from "./rbac.js"
  * and wording, and the server stays authoritative (SPEC 4.4).
  */
 
-export type ModeAccessState =
-  "allow" | "deny" | "wildcard-allow" | "wildcard-deny" | "inherit"
+/** Every state the editor can show, so the UI and the locale files cannot drift apart. */
+export const MODE_ACCESS_STATES = [
+  "allow",
+  "deny",
+  "wildcard-allow",
+  "wildcard-deny",
+  "inherit",
+] as const
+
+export type ModeAccessState = (typeof MODE_ACCESS_STATES)[number]
 
 const isModeStatement = (s: PermissionStatement) =>
   s.resource === MODE_RESOURCE && s.action === MODE_ACTION
@@ -55,6 +63,14 @@ export function modeAccessRows(
     state: modeAccessState(statements, mode.id),
   }))
 }
+
+/** Every warning the editor can show; the locale file must carry a message for each. */
+export const MODE_ACCESS_WARNING_CODES = [
+  "mode_without_destination",
+  "permission_without_mode",
+] as const
+
+export type ModeAccessWarningCode = (typeof MODE_ACCESS_WARNING_CODES)[number]
 
 export type ModeAccessWarning =
   | { code: "mode_without_destination"; modeId: string }
