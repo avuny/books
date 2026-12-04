@@ -1,4 +1,5 @@
 import { z } from "@avuny/zod"
+import { ASSEMBLY_ORDER_STATUSES } from "./constants.js"
 
 /** Assembly reconciliation invariants (assembly-order SPEC section 10, AC15). */
 export const ASSEMBLY_RECONCILIATION_INVARIANT_IDS = ["I1", "I2", "I3", "I4", "I5", "I6"] as const
@@ -33,3 +34,96 @@ export const AssemblyReconciliationResponseSchema = z.object({
   invariants: z.array(AssemblyReconciliationInvariantResultSchema),
 })
 export type AssemblyReconciliationResponse = z.infer<typeof AssemblyReconciliationResponseSchema>
+
+/* ------------------------------------------------------------------------------------------------
+ * Reports (SPEC section 10 items 1 to 3). Read only, scoped to one organization.
+ * ---------------------------------------------------------------------------------------------- */
+
+const dateOnly = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
+
+export const AssemblyOrdersSummaryQuerySchema = z.object({
+  /** YYYY-MM-DD, the assembly date (the organization time zone date on the order), inclusive. */
+  from: dateOnly.optional(),
+  to: dateOnly.optional(),
+})
+export type AssemblyOrdersSummaryQuery = z.infer<typeof AssemblyOrdersSummaryQuerySchema>
+
+export const AssemblyOrdersSummaryRowSchema = z.object({
+  status: z.enum(ASSEMBLY_ORDER_STATUSES),
+  warehouseId: z.string(),
+  warehouseName: z.string().nullable(),
+  orders: z.number().int(),
+  totalCostMinor: z.string(),
+  currency: z.string().nullable(),
+})
+export type AssemblyOrdersSummaryRow = z.infer<typeof AssemblyOrdersSummaryRowSchema>
+
+export const AssemblyOrdersSummaryResponseSchema = z.object({
+  from: z.string().nullable(),
+  to: z.string().nullable(),
+  rows: z.array(AssemblyOrdersSummaryRowSchema),
+  totalOrders: z.number().int(),
+  totalCostMinor: z.string(),
+})
+export type AssemblyOrdersSummaryResponse = z.infer<typeof AssemblyOrdersSummaryResponseSchema>
+
+export const AssemblyCostBreakdownComponentSchema = z.object({
+  itemId: z.string(),
+  itemName: z.string().nullable(),
+  /** What was actually consumed once the order is posted; the planned quantity while it is a draft. */
+  baseQty: z.string(),
+  valueMinor: z.string(),
+})
+export const AssemblyCostBreakdownCostSchema = z.object({
+  costTypeId: z.string(),
+  costTypeName: z.string().nullable(),
+  description: z.string().nullable(),
+  amountMinor: z.string(),
+})
+export const AssemblyCostBreakdownResponseSchema = z.object({
+  orderId: z.string(),
+  number: z.string(),
+  status: z.enum(ASSEMBLY_ORDER_STATUSES),
+  currency: z.string().nullable(),
+  materialCostMinor: z.string(),
+  additionalCostMinor: z.string(),
+  totalCostMinor: z.string(),
+  outputBaseQty: z.string(),
+  /** Total cost per one base unit of output, in minor units with 6 decimals (for example "270.000000"). Null when the output quantity is zero. */
+  costPerUnitMinor: z.string().nullable(),
+  components: z.array(AssemblyCostBreakdownComponentSchema),
+  additionalCosts: z.array(AssemblyCostBreakdownCostSchema),
+})
+export type AssemblyCostBreakdownResponse = z.infer<typeof AssemblyCostBreakdownResponseSchema>
+
+export const AssemblyComponentUsageQuerySchema = z.object({
+  from: dateOnly.optional(),
+  to: dateOnly.optional(),
+  itemId: z.string().uuid().optional(),
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+  offset: z.coerce.number().int().min(0).default(0),
+})
+export type AssemblyComponentUsageQuery = z.infer<typeof AssemblyComponentUsageQuerySchema>
+
+export const AssemblyComponentUsageRowSchema = z.object({
+  itemId: z.string(),
+  itemName: z.string().nullable(),
+  /** Actual consumed base quantity on POSTED orders in the period. */
+  actualBaseQty: z.string(),
+  /** What the BOM scaling planned for the same orders. Null when no line carried a plan. */
+  plannedBaseQty: z.string().nullable(),
+  /** Actual minus planned (yield variance), null when there is no plan to compare with. */
+  varianceBaseQty: z.string().nullable(),
+  orders: z.number().int(),
+  /** Component lines with no plan behind them, so the variance is only partial for this item. */
+  ordersWithoutPlan: z.number().int(),
+})
+export type AssemblyComponentUsageRow = z.infer<typeof AssemblyComponentUsageRowSchema>
+
+export const AssemblyComponentUsageResponseSchema = z.object({
+  from: z.string().nullable(),
+  to: z.string().nullable(),
+  rows: z.array(AssemblyComponentUsageRowSchema),
+  total: z.number().int(),
+})
+export type AssemblyComponentUsageResponse = z.infer<typeof AssemblyComponentUsageResponseSchema>

@@ -1,5 +1,10 @@
-import { RoleErrorCode, type PermissionKey } from "@avuny/contracts"
+import { AssemblyOrderErrorCode, RoleErrorCode, type PermissionKey } from "@avuny/contracts"
 import type {
+  AssemblyComponentUsageQuery,
+  AssemblyComponentUsageResponse,
+  AssemblyCostBreakdownResponse,
+  AssemblyOrdersSummaryQuery,
+  AssemblyOrdersSummaryResponse,
   AssemblyReconciliationInvariantId,
   AssemblyReconciliationInvariantResult,
   AssemblyReconciliationResponse,
@@ -7,11 +12,14 @@ import type {
 import { fail, ok } from "@avuny/utils"
 import type { Result } from "@avuny/utils"
 import type { AssemblyReconciliationRepository, InvariantRows } from "./reconciliation.repository.js"
+import type { AssemblyReportsRepository } from "./reports.repository.js"
 
 type Denied = typeof RoleErrorCode.ROLE_PERMISSION_DENIED
+type ReportsFailure = Denied | typeof AssemblyOrderErrorCode.ASSEMBLY_ORDER_NOT_FOUND
 
 export interface AssemblyReconciliationDeps {
   reconciliation: AssemblyReconciliationRepository
+  reports: AssemblyReportsRepository
   permissions: {
     check(actor: { userId: string }, action: PermissionKey, scope: { resourceId: string; orgId: string }): Promise<boolean>
   }
@@ -25,6 +33,26 @@ const TITLES: Record<AssemblyReconciliationInvariantId, string> = {
   I4: "The additional cost journal is balanced and equals the additional cost, and exists only when there is one",
   I5: "A reversed order left every touched layer and the journal pair where they started",
   I6: "Stock on hand equals the movement ledger for the items and batches the orders touched",
+}
+
+/** A quantity as text with 6 decimals to micro units, so a per-unit cost stays exact integer math. */
+const toMicro = (qty: string): bigint => {
+  const [whole, frac = ""] = qty.split(".")
+  const padded = `${frac}000000`.slice(0, 6)
+  return BigInt(whole || "0") * 1_000_000n + BigInt(padded || "0")
+}
+
+/**
+ * Total cost per one base unit of output, in minor units with 6 decimals ("270.000000"), null when the output
+ * quantity is zero. Integer math only: the division is done in micro-minor units and formatted back.
+ */
+const costPerUnit = (totalCostMinor: string, outputBaseQty: string): string | null => {
+  const qty = toMicro(outputBaseQty)
+  if (qty === 0n) return null
+  const micro = (BigInt(totalCostMinor) * 1_000_000n * 1_000_000n) / qty
+  const whole = micro / 1_000_000n
+  const frac = micro % 1_000_000n
+  return `${whole}.${frac.toString().padStart(6, "0")}`
 }
 
 const toResult = (id: AssemblyReconciliationInvariantId, r: InvariantRows): AssemblyReconciliationInvariantResult => ({
@@ -68,6 +96,58 @@ export function createAssemblyReconciliation(deps: AssemblyReconciliationDeps) {
     async reconciliation(actorId: string, orgId: string): Promise<Result<AssemblyReconciliationResponse, Denied>> {
       if (!(await can(actorId, orgId))) return denied()
       return ok({ data: await reconcile(orgId) })
+    },
+
+    /** R1. Counts and total cost per status and per warehouse for a date range (SPEC section 10 item 1). */
+    async ordersSummary(
+      actorId: string,
+      orgId: string,
+      q: AssemblyOrdersSummaryQuery
+    ): Promise<Result<AssemblyOrdersSummaryResponse, Denied>> {
+      if (!(await can(actorId, orgId))) return denied()
+      const rows = await deps.reports.ordersSummary(orgId, q)
+      const totalOrders = rows.reduce((n, r) => n + r.orders, 0)
+      const totalCostMinor = rows.reduce((n, r) => n + BigInt(r.totalCostMinor), 0n)
+      return ok({ data: { from: q.from ?? null, to: q.to ?? null, rows, totalOrders, totalCostMinor: totalCostMinor.toString() } })
+    },
+
+    /** R2. Cost breakdown of one order: materials by component, additional cost by type, cost per output unit. */
+    async costBreakdown(actorId: string, orgId: string, orderId: string): Promise<Result<AssemblyCostBreakdownResponse, ReportsFailure>> {
+      if (!(await can(actorId, orgId))) return denied()
+      const header = await deps.reports.costBreakdownHeader(orgId, orderId)
+      if (!header) {
+        return fail({ error: AssemblyOrderErrorCode.ASSEMBLY_ORDER_NOT_FOUND, msg: "Assembly order not found" })
+      }
+      const [components, additionalCosts] = await Promise.all([
+        deps.reports.costBreakdownComponents(orgId, orderId),
+        deps.reports.costBreakdownCosts(orgId, orderId),
+      ])
+      return ok({
+        data: {
+          orderId: header.orderId,
+          number: header.number,
+          status: header.status as AssemblyCostBreakdownResponse["status"],
+          currency: header.currency,
+          materialCostMinor: header.materialCostMinor,
+          additionalCostMinor: header.additionalCostMinor,
+          totalCostMinor: header.totalCostMinor,
+          outputBaseQty: header.outputBaseQty,
+          costPerUnitMinor: costPerUnit(header.totalCostMinor, header.outputBaseQty),
+          components,
+          additionalCosts,
+        },
+      })
+    },
+
+    /** R3. Component usage by item and period with planned versus actual (yield variance). */
+    async componentUsage(
+      actorId: string,
+      orgId: string,
+      q: AssemblyComponentUsageQuery
+    ): Promise<Result<AssemblyComponentUsageResponse, Denied>> {
+      if (!(await can(actorId, orgId))) return denied()
+      const { rows, total } = await deps.reports.componentUsage(orgId, q)
+      return ok({ data: { from: q.from ?? null, to: q.to ?? null, rows, total } })
     },
 
     /**
