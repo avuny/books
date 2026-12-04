@@ -128,3 +128,18 @@ Still owed, by the area owners, because the entity is not in the request path:
 | `attachment`, `paymentAccount` | shared  | Genuinely shared surfaces; keep any-of.                                                                                                                                           |
 
 No migration, no new permission key, and `MODULE_NOT_ENABLED` is unchanged.
+
+### What the group gate already covers
+
+`MODULE_ROUTE_GROUPS` is applied in `apps/server/src/api/routes.ts` (lines 134-140) and `config.API_MODULE_GATE` defaults to `"on"`. It is `"off"` only in `apps/server/src/api/test-support/env.ts` and `apps/web/playwright.config.ts`, so a scan of module folders, or any local test run, does not show it. Read the coverage from the route table, not from whether a service calls the entitlement port.
+
+| Surface                                                                                                                                                                                                      | Suite enforcement today                                              |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------- |
+| inventory: item, itemCategory, unit, unitCollection, warehouse, warehouseLocation, stockMovement, inventoryAdjustment, inventoryTransfer, inventoryCosting, billOfMaterials, assemblyOrder, assemblyCostType | group gate                                                           |
+| sales: salesOrder, salesInvoice, salesDelivery, salesCreditNote, customerPayment, posSale                                                                                                                    | group gate                                                           |
+| purchasing: purchaseOrder, purchaseReceipt, purchaseReturn, purchaseShipment, vendorBill, vendorPayment, supplierCreditNote, paymentTerm                                                                     | group gate                                                           |
+| accounting, tax                                                                                                                                                                                              | group gate                                                           |
+| attendance, leave, orgStructure, unitConversion                                                                                                                                                              | group gate since #689, plus a service check                          |
+| CRM (lead, opportunity, campaign, activity) and sync                                                                                                                                                         | service check only, by design                                        |
+| dataExchange, party, attachment, paymentAccount                                                                                                                                                              | group gate, any-of: the per-entity check is still owed (table above) |
+| organization, role, users, invitations, sidebar, navigation                                                                                                                                                  | always on, no suite                                                  |
