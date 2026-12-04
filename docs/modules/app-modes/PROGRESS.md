@@ -28,16 +28,16 @@ Legend: [ ] todo · [~] in progress · [x] done · [!] blocked · [-] not applic
 
 ## Status board
 
-| Phase | Title                            | Tasks | Gate                                             | Status            |
-| ----- | -------------------------------- | ----: | ------------------------------------------------ | ----------------- |
-| P0    | Repository and destination audit |     7 | Destination matrix and entitlement gaps reviewed | [~]               |
-| P1    | Contracts and central registry   |    11 | Registry/resolver tests pass                     | [x] merged (#639) |
-| P2    | RBAC and role management         |    12 | Role/backfill security tests pass                | [~] in progress   |
-| P3    | Backend navigation resolver/API  |    12 | Unified authorized navigation response           | [ ]               |
-| P4    | Web workspace shell              |    10 | Web navigation/deep-link/RTL tests pass          | [ ]               |
-| P5    | Mobile workspace shell           |     9 | Expo routes and offline continuity tests pass    | [ ]               |
-| P6    | POS specialized workspace        |     6 | Transaction preservation and scope tests pass    | [ ]               |
-| P7    | Regression and release           |     8 | Full V1 Definition of Done passes                | [ ]               |
+| Phase | Title                            | Tasks | Gate                                             | Status                           |
+| ----- | -------------------------------- | ----: | ------------------------------------------------ | -------------------------------- |
+| P0    | Repository and destination audit |     7 | Destination matrix and entitlement gaps reviewed | [~]                              |
+| P1    | Contracts and central registry   |    11 | Registry/resolver tests pass                     | [x] merged (#639)                |
+| P2    | RBAC and role management         |    12 | Role/backfill security tests pass                | [~] permissions done, UI pending |
+| P3    | Backend navigation resolver/API  |    12 | Unified authorized navigation response           | [ ]                              |
+| P4    | Web workspace shell              |    10 | Web navigation/deep-link/RTL tests pass          | [ ]                              |
+| P5    | Mobile workspace shell           |     9 | Expo routes and offline continuity tests pass    | [ ]                              |
+| P6    | POS specialized workspace        |     6 | Transaction preservation and scope tests pass    | [ ]                              |
+| P7    | Regression and release           |     8 | Full V1 Definition of Done passes                | [ ]                              |
 
 ## P0 — Repository and destination audit
 
@@ -141,6 +141,8 @@ Decisions and deviations:
 - Merged `origin/dev` into `feat/app-modes-p1-registry` after review. Conflicts were only the generated contracts barrel (`packages/contracts/src/index.ts`, `packages/contracts/package.json`), both re-generated with `scripts/generate-barrel.ts`.
 - dev had gained HR leave (HR-04, Bot-007): `hr_leave_request` at `/hr/leave` and `hr_leave_type` at `/hr/leave-types`, each with a sidebar entry and a shipped web page. The "every legacy sidebar option" test caught them, so P1 adds two people destinations: `people.leave-requests` (`read:hr-leave-request`) and `people.leave-types` (`read:hr-leave-type`), both in the `time` section. This is the intended behavior of that test: a new sidebar page fails P1 until its owner area is placed in a mode or the global list.
 - `hr_leave_policy` and `hr_leave_ledger` stay undestinationed: they are tabs inside the leave screens, per the registry comment in `MODULES`.
+
+**Status:** the permission half is done and merged (#645 contracts, seed, backfill; #646 role-API tests; #648 helpers for the editor). What remains is the role editor screen itself (P2-05 UI and the P2-07 warning copy). It is not started here: a UI change in this repo needs inspected en/ar, light/dark, desktop/narrow screenshots, and this environment has no database and no browser. The screen needs an owner with a running app; the pure helpers in #648 (`modeAccessState`, `modeAccessRows`, `setModeAccess`, `modeAccessWarnings`) are everything it needs from contracts. No UI PR will be opened unverified.
 
 ## P2 — RBAC, role editor and custom-role backfill (Bot-002)
 
