@@ -27,7 +27,7 @@ test.describe("blank cell on update keeps the value (real browser, real API, rea
     const b = { displayName: `E2E Blank B ${id}`, legalName: `Old B ${id}` }
     for (const v of [a, b]) {
       const res = await request.post(
-        `${API_URL}/api/party/organizations/${orgId}/parties`,
+        `${API_URL}/api/party/organizations/${org.id}/parties`,
         {
           data: { roles: ["VENDOR"], partyType: "ORGANIZATION", ...v },
           headers,
@@ -61,7 +61,7 @@ test.describe("blank cell on update keeps the value (real browser, real API, rea
     ).toBeVisible()
 
     const res = await request.get(
-      `${API_URL}/api/party/organizations/${orgId}/parties?role=VENDOR&limit=100`,
+      `${API_URL}/api/party/organizations/${org.id}/parties?role=VENDOR&limit=100`,
       { headers }
     )
     expect(res.ok(), await res.text()).toBe(true)
@@ -71,7 +71,7 @@ test.describe("blank cell on update keeps the value (real browser, real API, rea
     const list = Array.isArray(body.data) ? body.data : body.data.items
     const read = async (pid: string) => {
       const one = await request.get(
-        `${API_URL}/api/party/organizations/${orgId}/parties/${pid}?role=VENDOR`,
+        `${API_URL}/api/party/organizations/${org.id}/parties/${pid}?role=VENDOR`,
         { headers }
       )
       expect(one.ok(), await one.text()).toBe(true)

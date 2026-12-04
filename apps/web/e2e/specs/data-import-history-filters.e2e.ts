@@ -32,7 +32,8 @@ test.describe("import history filters (real browser, real API, real database)", 
 
     await page.goto(`/organization/${org.id}/data/import/history`)
     const row = page.getByText(`hist-${id}.csv`)
-    await expect(row).toBeVisible()
+    // Full page load plus list fetch; allow more than the default 5s under CI load.
+    await expect(row).toBeVisible({ timeout: 15_000 })
 
     // Another data type: nothing matches.
     await page
@@ -65,12 +66,18 @@ test.describe("import history filters (real browser, real API, real database)", 
       const p = (n: number) => String(n).padStart(2, "0")
       return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
     }
-    await page.getByLabel(t("import.history.filterTo"), { exact: true }).fill(day(-1))
+    await page
+      .getByLabel(t("import.history.filterTo"), { exact: true })
+      .fill(day(-1))
     await expect(
       page.getByText(t("import.history.emptyFiltered"))
     ).toBeVisible()
-    await page.getByLabel(t("import.history.filterTo"), { exact: true }).fill(day(1))
-    await page.getByLabel(t("import.history.filterFrom"), { exact: true }).fill(day(0))
+    await page
+      .getByLabel(t("import.history.filterTo"), { exact: true })
+      .fill(day(1))
+    await page
+      .getByLabel(t("import.history.filterFrom"), { exact: true })
+      .fill(day(0))
     await expect(row).toBeVisible()
 
     // Clear filters.
