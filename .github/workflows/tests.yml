@@ -119,9 +119,10 @@ jobs:
     # suite used to be a single ~36-minute job; sharding halves it per job before the workers do.
     name: Web e2e tests (${{ matrix.shard }}/2)
     runs-on: ubuntu-latest
-    # Still the 45-minute stopgap from #641 until the sharded suite is measured well under 30;
-    # #644 restores 30 once it is.
-    timeout-minutes: 45
+    # Back to 30: with the two shards the slowest e2e job measured 15.1 minutes (12.5 of tests), so
+    # the 45-minute stopgap from #641 is no longer needed. #644 tracks the remaining stopgap, the
+    # 90-second test timeout from #643.
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
