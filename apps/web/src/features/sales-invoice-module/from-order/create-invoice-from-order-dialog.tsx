@@ -13,7 +13,7 @@ import {
 } from "@workspace/ui/components/dialog"
 
 import { useCreateInvoiceMutation, useInvoiceableLines } from "../sales-invoice-api"
-import { buildOrderInvoiceLines, defaultQuantities, groupByDelivery } from "./build-order-invoice"
+import { buildOrderInvoiceLines, defaultQuantities, groupByDelivery, trimQty } from "./build-order-invoice"
 
 type Props = {
   orgId: string
@@ -104,7 +104,7 @@ export function CreateInvoiceFromOrderDialog({ orgId, orderId, orderNumber, open
                     <div className="flex min-w-0 flex-col">
                       <span className="truncate font-medium">{l.itemName ?? l.itemId}</span>
                       <span className="text-xs text-muted-foreground">
-                        {t("ui.fromOrder.left")}: {l.uninvoicedQuantity} {l.unitSymbol ?? ""}
+                        {t("ui.fromOrder.left")}: {trimQty(l.uninvoicedQuantity)} {l.unitSymbol ?? ""}
                       </span>
                     </div>
                     <Input

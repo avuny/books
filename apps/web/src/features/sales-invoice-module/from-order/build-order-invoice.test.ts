@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import type { InvoiceableDeliveryLineDto } from "@avuny/contracts"
 
-import { buildOrderInvoiceLines, defaultQuantities, groupByDelivery } from "./build-order-invoice"
+import { buildOrderInvoiceLines, defaultQuantities, groupByDelivery, trimQty } from "./build-order-invoice"
 
 const line = (over: Partial<InvoiceableDeliveryLineDto>): InvoiceableDeliveryLineDto => ({
   salesDeliveryId: "d1",
@@ -49,6 +49,19 @@ describe("buildOrderInvoiceLines", () => {
   it("refuses text and negative numbers", () => {
     expect(buildOrderInvoiceLines(two, { l1: "abc" })).toEqual({ ok: false, reason: "invalid", lineId: "l1" })
     expect(buildOrderInvoiceLines(two, { l2: "-1" })).toEqual({ ok: false, reason: "invalid", lineId: "l2" })
+  })
+})
+
+describe("trimQty", () => {
+  it("drops the zeros the API pads quantities with", () => {
+    expect(trimQty("2.000000")).toBe("2")
+    expect(trimQty("2.500000")).toBe("2.5")
+    expect(trimQty("10")).toBe("10")
+    expect(trimQty("100.000000")).toBe("100")
+  })
+
+  it("starts a padded line at its trimmed quantity", () => {
+    expect(defaultQuantities([line({ uninvoicedQuantity: "6.000000" })])).toEqual({ l1: "6" })
   })
 })
 

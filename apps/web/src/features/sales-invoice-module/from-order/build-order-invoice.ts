@@ -30,9 +30,15 @@ export function buildOrderInvoiceLines(
   return { ok: true, lines }
 }
 
+/** A quantity from the API ("2.000000", "2.500000") without the padding zeros: "2", "2.5". */
+export function trimQty(qty: string): string {
+  if (!qty.includes(".")) return qty
+  return qty.replace(/0+$/, "").replace(/\.$/, "")
+}
+
 /** Every line starts at what is left to bill, so the common case is one click. */
 export function defaultQuantities(available: readonly InvoiceableDeliveryLineDto[]): Record<string, string> {
-  return Object.fromEntries(available.map((l) => [l.salesDeliveryLineId, l.uninvoicedQuantity]))
+  return Object.fromEntries(available.map((l) => [l.salesDeliveryLineId, trimQty(l.uninvoicedQuantity)]))
 }
 
 /** Groups lines by delivery, keeping the order the API sent them in. */
