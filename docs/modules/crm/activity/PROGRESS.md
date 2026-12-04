@@ -1,5 +1,7 @@
 # PROGRESS — CRM Activities & follow-ups (split)
 
+> **Status 2026-12-05:** Activity (#238): shipped to `dev` via #342 (P4+P5); the stacked P1-P3 PRs #332, #336, #339 were closed unmerged and their code is on `dev`. The table below was not re-ticked; see `apps/server/src/api/modules/activity/activity.todo.md`.
+
 | | |
 |---|---|
 | Spec | [`SPEC.md`](./SPEC.md) v0.1 · 2026-11-29 · Status: Proposed (split draft) |

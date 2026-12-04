@@ -5,15 +5,13 @@
 | Spec | [`SPEC.md`](./SPEC.md) v0.1 · 2026-11-29 · Status: Proposed |
 | Plan | [`IMPLEMENTATION-PLAN.md`](./IMPLEMENTATION-PLAN.md) · 2026-11-29 · Status: Proposed |
 | Test plan | [`TEST-PLAN.md`](./TEST-PLAN.md) · reconciled to SPEC v0.1 (AC1–AC14, R1–R15) 2026-11-29 |
-| Last updated | 2026-11-29 |
-| Current phase | **Phase 0 — Discovery and decisions** |
-| Tasks done | 0 / 39 |
-| Gates passed | 0 / 6 |
+| Last updated | 2026-12-05 |
+| Current phase | **Shipped to `dev` — all five CRM modules complete** |
+| Tasks done | see per-module trackers below (root task list is the original 39-task plan, superseded) |
+| Gates passed | see per-module trackers below |
 
-> Docs-only so far. No code has been written for CRM. The spec is proposed, not
-> approved, and this file is a tracker for the work in `docs/modules/crm/`.
-> It is drafted by Avuny-Bot-005 as a local draft; it is not yet a GitHub
-> branch, file, or PR.
+> Historical note (2026-11-29): this was written when CRM was docs-only. See the
+> status section below for the current state.
 >
 > Task structure reconciled 2026-11-29: tasks below are the
 > IMPLEMENTATION-PLAN.md tasks exactly (P0-01..06, P1-01..09, P2-01..07,
@@ -21,6 +19,28 @@
 > log follows SPEC.md §14 (D-CRM-1..D-CRM-11, all OPEN). Where the plan and
 > the spec disagree on a resource name or a behaviour, the spec wins — see
 > Deviations.
+
+## Status as of 2026-12-05 (read this first)
+
+CRM was split into five modules, each with its own issue and tracker. All five
+issues are closed and their code is merged to `dev`. The checklist and status
+board further down are the original 2026-11-29 plan and were never ticked; they
+are kept for history and do **not** reflect the real state.
+
+| Module | Issue | Merged PRs (dev) | Per-module tracker |
+|---|---|---|---|
+| Lead | #236 | #244, #246, #249, #251 | [`lead/PROGRESS.md`](./lead/PROGRESS.md) |
+| Deal (opportunity) | #237 | #298, #308, #320, #326, #327 | [`deal/PROGRESS.md`](./deal/PROGRESS.md) |
+| Activity | #238 | #342 (P4+P5). Earlier stacked PRs #332, #336, #339 were closed unmerged; their code is on `dev` | [`activity/PROGRESS.md`](./activity/PROGRESS.md) |
+| Pipeline | #239 | #351, #357 | [`pipeline/PROGRESS.md`](./pipeline/PROGRESS.md) |
+| Campaign | #240 | #417, #420, #501, #553, #593, #627 (15 / 15) | [`campaign/PROGRESS.md`](./campaign/PROGRESS.md) |
+
+Other: CRM on Pro and Max plans (#607, #616). App Modes P0 CRM destination rows
+(#632, #638). Umbrella issue #235 is closed. The authoritative per-task detail
+for Lead, Deal, Activity and Pipeline is in the `*.todo.md` files next to the
+code, which record the completed tasks. The per-module PROGRESS tables for those
+four have not been re-ticked task by task.
+
 
 ## How to use this file
 

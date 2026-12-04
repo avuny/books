@@ -1,5 +1,7 @@
 # PROGRESS — Pipeline (Pipeline & Stages Configuration)
 
+> **Status 2026-12-05:** Pipeline (#239): canonical stage resolution shipped via #357 (docs #351). Deal owns the pipeline endpoints (#308). The table below is the source for task detail; final acceptance is not re-verified here.
+
 | | |
 |---|---|
 | Spec | [`SPEC.md`](./SPEC.md) v0.1 · 2026-11-29 · Status: Proposed |

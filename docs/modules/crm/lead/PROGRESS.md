@@ -1,5 +1,7 @@
 # PROGRESS — CRM Lead split
 
+> **Status 2026-12-05:** Lead (#236): shipped to `dev` via #244, #246, #249, #251. The task table below was not re-ticked; see `apps/server/src/api/modules/lead/lead.todo.md` and `apps/web/src/features/lead-module/lead.todo.md` for completed tasks.
+
 | | |
 |---|---|
 | Spec | [`SPEC.md`](./SPEC.md) v0.1 · 2026-11-29 · Status: Proposed |
