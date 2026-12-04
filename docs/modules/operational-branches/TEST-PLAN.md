@@ -24,6 +24,24 @@ Standard: docs/TESTING-PLAN.md section 4. Every acceptance criterion in SPEC.md 
 | AC17 tax mapping | Integration | External branch code and register device ID are independent of internal branch code | [ ] |
 | AC18 migration safety | Migration integration | Legacy warehouse, inventory, batch, transfer and user access remain intact | [ ] |
 
+## Cross-module branch attribution and security matrix
+
+| Domain | Required scenario | Assertions |
+|---|---|---|
+| Sales | Non-POS order/invoice, delivery from a warehouse and multi-branch commercial lines | Originating and fulfillment branches remain distinguishable; line attribution is immutable |
+| Customer Payments / AR | One receipt settles invoices from several branches | Allocation branches are preserved; shared receiving account does not collapse them |
+| Purchasing | Organization-wide purchase order, receipt into one branch and bill allocated to multiple branches | Buying/receiving/bill responsibility is explicit and not guessed |
+| Vendor Payments / AP | One payment settles bills from several branches | Payment allocation preserves branch splits; shared paying bank is allowed |
+| Inventory | Same-branch and cross-branch transfer, adjustment, return and transit | Endpoints derive source/destination branches; TRANSIT stays neutral |
+| Expenses | Employee reimbursement and central expense | Responsible branch or explicit unassigned state; no inference from HR branch |
+| Payroll | Employee working across branches during a payroll period | Approved operational-branch allocation is used; HR branch alone grants no access |
+| Fixed Assets | Asset assigned to a branch and depreciated/disposed | Asset responsibility and GL allocation reconcile |
+| Tax | Tax liability/remittance with an external tax branch identity | External tax code differs from internal branch ID; branch used only where required |
+| POS | Register, shift and cash drawer | POS branch is a consumer of global branch and Financial Operations scope |
+| Shared account and reports | Shared bank account activity across restricted branches | Aggregate/list/export/report paths do not leak unauthorized branch detail |
+
+Documents spanning branches require allocation-aware authorization: test both permitted and denied member access and ensure hidden branch amounts cannot be inferred through totals or exports.
+
 ## Checklist
 
 - [ ] Contract validation, locale en/ar parity and registry/action tests.
