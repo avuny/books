@@ -44,7 +44,7 @@ describe("custom-role mode-access backfill plan (SPEC 4.8)", () => {
 
   it("is idempotent: a role that already holds the grant needs nothing", () => {
     const first = planModeAccessBackfill([role("Warehouse", [readItem])])
-    const withGrant = [readItem, ...first.roles[0].additions]
+    const withGrant = [readItem, ...first.roles[0]!.additions]
     const second = planModeAccessBackfill([role("Warehouse", withGrant)])
     expect(second.rolesChanged).toBe(0)
     expect(second.totalAdditions).toBe(0)
