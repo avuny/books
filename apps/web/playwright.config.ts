@@ -23,6 +23,10 @@ export default defineConfig({
   // them failing on the clock alone.
   timeout: 90_000,
   retries: process.env.CI ? 1 : 0,
+  // Two workers per job. Four was tried with the two shards (#700) and the data-import specs fail:
+  // their staging step waits 5s for the server (e2e/support/data-import.ts), which is not enough
+  // when four browsers hammer the same API. Sharding is the lever; the workers wait for the import
+  // step to get cheaper (#644).
   workers: process.env.CI ? 2 : undefined,
   reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : "list",
   use: {
