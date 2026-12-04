@@ -87,7 +87,7 @@ Legend: [ ] todo · [~] in progress · [x] done · [!] blocked · [-] not applic
 | O-MODE-01 | Exact initial destinations and page-opening permission | Determine from current route/service code in P0-04; do not infer from labels | P1             |
 | O-MODE-02 | First web release scope for Sales/Purchasing/Inventory | Release only real routes with API entitlement/resource enforcement           | P3/P4          |
 | O-MODE-03 | Commercial mapping for CRM and People                  | Keep modes planned until suites and usable pages are approved                | CRM/HR release |
-| O-MODE-04 | POS multi-register prerequisites                       | Require branch/register scope before production multi-register release       | P6             |
+| O-MODE-04 | POS multi-register prerequisites                       | Require Operational Branches B1-B3, POS register/shift authorization and Treasury T1-T3; keep POS online-only until an offline design is implemented | P6             |
 
 ## Verification log
 
@@ -155,3 +155,16 @@ Decisions and deviations:
 5. **Backfill is a pure planner plus a read-only CLI.** `planModeAccessBackfill` takes roles and statements and returns additions only; `backfill:mode-access` prints the report and writes nothing unless `--apply` is passed. Rules: deny wins (scoped or wildcard), a wildcard `access:mode` grant means no additions, planned or unreleased modes are never granted, POS is never inferred (beta, closed to Viewer, and its terminal takes money: a role that may read sales invoices must not silently gain the POS workspace), existing statements are never edited or removed, and a role that would exceed `ROLE_MAX_STATEMENTS` blocks the whole run instead of being partially written. A second run adds nothing.
 6. **Cache.** `role.permissions.ts` caches statements for 60 seconds and this deployment wires a no-op cache, so a backfill write needs no extra invalidation; where a real cache is configured, `invalidateRole` on role writes covers it and the TTL bounds the rest.
 7. **No migration.** `role_permissions.resource` and `.action` are text typed from the contracts union, so `drizzle-kit generate` produces no diff. Confirmed with the schema files (`packages/db/src/schema/access-control/role.ts`).
+
+
+## Cross-cutting POS specifications
+
+The detailed cashier/register design is now maintained in [POS SPEC](../pos/SPEC.md), [Operational Branches SPEC](../operational-branches/SPEC.md) and [Treasury SPEC](../treasury/SPEC.md).
+
+Repository follow-up verified on 2026-12-04:
+- A resumable pos-sale server workflow already composes Sales Order, Delivery, Invoice and Customer Payment. POS work must extend it, not create a second transaction engine.
+- The current POS flow accepts one CASH/CARD tender and is online-only.
+- No register, shift, operational branch or dedicated POS business resource is currently attached to pos_sales.
+- Card Clearing exists as a separate asset/payment account; provider settlement and fee reconciliation remain future Treasury work.
+
+The P6 shell is gated on these product/domain prerequisites. App Mode access remains navigation-only.

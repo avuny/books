@@ -1,3 +1,5 @@
+> **Canonical follow-up (2026-12-04):** This file preserves the original standalone quick-sale proposal and its phase notes. The backend pos-sale workflow is now present in the repository. Use [docs/modules/pos/SPEC.md](../pos/SPEC.md), [PROGRESS.md](../pos/PROGRESS.md), [IMPLEMENTATION-PLAN.md](../pos/IMPLEMENTATION-PLAN.md) and [TEST-PLAN.md](../pos/TEST-PLAN.md) as the current specification for cashier UX, register/shift, branch, payment and remaining gaps. The unchecked QS-1 to QS-5 checklist below is historical and must not be read as evidence that the current pos-sale backend is absent. No new POS implementation is implied by this notice.
+
 # Standalone quick sale: progress
 
 Spec of record: [`docs/proposals/standalone-sales-receipt.md`](../../proposals/standalone-sales-receipt.md) (decisions D-4 to D-8 recorded there, answers in `docs/decisions/DECISIONS-ANSWERS-2026-12-01.md`). Owner: Bot-001.

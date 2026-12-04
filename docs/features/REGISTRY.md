@@ -4,7 +4,10 @@ One row per module. Update in the same commit that changes status. Statuses: pro
 
 | Module | Status | Spec | Progress | Tests | Notes |
 |---|---|---|---|---|---|
-| app-modes (cross-cutting workspace navigation) | planned | [SPEC](../modules/app-modes/SPEC.md) | [PROGRESS](../modules/app-modes/PROGRESS.md) | [TEST-PLAN](../modules/app-modes/TEST-PLAN.md) | Docs baseline only on docs/app-modes-workspaces; implementation not started |
+| app-modes (cross-cutting workspace navigation) | planned | [SPEC](../modules/app-modes/SPEC.md) | [PROGRESS](../modules/app-modes/PROGRESS.md) | [TEST-PLAN](../modules/app-modes/TEST-PLAN.md) | Shared mode registry and virtual mode RBAC are implemented; navigation resolver and full shell release remain staged |
+| pos (cashier workspace and register operations) | planned | [SPEC](../modules/pos/SPEC.md) | [PROGRESS](../modules/pos/PROGRESS.md) | [TEST-PLAN](../modules/pos/TEST-PLAN.md) | Existing idempotent pos-sale orchestration and POS mode; register, shift, cashier scope, country tenders and returns remain |
+| operational-branches | planned | [SPEC](../modules/operational-branches/SPEC.md) | [PROGRESS](../modules/operational-branches/PROGRESS.md) | [TEST-PLAN](../modules/operational-branches/TEST-PLAN.md) | New operating-unit model; existing hr_branches remains HR-only; warehouses currently have no operational branch |
+| treasury (cash, payment methods and cash flow) | planned | [SPEC](../modules/treasury/SPEC.md) | [PROGRESS](../modules/treasury/PROGRESS.md) | [TEST-PLAN](../modules/treasury/TEST-PLAN.md) | Payment Accounts and feature.payment_accounts foundation exist; configurable country tenders, Treasury vouchers/transfers and reconciliation remain |
 | auth, otp | done | n/a | n/a | unit; e2e auth | audit B6 invite link host |
 | organization | done | n/a | n/a | int, e2e | audit B1 orphan org, B10 defaults |
 | organization-invitation, organization-user | done | n/a | n/a | unit | no int/e2e |
