@@ -24,14 +24,14 @@ Legend: [ ] todo · [~] in progress · [x] done · [!] blocked · [-] not applic
 
 ## Next action
 
-> **P0-04 — Build the exhaustive destination matrix.** Audit every current and planned navigation destination against its real route, API/resource permission, product entitlement, platform implementation status and offline behavior. Do not start registry implementation until the mapping is reviewed.
+> **P2 — RBAC `access:mode`** (Bot-002, after the P1 registry PR merges). Add the virtual `mode` resource to the validation path in the same PR as the first system-role mode grant (see destinations/entitlement-platform.md section 3).
 
 ## Status board
 
 | Phase | Title | Tasks | Gate | Status |
 |---|---|---:|---|---|
 | P0 | Repository and destination audit | 7 | Destination matrix and entitlement gaps reviewed | [~] |
-| P1 | Contracts and central registry | 11 | Registry/resolver tests pass | [ ] |
+| P1 | Contracts and central registry | 11 | Registry/resolver tests pass | [~] PR in review |
 | P2 | RBAC and role management | 12 | Role/backfill security tests pass | [ ] |
 | P3 | Backend navigation resolver/API | 12 | Unified authorized navigation response | [ ] |
 | P4 | Web workspace shell | 10 | Web navigation/deep-link/RTL tests pass | [ ] |
@@ -116,3 +116,22 @@ Epic / delivery tracker: [#626](https://github.com/avuny/books/issues/626)
 | P7 | [#625](https://github.com/avuny/books/issues/625) | Regression, cleanup and release |
 
 Documentation PR: [#617](https://github.com/avuny/books/pull/617).
+
+## P1 — Contracts and APP_MODES registry (Bot-002)
+
+Evidence: `packages/contracts/src/modes/` (constants, types, registry, derive, schemas, index, tests). 15 tests plus the full contracts suite (822 tests), `tsc --noEmit` and eslint pass locally.
+
+- Seven stable mode IDs: inventory, sales, pos, purchasing, accounting, crm, people. Accounting is `planned` (no web page exists); POS is `beta`, `layout: "pos"`, `viewerDefaultAccess: false`. Tax is a global destination, no Tax mode.
+- 11 inventory, 5 sales, 2 POS, 4 purchasing, 1 accounting, 4 CRM, 6 people destinations plus 8 global ones. Routes are the legacy sidebar routes. Every legacy sidebar option is accounted for (test).
+- Suite ownership is derived from `MODULES[module].product` (`productOfDestination`); no product key is stored on a destination.
+- Readiness is explicit per platform. Mobile is false for every mode and destination until a real screen and tests exist (P5), so `selectableModes("mobile")` is empty and `mobilePrimaryDestinationIds` is empty.
+- Navigation permission: `read:<resource>` per destination, validated against the permission catalog (resource match and grantable action). POS: terminal `create:sales-order`, history `read:sales-invoice`, as the routes check today (no new POS business permission; decision recorded below).
+- Locale: labels are inline `{ en, ar }` like `MODULES`; a test asserts both are present and the Arabic text is Arabic script.
+- Validation: `validateModeRegistry` returns every problem (duplicate ids, unknown module, permission from another resource, unknown section, bad home, more than five mobile primaries, planned mode marked ready, POS layout defaulting to Viewer, missing locale).
+
+Decisions and deviations:
+
+1. **POS business permission (answers the open question from P0).** P1 adds no POS business resource. POS keeps reusing `create:sales-order` and `read:sales-invoice`. Adding a business permission changes who can ring a sale and is a separate owner-visible change; mode access is navigation only (SPEC 4.3). Revisit before P6.
+2. **Navigation permission is `read:<resource>`, not the legacy any-of-four.** A page cannot render without read. Roles that today see an entry through `create`, `update` or `delete` alone are exactly what the P2 backfill preflight lists.
+3. **Legacy sidebar adapter (P1-11).** Not added in this PR. `SIDEBAR_TREE` and its consumers (sidebar seed and service, labels, overrides) are unchanged and keep working, so nothing breaks. The adapter is the P3 navigation resolver's job: it serves the old sidebar contract from the registry until all consumers move. Removal condition: web shell (P4) and the platform-admin catalog no longer read `SIDEBAR_TREE`, then delete `MODULES.sidebar` and the seed.
+4. Embedded or page-only resources (batches, costing, unit conversions, locations, deliveries, shipments, receipts, returns, supplier credit notes, payment terms, AR and AP reports, import/export, activity, sync) are not destinations yet: they have no released route of their own, or the owner of the area has not decided. They can be added later as registry rows without a contract change.
