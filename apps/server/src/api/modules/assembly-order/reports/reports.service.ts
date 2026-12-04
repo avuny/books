@@ -69,6 +69,26 @@ export function createAssemblyReconciliation(deps: AssemblyReconciliationDeps) {
       if (!(await can(actorId, orgId))) return denied()
       return ok({ data: await reconcile(orgId) })
     },
+
+    /**
+     * The scheduled check (SPEC section 10): runs the reconciliation for every organization that has assembly
+     * orders and returns the ones that fail, with the failing invariant ids. Read only: the caller (the cron
+     * handler) decides where to report it.
+     */
+    async checkAllOrganizations(): Promise<{
+      checked: number
+      failing: { orgId: string; invariants: AssemblyReconciliationInvariantId[] }[]
+    }> {
+      const orgIds = await deps.reconciliation.organizationsWithAssemblyOrders()
+      const failing: { orgId: string; invariants: AssemblyReconciliationInvariantId[] }[] = []
+      for (const orgId of orgIds) {
+        const result = await reconcile(orgId)
+        if (!result.ok) {
+          failing.push({ orgId, invariants: result.invariants.filter((i) => i.status === "fail").map((i) => i.id) })
+        }
+      }
+      return { checked: orgIds.length, failing }
+    },
   }
 }
 
