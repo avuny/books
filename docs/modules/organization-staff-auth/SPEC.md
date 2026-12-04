@@ -104,7 +104,7 @@ Role assignments remain attached to organization_users, not to the global person
 
 A POS Cashier role/template may be introduced only after POS's canonical business resource/actions exist and the POS owner issue [#682](https://github.com/avuny/books/issues/682) defines their narrow authority. Do not invent missing resources/actions in this initiative.
 
-App Mode access controls workspace discovery/navigation. For POS, access:mode scoped to pos makes the mode available; it does not authorize sales, payments, register, shift, returns or other business operations. Product entitlement, membership status, resource permissions and branch/register/shift scope are independent server checks.
+App Mode access controls workspace discovery/navigation. The available mode list is resolved against the active organization's entitlement snapshot and the selected membership's effective access. For POS, access:mode scoped to pos makes the mode available; it does not authorize sales, payments, register, shift, returns or other business operations. A POS-only member sees only that available workspace and may be routed directly into it when it is the only available mode. Product entitlement, membership status, resource permissions and branch/register/shift scope are independent server checks.
 
 ## 4. Staff onboarding
 
@@ -199,7 +199,7 @@ Server flow:
 
 A PIN belongs to one membership. A user in Shop A may have a different PIN from their Shop B membership.
 
-The proposed credential record is one-per-membership and includes:
+The proposed credential record (candidate name: organization_user_pos_credentials) is one-per-membership and includes:
 - org_id and org_user_id with same-org composite integrity;
 - one-way pin_hash;
 - enrolled/updated/revoked timestamps;
@@ -312,7 +312,13 @@ Use the existing Activity Log / audit infrastructure. Candidate domain events (e
 
 Audit metadata identifies org, actor, target membership and terminal/register where relevant. It never contains PINs, password, hashes, tokens, pepper or device secrets. Failed sign-ins use privacy-preserving identifiers as already required by Auth audit design.
 
-## 13. Acceptance criteria
+## 13. Error scenarios
+
+Provide explicit localized errors for username already taken, invitation conflict, member not found, inactive membership, inactive organization, suspended global account, PIN not eligible, PIN not enrolled, invalid PIN, temporarily locked PIN, unavailable POS entitlement, missing POS mode access, missing POS business permission, unregistered/revoked terminal, wrong organization/register context, expired/revoked session, wrong session purpose, unauthorized role grant and managed-member limit reached.
+
+Unauthenticated PIN/username lookup responses must not disclose whether a person, membership, credential or invitation exists. Use generic credential failures while retaining privacy-safe security audit details.
+
+## 14. Acceptance criteria
 
 - **AC-01 Identity reuse:** existing verified Avuny user joins another organization using the same global user ID; no duplicate user is created.
 - **AC-02 Membership identity:** each organization membership may have a different username; username uniqueness is org-scoped and race-safe.
@@ -330,7 +336,7 @@ Audit metadata identifies org, actor, target membership and terminal/register wh
 - **AC-14 Sync integrity:** generic Sync replay remains server-authorized; POS offline support is not silently enabled or assumed.
 - **AC-15 Full verification:** unit, DB, route, tenant-isolation, security, EN/AR, RTL, e2e and supported-platform tests pass; docs and issue statuses are synchronized with merged PR evidence.
 
-## 14. Definition of Done
+## 15. Definition of Done
 
 The initiative is complete only when all ACs above are evidenced, each phase issue is merged and closed under the repository protocol, and:
 - existing global auth and multi-org behavior remain compatible;

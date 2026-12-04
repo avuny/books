@@ -129,7 +129,7 @@ The final session-table/context-record decision is open until P0 tests the curre
 
 The PIN belongs to organization_users.id, not users.id. The same global user may therefore have different POS PIN credentials in different organizations.
 
-The proposed persistence boundary is one credential record per managed membership with:
+The proposed persistence boundary is one credential record per managed membership (candidate table name: organization_user_pos_credentials) with:
 - organization and membership identifiers protected by composite same-org integrity;
 - a one-way PIN hash (never plaintext);
 - enrollment/last-updated/revoked timestamps;
