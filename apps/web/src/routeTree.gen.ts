@@ -26,12 +26,13 @@ import { Route as OrganizationCreateRouteImport } from './routes/organization/cr
 import { Route as UserIndexRouteImport } from './routes/user/index'
 import { Route as UserSettingsRouteImport } from './routes/user/settings'
 import { Route as OrganizationOrgIdIndexRouteImport } from './routes/organization/$orgId/index'
-import { Route as OrganizationOrgIdAssemblyCostTypesRouteImport } from './routes/organization/$orgId/assembly-cost-types'
 import { Route as OrganizationOrgIdDetailsRouteImport } from './routes/organization/$orgId/details'
 import { Route as OrganizationOrgIdPaymentTermsRouteImport } from './routes/organization/$orgId/payment-terms'
 import { Route as OrganizationOrgIdRoleRouteImport } from './routes/organization/$orgId/role'
 import { Route as OrganizationOrgIdSettingsRouteRouteImport } from './routes/organization/$orgId/settings/route'
 import { Route as OrganizationOrgIdWarehouseRouteImport } from './routes/organization/$orgId/warehouse'
+import { Route as OrganizationOrgIdAssemblyCostTypesIndexRouteImport } from './routes/organization/$orgId/assembly-cost-types/index'
+import { Route as OrganizationOrgIdAssemblyCostTypesCostTypeIdRouteImport } from './routes/organization/$orgId/assembly-cost-types/$costTypeId'
 import { Route as OrganizationOrgIdAssemblyOrdersIndexRouteImport } from './routes/organization/$orgId/assembly-orders/index'
 import { Route as OrganizationOrgIdAssemblyOrdersOrderIdRouteImport } from './routes/organization/$orgId/assembly-orders/$orderId'
 import { Route as OrganizationOrgIdAssemblyOrdersNewRouteImport } from './routes/organization/$orgId/assembly-orders/new'
@@ -198,12 +199,6 @@ const OrganizationOrgIdIndexRoute = OrganizationOrgIdIndexRouteImport.update({
   path: '/',
   getParentRoute: () => OrganizationOrgIdRouteRoute,
 } as any)
-const OrganizationOrgIdAssemblyCostTypesRoute =
-  OrganizationOrgIdAssemblyCostTypesRouteImport.update({
-    id: '/assembly-cost-types',
-    path: '/assembly-cost-types',
-    getParentRoute: () => OrganizationOrgIdRouteRoute,
-  } as any)
 const OrganizationOrgIdDetailsRoute =
   OrganizationOrgIdDetailsRouteImport.update({
     id: '/details',
@@ -231,6 +226,18 @@ const OrganizationOrgIdWarehouseRoute =
   OrganizationOrgIdWarehouseRouteImport.update({
     id: '/warehouse',
     path: '/warehouse',
+    getParentRoute: () => OrganizationOrgIdRouteRoute,
+  } as any)
+const OrganizationOrgIdAssemblyCostTypesIndexRoute =
+  OrganizationOrgIdAssemblyCostTypesIndexRouteImport.update({
+    id: '/assembly-cost-types/',
+    path: '/assembly-cost-types/',
+    getParentRoute: () => OrganizationOrgIdRouteRoute,
+  } as any)
+const OrganizationOrgIdAssemblyCostTypesCostTypeIdRoute =
+  OrganizationOrgIdAssemblyCostTypesCostTypeIdRouteImport.update({
+    id: '/assembly-cost-types/$costTypeId',
+    path: '/assembly-cost-types/$costTypeId',
     getParentRoute: () => OrganizationOrgIdRouteRoute,
   } as any)
 const OrganizationOrgIdAssemblyOrdersIndexRoute =
@@ -732,12 +739,12 @@ export interface FileRoutesByFullPath {
   '/organization/': typeof OrganizationIndexRoute
   '/user/': typeof UserIndexRoute
   '/organization/$orgId/settings': typeof OrganizationOrgIdSettingsRouteRouteWithChildren
-  '/organization/$orgId/assembly-cost-types': typeof OrganizationOrgIdAssemblyCostTypesRoute
   '/organization/$orgId/details': typeof OrganizationOrgIdDetailsRoute
   '/organization/$orgId/payment-terms': typeof OrganizationOrgIdPaymentTermsRoute
   '/organization/$orgId/role': typeof OrganizationOrgIdRoleRoute
   '/organization/$orgId/warehouse': typeof OrganizationOrgIdWarehouseRoute
   '/organization/$orgId/': typeof OrganizationOrgIdIndexRoute
+  '/organization/$orgId/assembly-cost-types/$costTypeId': typeof OrganizationOrgIdAssemblyCostTypesCostTypeIdRoute
   '/organization/$orgId/assembly-orders/$orderId': typeof OrganizationOrgIdAssemblyOrdersOrderIdRoute
   '/organization/$orgId/assembly-orders/new': typeof OrganizationOrgIdAssemblyOrdersNewRoute
   '/organization/$orgId/boms/$bomId': typeof OrganizationOrgIdBomsBomIdRoute
@@ -764,6 +771,7 @@ export interface FileRoutesByFullPath {
   '/organization/$orgId/vendor-bills/$billId': typeof OrganizationOrgIdVendorBillsBillIdRoute
   '/organization/$orgId/vendor-bills/reports': typeof OrganizationOrgIdVendorBillsReportsRoute
   '/organization/$orgId/vendors/$partyId': typeof OrganizationOrgIdVendorsPartyIdRoute
+  '/organization/$orgId/assembly-cost-types/': typeof OrganizationOrgIdAssemblyCostTypesIndexRoute
   '/organization/$orgId/assembly-orders/': typeof OrganizationOrgIdAssemblyOrdersIndexRoute
   '/organization/$orgId/boms/': typeof OrganizationOrgIdBomsIndexRoute
   '/organization/$orgId/customer-payments/': typeof OrganizationOrgIdCustomerPaymentsIndexRoute
@@ -831,12 +839,12 @@ export interface FileRoutesByTo {
   '/invitations': typeof InvitationsIndexRoute
   '/organization': typeof OrganizationIndexRoute
   '/user': typeof UserIndexRoute
-  '/organization/$orgId/assembly-cost-types': typeof OrganizationOrgIdAssemblyCostTypesRoute
   '/organization/$orgId/details': typeof OrganizationOrgIdDetailsRoute
   '/organization/$orgId/payment-terms': typeof OrganizationOrgIdPaymentTermsRoute
   '/organization/$orgId/role': typeof OrganizationOrgIdRoleRoute
   '/organization/$orgId/warehouse': typeof OrganizationOrgIdWarehouseRoute
   '/organization/$orgId': typeof OrganizationOrgIdIndexRoute
+  '/organization/$orgId/assembly-cost-types/$costTypeId': typeof OrganizationOrgIdAssemblyCostTypesCostTypeIdRoute
   '/organization/$orgId/assembly-orders/$orderId': typeof OrganizationOrgIdAssemblyOrdersOrderIdRoute
   '/organization/$orgId/assembly-orders/new': typeof OrganizationOrgIdAssemblyOrdersNewRoute
   '/organization/$orgId/boms/$bomId': typeof OrganizationOrgIdBomsBomIdRoute
@@ -863,6 +871,7 @@ export interface FileRoutesByTo {
   '/organization/$orgId/vendor-bills/$billId': typeof OrganizationOrgIdVendorBillsBillIdRoute
   '/organization/$orgId/vendor-bills/reports': typeof OrganizationOrgIdVendorBillsReportsRoute
   '/organization/$orgId/vendors/$partyId': typeof OrganizationOrgIdVendorsPartyIdRoute
+  '/organization/$orgId/assembly-cost-types': typeof OrganizationOrgIdAssemblyCostTypesIndexRoute
   '/organization/$orgId/assembly-orders': typeof OrganizationOrgIdAssemblyOrdersIndexRoute
   '/organization/$orgId/boms': typeof OrganizationOrgIdBomsIndexRoute
   '/organization/$orgId/customer-payments': typeof OrganizationOrgIdCustomerPaymentsIndexRoute
@@ -937,12 +946,12 @@ export interface FileRoutesById {
   '/organization/': typeof OrganizationIndexRoute
   '/user/': typeof UserIndexRoute
   '/organization/$orgId/settings': typeof OrganizationOrgIdSettingsRouteRouteWithChildren
-  '/organization/$orgId/assembly-cost-types': typeof OrganizationOrgIdAssemblyCostTypesRoute
   '/organization/$orgId/details': typeof OrganizationOrgIdDetailsRoute
   '/organization/$orgId/payment-terms': typeof OrganizationOrgIdPaymentTermsRoute
   '/organization/$orgId/role': typeof OrganizationOrgIdRoleRoute
   '/organization/$orgId/warehouse': typeof OrganizationOrgIdWarehouseRoute
   '/organization/$orgId/': typeof OrganizationOrgIdIndexRoute
+  '/organization/$orgId/assembly-cost-types/$costTypeId': typeof OrganizationOrgIdAssemblyCostTypesCostTypeIdRoute
   '/organization/$orgId/assembly-orders/$orderId': typeof OrganizationOrgIdAssemblyOrdersOrderIdRoute
   '/organization/$orgId/assembly-orders/new': typeof OrganizationOrgIdAssemblyOrdersNewRoute
   '/organization/$orgId/boms/$bomId': typeof OrganizationOrgIdBomsBomIdRoute
@@ -969,6 +978,7 @@ export interface FileRoutesById {
   '/organization/$orgId/vendor-bills/$billId': typeof OrganizationOrgIdVendorBillsBillIdRoute
   '/organization/$orgId/vendor-bills/reports': typeof OrganizationOrgIdVendorBillsReportsRoute
   '/organization/$orgId/vendors/$partyId': typeof OrganizationOrgIdVendorsPartyIdRoute
+  '/organization/$orgId/assembly-cost-types/': typeof OrganizationOrgIdAssemblyCostTypesIndexRoute
   '/organization/$orgId/assembly-orders/': typeof OrganizationOrgIdAssemblyOrdersIndexRoute
   '/organization/$orgId/boms/': typeof OrganizationOrgIdBomsIndexRoute
   '/organization/$orgId/customer-payments/': typeof OrganizationOrgIdCustomerPaymentsIndexRoute
@@ -1044,12 +1054,12 @@ export interface FileRouteTypes {
     | '/organization/'
     | '/user/'
     | '/organization/$orgId/settings'
-    | '/organization/$orgId/assembly-cost-types'
     | '/organization/$orgId/details'
     | '/organization/$orgId/payment-terms'
     | '/organization/$orgId/role'
     | '/organization/$orgId/warehouse'
     | '/organization/$orgId/'
+    | '/organization/$orgId/assembly-cost-types/$costTypeId'
     | '/organization/$orgId/assembly-orders/$orderId'
     | '/organization/$orgId/assembly-orders/new'
     | '/organization/$orgId/boms/$bomId'
@@ -1076,6 +1086,7 @@ export interface FileRouteTypes {
     | '/organization/$orgId/vendor-bills/$billId'
     | '/organization/$orgId/vendor-bills/reports'
     | '/organization/$orgId/vendors/$partyId'
+    | '/organization/$orgId/assembly-cost-types/'
     | '/organization/$orgId/assembly-orders/'
     | '/organization/$orgId/boms/'
     | '/organization/$orgId/customer-payments/'
@@ -1143,12 +1154,12 @@ export interface FileRouteTypes {
     | '/invitations'
     | '/organization'
     | '/user'
-    | '/organization/$orgId/assembly-cost-types'
     | '/organization/$orgId/details'
     | '/organization/$orgId/payment-terms'
     | '/organization/$orgId/role'
     | '/organization/$orgId/warehouse'
     | '/organization/$orgId'
+    | '/organization/$orgId/assembly-cost-types/$costTypeId'
     | '/organization/$orgId/assembly-orders/$orderId'
     | '/organization/$orgId/assembly-orders/new'
     | '/organization/$orgId/boms/$bomId'
@@ -1175,6 +1186,7 @@ export interface FileRouteTypes {
     | '/organization/$orgId/vendor-bills/$billId'
     | '/organization/$orgId/vendor-bills/reports'
     | '/organization/$orgId/vendors/$partyId'
+    | '/organization/$orgId/assembly-cost-types'
     | '/organization/$orgId/assembly-orders'
     | '/organization/$orgId/boms'
     | '/organization/$orgId/customer-payments'
@@ -1248,12 +1260,12 @@ export interface FileRouteTypes {
     | '/organization/'
     | '/user/'
     | '/organization/$orgId/settings'
-    | '/organization/$orgId/assembly-cost-types'
     | '/organization/$orgId/details'
     | '/organization/$orgId/payment-terms'
     | '/organization/$orgId/role'
     | '/organization/$orgId/warehouse'
     | '/organization/$orgId/'
+    | '/organization/$orgId/assembly-cost-types/$costTypeId'
     | '/organization/$orgId/assembly-orders/$orderId'
     | '/organization/$orgId/assembly-orders/new'
     | '/organization/$orgId/boms/$bomId'
@@ -1280,6 +1292,7 @@ export interface FileRouteTypes {
     | '/organization/$orgId/vendor-bills/$billId'
     | '/organization/$orgId/vendor-bills/reports'
     | '/organization/$orgId/vendors/$partyId'
+    | '/organization/$orgId/assembly-cost-types/'
     | '/organization/$orgId/assembly-orders/'
     | '/organization/$orgId/boms/'
     | '/organization/$orgId/customer-payments/'
@@ -1465,13 +1478,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OrganizationOrgIdIndexRouteImport
       parentRoute: typeof OrganizationOrgIdRouteRoute
     }
-    '/organization/$orgId/assembly-cost-types': {
-      id: '/organization/$orgId/assembly-cost-types'
-      path: '/assembly-cost-types'
-      fullPath: '/organization/$orgId/assembly-cost-types'
-      preLoaderRoute: typeof OrganizationOrgIdAssemblyCostTypesRouteImport
-      parentRoute: typeof OrganizationOrgIdRouteRoute
-    }
     '/organization/$orgId/details': {
       id: '/organization/$orgId/details'
       path: '/details'
@@ -1505,6 +1511,20 @@ declare module '@tanstack/react-router' {
       path: '/warehouse'
       fullPath: '/organization/$orgId/warehouse'
       preLoaderRoute: typeof OrganizationOrgIdWarehouseRouteImport
+      parentRoute: typeof OrganizationOrgIdRouteRoute
+    }
+    '/organization/$orgId/assembly-cost-types/': {
+      id: '/organization/$orgId/assembly-cost-types/'
+      path: '/assembly-cost-types'
+      fullPath: '/organization/$orgId/assembly-cost-types/'
+      preLoaderRoute: typeof OrganizationOrgIdAssemblyCostTypesIndexRouteImport
+      parentRoute: typeof OrganizationOrgIdRouteRoute
+    }
+    '/organization/$orgId/assembly-cost-types/$costTypeId': {
+      id: '/organization/$orgId/assembly-cost-types/$costTypeId'
+      path: '/assembly-cost-types/$costTypeId'
+      fullPath: '/organization/$orgId/assembly-cost-types/$costTypeId'
+      preLoaderRoute: typeof OrganizationOrgIdAssemblyCostTypesCostTypeIdRouteImport
       parentRoute: typeof OrganizationOrgIdRouteRoute
     }
     '/organization/$orgId/assembly-orders/': {
@@ -2123,12 +2143,12 @@ const OrganizationOrgIdSettingsRouteRouteWithChildren =
 
 interface OrganizationOrgIdRouteRouteChildren {
   OrganizationOrgIdSettingsRouteRoute: typeof OrganizationOrgIdSettingsRouteRouteWithChildren
-  OrganizationOrgIdAssemblyCostTypesRoute: typeof OrganizationOrgIdAssemblyCostTypesRoute
   OrganizationOrgIdDetailsRoute: typeof OrganizationOrgIdDetailsRoute
   OrganizationOrgIdPaymentTermsRoute: typeof OrganizationOrgIdPaymentTermsRoute
   OrganizationOrgIdRoleRoute: typeof OrganizationOrgIdRoleRoute
   OrganizationOrgIdWarehouseRoute: typeof OrganizationOrgIdWarehouseRoute
   OrganizationOrgIdIndexRoute: typeof OrganizationOrgIdIndexRoute
+  OrganizationOrgIdAssemblyCostTypesCostTypeIdRoute: typeof OrganizationOrgIdAssemblyCostTypesCostTypeIdRoute
   OrganizationOrgIdAssemblyOrdersOrderIdRoute: typeof OrganizationOrgIdAssemblyOrdersOrderIdRoute
   OrganizationOrgIdAssemblyOrdersNewRoute: typeof OrganizationOrgIdAssemblyOrdersNewRoute
   OrganizationOrgIdBomsBomIdRoute: typeof OrganizationOrgIdBomsBomIdRoute
@@ -2153,6 +2173,7 @@ interface OrganizationOrgIdRouteRouteChildren {
   OrganizationOrgIdVendorBillsBillIdRoute: typeof OrganizationOrgIdVendorBillsBillIdRoute
   OrganizationOrgIdVendorBillsReportsRoute: typeof OrganizationOrgIdVendorBillsReportsRoute
   OrganizationOrgIdVendorsPartyIdRoute: typeof OrganizationOrgIdVendorsPartyIdRoute
+  OrganizationOrgIdAssemblyCostTypesIndexRoute: typeof OrganizationOrgIdAssemblyCostTypesIndexRoute
   OrganizationOrgIdAssemblyOrdersIndexRoute: typeof OrganizationOrgIdAssemblyOrdersIndexRoute
   OrganizationOrgIdBomsIndexRoute: typeof OrganizationOrgIdBomsIndexRoute
   OrganizationOrgIdCustomerPaymentsIndexRoute: typeof OrganizationOrgIdCustomerPaymentsIndexRoute
@@ -2212,13 +2233,13 @@ const OrganizationOrgIdRouteRouteChildren: OrganizationOrgIdRouteRouteChildren =
   {
     OrganizationOrgIdSettingsRouteRoute:
       OrganizationOrgIdSettingsRouteRouteWithChildren,
-    OrganizationOrgIdAssemblyCostTypesRoute:
-      OrganizationOrgIdAssemblyCostTypesRoute,
     OrganizationOrgIdDetailsRoute: OrganizationOrgIdDetailsRoute,
     OrganizationOrgIdPaymentTermsRoute: OrganizationOrgIdPaymentTermsRoute,
     OrganizationOrgIdRoleRoute: OrganizationOrgIdRoleRoute,
     OrganizationOrgIdWarehouseRoute: OrganizationOrgIdWarehouseRoute,
     OrganizationOrgIdIndexRoute: OrganizationOrgIdIndexRoute,
+    OrganizationOrgIdAssemblyCostTypesCostTypeIdRoute:
+      OrganizationOrgIdAssemblyCostTypesCostTypeIdRoute,
     OrganizationOrgIdAssemblyOrdersOrderIdRoute:
       OrganizationOrgIdAssemblyOrdersOrderIdRoute,
     OrganizationOrgIdAssemblyOrdersNewRoute:
@@ -2257,6 +2278,8 @@ const OrganizationOrgIdRouteRouteChildren: OrganizationOrgIdRouteRouteChildren =
     OrganizationOrgIdVendorBillsReportsRoute:
       OrganizationOrgIdVendorBillsReportsRoute,
     OrganizationOrgIdVendorsPartyIdRoute: OrganizationOrgIdVendorsPartyIdRoute,
+    OrganizationOrgIdAssemblyCostTypesIndexRoute:
+      OrganizationOrgIdAssemblyCostTypesIndexRoute,
     OrganizationOrgIdAssemblyOrdersIndexRoute:
       OrganizationOrgIdAssemblyOrdersIndexRoute,
     OrganizationOrgIdBomsIndexRoute: OrganizationOrgIdBomsIndexRoute,

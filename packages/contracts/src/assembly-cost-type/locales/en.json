@@ -1,10 +1,4 @@
 {
-  "errors": {
-    "ASSEMBLY_COST_TYPE_NOT_FOUND": "Assembly cost type not found.",
-    "ASSEMBLY_COST_TYPE_NAME_TAKEN": "A cost type with this name already exists.",
-    "ASSEMBLY_COST_TYPE_IN_USE": "This cost type is used by a bill of materials or an assembly order. Deactivate it instead.",
-    "ASSEMBLY_COST_TYPE_DEFAULT_PROTECTED": "The default cost types cannot be deleted. Rename or deactivate them instead."
-  },
   "labels": {
     "kind": {
       "LABOR": "Labor",
@@ -14,31 +8,97 @@
       "OTHER": "Other"
     }
   },
-  "page": {
+  "errors": {
+    "ASSEMBLY_COST_TYPE_NOT_FOUND": "Assembly cost type not found.",
+    "ASSEMBLY_COST_TYPE_NAME_TAKEN": "A cost type with this name already exists.",
+    "ASSEMBLY_COST_TYPE_IN_USE": "This cost type is used by a bill of materials or an assembly order. Deactivate it instead.",
+    "ASSEMBLY_COST_TYPE_DEFAULT_PROTECTED": "The default cost types cannot be deleted. Rename or deactivate them instead."
+  },
+  "list": {
     "title": "Assembly cost types",
-    "description": "Non-stock cost kinds (labor, machine time, overhead, outside service) used by bills of materials and assembly orders.",
-    "new": "New cost type",
-    "search": "Search by name",
-    "showInactive": "Show inactive",
+    "description": "Non-stock cost types (labor, machine time, overhead, outside services) used by bills of materials and assembly orders.",
+    "search": {
+      "placeholder": "Search by name",
+      "clear": "Clear search"
+    },
+    "showInactive": "Show inactive"
+  },
+  "table": {
     "name": "Name",
     "kind": "Kind",
     "rate": "Default rate",
     "unitLabel": "Unit label",
-    "notes": "Notes",
     "status": "Status",
-    "active": "Active",
-    "inactive": "Inactive",
+    "actions": "Actions",
+    "actionsFor": "Actions for {name}"
+  },
+  "status": {
     "default": "Default",
+    "active": "Active",
+    "inactive": "Inactive"
+  },
+  "actions": {
+    "create": "New cost type",
+    "view": "View",
     "edit": "Edit",
-    "save": "Save",
-    "saving": "Saving…",
-    "cancel": "Cancel",
-    "delete": "Delete",
-    "deleteConfirm": "Delete this cost type? This cannot be undone.",
     "activate": "Activate",
     "deactivate": "Deactivate",
-    "empty": "No cost types yet.",
-    "invalid": "Check the fields: a name is required and the rate must be a non-negative amount.",
-    "unitLabelPlaceholder": "hour, cycle, batch…"
+    "delete": "Delete",
+    "cancel": "Cancel"
+  },
+  "empty": {
+    "title": "No cost types found",
+    "description": "Cost types price the labor and overhead absorbed into an assembly order."
+  },
+  "delete": {
+    "title": "Delete cost type?",
+    "description": "\"{name}\" will be permanently deleted. This can't be undone."
+  },
+  "details": {
+    "back": "Back",
+    "kind": "Kind",
+    "rate": "Default rate",
+    "unitLabel": "Unit label",
+    "status": "Status",
+    "notes": "Notes",
+    "createdAt": "Created",
+    "updatedAt": "Updated",
+    "defaultHint": "Seeded default cost types cannot be deleted. Rename or deactivate them instead."
+  },
+  "create": {
+    "title": "New cost type",
+    "description": "Add a cost type for bills of materials and assembly orders."
+  },
+  "update": {
+    "title": "Edit cost type",
+    "description": "Update the name, kind or default rate."
+  },
+  "fields": {
+    "name": {
+      "label": "Name",
+      "placeholder": "e.g. Assembly labor"
+    },
+    "kind": {
+      "label": "Kind"
+    },
+    "rate": {
+      "label": "Default rate",
+      "placeholder": "0.00",
+      "description": "Per unit, in the organization currency. Leave empty for no default."
+    },
+    "unitLabel": {
+      "label": "Unit label",
+      "placeholder": "hour, session, batch…"
+    },
+    "notes": {
+      "label": "Notes",
+      "placeholder": "Optional"
+    }
+  },
+  "form": {
+    "submitCreate": "Create",
+    "submitUpdate": "Save",
+    "submitting": "Saving…",
+    "invalidRate": "Enter a valid non-negative amount."
   }
 }
