@@ -31,8 +31,8 @@ describe("custom-role mode-access backfill plan (SPEC 4.8)", () => {
   it("grants exactly the modes a role reaches today, as explicit scoped allows", () => {
     const plan = planModeAccessBackfill([role("Warehouse", [readItem])])
     expect(plan.rolesChanged).toBe(1)
-    expect(plan.roles[0].modes).toEqual(["inventory"])
-    expect(plan.roles[0].additions).toEqual([
+    expect(plan.roles[0]!.modes).toEqual(["inventory"])
+    expect(plan.roles[0]!.additions).toEqual([
       {
         effect: "allow",
         resource: "mode",
@@ -55,7 +55,7 @@ describe("custom-role mode-access backfill plan (SPEC 4.8)", () => {
       role("Everything", [readItem, st("mode", "access", "*")]),
     ])
     expect(plan.rolesChanged).toBe(0)
-    expect(plan.roles[0].notes[0]).toMatch(/wildcard/)
+    expect(plan.roles[0]!.notes[0]).toMatch(/wildcard/)
   })
 
   it("respects an existing deny for a mode, and for every mode", () => {
@@ -78,7 +78,7 @@ describe("custom-role mode-access backfill plan (SPEC 4.8)", () => {
     const plan = planModeAccessBackfill([
       role("Cashier", [st("sales_invoice", "read")]),
     ])
-    const modes = plan.roles[0].modes
+    const modes = plan.roles[0]!.modes
     expect(modes).toContain("sales")
     expect(modes).not.toContain("pos")
     for (const id of modes) {
@@ -91,7 +91,7 @@ describe("custom-role mode-access backfill plan (SPEC 4.8)", () => {
   it("leaves system roles alone: seed:roles owns them", () => {
     const plan = planModeAccessBackfill([role("Viewer", [readItem], null)])
     expect(plan.rolesChanged).toBe(0)
-    expect(plan.roles[0].notes[0]).toMatch(/system role/)
+    expect(plan.roles[0]!.notes[0]).toMatch(/system role/)
   })
 
   it("refuses to write a role that would exceed ROLE_MAX_STATEMENTS", () => {
@@ -99,15 +99,15 @@ describe("custom-role mode-access backfill plan (SPEC 4.8)", () => {
     for (let i = 0; i < ROLE_MAX_STATEMENTS; i++) filler.push(readItem)
     const plan = planModeAccessBackfill([role("Huge", filler)])
     expect(plan.capExceeded).toBe(true)
-    expect(plan.roles[0].capExceeded).toBe(true)
-    expect(plan.roles[0].additions).toEqual([])
+    expect(plan.roles[0]!.capExceeded).toBe(true)
+    expect(plan.roles[0]!.additions).toEqual([])
     expect(formatModeAccessPlan(plan)).toMatch(/BLOCKED/)
   })
 
   it("keeps every existing statement as it was and only appends", () => {
     const existing = [readItem, st("mode", "access", "sales")]
     const plan = planModeAccessBackfill([role("Mixed", existing)])
-    expect(plan.roles[0].additions).toEqual([
+    expect(plan.roles[0]!.additions).toEqual([
       {
         effect: "allow",
         resource: "mode",
@@ -116,7 +116,7 @@ describe("custom-role mode-access backfill plan (SPEC 4.8)", () => {
       },
     ])
     // the planner never returns edits to existing statements
-    expect(Object.keys(plan.roles[0])).not.toContain("removals")
+    expect(Object.keys(plan.roles[0]!)).not.toContain("removals")
   })
 
   it("handles several roles independently in one pass", () => {
