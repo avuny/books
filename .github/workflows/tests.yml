@@ -117,7 +117,11 @@ jobs:
   e2e:
     name: Web e2e tests
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # The suite itself takes 18-22 minutes on a healthy runner. Setup varies a lot:
+    # `playwright install --with-deps chromium` has taken anywhere from 1 to 10 minutes
+    # today, which pushed the job past the old 30-minute cap and got it cancelled while
+    # the tests were still running (run 47255197746: setup 12 min, tests 18 min).
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
