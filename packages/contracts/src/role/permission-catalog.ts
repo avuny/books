@@ -1,4 +1,5 @@
 import { PERMISSION_WILDCARD } from "./constants.js"
+import { MODE_IDS, MODE_RETIRED_IDS } from "../modes/constants.js"
 import {
   MODULE_LIST,
   type Hyphenate,
@@ -30,23 +31,45 @@ export interface PermissionCatalogEntry {
 // Route keys use "action:resource-with-hyphens", e.g. "update:organization-user".
 // ---------------------------------------------------------------------------
 
-export type PermissionResource = {
+type ModulePermissionResource = {
   [K in ModuleKey]: [PermissionActionOf<K>] extends [never] ? never : K
 }[ModuleKey]
-export type PermissionAction = { [K in ModuleKey]: PermissionActionOf<K> }[ModuleKey]
-/** "create:role" | "update:organization-user" | ... only valid pairs compile. */
-export type PermissionKey = {
-  [K in ModuleKey]: `${PermissionActionOf<K>}:${Hyphenate<K>}`
+/** Module resources plus the virtual `mode` resource (SPEC 4.2). */
+export type PermissionResource = ModulePermissionResource | typeof MODE_RESOURCE
+type ModulePermissionAction = {
+  [K in ModuleKey]: PermissionActionOf<K>
 }[ModuleKey]
+/** Module actions plus the virtual `access` action on `mode`. */
+export type PermissionAction = ModulePermissionAction | typeof MODE_ACTION
+/** "create:role" | "update:organization-user" | "access:mode" | ... only valid pairs compile. */
+export type PermissionKey =
+  | {
+      [K in ModuleKey]: `${PermissionActionOf<K>}:${Hyphenate<K>}`
+    }[ModuleKey]
+  | "access:mode"
+
+/**
+ * Resources that are not business modules (SPEC 4.2). `mode` is navigation only: it is not a
+ * product suite, audit aggregate or database module, so it stays out of `MODULES`. It is listed
+ * here so the API validator, the role editor and the system-role seed agree on it.
+ * `scopable` because the mode ID lives in `resourceId`; `*` covers every registered mode.
+ */
+export const MODE_RESOURCE = "mode"
+export const MODE_ACTION = "access"
+
+export const VIRTUAL_PERMISSION_ENTRIES: readonly PermissionCatalogEntry[] = [
+  { resource: MODE_RESOURCE, actions: [MODE_ACTION], scopable: true },
+]
 
 /** What the "create role" screen lets people pick, and what the server accepts. */
-export const PERMISSION_CATALOG: readonly PermissionCatalogEntry[] = MODULE_LIST.filter(
-  (m) => m.permissions.length > 0
-).map((m) => ({
-  resource: m.key,
-  actions: m.permissions,
-  scopable: m.spec.scopable ?? false,
-}))
+export const PERMISSION_CATALOG: readonly PermissionCatalogEntry[] = [
+  ...MODULE_LIST.filter((m) => m.permissions.length > 0).map((m) => ({
+    resource: m.key,
+    actions: m.permissions,
+    scopable: m.spec.scopable ?? false,
+  })),
+  ...VIRTUAL_PERMISSION_ENTRIES,
+]
 
 /** Distinct resources, as a non-empty tuple (what z.enum needs). */
 export const PERMISSION_RESOURCES = [
@@ -69,8 +92,18 @@ const allActions = new Set<string>(PERMISSION_CATALOG.flatMap((e) => e.actions))
 
 export type StatementProblem = {
   index: number
-  reason: "unknown_resource" | "unknown_action" | "resource_id_not_allowed"
+  reason:
+    | "unknown_resource"
+    | "unknown_action"
+    | "resource_id_not_allowed"
+    | "unknown_mode"
 }
+
+/**
+ * Mode IDs a statement may name: the registered modes plus retired IDs, which stay recognised
+ * as deprecated so their grants are not dropped before they are migrated (SPEC 4.2 rule 4).
+ */
+const KNOWN_MODE_IDS = new Set<string>([...MODE_IDS, ...MODE_RETIRED_IDS])
 
 /**
  * First statement that is not grantable, or null. Used by the API and by the seed script.
@@ -78,7 +111,11 @@ export type StatementProblem = {
  * action as plain text, so this is what checks them, and their pairing.
  */
 export function findInvalidStatement(
-  statements: readonly { resource: string; action: string; resourceId: string }[]
+  statements: readonly {
+    resource: string
+    action: string
+    resourceId: string
+  }[]
 ): StatementProblem | null {
   for (const [index, s] of statements.entries()) {
     const entry = byResource.get(s.resource)
@@ -90,6 +127,12 @@ export function findInvalidStatement(
     if (!actionOk) return { index, reason: "unknown_action" }
     if (s.resourceId !== PERMISSION_WILDCARD && !entry?.scopable)
       return { index, reason: "resource_id_not_allowed" }
+    if (
+      s.resource === MODE_RESOURCE &&
+      s.resourceId !== PERMISSION_WILDCARD &&
+      !KNOWN_MODE_IDS.has(s.resourceId)
+    )
+      return { index, reason: "unknown_mode" }
   }
   return null
 }
