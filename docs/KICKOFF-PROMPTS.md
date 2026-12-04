@@ -4,12 +4,15 @@ One prompt per module. Paste each into a **fresh** agent session.
 
 ## Rules
 
+These are legacy kickoff prompts for the bounded Commerce modules listed below. They are not a substitute for project-level repository analysis or initiative planning.
+
 1. **One module per session.** Never start a second module in the same chat.
-2. **One PR per module**, from a feature branch into `dev`. You review and merge. Nothing goes to `main` from an agent.
-3. **Order matters.** Purchasing: 1, 2, 3. Sales: 4, 5, 6. The two chains are independent, so you can run them in parallel once the shared pieces from module 1 are merged. Inside a chain, never skip ahead.
-4. **Merge before you start the next one.** The next prompt checks that the previous module is merged and stops if it is not.
-5. **PROGRESS.md is the memory.** Each session ends by updating it. The next session starts from it, so no tokens are wasted rediscovering.
-6. If a session runs out of quota midway, start a new session with the same prompt. It resumes from PROGRESS.md.
+2. **One issue-scoped PR per bounded task.** A single PR may cover a whole module only when its assigned issue and plan define one bounded module deliverable. Multi-phase modules/initiatives must be decomposed into task issues and normally one PR per issue. See .agents/workflows/project-kickoff.md and docs/WORK-TRACKING.md.
+3. **Branch and assignment are issue-driven.** Confirm the assigned issue and dependencies before starting; use .agents/skills/branch-pr-lifecycle/SKILL.md and include the issue number in the branch name. Bots follow root AGENTS.md and 70-bot-coordination; do not start unassigned/unlabelled work without owner confirmation.
+4. **Order matters.** Purchasing: 1, 2, 3. Sales: 4, 5, 6. The two chains are independent, so you can run them in parallel once the shared pieces from module 1 are merged. Inside a chain, never skip ahead.
+5. **Merge before you start dependent work.** The next prompt checks that the previous module is merged and stops if it is not. Independent issues may proceed in parallel when their dependency gates and file ownership permit it.
+6. **PROGRESS.md is the implementation memory.** Each session ends by updating it with issue/PR, tests, blockers and Next action. The next session resumes from it, not chat history.
+7. If a session ends midway, stop at a safe checkpoint, commit/push only reviewed work as allowed by the issue workflow, and update PROGRESS/handoff. Do not claim the task Done while the PR is open.
 
 ---
 ## Module 1: Purchase Order & Supplier Shipment
