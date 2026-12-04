@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright"
-import type { APIRequestContext } from "@playwright/test"
+import type { APIRequestContext, Page, TestInfo } from "@playwright/test"
 import { expect, test } from "../fixtures.ts"
 import {
   acceptInvitation,
@@ -12,6 +12,7 @@ import {
 } from "../support/api.ts"
 import { copy, copyLocale } from "../support/copy.ts"
 import { API_URL } from "../support/env.ts"
+import { enableHrModulesForE2E } from "../support/hr-modules.ts"
 
 const t = copy("attendance")
 const tAr = copyLocale("attendance", "ar")
@@ -313,12 +314,63 @@ function isoDateTime(workDate: string, time: string): string {
   return new Date(`${workDate}T${time}:00`).toISOString()
 }
 
-// BLOCKED on hr_attendance entitlement: no system plan includes
-// `module.hr_attendance` and no endpoint enables a module per-org, so every
-// create arrange below answers 403 HR_*_MODULE_DISABLED. The module-disabled
-// journey runs as a normal test; the rest are `test.fixme` with this reason.
-// Remove the `.fixme` once hr_attendance is entitled (a fixme test that
-// passes fails the suite, which is the tripwire that the flag must come off).
+/** A fresh page signed in as `account` (the fixture page is the owner). */
+async function pageAs(page: Page, account: Account): Promise<Page> {
+  const memberPage = await page.context().newPage()
+  await memberPage.addInitScript(
+    (token) => localStorage.setItem("accessToken", token),
+    account.accessToken,
+  )
+  return memberPage
+}
+
+/** Attach a full-page screenshot to the test report (CI artifacts). */
+async function snap(page: Page, testInfo: TestInfo, name: string) {
+  await testInfo.attach(name, {
+    body: await page.screenshot({ fullPage: true }),
+    contentType: "image/png",
+  })
+}
+
+// Every journey below is a real test — no `test.fixme`. A fresh org
+// resolves to the `free` plan (inventory + tax only), so no system plan
+// includes `module.hr_core` or `module.hr_attendance`, and there is no
+// HTTP endpoint that enables a module per-org. Per Bot-001's decision
+// (#479 comment 7379895270), each arrange step below therefore enables
+// the HR modules for its own org directly in the CI test database first
+// (`enableHrModulesForE2E`, e2e support only): it inserts the
+// organization_modules rows and runs the same entitlement recompute the
+// integration tests use (`setModuleOverride` + `recomputeEntitlements`).
+// No new endpoint, no plan change, nothing in production code; the
+// helper refuses unless TEST_DATABASE_URL points at localhost or
+// localtest.me. It enables hr_core + hr_attendance + hr_leave; the
+// leave module is harmless here and the helper is shared with the leave
+// spec, so it is reused as-is rather than forked.
+//
+// Fixes applied when the fixmes were lifted (web UI follow-up PR, Refs
+// #466), all verified against the restored web code first:
+// - The Today-board employee picker is a real AsyncCombobox: type to
+//   filter, click the option. The popup portals to document.body, so the
+//   option is scoped to the page, not to any dialog.
+// - Row actions (decide correction) live in a dropdown menu: open the
+//   row's actions trigger, then click the menuitem — `getByRole("button")`
+//   never matches a menu item.
+// - The correction form's proposed check-out is a `datetime-local`
+//   input, so it takes `YYYY-MM-DDT18:00`, not a bare `18:00`.
+// - The server's self-approval message has no trailing full stop
+//   (`attendance.errors.ts`: "You cannot approve your own correction
+//   request"), while the web copy string ends with one — match the
+//   shared stem, as the leave spec does for its self-approval refusal.
+// - The shift detail heading is the display name (`nameEn`), not the
+//   code (`getShiftDisplayName`); the code shows below the heading.
+// - The viewer journey registers the invitee BEFORE inviting: the
+//   sign-up auto-link (`linkPendingInvitations`) has no caller, so an
+//   invitation for an unregistered identifier never gets
+//   `invitee_user_id` set and accept-by-id 404s (leave Web e2e job
+//   144333094934). The system Viewer role needs no explicit grant:
+//   `system-roles.ts` derives its `list` grants from the permission
+//   catalog, so it lists every resource that has a list action,
+//   including `hr_attendance`.
 
 test.describe("hr attendance (real browser, real API, real database)", () => {
   test("with HR disabled the sidebar has no Attendance entry, the list is empty, and shift create is rejected", async ({
@@ -369,12 +421,13 @@ test.describe("hr attendance (real browser, real API, real database)", () => {
       .toBe(0)
   })
 
-  test.fixme("clock in/out journey: Today board clock in → open record → clock out closes it", async ({
+  test("clock in/out journey: Today board clock in → open record → clock out closes it", async ({
     signedInPage: page,
     account,
     request,
-  }) => {
+  }, testInfo) => {
     const org = await createOrganization(request, account)
+    await enableHrModulesForE2E(org.id)
     const workDate = localIsoDate(new Date())
     const firstNameEn = `E2E ${uniqueId()}`
     const lastNameEn = "Employee"
@@ -403,9 +456,9 @@ test.describe("hr attendance (real browser, real API, real database)", () => {
       page.getByRole("heading", { name: t("record.list.title") }),
     ).toBeVisible()
 
-    // Pick the employee on the Today board. No e2e spec in the repo drives
-    // an AsyncCombobox yet: verify the combobox interaction (type to
-    // filter, click the option) when this fixme is lifted.
+    // Pick the employee on the Today board. The picker is an
+    // AsyncCombobox whose popup portals to document.body: type to
+    // filter, then click the page-scoped option.
     const picker = page.getByRole("combobox", {
       name: t("fields.employee.label"),
     })
@@ -437,6 +490,7 @@ test.describe("hr attendance (real browser, real API, real database)", () => {
         ),
       )
       .toMatchObject({ status: "OPEN", workDate })
+    await snap(page, testInfo, "attendance-today-open-en-light-desktop")
 
     // Clock out from the Today board at the current time.
     await todayBoard.getByRole("button", { name: t("actions.clockOut") }).click()
@@ -457,14 +511,16 @@ test.describe("hr attendance (real browser, real API, real database)", () => {
         ),
       )
       .toMatchObject({ status: "CLOSED" })
+    await snap(page, testInfo, "attendance-today-closed-en-light-desktop")
   })
 
-  test.fixme("shift journey: create → list → detail → edit → deactivate", async ({
+  test("shift journey: create → list → detail → edit → deactivate", async ({
     signedInPage: page,
     account,
     request,
-  }) => {
+  }, testInfo) => {
     const org = await createOrganization(request, account)
+    await enableHrModulesForE2E(org.id)
     const code = `E2E-${uniqueId()}`.slice(0, 32)
     const nameEn = `E2E Shift ${uniqueId()}`
 
@@ -495,9 +551,12 @@ test.describe("hr attendance (real browser, real API, real database)", () => {
     )
     if (!shift) throw new Error(`shift ${code} not found after create`)
 
-    // Detail opens on the shift code heading; edit renames it.
+    // Detail opens on the shift display-name heading (nameEn, not the
+    // code — `getShiftDisplayName` returns the English name first); edit
+    // renames it.
     await page.goto(`/organization/${org.id}/hr/shifts/${shift.id}`)
-    await expect(page.getByRole("heading", { name: code })).toBeVisible()
+    await expect(page.getByRole("heading", { name: nameEn })).toBeVisible()
+    await snap(page, testInfo, "attendance-shift-detail-en-light-desktop")
     await page.getByRole("button", { name: t("actions.edit") }).click()
     const editDialog = page.getByRole("dialog")
     await editDialog.getByLabel(t("fields.nameEn.label")).fill(`${nameEn} Edited`)
@@ -520,12 +579,13 @@ test.describe("hr attendance (real browser, real API, real database)", () => {
       .toMatchObject({ status: "INACTIVE" })
   })
 
-  test.fixme("correction journey: closed record → request correction → owner cannot approve their own request", async ({
+  test("correction journey: closed record → request correction → owner cannot approve their own request", async ({
     signedInPage: page,
     account,
     request,
-  }) => {
+  }, testInfo) => {
     const org = await createOrganization(request, account)
+    await enableHrModulesForE2E(org.id)
     const workDate = localIsoDate(new Date())
     const employee = await createEmployee(request, account, org.id, {
       firstNameEn: `E2E ${uniqueId()}`,
@@ -552,9 +612,11 @@ test.describe("hr attendance (real browser, real API, real database)", () => {
     const dialog = page.getByRole("dialog")
     const reason = `Wrong check-out ${uniqueId()}`
     await dialog.getByLabel(t("fields.reason.label")).fill(reason)
+    // The proposed check-out is a `datetime-local` input, so it takes a
+    // full local datetime, not a bare time.
     await dialog
       .getByLabel(t("fields.proposedCheckOutAt.label"))
-      .fill("18:00")
+      .fill(`${workDate}T18:00`)
     await dialog
       .getByRole("button", { name: t("correction.create.submitLabel") })
       .click()
@@ -568,6 +630,7 @@ test.describe("hr attendance (real browser, real API, real database)", () => {
     await expect(
       page.getByText(t("labels.correctionStatuses.PENDING")).first(),
     ).toBeVisible()
+    await snap(page, testInfo, "attendance-corrections-en-light-desktop")
 
     // The owner asked for it, so the owner cannot decide it (H12): the
     // server refuses self-approval. Approving as a second member is not
@@ -584,8 +647,16 @@ test.describe("hr attendance (real browser, real API, real database)", () => {
     ).items.find((item) => item.recordId === record.id)
     if (!correction)
       throw new Error(`correction for record ${record.id} not found`)
+    // Row actions live in a dropdown menu: open this row's actions
+    // trigger (labelled with the correction's display name, its reason),
+    // then click the menuitem — not a button.
     await page
-      .getByRole("button", { name: t("correction.decide.title") })
+      .getByRole("button", {
+        name: t("correction.table.actionsFor").replace("{name}", reason),
+      })
+      .click()
+    await page
+      .getByRole("menuitem", { name: t("correction.decide.title") })
       .click()
     const decideDialog = page.getByRole("dialog")
     // The decision field is a custom (Radix) select, not a native one, so
@@ -598,9 +669,12 @@ test.describe("hr attendance (real browser, real API, real database)", () => {
     await decideDialog
       .getByRole("button", { name: t("correction.decide.submitLabel") })
       .click()
-    await expect(decideDialog.getByRole("alert")).toContainText(
-      t("errors.HR_ATTENDANCE_CORRECTION_SELF_APPROVAL"),
-    )
+    // The server's refusal message has no trailing full stop, while the
+    // web copy string ends with one — match the shared stem.
+    const refusal = t(
+      "errors.HR_ATTENDANCE_CORRECTION_SELF_APPROVAL",
+    ).replace(/\.$/, "")
+    await expect(decideDialog.getByRole("alert")).toContainText(refusal)
     await expect
       .poll(async () =>
         (await listCorrections(request, account, org.id)).items.find(
@@ -610,12 +684,13 @@ test.describe("hr attendance (real browser, real API, real database)", () => {
       .toMatchObject({ status: "PENDING" })
   })
 
-  test.fixme("holiday calendar journey: create calendar → add holiday → calendar view shows it", async ({
+  test("holiday calendar journey: create calendar → add holiday → calendar view shows it", async ({
     signedInPage: page,
     account,
     request,
-  }) => {
+  }, testInfo) => {
     const org = await createOrganization(request, account)
+    await enableHrModulesForE2E(org.id)
     const workDate = localIsoDate(new Date())
     const calendarCode = `E2E-${uniqueId()}`.slice(0, 32)
     const calendarName = `E2E Calendar ${uniqueId()}`
@@ -639,9 +714,10 @@ test.describe("hr attendance (real browser, real API, real database)", () => {
       .click()
     await expect(page.getByText(calendarName)).toBeVisible()
 
-    // Add a holiday for today in that calendar (via API: the holiday form's
-    // calendar picker is the same unverified AsyncCombobox interaction as
-    // the Today board picker above).
+    // Add a holiday for today in that calendar via the API (the holiday
+    // form's calendar picker is the same AsyncCombobox pattern the
+    // clock-in journey drives live on the Today board; the form itself
+    // is not driven here, to keep the journey lean).
     await expect
       .poll(async () =>
         (await listHolidayCalendars(request, account, org.id)).items.some(
@@ -668,14 +744,16 @@ test.describe("hr attendance (real browser, real API, real database)", () => {
       .getByRole("tab", { name: t("holiday.list.resourceTabs.holidays") })
       .click()
     await expect(page.getByText(holidayName).first()).toBeVisible()
+    await snap(page, testInfo, "attendance-holidays-en-light-desktop")
   })
 
-  test.fixme("attendance journey in Arabic renders RTL with Arabic copy", async ({
+  test("attendance journey in Arabic renders RTL with Arabic copy", async ({
     signedInPage: page,
     account,
     request,
-  }) => {
+  }, testInfo) => {
     const org = await createOrganization(request, account)
+    await enableHrModulesForE2E(org.id)
     const workDate = localIsoDate(new Date())
     const employee = await createEmployee(request, account, org.id, {
       firstNameEn: `E2E ${uniqueId()}`,
@@ -708,6 +786,7 @@ test.describe("hr attendance (real browser, real API, real database)", () => {
       arPage.getByText(tAr("record.list.description")),
     ).toBeVisible()
     await expect(arPage.getByText(tAr("today.title"))).toBeVisible()
+    await snap(arPage, testInfo, "attendance-list-ar-light-desktop")
 
     await arPage.goto(`/organization/${org.id}/hr/shifts`)
     await expect(
@@ -715,18 +794,20 @@ test.describe("hr attendance (real browser, real API, real database)", () => {
     ).toBeVisible()
   })
 
-  test.fixme("a viewer sees the lists but no create or clock-in buttons, and the scope note shows", async ({
+  test("a viewer sees the lists but no create or clock-in buttons, and the scope note shows", async ({
     signedInPage: page,
     account,
     request,
-  }) => {
-    // Blocked on entitlement as well as the role: the Viewer role needs an
-    // explicit `list:hr-attendance` grant before it can see the list at
-    // all. Verify this arrange when the fixme is lifted.
+  }, testInfo) => {
     const org = await createOrganization(request, account)
+    await enableHrModulesForE2E(org.id)
 
     const viewerRoleId = await getViewerRoleId(request, account, org.id)
     const inviteeIdentifier = `e2e-viewer-${uniqueId()}@example.com`
+    // Register first: the sign-up auto-link is not wired (see the header
+    // comment), so inviting an unregistered identifier leaves
+    // invitee_user_id unset and accept-by-id 404s.
+    const member = await registerAccount(request, inviteeIdentifier)
     const invitation = await inviteMember(
       request,
       account,
@@ -734,16 +815,11 @@ test.describe("hr attendance (real browser, real API, real database)", () => {
       inviteeIdentifier,
       viewerRoleId,
     )
-    const member = await registerAccount(request, inviteeIdentifier)
     await acceptInvitation(request, member, invitation.id)
 
     // The signed-in fixture page carries the owner's token, so the member
     // gets a fresh page with their own token.
-    const memberPage = await page.context().newPage()
-    await memberPage.addInitScript(
-      (token) => localStorage.setItem("accessToken", token),
-      member.accessToken,
-    )
+    const memberPage = await pageAs(page, member)
     await memberPage.goto(`/organization/${org.id}/hr/attendance`)
     await expect(
       memberPage.getByRole("heading", { name: t("record.list.title") }),
@@ -758,14 +834,20 @@ test.describe("hr attendance (real browser, real API, real database)", () => {
     await expect(
       memberPage.getByRole("button", { name: t("actions.clockIn") }),
     ).toHaveCount(0)
+    await snap(memberPage, testInfo, "attendance-list-viewer-en-light-desktop")
   })
 
-  test.fixme("attendance layout: narrow, Arabic RTL and dark have no axe violations", async ({
+  test("attendance layout: narrow, Arabic RTL and dark have no axe violations", async ({
     signedInPage: page,
     account,
     request,
-  }) => {
+  }, testInfo) => {
+    // Four variants x (list + dialog axe + screenshots) does not fit the
+    // 30s default test timeout; dashboard-matrix.e2e.ts uses the same
+    // 150s budget, as does the leave layout test.
+    test.setTimeout(150_000)
     const org = await createOrganization(request, account)
+    await enableHrModulesForE2E(org.id)
     await createShift(request, account, org.id, {
       code: `E2E-${uniqueId()}`.slice(0, 32),
       nameEn: `E2E Shift ${uniqueId()}`,
@@ -793,6 +875,12 @@ test.describe("hr attendance (real browser, real API, real database)", () => {
         theme: "dark",
         viewport: { width: 1280, height: 720 },
       },
+      {
+        name: "arabic-rtl-mobile-dark",
+        locale: "ar",
+        theme: "dark",
+        viewport: { width: 390, height: 844 },
+      },
     ] as const
 
     for (const variant of variants) {
@@ -815,6 +903,18 @@ test.describe("hr attendance (real browser, real API, real database)", () => {
               : t("record.list.title"),
         }),
       ).toBeVisible()
+      if (variant.locale === "ar") {
+        await expect
+          .poll(async () =>
+            variantPage.evaluate(() => document.documentElement.dir),
+          )
+          .toBe("rtl")
+      }
+      await snap(
+        variantPage,
+        testInfo,
+        `attendance-list-${variant.name}`,
+      )
 
       // The attendance list (Today board + records table) has no axe
       // violations; screenshots are attached by the Playwright reporter.
@@ -845,6 +945,11 @@ test.describe("hr attendance (real browser, real API, real database)", () => {
         .click()
       const dialog = variantPage.getByRole("dialog")
       await expect(dialog).toBeVisible()
+      await snap(
+        variantPage,
+        testInfo,
+        `attendance-shift-dialog-${variant.name}`,
+      )
       const dialogAxe = await new AxeBuilder({ page: variantPage })
         .withTags(["wcag2a", "wcag2aa"])
         .analyze()
