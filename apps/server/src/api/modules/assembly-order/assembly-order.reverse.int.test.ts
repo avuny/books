@@ -10,6 +10,7 @@ import {
   expectOk,
   type TestApp,
 } from "../../test-support/index.js"
+import { assertAssemblyReconciled } from "./assembly-order.reconciliation.check.js"
 
 /**
  * Assembly order reversal on a real database (SPEC 9.4, AC11-AC12): a full reverse restores the
@@ -153,6 +154,9 @@ describe("assembly-order reverse (integration)", { timeout: 120_000 }, () => {
     // The restored layer is consumable again at its original cost.
     const second = await a.postOrder()
     expect(second.posted.materialCostMinor).toBe("2200")
+
+    // AC15: the invariants hold after the reverse.
+    await assertAssemblyReconciled(a.org.id)
   })
 
   it("reverses an order without additional cost: no journal to undo (AC10 + AC11)", async () => {
@@ -165,6 +169,9 @@ describe("assembly-order reverse (integration)", { timeout: 120_000 }, () => {
     expect(await a.onHand(a.part.id)).toBe(50)
     expect(await a.onHand(a.kit.id)).toBe(0)
     expect(await a.journalFor(id)).toHaveLength(0)
+
+    // AC15: the invariants hold after a reverse with no journal.
+    await assertAssemblyReconciled(a.org.id)
   })
 
   it("refuses the reverse once any of the produced stock was used (AC12)", async () => {
