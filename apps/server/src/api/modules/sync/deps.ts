@@ -7,6 +7,7 @@ import {
   type Tx,
 } from "@avuny/db"
 import { db } from "../../db.js"
+import { consumeDocumentQuota } from "@avuny/entitlements"
 import { activityLogService } from "../activity-log/index.js"
 import { getAccountingService } from "../accounting/deps.js"
 import { getCustomerPaymentService } from "../customer-payment/deps.js"
@@ -24,6 +25,7 @@ import type {
   MembershipPort,
   PaymentPort,
   PeriodPort,
+  QuotaPort,
   ReferencePort,
   SalesOrderPort,
   StockPort,
@@ -119,8 +121,8 @@ const deliveryPort: DeliveryPort = {
 }
 
 const invoicePort: InvoicePort = {
-  async createFromDelivery(actorId, orgId, deliveryId, input) {
-    const result = await getSalesInvoiceService().createFromDelivery(actorId, orgId, deliveryId, input)
+  async createFromDelivery(actorId, orgId, deliveryId, input, opts) {
+    const result = await getSalesInvoiceService().createFromDelivery(actorId, orgId, deliveryId, input, opts)
     if (!result.success) return fail({ error: result.error, msg: result.msg })
     return ok({ data: result.data, msg: "Sales invoice created" })
   },
@@ -145,8 +147,8 @@ const invoicePort: InvoicePort = {
 }
 
 const paymentPort: PaymentPort = {
-  async create(actorId, orgId, input) {
-    const result = await getCustomerPaymentService().create(actorId, orgId, input)
+  async create(actorId, orgId, input, opts) {
+    const result = await getCustomerPaymentService().create(actorId, orgId, input, opts)
     if (!result.success) return fail({ error: result.error, msg: result.msg })
     return ok({ data: result.data, msg: "Customer payment created" })
   },
@@ -256,6 +258,29 @@ const membershipPort: MembershipPort = {
   },
 }
 
+/**
+ * POS-sale quota boundary (DOCUMENT-QUOTAS.md, rule 10). One
+ * `pos_sale` unit per finalized offline sale, counted when the
+ * invoice capture promotes. The key, source and overage behaviour
+ * are fixed here, not by the promotion service: `source:
+ * "pos_sync"`, `allowOverage: true` — a finalized sale is never
+ * rejected because the quota was reached later; the overage is
+ * recorded. The generated invoice and payment consume none of
+ * their own quotas (their ports receive `skipQuota: true` from
+ * promotion); the quota service itself decides the period from the
+ * receipt time the promotion passes in.
+ */
+const quotaPort: QuotaPort = {
+  async consume(tx, input) {
+    return consumeDocumentQuota(tx, {
+      ...input,
+      quotaKey: "limit.pos_sales_per_month",
+      source: "pos_sync",
+      allowOverage: true,
+    })
+  },
+}
+
 export function getSyncService(): SyncService {
   if (!_serviceInstance) {
     _serviceInstance = createSyncService({
@@ -270,6 +295,7 @@ export function getSyncService(): SyncService {
       payments: paymentPort,
       stock: stockPort,
       periods: periodPort,
+      quota: quotaPort,
     })
   }
   return _serviceInstance

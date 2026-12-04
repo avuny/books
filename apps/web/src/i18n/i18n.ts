@@ -38,6 +38,7 @@ i18n
       "item",
       "item-category",
       "lead",
+      "leave",
       "opportunity",
       "organization",
       "organization-invitation",

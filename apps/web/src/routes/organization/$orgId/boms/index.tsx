@@ -1,6 +1,6 @@
-import { createFileRoute } from "@tanstack/react-router"
+import { createFileRoute, useNavigate } from "@tanstack/react-router"
 
-import { BomsPage } from "@/features/bill-of-materials-module"
+import { BomList } from "@/features/bill-of-materials-module"
 
 export const Route = createFileRoute("/organization/$orgId/boms/")({
   component: BomsRoute,
@@ -8,5 +8,23 @@ export const Route = createFileRoute("/organization/$orgId/boms/")({
 
 function BomsRoute() {
   const { orgId } = Route.useParams()
-  return <BomsPage orgId={orgId} />
+  const navigate = useNavigate()
+
+  return (
+    <BomList
+      orgId={orgId}
+      onViewBom={(bomId) =>
+        navigate({ to: "/organization/$orgId/boms/$bomId", params: { orgId, bomId } })
+      }
+      onCreateBom={() =>
+        navigate({ to: "/organization/$orgId/boms/new", params: { orgId } })
+      }
+      onEditBom={(bomId) =>
+        navigate({
+          to: "/organization/$orgId/boms/edit/$bomId",
+          params: { orgId, bomId },
+        })
+      }
+    />
+  )
 }

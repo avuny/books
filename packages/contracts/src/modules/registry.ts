@@ -468,6 +468,69 @@ export const MODULES = {
     },
   },
 
+  // -- hr: leave -----------------------------------------------------------
+  // Leave (HR-04, issue #467): leave requests, leave types, policies and
+  // the append-only ledger. `list` is a distinct action (lead precedent).
+  // Requests are never deleted (leave SPEC §5 / REGISTRY.md §4 and
+  // NAV.md §2 omit delete:hr_leave_request even though leave SPEC §5
+  // lists it — open question D-LVE-1): a decided request stays as
+  // history, and a DRAFT / PENDING request is cancelled instead.
+  // Policies and the ledger are tabs inside the Leave types / Leave
+  // requests screens, so neither has a sidebar entry — but each has a
+  // MODULES entry of its own (hr_branch / hr_grade precedent), so their
+  // activity-log events can be typed and their permissions granted per
+  // resource. Sidebar icons are the builder's pick (REGISTRY.md / NAV.md
+  // name no icon for these two items, only the `users-round` group icon);
+  // `calendar-x` is a standard lucide name, not yet used in the repo —
+  // the web phase confirms the icon resolves.
+  hr_leave_request: {
+    product: "hr_leave",
+    sidebar: {
+      group: "hr",
+      icon: "calendar-x",
+      path: "/hr/leave",
+      label: { en: "Leave requests", ar: "طلبات الإجازة" },
+      requiresModuleEnabled: true,
+    },
+    actions: {
+      list: { permission: true },
+      create: { permission: true, event: "created" },
+      read: { permission: true },
+      update: { permission: true, event: "updated" },
+      approve: { permission: true, event: "approved" },
+      read_all: { permission: true },
+    },
+  },
+  hr_leave_type: {
+    product: "hr_leave",
+    sidebar: {
+      group: "hr",
+      icon: "tags",
+      path: "/hr/leave-types",
+      label: { en: "Leave types", ar: "أنواع الإجازات" },
+      requiresModuleEnabled: true,
+    },
+    actions: {
+      list: { permission: true },
+      ...CRUD,
+    },
+  },
+
+  hr_leave_policy: {
+    product: "hr_leave",
+    actions: {
+      list: { permission: true },
+      ...CRUD,
+    },
+  },
+  hr_leave_ledger: {
+    product: "hr_leave",
+    actions: {
+      list: { permission: true },
+      adjust: { permission: true, event: "adjusted" },
+    },
+  },
+
   // -- purchases -----------------------------------------------------------
   vendor: {
     product: "purchasing",

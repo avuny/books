@@ -301,12 +301,6 @@ export const PRODUCT_MODULES = {
     switchable: true,
     defaultOn: false,
     showLocked: true,
-    plannedModules: [
-      "hr_leave_request",
-      "hr_leave_type",
-      "hr_leave_policy",
-      "hr_leave_ledger",
-    ],
   },
   hr_payroll: {
     label: { en: "Payroll", ar: "الرواتب" },
