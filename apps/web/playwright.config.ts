@@ -18,6 +18,10 @@ export default defineConfig({
   globalTeardown: "./e2e/global-teardown.ts",
   fullyParallel: true, // every test registers its own user, so tests never share rows
   forbidOnly: !!process.env.CI,
+  // The heavy journeys (HR leave, data import) run the real API and database through the UI and
+  // pass 30s under load, which is Playwright's default. 90s keeps the assertion signal and stops
+  // them failing on the clock alone.
+  timeout: 90_000,
   retries: process.env.CI ? 1 : 0,
   workers: process.env.CI ? 2 : undefined,
   reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : "list",
