@@ -155,6 +155,11 @@
       "import": "./dist/modules/index.js",
       "default": "./dist/modules/index.js"
     },
+    "./navigation": {
+      "types": "./dist/navigation/index.d.ts",
+      "import": "./dist/navigation/index.js",
+      "default": "./dist/navigation/index.js"
+    },
     "./opportunity": {
       "types": "./dist/opportunity/index.d.ts",
       "import": "./dist/opportunity/index.js",
