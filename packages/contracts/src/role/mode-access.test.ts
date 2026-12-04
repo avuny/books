@@ -17,6 +17,12 @@ import {
   type PermissionStatement,
 } from "./rbac.js"
 import { SYSTEM_ROLES } from "./system-roles.js"
+import {
+  modeAccessRows,
+  modeAccessState,
+  modeAccessWarnings,
+  setModeAccess,
+} from "./mode-access.js"
 
 const allowMode = (modeId: string): PermissionStatement => ({
   effect: "allow",
@@ -220,5 +226,83 @@ describe("system roles (SPEC 4.6)", () => {
     expect(
       role("Team manager").statements.some((s) => s.resource === "mode")
     ).toBe(false)
+  })
+})
+
+describe("role editor helpers (P2-05, P2-07)", () => {
+  const statements = (...list: PermissionStatement[]) => list
+
+  it("reports inherit when the role says nothing about a mode", () => {
+    expect(modeAccessState(statements(), "inventory")).toBe("inherit")
+  })
+
+  it("distinguishes scoped and wildcard grants, and lets deny win", () => {
+    expect(
+      modeAccessState(statements(allowMode("inventory")), "inventory")
+    ).toBe("allow")
+    expect(modeAccessState(statements(allowMode("*")), "inventory")).toBe(
+      "wildcard-allow"
+    )
+    expect(modeAccessState(statements(denyMode("*")), "inventory")).toBe(
+      "wildcard-deny"
+    )
+    expect(
+      modeAccessState(
+        statements(allowMode("*"), denyMode("inventory")),
+        "inventory"
+      )
+    ).toBe("deny")
+  })
+
+  it("has one row per registered mode, in registry order", () => {
+    const rows = modeAccessRows(statements(allowMode("sales")))
+    expect(rows.map((r) => r.modeId)).toEqual(APP_MODES.map((m) => m.id))
+    expect(rows.find((r) => r.modeId === "sales")!.state).toBe("allow")
+  })
+
+  it("warns when a role opens a mode whose pages it could not open anyway", () => {
+    const warnings = modeAccessWarnings(statements(allowMode("inventory")))
+    expect(warnings).toContainEqual({
+      code: "mode_without_destination",
+      modeId: "inventory",
+    })
+  })
+
+  it("stays quiet when the role opens a mode and can open one of its pages", () => {
+    const warnings = modeAccessWarnings(
+      statements(allowMode("inventory"), {
+        effect: "allow",
+        resource: "item",
+        action: "read",
+        resourceId: "*",
+      })
+    )
+    expect(warnings).toEqual([])
+  })
+
+  it("warns when a role can open a page but not the mode that contains it", () => {
+    const warnings = modeAccessWarnings(
+      statements({
+        effect: "allow",
+        resource: "item",
+        action: "read",
+        resourceId: "*",
+      })
+    )
+    expect(warnings).toContainEqual({
+      code: "permission_without_mode",
+      modeId: "inventory",
+      permissionKey: "read:item",
+    })
+  })
+
+  it("sets one mode without touching the others, and inherit removes it", () => {
+    const start = statements(allowMode("sales"), allowMode("inventory"))
+    const denied = setModeAccess(start, "inventory", "deny")
+    expect(modeAccessState(denied, "inventory")).toBe("deny")
+    expect(modeAccessState(denied, "sales")).toBe("allow")
+    const inherited = setModeAccess(denied, "inventory", "inherit")
+    expect(modeAccessState(inherited, "inventory")).toBe("inherit")
+    expect(modeAccessState(inherited, "sales")).toBe("allow")
   })
 })
