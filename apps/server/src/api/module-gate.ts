@@ -24,6 +24,7 @@ export const MODULE_ROUTE_GROUPS: Readonly<
 > = {
   accounting: ["accounting"],
   assemblyCostType: ["inventory"],
+  attendance: ["hr_attendance"],
   assemblyOrder: ["inventory"],
   attachment: ["sales", "purchasing", "inventory"],
   batch: ["inventory_advanced"],
@@ -33,10 +34,12 @@ export const MODULE_ROUTE_GROUPS: Readonly<
   dataExchange: ["inventory", "sales", "purchasing", "accounting"],
   employee: ["hr_core"],
   inventoryAdjustment: ["inventory"],
+  leave: ["hr_leave"],
   inventoryCosting: ["inventory_costing"],
   inventoryTransfer: ["inventory_advanced"],
   item: ["inventory"],
   itemCategory: ["inventory"],
+  orgStructure: ["hr_core"],
   party: ["sales", "purchasing"],
   paymentAccount: ["accounting", "sales", "purchasing"],
   paymentTerm: ["purchasing"],
@@ -54,13 +57,68 @@ export const MODULE_ROUTE_GROUPS: Readonly<
   supplierCreditNote: ["purchasing"],
   unit: ["inventory"],
   unitCollection: ["inventory"],
+  unitConversion: ["inventory"],
   vendorBill: ["purchasing"],
   vendorPayment: ["purchasing"],
   warehouse: ["inventory"],
   warehouseLocation: ["inventory"],
 }
 
+/**
+ * Route groups that list more than one suite. Each one needs a reason here, and the reason has to
+ * say why the group is genuinely shared rather than a proxy for one entity's suite (issue #689,
+ * P0 finding F-D1). A new multi-suite group fails the unit test until it is listed.
+ *
+ * The rule: the gate can only see the request path. When a group serves several entities and the
+ * entity is not in the path, the gate cannot pick the right suite, so the owning service must check
+ * the entity's suite itself with `isModuleEnabled` below. This list is the audit of where that is
+ * still owed.
+ */
+export const SHARED_ROUTE_GROUPS: Readonly<Record<string, string>> = {
+  attachment:
+    "Attachments hang off any parent document, so the file routes are shared by sales, purchasing and inventory. The parent route already enforced its own suite.",
+  dataExchange:
+    "The import/export job routes serve every entity and the entity is in the request body, not the path, so any of inventory, sales, purchasing or accounting may use the surface. The per-entity suite check is owed in the data-exchange service (issue #689).",
+  party:
+    "Customers (sales) and vendors (purchasing) share one table and one route prefix; the role is in the body, not the path, so the gate cannot tell which of the two suites applies. The party service is the only place that can.",
+  paymentAccount:
+    "A payment account can be used by sales, purchasing and accounting, so the account routes are shared on purpose.",
+}
+
 const ORG_PATH = /\/organizations\/([0-9a-f-]{36})(?:\/|$)/i
+
+/**
+ * Is one product module effective for an organization? Exported so a service can enforce the suite
+ * of the entity it is acting on when the route group is shared and the path cannot say which entity
+ * it is (`SHARED_ROUTE_GROUPS`). Same entitlement port, same 403 shape as the gate.
+ */
+export async function isModuleEnabled(
+  orgId: string,
+  moduleKey: ProductModuleKey,
+  port: EntitlementPort = createEntitlementPort(db)
+): Promise<boolean> {
+  try {
+    return (await port.isModuleEffective(orgId, moduleKey)).effective
+  } catch {
+    // A failed entitlement read must not become a different error than the route's own checks.
+    return true
+  }
+}
+
+/** The one 403 body for a disabled module, so the gate and the services cannot drift. */
+export function moduleNotEnabled(c: {
+  json: (body: unknown, status: 403) => Response
+}): Response {
+  return c.json(
+    {
+      success: false as const,
+      type: "domain",
+      code: EntitlementErrorCode.MODULE_NOT_ENABLED,
+      message: "This module is not enabled for this organization.",
+    },
+    403
+  )
+}
 
 /**
  * Builds the middleware for one route group. Routes with no organization id in the path are left to
@@ -75,26 +133,9 @@ export function createModuleGate(
   return async (c, next) => {
     const orgId = ORG_PATH.exec(c.req.path)?.[1]
     if (!orgId) return next()
-    let allowed = false
-    try {
-      for (const key of modules) {
-        if ((await port.isModuleEffective(orgId, key)).effective) {
-          allowed = true
-          break
-        }
-      }
-    } catch {
-      return next()
+    for (const key of modules) {
+      if (await isModuleEnabled(orgId, key, port)) return next()
     }
-    if (allowed) return next()
-    return c.json(
-      {
-        success: false as const,
-        type: "domain",
-        code: EntitlementErrorCode.MODULE_NOT_ENABLED,
-        message: "This module is not enabled for this organization.",
-      },
-      403
-    )
+    return moduleNotEnabled(c)
   }
 }

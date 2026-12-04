@@ -4,7 +4,12 @@ import { readFileSync } from "node:fs"
 import { Hono } from "hono"
 import { describe, expect, it } from "vitest"
 
-import { MODULE_ROUTE_GROUPS, createModuleGate } from "./module-gate.js"
+import {
+  MODULE_ROUTE_GROUPS,
+  SHARED_ROUTE_GROUPS,
+  createModuleGate,
+  isModuleEnabled,
+} from "./module-gate.js"
 
 const ORG = "11111111-1111-4111-8111-111111111111"
 
@@ -96,5 +101,43 @@ describe("module gate", () => {
     expect(MODULE_ROUTE_GROUPS.assemblyOrder).toEqual(["inventory"])
     expect(MODULE_ROUTE_GROUPS.inventoryCosting).toEqual(["inventory_costing"])
     expect(MODULE_ROUTE_GROUPS.posSale).toEqual(["sales"])
+  })
+})
+
+describe("shared route groups (issue #689)", () => {
+  it("documents every group that lists more than one suite, and only those", () => {
+    const multi = Object.entries(MODULE_ROUTE_GROUPS)
+      .filter(([, modules]) => modules.length > 1)
+      .map(([group]) => group)
+      .sort()
+    expect(Object.keys(SHARED_ROUTE_GROUPS).sort()).toEqual(multi)
+    for (const reason of Object.values(SHARED_ROUTE_GROUPS))
+      expect(reason.length).toBeGreaterThan(40)
+  })
+
+  it("names the suites each shared group accepts", () => {
+    for (const [group, modules] of Object.entries(MODULE_ROUTE_GROUPS)) {
+      if (modules.length < 2) continue
+      const reason = SHARED_ROUTE_GROUPS[group]!
+      expect(reason, group).toMatch(/sales|purchasing|inventory|accounting/)
+    }
+  })
+
+  it("isModuleEnabled reports the suite for a service that has to check it itself", async () => {
+    expect(
+      await isModuleEnabled(ORG, "inventory", portFor(["inventory"]))
+    ).toBe(true)
+    expect(await isModuleEnabled(ORG, "inventory", portFor(["sales"]))).toBe(
+      false
+    )
+  })
+
+  it("isModuleEnabled lets the request through when the entitlement read fails", async () => {
+    const broken = {
+      isModuleEffective: async () => {
+        throw new Error("no such organization")
+      },
+    } as unknown as EntitlementPort
+    expect(await isModuleEnabled(ORG, "inventory", broken)).toBe(true)
   })
 })
