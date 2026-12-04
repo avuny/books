@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 import { ASSEMBLY_RECONCILIATION_INVARIANT_IDS } from "@avuny/contracts"
 import { createAssemblyReconciliation } from "./reports.service.js"
 import type { AssemblyReconciliationRepository } from "./reconciliation.repository.js"
+import type { AssemblyReportsRepository } from "./reports.repository.js"
 
 const clean = { count: 0, skipped: 0, offenders: [] as { ref: string; detail: Record<string, string | null> }[] }
 const bad = {
@@ -22,9 +23,18 @@ function fakeReconciliation(over: Partial<Record<"i1" | "i2" | "i3" | "i4" | "i5
   } as unknown as AssemblyReconciliationRepository
 }
 
-const service = (rec: AssemblyReconciliationRepository, allowed = true) =>
+const emptyReports = {
+  ordersSummary: async () => [],
+  costBreakdownHeader: async () => null,
+  costBreakdownComponents: async () => [],
+  costBreakdownCosts: async () => [],
+  componentUsage: async () => ({ rows: [], total: 0 }),
+} as unknown as AssemblyReportsRepository
+
+const service = (rec: AssemblyReconciliationRepository, allowed = true, reports: AssemblyReportsRepository = emptyReports) =>
   createAssemblyReconciliation({
     reconciliation: rec,
+    reports,
     permissions: { check: async () => allowed },
     now: () => new Date("2026-12-04T09:00:00.000Z"),
   })
@@ -89,5 +99,81 @@ describe("assembly reconciliation", () => {
     } as unknown as AssemblyReconciliationRepository
     await service(rec).reconcile("org-9")
     expect(seen.sort()).toEqual(["i1:org-9", "i2:org-9", "i3:org-9", "i4:org-9", "i5:org-9", "i6:org-9"])
+  })
+
+  it("sums the orders summary across statuses and warehouses", async () => {
+    const reports = {
+      ...emptyReports,
+      ordersSummary: async () => [
+        { status: "POSTED", warehouseId: "w1", warehouseName: "Main", orders: 2, totalCostMinor: "5000", currency: "EGP" },
+        { status: "DRAFT", warehouseId: "w1", warehouseName: "Main", orders: 1, totalCostMinor: "0", currency: null },
+      ],
+    } as unknown as AssemblyReportsRepository
+    const res = await service(fakeReconciliation(), true, reports).ordersSummary("u", "org-1", { from: "2026-12-01", to: "2026-12-31" })
+    expect(res.success && res.data.totalOrders).toBe(3)
+    expect(res.success && res.data.totalCostMinor).toBe("5000")
+    expect(res.success && res.data.from).toBe("2026-12-01")
+    expect(res.success && res.data.rows).toHaveLength(2)
+  })
+
+  it("breaks one order down and computes the cost per base unit", async () => {
+    const reports = {
+      ...emptyReports,
+      costBreakdownHeader: async () => ({
+        orderId: "o1",
+        number: "ASM-1",
+        status: "POSTED",
+        currency: "EGP",
+        materialCostMinor: "2200",
+        additionalCostMinor: "500",
+        totalCostMinor: "2700",
+        outputBaseQty: "10.000000",
+      }),
+      costBreakdownComponents: async () => [{ itemId: "i1", itemName: "Part", baseQty: "20.000000", valueMinor: "2200" }],
+      costBreakdownCosts: async () => [{ costTypeId: "t1", costTypeName: "Labor", description: null, amountMinor: "500" }],
+    } as unknown as AssemblyReportsRepository
+    const res = await service(fakeReconciliation(), true, reports).costBreakdown("u", "org-1", "o1")
+    expect(res.success && res.data.costPerUnitMinor).toBe("270.000000")
+    expect(res.success && res.data.components[0]).toMatchObject({ itemId: "i1", valueMinor: "2200" })
+    expect(res.success && res.data.additionalCosts[0]).toMatchObject({ costTypeName: "Labor", amountMinor: "500" })
+  })
+
+  it("returns not found for a cost breakdown of an order that does not exist", async () => {
+    const res = await service(fakeReconciliation()).costBreakdown("u", "org-1", "missing")
+    expect(res).toMatchObject({ success: false, error: "ASSEMBLY_ORDER_NOT_FOUND" })
+  })
+
+  it("passes the component usage through with its total", async () => {
+    const reports = {
+      ...emptyReports,
+      componentUsage: async () => ({
+        rows: [
+          {
+            itemId: "i1",
+            itemName: "Part",
+            actualBaseQty: "22.000000",
+            plannedBaseQty: "20.000000",
+            varianceBaseQty: "2.000000",
+            orders: 1,
+            ordersWithoutPlan: 0,
+          },
+        ],
+        total: 1,
+      }),
+    } as unknown as AssemblyReportsRepository
+    const res = await service(fakeReconciliation(), true, reports).componentUsage("u", "org-1", { limit: 50, offset: 0 })
+    expect(res.success && res.data.total).toBe(1)
+    expect(res.success && res.data.rows[0]).toMatchObject({ actualBaseQty: "22.000000", varianceBaseQty: "2.000000" })
+  })
+
+  it("refuses every report without read:assembly-order", async () => {
+    const s = service(fakeReconciliation(), false)
+    for (const res of [
+      await s.ordersSummary("u", "org-1", {}),
+      await s.costBreakdown("u", "org-1", "o1"),
+      await s.componentUsage("u", "org-1", { limit: 50, offset: 0 }),
+    ]) {
+      expect(res).toMatchObject({ success: false, error: "ROLE_PERMISSION_DENIED" })
+    }
   })
 })

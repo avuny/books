@@ -10,6 +10,11 @@ import {
   AssemblyOrderListResponseSchema,
   AssemblyPreviewResponseSchema,
   CreateAssemblyOrderSchema,
+  AssemblyComponentUsageQuerySchema,
+  AssemblyComponentUsageResponseSchema,
+  AssemblyCostBreakdownResponseSchema,
+  AssemblyOrdersSummaryQuerySchema,
+  AssemblyOrdersSummaryResponseSchema,
   AssemblyReconciliationResponseSchema,
   AssemblyTraceResponseSchema,
   PreviewAssemblyOrderSchema,
@@ -32,8 +37,8 @@ export interface RouteDeps {
   service: AssemblyOrderService
   requireAuth: MiddlewareHandler
   requirePermission?: (permission: PermissionKey) => MiddlewareHandler
-  /** Read only reconciliation (SPEC section 10). Defaults to the real one. */
-  reconciliation?: Pick<AssemblyReconciliation, "reconciliation">
+  /** Read only reconciliation and reports (SPEC section 10). Defaults to the real one. */
+  reports?: Pick<AssemblyReconciliation, "reconciliation" | "ordersSummary" | "costBreakdown" | "componentUsage">
 }
 
 const errorMap = assemblyOrderErrorMap as any
@@ -79,7 +84,7 @@ export const createAssemblyOrderRoutes = ({
   service,
   requireAuth,
   requirePermission = defaultRequirePermission,
-  reconciliation,
+  reports,
 }: RouteDeps) => {
   const router = createOpenAPIRouter()
 
@@ -136,8 +141,44 @@ export const createAssemblyOrderRoutes = ({
   router.use(honoPath(reconciliationRoute.path), requireAuth)
   router.openapi(reconciliationRoute, async (c) => {
     const { orgId } = c.req.valid("param")
-    const reports = reconciliation ?? getAssemblyReconciliation()
-    return run(c, 200, await reports.reconciliation(c.get("user").id, orgId))
+    const reportsService = reports ?? getAssemblyReconciliation()
+    return run(c, 200, await reportsService.reconciliation(c.get("user").id, orgId))
+  })
+
+  const ordersSummary = createRoute({
+    ...base("read:assembly-order", "get", "/organizations/{orgId}/assembly-orders/reports/orders-summary", "getAssemblyOrdersSummary", "Assembly orders by status and warehouse for a date range (read only)"),
+    request: { params: orgParam, query: AssemblyOrdersSummaryQuerySchema },
+    responses: { 200: jsonOk("Orders summary", AssemblyOrdersSummaryResponseSchema), ...common },
+  })
+  router.use(honoPath(ordersSummary.path), requireAuth)
+  router.openapi(ordersSummary, async (c) => {
+    const { orgId } = c.req.valid("param")
+    const reportsService = reports ?? getAssemblyReconciliation()
+    return run(c, 200, await reportsService.ordersSummary(c.get("user").id, orgId, c.req.valid("query")))
+  })
+
+  const componentUsage = createRoute({
+    ...base("read:assembly-order", "get", "/organizations/{orgId}/assembly-orders/reports/component-usage", "getAssemblyComponentUsage", "Component usage by item and period with yield variance (read only)"),
+    request: { params: orgParam, query: AssemblyComponentUsageQuerySchema },
+    responses: { 200: jsonOk("Component usage", AssemblyComponentUsageResponseSchema), ...common },
+  })
+  router.use(honoPath(componentUsage.path), requireAuth)
+  router.openapi(componentUsage, async (c) => {
+    const { orgId } = c.req.valid("param")
+    const reportsService = reports ?? getAssemblyReconciliation()
+    return run(c, 200, await reportsService.componentUsage(c.get("user").id, orgId, c.req.valid("query")))
+  })
+
+  const costBreakdown = createRoute({
+    ...base("read:assembly-order", "get", "/organizations/{orgId}/assembly-orders/{id}/cost-breakdown", "getAssemblyOrderCostBreakdown", "Cost breakdown of one order: materials, additional cost and cost per unit (read only)"),
+    request: { params: ids },
+    responses: { 200: jsonOk("Cost breakdown", AssemblyCostBreakdownResponseSchema), ...common },
+  })
+  router.use(honoPath(costBreakdown.path), requireAuth)
+  router.openapi(costBreakdown, async (c) => {
+    const { orgId, id } = c.req.valid("param")
+    const reportsService = reports ?? getAssemblyReconciliation()
+    return run(c, 200, await reportsService.costBreakdown(c.get("user").id, orgId, id))
   })
 
   const get = createRoute({
