@@ -6,13 +6,16 @@ import { Alert, AlertDescription } from "@workspace/ui/components/alert"
 import { ArrowLeftIcon, DownloadIcon, PlusIcon } from "lucide-react"
 
 import { Button, buttonVariants } from "@workspace/ui/components/button"
+import { Input } from "@workspace/ui/components/input"
+import { Label } from "@workspace/ui/components/label"
+import { NativeSelect, NativeSelectOption } from "@workspace/ui/components/native-select"
 import { apiErrorMessage, fill } from "@workspace/ui/lib/api-error"
-import type { ImportJobDto } from "@avuny/contracts"
+import { IMPORT_JOB_STATUSES, type ImportJobDto } from "@avuny/contracts"
 
 import { PageHeader } from "../page-header"
 import { ReconciliationPanel } from "./reconciliation-panel"
 import { reconciliationAvailability } from "./reconciliation-model"
-import { fetchImportJob, fetchImportJobList, fetchRejectedReport } from "./import-api"
+import { fetchImportJob, fetchImportJobList, fetchRejectedReport, useImportEntities } from "./import-api"
 
 const PAGE_SIZE = 20
 
@@ -25,17 +28,36 @@ export function ImportHistory({ orgId }: { orgId: string }) {
   const [page, setPage] = useState(1)
   const [data, setData] = useState<{ items: ImportJobDto[]; total: number } | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [entity, setEntity] = useState("")
+  const [status, setStatus] = useState("")
+  const [from, setFrom] = useState("")
+  const [to, setTo] = useState("")
+  const { entities } = useImportEntities(orgId)
+  const filtered = entity !== "" || status !== "" || from !== "" || to !== ""
 
   useEffect(() => {
     let alive = true
     setError(null)
-    fetchImportJobList(orgId, { page, pageSize: PAGE_SIZE })
+    fetchImportJobList(orgId, {
+      page,
+      pageSize: PAGE_SIZE,
+      ...(entity ? { entity } : {}),
+      ...(status ? { status } : {}),
+      // Local calendar days: from the start of the first day to the end of the last.
+      ...(from ? { createdFrom: new Date(`${from}T00:00:00`).toISOString() } : {}),
+      ...(to ? { createdTo: new Date(`${to}T23:59:59.999`).toISOString() } : {}),
+    })
       .then((r) => alive && setData(r))
       .catch((e) => alive && setError(apiErrorMessage(e, { fallback: t("import.genericError") })))
     return () => {
       alive = false
     }
-  }, [orgId, page, t])
+  }, [orgId, page, entity, status, from, to, t])
+
+  const change = (set: (v: string) => void) => (v: string) => {
+    set(v)
+    setPage(1)
+  }
 
   const pages = Math.max(1, Math.ceil((data?.total ?? 0) / PAGE_SIZE))
   return (
@@ -54,7 +76,53 @@ export function ImportHistory({ orgId }: { orgId: string }) {
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       ) : null}
-      {data && data.items.length === 0 ? <p>{t("import.history.empty")}</p> : null}
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="space-y-1">
+          <Label htmlFor="hist-entity">{t("import.history.filterEntity")}</Label>
+          <NativeSelect id="hist-entity" value={entity} onChange={(e) => change(setEntity)(e.target.value)}>
+            <NativeSelectOption value="">{t("import.history.filterAll")}</NativeSelectOption>
+            {entities.map((e) => (
+              <NativeSelectOption key={e.key} value={e.key}>
+                {e.label.en}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="hist-status">{t("import.history.filterStatus")}</Label>
+          <NativeSelect id="hist-status" value={status} onChange={(e) => change(setStatus)(e.target.value)}>
+            <NativeSelectOption value="">{t("import.history.filterAll")}</NativeSelectOption>
+            {IMPORT_JOB_STATUSES.map((s) => (
+              <NativeSelectOption key={s} value={s}>
+                {t(`import.history.statuses.${s}`)}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="hist-from">{t("import.history.filterFrom")}</Label>
+          <Input id="hist-from" type="date" value={from} max={to || undefined} onChange={(e) => change(setFrom)(e.target.value)} />
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="hist-to">{t("import.history.filterTo")}</Label>
+          <Input id="hist-to" type="date" value={to} min={from || undefined} onChange={(e) => change(setTo)(e.target.value)} />
+        </div>
+        {filtered ? (
+          <Button
+            variant="outline"
+            onClick={() => {
+              setEntity("")
+              setStatus("")
+              setFrom("")
+              setTo("")
+              setPage(1)
+            }}
+          >
+            {t("import.history.filterClear")}
+          </Button>
+        ) : null}
+      </div>
+      {data && data.items.length === 0 ? <p>{t(filtered ? "import.history.emptyFiltered" : "import.history.empty")}</p> : null}
       {data && data.items.length > 0 ? (
         <table className="w-full text-sm">
           <thead>
