@@ -1,4 +1,4 @@
-# Treasury, Cash & Cash Flow — Product and Technical Specification
+# Financial Operations & Treasury — Product and Technical Specification
 
 | | |
 |---|---|
@@ -11,12 +11,12 @@
 
 Before implementation, read:
 1. Root, contracts, db and server AGENTS.md files.
-2. [Accounting SPEC](../../../apps/server/src/api/modules/accounting/SPEC.md) and source module specs for Customer Payment and Vendor Payment.
-3. [POS SPEC](../pos/SPEC.md), [Operational Branches SPEC](../operational-branches/SPEC.md) and [SaaS FEATURES-SPEC](../saas-architecture/FEATURES-SPEC.md).
-4. This SPEC, then IMPLEMENTATION-PLAN.md, PROGRESS.md and TEST-PLAN.md.
-5. Current source files in §2.7 and verify they still match this baseline.
+2. [Shared ERP Foundations](../../architecture/SHARED-ERP-FOUNDATIONS.md) — authoritative cross-module ownership, branch attribution and financial integration matrix.
+3. [Accounting SPEC](../../../apps/server/src/api/modules/accounting/SPEC.md) and source module specs for Sales/AR, Purchasing/AP, Returns, Expenses, Payroll, Fixed Assets and Tax.
+4. [Operational Branches SPEC](../operational-branches/SPEC.md), [POS SPEC](../pos/SPEC.md) and [SaaS FEATURES-SPEC](../saas-architecture/FEATURES-SPEC.md).
+5. This SPEC, then IMPLEMENTATION-PLAN.md, PROGRESS.md and TEST-PLAN.md; verify current source files in §2.7.
 
-Accounting SPEC and business document specifications remain authoritative for posting. Treasury coordinates them and provides fund-management operations. If a proposal conflicts with existing posting templates, record the conflict in PROGRESS.md before changing a template or migration.
+Financial Operations is a shared ERP foundation, not a POS-only module or an optional prerequisite for basic money settlement. Accounting and each business source-module specification remain authoritative for posting and business allocations. Treasury provides reusable account/method resolution and treasury controls. If a proposal conflicts with source ownership or posting templates, record it in PROGRESS.md before changing a contract or migration.
 
 ## 1. Problem, goals and non-goals
 
@@ -24,12 +24,12 @@ Accounting SPEC and business document specifications remain authoritative for po
 
 A business needs to understand both the accounting reason for a transaction and the real source/destination of the money. “Cash” and “Bank” are enough for a small business, but they cannot describe multiple cash drawers, bank accounts, petty cash funds, card-acquirer clearing, wallets, payment providers, cash transfers, bank statement matching or cash forecasts.
 
-At the same time, not every Avuny customer wants a Treasury system. A small shop should be able to record a cash sale or supplier payment without configuring providers, registers or bank reconciliation.
+Every organization needs correct basic money settlement, account mapping and balanced accounting across Sales, Purchasing and other domains. Not every organization needs advanced Treasury controls such as provider integrations, petty-cash custody, automated reconciliation or forecasting. Those advanced capabilities may be separately entitled, but they must extend one shared financial model rather than create a different payment implementation per App Mode.
 
 ### 1.2 Goals
 
 1. Preserve basic Cash/Bank settlement with no additional setup.
-2. Complete the existing optional Cash & Bank Accounts capability, feature.payment_accounts, for organizations needing multiple named settlement accounts.
+2. Complete and integrate the existing Cash & Bank Accounts capability, feature.payment_accounts, while preserving compatibility. Its product packaging (base versus advanced multi-account entitlement) is an explicit decision; it must not split the server-side settlement model.
 3. Separate ledger accounts, payment accounts, payment methods, providers, business payment documents and external statement evidence.
 4. Add optional money-in/money-out vouchers and internal transfers for movements not owned by AR/AP documents.
 5. Support cashboxes, petty cash and POS cash drawers without a duplicate balance ledger.
@@ -37,7 +37,7 @@ At the same time, not every Avuny customer wants a Treasury system. A small shop
 7. Support payment-provider clearing and settlement reconciliation.
 8. Import bank statement evidence and match it to existing posted entries without duplicating payments.
 9. Build cashbook, cash position and formal Statement of Cash Flows as distinct reports.
-10. Connect branch, register, shift, POS, purchasing, sales, payroll and accounting safely.
+10. Provide one shared settlement boundary used by Sales/AR, Purchasing/AP, Returns, Expenses, Payroll, Fixed Assets, Tax and POS, with branch-aware account availability and source allocation.
 11. Preserve idempotency, immutable posted history, reversals, audit and organization-currency invariants.
 
 ### 1.3 Non-goals
@@ -96,35 +96,35 @@ Important current gaps:
 
 A payment method is not a bank account. A provider is not a GL account. A bank statement line is not a payment document. A Payment Account is not a separate balance ledger.
 
-### 2.3 Product levels and optionality
+### 2.3 Core financial foundation and advanced Treasury capabilities
 
-**Level 1 — Basic Payments (always available)**
+**Core financial settlement — required for every organization**
 
-- Existing organization CASH and BANK mappings.
-- Customer Payments and Vendor Payments continue to support cash/bank.
-- Direct sale may settle to the default mapped cash/bank accounts.
-- No requirement to configure multiple payment accounts, country payment methods, cash drawers, transfers or reconciliation.
+- Organization CASH/BANK mappings and a safe default settlement path.
+- Canonical customer and vendor settlement documents and allocations.
+- Server-side validation of the receiving/paying account and balanced GL posting.
+- One reusable account/method resolution boundary as the method catalogue evolves.
+- Correct settlement integration for every implemented source domain, not only POS.
 
-**Level 2 — Cash & Bank Accounts (feature.payment_accounts, existing key)**
+A single-branch, single-cash-account business must work without configuring providers, registers, bank feeds or a Treasury dashboard. That simplicity is a default configuration, not a separate money architecture.
 
-- Organization marks several asset ledger accounts as Payment Accounts of kind cash or bank.
-- One default receipt and one default payment account are selected.
-- Relevant settlements select an eligible account, defaulted according to direction.
-- Existing legacy behavior remains unchanged when the feature is off.
-- Enabling requires setup. Disabling follows the existing feature blocker policy. Posted entries are never rewritten.
+**Advanced account administration — current feature.payment_accounts compatibility**
 
-**Level 3 — Treasury Management (new optional capability)**
+- Several named operational Payment Accounts mapped to eligible asset ledger accounts.
+- Direction-specific default receipt/payment accounts and explicit account selection.
+- Account status, branch availability and setup blockers.
+- The current optional feature key remains a verified repository behavior. During implementation, decide whether multiple-account administration stays plan-gated or becomes part of the base foundation. Do not bypass current entitlement enforcement or fork payment logic while the decision is open.
 
-- Configurable payment methods.
-- Other money-in and money-out vouchers.
+**Advanced Treasury Management — optionally entitled when implemented and enforced**
+
+- Organization-configured country-aware payment methods and provider connections.
+- Generic receipts/disbursements only for events with no other owning source module.
 - Internal cash/bank/wallet/clearing transfers.
-- Petty cash and cash controls.
-- Imported bank statements and reconciliation.
-- Payment-provider clearing and settlement.
-- Cashbook, cash position and forecasting.
-- Formal Statement of Cash Flows in Accounting reports.
+- Petty cash funds, custodians and cash controls.
+- Imported bank statements, provider settlement and reconciliation.
+- Cashbook, cash position, forecasting and formal Statement of Cash Flows.
 
-These levels are product capabilities, not mandatory setup steps for every customer. Do not create a new feature key or plan catalog entry until the corresponding behavior has a server-side enforcement point and tests.
+These are progressive product capabilities over one shared financial model. A feature key may gate an advanced workflow, but must not make an existing source payment disappear or cause POS, Sales, Purchasing, Payroll and Tax to implement separate account-selection rules.
 
 ### 2.4 Accounting invariants
 
@@ -199,6 +199,25 @@ The Central Bank of Egypt's official Instant Payment Network page describes tran
 | GL reports | apps/server/src/api/modules/accounting/SPEC.md |
 | Reconciliation framework | packages/db/src/schema/accounting/reconciliation.ts |
 | Branch mapping | docs/modules/operational-branches/SPEC.md |
+
+### 2.8 System-wide integration scope
+
+Financial Operations is consumed by the entire ERP. The source module owns the business event and allocation; the shared settlement boundary resolves the operational account/method and records confirmation; Accounting owns the balanced journal.
+
+| Domain | Source owner | Shared Financial Operations role |
+|---|---|---|
+| Sales / Accounts Receivable | Sales Invoice and Customer Payment | Receive payment, select cash/bank/clearing account, retain invoice allocations and branch attribution |
+| Purchasing / Accounts Payable | Vendor Bill and Vendor Payment | Pay bills, select paying account/method and retain bill allocations |
+| Sales Returns / refunds | Sales Return and payment-refund workflow | Execute approved refund/chargeback and record money-out; never recreate or delete original payment |
+| Inventory | Inventory movement/valuation modules | No cash movement for internal stock movement; connect only to separately owned supplier/customer payment event |
+| Expenses / reimbursements | HR Expenses or approved expense source | Pay approved claims and petty cash expenses without duplicating expense recognition |
+| Payroll | Payroll | Disburse net-pay liability, support payout batches and settlement evidence; do not debit salary expense twice |
+| Fixed Assets | Purchasing / Fixed Assets | Settle acquisition/disposal flows using same account resolver; asset lifecycle owns capitalization/depreciation |
+| Tax | Tax liability/filing source | Pay or receive authority settlement against the tax liability; no duplicate tax expense |
+| POS | POS orchestrates cashier experience; canonical Sales/Customer Payment documents remain owners | Use the same payment method, account eligibility and provider-clearing rules as other channels |
+| Treasury-only events | Treasury Voucher/Transfer | Own only non-AR/AP/payroll/expense/tax/asset movements without another source-domain owner |
+
+Payment-account availability and branch attribution are distinct. A shared bank account may settle obligations from multiple branches; source allocations preserve the branch breakdown. See [Shared ERP Foundations](../../architecture/SHARED-ERP-FOUNDATIONS.md) for the complete attribution matrix and dependency order.
 
 ## 3. Business lifecycle and posting rules
 
@@ -531,15 +550,16 @@ Forecast is a planning projection, not a posted GL report. Candidate inputs:
 
 Every forecast row must show its origin and confidence/status. Do not include purchase-order totals as committed cash outflow if receipt/bill/payment state does not support it.
 
-## 9. Branch, POS and inventory integration
+## 9. Branch and cross-ERP integration
 
-- Physical cashboxes/petty cash Payment Accounts may be assigned to one operational branch.
-- Bank accounts may be shared by several authorized branches.
-- Payment-account availability must be resolved by branch/register scope, not a UI-only filter.
-- POS register chooses the drawer default; shift tracks expected/count cash; Treasury owns actual cash movement and GL posting.
+- Physical cashboxes and petty cash funds may be restricted to one operational branch or selected branches; central bank accounts may be shared.
+- Account availability is checked server-side for Sales, Purchasing, AR/AP payments, Returns, Expenses, Payroll, Assets, Tax and POS; it is not a UI-only filter.
+- Preserve source-document allocations when a shared account settles obligations from multiple branches. Do not assign the entire payment to the branch of the selected bank account.
+- POS register chooses a permitted drawer default and shift tracks expected/count cash; Treasury owns shared cash movement and settlement rules.
 - A warehouse/location is never a cash account.
 - Inventory receipt, issue, return and transfer do not automatically create cash movements. Procurement payments are owned by Vendor Payment.
-- Branch P&L/cash reports use journal branch dimension and source branch; bank account branch availability is not equivalent to financial statement branch attribution.
+- Branch P&L/cash reports use source allocation and journal branch dimensions where reliable; account availability is not financial-statement branch attribution.
+- HR work branches do not automatically grant operational branch access; Payroll/Expenses must use explicit operational-branch mapping/allocation.
 
 ## 10. Country packs and provider integrations
 
@@ -587,7 +607,7 @@ Do not ship an Egypt method just because the label is known. Verify legal, banki
 - AC18: provider settlement batch reconciles gross, fees, refunds and net deposit to clearing and bank.
 - AC19: formal cash flow statement classifies operating/investing/financing, excludes internal cash-equivalent transfers and reconciles to Balance Sheet.
 - AC20: branch and register restrictions apply to cash accounts/vouchers and cannot be bypassed through query/body IDs.
-- AC21: legacy organizations are not forced to enable Treasury or multiple Payment Accounts.
+- AC21: legacy organizations retain basic settlement without forced advanced Treasury setup; any existing feature.payment_accounts packaging is preserved until an explicit compatibility/entitlement decision and migration are approved.
 - AC22: English/Arabic and RTL support across forms, methods, reports and reconciliation.
 
 ## 12. Implementation phases
