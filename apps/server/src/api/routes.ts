@@ -1,5 +1,6 @@
 import { swaggerUI } from "@hono/swagger-ui"
 import { onError } from "./onError.js"
+import { dbTimingLog } from "./db-timing.js"
 
 import {
   createOpenAPIRouter,
@@ -128,6 +129,7 @@ app.use(
 app.use(resolveRequestLanguageMiddleware)
 app.use(requestId())
 app.use(requestLogger())
+app.use(dbTimingLog()) // opt-in (DB_TIMING_LOG=1), off by default
 
 // Module gate: one entry per route group in MODULE_ROUTE_GROUPS (module-gate.ts).
 for (const [prefix, modules] of Object.entries(MODULE_ROUTE_GROUPS)) {

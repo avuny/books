@@ -3,6 +3,7 @@ import { drizzle as drizzlePool } from "drizzle-orm/neon-serverless"
 import { neon, neonConfig, Pool } from "@neondatabase/serverless"
 import type { PgDatabase, PgTransaction } from "drizzle-orm/pg-core"
 import * as schema from "./schema/index.js"
+import { dbTimingEnabled, timed } from "./timing.js"
 
 /**
  * Database type backed by Neon's HTTP driver.
@@ -81,23 +82,31 @@ export const createPoolTransactionRunner =
       drizzlePool(pool as unknown as Pool, { schema }) as unknown as Database
   ): TxRunner =>
   async (run, config) => {
-    const pool = makePool()
-    try {
-      const pooled = wrap(pool)
-      return await (
-        pooled.transaction as unknown as (
-          cb: (tx: Database) => Promise<unknown>,
-          c?: unknown
-        ) => Promise<unknown>
-      ).call(pooled, run as (tx: Database) => Promise<unknown>, config) as never
-    } finally {
-      await pool.end().catch(() => undefined)
-    }
+    // Timing is a no-op unless a request scope is open (see timing.ts, DB_TIMING_LOG=1).
+    return timed("tx", async () => {
+      const pool = makePool()
+      try {
+        const pooled = wrap(pool)
+        return await (
+          pooled.transaction as unknown as (
+            cb: (tx: Database) => Promise<unknown>,
+            c?: unknown
+          ) => Promise<unknown>
+        ).call(pooled, run as (tx: Database) => Promise<unknown>, config) as never
+      } finally {
+        await pool.end().catch(() => undefined)
+      }
+    })
   }
 
 export const createDbClient = (connectionString: string): Database => {
   const local = isLocalNeonProxy(connectionString)
   if (local) configureLocalNeonProxy()
+  // Opt-in per-request timing of each Neon HTTP round trip (DB_TIMING_LOG=1, see timing.ts).
+  if (dbTimingEnabled()) {
+    neonConfig.fetchFunction = (...args: Parameters<typeof fetch>) =>
+      timed("http", () => fetch(...args))
+  }
   const sql = neon(connectionString)
   const db = drizzle(sql, { schema }) as unknown as Database
 
