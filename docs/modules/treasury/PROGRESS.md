@@ -11,13 +11,37 @@
 | Tasks done | 4 / 46 (read-only baseline verification only) |
 | Gates passed | 0 / 9 |
 
+## Delivery tracking
+
+- Overall: [Shared ERP Foundations tracker #653](https://github.com/avuny/books/issues/653)
+- Module tracker: [Financial Operations tracker #655](https://github.com/avuny/books/issues/655)
+- Contributor protocol: [docs/WORK-TRACKING.md](../../WORK-TRACKING.md)
+
+| Phase / slice | Issue | Current status |
+|---|---:|---|
+| F0 — cross-domain audit | [#668](https://github.com/avuny/books/issues/668) | [~] Partial source/code baseline exists; issue unassigned |
+| F1 — shared settlement/account contract | [#669](https://github.com/avuny/books/issues/669) | [ ] Not started |
+| F2 — Payment Method catalogue | [#670](https://github.com/avuny/books/issues/670) | [ ] Not started |
+| F3-SALES-AR-RETURNS | [#671](https://github.com/avuny/books/issues/671) | [ ] Not started; refunds also depend on #162 |
+| F3-PURCHASING-AP | [#672](https://github.com/avuny/books/issues/672) | [ ] Not started |
+| F3-EXPENSES-PAYROLL | [#673](https://github.com/avuny/books/issues/673) | [ ] Not started; HR owner gates remain |
+| F3-ASSETS-TAX | [#674](https://github.com/avuny/books/issues/674) | [ ] Not started; owner/statutory gates apply |
+| F3-POS | [#675](https://github.com/avuny/books/issues/675) | [ ] Not started |
+| F4 — vouchers/transfers | [#676](https://github.com/avuny/books/issues/676) | [ ] Not started |
+| F5 — petty cash/cash controls | [#677](https://github.com/avuny/books/issues/677) | [ ] Not started |
+| F6 — bank/provider reconciliation | [#678](https://github.com/avuny/books/issues/678) | [ ] Not started |
+| F7 — cash reports/IAS 7 | [#679](https://github.com/avuny/books/issues/679) | [ ] Not started |
+| F8 — forecast/connectors/hardening | [#680](https://github.com/avuny/books/issues/680) | [ ] Not started |
+
+All task issues are currently unassigned. Core Cash/Bank foundation already exists in the repository; see verified baseline below. Follow WORK-TRACKING.md and update this index with the issue/PR in the same implementation PR.
+
 ## How to resume
 
 Read [Shared ERP Foundations](../../architecture/SHARED-ERP-FOUNDATIONS.md), root and affected contracts/db/server/web AGENTS.md files, then the source specs and current F0 phase. Continue at Next action. Do not describe Payment Accounts as missing: the account table, service/API and feature setup already exist. Keep the source-document owner separate from the shared settlement/account resolver.
 
 ## Next action
 
-> F0-02: map all money-in/money-out paths across Sales/AR, Purchasing/AP, Returns, Expenses, Payroll, Fixed Assets, Tax and POS to their source document, Payment Account, method, branch allocation and GL posting.
+> Assign/claim [F0 issue #668](https://github.com/avuny/books/issues/668). Finish the cross-domain source-to-account-to-method-to-branch-to-journal matrix and owner decision list before F1.
 
 ## Verified current foundation
 
@@ -48,7 +72,7 @@ Read [Shared ERP Foundations](../../architecture/SHARED-ERP-FOUNDATIONS.md), roo
 | F7 | Cashbook/position/IAS 7 | Report agrees with GL and BS | [ ] |
 | F8 | Forecast, connectors and release | Operational/recovery checklist signed | [ ] |
 
-## T0 tasks
+## F0 tasks
 
 | ID | Task | Done when | Status |
 |---|---|---|---|
