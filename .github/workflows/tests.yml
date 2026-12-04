@@ -139,7 +139,20 @@ jobs:
       - run: pnpm --filter @avuny/books-server build
       - run: pnpm --filter @avuny/books-web api:generate
 
-      - run: pnpm --filter @avuny/books-web exec playwright install --with-deps chromium
+      # Cache the browser download (it took 9.7 min on a cold runner, see docs/ops/ci-e2e-performance.md).
+      # The key follows the lockfile, which pins the Playwright version.
+      - name: Cache Playwright browsers
+        id: pw-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - name: Install Playwright browsers
+        if: steps.pw-cache.outputs.cache-hit != 'true'
+        run: pnpm --filter @avuny/books-web exec playwright install --with-deps chromium
+      - name: Install Playwright system dependencies
+        if: steps.pw-cache.outputs.cache-hit == 'true'
+        run: pnpm --filter @avuny/books-web exec playwright install-deps chromium
       - run: pnpm --filter @avuny/books-web e2e
 
       - name: Upload Playwright report
