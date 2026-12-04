@@ -1,4 +1,4 @@
-# PROGRESS — Treasury, Cash & Cash Flow
+# PROGRESS — Financial Operations & Treasury
 
 | | |
 |---|---|
@@ -13,11 +13,11 @@
 
 ## How to resume
 
-Read root and affected contracts/db/server/web AGENTS.md files, then SPEC sections 0-3 and the current plan phase. Read this file and continue at Next action. Do not describe Payment Accounts as missing: the account table, service/API and feature setup already exist.
+Read [Shared ERP Foundations](../../architecture/SHARED-ERP-FOUNDATIONS.md), root and affected contracts/db/server/web AGENTS.md files, then the source specs and current F0 phase. Continue at Next action. Do not describe Payment Accounts as missing: the account table, service/API and feature setup already exist. Keep the source-document owner separate from the shared settlement/account resolver.
 
 ## Next action
 
-> T0-02: trace and test every posting path that should use the Payment Account default adapter, especially direct Sales Invoice settlement, sales return/refund and POS tender.
+> F0-02: map all money-in/money-out paths across Sales/AR, Purchasing/AP, Returns, Expenses, Payroll, Fixed Assets, Tax and POS to their source document, Payment Account, method, branch allocation and GL posting.
 
 ## Verified current foundation
 
@@ -38,26 +38,26 @@ Read root and affected contracts/db/server/web AGENTS.md files, then SPEC sectio
 
 | Phase | Title | Gate | Status |
 |---|---|---|---|
-| T0 | Repository and accounting audit | Payment-source matrix approved | [~] |
-| T1 | Complete Cash & Bank Accounts | Feature on/off and defaults tests pass | [ ] |
-| T2 | Payment method catalogue | Country and custom method tests pass | [ ] |
-| T3 | Existing source settlement integration | All money flows use correct account | [ ] |
-| T4 | Treasury Vouchers and Transfers | Posting/reversal/GL reconciliation pass | [ ] |
-| T5 | Petty Cash and POS drawer integration | Shift/cash/branch reconciliation pass | [ ] |
-| T6 | Bank and provider reconciliation | Statement/clearing totals reconcile | [ ] |
-| T7 | Cashbook/position/IAS 7 | Report agrees with GL and BS | [ ] |
-| T8 | Forecast, connectors and release | Operational/recovery checklist signed | [ ] |
+| F0 | Cross-domain source/payment/accounting audit | Payment-source matrix approved | [~] |
+| F1 | Shared settlement and Payment Account foundation | Feature on/off and defaults tests pass | [ ] |
+| F2 | Payment Method catalogue | Country and custom method tests pass | [ ] |
+| F3 | All source-domain settlement integrations | All money flows use correct account | [ ] |
+| F4 | Treasury Vouchers and Transfers | Posting/reversal/GL reconciliation pass | [ ] |
+| F5 | Petty Cash and operational cash controls | Shift/cash/branch reconciliation pass | [ ] |
+| F6 | Bank and provider reconciliation | Statement/clearing totals reconcile | [ ] |
+| F7 | Cashbook/position/IAS 7 | Report agrees with GL and BS | [ ] |
+| F8 | Forecast, connectors and release | Operational/recovery checklist signed | [ ] |
 
 ## T0 tasks
 
 | ID | Task | Done when | Status |
 |---|---|---|---|
-| T0-01 | Audit Payment Account schema, API, feature setup and defaults | Current source paths/behavior recorded | [x] |
-| T0-02 | Map every posting event to account/default adapter | Source-by-source integration matrix exists | [ ] |
-| T0-03 | Audit method enums, account kind and DB migration strategy | All consumers and enum risks listed | [ ] |
-| T0-04 | Audit POS/card clearing and Sales return/refund | Provider lifecycle and refund gaps recorded | [x] |
-| T0-05 | Audit Accounting period/currency/source uniqueness/reversal rules | Posting invariants recorded | [x] |
-| T0-06 | Approve cash equivalent, clearing and cash-flow classification | Accountant-reviewed policy recorded | [ ] |
+| F0-01 | Audit Payment Account schema, API, feature setup and defaults | Current source paths/behavior recorded | [x] |
+| F0-02 | Map every posting event in all ERP domains to account/method/branch/GL | Source-by-source integration matrix exists | [ ] |
+| F0-03 | Audit method enums, account kind and DB migration strategy | All consumers and enum risks listed | [ ] |
+| F0-04 | Audit POS/card clearing, Sales return/refund and external settlement | Provider lifecycle and refund gaps recorded | [x] |
+| F0-05 | Audit Accounting period/currency/source uniqueness/reversal rules | Posting invariants recorded | [x] |
+| F0-06 | Approve cash equivalent, clearing and cash-flow classification | Accountant-reviewed policy recorded | [ ] |
 
 ## Decision log
 
@@ -92,7 +92,7 @@ None.
 
 | ID | Question | Recommended default | Blocks |
 |---|---|---|---|
-| TR-O1 | Which plan includes Treasury Management? | Keep advanced Treasury optional; owner/plan decision required | T4+ |
+| TR-O1 | Which plan includes advanced Treasury controls? | Basic financial settlement is foundational; advanced vouchers, automation, bank feeds and forecasting may be separately entitled | F4+ |
 | TR-O2 | Which account kinds are eligible in V1? | Cash, bank, and explicit clearing category after accounting review | T2 |
 | TR-O3 | Which country pack ships first? | Egypt first, other packs only after source validation | T2 |
 | TR-O4 | Is split tender in POS V1? | Defer until single-tender and refund lifecycle are safe | POS P5 |
@@ -101,6 +101,7 @@ None.
 ## Related work
 
 - [App Modes](../app-modes/SPEC.md)
+- [Shared ERP Foundations](../../architecture/SHARED-ERP-FOUNDATIONS.md)
 - [POS](../pos/SPEC.md)
 - [Operational Branches](../operational-branches/SPEC.md)
 - [SaaS feature decision](../saas-architecture/FEATURES-SPEC.md)
