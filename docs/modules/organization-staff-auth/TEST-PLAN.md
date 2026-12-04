@@ -8,12 +8,12 @@ Standard: docs/TESTING-PLAN.md section 4 and the target module's AGENTS.md. Ever
 |---|---|---|---|
 | AC-01 identity reuse | Invitation integration + DB | organization-invitation.service.spec.ts > acceptsExistingVerifiedUserWithoutCreatingIdentity; organization-invitation.routes.int.test.ts > linksExistingGlobalUserAcrossOrganizations | Planned |
 | AC-02 membership username | DB + service | organization-user.service.spec.ts > allowsDifferentUsernamesAcrossOrganizations; repository integration > rejectsDuplicateUsernameWithinOrganization | Planned |
-| AC-03 invitation username | Contract + service + route | organization-invitation.service.spec.ts > acceptsInvitationUsingSelectedUsername, keepsInvitationRecoverableWhenUsernameConflicts, reactivatesWithSelectedUsername | Planned |
+| AC-03 invitation username | Contract + service + route | organization-invitation.service.spec.ts > acceptsInvitationUsingSelectedUsernameAndEligibility, keepsInvitationRecoverableWhenUsernameConflicts, reactivatesWithSelectedUsername | Planned |
 | AC-04 role safety | Role/Invitation unit + route integration | role.service.spec.ts > usesSharedRoleGrantPolicy, rejectsEscalationFromInvitation; invitation route integration > requiresRoleGrantAuthority | Planned |
 | AC-05 POS role boundary | RBAC unit + POS integration | contracts RBAC > modeAccessDoesNotGrantPosSale; POS route integration > deniesSaleWithoutPosBusinessPermission | Planned |
 | AC-06 global login compatibility | Auth service + route regression | auth.service.spec.ts > globalSignInRetainsMultiOrganizationSession; Auth routes > existing sign-in/refresh/sign-out regression | Planned |
 | AC-07 organization login | Auth service + route integration | auth.service.spec.ts > signsInWithOrgUsernameAndGlobalPassword, cannotSwitchOrganizationFromScopedSession; host resolver > resolvesOrganizationBeforeUsernameLookup | Planned |
-| AC-08 PIN lifecycle | Credential unit + DB integration | PIN service > enrollsMembershipScopedPin, doesNotExposePinHash, resetRequiresFreshEnrollment, durablyLocksRepeatedFailures | Planned |
+| AC-08 PIN lifecycle | Credential unit + DB integration | PIN service > enrollsMembershipScopedPinOnlyWhenEligible, eligibilityDoesNotGrantPosPermission, doesNotExposePinHash, resetRequiresFreshEnrollment, durablyLocksRepeatedFailures | Planned |
 | AC-09 trusted terminal | POS/Auth integration | POS terminal tests > bindsTerminalToOneOrgRegister, revocationRejectsCashierUnlock; Auth > rejectsWrongTerminalOrganization | Planned |
 | AC-10 POS-only session | Middleware + route integration | require-auth.middleware.spec.ts > posSessionAllowsOnlyPosRouteSet, posSessionCannotSwitchOrgOrAccessProfile, refreshPreservesPurpose | Planned |
 | AC-11 server-derived cashier | POS service/route integration | pos-sale.routes.int.test.ts > usesCashierFromSessionNotRequestBody, recordsMembershipAttribution | Planned |
@@ -32,6 +32,7 @@ Standard: docs/TESTING-PLAN.md section 4 and the target module's AGENTS.md. Ever
 - Username normalization is consistent with existing contracts and DB constraint behavior.
 - Acceptance handles new account, existing account, inactive membership, expired invite, revoked invite, role assignment failure and managed-user plan limit.
 - The selected invitation username is not silently replaced with a generated fallback.
+- Optional PIN eligibility is carried to membership state only under the approved policy and cannot substitute for a POS role/permission.
 
 ### Role grant and authorization
 
@@ -45,7 +46,8 @@ Standard: docs/TESTING-PLAN.md section 4 and the target module's AGENTS.md. Ever
 
 ### PIN security
 
-- Correct PIN succeeds only for the selected membership and org.
+- Correct PIN succeeds only for the selected eligible membership and org.
+- A membership without PIN eligibility cannot enroll even if a client calls the endpoint directly; eligibility alone still cannot invoke POS operations.
 - Wrong PIN and unknown username return indistinguishable public authentication errors.
 - Repeated failures trigger durable throttling/lockout across Worker restarts and concurrent isolates.
 - PIN reset/revoke immediately rejects prior PIN and existing cashier sessions.

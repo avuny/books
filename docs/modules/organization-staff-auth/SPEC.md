@@ -112,13 +112,13 @@ App Mode access controls workspace discovery/navigation. For POS, access:mode sc
 
 1. An authorized organization administrator opens the existing Organization Members/Invitations interface.
 2. The administrator enters the employee's verified email or phone and chooses an organization username.
-3. The administrator selects an organization role; the UI displays the resulting relevant App Mode access without presenting mode access as a business permission.
-4. The server validates invitation-create permission, verified-identity resolution, active membership conflicts, plan limits, username policy and authority to grant the selected role.
+3. The administrator selects an organization role and may optionally mark the membership eligible to enroll a POS PIN; the UI displays relevant App Mode access without presenting mode access as a business permission.
+4. The server validates invitation-create permission, verified-identity resolution, active membership conflicts, plan limits, username policy, optional PIN eligibility policy and authority to grant the selected role.
 5. Avuny creates an invitation through the existing invitation module and sends it using the existing notifier.
 6. The invitee signs in or registers through the existing global account flow and accepts the invitation.
 7. The invitation acceptance path creates or reactivates the managed membership using the selected username.
 8. The invited role is assigned only through the shared authorization policy and consistent transaction/recovery behavior.
-9. The member can enroll a POS PIN when the organization and member are eligible.
+9. The member can enroll a POS PIN only when the membership has explicit eligibility under the P0-approved rule and all organization/role/terminal prerequisites are met.
 
 ### 4.2 Identity matching
 
@@ -206,7 +206,7 @@ The proposed credential record is one-per-membership and includes:
 - actor/audit references;
 - durable lockout/rate-limit state or a reference to its authoritative storage.
 
-Names and final columns are subject to P0 schema preflight. The credential hash is never returned to a client or included in audit metadata.
+Names and final columns are subject to P0 schema preflight. PIN enrollment eligibility is a separate policy/state decision and may be role-derived or stored as a membership opt-in; it is not a grant of POS business access. The credential hash is never returned to a client or included in audit metadata.
 
 ### 7.2 Hashing and abuse controls
 
@@ -222,7 +222,7 @@ Names and final columns are subject to P0 schema preflight. The credential hash 
 
 A member enrolls or changes their PIN through an authenticated eligible membership. An administrator can reset/revoke only with appropriate permissions; reset requires fresh enrollment. The administrator cannot retrieve the previous PIN.
 
-**R7.** Reset/revoke makes the previous PIN unusable immediately and invalidates/rejects active POS cashier sessions. PIN reset remains separate from global password reset.
+**R7.** Only eligible memberships may enroll a PIN. Reset/revoke makes the previous PIN unusable immediately and invalidates/rejects active POS cashier sessions. PIN reset remains separate from global password reset.
 
 ## 8. Session and terminal security
 
@@ -321,7 +321,7 @@ Audit metadata identifies org, actor, target membership and terminal/register wh
 - **AC-05 POS role boundary:** POS mode access does not imply sale/payment permissions; POS role only grants existing required POS actions, with explicit deny semantics.
 - **AC-06 Global sign-in compatibility:** normal global sign-in, session refresh and organization switcher continue working.
 - **AC-07 Organization login:** org context is resolved server-side; org username resolves only in that org; the linked global password is verified; resulting session is org-bound.
-- **AC-08 PIN lifecycle:** PIN is membership-scoped, appropriately hashed, rate-limited, auditable, resettable and revocable; old PIN cannot be retrieved.
+- **AC-08 PIN lifecycle:** only an eligible membership may enroll; PIN is membership-scoped, appropriately hashed, rate-limited, auditable, resettable and revocable; old PIN cannot be retrieved. Eligibility never grants POS business permissions.
 - **AC-09 Trusted terminal:** only a valid trusted POS terminal in the correct org/register context can initiate cashier PIN sign-in.
 - **AC-10 POS-only session:** a PIN session is server-enforced and limited to POS; it cannot call global/admin/unrelated ERP endpoints or switch organizations.
 - **AC-11 Server-derived cashier:** transaction attribution comes from authenticated session, never client-selected member ID.

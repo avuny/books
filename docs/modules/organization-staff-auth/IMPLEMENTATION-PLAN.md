@@ -56,7 +56,8 @@ P2 depends on P1 because the invitation path must not provision a role through a
 - [ ] P0-06 Decide invitation username conflict/reservation and acceptance recovery.
 - [ ] P0-07 Decide invitation role-grant revalidation timing and atomic failure behavior.
 - [ ] P0-08 Reconcile generic Sync with POS's current online-only release baseline.
-- [ ] P0-09 Record each owner decision and security consequence.
+- [ ] P0-09 Decide whether POS PIN eligibility is derived from role/entitlement or persisted as an explicit invitation/member opt-in; it never grants business permission.
+- [ ] P0-10 Record each owner decision and security consequence.
 **Gate P0:** architecture decisions are recorded by the owner; no guessed session, KDF, terminal or offline design.
 
 ### P1 — Shared role-grant authorization · [#706](https://github.com/avuny/books/issues/706)
@@ -79,7 +80,8 @@ P2 depends on P1 because the invitation path must not provision a role through a
 - [ ] P2-03 Pass selected username into organizationUserService.addMember for create/reactivate.
 - [ ] P2-04 Keep invitation pending/recoverable on collision; never silently generate a fallback after explicit selection.
 - [ ] P2-05 Preserve verified identity checks, expiry, resend/revoke/decline and limits.
-- [ ] P2-06 Update owner module SPEC/TODO and tests.
+- [ ] P2-06 Carry the optional PIN eligibility intent into the membership lifecycle using the P0-approved representation.
+- [ ] P2-07 Update owner module SPEC/TODO and tests.
 **Gate P2:** new and existing users accept with the intended membership username; conflict and reactivation tests pass.
 
 ### P3 — Membership POS PIN credential lifecycle · [#708](https://github.com/avuny/books/issues/708)
@@ -91,7 +93,8 @@ P2 depends on P1 because the invitation path must not provision a role through a
 - [ ] P3-03 Implement self-enrollment/change and admin reset/revoke-to-re-enroll.
 - [ ] P3-04 Implement durable membership/terminal abuse controls and localized errors.
 - [ ] P3-05 Audit safely; prevent hashes/secrets from appearing in DTOs/logs.
-- [ ] P3-06 Enforce membership deactivation/global suspension interactions.
+- [ ] P3-06 Enforce the approved PIN eligibility policy independently from POS permissions.
+- [ ] P3-07 Enforce membership deactivation/global suspension interactions.
 **Gate P3:** credential, hashing, rate-limit, audit and schema tests pass.
 
 ### P4 — Server-enforced session context · [#709](https://github.com/avuny/books/issues/709)

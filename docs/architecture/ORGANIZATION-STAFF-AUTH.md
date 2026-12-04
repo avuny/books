@@ -150,6 +150,8 @@ The P0 decision must select a safe pending-username strategy:
 
 A simple pre-check is not race-safe. The existing membership unique index remains the final uniqueness guard. Do not silently fall back to a generated username after an administrator selected one.
 
+The invitation may also carry an optional POS PIN eligibility choice. P0 must decide whether eligibility is derived from the selected role/entitlement or persisted as an explicit membership opt-in. Eligibility only permits PIN enrollment; it never grants POS mode access or transaction permissions.
+
 ## 9. POS offline policy discrepancy
 
 The provided product specification asks to preserve offline POS attribution. However, the current POS SPEC/PROGRESS and POS P7 release plan identify POS as **online-only** and explicitly defer offline tender/capture until a separately reviewed secure protocol exists. The generic Sync module supports captured transactions for its defined workflows, but that does not prove POS is currently an offline-capable workflow.
@@ -190,6 +192,7 @@ This discrepancy is an explicit owner decision in P0, not an undocumented change
 | Role authorization at acceptance | Revalidate grant authority at the agreed point; define recovery if inviter loses authority before acceptance | Open |
 | POS offline support | Keep online-only for this scope; separate owner-approved protocol before any offline unlock/capture | Open |
 | PIN policy | Confirm minimum/maximum length, attempt thresholds, lockout duration and member/admin reset policy | Open |
+| PIN eligibility | Decide role-derived eligibility vs explicit invitation/member opt-in; keep separate from permissions | Open |
 
 ## 12. Delivery documents
 

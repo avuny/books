@@ -95,6 +95,7 @@ This matrix describes the inspected baseline, not completion state for the new i
 | SAUTH-D5 | Pending username conflict | Serialized reservation or acceptance-time validation with explicit recovery; no silent fallback | Open |
 | SAUTH-D6 | Role-grant revalidation | Define check at invitation creation and/or acceptance, including inviter privilege changes | Open |
 | SAUTH-D7 | Offline POS | Keep current online-only policy until separate protocol approval | Open |
+| SAUTH-D8 | PIN eligibility | Role-derived vs explicit invitation/member opt-in; never grants POS business rights | Open |
 
 ## Deviations
 

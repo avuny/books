@@ -50,6 +50,10 @@ POS owns the register, shift and checkout lifecycle. Auth consumes a narrow POS-
 
 Whether terminal identity is embedded in the POS register or stored as a POS-owned device child is an owner decision.
 
+### D8 — Separate PIN eligibility from authorization
+
+An invitation may optionally indicate that a staff membership is eligible to enroll a POS PIN. P0 must decide whether this is derived from the approved role/entitlement policy or persisted as a membership opt-in. Either way, eligibility is only permission to enroll a credential; it does not grant POS mode visibility or business operations.
+
 ### D7 — Do not silently enable offline POS
 
 The current POS roadmap specifies online-only behavior. Preserve generic Sync guarantees and do not introduce offline PIN caching or offline cashier sessions without a separately approved, device-bound protocol and replay policy.
@@ -74,4 +78,4 @@ The current POS roadmap specifies online-only behavior. Preserve generic Sync gu
 
 ## Open decisions
 
-See the initiative architecture's P0 decision register. This ADR must be updated to **Accepted** only after Khaled records the corresponding decisions in the repository's decision process. A recommendation in this document is not approval.
+See the initiative architecture's P0 decision register, including the PIN eligibility policy. This ADR must be updated to **Accepted** only after Khaled records the corresponding decisions in the repository's decision process. A recommendation in this document is not approval.
