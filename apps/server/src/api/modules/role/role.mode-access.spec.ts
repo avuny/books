@@ -1,0 +1,132 @@
+import { describe, expect, it } from "vitest"
+import {
+  APP_MODES,
+  ROLE_MAX_STATEMENTS,
+  type PermissionStatement,
+} from "@avuny/contracts"
+import {
+  formatModeAccessPlan,
+  planModeAccessBackfill,
+  type RoleWithStatements,
+} from "./role.mode-access.js"
+
+const st = (
+  resource: string,
+  action: string,
+  resourceId = "*",
+  effect: "allow" | "deny" = "allow"
+): PermissionStatement =>
+  ({ effect, resource, action, resourceId }) as PermissionStatement
+
+const role = (
+  name: string,
+  statements: PermissionStatement[],
+  orgId: string | null = "org-1"
+): RoleWithStatements => ({ roleId: `role-${name}`, name, orgId, statements })
+
+/** A collection-level grant that opens the inventory workspace today. */
+const readItem = st("item", "read")
+
+describe("custom-role mode-access backfill plan (SPEC 4.8)", () => {
+  it("grants exactly the modes a role reaches today, as explicit scoped allows", () => {
+    const plan = planModeAccessBackfill([role("Warehouse", [readItem])])
+    expect(plan.rolesChanged).toBe(1)
+    expect(plan.roles[0].modes).toEqual(["inventory"])
+    expect(plan.roles[0].additions).toEqual([
+      {
+        effect: "allow",
+        resource: "mode",
+        action: "access",
+        resourceId: "inventory",
+      },
+    ])
+  })
+
+  it("is idempotent: a role that already holds the grant needs nothing", () => {
+    const first = planModeAccessBackfill([role("Warehouse", [readItem])])
+    const withGrant = [readItem, ...first.roles[0].additions]
+    const second = planModeAccessBackfill([role("Warehouse", withGrant)])
+    expect(second.rolesChanged).toBe(0)
+    expect(second.totalAdditions).toBe(0)
+  })
+
+  it("never adds a redundant grant to a role with wildcard mode access", () => {
+    const plan = planModeAccessBackfill([
+      role("Everything", [readItem, st("mode", "access", "*")]),
+    ])
+    expect(plan.rolesChanged).toBe(0)
+    expect(plan.roles[0].notes[0]).toMatch(/wildcard/)
+  })
+
+  it("respects an existing deny for a mode, and for every mode", () => {
+    const scopedDeny = planModeAccessBackfill([
+      role("NoInventory", [
+        readItem,
+        st("mode", "access", "inventory", "deny"),
+      ]),
+    ])
+    expect(scopedDeny.rolesChanged).toBe(0)
+
+    const wildcardDeny = planModeAccessBackfill([
+      role("NoModes", [readItem, st("mode", "access", "*", "deny")]),
+    ])
+    expect(wildcardDeny.rolesChanged).toBe(0)
+  })
+
+  it("never infers POS, and never grants a planned or unreleased mode", () => {
+    // read:sales-invoice opens the sales workspace, not the POS workspace
+    const plan = planModeAccessBackfill([
+      role("Cashier", [st("sales_invoice", "read")]),
+    ])
+    const modes = plan.roles[0].modes
+    expect(modes).toContain("sales")
+    expect(modes).not.toContain("pos")
+    for (const id of modes) {
+      const mode = APP_MODES.find((m) => m.id === id)!
+      expect(mode.status).not.toBe("planned")
+      expect(mode.destinations.some((d) => d.ready.web)).toBe(true)
+    }
+  })
+
+  it("leaves system roles alone: seed:roles owns them", () => {
+    const plan = planModeAccessBackfill([role("Viewer", [readItem], null)])
+    expect(plan.rolesChanged).toBe(0)
+    expect(plan.roles[0].notes[0]).toMatch(/system role/)
+  })
+
+  it("refuses to write a role that would exceed ROLE_MAX_STATEMENTS", () => {
+    const filler: PermissionStatement[] = []
+    for (let i = 0; i < ROLE_MAX_STATEMENTS; i++) filler.push(readItem)
+    const plan = planModeAccessBackfill([role("Huge", filler)])
+    expect(plan.capExceeded).toBe(true)
+    expect(plan.roles[0].capExceeded).toBe(true)
+    expect(plan.roles[0].additions).toEqual([])
+    expect(formatModeAccessPlan(plan)).toMatch(/BLOCKED/)
+  })
+
+  it("keeps every existing statement as it was and only appends", () => {
+    const existing = [readItem, st("mode", "access", "sales")]
+    const plan = planModeAccessBackfill([role("Mixed", existing)])
+    expect(plan.roles[0].additions).toEqual([
+      {
+        effect: "allow",
+        resource: "mode",
+        action: "access",
+        resourceId: "inventory",
+      },
+    ])
+    // the planner never returns edits to existing statements
+    expect(Object.keys(plan.roles[0])).not.toContain("removals")
+  })
+
+  it("handles several roles independently in one pass", () => {
+    const plan = planModeAccessBackfill([
+      role("Warehouse", [readItem]),
+      role("Sales desk", [st("sales_order", "read")]),
+      role("Nothing", [st("organization", "read")]),
+    ])
+    expect(plan.rolesChanged).toBe(2)
+    expect(plan.rolesUnchanged).toBe(1)
+    expect(plan.totalAdditions).toBe(2)
+  })
+})

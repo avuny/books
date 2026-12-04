@@ -28,16 +28,16 @@ Legend: [ ] todo · [~] in progress · [x] done · [!] blocked · [-] not applic
 
 ## Status board
 
-| Phase | Title                            | Tasks | Gate                                             | Status           |
-| ----- | -------------------------------- | ----: | ------------------------------------------------ | ---------------- |
-| P0    | Repository and destination audit |     7 | Destination matrix and entitlement gaps reviewed | [~]              |
-| P1    | Contracts and central registry   |    11 | Registry/resolver tests pass                     | [~] PR in review |
-| P2    | RBAC and role management         |    12 | Role/backfill security tests pass                | [ ]              |
-| P3    | Backend navigation resolver/API  |    12 | Unified authorized navigation response           | [ ]              |
-| P4    | Web workspace shell              |    10 | Web navigation/deep-link/RTL tests pass          | [ ]              |
-| P5    | Mobile workspace shell           |     9 | Expo routes and offline continuity tests pass    | [ ]              |
-| P6    | POS specialized workspace        |     6 | Transaction preservation and scope tests pass    | [ ]              |
-| P7    | Regression and release           |     8 | Full V1 Definition of Done passes                | [ ]              |
+| Phase | Title                            | Tasks | Gate                                             | Status                          |
+| ----- | -------------------------------- | ----: | ------------------------------------------------ | ------------------------------- |
+| P0    | Repository and destination audit |     7 | Destination matrix and entitlement gaps reviewed | [~]                             |
+| P1    | Contracts and central registry   |    11 | Registry/resolver tests pass                     | [~] reviewed, awaiting green CI |
+| P2    | RBAC and role management         |    12 | Role/backfill security tests pass                | [~] in progress                 |
+| P3    | Backend navigation resolver/API  |    12 | Unified authorized navigation response           | [ ]                             |
+| P4    | Web workspace shell              |    10 | Web navigation/deep-link/RTL tests pass          | [ ]                             |
+| P5    | Mobile workspace shell           |     9 | Expo routes and offline continuity tests pass    | [ ]                             |
+| P6    | POS specialized workspace        |     6 | Transaction preservation and scope tests pass    | [ ]                             |
+| P7    | Regression and release           |     8 | Full V1 Definition of Done passes                | [ ]                             |
 
 ## P0 — Repository and destination audit
 
@@ -141,3 +141,17 @@ Decisions and deviations:
 - Merged `origin/dev` into `feat/app-modes-p1-registry` after review. Conflicts were only the generated contracts barrel (`packages/contracts/src/index.ts`, `packages/contracts/package.json`), both re-generated with `scripts/generate-barrel.ts`.
 - dev had gained HR leave (HR-04, Bot-007): `hr_leave_request` at `/hr/leave` and `hr_leave_type` at `/hr/leave-types`, each with a sidebar entry and a shipped web page. The "every legacy sidebar option" test caught them, so P1 adds two people destinations: `people.leave-requests` (`read:hr-leave-request`) and `people.leave-types` (`read:hr-leave-type`), both in the `time` section. This is the intended behavior of that test: a new sidebar page fails P1 until its owner area is placed in a mode or the global list.
 - `hr_leave_policy` and `hr_leave_ledger` stay undestinationed: they are tabs inside the leave screens, per the registry comment in `MODULES`.
+
+## P2 — RBAC, role editor and custom-role backfill (Bot-002)
+
+Evidence: `packages/contracts/src/role/permission-catalog.ts`, `system-roles.ts`, `locales/{en,ar}.json`, `mode-access.test.ts`; `apps/server/src/api/modules/role/role.mode-access.ts` (pure planner), `role.mode-access.seed.ts` (preflight and apply), `role.mode-access.cli.ts`, `role.mode-access.spec.ts`. Contracts: `tsc --noEmit` clean, 27 role tests and 9 planner tests pass; the full contracts suite and the server role unit project (69 tests) stay green.
+
+Decisions and deviations:
+
+1. **The virtual resource is appended, not derived.** `PERMISSION_CATALOG` is derived from `MODULES`, and `mode` is deliberately not a module (SPEC 4.2 rule 2). `VIRTUAL_PERMISSION_ENTRIES` adds `{ resource: "mode", actions: ["access"], scopable: true }`, and the `PermissionResource` / `PermissionAction` / `PermissionKey` unions gain `"mode"`, `"access"` and `"access:mode"`. Everything downstream (`PERMISSION_RESOURCES`, `PERMISSION_ACTIONS`, the API validator, the role editor catalog response, the seed) picks it up from the catalog, so there is one source of truth.
+2. **Mode IDs are validated in the same place as every other statement.** `findInvalidStatement` gains `unknown_mode` for a concrete `resourceId` that is not a registered or retired mode. Retired IDs stay recognised (`MODE_RETIRED_IDS`), so a grant on a retired mode is not dropped before it is migrated.
+3. **Viewer grants derive from the registry.** `SYSTEM_ROLES.Viewer` gains one `allow access:mode <id>` per mode with `viewerDefaultAccess`, skipping planned and retired modes. POS opts out through `viewerDefaultAccess: false`; accounting is planned and has no web page, so it is skipped too. Administrator keeps `allow *:*`; Team manager gets nothing new.
+4. **Labels.** `labels.resources.mode` = "Workspaces" / "مساحات العمل", `labels.actions.access` = "Open workspace" / "فتح مساحة العمل". The existing label-parity test now covers the new resource automatically.
+5. **Backfill is a pure planner plus a read-only CLI.** `planModeAccessBackfill` takes roles and statements and returns additions only; `backfill:mode-access` prints the report and writes nothing unless `--apply` is passed. Rules: deny wins (scoped or wildcard), a wildcard `access:mode` grant means no additions, planned or unreleased modes are never granted, POS is never inferred (beta, closed to Viewer, and its terminal takes money: a role that may read sales invoices must not silently gain the POS workspace), existing statements are never edited or removed, and a role that would exceed `ROLE_MAX_STATEMENTS` blocks the whole run instead of being partially written. A second run adds nothing.
+6. **Cache.** `role.permissions.ts` caches statements for 60 seconds and this deployment wires a no-op cache, so a backfill write needs no extra invalidation; where a real cache is configured, `invalidateRole` on role writes covers it and the TTL bounds the rest.
+7. **No migration.** `role_permissions.resource` and `.action` are text typed from the contracts union, so `drizzle-kit generate` produces no diff. Confirmed with the schema files (`packages/db/src/schema/access-control/role.ts`).

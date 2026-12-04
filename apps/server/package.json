@@ -39,7 +39,8 @@
     "routes:watch": "tsx ./scripts/generate-routes.ts --watch",
     "seed:sidebar": "tsx src/api/modules/sidebar/sidebar.seed.ts",
     "seed:reasons": "tsx src/api/modules/inventory-adjustment/inventory-adjustment.seed.ts",
-    "seed": "tsx src/api/seed.ts"
+    "seed": "tsx src/api/seed.ts",
+    "backfill:mode-access": "tsx src/api/modules/role/role.mode-access.cli.ts"
   },
   "dependencies": {
     "@avuny/contracts": "workspace:*",

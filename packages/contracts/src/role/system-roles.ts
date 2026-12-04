@@ -1,3 +1,4 @@
+import { APP_MODES } from "../modes/registry.js"
 import { PERMISSION_CATALOG } from "./permission-catalog.js"
 import type { PermissionStatement } from "./rbac.js"
 
@@ -37,7 +38,8 @@ export const SYSTEM_ROLES: readonly SystemRoleDefinition[] = [
   },
   {
     name: "Team manager",
-    description: "Manages members and invitations; can view roles and the organization.",
+    description:
+      "Manages members and invitations; can view roles and the organization.",
     statements: [
       allow("organization", "read"),
       allow("organization_user", "*"),
@@ -56,6 +58,19 @@ export const SYSTEM_ROLES: readonly SystemRoleDefinition[] = [
       ...PERMISSION_CATALOG.filter((e) => e.actions.includes("list")).map((e) =>
         allow(e.resource as PermissionStatement["resource"], "list")
       ),
+      // Mode access (SPEC 4.6): derived from the registry, never a hard-coded list. A mode that
+      // opts out of Viewer visibility (POS) and a planned or retired mode get no grant.
+      ...APP_MODES.filter(
+        (m) =>
+          m.viewerDefaultAccess &&
+          m.status !== "planned" &&
+          m.status !== "retired"
+      ).map((m): PermissionStatement => ({
+        effect: "allow",
+        resource: "mode",
+        action: "access",
+        resourceId: m.id,
+      })),
     ],
   },
 ]
