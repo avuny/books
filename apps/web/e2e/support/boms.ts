@@ -65,8 +65,10 @@ export async function seedBillOfMaterials(
       ...extra,
     })
   const componentName = `Panel ${tag}`
+  const screwName = `Screw ${tag}`
   const outputName = `Cabinet ${tag}`
   const panel = await makeItem(componentName)
+  const screw = await makeItem(screwName)
   // The BOM service rejects an output item that is not marked as assembled (R2).
   const cabinet = await makeItem(outputName, { canAssembled: true })
 
@@ -93,9 +95,10 @@ export async function seedBillOfMaterials(
       outputItemId: cabinet.id,
       outputUnitId: unit.id,
       outputQty: "1",
+      // Two distinct components: the service rejects the same item twice (BOM_COMPONENT_DUPLICATE).
       lines: [
         { itemId: panel.id, unitId: unit.id, quantity: "2", scrapPercent: "0" },
-        { itemId: panel.id, unitId: unit.id, quantity: "1", scrapPercent: "5" },
+        { itemId: screw.id, unitId: unit.id, quantity: "4", scrapPercent: "5" },
       ],
       costLines: [{ costTypeId: labor.id, amountMinor: "500", scalesWithQty: true }],
     }
