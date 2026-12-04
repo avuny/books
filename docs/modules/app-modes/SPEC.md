@@ -5,6 +5,8 @@
 > Platforms: Web and mobile (shared domain model; independent platform release)  
 > Scope: Cross-cutting application-shell capability
 
+> **AMENDMENT A (2026-12-05, Proposed).** Modes and dashboard widgets become configured data, not a code-only registry. This supersedes section 6.1 to 6.3 (registry location and fields), the "dashboard is shared, not a mode" statement in 1.2, and the fixed seven-mode list in 2.2. See [ADR-2026-12-05](../../decisions/ADR-2026-12-05-app-modes-as-data.md) and Appendix A below. Authorization rules in section 4 are unchanged: a mode never grants permission. Not accepted until the owner answers the ADR questions; implementation of the old registry-dependent phases is paused on acceptance.
+
 ## 0. Agent reading order and authority
 
 Before implementation, read:
@@ -40,7 +42,7 @@ Initial mode concepts:
 
 A mode has its own landing destination, navigation sections and platform-specific primary navigation. Web and mobile share the same mode IDs, business meaning, ownership and authorization rules while rendering platform-appropriate navigation.
 
-The organization overview/dashboard and global Settings remain shared application areas, not operational modes. Tax remains cross-functional, not a standalone mode.
+The organization overview/dashboard and global Settings remain shared application areas, not operational modes. (Amended by Amendment A: the dashboard route is shared, but its widget set is configured per mode.) Tax remains cross-functional, not a standalone mode.
 
 ### 1.3 Governing principle
 
@@ -745,3 +747,30 @@ The design adopts separation and navigation patterns, not another product's comp
 
 ---
 End of specification.
+
+
+## Appendix A. Modes and widgets as data (Amendment A, Proposed)
+
+### A.1 Layers
+- **Destination catalog (code)**: destination id, module, route, `permissionKeys`, readiness, offline kind. Source of truth for what pages exist.
+- **Modes (data)**: `app_mode` (id slug, labels en/ar, description, icon, order, status, layout `standard|pos`, home destination, `is_system`, hidden), `app_mode_section`, `app_mode_destination` (mode, destination id, section, order, primary flag), `app_mode_widget` (mode, widget id, order, size). Scoped by organization.
+- **System modes**: inventory, sales, pos, purchasing, accounting, crm, people, plus `erp` (all destinations and widgets). Seeded, editable, hideable, not deletable.
+- **Custom modes**: created, edited, deleted by a member with `manage:app-mode`.
+
+### A.2 Rules
+1. A mode lists catalog destinations only. Unknown or unreleased destination ids are rejected on save.
+2. Mode lists never change authorization. Resolver output is the intersection of (mode list) and (entitlement) and (permission). `access:mode` decides selectable modes.
+3. At least one selectable mode must remain; `erp` cannot be hidden.
+4. Delete (custom only): in one transaction remove the mode, remove or flag `access:mode` statements naming it, record the id as retired. Selected-mode preferences fall back to `erp`.
+5. POS layout stays a code-defined layout. A custom mode cannot use `pos` layout unless it lists only POS destinations (open question for P6).
+6. Every edit is audited and invalidates the navigation cache (7.4).
+7. Reset to defaults restores seeded system modes and removes no custom mode.
+
+### A.3 API (draft)
+`GET/POST /organizations/{orgId}/app-modes`, `GET/PATCH/DELETE /organizations/{orgId}/app-modes/{modeId}`, `PUT .../app-modes/{modeId}/destinations`, `PUT .../app-modes/{modeId}/widgets`, `POST .../app-modes/reset`. `GET /navigation` is unchanged in shape and reads modes through a loader. Catalog endpoints list available destinations and widgets with their permission keys.
+
+### A.4 Admin UI
+One settings page: mode list (create, rename, hide, delete custom), per-mode destination picker grouped by module with section assignment, per-mode widget picker with order. Preview "as this mode". en/ar, light/dark, desktop and mobile, screenshots required.
+
+### A.5 Migration
+Seed migration creates the eight system modes per organization from the current registry, preserving ids so existing `access:mode` statements stay valid. Backfill adds `access:mode erp` wherever a role has wildcard mode access. Append-only, next free migration number.

@@ -173,3 +173,21 @@ Critical: run against real route/service boundaries.
 Use scripts that actually exist in the current package.json files. At minimum, identify and run applicable contracts typecheck/tests/build, role unit/integration tests, server unit/integration tests with test DB, OpenAPI/client generation, web typecheck/lint/unit/e2e, mobile typecheck/lint/unit/dev-build smoke, locale parity and Drizzle schema/migration generation/diff.
 
 Record exact command, exit status and concise result in PROGRESS.md. Tests written but not run must be marked not run, not passed.
+
+
+## 12. Amendment A: modes and widgets as data (Proposed)
+
+| Area | Test |
+|---|---|
+| Seed | Migration seeds 8 system modes per organization; ids unchanged; existing `access:mode` statements still resolve. |
+| CRUD | Create, rename, hide custom and system modes; delete custom only; deleting a system mode returns 4xx. |
+| Delete | Deleting a custom mode removes or flags role statements naming it in one transaction; selected-mode preference falls back to `erp`; id lands in the retired list and cannot be recreated. |
+| Hidden | A hidden system mode is not selectable; `erp` cannot be hidden; at least one selectable mode remains. |
+| Authority | A mode listing a destination never exposes it without entitlement and permission. API for that destination still returns 403. |
+| Catalog | Saving an unknown or unreleased destination or widget id is rejected. |
+| Permission | `manage:app-mode` required for every write; member without it gets 403; edits audited. |
+| Tenancy | Org A edits never appear in org B navigation. |
+| Cache | A mode edit invalidates the navigation response for that org. |
+| ERP | `erp` shows every destination and widget the member is permitted to see, nothing else. |
+| Reset | Reset restores system modes and keeps custom modes. |
+| UI | Admin page and mode switcher: en/ar, light/dark, desktop/mobile screenshots inspected. |

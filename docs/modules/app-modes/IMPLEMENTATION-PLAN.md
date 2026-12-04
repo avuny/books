@@ -4,6 +4,19 @@
 > Status: Planned; documentation baseline only  
 > Delivery: small, independently reviewable slices
 
+> **AMENDMENT A (2026-12-05, Proposed): re-scope for modes as data.** See ADR-2026-12-05. Until the owner accepts, do not start work that imports `APP_MODES` for mode lists.
+>
+> | Phase | Change |
+> |---|---|
+> | P1 | Merged registry is split. New task set: catalog split (destinations stay in code), mode tables and seed migration, `manage:app-mode` permission, loader, slug id schema. Bot-002. |
+> | P2 | Role editor Mode Access rows read modes from the API. Backfill reads seeded modes. #724 strings stay valid. |
+> | P3 | Navigation service reads modes through the loader. Response shape unchanged. Bot-008. |
+> | P3b (new) | Mode and widget admin API plus admin settings page, with screenshots. Bot-002/003 for API, Bot-004 for web. |
+> | P4 | Web shell consumes the navigation API only. Paused until P1 re-scope merges. Bot-004. |
+> | P5, P6 | Mobile shell and POS workspace consume the API only. Paused until P1 re-scope merges. Bot-009. |
+> | Dashboard (new) | Widget catalog with permission keys, `app_mode_widget` assignment, per-mode layout on `/layout`. After P1. |
+> | P7 | Adds delete-mode with grants, hidden system mode, unauthorized widget, reset-to-defaults regression. |
+
 ## 1. Execution rules
 
 This plan converts the SPEC into repository tasks. Contracts and tests come first; then RBAC/backfill, backend navigation, web shell, mobile shell, POS specialization and release hardening.

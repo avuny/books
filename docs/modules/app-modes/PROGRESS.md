@@ -11,6 +11,8 @@
 | Tasks done    | 3 / 75 (read-only audit preparation only)                                |
 | Gates passed  | 0 / 8                                                                    |
 
+> **2026-12-05, owner decision:** modes and dashboard widgets become configured data (ADR-2026-12-05, Proposed). P1 registry (#639) and P2 permissions (#645, #646, #648) are merged against the code registry and will be re-scoped. P4 to P6 are paused on acceptance. See IMPLEMENTATION-PLAN amendment A.
+
 ## How to resume
 
 1. Read root and relevant package/app AGENTS.md files.

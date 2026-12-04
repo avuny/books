@@ -180,3 +180,16 @@ Light and dark through the existing `next-themes` setup. The dark theme uses lay
 4. Fiscal year start: calendar year in v1 (recommended) or a per organization setting.
 5. Digits in Arabic: Latin (recommended) or Arabic-Indic.
 6. Stock value shown only to `read:accounting` holders (recommended), until the costing permission from the inventory costing work exists.
+
+
+## 13. Per-mode dashboards (Amendment, Proposed 2026-12-05)
+
+Owner decision (Khaled, 2026-12-05 01:00): each app mode has its own dashboard and an admin assigns different widgets to different modes. See [ADR-2026-12-05](../../decisions/ADR-2026-12-05-app-modes-as-data.md) and App Modes SPEC Appendix A.
+
+1. One dashboard route. The selected mode decides the widget set and order. The `erp` mode shows every widget.
+2. The widget catalog stays in code: id, data source, permission keys. Widget-to-mode assignment (order, size) is data in `app_mode_widget`, per organization.
+3. `/layout` takes the mode (default: the member's selected mode) and returns only widgets that are assigned to the mode AND permitted for the member. The permission rules in section 5 are unchanged. A mode never grants data access, and a widget the member cannot see is omitted, not blurred.
+4. Widget endpoints keep their own server-side permission checks and do not trust the layout.
+5. Modes with no assigned widgets show an empty-state with a link to the overview.
+6. Tests: per-mode layout, mode change, unauthorized widget omitted, `erp` equals the union, cache invalidation on assignment change, en/ar, light/dark, desktop/mobile screenshots.
+7. Build starts after the App Modes P1 data re-scope merges.
