@@ -55,6 +55,9 @@ const INFRA_DIRS = new Set([
   "otp",
   "shared",
   "sidebar",
+  // Mode-aware navigation shell (App Modes SPEC 7): cross-cutting read of
+  // registry + entitlements + permissions, like the sidebar it replaces.
+  "navigation",
   "users",
 ])
 

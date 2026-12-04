@@ -2,6 +2,7 @@
   "admin": "/admin",
   "auth": "/auth",
   "geo": "/geo",
+  "navigation": "/organizations",
   "organization": "/organizations",
   "organization-invitation": "/organization-invitations",
   "organization-user": "/organization-users",
