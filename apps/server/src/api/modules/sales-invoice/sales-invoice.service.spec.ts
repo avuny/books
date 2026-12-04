@@ -28,7 +28,7 @@ const deliveryLine = (over: Partial<InvoiceableDeliveryLine> = {}): InvoiceableD
     ...over,
   }) as unknown as InvoiceableDeliveryLine
 
-function setup(opts: { allowed?: boolean; credited?: boolean; arInvoices?: any[]; statement?: any; ledger?: string; lines?: InvoiceableDeliveryLine[]; orderStatus?: string; paid?: boolean; payments?: any; quota?: any; tax?: FakeTax } = {}) {
+function setup(opts: { allowed?: boolean; credited?: boolean; arInvoices?: any[]; statement?: any; ledger?: string; lines?: InvoiceableDeliveryLine[]; orderStatus?: string; noOrder?: boolean; paid?: boolean; payments?: any; quota?: any; tax?: FakeTax } = {}) {
   const invoices = new Map<string, any>()
   const lines = opts.lines ?? [deliveryLine()]
   const counters: Record<string, string> = { "sol-1": "0" }
@@ -56,8 +56,9 @@ function setup(opts: { allowed?: boolean; credited?: boolean; arInvoices?: any[]
     deleteById: async (_o: string, id: string) => void invoices.delete(id),
     loadDeliveryLines: async (_o: string, ids: string[]) => lines.filter((l) => ids.includes(l.line.id)),
     loadDeliveryForInvoicing: async () => lines,
+    loadOrderForInvoicing: async () => lines.map((l) => ({ ...l, itemName: "Bolt", unitSymbol: "pc" })),
     customerName: async () => "Acme Trading",
-    findOrder: async () => ({ id: SO, number: "SO-000001", partyId: CUSTOMER, currency: "EGP", status: opts.orderStatus ?? "CONFIRMED" }),
+    findOrder: async () => opts.noOrder ? null : ({ id: SO, number: "SO-000001", partyId: CUSTOMER, currency: "EGP", status: opts.orderStatus ?? "CONFIRMED" }),
   } as unknown as SalesInvoiceRepository
   const postBusinessEvent = vi.fn(async (..._a: any[]) => ({ success: true, data: { id: "je-1" } }))
   const reverseJournalEntry = vi.fn(async (..._a: any[]) => ({ success: true, data: { id: "je-2" } }))
@@ -83,6 +84,59 @@ function setup(opts: { allowed?: boolean; credited?: boolean; arInvoices?: any[]
 }
 
 describe("sales invoice service", () => {
+  describe("listInvoiceableLines", () => {
+    const DL2 = "33333333-3333-4333-8333-333333333333"
+    const second = (over: Partial<InvoiceableDeliveryLine> = {}) =>
+      deliveryLine({
+        line: { id: DL2, lineNo: 1, itemId: "item-2", unitId: "unit-1", baseUnitFactorSnapshot: "1", quantity: "5", baseQuantity: "5" } as any,
+        delivery: { id: "dl-2", number: "DEL-000002", status: "POSTED", partyId: CUSTOMER, currency: "EGP", salesOrderId: SO },
+        ...over,
+      })
+
+    it("refuses without permission", async () => {
+      const { service } = setup({ allowed: false })
+      const res = await service.listInvoiceableLines(ACTOR, ORG, SO)
+      expect(res.success).toBe(false)
+    })
+
+    it("fails when the order does not exist", async () => {
+      const { service } = setup({ noOrder: true })
+      const res = await service.listInvoiceableLines(ACTOR, ORG, SO)
+      expect(res.success).toBe(false)
+      if (!res.success) expect(res.error).toBe("SALES_INVOICE_SALES_ORDER_NOT_FOUND")
+    })
+
+    it("lists lines from several deliveries with names and the uninvoiced quantity", async () => {
+      const { service } = setup({ lines: [deliveryLine({ invoicedBaseQty: "4" }), second()] })
+      const res = await service.listInvoiceableLines(ACTOR, ORG, SO)
+      expect(res.success).toBe(true)
+      if (!res.success) return
+      expect(res.data.salesOrderNumber).toBe("SO-000001")
+      expect(res.data.currency).toBe("EGP")
+      expect(res.data.lines.map((l) => [l.salesDeliveryNumber, l.deliveredQuantity, l.uninvoicedQuantity])).toEqual([
+        ["DEL-000001", "10", "6"],
+        ["DEL-000002", "5", "5"],
+      ])
+      expect(res.data.lines[0]?.itemName).toBe("Bolt")
+      expect(res.data.lines[0]?.unitSymbol).toBe("pc")
+    })
+
+    it("leaves out lines that are fully invoiced", async () => {
+      const { service } = setup({ lines: [deliveryLine({ invoicedBaseQty: "10" }), second()] })
+      const res = await service.listInvoiceableLines(ACTOR, ORG, SO)
+      expect(res.success).toBe(true)
+      if (!res.success) return
+      expect(res.data.lines.map((l) => l.salesDeliveryId)).toEqual(["dl-2"])
+    })
+
+    it("returns an empty list when nothing is delivered yet", async () => {
+      const { service } = setup({ lines: [] })
+      const res = await service.listInvoiceableLines(ACTOR, ORG, SO)
+      expect(res.success).toBe(true)
+      if (res.success) expect(res.data.lines).toEqual([])
+    })
+  })
+
   it("refuses without permission", async () => {
     const { service } = setup({ allowed: false })
     const res = await service.createFromDelivery(ACTOR, ORG, "dl-1", { invoiceDate: "2026-11-26" })

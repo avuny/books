@@ -26,6 +26,8 @@ import {
   type CreateSalesInvoiceFromDeliveryInput,
   type CreateSalesInvoiceInput,
   type CreateSalesReceiptInput,
+  type InvoiceableDeliveryLineDto,
+  type InvoiceableOrderLinesDto,
   type SalesReceiptDto,
   type ReverseSalesInvoiceInput,
   type SalesInvoiceDto,
@@ -309,6 +311,40 @@ export function createSalesInvoiceService(deps: SalesInvoiceServiceDeps) {
     async create(actorId: string, orgId: string, input: CreateSalesInvoiceInput): Promise<Result<SalesInvoiceDto, Code>> {
       if (!(await can(actorId, P.CREATE, orgId))) return forbidden()
       return createFor(actorId, orgId, input.salesOrderId, input, input.lines)
+    },
+
+    /**
+     * What is still uninvoiced across all posted deliveries of one order, in each delivery line's own unit.
+     * Reads only; the picker turns a selection into a normal create-invoice request, which re-checks everything.
+     */
+    async listInvoiceableLines(
+      actorId: string,
+      orgId: string,
+      salesOrderId: string
+    ): Promise<Result<InvoiceableOrderLinesDto, Code>> {
+      if (!(await can(actorId, P.CREATE, orgId))) return forbidden()
+      const order = await repo.findOrder(orgId, salesOrderId)
+      if (!order) return failWith(Err.SALES_INVOICE_SALES_ORDER_NOT_FOUND)
+      const rows = await repo.loadOrderForInvoicing(orgId, salesOrderId)
+      const lines: InvoiceableDeliveryLineDto[] = []
+      for (const r of rows) {
+        const left = uninvoicedBaseQty(r)
+        if (!isPositiveQty(left)) continue
+        lines.push({
+          salesDeliveryId: r.delivery.id,
+          salesDeliveryNumber: r.delivery.number,
+          salesDeliveryLineId: r.line.id,
+          lineNo: r.line.lineNo,
+          itemId: r.line.itemId,
+          itemName: r.itemName,
+          unitId: r.line.unitId,
+          unitSymbol: r.unitSymbol,
+          deliveredQuantity: r.line.quantity,
+          uninvoicedQuantity:
+            cmpQty(left, r.line.baseQuantity) === 0 ? r.line.quantity : mulQty(left, divFactor(r.line.baseUnitFactorSnapshot)),
+        })
+      }
+      return ok({ data: { salesOrderId: order.id, salesOrderNumber: order.number, currency: order.currency, lines } })
     },
 
     /** Invoices what is still uninvoiced on one posted delivery, at the order's agreed prices. */

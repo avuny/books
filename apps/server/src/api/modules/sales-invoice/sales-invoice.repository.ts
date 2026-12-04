@@ -337,6 +337,30 @@ export function createSalesInvoiceRepository({ db }: { db: DB }): SalesInvoiceRe
       return deliveryRows(ex(tx), orgId, eq(salesDeliveryLines.salesDeliveryId, deliveryId), false)
     },
 
+    async loadOrderForInvoicing(orgId, salesOrderId, tx) {
+      const rows = await deliveryRows(
+        ex(tx),
+        orgId,
+        and(eq(salesDeliveries.salesOrderId, salesOrderId), eq(salesDeliveries.status, "POSTED")),
+        false
+      )
+      if (rows.length === 0) return []
+      const itemIds = [...new Set(rows.map((r) => r.line.itemId))]
+      const unitIds = [...new Set(rows.map((r) => r.line.unitId))]
+      const itemRows = await ex(tx)
+        .select({ id: items.id, name: items.name })
+        .from(items)
+        .where(and(eq(items.orgId, orgId), inArray(items.id, itemIds)))
+      const unitRows = await ex(tx).select({ id: units.id, symbol: units.symbol }).from(units).where(inArray(units.id, unitIds))
+      const itemName = new Map(itemRows.map((r) => [r.id, r.name]))
+      const unitSymbol = new Map(unitRows.map((r) => [r.id, r.symbol]))
+      return rows.map((r) => ({
+        ...r,
+        itemName: itemName.get(r.line.itemId) ?? null,
+        unitSymbol: unitSymbol.get(r.line.unitId) ?? null,
+      }))
+    },
+
     async customerName(orgId, partyId, tx) {
       const [r] = await ex(tx)
         .select({ name: parties.displayName })

@@ -44,6 +44,12 @@ export interface InvoiceableDeliveryLine {
   invoicedBaseQty: string
 }
 
+/** An invoiceable delivery line with display names, for the order-level picker. */
+export interface InvoiceableOrderLine extends InvoiceableDeliveryLine {
+  itemName: string | null
+  unitSymbol: string | null
+}
+
 export interface SalesInvoiceListFilter {
   status?: "DRAFT" | "POSTED" | "REVERSED"
   partyId?: string
@@ -109,6 +115,8 @@ export interface SalesInvoiceRepository {
   ): Promise<InvoiceableDeliveryLine[]>
   /** Every line of one delivery, for create-from-delivery. */
   loadDeliveryForInvoicing(orgId: string, deliveryId: string, tx?: Tx): Promise<InvoiceableDeliveryLine[]>
+  /** Every line of every POSTED delivery of one order, with names and the quantity already invoiced. */
+  loadOrderForInvoicing(orgId: string, salesOrderId: string, tx?: Tx): Promise<InvoiceableOrderLine[]>
   /** Current display name of a customer, for the invoice snapshot. */
   customerName(orgId: string, partyId: string, tx?: Tx): Promise<string | null>
   /** Sales order header facts the invoice needs. */

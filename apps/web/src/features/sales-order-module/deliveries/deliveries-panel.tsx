@@ -14,7 +14,7 @@ import {
   DialogTitle,
 } from "@workspace/ui/components/dialog"
 
-import { CreateInvoiceFromDeliveryDialog, SalesReceiptDialog, useSalesInvoiceAbilities } from "../../sales-invoice-module"
+import { CreateInvoiceFromDeliveryDialog, CreateInvoiceFromOrderDialog, SalesReceiptDialog, useSalesInvoiceAbilities } from "../../sales-invoice-module"
 import type { SalesOrderDto } from "../types"
 import {
   useCreateDeliveryMutation,
@@ -37,6 +37,7 @@ export function DeliveriesPanel({ orgId, order }: Props) {
   const { t: ti } = useTranslation("sales-invoice")
   const [invoicing, setInvoicing] = useState<DeliveryDto | null>(null)
   const [receipting, setReceipting] = useState<DeliveryDto | null>(null)
+  const [invoicingOrder, setInvoicingOrder] = useState(false)
   const { deliveries } = useSalesDeliveries(orgId, order.id)
   const createMutation = useCreateDeliveryMutation(orgId, order.id)
   const postMutation = usePostDeliveryMutation(orgId, order.id)
@@ -52,6 +53,7 @@ export function DeliveriesPanel({ orgId, order }: Props) {
   const [rows, setRows] = useState<Record<string, string>>({})
 
   const open = openDeliveryLines(order)
+  const postedCount = deliveries.filter((d) => d.status === "POSTED").length
   const canDeliver = order.status === "CONFIRMED" && abilities.canCreateDelivery && open.length > 0
 
   const fail = (e: unknown) => setError(parseApiError(e).message || null)
@@ -101,11 +103,18 @@ export function DeliveriesPanel({ orgId, order }: Props) {
     <section className="flex flex-col gap-2">
       <div className="flex items-center justify-between">
         <h2 className="text-sm font-semibold text-foreground">{t("ui.title")}</h2>
-        {canDeliver ? (
-          <Button size="sm" onClick={startCreate}>
-            {t("ui.new")}
-          </Button>
-        ) : null}
+        <div className="flex gap-2">
+          {postedCount >= 2 && invoiceAbilities.canCreateInvoice ? (
+            <Button size="sm" variant="outline" onClick={() => setInvoicingOrder(true)}>
+              {ti("ui.fromOrder.open")}
+            </Button>
+          ) : null}
+          {canDeliver ? (
+            <Button size="sm" onClick={startCreate}>
+              {t("ui.new")}
+            </Button>
+          ) : null}
+        </div>
       </div>
       {error && !creating && !reversing ? <p className="text-sm text-destructive">{error}</p> : null}
       {deliveries.length === 0 ? (
@@ -163,6 +172,17 @@ export function DeliveriesPanel({ orgId, order }: Props) {
         deliveryId={receipting?.id ?? null}
         deliveryNumber={receipting?.number ?? ""}
         onClose={() => setReceipting(null)}
+        onCreated={(invoiceId) =>
+          navigate({ to: "/organization/$orgId/sales-invoices/$invoiceId", params: { orgId, invoiceId } })
+        }
+      />
+
+      <CreateInvoiceFromOrderDialog
+        orgId={orgId}
+        orderId={order.id}
+        orderNumber={order.number}
+        open={invoicingOrder}
+        onClose={() => setInvoicingOrder(false)}
         onCreated={(invoiceId) =>
           navigate({ to: "/organization/$orgId/sales-invoices/$invoiceId", params: { orgId, invoiceId } })
         }
