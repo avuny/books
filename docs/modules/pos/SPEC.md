@@ -13,12 +13,12 @@
 Before implementation, read:
 
 1. Root AGENTS.md and the relevant contracts, database, server and web AGENTS.md files.
-2. [App Modes SPEC](../app-modes/SPEC.md), [Operational Branches SPEC](../operational-branches/SPEC.md) and [Treasury SPEC](../treasury/SPEC.md).
-3. Existing Sales Order, Sales Delivery, Sales Invoice & Customer Payment, Sales Return, Inventory Transfer and Accounting specifications.
-4. The source files listed in §2.4 and this document.
-5. The current phase in IMPLEMENTATION-PLAN.md and PROGRESS.md.
+2. [Shared ERP Foundations](../../architecture/SHARED-ERP-FOUNDATIONS.md) for the global branch and financial-service ownership rules.
+3. [App Modes SPEC](../app-modes/SPEC.md), [Operational Branches SPEC](../operational-branches/SPEC.md) and [Financial Operations/Treasury SPEC](../treasury/SPEC.md).
+4. Existing Sales Order, Sales Delivery, Sales Invoice & Customer Payment, Sales Return, Inventory Transfer and Accounting specifications.
+5. The source files listed in §2.4 and this document, then the current phase in IMPLEMENTATION-PLAN.md and PROGRESS.md.
 
-This document owns the cashier experience, register/shift operations and POS-specific orchestration/context. Existing sales documents, stock movement, valuation, payment and journal services remain authoritative for their domains. Where a conflict appears, record it in PROGRESS.md before changing a contract.
+This document owns only the cashier experience, register/shift operations and POS-specific orchestration/context. Operational Branches and Financial Operations are organization-wide foundations consumed by POS in the same way as other ERP modules. POS must not define branch semantics, create a second payment-method/account catalogue or own general cash/bank balances. Existing Sales documents, stock movement, valuation, payment allocation and journal services remain authoritative for their domains. Where a conflict appears, record it in PROGRESS.md before changing a contract.
 
 ## 1. Goals and non-goals
 
