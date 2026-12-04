@@ -89,6 +89,7 @@ Q8, Q11, Q12, Q13: see README section 5. Q8 and Q12 are decided (owner, 2026-12-
 | 2026-12-04 | P8-01 | CI on #695 (typecheck, unit, API integration, platform API, web e2e) | All green after the I6 fix. I1 to I5 passed against real posted and reversed orders in both suites; I6 needed the item row compared with the batch ledger summed at its location. |
 | 2026-12-04 | P8-01 | CI on #697 | Job spec green: other crons ignored (including the costing one), ok and failing runs logged, a throwing check not swallowed. |
 | 2026-12-04 | P8-01 | CI on #699 | Report specs green: summary totals, cost per base unit in integer minor units, not-found path, usage passthrough, permission denial, and the empty shapes on a fresh organization. |
+| 2026-12-04 | P8-02 / S5 | CI and screenshot review on #718 | Typecheck, unit, both API integration suites and both web e2e shards green. 32 screenshots inspected (four screens, en/ar, light/dark, desktop and 390px). The review caught cost per unit rendering as 0.00 because the endpoint sends minor units with 6 decimals of a minor unit; fixed with a lib test and an e2e assertion on the real amount. |
 
 ## Owner decision record (2026-12-01)
 Owner reply (WhatsApp wamid.HBgMMjAxMDI3MTAyNjgzFQIAEhggQUNGNjVEMzQ0NERFMzMwN0VBQTc3MDE4RjNEQjA1QkYA, 2026-12-01 06:11 EET): "All defaults: 5a 6a 8a 10a 12a". The options below were offered in the questions sent 2026-11-30 14:03 EET (WhatsApp wamid.HBgMMjAxMDI3MTAyNjgzFQIAERgSRTVFNzI4QjhGODI3NTFBMUVFAA and the two messages after it). Letters map to the exact option text:
