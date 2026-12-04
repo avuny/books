@@ -41,6 +41,13 @@ test("money widgets distinguish loading, failure and real zero, then retry real 
     })
   })
   await page.goto(`/organization/${org.id}`)
+  // The grid only mounts once the layout query resolves, and the widget requests are gated
+  // below, so every card is guaranteed to be in the loading state once the grid is attached.
+  // Waiting here rather than on the first KPI with the default 5s is what failed when the
+  // layout read was slow on a retried attempt.
+  await expect(page.getByTestId("dashboard-grid")).toBeAttached({
+    timeout: 30_000,
+  })
   const ids = [
     "income",
     "expenses",
@@ -71,8 +78,44 @@ test("money widgets distinguish loading, failure and real zero, then retry real 
     contentType: "image/png",
   })
   await page.unroute(pattern)
+  // Retrying re-renders the card, which detaches the button mid-click, so click until no error
+  // card is left - but bound it, so a widget that keeps failing reports which ones instead of
+  // burning the whole test timeout on a `while` loop.
   const buttons = page.getByRole("button", { name: t("ui.retry"), exact: true })
-  while (await buttons.count()) await buttons.first().click()
+  try {
+    await expect
+      .poll(
+        async () => {
+          const pending = await buttons.count()
+          if (pending > 0)
+            await buttons
+              .first()
+              .click({ timeout: 2_000 })
+              .catch(() => {})
+          return pending
+        },
+        {
+          timeout: 30_000,
+          message: "widgets leave the error state after retry",
+        }
+      )
+      .toBe(0)
+  } catch (error) {
+    const states = await page
+      .locator('[data-testid^="kpi-"], [data-testid^="widget-"]')
+      .evaluateAll((els) =>
+        els.map(
+          (el) =>
+            `${el.getAttribute("data-testid")}=${el.getAttribute("data-state")}`
+        )
+      )
+    throw new Error(
+      `widgets still in error after retry: ${states.join(", ")}`,
+      {
+        cause: error,
+      }
+    )
+  }
   await expect(
     page.locator('[data-state="loading"], [data-state="error"]')
   ).toHaveCount(0)
