@@ -28,10 +28,10 @@ For the current shared ERP initiative, start from:
 
 - Khaled is the product owner and controls priorities, assignments, cross-team conflict resolution, owner decisions and releases.
 - Issues are intentionally created **unassigned**. Do not assume an area label means ownership.
-- Khaled may assign any issue to a bot or human developer. A qualified contributor may also request/claim an open issue when the owner has not assigned it.
-- Use GitHub Assignees for the current accountable contributor. For a bot, add the corresponding existing `bot:Avuny-Bot-00N` label only when that bot is actually assigned.
+- Khaled assigns issues to bots or human developers. An unassigned issue is intentionally awaiting owner allocation; it is not a general invitation to start. A human may request assignment/claim in an issue comment and start only after owner confirmation. Bots must follow root AGENTS.md: if an issue has neither their assignee nor their bot label, ask on the issue and wait; do not self-assign from an unassigned pool.
+- Use GitHub Assignees for the current accountable contributor. For a bot, add the corresponding existing `bot:Avuny-Bot-00N` label only when that bot is actually assigned. Area labels describe scope, not ownership.
 - One contributor should own one bounded issue at a time unless Khaled explicitly approves parallel work.
-- Reviewers are separate from implementers; follow the repository's bot coordination/review rules in root AGENTS.md and `.agents/rules/70-bot-coordination.md`.
+- Reviewers are separate from implementers; follow the repository's bot coordination/review rules in root AGENTS.md and `.agents/rules/70-bot-coordination.md`. Use `.agents/skills/pull-request-review/SKILL.md` for independent review.
 
 ## 3. Start / claim protocol
 
@@ -42,13 +42,13 @@ Before changing code:
 3. Read the linked SPEC, IMPLEMENTATION-PLAN, PROGRESS and TEST-PLAN, plus root and all relevant package/app AGENTS.md files.
 4. Inspect current `dev` code, migrations, tests, open PRs and related issues. Do not implement a stale assumption from the docs without verifying current code.
 5. Check whether another contributor already claimed the issue or is editing the same contracts, schemas, generated clients or migration journal.
-6. Assign the issue to yourself only when permitted/appropriate, add the relevant bot label only for a bot, and comment:
+6. Verify assignment before starting. A bot works only when the assignee or bot label names that bot; if neither exists, ask on the issue and wait for Khaled's confirmation. A human developer requests assignment/confirmation first. Once ownership is explicit, comment:
    - `Status: In Progress`
    - `Owner: @handle (or Bot-00N)`
    - `Plan: ...`
    - `Branch: ...` once created
    - `Next checkpoint: ...`
-7. Create a bounded branch from latest `dev`. One issue should normally correspond to one reviewable PR.
+7. Create a bounded branch from latest `dev` using `.agents/skills/branch-pr-lifecycle/SKILL.md` (recommended: `feat/<issue>-<slug>`, `fix/<issue>-<slug>`, `docs/<issue>-<slug>` or `chore/<issue>-<slug>`). One issue should normally correspond to one reviewable PR.
 
 If you cannot claim it, do not edit overlapping files. Pick another unblocked issue and notify Khaled when assignment is unclear.
 
@@ -83,7 +83,7 @@ For an owner decision, add the existing `needs-owner-decision` label and post th
 
 Every implementation PR must:
 
-1. Include `Refs #ISSUE_NUMBER` in its body (use `Closes #ISSUE_NUMBER` only when the issue will truly be Done on merge).
+1. Include `Refs #ISSUE_NUMBER` in its body (use `Closes #ISSUE_NUMBER` only when the issue will truly be Done on merge), and use `.github/PULL_REQUEST_TEMPLATE.md`.
 2. Name the phase/slice and summarize scope, out-of-scope items, migration safety, tests and remaining risks.
 3. Update the relevant module `PROGRESS.md` in the same PR:
    - phase/status board;
