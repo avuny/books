@@ -5,20 +5,18 @@
 | Version | 1.0 · 2026-12-04 |
 | Status | proposed implementation baseline |
 | Owner | Avuny product / engineering |
-| Depends on | Organization, Warehouse, Inventory, Inventory Transfer, Costing, RBAC, Accounting, POS, Treasury, Tax |
+| Depends on | Organization, Warehouse, Inventory, Sales, Purchasing, AR/AP, Inventory Transfer, Costing, RBAC, Accounting, HR/Expenses/Payroll, Fixed Assets, Tax, Financial Operations/Treasury, POS |
 
 ## 0. Reading order and authority
 
 Before implementation, read root and relevant package/server/web AGENTS.md files, then:
-- [POS SPEC](../pos/SPEC.md)
-- [Treasury SPEC](../treasury/SPEC.md)
-- Warehouse and Warehouse Location specifications
-- Inventory Transfer and Inventory Costing specifications
-- Accounting server specification
-- HR / Org Structure specifications to understand the existing HR-only branch model
-- The source files in §2.5.
+- [Shared ERP Foundations](../../architecture/SHARED-ERP-FOUNDATIONS.md) for the enterprise-wide branch attribution matrix and cross-module ownership rules.
+- Warehouse and Warehouse Location specifications, Inventory Transfer and Inventory Costing specifications.
+- Sales, Purchasing, Customer/Vendor Payment, Returns and Accounting specifications.
+- HR / Expenses / Payroll, Fixed Assets and Tax specifications where implemented.
+- [Financial Operations/Treasury SPEC](../treasury/SPEC.md), [POS SPEC](../pos/SPEC.md) and the source files in §2.5.
 
-This document defines an operating unit within one Avuny Organization. It does not define legal entity consolidation or replace the organization boundary, warehouse model, location tree, batch model, stock ledger or HR branch work unit.
+This document defines an organization-wide operating-unit dimension used by the full ERP. It does not define legal-entity consolidation or replace the organization boundary, warehouse model, location tree, batch model, stock ledger or HR branch work unit. POS is one consumer of this model, not its owner. The Shared ERP Foundations document is authoritative for cross-domain source attribution where this module's examples are narrower.
 
 ## 1. Goals and non-goals
 
@@ -30,7 +28,7 @@ This document defines an operating unit within one Avuny Organization. It does n
 4. Derive branch inventory and stock-movement reporting from the existing location-level stock model.
 5. Add branch access scope independently from RBAC action grants and App Mode access.
 6. Attribute relevant operational documents and accounting lines to the responsible branch.
-7. Connect POS registers, cash drawers, Treasury accounts and branch reporting.
+7. Provide stable branch attribution and access scope for Sales, Purchasing, Inventory, payments, Expenses, Payroll, Fixed Assets, Tax, Accounting reports and POS registers/drawers.
 8. Migrate existing organizations without losing inventory history or hiding existing warehouses.
 9. Keep master Items and Parties organization-wide by default.
 10. Preserve current inventory costing and internal transfer invariants.
@@ -218,7 +216,7 @@ Every list/get/options/create/update/post/reverse/report API handling branch-own
 
 For creation, validate the selected branch against the member scope, then validate that warehouse/register/payment account belongs to or is enabled for that branch. For existing documents, derive branch from the immutable document attribution or physical warehouse ownership. A user cannot change the branch by changing a query parameter.
 
-Shared Items and Parties remain organization-wide in V1. Branch restrictions principally apply to transactions, warehouses, registers, shifts, branch reports, cash drawers and branch-scoped payment operations.
+Shared Items and Parties remain organization-wide in V1. Branch restrictions apply across relevant Sales and Purchasing documents, warehouse/stock operations, AR/AP source allocations, returns, payment operations, expenses, payroll allocations, assets, tax contexts, POS registers/shifts and branch reports. Every domain must derive or validate branch through its own authoritative source context.
 
 ## 5. Accounting design
 
@@ -229,12 +227,18 @@ Do not create a separate chart of accounts for each branch and do not require du
 Use the existing organization chart and accounting mappings. Introduce an optional branch dimension on journal entry lines for new branch-attributable activity, once the accounting team confirms reporting rules.
 
 Line-level attribution is preferred over a header-only branch because a journal may eventually contain multiple branch lines. The business source is authoritative for assigning branch:
-- POS sale and customer receipt: register branch.
-- Delivery/COGS: issuing warehouse branch.
-- Purchase receipt: receiving warehouse branch.
+- Sales order/quotation/invoice: originating commercial branch or line-level branch allocation; a non-POS sale still has a branch.
+- Delivery/COGS: issuing warehouse branch; if fulfillment differs from commercial origin, retain both contexts explicitly.
+- Customer Payment: branch follows each settled invoice allocation; do not force a multi-branch receipt into one branch.
+- Purchase order/bill: responsible buying branch or explicit line allocation; receipt follows receiving warehouse branch.
+- Vendor Payment: branch follows bill allocations; the paying bank account may be shared.
+- POS sale and shift: register branch snapshot (one consumer-specific rule of the general branch model).
 - Warehouse adjustment: affected physical warehouse branch.
 - Transfer: source and destination branches are represented by transfer context; no journal for a normal internal transfer.
-- Payroll and branch expense: responsible branch according to HR/expense source.
+- Sales Return / supplier return: original commercial document branch plus actual restock/dispatch branch where different.
+- Expense/reimbursement and payroll: responsible operational branch or explicit allocation derived through approved HR mapping.
+- Fixed asset: responsible branch/location; depreciation/disposal follows the approved allocation.
+- Tax payment: taxpayer/legal-entity responsibility; add branch only where local tax rules or source transactions require it.
 
 ### 5.2 V1 reporting scope
 
@@ -285,9 +289,11 @@ Inventory pages can filter by All authorized branches or one branch. Warehouse s
 
 No virtual TRANSIT warehouse should appear as an ordinary pickable warehouse merely because a branch filter is selected. Transfer screens show source and destination branch, warehouse and transit state.
 
-### 7.4 Sales, purchasing, treasury and POS
+### 7.4 Cross-module operating context
 
-Sales/Purchasing documents inherit branch from responsible warehouse/operation under document-specific policy. Treasury cash drawers may belong to one branch; bank accounts may be shared. POS register fixes the branch for the shift. Branch cannot be changed mid-shift.
+Branch context is available across Sales, Purchasing, Inventory, AR/AP, Returns, Expenses, Payroll, Fixed Assets, Tax, Accounting reports and POS where the underlying workflow has branch meaning. Each module owns its attribution rules; a single branch selector must not force false single-branch ownership on multi-branch documents.
+
+Sales/Purchasing documents inherit or allocate branch according to their source and fulfillment semantics. Treasury cashboxes/petty-cash funds may be branch-restricted; bank accounts may be shared. Customer/Vendor Payment allocations inherit branches from the invoices/bills they settle, even when one shared bank account pays or receives the money. HR work branches are not operational branches; Expenses/Payroll use an explicit mapping or allocation. POS register fixes the branch for the shift, but POS does not define the branch model.
 
 ## 8. Proposed data model
 
