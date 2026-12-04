@@ -324,10 +324,20 @@ async function pageAs(page: Page, account: Account): Promise<Page> {
   return memberPage
 }
 
-/** Attach a full-page screenshot to the test report (CI artifacts). */
+/**
+ * Attach a full-page screenshot to the test report (CI artifacts).
+ *
+ * `animations: "disabled"` matters: dialogs open with a 100ms fade/zoom, and a
+ * capture taken mid-animation showed the page behind through the panel's opaque
+ * background, which reads as a broken dialog in the artifact.
+ */
 async function snap(page: Page, testInfo: TestInfo, name: string) {
   await testInfo.attach(name, {
-    body: await page.screenshot({ fullPage: true }),
+    body: await page.screenshot({
+      fullPage: true,
+      animations: "disabled",
+      caret: "hide",
+    }),
     contentType: "image/png",
   })
 }
