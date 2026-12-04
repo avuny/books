@@ -173,6 +173,28 @@
       "advancedNote": "{count, plural, one {This role also has # advanced statement (wildcard, deny or record-specific). It is kept as is.} other {This role also has # advanced statements (wildcard, deny or record-specific). They are kept as is.}}"
     }
   },
+  "modeAccess": {
+    "title": "Workspaces",
+    "description": "Choose which workspaces this role can open. Inherit leaves the choice to the member's other roles.",
+    "states": {
+      "inherit": "Inherit",
+      "allow": "Allow",
+      "deny": "Deny",
+      "wildcard-allow": "Opened by every workspace",
+      "wildcard-deny": "Closed for every workspace"
+    },
+    "stateHint": {
+      "inherit": "Inherit does not close the workspace. Another role assigned to the member can still open it.",
+      "allow": "Members with this role can open this workspace.",
+      "deny": "This role closes the workspace, even when another role opens it.",
+      "wildcard-allow": "This role opens every workspace through a wildcard. Individual workspaces can still be closed below.",
+      "wildcard-deny": "This role closes every workspace through a wildcard. Opening one workspace below does not override it."
+    },
+    "warnings": {
+      "mode_without_destination": "This role opens {mode}, but none of its pages are allowed by this role's permissions.",
+      "permission_without_mode": "This role allows {permission}, but {mode} stays closed, so members cannot reach it."
+    }
+  },
   "actions": {
     "create": "Create role",
     "edit": "Edit",
