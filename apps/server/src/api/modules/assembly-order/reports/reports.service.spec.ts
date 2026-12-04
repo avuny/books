@@ -61,6 +61,22 @@ describe("assembly reconciliation", () => {
     expect(res).toMatchObject({ success: false, error: "ROLE_PERMISSION_DENIED" })
   })
 
+  it("checks every organization with assembly orders and names the failing invariants", async () => {
+    const failing = new Set(["org-2"])
+    const rec = {
+      i1: async (orgId: string) => (failing.has(orgId) ? bad : clean),
+      i2: async () => clean,
+      i3: async () => clean,
+      i4: async () => clean,
+      i5: async () => clean,
+      i6: async () => clean,
+      organizationsWithAssemblyOrders: async () => ["org-1", "org-2"],
+    } as unknown as AssemblyReconciliationRepository
+    const out = await service(rec).checkAllOrganizations()
+    expect(out.checked).toBe(2)
+    expect(out.failing).toEqual([{ orgId: "org-2", invariants: ["I1"] }])
+  })
+
   it("runs every invariant for the organization it was asked about", async () => {
     const seen: string[] = []
     const rec = {

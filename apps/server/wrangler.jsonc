@@ -42,8 +42,8 @@
     ]
   },
   // Every 15 minutes: restart jobs nobody is advancing. Daily at 03:17 UTC: expire and delete old import
-  // rows and export files. Two of the five triggers the Free plan allows.
-  "triggers": { "crons": ["*/15 * * * *", "17 3 * * *", "47 3 * * *"] }
+  // rows and export files. Four of the five triggers the Free plan allows.
+  "triggers": { "crons": ["*/15 * * * *", "17 3 * * *", "47 3 * * *", "13 4 * * *"] }
   // R2 (not bound yet, on purpose): add this only after the owner confirms the bucket exists, because a
   // binding to a missing bucket makes the deploy fail.
   // "r2_buckets": [{ "binding": "DATA_EXCHANGE_BUCKET", "bucket_name": "avuny-books-data-exchange" }]

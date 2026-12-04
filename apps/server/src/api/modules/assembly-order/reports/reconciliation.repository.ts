@@ -265,6 +265,14 @@ export function createAssemblyReconciliationRepository({ db }: { db: DB }) {
         ), bad as (select * from item_bad union all select * from batch_bad union all select * from ledger_bad)
         select ref, detail, count(*) over ()::text as total from bad order by ref limit ${LIMIT}`)
     },
+
+    /** Organizations that have at least one assembly order: the scheduled check runs on those only. */
+    async organizationsWithAssemblyOrders(): Promise<string[]> {
+      const rows = rowsOf<{ org_id: string }>(
+        await db.execute(sql`select distinct org_id from assembly_orders order by 1`)
+      )
+      return rows.map((r) => r.org_id)
+    },
   }
 }
 
