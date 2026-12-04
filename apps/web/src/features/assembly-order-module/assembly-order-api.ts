@@ -15,6 +15,10 @@ import {
   useCreateAssemblyOrder,
   useDeleteAssemblyOrder,
   useGetAssemblyOrder,
+  useGetAssemblyOrderCostBreakdown,
+  useGetAssemblyOrderReconciliation,
+  useGetAssemblyOrdersSummary,
+  useGetAssemblyComponentUsage,
   useGetMyPermissions,
   useGetOrganization,
   useListAssemblyCostTypes,
@@ -172,10 +176,72 @@ export function useAssemblyOrderAbilities(orgId: string) {
   }, [snapshot])
 }
 
+/** The organization currency, for reports that carry amounts from more than one order. */
+export function useAssemblyOrderCurrency(orgId: string): string {
+  const org = useGetOrganization(orgId)
+  return org.data?.data?.defaultCurrency ?? "USD"
+}
+
 /** Decimal places of the organization's currency, for cost display. */
 export function useAssemblyOrderCurrencyDigits(orgId: string): number {
-  const org = useGetOrganization(orgId)
-  return currencyDigits(org.data?.data?.defaultCurrency ?? "USD")
+  return currencyDigits(useAssemblyOrderCurrency(orgId))
+}
+
+/* --------------------------------- reports -------------------------------- */
+
+export type AssemblyReportPeriod = { from?: string; to?: string }
+
+export function useAssemblyOrdersSummary(orgId: string, period: AssemblyReportPeriod = {}) {
+  const query = useGetAssemblyOrdersSummary(orgId, {
+    from: period.from || undefined,
+    to: period.to || undefined,
+  })
+  return {
+    summary: query.data?.data ?? null,
+    isLoading: query.isLoading,
+    isFetching: query.isFetching,
+    error: query.error,
+  }
+}
+
+export function useAssemblyComponentUsage(
+  orgId: string,
+  filters: AssemblyReportPeriod & { limit?: number; offset?: number } = {}
+) {
+  const query = useGetAssemblyComponentUsage(orgId, {
+    from: filters.from || undefined,
+    to: filters.to || undefined,
+    limit: filters.limit,
+    offset: filters.offset,
+  })
+  return {
+    usage: query.data?.data ?? null,
+    isLoading: query.isLoading,
+    isFetching: query.isFetching,
+    error: query.error,
+  }
+}
+
+/** The I1 to I6 check. Reads only; the refresh button re-runs it on demand. */
+export function useAssemblyReconciliation(orgId: string, enabled = true) {
+  const query = useGetAssemblyOrderReconciliation(orgId, { query: { enabled } })
+  return {
+    reconciliation: query.data?.data ?? null,
+    isLoading: query.isLoading,
+    isFetching: query.isFetching,
+    error: query.error,
+    refetch: query.refetch,
+  }
+}
+
+/** Materials by component, additional cost by type and the cost per output unit of one order. */
+export function useAssemblyOrderCostBreakdown(orgId: string, orderId: string, enabled = true) {
+  const query = useGetAssemblyOrderCostBreakdown(orgId, orderId, { query: { enabled: enabled && Boolean(orderId) } })
+  return {
+    breakdown: query.data?.data ?? null,
+    isLoading: query.isLoading,
+    error: query.error,
+  }
 }
 
 /** A warehouse the form may pick from; inactive ones are never offered. */

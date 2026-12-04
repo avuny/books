@@ -86,7 +86,9 @@ import { Route as OrganizationOrgIdVendorsIndexRouteImport } from './routes/orga
 import { Route as OrganizationOrgIdVendorsPartyIdRouteImport } from './routes/organization/$orgId/vendors/$partyId'
 import { Route as OrganizationOrgIdWarehousesIndexRouteImport } from './routes/organization/$orgId/warehouses/index'
 import { Route as OrganizationOrgIdAssemblyOrdersCopyOrderIdRouteImport } from './routes/organization/$orgId/assembly-orders/copy.$orderId'
+import { Route as OrganizationOrgIdAssemblyOrdersCostBreakdownOrderIdRouteImport } from './routes/organization/$orgId/assembly-orders/cost-breakdown.$orderId'
 import { Route as OrganizationOrgIdAssemblyOrdersEditOrderIdRouteImport } from './routes/organization/$orgId/assembly-orders/edit.$orderId'
+import { Route as OrganizationOrgIdAssemblyOrdersReportsIndexRouteImport } from './routes/organization/$orgId/assembly-orders/reports/index'
 import { Route as OrganizationOrgIdBomsEditBomIdRouteImport } from './routes/organization/$orgId/boms/edit.$bomId'
 import { Route as OrganizationOrgIdCrmCampaignsIndexRouteImport } from './routes/organization/$orgId/crm/campaigns/index'
 import { Route as OrganizationOrgIdCrmCampaignsCampaignIdRouteImport } from './routes/organization/$orgId/crm/campaigns/$campaignId'
@@ -106,9 +108,9 @@ import { Route as OrganizationOrgIdHrEmployeesIndexRouteImport } from './routes/
 import { Route as OrganizationOrgIdHrEmployeesEmployeeIdRouteImport } from './routes/organization/$orgId/hr/employees/$employeeId'
 import { Route as OrganizationOrgIdHrHolidaysIndexRouteImport } from './routes/organization/$orgId/hr/holidays/index'
 import { Route as OrganizationOrgIdHrHolidaysHolidayIdRouteImport } from './routes/organization/$orgId/hr/holidays/$holidayId'
+import { Route as OrganizationOrgIdHrLeaveTypesIndexRouteImport } from './routes/organization/$orgId/hr/leave-types/index'
 import { Route as OrganizationOrgIdHrLeaveIndexRouteImport } from './routes/organization/$orgId/hr/leave/index'
 import { Route as OrganizationOrgIdHrLeaveLeaveRequestIdRouteImport } from './routes/organization/$orgId/hr/leave/$leaveRequestId'
-import { Route as OrganizationOrgIdHrLeaveTypesIndexRouteImport } from './routes/organization/$orgId/hr/leave-types/index'
 import { Route as OrganizationOrgIdHrOrgChartIndexRouteImport } from './routes/organization/$orgId/hr/org-chart/index'
 import { Route as OrganizationOrgIdHrPositionsIndexRouteImport } from './routes/organization/$orgId/hr/positions/index'
 import { Route as OrganizationOrgIdHrPositionsPositionIdRouteImport } from './routes/organization/$orgId/hr/positions/$positionId'
@@ -567,10 +569,22 @@ const OrganizationOrgIdAssemblyOrdersCopyOrderIdRoute =
     path: '/assembly-orders/copy/$orderId',
     getParentRoute: () => OrganizationOrgIdRouteRoute,
   } as any)
+const OrganizationOrgIdAssemblyOrdersCostBreakdownOrderIdRoute =
+  OrganizationOrgIdAssemblyOrdersCostBreakdownOrderIdRouteImport.update({
+    id: '/assembly-orders/cost-breakdown/$orderId',
+    path: '/assembly-orders/cost-breakdown/$orderId',
+    getParentRoute: () => OrganizationOrgIdRouteRoute,
+  } as any)
 const OrganizationOrgIdAssemblyOrdersEditOrderIdRoute =
   OrganizationOrgIdAssemblyOrdersEditOrderIdRouteImport.update({
     id: '/assembly-orders/edit/$orderId',
     path: '/assembly-orders/edit/$orderId',
+    getParentRoute: () => OrganizationOrgIdRouteRoute,
+  } as any)
+const OrganizationOrgIdAssemblyOrdersReportsIndexRoute =
+  OrganizationOrgIdAssemblyOrdersReportsIndexRouteImport.update({
+    id: '/assembly-orders/reports/',
+    path: '/assembly-orders/reports/',
     getParentRoute: () => OrganizationOrgIdRouteRoute,
   } as any)
 const OrganizationOrgIdBomsEditBomIdRoute =
@@ -687,6 +701,12 @@ const OrganizationOrgIdHrHolidaysHolidayIdRoute =
     path: '/hr/holidays/$holidayId',
     getParentRoute: () => OrganizationOrgIdRouteRoute,
   } as any)
+const OrganizationOrgIdHrLeaveTypesIndexRoute =
+  OrganizationOrgIdHrLeaveTypesIndexRouteImport.update({
+    id: '/hr/leave-types/',
+    path: '/hr/leave-types/',
+    getParentRoute: () => OrganizationOrgIdRouteRoute,
+  } as any)
 const OrganizationOrgIdHrLeaveIndexRoute =
   OrganizationOrgIdHrLeaveIndexRouteImport.update({
     id: '/hr/leave/',
@@ -697,12 +717,6 @@ const OrganizationOrgIdHrLeaveLeaveRequestIdRoute =
   OrganizationOrgIdHrLeaveLeaveRequestIdRouteImport.update({
     id: '/hr/leave/$leaveRequestId',
     path: '/hr/leave/$leaveRequestId',
-    getParentRoute: () => OrganizationOrgIdRouteRoute,
-  } as any)
-const OrganizationOrgIdHrLeaveTypesIndexRoute =
-  OrganizationOrgIdHrLeaveTypesIndexRouteImport.update({
-    id: '/hr/leave-types/',
-    path: '/hr/leave-types/',
     getParentRoute: () => OrganizationOrgIdRouteRoute,
   } as any)
 const OrganizationOrgIdHrOrgChartIndexRoute =
@@ -862,6 +876,7 @@ export interface FileRoutesByFullPath {
   '/organization/$orgId/vendors/': typeof OrganizationOrgIdVendorsIndexRoute
   '/organization/$orgId/warehouses/': typeof OrganizationOrgIdWarehousesIndexRoute
   '/organization/$orgId/assembly-orders/copy/$orderId': typeof OrganizationOrgIdAssemblyOrdersCopyOrderIdRoute
+  '/organization/$orgId/assembly-orders/cost-breakdown/$orderId': typeof OrganizationOrgIdAssemblyOrdersCostBreakdownOrderIdRoute
   '/organization/$orgId/assembly-orders/edit/$orderId': typeof OrganizationOrgIdAssemblyOrdersEditOrderIdRoute
   '/organization/$orgId/boms/edit/$bomId': typeof OrganizationOrgIdBomsEditBomIdRoute
   '/organization/$orgId/crm/campaigns/$campaignId': typeof OrganizationOrgIdCrmCampaignsCampaignIdRoute
@@ -877,6 +892,7 @@ export interface FileRoutesByFullPath {
   '/organization/$orgId/hr/shifts/$shiftId': typeof OrganizationOrgIdHrShiftsShiftIdRoute
   '/organization/$orgId/purchase-orders/edit/$orderId': typeof OrganizationOrgIdPurchaseOrdersEditOrderIdRoute
   '/organization/$orgId/sales-orders/edit/$orderId': typeof OrganizationOrgIdSalesOrdersEditOrderIdRoute
+  '/organization/$orgId/assembly-orders/reports/': typeof OrganizationOrgIdAssemblyOrdersReportsIndexRoute
   '/organization/$orgId/crm/campaigns/': typeof OrganizationOrgIdCrmCampaignsIndexRoute
   '/organization/$orgId/crm/leads/': typeof OrganizationOrgIdCrmLeadsIndexRoute
   '/organization/$orgId/crm/opportunities/': typeof OrganizationOrgIdCrmOpportunitiesIndexRoute
@@ -887,8 +903,8 @@ export interface FileRoutesByFullPath {
   '/organization/$orgId/hr/departments/': typeof OrganizationOrgIdHrDepartmentsIndexRoute
   '/organization/$orgId/hr/employees/': typeof OrganizationOrgIdHrEmployeesIndexRoute
   '/organization/$orgId/hr/holidays/': typeof OrganizationOrgIdHrHolidaysIndexRoute
-  '/organization/$orgId/hr/leave/': typeof OrganizationOrgIdHrLeaveIndexRoute
   '/organization/$orgId/hr/leave-types/': typeof OrganizationOrgIdHrLeaveTypesIndexRoute
+  '/organization/$orgId/hr/leave/': typeof OrganizationOrgIdHrLeaveIndexRoute
   '/organization/$orgId/hr/org-chart/': typeof OrganizationOrgIdHrOrgChartIndexRoute
   '/organization/$orgId/hr/positions/': typeof OrganizationOrgIdHrPositionsIndexRoute
   '/organization/$orgId/hr/shifts/': typeof OrganizationOrgIdHrShiftsIndexRoute
@@ -971,6 +987,7 @@ export interface FileRoutesByTo {
   '/organization/$orgId/vendors': typeof OrganizationOrgIdVendorsIndexRoute
   '/organization/$orgId/warehouses': typeof OrganizationOrgIdWarehousesIndexRoute
   '/organization/$orgId/assembly-orders/copy/$orderId': typeof OrganizationOrgIdAssemblyOrdersCopyOrderIdRoute
+  '/organization/$orgId/assembly-orders/cost-breakdown/$orderId': typeof OrganizationOrgIdAssemblyOrdersCostBreakdownOrderIdRoute
   '/organization/$orgId/assembly-orders/edit/$orderId': typeof OrganizationOrgIdAssemblyOrdersEditOrderIdRoute
   '/organization/$orgId/boms/edit/$bomId': typeof OrganizationOrgIdBomsEditBomIdRoute
   '/organization/$orgId/crm/campaigns/$campaignId': typeof OrganizationOrgIdCrmCampaignsCampaignIdRoute
@@ -986,6 +1003,7 @@ export interface FileRoutesByTo {
   '/organization/$orgId/hr/shifts/$shiftId': typeof OrganizationOrgIdHrShiftsShiftIdRoute
   '/organization/$orgId/purchase-orders/edit/$orderId': typeof OrganizationOrgIdPurchaseOrdersEditOrderIdRoute
   '/organization/$orgId/sales-orders/edit/$orderId': typeof OrganizationOrgIdSalesOrdersEditOrderIdRoute
+  '/organization/$orgId/assembly-orders/reports': typeof OrganizationOrgIdAssemblyOrdersReportsIndexRoute
   '/organization/$orgId/crm/campaigns': typeof OrganizationOrgIdCrmCampaignsIndexRoute
   '/organization/$orgId/crm/leads': typeof OrganizationOrgIdCrmLeadsIndexRoute
   '/organization/$orgId/crm/opportunities': typeof OrganizationOrgIdCrmOpportunitiesIndexRoute
@@ -996,8 +1014,8 @@ export interface FileRoutesByTo {
   '/organization/$orgId/hr/departments': typeof OrganizationOrgIdHrDepartmentsIndexRoute
   '/organization/$orgId/hr/employees': typeof OrganizationOrgIdHrEmployeesIndexRoute
   '/organization/$orgId/hr/holidays': typeof OrganizationOrgIdHrHolidaysIndexRoute
-  '/organization/$orgId/hr/leave': typeof OrganizationOrgIdHrLeaveIndexRoute
   '/organization/$orgId/hr/leave-types': typeof OrganizationOrgIdHrLeaveTypesIndexRoute
+  '/organization/$orgId/hr/leave': typeof OrganizationOrgIdHrLeaveIndexRoute
   '/organization/$orgId/hr/org-chart': typeof OrganizationOrgIdHrOrgChartIndexRoute
   '/organization/$orgId/hr/positions': typeof OrganizationOrgIdHrPositionsIndexRoute
   '/organization/$orgId/hr/shifts': typeof OrganizationOrgIdHrShiftsIndexRoute
@@ -1087,6 +1105,7 @@ export interface FileRoutesById {
   '/organization/$orgId/vendors/': typeof OrganizationOrgIdVendorsIndexRoute
   '/organization/$orgId/warehouses/': typeof OrganizationOrgIdWarehousesIndexRoute
   '/organization/$orgId/assembly-orders/copy/$orderId': typeof OrganizationOrgIdAssemblyOrdersCopyOrderIdRoute
+  '/organization/$orgId/assembly-orders/cost-breakdown/$orderId': typeof OrganizationOrgIdAssemblyOrdersCostBreakdownOrderIdRoute
   '/organization/$orgId/assembly-orders/edit/$orderId': typeof OrganizationOrgIdAssemblyOrdersEditOrderIdRoute
   '/organization/$orgId/boms/edit/$bomId': typeof OrganizationOrgIdBomsEditBomIdRoute
   '/organization/$orgId/crm/campaigns/$campaignId': typeof OrganizationOrgIdCrmCampaignsCampaignIdRoute
@@ -1102,6 +1121,7 @@ export interface FileRoutesById {
   '/organization/$orgId/hr/shifts/$shiftId': typeof OrganizationOrgIdHrShiftsShiftIdRoute
   '/organization/$orgId/purchase-orders/edit/$orderId': typeof OrganizationOrgIdPurchaseOrdersEditOrderIdRoute
   '/organization/$orgId/sales-orders/edit/$orderId': typeof OrganizationOrgIdSalesOrdersEditOrderIdRoute
+  '/organization/$orgId/assembly-orders/reports/': typeof OrganizationOrgIdAssemblyOrdersReportsIndexRoute
   '/organization/$orgId/crm/campaigns/': typeof OrganizationOrgIdCrmCampaignsIndexRoute
   '/organization/$orgId/crm/leads/': typeof OrganizationOrgIdCrmLeadsIndexRoute
   '/organization/$orgId/crm/opportunities/': typeof OrganizationOrgIdCrmOpportunitiesIndexRoute
@@ -1112,8 +1132,8 @@ export interface FileRoutesById {
   '/organization/$orgId/hr/departments/': typeof OrganizationOrgIdHrDepartmentsIndexRoute
   '/organization/$orgId/hr/employees/': typeof OrganizationOrgIdHrEmployeesIndexRoute
   '/organization/$orgId/hr/holidays/': typeof OrganizationOrgIdHrHolidaysIndexRoute
-  '/organization/$orgId/hr/leave/': typeof OrganizationOrgIdHrLeaveIndexRoute
   '/organization/$orgId/hr/leave-types/': typeof OrganizationOrgIdHrLeaveTypesIndexRoute
+  '/organization/$orgId/hr/leave/': typeof OrganizationOrgIdHrLeaveIndexRoute
   '/organization/$orgId/hr/org-chart/': typeof OrganizationOrgIdHrOrgChartIndexRoute
   '/organization/$orgId/hr/positions/': typeof OrganizationOrgIdHrPositionsIndexRoute
   '/organization/$orgId/hr/shifts/': typeof OrganizationOrgIdHrShiftsIndexRoute
@@ -1204,6 +1224,7 @@ export interface FileRouteTypes {
     | '/organization/$orgId/vendors/'
     | '/organization/$orgId/warehouses/'
     | '/organization/$orgId/assembly-orders/copy/$orderId'
+    | '/organization/$orgId/assembly-orders/cost-breakdown/$orderId'
     | '/organization/$orgId/assembly-orders/edit/$orderId'
     | '/organization/$orgId/boms/edit/$bomId'
     | '/organization/$orgId/crm/campaigns/$campaignId'
@@ -1219,6 +1240,7 @@ export interface FileRouteTypes {
     | '/organization/$orgId/hr/shifts/$shiftId'
     | '/organization/$orgId/purchase-orders/edit/$orderId'
     | '/organization/$orgId/sales-orders/edit/$orderId'
+    | '/organization/$orgId/assembly-orders/reports/'
     | '/organization/$orgId/crm/campaigns/'
     | '/organization/$orgId/crm/leads/'
     | '/organization/$orgId/crm/opportunities/'
@@ -1229,8 +1251,8 @@ export interface FileRouteTypes {
     | '/organization/$orgId/hr/departments/'
     | '/organization/$orgId/hr/employees/'
     | '/organization/$orgId/hr/holidays/'
-    | '/organization/$orgId/hr/leave/'
     | '/organization/$orgId/hr/leave-types/'
+    | '/organization/$orgId/hr/leave/'
     | '/organization/$orgId/hr/org-chart/'
     | '/organization/$orgId/hr/positions/'
     | '/organization/$orgId/hr/shifts/'
@@ -1313,6 +1335,7 @@ export interface FileRouteTypes {
     | '/organization/$orgId/vendors'
     | '/organization/$orgId/warehouses'
     | '/organization/$orgId/assembly-orders/copy/$orderId'
+    | '/organization/$orgId/assembly-orders/cost-breakdown/$orderId'
     | '/organization/$orgId/assembly-orders/edit/$orderId'
     | '/organization/$orgId/boms/edit/$bomId'
     | '/organization/$orgId/crm/campaigns/$campaignId'
@@ -1328,6 +1351,7 @@ export interface FileRouteTypes {
     | '/organization/$orgId/hr/shifts/$shiftId'
     | '/organization/$orgId/purchase-orders/edit/$orderId'
     | '/organization/$orgId/sales-orders/edit/$orderId'
+    | '/organization/$orgId/assembly-orders/reports'
     | '/organization/$orgId/crm/campaigns'
     | '/organization/$orgId/crm/leads'
     | '/organization/$orgId/crm/opportunities'
@@ -1338,8 +1362,8 @@ export interface FileRouteTypes {
     | '/organization/$orgId/hr/departments'
     | '/organization/$orgId/hr/employees'
     | '/organization/$orgId/hr/holidays'
-    | '/organization/$orgId/hr/leave'
     | '/organization/$orgId/hr/leave-types'
+    | '/organization/$orgId/hr/leave'
     | '/organization/$orgId/hr/org-chart'
     | '/organization/$orgId/hr/positions'
     | '/organization/$orgId/hr/shifts'
@@ -1428,6 +1452,7 @@ export interface FileRouteTypes {
     | '/organization/$orgId/vendors/'
     | '/organization/$orgId/warehouses/'
     | '/organization/$orgId/assembly-orders/copy/$orderId'
+    | '/organization/$orgId/assembly-orders/cost-breakdown/$orderId'
     | '/organization/$orgId/assembly-orders/edit/$orderId'
     | '/organization/$orgId/boms/edit/$bomId'
     | '/organization/$orgId/crm/campaigns/$campaignId'
@@ -1443,6 +1468,7 @@ export interface FileRouteTypes {
     | '/organization/$orgId/hr/shifts/$shiftId'
     | '/organization/$orgId/purchase-orders/edit/$orderId'
     | '/organization/$orgId/sales-orders/edit/$orderId'
+    | '/organization/$orgId/assembly-orders/reports/'
     | '/organization/$orgId/crm/campaigns/'
     | '/organization/$orgId/crm/leads/'
     | '/organization/$orgId/crm/opportunities/'
@@ -1453,8 +1479,8 @@ export interface FileRouteTypes {
     | '/organization/$orgId/hr/departments/'
     | '/organization/$orgId/hr/employees/'
     | '/organization/$orgId/hr/holidays/'
-    | '/organization/$orgId/hr/leave/'
     | '/organization/$orgId/hr/leave-types/'
+    | '/organization/$orgId/hr/leave/'
     | '/organization/$orgId/hr/org-chart/'
     | '/organization/$orgId/hr/positions/'
     | '/organization/$orgId/hr/shifts/'
@@ -2015,11 +2041,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OrganizationOrgIdAssemblyOrdersCopyOrderIdRouteImport
       parentRoute: typeof OrganizationOrgIdRouteRoute
     }
+    '/organization/$orgId/assembly-orders/cost-breakdown/$orderId': {
+      id: '/organization/$orgId/assembly-orders/cost-breakdown/$orderId'
+      path: '/assembly-orders/cost-breakdown/$orderId'
+      fullPath: '/organization/$orgId/assembly-orders/cost-breakdown/$orderId'
+      preLoaderRoute: typeof OrganizationOrgIdAssemblyOrdersCostBreakdownOrderIdRouteImport
+      parentRoute: typeof OrganizationOrgIdRouteRoute
+    }
     '/organization/$orgId/assembly-orders/edit/$orderId': {
       id: '/organization/$orgId/assembly-orders/edit/$orderId'
       path: '/assembly-orders/edit/$orderId'
       fullPath: '/organization/$orgId/assembly-orders/edit/$orderId'
       preLoaderRoute: typeof OrganizationOrgIdAssemblyOrdersEditOrderIdRouteImport
+      parentRoute: typeof OrganizationOrgIdRouteRoute
+    }
+    '/organization/$orgId/assembly-orders/reports/': {
+      id: '/organization/$orgId/assembly-orders/reports/'
+      path: '/assembly-orders/reports'
+      fullPath: '/organization/$orgId/assembly-orders/reports/'
+      preLoaderRoute: typeof OrganizationOrgIdAssemblyOrdersReportsIndexRouteImport
       parentRoute: typeof OrganizationOrgIdRouteRoute
     }
     '/organization/$orgId/boms/edit/$bomId': {
@@ -2155,6 +2195,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OrganizationOrgIdHrHolidaysHolidayIdRouteImport
       parentRoute: typeof OrganizationOrgIdRouteRoute
     }
+    '/organization/$orgId/hr/leave-types/': {
+      id: '/organization/$orgId/hr/leave-types/'
+      path: '/hr/leave-types'
+      fullPath: '/organization/$orgId/hr/leave-types/'
+      preLoaderRoute: typeof OrganizationOrgIdHrLeaveTypesIndexRouteImport
+      parentRoute: typeof OrganizationOrgIdRouteRoute
+    }
     '/organization/$orgId/hr/leave/': {
       id: '/organization/$orgId/hr/leave/'
       path: '/hr/leave'
@@ -2167,13 +2214,6 @@ declare module '@tanstack/react-router' {
       path: '/hr/leave/$leaveRequestId'
       fullPath: '/organization/$orgId/hr/leave/$leaveRequestId'
       preLoaderRoute: typeof OrganizationOrgIdHrLeaveLeaveRequestIdRouteImport
-      parentRoute: typeof OrganizationOrgIdRouteRoute
-    }
-    '/organization/$orgId/hr/leave-types/': {
-      id: '/organization/$orgId/hr/leave-types/'
-      path: '/hr/leave-types'
-      fullPath: '/organization/$orgId/hr/leave-types/'
-      preLoaderRoute: typeof OrganizationOrgIdHrLeaveTypesIndexRouteImport
       parentRoute: typeof OrganizationOrgIdRouteRoute
     }
     '/organization/$orgId/hr/org-chart/': {
@@ -2380,6 +2420,7 @@ interface OrganizationOrgIdRouteRouteChildren {
   OrganizationOrgIdVendorsIndexRoute: typeof OrganizationOrgIdVendorsIndexRoute
   OrganizationOrgIdWarehousesIndexRoute: typeof OrganizationOrgIdWarehousesIndexRoute
   OrganizationOrgIdAssemblyOrdersCopyOrderIdRoute: typeof OrganizationOrgIdAssemblyOrdersCopyOrderIdRoute
+  OrganizationOrgIdAssemblyOrdersCostBreakdownOrderIdRoute: typeof OrganizationOrgIdAssemblyOrdersCostBreakdownOrderIdRoute
   OrganizationOrgIdAssemblyOrdersEditOrderIdRoute: typeof OrganizationOrgIdAssemblyOrdersEditOrderIdRoute
   OrganizationOrgIdBomsEditBomIdRoute: typeof OrganizationOrgIdBomsEditBomIdRoute
   OrganizationOrgIdCrmCampaignsCampaignIdRoute: typeof OrganizationOrgIdCrmCampaignsCampaignIdRoute
@@ -2395,6 +2436,7 @@ interface OrganizationOrgIdRouteRouteChildren {
   OrganizationOrgIdHrShiftsShiftIdRoute: typeof OrganizationOrgIdHrShiftsShiftIdRoute
   OrganizationOrgIdPurchaseOrdersEditOrderIdRoute: typeof OrganizationOrgIdPurchaseOrdersEditOrderIdRoute
   OrganizationOrgIdSalesOrdersEditOrderIdRoute: typeof OrganizationOrgIdSalesOrdersEditOrderIdRoute
+  OrganizationOrgIdAssemblyOrdersReportsIndexRoute: typeof OrganizationOrgIdAssemblyOrdersReportsIndexRoute
   OrganizationOrgIdCrmCampaignsIndexRoute: typeof OrganizationOrgIdCrmCampaignsIndexRoute
   OrganizationOrgIdCrmLeadsIndexRoute: typeof OrganizationOrgIdCrmLeadsIndexRoute
   OrganizationOrgIdCrmOpportunitiesIndexRoute: typeof OrganizationOrgIdCrmOpportunitiesIndexRoute
@@ -2405,8 +2447,8 @@ interface OrganizationOrgIdRouteRouteChildren {
   OrganizationOrgIdHrDepartmentsIndexRoute: typeof OrganizationOrgIdHrDepartmentsIndexRoute
   OrganizationOrgIdHrEmployeesIndexRoute: typeof OrganizationOrgIdHrEmployeesIndexRoute
   OrganizationOrgIdHrHolidaysIndexRoute: typeof OrganizationOrgIdHrHolidaysIndexRoute
-  OrganizationOrgIdHrLeaveIndexRoute: typeof OrganizationOrgIdHrLeaveIndexRoute
   OrganizationOrgIdHrLeaveTypesIndexRoute: typeof OrganizationOrgIdHrLeaveTypesIndexRoute
+  OrganizationOrgIdHrLeaveIndexRoute: typeof OrganizationOrgIdHrLeaveIndexRoute
   OrganizationOrgIdHrOrgChartIndexRoute: typeof OrganizationOrgIdHrOrgChartIndexRoute
   OrganizationOrgIdHrPositionsIndexRoute: typeof OrganizationOrgIdHrPositionsIndexRoute
   OrganizationOrgIdHrShiftsIndexRoute: typeof OrganizationOrgIdHrShiftsIndexRoute
@@ -2512,6 +2554,8 @@ const OrganizationOrgIdRouteRouteChildren: OrganizationOrgIdRouteRouteChildren =
       OrganizationOrgIdWarehousesIndexRoute,
     OrganizationOrgIdAssemblyOrdersCopyOrderIdRoute:
       OrganizationOrgIdAssemblyOrdersCopyOrderIdRoute,
+    OrganizationOrgIdAssemblyOrdersCostBreakdownOrderIdRoute:
+      OrganizationOrgIdAssemblyOrdersCostBreakdownOrderIdRoute,
     OrganizationOrgIdAssemblyOrdersEditOrderIdRoute:
       OrganizationOrgIdAssemblyOrdersEditOrderIdRoute,
     OrganizationOrgIdBomsEditBomIdRoute: OrganizationOrgIdBomsEditBomIdRoute,
@@ -2540,6 +2584,8 @@ const OrganizationOrgIdRouteRouteChildren: OrganizationOrgIdRouteRouteChildren =
       OrganizationOrgIdPurchaseOrdersEditOrderIdRoute,
     OrganizationOrgIdSalesOrdersEditOrderIdRoute:
       OrganizationOrgIdSalesOrdersEditOrderIdRoute,
+    OrganizationOrgIdAssemblyOrdersReportsIndexRoute:
+      OrganizationOrgIdAssemblyOrdersReportsIndexRoute,
     OrganizationOrgIdCrmCampaignsIndexRoute:
       OrganizationOrgIdCrmCampaignsIndexRoute,
     OrganizationOrgIdCrmLeadsIndexRoute: OrganizationOrgIdCrmLeadsIndexRoute,
@@ -2559,16 +2605,14 @@ const OrganizationOrgIdRouteRouteChildren: OrganizationOrgIdRouteRouteChildren =
       OrganizationOrgIdHrEmployeesIndexRoute,
     OrganizationOrgIdHrHolidaysIndexRoute:
       OrganizationOrgIdHrHolidaysIndexRoute,
-    OrganizationOrgIdHrLeaveIndexRoute:
-      OrganizationOrgIdHrLeaveIndexRoute,
     OrganizationOrgIdHrLeaveTypesIndexRoute:
       OrganizationOrgIdHrLeaveTypesIndexRoute,
+    OrganizationOrgIdHrLeaveIndexRoute: OrganizationOrgIdHrLeaveIndexRoute,
     OrganizationOrgIdHrOrgChartIndexRoute:
       OrganizationOrgIdHrOrgChartIndexRoute,
     OrganizationOrgIdHrPositionsIndexRoute:
       OrganizationOrgIdHrPositionsIndexRoute,
-    OrganizationOrgIdHrShiftsIndexRoute:
-      OrganizationOrgIdHrShiftsIndexRoute,
+    OrganizationOrgIdHrShiftsIndexRoute: OrganizationOrgIdHrShiftsIndexRoute,
     OrganizationOrgIdWarehousesWarehouseIdIndexRoute:
       OrganizationOrgIdWarehousesWarehouseIdIndexRoute,
     OrganizationOrgIdDataImportHistoryJobIdRoute:

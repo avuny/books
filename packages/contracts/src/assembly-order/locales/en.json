@@ -110,6 +110,85 @@
     "toDate": "To date",
     "emptyTitle": "No assembly orders",
     "emptyDescription": "Create a draft order to build an item from stock components.",
-    "deleteTitle": "Delete assembly order"
+    "deleteTitle": "Delete assembly order",
+    "reports": "Reports"
+  },
+  "reports": {
+    "title": "Assembly reports",
+    "description": "Read-only views of assembly activity: orders by status and warehouse, component usage against the plan, and the cost of one order.",
+    "error": "The report could not be loaded.",
+    "tabs": {
+      "summary": "Orders summary",
+      "usage": "Component usage",
+      "reconciliation": "Reconciliation"
+    },
+    "summary": {
+      "title": "Orders summary",
+      "description": "Orders and total cost per status and warehouse for the chosen period.",
+      "warehouse": "Warehouse",
+      "status": "Status",
+      "orders": "Orders",
+      "totalCost": "Total cost",
+      "empty": "No assembly orders in this period.",
+      "noWarehouse": "No warehouse",
+      "totalLine": "All rows: {count} orders · {cost}"
+    },
+    "usage": {
+      "title": "Component usage",
+      "description": "What was consumed on posted orders, against what the bill of materials planned.",
+      "item": "Component",
+      "actual": "Actual",
+      "planned": "Planned",
+      "variance": "Variance",
+      "orders": "Orders",
+      "withoutPlan": "Orders without a plan",
+      "empty": "No components were consumed in this period.",
+      "page": "Showing {shown} of {total}",
+      "previous": "Previous",
+      "next": "Next",
+      "noPlan": "No plan"
+    },
+    "reconciliation": {
+      "title": "Reconciliation",
+      "description": "Six read-only checks that the assembly ledger agrees with stock and the journals.",
+      "checkedAt": "Checked {when}",
+      "refresh": "Run again",
+      "checking": "Checking…",
+      "ok": "Every check passes.",
+      "failed": "{count, number} checks fail.",
+      "pass": "Pass",
+      "fail": "Fail",
+      "offenders": "{count, number} records",
+      "skipped": "{count, number} skipped",
+      "noOffenders": "No offenders.",
+      "ref": "Record",
+      "detail": "Detail",
+      "error": "The reconciliation check could not run."
+    },
+    "invariant": {
+      "I1": "Cost rolls up to the output layer",
+      "I2": "Movements match the order lines",
+      "I3": "Allocations match the consumption value",
+      "I4": "Additional cost journal balances",
+      "I5": "Reverse restores the layers",
+      "I6": "Stock equals the movement ledger"
+    },
+    "cost": {
+      "title": "Cost breakdown",
+      "description": "Where the order cost comes from.",
+      "component": "Component",
+      "baseQty": "Base quantity",
+      "value": "Value",
+      "costType": "Cost type",
+      "amount": "Amount",
+      "note": "Note",
+      "materialCost": "Material cost",
+      "additionalCost": "Additional cost",
+      "totalCost": "Total cost",
+      "outputQty": "Output quantity",
+      "costPerUnit": "Cost per unit",
+      "empty": "This order has no cost lines yet.",
+      "noUnitCost": "No output quantity"
+    }
   }
 }

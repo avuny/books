@@ -27,12 +27,15 @@ export type AssemblyOrderDetailsViewProps = {
   onReverse: () => void
   onCancel: () => void
   onDelete: () => void
+  /** Opens the cost breakdown report for this order. */
+  onViewCostBreakdown: () => void
   onBack: () => void
 }
 
 export function AssemblyOrderDetailsView(props: AssemblyOrderDetailsViewProps) {
   const { t } = useTranslation("assembly-order")
   const { order, trace, abilities, pending, error, onEdit, onCopy, onPost, onReverse, onCancel, onDelete, onBack } = props
+  const { onViewCostBreakdown } = props
   const isDraft = order.status === "DRAFT"
   const isPosted = order.status === "POSTED"
 
@@ -79,6 +82,9 @@ export function AssemblyOrderDetailsView(props: AssemblyOrderDetailsViewProps) {
               {t("page.delete")}
             </Button>
           ) : null}
+          <Button variant="outline" onClick={onViewCostBreakdown}>
+            {t("reports.cost.title")}
+          </Button>
           <Button variant="outline" onClick={onBack}>
             {t("page.back")}
           </Button>

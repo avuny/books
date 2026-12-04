@@ -32,3 +32,11 @@ export function isValidScrap(input: string): boolean {
   if (!/^\d{1,3}(\.\d{1,2})?$/.test(input.trim())) return false
   return Number(input) <= 100
 }
+
+/** A base quantity from the API ("12.000000") without the noise: "12", "12.5". */
+export function formatQty(qty: string | null): string {
+  if (qty === null) return "—"
+  const [whole = "0", frac = ""] = qty.split(".")
+  const trimmed = frac.replace(/0+$/, "")
+  return trimmed ? `${whole}.${trimmed}` : whole
+}

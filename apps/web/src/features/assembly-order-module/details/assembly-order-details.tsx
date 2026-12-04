@@ -98,6 +98,12 @@ export function AssemblyOrderDetails({ orgId, orderId }: { orgId: string; orderI
         if (!window.confirm(t("page.deleteConfirm"))) return
         void act(() => del.mutateAsync({ orgId, id: orderId }), back)
       }}
+      onViewCostBreakdown={() =>
+        navigate({
+          to: "/organization/$orgId/assembly-orders/cost-breakdown/$orderId",
+          params: { orgId, orderId },
+        })
+      }
       onBack={back}
     />
   )
