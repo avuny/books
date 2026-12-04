@@ -33,7 +33,7 @@ Dependency check: this is the first module. Confirm `dev` is green (`pnpm typech
 Scope: implement ONLY this module, exactly as its IMPLEMENTATION-PLAN says. The SPEC wins over the plan; log any deviation in PROGRESS.md. Do not refactor unrelated code or start another module. Stage 0 foundations that this plan lists (real DB transactions, money rule) may not exist yet. Phase 0 of the plan covers them: do only what Phase 0 requires and log it.
 
 Workflow:
-- Create branch feat/purchase-order off dev.
+- Create branch feat/<ISSUE_NUMBER>-purchase-order off dev.
 - Follow the plan phase by phase. Contracts first, then db migration, server, `pnpm codegen` and `pnpm api:generate`, then web with en and ar copy.
 - Write the tests from TEST-PLAN.md alongside the code, not after.
 - Small commits, one per plan task, conventional commit messages (docs/GIT.md).
@@ -42,7 +42,7 @@ Workflow:
 
 End of session, always: update docs/modules/purchase-order/PROGRESS.md (tick tasks with evidence, update counts, write the next action), commit and push it.
 
-Done means: every SPEC acceptance criterion has a passing named test, the definition of done in docs/TESTING-PLAN.md section 4 is met, CI is green, the PR is open, and PROGRESS.md is current. If you run out of budget first, stop at a clean commit and update PROGRESS.md.
+Done means: every SPEC acceptance criterion has a passing named test, the definition of done in docs/TESTING-PLAN.md section 4 is met, CI is green, the PR is merged to dev, and PROGRESS.md is current; close the issue only after merge and evidence. If you run out of budget first, stop at a clean commit and update PROGRESS.md.
 ```
 
 ## Module 2: Purchase Receipt (GRN)
@@ -63,7 +63,7 @@ Dependency check: this module depends on `purchase-order`. Before anything else,
 Scope: implement ONLY this module, exactly as its IMPLEMENTATION-PLAN says. The SPEC wins over the plan; log any deviation in PROGRESS.md. Do not refactor unrelated code or start another module. 
 
 Workflow:
-- Create branch feat/purchase-receipt off dev.
+- Create branch feat/<ISSUE_NUMBER>-purchase-receipt off dev.
 - Follow the plan phase by phase. Contracts first, then db migration, server, `pnpm codegen` and `pnpm api:generate`, then web with en and ar copy.
 - Write the tests from TEST-PLAN.md alongside the code, not after.
 - Small commits, one per plan task, conventional commit messages (docs/GIT.md).
@@ -72,7 +72,7 @@ Workflow:
 
 End of session, always: update docs/modules/purchase-receipt/PROGRESS.md (tick tasks with evidence, update counts, write the next action), commit and push it.
 
-Done means: every SPEC acceptance criterion has a passing named test, the definition of done in docs/TESTING-PLAN.md section 4 is met, CI is green, the PR is open, and PROGRESS.md is current. If you run out of budget first, stop at a clean commit and update PROGRESS.md.
+Done means: every SPEC acceptance criterion has a passing named test, the definition of done in docs/TESTING-PLAN.md section 4 is met, CI is green, the PR is merged to dev, and PROGRESS.md is current; close the issue only after merge and evidence. If you run out of budget first, stop at a clean commit and update PROGRESS.md.
 ```
 
 ## Module 3: Vendor Bill & Vendor Payment
@@ -93,7 +93,7 @@ Dependency check: this module depends on `purchase-receipt`. Before anything els
 Scope: implement ONLY this module, exactly as its IMPLEMENTATION-PLAN says. The SPEC wins over the plan; log any deviation in PROGRESS.md. Do not refactor unrelated code or start another module. This module covers both the bill and the payment; do both in this session, bill first.
 
 Workflow:
-- Create branch feat/vendor-bill-payment off dev.
+- Create branch feat/<ISSUE_NUMBER>-vendor-bill-payment off dev.
 - Follow the plan phase by phase. Contracts first, then db migration, server, `pnpm codegen` and `pnpm api:generate`, then web with en and ar copy.
 - Write the tests from TEST-PLAN.md alongside the code, not after.
 - Small commits, one per plan task, conventional commit messages (docs/GIT.md).
@@ -102,7 +102,7 @@ Workflow:
 
 End of session, always: update docs/modules/vendor-bill-payment/PROGRESS.md (tick tasks with evidence, update counts, write the next action), commit and push it.
 
-Done means: every SPEC acceptance criterion has a passing named test, the definition of done in docs/TESTING-PLAN.md section 4 is met, CI is green, the PR is open, and PROGRESS.md is current. If you run out of budget first, stop at a clean commit and update PROGRESS.md.
+Done means: every SPEC acceptance criterion has a passing named test, the definition of done in docs/TESTING-PLAN.md section 4 is met, CI is green, the PR is merged to dev, and PROGRESS.md is current; close the issue only after merge and evidence. If you run out of budget first, stop at a clean commit and update PROGRESS.md.
 ```
 
 ## Module 4: Sales Order & Reservation
@@ -123,7 +123,7 @@ Dependency check: this module depends on party (customer role) and the shared pi
 Scope: implement ONLY this module, exactly as its IMPLEMENTATION-PLAN says. The SPEC wins over the plan; log any deviation in PROGRESS.md. Do not refactor unrelated code or start another module. The sales chain does not depend on the purchasing chain beyond the shared pieces. If a shared piece is missing, stop and report.
 
 Workflow:
-- Create branch feat/sales-order off dev.
+- Create branch feat/<ISSUE_NUMBER>-sales-order off dev.
 - Follow the plan phase by phase. Contracts first, then db migration, server, `pnpm codegen` and `pnpm api:generate`, then web with en and ar copy.
 - Write the tests from TEST-PLAN.md alongside the code, not after.
 - Small commits, one per plan task, conventional commit messages (docs/GIT.md).
@@ -132,7 +132,7 @@ Workflow:
 
 End of session, always: update docs/modules/sales-order/PROGRESS.md (tick tasks with evidence, update counts, write the next action), commit and push it.
 
-Done means: every SPEC acceptance criterion has a passing named test, the definition of done in docs/TESTING-PLAN.md section 4 is met, CI is green, the PR is open, and PROGRESS.md is current. If you run out of budget first, stop at a clean commit and update PROGRESS.md.
+Done means: every SPEC acceptance criterion has a passing named test, the definition of done in docs/TESTING-PLAN.md section 4 is met, CI is green, the PR is merged to dev, and PROGRESS.md is current; close the issue only after merge and evidence. If you run out of budget first, stop at a clean commit and update PROGRESS.md.
 ```
 
 ## Module 5: Sales Delivery
@@ -153,7 +153,7 @@ Dependency check: this module depends on `sales-order`. Before anything else, co
 Scope: implement ONLY this module, exactly as its IMPLEMENTATION-PLAN says. The SPEC wins over the plan; log any deviation in PROGRESS.md. Do not refactor unrelated code or start another module. 
 
 Workflow:
-- Create branch feat/sales-delivery off dev.
+- Create branch feat/<ISSUE_NUMBER>-sales-delivery off dev.
 - Follow the plan phase by phase. Contracts first, then db migration, server, `pnpm codegen` and `pnpm api:generate`, then web with en and ar copy.
 - Write the tests from TEST-PLAN.md alongside the code, not after.
 - Small commits, one per plan task, conventional commit messages (docs/GIT.md).
@@ -162,7 +162,7 @@ Workflow:
 
 End of session, always: update docs/modules/sales-delivery/PROGRESS.md (tick tasks with evidence, update counts, write the next action), commit and push it.
 
-Done means: every SPEC acceptance criterion has a passing named test, the definition of done in docs/TESTING-PLAN.md section 4 is met, CI is green, the PR is open, and PROGRESS.md is current. If you run out of budget first, stop at a clean commit and update PROGRESS.md.
+Done means: every SPEC acceptance criterion has a passing named test, the definition of done in docs/TESTING-PLAN.md section 4 is met, CI is green, the PR is merged to dev, and PROGRESS.md is current; close the issue only after merge and evidence. If you run out of budget first, stop at a clean commit and update PROGRESS.md.
 ```
 
 ## Module 6: Sales Invoice & Customer Payment
@@ -183,7 +183,7 @@ Dependency check: this module depends on `sales-delivery`. Before anything else,
 Scope: implement ONLY this module, exactly as its IMPLEMENTATION-PLAN says. The SPEC wins over the plan; log any deviation in PROGRESS.md. Do not refactor unrelated code or start another module. This module covers both the invoice and the customer payment; do both in this session, invoice first.
 
 Workflow:
-- Create branch feat/sales-invoice-payment off dev.
+- Create branch feat/<ISSUE_NUMBER>-sales-invoice-payment off dev.
 - Follow the plan phase by phase. Contracts first, then db migration, server, `pnpm codegen` and `pnpm api:generate`, then web with en and ar copy.
 - Write the tests from TEST-PLAN.md alongside the code, not after.
 - Small commits, one per plan task, conventional commit messages (docs/GIT.md).
@@ -192,6 +192,6 @@ Workflow:
 
 End of session, always: update docs/modules/sales-invoice-payment/PROGRESS.md (tick tasks with evidence, update counts, write the next action), commit and push it.
 
-Done means: every SPEC acceptance criterion has a passing named test, the definition of done in docs/TESTING-PLAN.md section 4 is met, CI is green, the PR is open, and PROGRESS.md is current. If you run out of budget first, stop at a clean commit and update PROGRESS.md.
+Done means: every SPEC acceptance criterion has a passing named test, the definition of done in docs/TESTING-PLAN.md section 4 is met, CI is green, the PR is merged to dev, and PROGRESS.md is current; close the issue only after merge and evidence. If you run out of budget first, stop at a clean commit and update PROGRESS.md.
 ```
 
