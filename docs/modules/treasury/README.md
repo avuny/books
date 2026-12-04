@@ -22,4 +22,8 @@ Treasury is the part of this foundation responsible for operational funds, accou
 - POS drawers are one use case for shared accounts and shift controls, not the organizing principle for the domain.
 - Existing `feature.payment_accounts` behavior is a repository compatibility fact. The implementation must explicitly decide whether it remains an advanced entitlement or moves into the base financial foundation; it must not create competing payment models.
 
+## Contributor workflow
+
+Implementation work is assigned through [Financial Operations tracker #655](https://github.com/avuny/books/issues/655). Read [Work Tracking](../../WORK-TRACKING.md) before claiming, resuming or closing an issue.
+
 **Status:** proposed cross-system baseline. Avuny already has a Chart of Accounts, Customer/Vendor Payments, Payment Account table/service and the `feature.payment_accounts` direction. The unified settlement boundary, broader payment-method model, general Treasury workflows and reconciliation/reporting are not complete.
