@@ -29,7 +29,9 @@ P0 Repository / destination audit
  |
  +--> Existing SaaS entitlement enforcement for every released destination
                                   |
-                                  +--> Operational Branches B1-B3 + Treasury T1-T3 + POS P1-P3\n                                  |\n                                  +--> P6 POS specialized layout (see docs/modules/pos/IMPLEMENTATION-PLAN.md)
+                                  +--> Operational Branches B1-B3 + Treasury T1-T3 + POS P1-P3
+                                  |
+                                  +--> P6 POS specialized layout (see docs/modules/pos/IMPLEMENTATION-PLAN.md)
                                                |
                                                +--> P7 Regression and release
 ~~~
