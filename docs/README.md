@@ -3,6 +3,7 @@
 | File | Read when |
 |---|---|
 | [architecture/SHARED-ERP-FOUNDATIONS.md](./architecture/SHARED-ERP-FOUNDATIONS.md) | understanding organization-wide branch dimensions, financial operations and cross-module ERP integration |
+| [WORK-TRACKING.md](./WORK-TRACKING.md) | how bots and humans claim, resume, hand off, test and close implementation issues |
 | [TESTING.md](./TESTING.md) | running tests, how the harness works |
 | [TESTING-PLAN.md](./TESTING-PLAN.md) | deciding what to test, standard for new modules, post-deploy smoke |
 | [FEATURE-TRACKING.md](./FEATURE-TRACKING.md) | creating, resuming or refactoring a module; monitoring |
