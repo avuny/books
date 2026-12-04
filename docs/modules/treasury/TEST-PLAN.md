@@ -2,6 +2,8 @@
 
 Standard: docs/TESTING-PLAN.md section 4. Every acceptance criterion in SPEC.md §11 must map to named automated tests before implementation is marked done.
 
+Cross-domain test ownership and required settlement scenarios are defined in [Shared ERP Foundations](../../architecture/SHARED-ERP-FOUNDATIONS.md). These tests must cover all source domains, not just POS.
+
 ## Acceptance criteria to tests
 
 | AC / rules | Layer | Required test | Status |
