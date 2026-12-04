@@ -60,6 +60,11 @@ test.describe("warehouses import update mode (real browser, real API, real datab
       await expect(page.getByText(t("import.run.done"))).toBeVisible({
         timeout: 30_000,
       })
+      // Whole page text, so a failure here shows what the run actually reported.
+      const wanted = fill(t("import.run.created"), {
+        count: mode === "UPSERT" ? 1 : 0,
+      })
+      expect(await page.locator("main").innerText()).toContain(wanted)
       await expect(
         page.getByText(fill(t("import.run.updated"), { count: 1 }))
       ).toBeVisible()
