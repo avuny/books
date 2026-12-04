@@ -19,4 +19,8 @@ Operational Branches is the organization-wide operating-unit model for the entir
 - POS registers are assigned to a branch, but POS does not own or define Branches.
 - The existing `hr_branches` table remains an HR work-unit model and is not reused.
 
+## Contributor workflow
+
+Implementation work is assigned through [Operational Branches tracker #654](https://github.com/avuny/books/issues/654). Read [Work Tracking](../../WORK-TRACKING.md) before claiming, resuming or closing an issue.
+
 **Status:** proposed; no operational branch schema or application behavior is implemented today.
