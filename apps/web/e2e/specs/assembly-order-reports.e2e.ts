@@ -146,6 +146,13 @@ for (const v of variants) {
       ).toBeVisible(BOOT)
       await expect(page.getByText(t("reports.cost.materialCost"))).toBeVisible()
       await expect(page.getByText(seed.componentName).first()).toBeVisible()
+      // 4 brackets at 1.10 plus 2 hinges at 0.45 is 5.30 for 2 produced units: 2.65 each. The API
+      // sends cost per unit as minor units with 6 decimals, so a wrong reading shows 0.00 here.
+      const perUnit = new Intl.NumberFormat(v.locale, {
+        style: "currency",
+        currency: "USD",
+      }).format(2.65)
+      await expect(page.getByText(perUnit)).toBeVisible()
       await expectClean(page, v.theme === "dark" ? darkExcludes : [])
       await attach(page, testInfo, `cost-breakdown-${v.name}`)
     })
