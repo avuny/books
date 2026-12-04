@@ -36,6 +36,8 @@ type AssemblyOrderListProps = {
   onCreateOrder: () => void
   /** The route decides where the edit form lives. */
   onEditOrder: (orderId: string) => void
+  /** The route decides where the reports page lives. */
+  onViewReports: () => void
 }
 
 // Composition only: strings + API behavior wired into the pure data-table kit.
@@ -44,6 +46,7 @@ export function AssemblyOrderList({
   onViewOrder,
   onCreateOrder,
   onEditOrder,
+  onViewReports,
 }: AssemblyOrderListProps) {
   const { t } = useTranslation("assembly-order")
 
@@ -209,6 +212,9 @@ export function AssemblyOrderList({
               onChange={(e) => setTo(e.target.value)}
               aria-label={t("page.toDate")}
             />
+            <Button variant="outline" onClick={onViewReports}>
+              {t("page.reports")}
+            </Button>
             {abilities.canCreate ? (
               <Button onClick={onCreateOrder}>{t("page.new")}</Button>
             ) : null}

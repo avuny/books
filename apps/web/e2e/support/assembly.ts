@@ -44,6 +44,21 @@ export interface AssemblySeed {
   outputName: string
 }
 
+/** Posts a draft order through the API, the same call the detail page's post button makes. */
+export async function postAssemblyOrder(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string,
+  orderId: string
+): Promise<void> {
+  await call(
+    request,
+    account,
+    "POST",
+    `/assemblyOrder/organizations/${orgId}/assembly-orders/${orderId}/post`
+  )
+}
+
 /**
  * Arrange helper: unit, category, warehouse with a stockable bin, two components with stock,
  * an assemble-able kit, and two draft assembly orders (one with a cost line, one without).
@@ -55,11 +70,17 @@ export async function seedAssemblyOrders(
 ): Promise<AssemblySeed> {
   const tag = uniqueId()
   const org = `/organizations/${orgId}`
-  const unit = await call<IdOnly>(request, account, "POST", `/unit${org}/units`, {
-    name: `Piece ${tag}`,
-    symbol: `pc${tag}`.slice(0, 8),
-    type: "count",
-  })
+  const unit = await call<IdOnly>(
+    request,
+    account,
+    "POST",
+    `/unit${org}/units`,
+    {
+      name: `Piece ${tag}`,
+      symbol: `pc${tag}`.slice(0, 8),
+      type: "count",
+    }
+  )
   const category = await call<IdOnly>(
     request,
     account,
@@ -78,12 +99,9 @@ export async function seedAssemblyOrders(
       createDefaultLocation: true,
     }
   )
-  const locations = await call<Page<IdOnly & { warehouseId?: string; isStockable?: boolean }>>(
-    request,
-    account,
-    "GET",
-    `/warehouseLocation${org}/locations`
-  )
+  const locations = await call<
+    Page<IdOnly & { warehouseId?: string; isStockable?: boolean }>
+  >(request, account, "GET", `/warehouseLocation${org}/locations`)
   const all = Array.isArray(locations) ? locations : (locations.items ?? [])
   const mine = all.filter((l) => l.warehouseId === warehouse.id)
   const bin = mine.find((l) => l.isStockable) ?? mine[0]
@@ -100,10 +118,14 @@ export async function seedAssemblyOrders(
   const hingeName = `Hinge ${tag}`
   const kitName = `Gate kit ${tag}`
   const bracket = await makeItem(bracketName, {
-    openingStock: { lines: [{ locationId: bin.id, quantity: "50", cost: "110" }] },
+    openingStock: {
+      lines: [{ locationId: bin.id, quantity: "50", cost: "110" }],
+    },
   })
   const hinge = await makeItem(hingeName, {
-    openingStock: { lines: [{ locationId: bin.id, quantity: "80", cost: "45" }] },
+    openingStock: {
+      lines: [{ locationId: bin.id, quantity: "80", cost: "45" }],
+    },
   })
   const kit = await makeItem(kitName, { canAssembled: true })
 
@@ -114,7 +136,9 @@ export async function seedAssemblyOrders(
     "GET",
     `/assemblyCostType${org}/assembly-cost-types`
   )
-  const costTypeList = Array.isArray(costTypes) ? costTypes : (costTypes.items ?? [])
+  const costTypeList = Array.isArray(costTypes)
+    ? costTypes
+    : (costTypes.items ?? [])
   const labor = costTypeList.find((c) => c.isActive) ?? costTypeList[0]
   if (!labor) throw new Error("no assembly cost type available")
 
@@ -123,18 +147,45 @@ export async function seedAssemblyOrders(
   const orderBody = {
     warehouseId: warehouse.id,
     assemblyDate: today,
-    output: { itemId: kit.id, toLocationId: bin.id, unitId: unit.id, quantity: "2" },
+    output: {
+      itemId: kit.id,
+      toLocationId: bin.id,
+      unitId: unit.id,
+      quantity: "2",
+    },
     components: [
-      { itemId: bracket.id, fromLocationId: bin.id, unitId: unit.id, quantity: "4" },
-      { itemId: hinge.id, fromLocationId: bin.id, unitId: unit.id, quantity: "2" },
+      {
+        itemId: bracket.id,
+        fromLocationId: bin.id,
+        unitId: unit.id,
+        quantity: "4",
+      },
+      {
+        itemId: hinge.id,
+        fromLocationId: bin.id,
+        unitId: unit.id,
+        quantity: "2",
+      },
     ],
   }
-  const draft = await call<IdOnly & { number: string }>(request, account, "POST", base, {
-    ...orderBody,
-    notes: `Draft note ${tag}`,
-    costLines: [{ costTypeId: labor.id, amountMinor: "500" }],
-  })
-  const postable = await call<IdOnly & { number: string }>(request, account, "POST", base, orderBody)
+  const draft = await call<IdOnly & { number: string }>(
+    request,
+    account,
+    "POST",
+    base,
+    {
+      ...orderBody,
+      notes: `Draft note ${tag}`,
+      costLines: [{ costTypeId: labor.id, amountMinor: "500" }],
+    }
+  )
+  const postable = await call<IdOnly & { number: string }>(
+    request,
+    account,
+    "POST",
+    base,
+    orderBody
+  )
 
   return {
     draftId: draft.id,

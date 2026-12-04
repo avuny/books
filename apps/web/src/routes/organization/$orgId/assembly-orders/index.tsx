@@ -19,6 +19,9 @@ function AssemblyOrdersRoute() {
       onEditOrder={(orderId) =>
         navigate({ to: "/organization/$orgId/assembly-orders/edit/$orderId", params: { orgId, orderId } })
       }
+      onViewReports={() =>
+        navigate({ to: "/organization/$orgId/assembly-orders/reports", params: { orgId } })
+      }
     />
   )
 }
