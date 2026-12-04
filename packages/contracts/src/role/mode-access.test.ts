@@ -18,6 +18,7 @@ import {
 } from "./rbac.js"
 import { SYSTEM_ROLES } from "./system-roles.js"
 import {
+  grantsMode,
   modeAccessRows,
   modeAccessState,
   modeAccessWarnings,
@@ -252,6 +253,21 @@ describe("role editor helpers (P2-05, P2-07)", () => {
         "inventory"
       )
     ).toBe("deny")
+    // a wildcard deny beats a scoped allow, because evaluate() is deny-wins across the whole set
+    expect(
+      modeAccessState(
+        statements(denyMode("*"), allowMode("inventory")),
+        "inventory"
+      )
+    ).toBe("wildcard-deny")
+    expect(
+      grantsMode(
+        modeAccessState(
+          statements(denyMode("*"), allowMode("inventory")),
+          "inventory"
+        )
+      )
+    ).toBe(false)
   })
 
   it("has one row per registered mode, in registry order", () => {

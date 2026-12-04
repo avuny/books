@@ -20,7 +20,10 @@ const isModeStatement = (s: PermissionStatement) =>
 
 /**
  * What this role says about one mode.
- * A scoped statement beats the wildcard, and a deny always beats an allow, matching `evaluate`.
+ * Deny beats allow whatever its specificity, matching `evaluate`, which returns false on the first
+ * applicable deny (`*` in `resourceId` applies to every mode). So every deny is checked before any
+ * allow: a `deny access:mode *` plus `allow access:mode inventory` is denied, not allowed.
+ * Among allows a scoped statement beats the wildcard.
  */
 export function modeAccessState(
   statements: readonly PermissionStatement[],
@@ -28,12 +31,12 @@ export function modeAccessState(
 ): ModeAccessState {
   const modeStatements = statements.filter(isModeStatement)
   const scoped = modeStatements.filter((s) => s.resourceId === modeId)
-  if (scoped.some((s) => s.effect === "deny")) return "deny"
-  if (scoped.some((s) => s.effect === "allow")) return "allow"
   const wildcard = modeStatements.filter(
     (s) => s.resourceId === PERMISSION_WILDCARD
   )
+  if (scoped.some((s) => s.effect === "deny")) return "deny"
   if (wildcard.some((s) => s.effect === "deny")) return "wildcard-deny"
+  if (scoped.some((s) => s.effect === "allow")) return "allow"
   if (wildcard.some((s) => s.effect === "allow")) return "wildcard-allow"
   return "inherit"
 }
