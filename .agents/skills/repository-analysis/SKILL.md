@@ -91,7 +91,7 @@ Search before creating any issue or branch. Link and reuse an existing issue whe
 
 ### 6. Record evidence and uncertainty
 
-Create a concise audit matrix:
+Copy and complete [docs/templates/REPOSITORY-AUDIT.md](../../../docs/templates/REPOSITORY-AUDIT.md) for a durable initiative audit, then create a concise evidence matrix:
 
 | Area | Current behavior | Evidence | Status | Gap / risk |
 |---|---|---|---|---|
