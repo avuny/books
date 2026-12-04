@@ -14,6 +14,8 @@ Companion to SPEC.md v1.0. Target: small, independently reviewable PRs to dev. T
 
 ## 2. Dependency graph
 
+The chain below describes prerequisites for releasing the POS cashier workflow only. Operational Branches and Financial Operations are enterprise-wide workstreams that must independently integrate Sales, Purchasing, Inventory, Accounting, Expenses, Payroll, Assets and Tax; they are not being built just to unlock POS. POS consumes their stable shared contracts as one channel.
+
     Operational Branches B0-B3
               |
               v
