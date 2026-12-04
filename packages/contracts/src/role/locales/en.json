@@ -78,7 +78,8 @@
       "tax_party_profile": "Party tax profiles",
       "tax_bracket_set": "Tax bracket sets",
       "tax_policy": "Tax policy",
-      "tax_report": "Tax reports"
+      "tax_report": "Tax reports",
+      "mode": "Workspaces"
     },
     "actions": {
       "create": "Create",
@@ -108,7 +109,8 @@
       "push": "Push",
       "pull": "Pull",
       "*": "All actions",
-      "signoff": "Sign off"
+      "signoff": "Sign off",
+      "access": "Open workspace"
     },
     "effects": {
       "allow": "Allow",
