@@ -9,7 +9,7 @@
 | [FEATURE-TRACKING.md](./FEATURE-TRACKING.md) | creating, resuming or refactoring a module; monitoring |
 | [features/REGISTRY.md](./features/REGISTRY.md) | status of every module |
 | [modules/app-modes/](./modules/app-modes/) | App Modes / Workspace navigation: product spec, implementation plan, progress and test plan |
-| [modules/pos/](./modules/pos/) | POS cashier workspace consuming shared Sales, Inventory, Branch and Financial Operations foundations |
+| [modules/pos/](./modules/pos/) | POS cashier workspace consuming shared Sales, Inventory, Branch and Financial Operations foundations |\n| [architecture/ORGANIZATION-STAFF-AUTH.md](./architecture/ORGANIZATION-STAFF-AUTH.md) | organization staff identity, auth contexts, POS PIN and source ownership |\n| [modules/organization-staff-auth/](./modules/organization-staff-auth/) | staff onboarding, membership PIN and POS cashier authentication specification, plan, progress and test map |
 | [modules/operational-branches/](./modules/operational-branches/) | organization-wide operating units, warehouse ownership, cross-module branch scope and accounting attribution |
 | [modules/treasury/](./modules/treasury/) | shared financial operations: payment accounts/methods, settlement, transfers, cash controls, reconciliation and cash flow |
 | [templates/](./templates) | starting a new SPEC, PROGRESS, TEST-PLAN or small feature |
