@@ -38,7 +38,7 @@ Tracking in production, in order of effort:
 1. **Cloudflare**: `observability.enabled` is already on for the API worker. Keep structured logs (`packages/logger`) with `requestId`, `orgId`, `userId`, route and error code. Never log secrets or tokens.
 2. **Error tracking**: add Sentry (or similar) to the worker and the web app, tagged with release (git sha) and org id. Alert on new error groups and on 5xx rate.
 3. **Uptime and smoke**: `/api/health` check every minute from an external monitor, plus the post-deploy smoke test (TESTING-PLAN section 6) and a scheduled run once a day.
-4. **Business invariants** (nightly job, per org): stock projection equals sum of stock movements; journal entries balance; AR/AP subledger equals control account; no document in `posting` state for over 10 minutes. Failures write to the activity log and alert.
+4. **Business invariants** (nightly job, per org): stock projection equals sum of stock movements; journal entries balance; AR/AP subledger equals control account; no document in `posting` state for over 10 minutes. Failures write to the activity log and alert. Wired today: inventory costing at `47 3 * * *` (`COSTING_RECONCILIATION_CRON`, invariants I1-I7) and assembly orders at `13 4 * * *` (`ASSEMBLY_RECONCILIATION_CRON`, invariants I1-I6). Both are read only and log failures with the organization and the failing invariant ids; nothing is repaired and no activity row is written.
 5. **Audit trail**: every mutation writes an activity-log entry; module TEST-PLAN checks it.
 6. **Feature usage**: log a `feature.used` event per module action (counts only) to see adoption and feed the SaaS feature gate.
 7. **CI health**: tests.yml required on PRs; flaky e2e are fixed or quarantined with an issue in one week.

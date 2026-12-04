@@ -5,7 +5,7 @@
 | Spec | [`SPEC.md`](./SPEC.md) v1.0 · 2026-11-27 |
 | Last updated | 2026-12-04 |
 | Current phase | Phase 4 (drafts) |
-| Tasks done | 4 / 16 |
+| Tasks done | 7 / 16 |
 | Gates passed | 0 / 6 |
 
 ## How to use this file
@@ -17,7 +17,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` 
 Inventory costing (weighted average and cost integrity): [`../inventory-costing/PROGRESS.md`](../inventory-costing/PROGRESS.md). Assembly implementation starts after its gate 6. Documentation and decisions can continue.
 
 ## Next action
-> **P8-01** (phase 8, #651): plan in [`P8-REPORTS-PLAN.md`](./P8-REPORTS-PLAN.md). Slices in order: reconciliation invariants I1 to I6 and the read only endpoint, the nightly job, reports R1 to R3, web views, then P8-02 docs. R5 (absorbed versus actual) is blocked on an expense account on cost types and the accountant confirmation in SPEC section 9, so it gets its own issue.
+> **P8-02 docs done, web views next** (phase 8, #651): the server side of P8-01 is on dev, the reconciliation endpoint (I1 to I6), the nightly job and reports R1 to R3. What remains in phase 8 is the web views for the reconciliation result and the three reports (slice S5 of [`P8-REPORTS-PLAN.md`](./P8-REPORTS-PLAN.md), en/ar, light/dark, desktop and mobile screenshots) and the post-deploy sidebar seed and smoke, which need the deployer. R5 (absorbed versus actual) is still blocked on an expense account on cost types and the accountant confirmation in SPEC section 9.
 
 ## Status board
 | Phase (README section 8) | Title | Tasks | Gate | Status |
@@ -28,7 +28,7 @@ Inventory costing (weighted average and cost integrity): [`../inventory-costing/
 | 5 | Post | 3 | gate 5 | [ ] |
 | 6 | Reverse | 1 | gate 6 | [ ] |
 | 7 | Web UI | 2 | gate 7 | [ ] |
-| 8 | Reports and hardening | 2 | gate 8 | [ ] |
+| 8 | Reports and hardening | 2 | gate 8 | [~] |
 
 Phases 2 and 3 belong to the cost type and bill of materials modules. Phase 4 starts after both.
 
@@ -49,8 +49,8 @@ Phases 2 and 3 belong to the cost type and bill of materials modules. Phase 4 st
 | P6-01 | Reverse | AC11, AC12 | [~] Built: `POST /assembly-orders/{id}/reverse` (R27 status gate, R28 untouched-output checks, R29 reverse order: produce, consume layers, consume movement, allocations, journal, mark). Unit tests and integration test in CI. Open: web UI is phase 7. |
 | P7-01 | List, form, detail, actions | AC16 | [~] |
 | P7-02 | Item details panels, trace view, stock movement labels check | AC17 | [ ] |
-| P8-01 | Reconciliation tests and job, reports | AC15 | [~] Plan and slices in [`P8-REPORTS-PLAN.md`](./P8-REPORTS-PLAN.md) (#651) |
-| P8-02 | REGISTRY, FEATURE-TRACKING, TESTING-PLAN updates, post-deploy sidebar seed and smoke | Docs updated | [ ] Sidebar seed and post-deploy smoke need the deployer; Bot-003 has no production access |
+| P8-01 | Reconciliation tests and job, reports | AC15 | [x] Invariants I1-I6 as a read only endpoint with AC15 assertions in the post and reverse suites (#695), nightly job at 04:13 UTC (#697), reports R1-R3 (#699) |
+| P8-02 | REGISTRY, FEATURE-TRACKING, TESTING-PLAN updates, post-deploy sidebar seed and smoke | Docs updated | [~] Docs updated (#651). Sidebar seed and post-deploy smoke need the deployer; Bot-003 has no production access |
 
 ## Decision log
 Same ids as README section 5. Defaults apply until the owner answers.
@@ -86,6 +86,9 @@ Q8, Q11, Q12, Q13: see README section 5. Q8 and Q12 are decided (owner, 2026-12-
 | 2026-12-01 | P7-02 | `GET /assembly-orders/{id}/trace` reads the consumption rows (R35); unit spec covers a draft (no consumptions) and a posted order | 19 unit tests pass |
 | 2026-12-01 | P7-02 | Stock movement labels for `assembly_consume` and `assembly_produce` already exist in en and ar (`packages/contracts/src/stock-movement/locales`) | Verified, no change needed |
 | 2026-12-01 | P4-02 | Server `tsc --noEmit` after the list-row change | Not completed locally: the 2 GB box kills tsc after the contracts rebuild. CI is the check for commits 89da8f4f and 0302872c. |
+| 2026-12-04 | P8-01 | CI on #695 (typecheck, unit, API integration, platform API, web e2e) | All green after the I6 fix. I1 to I5 passed against real posted and reversed orders in both suites; I6 needed the item row compared with the batch ledger summed at its location. |
+| 2026-12-04 | P8-01 | CI on #697 | Job spec green: other crons ignored (including the costing one), ok and failing runs logged, a throwing check not swallowed. |
+| 2026-12-04 | P8-01 | CI on #699 | Report specs green: summary totals, cost per base unit in integer minor units, not-found path, usage passthrough, permission denial, and the empty shapes on a fresh organization. |
 
 ## Owner decision record (2026-12-01)
 Owner reply (WhatsApp wamid.HBgMMjAxMDI3MTAyNjgzFQIAEhggQUNGNjVEMzQ0NERFMzMwN0VBQTc3MDE4RjNEQjA1QkYA, 2026-12-01 06:11 EET): "All defaults: 5a 6a 8a 10a 12a". The options below were offered in the questions sent 2026-11-30 14:03 EET (WhatsApp wamid.HBgMMjAxMDI3MTAyNjgzFQIAERgSRTVFNzI4QjhGODI3NTFBMUVFAA and the two messages after it). Letters map to the exact option text:

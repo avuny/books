@@ -36,6 +36,7 @@ Gap table. "P1" means write first (a bug in the 2026-11-26 audit or a money/stoc
 | inventory-adjustment | draft, confirm, post (batch rules B3), cancel, negative stock policy, concurrency double-post | adjust stock up and down, ledger shows it | P1 |
 | inventory-transfer | draft, dispatch, partial receive, return, close short, cancel, reverse dispatch and receipt, costing layers | UI flow on production with ZZ-TEST data (done 2026-11-27); concurrency/deadlock test not written | P1 |
 | stock-movement, inventory-costing | ledger entries per posting, cost layers FIFO/average, reversal | movement list filters | P1 |
+| assembly-order | draft lifecycle, post (consume, produce, journal), reverse, trace, and the reconciliation invariants I1-I6 asserted after every post and reverse scenario (`assertAssemblyReconciled`), reports R1-R3 shape and permission | create from a BOM, post, see the result batch, reverse | P1 |
 | batch | batch required only when tracked, expiry | pick batch on adjustment | P2 |
 | accounting | accounts, journal balance (debits = credits), period lock | accounting pages (when added) | P2 |
 | activity-log, audit | every mutating route writes an entry with actor, org, entity | log viewer (when added) | P3 |
@@ -54,6 +55,7 @@ Gap table. "P1" means write first (a bug in the 2026-11-26 audit or a money/stoc
 6. **Concurrency**: two parallel posts of the same document; exactly one wins.
 7. **Money**: amounts are bigint minor units, strings in DTOs; property tests for rounding and allocation sums.
 8. **Audit and activity log**: each mutation emits one entry.
+9. **Business invariants after the scenario**: a module that touches stock or money asserts its reconciliation invariants at the end of each posting and reversal test, so a break fails the scenario that caused it rather than a later nightly run. Assembly order does this with `assertAssemblyReconciled`; inventory costing has the same invariants as read only endpoints.
 
 ## 4. Standard for every new module or feature (definition of done)
 
