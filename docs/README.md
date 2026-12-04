@@ -15,7 +15,7 @@
 | [modules/pos/](./modules/pos/) | POS cashier workspace consuming shared Sales, Inventory, Branch and Financial Operations foundations |
 | [modules/operational-branches/](./modules/operational-branches/) | organization-wide operating units, warehouse ownership, cross-module branch scope and accounting attribution |
 | [modules/treasury/](./modules/treasury/) | shared financial operations: payment accounts/methods, settlement, transfers, cash controls, reconciliation and cash flow |
-| [templates/](./templates) | starting a new SPEC, PROGRESS, TEST-PLAN or small feature |
+| [templates/](./templates) | starting a repository audit, SPEC, implementation plan, delivery tracker, task issue, PROGRESS or TEST-PLAN |
 | [audits/](./audits) | findings from product audits |
 | [modules/COMMERCE-IMPLEMENTATION-PLAN.md](./modules/COMMERCE-IMPLEMENTATION-PLAN.md) | building purchasing and sales |
 | [modules/IMPLEMENTATION-PLAN.md](./modules/IMPLEMENTATION-PLAN.md) | building the SaaS layer |
