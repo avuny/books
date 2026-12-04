@@ -28,16 +28,16 @@ Legend: [ ] todo · [~] in progress · [x] done · [!] blocked · [-] not applic
 
 ## Status board
 
-| Phase | Title                            | Tasks | Gate                                             | Status                          |
-| ----- | -------------------------------- | ----: | ------------------------------------------------ | ------------------------------- |
-| P0    | Repository and destination audit |     7 | Destination matrix and entitlement gaps reviewed | [~]                             |
-| P1    | Contracts and central registry   |    11 | Registry/resolver tests pass                     | [~] reviewed, awaiting green CI |
-| P2    | RBAC and role management         |    12 | Role/backfill security tests pass                | [~] in progress                 |
-| P3    | Backend navigation resolver/API  |    12 | Unified authorized navigation response           | [ ]                             |
-| P4    | Web workspace shell              |    10 | Web navigation/deep-link/RTL tests pass          | [ ]                             |
-| P5    | Mobile workspace shell           |     9 | Expo routes and offline continuity tests pass    | [ ]                             |
-| P6    | POS specialized workspace        |     6 | Transaction preservation and scope tests pass    | [ ]                             |
-| P7    | Regression and release           |     8 | Full V1 Definition of Done passes                | [ ]                             |
+| Phase | Title                            | Tasks | Gate                                             | Status            |
+| ----- | -------------------------------- | ----: | ------------------------------------------------ | ----------------- |
+| P0    | Repository and destination audit |     7 | Destination matrix and entitlement gaps reviewed | [~]               |
+| P1    | Contracts and central registry   |    11 | Registry/resolver tests pass                     | [x] merged (#639) |
+| P2    | RBAC and role management         |    12 | Role/backfill security tests pass                | [~] in progress   |
+| P3    | Backend navigation resolver/API  |    12 | Unified authorized navigation response           | [ ]               |
+| P4    | Web workspace shell              |    10 | Web navigation/deep-link/RTL tests pass          | [ ]               |
+| P5    | Mobile workspace shell           |     9 | Expo routes and offline continuity tests pass    | [ ]               |
+| P6    | POS specialized workspace        |     6 | Transaction preservation and scope tests pass    | [ ]               |
+| P7    | Regression and release           |     8 | Full V1 Definition of Done passes                | [ ]               |
 
 ## P0 — Repository and destination audit
 
