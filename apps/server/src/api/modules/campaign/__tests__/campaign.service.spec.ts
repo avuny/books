@@ -312,6 +312,9 @@ describe("campaign service", () => {
         metadata: undefined,
       },
     ])
+    // CAM-AC1: creation touches no Party record — no enrolment, no Party call.
+    expect(t.party.assertCalls).toEqual([])
+    expect(t.party.displayNameCalls).toEqual([])
   })
 
   it("creates a campaign with no cost and no currency (CAM-R8)", async () => {
@@ -802,6 +805,49 @@ describe("campaign service", () => {
         metadata: expect.objectContaining({ addresseeId: "lead-1" }),
       },
     ])
+  })
+
+  it("keeps the enrolled recipient row when the lead changes after enrolment (CAM-R3)", async () => {
+    const t = setup()
+    t.repository.leads.set("lead-1", {
+      id: "lead-1",
+      orgId: ORG,
+      campaignId: null,
+      status: "NEW",
+      companyName: null,
+      contactName: "Grace",
+      deletedAt: null,
+    })
+    const added = await t.service.addRecipient(ACTOR, ORG, "campaign-1", {
+      leadId: "lead-1",
+    })
+    expect(added.success).toBe(true)
+
+    // CAM-R3: enrolment is a snapshot of the addressee identity. Later
+    // changes to the Lead do not rewrite the recipient row — the row still
+    // references the same lead. (The display name is a live label resolved
+    // at list time, not part of the snapshot, so it is not asserted here.)
+    t.repository.leads.set("lead-1", {
+      id: "lead-1",
+      orgId: ORG,
+      campaignId: null,
+      status: "NEW",
+      companyName: "Renamed Co",
+      contactName: "Renamed Person",
+      deletedAt: null,
+    })
+    const listed = await t.service.listRecipients(ACTOR, ORG, "campaign-1", {
+      page: 1,
+      pageSize: 20,
+    })
+    expect(listed.success).toBe(true)
+    if (!listed.success) return
+    expect(listed.data.total).toBe(1)
+    expect(listed.data.items[0]).toMatchObject({
+      leadId: "lead-1",
+      partyId: null,
+      addresseeKind: "lead",
+    })
   })
 
   it("adds a party recipient only after the Party port confirms an active CUSTOMER (CAM-R3)", async () => {

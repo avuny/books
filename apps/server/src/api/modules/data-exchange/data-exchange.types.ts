@@ -30,7 +30,7 @@ export interface DataExchangeRepository {
   listJobs(
     orgId: string,
     visibility: JobVisibility,
-    query: Pick<ListImportJobsQuery, "page" | "pageSize" | "status" | "entity">,
+    query: Pick<ListImportJobsQuery, "page" | "pageSize" | "status" | "entity" | "createdFrom" | "createdTo">,
     tx?: Tx
   ): Promise<{ rows: ImportJob[]; total: number }>
   countOpenJobs(orgId: string, tx?: Tx): Promise<number>

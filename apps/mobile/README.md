@@ -42,6 +42,37 @@ pnpm --filter @avuny/books-mobile dev
 | `pnpm test` | Vitest |
 | `pnpm openapi:generate` | Regenerate the API client from the server OpenAPI spec |
 
+## Troubleshooting
+
+### Watchman: "No space left on device" / `ENOSPC`
+
+Metro/Watchman runs out of file watchers on Linux when the inotify
+limit is too low. Raise `fs.inotify.max_user_watches` (524288 is the
+value Watchman recommends) and restart the dev server:
+
+```bash
+echo fs.inotify.max_user_watches=524288 | sudo tee -a /etc/sysctl.conf
+sudo sysctl -p
+```
+
+### A development build is required
+
+Plain `npx expo start` (the `dev:go` script) opens the app in Expo Go,
+which is not enough for this app. Use the dev client instead:
+
+```bash
+pnpm dev              # expo start --dev-client
+pnpm android          # expo run:android — builds and installs the dev client
+pnpm ios              # expo run:ios
+```
+
+### Expo Go is not supported
+
+Expo Go does not include the native PowerSync / SQLite adapters this
+app needs (`expo-sqlite` with SQLCipher and `expo-secure-store` in
+`app.json`), so the app cannot run in Expo Go. Use a development
+build (above).
+
 ## Structure
 
 - `src/app/` — Expo Router file routes, mirroring `apps/web/src/routes/`

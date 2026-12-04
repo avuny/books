@@ -100,6 +100,16 @@
     "postUnavailable": "Posting is not available in this build yet.",
     "itemOrders": "Assembly orders",
     "trace": "Batch trace",
-    "totalCount": "{count, number} orders"
+    "totalCount": "{count, number} orders",
+    "view": "View",
+    "cancel": "Cancel",
+    "actions": "Actions",
+    "actionsFor": "Actions for {number}",
+    "clearSearch": "Clear search",
+    "fromDate": "From date",
+    "toDate": "To date",
+    "emptyTitle": "No assembly orders",
+    "emptyDescription": "Create a draft order to build an item from stock components.",
+    "deleteTitle": "Delete assembly order"
   }
 }
