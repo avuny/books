@@ -145,6 +145,11 @@
       "import": "./dist/leave/index.js",
       "default": "./dist/leave/index.js"
     },
+    "./modes": {
+      "types": "./dist/modes/index.d.ts",
+      "import": "./dist/modes/index.js",
+      "default": "./dist/modes/index.js"
+    },
     "./modules": {
       "types": "./dist/modules/index.d.ts",
       "import": "./dist/modules/index.js",

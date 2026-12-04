@@ -1,0 +1,54 @@
+/**
+ * App Modes (docs/modules/app-modes/SPEC.md section 6). Stable IDs: never rename or reuse one.
+ * A retired mode keeps its ID in MODE_RETIRED_IDS so stored references stay recognisable.
+ */
+export const MODE_IDS = [
+  "inventory",
+  "sales",
+  "pos",
+  "purchasing",
+  "accounting",
+  "crm",
+  "people",
+] as const
+export type ModeId = (typeof MODE_IDS)[number]
+
+/** IDs that once existed and must never be reused. Empty at launch. */
+export const MODE_RETIRED_IDS: readonly string[] = []
+
+/** planned: roadmap only, never selectable. beta and ga: selectable once a destination is released. */
+export const MODE_STATUSES = ["planned", "beta", "ga", "retired"] as const
+export type ModeStatus = (typeof MODE_STATUSES)[number]
+
+export const MODE_LAYOUTS = ["standard", "pos"] as const
+export type ModeLayout = (typeof MODE_LAYOUTS)[number]
+
+export const MODE_PLATFORMS = ["web", "mobile"] as const
+export type ModePlatform = (typeof MODE_PLATFORMS)[number]
+
+/** Offline capability shown to the user. Presentation only, never authorization. */
+export const MODE_OFFLINE_KINDS = [
+  "online_only",
+  "offline_read",
+  "offline_write_queue",
+] as const
+export type ModeOfflineKind = (typeof MODE_OFFLINE_KINDS)[number]
+
+/** Global destinations sit outside operational modes (SPEC 6.4). */
+export const GLOBAL_DESTINATION_IDS = [
+  "global.overview",
+  "global.settings",
+  "global.plan",
+  "global.suite-controls",
+  "global.members",
+  "global.roles",
+  "global.invitations",
+  "global.tax",
+] as const
+export type GlobalDestinationId = (typeof GLOBAL_DESTINATION_IDS)[number]
+
+/** Phones show at most five primary destinations; the rest go under More. */
+export const MODE_MOBILE_PRIMARY_MAX = 5
+
+/** Icon names both clients map (lucide names, same set the sidebar uses). */
+export const MODE_ICON_PATTERN = /^[a-z][a-z0-9-]*$/

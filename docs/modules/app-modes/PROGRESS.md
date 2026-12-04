@@ -1,15 +1,15 @@
 # PROGRESS — App Modes & Workspace Navigation
 
-| | |
-|---|---|
-| Spec | [SPEC.md](./SPEC.md) v1.0 · 2026-12-04 |
-| Plan | [IMPLEMENTATION-PLAN.md](./IMPLEMENTATION-PLAN.md) |
-| Tests | [TEST-PLAN.md](./TEST-PLAN.md) |
-| Last updated | 2026-12-04 |
-| Status | Planned — documentation baseline; application implementation not started |
-| Current phase | P0 — repository and destination audit |
-| Tasks done | 3 / 75 (read-only audit preparation only) |
-| Gates passed | 0 / 8 |
+|               |                                                                          |
+| ------------- | ------------------------------------------------------------------------ |
+| Spec          | [SPEC.md](./SPEC.md) v1.0 · 2026-12-04                                   |
+| Plan          | [IMPLEMENTATION-PLAN.md](./IMPLEMENTATION-PLAN.md)                       |
+| Tests         | [TEST-PLAN.md](./TEST-PLAN.md)                                           |
+| Last updated  | 2026-12-04                                                               |
+| Status        | Planned — documentation baseline; application implementation not started |
+| Current phase | P0 — repository and destination audit                                    |
+| Tasks done    | 3 / 75 (read-only audit preparation only)                                |
+| Gates passed  | 0 / 8                                                                    |
 
 ## How to resume
 
@@ -24,35 +24,35 @@ Legend: [ ] todo · [~] in progress · [x] done · [!] blocked · [-] not applic
 
 ## Next action
 
-> **P0-04 — Build the exhaustive destination matrix.** Audit every current and planned navigation destination against its real route, API/resource permission, product entitlement, platform implementation status and offline behavior. Do not start registry implementation until the mapping is reviewed.
+> **P2 — RBAC `access:mode`** (Bot-002, after the P1 registry PR merges). Add the virtual `mode` resource to the validation path in the same PR as the first system-role mode grant (see destinations/entitlement-platform.md section 3).
 
 ## Status board
 
-| Phase | Title | Tasks | Gate | Status |
-|---|---|---:|---|---|
-| P0 | Repository and destination audit | 7 | Destination matrix and entitlement gaps reviewed | [~] |
-| P1 | Contracts and central registry | 11 | Registry/resolver tests pass | [ ] |
-| P2 | RBAC and role management | 12 | Role/backfill security tests pass | [ ] |
-| P3 | Backend navigation resolver/API | 12 | Unified authorized navigation response | [ ] |
-| P4 | Web workspace shell | 10 | Web navigation/deep-link/RTL tests pass | [ ] |
-| P5 | Mobile workspace shell | 9 | Expo routes and offline continuity tests pass | [ ] |
-| P6 | POS specialized workspace | 6 | Transaction preservation and scope tests pass | [ ] |
-| P7 | Regression and release | 8 | Full V1 Definition of Done passes | [ ] |
+| Phase | Title                            | Tasks | Gate                                             | Status           |
+| ----- | -------------------------------- | ----: | ------------------------------------------------ | ---------------- |
+| P0    | Repository and destination audit |     7 | Destination matrix and entitlement gaps reviewed | [~]              |
+| P1    | Contracts and central registry   |    11 | Registry/resolver tests pass                     | [~] PR in review |
+| P2    | RBAC and role management         |    12 | Role/backfill security tests pass                | [ ]              |
+| P3    | Backend navigation resolver/API  |    12 | Unified authorized navigation response           | [ ]              |
+| P4    | Web workspace shell              |    10 | Web navigation/deep-link/RTL tests pass          | [ ]              |
+| P5    | Mobile workspace shell           |     9 | Expo routes and offline continuity tests pass    | [ ]              |
+| P6    | POS specialized workspace        |     6 | Transaction preservation and scope tests pass    | [ ]              |
+| P7    | Regression and release           |     8 | Full V1 Definition of Done passes                | [ ]              |
 
 ## P0 — Repository and destination audit
 
 - [x] P0-01 Read repository/package/app guidance and workflow conventions.  
-  Evidence: read root AGENTS.md, packages/contracts/AGENTS.md, apps/server/AGENTS.md, apps/web/AGENTS.md, apps/mobile/AGENTS.md, docs/FEATURE-TRACKING.md and .agents/skills/rbac-permissions/SKILL.md on dev.
+      Evidence: read root AGENTS.md, packages/contracts/AGENTS.md, apps/server/AGENTS.md, apps/web/AGENTS.md, apps/mobile/AGENTS.md, docs/FEATURE-TRACKING.md and .agents/skills/rbac-permissions/SKILL.md on dev.
 - [x] P0-02 Audit business registry, product catalog, RBAC, permission catalog, system roles and role seed.  
-  Evidence: inspected packages/contracts/src/modules/registry.ts, modules/product-modules.ts, role/rbac.ts, role/permission-catalog.ts, role/system-roles.ts and apps/server/src/api/modules/role/role.seed.ts.
+      Evidence: inspected packages/contracts/src/modules/registry.ts, modules/product-modules.ts, role/rbac.ts, role/permission-catalog.ts, role/system-roles.ts and apps/server/src/api/modules/role/role.seed.ts.
 - [x] P0-03 Audit sidebar/entitlement and platform status.  
-  Evidence: inspected packages/contracts/src/sidebar/constants.ts, apps/server/src/api/modules/sidebar/sidebar.service.ts, SaaS SPEC/PROGRESS and mobile SPEC/AGENTS.
+      Evidence: inspected packages/contracts/src/sidebar/constants.ts, apps/server/src/api/modules/sidebar/sidebar.service.ts, SaaS SPEC/PROGRESS and mobile SPEC/AGENTS.
 - [x] P0-04 Create/review exhaustive destination matrix with route/API/permission/entitlement/platform/offline evidence.  
-  Evidence: [DESTINATIONS.md](./DESTINATIONS.md) merges the seven area files under `destinations/`. Review by the coordinator pending (gate P0).
+      Evidence: [DESTINATIONS.md](./DESTINATIONS.md) merges the seven area files under `destinations/`. Review by the coordinator pending (gate P0).
 - [x] P0-05 Map legacy sidebar behavior and API suite-entitlement gaps.  
-  Evidence: [destinations/entitlement-platform.md](./destinations/entitlement-platform.md) sections 1 and 2 (gaps: unitConversion outside the gate, dataExchange on any of four suites, dead sidebar links on plans without the suite).
+      Evidence: [destinations/entitlement-platform.md](./destinations/entitlement-platform.md) sections 1 and 2 (gaps: unitConversion outside the gate, dataExchange on any of four suites, dead sidebar links on plans without the suite).
 - [x] P0-06 Confirm role statement cap/backfill behavior and verify Drizzle migration diff.  
-  Evidence: same file, sections 3 to 5 (cap 200, seed hazard for a virtual resource, no migration needed, `drizzle-kit generate` shows no `role_permissions` change).
+      Evidence: same file, sections 3 to 5 (cap 200, seed hazard for a virtual resource, no migration needed, `drizzle-kit generate` shows no `role_permissions` change).
 - [ ] P0-07 Confirm initial web/mobile release scope; keep unimplemented destinations planned.
 
 ### Audit findings established
@@ -68,33 +68,33 @@ Legend: [ ] todo · [~] in progress · [x] done · [!] blocked · [-] not applic
 
 ## Decision and deviation log
 
-| ID | Date | Decision | Status | Reason |
-|---|---|---|---|---|
-| D-MODE-01 | 2026-12-04 | access:mode is navigation visibility only, never a business API permission. | Baseline | Avoid duplicating resource authorization. |
-| D-MODE-02 | 2026-12-04 | mode is a virtual permission resource; mode ID lives in resourceId, not MODULES. | Baseline | MODULES owns business resources and audit events. |
-| D-MODE-03 | 2026-12-04 | Every destination and its underlying API must enforce product entitlement. | Baseline | Current sidebar entitlement gate is optional. |
-| D-MODE-04 | 2026-12-04 | Settings and Overview are global; Tax is cross-functional. | Baseline | Keeps Core and Tax independent. |
-| D-MODE-05 | 2026-12-04 | Web/mobile release readiness is independent. | Baseline | Mobile is currently scaffold-only. |
-| D-MODE-06 | 2026-12-04 | No custom modes/navigation designer in V1. | Baseline | Stabilize shared registry and security first. |
-| D-MODE-07 | 2026-12-04 | POS specialization is deferred until transaction preservation and register/branch scope are ready. | Baseline | Protect money/stock lifecycle. |
-| D-MODE-08 | 2026-12-04 | Last mode is stored locally by member + org + device in V1. | Baseline | Preference is not authorization. |
-| D-MODE-09 | 2026-12-04 | Business routes remain canonical and mode-independent. | Baseline | Preserve bookmarks and integrations. |
+| ID        | Date       | Decision                                                                                           | Status   | Reason                                            |
+| --------- | ---------- | -------------------------------------------------------------------------------------------------- | -------- | ------------------------------------------------- |
+| D-MODE-01 | 2026-12-04 | access:mode is navigation visibility only, never a business API permission.                        | Baseline | Avoid duplicating resource authorization.         |
+| D-MODE-02 | 2026-12-04 | mode is a virtual permission resource; mode ID lives in resourceId, not MODULES.                   | Baseline | MODULES owns business resources and audit events. |
+| D-MODE-03 | 2026-12-04 | Every destination and its underlying API must enforce product entitlement.                         | Baseline | Current sidebar entitlement gate is optional.     |
+| D-MODE-04 | 2026-12-04 | Settings and Overview are global; Tax is cross-functional.                                         | Baseline | Keeps Core and Tax independent.                   |
+| D-MODE-05 | 2026-12-04 | Web/mobile release readiness is independent.                                                       | Baseline | Mobile is currently scaffold-only.                |
+| D-MODE-06 | 2026-12-04 | No custom modes/navigation designer in V1.                                                         | Baseline | Stabilize shared registry and security first.     |
+| D-MODE-07 | 2026-12-04 | POS specialization is deferred until transaction preservation and register/branch scope are ready. | Baseline | Protect money/stock lifecycle.                    |
+| D-MODE-08 | 2026-12-04 | Last mode is stored locally by member + org + device in V1.                                        | Baseline | Preference is not authorization.                  |
+| D-MODE-09 | 2026-12-04 | Business routes remain canonical and mode-independent.                                             | Baseline | Preserve bookmarks and integrations.              |
 
 ## Open decisions
 
-| ID | Question | Recommended default | Blocks |
-|---|---|---|---|
-| O-MODE-01 | Exact initial destinations and page-opening permission | Determine from current route/service code in P0-04; do not infer from labels | P1 |
-| O-MODE-02 | First web release scope for Sales/Purchasing/Inventory | Release only real routes with API entitlement/resource enforcement | P3/P4 |
-| O-MODE-03 | Commercial mapping for CRM and People | Keep modes planned until suites and usable pages are approved | CRM/HR release |
-| O-MODE-04 | POS multi-register prerequisites | Require branch/register scope before production multi-register release | P6 |
+| ID        | Question                                               | Recommended default                                                          | Blocks         |
+| --------- | ------------------------------------------------------ | ---------------------------------------------------------------------------- | -------------- |
+| O-MODE-01 | Exact initial destinations and page-opening permission | Determine from current route/service code in P0-04; do not infer from labels | P1             |
+| O-MODE-02 | First web release scope for Sales/Purchasing/Inventory | Release only real routes with API entitlement/resource enforcement           | P3/P4          |
+| O-MODE-03 | Commercial mapping for CRM and People                  | Keep modes planned until suites and usable pages are approved                | CRM/HR release |
+| O-MODE-04 | POS multi-register prerequisites                       | Require branch/register scope before production multi-register release       | P6             |
 
 ## Verification log
 
-| Date | Scope | Command/evidence | Result |
-|---|---|---|---|
-| 2026-12-04 | Read-only audit | GitHub source inspection of files listed under P0-01 to P0-03 | Architecture facts established; no local build/test execution. |
-| 2026-12-04 | Documentation | SPEC, IMPLEMENTATION-PLAN, PROGRESS and TEST-PLAN authored on docs/app-modes-workspaces | Documentation baseline only; application implementation not started. |
+| Date       | Scope           | Command/evidence                                                                        | Result                                                               |
+| ---------- | --------------- | --------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| 2026-12-04 | Read-only audit | GitHub source inspection of files listed under P0-01 to P0-03                           | Architecture facts established; no local build/test execution.       |
+| 2026-12-04 | Documentation   | SPEC, IMPLEMENTATION-PLAN, PROGRESS and TEST-PLAN authored on docs/app-modes-workspaces | Documentation baseline only; application implementation not started. |
 
 ## Deviations
 
@@ -104,15 +104,40 @@ None. Any implementation deviation from SPEC.md requires a dated row here before
 
 Epic / delivery tracker: [#626](https://github.com/avuny/books/issues/626)
 
-| Phase | Issue | Scope |
-|---|---:|---|
-| P0 | [#618](https://github.com/avuny/books/issues/618) | Destination, permissions, entitlements and platform audit |
-| P1 | [#619](https://github.com/avuny/books/issues/619) | Contracts and APP_MODES registry |
-| P2 | [#620](https://github.com/avuny/books/issues/620) | RBAC, role editor and custom-role backfill |
-| P3 | [#621](https://github.com/avuny/books/issues/621) | Backend navigation API |
-| P4 | [#622](https://github.com/avuny/books/issues/622) | Web workspace shell |
-| P5 | [#623](https://github.com/avuny/books/issues/623) | Mobile navigation and offline continuity |
-| P6 | [#624](https://github.com/avuny/books/issues/624) | POS workspace |
-| P7 | [#625](https://github.com/avuny/books/issues/625) | Regression, cleanup and release |
+| Phase |                                             Issue | Scope                                                     |
+| ----- | ------------------------------------------------: | --------------------------------------------------------- |
+| P0    | [#618](https://github.com/avuny/books/issues/618) | Destination, permissions, entitlements and platform audit |
+| P1    | [#619](https://github.com/avuny/books/issues/619) | Contracts and APP_MODES registry                          |
+| P2    | [#620](https://github.com/avuny/books/issues/620) | RBAC, role editor and custom-role backfill                |
+| P3    | [#621](https://github.com/avuny/books/issues/621) | Backend navigation API                                    |
+| P4    | [#622](https://github.com/avuny/books/issues/622) | Web workspace shell                                       |
+| P5    | [#623](https://github.com/avuny/books/issues/623) | Mobile navigation and offline continuity                  |
+| P6    | [#624](https://github.com/avuny/books/issues/624) | POS workspace                                             |
+| P7    | [#625](https://github.com/avuny/books/issues/625) | Regression, cleanup and release                           |
 
 Documentation PR: [#617](https://github.com/avuny/books/pull/617).
+
+## P1 — Contracts and APP_MODES registry (Bot-002)
+
+Evidence: `packages/contracts/src/modes/` (constants, types, registry, derive, schemas, index, tests). 15 tests plus the full contracts suite (822 tests), `tsc --noEmit` and eslint pass locally.
+
+- Seven stable mode IDs: inventory, sales, pos, purchasing, accounting, crm, people. Accounting is `planned` (no web page exists); POS is `beta`, `layout: "pos"`, `viewerDefaultAccess: false`. Tax is a global destination, no Tax mode.
+- 11 inventory, 5 sales, 2 POS, 4 purchasing, 1 accounting, 4 CRM, 8 people destinations plus 8 global ones. Routes are the legacy sidebar routes. Every legacy sidebar option is accounted for (test).
+- Suite ownership is derived from `MODULES[module].product` (`productOfDestination`); no product key is stored on a destination.
+- Readiness is explicit per platform. Mobile is false for every mode and destination until a real screen and tests exist (P5), so `selectableModes("mobile")` is empty and `mobilePrimaryDestinationIds` is empty.
+- Navigation permission: `read:<resource>` per destination, validated against the permission catalog (resource match and grantable action). POS: terminal `create:sales-order`, history `read:sales-invoice`, as the routes check today (no new POS business permission; decision recorded below).
+- Locale: labels are inline `{ en, ar }` like `MODULES`; a test asserts both are present and the Arabic text is Arabic script.
+- Validation: `validateModeRegistry` returns every problem (duplicate ids, unknown module, permission from another resource, unknown section, bad home, more than five mobile primaries, planned mode marked ready, POS layout defaulting to Viewer, missing locale).
+
+Decisions and deviations:
+
+1. **POS business permission (answers the open question from P0).** P1 adds no POS business resource. POS keeps reusing `create:sales-order` and `read:sales-invoice`. Adding a business permission changes who can ring a sale and is a separate owner-visible change; mode access is navigation only (SPEC 4.3). Revisit before P6.
+2. **Navigation permission is `read:<resource>`, not the legacy any-of-four.** A page cannot render without read. Roles that today see an entry through `create`, `update` or `delete` alone are exactly what the P2 backfill preflight lists.
+3. **Legacy sidebar adapter (P1-11).** Not added in this PR. `SIDEBAR_TREE` and its consumers (sidebar seed and service, labels, overrides) are unchanged and keep working, so nothing breaks. The adapter is the P3 navigation resolver's job: it serves the old sidebar contract from the registry until all consumers move. Removal condition: web shell (P4) and the platform-admin catalog no longer read `SIDEBAR_TREE`, then delete `MODULES.sidebar` and the seed.
+4. Embedded or page-only resources (batches, costing, unit conversions, locations, deliveries, shipments, receipts, returns, supplier credit notes, payment terms, AR and AP reports, import/export, activity, sync) are not destinations yet: they have no released route of their own, or the owner of the area has not decided. They can be added later as registry rows without a contract change.
+
+## P1 follow-up — merge with dev (Bot-002)
+
+- Merged `origin/dev` into `feat/app-modes-p1-registry` after review. Conflicts were only the generated contracts barrel (`packages/contracts/src/index.ts`, `packages/contracts/package.json`), both re-generated with `scripts/generate-barrel.ts`.
+- dev had gained HR leave (HR-04, Bot-007): `hr_leave_request` at `/hr/leave` and `hr_leave_type` at `/hr/leave-types`, each with a sidebar entry and a shipped web page. The "every legacy sidebar option" test caught them, so P1 adds two people destinations: `people.leave-requests` (`read:hr-leave-request`) and `people.leave-types` (`read:hr-leave-type`), both in the `time` section. This is the intended behavior of that test: a new sidebar page fails P1 until its owner area is placed in a mode or the global list.
+- `hr_leave_policy` and `hr_leave_ledger` stay undestinationed: they are tabs inside the leave screens, per the registry comment in `MODULES`.
