@@ -565,7 +565,11 @@ test.describe("hr attendance (real browser, real API, real database)", () => {
     await editDialog
       .getByRole("button", { name: t("shift.update.submitLabel") })
       .click()
-    await expect(page.getByText(`${nameEn} Edited`)).toBeVisible()
+    // The edited name is the detail heading and also a <dd> in the detail
+    // pane, so assert on the heading rather than an unscoped getByText.
+    await expect(
+      page.getByRole("heading", { name: `${nameEn} Edited` }),
+    ).toBeVisible()
 
     // Deactivate from the detail page; the Activate button takes its place.
     await page.getByRole("button", { name: t("actions.deactivate") }).click()
@@ -666,7 +670,11 @@ test.describe("hr attendance (real browser, real API, real database)", () => {
     // The decision field is a custom (Radix) select, not a native one, so
     // Playwright's selectOption cannot drive it: open the trigger, then
     // pick the option (the list portals to the document body).
-    await decideDialog.getByLabel(t("fields.decision.label")).click()
+    // getByLabel matches twice here: Radix renders the visible combobox and a
+    // hidden native <select> for form submission, both labelled "Decision".
+    await decideDialog
+      .getByRole("combobox", { name: t("fields.decision.label") })
+      .click()
     await page
       .getByRole("option", { name: t("labels.correctionStatuses.APPROVED") })
       .click()
@@ -745,6 +753,10 @@ test.describe("hr attendance (real browser, real API, real database)", () => {
 
     // Back on the Holidays tab, the month calendar view shows the holiday
     // (the name also appears in the holidays table below the calendar).
+    // The holiday was created through the API, not through the form, so no
+    // mutation invalidated the holidays query: reload so the month view (which
+    // is filtered to the displayed month) fetches it.
+    await page.reload()
     await page
       .getByRole("tab", { name: t("holiday.list.resourceTabs.holidays") })
       .click()
