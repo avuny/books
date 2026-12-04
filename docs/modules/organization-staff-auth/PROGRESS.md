@@ -15,7 +15,7 @@
 ## Delivery tracking
 
 - Overall initiative: [#703](https://github.com/avuny/books/issues/703)
-- Documentation PR task: [#704](https://github.com/avuny/books/issues/704)
+- Documentation PR task: [#704](https://github.com/avuny/books/issues/704) · open docs PR: [#717](https://github.com/avuny/books/pull/717)
 
 | Phase | Issue | Status | Hard prerequisite / coordination |
 |---|---:|---|---|
@@ -71,7 +71,7 @@ This matrix describes the inspected baseline, not completion state for the new i
 
 | Phase | Outcome | Gate | Status |
 |---|---|---|---|
-| Documentation | Publish planning baseline | Docs branch PR reviewed/merged | [~] #704 |
+| Documentation | Publish planning baseline | Review/merge docs PR #717 | [~] [#704](https://github.com/avuny/books/issues/704) · [#717](https://github.com/avuny/books/pull/717) |
 | P0 | Architecture/security decisions | Owner decisions recorded | [ ] #705 |
 | P1 | Shared role-grant policy | Unit + route integration regression | [ ] #706 |
 | P2 | Invitation username | New/existing/reactivated member acceptance tests | [ ] #707 |
