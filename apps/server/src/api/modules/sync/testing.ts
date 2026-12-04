@@ -11,6 +11,7 @@ import type {
   Tx,
 } from "@avuny/db"
 import type { SyncMutation } from "@avuny/contracts/sync"
+import type { ConsumeDocumentQuotaResult } from "@avuny/entitlements"
 import type {
   ActivityLog,
   ActivityLogEntry,
@@ -20,6 +21,7 @@ import type {
   PaymentPort,
   PeriodPort,
   PermissionChecker,
+  QuotaPort,
   ReferencePort,
   SalesOrderPort,
   StockPort,
@@ -682,12 +684,15 @@ export class FakeInvoicePort implements InvoicePort {
     error: "SALES_INVOICE_NOT_FOUND",
     msg: "Sales invoice not found",
   })
+  /** The `opts` each createFromDelivery call received — the quota tests assert `skipQuota: true` here. */
+  createOpts: Array<{ skipQuota?: boolean } | undefined> = []
 
-  async createFromDelivery(actorId: string, orgId: string, deliveryId: string, input: unknown) {
+  async createFromDelivery(actorId: string, orgId: string, deliveryId: string, input: unknown, opts?: { skipQuota?: boolean }) {
     void actorId
     void orgId
     void deliveryId
     void input
+    this.createOpts.push(opts)
     return this.createResult as never
   }
   async post(actorId: string, orgId: string, invoiceId: string) {
@@ -729,10 +734,14 @@ export class FakePaymentPort implements PaymentPort {
     msg: "ok",
   })
 
-  async create(actorId: string, orgId: string, input: unknown) {
+  /** The `opts` each create call received — the quota tests assert `skipQuota` only for payments that belong to an offline sale. */
+  createOpts: Array<{ skipQuota?: boolean } | undefined> = []
+
+  async create(actorId: string, orgId: string, input: unknown, opts?: { skipQuota?: boolean }) {
     void actorId
     void orgId
     void input
+    this.createOpts.push(opts)
     return this.createResult as never
   }
   async post(actorId: string, orgId: string, paymentId: string) {
@@ -777,6 +786,26 @@ export class FakePeriodPort implements PeriodPort {
       })
     }
     return ok({ data: undefined, msg: "Accounting period is open" })
+  }
+}
+
+/**
+ * POS-sale quota fake: records every consume call; `result` is
+ * returned verbatim, so tests can prove over-limit acceptance
+ * (ok + overLimit) and refusal (!ok). Default accepts.
+ */
+export class FakeQuotaPort implements QuotaPort {
+  calls: { orgId: string; documentId: string; createdAt?: Date }[] = []
+  result: ConsumeDocumentQuotaResult = {
+    ok: true,
+    duplicate: false,
+    overLimit: false,
+    used: 1,
+  }
+
+  async consume(_tx: Tx, input: { orgId: string; documentId: string; createdAt?: Date }) {
+    this.calls.push({ ...input })
+    return this.result
   }
 }
 

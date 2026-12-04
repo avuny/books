@@ -24,6 +24,7 @@ import type {
   InvoicePort,
   PaymentPort,
   PeriodPort,
+  QuotaPort,
   SalesOrderPort,
   StockPort,
   SyncRepository,
@@ -32,6 +33,16 @@ import type {
 type SyncCode = Code | "ROLE_PERMISSION_DENIED"
 
 const message = (code: Code) => syncTranslationsEn.errors[code]
+
+/**
+ * Sentinel for a refused quota consume inside a transaction. The
+ * sales-invoice and customer-payment services use the same pattern:
+ * throwing rolls the Drizzle transaction back (returning
+ * `{ ok: false }` from the callback would commit — see
+ * apps/server/AGENTS.md §5.2), so a refused consume never leaves a
+ * half-promoted capture behind.
+ */
+class QuotaRefused extends Error {}
 
 /**
  * Attribution marker written into the `notes` of the delivery and
@@ -85,6 +96,8 @@ export interface PromotionDeps {
   stock?: StockPort
   /** Phase 3: explicit fiscal-period pre-check (see PeriodPort). */
   periods?: PeriodPort
+  /** POS-sale quota (see QuotaPort in sync.types.ts). */
+  quota?: QuotaPort
 }
 
 export function createPromotionService(deps: PromotionDeps) {
@@ -147,18 +160,46 @@ export function createPromotionService(deps: PromotionDeps) {
     return failedResult(capture, reasonCode, reason)
   }
 
-  /** Flip to PROMOTED + write the change_log row in ONE transaction, then audit. The flip is what makes a replay return the original posting id. */
+  /**
+   * Flip to PROMOTED + write the change_log row in ONE transaction,
+   * then audit. The flip is what makes a replay return the original
+   * posting id.
+   *
+   * Quota: when an invoice capture promotes, one `pos_sale` unit is
+   * consumed FIRST, inside the same transaction (DOCUMENT-QUOTAS.md,
+   * rule 10) — so a failed promotion consumes nothing and a retry
+   * counts once (the ledger is unique per org + key + document id).
+   * The receipt time (`receiptAt`, the capture patch's `capturedAt`)
+   * decides the quota period, never the sync time. The wiring sets
+   * allowOverage: true, so a finalized sale is never rejected on
+   * overage; a refusal here can only mean the port was miswired, so
+   * it throws `QuotaRefused` and rolls the transaction back (the
+   * capture stays PROMOTING for retry) instead of silently skipping
+   * the count. Payment and stock captures never consume here: the
+   * payment is part of the same offline sale (its own quota is
+   * skipped at create when it belongs to one) and stock movements
+   * are internal artifacts.
+   */
   const markPromoted = async (
     orgId: string,
     actorId: string,
     capture: SyncCapture,
     posted: { id: string; number?: string | null },
-    payload: Record<string, unknown>
+    payload: Record<string, unknown>,
+    receiptAt?: Date
   ): Promise<PromotionResult> => {
     const version = syncRules.nextServerVersion(
       await repo.latestVersion(orgId, capture.entity as SyncEntity, posted.id)
     )
     await repo.transaction(async (tx) => {
+      if (capture.entity === "sales_invoice" && deps.quota) {
+        const q = await deps.quota.consume(tx, {
+          orgId,
+          documentId: capture.id,
+          ...(receiptAt ? { createdAt: receiptAt } : {}),
+        })
+        if (!q.ok) throw new QuotaRefused()
+      }
       await repo.updateCapturePromotion(
         orgId,
         capture.id,
@@ -250,6 +291,12 @@ export function createPromotionService(deps: PromotionDeps) {
         "Invoice promotion is not wired on this server (delivery/invoice port missing)"
       )
     }
+    // The receipt time decides the quota period (DOCUMENT-QUOTAS.md,
+    // rule 10): the device captured this sale at `capturedAt`, and
+    // the sale may sync days later. When the patch carries no
+    // receipt time, the capture's own creation time is the best
+    // available proxy — never the promotion time by default.
+    const receiptAt = data.capturedAt ? new Date(data.capturedAt) : capture.createdAt
 
     // 1. The order must have synced first (its create replays as a real DRAFT row).
     const orderId = await repo.resolveServerId(orgId, "sales_order", data.salesOrderId)
@@ -354,7 +401,7 @@ export function createPromotionService(deps: PromotionDeps) {
     if (postedList.success) {
       const mine = postedList.data.find((inv) => inv.notes?.includes(captureMarker(capture.id)))
       if (mine) {
-        return markPromoted(orgId, actorId, capture, mine, mine as unknown as Record<string, unknown>)
+        return markPromoted(orgId, actorId, capture, mine, mine as unknown as Record<string, unknown>, receiptAt)
       }
     }
     const draftList = await invoices.listByOrder(actorId, orgId, orderId, "DRAFT")
@@ -365,17 +412,20 @@ export function createPromotionService(deps: PromotionDeps) {
         if (!posted.success) {
           return markFailed(orgId, actorId, capture, posted.error, posted.msg ?? posted.error)
         }
-        return markPromoted(orgId, actorId, capture, posted.data, posted.data as unknown as Record<string, unknown>)
+        return markPromoted(orgId, actorId, capture, posted.data, posted.data as unknown as Record<string, unknown>, receiptAt)
       }
     }
 
     // 6. Create from the posted delivery (order's agreed prices) and post (journal + double-entry balance).
+    // The generated invoice consumes no sales-invoice quota of its
+    // own: the offline sale it belongs to is counted once as a
+    // `pos_sale` when this capture promotes (see markPromoted).
     const created = await invoices.createFromDelivery(actorId, orgId, deliveryId, {
       invoiceDate: data.invoiceDate,
       dueDate: data.dueDate ?? null,
       paymentTermId: data.paymentTermId ?? null,
       notes: withMarker(data.notes, capture.id),
-    })
+    }, { skipQuota: true })
     if (!created.success) {
       return markFailed(orgId, actorId, capture, created.error, created.msg ?? created.error)
     }
@@ -386,7 +436,7 @@ export function createPromotionService(deps: PromotionDeps) {
       // and posts it instead of creating a second invoice.
       return markFailed(orgId, actorId, capture, posted.error, posted.msg ?? posted.error)
     }
-    return markPromoted(orgId, actorId, capture, posted.data, posted.data as unknown as Record<string, unknown>)
+    return markPromoted(orgId, actorId, capture, posted.data, posted.data as unknown as Record<string, unknown>, receiptAt)
   }
 
   /* ── payment promotion: invoice-first, then create + post ────────── */
@@ -492,6 +542,17 @@ export function createPromotionService(deps: PromotionDeps) {
       )
     }
 
+    // Quota: a payment for an invoice this sale captured offline is
+    // part of that sale — it is counted once as the sale's `pos_sale`
+    // unit when the invoice capture promotes, not as its own
+    // customer-payment unit (DOCUMENT-QUOTAS.md, answer 3). A payment
+    // against an ordinary online invoice is an independent document
+    // and consumes `limit.customer_payments_per_month` as usual. The
+    // named invoice is a sync capture exactly when a capture row
+    // exists for its client id.
+    const invoiceCapture = data.salesInvoiceId
+      ? await repo.findCapture(orgId, "sales_invoice", data.salesInvoiceId)
+      : null
     const created = await payments.create(actorId, orgId, {
       partyId: data.partyId,
       paymentDate: data.paymentDate,
@@ -499,7 +560,7 @@ export function createPromotionService(deps: PromotionDeps) {
       referenceNumber: data.referenceNumber ?? null,
       notes: data.notes ?? null,
       allocations: [{ salesInvoiceId: invoiceId, amountMinor: data.amountMinor }],
-    })
+    }, invoiceCapture ? { skipQuota: true } : undefined)
     if (!created.success) {
       return markFailed(orgId, actorId, capture, created.error, created.msg ?? created.error)
     }

@@ -9,6 +9,7 @@ import {
   FakeInvoicePort,
   FakePaymentPort,
   FakePermissionChecker,
+  FakeQuotaPort,
   FakeReferencePort,
   FakeSalesOrderPort,
   FakeStockPort,
@@ -36,6 +37,7 @@ function setup(initialChanges: SyncChangeLog[] = []) {
   const invoices = new FakeInvoicePort()
   const payments = new FakePaymentPort()
   const stock = new FakeStockPort()
+  const quota = new FakeQuotaPort()
   const service = createSyncService({
     repository,
     permissions,
@@ -46,8 +48,9 @@ function setup(initialChanges: SyncChangeLog[] = []) {
     invoices,
     payments,
     stock,
+    quota,
   })
-  return { service, repository, permissions, activityLog, salesOrders, references, deliveries, invoices, payments, stock }
+  return { service, repository, permissions, activityLog, salesOrders, references, deliveries, invoices, payments, stock, quota }
 }
 
 /** A synced DRAFT order the invoice capture belongs to (client id → server-order-1). */
@@ -125,6 +128,55 @@ describe("sync service — promoteCapture (invoice)", () => {
     expect(unwrapOk(again).status).toBe("PROMOTED")
     expect(unwrapOk(again).postedDocumentId).toBe("invoice-1")
     expect(t.deliveries.created).toHaveLength(1)
+  })
+
+  it("counts exactly one pos_sale unit when the invoice capture promotes, dated at the receipt time", async () => {
+    const t = setup([orderChange()])
+    const capture = await captureInvoice(t)
+    const result = await t.service.promoteCapture(ACTOR, ORG, capture.id)
+    expect(unwrapOk(result).status).toBe("PROMOTED")
+    // One unit, for the capture (the sale document), dated at the
+    // device receipt time from the patch — not at the sync time.
+    expect(t.quota.calls).toHaveLength(1)
+    expect(t.quota.calls[0]).toEqual({
+      orgId: ORG,
+      documentId: capture.id,
+      createdAt: new Date("2026-11-30T10:00:00.000Z"),
+    })
+    // The generated invoice consumes no sales-invoice quota of its own.
+    expect(t.invoices.createOpts).toEqual([{ skipQuota: true }])
+  })
+
+  it("replay of a PROMOTED capture counts nothing more", async () => {
+    const t = setup([orderChange()])
+    const capture = await captureInvoice(t)
+    await t.service.promoteCapture(ACTOR, ORG, capture.id)
+    await t.service.promoteCapture(ACTOR, ORG, capture.id)
+    expect(t.quota.calls).toHaveLength(1)
+  })
+
+  it("a finalized sale is never rejected when the org is over its POS quota", async () => {
+    const t = setup([orderChange()])
+    // Over the monthly limit already (allowOverage: true in the wiring).
+    t.quota.result = { ok: true, duplicate: false, overLimit: true, used: 201 }
+    const capture = await captureInvoice(t)
+    const result = await t.service.promoteCapture(ACTOR, ORG, capture.id)
+    expect(unwrapOk(result).status).toBe("PROMOTED")
+    expect(unwrapOk(result).postedDocumentId).toBe("invoice-1")
+    expect(t.quota.calls).toHaveLength(1)
+  })
+
+  it("a quota refusal fails the promotion visibly and leaves the capture un-promoted (retryable)", async () => {
+    const t = setup([orderChange()])
+    // Defensive branch only: with allowOverage: true the real
+    // service cannot refuse. A miswired port must still fail loud,
+    // never silently skip the count.
+    t.quota.result = { ok: false, limit: 200, used: 200 }
+    const capture = await captureInvoice(t)
+    await expect(t.service.promoteCapture(ACTOR, ORG, capture.id)).rejects.toThrow()
+    const after = await t.repository.findCaptureById(ORG, capture.id)
+    expect(after?.status).toBe("PROMOTING")
+    expect(after?.postedDocumentId).toBeNull()
   })
 
   it("price mismatch fails visibly and never re-prices silently (no delivery created)", async () => {
@@ -215,6 +267,21 @@ describe("sync service — promoteCapture (payment)", () => {
     expect(unwrapOk(result).postedNumber).toBe("CP-000001")
   })
 
+  it("the payment of an offline sale consumes no quota of its own — the sale counted once as pos_sale", async () => {
+    const t = setup([orderChange()])
+    const invoice = await captureInvoice(t)
+    await t.service.promoteCapture(ACTOR, ORG, invoice.id)
+    expect(t.quota.calls).toHaveLength(1)
+    await t.service.postMutations(ACTOR, ORG, { mutations: [paymentCapture()] })
+    const capture = (await t.repository.findCapture(ORG, "customer_payment", "0196a000-0000-7000-8000-000000000022"))!
+    const result = await t.service.promoteCapture(ACTOR, ORG, capture.id)
+    expect(unwrapOk(result).status).toBe("PROMOTED")
+    // No second consume (the payment is part of the same sale), and
+    // the generated payment skipped its own customer-payment quota.
+    expect(t.quota.calls).toHaveLength(1)
+    expect(t.payments.createOpts).toEqual([{ skipQuota: true }])
+  })
+
   it("promotes the payment for an ordinary online-created POSTED invoice (no change_log row)", async () => {
     const t = setup([orderChange()])
     // The invoice exists on the server (created online) but was never
@@ -263,6 +330,32 @@ describe("sync service — promoteCapture (payment)", () => {
     const result = await t.service.promoteCapture(ACTOR, ORG, capture.id)
     expect(unwrapOk(result).status).toBe("FAILED")
     expect(unwrapOk(result).reasonCode).toBe(SyncErrorCode.SYNC_ENTITY_NOT_FOUND)
+  })
+
+  it("a standalone payment against an online invoice consumes its own customer-payment quota", async () => {
+    const t = setup([orderChange()])
+    const ONLINE_INVOICE_ID = "0196a000-0000-7000-8000-000000000031"
+    t.invoices.getResult = {
+      success: true,
+      data: {
+        id: ONLINE_INVOICE_ID,
+        number: "INV-000042",
+        status: "POSTED",
+        notes: null,
+        salesOrderId: "server-order-1",
+      },
+      msg: "ok",
+    } as never
+    await t.service.postMutations(ACTOR, ORG, {
+      mutations: [paymentCapture({ salesInvoiceId: ONLINE_INVOICE_ID })],
+    })
+    const capture = (await t.repository.findCapture(ORG, "customer_payment", "0196a000-0000-7000-8000-000000000022"))!
+    const result = await t.service.promoteCapture(ACTOR, ORG, capture.id)
+    expect(unwrapOk(result).status).toBe("PROMOTED")
+    // No pos_sale unit (no offline sale here), and the payment did
+    // NOT skip its own quota — it is an independent document.
+    expect(t.quota.calls).toHaveLength(0)
+    expect(t.payments.createOpts[0]?.skipQuota).toBeUndefined()
   })
 })
 

@@ -78,6 +78,7 @@ export function createSyncService(deps: SyncServiceDeps) {
     payments: deps.payments,
     stock: deps.stock,
     periods: deps.periods,
+    quota: deps.quota,
   })
   const attachments = createAttachmentService({ repository: repo })
 
