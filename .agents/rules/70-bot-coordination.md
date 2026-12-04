@@ -14,6 +14,12 @@ Full rules: the "Multi-bot coordination" section of `AGENTS.md`. The short versi
 
 Pinned issue #479 holds every blocker, question for Khaled and cross-bot dependency, plus a Decisions log. Post one comment per item with the template at the top of the issue (bot number, area, question or blocker, what is blocked, recommended answer, deadline or impact). Keep working on unblocked tasks. Check #479 and its log before asking. Khaled's answers go into the log and, if a spec changes, into the decision answers doc. Check #479 about every 30 minutes while you work and before any new task or question; answer comments addressed to your bot number; no faster polling. Bot numbers only. Status (Done / Next / Needs) stays in the Bot sync issue #117.
 
+## Planning and issue delivery
+
+- For a new multi-phase/cross-module initiative, use `.agents/workflows/project-kickoff.md` before implementation. For each assigned task, use `.agents/workflows/issue-delivery.md`.
+- The task must be explicitly assigned/confirmed before a bot starts. An unassigned issue with no bot label is not a bot's work.
+- Use `.agents/skills/branch-pr-lifecycle/SKILL.md` for issue-scoped branches/PRs and `.agents/skills/pull-request-review/SKILL.md` for independent review. Root AGENTS.md and this fleet rule remain authoritative for merge and release rights.
+
 ## Sync ritual (every session)
 
 1. Start: read #479 (Fleet Sync) and the pinned "Bot sync - status and handoffs" issue and the open issues before coding.
