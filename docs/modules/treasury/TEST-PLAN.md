@@ -1,4 +1,4 @@
-# Test Plan — Treasury, Cash & Cash Flow
+# Test Plan — Financial Operations & Treasury
 
 Standard: docs/TESTING-PLAN.md section 4. Every acceptance criterion in SPEC.md §11 must map to named automated tests before implementation is marked done.
 
@@ -27,6 +27,23 @@ Standard: docs/TESTING-PLAN.md section 4. Every acceptance criterion in SPEC.md 
 | AC20 branch scope | RBAC/integration | branch cashbox and voucher access enforced server-side | [ ] |
 | AC21 legacy safety | Migration/integration | feature off tenants retain old mappings and posting semantics | [ ] |
 | AC22 localization | Component/e2e | EN/AR parity, RTL, amounts/dates and localized method labels | [ ] |
+
+## Cross-module settlement integration matrix
+
+| Domain | Required scenario | Assertions |
+|---|---|---|
+| Sales / AR | Credit invoice, direct paid invoice, partial receipt, one receipt allocated to several invoices | One source payment, correct AR allocation, account/method, branch allocation and GL |
+| Purchasing / AP | Partial bill settlement and one payment allocated to several bills | No duplicate expense, correct AP allocation, paying account and branch breakdown |
+| Sales Returns | Partial/full return, credit note and refund payout | Return owns credit/stock; Treasury executes payout; original receipt remains immutable |
+| Supplier returns/credits | Supplier credit and money received/paid | AP source owns credit; no duplicate receipt/payment or expense |
+| Expenses | Approved employee reimbursement and direct petty-cash expense | Expense source owns approval/category; cash movement settles liability once |
+| Payroll | Payroll batch payout and failed/retried payment | Payroll owns net-pay liability; payout does not debit salary expense again |
+| Fixed Assets | Asset acquisition payment and disposal proceeds | Asset/PO owns capitalization/disposal; shared settlement only moves money |
+| Tax | Tax authority payment/refund against a recorded liability/receivable | Tax source remains authoritative; no duplicate tax expense |
+| POS | Cash, card-clearing and drawer count/close | Same method/account resolver as other channels; no independent POS cash ledger |
+| Multi-branch | Shared bank payment settles several branch invoices/bills | Preserve allocation branch split; bank account availability must not rewrite attribution |
+
+All scenarios must cover tenant isolation, idempotency, reversal, closed periods, audit, branch/account scope and organization currency where applicable.
 
 ## Required accounting examples
 
