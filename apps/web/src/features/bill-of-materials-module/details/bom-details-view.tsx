@@ -140,7 +140,7 @@ export function BomDetailsView({
             <h2 className="border-b border-border bg-muted/50 px-3 py-2 text-sm font-medium text-foreground">
               {copy.componentsTitle}
             </h2>
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={copy.componentsTitle}>
               <table className="w-full text-sm">
                 <thead className="text-xs text-muted-foreground">
                   <tr>
@@ -189,7 +189,7 @@ export function BomDetailsView({
               <h2 className="border-b border-border bg-muted/50 px-3 py-2 text-sm font-medium text-foreground">
                 {copy.costLinesTitle}
               </h2>
-              <div className="overflow-x-auto">
+              <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={copy.costLinesTitle}>
                 <table className="w-full text-sm">
                   <thead className="text-xs text-muted-foreground">
                     <tr>
@@ -322,7 +322,7 @@ export function BomDetailsView({
               ) : null}
             </div>
             {availability ? (
-              <div className="overflow-x-auto">
+              <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={copy.availabilityTitle}>
                 <table className="w-full text-sm">
                   <thead className="text-xs text-muted-foreground">
                     <tr>
