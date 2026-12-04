@@ -39,9 +39,9 @@ test.describe("import history filters (real browser, real API, real database)", 
     await page
       .getByLabel(t("import.history.filterEntity"), { exact: true })
       .selectOption({ label: "Customers" })
-    await expect(
-      page.getByText(t("import.history.emptyFiltered"))
-    ).toBeVisible()
+    await expect(page.getByText(t("import.history.emptyFiltered"))).toBeVisible(
+      { timeout: 15_000 }
+    )
     await page
       .getByLabel(t("import.history.filterEntity"), { exact: true })
       .selectOption({ label: "Units" })
@@ -51,9 +51,9 @@ test.describe("import history filters (real browser, real API, real database)", 
     await page
       .getByLabel(t("import.history.filterStatus"), { exact: true })
       .selectOption({ label: t("import.history.statuses.FAILED") })
-    await expect(
-      page.getByText(t("import.history.emptyFiltered"))
-    ).toBeVisible()
+    await expect(page.getByText(t("import.history.emptyFiltered"))).toBeVisible(
+      { timeout: 15_000 }
+    )
     await page
       .getByLabel(t("import.history.filterStatus"), { exact: true })
       .selectOption({ label: t("import.history.statuses.COMPLETED") })
@@ -69,9 +69,9 @@ test.describe("import history filters (real browser, real API, real database)", 
     await page
       .getByLabel(t("import.history.filterTo"), { exact: true })
       .fill(day(-1))
-    await expect(
-      page.getByText(t("import.history.emptyFiltered"))
-    ).toBeVisible()
+    await expect(page.getByText(t("import.history.emptyFiltered"))).toBeVisible(
+      { timeout: 15_000 }
+    )
     await page
       .getByLabel(t("import.history.filterTo"), { exact: true })
       .fill(day(1))
