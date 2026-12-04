@@ -103,10 +103,12 @@ Files: `destinations/global.md`, `destinations/import-export.md`, `destinations/
 
 Deviations / decisions for review:
 - D1: import/export classified as `global` shared tooling (IMPLEMENTATION-PLAN §4 grouping never names it); each operation is owned by the business resource's ModuleKey. If review places import/export inside operational modes, only the Mode column changes.
-- F-D1 (API entitlement gap, P0-05 candidate): data-exchange endpoints check `import:<resource>`/`export:<resource>` only; no product module-state gate exists in the data-exchange service.
+- F-D1 (corrected after Bot-001's Q-1 answer on #479, comment 2026-12-04T00:37Z): data-exchange IS gated at the route-group level (`module-gate.ts`, dataExchange = any of inventory/sales/purchasing/accounting, default on). Remaining gap: the gate is any-of-four-suites, not per entity; belongs to Bot-002's "API suite gate gaps" issue.
 - F-P1: `hr_attendance`/`hr_shift`/`hr_holiday` have registry sidebar entries but no web routes and are not in `OPTIONS_WITHOUT_WEB_PAGE`; hidden today only by module state.
 - F-G1: `global.activity` has `read:activity-log` grantable but no web route and no public read API.
 - F-C1: CRM service gates writes on the `crm` module state; reads are permission-only (lead pattern).
+
+Correction pass (2026-12-04, Bot-001's Q-1/Q-2 answers on #479): re-read `apps/server/src/api/module-gate.ts` and fixed F-D1 (route-group gate exists; sidebar.service comment about missing gates is stale). Navigation permission columns now name the verified page-opening key per Q-2 (`read:organization-user`, `read:role`, `read:organization-invitation`, `list:lead`, `list:opportunity`, `list:campaign`, `list:crm_activity`, `list:employee`, `list:hr_department`, `list:hr_position`); legacy any-grantable-action sidebar behavior recorded as F-G4 with the P7 release-notes pointer.
 
 Next action: Bot-002 reviews and merges these files into DESTINATIONS.md with the other bots' files.
 
