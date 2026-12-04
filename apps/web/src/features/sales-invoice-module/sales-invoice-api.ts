@@ -4,11 +4,19 @@
  */
 import { useMemo } from "react"
 import { useQueryClient } from "@tanstack/react-query"
-import { hasPermission, type PermissionSnapshot, type PermissionStatement } from "@avuny/contracts"
+import {
+  hasPermission,
+  type InvoiceableDeliveryLineDto,
+  type PermissionSnapshot,
+  type PermissionStatement,
+} from "@avuny/contracts"
 
 import {
   getGetSalesInvoiceQueryKey,
+  getListInvoiceableLinesQueryKey,
   getListSalesInvoicesQueryKey,
+  useCreateSalesInvoice,
+  useListInvoiceableLines,
   useCreateSalesInvoiceFromDelivery,
   useCreateSalesReceiptFromDelivery,
   useGetArAging,
@@ -26,6 +34,7 @@ import {
 import type { ArAgingResponse, ArReconciliationResponse, CustomerStatementResponse, SalesInvoiceDto } from "./types"
 
 const NO_INVOICES: SalesInvoiceDto[] = []
+const NO_LINES: InvoiceableDeliveryLineDto[] = []
 
 function normalizeStatement(s: {
   effect?: string
@@ -90,6 +99,27 @@ function useInvalidate(orgId: string) {
         : Promise.resolve(),
     ])
   }
+}
+
+/** Delivered lines of one order that no posted invoice has billed yet, across all its posted deliveries. */
+export function useInvoiceableLines(orgId: string, orderId: string, enabled: boolean) {
+  const query = useListInvoiceableLines(orgId, orderId, { query: { enabled } })
+  const lines = useMemo(() => query.data?.data?.lines ?? NO_LINES, [query.data])
+  return { lines, isLoading: query.isLoading, error: query.error }
+}
+
+/** Create a draft invoice from chosen delivery lines; refreshes the invoice list and the billable lines. */
+export function useCreateInvoiceMutation(orgId: string) {
+  const qc = useQueryClient()
+  const invalidate = useInvalidate(orgId)
+  return useCreateSalesInvoice({
+    mutation: {
+      onSuccess: async (_r, v) => {
+        await invalidate()
+        await qc.invalidateQueries({ queryKey: getListInvoiceableLinesQueryKey(orgId, v.data.salesOrderId) })
+      },
+    },
+  })
 }
 
 export function useCreateInvoiceFromDeliveryMutation(orgId: string) {

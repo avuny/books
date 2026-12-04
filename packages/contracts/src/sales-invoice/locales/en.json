@@ -162,6 +162,19 @@
     },
     "withheld": "Withheld by customer",
     "netDue": "Net due",
-    "taxDate": "Tax date"
+    "taxDate": "Tax date",
+    "fromOrder": {
+      "open": "Invoice several deliveries",
+      "title": "Invoice order {number}",
+      "description": "Pick the delivered quantities to bill on one draft invoice, at the order's agreed prices.",
+      "empty": "Every delivered quantity of this order is already invoiced.",
+      "delivery": "Delivery {number}",
+      "left": "Left to bill",
+      "error": {
+        "none": "Enter a quantity for at least one line.",
+        "tooMuch": "A quantity is more than is left to bill.",
+        "invalid": "Quantities must be positive numbers."
+      }
+    }
   }
 }
