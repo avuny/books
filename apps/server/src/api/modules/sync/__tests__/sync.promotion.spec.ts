@@ -18,6 +18,13 @@ import {
   unwrapOk,
 } from "../testing.js"
 
+/**
+ * Recent on purpose: a payment capture expires 72h after it was taken and the
+ * service checks that against the real clock, so a fixed date rots. A capture
+ * from 2026-11-30 is EXPIRED today and the whole suite fails (#479).
+ */
+const CAPTURED_AT = new Date(Date.now() - 5 * 60_000).toISOString()
+
 const ACTOR = "actor-1"
 const ORG = "org-1"
 const ORDER_CLIENT_ID = "0196a000-0000-7000-8000-000000000002"
@@ -50,7 +57,19 @@ function setup(initialChanges: SyncChangeLog[] = []) {
     stock,
     quota,
   })
-  return { service, repository, permissions, activityLog, salesOrders, references, deliveries, invoices, payments, stock, quota }
+  return {
+    service,
+    repository,
+    permissions,
+    activityLog,
+    salesOrders,
+    references,
+    deliveries,
+    invoices,
+    payments,
+    stock,
+    quota,
+  }
 }
 
 /** A synced DRAFT order the invoice capture belongs to (client id → server-order-1). */
@@ -84,7 +103,7 @@ const invoiceCapture = (overrides = {}) =>
           taxRateBps: 1500,
         },
       ],
-      capturedAt: "2026-11-30T10:00:00.000Z",
+      capturedAt: CAPTURED_AT,
     },
     ...overrides,
   })
@@ -94,7 +113,11 @@ async function captureInvoice(t: ReturnType<typeof setup>) {
     mutations: [invoiceCapture()],
   })
   expect(unwrapOk(replayed).results[0]!.status).toBe("applied")
-  const capture = await t.repository.findCapture(ORG, "sales_invoice", INVOICE_CLIENT_ID)
+  const capture = await t.repository.findCapture(
+    ORG,
+    "sales_invoice",
+    INVOICE_CLIENT_ID
+  )
   expect(capture).not.toBeNull()
   return capture!
 }
@@ -141,7 +164,7 @@ describe("sync service — promoteCapture (invoice)", () => {
     expect(t.quota.calls[0]).toEqual({
       orgId: ORG,
       documentId: capture.id,
-      createdAt: new Date("2026-11-30T10:00:00.000Z"),
+      createdAt: new Date(CAPTURED_AT),
     })
     // The generated invoice consumes no sales-invoice quota of its own.
     expect(t.invoices.createOpts).toEqual([{ skipQuota: true }])
@@ -173,7 +196,9 @@ describe("sync service — promoteCapture (invoice)", () => {
     // never silently skip the count.
     t.quota.result = { ok: false, limit: 200, used: 200 }
     const capture = await captureInvoice(t)
-    await expect(t.service.promoteCapture(ACTOR, ORG, capture.id)).rejects.toThrow()
+    await expect(
+      t.service.promoteCapture(ACTOR, ORG, capture.id)
+    ).rejects.toThrow()
     const after = await t.repository.findCaptureById(ORG, capture.id)
     expect(after?.status).toBe("PROMOTING")
     expect(after?.postedDocumentId).toBeNull()
@@ -203,14 +228,22 @@ describe("sync service — promoteCapture (invoice)", () => {
       ],
     })
     expect(unwrapOk(replayed).results[0]!.status).toBe("applied")
-    const capture = (await t.repository.findCapture(ORG, "sales_invoice", INVOICE_CLIENT_ID))!
+    const capture = (await t.repository.findCapture(
+      ORG,
+      "sales_invoice",
+      INVOICE_CLIENT_ID
+    ))!
     const result = await t.service.promoteCapture(ACTOR, ORG, capture.id)
     expect(unwrapOk(result).status).toBe("FAILED")
-    expect(unwrapOk(result).reasonCode).toBe(SyncErrorCode.SYNC_PROMOTION_PRICE_MISMATCH)
+    expect(unwrapOk(result).reasonCode).toBe(
+      SyncErrorCode.SYNC_PROMOTION_PRICE_MISMATCH
+    )
     expect(t.deliveries.created).toHaveLength(0)
     const after = await t.repository.findCaptureById(ORG, capture.id)
     expect(after?.status).toBe("FAILED")
-    expect(after?.promotionErrorCode).toBe(SyncErrorCode.SYNC_PROMOTION_PRICE_MISMATCH)
+    expect(after?.promotionErrorCode).toBe(
+      SyncErrorCode.SYNC_PROMOTION_PRICE_MISMATCH
+    )
   })
 
   it("fails when the sales order has not synced yet (invoice-first ordering is visible, not invented)", async () => {
@@ -218,14 +251,21 @@ describe("sync service — promoteCapture (invoice)", () => {
     const capture = await captureInvoice(t)
     const result = await t.service.promoteCapture(ACTOR, ORG, capture.id)
     expect(unwrapOk(result).status).toBe("FAILED")
-    expect(unwrapOk(result).reasonCode).toBe(SyncErrorCode.SYNC_ENTITY_NOT_FOUND)
+    expect(unwrapOk(result).reasonCode).toBe(
+      SyncErrorCode.SYNC_ENTITY_NOT_FOUND
+    )
   })
 
   it("returns 404 for an unknown capture id", async () => {
     const t = setup()
-    const result = await t.service.promoteCapture(ACTOR, ORG, "0196a000-0000-7000-8000-000000000099")
+    const result = await t.service.promoteCapture(
+      ACTOR,
+      ORG,
+      "0196a000-0000-7000-8000-000000000099"
+    )
     expect(result.success).toBe(false)
-    if (!result.success) expect(result.error).toBe(SyncErrorCode.SYNC_CAPTURE_NOT_FOUND)
+    if (!result.success)
+      expect(result.error).toBe(SyncErrorCode.SYNC_CAPTURE_NOT_FOUND)
   })
 })
 
@@ -241,7 +281,7 @@ describe("sync service — promoteCapture (payment)", () => {
         paymentDate: "2026-11-30",
         method: "cash",
         amountMinor: "25000",
-        capturedAt: "2026-11-30T10:00:00.000Z",
+        capturedAt: CAPTURED_AT,
         ...patchOverrides,
       },
     })
@@ -249,10 +289,16 @@ describe("sync service — promoteCapture (payment)", () => {
   it("fails while the invoice is not posted yet (invoice-first)", async () => {
     const t = setup([orderChange()])
     await t.service.postMutations(ACTOR, ORG, { mutations: [paymentCapture()] })
-    const capture = (await t.repository.findCapture(ORG, "customer_payment", "0196a000-0000-7000-8000-000000000022"))!
+    const capture = (await t.repository.findCapture(
+      ORG,
+      "customer_payment",
+      "0196a000-0000-7000-8000-000000000022"
+    ))!
     const result = await t.service.promoteCapture(ACTOR, ORG, capture.id)
     expect(unwrapOk(result).status).toBe("FAILED")
-    expect(unwrapOk(result).reasonCode).toBe(SyncErrorCode.SYNC_ENTITY_NOT_FOUND)
+    expect(unwrapOk(result).reasonCode).toBe(
+      SyncErrorCode.SYNC_ENTITY_NOT_FOUND
+    )
   })
 
   it("promotes the payment after the invoice is posted", async () => {
@@ -260,7 +306,11 @@ describe("sync service — promoteCapture (payment)", () => {
     const invoice = await captureInvoice(t)
     await t.service.promoteCapture(ACTOR, ORG, invoice.id)
     await t.service.postMutations(ACTOR, ORG, { mutations: [paymentCapture()] })
-    const capture = (await t.repository.findCapture(ORG, "customer_payment", "0196a000-0000-7000-8000-000000000022"))!
+    const capture = (await t.repository.findCapture(
+      ORG,
+      "customer_payment",
+      "0196a000-0000-7000-8000-000000000022"
+    ))!
     const result = await t.service.promoteCapture(ACTOR, ORG, capture.id)
     expect(unwrapOk(result).status).toBe("PROMOTED")
     expect(unwrapOk(result).postedDocumentId).toBe("payment-1")
@@ -273,7 +323,11 @@ describe("sync service — promoteCapture (payment)", () => {
     await t.service.promoteCapture(ACTOR, ORG, invoice.id)
     expect(t.quota.calls).toHaveLength(1)
     await t.service.postMutations(ACTOR, ORG, { mutations: [paymentCapture()] })
-    const capture = (await t.repository.findCapture(ORG, "customer_payment", "0196a000-0000-7000-8000-000000000022"))!
+    const capture = (await t.repository.findCapture(
+      ORG,
+      "customer_payment",
+      "0196a000-0000-7000-8000-000000000022"
+    ))!
     const result = await t.service.promoteCapture(ACTOR, ORG, capture.id)
     expect(unwrapOk(result).status).toBe("PROMOTED")
     // No second consume (the payment is part of the same sale), and
@@ -302,7 +356,11 @@ describe("sync service — promoteCapture (payment)", () => {
     await t.service.postMutations(ACTOR, ORG, {
       mutations: [paymentCapture({ salesInvoiceId: ONLINE_INVOICE_ID })],
     })
-    const capture = (await t.repository.findCapture(ORG, "customer_payment", "0196a000-0000-7000-8000-000000000022"))!
+    const capture = (await t.repository.findCapture(
+      ORG,
+      "customer_payment",
+      "0196a000-0000-7000-8000-000000000022"
+    ))!
     const result = await t.service.promoteCapture(ACTOR, ORG, capture.id)
     expect(unwrapOk(result).status).toBe("PROMOTED")
     expect(unwrapOk(result).postedDocumentId).toBe("payment-1")
@@ -326,10 +384,16 @@ describe("sync service — promoteCapture (payment)", () => {
     await t.service.postMutations(ACTOR, ORG, {
       mutations: [paymentCapture({ salesInvoiceId: ONLINE_INVOICE_ID })],
     })
-    const capture = (await t.repository.findCapture(ORG, "customer_payment", "0196a000-0000-7000-8000-000000000022"))!
+    const capture = (await t.repository.findCapture(
+      ORG,
+      "customer_payment",
+      "0196a000-0000-7000-8000-000000000022"
+    ))!
     const result = await t.service.promoteCapture(ACTOR, ORG, capture.id)
     expect(unwrapOk(result).status).toBe("FAILED")
-    expect(unwrapOk(result).reasonCode).toBe(SyncErrorCode.SYNC_ENTITY_NOT_FOUND)
+    expect(unwrapOk(result).reasonCode).toBe(
+      SyncErrorCode.SYNC_ENTITY_NOT_FOUND
+    )
   })
 
   it("a standalone payment against an online invoice consumes its own customer-payment quota", async () => {
@@ -349,7 +413,11 @@ describe("sync service — promoteCapture (payment)", () => {
     await t.service.postMutations(ACTOR, ORG, {
       mutations: [paymentCapture({ salesInvoiceId: ONLINE_INVOICE_ID })],
     })
-    const capture = (await t.repository.findCapture(ORG, "customer_payment", "0196a000-0000-7000-8000-000000000022"))!
+    const capture = (await t.repository.findCapture(
+      ORG,
+      "customer_payment",
+      "0196a000-0000-7000-8000-000000000022"
+    ))!
     const result = await t.service.promoteCapture(ACTOR, ORG, capture.id)
     expect(unwrapOk(result).status).toBe("PROMOTED")
     // No pos_sale unit (no offline sale here), and the payment did
@@ -382,7 +450,11 @@ describe("sync service — promoteCapture (stock)", () => {
   it("posts a sale capture through the stock engine with the capture as its source (single transaction)", async () => {
     const t = setup()
     await t.service.postMutations(ACTOR, ORG, { mutations: [stockCapture()] })
-    const capture = (await t.repository.findCapture(ORG, "stock_movement", "0196a000-0000-7000-8000-000000000042"))!
+    const capture = (await t.repository.findCapture(
+      ORG,
+      "stock_movement",
+      "0196a000-0000-7000-8000-000000000042"
+    ))!
     const result = await t.service.promoteCapture(ACTOR, ORG, capture.id)
     expect(unwrapOk(result).status).toBe("PROMOTED")
     expect(unwrapOk(result).postedDocumentId).toBe("movement-1")
@@ -404,7 +476,23 @@ describe("sync service — promoteCapture (stock)", () => {
     const t = setup()
     for (const type of ["transfer", "adjustment"]) {
       await t.service.postMutations(ACTOR, ORG, {
-        mutations: [stockCapture({ id: `0196a000-0000-7000-8000-00000000005${type === "transfer" ? "1" : "2"}`, entityId: `0196a000-0000-7000-8000-00000000006${type === "transfer" ? "1" : "2"}`, patch: { type, lines: [{ itemId: ITEM_ID, warehouseId: WAREHOUSE_ID, locationId: LOCATION_ID, quantity: "1" }] } })],
+        mutations: [
+          stockCapture({
+            id: `0196a000-0000-7000-8000-00000000005${type === "transfer" ? "1" : "2"}`,
+            entityId: `0196a000-0000-7000-8000-00000000006${type === "transfer" ? "1" : "2"}`,
+            patch: {
+              type,
+              lines: [
+                {
+                  itemId: ITEM_ID,
+                  warehouseId: WAREHOUSE_ID,
+                  locationId: LOCATION_ID,
+                  quantity: "1",
+                },
+              ],
+            },
+          }),
+        ],
       })
     }
     const captures = await t.repository.listPendingCaptures(ORG, 10)
@@ -412,7 +500,9 @@ describe("sync service — promoteCapture (stock)", () => {
     for (const capture of captures) {
       const result = await t.service.promoteCapture(ACTOR, ORG, capture.id)
       expect(unwrapOk(result).status).toBe("FAILED")
-      expect(unwrapOk(result).reasonCode).toBe(SyncErrorCode.SYNC_VALIDATION_FAILED)
+      expect(unwrapOk(result).reasonCode).toBe(
+        SyncErrorCode.SYNC_VALIDATION_FAILED
+      )
     }
     expect(t.stock.posted).toHaveLength(0)
   })
@@ -438,7 +528,11 @@ describe("sync service — promoteCapture (stock)", () => {
         }),
       ],
     })
-    const capture = (await t.repository.findCapture(ORG, "stock_movement", "0196a000-0000-7000-8000-000000000042"))!
+    const capture = (await t.repository.findCapture(
+      ORG,
+      "stock_movement",
+      "0196a000-0000-7000-8000-000000000042"
+    ))!
     const result = await t.service.promoteCapture(ACTOR, ORG, capture.id)
     expect(unwrapOk(result).status).toBe("PROMOTED")
     expect(t.stock.posted).toHaveLength(1)
@@ -475,7 +569,11 @@ describe("sync service — promoteCapture (stock)", () => {
           }),
         ],
       })
-      const capture = (await t.repository.findCapture(ORG, "stock_movement", "0196a000-0000-7000-8000-000000000042"))!
+      const capture = (await t.repository.findCapture(
+        ORG,
+        "stock_movement",
+        "0196a000-0000-7000-8000-000000000042"
+      ))!
       const result = await t.service.promoteCapture(ACTOR, ORG, capture.id)
       expect(unwrapOk(result).status).toBe("PROMOTED")
       const posted = t.stock.posted[0] as {
@@ -484,7 +582,11 @@ describe("sync service — promoteCapture (stock)", () => {
       }
       expect(posted.type).toBe("adjustment")
       expect(posted.lines[0]![side]).toBe(LOCATION_ID)
-      expect(posted.lines[0]![side === "toLocationId" ? "fromLocationId" : "toLocationId"]).toBeNull()
+      expect(
+        posted.lines[0]![
+          side === "toLocationId" ? "fromLocationId" : "toLocationId"
+        ]
+      ).toBeNull()
     }
   })
 })
@@ -501,7 +603,14 @@ describe("sync service — bootstrap", () => {
       entityId: "server-order-1",
       changeId: 2,
     })
-    const result = await t.service.bootstrap(ACTOR, ORG, ACTOR, "device-1", null, 500)
+    const result = await t.service.bootstrap(
+      ACTOR,
+      ORG,
+      ACTOR,
+      "device-1",
+      null,
+      500
+    )
     expect(result.success).toBe(true)
     expect(unwrapOk(result).changes).toHaveLength(2)
     expect(unwrapOk(result).checkpoint).toBe("2")
@@ -513,9 +622,17 @@ describe("sync service — bootstrap", () => {
 
 describe("sync service — conflicts", () => {
   async function openConflict(t: ReturnType<typeof setup>) {
-    const update = makeSyncMutation({ op: "update", baseVersion: 1, patch: { notes: "x" } })
-    const replayed = await t.service.postMutations(ACTOR, ORG, { mutations: [update] })
-    expect(unwrapOk(replayed).results[0]!.reasonCode).toBe(SyncErrorCode.SYNC_VERSION_CONFLICT)
+    const update = makeSyncMutation({
+      op: "update",
+      baseVersion: 1,
+      patch: { notes: "x" },
+    })
+    const replayed = await t.service.postMutations(ACTOR, ORG, {
+      mutations: [update],
+    })
+    expect(unwrapOk(replayed).results[0]!.reasonCode).toBe(
+      SyncErrorCode.SYNC_VERSION_CONFLICT
+    )
     return update.id
   }
 
@@ -574,7 +691,8 @@ describe("sync service — conflicts", () => {
       resolution: "keepTheirs",
     })
     expect(second.success).toBe(false)
-    if (!second.success) expect(second.error).toBe(SyncErrorCode.SYNC_CONFLICT_ALREADY_RESOLVED)
+    if (!second.success)
+      expect(second.error).toBe(SyncErrorCode.SYNC_CONFLICT_ALREADY_RESOLVED)
   })
 
   it("merge without a patch is a validation failure", async () => {
@@ -585,14 +703,20 @@ describe("sync service — conflicts", () => {
       resolution: "merge",
     })
     expect(result.success).toBe(false)
-    if (!result.success) expect(result.error).toBe(SyncErrorCode.SYNC_VALIDATION_FAILED)
+    if (!result.success)
+      expect(result.error).toBe(SyncErrorCode.SYNC_VALIDATION_FAILED)
   })
 
   it("getConflict on a mutation that never conflicted is 404", async () => {
     const t = setup()
-    const result = await t.service.getConflict(ACTOR, ORG, "0196a000-0000-7000-8000-000000000001")
+    const result = await t.service.getConflict(
+      ACTOR,
+      ORG,
+      "0196a000-0000-7000-8000-000000000001"
+    )
     expect(result.success).toBe(false)
-    if (!result.success) expect(result.error).toBe(SyncErrorCode.SYNC_CONFLICT_NOT_FOUND)
+    if (!result.success)
+      expect(result.error).toBe(SyncErrorCode.SYNC_CONFLICT_NOT_FOUND)
   })
 })
 
