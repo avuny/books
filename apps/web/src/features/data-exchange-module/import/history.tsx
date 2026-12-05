@@ -16,6 +16,7 @@ import { PageHeader } from "../page-header"
 import { ReconciliationPanel } from "./reconciliation-panel"
 import { reconciliationAvailability } from "./reconciliation-model"
 import { fetchImportJob, fetchImportJobList, fetchRejectedReport, useImportEntities } from "./import-api"
+import { localizedLabel } from "../entity-label"
 
 const PAGE_SIZE = 20
 
@@ -24,7 +25,8 @@ type CountKey = "total" | "valid" | "invalid" | "created" | "updated" | "unchang
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : "-")
 
 export function ImportHistory({ orgId }: { orgId: string }) {
-  const { t } = useTranslation("data-exchange")
+  const { t, i18n } = useTranslation("data-exchange")
+  const lang = i18n.resolvedLanguage ?? i18n.language
   const [page, setPage] = useState(1)
   const [data, setData] = useState<{ items: ImportJobDto[]; total: number } | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -83,7 +85,7 @@ export function ImportHistory({ orgId }: { orgId: string }) {
             <NativeSelectOption value="">{t("import.history.filterAll")}</NativeSelectOption>
             {entities.map((e) => (
               <NativeSelectOption key={e.key} value={e.key}>
-                {e.label.en}
+                {localizedLabel(e.label, lang)}
               </NativeSelectOption>
             ))}
           </NativeSelect>

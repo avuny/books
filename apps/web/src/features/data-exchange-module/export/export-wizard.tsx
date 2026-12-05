@@ -15,6 +15,7 @@ import { DataExchangeErrorCode, type ExportSyncBody } from "@avuny/contracts"
 import { advanceExportJob, fetchExportFile, runSyncExport, startExportJob, useExportEntities } from "./export-api"
 import { PageHeader } from "../page-header"
 import { saveFile } from "./save-file"
+import { localizedLabel } from "../entity-label"
 
 type Format = ExportSyncBody["format"]
 type Delimiter = ExportSyncBody["csv"]["delimiter"]
@@ -23,7 +24,8 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 /** Pick an entity, a format and the fields, then download the file. Small exports are answered at once, large ones run as a job. */
 export function ExportWizard({ orgId, initialEntity }: { orgId: string; initialEntity?: string }) {
-  const { t } = useTranslation("data-exchange")
+  const { t, i18n } = useTranslation("data-exchange")
+  const lang = i18n.resolvedLanguage ?? i18n.language
   const { entities, isLoading } = useExportEntities(orgId)
 
   const [entity, setEntity] = useState(initialEntity ?? "")
@@ -127,7 +129,7 @@ export function ExportWizard({ orgId, initialEntity }: { orgId: string; initialE
           <NativeSelectOption value="">{t("export.choose")}</NativeSelectOption>
           {entities.map((e) => (
             <NativeSelectOption key={e.key} value={e.key}>
-              {e.label.en}
+              {localizedLabel(e.label, lang)}
             </NativeSelectOption>
           ))}
         </NativeSelect>
@@ -168,7 +170,7 @@ export function ExportWizard({ orgId, initialEntity }: { orgId: string; initialE
             {fields.map((f) => (
               <div key={f.key} className="flex items-center gap-2">
                 <Checkbox id={`f-${f.key}`} checked={selected.has(f.key)} onCheckedChange={() => toggle(f.key)} />
-                <Label htmlFor={`f-${f.key}`}>{f.label.en}</Label>
+                <Label htmlFor={`f-${f.key}`}>{localizedLabel(f.label, lang)}</Label>
               </div>
             ))}
           </fieldset>

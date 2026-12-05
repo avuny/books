@@ -15,12 +15,14 @@ import { EXPORT_JOB_STATUSES, type ExportJobDto } from "@avuny/contracts"
 import { fetchExportFile, fetchExportList, useExportEntities } from "./export-api"
 import { PageHeader } from "../page-header"
 import { saveFile } from "./save-file"
+import { localizedLabel } from "../entity-label"
 
 const PAGE_SIZE = 20
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : "-")
 
 export function ExportHistory({ orgId }: { orgId: string }) {
-  const { t } = useTranslation("data-exchange")
+  const { t, i18n } = useTranslation("data-exchange")
+  const lang = i18n.resolvedLanguage ?? i18n.language
   const [page, setPage] = useState(1)
   const [data, setData] = useState<{ items: ExportJobDto[]; total: number } | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -88,7 +90,7 @@ export function ExportHistory({ orgId }: { orgId: string }) {
             <NativeSelectOption value="">{t("export.filterAll")}</NativeSelectOption>
             {entities.map((e) => (
               <NativeSelectOption key={e.key} value={e.key}>
-                {e.label.en}
+                {localizedLabel(e.label, lang)}
               </NativeSelectOption>
             ))}
           </NativeSelect>

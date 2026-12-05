@@ -84,3 +84,25 @@ test.describe("export history filters (real browser, real API, real database)", 
     await expect(rows).toHaveCount(1)
   })
 })
+
+test.describe("export history entity labels (real browser, real API)", () => {
+  // Owner decision 2026-12-05: entity labels rendered label.en in an Arabic session. The
+  // language choice persists in localStorage (i18nextLng), as in dashboard-layouts.e2e.ts.
+  test("an Arabic session sees Arabic entity labels in the history filter", async ({
+    signedInPage: page,
+    account,
+    request,
+  }) => {
+    const org = await createOrganization(request, account)
+    await page.addInitScript(() => {
+      localStorage.setItem("i18nextLng", "ar")
+    })
+    await page.goto(`/organization/${org.id}/data/export/history`)
+    await expect(
+      page.locator("#export-hist-entity option", { hasText: "الوحدات" })
+    ).toHaveCount(1, { timeout: 15_000 })
+    await expect(
+      page.locator("#export-hist-entity option", { hasText: "Units" })
+    ).toHaveCount(0)
+  })
+})
