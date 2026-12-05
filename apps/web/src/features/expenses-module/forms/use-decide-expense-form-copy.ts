@@ -1,0 +1,26 @@
+import { useTranslation } from "react-i18next"
+
+import type { DecideExpenseFormCopy } from "./decide-expense-form-types.js"
+
+/** Decide form copy. */
+export function useDecideExpenseFormCopy(
+  submitLabel: string,
+  submittingLabel: string,
+): DecideExpenseFormCopy {
+  const { t } = useTranslation("expenses")
+  return {
+    decision: {
+      label: t("decide.decision"),
+      placeholder: t("decide.decisionPlaceholder"),
+      required: true,
+    },
+    approveOption: t("approve"),
+    rejectOption: t("reject"),
+    note: {
+      label: t("decide.note"),
+      placeholder: t("decide.notePlaceholder"),
+    },
+    submitLabel,
+    submittingLabel,
+  }
+}

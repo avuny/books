@@ -1,0 +1,13 @@
+import type { FieldCopy } from "@workspace/ui/blocks/types"
+
+export interface ExpenseLoanFormCopy {
+  employeeId: FieldCopy
+  principal: FieldCopy
+  currency: FieldCopy
+  purpose: FieldCopy
+  installmentCount: FieldCopy
+  firstDueDate: FieldCopy
+  submitLabel: string
+  submittingLabel: string
+  invalidMoney: string
+}
