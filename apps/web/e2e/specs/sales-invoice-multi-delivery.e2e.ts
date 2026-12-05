@@ -101,6 +101,10 @@ for (const v of variants) {
       await expect(dialog).toBeVisible()
 
       await secondBox.fill("1")
+      // Park the pointer away from the dialog first: the click above leaves it hovering "Create draft",
+      // whose hover style is `bg-primary/80`, and axe then measures that blended hover colour instead
+      // of the resting one. The scan is meant to judge the resting UI.
+      await page.mouse.move(0, 0)
       await dialogClean(page, v.theme)
       await attach(page, testInfo, `picker-${v.name}`)
       await dialog.getByRole("button", { name: ti("ui.fromDelivery.create") }).click()
