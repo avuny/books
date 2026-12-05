@@ -330,15 +330,21 @@ export async function removeOrganizationAssignment(
         )
       )
       .returning()
+    // A retry or concurrent removal matches nothing: a domain error, not a 500.
+    if (!row)
+      return fail({
+        error: Code.ORG_ASSIGNMENT_NOT_FOUND,
+        msg: "The organization has no active assignment for this application",
+      })
     await writePlatformAudit(tx, {
       adminId: admin.id,
       action: PLATFORM_AUDIT_ACTIONS.BA_ASSIGNMENT_REMOVED,
       resource: Resource,
       resourceId: target.id,
       before: { organizationId, ...snapshotOf(target) },
-      after: { organizationId, ...snapshotOf(row!) },
+      after: { organizationId, ...snapshotOf(row) },
       ipAddress: ctx.ipAddress,
     })
-    return ok({ data: { assignment: await summarize(tx, row!) } })
+    return ok({ data: { assignment: await summarize(tx, row) } })
   })
 }
