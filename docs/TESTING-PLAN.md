@@ -86,6 +86,10 @@ Run after the deploy job in `deploy.yml` (add a `smoke` job, `needs: deploy`), w
 3. Preflight check: `OPTIONS` on an API route with `Origin: <web origin>` returns that origin and `access-control-allow-credentials: true`.
 4. Send an invitation to a capture address (or call the invitation preview endpoint) and assert the link host equals the web origin, not localhost.
 5. Create and delete a customer in the smoke org (write path works).
+6. Assembly routes and the reports deep link (assembly P8, tracker #651). `GET` each assembly-order read route with a nil organization id must answer 401, never 404: the list, the reconciliation check, the orders summary, the component usage report, one order, its cost breakdown and its batch trace. The reports page at `/organization/<nil id>/assembly-orders/reports` must answer 200 so a deep link serves the app shell (`wrangler.jsonc` sets `not_found_handling: single-page-application`). The deployed `/api/openapi.json` must list the reconciliation, the two report paths, the cost breakdown and the trace; when that endpoint is not public in the environment the check downgrades to a warning instead of failing the deploy. All of it is read only: nothing is posted, reversed or written and no account is needed.
+
+   The nightly assembly reconciliation cron (`13 4 * * *` in `wrangler.jsonc`) is deliberately not asserted in the smoke: whether that trigger ships is an owner release decision, so the smoke must not pin it in place.
+
 Failure marks the deploy red and notifies the owner. Also add a CI check that `wrangler.jsonc` vars contain every non-secret key the env schema requires in production.
 
 ## 7. Order of work
