@@ -1,0 +1,186 @@
+# Mobile emulator preview (CI native preview for #439)
+
+Issue #790 · owner decision 2026-12-05: PR #439 needs a **native**
+preview produced by a CI job running the app on an emulator. A web
+export or hand-run screenshot is **not** sufficient, and #439 stays
+unmerged until the native captures exist and are inspected by Bot-001.
+
+## What the job is
+
+Workflow: `.github/workflows/mobile-emulator-preview.yml` (job
+`preview`, `ubuntu-latest`, ~60 min timeout). It is **not** a required
+check — per #790 it stays out of the required checks until it has
+passed three consecutive runs, and the three run ids are then reported
+on #790.
+
+1. Installs Node 22 / pnpm 11.25 / Java 17 / Android SDK, then
+   `pnpm install --frozen-lockfile` and builds the workspace packages
+   the mobile app imports (`@avuny/contracts`, `@avuny/sync`, ... export
+   `dist/`).
+2. Installs Maestro 2.13.0 (pinned via `MAESTRO_VERSION`) and runs
+   `maestro check-syntax` over the flows — static validation, no device.
+3. Builds the real native app: `expo prebuild --platform android
+   --clean`, then Gradle `assembleRelease`. The release build embeds
+   the JS bundle, so no Metro server is needed at run time. This is
+   **not** Expo Go: Expo Go cannot load the native PowerSync/SQLite
+   adapters the app depends on. No EAS account or token is involved;
+   nothing is uploaded to Expo.
+4. Starts the disposable test Postgres (`apps/server/docker-compose.test.yml`,
+   same as the integration job) and seeds a deterministic preview org
+   (`apps/server/src/api/test-support/preview-seed.ts`): system data
+   from the real migrations, one owner + org through the real sign-up /
+   org endpoints, accounting/sales/purchasing modules + chart of
+   accounts, three items, two customers, one vendor. The seed manifest
+   (org id + test-only credentials) is written to `$RUNNER_TEMP` only —
+   never logged, never uploaded, never committed.
+5. Boots a pinned emulator (API 34, x86_64, `google_apis`, Pixel 7
+   profile, `reactivecircus/android-emulator-runner@v2`), starts the
+   local test server, installs the APK, and runs the Maestro flows
+   from `apps/mobile/e2e-maestro/`. Everything that needs the emulator
+   lives in `apps/mobile/scripts/ci-emulator-run.sh`, because the
+   action kills the emulator when its step ends — see below.
+6. Uploads one named artifact, `mobile-emulator-preview-<run number>`
+   (retention 30 days): screenshots, logcat, server log, Maestro logs.
+   The reviewed capture set is additionally committed under
+   `apps/mobile/docs/p8-review/` so it survives artifact expiry.
+
+## Backend route
+
+The server runs **locally in CI** (the real Hono app against the test
+Postgres, via `test:e2e-server`), and the emulator reaches it as
+`http://10.0.2.2:4000/api` — 10.0.2.2 is the emulator's alias for the
+host loopback, and `/api` is required by the mobile API client
+(`apps/mobile/src/api/client.ts` throws without it and 404s without
+the prefix). `EXPO_PUBLIC_API_URL` is baked into the app at build
+time, so the workflow sets it for the prebuild/Gradle steps, not just
+at run time. `EXPO_PUBLIC_POWERSYNC_URL` stays empty: there is no
+PowerSync instance, and the app runs on the expo-sqlite + outbox
+fallback. The `eas.json` preview profile points at
+`https://api-staging.avuny.example`, which has no live API behind it —
+the job deliberately does not use it.
+
+## Driver: why Maestro
+
+| Option | Verdict |
+| --- | --- |
+| **Maestro (chosen)** | Declarative YAML flows, no test code to compile, first-class Expo/RN support, `testID` selectors map to RN `testID`, `toggleAirplaneMode` is built in, `check-syntax` validates flows in CI without a device, single static binary install, pinned version. The team writes flows, not a harness. |
+| Detox | Strong RN integration, but needs a test build with its native instrumentation, a JS test runner, and per-version native setup; heavier for a screenshot job whose flows are mostly navigation + captures. |
+| Appium / WebdriverIO | Most flexible, most setup: drivers, capabilities, client libraries. Overkill for tap/assert/screenshot flows. |
+| Maestro Cloud | Hosted devices, but sends the app + runs outside our runners; the job must stay self-contained on GitHub runners with the local test server. Not used. |
+| `expo export --platform web` + browser screenshots | Explicitly ruled out by the owner decision. Not native, does not count. |
+
+## The emulator-runner contract (read before editing the workflow)
+
+- The action kills the emulator when its step ends. **All** emulator
+  work must be inside the action's `script:` — a later step cannot
+  `adb` into it.
+- The action splits `script:` on newlines and runs each line in a
+  separate `sh -c`. Multi-line inline scripts lose `set -e`,
+  variables and functions. So the workflow calls one repo script,
+  `apps/mobile/scripts/ci-emulator-run.sh`, as a single line.
+- Background processes do not survive across steps either: the test
+  server is started *inside* `ci-emulator-run.sh`. The Postgres
+  container does survive (Docker daemon), which is why the DB starts
+  in an earlier step — same pattern as `tests.yml`.
+- Maestro screenshots go to `--test-output-dir`
+  (`preview-artifacts/maestro-output`); the runner script also copies
+  any stray `*.png` into `preview-artifacts/screenshots/`.
+
+## Flows
+
+- `apps/mobile/e2e-maestro/smoke.yaml` — runs on every run, no
+  session needed: the app launches to the sign-in scaffold. Passes on
+  both the dev tree (raw `auth:signIn.title` key renders, locales are
+  not wired there) and the #439 tree ("Welcome back") via one regex.
+- `apps/mobile/e2e-maestro/preview-captures.yaml` — the full #790 set:
+  five tabs, Create bottom sheet, Home widgets, More launcher, Items
+  list → item detail, notifications empty state, offline + reconnect,
+  en/ar, light/dark. Runs only when `PREVIEW_CAPTURES_ENABLED=true`
+  (workflow_dispatch input `preview_captures`, or the repo variable of
+  the same name). **Currently disabled** — see the auth gate below.
+  Its header lists every selector that is still unverified
+  (More theme/language rows render untranslated keys; the Create-sheet
+  close is a scrim tap; the Arabic pass is screenshot-only).
+
+## The auth gate (current blocker for the capture set)
+
+`useSession()` always returns null and the sign-in screen is a bare
+scaffold, and the server seed has no org/user/login. The question is
+asked in #788 (comment 7438318221) with recommended answer **(b)**:
+the job injects a session through a preview-only/dev-only hook (a
+build flag seeding a session for the emulator run only, never in a
+shipped build); real auth wiring stays its own follow-up. **Nothing
+auth-related is implemented until Khaled answers there.** When he
+does:
+
+- The hook's shape is already fixed by the #439 tree: the token lives
+  in SecureStore under `SESSION_TOKEN_KEY` (`avuny.accessToken`),
+  `setAuthToken()` wires the API client, and `OrgProvider` picks the
+  first org from `GET /organization-users/me/organizations` — no org
+  selection UI is needed for the preview. The seed manifest hands the
+  hook the org id + test-only credentials; the hook signs in fresh at
+  launch (or installs the token) only when the preview build flag is
+  set, and the flag is never set in a shipped build.
+- Then flip `PREVIEW_CAPTURES_ENABLED` on (dispatch input or repo
+  variable), watch the capture flow run on the PR, fix its unverified
+  selectors from `maestro hierarchy`, and commit the reviewed set
+  under `apps/mobile/docs/p8-review/`.
+
+## Running it locally
+
+Prerequisites: Java 17, Android SDK + an x86_64 emulator (API 34),
+Docker, pnpm 11.25, Maestro 2.13.0 (`MAESTRO_VERSION=2.13.0 curl -Ls
+https://get.maestro.mobile.dev | bash`).
+
+```sh
+# 1. Test database + deterministic seed (from the repo root)
+docker compose -f apps/server/docker-compose.test.yml up -d --wait
+pnpm --filter @avuny/books-server exec tsx src/api/test-support/preview-seed.ts --out /tmp/preview-seed.json
+
+# 2. Native build (embeds EXPO_PUBLIC_API_URL for the emulator)
+cd apps/mobile
+EXPO_PUBLIC_API_URL=http://10.0.2.2:4000/api npx expo prebuild --platform android --clean
+./android/gradlew -p android assembleRelease
+
+# 3. Server, emulator, install, flows (three terminals or background the server)
+pnpm --filter @avuny/books-server exec tsx src/api/test-support/e2e-server.ts  # PORT=4000
+adb install -r android/app/build/outputs/apk/release/app-release.apk
+maestro test e2e-maestro/smoke.yaml
+PREVIEW_CAPTURES_ENABLED=true maestro test e2e-maestro/preview-captures.yaml
+```
+
+Debug a failing flow without the emulator dance: `maestro
+hierarchy` dumps the live element tree (find the real text/testID),
+`maestro studio` is the visual inspector, and `maestro check-syntax
+e2e-maestro/*.yaml` validates flow files statically. Screenshots from
+a local run land in the directory Maestro was run from unless
+`--test-output-dir` is given.
+
+## Release signing
+
+`assembleRelease` signs with the debug keystore when no release
+keystore is configured (Expo prebuild template default). That is
+correct for a throwaway CI preview APK — it is never distributed —
+but if a future SDK/template change makes the release build demand a
+real signing config, the fix belongs in the workflow (generate a
+throwaway keystore in the job), not in a committed keystore file.
+
+## Known native-only gaps (not hidden)
+
+- **Auth is a scaffold.** No session, no sign-in form, no token is
+  ever written; the capture set cannot run until #788 is answered.
+- **Sync engine never runs.** The engine has zero app call sites, so
+  the offline pass can only prove local data still renders and the
+  app refreshes on reconnect — it cannot prove a queued write survives
+  offline, because no write can be queued from the UI yet. That
+  evidence waits on sync startup wiring (separate step, parked).
+- **Notifications have no backend.** The notifications screen honestly
+  reports that; it is used as the empty/error state, not faked.
+- **More theme/language rows are untranslated keys** until a contracts
+  `more` namespace lands; the flow taps the raw keys.
+- **RTL flips on cold start only** (no reload API in the app); the
+  flow relaunches the app after a language switch.
+- **No iOS run.** The job is Android-only; iOS preview is out of scope
+  for #790.
+- **PowerSync is not exercised.** No live instance exists; the job runs
+  the expo-sqlite + outbox fallback.
