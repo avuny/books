@@ -18,7 +18,7 @@ import { db } from "./db.js"
 import { resetPlatformTables } from "./test-support/database.js"
 import { syncPlatformRoles } from "./modules/platform-role/platform-role.seed.js"
 import { bootstrapPlatformAdmin } from "./modules/platform-admin/platform-admin.bootstrap.js"
-import { totpCode } from "./modules/platform-auth/platform-auth.crypto.js"
+import { withFreshTotp } from "./test-support/totp.js"
 import {
   PLATFORM_AUTH_ROUTE_ACCESS,
   type PlatformRouteAccess,
@@ -122,9 +122,13 @@ const bootstrapAndSignIn = async (): Promise<{
   )
   expect(accept.status, JSON.stringify(accept.body)).toBe(200)
   const { enrollmentTicket, totpSecret } = accept.body.data!
-  const enroll = await post<PlatformAuthSuccess>(
-    "/platform-auth/invites/enroll-totp",
-    { enrollmentTicket, code: totpCode(totpSecret) }
+  const enroll = await withFreshTotp(
+    (code) =>
+      post<PlatformAuthSuccess>("/platform-auth/invites/enroll-totp", {
+        enrollmentTicket,
+        code,
+      }),
+    totpSecret
   )
   expect(enroll.status, JSON.stringify(enroll.body)).toBe(200)
   return {
@@ -141,10 +145,14 @@ const signInAgain = async (totpSecret: string): Promise<string> => {
     password: PASSWORD,
   })
   expect(login.status, JSON.stringify(login.body)).toBe(200)
-  const totp = await post<PlatformAuthSuccess>("/platform-auth/login/totp", {
-    pendingToken: login.body.data!.pendingToken,
-    code: totpCode(totpSecret),
-  })
+  const totp = await withFreshTotp(
+    (code) =>
+      post<PlatformAuthSuccess>("/platform-auth/login/totp", {
+        pendingToken: login.body.data!.pendingToken,
+        code,
+      }),
+    totpSecret
+  )
   expect(totp.status, JSON.stringify(totp.body)).toBe(200)
   return sessionCookieFrom(totp.setCookie)
 }
@@ -554,9 +562,13 @@ beforeAll(async () => {
   )
   expect(accept.status, JSON.stringify(accept.body)).toBe(200)
   const { enrollmentTicket, totpSecret } = accept.body.data!
-  const enroll = await post<PlatformAuthSuccess>(
-    "/platform-auth/invites/enroll-totp",
-    { enrollmentTicket, code: totpCode(totpSecret) }
+  const enroll = await withFreshTotp(
+    (code) =>
+      post<PlatformAuthSuccess>("/platform-auth/invites/enroll-totp", {
+        enrollmentTicket,
+        code,
+      }),
+    totpSecret
   )
   expect(enroll.status, JSON.stringify(enroll.body)).toBe(200)
   noPermCookie = sessionCookieFrom(enroll.setCookie)
@@ -638,12 +650,13 @@ describe("audit coverage (PAC11)", () => {
       }
     )
     expect(accept.status, JSON.stringify(accept.body)).toBe(200)
-    const enroll = await post<PlatformAuthSuccess>(
-      "/platform-auth/invites/enroll-totp",
-      {
-        enrollmentTicket: accept.body.data!.enrollmentTicket,
-        code: totpCode(accept.body.data!.totpSecret),
-      }
+    const enroll = await withFreshTotp(
+      (code) =>
+        post<PlatformAuthSuccess>("/platform-auth/invites/enroll-totp", {
+          enrollmentTicket: accept.body.data!.enrollmentTicket,
+          code,
+        }),
+      accept.body.data!.totpSecret
     )
     expect(enroll.status, JSON.stringify(enroll.body)).toBe(200)
 

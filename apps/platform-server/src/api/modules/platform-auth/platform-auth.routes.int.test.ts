@@ -24,6 +24,7 @@ import { resetPlatformTables } from "../../test-support/database.js"
 import { syncPlatformRoles } from "../platform-role/platform-role.seed.js"
 import { bootstrapPlatformAdmin } from "../platform-admin/platform-admin.bootstrap.js"
 import { totpCode } from "./platform-auth.crypto.js"
+import { withFreshTotp } from "../../test-support/totp.js"
 
 /**
  * A1-04 route integration tests: the full admin identity lifecycle over HTTP
@@ -114,9 +115,13 @@ const acceptEnrollAndSignIn = async (
   expect(totpSecret).toMatch(/^[A-Z2-7]+$/)
   expect(accept.body.data!.otpauthUrl).toContain("otpauth://totp/")
 
-  const enroll = await post<PlatformAuthSuccess>(
-    "/platform-auth/invites/enroll-totp",
-    { enrollmentTicket, code: totpCode(totpSecret) }
+  const enroll = await withFreshTotp(
+    (code) =>
+      post<PlatformAuthSuccess>("/platform-auth/invites/enroll-totp", {
+        enrollmentTicket,
+        code,
+      }),
+    totpSecret
   )
   expect(enroll.status, JSON.stringify(enroll.body)).toBe(200)
   return {
@@ -246,9 +251,13 @@ describe("invite acceptance and enrollment (A1-04)", () => {
     expect(tampered.body.code).toBe(Code.INVALID_TICKET)
 
     // The right code still completes enrollment after the failed attempts.
-    const good = await post<PlatformAuthSuccess>(
-      "/platform-auth/invites/enroll-totp",
-      { enrollmentTicket, code: totpCode(totpSecret) }
+    const good = await withFreshTotp(
+      (code) =>
+        post<PlatformAuthSuccess>("/platform-auth/invites/enroll-totp", {
+          enrollmentTicket,
+          code,
+        }),
+      totpSecret
     )
     expect(good.status).toBe(200)
   })
@@ -296,10 +305,14 @@ describe("login (A1-04, PAC2)", () => {
     expect(wrongTotp.body.code).toBe(Code.INVALID_CREDENTIALS)
 
     // Step 2 with the right code: session cookie issued.
-    const step2 = await post<PlatformAuthSuccess>("/platform-auth/login/totp", {
-      pendingToken,
-      code: totpCode(secret),
-    })
+    const step2 = await withFreshTotp(
+      (code) =>
+        post<PlatformAuthSuccess>("/platform-auth/login/totp", {
+          pendingToken,
+          code,
+        }),
+      secret
+    )
     expect(step2.status).toBe(200)
     const cookie = sessionCookieFrom(step2.setCookie)
     const me = await get<PlatformAdminDto>("/platform-auth/me", cookie)
@@ -390,10 +403,14 @@ describe("login (A1-04, PAC2)", () => {
       password: PASSWORD,
     })
     expect(step1.status).toBe(200)
-    const step2 = await post("/platform-auth/login/totp", {
-      pendingToken: step1.body.data!.pendingToken,
-      code: totpCode(secret),
-    })
+    const step2 = await withFreshTotp(
+      (code) =>
+        post<PlatformAuthSuccess>("/platform-auth/login/totp", {
+          pendingToken: step1.body.data!.pendingToken,
+          code,
+        }),
+      secret
+    )
     expect(step2.status).toBe(200)
     const [after] = await db.select().from(platformAdmins)
     expect(after!.failedAttempts).toBe(0)
@@ -426,10 +443,14 @@ describe("sessions (A1-04, PAC2)", () => {
       email: "owner@avuny.dev",
       password: PASSWORD,
     })
-    const step2 = await post("/platform-auth/login/totp", {
-      pendingToken: step1.body.data!.pendingToken,
-      code: totpCode(secret),
-    })
+    const step2 = await withFreshTotp(
+      (code) =>
+        post<PlatformAuthSuccess>("/platform-auth/login/totp", {
+          pendingToken: step1.body.data!.pendingToken,
+          code,
+        }),
+      secret
+    )
     const cookie2 = sessionCookieFrom(step2.setCookie)
 
     const sessions = await get<PlatformSessionDto[]>(
