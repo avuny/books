@@ -13,7 +13,7 @@
 
 Read root AGENTS.md, docs/WORK-TRACKING.md, .agents/rules/70-bot-coordination.md, relevant package/app AGENTS.md, this SPEC, IMPLEMENTATION-PLAN, PROGRESS and TEST-PLAN, then the assigned issue.
 
-This specification governs Business Applications, application modules, App Modes, sections, widgets, organization assignments and runtime navigation. It does not replace:
+This specification governs Business Applications, application modules, App Modes, sections, widgets, organization assignments and runtime navigation. The ownership boundary between product suites and sidebar sections is defined by [ADR-2026-12-06-product-suites-vs-sidebar-sections](../../decisions/ADR-2026-12-06-product-suites-vs-sidebar-sections.md) and is mandatory for every phase. It does not replace:
 - packages/contracts/src/modules/registry.ts for resource modules, business permissions, events and product ownership.
 - packages/contracts/src/modules/product-modules.ts and catalog.ts for commercial product modules, dependencies and entitlements.
 - docs/modules/saas-architecture/SPEC.md for plans, subscriptions and organization entitlement snapshots.
@@ -39,7 +39,7 @@ A Business Application defines which seeded application modules are available an
 
 **Governing principle:** developers define what Avuny can do; SaaS administrators compose those capabilities into Business Applications; organization assignment determines which published configuration is available; subscription entitlements and user permissions remain the authority for business functionality and data access.
 
-A Business Application, application module, App Mode, section, widget placement or selected mode never grants an entitlement or business permission.
+A Business Application, application module, App Mode, section, widget placement or selected mode never grants an entitlement or business permission. In particular, a section may group modules from different suites and one suite may appear in several sections. Moving a seeded application module between sections changes presentation only; its resource references, derived product requirements, permissions, canonical route and API checks remain unchanged.
 
 ## 2. Terminology and existing Avuny layers
 
@@ -51,7 +51,7 @@ A Business Application, application module, App Mode, section, widget placement 
 | Business Application | Platform-admin-managed application composition | General Business, Gym Management |
 | Business Application version | Immutable published snapshot of one app composition | Gym Management v1 |
 | App Mode / workspace | Task-oriented workspace inside an app version | Front Desk, Coach, Finance |
-| Sidebar section | Configurable heading grouping application modules in a mode | Members, Operations, Payments |
+| Sidebar section | SaaS-admin-owned, versioned, presentation-only heading grouping application modules inside one mode; it is not a product suite or authorization boundary | Catalog, Operations, Finance |
 | Destination | Canonical page/workflow opened by an application module | /gym/members |
 | Widget | Code-owned dashboard component with a server data handler and permission requirements | Revenue trend |
 | Industry preset | Onboarding recommendation of product modules/settings; not an app or entitlement | Gym preset recommends gym + sales |
@@ -66,7 +66,7 @@ A Business Application, application module, App Mode, section, widget placement 
 
 An application module may reference multiple resource modules when the page is genuinely a combined workflow. Its permissions and entitlements must be declared by code, not invented in the admin UI.
 
-The platform admin cannot create a resource module, product module, route, permission key, data handler or runnable widget through the UI.
+The platform admin cannot create a resource module, product module, route, permission key, data handler or runnable widget through the UI. Product ownership is derived from each referenced resource module's MODULES[*].product; sidebar section names and assignments never define or override that ownership. The relationship between product suites and sections is many-to-many, not one-to-one (see the ADR above).
 
 ## 3. Business Applications and examples
 
