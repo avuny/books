@@ -127,3 +127,69 @@ export const AssemblyComponentUsageResponseSchema = z.object({
   total: z.number().int(),
 })
 export type AssemblyComponentUsageResponse = z.infer<typeof AssemblyComponentUsageResponseSchema>
+
+/* ------------------------------------------------------------------------------------------------
+ * R5 absorbed versus actual (SPEC section 9). Read only, per organization and period.
+ * ---------------------------------------------------------------------------------------------- */
+
+export const AssemblyAbsorptionQuerySchema = z.object({
+  /** YYYY-MM-DD, the journal entry date, inclusive. */
+  from: dateOnly.optional(),
+  to: dateOnly.optional(),
+})
+export type AssemblyAbsorptionQuery = z.infer<typeof AssemblyAbsorptionQuerySchema>
+
+const absorptionAccount = z.object({
+  accountId: z.string(),
+  accountCode: z.string(),
+  accountName: z.string(),
+})
+
+/** One cost type under the expense account its actual cost sits on. Absorbed is attributed from posted order lines. */
+export const AssemblyAbsorptionCostTypeSchema = z.object({
+  costTypeId: z.string(),
+  costTypeName: z.string().nullable(),
+  absorbedMinor: z.string(),
+})
+export type AssemblyAbsorptionCostType = z.infer<typeof AssemblyAbsorptionCostTypeSchema>
+
+/** One expense account with its actual cost counted once, whatever number of cost types point at it. */
+export const AssemblyAbsorptionAccountSchema = z.object({
+  accountId: z.string(),
+  accountCode: z.string(),
+  accountName: z.string(),
+  actualMinor: z.string(),
+  costTypes: z.array(AssemblyAbsorptionCostTypeSchema),
+})
+export type AssemblyAbsorptionAccount = z.infer<typeof AssemblyAbsorptionAccountSchema>
+
+/** A cost type with no expense account. Its absorbed cost is known, its actual cost is not, so it is not a zero. */
+export const AssemblyAbsorptionIncompleteSchema = z.object({
+  costTypeId: z.string(),
+  costTypeName: z.string().nullable(),
+  absorbedMinor: z.string(),
+})
+export type AssemblyAbsorptionIncomplete = z.infer<typeof AssemblyAbsorptionIncompleteSchema>
+
+export const AssemblyAbsorptionResponseSchema = z.object({
+  from: z.string().nullable(),
+  to: z.string().nullable(),
+  /** The organization's mapped absorption account. Null when the mapping is missing (for example a custom account already uses 5600). */
+  absorbedAccount: absorptionAccount.nullable(),
+  /** Credits to the absorption account from posted assembly journals in the period. */
+  absorbedMinor: z.string(),
+  /** Debits net of credits on the expense accounts the cost types name, each account counted once. */
+  actualMinor: z.string(),
+  /** False when at least one cost type has no expense account, so actualMinor is a floor, not the whole picture. */
+  actualComplete: z.boolean(),
+  /** actual - absorbed. Positive is under absorbed, negative is over absorbed. */
+  differenceMinor: z.string(),
+  variance: z.enum(["UNDER", "OVER", "NONE"]),
+  accounts: z.array(AssemblyAbsorptionAccountSchema),
+  incomplete: z.array(AssemblyAbsorptionIncompleteSchema),
+  /** Net movement on the absorption account in the period from every source, for the check below. */
+  accountMovementMinor: z.string().nullable(),
+  /** MATCH when the assembly journals explain the whole account movement. UNMAPPED when there is no account. */
+  accountCheck: z.enum(["MATCH", "MISMATCH", "UNMAPPED"]),
+})
+export type AssemblyAbsorptionResponse = z.infer<typeof AssemblyAbsorptionResponseSchema>
