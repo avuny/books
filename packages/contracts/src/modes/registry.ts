@@ -236,6 +236,18 @@ export const APP_MODES: readonly AppModeDef[] = [
         offline: "online_only",
       },
       {
+        id: "sales.returns",
+        section: "documents",
+        module: "sales_return",
+        route: "/sales-returns",
+        label: { en: "Sales returns", ar: "مرتجعات المبيعات" },
+        icon: "undo-2",
+        permissionKeys: ["read:sales-return"],
+        ready: { web: false, mobile: false },
+        primaryForModule: true,
+        offline: "online_only",
+      },
+      {
         id: "sales.customer-payments",
         section: "money",
         module: "customer_payment",

@@ -54,6 +54,7 @@ export const MODULE_ROUTE_GROUPS: Readonly<
   salesDelivery: ["sales"],
   salesInvoice: ["sales"],
   salesOrder: ["sales"],
+  salesReturn: ["sales"],
   stockMovement: ["inventory"],
   supplierCreditNote: ["purchasing"],
   unit: ["inventory"],

@@ -26,6 +26,7 @@
       "sales_delivery": "Deliveries",
       "sales_invoice": "Sales invoices",
       "sales_credit_note": "Credit notes",
+      "sales_return": "Sales returns",
       "customer_payment": "Customer payments",
       "purchase_shipment": "Supplier shipments",
       "purchase_receipt": "Goods receipts",

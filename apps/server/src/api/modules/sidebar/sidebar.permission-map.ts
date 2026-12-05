@@ -30,6 +30,7 @@ export const sidebarOptionResources = {
   vendorPayment: "vendor-payment",
   customerPayment: "customer-payment",
   salesCreditNote: "sales-credit-note",
+  salesReturn: "sales-return",
   inventoryAdjustment: "inventory-adjustment",
   inventoryTransfer: "inventory-transfer",
   assemblyCostType: "assembly-cost-type",

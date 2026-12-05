@@ -723,6 +723,20 @@ export const MODULES = {
       reverse: { permission: true, event: "reversed" },
     },
   },
+  sales_return: {
+    product: "sales",
+    sidebar: {
+      group: "sales",
+      icon: "undo-2",
+      path: "/sales-returns",
+      label: { en: "Sales returns", ar: "مرتجعات المبيعات" },
+    },
+    actions: {
+      ...CRUD,
+      post: { permission: true, event: "posted" },
+      reverse: { permission: true, event: "reversed" },
+    },
+  },
   customer_payment: {
     product: "sales",
     sidebar: {

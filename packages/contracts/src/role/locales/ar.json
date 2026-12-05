@@ -26,6 +26,7 @@
       "sales_delivery": "التسليمات",
       "sales_invoice": "فواتير المبيعات",
       "sales_credit_note": "إشعارات الدائن",
+      "sales_return": "مرتجعات المبيعات",
       "customer_payment": "مدفوعات العملاء",
       "purchase_shipment": "شحنات الموردين",
       "purchase_receipt": "إيصالات الاستلام",

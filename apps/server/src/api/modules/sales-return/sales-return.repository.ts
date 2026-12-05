@@ -1,0 +1,278 @@
+import { and, asc, desc, eq, gte, inArray, lte, sql } from "drizzle-orm"
+import {
+  batches,
+  items,
+  salesDeliveryLines,
+  salesDeliveries,
+  salesReturnLines,
+  salesReturns,
+  stockMovementLines,
+  units,
+  warehouseLocations,
+  type DB,
+  type Tx,
+} from "@avuny/db"
+import { isUniqueViolation } from "../shared/pg-errors.js"
+import type { DeliveryLineQuantities, SalesReturnRepository } from "./sales-return.types.js"
+
+export function createSalesReturnRepository({ db }: { db: DB }): SalesReturnRepository {
+  const ex = (tx?: Tx) => tx ?? db
+
+  const insertLines = async (
+    exec: DB | Tx,
+    orgId: string,
+    salesReturnId: string,
+    lines: Parameters<SalesReturnRepository["replaceLines"]>[2]
+  ) => {
+    if (lines.length === 0) return
+    await exec.insert(salesReturnLines).values(lines.map((l) => ({ ...l, orgId, salesReturnId })))
+  }
+
+  const detailLines = (exec: DB | Tx, orgId: string, returnId: string) =>
+    exec
+      .select({
+        line: salesReturnLines,
+        itemName: items.name,
+        unitSymbol: units.symbol,
+        locationName: warehouseLocations.name,
+        batchNumber: batches.batchNumber,
+      })
+      .from(salesReturnLines)
+      .leftJoin(items, and(eq(items.orgId, salesReturnLines.orgId), eq(items.id, salesReturnLines.itemId)))
+      .leftJoin(units, eq(units.id, salesReturnLines.unitId))
+      .leftJoin(
+        warehouseLocations,
+        and(eq(warehouseLocations.orgId, salesReturnLines.orgId), eq(warehouseLocations.id, salesReturnLines.locationId))
+      )
+      .leftJoin(
+        batches,
+        and(
+          eq(batches.orgId, salesReturnLines.orgId),
+          eq(batches.itemId, salesReturnLines.itemId),
+          eq(batches.id, salesReturnLines.batchId)
+        )
+      )
+      .where(and(eq(salesReturnLines.orgId, orgId), eq(salesReturnLines.salesReturnId, returnId)))
+      .orderBy(asc(salesReturnLines.lineNo))
+
+  const withDetail = async (
+    exec: DB | Tx,
+    orgId: string,
+    head: { ret: typeof salesReturns.$inferSelect; deliveryNumber: string | null }
+  ) => {
+    const lines = await detailLines(exec, orgId, head.ret.id)
+    return {
+      row: { ...head.ret, salesDeliveryNumber: head.deliveryNumber },
+      lines: lines.map((r) => ({
+        ...r.line,
+        itemName: r.itemName,
+        unitSymbol: r.unitSymbol,
+        locationName: r.locationName,
+        batchNumber: r.batchNumber,
+      })),
+    }
+  }
+
+  const headSelect = (exec: DB | Tx) =>
+    exec
+      .select({ ret: salesReturns, deliveryNumber: salesDeliveries.number })
+      .from(salesReturns)
+      .leftJoin(
+        salesDeliveries,
+        and(eq(salesDeliveries.orgId, salesReturns.orgId), eq(salesDeliveries.id, salesReturns.salesDeliveryId))
+      )
+
+  return {
+    async transaction(fn) {
+      return db.transaction(fn)
+    },
+
+    async maxNumberSuffix(orgId, tx) {
+      const [r] = await ex(tx)
+        .select({ max: sql<string | null>`max(substring(${salesReturns.number} from 4)::bigint)` })
+        .from(salesReturns)
+        .where(eq(salesReturns.orgId, orgId))
+      return Number(r?.max ?? 0)
+    },
+
+    async insertAggregate(orgId, values, lines, tx) {
+      const exec = ex(tx)
+      try {
+        const [row] = await exec
+          .insert(salesReturns)
+          .values({ ...values, orgId })
+          .returning()
+        await insertLines(exec, orgId, row!.id, lines)
+        return { ok: true, row: row! }
+      } catch (err) {
+        if (isUniqueViolation(err, "ux_sales_return_org_number")) return { ok: false, reason: "number_taken" }
+        throw err
+      }
+    },
+
+    async findAggregate(orgId, id, tx) {
+      const exec = ex(tx)
+      const [row] = await exec
+        .select()
+        .from(salesReturns)
+        .where(and(eq(salesReturns.orgId, orgId), eq(salesReturns.id, id)))
+        .limit(1)
+      if (!row) return null
+      const lines = await exec
+        .select()
+        .from(salesReturnLines)
+        .where(and(eq(salesReturnLines.orgId, orgId), eq(salesReturnLines.salesReturnId, id)))
+        .orderBy(asc(salesReturnLines.lineNo))
+      return { row, lines }
+    },
+
+    async findDetail(orgId, id, tx) {
+      const exec = ex(tx)
+      const [head] = await headSelect(exec)
+        .where(and(eq(salesReturns.orgId, orgId), eq(salesReturns.id, id)))
+        .limit(1)
+      if (!head) return null
+      return withDetail(exec, orgId, head)
+    },
+
+    async list(orgId, filter) {
+      const heads = await headSelect(db)
+        .where(
+          and(
+            eq(salesReturns.orgId, orgId),
+            filter.status ? eq(salesReturns.status, filter.status) : undefined,
+            filter.partyId ? eq(salesReturns.partyId, filter.partyId) : undefined,
+            filter.salesDeliveryId ? eq(salesReturns.salesDeliveryId, filter.salesDeliveryId) : undefined,
+            filter.from ? gte(salesReturns.returnDate, filter.from) : undefined,
+            filter.to ? lte(salesReturns.returnDate, filter.to) : undefined
+          )
+        )
+        .orderBy(desc(salesReturns.createdAt), desc(salesReturns.id))
+      const out = []
+      for (const h of heads) out.push(await withDetail(db, orgId, h))
+      return out
+    },
+
+    async updateHeader(orgId, id, patch, tx) {
+      const [row] = await ex(tx)
+        .update(salesReturns)
+        .set(patch)
+        .where(and(eq(salesReturns.orgId, orgId), eq(salesReturns.id, id)))
+        .returning()
+      return row ?? null
+    },
+
+    async replaceLines(orgId, id, lines, tx) {
+      const exec = ex(tx)
+      await exec
+        .delete(salesReturnLines)
+        .where(and(eq(salesReturnLines.orgId, orgId), eq(salesReturnLines.salesReturnId, id)))
+      await insertLines(exec, orgId, id, lines)
+    },
+
+    async deleteById(orgId, id, tx) {
+      await ex(tx).delete(salesReturns).where(and(eq(salesReturns.orgId, orgId), eq(salesReturns.id, id)))
+    },
+
+    async loadDelivery(orgId, deliveryId, opts, tx) {
+      const exec = ex(tx)
+      const [row] = await exec
+        .select()
+        .from(salesDeliveries)
+        .where(and(eq(salesDeliveries.orgId, orgId), eq(salesDeliveries.id, deliveryId)))
+        .limit(1)
+      if (!row) return null
+      const base = exec
+        .select()
+        .from(salesDeliveryLines)
+        .where(and(eq(salesDeliveryLines.orgId, orgId), eq(salesDeliveryLines.salesDeliveryId, deliveryId)))
+        .orderBy(asc(salesDeliveryLines.lineNo))
+      const lines = await (opts.lock ? base.for("update") : base)
+      if (opts.lock) {
+        // Read the status again after the lock: a reversal that held the lines has finished by now.
+        const [fresh] = await exec
+          .select({ status: salesDeliveries.status })
+          .from(salesDeliveries)
+          .where(and(eq(salesDeliveries.orgId, orgId), eq(salesDeliveries.id, deliveryId)))
+          .limit(1)
+        if (fresh) row.status = fresh.status
+      }
+      return { row, lines }
+    },
+
+    async quantities(orgId, deliveryLineIds, excludeReturnId, tx) {
+      const out = new Map<string, DeliveryLineQuantities>()
+      if (deliveryLineIds.length === 0) return out
+      const exec = ex(tx)
+      const ids = [...deliveryLineIds]
+      const delivered = await exec
+        .select({ id: salesDeliveryLines.id, qty: salesDeliveryLines.baseQuantity })
+        .from(salesDeliveryLines)
+        .where(and(eq(salesDeliveryLines.orgId, orgId), inArray(salesDeliveryLines.id, ids)))
+      const returned = await exec
+        .select({
+          id: salesReturnLines.salesDeliveryLineId,
+          qty: sql<string>`sum(${salesReturnLines.baseQuantity})::text`,
+        })
+        .from(salesReturnLines)
+        .innerJoin(
+          salesReturns,
+          and(eq(salesReturns.orgId, salesReturnLines.orgId), eq(salesReturns.id, salesReturnLines.salesReturnId))
+        )
+        .where(
+          and(
+            eq(salesReturnLines.orgId, orgId),
+            inArray(salesReturnLines.salesDeliveryLineId, ids),
+            eq(salesReturns.status, "POSTED"),
+            excludeReturnId ? sql`${salesReturns.id} <> ${excludeReturnId}` : undefined
+          )
+        )
+        .groupBy(salesReturnLines.salesDeliveryLineId)
+      for (const l of delivered) out.set(l.id, { delivered: l.qty, returned: "0" })
+      for (const r of returned) {
+        const q = out.get(r.id)
+        if (q) q.returned = r.qty
+      }
+      return out
+    },
+
+    async findLocation(orgId, locationId, tx) {
+      const [loc] = await ex(tx)
+        .select({
+          id: warehouseLocations.id,
+          warehouseId: warehouseLocations.warehouseId,
+          isStockable: warehouseLocations.isStockable,
+          isActive: warehouseLocations.isActive,
+        })
+        .from(warehouseLocations)
+        .where(and(eq(warehouseLocations.orgId, orgId), eq(warehouseLocations.id, locationId)))
+        .limit(1)
+      if (!loc || !loc.isActive) return null
+      return { id: loc.id, warehouseId: loc.warehouseId, isStockable: loc.isStockable }
+    },
+
+    async movementLines(orgId, movementId, tx) {
+      return ex(tx)
+        .select({
+          lineNo: stockMovementLines.lineNo,
+          itemId: stockMovementLines.itemId,
+          batchId: stockMovementLines.batchId,
+          quantity: stockMovementLines.quantity,
+        })
+        .from(stockMovementLines)
+        .where(and(eq(stockMovementLines.orgId, orgId), eq(stockMovementLines.movementId, movementId)))
+        .orderBy(asc(stockMovementLines.lineNo))
+    },
+
+    async batchNumbers(orgId, batchIds, tx) {
+      const out = new Map<string, string>()
+      if (batchIds.length === 0) return out
+      const rows = await ex(tx)
+        .select({ id: batches.id, batchNumber: batches.batchNumber })
+        .from(batches)
+        .where(and(eq(batches.orgId, orgId), inArray(batches.id, [...batchIds])))
+      for (const r of rows) out.set(r.id, r.batchNumber)
+      return out
+    },
+  }
+}

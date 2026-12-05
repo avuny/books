@@ -1,0 +1,52 @@
+{
+  "errors": {
+    "SALES_RETURN_NOT_FOUND": "Sales return not found",
+    "SALES_RETURN_NOT_EDITABLE": "Only draft sales returns can be edited",
+    "SALES_RETURN_NOT_DELETABLE": "Only draft sales returns can be deleted. Reverse a posted one instead",
+    "SALES_RETURN_ALREADY_POSTED": "The sales return is already posted",
+    "SALES_RETURN_NOT_POSTED": "Only posted sales returns can be reversed",
+    "SALES_RETURN_DELIVERY_NOT_FOUND": "The delivery does not exist",
+    "SALES_RETURN_DELIVERY_NOT_POSTED": "Only posted deliveries can take a return",
+    "SALES_RETURN_NO_LINES": "At least one return line is required",
+    "SALES_RETURN_LINE_NOT_ON_DELIVERY": "A return line does not belong to this delivery",
+    "SALES_RETURN_DUPLICATE_LINES": "The same delivery line, batch and condition appear twice",
+    "SALES_RETURN_QUANTITY_NOT_POSITIVE": "Returned quantities must be greater than zero",
+    "SALES_RETURN_EXCEEDS_RETURNABLE": "The quantity is more than what can still be returned for this line",
+    "SALES_RETURN_BATCH_NOT_ON_DELIVERY": "That batch was not issued by this delivery",
+    "SALES_RETURN_DATE_BEFORE_DELIVERY": "The return date cannot be before the delivery date",
+    "SALES_RETURN_LOCATION_INVALID": "Choose a stockable location to put the goods back into",
+    "SALES_RETURN_CONDITION_DESTINATION": "A written off line has no destination, and a restocked line needs one",
+    "SALES_RETURN_COST_UNAVAILABLE": "The cost of this delivery line could not be found, so nothing was returned",
+    "SALES_RETURN_POSTING_FAILED": "Posting the return failed. Nothing was changed. Please try again",
+    "SALES_RETURN_REVERSE_BLOCKED_STOCK_USED": "Stock from this return was used later, so it cannot be reversed. Use an adjustment or a new sale",
+    "SALES_RETURN_HAS_CREDIT_NOTES": "A credit note is linked to this return. Reverse it first",
+    "SALES_RETURN_NO_INVOICE": "No posted invoice bills this delivery, so there is nothing to credit",
+    "SALES_RETURN_CREDIT_EXCEEDS_RETURNED": "The credit is more than the returned value that is still uncredited",
+    "SALES_RETURN_NUMBER_TAKEN": "Could not allocate a return number. Please try again"
+  },
+  "labels": {
+    "status": {
+      "DRAFT": "Draft",
+      "POSTED": "Posted",
+      "REVERSED": "Reversed"
+    },
+    "condition": {
+      "RESTOCK": "Back to stock",
+      "WRITE_OFF": "Write off"
+    },
+    "reasonCode": {
+      "DEFECTIVE": "Defective",
+      "WRONG_ITEM": "Wrong item",
+      "NOT_NEEDED": "Not needed",
+      "DAMAGED_IN_TRANSIT": "Damaged in transit",
+      "OTHER": "Other"
+    }
+  },
+  "msgs": {
+    "SALES_RETURN_CREATED": "Sales return created successfully",
+    "SALES_RETURN_UPDATED": "Sales return updated successfully",
+    "SALES_RETURN_DELETED": "Sales return deleted successfully",
+    "SALES_RETURN_POSTED": "Sales return posted",
+    "SALES_RETURN_REVERSED": "Sales return reversed"
+  }
+}

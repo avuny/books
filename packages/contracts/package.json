@@ -270,6 +270,11 @@
       "import": "./dist/sales-order/index.js",
       "default": "./dist/sales-order/index.js"
     },
+    "./sales-return": {
+      "types": "./dist/sales-return/index.d.ts",
+      "import": "./dist/sales-return/index.js",
+      "default": "./dist/sales-return/index.js"
+    },
     "./sidebar": {
       "types": "./dist/sidebar/index.d.ts",
       "import": "./dist/sidebar/index.js",
