@@ -93,11 +93,6 @@ export interface SalesReturnRepository {
   findLocation(orgId: string, locationId: string, tx?: Tx): Promise<StockLocation | null>
   /** The delivery's stock movement lines, in line order, with their batches. */
   movementLines(orgId: string, movementId: string, tx?: Tx): Promise<IssuedMovementLine[]>
-  /**
-   * Whether each item is batch tracked. The batch requirement keys off the item (SPEC R6); the movement
-   * walk only decides which batches a line came from, never whether a batch is required at all.
-   */
-  itemBatchTracking(orgId: string, itemIds: readonly string[], tx?: Tx): Promise<Map<string, boolean>>
   batchNumbers(orgId: string, batchIds: readonly string[], tx?: Tx): Promise<Map<string, string>>
 }
 

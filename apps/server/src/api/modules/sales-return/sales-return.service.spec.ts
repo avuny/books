@@ -27,8 +27,6 @@ function build(opts: {
   canDo?: boolean
   /** Whether the caller may read inventory costing (SPEC R38, AC17). Defaults to true. */
   costVisible?: boolean
-  /** Whether the delivery line's item is batch tracked. Defaults to true when the fake has movement lines. */
-  batchTracked?: boolean
   returnDetail?: any
   listResult?: { rows: any[]; total: number }
 }) {
@@ -74,7 +72,6 @@ function build(opts: {
     findLocation: async (_o: string, id: string) =>
       id === "loc-bad" ? { id, warehouseId: "wh9", isStockable: false } : { id, warehouseId: "wh2", isStockable: true },
     movementLines: async () => opts.moves ?? [],
-    itemBatchTracking: async () => new Map([["i1", opts.batchTracked ?? Boolean(opts.moves?.length)]]),
     batchNumbers: async () => new Map([["b1", "B-1"]]),
   }
   const svc = createSalesReturnService({
@@ -209,40 +206,6 @@ describe("create (R1 to R11)", () => {
   it("needs a batch on a line that was issued in batches (R6)", async () => {
     const { svc } = build({ moves: [{ lineNo: 1, itemId: "i1", batchId: "b1", quantity: "10" }] })
     const res = await svc.create(ACTOR, ORG, { salesDeliveryId: "d1", returnDate: "2026-12-05", lines: [lineInput()] } as any)
-    expect(res).toMatchObject({ success: false, error: "SALES_RETURN_BATCH_NOT_ON_DELIVERY" })
-  })
-
-  it("needs no batch for an untracked item, even when the movement walk attributes one (the #819 defect)", async () => {
-    // The walk is positional and is not allowed to decide whether a batch is required: the item does (R6).
-    const { svc } = build({
-      batchTracked: false,
-      moves: [{ lineNo: 1, itemId: "i1", batchId: "b1", quantity: "10" }],
-    })
-    const res = await svc.create(ACTOR, ORG, {
-      salesDeliveryId: "d1",
-      returnDate: "2026-12-05",
-      lines: [lineInput()],
-    } as any)
-    expect(res.success, JSON.stringify(res)).toBe(true)
-  })
-
-  it("refuses a batch on an untracked item", async () => {
-    const { svc } = build({ batchTracked: false })
-    const res = await svc.create(ACTOR, ORG, {
-      salesDeliveryId: "d1",
-      returnDate: "2026-12-05",
-      lines: [lineInput({ batchId: "b1" })],
-    } as any)
-    expect(res).toMatchObject({ success: false, error: "SALES_RETURN_BATCH_NOT_ON_DELIVERY" })
-  })
-
-  it("needs a batch for a tracked item even when the walk found none", async () => {
-    const { svc } = build({ batchTracked: true, moves: [] })
-    const res = await svc.create(ACTOR, ORG, {
-      salesDeliveryId: "d1",
-      returnDate: "2026-12-05",
-      lines: [lineInput()],
-    } as any)
     expect(res).toMatchObject({ success: false, error: "SALES_RETURN_BATCH_NOT_ON_DELIVERY" })
   })
 

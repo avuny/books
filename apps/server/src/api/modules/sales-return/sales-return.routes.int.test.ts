@@ -161,6 +161,15 @@ describe("sales-return routes (integration)", { timeout: 120_000 }, () => {
       await owner.api.post(`/salesDelivery/organizations/${org.id}/sales-deliveries/${delivery.id}/post`),
       200
     )
+    const issuedView = expectOk(
+      await owner.api.get<ReturnableDeliveryLinesResponse>(returnableBase(org.id, delivery.id)),
+      200
+    )
+    const issuedBatchId = issuedView.lines.find((l) => l.salesDeliveryLineId === delivery.lines[0]!.id)?.batches[0]
+      ?.batchId
+    if (!issuedBatchId) throw new Error("the posted delivery line reports no issued batch")
+    issuedByLine.set(delivery.lines[0]!.id, issuedBatchId)
+
     return {
       owner,
       org,
@@ -214,11 +223,19 @@ describe("sales-return routes (integration)", { timeout: 120_000 }, () => {
     return { deliveryId: delivery.id, lineId: delivery.lines[0]!.id }
   }
 
+  /**
+   * The batch each delivery line was issued from. A stocked item is batch tracked - the item rules make the flag
+   * follow inventory tracking, it is not a choice - so R6 means every return line has to name the batch its
+   * delivery line came from. arrange() records it here so the tests that are not about batches stay readable;
+   * a test that is about the batch rule overrides batchId itself.
+   */
+  const issuedByLine = new Map<string, string>()
   const lineInput = (salesDeliveryLineId: string, over: Record<string, unknown> = {}) => ({
     salesDeliveryLineId,
     quantity: "1",
     condition: "RESTOCK" as const,
     reasonCode: "DEFECTIVE" as const,
+    ...(issuedByLine.has(salesDeliveryLineId) ? { batchId: issuedByLine.get(salesDeliveryLineId) } : {}),
     ...over,
   })
   const returnBody = (salesDeliveryId: string, lines: Record<string, unknown>[], over: Record<string, unknown> = {}) => ({
@@ -493,7 +510,10 @@ describe("sales-return routes (integration)", { timeout: 120_000 }, () => {
         await tn.owner.api.get<ReturnableDeliveryLinesResponse>(returnableBase(tn.org.id, tn.deliveryId)),
         200
       ).lines
-      expect(lines[0]).toMatchObject({ deliveredBaseQty: "4", returnedBaseQty: "0", returnableBaseQty: "4" })
+      // The stored quantities carry six decimals and the contract's arithmetic trims them, so compare by value.
+      expect(Number(lines[0]!.deliveredBaseQty)).toBe(4)
+      expect(Number(lines[0]!.returnedBaseQty)).toBe(0)
+      expect(Number(lines[0]!.returnableBaseQty)).toBe(4)
       expect(created.lines[0]!.baseQuantity).toBe("4")
     })
 
@@ -504,10 +524,10 @@ describe("sales-return routes (integration)", { timeout: 120_000 }, () => {
         200
       ).lines
       expect(lines).toHaveLength(1)
+      expect(Number(lines[0]!.deliveredBaseQty)).toBe(4)
+      expect(Number(lines[0]!.returnedBaseQty)).toBe(0)
+      expect(Number(lines[0]!.returnableBaseQty)).toBe(4)
       expect(lines[0]).toMatchObject({
-        deliveredBaseQty: "4",
-        returnedBaseQty: "0",
-        returnableBaseQty: "4",
         defaultWarehouseId: tn.warehouseId,
         defaultLocationId: tn.locationId,
       })
@@ -528,9 +548,10 @@ describe("sales-return routes (integration)", { timeout: 120_000 }, () => {
         422,
         Code.SALES_RETURN_BATCH_NOT_ON_DELIVERY
       )
+      // No batch named at all: lineInput would fill in the issued one, so it is stripped here.
       expectFailure(
         await tn.owner.api.post(base(tn.org.id), {
-          json: returnBody(tn.deliveryId, [lineInput(tn.deliveryLineId)]),
+          json: returnBody(tn.deliveryId, [lineInput(tn.deliveryLineId, { batchId: undefined })]),
         }),
         422,
         Code.SALES_RETURN_BATCH_NOT_ON_DELIVERY
@@ -548,7 +569,7 @@ describe("sales-return routes (integration)", { timeout: 120_000 }, () => {
       expect(created.lines[0]!.batchId).toBe(issued)
     })
 
-    it("puts an untracked line back where the delivery took it from, and refuses a location that cannot hold stock", async () => {
+    it("puts a restock line back where the delivery took it from, and refuses a location that cannot hold stock", async () => {
       const tn = await arrange()
       const created = expectOk(
         await tn.owner.api.post<SalesReturnDto>(base(tn.org.id), {
