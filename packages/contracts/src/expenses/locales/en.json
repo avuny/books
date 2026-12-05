@@ -1,0 +1,391 @@
+{
+  "actions": {
+    "approve": "Approve",
+    "cancel": "Cancel",
+    "create": "New",
+    "decide": "Decide",
+    "delete": "Delete",
+    "disburse": "Disburse",
+    "edit": "Edit",
+    "give": "Give",
+    "reimburse": "Reimburse",
+    "reject": "Reject",
+    "settle": "Settle",
+    "submit": "Submit",
+    "view": "View"
+  },
+  "advance": {
+    "title": "Advance",
+    "giveTitle": "Give advance",
+    "settleTitle": "Settle advance",
+    "balance": "Balance",
+    "settled": "Settled",
+    "amount": "Amount"
+  },
+  "advances": {
+    "title": "Advances",
+    "empty": "No advances yet"
+  },
+  "approve": {
+    "title": "Approve",
+    "description": "Approve this {document}?",
+    "notePlaceholder": "Note for the employee (optional)"
+  },
+  "cancel": {
+    "title": "Cancel",
+    "description": "Cancel this {document}? This cannot be undone.",
+    "confirm": "Cancel"
+  },
+  "categories": {
+    "title": "Expense categories",
+    "empty": "No categories yet. Add one to start."
+  },
+  "category": {
+    "title": "Category",
+    "code": "Code",
+    "name": "Name",
+    "mappingKey": "Expense account",
+    "requiresReceipt": "Receipt required",
+    "threshold": "Extra approval above"
+  },
+  "claim": {
+    "title": "Expense claim",
+    "total": "Total",
+    "lines": "Lines",
+    "reimbursed": "Reimbursed"
+  },
+  "claims": {
+    "title": "Expense claims",
+    "empty": "No expense claims yet",
+    "myClaims": "My claims",
+    "approvals": "Approvals"
+  },
+  "create": {
+    "claimTitle": "New expense claim",
+    "advanceTitle": "New advance",
+    "loanTitle": "New loan",
+    "categoryTitle": "New category",
+    "submit": "Create"
+  },
+  "decide": {
+    "title": "Decide",
+    "approve": "Approve",
+    "reject": "Reject"
+  },
+  "delete": {
+    "title": "Delete",
+    "description": "Delete {name}? This cannot be undone.",
+    "confirm": "Delete"
+  },
+  "details": {
+    "title": "Details",
+    "status": "Status",
+    "employee": "Employee",
+    "requestedBy": "Requested by",
+    "decidedBy": "Decided by",
+    "decidedAt": "Decided at",
+    "createdAt": "Created",
+    "updatedAt": "Updated"
+  },
+  "disburse": {
+    "title": "Disburse loan",
+    "description": "Pay out the loan principal to the employee.",
+    "method": "Payment method"
+  },
+  "empty": {
+    "claims": "No expense claims yet",
+    "advances": "No advances yet",
+    "loans": "No loans yet",
+    "categories": "No categories yet",
+    "lines": "No lines yet"
+  },
+  "errors": {
+    "HR_EXPENSE_CLAIM_NOT_FOUND": "Expense claim not found.",
+    "HR_EXPENSE_CLAIM_FORBIDDEN": "You do not have permission to perform this expense action.",
+    "HR_EXPENSE_CLAIM_MODULE_DISABLED": "Expense claims are disabled for this organization.",
+    "HR_EXPENSE_CLAIM_EMPLOYEE_NOT_FOUND": "Employee not found.",
+    "HR_EXPENSE_CLAIM_CATEGORY_NOT_FOUND": "Expense category not found.",
+    "HR_EXPENSE_CLAIM_SELF_APPROVAL": "You cannot approve your own expense claim.",
+    "HR_EXPENSE_CLAIM_INVALID_STATE": "This expense claim cannot change state in this way.",
+    "HR_EXPENSE_CLAIM_ALREADY_DECIDED": "This expense claim has already been decided.",
+    "HR_EXPENSE_CLAIM_INVALID_AMOUNT": "The expense amount must be greater than zero.",
+    "HR_EXPENSE_CLAIM_NO_LINES": "An expense claim needs at least one line.",
+    "HR_EXPENSE_CLAIM_PAYROLL_REIMBURSEMENT_REFUSED": "Reimbursement through payroll is not available yet: payroll has not been set up.",
+    "HR_ADVANCE_NOT_FOUND": "Advance not found.",
+    "HR_ADVANCE_FORBIDDEN": "You do not have permission to perform this advance action.",
+    "HR_ADVANCE_MODULE_DISABLED": "Advances are disabled for this organization.",
+    "HR_ADVANCE_EMPLOYEE_NOT_FOUND": "Employee not found.",
+    "HR_ADVANCE_SELF_APPROVAL": "You cannot approve your own advance.",
+    "HR_ADVANCE_INVALID_STATE": "This advance cannot change state in this way.",
+    "HR_ADVANCE_ALREADY_DECIDED": "This advance has already been decided.",
+    "HR_ADVANCE_INVALID_AMOUNT": "The advance amount must be greater than zero.",
+    "HR_ADVANCE_SETTLEMENT_EXCEEDS_BALANCE": "The settlement is larger than the advance balance.",
+    "HR_LOAN_NOT_FOUND": "Loan not found.",
+    "HR_LOAN_FORBIDDEN": "You do not have permission to perform this loan action.",
+    "HR_LOAN_MODULE_DISABLED": "Loans are disabled for this organization.",
+    "HR_LOAN_EMPLOYEE_NOT_FOUND": "Employee not found.",
+    "HR_LOAN_SELF_APPROVAL": "You cannot approve your own loan.",
+    "HR_LOAN_INVALID_STATE": "This loan cannot change state in this way.",
+    "HR_LOAN_ALREADY_DECIDED": "This loan has already been decided.",
+    "HR_LOAN_INVALID_AMOUNT": "The loan amount must be greater than zero.",
+    "HR_LOAN_INVALID_INSTALLMENTS": "The number of installments must be between 1 and 120.",
+    "HR_LOAN_INSTALLMENT_NOT_FOUND": "Loan installment not found.",
+    "HR_LOAN_INSTALLMENT_INVALID_STATE": "This installment cannot change state in this way.",
+    "HR_EXPENSE_CATEGORY_NOT_FOUND": "Expense category not found.",
+    "HR_EXPENSE_CATEGORY_MODULE_DISABLED": "Expense categories are disabled for this organization.",
+    "HR_EXPENSE_CATEGORY_CODE_CONFLICT": "A category with this code already exists.",
+    "HR_EXPENSE_CATEGORY_REFERENCED": "This category is still in use and cannot be deleted.",
+    "HR_ACCOUNT_MAPPING_MISSING": "An account mapping is missing for this posting: {key}."
+  },
+  "fields": {
+    "employee": {
+      "label": "Employee",
+      "placeholder": "Choose an employee"
+    },
+    "category": {
+      "label": "Category",
+      "placeholder": "Choose a category"
+    },
+    "expenseDate": {
+      "label": "Expense date",
+      "placeholder": "Choose a date"
+    },
+    "description": {
+      "label": "Description",
+      "placeholder": "What was this expense for?"
+    },
+    "amount": {
+      "label": "Amount",
+      "placeholder": "0.00"
+    },
+    "currency": {
+      "label": "Currency",
+      "placeholder": "EGP"
+    },
+    "purpose": {
+      "label": "Purpose",
+      "placeholder": "Why is this advance or loan needed?"
+    },
+    "principal": {
+      "label": "Principal",
+      "placeholder": "0.00"
+    },
+    "installmentCount": {
+      "label": "Installments",
+      "placeholder": "Number of installments"
+    },
+    "firstDueDate": {
+      "label": "First due date",
+      "placeholder": "Choose a date"
+    },
+    "note": {
+      "label": "Note",
+      "placeholder": "Optional note"
+    },
+    "decisionNote": {
+      "label": "Decision note",
+      "placeholder": "Note for the employee (optional)"
+    },
+    "method": {
+      "label": "Method",
+      "placeholder": "Choose a method"
+    },
+    "paymentAccount": {
+      "label": "Payment account",
+      "placeholder": "Choose an account"
+    },
+    "code": {
+      "label": "Code",
+      "placeholder": "e.g. TRAVEL"
+    },
+    "nameEn": {
+      "label": "Name (English)",
+      "placeholder": "Travel"
+    },
+    "nameAr": {
+      "label": "Name (Arabic)",
+      "placeholder": "سفر"
+    },
+    "descriptionEn": {
+      "label": "Description (English)",
+      "placeholder": "Optional description"
+    },
+    "descriptionAr": {
+      "label": "Description (Arabic)",
+      "placeholder": "وصف اختياري"
+    },
+    "expenseMappingKey": {
+      "label": "Expense account",
+      "placeholder": "General expenses"
+    },
+    "requiresReceipt": {
+      "label": "Receipt required"
+    },
+    "approvalThreshold": {
+      "label": "Extra approval above",
+      "placeholder": "0.00"
+    },
+    "lines": {
+      "label": "Lines"
+    },
+    "total": {
+      "label": "Total"
+    },
+    "status": {
+      "label": "Status"
+    },
+    "dueDate": {
+      "label": "Due date"
+    },
+    "sequence": {
+      "label": "Installment"
+    },
+    "payrollRun": {
+      "label": "Payroll run"
+    }
+  },
+  "form": {
+    "save": "Save",
+    "saving": "Saving...",
+    "cancel": "Cancel"
+  },
+  "give": {
+    "title": "Give advance",
+    "description": "Hand over the advance amount to the employee.",
+    "method": "Payment method"
+  },
+  "labels": {
+    "claimStatuses": {
+      "DRAFT": "Draft",
+      "SUBMITTED": "Submitted",
+      "APPROVED": "Approved",
+      "REJECTED": "Rejected",
+      "REIMBURSED": "Reimbursed"
+    },
+    "advanceStatuses": {
+      "DRAFT": "Draft",
+      "SUBMITTED": "Submitted",
+      "APPROVED": "Approved",
+      "REJECTED": "Rejected",
+      "GIVEN": "Given",
+      "SETTLED": "Settled",
+      "RECOVERED": "Recovered"
+    },
+    "loanStatuses": {
+      "DRAFT": "Draft",
+      "SUBMITTED": "Submitted",
+      "APPROVED": "Approved",
+      "REJECTED": "Rejected",
+      "DISBURSED": "Disbursed",
+      "REPAID": "Repaid"
+    },
+    "installmentStatuses": {
+      "PENDING": "Pending",
+      "PAID": "Paid"
+    },
+    "categoryStatuses": {
+      "DRAFT": "Draft",
+      "ACTIVE": "Active",
+      "INACTIVE": "Inactive"
+    },
+    "reimbursementMethods": {
+      "PAYROLL": "Through payroll",
+      "CASH": "Cash",
+      "BANK": "Bank"
+    },
+    "payoutMethods": {
+      "CASH": "Cash",
+      "BANK": "Bank"
+    }
+  },
+  "list": {
+    "title": "List",
+    "searchPlaceholder": "Search...",
+    "statusFilter": "Status",
+    "employeeFilter": "Employee"
+  },
+  "loading": {
+    "claims": "Loading expense claims...",
+    "advances": "Loading advances...",
+    "loans": "Loading loans...",
+    "categories": "Loading categories...",
+    "details": "Loading details..."
+  },
+  "loan": {
+    "title": "Loan",
+    "principal": "Principal",
+    "outstanding": "Outstanding",
+    "installments": "Installments",
+    "schedule": "Schedule"
+  },
+  "loans": {
+    "title": "Loans",
+    "empty": "No loans yet"
+  },
+  "msgs": {
+    "created": "Created.",
+    "updated": "Updated.",
+    "deleted": "Deleted.",
+    "approved": "Approved.",
+    "rejected": "Rejected.",
+    "reimbursed": "Reimbursed.",
+    "given": "Given.",
+    "settled": "Settled.",
+    "disbursed": "Disbursed.",
+    "submitted": "Submitted.",
+    "cancelled": "Cancelled.",
+    "payrollReimbursementRefused": "Reimbursement through payroll is not available yet."
+  },
+  "page": {
+    "claims": "Expense claims",
+    "advances": "Advances",
+    "loans": "Advances and loans",
+    "categories": "Expense categories"
+  },
+  "pagination": {
+    "previous": "Previous",
+    "next": "Next",
+    "page": "Page {page} of {total}"
+  },
+  "reimburse": {
+    "title": "Reimburse claim",
+    "description": "Pay the approved claim amount back to the employee.",
+    "method": "Payment method",
+    "payrollUnavailable": "Reimbursement through payroll is not available until payroll is set up."
+  },
+  "reject": {
+    "title": "Reject",
+    "description": "Reject this {document}?",
+    "notePlaceholder": "Reason for rejection"
+  },
+  "settle": {
+    "title": "Settle advance",
+    "description": "Settle the advance against receipts.",
+    "amount": "Settlement amount",
+    "category": "Category"
+  },
+  "submit": {
+    "title": "Submit",
+    "description": "Submit this {document} for approval?",
+    "confirm": "Submit"
+  },
+  "table": {
+    "employee": "Employee",
+    "date": "Date",
+    "category": "Category",
+    "description": "Description",
+    "amount": "Amount",
+    "total": "Total",
+    "status": "Status",
+    "dueDate": "Due date",
+    "sequence": "Installment",
+    "actions": "Actions"
+  },
+  "update": {
+    "claimTitle": "Edit expense claim",
+    "advanceTitle": "Edit advance",
+    "loanTitle": "Edit loan",
+    "categoryTitle": "Edit category",
+    "submit": "Save changes"
+  }
+}

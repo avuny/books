@@ -105,6 +105,11 @@
       "import": "./dist/errors/index.js",
       "default": "./dist/errors/index.js"
     },
+    "./expenses": {
+      "types": "./dist/expenses/index.d.ts",
+      "import": "./dist/expenses/index.js",
+      "default": "./dist/expenses/index.js"
+    },
     "./geo": {
       "types": "./dist/geo/index.d.ts",
       "import": "./dist/geo/index.js",

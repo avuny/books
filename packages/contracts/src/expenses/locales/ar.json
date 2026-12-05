@@ -1,0 +1,391 @@
+{
+  "actions": {
+    "approve": "موافقة",
+    "cancel": "إلغاء",
+    "create": "جديد",
+    "decide": "اتخاذ قرار",
+    "delete": "حذف",
+    "disburse": "صرف",
+    "edit": "تعديل",
+    "give": "تسليم",
+    "reimburse": "تعويض",
+    "reject": "رفض",
+    "settle": "تسوية",
+    "submit": "إرسال",
+    "view": "عرض"
+  },
+  "advance": {
+    "title": "سلفة",
+    "giveTitle": "تسليم السلفة",
+    "settleTitle": "تسوية السلفة",
+    "balance": "الرصيد",
+    "settled": "المسوّى",
+    "amount": "المبلغ"
+  },
+  "advances": {
+    "title": "السلف",
+    "empty": "لا توجد سلف بعد"
+  },
+  "approve": {
+    "title": "موافقة",
+    "description": "الموافقة على {document}؟",
+    "notePlaceholder": "ملاحظة للموظف (اختياري)"
+  },
+  "cancel": {
+    "title": "إلغاء",
+    "description": "إلغاء {document}؟ لا يمكن التراجع عن ذلك.",
+    "confirm": "إلغاء"
+  },
+  "categories": {
+    "title": "فئات المصروفات",
+    "empty": "لا توجد فئات بعد. أضف فئة للبدء."
+  },
+  "category": {
+    "title": "الفئة",
+    "code": "الرمز",
+    "name": "الاسم",
+    "mappingKey": "حساب المصروف",
+    "requiresReceipt": "الإيصال مطلوب",
+    "threshold": "موافقة إضافية فوق"
+  },
+  "claim": {
+    "title": "مطالبة مصروفات",
+    "total": "الإجمالي",
+    "lines": "البنود",
+    "reimbursed": "تم التعويض"
+  },
+  "claims": {
+    "title": "مطالبات المصروفات",
+    "empty": "لا توجد مطالبات مصروفات بعد",
+    "myClaims": "مطالباتي",
+    "approvals": "الموافقات"
+  },
+  "create": {
+    "claimTitle": "مطالبة مصروفات جديدة",
+    "advanceTitle": "سلفة جديدة",
+    "loanTitle": "قرض جديد",
+    "categoryTitle": "فئة جديدة",
+    "submit": "إنشاء"
+  },
+  "decide": {
+    "title": "اتخاذ قرار",
+    "approve": "موافقة",
+    "reject": "رفض"
+  },
+  "delete": {
+    "title": "حذف",
+    "description": "حذف {name}؟ لا يمكن التراجع عن ذلك.",
+    "confirm": "حذف"
+  },
+  "details": {
+    "title": "التفاصيل",
+    "status": "الحالة",
+    "employee": "الموظف",
+    "requestedBy": "طُلب بواسطة",
+    "decidedBy": "قُرر بواسطة",
+    "decidedAt": "تاريخ القرار",
+    "createdAt": "أُنشئ",
+    "updatedAt": "حُدّث"
+  },
+  "disburse": {
+    "title": "صرف القرض",
+    "description": "صرف مبلغ القرض للموظف.",
+    "method": "طريقة الدفع"
+  },
+  "empty": {
+    "claims": "لا توجد مطالبات مصروفات بعد",
+    "advances": "لا توجد سلف بعد",
+    "loans": "لا توجد قروض بعد",
+    "categories": "لا توجد فئات بعد",
+    "lines": "لا توجد بنود بعد"
+  },
+  "errors": {
+    "HR_EXPENSE_CLAIM_NOT_FOUND": "مطالبة المصروفات غير موجودة.",
+    "HR_EXPENSE_CLAIM_FORBIDDEN": "ليس لديك صلاحية تنفيذ هذا الإجراء.",
+    "HR_EXPENSE_CLAIM_MODULE_DISABLED": "مطالبات المصروفات معطّلة لهذه المؤسسة.",
+    "HR_EXPENSE_CLAIM_EMPLOYEE_NOT_FOUND": "الموظف غير موجود.",
+    "HR_EXPENSE_CLAIM_CATEGORY_NOT_FOUND": "فئة المصروفات غير موجودة.",
+    "HR_EXPENSE_CLAIM_SELF_APPROVAL": "لا يمكنك الموافقة على مطالبة مصروفاتك الخاصة.",
+    "HR_EXPENSE_CLAIM_INVALID_STATE": "لا يمكن تغيير حالة مطالبة المصروفات هذه بهذه الطريقة.",
+    "HR_EXPENSE_CLAIM_ALREADY_DECIDED": "تم اتخاذ قرار بشأن مطالبة المصروفات هذه بالفعل.",
+    "HR_EXPENSE_CLAIM_INVALID_AMOUNT": "يجب أن يكون مبلغ المصروف أكبر من صفر.",
+    "HR_EXPENSE_CLAIM_NO_LINES": "تحتاج مطالبة المصروفات إلى بند واحد على الأقل.",
+    "HR_EXPENSE_CLAIM_PAYROLL_REIMBURSEMENT_REFUSED": "التعويض عبر الرواتب غير متاح بعد: لم يتم إعداد الرواتب.",
+    "HR_ADVANCE_NOT_FOUND": "السلفة غير موجودة.",
+    "HR_ADVANCE_FORBIDDEN": "ليس لديك صلاحية تنفيذ هذا الإجراء.",
+    "HR_ADVANCE_MODULE_DISABLED": "السلف معطّلة لهذه المؤسسة.",
+    "HR_ADVANCE_EMPLOYEE_NOT_FOUND": "الموظف غير موجود.",
+    "HR_ADVANCE_SELF_APPROVAL": "لا يمكنك الموافقة على سلفتك الخاصة.",
+    "HR_ADVANCE_INVALID_STATE": "لا يمكن تغيير حالة هذه السلفة بهذه الطريقة.",
+    "HR_ADVANCE_ALREADY_DECIDED": "تم اتخاذ قرار بشأن هذه السلفة بالفعل.",
+    "HR_ADVANCE_INVALID_AMOUNT": "يجب أن يكون مبلغ السلفة أكبر من صفر.",
+    "HR_ADVANCE_SETTLEMENT_EXCEEDS_BALANCE": "التسوية أكبر من رصيد السلفة.",
+    "HR_LOAN_NOT_FOUND": "القرض غير موجود.",
+    "HR_LOAN_FORBIDDEN": "ليس لديك صلاحية تنفيذ هذا الإجراء.",
+    "HR_LOAN_MODULE_DISABLED": "القروض معطّلة لهذه المؤسسة.",
+    "HR_LOAN_EMPLOYEE_NOT_FOUND": "الموظف غير موجود.",
+    "HR_LOAN_SELF_APPROVAL": "لا يمكنك الموافقة على قرضك الخاص.",
+    "HR_LOAN_INVALID_STATE": "لا يمكن تغيير حالة هذا القرض بهذه الطريقة.",
+    "HR_LOAN_ALREADY_DECIDED": "تم اتخاذ قرار بشأن هذا القرض بالفعل.",
+    "HR_LOAN_INVALID_AMOUNT": "يجب أن يكون مبلغ القرض أكبر من صفر.",
+    "HR_LOAN_INVALID_INSTALLMENTS": "يجب أن يكون عدد الأقساط بين 1 و 120.",
+    "HR_LOAN_INSTALLMENT_NOT_FOUND": "قسط القرض غير موجود.",
+    "HR_LOAN_INSTALLMENT_INVALID_STATE": "لا يمكن تغيير حالة هذا القسط بهذه الطريقة.",
+    "HR_EXPENSE_CATEGORY_NOT_FOUND": "فئة المصروفات غير موجودة.",
+    "HR_EXPENSE_CATEGORY_MODULE_DISABLED": "فئات المصروفات معطّلة لهذه المؤسسة.",
+    "HR_EXPENSE_CATEGORY_CODE_CONFLICT": "توجد فئة بهذا الرمز بالفعل.",
+    "HR_EXPENSE_CATEGORY_REFERENCED": "هذه الفئة ما زالت مستخدمة ولا يمكن حذفها.",
+    "HR_ACCOUNT_MAPPING_MISSING": "يوجد ربط حسابي مفقود لهذا القيد: {key}."
+  },
+  "fields": {
+    "employee": {
+      "label": "الموظف",
+      "placeholder": "اختر موظفًا"
+    },
+    "category": {
+      "label": "الفئة",
+      "placeholder": "اختر فئة"
+    },
+    "expenseDate": {
+      "label": "تاريخ المصروف",
+      "placeholder": "اختر تاريخًا"
+    },
+    "description": {
+      "label": "الوصف",
+      "placeholder": "ما هذا المصروف؟"
+    },
+    "amount": {
+      "label": "المبلغ",
+      "placeholder": "0.00"
+    },
+    "currency": {
+      "label": "العملة",
+      "placeholder": "EGP"
+    },
+    "purpose": {
+      "label": "الغرض",
+      "placeholder": "لماذا تحتاج هذه السلفة أو القرض؟"
+    },
+    "principal": {
+      "label": "أصل القرض",
+      "placeholder": "0.00"
+    },
+    "installmentCount": {
+      "label": "الأقساط",
+      "placeholder": "عدد الأقساط"
+    },
+    "firstDueDate": {
+      "label": "تاريخ أول قسط",
+      "placeholder": "اختر تاريخًا"
+    },
+    "note": {
+      "label": "ملاحظة",
+      "placeholder": "ملاحظة اختيارية"
+    },
+    "decisionNote": {
+      "label": "ملاحظة القرار",
+      "placeholder": "ملاحظة للموظف (اختياري)"
+    },
+    "method": {
+      "label": "الطريقة",
+      "placeholder": "اختر طريقة"
+    },
+    "paymentAccount": {
+      "label": "حساب الدفع",
+      "placeholder": "اختر حسابًا"
+    },
+    "code": {
+      "label": "الرمز",
+      "placeholder": "مثال: TRAVEL"
+    },
+    "nameEn": {
+      "label": "الاسم (إنجليزي)",
+      "placeholder": "Travel"
+    },
+    "nameAr": {
+      "label": "الاسم (عربي)",
+      "placeholder": "سفر"
+    },
+    "descriptionEn": {
+      "label": "الوصف (إنجليزي)",
+      "placeholder": "وصف اختياري"
+    },
+    "descriptionAr": {
+      "label": "الوصف (عربي)",
+      "placeholder": "وصف اختياري"
+    },
+    "expenseMappingKey": {
+      "label": "حساب المصروف",
+      "placeholder": "مصروفات عامة"
+    },
+    "requiresReceipt": {
+      "label": "الإيصال مطلوب"
+    },
+    "approvalThreshold": {
+      "label": "موافقة إضافية فوق",
+      "placeholder": "0.00"
+    },
+    "lines": {
+      "label": "البنود"
+    },
+    "total": {
+      "label": "الإجمالي"
+    },
+    "status": {
+      "label": "الحالة"
+    },
+    "dueDate": {
+      "label": "تاريخ الاستحقاق"
+    },
+    "sequence": {
+      "label": "القسط"
+    },
+    "payrollRun": {
+      "label": "دورة الرواتب"
+    }
+  },
+  "form": {
+    "save": "حفظ",
+    "saving": "جارٍ الحفظ...",
+    "cancel": "إلغاء"
+  },
+  "give": {
+    "title": "تسليم السلفة",
+    "description": "تسليم مبلغ السلفة للموظف.",
+    "method": "طريقة الدفع"
+  },
+  "labels": {
+    "claimStatuses": {
+      "DRAFT": "مسودة",
+      "SUBMITTED": "مُرسلة",
+      "APPROVED": "معتمدة",
+      "REJECTED": "مرفوضة",
+      "REIMBURSED": "تم تعويضها"
+    },
+    "advanceStatuses": {
+      "DRAFT": "مسودة",
+      "SUBMITTED": "مُرسلة",
+      "APPROVED": "معتمدة",
+      "REJECTED": "مرفوضة",
+      "GIVEN": "مُسلّمة",
+      "SETTLED": "مُسوّاة",
+      "RECOVERED": "مُستردة"
+    },
+    "loanStatuses": {
+      "DRAFT": "مسودة",
+      "SUBMITTED": "مُرسلة",
+      "APPROVED": "معتمد",
+      "REJECTED": "مرفوض",
+      "DISBURSED": "مصروف",
+      "REPAID": "مسدّد"
+    },
+    "installmentStatuses": {
+      "PENDING": "معلّق",
+      "PAID": "مدفوع"
+    },
+    "categoryStatuses": {
+      "DRAFT": "مسودة",
+      "ACTIVE": "نشطة",
+      "INACTIVE": "غير نشطة"
+    },
+    "reimbursementMethods": {
+      "PAYROLL": "عبر الرواتب",
+      "CASH": "نقدًا",
+      "BANK": "بنك"
+    },
+    "payoutMethods": {
+      "CASH": "نقدًا",
+      "BANK": "بنك"
+    }
+  },
+  "list": {
+    "title": "القائمة",
+    "searchPlaceholder": "بحث...",
+    "statusFilter": "الحالة",
+    "employeeFilter": "الموظف"
+  },
+  "loading": {
+    "claims": "جارٍ تحميل مطالبات المصروفات...",
+    "advances": "جارٍ تحميل السلف...",
+    "loans": "جارٍ تحميل القروض...",
+    "categories": "جارٍ تحميل الفئات...",
+    "details": "جارٍ تحميل التفاصيل..."
+  },
+  "loan": {
+    "title": "القرض",
+    "principal": "أصل القرض",
+    "outstanding": "المتبقي",
+    "installments": "الأقساط",
+    "schedule": "الجدول"
+  },
+  "loans": {
+    "title": "القروض",
+    "empty": "لا توجد قروض بعد"
+  },
+  "msgs": {
+    "created": "تم الإنشاء.",
+    "updated": "تم التحديث.",
+    "deleted": "تم الحذف.",
+    "approved": "تمت الموافقة.",
+    "rejected": "تم الرفض.",
+    "reimbursed": "تم التعويض.",
+    "given": "تم التسليم.",
+    "settled": "تمت التسوية.",
+    "disbursed": "تم الصرف.",
+    "submitted": "تم الإرسال.",
+    "cancelled": "تم الإلغاء.",
+    "payrollReimbursementRefused": "التعويض عبر الرواتب غير متاح بعد."
+  },
+  "page": {
+    "claims": "مطالبات المصروفات",
+    "advances": "السلف",
+    "loans": "السلف والقروض",
+    "categories": "فئات المصروفات"
+  },
+  "pagination": {
+    "previous": "السابق",
+    "next": "التالي",
+    "page": "صفحة {page} من {total}"
+  },
+  "reimburse": {
+    "title": "تعويض المطالبة",
+    "description": "دفع مبلغ المطالبة المعتمدة للموظف.",
+    "method": "طريقة الدفع",
+    "payrollUnavailable": "التعويض عبر الرواتب غير متاح حتى يتم إعداد الرواتب."
+  },
+  "reject": {
+    "title": "رفض",
+    "description": "رفض {document}؟",
+    "notePlaceholder": "سبب الرفض"
+  },
+  "settle": {
+    "title": "تسوية السلفة",
+    "description": "تسوية السلفة مقابل الإيصالات.",
+    "amount": "مبلغ التسوية",
+    "category": "الفئة"
+  },
+  "submit": {
+    "title": "إرسال",
+    "description": "إرسال {document} للموافقة؟",
+    "confirm": "إرسال"
+  },
+  "table": {
+    "employee": "الموظف",
+    "date": "التاريخ",
+    "category": "الفئة",
+    "description": "الوصف",
+    "amount": "المبلغ",
+    "total": "الإجمالي",
+    "status": "الحالة",
+    "dueDate": "تاريخ الاستحقاق",
+    "sequence": "القسط",
+    "actions": "إجراءات"
+  },
+  "update": {
+    "claimTitle": "تعديل مطالبة المصروفات",
+    "advanceTitle": "تعديل السلفة",
+    "loanTitle": "تعديل القرض",
+    "categoryTitle": "تعديل الفئة",
+    "submit": "حفظ التغييرات"
+  }
+}
