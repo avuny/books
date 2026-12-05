@@ -296,5 +296,6 @@
       "FEATURE_HAS_DRAFTS": "{{count}} draft documents depend on it. Post or delete them first.",
       "FEATURE_HAS_DEPENDENTS": "Other features depend on it."
     }
-  }
+  },
+  "noOrg": "No organization selected."
 }

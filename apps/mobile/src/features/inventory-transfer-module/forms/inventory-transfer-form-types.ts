@@ -1,0 +1,45 @@
+/** Localized strings for the create-transfer form. Built by the container. */
+export type InventoryTransferFormCopy = {
+  title: string;
+  description: string;
+  dateLabel: string;
+  datePlaceholder: string;
+  sourceWarehouseLabel: string;
+  sourceWarehousePlaceholder: string;
+  sourceWarehouseTitle: string;
+  destinationWarehouseLabel: string;
+  destinationWarehousePlaceholder: string;
+  destinationWarehouseTitle: string;
+  referenceLabel: string;
+  referencePlaceholder: string;
+  descriptionLabel: string;
+  descriptionPlaceholder: string;
+  linesTitle: string;
+  addLineLabel: string;
+  removeLineLabel: string;
+  itemLabel: string;
+  itemPlaceholder: string;
+  itemTitle: string;
+  sourceLocationLabel: string;
+  sourceLocationPlaceholder: string;
+  sourceLocationTitle: string;
+  destinationLocationLabel: string;
+  destinationLocationPlaceholder: string;
+  destinationLocationTitle: string;
+  unitLabel: string;
+  unitPlaceholder: string;
+  unitTitle: string;
+  quantityLabel: string;
+  quantityPlaceholder: string;
+  notesLabel: string;
+  notesPlaceholder: string;
+  sameLocationLabel: string;
+  batchNotSupportedLabel: string;
+  saveDraftLabel: string;
+  savingLabel: string;
+  /** Dirty-back guard labels (common unsaved-changes copy). */
+  unsavedTitle: string;
+  unsavedMessage: string;
+  unsavedDiscardLabel: string;
+  unsavedCancelLabel: string;
+};

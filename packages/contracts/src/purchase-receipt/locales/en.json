@@ -89,6 +89,9 @@
       "stepFailedUndo": "A step failed and some earlier steps could not be undone. Check the receipt and bill: {message}",
       "stepUnknown": "The connection dropped, so we cannot tell if the last step went through. Nothing was undone. Check the receipt, bill and payment before trying again."
     },
-    "returns": "Returns"
+    "returns": "Returns",
+    "back": "Back",
+    "purchaseOrder": "Purchase order",
+    "lines": "Lines"
   }
 }

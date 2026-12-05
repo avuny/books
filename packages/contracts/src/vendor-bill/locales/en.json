@@ -209,6 +209,7 @@
       "invalid-money": "Enter amounts as plain numbers within the currency's decimals.",
       "invalid-rate": "Enter a tax rate between 0 and 100."
     },
+    "credited": "Credited",
     "withheld": "Withheld from supplier",
     "netDue": "Net due",
     "taxDate": "Tax date",
