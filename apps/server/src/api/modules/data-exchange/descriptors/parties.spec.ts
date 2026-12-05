@@ -34,6 +34,20 @@ describe("party descriptors", () => {
     expect(run(["Other name", "123", "", "", "", ""]).action).toBe("UPDATE")
     expect(run(["Acme", "", "", "", "", ""]).action).toBe("UPDATE")
   })
+  it("an update row with a blank Name cell keeps the existing value and still validates (#778)", () => {
+    // Blank displayName matches by tax number and must not fail the required-field check.
+    expect(run(["", "123", "", "", "", ""]).action).toBe("UPDATE")
+    expect(run(["", "123", "", "", "", ""], { descriptor: { ...vendorsDescriptor, key: "vendor" } }).action).toBe("UPDATE")
+    // A supplied contact cell is still validated (exactly-one-primary shape from prepare).
+    expect(run(["", "123", "new@acme.test", "", "", ""]).action).toBe("UPDATE")
+    // A supplied invalid value still rejects.
+    expect(run(["", "123", "not-an-email", "", "", ""]).action).toBe("REJECT")
+  })
+  it("a new row in UPSERT still runs full create validation (#778)", () => {
+    const r = run(["", "", "new@co.test", "", "", ""], { existingKeys: new Set<string>(), matchIds: new Map() })
+    expect(r.action).toBe("REJECT")
+    expect(r.issues.map((i) => i.code)).toContain("IMPORT_FIELD_INVALID")
+  })
   it("a name shared by several parties blocks the row", () => {
     const r = run(["Twin", "", "", "", "", ""])
     expect(r.action).toBe("REJECT")
