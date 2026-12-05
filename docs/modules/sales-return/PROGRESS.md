@@ -5,13 +5,13 @@
 | Spec | [`SPEC.md`](./SPEC.md) v1.0 · 2026-11-28 |
 | Last updated | 2026-12-05 |
 | Current phase | Phase 0 done except one open decision (P0-01, the delivery-line to movement-line link). Phase 1 is startable behind it |
-| Tasks done | 0 / 7 phases · phase 0: 3 of 5 checks settled, 2 need a decision or a change |
+| Tasks done | 0 / 7 phases |
 
 Resume protocol: 1) read AGENTS.md files, README, SPEC sections 1 to 4 and 9, then your phase in IMPLEMENTATION-PLAN.md. 2) read this file. 3) continue at Next action. Tick a task only when its "done when" is true and evidence is in the Verification log. Never silently edit SPEC; log deviations.
 Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
 
 ## Next action
-> **Decide P0-01** (the delivery-line to movement-line link, question Q4 below), then start phase 1 (contracts, schema and migration, registry, draft CRUD). P0-02 needs a small additive engine change, which is in this module's scope and can land before phase 2.
+> **Decide P0-01** (the delivery-line to movement-line link, question Q8 below), then start phase 1 (contracts, schema and migration, registry, draft CRUD). P0-02 needs a small additive engine change, which is in this module's scope and can land before phase 2.
 
 ## Status board
 | Phase | Title | Gate | Status |
@@ -27,7 +27,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
 ## Tasks
 | ID | Task | Done when | Status |
 |---|---|---|---|
-| P0-01 | Resolve delivery issue entries or layers per delivery line | file and function recorded | [!] The link does not exist today. The delivery line keeps its cost but not its movement line, so entries and layers cannot be resolved per line. Needs Q4. |
+| P0-01 | Resolve delivery issue entries or layers per delivery line | file and function recorded | [~] The link does not exist today. The delivery line keeps its cost but not its movement line, so entries and layers cannot be resolved per line. Needs Q8. |
 | P0-02 | Engine takes explicit inherited value for WAC (9.4 check 3) | answer recorded or costing change requested | [x] Answered: the engine does **not** take an explicit value today (`valuation-engine.ts` computes it from `sourceEntryId`). The additive change is needed and is in this module's scope; it lands before phase 2, not in phase 1. |
 | P0-03 | Two `sale_return_inventory` entries with different source ids (check 5) | confirmed | [x] Confirmed: `ux_journal_entry_org_source` is unique on (org, source type, source id) for non-reversal entries, so two entries of one type with different source ids coexist. `postBusinessEvent` takes an explicit `sourceId`. |
 | P0-04 | Stock movement `sale_return` input and result (check 6) | confirmed | [x] Confirmed: `sale_return` is a movement type; a value-in line carries `cost` and is costed with its layer in the same transaction; the result returns the lines with ids and `costedOutByLineId` for value-out, and the layer created by one movement line is reachable with `costing.getLayersBySourceLine(orgId, movementLineId)`. |
@@ -38,12 +38,12 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
 |---|---|---|---|
 | Q1 | Credit note is created as DRAFT only | default | |
 | Q2 | No restocking fee or exchange | default | |
-| Q4 | Return line to delivery cost link: nullable `source_line_id` on `stock_movement_lines` (option 1, recommended) or a movement line id on the delivery line (option 2) | open | asked on #162, 2026-12-05 |
 | Q3 | No returns without a delivery | default | |
 | Q4 | Any stockable location can receive | default | |
 | Q5 | No refund document | default | |
 | Q6 | No return window | default | |
 | Q7 | No serial numbers | default | |
+| Q8 | Return line to delivery cost link: nullable `source_line_id` on `stock_movement_lines` (option 1, recommended) or a movement line id on the delivery line (option 2) | open | asked on #162, 2026-12-05 |
 
 ## Deviations
 None.
@@ -82,6 +82,6 @@ Settled as recorded in the task table: two `sale_return_inventory` entries with 
 
 ### Decision needed before phase 1 code
 
-**Q4: how a return line reaches the cost its delivery line left with** — option 1 (`source_line_id` on `stock_movement_lines`, recommended) or option 2 (a movement line id on the delivery line). Phase 1's own schema does not depend on the answer, but phase 2's inherited cost does, and a schema choice made now is cheaper than one made in phase 2.
+**Q8: how a return line reaches the cost its delivery line left with** — option 1 (`source_line_id` on `stock_movement_lines`, recommended) or option 2 (a movement line id on the delivery line). Phase 1's own schema does not depend on the answer, but phase 2's inherited cost does, and a schema choice made now is cheaper than one made in phase 2.
 
 No code was written for phase 0. No production access, no data change.
