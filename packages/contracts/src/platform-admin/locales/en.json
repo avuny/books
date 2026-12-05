@@ -14,7 +14,8 @@
       "subscriptions": "Subscriptions",
       "templates": "Templates",
       "payments": "Payments",
-      "audit": "Audit log"
+      "audit": "Audit log",
+      "businessApplications": "Business applications"
     },
     "signOut": "Sign out",
     "signingOut": "Signing out…",
@@ -738,6 +739,89 @@
       "payload": "Payload",
       "replay": "Replay",
       "replayed": "Event replayed. The outcome above is updated."
+    }
+  },
+  "businessApplications": {
+    "title": "Business applications",
+    "empty": "No business applications yet.",
+    "openLabel": "Open",
+    "backLabel": "Back to business applications",
+    "cancel": "Cancel",
+    "columns": {
+      "key": "Key",
+      "name": "Name",
+      "status": "Status"
+    },
+    "status": {
+      "active": "Active",
+      "archived": "Archived",
+      "retired": "Retired"
+    },
+    "create": {
+      "open": "New application",
+      "title": "New business application",
+      "submit": "Create application"
+    },
+    "fields": {
+      "key": "Key",
+      "keyHint": "Keys are lowercase letters, digits and hyphens, start with a letter, and are never reused.",
+      "icon": "Icon key",
+      "labelEn": "Name (English)",
+      "labelAr": "Name (Arabic)",
+      "descriptionEn": "Description (English)",
+      "descriptionAr": "Description (Arabic)"
+    },
+    "versions": {
+      "title": "Versions",
+      "draft": "Draft",
+      "immutable": "Published versions are immutable. Start a draft to change them.",
+      "startDraft": "Start a new draft",
+      "retire": "Retire this version"
+    },
+    "allowList": {
+      "title": "Module allow-list",
+      "hint": "Only these catalog modules can be placed in this application's sections.",
+      "save": "Save allow-list"
+    },
+    "modes": {
+      "title": "Modes",
+      "empty": "No modes yet. Add one; exactly one mode is the fallback.",
+      "addTitle": "Add a mode",
+      "add": "Add mode",
+      "save": "Save mode",
+      "remove": "Remove mode",
+      "fallback": "Fallback",
+      "isFallback": "Fallback mode",
+      "layout": "Layout"
+    },
+    "sections": {
+      "title": "Sections",
+      "empty": "No sections in this mode.",
+      "add": "Add section",
+      "remove": "Remove section",
+      "orphan": "Orphan section: assign at least one module before publishing."
+    },
+    "modules": {
+      "pick": "Choose a module",
+      "assign": "Assign module",
+      "unassign": "Remove"
+    },
+    "widgets": {
+      "title": "Widgets",
+      "empty": "No widgets in this mode.",
+      "pick": "Choose a widget",
+      "size": "Size",
+      "assign": "Assign widget",
+      "unassign": "Remove"
+    },
+    "publish": {
+      "title": "Validate and publish",
+      "hint": "Checks duplicate IDs, orphan sections, modules outside the allow-list, invalid widgets and the fallback mode against the code catalog. Publishing creates the next immutable version.",
+      "validate": "Validate draft",
+      "valid": "No problems found. This draft can be published.",
+      "reason": "Reason for publishing",
+      "submit": "Publish version",
+      "lastFailed": "The last publish attempt failed:"
     }
   }
 }

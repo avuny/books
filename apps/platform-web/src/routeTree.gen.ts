@@ -16,6 +16,8 @@ import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as AuthedAdminsIndexRouteImport } from './routes/_authed/admins/index'
 import { Route as AuthedAdminsAdminIdRouteImport } from './routes/_authed/admins/$adminId'
 import { Route as AuthedAuditIndexRouteImport } from './routes/_authed/audit/index'
+import { Route as AuthedBusinessApplicationsIndexRouteImport } from './routes/_authed/business-applications/index'
+import { Route as AuthedBusinessApplicationsApplicationIdRouteImport } from './routes/_authed/business-applications/$applicationId'
 import { Route as AuthedGatewaysIndexRouteImport } from './routes/_authed/gateways/index'
 import { Route as AuthedJobsIndexRouteImport } from './routes/_authed/jobs/index'
 import { Route as AuthedOrganizationsIndexRouteImport } from './routes/_authed/organizations/index'
@@ -66,6 +68,18 @@ const AuthedAuditIndexRoute = AuthedAuditIndexRouteImport.update({
   path: '/audit/',
   getParentRoute: () => AuthedRoute,
 } as any)
+const AuthedBusinessApplicationsIndexRoute =
+  AuthedBusinessApplicationsIndexRouteImport.update({
+    id: '/business-applications/',
+    path: '/business-applications/',
+    getParentRoute: () => AuthedRoute,
+  } as any)
+const AuthedBusinessApplicationsApplicationIdRoute =
+  AuthedBusinessApplicationsApplicationIdRouteImport.update({
+    id: '/business-applications/$applicationId',
+    path: '/business-applications/$applicationId',
+    getParentRoute: () => AuthedRoute,
+  } as any)
 const AuthedGatewaysIndexRoute = AuthedGatewaysIndexRouteImport.update({
   id: '/gateways/',
   path: '/gateways/',
@@ -150,12 +164,14 @@ export interface FileRoutesByFullPath {
   '/accept-invite': typeof AcceptInviteRoute
   '/sign-in': typeof SignInRoute
   '/admins/$adminId': typeof AuthedAdminsAdminIdRoute
+  '/business-applications/$applicationId': typeof AuthedBusinessApplicationsApplicationIdRoute
   '/organizations/$orgId': typeof AuthedOrganizationsOrgIdRoute
   '/plans/$planId': typeof AuthedPlansPlanIdRoute
   '/plans/pricing': typeof AuthedPlansPricingRoute
   '/users/$userId': typeof AuthedUsersUserIdRoute
   '/admins/': typeof AuthedAdminsIndexRoute
   '/audit/': typeof AuthedAuditIndexRoute
+  '/business-applications/': typeof AuthedBusinessApplicationsIndexRoute
   '/gateways/': typeof AuthedGatewaysIndexRoute
   '/jobs/': typeof AuthedJobsIndexRoute
   '/organizations/': typeof AuthedOrganizationsIndexRoute
@@ -173,12 +189,14 @@ export interface FileRoutesByTo {
   '/accept-invite': typeof AcceptInviteRoute
   '/sign-in': typeof SignInRoute
   '/admins/$adminId': typeof AuthedAdminsAdminIdRoute
+  '/business-applications/$applicationId': typeof AuthedBusinessApplicationsApplicationIdRoute
   '/organizations/$orgId': typeof AuthedOrganizationsOrgIdRoute
   '/plans/$planId': typeof AuthedPlansPlanIdRoute
   '/plans/pricing': typeof AuthedPlansPricingRoute
   '/users/$userId': typeof AuthedUsersUserIdRoute
   '/admins': typeof AuthedAdminsIndexRoute
   '/audit': typeof AuthedAuditIndexRoute
+  '/business-applications': typeof AuthedBusinessApplicationsIndexRoute
   '/gateways': typeof AuthedGatewaysIndexRoute
   '/jobs': typeof AuthedJobsIndexRoute
   '/organizations': typeof AuthedOrganizationsIndexRoute
@@ -198,12 +216,14 @@ export interface FileRoutesById {
   '/accept-invite': typeof AcceptInviteRoute
   '/sign-in': typeof SignInRoute
   '/_authed/admins/$adminId': typeof AuthedAdminsAdminIdRoute
+  '/_authed/business-applications/$applicationId': typeof AuthedBusinessApplicationsApplicationIdRoute
   '/_authed/organizations/$orgId': typeof AuthedOrganizationsOrgIdRoute
   '/_authed/plans/$planId': typeof AuthedPlansPlanIdRoute
   '/_authed/plans/pricing': typeof AuthedPlansPricingRoute
   '/_authed/users/$userId': typeof AuthedUsersUserIdRoute
   '/_authed/admins/': typeof AuthedAdminsIndexRoute
   '/_authed/audit/': typeof AuthedAuditIndexRoute
+  '/_authed/business-applications/': typeof AuthedBusinessApplicationsIndexRoute
   '/_authed/gateways/': typeof AuthedGatewaysIndexRoute
   '/_authed/jobs/': typeof AuthedJobsIndexRoute
   '/_authed/organizations/': typeof AuthedOrganizationsIndexRoute
@@ -223,12 +243,14 @@ export interface FileRouteTypes {
     | '/accept-invite'
     | '/sign-in'
     | '/admins/$adminId'
+    | '/business-applications/$applicationId'
     | '/organizations/$orgId'
     | '/plans/$planId'
     | '/plans/pricing'
     | '/users/$userId'
     | '/admins/'
     | '/audit/'
+    | '/business-applications/'
     | '/gateways/'
     | '/jobs/'
     | '/organizations/'
@@ -246,12 +268,14 @@ export interface FileRouteTypes {
     | '/accept-invite'
     | '/sign-in'
     | '/admins/$adminId'
+    | '/business-applications/$applicationId'
     | '/organizations/$orgId'
     | '/plans/$planId'
     | '/plans/pricing'
     | '/users/$userId'
     | '/admins'
     | '/audit'
+    | '/business-applications'
     | '/gateways'
     | '/jobs'
     | '/organizations'
@@ -270,12 +294,14 @@ export interface FileRouteTypes {
     | '/accept-invite'
     | '/sign-in'
     | '/_authed/admins/$adminId'
+    | '/_authed/business-applications/$applicationId'
     | '/_authed/organizations/$orgId'
     | '/_authed/plans/$planId'
     | '/_authed/plans/pricing'
     | '/_authed/users/$userId'
     | '/_authed/admins/'
     | '/_authed/audit/'
+    | '/_authed/business-applications/'
     | '/_authed/gateways/'
     | '/_authed/jobs/'
     | '/_authed/organizations/'
@@ -345,6 +371,20 @@ declare module '@tanstack/react-router' {
       path: '/audit'
       fullPath: '/audit/'
       preLoaderRoute: typeof AuthedAuditIndexRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/business-applications/': {
+      id: '/_authed/business-applications/'
+      path: '/business-applications'
+      fullPath: '/business-applications/'
+      preLoaderRoute: typeof AuthedBusinessApplicationsIndexRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/business-applications/$applicationId': {
+      id: '/_authed/business-applications/$applicationId'
+      path: '/business-applications/$applicationId'
+      fullPath: '/business-applications/$applicationId'
+      preLoaderRoute: typeof AuthedBusinessApplicationsApplicationIdRouteImport
       parentRoute: typeof AuthedRoute
     }
     '/_authed/gateways/': {
@@ -457,12 +497,14 @@ declare module '@tanstack/react-router' {
 
 interface AuthedRouteChildren {
   AuthedAdminsAdminIdRoute: typeof AuthedAdminsAdminIdRoute
+  AuthedBusinessApplicationsApplicationIdRoute: typeof AuthedBusinessApplicationsApplicationIdRoute
   AuthedOrganizationsOrgIdRoute: typeof AuthedOrganizationsOrgIdRoute
   AuthedPlansPlanIdRoute: typeof AuthedPlansPlanIdRoute
   AuthedPlansPricingRoute: typeof AuthedPlansPricingRoute
   AuthedUsersUserIdRoute: typeof AuthedUsersUserIdRoute
   AuthedAdminsIndexRoute: typeof AuthedAdminsIndexRoute
   AuthedAuditIndexRoute: typeof AuthedAuditIndexRoute
+  AuthedBusinessApplicationsIndexRoute: typeof AuthedBusinessApplicationsIndexRoute
   AuthedGatewaysIndexRoute: typeof AuthedGatewaysIndexRoute
   AuthedJobsIndexRoute: typeof AuthedJobsIndexRoute
   AuthedOrganizationsIndexRoute: typeof AuthedOrganizationsIndexRoute
@@ -478,12 +520,15 @@ interface AuthedRouteChildren {
 
 const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedAdminsAdminIdRoute: AuthedAdminsAdminIdRoute,
+  AuthedBusinessApplicationsApplicationIdRoute:
+    AuthedBusinessApplicationsApplicationIdRoute,
   AuthedOrganizationsOrgIdRoute: AuthedOrganizationsOrgIdRoute,
   AuthedPlansPlanIdRoute: AuthedPlansPlanIdRoute,
   AuthedPlansPricingRoute: AuthedPlansPricingRoute,
   AuthedUsersUserIdRoute: AuthedUsersUserIdRoute,
   AuthedAdminsIndexRoute: AuthedAdminsIndexRoute,
   AuthedAuditIndexRoute: AuthedAuditIndexRoute,
+  AuthedBusinessApplicationsIndexRoute: AuthedBusinessApplicationsIndexRoute,
   AuthedGatewaysIndexRoute: AuthedGatewaysIndexRoute,
   AuthedJobsIndexRoute: AuthedJobsIndexRoute,
   AuthedOrganizationsIndexRoute: AuthedOrganizationsIndexRoute,
