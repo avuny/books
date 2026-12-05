@@ -1,0 +1,206 @@
+# CI native Android-emulator preview for the mobile redesign (issue #790).
+#
+# What it does: boots a pinned Android emulator, builds and installs the
+# real native Expo app (NOT Expo Go — the app needs the native
+# PowerSync/SQLite adapters), starts the local test server against the
+# disposable test Postgres, and drives the app with Maestro flows.
+# Screenshots, logcat, the server log and Maestro output upload as one
+# named artifact; the reviewed capture set is also committed under
+# apps/mobile/docs/p8-review/ so it survives artifact expiration.
+#
+# What it does NOT do (yet): the full capture set needs a signed-in
+# session, and auth is still a scaffold (`useSession()` returns null,
+# #788 comment 7438318221). Until Khaled approves the preview-only
+# session injection, the job runs only the smoke flow (app launches to
+# the sign-in scaffold) and the capture flows stay disabled behind
+# PREVIEW_CAPTURES_ENABLED. Nothing auth-related is implemented here.
+#
+# The emulator is killed when the android-emulator-runner step ends, so
+# everything that needs the emulator (server start, APK install, Maestro)
+# lives in apps/mobile/scripts/ci-emulator-run.sh, called as a single
+# line from the action's `script:` input — the action splits `script:`
+# on newlines and runs each line in a separate `sh -c`, so a multi-line
+# inline script would lose `set -e`, variables and functions.
+#
+# This job is NOT a required check. Per #790 it stays out of the
+# required checks until it has passed three consecutive runs; the three
+# run ids are then reported on #790.
+#
+# Never dispatch the "CI & Deploy" workflow from a branch — its deploy
+# job migrates the production database. This workflow never touches
+# production: test database only, no secrets, no staging/prod URLs.
+name: Mobile emulator preview
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/mobile-emulator-preview.yml
+      - apps/mobile/**
+      - apps/server/src/api/test-support/preview-seed.ts
+  workflow_dispatch:
+    inputs:
+      preview_captures:
+        description: Run the full capture set (needs the preview session hook approved in #788)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-emulator-preview-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  TURBO_TELEMETRY_DISABLED: "1"
+  MAESTRO_VERSION: "2.13.0"
+  MAESTRO_DISABLE_UPDATE_CHECK: "true"
+  PREVIEW_API_PORT: "4000"
+  # The emulator reaches the host loopback as 10.0.2.2. The mobile API
+  # client requires the /api prefix (apps/mobile/src/api/client.ts), and
+  # the value is embedded in the app at build time, so it must be set
+  # for the prebuild/gradle steps below — not just at run time.
+  EXPO_PUBLIC_API_URL: http://10.0.2.2:4000/api
+  EXPO_PUBLIC_POWERSYNC_URL: ""
+
+jobs:
+  preview:
+    name: Emulator preview
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      # Full capture set only when explicitly enabled: it needs the
+      # preview-only session hook (owner decision pending in #788).
+      # workflow_dispatch input wins; otherwise a repo variable
+      # PREVIEW_CAPTURES_ENABLED=true enables it.
+      PREVIEW_CAPTURES_ENABLED: ${{ (github.event_name == 'workflow_dispatch' && inputs.preview_captures) || vars.PREVIEW_CAPTURES_ENABLED }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      # Maestro and Gradle both need Java 17.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install Android SDK
+        uses: android-actions/setup-android@v3
+
+      - run: pnpm install --frozen-lockfile
+
+      # Workspace packages export dist/ (packages/contracts, @avuny/sync,
+      # @avuny/i18n, ...), so the mobile app needs them built before
+      # Metro/prebuild resolves them — same pattern as tests.yml.
+      - name: Build workspace packages for the mobile app
+        run: pnpm --filter "@avuny/books-mobile^..." build
+
+      - name: Cache Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: gradle-${{ runner.os }}-
+
+      - name: Cache Maestro
+        id: maestro-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.maestro
+          key: maestro-${{ runner.os }}-${{ env.MAESTRO_VERSION }}
+
+      - name: Install Maestro
+        if: steps.maestro-cache.outputs.cache-hit != 'true'
+        run: |
+          curl -fsSL "https://get.maestro.mobile.dev" | MAESTRO_VERSION="${{ env.MAESTRO_VERSION }}" bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+
+      - name: Add cached Maestro to PATH
+        if: steps.maestro-cache.outputs.cache-hit == 'true'
+        run: echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+
+      # 2.13.0 added `maestro check-syntax` for CI: validates every flow
+      # file (and that referenced files exist) without a device.
+      - name: Check Maestro flows
+        run: |
+          maestro --version
+          maestro check-syntax apps/mobile/e2e-maestro/*.yaml
+
+      # Release build embeds the JS bundle, so no Metro server is needed
+      # at run time. Debug/dev-client builds would need Metro and are
+      # not used here. If assembleRelease ever fails on signing, see
+      # apps/mobile/docs/emulator-preview.md ("release signing").
+      - name: Build the native app
+        working-directory: apps/mobile
+        run: |
+          npx expo prebuild --platform android --clean
+          ./android/gradlew -p android assembleRelease --console=plain
+
+      - name: Start the test database
+        run: docker compose -f apps/server/docker-compose.test.yml up -d --wait
+
+      # The test database has fixed credentials, so it must listen on loopback only.
+      - name: Check the test database ports are loopback only
+        run: |
+          ss -ltnH | grep -E ':(5432|4444|5433)\s' || true
+          if ss -ltnH | grep -E ':(5432|4444|5433)\s' | grep -vE '127\.0\.0\.1:'; then
+            echo "A test database port listens on a non-loopback address" >&2
+            exit 1
+          fi
+
+      # In-process seed against the test database: system data, a
+      # deterministic preview user + org, modules + chart of accounts,
+      # and business rows through the real API. Writes the manifest
+      # (org id, test credentials) to $RUNNER_TEMP only — never logged,
+      # never uploaded as an artifact, never committed.
+      - name: Seed the deterministic preview org
+        run: pnpm --filter @avuny/books-server exec tsx src/api/test-support/preview-seed.ts --out "$RUNNER_TEMP/preview-seed.json"
+
+      # Everything from here that needs the emulator runs inside this
+      # one step (see the header comment): the action kills the emulator
+      # when the step ends.
+      - name: Run the emulator preview
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_7
+          ram-size: 4096M
+          heap-size: 512M
+          disk-size: 8192M
+          disable-animations: true
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: apps/mobile/scripts/ci-emulator-run.sh
+
+      - name: Upload preview artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mobile-emulator-preview-${{ github.run_number }}
+          path: preview-artifacts/
+          retention-days: 30
+
+      - name: Database logs
+        if: failure()
+        run: docker compose -f apps/server/docker-compose.test.yml logs
+
+      - name: Summarize
+        if: always()
+        run: |
+          {
+            echo "## Mobile emulator preview"
+            echo ""
+            echo "- Artifact: \`mobile-emulator-preview-${{ github.run_number }}\` (retention 30 days)"
+            echo "- Full capture set: \`${{ env.PREVIEW_CAPTURES_ENABLED }}\` (needs the #788 session-hook decision; see apps/mobile/docs/emulator-preview.md)"
+            echo "- Reviewed captures are committed under \`apps/mobile/docs/p8-review/\` after Bot-001 inspection."
+            echo "- Issue: #790 · PR: #439 stays unmerged until the native captures exist and are inspected."
+          } >> "$GITHUB_STEP_SUMMARY"
