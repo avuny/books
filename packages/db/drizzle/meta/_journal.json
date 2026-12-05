@@ -673,6 +673,13 @@
       "when": 1796492291635,
       "tag": "0095_hr_expenses",
       "breakpoints": true
+    },
+    {
+      "idx": 96,
+      "version": "7",
+      "when": 1796511538395,
+      "tag": "0096_stock_movement_line_source_line",
+      "breakpoints": true
     }
   ]
 }
