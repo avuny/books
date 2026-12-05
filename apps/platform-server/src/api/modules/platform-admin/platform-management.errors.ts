@@ -421,6 +421,10 @@ export const platformBusinessApplicationErrorsHttpMap = {
     responseMessage:
       "Choose another primary application before removing the primary",
   },
+  [PlatformBusinessApplicationErrorCode.NO_PREVIOUS_PIN]: {
+    statusCode: 409,
+    responseMessage: "The assignment has no previous version to roll back to",
+  },
   [PlatformBusinessApplicationErrorCode.ASSIGNMENT_NOT_FOUND]: {
     statusCode: 404,
     responseMessage: "Assignment not found",

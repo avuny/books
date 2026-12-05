@@ -15,7 +15,7 @@ describe("organization assignment route permissions", () => {
     const keys = Object.entries(PLATFORM_BUSINESS_APPLICATION_ROUTE_ACCESS)
       .filter(([route]) => route.includes("/platform-organizations/"))
       .map(([, access]) => access as string)
-    expect(keys).toHaveLength(4)
+    expect(keys).toHaveLength(5)
     for (const key of keys) expect(superAdmin.permissions).toContain(key)
   })
 })

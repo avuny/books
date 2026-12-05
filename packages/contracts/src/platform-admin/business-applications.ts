@@ -84,6 +84,7 @@ export const PlatformBusinessApplicationErrorCode = {
   APPLICATION_NOT_ASSIGNABLE: "APPLICATION_NOT_ASSIGNABLE",
   ORG_ASSIGNMENT_NOT_FOUND: "ORG_ASSIGNMENT_NOT_FOUND",
   PRIMARY_REQUIRED: "PRIMARY_REQUIRED",
+  NO_PREVIOUS_PIN: "NO_PREVIOUS_PIN",
 } as const
 export type PlatformBusinessApplicationErrorCode =
   (typeof PlatformBusinessApplicationErrorCode)[keyof typeof PlatformBusinessApplicationErrorCode]
@@ -463,3 +464,55 @@ export const BaOrgAssignmentListSchema = z.object({
   assignments: z.array(BaOrgAssignmentSummarySchema),
 })
 export type BaOrgAssignmentList = z.infer<typeof BaOrgAssignmentListSchema>
+
+/* ---------- rollout: preview, migrate, rollback (#734) ---------- */
+
+export const BaRolloutAffectedOrgSchema = z.object({
+  organizationId: z.string().uuid(),
+  organizationCode: z.string(),
+  organizationName: z.string(),
+  isPrimary: z.boolean(),
+  currentVersionId: z.string().uuid(),
+  currentVersionNumber: z.number().int().nullable(),
+  currentVersionStatus: z.enum(BA_VERSION_STATUSES),
+  /** The current pin is retired: the organization runs a version that can no longer be re-published. */
+  stale: z.boolean(),
+  /** Mode keys the current pin has and the target version does not. */
+  removedModeKeys: z.array(z.string()),
+})
+export type BaRolloutAffectedOrg = z.infer<typeof BaRolloutAffectedOrgSchema>
+
+export const BaRolloutPreviewSchema = z.object({
+  applicationId: z.string().uuid(),
+  targetVersionId: z.string().uuid(),
+  targetVersionNumber: z.number().int().nullable(),
+  /** Active assignments that would move to the target version. */
+  affected: z.array(BaRolloutAffectedOrgSchema),
+  /** Active assignments already on the target version. */
+  alreadyOnTarget: z.number().int(),
+})
+export type BaRolloutPreview = z.infer<typeof BaRolloutPreviewSchema>
+
+export const PlatformBaMigrateSchema = z.object({
+  /** Only these organizations. Omit to migrate every affected organization. */
+  organizationIds: z.array(z.string().uuid()).max(500).optional(),
+  /** Report what would change without writing anything. */
+  dryRun: z.boolean().default(false),
+})
+export type PlatformBaMigrate = z.infer<typeof PlatformBaMigrateSchema>
+
+export const BaMigrateResultSchema = z.object({
+  dryRun: z.boolean(),
+  targetVersionId: z.string().uuid(),
+  migrated: z.array(
+    z.object({
+      organizationId: z.string().uuid(),
+      fromVersionId: z.string().uuid(),
+      toVersionId: z.string().uuid(),
+    })
+  ),
+  skipped: z.array(
+    z.object({ organizationId: z.string().uuid(), reason: z.string() })
+  ),
+})
+export type BaMigrateResult = z.infer<typeof BaMigrateResultSchema>
