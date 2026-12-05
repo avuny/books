@@ -386,7 +386,7 @@ jobs:
             echo ""
             echo "Temporary debugging aid from the emulator-preview job; removed once the job is green."
             echo ""
-            for LOG in preview-artifacts/kvm-check.txt preview-artifacts/sdk-install.log preview-artifacts/emulator-check.txt preview-artifacts/gradle-build.log preview-artifacts/preview-seed.log preview-artifacts/maestro-smoke.log preview-artifacts/maestro-captures.log preview-artifacts/server.log; do
+            for LOG in preview-artifacts/kvm-check.txt preview-artifacts/sdk-install.log preview-artifacts/emulator-check.txt preview-artifacts/script-start.txt preview-artifacts/manifest-check.txt preview-artifacts/gradle-build.log preview-artifacts/preview-seed.log preview-artifacts/maestro-smoke.log preview-artifacts/maestro-captures.log preview-artifacts/server.log preview-artifacts/logcat.txt; do
               if [ -f "$LOG" ]; then
                 echo "### $LOG"
                 echo ""
