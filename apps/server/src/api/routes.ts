@@ -31,6 +31,7 @@ import { posSaleRoutes } from "./modules/pos-sale/index.js"
 import { dashboardRoutes } from "./modules/dashboard/index.js"
 import { dataExchangeRoutes } from "./modules/data-exchange/index.js"
 import { employeeRoutes } from "./modules/employee/index.js"
+import { expensesRoutes } from "./modules/expenses/index.js"
 import { geoRoutes } from "./modules/geo/index.js"
 import { inventoryAdjustmentRoutes } from "./modules/inventory-adjustment/index.js"
 import { inventoryCostingRoutes } from "./modules/inventory-costing/index.js"
@@ -164,6 +165,7 @@ app.route("/customerPayment", customerPaymentRoutes)
 app.route("/dashboard", dashboardRoutes)
 app.route("/dataExchange", dataExchangeRoutes)
 app.route("/employee", employeeRoutes)
+app.route("/expenses", expensesRoutes)
 app.route("/geo", geoRoutes)
 app.route("/posSale", posSaleRoutes)
 app.route("/inventoryAdjustment", inventoryAdjustmentRoutes)
