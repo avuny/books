@@ -657,6 +657,31 @@ describe("sales-return routes (integration)", { timeout: 120_000 }, () => {
 
   })
 
+    it("hides the inherited cost from a reader without read:inventory-costing (R38)", async () => {
+      const tn = await arrange()
+      const created = expectOk(
+        await tn.owner.api.post<SalesReturnDto>(base(tn.org.id), {
+          json: returnBody(tn.deliveryId, [lineInput(tn.deliveryLineId)]),
+        }),
+        201
+      )
+      const reader = await memberWithPermissions(tn.org.id, ["read:sales-return"])
+      const costing = await memberWithPermissions(tn.org.id, ["read:sales-return", "read:inventory-costing"])
+
+      // Absent, not "0": a hidden cost must not read as a real zero.
+      const hidden = expectOk(await reader.api.get<SalesReturnDto>(`${base(tn.org.id)}/${created.id}`), 200)
+      expect(hidden).not.toHaveProperty("totalCost")
+      expect(hidden.lines[0]).not.toHaveProperty("costAmount")
+      expect(hidden.number).toBe(created.number)
+
+      const shown = expectOk(await costing.api.get<SalesReturnDto>(`${base(tn.org.id)}/${created.id}`), 200)
+      expect(shown).toHaveProperty("totalCost")
+      expect(shown.lines[0]).toHaveProperty("costAmount")
+
+      const list = expectOk(await reader.api.get<SalesReturnListResponse>(base(tn.org.id)), 200)
+      expect(list.items.find((r) => r.id === created.id)).not.toHaveProperty("totalCost")
+    })
+
   describe("tenant isolation", () => {
     it("cannot read or edit another organization's return", async () => {
       const first = await arrange()

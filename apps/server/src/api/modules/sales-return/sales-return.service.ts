@@ -33,6 +33,9 @@ import type {
 } from "./sales-return.types.js"
 
 const message = (code: Err) => salesReturnTranslationsEn.errors[code]
+
+/** "4.000000" and "4" are the same quantity; the DTO reports the trimmed form everywhere. */
+const trimQty = (qty: string) => addQty(qty, "0")
 const failWith = (code: Err) => fail({ error: code, msg: message(code) })
 
 export const formatSalesReturnNumber = (seq: number) =>
@@ -54,7 +57,7 @@ export interface IssuedBatch {
  * therefore comes back with several batches, and a line issued without a batch comes back with none.
  */
 export function attributeIssuedBatches(
-  deliveryLines: readonly { id: string; lineNo: number; baseQuantity: string }[],
+  deliveryLines: readonly { id: string; lineNo: number; baseQuantity: string; itemId?: string }[],
   movementLines: readonly IssuedMovementLine[]
 ): Map<string, IssuedBatch[]> {
   const out = new Map<string, IssuedBatch[]>()
@@ -65,6 +68,12 @@ export function attributeIssuedBatches(
     const batches: IssuedBatch[] = []
     let covered = "0"
     while (cmpQty(covered, line.baseQuantity) < 0 && cursor < moves.length) {
+      // A movement line for another item can never belong to this delivery line. Skipping it stops the walk
+      // drifting onto a neighbour's slice and inventing a batch for an item that has none.
+      if (line.itemId && moves[cursor]!.itemId !== line.itemId) {
+        cursor++
+        continue
+      }
       const move = moves[cursor++]!
       if (move.batchId) {
         const existing = batches.find((b) => b.batchId === move.batchId)
@@ -117,7 +126,8 @@ export function createSalesReturnService(deps: SalesReturnServiceDeps) {
     deliveryLines: readonly SalesDeliveryLine[],
     inputs: readonly SalesReturnLineInput[],
     returnedByLine: Map<string, { delivered: string; returned: string }>,
-    issuedByLine: Map<string, Set<string>>
+    issuedByLine: Map<string, Set<string>>,
+    trackedByItem: Map<string, boolean>
   ): Promise<Result<NewReturnLine[], Code>> => {
     if (inputs.length === 0) return failWith(Err.SALES_RETURN_NO_LINES)
     const seen = new Set<string>()
@@ -130,12 +140,16 @@ export function createSalesReturnService(deps: SalesReturnServiceDeps) {
       if (seen.has(key)) return failWith(Err.SALES_RETURN_DUPLICATE_LINES)
       seen.add(key)
 
-      // A batch tracked line names a batch the delivery issued from, and cannot invent one (R6). The per batch
-      // cap is a post time check; here the batch only has to be one this line was issued from.
+      // Whether a batch is required is the item's own property (R6), not something the movement walk decides.
+      // A batch tracked line names a batch the delivery issued from and cannot invent one; an untracked line
+      // names none. The per batch cap is a post time check; here the batch only has to be one this line was
+      // issued from.
       const issued = issuedByLine.get(dl.id) ?? new Set<string>()
-      if (input.batchId) {
+      const tracked = trackedByItem.get(dl.itemId) ?? false
+      if (tracked) {
+        if (!input.batchId) return failWith(Err.SALES_RETURN_BATCH_NOT_ON_DELIVERY)
         if (!issued.has(input.batchId)) return failWith(Err.SALES_RETURN_BATCH_NOT_ON_DELIVERY)
-      } else if (issued.size > 0) {
+      } else if (input.batchId) {
         return failWith(Err.SALES_RETURN_BATCH_NOT_ON_DELIVERY)
       }
 
@@ -183,8 +197,18 @@ export function createSalesReturnService(deps: SalesReturnServiceDeps) {
   const issuedBatchesByLine = async (orgId: string, delivery: { row: { stockMovementId: string | null }; lines: readonly SalesDeliveryLine[] }) => {
     const moves = delivery.row.stockMovementId ? await repo.movementLines(orgId, delivery.row.stockMovementId) : []
     const attributed = attributeIssuedBatches(
-      delivery.lines.map((l) => ({ id: l.id, lineNo: l.lineNo, baseQuantity: l.baseQuantity })),
+      delivery.lines.map((l) => ({ id: l.id, lineNo: l.lineNo, baseQuantity: l.baseQuantity, itemId: l.itemId })),
       moves
+    )
+    // TEMPORARY DIAGNOSTIC (Bot-001's request on #819): remove before merge.
+    console.log(
+      "[sales-return dump] " +
+        JSON.stringify({
+          deliveryId: delivery.row.id,
+          lines: delivery.lines.map((l) => ({ id: l.id, lineNo: l.lineNo, itemId: l.itemId, baseQuantity: l.baseQuantity })),
+          moves,
+          attributed: [...attributed.entries()].map(([lineId, batches]) => ({ lineId, batches })),
+        })
     )
     return new Map([...attributed.entries()].map(([lineId, batches]) => [lineId, new Set(batches.map((b) => b.batchId))]))
   }
@@ -199,7 +223,14 @@ export function createSalesReturnService(deps: SalesReturnServiceDeps) {
       if (input.lines.length === 0) return failWith(Err.SALES_RETURN_NO_LINES)
 
       const quantities = await repo.quantities(orgId, delivery.lines.map((l) => l.id), null)
-      const built = await buildLines(orgId, delivery.lines, input.lines, quantities, await issuedBatchesByLine(orgId, delivery))
+      const built = await buildLines(
+        orgId,
+        delivery.lines,
+        input.lines,
+        quantities,
+        await issuedBatchesByLine(orgId, delivery),
+        await repo.itemBatchTracking(orgId, delivery.lines.map((l) => l.itemId))
+      )
       if (!built.success) return built
 
       let createdId: string | null = null
@@ -259,7 +290,14 @@ export function createSalesReturnService(deps: SalesReturnServiceDeps) {
       let newLines: NewReturnLine[] | null = null
       if (input.lines) {
         const quantities = await repo.quantities(orgId, delivery.lines.map((l) => l.id), id)
-        const built = await buildLines(orgId, delivery.lines, input.lines, quantities, await issuedBatchesByLine(orgId, delivery))
+        const built = await buildLines(
+          orgId,
+          delivery.lines,
+          input.lines,
+          quantities,
+          await issuedBatchesByLine(orgId, delivery),
+          await repo.itemBatchTracking(orgId, delivery.lines.map((l) => l.itemId))
+        )
         if (!built.success) return built
         newLines = built.data
       }
@@ -306,21 +344,23 @@ export function createSalesReturnService(deps: SalesReturnServiceDeps) {
 
       const lines = delivery.lines.map((l) => {
         const q = quantities.get(l.id) ?? { delivered: l.baseQuantity, returned: "0" }
+        // The database keeps six decimals and the contract's arithmetic trims them, so the three quantities in
+        // one object would otherwise disagree ("4.000000" delivered against "4" returnable). One shape, trimmed.
         return {
           salesDeliveryLineId: l.id,
           lineNo: l.lineNo,
           itemId: l.itemId,
           unitId: l.unitId,
           baseUnitFactor: l.baseUnitFactorSnapshot,
-          deliveredBaseQty: q.delivered,
-          returnedBaseQty: q.returned,
+          deliveredBaseQty: trimQty(q.delivered),
+          returnedBaseQty: trimQty(q.returned),
           returnableBaseQty: returnableBaseQty(q.delivered, q.returned),
           defaultWarehouseId: l.warehouseId,
           defaultLocationId: l.locationId,
           batches: (batchesByLine.get(l.id) ?? []).map((b) => ({
             batchId: b.batchId,
             batchNumber: numbers.get(b.batchId) ?? null,
-            issuedBaseQty: b.issuedBaseQty,
+            issuedBaseQty: trimQty(b.issuedBaseQty),
           })),
         }
       })

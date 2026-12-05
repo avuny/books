@@ -298,6 +298,17 @@ export function createSalesReturnRepository({ db }: { db: DB }): SalesReturnRepo
         .orderBy(asc(stockMovementLines.lineNo))
     },
 
+    async itemBatchTracking(orgId, itemIds, tx) {
+      const out = new Map<string, boolean>()
+      if (itemIds.length === 0) return out
+      const rows = await ex(tx)
+        .select({ id: items.id, isBatchTracked: items.isBatchTracked })
+        .from(items)
+        .where(and(eq(items.orgId, orgId), inArray(items.id, [...itemIds])))
+      for (const r of rows) out.set(r.id, r.isBatchTracked)
+      return out
+    },
+
     async batchNumbers(orgId, batchIds, tx) {
       const out = new Map<string, string>()
       if (batchIds.length === 0) return out
