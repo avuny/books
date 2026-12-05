@@ -27,7 +27,11 @@ export const BA_DESCRIPTION_MAX_LENGTH = 280
 /* ---------- lifecycle ---------- */
 
 /** Application lifecycle. Retired is terminal; archived can return to active. */
-export const BA_APPLICATION_STATUSES = ["active", "archived", "retired"] as const
+export const BA_APPLICATION_STATUSES = [
+  "active",
+  "archived",
+  "retired",
+] as const
 export type BaApplicationStatus = (typeof BA_APPLICATION_STATUSES)[number]
 
 /**
@@ -54,6 +58,7 @@ export const PlatformBusinessApplicationErrorCode = {
   VERSION_NOT_FOUND: "VERSION_NOT_FOUND",
   NO_EDITABLE_DRAFT: "NO_EDITABLE_DRAFT",
   VERSION_NOT_DRAFT: "VERSION_NOT_DRAFT",
+  VERSION_NOT_PUBLISHED: "VERSION_NOT_PUBLISHED",
   MODE_NOT_FOUND: "MODE_NOT_FOUND",
   MODE_KEY_TAKEN: "MODE_KEY_TAKEN",
   MODE_KEY_RETIRED: "MODE_KEY_RETIRED",
@@ -90,7 +95,10 @@ const iconSchema = z
 /* ---------- application inputs ---------- */
 
 export const PlatformBaApplicationCreateSchema = z.object({
-  key: z.string().regex(BA_APPLICATION_KEY_PATTERN).max(BA_APPLICATION_KEY_MAX_LENGTH),
+  key: z
+    .string()
+    .regex(BA_APPLICATION_KEY_PATTERN)
+    .max(BA_APPLICATION_KEY_MAX_LENGTH),
   label: BaLocalizedLabelSchema,
   description: localized(BA_DESCRIPTION_MAX_LENGTH),
   icon: iconSchema,
@@ -109,7 +117,10 @@ export type PlatformBaApplicationUpdate = z.infer<
 >
 
 export const PlatformBaApplicationCloneSchema = z.object({
-  key: z.string().regex(BA_APPLICATION_KEY_PATTERN).max(BA_APPLICATION_KEY_MAX_LENGTH),
+  key: z
+    .string()
+    .regex(BA_APPLICATION_KEY_PATTERN)
+    .max(BA_APPLICATION_KEY_MAX_LENGTH),
   label: BaLocalizedLabelSchema,
 })
 export type PlatformBaApplicationClone = z.infer<
@@ -141,7 +152,10 @@ export type BaSectionUpsert = z.infer<typeof BaSectionUpsertSchema>
 
 export const BaModuleAssignmentSchema = z.object({
   modeKey: z.string().regex(BA_MODE_KEY_PATTERN).max(BA_MODE_KEY_MAX_LENGTH),
-  sectionKey: z.string().regex(BA_SECTION_KEY_PATTERN).max(BA_SECTION_KEY_MAX_LENGTH),
+  sectionKey: z
+    .string()
+    .regex(BA_SECTION_KEY_PATTERN)
+    .max(BA_SECTION_KEY_MAX_LENGTH),
   /** Code-owned application-module catalog key (general.items). */
   moduleKey: z.string().min(1).max(100),
   order: z.number().int().min(0),
@@ -250,7 +264,7 @@ export interface BaVersionComposition {
 /**
  * Validates a full draft composition against the code-owned catalog (SPEC 6.2,
  * issue #733 scope 8). Returns every problem; an empty list publishes.
- * TODO(#780): validate against the pinned catalog SNAPSHOT and record the
+ * TODO(#785): validate against the pinned catalog SNAPSHOT and record the
  * snapshot id on publish, once the seed slice lands. Until then the live code
  * catalog is the validation source and no snapshot id is stored.
  */
@@ -265,7 +279,10 @@ export function validateBaVersionComposition(
 
   for (const key of composition.moduleKeys) {
     if (!moduleByKey.has(key))
-      out.push({ path: `allow-list:${key}`, problem: "unknown catalog module key" })
+      out.push({
+        path: `allow-list:${key}`,
+        problem: "unknown catalog module key",
+      })
   }
 
   if (composition.modes.length === 0)
@@ -288,7 +305,10 @@ export function validateBaVersionComposition(
     })
   for (const d of defaults)
     if (d.retired)
-      out.push({ path: `mode:${d.key}`, problem: "a retired mode cannot be the fallback" })
+      out.push({
+        path: `mode:${d.key}`,
+        problem: "a retired mode cannot be the fallback",
+      })
 
   const sectionsByMode = new Map<string, Set<string>>()
   const sectionHasAssignment = new Set<string>()
@@ -327,12 +347,16 @@ export function validateBaVersionComposition(
     if (entry.status === "retired")
       out.push({ path, problem: "a retired catalog module cannot publish" })
     if (!composition.moduleKeys.includes(a.moduleKey))
-      out.push({ path, problem: "module is outside the application allow-list" })
+      out.push({
+        path,
+        problem: "module is outside the application allow-list",
+      })
     const inMode = assignedInMode.get(a.modeKey) ?? new Set<string>()
     if (inMode.has(a.moduleKey))
       out.push({
         path,
-        problem: "module appears twice in one mode; duplicates are only allowed across modes",
+        problem:
+          "module appears twice in one mode; duplicates are only allowed across modes",
       })
     inMode.add(a.moduleKey)
     assignedInMode.set(a.modeKey, inMode)
@@ -371,4 +395,3 @@ export function validateBaVersionComposition(
 
   return out
 }
-

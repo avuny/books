@@ -374,6 +374,10 @@ export const platformBusinessApplicationErrorsHttpMap = {
     statusCode: 409,
     responseMessage: "The version is not an editable draft",
   },
+  [PlatformBusinessApplicationErrorCode.VERSION_NOT_PUBLISHED]: {
+    statusCode: 409,
+    responseMessage: "Only a published version can be retired",
+  },
   [PlatformBusinessApplicationErrorCode.MODE_NOT_FOUND]: {
     statusCode: 404,
     responseMessage: "Mode not found",

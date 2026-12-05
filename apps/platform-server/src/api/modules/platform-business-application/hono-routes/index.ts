@@ -75,7 +75,9 @@ const Catalog = z.object({
   modules: z.array(z.unknown()),
   widgets: z.array(z.unknown()),
 })
-const ModulesBody = z.object({ moduleKeys: z.array(z.string().min(1).max(100)) })
+const ModulesBody = z.object({
+  moduleKeys: z.array(z.string().min(1).max(100)),
+})
 const ModeBody = BaModeUpsertSchema.omit({ key: true })
 const SectionBody = BaSectionUpsertSchema.omit({ modeKey: true, key: true })
 const OrderBody = BaModuleAssignmentSchema.pick({ order: true })
@@ -110,7 +112,7 @@ export const createPlatformBusinessApplicationRoutes = ({
   })
   router.use(honoPath(catalog.path), requireAuth)
   router.openapi(catalog, async (c) =>
-    handleResult({ c, result: await svc.getEditorCatalog(db), ...opts })
+    handleResult({ c, result: await svc.getEditorCatalog(), ...opts })
   )
 
   const list = createRoute({
@@ -293,7 +295,8 @@ export const createPlatformBusinessApplicationRoutes = ({
     path: "/platform-business-applications/{applicationId}/draft/modules",
     operationId: "platformBaSetDraftModules",
     tags,
-    summary: "Replace the draft module allow-list (opens the draft when missing)",
+    summary:
+      "Replace the draft module allow-list (opens the draft when missing)",
     middleware: need("update:platform-business-application"),
     request: { params: appP, body: body(ModulesBody) },
     responses: { ...base, 200: jsonOk("Draft", VerDetail) },

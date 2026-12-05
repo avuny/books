@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest"
-import { APP_MODULE_CATALOG, APP_WIDGET_CATALOG } from "../app-catalog/catalog.js"
+import {
+  APP_MODULE_CATALOG,
+  APP_WIDGET_CATALOG,
+} from "../app-catalog/catalog.js"
 import {
   BaVersionSummarySchema,
   validateBaVersionComposition,
@@ -48,7 +51,9 @@ describe("validateBaVersionComposition (#733 step 4)", () => {
   it("flags a module outside the allow-list", () => {
     const c = valid()
     c.moduleKeys = []
-    expect(problems(c)).toContain("module is outside the application allow-list")
+    expect(problems(c)).toContain(
+      "module is outside the application allow-list"
+    )
   })
 
   it("flags unknown module and widget keys", () => {
@@ -67,7 +72,9 @@ describe("validateBaVersionComposition (#733 step 4)", () => {
     c.widgetAssignments = [
       { modeKey: "main", widgetKey: widget.key, size: "huge-unsupported" },
     ]
-    expect(problems(c).some((p) => p.includes("not supported by the widget"))).toBe(true)
+    expect(
+      problems(c).some((p) => p.includes("not supported by the widget"))
+    ).toBe(true)
   })
 
   it("flags a missing fallback mode", () => {
@@ -82,7 +89,9 @@ describe("validateBaVersionComposition (#733 step 4)", () => {
       { key: "main", isDefault: true, retired: false },
       { key: "alt", isDefault: true, retired: false },
     ]
-    expect(problems(c).some((p) => p.startsWith("more than one default mode"))).toBe(true)
+    expect(
+      problems(c).some((p) => p.startsWith("more than one default mode"))
+    ).toBe(true)
   })
 
   it("flags a version without modes", () => {
@@ -92,11 +101,16 @@ describe("validateBaVersionComposition (#733 step 4)", () => {
   })
 })
 
-describe("catalog snapshot pinning (#780)", () => {
+describe("catalog snapshot pinning (#785)", () => {
   // Failing by design: it.fails passes while the assertion below fails and turns
-  // red once #780 lands and the version carries a snapshot id. When that happens,
-  // remove `.fails`, use the real field from #780 and pin it on publish.
-  it.fails("a published version records the catalog snapshot id (TODO #780)", () => {
-    expect(Object.keys(BaVersionSummarySchema.shape)).toContain("catalogSnapshotId")
-  })
+  // red once #785 lands and the version carries a snapshot id. When that happens,
+  // remove `.fails`, use the real field from #785 and pin it on publish.
+  it.fails(
+    "a published version records the catalog snapshot id (TODO #785)",
+    () => {
+      expect(Object.keys(BaVersionSummarySchema.shape)).toContain(
+        "catalogSnapshotId"
+      )
+    }
+  )
 })

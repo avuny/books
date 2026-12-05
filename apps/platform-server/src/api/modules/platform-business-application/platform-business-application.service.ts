@@ -40,7 +40,7 @@ import type { RequestContext } from "../platform-auth/platform-auth.service.js"
  * publish immutable numbered versions. The editor never creates routes,
  * permissions, products or widgets; it selects registered keys (SPEC 2.1).
  *
- * TODO(#780): publish must validate against the pinned catalog SNAPSHOT and store
+ * TODO(#785): publish must validate against the pinned catalog SNAPSHOT and store
  * the snapshot id on the version. Until the seed slice lands, validation runs
  * against the live code catalog and no snapshot id is stored. Do not invent a
  * temporary shape.
@@ -166,7 +166,9 @@ async function loadComposition(db: DB, versionId: string) {
     modeRows.map((r) => [r.versionMode.id, r.identity.key] as const)
   )
   const sectionById = new Map(
-    sections.map((s) => [s.id, { key: s.key, modeId: s.versionModeId }] as const)
+    sections.map(
+      (s) => [s.id, { key: s.key, modeId: s.versionModeId }] as const
+    )
   )
 
   return {
@@ -237,7 +239,10 @@ export async function getApplication(
 > {
   const app = await loadApplication(db, applicationId)
   if (!app)
-    return fail({ error: Code.APPLICATION_NOT_FOUND, msg: "Application not found" })
+    return fail({
+      error: Code.APPLICATION_NOT_FOUND,
+      msg: "Application not found",
+    })
   const versions = await db
     .select()
     .from(businessApplicationVersions)
@@ -314,7 +319,10 @@ export async function updateApplication(
 ): Promise<R<{ application: BaApplicationSummary }>> {
   const app = await loadApplication(db, applicationId)
   if (!app)
-    return fail({ error: Code.APPLICATION_NOT_FOUND, msg: "Application not found" })
+    return fail({
+      error: Code.APPLICATION_NOT_FOUND,
+      msg: "Application not found",
+    })
   if (app.status === "retired")
     return fail({
       error: Code.APPLICATION_RETIRED,
@@ -355,7 +363,10 @@ const setApplicationStatus = async (
 ): Promise<R<{ application: BaApplicationSummary }>> => {
   const app = await loadApplication(db, applicationId)
   if (!app)
-    return fail({ error: Code.APPLICATION_NOT_FOUND, msg: "Application not found" })
+    return fail({
+      error: Code.APPLICATION_NOT_FOUND,
+      msg: "Application not found",
+    })
   if (app.status === "retired")
     return fail({
       error: Code.APPLICATION_RETIRED,
@@ -418,7 +429,10 @@ export async function cloneApplication(
 ): Promise<R<{ application: BaApplicationSummary; draft: BaVersionSummary }>> {
   const source = await loadApplication(db, applicationId)
   if (!source)
-    return fail({ error: Code.APPLICATION_NOT_FOUND, msg: "Application not found" })
+    return fail({
+      error: Code.APPLICATION_NOT_FOUND,
+      msg: "Application not found",
+    })
   const taken = await db
     .select({ id: businessApplications.id })
     .from(businessApplications)
@@ -686,7 +700,10 @@ async function draftContext(
 ): Promise<Result<DraftCtx, Code>> {
   const app = await loadApplication(db, applicationId)
   if (!app)
-    return fail({ error: Code.APPLICATION_NOT_FOUND, msg: "Application not found" })
+    return fail({
+      error: Code.APPLICATION_NOT_FOUND,
+      msg: "Application not found",
+    })
   if (app.status === "retired")
     return fail({
       error: Code.APPLICATION_RETIRED,
@@ -927,7 +944,10 @@ export async function upsertDraftSection(
       .from(businessApplicationVersionSections)
       .where(
         and(
-          eq(businessApplicationVersionSections.versionModeId, mode.versionMode.id),
+          eq(
+            businessApplicationVersionSections.versionModeId,
+            mode.versionMode.id
+          ),
           eq(businessApplicationVersionSections.key, sectionKey)
         )
       )
@@ -984,7 +1004,10 @@ export async function removeDraftSection(
     .delete(businessApplicationVersionSections)
     .where(
       and(
-        eq(businessApplicationVersionSections.versionModeId, mode.versionMode.id),
+        eq(
+          businessApplicationVersionSections.versionModeId,
+          mode.versionMode.id
+        ),
         eq(businessApplicationVersionSections.key, sectionKey)
       )
     )
@@ -1139,7 +1162,10 @@ export async function unassignDraftModule(
     )
     .returning()
   if (!removed.length)
-    return fail({ error: Code.ASSIGNMENT_NOT_FOUND, msg: "Assignment not found" })
+    return fail({
+      error: Code.ASSIGNMENT_NOT_FOUND,
+      msg: "Assignment not found",
+    })
   await auditDraft(
     db,
     admin,
@@ -1247,7 +1273,10 @@ export async function unassignDraftWidget(
     )
     .returning()
   if (!removed.length)
-    return fail({ error: Code.ASSIGNMENT_NOT_FOUND, msg: "Assignment not found" })
+    return fail({
+      error: Code.ASSIGNMENT_NOT_FOUND,
+      msg: "Assignment not found",
+    })
   await auditDraft(
     db,
     admin,
@@ -1303,7 +1332,7 @@ export async function publishVersion(
       msg: "Only a draft can be published",
     })
   const detail = await loadVersionDetail(db, version)
-  // TODO(#780): validate against the pinned catalog snapshot and store the
+  // TODO(#785): validate against the pinned catalog snapshot and store the
   // snapshot id here. Until then the live code catalog is the source.
   const problems = validateBaVersionComposition(toComposition(detail))
   if (problems.length) {
@@ -1335,9 +1364,16 @@ export async function publishVersion(
         publishedBy: admin.id,
         lastValidationReport: null,
       })
-      .where(eq(businessApplicationVersions.id, versionId))
+      // Conditional update: a concurrent publish of the same draft loses the
+      // race here instead of re-publishing an already-published version.
+      .where(
+        and(
+          eq(businessApplicationVersions.id, versionId),
+          eq(businessApplicationVersions.status, "draft")
+        )
+      )
       .returning()
-    if (!published) throw new Error("insert returned no row")
+    if (!published) return null
     await writePlatformAudit(tx, {
       adminId: admin.id,
       action: PLATFORM_AUDIT_ACTIONS.BA_VERSION_PUBLISHED,
@@ -1349,6 +1385,11 @@ export async function publishVersion(
     })
     return published
   })
+  if (!out)
+    return fail({
+      error: Code.VERSION_NOT_DRAFT,
+      msg: "Only a draft can be published",
+    })
   return ok({ data: { version: await loadVersionDetail(db, out) } })
 }
 
@@ -1364,30 +1405,43 @@ export async function retireVersion(
     return fail({ error: Code.VERSION_NOT_FOUND, msg: "Version not found" })
   if (version.status !== "published")
     return fail({
-      error: Code.VERSION_NOT_DRAFT,
+      error: Code.VERSION_NOT_PUBLISHED,
       msg: "Only a published version can be retired",
     })
-  const [updated] = await db
-    .update(businessApplicationVersions)
-    .set({ status: "retired" })
-    .where(eq(businessApplicationVersions.id, versionId))
-    .returning()
-  if (!updated) throw new Error("insert returned no row")
-  await writePlatformAudit(db, {
-    adminId: admin.id,
-    action: PLATFORM_AUDIT_ACTIONS.BA_VERSION_RETIRED,
-    resource: Ctx.resource,
-    resourceId: versionId,
-    before: { status: "published", versionNumber: version.versionNumber },
-    after: { status: "retired" },
-    ipAddress: ctx.ipAddress,
+  const out = await db.transaction(async (tx) => {
+    const [updated] = await tx
+      .update(businessApplicationVersions)
+      .set({ status: "retired" })
+      // Conditional update: a concurrent publish/retire pair cannot both win.
+      .where(
+        and(
+          eq(businessApplicationVersions.id, versionId),
+          eq(businessApplicationVersions.status, "published")
+        )
+      )
+      .returning()
+    if (!updated) return null
+    await writePlatformAudit(tx, {
+      adminId: admin.id,
+      action: PLATFORM_AUDIT_ACTIONS.BA_VERSION_RETIRED,
+      resource: Ctx.resource,
+      resourceId: versionId,
+      before: { status: "published", versionNumber: version.versionNumber },
+      after: { status: "retired" },
+      ipAddress: ctx.ipAddress,
+    })
+    return updated
   })
-  return ok({ data: { version: toVersionSummary(updated) } })
+  if (!out)
+    return fail({
+      error: Code.VERSION_NOT_PUBLISHED,
+      msg: "Only a published version can be retired",
+    })
+  return ok({ data: { version: toVersionSummary(out) } })
 }
 
 /** The code-owned catalog the editor composes (SPEC 4.1: only these keys select). */
-export async function getEditorCatalog(db: DB) {
-  void db
+export async function getEditorCatalog() {
   return ok({
     data: {
       modules: [...APP_MODULE_CATALOG],
