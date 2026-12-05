@@ -23,7 +23,10 @@ jobs:
   unit:
     name: Unit tests
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # Raised from 10 when the whole server unit project started running here
+    # instead of three files by path (#479). Trim it once a few runs show the
+    # real runtime.
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -42,20 +45,17 @@ jobs:
       # The extracted sync engine's tests (pure, no database).
       - run: pnpm --filter @avuny/sync test
 
-      # Server unit specs are run by path on purpose: the wider server unit
-      # suite needs service env this job does not provide. Every file listed
-      # here must run with fakes only, no database and no service env.
+      # The whole server unit project, which is fakes only: no database and no
+      # service env.
       #
-      # - module-deps.test.ts: the module dependency scan (S1-02).
-      # - attendance.service.spec.ts, leave.service.spec.ts: HR Phase 1 service
-      #   specs. They were red on dev for days while this job only ran the
-      #   dependency scan, so nothing caught it (#479 comment 7427042056). Both
-      #   run on fakes; adding a file that needs env here breaks the job.
-      - run: >-
-          pnpm --filter @avuny/books-server exec vitest run --project unit
-          src/api/modules/module-deps.test.ts
-          src/api/modules/attendance/__tests__/attendance.service.spec.ts
-          src/api/modules/leave/__tests__/leave.service.spec.ts
+      # It used to run three files by path, and the reason given was that the
+      # wider suite needs service env. That was a symptom: geo.routes.test.ts
+      # drove the real routes through the repository and needed a database, so
+      # it failed while nothing ran it, and #747's three spec failures sat red
+      # on dev for days (#479). A spec that needs a database belongs in the
+      # integration project; a spec that needs service env does not belong in
+      # this project at all.
+      - run: pnpm --filter @avuny/books-server test
 
   integration:
     name: API integration tests
