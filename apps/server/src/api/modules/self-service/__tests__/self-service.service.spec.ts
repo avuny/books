@@ -426,7 +426,7 @@ describe("self-service service", () => {
     })
 
     it("reads another employee's request as 404, never leaking existence (R4)", async () => {
-      const { service } = setup({
+      const { service, permissions } = setup({
         changeRequests: [
           makeProfileChangeRequestRow({
             id: "profile-change-request-2",
@@ -435,6 +435,12 @@ describe("self-service service", () => {
           }),
         ],
       })
+      // The fake grants every permission unless denied, so the probe
+      // actor would hold decide:hr-self — and a decide holder may read
+      // any request in the org (AC4 owner-approve journey, next test).
+      // Deny decide here so the probe exercises the own-scope path:
+      // another employee's request must read as 404.
+      permissions.deny("decide:hr-self")
       expectCode(
         await service.getMyProfileChangeRequest(
           ACTOR,
