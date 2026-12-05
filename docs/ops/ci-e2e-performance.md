@@ -97,6 +97,15 @@ Neither is the fix. Both go back to 30 when the suite is reliably under 12 minut
 
 ## Measuring it again
 
-`GET /repos/avuny/books/actions/jobs/<job_id>` returns every step with `started_at` and
-`completed_at`; the Playwright report artifact has per-test durations. Quote both in any issue that
-proposes another limit change.
+Every e2e job now prints its own breakdown. The shard step writes the Playwright JSON report, and
+`scripts/e2e-slowest.mjs` turns it into the slowest files and the slowest tests in the job summary,
+so a shard's cost is visible without downloading the HTML report.
+
+For the job-level picture, `GET /repos/avuny/books/actions/jobs/<job_id>` returns every step with
+`started_at` and `completed_at`. Quote both in any issue that proposes another limit change.
+
+Measured on run 47556500609 (dev `6fc0a821`, 5 December): the Playwright steps were 10.2, 12.1, 8.5
+and 7.7 minutes for shards 1 to 4, with about 2.7 minutes of setup per job and about 9 minutes
+between the run starting and the first e2e job starting. Shard 2 is past the "every shard under ten
+minutes of tests" the four-shard split was sized for, so the split needs re-measuring rather than
+another limit change.
