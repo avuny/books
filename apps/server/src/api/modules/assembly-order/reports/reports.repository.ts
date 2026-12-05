@@ -290,7 +290,9 @@ export function createAssemblyReportsRepository({ db }: { db: DB }) {
             and o.assembly_date <= coalesce(${q.to ?? null}::date, '9999-12-31'::date)
           where t.org_id = ${orgId}
           group by 1, 2, 3, 4, 5
-          order by t.name nulls last, t.id`)
+          -- Order by output positions: t.id is grouped only as t.id::text, so naming the base column
+          -- here is refused by Postgres ("must appear in the GROUP BY clause").
+          order by 2 nulls last, 1`)
       )
       return rows.map((r) => ({
         costTypeId: r.cost_type_id,
