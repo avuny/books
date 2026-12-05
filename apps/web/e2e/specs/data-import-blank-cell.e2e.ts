@@ -154,9 +154,16 @@ test.describe("blank cell on update keeps the value (real browser, real API, rea
         data: PartyRow[] | { items: PartyRow[] }
       }
       const list = Array.isArray(body.data) ? body.data : body.data.items
-      const row = list.find(
+      const found = list.find(
         (v) => v.displayName === `E2E BlankName ${role} ${id}`
       )!
+      // legalName is on the detail view, not the list.
+      const one = await request.get(
+        `${API_URL}/api/party/organizations/${org.id}/parties/${found.id}?role=${role}`,
+        { headers }
+      )
+      expect(one.ok(), await one.text()).toBe(true)
+      const row = ((await one.json()) as { data: PartyRow }).data
       expect(row.legalName).toBe(`New ${role} ${id}`)
     }
   })
