@@ -9,6 +9,7 @@ import { createOrganization, uniqueId, type Account } from "../support/api.ts"
 import { copy, copyLocale } from "../support/copy.ts"
 import { API_URL } from "../support/env.ts"
 import { enableHrModulesForE2E } from "../support/hr-modules.ts"
+import { seedAdjustmentWithDifference } from "../support/inventory-adjustment.ts"
 
 /**
  * Hover evidence for the primary button treatment (#731).
@@ -24,10 +25,10 @@ import { enableHrModulesForE2E } from "../support/hr-modules.ts"
  * hovering did something, and it records the two colours next to the images so a reviewer can check
  * the pair without sampling pixels by eye.
  *
- * Not captured here: the inventory adjustment confirmation. Confirming needs an adjustment that
- * already carries quantity differences, and there is no fixture path to one from this spec; adding
- * it would mean building the item/stock/adjustment setup first. The PR says so rather than
- * substituting another screen.
+ * The inventory adjustment confirmation is the seventh context: the fixture seeds a unit, a
+ * warehouse with a stockable bin and an item with stock, then a draft adjustment that counts less
+ * than is on hand, so the confirmation has a real difference to post. Its action is the primary
+ * Confirm button on the adjustment details page.
  */
 const desktop = { width: 1440, height: 900 }
 const mobile = { width: 390, height: 844 }
@@ -194,6 +195,10 @@ for (const v of variants) {
   const tUser = locale("user", v)
   const tParty = locale("party", v)
   const tAttendance = locale("attendance", v)
+  const tAdjustment =
+    v.locale === "ar"
+      ? copyLocale("inventory-adjustment", "ar")
+      : copy("inventory-adjustment")
 
   test.describe(`primary hover, signed-in contexts, ${v.name}`, () => {
     test.use({ viewport: v.viewport })
@@ -346,18 +351,42 @@ for (const v of variants) {
           .filter({ visible: true })
       )
     })
+
+    test("inventory adjustment confirmation, resting and hovered", async ({
+      signedInPage: page,
+      request,
+      account,
+    }, testInfo) => {
+      // A draft adjustment that counts 45 of an item with 50 on hand, so the confirmation has a
+      // real quantity difference to post rather than an empty document.
+      const org = await createOrganization(request, account)
+      const adjustment = await seedAdjustmentWithDifference(
+        request,
+        account,
+        org.id
+      )
+
+      await page.goto(
+        `/organization/${org.id}/inventory-adjustments/${adjustment.adjustmentId}`
+      )
+      // The page heading is the document number, so waiting on it also proves the right
+      // adjustment loaded rather than a blank shell.
+      await expect(
+        page.getByRole("heading", { name: adjustment.adjustmentNumber })
+      ).toBeVisible(BOOT)
+
+      await capturePair(
+        page,
+        testInfo,
+        `inventory-adjustment-confirm-${v.name}`,
+        page.getByRole("button", {
+          name: tAdjustment("actions.confirm"),
+          exact: true,
+        })
+      )
+    })
   })
 }
-
-test("inventory adjustment confirmation, resting and hovered [NOT CAPTURED]", async () => {
-  // A named gap, not a way to a green suite: this context has no evidence yet because confirming an
-  // adjustment needs one that already carries quantity differences, and this spec has no fixture
-  // path to that record. The PR lists it as missing rather than substituting another screen.
-  test.skip(
-    true,
-    "No fixture path to an inventory adjustment with quantity differences; recorded as a missing context on PR #774."
-  )
-})
 
 // ---------------------------------------------------------------------------
 // Attendance fixtures: the employee/shift helpers below are local copies of the
