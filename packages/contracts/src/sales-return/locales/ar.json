@@ -1,0 +1,52 @@
+{
+  "errors": {
+    "SALES_RETURN_NOT_FOUND": "مرتجع المبيعات غير موجود",
+    "SALES_RETURN_NOT_EDITABLE": "يمكن تعديل مرتجعات المبيعات المسودة فقط",
+    "SALES_RETURN_NOT_DELETABLE": "يمكن حذف مرتجعات المبيعات المسودة فقط. اعكس المرتجع المرحّل بدلاً من ذلك",
+    "SALES_RETURN_ALREADY_POSTED": "مرتجع المبيعات مرحّل بالفعل",
+    "SALES_RETURN_NOT_POSTED": "يمكن عكس مرتجعات المبيعات المرحّلة فقط",
+    "SALES_RETURN_DELIVERY_NOT_FOUND": "أمر التسليم غير موجود",
+    "SALES_RETURN_DELIVERY_NOT_POSTED": "لا يمكن إرجاع البضاعة إلا مقابل أمر تسليم مرحّل",
+    "SALES_RETURN_NO_LINES": "مطلوب بند إرجاع واحد على الأقل",
+    "SALES_RETURN_LINE_NOT_ON_DELIVERY": "أحد بنود الإرجاع لا يتبع أمر التسليم هذا",
+    "SALES_RETURN_DUPLICATE_LINES": "بند التسليم نفسه والدفعة والحالة مكررة",
+    "SALES_RETURN_QUANTITY_NOT_POSITIVE": "يجب أن تكون الكميات المرتجعة أكبر من صفر",
+    "SALES_RETURN_EXCEEDS_RETURNABLE": "الكمية أكبر من الكمية التي يمكن إرجاعها لهذا البند",
+    "SALES_RETURN_BATCH_NOT_ON_DELIVERY": "هذه الدفعة لم تصرف في أمر التسليم هذا",
+    "SALES_RETURN_DATE_BEFORE_DELIVERY": "لا يمكن أن يسبق تاريخ الإرجاع تاريخ التسليم",
+    "SALES_RETURN_LOCATION_INVALID": "اختر موقعاً قابلاً للتخزين لإعادة البضاعة إليه",
+    "SALES_RETURN_CONDITION_DESTINATION": "البند المشطوب لا وجهة له، والبند المعاد إلى المخزون يحتاج وجهة",
+    "SALES_RETURN_COST_UNAVAILABLE": "تعذر العثور على تكلفة بند التسليم، لذلك لم يُرجع شيء",
+    "SALES_RETURN_POSTING_FAILED": "فشل ترحيل المرتجع. لم يتغير شيء. حاول مرة أخرى",
+    "SALES_RETURN_REVERSE_BLOCKED_STOCK_USED": "استُخدم مخزون هذا المرتجع لاحقاً، لذلك لا يمكن عكسه. استخدم تسوية أو بيعاً جديداً",
+    "SALES_RETURN_HAS_CREDIT_NOTES": "يوجد إشعار دائن مرتبط بهذا المرتجع. اعكسه أولاً",
+    "SALES_RETURN_NO_INVOICE": "لا توجد فاتورة مرحّلة تغطي أمر التسليم هذا، فلا يوجد ما يُرد",
+    "SALES_RETURN_CREDIT_EXCEEDS_RETURNED": "الإشعار أكبر من القيمة المرتجعة التي لم تُرد بعد",
+    "SALES_RETURN_NUMBER_TAKEN": "تعذر تخصيص رقم للمرتجع. حاول مرة أخرى"
+  },
+  "labels": {
+    "status": {
+      "DRAFT": "مسودة",
+      "POSTED": "مرحّل",
+      "REVERSED": "معكوس"
+    },
+    "condition": {
+      "RESTOCK": "إعادة إلى المخزون",
+      "WRITE_OFF": "شطب"
+    },
+    "reasonCode": {
+      "DEFECTIVE": "معيب",
+      "WRONG_ITEM": "صنف خاطئ",
+      "NOT_NEEDED": "غير مطلوب",
+      "DAMAGED_IN_TRANSIT": "تلف أثناء النقل",
+      "OTHER": "أخرى"
+    }
+  },
+  "msgs": {
+    "SALES_RETURN_CREATED": "تم إنشاء مرتجع المبيعات",
+    "SALES_RETURN_UPDATED": "تم تحديث مرتجع المبيعات",
+    "SALES_RETURN_DELETED": "تم حذف مرتجع المبيعات",
+    "SALES_RETURN_POSTED": "تم ترحيل مرتجع المبيعات",
+    "SALES_RETURN_REVERSED": "تم عكس مرتجع المبيعات"
+  }
+}
