@@ -78,7 +78,12 @@ export interface ValidatedRow {
  */
 export function validateRow(a: ValidateRowArgs): ValidatedRow {
   const mapped = applyMapping(a.mapping, a.headers, a.cells, { currencyExponent: a.currencyExponent ?? 2 })
-  const issues: RowIssue[] = [...mapped.issues]
+  // In the update modes a blank required cell is not an error: blank means keep the existing
+  // value. A row that turns out to be a create still rejects on the create schema below.
+  // Document entities stay strict: their rows are creates only.
+  const issues: RowIssue[] = a.mode !== "CREATE_ONLY" && !a.descriptor.group
+    ? mapped.issues.filter((i) => i.code !== "IMPORT_REQUIRED_EMPTY")
+    : [...mapped.issues]
   const input: Record<string, unknown> = {}
   // Blank cells never reach the input: on update a blank leaves the existing value unchanged
   // (pickUpdatable), and an import never erases data, so the create-schema validation below must

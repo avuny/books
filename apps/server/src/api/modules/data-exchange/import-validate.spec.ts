@@ -142,7 +142,8 @@ describe("validateRow blank cells", () => {
     entity: "accounting",
     source: {},
     format: {},
-    rules: ["code", "name", "description", "type"].map((t) => ({ target: t, from: { column: t }, steps: [], onEmpty: "null" })),
+    // Required targets carry onEmpty "error", the shape the web mapping step generates.
+    rules: ["code", "name", "description", "type"].map((t) => ({ target: t, from: { column: t }, steps: [], onEmpty: t === "description" ? "null" : "error" })),
   })
   const abase = { descriptor: accountsDescriptor, mapping: amap, headers: ["code", "name", "description", "type"], seenKeys: new Set<string>(), existingKeys: new Set<string>(), mode: "UPDATE_ONLY" as const }
   it("an update row with a blank required field validates and keeps the field out of the input", () => {
