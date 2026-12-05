@@ -8,7 +8,7 @@ import {
   useAssemblyOrderCurrency,
   type AssemblyReportPeriod,
 } from "../assembly-order-api"
-import { formatMinor } from "../lib"
+import { absorptionVarianceKey, formatMinor } from "../lib"
 import {
   AssemblyAbsorptionView,
   type AssemblyAbsorptionAccountRow,
@@ -80,12 +80,9 @@ export function AssemblyAbsorptionReport({ orgId }: { orgId: string }) {
     }
   }
 
-  const varianceKey =
-    report?.variance === "UNDER"
-      ? "under"
-      : report?.variance === "OVER"
-        ? "over"
-        : "onTarget"
+  // "Fully absorbed" is a claim that both totals agree, so the card only says it when the report can
+  // actually compare them (see absorptionVarianceKey).
+  const varianceKey = report ? absorptionVarianceKey(report) : null
 
   return (
     <AssemblyAbsorptionView
@@ -95,7 +92,7 @@ export function AssemblyAbsorptionReport({ orgId }: { orgId: string }) {
         absorbed: t("reports.absorption.absorbed"),
         actual: t("reports.absorption.actual"),
         difference: t("reports.absorption.difference"),
-        varianceLabel: report ? t(`reports.absorption.${varianceKey}`) : "",
+        varianceLabel: varianceKey ? t(`reports.absorption.${varianceKey}`) : "",
         account: t("reports.absorption.account"),
         costType: t("reports.absorption.costType"),
         absorbedTitle: t("reports.absorption.absorbedTitle"),

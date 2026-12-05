@@ -201,6 +201,7 @@
       "under": "Under absorbed",
       "over": "Over absorbed",
       "onTarget": "Fully absorbed",
+      "notComparable": "Not comparable yet",
       "account": "Expense account",
       "costType": "Cost type",
       "incompleteTitle": "Cost types with no expense account",
