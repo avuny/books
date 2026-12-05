@@ -183,4 +183,10 @@ throwaway keystore in the job), not in a committed keystore file.
 - **No iOS run.** The job is Android-only; iOS preview is out of scope
   for #790.
 - **PowerSync is not exercised.** No live instance exists; the job runs
-  the expo-sqlite + outbox fallback.
+  the expo-sqlite + outbox fallback. An empty `EXPO_PUBLIC_POWERSYNC_URL`
+  is tolerated by design, not an error: `connectPowerSyncWithServer`
+  (`apps/mobile/src/lib/sync/powersync.ts`) returns
+  `{ connected: false, reason: 'no-endpoint' }` and never throws, the
+  caller keeps using checkpoint pull, and writes go through
+  `POST /sync/mutations`. (The engine has zero app call sites, so
+  nothing connects at startup anyway.)
