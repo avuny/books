@@ -70,6 +70,7 @@ export const PlatformBusinessApplicationErrorCode = {
   UNKNOWN_WIDGET_KEY: "UNKNOWN_WIDGET_KEY",
   WIDGET_SIZE_UNSUPPORTED: "WIDGET_SIZE_UNSUPPORTED",
   PUBLISH_VALIDATION_FAILED: "PUBLISH_VALIDATION_FAILED",
+  CATALOG_SNAPSHOT_MISSING: "CATALOG_SNAPSHOT_MISSING",
 } as const
 export type PlatformBusinessApplicationErrorCode =
   (typeof PlatformBusinessApplicationErrorCode)[keyof typeof PlatformBusinessApplicationErrorCode]
@@ -200,6 +201,11 @@ export const BaVersionSummarySchema = z.object({
   publishReason: z.string().nullable(),
   publishedAt: z.string().nullable(),
   publishedBy: z.string().nullable(),
+  /**
+   * The immutable catalog generation the version was validated against and
+   * pinned at publish (SPEC 5.3). Null while the version is still a draft.
+   */
+  catalogSnapshotId: z.string().uuid().nullable(),
   createdAt: z.string(),
   updatedAt: z.string(),
 })
@@ -262,11 +268,10 @@ export interface BaVersionComposition {
 }
 
 /**
- * Validates a full draft composition against the code-owned catalog (SPEC 6.2,
- * issue #733 scope 8). Returns every problem; an empty list publishes.
- * TODO(#785): validate against the pinned catalog SNAPSHOT and record the
- * snapshot id on publish, once the seed slice lands. Until then the live code
- * catalog is the validation source and no snapshot id is stored.
+ * Validates a full draft composition against a catalog (SPEC 6.2,
+ * issue #733 scope 8). At publish time the catalog is the pinned snapshot
+ * generation (SPEC 5.3); the editor validates against the live code catalog
+ * while composing. Returns every problem; an empty list publishes.
  */
 export function validateBaVersionComposition(
   composition: BaVersionComposition,

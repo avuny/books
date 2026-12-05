@@ -1,5 +1,8 @@
 import { and, asc, eq, max, ne } from "@avuny/db"
 import {
+  appCatalogSnapshotModules,
+  appCatalogSnapshots,
+  appCatalogSnapshotWidgets,
   businessApplicationModes,
   businessApplicationVersionModes,
   businessApplicationVersionModuleAssignments,
@@ -14,6 +17,8 @@ import {
 import {
   APP_MODULE_CATALOG,
   APP_WIDGET_CATALOG,
+  type AppModuleCatalogEntry,
+  type AppWidgetCatalogEntry,
 } from "@avuny/contracts/app-catalog"
 import {
   PLATFORM_AUDIT_ACTIONS,
@@ -40,10 +45,8 @@ import type { RequestContext } from "../platform-auth/platform-auth.service.js"
  * publish immutable numbered versions. The editor never creates routes,
  * permissions, products or widgets; it selects registered keys (SPEC 2.1).
  *
- * TODO(#785): publish must validate against the pinned catalog SNAPSHOT and store
- * the snapshot id on the version. Until the seed slice lands, validation runs
- * against the live code catalog and no snapshot id is stored. Do not invent a
- * temporary shape.
+ * Publish validates against the CURRENT catalog snapshot generation (SPEC 5.3,
+ * seeded by #785) and pins its id on the version; drafts keep no pin.
  */
 
 type R<T> = Result<T, Code>
@@ -75,6 +78,7 @@ const toVersionSummary = (
   publishReason: r.publishReason,
   publishedAt: r.publishedAt?.toISOString() ?? null,
   publishedBy: r.publishedBy,
+  catalogSnapshotId: r.catalogSnapshotId ?? null,
   createdAt: r.createdAt.toISOString(),
   updatedAt: r.updatedAt.toISOString(),
 })
@@ -1315,6 +1319,39 @@ export async function validateVersion(
   })
 }
 
+/**
+ * The current catalog snapshot generation with its entries (SPEC 5.3). The
+ * seed writes entries from the code catalog, so each jsonb payload is the
+ * serializable catalog entry by construction.
+ */
+async function loadCurrentCatalogSnapshot(db: DB): Promise<{
+  id: string
+  modules: AppModuleCatalogEntry[]
+  widgets: AppWidgetCatalogEntry[]
+} | null> {
+  const [snap] = await db
+    .select()
+    .from(appCatalogSnapshots)
+    .where(eq(appCatalogSnapshots.isCurrent, true))
+    .limit(1)
+  if (!snap) return null
+  const [modules, widgets] = await Promise.all([
+    db
+      .select({ entry: appCatalogSnapshotModules.entry })
+      .from(appCatalogSnapshotModules)
+      .where(eq(appCatalogSnapshotModules.snapshotId, snap.id)),
+    db
+      .select({ entry: appCatalogSnapshotWidgets.entry })
+      .from(appCatalogSnapshotWidgets)
+      .where(eq(appCatalogSnapshotWidgets.snapshotId, snap.id)),
+  ])
+  return {
+    id: snap.id,
+    modules: modules.map((r) => r.entry as AppModuleCatalogEntry),
+    widgets: widgets.map((r) => r.entry as AppWidgetCatalogEntry),
+  }
+}
+
 export async function publishVersion(
   db: DB,
   admin: PlatformAdmin,
@@ -1332,9 +1369,20 @@ export async function publishVersion(
       msg: "Only a draft can be published",
     })
   const detail = await loadVersionDetail(db, version)
-  // TODO(#785): validate against the pinned catalog snapshot and store the
-  // snapshot id here. Until then the live code catalog is the source.
-  const problems = validateBaVersionComposition(toComposition(detail))
+  // SPEC 5.3: publish validates against the CURRENT catalog snapshot and pins
+  // it on the version. The seed owns snapshot generations; with none there is
+  // nothing immutable to pin, so the publish is refused.
+  const snapshot = await loadCurrentCatalogSnapshot(db)
+  if (!snapshot)
+    return fail({
+      error: Code.CATALOG_SNAPSHOT_MISSING,
+      msg: "No current catalog snapshot exists; run the app catalog seed",
+    })
+  const problems = validateBaVersionComposition(
+    toComposition(detail),
+    snapshot.modules,
+    snapshot.widgets
+  )
   if (problems.length) {
     // Failed publish: no partial configuration; the report stays on the draft.
     await db
@@ -1363,6 +1411,7 @@ export async function publishVersion(
         publishedAt: new Date(),
         publishedBy: admin.id,
         lastValidationReport: null,
+        catalogSnapshotId: snapshot.id,
       })
       // Conditional update: a concurrent publish of the same draft loses the
       // race here instead of re-publishing an already-published version.
@@ -1380,7 +1429,12 @@ export async function publishVersion(
       resource: Ctx.resource,
       resourceId: versionId,
       before: { status: "draft" },
-      after: { status: "published", versionNumber, reason: input.reason },
+      after: {
+        status: "published",
+        versionNumber,
+        reason: input.reason,
+        catalogSnapshotId: snapshot.id,
+      },
       ipAddress: ctx.ipAddress,
     })
     return published

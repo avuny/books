@@ -11,6 +11,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core"
 import { pk, timestamps, timestamptz } from "../_helpers.js"
+import { appCatalogSnapshots } from "../business-applications/catalog.js"
 import { platformAdmins } from "./admins.js"
 import type {
   BaApplicationStatus,
@@ -26,7 +27,8 @@ import type {
  * `packages/contracts/src/app-catalog`. Applications, immutable published versions,
  * mode identities, per-version modes/sections and module/widget assignments.
  * Catalog snapshot generations and organization assignments are separate (#732's
- * seed slice and #734); a version's snapshot pin lands with #780.
+ * seed slice and #734); a published version pins the snapshot it was validated
+ * against in `catalogSnapshotId`.
  */
 
 /** Stable application identity and lifecycle (SPEC 6.1). Keys are never reused. */
@@ -40,7 +42,10 @@ export const businessApplications = pgTable(
     descriptionEn: text("description_en").notNull(),
     descriptionAr: text("description_ar").notNull(),
     icon: text("icon").notNull(),
-    status: text("status").$type<BaApplicationStatus>().notNull().default("active"),
+    status: text("status")
+      .$type<BaApplicationStatus>()
+      .notNull()
+      .default("active"),
     createdBy: uuid("created_by").references(() => platformAdmins.id, {
       onDelete: "set null",
     }),
@@ -73,15 +78,26 @@ export const businessApplicationVersions = pgTable(
       onDelete: "set null",
     }),
     /** The failed publish report, when the last attempt failed (SPEC 6.2). */
-    lastValidationReport: jsonb(
-      "last_validation_report"
-    ).$type<BaValidationProblem[]>(),
+    lastValidationReport: jsonb("last_validation_report").$type<
+      BaValidationProblem[]
+    >(),
+    /**
+     * The immutable catalog generation the version was validated against and
+     * pinned at publish (SPEC 5.3). NULL on drafts.
+     */
+    catalogSnapshotId: uuid("catalog_snapshot_id").references(
+      () => appCatalogSnapshots.id,
+      { onDelete: "restrict" }
+    ),
     ...timestamps(),
   },
   (t) => [
     index("business_application_versions_app_idx").on(t.applicationId),
-    unique("ux_business_application_versions_number")
-      .on(t.applicationId, t.versionNumber),
+    index("business_application_versions_snapshot_idx").on(t.catalogSnapshotId),
+    unique("ux_business_application_versions_number").on(
+      t.applicationId,
+      t.versionNumber
+    ),
     // At most one editable draft per application.
     uniqueIndex("ux_business_application_versions_draft")
       .on(t.applicationId)
@@ -98,7 +114,9 @@ export const businessApplicationVersionModules = pgTable(
     id: pk(),
     versionId: uuid("version_id")
       .notNull()
-      .references(() => businessApplicationVersions.id, { onDelete: "cascade" }),
+      .references(() => businessApplicationVersions.id, {
+        onDelete: "cascade",
+      }),
     moduleKey: text("module_key").notNull(),
     ...timestamps(),
   },
@@ -130,7 +148,8 @@ export const businessApplicationModes = pgTable(
     unique("ux_business_application_modes_key").on(t.applicationId, t.key),
   ]
 )
-export type BusinessApplicationMode = typeof businessApplicationModes.$inferSelect
+export type BusinessApplicationMode =
+  typeof businessApplicationModes.$inferSelect
 
 /** Per-version mode configuration (labels, icon, order, layout, fallback). */
 export const businessApplicationVersionModes = pgTable(
@@ -139,7 +158,9 @@ export const businessApplicationVersionModes = pgTable(
     id: pk(),
     versionId: uuid("version_id")
       .notNull()
-      .references(() => businessApplicationVersions.id, { onDelete: "cascade" }),
+      .references(() => businessApplicationVersions.id, {
+        onDelete: "cascade",
+      }),
     modeId: uuid("mode_id")
       .notNull()
       .references(() => businessApplicationModes.id, { onDelete: "restrict" }),
@@ -200,7 +221,10 @@ export const businessApplicationVersionModuleAssignments = pgTable(
   },
   (t) => [
     index("ba_version_module_assignments_section_idx").on(t.versionSectionId),
-    unique("ux_ba_version_module_assignments").on(t.versionSectionId, t.moduleKey),
+    unique("ux_ba_version_module_assignments").on(
+      t.versionSectionId,
+      t.moduleKey
+    ),
   ]
 )
 export type BusinessApplicationVersionModuleAssignment =

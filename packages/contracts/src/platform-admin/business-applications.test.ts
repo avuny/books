@@ -102,15 +102,11 @@ describe("validateBaVersionComposition (#733 step 4)", () => {
 })
 
 describe("catalog snapshot pinning (#785)", () => {
-  // Failing by design: it.fails passes while the assertion below fails and turns
-  // red once #785 lands and the version carries a snapshot id. When that happens,
-  // remove `.fails`, use the real field from #785 and pin it on publish.
-  it.fails(
-    "a published version records the catalog snapshot id (TODO #785)",
-    () => {
-      expect(Object.keys(BaVersionSummarySchema.shape)).toContain(
-        "catalogSnapshotId"
-      )
-    }
-  )
+  // The deferred half of #733 step 3/4: a published version records the
+  // catalog snapshot generation it was validated against.
+  it("a published version records the catalog snapshot id", () => {
+    expect(Object.keys(BaVersionSummarySchema.shape)).toContain(
+      "catalogSnapshotId"
+    )
+  })
 })
