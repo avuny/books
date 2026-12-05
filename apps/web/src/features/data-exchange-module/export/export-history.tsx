@@ -38,7 +38,7 @@ export function ExportHistory({ orgId }: { orgId: string }) {
       page,
       pageSize: PAGE_SIZE,
       ...(entity ? { entity } : {}),
-      ...(status ? { status } : {}),
+      ...(status ? { status: status as ExportJobDto["status"] } : {}),
       // Local calendar days: from the start of the first day to the end of the last.
       ...(from ? { createdFrom: new Date(`${from}T00:00:00`).toISOString() } : {}),
       ...(to ? { createdTo: new Date(`${to}T23:59:59.999`).toISOString() } : {}),
