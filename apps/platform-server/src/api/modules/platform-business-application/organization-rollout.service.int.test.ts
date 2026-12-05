@@ -252,4 +252,55 @@ describe("rollout", () => {
     )
     expect(!r.success && r.error).toBe("ORGANIZATION_NOT_FOUND")
   })
+
+  it("leaves a soft-deleted organization out of preview and migrate", async () => {
+    const [d] = await db
+      .insert(organizations)
+      .values({
+        code: `orld${tag}`,
+        name: `Rollout deleted ${tag}`,
+        defaultCurrency: "EGP",
+        timezone: "UTC",
+      })
+      .returning()
+    orgs.push(d!.id)
+    await assign(d!.id, appId, v2)
+    const before = await previewRollout(db, appId, v3)
+    expect(
+      before.success &&
+        before.data.affected.some((a) => a.organizationId === d!.id)
+    ).toBe(true)
+    await db
+      .update(organizations)
+      .set({ deletedAt: new Date() })
+      .where(eq(organizations.id, d!.id))
+    const after = await previewRollout(db, appId, v3)
+    expect(
+      after.success &&
+        after.data.affected.some((a) => a.organizationId === d!.id)
+    ).toBe(false)
+    const all = await migrateRollout(
+      db,
+      admin,
+      appId,
+      v3,
+      { dryRun: false },
+      ctx
+    )
+    expect(
+      all.success && all.data.migrated.some((m) => m.organizationId === d!.id)
+    ).toBe(false)
+    const named = await migrateRollout(
+      db,
+      admin,
+      appId,
+      v3,
+      { organizationIds: [d!.id], dryRun: false },
+      ctx
+    )
+    expect(
+      named.success && named.data.skipped.map((s) => s.organizationId)
+    ).toEqual([d!.id])
+    expect((await pin(d!.id)).pinnedVersionId).toBe(v2)
+  })
 })

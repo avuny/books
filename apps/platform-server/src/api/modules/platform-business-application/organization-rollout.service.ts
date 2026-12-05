@@ -163,10 +163,15 @@ export async function migrateRollout(
   const candidates = await db
     .select({ organizationId: organizationBusinessApplications.organizationId })
     .from(organizationBusinessApplications)
+    .innerJoin(
+      organizations,
+      eq(organizationBusinessApplications.organizationId, organizations.id)
+    )
     .where(
       and(
         eq(organizationBusinessApplications.applicationId, applicationId),
-        eq(organizationBusinessApplications.status, "active")
+        eq(organizationBusinessApplications.status, "active"),
+        isNull(organizations.deletedAt)
       )
     )
   const activeOrgIds = new Set(candidates.map((c) => c.organizationId))
@@ -181,16 +186,23 @@ export async function migrateRollout(
     if (!activeOrgIds.has(organizationId)) {
       result.skipped.push({
         organizationId,
-        reason: "no active assignment for this application",
+        reason:
+          "no active assignment for this application, or the organization is deleted",
       })
       continue
     }
     const outcome = await db.transaction(async (tx) => {
-      await tx
+      const locked = await tx
         .select({ id: organizations.id })
         .from(organizations)
-        .where(eq(organizations.id, organizationId))
+        .where(
+          and(
+            eq(organizations.id, organizationId),
+            isNull(organizations.deletedAt)
+          )
+        )
         .for("update")
+      if (!locked[0]) return { skip: "organization not found or deleted" }
       const [row] = await tx
         .select()
         .from(organizationBusinessApplications)
