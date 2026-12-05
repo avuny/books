@@ -35,9 +35,23 @@ export type ModeActions = {
     body: { label: { en: string; ar: string }; icon: string; order: number }
   ) => void
   removeSection: (modeKey: string, sectionKey: string) => void
-  assignModule: (modeKey: string, sectionKey: string, moduleKey: string, order: number) => void
-  unassignModule: (modeKey: string, sectionKey: string, moduleKey: string) => void
-  assignWidget: (modeKey: string, widgetKey: string, size: string, order: number) => void
+  assignModule: (
+    modeKey: string,
+    sectionKey: string,
+    moduleKey: string,
+    order: number
+  ) => void
+  unassignModule: (
+    modeKey: string,
+    sectionKey: string,
+    moduleKey: string
+  ) => void
+  assignWidget: (
+    modeKey: string,
+    widgetKey: string,
+    size: string,
+    order: number
+  ) => void
   unassignWidget: (modeKey: string, widgetKey: string) => void
 }
 
@@ -63,15 +77,24 @@ function SectionRow({
   const { t } = useTranslation("platform-admin")
   const [pick, setPick] = useState("")
   const rows = modulesOf(version.moduleAssignments, mode.key, section.key)
-  const options = assignableModules(version.moduleKeys, version.moduleAssignments, mode.key)
-  const nameOf = (key: string) => modules.find((m) => m.key === key)?.label.en ?? key
+  const options = assignableModules(
+    version.moduleKeys,
+    version.moduleAssignments,
+    mode.key
+  )
+  const nameOf = (key: string) =>
+    modules.find((m) => m.key === key)?.label.en ?? key
 
   return (
     <div className="space-y-2 rounded-md border p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <div className="text-sm font-medium text-foreground">{section.label.en}</div>
-          <div className="font-mono text-xs text-muted-foreground">{section.key}</div>
+          <div className="text-sm font-medium text-foreground">
+            {section.label.en}
+          </div>
+          <div className="font-mono text-xs text-muted-foreground">
+            {section.key}
+          </div>
         </div>
         {!readOnly && (
           <Button
@@ -85,21 +108,30 @@ function SectionRow({
         )}
       </div>
       {rows.length === 0 ? (
-        <p className="text-xs text-destructive">{t("businessApplications.sections.orphan")}</p>
+        <p className="text-xs text-destructive">
+          {t("businessApplications.sections.orphan")}
+        </p>
       ) : (
         <ul className="space-y-1">
           {rows.map((r) => (
-            <li key={r.moduleKey} className="flex items-center justify-between gap-2 text-sm">
+            <li
+              key={r.moduleKey}
+              className="flex items-center justify-between gap-2 text-sm"
+            >
               <span>
                 {nameOf(r.moduleKey)}{" "}
-                <span className="font-mono text-xs text-muted-foreground">{r.moduleKey}</span>
+                <span className="font-mono text-xs text-muted-foreground">
+                  {r.moduleKey}
+                </span>
               </span>
               {!readOnly && (
                 <Button
                   size="sm"
                   variant="ghost"
                   disabled={busy}
-                  onClick={() => actions.unassignModule(mode.key, section.key, r.moduleKey)}
+                  onClick={() =>
+                    actions.unassignModule(mode.key, section.key, r.moduleKey)
+                  }
                 >
                   {t("businessApplications.modules.unassign")}
                 </Button>
@@ -115,7 +147,9 @@ function SectionRow({
             value={pick}
             onChange={(e) => setPick(e.target.value)}
           >
-            <NativeSelectOption value="">{t("businessApplications.modules.pick")}</NativeSelectOption>
+            <NativeSelectOption value="">
+              {t("businessApplications.modules.pick")}
+            </NativeSelectOption>
             {options.map((k) => (
               <NativeSelectOption key={k} value={k}>
                 {nameOf(k)}
@@ -197,7 +231,10 @@ function WidgetRows({
   readOnly,
   busy,
   actions,
-}: Pick<Props, "version" | "mode" | "widgets" | "readOnly" | "busy" | "actions">) {
+}: Pick<
+  Props,
+  "version" | "mode" | "widgets" | "readOnly" | "busy" | "actions"
+>) {
   const { t } = useTranslation("platform-admin")
   const [pick, setPick] = useState("")
   const [size, setSize] = useState("")
@@ -205,7 +242,8 @@ function WidgetRows({
   const used = new Set(rows.map((r) => r.widgetKey))
   const options = selectable(widgets).filter((w) => !used.has(w.key))
   const chosen = widgets.find((w) => w.key === pick)
-  const nameOf = (key: string) => widgets.find((w) => w.key === key)?.label.en ?? key
+  const nameOf = (key: string) =>
+    widgets.find((w) => w.key === key)?.label.en ?? key
 
   return (
     <div className="space-y-2">
@@ -213,15 +251,21 @@ function WidgetRows({
         {t("businessApplications.widgets.title")}
       </h4>
       {rows.length === 0 && (
-        <p className="text-xs text-muted-foreground">{t("businessApplications.widgets.empty")}</p>
+        <p className="text-xs text-muted-foreground">
+          {t("businessApplications.widgets.empty")}
+        </p>
       )}
       <ul className="space-y-1">
         {rows.map((r) => (
-          <li key={r.widgetKey} className="flex items-center justify-between gap-2 text-sm">
+          <li
+            key={r.widgetKey}
+            className="flex items-center justify-between gap-2 text-sm"
+          >
             <span>
-              {nameOf(r.widgetKey)}{" "}
-              <Badge variant="outline">{r.size}</Badge>{" "}
-              <span className="font-mono text-xs text-muted-foreground">{r.widgetKey}</span>
+              {nameOf(r.widgetKey)} <Badge variant="outline">{r.size}</Badge>{" "}
+              <span className="font-mono text-xs text-muted-foreground">
+                {r.widgetKey}
+              </span>
             </span>
             {!readOnly && (
               <Button
@@ -243,10 +287,14 @@ function WidgetRows({
             value={pick}
             onChange={(e) => {
               setPick(e.target.value)
-              setSize(widgets.find((w) => w.key === e.target.value)?.sizes[0] ?? "")
+              setSize(
+                widgets.find((w) => w.key === e.target.value)?.sizes[0] ?? ""
+              )
             }}
           >
-            <NativeSelectOption value="">{t("businessApplications.widgets.pick")}</NativeSelectOption>
+            <NativeSelectOption value="">
+              {t("businessApplications.widgets.pick")}
+            </NativeSelectOption>
             {options.map((w) => (
               <NativeSelectOption key={w.key} value={w.key}>
                 {w.label.en}
@@ -290,7 +338,9 @@ export function ModeCard(props: Props) {
   const [ar, setAr] = useState(mode.label.ar)
   const [isDefault, setIsDefault] = useState(mode.isDefault ?? false)
   const dirty =
-    en !== mode.label.en || ar !== mode.label.ar || isDefault !== (mode.isDefault ?? false)
+    en !== mode.label.en ||
+    ar !== mode.label.ar ||
+    isDefault !== (mode.isDefault ?? false)
   const sections = sectionsOf(version.sections, mode.key)
 
   return (
@@ -301,9 +351,15 @@ export function ModeCard(props: Props) {
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <h3 className="text-base font-semibold text-foreground">{mode.label.en}</h3>
-          <span className="font-mono text-xs text-muted-foreground">{mode.key}</span>
-          {mode.isDefault && <Badge>{t("businessApplications.modes.fallback")}</Badge>}
+          <h3 className="text-base font-semibold text-foreground">
+            {mode.label.en}
+          </h3>
+          <span className="font-mono text-xs text-muted-foreground">
+            {mode.key}
+          </span>
+          {mode.isDefault && (
+            <Badge>{t("businessApplications.modes.fallback")}</Badge>
+          )}
           <Badge variant="outline">{mode.layout}</Badge>
         </div>
         {!readOnly && (
@@ -320,12 +376,24 @@ export function ModeCard(props: Props) {
       {!readOnly && (
         <div className="grid items-end gap-2 sm:grid-cols-[1fr_1fr_auto_auto]">
           <div className="space-y-1">
-            <Label htmlFor={`ba-mode-en-${mode.key}`}>{t("businessApplications.fields.labelEn")}</Label>
-            <Input id={`ba-mode-en-${mode.key}`} value={en} onChange={(e) => setEn(e.target.value)} />
+            <Label htmlFor={`ba-mode-en-${mode.key}`}>
+              {t("businessApplications.fields.labelEn")}
+            </Label>
+            <Input
+              id={`ba-mode-en-${mode.key}`}
+              value={en}
+              onChange={(e) => setEn(e.target.value)}
+            />
           </div>
           <div className="space-y-1">
-            <Label htmlFor={`ba-mode-ar-${mode.key}`}>{t("businessApplications.fields.labelAr")}</Label>
-            <Input id={`ba-mode-ar-${mode.key}`} value={ar} onChange={(e) => setAr(e.target.value)} />
+            <Label htmlFor={`ba-mode-ar-${mode.key}`}>
+              {t("businessApplications.fields.labelAr")}
+            </Label>
+            <Input
+              id={`ba-mode-ar-${mode.key}`}
+              value={ar}
+              onChange={(e) => setAr(e.target.value)}
+            />
           </div>
           <div className="flex items-center gap-2 pb-2">
             <Checkbox
@@ -333,13 +401,19 @@ export function ModeCard(props: Props) {
               checked={isDefault}
               onCheckedChange={(v) => setIsDefault(v === true)}
             />
-            <Label htmlFor={`ba-mode-default-${mode.key}`}>{t("businessApplications.modes.isFallback")}</Label>
+            <Label htmlFor={`ba-mode-default-${mode.key}`}>
+              {t("businessApplications.modes.isFallback")}
+            </Label>
           </div>
           <Button
             size="sm"
             disabled={!dirty || en.trim() === "" || ar.trim() === "" || busy}
             onClick={() =>
-              actions.saveMode({ ...mode, label: { en: en.trim(), ar: ar.trim() }, isDefault })
+              actions.saveMode({
+                ...mode,
+                label: { en: en.trim(), ar: ar.trim() },
+                isDefault,
+              })
             }
           >
             {t("businessApplications.modes.save")}
@@ -351,12 +425,21 @@ export function ModeCard(props: Props) {
           {t("businessApplications.sections.title")}
         </h4>
         {sections.length === 0 && (
-          <p className="text-xs text-muted-foreground">{t("businessApplications.sections.empty")}</p>
+          <p className="text-xs text-muted-foreground">
+            {t("businessApplications.sections.empty")}
+          </p>
         )}
         {sections.map((s) => (
           <SectionRow key={s.key} {...props} section={s} />
         ))}
-        {!readOnly && <AddSection mode={mode} version={version} busy={busy} actions={actions} />}
+        {!readOnly && (
+          <AddSection
+            mode={mode}
+            version={version}
+            busy={busy}
+            actions={actions}
+          />
+        )}
       </div>
       <WidgetRows {...props} />
     </article>

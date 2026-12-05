@@ -29,7 +29,14 @@ import { useCurrentAdmin } from "../platform-auth-module"
 
 import { isValidKey } from "./composition"
 
-const EMPTY = { key: "", en: "", ar: "", descEn: "", descAr: "", icon: "layout-grid" }
+const EMPTY = {
+  key: "",
+  en: "",
+  ar: "",
+  descEn: "",
+  descAr: "",
+  icon: "layout-grid",
+}
 
 function CreateForm({ onDone }: { onDone: () => void }) {
   const { t } = useTranslation("platform-admin")
@@ -55,7 +62,9 @@ function CreateForm({ onDone }: { onDone: () => void }) {
           icon: f.icon,
         },
       })
-      await queryClient.invalidateQueries({ queryKey: getPlatformBaListQueryKey() })
+      await queryClient.invalidateQueries({
+        queryKey: getPlatformBaListQueryKey(),
+      })
       setF(EMPTY)
       onDone()
     } catch (e) {
@@ -143,38 +152,49 @@ export function BusinessApplicationsList() {
           {t("businessApplications.empty")}
         </p>
       ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{t("businessApplications.columns.key")}</TableHead>
-              <TableHead>{t("businessApplications.columns.name")}</TableHead>
-              <TableHead>{t("businessApplications.columns.status")}</TableHead>
-              <TableHead />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {apps.map((app) => (
-              <TableRow key={app.id}>
-                <TableCell className="font-mono text-xs">{app.key}</TableCell>
-                <TableCell>{app.label.en}</TableCell>
-                <TableCell>
-                  <Badge variant={app.status === "active" ? "secondary" : "outline"}>
-                    {t(`businessApplications.status.${app.status}`)}
-                  </Badge>
-                </TableCell>
-                <TableCell className="text-right">
-                  <Link
-                    to="/business-applications/$applicationId"
-                    params={{ applicationId: app.id }}
-                    className={buttonVariants({ variant: "ghost", size: "sm" })}
-                  >
-                    {t("businessApplications.openLabel")}
-                  </Link>
-                </TableCell>
+        <div className="overflow-x-auto">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>{t("businessApplications.columns.key")}</TableHead>
+                <TableHead>{t("businessApplications.columns.name")}</TableHead>
+                <TableHead>
+                  {t("businessApplications.columns.status")}
+                </TableHead>
+                <TableHead />
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+            </TableHeader>
+            <TableBody>
+              {apps.map((app) => (
+                <TableRow key={app.id}>
+                  <TableCell className="font-mono text-xs">{app.key}</TableCell>
+                  <TableCell>{app.label.en}</TableCell>
+                  <TableCell>
+                    <Badge
+                      variant={
+                        app.status === "active" ? "secondary" : "outline"
+                      }
+                    >
+                      {t(`businessApplications.status.${app.status}`)}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <Link
+                      to="/business-applications/$applicationId"
+                      params={{ applicationId: app.id }}
+                      className={buttonVariants({
+                        variant: "ghost",
+                        size: "sm",
+                      })}
+                    >
+                      {t("businessApplications.openLabel")}
+                    </Link>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
       )}
     </div>
   )

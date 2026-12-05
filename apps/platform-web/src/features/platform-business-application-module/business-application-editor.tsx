@@ -53,7 +53,13 @@ function AddMode({
   nextOrderValue: number
   busy: boolean
   layouts: string[]
-  onAdd: (key: string, en: string, ar: string, layout: string, order: number) => void
+  onAdd: (
+    key: string,
+    en: string,
+    ar: string,
+    layout: string,
+    order: number
+  ) => void
 }) {
   const { t } = useTranslation("platform-admin")
   const [key, setKey] = useState("")
@@ -63,23 +69,50 @@ function AddMode({
   const ready = isValidKey(key) && en.trim() !== "" && ar.trim() !== ""
   return (
     <div className="space-y-2 rounded-lg border border-dashed p-4">
-      <h3 className="text-sm font-medium text-foreground">{t("businessApplications.modes.addTitle")}</h3>
+      <h3 className="text-sm font-medium text-foreground">
+        {t("businessApplications.modes.addTitle")}
+      </h3>
       <div className="grid gap-2 md:grid-cols-[1fr_1fr_1fr_auto_auto]">
         <div className="space-y-1">
-          <Label htmlFor="ba-add-mode-key">{t("businessApplications.fields.key")}</Label>
-          <Input id="ba-add-mode-key" className="font-mono" value={key} onChange={(e) => setKey(e.target.value)} />
+          <Label htmlFor="ba-add-mode-key">
+            {t("businessApplications.fields.key")}
+          </Label>
+          <Input
+            id="ba-add-mode-key"
+            className="font-mono"
+            value={key}
+            onChange={(e) => setKey(e.target.value)}
+          />
         </div>
         <div className="space-y-1">
-          <Label htmlFor="ba-add-mode-en">{t("businessApplications.fields.labelEn")}</Label>
-          <Input id="ba-add-mode-en" value={en} onChange={(e) => setEn(e.target.value)} />
+          <Label htmlFor="ba-add-mode-en">
+            {t("businessApplications.fields.labelEn")}
+          </Label>
+          <Input
+            id="ba-add-mode-en"
+            value={en}
+            onChange={(e) => setEn(e.target.value)}
+          />
         </div>
         <div className="space-y-1">
-          <Label htmlFor="ba-add-mode-ar">{t("businessApplications.fields.labelAr")}</Label>
-          <Input id="ba-add-mode-ar" value={ar} onChange={(e) => setAr(e.target.value)} />
+          <Label htmlFor="ba-add-mode-ar">
+            {t("businessApplications.fields.labelAr")}
+          </Label>
+          <Input
+            id="ba-add-mode-ar"
+            value={ar}
+            onChange={(e) => setAr(e.target.value)}
+          />
         </div>
         <div className="space-y-1">
-          <Label htmlFor="ba-add-mode-layout">{t("businessApplications.modes.layout")}</Label>
-          <NativeSelect id="ba-add-mode-layout" value={layout} onChange={(e) => setLayout(e.target.value)}>
+          <Label htmlFor="ba-add-mode-layout">
+            {t("businessApplications.modes.layout")}
+          </Label>
+          <NativeSelect
+            id="ba-add-mode-layout"
+            value={layout}
+            onChange={(e) => setLayout(e.target.value)}
+          >
             {layouts.map((l) => (
               <NativeSelectOption key={l} value={l}>
                 {l}
@@ -101,7 +134,9 @@ function AddMode({
           </Button>
         </div>
       </div>
-      <p className="text-xs text-muted-foreground">{t("businessApplications.fields.keyHint")}</p>
+      <p className="text-xs text-muted-foreground">
+        {t("businessApplications.fields.keyHint")}
+      </p>
     </div>
   )
 }
@@ -126,7 +161,10 @@ export function BusinessApplicationEditor({ applicationId, onBack }: Props) {
     .sort((a, b) => (b.versionNumber ?? 0) - (a.versionNumber ?? 0))[0]
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const shown =
-    versions.find((v) => v.id === selectedId) ?? draft ?? latestPublished ?? versions[0]
+    versions.find((v) => v.id === selectedId) ??
+    draft ??
+    latestPublished ??
+    versions[0]
   const versionQuery = usePlatformBaGetVersion(applicationId, shown?.id ?? "", {
     query: { enabled: !!shown },
   })
@@ -179,29 +217,57 @@ export function BusinessApplicationEditor({ applicationId, onBack }: Props) {
           },
         })
       ),
-    removeMode: (modeKey) => run(() => removeMode.mutateAsync({ applicationId, modeKey })),
+    removeMode: (modeKey) =>
+      run(() => removeMode.mutateAsync({ applicationId, modeKey })),
     saveSection: (modeKey, sectionKey, data) =>
-      run(() => upsertSection.mutateAsync({ applicationId, modeKey, sectionKey, data })),
+      run(() =>
+        upsertSection.mutateAsync({ applicationId, modeKey, sectionKey, data })
+      ),
     removeSection: (modeKey, sectionKey) =>
-      run(() => removeSection.mutateAsync({ applicationId, modeKey, sectionKey })),
+      run(() =>
+        removeSection.mutateAsync({ applicationId, modeKey, sectionKey })
+      ),
     assignModule: (modeKey, sectionKey, moduleKey, order) =>
       run(() =>
-        assignModule.mutateAsync({ applicationId, modeKey, sectionKey, moduleKey, data: { order } })
+        assignModule.mutateAsync({
+          applicationId,
+          modeKey,
+          sectionKey,
+          moduleKey,
+          data: { order },
+        })
       ),
     unassignModule: (modeKey, sectionKey, moduleKey) =>
-      run(() => unassignModule.mutateAsync({ applicationId, modeKey, sectionKey, moduleKey })),
+      run(() =>
+        unassignModule.mutateAsync({
+          applicationId,
+          modeKey,
+          sectionKey,
+          moduleKey,
+        })
+      ),
     assignWidget: (modeKey, widgetKey, size, order) =>
       run(() =>
-        assignWidget.mutateAsync({ applicationId, modeKey, widgetKey, data: { order, size } })
+        assignWidget.mutateAsync({
+          applicationId,
+          modeKey,
+          widgetKey,
+          data: { order, size },
+        })
       ),
     unassignWidget: (modeKey, widgetKey) =>
-      run(() => unassignWidget.mutateAsync({ applicationId, modeKey, widgetKey })),
+      run(() =>
+        unassignWidget.mutateAsync({ applicationId, modeKey, widgetKey })
+      ),
   }
 
   const onValidate = async () => {
     if (!shown) return
     const ok = await run(async () => {
-      const res = await validate.mutateAsync({ applicationId, versionId: shown.id })
+      const res = await validate.mutateAsync({
+        applicationId,
+        versionId: shown.id,
+      })
       setProblems(res.data.problems)
     })
     if (!ok) setProblems(null)
@@ -210,7 +276,11 @@ export function BusinessApplicationEditor({ applicationId, onBack }: Props) {
   const onPublish = async (reason: string) => {
     if (!shown) return
     const ok = await run(() =>
-      publish.mutateAsync({ applicationId, versionId: shown.id, data: { reason } })
+      publish.mutateAsync({
+        applicationId,
+        versionId: shown.id,
+        data: { reason },
+      })
     )
     if (ok) {
       setProblems(null)
@@ -228,11 +298,19 @@ export function BusinessApplicationEditor({ applicationId, onBack }: Props) {
           {t("businessApplications.backLabel")}
         </Button>
         <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-lg font-semibold text-foreground">{app.application.label.en}</h1>
-          <span className="font-mono text-xs text-muted-foreground">{app.application.key}</span>
-          <Badge variant="secondary">{t(`businessApplications.status.${app.application.status}`)}</Badge>
+          <h1 className="text-lg font-semibold text-foreground">
+            {app.application.label.en}
+          </h1>
+          <span className="font-mono text-xs text-muted-foreground">
+            {app.application.key}
+          </span>
+          <Badge variant="secondary">
+            {t(`businessApplications.status.${app.application.status}`)}
+          </Badge>
         </div>
-        <p className="text-sm text-muted-foreground">{app.application.description.en}</p>
+        <p className="text-sm text-muted-foreground">
+          {app.application.description.en}
+        </p>
       </div>
 
       {error && (
@@ -242,7 +320,10 @@ export function BusinessApplicationEditor({ applicationId, onBack }: Props) {
       )}
 
       <section className="space-y-2" aria-labelledby="ba-versions-title">
-        <h2 id="ba-versions-title" className="text-base font-semibold text-foreground">
+        <h2
+          id="ba-versions-title"
+          className="text-base font-semibold text-foreground"
+        >
           {t("businessApplications.versions.title")}
         </h2>
         <ul className="flex flex-wrap gap-2">
@@ -259,7 +340,8 @@ export function BusinessApplicationEditor({ applicationId, onBack }: Props) {
                 {v.status === "draft"
                   ? t("businessApplications.versions.draft")
                   : `v${v.versionNumber}`}
-                {v.status === "retired" && ` (${t("businessApplications.status.retired")})`}
+                {v.status === "retired" &&
+                  ` (${t("businessApplications.status.retired")})`}
               </Button>
             </li>
           ))}
@@ -267,7 +349,8 @@ export function BusinessApplicationEditor({ applicationId, onBack }: Props) {
         {shown && shown.status !== "draft" && (
           <p className="text-xs text-muted-foreground">
             {t("businessApplications.versions.immutable")}
-            {shown.publishedAt && ` ${DATE_FORMAT.format(new Date(shown.publishedAt))}.`}
+            {shown.publishedAt &&
+              ` ${DATE_FORMAT.format(new Date(shown.publishedAt))}.`}
             {shown.publishReason && ` ${shown.publishReason}`}
           </p>
         )}
@@ -277,42 +360,56 @@ export function BusinessApplicationEditor({ applicationId, onBack }: Props) {
             variant="outline"
             disabled={busy}
             onClick={() =>
-              run(() => retireVersion.mutateAsync({ applicationId, versionId: shown.id }))
+              run(() =>
+                retireVersion.mutateAsync({
+                  applicationId,
+                  versionId: shown.id,
+                })
+              )
             }
           >
             {t("businessApplications.versions.retire")}
           </Button>
         )}
-        {canEdit && !draft && app.application.status !== "retired" && version && (
-          <Button
-            size="sm"
-            disabled={busy}
-            onClick={async () => {
-              const ok = await run(() =>
-                setModules.mutateAsync({ applicationId, data: { moduleKeys: version.moduleKeys } })
-              )
-              if (ok) setSelectedId(null)
-            }}
-          >
-            {t("businessApplications.versions.startDraft")}
-          </Button>
-        )}
+        {canEdit &&
+          !draft &&
+          app.application.status !== "retired" &&
+          version && (
+            <Button
+              size="sm"
+              disabled={busy}
+              onClick={async () => {
+                const ok = await run(() =>
+                  setModules.mutateAsync({
+                    applicationId,
+                    data: { moduleKeys: version.moduleKeys },
+                  })
+                )
+                if (ok) setSelectedId(null)
+              }}
+            >
+              {t("businessApplications.versions.startDraft")}
+            </Button>
+          )}
       </section>
 
-      {version?.lastValidationReport && version.lastValidationReport.length > 0 && isDraft && (
-        <Alert variant="destructive">
-          <AlertDescription>
-            {t("businessApplications.publish.lastFailed")}
-            <ul className="mt-1 list-disc ps-4">
-              {version.lastValidationReport.map((p) => (
-                <li key={`${p.path}:${p.problem}`}>
-                  <span className="font-mono text-xs">{p.path}</span> {p.problem}
-                </li>
-              ))}
-            </ul>
-          </AlertDescription>
-        </Alert>
-      )}
+      {version?.lastValidationReport &&
+        version.lastValidationReport.length > 0 &&
+        isDraft && (
+          <Alert variant="destructive">
+            <AlertDescription>
+              {t("businessApplications.publish.lastFailed")}
+              <ul className="mt-1 list-disc ps-4">
+                {version.lastValidationReport.map((p) => (
+                  <li key={`${p.path}:${p.problem}`}>
+                    <span className="font-mono text-xs">{p.path}</span>{" "}
+                    {p.problem}
+                  </li>
+                ))}
+              </ul>
+            </AlertDescription>
+          </Alert>
+        )}
 
       {versionQuery.isPending && shown ? (
         <Spinner className="size-4" />
@@ -325,15 +422,25 @@ export function BusinessApplicationEditor({ applicationId, onBack }: Props) {
             readOnly={readOnly}
             busy={busy}
             onSave={(keys) =>
-              run(() => setModules.mutateAsync({ applicationId, data: { moduleKeys: keys } }))
+              run(() =>
+                setModules.mutateAsync({
+                  applicationId,
+                  data: { moduleKeys: keys },
+                })
+              )
             }
           />
           <section className="space-y-3" aria-labelledby="ba-modes-title">
-            <h2 id="ba-modes-title" className="text-base font-semibold text-foreground">
+            <h2
+              id="ba-modes-title"
+              className="text-base font-semibold text-foreground"
+            >
               {t("businessApplications.modes.title")}
             </h2>
             {modes.length === 0 && (
-              <p className="text-sm text-muted-foreground">{t("businessApplications.modes.empty")}</p>
+              <p className="text-sm text-muted-foreground">
+                {t("businessApplications.modes.empty")}
+              </p>
             )}
             {modes.map((m) => (
               <ModeCard

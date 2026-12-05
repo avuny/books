@@ -38,7 +38,10 @@ describe("composition helpers", () => {
       { modeKey: "x", sectionKey: "s", moduleKey: "m1", order: 0 },
       { modeKey: "y", sectionKey: "s", moduleKey: "m2", order: 0 },
     ]
-    expect(assignableModules(["m1", "m2", "m3"], rows, "x")).toEqual(["m2", "m3"])
+    expect(assignableModules(["m1", "m2", "m3"], rows, "x")).toEqual([
+      "m2",
+      "m3",
+    ])
   })
 
   it("validates keys like the server pattern", () => {
@@ -52,7 +55,12 @@ describe("composition helpers", () => {
 describe("catalog narrowing", () => {
   it("drops malformed entries and retired ones are not selectable", () => {
     const mods = toCatalogModules([
-      { key: "a", label: { en: "A", ar: "ا" }, route: "/a", status: "released" },
+      {
+        key: "a",
+        label: { en: "A", ar: "ا" },
+        route: "/a",
+        status: "released",
+      },
       { key: "b" },
       { key: "c", label: { en: "C", ar: "س" }, status: "retired" },
     ])

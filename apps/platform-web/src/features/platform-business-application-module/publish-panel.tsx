@@ -17,19 +17,35 @@ type Props = {
 }
 
 /** Validate against the code catalog, then publish with a reason (audited). */
-export function PublishPanel({ problems, canPublish, busy, onValidate, onPublish }: Props) {
+export function PublishPanel({
+  problems,
+  canPublish,
+  busy,
+  onValidate,
+  onPublish,
+}: Props) {
   const { t } = useTranslation("platform-admin")
   const [reason, setReason] = useState("")
   return (
-    <section className="space-y-3 rounded-lg border p-4" aria-labelledby="ba-publish-title">
-      <h2 id="ba-publish-title" className="text-base font-semibold text-foreground">
+    <section
+      className="space-y-3 rounded-lg border p-4"
+      aria-labelledby="ba-publish-title"
+    >
+      <h2
+        id="ba-publish-title"
+        className="text-base font-semibold text-foreground"
+      >
         {t("businessApplications.publish.title")}
       </h2>
-      <p className="text-sm text-muted-foreground">{t("businessApplications.publish.hint")}</p>
+      <p className="text-sm text-muted-foreground">
+        {t("businessApplications.publish.hint")}
+      </p>
       {problems !== null &&
         (problems.length === 0 ? (
           <Alert>
-            <AlertDescription>{t("businessApplications.publish.valid")}</AlertDescription>
+            <AlertDescription>
+              {t("businessApplications.publish.valid")}
+            </AlertDescription>
           </Alert>
         ) : (
           <Alert variant="destructive">
@@ -37,7 +53,8 @@ export function PublishPanel({ problems, canPublish, busy, onValidate, onPublish
               <ul className="list-disc space-y-1 ps-4">
                 {problems.map((p) => (
                   <li key={`${p.path}:${p.problem}`}>
-                    <span className="font-mono text-xs">{p.path}</span> {p.problem}
+                    <span className="font-mono text-xs">{p.path}</span>{" "}
+                    {p.problem}
                   </li>
                 ))}
               </ul>
@@ -51,7 +68,9 @@ export function PublishPanel({ problems, canPublish, busy, onValidate, onPublish
       </div>
       {canPublish && (
         <div className="space-y-2">
-          <Label htmlFor="ba-publish-reason">{t("businessApplications.publish.reason")}</Label>
+          <Label htmlFor="ba-publish-reason">
+            {t("businessApplications.publish.reason")}
+          </Label>
           <Textarea
             id="ba-publish-reason"
             value={reason}
