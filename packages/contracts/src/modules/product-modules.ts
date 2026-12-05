@@ -417,7 +417,6 @@ export const PRODUCT_MODULES = {
     // module", which is descriptive, not a single module key, so no
     // soft edge is encoded here. A card gates on its owning module
     // when it lands.
-    plannedModules: ["hr_self"],
   },
   hr_reports: {
     label: { en: "HR reports", ar: "تقارير الموارد البشرية" },
