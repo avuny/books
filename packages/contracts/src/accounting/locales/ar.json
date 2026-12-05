@@ -139,7 +139,10 @@
       "WITHHOLDING_TAX_PAYABLE": "ضريبة الخصم من المنبع المستحقة الدفع",
       "TAX_PAYABLE_OTHER": "ضرائب أخرى مستحقة الدفع",
       "TAX_EXPENSE_NONRECOVERABLE": "مصروف الضريبة غير القابلة للاسترداد",
-      "INCOME_TAX_PAYABLE_EMPLOYEES": "ضريبة دخل الرواتب المستحقة الدفع"
+      "INCOME_TAX_PAYABLE_EMPLOYEES": "ضريبة دخل الرواتب المستحقة الدفع",
+      "EMPLOYEE_ADVANCES": "سلف الموظفين",
+      "EMPLOYEE_LOANS": "قروض الموظفين",
+      "EXPENSE_CLAIMS_PAYABLE": "مطالبات المصروفات المستحقة الدفع"
     },
     "sourceTypes": {
       "manual": "قيد يدوي",

@@ -285,3 +285,71 @@ export async function disableHrLeave(orgId: string): Promise<void> {
     "integration test: disable hr_leave for leave tests"
   )
 }
+
+/**
+ * Enables the `hr_expenses` product module for one organization in
+ * the test DB (HR 07, #470). Fresh orgs have it locked, so expense
+ * writes return 403 HR_*_MODULE_DISABLED until it is enabled.
+ */
+export async function enableHrExpenses(orgId: string): Promise<void> {
+  await setModuleOverride(
+    orgId,
+    "module.hr_expenses",
+    true,
+    "integration test: enable hr_expenses for expenses tests"
+  )
+}
+
+/** Disables the `hr_expenses` product module for one organization. */
+export async function disableHrExpenses(orgId: string): Promise<void> {
+  await setModuleOverride(
+    orgId,
+    "module.hr_expenses",
+    false,
+    "integration test: disable hr_expenses for expenses tests"
+  )
+}
+
+/**
+ * Enables the `accounting` product module for one organization in the
+ * test DB. Fresh orgs have it locked; expense approvals, reimbursements,
+ * advance gives/settles/recovers and loan disbursements check the
+ * accounting state before posting and surface
+ * JOURNAL_NOT_POSTED_MODULE_OFF while it is off.
+ */
+export async function enableAccounting(orgId: string): Promise<void> {
+  await setModuleOverride(
+    orgId,
+    "module.accounting",
+    true,
+    "integration test: enable accounting for expenses tests"
+  )
+}
+
+/** Disables the `accounting` product module for one organization. */
+export async function disableAccounting(orgId: string): Promise<void> {
+  await setModuleOverride(
+    orgId,
+    "module.accounting",
+    false,
+    "integration test: disable accounting for expenses tests"
+  )
+}
+
+/**
+ * Enables accounting for one organization AND seeds its chart of
+ * accounts, so expense postings can land journals. Fresh orgs get no
+ * chart at creation; `initializeChartOfAccounts` is idempotent and
+ * skips accounts that already exist.
+ */
+export async function enableAccountingForPosting(
+  orgId: string,
+): Promise<void> {
+  await enableAccounting(orgId)
+  const { getAccountingService } = await import(
+    "../modules/accounting/deps.js"
+  )
+  await db.transaction(async (tx) => {
+    await getAccountingService().initializeChartOfAccounts(orgId, tx)
+  })
+}

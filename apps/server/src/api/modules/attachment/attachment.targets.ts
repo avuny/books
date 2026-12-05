@@ -3,6 +3,7 @@ import {
   type Tx,
   and,
   eq,
+  hrExpenseClaims,
   salesInvoices,
   items,
   vendorBills,
@@ -56,6 +57,20 @@ export const ATTACHMENT_TARGETS: Partial<
         .select({ id: items.id })
         .from(items)
         .where(and(eq(items.orgId, orgId), eq(items.id, id)))
+      return !!r
+    },
+  },
+  // HR expenses (issue #470): receipts attach to a claim. Reading or
+  // downloading a receipt needs `read` on the claim; adding, deleting
+  // or restoring needs `update`. No file bytes live in HR tables.
+  hr_expense_claim: {
+    read: "read:hr-expense-claim",
+    write: "update:hr-expense-claim",
+    async exists(db, orgId, id) {
+      const [r] = await db
+        .select({ id: hrExpenseClaims.id })
+        .from(hrExpenseClaims)
+        .where(and(eq(hrExpenseClaims.orgId, orgId), eq(hrExpenseClaims.id, id)))
       return !!r
     },
   },

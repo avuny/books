@@ -666,6 +666,13 @@
       "when": 1796489189620,
       "tag": "0094_org_business_applications",
       "breakpoints": true
+    },
+    {
+      "idx": 95,
+      "version": "7",
+      "when": 1796492291635,
+      "tag": "0095_hr_expenses",
+      "breakpoints": true
     }
   ]
 }

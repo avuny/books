@@ -66,6 +66,9 @@ export const DEFAULT_ACCOUNTS = [
   account({ code: "1170", name: "Supplier Advances", systemKey: "SUPPLIER_ADVANCES", type: "ASSET", parentSystemKey: "CURRENT_ASSETS", allowPosting: true }),
   account({ code: "1180", name: "Prepaid Expenses", systemKey: "PREPAID_EXPENSES", type: "ASSET", parentSystemKey: "CURRENT_ASSETS", allowPosting: true }),
   account({ code: "1190", name: "Withholding Tax Receivable", systemKey: "WITHHOLDING_TAX_RECEIVABLE", type: "ASSET", parentSystemKey: "CURRENT_ASSETS", allowPosting: true, skipWhenCodeTaken: true }),
+  // HR expenses (issue #470): cash advances and loans given to employees are assets.
+  account({ code: "1195", name: "Employee Advances", systemKey: "EMPLOYEE_ADVANCES", type: "ASSET", parentSystemKey: "CURRENT_ASSETS", allowPosting: true }),
+  account({ code: "1196", name: "Employee Loans", systemKey: "EMPLOYEE_LOANS", type: "ASSET", parentSystemKey: "CURRENT_ASSETS", allowPosting: true }),
   account({ code: "1200", name: "Non-Current Assets", systemKey: "NON_CURRENT_ASSETS", type: "ASSET", parentSystemKey: "ASSETS", allowPosting: false }),
   account({ code: "1210", name: "Fixed Assets", systemKey: "FIXED_ASSETS", type: "ASSET", parentSystemKey: "NON_CURRENT_ASSETS", allowPosting: true }),
   account({ code: "1220", name: "Accumulated Depreciation", systemKey: "ACCUMULATED_DEPRECIATION", type: "ASSET", normalBalance: "CREDIT", parentSystemKey: "NON_CURRENT_ASSETS", allowPosting: true }),
@@ -80,6 +83,8 @@ export const DEFAULT_ACCOUNTS = [
   account({ code: "2150", name: "Withholding Tax Payable", systemKey: "WITHHOLDING_TAX_PAYABLE", type: "LIABILITY", parentSystemKey: "CURRENT_LIABILITIES", allowPosting: true, skipWhenCodeTaken: true }),
   account({ code: "2160", name: "Other Taxes Payable", systemKey: "TAX_PAYABLE_OTHER", type: "LIABILITY", parentSystemKey: "CURRENT_LIABILITIES", allowPosting: true, skipWhenCodeTaken: true }),
   account({ code: "2170", name: "Payroll Income Tax Payable", systemKey: "INCOME_TAX_PAYABLE_EMPLOYEES", type: "LIABILITY", parentSystemKey: "CURRENT_LIABILITIES", allowPosting: true, skipWhenCodeTaken: true }),
+  // HR expenses (issue #470): approved claims not yet reimbursed are a liability.
+  account({ code: "2180", name: "Expense Claims Payable", systemKey: "EXPENSE_CLAIMS_PAYABLE", type: "LIABILITY", parentSystemKey: "CURRENT_LIABILITIES", allowPosting: true }),
   account({ code: "2200", name: "Long-Term Liabilities", systemKey: "LONG_TERM_LIABILITIES", type: "LIABILITY", parentSystemKey: "LIABILITIES", allowPosting: false }),
   account({ code: "2210", name: "Long-Term Loans", systemKey: "LONG_TERM_LOANS", type: "LIABILITY", parentSystemKey: "LONG_TERM_LIABILITIES", allowPosting: true }),
 
@@ -187,6 +192,10 @@ export const DEFAULT_ACCOUNT_MAPPINGS = [
   { key: "TAX_PAYABLE_OTHER", accountSystemKey: "TAX_PAYABLE_OTHER" },
   { key: "TAX_EXPENSE_NONRECOVERABLE", accountSystemKey: "TAX_EXPENSE_NONRECOVERABLE" },
   { key: "INCOME_TAX_PAYABLE_EMPLOYEES", accountSystemKey: "INCOME_TAX_PAYABLE_EMPLOYEES" },
+  // HR expenses (issue #470).
+  { key: "EMPLOYEE_ADVANCES", accountSystemKey: "EMPLOYEE_ADVANCES" },
+  { key: "EMPLOYEE_LOANS", accountSystemKey: "EMPLOYEE_LOANS" },
+  { key: "EXPENSE_CLAIMS_PAYABLE", accountSystemKey: "EXPENSE_CLAIMS_PAYABLE" },
 ] as const satisfies readonly DefaultAccountMappingDefinition[]
 
 /**
@@ -237,6 +246,9 @@ export const ACCOUNT_MAPPING_ALLOWED_TYPES = {
   TAX_PAYABLE_OTHER: ["LIABILITY"],
   TAX_EXPENSE_NONRECOVERABLE: ["EXPENSE"],
   INCOME_TAX_PAYABLE_EMPLOYEES: ["LIABILITY"],
+  EMPLOYEE_ADVANCES: ["ASSET"],
+  EMPLOYEE_LOANS: ["ASSET"],
+  EXPENSE_CLAIMS_PAYABLE: ["LIABILITY"],
 } as const satisfies Record<AccountMappingKey, readonly AccountType[]>
 
 /**
