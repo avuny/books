@@ -39,6 +39,9 @@ const MODULES_DIR = path.dirname(fileURLToPath(import.meta.url))
  */
 const INFRA_DIRS = new Set([
   "admin",
+  // Code-owned app catalog snapshots (Business Applications SPEC 5.3): seed-owned
+  // reference data, not a switchable product module.
+  "business-applications",
   // Shared file attachments (docs/modules/attachments/SPEC.md): a cross-cutting service, gated by its own feature switch.
   "attachment",
   "data-exchange",

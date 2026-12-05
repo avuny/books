@@ -28,7 +28,7 @@ describe("syncAppCatalogSnapshots", () => {
 
     const snapshots = await db.select().from(appCatalogSnapshots)
     expect(snapshots).toHaveLength(1)
-    expect(snapshots[0].isCurrent).toBe(true)
+    expect(snapshots[0]!.isCurrent).toBe(true)
 
     const moduleRows = await db
       .select()
@@ -59,9 +59,9 @@ describe("syncAppCatalogSnapshots", () => {
   it("changed catalog: new generation, pointer moves, removed keys retire", async () => {
     const first = await syncAppCatalogSnapshots(db)
 
-    const removedKey = APP_MODULE_CATALOG[0].key
+    const removedKey = APP_MODULE_CATALOG[0]!.key
     const changed = {
-      ...APP_MODULE_CATALOG[1],
+      ...APP_MODULE_CATALOG[1]!,
       description: { en: "Changed description", ar: "وصف معدّل" },
     }
     const nextModules = [
@@ -93,7 +93,7 @@ describe("syncAppCatalogSnapshots", () => {
     expect(rows).toHaveLength(nextModules.length + 1)
     const retired = rows.filter((r) => r.status === "retired")
     expect(retired.map((r) => r.key)).toEqual([removedKey])
-    expect((retired[0].entry as { key: string }).key).toBe(removedKey)
+    expect((retired[0]!.entry as { key: string }).key).toBe(removedKey)
     const changedRow = rows.find((r) => r.key === changed.key)!
     expect((changedRow.entry as { description: { en: string } }).description.en).toBe(
       "Changed description"
@@ -108,6 +108,6 @@ describe("syncAppCatalogSnapshots", () => {
     const oldChanged = oldRows.find((r) => r.key === changed.key)!
     expect(
       (oldChanged.entry as { description: { en: string } }).description.en
-    ).toBe(APP_MODULE_CATALOG[1].description.en)
+    ).toBe(APP_MODULE_CATALOG[1]!.description.en)
   })
 })

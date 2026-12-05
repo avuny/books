@@ -104,6 +104,9 @@ export async function syncAppCatalogSnapshots(
         isCurrent: true,
       })
       .returning()
+    if (!snapshot) {
+      throw new Error("app-catalog snapshot insert returned no row")
+    }
 
     const moduleRows = [
       ...modules.map((entry) => ({
