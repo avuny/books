@@ -33,6 +33,7 @@ i18n
       "dashboard",
       "data-exchange",
       "employee",
+      "expenses",
       "inventory-adjustment",
       "inventory-costing",
       "inventory-transfer",

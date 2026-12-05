@@ -491,6 +491,7 @@ export const APP_MODES: readonly AppModeDef[] = [
     sections: [
       { id: "directory", label: { en: "Directory", ar: "الدليل" } },
       { id: "time", label: { en: "Time", ar: "الوقت" } },
+      { id: "money", label: { en: "Money", ar: "المال" } },
     ],
     destinations: [
       {
@@ -585,6 +586,30 @@ export const APP_MODES: readonly AppModeDef[] = [
         label: { en: "Leave types", ar: "أنواع الإجازات" },
         icon: "tags",
         permissionKeys: ["read:hr-leave-type"],
+        ready: { web: true, mobile: false },
+        primaryForModule: true,
+        offline: "online_only",
+      },
+      {
+        id: "people.expense-claims",
+        section: "money",
+        module: "hr_expense_claim",
+        route: "/hr/expenses",
+        label: { en: "Expense claims", ar: "مطالبات المصروفات" },
+        icon: "receipt",
+        permissionKeys: ["read:hr-expense-claim"],
+        ready: { web: true, mobile: false },
+        primaryForModule: true,
+        offline: "online_only",
+      },
+      {
+        id: "people.advances-loans",
+        section: "money",
+        module: "hr_loan",
+        route: "/hr/loans",
+        label: { en: "Advances and loans", ar: "السلف والقروض" },
+        icon: "hand-coins",
+        permissionKeys: ["read:hr-loan"],
         ready: { web: true, mobile: false },
         primaryForModule: true,
         offline: "online_only",
