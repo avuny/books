@@ -23,6 +23,10 @@ export const AssemblyCostTypeDtoSchema = z.object({
   isActive: z.boolean(),
   isDefault: z.boolean(),
   notes: z.string().nullable(),
+  /** Ledger expense account the absorbed cost is posted to (SPEC R5). Null until the organization sets one. */
+  expenseAccountId: id.nullable(),
+  expenseAccountCode: z.string().nullable(),
+  expenseAccountName: z.string().nullable(),
   createdAt: timestamp,
   updatedAt: timestamp,
 })
@@ -34,6 +38,7 @@ export const CreateAssemblyCostTypeSchema = z.object({
   defaultRateMinor: rateMinor.nullish(),
   unitLabel: z.string().trim().max(ASSEMBLY_COST_TYPE_UNIT_LABEL_MAX_LENGTH).nullish(),
   notes: z.string().trim().max(ASSEMBLY_COST_TYPE_NOTES_MAX_LENGTH).nullish(),
+  expenseAccountId: id.nullish(),
 })
 export type CreateAssemblyCostTypeInput = z.infer<typeof CreateAssemblyCostTypeSchema>
 
@@ -45,6 +50,8 @@ export const UpdateAssemblyCostTypeSchema = z
     defaultRateMinor: rateMinor.nullish(),
     unitLabel: z.string().trim().max(ASSEMBLY_COST_TYPE_UNIT_LABEL_MAX_LENGTH).nullish(),
     notes: z.string().trim().max(ASSEMBLY_COST_TYPE_NOTES_MAX_LENGTH).nullish(),
+    /** Send null to clear the account, omit to leave it unchanged. */
+    expenseAccountId: id.nullish(),
     isActive: z.boolean().optional(),
   })
   .refine((v) => Object.keys(v).length > 0, "At least one field must be provided for update")
