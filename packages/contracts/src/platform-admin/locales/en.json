@@ -381,7 +381,7 @@
   },
   "registry": {
     "title": "Registry",
-    "description": "What the code defines: tenant modules and actions, the sidebar, and platform permissions. Read only. Changes are made in the registry and shipped with a seed.",
+    "description": "What the code defines: tenant modules and actions, the sidebar, and platform permissions. Module names and descriptions can be overridden here; everything else is read only and changes in the registry, shipped with a seed.",
     "sidebar": "Sidebar",
     "modules": "Tenant modules and actions",
     "platform": "Platform permissions",
@@ -391,7 +391,8 @@
       "actions": "Actions",
       "path": "Path",
       "label": "Label",
-      "icon": "Icon"
+      "icon": "Icon",
+      "name": "Display name"
     },
     "grantable": "grantable",
     "logged": "logged as {{event}}",
@@ -416,6 +417,17 @@
       "edit": "Edit",
       "overridden": "Overridden",
       "stale": "Stale: the registry no longer has this key"
+    },
+    "moduleOverride": {
+      "title": "Edit {{module}}",
+      "description": "Changes how this module is named and described for every organization. Empty fields use the registry value. It never changes which actions exist or who holds them.",
+      "nameEn": "Name (English)",
+      "nameAr": "Name (Arabic)",
+      "descriptionEn": "Description (English)",
+      "descriptionAr": "Description (Arabic)",
+      "noPermission": "Text only. No permission, action or grant changes.",
+      "reset": "Reset to registry",
+      "save": "Save"
     }
   },
   "seedChange": {
