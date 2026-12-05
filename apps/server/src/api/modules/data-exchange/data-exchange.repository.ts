@@ -257,6 +257,7 @@ export function createDataExchangeRepository({ db }: { db: DB }): DataExchangeRe
     async saveExecution(orgId, jobId, results, tx) {
       let created = 0
       let updated = 0
+      let unchanged = 0
       let failed = 0
       for (const r of results) {
         await ex(tx)
@@ -275,6 +276,7 @@ export function createDataExchangeRepository({ db }: { db: DB }): DataExchangeRe
           .where(and(eq(importRows.orgId, orgId), eq(importRows.jobId, jobId), eq(importRows.id, r.id)))
         if (!r.ok) failed++
         else if (r.action === "CREATE") created++
+        else if (r.action === "UNCHANGED") unchanged++
         else updated++
       }
       await ex(tx)
@@ -282,6 +284,7 @@ export function createDataExchangeRepository({ db }: { db: DB }): DataExchangeRe
         .set({
           createdCount: sql`${importJobs.createdCount} + ${created}`,
           updatedCount: sql`${importJobs.updatedCount} + ${updated}`,
+          unchangedCount: sql`${importJobs.unchangedCount} + ${unchanged}`,
           failedCount: sql`${importJobs.failedCount} + ${failed}`,
           lastAdvanceAt: new Date(),
           updatedAt: new Date(),

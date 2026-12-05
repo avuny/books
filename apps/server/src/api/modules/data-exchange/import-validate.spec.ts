@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { MappingDefinitionSchema } from "@avuny/contracts"
 import { unitsDescriptor } from "./descriptors/units.js"
+import { itemsDescriptor } from "./descriptors/items.js"
 import { accountsDescriptor } from "./descriptors/simple.js"
 import { validateRow } from "./import-validate.js"
 
@@ -34,6 +35,31 @@ describe("validateRow", () => {
     expect(validateRow({ ...base, cells: c, existingKeys: existing }).issues[0]?.code).toBe("IMPORT_DUPLICATE_EXISTING")
     expect(validateRow({ ...base, cells: c, existingKeys: existing, mode: "UPSERT" }).action).toBe("UPDATE")
     expect(validateRow({ ...base, cells: c, mode: "UPDATE_ONLY" }).issues[0]?.code).toBe("IMPORT_NOT_FOUND")
+  })
+})
+
+describe("validateRow unchanged (AC9)", () => {
+  // An unchanged row is an update row that happens to leave required create fields blank,
+  // so it must validate against the partial update shape, never the full create schema.
+  const itemMapping = MappingDefinitionSchema.parse({
+    version: 1,
+    entity: "item",
+    source: {},
+    format: {},
+    rules: ["sku", "description"].map((t) => ({ target: t, from: { column: t }, steps: [], onEmpty: "error" })),
+  })
+  const itemBase = { descriptor: itemsDescriptor, mapping: itemMapping, headers: ["sku", "description"], seenKeys: new Set<string>(), existingKeys: new Set<string>(), mode: "UPSERT" as const }
+  it("a row matched by sku with only an unchanged description validates as UNCHANGED, not INVALID", () => {
+    const id = "11111111-1111-4111-8111-111111111111"
+    const r = validateRow({
+      ...itemBase,
+      cells: ["SKU-1", "same text"],
+      // Item sku match keys are case-insensitive (lowercased).
+      matchIds: new Map([["sku:sku-1", id]]),
+      existingValues: new Map([["sku:sku-1", { name: "Widget", sku: "SKU-1", description: "same text" }]]),
+    })
+    expect(r.action).toBe("UNCHANGED")
+    expect(r.issues).toEqual([])
   })
 })
 
