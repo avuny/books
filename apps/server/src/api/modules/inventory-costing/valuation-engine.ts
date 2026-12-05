@@ -139,10 +139,24 @@ export function createValuationEngine(deps: { costing: InventoryCostingService; 
         let inheritedFrom = input.inherited?.valueMinor
         let sourceEntryId: string | null = null
         if (input.cost?.source === "INHERITED" && input.cost.sourceEntryId) {
-          const lookup = await wacOf().inheritedValueFor(input.orgId, input.itemId, input.cost.sourceEntryId, input.quantity, tx)
-          if (!lookup.ok) return lookup
-          inheritedFrom = lookup.valueMinor
           sourceEntryId = input.cost.sourceEntryId
+          if (inheritedFrom === undefined) {
+            const lookup = await wacOf().inheritedValueFor(input.orgId, input.itemId, sourceEntryId, input.quantity, tx)
+            if (!lookup.ok) return lookup
+            inheritedFrom = lookup.valueMinor
+          } else {
+            // A sale return passes the value it sold at (R13). The engine keeps its own sum only as
+            // the cap: the source cannot give out more than it holds, whatever the caller says.
+            const fits = await wacOf().assertInheritedFits(
+              input.orgId,
+              input.itemId,
+              sourceEntryId,
+              input.quantity,
+              inheritedFrom,
+              tx
+            )
+            if (!fits.ok) return fits
+          }
         }
         const res = determineCost(input.cost, input.quantity, inheritedFrom)
         if (!res.ok) return code(res.error)
