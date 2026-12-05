@@ -110,4 +110,35 @@ describe("syncAppCatalogSnapshots", () => {
       (oldChanged.entry as { description: { en: string } }).description.en
     ).toBe(APP_MODULE_CATALOG[1]!.description.en)
   })
+
+  it("a hash seen before reinstates its generation instead of colliding", async () => {
+    // The suite shares one migrated database, so assert on ids and deltas.
+    const before = (await db.select().from(appCatalogSnapshots)).length
+    const first = await syncAppCatalogSnapshots(db)
+
+    const nextModules = APP_MODULE_CATALOG.slice(1)
+    const nextVersion = appCatalogVersion(nextModules, APP_WIDGET_CATALOG)
+    const second = await syncAppCatalogSnapshots(db, {
+      version: nextVersion,
+      modules: nextModules,
+    })
+    expect(second.status).toBe("created")
+
+    // The catalog reverts to the first hash: reuse the immutable generation.
+    const third = await syncAppCatalogSnapshots(db)
+    expect(third.status).toBe("reinstated")
+    expect(third.snapshotId).toBe(first.snapshotId)
+
+    const snapshots = await db.select().from(appCatalogSnapshots)
+    expect(snapshots).toHaveLength(before + 1)
+    const byId = new Map(snapshots.map((s) => [s.id, s]))
+    expect(byId.get(first.snapshotId)!.isCurrent).toBe(true)
+    expect(byId.get(second.snapshotId)!.isCurrent).toBe(false)
+
+    // Idempotent again on the same hash.
+    const fourth = await syncAppCatalogSnapshots(db)
+    expect(fourth.status).toBe("unchanged")
+    expect(fourth.snapshotId).toBe(first.snapshotId)
+    expect(await db.select().from(appCatalogSnapshots)).toHaveLength(before + 1)
+  })
 })
