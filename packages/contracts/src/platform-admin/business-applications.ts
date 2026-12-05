@@ -214,3 +214,161 @@ export const BaVersionDetailSchema = BaVersionSummarySchema.extend({
   lastValidationReport: z.array(BaValidationProblemSchema).nullable(),
 })
 export type BaVersionDetail = z.infer<typeof BaVersionDetailSchema>
+
+/* ---------- publish validation (SPEC 6.2) ---------- */
+
+import {
+  APP_MODULE_CATALOG,
+  APP_WIDGET_CATALOG,
+} from "../app-catalog/catalog.js"
+import type {
+  AppModuleCatalogEntry,
+  AppWidgetCatalogEntry,
+} from "../app-catalog/types.js"
+
+/** The draft composition the validator checks. Keys are the stable mode/section keys. */
+export interface BaVersionComposition {
+  moduleKeys: readonly string[]
+  modes: readonly {
+    key: string
+    isDefault: boolean
+    retired: boolean
+  }[]
+  sections: readonly { modeKey: string; key: string }[]
+  moduleAssignments: readonly {
+    modeKey: string
+    sectionKey: string
+    moduleKey: string
+  }[]
+  widgetAssignments: readonly {
+    modeKey: string
+    widgetKey: string
+    size: string
+  }[]
+}
+
+/**
+ * Validates a full draft composition against the code-owned catalog (SPEC 6.2,
+ * issue #733 scope 8). Returns every problem; an empty list publishes.
+ * TODO(#780): validate against the pinned catalog SNAPSHOT and record the
+ * snapshot id on publish, once the seed slice lands. Until then the live code
+ * catalog is the validation source and no snapshot id is stored.
+ */
+export function validateBaVersionComposition(
+  composition: BaVersionComposition,
+  modules: readonly AppModuleCatalogEntry[] = APP_MODULE_CATALOG,
+  widgets: readonly AppWidgetCatalogEntry[] = APP_WIDGET_CATALOG
+): BaValidationProblem[] {
+  const out: BaValidationProblem[] = []
+  const moduleByKey = new Map(modules.map((m) => [m.key, m]))
+  const widgetByKey = new Map(widgets.map((w) => [w.key, w]))
+
+  for (const key of composition.moduleKeys) {
+    if (!moduleByKey.has(key))
+      out.push({ path: `allow-list:${key}`, problem: "unknown catalog module key" })
+  }
+
+  if (composition.modes.length === 0)
+    out.push({ path: "modes", problem: "a version needs at least one mode" })
+
+  const activeModes = composition.modes.filter((m) => !m.retired)
+  const modeKeys = new Set<string>()
+  for (const mode of composition.modes) {
+    if (modeKeys.has(mode.key))
+      out.push({ path: `mode:${mode.key}`, problem: "duplicate mode key" })
+    modeKeys.add(mode.key)
+  }
+  const defaults = activeModes.filter((m) => m.isDefault)
+  if (activeModes.length > 0 && defaults.length === 0)
+    out.push({ path: "modes", problem: "no default/fallback mode is set" })
+  if (defaults.length > 1)
+    out.push({
+      path: "modes",
+      problem: `more than one default mode (${defaults.map((m) => m.key).join(", ")})`,
+    })
+  for (const d of defaults)
+    if (d.retired)
+      out.push({ path: `mode:${d.key}`, problem: "a retired mode cannot be the fallback" })
+
+  const sectionsByMode = new Map<string, Set<string>>()
+  const sectionHasAssignment = new Set<string>()
+  for (const s of composition.sections) {
+    if (!modeKeys.has(s.modeKey)) {
+      out.push({
+        path: `section:${s.modeKey}/${s.key}`,
+        problem: `section names an unknown mode ${s.modeKey}`,
+      })
+      continue
+    }
+    const seen = sectionsByMode.get(s.modeKey) ?? new Set<string>()
+    if (seen.has(s.key))
+      out.push({
+        path: `section:${s.modeKey}/${s.key}`,
+        problem: "duplicate section key in the mode",
+      })
+    seen.add(s.key)
+    sectionsByMode.set(s.modeKey, seen)
+  }
+
+  const assignedInMode = new Map<string, Set<string>>()
+  for (const a of composition.moduleAssignments) {
+    const path = `module:${a.modeKey}/${a.sectionKey}/${a.moduleKey}`
+    const sections = sectionsByMode.get(a.modeKey)
+    if (!sections?.has(a.sectionKey)) {
+      out.push({ path, problem: "assignment names an unknown section" })
+      continue
+    }
+    sectionHasAssignment.add(`${a.modeKey}/${a.sectionKey}`)
+    const entry = moduleByKey.get(a.moduleKey)
+    if (!entry) {
+      out.push({ path, problem: "unknown catalog module key" })
+      continue
+    }
+    if (entry.status === "retired")
+      out.push({ path, problem: "a retired catalog module cannot publish" })
+    if (!composition.moduleKeys.includes(a.moduleKey))
+      out.push({ path, problem: "module is outside the application allow-list" })
+    const inMode = assignedInMode.get(a.modeKey) ?? new Set<string>()
+    if (inMode.has(a.moduleKey))
+      out.push({
+        path,
+        problem: "module appears twice in one mode; duplicates are only allowed across modes",
+      })
+    inMode.add(a.moduleKey)
+    assignedInMode.set(a.modeKey, inMode)
+  }
+
+  for (const s of composition.sections) {
+    if (
+      modeKeys.has(s.modeKey) &&
+      !sectionHasAssignment.has(`${s.modeKey}/${s.key}`)
+    )
+      out.push({
+        path: `section:${s.modeKey}/${s.key}`,
+        problem: "orphan section: no module is assigned to it",
+      })
+  }
+
+  for (const w of composition.widgetAssignments) {
+    const path = `widget:${w.modeKey}/${w.widgetKey}`
+    if (!modeKeys.has(w.modeKey)) {
+      out.push({ path, problem: `widget names an unknown mode ${w.modeKey}` })
+      continue
+    }
+    const entry = widgetByKey.get(w.widgetKey)
+    if (!entry) {
+      out.push({ path, problem: "unknown catalog widget key" })
+      continue
+    }
+    if (entry.status === "retired")
+      out.push({ path, problem: "a retired catalog widget cannot publish" })
+    if (!(entry.sizes as readonly string[]).includes(w.size))
+      out.push({
+        path,
+        problem: `size ${w.size} is not supported by the widget (supports ${entry.sizes.join(", ")})`,
+      })
+  }
+
+  return out
+}
+

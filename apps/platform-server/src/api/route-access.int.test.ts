@@ -35,6 +35,7 @@ import { PLATFORM_AUDIT_ROUTE_ACCESS } from "./modules/platform-audit/platform-a
 import { PLATFORM_USER_ROUTE_ACCESS } from "./modules/platform-user/platform-user.permissions.js"
 import { PLATFORM_SEED_CHANGE_ROUTE_ACCESS } from "./modules/platform-seed-change/platform-seed-change.permissions.js"
 import { PLATFORM_PLAN_ROUTE_ACCESS } from "./modules/platform-plan/platform-plan.permissions.js"
+import { PLATFORM_BUSINESS_APPLICATION_ROUTE_ACCESS } from "./modules/platform-business-application/platform-business-application.permissions.js"
 import { PLATFORM_ROLE_ROUTE_ACCESS } from "./modules/platform-role/platform-role.permissions.js"
 
 /**
@@ -187,6 +188,7 @@ const ROUTE_ACCESS: Record<string, PlatformRouteAccess> = {
   ...PLATFORM_ADMIN_ROUTE_ACCESS,
   ...PLATFORM_ROLE_ROUTE_ACCESS,
   ...PLATFORM_PLAN_ROUTE_ACCESS,
+  ...PLATFORM_BUSINESS_APPLICATION_ROUTE_ACCESS,
   ...PLATFORM_REGISTRY_ROUTE_ACCESS,
   ...PLATFORM_SEED_CHANGE_ROUTE_ACCESS,
   ...PLATFORM_ORGANIZATION_ROUTE_ACCESS,

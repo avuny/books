@@ -1,0 +1,1397 @@
+import { and, asc, eq, max, ne } from "@avuny/db"
+import {
+  businessApplicationModes,
+  businessApplicationVersionModes,
+  businessApplicationVersionModuleAssignments,
+  businessApplicationVersionModules,
+  businessApplicationVersions,
+  businessApplicationVersionSections,
+  businessApplicationVersionWidgetAssignments,
+  businessApplications,
+  type DB,
+  type PlatformAdmin,
+} from "@avuny/db"
+import {
+  APP_MODULE_CATALOG,
+  APP_WIDGET_CATALOG,
+} from "@avuny/contracts/app-catalog"
+import {
+  PLATFORM_AUDIT_ACTIONS,
+  PlatformBusinessApplicationErrorCode as Code,
+  validateBaVersionComposition,
+  type BaApplicationSummary,
+  type BaModeUpsert,
+  type BaSectionUpsert,
+  type BaValidationProblem,
+  type BaVersionComposition,
+  type BaVersionDetail,
+  type BaVersionSummary,
+  type PlatformBaApplicationClone,
+  type PlatformBaApplicationCreate,
+  type PlatformBaApplicationUpdate,
+} from "@avuny/contracts/platform-admin"
+import { fail, ok, type Result } from "@avuny/utils"
+import { writePlatformAudit } from "../platform-auth/platform-auth.audit.js"
+import type { RequestContext } from "../platform-auth/platform-auth.service.js"
+
+/**
+ * Business Application editor service (#733, SPEC sections 3, 6 and 7). Platform
+ * admins compose the code-owned catalog (`app-catalog`) into applications and
+ * publish immutable numbered versions. The editor never creates routes,
+ * permissions, products or widgets; it selects registered keys (SPEC 2.1).
+ *
+ * TODO(#780): publish must validate against the pinned catalog SNAPSHOT and store
+ * the snapshot id on the version. Until the seed slice lands, validation runs
+ * against the live code catalog and no snapshot id is stored. Do not invent a
+ * temporary shape.
+ */
+
+type R<T> = Result<T, Code>
+
+const Ctx = { resource: "platform-business-application" }
+
+/* ---------- mappers ---------- */
+
+const toApplicationSummary = (
+  r: typeof businessApplications.$inferSelect
+): BaApplicationSummary => ({
+  id: r.id,
+  key: r.key,
+  label: { en: r.labelEn, ar: r.labelAr },
+  description: { en: r.descriptionEn, ar: r.descriptionAr },
+  icon: r.icon,
+  status: r.status,
+  createdAt: r.createdAt.toISOString(),
+  updatedAt: r.updatedAt.toISOString(),
+})
+
+const toVersionSummary = (
+  r: typeof businessApplicationVersions.$inferSelect
+): BaVersionSummary => ({
+  id: r.id,
+  applicationId: r.applicationId,
+  status: r.status,
+  versionNumber: r.versionNumber,
+  publishReason: r.publishReason,
+  publishedAt: r.publishedAt?.toISOString() ?? null,
+  publishedBy: r.publishedBy,
+  createdAt: r.createdAt.toISOString(),
+  updatedAt: r.updatedAt.toISOString(),
+})
+
+/* ---------- loads ---------- */
+
+async function loadApplication(db: DB, applicationId: string) {
+  const rows = await db
+    .select()
+    .from(businessApplications)
+    .where(eq(businessApplications.id, applicationId))
+    .limit(1)
+  return rows[0] ?? null
+}
+
+async function loadVersion(db: DB, versionId: string) {
+  const rows = await db
+    .select()
+    .from(businessApplicationVersions)
+    .where(eq(businessApplicationVersions.id, versionId))
+    .limit(1)
+  return rows[0] ?? null
+}
+
+/** The editable draft, or null when none exists. */
+async function loadDraft(db: DB, applicationId: string) {
+  const rows = await db
+    .select()
+    .from(businessApplicationVersions)
+    .where(
+      and(
+        eq(businessApplicationVersions.applicationId, applicationId),
+        eq(businessApplicationVersions.status, "draft")
+      )
+    )
+    .limit(1)
+  return rows[0] ?? null
+}
+
+/** The composition of one version, keyed by stable mode/section keys. */
+async function loadComposition(db: DB, versionId: string) {
+  const moduleRows = await db
+    .select()
+    .from(businessApplicationVersionModules)
+    .where(eq(businessApplicationVersionModules.versionId, versionId))
+  const modeRows = await db
+    .select({
+      versionMode: businessApplicationVersionModes,
+      identity: businessApplicationModes,
+    })
+    .from(businessApplicationVersionModes)
+    .innerJoin(
+      businessApplicationModes,
+      eq(businessApplicationVersionModes.modeId, businessApplicationModes.id)
+    )
+    .where(eq(businessApplicationVersionModes.versionId, versionId))
+    .orderBy(asc(businessApplicationVersionModes.sortOrder))
+  const versionModeIds = modeRows.map((r) => r.versionMode.id)
+  const sectionRows = versionModeIds.length
+    ? await db
+        .select()
+        .from(businessApplicationVersionSections)
+        .orderBy(asc(businessApplicationVersionSections.sortOrder))
+    : []
+  const sections = sectionRows.filter((s) =>
+    versionModeIds.includes(s.versionModeId)
+  )
+  const sectionIds = sections.map((s) => s.id)
+  const assignmentRows = sectionIds.length
+    ? await db
+        .select()
+        .from(businessApplicationVersionModuleAssignments)
+        .orderBy(asc(businessApplicationVersionModuleAssignments.sortOrder))
+    : []
+  const assignments = assignmentRows.filter((a) =>
+    sectionIds.includes(a.versionSectionId)
+  )
+  const widgetRows = versionModeIds.length
+    ? await db
+        .select()
+        .from(businessApplicationVersionWidgetAssignments)
+        .orderBy(asc(businessApplicationVersionWidgetAssignments.sortOrder))
+    : []
+  const widgets = widgetRows.filter((w) =>
+    versionModeIds.includes(w.versionModeId)
+  )
+
+  const modeKeyById = new Map(
+    modeRows.map((r) => [r.versionMode.id, r.identity.key] as const)
+  )
+  const sectionById = new Map(
+    sections.map((s) => [s.id, { key: s.key, modeId: s.versionModeId }] as const)
+  )
+
+  return {
+    moduleKeys: moduleRows.map((m) => m.moduleKey),
+    modes: modeRows.map((r) => ({
+      key: r.identity.key,
+      label: { en: r.versionMode.labelEn, ar: r.versionMode.labelAr },
+      icon: r.versionMode.icon,
+      order: r.versionMode.sortOrder,
+      layout: r.versionMode.layout,
+      isDefault: r.versionMode.isDefault,
+      retired: r.identity.status === "retired",
+    })),
+    sections: sections.map((s) => ({
+      modeKey: modeKeyById.get(s.versionModeId) ?? "",
+      key: s.key,
+      label: { en: s.labelEn, ar: s.labelAr },
+      icon: s.icon,
+      order: s.sortOrder,
+    })),
+    moduleAssignments: assignments.map((a) => {
+      const section = sectionById.get(a.versionSectionId)
+      return {
+        modeKey: section ? (modeKeyById.get(section.modeId) ?? "") : "",
+        sectionKey: section?.key ?? "",
+        moduleKey: a.moduleKey,
+        order: a.sortOrder,
+      }
+    }),
+    widgetAssignments: widgets.map((w) => ({
+      modeKey: modeKeyById.get(w.versionModeId) ?? "",
+      widgetKey: w.widgetKey,
+      size: w.size,
+      order: w.sortOrder,
+    })),
+  }
+}
+
+async function loadVersionDetail(
+  db: DB,
+  version: typeof businessApplicationVersions.$inferSelect
+): Promise<BaVersionDetail> {
+  const composition = await loadComposition(db, version.id)
+  return {
+    ...toVersionSummary(version),
+    ...composition,
+    lastValidationReport: version.lastValidationReport ?? null,
+  }
+}
+
+/* ---------- application CRUD ---------- */
+
+export async function listApplications(
+  db: DB
+): Promise<R<{ applications: BaApplicationSummary[] }>> {
+  const rows = await db
+    .select()
+    .from(businessApplications)
+    .orderBy(asc(businessApplications.createdAt))
+  return ok({ data: { applications: rows.map(toApplicationSummary) } })
+}
+
+export async function getApplication(
+  db: DB,
+  applicationId: string
+): Promise<
+  R<{ application: BaApplicationSummary; versions: BaVersionSummary[] }>
+> {
+  const app = await loadApplication(db, applicationId)
+  if (!app)
+    return fail({ error: Code.APPLICATION_NOT_FOUND, msg: "Application not found" })
+  const versions = await db
+    .select()
+    .from(businessApplicationVersions)
+    .where(eq(businessApplicationVersions.applicationId, applicationId))
+    .orderBy(asc(businessApplicationVersions.createdAt))
+  return ok({
+    data: {
+      application: toApplicationSummary(app),
+      versions: versions.map(toVersionSummary),
+    },
+  })
+}
+
+export async function createApplication(
+  db: DB,
+  admin: PlatformAdmin,
+  input: PlatformBaApplicationCreate,
+  ctx: RequestContext
+): Promise<R<{ application: BaApplicationSummary; draft: BaVersionSummary }>> {
+  const existing = await db
+    .select({ id: businessApplications.id })
+    .from(businessApplications)
+    .where(eq(businessApplications.key, input.key))
+    .limit(1)
+  if (existing.length)
+    return fail({
+      error: Code.APPLICATION_KEY_TAKEN,
+      msg: `An application with key ${input.key} already exists`,
+    })
+
+  const out = await db.transaction(async (tx) => {
+    const [app] = await tx
+      .insert(businessApplications)
+      .values({
+        key: input.key,
+        labelEn: input.label.en,
+        labelAr: input.label.ar,
+        descriptionEn: input.description.en,
+        descriptionAr: input.description.ar,
+        icon: input.icon,
+        createdBy: admin.id,
+      })
+      .returning()
+    if (!app) throw new Error("insert returned no row")
+    const [draft] = await tx
+      .insert(businessApplicationVersions)
+      .values({ applicationId: app.id, status: "draft" })
+      .returning()
+    if (!draft) throw new Error("insert returned no row")
+    await writePlatformAudit(tx, {
+      adminId: admin.id,
+      action: PLATFORM_AUDIT_ACTIONS.BA_APPLICATION_CREATED,
+      resource: Ctx.resource,
+      resourceId: app.id,
+      after: { key: app.key, label: input.label },
+      ipAddress: ctx.ipAddress,
+    })
+    return { app, draft }
+  })
+  return ok({
+    data: {
+      application: toApplicationSummary(out.app),
+      draft: toVersionSummary(out.draft),
+    },
+  })
+}
+
+export async function updateApplication(
+  db: DB,
+  admin: PlatformAdmin,
+  applicationId: string,
+  input: PlatformBaApplicationUpdate,
+  ctx: RequestContext
+): Promise<R<{ application: BaApplicationSummary }>> {
+  const app = await loadApplication(db, applicationId)
+  if (!app)
+    return fail({ error: Code.APPLICATION_NOT_FOUND, msg: "Application not found" })
+  if (app.status === "retired")
+    return fail({
+      error: Code.APPLICATION_RETIRED,
+      msg: "A retired application cannot be edited",
+    })
+  const before = toApplicationSummary(app)
+  const [updated] = await db
+    .update(businessApplications)
+    .set({
+      labelEn: input.label.en,
+      labelAr: input.label.ar,
+      descriptionEn: input.description.en,
+      descriptionAr: input.description.ar,
+      icon: input.icon,
+    })
+    .where(eq(businessApplications.id, applicationId))
+    .returning()
+  if (!updated) throw new Error("insert returned no row")
+  await writePlatformAudit(db, {
+    adminId: admin.id,
+    action: PLATFORM_AUDIT_ACTIONS.BA_APPLICATION_UPDATED,
+    resource: Ctx.resource,
+    resourceId: applicationId,
+    before: { label: before.label, icon: before.icon },
+    after: { label: input.label, icon: input.icon },
+    ipAddress: ctx.ipAddress,
+  })
+  return ok({ data: { application: toApplicationSummary(updated) } })
+}
+
+const setApplicationStatus = async (
+  db: DB,
+  admin: PlatformAdmin,
+  applicationId: string,
+  status: "archived" | "retired",
+  action: string,
+  ctx: RequestContext
+): Promise<R<{ application: BaApplicationSummary }>> => {
+  const app = await loadApplication(db, applicationId)
+  if (!app)
+    return fail({ error: Code.APPLICATION_NOT_FOUND, msg: "Application not found" })
+  if (app.status === "retired")
+    return fail({
+      error: Code.APPLICATION_RETIRED,
+      msg: "A retired application is terminal",
+    })
+  const [updated] = await db
+    .update(businessApplications)
+    .set({ status })
+    .where(eq(businessApplications.id, applicationId))
+    .returning()
+  if (!updated) throw new Error("insert returned no row")
+  await writePlatformAudit(db, {
+    adminId: admin.id,
+    action,
+    resource: Ctx.resource,
+    resourceId: applicationId,
+    before: { status: app.status },
+    after: { status },
+    ipAddress: ctx.ipAddress,
+  })
+  return ok({ data: { application: toApplicationSummary(updated) } })
+}
+
+export const archiveApplication = (
+  db: DB,
+  admin: PlatformAdmin,
+  applicationId: string,
+  ctx: RequestContext
+) =>
+  setApplicationStatus(
+    db,
+    admin,
+    applicationId,
+    "archived",
+    PLATFORM_AUDIT_ACTIONS.BA_APPLICATION_ARCHIVED,
+    ctx
+  )
+
+export const retireApplication = (
+  db: DB,
+  admin: PlatformAdmin,
+  applicationId: string,
+  ctx: RequestContext
+) =>
+  setApplicationStatus(
+    db,
+    admin,
+    applicationId,
+    "retired",
+    PLATFORM_AUDIT_ACTIONS.BA_APPLICATION_RETIRED,
+    ctx
+  )
+
+export async function cloneApplication(
+  db: DB,
+  admin: PlatformAdmin,
+  applicationId: string,
+  input: PlatformBaApplicationClone,
+  ctx: RequestContext
+): Promise<R<{ application: BaApplicationSummary; draft: BaVersionSummary }>> {
+  const source = await loadApplication(db, applicationId)
+  if (!source)
+    return fail({ error: Code.APPLICATION_NOT_FOUND, msg: "Application not found" })
+  const taken = await db
+    .select({ id: businessApplications.id })
+    .from(businessApplications)
+    .where(eq(businessApplications.key, input.key))
+    .limit(1)
+  if (taken.length)
+    return fail({
+      error: Code.APPLICATION_KEY_TAKEN,
+      msg: `An application with key ${input.key} already exists`,
+    })
+
+  // Clone the draft when one exists, otherwise the latest published version.
+  const sourceVersion =
+    (await loadDraft(db, applicationId)) ??
+    (
+      await db
+        .select()
+        .from(businessApplicationVersions)
+        .where(
+          and(
+            eq(businessApplicationVersions.applicationId, applicationId),
+            ne(businessApplicationVersions.status, "draft")
+          )
+        )
+        .orderBy(asc(businessApplicationVersions.versionNumber))
+        .limit(1)
+    ).at(-1) ??
+    null
+
+  const out = await db.transaction(async (tx) => {
+    const [app] = await tx
+      .insert(businessApplications)
+      .values({
+        key: input.key,
+        labelEn: input.label.en,
+        labelAr: input.label.ar,
+        descriptionEn: source.descriptionEn,
+        descriptionAr: source.descriptionAr,
+        icon: source.icon,
+        createdBy: admin.id,
+      })
+      .returning()
+    if (!app) throw new Error("insert returned no row")
+    const [draft] = await tx
+      .insert(businessApplicationVersions)
+      .values({ applicationId: app.id, status: "draft" })
+      .returning()
+    if (!draft) throw new Error("insert returned no row")
+
+    if (sourceVersion) {
+      const composition = await loadComposition(tx, sourceVersion.id)
+      if (composition.moduleKeys.length)
+        await tx.insert(businessApplicationVersionModules).values(
+          composition.moduleKeys.map((moduleKey) => ({
+            versionId: draft.id,
+            moduleKey,
+          }))
+        )
+      // Mode identities persist with their keys (SPEC 6.1).
+      for (const mode of composition.modes) {
+        const [identity] = await tx
+          .insert(businessApplicationModes)
+          .values({
+            applicationId: app.id,
+            key: mode.key,
+            status: mode.retired ? "retired" : "active",
+          })
+          .returning()
+        if (!identity) throw new Error("insert returned no row")
+        const [versionMode] = await tx
+          .insert(businessApplicationVersionModes)
+          .values({
+            versionId: draft.id,
+            modeId: identity.id,
+            labelEn: mode.label.en,
+            labelAr: mode.label.ar,
+            icon: mode.icon,
+            sortOrder: mode.order,
+            layout: mode.layout,
+            isDefault: mode.isDefault,
+          })
+          .returning()
+        if (!versionMode) throw new Error("insert returned no row")
+        for (const section of composition.sections.filter(
+          (s) => s.modeKey === mode.key
+        )) {
+          const [row] = await tx
+            .insert(businessApplicationVersionSections)
+            .values({
+              versionModeId: versionMode.id,
+              key: section.key,
+              labelEn: section.label.en,
+              labelAr: section.label.ar,
+              icon: section.icon,
+              sortOrder: section.order,
+            })
+            .returning()
+          if (!row) throw new Error("insert returned no row")
+          const sectionAssignments = composition.moduleAssignments.filter(
+            (a) => a.modeKey === mode.key && a.sectionKey === section.key
+          )
+          if (sectionAssignments.length)
+            await tx.insert(businessApplicationVersionModuleAssignments).values(
+              sectionAssignments.map((a) => ({
+                versionSectionId: row.id,
+                moduleKey: a.moduleKey,
+                sortOrder: a.order,
+              }))
+            )
+        }
+        const modeWidgets = composition.widgetAssignments.filter(
+          (w) => w.modeKey === mode.key
+        )
+        if (modeWidgets.length)
+          await tx.insert(businessApplicationVersionWidgetAssignments).values(
+            modeWidgets.map((w) => ({
+              versionModeId: versionMode.id,
+              widgetKey: w.widgetKey,
+              size: w.size,
+              sortOrder: w.order,
+            }))
+          )
+      }
+    }
+
+    await writePlatformAudit(tx, {
+      adminId: admin.id,
+      action: PLATFORM_AUDIT_ACTIONS.BA_APPLICATION_CLONED,
+      resource: Ctx.resource,
+      resourceId: app.id,
+      before: { sourceApplicationId: applicationId, sourceKey: source.key },
+      after: { key: app.key, label: input.label },
+      ipAddress: ctx.ipAddress,
+    })
+    return { app, draft }
+  })
+  return ok({
+    data: {
+      application: toApplicationSummary(out.app),
+      draft: toVersionSummary(out.draft),
+    },
+  })
+}
+
+/* ---------- draft editing ---------- */
+
+/**
+ * The draft the editor works on. When none exists, one is cloned from the latest
+ * published version (SPEC 6.2: changes create a new draft; published versions are
+ * never edited).
+ */
+async function ensureDraft(
+  db: DB,
+  app: typeof businessApplications.$inferSelect
+): Promise<typeof businessApplicationVersions.$inferSelect | null> {
+  const existing = await loadDraft(db, app.id)
+  if (existing) return existing
+  const published = (
+    await db
+      .select()
+      .from(businessApplicationVersions)
+      .where(
+        and(
+          eq(businessApplicationVersions.applicationId, app.id),
+          eq(businessApplicationVersions.status, "published")
+        )
+      )
+      .orderBy(asc(businessApplicationVersions.versionNumber))
+  ).at(-1)
+  const [draft] = await db
+    .insert(businessApplicationVersions)
+    .values({ applicationId: app.id, status: "draft" })
+    .returning()
+  if (!draft) throw new Error("insert returned no row")
+  if (published) {
+    // Clone inside the same request; small enough that a nested copy is fine.
+    const composition = await loadComposition(db, published.id)
+    if (composition.moduleKeys.length)
+      await db.insert(businessApplicationVersionModules).values(
+        composition.moduleKeys.map((moduleKey) => ({
+          versionId: draft.id,
+          moduleKey,
+        }))
+      )
+    for (const mode of composition.modes) {
+      const identity = (
+        await db
+          .select()
+          .from(businessApplicationModes)
+          .where(
+            and(
+              eq(businessApplicationModes.applicationId, app.id),
+              eq(businessApplicationModes.key, mode.key)
+            )
+          )
+          .limit(1)
+      )[0]
+      if (!identity) continue
+      const [versionMode] = await db
+        .insert(businessApplicationVersionModes)
+        .values({
+          versionId: draft.id,
+          modeId: identity.id,
+          labelEn: mode.label.en,
+          labelAr: mode.label.ar,
+          icon: mode.icon,
+          sortOrder: mode.order,
+          layout: mode.layout,
+          isDefault: mode.isDefault,
+        })
+        .returning()
+      if (!versionMode) throw new Error("insert returned no row")
+      for (const section of composition.sections.filter(
+        (s) => s.modeKey === mode.key
+      )) {
+        const [row] = await db
+          .insert(businessApplicationVersionSections)
+          .values({
+            versionModeId: versionMode.id,
+            key: section.key,
+            labelEn: section.label.en,
+            labelAr: section.label.ar,
+            icon: section.icon,
+            sortOrder: section.order,
+          })
+          .returning()
+        if (!row) throw new Error("insert returned no row")
+        const rows = composition.moduleAssignments.filter(
+          (a) => a.modeKey === mode.key && a.sectionKey === section.key
+        )
+        if (rows.length)
+          await db.insert(businessApplicationVersionModuleAssignments).values(
+            rows.map((a) => ({
+              versionSectionId: row.id,
+              moduleKey: a.moduleKey,
+              sortOrder: a.order,
+            }))
+          )
+      }
+      const widgets = composition.widgetAssignments.filter(
+        (w) => w.modeKey === mode.key
+      )
+      if (widgets.length)
+        await db.insert(businessApplicationVersionWidgetAssignments).values(
+          widgets.map((w) => ({
+            versionModeId: versionMode.id,
+            widgetKey: w.widgetKey,
+            size: w.size,
+            sortOrder: w.order,
+          }))
+        )
+    }
+  }
+  return draft
+}
+
+type DraftCtx = {
+  app: typeof businessApplications.$inferSelect
+  draft: typeof businessApplicationVersions.$inferSelect
+}
+
+async function draftContext(
+  db: DB,
+  applicationId: string
+): Promise<Result<DraftCtx, Code>> {
+  const app = await loadApplication(db, applicationId)
+  if (!app)
+    return fail({ error: Code.APPLICATION_NOT_FOUND, msg: "Application not found" })
+  if (app.status === "retired")
+    return fail({
+      error: Code.APPLICATION_RETIRED,
+      msg: "A retired application cannot be edited",
+    })
+  const draft = await ensureDraft(db, app)
+  if (!draft)
+    return fail({
+      error: Code.NO_EDITABLE_DRAFT,
+      msg: "No editable draft exists",
+    })
+  return ok({ data: { app, draft } })
+}
+
+async function auditDraft(
+  db: DB,
+  admin: PlatformAdmin,
+  draftId: string,
+  change: Record<string, unknown>,
+  ctx: RequestContext
+) {
+  await writePlatformAudit(db, {
+    adminId: admin.id,
+    action: PLATFORM_AUDIT_ACTIONS.BA_DRAFT_UPDATED,
+    resource: Ctx.resource,
+    resourceId: draftId,
+    after: change,
+    ipAddress: ctx.ipAddress,
+  })
+}
+
+export async function getVersionDetail(
+  db: DB,
+  applicationId: string,
+  versionId: string
+): Promise<R<{ version: BaVersionDetail }>> {
+  const version = await loadVersion(db, versionId)
+  if (!version || version.applicationId !== applicationId)
+    return fail({ error: Code.VERSION_NOT_FOUND, msg: "Version not found" })
+  return ok({ data: { version: await loadVersionDetail(db, version) } })
+}
+
+export async function setDraftModules(
+  db: DB,
+  admin: PlatformAdmin,
+  applicationId: string,
+  moduleKeys: string[],
+  ctx: RequestContext
+): Promise<R<{ version: BaVersionDetail }>> {
+  const dc = await draftContext(db, applicationId)
+  if (!dc.success) return dc
+  const known = new Set(APP_MODULE_CATALOG.map((m) => m.key))
+  const unknown = moduleKeys.filter((k) => !known.has(k))
+  if (unknown.length)
+    return fail({
+      error: Code.UNKNOWN_MODULE_KEY,
+      msg: `Unknown catalog module keys: ${unknown.join(", ")}`,
+    })
+  await db.transaction(async (tx) => {
+    await tx
+      .delete(businessApplicationVersionModules)
+      .where(eq(businessApplicationVersionModules.versionId, dc.data.draft.id))
+    if (moduleKeys.length)
+      await tx.insert(businessApplicationVersionModules).values(
+        moduleKeys.map((moduleKey) => ({
+          versionId: dc.data.draft.id,
+          moduleKey,
+        }))
+      )
+  })
+  await auditDraft(db, admin, dc.data.draft.id, { moduleKeys }, ctx)
+  return getVersionDetail(db, applicationId, dc.data.draft.id)
+}
+
+export async function upsertDraftMode(
+  db: DB,
+  admin: PlatformAdmin,
+  applicationId: string,
+  modeKey: string,
+  input: Omit<BaModeUpsert, "key">,
+  ctx: RequestContext
+): Promise<R<{ version: BaVersionDetail }>> {
+  const dc = await draftContext(db, applicationId)
+  if (!dc.success) return dc
+  const { app, draft } = dc.data
+  let identity = (
+    await db
+      .select()
+      .from(businessApplicationModes)
+      .where(
+        and(
+          eq(businessApplicationModes.applicationId, app.id),
+          eq(businessApplicationModes.key, modeKey)
+        )
+      )
+      .limit(1)
+  )[0]
+  if (identity?.status === "retired")
+    return fail({
+      error: Code.MODE_KEY_RETIRED,
+      msg: `Mode key ${modeKey} is retired and cannot be reused`,
+    })
+  if (!identity) {
+    ;[identity] = await db
+      .insert(businessApplicationModes)
+      .values({ applicationId: app.id, key: modeKey })
+      .returning()
+    if (!identity) throw new Error("insert returned no row")
+  }
+  const existingRow = (
+    await db
+      .select()
+      .from(businessApplicationVersionModes)
+      .where(
+        and(
+          eq(businessApplicationVersionModes.versionId, draft.id),
+          eq(businessApplicationVersionModes.modeId, identity.id)
+        )
+      )
+      .limit(1)
+  )[0]
+  if (existingRow) {
+    await db
+      .update(businessApplicationVersionModes)
+      .set({
+        labelEn: input.label.en,
+        labelAr: input.label.ar,
+        icon: input.icon,
+        sortOrder: input.order,
+        layout: input.layout,
+        isDefault: input.isDefault,
+      })
+      .where(eq(businessApplicationVersionModes.id, existingRow.id))
+  } else {
+    await db.insert(businessApplicationVersionModes).values({
+      versionId: draft.id,
+      modeId: identity.id,
+      labelEn: input.label.en,
+      labelAr: input.label.ar,
+      icon: input.icon,
+      sortOrder: input.order,
+      layout: input.layout,
+      isDefault: input.isDefault,
+    })
+  }
+  await auditDraft(db, admin, draft.id, { upsertMode: modeKey, ...input }, ctx)
+  return getVersionDetail(db, applicationId, draft.id)
+}
+
+export async function removeDraftMode(
+  db: DB,
+  admin: PlatformAdmin,
+  applicationId: string,
+  modeKey: string,
+  ctx: RequestContext
+): Promise<R<{ version: BaVersionDetail }>> {
+  const dc = await draftContext(db, applicationId)
+  if (!dc.success) return dc
+  const { app, draft } = dc.data
+  const identity = (
+    await db
+      .select()
+      .from(businessApplicationModes)
+      .where(
+        and(
+          eq(businessApplicationModes.applicationId, app.id),
+          eq(businessApplicationModes.key, modeKey)
+        )
+      )
+      .limit(1)
+  )[0]
+  if (!identity)
+    return fail({ error: Code.MODE_NOT_FOUND, msg: "Mode not found" })
+  const removed = await db
+    .delete(businessApplicationVersionModes)
+    .where(
+      and(
+        eq(businessApplicationVersionModes.versionId, draft.id),
+        eq(businessApplicationVersionModes.modeId, identity.id)
+      )
+    )
+    .returning()
+  if (!removed.length)
+    return fail({ error: Code.MODE_NOT_FOUND, msg: "Mode not in this draft" })
+  await auditDraft(db, admin, draft.id, { removeMode: modeKey }, ctx)
+  return getVersionDetail(db, applicationId, draft.id)
+}
+
+/** Resolve the per-version mode row for a draft + stable key. */
+async function draftVersionMode(
+  db: DB,
+  appId: string,
+  draftId: string,
+  modeKey: string
+) {
+  const rows = await db
+    .select({
+      versionMode: businessApplicationVersionModes,
+      identity: businessApplicationModes,
+    })
+    .from(businessApplicationVersionModes)
+    .innerJoin(
+      businessApplicationModes,
+      eq(businessApplicationVersionModes.modeId, businessApplicationModes.id)
+    )
+    .where(
+      and(
+        eq(businessApplicationVersionModes.versionId, draftId),
+        eq(businessApplicationModes.applicationId, appId),
+        eq(businessApplicationModes.key, modeKey)
+      )
+    )
+    .limit(1)
+  return rows[0] ?? null
+}
+
+export async function upsertDraftSection(
+  db: DB,
+  admin: PlatformAdmin,
+  applicationId: string,
+  modeKey: string,
+  sectionKey: string,
+  input: Omit<BaSectionUpsert, "modeKey" | "key">,
+  ctx: RequestContext
+): Promise<R<{ version: BaVersionDetail }>> {
+  const dc = await draftContext(db, applicationId)
+  if (!dc.success) return dc
+  const mode = await draftVersionMode(
+    db,
+    dc.data.app.id,
+    dc.data.draft.id,
+    modeKey
+  )
+  if (!mode) return fail({ error: Code.MODE_NOT_FOUND, msg: "Mode not found" })
+  const existing = (
+    await db
+      .select()
+      .from(businessApplicationVersionSections)
+      .where(
+        and(
+          eq(businessApplicationVersionSections.versionModeId, mode.versionMode.id),
+          eq(businessApplicationVersionSections.key, sectionKey)
+        )
+      )
+      .limit(1)
+  )[0]
+  if (existing) {
+    await db
+      .update(businessApplicationVersionSections)
+      .set({
+        labelEn: input.label.en,
+        labelAr: input.label.ar,
+        icon: input.icon,
+        sortOrder: input.order,
+      })
+      .where(eq(businessApplicationVersionSections.id, existing.id))
+  } else {
+    await db.insert(businessApplicationVersionSections).values({
+      versionModeId: mode.versionMode.id,
+      key: sectionKey,
+      labelEn: input.label.en,
+      labelAr: input.label.ar,
+      icon: input.icon,
+      sortOrder: input.order,
+    })
+  }
+  await auditDraft(
+    db,
+    admin,
+    dc.data.draft.id,
+    { upsertSection: `${modeKey}/${sectionKey}`, ...input },
+    ctx
+  )
+  return getVersionDetail(db, applicationId, dc.data.draft.id)
+}
+
+export async function removeDraftSection(
+  db: DB,
+  admin: PlatformAdmin,
+  applicationId: string,
+  modeKey: string,
+  sectionKey: string,
+  ctx: RequestContext
+): Promise<R<{ version: BaVersionDetail }>> {
+  const dc = await draftContext(db, applicationId)
+  if (!dc.success) return dc
+  const mode = await draftVersionMode(
+    db,
+    dc.data.app.id,
+    dc.data.draft.id,
+    modeKey
+  )
+  if (!mode) return fail({ error: Code.MODE_NOT_FOUND, msg: "Mode not found" })
+  const removed = await db
+    .delete(businessApplicationVersionSections)
+    .where(
+      and(
+        eq(businessApplicationVersionSections.versionModeId, mode.versionMode.id),
+        eq(businessApplicationVersionSections.key, sectionKey)
+      )
+    )
+    .returning()
+  if (!removed.length)
+    return fail({ error: Code.SECTION_NOT_FOUND, msg: "Section not found" })
+  await auditDraft(
+    db,
+    admin,
+    dc.data.draft.id,
+    { removeSection: `${modeKey}/${sectionKey}` },
+    ctx
+  )
+  return getVersionDetail(db, applicationId, dc.data.draft.id)
+}
+
+async function draftSection(
+  db: DB,
+  appId: string,
+  draftId: string,
+  modeKey: string,
+  sectionKey: string
+) {
+  const mode = await draftVersionMode(db, appId, draftId, modeKey)
+  if (!mode) return { mode: null, section: null }
+  const section = (
+    await db
+      .select()
+      .from(businessApplicationVersionSections)
+      .where(
+        and(
+          eq(
+            businessApplicationVersionSections.versionModeId,
+            mode.versionMode.id
+          ),
+          eq(businessApplicationVersionSections.key, sectionKey)
+        )
+      )
+      .limit(1)
+  )[0]
+  return { mode, section: section ?? null }
+}
+
+export async function assignDraftModule(
+  db: DB,
+  admin: PlatformAdmin,
+  applicationId: string,
+  modeKey: string,
+  sectionKey: string,
+  moduleKey: string,
+  order: number,
+  ctx: RequestContext
+): Promise<R<{ version: BaVersionDetail }>> {
+  const dc = await draftContext(db, applicationId)
+  if (!dc.success) return dc
+  const { section } = await draftSection(
+    db,
+    dc.data.app.id,
+    dc.data.draft.id,
+    modeKey,
+    sectionKey
+  )
+  if (!section)
+    return fail({ error: Code.SECTION_NOT_FOUND, msg: "Section not found" })
+  if (!APP_MODULE_CATALOG.some((m) => m.key === moduleKey))
+    return fail({
+      error: Code.UNKNOWN_MODULE_KEY,
+      msg: `Unknown catalog module key ${moduleKey}`,
+    })
+  const allow = await db
+    .select()
+    .from(businessApplicationVersionModules)
+    .where(
+      and(
+        eq(businessApplicationVersionModules.versionId, dc.data.draft.id),
+        eq(businessApplicationVersionModules.moduleKey, moduleKey)
+      )
+    )
+    .limit(1)
+  if (!allow.length)
+    return fail({
+      error: Code.MODULE_NOT_IN_ALLOW_LIST,
+      msg: `${moduleKey} is outside the application allow-list`,
+    })
+  const existing = (
+    await db
+      .select()
+      .from(businessApplicationVersionModuleAssignments)
+      .where(
+        and(
+          eq(
+            businessApplicationVersionModuleAssignments.versionSectionId,
+            section.id
+          ),
+          eq(businessApplicationVersionModuleAssignments.moduleKey, moduleKey)
+        )
+      )
+      .limit(1)
+  )[0]
+  if (existing) {
+    await db
+      .update(businessApplicationVersionModuleAssignments)
+      .set({ sortOrder: order })
+      .where(eq(businessApplicationVersionModuleAssignments.id, existing.id))
+  } else {
+    await db.insert(businessApplicationVersionModuleAssignments).values({
+      versionSectionId: section.id,
+      moduleKey,
+      sortOrder: order,
+    })
+  }
+  await auditDraft(
+    db,
+    admin,
+    dc.data.draft.id,
+    { assignModule: `${modeKey}/${sectionKey}/${moduleKey}`, order },
+    ctx
+  )
+  return getVersionDetail(db, applicationId, dc.data.draft.id)
+}
+
+export async function unassignDraftModule(
+  db: DB,
+  admin: PlatformAdmin,
+  applicationId: string,
+  modeKey: string,
+  sectionKey: string,
+  moduleKey: string,
+  ctx: RequestContext
+): Promise<R<{ version: BaVersionDetail }>> {
+  const dc = await draftContext(db, applicationId)
+  if (!dc.success) return dc
+  const { section } = await draftSection(
+    db,
+    dc.data.app.id,
+    dc.data.draft.id,
+    modeKey,
+    sectionKey
+  )
+  if (!section)
+    return fail({ error: Code.SECTION_NOT_FOUND, msg: "Section not found" })
+  const removed = await db
+    .delete(businessApplicationVersionModuleAssignments)
+    .where(
+      and(
+        eq(
+          businessApplicationVersionModuleAssignments.versionSectionId,
+          section.id
+        ),
+        eq(businessApplicationVersionModuleAssignments.moduleKey, moduleKey)
+      )
+    )
+    .returning()
+  if (!removed.length)
+    return fail({ error: Code.ASSIGNMENT_NOT_FOUND, msg: "Assignment not found" })
+  await auditDraft(
+    db,
+    admin,
+    dc.data.draft.id,
+    { unassignModule: `${modeKey}/${sectionKey}/${moduleKey}` },
+    ctx
+  )
+  return getVersionDetail(db, applicationId, dc.data.draft.id)
+}
+
+export async function assignDraftWidget(
+  db: DB,
+  admin: PlatformAdmin,
+  applicationId: string,
+  modeKey: string,
+  widgetKey: string,
+  input: { order: number; size: string },
+  ctx: RequestContext
+): Promise<R<{ version: BaVersionDetail }>> {
+  const dc = await draftContext(db, applicationId)
+  if (!dc.success) return dc
+  const mode = await draftVersionMode(
+    db,
+    dc.data.app.id,
+    dc.data.draft.id,
+    modeKey
+  )
+  if (!mode) return fail({ error: Code.MODE_NOT_FOUND, msg: "Mode not found" })
+  const widget = APP_WIDGET_CATALOG.find((w) => w.key === widgetKey)
+  if (!widget)
+    return fail({
+      error: Code.UNKNOWN_WIDGET_KEY,
+      msg: `Unknown catalog widget key ${widgetKey}`,
+    })
+  if (!(widget.sizes as readonly string[]).includes(input.size))
+    return fail({
+      error: Code.WIDGET_SIZE_UNSUPPORTED,
+      msg: `Widget ${widgetKey} supports ${widget.sizes.join(", ")}, not ${input.size}`,
+    })
+  const existing = (
+    await db
+      .select()
+      .from(businessApplicationVersionWidgetAssignments)
+      .where(
+        and(
+          eq(
+            businessApplicationVersionWidgetAssignments.versionModeId,
+            mode.versionMode.id
+          ),
+          eq(businessApplicationVersionWidgetAssignments.widgetKey, widgetKey)
+        )
+      )
+      .limit(1)
+  )[0]
+  if (existing) {
+    await db
+      .update(businessApplicationVersionWidgetAssignments)
+      .set({ sortOrder: input.order, size: input.size })
+      .where(eq(businessApplicationVersionWidgetAssignments.id, existing.id))
+  } else {
+    await db.insert(businessApplicationVersionWidgetAssignments).values({
+      versionModeId: mode.versionMode.id,
+      widgetKey,
+      size: input.size,
+      sortOrder: input.order,
+    })
+  }
+  await auditDraft(
+    db,
+    admin,
+    dc.data.draft.id,
+    { assignWidget: `${modeKey}/${widgetKey}`, ...input },
+    ctx
+  )
+  return getVersionDetail(db, applicationId, dc.data.draft.id)
+}
+
+export async function unassignDraftWidget(
+  db: DB,
+  admin: PlatformAdmin,
+  applicationId: string,
+  modeKey: string,
+  widgetKey: string,
+  ctx: RequestContext
+): Promise<R<{ version: BaVersionDetail }>> {
+  const dc = await draftContext(db, applicationId)
+  if (!dc.success) return dc
+  const mode = await draftVersionMode(
+    db,
+    dc.data.app.id,
+    dc.data.draft.id,
+    modeKey
+  )
+  if (!mode) return fail({ error: Code.MODE_NOT_FOUND, msg: "Mode not found" })
+  const removed = await db
+    .delete(businessApplicationVersionWidgetAssignments)
+    .where(
+      and(
+        eq(
+          businessApplicationVersionWidgetAssignments.versionModeId,
+          mode.versionMode.id
+        ),
+        eq(businessApplicationVersionWidgetAssignments.widgetKey, widgetKey)
+      )
+    )
+    .returning()
+  if (!removed.length)
+    return fail({ error: Code.ASSIGNMENT_NOT_FOUND, msg: "Assignment not found" })
+  await auditDraft(
+    db,
+    admin,
+    dc.data.draft.id,
+    { unassignWidget: `${modeKey}/${widgetKey}` },
+    ctx
+  )
+  return getVersionDetail(db, applicationId, dc.data.draft.id)
+}
+
+/* ---------- validate / publish / retire ---------- */
+
+const toComposition = (detail: BaVersionDetail): BaVersionComposition => ({
+  moduleKeys: detail.moduleKeys,
+  modes: detail.modes.map((m) => ({
+    key: m.key,
+    isDefault: m.isDefault,
+    retired: m.retired,
+  })),
+  sections: detail.sections,
+  moduleAssignments: detail.moduleAssignments,
+  widgetAssignments: detail.widgetAssignments,
+})
+
+export async function validateVersion(
+  db: DB,
+  applicationId: string,
+  versionId: string
+): Promise<R<{ problems: BaValidationProblem[] }>> {
+  const version = await loadVersion(db, versionId)
+  if (!version || version.applicationId !== applicationId)
+    return fail({ error: Code.VERSION_NOT_FOUND, msg: "Version not found" })
+  const detail = await loadVersionDetail(db, version)
+  return ok({
+    data: { problems: validateBaVersionComposition(toComposition(detail)) },
+  })
+}
+
+export async function publishVersion(
+  db: DB,
+  admin: PlatformAdmin,
+  applicationId: string,
+  versionId: string,
+  input: { reason: string },
+  ctx: RequestContext
+): Promise<R<{ version: BaVersionDetail }>> {
+  const version = await loadVersion(db, versionId)
+  if (!version || version.applicationId !== applicationId)
+    return fail({ error: Code.VERSION_NOT_FOUND, msg: "Version not found" })
+  if (version.status !== "draft")
+    return fail({
+      error: Code.VERSION_NOT_DRAFT,
+      msg: "Only a draft can be published",
+    })
+  const detail = await loadVersionDetail(db, version)
+  // TODO(#780): validate against the pinned catalog snapshot and store the
+  // snapshot id here. Until then the live code catalog is the source.
+  const problems = validateBaVersionComposition(toComposition(detail))
+  if (problems.length) {
+    // Failed publish: no partial configuration; the report stays on the draft.
+    await db
+      .update(businessApplicationVersions)
+      .set({ lastValidationReport: problems })
+      .where(eq(businessApplicationVersions.id, versionId))
+    return fail({
+      error: Code.PUBLISH_VALIDATION_FAILED,
+      msg: `Publish validation failed: ${problems
+        .map((p) => `${p.path} ${p.problem}`)
+        .join("; ")}`,
+    })
+  }
+  const out = await db.transaction(async (tx) => {
+    const [highestRow] = await tx
+      .select({ value: max(businessApplicationVersions.versionNumber) })
+      .from(businessApplicationVersions)
+      .where(eq(businessApplicationVersions.applicationId, applicationId))
+    const versionNumber = (highestRow?.value ?? 0) + 1
+    const [published] = await tx
+      .update(businessApplicationVersions)
+      .set({
+        status: "published",
+        versionNumber,
+        publishReason: input.reason,
+        publishedAt: new Date(),
+        publishedBy: admin.id,
+        lastValidationReport: null,
+      })
+      .where(eq(businessApplicationVersions.id, versionId))
+      .returning()
+    if (!published) throw new Error("insert returned no row")
+    await writePlatformAudit(tx, {
+      adminId: admin.id,
+      action: PLATFORM_AUDIT_ACTIONS.BA_VERSION_PUBLISHED,
+      resource: Ctx.resource,
+      resourceId: versionId,
+      before: { status: "draft" },
+      after: { status: "published", versionNumber, reason: input.reason },
+      ipAddress: ctx.ipAddress,
+    })
+    return published
+  })
+  return ok({ data: { version: await loadVersionDetail(db, out) } })
+}
+
+export async function retireVersion(
+  db: DB,
+  admin: PlatformAdmin,
+  applicationId: string,
+  versionId: string,
+  ctx: RequestContext
+): Promise<R<{ version: BaVersionSummary }>> {
+  const version = await loadVersion(db, versionId)
+  if (!version || version.applicationId !== applicationId)
+    return fail({ error: Code.VERSION_NOT_FOUND, msg: "Version not found" })
+  if (version.status !== "published")
+    return fail({
+      error: Code.VERSION_NOT_DRAFT,
+      msg: "Only a published version can be retired",
+    })
+  const [updated] = await db
+    .update(businessApplicationVersions)
+    .set({ status: "retired" })
+    .where(eq(businessApplicationVersions.id, versionId))
+    .returning()
+  if (!updated) throw new Error("insert returned no row")
+  await writePlatformAudit(db, {
+    adminId: admin.id,
+    action: PLATFORM_AUDIT_ACTIONS.BA_VERSION_RETIRED,
+    resource: Ctx.resource,
+    resourceId: versionId,
+    before: { status: "published", versionNumber: version.versionNumber },
+    after: { status: "retired" },
+    ipAddress: ctx.ipAddress,
+  })
+  return ok({ data: { version: toVersionSummary(updated) } })
+}
+
+/** The code-owned catalog the editor composes (SPEC 4.1: only these keys select). */
+export async function getEditorCatalog(db: DB) {
+  void db
+  return ok({
+    data: {
+      modules: [...APP_MODULE_CATALOG],
+      widgets: [...APP_WIDGET_CATALOG],
+    },
+  })
+}
