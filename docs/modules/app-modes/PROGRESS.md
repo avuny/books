@@ -1,3 +1,5 @@
+> **Superseded 2026-12-05:** This is the historical static App Modes progress log. Resume new work from [Business Applications PROGRESS](../business-applications/PROGRESS.md). PRs #639/#645/#646/#648 remain evidence and migration input; do not continue the old fixed-mode plan.
+
 # PROGRESS — App Modes & Workspace Navigation
 
 |               |                                                                                                                             |
