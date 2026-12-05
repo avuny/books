@@ -107,6 +107,38 @@ jobs:
           ls "$ANDROID_HOME"
           mkdir -p preview-artifacts
 
+      # Fail fast when the runner cannot accelerate the emulator, BEFORE
+      # the ~20-minute Gradle build: without KVM an x86_64 API 34 image
+      # runs under pure software emulation and the boot times out
+      # (run 47527895901: the emulator process never came up, `adb
+      # devices` never listed it). The diagnostics are written to
+      # preview-artifacts/kvm-check.txt (and included in the failure
+      # report below) so the exact cause — missing device node, wrong
+      # permissions, or accel-check failing — is visible without the
+      # job log. The `mkdir` above guarantees preview-artifacts exists.
+      - name: Check emulator prerequisites
+        run: |
+          {
+            echo "== /dev/kvm =="
+            ls -l /dev/kvm 2>&1 || echo "NO /dev/kvm"
+            echo "== user / groups =="
+            id
+            echo "== accel-check =="
+            "$ANDROID_HOME/emulator/emulator" -accel-check 2>&1 || echo "accel-check exit code: $?"
+            echo "== installed system images =="
+            SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+            [ -x "$SDKMANAGER" ] || SDKMANAGER="sdkmanager"
+            "$SDKMANAGER" --list_installed 2>&1 | grep -i "system-images" || echo "no system images installed yet (the emulator-runner step installs the pinned one)"
+          } | tee preview-artifacts/kvm-check.txt
+          if [ ! -e /dev/kvm ]; then
+            echo "::error::No /dev/kvm on this runner — hardware acceleration is unavailable and the emulator boot will fail or time out. The job needs a runner with KVM, not a longer timeout."
+            exit 1
+          fi
+          if ! "$ANDROID_HOME/emulator/emulator" -accel-check >/dev/null 2>&1; then
+            echo "::error::emulator -accel-check failed — KVM is present but not usable by this user (see preview-artifacts/kvm-check.txt, also in the diagnostic comment). The job needs a runner where KVM is usable."
+            exit 1
+          fi
+
       - run: pnpm install --frozen-lockfile
 
       # Workspace packages export dist/ (packages/contracts, @avuny/sync,
@@ -220,24 +252,6 @@ jobs:
           set -o pipefail
           pnpm --filter @avuny/books-server exec tsx src/api/test-support/preview-seed.ts --out "$RUNNER_TEMP/preview-seed.json" 2>&1 | tee preview-artifacts/preview-seed.log
 
-      # Fail fast when the runner cannot accelerate the emulator:
-      # without KVM an x86_64 API 34 image runs under pure software
-      # emulation and the boot times out (run 47527895901: the emulator
-      # process never came up, `adb devices` never listed it). Also
-      # record which system images are installed, so a missing image
-      # is distinguishable from a boot failure.
-      - name: Check emulator prerequisites
-        run: |
-          if [ ! -e /dev/kvm ]; then
-            echo "::error::No /dev/kvm on this runner — hardware acceleration is unavailable and the emulator boot will fail or time out. The job needs a runner with KVM, not a longer timeout."
-            exit 1
-          fi
-          ls -l /dev/kvm
-          "$ANDROID_HOME/emulator/emulator" -accel-check
-          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-          [ -x "$SDKMANAGER" ] || SDKMANAGER="sdkmanager"
-          "$SDKMANAGER" --list_installed | grep -i "system-images" || echo "no system images installed yet (the emulator-runner step installs the pinned one)"
-
       # Everything from here that needs the emulator runs inside this
       # one step (see the header comment): the action kills the emulator
       # when the step ends.
@@ -282,7 +296,7 @@ jobs:
             echo ""
             echo "Temporary debugging aid from the emulator-preview job; removed once the job is green."
             echo ""
-            for LOG in preview-artifacts/gradle-build.log preview-artifacts/preview-seed.log preview-artifacts/maestro-smoke.log preview-artifacts/maestro-captures.log preview-artifacts/server.log; do
+            for LOG in preview-artifacts/kvm-check.txt preview-artifacts/gradle-build.log preview-artifacts/preview-seed.log preview-artifacts/maestro-smoke.log preview-artifacts/maestro-captures.log preview-artifacts/server.log; do
               if [ -f "$LOG" ]; then
                 echo "### $LOG"
                 echo ""
