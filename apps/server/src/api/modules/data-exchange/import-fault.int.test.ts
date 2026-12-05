@@ -15,17 +15,18 @@ import {
 } from "../../test-support/index.js"
 
 // AC4: the worker dies after the row's write committed but before the row was marked
-// DONE. The row's claim lease expires and a retry re-executes it; the external id
-// recorded on the first pass makes the retried CREATE a no-op duplicate
-// (IMPORT_DUPLICATE_EXTERNAL_ID), so exactly one record exists - never two.
-describe("crash between write and row DONE is idempotent on retry (integration)", () => {
+// DONE. The row's claim lease expires and the retry re-claims it; the recovery path
+// (import.md "Crash recovery", R10) finds the external id recorded by the interrupted
+// attempt and marks the row DONE flagged IMPORT_RECOVERED instead of re-writing it, so
+// exactly one record exists - never two - and the run does not report a false failure.
+describe("crash between write and row DONE recovers the row on retry (integration)", () => {
   let t: TestApp
 
   beforeAll(async () => {
     t = await createTestApp()
   })
 
-  it("a retried row with a recorded external id creates no duplicate", async () => {
+  it("a reclaimed row with a recorded external id ends DONE flagged RECOVERED", async () => {
     const { owner, org } = await createUserWithOrganization(t.app)
     const termsApi = `/api/paymentTerm/organizations/${org.id}/payment-terms?pageSize=100`
 
@@ -100,12 +101,23 @@ describe("crash between write and row DONE is idempotent on retry (integration)"
 
     const step = expectOk(await owner.api.post<AdvanceImportResponse>(`${base}/${job.id}/advance`, { json: {} }), 200)
     expect(step.remaining).toBe(0)
-    // The retried rows were refused as already-recorded external ids, not re-created.
-    expect(step.job.status).toBe("COMPLETED_WITH_ERRORS")
-    expect(step.job.failedCount).toBe(2)
+    // The reclaimed rows were recovered, not re-written and not failed.
+    expect(step.job.status).toBe("COMPLETED")
+    expect(step.job.failedCount).toBe(0)
+    expect(step.job.createdCount).toBe(2)
 
-    const rejected = expectOk(await owner.api.get(`${base}/${job.id}/rejected`), 200)
-    expect(JSON.stringify(rejected)).toContain("IMPORT_DUPLICATE_EXTERNAL_ID")
+    // Both rows ended DONE, flagged IMPORT_RECOVERED, pointing at the record the crashed
+    // attempt wrote.
+    const done = await db
+      .select({ status: importRows.status, issues: importRows.issues, resultId: importRows.resultId })
+      .from(importRows)
+      .where(eq(importRows.jobId, job.id))
+    expect(done.length).toBe(2)
+    for (const r of done) {
+      expect(r.status).toBe("DONE")
+      expect(r.resultId).toBeTruthy()
+      expect(r.issues.some((i) => i.code === "IMPORT_RECOVERED")).toBe(true)
+    }
 
     // Exactly one record per row: no duplicates were written by the retry.
     const after = expectOk(await owner.api.get<{ items: unknown[] }>(termsApi), 200).items.length
