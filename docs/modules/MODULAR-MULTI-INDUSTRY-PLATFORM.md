@@ -8,6 +8,8 @@
 
 ---
 
+> **Business Applications relationship (2026-12-05):** This document remains the domain/module-boundary authority for reusable business and industry capabilities. [Business Applications SPEC](./business-applications/SPEC.md) adds the platform-managed application-composition/navigation layer: code-seeded application-module entries, Business Applications, published App Modes, sections and widget assignments. These concepts are not interchangeable. Industry presets remain onboarding recommendations for product modules/settings; they are not Business Applications, entitlements or permissions. An organization may be assigned multiple Business Applications (one primary), consistent with the multi-industry direction. Gym/Dental apps cannot make planned or unimplemented modules available.
+
 ## 1. Overview
 
 ### 1.1 Purpose

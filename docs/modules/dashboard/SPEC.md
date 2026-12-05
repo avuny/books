@@ -180,3 +180,19 @@ Light and dark through the existing `next-themes` setup. The dark theme uses lay
 4. Fiscal year start: calendar year in v1 (recommended) or a per organization setting.
 5. Digits in Arabic: Latin (recommended) or Arabic-Indic.
 6. Stock value shown only to `read:accounting` holders (recommended), until the costing permission from the inventory costing work exists.
+
+
+## 13. Business Application per-mode widget composition (Proposed 2026-12-05)
+
+The governing design is [Business Applications SPEC](../business-applications/SPEC.md). This replaces the previous proposal for per-organization widget assignments.
+
+1. One shared dashboard framework and code-owned widget catalog remain. Widget identity, data handler, product entitlement requirements, resource permissions, platform readiness and supported layout schema stay in code.
+2. Widget-to-mode assignment, order, size and validated layout config are part of the published Business Application version. Organizations receive the widget composition through their assigned app-version pins.
+3. A mode may have zero widgets and renders an intentional empty state. General ERP mode may assemble all widgets only where organization/member checks pass.
+4. Layout is scoped to organization and effective mode. The server resolves assignments; client mode IDs are preferences, never authority.
+5. Layout returns only assigned widgets available under code readiness, product entitlement, feature state and member resource permissions.
+6. Every widget endpoint independently checks membership, entitlements and required resource permissions. Layout never authorizes widget data.
+7. Any cache includes org, app versions, catalog snapshot, mode, widget, permission set and entitlement version. Personalized responses are private/no-store by default.
+8. Tests cover widgets in multiple modes, organizations on different versions, guessed unauthorized IDs, stale-mode fallback, version/assignment invalidation, multi-app composition, en/ar, RTL, light/dark and responsive screenshots.
+
+The old per-organization widget assignment proposal must not be implemented.
