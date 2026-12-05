@@ -1,0 +1,106 @@
+name: Implementation task
+description: A bounded, assignable implementation or documentation task tied to a plan.
+title: "[module] Phase / task — outcome"
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this form for one bounded task, not an entire multi-phase initiative. Read docs/WORK-TRACKING.md and root AGENTS.md. New project planning starts with .agents/workflows/project-kickoff.md.
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: What outcome will this task deliver?
+      placeholder: Describe the observable result.
+    validations:
+      required: true
+  - type: input
+    id: parent_tracker
+    attributes:
+      label: Parent tracker
+      description: Overall or concept tracker issue number.
+      placeholder: "#123"
+    validations:
+      required: true
+  - type: textarea
+    id: read_first
+    attributes:
+      label: Read first
+      description: Exact links to architecture, SPEC, plan phase, PROGRESS, TEST-PLAN and applicable AGENTS/skills.
+      placeholder: |
+        - Architecture:
+        - SPEC:
+        - IMPLEMENTATION-PLAN:
+        - PROGRESS:
+        - TEST-PLAN:
+        - AGENTS / skill:
+    validations:
+      required: true
+  - type: textarea
+    id: current_state
+    attributes:
+      label: Current state and prior art
+      description: Verified source paths, tests, merged PRs or existing issues to reuse. Do not infer from docs alone.
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope
+      description: Bounded deliverables included in this issue.
+    validations:
+      required: true
+  - type: textarea
+    id: out_of_scope
+    attributes:
+      label: Out of scope
+      description: Neighboring tasks that must not be pulled into this issue.
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: Dependencies
+      description: Link hard prerequisites and coordination-only relationships. Explain why each dependency exists.
+      placeholder: |
+        - Hard prerequisite: #... — why it blocks.
+        - Coordination only: #... — what must align.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: Observable, testable checkboxes.
+      placeholder: |
+        - [ ] ...
+        - [ ] ...
+        - [ ] ...
+    validations:
+      required: true
+  - type: textarea
+    id: verification
+    attributes:
+      label: Tests and verification
+      description: Required tests, migration fixtures, security and reconciliation evidence.
+    validations:
+      required: true
+  - type: textarea
+    id: definition_of_done
+    attributes:
+      label: Definition of Done
+      description: Tests, docs, CI, PR merge and progress synchronization required to close.
+      value: |
+        - [ ] Acceptance criteria evidenced or explicitly deferred with owner approval.
+        - [ ] Relevant tests and checks pass; exact commands/results recorded.
+        - [ ] Migration and data reconciliation tested where relevant.
+        - [ ] Security, tenant, RBAC, entitlement and scope verified where relevant.
+        - [ ] SPEC/PLAN/PROGRESS/TEST-PLAN and TODOs synchronized.
+        - [ ] PR targets dev, links this issue, is reviewed, CI-green and merged.
+        - [ ] Issue closed only after merge and all criteria pass.
+    validations:
+      required: true
+  - type: textarea
+    id: handoff
+    attributes:
+      label: Handoff / resume
+      description: Current owner, branch/PR, tests, decisions, blockers and next action. Fill during work.
