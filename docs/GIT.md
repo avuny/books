@@ -1,3 +1,23 @@
+## Issue, branch and PR lifecycle
+
+For implementation work, follow these repository sources in order:
+1. Root AGENTS.md and .agents/rules/70-bot-coordination.md for owner assignment, bot ownership, review and merge authority.
+2. docs/WORK-TRACKING.md for claim, status, handoff and completion.
+3. .agents/skills/branch-pr-lifecycle/SKILL.md for branch creation, commits, PR preparation and handoff.
+4. .agents/skills/pull-request-review/SKILL.md for independent review.
+
+Normal delivery rules:
+- An open issue exists before the first commit; one issue represents one bounded task and normally one PR delivers it.
+- Start implementation/docs branches from latest dev and target PRs to dev. Production/main release is separate and owner-controlled.
+- Suggested branch names: feat/<issue>-<slug>, fix/<issue>-<slug>, docs/<issue>-<slug>, chore/<issue>-<slug>. Preserve existing bot-specific prefixes where required.
+- Link the issue using Refs #N or Closes #N only when the PR fully completes the issue.
+- Fetch and merge/rebase latest dev before final review; re-run affected checks. Re-check migration journal and generated migration SQL.
+- Do not claim an issue Done while its PR is open. Close only after merge and documented evidence.
+- Bot-001 merges eligible PRs to `dev` on green CI under the owner's delegated authority, including its own. Other bot authors do not self-merge unless the owner authorizes them. No bot merges to `main` or approves a release.
+- Use .github/PULL_REQUEST_TEMPLATE.md and update module PROGRESS/TEST-PLAN/package TODO files.
+
+This document retains commit message and staging guidance below; it does not replace the issue/branch/PR workflows.
+
 ## Git Commit Message Guidelines
 
 When asked to review Git changes or suggest a commit message:

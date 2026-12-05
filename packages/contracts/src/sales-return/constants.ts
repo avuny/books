@@ -27,6 +27,13 @@ export const SALES_RETURN_REASON_MAX_LENGTH = 500 // ck_sales_return_text_len
 export const SALES_RETURN_NOTES_MAX_LENGTH = 1000 // ck_sales_return_text_len
 export const SALES_RETURN_MAX_LINES = 500
 
+/**
+ * The list page cap. Bot-001's review of #802 asked for one before the web list screen is built: the
+ * endpoint returned every return with all of its lines, one detail query per head.
+ */
+export const SALES_RETURN_LIST_DEFAULT_PAGE_SIZE = 50
+export const SALES_RETURN_LIST_MAX_PAGE_SIZE = 200
+
 /** Stock movement source type of a posted return (SPEC R18). */
 export const SALES_RETURN_SOURCE_TYPE = "sales_return"
 

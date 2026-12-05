@@ -28,7 +28,8 @@ export function createSalesReturnRepository({ db }: { db: DB }): SalesReturnRepo
     await exec.insert(salesReturnLines).values(lines.map((l) => ({ ...l, orgId, salesReturnId })))
   }
 
-  const detailLines = (exec: DB | Tx, orgId: string, returnId: string) =>
+  /** Lines for one return or for a whole page of them: callers never pass an empty list. */
+  const detailLines = (exec: DB | Tx, orgId: string, returnIds: readonly string[]) =>
     exec
       .select({
         line: salesReturnLines,
@@ -52,24 +53,35 @@ export function createSalesReturnRepository({ db }: { db: DB }): SalesReturnRepo
           eq(batches.id, salesReturnLines.batchId)
         )
       )
-      .where(and(eq(salesReturnLines.orgId, orgId), eq(salesReturnLines.salesReturnId, returnId)))
+      .where(
+        and(eq(salesReturnLines.orgId, orgId), inArray(salesReturnLines.salesReturnId, [...returnIds]))
+      )
       .orderBy(asc(salesReturnLines.lineNo))
+
+  /** The line shape every read returns: the row plus the names the list and detail screens show. */
+  const toLineDetail = (r: {
+    line: typeof salesReturnLines.$inferSelect
+    itemName: string | null
+    unitSymbol: string | null
+    locationName: string | null
+    batchNumber: string | null
+  }) => ({
+    ...r.line,
+    itemName: r.itemName,
+    unitSymbol: r.unitSymbol,
+    locationName: r.locationName,
+    batchNumber: r.batchNumber,
+  })
 
   const withDetail = async (
     exec: DB | Tx,
     orgId: string,
     head: { ret: typeof salesReturns.$inferSelect; deliveryNumber: string | null }
   ) => {
-    const lines = await detailLines(exec, orgId, head.ret.id)
+    const lines = await detailLines(exec, orgId, [head.ret.id])
     return {
       row: { ...head.ret, salesDeliveryNumber: head.deliveryNumber },
-      lines: lines.map((r) => ({
-        ...r.line,
-        itemName: r.itemName,
-        unitSymbol: r.unitSymbol,
-        locationName: r.locationName,
-        batchNumber: r.batchNumber,
-      })),
+      lines: lines.map(toLineDetail),
     }
   }
 
@@ -136,21 +148,43 @@ export function createSalesReturnRepository({ db }: { db: DB }): SalesReturnRepo
     },
 
     async list(orgId, filter) {
+      const where = and(
+        eq(salesReturns.orgId, orgId),
+        filter.status ? eq(salesReturns.status, filter.status) : undefined,
+        filter.partyId ? eq(salesReturns.partyId, filter.partyId) : undefined,
+        filter.salesDeliveryId ? eq(salesReturns.salesDeliveryId, filter.salesDeliveryId) : undefined,
+        filter.from ? gte(salesReturns.returnDate, filter.from) : undefined,
+        filter.to ? lte(salesReturns.returnDate, filter.to) : undefined
+      )
+      // The page and the total come from the same filter, so a client can page without guessing.
+      const [counted] = await db
+        .select({ total: sql<number>`count(*)::int` })
+        .from(salesReturns)
+        .where(where)
       const heads = await headSelect(db)
-        .where(
-          and(
-            eq(salesReturns.orgId, orgId),
-            filter.status ? eq(salesReturns.status, filter.status) : undefined,
-            filter.partyId ? eq(salesReturns.partyId, filter.partyId) : undefined,
-            filter.salesDeliveryId ? eq(salesReturns.salesDeliveryId, filter.salesDeliveryId) : undefined,
-            filter.from ? gte(salesReturns.returnDate, filter.from) : undefined,
-            filter.to ? lte(salesReturns.returnDate, filter.to) : undefined
-          )
-        )
+        .where(where)
         .orderBy(desc(salesReturns.createdAt), desc(salesReturns.id))
-      const out = []
-      for (const h of heads) out.push(await withDetail(db, orgId, h))
-      return out
+        .limit(filter.pageSize)
+        .offset((filter.page - 1) * filter.pageSize)
+      const total = counted?.total ?? 0
+      if (heads.length === 0) return { rows: [], total }
+
+      // One line query for the whole page instead of one per head (Bot-001's review of #802).
+      const ids = heads.map((h) => h.ret.id)
+      const lines = await detailLines(db, orgId, ids)
+      const byReturn = new Map<string, ReturnType<typeof toLineDetail>[]>()
+      for (const r of lines) {
+        const bucket = byReturn.get(r.line.salesReturnId)
+        if (bucket) bucket.push(toLineDetail(r))
+        else byReturn.set(r.line.salesReturnId, [toLineDetail(r)])
+      }
+      return {
+        rows: heads.map((h) => ({
+          row: { ...h.ret, salesDeliveryNumber: h.deliveryNumber },
+          lines: byReturn.get(h.ret.id) ?? [],
+        })),
+        total,
+      }
     },
 
     async updateHeader(orgId, id, patch, tx) {

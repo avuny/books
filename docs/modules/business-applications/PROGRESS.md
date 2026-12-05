@@ -34,7 +34,7 @@ Legend: [ ] todo · [~] in progress · [x] done · [blocked] blocked · [-] not 
 |---|---:|---|---|
 | P0 | #618 | Current catalog/mode/RBAC/assignment audit | [x] PR #748, accepted 2026-12-05 |
 | P1 | #732 | Code-owned module/widget catalog and seed snapshots | [ ] |
-| P2 | #733 | Platform Business Application editor and versions | [ ] |
+| P2 | #733 | Platform Business Application editor and versions | [ ] Slices merged (#783, #784, #794, #787); two acceptance gaps open, see Verification log |
 | P3 | #734 | Organization assignments and version pins | [ ] |
 | P4 | #735 | Dynamic App Mode RBAC and role editor | [ ] |
 | P5 | #736 | Authoritative navigation and per-mode dashboard API | [ ] |
@@ -49,7 +49,7 @@ Legend: [ ] todo · [~] in progress · [x] done · [blocked] blocked · [-] not 
 |---|---:|---|---|
 | P0 Audit | 8 | Existing code/data and migration verified | [x] AUDIT-P0.md |
 | P1 Catalog | 7 | Code-owned snapshot reproducible and seed-safe | [ ] |
-| P2 Platform admin | 8 | Valid draft publishes immutably | [ ] |
+| P2 Platform admin | 8 | Valid draft publishes immutably | [ ] Code and tests merged; not Done until the two gaps below are decided |
 | P3 Org assignment | 7 | Multiple pinned apps and primary fallback work | [ ] |
 | P4 RBAC | 8 | Dynamic grants org-scoped and non-escalating | [ ] |
 | P5 API | 9 | Secure union and widget layout work | [ ] |
@@ -113,6 +113,7 @@ None. Implementation deviations require a dated entry before or in the same chan
 | 2026-12-05 | P1 catalog population (#732, slice 1) | `APP_MODULE_CATALOG` (40 entries) and `APP_WIDGET_CATALOG` (14) derived in `packages/contracts/src/app-catalog/catalog.ts`; 27 contract tests pass (930 in the package); no seed/schema changes yet | Awaits PR merge; seed snapshot slice remains |
 | 2026-12-05 | P1 review fixes (#732, slice 2) | Bot-001's two findings fixed: `snapshot_id` declared `uuid` (matches the referenced id and every other FK), and a reverted catalog hash reinstates its immutable generation (moves the current pointer) instead of colliding on the unique version, with a regression test; 4/4 integration tests pass on the real migrated schema; migration renumbered 0091 after #783 took 0090 | Awaits Bot-001 re-review |
 | 2026-12-05 | P1 seed snapshot (#732, slice 2) | Snapshot schema (immutable generations, current pointer, retired carry-forward) + `syncAppCatalogSnapshots` in seed.ts; 3/3 integration tests pass on the real migrated schema; migration 0091 hand-written because drizzle meta is broken on dev (see #479; 0090 is the editor schema from #783) | Awaits PR merge |
+| 2026-12-05 | P2 editor and versions (#733) | #783 schema (migration 0090, c76e0bb4); #784 platform API, state machine and validators (9ebb24f8); #794 publish validates against the current catalog snapshot and pins `catalog_snapshot_id` (migration 0092, b2de4e24); #787 mode/section/widget editors with 20 inspected captures in `apps/platform-web/docs/p8-review/` (41646652). CI fully green on each merged head. Service integration tests: publish v1 then v2, failed publish keeps the draft and its report, re-publish refused, retire refused on non-published, pin and audit carry the snapshot id, 409 `CATALOG_SNAPSHOT_MISSING`. Contracts tests: duplicates, orphans, allow-list, widgets, fallback, retired-in-row module and widget, passed catalog is the source | Merged. **Open acceptance gaps (not waived):** (1) seeded General Business / Gym / Dental sample definitions: none exist; Gym and Dental are deferred by BA-D8 until domain functionality exists, General Business is the real one; (2) rollback to a previous published version: only retire is built, no revert flow |
 
 ## Blockers
 

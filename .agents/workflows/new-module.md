@@ -1,5 +1,15 @@
 # Workflow: build a new module end to end
 
+## Prerequisite: is the project already planned?
+
+This workflow assumes the module's scope, domain ownership, SPEC, implementation plan, PROGRESS, TEST-PLAN and assigned GitHub issue already exist.
+
+- For a new multi-phase/cross-module initiative or a module whose repository state is not understood, start with `.agents/workflows/project-kickoff.md` first.
+- For an existing planned module, check its tracker/issue and read PROGRESS Next action. Do not create duplicate docs or issues.
+- For a bounded module issue, confirm assignment and use `.agents/workflows/issue-delivery.md` for branch/PR/handoff.
+- One module PR is acceptable only when one issue defines the whole bounded module deliverable. For multi-phase implementation, use one task issue and normally one PR per issue.
+
+
 Use this when asked for "a new module for X" (example below: **project**). Do the phases **in order**; each ends with a gate. Open the linked skill at the start of the phase.
 
 ## Phase 0 — Clarify (5 minutes, max one round of questions)

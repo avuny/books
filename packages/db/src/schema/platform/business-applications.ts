@@ -1,6 +1,8 @@
 import { sql } from "drizzle-orm"
 import {
   boolean,
+  check,
+  foreignKey,
   index,
   integer,
   jsonb,
@@ -12,9 +14,11 @@ import {
 } from "drizzle-orm/pg-core"
 import { pk, timestamps, timestamptz } from "../_helpers.js"
 import { appCatalogSnapshots } from "../business-applications/catalog.js"
+import { organizations } from "../organization/organizations.js"
 import { platformAdmins } from "./admins.js"
 import type {
   BaApplicationStatus,
+  BaAssignmentStatus,
   BaModeLayout,
   BaModeStatus,
   BaValidationProblem,
@@ -98,6 +102,9 @@ export const businessApplicationVersions = pgTable(
       t.applicationId,
       t.versionNumber
     ),
+    // Target of the assignment pin's composite FK: a pin must be a version of
+    // the same application (#734). `id` is already unique; this only lets the FK reference the pair.
+    unique("ux_business_application_versions_app_id").on(t.applicationId, t.id),
     // At most one editable draft per application.
     uniqueIndex("ux_business_application_versions_draft")
       .on(t.applicationId)
@@ -252,3 +259,84 @@ export const businessApplicationVersionWidgetAssignments = pgTable(
 )
 export type BusinessApplicationVersionWidgetAssignment =
   typeof businessApplicationVersionWidgetAssignments.$inferSelect
+
+/**
+ * ORGANIZATION ASSIGNMENTS (#734). Which Business Applications an organization
+ * uses and which published version each is pinned to. Platform-admin-owned: tenant
+ * admins cannot edit it in V1. Entitlements and RBAC are separate and untouched.
+ * The pin must be a version of the same application (composite FK); that it is
+ * `published` is checked in the service in the same transaction as the write.
+ * Exactly one active primary per organization is enforced by the partial unique
+ * index below and re-checked in the service.
+ */
+export const organizationBusinessApplications = pgTable(
+  "organization_business_applications",
+  {
+    id: pk(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    applicationId: uuid("application_id")
+      .notNull()
+      .references(() => businessApplications.id, { onDelete: "restrict" }),
+    pinnedVersionId: uuid("pinned_version_id").notNull(),
+    /** The pin before the last change, so rollback re-pins without guessing. */
+    previousPinnedVersionId: uuid("previous_pinned_version_id"),
+    status: text("status")
+      .$type<BaAssignmentStatus>()
+      .notNull()
+      .default("active"),
+    isPrimary: boolean("is_primary").notNull().default(false),
+    /** `backfill` for rows created by the General Business backfill, else `admin`. */
+    source: text("source").notNull().default("admin"),
+    assignedBy: uuid("assigned_by").references(() => platformAdmins.id, {
+      onDelete: "set null",
+    }),
+    ...timestamps(),
+  },
+  (t) => [
+    unique("ux_org_business_applications_org_app").on(
+      t.organizationId,
+      t.applicationId
+    ),
+    index("org_business_applications_app_idx").on(t.applicationId),
+    index("org_business_applications_pin_idx").on(t.pinnedVersionId),
+    // Exactly one active primary per organization (at most one here; the
+    // service guarantees at least one whenever any active assignment exists).
+    uniqueIndex("ux_org_business_applications_primary")
+      .on(t.organizationId)
+      .where(sql`${t.isPrimary} AND ${t.status} = 'active'`),
+    // A pin must belong to the same application.
+    foreignKey({
+      name: "fk_org_business_applications_pin_same_app",
+      columns: [t.applicationId, t.pinnedVersionId],
+      foreignColumns: [
+        businessApplicationVersions.applicationId,
+        businessApplicationVersions.id,
+      ],
+    }).onDelete("restrict"),
+    foreignKey({
+      name: "fk_org_business_applications_prev_pin_same_app",
+      columns: [t.applicationId, t.previousPinnedVersionId],
+      foreignColumns: [
+        businessApplicationVersions.applicationId,
+        businessApplicationVersions.id,
+      ],
+    }).onDelete("restrict"),
+    check(
+      "ck_org_business_applications_status",
+      sql`${t.status} IN ('active', 'removed')`
+    ),
+    check(
+      "ck_org_business_applications_source",
+      sql`${t.source} IN ('admin', 'backfill')`
+    ),
+    // A removed assignment cannot stay primary.
+    check(
+      "ck_org_business_applications_primary_active",
+      sql`NOT ${t.isPrimary} OR ${t.status} = 'active'`
+    ),
+  ]
+)
+export type OrganizationBusinessApplication =
+  typeof organizationBusinessApplications.$inferSelect
