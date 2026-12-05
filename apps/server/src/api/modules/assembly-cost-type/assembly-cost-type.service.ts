@@ -31,6 +31,12 @@ export function createAssemblyCostTypeService(deps: AssemblyCostTypeServiceDeps)
   const forbidden = () =>
     fail({ error: RoleErrorCode.ROLE_PERMISSION_DENIED, msg: "You do not have permission to perform this action" })
 
+  /** SPEC R5: the absorbed cost posts to this account, so it must be an active, postable expense account. */
+  const isValidExpenseAccount = async (orgId: string, accountId: string): Promise<boolean> => {
+    const account = await repo.findExpenseAccount(orgId, accountId)
+    return !!account && account.type === "EXPENSE" && account.isActive && account.allowPosting
+  }
+
   const audit = (orgId: string, actorId: string, action: string, resourceId: string) =>
     deps.activityLog.record({ orgId, actorId, action: action as ActivityLogAction, resourceId })
 
@@ -82,6 +88,9 @@ export function createAssemblyCostTypeService(deps: AssemblyCostTypeServiceDeps)
       if (!(await can(actorId, P.CREATE, orgId))) return forbidden()
       await ensureDefaultCostTypes(orgId)
       if (await repo.findByName(orgId, input.name)) return failWith(Err.ASSEMBLY_COST_TYPE_NAME_TAKEN)
+      if (input.expenseAccountId && !(await isValidExpenseAccount(orgId, input.expenseAccountId))) {
+        return failWith(Err.ASSEMBLY_COST_TYPE_EXPENSE_ACCOUNT_INVALID)
+      }
 
       const inserted = await repo.insert(orgId, {
         code: null,
@@ -90,6 +99,7 @@ export function createAssemblyCostTypeService(deps: AssemblyCostTypeServiceDeps)
         defaultRateMinor: toMinor(input.defaultRateMinor) ?? null,
         unitLabel: input.unitLabel ?? null,
         notes: input.notes ?? null,
+        expenseAccountId: input.expenseAccountId ?? null,
         isActive: true,
         createdBy: actorId,
       })
@@ -112,6 +122,10 @@ export function createAssemblyCostTypeService(deps: AssemblyCostTypeServiceDeps)
       if (input.name && (await repo.findByName(orgId, input.name, id))) {
         return failWith(Err.ASSEMBLY_COST_TYPE_NAME_TAKEN)
       }
+      // null clears the account; undefined leaves it alone.
+      if (input.expenseAccountId && !(await isValidExpenseAccount(orgId, input.expenseAccountId))) {
+        return failWith(Err.ASSEMBLY_COST_TYPE_EXPENSE_ACCOUNT_INVALID)
+      }
 
       const row = await repo.update(orgId, id, {
         name: input.name,
@@ -119,6 +133,7 @@ export function createAssemblyCostTypeService(deps: AssemblyCostTypeServiceDeps)
         defaultRateMinor: toMinor(input.defaultRateMinor),
         unitLabel: input.unitLabel,
         notes: input.notes,
+        expenseAccountId: input.expenseAccountId,
         isActive: input.isActive,
       })
       if (!row) return failWith(Err.ASSEMBLY_COST_TYPE_NOT_FOUND)

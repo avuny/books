@@ -37,6 +37,7 @@ export function CreateAssemblyCostTypeForm({
     defaultValues: {
       name: "",
       kind: "LABOR",
+      expenseAccountId: "",
       rate: "",
       unitLabel: "",
       notes: "",
@@ -69,6 +70,14 @@ export function CreateAssemblyCostTypeForm({
           name="kind"
           copy={copy.kind}
           options={copy.kindOptions}
+          disabled={isPending}
+        />
+
+        <SelectField
+          control={form.control}
+          name="expenseAccountId"
+          copy={copy.expenseAccount}
+          options={copy.expenseAccountOptions}
           disabled={isPending}
         />
 

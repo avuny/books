@@ -66,6 +66,13 @@ export function AssemblyCostTypeList({
         : "—",
     [digits]
   )
+  const formatExpenseAccount = useCallback(
+    (costType: AssemblyCostTypeDto) =>
+      costType.expenseAccountCode
+        ? `${costType.expenseAccountCode} ${costType.expenseAccountName ?? ""}`.trim()
+        : "—",
+    []
+  )
   const getKindLabel = useCallback(
     (kind: AssemblyCostTypeDto["kind"]) => t(`labels.kind.${kind}`),
     [t]
@@ -148,15 +155,17 @@ export function AssemblyCostTypeList({
           rate: t("table.rate"),
           unitLabel: t("table.unitLabel"),
           status: t("table.status"),
+          expenseAccount: t("table.expenseAccount"),
           actions: t("table.actions"),
           actionsFor: (name) => t("table.actionsFor", { name }),
           getKindLabel,
           formatRate,
+          formatExpenseAccount,
           getStatusLabel,
         },
         getActions,
       }),
-    [t, getActions, getKindLabel, formatRate, getStatusLabel]
+    [t, getActions, getKindLabel, formatRate, formatExpenseAccount, getStatusLabel]
   )
 
   const table = useDataTable<AssemblyCostTypeDto>({
@@ -243,9 +252,11 @@ export function AssemblyCostTypeList({
             copy={{
               kindLabel: t("table.kind"),
               rateLabel: t("table.rate"),
+              expenseAccountLabel: t("table.expenseAccount"),
               statusLabel: t("table.status"),
               getKindLabel,
               formatRate,
+              formatExpenseAccount,
               getStatusLabel,
             }}
             actions={getActions(row.original)}

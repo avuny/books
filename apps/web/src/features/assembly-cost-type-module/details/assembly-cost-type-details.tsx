@@ -45,6 +45,7 @@ export function AssemblyCostTypeDetails({
         rateLabel: t("details.rate"),
         unitLabel: t("details.unitLabel"),
         statusLabel: t("details.status"),
+        expenseAccountLabel: t("details.expenseAccount"),
         notesLabel: t("details.notes"),
         createdLabel: t("details.createdAt"),
         updatedLabel: t("details.updatedAt"),
@@ -64,6 +65,11 @@ export function AssemblyCostTypeDetails({
               ? t("status.active")
               : t("status.inactive")
           : ""
+      }
+      expenseAccountText={
+        costType?.expenseAccountCode
+          ? `${costType.expenseAccountCode} ${costType.expenseAccountName ?? ""}`.trim()
+          : "—"
       }
       createdAt={costType ? formatDate(costType.createdAt) : ""}
       updatedAt={costType ? formatDate(costType.updatedAt) : ""}

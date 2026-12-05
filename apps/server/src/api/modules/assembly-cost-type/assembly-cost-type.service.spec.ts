@@ -10,14 +10,26 @@ import type { AssemblyCostTypeRepository } from "./assembly-cost-type.types.js"
 
 class InMemoryAssemblyCostTypeRepository implements AssemblyCostTypeRepository {
   rows: AssemblyCostType[] = []
+  accounts: Record<string, { id: string; code: string; name: string; type: string; isActive: boolean; allowPosting: boolean }> = {}
   private seq = 0
+  /** Mirrors the repository's left join: account code and name, or nulls when unset. */
+  private joined(r: AssemblyCostType) {
+    const a = r.expenseAccountId ? this.accounts[r.expenseAccountId] : undefined
+    return { ...r, expenseAccountCode: a?.code ?? null, expenseAccountName: a?.name ?? null }
+  }
   async list(_o: string, { includeInactive, kind, search }: { includeInactive: boolean; kind?: string; search?: string }) {
     return this.rows
       .filter((r) => (includeInactive || r.isActive) && (!kind || r.kind === kind) && (!search || r.name.toLowerCase().includes(search.toLowerCase())))
       .sort((a, b) => a.name.localeCompare(b.name))
+      .map((r) => this.joined(r))
   }
   async findById(_o: string, id: string) {
-    return this.rows.find((r) => r.id === id) ?? null
+    const row = this.rows.find((r) => r.id === id)
+    return row ? this.joined(row) : null
+  }
+  async findExpenseAccount(_o: string, accountId: string) {
+    const a = this.accounts[accountId]
+    return a ? { id: a.id, type: a.type, isActive: a.isActive, allowPosting: a.allowPosting } : null
   }
   async findByName(_o: string, name: string, exceptId?: string) {
     return this.rows.find((r) => r.id !== exceptId && r.name.toLowerCase() === name.toLowerCase()) ?? null
@@ -42,13 +54,13 @@ class InMemoryAssemblyCostTypeRepository implements AssemblyCostTypeRepository {
       ...values, id: `00000000-0000-4000-a000-${String(++this.seq).padStart(12, "0")}`, orgId,
     } as AssemblyCostType
     this.rows.push(row)
-    return { ok: true as const, row }
+    return { ok: true as const, row: this.joined(row) }
   }
   async update(_o: string, id: string, patch: Partial<AssemblyCostType>) {
     const row = this.rows.find((r) => r.id === id)
     if (!row) return null
     for (const [k, v] of Object.entries(patch)) if (v !== undefined) (row as any)[k] = v
-    return row
+    return this.joined(row)
   }
   async deleteById(_o: string, id: string) {
     this.rows = this.rows.filter((r) => r.id !== id)
@@ -141,6 +153,45 @@ describe("AssemblyCostTypeService", () => {
     const deleted = await service().delete(actorId, orgId, id)
     expect(deleted.success).toBe(true)
     expect(repo.rows.some((r) => r.id === id)).toBe(false)
+  })
+
+  it("accepts an active expense account and returns its code and name", async () => {
+    const accountId = "33333333-3333-4333-a333-333333333333"
+    repo.accounts[accountId] = { id: accountId, code: "5600", name: "Assembly labor", type: "EXPENSE", isActive: true, allowPosting: true }
+    const res = await service().create(actorId, orgId, { name: "Assembly labor custom", kind: "LABOR", expenseAccountId: accountId })
+    expect(res.success && res.data).toMatchObject({
+      expenseAccountId: accountId,
+      expenseAccountCode: "5600",
+      expenseAccountName: "Assembly labor",
+    })
+  })
+
+  it("rejects a missing, inactive, non-postable or non-expense account", async () => {
+    const inactive = "33333333-3333-4333-a333-333333333301"
+    const group = "33333333-3333-4333-a333-333333333302"
+    const asset = "33333333-3333-4333-a333-333333333303"
+    repo.accounts[inactive] = { id: inactive, code: "5601", name: "Inactive expense", type: "EXPENSE", isActive: false, allowPosting: true }
+    repo.accounts[group] = { id: group, code: "5602", name: "Expense group", type: "EXPENSE", isActive: true, allowPosting: false }
+    repo.accounts[asset] = { id: asset, code: "1000", name: "Cash", type: "ASSET", isActive: true, allowPosting: true }
+    for (const accountId of [inactive, group, asset, "99999999-9999-4999-a999-999999999901"]) {
+      const res = await service().create(actorId, orgId, { name: `Cost ${accountId.slice(-4)}`, kind: "OTHER", expenseAccountId: accountId })
+      expect(!res.success && res.error).toBe(Err.ASSEMBLY_COST_TYPE_EXPENSE_ACCOUNT_INVALID)
+    }
+  })
+
+  it("sets, keeps and clears the expense account through update", async () => {
+    const accountId = "33333333-3333-4333-a333-333333333310"
+    repo.accounts[accountId] = { id: accountId, code: "5600", name: "Assembly labor", type: "EXPENSE", isActive: true, allowPosting: true }
+    const created = await service().create(actorId, orgId, { name: "Labor custom", kind: "LABOR" })
+    const id = created.success ? created.data.id : ""
+    const set = await service().update(actorId, orgId, id, { expenseAccountId: accountId })
+    expect(set.success && set.data.expenseAccountCode).toBe("5600")
+    const kept = await service().update(actorId, orgId, id, { name: "Labor custom 2" })
+    expect(kept.success && kept.data.expenseAccountId).toBe(accountId)
+    const bad = await service().update(actorId, orgId, id, { expenseAccountId: "99999999-9999-4999-a999-999999999902" })
+    expect(!bad.success && bad.error).toBe(Err.ASSEMBLY_COST_TYPE_EXPENSE_ACCOUNT_INVALID)
+    const cleared = await service().update(actorId, orgId, id, { expenseAccountId: null })
+    expect(cleared.success && cleared.data.expenseAccountId).toBe(null)
   })
 
   it("returns NOT_FOUND for unknown ids", async () => {

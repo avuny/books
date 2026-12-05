@@ -6,6 +6,7 @@ export type AssemblyCostTypeFormCopy = {
   description: string
   name: FieldCopy
   kind: FieldCopy
+  expenseAccount: FieldCopy
   rate: FieldCopy
   unitLabel: FieldCopy
   notes: FieldCopy
@@ -15,4 +16,6 @@ export type AssemblyCostTypeFormCopy = {
   invalidRate: string
   /** Kind select options, in display order. */
   kindOptions: { value: string; label: string }[]
+  /** Expense account options; the first entry is the "no account" choice. */
+  expenseAccountOptions: { value: string; label: string }[]
 }

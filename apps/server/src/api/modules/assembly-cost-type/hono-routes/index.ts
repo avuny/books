@@ -30,6 +30,7 @@ export interface RouteDeps {
 const errorMap = assemblyCostTypeErrorMap as any
 
 const NOT_FOUND: [string, ...string[]] = [Code.ASSEMBLY_COST_TYPE_NOT_FOUND]
+const UNPROCESSABLE: [string, ...string[]] = [Code.ASSEMBLY_COST_TYPE_EXPENSE_ACCOUNT_INVALID]
 const CONFLICT: [string, ...string[]] = [
   Code.ASSEMBLY_COST_TYPE_NAME_TAKEN,
   Code.ASSEMBLY_COST_TYPE_IN_USE,
@@ -48,6 +49,7 @@ export const createAssemblyCostTypeRoutes = ({ service, requireAuth, requirePerm
     403: jsonError("Forbidden", [RoleErrorCode.ROLE_PERMISSION_DENIED]),
     404: jsonError("Not found", NOT_FOUND),
     409: jsonError("Conflict", CONFLICT),
+    422: jsonError("Unprocessable", UNPROCESSABLE),
     ...globalErrorResponses,
   }
   const run = async (c: any, status: 200 | 201, result: any): Promise<any> =>

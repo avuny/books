@@ -12,6 +12,7 @@ import {
   useDeleteAssemblyCostType,
   useGetAssemblyCostType,
   useGetOrganization,
+  useListAccounts,
   useListAssemblyCostTypes,
   useUpdateAssemblyCostType,
 } from "@/api"
@@ -75,6 +76,22 @@ export function useUpdateAssemblyCostTypeMutation(orgId: string) {
 export function useDeleteAssemblyCostTypeMutation(orgId: string) {
   const invalidate = useInvalidateCostTypes(orgId)
   return useDeleteAssemblyCostType({ mutation: { onSuccess: () => invalidate() } })
+}
+
+/** Active, postable expense accounts of the organization, as picker options (code then name). */
+export function useAssemblyCostTypeExpenseAccounts(orgId: string) {
+  const query = useListAccounts(orgId, {
+    type: "EXPENSE" as const,
+    isActive: "true" as const,
+    postableOnly: "true" as const,
+    pageSize: 200,
+  })
+  const accounts = query.data?.data?.items ?? []
+  return {
+    options: accounts.map((a) => ({ value: a.id, label: `${a.code} ${a.name}` })),
+    isLoading: query.isLoading,
+    error: query.error,
+  }
 }
 
 export function useAssemblyCostTypeAbilities(orgId: string) {
