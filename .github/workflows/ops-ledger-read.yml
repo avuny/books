@@ -1,0 +1,38 @@
+name: Ops - read production migration ledger
+
+# Read-only. One SELECT against drizzle.__drizzle_migrations, nothing else.
+# Owner approval: 2026-12-05 11:47 EET, wamid.HBgMMjAxMTI4NjYzNjYzFQIAEhggQUMxNTA4MTdGMzg2QzAwNDA3QUVCRTRBQUE0NzE0MDgA
+# ("one read-only prod check: select on drizzle.__drizzle_migrations, nothing else, no writes").
+# The query is fixed in this file on purpose: no inputs, so a dispatch cannot change what runs.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  read-ledger:
+    name: Read migration ledger
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: production
+    steps:
+      - name: Refuse to run off main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::This workflow reads the production database and runs from main only. Ref: ${{ github.ref }}"
+          exit 1
+
+      - name: Read the ledger
+        env:
+          DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::error::PRODUCTION_DATABASE_URL is not set in the production environment."
+            exit 1
+          fi
+          echo "### drizzle.__drizzle_migrations"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -A -F '|' \
+            -c "select count(*) as applied, max(created_at) as newest_created_at from drizzle.__drizzle_migrations;" \
+            -c "select id, left(hash, 16) as hash16, created_at from drizzle.__drizzle_migrations order by created_at desc limit 8;"
