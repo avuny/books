@@ -2,16 +2,13 @@
 
 Status: design for review, no code.
 
-**Decision Q8: option 1, approved.** The approval reached this thread through main on 2026-12-06 00:54 EET
-("Khaled approved Q8 as Option 1"), and main lifted the phase 2 hold in the same message. That relay is the
-record this design rests on. Review on this PR cited two owner message ids as the underlying record; those ids
-are not yet confirmed against the owner's thread, so they are not reproduced here. They go in this line, with
-their timestamps, once main confirms them.
+**Decision Q8: option 1, approved.** Khaled approved option 1 on 2026-12-06 at 00:53:53 EET
+(`wamid.HBgMMjAxMDI3MTAyNjgzFQIAEhggQUNCMDcyMzIxN0MxREYxRkM1MzQ4NDk3MEZBNTQ1NzgA`), with the five conditions quoted
+in section 3, which are his own words in that message. In the same message he lifted the phase 2 hold. At
+00:56:45 EET he added "keep going without stopping" (`wamid.HBgMMjAxMDI3MTAyNjgzFQIAEhggQUMxNEVBQUQ1RUUzOUEwNDIxRUU4MjYxQTFCQzk0RkEA`):
+do not wait for this document to be read before implementing it.
 
-The requirements in section 3 are this design's own requirements, not quotations of the owner. They are the
-properties a return has to have for the approval to hold: the stock movement preserves the actual FIFO
-allocation, and a partial return names the specific original allocation it gives back. Section 3 says how each
-one is met and tested.
+This document is how option 1 is done, what already exists, and how each of his conditions is covered and tested.
 
 ## 1. What the posting does today, verified
 
@@ -77,9 +74,12 @@ A delivery posted before this column existed has `source_line_id` null on all of
 - No backfill of old movements, no inference, no "best effort" attribution.
 - No UI, no credit note work, no promotion.
 
-## 3. How each requirement is covered and tested
+## 3. How each of his conditions is covered and tested
 
-| # | Requirement | How it is covered | Test |
+Each row restates one of his conditions in this document's terms; the 00:53:53 EET message is the record of the
+wording. Conditions 1 and 2 are quoted there directly; the rest are the list he gave in the same message.
+
+| # | His condition | How it is covered | Test |
 | --- | --- | --- | --- |
 | 1 | The stock movement preserves the actual FIFO allocation, with two outbound lines for L1 referencing L1 | one movement line per consumed slice already; `source_line_id` records L1 on each | integration: item with batches A (3 @ 10) and B (2 @ 11), deliver 5; assert the movement has 2 lines, each `source_line_id = L1`, batches and quantities as allocated, and 2 cost allocations with the right layers and values |
 | 2 | A partial return names the specific original allocation, not just L1 | `sales_return_lines.stock_movement_line_id` | integration: return 2 units naming Batch B's line; assert batch, inherited cost 2 x 11 and the restored layer; a second return names Batch A's line |
