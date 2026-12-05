@@ -409,6 +409,9 @@ export function createSalesDeliveryService(deps: SalesDeliveryServiceDeps) {
           if (!current) throw new PostingAbort(Err.SALES_DELIVERY_NOT_FOUND)
           if (current.row.status !== "POSTED") throw new PostingAbort(Err.SALES_DELIVERY_NOT_POSTED)
           if (await repo.hasPostedInvoices(orgId, id, tx)) throw new PostingAbort(Err.SALES_DELIVERY_ALREADY_INVOICED)
+          // R30: a posted return gives goods back from this delivery, so reversing it now would take stock the
+          // return already put back. The return is reversed first.
+          if (await repo.hasPostedReturns(orgId, id, tx)) throw new PostingAbort(Err.SALES_DELIVERY_HAS_RETURNS)
 
           const order = await deps.orders.findAggregate(orgId, current.row.salesOrderId, tx)
           if (!order) throw new PostingAbort(Err.SALES_DELIVERY_SALES_ORDER_NOT_FOUND)
