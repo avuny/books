@@ -67,7 +67,7 @@ Never create a branch from a stale local dev branch. If switching branches would
 ## 6. Review and merge
 
 - Run .agents/skills/pull-request-review/SKILL.md as a reviewer when assigned.
-- Bot authors never merge their own PR. Another authorized reviewer merges on green CI; docs-only exemption remains as stated in root AGENTS.
+- Bot-001 merges eligible PRs to `dev` on green CI under the owner's delegated authority, its own PRs included. Every other bot author does not merge its own PR: Bot-001 or a bot the owner explicitly authorizes reviews and merges on green CI. No bot merges to `main`, approves a production release or dispatches a production deployment. The docs-only exemption from the second-author rule remains as stated in root AGENTS.
 - Merge to dev only under the repository's existing authority and CI policy.
 - Production/main release is a separate owner-controlled release process.
 

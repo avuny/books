@@ -7,7 +7,7 @@ Use for each implementation or documentation task after an approved plan and iss
 1. Read root AGENTS.md and relevant nested AGENTS.md.
 2. Read .agents/rules/70-bot-coordination.md and docs/WORK-TRACKING.md.
 3. For bots, read Fleet Sync #479, Bot Sync #117 and open issues as root AGENTS directs.
-4. Verify issue assignee and bot:* label. An unassigned/unlabelled issue is not an invitation for a bot to start; ask on the issue and wait for owner assignment/confirmation.
+4. Verify the claim path: the issue's assignee, its `bot:*` label, or the bot's row on the assignment board (#738). An issue that names nobody is not an invitation for a bot to start; ask on the issue and wait. Where one of those already names the bot, start without a further confirmation step.
 5. Read linked SPEC, IMPLEMENTATION-PLAN, PROGRESS, TEST-PLAN, architecture/ADR and parent tracker.
 6. Inspect actual dev code and current open PRs/branches; check no conflicting work.
 
@@ -50,7 +50,7 @@ Run focused tests first, then required package/repo checks and CI. Record exact 
 
 Open PR to dev, include issue link, use PR template, synchronize docs/progress and report checks. Use .agents/skills/pull-request-review/SKILL.md for independent review. Rebase/merge latest dev and rerun checks before final review.
 
-Bot authors never self-merge. Only authorized reviewers merge on green CI; production/main release is separately owner-controlled.
+Bot-001 merges eligible PRs to `dev` on green CI under the owner's delegated authority, its own PRs included. Every other bot waits for Bot-001 or a bot the owner explicitly authorizes. No bot merges to `main`, approves a production release or dispatches a production deployment; that stays with the owner each time.
 
 ## Phase 6 — Complete or hand off
 

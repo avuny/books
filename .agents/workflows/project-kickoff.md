@@ -61,7 +61,7 @@ Open .agents/skills/issue-decomposition/SKILL.md.
 7. Read back every created issue to verify its actual issue number, links and checklists.
 8. Synchronize all issue links into module PROGRESS and tracker tables.
 
-Do not assign bots/humans or add bot labels unless Khaled instructs. Follow root AGENTS and 70-bot-coordination exactly; do not let unassigned issues become an implied bot assignment.
+Do not assign bots/humans or add bot labels unless Khaled instructs. Follow root AGENTS and 70-bot-coordination exactly. Assignment comes from Khaled, from the `bot:*` label or from the assignment board (#738); an issue that names nobody does not become an implied bot assignment.
 
 **Gate 3:** the owner can assign issues independently; a new contributor can resume each issue without chat context.
 

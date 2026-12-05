@@ -13,7 +13,7 @@ Normal delivery rules:
 - Link the issue using Refs #N or Closes #N only when the PR fully completes the issue.
 - Fetch and merge/rebase latest dev before final review; re-run affected checks. Re-check migration journal and generated migration SQL.
 - Do not claim an issue Done while its PR is open. Close only after merge and documented evidence.
-- Bot authors do not self-merge. Follow the current fleet review authority and green-CI requirement.
+- Bot-001 merges eligible PRs to `dev` on green CI under the owner's delegated authority, including its own. Other bot authors do not self-merge unless the owner authorizes them. No bot merges to `main` or approves a release.
 - Use .github/PULL_REQUEST_TEMPLATE.md and update module PROGRESS/TEST-PLAN/package TODO files.
 
 This document retains commit message and staging guidance below; it does not replace the issue/branch/PR workflows.

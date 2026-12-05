@@ -62,9 +62,9 @@ Do not leave placeholder tokens such as #<ISSUE> or Refs #ISSUE_NUMBER in create
 Follow root AGENTS.md and .agents/rules/70-bot-coordination.md exactly:
 - Khaled owns priorities and bot/human allocation.
 - Do not infer assignment from area:* labels.
-- Do not assign a bot or add its bot:* label unless instructed by the owner.
-- Bots must not start an issue that has neither their assignment nor their bot label; ask on the issue and wait for owner confirmation.
-- Preserve the existing review/no-self-merge process.
+- Do not invent ownership: do not assign a bot or add its `bot:*` label when the owner's allocation is not already recorded.
+- A bot starts work only where its `bot:*` label, its assignee, or its row on the assignment board (#738) names it. Those are the authorized claim paths, and a bot does not wait for a separate per-issue confirmation when one of them already names it.
+- Merge authority follows `.agents/rules/70-bot-coordination.md`: Bot-001 merges eligible PRs to `dev` on green CI, other bots do not self-merge unless the owner authorizes them, and no bot merges to `main` or approves a production release.
 - Leave newly created issues unassigned when the owner intends to allocate them later. A human contributor should request the assignment/claim before starting if ownership is unclear.
 
 Use existing labels discovered from the repository. Never guess a label name. If a needed label is missing, report it or create only when permissions and explicit conventions allow.

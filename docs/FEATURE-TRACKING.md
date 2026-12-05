@@ -29,7 +29,7 @@ Goal: any agent or developer can create, resume, refactor or audit a module from
 
 - For multi-phase or cross-module work, read the analysis and project-kickoff workflows before implementation. For a bounded module, read AGENTS.md, the assigned issue, SPEC and PROGRESS before editing.
 - Search current code, docs, issues, PRs and branches before creating a new feature, task or branch. Reuse the owning service and active issue.
-- Follow root AGENTS.md and `.agents/rules/70-bot-coordination.md` for ownership, assignment, bot labels, reviewer authority and no-self-merge. An unassigned/unlabelled issue does not authorize a bot to begin.
+- Follow root AGENTS.md and `.agents/rules/70-bot-coordination.md` for ownership, assignment, bot labels and merge authority. A bot begins only where its `bot:*` label, its assignee or its row on the assignment board (#738) names it; an issue that names nobody does not authorize a bot to begin.
 - Never tick a task without evidence. Never silently change SPEC; log a deviation.
 - Update PROGRESS Last updated, issue/PR links, counts, status board, verification log and Next action in the same PR as the implementation.
 - One bounded issue per task and normally one PR per issue; large initiatives use trackers plus child task issues.
