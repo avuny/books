@@ -304,9 +304,20 @@ function timeOfDay(date: Date): string {
   ).padStart(2, "0")}`
 }
 
-/** `HH:mm` that many minutes before now, for a check-in safely in the past. */
-function timeMinutesBeforeNow(minutes: number): string {
-  return timeOfDay(new Date(Date.now() - minutes * 60_000))
+/**
+ * `HH:mm` that many minutes before now, but never before the start of today. The journey builds the
+ * check-in from today's work date plus this time, so it has to stay earlier than the check-out. Just
+ * after midnight "two hours before now" is yesterday, which puts the check-in later in the day than
+ * the check-out and the close is refused with "Check-out must be after check-in".
+ */
+function earlierToday(minutes: number): string {
+  const now = new Date()
+  const startOfDay = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate()
+  ).getTime()
+  return timeOfDay(new Date(Math.max(now.getTime() - minutes * 60_000, startOfDay)))
 }
 
 /** Local work-date + `HH:mm` as an ISO datetime, as the web lib builds it. */
@@ -486,7 +497,7 @@ test.describe("hr attendance (real browser, real API, real database)", () => {
     const clockInDialog = page.getByRole("dialog")
     await clockInDialog
       .getByLabel(t("fields.checkInAt.label"))
-      .fill(timeMinutesBeforeNow(120))
+      .fill(earlierToday(120))
     await clockInDialog
       .getByRole("button", { name: t("record.clockIn.submitLabel") })
       .click()
