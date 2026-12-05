@@ -1,0 +1,20 @@
+# Smoke flow — the foundation gate of the emulator preview (#790).
+#
+# Runs on every workflow run, with no session: the app today always
+# lands on the sign-in scaffold (useSession() returns null, #788
+# comment 7438318221), so this flow proves the native build boots and
+# renders, and nothing more. The full capture set lives in
+# preview-captures.yaml and stays disabled until the preview-only
+# session hook is approved.
+#
+# The sign-in title is "Welcome back" once locales are wired (#439
+# tree); on dev the i18n resources are empty so the raw key
+# `auth:signIn.title` renders instead. Maestro text selectors are
+# regexes matched against the whole element text, so one pattern
+# covers both trees.
+appId: com.avuny.books
+---
+- launchApp:
+    clearState: true
+- assertVisible: '.*(Welcome back|auth:signIn\.title).*'
+- takeScreenshot: 01-sign-in-scaffold
