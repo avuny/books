@@ -51,6 +51,7 @@ export const PLATFORM_MODULES = {
     "publish",
     "archive",
     "retire",
+    "assign",
   ],
 } as const
 

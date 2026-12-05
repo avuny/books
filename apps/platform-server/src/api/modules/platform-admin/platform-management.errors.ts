@@ -403,6 +403,24 @@ export const platformBusinessApplicationErrorsHttpMap = {
     statusCode: 409,
     responseMessage: "A section with this key already exists",
   },
+  [PlatformBusinessApplicationErrorCode.ORGANIZATION_NOT_FOUND]: {
+    statusCode: 404,
+    responseMessage: "Organization not found",
+  },
+  [PlatformBusinessApplicationErrorCode.APPLICATION_NOT_ASSIGNABLE]: {
+    statusCode: 409,
+    responseMessage: "Only an active application can be assigned",
+  },
+  [PlatformBusinessApplicationErrorCode.ORG_ASSIGNMENT_NOT_FOUND]: {
+    statusCode: 404,
+    responseMessage:
+      "The organization has no active assignment for this application",
+  },
+  [PlatformBusinessApplicationErrorCode.PRIMARY_REQUIRED]: {
+    statusCode: 409,
+    responseMessage:
+      "Choose another primary application before removing the primary",
+  },
   [PlatformBusinessApplicationErrorCode.ASSIGNMENT_NOT_FOUND]: {
     statusCode: 404,
     responseMessage: "Assignment not found",

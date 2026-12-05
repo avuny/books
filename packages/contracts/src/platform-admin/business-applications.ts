@@ -80,6 +80,10 @@ export const PlatformBusinessApplicationErrorCode = {
   WIDGET_SIZE_UNSUPPORTED: "WIDGET_SIZE_UNSUPPORTED",
   PUBLISH_VALIDATION_FAILED: "PUBLISH_VALIDATION_FAILED",
   CATALOG_SNAPSHOT_MISSING: "CATALOG_SNAPSHOT_MISSING",
+  ORGANIZATION_NOT_FOUND: "ORGANIZATION_NOT_FOUND",
+  APPLICATION_NOT_ASSIGNABLE: "APPLICATION_NOT_ASSIGNABLE",
+  ORG_ASSIGNMENT_NOT_FOUND: "ORG_ASSIGNMENT_NOT_FOUND",
+  PRIMARY_REQUIRED: "PRIMARY_REQUIRED",
 } as const
 export type PlatformBusinessApplicationErrorCode =
   (typeof PlatformBusinessApplicationErrorCode)[keyof typeof PlatformBusinessApplicationErrorCode]
@@ -423,3 +427,39 @@ export function validateBaVersionComposition(
 
   return out
 }
+
+/* ---------- organization assignments (#734) ---------- */
+
+/** Assign an application to an organization, or move its pin (same call). */
+export const PlatformBaOrgAssignmentUpsertSchema = z.object({
+  /** A published version of the application. Drafts and retired versions are refused. */
+  versionId: z.string().uuid(),
+  /** Make this the organization's primary application. The first assignment is primary by default. */
+  makePrimary: z.boolean().optional(),
+})
+export type PlatformBaOrgAssignmentUpsert = z.infer<
+  typeof PlatformBaOrgAssignmentUpsertSchema
+>
+
+export const BaOrgAssignmentSummarySchema = z.object({
+  id: z.string().uuid(),
+  organizationId: z.string().uuid(),
+  applicationId: z.string().uuid(),
+  applicationKey: z.string(),
+  pinnedVersionId: z.string().uuid(),
+  pinnedVersionNumber: z.number().int().nullable(),
+  previousPinnedVersionId: z.string().uuid().nullable(),
+  status: z.enum(BA_ASSIGNMENT_STATUSES),
+  isPrimary: z.boolean(),
+  source: z.enum(["admin", "backfill"]),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+})
+export type BaOrgAssignmentSummary = z.infer<
+  typeof BaOrgAssignmentSummarySchema
+>
+
+export const BaOrgAssignmentListSchema = z.object({
+  assignments: z.array(BaOrgAssignmentSummarySchema),
+})
+export type BaOrgAssignmentList = z.infer<typeof BaOrgAssignmentListSchema>

@@ -1,0 +1,344 @@
+import { and, asc, eq, isNull, ne } from "@avuny/db"
+import {
+  businessApplicationVersions,
+  businessApplications,
+  organizationBusinessApplications,
+  organizations,
+  type DB,
+  type PlatformAdmin,
+} from "@avuny/db"
+import {
+  PLATFORM_AUDIT_ACTIONS,
+  PlatformBusinessApplicationErrorCode as Code,
+  type BaOrgAssignmentList,
+  type BaOrgAssignmentSummary,
+  type PlatformBaOrgAssignmentUpsert,
+} from "@avuny/contracts/platform-admin"
+import { fail, ok, type Result } from "@avuny/utils"
+import { writePlatformAudit } from "../platform-auth/platform-auth.audit.js"
+import type { RequestContext } from "../platform-auth/platform-auth.service.js"
+
+/**
+ * Organization assignments (#734, SPEC section 6.4). Platform admins assign
+ * published Business Application versions to organizations; tenant admins cannot
+ * (V1). Entitlements and RBAC are separate and never touched here.
+ *
+ * Every write runs in one transaction that first locks the organization row, so
+ * two admins changing the same organization are serialized. Inside that lock the
+ * service checks what SQL cannot express (the pinned version is `published`, and
+ * an organization with active assignments keeps exactly one primary); the partial
+ * unique index in the schema still guarantees "at most one primary" on its own.
+ */
+
+type R<T> = Result<T, Code>
+const Resource = "organization-business-application"
+type Row = typeof organizationBusinessApplications.$inferSelect
+type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0]
+
+const toSummary = (
+  r: Row,
+  applicationKey: string,
+  pinnedVersionNumber: number | null
+): BaOrgAssignmentSummary => ({
+  id: r.id,
+  organizationId: r.organizationId,
+  applicationId: r.applicationId,
+  applicationKey,
+  pinnedVersionId: r.pinnedVersionId,
+  pinnedVersionNumber,
+  previousPinnedVersionId: r.previousPinnedVersionId,
+  status: r.status,
+  isPrimary: r.isPrimary,
+  source: r.source as "admin" | "backfill",
+  createdAt: r.createdAt.toISOString(),
+  updatedAt: r.updatedAt.toISOString(),
+})
+
+const snapshotOf = (r: Row) => ({
+  applicationId: r.applicationId,
+  pinnedVersionId: r.pinnedVersionId,
+  status: r.status,
+  isPrimary: r.isPrimary,
+})
+
+/** Locks the organization row; null when it does not exist or is deleted. */
+async function lockOrganization(tx: Tx, organizationId: string) {
+  const rows = await tx
+    .select({ id: organizations.id })
+    .from(organizations)
+    .where(
+      and(eq(organizations.id, organizationId), isNull(organizations.deletedAt))
+    )
+    .for("update")
+  return rows[0] ?? null
+}
+
+const rowsOf = (tx: Tx | DB, organizationId: string) =>
+  tx
+    .select()
+    .from(organizationBusinessApplications)
+    .where(eq(organizationBusinessApplications.organizationId, organizationId))
+
+const summarize = async (db: Tx | DB, r: Row) => {
+  const [app] = await db
+    .select({ key: businessApplications.key })
+    .from(businessApplications)
+    .where(eq(businessApplications.id, r.applicationId))
+  const [ver] = await db
+    .select({ n: businessApplicationVersions.versionNumber })
+    .from(businessApplicationVersions)
+    .where(eq(businessApplicationVersions.id, r.pinnedVersionId))
+  return toSummary(r, app?.key ?? "", ver?.n ?? null)
+}
+
+/** Active and removed assignments of one organization, primary first. */
+export async function listOrganizationAssignments(
+  db: DB,
+  organizationId: string
+): Promise<R<BaOrgAssignmentList>> {
+  const org = await db
+    .select({ id: organizations.id })
+    .from(organizations)
+    .where(
+      and(eq(organizations.id, organizationId), isNull(organizations.deletedAt))
+    )
+  if (!org[0])
+    return fail({
+      error: Code.ORGANIZATION_NOT_FOUND,
+      msg: "Organization not found",
+    })
+  const rows = await rowsOf(db, organizationId).orderBy(
+    asc(organizationBusinessApplications.createdAt)
+  )
+  const assignments = await Promise.all(rows.map((r) => summarize(db, r)))
+  assignments.sort(
+    (a, b) =>
+      Number(b.isPrimary) - Number(a.isPrimary) ||
+      Number(b.status === "active") - Number(a.status === "active")
+  )
+  return ok({ data: { assignments } })
+}
+
+/**
+ * Assigns an application to an organization at a published version, or moves the
+ * pin of an existing assignment (the old pin is kept as `previousPinnedVersionId`
+ * so a rollback re-pins without guessing). The first active assignment becomes
+ * primary; `makePrimary` moves the primary here.
+ */
+export async function setOrganizationAssignment(
+  db: DB,
+  admin: PlatformAdmin,
+  organizationId: string,
+  applicationId: string,
+  input: PlatformBaOrgAssignmentUpsert,
+  ctx: RequestContext
+): Promise<R<{ assignment: BaOrgAssignmentSummary }>> {
+  return db.transaction(async (tx) => {
+    if (!(await lockOrganization(tx, organizationId)))
+      return fail({
+        error: Code.ORGANIZATION_NOT_FOUND,
+        msg: "Organization not found",
+      })
+    const [app] = await tx
+      .select()
+      .from(businessApplications)
+      .where(eq(businessApplications.id, applicationId))
+    if (!app)
+      return fail({
+        error: Code.APPLICATION_NOT_FOUND,
+        msg: "Business Application not found",
+      })
+    if (app.status !== "active")
+      return fail({
+        error: Code.APPLICATION_NOT_ASSIGNABLE,
+        msg: "Only an active application can be assigned",
+      })
+    const [version] = await tx
+      .select()
+      .from(businessApplicationVersions)
+      .where(eq(businessApplicationVersions.id, input.versionId))
+    if (!version || version.applicationId !== applicationId)
+      return fail({ error: Code.VERSION_NOT_FOUND, msg: "Version not found" })
+    if (version.status !== "published")
+      return fail({
+        error: Code.VERSION_NOT_PUBLISHED,
+        msg: "Only a published version can be assigned",
+      })
+
+    const all = await rowsOf(tx, organizationId)
+    const existing = all.find((r) => r.applicationId === applicationId)
+    const activePrimary = all.find((r) => r.status === "active" && r.isPrimary)
+    // The first active assignment is primary; an explicit request moves it here.
+    const wantsPrimary =
+      input.makePrimary === true ||
+      (!activePrimary && !(existing?.isPrimary ?? false))
+    if (
+      wantsPrimary &&
+      activePrimary &&
+      activePrimary.applicationId !== applicationId
+    )
+      await tx
+        .update(organizationBusinessApplications)
+        .set({ isPrimary: false })
+        .where(eq(organizationBusinessApplications.id, activePrimary.id))
+
+    let saved: Row
+    if (existing) {
+      const [row] = await tx
+        .update(organizationBusinessApplications)
+        .set({
+          pinnedVersionId: input.versionId,
+          previousPinnedVersionId:
+            existing.pinnedVersionId === input.versionId
+              ? existing.previousPinnedVersionId
+              : existing.pinnedVersionId,
+          status: "active",
+          isPrimary:
+            wantsPrimary ||
+            (existing.status === "active" && existing.isPrimary),
+          assignedBy: admin.id,
+        })
+        .where(eq(organizationBusinessApplications.id, existing.id))
+        .returning()
+      saved = row!
+    } else {
+      const [row] = await tx
+        .insert(organizationBusinessApplications)
+        .values({
+          organizationId,
+          applicationId,
+          pinnedVersionId: input.versionId,
+          status: "active",
+          isPrimary: wantsPrimary,
+          source: "admin",
+          assignedBy: admin.id,
+        })
+        .returning()
+      saved = row!
+    }
+    await writePlatformAudit(tx, {
+      adminId: admin.id,
+      action: PLATFORM_AUDIT_ACTIONS.BA_ASSIGNMENT_SET,
+      resource: Resource,
+      resourceId: saved.id,
+      before: existing
+        ? { organizationId, ...snapshotOf(existing) }
+        : undefined,
+      after: { organizationId, ...snapshotOf(saved) },
+      ipAddress: ctx.ipAddress,
+    })
+    return ok({ data: { assignment: await summarize(tx, saved) } })
+  })
+}
+
+/** Moves the organization's primary to another active assignment. */
+export async function setOrganizationPrimary(
+  db: DB,
+  admin: PlatformAdmin,
+  organizationId: string,
+  applicationId: string,
+  ctx: RequestContext
+): Promise<R<{ assignment: BaOrgAssignmentSummary }>> {
+  return db.transaction(async (tx) => {
+    if (!(await lockOrganization(tx, organizationId)))
+      return fail({
+        error: Code.ORGANIZATION_NOT_FOUND,
+        msg: "Organization not found",
+      })
+    const all = await rowsOf(tx, organizationId)
+    const target = all.find(
+      (r) => r.applicationId === applicationId && r.status === "active"
+    )
+    if (!target)
+      return fail({
+        error: Code.ORG_ASSIGNMENT_NOT_FOUND,
+        msg: "The organization has no active assignment for this application",
+      })
+    const before = all.find((r) => r.isPrimary && r.status === "active")
+    let saved = target
+    if (!target.isPrimary) {
+      if (before)
+        await tx
+          .update(organizationBusinessApplications)
+          .set({ isPrimary: false })
+          .where(eq(organizationBusinessApplications.id, before.id))
+      const [row] = await tx
+        .update(organizationBusinessApplications)
+        .set({ isPrimary: true, assignedBy: admin.id })
+        .where(eq(organizationBusinessApplications.id, target.id))
+        .returning()
+      saved = row!
+      await writePlatformAudit(tx, {
+        adminId: admin.id,
+        action: PLATFORM_AUDIT_ACTIONS.BA_ASSIGNMENT_PRIMARY_CHANGED,
+        resource: Resource,
+        resourceId: saved.id,
+        before: {
+          organizationId,
+          primaryApplicationId: before?.applicationId ?? null,
+        },
+        after: { organizationId, primaryApplicationId: applicationId },
+        ipAddress: ctx.ipAddress,
+      })
+    }
+    return ok({ data: { assignment: await summarize(tx, saved) } })
+  })
+}
+
+/**
+ * Ends an assignment (history is kept, the row becomes `removed`). The primary
+ * cannot be removed while other active assignments exist: choose a new primary
+ * first. Removing the only active assignment leaves the organization with none.
+ */
+export async function removeOrganizationAssignment(
+  db: DB,
+  admin: PlatformAdmin,
+  organizationId: string,
+  applicationId: string,
+  ctx: RequestContext
+): Promise<R<{ assignment: BaOrgAssignmentSummary }>> {
+  return db.transaction(async (tx) => {
+    if (!(await lockOrganization(tx, organizationId)))
+      return fail({
+        error: Code.ORGANIZATION_NOT_FOUND,
+        msg: "Organization not found",
+      })
+    const all = await rowsOf(tx, organizationId)
+    const target = all.find(
+      (r) => r.applicationId === applicationId && r.status === "active"
+    )
+    if (!target)
+      return fail({
+        error: Code.ORG_ASSIGNMENT_NOT_FOUND,
+        msg: "The organization has no active assignment for this application",
+      })
+    const othersActive = all.some(
+      (r) => r.id !== target.id && r.status === "active"
+    )
+    if (target.isPrimary && othersActive)
+      return fail({
+        error: Code.PRIMARY_REQUIRED,
+        msg: "Choose another primary application before removing the primary",
+      })
+    const [row] = await tx
+      .update(organizationBusinessApplications)
+      .set({ status: "removed", isPrimary: false, assignedBy: admin.id })
+      .where(
+        and(
+          eq(organizationBusinessApplications.id, target.id),
+          ne(organizationBusinessApplications.status, "removed")
+        )
+      )
+      .returning()
+    await writePlatformAudit(tx, {
+      adminId: admin.id,
+      action: PLATFORM_AUDIT_ACTIONS.BA_ASSIGNMENT_REMOVED,
+      resource: Resource,
+      resourceId: target.id,
+      before: { organizationId, ...snapshotOf(target) },
+      after: { organizationId, ...snapshotOf(row!) },
+      ipAddress: ctx.ipAddress,
+    })
+    return ok({ data: { assignment: await summarize(tx, row!) } })
+  })
+}
