@@ -67,6 +67,7 @@ const APP_MODULE_DETAILS: Readonly<Record<string, AppModuleDetails>> = {
   "crm.opportunities": d("general.opportunities", "Qualified deals in the sales pipeline.", "الصفقات المؤهلة في مسار المبيعات."),
   "crm.follow-ups": d("general.follow-ups", "CRM activities and follow-up tasks.", "أنشطة إدارة العملاء ومهام المتابعة."),
   "crm.campaigns": d("general.campaigns", "Marketing campaigns and their outreach.", "الحملات التسويقية وأنشطة التواصل الخاصة بها."),
+  "people.self-service": d("general.hr-self-service", "Your own HR home: profile, leave balances and change requests.", "صفحتك في الموارد البشرية: ملفك وأرصدة إجازاتك وطلبات التغيير."),
   "people.employees": d("general.employees", "Employee records and HR master data.", "سجلات الموظفين وبيانات الموارد البشرية الأساسية."),
   "people.departments": d("general.departments", "Departments in the organization structure.", "الأقسام في الهيكل التنظيمي."),
   "people.positions": d("general.positions", "Job positions employees can hold.", "المناصب الوظيفية التي يشغلها الموظفون."),
