@@ -144,15 +144,31 @@ jobs:
           maestro --version
           maestro check-syntax apps/mobile/e2e-maestro/*.yaml
 
-      # Release build embeds the JS bundle, so no Metro server is needed
-      # at run time. Debug/dev-client builds would need Metro and are
-      # not used here. If assembleRelease ever fails on signing, see
-      # apps/mobile/docs/emulator-preview.md ("release signing").
-      - name: Build the native app
+      # Split from the Gradle build so a failure names its phase.
+      - name: Prebuild the Android project
+        working-directory: apps/mobile
+        run: npx expo prebuild --platform android --clean
+
+      # The prebuild template pins a compileSdk/buildToolsVersion; the
+      # runner's preinstalled SDK may not carry them. Install exactly
+      # what the generated project asks for (idempotent; no-op when
+      # already installed).
+      - name: Install the SDK packages the generated project needs
         working-directory: apps/mobile
         run: |
-          npx expo prebuild --platform android --clean
-          ./android/gradlew -p android assembleRelease --console=plain
+          COMPILE_SDK=$(grep -rhoP 'compileSdk(Version)?\s*=?\s*\K[0-9]+' android/build.gradle android/app/build.gradle 2>/dev/null | head -1)
+          BUILD_TOOLS=$(grep -rhoP 'buildToolsVersion\s*=?\s*"?\K[0-9.]+' android/build.gradle android/app/build.gradle 2>/dev/null | head -1)
+          COMPILE_SDK="${COMPILE_SDK:-35}"
+          BUILD_TOOLS="${BUILD_TOOLS:-35.0.0}"
+          echo "compileSdk=$COMPILE_SDK buildTools=$BUILD_TOOLS"
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          [ -x "$SDKMANAGER" ] || SDKMANAGER="sdkmanager"
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" "platforms;android-$COMPILE_SDK" "build-tools;$BUILD_TOOLS" "platform-tools"
+
+      - name: Build the release APK
+        working-directory: apps/mobile
+        run: ./android/gradlew -p android assembleRelease --console=plain --stacktrace
 
       - name: Start the test database
         run: docker compose -f apps/server/docker-compose.test.yml up -d --wait
