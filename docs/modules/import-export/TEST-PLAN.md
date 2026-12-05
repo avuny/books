@@ -31,7 +31,7 @@ Rule: every phase adds tests before its gate; no phase gate passes on manual che
 | AC7 | int: org A export never contains org B rows; field level permission omits cost fields | 5 |
 | AC8 | unit + int: neutralizer on CSV and XLSX output (`=`, `+`, `-`, `@`, tab, CR) | 5, 10 |
 | AC9 | int: export items CSV, re-import UPSERT, preview shows all UNCHANGED | 7 |
-| AC10 | int: change mapping after validate, `start` returns `IMPORT_VALIDATION_STALE` | 3, 4 |
+| AC10 | int: change mapping after validate, `start` returns `IMPORT_VALIDATION_STALE` (`import-stale.int.test.ts`) | 3, 4 |
 | AC11 | unit + int: template with header fingerprint reapplies to a second file | 6 |
 | AC12 | int: UPSERT with status, number, cost fields in the file is ignored or rejected by descriptor; assert unchanged in DB | 7 |
 | AC13 | unit + e2e: `01/02/2026` with no confirmed format is a blocking question; decimal `1,234` too | 3 |
