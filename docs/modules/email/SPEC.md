@@ -493,8 +493,15 @@ Campaign records already consume `limit.crm_campaigns_per_month`
 (Free 0 / Pro 20 / Max 200 / Legacy 2000) on first save. Sending
 volume is a separate limit — key
 `limit.crm_campaign_emails_per_month`, consumed through the shared
-quota service (`consumeDocumentQuota` pattern, PR #503/#553) inside
-the enqueue transaction, count = deliverable recipients. Monthly
+quota service inside the enqueue transaction, count = deliverable
+recipients. Verified at EMAIL-P0-02 (2026-12-05):
+`consumeDocumentQuota` (PR #503/#553 pattern) counts one document
+per call and has no count parameter; the counted primitive is
+`consumeUsage(amount)` beneath it. EMAIL-P3 extends the shared
+service with an optional count (recommended) rather than looping
+per recipient. The quota type itself is registered in EMAIL-P1
+(`crm_campaign_email`, starter limits Free 0 / Pro 20 / Max 200 /
+Legacy 2000). Monthly
 recipient cap per plan (D-EMAIL-7, settled): **Free 0 / Pro 20 /
 Max 200 / Legacy 2000**; the per-send cap equals the monthly cap, and
 there is no new-organization ramp in v1. Refusal is
@@ -552,7 +559,7 @@ widgets come later under the new application model).
 | Resource | Actions | Meaning |
 |---|---|---|
 | `campaign` (existing) | + `send:campaign` | Sending is its own action: a role may manage campaigns without being allowed to mail the list. Default grants follow `update:campaign` holders at implementation time and MUST be proposed in EMAIL-P1 and confirmed at its gate. |
-| `email` (new, core) | `list:email`, `read:email`, `create:email`, `update:email`, `delete:email` | Suppression/consent/settings management. Core (no `productModule`) because the infrastructure is platform-owned; the campaign send path is additionally gated on `module.crm` (EMAIL-R9). |
+| `email` (new, core) | `list:email`, `read:email`, `create:email`, `update:email`, `delete:email` | Suppression/consent/settings management. Core (`product: "core"` in the registry, verified EMAIL-P0-02) because the infrastructure is platform-owned; the campaign send path is additionally gated on `module.crm` (EMAIL-R9). |
 
 Registry entry for `email` with no sidebar item of its own in v1
 (settings live under organization settings; campaign UI under CRM).
@@ -640,24 +647,39 @@ demands it.
 
 ## 13. Repository checks before implementation
 
-- Confirm the provider adapter seam: tenant `messaging` strategies and
-  platform `NotificationSender` — phase-2 adds a marketing adapter
-  beside them; it does not refactor transactional paths in the same PR.
-- Confirm the queue pattern to follow (`data-exchange` queue-driver /
-  queue-worker) and the Worker cron/queue bindings available to the
-  tenant server for the dispatch worker.
-- Confirm Party service contract for a party's email address (D-CRM-9:
-  contact persons reach CRM through an explicit Party service contract;
-  if Party cannot yet return a marketing address, EMAIL-P3 records
-  party recipients as `NO_ADDRESS` until it can — flagged at P0).
-- Confirm quota service signature for counted consumption
-  (`consumeDocumentQuota` with a count > 1) or extend it in EMAIL-P3.
-- Migration generation is currently broken on dev (`drizzle-kit
-  generate`, #479 comment 7435583660): EMAIL-P1 needs that fixed or a
-  hand-written migration per the #780 precedent. Migration number is
-  next-free at merge time (D-9), never reused.
-- Resend webhook signature scheme and event taxonomy (provider settled
-  in D-EMAIL-1) before EMAIL-P2.
+Done at EMAIL-P0-02 (2026-12-05, against dev `c76e0bb4`); full
+evidence in `PROGRESS.md` "Discovery findings". Summary:
+
+- Provider adapter seam confirmed: tenant `messaging` strategies
+  (`MessageSender`, OTP-shaped) and platform `NotificationSender`
+  (text-only, `UnconfiguredSender` refusal precedent). Phase-2 adds
+  a marketing `EmailProvider` adapter beside them with new env names
+  (proposed `RESEND_MARKETING_API_KEY`, `EMAIL_MARKETING_FROM`,
+  `RESEND_WEBHOOK_SECRET`); transactional paths are not refactored.
+- Queue pattern confirmed (`data-exchange` queue-driver /
+  queue-worker). Worker bindings today cover data-exchange only:
+  EMAIL-P3 adds a queue + DLQ + bindings and multiplexes the Worker
+  `queue` export (recommended), or dispatches by cron claim.
+  Deploy-surface change; Bot-001 awareness at EMAIL-P3.
+- Party service contract confirmed: `PartyDto.emails[]` with exactly
+  one primary; `PartyService.get` returns it (permission- and
+  suite-gated, so enqueue resolution may still yield `NO_ADDRESS`).
+  EMAIL-P3 extends campaign's `PartyPort` with a primary-email
+  lookup. Lead snapshot email is nullable.
+- Quota counted consumption does **not** exist on
+  `consumeDocumentQuota` (one document = +1); `consumeUsage(amount)`
+  beneath it does. EMAIL-P3 extends the shared service; EMAIL-P1
+  registers the `crm_campaign_email` quota type (§6.5).
+- Migration generation is broken on dev (snapshots missing for
+  0082–0084, 0086, 0087, 0089, 0090; #479 comment 7435583660).
+  Journal top is `0090_business_applications` (landed with #783);
+  next free is 0091, re-checked at merge (D-9), never reused.
+  EMAIL-P1 hand-writes its migration per the #780 precedent.
+- Resend webhook scheme confirmed (Svix headers, `whsec_` secret,
+  SDK `webhooks.verify`, dedupe on `svix-id`, bounce hard/soft via
+  `data.bounce.type`); nothing exists in repo yet. The receiver is
+  the tenant server's first public webhook route, mirroring the
+  platform payment-webhook shape. Needed before EMAIL-P2.
 
 ## 14. Decisions
 

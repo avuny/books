@@ -9,25 +9,25 @@ decision log with date + source; a recommendation is not a decision.
 
 ## Next action
 
-Decisions are answered (2026-12-05, below). Next: spec PR #781 review
-+ merge, EMAIL-P0-02 repository verification, then EMAIL-P1.
-Implementation also waits on the user's post-warning local-clone
-go-ahead; go-live additionally waits on the owner DNS records
-(D-EMAIL-2). Support ticketing (D-CRM-11b) is next after email; do not
-start it in parallel.
+Decisions are answered and EMAIL-P0-02 repository verification is
+done (2026-12-05, below; spec PR #781 merged, merge commit
+`fcbafcee`). Next: EMAIL-P1, which waits on the user's post-warning
+local-clone go-ahead. Go-live additionally waits on the owner DNS
+records (D-EMAIL-2). Support ticketing (D-CRM-11b) is next after
+email; do not start it in parallel.
 
 ## Status board
 
 | Phase | Scope | Tasks | Gate | State |
 |---|---|---|---|---|
-| EMAIL-P0 | Decisions + repository verification | 1 / 2 | EMAIL-G0 | decisions approved 2026-12-05; verification pending |
+| EMAIL-P0 | Decisions + repository verification | 2 / 2 | EMAIL-G0 | decisions approved + verification done 2026-12-05 |
 | EMAIL-P1 | Contracts, database, registry, provider adapter | 0 / 4 | EMAIL-G1 | not started |
 | EMAIL-P2 | Suppression, consent, unsubscribe, webhooks | 0 / 3 | EMAIL-G2 | not started |
 | EMAIL-P3 | Send pipeline + campaign send endpoint | 0 / 3 | EMAIL-G3 | not started |
 | EMAIL-P4 | Web UI | 0 / 4 | EMAIL-G4 | not started |
 | EMAIL-P5 | Hardening and acceptance | 0 / 2 | EMAIL-G5 | not started |
 
-Total: 1 / 18 tasks. Direction recorded 2026-12-05 (#479 comment
+Total: 2 / 18 tasks. Direction recorded 2026-12-05 (#479 comment
 7435741774); CRM quality pass (#738) paused by the same direction.
 
 ## Tasks
@@ -38,10 +38,10 @@ Total: 1 / 18 tasks. Direction recorded 2026-12-05 (#479 comment
   Asked on #479 comment 7435774929; approved 2026-12-05 11:47 EET
   (PR #781 comment 7435934342, wamid in decision log). Gate EMAIL-G0
   (decisions) passed.
-- [ ] EMAIL-P0-02 Repository verification (SPEC §13): adapter seams,
-  queue pattern + Worker bindings, Party address contract, quota
-  counted consumption, migration-generation state. Findings recorded
-  in "Discovery findings" below.
+- [x] EMAIL-P0-02 Repository verification (SPEC §13) done 2026-12-05
+  against dev `c76e0bb4` (read-only, via GitHub API; no clone
+  execution). Findings in "Discovery findings" below; spec/plan
+  corrections in the same docs PR. Gate EMAIL-G0 fully passed.
 
 ### EMAIL-P1 — Contracts, database, registry, provider adapter · PLAN §5
 
@@ -144,20 +144,143 @@ who approved it.
   WhatsApp "Approve all", wamid in decision log; PR #781 comment
   7435934342; #479 Decisions log entry). SPEC §14.1 flipped to Settled
   in the same PR before merge, per that comment's request.
+- 2026-12-05: EMAIL-P0-02 repository verification against dev
+  `c76e0bb4` (PR #783 merge). Read-only via the GitHub API — adapter
+  seams, queue pattern + Worker bindings, Party address contract,
+  quota counted consumption, migration-generation state, Resend
+  webhook scheme. Findings below; three spec assumptions corrected
+  (quota counted consumption, registry `product: "core"` wording,
+  Party contract availability).
 
-## Discovery findings (fill during EMAIL-P0)
+## Discovery findings (EMAIL-P0-02, verified 2026-12-05 on dev `c76e0bb4`)
 
-- Adapter seams: _pending P0-02_
-- Queue pattern + Worker bindings: _pending P0-02_
-- Party address contract: _pending P0-02_
-- Quota counted consumption: _pending P0-02_
-- Migration generation on dev: `drizzle-kit generate` reported broken
-  (Fleet Sync #479 comment 7435583660, Bot-004) — re-verify at P1.
+- **Adapter seams — confirmed, marketing adapter is new code beside
+  them.** Tenant `messaging`
+  (`apps/server/src/api/modules/messaging/`): `MessageSender`
+  interface is OTP-shaped (`sendOtp` / `sendSecurityNotice` /
+  `sendInvitation`); strategies `ConsoleMessageSender`,
+  `ResendEmailSender` (Resend SDK `^6.34.1`, `config.RESEND_API_KEY`
+  + `config.EMAIL_FROM`, sends from/to/subject/html only),
+  `WhatsAppMessageSender`, picked by `ChannelMessageSender`;
+  `CaptureMessageSender` is the test-only sink
+  (`MESSAGE_SENDER_MODE=capture`, refused in production) — the
+  capture-adapter precedent for EMAIL-P1-04. Platform
+  `platform-notification` (`apps/platform-server/.../platform-notification.sender.ts`):
+  `NotificationSender.send({to, subject, body})`,
+  `ResendFetchSender` (raw fetch, text only), `UnconfiguredSender`
+  refuses explicitly — the EMAIL-R11 precedent. Neither seam carries
+  headers/tags/reply-to, so EMAIL-P1-04 adds a marketing
+  `EmailProvider` interface; it does not extend `MessageSender`.
+  `RESEND_API_KEY` / `EMAIL_FROM` are the transactional env names
+  (also referenced in `apps/server/src/api/config.ts`, `turbo.json`,
+  `.github/workflows/deploy.yml`, `scripts/check-wrangler-vars.mjs`):
+  the marketing stream needs **new env names** (proposed
+  `RESEND_MARKETING_API_KEY`, `EMAIL_MARKETING_FROM`,
+  `RESEND_WEBHOOK_SECRET`), and adding them touches deploy config —
+  owner/Bot-001 deploy surface, flag at EMAIL-P1.
+- **Queue pattern + Worker bindings — pattern confirmed, bindings
+  are data-exchange-only.** `data-exchange/queue-driver.ts` (pure:
+  message parse, advance decision, backoff, stalled-job sweep,
+  retention) + `queue-worker.ts` (`handleQueueBatch`,
+  `handleScheduled`, `SWEEP_CRON` `*/15 * * * *`) is the pattern to
+  mirror. Tenant Worker entry `apps/server/src/index.ts` exports
+  `fetch` / `queue` / `scheduled`; `queue` is currently only the
+  data-exchange consumer, `scheduled` chains inventory-costing →
+  assembly-order → data-exchange. `apps/server/wrangler.jsonc` has
+  exactly one queue (`data-exchange-advance` + DLQ, bindings
+  `DATA_EXCHANGE_ADVANCE` / `DATA_EXCHANGE_ADVANCE_DLQ`), one R2
+  bucket, crons `*/15`, `17 3`, `47 3`, `13 4`. EMAIL-P3 therefore
+  needs either a new queue + DLQ + bindings in `wrangler.jsonc` and
+  queue-name multiplexing in `index.ts` (recommended; mirrors
+  data-exchange), or a cron-claim dispatch with no new binding.
+  Deploy-surface change either way — Bot-001 awareness at EMAIL-P3,
+  not an owner product decision.
+- **Party address contract — available today.** `PartyDto.emails[]`
+  (`{id, email, label, isPrimary}`; a non-empty list has exactly one
+  primary — contracts `packages/contracts/src/party/schemas.ts`),
+  list items carry `primaryEmail`, and
+  `PartyService.get(actorId, orgId, id, "CUSTOMER")` returns the DTO.
+  Campaign's `PartyPort` (`campaign/deps.ts`) currently exposes only
+  `assertActiveCustomer` + `getCustomerDisplayName`; EMAIL-P3 extends
+  the port with a primary-email lookup on the same best-effort
+  pattern. Caveat: `get` is permission-gated (party READ) and
+  suite-gated, so resolution at enqueue (SPEC §6.3) can return
+  no-address for an actor without party read — record `NO_ADDRESS`,
+  never fail the send. Lead side: `crm_leads.email` is nullable
+  (`contact_name` is not), so lead recipients can also be
+  `NO_ADDRESS`. Recipient rows (`crm_campaign_recipients`) are
+  lead-XOR-party soft references with no email column, as SPEC §2.2
+  assumes.
+- **Quota counted consumption — spec assumption corrected.**
+  `consumeDocumentQuota(tx, {orgId, quotaKey, documentId, ...})`
+  (`packages/entitlements/src/document-quota.ts`) has **no count**:
+  one document = +1, idempotent per `documentId` via the usage
+  ledger. `limit.crm_campaign_emails_per_month` does not exist yet.
+  The layer below, `consumeUsage(tx, {orgId, key, amount, limit,
+  period})` (`packages/entitlements/src/usage.ts`), already supports
+  `amount > 1` atomically. EMAIL-P3 must extend the shared service
+  (optional `count` on `consumeDocumentQuota`, coordinated with the
+  quota owner) or consume via `consumeUsage` + ledger write itself;
+  extending is recommended (one idempotency story). Registering the
+  quota type is EMAIL-P1 work: `q("crm", "crm_campaign_email", …,
+  L(0, 20, 200))` in `DOCUMENT_QUOTA_TYPES` yields exactly
+  `limit.crm_campaign_emails_per_month` with Legacy 2000
+  (`L` defaults legacy to 10× Max), matching D-EMAIL-7. Starter
+  limits are seeded data (`backfillStarterLimits`); a new enforced
+  type needs the seed/backfill path checked at EMAIL-P1.
+- **Migration generation on dev — still broken; 0090 already
+  landed.** Journal `packages/db/drizzle/meta/_journal.json`: 91
+  entries, idx 0–90 contiguous, top `0090_business_applications`
+  (landed with PR #783, dev `c76e0bb4`) — **next free number is
+  0091** (re-check at merge, D-9). PR #785, which the fleet order
+  (#479 comment 7436256997) said owns 0090, is still open at
+  verification time; its renumber/rebase is Bot-008's lane, noted
+  here only so EMAIL-P1 does not assume 0090 is free. Snapshots in
+  `packages/db/drizzle/meta/` stop at `0081`, then only `0085` and
+  `0088` — missing `0082/0083/0084/0086/0087/0089/0090` — so
+  `drizzle-kit generate` still cannot diff (Bot-004, #479 comment
+  7435583660). EMAIL-P1 hand-writes its migration + journal entry
+  per the #780 precedent and says so in the PR; it does not wait
+  for the generate fix.
+- **Resend webhook scheme — confirmed, nothing in repo yet.** No
+  `svix` dependency, no `RESEND_WEBHOOK_SECRET`, no Resend webhook
+  handler (code search 2026-12-05). Resend signs via Svix:
+  `svix-id` / `svix-timestamp` / `svix-signature` headers, `whsec_`
+  secret, base64 HMAC-SHA256 over `id.timestamp.raw_body`, 5-minute
+  replay window; the installed Resend SDK verifies
+  (`resend.webhooks.verify`), so no new dependency. Dedupe key is
+  the `svix-id` delivery id (at-least-once delivery);
+  `data.email_id` is the provider message id to store at dispatch,
+  and send-time `tags` come back as `data.tags` — the recipient-id
+  correlation mechanism for EMAIL-P3-02. Events needed in v1:
+  `email.delivered`, `email.bounced` (`data.bounce.type` =
+  `Permanent` → hard/global suppression, `Transient` → soft,
+  `Undetermined` → record only), `email.complained`,
+  `email.delivery_delayed`, `email.failed`, `email.suppressed`;
+  `email.opened` / `email.clicked` deferred (D-EMAIL-8). Existing
+  webhook precedent is platform-side only
+  (`apps/platform-server/.../payment-webhook/webhook.routes.ts`:
+  public route, raw body, adapter verifies signature, one
+  transaction per event, idempotent ingest) — the email receiver is
+  the tenant server's first public webhook route; mirror that shape.
+- **Registry shape — confirmed.** Single source
+  `packages/contracts/src/modules/registry.ts` (`MODULES`);
+  permissions, activity-log actions and sidebar derive from it.
+  Core resources use `product: "core"` (SPEC §8 wording corrected);
+  `campaign` is `product: "crm"` with sidebar entry. EMAIL-P1-03
+  adds `email: { product: "core", actions: list/read/create/update/
+  delete }` (no sidebar) and a permission-bearing `send` action on
+  `campaign`. Registry changes are seed-applied, no migration.
 
-## Commands (fill in EMAIL-P0)
+## Commands (verified 2026-12-05, script names from package.json)
 
-_Pending P0-02 (typecheck/lint/test/int/e2e commands for the email
-module once it exists)._
+Root (`avuny-books`, pnpm 11.25.0): `pnpm build`, `pnpm lint`,
+`pnpm typecheck`, `pnpm test:int`, `pnpm test:e2e`. Tenant server
+(`@avuny/books-server`): `pnpm --filter @avuny/books-server
+typecheck|lint|test|test:int`. Contracts/db/entitlements typechecks
+run through the root turbo pipeline (`pnpm typecheck`). No email
+module exists yet; EMAIL-P1 records its exact filter commands here
+once the packages land.
 
 ## Acceptance checklist (SPEC §11 — EMAIL-AC1–EMAIL-AC11)
 

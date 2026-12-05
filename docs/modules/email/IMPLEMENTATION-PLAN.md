@@ -83,12 +83,12 @@ code.
 - EMAIL-P0-01: ~~Post the decision list on #479~~ **Done 2026-12-05**:
   asked on #479 comment 7435774929, approved same day (see §3).
   **Gate EMAIL-G0 (decisions): passed.**
-- EMAIL-P0-02: Repository verification (read-only): provider adapter
-  seams in `messaging` + `platform-notification`; queue pattern
-  (`data-exchange` queue-driver/worker) and Worker bindings for the
-  dispatch worker; Party service contract for a party email address;
-  quota service counted-consumption signature; migration-generation
-  state on dev. Record findings in `PROGRESS.md` discovery section.
+- EMAIL-P0-02: ~~Repository verification (read-only)~~ **Done
+  2026-12-05** against dev `c76e0bb4`: adapter seams, queue pattern +
+  Worker bindings, Party address contract, quota counted
+  consumption, migration-generation state, Resend webhook scheme.
+  Findings in `PROGRESS.md` "Discovery findings"; consequences folded
+  into §5/§7 below and SPEC §6.5/§8/§13.
 
 ## 5. Phase EMAIL-P1 — Contracts, database, registry, provider adapter
 
@@ -97,12 +97,17 @@ One PR. No user-visible behaviour; nothing sends yet.
 - EMAIL-P1-01: Contracts `packages/contracts/src/email/` — constants
   (statuses, reasons, sources), error codes (SPEC §6.6), schemas
   (send request/response, suppression, consent, settings), locales
-  en/ar with parity.
+  en/ar with parity. Also register the `crm_campaign_email` quota
+  type in `DOCUMENT_QUOTA_TYPES` (starter L(0, 20, 200), Legacy
+  2000; P0-02 finding) and check the starter-limit seed/backfill
+  path for the new enforced type.
 - EMAIL-P1-02: Schema + migration for `email_sends`,
   `email_send_recipients`, `email_suppressions`, `email_consents`,
   `email_delivery_events`, `email_org_settings` (SPEC §5), with the
   partial unique indexes and CHECKs. Migration applies clean on a
-  fresh DB and on top of dev.
+  fresh DB and on top of dev. Hand-written per the #780 precedent
+  (generate is broken; journal top `0090_business_applications` at
+  P0-02, next free 0091, re-check at merge).
 - EMAIL-P1-03: Registry: `email` core resource (list/read/create/
   update/delete), `send` action on `campaign`, role labels en/ar,
   default grants proposed in the PR and confirmed at the gate.
@@ -151,9 +156,14 @@ keeps behaviour explicit.
   transaction (EMAIL-R6, R8).
 - EMAIL-P3-02: Dispatch worker: batch claim, per-recipient re-check
   (EMAIL-R2/R3), merge-field rendering + unsubscribe injection, HTML
-  sanitization, provider dispatch with recipient-id metadata, retry
-  with backoff, per-recipient outcome recording, module-disable
-  cancellation (EMAIL-R9). Rate limiting per provider guidance.
+  sanitization, provider dispatch with recipient-id metadata (Resend
+  `tags`, returned as `data.tags` on webhooks), retry with backoff,
+  per-recipient outcome recording, module-disable cancellation
+  (EMAIL-R9). Rate limiting per provider guidance. Transport:
+  new Cloudflare queue + DLQ + bindings mirroring data-exchange
+  (recommended, P0-02) or cron-claim; deploy-surface change flagged
+  to Bot-001 in the PR. Quota: extend `consumeDocumentQuota` with an
+  optional count (P0-02) — do not loop per recipient.
 - EMAIL-P3-03: Campaign routes: `POST …/campaigns/{id}/send`
   (incl. test send, D-EMAIL-9 settled), `GET …/sends`,
   `GET …/sends/{sendId}`; module gate before permission check;
