@@ -6,6 +6,7 @@ import { parseApiError } from "@workspace/ui/lib/api-error"
 import {
   useAssemblyCostType,
   useAssemblyCostTypeCurrencyDigits,
+  useAssemblyCostTypeExpenseAccounts,
   useUpdateAssemblyCostTypeMutation,
 } from "../assembly-cost-type-api"
 import { fromMinorUnits } from "../lib"
@@ -34,7 +35,8 @@ export function UpdateAssemblyCostType({
   const { costType, isLoading, error } = useAssemblyCostType(orgId, costTypeId)
   const updateMutation = useUpdateAssemblyCostTypeMutation(orgId)
   const digits = useAssemblyCostTypeCurrencyDigits(orgId)
-  const copy = useAssemblyCostTypeFormCopy("update")
+  const { options: expenseAccountOptions } = useAssemblyCostTypeExpenseAccounts(orgId)
+  const copy = useAssemblyCostTypeFormCopy("update", expenseAccountOptions)
 
   const handleSubmit = async (values: UpdateAssemblyCostTypeFormValues) => {
     setServerError(null)
@@ -81,6 +83,7 @@ export function UpdateAssemblyCostType({
       initialValues={{
         name: costType.name,
         kind: costType.kind,
+        expenseAccountId: costType.expenseAccountId ?? "",
         rate: costType.defaultRateMinor
           ? fromMinorUnits(costType.defaultRateMinor, digits)
           : "",
