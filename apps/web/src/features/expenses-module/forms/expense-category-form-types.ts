@@ -11,6 +11,10 @@ export interface ExpenseCategoryFormCopy {
   requiresReceiptYes: string
   requiresReceiptNo: string
   approvalThreshold: FieldCopy
+  status: FieldCopy
+  statusDraft: string
+  statusActive: string
+  statusInactive: string
   submitLabel: string
   submittingLabel: string
   invalidMoney: string

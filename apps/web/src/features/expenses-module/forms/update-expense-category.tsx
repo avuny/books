@@ -65,6 +65,7 @@ export function UpdateExpenseCategory({
       isSubmitting={update.isPending}
       onSubmit={handleSubmit}
       onCancel={onCancel}
+      showStatus
     />
   )
 }

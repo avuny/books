@@ -20,6 +20,8 @@ export interface ExpenseCategoryFormProps {
   isSubmitting: boolean
   onSubmit: (values: ExpenseCategoryFormValues) => void
   onCancel?: () => void
+  /** Show the status picker (update only; creates start DRAFT). */
+  showStatus?: boolean
 }
 
 export function ExpenseCategoryForm({
@@ -29,6 +31,7 @@ export function ExpenseCategoryForm({
   isSubmitting,
   onSubmit,
   onCancel,
+  showStatus = false,
 }: ExpenseCategoryFormProps) {
   const form = useForm<ExpenseCategoryFormValues>({
     resolver: zodResolver(expenseCategoryFormSchema),
@@ -89,6 +92,18 @@ export function ExpenseCategoryForm({
           { value: "no", label: copy.requiresReceiptNo },
         ]}
       />
+      {showStatus ? (
+        <SelectField
+          control={control}
+          name="status"
+          copy={copy.status}
+          options={[
+            { value: "DRAFT", label: copy.statusDraft },
+            { value: "ACTIVE", label: copy.statusActive },
+            { value: "INACTIVE", label: copy.statusInactive },
+          ]}
+        />
+      ) : null}
     </FormShell>
   )
 }

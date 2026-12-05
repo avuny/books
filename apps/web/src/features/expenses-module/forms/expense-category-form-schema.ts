@@ -34,6 +34,8 @@ export const expenseCategoryFormSchema = z
     expenseMappingKey: z.string().optional(),
     requiresReceipt: z.enum(["yes", "no"]),
     approvalThreshold: z.string(),
+    /** Update only: the create input carries no status (DRAFT by default). */
+    status: z.enum(["DRAFT", "ACTIVE", "INACTIVE"]).optional(),
   })
   .superRefine((values, ctx) => {
     if (
@@ -114,6 +116,7 @@ export function getCreateExpenseCategoryDefaults(): ExpenseCategoryFormValues {
     expenseMappingKey: "",
     requiresReceipt: "no",
     approvalThreshold: "",
+    status: undefined,
   }
 }
 
@@ -132,6 +135,7 @@ export function getUpdateExpenseCategoryDefaults(
       category.approvalThresholdMinor === null
         ? ""
         : fromMinorUnits(category.approvalThresholdMinor, 2),
+    status: category.status,
   }
 }
 
@@ -177,6 +181,7 @@ export function buildExpenseCategoryPayload(
           : null,
         requiresReceipt: values.requiresReceipt === "yes",
         approvalThresholdMinor,
+        ...(values.status ? { status: values.status } : {}),
       }
     : {
         code: values.code.trim(),
