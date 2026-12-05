@@ -215,7 +215,9 @@ export function createAssemblyReconciliation(deps: AssemblyReconciliationDeps) {
           absorbedAccount: account,
           absorbedMinor,
           actualMinor: actualMinor.toString(),
-          actualComplete: incomplete.length === 0 && accounts.length > 0,
+          // Complete means nothing is missing: an organization with no cost types has nothing to report,
+          // which is not the same as an incomplete actual total.
+          actualComplete: incomplete.length === 0,
           differenceMinor: difference.toString(),
           variance: difference > 0n ? "UNDER" : difference < 0n ? "OVER" : "NONE",
           accounts,

@@ -162,6 +162,15 @@ describe("assembly absorption report", () => {
     expect(res.data.variance).toBe("NONE")
   })
 
+  it("treats an organization with no cost types as complete, not incomplete", async () => {
+    const res = await run(absorptionReports({ account, costTypes: [], absorbed: "0", movement: "0" }))
+    expect(res.success).toBe(true)
+    if (!res.success) return
+    expect(res.data.actualComplete).toBe(true)
+    expect(res.data.actualMinor).toBe("0")
+    expect(res.data.variance).toBe("NONE")
+  })
+
   it("refuses without read:assembly-order", async () => {
     const res = await run(absorptionReports({ account }), false)
     expect(!res.success && res.error).toBe("ROLE_PERMISSION_DENIED")
