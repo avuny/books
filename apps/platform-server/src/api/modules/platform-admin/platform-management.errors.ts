@@ -10,6 +10,7 @@ import {
   PlatformUserErrorCode,
   PlatformSeedChangeErrorCode,
   PlatformSidebarOverrideErrorCode,
+  PlatformBusinessApplicationErrorCode,
 } from "@avuny/contracts/platform-admin"
 
 /** HTTP mapping for admin and role management errors (A1-05). */
@@ -344,5 +345,81 @@ export const platformPaymentErrorsHttpMap = {
   [PlatformPaymentErrorCode.PAYMENT_CURRENCY_MISMATCH]: {
     statusCode: 422,
     responseMessage: "Payment currency does not match the invoice",
+  },
+} as const
+
+/** HTTP mapping for the Business Application editor (#733). */
+export const platformBusinessApplicationErrorsHttpMap = {
+  [PlatformBusinessApplicationErrorCode.APPLICATION_NOT_FOUND]: {
+    statusCode: 404,
+    responseMessage: "Business Application not found",
+  },
+  [PlatformBusinessApplicationErrorCode.APPLICATION_KEY_TAKEN]: {
+    statusCode: 409,
+    responseMessage: "An application with this key already exists",
+  },
+  [PlatformBusinessApplicationErrorCode.APPLICATION_RETIRED]: {
+    statusCode: 409,
+    responseMessage: "A retired application cannot be edited",
+  },
+  [PlatformBusinessApplicationErrorCode.VERSION_NOT_FOUND]: {
+    statusCode: 404,
+    responseMessage: "Version not found",
+  },
+  [PlatformBusinessApplicationErrorCode.NO_EDITABLE_DRAFT]: {
+    statusCode: 409,
+    responseMessage: "No editable draft exists",
+  },
+  [PlatformBusinessApplicationErrorCode.VERSION_NOT_DRAFT]: {
+    statusCode: 409,
+    responseMessage: "The version is not an editable draft",
+  },
+  [PlatformBusinessApplicationErrorCode.VERSION_NOT_PUBLISHED]: {
+    statusCode: 409,
+    responseMessage: "Only a published version can be retired",
+  },
+  [PlatformBusinessApplicationErrorCode.MODE_NOT_FOUND]: {
+    statusCode: 404,
+    responseMessage: "Mode not found",
+  },
+  [PlatformBusinessApplicationErrorCode.MODE_KEY_TAKEN]: {
+    statusCode: 409,
+    responseMessage: "A mode with this key already exists",
+  },
+  [PlatformBusinessApplicationErrorCode.MODE_KEY_RETIRED]: {
+    statusCode: 409,
+    responseMessage: "A retired mode key cannot be reused",
+  },
+  [PlatformBusinessApplicationErrorCode.SECTION_NOT_FOUND]: {
+    statusCode: 404,
+    responseMessage: "Section not found",
+  },
+  [PlatformBusinessApplicationErrorCode.SECTION_KEY_TAKEN]: {
+    statusCode: 409,
+    responseMessage: "A section with this key already exists",
+  },
+  [PlatformBusinessApplicationErrorCode.ASSIGNMENT_NOT_FOUND]: {
+    statusCode: 404,
+    responseMessage: "Assignment not found",
+  },
+  [PlatformBusinessApplicationErrorCode.UNKNOWN_MODULE_KEY]: {
+    statusCode: 422,
+    responseMessage: "Unknown catalog module key",
+  },
+  [PlatformBusinessApplicationErrorCode.MODULE_NOT_IN_ALLOW_LIST]: {
+    statusCode: 422,
+    responseMessage: "The module is outside the application allow-list",
+  },
+  [PlatformBusinessApplicationErrorCode.UNKNOWN_WIDGET_KEY]: {
+    statusCode: 422,
+    responseMessage: "Unknown catalog widget key",
+  },
+  [PlatformBusinessApplicationErrorCode.WIDGET_SIZE_UNSUPPORTED]: {
+    statusCode: 422,
+    responseMessage: "The widget does not support this size",
+  },
+  [PlatformBusinessApplicationErrorCode.PUBLISH_VALIDATION_FAILED]: {
+    statusCode: 422,
+    responseMessage: "Publish validation failed",
   },
 } as const
