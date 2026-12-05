@@ -108,9 +108,15 @@ function SectionRow({
         )}
       </div>
       {rows.length === 0 ? (
-        <p className="text-xs text-destructive">
-          {t("businessApplications.sections.orphan")}
-        </p>
+        readOnly ? (
+          <p className="text-xs text-muted-foreground">
+            {t("businessApplications.sections.emptyModules")}
+          </p>
+        ) : (
+          <p className="text-xs text-destructive">
+            {t("businessApplications.sections.orphan")}
+          </p>
+        )
       ) : (
         <ul className="space-y-1">
           {rows.map((r) => (

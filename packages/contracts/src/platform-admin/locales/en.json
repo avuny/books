@@ -776,7 +776,8 @@
       "draft": "Draft",
       "immutable": "Published versions are immutable. Start a draft to change them.",
       "startDraft": "Start a new draft",
-      "retire": "Retire this version"
+      "retire": "Retire this version",
+      "draftNext": "Draft (becomes v{{number}})"
     },
     "allowList": {
       "title": "Module allow-list",
@@ -799,7 +800,8 @@
       "empty": "No sections in this mode.",
       "add": "Add section",
       "remove": "Remove section",
-      "orphan": "Orphan section: assign at least one module before publishing."
+      "orphan": "Orphan section: assign at least one module before publishing.",
+      "emptyModules": "No modules in this section."
     },
     "modules": {
       "pick": "Choose a module",

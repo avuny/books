@@ -160,6 +160,8 @@ export function BusinessApplicationEditor({ applicationId, onBack }: Props) {
     .filter((v) => v.status === "published")
     .sort((a, b) => (b.versionNumber ?? 0) - (a.versionNumber ?? 0))[0]
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  const nextVersionNumber =
+    Math.max(0, ...versions.map((v) => v.versionNumber ?? 0)) + 1
   const shown =
     versions.find((v) => v.id === selectedId) ??
     draft ??
@@ -338,7 +340,9 @@ export function BusinessApplicationEditor({ applicationId, onBack }: Props) {
                 }}
               >
                 {v.status === "draft"
-                  ? t("businessApplications.versions.draft")
+                  ? t("businessApplications.versions.draftNext", {
+                      number: nextVersionNumber,
+                    })
                   : `v${v.versionNumber}`}
                 {v.status === "retired" &&
                   ` (${t("businessApplications.status.retired")})`}
