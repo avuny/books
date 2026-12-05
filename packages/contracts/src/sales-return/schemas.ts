@@ -3,6 +3,8 @@ import { UNIT_QUANTITY_PATTERN } from "../unit/constants.js"
 import { isPositiveQty } from "../purchase-order/rules.js"
 import {
   SALES_RETURN_CONDITIONS,
+  SALES_RETURN_LIST_DEFAULT_PAGE_SIZE,
+  SALES_RETURN_LIST_MAX_PAGE_SIZE,
   SALES_RETURN_MAX_LINES,
   SALES_RETURN_NOTES_MAX_LENGTH,
   SALES_RETURN_REASON_CODES,
@@ -131,7 +133,33 @@ export const SalesReturnDtoSchema = z.object({
 })
 export type SalesReturnDto = z.infer<typeof SalesReturnDtoSchema>
 
-export const SalesReturnListResponseSchema = z.object({ items: z.array(SalesReturnDtoSchema) })
+/**
+ * Offset pagination, the same `page` / `pageSize` shape the item, sales-order and employee lists use,
+ * so the web list screens can share their paging component.
+ */
+export const SalesReturnListQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(SALES_RETURN_LIST_MAX_PAGE_SIZE)
+    .default(SALES_RETURN_LIST_DEFAULT_PAGE_SIZE),
+  status: SalesReturnStatusSchema.optional(),
+  partyId: id.optional(),
+  salesDeliveryId: id.optional(),
+  from: date.optional(),
+  to: date.optional(),
+})
+export type SalesReturnListQuery = z.infer<typeof SalesReturnListQuerySchema>
+
+export const SalesReturnListResponseSchema = z.object({
+  items: z.array(SalesReturnDtoSchema),
+  page: z.number().int(),
+  pageSize: z.number().int(),
+  /** Rows matching the filters, not the page. */
+  total: z.number().int(),
+})
 export type SalesReturnListResponse = z.infer<typeof SalesReturnListResponseSchema>
 
 /** A batch the delivery issued, with the base quantity it carried out of stock. */
