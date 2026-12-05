@@ -119,13 +119,13 @@ Fixed in `apps/server/src/api/module-gate.ts`:
 - Every route group that lists more than one suite is now listed in `SHARED_ROUTE_GROUPS` with a written reason, and a test fails if a new multi-suite group appears without one. The list is the audit of where the gate cannot decide and a service must.
 - `isModuleEnabled(orgId, moduleKey, port)` and `moduleNotEnabled(c)` are exported so a service can enforce the suite of the entity it acts on with the same entitlement port and the same 403 body.
 
-Still owed, by the area owners, because the entity is not in the request path:
+Where the group cannot decide because the entity is not in the request path, and where each one landed:
 
-| Group                          | Owner   | What is needed                                                                                                                                                                    |
-| ------------------------------ | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `dataExchange`                 | Bot-004 | Check the entity's suite (`MODULES[entity].product`, or the alias in `ALIAS_ENTITIES`) before creating an import or export job, so a sales-only organization cannot import items. |
-| `party`                        | Bot-002 | Done in #689: `party.suites.ts` maps `CUSTOMER` to `sales` and `VENDOR` to `purchasing`, and the service refuses with `MODULE_NOT_ENABLED` (see below).                           |
-| `attachment`, `paymentAccount` | shared  | Genuinely shared surfaces; keep any-of.                                                                                                                                           |
+| Group                          | Owner   | Outcome                                                                                                                                                                                                                                 |
+| ------------------------------ | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dataExchange`                 | Bot-004 | Done in #743: `data-exchange/suite-gate.ts` resolves the suite of the entity a job acts on, and import validation, import execution and export jobs refuse with `MODULE_NOT_ENABLED`, so a sales-only organization cannot import items. |
+| `party`                        | Bot-002 | Done in #740: `party.suites.ts` maps `CUSTOMER` to `sales` and `VENDOR` to `purchasing`, and the service refuses with `MODULE_NOT_ENABLED` (see below).                                                                                 |
+| `attachment`, `paymentAccount` | shared  | Decided: genuinely shared surfaces, keep any-of. An attachment belongs to whatever entity it hangs off, and sales and purchasing both need payment accounts to raise a payment, so neither group can name one owning suite.             |
 
 No migration, no new permission key, and `MODULE_NOT_ENABLED` is unchanged.
 
@@ -152,5 +152,6 @@ The check reads through `isModuleEnabled` in `module-gate.ts`, so it uses the sa
 | accounting, tax                                                                                                                                                                                              | group gate                                                           |
 | attendance, leave, orgStructure, unitConversion                                                                                                                                                              | group gate since #689, plus a service check                          |
 | CRM (lead, opportunity, campaign, activity) and sync                                                                                                                                                         | service check only, by design                                        |
-| dataExchange, party, attachment, paymentAccount                                                                                                                                                              | group gate, any-of: the per-entity check is still owed (table above) |
+| dataExchange, party                                                                                                                                                                                          | group gate, then the entity's own suite in the service (table above) |
+| attachment, paymentAccount                                                                                                                                                                                   | group gate, any-of by decision (table above)                         |
 | organization, role, users, invitations, sidebar, navigation                                                                                                                                                  | always on, no suite                                                  |
