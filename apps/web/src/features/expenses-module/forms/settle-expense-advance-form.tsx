@@ -46,7 +46,7 @@ export function SettleExpenseAdvanceForm({
   return (
     <FormShell
       title={copy.title}
-      description={copy.description}
+      description={copy.formDescription}
       errorMessage={serverError}
     >
       <form

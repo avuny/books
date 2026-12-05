@@ -56,6 +56,8 @@ import {
   type PostBusinessEventInput,
   type ProductModuleKey,
 } from "@avuny/contracts"
+import { v5 as uuidv5 } from "uuid"
+
 import type {
   HrAdvance,
   HrExpenseClaim,
@@ -205,12 +207,13 @@ const HR_DEPENDENT_MODULES: readonly ProductModuleKey[] = []
  * A claim's lines may span several categories, but
  * `expense_claim_approved` carries ONE mapping key — so an approval
  * posts ONE event per distinct mapping key (the per-key subtotal),
- * with a composite source id `${claimId}:${key}` so each
- * category-group journal is idempotent on its own key (D-EXP-7:
- * the accounting owner is asked to confirm composite source ids; a
- * single-category claim posts exactly one event with source id
- * `${claimId}:${key}` — the claim id is in `sourceRef`). A settle
- * posts one event per settlement; its source id is
+ * with a deterministic UUIDv5 source id derived from
+ * `${claimId}:${key}` so each category-group journal is idempotent
+ * on its own key (D-EXP-7: composite *strings* were rejected by
+ * accounting's uuid sourceId column, so the composite lives inside
+ * the v5 name; a single-category claim posts exactly one event and
+ * the claim id is in `sourceRef`). A settle posts one event per
+ * settlement; its source id is the UUIDv5 of
  * `${advanceId}:${settledTotalAfter}` (the settled total strictly
  * increases, so each settlement posts a distinct journal).
  *
@@ -243,6 +246,22 @@ const HR_DEPENDENT_MODULES: readonly ProductModuleKey[] = []
  * `asOfDate` on the balance is the date the balance is reported for;
  * v1 computes the current position (no historical replay).
  */
+/**
+ * Accounting's journal `sourceId` is a UUID column, so the composite
+ * source ids the expenses design needs are derived as deterministic
+ * UUIDv5 values (URL namespace): the same composite always maps to the
+ * same UUID, so an idempotent repost is still recognised, and a
+ * different mapping key or settlement total maps to a different UUID,
+ * so each per-key / per-settlement journal posts on its own. The
+ * document id itself stays in `sourceRef` for traceability.
+ * (D-EXP-7: composite *strings* were rejected by accounting's uuid
+ * column — CI proved it with `invalid input syntax for type uuid` —
+ * so the composite lives inside the v5 name, not in the column.)
+ */
+export function expenseJournalSourceId(composite: string): string {
+  return uuidv5(composite, uuidv5.URL)
+}
+
 export function createExpensesService(deps: ExpensesServiceDeps) {
   const repo = deps.repository
 
@@ -1113,7 +1132,7 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
             actorId,
             {
               event: "expense_claim_approved",
-              sourceId: `${claimId}:${key}`,
+              sourceId: expenseJournalSourceId(`${claimId}:${key}`),
               sourceRef: claimId,
               date,
               amountMinor,
@@ -1911,7 +1930,7 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
           actorId,
           {
             event: "employee_advance_settled",
-            sourceId: `${advanceId}:${newSettledMinor}`,
+            sourceId: expenseJournalSourceId(`${advanceId}:${newSettledMinor}`),
             sourceRef: advanceId,
             date,
             amountMinor: input.amountMinor,

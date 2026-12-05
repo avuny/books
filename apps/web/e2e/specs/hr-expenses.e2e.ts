@@ -427,21 +427,24 @@ async function inviteRequester(
     `/roles/organizations/${orgId}/roles`,
     {
       name: `Expense requester ${uniqueId().slice(0, 8)}`,
+      // Resources are the underscored registry names (leave
+      // precedent: hr_leave_request) — the roles API rejects the
+      // kebab-case permission keys (422, resource pattern).
       permissions: [
-        { resource: "hr-expense-claim", action: "create" },
-        { resource: "hr-expense-claim", action: "read" },
-        { resource: "hr-expense-claim", action: "list" },
-        { resource: "hr-expense-claim", action: "update" },
-        { resource: "hr-advance", action: "create" },
-        { resource: "hr-advance", action: "read" },
-        { resource: "hr-advance", action: "list" },
-        { resource: "hr-advance", action: "update" },
-        { resource: "hr-loan", action: "create" },
-        { resource: "hr-loan", action: "read" },
-        { resource: "hr-loan", action: "list" },
-        { resource: "hr-loan", action: "update" },
-        { resource: "hr-expense-category", action: "list" },
-        { resource: "hr-expense-category", action: "read" },
+        { resource: "hr_expense_claim", action: "create" },
+        { resource: "hr_expense_claim", action: "read" },
+        { resource: "hr_expense_claim", action: "list" },
+        { resource: "hr_expense_claim", action: "update" },
+        { resource: "hr_advance", action: "create" },
+        { resource: "hr_advance", action: "read" },
+        { resource: "hr_advance", action: "list" },
+        { resource: "hr_advance", action: "update" },
+        { resource: "hr_loan", action: "create" },
+        { resource: "hr_loan", action: "read" },
+        { resource: "hr_loan", action: "list" },
+        { resource: "hr_loan", action: "update" },
+        { resource: "hr_expense_category", action: "list" },
+        { resource: "hr_expense_category", action: "read" },
         { resource: "employee", action: "list" },
         { resource: "employee", action: "read" },
       ],
@@ -551,7 +554,7 @@ test.describe("hr expenses (real browser, real API, real database)", () => {
     // The dialog only closes when the create mutation succeeds, so wait
     // for it before reading the list through the API.
     await expect(dialog).toBeHidden()
-    await expect(memberPage.getByText("$125.50").first()).toBeVisible()
+    await expect(memberPage.getByText("125.50 USD").first()).toBeVisible()
     await memberPage.close()
 
     const created = (await listExpenseClaims(request, account, org.id))
@@ -697,7 +700,7 @@ test.describe("hr expenses (real browser, real API, real database)", () => {
       .getByRole("button", { name: t("advance.create.submit") })
       .click()
     await expect(dialog).toBeHidden()
-    await expect(memberPage.getByText("$500.00").first()).toBeVisible()
+    await expect(memberPage.getByText("500.00 USD").first()).toBeVisible()
     await memberPage.close()
 
     const created = await apiGet<{ items: ExpenseAdvance[]; total: number }>(
@@ -811,7 +814,7 @@ test.describe("hr expenses (real browser, real API, real database)", () => {
       .getByRole("button", { name: t("loan.create.submit") })
       .click()
     await expect(dialog).toBeHidden()
-    await expect(memberPage.getByText("$1,000.00").first()).toBeVisible()
+    await expect(memberPage.getByText("1,000.00 USD").first()).toBeVisible()
     await memberPage.close()
 
     const created = await apiGet<{ items: ExpenseLoan[]; total: number }>(
@@ -870,8 +873,8 @@ test.describe("hr expenses (real browser, real API, real database)", () => {
 
     // The schedule tab shows the derived installments.
     await page.getByRole("tab", { name: t("details.tabs.schedule") }).click()
-    await expect(page.getByText("$333.33").first()).toBeVisible()
-    await expect(page.getByText("$333.34")).toBeVisible()
+    await expect(page.getByText("333.33 USD").first()).toBeVisible()
+    await expect(page.getByText("333.34 USD")).toBeVisible()
   })
 
   test("balances statement shows open claims for one employee", async ({
@@ -906,7 +909,7 @@ test.describe("hr expenses (real browser, real API, real database)", () => {
     await page.getByLabel(t("balance.employee")).fill(employee.id)
     await page.getByRole("button", { name: t("balance.show") }).click()
     await expect(page.getByText(t("balance.rows.openClaims"))).toBeVisible()
-    await expect(page.getByText("$125.50").first()).toBeVisible()
+    await expect(page.getByText("125.50 USD").first()).toBeVisible()
     await expect(
       page.getByText(t("balance.rows.unreimbursedApproved")),
     ).toBeVisible()

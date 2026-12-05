@@ -32,6 +32,7 @@ import {
   organizationActivityLogs,
 } from "@avuny/db"
 import { db } from "../../db.js"
+import { expenseJournalSourceId } from "./expenses.service.js"
 import {
   createTestApp,
   createUser,
@@ -711,7 +712,7 @@ describe("expenses routes (integration)", { timeout: 120_000 }, () => {
       expect(decided.claim.status).toBe("APPROVED")
       const approvalJournals = await journalBySourceId(
         org.id,
-        `${seededId}:GENERAL_EXPENSES`
+        expenseJournalSourceId(`${seededId}:GENERAL_EXPENSES`)
       )
       expect(approvalJournals).toHaveLength(1)
 
@@ -881,7 +882,7 @@ describe("expenses routes (integration)", { timeout: 120_000 }, () => {
         await owner.api.get<ExpenseClaimDto>(`${b}/expenses/${seededId}`)
       )
       expect(read.status).toBe("APPROVED")
-      expect(await journalBySourceId(org.id, `${seededId}:GENERAL_EXPENSES`)).toHaveLength(0)
+      expect(await journalBySourceId(org.id, expenseJournalSourceId(`${seededId}:GENERAL_EXPENSES`))).toHaveLength(0)
     })
 
     it("cancels a DRAFT claim (soft-delete) and refuses to cancel a decided one", async () => {

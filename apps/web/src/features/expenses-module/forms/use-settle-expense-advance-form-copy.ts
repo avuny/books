@@ -7,12 +7,12 @@ export function useSettleExpenseAdvanceFormCopy(
   submitLabel: string,
   submittingLabel: string,
   title: string,
-  description: string,
+  formDescription: string,
 ): SettleExpenseAdvanceFormCopy {
   const { t } = useTranslation("expenses")
   return {
     title,
-    description,
+    formDescription,
     amount: {
       label: t("advance.settle.amount"),
       placeholder: t("form.amountPlaceholder"),
