@@ -1,9 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import type { Tx, Party, PartyRoleAssignment, PartyEmail, PartyPhone, PartyAddress } from "@avuny/db"
+import type {
+  Tx,
+  Party,
+  PartyRoleAssignment,
+  PartyEmail,
+  PartyPhone,
+  PartyAddress,
+} from "@avuny/db"
 import { RoleErrorCode } from "@avuny/contracts"
 import { PartyErrorCode } from "./party.errors.js"
 import { partyRules } from "./party.rules.js"
 import { createPartyService } from "./party.service.js"
+import { PARTY_ROLE_SUITE, type ModuleEnabledCheck } from "./party.suites.js"
 import type { PartyRepository, PartyAggregate } from "./party.repository.js"
 import type { PermissionChecker, ActivityLog } from "./party.types.js"
 
@@ -27,7 +35,9 @@ function makeParty(overrides: Partial<Party> = {}): Party {
   }
 }
 
-function makeRole(overrides: Partial<PartyRoleAssignment> = {}): PartyRoleAssignment {
+function makeRole(
+  overrides: Partial<PartyRoleAssignment> = {}
+): PartyRoleAssignment {
   return {
     id: "role-1",
     orgId: "org-1",
@@ -40,7 +50,9 @@ function makeRole(overrides: Partial<PartyRoleAssignment> = {}): PartyRoleAssign
   }
 }
 
-function makeAggregate(overrides: Partial<PartyAggregate> = {}): PartyAggregate {
+function makeAggregate(
+  overrides: Partial<PartyAggregate> = {}
+): PartyAggregate {
   return {
     party: makeParty(),
     roles: [makeRole()],
@@ -51,10 +63,12 @@ function makeAggregate(overrides: Partial<PartyAggregate> = {}): PartyAggregate 
   }
 }
 
-function setup() {
+function setup(overrides: { isModuleEnabled?: ModuleEnabledCheck } = {}) {
   const repository = {
     transaction: vi.fn(async (fn: (tx: Tx) => unknown) => fn({} as Tx)),
-    findAggregate: vi.fn(async (): Promise<PartyAggregate | null> => makeAggregate()),
+    findAggregate: vi.fn(async (): Promise<PartyAggregate | null> =>
+      makeAggregate()
+    ),
     insertAggregate: vi.fn(async () => "party-1"),
     updateShared: vi.fn(async () => {}),
     applyEmailPlan: vi.fn(async () => {}),
@@ -62,12 +76,19 @@ function setup() {
     applyAddressPlan: vi.fn(async () => {}),
     insertRole: vi.fn(async () => {}),
     setRoleActive: vi.fn(async () => {}),
-    findRoleState: vi.fn(async (): Promise<{ partyExists: boolean; roleRow: PartyRoleAssignment | null }> => ({
-      partyExists: true,
-      roleRow: makeRole({ role: "CUSTOMER", isActive: true }),
-    })),
+    findRoleState: vi.fn(
+      async (): Promise<{
+        partyExists: boolean
+        roleRow: PartyRoleAssignment | null
+      }> => ({
+        partyExists: true,
+        roleRow: makeRole({ role: "CUSTOMER", isActive: true }),
+      })
+    ),
     list: vi.fn(async () => ({ rows: [], total: 0 })),
-    listOptions: vi.fn(async () => [{ id: "p-1", name: "Alpha Corp", sortKey: "alpha corp" }]),
+    listOptions: vi.fn(async () => [
+      { id: "p-1", name: "Alpha Corp", sortKey: "alpha corp" },
+    ]),
   }
 
   const permissions: PermissionChecker = {
@@ -83,6 +104,9 @@ function setup() {
     permissions,
     rules: partyRules,
     activityLog,
+    ...(overrides.isModuleEnabled
+      ? { isModuleEnabled: overrides.isModuleEnabled }
+      : {}),
   })
 
   return { repository, permissions, activityLog, service }
@@ -116,9 +140,15 @@ describe("partyService", () => {
 
     it("update: rejects when actor lacks update permission for role", async () => {
       vi.mocked(t.permissions.check).mockResolvedValueOnce(false)
-      const res = await t.service.update("u-1", "org-1", "party-1", "CUSTOMER", {
-        displayName: "Updated",
-      })
+      const res = await t.service.update(
+        "u-1",
+        "org-1",
+        "party-1",
+        "CUSTOMER",
+        {
+          displayName: "Updated",
+        }
+      )
       expect(res.success).toBe(false)
       if (!res.success) {
         expect(res.error).toBe(RoleErrorCode.ROLE_PERMISSION_DENIED)
@@ -227,9 +257,15 @@ describe("partyService", () => {
   describe("ST-UPDATE: Updating Party", () => {
     it("fails when party is missing", async () => {
       vi.mocked(t.repository.findAggregate).mockResolvedValueOnce(null)
-      const res = await t.service.update("u-1", "org-1", "party-nonexistent", "CUSTOMER", {
-        displayName: "New Name",
-      })
+      const res = await t.service.update(
+        "u-1",
+        "org-1",
+        "party-nonexistent",
+        "CUSTOMER",
+        {
+          displayName: "New Name",
+        }
+      )
       expect(res.success).toBe(false)
       if (!res.success) {
         expect(res.error).toBe(PartyErrorCode.PARTY_NOT_FOUND)
@@ -240,9 +276,15 @@ describe("partyService", () => {
       vi.mocked(t.repository.findAggregate).mockResolvedValueOnce(
         makeAggregate({ roles: [makeRole({ role: "VENDOR" })] })
       )
-      const res = await t.service.update("u-1", "org-1", "party-1", "CUSTOMER", {
-        displayName: "New Name",
-      })
+      const res = await t.service.update(
+        "u-1",
+        "org-1",
+        "party-1",
+        "CUSTOMER",
+        {
+          displayName: "New Name",
+        }
+      )
       expect(res.success).toBe(false)
       if (!res.success) {
         expect(res.error).toBe(PartyErrorCode.PARTY_ROLE_NOT_FOUND)
@@ -251,11 +293,19 @@ describe("partyService", () => {
 
     it("fails when role is inactive", async () => {
       vi.mocked(t.repository.findAggregate).mockResolvedValueOnce(
-        makeAggregate({ roles: [makeRole({ role: "CUSTOMER", isActive: false })] })
+        makeAggregate({
+          roles: [makeRole({ role: "CUSTOMER", isActive: false })],
+        })
       )
-      const res = await t.service.update("u-1", "org-1", "party-1", "CUSTOMER", {
-        displayName: "New Name",
-      })
+      const res = await t.service.update(
+        "u-1",
+        "org-1",
+        "party-1",
+        "CUSTOMER",
+        {
+          displayName: "New Name",
+        }
+      )
       expect(res.success).toBe(false)
       if (!res.success) {
         expect(res.error).toBe(PartyErrorCode.PARTY_ROLE_INACTIVE)
@@ -266,9 +316,15 @@ describe("partyService", () => {
       vi.mocked(t.repository.findAggregate).mockResolvedValueOnce(
         makeAggregate({ party: makeParty({ partyType: "ORGANIZATION" }) })
       )
-      const res = await t.service.update("u-1", "org-1", "party-1", "CUSTOMER", {
-        salutation: "MR",
-      })
+      const res = await t.service.update(
+        "u-1",
+        "org-1",
+        "party-1",
+        "CUSTOMER",
+        {
+          salutation: "MR",
+        }
+      )
       expect(res.success).toBe(false)
       if (!res.success) {
         expect(res.error).toBe(PartyErrorCode.PARTY_SALUTATION_NOT_ALLOWED)
@@ -276,9 +332,21 @@ describe("partyService", () => {
     })
 
     it("fails when unknown contact id is submitted in emails", async () => {
-      const res = await t.service.update("u-1", "org-1", "party-1", "CUSTOMER", {
-        emails: [{ id: "unknown-email-id", email: "new@example.com", isPrimary: true }],
-      })
+      const res = await t.service.update(
+        "u-1",
+        "org-1",
+        "party-1",
+        "CUSTOMER",
+        {
+          emails: [
+            {
+              id: "unknown-email-id",
+              email: "new@example.com",
+              isPrimary: true,
+            },
+          ],
+        }
+      )
       expect(res.success).toBe(false)
       if (!res.success) {
         expect(res.error).toBe(PartyErrorCode.PARTY_CONTACT_NOT_FOUND)
@@ -286,10 +354,16 @@ describe("partyService", () => {
     })
 
     it("updates shared fields and plans replacements, then audits", async () => {
-      const res = await t.service.update("u-1", "org-1", "party-1", "CUSTOMER", {
-        displayName: "Updated Acme",
-        notes: "Some notes",
-      })
+      const res = await t.service.update(
+        "u-1",
+        "org-1",
+        "party-1",
+        "CUSTOMER",
+        {
+          displayName: "Updated Acme",
+          notes: "Some notes",
+        }
+      )
       expect(res.success).toBe(true)
       expect(t.repository.updateShared).toHaveBeenCalledTimes(1)
       expect(t.activityLog.log).toHaveBeenCalledTimes(1)
@@ -330,21 +404,37 @@ describe("partyService", () => {
 
     it("addRole: reactivates role when inactive and audits UPDATED", async () => {
       vi.mocked(t.repository.findAggregate).mockResolvedValue(
-        makeAggregate({ roles: [makeRole({ role: "VENDOR", isActive: false })] })
+        makeAggregate({
+          roles: [makeRole({ role: "VENDOR", isActive: false })],
+        })
       )
       const res = await t.service.addRole("u-1", "org-1", "party-1", "VENDOR")
       expect(res.success).toBe(true)
-      expect(t.repository.setRoleActive).toHaveBeenCalledWith("org-1", "party-1", "VENDOR", true, expect.anything())
+      expect(t.repository.setRoleActive).toHaveBeenCalledWith(
+        "org-1",
+        "party-1",
+        "VENDOR",
+        true,
+        expect.anything()
+      )
       expect(t.activityLog.log).toHaveBeenCalledTimes(1)
     })
 
     it("delete: deactivates role and audits UPDATED", async () => {
       vi.mocked(t.repository.findAggregate).mockResolvedValue(
-        makeAggregate({ roles: [makeRole({ role: "CUSTOMER", isActive: true })] })
+        makeAggregate({
+          roles: [makeRole({ role: "CUSTOMER", isActive: true })],
+        })
       )
       const res = await t.service.delete("u-1", "org-1", "party-1", "CUSTOMER")
       expect(res.success).toBe(true)
-      expect(t.repository.setRoleActive).toHaveBeenCalledWith("org-1", "party-1", "CUSTOMER", false, expect.anything())
+      expect(t.repository.setRoleActive).toHaveBeenCalledWith(
+        "org-1",
+        "party-1",
+        "CUSTOMER",
+        false,
+        expect.anything()
+      )
       expect(t.activityLog.log).toHaveBeenCalledTimes(1)
     })
   })
@@ -403,7 +493,11 @@ describe("partyService", () => {
         partyExists: true,
         roleRow: makeRole({ role: "CUSTOMER", isActive: true }),
       })
-      const res = await t.service.assertActiveRole("org-1", "party-1", "CUSTOMER")
+      const res = await t.service.assertActiveRole(
+        "org-1",
+        "party-1",
+        "CUSTOMER"
+      )
       expect(res.success).toBe(true)
     })
 
@@ -412,7 +506,11 @@ describe("partyService", () => {
         partyExists: false,
         roleRow: null,
       })
-      const res = await t.service.assertActiveRole("org-1", "party-1", "CUSTOMER")
+      const res = await t.service.assertActiveRole(
+        "org-1",
+        "party-1",
+        "CUSTOMER"
+      )
       expect(res.success).toBe(false)
       if (!res.success) {
         expect(res.error).toBe(PartyErrorCode.PARTY_NOT_FOUND)
@@ -424,7 +522,11 @@ describe("partyService", () => {
         partyExists: true,
         roleRow: null,
       })
-      const res = await t.service.assertActiveRole("org-1", "party-1", "CUSTOMER")
+      const res = await t.service.assertActiveRole(
+        "org-1",
+        "party-1",
+        "CUSTOMER"
+      )
       expect(res.success).toBe(false)
       if (!res.success) {
         expect(res.error).toBe(PartyErrorCode.PARTY_ROLE_NOT_FOUND)
@@ -436,11 +538,168 @@ describe("partyService", () => {
         partyExists: true,
         roleRow: makeRole({ role: "CUSTOMER", isActive: false }),
       })
-      const res = await t.service.assertActiveRole("org-1", "party-1", "CUSTOMER")
+      const res = await t.service.assertActiveRole(
+        "org-1",
+        "party-1",
+        "CUSTOMER"
+      )
       expect(res.success).toBe(false)
       if (!res.success) {
         expect(res.error).toBe(PartyErrorCode.PARTY_ROLE_INACTIVE)
       }
+    })
+  })
+
+  /* ---------------------------------------------------------------- F-D1 suite gate (#689) */
+
+  describe("partyService: per-entity suite check (F-D1)", () => {
+    const suitesOn = (...enabled: string[]) => {
+      const seen: string[] = []
+      const check: ModuleEnabledCheck = async (_orgId, moduleKey) => {
+        seen.push(moduleKey)
+        return enabled.includes(moduleKey)
+      }
+      return { check, seen }
+    }
+
+    /** The default aggregate carries a CUSTOMER role only. */
+    const vendorAggregate = (t: ReturnType<typeof setup>) => {
+      vi.mocked(t.repository.findAggregate).mockResolvedValue(
+        makeAggregate({ roles: [makeRole({ role: "VENDOR", isActive: true })] })
+      )
+    }
+
+    it("maps customers to sales and vendors to purchasing", () => {
+      expect(PARTY_ROLE_SUITE.CUSTOMER).toBe("sales")
+      expect(PARTY_ROLE_SUITE.VENDOR).toBe("purchasing")
+    })
+
+    it("create: refuses a customer when sales is not effective, before writing anything", async () => {
+      const { check, seen } = suitesOn()
+      const t = setup({ isModuleEnabled: check })
+      const res = await t.service.create("u-1", "org-1", {
+        partyType: "PERSON",
+        displayName: "John Doe",
+        roles: ["CUSTOMER"],
+        emails: [],
+        phones: [],
+        addresses: [],
+      })
+      expect(res.success).toBe(false)
+      if (!res.success) expect(res.error).toBe("MODULE_NOT_ENABLED")
+      expect(seen).toEqual(["sales"])
+      expect(t.repository.insertAggregate).not.toHaveBeenCalled()
+    })
+
+    it("create: refuses when any requested role is unpaid, even if another is paid", async () => {
+      const { check } = suitesOn("sales")
+      const t = setup({ isModuleEnabled: check })
+      const res = await t.service.create("u-1", "org-1", {
+        partyType: "ORGANIZATION",
+        displayName: "Acme",
+        roles: ["CUSTOMER", "VENDOR"],
+        emails: [],
+        phones: [],
+        addresses: [],
+      })
+      expect(res.success).toBe(false)
+      if (!res.success) expect(res.error).toBe("MODULE_NOT_ENABLED")
+      expect(t.repository.insertAggregate).not.toHaveBeenCalled()
+    })
+
+    it("create: allows a customer when sales is effective", async () => {
+      const { check } = suitesOn("sales")
+      const t = setup({ isModuleEnabled: check })
+      const res = await t.service.create("u-1", "org-1", {
+        partyType: "PERSON",
+        displayName: "John Doe",
+        roles: ["CUSTOMER"],
+        emails: [],
+        phones: [],
+        addresses: [],
+      })
+      expect(res.success).toBe(true)
+      expect(t.repository.insertAggregate).toHaveBeenCalledTimes(1)
+    })
+
+    it("get: refuses a vendor view when purchasing is not effective", async () => {
+      const { check } = suitesOn("sales")
+      const t = setup({ isModuleEnabled: check })
+      const res = await t.service.get("u-1", "org-1", "party-1", "VENDOR")
+      expect(res.success).toBe(false)
+      if (!res.success) expect(res.error).toBe("MODULE_NOT_ENABLED")
+      expect(t.repository.findAggregate).not.toHaveBeenCalled()
+    })
+
+    it("get: still serves customers in the same organization", async () => {
+      const { check } = suitesOn("sales")
+      const t = setup({ isModuleEnabled: check })
+      const res = await t.service.get("u-1", "org-1", "party-1", "CUSTOMER")
+      expect(res.success).toBe(true)
+    })
+
+    it("update: refuses a vendor edit when purchasing is not effective", async () => {
+      const { check } = suitesOn("sales")
+      const t = setup({ isModuleEnabled: check })
+      const res = await t.service.update("u-1", "org-1", "party-1", "VENDOR", {
+        displayName: "X",
+      })
+      expect(res.success).toBe(false)
+      if (!res.success) expect(res.error).toBe("MODULE_NOT_ENABLED")
+      expect(t.repository.updateShared).not.toHaveBeenCalled()
+    })
+
+    it("addRole: refuses adding a vendor role when purchasing is not effective", async () => {
+      const { check } = suitesOn("sales")
+      const t = setup({ isModuleEnabled: check })
+      const res = await t.service.addRole("u-1", "org-1", "party-1", "VENDOR")
+      expect(res.success).toBe(false)
+      if (!res.success) expect(res.error).toBe("MODULE_NOT_ENABLED")
+      expect(t.repository.insertRole).not.toHaveBeenCalled()
+    })
+
+    it("list: refuses a vendor list when purchasing is not effective", async () => {
+      const { check } = suitesOn("sales")
+      const t = setup({ isModuleEnabled: check })
+      const res = await t.service.list("u-1", "org-1", {
+        role: "VENDOR",
+        page: 1,
+        pageSize: 10,
+        search: undefined,
+        isActive: true,
+      })
+      expect(res.success).toBe(false)
+      if (!res.success) expect(res.error).toBe("MODULE_NOT_ENABLED")
+      expect(t.repository.list).not.toHaveBeenCalled()
+    })
+
+    it("listOptions: refuses vendor options when purchasing is not effective", async () => {
+      const { check } = suitesOn("sales")
+      const t = setup({ isModuleEnabled: check })
+      const res = await t.service.listOptions("u-1", "org-1", {
+        role: "VENDOR",
+        limit: 10,
+        search: undefined,
+      })
+      expect(res.success).toBe(false)
+      if (!res.success) expect(res.error).toBe("MODULE_NOT_ENABLED")
+      expect(t.repository.listOptions).not.toHaveBeenCalled()
+    })
+
+    it("delete: deactivation is never blocked by the suite, so a downgrade cannot strand a party", async () => {
+      const { check } = suitesOn()
+      const t = setup({ isModuleEnabled: check })
+      vendorAggregate(t)
+      const res = await t.service.delete("u-1", "org-1", "party-1", "VENDOR")
+      expect(res.success).toBe(true)
+      expect(t.repository.setRoleActive).toHaveBeenCalledTimes(1)
+    })
+
+    it("without a suite checker every role is treated as enabled (pure unit default)", async () => {
+      const t = setup()
+      vendorAggregate(t)
+      const res = await t.service.get("u-1", "org-1", "party-1", "VENDOR")
+      expect(res.success).toBe(true)
     })
   })
 })
