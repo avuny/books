@@ -3,9 +3,14 @@ import {
   APP_MODULE_CATALOG,
   APP_WIDGET_CATALOG,
 } from "../app-catalog/catalog.js"
+import type {
+  AppModuleCatalogEntry,
+  AppWidgetCatalogEntry,
+} from "../app-catalog/types.js"
 import {
   BaVersionSummarySchema,
   validateBaVersionComposition,
+  withSnapshotRowStatus,
   type BaVersionComposition,
 } from "./business-applications.js"
 
@@ -102,15 +107,68 @@ describe("validateBaVersionComposition (#733 step 4)", () => {
 })
 
 describe("catalog snapshot pinning (#785)", () => {
-  // Failing by design: it.fails passes while the assertion below fails and turns
-  // red once #785 lands and the version carries a snapshot id. When that happens,
-  // remove `.fails`, use the real field from #785 and pin it on publish.
-  it.fails(
-    "a published version records the catalog snapshot id (TODO #785)",
-    () => {
-      expect(Object.keys(BaVersionSummarySchema.shape)).toContain(
-        "catalogSnapshotId"
-      )
+  // The deferred half of #733 step 3/4: a published version records the
+  // catalog snapshot generation it was validated against.
+  it("a published version records the catalog snapshot id", () => {
+    expect(Object.keys(BaVersionSummarySchema.shape)).toContain(
+      "catalogSnapshotId"
+    )
+  })
+
+  it("a carried-forward module retired in its snapshot row cannot publish, even when its payload says released", () => {
+    // SPEC 5.3 rule 6: the seed carries a removed key forward with row status
+    // retired while the entry payload keeps the released status code shipped.
+    const row = {
+      status: "retired" as const,
+      entry: {
+        ...APP_MODULE_CATALOG[0]!,
+        status: "released",
+      } as AppModuleCatalogEntry,
     }
-  )
+    const modules = [withSnapshotRowStatus(row.entry, row.status)]
+    const c = valid()
+    c.moduleKeys = [modules[0]!.key]
+    c.moduleAssignments = [
+      { modeKey: "main", sectionKey: "core", moduleKey: modules[0]!.key },
+    ]
+    expect(
+      validateBaVersionComposition(c, modules, [widget]).map((p) => p.problem)
+    ).toContain("a retired catalog module cannot publish")
+  })
+
+  it("a carried-forward widget retired in its snapshot row cannot publish, even when its payload says released", () => {
+    const row = {
+      status: "retired" as const,
+      entry: { ...widget, status: "released" } as AppWidgetCatalogEntry,
+    }
+    const widgets = [withSnapshotRowStatus(row.entry, row.status)]
+    expect(
+      validateBaVersionComposition(valid(), undefined, widgets).map(
+        (p) => p.problem
+      )
+    ).toContain("a retired catalog widget cannot publish")
+  })
+
+  it("uses the passed catalog, not the code default: a code key missing from the snapshot is unknown", () => {
+    const c = valid()
+    c.moduleKeys = [moduleKey]
+    c.moduleAssignments = []
+    // The key exists in APP_MODULE_CATALOG; an empty passed snapshot must flag
+    // it, proving the passed catalog is the validation source.
+    expect(
+      validateBaVersionComposition(c, [], [widget]).map((p) => p.problem)
+    ).toContain("unknown catalog module key")
+  })
+
+  it("uses the passed catalog, not the code default: a snapshot-only key is accepted", () => {
+    const legacy = {
+      key: "legacy.removed-module",
+      status: "released",
+    } as AppModuleCatalogEntry
+    const c = valid()
+    c.moduleKeys = [legacy.key]
+    c.moduleAssignments = []
+    const out = validateBaVersionComposition(c, [legacy], [widget])
+    expect(out.some((p) => p.path.startsWith("allow-list:"))).toBe(false)
+  })
 })

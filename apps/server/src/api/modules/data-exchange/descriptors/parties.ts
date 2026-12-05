@@ -1,4 +1,4 @@
-import { CreatePartySchema, type TargetField } from "@avuny/contracts"
+import { CreatePartySchema, UpdatePartySchema, type TargetField } from "@avuny/contracts"
 import { makeDescriptor, t } from "./make.js"
 import type { EntityDescriptor } from "./types.js"
 
@@ -57,6 +57,12 @@ function partyDescriptor(role: "CUSTOMER" | "VENDOR"): EntityDescriptor {
     matchKeys: (row) => [...(text(row.taxNumber) ? [`tax:${low(row.taxNumber)}`] : []), ...(text(row.displayName) ? [`name:${low(row.displayName)}`] : [])],
     prepare: prepare(role),
     schema: CreatePartySchema,
+    // The create schema carries refinements (hasExactlyOnePrimary on the contact collections), so
+    // zod has no partial() for it. Update rows validate against the PATCH schema instead: every
+    // field optional, contact refinements applied only to the collections the row supplies. A
+    // blank required cell (for example displayName) keeps the existing value and must not fail
+    // solely for being blank (#778, owner decision 2026-12-05).
+    updateSchema: UpdatePartySchema,
   })
 }
 

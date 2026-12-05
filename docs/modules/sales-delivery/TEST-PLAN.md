@@ -5,6 +5,7 @@ Standard: docs/TESTING-PLAN.md section 4. Tick when written and passing; record 
 ## Acceptance criteria to tests
 | AC / rule | Layer | Test file > name | Status |
 |---|---|---|---|
+| SPEC 10.6.1, partial layer take rounds half up and a whole layer takes its exact value | Unit | `packages/contracts/src/inventory-costing/rules.test.ts` > "rounding: half up, not truncation" | done |
 
 ## Checklist
 - [ ] Unit: each service rule and state transition (by SPEC rule id)

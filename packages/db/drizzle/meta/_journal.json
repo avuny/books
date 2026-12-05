@@ -647,11 +647,18 @@
       "when": 1796465891632
     },
     {
+      "idx": 92,
+      "version": "7",
+      "when": 1796469063938,
+      "tag": "0092_ba_version_snapshot_pin",
+      "breakpoints": true
+    },
+    {
       "breakpoints": true,
       "idx": 93,
       "tag": "0093_hr_expenses",
       "version": "7",
-      "when": 1796436648533
+      "when": 1796477594028
     }
   ]
 }

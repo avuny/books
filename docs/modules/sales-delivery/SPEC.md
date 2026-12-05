@@ -193,7 +193,15 @@ For each outbound stock movement line:
 - Create `inventory_cost_allocations` with `outgoingMovementLineId`, `costLayerId`, `allocatedQty`, and `allocatedValue`.
 - Decrease layer `remainingQty` and `remainingValue` atomically.
 - Aggregate allocated values by currency / accounting period for the COGS journal.
-- Handle rounding at the currency minor-unit boundary using the existing accounting money helpers.
+- Round a partial cost-layer allocation half up, never by truncating it (section 10.6.1). Amounts stay integer minor units end to end; the accounting money helpers only format them.
+
+### 10.6.1 Rounding of a partial cost-layer allocation
+
+A partial take from a cost layer is **round half up** of `remainingValue x take / remainingQty`, computed with `BigInt` on millionths (`divRoundHalfUp` in `packages/contracts/src/inventory-costing/rules.ts`, the same rule as inventory-costing SPEC R12 and section 6.3). A whole-layer take takes that layer's exact remaining value, so nothing is left behind and no rounding dust accumulates. Sales delivery follows the engine rule like every other consumer; it does not have its own.
+
+The delivery path used to compute this partial take itself, in `salesCostingAdapter.consume`, and it **truncated** the division. The adapter was removed when sales delivery moved onto the costing engine (PR #164). The two rules agree on whole-layer takes and can differ by at most one minor unit on a partial take: truncation drops the fraction, half up keeps it when the fraction reaches one half. That is money in COGS, not a formatting detail.
+
+Recorded evidence, so the difference is never mistaken for a regression: a read-only production replay on 2026-11-30 06:51 UTC over 11 FIFO items, 14 item-location pools and 117 deterministic quantity probes found **27 probes that differ by +1 minor unit** against the legacy truncating adapter. The replay was offline: no production delivery posting and no production writes (Bot-001, #99 comment 7271094703). The engine rule is the owner-confirmed one, round half up (owner execution order #788, relayed by Main 2026-12-05; the follow-up request itself is recorded on #99, comment 7436329994), and the algorithm was not changed to reproduce the old truncation.
 
 If the company uses weighted average cost rather than FIFO, implement through the existing valuation service rather than bypassing the cost-layer architecture.
 
