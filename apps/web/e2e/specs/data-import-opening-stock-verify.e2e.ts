@@ -127,6 +127,11 @@ test.describe("opening stock reconciliation on the history page (real browser, r
       page.getByText(fill(t("import.run.created"), { count: 1 }))
     ).toBeVisible()
 
+    // Wait for the run step's auto-verify to store a run before leaving the page.
+    await expect(
+      page.getByText(t("import.reconciliation.states.PASSED")).first()
+    ).toBeVisible({ timeout: 45_000 })
+
     // The history page lists the job and shows the stored run in its panel.
     await page.goto(`/organization/${org.id}/data/import/history`)
     await page.getByRole("link", { name: t("import.history.view") }).first().click()
