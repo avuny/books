@@ -44,6 +44,63 @@ export interface AssemblySeed {
   outputName: string
 }
 
+export interface ExpenseAccountSeed {
+  id: string
+  /** Code then name: the label the picker option, the list cell and the details row show. */
+  label: string
+}
+
+/**
+ * Arrange helper: one active, postable expense account in the organization's chart of accounts.
+ * A fresh e2e organization starts with an empty chart, so without this the picker has nothing to
+ * offer. The e2e server runs with the module gate off (playwright.config.ts), which is what lets
+ * the accounting route answer on a free-plan organization.
+ */
+export async function createExpenseAccount(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string
+): Promise<ExpenseAccountSeed> {
+  const tag = uniqueId()
+  const code = `69${tag.slice(-6)}`.toUpperCase()
+  const name = `Absorption ${tag}`
+  const created = await call<IdOnly & { code: string; name: string }>(
+    request,
+    account,
+    "POST",
+    `/organizations/${orgId}/accounts`,
+    { code, name, type: "EXPENSE" }
+  )
+  return { id: created.id, label: `${created.code} ${created.name}` }
+}
+
+export interface CostTypeRead {
+  id: string
+  name: string
+  expenseAccountId: string | null
+  expenseAccountCode: string | null
+}
+
+/**
+ * Reads a cost type back through the API. The tests assert against this rather than the pixels:
+ * a select can show a value that was never persisted.
+ */
+export async function findAssemblyCostType(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string,
+  name: string
+): Promise<CostTypeRead | undefined> {
+  const page = await call<Page<CostTypeRead>>(
+    request,
+    account,
+    "GET",
+    `/assemblyCostType/organizations/${orgId}/assembly-cost-types`
+  )
+  const items = Array.isArray(page) ? page : (page.items ?? [])
+  return items.find((costType) => costType.name === name)
+}
+
 /** Posts a draft order through the API, the same call the detail page's post button makes. */
 export async function postAssemblyOrder(
   request: APIRequestContext,
