@@ -49,9 +49,9 @@ export const PLATFORM_BUSINESS_APPLICATION_ROUTE_ACCESS: Record<
   "GET /platform-organizations/{organizationId}/business-applications":
     "read:platform-business-application",
   "PUT /platform-organizations/{organizationId}/business-applications/{applicationId}":
-    "assign:platform-business-application",
+    "update:platform-business-application",
   "DELETE /platform-organizations/{organizationId}/business-applications/{applicationId}":
-    "assign:platform-business-application",
+    "update:platform-business-application",
   "POST /platform-organizations/{organizationId}/business-applications/{applicationId}/primary":
-    "assign:platform-business-application",
+    "update:platform-business-application",
 } as const

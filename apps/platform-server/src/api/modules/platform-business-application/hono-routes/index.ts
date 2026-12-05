@@ -650,7 +650,7 @@ export const createPlatformBusinessApplicationRoutes = ({
     tags,
     summary:
       "Assign an application to an organization or move its pinned version",
-    middleware: need("assign:platform-business-application"),
+    middleware: need("update:platform-business-application"),
     request: {
       params: orgAppP,
       body: body(PlatformBaOrgAssignmentUpsertSchema),
@@ -680,7 +680,7 @@ export const createPlatformBusinessApplicationRoutes = ({
     operationId: "platformBaRemoveOrgAssignment",
     tags,
     summary: "Remove an application from an organization (history is kept)",
-    middleware: need("assign:platform-business-application"),
+    middleware: need("update:platform-business-application"),
     request: { params: orgAppP },
     responses: { ...base, 200: jsonOk("Removed", AssignmentOne) },
   })
@@ -706,7 +706,7 @@ export const createPlatformBusinessApplicationRoutes = ({
     operationId: "platformBaSetOrgPrimary",
     tags,
     summary: "Make an assigned application the organization's primary",
-    middleware: need("assign:platform-business-application"),
+    middleware: need("update:platform-business-application"),
     request: { params: orgAppP },
     responses: { ...base, 200: jsonOk("Primary set", AssignmentOne) },
   })
