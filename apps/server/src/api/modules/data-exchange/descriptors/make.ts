@@ -79,6 +79,10 @@ export function makeDescriptor(def: {
   prepare?: (row: Record<string, unknown>) => Record<string, unknown>
   group?: boolean
   schema: Schema
+  /** Hand-written update validation for schemas whose create form carries refinements (zod has no
+   * partial() for those), for example the party create schema. Must implement the import update
+   * semantics: every field optional, refinements applied to supplied values only. */
+  updateSchema?: Schema
 }): EntityDescriptor {
   return {
     key: def.key,
@@ -98,8 +102,10 @@ export function makeDescriptor(def: {
     // so it is checked against the all-optional shape of the create schema. Schemas without a
     // partial form fall back to the full check.
     validateUpdate(row) {
+      let schema = def.updateSchema
+      if (schema) return runSchema(def, schema, row)
       const withPartial = def.schema as Schema & { partial?: () => Schema }
-      let schema = def.schema
+      schema = def.schema
       if (typeof withPartial.partial === "function") {
         try {
           schema = withPartial.partial()
