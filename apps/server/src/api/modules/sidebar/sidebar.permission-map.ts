@@ -54,6 +54,8 @@ export const sidebarOptionResources = {
   hrHoliday: "hr-holiday",
   hrLeaveRequest: "hr-leave-request",
   hrLeaveType: "hr-leave-type",
+  hrExpenseClaim: "hr-expense-claim",
+  hrLoan: "hr-loan",
 } as const satisfies Record<SidebarOptionName, string>
 
 export interface SidebarPermissionMapper {

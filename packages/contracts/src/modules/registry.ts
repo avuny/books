@@ -531,6 +531,81 @@ export const MODULES = {
     },
   },
 
+  // -- hr: expenses --------------------------------------------------------
+  // Expenses (HR-07, issue #470): claims, advances, loans and categories.
+  // Claims and loans get sidebar entries (NAV.md #14–15); advances are
+  // a tab under /hr/loans and categories a tab inside the expenses
+  // screens, so neither has a sidebar entry — but each has a MODULES
+  // entry of its own (hr_leave_policy / hr_leave_ledger precedent), so
+  // their activity-log events can be typed and their permissions
+  // granted per resource. Sidebar icons are the builder's pick
+  // (REGISTRY.md / NAV.md name no icon for these items, only the
+  // `users-round` group icon); `receipt` / `hand-coins` are standard
+  // lucide names, not yet used in the repo — the web phase confirms
+  // the icons resolve. Claims are never deleted (leave D-LVE-1
+  // precedent, D-EXP-1): a DRAFT / SUBMITTED claim is cancelled
+  // instead, and decided claims stay as history; the same holds for
+  // advances and loans. Giving / settling / recovering an advance and
+  // disbursing a loan log `hr_advance.updated` / `hr_loan.updated`
+  // (D-EXP-2): the registry carries no dedicated action for those
+  // transitions, so the update action's event is the valid one.
+  // `read_all` mirrors hr_leave_request (scope bypass, module 13).
+  hr_expense_claim: {
+    product: "hr_expenses",
+    sidebar: {
+      group: "hr",
+      icon: "receipt",
+      path: "/hr/expenses",
+      label: { en: "Expense claims", ar: "مطالبات المصروفات" },
+      requiresModuleEnabled: true,
+    },
+    actions: {
+      list: { permission: true },
+      create: { permission: true, event: "created" },
+      read: { permission: true },
+      update: { permission: true, event: "updated" },
+      approve: { permission: true, event: "approved" },
+      reimburse: { permission: true, event: "reimbursed" },
+      read_all: { permission: true },
+    },
+  },
+  hr_advance: {
+    product: "hr_expenses",
+    actions: {
+      list: { permission: true },
+      create: { permission: true, event: "created" },
+      read: { permission: true },
+      update: { permission: true, event: "updated" },
+      approve: { permission: true, event: "approved" },
+      read_all: { permission: true },
+    },
+  },
+  hr_loan: {
+    product: "hr_expenses",
+    sidebar: {
+      group: "hr",
+      icon: "hand-coins",
+      path: "/hr/loans",
+      label: { en: "Advances and loans", ar: "السلف والقروض" },
+      requiresModuleEnabled: true,
+    },
+    actions: {
+      list: { permission: true },
+      create: { permission: true, event: "created" },
+      read: { permission: true },
+      update: { permission: true, event: "updated" },
+      approve: { permission: true, event: "approved" },
+      read_all: { permission: true },
+    },
+  },
+  hr_expense_category: {
+    product: "hr_expenses",
+    actions: {
+      list: { permission: true },
+      ...CRUD,
+    },
+  },
+
   // -- purchases -----------------------------------------------------------
   vendor: {
     product: "purchasing",

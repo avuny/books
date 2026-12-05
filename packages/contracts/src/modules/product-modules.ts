@@ -340,7 +340,6 @@ export const PRODUCT_MODULES = {
     switchable: true,
     defaultOn: false,
     showLocked: true,
-    plannedModules: ["hr_expense_claim", "hr_advance", "hr_loan"],
   },
   hr_recruitment: {
     label: { en: "Recruitment", ar: "التوظيف" },
