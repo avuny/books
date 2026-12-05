@@ -97,9 +97,33 @@ test.describe("items import with opening stock columns (real browser, real API, 
         `import did not finish. Page text: ${seen.slice(0, 1500)}\n${String(e)}`
       )
     })
+    // On a failed row, fetch the rejected-rows CSV so the error is in the failure message
+    // instead of a bare "Created: 1 not found".
+    const readRejected = async (): Promise<string> => {
+      const jobs = await request.get(
+        `${base}/dataExchange${orgPath}/data-exchange/imports?limit=5`,
+        { headers }
+      )
+      if (!jobs.ok()) return `listing the import jobs failed: ${await jobs.text()}`
+      const jobList = ((await jobs.json()) as { data: { items?: { id: string }[] } | { id: string }[] })
+        .data
+      const first = Array.isArray(jobList) ? jobList[0] : jobList.items?.[0]
+      if (!first) return "no import job found"
+      const rejected = await request.get(
+        `${base}/dataExchange${orgPath}/data-exchange/imports/${first.id}/rejected`,
+        { headers }
+      )
+      return rejected.ok() ? await rejected.text() : `rejected fetch failed: ${await rejected.text()}`
+    }
     await expect(
       page.getByText(fill(t("import.run.created"), { count: 1 }))
-    ).toBeVisible()
+    ).toBeVisible().catch(async (e: unknown) => {
+      const seen = await page.locator("body").innerText().catch(() => "")
+      const rejected = await readRejected().catch(() => "")
+      throw new Error(
+        `row did not import. Page text: ${seen.slice(0, 800)}\nRejected CSV: ${rejected.slice(0, 800)}\n${String(e)}`
+      )
+    })
 
     // Read back through the real API: the item exists and its opening stock is posted.
     const res = await request.get(`${base}/item${orgPath}/items?limit=100`, {
