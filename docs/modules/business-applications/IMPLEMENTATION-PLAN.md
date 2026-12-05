@@ -61,7 +61,7 @@ P6/P7 may proceed in parallel after P5. P8 remains independently deferred until 
 - [ ] Audit organization provisioning, current org population and multi-industry presets.
 - [ ] Audit role_permissions, global system roles, custom roles, cache and statement cap.
 - [ ] Produce data/API/seed/backfill/rollout/rollback evidence.
-- [ ] Complete owner decisions review.
+- [x] Complete owner decisions review. Owner answered all eight questions on 2026-12-05; recorded as BA-D1 to BA-D11 in the ADR.
 **Gate:** every route, org-data, entitlement, role ID and seed ownership assumption verified.
 
 ### P1 — Code catalog and seed snapshots (#732)

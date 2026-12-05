@@ -52,18 +52,25 @@ Exact schema/constraints/indexes/routes are finalized after P0 audit. No placeho
 - Industry presets remain onboarding recommendations, not applications, entitlements or permissions.
 - Unimplemented Gym/Dental modules remain unavailable until their domain implementation and tests exist.
 
-## Open owner decisions
+## Owner decisions
 
-| ID | Question | Recommended default |
+Recorded 2026-12-05 from the owner's WhatsApp message (wamid.HBgMMjAxMTI4NjYzNjYzFQIAEhggQUMzRDAwNzExMzAxMjMwNzc4NjI0NDE3QTM1MjNENzEA), comment 7434701932 on #737. This table is the single ID space; `PROGRESS.md` uses the same IDs.
+
+| ID | Decision | Status |
 |---|---|---|
-| BA-D1 | Existing org initial application | General Business via reviewed reversible backfill |
-| BA-D2 | Multiple applications per org | Yes, one primary |
-| BA-D3 | Who edits modes in V1? | SaaS platform admin only |
-| BA-D4 | Does app inclusion grant entitlement? | No |
-| BA-D5 | Viewer discovery of dynamic modes | Navigation-only all-mode policy; resource permissions filter every entry; verify before P4 |
-| BA-D6 | Code retires a referenced module | Preserve history, flag unavailable and repair in new version |
-| BA-D7 | Initial General Business composition | Confirm from current route/readiness audit |
-| BA-D8 | Gym/Dental keys/routes | Owned by their domain specs after implementation planning |
+| BA-D1 | Existing organizations are backfilled to General Business with an idempotent, reversible migration: dry-run report first, rollback path, and never overwrite existing organization configuration. | Settled |
+| BA-D2 | An organization may hold multiple Business Applications with exactly one primary; the rule is enforced at database/service level, not only in the UI. | Settled |
+| BA-D3 | Modes are configured by the SaaS platform administrator in V1. Catalog definitions and technical readiness are code-owned; admin configuration and published compositions are persisted separately. Tenant mode designer stays out of V1. | Settled |
+| BA-D4 | Including a module in a Business Application grants no entitlement, subscription feature or permission. | Settled |
+| BA-D5 | `access:mode` is a navigation/workspace access capability only. It grants no data or API access; destinations are filtered by the user's permissions and entitlements and every API enforces its own authorization. The viewer all-mode discovery check is tracked as BA-OPEN-1. | Settled |
+| BA-D6 | Published application/module identities and historical published versions are never hard-deleted and their IDs are never reused. Capabilities are removed through new versions; old identities are retired or archived. | Settled |
+| BA-D7 | General Business includes only modules whose routes and functionality are genuinely implemented and ready. Placeholders are not exposed as working features. | Settled |
+| BA-D8 | Gym, Dental and other industries are deferred until their domain functionality is designed and implemented. No artificial industry modules. | Settled |
+| BA-D9 | Resource modules, product modules and application modules are distinct registries. | Settled |
+| BA-D10 | Global system roles stay global: no tenant-specific mode statements on shared role rows. Editing unrelated permissions preserves historical role statements, and newly assigned invalid or unassigned mode IDs are rejected. | Settled |
+| BA-D11 | Code catalog updates and reseeding never silently overwrite admin-created configurations, assignments or published versions. | Settled |
+
+Unsettled implementation work is listed in [DECISIONS-OPEN.md](../modules/business-applications/DECISIONS-OPEN.md); none of it reopens the decisions above.
 
 ---
 

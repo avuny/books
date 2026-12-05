@@ -21,6 +21,8 @@ This specification governs Business Applications, application modules, App Modes
 - Each business-domain SPEC for its entities, workflows, permissions and lifecycle.
 - docs/modules/mobile/SPEC.md and OFFLINE-SYNC-PLAN.md for offline state and sync authorization.
 
+Repository evidence for the statements below comes from [AUDIT-P0.md](./AUDIT-P0.md) (merged in #748, #618), which records what the current catalogs, mode registry, RBAC helpers and navigation resolver actually do.
+
 ## 1. Purpose and V1 decision
 
 Avuny is one modular, multi-tenant platform that presents different business applications using shared capabilities.
@@ -363,17 +365,8 @@ Audit app create/update/clone/publish/retire/rollout, org assignment and rollbac
 
 Tenant mode designer; custom tenant modes; public plugin marketplace; arbitrary runtime-loaded code; unimplemented industry modules; per-tenant databases; mode as authorization boundary.
 
-## 17. Open owner decisions
+## 17. Owner decisions
 
-| ID | Question | Recommended default |
-|---|---|---|
-| BA-D1 | Existing org initial app | General Business via reversible reviewed backfill |
-| BA-D2 | Multiple apps per org | Yes, with one primary |
-| BA-D3 | V1 mode editor | SaaS platform admin only |
-| BA-D4 | Does app inclusion grant entitlement? | No |
-| BA-D5 | Viewer dynamic mode discovery | Navigation-only all-mode; resource read permissions still filter every entry; verify P4 |
-| BA-D6 | Code retires referenced module | Preserve history, flag unavailable, repair in new version |
-| BA-D7 | Initial General Business composition | Confirm from P0 evidence |
-| BA-D8 | Gym/Dental domain keys/routes | Owning domain SPEC after implementation plan |
+All eight questions this specification raised are settled by the owner on 2026-12-05. The canonical table, with the wording and the status of each, is [the ADR](../../decisions/ADR-2026-12-05-business-applications.md) (BA-D1 to BA-D11). Open implementation items that came out of those decisions, including the P4 viewer discovery check, are tracked in [DECISIONS-OPEN.md](./DECISIONS-OPEN.md).
 
 End of specification.

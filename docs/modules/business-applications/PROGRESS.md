@@ -76,22 +76,25 @@ Legend: [ ] todo · [~] in progress · [x] done · [blocked] blocked · [-] not 
 - [ ] P0-05 Audit org provisioning, existing org population and industry presets.
 - [ ] P0-06 Audit role storage, global system roles, custom roles, cache and statement cap.
 - [ ] P0-07 Produce data model, API boundaries, seed, migration/backfill and rollback evidence.
-- [ ] P0-08 Complete owner decision review.
+- [x] P0-08 Complete owner decision review. Owner answered all eight questions on 2026-12-05; see the decision log below.
 
 ## Decision and deviation log
 
 | ID | Decision / assumption | Status | Owner response |
 |---|---|---|---|
-| BA-D1 | Business Application is a platform-defined composition with immutable published versions | Proposed | Pending docs review |
-| BA-D2 | SaaS platform admin configures applications/modes in V1; tenant customization is future | Proposed | Owner direction 2026-12-05 |
-| BA-D3 | Resource, product and application modules are distinct | Proposed | Preserves existing registries |
-| BA-D4 | Module/widget catalog definitions are code/seed-owned snapshots; compositions are separate admin data | Proposed | Owner direction 2026-12-05 |
-| BA-D5 | An org may have multiple Business Applications, with one primary | Proposed | Aligns Multi-Industry direction |
-| BA-D6 | App inclusion does not grant subscription entitlement or business permission | Proposed | Existing SaaS/RBAC invariants |
-| BA-D7 | Global system roles remain global; no org-specific mode IDs on shared role rows | Proposed | Required by existing schema |
-| BA-D8 | Viewer all-mode discovery may be navigation-only; resource read permissions still filter entries | Open | Verify before P4 |
-| BA-D9 | Existing orgs start with General Business via reviewed reversible backfill | Open | Review before P3 |
-| BA-D10 | Initial General Business composition is based on current route readiness | Open | Confirm at P0 |
+| BA-D1 | Existing organizations backfilled to General Business: idempotent, reversible, dry-run report, rollback, never overwrite existing configuration | Settled | Owner decision 2026-12-05 (#737 comment 7434701932) |
+| BA-D2 | Multiple Business Applications per organization with exactly one primary, enforced at database/service level | Settled | Owner decision 2026-12-05 (#737 comment 7434701932) |
+| BA-D3 | SaaS platform admin configures modes in V1; catalog definitions code-owned, admin compositions persisted separately | Settled | Owner decision 2026-12-05 (#737 comment 7434701932) |
+| BA-D4 | App inclusion grants no entitlement, subscription feature or permission | Settled | Owner decision 2026-12-05 (#737 comment 7434701932) |
+| BA-D5 | `access:mode` is navigation-only; destinations filtered by permissions and entitlements, every API enforces its own authorization | Settled | Owner decision 2026-12-05 (#737 comment 7434701932) |
+| BA-D6 | Published identities and versions are never hard-deleted and IDs never reused; retire/archive, remove capability in a new version | Settled | Owner decision 2026-12-05 (#737 comment 7434701932) |
+| BA-D7 | General Business includes only modules whose routes and functionality are implemented and ready | Settled | Owner decision 2026-12-05 (#737 comment 7434701932) |
+| BA-D8 | Gym/Dental and other industries deferred until their domain functionality exists | Settled | Owner decision 2026-12-05 (#737 comment 7434701932) |
+| BA-D9 | Resource, product and application modules are distinct registries | Settled | Owner decision 2026-12-05 (#737 comment 7434701932) |
+| BA-D10 | Global system roles stay global; no tenant-specific mode statements; unrelated permission edits preserve historical statements; invalid mode IDs rejected | Settled | Owner decision 2026-12-05 (#737 comment 7434701932) |
+| BA-D11 | Reseeding the code catalog never overwrites admin configurations, assignments or published versions | Settled | Owner decision 2026-12-05 (#737 comment 7434701932) |
+
+Open implementation items are tracked in [DECISIONS-OPEN.md](./DECISIONS-OPEN.md). IDs match [the ADR](../../decisions/ADR-2026-12-05-business-applications.md).
 
 ## Deviations
 
