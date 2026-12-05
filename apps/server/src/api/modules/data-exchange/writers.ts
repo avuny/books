@@ -7,6 +7,7 @@ import { getDescriptor } from "./descriptors/index.js"
 import { createFindExistingId, createMatchIds } from "./existing-keys.js"
 import { db } from "../../db.js"
 import { hasOpeningStock, prepareItem } from "./descriptors/items.js"
+import { withSchemaDefaults } from "./schema-defaults.js"
 import { itemService } from "../item/index.js"
 import { partyService } from "../party/index.js"
 import { pickMatch } from "./match-keys.js"
@@ -80,7 +81,7 @@ export function createEntityWriters(): Record<string, EntityWriter> {
     ...createDocumentWriters(db),
     unit: make("unit", (a, o, i) => unitService.createUnit(a, o, i), (a, o, id, i) => unitService.updateUnit(a, o, id, i)),
     item_category: make("item_category", (a, o, i) => itemCategoryService.create(a, o, i), (a, o, id, i) => itemCategoryService.update(a, o, id, i)),
-    payment_term: make("payment_term", (a, o, i) => paymentTermService.create(a, o, i), (a, o, id, i) => paymentTermService.update(a, o, id, i)),
+    payment_term: make("payment_term", (a, o, i) => paymentTermService.create(a, o, withSchemaDefaults("payment_term", i)), (a, o, id, i) => paymentTermService.update(a, o, id, i)),
     accounting: make("accounting", (a, o, i) => accountingService.createAccount(a, o, i), (a, o, id, i) => accountingService.updateAccount(a, o, id, i)),
     customer: make("customer", (a, o, i) => partyService.create(a, o, prepared("customer", i)), (a, o, id, i) => partyService.update(a, o, id, "CUSTOMER", i)),
     vendor: make("vendor", (a, o, i) => partyService.create(a, o, prepared("vendor", i)), (a, o, id, i) => partyService.update(a, o, id, "VENDOR", i)),
@@ -107,6 +108,6 @@ export function createEntityWriters(): Record<string, EntityWriter> {
       if (!result.success) return { ok: false, code: result.error, message: result.msg }
       return { ok: true, id: result.data.sourceId, warnings: result.data.alreadyPosted ? [{ code: "OPENING_STOCK_ALREADY_POSTED" }] : undefined }
     },
-    warehouse: make("warehouse", (a, o, i) => warehouseService.create(a, o, i), (a, o, id, i) => warehouseService.update(a, o, id, i)),
+    warehouse: make("warehouse", (a, o, i) => warehouseService.create(a, o, withSchemaDefaults("warehouse", i)), (a, o, id, i) => warehouseService.update(a, o, id, i)),
   }
 }

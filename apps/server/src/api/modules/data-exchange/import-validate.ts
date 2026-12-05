@@ -1,5 +1,6 @@
 import { applyMapping, majorToMinorText, type ImportMode, type ImportRowAction, type MappingDefinition, type RowIssue } from "@avuny/contracts"
 import type { EntityDescriptor } from "./descriptors/types.js"
+import { coerceTypedCells } from "./descriptors/make.js"
 import { pickMatch } from "./match-keys.js"
 import { resolveReference, type ReferenceIndex } from "./reference-resolve.js"
 
@@ -80,6 +81,7 @@ export function validateRow(a: ValidateRowArgs): ValidatedRow {
   const issues: RowIssue[] = [...mapped.issues]
   const input: Record<string, unknown> = {}
   for (const [k, v] of Object.entries(mapped.output)) if (v !== undefined) input[k] = v
+  coerceTypedCells(a.descriptor.targets, input)
   convertMoneyFields(a.descriptor, a.mapping, input, a.currencyExponent ?? 2, issues)
   let key = a.descriptor.keyOf(input)
   const reject = (): ValidatedRow => ({ input, action: "REJECT", issues, key })
