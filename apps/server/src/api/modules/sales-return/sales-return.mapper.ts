@@ -1,7 +1,12 @@
 import type { SalesReturnDto, SalesReturnLineDto } from "@avuny/contracts"
 import type { SalesReturnDetailRow, SalesReturnLineDetailRow } from "./sales-return.types.js"
 
-export const toSalesReturnLineDto = (l: SalesReturnLineDetailRow): SalesReturnLineDto => ({
+/**
+ * `includeCost` is the caller's `read:inventory-costing` (SPEC R38, AC17). When it is false the cost
+ * fields are left out of the DTO entirely rather than zeroed, so a caller cannot mistake a hidden
+ * cost for a real zero.
+ */
+export const toSalesReturnLineDto = (l: SalesReturnLineDetailRow, includeCost: boolean): SalesReturnLineDto => ({
   id: l.id,
   salesReturnId: l.salesReturnId,
   lineNo: l.lineNo,
@@ -21,10 +26,14 @@ export const toSalesReturnLineDto = (l: SalesReturnLineDetailRow): SalesReturnLi
   warehouseId: l.warehouseId ?? null,
   locationId: l.locationId ?? null,
   locationName: l.locationName ?? null,
-  costAmount: String(l.costAmount),
+  ...(includeCost ? { costAmount: String(l.costAmount) } : {}),
 })
 
-export const toSalesReturnDto = (r: SalesReturnDetailRow, lines: SalesReturnLineDetailRow[]): SalesReturnDto => ({
+export const toSalesReturnDto = (
+  r: SalesReturnDetailRow,
+  lines: SalesReturnLineDetailRow[],
+  includeCost: boolean
+): SalesReturnDto => ({
   id: r.id,
   number: r.number,
   salesDeliveryId: r.salesDeliveryId,
@@ -35,7 +44,7 @@ export const toSalesReturnDto = (r: SalesReturnDetailRow, lines: SalesReturnLine
   notes: r.notes ?? null,
   status: r.status,
   currency: r.currency,
-  totalCost: String(r.totalCostAmount),
+  ...(includeCost ? { totalCost: String(r.totalCostAmount) } : {}),
   stockMovementId: r.stockMovementId ?? null,
   journalEntryId: r.journalEntryId ?? null,
   writeOffJournalEntryId: r.writeOffJournalEntryId ?? null,
@@ -45,7 +54,7 @@ export const toSalesReturnDto = (r: SalesReturnDetailRow, lines: SalesReturnLine
   reversedBy: r.reversedBy ?? null,
   reverseReason: r.reverseReason ?? null,
   createdBy: r.createdBy ?? null,
-  lines: lines.map(toSalesReturnLineDto),
+  lines: lines.map((l) => toSalesReturnLineDto(l, includeCost)),
   createdAt: r.createdAt.toISOString(),
   updatedAt: r.updatedAt.toISOString(),
 })

@@ -90,10 +90,21 @@ export function createSalesReturnService(deps: SalesReturnServiceDeps) {
   const audit = (orgId: string, actorId: string, action: string, resourceId: string, metadata?: Record<string, unknown>) =>
     deps.activityLog.record({ orgId, actorId, action: action as ActivityLogAction, resourceId, metadata })
 
-  const loadDto = async (orgId: string, id: string, tx?: Tx): Promise<Result<SalesReturnDto, Code>> => {
+  /**
+   * Cost visibility (SPEC R38, AC17): the inherited cost is only for a caller who may read inventory
+   * costing. Asked once per request, not once per line.
+   */
+  const showsCost = (actorId: string, orgId: string) => can(actorId, P.COST_READ, orgId)
+
+  const loadDto = async (
+    orgId: string,
+    id: string,
+    includeCost: boolean,
+    tx?: Tx
+  ): Promise<Result<SalesReturnDto, Code>> => {
     const detail = await repo.findDetail(orgId, id, tx)
     if (!detail) return failWith(Err.SALES_RETURN_NOT_FOUND)
-    return ok({ data: toSalesReturnDto(detail.row, detail.lines) })
+    return ok({ data: toSalesReturnDto(detail.row, detail.lines, includeCost) })
   }
 
   /**
@@ -214,15 +225,16 @@ export function createSalesReturnService(deps: SalesReturnServiceDeps) {
       }
       if (!createdId) return failWith(Err.SALES_RETURN_NUMBER_TAKEN)
       await audit(orgId, actorId, SALES_RETURN_AUDIT_EVENTS.CREATED, createdId)
-      return loadDto(orgId, createdId)
+      return loadDto(orgId, createdId, await showsCost(actorId, orgId))
     },
 
     async list(actorId: string, orgId: string, filter: SalesReturnListFilter): Promise<Result<SalesReturnListResponse, Code>> {
       if (!(await can(actorId, P.READ, orgId))) return forbidden()
+      const includeCost = await showsCost(actorId, orgId)
       const { rows, total } = await repo.list(orgId, filter)
       return ok({
         data: {
-          items: rows.map((r) => toSalesReturnDto(r.row, r.lines)),
+          items: rows.map((r) => toSalesReturnDto(r.row, r.lines, includeCost)),
           page: filter.page,
           pageSize: filter.pageSize,
           total,
@@ -232,7 +244,7 @@ export function createSalesReturnService(deps: SalesReturnServiceDeps) {
 
     async get(actorId: string, orgId: string, id: string): Promise<Result<SalesReturnDto, Code>> {
       if (!(await can(actorId, P.READ, orgId))) return forbidden()
-      return loadDto(orgId, id)
+      return loadDto(orgId, id, await showsCost(actorId, orgId))
     },
 
     async update(actorId: string, orgId: string, id: string, input: UpdateSalesReturnInput): Promise<Result<SalesReturnDto, Code>> {
@@ -259,7 +271,7 @@ export function createSalesReturnService(deps: SalesReturnServiceDeps) {
         if (newLines) await repo.replaceLines(orgId, id, newLines, tx)
       })
       await audit(orgId, actorId, SALES_RETURN_AUDIT_EVENTS.UPDATED, id)
-      return loadDto(orgId, id)
+      return loadDto(orgId, id, await showsCost(actorId, orgId))
     },
 
     async delete(actorId: string, orgId: string, id: string): Promise<Result<{ id: string }, Code>> {
