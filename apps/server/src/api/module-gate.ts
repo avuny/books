@@ -33,6 +33,7 @@ export const MODULE_ROUTE_GROUPS: Readonly<
   customerPayment: ["sales"],
   dataExchange: ["inventory", "sales", "purchasing", "accounting"],
   employee: ["hr_core"],
+  expenses: ["hr_expenses"],
   inventoryAdjustment: ["inventory"],
   leave: ["hr_leave"],
   inventoryCosting: ["inventory_costing"],

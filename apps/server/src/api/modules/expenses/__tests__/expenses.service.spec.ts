@@ -10,7 +10,10 @@ import type {
   HrLoan,
   HrLoanInstallment,
 } from "@avuny/db"
-import { createExpensesService } from "../expenses.service.js"
+import {
+  createExpensesService,
+  expenseJournalSourceId,
+} from "../expenses.service.js"
 import {
   createFakeExpensesRepository,
   makeEmployeeRow,
@@ -466,11 +469,11 @@ describe("expenses service", () => {
       if (second?.event !== "expense_claim_approved")
         throw new Error("expected expense_claim_approved posting")
       expect(first.event).toBe("expense_claim_approved")
-      expect(first.sourceId).toBe(`${claim.id}:GENERAL_EXPENSES`)
+      expect(first.sourceId).toBe(expenseJournalSourceId(`${claim.id}:GENERAL_EXPENSES`))
       expect(first.sourceRef).toBe(claim.id)
       expect(first.amountMinor).toBe("10000")
       expect(first.expenseMappingKey).toBe("GENERAL_EXPENSES")
-      expect(second.sourceId).toBe(`${claim.id}:DELIVERY_EXPENSE`)
+      expect(second.sourceId).toBe(expenseJournalSourceId(`${claim.id}:DELIVERY_EXPENSE`))
       expect(second.amountMinor).toBe("5000")
       expect(second.expenseMappingKey).toBe("DELIVERY_EXPENSE")
       expect(
@@ -495,7 +498,7 @@ describe("expenses service", () => {
       const posted = t.accounting.posted[0]
       if (posted?.event !== "expense_claim_approved")
         throw new Error("expected expense_claim_approved posting")
-      expect(posted.sourceId).toBe(`${claim.id}:GENERAL_EXPENSES`)
+      expect(posted.sourceId).toBe(expenseJournalSourceId(`${claim.id}:GENERAL_EXPENSES`))
       expect(posted.amountMinor).toBe("10000")
     })
 

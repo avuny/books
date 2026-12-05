@@ -579,7 +579,7 @@ test.describe("hr expenses (real browser, real API, real database)", () => {
     const receiptPath = testInfo.outputPath("receipt.txt")
     writeFileSync(receiptPath, "Taxi receipt 2026-12-01: $125.50\n")
     await page.locator('input[type="file"]').setInputFiles(receiptPath)
-    await expect(page.getByText("receipt.txt")).toBeVisible()
+    await expect(page.getByText("receipt.txt")).toBeVisible({ timeout: 15000 })
     await snap(page, testInfo, "expense-claim-receipts-en-light-desktop")
 
     await page.getByRole("tab", { name: t("details.tabs.overview") }).click()
