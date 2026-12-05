@@ -10,17 +10,18 @@ import {
   DataExchangeOrgParamSchema,
 } from "@avuny/contracts"
 import { trans } from "../../../intl/i18next.js"
-import { dataExchangeErrorsHttpMap as errors } from "../data-exchange.errors.js"
+import { dataExchangeErrorsHttpMap as errors, moduleNotEnabledHttp } from "../data-exchange.errors.js"
 import { honoPath, jsonError, jsonOk } from "../../shared/route-helpers.js"
 import type { RouteDeps } from "./module-routes.types.js"
 
 const rawErrorMap = {
   DATA_EXCHANGE_FORBIDDEN: errors.DATA_EXCHANGE_FORBIDDEN,
+  ...moduleNotEnabledHttp,
   IMPORT_ENTITY_UNSUPPORTED: errors.IMPORT_ENTITY_UNSUPPORTED,
   IMPORT_TOO_MANY_OPEN_JOBS: errors.IMPORT_TOO_MANY_OPEN_JOBS,
 } as const
 
-const errorMap = rawErrorMap as Record<Code, (typeof rawErrorMap)[keyof typeof rawErrorMap]>
+const errorMap = rawErrorMap as Record<Code | "MODULE_NOT_ENABLED", (typeof rawErrorMap)[keyof typeof rawErrorMap]>
 
 export const createImportJobRoute = ({ service, requireAuth }: RouteDeps) => {
   const router = createOpenAPIRouter()
@@ -40,7 +41,7 @@ export const createImportJobRoute = ({ service, requireAuth }: RouteDeps) => {
     responses: {
       201: jsonOk("Import job created", ImportJobDtoSchema),
       400: jsonError("Unsupported entity", [Code.IMPORT_ENTITY_UNSUPPORTED]),
-      403: jsonError("Forbidden", [Code.DATA_EXCHANGE_FORBIDDEN]),
+      403: jsonError("Forbidden", [Code.DATA_EXCHANGE_FORBIDDEN, "MODULE_NOT_ENABLED"]),
       409: jsonError("Too many open jobs", [Code.IMPORT_TOO_MANY_OPEN_JOBS]),
       ...globalErrorResponses,
     },

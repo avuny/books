@@ -7,6 +7,7 @@ import type {
   ImportJobStatus,
   ListImportJobsQuery,
   PermissionKey,
+  ProductModuleKey,
   RoleErrorCode,
 } from "@avuny/contracts"
 import type { ImportJob, ImportRow, NewImportJob, NewImportRow, Tx } from "@avuny/db"
@@ -121,6 +122,12 @@ export interface RowValidation {
 
 export interface DataExchangeServiceDeps {
   repository: DataExchangeRepository
+  /**
+   * Is a suite effective for the organization? The route group gate lets a request in when any of the
+   * group's suites is on, so the service asks again for the suite of the entity it acts on. When
+   * absent (unit tests), every suite counts as on.
+   */
+  moduleEnabled?: (orgId: string, suite: ProductModuleKey) => Promise<boolean>
   permissions: {
     check(
       actor: { userId: string },

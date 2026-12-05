@@ -30,3 +30,11 @@ export const dataExchangeErrorsHttpMap = {
   TEMPLATE_INVALID: { statusCode: 422, responseMessage: "The template definition is not valid" },
   EXPORT_FIELD_FORBIDDEN: { statusCode: 403, responseMessage: "You do not have access to one of the selected fields" },
 } as const satisfies Record<DataExchangeErrorCode, ErrorMeta>
+
+/**
+ * The entitlement code the service returns when the suite that owns an entity is off for the
+ * organization. It is the same code and status the route group gate returns, not a data-exchange code.
+ */
+export const moduleNotEnabledHttp = {
+  MODULE_NOT_ENABLED: { statusCode: 403, responseMessage: "This module is not enabled for this organization." },
+} as const satisfies Record<string, ErrorMeta>

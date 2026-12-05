@@ -1,4 +1,4 @@
-import { MODULES, type PermissionKey } from "@avuny/contracts"
+import { MODULES, type PermissionKey, type ProductModuleKey } from "@avuny/contracts"
 
 type ModuleKey = keyof typeof MODULES
 
@@ -19,3 +19,11 @@ export const permissionResource = (entityKey: string) => (ALIAS_ENTITIES[entityK
 
 export const importKey = (entityKey: string) => `import:${permissionResource(entityKey)}` as PermissionKey
 export const exportKey = (entityKey: string) => `export:${permissionResource(entityKey)}` as PermissionKey
+
+/**
+ * The commercial suite (product module) that owns an entity's data, or undefined when the entity has no
+ * registry module. Aliases resolve first, so `journal_entry` is accounting and `item_opening_stock` is
+ * inventory, the same way their permission keys do.
+ */
+export const entitySuite = (entityKey: string): ProductModuleKey | undefined =>
+  (MODULES as Record<string, { product: ProductModuleKey } | undefined>)[ALIAS_ENTITIES[entityKey] ?? entityKey]?.product
