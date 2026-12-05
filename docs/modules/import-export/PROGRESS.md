@@ -449,6 +449,7 @@ Run in CI against the real API and a real database. Files are synthetic and buil
 | data-import-in-file-duplicate.e2e.ts | A unit listed twice in one file is created once |
 | data-import-customers.e2e.ts, data-import-vendors.e2e.ts | Two-row party import (name, legal name, tax number), read back from the record |
 | data-import-items.e2e.ts | Two-row items import, category and unit resolved by name |
+| data-import-opening-stock-verify.e2e.ts | The import history page shows the stored reconciliation run for an opening stock job and Verify now re-checks it (pass) |
 | data-import-opening-stock.e2e.ts | One-row opening stock import, reconciliation panel shows a pass |
 | data-export.e2e.ts | Downloaded CSV, JSON, XLSX and migration package, content read back, no rows from another organization, outsider refused |
 | data-export-options.e2e.ts | Chosen fields, semicolon delimiter, with and without a byte order mark |
