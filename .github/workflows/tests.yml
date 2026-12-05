@@ -125,9 +125,16 @@ jobs:
         run: docker compose -f apps/server/docker-compose.test.yml logs
 
   e2e:
-    # Two shards, each on its own runner with its own database, four workers each (#644). The
-    # suite used to be a single ~36-minute job; sharding halves it per job before the workers do.
-    name: Web e2e tests (${{ matrix.shard }}/2)
+    # Four shards, each on its own runner with its own database and two workers (#644). The suite
+    # used to be a single ~36-minute job; two shards halved it, and four shards halve it again.
+    #
+    # Two shards were uneven, and the reason is not obvious: Playwright splits the ordered test list
+    # into contiguous chunks of equal test count, so the alphabet's first half takes every assembly
+    # and dashboard matrix. Measured on run 47477331197 (251 tests, 58.0 minutes of test time):
+    # shard 1/2 38.3 minutes, shard 2/2 19.9 minutes, so the critical path was the first shard alone.
+    # Simulating the same contiguous split gives a longest shard of 25.1 minutes at three shards,
+    # 19.8 at four and 17.5 at five; four shards put every shard under ten minutes of tests.
+    name: Web e2e tests (${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
     # Back to 30: with the two shards the slowest e2e job measured 15.1 minutes (12.5 of tests), so
     # the 45-minute stopgap from #641 is no longer needed. #644 tracks the remaining stopgap, the
@@ -136,7 +143,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -170,7 +177,7 @@ jobs:
       - name: Install Playwright system dependencies
         if: steps.pw-cache.outputs.cache-hit == 'true'
         run: pnpm --filter @avuny/books-web exec playwright install-deps chromium
-      - run: pnpm --filter @avuny/books-web exec playwright test --shard=${{ matrix.shard }}/2
+      - run: pnpm --filter @avuny/books-web exec playwright test --shard=${{ matrix.shard }}/4
 
       - name: Upload Playwright report
         if: always()

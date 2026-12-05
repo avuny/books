@@ -42,7 +42,7 @@ export const MODULE_ROUTE_GROUPS: Readonly<
   orgStructure: ["hr_core"],
   party: ["sales", "purchasing"],
   paymentAccount: ["accounting", "sales", "purchasing"],
-  paymentTerm: ["purchasing"],
+  paymentTerm: ["purchasing", "sales"],
   tax: ["tax"],
   posSale: ["sales"],
   purchaseOrder: ["purchasing"],
@@ -83,6 +83,8 @@ export const SHARED_ROUTE_GROUPS: Readonly<Record<string, string>> = {
     "Customers (sales) and vendors (purchasing) share one table and one route prefix; the role is in the body, not the path, so the gate cannot tell which of the two suites applies. The party service is the only place that can.",
   paymentAccount:
     "A payment account can be used by sales, purchasing and accounting, so the account routes are shared on purpose.",
+  paymentTerm:
+    "Payment terms live in the purchasing product but sales documents carry one too: a sales order and an invoice both reference a term (SPEC 2.4, the sales soft dependency on purchasing). The gate sees only the path, so it cannot tell whether the caller is a purchasing or a sales organization, and a sales-only organization must still be able to read the terms its own orders reference.",
 }
 
 const ORG_PATH = /\/organizations\/([0-9a-f-]{36})(?:\/|$)/i

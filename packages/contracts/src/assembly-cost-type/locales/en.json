@@ -12,7 +12,8 @@
     "ASSEMBLY_COST_TYPE_NOT_FOUND": "Assembly cost type not found.",
     "ASSEMBLY_COST_TYPE_NAME_TAKEN": "A cost type with this name already exists.",
     "ASSEMBLY_COST_TYPE_IN_USE": "This cost type is used by a bill of materials or an assembly order. Deactivate it instead.",
-    "ASSEMBLY_COST_TYPE_DEFAULT_PROTECTED": "The default cost types cannot be deleted. Rename or deactivate them instead."
+    "ASSEMBLY_COST_TYPE_DEFAULT_PROTECTED": "The default cost types cannot be deleted. Rename or deactivate them instead.",
+    "ASSEMBLY_COST_TYPE_EXPENSE_ACCOUNT_INVALID": "The expense account must be an active expense account that allows posting."
   },
   "list": {
     "title": "Assembly cost types",
@@ -30,7 +31,8 @@
     "unitLabel": "Unit label",
     "status": "Status",
     "actions": "Actions",
-    "actionsFor": "Actions for {name}"
+    "actionsFor": "Actions for {name}",
+    "expenseAccount": "Expense account"
   },
   "status": {
     "default": "Default",
@@ -63,7 +65,8 @@
     "notes": "Notes",
     "createdAt": "Created",
     "updatedAt": "Updated",
-    "defaultHint": "Seeded default cost types cannot be deleted. Rename or deactivate them instead."
+    "defaultHint": "Seeded default cost types cannot be deleted. Rename or deactivate them instead.",
+    "expenseAccount": "Expense account"
   },
   "create": {
     "title": "New cost type",
@@ -93,6 +96,12 @@
     "notes": {
       "label": "Notes",
       "placeholder": "Optional"
+    },
+    "expenseAccount": {
+      "label": "Expense account",
+      "placeholder": "No expense account",
+      "description": "Where the absorbed cost is posted. Leave empty to report the type without one.",
+      "none": "No expense account"
     }
   },
   "form": {

@@ -1,7 +1,7 @@
 import type { AssemblyCostTypeDto } from "@avuny/contracts"
-import type { AssemblyCostType } from "@avuny/db"
+import type { AssemblyCostTypeRow } from "./assembly-cost-type.types.js"
 
-export const toAssemblyCostTypeDto = (row: AssemblyCostType): AssemblyCostTypeDto => ({
+export const toAssemblyCostTypeDto = (row: AssemblyCostTypeRow): AssemblyCostTypeDto => ({
   id: row.id,
   name: row.name,
   kind: row.kind,
@@ -10,6 +10,9 @@ export const toAssemblyCostTypeDto = (row: AssemblyCostType): AssemblyCostTypeDt
   isActive: row.isActive,
   isDefault: row.code !== null,
   notes: row.notes,
+  expenseAccountId: row.expenseAccountId,
+  expenseAccountCode: row.expenseAccountCode,
+  expenseAccountName: row.expenseAccountName,
   createdAt: row.createdAt.toISOString(),
   updatedAt: row.updatedAt.toISOString(),
 })

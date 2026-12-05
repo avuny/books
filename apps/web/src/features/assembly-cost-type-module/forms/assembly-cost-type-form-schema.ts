@@ -20,6 +20,8 @@ import type {
 export const AssemblyCostTypeFormSchema = z.object({
   name: z.string().trim().min(1).max(ASSEMBLY_COST_TYPE_NAME_MAX_LENGTH),
   kind: z.enum(ASSEMBLY_COST_KINDS),
+  /** Empty means "no expense account". */
+  expenseAccountId: z.string(),
   /** Empty means "no default rate". */
   rate: z.string().trim(),
   unitLabel: z.string().trim().max(ASSEMBLY_COST_TYPE_UNIT_LABEL_MAX_LENGTH),
@@ -51,6 +53,7 @@ export function toCreateAssemblyCostTypeInput(
     defaultRateMinor: rate.rateMinor,
     unitLabel: values.unitLabel || null,
     notes: values.notes || null,
+    expenseAccountId: values.expenseAccountId || null,
   }
 }
 
@@ -66,5 +69,6 @@ export function toUpdateAssemblyCostTypeInput(
     defaultRateMinor: rate.rateMinor,
     unitLabel: values.unitLabel || null,
     notes: values.notes || null,
+    expenseAccountId: values.expenseAccountId || null,
   }
 }

@@ -40,6 +40,25 @@ describe("assembly-order reports routes (integration)", { timeout: 120_000 }, ()
     expect(res.total).toBe(0)
   })
 
+  it("returns an empty absorption report on a fresh organization", async () => {
+    const { owner, org } = await createUserWithOrganization(t.app)
+    // Runs the real SQL, including the per cost type query with its group by: the fake repository in
+    // the unit spec cannot catch a statement Postgres refuses.
+    const res = expectOk(
+      await owner.api.get<any>(`/assemblyOrder/organizations/${org.id}/assembly-orders/reports/absorption`),
+      200
+    )
+    expect(res.absorbedAccount).toBeNull()
+    expect(res.absorbedMinor).toBe("0")
+    expect(res.actualMinor).toBe("0")
+    // Nothing to report is complete: an organization with no cost types must not read as incomplete.
+    expect(res.actualComplete).toBe(true)
+    expect(res.accounts).toEqual([])
+    expect(res.incomplete).toEqual([])
+    expect(res.accountCheck).toBe("UNMAPPED")
+    expect(res.variance).toBe("NONE")
+  })
+
   it("returns not found for a cost breakdown of an order that does not exist", async () => {
     const { owner, org } = await createUserWithOrganization(t.app)
     expectFailure(

@@ -23,7 +23,7 @@ import { db } from "../../db.js"
 import { resetPlatformTables } from "../../test-support/database.js"
 import { syncPlatformRoles } from "../platform-role/platform-role.seed.js"
 import { bootstrapPlatformAdmin } from "./platform-admin.bootstrap.js"
-import { totpCode } from "../platform-auth/platform-auth.crypto.js"
+import { withFreshTotp } from "../../test-support/totp.js"
 
 /**
  * A1-05 management route integration tests: admins and roles over HTTP against
@@ -116,9 +116,13 @@ const acceptInviteAndSignIn = async (
   expect(accept.status, JSON.stringify(accept.body)).toBe(200)
   const { enrollmentTicket, totpSecret } = accept.body.data!
 
-  const enroll = await post<PlatformAuthSuccess>(
-    "/platform-auth/invites/enroll-totp",
-    { enrollmentTicket, code: totpCode(totpSecret) }
+  const enroll = await withFreshTotp(
+    (code) =>
+      post<PlatformAuthSuccess>("/platform-auth/invites/enroll-totp", {
+        enrollmentTicket,
+        code,
+      }),
+    totpSecret
   )
   expect(enroll.status, JSON.stringify(enroll.body)).toBe(200)
   return {

@@ -78,9 +78,17 @@ export interface ValidatedRow {
  */
 export function validateRow(a: ValidateRowArgs): ValidatedRow {
   const mapped = applyMapping(a.mapping, a.headers, a.cells, { currencyExponent: a.currencyExponent ?? 2 })
-  const issues: RowIssue[] = [...mapped.issues]
+  // In the update modes a blank required cell is not an error: blank means keep the existing
+  // value. A row that turns out to be a create still rejects on the create schema below.
+  // Document entities stay strict: their rows are creates only.
+  const issues: RowIssue[] = a.mode !== "CREATE_ONLY" && !a.descriptor.group
+    ? mapped.issues.filter((i) => i.code !== "IMPORT_REQUIRED_EMPTY")
+    : [...mapped.issues]
   const input: Record<string, unknown> = {}
-  for (const [k, v] of Object.entries(mapped.output)) if (v !== undefined) input[k] = v
+  // Blank cells never reach the input: on update a blank leaves the existing value unchanged
+  // (pickUpdatable), and an import never erases data, so the create-schema validation below must
+  // not fail an UPDATE row for a required field the file leaves blank.
+  for (const [k, v] of Object.entries(mapped.output)) if (v !== undefined && v !== null && !(typeof v === "string" && v.trim() === "")) input[k] = v
   coerceTypedCells(a.descriptor.targets, input)
   convertMoneyFields(a.descriptor, a.mapping, input, a.currencyExponent ?? 2, issues)
   let key = a.descriptor.keyOf(input)
@@ -108,17 +116,18 @@ export function validateRow(a: ValidateRowArgs): ValidatedRow {
   if (issues.some((i) => i.severity === "error")) return reject()
 
   key = a.descriptor.keyOf(input)
-  const checked = a.descriptor.validate(input)
-  if (!checked.ok) {
-    for (const i of checked.issues) {
-      issues.push({ field: i.field || null, code: "IMPORT_FIELD_INVALID", severity: "error", params: { message: i.message } })
-    }
-    return reject()
-  }
 
   if (a.descriptor.group) {
-    // A document: the first valid row of a key leads, later rows are its lines. The source document
-    // number is the external id, so a document that was imported before is refused (rerun safe).
+    // A document: rows are creates only, so they take the full create schema. The first valid row
+    // of a key leads, later rows are its lines. The source document number is the external id, so a
+    // document that was imported before is refused (rerun safe).
+    const checked = a.descriptor.validate(input)
+    if (!checked.ok) {
+      for (const i of checked.issues) {
+        issues.push({ field: i.field || null, code: "IMPORT_FIELD_INVALID", severity: "error", params: { message: i.message } })
+      }
+      return reject()
+    }
     const docHits = a.externalIds?.get(key) ?? a.externalIds?.get(String(input.documentKey ?? "").trim()) ?? []
     if (docHits.length > 0) {
       issues.push({ field: "documentKey", code: "IMPORT_DUPLICATE_EXISTING", severity: "error" })
@@ -155,5 +164,17 @@ export function validateRow(a: ValidateRowArgs): ValidatedRow {
     issues.push({ field: null, code: "IMPORT_NOT_FOUND", severity: "error" })
     return reject()
   }
-  return { input, action: exists ? "UPDATE" : "CREATE", issues, key }
+  // The row kind decides the schema: a create takes the module create schema, an update its
+  // all-optional shape (a blank cell keeps the existing value, so required create fields may be
+  // absent). Validating here, after the mode checks, also keeps a duplicate or not-found report
+  // ahead of field detail the row never reaches.
+  const action: ImportRowAction = exists ? "UPDATE" : "CREATE"
+  const checked = action === "UPDATE" && a.descriptor.validateUpdate ? a.descriptor.validateUpdate(input) : a.descriptor.validate(input)
+  if (!checked.ok) {
+    for (const i of checked.issues) {
+      issues.push({ field: i.field || null, code: "IMPORT_FIELD_INVALID", severity: "error", params: { message: i.message } })
+    }
+    return reject()
+  }
+  return { input, action, issues, key }
 }

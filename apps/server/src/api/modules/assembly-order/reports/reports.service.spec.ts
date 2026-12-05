@@ -31,6 +31,61 @@ const emptyReports = {
   componentUsage: async () => ({ rows: [], total: 0 }),
 } as unknown as AssemblyReportsRepository
 
+const absorptionReports = (
+  over: Partial<{
+    account: { accountId: string; accountCode: string; accountName: string } | null
+    costTypes: {
+      costTypeId: string
+      costTypeName: string | null
+      accountId: string | null
+      accountCode: string | null
+      accountName: string | null
+      absorbedMinor: string
+    }[]
+    absorbed: string
+    movement: string
+    actuals: Record<string, string>
+  }> = {}
+) =>
+  ({
+    ordersSummary: async () => [],
+    costBreakdownHeader: async () => null,
+    costBreakdownComponents: async () => [],
+    costBreakdownCosts: async () => [],
+    componentUsage: async () => ({ rows: [], total: 0 }),
+    absorptionAccount: async () => over.account ?? null,
+    absorbedFromOrders: async () => over.absorbed ?? "0",
+    absorptionAccountMovement: async () => over.movement ?? "0",
+    absorptionCostTypes: async () => over.costTypes ?? [],
+    absorptionActual: async () => new Map(Object.entries(over.actuals ?? {})),
+  }) as unknown as AssemblyReportsRepository
+
+const account = { accountId: "acc-5600", accountCode: "5600", accountName: "Manufacturing Cost Absorbed" }
+const laborType = {
+  costTypeId: "type-labor",
+  costTypeName: "Labor",
+  accountId: "acc-wages",
+  accountCode: "6100",
+  accountName: "Wages",
+  absorbedMinor: "5000",
+}
+const machineType = {
+  costTypeId: "type-machine",
+  costTypeName: "Machine time",
+  accountId: "acc-wages",
+  accountCode: "6100",
+  accountName: "Wages",
+  absorbedMinor: "2500",
+}
+const overheadType = {
+  costTypeId: "type-overhead",
+  costTypeName: "Overhead",
+  accountId: null,
+  accountCode: null,
+  accountName: null,
+  absorbedMinor: "1000",
+}
+
 const service = (rec: AssemblyReconciliationRepository, allowed = true, reports: AssemblyReportsRepository = emptyReports) =>
   createAssemblyReconciliation({
     reconciliation: rec,
@@ -38,6 +93,89 @@ const service = (rec: AssemblyReconciliationRepository, allowed = true, reports:
     permissions: { check: async () => allowed },
     now: () => new Date("2026-12-04T09:00:00.000Z"),
   })
+
+describe("assembly absorption report", () => {
+  const run = (reports: AssemblyReportsRepository, allowed = true) =>
+    service(fakeReconciliation(), allowed, reports).absorption("u", "org-1", { from: "2026-11-01", to: "2026-11-30" })
+
+  it("counts the actual cost of one expense account once, however many cost types point at it", async () => {
+    const res = await run(
+      absorptionReports({
+        account,
+        costTypes: [laborType, machineType],
+        absorbed: "7500",
+        movement: "7500",
+        actuals: { "acc-wages": "8000" },
+      })
+    )
+    expect(res.success).toBe(true)
+    if (!res.success) return
+    expect(res.data.accounts).toHaveLength(1)
+    expect(res.data.accounts[0]).toMatchObject({ accountId: "acc-wages", actualMinor: "8000" })
+    expect(res.data.accounts[0]?.costTypes.map((c) => c.costTypeId)).toEqual(["type-labor", "type-machine"])
+    expect(res.data.actualMinor).toBe("8000")
+    expect(res.data.differenceMinor).toBe("500")
+    expect(res.data.variance).toBe("UNDER")
+    expect(res.data.actualComplete).toBe(true)
+  })
+
+  it("reports a cost type with no expense account as incomplete, not as a zero", async () => {
+    const res = await run(
+      absorptionReports({
+        account,
+        costTypes: [laborType, overheadType],
+        absorbed: "6000",
+        movement: "6000",
+        actuals: { "acc-wages": "4000" },
+      })
+    )
+    expect(res.success).toBe(true)
+    if (!res.success) return
+    expect(res.data.incomplete).toEqual([{ costTypeId: "type-overhead", costTypeName: "Overhead", absorbedMinor: "1000" }])
+    expect(res.data.actualComplete).toBe(false)
+    expect(res.data.actualMinor).toBe("4000")
+    expect(res.data.differenceMinor).toBe("-2000")
+    expect(res.data.variance).toBe("OVER")
+  })
+
+  it("counts nothing as absorbed when the organization has no mapped absorption account", async () => {
+    const res = await run(
+      absorptionReports({ account: null, costTypes: [laborType], absorbed: "9999", movement: "9999", actuals: { "acc-wages": "4000" } })
+    )
+    expect(res.success).toBe(true)
+    if (!res.success) return
+    expect(res.data.absorbedAccount).toBeNull()
+    expect(res.data.absorbedMinor).toBe("0")
+    expect(res.data.accountMovementMinor).toBeNull()
+    expect(res.data.accountCheck).toBe("UNMAPPED")
+    expect(res.data.variance).toBe("UNDER")
+  })
+
+  it("flags the absorption account when something other than the assembly journals moved it", async () => {
+    const res = await run(
+      absorptionReports({ account, costTypes: [laborType], absorbed: "5000", movement: "9000", actuals: { "acc-wages": "5000" } })
+    )
+    expect(res.success).toBe(true)
+    if (!res.success) return
+    expect(res.data.accountCheck).toBe("MISMATCH")
+    expect(res.data.accountMovementMinor).toBe("9000")
+    expect(res.data.variance).toBe("NONE")
+  })
+
+  it("treats an organization with no cost types as complete, not incomplete", async () => {
+    const res = await run(absorptionReports({ account, costTypes: [], absorbed: "0", movement: "0" }))
+    expect(res.success).toBe(true)
+    if (!res.success) return
+    expect(res.data.actualComplete).toBe(true)
+    expect(res.data.actualMinor).toBe("0")
+    expect(res.data.variance).toBe("NONE")
+  })
+
+  it("refuses without read:assembly-order", async () => {
+    const res = await run(absorptionReports({ account }), false)
+    expect(!res.success && res.error).toBe("ROLE_PERMISSION_DENIED")
+  })
+})
 
 describe("assembly reconciliation", () => {
   it("passes when every invariant has no offenders", async () => {

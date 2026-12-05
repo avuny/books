@@ -12,7 +12,8 @@
     "ASSEMBLY_COST_TYPE_NOT_FOUND": "نوع تكلفة التجميع غير موجود.",
     "ASSEMBLY_COST_TYPE_NAME_TAKEN": "يوجد نوع تكلفة بهذا الاسم بالفعل.",
     "ASSEMBLY_COST_TYPE_IN_USE": "هذا النوع مستخدم في قائمة مواد أو أمر تجميع. أوقفه بدلًا من حذفه.",
-    "ASSEMBLY_COST_TYPE_DEFAULT_PROTECTED": "لا يمكن حذف أنواع التكلفة الافتراضية. أعد تسميتها أو أوقفها بدلًا من ذلك."
+    "ASSEMBLY_COST_TYPE_DEFAULT_PROTECTED": "لا يمكن حذف أنواع التكلفة الافتراضية. أعد تسميتها أو أوقفها بدلًا من ذلك.",
+    "ASSEMBLY_COST_TYPE_EXPENSE_ACCOUNT_INVALID": "يجب أن يكون حساب المصروف نشطًا ويسمح بالترحيل."
   },
   "list": {
     "title": "أنواع تكلفة التجميع",
@@ -30,7 +31,8 @@
     "unitLabel": "وحدة القياس",
     "status": "الحالة",
     "actions": "إجراءات",
-    "actionsFor": "إجراءات {name}"
+    "actionsFor": "إجراءات {name}",
+    "expenseAccount": "حساب المصروف"
   },
   "status": {
     "default": "افتراضي",
@@ -63,7 +65,8 @@
     "notes": "ملاحظات",
     "createdAt": "أُنشئ",
     "updatedAt": "عُدّل",
-    "defaultHint": "لا يمكن حذف أنواع التكلفة الافتراضية. أعد تسميتها أو أوقفها بدلًا من ذلك."
+    "defaultHint": "لا يمكن حذف أنواع التكلفة الافتراضية. أعد تسميتها أو أوقفها بدلًا من ذلك.",
+    "expenseAccount": "حساب المصروف"
   },
   "create": {
     "title": "نوع تكلفة جديد",
@@ -93,6 +96,12 @@
     "notes": {
       "label": "ملاحظات",
       "placeholder": "اختياري"
+    },
+    "expenseAccount": {
+      "label": "حساب المصروف",
+      "placeholder": "بدون حساب مصروف",
+      "description": "الحساب الذي تُرحّل إليه التكلفة المستوعبة. اتركه فارغًا لعدم تعيين حساب.",
+      "none": "بدون حساب مصروف"
     }
   },
   "form": {

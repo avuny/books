@@ -4,6 +4,7 @@ import { parseApiError } from "@workspace/ui/lib/api-error"
 
 import {
   useAssemblyCostTypeCurrencyDigits,
+  useAssemblyCostTypeExpenseAccounts,
   useCreateAssemblyCostTypeMutation,
 } from "../assembly-cost-type-api"
 import type { AssemblyCostTypeDto } from "../types"
@@ -28,7 +29,8 @@ export function CreateAssemblyCostType({
 
   const createMutation = useCreateAssemblyCostTypeMutation(orgId)
   const digits = useAssemblyCostTypeCurrencyDigits(orgId)
-  const copy = useAssemblyCostTypeFormCopy("create")
+  const { options: expenseAccountOptions } = useAssemblyCostTypeExpenseAccounts(orgId)
+  const copy = useAssemblyCostTypeFormCopy("create", expenseAccountOptions)
 
   // Called only when Zod validation passes (react-hook-form guards the fields)
   const handleSubmit = async (values: CreateAssemblyCostTypeFormValues) => {

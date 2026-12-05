@@ -12,6 +12,7 @@ export type AssemblyCostTypeDetailsViewCopy = {
   rateLabel: string
   unitLabel: string
   statusLabel: string
+  expenseAccountLabel: string
   notesLabel: string
   createdLabel: string
   updatedLabel: string
@@ -31,6 +32,8 @@ export interface AssemblyCostTypeDetailsViewProps {
   rateText: string
   /** Already localized: "Default" / "Active" / "Inactive". */
   statusText: string
+  /** Already formatted "5600 Manufacturing Cost Absorbed"; "—" when the type names no account. */
+  expenseAccountText: string
   /** Already formatted for the current locale. */
   createdAt: string
   updatedAt: string
@@ -48,6 +51,7 @@ export function AssemblyCostTypeDetailsView({
   kindText,
   rateText,
   statusText,
+  expenseAccountText,
   createdAt,
   updatedAt,
   onBack,
@@ -109,6 +113,12 @@ export function AssemblyCostTypeDetailsView({
                 {copy.statusLabel}
               </dt>
               <dd className="text-foreground">{statusText}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted-foreground">
+                {copy.expenseAccountLabel}
+              </dt>
+              <dd className="text-foreground">{expenseAccountText}</dd>
             </div>
             <div>
               <dt className="text-xs text-muted-foreground">

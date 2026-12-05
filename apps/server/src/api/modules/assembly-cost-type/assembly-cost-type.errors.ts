@@ -15,4 +15,8 @@ export const assemblyCostTypeErrorsHttpMap = {
     statusCode: 409,
     responseMessage: "The default cost types cannot be deleted. Rename or deactivate them instead.",
   },
+  ASSEMBLY_COST_TYPE_EXPENSE_ACCOUNT_INVALID: {
+    statusCode: 422,
+    responseMessage: "The expense account must be an active, postable expense account of this organization",
+  },
 } as const satisfies Record<AssemblyCostTypeErrorCode, ErrorMeta>

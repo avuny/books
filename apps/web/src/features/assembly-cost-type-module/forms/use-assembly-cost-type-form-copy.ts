@@ -6,7 +6,8 @@ import type { AssemblyCostTypeFormCopy } from "./assembly-cost-type-form-types"
 
 /** Builds the form copy from the assembly-cost-type namespace. */
 export function useAssemblyCostTypeFormCopy(
-  mode: "create" | "update"
+  mode: "create" | "update",
+  expenseAccountOptions: { value: string; label: string }[] = []
 ): AssemblyCostTypeFormCopy {
   const { t } = useTranslation("assembly-cost-type")
 
@@ -19,6 +20,11 @@ export function useAssemblyCostTypeFormCopy(
       required: true,
     },
     kind: { label: t("fields.kind.label"), required: true },
+    expenseAccount: {
+      label: t("fields.expenseAccount.label"),
+      placeholder: t("fields.expenseAccount.placeholder"),
+      description: t("fields.expenseAccount.description"),
+    },
     rate: {
       label: t("fields.rate.label"),
       placeholder: t("fields.rate.placeholder"),
@@ -39,5 +45,9 @@ export function useAssemblyCostTypeFormCopy(
       value: kind,
       label: t(`labels.kind.${kind}`),
     })),
+    expenseAccountOptions: [
+      { value: "", label: t("fields.expenseAccount.none") },
+      ...expenseAccountOptions,
+    ],
   }
 }

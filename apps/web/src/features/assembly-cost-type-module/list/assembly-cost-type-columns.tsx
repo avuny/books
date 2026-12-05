@@ -12,6 +12,7 @@ export type AssemblyCostTypeColumnsCopy = {
   kind: string
   rate: string
   unitLabel: string
+  expenseAccount: string
   status: string
   actions: string
   /** aria-label of the row menu button. */
@@ -20,6 +21,8 @@ export type AssemblyCostTypeColumnsCopy = {
   getKindLabel: (kind: AssemblyCostTypeDto["kind"]) => string
   /** Already formatted for the organization currency; "—" when no rate. */
   formatRate: (costType: AssemblyCostTypeDto) => string
+  /** Already formatted "5600 Manufacturing Cost Absorbed"; "—" when the type names no account. */
+  formatExpenseAccount: (costType: AssemblyCostTypeDto) => string
   /** Already localized: "Default" / "Active" / "Inactive". */
   getStatusLabel: (costType: AssemblyCostTypeDto) => string
 }
@@ -70,6 +73,16 @@ export function createAssemblyCostTypeColumns({
       cell: ({ row }) => (
         <span className="text-muted-foreground">
           {row.original.unitLabel ?? "—"}
+        </span>
+      ),
+    },
+    {
+      id: "expenseAccount",
+      header: copy.expenseAccount,
+      enableSorting: false,
+      cell: ({ row }) => (
+        <span className="text-muted-foreground">
+          {copy.formatExpenseAccount(row.original)}
         </span>
       ),
     },

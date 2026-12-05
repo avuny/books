@@ -123,6 +123,31 @@ describe("shared route groups (issue #689)", () => {
     }
   })
 
+  it("lets a sales-only organization read payment terms", async () => {
+    // A sales order and an invoice carry a payment term, so the gate cannot be purchasing-only.
+    const salesOnly = appWith(MODULE_ROUTE_GROUPS.paymentTerm as never, [
+      "inventory",
+      "sales",
+    ])
+    const res = await salesOnly.request(`/x/organizations/${ORG}/things`)
+    expect(res.status).toBe(200)
+    const purchasingOnly = appWith(MODULE_ROUTE_GROUPS.paymentTerm as never, [
+      "inventory",
+      "purchasing",
+    ])
+    expect(
+      (await purchasingOnly.request(`/x/organizations/${ORG}/things`)).status
+    ).toBe(200)
+    const neither = appWith(MODULE_ROUTE_GROUPS.paymentTerm as never, [
+      "inventory",
+    ])
+    const refused = await neither.request(`/x/organizations/${ORG}/things`)
+    expect(refused.status).toBe(403)
+    expect(((await refused.json()) as { code: string }).code).toBe(
+      "MODULE_NOT_ENABLED"
+    )
+  })
+
   it("isModuleEnabled reports the suite for a service that has to check it itself", async () => {
     expect(
       await isModuleEnabled(ORG, "inventory", portFor(["inventory"]))

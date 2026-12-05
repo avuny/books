@@ -73,6 +73,14 @@ export function UpdateAssemblyCostTypeForm({
           disabled={isPending}
         />
 
+        <SelectField
+          control={form.control}
+          name="expenseAccountId"
+          copy={copy.expenseAccount}
+          options={copy.expenseAccountOptions}
+          disabled={isPending}
+        />
+
         <InputField
           control={form.control}
           name="rate"

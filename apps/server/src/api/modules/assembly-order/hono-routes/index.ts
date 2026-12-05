@@ -13,6 +13,8 @@ import {
   AssemblyComponentUsageQuerySchema,
   AssemblyComponentUsageResponseSchema,
   AssemblyCostBreakdownResponseSchema,
+  AssemblyAbsorptionQuerySchema,
+  AssemblyAbsorptionResponseSchema,
   AssemblyOrdersSummaryQuerySchema,
   AssemblyOrdersSummaryResponseSchema,
   AssemblyReconciliationResponseSchema,
@@ -38,7 +40,10 @@ export interface RouteDeps {
   requireAuth: MiddlewareHandler
   requirePermission?: (permission: PermissionKey) => MiddlewareHandler
   /** Read only reconciliation and reports (SPEC section 10). Defaults to the real one. */
-  reports?: Pick<AssemblyReconciliation, "reconciliation" | "ordersSummary" | "costBreakdown" | "componentUsage">
+  reports?: Pick<
+    AssemblyReconciliation,
+    "reconciliation" | "ordersSummary" | "costBreakdown" | "componentUsage" | "absorption"
+  >
 }
 
 const errorMap = assemblyOrderErrorMap as any
@@ -167,6 +172,18 @@ export const createAssemblyOrderRoutes = ({
     const { orgId } = c.req.valid("param")
     const reportsService = reports ?? getAssemblyReconciliation()
     return run(c, 200, await reportsService.componentUsage(c.get("user").id, orgId, c.req.valid("query")))
+  })
+
+  const absorption = createRoute({
+    ...base("read:assembly-order", "get", "/organizations/{orgId}/assembly-orders/reports/absorption", "getAssemblyAbsorption", "Absorbed versus actual cost for a period, with the absorption account check (read only)"),
+    request: { params: orgParam, query: AssemblyAbsorptionQuerySchema },
+    responses: { 200: jsonOk("Absorbed versus actual", AssemblyAbsorptionResponseSchema), ...common },
+  })
+  router.use(honoPath(absorption.path), requireAuth)
+  router.openapi(absorption, async (c) => {
+    const { orgId } = c.req.valid("param")
+    const reportsService = reports ?? getAssemblyReconciliation()
+    return run(c, 200, await reportsService.absorption(c.get("user").id, orgId, c.req.valid("query")))
   })
 
   const costBreakdown = createRoute({
