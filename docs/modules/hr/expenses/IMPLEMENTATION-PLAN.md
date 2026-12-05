@@ -27,8 +27,8 @@ SPEC; deviations go in PROGRESS.
   rule, 2026-12-03); AGENTS.md §6 DoD fully ticked.
 - **Merge gate:** Bot-001 reviews and merges to dev on a substantive
   review plus fresh fully green CI. No self-merge. Migration number
-  re-checked right before merge; renumber if another PR takes 0089
-  first.
+  re-checked right before merge; renumber if another PR takes 0090
+  first (0089 was taken by PR #751, so the migration is now 0090).
 
 ## 2. Phase 2 — Server (next agent)
 Work from `apps/server/src/api/modules/leave/` as the template
@@ -62,6 +62,6 @@ Work from `apps/web/src/features/leave-module/` as the template.
 - All money through the accounting module; HR never posts its own journals or pays salaries. No tax logic (payroll depends on the Tax module). No statutory figures activated; categories start DRAFT.
 - Money is bigint minor units in the DB, strings in contracts, org currency only, no floats, rounding half up on the final minor unit.
 - Organisation isolation + role-based permissions on every query; national IDs restricted and access audited (D-EMP-3 / D-HR-21 still OPEN with Khaled).
-- Migrations append-only; frozen migrations never modified; renumber at merge time if another PR takes 0089 first.
+- Migrations append-only; frozen migrations never modified; renumber at merge time if another PR takes 0090 first.
 - Never push to dev or main; never dispatch "CI & Deploy" with workflow_dispatch — CI re-runs by empty-commit push only. No self-merge.
 - Open questions live in PROGRESS.md (D-EXP-1 to D-EXP-4, AC4, SPEC §9 staleness). Do not guess; write the question in the PR or issue with a recommended answer and keep working on anything unblocked.
