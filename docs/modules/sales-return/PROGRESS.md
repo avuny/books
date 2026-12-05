@@ -4,20 +4,20 @@
 |---|---|
 | Spec | [`SPEC.md`](./SPEC.md) v1.0 · 2026-11-28 |
 | Last updated | 2026-12-05 |
-| Current phase | Phase 1 in review: contracts, schema and migration 0093, registry, draft CRUD and the returnable lines read are written. Posting is phase 2 |
+| Current phase | Phase 1 merged (#802, `bfa20ab7`): contracts, schema and migration 0093, registry, draft CRUD and the returnable lines read are in `dev`. Posting is phase 2 |
 | Tasks done | 1 / 7 phases |
 
 Resume protocol: 1) read AGENTS.md files, README, SPEC sections 1 to 4 and 9, then your phase in IMPLEMENTATION-PLAN.md. 2) read this file. 3) continue at Next action. Tick a task only when its "done when" is true and evidence is in the Verification log. Never silently edit SPEC; log deviations.
 Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
 
 ## Next action
-> **Review phase 1** (PR #802, `Refs #162`), then phase 2: post and reverse the goods and cost side. P0-02 (the engine takes an explicit inherited value) and Q8 (the delivery-line link) both land before phase 2 code, in that order: the engine change is additive and inside this module, the link needs the owner answer.
+> **Phase 2**: post and reverse the goods and cost side. P0-02 (the engine takes an explicit inherited value) lands first: it is additive and inside this module. Q8 (the delivery-line link) still gates the per batch cap and the inherited cost per line, so those wait for the owner answer; the rest of phase 2 does not.
 
 ## Status board
 | Phase | Title | Gate | Status |
 |---|---|---|---|
 | 0 | Decisions and source discovery | decisions logged | [~] |
-| 1 | Contracts, database, registry, draft CRUD | AC1, 2, 14, 17, 18 | [~] Written and under review. No posting, no UI |
+| 1 | Contracts, database, registry, draft CRUD | AC1, 2, 14, 17, 18 | [~] Merged in #802. No posting, no UI. P1-08 (the Postgres integration test) is still open |
 | 2 | Post and reverse (goods, cost, COGS) | AC3 to 10, 15, 20, 21 (needs #99) | [ ] |
 | 3 | Credit note linkage and invoice interplay | AC11, 12, 13, 16 | [ ] |
 | 4 | Web | AC19 | [ ] |
@@ -40,6 +40,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
 | P1-06 | Activity events | one per mutation | [x] `sales_return.created`, `.updated`, `.deleted` recorded through the activity log port. `.posted` and `.reversed` belong to phase 2. |
 | P1-07 | Unit tests | green locally | [x] Unit: 21 service cases (`sales-return.service.spec.ts`) and 6 contract cases, plus the locale parity test. |
 | P1-08 | Postgres integration test (AC1, AC2, AC14, AC17, AC18) | runs in CI | [ ] Not written yet. It needs a real database (migration 0093, two organizations, a posted delivery) and this box has no Postgres, so it is the open item in this phase. |
+| P1-09 | List pagination (Bot-001's review of #802) | page cap and no N+1 | [x] `GET /organizations/{orgId}/sales-returns` took every return with all of its lines and ran one detail query per head. It now takes `page` and `pageSize` (`SalesReturnListQuerySchema`, default 50, cap 200, the same offset shape the item, sales-order and employee lists use), answers `{ items, page, pageSize, total }`, and reads the lines for the whole page in one `inArray` query. The total comes from the same filter as the page. |
 
 ## Decision log
 | ID | Decision (default applied) | Status | Owner response |

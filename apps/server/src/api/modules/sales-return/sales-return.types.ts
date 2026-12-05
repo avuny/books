@@ -44,6 +44,9 @@ export interface StockLocation {
 }
 
 export interface SalesReturnListFilter {
+  /** 1-based page number and its size; the route caps the size (SALES_RETURN_LIST_MAX_PAGE_SIZE). */
+  page: number
+  pageSize: number
   status?: "DRAFT" | "POSTED" | "REVERSED"
   partyId?: string
   salesDeliveryId?: string
@@ -66,7 +69,11 @@ export interface SalesReturnRepository {
     id: string,
     tx?: Tx
   ): Promise<{ row: SalesReturnDetailRow; lines: SalesReturnLineDetailRow[] } | null>
-  list(orgId: string, filter: SalesReturnListFilter): Promise<{ row: SalesReturnDetailRow; lines: SalesReturnLineDetailRow[] }[]>
+  /** One page of returns, plus the total that matches the filters (not just this page). */
+  list(
+    orgId: string,
+    filter: SalesReturnListFilter
+  ): Promise<{ rows: { row: SalesReturnDetailRow; lines: SalesReturnLineDetailRow[] }[]; total: number }>
   updateHeader(orgId: string, id: string, patch: Partial<Omit<NewSalesReturn, "orgId" | "id">>, tx?: Tx): Promise<SalesReturn | null>
   replaceLines(orgId: string, id: string, lines: readonly NewReturnLine[], tx?: Tx): Promise<void>
   deleteById(orgId: string, id: string, tx?: Tx): Promise<void>

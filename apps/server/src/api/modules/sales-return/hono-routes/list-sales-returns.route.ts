@@ -2,7 +2,7 @@ import { createRoute } from "@hono/zod-openapi"
 import { z } from "@avuny/zod"
 import { createOpenAPIRouter, getRequestLocale, handleResult } from "@avuny/hono"
 import { globalErrorResponses } from "@avuny/utils"
-import { SalesReturnListResponseSchema, SalesReturnStatusSchema, SalesReturnErrorCode as Code, RoleErrorCode } from "@avuny/contracts"
+import { SalesReturnListQuerySchema, SalesReturnListResponseSchema, SalesReturnErrorCode as Code, RoleErrorCode } from "@avuny/contracts"
 import { trans } from "../../../intl/i18next.js"
 import { requirePermission as defaultRequirePermission } from "../../role/role.middleware.js"
 import { roleErrorsHttpMap } from "../../role/index.js"
@@ -33,13 +33,7 @@ export const listSalesReturnsRoute = ({
     middleware: [requireAuth, requirePermission("read:sales-return")] as const,
     request: {
       params: z.object({ orgId: z.string().uuid() }),
-      query: z.object({
-        status: SalesReturnStatusSchema.optional(),
-        partyId: z.string().uuid().optional(),
-        salesDeliveryId: z.string().uuid().optional(),
-        from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-        to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-      }),
+      query: SalesReturnListQuerySchema,
     },
     responses: {
       200: jsonOk("List sales returns", SalesReturnListResponseSchema),
