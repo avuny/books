@@ -1,9 +1,9 @@
 # Rule: issue, branch and pull request lifecycle
 
 - Every real implementation or documentation task has an open GitHub issue before its first commit, unless root owner policy documents a specific exception.
-- One issue describes one bounded outcome; one normal PR implements one issue. Large initiatives use overall/concept trackers plus multiple task issues/PRs.
+- One issue describes one bounded outcome; one normal PR implements one issue. Large initiatives use overall/concept trackers plus multiple task issues/PRs. Coordination, tracker and board issues (#117, #479, #738, #788) name several bots by design and are excepted from the one-bot rule.
 - Search existing issues, PRs and active branches before creating or claiming work.
-- Assignment is explicit. Do not infer ownership from area labels. Bots obey the assignee, `bot:*` label and assignment-board rules in root AGENTS.md and 70-bot-coordination. A bot does not start a task that names nobody; where its label, its assignee or its board row already names it, that is the assignment.
+- Assignment is explicit. Do not infer ownership from area labels. Bots obey the assignee, `bot:*` label and assignment-board rules in root AGENTS.md and 70-bot-coordination. A bot works an issue when its assignee, its `bot:*` label, or a row on the assignment board (#738) names it. An unassigned, unlabelled issue in a bot's area may be claimed: comment `Claiming: Bot-00N` with a one-line plan and the branch, then start; Bot-001 records the label. A claim that overlaps another bot's claim or area waits for Bot-001's reply on that issue. No bot waits indefinitely for manual assignment.
 - Ordinary feature, fix, docs and chore branches start from latest dev; PRs target dev. Production/main release is separate and owner-controlled.
 - Branch names should include type, issue number and short slug: feat/N-slug, fix/N-slug, docs/N-slug, chore/N-slug. Preserve existing bot-specific naming when fleet rules require it.
 - Do not overwrite a dirty working tree, use destructive reset/clean/restore commands, force-push or amend published commits without explicit authorization.

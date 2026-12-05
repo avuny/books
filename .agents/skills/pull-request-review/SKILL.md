@@ -107,4 +107,4 @@ Separate confirmed findings from questions and optional suggestions. Re-review t
 - Bot authors do not self-merge, except Bot-001, which holds the owner's delegated authority to review and merge eligible PRs to `dev` on green CI, its own included. No bot merges anything to `main`, and no bot approves or executes a production release.
 - A PR review is not production-release approval.
 - Do not merge unless the repository's owner/fleet authority and CI policy authorize it.
-- Docs-only PR exemptions in root AGENTS remain in force.
+- Docs-only PRs may be reviewed more lightly, but the merge authority does not change: a bot other than Bot-001 still does not merge its own PR, docs-only included.

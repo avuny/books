@@ -28,7 +28,7 @@ For the current shared ERP initiative, start from:
 
 - Khaled is the product owner and controls priorities, assignments, cross-team conflict resolution, owner decisions and releases.
 - Issues are intentionally created **unassigned**. Do not assume an area label means ownership.
-- Khaled assigns issues to bots or human developers. An unassigned issue is intentionally awaiting owner allocation; it is not a general invitation to start. A human may request assignment/claim in an issue comment and start only after owner confirmation. Bots must follow root AGENTS.md: if an issue names neither their assignee, their `bot:*` label, nor a row on the assignment board (#738), ask on the issue and wait; do not self-assign from an unassigned pool. Where one of those already names the bot, that is the assignment.
+- Khaled assigns issues to bots or human developers. A human may request assignment/claim in an issue comment and start only after owner confirmation. Bots follow root AGENTS.md and `.agents/rules/70-bot-coordination.md`: a bot works an issue when its assignee, its `bot:*` label, or a row on the assignment board (#738) names it. An unassigned, unlabelled issue in a bot's area may be claimed: comment `Claiming: Bot-00N` with a one-line plan and the branch, then start; Bot-001 records the label. A claim that overlaps another bot's claim or area waits for Bot-001's reply on that issue. No bot waits indefinitely for manual assignment.
 - Use GitHub Assignees for the current accountable contributor. For a bot, add the corresponding existing `bot:Avuny-Bot-00N` label only when that bot is actually assigned. Area labels describe scope, not ownership.
 - One contributor should own one bounded issue at a time unless Khaled explicitly approves parallel work.
 - Reviewers are separate from implementers; follow the repository's bot coordination/review rules in root AGENTS.md and `.agents/rules/70-bot-coordination.md`. Use `.agents/skills/pull-request-review/SKILL.md` for independent review.
@@ -42,7 +42,7 @@ Before changing code:
 3. Read the linked SPEC, IMPLEMENTATION-PLAN, PROGRESS and TEST-PLAN, plus root and all relevant package/app AGENTS.md files.
 4. Inspect current `dev` code, migrations, tests, open PRs and related issues. Do not implement a stale assumption from the docs without verifying current code.
 5. Check whether another contributor already claimed the issue or is editing the same contracts, schemas, generated clients or migration journal.
-6. Verify assignment before starting. A bot works only when the assignee or bot label names that bot; if neither exists, ask on the issue and wait for Khaled's confirmation. A human developer requests assignment/confirmation first. Once ownership is explicit, comment:
+6. Verify assignment before starting. A bot works an issue when its assignee, its `bot:*` label, or a row on the assignment board (#738) names it. An unassigned, unlabelled issue in a bot's area may be claimed: comment `Claiming: Bot-00N` with a one-line plan and the branch, then start; Bot-001 records the label. A claim that overlaps another bot's claim or area waits for Bot-001's reply on that issue. No bot waits indefinitely for manual assignment. A human developer requests assignment/confirmation first. Once ownership is explicit, comment:
    - `Status: In Progress`
    - `Owner: @handle (or Bot-00N)`
    - `Plan: ...`

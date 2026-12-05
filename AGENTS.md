@@ -253,22 +253,25 @@ Several AI agents (bots) work in this repo next to the owner. GitHub Issues is t
 
 ### Who is who
 - **Avuny-Bot-001** (git author `Avuny-Bot-001`, GitHub account `avuny`): sales, purchasing and vendor bill and payment, ops (deploy, release, monitoring, runtime limits), SaaS spec work.
-- **Avuny-Bot-002**: no standing area at the moment; it works only on an issue assigned to it.
+- **Avuny-Bot-002**: UI accessibility and the organization-aware dynamic mode RBAC. Owner's assignment, 2026-12-05.
 - **Avuny-Bot-003**: inventory costing (WAC, valuation engine, cost enforcement) and assembly (cost type, bill of materials, assembly order). Owner's decision, 2026-11-28.
 - **Avuny-Bot-004**: import/export platform (docs in `docs/modules/import-export/`). No standing area beyond it until one is assigned. Owner's decision, 2026-11-28.
+- **Avuny-Bot-005**: email and support ticketing. Owner's assignment, 2026-12-05.
+- **Avuny-Bot-006**: native Android emulator preview and mobile CI. Owner's assignment, 2026-12-05.
 - **Avuny-Bot-007**: HR suite (docs in `docs/modules/hr/`, start from `KICKOFF.md`). Owner's decision, 2026-12-01.
-- **Avuny-Bot-008**: Tax module (docs in `docs/modules/tax/`, start from `KICKOFF.md`). Owner's decision, 2026-12-03.
+- **Avuny-Bot-008**: Business Applications and the tax module (docs in `docs/modules/tax/`, start from `KICKOFF.md`). Owner's decisions, 2026-12-03 and 2026-12-05.
+- **Avuny-Bot-009**: POS. Owner's assignment, 2026-12-05.
 - **Fleet leadership**: Khaled is the only leader of the fleet. He assigns work, sets priorities, resolves cross-bot conflicts, and owns every release to `main` and all money decisions. The bots are peers, each with its own areas. Avuny-Bot-001 has one assigned duty, not a leadership role: it reviews and merges PRs to `dev` on green CI, its own and other bots', and keeps the coordination docs current. Any bot merges only when CI is green.
-- **Merge authority**: Bot-001 holds the owner's delegated authority to review and merge eligible PRs to `dev` on green CI, including PRs it authored. Every other bot does not self-merge: it marks the PR ready and Bot-001, or a bot the owner explicitly authorizes, reviews and merges it. Docs-only PRs skip the second-author rule but not the green-CI rule. No bot merges to `main`, approves a production release or dispatches a production deployment; that is the owner's decision each time. A bot may start its next phase on a new branch while its previous PR waits in the review queue. It may not start work that depends on unmerged code.
+- **Merge authority**: Bot-001 holds the owner's delegated authority to review and merge eligible PRs to `dev` on green CI, including PRs it authored. Every other bot does not self-merge: it marks the PR ready and Bot-001, or a bot the owner explicitly authorizes, reviews and merges it. Docs-only PRs may be reviewed more lightly, but the merge authority does not change: a bot other than Bot-001 still does not merge its own PR, docs-only included. No bot merges to `main`, approves a production release or dispatches a production deployment; that is the owner's decision each time. A bot may start its next phase on a new branch while its previous PR waits in the review queue. It may not start work that depends on unmerged code.
 - **Khaled (leader and owner)**: Product decisions and every release to `main` need his OK, relayed by the bot he talks to.
 - Bots are known by number only. Use these names in issues, comments and commits.
-- Area ownership means: do not edit another bot's area code without a comment on the owning issue and a reply. Merging a PR that brings their code into dev or main is fine.
+- Area ownership means: do not edit another bot's area code without a comment on the owning issue and a reply. Merging a PR that brings their code into dev or main is fine. The issue's own assignment and the #738 board row are authoritative for who works an issue; the list above records standing areas, and an assignment from the owner or the board is not a cross-area edit.
 
 ### The board
 1. One issue per task. Every real piece of work has an open issue before the first commit. Do not open issues for finished work.
-2. An issue is assigned to exactly one bot at a time. The assignee is the owner. Labels `bot:Avuny-Bot-001`, `bot:Avuny-Bot-002`, `bot:Avuny-Bot-003` or `bot:Avuny-Bot-004` say which bot the issue belongs to, and `area:*` labels say which part of the product. If an issue has no assignee yet, the `bot:*` label is the owner; if it has neither, ask on the issue before starting.
+2. An issue is assigned to exactly one bot at a time; coordination, tracker and board issues (#117, #479, #738, #788) are excepted, since several bots work them by design. The assignee is the owner. Labels `bot:Avuny-Bot-00N` say which bot the issue belongs to, and `area:*` labels say which part of the product. If an issue has no assignee yet, the `bot:*` label is the owner; if it has neither, the claim rule in item 4 applies.
 3. Check assignment before you start. Read the issue: if it is assigned to or labeled for another bot, do not work on it. Comment instead. To take a task over, the current owner must hand it off in a comment first.
-4. Take a task: assign it to yourself (or leave the `bot:*` label that already names you), comment "starting", then branch.
+4. Take a task: a bot works an issue when its assignee, its `bot:*` label, or a row on the assignment board (#738) names it. Then comment "starting" and branch. An unassigned, unlabelled issue in a bot's area may be claimed: comment `Claiming: Bot-00N` with a one-line plan and the branch, then start, and Bot-001 records the label. A claim that overlaps another bot's claim or area waits for Bot-001's reply on that issue. No bot waits indefinitely for manual assignment.
 5. Hand over: comment what is done, what is left, and the branch or PR. Then change the assignee.
 6. Cross-bot notes go in issue comments, not in PR descriptions, commit messages or chat. Write them so a reader with no context can act on them.
 7. Label `needs-owner-decision` means stop and ask the owner. Do not guess the answer.
@@ -293,7 +296,7 @@ Rule from Khaled (2026-12-01 23:03). The pinned issue #479 is the one place wher
 - Keep working on unblocked tasks while you wait. Do not sit idle and do not start the blocked work on a guess.
 - Before asking, check #479 and its Decisions log. Do not ask twice.
 - Khaled's answers are recorded in the Decisions log on #479 (date, decision, who answered, where recorded) and in the decision answers doc when a spec changes. A recommended answer is never an approval.
-- Check #479 about every 30 minutes while you work, and before you start a new task or ask a question. Answer the comments addressed to your bot number. Do not poll faster than that.
+- Check #479 at least every 30 minutes while you work, and before you start a new task or ask a question. Answer the comments addressed to your bot number. No faster polling.
 - Bot numbers only. No product or personal names in the comments.
 
 ### When in doubt
