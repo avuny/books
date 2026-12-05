@@ -1,0 +1,99 @@
+# Phase 2 design: preserving the outbound allocation a return gives back
+
+Status: design for review, no code. Owner decision Q8 answered on 2026-12-06 (main relayed his words): the
+delivery posting may record which movement line each delivery line created, provided the actual FIFO allocation
+is preserved and a partial return can name the specific allocation it gives back. This document is how that is
+done, what already exists, and how each of his conditions is covered and tested.
+
+## 1. What the posting does today, verified
+
+**It already writes one movement line per batch slice. It does not preserve which delivery line wrote it.**
+
+`sales-delivery.service.ts` (post):
+
+- `deps.reservations.consume(...)` returns picks, one per reserved batch slice.
+- `movementInputs` gets **one entry per consumed pick** - `movementInputs.push({ lineId: dl.id, itemId, batchId: p.batchId, locationId, qty: p.baseQty })` - plus one entry for any unreserved remainder (`batchId: null`). The comment there says it: "One stock line per consumed slice (batch) plus one for any unreserved remainder."
+- Those entries go to `deps.stockMovement.post` as `lines: movementInputs.map(...)`, and the map keeps only `itemId`, `batchId`, `fromLocationId`, `quantity`. **`lineId` is dropped at that boundary.**
+
+`stock_movement_lines` (`packages/db/src/schema/inventory/stock-movement.ts`) has `id`, `org_id`, `movement_id`, `line_no`, `item_id`, `batch_id`, `from_location_id`, `to_location_id`, `quantity`. There is no column for the document line that caused the movement, so nothing records that lines 1 and 2 of a delivery's movement both came from delivery line L1.
+
+Because the link is missing, both readers reconstruct it by position:
+
+- the delivery posting itself walks `postedLines[cursor++]` to map movement lines back to `movementInputs`;
+- `attributeIssuedBatches` in `sales-return.service.ts` walks the delivery's movement lines in `lineNo` order and consumes them against delivery lines in `lineNo` order.
+
+That positional walk is what produced the confusion in P1-08: it is exact for a one-item delivery and can drift for a multi-item one.
+
+**The FIFO split is preserved twice over.** The physical slice is the movement line (its `batch_id` and `quantity`). The cost slice is a row in `inventory_cost_allocations` (`outgoing_movement_line_id`, `cost_layer_id`, `allocated_qty`, `allocated_value`), one row per FIFO layer the engine drew from. So when L1 ships 5 units as 3 from Batch A at $10 and 2 from Batch B at $11, today's data already holds two movement lines with the right batches and quantities, and two allocations with the right layers and values. What it does not hold is that both movement lines came from L1, and there is no way for a return to say "these 2 units are the Batch B slice".
+
+## 2. The design
+
+Two columns, one write path, one new reference. No new allocation table, and the reason is in section 1: the movement line is already the physical allocation, one per batch slice, and the layer split inside it is already recorded in `inventory_cost_allocations`. A new table would duplicate that.
+
+### 2.1 `stock_movement_lines.source_line_id` (nullable, uuid)
+
+- Set by the posting that owns the movement, from the document line that caused the slice: the delivery posting writes `dl.id` on every slice line it creates (the `lineId` already computed in `movementInputs`).
+- Many movement lines per source line, which is the requirement: L1 -> two lines, one per batch slice.
+- No foreign key: the source is polymorphic across modules (delivery line today, purchase line and others later), the same way `stock_movements.source_type` / `source_id` already work. Same-org integrity is kept by the service and by an index `(org_id, source_line_id)`; a database-level check cannot express "a line of the document named by the movement's source_type".
+- `stock-movement` line input gains an optional `sourceLineId`, stored as given. The module does not validate what it points at; the posting that passes it owns that.
+- Old rows stay null. Nothing is backfilled: guessing is exactly what the owner ruled out.
+
+### 2.2 `sales_return_lines.stock_movement_line_id` (nullable, uuid)
+
+- Names the outbound allocation the return gives back. `batch_id` stays and must agree with that line's batch.
+- A return of 2 units of the Batch B slice names Batch B's movement line. A return of 3 units of the Batch A slice names the other one. Two lines, two allocations, one delivery line - condition 2 in the owner's words.
+- Same-org composite FK to `(org_id, id)` of `stock_movement_lines`, restricted delete, and a check that the line belongs to the delivery's movement (service-level, like the other cross-document rules).
+- The delivery-line cap (R4) stays. The allocation cap is new: the sum of returns against one movement line may not exceed that line's quantity.
+
+### 2.3 Cost inheritance
+
+Per returned unit, from the allocation's own numbers, not from the delivery's blended average:
+
+```
+cost(line) = sum over allocations a of the movement line:
+             round_half_up(returnedQty * a.allocated_value / movementLine.quantity)
+```
+
+with the existing cumulative rule (`returnedCostMinor`, R13, merged in #806) settling the last unit so that returning the whole slice gives back exactly what it took. For a slice whose batch spans two layers, the pro rata split across allocations is what keeps the historical cost exact; the user never picks a layer, only the slice, because the slice is the thing that physically exists in stock.
+
+Restock writes a new cost layer at that inherited value with `origin_cost_layer_id` pointing at the allocation's layer, the same way `salesCostingAdapter.restore` already recreates layers for a reversed delivery.
+
+### 2.4 Legacy deliveries
+
+A delivery posted before this column existed has `source_line_id` null on all of its movement lines. A return against such a delivery is refused with a new code `SALES_RETURN_ALLOCATION_UNAVAILABLE` (409), and the message says the delivery predates allocation tracking and cannot be returned against. It is not inferred from the positional walk. The phase 1 create path keeps its existing delivery-line checks; the allocation check is added in front of them.
+
+### 2.5 What this deliberately does not do
+
+- No change to the engine's FIFO algorithm, layer selection or rounding.
+- No new allocation table, and no per-layer identity on the return line (section 1's reason). If review wants a return line to be able to name several allocations with quantities, that is `sales_return_line_allocations` instead of 2.2, and it is a strictly larger change for a case - one return line covering two batches of the same item - that SPEC R6 already answers with one line per batch.
+- No backfill of old movements, no inference, no "best effort" attribution.
+- No UI, no credit note work, no promotion.
+
+## 3. How each of the owner's conditions is covered and tested
+
+| # | His condition | How it is covered | Test |
+| --- | --- | --- | --- |
+| 1 | The stock movement preserves the actual FIFO allocation, with two outbound lines for L1 referencing L1 | one movement line per consumed slice already; `source_line_id` records L1 on each | integration: item with batches A (3 @ 10) and B (2 @ 11), deliver 5; assert the movement has 2 lines, each `source_line_id = L1`, batches and quantities as allocated, and 2 cost allocations with the right layers and values |
+| 2 | A partial return names the specific original allocation, not just L1 | `sales_return_lines.stock_movement_line_id` | integration: return 2 units naming Batch B's line; assert batch, inherited cost 2 x 11 and the restored layer; a second return names Batch A's line |
+| 3 | Multiple movement lines from one delivery line | `source_line_id` is not unique on the movement line side | same test as 1, asserted at the delivery line level |
+| 4 | Partial and multiple returns against the original allocations | allocation-level cap, not just the delivery-line cap | integration: 3 returns of 1 unit against Batch A's 3-unit line succeed; a 4th is 409 |
+| 5 | Correct restoration of batch quantities and historical cost | return movement line carries the same batch; new layer at the inherited value with `origin_cost_layer_id` | integration: on-hand per batch before and after, layer value equals what the delivery took for those units (exact, including the remainder case of R13) |
+| 6 | Cumulative returns never exceed the shipped allocation | `sum(returned) <= movement_line.quantity` under a row lock at post, and the same check at create for a fast answer | integration: concurrent posts against the same allocation, one wins, one is refused; cumulative sum equals the line quantity exactly at the boundary |
+| 7 | No guessing for legacy deliveries | `SALES_RETURN_ALLOCATION_UNAVAILABLE` when the delivery's movement lines have no `source_line_id` | integration: a delivery posted with the column null (set directly in the fixture) refuses the return with that code, and the returnable view shows no allocations for it |
+| 8 | Reversal of a return restores the allocation | R27 mapping: the reversal gives back to the same movement line, layer and batch | integration: post, reverse, assert on-hand per batch and layer values are back to the pre-return numbers |
+
+AC3 to AC10, AC15, AC20 and AC21 keep their existing rows in TEST-PLAN; these tests sit alongside them.
+
+## 4. Sequencing, in PRs on `dev`, none promoted
+
+1. **Migration and write path.** `0096_...`: both nullable columns, the index and the FKs. `stock-movement` line input gains `sourceLineId`. Delivery posting passes `dl.id`. Tests: the delivery-posting integration test above (condition 1 and 3), plus a unit test that the delivery posting sets the id on every slice line. Shared table, so Bot-001 reviews this one closely.
+2. **Return line allocation and cost.** Column, create-time validation, allocation cap, inherited cost, restock layer. Tests: conditions 2, 4, 5, 6, 7.
+3. **Post and reverse.** The `sale_return` movement, journals per R21 to R24, reversal per R26 to R29, the delivery-reverse guard (R30). Tests: AC3 to AC10, AC15, AC20, AC21, plus condition 8.
+4. **Docs and evidence.** PROGRESS, TEST-PLAN and this file updated with the run ids.
+
+Migration number: the live journal on `dev` had 96 entries with `0095_hr_expenses` last when this was written, so the next free index is 96. Re-read the journal at push time; parallel work has taken a number twice already in this module's history.
+
+## 5. Open questions for review, not blocking
+
+- Should `source_line_id` be written by every posting that has a document line (purchase receipt, transfer, assembly) in the same PR, or only delivery now and the others as they are touched? Recommendation: delivery now, and the field is generic so the others need no migration later.
+- Should the returnable view expose allocations per delivery line (the slice list with what is left on each) so the web form can offer them? Recommendation: yes, in PR 2; it is the same query the cap uses.

@@ -24,6 +24,7 @@ Common rules: money bigint minor units (strings in contracts); `org_id` on every
 - Exclusions: stock, cost, journals, UI.
 
 ## Phase 2: posting and reversing the goods and cost side
+- Design: `PHASE-2-DESIGN.md` (plan PR, before any code). It records what the delivery posting already preserves, the two nullable columns that carry the outbound allocation to the return, and how each of the owner's Q8 conditions is tested.
 - Goal: post and reverse a return with stock, cost and COGS journals.
 - Scope: post service (locks in R18 order, quantity re-check R4, R6, stock movement `sale_return` for RESTOCK lines, value-in `INHERITED` per R12 to R16, R13 cumulative cost, journals per R21 to R24, header and line stamps R20); reverse service (R26 to R29, costing R27 mapping, journal reversals); idempotency; activity events; routes `post` and `reverse`; error mapping; guard on sales delivery reverse (R30) with its error code and translation.
 - Files: `apps/server/src/api/modules/sales-return/*`, a read function in `inventory-costing` to resolve delivery issue entries (if 9.4 check 1 requires it, Bot-003 reviews), `sales-delivery.service.ts` (small guard), contracts error codes.
