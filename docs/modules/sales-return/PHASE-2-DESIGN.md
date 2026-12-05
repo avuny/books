@@ -1,9 +1,17 @@
 # Phase 2 design: preserving the outbound allocation a return gives back
 
-Status: design for review, no code. Owner decision Q8 answered on 2026-12-06 (main relayed his words): the
-delivery posting may record which movement line each delivery line created, provided the actual FIFO allocation
-is preserved and a partial return can name the specific allocation it gives back. This document is how that is
-done, what already exists, and how each of his conditions is covered and tested.
+Status: design for review, no code.
+
+**Decision Q8: option 1, approved.** The approval reached this thread through main on 2026-12-06 00:54 EET
+("Khaled approved Q8 as Option 1"), and main lifted the phase 2 hold in the same message. That relay is the
+record this design rests on. Review on this PR cited two owner message ids as the underlying record; those ids
+are not yet confirmed against the owner's thread, so they are not reproduced here. They go in this line, with
+their timestamps, once main confirms them.
+
+The requirements in section 3 are this design's own requirements, not quotations of the owner. They are the
+properties a return has to have for the approval to hold: the stock movement preserves the actual FIFO
+allocation, and a partial return names the specific original allocation it gives back. Section 3 says how each
+one is met and tested.
 
 ## 1. What the posting does today, verified
 
@@ -69,9 +77,9 @@ A delivery posted before this column existed has `source_line_id` null on all of
 - No backfill of old movements, no inference, no "best effort" attribution.
 - No UI, no credit note work, no promotion.
 
-## 3. How each of the owner's conditions is covered and tested
+## 3. How each requirement is covered and tested
 
-| # | His condition | How it is covered | Test |
+| # | Requirement | How it is covered | Test |
 | --- | --- | --- | --- |
 | 1 | The stock movement preserves the actual FIFO allocation, with two outbound lines for L1 referencing L1 | one movement line per consumed slice already; `source_line_id` records L1 on each | integration: item with batches A (3 @ 10) and B (2 @ 11), deliver 5; assert the movement has 2 lines, each `source_line_id = L1`, batches and quantities as allocated, and 2 cost allocations with the right layers and values |
 | 2 | A partial return names the specific original allocation, not just L1 | `sales_return_lines.stock_movement_line_id` | integration: return 2 units naming Batch B's line; assert batch, inherited cost 2 x 11 and the restored layer; a second return names Batch A's line |
@@ -91,7 +99,14 @@ AC3 to AC10, AC15, AC20 and AC21 keep their existing rows in TEST-PLAN; these te
 3. **Post and reverse.** The `sale_return` movement, journals per R21 to R24, reversal per R26 to R29, the delivery-reverse guard (R30). Tests: AC3 to AC10, AC15, AC20, AC21, plus condition 8.
 4. **Docs and evidence.** PROGRESS, TEST-PLAN and this file updated with the run ids.
 
-Migration number: the live journal on `dev` had 96 entries with `0095_hr_expenses` last when this was written, so the next free index is 96. Re-read the journal at push time; parallel work has taken a number twice already in this module's history.
+**Migration gate.** New migrations are held until the owner approves the Drizzle re-baseline. Steps 1 and 2
+therefore carry their migrations on their branches and cannot land until that approval; the code in them is
+reviewable now. Nothing here is promoted or deployed.
+
+Migration number: the live journal on `dev` had 96 entries with `0095_hr_expenses` last when this was written, so
+this design reserved `0096` and `0097`. `0096` collides with the open `0096_hr_self_service` (#835), so both
+numbers are placeholders: renumber at merge time in merge order, per D-9. Parallel work has taken a number twice
+already in this module's history; re-read the journal before either migration lands.
 
 ## 5. Open questions for review, not blocking
 
