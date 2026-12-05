@@ -40,12 +40,9 @@ describe("expenses rules", () => {
 
   describe("loanOutstandingMinor", () => {
     it("is principal minus the PAID installments", () => {
-      expect(
-        loanOutstandingMinor("120000", [
-          { amountMinor: "40000", status: "PAID" },
-          { amountMinor: "40000", status: "PENDING" },
-        ])
-      ).toBe("80000")
+      // loanOutstandingMinor takes the PAID amounts only; the PENDING
+      // installment contributes nothing, so only its amount is passed.
+      expect(loanOutstandingMinor("120000", ["40000"])).toBe("80000")
       expect(loanOutstandingMinor("120000", [])).toBe("120000")
     })
   })

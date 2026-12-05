@@ -260,6 +260,7 @@ describe("expenses service", () => {
         code: "TRAVEL",
         nameEn: "Travel again",
         nameAr: "سفر مرة أخرى",
+        requiresReceipt: true,
       })
       expect(result.success).toBe(false)
       if (result.success) throw new Error("expected failure")
@@ -346,7 +347,7 @@ describe("expenses service", () => {
       expect(result.data.status).toBe("DRAFT")
       expect(result.data.totalAmountMinor).toBe("15000")
       expect(result.data.lines).toHaveLength(2)
-      expect(result.data.lines[0].amountMinor).toBe("10000")
+      expect(result.data.lines[0]!.amountMinor).toBe("10000")
       expect(
         t.activityLog.entries.map((e) => e.action)
       ).toContain("hr_expense_claim.created")
@@ -409,7 +410,7 @@ describe("expenses service", () => {
       if (!updated.success) throw new Error("expected success")
       expect(updated.data.totalAmountMinor).toBe("20000")
       expect(updated.data.lines).toHaveLength(1)
-      expect(updated.data.lines[0].description).toBe("Hotel")
+      expect(updated.data.lines[0]!.description).toBe("Hotel")
     })
 
     it("refuses to update a submitted claim (409 INVALID_STATE)", async () => {
@@ -460,6 +461,10 @@ describe("expenses service", () => {
       expect(result.data.claim.status).toBe("APPROVED")
       expect(t.accounting.posted).toHaveLength(2)
       const [first, second] = t.accounting.posted
+      if (first?.event !== "expense_claim_approved")
+        throw new Error("expected expense_claim_approved posting")
+      if (second?.event !== "expense_claim_approved")
+        throw new Error("expected expense_claim_approved posting")
       expect(first.event).toBe("expense_claim_approved")
       expect(first.sourceId).toBe(`${claim.id}:GENERAL_EXPENSES`)
       expect(first.sourceRef).toBe(claim.id)
@@ -477,7 +482,7 @@ describe("expenses service", () => {
       const t = setup()
       const claim = await submittedClaim(t, {
         ...createClaimInput,
-        lines: [claimLines[0]],
+        lines: [claimLines[0]!],
       })
       const result = await t.service.decideExpenseClaim(
         APPROVER,
@@ -487,10 +492,11 @@ describe("expenses service", () => {
       )
       expect(result.success).toBe(true)
       expect(t.accounting.posted).toHaveLength(1)
-      expect(t.accounting.posted[0].sourceId).toBe(
-        `${claim.id}:GENERAL_EXPENSES`
-      )
-      expect(t.accounting.posted[0].amountMinor).toBe("10000")
+      const posted = t.accounting.posted[0]
+      if (posted?.event !== "expense_claim_approved")
+        throw new Error("expected expense_claim_approved posting")
+      expect(posted.sourceId).toBe(`${claim.id}:GENERAL_EXPENSES`)
+      expect(posted.amountMinor).toBe("10000")
     })
 
     it("resolves a null category mapping key to GENERAL_EXPENSES", async () => {
@@ -501,7 +507,7 @@ describe("expenses service", () => {
       })
       const claim = await submittedClaim(t, {
         ...createClaimInput,
-        lines: [claimLines[0]],
+        lines: [claimLines[0]!],
       })
       const result = await t.service.decideExpenseClaim(
         APPROVER,
@@ -511,7 +517,10 @@ describe("expenses service", () => {
       )
       expect(result.success).toBe(true)
       expect(t.accounting.posted).toHaveLength(1)
-      expect(t.accounting.posted[0].expenseMappingKey).toBe("GENERAL_EXPENSES")
+      const posted = t.accounting.posted[0]
+      if (posted?.event !== "expense_claim_approved")
+        throw new Error("expected expense_claim_approved posting")
+      expect(posted.expenseMappingKey).toBe("GENERAL_EXPENSES")
     })
 
     it("keeps the claim APPROVED when accounting is off, surfacing JOURNAL_NOT_POSTED_MODULE_OFF (403)", async () => {
@@ -633,7 +642,7 @@ describe("expenses service", () => {
       })
       const claim = await submittedClaim(t, {
         ...createClaimInput,
-        lines: [claimLines[0]], // 10000 > 5000 threshold
+        lines: [claimLines[0]!], // 10000 > 5000 threshold
       })
       const result = await t.service.decideExpenseClaim(
         APPROVER,
@@ -687,9 +696,12 @@ describe("expenses service", () => {
       expect(result.data.claim.status).toBe("REIMBURSED")
       expect(result.data.claim.reimbursementMethod).toBe("CASH")
       expect(t.accounting.posted).toHaveLength(1)
-      expect(t.accounting.posted[0].event).toBe("expense_reimbursement")
-      expect(t.accounting.posted[0].amountMinor).toBe("15000")
-      expect(t.accounting.posted[0].method).toBe("cash")
+      const posted = t.accounting.posted[0]
+      if (posted?.event !== "expense_reimbursement")
+        throw new Error("expected expense_reimbursement posting")
+      expect(posted.event).toBe("expense_reimbursement")
+      expect(posted.amountMinor).toBe("15000")
+      expect(posted.method).toBe("cash")
       expect(
         t.activityLog.entries.map((e) => e.action)
       ).toContain("hr_expense_claim.reimbursed")
@@ -727,9 +739,12 @@ describe("expenses service", () => {
       if (!result.success) throw new Error("expected success")
       expect(result.data.advance.status).toBe("GIVEN")
       expect(t.accounting.posted).toHaveLength(1)
-      expect(t.accounting.posted[0].event).toBe("employee_advance_given")
-      expect(t.accounting.posted[0].amountMinor).toBe("50000")
-      expect(t.accounting.posted[0].method).toBe("cash")
+      const posted = t.accounting.posted[0]
+      if (posted?.event !== "employee_advance_given")
+        throw new Error("expected employee_advance_given posting")
+      expect(posted.event).toBe("employee_advance_given")
+      expect(posted.amountMinor).toBe("50000")
+      expect(posted.method).toBe("cash")
       // Give logs `hr_advance.updated` (D-EXP-2): no dedicated registry action.
       expect(
         t.activityLog.entries.some(
@@ -766,9 +781,12 @@ describe("expenses service", () => {
       expect(partial.data.advance.balanceMinor).toBe("30000")
       expect(partial.data.advance.settledAmountMinor).toBe("20000")
       expect(t.accounting.posted).toHaveLength(2)
-      expect(t.accounting.posted[1].event).toBe("employee_advance_settled")
-      expect(t.accounting.posted[1].amountMinor).toBe("20000")
-      expect(t.accounting.posted[1].expenseMappingKey).toBe("GENERAL_EXPENSES")
+      const posted = t.accounting.posted[1]
+      if (posted?.event !== "employee_advance_settled")
+        throw new Error("expected employee_advance_settled posting")
+      expect(posted.event).toBe("employee_advance_settled")
+      expect(posted.amountMinor).toBe("20000")
+      expect(posted.expenseMappingKey).toBe("GENERAL_EXPENSES")
       const full = await t.service.settleExpenseAdvance(
         ACTOR,
         ORG,
@@ -839,9 +857,12 @@ describe("expenses service", () => {
       if (!result.success) throw new Error("expected success")
       expect(result.data.advance.status).toBe("RECOVERED")
       expect(t.accounting.posted).toHaveLength(1)
-      expect(t.accounting.posted[0].event).toBe("employee_advance_recovered")
-      expect(t.accounting.posted[0].amountMinor).toBe("30000")
-      expect(t.accounting.posted[0].method).toBe("bank")
+      const posted = t.accounting.posted[0]
+      if (posted?.event !== "employee_advance_recovered")
+        throw new Error("expected employee_advance_recovered posting")
+      expect(posted.event).toBe("employee_advance_recovered")
+      expect(posted.amountMinor).toBe("30000")
+      expect(posted.method).toBe("bank")
       const updated = t.activityLog.entries.find(
         (e) =>
           e.action === "hr_advance.updated" &&
@@ -939,9 +960,12 @@ describe("expenses service", () => {
       if (!result.success) throw new Error("expected success")
       expect(result.data.loan.status).toBe("DISBURSED")
       expect(t.accounting.posted).toHaveLength(1)
-      expect(t.accounting.posted[0].event).toBe("employee_loan_disbursed")
-      expect(t.accounting.posted[0].amountMinor).toBe("120000")
-      expect(t.accounting.posted[0].method).toBe("bank")
+      const posted = t.accounting.posted[0]
+      if (posted?.event !== "employee_loan_disbursed")
+        throw new Error("expected employee_loan_disbursed posting")
+      expect(posted.event).toBe("employee_loan_disbursed")
+      expect(posted.amountMinor).toBe("120000")
+      expect(posted.method).toBe("bank")
     })
 
     it("marks installments paid from payroll and flips the loan to REPAID when all are paid (AC2)", async () => {
@@ -957,6 +981,8 @@ describe("expenses service", () => {
       expect(read.success).toBe(true)
       if (!read.success) throw new Error("expected success")
       const [first, second, third] = read.data.installments
+      if (!first || !second || !third)
+        throw new Error("expected three installments")
       const paid1 = await t.service.markLoanInstallmentPaid(
         ACTOR,
         ORG,
@@ -1007,7 +1033,7 @@ describe("expenses service", () => {
         ACTOR,
         ORG,
         loan.id,
-        read.data.installments[0].id,
+        read.data.installments[0]!.id,
         "payroll-run-1"
       )
       expect(result.success).toBe(false)
@@ -1065,7 +1091,7 @@ describe("expenses service", () => {
         ACTOR,
         ORG,
         loan.id,
-        read.data.installments[0].id,
+        read.data.installments[0]!.id,
         "payroll-run-1"
       )
       const result = await t.service.getExpenseEmployeeBalance(ACTOR, ORG, {
@@ -1122,7 +1148,7 @@ describe("expenses service", () => {
       expect(list.success).toBe(true)
       if (!list.success) throw new Error("expected success")
       expect(list.data.total).toBe(1)
-      expect(list.data.items[0].employeeId).toBe("employee-1")
+      expect(list.data.items[0]!.employeeId).toBe("employee-1")
       const forbidden = await t.service.createExpenseClaim(ACTOR, ORG, {
         ...createClaimInput,
         employeeId: "employee-2",
@@ -1212,8 +1238,8 @@ describe("expenses service", () => {
         "HR_EXPENSE_HAS_PENDING_ADVANCES",
         "HR_EXPENSE_HAS_DRAFT_LOANS",
       ])
-      expect(result.blockers[0].link).toBe("/hr/expenses?status=DRAFT")
-      expect(result.blockers[0].howMany).toBe(1)
+      expect(result.blockers[0]!.link).toBe("/hr/expenses?status=DRAFT")
+      expect(result.blockers[0]!.howMany).toBe(1)
     })
 
     it("allows disabling when nothing is open", async () => {

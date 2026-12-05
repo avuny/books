@@ -561,7 +561,7 @@ describe("expenses routes (integration)", { timeout: 120_000 }, () => {
         )
       )
       expect(listed.total).toBe(1)
-      expect(listed.items[0].code).toBe(category.code)
+      expect(listed.items[0]!.code).toBe(category.code)
 
       const updated = expectOk(
         await owner.api.patch<ExpenseCategoryDto>(
@@ -1098,7 +1098,7 @@ describe("expenses routes (integration)", { timeout: 120_000 }, () => {
         )
       )
       expect(installments.total).toBe(3)
-      expect(installments.items[0].status).toBe("PENDING")
+      expect(installments.items[0]!.status).toBe("PENDING")
 
       const disbursed = expectOk(
         await owner.api.post<DisburseExpenseLoanResponse>(`${b}/loans/${seededId}/disburse`, {

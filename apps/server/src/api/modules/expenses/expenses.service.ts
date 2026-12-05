@@ -5,7 +5,6 @@ import {
   EXPENSE_CLAIM_AUDIT_EVENTS,
   EXPENSE_LOAN_AUDIT_EVENTS,
   ExpenseErrorCode,
-  type AccountMappingKey,
   type CancelExpenseAdvanceInput,
   type CancelExpenseClaimInput,
   type CancelExpenseLoanInput,
@@ -49,6 +48,7 @@ import {
   ExpenseCategoryOptionCursorSchema,
 } from "@avuny/contracts/expenses"
 import {
+  type AccountMappingKey,
   type OptionListResponse,
   RoleErrorCode,
   type ActivityLogAction,
