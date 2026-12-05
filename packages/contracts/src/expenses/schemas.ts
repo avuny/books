@@ -559,6 +559,18 @@ export type DecideExpenseAdvanceInput = z.infer<
   typeof DecideExpenseAdvanceSchema
 >
 
+/** CancelExpenseAdvanceSchema — POST .../cancel body. Only a DRAFT or SUBMITTED advance can be cancelled. */
+export const CancelExpenseAdvanceSchema = z.object({
+  note: z
+    .string()
+    .trim()
+    .max(EXPENSE_DECISION_NOTE_MAX_LENGTH)
+    .nullish(),
+})
+export type CancelExpenseAdvanceInput = z.infer<
+  typeof CancelExpenseAdvanceSchema
+>
+
 /**
  * GiveExpenseAdvanceSchema — POST .../give body (SPEC §4 R5). Giving
  * an APPROVED advance posts `employee_advance_given` (Dr
@@ -732,6 +744,16 @@ export const DecideExpenseLoanSchema = z.object({
     .nullish(),
 })
 export type DecideExpenseLoanInput = z.infer<typeof DecideExpenseLoanSchema>
+
+/** CancelExpenseLoanSchema — POST .../cancel body. Only a DRAFT or SUBMITTED loan can be cancelled. */
+export const CancelExpenseLoanSchema = z.object({
+  note: z
+    .string()
+    .trim()
+    .max(EXPENSE_DECISION_NOTE_MAX_LENGTH)
+    .nullish(),
+})
+export type CancelExpenseLoanInput = z.infer<typeof CancelExpenseLoanSchema>
 
 /**
  * DisburseExpenseLoanSchema — POST .../disburse body (SPEC §4 R5).
