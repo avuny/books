@@ -15,6 +15,9 @@ export const ATTACHMENT_TARGET_TYPES = [
   "vendor_bill",
   "item",
   "party",
+  // HR expenses (issue #470): receipts attach to a claim via
+  // target_type + target_id; no file bytes live in HR tables.
+  "hr_expense_claim",
 ] as const
 export type AttachmentTargetType = (typeof ATTACHMENT_TARGET_TYPES)[number]
 

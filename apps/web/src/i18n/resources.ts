@@ -55,6 +55,10 @@ import {
   employeeTranslationsEn,
 } from "@avuny/contracts/employee"
 import {
+  expensesTranslationsAr,
+  expensesTranslationsEn,
+} from "@avuny/contracts/expenses"
+import {
   orgStructureTranslationsAr,
   orgStructureTranslationsEn,
 } from "@avuny/contracts/org-structure"
@@ -185,6 +189,7 @@ export const resources = {
     dashboard: dashboardTranslationsEn,
     "data-exchange": dataExchangeTranslationsEn,
     employee: employeeTranslationsEn,
+    expenses: expensesTranslationsEn,
     "org-structure": orgStructureTranslationsEn,
     attendance: attendanceTranslationsEn,
     "inventory-adjustment": inventoryAdjustmentTranslationsEn,
@@ -236,6 +241,7 @@ export const resources = {
     dashboard: dashboardTranslationsAr,
     "data-exchange": dataExchangeTranslationsAr,
     employee: employeeTranslationsAr,
+    expenses: expensesTranslationsAr,
     "org-structure": orgStructureTranslationsAr,
     attendance: attendanceTranslationsAr,
     "inventory-adjustment": inventoryAdjustmentTranslationsAr,

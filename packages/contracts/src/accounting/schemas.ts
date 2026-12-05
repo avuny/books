@@ -494,6 +494,64 @@ export const PostBusinessEventSchema = z.discriminatedUnion("event", [
     method: z.enum(ACCOUNTING_PAYMENT_METHODS),
     paymentAccountId: paymentAccountLedgerId,
   }),
+  /**
+   * HR expenses (issue #470, docs/modules/hr/ACCOUNTING.md §3.4).
+   * The expense account is the category's mapping key, passed by the
+   * caller (null on the category means GENERAL_EXPENSES — the service
+   * resolves the default before posting, never the template).
+   * Dr expense account of the category, Cr EXPENSE_CLAIMS_PAYABLE.
+   */
+  z.object({
+    event: z.literal("expense_claim_approved"),
+    ...eventBase,
+    amountMinor: positiveAmount,
+    expenseMappingKey: z.enum(ACCOUNT_MAPPING_KEYS),
+  }),
+  /** Standalone reimbursement: Dr EXPENSE_CLAIMS_PAYABLE, Cr Cash/Bank. Reimbursement through payroll is inside the payroll journal, not this event. */
+  z.object({
+    event: z.literal("expense_reimbursement"),
+    ...eventBase,
+    amountMinor: positiveAmount,
+    method: z.enum(ACCOUNTING_PAYMENT_METHODS),
+    paymentAccountId: paymentAccountLedgerId,
+  }),
+  /** Advance handed over: Dr EMPLOYEE_ADVANCES, Cr Cash/Bank. */
+  z.object({
+    event: z.literal("employee_advance_given"),
+    ...eventBase,
+    amountMinor: positiveAmount,
+    method: z.enum(ACCOUNTING_PAYMENT_METHODS),
+    paymentAccountId: paymentAccountLedgerId,
+  }),
+  /** Advance settled against receipts: Dr expense account of the category, Cr EMPLOYEE_ADVANCES. */
+  z.object({
+    event: z.literal("employee_advance_settled"),
+    ...eventBase,
+    amountMinor: positiveAmount,
+    expenseMappingKey: z.enum(ACCOUNT_MAPPING_KEYS),
+  }),
+  /**
+   * Advance recovered in cash: Dr Cash/Bank, Cr EMPLOYEE_ADVANCES.
+   * Recovery through payroll is inside the payroll journal
+   * (ACCOUNTING.md §3.4) and does not post this event; whether a
+   * standalone recovery event is wanted at all is an open question
+   * for the accounting owner (D-EXP-3).
+   */
+  z.object({
+    event: z.literal("employee_advance_recovered"),
+    ...eventBase,
+    amountMinor: positiveAmount,
+    method: z.enum(ACCOUNTING_PAYMENT_METHODS),
+    paymentAccountId: paymentAccountLedgerId,
+  }),
+  /** Loan disbursed: Dr EMPLOYEE_LOANS, Cr Cash/Bank. */
+  z.object({
+    event: z.literal("employee_loan_disbursed"),
+    ...eventBase,
+    amountMinor: positiveAmount,
+    method: z.enum(ACCOUNTING_PAYMENT_METHODS),
+    paymentAccountId: paymentAccountLedgerId,
+  }),
 ])
 export type PostBusinessEventInput = z.infer<typeof PostBusinessEventSchema>
 

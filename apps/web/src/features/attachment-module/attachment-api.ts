@@ -19,11 +19,15 @@ const READ: Record<string, string> = {
   sales_invoice: "read:sales-invoice",
   vendor_bill: "read:vendor-bill",
   item: "read:item",
+  // Receipts on an expense claim (HR 07, #470): the attachments
+  // module stores the bytes; HR never stores file bytes (EXP-04).
+  hr_expense_claim: "read:hr-expense-claim",
 }
 const WRITE: Record<string, string> = {
   sales_invoice: "update:sales-invoice",
   vendor_bill: "update:vendor-bill",
   item: "update:item",
+  hr_expense_claim: "update:hr-expense-claim",
 }
 
 const listKey = (orgId: string, type: string, id: string) =>

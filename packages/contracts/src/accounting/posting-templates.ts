@@ -291,5 +291,59 @@ export function buildPostingTemplate(event: PostBusinessEventInput): PostingTemp
         cr(cashOrBank(event.method), paid),
       ])
     }
+
+    case "expense_claim_approved": {
+      const amount = amt(event.amountMinor)
+      if (amount === null) return invalid("Invalid claim amount")
+      return done(ACCOUNTING_SOURCE_TYPES.EXPENSE_CLAIM_APPROVED, "Expense claim approved", [
+        dr(event.expenseMappingKey, amount),
+        cr("EXPENSE_CLAIMS_PAYABLE", amount),
+      ])
+    }
+
+    case "expense_reimbursement": {
+      const paid = amt(event.amountMinor)
+      if (paid === null) return invalid("Invalid reimbursement amount")
+      return done(ACCOUNTING_SOURCE_TYPES.EXPENSE_REIMBURSEMENT, "Expense reimbursement", [
+        dr("EXPENSE_CLAIMS_PAYABLE", paid),
+        cr(cashOrBank(event.method), paid),
+      ])
+    }
+
+    case "employee_advance_given": {
+      const paid = amt(event.amountMinor)
+      if (paid === null) return invalid("Invalid advance amount")
+      return done(ACCOUNTING_SOURCE_TYPES.EMPLOYEE_ADVANCE_GIVEN, "Employee advance given", [
+        dr("EMPLOYEE_ADVANCES", paid),
+        cr(cashOrBank(event.method), paid),
+      ])
+    }
+
+    case "employee_advance_settled": {
+      const amount = amt(event.amountMinor)
+      if (amount === null) return invalid("Invalid settlement amount")
+      return done(ACCOUNTING_SOURCE_TYPES.EMPLOYEE_ADVANCE_SETTLED, "Employee advance settled", [
+        dr(event.expenseMappingKey, amount),
+        cr("EMPLOYEE_ADVANCES", amount),
+      ])
+    }
+
+    case "employee_advance_recovered": {
+      const recovered = amt(event.amountMinor)
+      if (recovered === null) return invalid("Invalid recovery amount")
+      return done(ACCOUNTING_SOURCE_TYPES.EMPLOYEE_ADVANCE_RECOVERED, "Employee advance recovered", [
+        dr(cashOrBank(event.method), recovered),
+        cr("EMPLOYEE_ADVANCES", recovered),
+      ])
+    }
+
+    case "employee_loan_disbursed": {
+      const paid = amt(event.amountMinor)
+      if (paid === null) return invalid("Invalid loan amount")
+      return done(ACCOUNTING_SOURCE_TYPES.EMPLOYEE_LOAN_DISBURSED, "Employee loan disbursed", [
+        dr("EMPLOYEE_LOANS", paid),
+        cr(cashOrBank(event.method), paid),
+      ])
+    }
   }
 }

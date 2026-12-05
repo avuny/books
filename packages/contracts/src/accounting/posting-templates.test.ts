@@ -275,6 +275,51 @@ describe("payments and advances", () => {
   })
 })
 
+describe("hr expenses (issue #470, ACCOUNTING.md §3.4)", () => {
+  it("expense claim approved: Dr expense account of the category, Cr Expense Claims Payable", () => {
+    expect(
+      shape(template({ event: "expense_claim_approved", amountMinor: "500", expenseMappingKey: "GENERAL_EXPENSES" }).lines),
+    ).toEqual(["Dr GENERAL_EXPENSES 500", "Cr EXPENSE_CLAIMS_PAYABLE 500"])
+    expect(
+      shape(template({ event: "expense_claim_approved", amountMinor: "500", expenseMappingKey: "SALARIES" }).lines),
+    ).toEqual(["Dr SALARIES 500", "Cr EXPENSE_CLAIMS_PAYABLE 500"])
+  })
+
+  it("expense reimbursement: Dr Expense Claims Payable, Cr Cash/Bank", () => {
+    expect(shape(template({ event: "expense_reimbursement", amountMinor: "500", method: "cash" }).lines)).toEqual([
+      "Dr EXPENSE_CLAIMS_PAYABLE 500",
+      "Cr CASH 500",
+    ])
+  })
+
+  it("employee advance given: Dr Employee Advances, Cr Cash/Bank", () => {
+    expect(shape(template({ event: "employee_advance_given", amountMinor: "700", method: "bank" }).lines)).toEqual([
+      "Dr EMPLOYEE_ADVANCES 700",
+      "Cr BANK 700",
+    ])
+  })
+
+  it("employee advance settled: Dr expense account of the category, Cr Employee Advances", () => {
+    expect(
+      shape(template({ event: "employee_advance_settled", amountMinor: "200", expenseMappingKey: "GENERAL_EXPENSES" }).lines),
+    ).toEqual(["Dr GENERAL_EXPENSES 200", "Cr EMPLOYEE_ADVANCES 200"])
+  })
+
+  it("employee advance recovered: Dr Cash/Bank, Cr Employee Advances", () => {
+    expect(shape(template({ event: "employee_advance_recovered", amountMinor: "200", method: "cash" }).lines)).toEqual([
+      "Dr CASH 200",
+      "Cr EMPLOYEE_ADVANCES 200",
+    ])
+  })
+
+  it("employee loan disbursed: Dr Employee Loans, Cr Cash/Bank", () => {
+    expect(shape(template({ event: "employee_loan_disbursed", amountMinor: "900", method: "bank" }).lines)).toEqual([
+      "Dr EMPLOYEE_LOANS 900",
+      "Cr BANK 900",
+    ])
+  })
+})
+
 describe("every template", () => {
   const events: Record<string, unknown>[] = [
     { event: "goods_receipt", goodsMinor: "100" },
@@ -295,6 +340,12 @@ describe("every template", () => {
     { event: "customer_advance", amountMinor: "100", method: "cash" },
     { event: "supplier_advance", amountMinor: "100", method: "cash" },
     { event: "assembly_cost", amountMinor: "100" },
+    { event: "expense_claim_approved", amountMinor: "100", expenseMappingKey: "GENERAL_EXPENSES" },
+    { event: "expense_reimbursement", amountMinor: "100", method: "cash" },
+    { event: "employee_advance_given", amountMinor: "100", method: "bank" },
+    { event: "employee_advance_settled", amountMinor: "100", expenseMappingKey: "GENERAL_EXPENSES" },
+    { event: "employee_advance_recovered", amountMinor: "100", method: "cash" },
+    { event: "employee_loan_disbursed", amountMinor: "100", method: "bank" },
   ]
 
   it.each(events.map((e) => [String(e.event), e] as const))("%s balances and uses real mapping keys", (_name, e) => {
@@ -395,13 +446,16 @@ describe("taxLines (tax module T5)", () => {
   })
 
   it("the new mapping keys are appended after the existing ones", () => {
-    const tail = ACCOUNT_MAPPING_KEYS.slice(-5)
+    const tail = ACCOUNT_MAPPING_KEYS.slice(-8)
     expect(tail).toEqual([
       "WITHHOLDING_TAX_RECEIVABLE",
       "WITHHOLDING_TAX_PAYABLE",
       "TAX_PAYABLE_OTHER",
       "TAX_EXPENSE_NONRECOVERABLE",
       "INCOME_TAX_PAYABLE_EMPLOYEES",
+      "EMPLOYEE_ADVANCES",
+      "EMPLOYEE_LOANS",
+      "EXPENSE_CLAIMS_PAYABLE",
     ])
   })
 })
