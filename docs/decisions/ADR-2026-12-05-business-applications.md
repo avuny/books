@@ -7,7 +7,7 @@
 | Date | 2026-12-05 |
 | Owner | Khaled |
 | Replaces | Per-organization custom-mode proposal in PR #728 and fixed runtime mode assumptions where stated |
-| Related | Business Applications SPEC; Modular Multi-Industry Platform; SaaS architecture |
+| Related | Business Applications SPEC; [Product suites vs sidebar sections ADR](./ADR-2026-12-06-product-suites-vs-sidebar-sections.md); Modular Multi-Industry Platform; SaaS architecture |
 
 ## Context
 
