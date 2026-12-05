@@ -75,6 +75,8 @@ const APP_MODULE_DETAILS: Readonly<Record<string, AppModuleDetails>> = {
   "people.holidays": d("general.holidays", "Holiday calendar used by leave and attendance.", "تقويم العطلات المستخدم في الإجازات والحضور."),
   "people.leave-requests": d("general.leave-requests", "Leave requests and their approval.", "طلبات الإجازة والموافقة عليها."),
   "people.leave-types": d("general.leave-types", "Kinds of leave employees can request.", "أنواع الإجازات التي يمكن للموظفين طلبها."),
+  "people.expense-claims": d("general.expense-claims", "Expense claims and their reimbursement.", "مطالبات المصروفات والسداد الخاص بها."),
+  "people.advances-loans": d("general.advances-loans", "Employee advances and loans.", "سلف الموظفين وقروضهم."),
   "global.overview": d("general.overview", "Organization overview and dashboard.", "نظرة عامة على المؤسسة ولوحة المعلومات."),
   "global.settings": d("general.settings", "Organization settings.", "إعدادات المؤسسة."),
   "global.plan": d("general.plan", "Subscription plan and billing.", "خطة الاشتراك والفوترة."),
