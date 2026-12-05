@@ -495,6 +495,18 @@ export const APP_MODES: readonly AppModeDef[] = [
     ],
     destinations: [
       {
+        id: "people.self-service",
+        section: "directory",
+        module: "hr_self",
+        route: "/hr/me",
+        label: { en: "My HR", ar: "موارد بشرية الخاصة بي" },
+        icon: "user",
+        permissionKeys: ["read:hr-self"],
+        ready: { web: true, mobile: false },
+        primaryForModule: true,
+        offline: "online_only",
+      },
+      {
         id: "people.employees",
         section: "directory",
         module: "employee",
