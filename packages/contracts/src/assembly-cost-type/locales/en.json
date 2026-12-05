@@ -31,7 +31,8 @@
     "unitLabel": "Unit label",
     "status": "Status",
     "actions": "Actions",
-    "actionsFor": "Actions for {name}"
+    "actionsFor": "Actions for {name}",
+    "expenseAccount": "Expense account"
   },
   "status": {
     "default": "Default",

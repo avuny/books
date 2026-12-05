@@ -31,7 +31,8 @@
     "unitLabel": "وحدة القياس",
     "status": "الحالة",
     "actions": "إجراءات",
-    "actionsFor": "إجراءات {name}"
+    "actionsFor": "إجراءات {name}",
+    "expenseAccount": "حساب المصروف"
   },
   "status": {
     "default": "افتراضي",
