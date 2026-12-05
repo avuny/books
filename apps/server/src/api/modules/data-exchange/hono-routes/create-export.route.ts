@@ -1,7 +1,7 @@
 import { createRoute } from "@hono/zod-openapi"
 import { z } from "@avuny/zod"
 import { createOpenAPIRouter, getRequestLocale, handleResult } from "@avuny/hono"
-import { globalErrorResponses } from "@avuny/utils"
+import { globalErrorResponses, type ErrorMeta } from "@avuny/utils"
 import {
   DataExchangeErrorCode as Code,
   DataExchangeOrgParamSchema,
@@ -22,7 +22,7 @@ const rawErrorMap = {
   EXPORT_TOO_MANY_JOBS: errors.EXPORT_TOO_MANY_JOBS,
 } as const
 
-const errorMap = rawErrorMap as Record<Code, (typeof rawErrorMap)[keyof typeof rawErrorMap]>
+const errorMap = rawErrorMap as Record<Code | "MODULE_NOT_ENABLED", ErrorMeta>
 
 export const createExportRoute = ({ service, requireAuth }: RouteDeps) => {
   const router = createOpenAPIRouter()
@@ -41,7 +41,7 @@ export const createExportRoute = ({ service, requireAuth }: RouteDeps) => {
     responses: {
       201: jsonOk("Export job created", ExportJobDtoSchema),
       400: jsonError("Unsupported entity", [Code.EXPORT_ENTITY_UNSUPPORTED]),
-      403: jsonError("Forbidden", [Code.DATA_EXCHANGE_FORBIDDEN, Code.EXPORT_FIELD_FORBIDDEN]),
+      403: jsonError("Forbidden", [Code.DATA_EXCHANGE_FORBIDDEN, Code.EXPORT_FIELD_FORBIDDEN, "MODULE_NOT_ENABLED"]),
       413: jsonError("Too large", [Code.EXPORT_TOO_LARGE]),
       409: jsonError("Too many exports", [Code.EXPORT_TOO_MANY_JOBS]),
       ...globalErrorResponses,

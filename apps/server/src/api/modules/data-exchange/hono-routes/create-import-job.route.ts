@@ -1,7 +1,7 @@
 import { createRoute } from "@hono/zod-openapi"
 import { z } from "@avuny/zod"
 import { createOpenAPIRouter, getRequestLocale, handleResult } from "@avuny/hono"
-import { globalErrorResponses } from "@avuny/utils"
+import { globalErrorResponses, type ErrorMeta } from "@avuny/utils"
 import {
   DataExchangeErrorCode as Code,
   CreateImportJobBodySchema,
@@ -21,7 +21,7 @@ const rawErrorMap = {
   IMPORT_TOO_MANY_OPEN_JOBS: errors.IMPORT_TOO_MANY_OPEN_JOBS,
 } as const
 
-const errorMap = rawErrorMap as Record<Code, (typeof rawErrorMap)[keyof typeof rawErrorMap]>
+const errorMap = rawErrorMap as Record<Code | "MODULE_NOT_ENABLED", ErrorMeta>
 
 export const createImportJobRoute = ({ service, requireAuth }: RouteDeps) => {
   const router = createOpenAPIRouter()
@@ -41,7 +41,7 @@ export const createImportJobRoute = ({ service, requireAuth }: RouteDeps) => {
     responses: {
       201: jsonOk("Import job created", ImportJobDtoSchema),
       400: jsonError("Unsupported entity", [Code.IMPORT_ENTITY_UNSUPPORTED]),
-      403: jsonError("Forbidden", [Code.DATA_EXCHANGE_FORBIDDEN]),
+      403: jsonError("Forbidden", [Code.DATA_EXCHANGE_FORBIDDEN, "MODULE_NOT_ENABLED"]),
       409: jsonError("Too many open jobs", [Code.IMPORT_TOO_MANY_OPEN_JOBS]),
       ...globalErrorResponses,
     },
