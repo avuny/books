@@ -297,11 +297,12 @@ describe("sales-return routes (integration)", { timeout: 120_000 }, () => {
       expect(created.lines).toHaveLength(1)
       expect(created.lines[0]).toMatchObject({
         salesDeliveryLineId: tn.deliveryLineId,
-        quantity: "1",
-        baseQuantity: "1",
         condition: "RESTOCK",
         reasonCode: "DEFECTIVE",
       })
+      // Quantities come back as the stored six-decimal text, as every module returns them; compare by value.
+      expect(Number(created.lines[0]!.quantity)).toBe(1)
+      expect(Number(created.lines[0]!.baseQuantity)).toBe(1)
       // A draft has no stock, no journal and no posted stamp yet.
       expect(created.stockMovementId).toBeNull()
       expect(created.journalEntryId).toBeNull()
@@ -321,7 +322,7 @@ describe("sales-return routes (integration)", { timeout: 120_000 }, () => {
         200
       )
       expect(updated.notes).toBe("box was opened")
-      expect(updated.lines[0]!.quantity).toBe("2")
+      expect(Number(updated.lines[0]!.quantity)).toBe(2)
 
       expectOk(await tn.owner.api.delete(`${base(tn.org.id)}/${created.id}`), 200)
       expectFailure(await tn.owner.api.get(`${base(tn.org.id)}/${created.id}`), 404, Code.SALES_RETURN_NOT_FOUND)
@@ -514,7 +515,7 @@ describe("sales-return routes (integration)", { timeout: 120_000 }, () => {
       expect(Number(lines[0]!.deliveredBaseQty)).toBe(4)
       expect(Number(lines[0]!.returnedBaseQty)).toBe(0)
       expect(Number(lines[0]!.returnableBaseQty)).toBe(4)
-      expect(created.lines[0]!.baseQuantity).toBe("4")
+      expect(Number(created.lines[0]!.baseQuantity)).toBe(4)
     })
 
     it("reports what each line was issued from, and where the goods go back (AC14)", async () => {
