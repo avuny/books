@@ -9,6 +9,7 @@ import {
   inventoryCostAllocations,
   inventoryCostLayers,
   inventoryItems,
+  stockMovementLines,
   type DB,
   type InventoryCostAllocation,
   type InventoryCostLayer,
@@ -21,6 +22,47 @@ export function createInventoryCostingRepository({ db }: { db: DB }) {
   const exec = (tx?: Tx): DB | Tx => tx ?? db
 
   return {
+    // ---- reads used by the valuation engine ----
+
+    /**
+     * The value a movement's own records hold: what its lines were allocated from FIFO layers plus
+     * the value of its issue entries (assembly produce inherits what its consume side took). The
+     * engine uses this so a caller cannot state an inherited value from a movement that does not
+     * exist in the organization, or one that does not match what the movement actually took.
+     */
+    async movementInheritedValue(orgId: string, movementId: string, tx?: Tx) {
+      const ex2 = exec(tx)
+      const lines = await ex2
+        .select({ id: stockMovementLines.id })
+        .from(stockMovementLines)
+        .where(and(eq(stockMovementLines.orgId, orgId), eq(stockMovementLines.movementId, movementId)))
+      if (lines.length === 0) return { found: false as const }
+      const ids = lines.map((l) => l.id)
+      const [allocated] = await ex2
+        .select({ value: sql<string>`coalesce(sum(${inventoryCostAllocations.allocatedValue}), 0)` })
+        .from(inventoryCostAllocations)
+        .where(
+          and(
+            eq(inventoryCostAllocations.orgId, orgId),
+            inArray(inventoryCostAllocations.outgoingMovementLineId, ids)
+          )
+        )
+      const [issued] = await ex2
+        .select({ value: sql<string>`coalesce(sum(-${inventoryCostEntries.valueDelta}), 0)` })
+        .from(inventoryCostEntries)
+        .where(
+          and(
+            eq(inventoryCostEntries.orgId, orgId),
+            inArray(inventoryCostEntries.movementLineId, ids),
+            eq(inventoryCostEntries.kind, "ISSUE")
+          )
+        )
+      return {
+        found: true as const,
+        valueMinor: BigInt(allocated?.value ?? "0") + BigInt(issued?.value ?? "0"),
+      }
+    },
+
     // ---- cost layer writes ----
 
     /** Insert a new cost layer (from an inbound movement line). */

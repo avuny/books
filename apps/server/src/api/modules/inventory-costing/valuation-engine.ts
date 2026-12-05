@@ -144,9 +144,6 @@ export function createValuationEngine(deps: { costing: InventoryCostingService; 
           // writing inventory value out of nothing (R4, R38), stated value or not. Two shapes name a
           // source here: a cost entry, which is capped below, and a movement (assembly produce, whose
           // value the stock movement layer derives from that movement's own allocations and issues).
-          if (!input.cost.sourceEntryId && !input.cost.fromMovementId) {
-            return code(ErrCode.COST_SOURCE_NOT_FOUND)
-          }
           if (input.cost.sourceEntryId) {
             sourceEntryId = input.cost.sourceEntryId
             if (inheritedFrom === undefined) {
@@ -166,6 +163,16 @@ export function createValuationEngine(deps: { costing: InventoryCostingService; 
               tx
             )
             if (!fits.ok) return fits
+          } else if (input.cost.fromMovementId) {
+            // A movement is the other way to name a source (assembly produce). The engine reads what
+            // that movement actually took instead of trusting the stated value; a stated value that
+            // disagrees is a caller bug, not something to write into inventory.
+            const movement = await costing.movementInheritedValue(input.orgId, input.cost.fromMovementId, tx)
+            if (!movement.found) return code(ErrCode.COST_SOURCE_NOT_FOUND)
+            if (inheritedFrom !== undefined && inheritedFrom !== movement.valueMinor) return code(ErrCode.COST_INVALID)
+            inheritedFrom = movement.valueMinor
+          } else {
+            return code(ErrCode.COST_SOURCE_NOT_FOUND)
           }
         }
         const res = determineCost(input.cost, input.quantity, inheritedFrom)
@@ -186,7 +193,21 @@ export function createValuationEngine(deps: { costing: InventoryCostingService; 
         if (!done.ok) return done
         return { ok: true, layerId: "", cost: res.cost, entryId: done.entry.id }
       }
-      const determined = this.determine(input)
+      // The FIFO path takes the same rule: a movement-sourced inherited value is read from the
+      // movement, not trusted from the caller (assembly produce reaches the engine this way).
+      let costed = input
+      if (input.cost?.source === "INHERITED" && !input.cost.sourceEntryId && input.cost.fromMovementId) {
+        const movement = await costing.movementInheritedValue(input.orgId, input.cost.fromMovementId, tx)
+        if (!movement.found) return code(ErrCode.COST_SOURCE_NOT_FOUND)
+        if (input.inherited !== undefined && input.inherited.valueMinor !== movement.valueMinor) {
+          return code(ErrCode.COST_INVALID)
+        }
+        costed = {
+          ...input,
+          inherited: { valueMinor: movement.valueMinor, originCostLayerId: input.inherited?.originCostLayerId ?? null },
+        }
+      }
+      const determined = this.determine(costed)
       if (!determined.ok) return determined
       const layer = await costing.createCostLayer(
         {

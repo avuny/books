@@ -35,6 +35,9 @@ function fakeCosting() {
         .sort((a, b) => a.receivedAt.getTime() - b.receivedAt.getTime() || a.id.localeCompare(b.id))
     },
     async getLayersBySourceLine() { return [] },
+    async movementInheritedValue(_o: string, movementId: string) {
+      return movementId === "unknown-movement" ? { found: false } : { found: true, valueMinor: 200n }
+    },
   } as unknown as InventoryCostingService
   return { service, layers, allocations }
 }
@@ -78,6 +81,27 @@ describe("valuation engine, FIFO", () => {
     )
     expect(r.ok).toBe(true)
     expect(layers[0]).toMatchObject({ receivedValue: 325, originCostLayerId: "L0", costSource: "INHERITED" })
+  })
+
+  it("reads a movement-sourced inherited value on the FIFO path too, and refuses a stated value that disagrees", async () => {
+    const { service, layers } = fakeCosting()
+    const e = createValuationEngine({ costing: service })
+    const ok = await e.receive(
+      recv({ quantity: "2", cost: { source: "INHERITED", fromMovementId: "00000000-0000-4000-8000-000000000002" } })
+    )
+    expect(ok.ok).toBe(true)
+    expect(layers[0]).toMatchObject({ receivedValue: 200, costSource: "INHERITED" })
+    const wrong = await e.receive(
+      recv({
+        quantity: "2",
+        cost: { source: "INHERITED", fromMovementId: "00000000-0000-4000-8000-000000000002" },
+        inherited: { valueMinor: 999n, originCostLayerId: null },
+      })
+    )
+    expect(wrong).toMatchObject({ ok: false, error: "COST_INVALID" })
+    const missing = await e.receive(recv({ quantity: "2", cost: { source: "INHERITED", fromMovementId: "unknown-movement" } }))
+    expect(missing).toMatchObject({ ok: false, error: "COST_SOURCE_NOT_FOUND" })
+    expect(layers).toHaveLength(1)
   })
 
   it("issues across layers in FIFO order and returns the exact value", async () => {
@@ -228,6 +252,44 @@ describe("valuation engine, WAC dispatch", () => {
     expect(stated).toMatchObject({ ok: false, error: "COST_SOURCE_NOT_FOUND" })
     const unstated = await e.receive(recv({ method: "WAC", quantity: "1", cost: { source: "INHERITED" } }), tx)
     expect(unstated).toMatchObject({ ok: false, error: "COST_SOURCE_NOT_FOUND" })
+    expect(calls).toEqual([])
+  })
+
+  it("reads a movement-sourced value itself when the caller states none", async () => {
+    const { service } = fakeCosting()
+    const { wac, calls } = wacFake()
+    const r = await createValuationEngine({ costing: service, wac }).receive(
+      recv({ method: "WAC", quantity: "2", cost: { source: "INHERITED", fromMovementId: "00000000-0000-4000-8000-000000000002" } }),
+      tx
+    )
+    expect(r).toMatchObject({ ok: true })
+    expect(calls).toEqual(["receive 2 200"])
+  })
+
+  it("refuses a stated value that is not what the movement actually took, and an unknown movement", async () => {
+    const { service } = fakeCosting()
+    const { wac, calls } = wacFake()
+    const e = createValuationEngine({ costing: service, wac })
+    const wrong = await e.receive(
+      recv({
+        method: "WAC",
+        quantity: "2",
+        cost: { source: "INHERITED", fromMovementId: "00000000-0000-4000-8000-000000000002" },
+        inherited: { valueMinor: 999n, originCostLayerId: null },
+      }),
+      tx
+    )
+    expect(wrong).toMatchObject({ ok: false, error: "COST_INVALID" })
+    const missing = await e.receive(
+      recv({
+        method: "WAC",
+        quantity: "2",
+        cost: { source: "INHERITED", fromMovementId: "unknown-movement" },
+        inherited: { valueMinor: 200n, originCostLayerId: null },
+      }),
+      tx
+    )
+    expect(missing).toMatchObject({ ok: false, error: "COST_SOURCE_NOT_FOUND" })
     expect(calls).toEqual([])
   })
 
