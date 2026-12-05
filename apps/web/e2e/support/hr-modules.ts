@@ -53,9 +53,16 @@ function assertLocalTestDatabase(): void {
  * hr_attendance); without it the recompute reports hr_leave
  * `blocked_by_dependency` instead of `enabled`. hr_expenses (dependsOn
  * hr_core) and accounting are enabled as well so expense postings have
- * somewhere to go. The server reads the stored entitlement snapshot
- * fresh on every request (no in-memory cache), so the modules are
- * effective for the API calls that follow in the same journey.
+ * somewhere to go — the server script also seeds accounting's default
+ * chart (`enableAccountingForPosting`, the int-test helper), because
+ * postings resolve their mapping keys against the chart and a fresh org
+ * has none (give/disburse fail 409 HR_ACCOUNT_MAPPING_MISSING
+ * otherwise); and it enables `feature.attachments` with the int tests'
+ * starter limits, because a fresh org has no plan data and receipt
+ * uploads are refused 403 otherwise. The server reads the stored
+ * entitlement snapshot fresh on every request (no in-memory cache), so
+ * the modules are effective for the API calls that follow in the same
+ * journey.
  *
  * Refuses to run unless TEST_DATABASE_URL points at localhost or
  * localtest.me (same guard again inside the server script, which also
