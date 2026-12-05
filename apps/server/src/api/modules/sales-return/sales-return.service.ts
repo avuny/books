@@ -204,7 +204,6 @@ export function createSalesReturnService(deps: SalesReturnServiceDeps) {
     console.log(
       "[sales-return dump] " +
         JSON.stringify({
-          deliveryId: delivery.row.id,
           lines: delivery.lines.map((l) => ({ id: l.id, lineNo: l.lineNo, itemId: l.itemId, baseQuantity: l.baseQuantity })),
           moves,
           attributed: [...attributed.entries()].map(([lineId, batches]) => ({ lineId, batches })),
