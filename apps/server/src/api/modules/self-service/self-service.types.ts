@@ -7,7 +7,6 @@ import type {
 import type { SelfServiceErrorCode } from "@avuny/contracts/self-service"
 import type { LeaveErrorCode } from "@avuny/contracts/leave"
 import type { AttendanceErrorCode } from "@avuny/contracts/attendance"
-import type { ExpenseErrorCode } from "@avuny/contracts/expenses"
 import type { EmployeeErrorCode } from "@avuny/contracts/employee"
 import type { Result } from "@avuny/utils"
 import type { HrEmployee, Tx } from "@avuny/db"
@@ -19,6 +18,7 @@ import type {
 } from "../activity-log/activity-log.port.js"
 import type { LeaveService } from "../leave/leave.types.js"
 import type { AttendanceService } from "../attendance/attendance.types.js"
+import type { ExpenseServiceCode } from "../expenses/expenses.types.js"
 import type { ExpensesService } from "../expenses/expenses.types.js"
 import type { EmployeeService } from "../employee/employee.types.js"
 import type { EmployeeRepository } from "../employee/employee.types.js"
@@ -122,13 +122,21 @@ export interface EmployeePort {
  * are surfaced unchanged when a delegated call fails (their own
  * permission, gate, and domain failures — e.g. a leave overlap or an
  * already-checked-in clock-in). The route error maps list exactly the
- * codes each endpoint can return.
+ * codes each endpoint can return. For expenses the union takes the
+ * service-level `ExpenseServiceCode`, not the contracts
+ * `ExpenseErrorCode`: the expenses service also surfaces the two
+ * accounting codes `JOURNAL_NOT_POSTED_MODULE_OFF` (403) and
+ * `JOURNAL_ENTRY_PERIOD_CLOSED` (409) unchanged, and they cannot be
+ * dropped without breaking the passthrough. They cannot arise from
+ * the read-only /me list/balance delegation (posting codes), the same
+ * as the expenses module's own balance route, which lists only its own
+ * codes under the same `Record<ExpenseServiceCode, ...>` cast.
  */
 export type SelfServiceCode =
   | SelfServiceErrorCode
   | LeaveErrorCode
   | AttendanceErrorCode
-  | ExpenseErrorCode
+  | ExpenseServiceCode
   | EmployeeErrorCode
   | RoleErrorCode
 

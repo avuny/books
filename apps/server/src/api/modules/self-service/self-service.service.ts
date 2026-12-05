@@ -1,4 +1,4 @@
-import { fail, ok, type Result } from "@avuny/utils"
+import { fail, ok, type Fail, type Result } from "@avuny/utils"
 import {
   SELF_SERVICE_AUDIT_EVENTS,
   SelfServiceErrorCode,
@@ -188,11 +188,15 @@ export function createSelfServiceService(deps: SelfServiceServiceDeps) {
   /**
    * Owning-service failure passthrough: a delegated call that fails
    * returns its own code and message unchanged (expenses `postEvent`
-   * precedent). The code is already in `SelfServiceCode` because the
-   * union includes every owning module's codes.
+   * precedent). Callers narrow with `if (!res.success)` first, so the
+   * parameter is a `Fail`: `Result`'s `Ok` arm has no `error` field.
+   * The code is in `SelfServiceCode` because the union includes the
+   * owning services' codes — for expenses, the service-level
+   * `ExpenseServiceCode` (contracts codes plus the two accounting
+   * codes the expenses service surfaces unchanged).
    */
-  const propagate = <T>(res: Result<T, SelfServiceCode>) =>
-    fail({ error: res.error as Code, msg: res.msg ?? "Request failed" })
+  const propagate = <T>(res: Fail<SelfServiceCode>) =>
+    fail({ error: res.error, msg: res.msg })
 
   const emptyLeaveSection = (
     employeeId: string,

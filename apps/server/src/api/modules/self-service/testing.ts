@@ -39,7 +39,6 @@ import type {
 import type {
   ProfileChangeRequestListFilters,
   ProfileChangeRequestPatch,
-  SelfServiceRepository,
 } from "./self-service.repository.js"
 import type {
   ActivityLog,
@@ -51,6 +50,7 @@ import type {
   MemberLinkResolver,
   ModuleGate,
   PermissionChecker,
+  SelfServiceRepository,
 } from "./self-service.types.js"
 
 export const SELF_SERVICE_TEST_NOW = new Date("2026-01-01T00:00:00Z")
