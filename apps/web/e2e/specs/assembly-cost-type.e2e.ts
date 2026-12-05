@@ -141,6 +141,22 @@ for (const v of variants) {
       await expect(
         page.getByText(expense.label).filter({ visible: true }).first()
       ).toBeVisible(BOOT)
+      if (v.viewport === mobile) {
+        // On the card the label is code plus name, longer than one line. Measure it rather than
+        // trusting the screenshot: a clipped value is wider than the box it sits in.
+        const accountValue = page
+          .locator("dd")
+          .filter({ hasText: expense.label })
+          .filter({ visible: true })
+          .first()
+        const clipped = await accountValue.evaluate(
+          (element) => element.scrollWidth - element.clientWidth
+        )
+        expect(
+          clipped,
+          "the account label is not clipped on the card"
+        ).toBeLessThanOrEqual(1)
+      }
       await expectClean(page, v.theme === "dark" ? darkExcludes : [])
       await attach(page, testInfo, `list-account-${v.name}`)
 

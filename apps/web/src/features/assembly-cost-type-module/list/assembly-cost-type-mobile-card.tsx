@@ -47,6 +47,8 @@ export function AssemblyCostTypeMobileCard({
         {
           label: copy.expenseAccountLabel,
           value: copy.formatExpenseAccount(costType),
+          // Code plus account name is longer than a card line, and clipping it hides the code.
+          wrap: true,
         },
         { label: copy.statusLabel, value: copy.getStatusLabel(costType) },
       ]}
