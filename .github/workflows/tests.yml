@@ -42,10 +42,20 @@ jobs:
       # The extracted sync engine's tests (pure, no database).
       - run: pnpm --filter @avuny/sync test
 
-      # The module dependency scan test (S1-02). It is run by path on
-      # purpose: the wider server unit suite needs service env this job
-      # does not provide, while this test is pure filesystem + contracts.
-      - run: pnpm --filter @avuny/books-server exec vitest run --project unit src/api/modules/module-deps.test.ts
+      # Server unit specs are run by path on purpose: the wider server unit
+      # suite needs service env this job does not provide. Every file listed
+      # here must run with fakes only, no database and no service env.
+      #
+      # - module-deps.test.ts: the module dependency scan (S1-02).
+      # - attendance.service.spec.ts, leave.service.spec.ts: HR Phase 1 service
+      #   specs. They were red on dev for days while this job only ran the
+      #   dependency scan, so nothing caught it (#479 comment 7427042056). Both
+      #   run on fakes; adding a file that needs env here breaks the job.
+      - run: >-
+          pnpm --filter @avuny/books-server exec vitest run --project unit
+          src/api/modules/module-deps.test.ts
+          src/api/modules/attendance/__tests__/attendance.service.spec.ts
+          src/api/modules/leave/__tests__/leave.service.spec.ts
 
   integration:
     name: API integration tests
