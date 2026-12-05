@@ -68,6 +68,10 @@ jobs:
     name: Emulator preview
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    permissions:
+      contents: read
+      # Lets the temporary Gradle-failure report step comment on the PR.
+      pull-requests: write
     env:
       # Full capture set only when explicitly enabled: it needs the
       # preview-only session hook (owner decision pending in #788).
@@ -175,7 +179,36 @@ jobs:
 
       - name: Build the release APK
         working-directory: apps/mobile
-        run: ./android/gradlew -p android assembleRelease --console=plain --stacktrace
+        # tee keeps the full output in the artifact; pipefail (the
+        # runner's default) fails the step when Gradle fails.
+        run: ./android/gradlew -p android assembleRelease --console=plain --stacktrace 2>&1 | tee "$GITHUB_WORKSPACE/preview-artifacts/gradle-build.log"
+
+      # TEMPORARY debugging aid: the Gradle error text is otherwise
+      # only in the job log. Posts the failure section as a comment
+      # on this PR so it can be read and fixed; remove once green.
+      - name: Report the Gradle failure on the PR
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          LOG="preview-artifacts/gradle-build.log"
+          BODY="preview-artifacts/gradle-failure.md"
+          {
+            echo "## CI diagnostics (run ${{ github.run_id }}) — Gradle build failed"
+            echo ""
+            echo "Temporary debugging aid from the emulator-preview job; removed once the job is green."
+            echo ""
+            echo '```'
+            if [ -f "$LOG" ]; then
+              grep -A 40 "What went wrong" "$LOG" | head -60 || true
+              echo "--- tail ---"
+              tail -30 "$LOG"
+            else
+              echo "gradle-build.log not found (failure was before Gradle)."
+            fi
+            echo '```'
+          } > "$BODY"
+          gh pr comment "${{ github.event.pull_request.number }}" --body-file "$BODY"
 
       - name: Start the test database
         run: docker compose -f apps/server/docker-compose.test.yml up -d --wait
