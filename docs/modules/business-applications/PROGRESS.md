@@ -26,7 +26,7 @@ Legend: [ ] todo · [~] in progress · [x] done · [blocked] blocked · [-] not 
 
 ## Next action
 
-> **P1 (#732)** — Fill `APP_MODULE_CATALOG` and `APP_WIDGET_CATALOG` (`packages/contracts/src/app-catalog/`, contracts slice merged in PR #746) from the audit's mapping: initial General Business seed list = the `ga` modes' `ready.web` destinations plus the global destinations (AUDIT-P0 §9, BA-D7). Catalog contracts precede the seed snapshot; see IMPLEMENTATION-PLAN P1.
+> **P1 (#732), remaining: seed snapshot.** The catalogs are populated from the mode registry (PR open, see verification log): 40 `general.*` application modules and 14 `dashboard.*` widgets, derived from `APP_MODES` (ga modes' `ready.web` destinations + global destinations, BA-D7) and `DASHBOARD_WIDGETS`; navigation fields are derived, only keys/descriptions are authored. Next slice: seed-owned snapshot schema + deterministic sync (`syncCatalog` semantics, AUDIT-P0 §2.1), idempotency/upgrade/retirement tests, and the proof that a seed never touches admin-owned composition.
 
 ## Delivery issue map
 
@@ -110,6 +110,7 @@ None. Implementation deviations require a dated entry before or in the same chan
 | 2026-12-05 | Issue tracking | Re-scoped #618, #622–#626; created #732–#736; closed static #619 completed and #620/#621 superseded | See tracker #626 |
 | 2026-12-05 | P0 repository audit | PR #748 merged `docs/modules/business-applications/AUDIT-P0.md` (head 6509f9b7, evidence base `dev` at 14c9b58d5); audit only, no code/schema/seed changes | Complete; accepted as the planning evidence base (#618 comment, 2026-12-05 10:19 EET) |
 | 2026-12-05 | Documentation baseline | PR #737 merged; SPEC cites the audit, ADR-2026-12-05 records BA-D1..BA-D11, DECISIONS-OPEN tracks BA-OPEN-1..4 | Baseline on dev |
+| 2026-12-05 | P1 catalog population (#732, slice 1) | `APP_MODULE_CATALOG` (40 entries) and `APP_WIDGET_CATALOG` (14) derived in `packages/contracts/src/app-catalog/catalog.ts`; 27 contract tests pass (930 in the package); no seed/schema changes yet | Awaits PR merge; seed snapshot slice remains |
 
 ## Blockers
 

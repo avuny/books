@@ -1,4 +1,11 @@
-import { MODULES } from "../modules/registry.js"
+import { MODULES, type Localized } from "../modules/registry.js"
+import { APP_MODES, GLOBAL_DESTINATIONS } from "../modes/registry.js"
+import { DASHBOARD_WIDGETS } from "../dashboard/widgets.js"
+import type { DashboardWidgetId } from "../dashboard/constants.js"
+import {
+  dashboardTranslationsAr,
+  dashboardTranslationsEn,
+} from "../dashboard/locales/index.js"
 import type { ModuleKey } from "../modules/derive.js"
 import type { ProductModuleKey } from "../modules/product-modules.js"
 import { PERMISSION_CATALOG } from "../role/permission-catalog.js"
@@ -22,19 +29,152 @@ import type {
   AppWidgetCatalogEntry,
 } from "./types.js"
 
-/**
- * THE code-owned application-module catalog (SPEC 5.1). Add, retire or change
- * entries HERE; the seed synchronizes the database snapshot from this list and
- * never hard-deletes a removed key (SPEC 5.3).
- *
- * EMPTY until the P0 audit (#618) confirms the mapping between resource
- * modules, destinations and catalog entries. The validators below already
- * enforce every rule the seed relies on, and tests exercise them with fixtures.
- */
-export const APP_MODULE_CATALOG: readonly AppModuleCatalogEntry[] = []
+/* ---------- catalog-only fields, per destination / widget ---------- */
 
-/** THE code-owned widget catalog (SPEC 5.2). Same seed and retirement rules. */
-export const APP_WIDGET_CATALOG: readonly AppWidgetCatalogEntry[] = []
+interface AppModuleDetails {
+  /** Stable namespaced key. Route-derived where unambiguous; never reused. */
+  key: string
+  description: Localized
+}
+
+const d = (key: string, en: string, ar: string): AppModuleDetails => ({
+  key,
+  description: { en, ar },
+})
+
+const APP_MODULE_DETAILS: Readonly<Record<string, AppModuleDetails>> = {
+  "inventory.items": d("general.items", "Catalog of items you buy, sell or keep in stock.", "كتالوج الأصناف التي تشتريها أو تبيعها أو تحتفظ بها في المخزون."),
+  "inventory.item-categories": d("general.item-categories", "Groups that classify items.", "مجموعات لتصنيف الأصناف."),
+  "inventory.units": d("general.units", "Units of measure for item quantities.", "وحدات قياس كميات الأصناف."),
+  "inventory.unit-collections": d("general.unit-collections", "Named sets of related units of measure.", "مجموعات مسماة من وحدات القياس المترابطة."),
+  "inventory.warehouses": d("general.warehouses", "Warehouses and locations that hold stock.", "المستودعات والمواقع التي تحتفظ بالمخزون."),
+  "inventory.stock-movements": d("general.stock-movements", "History of stock moving in, out and between warehouses.", "سجل حركة المخزون داخل المستودعات وخارجها وبينها."),
+  "inventory.adjustments": d("general.inventory-adjustments", "Corrections that set counted stock on record.", "تصحيحات تثبت الكميات المعدودة في السجلات."),
+  "inventory.transfers": d("general.inventory-transfers", "Moves of stock between warehouses.", "نقل المخزون بين المستودعات."),
+  "inventory.boms": d("general.boms", "Bills of materials that define what an assembly consumes.", "قوائم المواد التي تحدد ما تستهلكه عملية التجميع."),
+  "inventory.assembly-orders": d("general.assembly-orders", "Orders that build items from their bills of materials.", "أوامر تجميع الأصناف من قوائم موادها."),
+  "inventory.assembly-cost-types": d("general.assembly-cost-types", "Cost categories used when costing assemblies.", "فئات التكاليف المستخدمة في احتساب تكلفة التجميع."),
+  "sales.customers": d("general.customers", "Customer records with contacts and balances.", "سجلات العملاء مع جهات الاتصال والأرصدة."),
+  "sales.orders": d("general.sales-orders", "Orders customers placed, before invoicing.", "طلبات العملاء قبل الفوترة."),
+  "sales.invoices": d("general.sales-invoices", "Invoices issued to customers.", "الفواتير الصادرة للعملاء."),
+  "sales.credit-notes": d("general.sales-credit-notes", "Credit notes that reduce what customers owe.", "إشعارات الدائن التي تخفّض ما يستحق على العملاء."),
+  "sales.customer-payments": d("general.customer-payments", "Payments received from customers.", "المدفوعات المستلمة من العملاء."),
+  "purchasing.vendors": d("general.vendors", "Vendor records with contacts and balances.", "سجلات الموردين مع جهات الاتصال والأرصدة."),
+  "purchasing.orders": d("general.purchase-orders", "Orders placed with vendors, before billing.", "الطلبات المقدمة إلى الموردين قبل الفوترة."),
+  "purchasing.bills": d("general.vendor-bills", "Bills received from vendors.", "الفواتير المستلمة من الموردين."),
+  "purchasing.vendor-payments": d("general.vendor-payments", "Payments made to vendors.", "المدفوعات المسددة إلى الموردين."),
+  "crm.leads": d("general.leads", "Potential customers before they qualify.", "العملاء المحتملون قبل تأهيلهم."),
+  "crm.opportunities": d("general.opportunities", "Qualified deals in the sales pipeline.", "الصفقات المؤهلة في مسار المبيعات."),
+  "crm.follow-ups": d("general.follow-ups", "CRM activities and follow-up tasks.", "أنشطة إدارة العملاء ومهام المتابعة."),
+  "crm.campaigns": d("general.campaigns", "Marketing campaigns and their outreach.", "الحملات التسويقية وأنشطة التواصل الخاصة بها."),
+  "people.employees": d("general.employees", "Employee records and HR master data.", "سجلات الموظفين وبيانات الموارد البشرية الأساسية."),
+  "people.departments": d("general.departments", "Departments in the organization structure.", "الأقسام في الهيكل التنظيمي."),
+  "people.positions": d("general.positions", "Job positions employees can hold.", "المناصب الوظيفية التي يشغلها الموظفون."),
+  "people.attendance": d("general.attendance", "Daily attendance records.", "سجلات الحضور اليومية."),
+  "people.shifts": d("general.shifts", "Work shifts and schedules.", "الورديات وجداول العمل."),
+  "people.holidays": d("general.holidays", "Holiday calendar used by leave and attendance.", "تقويم العطلات المستخدم في الإجازات والحضور."),
+  "people.leave-requests": d("general.leave-requests", "Leave requests and their approval.", "طلبات الإجازة والموافقة عليها."),
+  "people.leave-types": d("general.leave-types", "Kinds of leave employees can request.", "أنواع الإجازات التي يمكن للموظفين طلبها."),
+  "global.overview": d("general.overview", "Organization overview and dashboard.", "نظرة عامة على المؤسسة ولوحة المعلومات."),
+  "global.settings": d("general.settings", "Organization settings.", "إعدادات المؤسسة."),
+  "global.plan": d("general.plan", "Subscription plan and billing.", "خطة الاشتراك والفوترة."),
+  "global.suite-controls": d("general.suite-controls", "Suites and feature switches for the organization.", "الوحدات ومفاتيح الميزات للمؤسسة."),
+  "global.members": d("general.members", "People who belong to the organization and their roles.", "أعضاء المؤسسة وأدوارهم."),
+  "global.roles": d("general.roles", "Roles and the permissions each role grants.", "الأدوار والصلاحيات التي يمنحها كل دور."),
+  "global.invitations": d("general.invitations", "Invitations sent to join the organization.", "الدعوات المرسلة للانضمام إلى المؤسسة."),
+  "global.tax": d("general.tax", "Tax codes and rates used on documents.", "رموز ومعدلات الضريبة المستخدمة في المستندات."),
+}
+
+const w = (en: string, ar: string): { description: Localized } => ({
+  description: { en, ar },
+})
+
+const APP_WIDGET_DETAILS: Readonly<Record<DashboardWidgetId, { description: Localized }>> = {
+  income: w("Total income for the selected period.", "إجمالي الإيرادات للفترة المحددة."),
+  expenses: w("Total expenses for the selected period.", "إجمالي المصروفات للفترة المحددة."),
+  net_profit: w("Income minus expenses for the selected period.", "الإيرادات ناقص المصروفات للفترة المحددة."),
+  cash_on_hand: w("Current balance across cash and bank accounts.", "الرصيد الحالي عبر الحسابات النقدية والبنكية."),
+  sales: w("Sales invoiced in the selected period.", "المبيعات المفوترة في الفترة المحددة."),
+  purchases: w("Purchases billed in the selected period.", "المشتريات المفوترة في الفترة المحددة."),
+  main_chart: w("Monthly income and expenses over time.", "الإيرادات والمصروفات الشهرية عبر الزمن."),
+  receivables: w("What customers still owe, by age.", "ما لا يزال مستحقًا على العملاء حسب مدة التأخر."),
+  payables: w("What you still owe vendors, by age.", "ما لا يزال مستحقًا للموردين حسب مدة التأخر."),
+  cash_breakdown: w("Balance of each cash and bank account.", "رصيد كل حساب نقدي وبنكي."),
+  attention: w("Records that need action, like drafts and overdue invoices.", "السجلات التي تحتاج إلى إجراء، مثل المسودات والفواتير المتأخرة."),
+  stock_snapshot: w("Stock alerts: items below reorder point or out of stock.", "تنبيهات المخزون: أصناف دون حد إعادة الطلب أو نفدت من المخزون."),
+  stock_value: w("Total value of stock on hand.", "القيمة الإجمالية للمخزون المتاح."),
+  recent_activity: w("Latest business documents and payments.", "أحدث المستندات والمدفوعات."),
+}
+
+/* ---------- derivation: navigation fields come from the registries ---------- */
+
+function deriveAppModuleCatalog(): AppModuleCatalogEntry[] {
+  const out: AppModuleCatalogEntry[] = []
+  const claimed = new Set<string>()
+  // BA-D7: the `ga` modes' shipped destinations, then the global destinations.
+  // Beta/planned modes (POS, accounting) join when their mode graduates.
+  const sources = [
+    ...APP_MODES.filter((m) => m.status === "ga").flatMap((mode) =>
+      mode.destinations.map((dest) => ({ layout: mode.layout, dest }))
+    ),
+    ...GLOBAL_DESTINATIONS.map((dest) => ({ layout: "standard" as const, dest })),
+  ]
+  for (const { layout, dest } of sources) {
+    const details = APP_MODULE_DETAILS[dest.id]
+    if (!dest.ready.web) {
+      // Planned destinations are not selectable (SPEC 4.1). They join the
+      // catalog only when the page, its data and its tests ship.
+      if (details)
+        throw new Error(`app-catalog: details for unshipped destination ${dest.id}`)
+      continue
+    }
+    if (!details)
+      throw new Error(`app-catalog: destination ${dest.id} has no catalog details`)
+    claimed.add(dest.id)
+    out.push({
+      key: details.key,
+      label: dest.label,
+      description: details.description,
+      icon: dest.icon,
+      route: dest.route,
+      modules: [dest.module],
+      permissionKeys: dest.permissionKeys,
+      requiredFeatures: dest.requiredFeatures,
+      ready: { web: dest.ready.web, mobile: dest.ready.mobile },
+      status: "released",
+      layouts: layout === "pos" ? ["pos"] : undefined,
+    })
+  }
+  for (const id of Object.keys(APP_MODULE_DETAILS)) {
+    if (!claimed.has(id))
+      throw new Error(`app-catalog: details name unknown destination ${id}`)
+  }
+  return out
+}
+
+const kebab = (id: string): string => id.replace(/_/g, "-")
+
+function deriveAppWidgetCatalog(): AppWidgetCatalogEntry[] {
+  return DASHBOARD_WIDGETS.map((widget) => {
+    const details = APP_WIDGET_DETAILS[widget.id]
+    if (!details)
+      throw new Error(`app-catalog: widget ${widget.id} has no catalog details`)
+    return {
+      key: `dashboard.${kebab(widget.id)}`,
+      // Labels are the code-owned locale entries both clients already render.
+      label: {
+        en: dashboardTranslationsEn.widgets[widget.id],
+        ar: dashboardTranslationsAr.widgets[widget.id],
+      },
+      description: details.description,
+      handler: `dashboard.${kebab(widget.id)}`,
+      access: widget.access,
+      ready: { web: true, mobile: false },
+      sizes: [widget.size],
+      status: "released",
+    }
+  })
+}
 
 /* ---------- derivation: ownership is computed, never copied ---------- */
 
@@ -231,6 +371,44 @@ export function validateAppWidgetCatalog(
       add(`unknown status ${entry.status}`)
   }
   return out
+}
+
+/**
+ * THE code-owned application-module catalog (SPEC 5.1). One entry per shipped
+ * mode destination: the route, labels, icon, permissions and readiness are
+ * DERIVED from `APP_MODES` so navigation can never drift from the catalog,
+ * and only the catalog-only fields (key, description) live in
+ * APP_MODULE_DETAILS below. A destination that ships without a details row -
+ * or a details row without a shipped destination - fails at load time.
+ * The seed list follows BA-D7: `ready.web` destinations of the `ga` modes
+ * plus the global destinations (org overview, settings, members, ...), which
+ * are part of the General Business surface. POS is `beta` and accounting is
+ * `planned`, so their destinations join when their mode graduates. Keys stay
+ * `general.*` until a real industry domain ships (AUDIT-P0 section 4):
+ * gym/clinic keys are validated out because their routes do not exist.
+ *
+ * The seed synchronizes the database snapshot from this list and never
+ * hard-deletes a removed key (SPEC 5.3).
+ */
+export const APP_MODULE_CATALOG: readonly AppModuleCatalogEntry[] =
+  deriveAppModuleCatalog()
+
+/** THE code-owned widget catalog (SPEC 5.2). Same seed and retirement rules. */
+export const APP_WIDGET_CATALOG: readonly AppWidgetCatalogEntry[] =
+  deriveAppWidgetCatalog()
+
+/* ---------- load-time guard: a broken catalog fails every consumer ---------- */
+
+const shippedProblems = [
+  ...validateAppModuleCatalog(),
+  ...validateAppWidgetCatalog(),
+]
+if (shippedProblems.length > 0) {
+  throw new Error(
+    `app-catalog: the shipped catalog is invalid: ${shippedProblems
+      .map((p) => `${p.path} ${p.problem}`)
+      .join("; ")}`
+  )
 }
 
 /* ---------- deterministic catalog version (SPEC 5.3 rule 1) ---------- */

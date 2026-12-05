@@ -12,6 +12,16 @@ import type {
   AppModuleCatalogEntry,
   AppWidgetCatalogEntry,
 } from "./types.js"
+import { APP_MODES, GLOBAL_DESTINATIONS } from "../modes/registry.js"
+import {
+  DASHBOARD_WIDGET_IDS,
+  DASHBOARD_WIDGET_SIZES,
+} from "../dashboard/constants.js"
+import { DASHBOARD_WIDGETS } from "../dashboard/widgets.js"
+import {
+  dashboardTranslationsAr,
+  dashboardTranslationsEn,
+} from "../dashboard/locales/index.js"
 
 const validModule = (): AppModuleCatalogEntry => ({
   key: "general.items",
@@ -37,11 +47,81 @@ const validWidget = (): AppWidgetCatalogEntry => ({
 })
 
 describe("shipped catalogs", () => {
-  it("validate clean (empty until #618 confirms the mapping)", () => {
+  it("the populated catalogs validate clean", () => {
     expect(validateAppModuleCatalog()).toEqual([])
     expect(validateAppWidgetCatalog()).toEqual([])
-    expect(APP_MODULE_CATALOG).toEqual([])
-    expect(APP_WIDGET_CATALOG).toEqual([])
+    expect(APP_MODULE_CATALOG.length).toBeGreaterThan(0)
+    expect(APP_WIDGET_CATALOG).toHaveLength(DASHBOARD_WIDGET_IDS.length)
+  })
+
+  it("covers the BA-D7 seed list exactly, derived not copied", () => {
+    // ga modes' ready.web destinations plus the global destinations.
+    const shipped = [
+      ...APP_MODES.filter((m) => m.status === "ga").flatMap((mode) =>
+        mode.destinations
+          .filter((d) => d.ready.web)
+          .map((d) => ({ layout: mode.layout, d }))
+      ),
+      ...GLOBAL_DESTINATIONS.map((d) => ({ layout: "standard" as const, d })),
+    ]
+    expect(APP_MODULE_CATALOG).toHaveLength(shipped.length)
+    for (const { layout, d } of shipped) {
+      const entry = APP_MODULE_CATALOG.find((e) => e.route === d.route)
+      expect(entry, `destination ${d.id}`).toBeDefined()
+      expect(entry!.label).toEqual(d.label)
+      expect(entry!.icon).toBe(d.icon)
+      expect(entry!.modules).toEqual([d.module])
+      expect(entry!.permissionKeys).toEqual(d.permissionKeys)
+      expect(entry!.requiredFeatures).toEqual(d.requiredFeatures)
+      expect(entry!.ready).toEqual({ web: d.ready.web, mobile: d.ready.mobile })
+      expect(entry!.status).toBe("released")
+      expect(entry!.layouts).toEqual(layout === "pos" ? ["pos"] : undefined)
+    }
+  })
+
+  it("keeps beta and planned destinations out until they ship (SPEC 4.1, BA-D7)", () => {
+    const excluded = [
+      // beta modes (POS) are not part of the initial General Business seed list
+      ...APP_MODES.filter((m) => m.status !== "ga").flatMap((mode) => mode.destinations),
+      // planned destinations inside ga modes
+      ...APP_MODES.filter((m) => m.status === "ga").flatMap((mode) =>
+        mode.destinations.filter((d) => !d.ready.web)
+      ),
+    ]
+    expect(excluded.length).toBeGreaterThan(0)
+    for (const d of excluded) {
+      expect(
+        APP_MODULE_CATALOG.some((e) => e.route === d.route),
+        `destination ${d.id} must not be selectable yet`
+      ).toBe(false)
+    }
+  })
+
+  it("stays general.* until a real industry domain ships (AUDIT-P0 section 4)", () => {
+    for (const entry of APP_MODULE_CATALOG) {
+      expect(entry.key.startsWith("general.")).toBe(true)
+    }
+  })
+
+  it("covers every dashboard widget, derived not copied", () => {
+    for (const widget of DASHBOARD_WIDGETS) {
+      const kebab = widget.id.replace(/_/g, "-")
+      const entry = APP_WIDGET_CATALOG.find((e) => e.key === `dashboard.${kebab}`)
+      expect(entry, `widget ${widget.id}`).toBeDefined()
+      expect(entry!.handler).toBe(`dashboard.${kebab}`)
+      expect(entry!.access).toEqual(widget.access)
+      expect(entry!.sizes).toEqual([widget.size])
+      expect(entry!.sizes.every((s) => DASHBOARD_WIDGET_SIZES.includes(s))).toBe(true)
+      expect(entry!.status).toBe("released")
+      expect(entry!.ready).toEqual({ web: true, mobile: false })
+      // Labels are the locale entries both clients render.
+      expect(entry!.label.en).toBe(dashboardTranslationsEn.widgets[widget.id])
+      expect(entry!.label.ar).toBe(dashboardTranslationsAr.widgets[widget.id])
+    }
+  })
+
+  it("has a stable version hash for the same catalog", () => {
+    expect(appCatalogVersion()).toBe(appCatalogVersion())
   })
 })
 
