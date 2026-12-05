@@ -487,7 +487,9 @@ describe("org-structure service", () => {
       departments: [
         makeDepartmentRow({ nameEn: "Zebra Dept" }),
         makeDepartmentRow({
-          id: "department-2",
+          // The options cursor carries a uuid id, so a non-uuid id is rejected
+          // and page 2 repeats page 1.
+          id: "00000000-0000-4000-9000-00000000d002",
           code: "TEST-DEPT-002",
           nameEn: "Apple Dept",
           nameAr: "تفاح",
@@ -989,6 +991,7 @@ describe("org-structure service", () => {
       id: "employee-2",
       code: "HR-EMP-000002",
       firstNameEn: "Grace",
+      lastNameEn: "Hopper",
       departmentId: "dept-1",
       managerId: "employee-1",
     })

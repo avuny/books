@@ -10,16 +10,7 @@ export default defineConfig({
         test: {
           name: "unit",
           include: ["src/**/*.{test,spec}.ts"],
-          exclude: [
-            "src/**/*.int.test.ts",
-            "**/node_modules/**",
-            // Red only when the whole project runs in one process: fixture state shared
-            // between tests, tracked in #766 with the failing names. Remove these three
-            // lines in the PR that fixes them; do not add a fourth.
-            "src/api/modules/accounting/accounting.service.spec.ts",
-            "src/api/modules/employee/__tests__/employee.service.spec.ts",
-            "src/api/modules/org-structure/__tests__/org-structure.service.spec.ts",
-          ],
+          exclude: ["src/**/*.int.test.ts", "**/node_modules/**"],
           // The app's config schema requires these names to exist even when a test never opens a
           // connection, so the whole project can run in the Unit tests job (#479). The values are
           // the committed test defaults from .env.test.example: not secrets, and the database URL
