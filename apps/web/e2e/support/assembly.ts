@@ -68,7 +68,7 @@ export async function createExpenseAccount(
     request,
     account,
     "POST",
-    `/organizations/${orgId}/accounts`,
+    `/accounting/organizations/${orgId}/accounts`,
     { code, name, type: "EXPENSE" }
   )
   return { id: created.id, label: `${created.code} ${created.name}` }
