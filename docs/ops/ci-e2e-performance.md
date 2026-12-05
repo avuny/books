@@ -38,7 +38,44 @@ was 30 minutes and the test limit was Playwright's 30-second default:
 
 Their assertions were right; they were being killed on the clock.
 
-## The stopgaps, and why they are labelled that way
+## Measured per-file cost (5 December 2026)
+
+Taken from the Playwright JSON in run 47477331197 (`dab84b89`): shard 1 job 145539800139, shard 2
+job 145539799803. Test time only, summed from each test's result durations, so it excludes the
+database reset, the builds and the browser install.
+
+Shard 1 held 37 files and 38.3 minutes of tests. Shard 2 held 17 files and 19.9 minutes.
+
+| File | Test time |
+|---|---|
+| `assembly-order.e2e.ts` | 462s |
+| `dashboard-matrix.e2e.ts` | 281s |
+| `purchasing-tax.e2e.ts` | 270s |
+| `assembly-order-reports.e2e.ts` | 240s |
+| `bill-of-materials.e2e.ts` | 188s |
+| `sales-order-tax.e2e.ts` | 174s |
+| `tax.e2e.ts` | 150s |
+| `assembly-cost-type.e2e.ts` | 143s |
+| `hr-attendance.e2e.ts` | 118s |
+| `hr-leave.e2e.ts`, `dialog-layouts.e2e.ts` | 97s each |
+| the six `data-import-*-update` specs | 47-54s each |
+
+The long pole is no longer the data-import journeys the earlier section names. It is the screenshot
+matrices, and they are uniform: all 16 tests in `assembly-order.e2e.ts` take 23-37 seconds, so the
+cost is per test rather than a cold start. Each variant of each test creates an organization, seeds
+it through about ten API creates, and then runs two to four navigations, two axe scans and three to
+five screenshots.
+
+### Why two shards were lopsided
+
+Playwright splits the ordered test list into contiguous chunks of equal test count, not equal
+duration. The alphabet's first half carries every assembly and dashboard matrix, so shard 1 got 38.3
+minutes of tests against shard 2's 19.9. Reproducing that contiguous split from the measured
+durations predicts a longest shard of 25.1 minutes at three shards, 19.8 at four and 17.5 at five;
+the prediction for two shards (38.0 / 20.0) matches the run, which is why the shard count is the
+lever rather than the worker count. The workflow now runs four.
+
+
 
 Khaled's preference is faster tests, not higher limits. Two limit changes are in place so PRs do not
 stall while the real work happens, and both link to #644:
@@ -51,7 +88,9 @@ Neither is the fix. Both go back to 30 when the suite is reliably under 12 minut
 ## The fix (#644)
 
 1. Cache `~/.cache/ms-playwright` keyed on the `@playwright/test` version.
-2. Shard the suite (`--shard=N/M`) and raise `workers` from 2 towards the runner's 4 vCPU.
+2. Shard the suite (`--shard=N/M`), sized from measured test time rather than test count, and raise
+   `workers` from 2 towards the runner's 4 vCPU. Four shards as of 5 December; workers stay at 2
+   because four fails the import staging step (#700).
 3. Make the three journeys cheaper: seed through the API where the UI is not the subject, drop steps
    no assertion needs.
 4. Then restore the limits.
