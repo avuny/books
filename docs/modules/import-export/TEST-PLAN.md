@@ -50,7 +50,7 @@ Rule: every phase adds tests before its gate; no phase gate passes on manual che
 | AC24 | int: download without auth 401, other org 404, expired 410 | 5 |
 | AC25 | unit: en/ar key parity test; e2e in RTL | every UI phase |
 | AC26 | int: forced internal failures return generic message, no stack (`import-error.int.test.ts`) | 4 |
-| AC27 | int: second job on same `lock_key` while PROCESSING returns `IMPORT_LOCKED` | 4 |
+| AC27 | int: second job on same `lock_key` while PROCESSING returns `IMPORT_LOCKED` (`import-lock.int.test.ts`) | 4 |
 | AC28 | int: remove permission mid-job, next advance sets PAUSED `PERMISSION_REVOKED` | 4 |
 | AC29 | perf: 50,000 row export, checksum equals independently computed hash | 15 (CSV first in 5 at 5,000) |
 | AC30 | CI docs check: PROGRESS.md and REGISTRY row updated in each phase PR (reviewer checklist) | all |
