@@ -27,6 +27,13 @@ ARTIFACTS="$ROOT/preview-artifacts"
 mkdir -p "$ARTIFACTS/screenshots"
 cd "$ROOT"
 
+# Marker written before anything else that can fail: if a later
+# diagnostic comment contains script-start.txt, this script ran;
+# if it does not, the emulator-runner action failed before running
+# the script at all (run 47539378202: the emulator step failed in
+# 58s with no server.log, so it was unclear which side failed).
+echo "script started at $(date -u +%FT%TZ), RUNNER_TEMP=${RUNNER_TEMP:-<unset>}" > "$ARTIFACTS/script-start.txt"
+
 SERVER_PID=""
 cleanup() {
   if [ -n "$SERVER_PID" ]; then
@@ -37,6 +44,13 @@ trap cleanup EXIT
 
 echo "== preview: seed manifest (redacted) =="
 if [ ! -f "${RUNNER_TEMP:-/tmp}/preview-seed.json" ]; then
+  {
+    echo "preview-seed.json missing under RUNNER_TEMP=${RUNNER_TEMP:-<unset>}"
+    echo "--- RUNNER_TEMP listing ---"
+    ls -la "${RUNNER_TEMP:-/tmp}" 2>&1 | head -20
+    echo "--- /tmp listing ---"
+    ls -la /tmp/preview-seed.json 2>&1
+  } | tee "$ARTIFACTS/manifest-check.txt"
   echo "preview-seed.json is missing — the seed step did not run" >&2
   exit 1
 fi
