@@ -4,6 +4,7 @@ import { currencyMinorUnitExponent } from "@avuny/contracts/accounting"
 import { accountingService } from "../accounting/index.js"
 import { db } from "../../db.js"
 import { permissionChecker } from "../role/index.js"
+import { config } from "../../config.js"
 import { isModuleEnabled } from "../../module-gate.js"
 import { DESCRIPTORS, descriptorTargets } from "./descriptors/index.js"
 import { createEntityWriters } from "./writers.js"
@@ -52,7 +53,10 @@ export function getDataExchangeService(): DataExchangeService {
   return (_service ??= createDataExchangeService({
     repository: getDataExchangeRepository(),
     permissions: permissionChecker,
-    moduleEnabled: (orgId, suite) => isModuleEnabled(orgId, suite),
+    // Same switch as the route-group gate: off in tests and local, so existing suites keep their
+    // behaviour. On in production (config.ts default).
+    moduleEnabled: async (orgId, suite) =>
+      config.API_MODULE_GATE === "off" ? true : isModuleEnabled(orgId, suite),
     entities: DESCRIPTORS.map((d) => ({ key: d.key, label: d.label })),
     targets: descriptorTargets,
     existingKeys: createExistingKeys(db),

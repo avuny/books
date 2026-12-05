@@ -1,7 +1,7 @@
 import { createRoute } from "@hono/zod-openapi"
 import { z } from "@avuny/zod"
 import { createOpenAPIRouter, getRequestLocale, handleResult } from "@avuny/hono"
-import { globalErrorResponses, type ErrorMeta } from "@avuny/utils"
+import { globalErrorResponses } from "@avuny/utils"
 import {
   DataExchangeErrorCode as Code,
   CreateImportJobBodySchema,
@@ -21,7 +21,7 @@ const rawErrorMap = {
   IMPORT_TOO_MANY_OPEN_JOBS: errors.IMPORT_TOO_MANY_OPEN_JOBS,
 } as const
 
-const errorMap = rawErrorMap as Record<Code | "MODULE_NOT_ENABLED", ErrorMeta>
+const errorMap = rawErrorMap as Record<Code | "MODULE_NOT_ENABLED", (typeof rawErrorMap)[keyof typeof rawErrorMap]>
 
 export const createImportJobRoute = ({ service, requireAuth }: RouteDeps) => {
   const router = createOpenAPIRouter()

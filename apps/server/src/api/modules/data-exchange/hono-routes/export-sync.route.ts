@@ -1,7 +1,7 @@
 import { createRoute } from "@hono/zod-openapi"
 import { z } from "@avuny/zod"
 import { createOpenAPIRouter, getRequestLocale, handleResult } from "@avuny/hono"
-import { globalErrorResponses, type ErrorMeta } from "@avuny/utils"
+import { globalErrorResponses } from "@avuny/utils"
 import {
   DataExchangeErrorCode as Code,
   ExportSyncResponseSchema,
@@ -21,7 +21,7 @@ const rawErrorMap = {
   EXPORT_TOO_LARGE: errors.EXPORT_TOO_LARGE,
 } as const
 
-const errorMap = rawErrorMap as Record<Code | "MODULE_NOT_ENABLED", ErrorMeta>
+const errorMap = rawErrorMap as Record<Code | "MODULE_NOT_ENABLED", (typeof rawErrorMap)[keyof typeof rawErrorMap]>
 
 export const exportSyncRoute = ({ service, requireAuth }: RouteDeps) => {
   const router = createOpenAPIRouter()
