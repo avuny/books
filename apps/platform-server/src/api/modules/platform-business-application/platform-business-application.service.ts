@@ -24,6 +24,7 @@ import {
   PLATFORM_AUDIT_ACTIONS,
   PlatformBusinessApplicationErrorCode as Code,
   validateBaVersionComposition,
+  withSnapshotRowStatus,
   type BaApplicationSummary,
   type BaModeUpsert,
   type BaSectionUpsert,
@@ -1337,18 +1338,36 @@ async function loadCurrentCatalogSnapshot(db: DB): Promise<{
   if (!snap) return null
   const [modules, widgets] = await Promise.all([
     db
-      .select({ entry: appCatalogSnapshotModules.entry })
+      .select({
+        entry: appCatalogSnapshotModules.entry,
+        status: appCatalogSnapshotModules.status,
+      })
       .from(appCatalogSnapshotModules)
       .where(eq(appCatalogSnapshotModules.snapshotId, snap.id)),
     db
-      .select({ entry: appCatalogSnapshotWidgets.entry })
+      .select({
+        entry: appCatalogSnapshotWidgets.entry,
+        status: appCatalogSnapshotWidgets.status,
+      })
       .from(appCatalogSnapshotWidgets)
       .where(eq(appCatalogSnapshotWidgets.snapshotId, snap.id)),
   ])
+  // The row is the source of truth for status: a carried-forward key is
+  // retired in its row while its payload still says released (SPEC 5.3 rule 6).
   return {
     id: snap.id,
-    modules: modules.map((r) => r.entry as AppModuleCatalogEntry),
-    widgets: widgets.map((r) => r.entry as AppWidgetCatalogEntry),
+    modules: modules.map((r) =>
+      withSnapshotRowStatus(
+        r.entry as AppModuleCatalogEntry,
+        r.status as AppModuleCatalogEntry["status"]
+      )
+    ),
+    widgets: widgets.map((r) =>
+      withSnapshotRowStatus(
+        r.entry as AppWidgetCatalogEntry,
+        r.status as AppWidgetCatalogEntry["status"]
+      )
+    ),
   }
 }
 

@@ -268,6 +268,20 @@ export interface BaVersionComposition {
 }
 
 /**
+ * Folds a catalog-snapshot ROW's status into its entry payload (#733, SPEC 5.3
+ * rule 6). The row is the source of truth for status: a key carried forward
+ * after removal from code is `retired` in its row while the payload still
+ * says `released` (that is how code defined it when it shipped). The payload
+ * is the source for everything else.
+ */
+export function withSnapshotRowStatus<T extends { status: string }>(
+  entry: T,
+  rowStatus: T["status"]
+): T {
+  return { ...entry, status: rowStatus }
+}
+
+/**
  * Validates a full draft composition against a catalog (SPEC 6.2,
  * issue #733 scope 8). At publish time the catalog is the pinned snapshot
  * generation (SPEC 5.3); the editor validates against the live code catalog
