@@ -16,6 +16,7 @@ import {
 } from "./plan.seed.js"
 import { syncSystemRoles } from "./modules/role/role.seed.js"
 import { seedSidebar } from "./modules/sidebar/sidebar.seed.js"
+import { syncAppCatalogSnapshots } from "./modules/business-applications/app-catalog.seed.js"
 import { syncSystemUnits } from "./modules/unit/unit.seed.js"
 import { syncUnitConversions } from "./modules/unit-conversion/unit-conversion.seed.js"
 
@@ -25,6 +26,7 @@ import { syncUnitConversions } from "./modules/unit-conversion/unit-conversion.s
 // module is added.
 console.log("roles:", await syncSystemRoles(db))
 console.log("sidebar:", await seedSidebar({ db }))
+console.log("app-catalog:", await syncAppCatalogSnapshots(db))
 console.log("units:", await syncSystemUnits(db))
 console.log("unit-conversions:", await syncUnitConversions(db))
 console.log(
