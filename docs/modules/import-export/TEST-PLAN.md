@@ -27,7 +27,7 @@ Rule: every phase adds tests before its gate; no phase gate passes on manual che
 | AC3 | int: run job twice with the same file and `lock_key` or new job in UPSERT: zero new records (new-job UPSERT part: `import-roundtrip.int.test.ts`); external id unique constraint | 6 |
 | AC4 | int: fault injection between claim and finish (throw after service commit, before row DONE); retry yields exactly one record via external id/idempotency | 4 |
 | AC5 | int + e2e: ambiguous party name blocks the row; reference map resolves; job proceeds | 6, 8 |
-| AC6 | int: user with `import:item` and no `create:item` gets row failures `FORBIDDEN` | 7 |
+| AC6 | int: user with `import:item` and no `create:item` cannot create an import job (`DATA_EXCHANGE_FORBIDDEN` at job creation, not per-row failures: `import-permissions.int.test.ts`); UPSERT also requires `update:item` | 7 |
 | AC7 | int: org A export never contains org B rows; field level permission omits cost fields | 5 |
 | AC8 | unit + int: neutralizer on CSV and XLSX output (`=`, `+`, `-`, `@`, tab, CR) | 5, 10 |
 | AC9 | int: export items CSV, re-import UPSERT, preview shows all UNCHANGED | 7 |
