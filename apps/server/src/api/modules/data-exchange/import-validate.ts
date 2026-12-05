@@ -192,7 +192,7 @@ export function validateRow(a: ValidateRowArgs): ValidatedRow {
       if (!changed) action = "UNCHANGED"
     }
   }
-  const checked = action === "UPDATE" && a.descriptor.validateUpdate ? a.descriptor.validateUpdate(input) : a.descriptor.validate(input)
+  const checked = (action === "UPDATE" || action === "UNCHANGED") && a.descriptor.validateUpdate ? a.descriptor.validateUpdate(input) : a.descriptor.validate(input)
   if (!checked.ok) {
     for (const i of checked.issues) {
       issues.push({ field: i.field || null, code: "IMPORT_FIELD_INVALID", severity: "error", params: { message: i.message } })

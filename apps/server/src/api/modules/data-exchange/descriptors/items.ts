@@ -1,4 +1,4 @@
-import { CreateItemSchema } from "@avuny/contracts"
+import { CreateItemSchema, UpdateItemSchema } from "@avuny/contracts"
 import { makeDescriptor, money, t } from "./make.js"
 
 const low = (v: unknown) => (typeof v === "string" ? v.trim().toLowerCase() : "")
@@ -77,6 +77,10 @@ export const itemsDescriptor = makeDescriptor({
     { field: "baseUnitId", entity: "unit" },
     { field: "openingLocationId", entity: "warehouse_location" },
   ],
+  // The create schema carries refinements (exactly one unit field, unitMode agreement), so zod
+  // has no partial() for it. Update (and unchanged) rows validate against the PATCH schema
+  // instead: every field optional, a blank required cell keeps the existing value.
+  updateSchema: UpdateItemSchema,
   prepare: prepareItem,
   matchKeys: (row) => [
     ...(exact(row.sku) ? [`sku:${low(row.sku)}`] : []),
