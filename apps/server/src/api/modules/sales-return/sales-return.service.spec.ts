@@ -25,6 +25,8 @@ function build(opts: {
   deliveryDate?: string
   lines?: any[]
   canDo?: boolean
+  /** Whether the caller may read inventory costing (SPEC R38, AC17). Defaults to true. */
+  costVisible?: boolean
   returnDetail?: any
   listResult?: { rows: any[]; total: number }
 }) {
@@ -74,7 +76,10 @@ function build(opts: {
   }
   const svc = createSalesReturnService({
     repository: repo,
-    permissions: { check: async () => opts.canDo ?? true },
+    permissions: {
+      check: async (_subject: unknown, key: string) =>
+        key === "read:inventory-costing" ? (opts.costVisible ?? true) : (opts.canDo ?? true),
+    },
     activityLog: { record: async (e: any) => void calls.push(`audit:${e.action}`) },
   })
   return { svc, calls, lines }
@@ -314,5 +319,47 @@ describe("returnable", () => {
     const { svc } = build({ status: "DRAFT" })
     const res = await svc.returnable(ACTOR, ORG, "d1")
     expect(res).toMatchObject({ success: false, error: "SALES_RETURN_DELIVERY_NOT_POSTED" })
+  })
+})
+
+describe("cost visibility (SPEC R38, AC17)", () => {
+  const detail = () => ({
+    returnDetail: {
+      lines: [
+        {
+          id: "l1",
+          salesReturnId: "r1",
+          lineNo: 1,
+          salesDeliveryLineId: "dl1",
+          itemId: "i1",
+          unitId: "u1",
+          baseUnitFactorSnapshot: "1",
+          quantity: "4",
+          baseQuantity: "4",
+          condition: "RESTOCK",
+          reasonCode: "DEFECTIVE",
+          costAmount: 400,
+        },
+      ],
+    },
+  })
+
+  it("shows the inherited cost to a caller who may read inventory costing", async () => {
+    const { svc } = build({ ...detail(), costVisible: true })
+    const res: any = await svc.get(ACTOR, ORG, "r1")
+    expect(res.success).toBe(true)
+    expect(res.data.lines[0].costAmount).toBe("400")
+  })
+
+  it("omits the cost fields, rather than zeroing them, without that key", async () => {
+    const { svc } = build({ ...detail(), costVisible: false })
+    const res: any = await svc.get(ACTOR, ORG, "r1")
+    expect(res.success).toBe(true)
+    // Absent, not "0": a hidden cost must not read as a real zero.
+    expect(res.data).not.toHaveProperty("totalCost")
+    expect(res.data.lines[0]).not.toHaveProperty("costAmount")
+    // Everything else still comes back.
+    expect(res.data.number).toBe("SR-000001")
+    expect(res.data.lines[0]).toMatchObject({ quantity: "4", condition: "RESTOCK" })
   })
 })

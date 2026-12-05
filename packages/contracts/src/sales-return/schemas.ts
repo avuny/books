@@ -72,8 +72,11 @@ export const SalesReturnLineDtoSchema = z.object({
   warehouseId: id.nullable(),
   locationId: id.nullable(),
   locationName: z.string().nullable().optional(),
-  /** Inherited cost of the line, minor units. "0" until the return is posted. */
-  costAmount: z.string(),
+  /**
+   * Inherited cost of the line, minor units. "0" until the return is posted. Absent for a caller
+   * without `read:inventory-costing` (SPEC R38, AC17), so never assume it is there.
+   */
+  costAmount: z.string().optional(),
 })
 export type SalesReturnLineDto = z.infer<typeof SalesReturnLineDtoSchema>
 
@@ -116,8 +119,11 @@ export const SalesReturnDtoSchema = z.object({
   notes: z.string().nullable(),
   status: SalesReturnStatusSchema,
   currency: z.string(),
-  /** Sum of the inherited line costs, minor units. */
-  totalCost: z.string(),
+  /**
+   * Sum of the inherited line costs, minor units. Absent for a caller without
+   * `read:inventory-costing` (SPEC R38, AC17).
+   */
+  totalCost: z.string().optional(),
   stockMovementId: id.nullable(),
   journalEntryId: id.nullable(),
   writeOffJournalEntryId: id.nullable(),
