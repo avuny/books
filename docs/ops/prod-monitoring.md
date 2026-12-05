@@ -21,6 +21,9 @@ Every hour: query Workers Observability for `hono-worker-api` outcomes other tha
 ## 3. Alerting
 Report with evidence (times, routes, counts, probe rows). No report when all is green. A repeat of an already reported failure is not re-reported unless the rate or the routes change.
 
+## Nightly invariant checks
+The assembly reconciliation runs at `13 4 * * *` over every organization that has assembly orders. A run that finds a failing invariant logs `assembly-order.reconciliation.failed` with the checked count, the organization ids and their invariant ids, and then throws, so the log pull sees an `exception` outcome on the scheduled entry point instead of a silent ok. The run writes nothing to the database. The costing check at `47 3 * * *` still only logs, so an invariant failure there will not reach this path.
+
 ## Known failure modes
 - 1102 on sign-in: bcryptjs cost 12. Mitigation in PR #93 (cost 10 plus rehash on sign-in).
 - "Too many subrequests": one request composing several posting services. Keep each request small (see vendor-bill-payment D14).
