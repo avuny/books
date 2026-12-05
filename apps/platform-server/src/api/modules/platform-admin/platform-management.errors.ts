@@ -378,6 +378,11 @@ export const platformBusinessApplicationErrorsHttpMap = {
     statusCode: 409,
     responseMessage: "Only a published version can be retired",
   },
+  [PlatformBusinessApplicationErrorCode.CATALOG_SNAPSHOT_MISSING]: {
+    statusCode: 409,
+    responseMessage:
+      "No current catalog snapshot exists; run the app catalog seed",
+  },
   [PlatformBusinessApplicationErrorCode.MODE_NOT_FOUND]: {
     statusCode: 404,
     responseMessage: "Mode not found",
