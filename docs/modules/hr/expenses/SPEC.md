@@ -63,9 +63,9 @@ Every screen: en and ar, RTL, keyboard operable, dark and light, empty, loading 
 - AC4 Reimbursement through payroll appears as a payslip earning line.
 Each criterion maps to a named test in this module's TEST-PLAN.
 
-## 9. Open decisions (all OPEN until Khaled records them)
-- D-HR-14 Interest on loans in v1: none. Confirm.
-- D-HR-15 Approval thresholds and categories are seeded empty and set by the organization. Confirm.
+## 9. Decisions (recorded in DECISIONS.md; this section was stale and is reconciled here)
+- D-HR-14 Interest on loans in v1: none. APPROVED 2026-12-01 (see `../DECISIONS.md`). Previously listed OPEN here; the SPEC was stale.
+- D-HR-15 Approval thresholds and categories are seeded empty and set by the organization. APPROVED 2026-12-01 (see `../DECISIONS.md`). Previously listed OPEN here; the SPEC was stale.
 
 ## 10. Files the owning bot creates at kickoff
 Copy `docs/templates/MODULE-PROGRESS.md` and `docs/templates/TEST-PLAN.md` into this folder as `PROGRESS.md` and `TEST-PLAN.md`, and write `IMPLEMENTATION-PLAN.md` with task ids, done-when and gates. The kickoff prompt is `docs/modules/hr/kickoff/07-expenses-custody.md`.
