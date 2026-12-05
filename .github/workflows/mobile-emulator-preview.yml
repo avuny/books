@@ -149,22 +149,29 @@ jobs:
         working-directory: apps/mobile
         run: npx expo prebuild --platform android --clean
 
-      # The prebuild template pins a compileSdk/buildToolsVersion; the
-      # runner's preinstalled SDK may not carry them. Install exactly
-      # what the generated project asks for (idempotent; no-op when
-      # already installed).
+      # The prebuild template pins a compileSdk/buildToolsVersion (and
+      # an NDK/CMake pair the native modules — op-sqlite, PowerSync —
+      # need); the runner's preinstalled SDK may not carry them.
+      # Install exactly what the generated project asks for
+      # (idempotent; no-op when already installed).
       - name: Install the SDK packages the generated project needs
         working-directory: apps/mobile
         run: |
           COMPILE_SDK=$(grep -rhoP 'compileSdk(Version)?\s*=?\s*\K[0-9]+' android/build.gradle android/app/build.gradle 2>/dev/null | head -1)
           BUILD_TOOLS=$(grep -rhoP 'buildToolsVersion\s*=?\s*"?\K[0-9.]+' android/build.gradle android/app/build.gradle 2>/dev/null | head -1)
+          NDK_VERSION=$(grep -rhoP 'ndkVersion\s*=?\s*"?\K[0-9.]+' android/build.gradle android/app/build.gradle 2>/dev/null | head -1)
+          CMAKE_VERSION=$(grep -rhoP 'cmakeVersion\s*=?\s*"?\K[0-9.]+' android/build.gradle android/app/build.gradle 2>/dev/null | head -1)
           COMPILE_SDK="${COMPILE_SDK:-35}"
           BUILD_TOOLS="${BUILD_TOOLS:-35.0.0}"
-          echo "compileSdk=$COMPILE_SDK buildTools=$BUILD_TOOLS"
+          echo "compileSdk=$COMPILE_SDK buildTools=$BUILD_TOOLS ndk=$NDK_VERSION cmake=$CMAKE_VERSION"
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           [ -x "$SDKMANAGER" ] || SDKMANAGER="sdkmanager"
           yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
-          "$SDKMANAGER" "platforms;android-$COMPILE_SDK" "build-tools;$BUILD_TOOLS" "platform-tools"
+          PACKAGES="platforms;android-$COMPILE_SDK build-tools;$BUILD_TOOLS platform-tools"
+          [ -n "$NDK_VERSION" ] && PACKAGES="$PACKAGES;ndk;$NDK_VERSION"
+          [ -n "$CMAKE_VERSION" ] && PACKAGES="$PACKAGES;cmake;$CMAKE_VERSION"
+          # shellcheck disable=SC2086
+          "$SDKMANAGER" $PACKAGES
 
       - name: Build the release APK
         working-directory: apps/mobile
