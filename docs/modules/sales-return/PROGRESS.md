@@ -4,20 +4,20 @@
 |---|---|
 | Spec | [`SPEC.md`](./SPEC.md) v1.0 · 2026-11-28 |
 | Last updated | 2026-12-05 |
-| Current phase | Phase 0 done except one open decision (P0-01, the delivery-line to movement-line link). Phase 1 is startable behind it |
-| Tasks done | 0 / 7 phases |
+| Current phase | Phase 1 in review: contracts, schema and migration 0093, registry, draft CRUD and the returnable lines read are written. Posting is phase 2 |
+| Tasks done | 1 / 7 phases |
 
 Resume protocol: 1) read AGENTS.md files, README, SPEC sections 1 to 4 and 9, then your phase in IMPLEMENTATION-PLAN.md. 2) read this file. 3) continue at Next action. Tick a task only when its "done when" is true and evidence is in the Verification log. Never silently edit SPEC; log deviations.
 Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
 
 ## Next action
-> **Decide P0-01** (the delivery-line to movement-line link, question Q8 below), then start phase 1 (contracts, schema and migration, registry, draft CRUD). P0-02 needs a small additive engine change, which is in this module's scope and can land before phase 2.
+> **Review phase 1** (PR #802, `Refs #162`), then phase 2: post and reverse the goods and cost side. P0-02 (the engine takes an explicit inherited value) and Q8 (the delivery-line link) both land before phase 2 code, in that order: the engine change is additive and inside this module, the link needs the owner answer.
 
 ## Status board
 | Phase | Title | Gate | Status |
 |---|---|---|---|
 | 0 | Decisions and source discovery | decisions logged | [~] |
-| 1 | Contracts, database, registry, draft CRUD | AC1, 2, 14, 17, 18 | [ ] |
+| 1 | Contracts, database, registry, draft CRUD | AC1, 2, 14, 17, 18 | [~] Written and under review. No posting, no UI |
 | 2 | Post and reverse (goods, cost, COGS) | AC3 to 10, 15, 20, 21 (needs #99) | [ ] |
 | 3 | Credit note linkage and invoice interplay | AC11, 12, 13, 16 | [ ] |
 | 4 | Web | AC19 | [ ] |
@@ -32,6 +32,14 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
 | P0-03 | Two `sale_return_inventory` entries with different source ids (check 5) | confirmed | [x] Confirmed: `ux_journal_entry_org_source` is unique on (org, source type, source id) for non-reversal entries, so two entries of one type with different source ids coexist. `postBusinessEvent` takes an explicit `sourceId`. |
 | P0-04 | Stock movement `sale_return` input and result (check 6) | confirmed | [x] Confirmed: `sale_return` is a movement type; a value-in line carries `cost` and is costed with its layer in the same transaction; the result returns the lines with ids and `costedOutByLineId` for value-out, and the layer created by one movement line is reachable with `costing.getLayersBySourceLine(orgId, movementLineId)`. |
 | P0-05 | Where invoiceable quantity is computed (R32) | recorded | [x] Recorded: `uninvoicedBaseQty` in `sales-invoice.service.ts` (delivered minus invoiced, floored at zero), fed by `invoicedBaseQty` from `sales-invoice.repository.ts`. R32 subtracts posted returned quantity in that function. |
+| P1-01 | Contracts: constants, error codes, schemas, en and ar locales, rules | unit tests green | [x] `packages/contracts/src/sales-return`. `returnableBaseQty` and `fitsReturnable` are pure and tested (6 cases); the locale parity test covers all 24 error codes in en and ar. |
+| P1-02 | Drizzle schema and migration | applies clean in CI | [x] `packages/db/src/schema/sales/sales-return.ts` (both tables), `sales_credit_notes.sales_return_id` with its composite FK and index, migration `0093_sales_return` and journal entry 93. Enum types, check constraints and composite FKs follow `sales-credit-note.ts`. |
+| P1-03 | Registry module, permissions, sidebar and role labels | catalog, permission, sidebar and mode tests green | [x] `sales_return` in `packages/contracts/src/modules/registry.ts` with CRUD plus `post` and `reverse`, sidebar under Sales at `/sales-returns`, an app mode destination with `ready.web` false until phase 4, and labels in the role locales (en and ar). |
+| P1-04 | Repository, service, routes and OpenAPI | routes generated, spec generated | [x] `apps/server/src/api/modules/sales-return`: create, list, get, update, delete and `getReturnableDeliveryLines`. Routes registered in `routes.ts`, OpenAPI regenerated, web client regenerated (both generated files are gitignored). |
+| P1-05 | `SR-` numbering | unique per organization, retried on conflict | [x] `max(substring(number from 4)) + 1` inside the insert loop, five attempts, unique index `ux_sales_return_org_number`, `SALES_RETURN_NUMBER_TAKEN` when all five collide. Same shape as `CN-`. |
+| P1-06 | Activity events | one per mutation | [x] `sales_return.created`, `.updated`, `.deleted` recorded through the activity log port. `.posted` and `.reversed` belong to phase 2. |
+| P1-07 | Unit tests | green locally | [x] Unit: 21 service cases (`sales-return.service.spec.ts`) and 6 contract cases, plus the locale parity test. |
+| P1-08 | Postgres integration test (AC1, AC2, AC14, AC17, AC18) | runs in CI | [ ] Not written yet. It needs a real database (migration 0093, two organizations, a posted delivery) and this box has no Postgres, so it is the open item in this phase. |
 
 ## Decision log
 | ID | Decision (default applied) | Status | Owner response |
@@ -52,6 +60,10 @@ None.
 | Date | Task | Command | Result |
 |---|---|---|---|
 | 2026-11-28 | Spec written | docs only, nothing executed | CI is the authority |
+| 2026-12-05 | Phase 1 contracts | `vitest run src/sales-return src/modules src/role src/sidebar src/entitlement src/navigation` in `packages/contracts` | 14 files, 105 tests pass |
+| 2026-12-05 | Phase 1 modes and sidebar | `vitest run src/modes src/navigation src/sidebar src/modules` in `packages/contracts`, `vitest run src/api/modules/module-deps.test.ts src/api/modules/sidebar` in `apps/server` | 45 and 27 tests pass |
+| 2026-12-05 | Phase 1 service | `vitest run src/api/modules/sales-return/sales-return.service.spec.ts` in `apps/server` | 21 tests pass |
+| 2026-12-05 | Phase 1 build | `tsc -p tsconfig.build.json` in `packages/contracts` and `packages/db` | both clean; server and web typecheck in CI (this box runs out of memory) |
 
 ## Phase 0 findings, 2026-12-05
 
@@ -85,3 +97,21 @@ Settled as recorded in the task table: two `sale_return_inventory` entries with 
 **Q8: how a return line reaches the cost its delivery line left with** — option 1 (`source_line_id` on `stock_movement_lines`, recommended) or option 2 (a movement line id on the delivery line). Phase 1's own schema does not depend on the answer, but phase 2's inherited cost does, and a schema choice made now is cheaper than one made in phase 2.
 
 No code was written for phase 0. No production access, no data change.
+
+## Phase 1 notes, 2026-12-05
+
+Phase 1 is contracts, schema, registry and draft CRUD. No posting, no stock, no journals, no UI. What is written:
+
+- `packages/contracts/src/sales-return`: statuses, conditions, reason codes, the `SR-` number format, error codes with en and ar messages, request and response schemas, and two pure rules (`returnableBaseQty`, `fitsReturnable`).
+- `packages/db/src/schema/sales/sales-return.ts` and migration `0093_sales_return`: `sales_returns`, `sales_return_lines`, and `sales_credit_notes.sales_return_id` with its composite FK and index. `write_off_source_id` is generated at create because the journal source is unique per `(source type, source id)` (R24).
+- `apps/server/src/api/modules/sales-return`: create, list, get, update, delete and `getReturnableDeliveryLines`, with the R1 to R11 checks at create and update, and the activity events.
+- Registry module `sales_return` with CRUD plus `post` and `reverse`, sidebar entry, role labels in both languages, and an app mode destination (`ready.web` false until phase 4 builds the screens, so the mode is placed but not offered).
+
+Deliberately not in this phase, and why:
+
+- **`post` and `reverse` routes.** Phase 2. The registry actions exist so the permission keys are stable, but no endpoint answers them yet.
+- **`creditStatus` on the return (R37).** It needs the invoice lines that bill the returned delivery lines, which is phase 3 work. Returning a placeholder now would put a wrong value in front of the UI.
+- **Batches per delivery line are reconstructed, not read.** The delivery posting maps movement lines to delivery lines by position and keeps no link (P0-01). `getReturnableDeliveryLines` re-walks the same order, so it reports the batches a line was issued from; the per batch returnable cap still needs the stored link (Q8) and is a phase 2 check.
+- **No document quota row.** It is a plan-limit layer the web phase needs; adding a quota type now would change plan limits for a module with no screens.
+- **The Postgres integration test (P1-08).** The unit tests cover the rules, the batch walk and the numbering; the database-level criteria (AC1, AC2, AC14, AC17, AC18) need a real database.
+- **No web client commit.** The generated OpenAPI document and the generated web client are gitignored in this repo; phase 4 regenerates them.

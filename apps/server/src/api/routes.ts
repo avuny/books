@@ -60,6 +60,7 @@ import { salesCreditNoteRoutes } from "./modules/sales-credit-note/index.js"
 import { salesDeliveryRoutes } from "./modules/sales-delivery/index.js"
 import { salesInvoiceRoutes } from "./modules/sales-invoice/index.js"
 import { salesOrderRoutes } from "./modules/sales-order/index.js"
+import { salesReturnRoutes } from "./modules/sales-return/index.js"
 import { sidebarRoutes } from "./modules/sidebar/index.js"
 import { inventoryCostingReportRoutes } from "./modules/inventory-costing/index.js"
 import { stockMovementRoutes } from "./modules/stock-movement/index.js"
@@ -195,6 +196,7 @@ app.route("/salesCreditNote", salesCreditNoteRoutes)
 app.route("/salesDelivery", salesDeliveryRoutes)
 app.route("/salesInvoice", salesInvoiceRoutes)
 app.route("/salesOrder", salesOrderRoutes)
+app.route("/salesReturn", salesReturnRoutes)
 app.route("/sidebar", sidebarRoutes)
 app.route("/inventoryCosting", inventoryCostingReportRoutes)
 app.route("/stockMovement", stockMovementRoutes)
