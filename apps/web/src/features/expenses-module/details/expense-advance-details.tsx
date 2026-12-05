@@ -41,7 +41,10 @@ export function ExpenseAdvanceDetails({
   onBack,
 }: ExpenseAdvanceDetailsProps) {
   const { t, i18n } = useTranslation("expenses")
-  const { advance, isLoading, error } = useExpenseAdvance(
+  // Refetch the detail explicitly after each action dialog succeeds:
+  // the mutation wrappers invalidate the detail query, but the page
+  // must show the new state (status badge, action buttons) right away.
+  const { advance, isLoading, error, refetch } = useExpenseAdvance(
     orgId,
     expenseAdvanceId,
   )
@@ -268,6 +271,7 @@ export function ExpenseAdvanceDetails({
           onOpenChange={(open) => {
             if (!open) setDecide(null)
           }}
+          onSuccess={() => void refetch()}
         />
       ) : null}
 
@@ -279,6 +283,7 @@ export function ExpenseAdvanceDetails({
           onOpenChange={(open) => {
             if (!open) setIsGiveOpen(false)
           }}
+          onSuccess={() => void refetch()}
         />
       ) : null}
 
@@ -290,6 +295,7 @@ export function ExpenseAdvanceDetails({
           onOpenChange={(open) => {
             if (!open) setIsSettleOpen(false)
           }}
+          onSuccess={() => void refetch()}
         />
       ) : null}
 
@@ -301,6 +307,7 @@ export function ExpenseAdvanceDetails({
           onOpenChange={(open) => {
             if (!open) setIsRecoverOpen(false)
           }}
+          onSuccess={() => void refetch()}
         />
       ) : null}
 

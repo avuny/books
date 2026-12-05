@@ -41,7 +41,10 @@ export function ExpenseClaimDetails({
   onBack,
 }: ExpenseClaimDetailsProps) {
   const { t, i18n } = useTranslation("expenses")
-  const { claim, isLoading, error } = useExpenseClaim(orgId, expenseClaimId)
+  // Refetch the detail explicitly after each action dialog succeeds:
+  // the mutation wrappers invalidate the detail query, but the page
+  // must show the new state (status badge, action buttons) right away.
+  const { claim, isLoading, error, refetch } = useExpenseClaim(orgId, expenseClaimId)
   const abilities = useExpenseAbilities(orgId)
   const { getClaimStatusLabel } = useExpenseLabels()
   const { getEmployeeName } = useEmployeeNames(orgId)
@@ -272,6 +275,7 @@ export function ExpenseClaimDetails({
           onOpenChange={(open) => {
             if (!open) setDecide(null)
           }}
+          onSuccess={() => void refetch()}
         />
       ) : null}
 
@@ -283,6 +287,7 @@ export function ExpenseClaimDetails({
           onOpenChange={(open) => {
             if (!open) setIsReimburseOpen(false)
           }}
+          onSuccess={() => void refetch()}
         />
       ) : null}
 

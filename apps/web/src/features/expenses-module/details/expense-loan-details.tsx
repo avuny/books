@@ -39,7 +39,10 @@ export function ExpenseLoanDetails({
   onBack,
 }: ExpenseLoanDetailsProps) {
   const { t, i18n } = useTranslation("expenses")
-  const { loan, isLoading, error } = useExpenseLoan(orgId, expenseLoanId)
+  // Refetch the detail explicitly after each action dialog succeeds:
+  // the mutation wrappers invalidate the detail query, but the page
+  // must show the new state (status badge, schedule tab) right away.
+  const { loan, isLoading, error, refetch } = useExpenseLoan(orgId, expenseLoanId)
   const abilities = useExpenseAbilities(orgId)
   const { getLoanStatusLabel, getInstallmentStatusLabel } = useExpenseLabels()
   const { getEmployeeName } = useEmployeeNames(orgId)
@@ -260,6 +263,7 @@ export function ExpenseLoanDetails({
           onOpenChange={(open) => {
             if (!open) setDecide(null)
           }}
+          onSuccess={() => void refetch()}
         />
       ) : null}
 
@@ -271,6 +275,7 @@ export function ExpenseLoanDetails({
           onOpenChange={(open) => {
             if (!open) setIsDisburseOpen(false)
           }}
+          onSuccess={() => void refetch()}
         />
       ) : null}
 

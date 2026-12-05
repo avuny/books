@@ -342,7 +342,7 @@ export function useExpenseClaim(orgId: string, expenseClaimId: string) {
     () => (raw ? normalizeExpenseClaim(raw) : null),
     [raw],
   )
-  return { claim, isLoading: query.isLoading, error: query.error }
+  return { claim, isLoading: query.isLoading, error: query.error, refetch: query.refetch }
 }
 
 export interface ExpenseAdvanceListParams {
@@ -397,7 +397,7 @@ export function useExpenseAdvance(orgId: string, expenseAdvanceId: string) {
     () => (raw ? normalizeExpenseAdvance(raw) : null),
     [raw],
   )
-  return { advance, isLoading: query.isLoading, error: query.error }
+  return { advance, isLoading: query.isLoading, error: query.error, refetch: query.refetch }
 }
 
 export interface ExpenseLoanListParams {
@@ -452,7 +452,7 @@ export function useExpenseLoan(orgId: string, expenseLoanId: string) {
     () => (raw ? normalizeExpenseLoan(raw) : null),
     [raw],
   )
-  return { loan, isLoading: query.isLoading, error: query.error }
+  return { loan, isLoading: query.isLoading, error: query.error, refetch: query.refetch }
 }
 
 export function useExpenseLoanInstallmentsQuery(

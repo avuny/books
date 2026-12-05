@@ -42,5 +42,5 @@ Standard: docs/TESTING-PLAN.md section 4. Tick when written and passing; record 
 - [x] e2e main journey + permission-denied journey — hr-expenses.e2e.ts: 7 tests (claim + receipt, self-approval refusal, advance, loan, balances, layout, viewer), zero test.fixme; CI is the proof
 - [x] Locales en/ar parity, no raw keys (checked by construction; CI is the proof)
 - [x] a11y scan on list and form — axe wcag2a+wcag2aa in the e2e layout test (list, create dialog, claim detail, across narrow / Arabic RTL / dark / Arabic-RTL-mobile-dark); CI is the proof
-- [x] Regression tests for bugs found during build — tenant-isolation int tests for the three soft references (Bot-001 review); e2e status waits made exact (substring form matched static labels); CI is the proof
+- [x] Regression tests for bugs found during build — tenant-isolation int tests for the three soft references (Bot-001 review); e2e status waits made exact (substring form matched static labels); CI is the proof; explicit detail refetch after each action dialog succeeds (round 11 — the detail did not refetch after give/disburse while the API polls passed)
 - [ ] codegen clean, typecheck, lint
