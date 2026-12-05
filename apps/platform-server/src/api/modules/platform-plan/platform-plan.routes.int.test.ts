@@ -22,7 +22,7 @@ import { db } from "../../db.js"
 import { resetPlatformTables } from "../../test-support/database.js"
 import { syncPlatformRoles } from "../platform-role/platform-role.seed.js"
 import { bootstrapPlatformAdmin } from "../platform-admin/platform-admin.bootstrap.js"
-import { totpCode } from "../platform-auth/platform-auth.crypto.js"
+import { withFreshTotp } from "../../test-support/totp.js"
 
 /** A2-02 plan configurator routes over HTTP: draft, validate, publish, rollback, audit. */
 
@@ -100,9 +100,13 @@ const acceptInviteAndSignIn = async (
   expect(accept.status, JSON.stringify(accept.body)).toBe(200)
   const { enrollmentTicket, totpSecret } = accept.body.data!
 
-  const enroll = await post<PlatformAuthSuccess>(
-    "/platform-auth/invites/enroll-totp",
-    { enrollmentTicket, code: totpCode(totpSecret) }
+  const enroll = await withFreshTotp(
+    (code) =>
+      post<PlatformAuthSuccess>("/platform-auth/invites/enroll-totp", {
+        enrollmentTicket,
+        code,
+      }),
+    totpSecret
   )
   expect(enroll.status, JSON.stringify(enroll.body)).toBe(200)
   return {
