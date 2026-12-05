@@ -35,6 +35,7 @@ import { PLATFORM_AUDIT_ROUTE_ACCESS } from "./modules/platform-audit/platform-a
 import { PLATFORM_USER_ROUTE_ACCESS } from "./modules/platform-user/platform-user.permissions.js"
 import { PLATFORM_SEED_CHANGE_ROUTE_ACCESS } from "./modules/platform-seed-change/platform-seed-change.permissions.js"
 import { PLATFORM_PLAN_ROUTE_ACCESS } from "./modules/platform-plan/platform-plan.permissions.js"
+import { PLATFORM_BUSINESS_APPLICATION_ROUTE_ACCESS } from "./modules/platform-business-application/platform-business-application.permissions.js"
 import { PLATFORM_ROLE_ROUTE_ACCESS } from "./modules/platform-role/platform-role.permissions.js"
 
 /**
@@ -187,6 +188,7 @@ const ROUTE_ACCESS: Record<string, PlatformRouteAccess> = {
   ...PLATFORM_ADMIN_ROUTE_ACCESS,
   ...PLATFORM_ROLE_ROUTE_ACCESS,
   ...PLATFORM_PLAN_ROUTE_ACCESS,
+  ...PLATFORM_BUSINESS_APPLICATION_ROUTE_ACCESS,
   ...PLATFORM_REGISTRY_ROUTE_ACCESS,
   ...PLATFORM_SEED_CHANGE_ROUTE_ACCESS,
   ...PLATFORM_ORGANIZATION_ROUTE_ACCESS,
@@ -523,6 +525,113 @@ const REQUESTS: Record<
     path: `/platform-plans/${ROLE_ID}/rollback`,
     body: { version: 1 },
   },
+  "GET /platform-business-application-catalog": {
+    method: "GET",
+    path: `/platform-business-application-catalog`,
+  },
+  "GET /platform-business-applications": {
+    method: "GET",
+    path: `/platform-business-applications`,
+  },
+  "POST /platform-business-applications": {
+    method: "POST",
+    path: `/platform-business-applications`,
+    body: {},
+  },
+  "GET /platform-business-applications/{applicationId}": {
+    method: "GET",
+    path: `/platform-business-applications/${ROLE_ID}`,
+  },
+  "PATCH /platform-business-applications/{applicationId}": {
+    method: "PATCH",
+    path: `/platform-business-applications/${ROLE_ID}`,
+    body: {},
+  },
+  "POST /platform-business-applications/{applicationId}/clone": {
+    method: "POST",
+    path: `/platform-business-applications/${ROLE_ID}/clone`,
+    body: {},
+  },
+  "POST /platform-business-applications/{applicationId}/archive": {
+    method: "POST",
+    path: `/platform-business-applications/${ROLE_ID}/archive`,
+    body: {},
+  },
+  "POST /platform-business-applications/{applicationId}/retire": {
+    method: "POST",
+    path: `/platform-business-applications/${ROLE_ID}/retire`,
+    body: {},
+  },
+  "GET /platform-business-applications/{applicationId}/versions/{versionId}": {
+    method: "GET",
+    path: `/platform-business-applications/${ROLE_ID}/versions/${ROLE_ID}`,
+  },
+  "PUT /platform-business-applications/{applicationId}/draft/modules": {
+    method: "PUT",
+    path: `/platform-business-applications/${ROLE_ID}/draft/modules`,
+    body: {},
+  },
+  "PUT /platform-business-applications/{applicationId}/draft/modes/{modeKey}": {
+    method: "PUT",
+    path: `/platform-business-applications/${ROLE_ID}/draft/modes/sales`,
+    body: {},
+  },
+  "DELETE /platform-business-applications/{applicationId}/draft/modes/{modeKey}":
+    {
+      method: "DELETE",
+      path: `/platform-business-applications/${ROLE_ID}/draft/modes/sales`,
+    },
+  "PUT /platform-business-applications/{applicationId}/draft/modes/{modeKey}/sections/{sectionKey}":
+    {
+      method: "PUT",
+      path: `/platform-business-applications/${ROLE_ID}/draft/modes/sales/sections/daily`,
+      body: {},
+    },
+  "DELETE /platform-business-applications/{applicationId}/draft/modes/{modeKey}/sections/{sectionKey}":
+    {
+      method: "DELETE",
+      path: `/platform-business-applications/${ROLE_ID}/draft/modes/sales/sections/daily`,
+    },
+  "PUT /platform-business-applications/{applicationId}/draft/modes/{modeKey}/sections/{sectionKey}/modules/{moduleKey}":
+    {
+      method: "PUT",
+      path: `/platform-business-applications/${ROLE_ID}/draft/modes/sales/sections/daily/modules/general.items`,
+      body: {},
+    },
+  "DELETE /platform-business-applications/{applicationId}/draft/modes/{modeKey}/sections/{sectionKey}/modules/{moduleKey}":
+    {
+      method: "DELETE",
+      path: `/platform-business-applications/${ROLE_ID}/draft/modes/sales/sections/daily/modules/general.items`,
+    },
+  "PUT /platform-business-applications/{applicationId}/draft/modes/{modeKey}/widgets/{widgetKey}":
+    {
+      method: "PUT",
+      path: `/platform-business-applications/${ROLE_ID}/draft/modes/sales/widgets/dashboard.attention`,
+      body: {},
+    },
+  "DELETE /platform-business-applications/{applicationId}/draft/modes/{modeKey}/widgets/{widgetKey}":
+    {
+      method: "DELETE",
+      path: `/platform-business-applications/${ROLE_ID}/draft/modes/sales/widgets/dashboard.attention`,
+    },
+  "POST /platform-business-applications/{applicationId}/versions/{versionId}/validate":
+    {
+      method: "POST",
+      path: `/platform-business-applications/${ROLE_ID}/versions/${ROLE_ID}/validate`,
+      body: {},
+    },
+  "POST /platform-business-applications/{applicationId}/versions/{versionId}/publish":
+    {
+      method: "POST",
+      path: `/platform-business-applications/${ROLE_ID}/versions/${ROLE_ID}/publish`,
+      body: {},
+    },
+  "POST /platform-business-applications/{applicationId}/versions/{versionId}/retire":
+    {
+      method: "POST",
+      path: `/platform-business-applications/${ROLE_ID}/versions/${ROLE_ID}/retire`,
+      body: {},
+    },
 }
 
 const permissionRoutes = Object.entries(ROUTE_ACCESS).filter(
