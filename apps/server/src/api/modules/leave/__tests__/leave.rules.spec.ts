@@ -110,9 +110,9 @@ describe("leave rules", () => {
 
   describe("half-unit conversion (DB numeric(10, 2) days <-> integer half units)", () => {
     it("converts half units to a days string and back, exact at 2dp", () => {
-      expect(daysStringFromHalfUnits(3)).toBe("1.5")
-      expect(daysStringFromHalfUnits(42)).toBe("21")
-      expect(daysStringFromHalfUnits(-2)).toBe("-1")
+      expect(daysStringFromHalfUnits(3)).toBe("1.50")
+      expect(daysStringFromHalfUnits(42)).toBe("21.00")
+      expect(daysStringFromHalfUnits(-2)).toBe("-1.00")
       expect(halfUnitsFromDaysString("1.5")).toBe(3)
       expect(halfUnitsFromDaysString("21.00")).toBe(42)
       expect(halfUnitsFromDaysString("-1")).toBe(-2)

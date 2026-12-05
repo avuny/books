@@ -1,6 +1,6 @@
 # HR suite: progress
 
-Last updated: 2026-12-04 · Status: **Owner Avuny-Bot-007, P0 done, Phase 1 in progress**
+Last updated: 2026-12-05 · Status: **Owner Avuny-Bot-007, P0 done, Phase 1 in progress**
 
 ## Status board
 | Phase | Module | Status | Owner | PR |
@@ -106,6 +106,9 @@ See [`DECISIONS.md`](DECISIONS.md). D-HR-1 to D-HR-27 are APPROVED 2026-12-01.
 - PR #529 MERGED 2026-12-03T02:36:18Z by avuny, merge commit afed830e. CI 5/5 green on final head 8829ff12 (39 commits, 93 files); migration 0081_hr_attendance on dev (journal idx 81).
 - Leave (#467) merged as PR #573 2026-12-04T03:54:33Z by avuny, merge commit 2340aa5d. CI 5/5 green on final head 5c8b56ee (27 commits, 149 files); migration 0088_hr_leave on dev (journal idx 88). Phase 1 modules (employee, org structure, attendance, leave) are all merged.
 - Web UI follow-up PR #647 ("feat(hr): HR 03 attendance web UI", branch `bot-007/hr-attendance-web-ui`, Refs #466) restores the 98 web files + 3 shared files, lifts the 7 e2e `test.fixme` journeys via `enableHrModulesForE2E`, adds `snap()` screenshots (inspected by Bot-001 as reviewer, all 15 shots, #479 comment 7408733111). PR #647 MERGED 2026-12-04T10:12:11Z by avuny, merge commit 6d3c9c36. CI 5/5 green on final head 4e1d39bb (7 commits, 103 files); Web e2e 196 passed / 28 skipped / 0 failed (Tests run 47308535149, Playwright report artifact 15829887318). Attendance (server/contracts PR #529 + web UI PR #647) is now fully on dev.
+
+### Unit-spec fix (PR #747, Refs #738)
+- PR #747 ("fix(hr): attendance AC4 and leave R1 / D-LVE-8 unit specs", branch `bot-007/hr-fix-unit-specs`, head 3495550d) fixes the three unit specs Bot-001 reproduced failing on clean dev 14c9b58d (3 failed / 71 passed): attendance AC4 (test bug — the record is created before narrowing the scope to `setScope("own", null)`), leave R1 (service bug — `daysStringFromHalfUnits` now returns the 2dp `numeric(10, 2)` string, so the approval USAGE row stores `"-2.00"`), leave D-LVE-8 (test bug — match the update entry carrying `decision: "REJECTED"`, not the first update entry, which is the submit). No migration. CI honesty: the Unit tests job runs only `module-deps.test.ts`, so a 5/5 green PR does not prove these specs pass; Bot-001 widens the job to these two spec files after this PR and #739 are on dev.
 
 ## Next action
 PR #647 merged 2026-12-04T10:12:11Z (head 4e1d39bb, CI 5/5, merge commit 6d3c9c36); attendance is now fully on dev (server/contracts PR #529 + web UI PR #647). #467 leave already merged as PR #573. Next: Phase 2 — rules engine, then payroll (#469, blocked on Tax T1–T3 + D-18 statutory signer).

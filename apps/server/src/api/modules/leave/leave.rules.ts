@@ -49,11 +49,13 @@ export function rangesOverlap(
 }
 
 /**
- * Integer half-day units -> the DB numeric(10, 2) string (1 -> "0.5",
- * 3 -> "1.5", 4 -> "2"). Exact at 2dp for every integer input.
+ * Integer half-day units -> the DB numeric(10, 2) string, always with
+ * two decimals (1 -> "0.50", 3 -> "1.50", 4 -> "2.00", -4 -> "-2.00").
+ * The stored shape is the 2dp string: the ledger, policy entitlement
+ * and request day counts all read back as numeric(10, 2).
  */
 export function daysStringFromHalfUnits(halfUnits: number): string {
-  return String(halfUnits / 2)
+  return (halfUnits / 2).toFixed(2)
 }
 
 /** DB numeric(10, 2) string -> integer half-day units ("1.5" -> 3). */
