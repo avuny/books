@@ -412,6 +412,13 @@ export const CancelExpenseClaimSchema = z.object({
 })
 export type CancelExpenseClaimInput = z.infer<typeof CancelExpenseClaimSchema>
 
+export const CancelExpenseClaimResponseSchema = z.object({
+  claim: ExpenseClaimDtoSchema,
+})
+export type CancelExpenseClaimResponse = z.infer<
+  typeof CancelExpenseClaimResponseSchema
+>
+
 /**
  * ReimburseExpenseClaimSchema — POST .../reimburse body (SPEC §4 R5).
  * PAYROLL reimburses inside the payroll journal — and is REFUSED
@@ -428,6 +435,13 @@ export const ReimburseExpenseClaimSchema = z.object({
 })
 export type ReimburseExpenseClaimInput = z.infer<
   typeof ReimburseExpenseClaimSchema
+>
+
+export const ReimburseExpenseClaimResponseSchema = z.object({
+  claim: ExpenseClaimDtoSchema,
+})
+export type ReimburseExpenseClaimResponse = z.infer<
+  typeof ReimburseExpenseClaimResponseSchema
 >
 
 export const ExpenseClaimParamSchema = z.object({
@@ -571,6 +585,13 @@ export type CancelExpenseAdvanceInput = z.infer<
   typeof CancelExpenseAdvanceSchema
 >
 
+export const CancelExpenseAdvanceResponseSchema = z.object({
+  advance: ExpenseAdvanceDtoSchema,
+})
+export type CancelExpenseAdvanceResponse = z.infer<
+  typeof CancelExpenseAdvanceResponseSchema
+>
+
 /**
  * GiveExpenseAdvanceSchema — POST .../give body (SPEC §4 R5). Giving
  * an APPROVED advance posts `employee_advance_given` (Dr
@@ -583,6 +604,13 @@ export const GiveExpenseAdvanceSchema = z.object({
   paymentAccountId: z.string().uuid().nullish(),
 })
 export type GiveExpenseAdvanceInput = z.infer<typeof GiveExpenseAdvanceSchema>
+
+export const GiveExpenseAdvanceResponseSchema = z.object({
+  advance: ExpenseAdvanceDtoSchema,
+})
+export type GiveExpenseAdvanceResponse = z.infer<
+  typeof GiveExpenseAdvanceResponseSchema
+>
 
 /**
  * SettleExpenseAdvanceSchema — POST .../settle body (SPEC §4 R5).
@@ -605,6 +633,38 @@ export const SettleExpenseAdvanceSchema = z.object({
 })
 export type SettleExpenseAdvanceInput = z.infer<
   typeof SettleExpenseAdvanceSchema
+>
+
+export const SettleExpenseAdvanceResponseSchema = z.object({
+  advance: ExpenseAdvanceDtoSchema,
+})
+export type SettleExpenseAdvanceResponse = z.infer<
+  typeof SettleExpenseAdvanceResponseSchema
+>
+
+/**
+ * RecoverExpenseAdvanceSchema — POST .../recover body (SPEC §4 R5,
+ * D-EXP-3 open with the accounting owner). Recovering a GIVEN advance
+ * posts `employee_advance_recovered` for the FULL remaining balance
+ * (Dr CASH or BANK, Cr EMPLOYEE_ADVANCES) and moves the advance to
+ * RECOVERED. Mirrors GiveExpenseAdvanceSchema: method +
+ * `paymentAccountId`. If the accounting owner rejects the standalone
+ * event, delete this schema and the recover route — recovery stays
+ * payroll-only.
+ */
+export const RecoverExpenseAdvanceSchema = z.object({
+  method: ExpensePayoutMethodSchema,
+  paymentAccountId: z.string().uuid().nullish(),
+})
+export type RecoverExpenseAdvanceInput = z.infer<
+  typeof RecoverExpenseAdvanceSchema
+>
+
+export const RecoverExpenseAdvanceResponseSchema = z.object({
+  advance: ExpenseAdvanceDtoSchema,
+})
+export type RecoverExpenseAdvanceResponse = z.infer<
+  typeof RecoverExpenseAdvanceResponseSchema
 >
 
 export const ExpenseAdvanceParamSchema = z.object({
@@ -755,6 +815,13 @@ export const CancelExpenseLoanSchema = z.object({
 })
 export type CancelExpenseLoanInput = z.infer<typeof CancelExpenseLoanSchema>
 
+export const CancelExpenseLoanResponseSchema = z.object({
+  loan: ExpenseLoanDtoSchema,
+})
+export type CancelExpenseLoanResponse = z.infer<
+  typeof CancelExpenseLoanResponseSchema
+>
+
 /**
  * DisburseExpenseLoanSchema — POST .../disburse body (SPEC §4 R5).
  * Disbursing an APPROVED loan posts `employee_loan_disbursed` (Dr
@@ -768,6 +835,13 @@ export const DisburseExpenseLoanSchema = z.object({
 })
 export type DisburseExpenseLoanInput = z.infer<
   typeof DisburseExpenseLoanSchema
+>
+
+export const DisburseExpenseLoanResponseSchema = z.object({
+  loan: ExpenseLoanDtoSchema,
+})
+export type DisburseExpenseLoanResponse = z.infer<
+  typeof DisburseExpenseLoanResponseSchema
 >
 
 export const ExpenseLoanParamSchema = z.object({
