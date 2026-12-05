@@ -98,7 +98,7 @@
     },
     "expenseAccount": {
       "label": "Expense account",
-      "placeholder": "Select an expense account",
+      "placeholder": "No expense account",
       "description": "Where the absorbed cost is posted. Leave empty to report the type without one.",
       "none": "No expense account"
     }
