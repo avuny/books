@@ -1,6 +1,8 @@
 ALTER TYPE "public"."account_mapping_key" ADD VALUE 'EMPLOYEE_ADVANCES';--> statement-breakpoint
 ALTER TYPE "public"."account_mapping_key" ADD VALUE 'EMPLOYEE_LOANS';--> statement-breakpoint
 ALTER TYPE "public"."account_mapping_key" ADD VALUE 'EXPENSE_CLAIMS_PAYABLE';--> statement-breakpoint
+ALTER TABLE "attachments" DROP CONSTRAINT "ck_attachment_target_type";--> statement-breakpoint
+ALTER TABLE "attachments" ADD CONSTRAINT "ck_attachment_target_type" CHECK ("attachments"."target_type" IN ('sales_invoice', 'vendor_bill', 'item', 'party', 'hr_expense_claim'));--> statement-breakpoint
 CREATE TABLE "hr_expense_categories" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"org_id" uuid NOT NULL,
