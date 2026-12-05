@@ -183,33 +183,6 @@ jobs:
         # runner's default) fails the step when Gradle fails.
         run: ./android/gradlew -p android assembleRelease --console=plain --stacktrace 2>&1 | tee "$GITHUB_WORKSPACE/preview-artifacts/gradle-build.log"
 
-      # TEMPORARY debugging aid: the Gradle error text is otherwise
-      # only in the job log. Posts the failure section as a comment
-      # on this PR so it can be read and fixed; remove once green.
-      - name: Report the Gradle failure on the PR
-        if: failure()
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          LOG="preview-artifacts/gradle-build.log"
-          BODY="preview-artifacts/gradle-failure.md"
-          {
-            echo "## CI diagnostics (run ${{ github.run_id }}) — Gradle build failed"
-            echo ""
-            echo "Temporary debugging aid from the emulator-preview job; removed once the job is green."
-            echo ""
-            echo '```'
-            if [ -f "$LOG" ]; then
-              grep -A 40 "What went wrong" "$LOG" | head -60 || true
-              echo "--- tail ---"
-              tail -30 "$LOG"
-            else
-              echo "gradle-build.log not found (failure was before Gradle)."
-            fi
-            echo '```'
-          } > "$BODY"
-          gh pr comment "${{ github.event.pull_request.number }}" --body-file "$BODY"
-
       - name: Start the test database
         run: docker compose -f apps/server/docker-compose.test.yml up -d --wait
 
@@ -226,9 +199,10 @@ jobs:
       # deterministic preview user + org, modules + chart of accounts,
       # and business rows through the real API. Writes the manifest
       # (org id, test credentials) to $RUNNER_TEMP only — never logged,
-      # never uploaded as an artifact, never committed.
+      # never uploaded as an artifact, never committed. Output is
+      # tee'd so a seed failure can be reported (see the report step).
       - name: Seed the deterministic preview org
-        run: pnpm --filter @avuny/books-server exec tsx src/api/test-support/preview-seed.ts --out "$RUNNER_TEMP/preview-seed.json"
+        run: pnpm --filter @avuny/books-server exec tsx src/api/test-support/preview-seed.ts --out "$RUNNER_TEMP/preview-seed.json" 2>&1 | tee preview-artifacts/preview-seed.log
 
       # Everything from here that needs the emulator runs inside this
       # one step (see the header comment): the action kills the emulator
@@ -246,6 +220,36 @@ jobs:
           disable-animations: true
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: apps/mobile/scripts/ci-emulator-run.sh
+
+      # TEMPORARY debugging aid: step output is otherwise only in the
+      # job log. Posts the failure section of whichever log exists as
+      # a comment on this PR so it can be read and fixed; remove once
+      # the job is green.
+      - name: Report the failure on the PR
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          BODY="preview-artifacts/failure-report.md"
+          {
+            echo "## CI diagnostics (run ${{ github.run_id }})"
+            echo ""
+            echo "Temporary debugging aid from the emulator-preview job; removed once the job is green."
+            echo ""
+            for LOG in preview-artifacts/gradle-build.log preview-artifacts/preview-seed.log preview-artifacts/maestro-smoke.log preview-artifacts/maestro-captures.log preview-artifacts/server.log; do
+              if [ -f "$LOG" ]; then
+                echo "### $LOG"
+                echo ""
+                echo '```'
+                grep -A 40 "What went wrong" "$LOG" | head -60 || true
+                echo "--- tail ---"
+                tail -40 "$LOG"
+                echo '```'
+                echo ""
+              fi
+            done
+          } > "$BODY"
+          gh pr comment "${{ github.event.pull_request.number }}" --body-file "$BODY"
 
       - name: Upload preview artifacts
         if: always()
