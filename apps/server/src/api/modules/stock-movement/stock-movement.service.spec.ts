@@ -32,6 +32,7 @@ const storedLine = (o: Partial<StockMovementLine> = {}): StockMovementLine => ({
   id: "l1",
   orgId: ORG,
   movementId: "m1",
+  sourceLineId: null,
   lineNo: 1,
   itemId: ITEM,
   batchId: null,
