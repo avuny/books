@@ -4,8 +4,8 @@ Companion to `SPEC.md` §11 (EMAIL-AC1–AC11) and
 `IMPLEMENTATION-PLAN.md`. CI is the only proof for integration and e2e
 tests. No live provider calls in CI: dispatch is proven against the
 capture adapter (following `CaptureMessageSender` in the tenant
-`messaging` module) and webhook handling against signed fixtures for
-the D-EMAIL-1 provider. A sandbox-key manual send is recorded as
+`messaging` module) and webhook handling against signed Resend fixtures
+(provider settled in D-EMAIL-1). A sandbox-key manual send is recorded as
 evidence when D-EMAIL-2 DNS exists; it never replaces a named test.
 
 ## Acceptance criteria to tests

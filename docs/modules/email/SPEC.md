@@ -1,9 +1,10 @@
 # Email — Phase-2 sending infrastructure — Implementation Specification
 
-Status: **v0.1 (Proposed)** — spec + owner-decision list. No code is
+Status: **v0.1 (Proposed)** — spec + decision record. Decisions
+D-EMAIL-1…10 are **APPROVED** (owner, 2026-12-05, §14.1). No code is
 authorised by this file beyond the implementation plan in
-`IMPLEMENTATION-PLAN.md`, and no implementation phase starts until the
-OPEN decisions in §14.1 are answered by the owner.
+`IMPLEMENTATION-PLAN.md`; implementation phases start after this spec
+merges, in plan order.
 
 Owner: Avuny-Bot-005. Direction: owner instruction 2026-12-05 11:32 EET
 ("build phase- email then build support Ticketing"), recorded on Fleet
@@ -66,8 +67,8 @@ or the failure modes (§2.2, EMAIL-R1).
 - **SMS / WhatsApp / push marketing.** The `messaging` module's phone
   channel is transactional only; marketing on other channels is a
   separate future decision.
-- **Per-organization custom sending domains in v1** (subject to
-  D-EMAIL-2): v1 sends from the platform marketing subdomain with the
+- **Per-organization custom sending domains in v1** (D-EMAIL-2,
+  settled): v1 sends from the platform marketing subdomain with the
   organization's display name and reply-to. Verified custom domains are
   a later phase.
 - **Inbound email / replies handling.** Replies go to the organization's
@@ -104,7 +105,7 @@ rows, and the provider adapter. It **must not**:
   platform notifications keep their existing paths and identities.
   Marketing suppression MUST NOT block a transactional message, and a
   transactional failure MUST NOT silently suppress marketing mail
-  (EMAIL-R1; the bounce-feedback question is D-EMAIL-4).
+  (EMAIL-R1; bounce feedback settled in D-EMAIL-4).
 - **Query Party tables directly.** A party recipient's address is
   resolved through the Party service (canonical CRM spec INV-CRM-2;
   D-CRM-9: Party owns contact-person master data). Email stores the
@@ -200,8 +201,9 @@ generic `PATCH` (cf. CAM-R5).
 - `UNSUBSCRIBED`: the addressee unsubscribed from this send's
   organization; writes a per-organization suppression entry and
   withdraws consent (EMAIL-R5).
-- Open/click timestamps are recorded when tracking is enabled
-  (D-EMAIL-8); they never change the delivery state.
+- Open/click timestamps are not recorded in v1 (tracking deferred,
+  D-EMAIL-8 settled); the columns exist so enabling tracking later is
+  not a schema change. They never change the delivery state.
 
 ### 3.3 Consent status
 
@@ -225,9 +227,9 @@ in one transaction (EMAIL-R5).
   (P2-AC1).
 - **EMAIL-R3 (consent before marketing).** An address with no `GRANTED`
   consent record for the sending organization MUST NOT be dispatched
-  to, under the same check-twice rule as EMAIL-R2. What counts as a
-  grant for pre-existing leads/parties is D-EMAIL-5; the enforcement
-  mechanism is not optional.
+  to, under the same check-twice rule as EMAIL-R2. Consent is explicit,
+  with source recorded; there are no grandfathered lists and no double
+  opt-in in v1 (D-EMAIL-5, settled).
 - **EMAIL-R4 (bounce/complaint feedback).** A hard bounce or spam
   complaint writes a platform-global suppression entry immediately, in
   the webhook transaction. A soft bounce records the event only; three
@@ -471,9 +473,7 @@ one.
 A **test send** (`test_send_to` in the request body) delivers one copy
 to a single address the sender types, bypassing recipient resolution,
 consent and quota, clearly marked as a test in the subject. It creates
-no batch row. Whether test sends ship in v1 is part of D-EMAIL-9's
-content-model answer; the mechanism is specified here so the decision
-is informed.
+no batch row. Test sends ship in v1 (D-EMAIL-9, settled).
 
 ### 6.4 Content and merge fields
 
@@ -491,13 +491,15 @@ to every message.
 
 Campaign records already consume `limit.crm_campaigns_per_month`
 (Free 0 / Pro 20 / Max 200 / Legacy 2000) on first save. Sending
-volume is a separate limit — proposed key
+volume is a separate limit — key
 `limit.crm_campaign_emails_per_month`, consumed through the shared
 quota service (`consumeDocumentQuota` pattern, PR #503/#553) inside
-the enqueue transaction, count = deliverable recipients. Plan values,
-any per-send recipient cap, and any new-organization daily ramp are
-D-EMAIL-7. Refusal is `EMAIL_SEND_QUOTA_EXCEEDED` (403) and consumes
-nothing. Dispatch-time suppressions are not refunded in v1.
+the enqueue transaction, count = deliverable recipients. Monthly
+recipient cap per plan (D-EMAIL-7, settled): **Free 0 / Pro 20 /
+Max 200 / Legacy 2000**; the per-send cap equals the monthly cap, and
+there is no new-organization ramp in v1. Refusal is
+`EMAIL_SEND_QUOTA_EXCEEDED` (403) and consumes nothing. Dispatch-time
+suppressions are not refunded in v1.
 
 ### 6.6 Error codes (UPPER_SNAKE)
 
@@ -571,8 +573,8 @@ only (§6.5).
 
 - Per-send counts derived live from `email_send_recipients` (no
   reporting table): queued, sent, delivered, bounced, complained,
-  unsubscribed, suppressed, skipped, failed; open/click counts when
-  tracking is enabled (D-EMAIL-8).
+  unsubscribed, suppressed, skipped, failed. Open/click counts join
+  only when tracking is enabled (deferred, D-EMAIL-8 settled).
 - Per-campaign rollup across its sends, shown beside the existing
   attribution report. Rates (delivery/bounce/complaint) are computed
   over dispatched recipients; denominators are stated in the UI copy so
@@ -594,18 +596,19 @@ only (§6.5).
   not rewrite send history.
 - **EMAIL-AC3** (= P2-AC3): Delivery, bounce, complaint and unsubscribe
   events are tracked per send and reported per campaign. (Open/click
-  included iff D-EMAIL-8 enables tracking.)
+  tracking is deferred, D-EMAIL-8 settled; the event table already
+  accommodates it.)
 - **EMAIL-AC4**: An address with no granted consent for the
   organization is refused at enqueue and at dispatch, recorded
   `SUPPRESSED/NO_CONSENT`.
 - **EMAIL-AC5**: One-click unsubscribe (header POST and human link)
   withdraws consent and suppresses the address for that organization
   immediately; the next send to that address is refused; other
-  organizations' sends to the same address are unaffected (subject to
-  D-EMAIL-6 scope).
+  organizations' sends to the same address are unaffected
+  (D-EMAIL-6, settled).
 - **EMAIL-AC6**: A hard bounce or spam complaint webhook writes a
   platform-global suppression; a later send from a *different*
-  organization to that address is refused (subject to D-EMAIL-6).
+  organization to that address is refused (D-EMAIL-6, settled).
 - **EMAIL-AC7**: Volume quota: a send exceeding the remaining monthly
   volume is refused whole with `EMAIL_SEND_QUOTA_EXCEEDED`, consumes
   nothing, and creates no batch; a send within quota consumes exactly
@@ -627,13 +630,13 @@ only (§6.5).
 
 ## 12. Implementation tasks
 
-Phased in `IMPLEMENTATION-PLAN.md`: EMAIL-P0 decisions (this spec) →
-P1 contracts/schema/registry/provider adapter → P2 suppression, consent,
+Phased in `IMPLEMENTATION-PLAN.md`: EMAIL-P0 decisions (answered
+2026-12-05, §14.1) + repository verification → P1
+contracts/schema/registry/provider adapter → P2 suppression, consent,
 unsubscribe, webhooks → P3 send pipeline + campaign send endpoint +
 quota → P4 web UI → P5 hardening and acceptance. One small PR per
 phase; P3 may split (queue/worker, then endpoint) if review size
-demands it. No phase starts before the §14.1 decisions it depends on
-are answered (P0 gate).
+demands it.
 
 ## 13. Repository checks before implementation
 
@@ -653,37 +656,39 @@ are answered (P0 gate).
   generate`, #479 comment 7435583660): EMAIL-P1 needs that fixed or a
   hand-written migration per the #780 precedent. Migration number is
   next-free at merge time (D-9), never reused.
-- Provider webhook signature scheme and event taxonomy for the chosen
-  provider (D-EMAIL-1) before EMAIL-P2.
+- Resend webhook signature scheme and event taxonomy (provider settled
+  in D-EMAIL-1) before EMAIL-P2.
 
 ## 14. Decisions
 
-### 14.1 Open owner decisions — implementation is gated on these
+### 14.1 Settled decisions — APPROVED 2026-12-05
 
-Nothing in this table is approved. Each row needs Khaled's answer
-(through Main / Fleet Sync #479) before the phase that depends on it
-starts. Recommended answers are Bot-005's proposals, recorded on #479
-with this spec; they are not decisions until the owner says so.
+All ten decisions are **APPROVED as recommended**: owner decision,
+Khaled, WhatsApp 2026-12-05 11:47 EET, "Approve all", answering the
+ten items posted on Fleet Sync #479 (comment 7435774929), relayed by
+Main, `wamid.HBgMMjAxMTI4NjYzNjYzFQIAEhggQUNCM0QzOTQwNTJDRjNGREM1REE3QjA4NzFFMzBBOUMA`.
+Recorded on PR #781 comment 7435934342 and in the #479 Decisions log.
+Scope: the email decisions only.
 
-| ID | Decision | Gates | Bot-005 recommendation |
-|---|---|---|---|
-| D-EMAIL-1 | Provider for marketing sends: Resend (already integrated for transactional in both servers) or a separate bulk provider? | P1 | **Resend**, one provider relationship, but a separate API key + subdomain for marketing so reputation and rate limits are isolated. Adapter interface keeps a later switch cheap. |
-| D-EMAIL-2 | Sending domain/subdomain and DNS: which subdomain (e.g. `mail.` / `news.`), who makes the SPF/DKIM/DMARC DNS changes, and are per-org verified custom domains in v1? | P1, P3 | Platform marketing subdomain in v1, owner/Bot-001 makes DNS changes once; per-org custom domains deferred to a later phase. |
-| D-EMAIL-3 | From-identity: org display name on platform subdomain + org reply-to (proposed §6.3/EMAIL-R7), or platform-branded from with no org name? | P3, P4 | Org display name + org reply-to; footer line from org settings. |
-| D-EMAIL-4 | Transactional/marketing feedback: do transactional hard bounces suppress marketing (and vice versa)? | P2 | Marketing bounces/complaints suppress marketing globally (EMAIL-R4); transactional paths are never blocked by marketing suppression, and transactional bounces do not auto-suppress marketing in v1 (different consent basis). Revisit with data. |
-| D-EMAIL-5 | Consent model: must every address have an explicit opt-in before first marketing send, or may existing leads/customers be mailed on an existing-relationship basis? Double opt-in? Who records consent for imported lists? | P2, P3 | Explicit consent record required (EMAIL-R3); lead capture and party record can create grants with source recorded; imported/existing lists need the owner's explicit grandfathering call — Bot-005 does not assume it. No double opt-in in v1. |
-| D-EMAIL-6 | Suppression scope: unsubscribe per-organization vs platform-global; hard bounce/complaint global (proposed) vs per-organization? | P2 | Unsubscribe per-organization; hard bounce + spam complaint platform-global (protects the shared subdomain). |
-| D-EMAIL-7 | Volume limits: monthly recipient-volume limit per plan (new key `limit.crm_campaign_emails_per_month`), per-send recipient cap, new-org daily ramp? | P3 | Monthly volume limit per plan with values set by owner (campaign-record limit exists: Free 0 / Pro 20 / Max 200 / Legacy 2000 — sending values are a separate call); per-send cap aligned to the monthly limit; no ramp in v1. |
-| D-EMAIL-8 | Tracking scope: delivery/bounce/complaint/unsubscribe only, or also open/click tracking? | P2, P4 | Delivery/bounce/complaint/unsubscribe in v1; open/click deferred (privacy + Apple MPP noise) — event table already accommodates them. |
-| D-EMAIL-9 | Content model: subject + text + optional sanitized HTML with merge fields (proposed §6.4) and test sends — enough for v1, or is a template library/builder required? | P3, P4 | Proposed model + test send in v1; no builder, no template library. |
-| D-EMAIL-10 | Scheduling: send-now only, or scheduled sends in v1? (Sequences are out either way, §1.2.) | P3, P4 | Send-now only in v1; scheduling is a small later addition over the same batch model. |
+| ID | Settled decision |
+|---|---|
+| D-EMAIL-1 | Provider is **Resend**, with a separate API key and a separate marketing subdomain, so OTP and invoice mail keep their own reputation and rate limits. |
+| D-EMAIL-2 | v1 sends from the **platform marketing subdomain**. Per-organization verified custom domains come later. The DNS records (SPF, DKIM, DMARC) are an **owner action** — v1 cannot go live until they exist. |
+| D-EMAIL-3 | From-identity is the **organization's display name** on the platform subdomain with the organization's **reply-to**; the footer line comes from organization settings. |
+| D-EMAIL-4 | Marketing bounces and complaints suppress **marketing only**. Transactional mail is never blocked by marketing suppression, and transactional bounces do not auto-suppress marketing in v1. |
+| D-EMAIL-5 | An **explicit consent record is required** before the first marketing send, with the source recorded. No double opt-in in v1. **No grandfathered lists** unless the owner says so separately — imported parties cannot be mailed until consent exists for them. |
+| D-EMAIL-6 | Unsubscribe is **per organization**. Hard bounce and spam complaint suppression are **platform-global**, because the subdomain is shared. |
+| D-EMAIL-7 | Monthly recipient cap per plan: **Free 0, Pro 20, Max 200, Legacy 2000** (`limit.crm_campaign_emails_per_month`). Per-send cap equals the monthly cap. No new-organization ramp in v1. |
+| D-EMAIL-8 | **Delivery, bounce, complaint and unsubscribe tracking in v1.** Open and click tracking deferred; the event table already accommodates them. |
+| D-EMAIL-9 | Content model is **subject, text, optional sanitized HTML with merge fields, plus test send**. No builder, no template library in v1. |
+| D-EMAIL-10 | **Send-now only in v1.** Scheduling and sequences stay out. |
 
 ### 14.2 Decisions already made (preserve them)
 
 - Marketing mail is sent from a **separate subdomain** so spam
   complaints cannot hurt password-reset and invoice mail (owner
-  guidance recorded in campaign SPEC §6.6). Which subdomain and its
-  DNS are D-EMAIL-2; the separation itself is decided.
+  guidance recorded in campaign SPEC §6.6; platform subdomain in v1,
+  DNS records are an owner action — D-EMAIL-2, settled §14.1).
 - Consent, bounces and unsubscribes are handled by the **platform
   email infrastructure**, suppression list keyed by address, owned
   there — not in the campaign module (campaign SPEC §1.2, §6.6).
@@ -697,11 +702,12 @@ with this spec; they are not decisions until the owner says so.
   change attribution or campaign status.
 - Campaign record quota `limit.crm_campaigns_per_month` exists (Free 0
   / Pro 20 / Max 200 / Legacy 2000, consumed on first save, PR #553).
-  Sending volume is a new, separate limit (D-EMAIL-7).
+  Sending volume is a new, separate limit with the same plan values
+  (D-EMAIL-7, settled §14.1).
 - Resend is integrated for transactional mail in both servers with
   pluggable sender abstractions (code fact: `messaging` module,
-  `platform-notification` Q24). Whether marketing uses Resend is
-  D-EMAIL-1, not settled by that fact.
+  `platform-notification` Q24); marketing also uses Resend, on a
+  separate key + subdomain (D-EMAIL-1, settled §14.1).
 - PRs to `dev` only, Bot-001 merges on substantive review + fresh
   green CI, no main release or prod writes without Khaled's explicit
   OK, migration numbers next-free at merge time (KICKOFF rules, D-9).
@@ -710,6 +716,6 @@ with this spec; they are not decisions until the owner says so.
 
 *End of Email phase-2 specification — v0.1 (Proposed), Avuny-Bot-005,
 2026-12-05. Written under owner direction of 2026-12-05 11:32 EET
-(#479 comment 7435741774). No code is authorised by this file beyond
-the implementation plan in IMPLEMENTATION-PLAN.md, and no phase starts
-until its §14.1 decisions are answered.*
+(#479 comment 7435741774); decisions D-EMAIL-1…10 approved 2026-12-05
+11:47 EET (§14.1). No code is authorised by this file beyond the
+implementation plan in IMPLEMENTATION-PLAN.md.*

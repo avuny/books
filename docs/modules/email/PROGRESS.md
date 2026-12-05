@@ -9,31 +9,35 @@ decision log with date + source; a recommendation is not a decision.
 
 ## Next action
 
-Owner answers to D-EMAIL-1…10 (SPEC §14.1), posted on Fleet Sync #479
-with the spec PR. EMAIL-P1 starts when D-EMAIL-1 and D-EMAIL-2 are
-answered (gate EMAIL-G0). Support ticketing (D-CRM-11b) is next after
-email; do not start it in parallel.
+Decisions are answered (2026-12-05, below). Next: spec PR #781 review
++ merge, EMAIL-P0-02 repository verification, then EMAIL-P1.
+Implementation also waits on the user's post-warning local-clone
+go-ahead; go-live additionally waits on the owner DNS records
+(D-EMAIL-2). Support ticketing (D-CRM-11b) is next after email; do not
+start it in parallel.
 
 ## Status board
 
 | Phase | Scope | Tasks | Gate | State |
 |---|---|---|---|---|
-| EMAIL-P0 | Decisions + repository verification | 0 / 2 | EMAIL-G0 | spec PR open, decisions asked |
+| EMAIL-P0 | Decisions + repository verification | 1 / 2 | EMAIL-G0 | decisions approved 2026-12-05; verification pending |
 | EMAIL-P1 | Contracts, database, registry, provider adapter | 0 / 4 | EMAIL-G1 | not started |
 | EMAIL-P2 | Suppression, consent, unsubscribe, webhooks | 0 / 3 | EMAIL-G2 | not started |
 | EMAIL-P3 | Send pipeline + campaign send endpoint | 0 / 3 | EMAIL-G3 | not started |
 | EMAIL-P4 | Web UI | 0 / 4 | EMAIL-G4 | not started |
 | EMAIL-P5 | Hardening and acceptance | 0 / 2 | EMAIL-G5 | not started |
 
-Total: 0 / 18 tasks. Direction recorded 2026-12-05 (#479 comment
+Total: 1 / 18 tasks. Direction recorded 2026-12-05 (#479 comment
 7435741774); CRM quality pass (#738) paused by the same direction.
 
 ## Tasks
 
 ### EMAIL-P0 — Decisions and verification · PLAN §4
 
-- [ ] EMAIL-P0-01 Owner answers to D-EMAIL-1…10 recorded below with
-  date + source. Gate EMAIL-G0 needs D-EMAIL-1 + D-EMAIL-2 at minimum.
+- [x] EMAIL-P0-01 Owner answers to D-EMAIL-1…10 recorded below.
+  Asked on #479 comment 7435774929; approved 2026-12-05 11:47 EET
+  (PR #781 comment 7435934342, wamid in decision log). Gate EMAIL-G0
+  (decisions) passed.
 - [ ] EMAIL-P0-02 Repository verification (SPEC §13): adapter seams,
   queue pattern + Worker bindings, Party address contract, quota
   counted consumption, migration-generation state. Findings recorded
@@ -87,20 +91,25 @@ Total: 0 / 18 tasks. Direction recorded 2026-12-05 (#479 comment
 
 ## Decision log
 
-### Open — awaiting owner (SPEC §14.1)
+### Settled — APPROVED 2026-12-05 (SPEC §14.1)
 
-| ID | Decision | Recommendation (Bot-005) | Status |
-|---|---|---|---|
-| D-EMAIL-1 | Marketing provider | Resend, separate key + subdomain | OPEN |
-| D-EMAIL-2 | Subdomain/DNS; custom domains in v1? | Platform subdomain v1; custom domains later | OPEN |
-| D-EMAIL-3 | From-identity | Org display name + org reply-to | OPEN |
-| D-EMAIL-4 | Transactional↔marketing bounce feedback | Marketing suppresses marketing only; transactional never blocked | OPEN |
-| D-EMAIL-5 | Consent model / grandfathering | Explicit consent record; grandfathering is owner's explicit call | OPEN |
-| D-EMAIL-6 | Suppression scope | Unsubscribe per-org; hard bounce/complaint global | OPEN |
-| D-EMAIL-7 | Volume limits per plan / caps / ramp | Monthly volume limit, owner sets values; no ramp v1 | OPEN |
-| D-EMAIL-8 | Open/click tracking | Deferred; delivery/bounce/complaint/unsubscribe v1 | OPEN |
-| D-EMAIL-9 | Content model + test send | Subject + text/HTML + merge fields; test send in v1 | OPEN |
-| D-EMAIL-10 | Scheduled sends | Send-now only v1 | OPEN |
+Khaled, WhatsApp 2026-12-05 11:47 EET, "Approve all",
+`wamid.HBgMMjAxMTI4NjYzNjYzFQIAEhggQUNCM0QzOTQwNTJDRjNGREM1REE3QjA4NzFFMzBBOUMA`,
+relayed by Main; recorded on PR #781 comment 7435934342 and in the
+#479 Decisions log.
+
+| ID | Settled decision |
+|---|---|
+| D-EMAIL-1 | Resend, separate API key + separate marketing subdomain |
+| D-EMAIL-2 | Platform marketing subdomain v1; custom domains later; DNS (SPF/DKIM/DMARC) owner action — no go-live until they exist |
+| D-EMAIL-3 | Org display name on platform subdomain, org reply-to, footer from org settings |
+| D-EMAIL-4 | Marketing suppression never blocks transactional; transactional bounces don't auto-suppress marketing v1 |
+| D-EMAIL-5 | Explicit consent record required, source recorded; no double opt-in; no grandfathered lists |
+| D-EMAIL-6 | Unsubscribe per-org; hard bounce + spam complaint platform-global |
+| D-EMAIL-7 | Monthly recipient cap Free 0 / Pro 20 / Max 200 / Legacy 2000; per-send cap = monthly cap; no ramp |
+| D-EMAIL-8 | Delivery/bounce/complaint/unsubscribe tracking v1; open/click deferred |
+| D-EMAIL-9 | Subject + text + optional sanitized HTML + merge fields + test send; no builder/library |
+| D-EMAIL-10 | Send-now only; scheduling/sequences out |
 
 ### Already decided (SPEC §14.2 — preserve)
 
@@ -131,6 +140,10 @@ who approved it.
   `platform-notification` (templates en/ar, `NotificationSender`,
   Resend fetch adapter, `notification_log`). No code changed by the
   spec PR; CI evidence recorded on the PR.
+- 2026-12-05 11:47 EET: D-EMAIL-1…10 approved as recommended (owner
+  WhatsApp "Approve all", wamid in decision log; PR #781 comment
+  7435934342; #479 Decisions log entry). SPEC §14.1 flipped to Settled
+  in the same PR before merge, per that comment's request.
 
 ## Discovery findings (fill during EMAIL-P0)
 

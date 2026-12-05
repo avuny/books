@@ -30,10 +30,10 @@ and is not in this plan.
 - Read `SPEC.md` first, then this plan, then `PROGRESS.md` for the
   live state. Tick nothing in `PROGRESS.md` without evidence; update it
   in the same commit as the work.
-- **Decisions gate phases.** No phase starts until the §14.1 decisions
-  it depends on are answered by the owner (recorded in `PROGRESS.md`
-  decision log with date + source). A recommendation in the spec is
-  not a decision.
+- **Decisions are settled.** D-EMAIL-1…10 were approved by the owner
+  2026-12-05 (SPEC §14.1, wamid cited there). Any *new* product or
+  architecture question still goes to Khaled through Main / #479, not
+  into code.
 - Contracts first (`packages/contracts/src/email/`): constants,
   errors, schemas, locales en/ar. Registry, sidebar/permission-map and
   role-label steps per `../crm/KICKOFF.md` §6.
@@ -54,24 +54,22 @@ and is not in this plan.
   authority; owner decisions cite Khaled's own message (date/time,
   via Main) or a Decisions-log entry.
 
-## 3. Decisions — EMAIL-P0
+## 3. Decisions — EMAIL-P0 (answered 2026-12-05)
 
-The ten OPEN decisions are SPEC §14.1 (D-EMAIL-1…10), each with
-Bot-005's recommendation, posted on #479 with the spec PR. Phase
-gating:
-
-| Decision | Gates |
-|---|---|
-| D-EMAIL-1 provider | P1 (adapter), P2 (webhook scheme) |
-| D-EMAIL-2 subdomain/DNS/custom domains | P1 (identity config), P3 (real sends) |
-| D-EMAIL-3 from-identity | P3, P4 |
-| D-EMAIL-4 transactional feedback | P2 |
-| D-EMAIL-5 consent model | P2, P3 |
-| D-EMAIL-6 suppression scope | P2 |
-| D-EMAIL-7 volume limits | P3 |
-| D-EMAIL-8 tracking scope | P2, P4 |
-| D-EMAIL-9 content model + test send | P3, P4 |
-| D-EMAIL-10 scheduling | P3, P4 |
+D-EMAIL-1…10 are **APPROVED as recommended**: Khaled, WhatsApp
+2026-12-05 11:47 EET, "Approve all",
+`wamid.HBgMMjAxMTI4NjYzNjYzFQIAEhggQUNCM0QzOTQwNTJDRjNGREM1REE3QjA4NzFFMzBBOUMA`,
+recorded on PR #781 comment 7435934342 and in the #479 Decisions log.
+Full settled text: SPEC §14.1. In short: Resend with separate key +
+marketing subdomain; platform subdomain in v1 (DNS records are an
+owner action — v1 cannot go live until they exist); org display name
++ org reply-to; marketing suppression never blocks transactional;
+explicit consent, no grandfathering, no double opt-in; unsubscribe
+per-org, hard bounce/complaint global; monthly recipient cap Free 0 /
+Pro 20 / Max 200 / Legacy 2000, per-send cap = monthly cap, no ramp;
+delivery/bounce/complaint/unsubscribe tracking, open/click deferred;
+subject + text/HTML + merge fields + test send, no builder; send-now
+only.
 
 Already-decided items the plan preserves are SPEC §14.2 (separate
 marketing subdomain; platform-owned suppression; D-CRM-9/11a/11b;
@@ -82,10 +80,9 @@ campaign record quota exists; Resend integrated for transactional).
 Goal: owner answers recorded; repository checks (SPEC §13) done; no
 code.
 
-- EMAIL-P0-01: Post the decision list on #479 with recommended answers
-  (done with the spec PR); record answers in `PROGRESS.md` decision
-  log as they arrive, with date + source. **Gate EMAIL-G0:** every
-  decision gating P1 answered (D-EMAIL-1, D-EMAIL-2 at minimum).
+- EMAIL-P0-01: ~~Post the decision list on #479~~ **Done 2026-12-05**:
+  asked on #479 comment 7435774929, approved same day (see §3).
+  **Gate EMAIL-G0 (decisions): passed.**
 - EMAIL-P0-02: Repository verification (read-only): provider adapter
   seams in `messaging` + `platform-notification`; queue pattern
   (`data-exchange` queue-driver/worker) and Worker bindings for the
@@ -150,7 +147,7 @@ keeps behaviour explicit.
 
 - EMAIL-P3-01: Enqueue service (SPEC §6.2): recipient resolution
   (lead snapshot / Party service), dedupe, consent+suppression checks,
-  snapshot, quota consumption (D-EMAIL-7 values), batch insert — one
+  snapshot, quota consumption (D-EMAIL-7 caps: Free 0 / Pro 20 / Max 200 / Legacy 2000), batch insert — one
   transaction (EMAIL-R6, R8).
 - EMAIL-P3-02: Dispatch worker: batch claim, per-recipient re-check
   (EMAIL-R2/R3), merge-field rendering + unsubscribe injection, HTML
@@ -158,7 +155,7 @@ keeps behaviour explicit.
   with backoff, per-recipient outcome recording, module-disable
   cancellation (EMAIL-R9). Rate limiting per provider guidance.
 - EMAIL-P3-03: Campaign routes: `POST …/campaigns/{id}/send`
-  (incl. test send iff D-EMAIL-9 approves), `GET …/sends`,
+  (incl. test send, D-EMAIL-9 settled), `GET …/sends`,
   `GET …/sends/{sendId}`; module gate before permission check;
   `send:campaign` enforced.
 - **Gate EMAIL-G3:** EMAIL-AC1–AC4, AC7, AC8, AC9 covered by int
@@ -174,7 +171,7 @@ attached before merge — no waiver assumed.
 
 - EMAIL-P4-01: Campaign detail Send dialog: compose (subject, text,
   optional HTML, merge-field hints), recipient summary, test-send
-  field (iff approved), send confirmation with counts.
+  field, send confirmation with counts.
 - EMAIL-P4-02: Sends tab on campaign detail + per-send recipient
   drill-down; delivery counts on the campaign report beside the
   existing attribution report.
@@ -217,8 +214,10 @@ test or inspected screenshot, per TEST-PLAN.md.
   DMARC), subdomain warm-up and provider limits decide whether mail
   lands. The plan keeps real sends behind D-EMAIL-2 and proves
   everything else against the capture adapter first.
-- **Consent is a legal/owner call.** D-EMAIL-5 grandfathering is
-  explicitly not assumed; the enforcement mechanism ships regardless.
+- **Consent is settled strict.** D-EMAIL-5: explicit consent record
+  required, no grandfathered lists — imported parties cannot be mailed
+  until consent exists. The UI must make recording consent easy, or
+  sending will look broken to organizations with existing lists.
 - **Shared-domain reputation.** One organization's spam complaints can
   hurt every sender on the marketing subdomain — hence global
   complaint/bounce suppression (D-EMAIL-6 recommendation) and volume
