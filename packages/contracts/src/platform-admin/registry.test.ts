@@ -11,7 +11,7 @@ const KEY_FORMAT = /^[a-z][a-z0-9_]*:[a-z][a-z0-9-]*$/
 
 describe("platform permission registry (PLATFORM-ADMIN-SPEC 8)", () => {
   it("covers every resource and action of the spec", () => {
-    expect(Object.keys(PLATFORM_MODULES)).toHaveLength(20)
+    expect(Object.keys(PLATFORM_MODULES)).toHaveLength(21)
     for (const key of PLATFORM_PERMISSION_KEYS) {
       expect(key).toMatch(KEY_FORMAT)
     }
