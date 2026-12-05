@@ -35,7 +35,7 @@ Legend: [ ] todo · [~] in progress · [x] done · [blocked] blocked · [-] not 
 | P0 | #618 | Current catalog/mode/RBAC/assignment audit | [x] PR #748, accepted 2026-12-05 |
 | P1 | #732 | Code-owned module/widget catalog and seed snapshots | [ ] |
 | P2 | #733 | Platform Business Application editor and versions | [ ] Slices merged (#783, #784, #794, #787); two acceptance gaps open, see Verification log |
-| P3 | #734 | Organization assignments and version pins | [ ] Slices 1-5 in review or merged (#812, #816, #826, #834, this PR); not Done until accepted and the owner decisions below are settled |
+| P3 | #734 | Organization assignments and version pins | [ ] All five slices merged (#812, #816, #826, #834, #838); not Done until accepted. See the acceptance tracker below |
 | P4 | #735 | Dynamic App Mode RBAC and role editor | [ ] |
 | P5 | #736 | Authoritative navigation and per-mode dashboard API | [ ] |
 | P6 | #622 | Edition-driven web shell/dashboard | [ ] |
@@ -114,7 +114,51 @@ None. Implementation deviations require a dated entry before or in the same chan
 | 2026-12-05 | P1 review fixes (#732, slice 2) | Bot-001's two findings fixed: `snapshot_id` declared `uuid` (matches the referenced id and every other FK), and a reverted catalog hash reinstates its immutable generation (moves the current pointer) instead of colliding on the unique version, with a regression test; 4/4 integration tests pass on the real migrated schema; migration renumbered 0091 after #783 took 0090 | Awaits Bot-001 re-review |
 | 2026-12-05 | P1 seed snapshot (#732, slice 2) | Snapshot schema (immutable generations, current pointer, retired carry-forward) + `syncAppCatalogSnapshots` in seed.ts; 3/3 integration tests pass on the real migrated schema; migration 0091 hand-written because drizzle meta is broken on dev (see #479; 0090 is the editor schema from #783) | Awaits PR merge |
 | 2026-12-05 | P2 editor and versions (#733) | #783 schema (migration 0090, c76e0bb4); #784 platform API, state machine and validators (9ebb24f8); #794 publish validates against the current catalog snapshot and pins `catalog_snapshot_id` (migration 0092, b2de4e24); #787 mode/section/widget editors with 20 inspected captures in `apps/platform-web/docs/p8-review/` (41646652). CI fully green on each merged head. Service integration tests: publish v1 then v2, failed publish keeps the draft and its report, re-publish refused, retire refused on non-published, pin and audit carry the snapshot id, 409 `CATALOG_SNAPSHOT_MISSING`. Contracts tests: duplicates, orphans, allow-list, widgets, fallback, retired-in-row module and widget, passed catalog is the source | Merged. **Open acceptance gaps (not waived):** (1) seeded General Business / Gym / Dental sample definitions: none exist; Gym and Dental are deferred by BA-D8 until domain functionality exists, General Business is the real one; (2) rollback to a previous published version: only retire is built, no revert flow |
-| 2026-12-06 | P3 org assignments (#734) | #812 schema, migration 0094 (20ddbad0): partial unique index for one active primary, composite FK so a pin is a version of the same application, removed rows cannot stay primary. #816 service and platform API (2409ba0c): assign, re-pin, remove, set primary under an organization row lock, published-pin check inside the lock, audit in the same transaction. #826 rollout preview, explicit pin migration (dry-run, per-organization transactions, soft-deleted organizations excluded) and rollback to the previous pin (f3dcb23d). #834 General Business backfill as service code: dry-run, idempotent, never overwrites, rollback of untouched rows (fe78bc1a). Fallback resolver `resolveBaMode` (this PR). CI green on each merged head. DB integration tests: `organization-assignment.schema.int.test.ts`, `organization-assignment.service.int.test.ts`, `organization-rollout.service.int.test.ts`, `organization-backfill.service.int.test.ts` | Not Done. No production backfill or rollout has run (BA-OPEN-4). Open: General Business does not exist as data yet and the backfill assumes key `general-business`; a separate `assign` permission key is not added (Bot-002 owns the catalog), so assignment routes use `update:platform-business-application`. Rollout migrates one organization per transaction, sequentially, max 500 per call: it holds each organization lock only briefly, but a request covering hundreds of organizations is long |
+| 2026-12-06 | P3 org assignments (#734) | #812 schema, migration 0094 (20ddbad0): partial unique index for one active primary, composite FK so a pin is a version of the same application, removed rows cannot stay primary. #816 service and platform API (2409ba0c): assign, re-pin, remove, set primary under an organization row lock, published-pin check inside the lock, audit in the same transaction. #826 rollout preview, explicit pin migration (dry-run, per-organization transactions, soft-deleted organizations excluded) and rollback to the previous pin (f3dcb23d). #834 General Business backfill as service code: dry-run, idempotent, never overwrites, rollback of untouched rows (fe78bc1a). #838 fallback resolver `resolveBaMode` and this record (aef86199). CI green on each merged head. DB integration tests: `organization-assignment.schema.int.test.ts`, `organization-assignment.service.int.test.ts`, `organization-rollout.service.int.test.ts`, `organization-backfill.service.int.test.ts` | Not Done. No production backfill or rollout has run (BA-OPEN-4). Open: General Business does not exist as data yet and the backfill assumes key `general-business`; assignment routes use `update:platform-business-application`; no `assign:` key exists in the registry (an earlier status comment saying one was added was wrong). Bot-002 recommends keeping `update:` until a non-owner role needs the split (#734 comment 7447606501); recording that decision is Bot-001's. Bot-002 owns the permission registry and RBAC, Bot-004 owns the code-owned application-module catalog (`.agents/rules/70-bot-coordination.md`). Rollout migrates one organization per transaction, sequentially, max 500 per call: it holds each organization lock only briefly, but a request covering hundreds of organizations is long |
+
+## Acceptance tracker: #733 and #734 (2026-12-06)
+
+Recommendations here are not approvals. Nothing below is ticked Done in the issues.
+
+### #733 (P2)
+
+| # | Criterion | State | Evidence |
+|---|---|---|---|
+| 1 | General Business, Gym, Dental as data-backed definitions | **Open** | None exist. Gym and Dental are deferred by BA-D8. Owner wording decision needed |
+| 2 | Ordered sections and module assignments | Evidenced | #784 service, contracts validator tests, #787 editors |
+| 3 | Widget assignments are data, identity code-owned | Evidenced | Catalog allow-list and widget validator tests |
+| 4 | Drafts never affect pinned organizations | Evidenced at data level | Published rows immutable (#784); pins reference published versions only (#816). Not exercised through a tenant API (that is #736) |
+| 5 | Published versions immutable and auditable | Evidenced | #784 conditional publish, audit rows |
+| 6 | Invalid or retired references block publish | Evidenced | #784, #794 validator and snapshot tests |
+| 7 | Explicit platform permissions on routes | Evidenced | Route-access fixtures |
+| 8 | Audit before/after | Evidenced | Service int tests |
+| 9 | Tests cover isolation, validation, draft/publish and rollback | **Partial** | Rollback to a previous published version is not built (gap 2). Organization pin rollback exists (#826) and is a different thing |
+| 10 | No tenant behavior change until P3/P5 | Not test-proven | No tenant route was touched by the merged PRs |
+
+### #734 (P3)
+
+| # | Criterion | State | Evidence |
+|---|---|---|---|
+| 1 | General Business and Gym together | **Partial** | Several applications per organization proven with test applications (`organization-assignment.service.int.test.ts`). Real General Business and Gym definitions do not exist |
+| 2 | Exactly one primary | Evidenced | Partial unique index (`organization-assignment.schema.int.test.ts`), service lock, four concurrent changes leave one primary |
+| 3 | Pins a published version; drafts never visible to tenants | **Partial** | Pin rule evidenced (draft and cross-application refused). Tenant visibility needs the tenant API (#736) |
+| 4 | Removal or upgrade keeps business data and entitlements | **Partial** | Code touches only assignment rows. No test asserts business rows and entitlements are unchanged. Gap |
+| 5 | Deterministic fallback | **Partial** | `resolveBaMode` and 8 unit tests (#838). Not wired to any API (#736) |
+| 6 | Existing organizations get a reviewed General Business mapping, reversible | **Open** | Backfill code with dry-run, idempotency and rollback tests (#834). No General Business data, no run, BA-OPEN-4 needs the owner's go |
+| 7 | Reads and writes scoped by organization, tenant sessions rejected | **Partial** | Organization isolation tests; generated 401/403 route-access checks. No explicit tenant-session denial test. Gap |
+| 8 | Inclusion, entitlement and RBAC separate | **Partial** | No code path reads or writes entitlements or RBAC. No test asserts it. Gap |
+
+### Owner decisions still needed
+
+1. #733 gap 1: amend the General Business / Gym / Dental wording (recommended: General Business as data with #734; Gym and Dental stay deferred per BA-D8).
+2. #733 gap 2: rollback to a previous published version as a separate follow-up issue (recommended: new draft cloned from the older version, published as the next number).
+3. General Business application key `general-business`, created and published in the platform editor before any backfill.
+4. Production backfill or rollout: no approval given, none run, no entry point exists.
+
+### Handoff criterion for #735 (Bot-002)
+
+Bot-002 starts #735 when Khaled or Bot-001 records acceptance of #733 and #734, including decisions 1 to 3 above. The data #735 reads is already on `dev`: an organization's available modes are the modes of the pinned published versions of its active assignments (`organization_business_applications` joined to `business_application_version_modes` and `business_application_modes`; mode keys are stable per application and retired keys are never reused). Assignment is platform-only. `resolveBaMode` takes per-mode authorized destination counts from the caller and never grants access. There is no tenant API yet (#736), so #735 must not assume one.
+
 
 ## Blockers
 
