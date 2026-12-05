@@ -56,8 +56,13 @@ test.describe("blank cell on update keeps the value (real browser, real API, rea
     await expect(page.getByText(t("import.run.done"))).toBeVisible({
       timeout: 30_000,
     })
+    // The row with a filled cell updates; the all-blank row is a no-change match and
+    // counts as unchanged (AC9).
     await expect(
-      page.getByText(fill(t("import.run.updated"), { count: 2 }))
+      page.getByText(fill(t("import.run.updated"), { count: 1 }))
+    ).toBeVisible()
+    await expect(
+      page.getByText(fill(t("import.run.unchanged"), { count: 1 }))
     ).toBeVisible()
 
     const res = await request.get(
