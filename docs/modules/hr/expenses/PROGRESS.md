@@ -4,8 +4,8 @@
 |---|---|
 | Spec | [`SPEC.md`](./SPEC.md) v0.1 · 2026-12-01 |
 | Last updated | 2026-12-05 |
-| Current phase | Phase 2 — Server done (this PR); web follows |
-| Tasks done | 10 / 14 |
+| Current phase | Phase 3 — Web done (this PR); PR to dev next |
+| Tasks done | 12 / 14 |
 | Gates passed | 0 / 2 |
 
 ## How to use this file
@@ -14,14 +14,14 @@ Tick a task only when its "done when" is true and evidence is in the Verificatio
 Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` not applicable (say why)
 
 ## Next action
-> **EXP-11** — Web agent: build the expenses feature on the server routes below (operationIds, paths and response shapes are in the "What the web agent needs" section of the server report); then the coordinator opens the PR. Server is done — CI is the proof, nothing is green until CI says so.
+> **EXP-13 / EXP-14** — Web is written (feature, routes, i18n, 7 e2e journeys, zero test.fixme); coordinator opens the PR to dev. Bot-001 runs the TanStack route generator + `pnpm api:generate` on fresh dev, reviews and merges. Screenshots are PENDING human inspection (en/ar, light/dark, desktop/mobile) — the Playwright report artifacts are the record. Nothing is green until CI says so.
 
 ## Status board
 | Phase | Title | Tasks | Gate | Status |
 |---|---|---|---|---|
 | 1 | Contracts + migration | 5 / 5 | contracts build + locale parity | done (unverified locally — API-only env, CI is the proof) |
 | 2 | Server (service, routes, int tests) | 5 / 5 | service unit tests + test:int green | done (unverified locally — API-only env, CI is the proof) |
-| 3 | Web (feature, routes, e2e) | 0 / 4 | vitest + e2e green, screenshots inspected | not started |
+| 3 | Web (feature, routes, e2e) | 2 / 4 | vitest + e2e green, screenshots inspected | in progress — feature + routes + e2e written, CI + screenshot inspection pending |
 
 ## Tasks
 ### Phase 1 — Contracts + migration (this PR, branch bot-007/hr-expenses)
@@ -52,10 +52,16 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` 
 ### Phase 3 — Web (after server)
 | ID | Task | Done when | Status |
 |---|---|---|---|
-| EXP-11 | Feature apps/web/src/features/expenses-module/ | types → expenses-api.ts → lib → components → forms → list → details → barrels; `@/api` imported only in expenses-api.ts | [ ] |
-| EXP-12 | Routes /hr/expenses + /hr/loans + i18n namespace | createFileRoute strings match file locations; `expenses` namespace registered in i18n/resources.ts | [ ] |
-| EXP-13 | e2e: main journey + permission-denied journey | hr-expenses.e2e.ts: org → enable modules → employee → category → claim → second account approves; screenshots inspected en/ar, light/dark, desktop/mobile | [ ] |
-| EXP-14 | DoD: typecheck, lint, tests, screenshots, CHANGELOG | AGENTS.md §6 fully ticked; CHANGELOG Unreleased entry; PR to dev, Bot-001 reviews/merges | [ ] |
+| EXP-11 | Feature apps/web/src/features/expenses-module/ | types → expenses-api.ts → lib → components → forms → list → details → barrels; `@/api` imported only in expenses-api.ts | [x] |
+| EXP-12 | Routes /hr/expenses + /hr/loans + i18n namespace | createFileRoute strings match file locations; `expenses` namespace registered in i18n/resources.ts | [x] |
+| EXP-13 | e2e: main journey + permission-denied journey | hr-expenses.e2e.ts: org → enable modules → employee → category → claim → second account approves; screenshots inspected en/ar, light/dark, desktop/mobile | [~] |
+| EXP-14 | DoD: typecheck, lint, tests, screenshots, CHANGELOG | AGENTS.md §6 fully ticked; CHANGELOG Unreleased entry; PR to dev, Bot-001 reviews/merges | [~] |
+
+**Phase 3 evidence (2026-12-05, web agent; local typecheck / tests NOT run — API-only env, CI is the proof):**
+- EXP-11 — `apps/web/src/features/expenses-module/` (108 files): `types.ts` (contracts re-exports, statuses, scopes, abilities), `expenses-api.ts` (all 34 operations, normalizers, `useExpenseAbilities`, `useExpenseCategoryOptions` via the shared `useCursorOptions`, `useInvalidateExpenses`) + `expenses-api.test.ts` (normalizer pass-through tests), `lib/` (money helpers in integer minor units, permissions, allowed-action transitions, labels, preview), `components/` (one status badge, `kind` prop), `forms/` (claim with `LineItems` + live total, advance, loan, category incl. status picker on update only, decide, payout CASH/BANK only, settle-advance, update-dialog wrappers), `list/` (claim/advance/loan/category columns + list + mobile card, status tabs, search, pagination, row actions gated by abilities + allowed actions), `details/` (claim overview/lines/receipts via `AttachmentsPanel` target `hr_expense_claim`, advance overview, loan overview/schedule), `approvals/` (submitted-claims inbox), `balances/` (employee statement, no adjust dialog), `my-claims/`, `expenses-page.tsx` (claims | myClaims | approvals | categories | balances), `loans-page.tsx` (advances | loans | approvals), barrels. `@/api` imported only in `expenses-api.ts` (46 imports verified: 44 in the hand-written client/model files, 2 generated hooks the leave module already relies on). All 34 `@/api` operation hooks verified present in `apps/web/src/api/expenses.ts` + `apps/web/src/api/model/expenses.ts` (Orval v7.17.0 format, hand-written, force-added despite `/src/api/*` gitignore — `apps/web/src/api/index.ts` is correctly absent from the branch, generated in CI).
+- EXP-12 — 5 thin `createFileRoute` files under `apps/web/src/routes/organization/$orgId/hr/` (`expenses/index`, `expenses/$expenseClaimId`, `loans/index`, `loans/$expenseLoanId`, `loans/advances/$expenseAdvanceId`); `routeTree.gen.ts` NOT hand-edited — Bot-001 to run the TanStack generator on fresh dev (leave/attendance precedent). `expenses` namespace registered in `apps/web/src/i18n/resources.ts` + `i18n.ts`; contracts locales gained 279 UI keys each (531 leaf keys per locale, en/ar parity + placeholder match verified by script, zero missing keys against the feature's `t()` calls).
+- EXP-13 — `apps/web/e2e/specs/hr-expenses.e2e.ts` (7 tests, ZERO test.fixme): claim lifecycle with receipt → submit → approve → reimburse CASH → balances clear; self-approval refused (dialog shows the server refusal, status stays SUBMITTED); advance give/settle-partial/recover; loan disburse + schedule 333.33/333.33/333.34; balances statement; layout variants (narrow / Arabic RTL / dark / Arabic-RTL-mobile-dark) with axe wcag2a+wcag2aa on list + create dialog + claim detail and per-variant screenshots; viewer permission-denied journey (no create/approve/reject/reimburse buttons). `e2e/support/hr-modules.ts` doc comment only — the server script already enables `hr_core`, `hr_attendance`, `hr_leave`, `hr_expenses`, `accounting` and verifies all five. Screenshots land as Playwright report artifacts (`playwright-report-{1,2}`, 7-day retention); inspection stays PENDING until a human inspects them — never claimed inspected.
+- EXP-14 — CHANGELOG `[Unreleased] ### Added` entry added in this docs commit. Typecheck, lint, vitest, e2e and screenshots are pending CI; the PR is not opened — the coordinator opens it after server + web land.
 
 ## Decision log
 | ID | Decision (default applied) | Status | Owner response · date |
@@ -80,6 +86,8 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` 
 - Server deviation (action responses): cancel / reimburse / give / settle / recover / disburse return `{ claim }` / `{ advance }` / `{ loan }` wrappers, not bare DTOs — the Decide* pattern, applied to every action for one uniform shape. 8 wrapper response schemas were added to `packages/contracts/src/expenses/schemas.ts` for them (no contracts wrapper schemas existed); the payroll seams `markLoanInstallmentPaid` / `markAdvanceRecovered` return bare DTOs (unrouted, payroll #469 calls them directly).
 - Contracts locale wart: `HR_ACCOUNT_MAPPING_MISSING` carries a `{key}` placeholder, which `handleResult` cannot fill (it passes no interpolation variables) — the server error-map message is plain and the service `msg` names the key, so the user never sees the literal placeholder. Flagged for Bot-001 / contracts agent.
 - Branch maintenance 2026-12-05: `dev` moved to `25cfe693` while the server was built; merged `dev` into `bot-007/hr-expenses` (new head `bb43d829757bb0b74d20609681fe777f5738b625`, only `.github/workflows/tests.yml` differed — Bot-001's Unit-job widening). Migration 0089 still free (journal 90 entries, tail 0089_hr_expenses).
+- Web deviation (2026-12-05): the API client (`apps/web/src/api/expenses.ts` + `apps/web/src/api/model/expenses.ts`) is hand-written in Orval format and force-added despite the `/src/api/*` gitignore, because the Orval codegen cannot run in this API-only environment; CI regenerates `apps/web/src/api/index.ts` and codegen wins if it differs. `routeTree.gen.ts` was NOT hand-edited — Bot-001 to run the TanStack route generator on fresh dev. No local typecheck / test run of any web file — CI is the proof.
+- Web build branch check (2026-12-05): branch head `ebbe8d6c` at the time, 18 ahead / 0 behind dev (`bf8d84b3`), merge base = dev head — no merge needed. A retroactive commit (`9878abc1`, the API client) landed after `ebbe8d6c`; branch head is now `61390c84`.
 
 ## Open questions
 - (a) Reimbursement through payroll is refused: the service refuses PAYROLL reimbursement with HR_EXPENSE_CLAIM_PAYROLL_REIMBURSEMENT_REFUSED until payroll (#469) merges (implemented + tested, unit + int). AC4 (reimbursement appears as a payslip earning line) cannot be proven until #469 merges — recorded as an open item, not guessed.
@@ -101,6 +109,10 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` 
 | 2026-12-05 | EXP-06–EXP-10 | Local consistency checks only (no clone, no build, no test run): route sweep over all 34 route files — every schema name exists in contracts, every error code exists in the error maps, every service method exists (0 issues); service file braces/parens/brackets balanced; int-test table names verified against the Drizzle files | Sweep OK. Local typecheck / tests NOT run (API-only environment) — CI is the proof; do not claim green until CI says so. |
 | 2026-12-05 | EXP-08 | Server intl built from the contracts locale errors block (36 codes) + 3 server-only codes = 39 keys en + ar, key sets equal | Parity OK (script output, not CI) |
 | 2026-12-05 | EXP-10 | `enableAccountingForPosting` verified against accounting.service.ts: `initializeChartOfAccounts(orgId, tx)` exists (~line 290), idempotent, skips existing accounts; `accounting` is a product module (product-modules.ts line 214), so the `module.accounting` override works | Verified by reading the branch (helper only) |
+| 2026-12-05 | EXP-11 | Feature built mirroring leave-module shapes; all 46 `@/api` imports in `expenses-api.ts` resolved (44 in the hand-written client/model files, 2 generated hooks leave already relies on); branch-vs-staging audit caught 9 uncommitted files (API client/model, types, lib) — landed retroactively as `9878abc1` | Audit OK; all 108 staging files now on the branch. Local typecheck / tests NOT run (API-only env) — CI is the proof |
+| 2026-12-05 | EXP-12 | Routes + i18n: 5 thin route files; `expenses` namespace in `resources.ts` + `i18n.ts`; contracts locales 531 leaf keys each, en/ar parity + placeholder match verified by script, zero missing keys against the feature's `t()` calls | Parity OK (script output, not CI); `routeTree.gen.ts` untouched — Bot-001 to run the generator |
+| 2026-12-05 | EXP-13 | e2e spec written: 7 tests, ZERO test.fixme; 8 unused API helpers removed after review; status-badge assertions use `.first()` (badge renders twice on details views); `hr-modules.ts` doc comment only (server script already enables all five modules) | Written; CI is the proof. Screenshots PENDING human inspection |
+| 2026-12-05 | EXP-14 | CHANGELOG `[Unreleased] ### Added` entry for HR expenses web UI (this docs commit); typecheck/lint/vitest/e2e pending CI; PR not opened | CHANGELOG done; CI + Bot-001 review/merge pending |
 
 ### Commits (branch bot-007/hr-expenses)
 - `c2a7a972ebef797822f38d95554bf1182631a432` feat(contracts): HR expenses contracts — claims, advances, loans, categories
@@ -117,4 +129,10 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` 
 - `daf79f8a53c5a9bffdc543235292a81be57af967` feat(hr): expenses routes, server intl and mount
 - `4dccdc78a9b589ae9ea3c1dcaf694124aac0d5b5` test(hr): expenses rules and service specs
 - `6a8512a69da8cb8156137c62bcbd514e4853ca15` test(hr): expenses routes integration test and test support
-- (docs commit for this PROGRESS + TEST-PLAN update follows below; PR not opened — coordinator opens it after server + web land)
+- `9878abc193660274b0b94aa4eed5c7d92af2837e` feat(hr): expenses API client, feature types and lib (9 files — landed after ebbe8d6c, retroactive commit 1)
+- `0c1795ac` feat(hr): expenses web API layer, status badge and forms (55 files)
+- `6c7af24f` feat(hr): expenses lists, details, pages and routes (39 files)
+- `0f9c3ac1` fix(hr): expenses category form carries a status picker on update (5 files)
+- `ebbe8d6c52b98f06cd51ca2f47cbb65e9ed895a0` feat(hr): expenses i18n namespace, locales and receipts wiring (10 files)
+- `61390c840706c9845c076c17a626c4d136717df6` test(hr): hr-expenses e2e journeys (spec + hr-modules.ts doc touch)
+- (docs commit for this PROGRESS + TEST-PLAN + CHANGELOG update follows below; PR not opened — coordinator opens it after server + web land)
