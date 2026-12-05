@@ -421,6 +421,11 @@ export const platformBusinessApplicationErrorsHttpMap = {
     responseMessage:
       "Choose another primary application before removing the primary",
   },
+  [PlatformBusinessApplicationErrorCode.GENERAL_BUSINESS_NOT_PUBLISHED]: {
+    statusCode: 409,
+    responseMessage:
+      "The General Business application has no published version",
+  },
   [PlatformBusinessApplicationErrorCode.NO_PREVIOUS_PIN]: {
     statusCode: 409,
     responseMessage: "The assignment has no previous version to roll back to",
