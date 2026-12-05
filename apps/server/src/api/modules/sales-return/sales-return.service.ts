@@ -117,7 +117,8 @@ export function createSalesReturnService(deps: SalesReturnServiceDeps) {
     deliveryLines: readonly SalesDeliveryLine[],
     inputs: readonly SalesReturnLineInput[],
     returnedByLine: Map<string, { delivered: string; returned: string }>,
-    issuedByLine: Map<string, Set<string>>
+    allocationsByLine: Map<string, { id: string; batchId: string | null; quantity: string }[]>,
+    returnedByAllocation: Map<string, string>
   ): Promise<Result<NewReturnLine[], Code>> => {
     if (inputs.length === 0) return failWith(Err.SALES_RETURN_NO_LINES)
     const seen = new Set<string>()
@@ -126,20 +127,26 @@ export function createSalesReturnService(deps: SalesReturnServiceDeps) {
       const dl = deliveryLines.find((l) => l.id === input.salesDeliveryLineId)
       if (!dl) return failWith(Err.SALES_RETURN_LINE_NOT_ON_DELIVERY)
       if (!isPositiveQty(input.quantity)) return failWith(Err.SALES_RETURN_QUANTITY_NOT_POSITIVE)
-      const key = `${dl.id}:${input.batchId ?? ""}:${input.condition}`
-      if (seen.has(key)) return failWith(Err.SALES_RETURN_DUPLICATE_LINES)
-      seen.add(key)
-
-      // A batch tracked line names a batch the delivery issued from, and cannot invent one (R6). The per batch
-      // cap is a post time check; here the batch only has to be one this line was issued from.
-      const issued = issuedByLine.get(dl.id) ?? new Set<string>()
-      if (input.batchId) {
-        if (!issued.has(input.batchId)) return failWith(Err.SALES_RETURN_BATCH_NOT_ON_DELIVERY)
-      } else if (issued.size > 0) {
+      // A line gives back a specific outbound allocation: one movement line of the delivery, which is one
+      // batch slice (Q8, R6). A delivery posted before allocation tracking has none, and the line is refused
+      // rather than attributed by position. The batch is the allocation's, never the caller's claim.
+      const allocations = allocationsByLine.get(dl.id) ?? []
+      if (allocations.length === 0) return failWith(Err.SALES_RETURN_ALLOCATION_UNAVAILABLE)
+      const allocation = allocations.find((a) => a.id === input.stockMovementLineId)
+      if (!allocation) return failWith(Err.SALES_RETURN_ALLOCATION_NOT_ON_DELIVERY)
+      if (input.batchId && allocation.batchId && input.batchId !== allocation.batchId) {
         return failWith(Err.SALES_RETURN_BATCH_NOT_ON_DELIVERY)
       }
 
+      const key = `${dl.id}:${allocation.id}:${input.condition}`
+      if (seen.has(key)) return failWith(Err.SALES_RETURN_DUPLICATE_LINES)
+      seen.add(key)
+
       const baseQuantity = mulQty(input.quantity, dl.baseUnitFactorSnapshot)
+      const alreadyOnAllocation = returnedByAllocation.get(allocation.id) ?? "0"
+      if (!fitsReturnable(addQty(baseQuantity, alreadyOnAllocation), allocation.quantity)) {
+        return failWith(Err.SALES_RETURN_EXCEEDS_ALLOCATION)
+      }
       const q = returnedByLine.get(dl.id) ?? { delivered: dl.baseQuantity, returned: "0" }
       if (!fitsReturnable(addQty(baseQuantity, q.returned), q.delivered)) return failWith(Err.SALES_RETURN_EXCEEDS_RETURNABLE)
 
@@ -166,7 +173,8 @@ export function createSalesReturnService(deps: SalesReturnServiceDeps) {
         baseUnitFactorSnapshot: dl.baseUnitFactorSnapshot,
         quantity: input.quantity,
         baseQuantity,
-        batchId: input.batchId ?? null,
+        stockMovementLineId: allocation.id,
+        batchId: allocation.batchId,
         condition: input.condition,
         reasonCode: input.reasonCode,
         reasonText: input.reasonText ?? null,
@@ -179,7 +187,26 @@ export function createSalesReturnService(deps: SalesReturnServiceDeps) {
     return ok({ data: built })
   }
 
-  /** The batches each delivery line was issued from, by the positional walk the delivery posting used. */
+  /**
+   * The outbound allocations of the delivery's lines, and what is already returned against each one by POSTED
+   * returns. This is what a return line names, so it is read on every create and update.
+   */
+  const allocationMaps = async (
+    orgId: string,
+    delivery: { lines: readonly SalesDeliveryLine[] },
+    excludeReturnId: string | null
+  ) => {
+    const byLine = await repo.allocationsByDeliveryLine(orgId, delivery.lines.map((l) => l.id))
+    const ids = [...byLine.values()].flat().map((a) => a.id)
+    const returned = await repo.returnedByAllocation(orgId, ids, excludeReturnId)
+    return { byLine, returned }
+  }
+
+  /**
+   * The batches each delivery line was issued from, by the positional walk the delivery posting used. Kept for
+   * the returnable view's display field only: a return line now names an allocation, so nothing that writes
+   * depends on this walk.
+   */
   const issuedBatchesByLine = async (orgId: string, delivery: { row: { stockMovementId: string | null }; lines: readonly SalesDeliveryLine[] }) => {
     const moves = delivery.row.stockMovementId ? await repo.movementLines(orgId, delivery.row.stockMovementId) : []
     const attributed = attributeIssuedBatches(
@@ -199,7 +226,8 @@ export function createSalesReturnService(deps: SalesReturnServiceDeps) {
       if (input.lines.length === 0) return failWith(Err.SALES_RETURN_NO_LINES)
 
       const quantities = await repo.quantities(orgId, delivery.lines.map((l) => l.id), null)
-      const built = await buildLines(orgId, delivery.lines, input.lines, quantities, await issuedBatchesByLine(orgId, delivery))
+      const allocations = await allocationMaps(orgId, delivery, null)
+      const built = await buildLines(orgId, delivery.lines, input.lines, quantities, allocations.byLine, allocations.returned)
       if (!built.success) return built
 
       let createdId: string | null = null
@@ -259,7 +287,8 @@ export function createSalesReturnService(deps: SalesReturnServiceDeps) {
       let newLines: NewReturnLine[] | null = null
       if (input.lines) {
         const quantities = await repo.quantities(orgId, delivery.lines.map((l) => l.id), id)
-        const built = await buildLines(orgId, delivery.lines, input.lines, quantities, await issuedBatchesByLine(orgId, delivery))
+        const allocations = await allocationMaps(orgId, delivery, id)
+        const built = await buildLines(orgId, delivery.lines, input.lines, quantities, allocations.byLine, allocations.returned)
         if (!built.success) return built
         newLines = built.data
       }
@@ -303,6 +332,11 @@ export function createSalesReturnService(deps: SalesReturnServiceDeps) {
       )
       const batchIds = [...batchesByLine.values()].flat().map((b) => b.batchId)
       const numbers = await repo.batchNumbers(orgId, batchIds)
+      const allocationsByLine = await repo.allocationsByDeliveryLine(orgId, delivery.lines.map((l) => l.id))
+      const returnedByAllocation = await repo.returnedByAllocation(
+        orgId,
+        [...allocationsByLine.values()].flat().map((a) => a.id)
+      )
 
       const lines = delivery.lines.map((l) => {
         const q = quantities.get(l.id) ?? { delivered: l.baseQuantity, returned: "0" }
@@ -322,6 +356,18 @@ export function createSalesReturnService(deps: SalesReturnServiceDeps) {
             batchNumber: numbers.get(b.batchId) ?? null,
             issuedBaseQty: b.issuedBaseQty,
           })),
+          // What a return line names (Q8): one row per movement line, with what is left on that slice.
+          allocations: (allocationsByLine.get(l.id) ?? []).map((a) => {
+            const returnedHere = returnedByAllocation.get(a.id) ?? "0"
+            return {
+              stockMovementLineId: a.id,
+              batchId: a.batchId,
+              batchNumber: a.batchId ? (numbers.get(a.batchId) ?? null) : null,
+              issuedBaseQty: a.quantity,
+              returnedBaseQty: returnedHere,
+              returnableBaseQty: returnableBaseQty(a.quantity, returnedHere),
+            }
+          }),
         }
       })
       return ok({ data: { lines } })

@@ -298,6 +298,56 @@ export function createSalesReturnRepository({ db }: { db: DB }): SalesReturnRepo
         .orderBy(asc(stockMovementLines.lineNo))
     },
 
+    async allocationsByDeliveryLine(orgId, deliveryLineIds, tx) {
+      const out = new Map<string, { id: string; batchId: string | null; quantity: string }[]>()
+      if (deliveryLineIds.length === 0) return out
+      const rows = await ex(tx)
+        .select({
+          id: stockMovementLines.id,
+          sourceLineId: stockMovementLines.sourceLineId,
+          batchId: stockMovementLines.batchId,
+          quantity: stockMovementLines.quantity,
+        })
+        .from(stockMovementLines)
+        .where(
+          and(eq(stockMovementLines.orgId, orgId), inArray(stockMovementLines.sourceLineId, [...deliveryLineIds]))
+        )
+        .orderBy(asc(stockMovementLines.lineNo))
+      for (const r of rows) {
+        if (!r.sourceLineId) continue
+        const list = out.get(r.sourceLineId) ?? []
+        list.push({ id: r.id, batchId: r.batchId, quantity: r.quantity })
+        out.set(r.sourceLineId, list)
+      }
+      return out
+    },
+
+    async returnedByAllocation(orgId, movementLineIds, excludeReturnId, tx) {
+      const out = new Map<string, string>()
+      if (movementLineIds.length === 0) return out
+      const rows = await ex(tx)
+        .select({
+          id: salesReturnLines.stockMovementLineId,
+          qty: sql<string>`sum(${salesReturnLines.baseQuantity})::text`,
+        })
+        .from(salesReturnLines)
+        .innerJoin(
+          salesReturns,
+          and(eq(salesReturns.orgId, salesReturnLines.orgId), eq(salesReturns.id, salesReturnLines.salesReturnId))
+        )
+        .where(
+          and(
+            eq(salesReturnLines.orgId, orgId),
+            inArray(salesReturnLines.stockMovementLineId, [...movementLineIds]),
+            eq(salesReturns.status, "POSTED"),
+            excludeReturnId ? sql`${salesReturns.id} <> ${excludeReturnId}` : undefined
+          )
+        )
+        .groupBy(salesReturnLines.stockMovementLineId)
+      for (const r of rows) if (r.id) out.set(r.id, r.qty)
+      return out
+    },
+
     async batchNumbers(orgId, batchIds, tx) {
       const out = new Map<string, string>()
       if (batchIds.length === 0) return out

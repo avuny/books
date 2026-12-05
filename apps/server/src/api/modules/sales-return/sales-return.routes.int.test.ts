@@ -165,10 +165,9 @@ describe("sales-return routes (integration)", { timeout: 120_000 }, () => {
       await owner.api.get<ReturnableDeliveryLinesResponse>(returnableBase(org.id, delivery.id)),
       200
     )
-    const issuedBatchId = issuedView.lines.find((l) => l.salesDeliveryLineId === delivery.lines[0]!.id)?.batches[0]
-      ?.batchId
-    if (!issuedBatchId) throw new Error("the posted delivery line reports no issued batch")
-    issuedByLine.set(delivery.lines[0]!.id, issuedBatchId)
+    const allocation = issuedView.lines.find((l) => l.salesDeliveryLineId === delivery.lines[0]!.id)?.allocations[0]
+    if (!allocation) throw new Error("the posted delivery line reports no allocation")
+    issuedByLine.set(delivery.lines[0]!.id, allocation.stockMovementLineId)
 
     return {
       owner,
@@ -224,10 +223,9 @@ describe("sales-return routes (integration)", { timeout: 120_000 }, () => {
   }
 
   /**
-   * The batch each delivery line was issued from. A stocked item is batch tracked - the item rules make the flag
-   * follow inventory tracking, it is not a choice - so R6 means every return line has to name the batch its
-   * delivery line came from. arrange() records it here so the tests that are not about batches stay readable;
-   * a test that is about the batch rule overrides batchId itself.
+   * The outbound allocation each delivery line can give back: one movement line, one batch slice (Q8). Every
+   * return line names one. arrange() records the first allocation here so the tests that are not about
+   * allocations stay readable; a test that is about the rule overrides stockMovementLineId itself.
    */
   const issuedByLine = new Map<string, string>()
   const lineInput = (salesDeliveryLineId: string, over: Record<string, unknown> = {}) => ({
@@ -235,7 +233,7 @@ describe("sales-return routes (integration)", { timeout: 120_000 }, () => {
     quantity: "1",
     condition: "RESTOCK" as const,
     reasonCode: "DEFECTIVE" as const,
-    ...(issuedByLine.has(salesDeliveryLineId) ? { batchId: issuedByLine.get(salesDeliveryLineId) } : {}),
+    ...(issuedByLine.has(salesDeliveryLineId) ? { stockMovementLineId: issuedByLine.get(salesDeliveryLineId) } : {}),
     ...over,
   })
   const returnBody = (salesDeliveryId: string, lines: Record<string, unknown>[], over: Record<string, unknown> = {}) => ({
@@ -532,42 +530,49 @@ describe("sales-return routes (integration)", { timeout: 120_000 }, () => {
         defaultWarehouseId: tn.warehouseId,
         defaultLocationId: tn.locationId,
       })
-      // The delivery of four had to come from both batches of three.
+      // The delivery of four had to come from both batches of three, and each slice is its own allocation.
       expect(lines[0]!.batches).toHaveLength(2)
+      expect(lines[0]!.allocations).toHaveLength(2)
+      expect(lines[0]!.allocations.map((a) => Number(a.issuedBaseQty))).toEqual([3, 1])
       expect(Number(lines[0]!.batches[0]!.issuedBaseQty)).toBeGreaterThan(0)
       expect(Number(lines[0]!.batches[1]!.issuedBaseQty)).toBeGreaterThan(0)
     })
 
-    it("refuses a batch the delivery did not issue, and needs one when it issued batches", async () => {
+    it("refuses an allocation the delivery line did not issue, and needs one named (Q8)", async () => {
       const tn = await arrange({ batchTracked: true })
       expectFailure(
         await tn.owner.api.post(base(tn.org.id), {
           json: returnBody(tn.deliveryId, [
-            lineInput(tn.deliveryLineId, { batchId: "00000000-0000-0000-0000-000000000000" }),
+            lineInput(tn.deliveryLineId, { stockMovementLineId: "00000000-0000-0000-0000-000000000000" }),
           ]),
         }),
         422,
-        Code.SALES_RETURN_BATCH_NOT_ON_DELIVERY
+        Code.SALES_RETURN_ALLOCATION_NOT_ON_DELIVERY
       )
-      // No batch named at all: lineInput would fill in the issued one, so it is stripped here.
+      // No allocation named at all: lineInput would fill in the issued one, so it is stripped here.
       expectFailure(
         await tn.owner.api.post(base(tn.org.id), {
-          json: returnBody(tn.deliveryId, [lineInput(tn.deliveryLineId, { batchId: undefined })]),
+          json: returnBody(tn.deliveryId, [lineInput(tn.deliveryLineId, { stockMovementLineId: undefined })]),
         }),
         422,
-        Code.SALES_RETURN_BATCH_NOT_ON_DELIVERY
+        Code.SALES_RETURN_ALLOCATION_NOT_ON_DELIVERY
       )
-      const issued = expectOk(
+      // The second slice is a different allocation with its own batch: naming it returns from that batch.
+      const allocations = expectOk(
         await tn.owner.api.get<ReturnableDeliveryLinesResponse>(returnableBase(tn.org.id, tn.deliveryId)),
         200
-      ).lines[0]!.batches[0]!.batchId
+      ).lines[0]!.allocations
+      expect(allocations).toHaveLength(2)
       const created = expectOk(
         await tn.owner.api.post<SalesReturnDto>(base(tn.org.id), {
-          json: returnBody(tn.deliveryId, [lineInput(tn.deliveryLineId, { batchId: issued })]),
+          json: returnBody(tn.deliveryId, [
+            lineInput(tn.deliveryLineId, { stockMovementLineId: allocations[1]!.stockMovementLineId }),
+          ]),
         }),
         201
       )
-      expect(created.lines[0]!.batchId).toBe(issued)
+      expect(created.lines[0]!.stockMovementLineId).toBe(allocations[1]!.stockMovementLineId)
+      expect(created.lines[0]!.batchId).toBe(allocations[1]!.batchId)
     })
 
     it("puts a restock line back where the delivery took it from, and refuses a location that cannot hold stock", async () => {

@@ -15,7 +15,7 @@ import { items } from "../item/item.js"
 import { units } from "../item/unit.js"
 import { warehouseLocations, warehouses } from "../warehouse/warehouse.js"
 import { batches } from "../inventory/batch.js"
-import { stockMovements } from "../inventory/stock-movement.js"
+import { stockMovementLines, stockMovements } from "../inventory/stock-movement.js"
 import { journalEntries } from "../accounting/journal-entries.js"
 import { salesDeliveryLines, salesDeliveries } from "./sales-delivery.js"
 
@@ -133,6 +133,13 @@ export const salesReturnLines = pgTable(
         quantity: quantity("quantity").notNull(),
         baseQuantity: quantity("base_quantity").notNull(),
         batchId: uuid("batch_id"),
+        /**
+         * The outbound allocation this line gives back: one movement line of the delivery's movement, which is
+         * one batch slice (Q8, PHASE-2-DESIGN 2.2). A partial return names the slice, not just the delivery line,
+         * because only the slice says which batch and which cost the units left with. Null on rows written
+         * before allocation tracking; a delivery without it refuses a return rather than guessing.
+         */
+        stockMovementLineId: uuid("stock_movement_line_id"),
         condition: salesReturnConditionEnum("condition").notNull(),
         reasonCode: salesReturnReasonCodeEnum("reason_code").notNull(),
         reasonText: text("reason_text"),
@@ -153,6 +160,14 @@ export const salesReturnLines = pgTable(
             columns: [t.orgId, t.salesDeliveryLineId],
             foreignColumns: [salesDeliveryLines.orgId, salesDeliveryLines.id],
         }).onDelete("restrict"),
+        foreignKey({
+            name: "fk_sales_return_line_movement_line",
+            columns: [t.orgId, t.stockMovementLineId],
+            foreignColumns: [stockMovementLines.orgId, stockMovementLines.id],
+        }).onDelete("restrict"),
+        index("ix_sales_return_line_movement_line")
+            .on(t.orgId, t.stockMovementLineId)
+            .where(sql`${t.stockMovementLineId} is not null`),
         foreignKey({
             name: "fk_sales_return_line_item",
             columns: [t.orgId, t.itemId],
