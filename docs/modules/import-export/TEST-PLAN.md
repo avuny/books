@@ -40,7 +40,7 @@ Rule: every phase adds tests before its gate; no phase gate passes on manual che
 | AC16 | int: balanced file posts through `postOpeningBalances`; unbalanced fails the job whole with no journal | 7 |
 | advance boundary | int: 2,001-row export spans two advance steps; file holds header plus every row, checksum present (`export-large.int.test.ts`) | 5 |
 | advance boundary, browser | e2e: 2,001-unit export downloaded through the screen holds every row (`data-export-large.e2e.ts`) | 5 |
-| AC17 | int: cancel during a multi-chunk job stops after the current chunk | 4 |
+| AC17 | int: cancel during a multi-chunk job stops after the current chunk (`import-cancel.int.test.ts`) | 4 |
 | AC18 | int: set `expires_at` in the past, run cleanup, rows gone, job EXPIRED | 4 |
 | AC19 | unit + int: QuickBooks Online chart of accounts fixture | 11 |
 | AC20 | unit + int: Zoho Books items and Odoo partners fixtures | 12, 13 |
