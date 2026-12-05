@@ -4,6 +4,9 @@ import { createOpenAPIRouter, handleResult } from "@avuny/hono"
 import { globalErrorResponses } from "@avuny/utils"
 import {
   BaApplicationSummarySchema,
+  BaOrgAssignmentListSchema,
+  BaOrgAssignmentSummarySchema,
+  PlatformBaOrgAssignmentUpsertSchema,
   BaModeUpsertSchema,
   BaModuleAssignmentSchema,
   BaSectionUpsertSchema,
@@ -36,6 +39,7 @@ import {
 } from "../../platform-auth/hono-routes/_shared.js"
 import { db as defaultDb } from "../../../db.js"
 import * as svc from "../platform-business-application.service.js"
+import * as assignSvc from "../organization-assignment.service.js"
 
 const errorMap = { ...errors, ...platformManagementErrorsHttpMap }
 const allCodes = Object.values(Code) as [string, ...string[]]
@@ -603,6 +607,119 @@ export const createPlatformBusinessApplicationRoutes = ({
         c.get("platformAdmin"),
         p.applicationId,
         p.versionId,
+        getRequestContext(c)
+      ),
+      ...opts,
+    })
+  })
+
+  /* ---------- organization assignments (#734) ---------- */
+  const orgP = z.object({ organizationId: z.string().uuid() })
+  const orgAppP = orgP.extend({ applicationId: z.string().uuid() })
+  const AssignmentOne = z.object({ assignment: BaOrgAssignmentSummarySchema })
+
+  const listAssignments = createRoute({
+    method: "get",
+    path: "/platform-organizations/{organizationId}/business-applications",
+    operationId: "platformBaListOrgAssignments",
+    tags,
+    summary: "List an organization's Business Application assignments",
+    middleware: need("read:platform-business-application"),
+    request: { params: orgP },
+    responses: {
+      ...base,
+      200: jsonOk("Assignments", BaOrgAssignmentListSchema),
+    },
+  })
+  router.use(honoPath(listAssignments.path), requireAuth)
+  router.openapi(listAssignments, async (c) =>
+    handleResult({
+      c,
+      result: await assignSvc.listOrganizationAssignments(
+        db,
+        c.req.valid("param").organizationId
+      ),
+      ...opts,
+    })
+  )
+
+  const setAssignment = createRoute({
+    method: "put",
+    path: "/platform-organizations/{organizationId}/business-applications/{applicationId}",
+    operationId: "platformBaSetOrgAssignment",
+    tags,
+    summary:
+      "Assign an application to an organization or move its pinned version",
+    middleware: need("update:platform-business-application"),
+    request: {
+      params: orgAppP,
+      body: body(PlatformBaOrgAssignmentUpsertSchema),
+    },
+    responses: { ...base, 200: jsonOk("Assigned", AssignmentOne) },
+  })
+  router.use(honoPath(setAssignment.path), requireAuth)
+  router.openapi(setAssignment, async (c) => {
+    const p = c.req.valid("param")
+    return handleResult({
+      c,
+      result: await assignSvc.setOrganizationAssignment(
+        db,
+        c.get("platformAdmin"),
+        p.organizationId,
+        p.applicationId,
+        c.req.valid("json"),
+        getRequestContext(c)
+      ),
+      ...opts,
+    })
+  })
+
+  const removeAssignment = createRoute({
+    method: "delete",
+    path: "/platform-organizations/{organizationId}/business-applications/{applicationId}",
+    operationId: "platformBaRemoveOrgAssignment",
+    tags,
+    summary: "Remove an application from an organization (history is kept)",
+    middleware: need("update:platform-business-application"),
+    request: { params: orgAppP },
+    responses: { ...base, 200: jsonOk("Removed", AssignmentOne) },
+  })
+  router.use(honoPath(removeAssignment.path), requireAuth)
+  router.openapi(removeAssignment, async (c) => {
+    const p = c.req.valid("param")
+    return handleResult({
+      c,
+      result: await assignSvc.removeOrganizationAssignment(
+        db,
+        c.get("platformAdmin"),
+        p.organizationId,
+        p.applicationId,
+        getRequestContext(c)
+      ),
+      ...opts,
+    })
+  })
+
+  const setPrimary = createRoute({
+    method: "post",
+    path: "/platform-organizations/{organizationId}/business-applications/{applicationId}/primary",
+    operationId: "platformBaSetOrgPrimary",
+    tags,
+    summary: "Make an assigned application the organization's primary",
+    middleware: need("update:platform-business-application"),
+    request: { params: orgAppP },
+    responses: { ...base, 200: jsonOk("Primary set", AssignmentOne) },
+  })
+  router.use(honoPath(setPrimary.path), requireAuth)
+  router.openapi(setPrimary, async (c) => {
+    const p = c.req.valid("param")
+    return handleResult({
+      c,
+      result: await assignSvc.setOrganizationPrimary(
+        db,
+        c.get("platformAdmin"),
+        p.organizationId,
+        p.applicationId,
         getRequestContext(c)
       ),
       ...opts,

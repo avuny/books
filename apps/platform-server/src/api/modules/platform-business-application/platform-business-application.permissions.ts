@@ -8,7 +8,8 @@ export const PLATFORM_BUSINESS_APPLICATION_ROUTE_ACCESS: Record<
   "GET /platform-business-application-catalog":
     "read:platform-business-application",
   "GET /platform-business-applications": "read:platform-business-application",
-  "POST /platform-business-applications": "create:platform-business-application",
+  "POST /platform-business-applications":
+    "create:platform-business-application",
   "GET /platform-business-applications/{applicationId}":
     "read:platform-business-application",
   "PATCH /platform-business-applications/{applicationId}":
@@ -45,4 +46,12 @@ export const PLATFORM_BUSINESS_APPLICATION_ROUTE_ACCESS: Record<
     "publish:platform-business-application",
   "POST /platform-business-applications/{applicationId}/versions/{versionId}/retire":
     "retire:platform-business-application",
+  "GET /platform-organizations/{organizationId}/business-applications":
+    "read:platform-business-application",
+  "PUT /platform-organizations/{organizationId}/business-applications/{applicationId}":
+    "update:platform-business-application",
+  "DELETE /platform-organizations/{organizationId}/business-applications/{applicationId}":
+    "update:platform-business-application",
+  "POST /platform-organizations/{organizationId}/business-applications/{applicationId}/primary":
+    "update:platform-business-application",
 } as const

@@ -632,6 +632,27 @@ const REQUESTS: Record<
       path: `/platform-business-applications/${ROLE_ID}/versions/${ROLE_ID}/retire`,
       body: {},
     },
+  "GET /platform-organizations/{organizationId}/business-applications": {
+    method: "GET",
+    path: `/platform-organizations/${ROLE_ID}/business-applications`,
+  },
+  "PUT /platform-organizations/{organizationId}/business-applications/{applicationId}":
+    {
+      method: "PUT",
+      path: `/platform-organizations/${ROLE_ID}/business-applications/${ROLE_ID}`,
+      body: {},
+    },
+  "DELETE /platform-organizations/{organizationId}/business-applications/{applicationId}":
+    {
+      method: "DELETE",
+      path: `/platform-organizations/${ROLE_ID}/business-applications/${ROLE_ID}`,
+    },
+  "POST /platform-organizations/{organizationId}/business-applications/{applicationId}/primary":
+    {
+      method: "POST",
+      path: `/platform-organizations/${ROLE_ID}/business-applications/${ROLE_ID}/primary`,
+      body: {},
+    },
 }
 
 const permissionRoutes = Object.entries(ROUTE_ACCESS).filter(
