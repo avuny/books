@@ -97,6 +97,9 @@ for (const v of variants) {
       // the viewport stays in the DOM hidden, so match the visible one.
       const created = page.getByText(name).filter({ visible: true })
       await expect(created).toBeVisible(BOOT)
+      // The row can appear while the dialog is still animating out, and the scan then catches the
+      // dialog's submit button mid-fade as a contrast failure. Wait for the dialog itself to go.
+      await expect(dialog).toBeHidden(BOOT)
       await expectClean(page, v.theme === "dark" ? darkExcludes : [])
       await attach(page, testInfo, `list-${v.name}`)
 
