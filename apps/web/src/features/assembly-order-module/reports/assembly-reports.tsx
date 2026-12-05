@@ -3,11 +3,12 @@ import { useTranslation } from "react-i18next"
 
 import { DataTableViewTabs } from "@workspace/ui/blocks/data-table"
 
+import { AssemblyAbsorptionReport } from "./assembly-absorption"
 import { AssemblyComponentUsageReport } from "./assembly-component-usage"
 import { AssemblyOrdersSummaryReport } from "./assembly-orders-summary"
 import { AssemblyReconciliationReport } from "./assembly-reconciliation"
 
-type ReportTab = "summary" | "usage" | "reconciliation"
+type ReportTab = "summary" | "usage" | "reconciliation" | "absorption"
 
 /** P8 reports page: R1 summary, R3 component usage and the I1 to I6 reconciliation check. */
 export function AssemblyReports({ orgId }: { orgId: string }) {
@@ -30,6 +31,7 @@ export function AssemblyReports({ orgId }: { orgId: string }) {
           { value: "summary", label: t("reports.tabs.summary") },
           { value: "usage", label: t("reports.tabs.usage") },
           { value: "reconciliation", label: t("reports.tabs.reconciliation") },
+          { value: "absorption", label: t("reports.tabs.absorption") },
         ]}
         value={tab}
         onValueChange={(value) => setTab(value as ReportTab)}
@@ -41,6 +43,7 @@ export function AssemblyReports({ orgId }: { orgId: string }) {
       {tab === "reconciliation" ? (
         <AssemblyReconciliationReport orgId={orgId} />
       ) : null}
+      {tab === "absorption" ? <AssemblyAbsorptionReport orgId={orgId} /> : null}
     </div>
   )
 }
