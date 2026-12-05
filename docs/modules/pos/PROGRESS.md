@@ -38,7 +38,7 @@ Legend: [ ] todo · [~] in progress · [x] done · [!] blocked · [-] not applic
 
 ## Next action
 
-> Owner answers POS-08 (cashier authorization) using [AUDIT-P0.md](./AUDIT-P0.md) sections 4 and 5. Then P1 (#682) after shared branch scope #660. Fix AUDIT-P0 F4 (compensation ignores failures) and F3 (client-supplied prices) inside P1.
+> Owner answers POS-08 (cashier authorization) using [AUDIT-P0.md](./AUDIT-P0.md) sections 4 and 5 (detailed restatement posted on #788 and #681, 2026-12-05). Then P1 (#682) after shared branch scope #660. Fix AUDIT-P0 F4 (compensation ignores failures) and F3 (client-supplied prices, tracked as #801) inside P1.
 
 ## Verified baseline
 

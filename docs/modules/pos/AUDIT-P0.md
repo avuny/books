@@ -2,6 +2,7 @@
 
 Issue: #681 (Refs). Author: Bot-009. Date: 2026-12-05. Read-only audit, docs only: no code, schema, migration or permission change.
 Evidence base: `dev` at 41646652. Every claim cites a source path from that commit. "Not verified" marks what I did not check.
+Refresh 2026-12-05 (evening), `dev` at 6917c3f7: Sales Returns phase 1 has merged (#802, migration `0093_sales_return`, plus pagination follow-up #804): contracts, schema, registry and draft CRUD, nothing posting. F3 is now tracked as issue #801. The findings below still stand; no POS code has changed.
 POS-08 (cashier authorization) is an owner decision. This document gives a recommendation and evidence; it does not implement either option.
 
 ## 1. What exists today
@@ -44,7 +45,7 @@ That is 14 keys for a sale, 4 more to undo one, and the receipt needs `read:cust
 
 **F2. Setup bypasses RBAC.** Any holder of `create:sales-order` makes the engine insert the Walk-in customer, its role, the Card Clearing ledger account and a payment account, with no `create:customer`, `create:payment-account` or accounting permission check (`pos-sale.setup.ts`). These are single-row, idempotent system records, but they are writes outside the cashier's own authority.
 
-**F3. Prices, discounts and tax come from the client.** `CreatePosSaleSchema` takes `unitPrice`, `discountAmount` and `taxRateBps` per line. I found no check against the item price or tax setup in the POS service or ports, and `sales-order.service.ts` (lines 130 to 165) computes amounts from the input as given. Any cashier can sell at any price, discount or tax rate. POS SPEC 6.3 lists price override, discount override and void as separate permissions; none exists.
+**F3. Prices, discounts and tax come from the client.** `CreatePosSaleSchema` takes `unitPrice`, `discountAmount` and `taxRateBps` per line. I found no check against the item price or tax setup in the POS service or ports, and `sales-order.service.ts` (lines 130 to 165) computes amounts from the input as given. Any cashier can sell at any price, discount or tax rate. POS SPEC 6.3 lists price override, discount override and void as separate permissions; none exists. Tracked as #801 (raised at reviewer request after #796).
 
 **F4. Compensation ignores failures.** `compensate` in `pos-sale.ports.ts` awaits each `reverse` and `cancel` without reading the result, and the engine then calls `markCompensated`. If the cashier lacks a reverse or cancel key, or a reversal fails, the sale is recorded COMPENSATED while the posted documents stay posted. The same applies to the draft `delete` calls on step failure. The test list has "keeps going when one is already reversed" but no test for a denied or failed reversal. This is the most important correctness gap for P1: a narrow capability must make compensation authorization and failure explicit.
 
@@ -56,7 +57,7 @@ That is 14 keys for a sale, 4 more to undo one, and the receipt needs `read:cust
 
 **F8. Payment is one full tender.** The payment equals the invoice total. There is no tendered amount, change, rounding, split tender or partial payment. For CASH the client may pass `paymentAccountId`; I did not verify whether `customer-payment` restricts it to cash-kind accounts.
 
-**F9. Refunds and returns do not exist for POS.** There is no sales-return module on the server (`apps/server/src/api/modules` has `purchase-return` only; Sales Returns #162 is open) and no customer money-out or refund workflow. The only undo is the reversal of the whole sale's documents, which the engine does on terminal failure. A completed sale cannot be returned or refunded through POS.
+**F9. Refunds and returns do not exist for POS.** At the audit baseline there was no sales-return module on the server; phase 1 has since merged (#802 + #804: contracts, schema, registry and draft CRUD, nothing posting, no POS integration), and there is still no customer money-out or refund workflow. The only undo is the reversal of the whole sale's documents, which the engine does on terminal failure. A completed sale cannot be returned or refunded through POS.
 
 **F10. Receipt coupling.** The receipt is built from the actor's reads of the invoice and payment. A user with `read:sales-invoice` but not `read:customer-payment` gets `UNAVAILABLE` for a sale they could list.
 
@@ -106,7 +107,7 @@ Nothing here is implemented. #682 stays behind this answer and #660.
 | POS permission boundary | #682 (P1), POS-08 owner decision | Not started, blocked on #660 and the decision |
 | Register master, shift lifecycle | #683, #684 | Not started |
 | Shared tender and settlement | #686, Treasury | Not started |
-| Returns and refunds | #687, Sales Returns #162 | #162 open, no sales-return module |
+| Returns and refunds | #687, Sales Returns #162 | Phase 1 merged (#802 + #804, migration 0093); posting/reversal and any POS refund path still absent |
 | Mode shell | #622, #624 | Blocked on #736 |
 
 Next safe phase after the owner answers: P1 (#682) for the permission boundary and F4, F3 fixes; P2 and P3 follow #660. No code can start before the answer.

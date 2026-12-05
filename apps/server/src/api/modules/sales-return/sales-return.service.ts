@@ -219,8 +219,15 @@ export function createSalesReturnService(deps: SalesReturnServiceDeps) {
 
     async list(actorId: string, orgId: string, filter: SalesReturnListFilter): Promise<Result<SalesReturnListResponse, Code>> {
       if (!(await can(actorId, P.READ, orgId))) return forbidden()
-      const rows = await repo.list(orgId, filter)
-      return ok({ data: { items: rows.map((r) => toSalesReturnDto(r.row, r.lines)) } })
+      const { rows, total } = await repo.list(orgId, filter)
+      return ok({
+        data: {
+          items: rows.map((r) => toSalesReturnDto(r.row, r.lines)),
+          page: filter.page,
+          pageSize: filter.pageSize,
+          total,
+        },
+      })
     },
 
     async get(actorId: string, orgId: string, id: string): Promise<Result<SalesReturnDto, Code>> {

@@ -48,6 +48,8 @@ Standard: docs/TESTING-PLAN.md section 4 and docs/TESTING.md. Acceptance criteri
 - Platform permissions, anti-escalation and audit cover each mutation.
 - Invalid child rows roll back the publish transaction.
 
+**P2 evidence (#733, merged):** published immutability, publish numbering, failed-publish report, conditional publish/retire, snapshot pin and `CATALOG_SNAPSHOT_MISSING` are covered by `platform-business-application.service.int.test.ts`; validator and retired-row cases by `packages/contracts/src/platform-admin/business-applications.test.ts`; 401/403 for all 21 routes by the route-access suite. **Not covered yet:** rollback to a previous published version (no flow exists) and seeded sample definitions (see PROGRESS verification log).
+
 ## 4. Organization assignment and migration tests (P3)
 
 - An org can have General Business + Gym; exactly one primary.
