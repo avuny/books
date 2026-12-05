@@ -221,3 +221,51 @@ jobs:
             echo "$phdrs" | grep -qi "^access-control-allow-origin: $PLATFORM_WEB_URL\$" || { echo "::error::Platform CORS preflight does not allow the platform web origin"; fail=1; }
           fi
           exit $fail
+
+      # Assembly P8 (tracker #651): the module's routes must exist on the deployed API, the reports
+      # page must survive a deep link, and the deployed OpenAPI document must still list the report
+      # paths. Read only: every API call here is unauthenticated and has to answer 401, never 404.
+      # Nothing is posted, reversed or written, and no account is needed.
+      - name: Assembly routes, reports deep link and OpenAPI paths
+        run: |
+          fail=0
+          org=00000000-0000-0000-0000-000000000000
+          order=00000000-0000-0000-0000-000000000000
+          base="$API_URL/api/assemblyOrder/organizations/$org/assembly-orders"
+          for path in \
+            "$base" \
+            "$base/reconciliation" \
+            "$base/reports/orders-summary" \
+            "$base/reports/component-usage" \
+            "$base/$order" \
+            "$base/$order/cost-breakdown" \
+            "$base/$order/trace"; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "$path" || true)
+            echo "assembly route $code  ${path#"$API_URL"}"
+            [ "$code" = 401 ] || { echo "::error::assembly route is not 401 (missing route or missing auth guard): ${path#"$API_URL"}"; fail=1; }
+          done
+
+          # The reports page is a client route. wrangler.jsonc serves the SPA for unknown paths, so a
+          # deep link has to answer 200 rather than 404 when someone opens it from a link.
+          deep=$(curl -s -o /dev/null -w '%{http_code}' "$WEB_URL/organization/$org/assembly-orders/reports" || true)
+          echo "assembly reports deep link: $deep"
+          [ "$deep" = 200 ] || { echo "::error::assembly reports deep link does not serve the web app ($deep)"; fail=1; }
+
+          # The deployed document is generated from the same routes, so it catches a path that was
+          # renamed without updating this list. A docs endpoint that is not public is a warning, not
+          # a failure: that is an exposure policy for the environment, not the assembly module.
+          doc=$(curl -s -o /tmp/openapi.json -w '%{http_code}' "$API_URL/api/openapi.json" || true)
+          if [ "$doc" = 200 ]; then
+            for path in \
+              "/api/assemblyOrder/organizations/{orgId}/assembly-orders/reconciliation" \
+              "/api/assemblyOrder/organizations/{orgId}/assembly-orders/reports/orders-summary" \
+              "/api/assemblyOrder/organizations/{orgId}/assembly-orders/reports/component-usage" \
+              "/api/assemblyOrder/organizations/{orgId}/assembly-orders/{id}/cost-breakdown" \
+              "/api/assemblyOrder/organizations/{orgId}/assembly-orders/{id}/trace"; do
+              grep -qF "\"$path\":" /tmp/openapi.json || { echo "::error::openapi.json does not list $path"; fail=1; }
+            done
+            echo "openapi.json lists the assembly report and trace paths"
+          else
+            echo "::warning::openapi.json answered $doc, the documented-path check was skipped"
+          fi
+          exit $fail

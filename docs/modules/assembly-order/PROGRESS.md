@@ -17,7 +17,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` 
 Inventory costing (weighted average and cost integrity): [`../inventory-costing/PROGRESS.md`](../inventory-costing/PROGRESS.md). Assembly implementation starts after its gate 6. Documentation and decisions can continue.
 
 ## Next action
-> **P8 web views in review** (phase 8, #651, PR #718): the server side of P8-01 is on dev, the reconciliation endpoint (I1 to I6), the nightly job and reports R1 to R3, and slice S5 of [`P8-REPORTS-PLAN.md`](./P8-REPORTS-PLAN.md) adds the web views: a reports page with R1 orders summary, R3 component usage and the I1 to I6 reconciliation result, plus R2 cost breakdown per order. What remains in phase 8 is the post-deploy sidebar seed and smoke, which need the deployer. R5 (absorbed versus actual) is still blocked on an expense account on cost types and the accountant confirmation in SPEC section 9.
+> **P8 smoke path added, sidebar seed left** (phase 8, #651): the server side of P8-01 is on dev, the reconciliation endpoint (I1 to I6), the nightly job and reports R1 to R3, and slice S5 of [`P8-REPORTS-PLAN.md`](./P8-REPORTS-PLAN.md) added the web views (reports page with R1 orders summary, R3 component usage and the I1 to I6 reconciliation result, plus R2 cost breakdown per order) in #718. The post-deploy smoke path for assembly is now in `deploy.yml` and section 6 of [`../../TESTING-PLAN.md`](../../TESTING-PLAN.md); it runs on the next release to main. The sidebar seed still needs whoever deploys. R5 (absorbed versus actual) is still blocked on an expense account on cost types and the accountant confirmation in SPEC section 9.
 
 ## Status board
 | Phase (README section 8) | Title | Tasks | Gate | Status |
@@ -50,7 +50,7 @@ Phases 2 and 3 belong to the cost type and bill of materials modules. Phase 4 st
 | P7-01 | List, form, detail, actions | AC16 | [~] |
 | P7-02 | Item details panels, trace view, stock movement labels check | AC17 | [ ] |
 | P8-01 | Reconciliation tests and job, reports | AC15 | [x] Invariants I1-I6 as a read only endpoint with AC15 assertions in the post and reverse suites (#695), nightly job at 04:13 UTC (#697), reports R1-R3 (#699) |
-| P8-02 | REGISTRY, FEATURE-TRACKING, TESTING-PLAN updates, post-deploy sidebar seed and smoke | Docs updated | [~] Docs updated (#651), web views for the reports and reconciliation in review (#718). Sidebar seed and post-deploy smoke need the deployer; Bot-003 has no production access |
+| P8-02 | REGISTRY, FEATURE-TRACKING, TESTING-PLAN updates, post-deploy sidebar seed and smoke | Docs updated | [~] Docs updated (#651), web views merged (#718/#719), smoke path for the assembly routes, the reports deep link and the deployed OpenAPI paths added to `deploy.yml` with its section 6 entry. What is left is the sidebar seed and the first smoke run, both on the next release to main |
 
 ## Decision log
 Same ids as README section 5. Defaults apply until the owner answers.
