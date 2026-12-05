@@ -15,8 +15,23 @@ export const unitsDescriptor: EntityDescriptor = {
   ],
   naturalKey: ["symbol", "name"],
   keyOf: (row) => `${s(row.symbol)}|${s(row.name)}`,
+  // A row can name a unit by its symbol (strong, case-sensitive: "mL" vs "ml") or by its name
+  // (weak), so a rename through import still finds the record. The composite natural key stays
+  // for in-file and existing duplicate detection.
+  matchKeys: (row) => [
+    ...(typeof row.symbol === "string" && row.symbol.trim() !== "" ? [`symbol:${row.symbol.trim()}`] : []),
+    ...(typeof row.name === "string" && row.name.trim() !== "" ? [`name:${row.name.trim().toLowerCase()}`] : []),
+  ],
   validate(row) {
     const parsed = CreateUnitSchema.safeParse(row)
+    if (parsed.success) return { ok: true, value: parsed.data }
+    return {
+      ok: false,
+      issues: parsed.error.issues.map((i) => ({ field: String(i.path[0] ?? ""), message: i.message })),
+    }
+  },
+  validateUpdate(row) {
+    const parsed = CreateUnitSchema.partial().safeParse(row)
     if (parsed.success) return { ok: true, value: parsed.data }
     return {
       ok: false,
