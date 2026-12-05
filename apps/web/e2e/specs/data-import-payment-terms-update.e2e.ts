@@ -50,8 +50,6 @@ test.describe("payment terms import update mode (real browser, real API, real da
       await expect(select).toHaveValue("CREATE_ONLY")
       await select.selectOption({ label: t(`import.modes.${mode}`) })
       await uploadAndMap(page, 3, ["name", "days"])
-      // Diagnostic: what the check step said about each row, shown when the counts below are off.
-      const preview = await page.locator("main").last().innerText()
       await page
         .getByRole("checkbox", { name: t("import.run.confirm") })
         .check()
@@ -62,10 +60,18 @@ test.describe("payment terms import update mode (real browser, real API, real da
       // Whole page text, so a failure here shows what the run actually reported. The app shell
       // nests a <main> inside a <main>, so read the inner content one.
       const main = await page.locator("main").last().innerText()
-      expect(main, preview).toContain(
-        fill(t("import.run.updated"), { count: 2 })
-      )
-      expect(main).toContain(
+      let rejected = ""
+      if (main.includes("Download rejected rows")) {
+        const [dl] = await Promise.all([
+          page.waitForEvent("download"),
+          page.getByText("Download rejected rows").click(),
+        ])
+        const path = await dl.path()
+        rejected = (await import("node:fs")).readFileSync(path, "utf8")
+      }
+      const report = main + "\n--- rejected rows ---\n" + rejected
+      expect(report).toContain(fill(t("import.run.updated"), { count: 2 }))
+      expect(report).toContain(
         fill(t("import.run.created"), { count: mode === "UPSERT" ? 1 : 0 })
       )
 
