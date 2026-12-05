@@ -4,6 +4,7 @@ import { currencyMinorUnitExponent } from "@avuny/contracts/accounting"
 import { accountingService } from "../accounting/index.js"
 import { db } from "../../db.js"
 import { permissionChecker } from "../role/index.js"
+import { isModuleEnabled } from "../../module-gate.js"
 import { DESCRIPTORS, descriptorTargets } from "./descriptors/index.js"
 import { createEntityWriters } from "./writers.js"
 import { config } from "../../config.js"
@@ -51,6 +52,7 @@ export function getDataExchangeService(): DataExchangeService {
   return (_service ??= createDataExchangeService({
     repository: getDataExchangeRepository(),
     permissions: permissionChecker,
+    moduleEnabled: (orgId, suite) => isModuleEnabled(orgId, suite),
     entities: DESCRIPTORS.map((d) => ({ key: d.key, label: d.label })),
     targets: descriptorTargets,
     existingKeys: createExistingKeys(db),

@@ -78,7 +78,7 @@ export const SHARED_ROUTE_GROUPS: Readonly<Record<string, string>> = {
   attachment:
     "Attachments hang off any parent document, so the file routes are shared by sales, purchasing and inventory. The parent route already enforced its own suite.",
   dataExchange:
-    "The import/export job routes serve every entity and the entity is in the request body, not the path, so any of inventory, sales, purchasing or accounting may use the surface. The per-entity suite check is owed in the data-exchange service (issue #689).",
+    "The import/export job routes serve every entity and the entity is in the request body, not the path, so any of inventory, sales, purchasing or accounting may use the surface. The data-exchange service checks the entity's own suite with `isModuleEnabled` before it creates an import job, an export or a sync export, and leaves out package entities of a suite that is off (issue #725).",
   party:
     "Customers (sales) and vendors (purchasing) share one table and one route prefix; the role is in the body, not the path, so the gate cannot tell which of the two suites applies. The party service is the only place that can.",
   paymentAccount:

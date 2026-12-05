@@ -10,12 +10,13 @@ import {
   DataExchangeOrgParamSchema,
 } from "@avuny/contracts"
 import { trans } from "../../../intl/i18next.js"
-import { dataExchangeErrorsHttpMap as errors } from "../data-exchange.errors.js"
+import { dataExchangeErrorsHttpMap as errors, moduleNotEnabledHttp } from "../data-exchange.errors.js"
 import { honoPath, jsonError, jsonOk } from "../../shared/route-helpers.js"
 import type { RouteDeps } from "./module-routes.types.js"
 
 const rawErrorMap = {
   DATA_EXCHANGE_FORBIDDEN: errors.DATA_EXCHANGE_FORBIDDEN,
+  ...moduleNotEnabledHttp,
   IMPORT_ENTITY_UNSUPPORTED: errors.IMPORT_ENTITY_UNSUPPORTED,
   IMPORT_TOO_MANY_OPEN_JOBS: errors.IMPORT_TOO_MANY_OPEN_JOBS,
 } as const

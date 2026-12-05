@@ -42,6 +42,7 @@ import type { ReferenceIndex } from "./reference-resolve.js"
 import { analyzeRows } from "./import-analysis.js"
 import { toImportJobDto } from "./data-exchange.mapper.js"
 import { ALIAS_ENTITIES, DATA_EXCHANGE_MODULES, exportKey, importKey, permissionResource } from "./data-exchange.permissions.js"
+import { createSuiteCheck, moduleNotEnabledFailure } from "./suite-gate.js"
 import { statusesAllowingTransitionTo } from "./import-job.state.js"
 import type { DataExchangeServiceDeps, RowExecution, WriteOutcome } from "./data-exchange.types.js"
 
@@ -61,6 +62,8 @@ export const IMPORT_RETENTION_DAYS = 7
 export function createDataExchangeService(deps: DataExchangeServiceDeps) {
   const repo = deps.repository
   const now = deps.now ?? (() => new Date())
+
+  const suiteOn = createSuiteCheck(deps.moduleEnabled)
 
   const can = (actorId: string, key: ReturnType<typeof importKey>, orgId: string) =>
     deps.permissions.check({ userId: actorId }, key, { resourceId: orgId, orgId })
@@ -99,6 +102,7 @@ export function createDataExchangeService(deps: DataExchangeServiceDeps) {
     exportRows: deps.exportRows,
     exportRepository: deps.exportRepository,
     now: deps.now,
+    suiteOn,
     heldExportEntities: async (actorId, orgId) => (await heldKeys(actorId, orgId)).filter((h) => h.canExport).map((h) => h.key),
   })
 
@@ -171,6 +175,7 @@ export function createDataExchangeService(deps: DataExchangeServiceDeps) {
         return failWith(Err.EXPORT_ENTITY_UNSUPPORTED)
       }
       if (!(await can(actorId, exportKey(body.entity), orgId))) return failWith(Err.DATA_EXCHANGE_FORBIDDEN)
+      if (!(await suiteOn(orgId, body.entity))) return moduleNotEnabledFailure()
       const columns = resolveColumns(targets, body.fields)
       if (!columns) return failWith(Err.EXPORT_FIELD_FORBIDDEN)
       const rows: Record<string, unknown>[] = []
@@ -220,6 +225,11 @@ export function createDataExchangeService(deps: DataExchangeServiceDeps) {
           continue
         }
         if (!(await can(actorId, exportKey(entity), orgId))) {
+          skipped.push({ entity, reason: "NOT_ALLOWED" })
+          continue
+        }
+        // A suite the organization does not have is left out like an entity the caller may not export.
+        if (!(await suiteOn(orgId, entity))) {
           skipped.push({ entity, reason: "NOT_ALLOWED" })
           continue
         }
@@ -321,6 +331,7 @@ export function createDataExchangeService(deps: DataExchangeServiceDeps) {
         (await can(actorId, importKey(body.entity), orgId)) &&
         (await can(actorId, `create:${permissionResource(body.entity)}` as ReturnType<typeof importKey>, orgId))
       if (!allowed) return failWith(Err.DATA_EXCHANGE_FORBIDDEN)
+      if (!(await suiteOn(orgId, body.entity))) return moduleNotEnabledFailure()
       const mode = body.mode ?? "CREATE_ONLY"
       if (mode !== "CREATE_ONLY") {
         if (!(IMPORT_UPDATE_ENTITIES as readonly string[]).includes(body.entity)) return failWith(Err.IMPORT_MODE_UNSUPPORTED)
@@ -367,7 +378,7 @@ export function createDataExchangeService(deps: DataExchangeServiceDeps) {
       }
       const entities = await Promise.all(
         opened.steps.map(async (s) => {
-          const allowed = await can(actorId, importKey(s.entity), orgId)
+          const allowed = (await can(actorId, importKey(s.entity), orgId)) && (await suiteOn(orgId, s.entity))
           return {
             entity: s.entity as string,
             rowCount: s.rowCount,
