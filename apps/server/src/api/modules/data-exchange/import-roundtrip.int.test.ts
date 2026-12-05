@@ -15,20 +15,18 @@ import {
   type TestApp,
 } from "../../test-support/index.js"
 
-// AC3: export the organization's units as CSV, then re-import that same file as a
-// new job in UPSERT mode. Every row matches the existing record (UPDATE, no CREATE),
-// the job completes, and no new records are written.
-// AC9 (preview counts no-change matches as UNCHANGED) is not asserted here: the spec
-// (import.md "Upsert update rules") counts a no-change update as "unchanged", but the
-// validate path never emits UNCHANGED today - tracked as a blocker on #479.
-describe("export then re-import writes nothing new (integration)", () => {
+// AC3 / AC9: export the organization's units as CSV, then re-import that same file as a
+// new job in UPSERT mode. Every row matches an existing record with no difference, so
+// the preview counts every row UNCHANGED (AC9), execution skips the write entirely, and
+// the summary agrees: zero created, zero updated (AC3: no new records).
+describe("export then re-import is a no-op (integration)", () => {
   let t: TestApp
 
   beforeAll(async () => {
     t = await createTestApp()
   })
 
-  it("a units export re-imported in upsert mode matches every row and writes nothing new", async () => {
+  it("a units export re-imported in upsert mode previews every row unchanged and writes nothing", async () => {
     const { owner, org } = await createUserWithOrganization(t.app)
     const units = [
       { name: "Re Alpha", symbol: "ra1", type: "count" },
@@ -94,9 +92,10 @@ describe("export then re-import writes nothing new (integration)", () => {
     } while ((validation as { done?: boolean }).done === false)
 
     const preview = expectOk(await owner.api.get<ImportPreviewResponse>(`${base}/${job.id}/preview`), 200)
-    // Every row matched an existing record; nothing is a planned create.
+    // Every row matched an existing record and nothing changed (AC9).
+    expect(preview.actions.UNCHANGED ?? 0).toBe(2)
     expect(preview.actions.CREATE ?? 0).toBe(0)
-    expect(preview.actions.UPDATE ?? 0).toBe(2)
+    expect(preview.actions.UPDATE ?? 0).toBe(0)
     expect(preview.actions.REJECT ?? 0).toBe(0)
 
     const before = expectOk(
@@ -111,6 +110,10 @@ describe("export then re-import writes nothing new (integration)", () => {
       step = expectOk(await owner.api.post<AdvanceImportResponse>(`${base}/${job.id}/advance`, { json: {} }), 200)
     } while (step.remaining > 0)
     expect(step.job.status).toBe("COMPLETED")
+    // The execution summary agrees with the preview: nothing created, nothing updated.
+    expect(step.job.unchangedCount).toBe(2)
+    expect(step.job.createdCount).toBe(0)
+    expect(step.job.updatedCount).toBe(0)
 
     // Nothing new was written: the re-import matched every existing unit.
     const after = expectOk(

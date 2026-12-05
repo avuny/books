@@ -3,6 +3,7 @@ import type { EntityDescriptor } from "./descriptors/types.js"
 import { coerceTypedCells } from "./descriptors/make.js"
 import { pickMatch } from "./match-keys.js"
 import { resolveReference, type ReferenceIndex } from "./reference-resolve.js"
+import { UPDATABLE } from "./update-fields.js"
 
 export interface ValidateRowArgs {
   descriptor: EntityDescriptor
@@ -19,6 +20,13 @@ export interface ValidateRowArgs {
   /** External ids (any source system) of this entity to record ids. A hit makes the row an update of that record. */
   /** Match key (`sku:x`, `barcode:y`, `name:z`) to record id, for entities with several match keys. */
   matchIds?: ReadonlyMap<string, string>
+  /**
+   * Updatable field values of existing records, keyed by natural key and every match key. When set,
+   * a matched row whose mapped update input equals the stored values counts as UNCHANGED (AC9)
+   * instead of UPDATE. Values compare as strings: a representation mismatch (a decimal read as a
+   * string against a number input) counts as changed, so a doubtful row stays an update.
+   */
+  existingValues?: ReadonlyMap<string, Record<string, unknown>>
   externalIds?: ReadonlyMap<string, readonly string[]>
   referenceIndexes?: Readonly<Record<string, ReferenceIndex>>
 }
@@ -168,7 +176,22 @@ export function validateRow(a: ValidateRowArgs): ValidatedRow {
   // all-optional shape (a blank cell keeps the existing value, so required create fields may be
   // absent). Validating here, after the mode checks, also keeps a duplicate or not-found report
   // ahead of field detail the row never reaches.
-  const action: ImportRowAction = exists ? "UPDATE" : "CREATE"
+  let action: ImportRowAction = exists ? "UPDATE" : "CREATE"
+  if (action === "UPDATE" && a.existingValues) {
+    // A no-change update is counted as "unchanged", not "updated" (import.md "Upsert update rules").
+    // The comparison covers exactly the fields the write would touch (`pickUpdatable`: updatable,
+    // mapped and not blank), so an untouched field can never make a row look changed.
+    const stored = [key, ...(matchKeys ?? [])].map((k) => a.existingValues!.get(k)).find((v) => v !== undefined)
+    if (stored) {
+      const changed = (UPDATABLE[a.descriptor.key] ?? []).some((f) => {
+        const v = input[f]
+        if (v === undefined || v === null || (typeof v === "string" && v.trim() === "")) return false
+        const cur = stored[f]
+        return String(v) !== (cur === null || cur === undefined ? "" : String(cur))
+      })
+      if (!changed) action = "UNCHANGED"
+    }
+  }
   const checked = action === "UPDATE" && a.descriptor.validateUpdate ? a.descriptor.validateUpdate(input) : a.descriptor.validate(input)
   if (!checked.ok) {
     for (const i of checked.issues) {

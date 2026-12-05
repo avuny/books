@@ -19,7 +19,7 @@ import { createReconciliationRepository } from "../accounting/reconciliation.rep
 import { createExportReader } from "./export-read.js"
 import { createReferenceIndexes } from "./reference-index.js"
 import { createTemplateRepository } from "./template.repository.js"
-import { createExistingKeys, createMatchIds } from "./existing-keys.js"
+import { createExistingKeys, createExistingUpdatableValues, createMatchIds } from "./existing-keys.js"
 import { createDataExchangeRepository } from "./data-exchange.repository.js"
 import { createDataExchangeService, type DataExchangeService } from "./data-exchange.service.js"
 import type { DataExchangeRepository } from "./data-exchange.types.js"
@@ -59,6 +59,7 @@ export function getDataExchangeService(): DataExchangeService {
     entities: DESCRIPTORS.map((d) => ({ key: d.key, label: d.label })),
     targets: descriptorTargets,
     existingKeys: createExistingKeys(db),
+    existingUpdatableValues: createExistingUpdatableValues(db),
     matchIds: createMatchIds(db),
     referenceIndex: createReferenceIndexes(db),
     currencyExponent: async (orgId) => {

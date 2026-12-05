@@ -93,7 +93,7 @@ export interface DataExchangeRepository {
 export interface RowExecution {
   id: string
   ok: boolean
-  action: "CREATE" | "UPDATE"
+  action: "CREATE" | "UPDATE" | "UNCHANGED"
   resultEntity: string
   resultId?: string
   resultNumber?: string
@@ -141,6 +141,8 @@ export interface DataExchangeServiceDeps {
   targets?: (entity: string) => readonly TargetField[]
   /** Natural keys (descriptor keyOf format) that already exist in the organization. */
   existingKeys?: (entity: string, orgId: string) => Promise<ReadonlySet<string>>
+  /** Updatable field values of existing records, for no-change update detection (AC9). */
+  existingUpdatableValues?: (entity: string, orgId: string) => Promise<ReadonlyMap<string, Record<string, unknown>> | null>
   /** Match key to record id for entities with several match keys (items). */
   matchIds?: (entity: string, orgId: string) => Promise<ReadonlyMap<string, string> | null>
   /** Lookup tables to resolve a reference field against one entity of the organization. */

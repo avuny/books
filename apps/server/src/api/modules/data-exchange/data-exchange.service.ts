@@ -505,6 +505,7 @@ export function createDataExchangeService(deps: DataExchangeServiceDeps) {
       }
       const existing = (await deps.existingKeys?.(job.entity, orgId)) ?? new Set<string>()
       const matchIds = (await deps.matchIds?.(job.entity, orgId)) ?? undefined
+      const existingValues = (await deps.existingUpdatableValues?.(job.entity, orgId)) ?? undefined
       const referenceIndexes: Record<string, ReferenceIndex> = {}
       const ownIndex = await deps.referenceIndex?.(job.entity, orgId)
       if (ownIndex) referenceIndexes[job.entity] = ownIndex
@@ -529,6 +530,7 @@ export function createDataExchangeService(deps: DataExchangeServiceDeps) {
           currencyExponent,
           externalIds: ownIndex?.external,
           matchIds,
+          existingValues,
         })
         if (r.action !== "REJECT") seen.add(r.key)
         return { id: row.id, ...r }
@@ -620,7 +622,13 @@ export function createDataExchangeService(deps: DataExchangeServiceDeps) {
       const claimed = await repo.claimRows(orgId, jobId, ADVANCE_CHUNK, LEASE_SECONDS)
       const results: RowExecution[] = []
       for (const row of claimed) {
-        const action = row.action === "UPDATE" ? "UPDATE" : "CREATE"
+        const action = row.action === "UNCHANGED" ? "UNCHANGED" : row.action === "UPDATE" ? "UPDATE" : "CREATE"
+        if (action === "UNCHANGED") {
+          // A no-change update skips the write entirely: no service call, no activity event, no
+          // `updated_at` bump, and no external id recording (import.md "Upsert update rules", AC9).
+          results.push({ id: row.id, ok: true, action, resultEntity: job.entity, issues: [] })
+          continue
+        }
         let out: WriteOutcome
         try {
           out = await writer({ actorId, orgId, jobId, sourceSystem: job.sourceSystem }, action, (row.input ?? {}) as Record<string, unknown>)

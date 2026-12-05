@@ -2,6 +2,7 @@ import { and, eq, isNull, or } from "drizzle-orm"
 import { accounts, itemCategories, items, parties, partyRoles, paymentTerms, units, warehouses, type DB } from "@avuny/db"
 
 import { AMBIGUOUS_MATCH } from "./match-keys.js"
+import { UPDATABLE } from "./update-fields.js"
 
 const low = (v: unknown) => (typeof v === "string" ? v.trim().toLowerCase() : v == null ? "" : String(v).toLowerCase())
 
@@ -39,6 +40,86 @@ export function createExistingKeys(db: DB) {
       }
       default:
         return new Set()
+    }
+  }
+}
+
+/**
+ * The updatable field values of every existing record, keyed by the natural key and every match key
+ * (the same formats `createExistingKeys` and `createMatchIds` use). Read-only: the import validation
+ * compares the mapped update input against these to count a no-change update as UNCHANGED (AC9),
+ * without loading full records or going through the module services. Entities without an update
+ * writer return null, and so does a match only an external id resolves (the id is not a key here) -
+ * those rows stay UPDATE, which is the behavior they had before.
+ */
+export function createExistingUpdatableValues(db: DB) {
+  return async function existingUpdatableValues(entity: string, orgId: string): Promise<ReadonlyMap<string, Record<string, unknown>> | null> {
+    const fields = UPDATABLE[entity]
+    if (!fields) return null
+    const map = new Map<string, Record<string, unknown>>()
+    const pick = (row: Record<string, unknown>): Record<string, unknown> => {
+      const v: Record<string, unknown> = {}
+      for (const f of fields) v[f] = row[f]
+      return v
+    }
+    switch (entity) {
+      case "unit": {
+        const rows = await db.select().from(units).where(or(isNull(units.orgId), eq(units.orgId, orgId)))
+        for (const r of rows) {
+          const v = pick(r as unknown as Record<string, unknown>)
+          map.set(`${low(r.symbol)}|${low(r.name)}`, v)
+          if (r.symbol.trim() !== "") map.set(`symbol:${r.symbol.trim()}`, v)
+          if (r.name.trim() !== "") map.set(`name:${low(r.name)}`, v)
+        }
+        return map
+      }
+      case "payment_term": {
+        const rows = await db.select().from(paymentTerms).where(eq(paymentTerms.orgId, orgId))
+        for (const r of rows) map.set(low(r.name), pick(r as unknown as Record<string, unknown>))
+        return map
+      }
+      case "accounting": {
+        const rows = await db.select().from(accounts).where(eq(accounts.orgId, orgId))
+        for (const r of rows) map.set(low(r.code), pick(r as unknown as Record<string, unknown>))
+        return map
+      }
+      case "warehouse": {
+        const rows = await db.select().from(warehouses).where(eq(warehouses.orgId, orgId))
+        for (const r of rows) map.set(low(r.code), pick(r as unknown as Record<string, unknown>))
+        return map
+      }
+      case "item_category": {
+        const rows = await db.select().from(itemCategories).where(eq(itemCategories.orgId, orgId))
+        for (const r of rows) map.set(`${low(r.parentId)}|${low(r.name)}`, pick(r as unknown as Record<string, unknown>))
+        return map
+      }
+      case "item": {
+        const rows = await db.select().from(items).where(eq(items.orgId, orgId))
+        for (const r of rows) {
+          const v = pick(r as unknown as Record<string, unknown>)
+          map.set(`name:${low(r.name)}`, v)
+          if (r.sku) map.set(`sku:${low(r.sku)}`, v)
+          if (r.barcode) map.set(`barcode:${r.barcode.trim()}`, v)
+        }
+        return map
+      }
+      case "customer":
+      case "vendor": {
+        const role = entity === "customer" ? "CUSTOMER" : "VENDOR"
+        const rows = await db
+          .select()
+          .from(parties)
+          .innerJoin(partyRoles, and(eq(partyRoles.orgId, parties.orgId), eq(partyRoles.partyId, parties.id)))
+          .where(and(eq(parties.orgId, orgId), eq(partyRoles.role, role)))
+        for (const r of rows) {
+          const v = pick(r.parties as unknown as Record<string, unknown>)
+          map.set(`name:${low(r.parties.displayName)}`, v)
+          if (r.parties.taxNumber) map.set(`tax:${low(r.parties.taxNumber)}`, v)
+        }
+        return map
+      }
+      default:
+        return null
     }
   }
 }
