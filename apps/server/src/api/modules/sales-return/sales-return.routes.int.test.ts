@@ -1,0 +1,699 @@
+import { beforeAll, describe, expect, it } from "vitest"
+import { and, eq, isNull } from "drizzle-orm"
+import { organizationUserRoles, organizationUsers, rolePermissions, roles, units, warehouseLocations } from "@avuny/db"
+import {
+  parsePermissionKey,
+  RoleErrorCode,
+  SalesReturnErrorCode as Code,
+  type PermissionKey,
+  type ReturnableDeliveryLinesResponse,
+  type SalesReturnDto,
+  type SalesReturnListResponse,
+} from "@avuny/contracts"
+import {
+  createTestApp,
+  createUser,
+  createUserWithOrganization,
+  expectFailure,
+  expectOk,
+  uniqueId,
+  type TestApp,
+  type TestOrganization,
+  type TestUser,
+} from "../../test-support/index.js"
+
+/**
+ * Sales return routes on a real database: phase 1 draft CRUD, the returnable-lines view, the caps and
+ * batch rules at create time, the permission matrix, cost visibility and tenant isolation.
+ * TEST-PLAN AC1, AC2, AC14, AC17.
+ *
+ * Not covered here, because the post route does not exist yet: AC18 (forced failures return generic
+ * messages), AC3 to AC10 (the stock and journal side) and the post-time caps under a lock. P1-08 stays
+ * open for them; see TEST-PLAN.
+ *
+ * Arrangement goes through the real API (sign-up, organization, catalog, confirmed order, posted
+ * delivery). The only direct writes are the chart of accounts, which organization creation does not
+ * seed and delivery posting needs for COGS, and the limited-permission members, which no endpoint
+ * produces.
+ */
+describe("sales-return routes (integration)", { timeout: 120_000 }, () => {
+  let t: TestApp
+  let db: typeof import("../../db.js").db
+  let accounting: ReturnType<typeof import("../accounting/index.js").getAccountingService>
+
+  beforeAll(async () => {
+    t = await createTestApp()
+    db = (await import("../../db.js")).db
+    accounting = (await import("../accounting/index.js")).getAccountingService()
+  })
+
+  const base = (orgId: string) => `/salesReturn/organizations/${orgId}/sales-returns`
+  const returnableBase = (orgId: string, deliveryId: string) =>
+    `/salesReturn/organizations/${orgId}/sales-deliveries/${deliveryId}/returnable-lines`
+  const today = () => new Date().toISOString().slice(0, 10)
+
+  interface Tenant {
+    owner: TestUser
+    org: TestOrganization
+    itemId: string
+    unitId: string
+    warehouseId: string
+    locationId: string
+    deliveryId: string
+    deliveryLineId: string
+  }
+
+  /** A tenant with one item on hand at 40 minor, a customer and a posted delivery of 4. */
+  async function arrange(opts: { batchTracked?: boolean } = {}): Promise<Tenant> {
+    const { owner, org } = await createUserWithOrganization(t.app)
+    // Delivery posting writes COGS journals. Organization creation seeds inventory defaults, not the ledger.
+    const chart = await db.transaction((tx) => accounting.initializeChartOfAccounts(org.id, tx))
+    if (!chart.success) throw new Error(`chart of accounts failed: ${JSON.stringify(chart)}`)
+
+    const [bin] = await db
+      .select({ id: warehouseLocations.id, warehouseId: warehouseLocations.warehouseId })
+      .from(warehouseLocations)
+      .where(
+        and(
+          eq(warehouseLocations.orgId, org.id),
+          eq(warehouseLocations.isStockable, true),
+          isNull(warehouseLocations.systemRole)
+        )
+      )
+      .limit(1)
+    if (!bin) throw new Error("the new organization has no stockable location")
+    const [unit] = await db.select({ id: units.id }).from(units).where(isNull(units.orgId)).limit(1)
+    if (!unit) throw new Error("no seeded unit")
+
+    const tag = uniqueId()
+    const category = expectOk(
+      await owner.api.post<{ id: string }>(`/itemCategory/organizations/${org.id}/item-categories`, {
+        json: { name: `Returns ${tag}` },
+      }),
+      201
+    )
+    // A batch tracked item gets two batches of three, so a delivery of four has to be issued from both
+    // and a return line has to name the one it came from (AC14).
+    const openingStock = opts.batchTracked
+      ? {
+          lines: [
+            { locationId: bin.id, quantity: "3", cost: "40", batch: { number: `B1-${tag}` } },
+            { locationId: bin.id, quantity: "3", cost: "40", batch: { number: `B2-${tag}` } },
+          ],
+        }
+      : { lines: [{ locationId: bin.id, quantity: "50", cost: "40" }] }
+    const item = expectOk(
+      await owner.api.post<{ id: string }>(`/item/organizations/${org.id}/items`, {
+        json: {
+          name: `Returned widget ${tag}`,
+          categoryId: category.id,
+          baseUnitId: unit.id,
+          sellingPrice: "100",
+          costPrice: "40",
+          canAssembled: false,
+          isReturnable: true,
+          isInventoryTracked: true,
+          isBatchTracked: opts.batchTracked ?? false,
+          isExpiryTracked: false,
+          inventoryValuationMethod: "fifo",
+          allowNegativeStock: false,
+          openingStock,
+        },
+      }),
+      201
+    )
+    const customer = expectOk(
+      await owner.api.post<{ id: string }>(`/party/organizations/${org.id}/parties`, {
+        json: { roles: ["CUSTOMER"], partyType: "ORGANIZATION", displayName: `Customer ${tag}` },
+      }),
+      201
+    )
+    const order = expectOk(
+      await owner.api.post<{ id: string; lines: { id: string }[] }>(
+        `/salesOrder/organizations/${org.id}/sales-orders`,
+        {
+          json: {
+            partyId: customer.id,
+            orderDate: today(),
+            warehouseId: bin.warehouseId,
+            lines: [
+              { itemId: item.id, locationId: bin.id, unitId: unit.id, orderedQty: "4", unitPrice: "10000" },
+            ],
+          },
+        }
+      ),
+      201
+    )
+    expectOk(await owner.api.post(`/salesOrder/organizations/${org.id}/sales-orders/${order.id}/confirm`), 200)
+    const delivery = expectOk(
+      await owner.api.post<{ id: string; lines: { id: string }[] }>(
+        `/salesDelivery/organizations/${org.id}/sales-orders/${order.id}/deliveries`,
+        {
+          json: {
+            deliveryDate: today(),
+            lines: [{ salesOrderLineId: order.lines[0]!.id, quantity: "4" }],
+          },
+        }
+      ),
+      201
+    )
+    expectOk(
+      await owner.api.post(`/salesDelivery/organizations/${org.id}/sales-deliveries/${delivery.id}/post`),
+      200
+    )
+    return {
+      owner,
+      org,
+      itemId: item.id,
+      unitId: unit.id,
+      warehouseId: bin.warehouseId,
+      locationId: bin.id,
+      deliveryId: delivery.id,
+      deliveryLineId: delivery.lines[0]!.id,
+    }
+  }
+
+  /** One more order and a delivery left in draft, for the "not posted yet" rule. */
+  async function draftDelivery(tn: Tenant): Promise<{ deliveryId: string; lineId: string }> {
+    const customer = expectOk(
+      await tn.owner.api.post<{ id: string }>(`/party/organizations/${tn.org.id}/parties`, {
+        json: { roles: ["CUSTOMER"], partyType: "ORGANIZATION", displayName: `Draft customer ${uniqueId()}` },
+      }),
+      201
+    )
+    const order = expectOk(
+      await tn.owner.api.post<{ id: string; lines: { id: string }[] }>(
+        `/salesOrder/organizations/${tn.org.id}/sales-orders`,
+        {
+          json: {
+            partyId: customer.id,
+            orderDate: today(),
+            warehouseId: tn.warehouseId,
+            lines: [
+              {
+                itemId: tn.itemId,
+                locationId: tn.locationId,
+                unitId: tn.unitId,
+                orderedQty: "1",
+                unitPrice: "10000",
+              },
+            ],
+          },
+        }
+      ),
+      201
+    )
+    expectOk(await tn.owner.api.post(`/salesOrder/organizations/${tn.org.id}/sales-orders/${order.id}/confirm`), 200)
+    const delivery = expectOk(
+      await tn.owner.api.post<{ id: string; lines: { id: string }[] }>(
+        `/salesDelivery/organizations/${tn.org.id}/sales-orders/${order.id}/deliveries`,
+        { json: { deliveryDate: today(), lines: [{ salesOrderLineId: order.lines[0]!.id, quantity: "1" }] } }
+      ),
+      201
+    )
+    return { deliveryId: delivery.id, lineId: delivery.lines[0]!.id }
+  }
+
+  const lineInput = (salesDeliveryLineId: string, over: Record<string, unknown> = {}) => ({
+    salesDeliveryLineId,
+    quantity: "1",
+    condition: "RESTOCK" as const,
+    reasonCode: "DEFECTIVE" as const,
+    ...over,
+  })
+  const returnBody = (salesDeliveryId: string, lines: Record<string, unknown>[], over: Record<string, unknown> = {}) => ({
+    salesDeliveryId,
+    returnDate: today(),
+    lines,
+    ...over,
+  })
+
+  /** A signed-in managed member whose only permissions are the given keys. */
+  async function memberWithPermissions(orgId: string, keys: PermissionKey[]): Promise<TestUser> {
+    const user = await createUser(t.app)
+    const [member] = await db
+      .insert(organizationUsers)
+      .values({ orgId, userId: user.id, type: "managed", username: `m${uniqueId()}` })
+      .returning()
+    const [role] = await db.insert(roles).values({ orgId, name: `Test ${uniqueId()}` }).returning()
+    if (keys.length) {
+      await db.insert(rolePermissions).values(
+        keys.map((key) => ({
+          roleId: role!.id,
+          effect: "allow" as const,
+          ...parsePermissionKey(key),
+        })) as never
+      )
+    }
+    await db
+      .insert(organizationUserRoles)
+      .values({ orgId, orgUserId: member!.id, roleId: role!.id })
+    return user
+  }
+
+  describe("authentication", () => {
+    it("rejects every route without a token", async () => {
+      const tn = await arrange()
+      const id = "00000000-0000-0000-0000-000000000000"
+      expectFailure(await t.anonymous.get(base(tn.org.id)), 401)
+      expectFailure(await t.anonymous.post(base(tn.org.id), { json: {} }), 401)
+      expectFailure(await t.anonymous.get(`${base(tn.org.id)}/${id}`), 401)
+      expectFailure(await t.anonymous.patch(`${base(tn.org.id)}/${id}`, { json: { notes: "x" } }), 401)
+      expectFailure(await t.anonymous.delete(`${base(tn.org.id)}/${id}`), 401)
+      expectFailure(await t.anonymous.get(returnableBase(tn.org.id, tn.deliveryId)), 401)
+    })
+  })
+
+  describe("lifecycle (AC1)", () => {
+    it("creates, reads, lists, edits and deletes a draft", async () => {
+      const tn = await arrange()
+
+      const created = expectOk(
+        await tn.owner.api.post<SalesReturnDto>(base(tn.org.id), {
+          json: returnBody(tn.deliveryId, [lineInput(tn.deliveryLineId)]),
+        }),
+        201
+      )
+      expect(created.number).toMatch(/^SR-\d{6,}$/)
+      expect(created.status).toBe("DRAFT")
+      expect(created.salesDeliveryId).toBe(tn.deliveryId)
+      expect(created.lines).toHaveLength(1)
+      expect(created.lines[0]).toMatchObject({
+        salesDeliveryLineId: tn.deliveryLineId,
+        quantity: "1",
+        baseQuantity: "1",
+        condition: "RESTOCK",
+        reasonCode: "DEFECTIVE",
+      })
+      // A draft has no stock, no journal and no posted stamp yet.
+      expect(created.stockMovementId).toBeNull()
+      expect(created.journalEntryId).toBeNull()
+      expect(created.postedAt).toBeNull()
+
+      const fetched = expectOk(await tn.owner.api.get<SalesReturnDto>(`${base(tn.org.id)}/${created.id}`), 200)
+      expect(fetched.id).toBe(created.id)
+
+      const list = expectOk(await tn.owner.api.get<SalesReturnListResponse>(base(tn.org.id)), 200)
+      expect(list.items.map((r) => r.id)).toContain(created.id)
+      expect(list.total).toBeGreaterThanOrEqual(1)
+
+      const updated = expectOk(
+        await tn.owner.api.patch<SalesReturnDto>(`${base(tn.org.id)}/${created.id}`, {
+          json: { notes: "box was opened", lines: [lineInput(tn.deliveryLineId, { quantity: "2" })] },
+        }),
+        200
+      )
+      expect(updated.notes).toBe("box was opened")
+      expect(updated.lines[0]!.quantity).toBe("2")
+
+      expectOk(await tn.owner.api.delete(`${base(tn.org.id)}/${created.id}`), 200)
+      expectFailure(await tn.owner.api.get(`${base(tn.org.id)}/${created.id}`), 404, Code.SALES_RETURN_NOT_FOUND)
+    })
+
+    it("numbers per organization and gives two concurrent creates two numbers", async () => {
+      const tn = await arrange()
+      const [first, second] = await Promise.all([
+        tn.owner.api.post<SalesReturnDto>(base(tn.org.id), {
+          json: returnBody(tn.deliveryId, [lineInput(tn.deliveryLineId)]),
+        }),
+        tn.owner.api.post<SalesReturnDto>(base(tn.org.id), {
+          json: returnBody(tn.deliveryId, [lineInput(tn.deliveryLineId)]),
+        }),
+      ])
+      const a = expectOk(first, 201)
+      const b = expectOk(second, 201)
+      expect(a.number).not.toBe(b.number)
+
+      // A second organization starts its own sequence.
+      const other = await arrange()
+      const c = expectOk(
+        await other.owner.api.post<SalesReturnDto>(base(other.org.id), {
+          json: returnBody(other.deliveryId, [lineInput(other.deliveryLineId)]),
+        }),
+        201
+      )
+      expect(c.number).toBe("SR-000001")
+    })
+
+    it("pages the list and filters it by status and delivery", async () => {
+      const tn = await arrange()
+      const created = expectOk(
+        await tn.owner.api.post<SalesReturnDto>(base(tn.org.id), {
+          json: returnBody(tn.deliveryId, [lineInput(tn.deliveryLineId)]),
+        }),
+        201
+      )
+
+      const page = expectOk(
+        await tn.owner.api.get<SalesReturnListResponse>(base(tn.org.id), { query: { page: 1, pageSize: 1 } }),
+        200
+      )
+      expect(page).toMatchObject({ page: 1, pageSize: 1 })
+      expect(page.items).toHaveLength(1)
+
+      const drafts = expectOk(
+        await tn.owner.api.get<SalesReturnListResponse>(base(tn.org.id), { query: { status: "DRAFT" } }),
+        200
+      )
+      expect(drafts.items.map((r) => r.id)).toContain(created.id)
+
+      const posted = expectOk(
+        await tn.owner.api.get<SalesReturnListResponse>(base(tn.org.id), { query: { status: "POSTED" } }),
+        200
+      )
+      expect(posted.items.map((r) => r.id)).not.toContain(created.id)
+
+      const byDelivery = expectOk(
+        await tn.owner.api.get<SalesReturnListResponse>(base(tn.org.id), {
+          query: { salesDeliveryId: tn.deliveryId },
+        }),
+        200
+      )
+      expect(byDelivery.items.map((r) => r.id)).toContain(created.id)
+
+      // The page cap belongs to the contract, so the route cannot be asked for an unbounded page.
+      expectFailure(await tn.owner.api.get(base(tn.org.id), { query: { pageSize: 201 } }), 422, "VALIDATION_ERROR")
+    })
+  })
+
+  describe("validation", () => {
+    it("refuses a body the contract does not accept", async () => {
+      const tn = await arrange()
+      expectFailure(await tn.owner.api.post(base(tn.org.id), { json: {} }), 422, "VALIDATION_ERROR")
+      expectFailure(
+        await tn.owner.api.post(base(tn.org.id), {
+          json: returnBody(tn.deliveryId, []),
+        }),
+        422,
+        "VALIDATION_ERROR"
+      )
+      expectFailure(
+        await tn.owner.api.post(base(tn.org.id), {
+          json: returnBody(tn.deliveryId, [lineInput(tn.deliveryLineId, { quantity: "0" })]),
+        }),
+        422,
+        "VALIDATION_ERROR"
+      )
+      // A written-off line has no destination, and the schema refuses one before the service sees it.
+      expectFailure(
+        await tn.owner.api.post(base(tn.org.id), {
+          json: returnBody(tn.deliveryId, [
+            lineInput(tn.deliveryLineId, { condition: "WRITE_OFF", locationId: tn.locationId }),
+          ]),
+        }),
+        422,
+        "VALIDATION_ERROR"
+      )
+      // An empty update is not an update.
+      expectFailure(
+        await tn.owner.api.patch(`${base(tn.org.id)}/00000000-0000-0000-0000-000000000000`, { json: {} }),
+        422,
+        "VALIDATION_ERROR"
+      )
+    })
+  })
+
+  describe("create-time rules (AC2, AC14)", () => {
+    it("refuses an unknown delivery and a delivery that is not posted", async () => {
+      const tn = await arrange()
+      expectFailure(
+        await tn.owner.api.post(base(tn.org.id), {
+          json: returnBody("00000000-0000-0000-0000-000000000000", [lineInput(tn.deliveryLineId)]),
+        }),
+        404,
+        Code.SALES_RETURN_DELIVERY_NOT_FOUND
+      )
+      const draft = await draftDelivery(tn)
+      expectFailure(
+        await tn.owner.api.post(base(tn.org.id), {
+          json: returnBody(draft.deliveryId, [lineInput(draft.lineId)]),
+        }),
+        409,
+        Code.SALES_RETURN_DELIVERY_NOT_POSTED
+      )
+      // The returnable view refuses the same delivery for the same reason.
+      expectFailure(
+        await tn.owner.api.get(returnableBase(tn.org.id, draft.deliveryId)),
+        409,
+        Code.SALES_RETURN_DELIVERY_NOT_POSTED
+      )
+    })
+
+    it("refuses a line off the delivery, a duplicate line and a date before the delivery", async () => {
+      const tn = await arrange()
+      expectFailure(
+        await tn.owner.api.post(base(tn.org.id), {
+          json: returnBody(tn.deliveryId, [lineInput("00000000-0000-0000-0000-000000000000")]),
+        }),
+        422,
+        Code.SALES_RETURN_LINE_NOT_ON_DELIVERY
+      )
+      expectFailure(
+        await tn.owner.api.post(base(tn.org.id), {
+          json: returnBody(tn.deliveryId, [lineInput(tn.deliveryLineId), lineInput(tn.deliveryLineId)]),
+        }),
+        422,
+        Code.SALES_RETURN_DUPLICATE_LINES
+      )
+      expectFailure(
+        await tn.owner.api.post(base(tn.org.id), {
+          json: returnBody(tn.deliveryId, [lineInput(tn.deliveryLineId)], { returnDate: "2020-01-01" }),
+        }),
+        422,
+        Code.SALES_RETURN_DATE_BEFORE_DELIVERY
+      )
+      // The same line, batch and condition twice is only a duplicate within one return; a second draft
+      // may name the same line again (the cap is a post-time lock, not a create-time reservation).
+      expectOk(
+        await tn.owner.api.post(base(tn.org.id), {
+          json: returnBody(tn.deliveryId, [lineInput(tn.deliveryLineId)]),
+        }),
+        201
+      )
+    })
+
+    it("refuses more than the delivery line can still return and accepts exactly what is left", async () => {
+      const tn = await arrange()
+      expectFailure(
+        await tn.owner.api.post(base(tn.org.id), {
+          json: returnBody(tn.deliveryId, [lineInput(tn.deliveryLineId, { quantity: "5" })]),
+        }),
+        409,
+        Code.SALES_RETURN_EXCEEDS_RETURNABLE
+      )
+      const created = expectOk(
+        await tn.owner.api.post<SalesReturnDto>(base(tn.org.id), {
+          json: returnBody(tn.deliveryId, [lineInput(tn.deliveryLineId, { quantity: "4" })]),
+        }),
+        201
+      )
+      // The line is fully covered by a draft now; the returnable view still reports what is delivered,
+      // because only posted returns consume the cap.
+      const lines = expectOk(
+        await tn.owner.api.get<ReturnableDeliveryLinesResponse>(returnableBase(tn.org.id, tn.deliveryId)),
+        200
+      ).lines
+      expect(lines[0]).toMatchObject({ deliveredBaseQty: "4", returnedBaseQty: "0", returnableBaseQty: "4" })
+      expect(created.lines[0]!.baseQuantity).toBe("4")
+    })
+
+    it("reports what each line was issued from, and where the goods go back (AC14)", async () => {
+      const tn = await arrange({ batchTracked: true })
+      const lines = expectOk(
+        await tn.owner.api.get<ReturnableDeliveryLinesResponse>(returnableBase(tn.org.id, tn.deliveryId)),
+        200
+      ).lines
+      expect(lines).toHaveLength(1)
+      expect(lines[0]).toMatchObject({
+        deliveredBaseQty: "4",
+        returnedBaseQty: "0",
+        returnableBaseQty: "4",
+        defaultWarehouseId: tn.warehouseId,
+        defaultLocationId: tn.locationId,
+      })
+      // The delivery of four had to come from both batches of three.
+      expect(lines[0]!.batches).toHaveLength(2)
+      expect(Number(lines[0]!.batches[0]!.issuedBaseQty)).toBeGreaterThan(0)
+      expect(Number(lines[0]!.batches[1]!.issuedBaseQty)).toBeGreaterThan(0)
+    })
+
+    it("refuses a batch the delivery did not issue, and needs one when it issued batches", async () => {
+      const tn = await arrange({ batchTracked: true })
+      expectFailure(
+        await tn.owner.api.post(base(tn.org.id), {
+          json: returnBody(tn.deliveryId, [
+            lineInput(tn.deliveryLineId, { batchId: "00000000-0000-0000-0000-000000000000" }),
+          ]),
+        }),
+        422,
+        Code.SALES_RETURN_BATCH_NOT_ON_DELIVERY
+      )
+      expectFailure(
+        await tn.owner.api.post(base(tn.org.id), {
+          json: returnBody(tn.deliveryId, [lineInput(tn.deliveryLineId)]),
+        }),
+        422,
+        Code.SALES_RETURN_BATCH_NOT_ON_DELIVERY
+      )
+      const issued = expectOk(
+        await tn.owner.api.get<ReturnableDeliveryLinesResponse>(returnableBase(tn.org.id, tn.deliveryId)),
+        200
+      ).lines[0]!.batches[0]!.batchId
+      const created = expectOk(
+        await tn.owner.api.post<SalesReturnDto>(base(tn.org.id), {
+          json: returnBody(tn.deliveryId, [lineInput(tn.deliveryLineId, { batchId: issued })]),
+        }),
+        201
+      )
+      expect(created.lines[0]!.batchId).toBe(issued)
+    })
+
+    it("puts an untracked line back where the delivery took it from, and refuses a location that cannot hold stock", async () => {
+      const tn = await arrange()
+      const created = expectOk(
+        await tn.owner.api.post<SalesReturnDto>(base(tn.org.id), {
+          json: returnBody(tn.deliveryId, [lineInput(tn.deliveryLineId)]),
+        }),
+        201
+      )
+      // R9: a restock line without a destination takes the delivery line's own location.
+      expect(created.lines[0]).toMatchObject({
+        warehouseId: tn.warehouseId,
+        locationId: tn.locationId,
+        condition: "RESTOCK",
+      })
+      expectFailure(
+        await tn.owner.api.post(base(tn.org.id), {
+          json: returnBody(tn.deliveryId, [
+            lineInput(tn.deliveryLineId, { locationId: "00000000-0000-0000-0000-000000000000" }),
+          ]),
+        }),
+        422,
+        Code.SALES_RETURN_LOCATION_INVALID
+      )
+    })
+  })
+
+  describe("permission matrix (AC17)", () => {
+    it("refuses a signed-in user who is not in the organization", async () => {
+      const tn = await arrange()
+      const outsider = await createUser(t.app)
+      await createUserWithOrganization(t.app) // the outsider owns another organization, not this one
+      expectFailure(await outsider.api.get(base(tn.org.id)), 403, RoleErrorCode.ROLE_PERMISSION_DENIED)
+      expectFailure(
+        await outsider.api.post(base(tn.org.id), { json: returnBody(tn.deliveryId, [lineInput(tn.deliveryLineId)]) }),
+        403,
+        RoleErrorCode.ROLE_PERMISSION_DENIED
+      )
+      expectFailure(
+        await outsider.api.get(`${base(tn.org.id)}/00000000-0000-0000-0000-000000000000`),
+        403,
+        RoleErrorCode.ROLE_PERMISSION_DENIED
+      )
+      expectFailure(
+        await outsider.api.get(returnableBase(tn.org.id, tn.deliveryId)),
+        403,
+        RoleErrorCode.ROLE_PERMISSION_DENIED
+      )
+    })
+
+    it("lets a reader read and refuses every write without its own key", async () => {
+      const tn = await arrange()
+      const created = expectOk(
+        await tn.owner.api.post<SalesReturnDto>(base(tn.org.id), {
+          json: returnBody(tn.deliveryId, [lineInput(tn.deliveryLineId)]),
+        }),
+        201
+      )
+      const reader = await memberWithPermissions(tn.org.id, ["read:sales-return"])
+
+      const list = expectOk(await reader.api.get<SalesReturnListResponse>(base(tn.org.id)), 200)
+      expect(list.items.map((r) => r.id)).toContain(created.id)
+      expectOk(await reader.api.get<SalesReturnDto>(`${base(tn.org.id)}/${created.id}`), 200)
+      expectOk(await reader.api.get(returnableBase(tn.org.id, tn.deliveryId)), 200)
+
+      expectFailure(
+        await reader.api.post(base(tn.org.id), {
+          json: returnBody(tn.deliveryId, [lineInput(tn.deliveryLineId)]),
+        }),
+        403,
+        RoleErrorCode.ROLE_PERMISSION_DENIED
+      )
+      expectFailure(
+        await reader.api.patch(`${base(tn.org.id)}/${created.id}`, { json: { notes: "nope" } }),
+        403,
+        RoleErrorCode.ROLE_PERMISSION_DENIED
+      )
+      expectFailure(
+        await reader.api.delete(`${base(tn.org.id)}/${created.id}`),
+        403,
+        RoleErrorCode.ROLE_PERMISSION_DENIED
+      )
+    })
+
+    it("refuses a member with no permissions at all", async () => {
+      const tn = await arrange()
+      const created = expectOk(
+        await tn.owner.api.post<SalesReturnDto>(base(tn.org.id), {
+          json: returnBody(tn.deliveryId, [lineInput(tn.deliveryLineId)]),
+        }),
+        201
+      )
+      const nobody = await memberWithPermissions(tn.org.id, [])
+      for (const call of [
+        () => nobody.api.get(base(tn.org.id)),
+        () => nobody.api.get(`${base(tn.org.id)}/${created.id}`),
+        () => nobody.api.get(returnableBase(tn.org.id, tn.deliveryId)),
+        () =>
+          nobody.api.post(base(tn.org.id), {
+            json: returnBody(tn.deliveryId, [lineInput(tn.deliveryLineId)]),
+          }),
+        () => nobody.api.patch(`${base(tn.org.id)}/${created.id}`, { json: { notes: "nope" } }),
+        () => nobody.api.delete(`${base(tn.org.id)}/${created.id}`),
+      ]) {
+        expectFailure(await call(), 403, RoleErrorCode.ROLE_PERMISSION_DENIED)
+      }
+    })
+
+  })
+
+  describe("tenant isolation", () => {
+    it("cannot read or edit another organization's return", async () => {
+      const first = await arrange()
+      const created = expectOk(
+        await first.owner.api.post<SalesReturnDto>(base(first.org.id), {
+          json: returnBody(first.deliveryId, [lineInput(first.deliveryLineId)]),
+        }),
+        201
+      )
+      const second = await arrange()
+
+      // The path names the second organization and the id belongs to the first, so the row is not there.
+      expectFailure(
+        await second.owner.api.get(`${base(second.org.id)}/${created.id}`),
+        404,
+        Code.SALES_RETURN_NOT_FOUND
+      )
+      expectFailure(
+        await second.owner.api.patch(`${base(second.org.id)}/${created.id}`, { json: { notes: "x" } }),
+        404,
+        Code.SALES_RETURN_NOT_FOUND
+      )
+      expectFailure(
+        await second.owner.api.delete(`${base(second.org.id)}/${created.id}`),
+        404,
+        Code.SALES_RETURN_NOT_FOUND
+      )
+
+      const list = expectOk(await second.owner.api.get<SalesReturnListResponse>(base(second.org.id)), 200)
+      expect(list.items.map((r) => r.id)).not.toContain(created.id)
+
+      // The other organization's delivery cannot be reached for a return either.
+      expectFailure(
+        await second.owner.api.get(returnableBase(second.org.id, first.deliveryId)),
+        404,
+        Code.SALES_RETURN_DELIVERY_NOT_FOUND
+      )
+    })
+  })
+})

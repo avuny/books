@@ -29,7 +29,19 @@ Layers: unit (rules, share arithmetic, contract schemas), service integration wi
 | AC23 | int: reports reconcile to journals | 5 |
 | AC24 | review checklist: PROGRESS and REGISTRY updated | all |
 
-**Evidence and gates, 2026-12-05.** Phase 1 merged in #802 (`bfa20ab7`, migration `0093_sales_return`) with CI & Deploy 47529574614 and Tests 47529574638 green on head `69fd8349`. The phase 1 rows above are **not** covered by the integration tests they name: P1-08 is unwritten because this box has no Postgres, so AC1, AC2, AC14, AC17 and AC18 have unit coverage only (schemas, rules, service cases) and no database test yet. Do not read the phase 1 merge as those acceptance criteria passing.
+**Evidence and gates, 2026-12-05.** Phase 1 merged in #802 (`bfa20ab7`, migration `0093_sales_return`) with CI & Deploy 47529574614 and Tests 47529574638 green on head `69fd8349`.
+
+**P1-08, the phase 1 database evidence, is `sales-return.routes.int.test.ts`** (PR #818). It drives the real Hono app against the test database through the real flow: sign-up, organization, catalog, confirmed sales order, posted delivery, then the return. What it proves, by AC:
+
+- **AC1.** Create, get, list, update and delete a draft; the DTO of a draft (no movement, no journal, no posted stamp); `SR-` numbering per organization; two concurrent creates get two numbers and a second organization starts again at `SR-000001`.
+- **AC2, create-time half.** An unknown delivery is 404, a draft delivery is 409 `SALES_RETURN_DELIVERY_NOT_POSTED` (and the returnable view refuses it for the same reason), a quantity above the delivered quantity is 409 `SALES_RETURN_EXCEEDS_RETURNABLE`, and exactly what is left is accepted. The post-time half is phase 2.
+- **AC14, create-time half.** A delivery issued from two batches reports both with what each issued; a foreign batch id is 422 `SALES_RETURN_BATCH_NOT_ON_DELIVERY`; a line on a batch-issued delivery that names no batch is refused the same way; naming a batch the delivery issued is accepted. A restock line with no destination takes the delivery line's location (R9) and a location that cannot hold stock is 422 `SALES_RETURN_LOCATION_INVALID`. The per batch cap is a post-time check and is phase 2.
+- **AC17, first half.** Every route 401 without a token; a signed-in outsider 403 `ROLE_PERMISSION_DENIED`; a member with only `read:sales-return` reads but is refused create, update and delete; a member with no permissions is refused everywhere; another organization gets 404 on get, patch and delete, never sees the row in its list, and cannot reach the other organization's delivery for a return.
+- **Contract validation.** Empty body, empty lines, zero quantity, a written-off line with a destination and an empty patch are 422 `VALIDATION_ERROR`; the list page cap is enforced by the contract (`pageSize` 201 is 422).
+
+**Not covered by it, and still open on P1-08:** AC18 (forced failures return generic messages) and the post-time caps under a row lock need the post route, which does not exist yet; AC17's cost-omission half is in PR #817 (the read path change) and its HTTP case lands in #818 once that is in `dev`. Nothing here is a posting test.
+
+This file was written without a local run: the box has no Postgres or Docker, so CI is the first execution and the run id belongs in PROGRESS when it is green.
 
 AC4's arithmetic is now unit-tested directly: `returnedCostMinor` in `packages/contracts/src/sales-return/rules.ts` (PR #806) is the R13 rule, with the 440-over-4 example, the 100-over-3 remainder case and the six-decimal case. Phase 2 still needs the integration row for it.
 
