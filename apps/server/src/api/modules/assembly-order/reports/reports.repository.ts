@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm"
 import type { DB } from "@avuny/db"
 import type {
+  AssemblyAbsorptionQuery,
   AssemblyComponentUsageQuery,
   AssemblyComponentUsageRow,
   AssemblyOrdersSummaryQuery,
@@ -10,6 +11,16 @@ import type {
 /** `db.execute` returns `{ rows }` on the pg drivers and the bare array on others. */
 const rowsOf = <T>(res: unknown): T[] =>
   (Array.isArray(res) ? res : ((res as { rows?: T[] }).rows ?? [])) as T[]
+
+export type AbsorptionAccount = { accountId: string; accountCode: string; accountName: string }
+export type AbsorptionCostTypeRow = {
+  costTypeId: string
+  costTypeName: string | null
+  accountId: string | null
+  accountCode: string | null
+  accountName: string | null
+  absorbedMinor: string
+}
 
 export type CostBreakdownHeader = {
   orderId: string
@@ -38,6 +49,10 @@ export type CostBreakdownCost = {
 export function createAssemblyReportsRepository({ db }: { db: DB }) {
   const period = (from?: string, to?: string) =>
     sql`${from ? sql` and o.assembly_date >= ${from}` : sql``}${to ? sql` and o.assembly_date <= ${to}` : sql``}`
+
+  /** Same window, on a journal entry alias (the absorption report dates by entry date, not assembly date). */
+  const journalPeriod = (from?: string, to?: string, alias = "e") =>
+    sql`${from ? sql` and ${sql.raw(alias)}.entry_date >= ${from}` : sql``}${to ? sql` and ${sql.raw(alias)}.entry_date <= ${to}` : sql``}`
 
   return {
     /** R1. Counts and total cost per status and per warehouse for a date range. */
@@ -201,6 +216,105 @@ export function createAssemblyReportsRepository({ db }: { db: DB }) {
         })),
         total: rows.length === 0 ? 0 : Number(rows[0]!.total),
       }
+    },
+
+    /**
+     * R5. The organization's mapped absorption account (account_mappings.ASSEMBLY_COST_ABSORBED), never an
+     * account that merely carries code 5600. Null means the mapping is missing and nothing may be counted.
+     */
+    async absorptionAccount(orgId: string): Promise<AbsorptionAccount | null> {
+      const rows = rowsOf<{ account_id: string; code: string; name: string }>(
+        await db.execute(sql`
+          select a.id::text as account_id, a.code, a.name
+          from account_mappings m
+          join accounts a on a.org_id = m.org_id and a.id = m.account_id
+          where m.org_id = ${orgId} and m.mapping_key = 'ASSEMBLY_COST_ABSORBED'
+          limit 1`)
+      )
+      const r = rows[0]
+      return r ? { accountId: r.account_id, accountCode: r.code, accountName: r.name } : null
+    },
+
+    /**
+     * R5. Credits posted to the absorption account by assembly journals in the period. Entries in POSTED and
+     * REVERSED state are both read, so a reversed order's pair cancels to zero instead of leaving a credit behind.
+     */
+    async absorbedFromOrders(orgId: string, accountId: string, q: AssemblyAbsorptionQuery): Promise<string> {
+      const rows = rowsOf<{ net: string }>(
+        await db.execute(sql`
+          select coalesce(sum(l.credit - l.debit), 0)::text as net
+          from journal_entry_lines l
+          join journal_entries e on e.org_id = l.org_id and e.id = l.journal_entry_id
+          where l.org_id = ${orgId} and l.account_id = ${accountId}
+            and e.status in ('POSTED', 'REVERSED')
+            and e.source_type = 'assembly_cost'${journalPeriod(q.from, q.to)}`)
+      )
+      return rows[0]?.net ?? "0"
+    },
+
+    /** R5. Net movement on the absorption account from every source in the period, to check the absorbed total against. */
+    async absorptionAccountMovement(orgId: string, accountId: string, q: AssemblyAbsorptionQuery): Promise<string> {
+      const rows = rowsOf<{ net: string }>(
+        await db.execute(sql`
+          select coalesce(sum(l.credit - l.debit), 0)::text as net
+          from journal_entry_lines l
+          join journal_entries e on e.org_id = l.org_id and e.id = l.journal_entry_id
+          where l.org_id = ${orgId} and l.account_id = ${accountId}
+            and e.status in ('POSTED', 'REVERSED')${journalPeriod(q.from, q.to)}`)
+      )
+      return rows[0]?.net ?? "0"
+    },
+
+    /**
+     * R5. Every cost type with its expense account (or null) and the absorbed cost attributed to it from posted
+     * order lines in the period. A reversed order contributes nothing because its order status is not POSTED.
+     */
+    async absorptionCostTypes(orgId: string, q: AssemblyAbsorptionQuery): Promise<AbsorptionCostTypeRow[]> {
+      const rows = rowsOf<{
+        cost_type_id: string
+        cost_type_name: string | null
+        account_id: string | null
+        account_code: string | null
+        account_name: string | null
+        absorbed: string
+      }>(
+        await db.execute(sql`
+          select t.id::text as cost_type_id, t.name as cost_type_name,
+                 a.id::text as account_id, a.code as account_code, a.name as account_name,
+                 coalesce(sum(case when o.status = 'POSTED' then l.amount_minor else 0 end), 0)::text as absorbed
+          from assembly_cost_types t
+          left join accounts a on a.org_id = t.org_id and a.id = t.expense_account_id
+          left join assembly_order_cost_lines l on l.org_id = t.org_id and l.cost_type_id = t.id
+          left join assembly_orders o on o.org_id = l.org_id and o.id = l.assembly_order_id
+            and o.assembly_date >= coalesce(${q.from ?? null}::date, '0001-01-01'::date)
+            and o.assembly_date <= coalesce(${q.to ?? null}::date, '9999-12-31'::date)
+          where t.org_id = ${orgId}
+          group by 1, 2, 3, 4, 5
+          order by t.name nulls last, t.id`)
+      )
+      return rows.map((r) => ({
+        costTypeId: r.cost_type_id,
+        costTypeName: r.cost_type_name,
+        accountId: r.account_id,
+        accountCode: r.account_code,
+        accountName: r.account_name,
+        absorbedMinor: r.absorbed,
+      }))
+    },
+
+    /** R5. Debits net of credits per expense account in the period. One row per account, never per cost type. */
+    async absorptionActual(orgId: string, accountIds: string[], q: AssemblyAbsorptionQuery): Promise<Map<string, string>> {
+      if (accountIds.length === 0) return new Map()
+      const rows = rowsOf<{ account_id: string; actual: string }>(
+        await db.execute(sql`
+          select l.account_id::text as account_id, coalesce(sum(l.debit - l.credit), 0)::text as actual
+          from journal_entry_lines l
+          join journal_entries e on e.org_id = l.org_id and e.id = l.journal_entry_id
+          where l.org_id = ${orgId} and l.account_id in ${sql`(${sql.join(accountIds.map((id) => sql`${id}::uuid`), sql`, `)})`}
+            and e.status in ('POSTED', 'REVERSED')${journalPeriod(q.from, q.to)}
+          group by 1`)
+      )
+      return new Map(rows.map((r) => [r.account_id, r.actual]))
     },
   }
 }

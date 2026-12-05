@@ -1,5 +1,9 @@
 import { AssemblyOrderErrorCode, RoleErrorCode, type PermissionKey } from "@avuny/contracts"
 import type {
+  AssemblyAbsorptionAccount,
+  AssemblyAbsorptionIncomplete,
+  AssemblyAbsorptionQuery,
+  AssemblyAbsorptionResponse,
   AssemblyComponentUsageQuery,
   AssemblyComponentUsageResponse,
   AssemblyCostBreakdownResponse,
@@ -148,6 +152,78 @@ export function createAssemblyReconciliation(deps: AssemblyReconciliationDeps) {
       if (!(await can(actorId, orgId))) return denied()
       const { rows, total } = await deps.reports.componentUsage(orgId, q)
       return ok({ data: { from: q.from ?? null, to: q.to ?? null, rows, total } })
+    },
+
+    /**
+     * R5. Absorbed versus actual for one period (SPEC section 9). Read only: the close entry is not built here.
+     * The absorption account comes from the mapping, actual cost is counted once per expense account, and a cost
+     * type with no expense account is reported as incomplete rather than as a zero.
+     */
+    async absorption(
+      actorId: string,
+      orgId: string,
+      q: AssemblyAbsorptionQuery
+    ): Promise<Result<AssemblyAbsorptionResponse, Denied>> {
+      if (!(await can(actorId, orgId))) return denied()
+
+      const [account, costTypes] = await Promise.all([
+        deps.reports.absorptionAccount(orgId),
+        deps.reports.absorptionCostTypes(orgId, q),
+      ])
+      const accountIds = [
+        ...new Set(costTypes.map((c) => c.accountId).filter((id): id is string => id !== null)),
+      ]
+      const actuals = await deps.reports.absorptionActual(orgId, accountIds, q)
+
+      const byAccount = new Map<string, AssemblyAbsorptionAccount>()
+      const incomplete: AssemblyAbsorptionIncomplete[] = []
+      for (const c of costTypes) {
+        const line = { costTypeId: c.costTypeId, costTypeName: c.costTypeName, absorbedMinor: c.absorbedMinor }
+        if (!c.accountId) {
+          incomplete.push(line)
+          continue
+        }
+        const group =
+          byAccount.get(c.accountId) ??
+          {
+            accountId: c.accountId,
+            accountCode: c.accountCode ?? "",
+            accountName: c.accountName ?? "",
+            actualMinor: actuals.get(c.accountId) ?? "0",
+            costTypes: [],
+          }
+        group.costTypes.push(line)
+        byAccount.set(c.accountId, group)
+      }
+      const accounts = [...byAccount.values()].sort((a, b) => a.accountCode.localeCompare(b.accountCode))
+      const actualMinor = accounts.reduce((n, a) => n + BigInt(a.actualMinor), 0n)
+
+      let absorbedMinor = "0"
+      let accountMovementMinor: string | null = null
+      let accountCheck: AssemblyAbsorptionResponse["accountCheck"] = "UNMAPPED"
+      if (account) {
+        absorbedMinor = await deps.reports.absorbedFromOrders(orgId, account.accountId, q)
+        accountMovementMinor = await deps.reports.absorptionAccountMovement(orgId, account.accountId, q)
+        accountCheck = BigInt(accountMovementMinor) === BigInt(absorbedMinor) ? "MATCH" : "MISMATCH"
+      }
+
+      const difference = actualMinor - BigInt(absorbedMinor)
+      return ok({
+        data: {
+          from: q.from ?? null,
+          to: q.to ?? null,
+          absorbedAccount: account,
+          absorbedMinor,
+          actualMinor: actualMinor.toString(),
+          actualComplete: incomplete.length === 0 && accounts.length > 0,
+          differenceMinor: difference.toString(),
+          variance: difference > 0n ? "UNDER" : difference < 0n ? "OVER" : "NONE",
+          accounts,
+          incomplete,
+          accountMovementMinor,
+          accountCheck,
+        },
+      })
     },
 
     /**

@@ -120,7 +120,8 @@
     "tabs": {
       "summary": "Orders summary",
       "usage": "Component usage",
-      "reconciliation": "Reconciliation"
+      "reconciliation": "Reconciliation",
+      "absorption": "Absorbed vs actual"
     },
     "summary": {
       "title": "Orders summary",
@@ -189,6 +190,26 @@
       "costPerUnit": "Cost per unit",
       "empty": "This order has no cost lines yet.",
       "noUnitCost": "No output quantity"
+    },
+    "absorption": {
+      "tab": "Absorbed vs actual",
+      "title": "Absorbed versus actual",
+      "description": "What posted orders absorbed against the actual cost on the expense accounts the cost types name.",
+      "absorbed": "Absorbed",
+      "actual": "Actual",
+      "difference": "Difference",
+      "under": "Under absorbed",
+      "over": "Over absorbed",
+      "onTarget": "Fully absorbed",
+      "account": "Expense account",
+      "costType": "Cost type",
+      "incompleteTitle": "Cost types with no expense account",
+      "incompleteBody": "{count, plural, one {# cost type has no expense account, so its actual cost is unknown.} other {# cost types have no expense account, so their actual cost is unknown.}}",
+      "actualIncomplete": "Actual is incomplete: some cost types name no expense account.",
+      "unmapped": "This organization has no absorption account mapped, so nothing was counted as absorbed.",
+      "accountCheckMatch": "The assembly journals explain the whole movement on the absorption account.",
+      "accountCheckMismatch": "The absorption account moved by {movement} but assembly journals account for {absorbed}. Something else posted to it.",
+      "empty": "No absorbed or actual cost in this period."
     }
   }
 }
