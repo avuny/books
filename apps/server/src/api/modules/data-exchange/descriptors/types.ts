@@ -33,5 +33,7 @@ export interface EntityDescriptor {
   keyOf(row: Record<string, unknown>): string
   /** Validates a mapped row with the module create schema. Returns field issues, or the parsed input. */
   validate(row: Record<string, unknown>): { ok: true; value: unknown } | { ok: false; issues: { field: string; message: string }[] }
+  /** Validates a mapped row that updates an existing record: required create fields may be absent (a blank cell keeps the existing value). Falls back to validate when the descriptor has no update shape. */
+  validateUpdate?(row: Record<string, unknown>): { ok: true; value: unknown } | { ok: false; issues: { field: string; message: string }[] }
 }
 
