@@ -192,6 +192,20 @@ describe("FIFO allocation", () => {
     expect(r.slices.map((s) => s.valueMinor)).toEqual([100n, 75n]) // 301 * 1 / 4 = 75.25
     expect(r.totalValueMinor).toBe(175n)
   })
+  it("rounding: half up, not truncation", () => {
+    // 101 x 1 / 2 = 50.5, so half up takes 51. The removed salesCostingAdapter truncated to 50.
+    expect(allocateFifo([L("a", "2", 101n)], toMicro("1"))!.totalValueMinor).toBe(51n)
+    // 3 x 1 / 2 = 1.5 takes 2.
+    expect(allocateFifo([L("a", "2", 3n)], toMicro("1"))!.totalValueMinor).toBe(2n)
+    // 5 x 1 / 2 = 2.5 takes 3: half up, not banker's rounding.
+    expect(allocateFifo([L("a", "2", 5n)], toMicro("1"))!.totalValueMinor).toBe(3n)
+    // A whole layer takes its exact remaining value, with no rounding at all.
+    expect(allocateFifo([L("a", "2", 101n)], toMicro("2"))!.totalValueMinor).toBe(101n)
+    // Drawing that layer down in two halves gives back exactly its value (51 + 50), so no dust is left.
+    const first = allocateFifo([L("a", "2", 101n)], toMicro("1"))!
+    const rest = allocateFifo([L("a", "1", 101n - first.totalValueMinor)], toMicro("1"))!
+    expect(first.totalValueMinor + rest.totalValueMinor).toBe(101n)
+  })
   it("fails when layers cover less than the quantity (R6)", () => {
     expect(allocateFifo([L("a", "2", 100n)], toMicro("3"))).toBeNull()
     expect(allocateFifo([], toMicro("1"))).toBeNull()
