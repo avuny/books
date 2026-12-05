@@ -86,6 +86,33 @@ the job deliberately does not use it.
   (`preview-artifacts/maestro-output`); the runner script also copies
   any stray `*.png` into `preview-artifacts/screenshots/`.
 
+## Runner-image gaps the workflow works around (verified in CI)
+
+The `ubuntu-latest` image does not ship everything the emulator
+needs; the workflow installs or fixes each gap explicitly instead of
+assuming the action covers it:
+
+- **`/dev/kvm` exists but is not usable by the runner user**
+  (`crw-rw---- root:kvm`, runner user not in the `kvm` group).
+  The preflight step runs `sudo chmod 666 /dev/kvm` and gates on a
+  read/write test. Without this the action's own KVM check fails and
+  it falls back to software emulation, which times out the boot.
+  This is a permissions gap, not a missing-KVM gap: do not report
+  the runner as lacking KVM.
+- **The emulator binary is not preinstalled.** The image ships
+  cmdline-tools, platform-tools, build-tools and platforms, but no
+  `emulator/` directory. The workflow installs `emulator` and the
+  pinned system image (`system-images;android-34;google_apis;x86_64`)
+  explicitly in the SDK-packages step and asserts both exist; it
+  also installs `build-tools;37.0.0`, the version the action
+  hardcodes, so the action's internal install is a no-op.
+- **Missing shared libraries.** The emulator's QEMU binary links
+  PulseAudio/ALSA client libraries the image does not ship
+  (`libpulse.so.0` was the first proven missing). The workflow
+  installs `libpulse0` + `libasound2t64` and the verify step runs
+  `ldd` over the QEMU and launcher binaries, failing with the names
+  of any still-missing libraries.
+
 ## Flows
 
 - `apps/mobile/e2e-maestro/smoke.yaml` — runs on every run, no
