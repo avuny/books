@@ -168,17 +168,28 @@ From the organization page: assign a plan manually, add or remove an entitlement
 - **PA-R14** Reading tenant business data (items, journals, stock) is out of scope. The admin sees account-level metadata and counts, not the customer's books.
 
 ## 6. Sidebar, permissions and catalog configuration
-The registry in code remains the source of truth for modules, actions, sidebar tree and built-in role grants; the seed makes the database match it (as the registry header says today). The admin panel adds a **viewer plus a small, safe editor**:
 
-| Area | Read | Edit (stored as overrides, the seed does not overwrite them) |
+**Status: transitional for the legacy tenant sidebar.** This section retains the rules for viewing the code-seeded resource/permission catalog and for compatibility overrides on the old SIDEBAR_TREE. It is not the authority for the new Business Application navigation composition.
+
+The governing separation is documented in [ADR-2026-12-06-product-suites-vs-sidebar-sections](../../decisions/ADR-2026-12-06-product-suites-vs-sidebar-sections.md) and [Business Applications SPEC](../business-applications/SPEC.md):
+
+- Resource modules and their actions/permissions are code-owned in MODULES.
+- Product suites and dependencies are code-owned in PRODUCT_MODULES; entitlement state is resolved by the SaaS entitlement system.
+- Application-module catalog entries are code/seed-owned and reference real resource modules/routes/permissions. Product requirements are derived from their resource references.
+- Business Application modes and sidebar sections are platform-admin-authored, versioned composition data. Admins assign only seeded application-module keys to sections within a mode.
+- A section is presentation-only. It may contain modules from multiple suites, and one suite may be distributed across multiple sections. Section names and assignments never change resource ownership, product entitlement, permissions or API authorization.
+
+| Area | Read | Edit / authority |
 |---|---|---|
-| Tenant modules and actions (permission catalog) | Full tree: module, actions, which are grantable, which events are logged, product module and plan availability | Display name and description (en and ar). Not the keys, not which actions exist. |
-| Tenant sidebar | Groups, order, icon, path, label, required permission, product module | Label, icon, order within group, group assignment, hidden flag. Not the path, not the permission mapping. |
-| Default grants of built-in tenant roles | Matrix role by permission | Proposed changes are staged as a **seed change request** that shows the diff and exports a patch for the registry; they do not silently change production behavior (see decision Q19b below) |
-| Platform admin permissions | Same viewer for `PLATFORM_MODULES` | Role editing only (section 3.3) |
+| Tenant modules and actions (permission catalog) | Full tree: module, actions, which are grantable, which events are logged, product module and plan availability | Display name and description (en and ar). Not keys, action definitions, resource ownership or product mappings. |
+| Legacy tenant sidebar (compatibility only) | Existing fixed registry groups, options, paths, labels, permissions and product ownership | Existing legacy overrides may change label, icon, order, group assignment or hidden flag for old sidebar consumers only. They cannot create versioned Business Application sections or change permissions/product ownership. Do not extend this model for new Business Applications. |
+| Business Application navigation | Seeded application-module catalog and published Business Application versions | Configure applications, modes, sections and module/widget assignments through the Business Application editor (#733). The section and assignment data belongs to the immutable Business Application version, not the legacy sidebar override table. |
+| Default grants of built-in tenant roles | Matrix role by permission | Proposed changes are staged as a seed change request that shows the diff and exports a patch for the registry; they do not silently change production behavior (see decision Q19b below). |
+| Platform admin permissions | Same viewer for PLATFORM_MODULES | Role editing only (section 3.3). Business Application editor actions use its dedicated platform permission resource. |
 
-Resolution order at request time for any label or order: admin override, else registry. Removing a key in code removes its override at the next seed and shows a notice.
-**PA-R15** A change that would remove a permission that tenant roles currently hold is never applied from the UI; only seeds do that, because the registry header documents that it deletes those grants from every role.
+For legacy sidebar responses, resolution remains: admin override, else registry. The compatibility adapter stays until tenant web/mobile consumers have migrated to the authoritative Business Application navigation response (Business Applications P5–P7). Do not remove it prematurely.
+
+**PA-R15** A change that would remove a permission that tenant roles currently hold is never applied from the legacy override UI; only seeds do that, because the registry header documents that it deletes those grants from every role.
 
 ## 7. Scheduled jobs and reminders
 
@@ -250,7 +261,7 @@ The dashboard in 5.1, plus CSV exports of subscriptions, payments and audit (per
 - **PAC5** Plan publish: validation, dependency closure, impact preview numbers match actual effects, versioning and rollback work; additions immediate, removals at renewal (Q20).
 - **PAC6** The matrix editor produces exactly the entitlements the resolver reads: a published plan changes `GET /organizations/:id/entitlements` for a test organization.
 - **PAC7** Catalog sync: seed adds, updates and removes catalog keys without overwriting admin display edits.
-- **PAC8** Sidebar and label overrides appear in the tenant web app; removing an override restores the registry value; no override can remove a permission (PA-R15).
+- **PAC8 (legacy compatibility only)** Existing sidebar and label overrides appear for legacy tenant sidebar consumers; removing an override restores the registry value; no override can remove a permission (PA-R15). The new Business Application navigation is verified separately by the Business Applications SPEC/TEST-PLAN and must use versioned mode sections and seeded application-module assignments.
 - **PAC9** Jobs: dispatcher runs due jobs once under overlapping ticks, records runs, admin run-now works, parameter validation rejects bad input.
 - **PAC10** Reminders sent once per period (unique log), correct locale, template variable validation.
 - **PAC11** Audit entries with before and after for every mutating call; the audit table rejects update and delete at the database level.
@@ -261,7 +272,7 @@ The dashboard in 5.1, plus CSV exports of subscriptions, payments and audit (per
 See PROGRESS.md, phases A1 to A7. Ordering against the main plan:
 - A1 (platform apps, admin identity, roles) is independent of the entitlement tables and can run in parallel with S1 and S2.
 - A2 (plan and catalog configurator) needs S2 (tables) and decision Q20.
-- A3 (sidebar and permissions viewer and overrides) can run after S1.
+- A3 (legacy sidebar and permissions viewer/overrides) can run after S1; this is compatibility maintenance only. New application/mode/section/module composition belongs to Business Applications P2/P5 and must not be implemented through legacy overrides.
 - A4 (organizations, users, subscriptions monitoring) needs S5.
 - A5 (payments and provider events) needs S6.
 - A6 (jobs and reminders) needs S5 and S6 for useful content; the dispatcher itself can ship earlier.
