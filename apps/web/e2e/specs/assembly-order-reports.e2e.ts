@@ -133,8 +133,10 @@ for (const v of variants) {
       await expectClean(page, v.theme === "dark" ? darkExcludes : [])
       await attach(page, testInfo, `reports-reconciliation-${v.name}`)
 
-      // R5: absorbed versus actual. A fresh organization has no chart of accounts, so the
-      // report says the absorption account is unmapped and counts nothing as absorbed.
+      // R5: absorbed versus actual. The seed creates opening stock, and that initializes the
+      // organization's chart of accounts with the default mappings, so the absorption account
+      // resolves: the report must not claim it is unmapped. The seeded cost types name no expense
+      // account, which is what makes the actual side incomplete rather than a genuine zero.
       await page.getByRole("tab", { name: t("reports.tabs.absorption") }).click()
       await expect(
         page.getByRole("heading", {
@@ -142,7 +144,15 @@ for (const v of variants) {
           name: t("reports.absorption.title"),
         })
       ).toBeVisible()
-      await expect(page.getByText(t("reports.absorption.unmapped"))).toBeVisible()
+      // Waiting for the incomplete notice first proves the report loaded, so the count below is a
+      // real absence rather than a query still in flight.
+      await expect(
+        page.getByText(t("reports.absorption.actualIncomplete"))
+      ).toBeVisible(BOOT)
+      await expect(page.getByText(t("reports.absorption.unmapped"))).toHaveCount(0)
+      await expect(
+        page.getByText(t("reports.absorption.accountCheckMatch"))
+      ).toBeVisible()
       await expectClean(page, v.theme === "dark" ? darkExcludes : [])
       await attach(page, testInfo, `reports-absorption-${v.name}`)
 
