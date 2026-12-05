@@ -29,5 +29,11 @@ Layers: unit (rules, share arithmetic, contract schemas), service integration wi
 | AC23 | int: reports reconcile to journals | 5 |
 | AC24 | review checklist: PROGRESS and REGISTRY updated | all |
 
+**Evidence and gates, 2026-12-05.** Phase 1 merged in #802 (`bfa20ab7`, migration `0093_sales_return`) with CI & Deploy 47529574614 and Tests 47529574638 green on head `69fd8349`. The phase 1 rows above are **not** covered by the integration tests they name: P1-08 is unwritten because this box has no Postgres, so AC1, AC2, AC14, AC17 and AC18 have unit coverage only (schemas, rules, service cases) and no database test yet. Do not read the phase 1 merge as those acceptance criteria passing.
+
+AC4's arithmetic is now unit-tested directly: `returnedCostMinor` in `packages/contracts/src/sales-return/rules.ts` (PR #806) is the R13 rule, with the 440-over-4 example, the 100-over-3 remainder case and the six-decimal case. Phase 2 still needs the integration row for it.
+
+Phase 2 rows wait on two gates, both recorded in PROGRESS ("Phase 2 plan and gates"): Bot-001's explicit #99 confirmation, and Q8 for the per batch cap and the inherited cost per line.
+
 Fixtures: items FIFO and WAC (WAC through the engine directly while the item guard is on), batch item with FEFO split delivery, delivery fully invoiced and paid, delivery uninvoiced, delivery with zero cost line, delivery of 3 units cost 1,000 (remainder case: returns of 1, 1, 1 give 333, 334, 333 under cumulative half up (sum 1,000); verify against the engine helper, not by hand).
 Static checks: a test greps the module for `cost_price` and for direct writes to costing tables (rule R5 and section 2.2).

@@ -4,21 +4,21 @@
 |---|---|
 | Spec | [`SPEC.md`](./SPEC.md) v1.0 · 2026-11-28 |
 | Last updated | 2026-12-05 |
-| Current phase | Phase 1 in review: contracts, schema and migration 0093, registry, draft CRUD and the returnable lines read are written. Posting is phase 2 |
+| Current phase | Phase 1 merged (#802, `bfa20ab7`, migration `0093_sales_return`). Posting and reversal are phase 2, and phase 2 does not start until the #99 gate and Q8 are settled |
 | Tasks done | 1 / 7 phases |
 
 Resume protocol: 1) read AGENTS.md files, README, SPEC sections 1 to 4 and 9, then your phase in IMPLEMENTATION-PLAN.md. 2) read this file. 3) continue at Next action. Tick a task only when its "done when" is true and evidence is in the Verification log. Never silently edit SPEC; log deviations.
 Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
 
 ## Next action
-> **Review phase 1** (PR #802, `Refs #162`), then phase 2: post and reverse the goods and cost side. P0-02 (the engine takes an explicit inherited value) and Q8 (the delivery-line link) both land before phase 2 code, in that order: the engine change is additive and inside this module, the link needs the owner answer.
+> **Hold at phase 2's start line.** Phase 2 (post and reverse the goods and cost side) is not started. The owner's 2026-12-05 checkpoint (#788 comment 7439900232) holds it until Bot-001 explicitly confirms the #99 costing dependency resolved and reviewed. Q8 (the delivery-line link) is the other gate, and it is a decision, not work. Two preparation PRs are open and are not posting: #805 (the engine takes a stated inherited value, P0-02) and #806 (the R13 cost rule as one tested function). See "Phase 2 plan and gates" below for what is buildable the moment both clear.
 
 ## Status board
 | Phase | Title | Gate | Status |
 |---|---|---|---|
 | 0 | Decisions and source discovery | decisions logged | [~] |
-| 1 | Contracts, database, registry, draft CRUD | AC1, 2, 14, 17, 18 | [~] Written and under review. No posting, no UI |
-| 2 | Post and reverse (goods, cost, COGS) | AC3 to 10, 15, 20, 21 (needs #99) | [ ] |
+| 1 | Contracts, database, registry, draft CRUD | AC1, 2, 14, 17, 18 | [~] Merged in #802 (`bfa20ab7`). No posting, no UI. P1-08 (the Postgres integration test) is still open |
+| 2 | Post and reverse (goods, cost, COGS) | AC3 to 10, 15, 20, 21 (needs #99) | [!] Held at the start line by the owner: needs Bot-001's explicit #99 confirmation, and Q8 for the stock side |
 | 3 | Credit note linkage and invoice interplay | AC11, 12, 13, 16 | [ ] |
 | 4 | Web | AC19 | [ ] |
 | 5 | Reports and hardening | AC21 to 23 | [ ] |
@@ -28,7 +28,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
 | ID | Task | Done when | Status |
 |---|---|---|---|
 | P0-01 | Resolve delivery issue entries or layers per delivery line | file and function recorded | [~] The link does not exist today. The delivery line keeps its cost but not its movement line, so entries and layers cannot be resolved per line. Needs Q8. |
-| P0-02 | Engine takes explicit inherited value for WAC (9.4 check 3) | answer recorded or costing change requested | [x] Answered: the engine does **not** take an explicit value today (`valuation-engine.ts` computes it from `sourceEntryId`). The additive change is needed and is in this module's scope; it lands before phase 2, not in phase 1. |
+| P0-02 | Engine takes explicit inherited value for WAC (9.4 check 3) | answer recorded or costing change requested | [~] Answered and implemented, in review: PR #805 (head `699d36ff`). `valuation-engine.ts` `receive` keeps a stated inherited value and calls the new `assertInheritedFits` in `wac-strategy.ts` as the cap; `inheritedValueFor` stays the default when no value is passed, and no caller sets `sourceEntryId` today. Not merged yet. |
 | P0-03 | Two `sale_return_inventory` entries with different source ids (check 5) | confirmed | [x] Confirmed: `ux_journal_entry_org_source` is unique on (org, source type, source id) for non-reversal entries, so two entries of one type with different source ids coexist. `postBusinessEvent` takes an explicit `sourceId`. |
 | P0-04 | Stock movement `sale_return` input and result (check 6) | confirmed | [x] Confirmed: `sale_return` is a movement type; a value-in line carries `cost` and is costed with its layer in the same transaction; the result returns the lines with ids and `costedOutByLineId` for value-out, and the layer created by one movement line is reachable with `costing.getLayersBySourceLine(orgId, movementLineId)`. |
 | P0-05 | Where invoiceable quantity is computed (R32) | recorded | [x] Recorded: `uninvoicedBaseQty` in `sales-invoice.service.ts` (delivered minus invoiced, floored at zero), fed by `invoicedBaseQty` from `sales-invoice.repository.ts`. R32 subtracts posted returned quantity in that function. |
@@ -39,7 +39,8 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
 | P1-05 | `SR-` numbering | unique per organization, retried on conflict | [x] `max(substring(number from 4)) + 1` inside the insert loop, five attempts, unique index `ux_sales_return_org_number`, `SALES_RETURN_NUMBER_TAKEN` when all five collide. Same shape as `CN-`. |
 | P1-06 | Activity events | one per mutation | [x] `sales_return.created`, `.updated`, `.deleted` recorded through the activity log port. `.posted` and `.reversed` belong to phase 2. |
 | P1-07 | Unit tests | green locally | [x] Unit: 21 service cases (`sales-return.service.spec.ts`) and 6 contract cases, plus the locale parity test. |
-| P1-08 | Postgres integration test (AC1, AC2, AC14, AC17, AC18) | runs in CI | [ ] Not written yet. It needs a real database (migration 0093, two organizations, a posted delivery) and this box has no Postgres, so it is the open item in this phase. |
+| P1-08 | Postgres integration test (AC1, AC2, AC14, AC17, AC18) | runs in CI | [ ] Not written yet. It needs a real database (migration 0093, two organizations, a posted delivery) and this box has no Postgres, so it is the open item in this phase. Phase 1 merged without it. |
+| P1-09 | List pagination (Bot-001's review of #802) | page cap and no N+1 | [~] In review: PR #804 (head `1fc9cc29`). `page`/`pageSize` (default 50, cap 200) with `{ items, page, pageSize, total }`, and the lines for the page in one `inArray` query instead of one per head. |
 
 ## Decision log
 | ID | Decision (default applied) | Status | Owner response |
@@ -64,6 +65,23 @@ None.
 | 2026-12-05 | Phase 1 modes and sidebar | `vitest run src/modes src/navigation src/sidebar src/modules` in `packages/contracts`, `vitest run src/api/modules/module-deps.test.ts src/api/modules/sidebar` in `apps/server` | 45 and 27 tests pass |
 | 2026-12-05 | Phase 1 service | `vitest run src/api/modules/sales-return/sales-return.service.spec.ts` in `apps/server` | 21 tests pass |
 | 2026-12-05 | Phase 1 build | `tsc -p tsconfig.build.json` in `packages/contracts` and `packages/db` | both clean; server and web typecheck in CI (this box runs out of memory) |
+| 2026-12-05 | Phase 1 merged | PR #802 head `69fd8349`, merged as `bfa20ab7` by Bot-001 at 14:43 UTC | CI & Deploy run 47529574614 success, Tests run 47529574638 success. The two failures on the earlier head `bde683b7` (run 47525815500 typecheck, run 47525815507 unit) were the sidebar permission map and the app-mode destination, both fixed on `87ada55e`; the module-gate failure Bot-001 found on `87ada55e` was fixed on `69fd8349` |
+| 2026-12-05 | Phase 1 schema in `dev` | `packages/db/drizzle/0093_sales_return.sql` and journal entry 93 on `dev` | merged with #802. #754 takes `0094_hr_expenses`; the journal test (`packages/contracts/src/migration-journal.test.ts`) requires sequential `idx`, so 0093 could not be skipped |
+
+## Phase 2 plan and gates, 2026-12-05
+
+Phase 2 is held at its start line by the owner's checkpoint (#788 comment 7439900232): no posting or reversal work until Bot-001 explicitly confirms the #99 costing dependency resolved and reviewed. The merged #795 rounding documentation is not that confirmation, and it is not a production release approval either.
+
+**Gate 1, #99, owned by Bot-001 and Bot-002.** #99 is still open. Its last required follow-up (state the round-half-up rule and record the 27-of-117 replay difference) merged as #795 (`2a266370`). What is still open on #99 and outside this module: the November 30 release-gate findings (27 of 117 read-only replay probes differ by +1 minor unit against the old truncating adapter, existing stock/layer mismatches un-repaired) and the post-release production sales smoke. Neither is a returns task, and neither is a phase 2 prerequisite in code terms; the owner's instruction makes Bot-001's explicit confirmation the gate.
+
+**Gate 2, Q8, a decision for Bot-001.** A delivery line cannot reach the cost entries or layers it was issued from: `sales_delivery_lines` keeps `cost_amount` but no movement line, and `stock_movement_lines` has no source-line column. The two options are in the Q8 comment on #162 (asked 12:59 UTC, still unanswered): a nullable `source_line_id` on `stock_movement_lines` (recommended) or a movement line id on `sales_delivery_lines`. This gates the per batch cap and the inherited cost per line. The journal and value side does not need it.
+
+**Buildable the moment both clear, in this order:**
+
+1. `returnedCostMinor` (R13) is already written and tested: PR #806, contracts only.
+2. Post service: locks in R18 order, quantity re-check (R4, R6), the R13 value per line, journals R21 to R24 with `write_off_source_id` (P0-03), header and line stamps (R20), activity events, `post` and `reverse` routes.
+3. Stock side: the `sale_return` movement for RESTOCK lines and the engine receive with the stated value (P0-02, PR #805), which needs Q8 to name the source entry or layers.
+4. Reverse (R26 to R29), the delivery-reverse guard (R30), and the Postgres integration tests in CI (P1-08 covers AC1, AC2, AC14, AC17, AC18; phase 2 adds AC3 to AC10, AC15, AC20, AC21).
 
 ## Phase 0 findings, 2026-12-05
 
