@@ -128,11 +128,11 @@ System virtual warehouses such as TRANSIT remain organization-wide and branch-ne
 | Inventory Transfer | Retain source branch and destination branch from source/destination warehouses | TRANSIT itself is branch-neutral |
 | Sales Order / quotation | Originating/owning sales branch, selected by the business workflow | Not automatically the POS branch; service/non-stock sales still need attribution |
 | Sales Delivery | Fulfillment branch derived from the issuing warehouse | May differ from the originating sales branch only through an explicit supported cross-branch fulfillment model |
-| Sales Invoice / credit note | Branch responsible for the commercial line or originating source | Multi-branch documents need line-level attribution or an explicit allocation model |
+| Sales Invoice / credit note | Branch on the document header, inherited by every line | A second branch means a second document (section 9.1); no line-level attribution |
 | Customer Payment | Payment allocations inherit branch from settled invoices; the fund movement may use a shared account | A payment settling invoices from several branches must not be forced into one false branch |
-| Purchase Order | Buying/responsible branch or explicit organization-level procurement owner | Organization-wide procurement can later allocate lines to receiving branches |
+| Purchase Order | Buying/responsible branch on the header, or an explicit organization-level procurement owner | Organization-wide procurement splits into per-branch documents, not per-line allocation |
 | Purchase Receipt | Receiving branch derived from receiving warehouse | One receipt may not silently mix branches unless the document model supports it |
-| Vendor Bill | Branch attribution follows source receipt/PO/expense allocation | Multi-branch bills need line-level attribution |
+| Vendor Bill | Branch follows the source receipt/PO/expense allocation, on the header | A bill covering several branches is several bills (section 9.1) |
 | Vendor Payment | AP allocations inherit the branches of bills; paying account may be shared | Do not assign the whole payment to one branch when it settles multiple branches |
 | Sales Return / supplier return | Original document branch for commercial correction; physical restock/dispatch branch from warehouse | Credit and stock disposition are related but distinct |
 | Expense / reimbursement | Responsible branch on each expense allocation | A central expense may be explicitly organization-level/unassigned |
@@ -144,7 +144,7 @@ System virtual warehouses such as TRANSIT remain organization-wide and branch-ne
 
 ### 4.2 Header versus line attribution
 
-A document header may have a branch when the entire document belongs to one branch. If lines belong to different branches, use line-level branch attribution or a domain-approved allocation table. Do not place a single branch on the header and pretend it describes every line.
+Every commercial document belongs to exactly one branch, carried on the header and inherited by all of its lines (settled 2026-12-05, section 9.1). A second branch means a second document; a cross-branch movement is two documents, out of one branch and into the other. There is no per-line branch attribution and no per-line allocation on a single document.
 
 For payments that settle multiple invoices/bills, the source allocations determine the branch breakdown. A shared bank account does not make all payments belong to one branch. Account ownership/availability and transaction attribution are separate questions.
 
@@ -245,7 +245,7 @@ Advanced capabilities may be separately entitled when they exist and are enforce
 - payment-provider integrations;
 - cash position, cash forecast and advanced treasury dashboards.
 
-The existing `feature.payment_accounts` key and current behavior are repository facts. Do not silently remove or bypass the existing entitlement. During implementation, explicitly decide whether it remains a paid advanced-account capability or is migrated into the base financial foundation. In either case, source modules must use one shared account-resolution contract, preserve legacy behavior during rollout and must not duplicate payment logic.
+The existing `feature.payment_accounts` key and current behavior are repository facts. Settled 2026-12-05 (section 9.1): it stays plan-gated as an advanced-account capability until pricing and packaging are decided, so do not remove it, do not bypass it and do not migrate it into the base financial foundation on your own. Source modules must use one shared account-resolution contract, preserve legacy behavior during rollout and must not duplicate payment logic.
 
 ### 5.6 Reporting
 
@@ -307,13 +307,24 @@ Before production release, automated tests must show at least:
 
 ## 9. Open architectural decisions
 
-These must be recorded as explicit owner decisions before implementation, not buried as defaults in an agent's code:
-- Whether branches support a parent hierarchy/region in V1 or only a flat list.
-- Whether a commercial document can contain lines attributed to multiple branches in V1.
+These must be recorded as explicit owner decisions before implementation, not buried as defaults in an agent's code.
+
+### 9.1 Settled: Branches and Treasury, 2026-12-05
+
+Owner decision, 2026-12-05 11:47 EET (WhatsApp `wamid.HBgMMjAxMTI4NjYzNjYzFQIAEhggQUMxNTA4MTdGMzg2QzAwNDA3QUVCRTRBQUE0NzE0MDgA`, relayed by Main, answering the options as written in #773):
+
+- **Branch hierarchy in V1: one flat list.** Operating branches are a flat list with a nullable `parent_id` that V1 does not use. A parent/region tree can arrive later as a UI and reporting change, with no data migration, because the column and its index already exist.
+- **Lines in different branches on one document: not allowed.** The branch lives on the document header and every line inherits it. A second branch means a second document; a cross-branch movement is two documents, out of one branch and into the other. No per-line branch UI, no per-line allocation, and no inter-branch settlement rule is needed for a single document.
+- **`feature.payment_accounts`: stays plan-gated.** It remains an advanced-account capability until pricing and packaging are decided. It is not migrated into base financial capability, and the existing entitlement is neither removed nor bypassed.
+
+The standing constraint recorded with them: one general ledger. The operating branch is a journal dimension, the warehouse is a stock location that belongs to a branch, the HR work unit is HR data that does not post, and a Treasury financial account maps to a GL cash or bank account and settles through the same journal. No second ledger and no parallel chart of accounts.
+
+### 9.2 Still open
+
 - Whether a payment allocation table stores per-invoice branch breakdown or derives it from existing settlement allocations.
+- Whether a single customer or vendor payment may settle invoices attributed to several branches under the header-only rule above, or must be split into one payment per branch. The settlement service must not silently pick one branch for a multi-branch settlement.
 - Which modules are authorized to initiate generic treasury vouchers.
 - Which account kinds and provider-clearing lifecycles are supported in each country.
-- Whether `feature.payment_accounts` remains a plan-gated enhancement or is migrated into base financial capability.
 - The completeness threshold for branch P&L, balance sheet and cash flow reporting.
 - The minimum member scope behavior when a user has no explicit branch assignment.
 
