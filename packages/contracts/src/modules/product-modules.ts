@@ -410,13 +410,31 @@ export const PRODUCT_MODULES = {
   hr_self_service: {
     label: { en: "My HR", ar: "موارد بشرية الخاصة بي" },
     dependsOn: ["hr_core"],
+    // The /me sections delegate to their owning services and hide when
+    // the owner is off (R2), so these edges are soft, not hard: the
+    // module works with every owner off, showing only the profile
+    // section. Declared because the server import scan (S1-02) counts
+    // the delegation imports as cross-product edges.
+    softDependsOn: [
+      {
+        module: "hr_leave",
+        reason:
+          "The /me leave section delegates to the leave service; it hides when leave is off.",
+      },
+      {
+        module: "hr_attendance",
+        reason:
+          "The /me attendance section and clock in/out delegate to the attendance service; they hide when attendance is off.",
+      },
+      {
+        module: "hr_expenses",
+        reason:
+          "The /me expenses section delegates to the expenses service; it hides when expenses is off.",
+      },
+    ],
     switchable: true,
     defaultOn: false,
     showLocked: true,
-    // REGISTRY.md section 2 lists the soft edge as "each owning HR
-    // module", which is descriptive, not a single module key, so no
-    // soft edge is encoded here. A card gates on its owning module
-    // when it lands.
   },
   hr_reports: {
     label: { en: "HR reports", ar: "تقارير الموارد البشرية" },

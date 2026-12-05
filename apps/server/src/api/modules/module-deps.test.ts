@@ -111,6 +111,10 @@ const DIR_PRODUCT_OVERRIDES: Record<string, readonly ProductModuleKey[]> = {
   // lands classified; the test only consults this map for dirs that
   // exist.
   expenses: ["hr_expenses"],
+  // Self-service (HR 12, issue #471): the dir is named after the
+  // domain while the registry resource is `hr_self`, so the kebab-dir =
+  // snake-key mapping cannot find it. Its product is hr_self_service.
+  "self-service": ["hr_self_service"],
   // Tax (issue #479): server code exists ahead of its registry module
   // (plannedModules in PRODUCT_MODULES, SPEC 2.4; the registry entry
   // lands with the routes PR, docs/modules/tax/REGISTRY.md).
