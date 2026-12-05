@@ -211,6 +211,8 @@ export const ReturnableDeliveryLineSchema = z.object({
   defaultLocationId: id,
   /** Batches the delivery issued from, in movement line order. Empty for an untracked item. */
   batches: z.array(ReturnableBatchSchema),
+  /** The allocations a return line can name, one per batch slice, with what is left on each (Q8). */
+  allocations: z.array(ReturnableAllocationSchema),
 })
 export type ReturnableDeliveryLine = z.infer<typeof ReturnableDeliveryLineSchema>
 
