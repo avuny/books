@@ -49,8 +49,11 @@ const reimbursementMethodList = sql.raw(
  * precedent).
  *
  * Integrity:
- *  - ux_hr_expense_claim_org_id (org_id, id) is the composite FK
- *    target for the claim lines (hr_expense_claim_lines.claim_id).
+ *  - ux_hr_expense_claim_org_id (org_id, id) is the unique target
+ *    the claim lines' SOFT claim_id reference resolves against by
+ *    convention: claim_id is a plain uuid with NO foreign key (see
+ *    hr-expense-claim-lines.ts). The owning service validates that
+ *    the claim exists in the same organization (D-EMP-1).
  *  - employee_id is a SOFT reference to hr_employees.id: a plain
  *    uuid with NO foreign key. The owning service validates that it
  *    exists in the same organization (D-EMP-1).

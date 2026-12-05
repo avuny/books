@@ -593,7 +593,7 @@ test.describe("hr expenses (real browser, real API, real database)", () => {
         { timeout: 15000 },
       )
       .toMatchObject({ items: [{ fileName: "receipt.txt" }] })
-    await expect(page.getByText("receipt.txt")).toBeVisible({ timeout: 15000 })
+    await expect(page.getByText("receipt.txt")).toBeVisible()
     await snap(page, testInfo, "expense-claim-receipts-en-light-desktop")
 
     await page.getByRole("tab", { name: t("details.tabs.overview") }).click()
@@ -743,7 +743,7 @@ test.describe("hr expenses (real browser, real API, real database)", () => {
       .getByRole("button", { name: t("decide.approveSubmit") })
       .click()
     await expect(
-      page.getByText(t("labels.advanceStatuses.APPROVED")).first(),
+      page.getByText(t("labels.advanceStatuses.APPROVED"), { exact: true }).first(),
     ).toBeVisible()
 
     await page.getByRole("button", { name: t("actions.give") }).click()
@@ -764,7 +764,7 @@ test.describe("hr expenses (real browser, real API, real database)", () => {
       )
       .toMatchObject({ status: "GIVEN" })
     await expect(
-      page.getByText(t("labels.advanceStatuses.GIVEN")).first(),
+      page.getByText(t("labels.advanceStatuses.GIVEN"), { exact: true }).first(),
     ).toBeVisible()
     await snap(page, testInfo, "expense-advance-given-en-light-desktop")
 
@@ -865,7 +865,7 @@ test.describe("hr expenses (real browser, real API, real database)", () => {
       .getByRole("button", { name: t("decide.approveSubmit") })
       .click()
     await expect(
-      page.getByText(t("labels.loanStatuses.APPROVED")).first(),
+      page.getByText(t("labels.loanStatuses.APPROVED"), { exact: true }).first(),
     ).toBeVisible()
 
     await page.getByRole("button", { name: t("actions.disburse") }).click()
@@ -877,7 +877,7 @@ test.describe("hr expenses (real browser, real API, real database)", () => {
       .getByRole("button", { name: t("loan.disburse.submit") })
       .click()
     await expect(
-      page.getByText(t("labels.loanStatuses.DISBURSED")).first(),
+      page.getByText(t("labels.loanStatuses.DISBURSED"), { exact: true }).first(),
     ).toBeVisible()
     await snap(page, testInfo, "expense-loan-disbursed-en-light-desktop")
 

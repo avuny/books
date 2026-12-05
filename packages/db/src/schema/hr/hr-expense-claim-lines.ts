@@ -34,8 +34,10 @@ import { orgRef } from "../organization/organizations.js"
  * in HR tables.
  *
  * Integrity:
- *  - ux_hr_expense_claim_line_org_id (org_id, id) is the composite
- *    FK target for future HR children of a line row.
+ *  - ux_hr_expense_claim_line_org_id (org_id, id) is the unique
+ *    target a future HR child's SOFT reference would resolve
+ *    against by convention: no foreign key enforces it today, and
+ *    no child of a line row exists yet.
  *  - claim_id is a SOFT reference to hr_expense_claims.id and
  *    expense_category_id a SOFT reference to
  *    hr_expense_categories.id: plain uuids with NO foreign key.

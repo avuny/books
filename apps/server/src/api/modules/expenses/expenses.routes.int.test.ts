@@ -480,6 +480,89 @@ describe("expenses routes (integration)", { timeout: 120_000 }, () => {
       )
       expect(listed.total).toBe(0)
     })
+
+    it("refuses a claim line whose category belongs to another organization (tenant isolation, soft reference)", async () => {
+      const first = await createHrTenant()
+      const second = await createHrTenant()
+      const employee = await createEmployee(first.owner, first.org)
+      const foreignCategory = await createCategory(second.owner, second.org)
+      await activateCategory(second.owner, second.org, foreignCategory.id)
+      // No FK on hr_expense_claim_lines.expense_category_id: only the
+      // service keeps tenants apart here (Bot-001 review, #754).
+      expectFailure(
+        await first.owner.api.post(`${base(first.org.id)}/expenses`, {
+          json: {
+            employeeId: employee.id,
+            currency: "USD",
+            lines: [
+              {
+                categoryId: foreignCategory.id,
+                expenseDate: "2026-01-05",
+                description: "Taxi to the airport",
+                amountMinor: "10000",
+              },
+            ],
+          },
+        }),
+        404,
+        ExpenseErrorCode.HR_EXPENSE_CLAIM_CATEGORY_NOT_FOUND
+      )
+    })
+
+    it("refuses a claim whose employee belongs to another organization (tenant isolation, soft reference)", async () => {
+      const first = await createHrTenant()
+      const second = await createHrTenant()
+      const foreignEmployee = await createEmployee(second.owner, second.org)
+      const category = await createCategory(first.owner, first.org)
+      await activateCategory(first.owner, first.org, category.id)
+      // No FK on hr_expense_claims.employee_id: only the service keeps
+      // tenants apart here (Bot-001 review, #754).
+      expectFailure(
+        await first.owner.api.post(`${base(first.org.id)}/expenses`, {
+          json: {
+            employeeId: foreignEmployee.id,
+            currency: "USD",
+            lines: [
+              {
+                categoryId: category.id,
+                expenseDate: "2026-01-05",
+                description: "Taxi to the airport",
+                amountMinor: "10000",
+              },
+            ],
+          },
+        }),
+        404,
+        ExpenseErrorCode.HR_EXPENSE_CLAIM_EMPLOYEE_NOT_FOUND
+      )
+    })
+
+    it("never serves installments for a loan from another organization (tenant isolation, soft reference)", async () => {
+      const first = await createHrTenant()
+      const second = await createHrTenant()
+      const employee = await createEmployee(second.owner, second.org)
+      const seededId = await seedSubmittedLoan({
+        org: second.org,
+        employeeId: employee.id,
+      })
+      const decided = expectOk(
+        await second.owner.api.post<DecideExpenseLoanResponse>(
+          `${base(second.org.id)}/loans/${seededId}/decide`,
+          { json: { decision: "APPROVED" } }
+        )
+      )
+      expect(decided.loan.installments).toHaveLength(3)
+      // No FK on hr_loan_installments.loan_id: only the service keeps
+      // tenants apart here — the installments sub-resource resolves
+      // its loan org-scoped (Bot-001 review, #754).
+      expectFailure(
+        await first.owner.api.get<ExpenseLoanInstallmentOffsetListResponse>(
+          `${base(first.org.id)}/loans/${seededId}/installments?page=1&pageSize=20`
+        ),
+        404,
+        ExpenseErrorCode.HR_LOAN_NOT_FOUND
+      )
+    })
   })
 
   /* ------------------------------------------------------------------ Entitlement */
