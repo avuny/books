@@ -26,6 +26,47 @@ export function t(key: string, en: string, ar: string, type: TargetField["type"]
   return { key, label: { en, ar }, required, importable: true, type }
 }
 
+const TRUE_WORDS = new Set(["true", "1", "yes"])
+const FALSE_WORDS = new Set(["false", "0", "no"])
+
+/**
+ * Typed-cell coercion: string cells to their TargetField type, in place. Staged rows are all
+ * strings, but the create schemas expect integers and booleans, so an integer or boolean column
+ * could never import (#479 finding from #727's run). Decimal cells stay text: this codebase
+ * carries decimals as canonical decimal text (see the money boundary in import-validate.ts),
+ * money cells keep their text for that boundary, and text, enum, date and ref cells are left
+ * alone too. A value that does not parse stays a string,
+ * so the schema error says what the file held. Blank cells are left blank: absent on create
+ * (schema defaults apply), skipped on update (blank cells never erase).
+ */
+export function coerceTypedCells(
+  targets: readonly TargetField[],
+  row: Record<string, unknown>
+): void {
+  for (const target of targets) {
+    // Money cells keep their text for the money boundary in import-validate.ts, which parses them
+    // with the mapping's separators and unit setting.
+    if (target.money) continue
+    const v = row[target.key]
+    if (typeof v !== "string") continue
+    const s = v.trim()
+    if (s === "") continue
+    switch (target.type) {
+      case "integer":
+        if (/^[+-]?\d+$/.test(s)) row[target.key] = Number(s)
+        break
+      case "boolean": {
+        const w = s.toLowerCase()
+        if (TRUE_WORDS.has(w)) row[target.key] = true
+        else if (FALSE_WORDS.has(w)) row[target.key] = false
+        break
+      }
+      default:
+        break
+    }
+  }
+}
+
 /** Builds a descriptor whose validation is the module create schema. */
 export function makeDescriptor(def: {
   key: string
