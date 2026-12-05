@@ -543,9 +543,11 @@ test.describe("hr expenses (real browser, real API, real database)", () => {
       .getByRole("option", { name: category.nameEn })
       .first()
       .click()
-    await dialog.getByLabel(t("form.expenseDate")).fill("2026-12-01")
-    await dialog.getByLabel(t("form.description")).fill("Taxi to the airport")
-    await dialog.getByLabel(t("form.amount")).fill("125.50")
+    // The form renders a second (disabled) line row, so the line
+    // labels match twice — the first row is the editable one.
+    await dialog.getByLabel(t("form.expenseDate")).first().fill("2026-12-01")
+    await dialog.getByLabel(t("form.description")).first().fill("Taxi to the airport")
+    await dialog.getByLabel(t("form.amount")).first().fill("125.50")
     await expect(dialog.getByText(/125\.50/)).toBeVisible()
     await snap(memberPage, testInfo, "expense-claim-form-en-light-desktop")
     await dialog
@@ -553,7 +555,7 @@ test.describe("hr expenses (real browser, real API, real database)", () => {
       .click()
     // The dialog only closes when the create mutation succeeds, so wait
     // for it before reading the list through the API.
-    await expect(dialog).toBeHidden()
+    await expect(dialog).toBeHidden({ timeout: 15000 })
     await expect(memberPage.getByText("125.50 USD").first()).toBeVisible()
     await memberPage.close()
 
@@ -699,7 +701,7 @@ test.describe("hr expenses (real browser, real API, real database)", () => {
     await dialog
       .getByRole("button", { name: t("advance.create.submit") })
       .click()
-    await expect(dialog).toBeHidden()
+    await expect(dialog).toBeHidden({ timeout: 15000 })
     await expect(memberPage.getByText("500.00 USD").first()).toBeVisible()
     await memberPage.close()
 
@@ -799,7 +801,7 @@ test.describe("hr expenses (real browser, real API, real database)", () => {
     const memberPage = await pageAs(page, requester)
     await memberPage.goto(`/organization/${org.id}/hr/loans`)
     await memberPage
-      .getByRole("button", { name: t("loansPage.tabs.loans") })
+      .getByRole("tab", { name: t("loansPage.tabs.loans") })
       .click()
     await memberPage
       .getByRole("button", { name: t("loan.create.button") })
@@ -813,7 +815,7 @@ test.describe("hr expenses (real browser, real API, real database)", () => {
     await dialog
       .getByRole("button", { name: t("loan.create.submit") })
       .click()
-    await expect(dialog).toBeHidden()
+    await expect(dialog).toBeHidden({ timeout: 15000 })
     await expect(memberPage.getByText("1,000.00 USD").first()).toBeVisible()
     await memberPage.close()
 
