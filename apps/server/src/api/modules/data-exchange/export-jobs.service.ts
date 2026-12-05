@@ -14,6 +14,7 @@ import { csvHeader, csvLine, exportFileName, jsonRecord, lineEnd, type CsvOption
 import type { ExportReader } from "./export-read.js"
 import type { ExportRepository } from "./export.repository.js"
 import type { DataExchangeServiceDeps } from "./data-exchange.types.js"
+import { moduleNotEnabledFailure } from "./suite-gate.js"
 
 export const DELIMITERS = { comma: ",", semicolon: ";", tab: "\t" } as const
 
@@ -80,6 +81,8 @@ const fileInfo = (format: string) =>
 type Deps = Pick<DataExchangeServiceDeps, "permissions" | "entities" | "targets" | "exportRows" | "now"> & {
   exportRepository?: ExportRepository
   heldExportEntities: (actorId: string, orgId: string) => Promise<string[]>
+  /** Is the suite that owns the entity effective for the organization? Absent means yes. */
+  suiteOn?: (orgId: string, entity: string) => Promise<boolean>
 }
 
 export function createExportJobMethods(deps: Deps) {
@@ -104,6 +107,7 @@ export function createExportJobMethods(deps: Deps) {
         return failWith(Err.EXPORT_ENTITY_UNSUPPORTED)
       }
       if (!(await can(actorId, body.entity, orgId))) return failWith(Err.DATA_EXCHANGE_FORBIDDEN)
+      if (deps.suiteOn && !(await deps.suiteOn(orgId, body.entity))) return moduleNotEnabledFailure()
       // XLSX is built in memory, so it stays on the synchronous path (up to 2,000 rows) until phase 10.
       if (body.format === "xlsx") return failWith(Err.EXPORT_TOO_LARGE)
       const columns = resolveColumns(targets, body.fields)

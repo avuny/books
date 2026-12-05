@@ -52,7 +52,13 @@ export interface PartyPort {
     actorId: string,
     orgId: string,
     input: CreatePartyInput
-  ): Promise<Result<{ id: string }, PartyErrorCode | "ROLE_PERMISSION_DENIED">>
+  ): Promise<
+    Result<
+      { id: string },
+      // #689: the party service refuses when the sales suite is off, with the route gate's code.
+      PartyErrorCode | "ROLE_PERMISSION_DENIED" | "MODULE_NOT_ENABLED"
+    >
+  >
   assertActiveCustomer(
     orgId: string,
     partyId: string
