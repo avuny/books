@@ -189,6 +189,8 @@ describe("self-service service", () => {
           leaveTypeId: "leave-type-1",
           startDate: "2026-02-02",
           endDate: "2026-02-02",
+          startHalfDay: false,
+          endHalfDay: false,
           reason: "Annual leave",
         })
       )
@@ -210,6 +212,8 @@ describe("self-service service", () => {
           leaveTypeId: "leave-type-1",
           startDate: "2026-02-02",
           endDate: "2026-02-02",
+          startHalfDay: false,
+          endHalfDay: false,
           reason: "Annual leave",
         }),
         SelfServiceErrorCode.HR_SELF_EMPLOYEE_NOT_LINKED
@@ -221,6 +225,8 @@ describe("self-service service", () => {
           leaveTypeId: "leave-type-1",
           startDate: "2026-02-02",
           endDate: "2026-02-02",
+          startHalfDay: false,
+          endHalfDay: false,
           reason: "Annual leave",
         }),
         SelfServiceErrorCode.HR_SELF_MODULE_DISABLED
@@ -235,6 +241,8 @@ describe("self-service service", () => {
           leaveTypeId: "leave-type-1",
           startDate: "2026-02-02",
           endDate: "2026-02-02",
+          startHalfDay: false,
+          endHalfDay: false,
           reason: "Annual leave",
         }),
         LeaveErrorCode.HR_LEAVE_REQUEST_OVERLAP
@@ -266,6 +274,7 @@ describe("self-service service", () => {
         await service.clockInForMe(ACTOR, ORG, {
           workDate: "2026-01-02",
           checkInAt: "2026-01-02T08:00:00.000Z",
+          source: "WEB",
         })
       )
       expect(record.employeeId).toBe("employee-1")
@@ -307,6 +316,7 @@ describe("self-service service", () => {
         await service.clockInForMe(ACTOR, ORG, {
           workDate: "2026-01-02",
           checkInAt: "2026-01-02T08:00:00.000Z",
+          source: "WEB",
         }),
         SelfServiceErrorCode.HR_SELF_EMPLOYEE_NOT_LINKED
       )
