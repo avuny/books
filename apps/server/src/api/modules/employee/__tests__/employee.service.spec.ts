@@ -392,10 +392,16 @@ describe("employee service", () => {
   })
 
   it("returns cursor-paginated options named First Last", async () => {
+    // The options cursor carries a uuid id (EmployeeOptionCursorSchema), so the
+    // rows need real uuids or the cursor is rejected and page 2 repeats page 1.
     const t = setup([
-      makeEmployeeRow({ id: "employee-1", firstNameEn: "Zebra", lastNameEn: "One" }),
       makeEmployeeRow({
-        id: "employee-2",
+        id: "00000000-0000-4000-9000-00000000e001",
+        firstNameEn: "Zebra",
+        lastNameEn: "One",
+      }),
+      makeEmployeeRow({
+        id: "00000000-0000-4000-9000-00000000e002",
         code: "HR-EMP-000002",
         firstNameEn: "Apple",
         lastNameEn: "Two",
@@ -888,7 +894,9 @@ describe("employee service", () => {
   })
 
   it("canDisable needs no permission (gate machinery calls it)", async () => {
-    const t = setup()
+    // No rows: setup()'s default employee is a DRAFT, which is a legitimate
+    // blocker and would make this test about drafts rather than permissions.
+    const t = setup([])
     t.permissions.setAllow(false)
 
     const result = await t.service.canDisable(ORG)

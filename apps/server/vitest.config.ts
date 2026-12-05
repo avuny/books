@@ -11,6 +11,23 @@ export default defineConfig({
           name: "unit",
           include: ["src/**/*.{test,spec}.ts"],
           exclude: ["src/**/*.int.test.ts", "**/node_modules/**"],
+          // The app's config schema requires these names to exist even when a test never opens a
+          // connection, so the whole project can run in the Unit tests job (#479). The values are
+          // the committed test defaults from .env.test.example: not secrets, and the database URL
+          // points nowhere, so a spec that really queries fails instead of passing by accident.
+          env: {
+            NODE_ENV: "test",
+            DATABASE_URL:
+              "postgres://postgres:postgres@127.0.0.1:5432/avuny_test",
+            ACCESS_TOKEN_SECRET: "test-access-token-secret-0123456789abcdef",
+            VERIFICATION_TOKEN_SECRET:
+              "test-verification-token-secret-0123456789",
+            OTP_SECRET: "test-otp-secret-0123456789abcdef-0123456789",
+            AUDIT_HMAC_SECRET: "test-audit-hmac-secret-0123456789abcdef",
+            RESEND_API_KEY: "re_test_unused",
+            EMAIL_FROM: "test@example.com",
+            MESSAGE_SENDER_MODE: "capture",
+          },
         },
       },
       {

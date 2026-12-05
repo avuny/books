@@ -1,5 +1,45 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 import { Hono } from "hono"
+
+/**
+ * Route-shape tests for the geo endpoints.
+ *
+ * The service is mocked on purpose. These are HTTP shape tests, and the unit
+ * project runs with fakes only, no database and no service env, so a route that
+ * resolves its data through the repository cannot run here (#479: this file was
+ * the reason the Unit tests job had to name its files by path). The real query
+ * path is covered by the integration project.
+ */
+const ok = <T>(data: T) => ({ success: true as const, data })
+
+const countries = [{ code: "EG", name: "Egypt" }]
+const country = {
+  code: "EG",
+  name: "Egypt",
+  timezones: ["Africa/Cairo"],
+  defaultCurrency: { code: "EGP", name: "Egyptian pound" },
+}
+const states = [{ countryCode: "EG", name: "Cairo" }]
+const currencies = [{ code: "EGP", name: "Egyptian pound" }]
+const timezones = [{ name: "Africa/Cairo" }]
+
+vi.mock("../geo.service.js", () => ({
+  geoService: {
+    listCountries: async () => ok(countries),
+    getCountryByCode: async (code: string) =>
+      code.toUpperCase() === "EG"
+        ? ok(country)
+        : {
+            success: false as const,
+            error: "COUNTRY_NOT_FOUND",
+            msg: "Country not found.",
+          },
+    listStates: async () => ok(states),
+    listCurrencies: async () => ok(currencies),
+    listTimezones: async () => ok(timezones),
+  },
+}))
+
 import { geoRoutes } from "../hono-routes/index.js"
 
 describe("Geo Hono Routes", () => {
@@ -62,6 +102,8 @@ describe("Geo Hono Routes", () => {
     const json = (await res.json()) as any
     expect(json.success).toBe(true)
     expect(Array.isArray(json.data)).toBe(true)
-    expect(json.data).toEqual(expect.arrayContaining([{ name: "Africa/Cairo" }]))
+    expect(json.data).toEqual(
+      expect.arrayContaining([{ name: "Africa/Cairo" }])
+    )
   })
 })

@@ -18,8 +18,10 @@ import {
   unwrap,
 } from "./__tests__/helpers.js"
 
+// A code no default account uses: 1190 is WITHHOLDING_TAX_RECEIVABLE in
+// DEFAULT_ACCOUNTS, so a spec account with that code collides after initChart().
 const account = (o: Record<string, unknown> = {}) => ({
-  code: "1190",
+  code: "1199",
   name: "Petty Cash",
   type: "ASSET" as const,
   allowPosting: true,
@@ -133,10 +135,10 @@ describe("accounts", () => {
     const t = setup()
     await t.initChart()
 
-    const created = unwrap(await t.service.createAccount(ACTOR, ORG, account({ code: " 1190 " })))
+    const created = unwrap(await t.service.createAccount(ACTOR, ORG, account({ code: " 1199 " })))
 
     expect(created).toMatchObject({
-      code: "1190",
+      code: "1199",
       type: "ASSET",
       normalBalance: "DEBIT",
       isSystem: false,
