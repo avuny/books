@@ -225,10 +225,10 @@ jobs:
         run: |
           set -o pipefail
           {
-          COMPILE_SDK=$(grep -rhoP 'compileSdk(Version)?\s*=?\s*\K[0-9]+' android/build.gradle android/app/build.gradle 2>/dev/null | head -1)
-          BUILD_TOOLS=$(grep -rhoP 'buildToolsVersion\s*=?\s*"?\K[0-9.]+' android/build.gradle android/app/build.gradle 2>/dev/null | head -1)
-          NDK_VERSION=$(grep -rhoP 'ndkVersion\s*=?\s*"?\K[0-9.]+' android/build.gradle android/app/build.gradle 2>/dev/null | head -1)
-          CMAKE_VERSION=$(grep -rhoP 'cmakeVersion\s*=?\s*"?\K[0-9.]+' android/build.gradle android/app/build.gradle 2>/dev/null | head -1)
+          COMPILE_SDK=$(grep -rhoP 'compileSdk(Version)?\s*=?\s*\K[0-9]+' android/build.gradle android/app/build.gradle 2>/dev/null | head -1 || true)
+          BUILD_TOOLS=$(grep -rhoP 'buildToolsVersion\s*=?\s*"?\K[0-9.]+' android/build.gradle android/app/build.gradle 2>/dev/null | head -1 || true)
+          NDK_VERSION=$(grep -rhoP 'ndkVersion\s*=?\s*"?\K[0-9.]+' android/build.gradle android/app/build.gradle 2>/dev/null | head -1 || true)
+          CMAKE_VERSION=$(grep -rhoP 'cmakeVersion\s*=?\s*"?\K[0-9.]+' android/build.gradle android/app/build.gradle 2>/dev/null | head -1 || true)
           COMPILE_SDK="${COMPILE_SDK:-35}"
           BUILD_TOOLS="${BUILD_TOOLS:-35.0.0}"
           echo "compileSdk=$COMPILE_SDK buildTools=$BUILD_TOOLS ndk=$NDK_VERSION cmake=$CMAKE_VERSION"
@@ -274,6 +274,8 @@ jobs:
       # records the available devices for the next diagnosis.
       - name: Verify the emulator binary and device definitions
         run: |
+          AVDMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager"
+          [ -x "$AVDMANAGER" ] || AVDMANAGER="avdmanager"
           {
             echo "== emulator binary =="
             ls -l "$ANDROID_HOME/emulator/emulator"
@@ -282,8 +284,8 @@ jobs:
             ldd "$ANDROID_HOME/emulator/qemu/linux-x86_64/qemu-system-x86_64" 2>/dev/null | grep "not found" || echo "qemu: none missing"
             ldd "$ANDROID_HOME/emulator/emulator" 2>/dev/null | grep "not found" || echo "emulator launcher: none missing"
             echo "== device definitions (pixel) =="
-            avdmanager list device 2>&1 | grep -i -A 2 "pixel_7" || echo "NO pixel_7 device definition; available devices:"
-            avdmanager list device 2>&1 | grep -i "id:" | head -20
+            "$AVDMANAGER" list device 2>&1 | grep -i -A 2 "pixel_7" || echo "NO pixel_7 device definition; available devices:"
+            "$AVDMANAGER" list device 2>&1 | grep -i "id:" | head -20
             echo "== installed system images =="
             ls "$ANDROID_HOME/system-images/android-34/google_apis/x86_64" | head -5
           } | tee preview-artifacts/emulator-check.txt
@@ -356,7 +358,9 @@ jobs:
         run: |
           mkdir -p preview-artifacts/avd-logs
           cp ~/.android/avd/*.avd/*.log ~/.android/avd/*.avd/config.ini preview-artifacts/avd-logs/ 2>/dev/null || true
-          avdmanager list avd 2>/dev/null | tee preview-artifacts/avd-logs/avd-list.txt || true
+          AVDMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager"
+          [ -x "$AVDMANAGER" ] || AVDMANAGER="avdmanager"
+          "$AVDMANAGER" list avd 2>/dev/null | tee preview-artifacts/avd-logs/avd-list.txt || true
           ls -R preview-artifacts/avd-logs/ || true
 
       # TEMPORARY debugging aid: step output is otherwise only in the
@@ -389,7 +393,9 @@ jobs:
             echo "### AVD state after the emulator step"
             echo ""
             echo '```'
-            avdmanager list avd 2>&1 | head -20 || true
+            AVDMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager"
+            [ -x "$AVDMANAGER" ] || AVDMANAGER="avdmanager"
+            "$AVDMANAGER" list avd 2>&1 | head -20 || true
             echo "--- avd-logs ---"
             ls -R preview-artifacts/avd-logs/ 2>&1 | head -20 || true
             for F in preview-artifacts/avd-logs/*.log preview-artifacts/avd-logs/*.txt preview-artifacts/avd-logs/*.ini; do
