@@ -30,6 +30,11 @@
       "import": "./dist/activity-log/index.js",
       "default": "./dist/activity-log/index.js"
     },
+    "./app-catalog": {
+      "types": "./dist/app-catalog/index.d.ts",
+      "import": "./dist/app-catalog/index.js",
+      "default": "./dist/app-catalog/index.js"
+    },
     "./assembly-cost-type": {
       "types": "./dist/assembly-cost-type/index.d.ts",
       "import": "./dist/assembly-cost-type/index.js",

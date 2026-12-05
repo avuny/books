@@ -1,6 +1,7 @@
 export * from "./accounting/index.js"
 export * from "./activity/index.js"
 export * from "./activity-log/index.js"
+export * from "./app-catalog/index.js"
 export * from "./assembly-cost-type/index.js"
 export * from "./assembly-order/index.js"
 export * from "./attachment/index.js"
