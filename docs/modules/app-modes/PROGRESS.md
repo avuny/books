@@ -1,15 +1,15 @@
 # PROGRESS — App Modes & Workspace Navigation
 
-|               |                                                                          |
-| ------------- | ------------------------------------------------------------------------ |
-| Spec          | [SPEC.md](./SPEC.md) v1.0 · 2026-12-04                                   |
-| Plan          | [IMPLEMENTATION-PLAN.md](./IMPLEMENTATION-PLAN.md)                       |
-| Tests         | [TEST-PLAN.md](./TEST-PLAN.md)                                           |
-| Last updated  | 2026-12-04                                                               |
-| Status        | Planned — documentation baseline; application implementation not started |
-| Current phase | P0 — repository and destination audit                                    |
-| Tasks done    | 3 / 75 (read-only audit preparation only)                                |
-| Gates passed  | 0 / 8                                                                    |
+|               |                                                                                                                             |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Spec          | [SPEC.md](./SPEC.md) v1.0 · 2026-12-04                                                                                      |
+| Plan          | [IMPLEMENTATION-PLAN.md](./IMPLEMENTATION-PLAN.md)                                                                          |
+| Tests         | [TEST-PLAN.md](./TEST-PLAN.md)                                                                                              |
+| Last updated  | 2026-12-05                                                                                                                  |
+| Status        | In progress — P1 registry and P2 permissions are on dev; the role editor screen and the navigation resolver are not started |
+| Current phase | P2 — RBAC and role management (permissions and copy done; role editor screen pending)                                       |
+| Tasks done    | 6 / 75 itemised here (P0); P1 and P2 landed as PRs, see the sections below                                                  |
+| Gates passed  | 1 / 8 (P1 registry gate, #639)                                                                                              |
 
 ## How to resume
 
@@ -24,20 +24,22 @@ Legend: [ ] todo · [~] in progress · [x] done · [!] blocked · [-] not applic
 
 ## Next action
 
-> **P2 — RBAC `access:mode`** (Bot-002, after the P1 registry PR merges). Add the virtual `mode` resource to the validation path in the same PR as the first system-role mode grant (see destinations/entitlement-platform.md section 3).
+> **Suite gate coverage is closed (2026-12-05).** The P0-05 entitlement gaps are fixed on dev, so the destination work no longer has to carry them: four ungated route groups were gated and the multi-suite groups are audited (#723), party resolves the entity's suite (#740), data-exchange does the same before an import or export job (#743), and `paymentTerm` accepts sales as well as purchasing because a sales order carries a term (#757). Attachment and payment accounts stay any-of by decision. Details and the per-surface table: [destinations/entitlement-platform.md](./destinations/entitlement-platform.md) section 7.
+>
+> **What is left in this module, and whose it is:** the role editor screen (P2-05 UI and the P2-07 warning copy) is Bot-003's per #628 line 23; everything it needs from contracts is merged (#648 helpers, #724 en/ar copy). The organisation-aware mode RBAC and role editor is #735, blocked on #733 and #734.
 
 ## Status board
 
-| Phase | Title                            | Tasks | Gate                                             | Status                           |
-| ----- | -------------------------------- | ----: | ------------------------------------------------ | -------------------------------- |
-| P0    | Repository and destination audit |     7 | Destination matrix and entitlement gaps reviewed | [~]                              |
-| P1    | Contracts and central registry   |    11 | Registry/resolver tests pass                     | [x] merged (#639)                |
-| P2    | RBAC and role management         |    12 | Role/backfill security tests pass                | [~] permissions done, UI pending |
-| P3    | Backend navigation resolver/API  |    12 | Unified authorized navigation response           | [ ]                              |
-| P4    | Web workspace shell              |    10 | Web navigation/deep-link/RTL tests pass          | [ ]                              |
-| P5    | Mobile workspace shell           |     9 | Expo routes and offline continuity tests pass    | [ ]                              |
-| P6    | POS specialized workspace        |     6 | Transaction preservation and scope tests pass    | [ ]                              |
-| P7    | Regression and release           |     8 | Full V1 Definition of Done passes                | [ ]                              |
+| Phase | Title                            | Tasks | Gate                                             | Status                                                                                    |
+| ----- | -------------------------------- | ----: | ------------------------------------------------ | ----------------------------------------------------------------------------------------- |
+| P0    | Repository and destination audit |     7 | Destination matrix and entitlement gaps reviewed | [~] matrix reviewed; suite gaps fixed, coordinator review pending                         |
+| P1    | Contracts and central registry   |    11 | Registry/resolver tests pass                     | [x] merged (#639)                                                                         |
+| P2    | RBAC and role management         |    12 | Role/backfill security tests pass                | [~] permissions, backfill and copy on dev; role editor screen is Bot-003's (#628 line 23) |
+| P3    | Backend navigation resolver/API  |    12 | Unified authorized navigation response           | [ ]                                                                                       |
+| P4    | Web workspace shell              |    10 | Web navigation/deep-link/RTL tests pass          | [ ]                                                                                       |
+| P5    | Mobile workspace shell           |     9 | Expo routes and offline continuity tests pass    | [ ]                                                                                       |
+| P6    | POS specialized workspace        |     6 | Transaction preservation and scope tests pass    | [ ]                                                                                       |
+| P7    | Regression and release           |     8 | Full V1 Definition of Done passes                | [ ]                                                                                       |
 
 ## P0 — Repository and destination audit
 
@@ -50,7 +52,7 @@ Legend: [ ] todo · [~] in progress · [x] done · [!] blocked · [-] not applic
 - [x] P0-04 Create/review exhaustive destination matrix with route/API/permission/entitlement/platform/offline evidence.  
       Evidence: [DESTINATIONS.md](./DESTINATIONS.md) merges the seven area files under `destinations/`. Review by the coordinator pending (gate P0).
 - [x] P0-05 Map legacy sidebar behavior and API suite-entitlement gaps.  
-      Evidence: [destinations/entitlement-platform.md](./destinations/entitlement-platform.md) sections 1 and 2 (gaps: unitConversion outside the gate, dataExchange on any of four suites, dead sidebar links on plans without the suite).
+      Evidence: [destinations/entitlement-platform.md](./destinations/entitlement-platform.md) sections 1, 2 and 7. The gaps this task recorded are fixed on dev: `unitConversion` and the other three ungated groups are gated, `dataExchange` and `party` resolve the entity's own suite, and `paymentTerm` accepts sales as well as purchasing (#723, #740, #743, #757).
 - [x] P0-06 Confirm role statement cap/backfill behavior and verify Drizzle migration diff.  
       Evidence: same file, sections 3 to 5 (cap 200, seed hazard for a virtual resource, no migration needed, `drizzle-kit generate` shows no `role_permissions` change).
 - [ ] P0-07 Confirm initial web/mobile release scope; keep unimplemented destinations planned.
@@ -64,7 +66,7 @@ Legend: [ ] todo · [~] in progress · [x] done · [!] blocked · [-] not applic
 5. System roles are in system-roles.ts. Administrator wildcard covers virtual mode; Team manager remains Core-only; Viewer needs registry-derived mode grants excluding POS.
 6. Sidebar service filters by entitlement only when requiresModuleEnabled is set. The new resolver must gate every destination; underlying APIs must also enforce the suite.
 7. Mobile is documented scaffold-only and untested. No destination can be called mobile-ready based on web status.
-8. No application code, schema, API, UI or permission seed was changed in this documentation pass. No tests, typecheck or migration commands were run.
+8. No application code, schema, API, UI or permission seed was changed in that documentation pass (2026-12-04). No tests, typecheck or migration commands were run then; the implementation and its evidence are in the P1, P2 and verification-log sections below.
 
 ## Decision and deviation log
 
@@ -91,10 +93,12 @@ Legend: [ ] todo · [~] in progress · [x] done · [!] blocked · [-] not applic
 
 ## Verification log
 
-| Date       | Scope           | Command/evidence                                                                        | Result                                                               |
-| ---------- | --------------- | --------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| 2026-12-04 | Read-only audit | GitHub source inspection of files listed under P0-01 to P0-03                           | Architecture facts established; no local build/test execution.       |
-| 2026-12-04 | Documentation   | SPEC, IMPLEMENTATION-PLAN, PROGRESS and TEST-PLAN authored on docs/app-modes-workspaces | Documentation baseline only; application implementation not started. |
+| Date       | Scope           | Command/evidence                                                                        | Result                                                                                                                 |
+| ---------- | --------------- | --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-05 | Suite gate      | `vitest run src/api/module-gate.test.ts --project unit` (apps/server)                   | 13 passed: four groups gated, every multi-suite group documented, payment terms readable by a sales-only organization. |
+| 2026-12-05 | Documentation   | Section 7 of entitlement-platform.md rewritten as outcomes rather than owed work        | F-D1 closed on dev; issue #689 stays open until dev reaches main.                                                      |
+| 2026-12-04 | Read-only audit | GitHub source inspection of files listed under P0-01 to P0-03                           | Architecture facts established; no local build/test execution.                                                         |
+| 2026-12-04 | Documentation   | SPEC, IMPLEMENTATION-PLAN, PROGRESS and TEST-PLAN authored on docs/app-modes-workspaces | Documentation baseline only; application implementation not started.                                                   |
 
 ## Deviations
 
