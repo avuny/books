@@ -624,6 +624,13 @@
       "when": 1796338100739,
       "tag": "0088_hr_leave",
       "breakpoints": true
+    },
+    {
+      "idx": 89,
+      "version": "7",
+      "when": 1796436648533,
+      "tag": "0089_hr_expenses",
+      "breakpoints": true
     }
   ]
 }
