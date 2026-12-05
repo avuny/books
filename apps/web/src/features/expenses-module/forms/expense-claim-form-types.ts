@@ -8,6 +8,8 @@ export interface ExpenseClaimLineFormCopy {
 }
 
 export interface ExpenseClaimFormCopy {
+  title: string
+  description: string
   employeeId: FieldCopy
   currency: FieldCopy
   lines: {
@@ -21,5 +23,6 @@ export interface ExpenseClaimFormCopy {
   note: FieldCopy
   submitLabel: string
   submittingLabel: string
+  cancelLabel: string
   invalidMoney: string
 }

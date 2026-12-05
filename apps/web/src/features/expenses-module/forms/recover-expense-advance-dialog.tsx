@@ -41,6 +41,8 @@ export function RecoverExpenseAdvanceDialog({
   const copy = usePayoutFormCopy(
     t("advance.recover.submit"),
     t("advance.recover.submitting"),
+    t("advance.recover.title"),
+    "",
   )
   const [serverError, setServerError] = useState<string | null>(null)
   const recover = useRecoverExpenseAdvanceMutation(orgId)
@@ -67,7 +69,8 @@ export function RecoverExpenseAdvanceDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
-        <DialogHeader>
+        {/* The form's own heading is visible; this one names the dialog for screen readers. */}
+        <DialogHeader className="sr-only">
           <DialogTitle>{t("advance.recover.title")}</DialogTitle>
         </DialogHeader>
         <PayoutForm

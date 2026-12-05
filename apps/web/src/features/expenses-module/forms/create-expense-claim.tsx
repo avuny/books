@@ -27,7 +27,12 @@ export function CreateExpenseClaim({
   onCancel,
 }: CreateExpenseClaimProps) {
   const { t } = useTranslation("expenses")
-  const copy = useExpenseClaimFormCopy(t("create.submit"), t("create.submitting"))
+  const copy = useExpenseClaimFormCopy(
+    t("create.submit"),
+    t("create.submitting"),
+    t("create.title"),
+    "",
+  )
   const [serverError, setServerError] = useState<string | null>(null)
   const create = useCreateExpenseClaimMutation(orgId)
 

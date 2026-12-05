@@ -97,14 +97,22 @@ export type BuildExpenseAdvancePayloadResult =
   | { ok: true; data: CreateExpenseAdvanceInput | UpdateExpenseAdvanceInput }
   | { ok: false; message: "invalid-money" | "invalid-input" }
 
+export type CreateExpenseAdvancePayloadResult =
+  | { ok: true; data: CreateExpenseAdvanceInput }
+  | { ok: false; message: "invalid-money" | "invalid-input" }
+
+export type UpdateExpenseAdvancePayloadResult =
+  | { ok: true; data: UpdateExpenseAdvanceInput }
+  | { ok: false; message: "invalid-money" | "invalid-input" }
+
 export function buildExpenseAdvancePayload(
   values: ExpenseAdvanceFormValues,
   update: false,
-): BuildExpenseAdvancePayloadResult
+): CreateExpenseAdvancePayloadResult
 export function buildExpenseAdvancePayload(
   values: ExpenseAdvanceFormValues,
   update: true,
-): BuildExpenseAdvancePayloadResult
+): UpdateExpenseAdvancePayloadResult
 export function buildExpenseAdvancePayload(
   values: ExpenseAdvanceFormValues,
   update: boolean,

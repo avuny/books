@@ -30,6 +30,8 @@ export function UpdateExpenseLoan({
   const copy = useExpenseLoanFormCopy(
     t("loan.update.submit"),
     t("loan.update.submitting"),
+    t("loan.update.title"),
+    "",
   )
   const [serverError, setServerError] = useState<string | null>(null)
   const update = useUpdateExpenseLoanMutation(orgId)

@@ -30,6 +30,8 @@ export function CreateExpenseCategory({
   const copy = useExpenseCategoryFormCopy(
     t("category.create.submit"),
     t("category.create.submitting"),
+    t("category.create.title"),
+    "",
   )
   const [serverError, setServerError] = useState<string | null>(null)
   const create = useCreateExpenseCategoryMutation(orgId)

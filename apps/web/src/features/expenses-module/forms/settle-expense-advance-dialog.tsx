@@ -5,6 +5,7 @@ import { parseApiError, resolveErrorMessage } from "@workspace/ui/lib/api-error"
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@workspace/ui/components/dialog"
@@ -39,6 +40,8 @@ export function SettleExpenseAdvanceDialog({
   const copy = useSettleExpenseAdvanceFormCopy(
     t("advance.settle.submit"),
     t("advance.settle.submitting"),
+    t("advance.settle.title"),
+    t("settle.description"),
   )
   const [serverError, setServerError] = useState<string | null>(null)
   const settle = useSettleExpenseAdvanceMutation(orgId)
@@ -70,8 +73,10 @@ export function SettleExpenseAdvanceDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
-        <DialogHeader>
+        {/* The form's own heading is visible; this one names the dialog for screen readers. */}
+        <DialogHeader className="sr-only">
           <DialogTitle>{t("advance.settle.title")}</DialogTitle>
+          <DialogDescription>{t("settle.description")}</DialogDescription>
         </DialogHeader>
         <SettleExpenseAdvanceForm
           orgId={orgId}

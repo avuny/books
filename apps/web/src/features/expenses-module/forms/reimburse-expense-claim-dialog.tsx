@@ -5,6 +5,7 @@ import { parseApiError, resolveErrorMessage } from "@workspace/ui/lib/api-error"
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@workspace/ui/components/dialog"
@@ -38,7 +39,12 @@ export function ReimburseExpenseClaimDialog({
   onSuccess,
 }: ReimburseExpenseClaimDialogProps) {
   const { t } = useTranslation("expenses")
-  const copy = usePayoutFormCopy(t("reimburse.submit"), t("reimburse.submitting"))
+  const copy = usePayoutFormCopy(
+    t("reimburse.submit"),
+    t("reimburse.submitting"),
+    t("reimburse.title"),
+    t("reimburse.description"),
+  )
   const [serverError, setServerError] = useState<string | null>(null)
   const reimburse = useReimburseExpenseClaimMutation(orgId)
 
@@ -64,8 +70,10 @@ export function ReimburseExpenseClaimDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
-        <DialogHeader>
+        {/* The form's own heading is visible; this one names the dialog for screen readers. */}
+        <DialogHeader className="sr-only">
           <DialogTitle>{t("reimburse.title")}</DialogTitle>
+          <DialogDescription>{t("reimburse.description")}</DialogDescription>
         </DialogHeader>
         <PayoutForm
           copy={copy}

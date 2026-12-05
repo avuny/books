@@ -9,9 +9,13 @@ import type { ExpenseClaimFormCopy } from "./expense-claim-form-types.js"
 export function useExpenseClaimFormCopy(
   submitLabel: string,
   submittingLabel: string,
+  title: string,
+  description: string,
 ): ExpenseClaimFormCopy {
   const { t } = useTranslation("expenses")
   return {
+    title,
+    description,
     employeeId: {
       label: t("form.employeeId"),
       placeholder: t("form.employeeIdPlaceholder"),
@@ -57,6 +61,7 @@ export function useExpenseClaimFormCopy(
     },
     submitLabel,
     submittingLabel,
+    cancelLabel: t("actions.cancel"),
     invalidMoney: t("form.invalidMoney"),
   }
 }

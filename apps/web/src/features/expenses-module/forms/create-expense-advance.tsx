@@ -30,6 +30,8 @@ export function CreateExpenseAdvance({
   const copy = useExpenseAdvanceFormCopy(
     t("advance.create.submit"),
     t("advance.create.submitting"),
+    t("advance.create.title"),
+    "",
   )
   const [serverError, setServerError] = useState<string | null>(null)
   const create = useCreateExpenseAdvanceMutation(orgId)

@@ -26,7 +26,8 @@ export function ExpenseCategoryDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
-        <DialogHeader>
+        {/* The form's own heading is visible; this one names the dialog for screen readers. */}
+        <DialogHeader className="sr-only">
           <DialogTitle>{t("category.create.title")}</DialogTitle>
         </DialogHeader>
         <CreateExpenseCategory

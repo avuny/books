@@ -1,6 +1,8 @@
 import type { FieldCopy } from "@workspace/ui/blocks/types"
 
 export interface ExpenseCategoryFormCopy {
+  title: string
+  description: string
   code: FieldCopy
   nameEn: FieldCopy
   nameAr: FieldCopy
@@ -17,5 +19,6 @@ export interface ExpenseCategoryFormCopy {
   statusInactive: string
   submitLabel: string
   submittingLabel: string
+  cancelLabel: string
   invalidMoney: string
 }

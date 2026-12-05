@@ -5,6 +5,7 @@ import { parseApiError, resolveErrorMessage } from "@workspace/ui/lib/api-error"
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@workspace/ui/components/dialog"
@@ -35,7 +36,12 @@ export function GiveExpenseAdvanceDialog({
   onSuccess,
 }: GiveExpenseAdvanceDialogProps) {
   const { t } = useTranslation("expenses")
-  const copy = usePayoutFormCopy(t("advance.give.submit"), t("advance.give.submitting"))
+  const copy = usePayoutFormCopy(
+    t("advance.give.submit"),
+    t("advance.give.submitting"),
+    t("advance.give.title"),
+    t("give.description"),
+  )
   const [serverError, setServerError] = useState<string | null>(null)
   const give = useGiveExpenseAdvanceMutation(orgId)
 
@@ -61,8 +67,10 @@ export function GiveExpenseAdvanceDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
-        <DialogHeader>
+        {/* The form's own heading is visible; this one names the dialog for screen readers. */}
+        <DialogHeader className="sr-only">
           <DialogTitle>{t("advance.give.title")}</DialogTitle>
+          <DialogDescription>{t("give.description")}</DialogDescription>
         </DialogHeader>
         <PayoutForm
           copy={copy}

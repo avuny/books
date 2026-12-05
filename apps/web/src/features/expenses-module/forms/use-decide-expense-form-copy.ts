@@ -6,9 +6,13 @@ import type { DecideExpenseFormCopy } from "./decide-expense-form-types.js"
 export function useDecideExpenseFormCopy(
   submitLabel: string,
   submittingLabel: string,
+  title: string,
+  description: string,
 ): DecideExpenseFormCopy {
   const { t } = useTranslation("expenses")
   return {
+    title,
+    description,
     decision: {
       label: t("decide.decision"),
       placeholder: t("decide.decisionPlaceholder"),
@@ -22,5 +26,6 @@ export function useDecideExpenseFormCopy(
     },
     submitLabel,
     submittingLabel,
+    cancelLabel: t("actions.cancel"),
   }
 }

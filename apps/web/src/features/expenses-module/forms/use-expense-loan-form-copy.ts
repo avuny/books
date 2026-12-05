@@ -6,9 +6,13 @@ import type { ExpenseLoanFormCopy } from "./expense-loan-form-types.js"
 export function useExpenseLoanFormCopy(
   submitLabel: string,
   submittingLabel: string,
+  title: string,
+  description: string,
 ): ExpenseLoanFormCopy {
   const { t } = useTranslation("expenses")
   return {
+    title,
+    description,
     employeeId: {
       label: t("form.employeeId"),
       placeholder: t("form.employeeIdPlaceholder"),
@@ -41,6 +45,7 @@ export function useExpenseLoanFormCopy(
     },
     submitLabel,
     submittingLabel,
+    cancelLabel: t("actions.cancel"),
     invalidMoney: t("form.invalidMoney"),
   }
 }

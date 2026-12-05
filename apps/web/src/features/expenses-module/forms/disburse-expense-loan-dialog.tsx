@@ -5,6 +5,7 @@ import { parseApiError, resolveErrorMessage } from "@workspace/ui/lib/api-error"
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@workspace/ui/components/dialog"
@@ -35,7 +36,12 @@ export function DisburseExpenseLoanDialog({
   onSuccess,
 }: DisburseExpenseLoanDialogProps) {
   const { t } = useTranslation("expenses")
-  const copy = usePayoutFormCopy(t("loan.disburse.submit"), t("loan.disburse.submitting"))
+  const copy = usePayoutFormCopy(
+    t("loan.disburse.submit"),
+    t("loan.disburse.submitting"),
+    t("loan.disburse.title"),
+    t("disburse.description"),
+  )
   const [serverError, setServerError] = useState<string | null>(null)
   const disburse = useDisburseExpenseLoanMutation(orgId)
 
@@ -61,8 +67,10 @@ export function DisburseExpenseLoanDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
-        <DialogHeader>
+        {/* The form's own heading is visible; this one names the dialog for screen readers. */}
+        <DialogHeader className="sr-only">
           <DialogTitle>{t("loan.disburse.title")}</DialogTitle>
+          <DialogDescription>{t("disburse.description")}</DialogDescription>
         </DialogHeader>
         <PayoutForm
           copy={copy}

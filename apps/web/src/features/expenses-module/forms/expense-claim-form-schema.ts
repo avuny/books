@@ -179,6 +179,14 @@ export type BuildExpenseClaimPayloadResult =
   | { ok: true; data: CreateExpenseClaimInput | UpdateExpenseClaimInput }
   | { ok: false; message: "invalid-money" | "invalid-input" }
 
+export type CreateExpenseClaimPayloadResult =
+  | { ok: true; data: CreateExpenseClaimInput }
+  | { ok: false; message: "invalid-money" | "invalid-input" }
+
+export type UpdateExpenseClaimPayloadResult =
+  | { ok: true; data: UpdateExpenseClaimInput }
+  | { ok: false; message: "invalid-money" | "invalid-input" }
+
 /**
  * Drop blank lines, convert decimal amounts to minor-unit strings, and
  * re-validate against the contract schema (sales-order payload pattern).
@@ -186,11 +194,11 @@ export type BuildExpenseClaimPayloadResult =
 export function buildExpenseClaimPayload(
   values: ExpenseClaimFormValues,
   update: false,
-): BuildExpenseClaimPayloadResult
+): CreateExpenseClaimPayloadResult
 export function buildExpenseClaimPayload(
   values: ExpenseClaimFormValues,
   update: true,
-): BuildExpenseClaimPayloadResult
+): UpdateExpenseClaimPayloadResult
 export function buildExpenseClaimPayload(
   values: ExpenseClaimFormValues,
   update: boolean,

@@ -27,7 +27,12 @@ export function UpdateExpenseClaim({
   onCancel,
 }: UpdateExpenseClaimProps) {
   const { t } = useTranslation("expenses")
-  const copy = useExpenseClaimFormCopy(t("update.submit"), t("update.submitting"))
+  const copy = useExpenseClaimFormCopy(
+    t("update.submit"),
+    t("update.submitting"),
+    t("update.title"),
+    "",
+  )
   const [serverError, setServerError] = useState<string | null>(null)
   const update = useUpdateExpenseClaimMutation(orgId)
 

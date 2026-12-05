@@ -146,14 +146,22 @@ export type BuildExpenseCategoryPayloadResult =
     }
   | { ok: false; message: "invalid-money" | "invalid-input" }
 
+export type CreateExpenseCategoryPayloadResult =
+  | { ok: true; data: CreateExpenseCategoryInput }
+  | { ok: false; message: "invalid-money" | "invalid-input" }
+
+export type UpdateExpenseCategoryPayloadResult =
+  | { ok: true; data: UpdateExpenseCategoryInput }
+  | { ok: false; message: "invalid-money" | "invalid-input" }
+
 export function buildExpenseCategoryPayload(
   values: ExpenseCategoryFormValues,
   update: false,
-): BuildExpenseCategoryPayloadResult
+): CreateExpenseCategoryPayloadResult
 export function buildExpenseCategoryPayload(
   values: ExpenseCategoryFormValues,
   update: true,
-): BuildExpenseCategoryPayloadResult
+): UpdateExpenseCategoryPayloadResult
 export function buildExpenseCategoryPayload(
   values: ExpenseCategoryFormValues,
   update: boolean,

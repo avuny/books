@@ -6,9 +6,13 @@ import type { SettleExpenseAdvanceFormCopy } from "./settle-expense-advance-form
 export function useSettleExpenseAdvanceFormCopy(
   submitLabel: string,
   submittingLabel: string,
+  title: string,
+  description: string,
 ): SettleExpenseAdvanceFormCopy {
   const { t } = useTranslation("expenses")
   return {
+    title,
+    description,
     amount: {
       label: t("advance.settle.amount"),
       placeholder: t("form.amountPlaceholder"),
@@ -31,6 +35,7 @@ export function useSettleExpenseAdvanceFormCopy(
     },
     submitLabel,
     submittingLabel,
+    cancelLabel: t("actions.cancel"),
     invalidMoney: t("form.invalidMoney"),
   }
 }

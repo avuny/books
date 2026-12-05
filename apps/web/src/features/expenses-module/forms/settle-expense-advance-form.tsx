@@ -5,6 +5,7 @@ import {
   InputField,
   SubmitButton,
 } from "@workspace/ui/blocks/form"
+import { Button } from "@workspace/ui/components/button"
 import { useForm } from "react-hook-form"
 
 import { useAsyncComboboxCopy } from "@/features/lib/options/use-async-combobox-copy"
@@ -44,18 +45,15 @@ export function SettleExpenseAdvanceForm({
   const categorySource = useExpenseCategoryOptions(orgId)
   return (
     <FormShell
-      form={form}
-      onSubmit={handleSubmit(onSubmit)}
-      serverError={serverError}
-      submitButton={
-        <SubmitButton
-          submitLabel={copy.submitLabel}
-          submittingLabel={copy.submittingLabel}
-          isSubmitting={isSubmitting}
-        />
-      }
-      onCancel={onCancel}
+      title={copy.title}
+      description={copy.description}
+      errorMessage={serverError}
     >
+      <form
+        onSubmit={handleSubmit(onSubmit)}
+        noValidate
+        className="space-y-6"
+      >
       <div className="grid gap-4 sm:grid-cols-2">
         <InputField
           control={control}
@@ -84,6 +82,24 @@ export function SettleExpenseAdvanceForm({
         name="description"
         copy={copy.description}
       />
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          {onCancel ? (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onCancel}
+              disabled={isSubmitting}
+            >
+              {copy.cancelLabel}
+            </Button>
+          ) : null}
+          <SubmitButton
+            loading={isSubmitting}
+            label={copy.submitLabel}
+            loadingLabel={copy.submittingLabel}
+          />
+        </div>
+      </form>
     </FormShell>
   )
 }

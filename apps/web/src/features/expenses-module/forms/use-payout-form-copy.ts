@@ -6,9 +6,13 @@ import type { PayoutFormCopy } from "./payout-form-types.js"
 export function usePayoutFormCopy(
   submitLabel: string,
   submittingLabel: string,
+  title: string,
+  description: string,
 ): PayoutFormCopy {
   const { t } = useTranslation("expenses")
   return {
+    title,
+    description,
     method: {
       label: t("payout.method"),
       placeholder: t("payout.methodPlaceholder"),
@@ -22,5 +26,6 @@ export function usePayoutFormCopy(
     },
     submitLabel,
     submittingLabel,
+    cancelLabel: t("actions.cancel"),
   }
 }

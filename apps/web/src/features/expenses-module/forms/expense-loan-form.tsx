@@ -1,5 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod"
 import { FormShell, InputField, SubmitButton } from "@workspace/ui/blocks/form"
+import { Button } from "@workspace/ui/components/button"
 import { useForm } from "react-hook-form"
 
 import {
@@ -33,18 +34,15 @@ export function ExpenseLoanForm({
   const { control, handleSubmit } = form
   return (
     <FormShell
-      form={form}
-      onSubmit={handleSubmit(onSubmit)}
-      serverError={serverError}
-      submitButton={
-        <SubmitButton
-          submitLabel={copy.submitLabel}
-          submittingLabel={copy.submittingLabel}
-          isSubmitting={isSubmitting}
-        />
-      }
-      onCancel={onCancel}
+      title={copy.title}
+      description={copy.description}
+      errorMessage={serverError}
     >
+      <form
+        onSubmit={handleSubmit(onSubmit)}
+        noValidate
+        className="space-y-6"
+      >
       <InputField
         control={control}
         name="employeeId"
@@ -80,6 +78,24 @@ export function ExpenseLoanForm({
           type="date"
         />
       </div>
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          {onCancel ? (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onCancel}
+              disabled={isSubmitting}
+            >
+              {copy.cancelLabel}
+            </Button>
+          ) : null}
+          <SubmitButton
+            loading={isSubmitting}
+            label={copy.submitLabel}
+            loadingLabel={copy.submittingLabel}
+          />
+        </div>
+      </form>
     </FormShell>
   )
 }

@@ -30,6 +30,8 @@ export function CreateExpenseLoan({
   const copy = useExpenseLoanFormCopy(
     t("loan.create.submit"),
     t("loan.create.submitting"),
+    t("loan.create.title"),
+    "",
   )
   const [serverError, setServerError] = useState<string | null>(null)
   const create = useCreateExpenseLoanMutation(orgId)

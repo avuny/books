@@ -52,6 +52,8 @@ export function DecideExpenseDialog({
   const copy = useDecideExpenseFormCopy(
     decision === "APPROVED" ? t("decide.approveSubmit") : t("decide.rejectSubmit"),
     t("decide.submitting"),
+    decision === "APPROVED" ? t("decide.approveTitle") : t("decide.rejectTitle"),
+    "",
   )
   const [serverError, setServerError] = useState<string | null>(null)
   const decideClaim = useDecideExpenseClaimMutation(orgId)
@@ -100,7 +102,8 @@ export function DecideExpenseDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
-        <DialogHeader>
+        {/* The form's own heading is visible; this one names the dialog for screen readers. */}
+        <DialogHeader className="sr-only">
           <DialogTitle>
             {decision === "APPROVED"
               ? t("decide.approveTitle")

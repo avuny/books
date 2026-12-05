@@ -30,7 +30,8 @@ export function UpdateExpenseLoanDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
-        <DialogHeader>
+        {/* The form's own heading is visible; this one names the dialog for screen readers. */}
+        <DialogHeader className="sr-only">
           <DialogTitle>{t("loan.update.title")}</DialogTitle>
         </DialogHeader>
         <UpdateExpenseLoan

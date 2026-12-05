@@ -149,14 +149,22 @@ export type BuildExpenseLoanPayloadResult =
   | { ok: true; data: CreateExpenseLoanInput | UpdateExpenseLoanInput }
   | { ok: false; message: "invalid-money" | "invalid-input" }
 
+export type CreateExpenseLoanPayloadResult =
+  | { ok: true; data: CreateExpenseLoanInput }
+  | { ok: false; message: "invalid-money" | "invalid-input" }
+
+export type UpdateExpenseLoanPayloadResult =
+  | { ok: true; data: UpdateExpenseLoanInput }
+  | { ok: false; message: "invalid-money" | "invalid-input" }
+
 export function buildExpenseLoanPayload(
   values: ExpenseLoanFormValues,
   update: false,
-): BuildExpenseLoanPayloadResult
+): CreateExpenseLoanPayloadResult
 export function buildExpenseLoanPayload(
   values: ExpenseLoanFormValues,
   update: true,
-): BuildExpenseLoanPayloadResult
+): UpdateExpenseLoanPayloadResult
 export function buildExpenseLoanPayload(
   values: ExpenseLoanFormValues,
   update: boolean,

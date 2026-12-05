@@ -6,9 +6,13 @@ import type { ExpenseCategoryFormCopy } from "./expense-category-form-types.js"
 export function useExpenseCategoryFormCopy(
   submitLabel: string,
   submittingLabel: string,
+  title: string,
+  description: string,
 ): ExpenseCategoryFormCopy {
   const { t } = useTranslation("expenses")
   return {
+    title,
+    description,
     code: {
       label: t("category.form.code"),
       placeholder: t("category.form.codePlaceholder"),
@@ -57,6 +61,7 @@ export function useExpenseCategoryFormCopy(
     statusInactive: t("labels.categoryStatuses.INACTIVE"),
     submitLabel,
     submittingLabel,
+    cancelLabel: t("actions.cancel"),
     invalidMoney: t("form.invalidMoney"),
   }
 }

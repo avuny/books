@@ -341,25 +341,6 @@ async function listExpenseClaims(
   )
 }
 
-async function createExpenseAdvance(
-  request: APIRequestContext,
-  account: Account,
-  orgId: string,
-  data: {
-    employeeId: string
-    amountMinor: string
-    currency: string
-    purpose: string
-  },
-): Promise<ExpenseAdvance> {
-  return apiPost<ExpenseAdvance>(
-    request,
-    EXPENSE_ADVANCES_BASE(orgId),
-    data,
-    account.accessToken,
-  )
-}
-
 async function submitExpenseAdvance(
   request: APIRequestContext,
   account: Account,
@@ -386,27 +367,6 @@ async function getExpenseAdvance(
   return apiGet<ExpenseAdvance>(
     request,
     `${EXPENSE_ADVANCES_BASE(orgId)}/${expenseAdvanceId}`,
-    account.accessToken,
-  )
-}
-
-async function createExpenseLoan(
-  request: APIRequestContext,
-  account: Account,
-  orgId: string,
-  data: {
-    employeeId: string
-    principalMinor: string
-    currency: string
-    purpose: string
-    installmentCount: number
-    firstDueDate: string
-  },
-): Promise<ExpenseLoan> {
-  return apiPost<ExpenseLoan>(
-    request,
-    EXPENSE_LOANS_BASE(orgId),
-    data,
     account.accessToken,
   )
 }

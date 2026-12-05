@@ -6,9 +6,13 @@ import type { ExpenseAdvanceFormCopy } from "./expense-advance-form-types.js"
 export function useExpenseAdvanceFormCopy(
   submitLabel: string,
   submittingLabel: string,
+  title: string,
+  description: string,
 ): ExpenseAdvanceFormCopy {
   const { t } = useTranslation("expenses")
   return {
+    title,
+    description,
     employeeId: {
       label: t("form.employeeId"),
       placeholder: t("form.employeeIdPlaceholder"),
@@ -31,6 +35,7 @@ export function useExpenseAdvanceFormCopy(
     },
     submitLabel,
     submittingLabel,
+    cancelLabel: t("actions.cancel"),
     invalidMoney: t("form.invalidMoney"),
   }
 }
