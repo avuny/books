@@ -6,7 +6,7 @@ import { warehouseService } from "../warehouse/index.js"
 import { getDescriptor } from "./descriptors/index.js"
 import { createFindExistingId, createMatchIds } from "./existing-keys.js"
 import { db } from "../../db.js"
-import { hasOpeningStock, prepareItem } from "./descriptors/items.js"
+import { hasOpeningStock } from "./descriptors/items.js"
 import { withSchemaDefaults } from "./schema-defaults.js"
 import { itemService } from "../item/index.js"
 import { partyService } from "../party/index.js"
@@ -74,7 +74,7 @@ export function createEntityWriters(): Record<string, EntityWriter> {
     }
   const itemWriter = make(
     "item",
-    (a, o, i) => itemService.create(a, o, prepareItem(i as Record<string, unknown>) as never),
+    (a, o, i) => itemService.create(a, o, withSchemaDefaults("item", i)),
     (a, o, id, i) => itemService.update(a, o, id, i)
   )
   return {

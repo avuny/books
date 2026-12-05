@@ -20,6 +20,34 @@ describe("withSchemaDefaults", () => {
     expect(out.days).toBe(0)
   })
 
+  it("gives an item row without a track-inventory column the schema default, so opening stock is accepted", () => {
+    const out = withSchemaDefaults("item", {
+      name: "Widget",
+      categoryId: "11111111-1111-4111-8111-111111111111",
+      baseUnitId: "22222222-2222-4222-8222-222222222222",
+      openingLocationId: "33333333-3333-4333-8333-333333333333",
+      openingQuantity: "12",
+      openingCost: "40",
+    }) as Record<string, unknown>
+    expect(out.isInventoryTracked).toBe(true)
+    expect(out.isBatchTracked).toBe(false)
+    // The flat opening columns are folded into openingStock by the item prepare step.
+    const opening = out.openingStock as { lines: Record<string, unknown>[] }
+    expect(opening.lines[0]?.locationId).toBe("33333333-3333-4333-8333-333333333333")
+    expect(opening.lines[0]?.quantity).toBe("12")
+    expect(out.openingLocationId).toBeUndefined()
+  })
+
+  it("keeps an explicit isInventoryTracked false, so the opening stock refusal still fires", () => {
+    const out = withSchemaDefaults("item", {
+      name: "Widget",
+      categoryId: "11111111-1111-4111-8111-111111111111",
+      baseUnitId: "22222222-2222-4222-8222-222222222222",
+      isInventoryTracked: false,
+    }) as Record<string, unknown>
+    expect(out.isInventoryTracked).toBe(false)
+  })
+
   it("returns the input unchanged for an entity without a descriptor", () => {
     const input = { a: 1 }
     expect(withSchemaDefaults("nope", input)).toBe(input)
