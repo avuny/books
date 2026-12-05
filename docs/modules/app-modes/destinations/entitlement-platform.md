@@ -124,10 +124,21 @@ Still owed, by the area owners, because the entity is not in the request path:
 | Group                          | Owner   | What is needed                                                                                                                                                                    |
 | ------------------------------ | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `dataExchange`                 | Bot-004 | Check the entity's suite (`MODULES[entity].product`, or the alias in `ALIAS_ENTITIES`) before creating an import or export job, so a sales-only organization cannot import items. |
-| `party`                        | Bot-001 | Check `sales` for customers and `purchasing` for vendors once the role is known.                                                                                                  |
+| `party`                        | Bot-002 | Done in #689: `party.suites.ts` maps `CUSTOMER` to `sales` and `VENDOR` to `purchasing`, and the service refuses with `MODULE_NOT_ENABLED` (see below).                           |
 | `attachment`, `paymentAccount` | shared  | Genuinely shared surfaces; keep any-of.                                                                                                                                           |
 
 No migration, no new permission key, and `MODULE_NOT_ENABLED` is unchanged.
+
+### The party half (done)
+
+`apps/server/src/api/modules/party/party.suites.ts` holds `PARTY_ROLE_SUITE`: customers belong to `sales`, vendors to `purchasing`. `create`, `update`, `get`, `list`, `listOptions` and `addRole` call it after the resource permission check and before any read or write, and answer `MODULE_NOT_ENABLED` (403), the same code and body the route-group gate returns.
+
+Two deliberate exceptions:
+
+- **Deactivation is never blocked.** Turning a role off only removes access, and a plan change must not strand a party the organization still has to clean up.
+- **`assertActiveRole` is not gated.** The document module calling it already sits behind its own suite gate, and adding a second check there would give a partial-plan organization two different codes for the same refusal.
+
+The check reads through `isModuleEnabled` in `module-gate.ts`, so it uses the same entitlement port as the gate and fails open on a failed entitlement read. `config.API_MODULE_GATE=off` (tests, local, Playwright) skips it, so the existing party suites keep their behaviour.
 
 ### What the group gate already covers
 
