@@ -10,7 +10,7 @@ Checked Nov 30, 2026 (drizzle-orm 0.38.4, drizzle-kit 0.30.6).
 
 | Entry | `when` | Lower than | Effect |
 |---|---|---|---|
-| 0036_platform_audit_truncate_guard | 1795815858060 | 0035 (1795847385153) | Skipped on the database checked on Nov 30 (hash not in the ledger, no TRUNCATE guard). Restored by PR #203, which needs renumbering to 0060 because 0055 is taken. |
+| 0036_platform_audit_truncate_guard | 1795815858060 | 0035 (1795847385153) | Skipped on the database checked on Nov 30 (hash not in the ledger, no TRUNCATE guard). Restored by PR #203, which landed in the journal as `0084_platform_audit_truncate_guard_restore` (renumbered at merge time; 0060 was taken). |
 | 0054_crm_leads | 1795972070920 | 0053 (1795986333584) | Applied on that database (hash in the ledger, `crm_leads` and `crm_opportunities` exist). |
 
 Do not change either `when`. Local runs with the real migrator (Postgres 16):
@@ -25,6 +25,10 @@ If 0054 is ever bumped, make its SQL idempotent first (`IF NOT EXISTS`).
 ## CI invariant
 
 `packages/contracts/src/migration-journal.test.ts` fails when a new entry's `when` is not above every earlier entry, when idx or tag prefixes are not sequential, when an entry has no SQL file or an SQL file has no entry, or when a frozen entry's `when` changes.
+
+## Nothing runs on its own
+
+The migrator applies every pending journal entry in `when` order in one pass, so a single migration cannot be run on production in isolation. Asking for a go on one entry (for example 0061) is asking for a go on every entry still pending above the newest applied row. `deploy.yml` runs `db:migrate` before its applied check and before the Workers deploy, so a deploy that fails that check has already changed the schema.
 
 ## Release check before deploy
 
