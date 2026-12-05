@@ -26,6 +26,7 @@ function build(opts: {
   lines?: any[]
   canDo?: boolean
   returnDetail?: any
+  listResult?: { rows: any[]; total: number }
 }) {
   const calls: string[] = []
   const lines = opts.lines ?? [deliveryLine()]
@@ -50,7 +51,7 @@ function build(opts: {
       row: { ...header, createdAt: new Date(), updatedAt: new Date() },
       lines: (opts.returnDetail?.lines ?? []).map((l: any) => ({ ...l })),
     }),
-    list: async () => [],
+    list: async () => opts.listResult ?? { rows: [], total: 0 },
     updateHeader: async (_o: string, _i: string, patch: any) => void calls.push(`header:${patch.status ?? ""}`),
     replaceLines: async () => void calls.push("replaceLines"),
     deleteById: async () => void calls.push("delete"),
@@ -278,6 +279,35 @@ describe("returnable", () => {
       defaultLocationId: "loc1",
       batches: [{ batchId: "b1", batchNumber: "B-1", issuedBaseQty: "6" }],
     })
+  })
+
+  it("answers the page it was asked for with the total that matched, not the page size", async () => {
+    const { svc } = build({
+      listResult: {
+        rows: [
+          {
+            row: {
+              id: "r2",
+              number: "SR-000002",
+              status: "POSTED",
+              salesDeliveryId: "d1",
+              salesDeliveryNumber: "SD-000004",
+              partyId: "p1",
+              returnDate: "2026-12-04",
+              currency: "EGP",
+              createdAt: new Date(),
+              updatedAt: new Date(),
+            },
+            lines: [],
+          },
+        ],
+        total: 137,
+      },
+    })
+    const res: any = await svc.list(ACTOR, ORG, { page: 3, pageSize: 50 })
+    expect(res.success).toBe(true)
+    expect(res.data).toMatchObject({ page: 3, pageSize: 50, total: 137 })
+    expect(res.data.items).toHaveLength(1)
   })
 
   it("refuses a delivery that is not posted", async () => {

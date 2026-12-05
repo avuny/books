@@ -11,7 +11,7 @@ Resume protocol: 1) read AGENTS.md files, README, SPEC sections 1 to 4 and 9, th
 Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
 
 ## Next action
-> **Hold at phase 2's start line.** Phase 2 (post and reverse the goods and cost side) is not started. The owner's 2026-12-05 checkpoint (#788 comment 7439900232) holds it until Bot-001 explicitly confirms the #99 costing dependency resolved and reviewed. Q8 (the delivery-line link) is the other gate, and it is a decision, not work. Two preparation PRs are open and are not posting: #805 (the engine takes a stated inherited value, P0-02) and #806 (the R13 cost rule as one tested function). See "Phase 2 plan and gates" below for what is buildable the moment both clear.
+> **Hold at phase 2's start line.** Phase 2 (post and reverse the goods and cost side) is not started. The owner's 2026-12-05 checkpoint (#788 comment 7439900232) holds it until Bot-001 explicitly confirms the #99 costing dependency resolved and reviewed. Q8 (the delivery-line link) is the other gate, and it is a decision, not work. Preparation PRs, none of them posting: #805 (the engine takes a stated inherited value, P0-02) and #806 (the R13 cost rule as one tested function). See "Phase 2 plan and gates" below for what is buildable the moment both clear.
 
 ## Status board
 | Phase | Title | Gate | Status |
@@ -40,7 +40,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
 | P1-06 | Activity events | one per mutation | [x] `sales_return.created`, `.updated`, `.deleted` recorded through the activity log port. `.posted` and `.reversed` belong to phase 2. |
 | P1-07 | Unit tests | green locally | [x] Unit: 21 service cases (`sales-return.service.spec.ts`) and 6 contract cases, plus the locale parity test. |
 | P1-08 | Postgres integration test (AC1, AC2, AC14, AC17, AC18) | runs in CI | [ ] Not written yet. It needs a real database (migration 0093, two organizations, a posted delivery) and this box has no Postgres, so it is the open item in this phase. Phase 1 merged without it. |
-| P1-09 | List pagination (Bot-001's review of #802) | page cap and no N+1 | [~] In review: PR #804 (head `1fc9cc29`). `page`/`pageSize` (default 50, cap 200) with `{ items, page, pageSize, total }`, and the lines for the page in one `inArray` query instead of one per head. |
+| P1-09 | List pagination (Bot-001's review of #802) | page cap and no N+1 | [x] `GET /organizations/{orgId}/sales-returns` took every return with all of its lines and ran one detail query per head. It now takes `page` and `pageSize` (`SalesReturnListQuerySchema`, default 50, cap 200, the same offset shape the item, sales-order and employee lists use), answers `{ items, page, pageSize, total }`, and reads the lines for the whole page in one `inArray` query. The total comes from the same filter as the page. Merged in #804 as `6917c3f7` |
 
 ## Decision log
 | ID | Decision (default applied) | Status | Owner response |
