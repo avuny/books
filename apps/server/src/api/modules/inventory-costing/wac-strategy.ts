@@ -300,6 +300,34 @@ export function createWacStrategy(deps: { repository: InventoryCostingRepository
       if (share === null) return fail(ErrCode.COST_SOURCE_EXCEEDED)
       return { ok: true, valueMinor: share }
     },
+
+    /**
+     * Checks an inherited value the caller computed itself (a sale return takes the value it sold at,
+     * SPEC R13) against the source, without recomputing it. The source must be an issue of the same
+     * item, and what it has given out so far, this part included, must fit inside what it holds, in
+     * both quantity and value. The value stays the caller's: this is the cap, not the calculation.
+     */
+    async assertInheritedFits(
+      orgId: string,
+      itemId: string,
+      sourceEntryId: string,
+      quantity: string,
+      valueMinor: bigint,
+      tx: Tx
+    ): Promise<{ ok: true } | WacFailure> {
+      const source = await repo.findEntryById(orgId, sourceEntryId, tx)
+      if (!source || source.kind !== "ISSUE" || source.itemId !== itemId) return fail(ErrCode.COST_SOURCE_NOT_FOUND)
+      const already = await repo.sumInheritedFrom(orgId, source.id, tx)
+      const totalQtyMicro = -parseSigned(source.qtyDelta)
+      const totalValueMinor = -BigInt(source.valueDelta)
+      const qtyMicro = toMicro(quantity)
+      if (qtyMicro <= 0n || totalQtyMicro <= 0n) return fail(ErrCode.COST_SOURCE_EXCEEDED)
+      if (parseSigned(already.qty) + qtyMicro > totalQtyMicro) return fail(ErrCode.COST_SOURCE_EXCEEDED)
+      if (valueMinor < 0n || BigInt(already.value) + valueMinor > totalValueMinor) {
+        return fail(ErrCode.COST_SOURCE_EXCEEDED)
+      }
+      return { ok: true }
+    },
   }
 }
 

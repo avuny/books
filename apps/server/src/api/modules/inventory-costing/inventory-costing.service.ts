@@ -81,6 +81,11 @@ export function createInventoryCostingService(deps: InventoryCostingServiceDeps)
      * Creates a cost layer for an inbound movement line.
      * Sets receivedQty = remainingQty and receivedValue = remainingValue (layer starts full).
      */
+    /** The value a movement's own records hold, or `found: false` when it is not in the organization. */
+    async movementInheritedValue(orgId: string, movementId: string, tx?: Tx) {
+      return repo.movementInheritedValue(orgId, movementId, tx)
+    },
+
     async createCostLayer(input: CreateCostLayerInput, tx?: Tx): Promise<InventoryCostLayer> {
       const values: NewInventoryCostLayer = {
         orgId: input.orgId,
