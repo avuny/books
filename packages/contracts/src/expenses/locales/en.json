@@ -12,7 +12,8 @@
     "reject": "Reject",
     "settle": "Settle",
     "submit": "Submit",
-    "view": "View"
+    "view": "View",
+    "recover": "Recover"
   },
   "advance": {
     "title": "Advance",
@@ -20,7 +21,82 @@
     "settleTitle": "Settle advance",
     "balance": "Balance",
     "settled": "Settled",
-    "amount": "Amount"
+    "amount": "Amount",
+    "create": {
+      "title": "New advance",
+      "button": "New advance",
+      "submit": "Create advance",
+      "submitting": "Creating...",
+      "failed": "Could not create the advance."
+    },
+    "update": {
+      "title": "Edit advance",
+      "submit": "Save changes",
+      "submitting": "Saving...",
+      "failed": "Could not update the advance."
+    },
+    "list": {
+      "title": "Advances",
+      "description": "All advances you can see.",
+      "tabs": {
+        "aria": "Advance status",
+        "all": "All",
+        "DRAFT": "Draft",
+        "SUBMITTED": "Submitted",
+        "APPROVED": "Approved",
+        "REJECTED": "Rejected",
+        "GIVEN": "Given",
+        "SETTLED": "Settled",
+        "RECOVERED": "Recovered"
+      },
+      "search": {
+        "placeholder": "Search advances...",
+        "clear": "Clear search"
+      },
+      "filters": {
+        "employee": "Employee",
+        "employeePlaceholder": "Employee id",
+        "clear": "Clear filters"
+      }
+    },
+    "empty": {
+      "title": "No advances yet.",
+      "description": "Advances you can see will show up here."
+    },
+    "submit": {
+      "title": "Submit advance?",
+      "description": "Submit {name} for approval?",
+      "submitLabel": "Submit"
+    },
+    "cancel": {
+      "title": "Cancel advance?",
+      "description": "Cancel {name}? This cannot be undone.",
+      "submitLabel": "Cancel advance"
+    },
+    "give": {
+      "title": "Give advance",
+      "submit": "Give",
+      "submitting": "Giving...",
+      "failed": "Could not give the advance."
+    },
+    "settle": {
+      "amount": "Settlement amount",
+      "title": "Settle advance",
+      "submit": "Settle",
+      "submitting": "Settling...",
+      "failed": "Could not settle the advance."
+    },
+    "recover": {
+      "title": "Recover advance",
+      "submit": "Recover",
+      "submitting": "Recovering...",
+      "failed": "Could not recover the advance."
+    },
+    "details": {
+      "settled": "Settled",
+      "givenAt": "Given at",
+      "settledAt": "Settled at"
+    }
   },
   "advances": {
     "title": "Advances",
@@ -34,7 +110,8 @@
   "cancel": {
     "title": "Cancel",
     "description": "Cancel this {document}? This cannot be undone.",
-    "confirm": "Cancel"
+    "confirm": "Cancel",
+    "submitLabel": "Cancel claim"
   },
   "categories": {
     "title": "Expense categories",
@@ -46,7 +123,75 @@
     "name": "Name",
     "mappingKey": "Expense account",
     "requiresReceipt": "Receipt required",
-    "threshold": "Extra approval above"
+    "threshold": "Extra approval above",
+    "create": {
+      "title": "New category",
+      "button": "New category",
+      "submit": "Create category",
+      "submitting": "Creating...",
+      "failed": "Could not create the category."
+    },
+    "update": {
+      "title": "Edit category",
+      "submit": "Save changes",
+      "submitting": "Saving...",
+      "failed": "Could not update the category."
+    },
+    "list": {
+      "title": "Expense categories",
+      "description": "Categories claims can use. New categories start as DRAFT and must be activated before use.",
+      "tabs": {
+        "aria": "Category status",
+        "all": "All",
+        "DRAFT": "Draft",
+        "ACTIVE": "Active",
+        "INACTIVE": "Inactive"
+      },
+      "search": {
+        "placeholder": "Search categories...",
+        "clear": "Clear search"
+      }
+    },
+    "empty": {
+      "title": "No categories yet.",
+      "description": "Categories you can see will show up here."
+    },
+    "delete": {
+      "title": "Delete category?",
+      "description": "Delete {name}? This cannot be undone.",
+      "submitLabel": "Delete"
+    },
+    "table": {
+      "code": "Code",
+      "name": "Name",
+      "requiresReceipt": "Receipt required",
+      "threshold": "Extra approval above",
+      "yes": "Yes",
+      "no": "No",
+      "noThreshold": "None"
+    },
+    "form": {
+      "code": "Code",
+      "codePlaceholder": "TRAVEL",
+      "nameEn": "Name (English)",
+      "nameEnPlaceholder": "Travel",
+      "nameAr": "Name (Arabic)",
+      "nameArPlaceholder": "سفر",
+      "descriptionEn": "Description (English)",
+      "descriptionEnPlaceholder": "Description (optional)",
+      "descriptionAr": "Description (Arabic)",
+      "descriptionArPlaceholder": "وصف (اختياري)",
+      "expenseMappingKey": "Expense account mapping key",
+      "expenseMappingKeyPlaceholder": "Mapping key (optional)",
+      "requiresReceipt": "Receipt required",
+      "requiresReceiptPlaceholder": "Choose",
+      "requiresReceiptYes": "Yes",
+      "requiresReceiptNo": "No",
+      "approvalThreshold": "Extra approval above",
+      "approvalThresholdPlaceholder": "0.00",
+      "status": "Status",
+      "statusPlaceholder": "Choose a status"
+    }
   },
   "claim": {
     "title": "Expense claim",
@@ -65,12 +210,26 @@
     "advanceTitle": "New advance",
     "loanTitle": "New loan",
     "categoryTitle": "New category",
-    "submit": "Create"
+    "submit": "Create",
+    "title": "New expense claim",
+    "button": "New expense claim",
+    "failed": "Could not create the expense claim.",
+    "submitting": "Creating..."
   },
   "decide": {
     "title": "Decide",
     "approve": "Approve",
-    "reject": "Reject"
+    "reject": "Reject",
+    "decision": "Decision",
+    "decisionPlaceholder": "Choose a decision",
+    "note": "Note",
+    "notePlaceholder": "Note for the employee (optional)",
+    "approveTitle": "Approve?",
+    "rejectTitle": "Reject?",
+    "approveSubmit": "Approve",
+    "rejectSubmit": "Reject",
+    "submitting": "Deciding...",
+    "failed": "Could not decide."
   },
   "delete": {
     "title": "Delete",
@@ -85,7 +244,27 @@
     "decidedBy": "Decided by",
     "decidedAt": "Decided at",
     "createdAt": "Created",
-    "updatedAt": "Updated"
+    "updatedAt": "Updated",
+    "back": "Back to expenses",
+    "currency": "Currency",
+    "decisionNote": "Decision note",
+    "overviewTitle": "Overview",
+    "note": "Note",
+    "noLines": "No lines yet.",
+    "noSchedule": "No schedule yet.",
+    "reimbursedAt": "Reimbursed at",
+    "reimbursementMethod": "Reimbursement method",
+    "linesTitle": "Lines",
+    "receiptsTitle": "Receipts",
+    "scheduleTitle": "Schedule",
+    "tabs": {
+      "aria": "Expense details",
+      "overview": "Overview",
+      "lines": "Lines",
+      "receipts": "Receipts",
+      "schedule": "Schedule"
+    },
+    "unknownCategory": "Unknown category"
   },
   "disburse": {
     "title": "Disburse loan",
@@ -97,7 +276,9 @@
     "advances": "No advances yet",
     "loans": "No loans yet",
     "categories": "No categories yet",
-    "lines": "No lines yet"
+    "lines": "No lines yet",
+    "title": "No expense claims yet.",
+    "description": "Expense claims you can see will show up here."
   },
   "errors": {
     "HR_EXPENSE_CLAIM_NOT_FOUND": "Expense claim not found.",
@@ -247,7 +428,29 @@
   "form": {
     "save": "Save",
     "saving": "Saving...",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "employeeId": "Employee",
+    "employeeIdPlaceholder": "Employee id",
+    "currency": "Currency",
+    "currencyPlaceholder": "USD",
+    "category": "Category",
+    "categoryPlaceholder": "Choose a category",
+    "expenseDate": "Expense date",
+    "expenseDatePlaceholder": "Choose a date",
+    "description": "Description",
+    "descriptionPlaceholder": "What was this expense for?",
+    "amount": "Amount",
+    "amountPlaceholder": "0.00",
+    "purpose": "Purpose",
+    "purposePlaceholder": "Why is this advance or loan needed?",
+    "note": "Note",
+    "notePlaceholder": "Note (optional)",
+    "lines": "Lines",
+    "addLine": "Add line",
+    "removeLine": "Remove line",
+    "noLines": "No lines yet.",
+    "total": "Total",
+    "invalidMoney": "One of the amounts is not a valid number."
   },
   "give": {
     "title": "Give advance",
@@ -299,10 +502,29 @@
     }
   },
   "list": {
-    "title": "List",
+    "title": "Expense claims",
     "searchPlaceholder": "Search...",
     "statusFilter": "Status",
-    "employeeFilter": "Employee"
+    "employeeFilter": "Employee",
+    "description": "All expense claims you can see.",
+    "tabs": {
+      "aria": "Expense claim status",
+      "all": "All",
+      "DRAFT": "Draft",
+      "SUBMITTED": "Submitted",
+      "APPROVED": "Approved",
+      "REJECTED": "Rejected",
+      "REIMBURSED": "Reimbursed"
+    },
+    "search": {
+      "placeholder": "Search claims...",
+      "clear": "Clear search"
+    },
+    "filters": {
+      "employee": "Employee",
+      "employeePlaceholder": "Employee id",
+      "clear": "Clear filters"
+    }
   },
   "loading": {
     "claims": "Loading expense claims...",
@@ -316,7 +538,74 @@
     "principal": "Principal",
     "outstanding": "Outstanding",
     "installments": "Installments",
-    "schedule": "Schedule"
+    "schedule": "Schedule",
+    "create": {
+      "title": "New loan",
+      "button": "New loan",
+      "submit": "Create loan",
+      "submitting": "Creating...",
+      "failed": "Could not create the loan."
+    },
+    "update": {
+      "title": "Edit loan",
+      "submit": "Save changes",
+      "submitting": "Saving...",
+      "failed": "Could not update the loan."
+    },
+    "list": {
+      "title": "Loans",
+      "description": "All loans you can see.",
+      "tabs": {
+        "aria": "Loan status",
+        "all": "All",
+        "DRAFT": "Draft",
+        "SUBMITTED": "Submitted",
+        "APPROVED": "Approved",
+        "REJECTED": "Rejected",
+        "DISBURSED": "Disbursed",
+        "REPAID": "Repaid"
+      },
+      "search": {
+        "placeholder": "Search loans...",
+        "clear": "Clear search"
+      },
+      "filters": {
+        "employee": "Employee",
+        "employeePlaceholder": "Employee id",
+        "clear": "Clear filters"
+      }
+    },
+    "empty": {
+      "title": "No loans yet.",
+      "description": "Loans you can see will show up here."
+    },
+    "submit": {
+      "title": "Submit loan?",
+      "description": "Submit {name} for approval?",
+      "submitLabel": "Submit"
+    },
+    "cancel": {
+      "title": "Cancel loan?",
+      "description": "Cancel {name}? This cannot be undone.",
+      "submitLabel": "Cancel loan"
+    },
+    "disburse": {
+      "title": "Disburse loan",
+      "submit": "Disburse",
+      "submitting": "Disbursing...",
+      "failed": "Could not disburse the loan."
+    },
+    "form": {
+      "principal": "Principal",
+      "installmentCount": "Installments",
+      "installmentCountPlaceholder": "12",
+      "firstDueDate": "First due date",
+      "firstDueDatePlaceholder": "Choose a date"
+    },
+    "details": {
+      "disbursedAt": "Disbursed at",
+      "installmentPaidAt": "Paid at"
+    }
   },
   "loans": {
     "title": "Loans",
@@ -340,18 +629,34 @@
     "claims": "Expense claims",
     "advances": "Advances",
     "loans": "Advances and loans",
-    "categories": "Expense categories"
+    "categories": "Expense categories",
+    "tabs": {
+      "aria": "Expenses",
+      "claims": "Claims",
+      "myClaims": "My claims",
+      "approvals": "Approvals",
+      "categories": "Categories",
+      "balances": "Balances"
+    }
   },
   "pagination": {
     "previous": "Previous",
     "next": "Next",
-    "page": "Page {page} of {total}"
+    "page": "Page {page} of {total}",
+    "nav": "Pagination",
+    "rowsPerPage": "Rows per page",
+    "summary": "Showing {from}–{to} of {total}",
+    "pageOf": "Page {page} of {pageCount}",
+    "goTo": "Go to page {page}"
   },
   "reimburse": {
     "title": "Reimburse claim",
     "description": "Pay the approved claim amount back to the employee.",
     "method": "Payment method",
-    "payrollUnavailable": "Reimbursement through payroll is not available until payroll is set up."
+    "payrollUnavailable": "Reimbursement through payroll is not available until payroll is set up.",
+    "submit": "Reimburse",
+    "submitting": "Reimbursing...",
+    "failed": "Could not reimburse the claim."
   },
   "reject": {
     "title": "Reject",
@@ -367,7 +672,8 @@
   "submit": {
     "title": "Submit",
     "description": "Submit this {document} for approval?",
-    "confirm": "Submit"
+    "confirm": "Submit",
+    "submitLabel": "Submit"
   },
   "table": {
     "employee": "Employee",
@@ -379,13 +685,85 @@
     "status": "Status",
     "dueDate": "Due date",
     "sequence": "Installment",
-    "actions": "Actions"
+    "actions": "Actions",
+    "actionsFor": "Actions for {name}",
+    "balance": "Balance",
+    "created": "Created",
+    "decidedBy": "Decided by",
+    "installments": "Installments",
+    "lines": "Lines",
+    "outstanding": "Outstanding",
+    "principal": "Principal",
+    "unknownEmployee": "Unknown employee"
   },
   "update": {
     "claimTitle": "Edit expense claim",
     "advanceTitle": "Edit advance",
     "loanTitle": "Edit loan",
     "categoryTitle": "Edit category",
-    "submit": "Save changes"
+    "submit": "Save changes",
+    "title": "Edit expense claim",
+    "failed": "Could not update the expense claim.",
+    "submitting": "Saving..."
+  },
+  "payout": {
+    "method": "Payment method",
+    "methodPlaceholder": "Choose a method",
+    "paymentAccountId": "Payment account",
+    "paymentAccountIdPlaceholder": "Payment account id (optional)"
+  },
+  "approvals": {
+    "title": "Approvals",
+    "description": "Expense claims waiting for your decision.",
+    "empty": {
+      "title": "Nothing waiting for approval.",
+      "description": "Claims that need a decision from you will show up here."
+    },
+    "advanceTitle": "Advances waiting for approval",
+    "advanceDescription": "Advances waiting for your decision.",
+    "advanceEmpty": {
+      "title": "No advances waiting for approval.",
+      "description": "Advances that need a decision from you will show up here."
+    },
+    "loanTitle": "Loans waiting for approval",
+    "loanDescription": "Loans waiting for your decision.",
+    "loanEmpty": {
+      "title": "No loans waiting for approval.",
+      "description": "Loans that need a decision from you will show up here."
+    }
+  },
+  "balance": {
+    "title": "Employee balances",
+    "description": "Open claims, advances and loans for one employee.",
+    "employee": "Employee",
+    "employeePlaceholder": "Employee id",
+    "show": "Show",
+    "asOf": "As of",
+    "rows": {
+      "openClaims": "Open claims",
+      "unreimbursedApproved": "Approved, not yet reimbursed",
+      "openAdvances": "Open advances",
+      "openLoans": "Open loans"
+    },
+    "empty": {
+      "title": "No employee picked yet.",
+      "description": "Enter an employee id to see their balances."
+    }
+  },
+  "myClaims": {
+    "title": "My claims",
+    "description": "Your claims, advances and loans, and your balances.",
+    "employee": "Employee",
+    "employeePlaceholder": "Employee id",
+    "show": "Show",
+    "empty": "Enter your employee id to see your claims."
+  },
+  "loansPage": {
+    "tabs": {
+      "aria": "Advances and loans",
+      "advances": "Advances",
+      "loans": "Loans",
+      "approvals": "Approvals"
+    }
   }
 }

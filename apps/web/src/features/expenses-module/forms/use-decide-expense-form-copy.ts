@@ -14,8 +14,8 @@ export function useDecideExpenseFormCopy(
       placeholder: t("decide.decisionPlaceholder"),
       required: true,
     },
-    approveOption: t("approve"),
-    rejectOption: t("reject"),
+    approveOption: t("actions.approve"),
+    rejectOption: t("actions.reject"),
     note: {
       label: t("decide.note"),
       placeholder: t("decide.notePlaceholder"),

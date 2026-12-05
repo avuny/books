@@ -34,8 +34,6 @@ export type ExpenseLoanDetailsViewCopy = {
   disbursedAtLabel: string
   createdLabel: string
   updatedLabel: string
-  installmentDueLabel: string
-  installmentAmountLabel: string
   installmentPaidAtLabel: string
   noSchedule: string
   unknownEmployee: string

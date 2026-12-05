@@ -32,10 +32,6 @@ export type ExpenseClaimDetailsViewCopy = {
   reimbursementMethodLabel: string
   createdLabel: string
   updatedLabel: string
-  lineCategoryLabel: string
-  lineDateLabel: string
-  lineDescriptionLabel: string
-  lineAmountLabel: string
   noLines: string
   unknownEmployee: string
   unknownCategory: string

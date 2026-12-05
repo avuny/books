@@ -111,8 +111,6 @@ export function ExpenseLoanDetails({
       disbursedAtLabel: t("loan.details.disbursedAt"),
       createdLabel: t("details.createdAt"),
       updatedLabel: t("details.updatedAt"),
-      installmentDueLabel: t("loan.details.installmentDue"),
-      installmentAmountLabel: t("loan.details.installmentAmount"),
       installmentPaidAtLabel: t("loan.details.installmentPaidAt"),
       noSchedule: t("details.noSchedule"),
       unknownEmployee: t("table.unknownEmployee"),

@@ -12,7 +12,8 @@
     "reject": "رفض",
     "settle": "تسوية",
     "submit": "إرسال",
-    "view": "عرض"
+    "view": "عرض",
+    "recover": "استرداد"
   },
   "advance": {
     "title": "سلفة",
@@ -20,7 +21,82 @@
     "settleTitle": "تسوية السلفة",
     "balance": "الرصيد",
     "settled": "المسوّى",
-    "amount": "المبلغ"
+    "amount": "المبلغ",
+    "create": {
+      "title": "سلفة جديدة",
+      "button": "سلفة جديدة",
+      "submit": "إنشاء السلفة",
+      "submitting": "جارٍ الإنشاء...",
+      "failed": "تعذّر إنشاء السلفة."
+    },
+    "update": {
+      "title": "تعديل السلفة",
+      "submit": "حفظ التغييرات",
+      "submitting": "جارٍ الحفظ...",
+      "failed": "تعذّر تحديث السلفة."
+    },
+    "list": {
+      "title": "السلف",
+      "description": "كل السلف التي يمكنك رؤيتها.",
+      "tabs": {
+        "aria": "حالة السلفة",
+        "all": "الكل",
+        "DRAFT": "مسودة",
+        "SUBMITTED": "مرسلة",
+        "APPROVED": "معتمدة",
+        "REJECTED": "مرفوضة",
+        "GIVEN": "مُسلَّمة",
+        "SETTLED": "مسوّاة",
+        "RECOVERED": "مستردة"
+      },
+      "search": {
+        "placeholder": "ابحث في السلف...",
+        "clear": "مسح البحث"
+      },
+      "filters": {
+        "employee": "الموظف",
+        "employeePlaceholder": "معرّف الموظف",
+        "clear": "مسح عوامل التصفية"
+      }
+    },
+    "empty": {
+      "title": "لا توجد سلف بعد.",
+      "description": "ستظهر هنا السلف التي يمكنك رؤيتها."
+    },
+    "submit": {
+      "title": "إرسال السلفة؟",
+      "description": "إرسال {name} للاعتماد؟",
+      "submitLabel": "إرسال"
+    },
+    "cancel": {
+      "title": "إلغاء السلفة؟",
+      "description": "إلغاء {name}؟ لا يمكن التراجع عن ذلك.",
+      "submitLabel": "إلغاء السلفة"
+    },
+    "give": {
+      "title": "تسليم السلفة",
+      "submit": "تسليم",
+      "submitting": "جارٍ التسليم...",
+      "failed": "تعذّر تسليم السلفة."
+    },
+    "settle": {
+      "amount": "مبلغ التسوية",
+      "title": "تسوية السلفة",
+      "submit": "تسوية",
+      "submitting": "جارٍ التسوية...",
+      "failed": "تعذّر تسوية السلفة."
+    },
+    "recover": {
+      "title": "استرداد السلفة",
+      "submit": "استرداد",
+      "submitting": "جارٍ الاسترداد...",
+      "failed": "تعذّر استرداد السلفة."
+    },
+    "details": {
+      "settled": "المسوّى",
+      "givenAt": "تاريخ التسليم",
+      "settledAt": "تاريخ التسوية"
+    }
   },
   "advances": {
     "title": "السلف",
@@ -34,7 +110,8 @@
   "cancel": {
     "title": "إلغاء",
     "description": "إلغاء {document}؟ لا يمكن التراجع عن ذلك.",
-    "confirm": "إلغاء"
+    "confirm": "إلغاء",
+    "submitLabel": "إلغاء المطالبة"
   },
   "categories": {
     "title": "فئات المصروفات",
@@ -46,7 +123,75 @@
     "name": "الاسم",
     "mappingKey": "حساب المصروف",
     "requiresReceipt": "الإيصال مطلوب",
-    "threshold": "موافقة إضافية فوق"
+    "threshold": "موافقة إضافية فوق",
+    "create": {
+      "title": "فئة جديدة",
+      "button": "فئة جديدة",
+      "submit": "إنشاء الفئة",
+      "submitting": "جارٍ الإنشاء...",
+      "failed": "تعذّر إنشاء الفئة."
+    },
+    "update": {
+      "title": "تعديل الفئة",
+      "submit": "حفظ التغييرات",
+      "submitting": "جارٍ الحفظ...",
+      "failed": "تعذّر تحديث الفئة."
+    },
+    "list": {
+      "title": "فئات المصروفات",
+      "description": "الفئات التي يمكن للمطالبات استخدامها. تبدأ الفئات الجديدة كمسودة ويجب تفعيلها قبل الاستخدام.",
+      "tabs": {
+        "aria": "حالة الفئة",
+        "all": "الكل",
+        "DRAFT": "مسودة",
+        "ACTIVE": "مفعّلة",
+        "INACTIVE": "غير مفعّلة"
+      },
+      "search": {
+        "placeholder": "ابحث في الفئات...",
+        "clear": "مسح البحث"
+      }
+    },
+    "empty": {
+      "title": "لا توجد فئات بعد.",
+      "description": "ستظهر هنا الفئات التي يمكنك رؤيتها."
+    },
+    "delete": {
+      "title": "حذف الفئة؟",
+      "description": "حذف {name}؟ لا يمكن التراجع عن ذلك.",
+      "submitLabel": "حذف"
+    },
+    "table": {
+      "code": "الرمز",
+      "name": "الاسم",
+      "requiresReceipt": "الإيصال مطلوب",
+      "threshold": "موافقة إضافية فوق",
+      "yes": "نعم",
+      "no": "لا",
+      "noThreshold": "بلا"
+    },
+    "form": {
+      "code": "الرمز",
+      "codePlaceholder": "TRAVEL",
+      "nameEn": "الاسم (الإنجليزية)",
+      "nameEnPlaceholder": "سفر",
+      "nameAr": "الاسم (العربية)",
+      "nameArPlaceholder": "سفر",
+      "descriptionEn": "الوصف (الإنجليزية)",
+      "descriptionEnPlaceholder": "وصف (اختياري)",
+      "descriptionAr": "الوصف (العربية)",
+      "descriptionArPlaceholder": "وصف (اختياري)",
+      "expenseMappingKey": "مفتاح ربط حساب المصروف",
+      "expenseMappingKeyPlaceholder": "مفتاح الربط (اختياري)",
+      "requiresReceipt": "الإيصال مطلوب",
+      "requiresReceiptPlaceholder": "اختر",
+      "requiresReceiptYes": "نعم",
+      "requiresReceiptNo": "لا",
+      "approvalThreshold": "موافقة إضافية فوق",
+      "approvalThresholdPlaceholder": "0.00",
+      "status": "الحالة",
+      "statusPlaceholder": "اختر حالة"
+    }
   },
   "claim": {
     "title": "مطالبة مصروفات",
@@ -65,12 +210,26 @@
     "advanceTitle": "سلفة جديدة",
     "loanTitle": "قرض جديد",
     "categoryTitle": "فئة جديدة",
-    "submit": "إنشاء"
+    "submit": "إنشاء",
+    "title": "مطالبة مصروفات جديدة",
+    "button": "مطالبة مصروفات جديدة",
+    "failed": "تعذّر إنشاء مطالبة المصروفات.",
+    "submitting": "جارٍ الإنشاء..."
   },
   "decide": {
     "title": "اتخاذ قرار",
     "approve": "موافقة",
-    "reject": "رفض"
+    "reject": "رفض",
+    "decision": "القرار",
+    "decisionPlaceholder": "اختر قرارًا",
+    "note": "ملاحظة",
+    "notePlaceholder": "ملاحظة للموظف (اختياري)",
+    "approveTitle": "الموافقة؟",
+    "rejectTitle": "الرفض؟",
+    "approveSubmit": "موافقة",
+    "rejectSubmit": "رفض",
+    "submitting": "جارٍ اتخاذ القرار...",
+    "failed": "تعذّر اتخاذ القرار."
   },
   "delete": {
     "title": "حذف",
@@ -85,7 +244,27 @@
     "decidedBy": "قُرر بواسطة",
     "decidedAt": "تاريخ القرار",
     "createdAt": "أُنشئ",
-    "updatedAt": "حُدّث"
+    "updatedAt": "حُدّث",
+    "back": "العودة إلى المصروفات",
+    "currency": "العملة",
+    "decisionNote": "ملاحظة القرار",
+    "overviewTitle": "نظرة عامة",
+    "note": "ملاحظة",
+    "noLines": "لا توجد بنود بعد.",
+    "noSchedule": "لا يوجد جدول بعد.",
+    "reimbursedAt": "تاريخ التعويض",
+    "reimbursementMethod": "طريقة التعويض",
+    "linesTitle": "البنود",
+    "receiptsTitle": "الإيصالات",
+    "scheduleTitle": "الجدول",
+    "tabs": {
+      "aria": "تفاصيل المصروف",
+      "overview": "نظرة عامة",
+      "lines": "البنود",
+      "receipts": "الإيصالات",
+      "schedule": "الجدول"
+    },
+    "unknownCategory": "فئة غير معروفة"
   },
   "disburse": {
     "title": "صرف القرض",
@@ -97,7 +276,9 @@
     "advances": "لا توجد سلف بعد",
     "loans": "لا توجد قروض بعد",
     "categories": "لا توجد فئات بعد",
-    "lines": "لا توجد بنود بعد"
+    "lines": "لا توجد بنود بعد",
+    "title": "لا توجد مطالبات مصروفات بعد.",
+    "description": "ستظهر هنا مطالبات المصروفات التي يمكنك رؤيتها."
   },
   "errors": {
     "HR_EXPENSE_CLAIM_NOT_FOUND": "مطالبة المصروفات غير موجودة.",
@@ -247,7 +428,29 @@
   "form": {
     "save": "حفظ",
     "saving": "جارٍ الحفظ...",
-    "cancel": "إلغاء"
+    "cancel": "إلغاء",
+    "employeeId": "الموظف",
+    "employeeIdPlaceholder": "معرّف الموظف",
+    "currency": "العملة",
+    "currencyPlaceholder": "USD",
+    "category": "الفئة",
+    "categoryPlaceholder": "اختر فئة",
+    "expenseDate": "تاريخ المصروف",
+    "expenseDatePlaceholder": "اختر تاريخًا",
+    "description": "الوصف",
+    "descriptionPlaceholder": "ما هذا المصروف؟",
+    "amount": "المبلغ",
+    "amountPlaceholder": "0.00",
+    "purpose": "الغرض",
+    "purposePlaceholder": "لماذا تُحتاج هذه السلفة أو القرض؟",
+    "note": "ملاحظة",
+    "notePlaceholder": "ملاحظة (اختياري)",
+    "lines": "البنود",
+    "addLine": "إضافة بند",
+    "removeLine": "حذف البند",
+    "noLines": "لا توجد بنود بعد.",
+    "total": "الإجمالي",
+    "invalidMoney": "أحد المبالغ ليس رقمًا صالحًا."
   },
   "give": {
     "title": "تسليم السلفة",
@@ -299,10 +502,29 @@
     }
   },
   "list": {
-    "title": "القائمة",
+    "title": "مطالبات المصروفات",
     "searchPlaceholder": "بحث...",
     "statusFilter": "الحالة",
-    "employeeFilter": "الموظف"
+    "employeeFilter": "الموظف",
+    "description": "كل مطالبات المصروفات التي يمكنك رؤيتها.",
+    "tabs": {
+      "aria": "حالة مطالبة المصروفات",
+      "all": "الكل",
+      "DRAFT": "مسودة",
+      "SUBMITTED": "مرسلة",
+      "APPROVED": "معتمدة",
+      "REJECTED": "مرفوضة",
+      "REIMBURSED": "تم تعويضها"
+    },
+    "search": {
+      "placeholder": "ابحث في المطالبات...",
+      "clear": "مسح البحث"
+    },
+    "filters": {
+      "employee": "الموظف",
+      "employeePlaceholder": "معرّف الموظف",
+      "clear": "مسح عوامل التصفية"
+    }
   },
   "loading": {
     "claims": "جارٍ تحميل مطالبات المصروفات...",
@@ -316,7 +538,74 @@
     "principal": "أصل القرض",
     "outstanding": "المتبقي",
     "installments": "الأقساط",
-    "schedule": "الجدول"
+    "schedule": "الجدول",
+    "create": {
+      "title": "قرض جديد",
+      "button": "قرض جديد",
+      "submit": "إنشاء القرض",
+      "submitting": "جارٍ الإنشاء...",
+      "failed": "تعذّر إنشاء القرض."
+    },
+    "update": {
+      "title": "تعديل القرض",
+      "submit": "حفظ التغييرات",
+      "submitting": "جارٍ الحفظ...",
+      "failed": "تعذّر تحديث القرض."
+    },
+    "list": {
+      "title": "القروض",
+      "description": "كل القروض التي يمكنك رؤيتها.",
+      "tabs": {
+        "aria": "حالة القرض",
+        "all": "الكل",
+        "DRAFT": "مسودة",
+        "SUBMITTED": "مرسلة",
+        "APPROVED": "معتمدة",
+        "REJECTED": "مرفوضة",
+        "DISBURSED": "مصروفة",
+        "REPAID": "مسددة"
+      },
+      "search": {
+        "placeholder": "ابحث في القروض...",
+        "clear": "مسح البحث"
+      },
+      "filters": {
+        "employee": "الموظف",
+        "employeePlaceholder": "معرّف الموظف",
+        "clear": "مسح عوامل التصفية"
+      }
+    },
+    "empty": {
+      "title": "لا توجد قروض بعد.",
+      "description": "ستظهر هنا القروض التي يمكنك رؤيتها."
+    },
+    "submit": {
+      "title": "إرسال القرض؟",
+      "description": "إرسال {name} للاعتماد؟",
+      "submitLabel": "إرسال"
+    },
+    "cancel": {
+      "title": "إلغاء القرض؟",
+      "description": "إلغاء {name}؟ لا يمكن التراجع عن ذلك.",
+      "submitLabel": "إلغاء القرض"
+    },
+    "disburse": {
+      "title": "صرف القرض",
+      "submit": "صرف",
+      "submitting": "جارٍ الصرف...",
+      "failed": "تعذّر صرف القرض."
+    },
+    "form": {
+      "principal": "المبلغ الأصلي",
+      "installmentCount": "عدد الأقساط",
+      "installmentCountPlaceholder": "12",
+      "firstDueDate": "تاريخ أول قسط",
+      "firstDueDatePlaceholder": "اختر تاريخًا"
+    },
+    "details": {
+      "disbursedAt": "تاريخ الصرف",
+      "installmentPaidAt": "تاريخ السداد"
+    }
   },
   "loans": {
     "title": "القروض",
@@ -340,18 +629,34 @@
     "claims": "مطالبات المصروفات",
     "advances": "السلف",
     "loans": "السلف والقروض",
-    "categories": "فئات المصروفات"
+    "categories": "فئات المصروفات",
+    "tabs": {
+      "aria": "المصروفات",
+      "claims": "المطالبات",
+      "myClaims": "مطالباتي",
+      "approvals": "الموافقات",
+      "categories": "الفئات",
+      "balances": "الأرصدة"
+    }
   },
   "pagination": {
     "previous": "السابق",
     "next": "التالي",
-    "page": "صفحة {page} من {total}"
+    "page": "صفحة {page} من {total}",
+    "nav": "ترقيم الصفحات",
+    "rowsPerPage": "صفوف في كل صفحة",
+    "summary": "عرض {from}–{to} من {total}",
+    "pageOf": "الصفحة {page} من {pageCount}",
+    "goTo": "الانتقال إلى الصفحة {page}"
   },
   "reimburse": {
     "title": "تعويض المطالبة",
     "description": "دفع مبلغ المطالبة المعتمدة للموظف.",
     "method": "طريقة الدفع",
-    "payrollUnavailable": "التعويض عبر الرواتب غير متاح حتى يتم إعداد الرواتب."
+    "payrollUnavailable": "التعويض عبر الرواتب غير متاح حتى يتم إعداد الرواتب.",
+    "submit": "تعويض",
+    "submitting": "جارٍ التعويض...",
+    "failed": "تعذّر تعويض المطالبة."
   },
   "reject": {
     "title": "رفض",
@@ -367,7 +672,8 @@
   "submit": {
     "title": "إرسال",
     "description": "إرسال {document} للموافقة؟",
-    "confirm": "إرسال"
+    "confirm": "إرسال",
+    "submitLabel": "إرسال"
   },
   "table": {
     "employee": "الموظف",
@@ -379,13 +685,85 @@
     "status": "الحالة",
     "dueDate": "تاريخ الاستحقاق",
     "sequence": "القسط",
-    "actions": "إجراءات"
+    "actions": "إجراءات",
+    "actionsFor": "إجراءات {name}",
+    "balance": "الرصيد",
+    "created": "أُنشئ",
+    "decidedBy": "قُرر بواسطة",
+    "installments": "الأقساط",
+    "lines": "البنود",
+    "outstanding": "المتبقي",
+    "principal": "المبلغ الأصلي",
+    "unknownEmployee": "موظف غير معروف"
   },
   "update": {
     "claimTitle": "تعديل مطالبة المصروفات",
     "advanceTitle": "تعديل السلفة",
     "loanTitle": "تعديل القرض",
     "categoryTitle": "تعديل الفئة",
-    "submit": "حفظ التغييرات"
+    "submit": "حفظ التغييرات",
+    "title": "تعديل مطالبة المصروفات",
+    "failed": "تعذّر تحديث مطالبة المصروفات.",
+    "submitting": "جارٍ الحفظ..."
+  },
+  "payout": {
+    "method": "طريقة الدفع",
+    "methodPlaceholder": "اختر طريقة",
+    "paymentAccountId": "حساب الدفع",
+    "paymentAccountIdPlaceholder": "معرّف حساب الدفع (اختياري)"
+  },
+  "approvals": {
+    "title": "الموافقات",
+    "description": "مطالبات المصروفات التي تنتظر قرارك.",
+    "empty": {
+      "title": "لا يوجد ما ينتظر الاعتماد.",
+      "description": "ستظهر هنا المطالبات التي تحتاج إلى قرار منك."
+    },
+    "advanceTitle": "السلف التي تنتظر الاعتماد",
+    "advanceDescription": "السلف التي تنتظر قرارك.",
+    "advanceEmpty": {
+      "title": "لا توجد سلف تنتظر الاعتماد.",
+      "description": "ستظهر هنا السلف التي تحتاج إلى قرار منك."
+    },
+    "loanTitle": "القروض التي تنتظر الاعتماد",
+    "loanDescription": "القروض التي تنتظر قرارك.",
+    "loanEmpty": {
+      "title": "لا توجد قروض تنتظر الاعتماد.",
+      "description": "ستظهر هنا القروض التي تحتاج إلى قرار منك."
+    }
+  },
+  "balance": {
+    "title": "أرصدة الموظفين",
+    "description": "المطالبات والسلف والقروض المفتوحة لموظف واحد.",
+    "employee": "الموظف",
+    "employeePlaceholder": "معرّف الموظف",
+    "show": "عرض",
+    "asOf": "حتى تاريخ",
+    "rows": {
+      "openClaims": "المطالبات المفتوحة",
+      "unreimbursedApproved": "المعتمدة ولم تُعوَّض بعد",
+      "openAdvances": "السلف المفتوحة",
+      "openLoans": "القروض المفتوحة"
+    },
+    "empty": {
+      "title": "لم يُختر موظف بعد.",
+      "description": "أدخل معرّف موظف لعرض أرصدته."
+    }
+  },
+  "myClaims": {
+    "title": "مطالباتي",
+    "description": "مطالباتك وسلفك وقروضك وأرصدتك.",
+    "employee": "الموظف",
+    "employeePlaceholder": "معرّف الموظف",
+    "show": "عرض",
+    "empty": "أدخل معرّف الموظف لعرض مطالباتك."
+  },
+  "loansPage": {
+    "tabs": {
+      "aria": "السلف والقروض",
+      "advances": "السلف",
+      "loans": "القروض",
+      "approvals": "الموافقات"
+    }
   }
 }
