@@ -60,6 +60,8 @@ Standard: docs/TESTING-PLAN.md section 4 and docs/TESTING.md. Acceptance criteri
 - Rollback re-pins previous versions and does not delete business/module data.
 - Rollout preview identifies affected orgs and stale references.
 
+**P3 evidence (#734):** one-primary index, same-application pin FK and removed-not-primary check: `organization-assignment.schema.int.test.ts`. Published-pin rule, first-primary, primary move under concurrent writers, remove rules, audit, organization isolation: `organization-assignment.service.int.test.ts`. Preview, dry-run, partial migrate, rollback, soft-deleted organizations: `organization-rollout.service.int.test.ts`. Dry-run, idempotent apply, never overwrite, rollback keeps modified rows: `organization-backfill.service.int.test.ts`. Fallback order: `business-application-fallback.test.ts`. **Not covered yet:** backfill against a real General Business version composed in the editor, any production run, and tenant-session denial beyond the generated 401/403 route-access checks.
+
 ## 5. Dynamic RBAC tests (P4)
 
 - Concrete access:mode accepted only if active in an assigned published app for target org.
