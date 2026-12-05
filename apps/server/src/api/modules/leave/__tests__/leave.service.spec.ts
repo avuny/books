@@ -384,9 +384,13 @@ describe("leave service", () => {
 
     // The registry has no `reject` action and no
     // `hr_leave_request.rejected` event, so the rejection is logged
-    // under the update action's event.
+    // under the update action's event. The submit above logs an
+    // `hr_leave_request.updated` entry first, so match the entry
+    // that carries the decision, not the first update entry.
     const updated = t.activityLog.entries.find(
-      (e) => e.action === "hr_leave_request.updated"
+      (e) =>
+        e.action === "hr_leave_request.updated" &&
+        e.metadata?.decision === "REJECTED"
     )
     expect(updated?.metadata).toMatchObject({ decision: "REJECTED" })
     expect(

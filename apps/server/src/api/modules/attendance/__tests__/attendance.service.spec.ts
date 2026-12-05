@@ -873,9 +873,13 @@ describe("attendance service", () => {
 
   it("AC4: a scoped actor with no linked employee row sees nothing", async () => {
     const t = setup()
+    // Create the record first, while the actor is unscoped: clocking
+    // in as a narrowed actor with no linked employee row is correctly
+    // refused (HR_ATTENDANCE_FORBIDDEN), so the record cannot be
+    // created after the scope is narrowed.
+    await closedRecord(t)
     t.permissions.deny("read_all:hr-attendance")
     t.scope.setScope("own", null)
-    await closedRecord(t)
 
     const listed = await t.service.listRecords(ACTOR, ORG, {
       page: 1,
