@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest"
-import type { AdvanceImportResponse, ImportJobDto } from "@avuny/contracts"
+import type { AdvanceImportResponse, ImportJobActionResponse } from "@avuny/contracts"
 import { DataExchangeErrorCode } from "@avuny/contracts"
 import {
   createTestApp,
@@ -51,7 +51,7 @@ describe("import cancel (integration)", () => {
     expect(first.processed).toBe(25)
     expect(first.remaining).toBe(35)
 
-    const cancelled = expectOk(await owner.api.post<ImportJobDto>(`${base}/cancel`, { json: {} }), 200)
+    const cancelled = expectOk(await owner.api.post<ImportJobActionResponse>(`${base}/cancel`, { json: {} }), 200)
     expect(cancelled.job.status).toBe("CANCELLED")
 
     // The current chunk already finished; nothing more may run.
