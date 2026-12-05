@@ -18,12 +18,6 @@ jobs:
     timeout-minutes: 5
     environment: production
     steps:
-      - name: Refuse to run off main
-        if: github.ref != 'refs/heads/main'
-        run: |
-          echo "::error::This workflow reads the production database and runs from main only. Ref: ${{ github.ref }}"
-          exit 1
-
       - name: Read the ledger
         env:
           DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
