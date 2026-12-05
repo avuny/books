@@ -154,7 +154,12 @@
     "address": "Address",
     "none": "—",
     "createdAt": "Created",
-    "updatedAt": "Updated"
+    "updatedAt": "Updated",
+    "stockTitle": "Stock snapshot",
+    "stockDescription": "On-hand stock grouped by location.",
+    "stockEmpty": "No stock in this warehouse.",
+    "stockItems": "items",
+    "stockTotal": "Total"
   },
   "badges": {
     "default": "Default",

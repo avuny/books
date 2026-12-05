@@ -10,11 +10,30 @@ import type { SyncChange } from '../types';
 // the real sync API (which throws without EXPO_PUBLIC_API_URL) on
 // import — mock both away; these tests drive applyChange with a
 // fake tx and never touch a database.
-vi.mock('../../db/client', () => ({ getDb: () => undefined }));
+vi.mock('../../db/client', () => ({
+  getDb: () => undefined,
+  setActiveDbEngine: () => {},
+  ensurePowerSyncMigration: async () => {},
+}));
 vi.mock('../../db/outbox', () => ({
   getOutboxCounts: async () => ({ pending: 0, failed: 0, total: 0 }),
 }));
 vi.mock('../../../api/sync', () => ({ syncApi: {} }));
+// checkpoint.ts loads host.ts, which imports the real PowerSync port
+// (powersync.ts) — and that imports the React Native SDK, whose ESM
+// build uses extensionless relative imports Node/vitest cannot
+// resolve. These tests drive applyChange with a fake tx and never
+// touch PowerSync, so stub the port.
+vi.mock('../powersync', () => ({
+  powerSyncPort: {
+    getToken: async () => null,
+    connect: async () => ({ connected: false, reason: 'not-configured' }),
+    disconnect: async () => {},
+    isInitialized: () => false,
+    subscribeStatus: () => () => {},
+    status: () => ({ connected: false, connecting: false }),
+  },
+}));
 
 const NOW = '2026-12-01T10:00:00.000Z';
 

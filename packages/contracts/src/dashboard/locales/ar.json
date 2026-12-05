@@ -59,7 +59,8 @@
       "income": "الإيرادات",
       "expenses": "المصروفات",
       "sales": "المبيعات",
-      "purchases": "المشتريات"
+      "purchases": "المشتريات",
+      "inventory": "المخزون"
     },
     "buckets": {
       "CURRENT": "غير مستحق",
@@ -103,6 +104,10 @@
     "colType": "النوع",
     "colDate": "التاريخ",
     "colParty": "العميل",
-    "colAmount": "المبلغ"
+    "colAmount": "المبلغ",
+    "widgets": {
+      "recent_activity": "النشاط الأخير",
+      "attention": "يحتاج إلى انتباه"
+    }
   }
 }

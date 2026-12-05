@@ -175,6 +175,9 @@
     "logout": "تسجيل الخروج",
     "invitations": "الدعوات"
   },
+  "notifications": {
+    "unavailable": "الإشعارات غير متاحة بعد."
+  },
   "settings": {
     "header": "الإعدادات",
     "sidebarLabel": "قائمة الإعدادات",

@@ -11,7 +11,12 @@ export function SalesOrderList() {
   const { t } = useTranslation();
   return (
     <View>
-      <Text>{t('salesOrder:list.title')}</Text>
+      {/*
+        The scaffold used the wrong namespace (`salesOrder:`);
+        the contracts namespace is `sales-order` (same fix as
+        app/(tabs)/_layout.tsx).
+      */}
+      <Text>{t('sales-order:list.title')}</Text>
     </View>
   );
 }

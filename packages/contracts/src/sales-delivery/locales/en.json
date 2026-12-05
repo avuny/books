@@ -57,6 +57,7 @@
     "open": "Open",
     "quantity": "Quantity",
     "invalidQty": "Check the quantities: each must be above zero and not exceed the open quantity.",
-    "nothingToDeliver": "Enter a quantity for at least one line."
+    "nothingToDeliver": "Enter a quantity for at least one line.",
+    "lines": "Lines"
   }
 }

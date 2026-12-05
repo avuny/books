@@ -154,7 +154,12 @@
     "address": "العنوان",
     "none": "—",
     "createdAt": "تاريخ الإنشاء",
-    "updatedAt": "آخر تحديث"
+    "updatedAt": "آخر تحديث",
+    "stockTitle": "لقطة المخزون",
+    "stockDescription": "المخزون المتاح مجمّعًا حسب الموقع.",
+    "stockEmpty": "لا يوجد مخزون في هذا المستودع.",
+    "stockItems": "صنف",
+    "stockTotal": "الإجمالي"
   },
   "badges": {
     "default": "افتراضي",

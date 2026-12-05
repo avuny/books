@@ -41,5 +41,8 @@
     "VENDOR_PAYMENT_DELETED": "Vendor payment deleted successfully",
     "VENDOR_PAYMENT_POSTED": "Payment posted. The supplier balance went down",
     "VENDOR_PAYMENT_REVERSED": "Payment reversed"
+  },
+  "ui": {
+    "reference": "Reference"
   }
 }

@@ -4,7 +4,9 @@
   },
   "errors": {
     "MODULE_NAME_CONFLICT": " Name is already in use",
-    "MODULE_CREATION_LIMIT_EXCEEDED": "You have reached the maximum number of creating more {thing} allowed in your plan. Please upgrade your plan to create more {thing}s."
+    "MODULE_CREATION_LIMIT_EXCEEDED": "You have reached the maximum number of creating more {thing} allowed in your plan. Please upgrade your plan to create more {thing}s.",
+    "generic": "Something went wrong. Please try again.",
+    "validation": "Some fields are not valid. Check them and try again."
   },
   "msgs": {
     "add": "The {thing} has been added successfully",
@@ -40,7 +42,10 @@
     "edit": "Edit",
     "search": "Search",
     "submit": "Submit",
-    "reset": "Reset"
+    "reset": "Reset",
+    "retry": "Retry",
+    "saving": "Saving…",
+    "discard": "Discard"
   },
   "entities": {
     "role": "Role",
@@ -71,7 +76,8 @@
   },
   "labels": {
     "identifier": "Email",
-    "email": "Email"
+    "email": "Email",
+    "none": "—"
   },
   "fields": {
     "identifier": {
@@ -96,5 +102,56 @@
     "empty": "No results",
     "error": "Couldn’t load the list.",
     "retry": "Retry"
+  },
+  "notFound": "Page not found",
+  "more": {
+    "title": "More",
+    "organization": {
+      "label": "Organization",
+      "title": "Switch organization",
+      "placeholder": "Select an organization"
+    },
+    "sections": {
+      "business": "Business",
+      "inventory": "Inventory",
+      "finance": "Finance",
+      "peopleOperations": "People and operations",
+      "administration": "Administration"
+    },
+    "modules": {
+      "empty": {
+        "title": "No modules available",
+        "description": "Your account has no modules in this organization yet."
+      },
+      "error": "Couldn't load the modules."
+    },
+    "organizations": {
+      "empty": {
+        "title": "No organizations yet",
+        "description": "You are not a member of any organization yet."
+      },
+      "error": "Couldn't load your organizations."
+    },
+    "theme": {
+      "label": "Appearance",
+      "title": "Appearance",
+      "light": "Light",
+      "dark": "Dark",
+      "system": "System"
+    },
+    "language": {
+      "label": "Language",
+      "title": "Language",
+      "english": "English",
+      "arabic": "العربية",
+      "restartNotice": "Restart the app to apply the new layout direction."
+    },
+    "sync": {
+      "unavailable": "Sync status is unavailable right now."
+    }
+  },
+  "unsavedChanges": {
+    "title": "Unsaved changes",
+    "message": "You have unsaved changes. Leaving now will discard them."
   }
 }
