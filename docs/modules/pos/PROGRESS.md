@@ -19,7 +19,7 @@
 
 | Phase | Issue | Current status |
 |---|---:|---|
-| P0 — repository/security/dependency audit | [#681](https://github.com/avuny/books/issues/681) | [~] Partial baseline evidence exists; issue unassigned |
+| P0 — repository/security/dependency audit | [#681](https://github.com/avuny/books/issues/681) | [~] Audit written ([AUDIT-P0.md](./AUDIT-P0.md)), Bot-009; POS-08 owner decision pending |
 | P1 — POS permission boundary | [#682](https://github.com/avuny/books/issues/682) | [ ] Not started |
 | P2 — register API/configuration | [#683](https://github.com/avuny/books/issues/683) | [ ] Not started |
 | P3 — shifts/cash count | [#684](https://github.com/avuny/books/issues/684) | [ ] Not started |
@@ -38,7 +38,7 @@ Legend: [ ] todo · [~] in progress · [x] done · [!] blocked · [-] not applic
 
 ## Next action
 
-> Assign/claim [P0 issue #681](https://github.com/avuny/books/issues/681). Finish the Sales Return/refund audit and the POS business-permission/branch/tender dependency decision before P1.
+> Owner answers POS-08 (cashier authorization) using [AUDIT-P0.md](./AUDIT-P0.md) sections 4 and 5. Then P1 (#682) after shared branch scope #660. Fix AUDIT-P0 F4 (compensation ignores failures) and F3 (client-supplied prices) inside P1.
 
 ## Verified baseline
 
@@ -74,8 +74,8 @@ Legend: [ ] todo · [~] in progress · [x] done · [!] blocked · [-] not applic
 | P0-03 | Trace current tender/card clearing and payment-account integration | CASH/CARD behavior and limitations recorded | [x] |
 | P0-04 | Identify register/shift/branch and split-tender gaps | No missing register/shift data model; gaps recorded | [x] |
 | P0-05 | Coordinate Branch and Treasury dependencies | Cross-spec dependency order recorded | [x] |
-| P0-06 | Verify Sales Return and payment-refund readiness | Source functions and blockers recorded | [ ] |
-| P0-07 | Decide POS permission and narrow internal service authorization | Owner decision and security test plan recorded | [ ] |
+| P0-06 | Verify Sales Return and payment-refund readiness | Source functions and blockers recorded | [x] no sales-return module and no customer refund workflow, see AUDIT-P0.md F9 |
+| P0-07 | Decide POS permission and narrow internal service authorization | Owner decision and security test plan recorded | [~] evidence and recommendation in AUDIT-P0.md sections 4 and 5; owner decision (POS-08) pending |
 
 ## Decision log
 
@@ -102,6 +102,7 @@ None.
 | 2026-12-04 | Existing POS mode | packages/contracts/src/modes/registry.ts and docs/modules/app-modes/destinations/pos-sales-purchasing.md | POS is beta/web-ready/mobile-not-ready with two current destinations |
 | 2026-12-04 | Card setup | pos-sale.setup.ts and Payment Account implementation | Card Clearing is a system-managed asset/payment account; settlement batches/fees remain future work |
 | 2026-12-04 | Documentation | SPEC, plan, progress and test plan authored | Documentation only; no code/schema/API or tests changed |
+| 2026-12-05 | POS P0 audit (#681) | Read-only trace of pos-sale engine, ports, repository, service, routes, contracts, document-service permission checks, module gate, roles; see [AUDIT-P0.md](./AUDIT-P0.md) | 11 findings recorded (F1 to F11); no code changed; POS-08 pending owner |
 
 ## Related work
 
