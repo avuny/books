@@ -31,6 +31,7 @@ export function ExportHistory({ orgId }: { orgId: string }) {
   const [from, setFrom] = useState("")
   const [to, setTo] = useState("")
   const { entities } = useExportEntities(orgId)
+  const entityLabel = (key: string) => localizedLabel(entities.find((e) => e.key === key)?.label ?? { en: key }, lang)
   const filtered = entity !== "" || status !== "" || from !== "" || to !== ""
 
   useEffect(() => {
@@ -146,7 +147,7 @@ export function ExportHistory({ orgId }: { orgId: string }) {
           <tbody>
             {data.items.map((j) => (
               <tr key={j.id} className="border-b">
-                <td className="p-2">{j.entity}</td>
+                <td className="p-2">{entityLabel(j.entity)}</td>
                 <td className="p-2">{j.format.toUpperCase()}</td>
                 <td className="p-2">{t(`export.statuses.${j.status}`)}</td>
                 <td className="p-2">{j.rowCount}</td>

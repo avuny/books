@@ -35,6 +35,7 @@ export function ImportHistory({ orgId }: { orgId: string }) {
   const [from, setFrom] = useState("")
   const [to, setTo] = useState("")
   const { entities } = useImportEntities(orgId)
+  const entityLabel = (key: string) => localizedLabel(entities.find((e) => e.key === key)?.label ?? { en: key }, lang)
   const filtered = entity !== "" || status !== "" || from !== "" || to !== ""
 
   useEffect(() => {
@@ -140,7 +141,7 @@ export function ImportHistory({ orgId }: { orgId: string }) {
           <tbody>
             {data.items.map((j) => (
               <tr key={j.id} className="border-b">
-                <td className="p-2">{j.entity}</td>
+                <td className="p-2">{entityLabel(j.entity)}</td>
                 <td className="p-2">{j.fileName ?? "-"}</td>
                 <td className="p-2">
                   {t(`import.history.statuses.${j.status}`)}
