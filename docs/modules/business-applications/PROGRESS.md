@@ -111,7 +111,7 @@ None. Implementation deviations require a dated entry before or in the same chan
 | 2026-12-05 | P0 repository audit | PR #748 merged `docs/modules/business-applications/AUDIT-P0.md` (head 6509f9b7, evidence base `dev` at 14c9b58d5); audit only, no code/schema/seed changes | Complete; accepted as the planning evidence base (#618 comment, 2026-12-05 10:19 EET) |
 | 2026-12-05 | Documentation baseline | PR #737 merged; SPEC cites the audit, ADR-2026-12-05 records BA-D1..BA-D11, DECISIONS-OPEN tracks BA-OPEN-1..4 | Baseline on dev |
 | 2026-12-05 | P1 catalog population (#732, slice 1) | `APP_MODULE_CATALOG` (40 entries) and `APP_WIDGET_CATALOG` (14) derived in `packages/contracts/src/app-catalog/catalog.ts`; 27 contract tests pass (930 in the package); no seed/schema changes yet | Awaits PR merge; seed snapshot slice remains |
-| 2026-12-05 | P1 seed snapshot (#732, slice 2) | Snapshot schema (immutable generations, current pointer, retired carry-forward) + `syncAppCatalogSnapshots` in seed.ts; 3/3 integration tests pass on the real migrated schema; migration 0090 hand-written because drizzle meta is broken on dev (see #479) | Awaits PR merge (stacked on slice 1) |
+| 2026-12-05 | P1 seed snapshot (#732, slice 2) | Snapshot schema (immutable generations, current pointer, retired carry-forward) + `syncAppCatalogSnapshots` in seed.ts; 3/3 integration tests pass on the real migrated schema; migration 0091 hand-written because drizzle meta is broken on dev (see #479; 0090 is the editor schema from #783) | Awaits PR merge |
 
 ## Blockers
 

@@ -43,6 +43,15 @@ export const PLATFORM_MODULES = {
   "platform-media": ["read", "create", "delete"],
   "platform-plan-marketing": ["read", "update"],
   "platform-dashboard": ["read"],
+  "platform-business-application": [
+    "read",
+    "create",
+    "update",
+    "clone",
+    "publish",
+    "archive",
+    "retire",
+  ],
 } as const
 
 export type PlatformResource = keyof typeof PLATFORM_MODULES
