@@ -54,4 +54,10 @@ export const PLATFORM_BUSINESS_APPLICATION_ROUTE_ACCESS: Record<
     "update:platform-business-application",
   "POST /platform-organizations/{organizationId}/business-applications/{applicationId}/primary":
     "update:platform-business-application",
+  "GET /platform-business-applications/{applicationId}/versions/{versionId}/rollout-preview":
+    "read:platform-business-application",
+  "POST /platform-business-applications/{applicationId}/versions/{versionId}/migrate":
+    "update:platform-business-application",
+  "POST /platform-organizations/{organizationId}/business-applications/{applicationId}/rollback":
+    "update:platform-business-application",
 } as const

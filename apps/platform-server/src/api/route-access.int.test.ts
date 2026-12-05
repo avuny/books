@@ -653,6 +653,23 @@ const REQUESTS: Record<
       path: `/platform-organizations/${ROLE_ID}/business-applications/${ROLE_ID}/primary`,
       body: {},
     },
+  "GET /platform-business-applications/{applicationId}/versions/{versionId}/rollout-preview":
+    {
+      method: "GET",
+      path: `/platform-business-applications/${ROLE_ID}/versions/${ROLE_ID}/rollout-preview`,
+    },
+  "POST /platform-business-applications/{applicationId}/versions/{versionId}/migrate":
+    {
+      method: "POST",
+      path: `/platform-business-applications/${ROLE_ID}/versions/${ROLE_ID}/migrate`,
+      body: {},
+    },
+  "POST /platform-organizations/{organizationId}/business-applications/{applicationId}/rollback":
+    {
+      method: "POST",
+      path: `/platform-organizations/${ROLE_ID}/business-applications/${ROLE_ID}/rollback`,
+      body: {},
+    },
 }
 
 const permissionRoutes = Object.entries(ROUTE_ACCESS).filter(

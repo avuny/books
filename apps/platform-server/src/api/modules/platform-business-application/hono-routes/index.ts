@@ -4,7 +4,10 @@ import { createOpenAPIRouter, handleResult } from "@avuny/hono"
 import { globalErrorResponses } from "@avuny/utils"
 import {
   BaApplicationSummarySchema,
+  BaMigrateResultSchema,
   BaOrgAssignmentListSchema,
+  BaRolloutPreviewSchema,
+  PlatformBaMigrateSchema,
   BaOrgAssignmentSummarySchema,
   PlatformBaOrgAssignmentUpsertSchema,
   BaModeUpsertSchema,
@@ -40,6 +43,7 @@ import {
 import { db as defaultDb } from "../../../db.js"
 import * as svc from "../platform-business-application.service.js"
 import * as assignSvc from "../organization-assignment.service.js"
+import * as rolloutSvc from "../organization-rollout.service.js"
 
 const errorMap = { ...errors, ...platformManagementErrorsHttpMap }
 const allCodes = Object.values(Code) as [string, ...string[]]
@@ -716,6 +720,80 @@ export const createPlatformBusinessApplicationRoutes = ({
     return handleResult({
       c,
       result: await assignSvc.setOrganizationPrimary(
+        db,
+        c.get("platformAdmin"),
+        p.organizationId,
+        p.applicationId,
+        getRequestContext(c)
+      ),
+      ...opts,
+    })
+  })
+
+  const rolloutPreview = createRoute({
+    method: "get",
+    path: "/platform-business-applications/{applicationId}/versions/{versionId}/rollout-preview",
+    operationId: "platformBaRolloutPreview",
+    tags,
+    summary: "Preview which organizations would move to a published version",
+    middleware: need("read:platform-business-application"),
+    request: { params: verP },
+    responses: { ...base, 200: jsonOk("Preview", BaRolloutPreviewSchema) },
+  })
+  router.use(honoPath(rolloutPreview.path), requireAuth)
+  router.openapi(rolloutPreview, async (c) => {
+    const p = c.req.valid("param")
+    return handleResult({
+      c,
+      result: await rolloutSvc.previewRollout(db, p.applicationId, p.versionId),
+      ...opts,
+    })
+  })
+
+  const migrate = createRoute({
+    method: "post",
+    path: "/platform-business-applications/{applicationId}/versions/{versionId}/migrate",
+    operationId: "platformBaMigrateRollout",
+    tags,
+    summary:
+      "Move organizations' pins to a published version (dryRun reports only)",
+    middleware: need("update:platform-business-application"),
+    request: { params: verP, body: body(PlatformBaMigrateSchema) },
+    responses: { ...base, 200: jsonOk("Migrated", BaMigrateResultSchema) },
+  })
+  router.use(honoPath(migrate.path), requireAuth)
+  router.openapi(migrate, async (c) => {
+    const p = c.req.valid("param")
+    return handleResult({
+      c,
+      result: await rolloutSvc.migrateRollout(
+        db,
+        c.get("platformAdmin"),
+        p.applicationId,
+        p.versionId,
+        c.req.valid("json"),
+        getRequestContext(c)
+      ),
+      ...opts,
+    })
+  })
+
+  const rollback = createRoute({
+    method: "post",
+    path: "/platform-organizations/{organizationId}/business-applications/{applicationId}/rollback",
+    operationId: "platformBaRollbackOrgPin",
+    tags,
+    summary: "Re-pin an assignment to its previous published version",
+    middleware: need("update:platform-business-application"),
+    request: { params: orgAppP },
+    responses: { ...base, 200: jsonOk("Rolled back", AssignmentOne) },
+  })
+  router.use(honoPath(rollback.path), requireAuth)
+  router.openapi(rollback, async (c) => {
+    const p = c.req.valid("param")
+    return handleResult({
+      c,
+      result: await rolloutSvc.rollbackOrganizationPin(
         db,
         c.get("platformAdmin"),
         p.organizationId,

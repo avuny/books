@@ -1,0 +1,255 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { eq, inArray } from "@avuny/db"
+import {
+  businessApplicationModes,
+  businessApplicationVersionModes,
+  businessApplicationVersions,
+  businessApplications,
+  currencies,
+  organizationBusinessApplications,
+  organizations,
+  platformAdmins,
+  platformAuditEvents,
+  timezones,
+  type PlatformAdmin,
+} from "@avuny/db"
+import { PLATFORM_AUDIT_ACTIONS } from "@avuny/contracts/platform-admin"
+import { db } from "../../db.js"
+import { setOrganizationAssignment } from "./organization-assignment.service.js"
+import {
+  migrateRollout,
+  previewRollout,
+  rollbackOrganizationPin,
+} from "./organization-rollout.service.js"
+
+/**
+ * Issue #734 slice 3: rollout preview, explicit pin migration and rollback.
+ * Publishing a version moves nobody; migration is explicit, can be limited to
+ * chosen organizations, dry-run writes nothing, and rollback returns an
+ * organization to its previous published pin.
+ */
+const ctx = { ipAddress: "127.0.0.1" } as never
+const tag = Date.now().toString(36)
+let admin: PlatformAdmin
+let appId = ""
+let otherAppId = ""
+let v1 = ""
+let v2 = ""
+let v3 = ""
+let draft = ""
+let otherV1 = ""
+const orgs: string[] = []
+
+const version = async (
+  applicationId: string,
+  status: "published" | "draft",
+  n: number | null,
+  modes: string[] = []
+) => {
+  const [v] = await db
+    .insert(businessApplicationVersions)
+    .values({ applicationId, status, versionNumber: n })
+    .returning()
+  for (const key of modes) {
+    const existing = await db
+      .select()
+      .from(businessApplicationModes)
+      .where(eq(businessApplicationModes.applicationId, applicationId))
+    let mode = existing.find((m) => m.key === key)
+    if (!mode)
+      [mode] = await db
+        .insert(businessApplicationModes)
+        .values({ applicationId, key })
+        .returning()
+    await db.insert(businessApplicationVersionModes).values({
+      versionId: v!.id,
+      modeId: mode!.id,
+      labelEn: key,
+      labelAr: key,
+      icon: "app",
+      sortOrder: 0,
+    })
+  }
+  return v!.id
+}
+
+const app = async (name: string) =>
+  (
+    await db
+      .insert(businessApplications)
+      .values({
+        key: `orl-${name}-${tag}`,
+        labelEn: name,
+        labelAr: name,
+        descriptionEn: name,
+        descriptionAr: name,
+        icon: "app",
+      })
+      .returning()
+  )[0]!.id
+
+const assign = (org: string, applicationId: string, versionId: string) =>
+  setOrganizationAssignment(db, admin, org, applicationId, { versionId }, ctx)
+
+const pin = async (org: string, applicationId = appId) =>
+  (
+    await db
+      .select()
+      .from(organizationBusinessApplications)
+      .where(eq(organizationBusinessApplications.organizationId, org))
+  ).find((r) => r.applicationId === applicationId)!
+
+beforeAll(async () => {
+  await db
+    .insert(currencies)
+    .values({ code: "EGP", name: "Egyptian pound" })
+    .onConflictDoNothing()
+  await db.insert(timezones).values({ name: "UTC" }).onConflictDoNothing()
+  const rows = await db
+    .insert(organizations)
+    .values(
+      ["a", "b", "c"].map((s) => ({
+        code: `orl${s}${tag}`,
+        name: `Rollout ${s} ${tag}`,
+        defaultCurrency: "EGP",
+        timezone: "UTC",
+      }))
+    )
+    .returning()
+  orgs.push(...rows.map((r) => r.id))
+  const [a] = await db
+    .insert(platformAdmins)
+    .values({
+      email: `orl-${tag}@avuny.dev`,
+      name: "Rollout Admin",
+      passwordHash: "x",
+    })
+    .returning()
+  admin = a!
+  appId = await app("main")
+  otherAppId = await app("other")
+  v1 = await version(appId, "published", 1, ["sales", "reports"])
+  v2 = await version(appId, "published", 2, ["sales"])
+  v3 = await version(appId, "published", 3, ["sales", "pos"])
+  draft = await version(appId, "draft", null)
+  otherV1 = await version(otherAppId, "published", 1)
+  await assign(orgs[0]!, appId, v1)
+  await assign(orgs[1]!, appId, v1)
+  await assign(orgs[2]!, appId, v2)
+  await assign(orgs[0]!, otherAppId, otherV1)
+})
+
+afterAll(async () => {
+  await db
+    .delete(organizationBusinessApplications)
+    .where(inArray(organizationBusinessApplications.organizationId, orgs))
+  await db.delete(organizations).where(inArray(organizations.id, orgs))
+  await db
+    .delete(businessApplications)
+    .where(inArray(businessApplications.id, [appId, otherAppId]))
+})
+
+describe("rollout", () => {
+  it("publishing moved nobody; preview lists who would move and what they lose", async () => {
+    const r = await previewRollout(db, appId, v2)
+    expect(r.success).toBe(true)
+    if (!r.success) return
+    expect(r.data.alreadyOnTarget).toBe(1)
+    expect(r.data.affected.map((a) => a.organizationId).sort()).toEqual(
+      [orgs[0]!, orgs[1]!].sort()
+    )
+    expect(r.data.affected[0]!.removedModeKeys).toEqual(["reports"])
+    expect(r.data.affected.every((a) => !a.stale)).toBe(true)
+  })
+
+  it("refuses a draft or another application's version as the target", async () => {
+    const d = await previewRollout(db, appId, draft)
+    expect(!d.success && d.error).toBe("VERSION_NOT_PUBLISHED")
+    const x = await previewRollout(db, appId, otherV1)
+    expect(!x.success && x.error).toBe("VERSION_NOT_FOUND")
+  })
+
+  it("dry-run reports the move and writes nothing", async () => {
+    const r = await migrateRollout(db, admin, appId, v2, { dryRun: true }, ctx)
+    expect(r.success && r.data.migrated).toHaveLength(2)
+    expect((await pin(orgs[0]!)).pinnedVersionId).toBe(v1)
+  })
+
+  it("migrates only the chosen organizations and skips the rest with a reason", async () => {
+    const r = await migrateRollout(
+      db,
+      admin,
+      appId,
+      v2,
+      { organizationIds: [orgs[0]!, orgs[2]!], dryRun: false },
+      ctx
+    )
+    expect(r.success).toBe(true)
+    if (!r.success) return
+    expect(r.data.migrated.map((m) => m.organizationId)).toEqual([orgs[0]!])
+    expect(r.data.skipped.map((s) => s.reason)).toEqual([
+      "already on the target version",
+    ])
+    const a = await pin(orgs[0]!)
+    expect(a.pinnedVersionId).toBe(v2)
+    expect(a.previousPinnedVersionId).toBe(v1)
+    expect((await pin(orgs[1]!)).pinnedVersionId).toBe(v1)
+    // The other application of the same organization is untouched.
+    expect((await pin(orgs[0]!, otherAppId)).pinnedVersionId).toBe(otherV1)
+  })
+
+  it("rolls back to the previous pin, swaps, and refuses with no previous pin", async () => {
+    const back = await rollbackOrganizationPin(db, admin, orgs[0]!, appId, ctx)
+    expect(back.success && back.data.assignment.pinnedVersionId).toBe(v1)
+    expect(back.success && back.data.assignment.previousPinnedVersionId).toBe(
+      v2
+    )
+    const none = await rollbackOrganizationPin(db, admin, orgs[1]!, appId, ctx)
+    expect(!none.success && none.error).toBe("NO_PREVIOUS_PIN")
+  })
+
+  it("refuses rollback to a previous version that is no longer published", async () => {
+    await migrateRollout(
+      db,
+      admin,
+      appId,
+      v3,
+      { organizationIds: [orgs[1]!], dryRun: false },
+      ctx
+    )
+    await db
+      .update(businessApplicationVersions)
+      .set({ status: "retired" })
+      .where(eq(businessApplicationVersions.id, v1))
+    const r = await rollbackOrganizationPin(db, admin, orgs[1]!, appId, ctx)
+    expect(!r.success && r.error).toBe("VERSION_NOT_PUBLISHED")
+    const preview = await previewRollout(db, appId, v3)
+    expect(preview.success).toBe(true)
+    if (!preview.success) return
+    const stale = preview.data.affected.find(
+      (a) => a.organizationId === orgs[0]!
+    )
+    expect(stale?.stale).toBe(true)
+  })
+
+  it("audits migrate and rollback, and an unknown organization is a domain error", async () => {
+    for (const action of [
+      PLATFORM_AUDIT_ACTIONS.BA_ASSIGNMENT_MIGRATED,
+      PLATFORM_AUDIT_ACTIONS.BA_ASSIGNMENT_ROLLED_BACK,
+    ]) {
+      const rows = await db
+        .select()
+        .from(platformAuditEvents)
+        .where(eq(platformAuditEvents.action, action))
+      expect(rows.some((r) => r.adminId === admin.id)).toBe(true)
+    }
+    const r = await rollbackOrganizationPin(
+      db,
+      admin,
+      "00000000-0000-4000-8000-000000000000",
+      appId,
+      ctx
+    )
+    expect(!r.success && r.error).toBe("ORGANIZATION_NOT_FOUND")
+  })
+})
