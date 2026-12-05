@@ -8,7 +8,8 @@
 | [TESTING-PLAN.md](./TESTING-PLAN.md) | deciding what to test, standard for new modules, post-deploy smoke |
 | [FEATURE-TRACKING.md](./FEATURE-TRACKING.md) | creating, resuming or refactoring a module; monitoring |
 | [features/REGISTRY.md](./features/REGISTRY.md) | status of every module |
-| [modules/app-modes/](./modules/app-modes/) | App Modes / Workspace navigation: product spec, implementation plan, progress and test plan |
+| [modules/business-applications/](./modules/business-applications/) | Business Applications, seeded application modules, platform-managed modes, versioning, organization assignments and navigation API |
+| [modules/app-modes/](./modules/app-modes/) | Historical App Modes foundation; current composition authority is Business Applications |
 | [modules/pos/](./modules/pos/) | POS cashier workspace consuming shared Sales, Inventory, Branch and Financial Operations foundations |
 | [architecture/ORGANIZATION-STAFF-AUTH.md](./architecture/ORGANIZATION-STAFF-AUTH.md) | organization staff identity, auth contexts, POS PIN and source ownership |
 | [modules/organization-staff-auth/](./modules/organization-staff-auth/) | staff onboarding, membership PIN and POS cashier authentication specification, plan, progress and test map |

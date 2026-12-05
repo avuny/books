@@ -31,6 +31,7 @@ import { MappingStep } from "./mapping-step"
 import { RunStep } from "./run-step"
 import { OpeningBalancesStep } from "./opening-balances-step"
 import { fetchImportAnalysis, sendImportPage, startImportJob, useImportEntities } from "./import-api"
+import { localizedLabel } from "../entity-label"
 
 const STEPS = ["upload", "format", "mapping", "run"] as const
 type Step = (typeof STEPS)[number]
@@ -54,7 +55,8 @@ const isText = (f: File) => /\.(csv|tsv|txt)$/i.test(f.name)
 type FileState = { file: File; bytes: ArrayBuffer; sheets: string[] }
 
 export function ImportWizard({ orgId, initialEntity }: { orgId: string; initialEntity?: string }) {
-  const { t } = useTranslation("data-exchange")
+  const { t, i18n } = useTranslation("data-exchange")
+  const lang = i18n.resolvedLanguage ?? i18n.language
   const { entities, isLoading } = useImportEntities(orgId)
 
   const [step, setStep] = useState<Step>("upload")
@@ -205,7 +207,7 @@ export function ImportWizard({ orgId, initialEntity }: { orgId: string; initialE
                 <NativeSelectOption value="" />
                 {entities.map((e) => (
                   <NativeSelectOption key={e.key} value={e.key}>
-                    {e.label.en}
+                    {localizedLabel(e.label, lang)}
                   </NativeSelectOption>
                 ))}
               </NativeSelect>

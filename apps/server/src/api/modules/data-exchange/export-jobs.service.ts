@@ -5,6 +5,7 @@ import {
   type AdvanceExportResponse,
   type ExportJobDto,
   type ExportSyncBody,
+  type ListExportJobsQuery,
   type TargetField,
 } from "@avuny/contracts"
 import type { ExportJob } from "@avuny/db"
@@ -230,7 +231,7 @@ export function createExportJobMethods(deps: Deps) {
       return job ? ok({ data: toExportJobDto(job) }) : failWith(Err.DATA_EXCHANGE_JOB_NOT_FOUND)
     },
 
-    async listExports(actorId: string, orgId: string, query: { page: number; pageSize: number }) {
+    async listExports(actorId: string, orgId: string, query: ListExportJobsQuery) {
       const repo = deps.exportRepository
       if (!repo) return failWith(Err.EXPORT_ENTITY_UNSUPPORTED)
       const entities = await deps.heldExportEntities(actorId, orgId)

@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, inArray, notInArray, or, sql } from "drizzle-orm"
+import { and, asc, count, desc, eq, gte, inArray, lte, notInArray, or, sql } from "drizzle-orm"
 import { exportFiles, exportJobs, type DB, type ExportJob, type NewExportJob, type Tx } from "@avuny/db"
 import type { ExportJobStatus } from "@avuny/contracts"
 import type { ExportFileStore } from "./export-file-store.js"
@@ -9,7 +9,7 @@ export interface ExportRepository {
   listJobs(
     orgId: string,
     visibility: { actorId: string; entities: readonly string[] },
-    page: { page: number; pageSize: number },
+    page: { page: number; pageSize: number; status?: string; entity?: string; createdFrom?: string; createdTo?: string },
     tx?: Tx
   ): Promise<{ rows: ExportJob[]; total: number }>
   /** Jobs that are not finished (QUEUED or GENERATING). */
@@ -72,7 +72,14 @@ export function createExportRepository({ db, store, maxChunks }: { db: DB } & Ex
         v.entities.length > 0
           ? or(eq(exportJobs.createdBy, v.actorId), inArray(exportJobs.entity, [...v.entities]))
           : eq(exportJobs.createdBy, v.actorId)
-      const where = and(eq(exportJobs.orgId, orgId), visible)
+      const where = and(
+        eq(exportJobs.orgId, orgId),
+        visible,
+        p.status ? eq(exportJobs.status, p.status as ExportJobStatus) : undefined,
+        p.entity ? eq(exportJobs.entity, p.entity) : undefined,
+        p.createdFrom ? gte(exportJobs.createdAt, new Date(p.createdFrom)) : undefined,
+        p.createdTo ? lte(exportJobs.createdAt, new Date(p.createdTo)) : undefined
+      )
       const [rows, [totalRow]] = await Promise.all([
         ex(tx)
           .select()

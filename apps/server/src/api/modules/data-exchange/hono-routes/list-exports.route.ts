@@ -6,7 +6,7 @@ import {
   DataExchangeErrorCode as Code,
   DataExchangeOrgParamSchema,
   ExportJobListResponseSchema,
-  ListImportJobsQuerySchema,
+  ListExportJobsQuerySchema,
 } from "@avuny/contracts"
 import { trans } from "../../../intl/i18next.js"
 import { dataExchangeErrorsHttpMap as errors } from "../data-exchange.errors.js"
@@ -32,7 +32,7 @@ export const listExportsRoute = ({ service, requireAuth }: RouteDeps) => {
     middleware: [requireAuth] as const,
     request: {
       params: DataExchangeOrgParamSchema,
-      query: ListImportJobsQuerySchema.pick({ page: true, pageSize: true }),
+      query: ListExportJobsQuerySchema,
     },
     responses: {
       400: jsonError("Unsupported", [Code.EXPORT_ENTITY_UNSUPPORTED]),

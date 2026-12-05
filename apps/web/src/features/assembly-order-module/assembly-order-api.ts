@@ -17,6 +17,7 @@ import {
   useGetAssemblyOrder,
   useGetAssemblyOrderCostBreakdown,
   useGetAssemblyOrderReconciliation,
+  useGetAssemblyAbsorption,
   useGetAssemblyOrdersSummary,
   useGetAssemblyComponentUsage,
   useGetMyPermissions,
@@ -190,6 +191,20 @@ export function useAssemblyOrderCurrencyDigits(orgId: string): number {
 /* --------------------------------- reports -------------------------------- */
 
 export type AssemblyReportPeriod = { from?: string; to?: string }
+
+/** R5 absorbed versus actual. Read only. */
+export function useAssemblyAbsorption(orgId: string, period: AssemblyReportPeriod = {}) {
+  const query = useGetAssemblyAbsorption(orgId, {
+    from: period.from || undefined,
+    to: period.to || undefined,
+  })
+  return {
+    report: query.data?.data ?? null,
+    isLoading: query.isLoading,
+    isFetching: query.isFetching,
+    error: query.error,
+  }
+}
 
 export function useAssemblyOrdersSummary(orgId: string, period: AssemblyReportPeriod = {}) {
   const query = useGetAssemblyOrdersSummary(orgId, {

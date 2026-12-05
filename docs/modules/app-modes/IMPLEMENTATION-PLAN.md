@@ -1,3 +1,5 @@
+> **Superseded 2026-12-05:** Do not execute this fixed-registry phase plan. The current V1 order is [Business Applications IMPLEMENTATION-PLAN](../business-applications/IMPLEMENTATION-PLAN.md). Static P1 foundation #639 is retained as migration input; fixed-list RBAC/navigation phases are replaced by #735/#736. Preserved as historical context pending cleanup.
+
 # App Modes & Workspace Navigation — Implementation Plan
 
 > Companion: SPEC.md v1.0  

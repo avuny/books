@@ -1,9 +1,11 @@
 # App Modes & Workspace Navigation — Product and Technical Specification
 
 > Version: 1.0 · 2026-12-04  
-> Status: Proposed implementation baseline  
+> Status: Historical implementation baseline; runtime composition is superseded by Business Applications  
 > Platforms: Web and mobile (shared domain model; independent platform release)  
 > Scope: Cross-cutting application-shell capability
+
+> **Business Applications supersession (2026-12-05):** This document preserves the original App Modes problem statement, authorization invariants and repository audit. It is no longer the runtime source for the mode catalog. Business Application versions, platform-admin-created modes/sections, seed-owned application-module/widget catalogs, organization assignments, dynamic mode IDs and current implementation order are governed by [Business Applications SPEC](../business-applications/SPEC.md), [IMPLEMENTATION-PLAN](../business-applications/IMPLEMENTATION-PLAN.md), [PROGRESS](../business-applications/PROGRESS.md) and [TEST-PLAN](../business-applications/TEST-PLAN.md). The fixed seven-mode table, APP_MODES as runtime mode source, constant-only mode validation and per-organization mode editing must not be implemented as V1. Reuse merged #639/#645/#646/#648 where compatible; dynamic adaptation is #735 and #736.
 
 ## 0. Agent reading order and authority
 
@@ -195,7 +197,7 @@ Implementation rules:
 1. Extend permission catalog/type definitions with virtual mode/access.
 2. Keep mode out of MODULES because it is not a business resource, product suite, audit aggregate or database module.
 3. Type access:mode as a valid permission key.
-4. Validate each non-wildcard mode resourceId against APP_MODES. Reject unknown IDs. Keep retired IDs recognized as deprecated until their grants are safely migrated/removed.
+4. Validate a concrete mode resourceId against modes active in the target organization's assigned published applications. Contracts may validate identifier syntax; the server performs organization-aware existence/assignment checks. Keep retired IDs recognizable for migration.
 5. Reuse evaluate, canAccess, hasPermission and grantsAll unchanged in semantics.
 6. Add localized role-editor labels for resource mode and action access in English and Arabic.
 7. Ensure role catalog, API validator, role editor and system-role seed agree on the virtual resource.
@@ -745,3 +747,15 @@ The design adopts separation and navigation patterns, not another product's comp
 
 ---
 End of specification.
+
+
+## 14. Business Application runtime model (2026-12-05)
+
+- A Business Application version owns its App Mode configuration, sections, module assignments and widget assignments.
+- Application-module and widget catalogs remain code/seed-owned; platform admin composes only registered keys.
+- An organization may have multiple assigned published applications and one primary; effective modes are their union.
+- Mode IDs are database-backed stable identities, validated against the target organization's assigned published applications.
+- Global system roles remain global. No organization-specific mode statements are stored on shared role rows.
+- Tenant-side mode creation/customization is future scope, not V1.
+
+See [Business Applications SPEC](../business-applications/SPEC.md) for the complete current authority.

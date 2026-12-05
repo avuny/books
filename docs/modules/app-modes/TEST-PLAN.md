@@ -1,3 +1,5 @@
+> **Superseded for V1 composition 2026-12-05:** Current acceptance/test authority is [Business Applications TEST-PLAN](../business-applications/TEST-PLAN.md). Existing RBAC semantic tests remain regression coverage; fixed global mode-list tests must be replaced by organization-assigned mode tests.
+
 # TEST-PLAN — App Modes & Workspace Navigation
 
 > Companion: SPEC.md and IMPLEMENTATION-PLAN.md  
