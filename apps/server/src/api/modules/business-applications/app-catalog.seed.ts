@@ -15,8 +15,13 @@ import {
 } from "@avuny/db"
 
 export interface AppCatalogSeedSummary {
-  /** `unchanged` when the code catalog hash matches the current snapshot. */
-  status: "unchanged" | "created"
+  /**
+   * `unchanged` when the code catalog hash matches the current snapshot.
+   * `reinstated` when the hash matches an OLDER generation (a revert or a
+   * re-landed catalog): the existing immutable row becomes current again
+   * instead of colliding on the unique version.
+   */
+  status: "unchanged" | "created" | "reinstated"
   version: string
   snapshotId: string
   modules: number
@@ -62,6 +67,35 @@ export async function syncAppCatalogSnapshots(
         snapshotId: current.id,
         modules: current.moduleCount,
         widgets: current.widgetCount,
+        carriedRetired: 0,
+      }
+    }
+
+    // A hash the catalog has seen before (revert PR, re-landed feature) must
+    // not collide on the unique version: reuse the immutable generation and
+    // move the current pointer back to it.
+    const [existing] = await tx
+      .select()
+      .from(appCatalogSnapshots)
+      .where(eq(appCatalogSnapshots.version, version))
+      .limit(1)
+    if (existing) {
+      if (current) {
+        await tx
+          .update(appCatalogSnapshots)
+          .set({ isCurrent: false })
+          .where(eq(appCatalogSnapshots.id, current.id))
+      }
+      await tx
+        .update(appCatalogSnapshots)
+        .set({ isCurrent: true })
+        .where(eq(appCatalogSnapshots.id, existing.id))
+      return {
+        status: "reinstated",
+        version,
+        snapshotId: existing.id,
+        modules: existing.moduleCount,
+        widgets: existing.widgetCount,
         carriedRetired: 0,
       }
     }

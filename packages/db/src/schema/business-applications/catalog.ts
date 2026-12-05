@@ -7,6 +7,7 @@ import {
   pgTable,
   text,
   uniqueIndex,
+  uuid,
 } from "drizzle-orm/pg-core"
 import { pk, timestamps } from "../_helpers.js"
 
@@ -57,7 +58,7 @@ export const appCatalogSnapshotModules = pgTable(
   "app_catalog_snapshot_modules",
   {
     id: pk(),
-    snapshotId: text("snapshot_id")
+    snapshotId: uuid("snapshot_id")
       .notNull()
       .references(() => appCatalogSnapshots.id, { onDelete: "restrict" }),
     /** Stable namespaced catalog key (general.items). */
@@ -88,7 +89,7 @@ export const appCatalogSnapshotWidgets = pgTable(
   "app_catalog_snapshot_widgets",
   {
     id: pk(),
-    snapshotId: text("snapshot_id")
+    snapshotId: uuid("snapshot_id")
       .notNull()
       .references(() => appCatalogSnapshots.id, { onDelete: "restrict" }),
     key: text("key").notNull(),
