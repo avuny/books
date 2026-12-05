@@ -412,6 +412,37 @@ export const CancelExpenseClaimSchema = z.object({
 })
 export type CancelExpenseClaimInput = z.infer<typeof CancelExpenseClaimSchema>
 
+/**
+ * ExpenseClaimDtoSchema — the stored claim (expenses SPEC §3).
+ * `totalAmountMinor` is the sum of the claim's lines, computed by
+ * the service at write time (leave `days_computed` precedent); it is
+ * never sent by the client and never edited directly. `lines` are
+ * embedded in the DTO so one read shows the whole claim.
+ * `requestedBy` is the caller, set by the service, never by the
+ * client. `reimbursedAt` / `reimbursementMethod` are null until the
+ * claim is REIMBURSED.
+ */
+export const ExpenseClaimDtoSchema = z.object({
+  id: z.string().uuid(),
+  orgId: z.string().uuid(),
+  employeeId: z.string().uuid(),
+  currency: ExpenseCurrencySchema,
+  totalAmountMinor: ExpenseAmountMinorSchema,
+  status: ExpenseClaimStatusSchema,
+  lines: z.array(ExpenseClaimLineDtoSchema),
+  note: z.string().nullable(),
+  requestedBy: z.string().uuid(),
+  decidedBy: z.string().uuid().nullable(),
+  decidedAt: z.string().datetime().nullable(),
+  decisionNote: z.string().nullable(),
+  reimbursedAt: z.string().datetime().nullable(),
+  reimbursementMethod: ExpenseReimbursementMethodSchema.nullable(),
+  createdAt: z.string().datetime(),
+  updatedAt: z.string().datetime(),
+  deletedAt: z.string().datetime().nullable(),
+})
+export type ExpenseClaimDto = z.infer<typeof ExpenseClaimDtoSchema>
+
 export const CancelExpenseClaimResponseSchema = z.object({
   claim: ExpenseClaimDtoSchema,
 })
@@ -460,37 +491,6 @@ export const ExpenseClaimOffsetListQuerySchema = z.object({
 export type ExpenseClaimOffsetListQuery = z.infer<
   typeof ExpenseClaimOffsetListQuerySchema
 >
-
-/**
- * ExpenseClaimDtoSchema — the stored claim (expenses SPEC §3).
- * `totalAmountMinor` is the sum of the claim's lines, computed by
- * the service at write time (leave `days_computed` precedent); it is
- * never sent by the client and never edited directly. `lines` are
- * embedded in the DTO so one read shows the whole claim.
- * `requestedBy` is the caller, set by the service, never by the
- * client. `reimbursedAt` / `reimbursementMethod` are null until the
- * claim is REIMBURSED.
- */
-export const ExpenseClaimDtoSchema = z.object({
-  id: z.string().uuid(),
-  orgId: z.string().uuid(),
-  employeeId: z.string().uuid(),
-  currency: ExpenseCurrencySchema,
-  totalAmountMinor: ExpenseAmountMinorSchema,
-  status: ExpenseClaimStatusSchema,
-  lines: z.array(ExpenseClaimLineDtoSchema),
-  note: z.string().nullable(),
-  requestedBy: z.string().uuid(),
-  decidedBy: z.string().uuid().nullable(),
-  decidedAt: z.string().datetime().nullable(),
-  decisionNote: z.string().nullable(),
-  reimbursedAt: z.string().datetime().nullable(),
-  reimbursementMethod: ExpenseReimbursementMethodSchema.nullable(),
-  createdAt: z.string().datetime(),
-  updatedAt: z.string().datetime(),
-  deletedAt: z.string().datetime().nullable(),
-})
-export type ExpenseClaimDto = z.infer<typeof ExpenseClaimDtoSchema>
 
 export const ExpenseClaimOffsetListResponseSchema = z.object({
   items: z.array(ExpenseClaimDtoSchema),
@@ -584,6 +584,36 @@ export const CancelExpenseAdvanceSchema = z.object({
 export type CancelExpenseAdvanceInput = z.infer<
   typeof CancelExpenseAdvanceSchema
 >
+
+/**
+ * ExpenseAdvanceDtoSchema — the stored advance (expenses SPEC §3).
+ * `balanceMinor` is `amountMinor - settledAmountMinor`, computed by
+ * the service at read time; it is never stored. `givenAt` is null
+ * until the advance is GIVEN; `settledAt` is null until it is
+ * SETTLED (recovery through payroll sets the status to RECOVERED
+ * and is recorded by the payroll run, not by this module).
+ */
+export const ExpenseAdvanceDtoSchema = z.object({
+  id: z.string().uuid(),
+  orgId: z.string().uuid(),
+  employeeId: z.string().uuid(),
+  amountMinor: ExpenseAmountMinorSchema,
+  settledAmountMinor: ExpenseNonNegativeAmountMinorSchema,
+  balanceMinor: ExpenseNonNegativeAmountMinorSchema,
+  currency: ExpenseCurrencySchema,
+  purpose: z.string(),
+  status: ExpenseAdvanceStatusSchema,
+  requestedBy: z.string().uuid(),
+  decidedBy: z.string().uuid().nullable(),
+  decidedAt: z.string().datetime().nullable(),
+  decisionNote: z.string().nullable(),
+  givenAt: z.string().datetime().nullable(),
+  settledAt: z.string().datetime().nullable(),
+  createdAt: z.string().datetime(),
+  updatedAt: z.string().datetime(),
+  deletedAt: z.string().datetime().nullable(),
+})
+export type ExpenseAdvanceDto = z.infer<typeof ExpenseAdvanceDtoSchema>
 
 export const CancelExpenseAdvanceResponseSchema = z.object({
   advance: ExpenseAdvanceDtoSchema,
@@ -680,36 +710,6 @@ export const ExpenseAdvanceOffsetListQuerySchema = z.object({
 export type ExpenseAdvanceOffsetListQuery = z.infer<
   typeof ExpenseAdvanceOffsetListQuerySchema
 >
-
-/**
- * ExpenseAdvanceDtoSchema — the stored advance (expenses SPEC §3).
- * `balanceMinor` is `amountMinor - settledAmountMinor`, computed by
- * the service at read time; it is never stored. `givenAt` is null
- * until the advance is GIVEN; `settledAt` is null until it is
- * SETTLED (recovery through payroll sets the status to RECOVERED
- * and is recorded by the payroll run, not by this module).
- */
-export const ExpenseAdvanceDtoSchema = z.object({
-  id: z.string().uuid(),
-  orgId: z.string().uuid(),
-  employeeId: z.string().uuid(),
-  amountMinor: ExpenseAmountMinorSchema,
-  settledAmountMinor: ExpenseNonNegativeAmountMinorSchema,
-  balanceMinor: ExpenseNonNegativeAmountMinorSchema,
-  currency: ExpenseCurrencySchema,
-  purpose: z.string(),
-  status: ExpenseAdvanceStatusSchema,
-  requestedBy: z.string().uuid(),
-  decidedBy: z.string().uuid().nullable(),
-  decidedAt: z.string().datetime().nullable(),
-  decisionNote: z.string().nullable(),
-  givenAt: z.string().datetime().nullable(),
-  settledAt: z.string().datetime().nullable(),
-  createdAt: z.string().datetime(),
-  updatedAt: z.string().datetime(),
-  deletedAt: z.string().datetime().nullable(),
-})
-export type ExpenseAdvanceDto = z.infer<typeof ExpenseAdvanceDtoSchema>
 
 export const ExpenseAdvanceOffsetListResponseSchema = z.object({
   items: z.array(ExpenseAdvanceDtoSchema),
@@ -815,6 +815,62 @@ export const CancelExpenseLoanSchema = z.object({
 })
 export type CancelExpenseLoanInput = z.infer<typeof CancelExpenseLoanSchema>
 
+/**
+ * ExpenseLoanInstallmentDtoSchema — one payroll deduction line
+ * (expenses SPEC §3, §4 R3). Installments are created by the
+ * service at approval, never by the client; a payroll run marks an
+ * installment PAID in the same transaction as its approval, and
+ * records the run in `payrollRunId`. The schedule is append-only:
+ * installments are never edited or deleted (H8) — a correction is a
+ * new loan decision, not a rewritten row.
+ */
+export const ExpenseLoanInstallmentDtoSchema = z.object({
+  id: z.string().uuid(),
+  orgId: z.string().uuid(),
+  loanId: z.string().uuid(),
+  sequence: z.number().int().min(1),
+  dueDate: ExpenseDateSchema,
+  amountMinor: ExpenseAmountMinorSchema,
+  status: ExpenseLoanInstallmentStatusSchema,
+  paidAt: z.string().datetime().nullable(),
+  payrollRunId: z.string().uuid().nullable(),
+  createdAt: z.string().datetime(),
+  updatedAt: z.string().datetime(),
+})
+export type ExpenseLoanInstallmentDto = z.infer<
+  typeof ExpenseLoanInstallmentDtoSchema
+>
+
+/**
+ * ExpenseLoanDtoSchema — the stored loan (expenses SPEC §3).
+ * `outstandingMinor` is the principal minus the PAID installments,
+ * computed by the service at read time; it is never stored.
+ * `installments` are embedded in the DTO so one read shows the
+ * whole schedule. `disbursedAt` is null until the loan is DISBURSED.
+ */
+export const ExpenseLoanDtoSchema = z.object({
+  id: z.string().uuid(),
+  orgId: z.string().uuid(),
+  employeeId: z.string().uuid(),
+  principalMinor: ExpenseAmountMinorSchema,
+  outstandingMinor: ExpenseNonNegativeAmountMinorSchema,
+  currency: ExpenseCurrencySchema,
+  purpose: z.string(),
+  installmentCount: z.number().int(),
+  status: ExpenseLoanStatusSchema,
+  installments: z.array(ExpenseLoanInstallmentDtoSchema),
+  firstDueDate: ExpenseDateSchema,
+  requestedBy: z.string().uuid(),
+  decidedBy: z.string().uuid().nullable(),
+  decidedAt: z.string().datetime().nullable(),
+  decisionNote: z.string().nullable(),
+  disbursedAt: z.string().datetime().nullable(),
+  createdAt: z.string().datetime(),
+  updatedAt: z.string().datetime(),
+  deletedAt: z.string().datetime().nullable(),
+})
+export type ExpenseLoanDto = z.infer<typeof ExpenseLoanDtoSchema>
+
 export const CancelExpenseLoanResponseSchema = z.object({
   loan: ExpenseLoanDtoSchema,
 })
@@ -858,32 +914,6 @@ export type ExpenseLoanOffsetListQuery = z.infer<
   typeof ExpenseLoanOffsetListQuerySchema
 >
 
-/**
- * ExpenseLoanInstallmentDtoSchema — one payroll deduction line
- * (expenses SPEC §3, §4 R3). Installments are created by the
- * service at approval, never by the client; a payroll run marks an
- * installment PAID in the same transaction as its approval, and
- * records the run in `payrollRunId`. The schedule is append-only:
- * installments are never edited or deleted (H8) — a correction is a
- * new loan decision, not a rewritten row.
- */
-export const ExpenseLoanInstallmentDtoSchema = z.object({
-  id: z.string().uuid(),
-  orgId: z.string().uuid(),
-  loanId: z.string().uuid(),
-  sequence: z.number().int().min(1),
-  dueDate: ExpenseDateSchema,
-  amountMinor: ExpenseAmountMinorSchema,
-  status: ExpenseLoanInstallmentStatusSchema,
-  paidAt: z.string().datetime().nullable(),
-  payrollRunId: z.string().uuid().nullable(),
-  createdAt: z.string().datetime(),
-  updatedAt: z.string().datetime(),
-})
-export type ExpenseLoanInstallmentDto = z.infer<
-  typeof ExpenseLoanInstallmentDtoSchema
->
-
 export const ExpenseLoanInstallmentOffsetListQuerySchema = z.object({
   ...ListQueryBase,
   status: ExpenseLoanInstallmentStatusSchema.optional(),
@@ -901,36 +931,6 @@ export const ExpenseLoanInstallmentOffsetListResponseSchema = z.object({
 export type ExpenseLoanInstallmentOffsetListResponse = z.infer<
   typeof ExpenseLoanInstallmentOffsetListResponseSchema
 >
-
-/**
- * ExpenseLoanDtoSchema — the stored loan (expenses SPEC §3).
- * `outstandingMinor` is the principal minus the PAID installments,
- * computed by the service at read time; it is never stored.
- * `installments` are embedded in the DTO so one read shows the
- * whole schedule. `disbursedAt` is null until the loan is DISBURSED.
- */
-export const ExpenseLoanDtoSchema = z.object({
-  id: z.string().uuid(),
-  orgId: z.string().uuid(),
-  employeeId: z.string().uuid(),
-  principalMinor: ExpenseAmountMinorSchema,
-  outstandingMinor: ExpenseNonNegativeAmountMinorSchema,
-  currency: ExpenseCurrencySchema,
-  purpose: z.string(),
-  installmentCount: z.number().int(),
-  status: ExpenseLoanStatusSchema,
-  installments: z.array(ExpenseLoanInstallmentDtoSchema),
-  firstDueDate: ExpenseDateSchema,
-  requestedBy: z.string().uuid(),
-  decidedBy: z.string().uuid().nullable(),
-  decidedAt: z.string().datetime().nullable(),
-  decisionNote: z.string().nullable(),
-  disbursedAt: z.string().datetime().nullable(),
-  createdAt: z.string().datetime(),
-  updatedAt: z.string().datetime(),
-  deletedAt: z.string().datetime().nullable(),
-})
-export type ExpenseLoanDto = z.infer<typeof ExpenseLoanDtoSchema>
 
 export const ExpenseLoanOffsetListResponseSchema = z.object({
   items: z.array(ExpenseLoanDtoSchema),
