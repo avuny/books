@@ -21,6 +21,7 @@ import type {
   ProfileChangeRequestDto,
   ProfileChangeRequestOffsetListResponse,
 } from "@avuny/contracts/self-service"
+import { RoleErrorCode } from "@avuny/contracts"
 import { SelfServiceErrorCode } from "@avuny/contracts/self-service"
 import { LeaveErrorCode } from "@avuny/contracts/leave"
 import { AttendanceErrorCode } from "@avuny/contracts/attendance"
@@ -678,7 +679,7 @@ describe("self-service routes (integration)", { timeout: 120_000 }, () => {
       )
     })
 
-    it("reads another tenant's request as 404 and lists nothing cross-tenant (H14)", async () => {
+    it("rejects another tenant's request, reads a foreign id as 404, and lists nothing cross-tenant (H14)", async () => {
       const first = await createHrTenant()
       const second = await createHrTenant()
       const employee = await createLinkedOwner(first.owner, first.org)
@@ -686,9 +687,23 @@ describe("self-service routes (integration)", { timeout: 120_000 }, () => {
         org: first.org,
         employeeId: employee.id,
       })
+      // A user outside the organization is rejected on the read
+      // (D-EMP-5 permission first): 403, not 404 — the permission
+      // check fails identically for a nonexistent org, so nothing
+      // about the request leaks.
       expectFailure(
         await second.owner.api.get(
           `${base(first.org.id)}/profile-change-requests/${requestId}`
+        ),
+        403,
+        RoleErrorCode.ROLE_PERMISSION_DENIED
+      )
+      // The same foreign id guessed through the actor's OWN org reads
+      // as 404: the org-scoped lookup finds nothing in the second
+      // tenant (tenant isolation).
+      expectFailure(
+        await second.owner.api.get(
+          `${base(second.org.id)}/profile-change-requests/${requestId}`
         ),
         404,
         SelfServiceErrorCode.HR_SELF_PROFILE_CHANGE_REQUEST_NOT_FOUND
