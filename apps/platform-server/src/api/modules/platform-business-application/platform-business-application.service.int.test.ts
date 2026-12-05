@@ -1,6 +1,15 @@
-import { beforeEach, describe, expect, it } from "vitest"
-import { asc, eq } from "@avuny/db"
+import { afterAll, beforeEach, describe, expect, it } from "vitest"
+import { and, asc, eq } from "@avuny/db"
 import {
+  APP_MODULE_CATALOG,
+  APP_WIDGET_CATALOG,
+} from "@avuny/contracts/app-catalog"
+import { PLATFORM_AUDIT_ACTIONS } from "@avuny/contracts/platform-admin"
+import {
+  appCatalogSnapshotModules,
+  appCatalogSnapshots,
+  appCatalogSnapshotWidgets,
+  platformAuditEvents,
   businessApplicationVersions,
   platformAdmins,
   type PlatformAdmin,
@@ -27,6 +36,40 @@ const ctx = { ipAddress: "127.0.0.1" } as never
 // Application keys are globally unique and the BA tables are not reset between
 // files, so every run uses its own key suffix.
 const run = Date.now().toString(36)
+
+/** Seeds a fresh CURRENT catalog snapshot generation (SPEC 5.3) from code. */
+const seedCurrentSnapshot = async () => {
+  await db
+    .update(appCatalogSnapshots)
+    .set({ isCurrent: false })
+    .where(eq(appCatalogSnapshots.isCurrent, true))
+  const [snap] = await db
+    .insert(appCatalogSnapshots)
+    .values({
+      version: `ba-int-${run}-${Math.random().toString(36).slice(2)}`,
+      moduleCount: APP_MODULE_CATALOG.length,
+      widgetCount: APP_WIDGET_CATALOG.length,
+      isCurrent: true,
+    })
+    .returning()
+  await db.insert(appCatalogSnapshotModules).values(
+    APP_MODULE_CATALOG.map((m) => ({
+      snapshotId: snap!.id,
+      key: m.key,
+      status: m.status === "retired" ? "retired" : "released",
+      entry: m,
+    }))
+  )
+  await db.insert(appCatalogSnapshotWidgets).values(
+    APP_WIDGET_CATALOG.map((w) => ({
+      snapshotId: snap!.id,
+      key: w.key,
+      status: w.status === "retired" ? "retired" : "released",
+      entry: w,
+    }))
+  )
+  return snap!
+}
 
 const makeAdmin = async () => {
   const [admin] = await db
@@ -84,8 +127,29 @@ const versionsOf = (applicationId: string) =>
     .orderBy(asc(businessApplicationVersions.createdAt))
 
 describe("business application version state machine (integration)", () => {
+  let previousCurrent: string | undefined
   beforeEach(async () => {
     await resetPlatformTables(db)
+    previousCurrent ??= (
+      await db
+        .select()
+        .from(appCatalogSnapshots)
+        .where(eq(appCatalogSnapshots.isCurrent, true))
+    )[0]?.id
+    await seedCurrentSnapshot()
+  })
+
+  afterAll(async () => {
+    // Hand the current pointer back to the generation that was current before.
+    await db
+      .update(appCatalogSnapshots)
+      .set({ isCurrent: false })
+      .where(eq(appCatalogSnapshots.isCurrent, true))
+    if (previousCurrent)
+      await db
+        .update(appCatalogSnapshots)
+        .set({ isCurrent: true })
+        .where(eq(appCatalogSnapshots.id, previousCurrent))
   })
 
   it("a happy publish assigns version 1 and the second publish assigns 2", async () => {
@@ -214,5 +278,75 @@ describe("business application version state machine (integration)", () => {
     expect(retireAgain.success).toBe(false)
     if (!retireAgain.success)
       expect(retireAgain.error).toBe("VERSION_NOT_PUBLISHED")
+  })
+  it("publish pins the current snapshot id on the version and in the audit row", async () => {
+    const admin = await makeAdmin()
+    const { application } = await makeApp(admin, `ledger-pin-${run}`)
+    await addDefaultMode(admin, application.id)
+    const draft = (await versionsOf(application.id)).find(
+      (v) => v.status === "draft"
+    )!
+    const [current] = await db
+      .select()
+      .from(appCatalogSnapshots)
+      .where(eq(appCatalogSnapshots.isCurrent, true))
+
+    const published = await publishVersion(
+      db,
+      admin,
+      application.id,
+      draft.id,
+      { reason: "pin" },
+      ctx
+    )
+    expect(published.success).toBe(true)
+    if (!published.success) return
+    expect(published.data.version.catalogSnapshotId).toBe(current!.id)
+
+    const [row] = await db
+      .select()
+      .from(businessApplicationVersions)
+      .where(eq(businessApplicationVersions.id, draft.id))
+    expect(row!.catalogSnapshotId).toBe(current!.id)
+
+    const [audit] = await db
+      .select()
+      .from(platformAuditEvents)
+      .where(
+        and(
+          eq(platformAuditEvents.resourceId, draft.id),
+          eq(
+            platformAuditEvents.action,
+            PLATFORM_AUDIT_ACTIONS.BA_VERSION_PUBLISHED as never
+          )
+        )
+      )
+    expect(audit!.after?.catalogSnapshotId).toBe(current!.id)
+  })
+
+  it("refuses to publish with 409 CATALOG_SNAPSHOT_MISSING when no snapshot is current", async () => {
+    const admin = await makeAdmin()
+    const { application } = await makeApp(admin, `ledger-nosnap-${run}`)
+    await addDefaultMode(admin, application.id)
+    const draft = (await versionsOf(application.id)).find(
+      (v) => v.status === "draft"
+    )!
+    await db
+      .update(appCatalogSnapshots)
+      .set({ isCurrent: false })
+      .where(eq(appCatalogSnapshots.isCurrent, true))
+
+    const result = await publishVersion(
+      db,
+      admin,
+      application.id,
+      draft.id,
+      { reason: "no snapshot" },
+      ctx
+    )
+    expect(result.success).toBe(false)
+    if (!result.success) expect(result.error).toBe("CATALOG_SNAPSHOT_MISSING")
+    const [row] = await versionsOf(application.id)
+    expect(row!.status).toBe("draft")
   })
 })
