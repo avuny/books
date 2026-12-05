@@ -65,7 +65,19 @@ test.describe("warehouses import update mode (real browser, real API, real datab
       const wanted = fill(t("import.run.created"), {
         count: mode === "UPSERT" ? 1 : 0,
       })
-      expect(await page.locator("main").last().innerText()).toContain(wanted)
+      const summary = await page.locator("main").last().innerText()
+      let rejected = ""
+      if (summary.includes("Download rejected rows")) {
+        const [dl] = await Promise.all([
+          page.waitForEvent("download"),
+          page.getByText("Download rejected rows").click(),
+        ])
+        const path = await dl.path()
+        rejected = (await import("node:fs")).readFileSync(path, "utf8")
+      }
+      expect(summary + "\n--- rejected rows ---\n" + rejected).toContain(
+        wanted
+      )
       await expect(
         page.getByText(fill(t("import.run.updated"), { count: 1 }))
       ).toBeVisible()
