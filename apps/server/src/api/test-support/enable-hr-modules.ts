@@ -15,6 +15,9 @@ import { loadTestEnv } from "./env.js"
 // hr_attendance is enabled too because hr_leave depends on it
 // (PRODUCT_MODULES: hr_leave dependsOn hr_core + hr_attendance), so the
 // resolver can only report hr_leave `enabled` when all three are on.
+// hr_expenses (dependsOn hr_core) and accounting are enabled as well so
+// the expenses journeys can post journals; the resolver reports each
+// module `enabled` only when its own dependencies are on.
 //
 // Safety: loadTestEnv() refuses to run unless TEST_DATABASE_URL points at a
 // local test database (localhost / db.localtest.me, database name containing
@@ -23,8 +26,10 @@ loadTestEnv()
 
 const { db } = await import("../db.js")
 const {
+  enableAccounting,
   enableHrAttendance,
   enableHrCore,
+  enableHrExpenses,
   enableHrLeave,
 } = await import("./factories.js")
 const { recomputeEntitlements } = await import("@avuny/entitlements")
@@ -43,13 +48,21 @@ if (
 await enableHrCore(orgId)
 await enableHrAttendance(orgId)
 await enableHrLeave(orgId)
+await enableHrExpenses(orgId)
+await enableAccounting(orgId)
 
 const { snapshot } = await recomputeEntitlements(db, orgId, {
-  cause: "e2e_enable_hr_leave",
+  cause: "e2e_enable_hr_modules",
   reason: "Playwright e2e arrange step: enable HR modules for the test org",
 })
 
-const modules = ["hr_core", "hr_attendance", "hr_leave"] as const
+const modules = [
+  "hr_core",
+  "hr_attendance",
+  "hr_leave",
+  "hr_expenses",
+  "accounting",
+] as const
 const states = modules.map((k) => `${k}=${snapshot.modules[k]?.state}`)
 if (modules.some((k) => snapshot.modules[k]?.state !== "enabled")) {
   console.error(
