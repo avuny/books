@@ -24,6 +24,13 @@ export const BA_SECTION_KEY_MAX_LENGTH = 60
 export const BA_LABEL_MAX_LENGTH = 80
 export const BA_DESCRIPTION_MAX_LENGTH = 280
 
+/**
+ * Key of the General Business application the existing-organization backfill
+ * pins (BA-D1). The application and its published version are created through
+ * the platform editor; the backfill refuses to run without them.
+ */
+export const BA_GENERAL_BUSINESS_KEY = "general-business"
+
 /* ---------- lifecycle ---------- */
 
 /** Application lifecycle. Retired is terminal; archived can return to active. */
@@ -85,6 +92,7 @@ export const PlatformBusinessApplicationErrorCode = {
   ORG_ASSIGNMENT_NOT_FOUND: "ORG_ASSIGNMENT_NOT_FOUND",
   PRIMARY_REQUIRED: "PRIMARY_REQUIRED",
   NO_PREVIOUS_PIN: "NO_PREVIOUS_PIN",
+  GENERAL_BUSINESS_NOT_PUBLISHED: "GENERAL_BUSINESS_NOT_PUBLISHED",
 } as const
 export type PlatformBusinessApplicationErrorCode =
   (typeof PlatformBusinessApplicationErrorCode)[keyof typeof PlatformBusinessApplicationErrorCode]
@@ -516,3 +524,31 @@ export const BaMigrateResultSchema = z.object({
   ),
 })
 export type BaMigrateResult = z.infer<typeof BaMigrateResultSchema>
+
+/* ---------- General Business backfill (#734, BA-D1) ---------- */
+
+export const BaBackfillReportSchema = z.object({
+  dryRun: z.boolean(),
+  applicationKey: z.string(),
+  versionId: z.string().uuid(),
+  versionNumber: z.number().int().nullable(),
+  /** Organizations with no assignment at all: the only ones the backfill touches. */
+  eligibleOrganizationIds: z.array(z.string().uuid()),
+  /** Applied this run (always 0 on a dry run). */
+  assigned: z.number().int(),
+  /** Organizations that already have any assignment row. Never changed. */
+  skippedWithAssignments: z.number().int(),
+})
+export type BaBackfillReport = z.infer<typeof BaBackfillReportSchema>
+
+export const BaBackfillRollbackReportSchema = z.object({
+  dryRun: z.boolean(),
+  /** Backfill rows that were still untouched and are (or would be) removed. */
+  removableOrganizationIds: z.array(z.string().uuid()),
+  removed: z.number().int(),
+  /** Backfill rows an admin changed since (re-pinned, other apps added): left alone. */
+  keptModified: z.number().int(),
+})
+export type BaBackfillRollbackReport = z.infer<
+  typeof BaBackfillRollbackReportSchema
+>
