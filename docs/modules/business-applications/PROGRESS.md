@@ -7,13 +7,13 @@
 | Plan | IMPLEMENTATION-PLAN.md |
 | Tests | TEST-PLAN.md |
 | Last updated | 2026-12-05 |
-| Current phase | Documentation review / P0 |
+| Current phase | P1 — code-owned catalog and seed snapshots |
 | Implementation done | 0 / 9 phases |
-| Gates passed | 0 / 10 |
+| Gates passed | 1 / 10 (P0 audit) |
 
 ## Status and resume protocol
 
-This is a **Proposed docs-only baseline**. No application code, schema, seed, organization assignment, role migration or platform UI has been implemented by this initiative.
+The documentation baseline (PR #737) and the P0 repository audit (PR #748, `AUDIT-P0.md`) are merged. The audit is complete and accepted as the planning evidence base (#618 acceptance comment, 2026-12-05 10:19 EET). No application code, schema, seed, organization assignment, role migration or platform UI has been implemented by this initiative yet.
 
 Resume:
 1. Read root AGENTS.md, docs/WORK-TRACKING.md, .agents/rules/70-bot-coordination.md and relevant package/app AGENTS.md.
@@ -26,13 +26,13 @@ Legend: [ ] todo · [~] in progress · [x] done · [blocked] blocked · [-] not 
 
 ## Next action
 
-> **P0-01 (#618)** — Audit current App Modes, resource/product registries, dashboard/widget catalog, role implementation, platform admin patterns, organization provisioning and multi-industry proposal. The docs PR must merge before implementation starts.
+> **P1 (#732)** — Fill `APP_MODULE_CATALOG` and `APP_WIDGET_CATALOG` (`packages/contracts/src/app-catalog/`, contracts slice merged in PR #746) from the audit's mapping: initial General Business seed list = the `ga` modes' `ready.web` destinations plus the global destinations (AUDIT-P0 §9, BA-D7). Catalog contracts precede the seed snapshot; see IMPLEMENTATION-PLAN P1.
 
 ## Delivery issue map
 
 | Phase | Issue | Outcome | Status |
 |---|---:|---|---|
-| P0 | #618 | Current catalog/mode/RBAC/assignment audit | [ ] |
+| P0 | #618 | Current catalog/mode/RBAC/assignment audit | [x] PR #748, accepted 2026-12-05 |
 | P1 | #732 | Code-owned module/widget catalog and seed snapshots | [ ] |
 | P2 | #733 | Platform Business Application editor and versions | [ ] |
 | P3 | #734 | Organization assignments and version pins | [ ] |
@@ -47,7 +47,7 @@ Legend: [ ] todo · [~] in progress · [x] done · [blocked] blocked · [-] not 
 
 | Phase | Tasks | Gate | Status |
 |---|---:|---|---|
-| P0 Audit | 8 | Existing code/data and migration verified | [ ] |
+| P0 Audit | 8 | Existing code/data and migration verified | [x] AUDIT-P0.md |
 | P1 Catalog | 7 | Code-owned snapshot reproducible and seed-safe | [ ] |
 | P2 Platform admin | 8 | Valid draft publishes immutably | [ ] |
 | P3 Org assignment | 7 | Multiple pinned apps and primary fallback work | [ ] |
@@ -69,13 +69,15 @@ Legend: [ ] todo · [~] in progress · [x] done · [blocked] blocked · [-] not 
 
 ## P0 — Repository audit
 
-- [ ] P0-01 Read root/package/app guidance and related SaaS, Multi-Industry, App Modes and Dashboard specs.
-- [ ] P0-02 Audit merged static App Modes/RBAC PRs; identify reusable code vs fixed-mode assumptions.
-- [ ] P0-03 Audit MODULES, PRODUCT_MODULES, APP_MODES, SIDEBAR_TREE, widget catalog, routes and service enforcement.
-- [ ] P0-04 Audit platform admin registry, permissions, audit and DB patterns.
-- [ ] P0-05 Audit org provisioning, existing org population and industry presets.
-- [ ] P0-06 Audit role storage, global system roles, custom roles, cache and statement cap.
-- [ ] P0-07 Produce data model, API boundaries, seed, migration/backfill and rollback evidence.
+All evidence is in [AUDIT-P0.md](./AUDIT-P0.md) (PR #748; section references below).
+
+- [x] P0-01 Read root/package/app guidance and related SaaS, Multi-Industry, App Modes and Dashboard specs.
+- [x] P0-02 Audit merged static App Modes/RBAC PRs; identify reusable code vs fixed-mode assumptions. (§1 keep/change/remove)
+- [x] P0-03 Audit MODULES, PRODUCT_MODULES, APP_MODES, SIDEBAR_TREE, widget catalog, routes and service enforcement. (§2, corrected post-#723 gate table)
+- [x] P0-04 Audit platform admin registry, permissions, audit and DB patterns. (§6)
+- [x] P0-05 Audit org provisioning, existing org population and industry presets. (§4, §5)
+- [x] P0-06 Audit role storage, global system roles, custom roles, cache and statement cap. (§7)
+- [x] P0-07 Produce data model, API boundaries, seed, migration/backfill and rollback evidence. (§8, §9)
 - [x] P0-08 Complete owner decision review. Owner answered all eight questions on 2026-12-05; see the decision log below.
 
 ## Decision and deviation log
@@ -106,9 +108,10 @@ None. Implementation deviations require a dated entry before or in the same chan
 |---|---|---|---|
 | 2026-12-05 | Repository architecture | Inspected MODULES, PRODUCT_MODULES, APP_MODES, RBAC helpers, dashboard service, SaaS catalog sync, platform registry/admin and multi-industry spec | Findings included in proposed SPEC; no code/tests/migrations run |
 | 2026-12-05 | Issue tracking | Re-scoped #618, #622–#626; created #732–#736; closed static #619 completed and #620/#621 superseded | See tracker #626 |
+| 2026-12-05 | P0 repository audit | PR #748 merged `docs/modules/business-applications/AUDIT-P0.md` (head 6509f9b7, evidence base `dev` at 14c9b58d5); audit only, no code/schema/seed changes | Complete; accepted as the planning evidence base (#618 comment, 2026-12-05 10:19 EET) |
+| 2026-12-05 | Documentation baseline | PR #737 merged; SPEC cites the audit, ADR-2026-12-05 records BA-D1..BA-D11, DECISIONS-OPEN tracks BA-OPEN-1..4 | Baseline on dev |
 
 ## Blockers
 
-- Docs proposal must be reviewed and merged before implementation starts.
-- Viewer default mode discovery and initial General Business composition remain review items.
 - Gym/Dental modules are unavailable until their domain implementations and tests exist.
+- The existing-organization General Business backfill needs explicit owner approval before any production run (BA-OPEN-4 in DECISIONS-OPEN.md).
