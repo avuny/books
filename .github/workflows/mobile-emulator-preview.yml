@@ -272,17 +272,25 @@ jobs:
       # exist, `avdmanager create avd` fails fast inside the action
       # step with no log of its own. This step proves both, and
       # records the available devices for the next diagnosis.
+      # ldd must run with the emulator's own library dirs on the
+      # search path: the emulator bundles its Qt libraries under
+      # lib64/qt/lib and the launcher sets LD_LIBRARY_PATH before
+      # exec'ing QEMU, so a plain ldd reports bundled libs
+      # (libQt6GuiAndroidEmu.so.6, ...) as "not found" even though
+      # they resolve at runtime. Only libraries still missing with
+      # that path set are genuine system gaps (libpulse.so.0 was).
       - name: Verify the emulator binary and device definitions
         run: |
           AVDMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager"
           [ -x "$AVDMANAGER" ] || AVDMANAGER="avdmanager"
+          EMU_LD="$ANDROID_HOME/emulator/lib64:$ANDROID_HOME/emulator/lib64/qt/lib"
           {
             echo "== emulator binary =="
             ls -l "$ANDROID_HOME/emulator/emulator"
             "$ANDROID_HOME/emulator/emulator" -version 2>&1 | head -5
             echo "== missing shared libraries (qemu + emulator launcher) =="
-            ldd "$ANDROID_HOME/emulator/qemu/linux-x86_64/qemu-system-x86_64" 2>/dev/null | grep "not found" || echo "qemu: none missing"
-            ldd "$ANDROID_HOME/emulator/emulator" 2>/dev/null | grep "not found" || echo "emulator launcher: none missing"
+            LD_LIBRARY_PATH="$EMU_LD" ldd "$ANDROID_HOME/emulator/qemu/linux-x86_64/qemu-system-x86_64" 2>/dev/null | grep "not found" || echo "qemu: none missing"
+            LD_LIBRARY_PATH="$EMU_LD" ldd "$ANDROID_HOME/emulator/emulator" 2>/dev/null | grep "not found" || echo "emulator launcher: none missing"
             echo "== device definitions (pixel) =="
             "$AVDMANAGER" list device 2>&1 | grep -i -A 2 "pixel_7" || echo "NO pixel_7 device definition; available devices:"
             "$AVDMANAGER" list device 2>&1 | grep -i "id:" | head -20
@@ -290,8 +298,8 @@ jobs:
             ls "$ANDROID_HOME/system-images/android-34/google_apis/x86_64" | head -5
           } | tee preview-artifacts/emulator-check.txt
           test -x "$ANDROID_HOME/emulator/emulator"
-          MISSING_QEMU=$(ldd "$ANDROID_HOME/emulator/qemu/linux-x86_64/qemu-system-x86_64" 2>/dev/null | grep "not found" || true)
-          MISSING_EMU=$(ldd "$ANDROID_HOME/emulator/emulator" 2>/dev/null | grep "not found" || true)
+          MISSING_QEMU=$(LD_LIBRARY_PATH="$EMU_LD" ldd "$ANDROID_HOME/emulator/qemu/linux-x86_64/qemu-system-x86_64" 2>/dev/null | grep "not found" || true)
+          MISSING_EMU=$(LD_LIBRARY_PATH="$EMU_LD" ldd "$ANDROID_HOME/emulator/emulator" 2>/dev/null | grep "not found" || true)
           if [ -n "$MISSING_QEMU" ] || [ -n "$MISSING_EMU" ]; then
             echo "::error::emulator still misses shared libraries (qemu: $MISSING_QEMU; launcher: $MISSING_EMU) — install the owning apt packages before the emulator step."
             exit 1
