@@ -61,5 +61,13 @@ export const PLATFORM_AUDIT_ACTIONS = {
   INVOICE_VOIDED: "invoice_voided",
   PROVIDER_EVENT_REPLAYED: "provider_event_replayed",
   BANK_DETAILS_UPDATED: "bank_details_updated",
+  BA_APPLICATION_CREATED: "ba_application_created",
+  BA_APPLICATION_UPDATED: "ba_application_updated",
+  BA_APPLICATION_CLONED: "ba_application_cloned",
+  BA_APPLICATION_ARCHIVED: "ba_application_archived",
+  BA_APPLICATION_RETIRED: "ba_application_retired",
+  BA_DRAFT_UPDATED: "ba_draft_updated",
+  BA_VERSION_PUBLISHED: "ba_version_published",
+  BA_VERSION_RETIRED: "ba_version_retired",
   LEGAL_DETAILS_UPDATED: "legal_details_updated",
 } as const
