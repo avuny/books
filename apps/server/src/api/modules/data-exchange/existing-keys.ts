@@ -91,6 +91,19 @@ export function createMatchIds(db: DB) {
       }
       return map
     }
+    if (entity === "unit") {
+      // Org units and system units (an update row for a system unit is found here and then refused
+      // by the unit service, which owns the system-record rule). Symbols stay case-sensitive
+      // ("mL" vs "ml"); names compare case-insensitively.
+      const rows = await db.select({ id: units.id, name: units.name, symbol: units.symbol }).from(units).where(or(isNull(units.orgId), eq(units.orgId, orgId)))
+      const map = new Map<string, string>()
+      const put = (k: string, id: string) => map.set(k, map.has(k) && map.get(k) !== id ? AMBIGUOUS_MATCH : id)
+      for (const r of rows) {
+        put(`symbol:${r.symbol.trim()}`, r.id)
+        put(`name:${low(r.name)}`, r.id)
+      }
+      return map
+    }
     if (entity !== "item") return null
     const rows = await db.select({ id: items.id, name: items.name, sku: items.sku, barcode: items.barcode }).from(items).where(eq(items.orgId, orgId))
     const map = new Map<string, string>()

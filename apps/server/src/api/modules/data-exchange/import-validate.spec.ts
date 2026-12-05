@@ -158,3 +158,34 @@ describe("validateRow blank cells", () => {
     expect(r.issues[0]?.code).toBe("IMPORT_FIELD_INVALID")
   })
 })
+
+describe("validateRow unit match keys", () => {
+  // Units match by symbol (strong, case-sensitive) or name (weak), so an update row still finds
+  // the record when the other field changes. The composite natural key stays for duplicates.
+  const ids = new Map([
+    ["symbol:kg", "U1"],
+    ["name:kilogram", "U1"],
+    ["symbol:lb", "U2"],
+    ["name:pound", "U2"],
+  ])
+  it("a rename row finds the unit by symbol and validates against the partial schema", () => {
+    const r = validateRow({ ...base, mode: "UPSERT", cells: ["Kilogramme", "kg", ""], matchIds: ids })
+    expect(r.action).toBe("UPDATE")
+    expect(r.issues).toEqual([])
+  })
+  it("a re-symbol row finds the unit by name", () => {
+    const r = validateRow({ ...base, mode: "UPDATE_ONLY", cells: ["Pound", "lbm", ""], matchIds: ids })
+    expect(r.action).toBe("UPDATE")
+  })
+  it("an unknown unit creates on UPSERT and is rejected on UPDATE_ONLY", () => {
+    const cells = ["Ounce", "oz", "weight"]
+    expect(validateRow({ ...base, mode: "UPSERT", cells, matchIds: ids }).action).toBe("CREATE")
+    expect(validateRow({ ...base, mode: "UPDATE_ONLY", cells, matchIds: ids }).issues[0]?.code).toBe("IMPORT_NOT_FOUND")
+  })
+  it("a create-mode row whose symbol or name is taken is a duplicate, not a second record", () => {
+    const r = validateRow({ ...base, cells: ["Kilo", "kg", "weight"], matchIds: ids })
+    expect(r.issues[0]?.code).toBe("IMPORT_DUPLICATE_EXISTING")
+    const byName = validateRow({ ...base, cells: ["Kilogram", "kgr", "weight"], matchIds: ids })
+    expect(byName.issues[0]?.code).toBe("IMPORT_DUPLICATE_EXISTING")
+  })
+})
