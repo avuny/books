@@ -1,4 +1,14 @@
-import type { ActivityLogAction, PermissionKey, RoleErrorCode, SalesReturnErrorCode } from "@avuny/contracts"
+import type {
+  ActivityLogAction,
+  JournalEntryDto,
+  PermissionKey,
+  PostBusinessEventInput,
+  PostStockMovementInput,
+  RoleErrorCode,
+  SalesReturnErrorCode,
+  StockMovementDto,
+} from "@avuny/contracts"
+import type { Result } from "@avuny/utils"
 import type {
   NewSalesReturn,
   NewSalesReturnLine,
@@ -31,6 +41,7 @@ export interface DeliveryLineQuantities {
 
 /** One line of the delivery's own stock movement, in movement line order. */
 export interface IssuedMovementLine {
+  id: string
   lineNo: number
   itemId: string
   batchId: string | null
@@ -52,6 +63,85 @@ export interface SalesReturnListFilter {
   salesDeliveryId?: string
   from?: string
   to?: string
+}
+
+/** The outbound allocation a return line gives back, with the cost layers the delivery drew it from. */
+export interface AllocationCost {
+  id: string
+  quantity: string
+  batchId: string | null
+  allocations: { costLayerId: string; allocatedQty: string; allocatedValue: number }[]
+}
+
+/** A cost layer a posted return created, and what is left of it. */
+export interface ReturnLayer {
+  id: string
+  receivedQty: string
+  remainingQty: string
+  receivedValue: number
+  remainingValue: number
+}
+
+/** One movement line of a posted document, as the service needs it back from the movement module. */
+export interface PostedLine {
+  id: string
+  lineNo: number
+  quantity: string
+  batchId: string | null
+}
+
+/** The stock movement module, as this module uses it (SPEC R18). */
+export interface StockMovementPort {
+  post(
+    actorId: string | null,
+    orgId: string,
+    input: PostStockMovementInput,
+    tx?: Tx,
+    opts?: { engineCosted?: boolean }
+  ): Promise<Result<StockMovementDto, any>>
+  reverse(
+    actorId: string | null,
+    orgId: string,
+    movementId: string,
+    input?: { note?: string },
+    tx?: Tx
+  ): Promise<Result<StockMovementDto, any>>
+}
+
+/**
+ * Costing, as this module uses it. A restocked return is a value-in at the value it left with, one layer
+ * per allocation it gives back (R13, R31); reversing it takes those layers out again, and refuses when
+ * later stock movements consumed them (R28).
+ */
+export interface CostingPort {
+  createLayer(
+    input: {
+      orgId: string
+      itemId: string
+      batchId: string | null
+      movementLineId: string
+      qty: string
+      valueMinor: number
+      originCostLayerId: string
+      currency: string
+      receivedAt: Date
+    },
+    tx: Tx
+  ): Promise<void>
+  /** Consumes a layer whole against the reversing line, so the trail stays and the layer goes to zero. */
+  consumeLayer(input: { orgId: string; costLayerId: string; reversalLineId: string; qty: string; value: number }, tx: Tx): Promise<void>
+}
+
+/** Accounting, as this module uses it (R21 to R25). */
+export interface AccountingPort {
+  postBusinessEvent(actorId: string | null, orgId: string, event: PostBusinessEventInput, tx?: Tx): Promise<Result<JournalEntryDto, any>>
+  reverseJournalEntry(
+    actorId: string,
+    orgId: string,
+    id: string,
+    input: { date?: string; description?: string },
+    tx?: Tx
+  ): Promise<Result<JournalEntryDto, any>>
 }
 
 export interface SalesReturnRepository {
@@ -107,10 +197,20 @@ export interface SalesReturnRepository {
     excludeReturnId?: string | null,
     tx?: Tx
   ): Promise<Map<string, string>>
+  /** The cost layers behind each outbound allocation, in the order the delivery took them. */
+  allocationCosts(orgId: string, movementLineIds: readonly string[], tx?: Tx): Promise<Map<string, AllocationCost>>
+  /** The cost layers a movement's lines created, with what is left of each. */
+  layersOfMovementLines(orgId: string, movementLineIds: readonly string[], tx?: Tx): Promise<Map<string, ReturnLayer[]>>
+  setLineCost(orgId: string, lineId: string, costAmount: number, tx?: Tx): Promise<void>
+  /** R27: a credit note linked to this return that is not itself reversed. */
+  hasLiveCreditNote(orgId: string, salesReturnId: string, tx?: Tx): Promise<boolean>
 }
 
 export interface SalesReturnServiceDeps {
   repository: SalesReturnRepository
+  stockMovement: StockMovementPort
+  costing: CostingPort
+  accounting: AccountingPort
   permissions: {
     check(actor: { userId: string }, action: PermissionKey, scope: { resourceId: string; orgId: string }): Promise<boolean>
   }

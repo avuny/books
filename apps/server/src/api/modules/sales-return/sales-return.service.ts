@@ -2,10 +2,12 @@ import { randomUUID } from "node:crypto"
 import {
   SALES_RETURN_AUDIT_EVENTS,
   SALES_RETURN_NUMBER_PAD,
+  SALES_RETURN_SOURCE_TYPE,
   SALES_RETURN_NUMBER_PREFIX,
   SalesReturnErrorCode as Err,
   RoleErrorCode,
   addQty,
+  allocationPortions,
   cmpQty,
   fitsReturnable,
   isPositiveQty,
@@ -15,6 +17,7 @@ import {
   type ActivityLogAction,
   type CreateSalesReturnInput,
   type ReturnableDeliveryLinesResponse,
+  type ReverseSalesReturnInput,
   type SalesReturnDto,
   type SalesReturnLineInput,
   type SalesReturnListResponse,
@@ -34,6 +37,13 @@ import type {
 
 const message = (code: Err) => salesReturnTranslationsEn.errors[code]
 const failWith = (code: Err) => fail({ error: code, msg: message(code) })
+
+/** Thrown inside the posting transaction to roll it back with the return's own error code. */
+class PostingAbort extends Error {
+  constructor(readonly code: Err) {
+    super(code)
+  }
+}
 
 export const formatSalesReturnNumber = (seq: number) =>
   `${SALES_RETURN_NUMBER_PREFIX}${String(seq).padStart(SALES_RETURN_NUMBER_PAD, "0")}`
@@ -254,6 +264,272 @@ export function createSalesReturnService(deps: SalesReturnServiceDeps) {
       if (!createdId) return failWith(Err.SALES_RETURN_NUMBER_TAKEN)
       await audit(orgId, actorId, SALES_RETURN_AUDIT_EVENTS.CREATED, createdId)
       return loadDto(orgId, createdId, await showsCost(actorId, orgId))
+    },
+
+    /**
+     * DRAFT -> POSTED, atomically (SPEC 8, R8 to R25): the restocked goods come back through a `sale_return`
+     * movement, each line at the value it left with - one new cost layer per allocation it gives back, pointing
+     * at the layer that value came from - and the cost is journaled back out of cost of goods sold. A write-off
+     * line posts its own entry and moves no stock. Nothing here posts revenue, tax or a receivable: that is the
+     * credit note's job (R22).
+     *
+     * The allocation caps and the cost are re-read under the delivery lock, so two returns of the same delivery
+     * cannot both pass the cap.
+     */
+    async post(actorId: string, orgId: string, id: string): Promise<Result<SalesReturnDto, Code>> {
+      if (!(await can(actorId, P.POST, orgId))) return forbidden()
+
+      try {
+        await repo.transaction(async (tx) => {
+          const current = await repo.findAggregate(orgId, id, tx)
+          if (!current) throw new PostingAbort(Err.SALES_RETURN_NOT_FOUND)
+          if (current.row.status === "POSTED") throw new PostingAbort(Err.SALES_RETURN_ALREADY_POSTED)
+          if (current.row.status !== "DRAFT") throw new PostingAbort(Err.SALES_RETURN_NOT_POSTED)
+          if (current.lines.length === 0) throw new PostingAbort(Err.SALES_RETURN_NO_LINES)
+
+          const delivery = await repo.loadDelivery(orgId, current.row.salesDeliveryId, { lock: true }, tx)
+          if (!delivery) throw new PostingAbort(Err.SALES_RETURN_DELIVERY_NOT_FOUND)
+          if (delivery.row.status !== "POSTED") throw new PostingAbort(Err.SALES_RETURN_DELIVERY_NOT_POSTED)
+
+          const allocationIds = current.lines
+            .map((l) => l.stockMovementLineId)
+            .filter((v): v is string => Boolean(v))
+          const allocations = await repo.allocationCosts(orgId, allocationIds, tx)
+          const returnedByAllocation = await repo.returnedByAllocation(orgId, allocationIds, id, tx)
+          const returnedByLine = await repo.quantities(orgId, delivery.lines.map((l) => l.id), id, tx)
+
+          // The caps (R4, and the allocation cap of Q8) and the inherited cost (R13, R31), under the lock.
+          const portionsByLine = new Map<string, { costLayerId: string; qty: string; valueMinor: bigint }[]>()
+          const costByLine = new Map<string, number>()
+          for (const line of current.lines) {
+            const allocation = line.stockMovementLineId ? allocations.get(line.stockMovementLineId) : undefined
+            if (!allocation) throw new PostingAbort(Err.SALES_RETURN_ALLOCATION_UNAVAILABLE)
+            if (allocation.batchId !== line.batchId) throw new PostingAbort(Err.SALES_RETURN_BATCH_NOT_ON_DELIVERY)
+
+            const alreadyOnAllocation = returnedByAllocation.get(allocation.id) ?? "0"
+            if (!fitsReturnable(addQty(line.baseQuantity, alreadyOnAllocation), allocation.quantity)) {
+              throw new PostingAbort(Err.SALES_RETURN_EXCEEDS_ALLOCATION)
+            }
+            const deliveredLine = delivery.lines.find((l) => l.id === line.salesDeliveryLineId)
+            const q = returnedByLine.get(line.salesDeliveryLineId) ?? { delivered: deliveredLine?.baseQuantity ?? "0", returned: "0" }
+            if (!fitsReturnable(addQty(line.baseQuantity, q.returned), q.delivered)) {
+              throw new PostingAbort(Err.SALES_RETURN_EXCEEDS_RETURNABLE)
+            }
+
+            const portions = allocationPortions({
+              movementQty: allocation.quantity,
+              allocations: allocation.allocations,
+              alreadyReturnedQty: alreadyOnAllocation,
+              returnedQty: line.baseQuantity,
+            })
+            if (!portions) throw new PostingAbort(Err.SALES_RETURN_COST_UNAVAILABLE)
+            portionsByLine.set(line.id, portions)
+            costByLine.set(line.id, Number(portions.reduce((sum, p) => sum + p.valueMinor, 0n)))
+          }
+
+          // Restocked goods come back through one movement, one line per return line, each naming it.
+          const restock = current.lines.filter((l) => l.condition === "RESTOCK")
+          let stockMovementId: string | null = null
+          if (restock.length > 0) {
+            const moved = await deps.stockMovement.post(
+              actorId,
+              orgId,
+              {
+                type: "sale_return",
+                sourceType: SALES_RETURN_SOURCE_TYPE,
+                sourceId: current.row.id,
+                sourceRef: current.row.number,
+                currency: current.row.currency,
+                lines: restock.map((l) => ({
+                  itemId: l.itemId,
+                  batchId: l.batchId ?? undefined,
+                  toLocationId: l.locationId as string,
+                  quantity: l.baseQuantity,
+                  sourceLineId: l.id,
+                })),
+              },
+              tx
+            )
+            if (!moved.success) throw new PostingAbort(Err.SALES_RETURN_POSTING_FAILED)
+            stockMovementId = moved.data.id
+            const posted = [...moved.data.lines].sort((a, b) => a.lineNo - b.lineNo)
+            if (posted.length !== restock.length) throw new PostingAbort(Err.SALES_RETURN_POSTING_FAILED)
+            for (const [i, line] of restock.entries()) {
+              const movementLine = posted[i]!
+              for (const portion of portionsByLine.get(line.id) ?? []) {
+                await deps.costing.createLayer(
+                  {
+                    orgId,
+                    itemId: line.itemId,
+                    batchId: line.batchId,
+                    movementLineId: movementLine.id,
+                    qty: portion.qty,
+                    valueMinor: Number(portion.valueMinor),
+                    originCostLayerId: portion.costLayerId,
+                    currency: current.row.currency,
+                    receivedAt: new Date(`${current.row.returnDate}T00:00:00.000Z`),
+                  },
+                  tx
+                )
+              }
+            }
+          }
+
+          const costOf = (condition: "RESTOCK" | "WRITE_OFF") =>
+            current.lines.filter((l) => l.condition === condition).reduce((sum, l) => sum + (costByLine.get(l.id) ?? 0), 0)
+          const restockCost = costOf("RESTOCK")
+          const writeOffCost = costOf("WRITE_OFF")
+
+          // R21, R23, R24: one entry per condition, and the write-off one uses its own source id because a
+          // journal source is unique per (source type, source id).
+          let journalEntryId: string | null = null
+          if (restockCost > 0) {
+            const journal = await deps.accounting.postBusinessEvent(
+              actorId,
+              orgId,
+              {
+                event: "sale_return_inventory",
+                costMinor: String(restockCost),
+                condition: "restock",
+                sourceId: current.row.id,
+                sourceRef: current.row.number,
+                date: current.row.returnDate,
+              },
+              tx
+            )
+            if (!journal.success) throw new PostingAbort(Err.SALES_RETURN_POSTING_FAILED)
+            journalEntryId = journal.data.id
+          }
+          let writeOffJournalEntryId: string | null = null
+          if (writeOffCost > 0) {
+            const journal = await deps.accounting.postBusinessEvent(
+              actorId,
+              orgId,
+              {
+                event: "sale_return_inventory",
+                costMinor: String(writeOffCost),
+                condition: "write_off",
+                sourceId: current.row.writeOffSourceId,
+                sourceRef: current.row.number,
+                date: current.row.returnDate,
+              },
+              tx
+            )
+            if (!journal.success) throw new PostingAbort(Err.SALES_RETURN_POSTING_FAILED)
+            writeOffJournalEntryId = journal.data.id
+          }
+
+          for (const line of current.lines) {
+            await repo.setLineCost(orgId, line.id, costByLine.get(line.id) ?? 0, tx)
+          }
+          await repo.updateHeader(
+            orgId,
+            id,
+            {
+              status: "POSTED",
+              postedAt: new Date(),
+              postedBy: actorId,
+              stockMovementId,
+              journalEntryId,
+              writeOffJournalEntryId,
+              totalCostAmount: restockCost + writeOffCost,
+            },
+            tx
+          )
+        })
+      } catch (err) {
+        if (err instanceof PostingAbort) return failWith(err.code)
+        return failWith(Err.SALES_RETURN_POSTING_FAILED)
+      }
+      await audit(orgId, actorId, SALES_RETURN_AUDIT_EVENTS.POSTED, id)
+      return loadDto(orgId, id, await showsCost(actorId, orgId))
+    },
+
+    /**
+     * POSTED -> REVERSED, atomically (R25 to R29): the restocked goods go back out through a reversing movement,
+     * the layers the return created are taken out again, both cost entries are reversed and the returnable
+     * quantity of the delivery lines goes back up. A return whose stock was used later cannot be reversed (R28):
+     * the user corrects with an adjustment or a new sale. A return with a live credit note cannot be reversed
+     * until the note is (R27).
+     */
+    async reverse(
+      actorId: string,
+      orgId: string,
+      id: string,
+      input: ReverseSalesReturnInput
+    ): Promise<Result<SalesReturnDto, Code>> {
+      if (!(await can(actorId, P.REVERSE, orgId))) return forbidden()
+
+      try {
+        await repo.transaction(async (tx) => {
+          const current = await repo.findAggregate(orgId, id, tx)
+          if (!current) throw new PostingAbort(Err.SALES_RETURN_NOT_FOUND)
+          if (current.row.status !== "POSTED") throw new PostingAbort(Err.SALES_RETURN_NOT_POSTED)
+          if (await repo.hasLiveCreditNote(orgId, id, tx)) throw new PostingAbort(Err.SALES_RETURN_HAS_CREDIT_NOTES)
+
+          if (current.row.stockMovementId) {
+            const original = await repo.movementLines(orgId, current.row.stockMovementId, tx)
+            const reversed = await deps.stockMovement.reverse(
+              actorId,
+              orgId,
+              current.row.stockMovementId,
+              { note: `Reversal of ${current.row.number}` },
+              tx
+            )
+            if (!reversed.success) throw new PostingAbort(Err.SALES_RETURN_POSTING_FAILED)
+
+            const back = [...reversed.data.lines].sort((a, b) => a.lineNo - b.lineNo)
+            const layers = await repo.layersOfMovementLines(
+              orgId,
+              original.map((l) => l.id),
+              tx
+            )
+            for (const [i, line] of original.entries()) {
+              const reversalLine = back[i]
+              if (!reversalLine) throw new PostingAbort(Err.SALES_RETURN_POSTING_FAILED)
+              for (const layer of layers.get(line.id) ?? []) {
+                if (cmpQty(layer.remainingQty, layer.receivedQty) !== 0) {
+                  throw new PostingAbort(Err.SALES_RETURN_REVERSE_BLOCKED_STOCK_USED)
+                }
+                await deps.costing.consumeLayer(
+                  {
+                    orgId,
+                    costLayerId: layer.id,
+                    reversalLineId: reversalLine.id,
+                    qty: layer.remainingQty,
+                    value: layer.remainingValue,
+                  },
+                  tx
+                )
+              }
+            }
+          }
+
+          for (const entryId of [current.row.journalEntryId, current.row.writeOffJournalEntryId]) {
+            if (!entryId) continue
+            const journal = await deps.accounting.reverseJournalEntry(
+              actorId,
+              orgId,
+              entryId,
+              { description: `Reversal of ${current.row.number}` },
+              tx
+            )
+            if (!journal.success) throw new PostingAbort(Err.SALES_RETURN_POSTING_FAILED)
+          }
+
+          await repo.updateHeader(
+            orgId,
+            id,
+            { status: "REVERSED", reversedAt: new Date(), reversedBy: actorId, reverseReason: input.reason },
+            tx
+          )
+        })
+      } catch (err) {
+        if (err instanceof PostingAbort) return failWith(err.code)
+        return failWith(Err.SALES_RETURN_POSTING_FAILED)
+      }
+      await audit(orgId, actorId, SALES_RETURN_AUDIT_EVENTS.REVERSED, id)
+      return loadDto(orgId, id, await showsCost(actorId, orgId))
     },
 
     async list(actorId: string, orgId: string, filter: SalesReturnListFilter): Promise<Result<SalesReturnListResponse, Code>> {
