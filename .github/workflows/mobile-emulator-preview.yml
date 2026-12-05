@@ -113,18 +113,24 @@ jobs:
       # (run 47527895901: the emulator process never came up, `adb
       # devices` never listed it). The diagnostics are written to
       # preview-artifacts/kvm-check.txt (and included in the failure
-      # report below) so the exact cause — missing device node, wrong
-      # permissions, or accel-check failing — is visible without the
-      # job log. The `mkdir` above guarantees preview-artifacts exists.
+      # report below) so the exact cause is visible without the job log.
+      # The `mkdir` above guarantees preview-artifacts exists.
+      #
+      # KVM on this image (run 47532340332): /dev/kvm EXISTS
+      # (crw-rw---- root:kvm) but the runner user is NOT in the kvm
+      # group, so the emulator cannot open it. The fix is a chmod on
+      # the throwaway VM's device node (passwordless sudo on hosted
+      # runners; group membership would need a fresh login, which a
+      # later step does not get). The real gate is the r/w test below,
+      # not `emulator -accel-check`: the emulator binary is not
+      # installed until the emulator-runner step installs it.
       - name: Check emulator prerequisites
         run: |
           {
-            echo "== /dev/kvm =="
+            echo "== /dev/kvm (before) =="
             ls -l /dev/kvm 2>&1 || echo "NO /dev/kvm"
             echo "== user / groups =="
             id
-            echo "== accel-check =="
-            "$ANDROID_HOME/emulator/emulator" -accel-check 2>&1 || echo "accel-check exit code: $?"
             echo "== installed system images =="
             SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
             [ -x "$SDKMANAGER" ] || SDKMANAGER="sdkmanager"
@@ -134,8 +140,10 @@ jobs:
             echo "::error::No /dev/kvm on this runner — hardware acceleration is unavailable and the emulator boot will fail or time out. The job needs a runner with KVM, not a longer timeout."
             exit 1
           fi
-          if ! "$ANDROID_HOME/emulator/emulator" -accel-check >/dev/null 2>&1; then
-            echo "::error::emulator -accel-check failed — KVM is present but not usable by this user (see preview-artifacts/kvm-check.txt, also in the diagnostic comment). The job needs a runner where KVM is usable."
+          sudo chmod 666 /dev/kvm
+          ls -l /dev/kvm | tee -a preview-artifacts/kvm-check.txt
+          if [ ! -r /dev/kvm ] || [ ! -w /dev/kvm ]; then
+            echo "::error::/dev/kvm is not readable/writable by the runner user even after chmod 666 — the emulator cannot use KVM on this runner."
             exit 1
           fi
 
