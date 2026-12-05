@@ -579,6 +579,20 @@ test.describe("hr expenses (real browser, real API, real database)", () => {
     const receiptPath = testInfo.outputPath("receipt.txt")
     writeFileSync(receiptPath, "Taxi receipt 2026-12-01: $125.50\n")
     await page.locator('input[type="file"]').setInputFiles(receiptPath)
+    // The upload must persist server-side first: poll the attachments
+    // list until the receipt is there, so a missing name in the UI
+    // points at the panel, not the upload.
+    await expect
+      .poll(
+        async () =>
+          apiGet<{ items: { fileName: string }[] }>(
+            request,
+            `/attachment/organizations/${org.id}/attachments?targetType=hr_expense_claim&targetId=${created.id}`,
+            account.accessToken,
+          ),
+        { timeout: 15000 },
+      )
+      .toMatchObject({ items: [{ fileName: "receipt.txt" }] })
     await expect(page.getByText("receipt.txt")).toBeVisible({ timeout: 15000 })
     await snap(page, testInfo, "expense-claim-receipts-en-light-desktop")
 
@@ -740,6 +754,15 @@ test.describe("hr expenses (real browser, real API, real database)", () => {
     await giveDialog
       .getByRole("button", { name: t("advance.give.submit") })
       .click()
+    // The give must land server-side first (same API-poll pattern as
+    // the loan journey's disburse): if the UI never offers Settle,
+    // the poll says whether the advance is GIVEN or still APPROVED.
+    await expect
+      .poll(
+        async () => getExpenseAdvance(request, account, org.id, created.id),
+        { timeout: 15000 },
+      )
+      .toMatchObject({ status: "GIVEN" })
     await expect(
       page.getByText(t("labels.advanceStatuses.GIVEN")).first(),
     ).toBeVisible()
