@@ -439,6 +439,24 @@ export type ExportSyncResponse = z.infer<typeof ExportSyncResponseSchema>
 
 export const ExportJobStatusSchema = z.enum(EXPORT_JOB_STATUSES)
 
+export const ListExportJobsQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(DATA_EXCHANGE_MAX_PAGE_SIZE)
+    .default(DATA_EXCHANGE_DEFAULT_PAGE_SIZE),
+  status: ExportJobStatusSchema.optional(),
+  entity: z.string().trim().min(1).max(60).optional(),
+  /** Created at or after this instant. */
+  createdFrom: z.string().datetime().optional(),
+  /** Created at or before this instant. */
+  createdTo: z.string().datetime().optional(),
+})
+export type ListExportJobsQuery = z.infer<typeof ListExportJobsQuerySchema>
+
+
 export const ExportJobDtoSchema = z.object({
   id: z.string().uuid(),
   entity: z.string(),

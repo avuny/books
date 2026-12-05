@@ -26,6 +26,7 @@ import {
   type NumberOptions,
   type Picks,
 } from "./mapping-model"
+import { localizedLabel } from "../entity-label"
 
 type Props = {
   orgId: string
@@ -36,7 +37,8 @@ type Props = {
 }
 
 export function MappingStep({ orgId, jobId, entity, analysis, onSaved }: Props) {
-  const { t } = useTranslation("data-exchange")
+  const { t, i18n } = useTranslation("data-exchange")
+  const lang = i18n.resolvedLanguage ?? i18n.language
   const fields = mappableFields(entity.fields)
   const [picks, setPicks] = useState<Picks>({})
   const [num, setNum] = useState<NumberOptions>({ decimalSeparator: ".", thousands: "," })
@@ -202,7 +204,7 @@ export function MappingStep({ orgId, jobId, entity, analysis, onSaved }: Props) 
             <li key={f.key} className="space-y-2 rounded border p-3">
               <div className="flex flex-wrap items-center gap-2">
                 <Label htmlFor={`map-${f.key}`} className="font-medium">
-                  {f.label.en}
+                  {localizedLabel(f.label, lang)}
                 </Label>
                 {f.required ? <Badge>{t("import.mapping.required")}</Badge> : null}
                 {pick && pick.confidence < 100 ? (
