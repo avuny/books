@@ -92,9 +92,29 @@ export function makeDescriptor(def: {
     group: def.group,
     keyOf: def.matchKeys ? (row) => def.matchKeys!(row)[0] ?? "" : (row) => def.naturalKey.map((k) => norm(row[k])).join("|"),
     validate(row) {
-      const parsed = def.schema.safeParse(def.prepare ? def.prepare(row) : row)
-      if (parsed.success) return { ok: true, value: parsed.data }
-      return { ok: false, issues: parsed.error.issues.map((i) => ({ field: String(i.path[0] ?? ""), message: i.message })) }
+      return runSchema(def, def.schema, row)
+    },
+    // An update row may leave required create fields blank (the cell keeps the existing value),
+    // so it is checked against the all-optional shape of the create schema. Schemas without a
+    // partial form fall back to the full check.
+    validateUpdate(row) {
+      const withPartial = def.schema as Schema & { partial?: () => Schema }
+      let schema = def.schema
+      if (typeof withPartial.partial === "function") {
+        try {
+          schema = withPartial.partial()
+        } catch {
+          // Zod refuses partial() on an object schema that carries refinements (for example the
+          // party schemas); those rows keep the full create check.
+        }
+      }
+      return runSchema(def, schema, row)
     },
   }
+}
+
+function runSchema(def: { prepare?: (row: Record<string, unknown>) => Record<string, unknown> }, schema: Schema, row: Record<string, unknown>) {
+  const parsed = schema.safeParse(def.prepare ? def.prepare(row) : row)
+  if (parsed.success) return { ok: true as const, value: parsed.data }
+  return { ok: false as const, issues: parsed.error.issues.map((i) => ({ field: String(i.path[0] ?? ""), message: i.message })) }
 }

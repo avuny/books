@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { MappingDefinitionSchema } from "@avuny/contracts"
 import { unitsDescriptor } from "./descriptors/units.js"
+import { accountsDescriptor } from "./descriptors/simple.js"
 import { validateRow } from "./import-validate.js"
 
 const mapping = MappingDefinitionSchema.parse({
@@ -129,5 +130,30 @@ describe("validateRow money (major units at the import boundary)", () => {
     const r = run(m([{ target: "cost" }], { moneyUnit: "minor" }), ["5", "", ""])
     expect(r.input.cost).toBe("5")
     expect(r.issues).toEqual([])
+  })
+})
+
+describe("validateRow blank cells", () => {
+  // Blank cells never reach the input: on update they leave the existing value unchanged, and an
+  // import never erases data, so the create schema must not fail an UPDATE row for a required
+  // field the file leaves blank.
+  const amap = MappingDefinitionSchema.parse({
+    version: 1,
+    entity: "accounting",
+    source: {},
+    format: {},
+    rules: ["code", "name", "description", "type"].map((t) => ({ target: t, from: { column: t }, steps: [], onEmpty: "null" })),
+  })
+  const abase = { descriptor: accountsDescriptor, mapping: amap, headers: ["code", "name", "description", "type"], seenKeys: new Set<string>(), existingKeys: new Set<string>(), mode: "UPDATE_ONLY" as const }
+  it("an update row with a blank required field validates and keeps the field out of the input", () => {
+    const r = validateRow({ ...abase, existingKeys: new Set(["1001"]), cells: ["1001", "", "New text", "EXPENSE"] })
+    expect(r.action).toBe("UPDATE")
+    expect(r.issues).toEqual([])
+    expect(r.input).toEqual({ code: "1001", description: "New text", type: "EXPENSE" })
+  })
+  it("a create row with a blank required field is still rejected", () => {
+    const r = validateRow({ ...abase, mode: "UPSERT" as const, cells: ["1002", "", "New text", "EXPENSE"] })
+    expect(r.action).toBe("REJECT")
+    expect(r.issues[0]?.code).toBe("IMPORT_FIELD_INVALID")
   })
 })
