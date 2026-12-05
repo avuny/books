@@ -90,8 +90,18 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Install Android SDK
-        uses: android-actions/setup-android@v3
+      # No android-actions/setup-android step: ubuntu-latest runners
+      # preinstall the Android SDK (ANDROID_HOME is already set), and
+      # the emulator-runner step below installs any missing components
+      # (API 34 platform/system image) itself via sdkmanager. A
+      # separate SDK-install action is redundant and was the first
+      # failure of run 47523519098.
+      - name: Check the preinstalled Android SDK
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          test -n "$ANDROID_HOME" && test -d "$ANDROID_HOME"
+          ls "$ANDROID_HOME"
+          mkdir -p preview-artifacts
 
       - run: pnpm install --frozen-lockfile
 
