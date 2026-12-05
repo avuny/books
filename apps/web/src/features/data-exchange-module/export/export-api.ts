@@ -39,7 +39,10 @@ export async function cancelExportJob(orgId: string, jobId: string) {
   return unwrap<ExportJobDto>(await cancelExport(orgId, jobId, {} as never))
 }
 
-export async function fetchExportList(orgId: string, params: { page: number; pageSize: number }) {
+export async function fetchExportList(
+  orgId: string,
+  params: { page: number; pageSize: number; status?: string; entity?: string; createdFrom?: string; createdTo?: string }
+) {
   return unwrap<{ items: ExportJobDto[]; page: number; pageSize: number; total: number }>(
     (await listExports(orgId, params)) as never
   )

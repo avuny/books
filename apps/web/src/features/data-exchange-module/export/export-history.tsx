@@ -6,10 +6,13 @@ import { Alert, AlertDescription } from "@workspace/ui/components/alert"
 import { PlusIcon } from "lucide-react"
 
 import { Button, buttonVariants } from "@workspace/ui/components/button"
+import { Input } from "@workspace/ui/components/input"
+import { Label } from "@workspace/ui/components/label"
+import { NativeSelect, NativeSelectOption } from "@workspace/ui/components/native-select"
 import { apiErrorMessage, fill } from "@workspace/ui/lib/api-error"
-import type { ExportJobDto } from "@avuny/contracts"
+import { EXPORT_JOB_STATUSES, type ExportJobDto } from "@avuny/contracts"
 
-import { fetchExportFile, fetchExportList } from "./export-api"
+import { fetchExportFile, fetchExportList, useExportEntities } from "./export-api"
 import { PageHeader } from "../page-header"
 import { saveFile } from "./save-file"
 
@@ -21,17 +24,36 @@ export function ExportHistory({ orgId }: { orgId: string }) {
   const [page, setPage] = useState(1)
   const [data, setData] = useState<{ items: ExportJobDto[]; total: number } | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [entity, setEntity] = useState("")
+  const [status, setStatus] = useState("")
+  const [from, setFrom] = useState("")
+  const [to, setTo] = useState("")
+  const { entities } = useExportEntities(orgId)
+  const filtered = entity !== "" || status !== "" || from !== "" || to !== ""
 
   useEffect(() => {
     let alive = true
     setError(null)
-    fetchExportList(orgId, { page, pageSize: PAGE_SIZE })
+    fetchExportList(orgId, {
+      page,
+      pageSize: PAGE_SIZE,
+      ...(entity ? { entity } : {}),
+      ...(status ? { status } : {}),
+      // Local calendar days: from the start of the first day to the end of the last.
+      ...(from ? { createdFrom: new Date(`${from}T00:00:00`).toISOString() } : {}),
+      ...(to ? { createdTo: new Date(`${to}T23:59:59.999`).toISOString() } : {}),
+    })
       .then((r) => alive && setData(r))
       .catch((e) => alive && setError(apiErrorMessage(e, { fallback: t("export.genericError") })))
     return () => {
       alive = false
     }
-  }, [orgId, page, t])
+  }, [orgId, page, entity, status, from, to, t])
+
+  const change = (set: (v: string) => void) => (v: string) => {
+    set(v)
+    setPage(1)
+  }
 
   const download = async (j: ExportJobDto) => {
     try {
@@ -59,7 +81,53 @@ export function ExportHistory({ orgId }: { orgId: string }) {
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       ) : null}
-      {data && data.items.length === 0 ? <p>{t("export.empty")}</p> : null}
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="space-y-1">
+          <Label htmlFor="export-hist-entity">{t("export.filterEntity")}</Label>
+          <NativeSelect id="export-hist-entity" value={entity} onChange={(e) => change(setEntity)(e.target.value)}>
+            <NativeSelectOption value="">{t("export.filterAll")}</NativeSelectOption>
+            {entities.map((e) => (
+              <NativeSelectOption key={e.key} value={e.key}>
+                {e.label.en}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="export-hist-status">{t("export.filterStatus")}</Label>
+          <NativeSelect id="export-hist-status" value={status} onChange={(e) => change(setStatus)(e.target.value)}>
+            <NativeSelectOption value="">{t("export.filterAll")}</NativeSelectOption>
+            {EXPORT_JOB_STATUSES.map((s) => (
+              <NativeSelectOption key={s} value={s}>
+                {t(`export.statuses.${s}`)}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="export-hist-from">{t("export.filterFrom")}</Label>
+          <Input id="export-hist-from" type="date" value={from} max={to || undefined} onChange={(e) => change(setFrom)(e.target.value)} />
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="export-hist-to">{t("export.filterTo")}</Label>
+          <Input id="export-hist-to" type="date" value={to} min={from || undefined} onChange={(e) => change(setTo)(e.target.value)} />
+        </div>
+        {filtered ? (
+          <Button
+            variant="outline"
+            onClick={() => {
+              setEntity("")
+              setStatus("")
+              setFrom("")
+              setTo("")
+              setPage(1)
+            }}
+          >
+            {t("export.filterClear")}
+          </Button>
+        ) : null}
+      </div>
+      {data && data.items.length === 0 ? <p>{t(filtered ? "export.emptyFiltered" : "export.empty")}</p> : null}
       {data && data.items.length > 0 ? (
         <table className="w-full text-sm">
           <thead>
