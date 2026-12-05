@@ -206,6 +206,15 @@ jobs:
       # need); the runner's preinstalled SDK may not carry them.
       # Install exactly what the generated project asks for
       # (idempotent; no-op when already installed).
+      #
+      # Also install the emulator binary and the pinned system image
+      # HERE, explicitly, rather than leaving them to the
+      # emulator-runner action's internal install: run 47532782898
+      # failed the emulator step in 90 seconds, which is too fast for
+      # the action's own downloads, so the binary's presence must be
+      # proven by this step, not assumed. The three values must match
+      # the action inputs below (api-level 34, target google_apis,
+      # arch x86_64).
       - name: Install the SDK packages the generated project needs
         working-directory: apps/mobile
         run: |
@@ -222,8 +231,35 @@ jobs:
           PACKAGES="platforms;android-$COMPILE_SDK build-tools;$BUILD_TOOLS platform-tools"
           [ -n "$NDK_VERSION" ] && PACKAGES="$PACKAGES;ndk;$NDK_VERSION"
           [ -n "$CMAKE_VERSION" ] && PACKAGES="$PACKAGES;cmake;$CMAKE_VERSION"
+          PACKAGES="$PACKAGES emulator system-images;android-34;google_apis;x86_64"
           # shellcheck disable=SC2086
           "$SDKMANAGER" $PACKAGES
+          test -x "$ANDROID_HOME/emulator/emulator" || { echo "::error::emulator binary missing after sdkmanager install: $ANDROID_HOME/emulator/emulator"; exit 1; }
+          test -d "$ANDROID_HOME/system-images/android-34/google_apis/x86_64" || { echo "::error::system image missing after sdkmanager install"; exit 1; }
+          echo "emulator binary and system image present"
+
+      # Fail fast on executable discovery and device definitions
+      # BEFORE the ~25-minute Gradle build. The runner image does NOT
+      # preinstall the emulator binary (run 47532340332:
+      # $ANDROID_HOME/emulator/emulator did not exist), and the
+      # emulator-runner action creates the AVD with
+      # `--device 'pixel_7'` — if that device definition does not
+      # exist, `avdmanager create avd` fails fast inside the action
+      # step with no log of its own. This step proves both, and
+      # records the available devices for the next diagnosis.
+      - name: Verify the emulator binary and device definitions
+        run: |
+          {
+            echo "== emulator binary =="
+            ls -l "$ANDROID_HOME/emulator/emulator"
+            "$ANDROID_HOME/emulator/emulator" -version 2>&1 | head -5
+            echo "== device definitions (pixel) =="
+            avdmanager list device 2>&1 | grep -i -A 2 "pixel_7" || echo "NO pixel_7 device definition; available devices:"
+            avdmanager list device 2>&1 | grep -i "id:" | head -20
+            echo "== installed system images =="
+            ls "$ANDROID_HOME/system-images/android-34/google_apis/x86_64" | head -5
+          } | tee preview-artifacts/emulator-check.txt
+          test -x "$ANDROID_HOME/emulator/emulator"
 
       - name: Build the release APK
         working-directory: apps/mobile
@@ -304,7 +340,7 @@ jobs:
             echo ""
             echo "Temporary debugging aid from the emulator-preview job; removed once the job is green."
             echo ""
-            for LOG in preview-artifacts/kvm-check.txt preview-artifacts/gradle-build.log preview-artifacts/preview-seed.log preview-artifacts/maestro-smoke.log preview-artifacts/maestro-captures.log preview-artifacts/server.log; do
+            for LOG in preview-artifacts/kvm-check.txt preview-artifacts/emulator-check.txt preview-artifacts/gradle-build.log preview-artifacts/preview-seed.log preview-artifacts/maestro-smoke.log preview-artifacts/maestro-captures.log preview-artifacts/server.log; do
               if [ -f "$LOG" ]; then
                 echo "### $LOG"
                 echo ""
@@ -316,6 +352,18 @@ jobs:
                 echo ""
               fi
             done
+            echo "### AVD state after the emulator step"
+            echo ""
+            echo '```'
+            avdmanager list avd 2>&1 | head -20 || true
+            echo "--- avd-logs ---"
+            ls -R preview-artifacts/avd-logs/ 2>&1 | head -20 || true
+            for F in preview-artifacts/avd-logs/*.log preview-artifacts/avd-logs/*.txt preview-artifacts/avd-logs/*.ini; do
+              [ -f "$F" ] || continue
+              echo "--- $F ---"
+              tail -30 "$F"
+            done
+            echo '```'
           } > "$BODY"
           gh pr comment "${{ github.event.pull_request.number }}" --body-file "$BODY"
 
