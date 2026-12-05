@@ -89,7 +89,7 @@ jobs:
           cache: pnpm
 
       # Maestro and Gradle both need Java 17.
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 17
@@ -114,6 +114,14 @@ jobs:
       # Metro/prebuild resolves them — same pattern as tests.yml.
       - name: Build workspace packages for the mobile app
         run: pnpm --filter "@avuny/books-mobile^..." build
+
+      # The preview seed imports @avuny/db (and the server's own
+      # workspace deps) through tsx, so the server side needs its
+      # dist/ built too — same as tests.yml. Without this the seed
+      # fails with ERR_MODULE_NOT_FOUND for @avuny/db/dist/index.js
+      # (run 47527895901).
+      - name: Build workspace packages for the server
+        run: pnpm --filter "@avuny/books-server^..." build
 
       - name: Cache Gradle
         uses: actions/cache@v4
@@ -179,9 +187,13 @@ jobs:
 
       - name: Build the release APK
         working-directory: apps/mobile
-        # tee keeps the full output in the artifact; pipefail (the
-        # runner's default) fails the step when Gradle fails.
-        run: ./android/gradlew -p android assembleRelease --console=plain --stacktrace 2>&1 | tee "$GITHUB_WORKSPACE/preview-artifacts/gradle-build.log"
+        # tee keeps the full output in the artifact. The tee MUST NOT
+        # mask a Gradle failure: the runner's default shell does not
+        # apply pipefail to `run:` blocks (run 47527895901 kept going
+        # with BUILD FAILED in the log), so set it explicitly.
+        run: |
+          set -o pipefail
+          ./android/gradlew -p android assembleRelease --console=plain --stacktrace 2>&1 | tee "$GITHUB_WORKSPACE/preview-artifacts/gradle-build.log"
 
       - name: Start the test database
         run: docker compose -f apps/server/docker-compose.test.yml up -d --wait
@@ -200,9 +212,31 @@ jobs:
       # and business rows through the real API. Writes the manifest
       # (org id, test credentials) to $RUNNER_TEMP only — never logged,
       # never uploaded as an artifact, never committed. Output is
-      # tee'd so a seed failure can be reported (see the report step).
+      # tee'd so a seed failure can be reported (see the report step);
+      # set pipefail explicitly so a failing seed fails the step
+      # (run 47527895901 kept going with the seed failed).
       - name: Seed the deterministic preview org
-        run: pnpm --filter @avuny/books-server exec tsx src/api/test-support/preview-seed.ts --out "$RUNNER_TEMP/preview-seed.json" 2>&1 | tee preview-artifacts/preview-seed.log
+        run: |
+          set -o pipefail
+          pnpm --filter @avuny/books-server exec tsx src/api/test-support/preview-seed.ts --out "$RUNNER_TEMP/preview-seed.json" 2>&1 | tee preview-artifacts/preview-seed.log
+
+      # Fail fast when the runner cannot accelerate the emulator:
+      # without KVM an x86_64 API 34 image runs under pure software
+      # emulation and the boot times out (run 47527895901: the emulator
+      # process never came up, `adb devices` never listed it). Also
+      # record which system images are installed, so a missing image
+      # is distinguishable from a boot failure.
+      - name: Check emulator prerequisites
+        run: |
+          if [ ! -e /dev/kvm ]; then
+            echo "::error::No /dev/kvm on this runner — hardware acceleration is unavailable and the emulator boot will fail or time out. The job needs a runner with KVM, not a longer timeout."
+            exit 1
+          fi
+          ls -l /dev/kvm
+          "$ANDROID_HOME/emulator/emulator" -accel-check
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          [ -x "$SDKMANAGER" ] || SDKMANAGER="sdkmanager"
+          "$SDKMANAGER" --list_installed | grep -i "system-images" || echo "no system images installed yet (the emulator-runner step installs the pinned one)"
 
       # Everything from here that needs the emulator runs inside this
       # one step (see the header comment): the action kills the emulator
@@ -218,8 +252,20 @@ jobs:
           heap-size: 512M
           disk-size: 8192M
           disable-animations: true
-          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-snapshot -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -verbose
           script: apps/mobile/scripts/ci-emulator-run.sh
+
+      # The emulator's own logs live under ~/.android/avd/; copy the
+      # small text files (not the multi-GB disk images) into the
+      # artifact so the next boot failure is diagnosable without the
+      # job log.
+      - name: Collect AVD logs
+        if: always()
+        run: |
+          mkdir -p preview-artifacts/avd-logs
+          cp ~/.android/avd/*.avd/*.log ~/.android/avd/*.avd/config.ini preview-artifacts/avd-logs/ 2>/dev/null || true
+          avdmanager list avd 2>/dev/null | tee preview-artifacts/avd-logs/avd-list.txt || true
+          ls -R preview-artifacts/avd-logs/ || true
 
       # TEMPORARY debugging aid: step output is otherwise only in the
       # job log. Posts the failure section of whichever log exists as
