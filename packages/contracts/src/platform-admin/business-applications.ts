@@ -41,6 +41,15 @@ export type BaApplicationStatus = (typeof BA_APPLICATION_STATUSES)[number]
 export const BA_VERSION_STATUSES = ["draft", "published", "retired"] as const
 export type BaVersionStatus = (typeof BA_VERSION_STATUSES)[number]
 
+/**
+ * Organization assignment lifecycle (#734, SPEC 6.4). An assignment is `active`
+ * while the organization uses the application, `removed` once an admin ends it.
+ * Removed rows stay for history and rollback; only active rows count toward the
+ * one-primary rule.
+ */
+export const BA_ASSIGNMENT_STATUSES = ["active", "removed"] as const
+export type BaAssignmentStatus = (typeof BA_ASSIGNMENT_STATUSES)[number]
+
 /** Mode identity lifecycle. Retired mode keys are never reused (SPEC 6.1). */
 export const BA_MODE_STATUSES = ["active", "retired"] as const
 export type BaModeStatus = (typeof BA_MODE_STATUSES)[number]
