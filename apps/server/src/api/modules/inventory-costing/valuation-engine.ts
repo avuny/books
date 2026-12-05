@@ -4,6 +4,7 @@ import {
   determineCost,
   fromMicro,
   inventoryCostingTranslationsEn,
+  parseValueMinor,
   toMicro,
   type CostInput,
   type DeterminedCost,
@@ -138,11 +139,34 @@ export function createValuationEngine(deps: { costing: InventoryCostingService; 
         if (!tx) throw new Error("A weighted average receipt needs the posting transaction")
         let inheritedFrom = input.inherited?.valueMinor
         let sourceEntryId: string | null = null
-        if (input.cost?.source === "INHERITED" && input.cost.sourceEntryId) {
-          const lookup = await wacOf().inheritedValueFor(input.orgId, input.itemId, input.cost.sourceEntryId, input.quantity, tx)
-          if (!lookup.ok) return lookup
-          inheritedFrom = lookup.valueMinor
-          sourceEntryId = input.cost.sourceEntryId
+        if (input.cost?.source === "INHERITED") {
+          // An inherited value always names where it comes from: without a source the caller would be
+          // writing inventory value out of nothing (R4, R38), stated value or not. Two shapes name a
+          // source here: a cost entry, which is capped below, and a movement (assembly produce, whose
+          // value the stock movement layer derives from that movement's own allocations and issues).
+          if (!input.cost.sourceEntryId && !input.cost.fromMovementId) {
+            return code(ErrCode.COST_SOURCE_NOT_FOUND)
+          }
+          if (input.cost.sourceEntryId) {
+            sourceEntryId = input.cost.sourceEntryId
+            if (inheritedFrom === undefined) {
+              const lookup = await wacOf().inheritedValueFor(input.orgId, input.itemId, sourceEntryId, input.quantity, tx)
+              if (!lookup.ok) return lookup
+              inheritedFrom = lookup.valueMinor
+            }
+            // The cap is on the value that gets written, not only on the inherited part: an
+            // additionalValueMinor rides on top of it in determineCost and is the caller's too.
+            const extra = input.cost.additionalValueMinor ? parseValueMinor(input.cost.additionalValueMinor) : 0n
+            const fits = await wacOf().assertInheritedFits(
+              input.orgId,
+              input.itemId,
+              sourceEntryId,
+              input.quantity,
+              inheritedFrom + extra,
+              tx
+            )
+            if (!fits.ok) return fits
+          }
         }
         const res = determineCost(input.cost, input.quantity, inheritedFrom)
         if (!res.ok) return code(res.error)

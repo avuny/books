@@ -147,6 +147,10 @@ describe("valuation engine, WAC dispatch", () => {
       async issue(i: any) { calls.push(`issue ${i.quantity}`); return { ok: true, entry: { id: "E2" }, valueMinor: 440n } },
       async reverse(i: any) { calls.push(`reverse ${i.reversesEntryId}`); return { ok: true, entry: { id: "E3" }, valueMinor: 440n } },
       async inheritedValueFor(_o: string, _i: string, src: string, q: string) { calls.push(`inherit ${src} ${q}`); return { ok: true, valueMinor: 110n } },
+      async assertInheritedFits(_o: string, _i: string, src: string, q: string, v: bigint) {
+        calls.push(`fits ${src} ${q} ${v}`)
+        return v > 440n ? { ok: false, error: "COST_SOURCE_EXCEEDED" } : { ok: true }
+      },
     } as any
     return { wac, calls }
   }
@@ -168,7 +172,7 @@ describe("valuation engine, WAC dispatch", () => {
     expect(calls).toEqual([])
   })
 
-  it("a WAC sale return inherits the value of the sale entry, the caller cannot set it", async () => {
+  it("a WAC sale return with no stated value inherits the share of the sale entry", async () => {
     const { service } = fakeCosting()
     const { wac, calls } = wacFake()
     const r = await createValuationEngine({ costing: service, wac }).receive(
@@ -176,7 +180,89 @@ describe("valuation engine, WAC dispatch", () => {
       tx
     )
     expect(r).toMatchObject({ ok: true })
-    expect(calls).toEqual(["inherit 00000000-0000-4000-8000-000000000001 1", "receive 1 110"])
+    expect(calls).toEqual(["inherit 00000000-0000-4000-8000-000000000001 1", "fits 00000000-0000-4000-8000-000000000001 1 110", "receive 1 110"])
+  })
+
+  it("a WAC sale return that states its value keeps it, and the source is only the cap (R13)", async () => {
+    const { service } = fakeCosting()
+    const { wac, calls } = wacFake()
+    const src = "00000000-0000-4000-8000-000000000001"
+    const r = await createValuationEngine({ costing: service, wac }).receive(
+      recv({
+        method: "WAC",
+        quantity: "1",
+        cost: { source: "INHERITED", sourceEntryId: src },
+        inherited: { valueMinor: 95n, originCostLayerId: null },
+      }),
+      tx
+    )
+    expect(r).toMatchObject({ ok: true })
+    // The share is not recomputed: 95 is the value, and the source is asked only whether it fits.
+    expect(calls).toEqual([`fits ${src} 1 95`, "receive 1 95"])
+  })
+
+  it("refuses a stated value the source cannot cover, and writes nothing", async () => {
+    const { service } = fakeCosting()
+    const { wac, calls } = wacFake()
+    const r = await createValuationEngine({ costing: service, wac }).receive(
+      recv({
+        method: "WAC",
+        quantity: "1",
+        cost: { source: "INHERITED", sourceEntryId: "00000000-0000-4000-8000-000000000001" },
+        inherited: { valueMinor: 441n, originCostLayerId: null },
+      }),
+      tx
+    )
+    expect(r).toMatchObject({ ok: false, error: "COST_SOURCE_EXCEEDED" })
+    expect(calls).toEqual(["fits 00000000-0000-4000-8000-000000000001 1 441"])
+  })
+
+  it("refuses an inherited value with no source entry, stated or not", async () => {
+    const { service } = fakeCosting()
+    const { wac, calls } = wacFake()
+    const e = createValuationEngine({ costing: service, wac })
+    const stated = await e.receive(
+      recv({ method: "WAC", quantity: "1", cost: { source: "INHERITED" }, inherited: { valueMinor: 95n, originCostLayerId: null } }),
+      tx
+    )
+    expect(stated).toMatchObject({ ok: false, error: "COST_SOURCE_NOT_FOUND" })
+    const unstated = await e.receive(recv({ method: "WAC", quantity: "1", cost: { source: "INHERITED" } }), tx)
+    expect(unstated).toMatchObject({ ok: false, error: "COST_SOURCE_NOT_FOUND" })
+    expect(calls).toEqual([])
+  })
+
+  it("accepts the assembly shape, where a movement names the source and the layer derives the value", async () => {
+    const { service } = fakeCosting()
+    const { wac, calls } = wacFake()
+    const r = await createValuationEngine({ costing: service, wac }).receive(
+      recv({
+        method: "WAC",
+        quantity: "2",
+        cost: { source: "INHERITED", fromMovementId: "00000000-0000-4000-8000-000000000002" },
+        inherited: { valueMinor: 200n, originCostLayerId: null },
+      }),
+      tx
+    )
+    expect(r).toMatchObject({ ok: true })
+    // No cost entry is named, so there is nothing to cap against; the value came from the movement.
+    expect(calls).toEqual(["receive 2 200"])
+  })
+
+  it("caps the inherited value plus its additional value, because that is what gets written", async () => {
+    const { service } = fakeCosting()
+    const { wac, calls } = wacFake()
+    const r = await createValuationEngine({ costing: service, wac }).receive(
+      recv({
+        method: "WAC",
+        quantity: "1",
+        cost: { source: "INHERITED", sourceEntryId: "00000000-0000-4000-8000-000000000001", additionalValueMinor: "400" },
+        inherited: { valueMinor: 95n, originCostLayerId: null },
+      }),
+      tx
+    )
+    // 95 fits on its own, 95 + 400 does not, and 495 is the number determineCost would write.
+    expect(r).toMatchObject({ ok: false, error: "COST_SOURCE_EXCEEDED" })
+    expect(calls).toEqual(["fits 00000000-0000-4000-8000-000000000001 1 495"])
   })
 
   it("issues from the pool and returns the exact value and entry id", async () => {

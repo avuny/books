@@ -206,6 +206,39 @@ describe("WAC strategy", () => {
       expect(over).toMatchObject({ ok: false, error: "COST_SOURCE_EXCEEDED" })
     })
 
+    it("takes a caller's own value while the source can still cover it, in value and in quantity", async () => {
+      const { repo } = fakeRepo()
+      const w = createWacStrategy({ repository: repo })
+      await w.receive({ ...base, movementLineId: L(), quantity: "10", cost: cost(1100) }, tx)
+      const sale = await w.issue({ ...base, movementLineId: L(), quantity: "4" }, tx)
+      if (!sale.ok) throw new Error("setup")
+      // The sale took 4 units worth 440. A return of one unit may take up to the whole 440 (R13 lets
+      // the return state the value it sold at), but never more, and never more than the 4 units sold.
+      expect(await w.assertInheritedFits("o", "i", sale.entry.id, "1", 300n, tx)).toEqual({ ok: true })
+      const back = await w.receive(
+        { ...base, movementLineId: L(), quantity: "1", cost: cost(300, { source: "INHERITED" }), sourceEntryId: sale.entry.id },
+        tx
+      )
+      if (!back.ok) throw new Error("setup")
+      // 300 of the 440 is gone: 140 still fits, 141 does not.
+      expect(await w.assertInheritedFits("o", "i", sale.entry.id, "1", 140n, tx)).toEqual({ ok: true })
+      expect(await w.assertInheritedFits("o", "i", sale.entry.id, "1", 141n, tx)).toMatchObject({ ok: false, error: "COST_SOURCE_EXCEEDED" })
+      // 3 of the 4 sold units came back; a fourth fits and a fifth does not.
+      expect(await w.assertInheritedFits("o", "i", sale.entry.id, "3", 140n, tx)).toEqual({ ok: true })
+      expect(await w.assertInheritedFits("o", "i", sale.entry.id, "4", 140n, tx)).toMatchObject({ ok: false, error: "COST_SOURCE_EXCEEDED" })
+      // A negative value is not a return.
+      expect(await w.assertInheritedFits("o", "i", sale.entry.id, "1", -1n, tx)).toMatchObject({ ok: false, error: "COST_SOURCE_EXCEEDED" })
+    })
+
+    it("refuses a value against a source that is not an issue of the same item", async () => {
+      const { repo } = fakeRepo()
+      const w = createWacStrategy({ repository: repo })
+      const r1 = await w.receive({ ...base, movementLineId: L(), quantity: "1", cost: cost(10) }, tx)
+      if (!r1.ok) throw new Error("setup")
+      expect(await w.assertInheritedFits("o", "i", r1.entry.id, "1", 10n, tx)).toMatchObject({ ok: false, error: "COST_SOURCE_NOT_FOUND" })
+      expect(await w.assertInheritedFits("o", "other", r1.entry.id, "1", 10n, tx)).toMatchObject({ ok: false, error: "COST_SOURCE_NOT_FOUND" })
+    })
+
     it("a source that is not an issue of the same item is refused", async () => {
       const { repo } = fakeRepo()
       const w = createWacStrategy({ repository: repo })
