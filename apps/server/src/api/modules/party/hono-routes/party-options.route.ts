@@ -21,8 +21,10 @@ const rawErrorMap = {
   ROLE_PERMISSION_DENIED: errors.ROLE_PERMISSION_DENIED,
 } as const
 
-const errorMap = rawErrorMap as Record<
-  Code | RoleErrorCode,
+type RouteCode = Code | RoleErrorCode | "MODULE_NOT_ENABLED"
+
+const errorMap = rawErrorMap as unknown as Record<
+  RouteCode,
   (typeof rawErrorMap)[keyof typeof rawErrorMap]
 >
 

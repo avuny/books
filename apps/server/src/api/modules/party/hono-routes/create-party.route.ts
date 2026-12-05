@@ -23,8 +23,10 @@ const rawErrorMap = {
   PARTY_EMAIL_ALREADY_EXISTS: errors.PARTY_EMAIL_ALREADY_EXISTS,
 } as const
 
-const errorMap = rawErrorMap as Record<
-  Code | RoleErrorCode,
+type RouteCode = Code | RoleErrorCode | "MODULE_NOT_ENABLED"
+
+const errorMap = rawErrorMap as unknown as Record<
+  RouteCode,
   (typeof rawErrorMap)[keyof typeof rawErrorMap]
 >
 

@@ -24,8 +24,10 @@ const rawErrorMap = {
   PARTY_ROLE_NOT_FOUND: errors.PARTY_ROLE_NOT_FOUND,
 } as const
 
-const errorMap = rawErrorMap as Record<
-  Code | RoleErrorCode,
+type RouteCode = Code | RoleErrorCode | "MODULE_NOT_ENABLED"
+
+const errorMap = rawErrorMap as unknown as Record<
+  RouteCode,
   (typeof rawErrorMap)[keyof typeof rawErrorMap]
 >
 
