@@ -24,7 +24,7 @@ Rule: every phase adds tests before its gate; no phase gate passes on manual che
 |---|---|---|
 | AC1 | perf: 1,000 item rows through the advance loop; assert each request under subrequest and time budget, counts sum (int) | 4, 7 |
 | AC2 | int: invalid row never calls the service (spy), appears in rejected CSV with row number, code, message | 4 |
-| AC3 | int: run job twice with the same file and `lock_key` or new job in UPSERT: zero new records; external id unique constraint | 6 |
+| AC3 | int: run job twice with the same file and `lock_key` or new job in UPSERT: zero new records (new-job UPSERT part: `import-roundtrip.int.test.ts`); external id unique constraint | 6 |
 | AC4 | int: fault injection between claim and finish (throw after service commit, before row DONE); retry yields exactly one record via external id/idempotency | 4 |
 | AC5 | int + e2e: ambiguous party name blocks the row; reference map resolves; job proceeds | 6, 8 |
 | AC6 | int: user with `import:item` and no `create:item` gets row failures `FORBIDDEN` | 7 |
