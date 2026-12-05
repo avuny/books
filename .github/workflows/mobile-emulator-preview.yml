@@ -217,7 +217,14 @@ jobs:
       # arch x86_64).
       - name: Install the SDK packages the generated project needs
         working-directory: apps/mobile
+        # tee keeps the full sdkmanager output in the artifact (the
+        # emulator-runner action swallows its own sdkmanager output
+        # with `> /dev/null`, so a failed install there is invisible);
+        # set pipefail explicitly so a failing install fails the step
+        # (see the Gradle step comment on the runner's default shell).
         run: |
+          set -o pipefail
+          {
           COMPILE_SDK=$(grep -rhoP 'compileSdk(Version)?\s*=?\s*\K[0-9]+' android/build.gradle android/app/build.gradle 2>/dev/null | head -1)
           BUILD_TOOLS=$(grep -rhoP 'buildToolsVersion\s*=?\s*"?\K[0-9.]+' android/build.gradle android/app/build.gradle 2>/dev/null | head -1)
           NDK_VERSION=$(grep -rhoP 'ndkVersion\s*=?\s*"?\K[0-9.]+' android/build.gradle android/app/build.gradle 2>/dev/null | head -1)
@@ -231,12 +238,30 @@ jobs:
           PACKAGES="platforms;android-$COMPILE_SDK build-tools;$BUILD_TOOLS platform-tools"
           [ -n "$NDK_VERSION" ] && PACKAGES="$PACKAGES;ndk;$NDK_VERSION"
           [ -n "$CMAKE_VERSION" ] && PACKAGES="$PACKAGES;cmake;$CMAKE_VERSION"
-          PACKAGES="$PACKAGES emulator system-images;android-34;google_apis;x86_64"
+          # build-tools;37.0.0 is the version the emulator-runner
+          # action hardcodes and installs itself — install it here so
+          # its install cannot be the action step's silent fast
+          # failure (run 47536120167: emulator step failed in 53s).
+          PACKAGES="$PACKAGES build-tools;37.0.0 emulator system-images;android-34;google_apis;x86_64"
           # shellcheck disable=SC2086
           "$SDKMANAGER" $PACKAGES
           test -x "$ANDROID_HOME/emulator/emulator" || { echo "::error::emulator binary missing after sdkmanager install: $ANDROID_HOME/emulator/emulator"; exit 1; }
           test -d "$ANDROID_HOME/system-images/android-34/google_apis/x86_64" || { echo "::error::system image missing after sdkmanager install"; exit 1; }
           echo "emulator binary and system image present"
+          } 2>&1 | tee "$GITHUB_WORKSPACE/preview-artifacts/sdk-install.log"
+
+      # The emulator binary links PulseAudio/ALSA client libraries
+      # that the runner image does not ship (run 47536120167:
+      # `emulator -version` failed with
+      # "libpulse.so.0: cannot open shared object file", so the
+      # emulator process can never start). Install them before
+      # Gradle so a missing library fails fast instead of after
+      # the build. (libasound2t64 is the Ubuntu 24.04 name; fall
+      # back to libasound2 on older images.)
+      - name: Install the system libraries the emulator needs
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libpulse0 libasound2t64 2>/dev/null || sudo apt-get install -y -qq libpulse0 libasound2
 
       # Fail fast on executable discovery and device definitions
       # BEFORE the ~25-minute Gradle build. The runner image does NOT
@@ -253,6 +278,9 @@ jobs:
             echo "== emulator binary =="
             ls -l "$ANDROID_HOME/emulator/emulator"
             "$ANDROID_HOME/emulator/emulator" -version 2>&1 | head -5
+            echo "== missing shared libraries (qemu + emulator launcher) =="
+            ldd "$ANDROID_HOME/emulator/qemu/linux-x86_64/qemu-system-x86_64" 2>/dev/null | grep "not found" || echo "qemu: none missing"
+            ldd "$ANDROID_HOME/emulator/emulator" 2>/dev/null | grep "not found" || echo "emulator launcher: none missing"
             echo "== device definitions (pixel) =="
             avdmanager list device 2>&1 | grep -i -A 2 "pixel_7" || echo "NO pixel_7 device definition; available devices:"
             avdmanager list device 2>&1 | grep -i "id:" | head -20
@@ -260,6 +288,12 @@ jobs:
             ls "$ANDROID_HOME/system-images/android-34/google_apis/x86_64" | head -5
           } | tee preview-artifacts/emulator-check.txt
           test -x "$ANDROID_HOME/emulator/emulator"
+          MISSING_QEMU=$(ldd "$ANDROID_HOME/emulator/qemu/linux-x86_64/qemu-system-x86_64" 2>/dev/null | grep "not found" || true)
+          MISSING_EMU=$(ldd "$ANDROID_HOME/emulator/emulator" 2>/dev/null | grep "not found" || true)
+          if [ -n "$MISSING_QEMU" ] || [ -n "$MISSING_EMU" ]; then
+            echo "::error::emulator still misses shared libraries (qemu: $MISSING_QEMU; launcher: $MISSING_EMU) — install the owning apt packages before the emulator step."
+            exit 1
+          fi
 
       - name: Build the release APK
         working-directory: apps/mobile
@@ -340,7 +374,7 @@ jobs:
             echo ""
             echo "Temporary debugging aid from the emulator-preview job; removed once the job is green."
             echo ""
-            for LOG in preview-artifacts/kvm-check.txt preview-artifacts/emulator-check.txt preview-artifacts/gradle-build.log preview-artifacts/preview-seed.log preview-artifacts/maestro-smoke.log preview-artifacts/maestro-captures.log preview-artifacts/server.log; do
+            for LOG in preview-artifacts/kvm-check.txt preview-artifacts/sdk-install.log preview-artifacts/emulator-check.txt preview-artifacts/gradle-build.log preview-artifacts/preview-seed.log preview-artifacts/maestro-smoke.log preview-artifacts/maestro-captures.log preview-artifacts/server.log; do
               if [ -f "$LOG" ]; then
                 echo "### $LOG"
                 echo ""
