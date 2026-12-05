@@ -209,7 +209,10 @@
       "unmapped": "This organization has no absorption account mapped, so nothing was counted as absorbed.",
       "accountCheckMatch": "The assembly journals explain the whole movement on the absorption account.",
       "accountCheckMismatch": "The absorption account moved by {movement} but assembly journals account for {absorbed}. Something else posted to it.",
-      "empty": "No absorbed or actual cost in this period."
+      "empty": "No absorbed or actual cost in this period.",
+      "absorbedTitle": "Absorbed by cost type",
+      "actualTitle": "Actual by expense account",
+      "noAccount": "No expense account"
     }
   }
 }

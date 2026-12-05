@@ -1,3 +1,4 @@
+export { AssemblyAbsorptionReport } from "./assembly-absorption"
 export { AssemblyComponentUsageReport } from "./assembly-component-usage"
 export { AssemblyCostBreakdown } from "./assembly-cost-breakdown"
 export { AssemblyOrdersSummaryReport } from "./assembly-orders-summary"

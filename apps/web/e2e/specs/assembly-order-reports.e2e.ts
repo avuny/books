@@ -133,6 +133,19 @@ for (const v of variants) {
       await expectClean(page, v.theme === "dark" ? darkExcludes : [])
       await attach(page, testInfo, `reports-reconciliation-${v.name}`)
 
+      // R5: absorbed versus actual. A fresh organization has no chart of accounts, so the
+      // report says the absorption account is unmapped and counts nothing as absorbed.
+      await page.getByRole("tab", { name: t("reports.tabs.absorption") }).click()
+      await expect(
+        page.getByRole("heading", {
+          level: 2,
+          name: t("reports.absorption.title"),
+        })
+      ).toBeVisible()
+      await expect(page.getByText(t("reports.absorption.unmapped"))).toBeVisible()
+      await expectClean(page, v.theme === "dark" ? darkExcludes : [])
+      await attach(page, testInfo, `reports-absorption-${v.name}`)
+
       // R2: the cost breakdown of one order, reached from its detail page.
       await page.goto(
         `/organization/${org.id}/assembly-orders/${seed.postableId}`
