@@ -4,6 +4,7 @@ import type {
   AdvanceExportResponse,
   AdvanceImportResponse,
   ExportJobDto,
+  ImportJobActionResponse,
   ImportJobDto,
   ImportPreviewResponse,
 } from "@avuny/contracts"
@@ -53,7 +54,7 @@ describe("export then re-import writes nothing new (integration)", () => {
     expect(file.status).toBe(200)
     const csv = String((file.body as { message: string }).message).replace(/^﻿/, "").trim()
     const lines = csv.split(/\r?\n/)
-    const headers = lines[0].split(",")
+    const headers = lines[0]!.split(",")
     const rows = lines.slice(1).map((l) => l.split(","))
     expect(rows.length).toBe(2)
 
@@ -103,7 +104,7 @@ describe("export then re-import writes nothing new (integration)", () => {
       200
     ).items.length
 
-    const start = expectOk(await owner.api.post<ImportJobDto>(`${base}/${job.id}/start`, { json: {} }), 200)
+    const start = expectOk(await owner.api.post<ImportJobActionResponse>(`${base}/${job.id}/start`, { json: {} }), 200)
     expect(start.job.status).toBe("PROCESSING")
     let step: AdvanceImportResponse
     do {
