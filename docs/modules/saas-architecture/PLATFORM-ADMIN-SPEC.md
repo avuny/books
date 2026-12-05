@@ -239,7 +239,8 @@ Resource and actions, each action a grantable permission:
 | `platform-payment-provider` | read, update, rotate_secret |
 | `platform-job` | read, update, run |
 | `platform-template` | read, update |
-| `platform-sidebar` | read, update |
+| `platform-sidebar` (legacy sidebar overrides) | read, update |
+| `platform-business-application` | read, create, update, clone, publish, archive, retire |
 | `platform-permission-catalog` | read, update |
 | `platform-audit` | read, export |
 | `platform-site` | read, update, publish, rollback (landing content, see `LANDING-SPEC.md`) |
