@@ -48,10 +48,10 @@ import {
 
 const args = process.argv.slice(2)
 const outIndex = args.indexOf("--out")
-if (outIndex === -1 || !args[outIndex + 1]) {
+const outPath = outIndex === -1 ? undefined : args[outIndex + 1]
+if (!outPath) {
   throw new Error("preview-seed: --out <manifest-path> is required")
 }
-const outPath = args[outIndex + 1]
 
 loadTestEnv()
 const { db } = await import("../db.js")
