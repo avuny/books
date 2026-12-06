@@ -491,3 +491,5 @@ Gaps, not covered and not claimed:
 
 ## AC29 50,000-row export checksum (2026-12-06, test-only, Refs #142)
 - Real-DB integration test in `export-large.int.test.ts`: seeds 50,000 units, runs the CSV export through its 2,000-row advance steps (25 advances plus the finalizing step), downloads the file and asserts the stored sha256 equals an independently computed hash of the served bytes (BOM restored; `res.text()` strips it), the header appears once and all 50,000 rows are present. Passes locally against Postgres; CI is the authority. AC29's "without exceeding Worker limits" part is not measured - no Cloudflare deployment exists.
+
+- 2026-12-06: Avuny-Bot-004 GitHub writes verified under its own App identity (avuny-agent-004). Docs-only identity check, no code change.
