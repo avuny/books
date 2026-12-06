@@ -199,6 +199,8 @@ Phase 8 deviations:
 - Debits must equal credits per entry (IMPORT_GROUP_UNBALANCED); 2 to 500 lines; one date per entry.
 - Stock adjustment drafts: waiting on Bot-003 (costing, #128). Historical documents proposal: separate PR.
 
+- Draft-only and balanced guarantee on the real database (2026-12-06, test-only, Refs #142): `import-journal-draft.int.test.ts` imports one balanced and one unbalanced entry, expects exactly one DRAFT entry (not posted, totals equal) and the unbalanced one refused whole. Written without a local run (sandbox reset); CI is the authority and the result is on the PR. Not covered: a real-database test for stock adjustment drafts (needs warehouse, item and reason fixtures), a person click-test. Historical documents proposal unchanged and parked (owner decision needed).
+
 ## Phase 10 (#143), part 1: XLSX hardening and multi-sheet export
 
 - Import: the ZIP central directory is inspected before the reader runs (nothing inflated). Refused as `UNSAFE_FILE`: over 50 MB uncompressed, ratio above 100, macros (`vbaProject.bin`), external links, embedded objects, ActiveX, odd paths, ZIP64, more than 2,000 entries. Bomb fixtures are synthetic central directories in `xlsx.test.ts`. The reader never evaluates formulas.
