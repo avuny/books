@@ -77,7 +77,8 @@
       "IMPORT_COLUMN_EMPTY": "بعض الأعمدة فارغة",
       "IMPORT_ROW_SHORT": "{count} صف فيها خلايا أقل من العناوين",
       "IMPORT_ROW_LONG": "{count} صف فيها خلايا أكثر من العناوين",
-      "SKIPPED_ROWS_ABOVE_HEADER": "تم تجاهل {count} صف فوق صف العناوين"
+      "SKIPPED_ROWS_ABOVE_HEADER": "تم تجاهل {count} صف فوق صف العناوين",
+      "IMPORT_RECOVERED": "تمت الاستعادة بعد انقطاع، ولم يُستورَد الصف مرة أخرى"
     },
     "parseErrors": {
       "FILE_TOO_LARGE": "حجم الملف أكبر من 5 ميجابايت",
