@@ -527,12 +527,21 @@ async function snap(page: Page, testInfo: TestInfo, name: string) {
  * test-support toggle the integration tests use (`setModuleOverride`
  * via `factories.ts`, then the same `recomputeEntitlements`), spawned
  * the same way `enableHrModulesForE2E` spawns the server's test-only
- * script — no new HTTP endpoint, no new e2e helper file, nothing in
- * production code. Kept in this spec until a second spec needs it
- * (then it moves into `support/hr-modules.ts`, mirroring `createLead`
- * / `listLeads`). Safety lives server-side: `loadTestEnv()` refuses
- * unless TEST_DATABASE_URL points at a local test database. Only
- * modules with a verified `disableHr*` factory are accepted.
+ * script (`apps/server/src/api/test-support/disable-hr-module.ts`) —
+ * no new HTTP endpoint, no new e2e helper file, nothing in production
+ * code. Kept in this spec until a second spec needs it (then it moves
+ * into `support/hr-modules.ts`, mirroring `createLead` / `listLeads`).
+ * Safety lives server-side: `loadTestEnv()` refuses unless
+ * TEST_DATABASE_URL points at a local test database. Only modules with
+ * a verified `disableHr*` factory are accepted.
+ *
+ * Round 6: the previous form spawned the toggle as inline `tsx -e`
+ * code; that failed deterministically in CI (round-5 e2e 3/4, AC2) with
+ * exit 1 and no usable stderr, while the file form is the exact shape
+ * of the proven `enable-hr-modules.ts`. The catch below also joins
+ * stdout + stderr + message (and logs them) instead of the old
+ * `stdout || stderr || message`, which reported only "undefined"
+ * when the spawn failed and hid the real cause.
  */
 async function disableHrModuleForE2E(
   orgId: string,
@@ -545,18 +554,6 @@ async function disableHrModuleForE2E(
   ) {
     throw new Error(`Refusing to disable HR modules for non-uuid org ${orgId}`)
   }
-  const disableFn =
-    moduleKey === "hr_leave" ? "disableHrLeave" : "disableHrExpenses"
-  const code = [
-    `const { loadTestEnv } = await import("./src/api/test-support/env.js");`,
-    `loadTestEnv();`,
-    `const { db } = await import("./src/api/db.js");`,
-    `const { ${disableFn} } = await import("./src/api/test-support/factories.js");`,
-    `const { recomputeEntitlements } = await import("@avuny/entitlements");`,
-    `await ${disableFn}("${orgId}");`,
-    `await recomputeEntitlements(db, "${orgId}", { cause: "e2e_disable_hr_module", reason: "Playwright e2e AC2 arrange: disable one owning module" });`,
-    `console.log("disabled ${moduleKey} for org ${orgId}");`,
-  ].join("\n")
   try {
     const { stdout, stderr } = await execFileAsync(
       "pnpm",
@@ -565,22 +562,23 @@ async function disableHrModuleForE2E(
         "@avuny/books-server",
         "exec",
         "tsx",
-        "-e",
-        code,
+        "src/api/test-support/disable-hr-module.ts",
+        moduleKey,
+        orgId,
       ],
       { cwd: REPO_ROOT, timeout: 120_000 },
     )
     if (stdout.trim()) console.log(stdout.trim())
     if (stderr.trim()) console.log(stderr.trim())
   } catch (error) {
-    const detail =
-      error instanceof Error
-        ? (error as Error & { stdout?: string; stderr?: string }).stdout ||
-          (error as Error & { stdout?: string; stderr?: string }).stderr ||
-          error.message
-        : String(error)
+    const err = error as Error & { stdout?: string; stderr?: string }
+    const detail = [err?.stdout, err?.stderr, err?.message]
+      .map((part) => (part ?? "").trim())
+      .filter(Boolean)
+      .join("\n")
+    if (detail) console.log(detail)
     throw new Error(
-      `Failed to disable ${moduleKey} for org ${orgId}: ${String(detail).trim()}`,
+      `Failed to disable ${moduleKey} for org ${orgId}: ${detail || String(error)}`,
     )
   }
 }
