@@ -112,3 +112,45 @@ already in this module's history; re-read the journal before either migration la
 
 - Should `source_line_id` be written by every posting that has a document line (purchase receipt, transfer, assembly) in the same PR, or only delivery now and the others as they are touched? Recommendation: delivery now, and the field is generic so the others need no migration later.
 - Should the returnable view expose allocations per delivery line (the slice list with what is left on each) so the web form can offer them? Recommendation: yes, in PR 2; it is the same query the cap uses.
+
+## 6. Evidence, 2026-12-06
+
+All three pieces are on branches off `dev`, reviewed but not merged: the migrations they carry are held behind the
+unapproved Drizzle metadata repair, and `0096` also collides with #835. Nothing was renumbered and nothing was
+regenerated.
+
+| Piece | PR | Head | Tests | CI & Deploy |
+| --- | --- | --- | --- | --- |
+| 1. `source_line_id` and the delivery posting | #840 | `40aeda78` | 47582968712 green: Unit, API integration, Platform API integration, four Web e2e shards | 47582968683 green |
+| 2. return line allocation, cap, create-time rules | #841 | `695ae190` | 47592864994 green: the same seven jobs | 47592864995 green |
+| 3. post, reverse, delivery-reverse guard | #848 | `448a1616` | 47593026920 green: the same seven jobs, including the first execution of the posting and reversal tests | 47593026975 green |
+| 4. this document and TEST-PLAN | #839 | `765be053` | 47582967412 red in Unit job 145871516662 only, on the two `activity.service.spec.ts` date-boundary cases (lines 709, 748) that fail on `dev` too (#842); every other job green | 47582967452 green |
+
+What the integration tests are: `sales-delivery.allocation.int.test.ts` (piece 1) and the posting and reversal
+block of `sales-return.routes.int.test.ts` (piece 3), both driving the real Hono app against a real Postgres. They
+were written without a local database, so CI is their first execution; the run ids above are that execution.
+
+### 6.1 The conditions, and what actually proves each one
+
+| # | Condition | Proof | Not proven |
+| --- | --- | --- | --- |
+| 1 | The movement preserves the FIFO allocation, two outbound lines for L1 referencing L1 | int "writes one movement line per batch slice, each naming the delivery line it came from": two lines, two distinct batches, both `sourceLineId` = the delivery line; and "names the delivery line on a single batch delivery too" | the fixture is two 3-unit batches at one cost, not the 3 @ 10 / 2 @ 11 shape in the row above, so the per-layer values are proved by the return test rather than here |
+| 2 | A partial return names the specific original allocation | int "refuses an allocation the delivery line did not issue, and needs one named (Q8)": a return naming the second allocation comes back with that `stockMovementLineId` and its batch; "puts a restock line back where the delivery took it from" | the inherited cost is a post-time number, so create cannot assert it |
+| 3 | Multiple movement lines from one delivery line | same test as 1, asserted at the delivery line level | — |
+| 4 | Partial and multiple returns against the original allocations | int "refuses a return past the slice, and a reversal puts the goods and the layers back": three units posted, the next return refused 409 `SALES_RETURN_EXCEEDS_ALLOCATION`; unit "caps a line by what is left on its own allocation (Q8)" | three separate one-unit returns against a three-unit slice are not run as three posts |
+| 5 | Correct restoration of batch quantities and historical cost | int "posts a restock at the cost the slice left with, one layer per allocation, and names the return line": one unit back, layer of 1 at 40, `originCostLayerId` set | on-hand per batch before and after is not asserted |
+| 6 | Cumulative returns never exceed the shipped allocation | create-time cap (integration, above) and the post-time cap under the lock in unit: "refuses a quantity past what is left on the allocation, and posts nothing" | **no concurrent-post test**: AC20 is not proven at the database level, only the sequential cap is |
+| 7 | No guessing for legacy deliveries | unit "refuses a delivery that has no allocation to give back, instead of guessing (Q8)" and "refuses a return whose delivery has no allocation to give back" | no integration case built on a delivery whose movement lines have `source_line_id` null |
+| 8 | Reversal of a return restores the allocation | int "refuses a return past the slice, and a reversal...": the layers the return created are emptied, the double reverse is refused, and the slice is returnable again | — |
+
+### 6.2 Acceptance criteria the phase 2 tests touch
+
+- **AC3** one `sale_return` movement for a RESTOCK line: asserted (one movement, one line, naming the return line);
+  the on-hand increase itself is not.
+- **AC6, AC7** the journal entries: unit only (`journal:sale_return_inventory:restock:...`,
+  `journal:sale_return_inventory:write_off:...` with their own source ids); no integration assertion on the entry
+  lines.
+- **AC9, AC10** reversal and the delivery-reverse guard: the reversal half is in integration; the R30 guard and the
+  R27/R28 refusals are unit only.
+- **AC15** zero-cost delivery line, **AC18** forced failures, **AC20** concurrent posts, **AC21** costing invariants:
+  not covered by any phase 2 test yet.
