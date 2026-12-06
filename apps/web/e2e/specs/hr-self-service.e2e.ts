@@ -683,11 +683,28 @@ test.describe("hr self-service (real browser, real API, real database)", () => {
     )
     expect(otherRequest.employeeId).toBe(otherEmployee.id)
 
+    // The probe actor must NOT hold `decide:hr-self`: the service lets a
+    // decide holder read any in-org request (reconciled item 5 — the AC4
+    // owner-approve journey), so probing as the decide-holding member
+    // legitimately gets 200. A member without decide reads only their
+    // own requests and gets 404 for another employee's id (R4; the
+    // viewer test uses the same no-decide pattern).
+    const prober = await inviteMemberWithRole(
+      request,
+      account,
+      org.id,
+      "Self-service member",
+      MEMBER_PERMISSIONS.filter(
+        (permission) => permission.action !== "decide",
+      ),
+    )
+    await createEmployee(request, account, org.id, prober.id)
+
     // Another employee's change request by id: 404, never their data.
     const { status: getStatus, code: getCode } = await apiGetExpectError(
       request,
       `${ME_BASE(org.id)}/profile-change-requests/${otherRequest.id}`,
-      member.accessToken,
+      prober.accessToken,
     )
     expect(getStatus).toBe(404)
     expect(getCode).toBe("HR_SELF_PROFILE_CHANGE_REQUEST_NOT_FOUND")
@@ -813,10 +830,10 @@ test.describe("hr self-service (real browser, real API, real database)", () => {
       memberPage.getByRole("heading", { name: t("page.title") }),
     ).toBeVisible()
     await expect(
-      memberPage.getByText(t("sections.leave.title")),
+      memberPage.getByRole("heading", { name: t("sections.leave.title") }),
     ).toBeVisible()
     await expect(
-      memberPage.getByText(t("sections.attendance.title")),
+      memberPage.getByRole("heading", { name: t("sections.attendance.title") }),
     ).toBeVisible()
 
     await disableHrModuleForE2E(org.id, "hr_leave")
@@ -828,15 +845,15 @@ test.describe("hr self-service (real browser, real API, real database)", () => {
     // The section is gone — and there is no error, no locked card, no
     // upgrade prompt inside /me (R2).
     await expect(
-      memberPage.getByText(t("sections.leave.title")),
+      memberPage.getByRole("heading", { name: t("sections.leave.title") }),
     ).toHaveCount(0)
     await expect(memberPage.getByRole("alert")).toHaveCount(0)
     // The other sections are untouched.
     await expect(
-      memberPage.getByText(t("sections.attendance.title")),
+      memberPage.getByRole("heading", { name: t("sections.attendance.title") }),
     ).toBeVisible()
     await expect(
-      memberPage.getByText(t("sections.expenses.title")),
+      memberPage.getByRole("heading", { name: t("sections.expenses.title") }),
     ).toBeVisible()
   })
 
@@ -870,7 +887,7 @@ test.describe("hr self-service (real browser, real API, real database)", () => {
       unlinkedPage.getByText(t("page.unlinkedTitle")),
     ).toBeVisible()
     await expect(
-      unlinkedPage.getByText(t("sections.leave.title")),
+      unlinkedPage.getByRole("heading", { name: t("sections.leave.title") }),
     ).toHaveCount(0)
 
     // Writes without a link are refused, not silently scoped to someone
@@ -918,6 +935,9 @@ test.describe("hr self-service (real browser, real API, real database)", () => {
     const dialog = memberPage.getByRole("dialog")
     await expect(dialog).toBeVisible()
     await snap(memberPage, testInfo, "self-service-change-request-form-en-light-desktop")
+    await dialog
+      .getByLabel(t("changeRequests.form.proposedValue.label"))
+      .fill("Ada")
     await dialog
       .getByRole("button", { name: t("changeRequests.form.submitLabel") })
       .click()
@@ -1093,7 +1113,7 @@ test.describe("hr self-service (real browser, real API, real database)", () => {
       memberPage.getByRole("heading", { name: t("page.title") }),
     ).toBeVisible()
     await expect(
-      memberPage.getByText(t("sections.expenses.title")),
+      memberPage.getByRole("heading", { name: t("sections.expenses.title") }),
     ).toBeVisible()
     // The seeded claim total (125.00 EGP) renders in the section; the
     // balance rows render beside it. No create button exists in /me
@@ -1128,7 +1148,7 @@ test.describe("hr self-service (real browser, real API, real database)", () => {
       viewerPage.getByRole("heading", { name: t("page.title") }),
     ).toBeVisible()
     await expect(
-      viewerPage.getByText(t("sections.leave.title")),
+      viewerPage.getByRole("heading", { name: t("sections.leave.title") }),
     ).toBeVisible()
     await expect(
       viewerPage.getByRole("button", {
