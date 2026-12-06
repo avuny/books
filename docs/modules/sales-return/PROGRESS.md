@@ -138,3 +138,21 @@ Deliberately not in this phase, and why:
 - **No document quota row.** It is a plan-limit layer the web phase needs; adding a quota type now would change plan limits for a module with no screens.
 - **The Postgres integration test (P1-08).** The unit tests cover the rules, the batch walk and the numbering; the database-level criteria (AC1, AC2, AC14, AC17, AC18) need a real database.
 - **No web client commit.** The generated OpenAPI document and the generated web client are gitignored in this repo; phase 4 regenerates them.
+
+## Phase 2 notes, 2026-12-06
+
+Phase 2 preserves the outbound allocation a return gives back (Q8 option 1). Three PRs, all on `dev`, none merged: the design (#839), the schema and allocation (#840, #841) and the posting and reversal (#848). The migrations they carry are held behind the unapproved Drizzle metadata repair, and `0096` also collides with #835; nothing is renumbered or regenerated until that gate opens.
+
+What is written:
+
+- `stock_movement_lines.source_line_id` (nullable, indexed, no FK because the source is polymorphic), set by the delivery posting from the delivery line that caused each slice. One delivery line split across batches therefore becomes several movement lines that all name it.
+- `sales_return_lines.stock_movement_line_id` (nullable, same-org composite FK), naming the outbound allocation a return line gives back, with the batch taken from that allocation rather than the caller.
+- `allocationPortions` in contracts: splits a returned quantity across the allocations of the movement line it names, end to end on that line's quantity axis, cumulative round half up per allocation, remainder on the last portion. It returns null instead of guessing when the quantity runs past the line or the allocations do not cover it.
+- `post`: the caps re-checked under the delivery lock (delivery line and allocation), one `sale_return` movement with one line per restock line naming it, one cost layer per allocation at the value it took with `origin_cost_layer_id`, and the `sale_return_inventory` entries for restock and write-off on their own journal sources (R21, R23, R24).
+- `reverse`: the return's movement reversed, the layers it created consumed whole against the reversing line, both entries reversed, and refusals for R27 (live credit note) and R28 (later movement used the stock). The delivery module refuses to reverse a delivery that has a posted return (R30).
+- Integration tests for the posting and reversal path (AC3 to AC10, AC15, AC20, AC21). They cannot run in this environment; their first execution is CI and the run id goes here when it is green.
+
+Deliberately not in this phase:
+
+- **A return for a weighted-average item.** A WAC delivery writes no per-layer allocations, so a return line has nothing to name and the create call refuses with `SALES_RETURN_ALLOCATION_UNAVAILABLE`. That is an open owner decision, not an implementation gap to paper over.
+- **Any migration number.** Held, as above.
