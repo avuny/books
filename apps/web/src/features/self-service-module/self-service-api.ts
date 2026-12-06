@@ -19,7 +19,6 @@ import type { PermissionSnapshot } from "@avuny/contracts"
 import {
   getGetMeHomeQueryKey,
   getListMyAttendanceQueryKey,
-  getListMyExpensesQueryKey,
   getListMyLeaveQueryKey,
   getGetMyProfileQueryKey,
   getListMyProfileChangeRequestsQueryKey,
