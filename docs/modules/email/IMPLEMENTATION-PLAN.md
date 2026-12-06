@@ -202,12 +202,16 @@ evidence in that PR, not a tick in this file.
   owner decision, recorded as such, not assumed either way here.
 - **Number:** next-free verified against the live journal at
   merge time, never assumed. At preparation the journal top is
-  `0095_hr_expenses` and two open branches claim `0096`
-  (#835 HR self-service, #840 Sales Return), neither approved to
-  merge; P1 takes whatever is actually next-free when it merges
-  and re-checks immediately before pushing and again before
-  merge. Journal entry must keep idx sequential, tag matching the
-  SQL file, and `when` strictly newer than the previous entry.
+  `0095_hr_expenses`, and as of 2026-12-06 six open branches each
+  carry a `0096` migration: #835 HR self-service, #840 and #841
+  Sales Return, #844 and #846 A3 module overrides, #848
+  post-reverse. #841 and #848 also add `0097`, and #844 and #846
+  use the same filename `0096_module_overrides.sql`. None is
+  approved to merge. P1 takes whatever is actually next-free when
+  it merges and re-checks immediately before pushing and again
+  before merge. Journal entry must keep idx sequential, tag
+  matching the SQL file, and `when` strictly newer than the
+  previous entry.
 
 ### P1 test matrix
 
