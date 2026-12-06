@@ -25,6 +25,12 @@ import {
   type PlatformOrganizationDetail,
   type PlatformOrganizationList,
 } from "@avuny/contracts/platform-admin"
+import { syncCatalog } from "@avuny/entitlements"
+import {
+  ENTITLEMENT_FEATURE_CATALOG,
+  ENTITLEMENT_LIMIT_CATALOG,
+  ENTITLEMENT_MODULE_CATALOG,
+} from "@avuny/contracts/entitlement"
 import { app } from "../../routes.js"
 import { monthPeriod } from "@avuny/entitlements"
 import { db } from "../../db.js"
@@ -145,6 +151,13 @@ const signInSupport = async (superCookie: string): Promise<string> => {
 
 beforeEach(async () => {
   await resetPlatformTables(db)
+  // Overrides validate their key against the seeded catalog, so the file needs it: without it every
+  // key reads as unknown, and "rejects bad input" would pass for the wrong reason.
+  await syncCatalog(db, {
+    modules: ENTITLEMENT_MODULE_CATALOG,
+    features: ENTITLEMENT_FEATURE_CATALOG,
+    limits: ENTITLEMENT_LIMIT_CATALOG,
+  })
 })
 
 const seedOrg = async () => {
