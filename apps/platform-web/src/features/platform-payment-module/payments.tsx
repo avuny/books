@@ -225,7 +225,7 @@ function PayRow({
       </p>
       {/* Only when the gateway told us why; a bare "Failed" beats a placeholder line. */}
       {p.status === "failed" && p.failureReason && (
-        <p className="text-xs text-destructive">
+        <p className="text-xs break-words text-destructive">
           {t("payments.failureReason")}: {p.failureReason}
           {p.failedAt ? ` (${new Date(p.failedAt).toLocaleString()})` : ""}
         </p>

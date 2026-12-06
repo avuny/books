@@ -1,4 +1,5 @@
 import { and, eq, sql } from "drizzle-orm"
+import { sanitizeFailureReason } from "./provider-failure.js"
 import {
   invoiceCounters,
   invoiceLines,
@@ -312,8 +313,10 @@ export async function rejectPayment(
  * A gateway reported the payment failed. The invoice stays open so the buyer can try again.
  *
  * The provider's own reason is kept on the payment under `meta.providerFailure` as
- * `{ reason: string | null, at: ISO string }`, so the platform panel can say why it failed and the
- * tenant's billing screen can read the same field later without a migration or a second write.
+ * `{ reason: string | null, at: ISO string, truncated?: true }`, so the platform panel can say why it
+ * failed and the tenant's billing screen can read the same field later without a migration or a
+ * second write. The text is third-party input, so it is bounded to 300 characters, flattened to one
+ * line and stripped of anything that looks like a credential before it is stored.
  */
 export async function failPayment(
   tx: Exec,
@@ -321,6 +324,8 @@ export async function failPayment(
   opts: { now?: Date; reason?: string | null } = {}
 ) {
   const now = opts.now ?? new Date()
+  // The reason comes from a webhook body we do not control: bound and redact it before storing.
+  const failure = sanitizeFailureReason(opts.reason)
   const [p] = await tx
     .select()
     .from(payments)
@@ -335,7 +340,11 @@ export async function failPayment(
       updatedAt: now,
       meta: {
         ...p.meta,
-        providerFailure: { reason: opts.reason ?? null, at: now.toISOString() },
+        providerFailure: {
+          reason: failure.reason,
+          at: now.toISOString(),
+          ...(failure.truncated ? { truncated: true } : {}),
+        },
       },
     })
     .where(eq(payments.id, paymentId))

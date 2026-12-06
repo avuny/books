@@ -29,6 +29,7 @@ import {
 } from "@avuny/contracts/platform-admin"
 import {
   activatePaidInvoice,
+  truncateText,
   BANK_TRANSFER_SETTING_KEY,
   loadBankTransferDetails,
   loadLegalDetails,
@@ -96,12 +97,25 @@ const failureOf = (
   return f && typeof f.at === "string" ? f : null
 }
 
+/**
+ * The stored reason is already bounded at the write (`failPayment`), but a row written before that
+ * bound existed still has to fit the DTO, so the read applies the same cap (A5-01a).
+ */
+const failureReasonOf = (
+  meta: Record<string, unknown> | null
+): string | null => {
+  const reason = failureOf(meta)?.reason
+  return typeof reason === "string" && reason.length > 0
+    ? truncateText(reason)
+    : null
+}
+
 const toDto = ({ meta, ...r }: Row): PlatformPayment => ({
   ...r,
   refundReason: refundOf(meta)?.reason ?? null,
   refundedAt: refundOf(meta)?.at ?? null,
   // What the gateway said when it failed the payment, kept on `payments.meta.providerFailure`.
-  failureReason: failureOf(meta)?.reason ?? null,
+  failureReason: failureReasonOf(meta),
   failedAt: failureOf(meta)?.at ?? null,
   status: r.status as PlatformPayment["status"],
   reviewedAt: iso(r.reviewedAt),
@@ -359,6 +373,8 @@ export const redactPayload = (v: unknown): unknown => {
         SECRET_KEY.test(k) ? "[redacted]" : redactPayload(x),
       ])
     )
+  // A payload string is third-party input too: keep the ledger view to a readable length.
+  if (typeof v === "string") return truncateText(v)
   return v
 }
 
