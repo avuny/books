@@ -223,9 +223,10 @@ function PayRow({
         {p.rejectReason ? ` | ${p.rejectReason}` : ""}
         {p.refundReason ? ` | ${p.refundReason}` : ""}
       </p>
-      {p.status === "failed" && (
+      {/* Only when the gateway told us why; a bare "Failed" beats a placeholder line. */}
+      {p.status === "failed" && p.failureReason && (
         <p className="text-xs text-destructive">
-          {t("payments.failureReason")}: {p.failureReason ?? "-"}
+          {t("payments.failureReason")}: {p.failureReason}
           {p.failedAt ? ` (${new Date(p.failedAt).toLocaleString()})` : ""}
         </p>
       )}

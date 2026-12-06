@@ -637,7 +637,7 @@ describe("failed payments keep the gateway's reason (A5-01a)", () => {
         .select()
         .from(invoices)
         .where(eq(invoices.id, payment.invoiceId))
-      expect(inv!.status).not.toBe("paid")
+      expect(inv!.status).toBe("open")
     } finally {
       await db.delete(providerEvents).where(eq(providerEvents.provider, "fake"))
       await seeded.cleanup()
