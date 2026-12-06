@@ -68,6 +68,10 @@ class InMemoryDeliveryRepository implements SalesDeliveryRepository {
     if (l) (l as any).costAmount = cost
   }
   invoiced = false
+  async hasPostedReturns(_o: string, _id: string) {
+    return false
+  }
+
   async hasPostedInvoices(_o: string, _id: string) {
     return this.invoiced
   }

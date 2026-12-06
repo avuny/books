@@ -204,9 +204,9 @@ describe("attributeIssuedBatches", () => {
     const got = attributeIssuedBatches(
       [{ id: "dl1", lineNo: 1, baseQuantity: "10" }],
       [
-        { lineNo: 1, itemId: "i1", batchId: "b1", quantity: "4" },
-        { lineNo: 2, itemId: "i1", batchId: "b2", quantity: "3" },
-        { lineNo: 3, itemId: "i1", batchId: null, quantity: "3" },
+        { id: "m1", lineNo: 1, itemId: "i1", batchId: "b1", quantity: "4" },
+        { id: "m2", lineNo: 2, itemId: "i1", batchId: "b2", quantity: "3" },
+        { id: "m3", lineNo: 3, itemId: "i1", batchId: null, quantity: "3" },
       ]
     )
     expect(got.get("dl1")).toEqual([
@@ -222,8 +222,8 @@ describe("attributeIssuedBatches", () => {
         { id: "dl2", lineNo: 2, baseQuantity: "6" },
       ],
       [
-        { lineNo: 1, itemId: "i1", batchId: "b1", quantity: "4" },
-        { lineNo: 2, itemId: "i2", batchId: "b2", quantity: "6" },
+        { id: "m1", lineNo: 1, itemId: "i1", batchId: "b1", quantity: "4" },
+        { id: "m2", lineNo: 2, itemId: "i2", batchId: "b2", quantity: "6" },
       ]
     )
     expect(got.get("dl1")).toEqual([{ batchId: "b1", issuedBaseQty: "4" }])
@@ -233,7 +233,7 @@ describe("attributeIssuedBatches", () => {
   it("gives an untracked line no batches", () => {
     const got = attributeIssuedBatches(
       [{ id: "dl1", lineNo: 1, baseQuantity: "5" }],
-      [{ lineNo: 1, itemId: "i1", batchId: null, quantity: "5" }]
+      [{ id: "m1", lineNo: 1, itemId: "i1", batchId: null, quantity: "5" }]
     )
     expect(got.get("dl1")).toEqual([])
   })
@@ -378,6 +378,9 @@ describe("update and delete", () => {
     const repoPosted: any = { findAggregate: async () => ({ row: { status: "POSTED", salesDeliveryId: "d1" }, lines: [] }) }
     const svcPosted = createSalesReturnService({
       repository: { ...(repoPosted as any) } as any,
+      stockMovement: {} as any,
+      costing: {} as any,
+      accounting: {} as any,
       permissions: { check: async () => true },
       activityLog: { record: async () => undefined },
     })
