@@ -18,9 +18,10 @@ h1{font-size:26px;line-height:1.2;margin:8px 0 12px}
 h2{font-size:20px;margin:0 0 4px}
 code,.mono{font-family:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace}
 .step-note{color:#59636e;font-size:14px;margin:0 0 12px}
-form{margin:0 0 12px}
+form{margin:0 0 8px}
 button{display:block;width:100%;min-height:48px;font:inherit;font-weight:600;color:#fff;background:#1f883d;border:1px solid rgba(31,35,40,.15);border-radius:10px;cursor:pointer}
 button:active{background:#1a7f37}
+.byhand{font-size:14px;margin:0 0 12px;color:#59636e}
 .steps{margin:0;padding-left:22px;color:#424a53;font-size:15px}
 .steps li{margin:0 0 6px}
 .steps li:last-child{margin:0}
@@ -35,96 +36,104 @@ footer{margin-top:24px;color:#59636e;font-size:14px}
 <h1>Create the Avuny bot apps</h1>
 <p class="lead">Seven apps, one button each. The button opens GitHub's own &ldquo;Create GitHub App&rdquo; page with the name, homepage and permissions already filled in and the webhook off. You press Create there, come back here, then install it on <span class="mono">avuny/books</span>.</p>
 <div class="box warn">
-<p><b>Sign in to GitHub first, in this browser.</b> If a button lands you on a sign-in page instead of the app page, sign in and press the same button again.</p>
-<p><b>No private keys.</b> Only press Create on GitHub. Do not open the Credentials or &ldquo;Generate a private key&rdquo; step for these apps.</p>
+<p><b>GitHub will probably ask you to confirm access</b> (your password or a 2FA code) right after you press Create GitHub App. That is normal for creating an app. Type it there, on your own device; nothing comes to me.</p>
+<p><b>Success looks like</b> landing on <span class="mono">github.com/settings/apps</span> with the new app at the top of the list. If you get an error instead, send me the exact words.</p>
+<p><b>No private keys.</b> Do not open the Credentials tab or &ldquo;Generate a private key&rdquo; for these apps.</p>
 </div>
 <section class="box" id="app-003">
 <h2>1. <span class="mono">avuny-agent-003</span></h2>
-<p class="step-note">Permissions: Actions, Commit statuses, Contents, Issues, Pages, Pull requests, Repository creation, Workflows (read and write) and Metadata (read). Webhook off. Only on your account.</p>
-<form method="post" action="https://github.com/settings/apps/new?state=avuny-003-e378433fe6f8a248">
-<input type="hidden" name="manifest" value='{"name":"avuny-agent-003","url":"https://github.com/avuny/books","public":false,"redirect_url":"https://github.com/settings/apps","default_permissions":{"actions":"write","statuses":"write","contents":"write","issues":"write","pages":"write","pull_requests":"write","repository_creation":"write","workflows":"write","metadata":"read"}}'>
+<p class="step-note">Permissions: Actions, Commit statuses, Contents, Issues, Pages, Pull requests, Repository creation, Workflows (read and write), plus Metadata (read, always on). Webhook off. Only on your account.</p>
+<form method="post" action="https://github.com/settings/apps/new?state=avuny-003-48b8b705dab864c0">
+<input type="hidden" name="manifest" value='{"name":"avuny-agent-003","url":"https://github.com/avuny/books","public":false,"redirect_url":"https://github.com/settings/apps","default_permissions":{"actions":"write","statuses":"write","contents":"write","issues":"write","pages":"write","pull_requests":"write","repository_creation":"write","workflows":"write"}}'>
 <button type="submit">Create avuny-agent-003 on GitHub</button>
 </form>
+<p class="byhand">If that button keeps failing, <a href="https://github.com/settings/apps/new" target="_blank" rel="noopener">create it by hand</a>: name <span class="mono">avuny-agent-003</span>, homepage <span class="mono">https://github.com/avuny/books</span>, webhook off, and the permissions above.</p>
 <ol class="steps">
-<li>On GitHub, press <b>Create GitHub App</b>. It drops you on your apps list; press <b>Back</b> to come back here (the <span class="mono">?code=</span> in that address bar is spent, ignore it).</li>
+<li>On GitHub, press <b>Create GitHub App</b> and confirm access if asked. You land on your apps list; press <b>Back</b> to come back here (the <span class="mono">?code=</span> in that address bar is spent, ignore it).</li>
 <li><a href="https://github.com/apps/avuny-agent-003/installations/new" target="_blank" rel="noopener">Install avuny-agent-003</a></li>
 <li>Choose <b>avuny</b>, then <b>Only select repositories</b>, pick <b>avuny/books</b>, then <b>Install</b>.</li>
 </ol>
 </section>
 <section class="box" id="app-004">
 <h2>2. <span class="mono">avuny-agent-004</span></h2>
-<p class="step-note">Permissions: Actions, Commit statuses, Contents, Issues, Pages, Pull requests, Repository creation, Workflows (read and write) and Metadata (read). Webhook off. Only on your account.</p>
-<form method="post" action="https://github.com/settings/apps/new?state=avuny-004-3ce1e5d9c1144e93">
-<input type="hidden" name="manifest" value='{"name":"avuny-agent-004","url":"https://github.com/avuny/books","public":false,"redirect_url":"https://github.com/settings/apps","default_permissions":{"actions":"write","statuses":"write","contents":"write","issues":"write","pages":"write","pull_requests":"write","repository_creation":"write","workflows":"write","metadata":"read"}}'>
+<p class="step-note">Permissions: Actions, Commit statuses, Contents, Issues, Pages, Pull requests, Repository creation, Workflows (read and write), plus Metadata (read, always on). Webhook off. Only on your account.</p>
+<form method="post" action="https://github.com/settings/apps/new?state=avuny-004-cfc374a9b6b8f8b0">
+<input type="hidden" name="manifest" value='{"name":"avuny-agent-004","url":"https://github.com/avuny/books","public":false,"redirect_url":"https://github.com/settings/apps","default_permissions":{"actions":"write","statuses":"write","contents":"write","issues":"write","pages":"write","pull_requests":"write","repository_creation":"write","workflows":"write"}}'>
 <button type="submit">Create avuny-agent-004 on GitHub</button>
 </form>
+<p class="byhand">If that button keeps failing, <a href="https://github.com/settings/apps/new" target="_blank" rel="noopener">create it by hand</a>: name <span class="mono">avuny-agent-004</span>, homepage <span class="mono">https://github.com/avuny/books</span>, webhook off, and the permissions above.</p>
 <ol class="steps">
-<li>On GitHub, press <b>Create GitHub App</b>. It drops you on your apps list; press <b>Back</b> to come back here (the <span class="mono">?code=</span> in that address bar is spent, ignore it).</li>
+<li>On GitHub, press <b>Create GitHub App</b> and confirm access if asked. You land on your apps list; press <b>Back</b> to come back here (the <span class="mono">?code=</span> in that address bar is spent, ignore it).</li>
 <li><a href="https://github.com/apps/avuny-agent-004/installations/new" target="_blank" rel="noopener">Install avuny-agent-004</a></li>
 <li>Choose <b>avuny</b>, then <b>Only select repositories</b>, pick <b>avuny/books</b>, then <b>Install</b>.</li>
 </ol>
 </section>
 <section class="box" id="app-005">
 <h2>3. <span class="mono">avuny-agent-005</span></h2>
-<p class="step-note">Permissions: Actions, Commit statuses, Contents, Issues, Pages, Pull requests, Repository creation, Workflows (read and write) and Metadata (read). Webhook off. Only on your account.</p>
-<form method="post" action="https://github.com/settings/apps/new?state=avuny-005-59f92ec6fa974066">
-<input type="hidden" name="manifest" value='{"name":"avuny-agent-005","url":"https://github.com/avuny/books","public":false,"redirect_url":"https://github.com/settings/apps","default_permissions":{"actions":"write","statuses":"write","contents":"write","issues":"write","pages":"write","pull_requests":"write","repository_creation":"write","workflows":"write","metadata":"read"}}'>
+<p class="step-note">Permissions: Actions, Commit statuses, Contents, Issues, Pages, Pull requests, Repository creation, Workflows (read and write), plus Metadata (read, always on). Webhook off. Only on your account.</p>
+<form method="post" action="https://github.com/settings/apps/new?state=avuny-005-57c9bc81ecf8565a">
+<input type="hidden" name="manifest" value='{"name":"avuny-agent-005","url":"https://github.com/avuny/books","public":false,"redirect_url":"https://github.com/settings/apps","default_permissions":{"actions":"write","statuses":"write","contents":"write","issues":"write","pages":"write","pull_requests":"write","repository_creation":"write","workflows":"write"}}'>
 <button type="submit">Create avuny-agent-005 on GitHub</button>
 </form>
+<p class="byhand">If that button keeps failing, <a href="https://github.com/settings/apps/new" target="_blank" rel="noopener">create it by hand</a>: name <span class="mono">avuny-agent-005</span>, homepage <span class="mono">https://github.com/avuny/books</span>, webhook off, and the permissions above.</p>
 <ol class="steps">
-<li>On GitHub, press <b>Create GitHub App</b>. It drops you on your apps list; press <b>Back</b> to come back here (the <span class="mono">?code=</span> in that address bar is spent, ignore it).</li>
+<li>On GitHub, press <b>Create GitHub App</b> and confirm access if asked. You land on your apps list; press <b>Back</b> to come back here (the <span class="mono">?code=</span> in that address bar is spent, ignore it).</li>
 <li><a href="https://github.com/apps/avuny-agent-005/installations/new" target="_blank" rel="noopener">Install avuny-agent-005</a></li>
 <li>Choose <b>avuny</b>, then <b>Only select repositories</b>, pick <b>avuny/books</b>, then <b>Install</b>.</li>
 </ol>
 </section>
 <section class="box" id="app-006">
 <h2>4. <span class="mono">avuny-agent-006</span></h2>
-<p class="step-note">Permissions: Actions, Commit statuses, Contents, Issues, Pages, Pull requests, Repository creation, Workflows (read and write) and Metadata (read). Webhook off. Only on your account.</p>
-<form method="post" action="https://github.com/settings/apps/new?state=avuny-006-96ce21e53e7b623c">
-<input type="hidden" name="manifest" value='{"name":"avuny-agent-006","url":"https://github.com/avuny/books","public":false,"redirect_url":"https://github.com/settings/apps","default_permissions":{"actions":"write","statuses":"write","contents":"write","issues":"write","pages":"write","pull_requests":"write","repository_creation":"write","workflows":"write","metadata":"read"}}'>
+<p class="step-note">Permissions: Actions, Commit statuses, Contents, Issues, Pages, Pull requests, Repository creation, Workflows (read and write), plus Metadata (read, always on). Webhook off. Only on your account.</p>
+<form method="post" action="https://github.com/settings/apps/new?state=avuny-006-1dc34e7f0fe65938">
+<input type="hidden" name="manifest" value='{"name":"avuny-agent-006","url":"https://github.com/avuny/books","public":false,"redirect_url":"https://github.com/settings/apps","default_permissions":{"actions":"write","statuses":"write","contents":"write","issues":"write","pages":"write","pull_requests":"write","repository_creation":"write","workflows":"write"}}'>
 <button type="submit">Create avuny-agent-006 on GitHub</button>
 </form>
+<p class="byhand">If that button keeps failing, <a href="https://github.com/settings/apps/new" target="_blank" rel="noopener">create it by hand</a>: name <span class="mono">avuny-agent-006</span>, homepage <span class="mono">https://github.com/avuny/books</span>, webhook off, and the permissions above.</p>
 <ol class="steps">
-<li>On GitHub, press <b>Create GitHub App</b>. It drops you on your apps list; press <b>Back</b> to come back here (the <span class="mono">?code=</span> in that address bar is spent, ignore it).</li>
+<li>On GitHub, press <b>Create GitHub App</b> and confirm access if asked. You land on your apps list; press <b>Back</b> to come back here (the <span class="mono">?code=</span> in that address bar is spent, ignore it).</li>
 <li><a href="https://github.com/apps/avuny-agent-006/installations/new" target="_blank" rel="noopener">Install avuny-agent-006</a></li>
 <li>Choose <b>avuny</b>, then <b>Only select repositories</b>, pick <b>avuny/books</b>, then <b>Install</b>.</li>
 </ol>
 </section>
 <section class="box" id="app-007">
 <h2>5. <span class="mono">avuny-agent-007</span></h2>
-<p class="step-note">Permissions: Actions, Commit statuses, Contents, Issues, Pages, Pull requests, Repository creation, Workflows (read and write) and Metadata (read). Webhook off. Only on your account.</p>
-<form method="post" action="https://github.com/settings/apps/new?state=avuny-007-315b950ce3bf9fa6">
-<input type="hidden" name="manifest" value='{"name":"avuny-agent-007","url":"https://github.com/avuny/books","public":false,"redirect_url":"https://github.com/settings/apps","default_permissions":{"actions":"write","statuses":"write","contents":"write","issues":"write","pages":"write","pull_requests":"write","repository_creation":"write","workflows":"write","metadata":"read"}}'>
+<p class="step-note">Permissions: Actions, Commit statuses, Contents, Issues, Pages, Pull requests, Repository creation, Workflows (read and write), plus Metadata (read, always on). Webhook off. Only on your account.</p>
+<form method="post" action="https://github.com/settings/apps/new?state=avuny-007-99e042251b0f513e">
+<input type="hidden" name="manifest" value='{"name":"avuny-agent-007","url":"https://github.com/avuny/books","public":false,"redirect_url":"https://github.com/settings/apps","default_permissions":{"actions":"write","statuses":"write","contents":"write","issues":"write","pages":"write","pull_requests":"write","repository_creation":"write","workflows":"write"}}'>
 <button type="submit">Create avuny-agent-007 on GitHub</button>
 </form>
+<p class="byhand">If that button keeps failing, <a href="https://github.com/settings/apps/new" target="_blank" rel="noopener">create it by hand</a>: name <span class="mono">avuny-agent-007</span>, homepage <span class="mono">https://github.com/avuny/books</span>, webhook off, and the permissions above.</p>
 <ol class="steps">
-<li>On GitHub, press <b>Create GitHub App</b>. It drops you on your apps list; press <b>Back</b> to come back here (the <span class="mono">?code=</span> in that address bar is spent, ignore it).</li>
+<li>On GitHub, press <b>Create GitHub App</b> and confirm access if asked. You land on your apps list; press <b>Back</b> to come back here (the <span class="mono">?code=</span> in that address bar is spent, ignore it).</li>
 <li><a href="https://github.com/apps/avuny-agent-007/installations/new" target="_blank" rel="noopener">Install avuny-agent-007</a></li>
 <li>Choose <b>avuny</b>, then <b>Only select repositories</b>, pick <b>avuny/books</b>, then <b>Install</b>.</li>
 </ol>
 </section>
 <section class="box" id="app-008">
 <h2>6. <span class="mono">avuny-agent-008</span></h2>
-<p class="step-note">Permissions: Actions, Commit statuses, Contents, Issues, Pages, Pull requests, Repository creation, Workflows (read and write) and Metadata (read). Webhook off. Only on your account.</p>
-<form method="post" action="https://github.com/settings/apps/new?state=avuny-008-9209aa998746e24b">
-<input type="hidden" name="manifest" value='{"name":"avuny-agent-008","url":"https://github.com/avuny/books","public":false,"redirect_url":"https://github.com/settings/apps","default_permissions":{"actions":"write","statuses":"write","contents":"write","issues":"write","pages":"write","pull_requests":"write","repository_creation":"write","workflows":"write","metadata":"read"}}'>
+<p class="step-note">Permissions: Actions, Commit statuses, Contents, Issues, Pages, Pull requests, Repository creation, Workflows (read and write), plus Metadata (read, always on). Webhook off. Only on your account.</p>
+<form method="post" action="https://github.com/settings/apps/new?state=avuny-008-50cdc4eba7228b25">
+<input type="hidden" name="manifest" value='{"name":"avuny-agent-008","url":"https://github.com/avuny/books","public":false,"redirect_url":"https://github.com/settings/apps","default_permissions":{"actions":"write","statuses":"write","contents":"write","issues":"write","pages":"write","pull_requests":"write","repository_creation":"write","workflows":"write"}}'>
 <button type="submit">Create avuny-agent-008 on GitHub</button>
 </form>
+<p class="byhand">If that button keeps failing, <a href="https://github.com/settings/apps/new" target="_blank" rel="noopener">create it by hand</a>: name <span class="mono">avuny-agent-008</span>, homepage <span class="mono">https://github.com/avuny/books</span>, webhook off, and the permissions above.</p>
 <ol class="steps">
-<li>On GitHub, press <b>Create GitHub App</b>. It drops you on your apps list; press <b>Back</b> to come back here (the <span class="mono">?code=</span> in that address bar is spent, ignore it).</li>
+<li>On GitHub, press <b>Create GitHub App</b> and confirm access if asked. You land on your apps list; press <b>Back</b> to come back here (the <span class="mono">?code=</span> in that address bar is spent, ignore it).</li>
 <li><a href="https://github.com/apps/avuny-agent-008/installations/new" target="_blank" rel="noopener">Install avuny-agent-008</a></li>
 <li>Choose <b>avuny</b>, then <b>Only select repositories</b>, pick <b>avuny/books</b>, then <b>Install</b>.</li>
 </ol>
 </section>
 <section class="box" id="app-009">
 <h2>7. <span class="mono">avuny-agent-009</span></h2>
-<p class="step-note">Permissions: Actions, Commit statuses, Contents, Issues, Pages, Pull requests, Repository creation, Workflows (read and write) and Metadata (read). Webhook off. Only on your account.</p>
-<form method="post" action="https://github.com/settings/apps/new?state=avuny-009-8f8794958dfcb226">
-<input type="hidden" name="manifest" value='{"name":"avuny-agent-009","url":"https://github.com/avuny/books","public":false,"redirect_url":"https://github.com/settings/apps","default_permissions":{"actions":"write","statuses":"write","contents":"write","issues":"write","pages":"write","pull_requests":"write","repository_creation":"write","workflows":"write","metadata":"read"}}'>
+<p class="step-note">Permissions: Actions, Commit statuses, Contents, Issues, Pages, Pull requests, Repository creation, Workflows (read and write), plus Metadata (read, always on). Webhook off. Only on your account.</p>
+<form method="post" action="https://github.com/settings/apps/new?state=avuny-009-b6888a0b3842a5a6">
+<input type="hidden" name="manifest" value='{"name":"avuny-agent-009","url":"https://github.com/avuny/books","public":false,"redirect_url":"https://github.com/settings/apps","default_permissions":{"actions":"write","statuses":"write","contents":"write","issues":"write","pages":"write","pull_requests":"write","repository_creation":"write","workflows":"write"}}'>
 <button type="submit">Create avuny-agent-009 on GitHub</button>
 </form>
+<p class="byhand">If that button keeps failing, <a href="https://github.com/settings/apps/new" target="_blank" rel="noopener">create it by hand</a>: name <span class="mono">avuny-agent-009</span>, homepage <span class="mono">https://github.com/avuny/books</span>, webhook off, and the permissions above.</p>
 <ol class="steps">
-<li>On GitHub, press <b>Create GitHub App</b>. It drops you on your apps list; press <b>Back</b> to come back here (the <span class="mono">?code=</span> in that address bar is spent, ignore it).</li>
+<li>On GitHub, press <b>Create GitHub App</b> and confirm access if asked. You land on your apps list; press <b>Back</b> to come back here (the <span class="mono">?code=</span> in that address bar is spent, ignore it).</li>
 <li><a href="https://github.com/apps/avuny-agent-009/installations/new" target="_blank" rel="noopener">Install avuny-agent-009</a></li>
 <li>Choose <b>avuny</b>, then <b>Only select repositories</b>, pick <b>avuny/books</b>, then <b>Install</b>.</li>
 </ol>
