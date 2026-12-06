@@ -289,6 +289,21 @@ describe("sales-return routes (integration)", { timeout: 120_000 }, () => {
     return user
   }
 
+  /** What the tenant's item is on hand for, at the location the delivery left from. */
+  async function onHand(tn: Tenant) {
+    const [row] = await db
+      .select({ qty: inventoryItems.onHandQty })
+      .from(inventoryItems)
+      .where(
+        and(
+          eq(inventoryItems.orgId, tn.org.id),
+          eq(inventoryItems.itemId, tn.itemId),
+          eq(inventoryItems.locationId, tn.locationId)
+        )
+      )
+    return Number(row?.qty ?? 0)
+  }
+
   describe("authentication", () => {
     it("rejects every route without a token", async () => {
       const tn = await arrange()
@@ -810,21 +825,6 @@ describe("sales-return routes (integration)", { timeout: 120_000 }, () => {
         .from(inventoryCostLayers)
         .where(eq(inventoryCostLayers.orgId, orgId))
       return rows.filter((r) => r.sourceMovementLineId && movementLineIds.includes(r.sourceMovementLineId))
-    }
-
-    /** What the tenant's item is on hand for, at the location the delivery left from. */
-    async function onHand(tn: Tenant) {
-      const [row] = await db
-        .select({ qty: inventoryItems.onHandQty })
-        .from(inventoryItems)
-        .where(
-          and(
-            eq(inventoryItems.orgId, tn.org.id),
-            eq(inventoryItems.itemId, tn.itemId),
-            eq(inventoryItems.locationId, tn.locationId)
-          )
-        )
-      return Number(row?.qty ?? 0)
     }
 
     /** What one batch holds on hand, which is where a slice-level return has to land. */
