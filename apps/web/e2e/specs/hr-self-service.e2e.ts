@@ -40,7 +40,7 @@ const tAr = copyLocale("self-service", "ar")
 // missing-grant, level), create/read/list on hr_leave_request,
 // list/read on hr_leave_type, list on hr_leave_ledger, create/read/
 // list/update on hr_attendance (clock in/out), list/read on
-// hr-expense-claim, list/read on employee. The member's employee row
+// hr_expense_claim, list/read on employee. The member's employee row
 // is linked by creating it with `userId` set to the member's user id
 // (employee create accepts `userId`; one member links to at most one
 // employee per org, R4).
@@ -483,8 +483,8 @@ const MEMBER_PERMISSIONS: { resource: string; action: string }[] = [
   { resource: "hr_attendance", action: "read" },
   { resource: "hr_attendance", action: "list" },
   { resource: "hr_attendance", action: "update" },
-  { resource: "hr-expense-claim", action: "list" },
-  { resource: "hr-expense-claim", action: "read" },
+  { resource: "hr_expense_claim", action: "list" },
+  { resource: "hr_expense_claim", action: "read" },
   { resource: "employee", action: "list" },
   { resource: "employee", action: "read" },
 ]
@@ -498,8 +498,8 @@ const VIEWER_PERMISSIONS: { resource: string; action: string }[] = [
   { resource: "hr_leave_ledger", action: "list" },
   { resource: "hr_attendance", action: "read" },
   { resource: "hr_attendance", action: "list" },
-  { resource: "hr-expense-claim", action: "list" },
-  { resource: "hr-expense-claim", action: "read" },
+  { resource: "hr_expense_claim", action: "list" },
+  { resource: "hr_expense_claim", action: "read" },
   { resource: "employee", action: "list" },
   { resource: "employee", action: "read" },
 ]
