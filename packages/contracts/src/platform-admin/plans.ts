@@ -196,6 +196,11 @@ export const PlatformRegistryViewSchema = z.object({
       key: z.string(),
       product: z.string(),
       scopable: z.boolean(),
+      /** Effective display name and description: admin override, else registry (section 6). */
+      name: LocalizedSchema,
+      description: LocalizedSchema,
+      /** Which of the two comes from an override rather than the registry. */
+      overridden: z.object({ name: z.boolean(), description: z.boolean() }),
       sidebar: z
         .object({
           group: z.string(),

@@ -680,6 +680,13 @@
       "when": 1796511538395,
       "tag": "0096_stock_movement_line_source_line",
       "breakpoints": true
+    },
+    {
+      "idx": 98,
+      "version": "7",
+      "when": 1796549510010,
+      "tag": "0098_module_overrides",
+      "breakpoints": true
     }
   ]
 }
