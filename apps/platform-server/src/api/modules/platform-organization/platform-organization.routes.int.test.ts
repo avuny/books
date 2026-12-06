@@ -25,6 +25,12 @@ import {
   type PlatformOrganizationDetail,
   type PlatformOrganizationList,
 } from "@avuny/contracts/platform-admin"
+import { syncCatalog } from "@avuny/entitlements"
+import {
+  ENTITLEMENT_FEATURE_CATALOG,
+  ENTITLEMENT_LIMIT_CATALOG,
+  ENTITLEMENT_MODULE_CATALOG,
+} from "@avuny/contracts/entitlement"
 import { app } from "../../routes.js"
 import { monthPeriod } from "@avuny/entitlements"
 import { db } from "../../db.js"
@@ -145,6 +151,13 @@ const signInSupport = async (superCookie: string): Promise<string> => {
 
 beforeEach(async () => {
   await resetPlatformTables(db)
+  // Overrides validate their key against the seeded catalog, so the file needs it: without it every
+  // key reads as unknown, and "rejects bad input" would pass for the wrong reason.
+  await syncCatalog(db, {
+    modules: ENTITLEMENT_MODULE_CATALOG,
+    features: ENTITLEMENT_FEATURE_CATALOG,
+    limits: ENTITLEMENT_LIMIT_CATALOG,
+  })
 })
 
 const seedOrg = async () => {
@@ -284,11 +297,18 @@ describe("organization screens (A4-01)", () => {
       await db.insert(organizationEntitlements).values({
         orgId: seeded.org.id,
         version: 1,
+        // The stored snapshot shape: limits live under `limits`, not as flat keys.
         resolved: {
-          "limit.users": 5,
-          "limit.storage_bytes": 1048576,
-          "limit.sales_invoices_per_month": 50,
-          "limit.attachment_max_bytes": 1048576,
+          modules: {},
+          features: {},
+          featureStates: {},
+          limits: {
+            "limit.users": 5,
+            "limit.storage_bytes": 1048576,
+            "limit.sales_invoices_per_month": 50,
+            "limit.attachment_max_bytes": 1048576,
+          },
+          accessState: "full",
         },
       })
       await db.insert(organizationUsageCounters).values([
@@ -534,6 +554,74 @@ describe("suspend and unsuspend (A4-02a)", () => {
       )
       expect(closed.status).toBe(409)
       expect(closed.body.code).toBe(Code.ORGANIZATION_CLOSED)
+    } finally {
+      await seeded.cleanup()
+    }
+  })
+})
+
+/**
+ * Gate A4 acceptance (A4-02b): the flow a support admin actually runs, over HTTP, end to end. Find
+ * the organization by the owner's email, grant a temporary override with a reason, see the audit row
+ * the owner can be shown, and be refused the one organization action support does not hold.
+ */
+describe("Gate A4 acceptance (A4-02b)", () => {
+  it("support finds an organization by owner email, grants an override, and cannot suspend", async () => {
+    const { cookie: superCookie } = await signInSuperAdmin()
+    const seeded = await seedOrg()
+    try {
+      const support = await signInSupport(superCookie)
+
+      // 1. Support starts from the owner's email, not from an internal id.
+      const found = await get<PlatformOrganizationList>(
+        `/platform-organizations?search=${encodeURIComponent(seeded.email)}`,
+        support
+      )
+      expect(found.status, JSON.stringify(found.body)).toBe(200)
+      expect(found.body.data!.items.map((i) => i.id)).toEqual([seeded.org.id])
+
+      // 2. A temporary override with a reason support can quote back to the owner.
+      const reason = "support: onboarding a bigger team"
+      const granted = await post<PlatformOrganizationDetail>(
+        `/platform-organizations/${seeded.org.id}/overrides`,
+        { key: "limit.users", value: 50, reason },
+        support
+      )
+      expect(granted.status, JSON.stringify(granted.body)).toBe(200)
+      expect(granted.body.data!.overrides).toEqual([
+        expect.objectContaining({ key: "limit.users", value: 50, reason }),
+      ])
+      expect(
+        granted.body.data!.limits.find((l) => l.key === "limit.users")?.value
+      ).toBe(50)
+
+      // 3. The audit row that records who did it and why.
+      const audit = await db
+        .select()
+        .from(platformAuditEvents)
+        .where(
+          and(
+            eq(platformAuditEvents.resource, "platform-organization"),
+            eq(platformAuditEvents.resourceId, seeded.org.id)
+          )
+        )
+      expect(audit.map((a) => a.action)).toEqual(["org_override_set"])
+      expect(audit[0]!.adminId).toBeTruthy()
+      expect(audit[0]!.after).toMatchObject({ key: "limit.users", reason })
+
+      // 4. Support is refused the organization action it does not hold, and nothing changes.
+      const denied = await post(
+        `/platform-organizations/${seeded.org.id}/suspend`,
+        { reason: "abuse" },
+        support
+      )
+      expect(denied.status, JSON.stringify(denied.body)).toBe(403)
+      expect(denied.body.code).toBe(MgmtCode.PERMISSION_DENIED)
+      const [org] = await db
+        .select()
+        .from(organizations)
+        .where(eq(organizations.id, seeded.org.id))
+      expect(org!.status).toBe("active")
     } finally {
       await seeded.cleanup()
     }

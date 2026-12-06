@@ -314,8 +314,12 @@ export async function getOrganization(
     .from(organizationEntitlements)
     .where(eq(organizationEntitlements.orgId, orgId))
 
-  const limits = Object.entries(snap?.resolved ?? {})
-    .filter(([k]) => k.startsWith("limit."))
+  // `resolved` holds the whole snapshot, `{ modules, features, featureStates, limits, accessState }`
+  // (recompute.ts `toStored`), so the limits sit one level down rather than as flat keys.
+  const stored = snap?.resolved as
+    { limits?: Record<string, number> } | null | undefined
+  const limits = Object.entries(stored?.limits ?? {})
+    .filter((entry): entry is [string, number] => typeof entry[1] === "number")
     .map(([key, value]) => ({ key, value }))
     .sort((a, b) => a.key.localeCompare(b.key))
   const usage = await readLimitUsage(db, {
