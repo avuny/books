@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest"
 import { and, eq, isNull } from "drizzle-orm"
 import {
   inventoryCostLayers,
+  inventoryItems,
   organizationUserRoles,
   organizationUsers,
   rolePermissions,
@@ -75,7 +76,7 @@ describe("sales-return routes (integration)", { timeout: 120_000 }, () => {
   }
 
   /** A tenant with one item on hand at 40 minor, a customer and a posted delivery of 4. */
-  async function arrange(opts: { batchTracked?: boolean } = {}): Promise<Tenant> {
+  async function arrange(opts: { batchTracked?: boolean; stockCost?: string } = {}): Promise<Tenant> {
     const { owner, org } = await createUserWithOrganization(t.app)
     // Delivery posting writes COGS journals. Organization creation seeds inventory defaults, not the ledger.
     const chart = await db.transaction((tx) => accounting.initializeChartOfAccounts(org.id, tx))
@@ -105,14 +106,17 @@ describe("sales-return routes (integration)", { timeout: 120_000 }, () => {
     )
     // A batch tracked item gets two batches of three, so a delivery of four has to be issued from both
     // and a return line has to name the one it came from (AC14).
+    // `stockCost` is the value the stock comes in at, which is what a return inherits. "0" is deliberate:
+    // an explicit zero opening cost writes a zero-cost layer, and a zero-cost delivery is AC15.
+    const unitCost = opts.stockCost ?? "40"
     const openingStock = opts.batchTracked
       ? {
           lines: [
-            { locationId: bin.id, quantity: "3", cost: "40", batch: { number: `B1-${tag}` } },
-            { locationId: bin.id, quantity: "3", cost: "40", batch: { number: `B2-${tag}` } },
+            { locationId: bin.id, quantity: "3", cost: unitCost, batch: { number: `B1-${tag}` } },
+            { locationId: bin.id, quantity: "3", cost: unitCost, batch: { number: `B2-${tag}` } },
           ],
         }
-      : { lines: [{ locationId: bin.id, quantity: "50", cost: "40" }] }
+      : { lines: [{ locationId: bin.id, quantity: "50", cost: unitCost }] }
     const item = expectOk(
       await owner.api.post<{ id: string }>(`/item/organizations/${org.id}/items`, {
         json: {
@@ -804,6 +808,21 @@ describe("sales-return routes (integration)", { timeout: 120_000 }, () => {
       return rows.filter((r) => r.sourceMovementLineId && movementLineIds.includes(r.sourceMovementLineId))
     }
 
+    /** What the tenant's item is on hand for, at the location the delivery left from. */
+    async function onHand(tn: Tenant) {
+      const [row] = await db
+        .select({ qty: inventoryItems.onHandQty })
+        .from(inventoryItems)
+        .where(
+          and(
+            eq(inventoryItems.orgId, tn.org.id),
+            eq(inventoryItems.itemId, tn.itemId),
+            eq(inventoryItems.locationId, tn.locationId)
+          )
+        )
+      return Number(row?.qty ?? 0)
+    }
+
     it("posts a restock at the cost the slice left with, one layer per allocation, and names the return line", async () => {
       const tn = await arrange({ batchTracked: true })
       const created = expectOk(
@@ -987,6 +1006,75 @@ describe("sales-return routes (integration)", { timeout: 120_000 }, () => {
       expect(Number(slice.issuedBaseQty)).toBe(3)
       expect(Number(slice.returnedBaseQty)).toBe(2)
       expect(Number(slice.returnableBaseQty)).toBe(1)
+    })
+
+    /**
+     * AC15, the zero cost line. The stock came in at an explicit zero (a zero-cost layer), so the delivery took
+     * nothing out and the return gives nothing back. What matters is that the goods still move and that nothing
+     * is journaled - which is also the case where a double post would have doubled silently, because there is no
+     * journal entry for the unique source id to collide on.
+     */
+    it("posts a zero cost restock: the goods move back and no entry is written", async () => {
+      const tn = await arrange({ stockCost: "0" })
+      const before = await onHand(tn)
+      const created = expectOk(
+        await tn.owner.api.post<SalesReturnDto>(base(tn.org.id), {
+          json: returnBody(tn.deliveryId, [lineInput(tn.deliveryLineId, { quantity: "1" })]),
+        }),
+        201
+      )
+      const posted = expectOk(await tn.owner.api.post<SalesReturnDto>(`${base(tn.org.id)}/${created.id}/post`), 200)
+      expect(posted.status).toBe("POSTED")
+      expect(Number(posted.totalCost)).toBe(0)
+      // No value, so no entry of either kind (R21: the entry exists to move cost out of COGS).
+      expect(posted.journalEntryId).toBeNull()
+      expect(posted.writeOffJournalEntryId).toBeNull()
+
+      const movement = await movementOf(tn.org.id, created.id)
+      expect(movement).not.toBeNull()
+      expect(movement!.sourceType).toBe("sales_return")
+      expect(movement!.lines).toHaveLength(1)
+      expect(Number(movement!.lines[0]!.quantity)).toBe(1)
+      expect(movement!.lines[0]!.sourceLineId).toBe(posted.lines[0]!.id)
+
+      // The stock is physically back even though the value is zero.
+      expect(await onHand(tn)).toBe(before + 1)
+
+      const layers = await layersOf(
+        tn.org.id,
+        movement!.lines.map((l) => l.id)
+      )
+      expect(layers).toHaveLength(1)
+      expect(Number(layers[0]!.receivedQty)).toBe(1)
+      expect(Number(layers[0]!.receivedValue)).toBe(0)
+      expect(layers[0]!.originCostLayerId).not.toBeNull()
+    })
+
+    it("does not double a zero cost return when it is posted twice at once", async () => {
+      const tn = await arrange({ stockCost: "0" })
+      const created = expectOk(
+        await tn.owner.api.post<SalesReturnDto>(base(tn.org.id), {
+          json: returnBody(tn.deliveryId, [lineInput(tn.deliveryLineId, { quantity: "1" })]),
+        }),
+        201
+      )
+      const before = await onHand(tn)
+      // The case the header lock exists for: no journal entry, so nothing downstream would have collided.
+      const [first, second] = await Promise.all([
+        tn.owner.api.post(`${base(tn.org.id)}/${created.id}/post`),
+        tn.owner.api.post(`${base(tn.org.id)}/${created.id}/post`),
+      ])
+      expect([first.status, second.status].sort((x, y) => x - y)).toEqual([200, 409])
+      const refused = first.status === 409 ? first : second
+      expect((refused.body as { code?: string }).code).toBe(Code.SALES_RETURN_ALREADY_POSTED)
+
+      // One unit came back, not two, and one movement was written.
+      expect(await onHand(tn)).toBe(before + 1)
+      const movements = await db
+        .select({ id: stockMovements.id })
+        .from(stockMovements)
+        .where(and(eq(stockMovements.orgId, tn.org.id), eq(stockMovements.sourceId, created.id)))
+      expect(movements).toHaveLength(1)
     })
   })
 
