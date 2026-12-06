@@ -179,6 +179,7 @@ const seedOrg = async () => {
     tag,
     planId: plan!.id,
     planName: `Plan ${tag}`,
+    planCode: `orgplan${tag}`,
     email: `owner${tag}@orgtest.example`,
     cleanup,
   }
@@ -346,7 +347,7 @@ describe("organization screens (A4-01)", () => {
         event: "org_trial_extended",
         detail: "+7 days, support call",
       })
-      expect(timeline[2]!.detail).toBe(seeded.planName)
+      expect(timeline[2]!.detail).toBe(seeded.planCode)
       // Newest first, and no moment still in the future is presented as history.
       const times = timeline.map((e) => Date.parse(e.at))
       expect([...times].sort((a, b) => b - a)).toEqual(times)
