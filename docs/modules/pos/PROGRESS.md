@@ -103,6 +103,7 @@ None.
 | 2026-12-04 | Card setup | pos-sale.setup.ts and Payment Account implementation | Card Clearing is a system-managed asset/payment account; settlement batches/fees remain future work |
 | 2026-12-04 | Documentation | SPEC, plan, progress and test plan authored | Documentation only; no code/schema/API or tests changed |
 | 2026-12-05 | POS P0 audit (#681) | Read-only trace of pos-sale engine, ports, repository, service, routes, contracts, document-service permission checks, module gate, roles; see [AUDIT-P0.md](./AUDIT-P0.md) | 11 findings recorded (F1 to F11); no code changed; POS-08 pending owner |
+| 2026-12-06 | GitHub App identity check | One comment on #788 and this draft PR, both posted as avuny-agent-009[bot] (App ID 6086521) | Identity verified; no code changed |
 
 ## Related work
 
