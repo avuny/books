@@ -485,7 +485,10 @@
       "until": "until",
       "limits": "Resolved limits",
       "noLimits": "No snapshot yet.",
-      "usageNote": "Usage against limits is not shown yet."
+      "usageNote": "Counts are account level: active members, monthly documents and stored bytes. A limit with no counter is a cap, not a running total.",
+      "limitsCapOnly": "cap only, no counter",
+      "limitsUsed": "{{used}} used",
+      "limitsUsedMonth": "{{used}} used in {{period}}"
     },
     "actions": {
       "title": "Back office actions",

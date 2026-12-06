@@ -38,6 +38,7 @@ import {
 } from "@avuny/contracts/platform-admin"
 import { SUBSCRIPTION_LIVE_STATUSES } from "@avuny/contracts/entitlement"
 import { fail, ok, type Result } from "@avuny/utils"
+import { readLimitUsage } from "./platform-organization.usage.js"
 import {
   assignPlanByAdmin,
   extendTrial,
@@ -304,6 +305,17 @@ export async function getOrganization(
     .from(organizationEntitlements)
     .where(eq(organizationEntitlements.orgId, orgId))
 
+  const limits = Object.entries(snap?.resolved ?? {})
+    .filter(([k]) => k.startsWith("limit."))
+    .map(([key, value]) => ({ key, value }))
+    .sort((a, b) => a.key.localeCompare(b.key))
+  const usage = await readLimitUsage(db, {
+    orgId,
+    timezone: org.timezone,
+    keys: limits.map((l) => l.key),
+    activeMembers: members.owner + members.managed + members.portal,
+  })
+
   return ok({
     data: {
       id: org.id,
@@ -337,10 +349,10 @@ export async function getOrganization(
         : null,
       modules,
       overrides: overrides.map((o) => ({ ...o, expiresAt: iso(o.expiresAt) })),
-      limits: Object.entries(snap?.resolved ?? {})
-        .filter(([k]) => k.startsWith("limit."))
-        .map(([key, value]) => ({ key, value }))
-        .sort((a, b) => a.key.localeCompare(b.key)),
+      limits: limits.map((l) => ({
+        ...l,
+        ...(usage.get(l.key) ?? { used: null, usedPeriod: null }),
+      })),
       entitlementsVersion: snap?.version ?? null,
     },
   })
