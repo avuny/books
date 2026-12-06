@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest"
 import { and, asc, eq, isNull } from "drizzle-orm"
 import {
   accountMappings,
+  inventoryCostAllocations,
   inventoryCostLayers,
   inventoryItemBatches,
   inventoryItems,
@@ -903,6 +904,25 @@ describe("sales-return routes (integration)", { timeout: 120_000 }, () => {
       return rows.filter((r) => r.sourceMovementLineId && movementLineIds.includes(r.sourceMovementLineId))
     }
 
+    /** What one outbound slice carried out of stock per unit, from the cost allocations it wrote. */
+    async function sliceUnitCost(orgId: string, movementLineId: string) {
+      const rows = await db
+        .select({
+          qty: inventoryCostAllocations.allocatedQty,
+          value: inventoryCostAllocations.allocatedValue,
+        })
+        .from(inventoryCostAllocations)
+        .where(
+          and(
+            eq(inventoryCostAllocations.orgId, orgId),
+            eq(inventoryCostAllocations.outgoingMovementLineId, movementLineId)
+          )
+        )
+      const qty = rows.reduce((sum, r) => sum + Number(r.qty), 0)
+      const value = rows.reduce((sum, r) => sum + Number(r.value), 0)
+      return qty === 0 ? null : value / qty
+    }
+
     /** What one batch holds on hand, which is where a slice-level return has to land. */
     async function batchOnHand(tn: Tenant, batchId: string) {
       const [inv] = await db
@@ -1006,7 +1026,7 @@ describe("sales-return routes (integration)", { timeout: 120_000 }, () => {
         batchTracked: true,
         batches: [
           { quantity: "3", cost: "10" },
-          { quantity: "3", cost: "11" },
+          { quantity: "2", cost: "11" },
         ],
         orderQty: "5",
       })
@@ -1016,9 +1036,21 @@ describe("sales-return routes (integration)", { timeout: 120_000 }, () => {
       )
       const line = view.lines.find((l) => l.salesDeliveryLineId === tn.deliveryLineId)!
       expect(line.allocations).toHaveLength(2)
-      // FIFO takes the three at 10 first, then two of the three at 11.
-      const tenSlice = line.allocations.find((a) => Number(a.issuedBaseQty) === 3)!
-      const elevenSlice = line.allocations.find((a) => Number(a.issuedBaseQty) === 2)!
+      // Which layer FIFO draws from first is not part of the contract, so the slices are told apart by the cost
+      // each one carried out of stock: the 11 one is what this test returns against. Two batches hold exactly
+      // the five units the delivery takes, so the split cannot come out any other way.
+      const slices = await Promise.all(
+        line.allocations.map(async (allocation) => ({
+          allocation,
+          unitCost: await sliceUnitCost(tn.org.id, allocation.stockMovementLineId),
+        }))
+      )
+      expect(slices.map((s) => s.unitCost ?? 0).sort((x, y) => x - y)).toEqual([10, 11])
+      const elevenSlice = slices.find((s) => s.unitCost === 11)!.allocation
+      const tenSlice = slices.find((s) => s.unitCost === 10)!.allocation
+      // His shape: three units at 10 and two at 11 on the one delivery line.
+      expect(Number(tenSlice.issuedBaseQty)).toBe(3)
+      expect(Number(elevenSlice.issuedBaseQty)).toBe(2)
       expect(tenSlice.batchId).not.toBeNull()
       expect(elevenSlice.batchId).not.toBeNull()
       expect(tenSlice.batchId).not.toBe(elevenSlice.batchId)
