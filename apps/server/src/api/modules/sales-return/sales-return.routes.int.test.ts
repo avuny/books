@@ -3,6 +3,7 @@ import { and, asc, eq, isNull } from "drizzle-orm"
 import {
   accountMappings,
   inventoryCostLayers,
+  inventoryItemBatches,
   inventoryItems,
   journalEntries,
   journalEntryLines,
@@ -825,6 +826,69 @@ describe("sales-return routes (integration)", { timeout: 120_000 }, () => {
         )
       return Number(row?.qty ?? 0)
     }
+
+    /** What one batch holds on hand, which is where a slice-level return has to land. */
+    async function batchOnHand(tn: Tenant, batchId: string) {
+      const [inv] = await db
+        .select({ id: inventoryItems.id })
+        .from(inventoryItems)
+        .where(
+          and(
+            eq(inventoryItems.orgId, tn.org.id),
+            eq(inventoryItems.itemId, tn.itemId),
+            eq(inventoryItems.locationId, tn.locationId)
+          )
+        )
+      if (!inv) throw new Error("the tenant has no inventory row")
+      const [row] = await db
+        .select({ qty: inventoryItemBatches.onHandQty })
+        .from(inventoryItemBatches)
+        .where(
+          and(
+            eq(inventoryItemBatches.orgId, tn.org.id),
+            eq(inventoryItemBatches.inventoryItemId, inv.id),
+            eq(inventoryItemBatches.batchId, batchId)
+          )
+        )
+      if (!row) throw new Error("the batch has no row")
+      return Number(row.qty)
+    }
+
+    it("puts the unit back on the batch the slice came from, and leaves the other batch alone", async () => {
+      const tn = await arrange({ batchTracked: true })
+      const view = expectOk(
+        await tn.owner.api.get<ReturnableDeliveryLinesResponse>(returnableBase(tn.org.id, tn.deliveryId)),
+        200
+      )
+      const allocations = view.lines.find((l) => l.salesDeliveryLineId === tn.deliveryLineId)!.allocations
+      const slice = allocations.find((a) => a.stockMovementLineId === issuedByLine.get(tn.deliveryLineId))!
+      const other = allocations.find((a) => a.batchId !== slice.batchId)!
+      expect(slice.batchId).not.toBeNull()
+      expect(other.batchId).not.toBeNull()
+
+      const before = await batchOnHand(tn, slice.batchId!)
+      const otherBefore = await batchOnHand(tn, other.batchId!)
+      const created = expectOk(
+        await tn.owner.api.post<SalesReturnDto>(base(tn.org.id), {
+          json: returnBody(tn.deliveryId, [lineInput(tn.deliveryLineId, { quantity: "1" })]),
+        }),
+        201
+      )
+      expectOk(await tn.owner.api.post<SalesReturnDto>(`${base(tn.org.id)}/${created.id}/post`), 200)
+
+      // The unit comes back to the batch the slice was issued from, not to the item in general.
+      expect(await batchOnHand(tn, slice.batchId!)).toBe(before + 1)
+      expect(await batchOnHand(tn, other.batchId!)).toBe(otherBefore)
+
+      // And reversing it takes the unit back off that same batch.
+      expectOk(
+        await tn.owner.api.post<SalesReturnDto>(`${base(tn.org.id)}/${created.id}/reverse`, {
+          json: { reason: "customer kept the goods" },
+        }),
+        200
+      )
+      expect(await batchOnHand(tn, slice.batchId!)).toBe(before)
+    })
 
     it("posts a restock at the cost the slice left with, one layer per allocation, and names the return line", async () => {
       const tn = await arrange({ batchTracked: true })
