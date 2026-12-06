@@ -106,8 +106,8 @@ One PR. No user-visible behaviour; nothing sends yet.
   `email_delivery_events`, `email_org_settings` (SPEC §5), with the
   partial unique indexes and CHECKs. Migration applies clean on a
   fresh DB and on top of dev. Hand-written per the #780 precedent
-  (generate is broken; journal top `0090_business_applications` at
-  P0-02, next free 0091, re-check at merge).
+  (generate is broken; see the §5A migration-risk note for the
+  current journal state and number rule).
 - EMAIL-P1-03: Registry: `email` core resource (list/read/create/
   update/delete), `send` action on `campaign`, role labels en/ar,
   default grants proposed in the PR and confirmed at the gate.
@@ -121,6 +121,109 @@ One PR. No user-visible behaviour; nothing sends yet.
   shaping; no live provider calls in CI.
 - **Gate EMAIL-G1:** contracts typecheck/build, migration clean,
   registry/permission proposal confirmed, CI green, Bot-001 merges.
+
+
+## 5A. EMAIL-P1 execution detail (prepared 2026-12-06 — implementation HELD)
+
+Prepared under Khaled's owner checkpoint on #788 (comment
+7447506729) while EMAIL-P1 is on hold. **Authorization gate:**
+P1 code work starts only when Khaled explicitly authorizes the
+warned local-clone operations (checkout current `dev`, build,
+typecheck, tests) and the EMAIL-P1 code phase (#789). That
+authorization has not been given; nothing below is approval to
+start. Verified baseline at preparation: `dev` `aef86199`,
+migration journal 96 entries, top `0095_hr_expenses`, email
+progress 2/18 (P0 complete: #781 `fcbafcee`, #792 `52ebf4b4`).
+
+### Per-task plan
+
+One PR for P1 (per §5), tasks in order; each task's done-when is
+evidence in that PR, not a tick in this file.
+
+| Task | Scope and paths | Done when |
+|---|---|---|
+| P1-01 Contracts | `packages/contracts/src/email/` constants (send/recipient/consent statuses, suppression reasons/sources), SPEC §6.6 error codes, request/response schemas (send, suppression, consent, settings), en/ar locales. Register `crm_campaign_email` in `DOCUMENT_QUOTA_TYPES` (starter L(0, 20, 200), Legacy 2000) and check the starter-limit seed/backfill path for the new enforced type. | Contracts typecheck/build green; locale parity test passes (EMAIL-AC11 P1 slice); quota type present with D-EMAIL-7 caps. |
+| P1-02 Schema + migration | Six tables per SPEC §5 (`email_sends`, `email_send_recipients`, `email_suppressions`, `email_consents`, `email_delivery_events`, `email_org_settings`) with partial unique indexes and CHECKs (SPEC §5.7); Drizzle schema + one migration (see migration-risk note). | Migration applies clean on a fresh DB and on top of current `dev` in CI; journal idx/tag/`when` invariants hold; no snapshot-chain edits. |
+| P1-03 Registry | `email` core resource (list/read/create/update/delete), `send` action on `campaign`, role labels en/ar; default grants proposed in the PR, confirmed at gate EMAIL-G1 — never broadened silently. Sidebar permission-map line only if P4 settings UI needs it; decide in P1, record in PROGRESS. | Registry/permission tests green; grant proposal recorded and confirmed at the gate. |
+| P1-04 Provider adapter | `EmailProvider` interface (headers/tags/reply-to capable — neither existing seam is, per P0-02) + marketing-stream Resend adapter (separate API-key env, marketing subdomain from-identity; env names proposed in P0-02, finalized in the PR) + capture adapter (following `CaptureMessageSender`) + unconfigured adapter refusing with `EMAIL_NOT_CONFIGURED` (EMAIL-R11). | Adapter request-shaping unit tests green against a stubbed fetch; zero live provider calls in CI. |
+
+### Dependency map
+
+- **Khaled authorization → all of P1.** The gate above; no task
+  starts without it. DNS/SPF/DKIM/DMARC (D-EMAIL-2) is a separate
+  owner action required before go-live, not before P1.
+- **P1-01 → P1-02/P1-03/P1-04.** Contracts (statuses, errors,
+  schemas) are the vocabulary the schema CHECKs, registry labels
+  and adapter payloads reference; land contracts first in the PR's
+  commit order.
+- **Quota split across phases.** P1-01 registers the
+  `crm_campaign_email` type only. Counted consumption does not
+  exist yet (`consumeDocumentQuota` is +1/document); extending it
+  is P3 work (SPEC §6.5), proven by EMAIL-AC7 in P3 — P1 must not
+  claim quota enforcement.
+- **Bot-004 Drizzle status → P1-02 approach.** Generation is
+  broken repo-wide (see migration-risk note); P1-02 does not wait
+  for the repair if the hand-written route is accepted, and must
+  not touch snapshot metadata either way.
+- **Bot-001 → merge.** Substantive review + fresh green CI;
+  Bot-005 does not self-merge. Bot-001 also owns reconciling the
+  old #738 CRM quality-pass row against the #788 email assignment.
+- **Red `dev` Unit baseline (#842).** Dev Tests run 47579913544
+  failed only Unit (`activity.service.spec.ts` date-boundary,
+  tracked #842; fix PR #847 in flight at preparation). P1 CI
+  evidence must distinguish that baseline failure in untouched
+  activity tests from any P1-caused failure; a green claim needs
+  the baseline fixed or explicitly accounted for.
+- **Downstream:** P2 (suppression/consent/webhooks) builds on
+  P1 schema + registry; P3 send pipeline on P2 + counted quota;
+  P4 UI on P3; support ticketing after email completes, never in
+  parallel.
+
+### Migration-risk note
+
+- `drizzle-kit generate` is broken: Bot-004's audit (#788 comment
+  7443064824, against journal top `0094`) found 11 missing
+  snapshots (0030, 0082–0084, 0086, 0087, 0089, 0090, 0092–0094)
+  and a forked chain — snapshots `0085` and `0088` share the same
+  `prevId`, so the loader refuses before reaching any gap.
+  Applying existing migrations is unaffected; generating a new
+  one is impossible until repair. `0095_hr_expenses` has since
+  merged hand-written.
+- The proposed repair is a one-time metadata re-baseline
+  (Bot-004), with Bot-001's conditions (#788 comment 7443106388:
+  journal byte-identical, no-op proof on a migrated DB, its own
+  PR, plain-language impact). **It is not approved** — it rewrites
+  merged metadata and needs Khaled's explicit approval. P1 does
+  not depend on it and must not pre-empt it.
+- P1-02 therefore hand-writes its migration per the #780/#785
+  precedent (SQL + journal entry, no snapshot), and says so in
+  the PR. If Khaled does not accept a hand-written migration,
+  P1-02 waits for the approved re-baseline instead — that is an
+  owner decision, recorded as such, not assumed either way here.
+- **Number:** next-free verified against the live journal at
+  merge time, never assumed. At preparation the journal top is
+  `0095_hr_expenses` and two open branches claim `0096`
+  (#835 HR self-service, #840 Sales Return), neither approved to
+  merge; P1 takes whatever is actually next-free when it merges
+  and re-checks immediately before pushing and again before
+  merge. Journal entry must keep idx sequential, tag matching the
+  SQL file, and `when` strictly newer than the previous entry.
+
+### P1 test matrix
+
+No UI and no e2e in P1 (P4 owns EMAIL-AC11 screenshots); no live
+provider calls anywhere in CI.
+
+| Task | Unit | Integration / CI evidence |
+|---|---|---|
+| P1-01 | Schema parse/reject cases; error-code → HTTP mapping completeness (SPEC §6.6); en/ar locale parity. | Contracts typecheck/build job green. |
+| P1-02 | Journal invariant check (idx/tag/`when`) if the repo test covers it. | Migration applies clean on fresh DB and on top of `dev` (TEST-PLAN integration list); API integration jobs green. |
+| P1-03 | Registry shape/labels; default-grant matrix assertions. | Permission/registry tests green; grant proposal confirmed at EMAIL-G1. |
+| P1-04 | Request shaping vs stubbed fetch (headers, recipient metadata, List-Unsubscribe); capture adapter records payload; unconfigured adapter refuses `EMAIL_NOT_CONFIGURED`; marketing env names distinct from transactional (EMAIL-R1 slice). | Unit job green; no network egress to the provider in CI. |
+
+Gate EMAIL-G1 unchanged: contracts typecheck/build, migration
+clean, registry/permission proposal confirmed, fresh green CI
+(with the #842 baseline accounted for), Bot-001 merges.
 
 ## 6. Phase EMAIL-P2 — Suppression, consent, unsubscribe, webhooks
 
