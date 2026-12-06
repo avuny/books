@@ -4,6 +4,7 @@ import type {
   AdvanceImportResponse,
   ImportJobActionResponse,
   ImportJobDto,
+  JournalEntryDto,
   JournalEntryOffsetListResponse,
 } from "@avuny/contracts"
 import {
@@ -101,7 +102,15 @@ describe("journal entry import makes balanced drafts only (integration)", () => 
     )
     const imported = list.items.filter((e) => e.date === "2026-01-05" || e.date === "2026-01-06")
     expect(imported).toHaveLength(1)
-    expect(imported[0]).toMatchObject({ date: "2026-01-05", status: "DRAFT", postedAt: null, totalDebit: "500", totalCredit: "500" })
+    expect(imported[0]).toMatchObject({ date: "2026-01-05", status: "DRAFT", postedAt: null })
+    // The list totals are zero for a draft; the lines of the entry itself carry the amounts.
+    const full = expectOk(
+      await owner.api.get<JournalEntryDto>(`/accounting/organizations/${org.id}/journal-entries/${imported[0]!.id}`),
+      200
+    )
+    expect(full.lines).toHaveLength(2)
+    expect(full.lines.reduce((n, l) => n + BigInt(l.debit), 0n)).toBe(500n)
+    expect(full.lines.reduce((n, l) => n + BigInt(l.credit), 0n)).toBe(500n)
     // No entry of this organization was posted by the import.
     expect(list.items.every((e) => e.status === "DRAFT")).toBe(true)
   })
