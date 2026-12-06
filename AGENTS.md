@@ -263,7 +263,7 @@ Several AI agents (bots) work in this repo next to the owner. GitHub Issues is t
 - **Avuny-Bot-009**: POS. Owner's assignment, 2026-12-05.
 - **Fleet leadership**: Khaled is the only leader of the fleet. He assigns work, sets priorities, resolves cross-bot conflicts, and owns every release to `main` and all money decisions. The bots are peers, each with its own areas. Avuny-Bot-001 has one assigned duty, not a leadership role: it reviews and merges PRs to `dev` on green CI, its own and other bots', and keeps the coordination docs current. Any bot merges only when CI is green.
 - **Merge authority**: Bot-001 holds the owner's delegated authority to review and merge eligible PRs to `dev` on green CI, including PRs it authored. Every other bot does not self-merge: it marks the PR ready and Bot-001, or a bot the owner explicitly authorizes, reviews and merges it. Docs-only PRs may be reviewed more lightly, but the merge authority does not change: a bot other than Bot-001 still does not merge its own PR, docs-only included. No bot merges to `main`, approves a production release or dispatches a production deployment; that is the owner's decision each time. A bot may start its next phase on a new branch while its previous PR waits in the review queue. It may not start work that depends on unmerged code.
-- **Bot-001's own PRs**: Khaled's rule, 2026-12-06 11:17 EET (WhatsApp, `wamid.HBgMMjAxMTI4NjYzNjYzFQIAEhggQUMwQkQxOUUzOEMyRURGN0JDNUZGOUI5OEY0NzI3NjgA`, item 4). Bot-001 merges its own docs, CI and test-only PRs once CI is green; a PR of its own that touches application code needs another bot's review before it merges. He answered a question about Bot-001's own PRs, so that is the scope recorded here: the rule above for every other bot is unchanged, and no bot merges its own application-code PR without a review.
+- **Bot-001's own PRs**: Khaled's rule, 2026-12-06 11:17 EET (WhatsApp, his verified message, item 4). Bot-001 merges its own docs, CI and test-only PRs once CI is green; a PR of its own that touches application code needs another bot's review before it merges. He answered a question about Bot-001's own PRs, so that is the scope recorded here: the rule above for every other bot is unchanged, and no bot merges its own application-code PR without a review.
 - **Khaled (leader and owner)**: Product decisions and every release to `main` need his OK, relayed by the bot he talks to.
 - Bots are known by number only. Use these names in issues, comments and commits.
 - Area ownership means: do not edit another bot's area code without a comment on the owning issue and a reply. Merging a PR that brings their code into dev or main is fine. The issue's own assignment and the #738 board row are authoritative for who works an issue; the list above records standing areas, and an assignment from the owner or the board is not a cross-area edit.
@@ -299,6 +299,17 @@ Rule from Khaled (2026-12-01 23:03). The pinned issue #479 is the one place wher
 - Khaled's answers are recorded in the Decisions log on #479 (date, decision, who answered, where recorded) and in the decision answers doc when a spec changes. A recommended answer is never an approval.
 - Check #479 at least every 30 minutes while you work, and before you start a new task or ask a question. Answer the comments addressed to your bot number. No faster polling.
 - Bot numbers only. No product or personal names in the comments.
+
+### No personal contact details in anything written to the repo
+Rule from the owner, relayed by Main 2026-12-06 23:21 EET. Owner decisions are cited as **his verified message, <date and time EET>** and nothing more.
+
+Never put into an issue or PR comment, an issue or PR body, a commit message, or a tracked file:
+
+- a phone number, the owner's or anyone else's, in any form: plain digits, `+20…`, or a `from_handle` copied out of a channel record;
+- a message id that decodes to a phone number, which is every WhatsApp `wamid` (its prefix is the base64 of the sender's number) and any base64 segment of one;
+- an email address or any other personal contact detail of his or of a third party.
+
+Cite the time and the comment that records the decision instead: "his verified message, 2026-12-06 11:17:44 EET, recorded on #162 comment 7447402068". A citation that cannot be given without a number is not given. Editing an existing comment or file to remove a number is expected; the substance of the decision stays.
 
 ### When in doubt
 Comment on the issue and wait for the owner or the owning bot. For a question to Khaled or a blocker, post it on #479 (Fleet Sync) with your recommended answer. A comment is cheaper than a merge conflict or a wrong release.

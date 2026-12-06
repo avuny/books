@@ -14,6 +14,10 @@ Full rules: the "Multi-bot coordination" section of `AGENTS.md`. The short versi
 
 Pinned issue #479 holds every blocker, question for Khaled and cross-bot dependency, plus a Decisions log. Post one comment per item with the template at the top of the issue (bot number, area, question or blocker, what is blocked, recommended answer, deadline or impact). Keep working on unblocked tasks. Check #479 and its log before asking. Khaled's answers go into the log and, if a spec changes, into the decision answers doc. Check #479 at least every 30 minutes while you work and before any new task or question; answer comments addressed to your bot number; no faster polling. Bot numbers only. Status (Done / Next / Needs) stays in the Bot sync issue #117.
 
+## No personal contact details in anything written to the repo
+
+Rule from the owner, relayed by Main 2026-12-06 23:21 EET. Cite an owner decision as **his verified message, <date and time EET>**, plus the issue or comment that records it. No phone number (his or anyone else's, plain digits, `+20…`, or a `from_handle`), no message id that decodes to one (every WhatsApp `wamid` carries the sender's number in its base64 prefix, so no `wamid` and no base64 segment of one), no email address or other personal contact detail. If a citation cannot be given without a number, it is not given. Removing a number from an existing comment or file is expected; the substance stays. Full rule: "No personal contact details in anything written to the repo" in `AGENTS.md`.
+
 ## Planning and issue delivery
 
 - For a new multi-phase/cross-module initiative, use `.agents/workflows/project-kickoff.md` before implementation. For each assigned task, use `.agents/workflows/issue-delivery.md`.
