@@ -263,11 +263,19 @@ for (const v of variants) {
       )
       await page.goto(`/organization/${org.id}/inventory-adjustments`)
 
-      // The row's "⋮" button is labelled with the view action and the adjustment number.
-      const trigger = page.getByRole("button", {
-        name: `${t("actions.view")} ${adjustment.adjustmentNumber}`,
-        exact: true,
-      })
+      // The row's "⋮" button names the adjustment both ways the kit renders it: the table cell
+      // labels it with the view action and the number, the phone card with the number alone.
+      const trigger = page
+        .getByRole("button", {
+          name: `${t("actions.view")} ${adjustment.adjustmentNumber}`,
+          exact: true,
+        })
+        .or(
+          page.getByRole("button", {
+            name: adjustment.adjustmentNumber,
+            exact: true,
+          })
+        )
       await expect(trigger).toBeVisible(BOOT)
       await trigger.click()
 
