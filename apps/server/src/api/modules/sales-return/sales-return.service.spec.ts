@@ -22,6 +22,10 @@ function build(opts: {
   status?: string
   quantities?: { delivered: string; returned: string }
   moves?: { lineNo: number; itemId: string; batchId: string | null; quantity: string }[]
+  /** Base quantity already returned against an allocation id. */
+  returnedByAllocation?: Record<string, string>
+  /** Overrides the allocations read, for a delivery that has none. */
+  allocations?: Map<string, { id: string; batchId: string | null; quantity: string }[]>
   deliveryDate?: string
   lines?: any[]
   canDo?: boolean
@@ -73,6 +77,22 @@ function build(opts: {
       id === "loc-bad" ? { id, warehouseId: "wh9", isStockable: false } : { id, warehouseId: "wh2", isStockable: true },
     movementLines: async () => opts.moves ?? [],
     batchNumbers: async () => new Map([["b1", "B-1"]]),
+    // One allocation per movement line of the line's item, or a single batchless allocation when it has none.
+    allocationsByDeliveryLine: async () => {
+      if (opts.allocations) return opts.allocations
+      const out = new Map<string, { id: string; batchId: string | null; quantity: string }[]>()
+      for (const l of lines) {
+        const moved = (opts.moves ?? []).filter((m) => m.itemId === l.itemId)
+        out.set(
+          l.id,
+          moved.length > 0
+            ? moved.map((m, i) => ({ id: `alloc-${l.id}-${i + 1}`, batchId: m.batchId, quantity: m.quantity }))
+            : [{ id: `alloc-${l.id}`, batchId: null, quantity: l.baseQuantity }]
+        )
+      }
+      return out
+    },
+    returnedByAllocation: async () => new Map(Object.entries(opts.returnedByAllocation ?? {})),
   }
   const svc = createSalesReturnService({
     repository: repo,
@@ -87,6 +107,7 @@ function build(opts: {
 
 const lineInput = (over: Partial<any> = {}) => ({
   salesDeliveryLineId: "dl1",
+  stockMovementLineId: "alloc-dl1",
   quantity: "2",
   condition: "RESTOCK" as const,
   reasonCode: "DEFECTIVE" as const,
@@ -193,30 +214,59 @@ describe("create (R1 to R11)", () => {
     expect(res).toMatchObject({ success: false, error: "SALES_RETURN_DUPLICATE_LINES" })
   })
 
-  it("rejects a batch the delivery did not issue (R6)", async () => {
+  it("refuses an allocation that is not on the delivery line (Q8)", async () => {
     const { svc } = build({ moves: [{ lineNo: 1, itemId: "i1", batchId: "b1", quantity: "10" }] })
     const res = await svc.create(ACTOR, ORG, {
       salesDeliveryId: "d1",
       returnDate: "2026-12-05",
-      lines: [lineInput({ batchId: "b9" })],
+      lines: [lineInput({ stockMovementLineId: "alloc-dl1-9" })],
     } as any)
-    expect(res).toMatchObject({ success: false, error: "SALES_RETURN_BATCH_NOT_ON_DELIVERY" })
+    expect(res).toMatchObject({ success: false, error: "SALES_RETURN_ALLOCATION_NOT_ON_DELIVERY" })
   })
 
-  it("needs a batch on a line that was issued in batches (R6)", async () => {
-    const { svc } = build({ moves: [{ lineNo: 1, itemId: "i1", batchId: "b1", quantity: "10" }] })
+  it("refuses a delivery that has no allocation to give back, instead of guessing (Q8)", async () => {
+    const { svc } = build({ allocations: new Map() })
     const res = await svc.create(ACTOR, ORG, { salesDeliveryId: "d1", returnDate: "2026-12-05", lines: [lineInput()] } as any)
-    expect(res).toMatchObject({ success: false, error: "SALES_RETURN_BATCH_NOT_ON_DELIVERY" })
+    expect(res).toMatchObject({ success: false, error: "SALES_RETURN_ALLOCATION_UNAVAILABLE" })
   })
 
-  it("accepts a batch the delivery issued", async () => {
+  it("takes the batch from the allocation and refuses a caller's batch that disagrees", async () => {
     const { svc } = build({ moves: [{ lineNo: 1, itemId: "i1", batchId: "b1", quantity: "10" }] })
-    const res = await svc.create(ACTOR, ORG, {
+    const wrong = await svc.create(ACTOR, ORG, {
       salesDeliveryId: "d1",
       returnDate: "2026-12-05",
-      lines: [lineInput({ batchId: "b1" })],
+      lines: [lineInput({ stockMovementLineId: "alloc-dl1-1", batchId: "b9" })],
     } as any)
-    expect(res.success).toBe(true)
+    expect(wrong).toMatchObject({ success: false, error: "SALES_RETURN_BATCH_NOT_ON_DELIVERY" })
+    const ok = await svc.create(ACTOR, ORG, {
+      salesDeliveryId: "d1",
+      returnDate: "2026-12-05",
+      lines: [lineInput({ stockMovementLineId: "alloc-dl1-1", batchId: "b1" })],
+    } as any)
+    expect(ok.success).toBe(true)
+  })
+
+  it("caps a line by what is left on its own allocation (Q8)", async () => {
+    const { svc } = build({
+      moves: [
+        { lineNo: 1, itemId: "i1", batchId: "b1", quantity: "3" },
+        { lineNo: 2, itemId: "i1", batchId: "b2", quantity: "7" },
+      ],
+      returnedByAllocation: { "alloc-dl1-1": "2" },
+    })
+    // One unit is left on the first slice, and the delivery line still has plenty overall.
+    const over = await svc.create(ACTOR, ORG, {
+      salesDeliveryId: "d1",
+      returnDate: "2026-12-05",
+      lines: [lineInput({ stockMovementLineId: "alloc-dl1-1", quantity: "2" })],
+    } as any)
+    expect(over).toMatchObject({ success: false, error: "SALES_RETURN_EXCEEDS_ALLOCATION" })
+    const ok = await svc.create(ACTOR, ORG, {
+      salesDeliveryId: "d1",
+      returnDate: "2026-12-05",
+      lines: [lineInput({ stockMovementLineId: "alloc-dl1-1", quantity: "1" })],
+    } as any)
+    expect(ok.success).toBe(true)
   })
 
   it("rejects a restock destination that is not stockable (R9)", async () => {

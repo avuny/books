@@ -680,6 +680,13 @@
       "when": 1796511538395,
       "tag": "0096_stock_movement_line_source_line",
       "breakpoints": true
+    },
+    {
+      "idx": 97,
+      "version": "7",
+      "when": 1796548957163,
+      "tag": "0097_sales_return_line_allocation",
+      "breakpoints": true
     }
   ]
 }

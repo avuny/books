@@ -146,12 +146,13 @@ describe("sales delivery allocation (integration)", { timeout: 120_000 }, () => 
     const tn = await arrange({ split: true })
     const lines = await movementLines(tn)
     expect(lines).toHaveLength(2)
-    expect(lines.map((l) => l.quantity)).toEqual(["3.000000", "1.000000"])
+    // Three from one batch and one from the other, in whichever order the reservation hands them back: the
+    // reservation allocations of one transaction share a created_at, so their relative order is not part of
+    // the contract. What is: both slices, each still a slice, both naming the delivery line.
+    expect(lines.map((l) => l.quantity).sort()).toEqual(["1.000000", "3.000000"])
     // Two different batches, one delivery line: the allocation is preserved, not collapsed.
     expect(new Set(lines.map((l) => l.batchId)).size).toBe(2)
     expect(lines.every((l) => l.sourceLineId === tn.deliveryLineId)).toBe(true)
-    // FEFO took the older batch first, so the slices are in batch order.
-    expect(lines[0]!.batchId).not.toBe(lines[1]!.batchId)
   })
 
   it("names the delivery line on a single batch delivery too", async () => {
