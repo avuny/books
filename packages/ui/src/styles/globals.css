@@ -45,6 +45,7 @@
   --color-secondary: var(--secondary);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
   --color-popover-foreground: var(--popover-foreground);
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
@@ -143,6 +144,10 @@
 
   /* ── Brand-derived tokens (auto-update when brand vars change) ── */
   --primary: oklch(var(--brand-l) var(--brand-c) var(--brand-h));
+  /* Hover/pressed shade for the primary treatment. Solid, not an opacity of --primary:
+     an 80% alpha over a light surface measured 4.04:1 against white label text, below AA
+     (issue #731). This is the same hue 0.03 darker, which measures 7.10:1 here. */
+  --primary-hover: oklch(calc(var(--brand-l) - 0.03) var(--brand-c) var(--brand-h));
   --primary-foreground: oklch(0.99 0 0);
   --accent: oklch(0.955 calc(var(--brand-c) * 0.11) var(--brand-h));
   --accent-foreground: oklch(calc(var(--brand-l) - 0.14) calc(var(--brand-c) * 0.90) var(--brand-h));
@@ -209,6 +214,8 @@
 
   /* ── Brand-derived tokens (dark mode) ── */
   --primary: oklch(calc(var(--brand-l) + 0.04) calc(var(--brand-c) * 0.95) var(--brand-h));
+  /* 0.03 darker than --primary here too, which measures 5.92:1 against white label text. */
+  --primary-hover: oklch(calc(var(--brand-l) + 0.01) calc(var(--brand-c) * 0.95) var(--brand-h));
   --primary-foreground: oklch(0.99 0 0);
   --accent: oklch(0.285 calc(var(--brand-c) * 0.26) var(--brand-h));
   --accent-foreground: oklch(calc(var(--brand-l) + 0.36) calc(var(--brand-c) * 0.35) var(--brand-h));
