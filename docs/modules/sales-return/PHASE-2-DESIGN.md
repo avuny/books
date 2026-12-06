@@ -123,7 +123,7 @@ regenerated.
 | --- | --- | --- | --- | --- |
 | 1. `source_line_id` and the delivery posting | #840 | `40aeda78` | 47582968712 green: Unit, API integration, Platform API integration, four Web e2e shards | 47582968683 green |
 | 2. return line allocation, cap, create-time rules | #841 | `695ae190` | 47592864994 green: the same seven jobs | 47592864995 green |
-| 3. post, reverse, delivery-reverse guard | #848 | `448a1616` | 47593026920 green: the same seven jobs, including the first execution of the posting and reversal tests | 47593026975 green |
+| 3. post, reverse, delivery-reverse guard | #848 | `efbe021` | 47631200834 green: the same seven jobs, including the posting, reversal and the two concurrency tests | 47631200815 green |
 | 4. this document and TEST-PLAN | #839 | `765be053` | 47582967412 red in Unit job 145871516662 only, on the two `activity.service.spec.ts` date-boundary cases (lines 709, 748) that fail on `dev` too (#842); every other job green | 47582967452 green |
 
 What the integration tests are: `sales-delivery.allocation.int.test.ts` (piece 1) and the posting and reversal
@@ -139,7 +139,7 @@ were written without a local database, so CI is their first execution; the run i
 | 3 | Multiple movement lines from one delivery line | same test as 1, asserted at the delivery line level | — |
 | 4 | Partial and multiple returns against the original allocations | int "refuses a return past the slice, and a reversal puts the goods and the layers back": three units posted, the next return refused 409 `SALES_RETURN_EXCEEDS_ALLOCATION`; unit "caps a line by what is left on its own allocation (Q8)" | three separate one-unit returns against a three-unit slice are not run as three posts |
 | 5 | Correct restoration of batch quantities and historical cost | int "posts a restock at the cost the slice left with, one layer per allocation, and names the return line": one unit back, layer of 1 at 40, `originCostLayerId` set | on-hand per batch before and after is not asserted |
-| 6 | Cumulative returns never exceed the shipped allocation | create-time cap (integration, above) and the post-time cap under the lock in unit: "refuses a quantity past what is left on the allocation, and posts nothing" | **no concurrent-post test**: AC20 is not proven at the database level, only the sequential cap is |
+| 6 | Cumulative returns never exceed the shipped allocation | create-time cap (integration, above); the post-time cap under the delivery lock in unit ("refuses a quantity past what is left on the allocation, and posts nothing"); and now the concurrent case in integration, twice: two posts of one return at the same moment give one 200 and one 409 `SALES_RETURN_ALREADY_POSTED` with a single movement, line and layer, and two drafts of two units against one three-unit slice posted at once give one 200 and one 409 `SALES_RETURN_EXCEEDS_ALLOCATION`, leaving 3 issued, 2 returned, 1 returnable | the refusal path is exercised with two drafts; a burst of more than two is not |
 | 7 | No guessing for legacy deliveries | unit "refuses a delivery that has no allocation to give back, instead of guessing (Q8)" and "refuses a return whose delivery has no allocation to give back" | no integration case built on a delivery whose movement lines have `source_line_id` null |
 | 8 | Reversal of a return restores the allocation | int "refuses a return past the slice, and a reversal...": the layers the return created are emptied, the double reverse is refused, and the slice is returnable again | — |
 
@@ -152,5 +152,24 @@ were written without a local database, so CI is their first execution; the run i
   lines.
 - **AC9, AC10** reversal and the delivery-reverse guard: the reversal half is in integration; the R30 guard and the
   R27/R28 refusals are unit only.
-- **AC15** zero-cost delivery line, **AC18** forced failures, **AC20** concurrent posts, **AC21** costing invariants:
-  not covered by any phase 2 test yet.
+- **AC15** zero-cost delivery line, **AC18** forced failures, **AC21** costing invariants: not covered by any phase 2
+  test yet.
+- **AC20** two concurrent posts: covered, sequentially and concurrently (see condition 6 above). The concurrent case
+  needed the header lock described in 6.3, so the test and the fix landed together.
+
+### 6.3 The concurrency hole the condition-6 test found
+
+`post` read the return without a row lock, checked `status === "DRAFT"`, and only then took the delivery lock. Two
+posts of the same return at once therefore both read DRAFT: the second waited for the delivery lock, re-read the
+caps, and - on a return smaller than what is left on the slice - passed them and posted a second `sale_return`
+movement with its own layers and its own entry. Where the journal's unique `(org, source type, source id)` caught it,
+the caller got a 500 rather than a 409. `reverse` had the same shape.
+
+`findAggregate` now takes a lock option that selects the header `FOR UPDATE`, and `post` and `reverse` pass it, so
+the second request waits on the header and then reads POSTED. It is the same pattern this module already used for the
+delivery and its lines, and the one `sales-invoice.repository.ts` uses.
+
+The condition-6 test also exposed a fixture defect of mine: `arrange()` named `allocations[0]`, and slice order is
+not part of the contract (the reservation allocations of one transaction share a `created_at`, so `consume` falls
+back to ordering by id). A three-unit return could therefore be refused against a one-unit slice. The fixture now
+names the largest slice.
