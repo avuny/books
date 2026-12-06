@@ -326,6 +326,10 @@ export const platformTemplateErrorsHttpMap = {
 
 /** HTTP mapping for payment review (A5-02). */
 export const platformPaymentErrorsHttpMap = {
+  [PlatformPaymentErrorCode.INVALID_CURSOR]: {
+    statusCode: 422,
+    responseMessage: "Invalid cursor",
+  },
   [PlatformPaymentErrorCode.PAYMENT_NOT_FOUND]: {
     statusCode: 404,
     responseMessage: "Payment not found",
