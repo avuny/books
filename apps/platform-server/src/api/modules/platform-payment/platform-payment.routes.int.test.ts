@@ -716,3 +716,80 @@ describe("provider failure text is bounded and redacted (A5-01a)", () => {
     }
   })
 })
+
+/**
+ * A5-01b (PA-R13): the payments list pages server-side with a keyset cursor and searches by
+ * organization name or code, so the panel never loads the whole table.
+ */
+describe("payments list paging and search (A5-01b)", () => {
+  it("pages newest-first with a cursor, searches by organization, and refuses a bad cursor", async () => {
+    const { cookie } = await signInSuperAdmin()
+    const alpha = await seedOrg()
+    const beta = await seedOrg()
+    try {
+      const a1 = await seedPending(alpha, `pg-a1-${alpha.tag}`)
+      const a2 = await seedPending(alpha, `pg-a2-${alpha.tag}`)
+      const b1 = await seedPending(beta, `pg-b1-${beta.tag}`)
+      // Pin createdAt so the keyset order does not depend on how fast the seed ran.
+      const at = (h: number, m: number) =>
+        new Date(Date.UTC(2026, 11, 1, h, m, 0))
+      await db
+        .update(payments)
+        .set({ createdAt: at(9, 0) })
+        .where(eq(payments.id, a1.payment.id))
+      await db
+        .update(payments)
+        .set({ createdAt: at(9, 30) })
+        .where(eq(payments.id, a2.payment.id))
+      await db
+        .update(payments)
+        .set({ createdAt: at(10, 0) })
+        .where(eq(payments.id, b1.payment.id))
+
+      const first = await get<PlatformPaymentList>(
+        "/platform-payments?limit=2",
+        cookie
+      )
+      expect(first.status, JSON.stringify(first.body)).toBe(200)
+      expect(first.body.data!.items.map((i) => i.id)).toEqual([
+        b1.payment.id,
+        a2.payment.id,
+      ])
+      expect(first.body.data!.nextCursor).toBeTruthy()
+
+      const second = await get<PlatformPaymentList>(
+        `/platform-payments?limit=2&cursor=${encodeURIComponent(first.body.data!.nextCursor!)}`,
+        cookie
+      )
+      expect(second.status, JSON.stringify(second.body)).toBe(200)
+      expect(second.body.data!.items.map((i) => i.id)).toEqual([a1.payment.id])
+      expect(second.body.data!.nextCursor).toBeNull()
+
+      const byName = await get<PlatformPaymentList>(
+        `/platform-payments?search=${encodeURIComponent(`Org Test ${alpha.tag}`)}`,
+        cookie
+      )
+      expect(byName.status, JSON.stringify(byName.body)).toBe(200)
+      expect(byName.body.data!.items.map((i) => i.id).sort()).toEqual(
+        [a1.payment.id, a2.payment.id].sort()
+      )
+
+      const byCode = await get<PlatformPaymentList>(
+        `/platform-payments?search=${encodeURIComponent(beta.org.code)}`,
+        cookie
+      )
+      expect(byCode.status, JSON.stringify(byCode.body)).toBe(200)
+      expect(byCode.body.data!.items.map((i) => i.id)).toEqual([b1.payment.id])
+
+      const bad = await get<PlatformPaymentList>(
+        "/platform-payments?cursor=not-a-cursor",
+        cookie
+      )
+      expect(bad.status, JSON.stringify(bad.body)).toBe(422)
+      expect(bad.body.code).toBe("INVALID_CURSOR")
+    } finally {
+      await alpha.cleanup()
+      await beta.cleanup()
+    }
+  })
+})
