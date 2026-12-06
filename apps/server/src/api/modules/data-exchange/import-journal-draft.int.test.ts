@@ -63,18 +63,21 @@ describe("journal entry import makes balanced drafts only (integration)", () => 
       await owner.api.post(`${base}/${job.id}/rows`, { json: { headers, rows, startRowNo: 1, done: true } }),
       200
     )
-    expectOk(
-      await owner.api.put(`${base}/${job.id}/mapping`, {
+    const saved = expectOk(
+      await owner.api.put<{ saved: boolean; issues: unknown[] }>(`${base}/${job.id}/mapping`, {
         json: {
           version: 1,
           entity: "journal_entry",
           source: { system: "generic" },
-          format: {},
+          format: { moneyUnit: "minor" },
           rules: headers.map((h) => ({ target: h, from: { column: h }, steps: [], onEmpty: "ignore" })),
         },
       }),
       200
     )
+    // A mapping with issues answers 200 but is not stored; fail here with the issues, not later.
+    expect(saved.issues).toEqual([])
+    expect(saved.saved).toBe(true)
     let validation
     do {
       validation = expectOk(await owner.api.post(`${base}/${job.id}/validate`, { json: {} }), 200)
