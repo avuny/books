@@ -281,7 +281,7 @@ export function createSalesReturnService(deps: SalesReturnServiceDeps) {
 
       try {
         await repo.transaction(async (tx) => {
-          const current = await repo.findAggregate(orgId, id, tx)
+          const current = await repo.findAggregate(orgId, id, tx, { lock: true })
           if (!current) throw new PostingAbort(Err.SALES_RETURN_NOT_FOUND)
           if (current.row.status === "POSTED") throw new PostingAbort(Err.SALES_RETURN_ALREADY_POSTED)
           if (current.row.status !== "DRAFT") throw new PostingAbort(Err.SALES_RETURN_NOT_POSTED)
@@ -462,7 +462,7 @@ export function createSalesReturnService(deps: SalesReturnServiceDeps) {
 
       try {
         await repo.transaction(async (tx) => {
-          const current = await repo.findAggregate(orgId, id, tx)
+          const current = await repo.findAggregate(orgId, id, tx, { lock: true })
           if (!current) throw new PostingAbort(Err.SALES_RETURN_NOT_FOUND)
           if (current.row.status !== "POSTED") throw new PostingAbort(Err.SALES_RETURN_NOT_POSTED)
           if (await repo.hasLiveCreditNote(orgId, id, tx)) throw new PostingAbort(Err.SALES_RETURN_HAS_CREDIT_NOTES)

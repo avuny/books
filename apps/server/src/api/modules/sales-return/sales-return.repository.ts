@@ -125,13 +125,16 @@ export function createSalesReturnRepository({ db }: { db: DB }): SalesReturnRepo
       }
     },
 
-    async findAggregate(orgId, id, tx) {
+    async findAggregate(orgId, id, tx, opts) {
       const exec = ex(tx)
-      const [row] = await exec
+      const header = exec
         .select()
         .from(salesReturns)
         .where(and(eq(salesReturns.orgId, orgId), eq(salesReturns.id, id)))
         .limit(1)
+      // Post and reverse take the header lock: a second request waits here and then sees the new status
+      // instead of reading DRAFT twice and posting the movement, the layers and the entry a second time.
+      const [row] = await (opts?.lock ? header.for("update") : header)
       if (!row) return null
       const lines = await exec
         .select()

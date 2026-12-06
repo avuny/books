@@ -153,7 +153,16 @@ export interface SalesReturnRepository {
     lines: readonly NewReturnLine[],
     tx?: Tx
   ): Promise<{ ok: true; row: SalesReturn } | { ok: false; reason: "number_taken" }>
-  findAggregate(orgId: string, id: string, tx?: Tx): Promise<{ row: SalesReturn; lines: SalesReturnLine[] } | null>
+  /**
+   * The header and its lines. `lock` takes a row lock on the header, which is what makes two posts of the same
+   * return serialize: the second one waits, then reads POSTED instead of posting a second movement.
+   */
+  findAggregate(
+    orgId: string,
+    id: string,
+    tx?: Tx,
+    opts?: { lock?: boolean }
+  ): Promise<{ row: SalesReturn; lines: SalesReturnLine[] } | null>
   findDetail(
     orgId: string,
     id: string,
