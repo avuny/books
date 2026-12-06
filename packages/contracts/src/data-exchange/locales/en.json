@@ -77,7 +77,8 @@
       "IMPORT_COLUMN_EMPTY": "Some columns are empty",
       "IMPORT_ROW_SHORT": "{count} rows have fewer cells than the header",
       "IMPORT_ROW_LONG": "{count} rows have more cells than the header",
-      "SKIPPED_ROWS_ABOVE_HEADER": "{count} rows above the header are ignored"
+      "SKIPPED_ROWS_ABOVE_HEADER": "{count} rows above the header are ignored",
+      "IMPORT_RECOVERED": "Recovered after an interruption; the row was not imported again"
     },
     "parseErrors": {
       "FILE_TOO_LARGE": "The file is over 5 MB",
