@@ -83,9 +83,9 @@ Operational Branches is an organization-wide operating dimension. Its implementa
 | B0-02 | Audit HR branch and warehouse distinction | Exact schema facts recorded in SPEC §2 | [x] |
 | B0-03 | Audit location-level inventory, batch, movement and costing baseline | Exact source paths and non-duplication rules recorded | [x] |
 | B0-04 | Build source-document branch attribution matrix | Each transaction type has authoritative branch source | [~] Drafted in [B0-PREFLIGHT.md](./B0-PREFLIGHT.md) section 4, awaiting review |
-| B0-05 | Audit member/access scope and role semantics | organization_users + RBAC plan recorded | [~] Drafted in B0-PREFLIGHT.md section 6; per-route audit still open |
+| B0-05 | Audit member/access scope and role semantics | organization_users + RBAC plan recorded | [~] Drafted in B0-PREFLIGHT.md sections 6 and 11; route inventory only, handler audit moves to B3 |
 | B0-06 | Audit POS/Treasury cash account requirements | Register and payment-account relationship recorded | [~] Facts in B0-PREFLIGHT.md sections 2 and 5; decision OD-2 open |
-| B0-07 | Reconcile inventory transfer/costing code with specs | FIFO and WAC paths evidenced by tests | [ ] |
+| B0-07 | Reconcile inventory transfer/costing code with specs | FIFO and WAC paths evidenced by tests | [~] B0-PREFLIGHT.md section 12; gaps G4 and G5 open |
 | B0-08 | Define read-only legacy preflight and access compatibility policy | Report and rollback plan approved | [~] Designed in B0-PREFLIGHT.md section 7, not run, not approved |
 
 ## Decision log
