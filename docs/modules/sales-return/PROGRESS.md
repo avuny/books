@@ -4,14 +4,22 @@
 |---|---|
 | Spec | [`SPEC.md`](./SPEC.md) v1.0 · 2026-11-28 |
 | Last updated | 2026-12-05 |
-| Current phase | Phase 1 merged (#802, `bfa20ab7`, migration `0093_sales_return`). Posting and reversal are phase 2, and phase 2 does not start until the #99 gate and Q8 are settled |
+| Current phase | Phase 1 merged (#802, `bfa20ab7`, migration `0093_sales_return`). Phase 2 is written: pieces 1 and 2 are in `dev` (#840, #841, merged on an approval that is unverified and under review), piece 3 (#848) and the tests (#859) are branches, not merged |
 | Tasks done | 1 / 7 phases |
 
 Resume protocol: 1) read AGENTS.md files, README, SPEC sections 1 to 4 and 9, then your phase in IMPLEMENTATION-PLAN.md. 2) read this file. 3) continue at Next action. Tick a task only when its "done when" is true and evidence is in the Verification log. Never silently edit SPEC; log deviations.
 Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
 
 ## Next action
-> **Hold at phase 2's start line.** Phase 2 (post and reverse the goods and cost side) is not started. The owner's 2026-12-05 checkpoint (#788 comment 7439900232) holds it until Bot-001 explicitly confirms the #99 costing dependency resolved and reviewed. Q8 (the delivery-line link) is the other gate, and it is a decision, not work. Both preparation pieces are now merged and are not posting: #805 (the engine takes a stated inherited value, P0-02, `1286b977`) and #806 (the R13 cost rule as one tested function, `53754058`). See "Phase 2 plan and gates" below for what is buildable the moment both gates clear.
+
+> **Phase 2 is written; what is left is review and a decision that is not mine.** The posting and reversal path, the
+> allocation link and the tests for every phase 2 row are done. #840 (`18fa16bb`) and #841 (`2661a860`) are in `dev`;
+> they were merged on 2026-12-06 by the fleet account on an approval that is unverified and under review, so whether
+> their migrations stay in `dev` is the owner's decision and not something this branch acts on. #848 (piece 3, rebased
+> onto `dev` at `46ea6350`, no migration files) and #859 (its tests, test-only) are open and green.
+>
+> What is *not* done and must not be started without the owner: anything past phase 2, any promotion, and gate 6.
+> The one gap left inside phase 2 is a burst of more than two concurrent posts, deliberately not written.
 
 ## Status board
 | Phase | Title | Gate | Status |
