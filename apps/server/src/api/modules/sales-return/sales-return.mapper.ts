@@ -20,6 +20,8 @@ export const toSalesReturnLineDto = (l: SalesReturnLineDetailRow, includeCost: b
   baseQuantity: l.baseQuantity,
   batchId: l.batchId ?? null,
   batchNumber: l.batchNumber ?? null,
+  // The outbound allocation this line gives back (Q8). Null on a return written before allocation tracking.
+  stockMovementLineId: l.stockMovementLineId ?? null,
   condition: l.condition,
   reasonCode: l.reasonCode,
   reasonText: l.reasonText ?? null,

@@ -94,6 +94,19 @@ export interface SalesReturnRepository {
   /** The delivery's stock movement lines, in line order, with their batches. */
   movementLines(orgId: string, movementId: string, tx?: Tx): Promise<IssuedMovementLine[]>
   batchNumbers(orgId: string, batchIds: readonly string[], tx?: Tx): Promise<Map<string, string>>
+  /** The outbound allocations of each delivery line: its movement lines, one per batch slice (Q8). */
+  allocationsByDeliveryLine(
+    orgId: string,
+    deliveryLineIds: readonly string[],
+    tx?: Tx
+  ): Promise<Map<string, { id: string; batchId: string | null; quantity: string }[]>>
+  /** Base quantity already returned against each allocation by POSTED returns. */
+  returnedByAllocation(
+    orgId: string,
+    movementLineIds: readonly string[],
+    excludeReturnId?: string | null,
+    tx?: Tx
+  ): Promise<Map<string, string>>
 }
 
 export interface SalesReturnServiceDeps {

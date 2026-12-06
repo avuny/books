@@ -32,6 +32,12 @@ export const SalesReturnLineInputSchema = z
   .object({
     salesDeliveryLineId: id,
     quantity,
+    /**
+     * The outbound allocation this quantity gives back: one movement line of the delivery (one batch slice).
+     * Required for a line whose delivery has allocations, so a partial return says which batch the units came
+     * from. `batchId` is still accepted and must agree with it when both are given.
+     */
+    stockMovementLineId: id.nullish(),
     batchId: id.nullish(),
     condition: SalesReturnConditionSchema,
     reasonCode: SalesReturnReasonCodeSchema,
@@ -66,6 +72,8 @@ export const SalesReturnLineDtoSchema = z.object({
   baseQuantity: z.string(),
   batchId: id.nullable(),
   batchNumber: z.string().nullable().optional(),
+  /** The outbound allocation this line gives back. Null on returns written before allocation tracking. */
+  stockMovementLineId: id.nullable().optional(),
   condition: SalesReturnConditionSchema,
   reasonCode: SalesReturnReasonCodeSchema,
   reasonText: z.string().nullable(),
@@ -176,6 +184,17 @@ export const ReturnableBatchSchema = z.object({
 })
 export type ReturnableBatch = z.infer<typeof ReturnableBatchSchema>
 
+/** One outbound allocation of a delivery line: a movement line, one batch slice, and what is left on it. */
+export const ReturnableAllocationSchema = z.object({
+  stockMovementLineId: id,
+  batchId: id.nullable(),
+  batchNumber: z.string().nullable().optional(),
+  issuedBaseQty: z.string(),
+  returnedBaseQty: z.string(),
+  returnableBaseQty: z.string(),
+})
+export type ReturnableAllocation = z.infer<typeof ReturnableAllocationSchema>
+
 /** What one delivery line can still be returned against (SPEC R4), plus what it was issued from. */
 export const ReturnableDeliveryLineSchema = z.object({
   salesDeliveryLineId: id,
@@ -192,6 +211,8 @@ export const ReturnableDeliveryLineSchema = z.object({
   defaultLocationId: id,
   /** Batches the delivery issued from, in movement line order. Empty for an untracked item. */
   batches: z.array(ReturnableBatchSchema),
+  /** The allocations a return line can name, one per batch slice, with what is left on each (Q8). */
+  allocations: z.array(ReturnableAllocationSchema),
 })
 export type ReturnableDeliveryLine = z.infer<typeof ReturnableDeliveryLineSchema>
 

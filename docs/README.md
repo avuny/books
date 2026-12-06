@@ -3,6 +3,7 @@
 | File | Read when |
 |---|---|
 | [architecture/SHARED-ERP-FOUNDATIONS.md](./architecture/SHARED-ERP-FOUNDATIONS.md) | understanding organization-wide branch dimensions, financial operations and cross-module ERP integration |
+| [decisions/ADR-2026-12-06-product-suites-vs-sidebar-sections.md](./decisions/ADR-2026-12-06-product-suites-vs-sidebar-sections.md) | keeping commercial product suites, seeded application modules and SaaS-admin-created sidebar sections independent |
 | [WORK-TRACKING.md](./WORK-TRACKING.md) | how bots and humans claim, resume, hand off, test and close implementation issues |
 | [Project kickoff workflow](../.agents/workflows/project-kickoff.md) | evidence-based repository analysis, architecture/docs planning and tracker/issue decomposition |
 | [Issue delivery workflow](../.agents/workflows/issue-delivery.md) | claim one assigned issue, branch, implement, verify, PR, review and hand off |

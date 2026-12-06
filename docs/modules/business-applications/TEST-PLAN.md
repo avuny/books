@@ -12,6 +12,7 @@ Standard: docs/TESTING-PLAN.md section 4 and docs/TESTING.md. Acceptance criteri
 | Seed does not overwrite admin config | DB integration | Seed after draft/publish leaves Business Application records unchanged | P1 |
 | Published versions are immutable | Platform service/integration | Draft mutable; published immutable; clone creates new draft | P2 |
 | Only seeded modules/widgets can be assigned | Contract/service/UI | Unknown, retired and unready keys rejected; arbitrary routes/handlers/permissions impossible | P2 |
+| Product suites and sidebar sections stay independent | Contract/resolver/API | Mixed-suite section works; suite ownership is derived from resource modules and does not change when a module or section is moved/renamed | P2/P5 |
 | Platform mutations authorized/audited | Platform integration | 401/403, anti-escalation, before/after audit, transaction rollback | P2 |
 | Multiple org apps and one primary | DB/service integration | Constraints, assignment lifecycle and cross-org isolation | P3 |
 | Existing orgs mapped safely | Backfill tests | Dry-run counts, idempotent apply, rollback, data/role preservation | P3 |
@@ -44,6 +45,9 @@ Standard: docs/TESTING-PLAN.md section 4 and docs/TESTING.md. Acceptance criteri
 - Version cannot publish without valid fallback.
 - Sections/modules/widgets reference the version's catalog snapshot and allow-list.
 - One module may be assigned to several modes; invalid duplicates/order fail.
+- A section may contain seeded application modules owned by different product suites (for example Sales Invoices and Vendor Bills).
+- One suite may be distributed across several sections (for example Inventory under Catalog, Warehousing and Stock Control).
+- Moving/renaming a section or reassigning a module does not change the application-module key, resource references, derived products, permission keys or canonical route.
 - Retired, unready or unsupported entries fail publishing.
 - Platform permissions, anti-escalation and audit cover each mutation.
 - Invalid child rows roll back the publish transaction.
@@ -81,7 +85,9 @@ Standard: docs/TESTING-PLAN.md section 4 and docs/TESTING.md. Acceptance criteri
 - Duplicate app-module assignments resolve deterministically.
 - Mode requires app inclusion, readiness, entitlement, access:mode and a resource-authorized destination.
 - Client-supplied app/version/mode cannot expand server-resolved set.
-- Disabled/locked product state filters only dependent destinations.
+- Disabled/locked product state filters only dependent destinations, even when another module in the same section belongs to an enabled suite.
+- A mixed-suite section returns only the entries whose own derived suite requirements, readiness and member permissions pass; section membership never grants access.
+- Reassigning an item entry from Inventory to a section named Products or Finance still requires Inventory.
 - Global Settings/Overview remain separately permission-gated.
 - Stale/denied selected-mode fallback cannot broaden access.
 - Dashboard layout only includes assigned/authorized widgets; direct widget calls re-check.
