@@ -144,7 +144,14 @@ beforeAll(async () => {
   w1 = await mkVersion(appId2, 1)
   await db.insert(organizationEntitlements).values({
     orgId,
-    resolved: { "module.sales": true, "limit.users": 5 },
+    // The stored snapshot shape (recompute.ts `toStored`), not flat keys.
+    resolved: {
+      modules: { "module.sales": { state: "enabled" } },
+      features: {},
+      featureStates: {},
+      limits: { "limit.users": 5 },
+      accessState: "full",
+    },
   })
   await db
     .insert(organizationModules)

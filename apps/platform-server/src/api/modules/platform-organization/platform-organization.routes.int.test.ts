@@ -297,11 +297,18 @@ describe("organization screens (A4-01)", () => {
       await db.insert(organizationEntitlements).values({
         orgId: seeded.org.id,
         version: 1,
+        // The stored snapshot shape: limits live under `limits`, not as flat keys.
         resolved: {
-          "limit.users": 5,
-          "limit.storage_bytes": 1048576,
-          "limit.sales_invoices_per_month": 50,
-          "limit.attachment_max_bytes": 1048576,
+          modules: {},
+          features: {},
+          featureStates: {},
+          limits: {
+            "limit.users": 5,
+            "limit.storage_bytes": 1048576,
+            "limit.sales_invoices_per_month": 50,
+            "limit.attachment_max_bytes": 1048576,
+          },
+          accessState: "full",
         },
       })
       await db.insert(organizationUsageCounters).values([
