@@ -21,6 +21,7 @@ import {
   getListMyAttendanceQueryKey,
   getListMyLeaveQueryKey,
   getGetMyProfileQueryKey,
+  getGetMyProfileChangeRequestQueryKey,
   getListMyProfileChangeRequestsQueryKey,
   useClockInForMe,
   useClockOutForMe,
@@ -330,9 +331,19 @@ export function useDecideProfileChangeRequestMutation(orgId: string) {
   const queryClient = useQueryClient()
   return useDecideProfileChangeRequest({
     mutation: {
-      onSuccess: () => {
+      // Round 6: the detail page reads the single request through
+      // useGetMyProfileChangeRequest, so deciding must invalidate
+      // that query too — without it the detail view kept showing
+      // the stale PENDING status after a successful approve (AC4).
+      onSuccess: (_data, variables) => {
         void queryClient.invalidateQueries({
           queryKey: getListMyProfileChangeRequestsQueryKey(orgId),
+        })
+        void queryClient.invalidateQueries({
+          queryKey: getGetMyProfileChangeRequestQueryKey(
+            orgId,
+            variables.id,
+          ),
         })
         void queryClient.invalidateQueries({
           queryKey: getGetMeHomeQueryKey(orgId),
