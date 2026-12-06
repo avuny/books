@@ -36,6 +36,8 @@ export const PLATFORM_AUDIT_ACTIONS = {
   PLAN_ROLLED_BACK: "rolled_back",
   SIDEBAR_OVERRIDE_SET: "set",
   SIDEBAR_OVERRIDE_REMOVED: "removed",
+  MODULE_OVERRIDE_SET: "module_override_set",
+  MODULE_OVERRIDE_REMOVED: "module_override_removed",
   SEED_CHANGE_CREATED: "created",
   SEED_CHANGE_EXPORTED: "exported",
   SEED_CHANGE_CLOSED: "closed",
