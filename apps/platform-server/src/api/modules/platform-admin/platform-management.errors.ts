@@ -209,6 +209,18 @@ export const platformOrganizationErrorsHttpMap = {
     statusCode: 409,
     responseMessage: "The organization already has a live subscription",
   },
+  [PlatformOrganizationErrorCode.ORGANIZATION_SUSPENDED]: {
+    statusCode: 409,
+    responseMessage: "The organization is already suspended",
+  },
+  [PlatformOrganizationErrorCode.ORGANIZATION_NOT_SUSPENDED]: {
+    statusCode: 409,
+    responseMessage: "The organization is not suspended",
+  },
+  [PlatformOrganizationErrorCode.ORGANIZATION_CLOSED]: {
+    statusCode: 409,
+    responseMessage: "The organization is closed",
+  },
 } as const
 
 /** HTTP mapping for tenant user screens (A4-03). */

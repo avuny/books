@@ -21,6 +21,9 @@ export const PlatformOrganizationErrorCode = {
   OVERRIDE_VALUE_INVALID: "OVERRIDE_VALUE_INVALID",
   OVERRIDE_EXPIRED: "OVERRIDE_EXPIRED",
   ALREADY_SUBSCRIBED: "ALREADY_SUBSCRIBED",
+  ORGANIZATION_SUSPENDED: "ORGANIZATION_SUSPENDED",
+  ORGANIZATION_NOT_SUSPENDED: "ORGANIZATION_NOT_SUSPENDED",
+  ORGANIZATION_CLOSED: "ORGANIZATION_CLOSED",
 } as const
 export type PlatformOrganizationErrorCode =
   (typeof PlatformOrganizationErrorCode)[keyof typeof PlatformOrganizationErrorCode]
@@ -173,4 +176,16 @@ export const PlatformRemoveOverrideSchema = z.object({
 })
 export type PlatformRemoveOverride = z.infer<
   typeof PlatformRemoveOverrideSchema
+>
+
+/**
+ * Suspend or unsuspend one organization (A4-02a, `suspend:platform-organization`). Suspension is a
+ * platform admin action for fraud or abuse and never a money problem (SPEC 3.3); it needs a reason
+ * like every other back office action and is audited.
+ */
+export const PlatformOrganizationStatusChangeSchema = z.object({
+  reason: ReasonSchema,
+})
+export type PlatformOrganizationStatusChange = z.infer<
+  typeof PlatformOrganizationStatusChangeSchema
 >

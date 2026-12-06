@@ -45,6 +45,8 @@ export const PLATFORM_AUDIT_ACTIONS = {
   ORG_TRIAL_EXTENDED: "org_trial_extended",
   ORG_OVERRIDE_SET: "org_override_set",
   ORG_OVERRIDE_REMOVED: "org_override_removed",
+  ORG_SUSPENDED: "org_suspended",
+  ORG_UNSUSPENDED: "org_unsuspended",
   USER_DISABLED: "user_disabled",
   USER_ENABLED: "user_enabled",
   USER_SESSIONS_REVOKED: "user_sessions_revoked",

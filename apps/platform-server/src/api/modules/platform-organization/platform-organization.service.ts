@@ -23,6 +23,7 @@ import {
   userIdentifiers,
   type DB,
   type PlatformAdmin,
+  type Tx,
 } from "@avuny/db"
 import {
   PLATFORM_AUDIT_ACTIONS,
@@ -35,14 +36,21 @@ import {
   type PlatformOrganizationList,
   type PlatformOrganizationListItem,
   type PlatformOrganizationListQuery,
+  type PlatformOrganizationStatusChange,
 } from "@avuny/contracts/platform-admin"
-import { SUBSCRIPTION_LIVE_STATUSES } from "@avuny/contracts/entitlement"
+import {
+  SUBSCRIPTION_LIVE_STATUSES,
+  type AccessState,
+} from "@avuny/contracts/entitlement"
 import { fail, ok, type Result } from "@avuny/utils"
 import { readLimitUsage } from "./platform-organization.usage.js"
 import { readOrganizationTimeline } from "./platform-organization.timeline.js"
 import {
   assignPlanByAdmin,
+  deriveAccessState,
   extendTrial,
+  loadLifecyclePolicy,
+  recomputeEntitlements,
   removeOverride,
   setOverride,
 } from "@avuny/entitlements"
@@ -509,4 +517,119 @@ export async function removeOrgOverride(
   })
   if (res) return failCode(res)
   return getOrganization(db, orgId)
+}
+
+/**
+ * The access state an unsuspended organization returns to (A4-02a). Derived from the live
+ * subscription with `orgSuspended` false, so an organization that was past due comes back to grace
+ * or restricted rather than to full: lifting a suspension does not clear a money problem (SPEC 3.3).
+ */
+async function accessStateAfterSuspension(
+  tx: DB | Tx,
+  orgId: string,
+  now: Date
+): Promise<AccessState> {
+  const [sub] = await tx
+    .select({
+      status: subscriptions.status,
+      trialEndsAt: subscriptions.trialEndsAt,
+      currentPeriodStart: subscriptions.currentPeriodStart,
+      currentPeriodEnd: subscriptions.currentPeriodEnd,
+      cancelAtPeriodEnd: subscriptions.cancelAtPeriodEnd,
+      canceledAt: subscriptions.canceledAt,
+      pastDueSince: subscriptions.pastDueSince,
+      lastEventAt: subscriptions.lastEventAt,
+    })
+    .from(subscriptions)
+    .where(
+      and(
+        eq(subscriptions.orgId, orgId),
+        inArray(subscriptions.status, [...LIVE])
+      )
+    )
+  const policy = await loadLifecyclePolicy(tx)
+  return deriveAccessState(
+    { state: sub ?? null, orgSuspended: false, overDefaultPlan: false, now },
+    policy
+  )
+}
+
+/**
+ * Suspend or lift the suspension of one organization (A4-02a). Suspension is a platform admin
+ * action for fraud or abuse (SPEC 3.3): the organization status becomes `suspended`, the entitlement
+ * snapshot's access state becomes `suspended`, and the change is audited with its reason. Nothing is
+ * deleted, and unsuspend returns the state the subscription implies.
+ */
+async function setOrganizationSuspended(
+  db: DB,
+  admin: Actor,
+  orgId: string,
+  input: PlatformOrganizationStatusChange,
+  ctx: RequestContext,
+  suspend: boolean
+): Mapped<PlatformOrganizationDetail> {
+  const res = await db.transaction(async (tx) => {
+    const [org] = await tx
+      .select({ status: organizations.status })
+      .from(organizations)
+      .where(and(eq(organizations.id, orgId), isNull(organizations.deletedAt)))
+      .for("update")
+    if (!org) return Code.ORGANIZATION_NOT_FOUND
+    if (org.status === "closed") return Code.ORGANIZATION_CLOSED
+    if (suspend && org.status === "suspended")
+      return Code.ORGANIZATION_SUSPENDED
+    if (!suspend && org.status !== "suspended")
+      return Code.ORGANIZATION_NOT_SUSPENDED
+
+    const now = new Date()
+    const status = suspend ? "suspended" : "active"
+    const accessState: AccessState = suspend
+      ? "suspended"
+      : await accessStateAfterSuspension(tx, orgId, now)
+
+    await tx
+      .update(organizations)
+      .set({ status, updatedAt: now })
+      .where(eq(organizations.id, orgId))
+    await recomputeEntitlements(tx, orgId, {
+      now,
+      cause: suspend ? "platform_admin_suspend" : "platform_admin_unsuspend",
+      reason: input.reason,
+      accessState,
+    })
+    await writePlatformAudit(tx, {
+      adminId: admin.id,
+      action: suspend
+        ? PLATFORM_AUDIT_ACTIONS.ORG_SUSPENDED
+        : PLATFORM_AUDIT_ACTIONS.ORG_UNSUSPENDED,
+      resource: "platform-organization",
+      resourceId: orgId,
+      before: { status: org.status },
+      after: { status, accessState, reason: input.reason },
+      ipAddress: ctx.ipAddress,
+    })
+    return null
+  })
+  if (res) return failCode(res)
+  return getOrganization(db, orgId)
+}
+
+export async function suspendOrganization(
+  db: DB,
+  admin: Actor,
+  orgId: string,
+  input: PlatformOrganizationStatusChange,
+  ctx: RequestContext
+): Mapped<PlatformOrganizationDetail> {
+  return setOrganizationSuspended(db, admin, orgId, input, ctx, true)
+}
+
+export async function unsuspendOrganization(
+  db: DB,
+  admin: Actor,
+  orgId: string,
+  input: PlatformOrganizationStatusChange,
+  ctx: RequestContext
+): Mapped<PlatformOrganizationDetail> {
+  return setOrganizationSuspended(db, admin, orgId, input, ctx, false)
 }

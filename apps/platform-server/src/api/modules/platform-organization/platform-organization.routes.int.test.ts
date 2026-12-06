@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest"
-import { eq } from "@avuny/db"
+import { and, eq } from "@avuny/db"
 import {
   currencies,
   organizationEntitlements,
@@ -8,6 +8,7 @@ import {
   organizations,
   plans,
   platformAuditEvents,
+  platformRoles,
   subscriptions,
   timezones,
   userIdentifiers,
@@ -15,10 +16,12 @@ import {
 } from "@avuny/db"
 import {
   PLATFORM_AUTH_COOKIE_NAME,
+  PlatformManagementErrorCode as MgmtCode,
   PlatformOrganizationErrorCode as Code,
   type PlatformAdminDto,
   type PlatformAuthSuccess,
   type PlatformAcceptInviteResponse,
+  type PlatformInviteAdminResponse,
   type PlatformOrganizationDetail,
   type PlatformOrganizationList,
 } from "@avuny/contracts/platform-admin"
@@ -113,6 +116,31 @@ const acceptInviteAndSignIn = async (
     cookie: sessionCookieFrom(enroll.setCookie),
     admin: enroll.body.data!.admin,
   }
+}
+
+const roleIdByKey = async (key: string): Promise<string> => {
+  const [role] = await db
+    .select()
+    .from(platformRoles)
+    .where(eq(platformRoles.key, key))
+    .limit(1)
+  expect(role, `role ${key} seeded`).toBeTruthy()
+  return role!.id
+}
+
+/** A support admin: reads organizations and may extend a trial, but holds no suspend key. */
+const signInSupport = async (superCookie: string): Promise<string> => {
+  const invite = await post<PlatformInviteAdminResponse>(
+    "/platform-admins/invite",
+    { email: "support@avuny.dev", roleIds: [await roleIdByKey("support")] },
+    superCookie
+  )
+  expect(invite.status, JSON.stringify(invite.body)).toBe(201)
+  const { cookie } = await acceptInviteAndSignIn(
+    invite.body.data!.inviteUrl.split("token=")[1]!,
+    "Sup Port"
+  )
+  return cookie
 }
 
 beforeEach(async () => {
@@ -415,6 +443,93 @@ describe("back office actions (A4-02)", () => {
       expect(noOrg.body.code).toBe(Code.ORGANIZATION_NOT_FOUND)
     } finally {
       await a.cleanup()
+    }
+  })
+})
+
+describe("suspend and unsuspend (A4-02a)", () => {
+  it("suspends, audits it, and lifts the suspension back to the subscription's state", async () => {
+    const { cookie } = await signInSuperAdmin()
+    const seeded = await seedOrg()
+    try {
+      const base = `/platform-organizations/${seeded.org.id}`
+      const suspended = await post<PlatformOrganizationDetail>(
+        `${base}/suspend`,
+        { reason: "abuse report" },
+        cookie
+      )
+      expect(suspended.status, JSON.stringify(suspended.body)).toBe(200)
+      expect(suspended.body.data!.status).toBe("suspended")
+      expect(suspended.body.data!.accessState).toBe("suspended")
+
+      const audit = await db
+        .select()
+        .from(platformAuditEvents)
+        .where(
+          and(
+            eq(platformAuditEvents.resource, "platform-organization"),
+            eq(platformAuditEvents.resourceId, seeded.org.id)
+          )
+        )
+      expect(audit.map((a) => a.action)).toEqual(["org_suspended"])
+      expect(audit[0]!.after).toMatchObject({
+        status: "suspended",
+        accessState: "suspended",
+        reason: "abuse report",
+      })
+
+      const twice = await post(`${base}/suspend`, { reason: "again" }, cookie)
+      expect(twice.status).toBe(409)
+      expect(twice.body.code).toBe(Code.ORGANIZATION_SUSPENDED)
+
+      const lifted = await post<PlatformOrganizationDetail>(
+        `${base}/unsuspend`,
+        { reason: "cleared" },
+        cookie
+      )
+      expect(lifted.status, JSON.stringify(lifted.body)).toBe(200)
+      expect(lifted.body.data!.status).toBe("active")
+      // The live subscription is active, so access returns to full, not to suspended.
+      expect(lifted.body.data!.accessState).toBe("full")
+
+      const again = await post(
+        `${base}/unsuspend`,
+        { reason: "cleared" },
+        cookie
+      )
+      expect(again.status).toBe(409)
+      expect(again.body.code).toBe(Code.ORGANIZATION_NOT_SUSPENDED)
+    } finally {
+      await seeded.cleanup()
+    }
+  })
+
+  it("refuses a support admin and refuses a closed organization", async () => {
+    const { cookie } = await signInSuperAdmin()
+    const seeded = await seedOrg()
+    try {
+      const support = await signInSupport(cookie)
+      const denied = await post(
+        `/platform-organizations/${seeded.org.id}/suspend`,
+        { reason: "abuse" },
+        support
+      )
+      expect(denied.status, JSON.stringify(denied.body)).toBe(403)
+      expect(denied.body.code).toBe(MgmtCode.PERMISSION_DENIED)
+
+      await db
+        .update(organizations)
+        .set({ status: "closed" })
+        .where(eq(organizations.id, seeded.org.id))
+      const closed = await post(
+        `/platform-organizations/${seeded.org.id}/suspend`,
+        { reason: "abuse" },
+        cookie
+      )
+      expect(closed.status).toBe(409)
+      expect(closed.body.code).toBe(Code.ORGANIZATION_CLOSED)
+    } finally {
+      await seeded.cleanup()
     }
   })
 })
