@@ -201,15 +201,15 @@ Spec: `PLATFORM-ADMIN-SPEC.md`. A1 needs Q15, Q16, Q18, Q23. Docs only so far.
   - [x] storage (migration 0045), resolver, tenant sidebar applies it, platform API (list, set, remove, audited)
   - [x] editor UI in the admin app (label en/ar, icon, order, hidden, reset)
   - [x] group reassignment (#354)
-  - [ ] module name and description overrides
+  - [x] module name and description overrides (migration 0096, platform API, admin screen: #844)
 - [x] **A3-03** Change request flow for default grants: diff view and exported seed patch, nothing applied silently.
   - [x] pure diff, effective-permission delta and patch export (contracts), storage (migration 0046), platform API (list, create, export, close, audited)
   - [x] admin app screen (Role defaults: per-role grants, propose, diff, export patch, close)
 - **Gate A3**: an override shows up in the tenant sidebar and is reversible; no permission was removed by any UI action.
 
 #### Phase A4: Organizations, users, subscriptions (needs S5)
-- [~] **A4-01** Organization list and detail: plan, usage vs limits, module states, subscription timeline (PA-R13, PA-R14). List, search, status filter, keyset pagination and read-only detail done 2026-11-29 (Bot-002); usage vs limits counters and subscription timeline still open.
-- [~] **A4-02** Organization actions: assign plan, overrides with reason and expiry, extend trial, suspend (audited).
+- [x] **A4-01** Organization list and detail: plan, usage vs limits, module states, subscription timeline (PA-R13, PA-R14). List, search, status filter, keyset pagination and read-only detail done 2026-11-29 (Bot-002); usage beside the limits (#862) and the subscription timeline (#863) landed 2026-12-06, closing the slice.
+- [x] **A4-02** Organization actions: assign plan, overrides with reason and expiry, extend trial, suspend (audited). Done 2026-12-06: plan assignment, overrides with reason and expiry, trial extension, and suspend/unsuspend (#865), each audited, proven end to end by the Gate A4 acceptance flow (#866).
 - [x] **A4-03** Tenant users screens, migrated from the old `/admin` routes (suspend, reactivate, revoke sessions).
 - [x] **A4-04** Subscriptions list and detail with cancel, resume, change.
 - **Gate A4**: support can look up a customer and fix a plan issue without database access.
@@ -223,7 +223,7 @@ Spec: `PLATFORM-ADMIN-SPEC.md`. A1 needs Q15, Q16, Q18, Q23. Docs only so far.
 
 #### Phase A6: Jobs and reminders (dispatcher can start after A1)
 - [x] **A6-01** Tick dispatcher, `scheduled_jobs`, runs, locks, parameter validation (PAC9).
-- [~] **A6-02** Built-in jobs from PLATFORM-ADMIN-SPEC 7.2 (those whose dependencies exist), each idempotent. Done: lifecycle sweep, override.expiry, trial.ending_reminder, subscription.renewal_reminder, payment.failed_dunning (2026-11-30: `payment.failed` template at configured day offsets after the failure, until grace ends; steps and link are job parameters in the admin app). Left: usage.limit_warning, entitlement.drift_check, provider.reconcile, invite.cleanup (need payments or usage data).
+- [~] **A6-02** Built-in jobs from PLATFORM-ADMIN-SPEC 7.2 (those whose dependencies exist), each idempotent. Done: lifecycle sweep, override.expiry, trial.ending_reminder, subscription.renewal_reminder, payment.failed_dunning (2026-11-30: `payment.failed` template at configured day offsets after the failure, until grace ends; steps and link are job parameters in the admin app), and `usage.limit_warning` (2026-12-07, Bot-002: a daily job that reads the organization's real usage counters, warns the owner once per period per limit at or over the job's percentage through the `usage.limit_warning` template, and skips limits it has no counter for). Left: entitlement.drift_check and invite.cleanup, both unblocked next; provider.reconcile, which waits on the owner's provider accounts (same prerequisite as AC12/AC13); and subscription.period_end_changes, which waits on the Q20 plan-versioning migration.
 - [x] **A6-03** Templates with variables, preview, test send, locale choice, notification log (PAC10).
 - [x] **A6-04** Jobs screens: list, enable, schedule, parameters, run now, history, failures on the dashboard.
 - **Gate A6**: a trial-ending reminder reaches a staging owner exactly once, in the right language.

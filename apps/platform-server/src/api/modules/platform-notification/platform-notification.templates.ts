@@ -83,6 +83,29 @@ export const TEMPLATE_DEFINITIONS: readonly TemplateDefinition[] = [
       },
     },
   },
+  {
+    key: "usage.limit_warning",
+    description:
+      "Sent to the owner once per period when a limit is at or over a percentage of the plan.",
+    variables: ["orgName", "planName", "period", "limits", "link"] as const,
+    sample: {
+      orgName: "Acme Trading",
+      planName: "Pro",
+      period: "2026-12",
+      limits: "Users: 18 of 20",
+      link: "https://app.example.com/billing",
+    },
+    defaults: {
+      en: {
+        subject: "{{orgName}} is close to a plan limit",
+        body: "Hello,\n\nYour {{planName}} plan for {{orgName}} is at or over its limit for {{period}}: {{limits}}. Review the plan here: {{link}}",
+      },
+      ar: {
+        subject: "{{orgName}} تقترب من حد في الباقة",
+        body: "مرحبا،\n\nباقة {{planName}} الخاصة بـ {{orgName}} بلغت حدها أو تجاوزته في {{period}}: {{limits}}. راجع الباقة من هنا: {{link}}",
+      },
+    },
+  },
 ] as const
 
 export const findDefinition = (key: string) =>
