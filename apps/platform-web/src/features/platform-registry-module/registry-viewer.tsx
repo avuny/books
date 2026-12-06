@@ -14,9 +14,17 @@ import {
 
 import { Button } from "@workspace/ui/components/button"
 
-import { usePlatformGetRegistry, usePlatformListSidebarOverrides } from "@/api"
+import {
+  usePlatformGetRegistry,
+  usePlatformListModuleOverrides,
+  usePlatformListSidebarOverrides,
+} from "@/api"
 import { useCurrentAdmin } from "@/features/platform-auth-module"
 
+import {
+  ModuleOverrideDialog,
+  type ModuleOverrideTarget,
+} from "./module-override-dialog"
 import {
   SidebarOverrideDialog,
   type OverrideTarget,
@@ -31,7 +39,12 @@ export function RegistryViewer() {
   const { hasPermission } = useCurrentAdmin()
   const canEdit = hasPermission("update:platform-permission-catalog")
   const [target, setTarget] = useState<OverrideTarget | null>(null)
+  const moduleOverridesQuery = usePlatformListModuleOverrides()
   const overrides = overridesQuery.data?.data.overrides ?? []
+  const moduleOverrides = moduleOverridesQuery.data?.data.overrides ?? []
+  const [moduleTarget, setModuleTarget] = useState<ModuleOverrideTarget | null>(
+    null
+  )
   const find = (kind: "heading" | "option", name: string) =>
     overrides.find((o) => o.kind === kind && o.name === name) ?? null
   const editButton = (
@@ -81,6 +94,10 @@ export function RegistryViewer() {
   return (
     <div className="space-y-8">
       <SidebarOverrideDialog target={target} onClose={() => setTarget(null)} />
+      <ModuleOverrideDialog
+        target={moduleTarget}
+        onClose={() => setModuleTarget(null)}
+      />
       <div>
         <h1 className="text-lg font-semibold text-foreground">
           {t("registry.title")}
@@ -161,8 +178,10 @@ export function RegistryViewer() {
           <TableHeader>
             <TableRow>
               <TableHead>{t("registry.columns.module")}</TableHead>
+              <TableHead>{t("registry.columns.name")}</TableHead>
               <TableHead>{t("registry.columns.product")}</TableHead>
               <TableHead>{t("registry.columns.actions")}</TableHead>
+              <TableHead />
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -177,6 +196,21 @@ export function RegistryViewer() {
                     >
                       *
                     </span>
+                  )}
+                </TableCell>
+                <TableCell>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm text-foreground">{m.name.en}</span>
+                    {m.overridden.name && (
+                      <Badge variant="outline">
+                        {t("registry.override.overridden")}
+                      </Badge>
+                    )}
+                  </div>
+                  {m.description.en !== "" && (
+                    <p className="text-xs text-muted-foreground">
+                      {m.description.en}
+                    </p>
                   )}
                 </TableCell>
                 <TableCell className="text-muted-foreground">
@@ -198,6 +232,28 @@ export function RegistryViewer() {
                       </Badge>
                     ))}
                   </div>
+                </TableCell>
+                <TableCell>
+                  {canEdit && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() =>
+                        setModuleTarget({
+                          module: m.key,
+                          registryNameEn: m.name.en,
+                          registryNameAr: m.name.ar,
+                          registryDescriptionEn: m.description.en,
+                          registryDescriptionAr: m.description.ar,
+                          current:
+                            moduleOverrides.find((o) => o.module === m.key) ??
+                            null,
+                        })
+                      }
+                    >
+                      {t("registry.override.edit")}
+                    </Button>
+                  )}
                 </TableCell>
               </TableRow>
             ))}
