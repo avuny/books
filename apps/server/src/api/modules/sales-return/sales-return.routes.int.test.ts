@@ -80,7 +80,16 @@ describe("sales-return routes (integration)", { timeout: 120_000 }, () => {
   }
 
   /** A tenant with one item on hand at 40 minor, a customer and a posted delivery of 4. */
-  async function arrange(opts: { batchTracked?: boolean; stockCost?: string } = {}): Promise<Tenant> {
+  async function arrange(
+    opts: {
+      batchTracked?: boolean
+      stockCost?: string
+      /** Opening batches in the order stock comes in, when a test needs its own shape. */
+      batches?: { quantity: string; cost: string }[]
+      /** What the delivery asks for. The default of four has to draw on both default batches. */
+      orderQty?: string
+    } = {}
+  ): Promise<Tenant> {
     const { owner, org } = await createUserWithOrganization(t.app)
     // Delivery posting writes COGS journals. Organization creation seeds inventory defaults, not the ledger.
     const chart = await db.transaction((tx) => accounting.initializeChartOfAccounts(org.id, tx))
@@ -115,10 +124,15 @@ describe("sales-return routes (integration)", { timeout: 120_000 }, () => {
     const unitCost = opts.stockCost ?? "40"
     const openingStock = opts.batchTracked
       ? {
-          lines: [
-            { locationId: bin.id, quantity: "3", cost: unitCost, batch: { number: `B1-${tag}` } },
-            { locationId: bin.id, quantity: "3", cost: unitCost, batch: { number: `B2-${tag}` } },
-          ],
+          lines: (opts.batches ?? [
+            { quantity: "3", cost: unitCost },
+            { quantity: "3", cost: unitCost },
+          ]).map((b, i) => ({
+            locationId: bin.id,
+            quantity: b.quantity,
+            cost: b.cost,
+            batch: { number: `B${i + 1}-${tag}` },
+          })),
         }
       : { lines: [{ locationId: bin.id, quantity: "50", cost: unitCost }] }
     const item = expectOk(
@@ -156,7 +170,13 @@ describe("sales-return routes (integration)", { timeout: 120_000 }, () => {
             orderDate: today(),
             warehouseId: bin.warehouseId,
             lines: [
-              { itemId: item.id, locationId: bin.id, unitId: unit.id, orderedQty: "4", unitPrice: "10000" },
+              {
+                itemId: item.id,
+                locationId: bin.id,
+                unitId: unit.id,
+                orderedQty: opts.orderQty ?? "4",
+                unitPrice: "10000",
+              },
             ],
           },
         }
@@ -170,7 +190,7 @@ describe("sales-return routes (integration)", { timeout: 120_000 }, () => {
         {
           json: {
             deliveryDate: today(),
-            lines: [{ salesOrderLineId: order.lines[0]!.id, quantity: "4" }],
+            lines: [{ salesOrderLineId: order.lines[0]!.id, quantity: opts.orderQty ?? "4" }],
           },
         }
       ),
@@ -616,6 +636,61 @@ describe("sales-return routes (integration)", { timeout: 120_000 }, () => {
       expect(created.lines[0]!.batchId).toBe(allocations[1]!.batchId)
     })
 
+    it("refuses a delivery posted before allocations were tracked, and writes nothing", async () => {
+      const tn = await arrange()
+      // A delivery from before this feature: its outbound movement lines name no delivery line, so there is
+      // no allocation to give back. Nothing may be guessed from the batch, the position or the item.
+      const [movement] = await db
+        .select({ id: stockMovements.id })
+        .from(stockMovements)
+        .where(and(eq(stockMovements.orgId, tn.org.id), eq(stockMovements.sourceId, tn.deliveryId)))
+        .limit(1)
+      if (!movement) throw new Error("the delivery wrote no movement")
+      await db
+        .update(stockMovementLines)
+        .set({ sourceLineId: null })
+        .where(and(eq(stockMovementLines.orgId, tn.org.id), eq(stockMovementLines.movementId, movement.id)))
+
+      const view = expectOk(
+        await tn.owner.api.get<ReturnableDeliveryLinesResponse>(returnableBase(tn.org.id, tn.deliveryId)),
+        200
+      )
+      expect(view.lines.find((l) => l.salesDeliveryLineId === tn.deliveryLineId)!.allocations).toHaveLength(0)
+
+      const stockBefore = await onHand(tn)
+      const movementsBefore = await db
+        .select({ id: stockMovements.id })
+        .from(stockMovements)
+        .where(eq(stockMovements.orgId, tn.org.id))
+      const layersBefore = await db
+        .select({ id: inventoryCostLayers.id })
+        .from(inventoryCostLayers)
+        .where(eq(inventoryCostLayers.orgId, tn.org.id))
+
+      expectFailure(
+        await tn.owner.api.post(base(tn.org.id), {
+          json: returnBody(tn.deliveryId, [lineInput(tn.deliveryLineId, { quantity: "1" })]),
+        }),
+        409,
+        Code.SALES_RETURN_ALLOCATION_UNAVAILABLE
+      )
+
+      // Nothing was written: no draft, no movement, no layer, and the stock is where it was.
+      const rows = await db.select({ id: salesReturns.id }).from(salesReturns).where(eq(salesReturns.orgId, tn.org.id))
+      expect(rows).toHaveLength(0)
+      const movementsAfter = await db
+        .select({ id: stockMovements.id })
+        .from(stockMovements)
+        .where(eq(stockMovements.orgId, tn.org.id))
+      const layersAfter = await db
+        .select({ id: inventoryCostLayers.id })
+        .from(inventoryCostLayers)
+        .where(eq(inventoryCostLayers.orgId, tn.org.id))
+      expect(movementsAfter).toHaveLength(movementsBefore.length)
+      expect(layersAfter).toHaveLength(layersBefore.length)
+      expect(await onHand(tn)).toBe(stockBefore)
+    })
+
     it("puts a restock line back where the delivery took it from, and refuses a location that cannot hold stock", async () => {
       const tn = await arrange()
       const created = expectOk(
@@ -803,6 +878,7 @@ describe("sales-return routes (integration)", { timeout: 120_000 }, () => {
         .select({
           id: stockMovementLines.id,
           sourceLineId: stockMovementLines.sourceLineId,
+          batchId: stockMovementLines.batchId,
           quantity: stockMovementLines.quantity,
         })
         .from(stockMovementLines)
@@ -920,6 +996,76 @@ describe("sales-return routes (integration)", { timeout: 120_000 }, () => {
       expect(Number(layers[0]!.receivedValue)).toBe(40)
       // The layer points back at the layer the delivery took the value from.
       expect(layers[0]!.originCostLayerId).not.toBeNull()
+    })
+
+    it("returns against the 11 slice of a 3 at 10 and 2 at 11 delivery, and leaves the 10 slice alone", async () => {
+      // Khaled's own example: one delivery line issued three units from one batch at 10 and two from another
+      // at 11, then a partial return against the 11 slice. The value has to come from that slice, not from
+      // the item's price and not from the other batch.
+      const tn = await arrange({
+        batchTracked: true,
+        batches: [
+          { quantity: "3", cost: "10" },
+          { quantity: "3", cost: "11" },
+        ],
+        orderQty: "5",
+      })
+      const view = expectOk(
+        await tn.owner.api.get<ReturnableDeliveryLinesResponse>(returnableBase(tn.org.id, tn.deliveryId)),
+        200
+      )
+      const line = view.lines.find((l) => l.salesDeliveryLineId === tn.deliveryLineId)!
+      expect(line.allocations).toHaveLength(2)
+      // FIFO takes the three at 10 first, then two of the three at 11.
+      const tenSlice = line.allocations.find((a) => Number(a.issuedBaseQty) === 3)!
+      const elevenSlice = line.allocations.find((a) => Number(a.issuedBaseQty) === 2)!
+      expect(tenSlice.batchId).not.toBeNull()
+      expect(elevenSlice.batchId).not.toBeNull()
+      expect(tenSlice.batchId).not.toBe(elevenSlice.batchId)
+
+      const tenBefore = await batchOnHand(tn, tenSlice.batchId!)
+      const elevenBefore = await batchOnHand(tn, elevenSlice.batchId!)
+
+      const created = expectOk(
+        await tn.owner.api.post<SalesReturnDto>(base(tn.org.id), {
+          json: returnBody(tn.deliveryId, [
+            lineInput(tn.deliveryLineId, {
+              quantity: "2",
+              stockMovementLineId: elevenSlice.stockMovementLineId,
+            }),
+          ]),
+        }),
+        201
+      )
+      const posted = expectOk(await tn.owner.api.post<SalesReturnDto>(`${base(tn.org.id)}/${created.id}/post`), 200)
+      // Two units at 11.
+      expect(Number(posted.totalCost)).toBe(22)
+
+      const movement = await movementOf(tn.org.id, created.id)
+      expect(movement!.lines).toHaveLength(1)
+      expect(movement!.lines[0]!.batchId).toBe(elevenSlice.batchId)
+      expect(Number(movement!.lines[0]!.quantity)).toBe(2)
+      const layers = await layersOf(
+        tn.org.id,
+        movement!.lines.map((l) => l.id)
+      )
+      expect(layers).toHaveLength(1)
+      expect(Number(layers[0]!.receivedQty)).toBe(2)
+      expect(Number(layers[0]!.receivedValue)).toBe(22)
+      expect(layers[0]!.originCostLayerId).not.toBeNull()
+
+      // The units land on the 11 batch; the 10 batch and its slice do not move.
+      expect(await batchOnHand(tn, elevenSlice.batchId!)).toBe(elevenBefore + 2)
+      expect(await batchOnHand(tn, tenSlice.batchId!)).toBe(tenBefore)
+      const after = expectOk(
+        await tn.owner.api.get<ReturnableDeliveryLinesResponse>(returnableBase(tn.org.id, tn.deliveryId)),
+        200
+      )
+      const afterLine = after.lines.find((l) => l.salesDeliveryLineId === tn.deliveryLineId)!
+      const returnedOn = (id: string) =>
+        Number(afterLine.allocations.find((a) => a.stockMovementLineId === id)!.returnedBaseQty)
+      expect(returnedOn(tenSlice.stockMovementLineId)).toBe(0)
+      expect(returnedOn(elevenSlice.stockMovementLineId)).toBe(2)
     })
 
     it("writes a written-off line off with its own entry and moves no stock", async () => {
