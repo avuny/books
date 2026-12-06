@@ -280,7 +280,7 @@ The exact verbs must follow the current registry conventions, RBAC skill, audit 
 
 The existing pos-sale ports call Sales Order, Delivery, Invoice and Customer Payment services as the cashier. This correctly preserves each module's authorization but can force cashiers to receive broader direct permissions than intended.
 
-P0 must choose one safe approach:
+P0 compared two safe approaches (owner chose option 2 on 2026-12-06, directive on #788):
 1. Conservative first release: require the cashier to hold all underlying create/post permissions and disclose this in role setup; or
 2. Preferred long-term design: add a narrow server-only POS operation capability. The public POS route validates create:pos_sale, branch and register scope, then passes a typed, non-serializable internal context into the exact permitted service operations. It is not a generic RBAC bypass, not exposed over HTTP, and cannot be manufactured by client input.
 
@@ -411,7 +411,7 @@ See IMPLEMENTATION-PLAN.md. Implementation is gated by:
 | POS-05 | POS terminal context is online-only initially | No offline card acceptance assumption |
 | POS-06 | Basic small-shop checkout remains simple | Advanced registers/tenders are optional |
 | POS-07 | Payment method and settlement account are different concepts | Treasury owns method/account mapping |
-| POS-08 | POS business permission is separate from mode access | Resolve secure service delegation in P0 |
+| POS-08 | POS business permission is separate from mode access | Decided (owner, 2026-12-06): one narrow, server-only POS orchestration capability (section 6.2 option 2); membership, Sales entitlement, branch/register/shift and business rules still apply |
 | POS-09 | Cash count is not a sale or receipt | Only physical variance/movement posts |
 | POS-10 | Refunds use original sale and approved Sales Return/refund services | No destructive edits |
 

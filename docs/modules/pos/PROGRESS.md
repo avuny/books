@@ -5,10 +5,10 @@
 | Spec | [SPEC.md](./SPEC.md) v1.0 · 2026-12-04 |
 | Plan | [IMPLEMENTATION-PLAN.md](./IMPLEMENTATION-PLAN.md) |
 | Tests | [TEST-PLAN.md](./TEST-PLAN.md) |
-| Last updated | 2026-12-04 |
+| Last updated | 2026-12-06 |
 | Status | Planned expansion; existing quick-sale backend already exists |
 | Current phase | P0 — repository audit and decisions |
-| Tasks done | 5 / 45 (read-only baseline verification only) |
+| Tasks done | 7 / 45 (read-only baseline verification and decisions only) |
 | Gates passed | 0 / 8 |
 
 ## Delivery tracking
@@ -19,8 +19,8 @@
 
 | Phase | Issue | Current status |
 |---|---:|---|
-| P0 — repository/security/dependency audit | [#681](https://github.com/avuny/books/issues/681) | [~] Audit written ([AUDIT-P0.md](./AUDIT-P0.md)), Bot-009; POS-08 owner decision pending |
-| P1 — POS permission boundary | [#682](https://github.com/avuny/books/issues/682) | [ ] Not started |
+| P0 — repository/security/dependency audit | [#681](https://github.com/avuny/books/issues/681) | [~] Audit written ([AUDIT-P0.md](./AUDIT-P0.md)), Bot-009; cashier authorization decided (owner, 2026-12-06) |
+| P1 — POS permission boundary | [#682](https://github.com/avuny/books/issues/682) | [~] Documentation and test design in progress (Bot-009); implementation gated on B0–B3 acceptance |
 | P2 — register API/configuration | [#683](https://github.com/avuny/books/issues/683) | [ ] Not started |
 | P3 — shifts/cash count | [#684](https://github.com/avuny/books/issues/684) | [ ] Not started |
 | P4 — cashier terminal UI | [#685](https://github.com/avuny/books/issues/685) | [ ] Not started; reuse #572 item search |
@@ -38,7 +38,7 @@ Legend: [ ] todo · [~] in progress · [x] done · [!] blocked · [-] not applic
 
 ## Next action
 
-> Owner answers POS-08 (cashier authorization) using [AUDIT-P0.md](./AUDIT-P0.md) sections 4 and 5 (detailed restatement posted on #788 and #681, 2026-12-05). Then P1 (#682) after shared branch scope #660. Fix AUDIT-P0 F4 (compensation ignores failures) and F3 (client-supplied prices, tracked as #801) inside P1.
+> Cashier authorization is decided (owner directive on #788, 2026-12-06: one narrow, server-only POS orchestration capability; decision log POS-07 here, POS-08 in SPEC.md). Current work: P1 (#682) capability-boundary documentation and test design, see [P1-CAPABILITY-TEST-DESIGN.md](./P1-CAPABILITY-TEST-DESIGN.md). Implementation waits on B0–B3 branch chain acceptance (#657 to #660). Fix AUDIT-P0 F4 (compensation ignores failures) and F3 (client-supplied prices, tracked as #801) inside P1; F3 behavior changes wait on the four open #801 owner decisions.
 
 ## Verified baseline
 
@@ -75,7 +75,7 @@ Legend: [ ] todo · [~] in progress · [x] done · [!] blocked · [-] not applic
 | P0-04 | Identify register/shift/branch and split-tender gaps | No missing register/shift data model; gaps recorded | [x] |
 | P0-05 | Coordinate Branch and Treasury dependencies | Cross-spec dependency order recorded | [x] |
 | P0-06 | Verify Sales Return and payment-refund readiness | Source functions and blockers recorded | [x] no sales-return module and no customer refund workflow, see AUDIT-P0.md F9 |
-| P0-07 | Decide POS permission and narrow internal service authorization | Owner decision and security test plan recorded | [~] evidence and recommendation in AUDIT-P0.md sections 4 and 5; owner decision (POS-08) pending |
+| P0-07 | Decide POS permission and narrow internal service authorization | Owner decision and security test plan recorded | [x] Owner decided 2026-12-06 (directive on #788): narrow server-only POS orchestration capability; security test design in [P1-CAPABILITY-TEST-DESIGN.md](./P1-CAPABILITY-TEST-DESIGN.md) |
 
 ## Decision log
 
@@ -87,8 +87,10 @@ Legend: [ ] todo · [~] in progress · [x] done · [!] blocked · [-] not applic
 | POS-04 | Cash count is not a second receipt | Baseline | Count/transfer and sales posting are different events |
 | POS-05 | V1 online-only | Baseline | No offline tender protocol currently exists |
 | POS-06 | Payment method is distinct from settlement account | Baseline | Treasury owns country/method/account semantics |
-| POS-07 | Dedicated POS business authorization required | Open | Existing route reuses Sales Order create and Invoice read permissions |
+| POS-07 | Dedicated POS business authorization required | Decided (owner, relayed 2026-12-05, confirmed 2026-12-06) | One narrow, server-only POS orchestration capability, not a bundle of broad Sales create/post keys; organization membership, Sales entitlement, branch/register/shift restrictions and all business rules keep applying |
 | POS-08 | Refunds depend on Sales Return and money-out workflow | Baseline | Do not bypass stock, credit-note or payment rules |
+
+> Decision IDs are per-document: this log and the SPEC.md decision log are numbered independently, so POS-01 to POS-08 do not align across the files. The cashier authorization decision is POS-07 here and POS-08 in SPEC.md; POS-08 here is refunds (= SPEC POS-10). Cross-issue shorthand must name the file.
 
 ## Deviations
 
@@ -103,6 +105,7 @@ None.
 | 2026-12-04 | Card setup | pos-sale.setup.ts and Payment Account implementation | Card Clearing is a system-managed asset/payment account; settlement batches/fees remain future work |
 | 2026-12-04 | Documentation | SPEC, plan, progress and test plan authored | Documentation only; no code/schema/API or tests changed |
 | 2026-12-05 | POS P0 audit (#681) | Read-only trace of pos-sale engine, ports, repository, service, routes, contracts, document-service permission checks, module gate, roles; see [AUDIT-P0.md](./AUDIT-P0.md) | 11 findings recorded (F1 to F11); no code changed; POS-08 pending owner |
+| 2026-12-06 | POS-07 cashier authorization decision | Owner directive on #788 (comment 7465631245), restating the 2026-12-05 10:11 EET relay recorded on #682 (comment 7434702370) | Decided: one narrow, server-only POS orchestration capability; PROGRESS, SPEC and AUDIT-P0 reconciled; no code changed |
 
 ## Related work
 
