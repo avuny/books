@@ -141,6 +141,34 @@ So the cost has two parts, and neither is the suite being slow:
   minutes, which is the under-12 target, but four workers already fails the import staging step
   (#700), so the worker change waits on that.
 
+## The rebalanced split, measured (6 December 2026)
+
+The 12.8-minute prediction above was tested. #881 replaced contiguous `--shard=N/4` chunks with
+`shard-plan.json` assigned longest-first, and the same runner type with the same two workers was
+measured before and after:
+
+| Shard | Before (run 47696451100) | After (run 47701434410) |
+|---|---|---|
+| 1/4 | 12.38 min | 14.27 min |
+| 2/4 | **17.82 min** | 13.72 min |
+| 3/4 | 8.68 min | 11.70 min |
+| 4/4 | 9.82 min | 14.30 min |
+
+The critical path went from 17.82 to **14.30 minutes**, and the spread between the fastest and the
+slowest shard from 9.14 minutes to 2.60. Every shard now finishes within about two and a half
+minutes of the others instead of one shard deciding the length of the run.
+
+**It came in above the 12.8 prediction, and this doc should say so.** The reason is visible in the
+table: each shard now carries 13.7 to 14.3 minutes of wall time, so the work moved rather than
+disappeared. Total test time on that run is higher than the 68.3 minutes measured on `3fa3d7e6`,
+which is expected because the suite grew between the two runs (`destructive-contrast.e2e.ts` and the
+sales-return specs are in it now). A prediction taken from an older table cannot hold when the table
+underneath it is stale.
+
+What that means for the next step: refresh `shard-plan.json` from the artifacts of a run that
+includes the grown suite, then re-measure. The prediction from a refreshed table is the number to
+hold the next change to, not 12.8. Workers remain the other lever, and they still wait on #700.
+
 ## How the assignment works
 
 `apps/web/e2e/shard-plan.json` records each spec's measured duration in seconds.
