@@ -56,7 +56,27 @@ const background = (locator: Locator) =>
   locator.evaluate((el) => getComputedStyle(el).backgroundColor)
 
 /** `rgb(r, g, b)` means a solid fill; `rgba(r, g, b, a)` with a < 1 is the defect #843 fixed. */
-const isSolid = (colour: string) => /^rgb\(/.test(colour.trim())
+/**
+ * The alpha a computed colour carries. A solid fill is 1; anything below it is the defect #843
+ * fixed, because a `/10` or `/20` fill composites toward the page underneath. Chrome reports these
+ * tokens in `oklch()` rather than `rgb()`, so both forms are parsed.
+ */
+function alphaOf(colour: string): number {
+  const value = colour.trim()
+  const rgb = value.match(/^rgba?\(([^)]+)\)$/)
+  if (rgb) {
+    const parts = rgb[1]!.split(/[,/]/).map((part) => part.trim())
+    return parts.length === 4 ? Number(parts[3]) : 1
+  }
+  const slash = value.match(/\/\s*([0-9.]+%?)\s*\)$/)
+  if (slash) {
+    const alpha = slash[1]!
+    return alpha.endsWith("%")
+      ? Number(alpha.slice(0, -1)) / 100
+      : Number(alpha)
+  }
+  return 1
+}
 
 /**
  * Captures one destructive action resting and hovered, clipped around the control, and fails when
@@ -83,16 +103,13 @@ async function capturePair(
   }
 
   const resting = await background(button)
-  expect(
-    isSolid(resting),
-    `${name}: solid fill, not an alpha (${resting})`
-  ).toBe(true)
+  expect(alphaOf(resting), `${name}: solid fill (${resting})`).toBe(1)
   await attach(page, testInfo, `${name}-resting`, clip)
 
   await button.hover()
   await page.waitForTimeout(400)
   const hovered = await background(button)
-  expect(isSolid(hovered), `${name}: solid hover fill (${hovered})`).toBe(true)
+  expect(alphaOf(hovered), `${name}: solid hover fill (${hovered})`).toBe(1)
 
   await attach(page, testInfo, `${name}-hover`, clip)
   await attach(page, testInfo, `${name}-page`)
@@ -170,7 +187,8 @@ for (const v of variants) {
       await page
         .getByRole("button", { name: t("actions.delete"), exact: true })
         .click()
-      const dialog = page.getByRole("dialog")
+      // The shared ConfirmDialog is an AlertDialog, so the surface is role="alertdialog".
+      const dialog = page.getByRole("alertdialog")
       await expect(dialog).toBeVisible(BOOT)
 
       await capturePair(
