@@ -6,7 +6,7 @@ import { parseApiError } from "@workspace/ui/lib/api-error"
 
 import { useListLeaveTypes } from "@/api"
 import { SelfServiceSection } from "../components/index.js"
-import { CreateSelfServiceLeaveRequest } from "../forms/index.js"
+import { CreateSelfServiceLeaveRequestDialog } from "../forms/index.js"
 import {
   useSelfServiceAbilities,
   useSelfServiceLeaveQuery,
@@ -108,13 +108,7 @@ export function LeaveSection({ orgId, present }: LeaveSectionProps) {
         leaveTypeNames={leaveTypeNames}
       />
       {abilities.canCreateLeaveRequest ? (
-        showForm ? (
-          <CreateSelfServiceLeaveRequest
-            orgId={orgId}
-            onSuccess={() => setShowForm(false)}
-            onCancel={() => setShowForm(false)}
-          />
-        ) : (
+        <>
           <Button
             type="button"
             variant="outline"
@@ -123,7 +117,12 @@ export function LeaveSection({ orgId, present }: LeaveSectionProps) {
           >
             {t("leaveForm.title")}
           </Button>
-        )
+          <CreateSelfServiceLeaveRequestDialog
+            orgId={orgId}
+            open={showForm}
+            onOpenChange={setShowForm}
+          />
+        </>
       ) : null}
     </SelfServiceSection>
   )

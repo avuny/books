@@ -1,4 +1,5 @@
 export * from "./create-profile-change-request.js"
+export * from "./create-profile-change-request-dialog.js"
 export * from "./profile-change-request-detail-view.js"
 export * from "./profile-change-request-detail.js"
 export * from "./profile-change-request-form-schema.js"

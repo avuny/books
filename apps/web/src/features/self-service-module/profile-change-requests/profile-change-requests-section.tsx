@@ -9,7 +9,7 @@ import {
   useProfileChangeRequestsQuery,
   useSelfServiceAbilities,
 } from "../self-service-api.js"
-import { CreateProfileChangeRequest } from "./create-profile-change-request.js"
+import { CreateProfileChangeRequestDialog } from "./create-profile-change-request-dialog.js"
 import { ProfileChangeRequestsView } from "./profile-change-requests-view.js"
 
 export type ProfileChangeRequestsSectionProps = {
@@ -80,13 +80,7 @@ export function ProfileChangeRequestsSection({
         />
       )}
       {abilities.canRequestChange ? (
-        showForm ? (
-          <CreateProfileChangeRequest
-            orgId={orgId}
-            onSuccess={() => setShowForm(false)}
-            onCancel={() => setShowForm(false)}
-          />
-        ) : (
+        <>
           <Button
             type="button"
             variant="outline"
@@ -95,7 +89,12 @@ export function ProfileChangeRequestsSection({
           >
             {t("changeRequests.actions.create")}
           </Button>
-        )
+          <CreateProfileChangeRequestDialog
+            orgId={orgId}
+            open={showForm}
+            onOpenChange={setShowForm}
+          />
+        </>
       ) : null}
     </SelfServiceSection>
   )
