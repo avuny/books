@@ -311,7 +311,7 @@ These must be recorded as explicit owner decisions before implementation, not bu
 
 ### 9.1 Settled: Branches and Treasury, 2026-12-05
 
-Owner decision, 2026-12-05 11:47 EET (WhatsApp `wamid.HBgMMjAxMTI4NjYzNjYzFQIAEhggQUMxNTA4MTdGMzg2QzAwNDA3QUVCRTRBQUE0NzE0MDgA`, relayed by Main, answering the options as written in #773):
+Owner decision, 2026-12-05 11:47 EET (his verified WhatsApp message, relayed by Main, answering the options as written in #773):
 
 - **Branch hierarchy in V1: one flat list.** Operating branches are a flat list with a nullable `parent_id` that V1 does not use. A parent/region tree can arrive later as a UI and reporting change, with no data migration, because the column and its index already exist.
 - **Lines in different branches on one document: not allowed.** The branch lives on the document header and every line inherits it. A second branch means a second document; a cross-branch movement is two documents, out of one branch and into the other. No per-line branch UI, no per-line allocation, and no inter-branch settlement rule is needed for a single document.

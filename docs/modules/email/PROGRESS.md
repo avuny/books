@@ -39,7 +39,7 @@ Total: 2 / 18 tasks. Direction recorded 2026-12-05 (#479 comment
 
 - [x] EMAIL-P0-01 Owner answers to D-EMAIL-1…10 recorded below.
   Asked on #479 comment 7435774929; approved 2026-12-05 11:47 EET
-  (PR #781 comment 7435934342, wamid in decision log). Gate EMAIL-G0
+  (PR #781 comment 7435934342, his verified message in decision log). Gate EMAIL-G0
   (decisions) passed.
 - [x] EMAIL-P0-02 Repository verification (SPEC §13) done 2026-12-05
   against dev `c76e0bb4` (read-only, via GitHub API; no clone
@@ -97,7 +97,7 @@ Total: 2 / 18 tasks. Direction recorded 2026-12-05 (#479 comment
 ### Settled — APPROVED 2026-12-05 (SPEC §14.1)
 
 Khaled, WhatsApp 2026-12-05 11:47 EET, "Approve all",
-`wamid.HBgMMjAxMTI4NjYzNjYzFQIAEhggQUNCM0QzOTQwNTJDRjNGREM1REE3QjA4NzFFMzBBOUMA`,
+his verified message,
 relayed by Main; recorded on PR #781 comment 7435934342 and in the
 #479 Decisions log.
 
@@ -144,7 +144,7 @@ who approved it.
   Resend fetch adapter, `notification_log`). No code changed by the
   spec PR; CI evidence recorded on the PR.
 - 2026-12-05 11:47 EET: D-EMAIL-1…10 approved as recommended (owner
-  WhatsApp "Approve all", wamid in decision log; PR #781 comment
+  WhatsApp "Approve all", his verified message in decision log; PR #781 comment
   7435934342; #479 Decisions log entry). SPEC §14.1 flipped to Settled
   in the same PR before merge, per that comment's request.
 - 2026-12-05: EMAIL-P0-02 repository verification against dev

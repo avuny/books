@@ -54,7 +54,7 @@ Exact schema/constraints/indexes/routes are finalized after P0 audit. No placeho
 
 ## Owner decisions
 
-Recorded 2026-12-05 from the owner's WhatsApp message (wamid.HBgMMjAxMTI4NjYzNjYzFQIAEhggQUMzRDAwNzExMzAxMjMwNzc4NjI0NDE3QTM1MjNENzEA), comment 7434701932 on #737. This table is the single ID space; `PROGRESS.md` uses the same IDs.
+Recorded 2026-12-05 from the owner's WhatsApp message (his verified message), comment 7434701932 on #737. This table is the single ID space; `PROGRESS.md` uses the same IDs.
 
 | ID | Decision | Status |
 |---|---|---|

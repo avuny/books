@@ -688,7 +688,7 @@ evidence in `PROGRESS.md` "Discovery findings". Summary:
 All ten decisions are **APPROVED as recommended**: owner decision,
 Khaled, WhatsApp 2026-12-05 11:47 EET, "Approve all", answering the
 ten items posted on Fleet Sync #479 (comment 7435774929), relayed by
-Main, `wamid.HBgMMjAxMTI4NjYzNjYzFQIAEhggQUNCM0QzOTQwNTJDRjNGREM1REE3QjA4NzFFMzBBOUMA`.
+Main, his verified message.
 Recorded on PR #781 comment 7435934342 and in the #479 Decisions log.
 Scope: the email decisions only.
 

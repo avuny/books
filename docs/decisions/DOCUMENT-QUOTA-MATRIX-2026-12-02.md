@@ -1,6 +1,6 @@
 # Document quota matrix (APPROVED 2026-12-03)
 
-Status: **APPROVED by Khaled, WhatsApp 2026-12-03 17:39 Cairo** (wamid `HBgMMjAxMTI4NjYzNjYzFQIAEhggQUMxRDNBNzMwNUJCREQ4OUE1MUMyMTI3MUY3OTlDRTMA`, relayed by Main). His words: "I agree with the matrix quota with some notes: 1. Important thing is those quotas will be configured in admin app. 2. CRM and HR should also have starter quotas (you can pick starter quotas) as anyway it will be configured in admin app."
+Status: **APPROVED by Khaled, WhatsApp 2026-12-03 17:39 Cairo** (his verified message, relayed by Main). His words: "I agree with the matrix quota with some notes: 1. Important thing is those quotas will be configured in admin app. 2. CRM and HR should also have starter quotas (you can pick starter quotas) as anyway it will be configured in admin app."
 
 Owner notes applied:
 1. Every quota in this matrix is a plan entitlement value edited in the admin app. The numbers below are starter values only. No limit is hard-coded in the product code.
@@ -12,7 +12,7 @@ Supersedes (history kept, do not delete): the 00:31 item 1 rule (invoices and bi
 
 ## Owner-confirmed rules (recorded 2026-12-02)
 
-Source: Khaled via Main, WhatsApp 14:53 (wamid ending `...QUM2QjIwODBGQUNFODRCNjk5RjhDMkM2NUY4QTY1REEA`), confirming that he gave these to the bots directly. Also Khaled, WhatsApp 08:55 (wamid ending `...QUM4OEYyQjI2OTlBMEI0RDM3MTZDQTY4Q0E1QkJGQjUA`) for imports. Logged in the #479 Decisions log.
+Source: Khaled via Main, WhatsApp 14:53 (his verified message), confirming that he gave these to the bots directly. Also Khaled, WhatsApp 08:55 (his verified message) for imports. Logged in the #479 Decisions log.
 
 - A draft consumes a unit on first save. Delete, cancel and void never restore. Edits never consume again.
 - Customer payments and vendor payments have separate monthly quotas.

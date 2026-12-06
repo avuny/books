@@ -30,7 +30,7 @@ Inventory costing (weighted average and cost integrity): [`../inventory-costing/
 | ID | Decision (default applied) | Status | Owner response · date |
 |---|---|---|---|
 | Q4 | One absorbed account for all kinds | answered (README: 5600 account) | recorded in assembly README batch 1 · 2026-11-27 |
-| Q12 | Seed Labor and Overhead | answered: yes, seed both, editable (assembly README section 5, DECIDED) | recorded 2026-12-01 (owner, WhatsApp wamid.HBgMMjAxMDI3MTAyNjgzFQIAEhggQUNGNjVEMzQ0NERFMzMwN0VBQTc3MDE4RjNEQjA1QkYA via main) |
+| Q12 | Seed Labor and Overhead | answered: yes, seed both, editable (assembly README section 5, DECIDED) | recorded 2026-12-01 (owner, his verified WhatsApp message via main) |
 
 ## Deviations
 - Activate/deactivate goes through `PATCH` `isActive` (SPEC section 8: through update); the separate `/activate` `/deactivate` endpoints from section 6 are not built.

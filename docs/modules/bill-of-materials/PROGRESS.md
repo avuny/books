@@ -44,7 +44,7 @@ Inventory costing (weighted average and cost integrity): [`../inventory-costing/
 |---|---|---|---|
 | Q7 | No service items as BOM lines | **DECIDED** (owner, 2026-12-02) | no service lines; packaging stays stock items, labor/packing/overhead are cost types |
 | Q11 | No versions, several BOMs per item, one default | **DECIDED** (owner, 2026-12-02) | orders keep an immutable draft-time snapshot of lines, quantities, units and cost info; BOM changes audited |
-| Q12 | Seed default cost types | answered (owner, 2026-12-01): yes, seed Labor and Overhead, editable | 2026-12-01 (WhatsApp wamid.HBgMMjAxMDI3MTAyNjgzFQIAEhggQUNGNjVEMzQ0NERFMzMwN0VBQTc3MDE4RjNEQjA1QkYA via main) |
+| Q12 | Seed default cost types | answered (owner, 2026-12-01): yes, seed Labor and Overhead, editable | 2026-12-01 (his verified WhatsApp message via main) |
 | Q13 | Posting does not change item `costPrice` | **DECIDED** (owner, 2026-12-02) | confirmed; actual assembly cost recorded, estimated versus last actual kept for reporting |
 | Q14 | Role defaults | **DECIDED** (owner, 2026-12-02) | owner/admin full, inventory roles read/create/update/post, server-enforced |
 

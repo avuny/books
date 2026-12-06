@@ -31,7 +31,7 @@ and is not in this plan.
   live state. Tick nothing in `PROGRESS.md` without evidence; update it
   in the same commit as the work.
 - **Decisions are settled.** D-EMAIL-1…10 were approved by the owner
-  2026-12-05 (SPEC §14.1, wamid cited there). Any *new* product or
+  2026-12-05 (SPEC §14.1, his verified message cited there). Any *new* product or
   architecture question still goes to Khaled through Main / #479, not
   into code.
 - Contracts first (`packages/contracts/src/email/`): constants,
@@ -58,7 +58,7 @@ and is not in this plan.
 
 D-EMAIL-1…10 are **APPROVED as recommended**: Khaled, WhatsApp
 2026-12-05 11:47 EET, "Approve all",
-`wamid.HBgMMjAxMTI4NjYzNjYzFQIAEhggQUNCM0QzOTQwNTJDRjNGREM1REE3QjA4NzFFMzBBOUMA`,
+his verified message,
 recorded on PR #781 comment 7435934342 and in the #479 Decisions log.
 Full settled text: SPEC §14.1. In short: Resend with separate key +
 marketing subdomain; platform subdomain in v1 (DNS records are an
