@@ -48,7 +48,7 @@ export function CreateProfileChangeRequest({
         description: t("changeRequests.createDescription"),
         field: {
           label: t("changeRequests.form.field.label"),
-          hint: t("changeRequests.form.field.hint"),
+          description: t("changeRequests.form.field.hint"),
           options: PROFILE_CHANGE_FIELDS.map((field) => ({
             value: field,
             label: t(`changeRequests.fieldLabels.${field}`),
@@ -56,7 +56,7 @@ export function CreateProfileChangeRequest({
         },
         proposedValue: {
           label: t("changeRequests.form.proposedValue.label"),
-          hint: t("changeRequests.form.proposedValue.hint"),
+          description: t("changeRequests.form.proposedValue.hint"),
           placeholder: t("changeRequests.form.proposedValue.placeholder"),
         },
         submitLabel: t("changeRequests.form.submitLabel"),

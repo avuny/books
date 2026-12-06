@@ -32,7 +32,7 @@ export function AttendanceSection({ orgId, present }: AttendanceSectionProps) {
   const { t } = useTranslation("self-service")
   const [serverError, setServerError] = useState<string | null>(null)
   const query = useSelfServiceAttendanceQuery(orgId)
-  const abilities = useSelfServiceAbilities()
+  const abilities = useSelfServiceAbilities(orgId)
   const clockIn = useClockInSelfServiceMutation(orgId)
   const clockOut = useClockOutSelfServiceMutation(orgId)
 

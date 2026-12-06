@@ -29,7 +29,7 @@ export function ProfileChangeRequestDetail({
   const { t } = useTranslation("self-service")
   const [decideError, setDecideError] = useState<string | null>(null)
   const query = useProfileChangeRequestQuery(orgId, profileChangeRequestId)
-  const abilities = useSelfServiceAbilities()
+  const abilities = useSelfServiceAbilities(orgId)
   const decideMutation = useDecideProfileChangeRequestMutation(orgId)
 
   const handleDecide = async (
@@ -40,7 +40,7 @@ export function ProfileChangeRequestDetail({
     try {
       await decideMutation.mutateAsync({
         orgId,
-        profileChangeRequestId,
+        id: profileChangeRequestId,
         // Contracts `DecideProfileChangeRequestInput` carries the note
         // as `note` (not `decisionNote`).
         data: { decision, note: note || null },

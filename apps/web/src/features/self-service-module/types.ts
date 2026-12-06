@@ -1,6 +1,7 @@
+import type { EmployeeDto } from "@avuny/contracts/employee"
 import type {
+  CreateProfileChangeRequestInput,
   DecideProfileChangeRequestInput,
-  EmployeeDto,
   MeAttendanceSectionDto,
   MeClockInInput,
   MeClockOutInput,
@@ -33,7 +34,8 @@ import type {
 } from "@avuny/contracts/leave"
 
 // RECONCILED (Bot-007, web, 2026-12-05): every DTO name above is the
-// real `packages/contracts/src/self-service` (and owning-module) export —
+// real contracts export — `EmployeeDto` lives in `@avuny/contracts/employee`,
+// the rest in `@avuny/contracts/self-service` (and owning-module) —
 // contracts is the source of truth and the web never redefines a shape.
 // The /me DTOs carry no sensitive fields (no national IDs, birth dates,
 // salary or bank data) and no other employee's data (R4). The home
@@ -43,6 +45,7 @@ import type {
 export type {
   AttendanceRecordDto,
   AttendanceRecordStatus,
+  CreateProfileChangeRequestInput,
   DecideProfileChangeRequestInput,
   EmployeeDto,
   ExpenseClaimDto,

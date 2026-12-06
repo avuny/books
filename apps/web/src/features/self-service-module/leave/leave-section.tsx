@@ -27,7 +27,7 @@ export function LeaveSection({ orgId, present }: LeaveSectionProps) {
   const { t, i18n } = useTranslation("self-service")
   const [showForm, setShowForm] = useState(false)
   const query = useSelfServiceLeaveQuery(orgId)
-  const abilities = useSelfServiceAbilities()
+  const abilities = useSelfServiceAbilities(orgId)
   const typesQuery = useListLeaveTypes(orgId, {
     page: 1,
     pageSize: 100,

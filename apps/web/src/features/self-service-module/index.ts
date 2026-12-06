@@ -18,7 +18,7 @@ export type {
   MeProfileDto,
   ProfileChangeRequestDecision,
   ProfileChangeRequestDto,
-  ProfileChangeRequestField,
+  ProfileChangeField,
   ProfileChangeRequestStatus,
   SelfServiceAbilities,
   SelfServiceSectionKey,

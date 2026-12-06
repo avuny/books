@@ -128,7 +128,7 @@ export const useGetMeHome = <
 
 /* --------------------------------- leave -------------------------------- */
 
-export const getGetMyLeaveQueryKey = (
+export const getListMyLeaveQueryKey = (
   orgId: string,
   params?: ListMyLeaveParams,
 ) => {
@@ -138,7 +138,7 @@ export const getGetMyLeaveQueryKey = (
   ] as const
 }
 
-export const getMyLeave = (
+export const listMyLeave = (
   orgId: string,
   params?: ListMyLeaveParams,
   options?: AxiosRequestConfig,
@@ -153,28 +153,28 @@ export const getMyLeave = (
   )
 }
 
-export const useGetMyLeave = <
-  TData = Awaited<ReturnType<typeof getMyLeave>>,
+export const useListMyLeave = <
+  TData = Awaited<ReturnType<typeof listMyLeave>>,
   TError = AxiosError<ApiErrorBody>,
 >(
   orgId: string,
   params?: ListMyLeaveParams,
   options?: {
     query?: Partial<
-      UseQueryOptions<Awaited<ReturnType<typeof getMyLeave>>, TError, TData>
+      UseQueryOptions<Awaited<ReturnType<typeof listMyLeave>>, TError, TData>
     >
     axios?: AxiosRequestConfig
   },
 ): UseQueryResult<TData, TError> & { queryKey: QueryKey } => {
   const queryKey =
-    options?.query?.queryKey ?? getGetMyLeaveQueryKey(orgId, params)
+    options?.query?.queryKey ?? getListMyLeaveQueryKey(orgId, params)
 
-  const queryFn: QueryFunction<Awaited<ReturnType<typeof getMyLeave>>> = ({
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listMyLeave>>> = ({
     signal,
-  }) => getMyLeave(orgId, params, { signal, ...options?.axios })
+  }) => listMyLeave(orgId, params, { signal, ...options?.axios })
 
   const query = useQuery<
-    Awaited<ReturnType<typeof getMyLeave>>,
+    Awaited<ReturnType<typeof listMyLeave>>,
     TError,
     TData
   >({ queryKey, queryFn, enabled: !!orgId, ...options?.query })
@@ -225,7 +225,7 @@ export const useCreateMyLeaveRequest = <
 
 /* ------------------------------ attendance ------------------------------ */
 
-export const getGetMyAttendanceQueryKey = (
+export const getListMyAttendanceQueryKey = (
   orgId: string,
   params?: ListMyAttendanceParams,
 ) => {
@@ -235,7 +235,7 @@ export const getGetMyAttendanceQueryKey = (
   ] as const
 }
 
-export const getMyAttendance = (
+export const listMyAttendance = (
   orgId: string,
   params?: ListMyAttendanceParams,
   options?: AxiosRequestConfig,
@@ -250,8 +250,8 @@ export const getMyAttendance = (
   )
 }
 
-export const useGetMyAttendance = <
-  TData = Awaited<ReturnType<typeof getMyAttendance>>,
+export const useListMyAttendance = <
+  TData = Awaited<ReturnType<typeof listMyAttendance>>,
   TError = AxiosError<ApiErrorBody>,
 >(
   orgId: string,
@@ -259,7 +259,7 @@ export const useGetMyAttendance = <
   options?: {
     query?: Partial<
       UseQueryOptions<
-        Awaited<ReturnType<typeof getMyAttendance>>,
+        Awaited<ReturnType<typeof listMyAttendance>>,
         TError,
         TData
       >
@@ -269,15 +269,15 @@ export const useGetMyAttendance = <
 ): UseQueryResult<TData, TError> & { queryKey: QueryKey } => {
   const queryKey =
     options?.query?.queryKey ??
-    getGetMyAttendanceQueryKey(orgId, params)
+    getListMyAttendanceQueryKey(orgId, params)
 
   const queryFn: QueryFunction<
-    Awaited<ReturnType<typeof getMyAttendance>>
+    Awaited<ReturnType<typeof listMyAttendance>>
   > = ({ signal }) =>
-    getMyAttendance(orgId, params, { signal, ...options?.axios })
+    listMyAttendance(orgId, params, { signal, ...options?.axios })
 
   const query = useQuery<
-    Awaited<ReturnType<typeof getMyAttendance>>,
+    Awaited<ReturnType<typeof listMyAttendance>>,
     TError,
     TData
   >({ queryKey, queryFn, enabled: !!orgId, ...options?.query })
@@ -314,7 +314,7 @@ export const useClockInForMe = <
 }) => {
   const mutationFn: MutationFunction<
     Awaited<ReturnType<typeof clockInForMe>>,
-    { orgId: string; data?: MeClockInInput }
+    { orgId: string; data: MeClockInInput }
   > = (props) => {
     const { orgId, data } = props ?? {}
     return clockInForMe(orgId, data, options?.axios)
@@ -355,7 +355,7 @@ export const useClockOutForMe = <
 }) => {
   const mutationFn: MutationFunction<
     Awaited<ReturnType<typeof clockOutForMe>>,
-    { orgId: string; data?: MeClockOutInput }
+    { orgId: string; data: MeClockOutInput }
   > = (props) => {
     const { orgId, data } = props ?? {}
     return clockOutForMe(orgId, data, options?.axios)
@@ -369,7 +369,7 @@ export const useClockOutForMe = <
 
 /* ------------------------------- expenses ------------------------------- */
 
-export const getGetMyExpensesQueryKey = (
+export const getListMyExpensesQueryKey = (
   orgId: string,
   params?: ListMyExpensesParams,
 ) => {
@@ -379,7 +379,7 @@ export const getGetMyExpensesQueryKey = (
   ] as const
 }
 
-export const getMyExpenses = (
+export const listMyExpenses = (
   orgId: string,
   params?: ListMyExpensesParams,
   options?: AxiosRequestConfig,
@@ -394,8 +394,8 @@ export const getMyExpenses = (
   )
 }
 
-export const useGetMyExpenses = <
-  TData = Awaited<ReturnType<typeof getMyExpenses>>,
+export const useListMyExpenses = <
+  TData = Awaited<ReturnType<typeof listMyExpenses>>,
   TError = AxiosError<ApiErrorBody>,
 >(
   orgId: string,
@@ -403,7 +403,7 @@ export const useGetMyExpenses = <
   options?: {
     query?: Partial<
       UseQueryOptions<
-        Awaited<ReturnType<typeof getMyExpenses>>,
+        Awaited<ReturnType<typeof listMyExpenses>>,
         TError,
         TData
       >
@@ -413,15 +413,15 @@ export const useGetMyExpenses = <
 ): UseQueryResult<TData, TError> & { queryKey: QueryKey } => {
   const queryKey =
     options?.query?.queryKey ??
-    getGetMyExpensesQueryKey(orgId, params)
+    getListMyExpensesQueryKey(orgId, params)
 
   const queryFn: QueryFunction<
-    Awaited<ReturnType<typeof getMyExpenses>>
+    Awaited<ReturnType<typeof listMyExpenses>>
   > = ({ signal }) =>
-    getMyExpenses(orgId, params, { signal, ...options?.axios })
+    listMyExpenses(orgId, params, { signal, ...options?.axios })
 
   const query = useQuery<
-    Awaited<ReturnType<typeof getMyExpenses>>,
+    Awaited<ReturnType<typeof listMyExpenses>>,
     TError,
     TData
   >({ queryKey, queryFn, enabled: !!orgId, ...options?.query })
@@ -652,13 +652,13 @@ export const useGetMyProfileChangeRequest = <
 
 export const decideProfileChangeRequest = (
   orgId: string,
-  profileChangeRequestId: string,
+  id: string,
   data: DecideProfileChangeRequestInput,
   options?: AxiosRequestConfig,
 ): Promise<DecideProfileChangeRequestEnvelopeResponse> => {
   return customInstance<DecideProfileChangeRequestEnvelopeResponse>(
     {
-      url: `/api/self-service/organizations/${orgId}/hr/me/profile-change-requests/${profileChangeRequestId}/decide`,
+      url: `/api/self-service/organizations/${orgId}/hr/me/profile-change-requests/${id}/decide`,
       method: "POST",
       data,
     },
@@ -675,7 +675,7 @@ export const useDecideProfileChangeRequest = <
     TError,
     {
       orgId: string
-      profileChangeRequestId: string
+      id: string
       data: DecideProfileChangeRequestInput
     },
     TContext
@@ -686,14 +686,14 @@ export const useDecideProfileChangeRequest = <
     Awaited<ReturnType<typeof decideProfileChangeRequest>>,
     {
       orgId: string
-      profileChangeRequestId: string
+      id: string
       data: DecideProfileChangeRequestInput
     }
   > = (props) => {
-    const { orgId, profileChangeRequestId, data } = props ?? {}
+    const { orgId, id, data } = props ?? {}
     return decideProfileChangeRequest(
       orgId,
-      profileChangeRequestId,
+      id,
       data,
       options?.axios,
     )

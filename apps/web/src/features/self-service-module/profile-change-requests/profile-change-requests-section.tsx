@@ -29,7 +29,7 @@ export function ProfileChangeRequestsSection({
   const { t } = useTranslation("self-service")
   const [showForm, setShowForm] = useState(false)
   const query = useProfileChangeRequestsQuery(orgId)
-  const abilities = useSelfServiceAbilities()
+  const abilities = useSelfServiceAbilities(orgId)
   const errorMessage = query.isError
     ? (parseApiError(query.error).message ?? t("errors.generic"))
     : null

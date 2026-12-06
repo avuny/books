@@ -18,9 +18,9 @@ import type { PermissionSnapshot } from "@avuny/contracts"
 
 import {
   getGetMeHomeQueryKey,
-  getGetMyAttendanceQueryKey,
-  getGetMyExpensesQueryKey,
-  getGetMyLeaveQueryKey,
+  getListMyAttendanceQueryKey,
+  getListMyExpensesQueryKey,
+  getListMyLeaveQueryKey,
   getGetMyProfileQueryKey,
   getListMyProfileChangeRequestsQueryKey,
   useClockInForMe,
@@ -29,9 +29,9 @@ import {
   useCreateProfileChangeRequest,
   useDecideProfileChangeRequest,
   useGetMeHome,
-  useGetMyAttendance,
-  useGetMyExpenses,
-  useGetMyLeave,
+  useListMyAttendance,
+  useListMyExpenses,
+  useListMyLeave,
   useGetMyProfile,
   useGetMyPermissions,
   useGetMyProfileChangeRequest,
@@ -192,7 +192,7 @@ export function useSelfServiceHomeQuery(orgId: string) {
 }
 
 export function useSelfServiceLeaveQuery(orgId: string) {
-  const query = useGetMyLeave(orgId, { page: 1, pageSize: 20 })
+  const query = useListMyLeave(orgId, { page: 1, pageSize: 20 })
   const data = query.data ? normalizeSelfServiceLeave(query.data.data) : null
   return {
     ...query,
@@ -203,7 +203,7 @@ export function useSelfServiceLeaveQuery(orgId: string) {
 }
 
 export function useSelfServiceAttendanceQuery(orgId: string) {
-  const query = useGetMyAttendance(orgId, { page: 1, pageSize: 20 })
+  const query = useListMyAttendance(orgId, { page: 1, pageSize: 20 })
   const data = query.data
     ? normalizeSelfServiceAttendance(query.data.data)
     : null
@@ -216,7 +216,7 @@ export function useSelfServiceAttendanceQuery(orgId: string) {
 }
 
 export function useSelfServiceExpensesQuery(orgId: string) {
-  const query = useGetMyExpenses(orgId, { page: 1, pageSize: 20 })
+  const query = useListMyExpenses(orgId, { page: 1, pageSize: 20 })
   const data = query.data ? normalizeSelfServiceExpenses(query.data.data) : null
   return {
     ...query,
@@ -268,7 +268,7 @@ export function useCreateSelfServiceLeaveRequestMutation(orgId: string) {
     mutation: {
       onSuccess: () => {
         void queryClient.invalidateQueries({
-          queryKey: getGetMyLeaveQueryKey(orgId),
+          queryKey: getListMyLeaveQueryKey(orgId),
         })
         void queryClient.invalidateQueries({
           queryKey: getGetMeHomeQueryKey(orgId),
@@ -285,7 +285,7 @@ export function useClockInSelfServiceMutation(orgId: string) {
     mutation: {
       onSuccess: () => {
         void queryClient.invalidateQueries({
-          queryKey: getGetMyAttendanceQueryKey(orgId),
+          queryKey: getListMyAttendanceQueryKey(orgId),
         })
         void queryClient.invalidateQueries({
           queryKey: getGetMeHomeQueryKey(orgId),
@@ -301,7 +301,7 @@ export function useClockOutSelfServiceMutation(orgId: string) {
     mutation: {
       onSuccess: () => {
         void queryClient.invalidateQueries({
-          queryKey: getGetMyAttendanceQueryKey(orgId),
+          queryKey: getListMyAttendanceQueryKey(orgId),
         })
         void queryClient.invalidateQueries({
           queryKey: getGetMeHomeQueryKey(orgId),
@@ -345,8 +345,8 @@ export function useDecideProfileChangeRequestMutation(orgId: string) {
 
 /* ------------------------------- abilities -------------------------------- */
 
-export function useSelfServiceAbilities(): SelfServiceAbilities {
-  const { data } = useGetMyPermissions()
+export function useSelfServiceAbilities(orgId: string): SelfServiceAbilities {
+  const { data } = useGetMyPermissions(orgId)
   const snapshot = (data?.data ?? null) as PermissionSnapshot | null
   return useMemo(
     () =>

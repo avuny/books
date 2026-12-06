@@ -44,6 +44,14 @@ export interface ApiEnvelope<T> {
   data: T
 }
 
+export interface ApiErrorBody {
+  success: false
+  error: {
+    code: string
+    message: string
+  }
+}
+
 /**
  * Mirror of the contracts `EmployeeDto` (employee module), kept here
  * because the web delivery carries no `model/employee.ts`. Codegen

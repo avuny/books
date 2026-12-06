@@ -62,30 +62,30 @@ export function CreateSelfServiceLeaveRequest({
         description: t("leaveForm.description"),
         leaveType: {
           label: t("leaveForm.fields.leaveType.label"),
-          hint: t("leaveForm.fields.leaveType.hint"),
+          description: t("leaveForm.fields.leaveType.hint"),
           placeholder: t("leaveForm.fields.leaveType.placeholder"),
         },
         startDate: {
           label: t("leaveForm.fields.startDate.label"),
-          hint: t("leaveForm.fields.startDate.hint"),
+          description: t("leaveForm.fields.startDate.hint"),
         },
         endDate: {
           label: t("leaveForm.fields.endDate.label"),
-          hint: t("leaveForm.fields.endDate.hint"),
+          description: t("leaveForm.fields.endDate.hint"),
         },
         startHalfDay: {
           label: t("leaveForm.fields.startHalfDay.label"),
-          hint: t("leaveForm.fields.startHalfDay.hint"),
+          description: t("leaveForm.fields.startHalfDay.hint"),
           options: halfDayOptions,
         },
         endHalfDay: {
           label: t("leaveForm.fields.endHalfDay.label"),
-          hint: t("leaveForm.fields.endHalfDay.hint"),
+          description: t("leaveForm.fields.endHalfDay.hint"),
           options: halfDayOptions,
         },
         reason: {
           label: t("leaveForm.fields.reason.label"),
-          hint: t("leaveForm.fields.reason.hint"),
+          description: t("leaveForm.fields.reason.hint"),
           placeholder: t("leaveForm.fields.reason.placeholder"),
         },
         insufficientBalance: t("leaveForm.insufficientBalance"),
