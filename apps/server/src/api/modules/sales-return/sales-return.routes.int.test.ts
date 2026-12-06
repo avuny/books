@@ -1,6 +1,17 @@
 import { beforeAll, describe, expect, it } from "vitest"
 import { and, eq, isNull } from "drizzle-orm"
-import { organizationUserRoles, organizationUsers, rolePermissions, roles, units, warehouseLocations } from "@avuny/db"
+import {
+  inventoryCostLayers,
+  organizationUserRoles,
+  organizationUsers,
+  rolePermissions,
+  roles,
+  salesReturns,
+  stockMovementLines,
+  stockMovements,
+  units,
+  warehouseLocations,
+} from "@avuny/db"
 import {
   parsePermissionKey,
   RoleErrorCode,
@@ -751,4 +762,152 @@ describe("sales-return routes (integration)", { timeout: 120_000 }, () => {
       )
     })
   })
+
+  describe("posting and reversal (AC3 to AC10, AC15, AC20, AC21)", () => {
+    /** The movement a posted return wrote, with its lines. */
+    async function movementOf(orgId: string, returnId: string) {
+      const [row] = await db
+        .select({ id: stockMovements.id, sourceType: stockMovements.sourceType })
+        .from(stockMovements)
+        .where(and(eq(stockMovements.orgId, orgId), eq(stockMovements.sourceId, returnId)))
+        .limit(1)
+      if (!row) return null
+      const lines = await db
+        .select({
+          id: stockMovementLines.id,
+          sourceLineId: stockMovementLines.sourceLineId,
+          quantity: stockMovementLines.quantity,
+        })
+        .from(stockMovementLines)
+        .where(and(eq(stockMovementLines.orgId, orgId), eq(stockMovementLines.movementId, row.id)))
+      return { ...row, lines }
+    }
+
+    /** The cost layers a return's movement lines created. */
+    async function layersOf(orgId: string, movementLineIds: string[]) {
+      if (movementLineIds.length === 0) return []
+      const rows = await db
+        .select({
+          id: inventoryCostLayers.id,
+          sourceMovementLineId: inventoryCostLayers.sourceMovementLineId,
+          originCostLayerId: inventoryCostLayers.originCostLayerId,
+          receivedQty: inventoryCostLayers.receivedQty,
+          receivedValue: inventoryCostLayers.receivedValue,
+          remainingQty: inventoryCostLayers.remainingQty,
+        })
+        .from(inventoryCostLayers)
+        .where(eq(inventoryCostLayers.orgId, orgId))
+      return rows.filter((r) => r.sourceMovementLineId && movementLineIds.includes(r.sourceMovementLineId))
+    }
+
+    it("posts a restock at the cost the slice left with, one layer per allocation, and names the return line", async () => {
+      const tn = await arrange({ batchTracked: true })
+      const created = expectOk(
+        await tn.owner.api.post<SalesReturnDto>(base(tn.org.id), {
+          json: returnBody(tn.deliveryId, [lineInput(tn.deliveryLineId, { quantity: "1" })]),
+        }),
+        201
+      )
+      const posted = expectOk(await tn.owner.api.post<SalesReturnDto>(`${base(tn.org.id)}/${created.id}/post`), 200)
+      expect(posted.status).toBe("POSTED")
+      // Opening stock is at 40 a unit, so one unit comes back at 40.
+      expect(Number(posted.totalCostAmount)).toBe(40)
+
+      const movement = await movementOf(tn.org.id, created.id)
+      expect(movement).not.toBeNull()
+      expect(movement!.sourceType).toBe("sales_return")
+      expect(movement!.lines).toHaveLength(1)
+      expect(Number(movement!.lines[0]!.quantity)).toBe(1)
+      // The movement line names the return line that caused it, the way a delivery line names its own.
+      expect(movement!.lines[0]!.sourceLineId).toBe(posted.lines[0]!.id)
+
+      const layers = await layersOf(
+        tn.org.id,
+        movement!.lines.map((l) => l.id)
+      )
+      expect(layers).toHaveLength(1)
+      expect(Number(layers[0]!.receivedQty)).toBe(1)
+      expect(Number(layers[0]!.receivedValue)).toBe(40)
+      // The layer points back at the layer the delivery took the value from.
+      expect(layers[0]!.originCostLayerId).not.toBeNull()
+    })
+
+    it("writes a written-off line off with its own entry and moves no stock", async () => {
+      const tn = await arrange()
+      const created = expectOk(
+        await tn.owner.api.post<SalesReturnDto>(base(tn.org.id), {
+          json: returnBody(tn.deliveryId, [lineInput(tn.deliveryLineId, { quantity: "1", condition: "WRITE_OFF" })]),
+        }),
+        201
+      )
+      const posted = expectOk(await tn.owner.api.post<SalesReturnDto>(`${base(tn.org.id)}/${created.id}/post`), 200)
+      expect(posted.status).toBe("POSTED")
+      expect(Number(posted.totalCostAmount)).toBe(40)
+      expect(await movementOf(tn.org.id, created.id)).toBeNull()
+
+      const [row] = await db
+        .select({
+          journalEntryId: salesReturns.journalEntryId,
+          writeOffJournalEntryId: salesReturns.writeOffJournalEntryId,
+        })
+        .from(salesReturns)
+        .where(and(eq(salesReturns.orgId, tn.org.id), eq(salesReturns.id, created.id)))
+      expect(row?.journalEntryId).toBeNull()
+      expect(row?.writeOffJournalEntryId).not.toBeNull()
+    })
+
+    it("refuses a second post past the slice, and a reversal puts the goods and the layers back", async () => {
+      const tn = await arrange({ batchTracked: true })
+      const first = expectOk(
+        await tn.owner.api.post<SalesReturnDto>(base(tn.org.id), {
+          json: returnBody(tn.deliveryId, [lineInput(tn.deliveryLineId, { quantity: "3" })]),
+        }),
+        201
+      )
+      // A second draft may name the same slice; posting it is what the cap stops (R4 under the lock).
+      const second = expectOk(
+        await tn.owner.api.post<SalesReturnDto>(base(tn.org.id), {
+          json: returnBody(tn.deliveryId, [lineInput(tn.deliveryLineId, { quantity: "3" })]),
+        }),
+        201
+      )
+      expectOk(await tn.owner.api.post<SalesReturnDto>(`${base(tn.org.id)}/${first.id}/post`), 200)
+      expectFailure(
+        await tn.owner.api.post(`${base(tn.org.id)}/${second.id}/post`),
+        409,
+        Code.SALES_RETURN_EXCEEDS_ALLOCATION
+      )
+
+      const reversed = expectOk(
+        await tn.owner.api.post<SalesReturnDto>(`${base(tn.org.id)}/${first.id}/reverse`, {
+          json: { reason: "customer kept the goods" },
+        }),
+        200
+      )
+      expect(reversed.status).toBe("REVERSED")
+
+      const movement = await movementOf(tn.org.id, first.id)
+      const layers = await layersOf(
+        tn.org.id,
+        movement!.lines.map((l) => l.id)
+      )
+      expect(layers.length).toBeGreaterThan(0)
+      // Reversing takes the layers the return created back out whole, so nothing is left on them.
+      for (const layer of layers) expect(Number(layer.remainingQty)).toBe(0)
+
+      // A reversed return cannot be reversed twice, and the slice is returnable again.
+      expectFailure(
+        await tn.owner.api.post(`${base(tn.org.id)}/${first.id}/reverse`, { json: { reason: "again" } }),
+        409,
+        Code.SALES_RETURN_NOT_POSTED
+      )
+      const view = expectOk(
+        await tn.owner.api.get<ReturnableDeliveryLinesResponse>(returnableBase(tn.org.id, tn.deliveryId)),
+        200
+      )
+      const allocations = view.lines.find((l) => l.salesDeliveryLineId === tn.deliveryLineId)!.allocations
+      expect(allocations.every((a) => Number(a.returnedBaseQty) === 0)).toBe(true)
+    })
+  })
+
 })
