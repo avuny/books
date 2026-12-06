@@ -1,0 +1,181 @@
+# B0 repository preflight: Operational Branches (#657)
+
+|          |                                                                                                       |
+| -------- | ----------------------------------------------------------------------------------------------------- |
+| Phase    | B0, enterprise policy and repository preflight                                                        |
+| Author   | Avuny-Bot-008                                                                                         |
+| Baseline | `dev` at `8d3159c6` (2026-12-07)                                                                      |
+| Type     | Read-only audit. No schema, migration, API or code change. Nothing here was run against any database. |
+| Status   | Draft for review. Not a gate sign-off. Owner decisions are listed in section 9 and none is assumed.   |
+
+This file is the evidence base for B1 (#658). Policy stays in [SPEC.md](./SPEC.md) and [Shared ERP Foundations](../../architecture/SHARED-ERP-FOUNDATIONS.md). This file adds what the repository holds today, by path, and the gaps between that and the policy. Every claim cites a file in `dev`. A statement marked **Gap** is a difference between code and policy. A statement marked **Decision** needs the owner.
+
+## 1. Result in one page
+
+- Operational branches do not exist in the code. A search of `packages/` and `apps/` for `operational_branch` and `organization_user_branch` finds no TypeScript reference. Nothing to migrate from, nothing to collide with.
+- Stock branch can be derived through the warehouse, as the policy says. `warehouses` has no branch column, and warehouse, location, balance, movement and transfer tables all carry warehouse or location ids.
+- The decided rule "one document, one branch" (Foundations 4.2) does not match the data model for six document types. Their **lines** carry a warehouse, so one document can already span warehouses. See section 4. This needs an enforcement rule at B2 and a preflight finding for existing data.
+- Member scope has nothing to build on except organization membership and RBAC. Role statements have a `resource_id` field, but it names a resource instance, not a branch. See section 6.
+- `payment_accounts` has no branch field. POS has no register, shift or branch. Journal lines have no dimension.
+- Fixed assets and payroll have no tables. Tax tables hold codes, groups, classes and rules only. These rows are **not yet supported**, not assigned.
+- Organization creation already has one idempotent seed path (`seedInventoryDefaults`). B1 can add MAIN there with the same pattern.
+
+## 2. Existing structures
+
+| Fact                                                               | Evidence                                                                                                                                                                                                                                                                                            |
+| ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| HR branch is HR-only and separate                                  | `packages/db/src/schema/hr/hr-branches.ts` header comment: HR-only work units, they do not replace warehouses. Employees, leave policies and holiday calendars hold `branch_id` as a soft uuid with no foreign key (`hr-employees.ts:89`, `hr-leave-policies.ts:74`, `hr-holiday-calendars.ts:60`). |
+| Organization is the tenant and the legal-entity boundary           | `packages/db/src/schema/organization/organizations.ts` (`organizations`, `organization_users`); Foundations 2.1.                                                                                                                                                                                    |
+| Membership types and uniqueness                                    | `organization_users`: `type` (owner, managed, portal; immutable by trigger), one owner per org (`ux_org_one_owner`), `uq_org_users_org_id` as composite FK target.                                                                                                                                  |
+| Roles are per membership                                           | `access-control/role.ts`: `organization_user_roles` union of role statements; owners need no rows.                                                                                                                                                                                                  |
+| Warehouse                                                          | `warehouse/warehouse.ts`: type physical or virtual, `is_default`, `is_system`, `is_active`. One default per org (`ux_warehouse_org_default`, partial unique on `org_id`). No branch column.                                                                                                         |
+| Location belongs to one warehouse                                  | `warehouse/warehouse.ts:162,189-190`: `warehouse_id` plus composite FK target `(org_id, warehouse_id, id)`.                                                                                                                                                                                         |
+| Stock balance is location level                                    | `inventory/inventory-item.ts:42-43,51`: `warehouse_id` and `location_id`; unique `(org_id, item_id, location_id)`.                                                                                                                                                                                  |
+| Stock movement endpoints                                           | `inventory/stock-movement.ts:110-111`: `from_location_id`, `to_location_id` on lines.                                                                                                                                                                                                               |
+| Transfer owns two warehouses                                       | `inventory/inventory-transfer.ts:64-65` (header), `122-123` (lines).                                                                                                                                                                                                                                |
+| WAC pool is org-wide                                               | `inventory/inventory-costing.ts:187`: `scope_warehouse_id` is null for organization-wide (v1) and is kept for a later per-warehouse scope. Unique on `(org_id, item_id, scope_warehouse_id)`.                                                                                                       |
+| Batch master has no quantity                                       | `inventory/batch.ts` (org and item level). Quantities live at locations.                                                                                                                                                                                                                            |
+| Item warehouse settings                                            | `item/item.ts:211,224`: per item and warehouse (`ux_item_warehouse_setting`). Branch-sensitive reorder policy would hang here.                                                                                                                                                                      |
+| Reconciliation rows                                                | `accounting/reconciliation.ts:45-46`: nullable warehouse and location columns.                                                                                                                                                                                                                      |
+| TRANSIT is a system virtual warehouse                              | `warehouse/warehouse.defaults.ts` (`SYSTEM_WAREHOUSES`), `is_system`.                                                                                                                                                                                                                               |
+| First physical warehouse is the default and is seeded idempotently | `warehouse/warehouse.defaults.ts:108-148` `seedInventoryDefaults`: only seeds when the org has no physical warehouse, `onConflictDoNothing`. Called from `organization/organization.service.ts:44-46,121-122`.                                                                                      |
+| Journal lines have no branch                                       | `accounting/journal-entries.ts`: lines carry account and amounts only.                                                                                                                                                                                                                              |
+| Payment accounts have no branch                                    | `accounting/payment-accounts.ts`: `account_id`, `kind` (cash or bank), default receipt and default payment flags, one default of each per org.                                                                                                                                                      |
+| Customer payment links an account and allocations                  | `sales/customer-payment.ts:42,86-92`: `payment_account_id`, `customer_payment_allocations` to invoices.                                                                                                                                                                                             |
+| POS sale has no register or branch                                 | `sales/pos-sale.ts:35-51`: idempotency key, party, sales order, delivery, invoice, payment ids. No register, shift, warehouse or branch.                                                                                                                                                            |
+| Expenses are HR expense claims                                     | `apps/server/src/api/modules/expenses` over `hr/hr-expense-claims.ts` and `hr-expense-claim-lines.ts` (employee, requester, category). No branch, no warehouse.                                                                                                                                     |
+| Tax tables                                                         | `tax/tax-codes.ts`, `tax/tax-config.ts`: groups, classes, rules. No branch, no external registration identity.                                                                                                                                                                                      |
+
+## 3. Document and warehouse columns
+
+| Document                     | Header warehouse                         | Line warehouse                                | Note                                               |
+| ---------------------------- | ---------------------------------------- | --------------------------------------------- | -------------------------------------------------- |
+| Sales order                  | `sales-order.ts:76` nullable             | `:157` not null (+ `location_id`)             | Header and line can differ                         |
+| Sales delivery               | none                                     | `sales-delivery.ts:127` not null (+ location) | Branch can only come from lines                    |
+| Sales return                 | `sales-return.ts` none                   | `:146` nullable (+ location)                  | Credit may have no warehouse                       |
+| Purchase order               | `purchase-order.ts:78` nullable          | `:160` not null (+ location)                  |                                                    |
+| Purchase receipt             | none                                     | `purchase-receipt.ts:126` not null            |                                                    |
+| Purchase return              | none                                     | `purchase-return.ts:109` not null             |                                                    |
+| Inventory adjustment         | `inventory-adjustment.ts:117` not null   | lines carry `location_id` (`:176`)            | One warehouse per document, already                |
+| Assembly order               | `assembly-order.ts:63` not null          | components `:162`, outputs `:233` not null    | Components or outputs can sit in another warehouse |
+| Inventory transfer           | source and destination `:64-65` not null | lines hold source and destination locations   | Two endpoints by design                            |
+| Sales invoice, credit note   | none found in schema                     | none                                          | No stock link                                      |
+| Customer and vendor payments | none                                     | allocations only                              |                                                    |
+
+**Gap G1.** Foundations 4.2 settles one branch per commercial document, carried on the header. Delivery, receipt and return have no header warehouse, and order lines carry their own warehouse. Today one posted document can touch two warehouses. While every physical warehouse maps to MAIN (BR-08) this is harmless. It becomes a violation the moment an owner maps two warehouses to two branches. B2 must either validate all line warehouses against the document branch, or the migration must refuse to map warehouses that appear together on one posted document. The read-only report in section 7 finds these documents before any mapping.
+
+## 4. Source-document attribution status
+
+"Rule" is the settled policy in Foundations 4.1. "Code today" is what the repository holds. "Needed" is the smallest thing B-phases must add, without choosing for the owner.
+
+| Domain                                                | Rule (Foundations 4.1)                            | Code today                     | Needed                                       |
+| ----------------------------------------------------- | ------------------------------------------------- | ------------------------------ | -------------------------------------------- |
+| Physical warehouse, location, balance, batch-location | Branch through the warehouse                      | Warehouse has no branch        | B2: `warehouses.branch_id`                   |
+| Stock movement, transfer                              | Two endpoints, TRANSIT neutral                    | Endpoints exist                | B4 validation only                           |
+| Sales order, quotation                                | Header branch, chosen by workflow                 | Nullable header warehouse only | B5-SALES header branch                       |
+| Sales delivery                                        | Derived from the issuing warehouse                | Line warehouse only            | Derive and validate (G1)                     |
+| Sales invoice, credit note                            | Header branch                                     | None                           | B5-SALES                                     |
+| Customer payment                                      | Allocation inherits invoice branch                | Allocations exist, no branch   | Snapshot at allocation                       |
+| Purchase order, receipt, bill, supplier return        | Header branch, receipt from warehouse             | Same pattern as sales          | B5-SALES                                     |
+| Vendor payment                                        | Allocation inherits bill branch                   | Allocations by bill            | Snapshot at allocation                       |
+| Expense, reimbursement                                | Branch per expense allocation                     | HR claims only, no allocation  | **Unassigned**: no allocation model exists   |
+| Payroll                                               | Explicit mapping HR branch to operational branch  | No payroll tables              | **Not yet supported**                        |
+| Fixed asset                                           | Responsible branch                                | No asset tables                | **Not yet supported**                        |
+| Tax                                                   | Branch only where required; external ids separate | No branch or external id       | **Unassigned** pending a tax-regime decision |
+| POS sale, shift                                       | Register's immutable branch                       | No register or shift           | B7                                           |
+| GL journal line                                       | Optional dimension from source allocation         | None                           | B5, legacy stays unassigned (BR-10)          |
+
+## 5. Separation checks (nothing is conflated)
+
+| Pair                                        | Evidence they are separate today                                         | Risk to watch                                                                                     |
+| ------------------------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------- |
+| HR branch vs operational branch             | `hr_branches` has no warehouse link and a soft `branch_id` on employees  | B1 must not reuse `hr_branches` or its contracts. Any B5 payroll mapping is a new explicit table. |
+| Warehouse vs branch                         | Warehouses are sites that own a location tree                            | A branch is not a warehouse parent (SPEC 3.2). Warehouse tree stays unchanged.                    |
+| Payment account vs GL account               | `payment_accounts.account_id` points at an account                       | B7 branch availability is a new field on the payment account, not on the GL account.              |
+| Payment account vs branch                   | No link                                                                  | Shared bank accounts must stay possible.                                                          |
+| POS register vs branch                      | No register exists                                                       | A register will need its own immutable branch (B7).                                               |
+| App Mode, RBAC, entitlement vs branch scope | Mode access lives in `role/role.mode-access.ts`; entitlements in billing | Branch scope is a fourth, independent check.                                                      |
+
+## 6. Member scope and API enforcement
+
+What exists:
+
+- Membership: `organization_users` (owner, managed, portal) and `organization_user_roles`.
+- Permission check: route middleware `role/role.middleware.ts:42-48` calls `checker.check({ userId }, key, { orgId, resourceId })`, where `resourceId` comes from an optional route parameter. Role statements store `resource` and `action` and an optional `resource_id` (`access-control/role.ts:88-110`, default `*`).
+- Per-module permission keys follow `<action>:<resource>`, for example `warehouse/warehouse.permissions.ts`.
+
+What does not exist: any member-level data scope, any branch assignment, any query filter by branch, any branch in a request context.
+
+**Gap G2.** `resource_id` identifies one record, for example one role or one document. A branch scope selects many records through a derived attribute. Reusing `resource_id` for branches would need one statement per record. B3 needs its own resolver and storage, as SPEC 4.2 proposes. No existing path secures branch-owned data today, so the list below is the full B3 surface.
+
+Paths B3 must cover, by module directory under `apps/server/src/api/modules`: `warehouse`, `warehouse-location`, `inventory-projection`, `stock-movement`, `inventory-transfer`, `inventory-adjustment`, `inventory-reservation`, `inventory-costing`, `batch`, `assembly-order`, `sales-order`, `sales-delivery`, `sales-invoice`, `sales-credit-note`, `sales-return`, `purchase-order`, `purchase-receipt`, `purchase-return`, `purchase-shipment`, `vendor-bill`, `supplier-credit-note`, `customer-payment`, `vendor-payment`, `payment-account`, `pos-sale`, `accounting` (reports), `dashboard`, `expenses`, `data-exchange` (import and export), `activity` and `activity-log`, and `sync`. For each, B3 tests need list, detail, options, create, update, post, reverse, report and export checks, and aggregate checks (totals, counts, dashboard tiles) that must not include hidden branches. Aggregate and export paths are the likely leaks because they read projections without a per-record guard.
+
+The list is derived from the directory listing of `apps/server/src/api/modules` at the baseline above. Whether each module actually exposes a path in each category is not audited here. B3 must confirm per module, using the route inventory, before enforcement. That per-route audit is the open part of B0-05.
+
+## 7. Read-only legacy preflight (design)
+
+Purpose: tell an owner, per organization, what branch mapping is safe and what is not. It reads, never writes, and can be run repeatedly. No part of it has been run.
+
+Output per organization (one row each, plus detail on request):
+
+1. Physical warehouses: count, default, active, with address fields shown but never used to infer branch (SPEC 9.4).
+2. Virtual and system warehouses: TRANSIT present, other `is_system` rows.
+3. Stock position: sum of balances per warehouse, number of batches with balance, open transfers and in-transit quantity (TRANSIT balances).
+4. History that locks branch ownership (BR-09): posted movements, cost layers, transfers, posted documents per warehouse.
+5. G1 finding: posted documents whose lines use more than one warehouse. Documents considered: sales order, delivery, return; purchase order, receipt, return; assembly order components and outputs against the header.
+6. Default warehouse: exactly one default, active, physical (matches `ux_warehouse_org_default` and service rules).
+7. Members: owners, managed members with at least one role, portal users, by organization. Used to prove that default scope ALL preserves current access.
+8. Payment accounts: count, defaults. POS: registers and shifts do not exist, reported as zero.
+9. HR branches present, reported but never mapped automatically (BR-01).
+
+Rules for the report:
+
+- SELECT only, in a transaction with `read only`, with a statement timeout. Output is a file or a table in a separate reporting schema if the owner approves one. No writes to business tables.
+- Never print personal data. Counts and ids only.
+- Idempotent: same input, same output apart from a timestamp.
+- Preflight failure blocks the B2 migration for that organization. It does not block other organizations.
+
+Rollback and access compatibility requirements for the later migration (B2, B3). These are requirements, not implementation:
+
+- MAIN created per organization with `onConflictDoNothing` on `(org_id, code)`. Existing physical warehouses assigned to MAIN in the same transaction. No stock, batch, movement or cost row is touched.
+- Default warehouse compatibility: the organization default warehouse stays the default of the default branch (SPEC 3.2).
+- Rollback of the branch assignment is a metadata revert: warehouses keep working with `branch_id` ignored. Rollback never deletes branches that have history.
+- Member scope backfill gives every existing member `ALL`. Restrictive `SELECTED` is only enabled per organization after the access report and tests pass (SPEC 9.7). Owners always have full access.
+- Documents already posted keep their attribution forever (Foundations 4.2). Legacy journal lines stay unassigned.
+- Migration numbers come after the latest on `dev` at merge time. `dev` is at `0098_module_overrides` at this baseline. The owner migration gate is closed: no migration, snapshot or journal change is part of B0.
+
+## 8. B1 handoff facts (for #658, #661, #665)
+
+These are findings, not decisions. Names are proposals until B0 is accepted.
+
+- Existing seed path for MAIN: add to `seedOrganizationDefaults` beside `seedInventoryDefaults` (`organization.service.ts:44-46`), same transaction, same idempotency style.
+- Closure-factory module pattern to follow: `apps/server/src/api/modules/warehouse` (`warehouse.service.ts`, `.repository.ts`, `.permissions.ts`, `.error-map.ts`, `hono-routes`).
+- Contracts location pattern: `packages/contracts/src/<module>` with `locales/{en,ar}.json` and no database or runtime imports (root `AGENTS.md`).
+- HR separation: B1 and B6 must not import or extend `hr_branches`. No code path today reuses it for operations.
+- Branch id in a session or context payload does not exist today. B6 should fetch the branch list (options) and not assume a session field.
+- Screens: B1 ships contracts, schema, services and routes only. Settings screens belong to B6 per the implementation plan. This answers the question Bot-011 raised on #658 and needs Bot-001 or the owner to confirm.
+
+## 9. Owner decisions needed
+
+None of these is assumed. Recommendation is mine and is not approval.
+
+| ID   | Decision                                                                  | Recommendation                                                                                                                                                                          |
+| ---- | ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| OD-1 | How to enforce "one branch per document" given line-level warehouses (G1) | Validate every line warehouse against the document branch at B2/B5. Preflight blocks mapping a warehouse pair that appears together on a posted document. Never split posted documents. |
+| OD-2 | Where branch availability lives for payment accounts                      | Nullable single branch plus a branch-availability table for shared accounts, decided at B7. Not needed for B1.                                                                          |
+| OD-3 | Expense and payroll branch allocation                                     | Defer until a general expense allocation model exists. HR claims stay unassigned.                                                                                                       |
+| OD-4 | Tax branch and external registration mapping                              | Defer to B5 tax slice. Keep external identifiers in a separate mapping.                                                                                                                 |
+| OD-5 | Default member scope for existing managed members at migration            | `ALL`, as SPEC 9.7 says. Confirm before B3.                                                                                                                                             |
+| OD-6 | Journal line `branch_id` as optional dimension                            | Nullable, new postings only (BR-10). Confirm at B5.                                                                                                                                     |
+
+## 10. Acceptance criteria mapping (#657)
+
+| Criterion                                                                                     | Where                         | State                    |
+| --------------------------------------------------------------------------------------------- | ----------------------------- | ------------------------ |
+| Every domain has a source rule or an unassigned/not-yet-supported status                      | Section 4                     | Drafted, awaiting review |
+| One-branch compatibility and organization/legal-entity assumptions recorded                   | Section 1, 7, Foundations 2.1 | Drafted                  |
+| HR branch, operational branch, warehouse, branch, payment account, POS register not conflated | Section 5                     | Drafted                  |
+| Existing schema and code evidence cited by path, unresolved assumptions as owner decisions    | Sections 2, 3, 9              | Drafted                  |
+| Read-only migration report and rollback/preflight requirements defined, no data mutated       | Section 7                     | Designed, not run        |
+
+Not verified in this audit: per-module route behavior (section 6), test coverage of transfer, FIFO and WAC code against SPEC 3.6 (B0-07), and the contents of any real organization's data.
