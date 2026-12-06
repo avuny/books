@@ -79,6 +79,19 @@ describe("shipped catalogs", () => {
     }
   })
 
+  it("ships the people.self-service (My HR) entry for #471", () => {
+    const entry = APP_MODULE_CATALOG.find((e) => e.key === "general.self-service")
+    expect(entry).toBeDefined()
+    expect(entry!.label).toEqual({ en: "My HR", ar: "موارد بشرية الخاصة بي" })
+    expect(entry!.route).toBe("/hr/me")
+    expect(entry!.modules).toEqual(["hr_self"])
+    expect(entry!.permissionKeys).toEqual(["read:hr-self"])
+    expect(entry!.ready).toEqual({ web: true, mobile: false })
+    expect(entry!.status).toBe("released")
+    expect(entry!.description.en.length).toBeGreaterThan(0)
+    expect(entry!.description.ar.length).toBeGreaterThan(0)
+  })
+
   it("keeps beta and planned destinations out until they ship (SPEC 4.1, BA-D7)", () => {
     const excluded = [
       // beta modes (POS) are not part of the initial General Business seed list
