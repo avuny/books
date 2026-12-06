@@ -24,9 +24,7 @@ function setup(initial: CrmActivity[] = [makeActivityRow()]) {
   const activityLog = new FakeActivityLog()
   const modules = new FakeModuleGate({ crm: "enabled" })
   const leads = new FakeParentPort([{ id: LEAD_ID, ownerId: "owner-1" }])
-  const opportunities = new FakeParentPort([
-    { id: OPP_ID, ownerId: "owner-2" },
-  ])
+  const opportunities = new FakeParentPort([{ id: OPP_ID, ownerId: "owner-2" }])
   const service = createActivityService({
     repository,
     permissions,
@@ -63,13 +61,16 @@ describe("activity service", () => {
     ],
     [
       "get",
-      (t: ReturnType<typeof setup>) =>
-        t.service.get(ACTOR, ORG, "activity-1"),
+      (t: ReturnType<typeof setup>) => t.service.get(ACTOR, ORG, "activity-1"),
     ],
     [
       "list",
       (t: ReturnType<typeof setup>) =>
-        t.service.list(ACTOR, ORG, { page: 1, pageSize: 20, search: undefined }),
+        t.service.list(ACTOR, ORG, {
+          page: 1,
+          pageSize: 20,
+          search: undefined,
+        }),
     ],
     [
       "listOptions",
@@ -79,7 +80,13 @@ describe("activity service", () => {
     [
       "update",
       (t: ReturnType<typeof setup>) =>
-        t.service.update(ACTOR, ORG, "activity-1", { title: "New" }, { title: "New" }),
+        t.service.update(
+          ACTOR,
+          ORG,
+          "activity-1",
+          { title: "New" },
+          { title: "New" }
+        ),
     ],
     [
       "delete",
@@ -132,30 +139,66 @@ describe("activity service", () => {
   /* ---------------------------------------------------------- module gate */
 
   it.each([
-    ["create", (t: ReturnType<typeof setup>) => t.service.create(ACTOR, ORG, taskInput)],
-    ["update", (t: ReturnType<typeof setup>) => t.service.update(ACTOR, ORG, "activity-1", { title: "New" }, { title: "New" })],
-    ["delete", (t: ReturnType<typeof setup>) => t.service.delete(ACTOR, ORG, "activity-1")],
-    ["completeTask", (t: ReturnType<typeof setup>) => t.service.completeTask(ACTOR, ORG, "activity-1", {})],
-    ["cancelActivity", (t: ReturnType<typeof setup>) => t.service.cancelActivity(ACTOR, ORG, "activity-1", {})],
-  ] as const)("rejects %s while CRM is disabled (ACT-R5)", async (_name, run) => {
-    const t = setup()
-    t.modules.setState("crm", "disabled")
+    [
+      "create",
+      (t: ReturnType<typeof setup>) => t.service.create(ACTOR, ORG, taskInput),
+    ],
+    [
+      "update",
+      (t: ReturnType<typeof setup>) =>
+        t.service.update(
+          ACTOR,
+          ORG,
+          "activity-1",
+          { title: "New" },
+          { title: "New" }
+        ),
+    ],
+    [
+      "delete",
+      (t: ReturnType<typeof setup>) =>
+        t.service.delete(ACTOR, ORG, "activity-1"),
+    ],
+    [
+      "completeTask",
+      (t: ReturnType<typeof setup>) =>
+        t.service.completeTask(ACTOR, ORG, "activity-1", {}),
+    ],
+    [
+      "cancelActivity",
+      (t: ReturnType<typeof setup>) =>
+        t.service.cancelActivity(ACTOR, ORG, "activity-1", {}),
+    ],
+  ] as const)(
+    "rejects %s while CRM is disabled (ACT-R5)",
+    async (_name, run) => {
+      const t = setup()
+      t.modules.setState("crm", "disabled")
 
-    const result = await run(t)
+      const result = await run(t)
 
-    expect(result).toMatchObject({
-      success: false,
-      error: ActivityErrorCode.CRM_MODULE_DISABLED,
-    })
-    expect(t.activityLog.entries).toHaveLength(0)
-  })
+      expect(result).toMatchObject({
+        success: false,
+        error: ActivityErrorCode.CRM_MODULE_DISABLED,
+      })
+      expect(t.activityLog.entries).toHaveLength(0)
+    }
+  )
 
   it("does not gate reads while CRM is disabled", async () => {
     const t = setup()
     t.modules.setState("crm", "disabled")
 
     expect((await t.service.get(ACTOR, ORG, "activity-1")).success).toBe(true)
-    expect((await t.service.list(ACTOR, ORG, { page: 1, pageSize: 20, search: undefined })).success).toBe(true)
+    expect(
+      (
+        await t.service.list(ACTOR, ORG, {
+          page: 1,
+          pageSize: 20,
+          search: undefined,
+        })
+      ).success
+    ).toBe(true)
   })
 
   /* ---------------------------------------------------------- create */
@@ -274,9 +317,7 @@ describe("activity service", () => {
     const t = setup([
       makeActivityRow({ id: "gone", deletedAt: ACTIVITY_TEST_NOW }),
     ])
-    expect(
-      await t.service.get(ACTOR, "org-2", "activity-1")
-    ).toMatchObject({
+    expect(await t.service.get(ACTOR, "org-2", "activity-1")).toMatchObject({
       success: false,
       error: ActivityErrorCode.CRM_ACTIVITY_NOT_FOUND,
     })
@@ -361,7 +402,10 @@ describe("activity service", () => {
       makeActivityRow({ id: id1, title: "Alpha" }),
       makeActivityRow({ id: id2, title: "Beta" }),
     ])
-    const page1 = await t.service.listOptions(ACTOR, ORG, { limit: 1, search: undefined })
+    const page1 = await t.service.listOptions(ACTOR, ORG, {
+      limit: 1,
+      search: undefined,
+    })
     expect(page1.success).toBe(true)
     if (page1.success) {
       expect(page1.data.items).toHaveLength(1)
@@ -452,9 +496,7 @@ describe("activity service", () => {
   })
 
   it("rejects updating a COMPLETED activity and clearing a TASK due date (ACT-R4, ACT-R7)", async () => {
-    const closed = setup([
-      makeActivityRow({ completedAt: ACTIVITY_TEST_NOW }),
-    ])
+    const closed = setup([makeActivityRow({ completedAt: ACTIVITY_TEST_NOW })])
     const result = await closed.service.update(
       ACTOR,
       ORG,
@@ -576,9 +618,9 @@ describe("activity service", () => {
     // Exactly one follow-up exists for the source activity.
     const all = await t.repository.list(ORG, { page: 1, pageSize: 20 })
     expect(all.total).toBe(2)
-    expect(
-      t.activityLog.entries[0]?.metadata
-    ).toMatchObject({ followUpActivityId: followUpId })
+    expect(t.activityLog.entries[0]?.metadata).toMatchObject({
+      followUpActivityId: followUpId,
+    })
 
     // A retried complete is rejected and creates no second follow-up.
     expect(
@@ -639,11 +681,19 @@ describe("activity service", () => {
 
   /* ------------------------------------------- follow-up queue report */
 
-  // Buckets are UTC day boundaries from the real clock, so fixtures use
-  // dates relative to now: overdue is long past, later is far future.
-  function reportRows(): CrmActivity[] {
+  // Buckets are UTC day boundaries from the real clock. Fixtures anchor to the
+  // start of the current UTC day rather than to "now + an hour": an hour past
+  // now crosses midnight in the last hour of the day, which empties the
+  // dueToday bucket and turns the suite red near midnight (#842).
+  const DAY = 24 * 60 * 60 * 1000
+  function utcTodayStart(): Date {
     const now = new Date()
-    const day = 24 * 60 * 60 * 1000
+    return new Date(
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())
+    )
+  }
+  function reportRows(): CrmActivity[] {
+    const todayStart = utcTodayStart()
     return [
       makeActivityRow({
         id: "activity-overdue",
@@ -654,13 +704,13 @@ describe("activity service", () => {
       makeActivityRow({
         id: "activity-today",
         type: "TASK",
-        dueAt: new Date(now.getTime() + 60 * 60 * 1000),
+        dueAt: new Date(todayStart.getTime() + 12 * 60 * 60 * 1000),
         createdAt: new Date("2026-01-10T09:00:00Z"),
       }),
       makeActivityRow({
         id: "activity-week",
         type: "TASK",
-        dueAt: new Date(now.getTime() + 3 * day),
+        dueAt: new Date(todayStart.getTime() + 3 * DAY + 12 * 60 * 60 * 1000),
         createdAt: new Date("2026-01-10T09:00:00Z"),
       }),
       makeActivityRow({
@@ -788,5 +838,42 @@ describe("activity service", () => {
     disabled.modules.setState("crm", "disabled")
     const result = await disabled.service.followUpQueueReport(ACTOR, ORG, {})
     expect(result.success).toBe(true)
+  })
+
+  it("puts the UTC day boundary at the bucket edge, not at now plus an hour (ACT-P5-01)", async () => {
+    const todayStart = utcTodayStart()
+    const tomorrow = new Date(todayStart.getTime() + DAY)
+    const t = setup([
+      // The first instant of today counts as due today, not overdue.
+      makeActivityRow({
+        id: "at-midnight",
+        type: "TASK",
+        dueAt: todayStart,
+        createdAt: new Date("2026-01-10T09:00:00Z"),
+      }),
+      // The last millisecond of today is still due today.
+      makeActivityRow({
+        id: "last-ms",
+        type: "TASK",
+        dueAt: new Date(tomorrow.getTime() - 1),
+        createdAt: new Date("2026-01-10T09:00:00Z"),
+      }),
+      // The first instant of tomorrow is already due this week.
+      makeActivityRow({
+        id: "next-midnight",
+        type: "TASK",
+        dueAt: tomorrow,
+        createdAt: new Date("2026-01-10T09:00:00Z"),
+      }),
+    ])
+    const result = await t.service.followUpQueueReport(ACTOR, ORG, {})
+    expect(result.success).toBe(true)
+    if (!result.success) return
+    expect(result.data.open).toEqual({
+      overdue: 0,
+      dueToday: 2,
+      dueThisWeek: 1,
+      later: 0,
+    })
   })
 })
