@@ -477,6 +477,12 @@ describe("suspend and unsuspend (A4-02a)", () => {
         accessState: "suspended",
         reason: "abuse report",
       })
+      // The same row is on the subscription timeline, with its reason as the detail.
+      const entry = suspended.body.data!.timeline.find(
+        (e) => e.event === "org_suspended"
+      )
+      expect(entry, "the suspension is on the timeline").toBeTruthy()
+      expect(entry!.detail).toBe("abuse report")
 
       const twice = await post(`${base}/suspend`, { reason: "again" }, cookie)
       expect(twice.status).toBe(409)
