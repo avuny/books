@@ -7,6 +7,7 @@ import {
   organizationUsers,
   organizations,
   plans,
+  platformAuditEvents,
   subscriptions,
   timezones,
   userIdentifiers,
@@ -176,7 +177,9 @@ const seedOrg = async () => {
   return {
     org: org!,
     tag,
+    planId: plan!.id,
     planName: `Plan ${tag}`,
+    planCode: `orgplan${tag}`,
     email: `owner${tag}@orgtest.example`,
     cleanup,
   }
@@ -300,6 +303,55 @@ describe("organization screens (A4-01)", () => {
         used: null,
         usedPeriod: null,
       })
+    } finally {
+      await seeded.cleanup()
+    }
+  })
+
+  it("shows the subscription timeline newest first", async () => {
+    const { cookie } = await signInSuperAdmin()
+    const seeded = await seedOrg()
+    try {
+      const day = 24 * 60 * 60 * 1000
+      const now = Date.now()
+      // A canceled subscription stays in history next to the live one.
+      await db.insert(subscriptions).values({
+        orgId: seeded.org.id,
+        planId: seeded.planId,
+        status: "canceled",
+        createdAt: new Date(now - 40 * day),
+        canceledAt: new Date(now - 30 * day),
+      })
+      // A back office action on the organization lands on the same timeline.
+      await db.insert(platformAuditEvents).values({
+        occurredAt: new Date(now - 2 * day),
+        action: "org_trial_extended",
+        resource: "platform-organization",
+        resourceId: seeded.org.id,
+        after: { days: 7, reason: "support call" },
+      })
+      const detail = await get<PlatformOrganizationDetail>(
+        `/platform-organizations/${seeded.org.id}`,
+        cookie
+      )
+      expect(detail.status, JSON.stringify(detail.body)).toBe(200)
+      const timeline = detail.body.data!.timeline
+      // Live subscription created now, the admin's extension, then the canceled row.
+      expect(timeline.map((e) => e.event)).toEqual([
+        "subscription_created",
+        "org_trial_extended",
+        "canceled",
+        "subscription_created",
+      ])
+      expect(timeline[1]).toMatchObject({
+        event: "org_trial_extended",
+        detail: "+7 days, support call",
+      })
+      expect(timeline[2]!.detail).toBe(seeded.planCode)
+      // Newest first, and no moment still in the future is presented as history.
+      const times = timeline.map((e) => Date.parse(e.at))
+      expect([...times].sort((a, b) => b - a)).toEqual(times)
+      expect(times.every((t) => t <= Date.now())).toBe(true)
     } finally {
       await seeded.cleanup()
     }
