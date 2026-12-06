@@ -787,6 +787,18 @@ describe("payments list paging and search (A5-01b)", () => {
       )
       expect(bad.status, JSON.stringify(bad.body)).toBe(422)
       expect(bad.body.code).toBe("INVALID_CURSOR")
+
+      // A cursor that decodes to a timestamp and a non-uuid id must be refused here, not by
+      // Postgres: an invalid uuid input would surface as a 500.
+      const forged = Buffer.from(
+        "2026-12-01T09:00:00.000Z|abc"
+      ).toString("base64url")
+      const forgedRes = await get<PlatformPaymentList>(
+        `/platform-payments?cursor=${forged}`,
+        cookie
+      )
+      expect(forgedRes.status, JSON.stringify(forgedRes.body)).toBe(422)
+      expect(forgedRes.body.code).toBe("INVALID_CURSOR")
     } finally {
       await alpha.cleanup()
       await beta.cleanup()
