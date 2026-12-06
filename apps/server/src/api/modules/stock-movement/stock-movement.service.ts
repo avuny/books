@@ -74,6 +74,8 @@ const message = (code: Err) => stockMovementTranslationsEn.errors[code]
 type ResolvedLine = {
   itemId: string
   batchId: string | null
+  /** The document line this movement line moves stock for, when the caller knows it. */
+  sourceLineId?: string | null
   quantity: string
   fromLocationId: string
   toLocationId: string
@@ -290,6 +292,7 @@ export function createStockMovementService(deps: StockMovementServiceDeps) {
         lineNo: i + 1,
         itemId: l.itemId,
         batchId: l.batchId,
+        sourceLineId: l.sourceLineId ?? null,
         fromLocationId: l.fromLocationId,
         toLocationId: l.toLocationId,
         quantity: l.quantity,
@@ -480,6 +483,7 @@ export function createStockMovementService(deps: StockMovementServiceDeps) {
           lines.push({
             itemId: line.itemId,
             batchId: line.batchId ?? null,
+            sourceLineId: line.sourceLineId ?? null,
             quantity: line.quantity,
             ...sides.value,
             cost: line.cost,
