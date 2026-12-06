@@ -115,6 +115,7 @@ import { Route as OrganizationOrgIdHrLeaveIndexRouteImport } from './routes/orga
 import { Route as OrganizationOrgIdHrLeaveLeaveRequestIdRouteImport } from './routes/organization/$orgId/hr/leave/$leaveRequestId'
 import { Route as OrganizationOrgIdHrLoansIndexRouteImport } from './routes/organization/$orgId/hr/loans/index'
 import { Route as OrganizationOrgIdHrLoansExpenseLoanIdRouteImport } from './routes/organization/$orgId/hr/loans/$expenseLoanId'
+import { Route as OrganizationOrgIdHrMeIndexRouteImport } from './routes/organization/$orgId/hr/me/index'
 import { Route as OrganizationOrgIdHrOrgChartIndexRouteImport } from './routes/organization/$orgId/hr/org-chart/index'
 import { Route as OrganizationOrgIdHrPositionsIndexRouteImport } from './routes/organization/$orgId/hr/positions/index'
 import { Route as OrganizationOrgIdHrPositionsPositionIdRouteImport } from './routes/organization/$orgId/hr/positions/$positionId'
@@ -127,6 +128,7 @@ import { Route as OrganizationOrgIdDataImportHistoryIndexRouteImport } from './r
 import { Route as OrganizationOrgIdDataImportHistoryJobIdRouteImport } from './routes/organization/$orgId/data/import/history/$jobId'
 import { Route as OrganizationOrgIdDataImportPackageIndexRouteImport } from './routes/organization/$orgId/data/import/package/index'
 import { Route as OrganizationOrgIdHrLoansAdvancesExpenseAdvanceIdRouteImport } from './routes/organization/$orgId/hr/loans/advances/$expenseAdvanceId'
+import { Route as OrganizationOrgIdHrMeProfileChangeRequestsProfileChangeRequestIdRouteImport } from './routes/organization/$orgId/hr/me/profile-change-requests/$profileChangeRequestId'
 import { Route as OrganizationOrgIdWarehousesWarehouseIdLocationsIndexRouteImport } from './routes/organization/$orgId/warehouses/$warehouseId/locations/index'
 import { Route as OrganizationOrgIdWarehousesWarehouseIdLocationsLocationIdRouteImport } from './routes/organization/$orgId/warehouses/$warehouseId/locations/$locationId'
 
@@ -748,6 +750,12 @@ const OrganizationOrgIdHrLoansExpenseLoanIdRoute =
     path: '/hr/loans/$expenseLoanId',
     getParentRoute: () => OrganizationOrgIdRouteRoute,
   } as any)
+const OrganizationOrgIdHrMeIndexRoute =
+  OrganizationOrgIdHrMeIndexRouteImport.update({
+    id: '/hr/me/',
+    path: '/hr/me/',
+    getParentRoute: () => OrganizationOrgIdRouteRoute,
+  } as any)
 const OrganizationOrgIdHrOrgChartIndexRoute =
   OrganizationOrgIdHrOrgChartIndexRouteImport.update({
     id: '/hr/org-chart/',
@@ -820,6 +828,14 @@ const OrganizationOrgIdHrLoansAdvancesExpenseAdvanceIdRoute =
     path: '/hr/loans/advances/$expenseAdvanceId',
     getParentRoute: () => OrganizationOrgIdRouteRoute,
   } as any)
+const OrganizationOrgIdHrMeProfileChangeRequestsProfileChangeRequestIdRoute =
+  OrganizationOrgIdHrMeProfileChangeRequestsProfileChangeRequestIdRouteImport.update(
+    {
+      id: '/hr/me/profile-change-requests/$profileChangeRequestId',
+      path: '/hr/me/profile-change-requests/$profileChangeRequestId',
+      getParentRoute: () => OrganizationOrgIdRouteRoute,
+    } as any,
+  )
 const OrganizationOrgIdWarehousesWarehouseIdLocationsIndexRoute =
   OrganizationOrgIdWarehousesWarehouseIdLocationsIndexRouteImport.update({
     id: '/warehouses/$warehouseId/locations/',
@@ -944,12 +960,14 @@ export interface FileRoutesByFullPath {
   '/organization/$orgId/hr/leave-types/': typeof OrganizationOrgIdHrLeaveTypesIndexRoute
   '/organization/$orgId/hr/leave/': typeof OrganizationOrgIdHrLeaveIndexRoute
   '/organization/$orgId/hr/loans/': typeof OrganizationOrgIdHrLoansIndexRoute
+  '/organization/$orgId/hr/me/': typeof OrganizationOrgIdHrMeIndexRoute
   '/organization/$orgId/hr/org-chart/': typeof OrganizationOrgIdHrOrgChartIndexRoute
   '/organization/$orgId/hr/positions/': typeof OrganizationOrgIdHrPositionsIndexRoute
   '/organization/$orgId/hr/shifts/': typeof OrganizationOrgIdHrShiftsIndexRoute
   '/organization/$orgId/warehouses/$warehouseId/': typeof OrganizationOrgIdWarehousesWarehouseIdIndexRoute
   '/organization/$orgId/data/import/history/$jobId': typeof OrganizationOrgIdDataImportHistoryJobIdRoute
   '/organization/$orgId/hr/loans/advances/$expenseAdvanceId': typeof OrganizationOrgIdHrLoansAdvancesExpenseAdvanceIdRoute
+  '/organization/$orgId/hr/me/profile-change-requests/$profileChangeRequestId': typeof OrganizationOrgIdHrMeProfileChangeRequestsProfileChangeRequestIdRoute
   '/organization/$orgId/warehouses/$warehouseId/locations/$locationId': typeof OrganizationOrgIdWarehousesWarehouseIdLocationsLocationIdRoute
   '/organization/$orgId/data/import/history/': typeof OrganizationOrgIdDataImportHistoryIndexRoute
   '/organization/$orgId/data/import/package/': typeof OrganizationOrgIdDataImportPackageIndexRoute
@@ -1060,12 +1078,14 @@ export interface FileRoutesByTo {
   '/organization/$orgId/hr/leave-types': typeof OrganizationOrgIdHrLeaveTypesIndexRoute
   '/organization/$orgId/hr/leave': typeof OrganizationOrgIdHrLeaveIndexRoute
   '/organization/$orgId/hr/loans': typeof OrganizationOrgIdHrLoansIndexRoute
+  '/organization/$orgId/hr/me': typeof OrganizationOrgIdHrMeIndexRoute
   '/organization/$orgId/hr/org-chart': typeof OrganizationOrgIdHrOrgChartIndexRoute
   '/organization/$orgId/hr/positions': typeof OrganizationOrgIdHrPositionsIndexRoute
   '/organization/$orgId/hr/shifts': typeof OrganizationOrgIdHrShiftsIndexRoute
   '/organization/$orgId/warehouses/$warehouseId': typeof OrganizationOrgIdWarehousesWarehouseIdIndexRoute
   '/organization/$orgId/data/import/history/$jobId': typeof OrganizationOrgIdDataImportHistoryJobIdRoute
   '/organization/$orgId/hr/loans/advances/$expenseAdvanceId': typeof OrganizationOrgIdHrLoansAdvancesExpenseAdvanceIdRoute
+  '/organization/$orgId/hr/me/profile-change-requests/$profileChangeRequestId': typeof OrganizationOrgIdHrMeProfileChangeRequestsProfileChangeRequestIdRoute
   '/organization/$orgId/warehouses/$warehouseId/locations/$locationId': typeof OrganizationOrgIdWarehousesWarehouseIdLocationsLocationIdRoute
   '/organization/$orgId/data/import/history': typeof OrganizationOrgIdDataImportHistoryIndexRoute
   '/organization/$orgId/data/import/package': typeof OrganizationOrgIdDataImportPackageIndexRoute
@@ -1183,12 +1203,14 @@ export interface FileRoutesById {
   '/organization/$orgId/hr/leave-types/': typeof OrganizationOrgIdHrLeaveTypesIndexRoute
   '/organization/$orgId/hr/leave/': typeof OrganizationOrgIdHrLeaveIndexRoute
   '/organization/$orgId/hr/loans/': typeof OrganizationOrgIdHrLoansIndexRoute
+  '/organization/$orgId/hr/me/': typeof OrganizationOrgIdHrMeIndexRoute
   '/organization/$orgId/hr/org-chart/': typeof OrganizationOrgIdHrOrgChartIndexRoute
   '/organization/$orgId/hr/positions/': typeof OrganizationOrgIdHrPositionsIndexRoute
   '/organization/$orgId/hr/shifts/': typeof OrganizationOrgIdHrShiftsIndexRoute
   '/organization/$orgId/warehouses/$warehouseId/': typeof OrganizationOrgIdWarehousesWarehouseIdIndexRoute
   '/organization/$orgId/data/import/history/$jobId': typeof OrganizationOrgIdDataImportHistoryJobIdRoute
   '/organization/$orgId/hr/loans/advances/$expenseAdvanceId': typeof OrganizationOrgIdHrLoansAdvancesExpenseAdvanceIdRoute
+  '/organization/$orgId/hr/me/profile-change-requests/$profileChangeRequestId': typeof OrganizationOrgIdHrMeProfileChangeRequestsProfileChangeRequestIdRoute
   '/organization/$orgId/warehouses/$warehouseId/locations/$locationId': typeof OrganizationOrgIdWarehousesWarehouseIdLocationsLocationIdRoute
   '/organization/$orgId/data/import/history/': typeof OrganizationOrgIdDataImportHistoryIndexRoute
   '/organization/$orgId/data/import/package/': typeof OrganizationOrgIdDataImportPackageIndexRoute
@@ -1307,12 +1329,14 @@ export interface FileRouteTypes {
     | '/organization/$orgId/hr/leave-types/'
     | '/organization/$orgId/hr/leave/'
     | '/organization/$orgId/hr/loans/'
+    | '/organization/$orgId/hr/me/'
     | '/organization/$orgId/hr/org-chart/'
     | '/organization/$orgId/hr/positions/'
     | '/organization/$orgId/hr/shifts/'
     | '/organization/$orgId/warehouses/$warehouseId/'
     | '/organization/$orgId/data/import/history/$jobId'
     | '/organization/$orgId/hr/loans/advances/$expenseAdvanceId'
+    | '/organization/$orgId/hr/me/profile-change-requests/$profileChangeRequestId'
     | '/organization/$orgId/warehouses/$warehouseId/locations/$locationId'
     | '/organization/$orgId/data/import/history/'
     | '/organization/$orgId/data/import/package/'
@@ -1423,12 +1447,14 @@ export interface FileRouteTypes {
     | '/organization/$orgId/hr/leave-types'
     | '/organization/$orgId/hr/leave'
     | '/organization/$orgId/hr/loans'
+    | '/organization/$orgId/hr/me'
     | '/organization/$orgId/hr/org-chart'
     | '/organization/$orgId/hr/positions'
     | '/organization/$orgId/hr/shifts'
     | '/organization/$orgId/warehouses/$warehouseId'
     | '/organization/$orgId/data/import/history/$jobId'
     | '/organization/$orgId/hr/loans/advances/$expenseAdvanceId'
+    | '/organization/$orgId/hr/me/profile-change-requests/$profileChangeRequestId'
     | '/organization/$orgId/warehouses/$warehouseId/locations/$locationId'
     | '/organization/$orgId/data/import/history'
     | '/organization/$orgId/data/import/package'
@@ -1545,12 +1571,14 @@ export interface FileRouteTypes {
     | '/organization/$orgId/hr/leave-types/'
     | '/organization/$orgId/hr/leave/'
     | '/organization/$orgId/hr/loans/'
+    | '/organization/$orgId/hr/me/'
     | '/organization/$orgId/hr/org-chart/'
     | '/organization/$orgId/hr/positions/'
     | '/organization/$orgId/hr/shifts/'
     | '/organization/$orgId/warehouses/$warehouseId/'
     | '/organization/$orgId/data/import/history/$jobId'
     | '/organization/$orgId/hr/loans/advances/$expenseAdvanceId'
+    | '/organization/$orgId/hr/me/profile-change-requests/$profileChangeRequestId'
     | '/organization/$orgId/warehouses/$warehouseId/locations/$locationId'
     | '/organization/$orgId/data/import/history/'
     | '/organization/$orgId/data/import/package/'
@@ -2309,6 +2337,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OrganizationOrgIdHrLoansExpenseLoanIdRouteImport
       parentRoute: typeof OrganizationOrgIdRouteRoute
     }
+    '/organization/$orgId/hr/me/': {
+      id: '/organization/$orgId/hr/me/'
+      path: '/hr/me'
+      fullPath: '/organization/$orgId/hr/me/'
+      preLoaderRoute: typeof OrganizationOrgIdHrMeIndexRouteImport
+      parentRoute: typeof OrganizationOrgIdRouteRoute
+    }
     '/organization/$orgId/hr/org-chart/': {
       id: '/organization/$orgId/hr/org-chart/'
       path: '/hr/org-chart'
@@ -2391,6 +2426,13 @@ declare module '@tanstack/react-router' {
       path: '/hr/loans/advances/$expenseAdvanceId'
       fullPath: '/organization/$orgId/hr/loans/advances/$expenseAdvanceId'
       preLoaderRoute: typeof OrganizationOrgIdHrLoansAdvancesExpenseAdvanceIdRouteImport
+      parentRoute: typeof OrganizationOrgIdRouteRoute
+    }
+    '/organization/$orgId/hr/me/profile-change-requests/$profileChangeRequestId': {
+      id: '/organization/$orgId/hr/me/profile-change-requests/$profileChangeRequestId'
+      path: '/hr/me/profile-change-requests/$profileChangeRequestId'
+      fullPath: '/organization/$orgId/hr/me/profile-change-requests/$profileChangeRequestId'
+      preLoaderRoute: typeof OrganizationOrgIdHrMeProfileChangeRequestsProfileChangeRequestIdRouteImport
       parentRoute: typeof OrganizationOrgIdRouteRoute
     }
     '/organization/$orgId/warehouses/$warehouseId/locations/': {
@@ -2553,12 +2595,14 @@ interface OrganizationOrgIdRouteRouteChildren {
   OrganizationOrgIdHrLeaveTypesIndexRoute: typeof OrganizationOrgIdHrLeaveTypesIndexRoute
   OrganizationOrgIdHrLeaveIndexRoute: typeof OrganizationOrgIdHrLeaveIndexRoute
   OrganizationOrgIdHrLoansIndexRoute: typeof OrganizationOrgIdHrLoansIndexRoute
+  OrganizationOrgIdHrMeIndexRoute: typeof OrganizationOrgIdHrMeIndexRoute
   OrganizationOrgIdHrOrgChartIndexRoute: typeof OrganizationOrgIdHrOrgChartIndexRoute
   OrganizationOrgIdHrPositionsIndexRoute: typeof OrganizationOrgIdHrPositionsIndexRoute
   OrganizationOrgIdHrShiftsIndexRoute: typeof OrganizationOrgIdHrShiftsIndexRoute
   OrganizationOrgIdWarehousesWarehouseIdIndexRoute: typeof OrganizationOrgIdWarehousesWarehouseIdIndexRoute
   OrganizationOrgIdDataImportHistoryJobIdRoute: typeof OrganizationOrgIdDataImportHistoryJobIdRoute
   OrganizationOrgIdHrLoansAdvancesExpenseAdvanceIdRoute: typeof OrganizationOrgIdHrLoansAdvancesExpenseAdvanceIdRoute
+  OrganizationOrgIdHrMeProfileChangeRequestsProfileChangeRequestIdRoute: typeof OrganizationOrgIdHrMeProfileChangeRequestsProfileChangeRequestIdRoute
   OrganizationOrgIdWarehousesWarehouseIdLocationsLocationIdRoute: typeof OrganizationOrgIdWarehousesWarehouseIdLocationsLocationIdRoute
   OrganizationOrgIdDataImportHistoryIndexRoute: typeof OrganizationOrgIdDataImportHistoryIndexRoute
   OrganizationOrgIdDataImportPackageIndexRoute: typeof OrganizationOrgIdDataImportPackageIndexRoute
@@ -2720,6 +2764,7 @@ const OrganizationOrgIdRouteRouteChildren: OrganizationOrgIdRouteRouteChildren =
       OrganizationOrgIdHrLeaveTypesIndexRoute,
     OrganizationOrgIdHrLeaveIndexRoute: OrganizationOrgIdHrLeaveIndexRoute,
     OrganizationOrgIdHrLoansIndexRoute: OrganizationOrgIdHrLoansIndexRoute,
+    OrganizationOrgIdHrMeIndexRoute: OrganizationOrgIdHrMeIndexRoute,
     OrganizationOrgIdHrOrgChartIndexRoute:
       OrganizationOrgIdHrOrgChartIndexRoute,
     OrganizationOrgIdHrPositionsIndexRoute:
@@ -2731,6 +2776,8 @@ const OrganizationOrgIdRouteRouteChildren: OrganizationOrgIdRouteRouteChildren =
       OrganizationOrgIdDataImportHistoryJobIdRoute,
     OrganizationOrgIdHrLoansAdvancesExpenseAdvanceIdRoute:
       OrganizationOrgIdHrLoansAdvancesExpenseAdvanceIdRoute,
+    OrganizationOrgIdHrMeProfileChangeRequestsProfileChangeRequestIdRoute:
+      OrganizationOrgIdHrMeProfileChangeRequestsProfileChangeRequestIdRoute,
     OrganizationOrgIdWarehousesWarehouseIdLocationsLocationIdRoute:
       OrganizationOrgIdWarehousesWarehouseIdLocationsLocationIdRoute,
     OrganizationOrgIdDataImportHistoryIndexRoute:
