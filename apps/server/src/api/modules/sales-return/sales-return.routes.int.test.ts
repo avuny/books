@@ -1078,4 +1078,115 @@ describe("sales-return routes (integration)", { timeout: 120_000 }, () => {
     })
   })
 
+  /**
+   * AC8: a post that fails part way leaves nothing behind, and posting twice does not post twice.
+   *
+   * The failure is real, not injected with a stub: the return carries a restock line and a write-off line, the
+   * restock movement, its cost layer and the restock entry are written first, and the write-off entry is then
+   * made to collide on the journal's unique (org, source type, source id) by posting an entry against the
+   * draft's own write-off source id before the post runs. Everything the post wrote before that point has to be
+   * rolled back by its transaction.
+   */
+  describe("fault injection and idempotency (AC8)", () => {
+    /** The draft's write-off source id, which is what the write-off entry is keyed on. */
+    async function writeOffSourceId(orgId: string, returnId: string) {
+      const [row] = await db
+        .select({ sourceId: salesReturns.writeOffSourceId, number: salesReturns.number })
+        .from(salesReturns)
+        .where(and(eq(salesReturns.orgId, orgId), eq(salesReturns.id, returnId)))
+      if (!row?.sourceId) throw new Error("the draft has no write-off source id")
+      return row
+    }
+
+    async function movementCount(orgId: string, returnId: string) {
+      const rows = await db
+        .select({ id: stockMovements.id })
+        .from(stockMovements)
+        .where(and(eq(stockMovements.orgId, orgId), eq(stockMovements.sourceId, returnId)))
+      return rows.length
+    }
+
+    it("leaves nothing behind when the write-off entry fails after the movement and the restock entry", async () => {
+      const tn = await arrange({ batchTracked: true })
+      const before = await onHand(tn)
+      const created = expectOk(
+        await tn.owner.api.post<SalesReturnDto>(base(tn.org.id), {
+          json: returnBody(tn.deliveryId, [
+            lineInput(tn.deliveryLineId, { quantity: "1" }),
+            lineInput(tn.deliveryLineId, { quantity: "1", condition: "WRITE_OFF" }),
+          ]),
+        }),
+        201
+      )
+      const draft = await writeOffSourceId(tn.org.id, created.id)
+      // The clash is committed before the post runs, so the post's own write-off entry cannot insert.
+      const clash = await accounting.postBusinessEvent(null, tn.org.id, {
+        event: "sale_return_inventory",
+        costMinor: "1",
+        condition: "write_off",
+        sourceId: draft.sourceId,
+        sourceRef: draft.number,
+        date: today(),
+      })
+      expect(clash.success).toBe(true)
+
+      expectFailure(
+        await tn.owner.api.post(`${base(tn.org.id)}/${created.id}/post`),
+        409,
+        Code.SALES_RETURN_POSTING_FAILED
+      )
+
+      // The movement, its layers and the restock entry were written before the failure, and none of them stays.
+      expect(await movementCount(tn.org.id, created.id)).toBe(0)
+      const layers = await db
+        .select({ id: inventoryCostLayers.id })
+        .from(inventoryCostLayers)
+        .where(eq(inventoryCostLayers.orgId, tn.org.id))
+      expect(layers).toHaveLength(2) // the two opening layers, and nothing from the return
+      expect(await onHand(tn)).toBe(before)
+
+      const [row] = await db
+        .select({
+          status: salesReturns.status,
+          journalEntryId: salesReturns.journalEntryId,
+          writeOffJournalEntryId: salesReturns.writeOffJournalEntryId,
+          stockMovementId: salesReturns.stockMovementId,
+          totalCostAmount: salesReturns.totalCostAmount,
+        })
+        .from(salesReturns)
+        .where(and(eq(salesReturns.orgId, tn.org.id), eq(salesReturns.id, created.id)))
+      expect(row).toMatchObject({
+        status: "DRAFT",
+        journalEntryId: null,
+        writeOffJournalEntryId: null,
+        stockMovementId: null,
+      })
+      expect(Number(row!.totalCostAmount)).toBe(0)
+    })
+
+    it("refuses a second post and keeps the first one's movement", async () => {
+      const tn = await arrange({ batchTracked: true })
+      const before = await onHand(tn)
+      const created = expectOk(
+        await tn.owner.api.post<SalesReturnDto>(base(tn.org.id), {
+          json: returnBody(tn.deliveryId, [lineInput(tn.deliveryLineId, { quantity: "1" })]),
+        }),
+        201
+      )
+      const posted = expectOk(await tn.owner.api.post<SalesReturnDto>(`${base(tn.org.id)}/${created.id}/post`), 200)
+      expectFailure(
+        await tn.owner.api.post(`${base(tn.org.id)}/${created.id}/post`),
+        409,
+        Code.SALES_RETURN_ALREADY_POSTED
+      )
+      // The second call changed nothing: one movement, one unit back, the same posted stamp.
+      expect(await movementCount(tn.org.id, created.id)).toBe(1)
+      expect(await onHand(tn)).toBe(before + 1)
+      const again = expectOk(await tn.owner.api.get<SalesReturnDto>(`${base(tn.org.id)}/${created.id}`), 200)
+      expect(again.status).toBe("POSTED")
+      expect(again.postedAt).toBe(posted.postedAt)
+      expect(Number(again.totalCost)).toBe(Number(posted.totalCost))
+    })
+  })
+
 })
