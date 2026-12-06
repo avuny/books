@@ -109,3 +109,57 @@ and 7.7 minutes for shards 1 to 4, with about 2.7 minutes of setup per job and a
 between the run starting and the first e2e job starting. Shard 2 is past the "every shard under ten
 minutes of tests" the four-shard split was sized for, so the split needs re-measuring rather than
 another limit change.
+
+## Where the 17.8 minutes actually go (6 December 2026)
+
+Measured on run 47696451100 (`3fa3d7e6`), a fully green run. Per-job wall time from the Actions
+API, and per-spec test time summed from the last attempt of every test in each shard's Playwright
+JSON report.
+
+| Shard | Spec files | Test time | Job wall time |
+|---|---|---|---|
+| 1/4 | 17 | 18.18 min | 12.38 min |
+| 2/4 | 34 | 27.23 min | **17.82 min** |
+| 3/4 | 6 | 10.33 min | 8.68 min |
+| 4/4 | 8 | 12.52 min | 9.82 min |
+
+Total test work: 68.3 minutes across 62 spec files. The run's length is shard 2 alone; the other
+three finish and sit idle.
+
+Wall time is close to `test time / 2 workers + 4.3 minutes`. Checked against all four shards:
+18.18/2+4.3 = 13.4 (actual 12.4), 27.23/2+4.3 = 17.9 (actual 17.8), 10.33/2+4.3 = 9.5 (actual 8.7),
+12.52/2+4.3 = 10.6 (actual 9.8). The 4.3 minutes is checkout, install, the database, the server
+build, `api:generate` and the browser install, paid once per shard.
+
+So the cost has two parts, and neither is the suite being slow:
+
+- **The split is unfair.** Contiguous chunks of equal test count give shard 2 twice shard 3's work.
+  Equalising test time to 68.3/4 = 17.07 minutes per shard puts every job at about
+  17.07/2+4.3 = **12.8 minutes**.
+- **The fixed setup is paid four times.** 4.3 minutes x 4 is 17 minutes of the run that no test
+  reduction touches. Workers are the other lever: at 3 workers balanced shards predict about 10
+  minutes, which is the under-12 target, but four workers already fails the import staging step
+  (#700), so the worker change waits on that.
+
+## How the assignment works
+
+`apps/web/e2e/shard-plan.json` records each spec's measured duration in seconds.
+`scripts/e2e-shard-plan.mjs` assigns them longest-first into the emptiest shard, which is what puts
+every shard within 0.1 minutes of 16.9 in the current table. The workflow runs that file list per
+shard instead of `--shard=N/4`.
+
+The guard is `--check`: it fails the job when a spec file on disk has no measured duration, or when
+the table lists a file that no longer exists. A new spec therefore cannot silently stop running, and
+a stale table is a red build rather than a quiet skew.
+
+Refresh after a run that changes the suite's cost:
+
+```
+gh run download <run-id> -n playwright-report-1 -n playwright-report-2 -n playwright-report-3 -n playwright-report-4 -D /tmp/pw
+node scripts/e2e-shard-plan.mjs --write /tmp/pw/*/results.json
+node scripts/e2e-shard-plan.mjs --table      # what the next run will look like
+```
+
+A single spec can exceed a shard's share on its own: `primary-hover.e2e.ts` is 7.7 minutes of one
+file. That is comfortable against a 17-minute share but it caps the shard count, because at eight
+shards the share is 8.5 minutes and one file fills a shard.

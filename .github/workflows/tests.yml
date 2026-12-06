@@ -128,12 +128,16 @@ jobs:
     # Four shards, each on its own runner with its own database and two workers (#644). The suite
     # used to be a single ~36-minute job; two shards halved it, and four shards halve it again.
     #
-    # Two shards were uneven, and the reason is not obvious: Playwright splits the ordered test list
-    # into contiguous chunks of equal test count, so the alphabet's first half takes every assembly
-    # and dashboard matrix. Measured on run 47477331197 (251 tests, 58.0 minutes of test time):
-    # shard 1/2 38.3 minutes, shard 2/2 19.9 minutes, so the critical path was the first shard alone.
-    # Simulating the same contiguous split gives a longest shard of 25.1 minutes at three shards,
-    # 19.8 at four and 17.5 at five; four shards put every shard under ten minutes of tests.
+    # The shards are assigned by measured duration, not by Playwright's own --shard, because that
+    # splits the ordered test list into contiguous chunks of equal test count: the alphabet's first
+    # half takes every assembly and dashboard matrix, so one job carries twice the work of another
+    # and the run waits for it. Measured on run 47696451100 (62 specs, 68.3 minutes of tests) the
+    # four shards held 18.2, 27.2, 10.3 and 12.5 minutes. apps/web/e2e/shard-plan.json holds the
+    # per-spec durations and scripts/e2e-shard-plan.mjs hands each shard its own file list,
+    # longest-first into the emptiest shard, which puts every shard at about 16.9 minutes.
+    #
+    # A new spec file fails the "Check the e2e shard plan" step until its duration is recorded, so a
+    # spec can never silently stop running.
     name: Web e2e tests (${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
     # Back to 30: with the two shards the slowest e2e job measured 15.1 minutes (12.5 of tests), so
@@ -179,8 +183,14 @@ jobs:
         run: pnpm --filter @avuny/books-web exec playwright install-deps chromium
       # The JSON report is what makes a shard's cost visible: the console only prints "N passed
       # (12.0m)", so a regression has nowhere to show up until the job gets slow (#644).
+      - name: Check the e2e shard plan
+        run: node scripts/e2e-shard-plan.mjs --check
+
       - name: Run the e2e shard
-        run: pnpm --filter @avuny/books-web exec playwright test --shard=${{ matrix.shard }}/4 --reporter=html,json
+        run: |
+          files=$(node scripts/e2e-shard-plan.mjs --files ${{ matrix.shard }} | tr '\n' ' ')
+          echo "Shard ${{ matrix.shard }}: $(echo "$files" | wc -w) spec files"
+          pnpm --filter @avuny/books-web exec playwright test $files --reporter=html,json
         env:
           PLAYWRIGHT_JSON_OUTPUT_NAME: playwright-report/results.json
 
