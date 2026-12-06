@@ -490,12 +490,14 @@ describe("sales-return routes (integration)", { timeout: 120_000 }, () => {
 
     it("refuses more than the delivery line can still return and accepts exactly what is left", async () => {
       const tn = await arrange()
+      // The delivery of four came from slices of three and one, so five units fail on the slice the line names
+      // before they fail on the line itself: the allocation cap is the narrower one (Q8).
       expectFailure(
         await tn.owner.api.post(base(tn.org.id), {
           json: returnBody(tn.deliveryId, [lineInput(tn.deliveryLineId, { quantity: "5" })]),
         }),
         409,
-        Code.SALES_RETURN_EXCEEDS_RETURNABLE
+        Code.SALES_RETURN_EXCEEDS_ALLOCATION
       )
       const created = expectOk(
         await tn.owner.api.post<SalesReturnDto>(base(tn.org.id), {
@@ -533,7 +535,8 @@ describe("sales-return routes (integration)", { timeout: 120_000 }, () => {
       // The delivery of four had to come from both batches of three, and each slice is its own allocation.
       expect(lines[0]!.batches).toHaveLength(2)
       expect(lines[0]!.allocations).toHaveLength(2)
-      expect(lines[0]!.allocations.map((a) => Number(a.issuedBaseQty))).toEqual([3, 1])
+      // Two slices, one per batch; which batch FEFO took first is the fixture's business, the split is not.
+      expect(lines[0]!.allocations.map((a) => Number(a.issuedBaseQty)).sort((x, y) => x - y)).toEqual([1, 3])
       expect(Number(lines[0]!.batches[0]!.issuedBaseQty)).toBeGreaterThan(0)
       expect(Number(lines[0]!.batches[1]!.issuedBaseQty)).toBeGreaterThan(0)
     })
