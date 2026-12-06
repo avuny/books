@@ -123,8 +123,9 @@ regenerated.
 | --- | --- | --- | --- | --- |
 | 1. `source_line_id` and the delivery posting | #840 | `40aeda78` | 47582968712 green: Unit, API integration, Platform API integration, four Web e2e shards | 47582968683 green |
 | 2. return line allocation, cap, create-time rules | #841 | `695ae190` | 47592864994 green: the same seven jobs | 47592864995 green |
-| 3. post, reverse, delivery-reverse guard | #848 | `efbe021` | 47631200834 green: the same seven jobs, including the posting, reversal and the two concurrency tests | 47631200815 green |
-| 4. this document and TEST-PLAN | #839 | `765be053` | 47582967412 red in Unit job 145871516662 only, on the two `activity.service.spec.ts` date-boundary cases (lines 709, 748) that fail on `dev` too (#842); every other job green | 47582967452 green |
+| 3. post, reverse, delivery-reverse guard | #848 | `9cbf8fe` | 47633032321 green: the same seven jobs, including the posting, reversal and the two concurrency tests | 47633032284 green |
+| 4. this document and TEST-PLAN | #839 | `8179995` | 47633083863 green: the same seven jobs, now that #842 fixed the two `activity.service.spec.ts` date-boundary cases the earlier head tripped on | 47633083860 green |
+| 5. the tests for the rows still open, test-only and stacked on piece 3 | #859 | `bc6839ec` | 47639691171 green: the same seven jobs. API integration job 146051073967 is where all five new blocks first ran - 28 tests in the file, 610 in the run | 47639691153 green |
 
 What the integration tests are: `sales-delivery.allocation.int.test.ts` (piece 1) and the posting and reversal
 block of `sales-return.routes.int.test.ts` (piece 3), both driving the real Hono app against a real Postgres. They
@@ -138,22 +139,32 @@ were written without a local database, so CI is their first execution; the run i
 | 2 | A partial return names the specific original allocation | int "refuses an allocation the delivery line did not issue, and needs one named (Q8)": a return naming the second allocation comes back with that `stockMovementLineId` and its batch; "puts a restock line back where the delivery took it from" | the inherited cost is a post-time number, so create cannot assert it |
 | 3 | Multiple movement lines from one delivery line | same test as 1, asserted at the delivery line level | — |
 | 4 | Partial and multiple returns against the original allocations | int "refuses a return past the slice, and a reversal puts the goods and the layers back": three units posted, the next return refused 409 `SALES_RETURN_EXCEEDS_ALLOCATION`; unit "caps a line by what is left on its own allocation (Q8)" | three separate one-unit returns against a three-unit slice are not run as three posts |
-| 5 | Correct restoration of batch quantities and historical cost | int "posts a restock at the cost the slice left with, one layer per allocation, and names the return line": one unit back, layer of 1 at 40, `originCostLayerId` set | on-hand per batch before and after is not asserted |
+| 5 | Correct restoration of batch quantities and historical cost | int "posts a restock at the cost the slice left with, one layer per allocation, and names the return line": one unit back, layer of 1 at 40, `originCostLayerId` set | on-hand per batch is now asserted, before and after the return and after its reversal, in int "puts the unit back on the batch the slice came from, and leaves the other batch alone"; what is still not run is the 3 @ 10 / 2 @ 11 shape in the row above |
 | 6 | Cumulative returns never exceed the shipped allocation | create-time cap (integration, above); the post-time cap under the delivery lock in unit ("refuses a quantity past what is left on the allocation, and posts nothing"); and now the concurrent case in integration, twice: two posts of one return at the same moment give one 200 and one 409 `SALES_RETURN_ALREADY_POSTED` with a single movement, line and layer, and two drafts of two units against one three-unit slice posted at once give one 200 and one 409 `SALES_RETURN_EXCEEDS_ALLOCATION`, leaving 3 issued, 2 returned, 1 returnable | the refusal path is exercised with two drafts; a burst of more than two is not |
 | 7 | No guessing for legacy deliveries | unit "refuses a delivery that has no allocation to give back, instead of guessing (Q8)" and "refuses a return whose delivery has no allocation to give back" | no integration case built on a delivery whose movement lines have `source_line_id` null |
 | 8 | Reversal of a return restores the allocation | int "refuses a return past the slice, and a reversal...": the layers the return created are emptied, the double reverse is refused, and the slice is returnable again | — |
 
 ### 6.2 Acceptance criteria the phase 2 tests touch
 
-- **AC3** one `sale_return` movement for a RESTOCK line: asserted (one movement, one line, naming the return line);
-  the on-hand increase itself is not.
-- **AC6, AC7** the journal entries: unit only (`journal:sale_return_inventory:restock:...`,
-  `journal:sale_return_inventory:write_off:...` with their own source ids); no integration assertion on the entry
-  lines.
+- **AC3** one `sale_return` movement for a RESTOCK line: asserted (one movement, one line, naming the return line), and
+  the on-hand increase itself in int "posts a restock at the cost the slice left with, one layer per allocation, and
+  names the return line" (`before + 1`) and per batch in the batch test.
+- **AC6, AC7** the journal entries: integration in "books the restock to inventory and the write-off to the write-off
+  account, both out of cost of goods sold" - both entries read line by line against the mapped accounts, Dr
+  `INVENTORY_ASSET` / Cr `COST_OF_GOODS_SOLD` and Dr `INVENTORY_WRITE_OFF` / Cr `COST_OF_GOODS_SOLD`, each at 40, with
+  two distinct source ids. The unit assertions on the two ids remain.
 - **AC9, AC10** reversal and the delivery-reverse guard: the reversal half is in integration; the R30 guard and the
   R27/R28 refusals are unit only.
-- **AC15** zero-cost delivery line, **AC18** forced failures, **AC21** costing invariants: not covered by any phase 2
-  test yet.
+- **AC15** zero-cost delivery line: int "posts a zero cost restock: the goods move back and no entry is written" and
+  "does not double a zero cost return when it is posted twice at once" - no entry of either kind, one movement line,
+  one layer of 1 at value 0, on hand up by exactly the unit, and a concurrent double post giving one 200 and one 409.
+- **AC8, AC18** forced failures and idempotency: int "leaves nothing behind when the write-off entry fails after the
+  movement and the restock entry" makes the collision real rather than mocked - an entry is posted against the draft's
+  own write-off source id first, so the return's own write-off is refused by the unique index and the movement, layer
+  and restock entry it had already written all roll back; "refuses a second post and keeps the first one's movement"
+  covers the sequential half.
+- **AC21** costing invariants: int "passes after the sale, after a partial return and after its reversal" - I1 to I7
+  all pass through the reconciliation endpoint with `ok` true and the ledger difference zero at each step.
 - **AC20** two concurrent posts: covered, sequentially and concurrently (see condition 6 above). The concurrent case
   needed the header lock described in 6.3, so the test and the fix landed together.
 
