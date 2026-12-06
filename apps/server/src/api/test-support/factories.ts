@@ -311,6 +311,30 @@ export async function disableHrExpenses(orgId: string): Promise<void> {
 }
 
 /**
+ * Enables the `hr_self_service` product module for one organization in
+ * the test DB (HR 12, #471). Fresh orgs have it locked, so self-service
+ * writes return 403 HR_SELF_MODULE_DISABLED until it is enabled.
+ */
+export async function enableHrSelfService(orgId: string): Promise<void> {
+  await setModuleOverride(
+    orgId,
+    "module.hr_self_service",
+    true,
+    "integration test: enable hr_self_service for self-service tests"
+  )
+}
+
+/** Disables the `hr_self_service` product module for one organization. */
+export async function disableHrSelfService(orgId: string): Promise<void> {
+  await setModuleOverride(
+    orgId,
+    "module.hr_self_service",
+    false,
+    "integration test: disable hr_self_service for self-service tests"
+  )
+}
+
+/**
  * Enables the `accounting` product module for one organization in the
  * test DB. Fresh orgs have it locked; expense approvals, reimbursements,
  * advance gives/settles/recovers and loan disbursements check the

@@ -1,0 +1,36 @@
+/**
+ * Pure formatting helpers for /me. The web never does money or
+ * day-count arithmetic with floats: money is an integer minor-unit
+ * string, leave balances are integer half-day units.
+ */
+
+/** "12500" -> "125.00"; "5" -> "0.05". No float arithmetic anywhere. */
+export function formatMinorMoney(minor: string, currency: string): string {
+  const negative = minor.startsWith("-")
+  const digits = (negative ? minor.slice(1) : minor).replace(/^0+(?=\d)/, "")
+  const padded = digits.padStart(3, "0")
+  const whole = padded.slice(0, -2)
+  const fraction = padded.slice(-2)
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",")
+  return `${negative ? "-" : ""}${grouped}.${fraction} ${currency}`
+}
+
+/** Half-day units -> days: 20 -> "10", 5 -> "2.5". */
+export function formatDaysHalfUnits(halfUnits: number): string {
+  if (halfUnits % 2 === 0) return String(halfUnits / 2)
+  return `${Math.floor(halfUnits / 2)}.5`
+}
+
+/** "2026-12-07T08:04:00.000Z" -> "08:04" (UTC; the server stores org-tz times, the UI shows the time part only). */
+export function formatTimeOfDay(iso: string | null): string {
+  if (!iso) return "—"
+  return iso.slice(11, 16)
+}
+
+/** Worked minutes -> "7h 30m"; null stays an em dash. */
+export function formatWorkedMinutes(minutes: number | null): string {
+  if (minutes === null) return "—"
+  const hours = Math.floor(minutes / 60)
+  const rest = minutes % 60
+  return `${hours}h ${rest}m`
+}

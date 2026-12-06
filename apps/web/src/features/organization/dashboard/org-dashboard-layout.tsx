@@ -67,7 +67,10 @@ export function OrgDashboardLayout({
           }
         />
         <BillingBanner orgId={orgId} />
-        <main className="flex-1 overflow-auto p-6 md:p-8">{children}</main>
+        {/* tabIndex={0}: this <main> is the scroll container (overflow-auto); axe `scrollable-region-focusable` requires a scrollable region to be keyboard-focusable. */}
+        <main className="flex-1 overflow-auto p-6 md:p-8" tabIndex={0}>
+          {children}
+        </main>
       </SidebarInset>
     </SidebarProvider>
   )

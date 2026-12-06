@@ -40,7 +40,7 @@ function assertLocalTestDatabase(): void {
 }
 
 /**
- * Enables hr_core, hr_attendance, hr_leave, hr_expenses and accounting
+ * Enables hr_core, hr_attendance, hr_leave, hr_expenses, hr_self_service and accounting
  * for one e2e organization directly in the CI test database, in e2e
  * support code only (Bot-001 decision, #479 comment 7379895270). No new
  * HTTP endpoint, no plan change, nothing in production code: it spawns
@@ -63,6 +63,8 @@ function assertLocalTestDatabase(): void {
  * entitlement snapshot fresh on every request (no in-memory cache), so
  * the modules are effective for the API calls that follow in the same
  * journey.
+ * hr_self_service (dependsOn hr_core) is enabled as well so the /me
+ * home and its profile-change-request writes are effective.
  *
  * Refuses to run unless TEST_DATABASE_URL points at localhost or
  * localtest.me (same guard again inside the server script, which also

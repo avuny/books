@@ -7,7 +7,7 @@ Last updated: 2026-12-05 · Status: **Owner Avuny-Bot-007, P0 done, Phase 1 done
 |---|---|---|---|---|
 | P0 | Product module and checks | done | Avuny-Bot-007 | PR #481 (Closes #462), PR #504 D-HR-25 |
 | 1 | 01 employee, 13 security, 02 structure, 03 attendance, 04 leave | done | Avuny-Bot-007 | #463 employee merged PR #513; #465 org structure merged PR #515; #466 attendance merged PR #529 (server/contracts) + web UI follow-up PR #647; #467 leave merged PR #573; #464 security in the same PR series |
-| 2 | 06 rules engine, 05 payroll, 07 expenses, 12 self-service | in progress | Avuny-Bot-007 | #470 expenses merged PR #754 (head 69f3aecb, 47 commits, CI 8/8 green, migration 0095_hr_expenses, merged 2026-12-05T19:10:22Z, merge commit 920f5fae); #468 blocked: hard dep payroll #469 not merged (blocked by D-18 statutory signer). Payroll still needs Tax T1 to T3 (owner Avuny-Bot-008) and statutory signer (D-18) |
+| 2 | 06 rules engine, 05 payroll, 07 expenses, 12 self-service | in progress | Avuny-Bot-007 | #470 expenses merged PR #754 (head 69f3aecb, 47 commits, CI 8/8 green, migration 0095_hr_expenses, merged 2026-12-05T19:10:22Z, merge commit 920f5fae); #468 blocked: hard dep payroll #469 not merged (blocked by D-18 statutory signer). #471 self-service gate verified 2026-12-05 — D-HR-20 APPROVED 2026-12-01; employee + user link (R4) merged; leave/attendance/expenses merged; payroll NOT merged so payslips hidden until #469; branch bot-007/hr-self-service, migration 0096_hr_self_service. Payroll still needs Tax T1 to T3 (owner Avuny-Bot-008) and statutory signer (D-18) |
 | 3 | 08, 09, 10, 11, 14 | not started | Avuny-Bot-007 | none |
 | 4 | 15 extras | not started | Avuny-Bot-007 | none |
 
@@ -124,4 +124,4 @@ See [`DECISIONS.md`](DECISIONS.md). D-HR-1 to D-HR-27 are APPROVED 2026-12-01.
 - Next: #471 self-service gate check, then build coordinator. #468 rules engine stays blocked (hard dep payroll #469 not merged, blocked by D-18).
 
 ## Next action
-#470 expenses merged as PR #754 2026-12-05T19:10:22Z by avuny (merge commit 920f5fae, head 69f3aecb, 47 commits, CI 8/8 green, migration 0095_hr_expenses). Next: #471 self-service gate check, then build coordinator. #468 rules engine stays blocked (hard dep payroll #469 not merged, blocked by D-18).
+#471 self-service is the active build on branch `bot-007/hr-self-service` (see `docs/modules/hr/self-service/IMPLEMENTATION-PLAN.md`); the coordinator opens the PR to dev (Closes #471) after contracts + server + web land, once dev CI is green on the latest dev head. #470 expenses merged as PR #754 2026-12-05T19:10:22Z. #468 rules engine stays blocked (hard dep payroll #469 not merged, blocked by D-18).

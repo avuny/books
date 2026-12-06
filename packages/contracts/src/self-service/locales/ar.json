@@ -1,0 +1,384 @@
+{
+  "actions": {
+    "approve": "موافقة",
+    "cancel": "إلغاء",
+    "clockIn": "تسجيل الحضور",
+    "clockOut": "تسجيل الانصراف",
+    "decide": "اتخاذ قرار",
+    "reject": "رفض",
+    "requestChange": "طلب تغيير",
+    "retry": "إعادة المحاولة",
+    "submit": "إرسال",
+    "view": "عرض"
+  },
+  "attendance": {
+    "actions": {
+      "clockIn": "تسجيل الحضور",
+      "clockOut": "تسجيل الانصراف",
+      "clockingIn": "جارٍ تسجيل الحضور…",
+      "clockingOut": "جارٍ تسجيل الانصراف…"
+    },
+    "clockIn": "تسجيل الحضور",
+    "clockOut": "تسجيل الانصراف",
+    "clockedIn": "تم تسجيل الحضور",
+    "description": "سجلات حضورك وتسجيل الحضور والانصراف.",
+    "emptyRecords": "لا توجد سجلات حضور بعد.",
+    "fields": {
+      "checkIn": "وقت الحضور",
+      "checkOut": "وقت الانصراف",
+      "status": "الحالة",
+      "workDate": "التاريخ",
+      "worked": "مدة العمل"
+    },
+    "noOpenRecord": "أنت غير مسجّل حضورًا الآن.",
+    "notClockedIn": "لم يتم تسجيل الحضور",
+    "openRecord": "أنت مسجّل حضورًا.",
+    "recordsTitle": "سجلات الحضور",
+    "statuses": {
+      "CLOSED": "مغلق",
+      "CORRECTED": "مصحّح",
+      "OPEN": "مفتوح"
+    },
+    "title": "الحضور",
+    "todayTitle": "اليوم"
+  },
+  "changeRequests": {
+    "actions": {
+      "create": "طلب تغيير"
+    },
+    "createDescription": "اختر الحقل وأدخل القيمة الجديدة. تراجع الموارد البشرية الطلب وتتخذ قرارًا بشأنه.",
+    "createTitle": "طلب تغيير في الملف الشخصي",
+    "decide": {
+      "approveLabel": "اعتماد",
+      "decidingLabel": "جارٍ اتخاذ القرار…",
+      "description": "الاعتماد يطبّق القيمة المقترحة على ملف الموظف. الرفض يُبقي القيمة الحالية.",
+      "noteLabel": "ملاحظة القرار",
+      "notePlaceholder": "ملاحظة اختيارية للموظف",
+      "rejectLabel": "رفض",
+      "title": "اتخاذ قرار بشأن هذا الطلب"
+    },
+    "description": "اطلب من الموارد البشرية تصحيح ملفك.",
+    "detail": {
+      "back": "العودة إلى مواردي البشرية",
+      "title": "طلب تغيير"
+    },
+    "empty": "لا توجد طلبات تغيير في الملف الشخصي بعد.",
+    "fieldLabels": {
+      "birthDate": "تاريخ الميلاد",
+      "firstNameAr": "الاسم الأول (عربي)",
+      "firstNameEn": "الاسم الأول (إنجليزي)",
+      "lastNameAr": "اسم العائلة (عربي)",
+      "lastNameEn": "اسم العائلة (إنجليزي)",
+      "nationalId": "الرقم القومي"
+    },
+    "fields": {
+      "createdAt": "أُنشئ في",
+      "decidedAt": "تاريخ القرار",
+      "decidedBy": "اتخذ القرار",
+      "decisionNote": "ملاحظة القرار",
+      "field": "الحقل",
+      "proposedValue": "القيمة المقترحة",
+      "requestedBy": "مقدَّم من",
+      "status": "الحالة"
+    },
+    "form": {
+      "field": {
+        "hint": "ما الذي يجب تغييره؟",
+        "label": "الحقل"
+      },
+      "proposedValue": {
+        "hint": "القيمة الجديدة.",
+        "label": "القيمة المقترحة",
+        "placeholder": "أدخل القيمة الجديدة"
+      },
+      "submitLabel": "إرسال الطلب",
+      "submittingLabel": "جارٍ الإرسال…"
+    },
+    "listTitle": "طلبات التغيير الخاصة بي",
+    "newRequest": "طلب تغيير جديد",
+    "statuses": {
+      "APPROVED": "معتمَد",
+      "PENDING": "قيد الانتظار",
+      "REJECTED": "مرفوض"
+    },
+    "title": "طلبات تغيير الملف الشخصي"
+  },
+  "common": {
+    "loading": "جارٍ التحميل…"
+  },
+  "decide": {
+    "approve": "موافقة",
+    "approveSubmit": "موافقة",
+    "approveTitle": "الموافقة؟",
+    "decision": "القرار",
+    "decisionPlaceholder": "اختر قرارًا",
+    "failed": "تعذّر اتخاذ القرار.",
+    "note": "ملاحظة",
+    "notePlaceholder": "ملاحظة للموظف (اختياري)",
+    "reject": "رفض",
+    "rejectSubmit": "رفض",
+    "rejectTitle": "الرفض؟",
+    "submitting": "جارٍ اتخاذ القرار...",
+    "title": "اتخاذ قرار"
+  },
+  "details": {
+    "createdAt": "تاريخ الإنشاء",
+    "decidedAt": "تاريخ القرار",
+    "decidedBy": "صاحب القرار",
+    "decisionNote": "ملاحظة القرار",
+    "field": "الحقل",
+    "proposedValue": "القيمة المقترحة",
+    "requestedBy": "مقدّم الطلب",
+    "status": "الحالة",
+    "title": "طلب تغيير"
+  },
+  "empty": {
+    "attendance": "لا توجد سجلات حضور بعد",
+    "expenses": "لا توجد مطالبات مصروفات بعد",
+    "home": "لا يوجد ما يُعرض بعد.",
+    "leave": "لا توجد طلبات إجازة بعد",
+    "notLinkedDescription": "حسابك غير مرتبط بسجل موظف بعد.",
+    "notLinkedTitle": "لا يوجد موظف مرتبط",
+    "requests": "لا توجد طلبات تغيير بعد",
+    "requestsDescription": "الطلبات التي ترسلها ستظهر هنا.",
+    "sections": "لا توجد أقسام متاحة."
+  },
+  "errors": {
+    "HR_SELF_EMPLOYEE_NOT_LINKED": "حسابك غير مرتبط بسجل موظف.",
+    "HR_SELF_FORBIDDEN": "ليس لديك صلاحية تنفيذ هذا الإجراء.",
+    "HR_SELF_MODULE_DISABLED": "موارد بشرية الخاصة بي معطّلة لهذه المنظمة.",
+    "HR_SELF_PROFILE_CHANGE_REQUEST_ALREADY_DECIDED": "تم اتخاذ قرار بشأن هذا الطلب من قبل.",
+    "HR_SELF_PROFILE_CHANGE_REQUEST_INVALID_STATE": "لا يمكن تنفيذ هذا الإجراء على طلب بهذه الحالة.",
+    "HR_SELF_PROFILE_CHANGE_REQUEST_NOT_FOUND": "طلب تغيير الملف الشخصي غير موجود.",
+    "HR_SELF_SELF_DECISION": "لا يمكنك اتخاذ قرار بشأن طلبك الخاص.",
+    "generic": "حدث خطأ ما. حاول مرة أخرى.",
+    "notFound": "غير موجود."
+  },
+  "expenses": {
+    "balance": {
+      "openAdvances": "سلف مفتوحة",
+      "openClaims": "مطالبات مفتوحة",
+      "openLoans": "قروض مفتوحة",
+      "unreimbursedApproved": "معتمَدة ولم تُسترد"
+    },
+    "balanceTitle": "رصيد المصروفات",
+    "claimsTitle": "مطالبات المصروفات",
+    "description": "مطالبات المصروفات ورصيدك.",
+    "emptyBalance": "لا يوجد رصيد مصروفات بعد.",
+    "emptyClaims": "لا توجد مطالبات مصروفات بعد.",
+    "fields": {
+      "date": "التاريخ",
+      "status": "الحالة",
+      "total": "الإجمالي"
+    },
+    "statuses": {
+      "APPROVED": "معتمَدة",
+      "DRAFT": "مسودة",
+      "REIMBURSED": "مستردة",
+      "REJECTED": "مرفوضة",
+      "SUBMITTED": "مقدَّمة"
+    },
+    "title": "المصروفات",
+    "viewInExpenses": "عرض في المصروفات"
+  },
+  "form": {
+    "cancel": "إلغاء",
+    "field": "الحقل",
+    "fieldPlaceholder": "اختر حقلًا",
+    "hint": "تراجع الموارد البشرية طلبك قبل تغيير أي شيء.",
+    "proposedValue": "القيمة المقترحة",
+    "proposedValuePlaceholder": "ما القيمة الصحيحة؟",
+    "save": "إرسال الطلب",
+    "saving": "جارٍ الإرسال..."
+  },
+  "home": {
+    "description": "كل عناصر الموارد البشرية الخاصة بك في مكان واحد.",
+    "notLinkedDescription": "حسابك غير مرتبط بسجل موظف بعد. اطلب من الموارد البشرية ربط حسابك.",
+    "notLinkedTitle": "لا يوجد موظف مرتبط",
+    "sectionsTitle": "مواردك البشرية",
+    "title": "موارد بشرية الخاصة بي",
+    "viewSection": "فتح"
+  },
+  "labels": {
+    "changeFields": {
+      "birthDate": "تاريخ الميلاد",
+      "firstNameAr": "الاسم الأول (عربي)",
+      "firstNameEn": "الاسم الأول (إنجليزي)",
+      "lastNameAr": "اسم العائلة (عربي)",
+      "lastNameEn": "اسم العائلة (إنجليزي)",
+      "nationalId": "الرقم القومي"
+    },
+    "requestStatuses": {
+      "APPROVED": "معتمد",
+      "DRAFT": "مسودة",
+      "PENDING": "معلّق",
+      "REJECTED": "مرفوض"
+    },
+    "sections": {
+      "attendance": "الحضور",
+      "expenses": "المصروفات",
+      "leave": "الإجازات",
+      "profile": "الملف الشخصي"
+    }
+  },
+  "leave": {
+    "balance": "الرصيد",
+    "balancesTitle": "أرصدة الإجازات",
+    "description": "طلبات الإجازة ورصيدك.",
+    "emptyBalances": "لا توجد أرصدة إجازات بعد.",
+    "emptyRequests": "لا توجد طلبات إجازات بعد.",
+    "fields": {
+      "days": "الأيام",
+      "endDate": "تاريخ الانتهاء",
+      "leaveType": "نوع الإجازة",
+      "reason": "السبب",
+      "startDate": "تاريخ البدء",
+      "status": "الحالة"
+    },
+    "openRequests": "طلبات مفتوحة",
+    "requestsTitle": "طلبات الإجازة",
+    "statuses": {
+      "APPROVED": "معتمَدة",
+      "CANCELLED": "ملغاة",
+      "DRAFT": "مسودة",
+      "REJECTED": "مرفوضة",
+      "SUBMITTED": "مقدَّمة"
+    },
+    "title": "الإجازات"
+  },
+  "leaveForm": {
+    "description": "اطلب إجازة لنفسك. يُنشأ الطلب لسجل الموظف المرتبط بك.",
+    "fields": {
+      "endDate": {
+        "hint": "آخر يوم في الإجازة.",
+        "label": "تاريخ الانتهاء"
+      },
+      "endHalfDay": {
+        "hint": "يوم كامل أو نصف يوم.",
+        "label": "اليوم الأخير"
+      },
+      "leaveType": {
+        "hint": "اختر نوع الإجازة.",
+        "label": "نوع الإجازة",
+        "placeholder": "اختر نوع إجازة"
+      },
+      "reason": {
+        "hint": "سبب حاجتك إلى هذه الإجازة.",
+        "label": "السبب",
+        "placeholder": "رحلة عائلية"
+      },
+      "startDate": {
+        "hint": "أول يوم في الإجازة.",
+        "label": "تاريخ البدء"
+      },
+      "startHalfDay": {
+        "hint": "يوم كامل أو نصف يوم.",
+        "label": "اليوم الأول",
+        "options": {
+          "full": "يوم كامل",
+          "half": "نصف يوم"
+        }
+      }
+    },
+    "insufficientBalance": "الأيام المطلوبة أكثر من الرصيد المتاح.",
+    "submitLabel": "إرسال طلب الإجازة",
+    "submittingLabel": "جارٍ الإرسال…",
+    "title": "طلب إجازة"
+  },
+  "list": {
+    "description": "الطلبات التي أرسلتها والقرارات بشأنها.",
+    "search": "بحث",
+    "searchPlaceholder": "ابحث في الطلبات",
+    "statusFilter": "الحالة",
+    "tabs": {
+      "APPROVED": "معتمد",
+      "DRAFT": "مسودة",
+      "PENDING": "معلّق",
+      "REJECTED": "مرفوض"
+    },
+    "title": "طلبات تغيير الملف الشخصي"
+  },
+  "loading": {
+    "details": "جارٍ تحميل التفاصيل...",
+    "home": "جارٍ تحميل مواردي البشرية...",
+    "requests": "جارٍ تحميل الطلبات..."
+  },
+  "msgs": {
+    "approved": "تمت الموافقة.",
+    "decided": "تم تسجيل القرار.",
+    "rejected": "تم الرفض.",
+    "requested": "تم إرسال الطلب."
+  },
+  "page": {
+    "description": "إجازاتك وحضورك ومصروفاتك وملفك الشخصي.",
+    "error": "تعذّر تحميل بيانات الموارد البشرية الخاصة بك.",
+    "home": "موارد بشرية الخاصة بي",
+    "loading": "جارٍ تحميل بيانات الموارد البشرية الخاصة بك…",
+    "retry": "إعادة المحاولة",
+    "title": "موارد بشرية الخاصة بي",
+    "unlinkedDescription": "حسابك غير مرتبط بسجل موظف في هذه المنظمة بعد. اطلب من مسؤول الموارد البشرية ربطه، ثم عُد إلى هنا.",
+    "unlinkedTitle": "لا يوجد سجل موظف مرتبط"
+  },
+  "pagination": {
+    "goTo": "الانتقال إلى الصفحة {page}",
+    "nav": "ترقيم الصفحات",
+    "next": "التالي",
+    "page": "صفحة {page} من {total}",
+    "pageOf": "الصفحة {page} من {pageCount}",
+    "previous": "السابق",
+    "rowsPerPage": "صفوف في كل صفحة",
+    "summary": "عرض {from}–{to} من {total}"
+  },
+  "profile": {
+    "description": "سجل الموظف الخاص بك.",
+    "empty": "لا يوجد ملف لعرضه.",
+    "fields": {
+      "branch": "الفرع",
+      "code": "الرمز",
+      "department": "القسم",
+      "firstName": "الاسم الأول",
+      "hireDate": "تاريخ التعيين",
+      "lastName": "اسم العائلة",
+      "manager": "المدير",
+      "name": "الاسم",
+      "position": "الوظيفة",
+      "status": "الحالة"
+    },
+    "statuses": {
+      "ACTIVE": "نشط",
+      "INACTIVE": "غير نشط"
+    },
+    "title": "ملفي الشخصي"
+  },
+  "sections": {
+    "attendance": {
+      "description": "سجلات حضورك وتسجيل الحضور والانصراف.",
+      "title": "الحضور"
+    },
+    "changeRequests": {
+      "description": "اطلب من الموارد البشرية تغيير حقل في ملفك الشخصي.",
+      "title": "طلبات تغيير الملف الشخصي"
+    },
+    "expenses": {
+      "description": "مطالبات مصروفاتك ورصيدك.",
+      "title": "المصروفات"
+    },
+    "leave": {
+      "description": "طلبات إجازاتك وأرصدتك.",
+      "title": "الإجازات"
+    },
+    "profile": {
+      "description": "ملفك الشخصي كموظف.",
+      "title": "الملف الشخصي"
+    }
+  },
+  "table": {
+    "actions": "إجراءات",
+    "actionsFor": "إجراءات لـ {name}",
+    "created": "تاريخ الإنشاء",
+    "decidedBy": "صاحب القرار",
+    "field": "الحقل",
+    "proposedValue": "القيمة المقترحة",
+    "status": "الحالة"
+  }
+}
