@@ -118,8 +118,8 @@ already in this module's history; re-read the journal before either migration la
 Pieces 1, 2 and 3 are in `dev`. The migration side of that is not settled: #840 and #841 were merged on 2026-12-06
 by the fleet account, on an approval that is unverified and under review, and whether `0096` and `0097` stay in `dev`
 is the owner's decision. #848 was merged the same day by Bot-001 after an ordinary code review and carries no
-migration file at all. Piece 5 is a test-only branch off `dev`, not merged. Nothing was renumbered, regenerated or
-reverted.
+migration file at all. Piece 5 is in `dev` too, merged as `65a4cc45`: it is test-only and carries no migration file.
+Nothing was renumbered, regenerated or reverted.
 
 | Piece | PR | Head | Tests | CI & Deploy |
 | --- | --- | --- | --- | --- |
@@ -127,7 +127,7 @@ reverted.
 | 2. return line allocation, cap, create-time rules | #841 | `695ae190` | 47592864994 green: the same seven jobs | 47592864995 green |
 | 3. post, reverse, delivery-reverse guard | #848 | `086354e9` | 47652859156 green: the same seven jobs, including the posting, reversal and the two concurrency tests; rebased onto `dev` and merged as `e60505be` | 47652858994 green |
 | 4. this document and TEST-PLAN | #839 | `8179995` | 47633083863 green: the same seven jobs, now that #842 fixed the two `activity.service.spec.ts` date-boundary cases the earlier head tripped on | 47633083860 green |
-| 5. the tests for the rows still open, test-only, now based on `dev` | #859 | `0a9672ac` | 47656178903 green: the same seven jobs, 30 tests in the file and 614 in the run. API integration job 146103001515 is where all seven new blocks ran, including his 3 at 10 / 2 at 11 shape and the legacy-delivery refusal | 47656178988 green |
+| 5. the tests for the rows still open, test-only, now based on `dev` | #859 | `0a9672ac` | 47656178903 green: the same seven jobs, 30 tests in the file and 614 in the run. API integration job 146103001515 is where all seven new blocks ran, including his 3 at 10 / 2 at 11 shape and the legacy-delivery refusal; merged as `65a4cc45` | 47656178988 green |
 
 What the integration tests are: `sales-delivery.allocation.int.test.ts` (piece 1) and the posting and reversal
 block of `sales-return.routes.int.test.ts` (piece 3), both driving the real Hono app against a real Postgres. They
