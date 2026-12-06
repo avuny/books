@@ -176,7 +176,11 @@ describe("sales-return routes (integration)", { timeout: 120_000 }, () => {
       await owner.api.get<ReturnableDeliveryLinesResponse>(returnableBase(org.id, delivery.id)),
       200
     )
-    const allocation = issuedView.lines.find((l) => l.salesDeliveryLineId === delivery.lines[0]!.id)?.allocations[0]
+    // Slice order is not part of the contract: the reservation allocations of one transaction share a
+    // created_at, so their relative order is arbitrary. Name the largest slice, so a test that returns
+    // several units is never refused against a one-unit slice by luck of the draw.
+    const slices = issuedView.lines.find((l) => l.salesDeliveryLineId === delivery.lines[0]!.id)?.allocations ?? []
+    const allocation = [...slices].sort((x, y) => Number(y.issuedBaseQty) - Number(x.issuedBaseQty))[0]
     if (!allocation) throw new Error("the posted delivery line reports no allocation")
     issuedByLine.set(delivery.lines[0]!.id, allocation.stockMovementLineId)
 
@@ -911,6 +915,78 @@ describe("sales-return routes (integration)", { timeout: 120_000 }, () => {
         }),
         201
       )
+    })
+
+    it("posts once when the same return is posted twice at the same moment", async () => {
+      const tn = await arrange({ batchTracked: true })
+      const created = expectOk(
+        await tn.owner.api.post<SalesReturnDto>(base(tn.org.id), {
+          json: returnBody(tn.deliveryId, [lineInput(tn.deliveryLineId, { quantity: "1" })]),
+        }),
+        201
+      )
+      // A double click. The header row is locked, so the second request waits there and then reads POSTED.
+      // Without the lock both read DRAFT and, on a return smaller than what is left on the slice, both pass
+      // the caps and post a second movement with its own layers and entry.
+      const [first, second] = await Promise.all([
+        tn.owner.api.post(`${base(tn.org.id)}/${created.id}/post`),
+        tn.owner.api.post(`${base(tn.org.id)}/${created.id}/post`),
+      ])
+      expect([first.status, second.status].sort((x, y) => x - y)).toEqual([200, 409])
+      const refused = first.status === 409 ? first : second
+      expect((refused.body as { code?: string }).code).toBe(Code.SALES_RETURN_ALREADY_POSTED)
+
+      // One movement, one line, one layer: the refused post changed nothing.
+      const movements = await db
+        .select({ id: stockMovements.id })
+        .from(stockMovements)
+        .where(and(eq(stockMovements.orgId, tn.org.id), eq(stockMovements.sourceId, created.id)))
+      expect(movements).toHaveLength(1)
+      const movement = await movementOf(tn.org.id, created.id)
+      expect(movement!.lines).toHaveLength(1)
+      const layers = await layersOf(
+        tn.org.id,
+        movement!.lines.map((l) => l.id)
+      )
+      expect(layers).toHaveLength(1)
+      expect(Number(layers[0]!.receivedValue)).toBe(40)
+    })
+
+    it("lets only one of two returns through when together they would pass the slice", async () => {
+      const tn = await arrange({ batchTracked: true })
+      // arrange() names the three-unit slice, and the create-time cap counts posted returns only, so two
+      // drafts of two units each can exist against it. Posting both at once must not get four units back.
+      const first = expectOk(
+        await tn.owner.api.post<SalesReturnDto>(base(tn.org.id), {
+          json: returnBody(tn.deliveryId, [lineInput(tn.deliveryLineId, { quantity: "2" })]),
+        }),
+        201
+      )
+      const second = expectOk(
+        await tn.owner.api.post<SalesReturnDto>(base(tn.org.id), {
+          json: returnBody(tn.deliveryId, [lineInput(tn.deliveryLineId, { quantity: "2" })]),
+        }),
+        201
+      )
+      const [a, b] = await Promise.all([
+        tn.owner.api.post(`${base(tn.org.id)}/${first.id}/post`),
+        tn.owner.api.post(`${base(tn.org.id)}/${second.id}/post`),
+      ])
+      expect([a.status, b.status].sort((x, y) => x - y)).toEqual([200, 409])
+      const refused = a.status === 409 ? a : b
+      expect((refused.body as { code?: string }).code).toBe(Code.SALES_RETURN_EXCEEDS_ALLOCATION)
+
+      // Two of the three units came back, never four.
+      const view = expectOk(
+        await tn.owner.api.get<ReturnableDeliveryLinesResponse>(returnableBase(tn.org.id, tn.deliveryId)),
+        200
+      )
+      const slice = view.lines
+        .find((l) => l.salesDeliveryLineId === tn.deliveryLineId)!
+        .allocations.find((x) => x.stockMovementLineId === issuedByLine.get(tn.deliveryLineId))!
+      expect(Number(slice.issuedBaseQty)).toBe(3)
+      expect(Number(slice.returnedBaseQty)).toBe(2)
+      expect(Number(slice.returnableBaseQty)).toBe(1)
     })
   })
 
