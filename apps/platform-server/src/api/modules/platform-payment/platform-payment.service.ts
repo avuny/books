@@ -1,4 +1,4 @@
-import { and, desc, eq } from "@avuny/db"
+import { and, desc, eq, ilike, lt, or } from "@avuny/db"
 import { platformSettings } from "@avuny/db"
 import {
   invoices,
@@ -122,15 +122,64 @@ const toDto = ({ meta, ...r }: Row): PlatformPayment => ({
   createdAt: r.createdAt.toISOString(),
 })
 
+const encodeCursor = (createdAt: Date, id: string) =>
+  Buffer.from(`${createdAt.toISOString()}|${id}`).toString("base64url")
+
+function decodeCursor(cursor: string): { createdAt: Date; id: string } | null {
+  try {
+    const [ts, id] = Buffer.from(cursor, "base64url").toString().split("|")
+    const createdAt = new Date(ts ?? "")
+    if (!id || Number.isNaN(createdAt.getTime())) return null
+    return { createdAt, id }
+  } catch {
+    return null
+  }
+}
+
+/** Payments, newest first, keyset paginated and searchable by organization (PA-R13). */
 export async function listPlatformPayments(
   db: DB,
   query: PlatformPaymentListQuery
 ): Promise<R<PlatformPaymentList>> {
+  const cursor = query.cursor ? decodeCursor(query.cursor) : null
+  if (query.cursor && !cursor)
+    return fail({ error: Code.INVALID_CURSOR, msg: "Invalid cursor" })
+
+  const term = query.search
+    ? `%${query.search.replace(/[\\%_]/g, "\\$&")}%`
+    : null
+  const conds = [
+    query.status ? eq(payments.status, query.status) : undefined,
+    term
+      ? or(ilike(organizations.name, term), ilike(organizations.code, term))
+      : undefined,
+    cursor
+      ? or(
+          lt(payments.createdAt, cursor.createdAt),
+          and(
+            eq(payments.createdAt, cursor.createdAt),
+            lt(payments.id, cursor.id)
+          )
+        )
+      : undefined,
+  ].filter((c) => c !== undefined)
+
   const rows = await rowsQuery(db)
-    .where(and(query.status ? eq(payments.status, query.status) : undefined))
-    .orderBy(desc(payments.createdAt))
-    .limit(query.limit)
-  return ok({ data: { items: rows.map(toDto) } })
+    .where(and(...conds))
+    .orderBy(desc(payments.createdAt), desc(payments.id))
+    .limit(query.limit + 1)
+
+  const page = rows.slice(0, query.limit)
+  const last = page[page.length - 1]
+  return ok({
+    data: {
+      items: page.map(toDto),
+      nextCursor:
+        rows.length > query.limit && last
+          ? encodeCursor(last.createdAt, last.id)
+          : null,
+    },
+  })
 }
 
 const getOne = async (db: DB, id: string) => {
