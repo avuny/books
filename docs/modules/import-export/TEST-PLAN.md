@@ -25,12 +25,12 @@ Rule: every phase adds tests before its gate; no phase gate passes on manual che
 | AC1 | perf: 1,000 item rows through the advance loop; assert each request under subrequest and time budget, counts sum (int) | 4, 7 |
 | AC2 | int: invalid row never calls the service (spy), appears in rejected CSV with row number, code, message | 4 |
 | AC3 | int: run job twice with the same file and `lock_key` or new job in UPSERT: zero new records (new-job UPSERT part: `import-roundtrip.int.test.ts`); external id unique constraint | 6 |
-| AC4 | int: fault injection between claim and finish (throw after service commit, before row DONE); retry yields exactly one record via external id/idempotency | 4 |
+| AC4 | int: fault injection between claim and finish (throw after service commit, before row DONE); retry yields exactly one record via external id/idempotency (`import-fault.int.test.ts`) | 4 |
 | AC5 | int + e2e: ambiguous party name blocks the row; reference map resolves; job proceeds | 6, 8 |
 | AC6 | int: user with `import:item` and no `create:item` cannot create an import job (`DATA_EXCHANGE_FORBIDDEN` at job creation, not per-row failures: `import-permissions.int.test.ts`); UPSERT also requires `update:item` | 7 |
 | AC7 | int: org A export never contains org B rows; field level permission omits cost fields | 5 |
 | AC8 | unit + int: neutralizer on CSV and XLSX output (`=`, `+`, `-`, `@`, tab, CR) | 5, 10 |
-| AC9 | int: export items CSV, re-import UPSERT, preview shows all UNCHANGED | 7 |
+| AC9 | int: export CSV, re-import UPSERT, preview shows all UNCHANGED and the execution summary agrees (`import-roundtrip.int.test.ts`, units; the item money-field round trip is not separately covered) | 7 |
 | AC10 | int: change mapping after validate, `start` returns `IMPORT_VALIDATION_STALE` (`import-stale.int.test.ts`) | 3, 4 |
 | AC11 | unit + int: template with header fingerprint reapplies to a second file | 6 |
 | AC12 | int: UPSERT with status, number, cost fields in the file is ignored or rejected by descriptor; assert unchanged in DB | 7 |
@@ -50,7 +50,7 @@ Rule: every phase adds tests before its gate; no phase gate passes on manual che
 | AC24 | int: download without auth 401, other org 404, expired 410 | 5 |
 | AC25 | unit: en/ar key parity test; e2e in RTL | every UI phase |
 | AC26 | int: forced internal failures return generic message, no stack (`import-error.int.test.ts`) | 4 |
-| AC27 | int: second job on same `lock_key` while PROCESSING returns `IMPORT_LOCKED` | 4 |
+| AC27 | int: second job on same `lock_key` while PROCESSING returns `IMPORT_LOCKED` (`import-lock.int.test.ts`) | 4 |
 | AC28 | int: remove permission mid-job, next advance sets PAUSED `PERMISSION_REVOKED` | 4 |
 | AC29 | perf: 50,000 row export, checksum equals independently computed hash | 15 (CSV first in 5 at 5,000) |
 | AC30 | CI docs check: PROGRESS.md and REGISTRY row updated in each phase PR (reviewer checklist) | all |

@@ -677,8 +677,29 @@
     {
       "idx": 96,
       "version": "7",
-      "when": 1796502487697,
-      "tag": "0096_hr_self_service",
+      "when": 1796511538395,
+      "tag": "0096_stock_movement_line_source_line",
+      "breakpoints": true
+    },
+    {
+      "idx": 97,
+      "version": "7",
+      "when": 1796548957163,
+      "tag": "0097_sales_return_line_allocation",
+      "breakpoints": true
+    },
+    {
+      "idx": 98,
+      "version": "7",
+      "when": 1796549510010,
+      "tag": "0098_module_overrides",
+      "breakpoints": true
+    },
+    {
+      "idx": 99,
+      "version": "7",
+      "when": 1796549542077,
+      "tag": "0099_hr_self_service",
       "breakpoints": true
     }
   ]

@@ -32,6 +32,7 @@ const storedLine = (o: Partial<StockMovementLine> = {}): StockMovementLine => ({
   id: "l1",
   orgId: ORG,
   movementId: "m1",
+  sourceLineId: null,
   lineNo: 1,
   itemId: ITEM,
   batchId: null,
@@ -282,6 +283,29 @@ describe("stockMovementService batches", () => {
     )
     t.batches.findForPosting.mockResolvedValue(
       new Map([[BATCH, { itemId: ITEM, status: "available", expiresOn: "2027-01-01" }]])
+    )
+  })
+
+  it("stores the source document line each movement line came from, and null when it is not given", async () => {
+    const SOURCE_LINE = "33333333-3333-4333-8333-333333333333"
+    const named = await t.service.post("u1", ORG, {
+      type: "opening",
+      lines: [{ itemId: ITEM, batchId: BATCH, toLocationId: BIN, quantity: "2", sourceLineId: SOURCE_LINE }],
+    })
+    expect(named).toMatchObject({ success: true })
+    expect(t.repository.insertLines).toHaveBeenCalledWith(
+      [expect.objectContaining({ lineNo: 1, quantity: "2", sourceLineId: SOURCE_LINE })],
+      expect.anything()
+    )
+    vi.mocked(t.repository.insertLines).mockClear()
+    const unnamed = await t.service.post("u1", ORG, {
+      type: "opening",
+      lines: [{ itemId: ITEM, batchId: BATCH, toLocationId: BIN, quantity: "1" }],
+    })
+    expect(unnamed).toMatchObject({ success: true })
+    expect(t.repository.insertLines).toHaveBeenCalledWith(
+      [expect.objectContaining({ lineNo: 1, quantity: "1", sourceLineId: null })],
+      expect.anything()
     )
   })
 

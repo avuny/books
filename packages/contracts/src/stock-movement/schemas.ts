@@ -44,6 +44,13 @@ export const StockMovementLineInputSchema = z.object({
   /** In the item's base unit; the posting module converts other units first. */
   quantity: quantitySchema,
   /**
+   * The line of the source document that caused this movement line. A posting that has document lines passes
+   * the id of the one it is moving stock for; one document line may produce several movement lines, one per
+   * physical allocation. The stock module stores it as given and does not validate what it points at: the
+   * posting owns that. Omitted means the allocation is unknown (older movements), never inferred.
+   */
+  sourceLineId: z.string().uuid().nullish(),
+  /**
    * Cost of stock coming in (inventory-costing SPEC R1 to R4). Optional in the schema for now; the
    * stock engine requires it on value-in lines in a later phase. Rejected values never default to 0.
    */

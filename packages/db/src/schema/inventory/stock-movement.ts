@@ -110,6 +110,15 @@ export const stockMovementLines = pgTable(
         fromLocationId: uuid("from_location_id").notNull(),
         toLocationId: uuid("to_location_id").notNull(),
         quantity: quantity("quantity").notNull(),
+        /**
+         * The line of the source document that caused this movement line: a delivery line today, a purchase
+         * line and others later. One source line produces one movement line per physical allocation (a batch
+         * slice), so it is not unique here, and it is not a foreign key because the source is polymorphic
+         * across modules - the same reason stock_movements.source_type / source_id are not.
+         * Null on movements posted before it existed: the allocation is then unknown, and a reader must say so
+         * rather than infer it from line order.
+         */
+        sourceLineId: uuid("source_line_id"),
         ...timestamps(),
     },
     (t) => [
@@ -144,6 +153,9 @@ export const stockMovementLines = pgTable(
         index("ix_stock_movement_line_batch")
             .on(t.orgId, t.batchId)
             .where(sql`${t.batchId} is not null`),
+        index("ix_stock_movement_line_org_source_line")
+            .on(t.orgId, t.sourceLineId)
+            .where(sql`${t.sourceLineId} is not null`),
         index("ix_stock_movement_line_from").on(t.orgId, t.fromLocationId, t.itemId),
         index("ix_stock_movement_line_to").on(t.orgId, t.toLocationId, t.itemId),
         check("ck_stock_movement_line_quantity", sql`${t.quantity} > 0`),

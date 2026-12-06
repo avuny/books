@@ -505,6 +505,7 @@ export function createDataExchangeService(deps: DataExchangeServiceDeps) {
       }
       const existing = (await deps.existingKeys?.(job.entity, orgId)) ?? new Set<string>()
       const matchIds = (await deps.matchIds?.(job.entity, orgId)) ?? undefined
+      const existingValues = (await deps.existingUpdatableValues?.(job.entity, orgId)) ?? undefined
       const referenceIndexes: Record<string, ReferenceIndex> = {}
       const ownIndex = await deps.referenceIndex?.(job.entity, orgId)
       if (ownIndex) referenceIndexes[job.entity] = ownIndex
@@ -529,6 +530,7 @@ export function createDataExchangeService(deps: DataExchangeServiceDeps) {
           currencyExponent,
           externalIds: ownIndex?.external,
           matchIds,
+          existingValues,
         })
         if (r.action !== "REJECT") seen.add(r.key)
         return { id: row.id, ...r }
@@ -618,9 +620,37 @@ export function createDataExchangeService(deps: DataExchangeServiceDeps) {
       if (job.status !== "PROCESSING") return failWith(Err.IMPORT_INVALID_STATE)
 
       const claimed = await repo.claimRows(orgId, jobId, ADVANCE_CHUNK, LEASE_SECONDS)
+      // Crash recovery (import.md "Crash recovery", R10): a reclaimed row (attempt > 1) whose
+      // external id is already recorded was written by the interrupted attempt, so re-running it
+      // would hit the external id unique constraint. Mark it DONE with the found reference and
+      // flag it RECOVERED instead of re-writing it. A row validated as CREATE can only meet an
+      // already-recorded external id from this job's own earlier attempt: validation matches a
+      // known external id as an update, never a create.
+      const reclaimed = claimed.filter((r) => r.attempt > 1)
+      const recoveredIndex = reclaimed.length > 0 ? (await deps.referenceIndex?.(job.entity, orgId))?.external : undefined
       const results: RowExecution[] = []
       for (const row of claimed) {
-        const action = row.action === "UPDATE" ? "UPDATE" : "CREATE"
+        const action = row.action === "UNCHANGED" ? "UNCHANGED" : row.action === "UPDATE" ? "UPDATE" : "CREATE"
+        if (action === "UNCHANGED") {
+          // A no-change update skips the write entirely: no service call, no activity event, no
+          // `updated_at` bump, and no external id recording (import.md "Upsert update rules", AC9).
+          results.push({ id: row.id, ok: true, action, resultEntity: job.entity, issues: [] })
+          continue
+        }
+        const rawExt = (row.input as Record<string, unknown> | null)?.externalId
+        const extId = typeof rawExt === "string" ? rawExt.trim() : ""
+        const recoveredId = extId && row.attempt > 1 ? recoveredIndex?.get(extId)?.[0] : undefined
+        if (recoveredId) {
+          results.push({
+            id: row.id,
+            ok: true,
+            action,
+            resultEntity: job.entity,
+            resultId: recoveredId,
+            issues: [{ field: null, code: "IMPORT_RECOVERED", severity: "warning" }],
+          })
+          continue
+        }
         let out: WriteOutcome
         try {
           out = await writer({ actorId, orgId, jobId, sourceSystem: job.sourceSystem }, action, (row.input ?? {}) as Record<string, unknown>)

@@ -13,8 +13,11 @@ Decisions are answered and EMAIL-P0-02 repository verification is
 done (2026-12-05, below; spec PR #781 merged, merge commit
 `fcbafcee`). Next: EMAIL-P1, which waits on the user's post-warning
 local-clone go-ahead. Go-live additionally waits on the owner DNS
-records (D-EMAIL-2). Support ticketing (D-CRM-11b) is next after
-email; do not start it in parallel.
+records (D-EMAIL-2). P1 execution detail (per-task plan,
+dependency map, migration-risk note, test matrix) is prepared in
+IMPLEMENTATION-PLAN §5A under the 2026-12-06 owner checkpoint;
+implementation remains held. Support ticketing (D-CRM-11b) is
+next after email; do not start it in parallel.
 
 ## Status board
 

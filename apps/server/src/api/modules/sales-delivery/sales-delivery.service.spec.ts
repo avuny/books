@@ -236,6 +236,25 @@ describe("SalesDeliveryService", () => {
     const ok = await service().post(actorId, orgId, short.id)
     expect(ok.success).toBe(true)
     expect(movements[0].lines).toHaveLength(2)
+    // Every slice line names the delivery line that caused it, so a return can find the allocation (Q8).
+    expect(movements[0].lines.map((l: any) => l.sourceLineId)).toEqual([short.lines[0]!.id, short.lines[0]!.id])
+  })
+
+  it("names the delivery line on each batch slice, one movement line per allocation (Q8)", async () => {
+    picks = [
+      { sourceLineId: soLineId, batchId: "11111111-1111-4111-8111-111111111111", baseQty: "3" },
+      { sourceLineId: soLineId, batchId: "22222222-2222-4222-8222-222222222222", baseQty: "1" },
+    ]
+    const d = await draft("4")
+    const res = await service().post(actorId, orgId, d.id)
+    expect(res.success).toBe(true)
+    expect(movements[0].lines).toHaveLength(2)
+    expect(
+      movements[0].lines.map((l: any) => ({ batchId: l.batchId, sourceLineId: l.sourceLineId }))
+    ).toEqual([
+      { batchId: "11111111-1111-4111-8111-111111111111", sourceLineId: d.lines[0]!.id },
+      { batchId: "22222222-2222-4222-8222-222222222222", sourceLineId: d.lines[0]!.id },
+    ])
   })
 
   it("aborts with COST_UNAVAILABLE when layers cannot cover the quantity", async () => {

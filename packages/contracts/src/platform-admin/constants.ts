@@ -73,6 +73,8 @@ export const PLATFORM_AUDIT_ACTIONS = {
   BA_ASSIGNMENT_REMOVED: "ba_assignment_removed",
   BA_ASSIGNMENT_PRIMARY_CHANGED: "ba_assignment_primary_changed",
   BA_ASSIGNMENT_MIGRATED: "ba_assignment_migrated",
+  BA_ASSIGNMENT_BACKFILLED: "ba_assignment_backfilled",
+  BA_ASSIGNMENT_BACKFILL_ROLLED_BACK: "ba_assignment_backfill_rolled_back",
   BA_ASSIGNMENT_ROLLED_BACK: "ba_assignment_rolled_back",
   LEGAL_DETAILS_UPDATED: "legal_details_updated",
 } as const

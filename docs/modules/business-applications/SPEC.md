@@ -239,7 +239,7 @@ Application keys and mode IDs are stable and never reused after retirement. Mode
 
 ### 6.3 Publish and rollout
 
-Publishing does not silently change orgs pinned to older versions. Preview shows affected orgs, changed modules/modes/widgets, stale preferences/role grants and fallback. Organization rollout is separate, explicit, audited and reversible. Rollback re-pins prior version; it does not delete data or rerun business seeds.
+Publishing does not silently change orgs pinned to older versions. Preview shows affected orgs, changed modules/modes/widgets, stale preferences/role grants and fallback. Organization rollout is separate, explicit, audited and reversible. Rollback re-pins prior version; it does not delete data or rerun business seeds. Rolling back an application to an older published version is a separate follow-up: it clones the chosen published version into a new draft and publishes it as the next version number. Published history is never mutated or renumbered.
 
 ## 7. Organization assignments
 

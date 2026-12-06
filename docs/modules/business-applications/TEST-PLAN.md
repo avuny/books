@@ -48,7 +48,7 @@ Standard: docs/TESTING-PLAN.md section 4 and docs/TESTING.md. Acceptance criteri
 - Platform permissions, anti-escalation and audit cover each mutation.
 - Invalid child rows roll back the publish transaction.
 
-**P2 evidence (#733, merged):** published immutability, publish numbering, failed-publish report, conditional publish/retire, snapshot pin and `CATALOG_SNAPSHOT_MISSING` are covered by `platform-business-application.service.int.test.ts`; validator and retired-row cases by `packages/contracts/src/platform-admin/business-applications.test.ts`; 401/403 for all 21 routes by the route-access suite. **Not covered yet:** rollback to a previous published version (no flow exists) and seeded sample definitions (see PROGRESS verification log).
+**P2 evidence (#733, merged):** published immutability, publish numbering, failed-publish report, conditional publish/retire, snapshot pin and `CATALOG_SNAPSHOT_MISSING` are covered by `platform-business-application.service.int.test.ts`; validator and retired-row cases by `packages/contracts/src/platform-admin/business-applications.test.ts`; 401/403 for all 21 routes by the route-access suite. **Not covered yet:** rollback to a previous published version (owner answer 2026-12-05: a separate follow-up after #734 slice 2; it clones the chosen old published version into a new draft and publishes it as the next version, never mutating or renumbering history; tests must assert the old version is unchanged and the new number is max+1) and the General Business definition (the only data-backed default; Gym and Dental are not seeded, BA-D8).
 
 ## 4. Organization assignment and migration tests (P3)
 
@@ -59,6 +59,8 @@ Standard: docs/TESTING-PLAN.md section 4 and docs/TESTING.md. Acceptance criteri
 - Apply idempotent and preserves subscriptions, entitlements, users, custom roles, statements and business records.
 - Rollback re-pins previous versions and does not delete business/module data.
 - Rollout preview identifies affected orgs and stale references.
+
+**P3 evidence (#734):** one-primary index, same-application pin FK and removed-not-primary check: `organization-assignment.schema.int.test.ts`. Published-pin rule, first-primary, primary move under concurrent writers, remove rules, audit, organization isolation: `organization-assignment.service.int.test.ts`. Preview, dry-run, partial migrate, rollback, soft-deleted organizations: `organization-rollout.service.int.test.ts`. Dry-run, idempotent apply, never overwrite, rollback keeps modified rows: `organization-backfill.service.int.test.ts`. Fallback order: `business-application-fallback.test.ts`. **Not covered yet:** backfill against a real General Business version composed in the editor, any production run, and the tenant API (#736). Assignment changes leaving the organization, entitlements, modules, features and usage counters unchanged, and 401 for tenant-style credentials on all five assignment routes: `organization-assignment.isolation.int.test.ts` (PR #852).
 
 ## 5. Dynamic RBAC tests (P4)
 

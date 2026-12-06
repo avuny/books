@@ -71,7 +71,10 @@ test.describe("item categories import update mode (real browser, real API, real 
         rejected = (await import("node:fs")).readFileSync(path, "utf8")
       }
       const report = main + "\n--- rejected rows ---\n" + rejected
-      expect(report).toContain(fill(t("import.run.updated"), { count: 2 }))
+      // The changed description updates; the blank-cell row is a no-change match and
+      // counts as unchanged (AC9).
+      expect(report).toContain(fill(t("import.run.updated"), { count: 1 }))
+      expect(report).toContain(fill(t("import.run.unchanged"), { count: 1 }))
       expect(report).toContain(
         fill(t("import.run.created"), { count: mode === "UPSERT" ? 1 : 0 })
       )

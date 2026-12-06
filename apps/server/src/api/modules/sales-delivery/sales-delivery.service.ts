@@ -298,6 +298,9 @@ export function createSalesDeliveryService(deps: SalesDeliveryServiceDeps) {
                 batchId: m.batchId ?? undefined,
                 fromLocationId: m.locationId,
                 quantity: m.qty,
+                // The delivery line that caused this slice. One delivery line split across batches becomes
+                // several movement lines, each naming it (Q8: the allocation must stay identifiable).
+                sourceLineId: m.lineId,
               })),
             },
             tx,
