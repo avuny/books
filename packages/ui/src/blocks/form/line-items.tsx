@@ -279,7 +279,7 @@ export function LineItems<
                         disabled || (fields.length === 1 && !isItemSelected)
                       }
                       onClick={() => handleRemove(index)}
-                      className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                      className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive-text"
                     >
                       <Trash2 className="size-4" />
                     </Button>

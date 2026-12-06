@@ -13,7 +13,9 @@
 
 @theme inline {
   --font-heading: var(--font-sans);
-  --font-sans: 'Geist Variable', 'Noto Sans Arabic Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-sans:
+    "Geist Variable", "Noto Sans Arabic Variable", ui-sans-serif, system-ui,
+    sans-serif;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -31,6 +33,9 @@
   --color-input: var(--input);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-hover: var(--destructive-hover);
+  --color-destructive-text: var(--destructive-text);
   --color-success-foreground: var(--success-foreground);
   --color-success: var(--success);
   --color-warning-foreground: var(--warning-foreground);
@@ -65,11 +70,21 @@
    layers (menus, popovers, dialogs) get real ambient shadow. All ink-tinted. */
 @theme {
   --shadow-2xs: 0 1px 0 0 oklch(0.2 0.04 276 / 0.04);
-  --shadow-xs: 0 1px 1px 0 oklch(0.2 0.04 276 / 0.04), 0 1px 2px 0 oklch(0.2 0.04 276 / 0.04);
-  --shadow-sm: 0 1px 2px 0 oklch(0.2 0.04 276 / 0.05), 0 2px 6px -1px oklch(0.2 0.04 276 / 0.05);
-  --shadow-md: 0 2px 4px -1px oklch(0.2 0.04 276 / 0.05), 0 8px 16px -4px oklch(0.2 0.04 276 / 0.08);
-  --shadow-lg: 0 4px 8px -2px oklch(0.2 0.04 276 / 0.06), 0 16px 32px -8px oklch(0.2 0.04 276 / 0.12);
-  --shadow-xl: 0 8px 16px -4px oklch(0.2 0.04 276 / 0.07), 0 28px 48px -12px oklch(0.2 0.04 276 / 0.16);
+  --shadow-xs:
+    0 1px 1px 0 oklch(0.2 0.04 276 / 0.04),
+    0 1px 2px 0 oklch(0.2 0.04 276 / 0.04);
+  --shadow-sm:
+    0 1px 2px 0 oklch(0.2 0.04 276 / 0.05),
+    0 2px 6px -1px oklch(0.2 0.04 276 / 0.05);
+  --shadow-md:
+    0 2px 4px -1px oklch(0.2 0.04 276 / 0.05),
+    0 8px 16px -4px oklch(0.2 0.04 276 / 0.08);
+  --shadow-lg:
+    0 4px 8px -2px oklch(0.2 0.04 276 / 0.06),
+    0 16px 32px -8px oklch(0.2 0.04 276 / 0.12);
+  --shadow-xl:
+    0 8px 16px -4px oklch(0.2 0.04 276 / 0.07),
+    0 28px 48px -12px oklch(0.2 0.04 276 / 0.16);
   --shadow-2xl: 0 32px 64px -16px oklch(0.2 0.04 276 / 0.28);
 
   --default-transition-duration: 180ms;
@@ -101,7 +116,7 @@
    Slate (neutral)   → l: 0.42   c: 0.03   h: 265
    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
 :root {
-  --brand-l: 0.50;
+  --brand-l: 0.5;
   --brand-c: 0.19;
   --brand-h: 276;
 
@@ -123,21 +138,26 @@
   --muted: oklch(0.966 0.006 var(--neutral-h));
   --muted-foreground: oklch(0.515 0.026 var(--neutral-h));
   --border: oklch(0.925 0.008 var(--neutral-h));
-  --input: oklch(0.900 0.010 var(--neutral-h));
+  --input: oklch(0.9 0.01 var(--neutral-h));
   --radius: 0.5rem;
 
   /* ── Status colours (badges, alerts, toasts) ── */
   --destructive: oklch(0.575 0.215 25);
+  /* Solid destructive fills carry their own label colour, and the tinted label has a darker
+     text token so the /10 and capped /15 tints clear 4.5:1 (#843). */
+  --destructive-foreground: oklch(1 0 0);
+  --destructive-hover: oklch(0.52 0.215 25);
+  --destructive-text: oklch(0.5 0.215 25);
   --success: oklch(0.52 0.115 158);
-  --success-foreground: oklch(0.985 0.010 158);
-  --warning: oklch(0.80 0.15 78);
+  --success-foreground: oklch(0.985 0.01 158);
+  --warning: oklch(0.8 0.15 78);
   --warning-foreground: oklch(0.28 0.06 65);
   --info: oklch(0.55 0.12 240);
   --info-foreground: oklch(0.985 0.005 240);
 
   /* ── Charts: brand first, then hues spaced for colour-blind legibility ── */
   --chart-1: oklch(var(--brand-l) var(--brand-c) var(--brand-h));
-  --chart-2: oklch(0.62 0.10 190);
+  --chart-2: oklch(0.62 0.1 190);
   --chart-3: oklch(0.78 0.15 80);
   --chart-4: oklch(0.62 0.18 350);
   --chart-5: oklch(0.64 0.12 235);
@@ -147,21 +167,29 @@
   /* Hover/pressed shade for the primary treatment. Solid, not an opacity of --primary:
      an 80% alpha over a light surface measured 4.04:1 against white label text, below AA
      (issue #731). This is the same hue 0.03 darker, which measures 7.10:1 here. */
-  --primary-hover: oklch(calc(var(--brand-l) - 0.03) var(--brand-c) var(--brand-h));
+  --primary-hover: oklch(
+    calc(var(--brand-l) - 0.03) var(--brand-c) var(--brand-h)
+  );
   --primary-foreground: oklch(0.99 0 0);
   --accent: oklch(0.955 calc(var(--brand-c) * 0.11) var(--brand-h));
-  --accent-foreground: oklch(calc(var(--brand-l) - 0.14) calc(var(--brand-c) * 0.90) var(--brand-h));
-  --ring: oklch(calc(var(--brand-l) + 0.14) calc(var(--brand-c) * 0.80) var(--brand-h));
+  --accent-foreground: oklch(
+    calc(var(--brand-l) - 0.14) calc(var(--brand-c) * 0.9) var(--brand-h)
+  );
+  --ring: oklch(
+    calc(var(--brand-l) + 0.14) calc(var(--brand-c) * 0.8) var(--brand-h)
+  );
 
   /* ── Sidebar ── deep ink, the one dark surface in light mode ── */
   --sidebar: oklch(0.195 0.034 var(--neutral-h));
-  --sidebar-foreground: oklch(0.94 0.010 var(--neutral-h));
-  --sidebar-primary: oklch(calc(var(--brand-l) + 0.065) calc(var(--brand-c) * 0.95) var(--brand-h));
+  --sidebar-foreground: oklch(0.94 0.01 var(--neutral-h));
+  --sidebar-primary: oklch(
+    calc(var(--brand-l) + 0.065) calc(var(--brand-c) * 0.95) var(--brand-h)
+  );
   --sidebar-primary-foreground: oklch(0.99 0 0);
   --sidebar-accent: oklch(0.27 0.045 var(--neutral-h));
   --sidebar-accent-foreground: oklch(0.985 0.004 var(--neutral-h));
   --sidebar-border: oklch(1 0 0 / 8%);
-  --sidebar-ring: oklch(0.70 0.15 var(--brand-h));
+  --sidebar-ring: oklch(0.7 0.15 var(--brand-h));
 
   /* Prefer a light sidebar? Replace the block above with:
     --sidebar:                    oklch(0.972 0.005 var(--neutral-h));
@@ -176,7 +204,7 @@
 }
 
 .dark {
-  --brand-l: 0.50;
+  --brand-l: 0.5;
   --brand-c: 0.19;
   --brand-h: 276;
 
@@ -198,6 +226,10 @@
 
   /* ── Status colours ── */
   --destructive: oklch(0.685 0.19 22);
+  /* Dark-mode destructive is a bright red: white on it is 3.00:1, so the label is dark ink. */
+  --destructive-foreground: oklch(0.2 0.02 22);
+  --destructive-hover: oklch(0.75 0.19 22);
+  --destructive-text: oklch(0.78 0.17 22);
   --success: oklch(0.72 0.15 158);
   --success-foreground: oklch(0.18 0.04 158);
   --warning: oklch(0.82 0.14 80);
@@ -206,30 +238,42 @@
   --info-foreground: oklch(0.18 0.03 240);
 
   /* ── Charts ── */
-  --chart-1: oklch(calc(var(--brand-l) + 0.10) calc(var(--brand-c) * 0.85) var(--brand-h));
-  --chart-2: oklch(0.70 0.10 190);
-  --chart-3: oklch(0.80 0.13 80);
+  --chart-1: oklch(
+    calc(var(--brand-l) + 0.1) calc(var(--brand-c) * 0.85) var(--brand-h)
+  );
+  --chart-2: oklch(0.7 0.1 190);
+  --chart-3: oklch(0.8 0.13 80);
   --chart-4: oklch(0.67 0.15 350);
   --chart-5: oklch(0.72 0.11 235);
 
   /* ── Brand-derived tokens (dark mode) ── */
-  --primary: oklch(calc(var(--brand-l) + 0.04) calc(var(--brand-c) * 0.95) var(--brand-h));
+  --primary: oklch(
+    calc(var(--brand-l) + 0.04) calc(var(--brand-c) * 0.95) var(--brand-h)
+  );
   /* 0.03 darker than --primary here too, which measures 5.92:1 against white label text. */
-  --primary-hover: oklch(calc(var(--brand-l) + 0.01) calc(var(--brand-c) * 0.95) var(--brand-h));
+  --primary-hover: oklch(
+    calc(var(--brand-l) + 0.01) calc(var(--brand-c) * 0.95) var(--brand-h)
+  );
   --primary-foreground: oklch(0.99 0 0);
   --accent: oklch(0.285 calc(var(--brand-c) * 0.26) var(--brand-h));
-  --accent-foreground: oklch(calc(var(--brand-l) + 0.36) calc(var(--brand-c) * 0.35) var(--brand-h));
-  --ring: oklch(calc(var(--brand-l) + 0.17) calc(var(--brand-c) * 0.85) var(--brand-h));
+  --accent-foreground: oklch(
+    calc(var(--brand-l) + 0.36) calc(var(--brand-c) * 0.35) var(--brand-h)
+  );
+  --ring: oklch(
+    calc(var(--brand-l) + 0.17) calc(var(--brand-c) * 0.85) var(--brand-h)
+  );
 
   /* ── Sidebar ── recessed below the canvas, like the light-mode ink ── */
   --sidebar: oklch(0.135 0.022 var(--neutral-h));
   --sidebar-foreground: oklch(0.95 0.006 var(--neutral-h));
-  --sidebar-primary: oklch(calc(var(--brand-l) + 0.065) calc(var(--brand-c) * 0.95) var(--brand-h));
+  --sidebar-primary: oklch(
+    calc(var(--brand-l) + 0.065) calc(var(--brand-c) * 0.95) var(--brand-h)
+  );
   --sidebar-primary-foreground: oklch(0.99 0 0);
   --sidebar-accent: oklch(0.235 0.038 var(--neutral-h));
   --sidebar-accent-foreground: oklch(0.985 0.004 var(--neutral-h));
   --sidebar-border: oklch(1 0 0 / 8%);
-  --sidebar-ring: oklch(0.70 0.15 var(--brand-h));
+  --sidebar-ring: oklch(0.7 0.15 var(--brand-h));
 }
 
 @layer base {
@@ -271,7 +315,6 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-
     *,
     ::before,
     ::after {
@@ -292,13 +335,13 @@
 
 @utility app-scrollbar {
   scrollbar-width: thin;
-  scrollbar-color: color-mix(in oklab, var(--foreground) 22%, transparent) transparent;
+  scrollbar-color: color-mix(in oklab, var(--foreground) 22%, transparent)
+    transparent;
   scrollbar-gutter: stable;
 }
 
 /* WebKit fallback for browsers without scrollbar-color. */
 @supports not (scrollbar-color: auto) {
-
   .sidebar-scrollbar::-webkit-scrollbar,
   .app-scrollbar::-webkit-scrollbar {
     width: 6px;
