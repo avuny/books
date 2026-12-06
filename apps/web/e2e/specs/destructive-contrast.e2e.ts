@@ -10,15 +10,18 @@ import { seedAdjustmentWithDifference } from "../support/inventory-adjustment.ts
  * Destructive text on the destructive tints failed AA in both themes, worst on hover and focus.
  * The fix makes destructive action controls solid with their own label token and keeps tinted
  * labels on a capped tint with a darker text token. This spec captures the action controls the
- * owner asked to see (the destructive Delete button on a document, and the destructive confirm in
- * the delete dialog), resting and hovered, in English and Arabic, light and dark, desktop and phone
- * width, and it asserts the fill is solid rather than an alpha of --destructive, which is exactly
- * the defect: a `/10` or `/20` fill composites toward the page and loses contrast.
+ * owner asked to see (the destructive Delete button on a document, the destructive confirm in the
+ * delete dialog, and the destructive Delete item in a row's action menu), resting and hovered, in
+ * English and Arabic, light and dark, desktop and phone width, and it asserts the fill is solid
+ * rather than an alpha of --destructive, which is exactly the defect: a `/10` or `/20` fill
+ * composites toward the page and loses contrast.
  *
- * The tinted states (badge, attachment error label, menu item focus, row-remove hover) are covered
+ * The menu item is the one tinted state that is reachable from the seeded app, so it is
+ * photographed here: it rests on the popup surface in `--destructive-text` and fills solid on
+ * hover. The other tinted states (badge, attachment error label, row-remove hover) are covered
  * numerically by `packages/ui/src/styles/destructive-contrast.test.ts`, which reads the tokens and
- * composites the real alpha over every surface they sit on. They are not reachable from the seeded
- * app without a failed attachment upload, so they are asserted rather than photographed.
+ * composites the real alpha over every surface they sit on; they need a failed attachment upload
+ * to reach, so they are asserted rather than photographed.
  */
 const desktop = { width: 1440, height: 900 }
 const mobile = { width: 390, height: 844 }
@@ -54,6 +57,9 @@ async function attach(
 
 const background = (locator: Locator) =>
   locator.evaluate((el) => getComputedStyle(el).backgroundColor)
+
+const foreground = (locator: Locator) =>
+  locator.evaluate((el) => getComputedStyle(el).color)
 
 /** `rgb(r, g, b)` means a solid fill; `rgba(r, g, b, a)` with a < 1 is the defect #843 fixed. */
 /**
@@ -122,6 +128,51 @@ async function capturePair(
     hovered,
     `hover changes the destructive background (${name})`
   ).not.toBe(resting)
+}
+
+/**
+ * Captures the row action menu with its destructive item, resting and hovered, and fails when the
+ * hover changes nothing: the item rests as a tinted label on the popup surface and fills solid on
+ * hover, so the computed background and text colour must both move. The AA numbers for those two
+ * states are asserted in the styles unit test; this is the picture of them.
+ */
+async function captureMenuItem(
+  page: Page,
+  testInfo: TestInfo,
+  name: string,
+  item: Locator
+) {
+  await expect(item).toBeVisible(BOOT)
+  const menu = page.getByRole("menu")
+  await expect(menu).toBeVisible(BOOT)
+  const box = await menu.boundingBox()
+  expect(box, `${name}: the action menu has a box`).not.toBeNull()
+
+  const pad = 16
+  const clip = {
+    x: Math.max(0, box!.x - pad),
+    y: Math.max(0, box!.y - pad),
+    width: box!.width + pad * 2,
+    height: box!.height + pad * 2,
+  }
+
+  const resting = `${await background(item)} on ${await foreground(item)}`
+  await attach(page, testInfo, `${name}-menu`, clip)
+
+  await item.hover()
+  await page.waitForTimeout(400)
+  const hovered = `${await background(item)} on ${await foreground(item)}`
+
+  await attach(page, testInfo, `${name}-menu-delete-hover`, clip)
+  await attach(page, testInfo, `${name}-menu-page`)
+
+  testInfo.annotations.push({
+    type: "destructive-menu-colours",
+    description: `${name}: resting ${resting}, hovered ${hovered}`,
+  })
+  expect(hovered, `hover changes the destructive menu item (${name})`).not.toBe(
+    resting
+  )
 }
 
 for (const v of variants) {
@@ -196,6 +247,35 @@ for (const v of variants) {
         testInfo,
         `delete-dialog-confirm-${v.name}`,
         dialog.getByRole("button", { name: t("actions.delete"), exact: true })
+      )
+    })
+
+    test("row action menu, destructive delete item", async ({
+      signedInPage: page,
+      request,
+      account,
+    }, testInfo) => {
+      const org = await createOrganization(request, account)
+      const adjustment = await seedAdjustmentWithDifference(
+        request,
+        account,
+        org.id
+      )
+      await page.goto(`/organization/${org.id}/inventory-adjustments`)
+
+      // The row's "⋮" button is labelled with the view action and the adjustment number.
+      const trigger = page.getByRole("button", {
+        name: `${t("actions.view")} ${adjustment.adjustmentNumber}`,
+        exact: true,
+      })
+      await expect(trigger).toBeVisible(BOOT)
+      await trigger.click()
+
+      await captureMenuItem(
+        page,
+        testInfo,
+        `row-menu-delete-${v.name}`,
+        page.getByRole("menuitem", { name: t("actions.delete"), exact: true })
       )
     })
   })
