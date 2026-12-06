@@ -11,7 +11,15 @@ Resume protocol: 1) read AGENTS.md files, README, SPEC sections 1 to 4 and 9, th
 Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
 
 ## Next action
-> **Phase 2 is open, at the design step.** The owner answered Q8 on 2026-12-06 and lifted the hold, with conditions: the stock movement must preserve the actual FIFO allocation, a partial return must be able to name the specific original outbound allocation rather than the delivery line, and a legacy delivery without provenance must refuse a return rather than guess. The design that meets those is `PHASE-2-DESIGN.md`, and it lands as a plan PR before any phase 2 code. Both earlier gates are cleared: Bot-001 confirmed #99 on #99 (comment 7443039846), and Q8 is answered. Both preparation pieces are merged and are not posting: #805 (the engine takes a stated inherited value, P0-02, `1286b977`) and #806 (the R13 cost rule as one tested function, `53754058`).
+
+> **Phase 2 is written; what is left is review and a decision that is not mine.** The posting and reversal path, the
+> allocation link and the tests for every phase 2 row are done. #840 (`18fa16bb`) and #841 (`2661a860`) are in `dev`;
+> they were merged on 2026-12-06 by the fleet account on an approval that is unverified and under review, so whether
+> their migrations stay in `dev` is the owner's decision and not something this branch acts on. #848 (piece 3, rebased
+> onto `dev` at `46ea6350`, no migration files) and #859 (its tests, test-only) are open and green.
+>
+> What is *not* done and must not be started without the owner: anything past phase 2, any promotion, and gate 6.
+> The one gap left inside phase 2 is a burst of more than two concurrent posts, deliberately not written.
 
 ## Status board
 | Phase | Title | Gate | Status |
@@ -74,21 +82,19 @@ None.
 | 2026-12-05 | Phase 1 merged | PR #802 head `69fd8349`, merged as `bfa20ab7` by Bot-001 at 14:43 UTC | CI & Deploy run 47529574614 success, Tests run 47529574638 success. The two failures on the earlier head `bde683b7` (run 47525815500 typecheck, run 47525815507 unit) were the sidebar permission map and the app-mode destination, both fixed on `87ada55e`; the module-gate failure Bot-001 found on `87ada55e` was fixed on `69fd8349` |
 | 2026-12-05 | Phase 1 schema in `dev` | `packages/db/drizzle/0093_sales_return.sql` and journal entry 93 on `dev` | merged with #802. Corrected 2026-12-05: dev's 0094 is `0094_org_business_applications` (#812) and #754 now takes `0095_hr_expenses`; the journal test (`packages/contracts/src/migration-journal.test.ts`) requires sequential `idx`, so 0093 could not be skipped |
 
-## Phase 2 plan and gates, 2026-12-05, updated 2026-12-06
+## Phase 2 plan and gates, 2026-12-05
 
-Phase 2 was held at its start line by the owner's checkpoint (#788 comment 7439900232). **Both gates are now cleared and the owner lifted the hold on 2026-12-06, with conditions recorded below.** The merged #795 rounding documentation was never that confirmation, and nothing here is a production release approval.
+Phase 2 is held at its start line by the owner's checkpoint (#788 comment 7439900232): no posting or reversal work until Bot-001 explicitly confirms the #99 costing dependency resolved and reviewed. The merged #795 rounding documentation is not that confirmation, and it is not a production release approval either.
 
 **Gate 1, #99, owned by Bot-001 and Bot-002.** #99 is still open. Its last required follow-up (state the round-half-up rule and record the 27-of-117 replay difference) merged as #795 (`2a266370`). What is still open on #99 and outside this module: the November 30 release-gate findings (27 of 117 read-only replay probes differ by +1 minor unit against the old truncating adapter, existing stock/layer mismatches un-repaired) and the post-release production sales smoke. Neither is a returns task, and neither is a phase 2 prerequisite in code terms; the owner's instruction makes Bot-001's explicit confirmation the gate.
 
-**Gate 2, Q8, answered by the owner on 2026-12-06: option 1, with conditions.** A nullable `stock_movement_lines.source_line_id` is approved. His conditions, in substance: the movement must preserve the actual FIFO allocation (two outbound lines for a delivery line split across batches, both referencing it); a partial return must identify the specific original outbound allocation, because a reference to the delivery line alone does not say which batch the returned units came from; the design must support several movement lines per delivery line, partial and multiple returns against the original allocations, correct restoration of batch quantities and historical cost, and no cumulative over-return; and legacy deliveries without provenance must refuse rather than guess. If the movement-line structure could not preserve individual FIFO allocations, an allocation relationship was to be introduced instead of assuming `source_line_id` alone solves it.
-
-**What the posting actually does, verified for the design:** it already writes one movement line per consumed batch slice, so the physical allocation is preserved; it drops the link to the delivery line at the `stockMovement.post` boundary, and both readers reconstruct it by position. The cost split is already per layer in `inventory_cost_allocations`. So no new allocation table is needed, and `PHASE-2-DESIGN.md` section 1 is the evidence. The design adds `source_line_id` on the movement line and `stock_movement_line_id` on the return line, which is what lets a partial return name the slice.
+**Gate 2, Q8, a decision for Bot-001.** A delivery line cannot reach the cost entries or layers it was issued from: `sales_delivery_lines` keeps `cost_amount` but no movement line, and `stock_movement_lines` has no source-line column. The two options are in the Q8 comment on #162 (asked 12:59 UTC, still unanswered): a nullable `source_line_id` on `stock_movement_lines` (recommended) or a movement line id on `sales_delivery_lines`. This gates the per batch cap and the inherited cost per line. The journal and value side does not need it.
 
 **Buildable the moment both clear, in this order:**
 
 1. `returnedCostMinor` (R13) is already written and tested: PR #806, contracts only.
 2. Post service: locks in R18 order, quantity re-check (R4, R6), the R13 value per line, journals R21 to R24 with `write_off_source_id` (P0-03), header and line stamps (R20), activity events, `post` and `reverse` routes.
-3. Stock side: the `sale_return` movement for RESTOCK lines and the engine receive with the stated value (P0-02, merged in #805 as `1286b977`), naming the outbound allocation through `stock_movement_lines.source_line_id` (Q8, answered). **Carried here from Bot-001's #805 review, so it is not lost:** the FIFO path caps a cost-entry-sourced inherited value but not a layer-sourced one (`sourceLayerIds` has no caller today); that cap belongs to this phase's stock-side PR, not to #805.
+3. Stock side: the `sale_return` movement for RESTOCK lines and the engine receive with the stated value (P0-02, merged in #805 as `1286b977`), which needs Q8 to name the source entry or layers. **Carried here from Bot-001's #805 review, so it is not lost:** the FIFO path caps a cost-entry-sourced inherited value but not a layer-sourced one (`sourceLayerIds` has no caller today); that cap belongs to this phase's stock-side PR, not to #805.
 4. Reverse (R26 to R29), the delivery-reverse guard (R30), and the Postgres integration tests in CI (P1-08 covers AC1, AC2, AC14, AC17, AC18; phase 2 adds AC3 to AC10, AC15, AC20, AC21).
 
 ## Phase 0 findings, 2026-12-05
