@@ -300,6 +300,34 @@ export const MODULES = {
   },
 
   // -- hr --------------------------------------------------------------------
+  // Employee self-service (HR-12, issue #471): the /me home. My HR is
+  // item #1 in the hr section (NAV.md §2 row 1), so this entry comes
+  // first, before employee. `read` has no event (read-only actions
+  // are never logged, REGISTRY.md §4). `request_change` logs
+  // `hr_self.change_requested` and `decide` logs
+  // `hr_self.change_decided` (H13, D-SS-1). The decider is never the
+  // requester (H12, HR_SELF_SELF_DECISION, 403); `decide` is
+  // grantable to HR Admin / HR Officer (D-HR-22). Icon `user` is in
+  // the web sidebar ICON_MAP
+  // (apps/web/src/features/organization/dashboard/org-dashboard-sidebar.tsx);
+  // `circle-user-round` / `user-round` are not mapped there, so they
+  // would render as the generic circle fallback — see NOTES.md.
+  hr_self: {
+    product: "hr_self_service",
+    sidebar: {
+      group: "hr",
+      icon: "user",
+      path: "/hr/me",
+      label: { en: "My HR", ar: "موارد بشرية الخاصة بي" },
+      requiresModuleEnabled: true,
+    },
+    actions: {
+      read: { permission: true },
+      request_change: { permission: true, event: "change_requested" },
+      decide: { permission: true, event: "change_decided" },
+    },
+  },
+
   // Employee (HR-01, issue #463): the first HR resource. `list` is a
   // distinct action (lead precedent). `terminate` is a grantable lifecycle
   // permission (D-EMP-4) with event `terminated`; TERMINATED is terminal.
