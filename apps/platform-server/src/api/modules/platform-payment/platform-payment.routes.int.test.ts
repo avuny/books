@@ -582,3 +582,214 @@ describe("bank details setting", () => {
     })
   })
 })
+
+/**
+ * A5-01a: when a gateway reports a payment failed, the panel has to be able to say why. The reason
+ * is kept on `payments.meta.providerFailure` and returned on the payment row.
+ */
+describe("failed payments keep the gateway's reason (A5-01a)", () => {
+  it("stores the reason from the event and returns it on the payment row", async () => {
+    const { cookie } = await signInSuperAdmin()
+    const seeded = await seedOrg()
+    try {
+      const { payment } = await seedPending(seeded, `fail-${seeded.tag}-1`)
+      await db
+        .update(payments)
+        .set({ provider: "fake", providerRef: `sess-${seeded.tag}` })
+        .where(eq(payments.id, payment.id))
+      const [ev] = await db
+        .insert(providerEvents)
+        .values({
+          provider: "fake",
+          eventId: `evt-fail-${seeded.tag}`,
+          type: "payment_failed",
+          outcome: "unmatched",
+          payload: {
+            type: "payment_failed",
+            eventId: `evt-fail-${seeded.tag}`,
+            providerPaymentRef: `sess-${seeded.tag}`,
+            occurredAt: new Date().toISOString(),
+            reason: "card_declined: insufficient funds",
+          },
+        })
+        .returning()
+
+      const applied = await post<{ outcome: string }>(
+        `/platform-provider-events/${ev!.id}/replay`,
+        undefined,
+        cookie
+      )
+      expect(applied.status, JSON.stringify(applied.body)).toBe(200)
+      expect(applied.body.data!.outcome).toBe("applied")
+
+      const list = await get<PlatformPaymentList>(
+        "/platform-payments?status=failed",
+        cookie
+      )
+      expect(list.status, JSON.stringify(list.body)).toBe(200)
+      const row = list.body.data!.items.find((i) => i.id === payment.id)
+      expect(row, "the failed payment is listed").toBeTruthy()
+      expect(row!.failureReason).toBe("card_declined: insufficient funds")
+      expect(row!.failedAt).toBeTruthy()
+
+      // The invoice stays open so the buyer can try again.
+      const [inv] = await db
+        .select()
+        .from(invoices)
+        .where(eq(invoices.id, payment.invoiceId))
+      expect(inv!.status).toBe("open")
+    } finally {
+      await db.delete(providerEvents).where(eq(providerEvents.provider, "fake"))
+      await seeded.cleanup()
+    }
+  })
+})
+
+/**
+ * A5-01a: the gateway's failure text is third-party input. It is bounded, flattened and stripped of
+ * credentials on the way in, so neither the stored row nor the API carries a key or a wall of text.
+ */
+describe("provider failure text is bounded and redacted (A5-01a)", () => {
+  it("cuts the reason to 300 characters and redacts a key the gateway echoed back", async () => {
+    const { cookie } = await signInSuperAdmin()
+    const seeded = await seedOrg()
+    try {
+      const { payment } = await seedPending(seeded, `fail-long-${seeded.tag}-1`)
+      await db
+        .update(payments)
+        .set({ provider: "fake", providerRef: `sess2-${seeded.tag}` })
+        .where(eq(payments.id, payment.id))
+      const reason = `card_declined: sk_live_abcd1234efgh5678 token=abc123 ${"padding ".repeat(200)}`
+      const [ev] = await db
+        .insert(providerEvents)
+        .values({
+          provider: "fake",
+          eventId: `evt-fail-long-${seeded.tag}`,
+          type: "payment_failed",
+          outcome: "unmatched",
+          payload: {
+            type: "payment_failed",
+            eventId: `evt-fail-long-${seeded.tag}`,
+            providerPaymentRef: `sess2-${seeded.tag}`,
+            occurredAt: new Date().toISOString(),
+            reason,
+          },
+        })
+        .returning()
+
+      const applied = await post<{ outcome: string }>(
+        `/platform-provider-events/${ev!.id}/replay`,
+        undefined,
+        cookie
+      )
+      expect(applied.status, JSON.stringify(applied.body)).toBe(200)
+      expect(applied.body.data!.outcome).toBe("applied")
+
+      const [row] = await db
+        .select()
+        .from(payments)
+        .where(eq(payments.id, payment.id))
+      const stored = (
+        row!.meta as {
+          providerFailure?: { reason?: string | null; truncated?: boolean }
+        }
+      ).providerFailure
+      expect(stored!.reason!.length).toBeLessThanOrEqual(300)
+      expect(stored!.reason!.endsWith("…")).toBe(true)
+      expect(stored!.truncated).toBe(true)
+      expect(stored!.reason).not.toContain("sk_live_")
+      expect(stored!.reason).not.toContain("abc123")
+      expect(stored!.reason).toContain("[redacted]")
+
+      const list = await get<PlatformPaymentList>(
+        "/platform-payments?status=failed",
+        cookie
+      )
+      expect(list.status, JSON.stringify(list.body)).toBe(200)
+      const dto = list.body.data!.items.find((i) => i.id === payment.id)
+      expect(dto!.failureReason!.length).toBeLessThanOrEqual(300)
+      expect(dto!.failureReason).not.toContain("sk_live_")
+      expect(dto!.failureReason).toContain("[redacted]")
+    } finally {
+      await db.delete(providerEvents).where(eq(providerEvents.provider, "fake"))
+      await seeded.cleanup()
+    }
+  })
+})
+
+/**
+ * A5-01b (PA-R13): the payments list pages server-side with a keyset cursor and searches by
+ * organization name or code, so the panel never loads the whole table.
+ */
+describe("payments list paging and search (A5-01b)", () => {
+  it("pages newest-first with a cursor, searches by organization, and refuses a bad cursor", async () => {
+    const { cookie } = await signInSuperAdmin()
+    const alpha = await seedOrg()
+    const beta = await seedOrg()
+    try {
+      const a1 = await seedPending(alpha, `pg-a1-${alpha.tag}`)
+      const a2 = await seedPending(alpha, `pg-a2-${alpha.tag}`)
+      const b1 = await seedPending(beta, `pg-b1-${beta.tag}`)
+      // Pin createdAt so the keyset order does not depend on how fast the seed ran.
+      const at = (h: number, m: number) =>
+        new Date(Date.UTC(2026, 11, 1, h, m, 0))
+      await db
+        .update(payments)
+        .set({ createdAt: at(9, 0) })
+        .where(eq(payments.id, a1.payment.id))
+      await db
+        .update(payments)
+        .set({ createdAt: at(9, 30) })
+        .where(eq(payments.id, a2.payment.id))
+      await db
+        .update(payments)
+        .set({ createdAt: at(10, 0) })
+        .where(eq(payments.id, b1.payment.id))
+
+      const first = await get<PlatformPaymentList>(
+        "/platform-payments?limit=2",
+        cookie
+      )
+      expect(first.status, JSON.stringify(first.body)).toBe(200)
+      expect(first.body.data!.items.map((i) => i.id)).toEqual([
+        b1.payment.id,
+        a2.payment.id,
+      ])
+      expect(first.body.data!.nextCursor).toBeTruthy()
+
+      const second = await get<PlatformPaymentList>(
+        `/platform-payments?limit=2&cursor=${encodeURIComponent(first.body.data!.nextCursor!)}`,
+        cookie
+      )
+      expect(second.status, JSON.stringify(second.body)).toBe(200)
+      expect(second.body.data!.items.map((i) => i.id)).toEqual([a1.payment.id])
+      expect(second.body.data!.nextCursor).toBeNull()
+
+      const byName = await get<PlatformPaymentList>(
+        `/platform-payments?search=${encodeURIComponent(`Org Test ${alpha.tag}`)}`,
+        cookie
+      )
+      expect(byName.status, JSON.stringify(byName.body)).toBe(200)
+      expect(byName.body.data!.items.map((i) => i.id).sort()).toEqual(
+        [a1.payment.id, a2.payment.id].sort()
+      )
+
+      const byCode = await get<PlatformPaymentList>(
+        `/platform-payments?search=${encodeURIComponent(beta.org.code)}`,
+        cookie
+      )
+      expect(byCode.status, JSON.stringify(byCode.body)).toBe(200)
+      expect(byCode.body.data!.items.map((i) => i.id)).toEqual([b1.payment.id])
+
+      const bad = await get<PlatformPaymentList>(
+        "/platform-payments?cursor=not-a-cursor",
+        cookie
+      )
+      expect(bad.status, JSON.stringify(bad.body)).toBe(422)
+      expect(bad.body.code).toBe("INVALID_CURSOR")
+    } finally {
+      await alpha.cleanup()
+      await beta.cleanup()
+    }
+  })
+})
