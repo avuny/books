@@ -1,0 +1,184 @@
+import type { Locator, Page, TestInfo } from "@playwright/test"
+import { expect, test } from "../fixtures.ts"
+import { createOrganization } from "../support/api.ts"
+import { copy, copyLocale } from "../support/copy.ts"
+import { seedAdjustmentWithDifference } from "../support/inventory-adjustment.ts"
+
+/**
+ * Destructive treatment evidence (#843).
+ *
+ * Destructive text on the destructive tints failed AA in both themes, worst on hover and focus.
+ * The fix makes destructive action controls solid with their own label token and keeps tinted
+ * labels on a capped tint with a darker text token. This spec captures the action controls the
+ * owner asked to see (the destructive Delete button on a document, and the destructive confirm in
+ * the delete dialog), resting and hovered, in English and Arabic, light and dark, desktop and phone
+ * width, and it asserts the fill is solid rather than an alpha of --destructive, which is exactly
+ * the defect: a `/10` or `/20` fill composites toward the page and loses contrast.
+ *
+ * The tinted states (badge, attachment error label, menu item focus, row-remove hover) are covered
+ * numerically by `packages/ui/src/styles/destructive-contrast.test.ts`, which reads the tokens and
+ * composites the real alpha over every surface they sit on. They are not reachable from the seeded
+ * app without a failed attachment upload, so they are asserted rather than photographed.
+ */
+const desktop = { width: 1440, height: 900 }
+const mobile = { width: 390, height: 844 }
+const BOOT = { timeout: 30_000 }
+
+const variants = [
+  { name: "en-light-desktop", locale: "en", theme: "light", viewport: desktop },
+  { name: "en-dark-desktop", locale: "en", theme: "dark", viewport: desktop },
+  { name: "ar-light-desktop", locale: "ar", theme: "light", viewport: desktop },
+  { name: "ar-dark-desktop", locale: "ar", theme: "dark", viewport: desktop },
+  { name: "en-light-mobile", locale: "en", theme: "light", viewport: mobile },
+  { name: "en-dark-mobile", locale: "en", theme: "dark", viewport: mobile },
+  { name: "ar-light-mobile", locale: "ar", theme: "light", viewport: mobile },
+  { name: "ar-dark-mobile", locale: "ar", theme: "dark", viewport: mobile },
+] as const
+
+const adjustmentCopy = (v: (typeof variants)[number]) =>
+  v.locale === "ar"
+    ? copyLocale("inventory-adjustment", "ar")
+    : copy("inventory-adjustment")
+
+async function attach(
+  page: Page,
+  testInfo: TestInfo,
+  name: string,
+  clip?: { x: number; y: number; width: number; height: number }
+) {
+  await testInfo.attach(name, {
+    body: await page.screenshot({ animations: "disabled", clip }),
+    contentType: "image/png",
+  })
+}
+
+const background = (locator: Locator) =>
+  locator.evaluate((el) => getComputedStyle(el).backgroundColor)
+
+/** `rgb(r, g, b)` means a solid fill; `rgba(r, g, b, a)` with a < 1 is the defect #843 fixed. */
+const isSolid = (colour: string) => /^rgb\(/.test(colour.trim())
+
+/**
+ * Captures one destructive action resting and hovered, clipped around the control, and fails when
+ * the fill is not solid or the hover did not change it.
+ */
+async function capturePair(
+  page: Page,
+  testInfo: TestInfo,
+  name: string,
+  button: Locator
+) {
+  await expect(button).toBeVisible(BOOT)
+  await expect(button).toBeEnabled()
+  await button.scrollIntoViewIfNeeded()
+  const box = await button.boundingBox()
+  expect(box, `${name}: the destructive control has a box`).not.toBeNull()
+
+  const pad = 24
+  const clip = {
+    x: Math.max(0, box!.x - pad),
+    y: Math.max(0, box!.y - pad),
+    width: box!.width + pad * 2,
+    height: box!.height + pad * 2,
+  }
+
+  const resting = await background(button)
+  expect(
+    isSolid(resting),
+    `${name}: solid fill, not an alpha (${resting})`
+  ).toBe(true)
+  await attach(page, testInfo, `${name}-resting`, clip)
+
+  await button.hover()
+  await page.waitForTimeout(400)
+  const hovered = await background(button)
+  expect(isSolid(hovered), `${name}: solid hover fill (${hovered})`).toBe(true)
+
+  await attach(page, testInfo, `${name}-hover`, clip)
+  await attach(page, testInfo, `${name}-page`)
+
+  testInfo.annotations.push({
+    type: "destructive-colours",
+    description: `${name}: resting ${resting}, hovered ${hovered}`,
+  })
+  expect(
+    hovered,
+    `hover changes the destructive background (${name})`
+  ).not.toBe(resting)
+}
+
+for (const v of variants) {
+  const t = adjustmentCopy(v)
+
+  test.describe(`destructive contrast, ${v.name}`, () => {
+    test.use({ viewport: v.viewport })
+
+    test.beforeEach(async ({ page }) => {
+      await page.addInitScript(
+        ([l, theme]) => {
+          localStorage.setItem("i18nextLng", l!)
+          localStorage.setItem("theme", theme!)
+        },
+        [v.locale, v.theme]
+      )
+    })
+
+    test("document delete button, resting and hovered", async ({
+      signedInPage: page,
+      request,
+      account,
+    }, testInfo) => {
+      const org = await createOrganization(request, account)
+      const adjustment = await seedAdjustmentWithDifference(
+        request,
+        account,
+        org.id
+      )
+      await page.goto(
+        `/organization/${org.id}/inventory-adjustments/${adjustment.adjustmentId}`
+      )
+      await expect(
+        page.getByRole("heading", { name: adjustment.adjustmentNumber })
+      ).toBeVisible(BOOT)
+
+      await capturePair(
+        page,
+        testInfo,
+        `adjustment-delete-${v.name}`,
+        page.getByRole("button", { name: t("actions.delete"), exact: true })
+      )
+    })
+
+    test("delete confirmation, resting and hovered", async ({
+      signedInPage: page,
+      request,
+      account,
+    }, testInfo) => {
+      const org = await createOrganization(request, account)
+      const adjustment = await seedAdjustmentWithDifference(
+        request,
+        account,
+        org.id
+      )
+      await page.goto(
+        `/organization/${org.id}/inventory-adjustments/${adjustment.adjustmentId}`
+      )
+      await expect(
+        page.getByRole("heading", { name: adjustment.adjustmentNumber })
+      ).toBeVisible(BOOT)
+
+      await page
+        .getByRole("button", { name: t("actions.delete"), exact: true })
+        .click()
+      const dialog = page.getByRole("dialog")
+      await expect(dialog).toBeVisible(BOOT)
+
+      await capturePair(
+        page,
+        testInfo,
+        `delete-dialog-confirm-${v.name}`,
+        dialog.getByRole("button", { name: t("actions.delete"), exact: true })
+      )
+    })
+  })
+}
