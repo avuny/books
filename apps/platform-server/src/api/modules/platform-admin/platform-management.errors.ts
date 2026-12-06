@@ -10,6 +10,7 @@ import {
   PlatformUserErrorCode,
   PlatformSeedChangeErrorCode,
   PlatformSidebarOverrideErrorCode,
+  PlatformModuleOverrideErrorCode,
   PlatformBusinessApplicationErrorCode,
 } from "@avuny/contracts/platform-admin"
 
@@ -110,6 +111,18 @@ export const platformSidebarOverrideErrorsHttpMap = {
   [PlatformSidebarOverrideErrorCode.OVERRIDE_NOT_FOUND]: {
     statusCode: 404,
     responseMessage: "No override for that key",
+  },
+} as const
+
+/** HTTP mapping for module display override errors (A3-02 follow-up). */
+export const platformModuleOverrideErrorsHttpMap = {
+  [PlatformModuleOverrideErrorCode.UNKNOWN_MODULE]: {
+    statusCode: 422,
+    responseMessage: "That key is not a module in the registry",
+  },
+  [PlatformModuleOverrideErrorCode.OVERRIDE_NOT_FOUND]: {
+    statusCode: 404,
+    responseMessage: "No override for that module",
   },
 } as const
 

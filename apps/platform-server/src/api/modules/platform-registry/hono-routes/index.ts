@@ -2,6 +2,7 @@ import { createRoute } from "@hono/zod-openapi"
 import { createOpenAPIRouter, handleResult } from "@avuny/hono"
 import { globalErrorResponses, ok } from "@avuny/utils"
 import {
+  applyModuleOverrides,
   PlatformAuthErrorCode as AuthCode,
   PlatformManagementErrorCode as Code,
   PlatformRegistryViewSchema,
@@ -19,7 +20,9 @@ import {
 } from "../../platform-auth/hono-routes/_shared.js"
 import { db as defaultDb } from "../../../db.js"
 import { createPlatformSidebarOverrideRoutes } from "./sidebar-overrides.js"
+import { createPlatformModuleOverrideRoutes } from "./module-overrides.js"
 import { getRegistryView } from "../platform-registry.service.js"
+import { listModuleOverrides } from "../platform-module-override.service.js"
 
 /** Registry viewer (A3-01): read only. */
 export const createPlatformRegistryRoutes = ({
@@ -51,13 +54,20 @@ export const createPlatformRegistryRoutes = ({
   router.openapi(route, async (c) =>
     handleResult({
       c,
-      result: ok({ data: getRegistryView() }),
+      // Registry values, replaced by stored module overrides (section 6 resolution order).
+      result: ok({
+        data: applyModuleOverrides(
+          getRegistryView(),
+          (await listModuleOverrides(db)).overrides
+        ),
+      }),
       successStatus: 200,
       errorMap: { [Code.PERMISSION_DENIED]: errors.PERMISSION_DENIED },
       moduleName: "platform-registry",
     })
   )
   router.route("/", createPlatformSidebarOverrideRoutes({ db, requireAuth }))
+  router.route("/", createPlatformModuleOverrideRoutes({ db, requireAuth }))
   return router
 }
 
