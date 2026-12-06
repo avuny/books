@@ -1,3 +1,4 @@
+import crypto from "node:crypto"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { eq, inArray } from "@avuny/db"
 import {
@@ -11,10 +12,15 @@ import {
   organizationUsageCounters,
   organizations,
   platformAdmins,
+  sessions,
   timezones,
+  users,
   type PlatformAdmin,
 } from "@avuny/db"
-import { PlatformAuthErrorCode as AuthCode } from "@avuny/contracts/platform-admin"
+import {
+  PLATFORM_AUTH_COOKIE_NAME,
+  PlatformAuthErrorCode as AuthCode,
+} from "@avuny/contracts/platform-admin"
 import { app } from "../../routes.js"
 import { db } from "../../db.js"
 import {
@@ -29,8 +35,9 @@ import {
  *   organization row, its entitlement snapshot, modules, features and usage
  *   counters stay exactly as they were (inclusion, entitlement and RBAC are
  *   separate, BA-D4).
- * - The assignment routes accept a platform session only. A tenant-style
- *   cookie or bearer token is rejected before any service code runs.
+ * - The assignment routes accept a platform session only. A live tenant session
+ *   is rejected before any service code runs, whichever slot it arrives in: the
+ *   tenant refresh cookie, the platform cookie, or a bearer token.
  */
 const ctx = { ipAddress: "127.0.0.1" } as never
 const tag = Date.now().toString(36)
@@ -213,7 +220,7 @@ describe("assignment changes leave business data and entitlements alone", () => 
   })
 })
 
-describe("assignment routes reject tenant-style credentials", () => {
+describe("assignment routes reject a live tenant session", () => {
   const base = `/api/platform-organizations/00000000-0000-4000-8000-000000000000/business-applications`
   const appPath = `${base}/00000000-0000-4000-8000-000000000001`
   const routes: Array<[string, string, unknown?]> = [
@@ -223,11 +230,54 @@ describe("assignment routes reject tenant-style credentials", () => {
     ["POST", `${appPath}/primary`, {}],
     ["POST", `${appPath}/rollback`, {}],
   ]
-  const credentials: Array<Record<string, string>> = [
-    { cookie: "refresh_token=tenant-refresh-token" },
-    { cookie: "access_token=tenant-access-token" },
-    { authorization: "Bearer tenant-access-token" },
-  ]
+
+  // A real tenant session, minted the way the tenant app mints one (D3, D4): an
+  // opaque 32-byte refresh token, stored as its SHA-256 hash, tied to a live user
+  // and a live session row. The tenant API would accept this session. The
+  // platform app must not, whichever slot the same token arrives in.
+  let tenantToken = ""
+  let tenantUserId = ""
+  let tenantSessionId = ""
+  let credentials: Array<Record<string, string>> = []
+
+  beforeAll(async () => {
+    const [user] = await db
+      .insert(users)
+      .values({ name: `tenant ${tag}`, passwordHash: "x" })
+      .returning()
+    tenantUserId = user!.id
+    tenantToken = crypto.randomBytes(32).toString("base64url")
+    const [session] = await db
+      .insert(sessions)
+      .values({
+        userId: tenantUserId,
+        refreshTokenHash: crypto
+          .createHash("sha256")
+          .update(tenantToken)
+          .digest("hex"),
+        platform: "web",
+        expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+      })
+      .returning()
+    tenantSessionId = session!.id
+    credentials = [
+      // The tenant refresh cookie, exactly as the tenant app sets it.
+      { cookie: `refresh_token=${tenantToken}` },
+      // The same live token in the platform cookie slot: a genuine tenant
+      // credential the platform store cannot resolve, because it keeps its own
+      // sessions table and its own secrets (PLATFORM-ADMIN-SPEC 2.4).
+      { cookie: `${PLATFORM_AUTH_COOKIE_NAME}=${tenantToken}` },
+      // And as a bearer: the tenant app sends its access token this way, and the
+      // platform app never reads Authorization at all.
+      { authorization: `Bearer ${tenantToken}` },
+    ]
+  })
+
+  afterAll(async () => {
+    if (tenantSessionId)
+      await db.delete(sessions).where(eq(sessions.id, tenantSessionId))
+    if (tenantUserId) await db.delete(users).where(eq(users.id, tenantUserId))
+  })
 
   for (const [method, path, json] of routes) {
     it(`${method} ${path.replace(/[0-9a-f-]{36}/g, ":id")} returns 401 for every tenant credential`, async () => {
