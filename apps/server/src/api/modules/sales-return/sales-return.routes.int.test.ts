@@ -1,8 +1,11 @@
 import { beforeAll, describe, expect, it } from "vitest"
-import { and, eq, isNull } from "drizzle-orm"
+import { and, asc, eq, isNull } from "drizzle-orm"
 import {
+  accountMappings,
   inventoryCostLayers,
   inventoryItems,
+  journalEntries,
+  journalEntryLines,
   organizationUserRoles,
   organizationUsers,
   rolePermissions,
@@ -1186,6 +1189,158 @@ describe("sales-return routes (integration)", { timeout: 120_000 }, () => {
       expect(again.status).toBe("POSTED")
       expect(again.postedAt).toBe(posted.postedAt)
       expect(Number(again.totalCost)).toBe(Number(posted.totalCost))
+    })
+  })
+
+  /**
+   * AC6 and AC7: what the two entries actually say, line by line.
+   *
+   * A restock books Dr Inventory asset / Cr Cost of goods sold; a write-off books Dr Inventory write-off /
+   * Cr Cost of goods sold. Both are `sale_return_inventory` entries, so they are told apart by their source id -
+   * the return itself for the restock side, and the return's own write-off source id for the write-off side,
+   * because a journal source is unique per (org, source type, source id).
+   */
+  describe("journal line detail (AC6, AC7)", () => {
+    /** The mapped account for a posting role, which is what the template's line resolves to. */
+    async function mappedAccount(orgId: string, key: "INVENTORY_ASSET" | "COST_OF_GOODS_SOLD" | "INVENTORY_WRITE_OFF") {
+      const [row] = await db
+        .select({ accountId: accountMappings.accountId })
+        .from(accountMappings)
+        .where(and(eq(accountMappings.orgId, orgId), eq(accountMappings.mappingKey, key)))
+      if (!row) throw new Error(`no account is mapped for ${key}`)
+      return row.accountId
+    }
+
+    async function entry(orgId: string, entryId: string) {
+      const [head] = await db
+        .select({
+          sourceType: journalEntries.sourceType,
+          sourceId: journalEntries.sourceId,
+          status: journalEntries.status,
+          date: journalEntries.date,
+        })
+        .from(journalEntries)
+        .where(and(eq(journalEntries.orgId, orgId), eq(journalEntries.id, entryId)))
+      const lines = await db
+        .select({
+          lineNo: journalEntryLines.lineNo,
+          accountId: journalEntryLines.accountId,
+          debit: journalEntryLines.debit,
+          credit: journalEntryLines.credit,
+        })
+        .from(journalEntryLines)
+        .where(and(eq(journalEntryLines.orgId, orgId), eq(journalEntryLines.journalEntryId, entryId)))
+        .orderBy(asc(journalEntryLines.lineNo))
+      return { head: head!, lines }
+    }
+
+    it("books the restock to inventory and the write-off to the write-off account, both out of cost of goods sold", async () => {
+      const tn = await arrange({ batchTracked: true })
+      const inventory = await mappedAccount(tn.org.id, "INVENTORY_ASSET")
+      const writeOff = await mappedAccount(tn.org.id, "INVENTORY_WRITE_OFF")
+      const cogs = await mappedAccount(tn.org.id, "COST_OF_GOODS_SOLD")
+
+      const created = expectOk(
+        await tn.owner.api.post<SalesReturnDto>(base(tn.org.id), {
+          json: returnBody(tn.deliveryId, [
+            lineInput(tn.deliveryLineId, { quantity: "1" }),
+            lineInput(tn.deliveryLineId, { quantity: "1", condition: "WRITE_OFF" }),
+          ]),
+        }),
+        201
+      )
+      const posted = expectOk(await tn.owner.api.post<SalesReturnDto>(`${base(tn.org.id)}/${created.id}/post`), 200)
+      expect(posted.journalEntryId).not.toBeNull()
+      expect(posted.writeOffJournalEntryId).not.toBeNull()
+      expect(posted.journalEntryId).not.toBe(posted.writeOffJournalEntryId)
+
+      const [draft] = await db
+        .select({ writeOffSourceId: salesReturns.writeOffSourceId })
+        .from(salesReturns)
+        .where(and(eq(salesReturns.orgId, tn.org.id), eq(salesReturns.id, created.id)))
+
+      // The restock side: Dr Inventory asset, Cr Cost of goods sold, at the inherited value of that line.
+      const restock = await entry(tn.org.id, posted.journalEntryId!)
+      expect(restock.head.sourceType).toBe("sale_return_inventory")
+      expect(restock.head.sourceId).toBe(created.id)
+      expect(restock.head.status).toBe("POSTED")
+      expect(restock.head.date).toBe(today())
+      expect(restock.lines.map((l) => l.accountId)).toEqual([inventory, cogs])
+      expect(Number(restock.lines[0]!.debit)).toBe(40)
+      expect(Number(restock.lines[0]!.credit)).toBe(0)
+      expect(Number(restock.lines[1]!.debit)).toBe(0)
+      expect(Number(restock.lines[1]!.credit)).toBe(40)
+
+      // The write-off side: the same shape, its own debit account, and its own source id.
+      const wo = await entry(tn.org.id, posted.writeOffJournalEntryId!)
+      expect(wo.head.sourceType).toBe("sale_return_inventory")
+      expect(wo.head.sourceId).toBe(draft!.writeOffSourceId)
+      expect(wo.head.sourceId).not.toBe(created.id)
+      expect(wo.head.status).toBe("POSTED")
+      expect(wo.lines.map((l) => l.accountId)).toEqual([writeOff, cogs])
+      expect(Number(wo.lines[0]!.debit)).toBe(40)
+      expect(Number(wo.lines[1]!.credit)).toBe(40)
+
+      // Two entries of one type with different sources is the P0-03 assumption, now asserted end to end.
+      const heads = await db
+        .select({ id: journalEntries.id, sourceId: journalEntries.sourceId })
+        .from(journalEntries)
+        .where(and(eq(journalEntries.orgId, tn.org.id), eq(journalEntries.sourceType, "sale_return_inventory")))
+      expect(heads).toHaveLength(2)
+      expect(new Set(heads.map((h) => h.sourceId)).size).toBe(2)
+    })
+  })
+
+  /**
+   * AC21: the costing invariants still pass after the movements a return makes.
+   *
+   * The reconciliation endpoint is the module's own statement of those invariants (I1 to I7: quantity against
+   * the cost records, pool arithmetic, entry consistency, every value-in line costed, the Inventory account
+   * against what the engine moved, reversals netting to zero, and the account against total stock value). It is
+   * run three times: after the sale, after a partial return, and after that return is reversed.
+   */
+  describe("costing invariants (AC21)", () => {
+    interface Reconciliation {
+      ok: boolean
+      invariants: { id: string; status: string; offenderCount: number }[]
+      ledger: { differenceMinor: string }
+    }
+
+    async function expectInvariantsPass(tn: Tenant, when: string) {
+      const report = expectOk(
+        await tn.owner.api.get<Reconciliation>(
+          `/inventoryCosting/organizations/${tn.org.id}/inventory-costing/reconciliation`
+        ),
+        200
+      )
+      const failing = report.invariants.filter((i) => i.status !== "pass")
+      expect(failing, `${when}: ${JSON.stringify(failing)}`).toEqual([])
+      expect(report.ok, when).toBe(true)
+      expect(Number(report.ledger.differenceMinor), when).toBe(0)
+      return report
+    }
+
+    it("passes after the sale, after a partial return and after its reversal", async () => {
+      const tn = await arrange({ batchTracked: true })
+      const afterSale = await expectInvariantsPass(tn, "after the sale")
+      expect(afterSale.invariants.map((i) => i.id)).toEqual(["I1", "I2", "I3", "I4", "I5", "I6", "I7"])
+
+      const created = expectOk(
+        await tn.owner.api.post<SalesReturnDto>(base(tn.org.id), {
+          json: returnBody(tn.deliveryId, [lineInput(tn.deliveryLineId, { quantity: "1" })]),
+        }),
+        201
+      )
+      expectOk(await tn.owner.api.post<SalesReturnDto>(`${base(tn.org.id)}/${created.id}/post`), 200)
+      await expectInvariantsPass(tn, "after a partial return")
+
+      expectOk(
+        await tn.owner.api.post<SalesReturnDto>(`${base(tn.org.id)}/${created.id}/reverse`, {
+          json: { reason: "customer kept the goods" },
+        }),
+        200
+      )
+      await expectInvariantsPass(tn, "after the reversal")
     })
   })
 
