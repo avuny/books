@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it } from "vitest"
 import { eq } from "@avuny/db"
 import {
   currencies,
+  organizationEntitlements,
+  organizationUsageCounters,
   organizationUsers,
   organizations,
   plans,
@@ -20,6 +22,7 @@ import {
   type PlatformOrganizationList,
 } from "@avuny/contracts/platform-admin"
 import { app } from "../../routes.js"
+import { monthPeriod } from "@avuny/entitlements"
 import { db } from "../../db.js"
 import { resetPlatformTables } from "../../test-support/database.js"
 import { syncPlatformRoles } from "../platform-role/platform-role.seed.js"
@@ -239,6 +242,66 @@ describe("organization screens (A4-01)", () => {
     } finally {
       await a.cleanup()
       await b.cleanup()
+    }
+  })
+
+  it("shows usage beside the limits that have a counter", async () => {
+    const { cookie } = await signInSuperAdmin()
+    const seeded = await seedOrg()
+    try {
+      const period = monthPeriod(new Date(), seeded.org.timezone)
+      await db.insert(organizationEntitlements).values({
+        orgId: seeded.org.id,
+        version: 1,
+        resolved: {
+          "limit.users": 5,
+          "limit.storage_bytes": 1048576,
+          "limit.sales_invoices_per_month": 50,
+          "limit.attachment_max_bytes": 1048576,
+        },
+      })
+      await db.insert(organizationUsageCounters).values([
+        {
+          orgId: seeded.org.id,
+          key: "limit.storage_bytes",
+          period: "",
+          used: 2048,
+        },
+        {
+          orgId: seeded.org.id,
+          key: "limit.sales_invoices_per_month",
+          period,
+          used: 7,
+        },
+      ])
+      const detail = await get<PlatformOrganizationDetail>(
+        `/platform-organizations/${seeded.org.id}`,
+        cookie
+      )
+      expect(detail.status, JSON.stringify(detail.body)).toBe(200)
+      const byKey = new Map(
+        detail.body.data!.limits.map((l) => [l.key, l] as const)
+      )
+      // The member counter comes from organization_users: one active owner.
+      expect(byKey.get("limit.users")).toMatchObject({
+        used: 1,
+        usedPeriod: null,
+      })
+      expect(byKey.get("limit.storage_bytes")).toMatchObject({
+        used: 2048,
+        usedPeriod: null,
+      })
+      expect(byKey.get("limit.sales_invoices_per_month")).toMatchObject({
+        used: 7,
+        usedPeriod: period,
+      })
+      // A cap with no running total reports no counter rather than a zero.
+      expect(byKey.get("limit.attachment_max_bytes")).toMatchObject({
+        used: null,
+        usedPeriod: null,
+      })
+    } finally {
+      await seeded.cleanup()
     }
   })
 

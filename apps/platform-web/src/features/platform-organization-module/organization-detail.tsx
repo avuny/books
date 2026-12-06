@@ -210,6 +210,22 @@ export function OrganizationDetail({ orgId }: { orgId: string }) {
               <li key={l.key}>
                 <span className="font-mono text-xs">{l.key}</span> ={" "}
                 {String(l.value)}
+                {l.used === null ? (
+                  <span className="ml-2 text-xs text-muted-foreground">
+                    {t("organizations.detail.limitsCapOnly")}
+                  </span>
+                ) : (
+                  <span className="ml-2 text-xs text-muted-foreground">
+                    {l.usedPeriod
+                      ? t("organizations.detail.limitsUsedMonth", {
+                          used: l.used,
+                          period: l.usedPeriod,
+                        })
+                      : t("organizations.detail.limitsUsed", {
+                          used: l.used,
+                        })}
+                  </span>
+                )}
               </li>
             ))}
           </ul>
