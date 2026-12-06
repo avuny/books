@@ -264,6 +264,25 @@ const REQUESTS: Record<
     body: { key: "denied_clone", name: "Denied clone" },
   },
   "GET /platform-registry": { method: "GET", path: "/platform-registry" },
+  "GET /platform-module-overrides": {
+    method: "GET",
+    path: "/platform-module-overrides",
+  },
+  "PUT /platform-module-overrides": {
+    method: "PUT",
+    path: "/platform-module-overrides",
+    body: {
+      module: "sales",
+      nameEn: "Sales",
+      nameAr: null,
+      descriptionEn: null,
+      descriptionAr: null,
+    },
+  },
+  "DELETE /platform-module-overrides/{module}": {
+    method: "DELETE",
+    path: "/platform-module-overrides/sales",
+  },
   "GET /payment-providers": { method: "GET", path: "/payment-providers" },
   "POST /payment-providers": {
     method: "POST",
