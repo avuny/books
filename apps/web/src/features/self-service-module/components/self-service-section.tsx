@@ -55,7 +55,7 @@ export function SelfServiceSection({
             <button
               type="button"
               onClick={onRetry}
-              className="text-sm font-medium text-primary underline underline-offset-2"
+              className="text-sm font-medium text-foreground underline underline-offset-2"
             >
               {retryLabel}
             </button>

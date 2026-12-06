@@ -135,7 +135,7 @@ export function ProfileChangeRequestDetailView({
       <button
         type="button"
         onClick={onBack}
-        className="self-start text-sm font-medium text-primary underline underline-offset-2"
+        className="self-start text-sm font-medium text-foreground underline underline-offset-2"
       >
         {copy.backLabel}
       </button>

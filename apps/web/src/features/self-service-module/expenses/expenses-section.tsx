@@ -97,7 +97,7 @@ export function ExpensesSection({
       <button
         type="button"
         onClick={onViewInExpenses}
-        className="self-start text-sm font-medium text-primary underline underline-offset-2"
+        className="self-start text-sm font-medium text-foreground underline underline-offset-2"
       >
         {t("expenses.viewInExpenses")}
       </button>
