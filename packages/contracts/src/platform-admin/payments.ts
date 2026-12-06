@@ -44,6 +44,10 @@ export const PlatformPaymentSchema = z.object({
   transferReference: z.string().nullable(),
   proofFileKey: z.string().nullable(),
   rejectReason: z.string().nullable(),
+  /** What the gateway said when it failed the payment (`payments.meta.providerFailure.reason`). */
+  failureReason: z.string().nullable(),
+  /** When the gateway reported the failure, ISO. */
+  failedAt: z.string().nullable(),
   refundReason: z.string().nullable(),
   refundedAt: z.string().nullable(),
   reviewedAt: z.string().nullable(),

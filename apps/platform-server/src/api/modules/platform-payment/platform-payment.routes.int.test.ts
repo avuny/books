@@ -582,3 +582,65 @@ describe("bank details setting", () => {
     })
   })
 })
+
+/**
+ * A5-01a: when a gateway reports a payment failed, the panel has to be able to say why. The reason
+ * is kept on `payments.meta.providerFailure` and returned on the payment row.
+ */
+describe("failed payments keep the gateway's reason (A5-01a)", () => {
+  it("stores the reason from the event and returns it on the payment row", async () => {
+    const { cookie } = await signInSuperAdmin()
+    const seeded = await seedOrg()
+    try {
+      const { payment } = await seedPending(seeded, `fail-${seeded.tag}-1`)
+      await db
+        .update(payments)
+        .set({ provider: "fake", providerRef: `sess-${seeded.tag}` })
+        .where(eq(payments.id, payment.id))
+      const [ev] = await db
+        .insert(providerEvents)
+        .values({
+          provider: "fake",
+          eventId: `evt-fail-${seeded.tag}`,
+          type: "payment_failed",
+          outcome: "unmatched",
+          payload: {
+            type: "payment_failed",
+            eventId: `evt-fail-${seeded.tag}`,
+            providerPaymentRef: `sess-${seeded.tag}`,
+            occurredAt: new Date().toISOString(),
+            reason: "card_declined: insufficient funds",
+          },
+        })
+        .returning()
+
+      const applied = await post<{ outcome: string }>(
+        `/platform-provider-events/${ev!.id}/replay`,
+        undefined,
+        cookie
+      )
+      expect(applied.status, JSON.stringify(applied.body)).toBe(200)
+      expect(applied.body.data!.outcome).toBe("applied")
+
+      const list = await get<PlatformPaymentList>(
+        "/platform-payments?status=failed",
+        cookie
+      )
+      expect(list.status, JSON.stringify(list.body)).toBe(200)
+      const row = list.body.data!.items.find((i) => i.id === payment.id)
+      expect(row, "the failed payment is listed").toBeTruthy()
+      expect(row!.failureReason).toBe("card_declined: insufficient funds")
+      expect(row!.failedAt).toBeTruthy()
+
+      // The invoice stays open so the buyer can try again.
+      const [inv] = await db
+        .select()
+        .from(invoices)
+        .where(eq(invoices.id, payment.invoiceId))
+      expect(inv!.status).not.toBe("paid")
+    } finally {
+      await db.delete(providerEvents).where(eq(providerEvents.provider, "fake"))
+      await seeded.cleanup()
+    }
+  })
+})

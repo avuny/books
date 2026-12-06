@@ -308,12 +308,19 @@ export async function rejectPayment(
   return { payment: out!, changed: true }
 }
 
-/** A gateway reported the payment failed. The invoice stays open so the buyer can try again. */
+/**
+ * A gateway reported the payment failed. The invoice stays open so the buyer can try again.
+ *
+ * The provider's own reason is kept on the payment under `meta.providerFailure` as
+ * `{ reason: string | null, at: ISO string }`, so the platform panel can say why it failed and the
+ * tenant's billing screen can read the same field later without a migration or a second write.
+ */
 export async function failPayment(
   tx: Exec,
   paymentId: string,
-  now: Date = new Date()
+  opts: { now?: Date; reason?: string | null } = {}
 ) {
+  const now = opts.now ?? new Date()
   const [p] = await tx
     .select()
     .from(payments)
@@ -323,7 +330,14 @@ export async function failPayment(
   if (p.status !== "pending") return { changed: false }
   await tx
     .update(payments)
-    .set({ status: "failed", updatedAt: now })
+    .set({
+      status: "failed",
+      updatedAt: now,
+      meta: {
+        ...p.meta,
+        providerFailure: { reason: opts.reason ?? null, at: now.toISOString() },
+      },
+    })
     .where(eq(payments.id, paymentId))
   return { changed: true }
 }

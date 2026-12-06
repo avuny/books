@@ -697,6 +697,7 @@
     "confirmed": "Payment confirmed.",
     "rejected": "Payment rejected.",
     "refundReason": "Reason for refund",
+    "failureReason": "Gateway failure reason",
     "refund": "Record refund",
     "refunded": "Refund recorded.",
     "refundNote": "Records the refund in the ledger only. Send the money back from the bank or the gateway dashboard yourself; the subscription is not changed.",

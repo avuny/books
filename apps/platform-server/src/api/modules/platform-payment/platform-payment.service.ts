@@ -88,10 +88,21 @@ const refundOf = (meta: Record<string, unknown> | null): RefundMeta | null => {
   const r = meta?.refund as RefundMeta | undefined
   return r && typeof r.reason === "string" ? r : null
 }
+type FailureMeta = { reason: string | null; at: string }
+const failureOf = (
+  meta: Record<string, unknown> | null
+): FailureMeta | null => {
+  const f = meta?.providerFailure as FailureMeta | undefined
+  return f && typeof f.at === "string" ? f : null
+}
+
 const toDto = ({ meta, ...r }: Row): PlatformPayment => ({
   ...r,
   refundReason: refundOf(meta)?.reason ?? null,
   refundedAt: refundOf(meta)?.at ?? null,
+  // What the gateway said when it failed the payment, kept on `payments.meta.providerFailure`.
+  failureReason: failureOf(meta)?.reason ?? null,
+  failedAt: failureOf(meta)?.at ?? null,
   status: r.status as PlatformPayment["status"],
   reviewedAt: iso(r.reviewedAt),
   createdAt: r.createdAt.toISOString(),
