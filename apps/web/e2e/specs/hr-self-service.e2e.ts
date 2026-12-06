@@ -62,6 +62,16 @@ const EXPENSE_CATEGORIES_BASE = (orgId: string) =>
 const EXPENSE_CLAIMS_BASE = (orgId: string) =>
   `${EXPENSES_MOUNT}/organizations/${orgId}/hr/expenses`
 
+// The /me page title renders only after the home query resolves, and on
+// a cold CI runner (two workers hammering one API) the linked home can
+// take well over Playwright's 5s default expect timeout: round-6 e2e
+// 3/4 failed 8 tests, then 5 on re-run, every one on this wait, with the
+// page stuck on "Loading your HR details...". The title wait is the
+// load gate for /me, so it gets 30s (inside the 90s test timeout);
+// section headings below it need no extra wait — the home has loaded
+// by the time they are checked.
+const ME_HOME_LOAD_TIMEOUT_MS = 30_000
+
 interface Envelope<T> {
   success: boolean
   data: T
@@ -806,7 +816,7 @@ test.describe("hr self-service (real browser, real API, real database)", () => {
     await memberPage.goto(`/organization/${org.id}/hr/me`)
     await expect(
       memberPage.getByRole("heading", { name: t("page.title") }),
-    ).toBeVisible()
+    ).toBeVisible({ timeout: ME_HOME_LOAD_TIMEOUT_MS })
     await expect(
       memberPage.getByText(otherEmployee.firstNameEn),
     ).toHaveCount(0)
@@ -826,7 +836,7 @@ test.describe("hr self-service (real browser, real API, real database)", () => {
     await memberPage.goto(`/organization/${org.id}/hr/me`)
     await expect(
       memberPage.getByRole("heading", { name: t("page.title") }),
-    ).toBeVisible()
+    ).toBeVisible({ timeout: ME_HOME_LOAD_TIMEOUT_MS })
     await expect(
       memberPage.getByRole("heading", { name: t("sections.leave.title") }),
     ).toBeVisible()
@@ -839,7 +849,7 @@ test.describe("hr self-service (real browser, real API, real database)", () => {
     await memberPage.reload()
     await expect(
       memberPage.getByRole("heading", { name: t("page.title") }),
-    ).toBeVisible()
+    ).toBeVisible({ timeout: ME_HOME_LOAD_TIMEOUT_MS })
     // The section is gone — and there is no error, no locked card, no
     // upgrade prompt inside /me (R2).
     await expect(
@@ -880,7 +890,7 @@ test.describe("hr self-service (real browser, real API, real database)", () => {
     await unlinkedPage.goto(`/organization/${org.id}/hr/me`)
     await expect(
       unlinkedPage.getByRole("heading", { name: t("page.title") }),
-    ).toBeVisible()
+    ).toBeVisible({ timeout: ME_HOME_LOAD_TIMEOUT_MS })
     await expect(
       unlinkedPage.getByText(t("page.unlinkedTitle")),
     ).toBeVisible()
@@ -926,7 +936,7 @@ test.describe("hr self-service (real browser, real API, real database)", () => {
     await memberPage.goto(`/organization/${org.id}/hr/me`)
     await expect(
       memberPage.getByRole("heading", { name: t("page.title") }),
-    ).toBeVisible()
+    ).toBeVisible({ timeout: ME_HOME_LOAD_TIMEOUT_MS })
     await memberPage
       .getByRole("button", { name: t("changeRequests.actions.create") })
       .click()
@@ -1015,7 +1025,7 @@ test.describe("hr self-service (real browser, real API, real database)", () => {
     await memberPage.goto(`/organization/${org.id}/hr/me`)
     await expect(
       memberPage.getByRole("heading", { name: t("page.title") }),
-    ).toBeVisible()
+    ).toBeVisible({ timeout: ME_HOME_LOAD_TIMEOUT_MS })
     await memberPage
       .getByRole("button", { name: t("leaveForm.title") })
       .click()
@@ -1062,7 +1072,7 @@ test.describe("hr self-service (real browser, real API, real database)", () => {
     await memberPage.goto(`/organization/${org.id}/hr/me`)
     await expect(
       memberPage.getByRole("heading", { name: t("page.title") }),
-    ).toBeVisible()
+    ).toBeVisible({ timeout: ME_HOME_LOAD_TIMEOUT_MS })
     await expect(
       memberPage.getByText(t("attendance.noOpenRecord")),
     ).toBeVisible()
@@ -1109,7 +1119,7 @@ test.describe("hr self-service (real browser, real API, real database)", () => {
     await memberPage.goto(`/organization/${org.id}/hr/me`)
     await expect(
       memberPage.getByRole("heading", { name: t("page.title") }),
-    ).toBeVisible()
+    ).toBeVisible({ timeout: ME_HOME_LOAD_TIMEOUT_MS })
     await expect(
       memberPage.getByRole("heading", { name: t("sections.expenses.title") }),
     ).toBeVisible()
@@ -1144,7 +1154,7 @@ test.describe("hr self-service (real browser, real API, real database)", () => {
     await viewerPage.goto(`/organization/${org.id}/hr/me`)
     await expect(
       viewerPage.getByRole("heading", { name: t("page.title") }),
-    ).toBeVisible()
+    ).toBeVisible({ timeout: ME_HOME_LOAD_TIMEOUT_MS })
     await expect(
       viewerPage.getByRole("heading", { name: t("sections.leave.title") }),
     ).toBeVisible()
@@ -1266,7 +1276,7 @@ test.describe("hr self-service (real browser, real API, real database)", () => {
           name:
             variant.locale === "ar" ? tAr("page.title") : t("page.title"),
         }),
-      ).toBeVisible()
+      ).toBeVisible({ timeout: ME_HOME_LOAD_TIMEOUT_MS })
       if (variant.locale === "ar") {
         await expect
           .poll(async () =>
