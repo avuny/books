@@ -104,7 +104,14 @@ async function apply(
       )
     if (!pay) return "unmatched"
     if (event.type === "payment_failed")
-      return (await failPayment(tx, pay.id)).changed ? "applied" : "ignored"
+      return (
+        await failPayment(tx, pay.id, {
+          now: event.occurredAt,
+          reason: event.reason ?? null,
+        })
+      ).changed
+        ? "applied"
+        : "ignored"
     const s = await confirmPayment(tx, pay.id, { now: event.occurredAt })
     if (!s.changed) return "ignored"
     if (s.invoicePaid)

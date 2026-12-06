@@ -52,6 +52,9 @@ interface Pay {
   transferReference: string | null
   proofFileKey: string | null
   rejectReason: string | null
+  /** What the gateway said when it failed the payment. */
+  failureReason: string | null
+  failedAt: string | null
   refundReason: string | null
   createdAt: string
 }
@@ -220,6 +223,13 @@ function PayRow({
         {p.rejectReason ? ` | ${p.rejectReason}` : ""}
         {p.refundReason ? ` | ${p.refundReason}` : ""}
       </p>
+      {/* Only when the gateway told us why; a bare "Failed" beats a placeholder line. */}
+      {p.status === "failed" && p.failureReason && (
+        <p className="text-xs break-words text-destructive">
+          {t("payments.failureReason")}: {p.failureReason}
+          {p.failedAt ? ` (${new Date(p.failedAt).toLocaleString()})` : ""}
+        </p>
+      )}
       {canRefund && (
         <div className="max-w-md space-y-2">
           <Input

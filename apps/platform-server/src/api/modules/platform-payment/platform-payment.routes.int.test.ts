@@ -582,3 +582,137 @@ describe("bank details setting", () => {
     })
   })
 })
+
+/**
+ * A5-01a: when a gateway reports a payment failed, the panel has to be able to say why. The reason
+ * is kept on `payments.meta.providerFailure` and returned on the payment row.
+ */
+describe("failed payments keep the gateway's reason (A5-01a)", () => {
+  it("stores the reason from the event and returns it on the payment row", async () => {
+    const { cookie } = await signInSuperAdmin()
+    const seeded = await seedOrg()
+    try {
+      const { payment } = await seedPending(seeded, `fail-${seeded.tag}-1`)
+      await db
+        .update(payments)
+        .set({ provider: "fake", providerRef: `sess-${seeded.tag}` })
+        .where(eq(payments.id, payment.id))
+      const [ev] = await db
+        .insert(providerEvents)
+        .values({
+          provider: "fake",
+          eventId: `evt-fail-${seeded.tag}`,
+          type: "payment_failed",
+          outcome: "unmatched",
+          payload: {
+            type: "payment_failed",
+            eventId: `evt-fail-${seeded.tag}`,
+            providerPaymentRef: `sess-${seeded.tag}`,
+            occurredAt: new Date().toISOString(),
+            reason: "card_declined: insufficient funds",
+          },
+        })
+        .returning()
+
+      const applied = await post<{ outcome: string }>(
+        `/platform-provider-events/${ev!.id}/replay`,
+        undefined,
+        cookie
+      )
+      expect(applied.status, JSON.stringify(applied.body)).toBe(200)
+      expect(applied.body.data!.outcome).toBe("applied")
+
+      const list = await get<PlatformPaymentList>(
+        "/platform-payments?status=failed",
+        cookie
+      )
+      expect(list.status, JSON.stringify(list.body)).toBe(200)
+      const row = list.body.data!.items.find((i) => i.id === payment.id)
+      expect(row, "the failed payment is listed").toBeTruthy()
+      expect(row!.failureReason).toBe("card_declined: insufficient funds")
+      expect(row!.failedAt).toBeTruthy()
+
+      // The invoice stays open so the buyer can try again.
+      const [inv] = await db
+        .select()
+        .from(invoices)
+        .where(eq(invoices.id, payment.invoiceId))
+      expect(inv!.status).toBe("open")
+    } finally {
+      await db.delete(providerEvents).where(eq(providerEvents.provider, "fake"))
+      await seeded.cleanup()
+    }
+  })
+})
+
+/**
+ * A5-01a: the gateway's failure text is third-party input. It is bounded, flattened and stripped of
+ * credentials on the way in, so neither the stored row nor the API carries a key or a wall of text.
+ */
+describe("provider failure text is bounded and redacted (A5-01a)", () => {
+  it("cuts the reason to 300 characters and redacts a key the gateway echoed back", async () => {
+    const { cookie } = await signInSuperAdmin()
+    const seeded = await seedOrg()
+    try {
+      const { payment } = await seedPending(seeded, `fail-long-${seeded.tag}-1`)
+      await db
+        .update(payments)
+        .set({ provider: "fake", providerRef: `sess2-${seeded.tag}` })
+        .where(eq(payments.id, payment.id))
+      const reason = `card_declined: sk_live_abcd1234efgh5678 token=abc123 ${"padding ".repeat(200)}`
+      const [ev] = await db
+        .insert(providerEvents)
+        .values({
+          provider: "fake",
+          eventId: `evt-fail-long-${seeded.tag}`,
+          type: "payment_failed",
+          outcome: "unmatched",
+          payload: {
+            type: "payment_failed",
+            eventId: `evt-fail-long-${seeded.tag}`,
+            providerPaymentRef: `sess2-${seeded.tag}`,
+            occurredAt: new Date().toISOString(),
+            reason,
+          },
+        })
+        .returning()
+
+      const applied = await post<{ outcome: string }>(
+        `/platform-provider-events/${ev!.id}/replay`,
+        undefined,
+        cookie
+      )
+      expect(applied.status, JSON.stringify(applied.body)).toBe(200)
+      expect(applied.body.data!.outcome).toBe("applied")
+
+      const [row] = await db
+        .select()
+        .from(payments)
+        .where(eq(payments.id, payment.id))
+      const stored = (
+        row!.meta as {
+          providerFailure?: { reason?: string | null; truncated?: boolean }
+        }
+      ).providerFailure
+      expect(stored!.reason!.length).toBeLessThanOrEqual(300)
+      expect(stored!.reason!.endsWith("…")).toBe(true)
+      expect(stored!.truncated).toBe(true)
+      expect(stored!.reason).not.toContain("sk_live_")
+      expect(stored!.reason).not.toContain("abc123")
+      expect(stored!.reason).toContain("[redacted]")
+
+      const list = await get<PlatformPaymentList>(
+        "/platform-payments?status=failed",
+        cookie
+      )
+      expect(list.status, JSON.stringify(list.body)).toBe(200)
+      const dto = list.body.data!.items.find((i) => i.id === payment.id)
+      expect(dto!.failureReason!.length).toBeLessThanOrEqual(300)
+      expect(dto!.failureReason).not.toContain("sk_live_")
+      expect(dto!.failureReason).toContain("[redacted]")
+    } finally {
+      await db.delete(providerEvents).where(eq(providerEvents.provider, "fake"))
+      await seeded.cleanup()
+    }
+  })
+})

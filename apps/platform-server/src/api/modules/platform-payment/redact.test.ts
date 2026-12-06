@@ -20,4 +20,14 @@ describe("redactPayload (PA-R11)", () => {
       ],
     })
   })
+
+  it("cuts a long third-party string so the ledger view stays readable", () => {
+    const long = "x".repeat(1000)
+    expect(redactPayload({ reason: long })).toEqual({
+      reason: `${"x".repeat(299)}…`,
+    })
+    expect(redactPayload({ short: "card_declined" })).toEqual({
+      short: "card_declined",
+    })
+  })
 })
