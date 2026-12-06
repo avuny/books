@@ -290,6 +290,7 @@ export function OrganizationDetail({ orgId }: { orgId: string }) {
 
       <OrganizationActions
         orgId={orgId}
+        status={o.status}
         overrideKeys={o.overrides.map((x) => x.key)}
       />
     </div>

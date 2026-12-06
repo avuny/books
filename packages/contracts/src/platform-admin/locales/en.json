@@ -518,7 +518,12 @@
       "overrideSet": "Override saved.",
       "removeOverride": "Remove override",
       "chooseOverride": "Choose an override",
-      "overrideRemoved": "Override removed."
+      "overrideRemoved": "Override removed.",
+      "suspend": "Suspend organization",
+      "unsuspend": "Lift suspension",
+      "suspendNote": "Suspension is for fraud or abuse only, never for a money problem. The owner keeps their data and sees a notice.",
+      "suspended": "Organization suspended.",
+      "unsuspended": "Suspension lifted."
     }
   },
   "users": {

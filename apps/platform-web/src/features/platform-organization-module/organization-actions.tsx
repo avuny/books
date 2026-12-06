@@ -20,6 +20,8 @@ import {
   usePlatformListPlans,
   usePlatformRemoveOverride,
   usePlatformSetOverride,
+  usePlatformSuspendOrganization,
+  usePlatformUnsuspendOrganization,
 } from "@/api"
 import { useCurrentAdmin } from "@/features/platform-auth-module"
 
@@ -31,12 +33,17 @@ const parseValue = (raw: string): boolean | number | string => {
   return v
 }
 
-/** Back office actions on one organization: assign plan, extend trial, overrides (A4-02). */
+/**
+ * Back office actions on one organization: assign plan, extend trial, overrides, suspend (A4-02).
+ * Each block shows only when the signed-in admin holds its key (PA-R7: the server is the authority).
+ */
 export function OrganizationActions({
   orgId,
+  status,
   overrideKeys,
 }: {
   orgId: string
+  status: string
   overrideKeys: string[]
 }) {
   const { t } = useTranslation("platform-admin")
@@ -47,6 +54,8 @@ export function OrganizationActions({
   const extend = usePlatformExtendTrial()
   const setOverride = usePlatformSetOverride()
   const removeOverride = usePlatformRemoveOverride()
+  const suspendOrg = usePlatformSuspendOrganization()
+  const unsuspendOrg = usePlatformUnsuspendOrganization()
   const [message, setMessage] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [planId, setPlanId] = useState("")
@@ -59,11 +68,16 @@ export function OrganizationActions({
   const [overrideReason, setOverrideReason] = useState("")
   const [removeKey, setRemoveKey] = useState("")
   const [removeReason, setRemoveReason] = useState("")
+  const [suspendReason, setSuspendReason] = useState("")
 
   const canAssign = hasPermission("assign_plan:platform-organization")
   const canExtend = hasPermission("extend_trial:platform-organization")
   const canOverride = hasPermission("override:platform-organization")
-  if (!canAssign && !canExtend && !canOverride) return null
+  const canSuspend = hasPermission("suspend:platform-organization")
+  if (!canAssign && !canExtend && !canOverride && !canSuspend) return null
+
+  const suspended = status === "suspended"
+  const closed = status === "closed"
 
   const plans = plansQuery.data?.data ?? []
   const run = async (fn: () => Promise<unknown>, done: string) => {
@@ -102,6 +116,50 @@ export function OrganizationActions({
         <Alert variant="destructive">
           <AlertDescription>{error}</AlertDescription>
         </Alert>
+      )}
+
+      {canSuspend && !closed && (
+        <div className="max-w-md space-y-2">
+          <Label>{t("organizations.actions.suspend")}</Label>
+          <p className="text-xs text-muted-foreground">
+            {t("organizations.actions.suspendNote")}
+          </p>
+          <Input
+            value={suspendReason}
+            onChange={(e) => setSuspendReason(e.target.value)}
+            placeholder={t("organizations.actions.reason")}
+          />
+          <Button
+            size="sm"
+            variant={suspended ? "outline" : "destructive"}
+            disabled={
+              !suspendReason.trim() ||
+              suspendOrg.isPending ||
+              unsuspendOrg.isPending
+            }
+            onClick={() =>
+              run(
+                () =>
+                  suspended
+                    ? unsuspendOrg.mutateAsync({
+                        orgId,
+                        data: { reason: suspendReason },
+                      })
+                    : suspendOrg.mutateAsync({
+                        orgId,
+                        data: { reason: suspendReason },
+                      }),
+                suspended
+                  ? t("organizations.actions.unsuspended")
+                  : t("organizations.actions.suspended")
+              ).then(() => setSuspendReason(""))
+            }
+          >
+            {suspended
+              ? t("organizations.actions.unsuspend")
+              : t("organizations.actions.suspend")}
+          </Button>
+        </div>
       )}
 
       {canAssign && (

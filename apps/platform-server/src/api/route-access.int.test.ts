@@ -442,6 +442,16 @@ const REQUESTS: Record<
     path: `/platform-organizations/${ROLE_ID}/overrides/remove`,
     body: { key: "module.sales", reason: "denied" },
   },
+  "POST /platform-organizations/{orgId}/suspend": {
+    method: "POST",
+    path: `/platform-organizations/${ROLE_ID}/suspend`,
+    body: { reason: "denied" },
+  },
+  "POST /platform-organizations/{orgId}/unsuspend": {
+    method: "POST",
+    path: `/platform-organizations/${ROLE_ID}/unsuspend`,
+    body: { reason: "denied" },
+  },
   "GET /platform-organizations": {
     method: "GET",
     path: "/platform-organizations",
