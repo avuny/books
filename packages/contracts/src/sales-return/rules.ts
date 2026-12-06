@@ -1,6 +1,6 @@
 /** Pure sales return rules shared by the API and the web app. Quantities are decimal strings in base units. */
 
-import { inheritedShareMinor, toMicro } from "../inventory-costing/rules.js"
+import { fromMicro, inheritedShareMinor, toMicro } from "../inventory-costing/rules.js"
 import { cmpQty, isPositiveQty, subQty } from "../purchase-order/rules.js"
 
 /**
@@ -50,4 +50,80 @@ export function returnedCostMinor(args: {
     alreadyValueMinor: BigInt(args.alreadyReturnedCostMinor),
     qtyMicro: toMicro(args.returnedBaseQty),
   })
+}
+
+/** One cost layer the outbound movement line drew from, and how much of the line it covers. */
+export interface AllocationSegment {
+  costLayerId: string
+  allocatedQty: string
+  allocatedValue: number
+}
+
+export interface AllocationPortion {
+  costLayerId: string
+  qty: string
+  valueMinor: bigint
+}
+
+/**
+ * Splits a returned quantity across the cost allocations of the outbound movement line it gives back
+ * (SPEC R13, R31, Q8). The allocations sit end to end on that line's own quantity axis, in the order the
+ * line was costed, so a return takes the next unreturned stretch of the axis: the same units a customer
+ * sends back are the units the delivery took, layer by layer.
+ *
+ * Each portion's value is the cumulative round half up share of its own allocation, so partial returns
+ * of the same slice never drift and the last portion of a fully returned allocation takes its remainder.
+ * The portions add up to the value the movement line's own allocations hold, which is what the posting
+ * writes into the new layers and into the journal, so goods and money cannot disagree.
+ *
+ * `null` means the returned quantity runs past the line, or the allocations do not cover the line's
+ * quantity at all. The caller answers with the return's own error: it never guesses a layer.
+ */
+export function allocationPortions(args: {
+  /** `stock_movement_lines.quantity` of the outbound line being given back. */
+  movementQty: string
+  allocations: readonly AllocationSegment[]
+  /** Base quantity already returned against that line by POSTED returns. */
+  alreadyReturnedQty: string
+  /** Base quantity this return line takes. */
+  returnedQty: string
+}): AllocationPortion[] | null {
+  const total = toMicro(args.movementQty)
+  const already = toMicro(args.alreadyReturnedQty)
+  const qty = toMicro(args.returnedQty)
+  if (qty <= 0n || total <= 0n || already + qty > total) return null
+
+  const end = already + qty
+  const out: AllocationPortion[] = []
+  let start = 0n
+  for (const a of args.allocations) {
+    const segQty = toMicro(a.allocatedQty)
+    const segEnd = start + segQty
+    const from = already > start ? already : start
+    const to = end < segEnd ? end : segEnd
+    if (to > from) {
+      const withinQty = from - start
+      const totalValueMinor = BigInt(Math.round(a.allocatedValue))
+      const withinValue =
+        inheritedShareMinor({
+          totalQtyMicro: segQty,
+          totalValueMinor,
+          alreadyQtyMicro: 0n,
+          alreadyValueMinor: 0n,
+          qtyMicro: withinQty,
+        }) ?? 0n
+      const value = inheritedShareMinor({
+        totalQtyMicro: segQty,
+        totalValueMinor,
+        alreadyQtyMicro: withinQty,
+        alreadyValueMinor: withinValue,
+        qtyMicro: to - from,
+      })
+      if (value === null) return null
+      out.push({ costLayerId: a.costLayerId, qty: fromMicro(to - from), valueMinor: value })
+    }
+    start = segEnd
+  }
+  if (start < total) return null
+  return out
 }

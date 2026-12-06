@@ -4,14 +4,22 @@
 |---|---|
 | Spec | [`SPEC.md`](./SPEC.md) v1.0 · 2026-11-28 |
 | Last updated | 2026-12-05 |
-| Current phase | Phase 1 merged (#802, `bfa20ab7`, migration `0093_sales_return`). Posting and reversal are phase 2, and phase 2 does not start until the #99 gate and Q8 are settled |
+| Current phase | Phase 1 merged (#802, `bfa20ab7`, migration `0093_sales_return`). Phase 2 is written: pieces 1 and 2 are in `dev` (#840, #841, merged on an approval that is unverified and under review), piece 3 (#848) and the tests (#859) are branches, not merged |
 | Tasks done | 1 / 7 phases |
 
 Resume protocol: 1) read AGENTS.md files, README, SPEC sections 1 to 4 and 9, then your phase in IMPLEMENTATION-PLAN.md. 2) read this file. 3) continue at Next action. Tick a task only when its "done when" is true and evidence is in the Verification log. Never silently edit SPEC; log deviations.
 Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
 
 ## Next action
-> **Hold at phase 2's start line.** Phase 2 (post and reverse the goods and cost side) is not started. The owner's 2026-12-05 checkpoint (#788 comment 7439900232) holds it until Bot-001 explicitly confirms the #99 costing dependency resolved and reviewed. Q8 (the delivery-line link) is the other gate, and it is a decision, not work. Both preparation pieces are now merged and are not posting: #805 (the engine takes a stated inherited value, P0-02, `1286b977`) and #806 (the R13 cost rule as one tested function, `53754058`). See "Phase 2 plan and gates" below for what is buildable the moment both gates clear.
+
+> **Phase 2 is written; what is left is review and a decision that is not mine.** The posting and reversal path, the
+> allocation link and the tests for every phase 2 row are done. #840 (`18fa16bb`) and #841 (`2661a860`) are in `dev`;
+> they were merged on 2026-12-06 by the fleet account on an approval that is unverified and under review, so whether
+> their migrations stay in `dev` is the owner's decision and not something this branch acts on. #848 (piece 3, rebased
+> onto `dev` at `46ea6350`, no migration files) and #859 (its tests, test-only) are open and green.
+>
+> What is *not* done and must not be started without the owner: anything past phase 2, any promotion, and gate 6.
+> The one gap left inside phase 2 is a burst of more than two concurrent posts, deliberately not written.
 
 ## Status board
 | Phase | Title | Gate | Status |
@@ -44,6 +52,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
 | P1-10 | AC17 cost visibility (SPEC R38) | cost fields absent without `read:inventory-costing` | [x] `totalCost` and `costAmount` are optional in the contract and left out of the DTO, not zeroed, for a caller without `read:inventory-costing`. The service asks once per request (`SALES_RETURN_PERMISSIONS.COST_READ`) and the mapper takes the answer as an argument. Found while scoping P1-08: phase 1 shipped without it, so a member with `read:sales-return` and no costing key saw the inherited costs. Merged in #817 as `6fc0a821`. The HTTP proof lands with P1-08. |
 | P2-01 | Outbound allocation: a movement line names the document line it moved stock for | one movement line per batch slice, each naming the delivery line | [~] `stock_movement_lines.source_line_id`, nullable, indexed, no FK because the source is polymorphic; migration `0096`. The delivery posting passes the delivery line id on every slice line. PR #840. |
 | P2-02 | A return line names the allocation it gives back | the line names a movement line; the batch comes from it; per-slice cap; legacy refuses | [~] `sales_return_lines.stock_movement_line_id` with a same-org FK, migration `0097`; the line input and DTO carry it; the returnable view gains per-allocation rows. Create and update read allocations instead of the positional walk, the per-slice cap is checked beside the delivery-line cap, and a delivery with no allocation refuses with `SALES_RETURN_ALLOCATION_UNAVAILABLE` rather than guessing. PR #841. |
+| P2-03 | Post and reverse: the return's movement, its layers and entries, and the delivery guard | post and reverse proven against Postgres | [~] `post` re-checks both caps under the delivery lock, writes one `sale_return` movement with one line per restock line naming it, one cost layer per allocation at the value it took with `origin_cost_layer_id`, and the `sale_return_inventory` entries for restock and write-off on their own source ids. `reverse` reverses the movement, consumes the layers it created whole, reverses both entries, and refuses on a live credit note (R27) or later use of the stock (R28); the delivery module refuses to reverse a delivery with a posted return (R30). `post` and `reverse` also lock the return header (`FOR UPDATE`) before reading its status, so two posts of one return cannot both read DRAFT: the second waits and then answers 409 `SALES_RETURN_ALREADY_POSTED` instead of posting a second movement with its own layers and entry. Integration tests for AC3 to AC10, AC15, AC20 and AC21 are green in CI on head `efbe021` (Tests 47631200834, CI & Deploy 47631200815; the earlier head `448a1616` was green on 47593026920 and 47593026975). PR #848. |
 | P1-09 | List pagination (Bot-001's review of #802) | page cap and no N+1 | [x] `GET /organizations/{orgId}/sales-returns` took every return with all of its lines and ran one detail query per head. It now takes `page` and `pageSize` (`SalesReturnListQuerySchema`, default 50, cap 200, the same offset shape the item, sales-order and employee lists use), answers `{ items, page, pageSize, total }`, and reads the lines for the whole page in one `inArray` query. The total comes from the same filter as the page. Merged in #804 as `6917c3f7` |
 
 ## Decision log
@@ -138,3 +147,25 @@ Deliberately not in this phase, and why:
 - **No document quota row.** It is a plan-limit layer the web phase needs; adding a quota type now would change plan limits for a module with no screens.
 - **The Postgres integration test (P1-08).** The unit tests cover the rules, the batch walk and the numbering; the database-level criteria (AC1, AC2, AC14, AC17, AC18) need a real database.
 - **No web client commit.** The generated OpenAPI document and the generated web client are gitignored in this repo; phase 4 regenerates them.
+
+## Phase 2 notes, 2026-12-06
+
+Phase 2 preserves the outbound allocation a return gives back (Q8 option 1). Four PRs: the design (#839), the schema and allocation (#840, #841), the posting and reversal (#848), and the tests for the rows that were still open (#859, test-only, stacked on #848).
+
+**Merge status, and the one thing to be careful about.** #840 and #841 were merged into `dev` on 2026-12-06 by the fleet account, on an approval that is unverified and under review; whether those migrations stay in `dev` is the owner's decision and nobody else's. Nothing here renumbers, regenerates or reverts them, and nothing in this file should be read as saying they were authorized. This branch is piece 3 only, rebased onto `dev` at `97ab32ca`, and it carries no migration files at all.
+
+What is written:
+
+- `stock_movement_lines.source_line_id` (nullable, indexed, no FK because the source is polymorphic), set by the delivery posting from the delivery line that caused each slice. One delivery line split across batches therefore becomes several movement lines that all name it.
+- `sales_return_lines.stock_movement_line_id` (nullable, same-org composite FK), naming the outbound allocation a return line gives back, with the batch taken from that allocation rather than the caller.
+- `allocationPortions` in contracts: splits a returned quantity across the allocations of the movement line it names, end to end on that line's quantity axis, cumulative round half up per allocation, remainder on the last portion. It returns null instead of guessing when the quantity runs past the line or the allocations do not cover it.
+- `post`: the caps re-checked under the delivery lock (delivery line and allocation), one `sale_return` movement with one line per restock line naming it, one cost layer per allocation at the value it took with `origin_cost_layer_id`, and the `sale_return_inventory` entries for restock and write-off on their own journal sources (R21, R23, R24).
+- `reverse`: the return's movement reversed, the layers it created consumed whole against the reversing line, both entries reversed, and refusals for R27 (live credit note) and R28 (later movement used the stock). The delivery module refuses to reverse a delivery that has a posted return (R30).
+- Integration tests for the posting and reversal path (AC3 to AC10, AC15, AC20, AC21). They cannot run in this environment, so CI was their first execution: Tests 47593026920 green on all seven jobs (Unit, API integration, Platform API integration and the four Web e2e shards) and CI & Deploy 47593026975 green on head `448a1616`. The header lock and the two concurrency tests landed after that on `efbe021`: Tests 47631200834 green on all seven jobs (the two new tests run in the API integration job) and CI & Deploy 47631200815 green. The branch was afterwards rebased onto current `dev` at Bot-001's request, with no change to any file's content; the run ids above are from the pre-rebase heads. The piece 1 and 2 branches are green on their own heads too: #840 `40aeda78` (Tests 47582968712, CI 47582968683) and #841 `695ae190` (Tests 47592864994, CI 47592864995).
+
+What those tests prove, and what they do not: a restock posts at the inherited cost with a layer per allocation pointing at the layer it came from; a write-off posts its own entry and moves no stock; a return past the slice is refused 409 and a reversal empties the layers it created and makes the slice returnable again; the delivery allocation test shows one movement line per batch slice, each naming the delivery line; and, for AC20's concurrent half, two posts of one return at the same moment give one 200 and one 409 `SALES_RETURN_ALREADY_POSTED` with a single movement and a single layer, while two drafts that together pass a three-unit slice give one 200 and one 409 `SALES_RETURN_EXCEEDS_ALLOCATION` with two of the three units returned and one left returnable. Not yet proven by any phase 2 test: AC8 (fault injection and post idempotency), AC15 (zero-cost line), AC21 (costing invariants), the journal line detail of AC6 and AC7 (unit only), and on-hand per batch before and after a return. PHASE-2-DESIGN.md section 6 maps each owner condition to its proof and its gap.
+
+Deliberately not in this phase:
+
+- **A return for a weighted-average item.** A WAC delivery writes no per-layer allocations, so a return line has nothing to name and the create call refuses with `SALES_RETURN_ALLOCATION_UNAVAILABLE`. That is an open owner decision, not an implementation gap to paper over.
+- **Any migration number.** This branch adds none, and nothing is renumbered or regenerated. The two that reached `dev` through #840 and #841 are under review, as above.

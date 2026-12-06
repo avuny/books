@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { fitsReturnable, returnableBaseQty, returnedCostMinor } from "./rules.js"
+import { allocationPortions, fitsReturnable, returnableBaseQty, returnedCostMinor } from "./rules.js"
 
 describe("returnableBaseQty (SPEC R4)", () => {
   it("is what is left of the delivered quantity", () => {
@@ -76,5 +76,44 @@ describe("returnedCostMinor (SPEC R13)", () => {
     expect(
       returnedCostMinor({ ...line, alreadyReturnedBaseQty: "4", alreadyReturnedCostMinor: "440", returnedBaseQty: "1" })
     ).toBeNull()
+  })
+})
+
+describe("allocationPortions (SPEC R13, Q8)", () => {
+  // A delivery line shipped 5 units as two batch slices: 3 from a layer at 10.00 each, 2 from a layer at 11.00.
+  const allocations = [
+    { costLayerId: "layer-a", allocatedQty: "3", allocatedValue: 3000 },
+    { costLayerId: "layer-b", allocatedQty: "2", allocatedValue: 2200 },
+  ]
+
+  it("gives back the layer the returned units actually came from", () => {
+    const parts = allocationPortions({ movementQty: "5", allocations, alreadyReturnedQty: "0", returnedQty: "2" })
+    expect(parts).toEqual([{ costLayerId: "layer-a", qty: "2", valueMinor: 2000n }])
+  })
+
+  it("continues along the same axis when the return is cumulative", () => {
+    // Two units of layer A are already back; the next two straddle the boundary: one from A, one from B.
+    const parts = allocationPortions({ movementQty: "5", allocations, alreadyReturnedQty: "2", returnedQty: "2" })
+    expect(parts).toEqual([
+      { costLayerId: "layer-a", qty: "1", valueMinor: 1000n },
+      { costLayerId: "layer-b", qty: "1", valueMinor: 1100n },
+    ])
+  })
+
+  it("returns the whole line as the two layers, exactly what it took", () => {
+    const parts = allocationPortions({ movementQty: "5", allocations, alreadyReturnedQty: "0", returnedQty: "5" })
+    expect(parts?.reduce((s, p) => s + p.valueMinor, 0n)).toBe(5200n)
+  })
+
+  it("puts the remainder on the last portion so the parts add up exactly", () => {
+    // 3 units of value 100 split over 3 units of quantity: 33 + 33 + 34.
+    const one = [{ costLayerId: "layer-c", allocatedQty: "3", allocatedValue: 100 }]
+    const parts = allocationPortions({ movementQty: "3", allocations: one, alreadyReturnedQty: "1", returnedQty: "2" })
+    expect(parts?.reduce((s, p) => s + p.valueMinor, 0n)).toBe(67n)
+  })
+
+  it("refuses a quantity past the line, and a line whose allocations do not cover it", () => {
+    expect(allocationPortions({ movementQty: "5", allocations, alreadyReturnedQty: "4", returnedQty: "2" })).toBeNull()
+    expect(allocationPortions({ movementQty: "5", allocations: [allocations[0]!], alreadyReturnedQty: "0", returnedQty: "1" })).toBeNull()
   })
 })

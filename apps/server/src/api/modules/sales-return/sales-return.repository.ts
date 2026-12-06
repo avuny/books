@@ -1,7 +1,10 @@
 import { and, asc, desc, eq, gte, inArray, lte, sql } from "drizzle-orm"
 import {
   batches,
+  inventoryCostAllocations,
+  inventoryCostLayers,
   items,
+  salesCreditNotes,
   salesDeliveryLines,
   salesDeliveries,
   salesReturnLines,
@@ -122,13 +125,16 @@ export function createSalesReturnRepository({ db }: { db: DB }): SalesReturnRepo
       }
     },
 
-    async findAggregate(orgId, id, tx) {
+    async findAggregate(orgId, id, tx, opts) {
       const exec = ex(tx)
-      const [row] = await exec
+      const header = exec
         .select()
         .from(salesReturns)
         .where(and(eq(salesReturns.orgId, orgId), eq(salesReturns.id, id)))
         .limit(1)
+      // Post and reverse take the header lock: a second request waits here and then sees the new status
+      // instead of reading DRAFT twice and posting the movement, the layers and the entry a second time.
+      const [row] = await (opts?.lock ? header.for("update") : header)
       if (!row) return null
       const lines = await exec
         .select()
@@ -288,6 +294,7 @@ export function createSalesReturnRepository({ db }: { db: DB }): SalesReturnRepo
     async movementLines(orgId, movementId, tx) {
       return ex(tx)
         .select({
+          id: stockMovementLines.id,
           lineNo: stockMovementLines.lineNo,
           itemId: stockMovementLines.itemId,
           batchId: stockMovementLines.batchId,
@@ -346,6 +353,111 @@ export function createSalesReturnRepository({ db }: { db: DB }): SalesReturnRepo
         .groupBy(salesReturnLines.stockMovementLineId)
       for (const r of rows) if (r.id) out.set(r.id, r.qty)
       return out
+    },
+
+    async allocationCosts(orgId, movementLineIds, tx) {
+      const out = new Map<
+        string,
+        {
+          id: string
+          quantity: string
+          batchId: string | null
+          allocations: { costLayerId: string; allocatedQty: string; allocatedValue: number }[]
+        }
+      >()
+      if (movementLineIds.length === 0) return out
+      const rows = await ex(tx)
+        .select({
+          id: stockMovementLines.id,
+          quantity: stockMovementLines.quantity,
+          batchId: stockMovementLines.batchId,
+          costLayerId: inventoryCostAllocations.costLayerId,
+          allocatedQty: inventoryCostAllocations.allocatedQty,
+          allocatedValue: inventoryCostAllocations.allocatedValue,
+          layerReceivedAt: inventoryCostLayers.receivedAt,
+        })
+        .from(stockMovementLines)
+        .innerJoin(
+          inventoryCostAllocations,
+          and(
+            eq(inventoryCostAllocations.orgId, stockMovementLines.orgId),
+            eq(inventoryCostAllocations.outgoingMovementLineId, stockMovementLines.id)
+          )
+        )
+        .innerJoin(inventoryCostLayers, eq(inventoryCostLayers.id, inventoryCostAllocations.costLayerId))
+        .where(and(eq(stockMovementLines.orgId, orgId), inArray(stockMovementLines.id, [...movementLineIds])))
+        .orderBy(asc(stockMovementLines.lineNo), asc(inventoryCostLayers.receivedAt), asc(inventoryCostLayers.id))
+      for (const r of rows) {
+        const entry = out.get(r.id) ?? { id: r.id, quantity: r.quantity, batchId: r.batchId, allocations: [] }
+        entry.allocations.push({
+          costLayerId: r.costLayerId,
+          allocatedQty: r.allocatedQty,
+          allocatedValue: r.allocatedValue,
+        })
+        out.set(r.id, entry)
+      }
+      return out
+    },
+
+    async layersOfMovementLines(orgId, movementLineIds, tx) {
+      const out = new Map<
+        string,
+        { id: string; receivedQty: string; remainingQty: string; receivedValue: number; remainingValue: number }[]
+      >()
+      if (movementLineIds.length === 0) return out
+      const rows = await ex(tx)
+        .select({
+          sourceMovementLineId: inventoryCostLayers.sourceMovementLineId,
+          id: inventoryCostLayers.id,
+          receivedQty: inventoryCostLayers.receivedQty,
+          remainingQty: inventoryCostLayers.remainingQty,
+          receivedValue: inventoryCostLayers.receivedValue,
+          remainingValue: inventoryCostLayers.remainingValue,
+        })
+        .from(inventoryCostLayers)
+        .where(
+          and(eq(inventoryCostLayers.orgId, orgId), inArray(inventoryCostLayers.sourceMovementLineId, [...movementLineIds]))
+        )
+      for (const r of rows) {
+        if (!r.sourceMovementLineId) continue
+        const list = out.get(r.sourceMovementLineId) ?? []
+        list.push({
+          id: r.id,
+          receivedQty: r.receivedQty,
+          remainingQty: r.remainingQty,
+          receivedValue: r.receivedValue,
+          remainingValue: r.remainingValue,
+        })
+        out.set(r.sourceMovementLineId, list)
+      }
+      return out
+    },
+
+    async setLineCost(orgId, lineId, costAmount, tx) {
+      await ex(tx)
+        .update(salesReturnLines)
+        .set({ costAmount, updatedAt: new Date() })
+        .where(and(eq(salesReturnLines.orgId, orgId), eq(salesReturnLines.id, lineId)))
+    },
+
+    /**
+     * R27: a credit note linked to the return blocks its reversal until the note is reversed. The credit note
+     * module lands later; until then this table has no row for a return and this answers false, which is the
+     * honest answer rather than a guess.
+     */
+    async hasLiveCreditNote(orgId, salesReturnId, tx) {
+      const [row] = await ex(tx)
+        .select({ id: salesCreditNotes.id })
+        .from(salesCreditNotes)
+        .where(
+          and(
+            eq(salesCreditNotes.orgId, orgId),
+            eq(salesCreditNotes.salesReturnId, salesReturnId),
+            sql`${salesCreditNotes.status} <> 'REVERSED'`
+          )
+        )
+        .limit(1)
+      return Boolean(row)
     },
 
     async batchNumbers(orgId, batchIds, tx) {
