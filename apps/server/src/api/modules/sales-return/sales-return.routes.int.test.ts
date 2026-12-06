@@ -1,7 +1,13 @@
 import { beforeAll, describe, expect, it } from "vitest"
-import { and, eq, isNull } from "drizzle-orm"
+import { and, asc, eq, isNull } from "drizzle-orm"
 import {
+  accountMappings,
+  inventoryCostAllocations,
   inventoryCostLayers,
+  inventoryItemBatches,
+  inventoryItems,
+  journalEntries,
+  journalEntryLines,
   organizationUserRoles,
   organizationUsers,
   rolePermissions,
@@ -75,7 +81,16 @@ describe("sales-return routes (integration)", { timeout: 120_000 }, () => {
   }
 
   /** A tenant with one item on hand at 40 minor, a customer and a posted delivery of 4. */
-  async function arrange(opts: { batchTracked?: boolean } = {}): Promise<Tenant> {
+  async function arrange(
+    opts: {
+      batchTracked?: boolean
+      stockCost?: string
+      /** Opening batches in the order stock comes in, when a test needs its own shape. */
+      batches?: { quantity: string; cost: string }[]
+      /** What the delivery asks for. The default of four has to draw on both default batches. */
+      orderQty?: string
+    } = {}
+  ): Promise<Tenant> {
     const { owner, org } = await createUserWithOrganization(t.app)
     // Delivery posting writes COGS journals. Organization creation seeds inventory defaults, not the ledger.
     const chart = await db.transaction((tx) => accounting.initializeChartOfAccounts(org.id, tx))
@@ -105,14 +120,22 @@ describe("sales-return routes (integration)", { timeout: 120_000 }, () => {
     )
     // A batch tracked item gets two batches of three, so a delivery of four has to be issued from both
     // and a return line has to name the one it came from (AC14).
+    // `stockCost` is the value the stock comes in at, which is what a return inherits. "0" is deliberate:
+    // an explicit zero opening cost writes a zero-cost layer, and a zero-cost delivery is AC15.
+    const unitCost = opts.stockCost ?? "40"
     const openingStock = opts.batchTracked
       ? {
-          lines: [
-            { locationId: bin.id, quantity: "3", cost: "40", batch: { number: `B1-${tag}` } },
-            { locationId: bin.id, quantity: "3", cost: "40", batch: { number: `B2-${tag}` } },
-          ],
+          lines: (opts.batches ?? [
+            { quantity: "3", cost: unitCost },
+            { quantity: "3", cost: unitCost },
+          ]).map((b, i) => ({
+            locationId: bin.id,
+            quantity: b.quantity,
+            cost: b.cost,
+            batch: { number: `B${i + 1}-${tag}` },
+          })),
         }
-      : { lines: [{ locationId: bin.id, quantity: "50", cost: "40" }] }
+      : { lines: [{ locationId: bin.id, quantity: "50", cost: unitCost }] }
     const item = expectOk(
       await owner.api.post<{ id: string }>(`/item/organizations/${org.id}/items`, {
         json: {
@@ -148,7 +171,13 @@ describe("sales-return routes (integration)", { timeout: 120_000 }, () => {
             orderDate: today(),
             warehouseId: bin.warehouseId,
             lines: [
-              { itemId: item.id, locationId: bin.id, unitId: unit.id, orderedQty: "4", unitPrice: "10000" },
+              {
+                itemId: item.id,
+                locationId: bin.id,
+                unitId: unit.id,
+                orderedQty: opts.orderQty ?? "4",
+                unitPrice: "10000",
+              },
             ],
           },
         }
@@ -162,7 +191,7 @@ describe("sales-return routes (integration)", { timeout: 120_000 }, () => {
         {
           json: {
             deliveryDate: today(),
-            lines: [{ salesOrderLineId: order.lines[0]!.id, quantity: "4" }],
+            lines: [{ salesOrderLineId: order.lines[0]!.id, quantity: opts.orderQty ?? "4" }],
           },
         }
       ),
@@ -279,6 +308,21 @@ describe("sales-return routes (integration)", { timeout: 120_000 }, () => {
       .insert(organizationUserRoles)
       .values({ orgId, orgUserId: member!.id, roleId: role!.id })
     return user
+  }
+
+  /** What the tenant's item is on hand for, at the location the delivery left from. */
+  async function onHand(tn: Tenant) {
+    const [row] = await db
+      .select({ qty: inventoryItems.onHandQty })
+      .from(inventoryItems)
+      .where(
+        and(
+          eq(inventoryItems.orgId, tn.org.id),
+          eq(inventoryItems.itemId, tn.itemId),
+          eq(inventoryItems.locationId, tn.locationId)
+        )
+      )
+    return Number(row?.qty ?? 0)
   }
 
   describe("authentication", () => {
@@ -593,6 +637,61 @@ describe("sales-return routes (integration)", { timeout: 120_000 }, () => {
       expect(created.lines[0]!.batchId).toBe(allocations[1]!.batchId)
     })
 
+    it("refuses a delivery posted before allocations were tracked, and writes nothing", async () => {
+      const tn = await arrange()
+      // A delivery from before this feature: its outbound movement lines name no delivery line, so there is
+      // no allocation to give back. Nothing may be guessed from the batch, the position or the item.
+      const [movement] = await db
+        .select({ id: stockMovements.id })
+        .from(stockMovements)
+        .where(and(eq(stockMovements.orgId, tn.org.id), eq(stockMovements.sourceId, tn.deliveryId)))
+        .limit(1)
+      if (!movement) throw new Error("the delivery wrote no movement")
+      await db
+        .update(stockMovementLines)
+        .set({ sourceLineId: null })
+        .where(and(eq(stockMovementLines.orgId, tn.org.id), eq(stockMovementLines.movementId, movement.id)))
+
+      const view = expectOk(
+        await tn.owner.api.get<ReturnableDeliveryLinesResponse>(returnableBase(tn.org.id, tn.deliveryId)),
+        200
+      )
+      expect(view.lines.find((l) => l.salesDeliveryLineId === tn.deliveryLineId)!.allocations).toHaveLength(0)
+
+      const stockBefore = await onHand(tn)
+      const movementsBefore = await db
+        .select({ id: stockMovements.id })
+        .from(stockMovements)
+        .where(eq(stockMovements.orgId, tn.org.id))
+      const layersBefore = await db
+        .select({ id: inventoryCostLayers.id })
+        .from(inventoryCostLayers)
+        .where(eq(inventoryCostLayers.orgId, tn.org.id))
+
+      expectFailure(
+        await tn.owner.api.post(base(tn.org.id), {
+          json: returnBody(tn.deliveryId, [lineInput(tn.deliveryLineId, { quantity: "1" })]),
+        }),
+        409,
+        Code.SALES_RETURN_ALLOCATION_UNAVAILABLE
+      )
+
+      // Nothing was written: no draft, no movement, no layer, and the stock is where it was.
+      const rows = await db.select({ id: salesReturns.id }).from(salesReturns).where(eq(salesReturns.orgId, tn.org.id))
+      expect(rows).toHaveLength(0)
+      const movementsAfter = await db
+        .select({ id: stockMovements.id })
+        .from(stockMovements)
+        .where(eq(stockMovements.orgId, tn.org.id))
+      const layersAfter = await db
+        .select({ id: inventoryCostLayers.id })
+        .from(inventoryCostLayers)
+        .where(eq(inventoryCostLayers.orgId, tn.org.id))
+      expect(movementsAfter).toHaveLength(movementsBefore.length)
+      expect(layersAfter).toHaveLength(layersBefore.length)
+      expect(await onHand(tn)).toBe(stockBefore)
+    })
+
     it("puts a restock line back where the delivery took it from, and refuses a location that cannot hold stock", async () => {
       const tn = await arrange()
       const created = expectOk(
@@ -780,6 +879,7 @@ describe("sales-return routes (integration)", { timeout: 120_000 }, () => {
         .select({
           id: stockMovementLines.id,
           sourceLineId: stockMovementLines.sourceLineId,
+          batchId: stockMovementLines.batchId,
           quantity: stockMovementLines.quantity,
         })
         .from(stockMovementLines)
@@ -803,6 +903,88 @@ describe("sales-return routes (integration)", { timeout: 120_000 }, () => {
         .where(eq(inventoryCostLayers.orgId, orgId))
       return rows.filter((r) => r.sourceMovementLineId && movementLineIds.includes(r.sourceMovementLineId))
     }
+
+    /** What one outbound slice carried out of stock per unit, from the cost allocations it wrote. */
+    async function sliceUnitCost(orgId: string, movementLineId: string) {
+      const rows = await db
+        .select({
+          qty: inventoryCostAllocations.allocatedQty,
+          value: inventoryCostAllocations.allocatedValue,
+        })
+        .from(inventoryCostAllocations)
+        .where(
+          and(
+            eq(inventoryCostAllocations.orgId, orgId),
+            eq(inventoryCostAllocations.outgoingMovementLineId, movementLineId)
+          )
+        )
+      const qty = rows.reduce((sum, r) => sum + Number(r.qty), 0)
+      const value = rows.reduce((sum, r) => sum + Number(r.value), 0)
+      return qty === 0 ? null : value / qty
+    }
+
+    /** What one batch holds on hand, which is where a slice-level return has to land. */
+    async function batchOnHand(tn: Tenant, batchId: string) {
+      const [inv] = await db
+        .select({ id: inventoryItems.id })
+        .from(inventoryItems)
+        .where(
+          and(
+            eq(inventoryItems.orgId, tn.org.id),
+            eq(inventoryItems.itemId, tn.itemId),
+            eq(inventoryItems.locationId, tn.locationId)
+          )
+        )
+      if (!inv) throw new Error("the tenant has no inventory row")
+      const [row] = await db
+        .select({ qty: inventoryItemBatches.onHandQty })
+        .from(inventoryItemBatches)
+        .where(
+          and(
+            eq(inventoryItemBatches.orgId, tn.org.id),
+            eq(inventoryItemBatches.inventoryItemId, inv.id),
+            eq(inventoryItemBatches.batchId, batchId)
+          )
+        )
+      if (!row) throw new Error("the batch has no row")
+      return Number(row.qty)
+    }
+
+    it("puts the unit back on the batch the slice came from, and leaves the other batch alone", async () => {
+      const tn = await arrange({ batchTracked: true })
+      const view = expectOk(
+        await tn.owner.api.get<ReturnableDeliveryLinesResponse>(returnableBase(tn.org.id, tn.deliveryId)),
+        200
+      )
+      const allocations = view.lines.find((l) => l.salesDeliveryLineId === tn.deliveryLineId)!.allocations
+      const slice = allocations.find((a) => a.stockMovementLineId === issuedByLine.get(tn.deliveryLineId))!
+      const other = allocations.find((a) => a.batchId !== slice.batchId)!
+      expect(slice.batchId).not.toBeNull()
+      expect(other.batchId).not.toBeNull()
+
+      const before = await batchOnHand(tn, slice.batchId!)
+      const otherBefore = await batchOnHand(tn, other.batchId!)
+      const created = expectOk(
+        await tn.owner.api.post<SalesReturnDto>(base(tn.org.id), {
+          json: returnBody(tn.deliveryId, [lineInput(tn.deliveryLineId, { quantity: "1" })]),
+        }),
+        201
+      )
+      expectOk(await tn.owner.api.post<SalesReturnDto>(`${base(tn.org.id)}/${created.id}/post`), 200)
+
+      // The unit comes back to the batch the slice was issued from, not to the item in general.
+      expect(await batchOnHand(tn, slice.batchId!)).toBe(before + 1)
+      expect(await batchOnHand(tn, other.batchId!)).toBe(otherBefore)
+
+      // And reversing it takes the unit back off that same batch.
+      expectOk(
+        await tn.owner.api.post<SalesReturnDto>(`${base(tn.org.id)}/${created.id}/reverse`, {
+          json: { reason: "customer kept the goods" },
+        }),
+        200
+      )
+      expect(await batchOnHand(tn, slice.batchId!)).toBe(before)
+    })
 
     it("posts a restock at the cost the slice left with, one layer per allocation, and names the return line", async () => {
       const tn = await arrange({ batchTracked: true })
@@ -834,6 +1016,88 @@ describe("sales-return routes (integration)", { timeout: 120_000 }, () => {
       expect(Number(layers[0]!.receivedValue)).toBe(40)
       // The layer points back at the layer the delivery took the value from.
       expect(layers[0]!.originCostLayerId).not.toBeNull()
+    })
+
+    it("returns against the 11 slice of a 3 at 10 and 2 at 11 delivery, and leaves the 10 slice alone", async () => {
+      // Khaled's own example: one delivery line issued three units from one batch at 10 and two from another
+      // at 11, then a partial return against the 11 slice. The value has to come from that slice, not from
+      // the item's price and not from the other batch.
+      const tn = await arrange({
+        batchTracked: true,
+        batches: [
+          { quantity: "3", cost: "10" },
+          { quantity: "2", cost: "11" },
+        ],
+        orderQty: "5",
+      })
+      const view = expectOk(
+        await tn.owner.api.get<ReturnableDeliveryLinesResponse>(returnableBase(tn.org.id, tn.deliveryId)),
+        200
+      )
+      const line = view.lines.find((l) => l.salesDeliveryLineId === tn.deliveryLineId)!
+      expect(line.allocations).toHaveLength(2)
+      // Which layer FIFO draws from first is not part of the contract, so the slices are told apart by the cost
+      // each one carried out of stock: the 11 one is what this test returns against. Two batches hold exactly
+      // the five units the delivery takes, so the split cannot come out any other way.
+      const slices = await Promise.all(
+        line.allocations.map(async (allocation) => ({
+          allocation,
+          unitCost: await sliceUnitCost(tn.org.id, allocation.stockMovementLineId),
+        }))
+      )
+      expect(slices.map((s) => s.unitCost ?? 0).sort((x, y) => x - y)).toEqual([10, 11])
+      const elevenSlice = slices.find((s) => s.unitCost === 11)!.allocation
+      const tenSlice = slices.find((s) => s.unitCost === 10)!.allocation
+      // His shape: three units at 10 and two at 11 on the one delivery line.
+      expect(Number(tenSlice.issuedBaseQty)).toBe(3)
+      expect(Number(elevenSlice.issuedBaseQty)).toBe(2)
+      expect(tenSlice.batchId).not.toBeNull()
+      expect(elevenSlice.batchId).not.toBeNull()
+      expect(tenSlice.batchId).not.toBe(elevenSlice.batchId)
+
+      const tenBefore = await batchOnHand(tn, tenSlice.batchId!)
+      const elevenBefore = await batchOnHand(tn, elevenSlice.batchId!)
+
+      const created = expectOk(
+        await tn.owner.api.post<SalesReturnDto>(base(tn.org.id), {
+          json: returnBody(tn.deliveryId, [
+            lineInput(tn.deliveryLineId, {
+              quantity: "2",
+              stockMovementLineId: elevenSlice.stockMovementLineId,
+            }),
+          ]),
+        }),
+        201
+      )
+      const posted = expectOk(await tn.owner.api.post<SalesReturnDto>(`${base(tn.org.id)}/${created.id}/post`), 200)
+      // Two units at 11.
+      expect(Number(posted.totalCost)).toBe(22)
+
+      const movement = await movementOf(tn.org.id, created.id)
+      expect(movement!.lines).toHaveLength(1)
+      expect(movement!.lines[0]!.batchId).toBe(elevenSlice.batchId)
+      expect(Number(movement!.lines[0]!.quantity)).toBe(2)
+      const layers = await layersOf(
+        tn.org.id,
+        movement!.lines.map((l) => l.id)
+      )
+      expect(layers).toHaveLength(1)
+      expect(Number(layers[0]!.receivedQty)).toBe(2)
+      expect(Number(layers[0]!.receivedValue)).toBe(22)
+      expect(layers[0]!.originCostLayerId).not.toBeNull()
+
+      // The units land on the 11 batch; the 10 batch and its slice do not move.
+      expect(await batchOnHand(tn, elevenSlice.batchId!)).toBe(elevenBefore + 2)
+      expect(await batchOnHand(tn, tenSlice.batchId!)).toBe(tenBefore)
+      const after = expectOk(
+        await tn.owner.api.get<ReturnableDeliveryLinesResponse>(returnableBase(tn.org.id, tn.deliveryId)),
+        200
+      )
+      const afterLine = after.lines.find((l) => l.salesDeliveryLineId === tn.deliveryLineId)!
+      const returnedOn = (id: string) =>
+        Number(afterLine.allocations.find((a) => a.stockMovementLineId === id)!.returnedBaseQty)
+      expect(returnedOn(tenSlice.stockMovementLineId)).toBe(0)
+      expect(returnedOn(elevenSlice.stockMovementLineId)).toBe(2)
     })
 
     it("writes a written-off line off with its own entry and moves no stock", async () => {
@@ -987,6 +1251,338 @@ describe("sales-return routes (integration)", { timeout: 120_000 }, () => {
       expect(Number(slice.issuedBaseQty)).toBe(3)
       expect(Number(slice.returnedBaseQty)).toBe(2)
       expect(Number(slice.returnableBaseQty)).toBe(1)
+    })
+
+    /**
+     * AC15, the zero cost line. The stock came in at an explicit zero (a zero-cost layer), so the delivery took
+     * nothing out and the return gives nothing back. What matters is that the goods still move and that nothing
+     * is journaled - which is also the case where a double post would have doubled silently, because there is no
+     * journal entry for the unique source id to collide on.
+     */
+    it("posts a zero cost restock: the goods move back and no entry is written", async () => {
+      const tn = await arrange({ stockCost: "0" })
+      const before = await onHand(tn)
+      const created = expectOk(
+        await tn.owner.api.post<SalesReturnDto>(base(tn.org.id), {
+          json: returnBody(tn.deliveryId, [lineInput(tn.deliveryLineId, { quantity: "1" })]),
+        }),
+        201
+      )
+      const posted = expectOk(await tn.owner.api.post<SalesReturnDto>(`${base(tn.org.id)}/${created.id}/post`), 200)
+      expect(posted.status).toBe("POSTED")
+      expect(Number(posted.totalCost)).toBe(0)
+      // No value, so no entry of either kind (R21: the entry exists to move cost out of COGS).
+      expect(posted.journalEntryId).toBeNull()
+      expect(posted.writeOffJournalEntryId).toBeNull()
+
+      const movement = await movementOf(tn.org.id, created.id)
+      expect(movement).not.toBeNull()
+      expect(movement!.sourceType).toBe("sales_return")
+      expect(movement!.lines).toHaveLength(1)
+      expect(Number(movement!.lines[0]!.quantity)).toBe(1)
+      expect(movement!.lines[0]!.sourceLineId).toBe(posted.lines[0]!.id)
+
+      // The stock is physically back even though the value is zero.
+      expect(await onHand(tn)).toBe(before + 1)
+
+      const layers = await layersOf(
+        tn.org.id,
+        movement!.lines.map((l) => l.id)
+      )
+      expect(layers).toHaveLength(1)
+      expect(Number(layers[0]!.receivedQty)).toBe(1)
+      expect(Number(layers[0]!.receivedValue)).toBe(0)
+      expect(layers[0]!.originCostLayerId).not.toBeNull()
+    })
+
+    it("does not double a zero cost return when it is posted twice at once", async () => {
+      const tn = await arrange({ stockCost: "0" })
+      const created = expectOk(
+        await tn.owner.api.post<SalesReturnDto>(base(tn.org.id), {
+          json: returnBody(tn.deliveryId, [lineInput(tn.deliveryLineId, { quantity: "1" })]),
+        }),
+        201
+      )
+      const before = await onHand(tn)
+      // The case the header lock exists for: no journal entry, so nothing downstream would have collided.
+      const [first, second] = await Promise.all([
+        tn.owner.api.post(`${base(tn.org.id)}/${created.id}/post`),
+        tn.owner.api.post(`${base(tn.org.id)}/${created.id}/post`),
+      ])
+      expect([first.status, second.status].sort((x, y) => x - y)).toEqual([200, 409])
+      const refused = first.status === 409 ? first : second
+      expect((refused.body as { code?: string }).code).toBe(Code.SALES_RETURN_ALREADY_POSTED)
+
+      // One unit came back, not two, and one movement was written.
+      expect(await onHand(tn)).toBe(before + 1)
+      const movements = await db
+        .select({ id: stockMovements.id })
+        .from(stockMovements)
+        .where(and(eq(stockMovements.orgId, tn.org.id), eq(stockMovements.sourceId, created.id)))
+      expect(movements).toHaveLength(1)
+    })
+  })
+
+  /**
+   * AC8: a post that fails part way leaves nothing behind, and posting twice does not post twice.
+   *
+   * The failure is real, not injected with a stub: the return carries a restock line and a write-off line, the
+   * restock movement, its cost layer and the restock entry are written first, and the write-off entry is then
+   * made to collide on the journal's unique (org, source type, source id) by posting an entry against the
+   * draft's own write-off source id before the post runs. Everything the post wrote before that point has to be
+   * rolled back by its transaction.
+   */
+  describe("fault injection and idempotency (AC8)", () => {
+    /** The draft's write-off source id, which is what the write-off entry is keyed on. */
+    async function writeOffSourceId(orgId: string, returnId: string) {
+      const [row] = await db
+        .select({ sourceId: salesReturns.writeOffSourceId, number: salesReturns.number })
+        .from(salesReturns)
+        .where(and(eq(salesReturns.orgId, orgId), eq(salesReturns.id, returnId)))
+      if (!row?.sourceId) throw new Error("the draft has no write-off source id")
+      return row
+    }
+
+    async function movementCount(orgId: string, returnId: string) {
+      const rows = await db
+        .select({ id: stockMovements.id })
+        .from(stockMovements)
+        .where(and(eq(stockMovements.orgId, orgId), eq(stockMovements.sourceId, returnId)))
+      return rows.length
+    }
+
+    it("leaves nothing behind when the write-off entry fails after the movement and the restock entry", async () => {
+      const tn = await arrange({ batchTracked: true })
+      const before = await onHand(tn)
+      const created = expectOk(
+        await tn.owner.api.post<SalesReturnDto>(base(tn.org.id), {
+          json: returnBody(tn.deliveryId, [
+            lineInput(tn.deliveryLineId, { quantity: "1" }),
+            lineInput(tn.deliveryLineId, { quantity: "1", condition: "WRITE_OFF" }),
+          ]),
+        }),
+        201
+      )
+      const draft = await writeOffSourceId(tn.org.id, created.id)
+      // The clash is committed before the post runs, so the post's own write-off entry cannot insert.
+      const clash = await accounting.postBusinessEvent(null, tn.org.id, {
+        event: "sale_return_inventory",
+        costMinor: "1",
+        condition: "write_off",
+        sourceId: draft.sourceId,
+        sourceRef: draft.number,
+        date: today(),
+      })
+      expect(clash.success).toBe(true)
+
+      expectFailure(
+        await tn.owner.api.post(`${base(tn.org.id)}/${created.id}/post`),
+        409,
+        Code.SALES_RETURN_POSTING_FAILED
+      )
+
+      // The movement, its layers and the restock entry were written before the failure, and none of them stays.
+      expect(await movementCount(tn.org.id, created.id)).toBe(0)
+      const layers = await db
+        .select({ id: inventoryCostLayers.id })
+        .from(inventoryCostLayers)
+        .where(eq(inventoryCostLayers.orgId, tn.org.id))
+      expect(layers).toHaveLength(2) // the two opening layers, and nothing from the return
+      expect(await onHand(tn)).toBe(before)
+
+      const [row] = await db
+        .select({
+          status: salesReturns.status,
+          journalEntryId: salesReturns.journalEntryId,
+          writeOffJournalEntryId: salesReturns.writeOffJournalEntryId,
+          stockMovementId: salesReturns.stockMovementId,
+          totalCostAmount: salesReturns.totalCostAmount,
+        })
+        .from(salesReturns)
+        .where(and(eq(salesReturns.orgId, tn.org.id), eq(salesReturns.id, created.id)))
+      expect(row).toMatchObject({
+        status: "DRAFT",
+        journalEntryId: null,
+        writeOffJournalEntryId: null,
+        stockMovementId: null,
+      })
+      expect(Number(row!.totalCostAmount)).toBe(0)
+    })
+
+    it("refuses a second post and keeps the first one's movement", async () => {
+      const tn = await arrange({ batchTracked: true })
+      const before = await onHand(tn)
+      const created = expectOk(
+        await tn.owner.api.post<SalesReturnDto>(base(tn.org.id), {
+          json: returnBody(tn.deliveryId, [lineInput(tn.deliveryLineId, { quantity: "1" })]),
+        }),
+        201
+      )
+      const posted = expectOk(await tn.owner.api.post<SalesReturnDto>(`${base(tn.org.id)}/${created.id}/post`), 200)
+      expectFailure(
+        await tn.owner.api.post(`${base(tn.org.id)}/${created.id}/post`),
+        409,
+        Code.SALES_RETURN_ALREADY_POSTED
+      )
+      // The second call changed nothing: one movement, one unit back, the same posted stamp.
+      expect(await movementCount(tn.org.id, created.id)).toBe(1)
+      expect(await onHand(tn)).toBe(before + 1)
+      const again = expectOk(await tn.owner.api.get<SalesReturnDto>(`${base(tn.org.id)}/${created.id}`), 200)
+      expect(again.status).toBe("POSTED")
+      expect(again.postedAt).toBe(posted.postedAt)
+      expect(Number(again.totalCost)).toBe(Number(posted.totalCost))
+    })
+  })
+
+  /**
+   * AC6 and AC7: what the two entries actually say, line by line.
+   *
+   * A restock books Dr Inventory asset / Cr Cost of goods sold; a write-off books Dr Inventory write-off /
+   * Cr Cost of goods sold. Both are `sale_return_inventory` entries, so they are told apart by their source id -
+   * the return itself for the restock side, and the return's own write-off source id for the write-off side,
+   * because a journal source is unique per (org, source type, source id).
+   */
+  describe("journal line detail (AC6, AC7)", () => {
+    /** The mapped account for a posting role, which is what the template's line resolves to. */
+    async function mappedAccount(orgId: string, key: "INVENTORY_ASSET" | "COST_OF_GOODS_SOLD" | "INVENTORY_WRITE_OFF") {
+      const [row] = await db
+        .select({ accountId: accountMappings.accountId })
+        .from(accountMappings)
+        .where(and(eq(accountMappings.orgId, orgId), eq(accountMappings.mappingKey, key)))
+      if (!row) throw new Error(`no account is mapped for ${key}`)
+      return row.accountId
+    }
+
+    async function entry(orgId: string, entryId: string) {
+      const [head] = await db
+        .select({
+          sourceType: journalEntries.sourceType,
+          sourceId: journalEntries.sourceId,
+          status: journalEntries.status,
+          date: journalEntries.date,
+        })
+        .from(journalEntries)
+        .where(and(eq(journalEntries.orgId, orgId), eq(journalEntries.id, entryId)))
+      const lines = await db
+        .select({
+          lineNo: journalEntryLines.lineNo,
+          accountId: journalEntryLines.accountId,
+          debit: journalEntryLines.debit,
+          credit: journalEntryLines.credit,
+        })
+        .from(journalEntryLines)
+        .where(and(eq(journalEntryLines.orgId, orgId), eq(journalEntryLines.journalEntryId, entryId)))
+        .orderBy(asc(journalEntryLines.lineNo))
+      return { head: head!, lines }
+    }
+
+    it("books the restock to inventory and the write-off to the write-off account, both out of cost of goods sold", async () => {
+      const tn = await arrange({ batchTracked: true })
+      const inventory = await mappedAccount(tn.org.id, "INVENTORY_ASSET")
+      const writeOff = await mappedAccount(tn.org.id, "INVENTORY_WRITE_OFF")
+      const cogs = await mappedAccount(tn.org.id, "COST_OF_GOODS_SOLD")
+
+      const created = expectOk(
+        await tn.owner.api.post<SalesReturnDto>(base(tn.org.id), {
+          json: returnBody(tn.deliveryId, [
+            lineInput(tn.deliveryLineId, { quantity: "1" }),
+            lineInput(tn.deliveryLineId, { quantity: "1", condition: "WRITE_OFF" }),
+          ]),
+        }),
+        201
+      )
+      const posted = expectOk(await tn.owner.api.post<SalesReturnDto>(`${base(tn.org.id)}/${created.id}/post`), 200)
+      expect(posted.journalEntryId).not.toBeNull()
+      expect(posted.writeOffJournalEntryId).not.toBeNull()
+      expect(posted.journalEntryId).not.toBe(posted.writeOffJournalEntryId)
+
+      const [draft] = await db
+        .select({ writeOffSourceId: salesReturns.writeOffSourceId })
+        .from(salesReturns)
+        .where(and(eq(salesReturns.orgId, tn.org.id), eq(salesReturns.id, created.id)))
+
+      // The restock side: Dr Inventory asset, Cr Cost of goods sold, at the inherited value of that line.
+      const restock = await entry(tn.org.id, posted.journalEntryId!)
+      expect(restock.head.sourceType).toBe("sale_return_inventory")
+      expect(restock.head.sourceId).toBe(created.id)
+      expect(restock.head.status).toBe("POSTED")
+      expect(restock.head.date).toBe(today())
+      expect(restock.lines.map((l) => l.accountId)).toEqual([inventory, cogs])
+      expect(Number(restock.lines[0]!.debit)).toBe(40)
+      expect(Number(restock.lines[0]!.credit)).toBe(0)
+      expect(Number(restock.lines[1]!.debit)).toBe(0)
+      expect(Number(restock.lines[1]!.credit)).toBe(40)
+
+      // The write-off side: the same shape, its own debit account, and its own source id.
+      const wo = await entry(tn.org.id, posted.writeOffJournalEntryId!)
+      expect(wo.head.sourceType).toBe("sale_return_inventory")
+      expect(wo.head.sourceId).toBe(draft!.writeOffSourceId)
+      expect(wo.head.sourceId).not.toBe(created.id)
+      expect(wo.head.status).toBe("POSTED")
+      expect(wo.lines.map((l) => l.accountId)).toEqual([writeOff, cogs])
+      expect(Number(wo.lines[0]!.debit)).toBe(40)
+      expect(Number(wo.lines[1]!.credit)).toBe(40)
+
+      // Two entries of one type with different sources is the P0-03 assumption, now asserted end to end.
+      const heads = await db
+        .select({ id: journalEntries.id, sourceId: journalEntries.sourceId })
+        .from(journalEntries)
+        .where(and(eq(journalEntries.orgId, tn.org.id), eq(journalEntries.sourceType, "sale_return_inventory")))
+      expect(heads).toHaveLength(2)
+      expect(new Set(heads.map((h) => h.sourceId)).size).toBe(2)
+    })
+  })
+
+  /**
+   * AC21: the costing invariants still pass after the movements a return makes.
+   *
+   * The reconciliation endpoint is the module's own statement of those invariants (I1 to I7: quantity against
+   * the cost records, pool arithmetic, entry consistency, every value-in line costed, the Inventory account
+   * against what the engine moved, reversals netting to zero, and the account against total stock value). It is
+   * run three times: after the sale, after a partial return, and after that return is reversed.
+   */
+  describe("costing invariants (AC21)", () => {
+    interface Reconciliation {
+      ok: boolean
+      invariants: { id: string; status: string; offenderCount: number }[]
+      ledger: { differenceMinor: string }
+    }
+
+    async function expectInvariantsPass(tn: Tenant, when: string) {
+      const report = expectOk(
+        await tn.owner.api.get<Reconciliation>(
+          `/inventoryCosting/organizations/${tn.org.id}/inventory-costing/reconciliation`
+        ),
+        200
+      )
+      const failing = report.invariants.filter((i) => i.status !== "pass")
+      expect(failing, `${when}: ${JSON.stringify(failing)}`).toEqual([])
+      expect(report.ok, when).toBe(true)
+      expect(Number(report.ledger.differenceMinor), when).toBe(0)
+      return report
+    }
+
+    it("passes after the sale, after a partial return and after its reversal", async () => {
+      const tn = await arrange({ batchTracked: true })
+      const afterSale = await expectInvariantsPass(tn, "after the sale")
+      expect(afterSale.invariants.map((i) => i.id)).toEqual(["I1", "I2", "I3", "I4", "I5", "I6", "I7"])
+
+      const created = expectOk(
+        await tn.owner.api.post<SalesReturnDto>(base(tn.org.id), {
+          json: returnBody(tn.deliveryId, [lineInput(tn.deliveryLineId, { quantity: "1" })]),
+        }),
+        201
+      )
+      expectOk(await tn.owner.api.post<SalesReturnDto>(`${base(tn.org.id)}/${created.id}/post`), 200)
+      await expectInvariantsPass(tn, "after a partial return")
+
+      expectOk(
+        await tn.owner.api.post<SalesReturnDto>(`${base(tn.org.id)}/${created.id}/reverse`, {
+          json: { reason: "customer kept the goods" },
+        }),
+        200
+      )
+      await expectInvariantsPass(tn, "after the reversal")
     })
   })
 
