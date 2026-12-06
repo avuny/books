@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest"
-import { eq } from "@avuny/db"
+import { eq, inArray } from "@avuny/db"
 import {
   createDraftInvoice,
   issueInvoice,
@@ -816,12 +816,19 @@ describe("Gate A5 acceptance (panel only)", () => {
     const { cookie } = await signInSuperAdmin()
     const seeded = await seedOrg()
     const delivered: string[] = []
-    /** A gateway event as the webhook would have stored it, before it matched anything. */
-    const deliver = async (event: Record<string, unknown>) => {
+    /**
+     * A gateway event as the webhook would have stored it, before it matched anything. The provider
+     * matters: `apply` matches a subscription on both the provider and its reference, so a renewal
+     * event has to name the provider the subscription was created under.
+     */
+    const deliver = async (
+      event: Record<string, unknown>,
+      provider = "fake"
+    ) => {
       const [row] = await db
         .insert(providerEvents)
         .values({
-          provider: "fake",
+          provider,
           eventId: event.eventId as string,
           type: event.type as string,
           outcome: "unmatched",
@@ -886,13 +893,17 @@ describe("Gate A5 acceptance (panel only)", () => {
       expect(failedRow!.failureReason).toBe("card_declined: insufficient funds")
 
       // 3. The renewal itself failed, so the subscription goes past_due under the policy.
-      const renewal = await deliver({
-        type: "payment_failed",
-        eventId: `evt-gate-renewal-${seeded.tag}`,
-        providerSubscriptionRef: seeded.sub.providerSubscriptionRef,
-        occurredAt: new Date(Date.now() + 60_000).toISOString(),
-        reason: "card_declined: insufficient funds",
-      })
+      const renewal = await deliver(
+        {
+          type: "payment_failed",
+          eventId: `evt-gate-renewal-${seeded.tag}`,
+          providerSubscriptionRef: seeded.sub.providerSubscriptionRef,
+          occurredAt: new Date(Date.now() + 60_000).toISOString(),
+          reason: "card_declined: insufficient funds",
+        },
+        // The subscription's own provider, which the seed sets to manual_transfer.
+        seeded.sub.provider!
+      )
       const renewalApplied = await post<{ outcome: string }>(
         `/platform-provider-events/${renewal.id}/replay`,
         undefined,
@@ -944,10 +955,12 @@ describe("Gate A5 acceptance (panel only)", () => {
       expect(again.body.data!.refundedAt).toBe(refunded.body.data!.refundedAt)
       expect(again.body.data!.status).toBe("refunded")
     } finally {
+      // Only the events this case delivered: a provider-wide delete would take the next test's rows
+      // with it, and the renewal event carries the subscription's provider, not the fake one.
       if (delivered.length > 0)
         await db
           .delete(providerEvents)
-          .where(eq(providerEvents.provider, "fake"))
+          .where(inArray(providerEvents.id, delivered))
       await seeded.cleanup()
     }
   })
