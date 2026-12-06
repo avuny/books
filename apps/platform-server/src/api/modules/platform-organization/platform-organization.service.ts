@@ -39,6 +39,7 @@ import {
 import { SUBSCRIPTION_LIVE_STATUSES } from "@avuny/contracts/entitlement"
 import { fail, ok, type Result } from "@avuny/utils"
 import { readLimitUsage } from "./platform-organization.usage.js"
+import { readOrganizationTimeline } from "./platform-organization.timeline.js"
 import {
   assignPlanByAdmin,
   extendTrial,
@@ -315,6 +316,7 @@ export async function getOrganization(
     keys: limits.map((l) => l.key),
     activeMembers: members.owner + members.managed + members.portal,
   })
+  const timeline = await readOrganizationTimeline(db, { orgId })
 
   return ok({
     data: {
@@ -353,6 +355,7 @@ export async function getOrganization(
         ...l,
         ...(usage.get(l.key) ?? { used: null, usedPeriod: null }),
       })),
+      timeline,
       entitlementsVersion: snap?.version ?? null,
     },
   })

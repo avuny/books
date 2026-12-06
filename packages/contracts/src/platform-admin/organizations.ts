@@ -62,6 +62,25 @@ export type PlatformOrganizationList = z.infer<
   typeof PlatformOrganizationListSchema
 >
 
+/**
+ * One point on the subscription timeline (A4-01b). Derived from the subscription rows' own
+ * timestamps and the platform audit actions on the organization, never stored as its own table.
+ */
+export const PlatformOrganizationTimelineEntrySchema = z.object({
+  /** When it happened, ISO. Only moments that have already passed appear. */
+  at: z.string(),
+  /**
+   * `subscription_created`, `trial_used`, `trial_ended`, `period_started`, `past_due`, `canceled`,
+   * or the platform audit action (`org_plan_assigned`, `org_trial_extended`, ...).
+   */
+  event: z.string(),
+  /** Short factual detail: the plan code, the override key, the days added, the admin's reason. */
+  detail: z.string().nullable(),
+})
+export type PlatformOrganizationTimelineEntry = z.infer<
+  typeof PlatformOrganizationTimelineEntrySchema
+>
+
 export const PlatformOrganizationDetailSchema =
   PlatformOrganizationListItemSchema.extend({
     defaultCurrency: z.string(),
@@ -110,6 +129,11 @@ export const PlatformOrganizationDetailSchema =
         usedPeriod: z.string().nullable(),
       })
     ),
+    /**
+     * Subscription history, newest first: the subscription rows' timestamps plus the platform audit
+     * actions on this organization. Capped at 50 entries; a future period end is not on it yet.
+     */
+    timeline: z.array(PlatformOrganizationTimelineEntrySchema),
     entitlementsVersion: z.number().int().nullable(),
   })
 export type PlatformOrganizationDetail = z.infer<

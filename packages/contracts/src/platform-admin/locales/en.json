@@ -488,7 +488,22 @@
       "usageNote": "Counts are account level: active members, monthly documents and stored bytes. A limit with no counter is a cap, not a running total.",
       "limitsCapOnly": "cap only, no counter",
       "limitsUsed": "{{used}} used",
-      "limitsUsedMonth": "{{used}} used in {{period}}"
+      "limitsUsedMonth": "{{used}} used in {{period}}",
+      "timeline": "Subscription timeline",
+      "noTimeline": "Nothing recorded yet.",
+      "timelineNote": "Newest first. Taken from the subscription's own timestamps and the platform audit log; a period end that has not arrived yet is not on it.",
+      "events": {
+        "subscription_created": "Subscription created",
+        "trial_used": "Trial used",
+        "trial_ended": "Trial ended",
+        "period_started": "Billing period started",
+        "past_due": "Payment past due",
+        "canceled": "Subscription canceled",
+        "org_plan_assigned": "Plan assigned",
+        "org_trial_extended": "Trial extended",
+        "org_override_set": "Override granted",
+        "org_override_removed": "Override removed"
+      }
     },
     "actions": {
       "title": "Back office actions",
