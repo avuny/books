@@ -811,7 +811,7 @@ describe("sales-return routes (integration)", { timeout: 120_000 }, () => {
       const posted = expectOk(await tn.owner.api.post<SalesReturnDto>(`${base(tn.org.id)}/${created.id}/post`), 200)
       expect(posted.status).toBe("POSTED")
       // Opening stock is at 40 a unit, so one unit comes back at 40.
-      expect(Number(posted.totalCostAmount)).toBe(40)
+      expect(Number(posted.totalCost)).toBe(40)
 
       const movement = await movementOf(tn.org.id, created.id)
       expect(movement).not.toBeNull()
@@ -842,7 +842,7 @@ describe("sales-return routes (integration)", { timeout: 120_000 }, () => {
       )
       const posted = expectOk(await tn.owner.api.post<SalesReturnDto>(`${base(tn.org.id)}/${created.id}/post`), 200)
       expect(posted.status).toBe("POSTED")
-      expect(Number(posted.totalCostAmount)).toBe(40)
+      expect(Number(posted.totalCost)).toBe(40)
       expect(await movementOf(tn.org.id, created.id)).toBeNull()
 
       const [row] = await db
@@ -856,7 +856,7 @@ describe("sales-return routes (integration)", { timeout: 120_000 }, () => {
       expect(row?.writeOffJournalEntryId).not.toBeNull()
     })
 
-    it("refuses a second post past the slice, and a reversal puts the goods and the layers back", async () => {
+    it("refuses a return past the slice, and a reversal puts the goods and the layers back", async () => {
       const tn = await arrange({ batchTracked: true })
       const first = expectOk(
         await tn.owner.api.post<SalesReturnDto>(base(tn.org.id), {
@@ -864,16 +864,13 @@ describe("sales-return routes (integration)", { timeout: 120_000 }, () => {
         }),
         201
       )
-      // A second draft may name the same slice; posting it is what the cap stops (R4 under the lock).
-      const second = expectOk(
-        await tn.owner.api.post<SalesReturnDto>(base(tn.org.id), {
+      expectOk(await tn.owner.api.post<SalesReturnDto>(`${base(tn.org.id)}/${first.id}/post`), 200)
+      // The slice issued three units and three have come back: a second return cannot take it past that.
+      // (The posting-time cap under the lock is unit-tested; from here the create-time rule refuses first.)
+      expectFailure(
+        await tn.owner.api.post(base(tn.org.id), {
           json: returnBody(tn.deliveryId, [lineInput(tn.deliveryLineId, { quantity: "3" })]),
         }),
-        201
-      )
-      expectOk(await tn.owner.api.post<SalesReturnDto>(`${base(tn.org.id)}/${first.id}/post`), 200)
-      expectFailure(
-        await tn.owner.api.post(`${base(tn.org.id)}/${second.id}/post`),
         409,
         Code.SALES_RETURN_EXCEEDS_ALLOCATION
       )
@@ -907,6 +904,13 @@ describe("sales-return routes (integration)", { timeout: 120_000 }, () => {
       )
       const allocations = view.lines.find((l) => l.salesDeliveryLineId === tn.deliveryLineId)!.allocations
       expect(allocations.every((a) => Number(a.returnedBaseQty) === 0)).toBe(true)
+      // And the slice can be returned again now that nothing is posted against it.
+      expectOk(
+        await tn.owner.api.post<SalesReturnDto>(base(tn.org.id), {
+          json: returnBody(tn.deliveryId, [lineInput(tn.deliveryLineId, { quantity: "3" })]),
+        }),
+        201
+      )
     })
   })
 
