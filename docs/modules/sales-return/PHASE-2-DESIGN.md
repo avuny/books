@@ -3,9 +3,9 @@
 Status: design for review, no code.
 
 **Decision Q8: option 1, approved.** Khaled approved option 1 on 2026-12-06 at 00:53:53 EET
-(`wamid.HBgMMjAxMDI3MTAyNjgzFQIAEhggQUNCMDcyMzIxN0MxREYxRkM1MzQ4NDk3MEZBNTQ1NzgA`), with the five conditions quoted
+(WhatsApp message id on file), with the five conditions quoted
 in section 3, which are his own words in that message. In the same message he lifted the phase 2 hold. At
-00:56:45 EET he added "keep going without stopping" (`wamid.HBgMMjAxMDI3MTAyNjgzFQIAEhggQUMxNEVBQUQ1RUUzOUEwNDIxRUU4MjYxQTFCQzk0RkEA`):
+00:56:45 EET he added "keep going without stopping" (WhatsApp message id on file):
 do not wait for this document to be read before implementing it.
 
 This document is how option 1 is done, what already exists, and how each of his conditions is covered and tested.
