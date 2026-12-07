@@ -50,6 +50,28 @@ export type PlatformSubscriptionList = z.infer<
   typeof PlatformSubscriptionListSchema
 >
 
+/**
+ * The screen's filters without paging (A7-01c). Gated on `read:platform-subscription`, the same key
+ * the list uses: the registry has no separate export action for subscriptions, and taking a copy of
+ * a list you may already read is the same decision as reading it.
+ */
+export const PlatformSubscriptionExportQuerySchema =
+  PlatformSubscriptionListQuerySchema.omit({ limit: true })
+export type PlatformSubscriptionExportQuery = z.infer<
+  typeof PlatformSubscriptionExportQuerySchema
+>
+
+/** CSV of the subscription list (A7-01c). */
+export const PlatformSubscriptionExportSchema = z.object({
+  fileName: z.string(),
+  contentType: z.string(),
+  rowCount: z.number().int(),
+  content: z.string(),
+})
+export type PlatformSubscriptionExport = z.infer<
+  typeof PlatformSubscriptionExportSchema
+>
+
 export const PlatformSubscriptionParamsSchema = z.object({
   subscriptionId: z.string().uuid(),
 })
