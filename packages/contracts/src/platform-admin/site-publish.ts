@@ -3,13 +3,18 @@ import { SITE_LOCALES, type LocalizedText } from "./site.js"
 import { isSiteBlockType, parseSiteBlockData } from "./site-blocks.js"
 
 /**
- * Publish validation (landing spec 4.1, LR1 to LR6), first cut for A8-03.
+ * Publish validation (landing spec 4.1), first cut for A8-03.
  *
  * These are the checks that can be made on a candidate snapshot without touching the database, kept
  * pure so the publish route, the editor's "check before publish" button and the tests all run the
- * same code. LR4 (catalog keys exist and are public) and LR7 (plan data is current) need the
- * database and stay in the service that assembles the snapshot; they are reported through the same
- * issue shape.
+ * same code.
+ *
+ * Two rules sit outside this list on purpose. LR4 (a matrix row points at a catalog key that exists
+ * and is public) needs the catalog, so the service resolves the public keys and passes them in as
+ * `knownCatalogKeys`; the check itself runs here so the editor's pre-flight sees it too. LR7 (plan
+ * data is current) needs the plan tables and stays in the service, reported through the same issue
+ * shape. LR5 (a hand-typed price cannot exist) needs no check at all: `PricingBlockSchema` has no
+ * field for a price, a currency amount or a plan list, so a pricing block cannot carry one.
  */
 
 export const SITE_PUBLISH_RULES = ["LR1", "LR2", "LR3", "LR4", "LR6"] as const
@@ -50,6 +55,10 @@ export interface SitePublishCandidate {
   matrixCatalogKeys: string[]
   /** Catalog keys that exist and are public; LR4 refuses a row pointing anywhere else. */
   knownCatalogKeys: Set<string>
+  /** The settings document the snapshot carries, counted by LR6 because the build fetches it too. */
+  settings?: unknown
+  /** The matrix rows the snapshot carries, for the same reason. */
+  matrixRows?: unknown
   locales?: readonly string[]
 }
 
@@ -135,9 +144,15 @@ export function validateSiteCandidate(
   const locales = candidate.locales ?? SITE_LOCALES
   const issues: SitePublishIssue[] = []
   const mediaById = new Map(candidate.media.map((item) => [item.id, item]))
-  const internalTargets = new Set(
-    candidate.pages.map((page) => page.slug.en ?? "").filter(Boolean)
-  )
+  // LR3 resolves a link against every enabled locale's slug, not the English one only: a page whose
+  // Arabic slug is `/ar/pricing` is still a page of the site, and the Arabic page may be the one a
+  // reader is sent to.
+  const internalTargets = new Set<string>()
+  for (const page of candidate.pages)
+    for (const locale of locales) {
+      const slug = page.slug[locale as "en" | "ar"]
+      if (slug && slug.trim().length > 0) internalTargets.add(slug)
+    }
 
   for (const page of candidate.pages) {
     const pagePath = `pages.${page.key}`
@@ -217,7 +232,7 @@ export function validateSiteCandidate(
           issues.push({
             rule: "LR3",
             path,
-            message: `"${target}" is not a page of the site`,
+            message: `"${target}" is not a page of the site in ${locales.join(", ")}`,
           })
       }
     })
@@ -233,9 +248,16 @@ export function validateSiteCandidate(
       })
   })
 
-  // LR6: the snapshot has to stay small enough for the build to fetch.
+  // LR6: the snapshot has to stay small enough for the build to fetch. What ships is the pages plus
+  // the settings document plus the matrix rows, so all three are measured, not the pages alone.
   // TextEncoder rather than Buffer: this package is imported by the web apps too.
-  const bytes = new TextEncoder().encode(JSON.stringify(candidate.pages)).length
+  const bytes = new TextEncoder().encode(
+    JSON.stringify({
+      pages: candidate.pages,
+      settings: candidate.settings ?? null,
+      matrix: candidate.matrixRows ?? [],
+    })
+  ).length
   if (bytes > SITE_SNAPSHOT_MAX_BYTES)
     issues.push({
       rule: "LR6",

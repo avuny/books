@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { validateSiteCandidate } from "./site-publish.js"
+import { SITE_SNAPSHOT_MAX_BYTES, validateSiteCandidate } from "./site-publish.js"
 
 const page = (overrides: Record<string, unknown> = {}) => ({
   key: "home",
@@ -139,6 +139,45 @@ describe("publish validation (LR1 to LR6, first cut)", () => {
     })
     expect(issues).toEqual([
       expect.objectContaining({ rule: "LR3", path: "pages.home.blocks[0].primaryCta.target" }),
+    ])
+  })
+
+  it("LR3: an Arabic slug is a page of the site too", () => {
+    const issues = validateSiteCandidate({
+      ...base,
+      pages: [
+        page({
+          blocks: [
+            heroBlock({
+              primaryCta: { label: { en: "Go", ar: "اذهب" }, target: "/ar/pricing" },
+            }),
+          ],
+        }),
+        page({ key: "pricing", slug: { en: "/pricing", ar: "/ar/pricing" } }),
+      ],
+    })
+    expect(issues).toEqual([])
+  })
+
+  it("LR6: counts the settings document and the matrix, not the pages alone", () => {
+    const big = "x".repeat(SITE_SNAPSHOT_MAX_BYTES)
+    const pagesOnly = validateSiteCandidate({ ...base })
+    expect(pagesOnly).toEqual([])
+
+    const withSettings = validateSiteCandidate({
+      ...base,
+      settings: { notice: big },
+    })
+    expect(withSettings).toEqual([
+      expect.objectContaining({ rule: "LR6", path: "pages" }),
+    ])
+
+    const withMatrix = validateSiteCandidate({
+      ...base,
+      matrixRows: [{ note: big }],
+    })
+    expect(withMatrix).toEqual([
+      expect.objectContaining({ rule: "LR6", path: "pages" }),
     ])
   })
 
