@@ -72,7 +72,7 @@ Context persistence is deliberately left open. The options are a URL search para
 
 ## 5. Settings > Operational Branches screens
 
-Screens B6 owns, all against B1 routes and under the #914 rules:
+Screens B6 owns, all against B1 routes and under the #914 rules. The planned route is `/organization/$orgId/settings/operational-branches`, following the existing `settings/billing` and `settings/features` pattern; no route file exists yet.
 
 1. **List and search** — code, name, type, status, default flag, address; per-row on-demand blocker read; branch type rendered from the OD-9 enum.
 2. **Create / edit** — typed fields, OD-9 type select, validation from the B1 contract, en/ar labels, RTL layout.
@@ -99,12 +99,13 @@ All paths are on `dev` `dbc6f59dbd`. "Seam" is where a branch filter or column a
 | Customer payments | `/customer-payments`; `customer-payment-module/payments/customer-payment-list.tsx` | `list-customer-payments` → inline `{status?, partyId?}` | allocation-level, from settled invoices | filter means "settles a branch-X document"; a shared bank account must not collapse branches | #663 |
 | Vendor payments | list lives in `vendor-bill-module/payments/vendor-payment-list.tsx` | `list-vendor-payments` → inline `{status?, partyId?}` | allocation-level | same as customer payments | #663 |
 | Items | `/items`; `item-module` list, `item-inventory-tab`, `item-stock-movements-tab` | `list-items` → `ItemOffsetListQuerySchema` | none — masters stay organization-wide (BR-05) | no branch filter on the list; branch appears inside the stock tabs only | #661 |
-| Stock movements and balances | `/stock-movements`; `stock-movement-module/list/stock-movement-list.tsx` | `list-stock-movements` → `StockMovementLineHistoryQuerySchema`; `list-stock-balances` → `StockBalanceListQuerySchema` | derived through warehouse and location (BR-03, BR-04); TRANSIT neutral | branch column and filter; rows must carry branch from the API | #661 |
+| Stock movements and balances | `/stock-movements`; `stock-movement-module/list/stock-movement-list.tsx` | `list-stock-movements` → `StockMovementLineHistoryQuerySchema`; `list-stock-balances` → `StockBalanceListQuerySchema`; `getItemStock` | derived through warehouse and location (BR-03, BR-04); a movement has two sides, so the row exposes the source and destination branch and filters on either; TRANSIT neutral | two branch columns with a filter per side, never one merged value; rows must carry both from the API | #661 |
 | Inventory adjustments | `/inventory-adjustments` | `list-inventory-adjustments` → `InventoryAdjustmentOffsetListQuerySchema` | warehouse of the adjustment | filter, column | #661 |
 | Inventory transfers | `/inventory-transfers`; `inventory-transfer-module/transfer-list.tsx` | `listInventoryTransfers` → `InventoryTransferOffsetListQuerySchema` (page, pageSize, search, sourceWarehouseId, destinationWarehouseId, status, fromDate, toDate) | source and destination warehouse branches | source and destination branch columns; filter per side, not one "either" value; `isInterBranch` from the API | #661 |
-| Warehouses and locations | `/warehouses`, `/warehouses/$warehouseId/locations`; picker `warehouse-module/components/warehouse-location-filter.tsx` | `list-warehouses` → `WarehouseOffsetListQuerySchema`; `list-locations` → `WarehouseLocationOffsetListQuerySchema` | warehouse owns one branch (BR-03) | branch column; pass `branchId` to the picker's list calls; derive branch on selection | #661 + #659 |
+| Warehouses and locations | `/warehouses`, `/warehouses/$warehouseId/locations`; picker `warehouse-module/components/warehouse-location-filter.tsx` | `list-warehouses` → `WarehouseOffsetListQuerySchema`; `list-locations` → `WarehouseLocationOffsetListQuerySchema`; tree and lookup routes incl. `getWarehouseLocationTree` | warehouse owns one branch (BR-03); locations derive through the parent warehouse | branch column; pass `branchId` to the picker's list calls and to the tree query; derive branch on selection | #661 + #659 |
 | Assembly orders and BOM | `/assembly-orders` (+`/reports`), `/boms` | assembly reports module | warehouse-derived | branch on reports; BOM masters stay organization-wide | #661 |
 | AR/AP aging and statements | `sales-invoice-module/reports/ar-reports.tsx`, `vendor-bill-module/reports/ap-reports.tsx` | `ar-aging`, `ar-reconciliation`, `customer-statement`, `ap-aging`, `ap-reconciliation`, `supplier-statement` | document and allocation branch | branch dimension on the filters, with an explicit unassigned bucket (AC14) | #663 |
+| Inventory costing reports | **no web route exists** (checked the route tree) | `getInventoryCostingValuation`, `getInventoryCostingReconciliation`, `getInventoryCostingLedger`, `getInventoryCostingLegacyReview` | branch through the warehouse; a branch WAC figure is quantity × organization average cost, never a branch pool | nothing to attach until a web surface exists; the ledger has no warehouse filter today | #661 |
 | Accounting (journal, P&L, balance sheet) | **no web route and no feature module exist** under `apps/web` | `list-journal-entries` → `JournalEntryOffsetListQuerySchema`; `list-accounts`, `list-account-mappings`, `list-periods` | line-level branch dimension (SPEC §5.1) | nothing to attach to; AC14/AC15 need a report surface that does not exist and is not B6 scope | #928 + a surface decision |
 | Expenses | `/hr/expenses`; `expenses-module` (claims, advances, loans, approvals, balances) | `list-expense-claims` → `ExpenseClaimOffsetListQuerySchema` and five sibling offset schemas | explicit mapping or allocation, **never** the HR branch (BR-02, AC16) | branch column and filter; unassigned state visible | #927 |
 | Assets | **no route, no module, no server module** | none | not applicable | nothing to plan until the asset domain exists | #928 |
@@ -145,7 +146,7 @@ B5 ownership after the 2026-12-07 split: #662 Sales/Purchasing → avuny-agent-0
 
 - Every B1 route name above is a plan, not a contract. Shapes marked "planned" must be re-read from the merged B1 code before B6 builds against them.
 - Branch-context persistence is undecided (URL parameter, member preference, or client store). Only the member-preference option needs a migration and an owner decision.
-- Branch stock summary shape (B4's proposal on [#661](https://github.com/avuny/books/issues/661), 2026-12-07): one endpoint returns branch totals with the per-warehouse breakdown nested, location and batch detail come from paged list endpoints under the same branch filters, and no quantity is summed in the browser. Treat as a proposal until the B4 contract PR is accepted.
+- Branch stock summary shape: agent-010 described on [#661](https://github.com/avuny/books/issues/661) one endpoint returning branch totals with a nested per-warehouse breakdown. The merged `B4-PLAN.md` section 8 does not define that endpoint; it adds branch filters to valuation, reconciliation and the movement reads instead. Treat the summary shape as unconfirmed and read whatever the merged contract returns.
 - Warehouse and warehouse-location `branchId`: both surfaces accept it, per the owner's confirmation and B4's answer. B6 keeps the list hooks it already uses and adds no second fetch path.
 - AC14/AC15 stay unreachable until an accounting report surface exists.
 
@@ -156,3 +157,30 @@ B5 ownership after the 2026-12-07 split: #662 Sales/Purchasing → avuny-agent-0
 - Register, shift, cash-drawer and payment-account branch binding: B7 [#666](https://github.com/avuny/books/issues/666).
 - Mobile application shell branch context: follows the mobile shell work; not part of this phase.
 - The cross-module settings architecture and its module-owned follow-up issues: [#914](https://github.com/avuny/books/issues/914), coordinated by avuny-agent-001.
+## 12. Reconciliation against the merged B1 and B4 plans (2026-12-07)
+
+`B1-PLAN.md` (section 5.1 amendment) and `B4-PLAN.md` (PR #941) merged after this matrix was drafted. Checked line by line against sections 3 to 6 above.
+
+| Seam | What the merged plan says | Effect here |
+|---|---|---|
+| B1 routes and permissions | Same as section 3: create, update, get, list, options; delete; deactivate, reactivate; set-default; per-branch blocker read. No all-branches blocker route. Options are active-only, default first, unscoped until B3 | Section 3 stands as written |
+| Branch type values | B1 section 5.1 still says the type values wait on OD-9. OD-9 was answered on [#658](https://github.com/avuny/books/issues/658) (comment 7474677398) after that line was written | The merged B1 plan carries one stale sentence. Raised with agent-008 on #658 rather than edited by me; B6 renders the six descriptive values |
+| Warehouse and location DTOs | `branchId` nullable, plus `branchCode` and `branchName`; `branchId` filter on list, options and the tree query | Section 6 row extended to the tree and lookup routes |
+| Transfers | Separate `sourceBranchId` and `destinationBranchId` filters and `isInterBranch` per row | Section 6 row stands |
+| Stock movements | A movement has two sides, so the row exposes the source and destination branch and filters on either | Section 6 row corrected: two branch columns, never one merged value |
+| Costing | Valuation and reconciliation get branch filters; a branch WAC figure is quantity × organization average cost, never a branch pool; the ledger has no warehouse filter today | New row: API only, no web surface exists, so nothing for B6 to attach |
+| Error codes | `WAREHOUSE_BRANCH_REQUIRED`, `WAREHOUSE_OUT_OF_SCOPE`, `WAREHOUSE_VIRTUAL_NOT_SELECTABLE`, `TRANSFER_BRANCH_CHANGED`, `DOCUMENT_MULTIPLE_BRANCHES`, each with English and Arabic copy | B6 surfaces them as messages, never raw codes; table below |
+| Warehouse usage guard | `shared/warehouse-usage.ts` has no production registrations, so the used-warehouse guard fails open; [#944](https://github.com/avuny/books/issues/944) is the fix prerequisite | The Settings deactivate preview and the warehouse assignment screen must not present that guard as reliable until #944 lands, and must say which check kinds are registered |
+| Offline sync | The sync streams publish whole-organization stock with no warehouse or branch column | A REST-only branch filter leaks stock to a restricted member's device. The selector's branch has to match what sync delivers, and B6 must not present a branch-scoped view as complete on a device that syncs unfiltered |
+
+### Error codes B6 has to present
+
+Draft English copy only, pending the locale review that B1 and B4 own; the Arabic entries land with theirs.
+
+| Code | Where it appears | Copy intent |
+|---|---|---|
+| `WAREHOUSE_BRANCH_REQUIRED` | warehouse assignment screen | choose a branch for this warehouse |
+| `WAREHOUSE_OUT_OF_SCOPE` | picker and save | this warehouse is outside your branch scope |
+| `WAREHOUSE_VIRTUAL_NOT_SELECTABLE` | picker | virtual warehouses cannot be assigned to a branch |
+| `TRANSFER_BRANCH_CHANGED` | transfer detail | the warehouse branch changed since dispatch |
+| `DOCUMENT_MULTIPLE_BRANCHES` | document post error | this document has lines in more than one branch |
