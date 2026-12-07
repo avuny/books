@@ -25,7 +25,7 @@ export default defineConfig({
       // Seed first: the API starts with an empty admin table, and the capture needs an account.
       command: `pnpm --filter @avuny/platform-server exec tsx scripts/seed-capture-admin.ts && pnpm --filter @avuny/platform-server exec tsx scripts/serve-local.ts`,
       cwd: process.cwd(),
-      url: `${API_URL}/health`,
+      url: `${API_URL}/api/health`,
       timeout: 300_000,
       reuseExistingServer: false,
       stdout: "pipe",
