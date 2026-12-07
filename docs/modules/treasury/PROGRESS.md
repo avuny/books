@@ -5,7 +5,7 @@
 | Spec | [SPEC.md](./SPEC.md) v1.0 · 2026-12-04 |
 | Plan | [IMPLEMENTATION-PLAN.md](./IMPLEMENTATION-PLAN.md) |
 | Tests | [TEST-PLAN.md](./TEST-PLAN.md) |
-| Last updated | 2026-12-04 |
+| Last updated | 2026-12-08 |
 | Status | Planned expansion; core Accounting and Payment Account foundations already exist |
 | Current phase | T0 — repository and accounting audit |
 | Tasks done | 4 / 46 (read-only baseline verification only) |
@@ -21,7 +21,7 @@
 |---|---:|---|
 | F0 — cross-domain audit | [#668](https://github.com/avuny/books/issues/668) | [x] Audit merged in PR #962; 13 defect issues opened (#963-#976) |
 | F1 — shared settlement/account contract | [#669](https://github.com/avuny/books/issues/669) | [~] First slice (organisation-wide Cash/Bank resolution) in progress on branch bot-012/669-f1-payment-account-boundary; branch-restricted scope deferred to B1-B3 |
-| F2 — Payment Method catalogue | [#670](https://github.com/avuny/books/issues/670) | [ ] Not started |
+| F2 — Payment Method catalogue | [#670](https://github.com/avuny/books/issues/670) | [~] First slice built on branch `bot-013/670-f2-method-catalogue` (PR to `dev` pending): contracts catalogue family, `payment_method_definitions` + `organization_payment_methods` tables with one migration, resolver composing the F1 boundary, generic + Egypt packs as data, gate test green locally. Source-domain integration is F3. AC22 is parity only in this slice — RTL and localised method labels on screen are deferred with the web surface. The `payment_method` registry permissions are grantable from this slice but control nothing until the routes arrive |
 | F3-SALES-AR-RETURNS | [#671](https://github.com/avuny/books/issues/671) | [ ] Not started; refunds also depend on #162 |
 | F3-PURCHASING-AP | [#672](https://github.com/avuny/books/issues/672) | [ ] Not started |
 | F3-EXPENSES-PAYROLL | [#673](https://github.com/avuny/books/issues/673) | [ ] Not started; HR owner gates remain |
@@ -53,7 +53,7 @@ Read [Shared ERP Foundations](../../architecture/SHARED-ERP-FOUNDATIONS.md), roo
 | Default resolution | One shared boundary resolves direction defaults for customer/supplier payments and expense money events; advance documents do not exist, so advance events have no caller | payment-account.boundary.ts (F1 #669) |
 | Customer/Vendor Payments | Existing documents settle invoice/bill allocations and post journals | customer-payment and vendor-payment modules |
 | POS Card Clearing | System card clearing asset/payment account is created | pos-sale.setup.ts |
-| Country payment methods | Not implemented as configurable country catalogue | Current contracts still cash/bank; POS CASH/CARD |
+| Country payment methods | Configurable catalogue exists (F2 first slice): contracts families + stable text keys, pack definitions (generic + Egypt) seeded as data, organisation enable/copy rows, resolver with legacy cash/bank projection-or-refusal; the `customer_payment_method` / `vendor_payment_method` enums are deliberately untouched (conversion is F3) | packages/contracts/src/payment-method/; packages/db/src/schema/accounting/payment-methods.ts; apps/server/src/api/modules/payment-method/ |
 | General Treasury | No generic receipt/payment voucher or internal transfer module found | Read-only route/schema inventory |
 | Bank/provider reconciliation | No dedicated statement line import/match workflow found | Current generic reconciliation schema is not bank statement model |
 | Cash reporting | GL, TB, P&L and BS exist; no formal IAS 7 cash flow/forecast | Accounting SPEC |
@@ -64,7 +64,7 @@ Read [Shared ERP Foundations](../../architecture/SHARED-ERP-FOUNDATIONS.md), roo
 |---|---|---|---|
 | F0 | Cross-domain source/payment/accounting audit | Payment-source matrix approved | [~] |
 | F1 | Shared settlement and Payment Account foundation | Feature on/off and defaults tests pass | [ ] |
-| F2 | Payment Method catalogue | Country and custom method tests pass | [ ] |
+| F2 | Payment Method catalogue | Country and custom method tests pass | [~] |
 | F3 | All source-domain settlement integrations | All money flows use correct account | [ ] |
 | F4 | Treasury Vouchers and Transfers | Posting/reversal/GL reconciliation pass | [ ] |
 | F5 | Petty Cash and operational cash controls | Shift/cash/branch reconciliation pass | [ ] |
