@@ -35,7 +35,9 @@
     "ASSEMBLY_COSTING_RATE_REQUIRED": "معدل التحميل مطلوب لهذا الأساس.",
     "ASSEMBLY_COSTING_RATE_NOT_ALLOWED": "الأساس بدون لا يطبق أي معدل؛ امسح المعدل أو اختر أساسا آخر.",
     "ASSEMBLY_COSTING_EFFECTIVE_DATE_IN_CLOSED_PERIOD": "تاريخ السريان يقع في فترة مقفلة. اختر تاريخا في الفترة المفتوحة أو بعدها.",
-    "ASSEMBLY_COSTING_APPROVAL_CANNOT_BE_DISABLED": "لا يمكن إيقاف المراجعة الصريحة حتى يسجل المحاسب معالجة الفروق."
+    "ASSEMBLY_COSTING_APPROVAL_CANNOT_BE_DISABLED": "لا يمكن إيقاف المراجعة الصريحة حتى يسجل المحاسب معالجة الفروق.",
+    "ASSEMBLY_COSTING_EFFECTIVE_DATE_WITHOUT_RATE": "تاريخ السريان يحتاج إلى معدل يطبق.",
+    "ASSEMBLY_COSTING_CLOSE_UNAVAILABLE_UNTIL_TREATMENT": "لا يمكن تشغيل إقفال نهاية الفترة حتى يسجل المحاسب معالجة الفروق."
   },
   "page": {
     "title": "أوامر التجميع",

@@ -35,7 +35,9 @@
     "ASSEMBLY_COSTING_RATE_REQUIRED": "An overhead rate is required for this basis.",
     "ASSEMBLY_COSTING_RATE_NOT_ALLOWED": "A basis of NONE applies no rate; clear the rate or choose a basis.",
     "ASSEMBLY_COSTING_EFFECTIVE_DATE_IN_CLOSED_PERIOD": "The effective date falls in a closed period. Choose a date in the open period or later.",
-    "ASSEMBLY_COSTING_APPROVAL_CANNOT_BE_DISABLED": "Explicit review cannot be switched off until the accountant records the variance treatment."
+    "ASSEMBLY_COSTING_APPROVAL_CANNOT_BE_DISABLED": "Explicit review cannot be switched off until the accountant records the variance treatment.",
+    "ASSEMBLY_COSTING_EFFECTIVE_DATE_WITHOUT_RATE": "An effective date needs a rate to apply.",
+    "ASSEMBLY_COSTING_CLOSE_UNAVAILABLE_UNTIL_TREATMENT": "The period-end close cannot be switched on until the accountant records the variance treatment."
   },
   "page": {
     "title": "Assembly orders",

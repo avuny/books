@@ -6,14 +6,22 @@
  * the implementation slice, which waits on the migration sequence on #479; nothing here names a
  * table, a column or a migration number.
  *
- * Two rules live in the contract itself, because both are refusals rather than defaults:
+ * Three rules live in the contract itself, because each is a refusal rather than a default:
  *
  *   - `MACHINE_HOURS` and `LABOUR_HOURS` are reserved. The owner direction names them as overhead
  *     bases, so they stay in the enum and stay visible, but no time is captured in the product yet,
  *     so a write naming one is refused with ASSEMBLY_OVERHEAD_BASIS_UNSUPPORTED instead of being
  *     stored and silently doing nothing.
- *   - the variance treatment is not writable at all while the accountant's answer is unconfirmed, so
- *     the update payload has no field for it. A settings row cannot supply a statutory treatment.
+ *   - the period-end close cannot be switched on while the variance treatment is unconfirmed. That
+ *     flag is the door to the journal the owner direction keeps shut until the accountant answers, so
+ *     it is refused rather than stored and ignored. When the treatment is recorded the flag opens in
+ *     that change, together with the field that carries the treatment.
+ *   - the variance treatment is not writable at all while it is unconfirmed, so the update payload has
+ *     no field for it. A settings row cannot supply a statutory treatment.
+ *
+ * The update is partial: a caller may send any subset of the policy. Consistency (a rate with a
+ * basis, no rate with NONE, a date only with a rate) is checked on the merged result, which is the
+ * only place both the current policy and the change are visible.
  */
 import { z } from "@avuny/zod"
 
@@ -82,25 +90,39 @@ export const DEFAULT_ASSEMBLY_COSTING_SETTINGS: AssemblyCostingSettings = {
 
 /* ---------- error codes ---------- */
 
+/**
+ * One code per refusal, with the layer that raises it. The contract raises the first, the third and
+ * the fourth; the merged-result check raises the second; the server raises the fifth because only it
+ * can see accounting periods.
+ */
 export const AssemblyCostingSettingsErrorCode = {
-  /** A reserved basis: the option exists, the measure behind it does not yet. */
+  /** Contract, and again on the merged result: the option exists, the measure behind it does not. */
   ASSEMBLY_OVERHEAD_BASIS_UNSUPPORTED: "ASSEMBLY_OVERHEAD_BASIS_UNSUPPORTED",
-  /** A basis other than NONE needs its rate. */
+  /** Merged result: a basis other than NONE needs its rate. */
   ASSEMBLY_COSTING_RATE_REQUIRED: "ASSEMBLY_COSTING_RATE_REQUIRED",
-  /** NONE means overhead is entered by hand, so a rate would be a policy nobody applies. */
+  /** Merged result: NONE applies no rate, so a stored rate would be a policy nobody applies. */
   ASSEMBLY_COSTING_RATE_NOT_ALLOWED: "ASSEMBLY_COSTING_RATE_NOT_ALLOWED",
-  /** A rate that starts inside a closed period would restate it. */
+  /** Merged result: an effective date with no rate says nothing. */
+  ASSEMBLY_COSTING_EFFECTIVE_DATE_WITHOUT_RATE: "ASSEMBLY_COSTING_EFFECTIVE_DATE_WITHOUT_RATE",
+  /** Server: a rate that starts inside a closed period would restate it. */
   ASSEMBLY_COSTING_EFFECTIVE_DATE_IN_CLOSED_PERIOD:
     "ASSEMBLY_COSTING_EFFECTIVE_DATE_IN_CLOSED_PERIOD",
-  /** Explicit review cannot be turned off until the accountant records the treatment. */
+  /** Contract: explicit review stays on until the accountant records the treatment. */
   ASSEMBLY_COSTING_APPROVAL_CANNOT_BE_DISABLED: "ASSEMBLY_COSTING_APPROVAL_CANNOT_BE_DISABLED",
+  /** Contract and merged result: the close stays closed until the treatment is recorded. */
+  ASSEMBLY_COSTING_CLOSE_UNAVAILABLE_UNTIL_TREATMENT:
+    "ASSEMBLY_COSTING_CLOSE_UNAVAILABLE_UNTIL_TREATMENT",
 } as const
 export type AssemblyCostingSettingsErrorCode =
   (typeof AssemblyCostingSettingsErrorCode)[keyof typeof AssemblyCostingSettingsErrorCode]
 
 /* ---------- schemas ---------- */
 
-const rateMinor = z.string().trim().regex(/^\d{1,15}$/, "Invalid amount")
+/** Whole amounts in minor units, no leading zeros, so "000000000000250" is not a second spelling of 250. */
+const rateMinor = z
+  .string()
+  .trim()
+  .regex(/^(0|[1-9]\d{0,14})$/, "Invalid amount")
 const effectiveDate = z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a date (yyyy-mm-dd)")
 
 export const AssemblyOverheadBasisSchema = z.enum(ASSEMBLY_OVERHEAD_BASES)
@@ -119,47 +141,34 @@ export const AssemblyCostingSettingsSchema = z.object({
 export type AssemblyCostingSettingsDto = z.infer<typeof AssemblyCostingSettingsSchema>
 
 /**
- * What a caller may change. No `varianceTreatment`: that value is the accountant's, and until it is
- * recorded nothing may write it. Unknown keys are stripped rather than stored.
+ * A partial change to the policy: send only what changes. No `varianceTreatment`, because that value
+ * is the accountant's; unknown keys are stripped rather than stored. The refusals below need only the
+ * change itself; anything that depends on the current policy is checked by
+ * `applyAssemblyCostingSettingsUpdate` on the merged result.
  */
 export const UpdateAssemblyCostingSettingsSchema = z
   .object({
-    overheadBasis: AssemblyOverheadBasisSchema,
+    overheadBasis: AssemblyOverheadBasisSchema.optional(),
     overheadRateMinor: rateMinor.nullish(),
     overheadRateEffectiveFrom: effectiveDate.nullish(),
     periodEndCloseEnabled: z.boolean().optional(),
     periodEndRequiresApproval: z.boolean().optional(),
   })
   .superRefine((v, ctx) => {
-    if (!isAssemblyOverheadBasisSupported(v.overheadBasis)) {
+    if (v.overheadBasis !== undefined && !isAssemblyOverheadBasisSupported(v.overheadBasis)) {
       ctx.addIssue({
         code: "custom",
         path: ["overheadBasis"],
         message:
           "This overhead basis is reserved: the system does not capture that measure yet, so it cannot be applied.",
       })
-      return
     }
-    const rate = v.overheadRateMinor ?? null
-    if (v.overheadBasis !== "NONE" && rate === null) {
+    if (v.periodEndCloseEnabled === true) {
       ctx.addIssue({
         code: "custom",
-        path: ["overheadRateMinor"],
-        message: "An overhead rate is required for this basis.",
-      })
-    }
-    if (v.overheadBasis === "NONE" && rate !== null) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["overheadRateMinor"],
-        message: "A basis of NONE applies no rate; clear the rate or choose a basis.",
-      })
-    }
-    if (rate === null && (v.overheadRateEffectiveFrom ?? null) !== null) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["overheadRateEffectiveFrom"],
-        message: "An effective date needs a rate.",
+        path: ["periodEndCloseEnabled"],
+        message:
+          "The period-end close cannot be switched on until the accountant records the variance treatment.",
       })
     }
     if (v.periodEndRequiresApproval === false) {
@@ -173,18 +182,65 @@ export const UpdateAssemblyCostingSettingsSchema = z
   })
 export type UpdateAssemblyCostingSettingsInput = z.infer<typeof UpdateAssemblyCostingSettingsSchema>
 
-/** Applies a validated update over the current policy. The only place the two are combined. */
-export const mergeAssemblyCostingSettings = (
+export type AssemblyCostingSettingsUpdateResult =
+  | { ok: true; value: AssemblyCostingSettings }
+  | { ok: false; code: AssemblyCostingSettingsErrorCode; field: string }
+
+/**
+ * Applies a validated partial change over the current policy and checks the result as a whole. The
+ * treatment is carried over untouched: nothing here can write it.
+ */
+export const applyAssemblyCostingSettingsUpdate = (
   current: AssemblyCostingSettings,
   input: UpdateAssemblyCostingSettingsInput
-): AssemblyCostingSettings => {
-  const rate = input.overheadRateMinor ?? null
-  return {
-    overheadBasis: input.overheadBasis,
-    overheadRateMinor: rate,
-    overheadRateEffectiveFrom: rate === null ? null : (input.overheadRateEffectiveFrom ?? null),
+): AssemblyCostingSettingsUpdateResult => {
+  const merged: AssemblyCostingSettings = {
+    overheadBasis: input.overheadBasis ?? current.overheadBasis,
+    overheadRateMinor:
+      input.overheadRateMinor === undefined ? current.overheadRateMinor : input.overheadRateMinor,
+    overheadRateEffectiveFrom:
+      input.overheadRateEffectiveFrom === undefined
+        ? current.overheadRateEffectiveFrom
+        : input.overheadRateEffectiveFrom,
     periodEndCloseEnabled: input.periodEndCloseEnabled ?? current.periodEndCloseEnabled,
     periodEndRequiresApproval: input.periodEndRequiresApproval ?? current.periodEndRequiresApproval,
     varianceTreatment: current.varianceTreatment,
   }
+
+  if (!isAssemblyOverheadBasisSupported(merged.overheadBasis)) {
+    return {
+      ok: false,
+      code: AssemblyCostingSettingsErrorCode.ASSEMBLY_OVERHEAD_BASIS_UNSUPPORTED,
+      field: "overheadBasis",
+    }
+  }
+  if (merged.overheadBasis === "NONE" && merged.overheadRateMinor !== null) {
+    return {
+      ok: false,
+      code: AssemblyCostingSettingsErrorCode.ASSEMBLY_COSTING_RATE_NOT_ALLOWED,
+      field: "overheadRateMinor",
+    }
+  }
+  if (merged.overheadBasis !== "NONE" && merged.overheadRateMinor === null) {
+    return {
+      ok: false,
+      code: AssemblyCostingSettingsErrorCode.ASSEMBLY_COSTING_RATE_REQUIRED,
+      field: "overheadRateMinor",
+    }
+  }
+  if (merged.overheadRateMinor === null && merged.overheadRateEffectiveFrom !== null) {
+    return {
+      ok: false,
+      code: AssemblyCostingSettingsErrorCode.ASSEMBLY_COSTING_EFFECTIVE_DATE_WITHOUT_RATE,
+      field: "overheadRateEffectiveFrom",
+    }
+  }
+  if (merged.periodEndCloseEnabled && merged.varianceTreatment === null) {
+    return {
+      ok: false,
+      code: AssemblyCostingSettingsErrorCode.ASSEMBLY_COSTING_CLOSE_UNAVAILABLE_UNTIL_TREATMENT,
+      field: "periodEndCloseEnabled",
+    }
+  }
+  return { ok: true, value: merged }
 }
