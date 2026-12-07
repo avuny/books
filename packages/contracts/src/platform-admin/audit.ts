@@ -23,6 +23,10 @@ export const PlatformAuditListQuerySchema = z.object({
   adminId: z.string().uuid().optional(),
   /** Page back in time: only events older than this ISO time (the previous page's `nextBefore`). */
   before: z.string().datetime().optional(),
+  /** Inclusive lower bound on when the event happened. */
+  from: z.string().datetime().optional(),
+  /** Inclusive upper bound on when the event happened. */
+  to: z.string().datetime().optional(),
   limit: z.coerce.number().int().min(1).max(200).default(50),
 })
 export type PlatformAuditListQuery = z.infer<
@@ -35,3 +39,24 @@ export const PlatformAuditListSchema = z.object({
   nextBefore: z.string().nullable(),
 })
 export type PlatformAuditList = z.infer<typeof PlatformAuditListSchema>
+
+/**
+ * The list's filters without paging (A7-01b). `before` is a cursor, not a filter, so a download must
+ * not take one: the export is the whole filtered range, not the page on screen.
+ */
+export const PlatformAuditExportQuerySchema = PlatformAuditListQuerySchema.omit({
+  before: true,
+  limit: true,
+})
+export type PlatformAuditExportQuery = z.infer<
+  typeof PlatformAuditExportQuerySchema
+>
+
+/** CSV of the audit log with the same filters as the list (A7-01b, `export:platform-audit`). */
+export const PlatformAuditExportSchema = z.object({
+  fileName: z.string(),
+  contentType: z.string(),
+  rowCount: z.number().int(),
+  content: z.string(),
+})
+export type PlatformAuditExport = z.infer<typeof PlatformAuditExportSchema>

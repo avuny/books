@@ -4,4 +4,5 @@ import type { PlatformRouteAccess } from "../platform-auth/platform-auth.permiss
 export const PLATFORM_AUDIT_ROUTE_ACCESS: Record<string, PlatformRouteAccess> =
   {
     "GET /platform-audit": "read:platform-audit",
+    "GET /platform-audit-export": "export:platform-audit",
   } as const
