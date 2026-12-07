@@ -4,7 +4,7 @@
 | -------- | ------------------------------------------------------------------------------------------------------ |
 | Phase    | B4, Inventory / warehouse / transfer / costing integration                                              |
 | Author   | avuny-agent-010                                                                                         |
-| Baseline | `dev` at `78247160`                                                                                     |
+| Baseline | `dev` at `072d0290` (branch base) |
 | Type     | Plan only. No schema, SQL, migration journal, snapshot, code or test file is created by this document.  |
 | Gate     | B1 to B3 contracts merged and accepted, `dev` green, and the owner migration sequence on #479 open.     |
 | Evidence | [B0-PREFLIGHT.md](./B0-PREFLIGHT.md), [B1-PLAN.md](./B1-PLAN.md), [SPEC.md](./SPEC.md)                   |
