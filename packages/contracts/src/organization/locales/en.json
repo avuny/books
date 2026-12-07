@@ -308,5 +308,8 @@
     "state": {
       "locked": "Locked"
     }
+  },
+  "sidebar": {
+    "locked": "Not in plan"
   }
 }

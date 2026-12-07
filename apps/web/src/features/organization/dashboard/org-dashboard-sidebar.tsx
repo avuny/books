@@ -187,6 +187,20 @@ export function OrgDashboardSidebar({ orgId }: { orgId: string }) {
       id: `sidebar-heading-${heading.id}`,
       label: heading.label,
       items: heading.options.map((option) => {
+        // A suite the plan excludes is a signpost, not a page: shown, not clickable, with the plan
+        // that includes it (#957).
+        if (option.locked) {
+          return {
+            id: `sidebar-option-${option.id}`,
+            label: option.label,
+            icon: renderSidebarIcon(option.icon),
+            disabled: true,
+            badge: {
+              text: option.locked.plan ?? t("sidebar.locked"),
+              variant: "secondary" as const,
+            },
+          }
+        }
         const href = resolveOptionHref(orgId, option.path)
         return {
           id: `sidebar-option-${option.id}`,
@@ -197,7 +211,7 @@ export function OrgDashboardSidebar({ orgId }: { orgId: string }) {
         }
       }),
     }))
-  }, [isLoading, sidebarResponse?.data, orgId])
+  }, [isLoading, sidebarResponse?.data, orgId, t])
 
   const handleOrgSelect = (selectedId: string) => {
     void navigate({ to: "/organization/$orgId", params: { orgId: selectedId } })
