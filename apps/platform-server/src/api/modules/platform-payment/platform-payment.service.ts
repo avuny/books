@@ -1,3 +1,7 @@
+import {
+  decodeKeysetCursor,
+  encodeKeysetCursor,
+} from "../../../lib/keyset-cursor.js"
 import { and, desc, eq, ilike, lt, or } from "@avuny/db"
 import { platformSettings } from "@avuny/db"
 import {
@@ -122,35 +126,12 @@ const toDto = ({ meta, ...r }: Row): PlatformPayment => ({
   createdAt: r.createdAt.toISOString(),
 })
 
-const encodeCursor = (createdAt: Date, id: string) =>
-  Buffer.from(`${createdAt.toISOString()}|${id}`).toString("base64url")
-
-const UUID_RE =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-
-/**
- * A cursor we minted, or null. The id is checked against the uuid shape the column takes: a cursor
- * that decodes to a non-uuid would otherwise reach Postgres and come back as a query error, which
- * the route reports as a 500 instead of the 422 a bad cursor deserves.
- */
-function decodeCursor(cursor: string): { createdAt: Date; id: string } | null {
-  try {
-    const [ts, id] = Buffer.from(cursor, "base64url").toString().split("|")
-    const createdAt = new Date(ts ?? "")
-    if (!id || !UUID_RE.test(id) || Number.isNaN(createdAt.getTime()))
-      return null
-    return { createdAt, id }
-  } catch {
-    return null
-  }
-}
-
 /** Payments, newest first, keyset paginated and searchable by organization (PA-R13). */
 export async function listPlatformPayments(
   db: DB,
   query: PlatformPaymentListQuery
 ): Promise<R<PlatformPaymentList>> {
-  const cursor = query.cursor ? decodeCursor(query.cursor) : null
+  const cursor = query.cursor ? decodeKeysetCursor(query.cursor) : null
   if (query.cursor && !cursor)
     return fail({ error: Code.INVALID_CURSOR, msg: "Invalid cursor" })
 
@@ -185,7 +166,7 @@ export async function listPlatformPayments(
       items: page.map(toDto),
       nextCursor:
         rows.length > query.limit && last
-          ? encodeCursor(last.createdAt, last.id)
+          ? encodeKeysetCursor(last.createdAt, last.id)
           : null,
     },
   })
