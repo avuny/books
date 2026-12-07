@@ -121,7 +121,15 @@ describe(
       )
       expect((failure as { module?: string }).module).toBe("hr_attendance")
 
+      // Being entitled is not the same as being on: hr_attendance starts off until it is switched.
       await grant(["module.hr_attendance"])
+      const attendanceOn = expectOk(
+        await owner.api.put<ListBody>(`${base()}/hr_attendance`, {
+          json: { enabled: true },
+        })
+      )
+      expect(stateOf(attendanceOn, "hr_attendance")).toBe("enabled")
+
       const on = expectOk(
         await owner.api.put<ListBody>(`${base()}/hr_leave`, {
           json: { enabled: true },
