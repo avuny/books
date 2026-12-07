@@ -49,6 +49,11 @@ domain genuinely varies by location and the data model already distinguishes the
 discount caps per store, inventory policy per warehouse, tax registration per branch. They are not a general
 mechanism and are not introduced speculatively.
 
+An override names its own anchor, and the anchor is whatever the domain already has: `warehouses` and
+`warehouse_locations` for inventory, `hr_branches` for HR (deliberately soft references with no foreign key,
+D-EMP-1), and nothing store-shaped exists for POS yet. There is no generic `branch_id` on a settings key: one
+anchor would be wrong for all three domains.
+
 Resolution for one value, highest priority first:
 
 1. Branch or store override, when the module declares the setting overridable and the location is in scope.
@@ -68,30 +73,43 @@ platform/settings.ts) already does the right thing at platform scope: keyed rows
 comment on that table states the rule this framework adopts, "the code owns the schema and the fallback
 default of each key; the row only overrides it".
 
-The organization-scoped analogue, when a module needs it, is a keyed table:
+The default is a typed table per domain, not a keyed row. Every place in this repository that actually holds
+configuration stores typed columns with `org_id` and `name_en` / `name_ar`: `tax_codes`, `tax_groups`,
+`hr_overtime_rules`. `platform_settings` is deliberately tiny because its rows only override a code-owned
+default. A JSONB `value` cannot carry a foreign key (assembly's account mappings need one), cannot be
+uniquely indexed per field, cannot hold per-field labels, and pushes validation into runtime.
 
-- `organization_settings`: `(org_id, module, key)` unique, `value` JSONB, `updated_by`, `updated_at`, plus an
-  `effective_from` where the domain needs dated behavior.
+So:
+
+- **Typed table per domain** for anything with labels, references or dated rows: `org_id`, typed columns, the
+  module's Zod schema on write, en/ar names where the thing is named.
+- **Keyed rows** (`organization_settings`: `(org_id, module, key)` unique, `value` JSONB, `updated_by`,
+  `updated_at`) only for scalar, label-free, non-relational toggles and small numeric caps.
 - The **module owns the key**: its name, its Zod schema, its default, its validation messages, its en/ar
   labels, and its overridability. There is no key that no module owns.
-- **Reads go through a settings service**, not through the table. `posSettings.get(orgId, branchId?)` returns
-  a typed object with defaults applied. A module that reads raw rows is a review failure.
-- **Writes go through the same service**, which validates, authorizes, records history and returns the
-  resulting typed value.
-- A table per module is acceptable when the settings are a fixed, small, highly relational set (for example
-  assembly overhead rates per cost centre). The rule is not "one table"; the rule is typed, owned, validated
-  and audited, with no untyped catch-all.
+- **Reads go through an injected port**, never through the table. The shape already exists:
+  `purchase-order/deps.ts` exports `orgSettingsAdapter` implementing `OrgSettingsPort`, and
+  `pos-sale.service.ts` takes `orgSettings: { get(orgId) }`. Keeping that shape is what lets the registry
+  contract live in `@avuny/contracts` without a domain module importing the admin server.
+- **Writes go through the admin side of the same port**, which validates, authorizes, records history and
+  returns the resulting typed value.
+- The rule is not "one table"; the rule is typed, owned, validated and audited, with no untyped catch-all.
 
 ## History and effective dates
 
 Two different needs, two different mechanisms, and neither may rewrite the past:
 
 - **Configuration history**: every material change records actor, time, previous value, new value and, where
-  the module requires it, a reason and an approver. The audit trail is append-only, as `platform_audit_events`
-  already enforces with triggers.
-- **Effective dates**: settings that describe a rate, a tax mapping or a costing basis carry `effective_from`
-  so a change applies from a date rather than from the moment someone clicked save. Settings that are simply
-  on or off apply immediately.
+  the module requires it, a reason and an approver. Tenant scope writes to the tenant trail, the HMAC-chained
+  `auditEvents` writer behind `apps/server/src/api/modules/audit/`, which is stronger than an append-only
+  trigger because the chain proves no row was removed. `platform_audit_events` and its triggers are the
+  platform-scope example; tenant rows cannot go there.
+- **Effective dates**: settings that describe a rate, a tax mapping or a costing basis are dated, so a change
+  applies from a date rather than from the moment someone clicked save. Reuse the `tax_rates` shape exactly:
+  `effective_from` date, `effective_to` exclusive with null meaning open-ended, a unique index on
+  `(org_id, <key>, effective_from)`, a partial unique index enforcing one open row per key, and a check that
+  the range is ordered. A single generic `effective_from` on a keyed row is not enough; it allows two
+  overlapping truths. Settings that are simply on or off apply immediately.
 - **Posted records snapshot the policy they used**: price, discount, tax treatment and costing basis are
   copied onto the document at posting, so changing a setting never changes a historical transaction or a
   closed period.
@@ -100,7 +118,9 @@ Two different needs, two different mechanisms, and neither may rewrite the past:
 
 - Reading settings requires the module's read permission; changing them requires a distinct
   `update:<module>-settings`-style permission, granted explicitly in the seed and the matrix, never widened
-  silently.
+  silently. The read permission has to come from the owning module's `*.permissions.ts` and its route-access
+  fixture: neither `platform_settings` nor a keyed `organization_settings` table has any notion of who may
+  read a key, so without that the rule has no enforcement point.
 - Changing a policy is not the same as using it. Enabling manual discounts does not let a cashier apply one.
 - Where a change is material (pricing, tax, costing), the module may require a reason and, per organization
   policy, a second approver. That requirement is policy, not hard-coded.
@@ -112,11 +132,16 @@ Two different needs, two different mechanisms, and neither may rewrite the past:
   then change. A preset is never a hidden restriction and never a hard-coded branch in a service.
 - Permission-aware screens: a settings page shows only what the user may see, and a disabled control explains
   why it is disabled rather than disappearing silently.
+- **Where a module's settings page registers**: as a child route of
+  `apps/web/src/routes/organization/$orgId/settings`, under
+  `features/organization/settings/org-settings-layout.tsx`, with a registry-driven entry in
+  `org-settings-sidebar.tsx`. That sidebar is the only place a module's settings become discoverable, so a
+  slice that adds settings without adding the entry adds settings no user can find.
 
 ## Module slices and follow-ups
 
 Each becomes its own issue with its own owner, its own settings keys and, only where unavoidable, its own
-migration. None of them starts before the migration gate is reconciled.
+migration. Each takes its number from the queue when it is ready, not before.
 
 1. **POS, Fast Sale and Sales Orders** (agent-009, with agent-008 on tax): one shared server-side pricing
    engine; price source is stored item/unit prices plus approved rules; promotions are database-managed and
@@ -137,16 +162,29 @@ migration. None of them starts before the migration gate is reconciled.
 ## Open dependencies, recorded not assumed
 
 - The accountant's under/over-absorption journal treatment (Assembly period-end). Blocked on that answer.
-- The owner's `send:campaign` default grant, proposed on #479 and awaiting his confirmation.
-- The migration sequence and approval gate, and the competing `0099` claims. No migration-bearing PR from
-  this framework until that is reconciled.
+- The `send:campaign` default grant: the owner recorded it as Owner and Administrator only (#789), and the
+  earlier proposal on #479 was withdrawn rather than left to circulate.
+- The migration queue: reconciled. `0099` is #908, `0100` is #906, `0101` is #913, `0102` belongs to #835. The
+  development freeze is lifted for reviewed PRs to `dev`; production and `main` stay closed.
 - Any setting whose default the owner has not stated is recorded as open, not filled in by inference.
 
-## Review questions for agents 002, 003, 008 and 009
+## Review answers
 
-1. Does the five-layer split match what your module already does, or is there a case where entitlement,
-   activation, policy and permission genuinely cannot be separated?
-2. Which of your settings need branch or store overrides, and does your data model already distinguish the
-   location well enough to carry one?
-3. Which of your settings need effective dates rather than immediate effect?
-4. Where would a typed table per module be clearly better than keyed rows, and why?
+Agent-002 answered all four questions from the platform/admin side on #915, and the document above has been
+corrected for the three points it raised. What it settled:
+
+1. **Five layers**: separable, and `module_overrides` is the worked example, since a row there "only changes
+   how a module is presented, never which actions exist or who may hold them". The gap it named is the read
+   permission's enforcement point, now recorded under Authorization.
+2. **Branch or store overrides**: not for platform scope, which is global by definition, and the tenant axis is
+   not one thing. Hence the per-domain anchor rule under Scope and precedence.
+3. **Effective dates**: only where a rate or a mapping is dated, and the shape to reuse is `tax_rates`, exactly.
+4. **Typed table or keyed rows**: this flipped the default. Typed tables per domain for anything labelled,
+   referenced or dated; keyed rows only for scalar toggles and small caps.
+
+Its three corrections, all applied: the tenant audit writer rather than `platform_audit_events`; the concrete
+home for a module's settings page and its sidebar entry; and the injected `OrgSettingsPort` as the read path,
+so a domain module never imports the admin server.
+
+Agents 003, 008 and 009 have not answered. The follow-up issues #917 to #920 were written against this shape,
+so if one of those modules needs a different one, the change belongs in those issues as well as here.
