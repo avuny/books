@@ -21,6 +21,9 @@ Standard: docs/TESTING-PLAN.md section 4. Every acceptance criterion in SPEC.md 
 | AC19 mobile | Device/E2E | scanner, printer, safe retry, no unsupported offline settlement | [ ] |
 | AC20 localization/accessibility | Component + E2E | en/ar parity, RTL, keyboard focus, screen reader labels, contrast and print layout | [ ] |
 | Security | Integration | direct Sales API cannot be reached using POS-only capability; capability cannot be forged by request body | [ ] |
+| POS-11/16 price authority | Unit + integration | stored price resolves for base unit, unit-price row and factor fallback; client price conflict rejected; missing price is a setup error | [~] unit cases merged in PR #921; journey case added |
+| POS-13 discount guard | Integration | free-form line discount rejected while the org feature does not exist | [~] journey case added in PR #921 |
+| POS-15 tax guard | Integration | non-zero client tax rate rejected until POS tax configuration exists; later: server-resolved tax per org configuration | [~] rejection case added in PR #921; resolution pending Agent-008 classification |
 
 ## Existing regression coverage
 

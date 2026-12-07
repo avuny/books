@@ -125,6 +125,8 @@ B4-B7 may have parallel owners only after B1-B3 contracts/schema/API are stable.
 - Add branch columns/filters to relevant document lists/details and reports; hide branch controls on organization-wide/shared master data unless that module has an explicit branch-specific extension.
 - Make warehouse/location pickers depend on branch; when a warehouse is selected, derive branch instead of asking twice.
 - EN/AR parity, RTL, empty states, branch assignment, blocker preview and accessibility.
+- **Scope boundary (owner-confirmed 2026-12-07, [#665](https://github.com/avuny/books/issues/665)):** B1 owns branch contracts, schema, services and API routes; B6 owns the Settings screens, the branch context selector and branch-aware UI filters and context. `hr_branches` is never reused or modified.
+- **Plan of record:** [B6-UX-INTEGRATION-MATRIX.md](./B6-UX-INTEGRATION-MATRIX.md) records the selector behaviour, the planned B1 surface B6 consumes, the module-by-module seam matrix and the AC13 test plan. Route names there are B1 plans, not contracts.
 **Gate B6:** e2e branch setup, member assignment, cross-module branch switch/filter, report and permission-denied flows pass.
 
 ### B7 — Treasury, payment-account and POS integration

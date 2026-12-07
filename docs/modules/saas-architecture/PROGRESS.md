@@ -237,6 +237,9 @@ Spec: `PLATFORM-ADMIN-SPEC.md`. A1 needs Q15, Q16, Q18, Q23. Docs only so far.
 
 #### Phase A8: Landing content editor (needs A2; spec `LANDING-SPEC.md`)
 - [ ] **A8-01** Schema and routes: site_pages, site_blocks, site_media, site_settings, site_content_versions, plan_marketing, site_matrix_rows; media upload to R2 with required alt text.
+  - [x] **A8-01a** Schema and migration (`0100_site_content`): the seven tables plus the shared `LocalizedText` / `SiteSeo` shapes in `@avuny/contracts/platform-admin`.
+  - [ ] **A8-01b** Media upload route and R2 binding. Parked on the image-variant decision (Cloudflare Images or WASM variants in the Worker); the public media hostname goes with Q17.
+  - [ ] **A8-01c** Block schemas and page/block/settings/matrix routes on the existing `platform-site` resource.
 - [ ] **A8-02** Content editor UI for typed blocks, settings, media library, matrix row picker, plan marketing fields, localized fields with missing-locale warnings.
 - [ ] **A8-03** Publish validation (LR1 to LR7), immutable snapshots, rollback, public read API with caching (LAC3, LAC7, LAC9).
 - **Gate A8**: owner edits a headline, an image and the matrix in the admin, publishes, and the public API returns it.

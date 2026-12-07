@@ -1,4 +1,8 @@
 import {
+  decodeKeysetCursor,
+  encodeKeysetCursor,
+} from "../../../lib/keyset-cursor.js"
+import {
   and,
   asc,
   count,
@@ -65,29 +69,6 @@ import type { RequestContext } from "../platform-auth/platform-auth.service.js"
 type R<T> = Result<T, Code>
 const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null)
 const LIVE = SUBSCRIPTION_LIVE_STATUSES
-
-const encodeCursor = (createdAt: Date, id: string) =>
-  Buffer.from(`${createdAt.toISOString()}|${id}`).toString("base64url")
-
-const UUID_RE =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-
-/**
- * A cursor we minted, or null. The id is checked against the uuid shape the column takes: a cursor
- * that decodes to a non-uuid would otherwise reach Postgres and come back as a query error, which
- * the route reports as a 500 instead of the 422 a bad cursor deserves.
- */
-function decodeCursor(cursor: string): { createdAt: Date; id: string } | null {
-  try {
-    const [ts, id] = Buffer.from(cursor, "base64url").toString().split("|")
-    const createdAt = new Date(ts ?? "")
-    if (!id || !UUID_RE.test(id) || Number.isNaN(createdAt.getTime()))
-      return null
-    return { createdAt, id }
-  } catch {
-    return null
-  }
-}
 
 /** Owner email and plan info for a page of organizations, in two queries (no N+1). */
 async function enrich(db: DB, ids: string[]) {
@@ -165,7 +146,7 @@ export async function listOrganizations(
   db: DB,
   q: PlatformOrganizationListQuery
 ): Promise<R<PlatformOrganizationList>> {
-  const cursor = q.cursor ? decodeCursor(q.cursor) : null
+  const cursor = q.cursor ? decodeKeysetCursor(q.cursor) : null
   if (q.cursor && !cursor)
     return fail({ error: Code.INVALID_CURSOR, msg: "Invalid cursor" })
 
@@ -227,7 +208,7 @@ export async function listOrganizations(
       items,
       nextCursor:
         rows.length > q.limit && last
-          ? encodeCursor(last.createdAt, last.id)
+          ? encodeKeysetCursor(last.createdAt, last.id)
           : null,
     },
   })
