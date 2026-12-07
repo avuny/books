@@ -28,6 +28,30 @@ The artifact holds the images plus `index.md`, which lists every file with its s
 scheme and viewport. Link the artifact from the pull request and name the images you inspected;
 "inspected the artifact" with no image named is not a review.
 
+## Getting captures for a pull request
+
+Captures do not run on every push. They run when:
+
+- the `ui-captures` label is added to the pull request, or
+- a draft that already carries the label is marked ready for review, or
+- the workflow is dispatched on the branch: `gh workflow run captures.yml --ref <branch>`.
+
+That is deliberate. Two jobs of 30 to 45 minutes each, fired on every push across a dozen open pull
+requests, is what filled the Actions queue on 2026-12-08: 19 runs waiting, the oldest stuck for
+three hours, and GitHub would not let them be cancelled because they had not started queueing.
+
+## What the reviewer checks
+
+The gate is on the commit, not on the author's word, so nothing depends on somebody remembering a
+step:
+
+1. **The head commit being merged carries a successful `UI captures` check.** A push creates a new
+   head, and a check that never ran on that head does not appear on it. Captures taken before the
+   last push therefore cannot be counted, and they have to be produced again for the new head by
+   re-labelling or dispatching.
+2. **The artifact for that run is linked in the pull request**, and the reviewer names the images
+   they looked at: screen, locale, scheme and viewport, one line each.
+3. "Inspected the artifact" with no artifact linked and no image named is not a review.
 ## A capture that did not render fails the job
 
 After it navigates, every capture checks two things: that the page is not the app's own not-found
