@@ -198,8 +198,11 @@ export async function backfillStarterModules(
 }
 
 /**
- * Development only: switches CRM and HR on for every organization in a development database, as
- * entitlement overrides, so the sidebar shows them after migrate and seed. Plans are untouched.
+ * Development only: makes CRM and HR reachable for every organization in a development database, so
+ * the sidebar shows them after migrate and seed. Plans are untouched. Two steps: an entitlement
+ * override (CRM and HR are not on the Free plan, which is what a new organization gets), then a
+ * recompute of every organization, because the stored snapshot is what the sidebar reads and an
+ * existing row would otherwise keep the modules off after the catalog default changed (#949).
  * Does nothing unless `NODE_ENV` is `development`, so a deploy seed never grants anything.
  */
 export async function seedDevCrmHr(
@@ -210,6 +213,7 @@ export async function seedDevCrmHr(
     return { overridesInserted: 0, orgsRecomputed: 0 }
   const orgs = await db.select({ id: organizations.id }).from(organizations)
   let overridesInserted = 0
+  let orgsRecomputed = 0
   for (const o of orgs) {
     const added = await db
       .insert(organizationEntitlementOverrides)
@@ -225,13 +229,10 @@ export async function seedDevCrmHr(
       .onConflictDoNothing()
       .returning({ id: organizationEntitlementOverrides.id })
     overridesInserted += added.length
-    if (added.length > 0)
-      await recomputeEntitlements(db, o.id, { cause: "dev_seed" })
+    await recomputeEntitlements(db, o.id, { cause: "dev_seed" })
+    orgsRecomputed += 1
   }
-  return {
-    overridesInserted,
-    orgsRecomputed: overridesInserted > 0 ? orgs.length : 0,
-  }
+  return { overridesInserted, orgsRecomputed }
 }
 
 /**

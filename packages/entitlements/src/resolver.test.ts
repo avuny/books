@@ -468,3 +468,27 @@ describe("feature states", () => {
     expect(locked.featureStates?.["feature.x"]).toBe("locked")
   })
 })
+
+describe("resolver: CRM and HR are on for an entitled organization (#949)", () => {
+  const PRO = [
+    ...FREE,
+    { key: "module.crm", value: true },
+    { key: "module.hr_core", value: true },
+    { key: "module.hr_attendance", value: true },
+    { key: "module.hr_leave", value: true },
+  ]
+
+  it("enables crm and the HR modules with no owner switch row", () => {
+    const s = resolveEntitlements(base({ planEntitlements: PRO }))
+    expect(s.modules.crm.state).toBe("enabled")
+    expect(s.modules.hr_core.state).toBe("enabled")
+    expect(s.modules.hr_attendance.state).toBe("enabled")
+    expect(s.modules.hr_leave.state).toBe("enabled")
+  })
+
+  it("keeps them locked on a plan that does not include them", () => {
+    const s = resolveEntitlements(base({ planEntitlements: FREE }))
+    expect(s.modules.crm.state).toBe("locked")
+    expect(s.modules.hr_core.state).toBe("locked")
+  })
+})

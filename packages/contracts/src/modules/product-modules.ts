@@ -245,7 +245,9 @@ export const PRODUCT_MODULES = {
       },
     ],
     switchable: true,
-    defaultOn: false,
+    // On for a Pro or Max organization: the CRM sidebar entries are module-gated (lead SPEC B), so
+    // a default-off module would render no CRM group at all (#949). Free organizations stay locked.
+    defaultOn: true,
     showLocked: true,
   },
   assembly: {
@@ -263,7 +265,9 @@ export const PRODUCT_MODULES = {
   /**
    * HR suite (issue #462, PR 1 Phase 0): 12 independently switchable
    * product modules, shared HR Core, dependencies enforced (D-16).
-   * All switchable, defaultOn false, showLocked true, like crm.
+   * All switchable, defaultOn true, showLocked true, like crm: the HR sidebar
+   * entries are module-gated, so a default-off module renders no HR group
+   * (#949). Free organizations keep them locked.
    * Each entry lists its registry modules in plannedModules until the
    * PR that adds its MODULES entry moves them out (REGISTRY.md section 2).
    * No MODULES entries are added in this PR, so no HR module gates
@@ -285,21 +289,21 @@ export const PRODUCT_MODULES = {
       },
     ],
     switchable: true,
-    defaultOn: false,
+    defaultOn: true,
     showLocked: true,
   },
   hr_attendance: {
     label: { en: "Attendance", ar: "الحضور" },
     dependsOn: ["hr_core"],
     switchable: true,
-    defaultOn: false,
+    defaultOn: true,
     showLocked: true,
   },
   hr_leave: {
     label: { en: "Leave", ar: "الإجازات" },
     dependsOn: ["hr_core", "hr_attendance"],
     switchable: true,
-    defaultOn: false,
+    defaultOn: true,
     showLocked: true,
   },
   hr_payroll: {
@@ -313,7 +317,7 @@ export const PRODUCT_MODULES = {
       },
     ],
     switchable: true,
-    defaultOn: false,
+    defaultOn: true,
     showLocked: true,
     plannedModules: [
       "hr_payroll_run",
@@ -338,14 +342,14 @@ export const PRODUCT_MODULES = {
       },
     ],
     switchable: true,
-    defaultOn: false,
+    defaultOn: true,
     showLocked: true,
   },
   hr_recruitment: {
     label: { en: "Recruitment", ar: "التوظيف" },
     dependsOn: ["hr_core"],
     switchable: true,
-    defaultOn: false,
+    defaultOn: true,
     showLocked: true,
     plannedModules: [
       "hr_job_opening",
@@ -378,7 +382,7 @@ export const PRODUCT_MODULES = {
       },
     ],
     switchable: true,
-    defaultOn: false,
+    defaultOn: true,
     showLocked: true,
     plannedModules: [
       "hr_checklist_template",
@@ -390,7 +394,7 @@ export const PRODUCT_MODULES = {
     label: { en: "Performance", ar: "الأداء" },
     dependsOn: ["hr_core"],
     switchable: true,
-    defaultOn: false,
+    defaultOn: true,
     showLocked: true,
     plannedModules: ["hr_goal", "hr_review_cycle", "hr_review"],
   },
@@ -398,7 +402,7 @@ export const PRODUCT_MODULES = {
     label: { en: "Training", ar: "التدريب" },
     dependsOn: ["hr_core"],
     switchable: true,
-    defaultOn: false,
+    defaultOn: true,
     showLocked: true,
     plannedModules: [
       "hr_course",
@@ -433,14 +437,14 @@ export const PRODUCT_MODULES = {
       },
     ],
     switchable: true,
-    defaultOn: false,
+    defaultOn: true,
     showLocked: true,
   },
   hr_reports: {
     label: { en: "HR reports", ar: "تقارير الموارد البشرية" },
     dependsOn: ["hr_core"],
     switchable: true,
-    defaultOn: false,
+    defaultOn: true,
     showLocked: true,
     // REGISTRY.md section 2 lists the soft edge as "every module a
     // report reads", which is descriptive, not a single module key,
@@ -452,7 +456,7 @@ export const PRODUCT_MODULES = {
     label: { en: "HR extras", ar: "إضافات الموارد البشرية" },
     dependsOn: ["hr_core"],
     switchable: true,
-    defaultOn: false,
+    defaultOn: true,
     showLocked: true,
     plannedModules: ["hr_asset", "hr_letter", "hr_disciplinary"],
   },

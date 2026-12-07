@@ -72,6 +72,12 @@ describe("MODULE_CATALOG (S1-01)", () => {
     expect(MODULE_CATALOG.inventory.switchable).toBe(true)
   })
 
+  it("crm and the HR modules are on by default so their gated sidebar entries render (#949)", () => {
+    expect(MODULE_CATALOG.crm.defaultOn).toBe(true)
+    expect(MODULE_CATALOG.hr_core.defaultOn).toBe(true)
+    expect(MODULE_CATALOG.hr_attendance.defaultOn).toBe(true)
+  })
+
   it("catalog entries are a copy, not a view into PRODUCT_MODULES", () => {
     expect(MODULE_CATALOG.core.dependsOn).not.toBe(PRODUCT_MODULES.core.dependsOn)
   })
