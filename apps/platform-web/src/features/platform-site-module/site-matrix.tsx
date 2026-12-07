@@ -220,12 +220,12 @@ export function SiteMatrix() {
         </Table>
       )}
 
-      <div className="flex items-end gap-2">
-        <div className="space-y-1">
+      <div className="flex flex-wrap items-end gap-2">
+        <div className="w-full space-y-1 sm:w-auto">
           <Label htmlFor="matrix-key">{t("site.matrix.addKey")}</Label>
           <select
             id="matrix-key"
-            className="h-9 rounded-md border border-input bg-background px-2 text-sm"
+            className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm sm:w-auto"
             value={picked}
             onChange={(event) => setPicked(event.target.value)}
           >
