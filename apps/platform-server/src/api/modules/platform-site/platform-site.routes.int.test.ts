@@ -380,6 +380,11 @@ describe("landing content routes (A8-01c)", () => {
 
   it("replaces the matrix in order, drops what is left out and refuses a duplicate key", async () => {
     const { cookie } = await signInSuperAdmin()
+    // Audit rows are append-only and the test database is shared, so count the delta this test
+    // writes rather than the total: another suite also audits a change to the same resource.
+    const matrixAuditBefore = (
+      await auditRows(PLATFORM_AUDIT_ACTIONS.SITE_MATRIX_UPDATED, "matrix")
+    ).length
 
     const rows = await put<SiteMatrixRowDto[]>(
       "/platform-site/matrix",
@@ -432,8 +437,8 @@ describe("landing content routes (A8-01c)", () => {
     expect(listed.body.data).toHaveLength(1)
 
     expect(
-      await auditRows(PLATFORM_AUDIT_ACTIONS.SITE_MATRIX_UPDATED, "matrix")
-    ).toHaveLength(2)
+      (await auditRows(PLATFORM_AUDIT_ACTIONS.SITE_MATRIX_UPDATED, "matrix")).length
+    ).toBe(matrixAuditBefore + 2)
   })
 
   it("answers 404 for a page that does not exist", async () => {
