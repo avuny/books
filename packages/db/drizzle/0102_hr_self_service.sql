@@ -20,4 +20,5 @@ CREATE TABLE "hr_profile_change_requests" (
 --> statement-breakpoint
 CREATE INDEX "ix_hr_profile_change_request_org_employee" ON "hr_profile_change_requests" USING btree ("org_id","employee_id");--> statement-breakpoint
 CREATE INDEX "ix_hr_profile_change_request_org_status" ON "hr_profile_change_requests" USING btree ("org_id","status");--> statement-breakpoint
-CREATE INDEX "ix_hr_profile_change_request_org_created" ON "hr_profile_change_requests" USING btree ("org_id","created_at");
+CREATE INDEX "ix_hr_profile_change_request_org_created" ON "hr_profile_change_requests" USING btree ("org_id","created_at");--> statement-breakpoint
+ALTER TABLE "hr_profile_change_requests" ADD CONSTRAINT "hr_profile_change_requests_org_id_organizations_id_fk" FOREIGN KEY ("org_id") REFERENCES "public"."organizations"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
