@@ -28,6 +28,7 @@ const VIEWPORTS = {
 /** The screens this app owns that a UI PR can change. Add one entry per screen worth reviewing. */
 const SCREENS = [
   { slug: "dashboard", path: (orgId: string) => `/organization/${orgId}` },
+  { slug: "proof-bad-path", path: () => "/this-route-does-not-exist" },
   {
     // The module switches screen. It used to be listed as `settings/modules`, which has never
     // been a route, so every capture of it was the not-found page.
