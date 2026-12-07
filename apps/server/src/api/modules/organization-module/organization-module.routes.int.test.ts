@@ -99,7 +99,14 @@ describe(
       await grant(["module.hr_core", "module.hr_leave"])
 
       // The refusal names the first dependency in the module's own order that is not enabled, so
-      // the premises are asserted first: hr_core is on, and hr_attendance is the one missing.
+      // the premises are set and asserted first: hr_core is switched on through the route, and
+      // hr_attendance is the one still missing.
+      const hrCoreOn = expectOk(
+        await owner.api.put<ListBody>(`${base()}/hr_core`, {
+          json: { enabled: true },
+        })
+      )
+      expect(stateOf(hrCoreOn, "hr_core")).toBe("enabled")
       const before = expectOk(await owner.api.get<ListBody>(base()))
       expect(stateOf(before, "hr_core")).toBe("enabled")
       expect(stateOf(before, "hr_attendance")).not.toBe("enabled")
