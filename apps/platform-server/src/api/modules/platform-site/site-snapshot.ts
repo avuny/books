@@ -8,8 +8,10 @@ import type { LocalizedText } from "@avuny/contracts/platform-admin"
  * Two properties matter more than the shape:
  *
  * - The hash is stable for unchanged content, because the landing build skips when it has not
- *   changed. So the document carries no timestamps, no row ids that a republish would change, and
- *   keys are sorted before hashing.
+ *   changed. So the document carries no timestamps, no row ids that a republish would change, keys
+ *   are sorted before hashing, and the two lists that are sets rather than sequences (plans by
+ *   `code`, each plan's `prices` by currency then interval) are ordered here rather than left to the
+ *   caller.
  * - Media is referenced by its storage path, not by an absolute URL. The public media hostname is a
  *   deploy setting the owner has not chosen yet, and keeping it out of the snapshot means changing it
  *   does not invalidate every published version.
@@ -127,6 +129,21 @@ export interface BuildSnapshotInput {
 }
 
 /**
+ * Prices are a set, not a sequence: the same plan can carry EGP monthly and USD monthly, and the row
+ * order out of the database is not promised. Ordered by currency then interval so the hash is stable.
+ */
+const comparePrice = (a: SnapshotPlanPrice, b: SnapshotPlanPrice): number =>
+  a.currency === b.currency
+    ? a.interval < b.interval
+      ? -1
+      : a.interval > b.interval
+        ? 1
+        : 0
+    : a.currency < b.currency
+      ? -1
+      : 1
+
+/**
  * Assemble the snapshot. Pages that are archived are left out; everything else is included as it
  * stands, with blocks in their stored order and matrix rows in theirs. A matrix row whose catalog key
  * has no label is kept with an empty label rather than dropped, because LR4 already refused the
@@ -172,23 +189,29 @@ export function buildSiteSnapshot(input: BuildSnapshotInput): {
     media: Object.fromEntries(
       [...media.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
     ),
-    plans: input.plans.map((plan) => ({
-      code: plan.code,
-      name: plan.name,
-      tagline: plan.tagline,
-      badge: plan.badge,
-      isHighlighted: plan.isHighlighted,
-      ctaLabel: plan.ctaLabel,
-      ctaTarget: plan.ctaTarget,
-      bullets: plan.bullets.map((key) => ({
-        key,
-        label: input.catalogLabels.get(key) ?? {},
+    plans: [...input.plans]
+      .sort((a, b) => (a.code < b.code ? -1 : a.code > b.code ? 1 : 0))
+      .map((plan) => ({
+        code: plan.code,
+        name: plan.name,
+        tagline: plan.tagline,
+        badge: plan.badge,
+        isHighlighted: plan.isHighlighted,
+        ctaLabel: plan.ctaLabel,
+        ctaTarget: plan.ctaTarget,
+        bullets: plan.bullets.map((key) => ({
+          key,
+          label: input.catalogLabels.get(key) ?? {},
+        })),
+        prices: [...plan.prices].sort(comparePrice),
       })),
-      prices: plan.prices,
-    })),
     matrix: input.matrix
       .filter((row) => row.isPublic)
-      .sort((a, b) => a.position - b.position)
+      .sort(
+        (a, b) =>
+          a.position - b.position ||
+          (a.catalogKey < b.catalogKey ? -1 : a.catalogKey > b.catalogKey ? 1 : 0)
+      )
       .map((row) => ({
         catalogKey: row.catalogKey,
         group: row.group,

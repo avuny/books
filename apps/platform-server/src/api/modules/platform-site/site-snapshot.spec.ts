@@ -108,6 +108,55 @@ describe("site snapshot assembly (A8-03 step 1)", () => {
     expect(buildSiteSnapshot(edited).hash).not.toBe(base.hash)
   })
 
+  it("orders plans and their prices before hashing, so caller order cannot change the hash", () => {
+    const withPlans = (reversed: boolean): BuildSnapshotInput => {
+      const base = input()
+      const starter = {
+        code: "starter",
+        name: "Starter",
+        tagline: null,
+        badge: null,
+        isHighlighted: false,
+        ctaLabel: null,
+        ctaTarget: null,
+        bullets: [],
+        prices: [
+          { currency: "EGP", interval: "month", amountMinor: 9900 },
+          { currency: "USD", interval: "month", amountMinor: 500 },
+        ],
+      }
+      const pro = {
+        ...base.plans[0]!,
+        prices: [
+          { currency: "EGP", interval: "month", amountMinor: 49900 },
+          { currency: "USD", interval: "year", amountMinor: 199000 },
+        ],
+      }
+      base.plans = reversed
+        ? [
+            { ...starter, prices: [...starter.prices].reverse() },
+            { ...pro, prices: [...pro.prices].reverse() },
+          ]
+        : [pro, starter]
+      return base
+    }
+
+    const first = buildSiteSnapshot(withPlans(false))
+    const second = buildSiteSnapshot(withPlans(true))
+
+    // The snapshot itself is ordered, not only the hash: the reader renders this list as it stands.
+    expect(second.snapshot.plans.map((plan) => plan.code)).toEqual(["pro", "starter"])
+    expect(
+      second.snapshot.plans.map((plan) =>
+        plan.prices.map((price) => price.currency + ":" + price.interval)
+      )
+    ).toEqual([
+      ["EGP:month", "USD:year"],
+      ["EGP:month", "USD:month"],
+    ])
+    expect(second.hash).toBe(first.hash)
+  })
+
   it("writes the canonical document with sorted keys and no undefined values", () => {
     const { snapshot } = buildSiteSnapshot(input())
     const json = canonicalSnapshotJson(snapshot)
