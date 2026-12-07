@@ -39,7 +39,7 @@ shell and the audit conventions.
 
 | Key | Type | Default | Allowed values | Consumer |
 |---|---|---|---|---|
-| `overheadBasis` | enum | `NONE` | `NONE`, `PRODUCTION_UNITS` | Report display, and the overhead application slice when it is approved |
+| `overheadBasis` | enum | `NONE` | `NONE`, `PRODUCTION_UNITS`, `MACHINE_HOURS` (reserved), `LABOUR_HOURS` (reserved) | Report display, and the overhead application slice when it is approved |
 | `overheadRateMinor` | bigint, minor units, nullable | `null` | `>= 0`, required when `overheadBasis` is not `NONE` | Same |
 | `overheadRateEffectiveFrom` | date, nullable | `null` | Not before the current open period's start when set on an existing policy | Same |
 | `periodEndCloseEnabled` | boolean | `false` | `true` / `false` | Close-entry availability (section 7) |
@@ -54,16 +54,23 @@ Resolved, not stored, and read through the existing mechanisms:
 - output and component accounts: `INVENTORY_ASSET` (per category inventory accounts arrive with
   inventory-costing W6 and change nothing here).
 
-**What each basis reads from, and why the list is short.** `PRODUCTION_UNITS` reads the produced
-quantity of posted orders in the period, `assembly_order_outputs.base_qty`. `NONE` means overhead is
-entered by hand as cost lines and no rate applies.
+**What each basis reads from, and which ones work today.** `PRODUCTION_UNITS` reads the produced
+quantity of posted orders in the period, `assembly_order_outputs.base_qty`, and it is the only basis
+that can be applied today. `NONE` means overhead is entered by hand as cost lines and no rate
+applies.
 
-`MACHINE_HOURS` and `LABOUR_HOURS` are not in the enum because no time is captured anywhere on dev
-today: `assembly_order_cost_lines` carries `quantity`, `rate_minor` and `amount_minor`, but that
-quantity is informational, nullable and entered per order, so a period total of hours derived from it
-would be a guess. A time-based basis is added when operations record time (a per-operation time entry
-that sums to hours per cost type), and that slice names the field it reads. Until then a request for
-one is refused at validation with a clear message rather than stored and silently ignored.
+`MACHINE_HOURS` and `LABOUR_HOURS` stay in the enum as **reserved** values. The owner direction names
+them, so the option exists and is visible; what does not exist is the measure behind them. No time is
+captured anywhere on dev today: `assembly_order_cost_lines` carries `quantity`, `rate_minor` and
+`amount_minor`, but that quantity is informational, nullable and entered per order, so a period total
+of hours derived from it would be a guess.
+
+A write naming a reserved basis is refused with `ASSEMBLY_OVERHEAD_BASIS_UNSUPPORTED` and a message
+that says the measure is not captured yet. That refusal is the honest form of the gap: the setting is
+offered, the reason it cannot be used yet is stated, and nobody can store it and then wonder why the
+report has nothing to apply. Each reserved value turns on when a slice gives it a source (a
+per-operation time entry that sums to hours per cost type, or machine run time), and that slice names
+the field it reads and the basis it enables.
 
 `varianceTreatment` is deliberately nullable with no default. A settings row cannot supply the
 accountant's answer, and an absent value must read as "unconfirmed", never as a silent default.
@@ -121,9 +128,11 @@ All of this is server side. A hidden field or a disabled control is not enforcem
    organization, checked with `isModuleEnabled` from `apps/server/src/api/module-gate.ts`. The
    resolver returns no policy in that state, and no caller may read an absent policy as a default
    rate. A settings row cannot be edited for a module the organization does not have.
-9. **A basis must have a source.** A write is refused when `overheadBasis` names a basis whose
-   measure the organization's data does not carry (section 2), so the report can never show a
-   configured basis with nothing to apply it to.
+9. **A reserved basis is refused, not silently absent.** `MACHINE_HOURS` and `LABOUR_HOURS` are in
+   the contract and refused at write time with `ASSEMBLY_OVERHEAD_BASIS_UNSUPPORTED` until their
+   measure is captured (section 2). `PRODUCTION_UNITS` is the only basis a write may set today, so the
+   report can never show a configured basis with nothing to apply it to, and the two bases the owner
+   named stay visible instead of looking unrequested.
 
 ## 5. Scope and precedence
 
