@@ -12,10 +12,13 @@
  *     bases, so they stay in the enum and stay visible, but no time is captured in the product yet,
  *     so a write naming one is refused with ASSEMBLY_OVERHEAD_BASIS_UNSUPPORTED instead of being
  *     stored and silently doing nothing.
- *   - the period-end close cannot be switched on while the variance treatment is unconfirmed. That
- *     flag is the door to the journal the owner direction keeps shut until the accountant answers, so
- *     it is refused rather than stored and ignored. When the treatment is recorded the flag opens in
- *     that change, together with the field that carries the treatment.
+ *   - the period-end close cannot be switched on while the variance treatment is unconfirmed, and
+ *     explicit review cannot be switched off. The close is the door to the journal the owner direction
+ *     keeps shut until the accountant answers, so it is refused rather than stored and ignored. The
+ *     update payload has no treatment field at all, so both switches are unreachable by any caller
+ *     today: the contract refuses them unconditionally, and they open in the change that adds the
+ *     field carrying the treatment, not before. The merged-result check repeats the close refusal so a
+ *     row written by anything that bypassed this contract cannot carry an open close either.
  *   - the variance treatment is not writable at all while it is unconfirmed, so the update payload has
  *     no field for it. A settings row cannot supply a statutory treatment.
  *
@@ -102,7 +105,8 @@ export const AssemblyCostingSettingsErrorCode = {
   ASSEMBLY_COSTING_RATE_REQUIRED: "ASSEMBLY_COSTING_RATE_REQUIRED",
   /** Merged result: NONE applies no rate, so a stored rate would be a policy nobody applies. */
   ASSEMBLY_COSTING_RATE_NOT_ALLOWED: "ASSEMBLY_COSTING_RATE_NOT_ALLOWED",
-  /** Merged result: an effective date with no rate says nothing. */
+  /** Merged result: a caller sent an effective date with no rate. A rate cleared without a date
+   *  takes its old date with it, so this is only raised when the date itself was sent. */
   ASSEMBLY_COSTING_EFFECTIVE_DATE_WITHOUT_RATE: "ASSEMBLY_COSTING_EFFECTIVE_DATE_WITHOUT_RATE",
   /** Server: a rate that starts inside a closed period would restate it. */
   ASSEMBLY_COSTING_EFFECTIVE_DATE_IN_CLOSED_PERIOD:
@@ -123,7 +127,26 @@ const rateMinor = z
   .string()
   .trim()
   .regex(/^(0|[1-9]\d{0,14})$/, "Invalid amount")
-const effectiveDate = z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a date (yyyy-mm-dd)")
+/**
+ * A real calendar date, not just a shape: the pattern accepts 2026-13-45 and 2026-02-31, and a rate
+ * effective from a day that does not exist would reach the column. The round trip rejects those.
+ */
+const isCalendarDate = (value: string): boolean => {
+  const [yearPart, monthPart, dayPart] = value.split("-")
+  const year = Number(yearPart)
+  const month = Number(monthPart)
+  const day = Number(dayPart)
+  const parsed = new Date(Date.UTC(year, month - 1, day))
+  if (year < 100) parsed.setUTCFullYear(year)
+  return (
+    parsed.getUTCFullYear() === year && parsed.getUTCMonth() === month - 1 && parsed.getUTCDate() === day
+  )
+}
+const effectiveDate = z
+  .string()
+  .trim()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Use a date (yyyy-mm-dd)")
+  .refine(isCalendarDate, "That date is not on the calendar")
 
 export const AssemblyOverheadBasisSchema = z.enum(ASSEMBLY_OVERHEAD_BASES)
 export const SupportedAssemblyOverheadBasisSchema = z.enum(ASSEMBLY_OVERHEAD_BASES_SUPPORTED)
@@ -228,12 +251,18 @@ export const applyAssemblyCostingSettingsUpdate = (
       field: "overheadRateMinor",
     }
   }
-  if (merged.overheadRateMinor === null && merged.overheadRateEffectiveFrom !== null) {
-    return {
-      ok: false,
-      code: AssemblyCostingSettingsErrorCode.ASSEMBLY_COSTING_EFFECTIVE_DATE_WITHOUT_RATE,
-      field: "overheadRateEffectiveFrom",
+  // A date with no rate says nothing, and clearing the rate must not leave the old date behind: a
+  // caller that clears the rate without mentioning the date gets both cleared in one call, while a
+  // caller that sends a date with no rate is refused rather than having its date quietly dropped.
+  if (merged.overheadRateMinor === null) {
+    if (input.overheadRateEffectiveFrom != null) {
+      return {
+        ok: false,
+        code: AssemblyCostingSettingsErrorCode.ASSEMBLY_COSTING_EFFECTIVE_DATE_WITHOUT_RATE,
+        field: "overheadRateEffectiveFrom",
+      }
     }
+    merged.overheadRateEffectiveFrom = null
   }
   if (merged.periodEndCloseEnabled && merged.varianceTreatment === null) {
     return {

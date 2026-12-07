@@ -79,6 +79,7 @@ describe("assembly costing settings contract", () => {
       ...DEFAULT_ASSEMBLY_COSTING_SETTINGS,
       overheadBasis: "PRODUCTION_UNITS" as const,
       overheadRateMinor: "250",
+      overheadRateEffectiveFrom: "2026-01-01",
     }
 
     // Going back to NONE while the stored rate stays would leave a rate nobody applies.
@@ -98,7 +99,24 @@ describe("assembly costing settings contract", () => {
     expect(cleared.ok).toBe(true)
     if (cleared.ok) {
       expect(cleared.value.overheadRateMinor).toBeNull()
+      // The stored date goes with the rate it belonged to, so turning overhead off is one call.
       expect(cleared.value.overheadRateEffectiveFrom).toBeNull()
+    }
+
+    // A date sent with no rate is still refused, rather than quietly dropped along with the rate.
+    const dateOnly = applyAssemblyCostingSettingsUpdate(
+      current,
+      UpdateAssemblyCostingSettingsSchema.parse({
+        overheadBasis: "NONE",
+        overheadRateMinor: null,
+        overheadRateEffectiveFrom: "2026-01-01",
+      })
+    )
+    expect(dateOnly.ok).toBe(false)
+    if (!dateOnly.ok) {
+      expect(dateOnly.code).toBe(
+        AssemblyCostingSettingsErrorCode.ASSEMBLY_COSTING_EFFECTIVE_DATE_WITHOUT_RATE
+      )
     }
   })
 
@@ -172,6 +190,30 @@ describe("assembly costing settings contract", () => {
     if (result.ok) {
       expect(result.value.varianceTreatment).toBe("OVER_TO_COGS_UNDER_PERIOD_EXPENSE")
       expect(result.value.periodEndCloseEnabled).toBe(true)
+    }
+  })
+
+  it("refuses a date that is not on the calendar", () => {
+    for (const date of ["2026-13-45", "2026-02-31", "2026-02-29", "2026-00-10", "2026-04-31"]) {
+      expect(
+        UpdateAssemblyCostingSettingsSchema.safeParse({ overheadRateEffectiveFrom: date }).success
+      ).toBe(false)
+    }
+    for (const date of ["2026-12-01", "2028-02-29", "2026-01-31"]) {
+      expect(
+        UpdateAssemblyCostingSettingsSchema.safeParse({ overheadRateEffectiveFrom: date }).success
+      ).toBe(true)
+    }
+  })
+
+  it("cannot be made to open the close or switch off review from any write", () => {
+    for (const payload of [
+      { periodEndCloseEnabled: true },
+      { periodEndRequiresApproval: false },
+      // The treatment is not in the payload, so naming it changes nothing: the switches stay shut.
+      { periodEndCloseEnabled: true, varianceTreatment: "OVER_AND_UNDER_TO_COGS" },
+    ]) {
+      expect(UpdateAssemblyCostingSettingsSchema.safeParse(payload).success).toBe(false)
     }
   })
 

@@ -971,6 +971,10 @@ export const MODULES = {
     // Organization-level assembly costing policy (docs/modules/assembly-order/COSTING-SETTINGS.md,
     // #791). Read and update only: the row is created with the organization, so there is no create
     // or delete, and there is no sidebar entry until the settings screen ships.
+    // The product is inventory, not assembly, on purpose: single-step assembly (bills of materials,
+    // assembly orders, cost types) is built under the inventory product module, and the assembly
+    // product module gates nothing yet (modules/product-modules.ts, the assembly entry). The policy
+    // rides the same module as the screens that will set it.
     actions: {
       read: { permission: true },
       update: { permission: true, event: "updated" },
