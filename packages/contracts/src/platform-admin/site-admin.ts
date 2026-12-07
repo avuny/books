@@ -28,6 +28,8 @@ export const SiteErrorCode = {
   NO_PUBLISHED_VERSION: "NO_PUBLISHED_VERSION",
   /** Another publish or rollback committed first; the caller should reload and retry. */
   PUBLISH_CONFLICT: "PUBLISH_CONFLICT",
+  /** A public read was made before the site was ever published. */
+  NOT_PUBLISHED: "NOT_PUBLISHED",
 } as const
 
 export type SiteErrorCode = (typeof SiteErrorCode)[keyof typeof SiteErrorCode]
