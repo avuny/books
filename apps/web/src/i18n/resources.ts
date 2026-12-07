@@ -39,6 +39,10 @@ import {
   dashboardTranslationsEn,
 } from "@avuny/contracts/dashboard"
 import {
+  workspaceTranslationsAr,
+  workspaceTranslationsEn,
+} from "@avuny/contracts/navigation"
+import {
   dataExchangeTranslationsAr,
   dataExchangeTranslationsEn,
 } from "@avuny/contracts/data-exchange"
@@ -191,6 +195,7 @@ export const resources = {
     "customer-payment": customerPaymentTranslationsEn,
     crm: leadTranslationsEn,
     dashboard: dashboardTranslationsEn,
+    workspace: workspaceTranslationsEn,
     "data-exchange": dataExchangeTranslationsEn,
     employee: employeeTranslationsEn,
     expenses: expensesTranslationsEn,
@@ -244,6 +249,7 @@ export const resources = {
     "customer-payment": customerPaymentTranslationsAr,
     crm: leadTranslationsAr,
     dashboard: dashboardTranslationsAr,
+    workspace: workspaceTranslationsAr,
     "data-exchange": dataExchangeTranslationsAr,
     employee: employeeTranslationsAr,
     expenses: expensesTranslationsAr,
