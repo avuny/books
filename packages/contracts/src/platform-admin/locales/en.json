@@ -966,6 +966,23 @@
       "addBullets": "Add bullet list",
       "addItem": "Add bullet",
       "removeItem": "Remove bullet"
+    },
+    "settings": {
+      "title": "Landing settings",
+      "brand": "Brand",
+      "brandName": "Name",
+      "tagline": "Tagline",
+      "contact": "Contact",
+      "email": "Email",
+      "phone": "Phone",
+      "address": "Address",
+      "seo": "Default search and social",
+      "seoTitle": "Title",
+      "seoDescription": "Description",
+      "save": "Save settings",
+      "saving": "Saving",
+      "discard": "Discard changes",
+      "loadFailed": "Could not load the landing settings. Nothing can be edited until they load."
     }
   }
 }

@@ -32,6 +32,7 @@ import { Route as AuthedRoleDefaultsIndexRouteImport } from './routes/_authed/ro
 import { Route as AuthedRolesIndexRouteImport } from './routes/_authed/roles/index'
 import { Route as AuthedSiteIndexRouteImport } from './routes/_authed/site/index'
 import { Route as AuthedSitePageIdRouteImport } from './routes/_authed/site/$pageId'
+import { Route as AuthedSiteSettingsRouteImport } from './routes/_authed/site/settings'
 import { Route as AuthedSiteVersionsRouteImport } from './routes/_authed/site/versions'
 import { Route as AuthedSubscriptionsIndexRouteImport } from './routes/_authed/subscriptions/index'
 import { Route as AuthedTemplatesIndexRouteImport } from './routes/_authed/templates/index'
@@ -156,6 +157,11 @@ const AuthedSitePageIdRoute = AuthedSitePageIdRouteImport.update({
   path: '/site/$pageId',
   getParentRoute: () => AuthedRoute,
 } as any)
+const AuthedSiteSettingsRoute = AuthedSiteSettingsRouteImport.update({
+  id: '/site/settings',
+  path: '/site/settings',
+  getParentRoute: () => AuthedRoute,
+} as any)
 const AuthedSiteVersionsRoute = AuthedSiteVersionsRouteImport.update({
   id: '/site/versions',
   path: '/site/versions',
@@ -194,6 +200,7 @@ export interface FileRoutesByFullPath {
   '/plans/$planId': typeof AuthedPlansPlanIdRoute
   '/plans/pricing': typeof AuthedPlansPricingRoute
   '/site/$pageId': typeof AuthedSitePageIdRoute
+  '/site/settings': typeof AuthedSiteSettingsRoute
   '/site/versions': typeof AuthedSiteVersionsRoute
   '/users/$userId': typeof AuthedUsersUserIdRoute
   '/admins/': typeof AuthedAdminsIndexRoute
@@ -223,6 +230,7 @@ export interface FileRoutesByTo {
   '/plans/$planId': typeof AuthedPlansPlanIdRoute
   '/plans/pricing': typeof AuthedPlansPricingRoute
   '/site/$pageId': typeof AuthedSitePageIdRoute
+  '/site/settings': typeof AuthedSiteSettingsRoute
   '/site/versions': typeof AuthedSiteVersionsRoute
   '/users/$userId': typeof AuthedUsersUserIdRoute
   '/admins': typeof AuthedAdminsIndexRoute
@@ -254,6 +262,7 @@ export interface FileRoutesById {
   '/_authed/plans/$planId': typeof AuthedPlansPlanIdRoute
   '/_authed/plans/pricing': typeof AuthedPlansPricingRoute
   '/_authed/site/$pageId': typeof AuthedSitePageIdRoute
+  '/_authed/site/settings': typeof AuthedSiteSettingsRoute
   '/_authed/site/versions': typeof AuthedSiteVersionsRoute
   '/_authed/users/$userId': typeof AuthedUsersUserIdRoute
   '/_authed/admins/': typeof AuthedAdminsIndexRoute
@@ -285,6 +294,7 @@ export interface FileRouteTypes {
     | '/plans/$planId'
     | '/plans/pricing'
     | '/site/$pageId'
+    | '/site/settings'
     | '/site/versions'
     | '/users/$userId'
     | '/admins/'
@@ -314,6 +324,7 @@ export interface FileRouteTypes {
     | '/plans/$planId'
     | '/plans/pricing'
     | '/site/$pageId'
+    | '/site/settings'
     | '/site/versions'
     | '/users/$userId'
     | '/admins'
@@ -344,6 +355,7 @@ export interface FileRouteTypes {
     | '/_authed/plans/$planId'
     | '/_authed/plans/pricing'
     | '/_authed/site/$pageId'
+    | '/_authed/site/settings'
     | '/_authed/site/versions'
     | '/_authed/users/$userId'
     | '/_authed/admins/'
@@ -533,6 +545,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedSitePageIdRouteImport
       parentRoute: typeof AuthedRoute
     }
+    '/_authed/site/settings': {
+      id: '/_authed/site/settings'
+      path: '/site/settings'
+      fullPath: '/site/settings'
+      preLoaderRoute: typeof AuthedSiteSettingsRouteImport
+      parentRoute: typeof AuthedRoute
+    }
     '/_authed/site/versions': {
       id: '/_authed/site/versions'
       path: '/site/versions'
@@ -579,6 +598,7 @@ interface AuthedRouteChildren {
   AuthedPlansPlanIdRoute: typeof AuthedPlansPlanIdRoute
   AuthedPlansPricingRoute: typeof AuthedPlansPricingRoute
   AuthedSitePageIdRoute: typeof AuthedSitePageIdRoute
+  AuthedSiteSettingsRoute: typeof AuthedSiteSettingsRoute
   AuthedSiteVersionsRoute: typeof AuthedSiteVersionsRoute
   AuthedUsersUserIdRoute: typeof AuthedUsersUserIdRoute
   AuthedAdminsIndexRoute: typeof AuthedAdminsIndexRoute
@@ -607,6 +627,7 @@ const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedPlansPlanIdRoute: AuthedPlansPlanIdRoute,
   AuthedPlansPricingRoute: AuthedPlansPricingRoute,
   AuthedSitePageIdRoute: AuthedSitePageIdRoute,
+  AuthedSiteSettingsRoute: AuthedSiteSettingsRoute,
   AuthedSiteVersionsRoute: AuthedSiteVersionsRoute,
   AuthedUsersUserIdRoute: AuthedUsersUserIdRoute,
   AuthedAdminsIndexRoute: AuthedAdminsIndexRoute,
