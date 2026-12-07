@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import {
+  SITE_BLOCK_DEFAULTS,
   SITE_BLOCK_SCHEMAS,
   SITE_BLOCK_TYPES,
   SiteHrefSchema,
@@ -73,6 +74,17 @@ describe("landing block schemas (landing spec 3.3)", () => {
   it("parses a minimal document for every type", () => {
     for (const type of SITE_BLOCK_TYPES) {
       const result = parseSiteBlockData(type, minimal[type])
+      expect({ type, ok: result.ok, issues: result.ok ? [] : result.issues }).toEqual({
+        type,
+        ok: true,
+        issues: [],
+      })
+    }
+  })
+
+  it("has a blank document that every type accepts, so adding a block always works", () => {
+    for (const type of SITE_BLOCK_TYPES) {
+      const result = parseSiteBlockData(type, SITE_BLOCK_DEFAULTS[type])
       expect({ type, ok: result.ok, issues: result.ok ? [] : result.issues }).toEqual({
         type,
         ok: true,

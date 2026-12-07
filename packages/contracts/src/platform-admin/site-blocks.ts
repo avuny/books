@@ -325,6 +325,38 @@ export const SITE_BLOCK_SCHEMAS = {
   rich_text: RichTextBlockSchema,
 } as const
 
+/**
+ * A blank but valid document for every type, so "add a block" creates something the editor can open
+ * instead of a document the schema refuses. Empty localized strings are legal here; LR1 fills them
+ * before publish.
+ */
+export const SITE_BLOCK_DEFAULTS = {
+  hero: {
+    headline: {},
+    subheadline: {},
+    primaryCta: null,
+    secondaryCta: null,
+    mediaId: null,
+    badges: [],
+  },
+  logo_strip: { items: [] },
+  feature_grid: { heading: {}, items: [] },
+  module_showcase: { heading: {}, tabs: [] },
+  steps: { heading: {}, items: [] },
+  stats: { items: [] },
+  pricing: {
+    heading: {},
+    notes: {},
+    showIntervalToggle: true,
+    defaultInterval: "month",
+  },
+  comparison_table: { heading: {}, notes: {}, groupOrder: [] },
+  faq: { heading: {}, items: [] },
+  testimonial: { items: [] },
+  cta_banner: { headline: {}, text: {}, cta: null },
+  rich_text: { blocks: [] },
+} as const satisfies Record<SiteBlockType, unknown>
+
 export type SiteBlockType = keyof typeof SITE_BLOCK_SCHEMAS
 
 export const SITE_BLOCK_TYPES = Object.keys(
