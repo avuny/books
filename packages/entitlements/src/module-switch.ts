@@ -4,6 +4,7 @@ import {
   PRODUCT_MODULE_KEYS,
   type ProductModuleKey,
 } from "@avuny/contracts/modules"
+import type { ModuleState } from "@avuny/contracts/entitlement"
 import { getEntitlementSnapshot, recomputeEntitlements } from "./recompute.js"
 
 /**
@@ -107,7 +108,7 @@ export async function listOrganizationModules(
 ): Promise<
   {
     key: ProductModuleKey
-    state: string
+    state: ModuleState
     entitled: boolean
     switchedOn: boolean
     switchable: boolean
@@ -120,7 +121,7 @@ export async function listOrganizationModules(
     const entry = snapshot.modules?.[key]
     return {
       key,
-      state: entry?.state ?? "locked",
+      state: (entry?.state ?? "locked") as ModuleState,
       entitled: entry?.entitled ?? false,
       switchedOn: entry?.switchedOn ?? false,
       switchable: spec.switchable,

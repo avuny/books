@@ -100,11 +100,12 @@ describe(
       const refused = await owner.api.put(`${base()}/hr_leave`, {
         json: { enabled: true },
       })
-      expectFailure(refused, 409)
-      expect(await refused.json()).toMatchObject({
-        code: "MODULE_BLOCKED_BY_DEPENDENCY",
-        module: "hr_attendance",
-      })
+      const failure = expectFailure(
+        refused,
+        409,
+        "MODULE_BLOCKED_BY_DEPENDENCY"
+      )
+      expect((failure as { module?: string }).module).toBe("hr_attendance")
 
       await grant(["module.hr_attendance"])
       const on = expectOk(
