@@ -79,6 +79,8 @@ Basic cash/bank settlement and correct payment accounting remain foundational ev
 - Provide backward-compatible adapters for Customer/Vendor Payments and all existing settlement paths.
 **Gate F1:** all supported source modules resolve the same account contract; current feature on/off behavior is covered and no posted document changes.
 
+First slice (#669, branch bot-012/669-f1-payment-account-boundary): organisation-wide Cash/Bank resolution only — one shared boundary (`payment-account.boundary.ts`) replacing the per-module adapter, folding F0 defects 3, 6, 7, 8, 11 and doc drift 13. Branch-restricted availability (one-branch / selected-branches) is deferred until Branches B1-B3 (#658-#660) merge; accounts resolved in this slice are organisation-wide/shared.
+
 ### F2 — Payment Method catalogue and country packs
 
 - Define contracts-owned method families and stable string keys (cash, bank transfer, card, wallet, cheque, provider, etc.).

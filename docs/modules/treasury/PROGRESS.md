@@ -19,8 +19,8 @@
 
 | Phase / slice | Issue | Current status |
 |---|---:|---|
-| F0 — cross-domain audit | [#668](https://github.com/avuny/books/issues/668) | [~] Partial source/code baseline exists; issue unassigned |
-| F1 — shared settlement/account contract | [#669](https://github.com/avuny/books/issues/669) | [ ] Not started |
+| F0 — cross-domain audit | [#668](https://github.com/avuny/books/issues/668) | [x] Audit merged in PR #962; 13 defect issues opened (#963-#976) |
+| F1 — shared settlement/account contract | [#669](https://github.com/avuny/books/issues/669) | [~] First slice (organisation-wide Cash/Bank resolution) in progress on branch bot-012/669-f1-payment-account-boundary; branch-restricted scope deferred to B1-B3 |
 | F2 — Payment Method catalogue | [#670](https://github.com/avuny/books/issues/670) | [ ] Not started |
 | F3-SALES-AR-RETURNS | [#671](https://github.com/avuny/books/issues/671) | [ ] Not started; refunds also depend on #162 |
 | F3-PURCHASING-AP | [#672](https://github.com/avuny/books/issues/672) | [ ] Not started |
@@ -41,7 +41,7 @@ Read [Shared ERP Foundations](../../architecture/SHARED-ERP-FOUNDATIONS.md), roo
 
 ## Next action
 
-> Assign/claim [F0 issue #668](https://github.com/avuny/books/issues/668). Finish the cross-domain source-to-account-to-method-to-branch-to-journal matrix and owner decision list before F1.
+> F0 audit merged (PR #962). F1 first slice: organisation-wide shared payment-account boundary folding defects 3, 6, 7, 8, 11 and doc drift 13; branch-restricted account scope waits for Branches B1-B3 (#658-#660).
 
 ## Verified current foundation
 
@@ -50,7 +50,7 @@ Read [Shared ERP Foundations](../../architecture/SHARED-ERP-FOUNDATIONS.md), roo
 | GL | Chart, CASH/BANK mapping keys, balanced immutable entries and reports exist | packages/contracts/src/accounting/chart-of-accounts.ts; Accounting SPEC |
 | Payment Accounts | Existing table, CRUD, default receipt/payment and setup readiness | packages/db/src/schema/accounting/payment-accounts.ts; apps/server/src/api/modules/payment-account/ |
 | Feature gate | feature.payment_accounts defined, setup checks require account and defaults | docs/modules/saas-architecture/FEATURES-SPEC.md; organization-feature/feature-facts.ts |
-| Default adapter | customer/supplier payments and advances can resolve direction-specific account | payment-account.adapter.ts |
+| Default resolution | One shared boundary resolves direction defaults for customer/supplier payments and expense money events; advance documents do not exist, so advance events have no caller | payment-account.boundary.ts (F1 #669) |
 | Customer/Vendor Payments | Existing documents settle invoice/bill allocations and post journals | customer-payment and vendor-payment modules |
 | POS Card Clearing | System card clearing asset/payment account is created | pos-sale.setup.ts |
 | Country payment methods | Not implemented as configurable country catalogue | Current contracts still cash/bank; POS CASH/CARD |

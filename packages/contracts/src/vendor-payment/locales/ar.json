@@ -17,7 +17,8 @@
     "VENDOR_PAYMENT_EXCEEDS_OUTSTANDING": "إحدى الدفعات أكبر من المبلغ المتبقي على الفاتورة",
     "VENDOR_PAYMENT_POSTING_FAILED": "فشل ترحيل الدفعة. لم يتم تغيير أي شيء. حاول مرة أخرى",
     "VENDOR_PAYMENT_NUMBER_TAKEN": "تعذر تخصيص رقم للدفعة. حاول مرة أخرى",
-    "VENDOR_PAYMENT_LIMIT_REACHED": "لقد وصلت إلى الحد الشهري لمدفوعات الموردين في خطتك"
+    "VENDOR_PAYMENT_LIMIT_REACHED": "لقد وصلت إلى الحد الشهري لمدفوعات الموردين في خطتك",
+    "VENDOR_PAYMENT_PAYMENT_ACCOUNT_INVALID": "حساب الدفع المحدد ليس حساب نقدية أو بنك مؤهلاً لطريقة الدفع هذه"
   },
   "labels": {
     "status": {

@@ -23,7 +23,7 @@ const acct = (id: string, o: Partial<RuleAccount> = {}): RuleAccount => ({
   ...o,
 })
 const index = (...accounts: RuleAccount[]): AccountIndex => new Map(accounts.map((a) => [a.id, a]))
-const unused: AccountUsage = { hasChildren: false, hasLines: false, isMapped: false }
+const unused: AccountUsage = { hasChildren: false, hasLines: false, isMapped: false, isPaymentAccount: false }
 
 describe("resolveNormalBalance", () => {
   it("defaults to the natural side of the type and honours a contra choice", () => {
@@ -79,6 +79,13 @@ describe("checkUpdate", () => {
     expect(checkUpdate({ account: acct("c"), patch: { allowPosting: false }, usage: { ...unused, hasLines: true } })?.error).toBe("ACCOUNT_IN_USE")
   })
 
+  it("keeps a marked payment account active and postable", () => {
+    const marked = { ...unused, isPaymentAccount: true }
+    expect(checkUpdate({ account: acct("c"), patch: { isActive: false }, usage: marked })?.error).toBe("ACCOUNT_IN_USE")
+    expect(checkUpdate({ account: acct("c"), patch: { allowPosting: false }, usage: marked })?.error).toBe("ACCOUNT_IN_USE")
+    expect(checkDelete({ account: acct("c"), usage: marked })?.msg).toMatch(/payment account/)
+  })
+
   it("keeps a mapped account active", () => {
     expect(checkUpdate({ account: acct("c"), patch: { isActive: false }, usage: { ...unused, isMapped: true } })?.error).toBe("ACCOUNT_IN_USE")
     expect(checkUpdate({ account: acct("c"), patch: { isActive: true }, usage: { ...unused, isMapped: true } })).toBeNull()
@@ -88,7 +95,7 @@ describe("checkUpdate", () => {
 describe("checkDelete", () => {
   it("names the reason, system first", () => {
     expect(checkDelete({ account: acct("a"), usage: unused })).toBeNull()
-    expect(checkDelete({ account: acct("a", { systemKey: "CASH" }), usage: { hasChildren: true, hasLines: true, isMapped: true } })?.error).toBe("ACCOUNT_SYSTEM_READONLY")
+    expect(checkDelete({ account: acct("a", { systemKey: "CASH" }), usage: { hasChildren: true, hasLines: true, isMapped: true, isPaymentAccount: false } })?.error).toBe("ACCOUNT_SYSTEM_READONLY")
     expect(checkDelete({ account: acct("a"), usage: { ...unused, hasChildren: true } })?.msg).toMatch(/child/)
     expect(checkDelete({ account: acct("a"), usage: { ...unused, hasLines: true } })?.msg).toMatch(/journal/)
     expect(checkDelete({ account: acct("a"), usage: { ...unused, isMapped: true } })?.msg).toMatch(/mapped/)

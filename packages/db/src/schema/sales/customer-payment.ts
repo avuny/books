@@ -13,6 +13,7 @@ import { orgRef } from "../organization/organizations.js"
 import { users } from "../user/users.js"
 import { parties } from "../party/parties.js"
 import { journalEntries } from "../accounting/journal-entries.js"
+import { accounts } from "../accounting/accounts.js"
 import { salesInvoices } from "./sales-invoice.js"
 
 const sqlNum = (n: number) => sql.raw(String(n))
@@ -66,6 +67,11 @@ export const customerPayments = pgTable(
             columns: [t.orgId, t.journalEntryId],
             foreignColumns: [journalEntries.orgId, journalEntries.id],
         }).onDelete("set null"),
+        foreignKey({
+            name: "fk_customer_payment_payment_account",
+            columns: [t.orgId, t.paymentAccountId],
+            foreignColumns: [accounts.orgId, accounts.id],
+        }).onDelete("restrict"),
         check("ck_customer_payment_number_fmt", matchesRegex(t.number, "^CP-[0-9]{6,}$")),
         check(
             "ck_customer_payment_text_len",

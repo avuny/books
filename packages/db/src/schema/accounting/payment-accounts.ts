@@ -17,7 +17,8 @@ import { accounts } from "./accounts.js"
  * PAYMENT_ACCOUNTS: ledger accounts an organization marked as a cash or bank account
  * (FEATURES-SPEC 5.2, feature.payment_accounts). Many are allowed. At most one is the default
  * receipt account (money in) and at most one the default payment account (money out).
- * Integrity: one row per account; the account belongs to the same organization (composite FK,
+ * Kinds: cash/bank are organisation-marked; clearing is system-managed provider clearing
+ * (POS Card Clearing), never a default. Integrity: one row per account; the account belongs to the same organization (composite FK,
  * restrict, so a marked account cannot be deleted); the kind is cash or bank; the default
  * flags are unique per organization through partial unique indexes.
  * Not expressible here: that the account is an active, postable asset account (the service).
@@ -47,7 +48,7 @@ export const paymentAccounts = pgTable(
       foreignColumns: [accounts.orgId, accounts.id],
     }).onDelete("restrict"),
     index("ix_payment_account_org").on(t.orgId),
-    check("ck_payment_account_kind", sql`${t.kind} in ('cash', 'bank')`),
+    check("ck_payment_account_kind", sql`${t.kind} in ('cash', 'bank', 'clearing')`),
   ]
 )
 export type PaymentAccount = typeof paymentAccounts.$inferSelect

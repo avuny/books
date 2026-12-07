@@ -26,7 +26,7 @@ describe("quick sale setup helpers (integration)", { timeout: 120_000 }, () => {
     expect(rows[0]).toMatchObject({ type: "ASSET", normalBalance: "DEBIT", allowPosting: true, isActive: true })
     const pas = await db.select().from(paymentAccounts).where(and(eq(paymentAccounts.orgId, orgId), eq(paymentAccounts.accountId, a.accountId)))
     expect(pas).toHaveLength(1)
-    expect(pas[0]).toMatchObject({ kind: "bank", isDefaultReceipt: false, isDefaultPayment: false })
+    expect(pas[0]).toMatchObject({ kind: "clearing", isDefaultReceipt: false, isDefaultPayment: false })
   })
 
   it("creates one walk-in customer with an active customer role, also in parallel", async () => {

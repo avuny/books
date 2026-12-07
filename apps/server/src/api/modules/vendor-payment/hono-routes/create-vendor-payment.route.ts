@@ -30,6 +30,7 @@ const rawErrorMap = {
   VENDOR_PAYMENT_EXCEEDS_OUTSTANDING: errors.VENDOR_PAYMENT_EXCEEDS_OUTSTANDING,
   VENDOR_PAYMENT_NUMBER_TAKEN: errors.VENDOR_PAYMENT_NUMBER_TAKEN,
   VENDOR_PAYMENT_LIMIT_REACHED: errors.VENDOR_PAYMENT_LIMIT_REACHED,
+  VENDOR_PAYMENT_PAYMENT_ACCOUNT_INVALID: errors.VENDOR_PAYMENT_PAYMENT_ACCOUNT_INVALID,
 } as const
 
 const errorMap = rawErrorMap as unknown as Record<Code | RoleErrorCode, (typeof rawErrorMap)[keyof typeof rawErrorMap]>
@@ -71,6 +72,7 @@ export const createVendorPaymentRoute = ({
         Code.VENDOR_PAYMENT_DUPLICATE_BILLS,
         Code.VENDOR_PAYMENT_BILL_SUPPLIER_MISMATCH,
         Code.VENDOR_PAYMENT_AMOUNT_NOT_POSITIVE,
+        Code.VENDOR_PAYMENT_PAYMENT_ACCOUNT_INVALID,
       ]),
       ...globalErrorResponses,
     },

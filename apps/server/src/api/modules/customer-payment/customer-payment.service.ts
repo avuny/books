@@ -98,6 +98,13 @@ export function createCustomerPaymentService(deps: CustomerPaymentServiceDeps) {
       if (!customer.ok) return failWith(customerErrors[customer.reason])
       const built = await buildAllocations(orgId, input.partyId, input.allocations, {})
       if (!built.success) return built
+      if (input.paymentAccountId && deps.paymentAccounts) {
+        const valid = await deps.paymentAccounts.validate(orgId, {
+          accountId: input.paymentAccountId,
+          method: input.method,
+        })
+        if (!valid.ok) return failWith(Err.CUSTOMER_PAYMENT_PAYMENT_ACCOUNT_INVALID)
+      }
 
       // The payment and its quota unit are written in one transaction, so a refused or failed
       // create never consumes quota (DOCUMENT-QUOTAS.md, rule 8).
@@ -169,6 +176,17 @@ export function createCustomerPaymentService(deps: CustomerPaymentServiceDeps) {
       if (input.referenceNumber !== undefined) patch.referenceNumber = input.referenceNumber?.trim() || null
       if (input.notes !== undefined) patch.notes = input.notes
       if (input.paymentAccountId !== undefined) patch.paymentAccountId = input.paymentAccountId
+      const effectiveAccountId =
+        input.paymentAccountId !== undefined
+          ? input.paymentAccountId
+          : current.row.paymentAccountId
+      if (effectiveAccountId && deps.paymentAccounts) {
+        const valid = await deps.paymentAccounts.validate(orgId, {
+          accountId: effectiveAccountId,
+          method: input.method ?? current.row.method,
+        })
+        if (!valid.ok) return failWith(Err.CUSTOMER_PAYMENT_PAYMENT_ACCOUNT_INVALID)
+      }
       let newAllocations: NewAllocation[] | null = null
       if (input.allocations) {
         const built = await buildAllocations(orgId, current.row.partyId, input.allocations, { excludePaymentId: id })

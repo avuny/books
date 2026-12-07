@@ -15,7 +15,8 @@ export interface CardClearingAccount {
 
 /**
  * Finds or creates the organization's Card Clearing account: an active, postable asset account under Current
- * Assets, marked as a payment account of kind bank so card receipts can be posted to it. Real bank accounts are
+ * Assets, marked as a payment account of kind clearing so card receipts can be posted to it without it
+ * counting as available bank money, a default, or feature setup. Real bank accounts are
  * never touched. Safe to call concurrently and repeatedly: unique indexes decide and the loser reads the winner.
  * Settlement batches, processors, deposits and fees are mapped later onto this account (not built here).
  */
@@ -53,7 +54,13 @@ export async function ensureCardClearingAccount(db: DB | Tx, orgId: string): Pro
     if (!accountId) throw new Error("CARD_CLEARING_ACCOUNT_UNAVAILABLE")
   }
 
-  await db.insert(paymentAccounts).values({ orgId, accountId, kind: "bank" }).onConflictDoNothing()
+  await db
+    .insert(paymentAccounts)
+    .values({ orgId, accountId, kind: "clearing" })
+    .onConflictDoUpdate({
+      target: [paymentAccounts.orgId, paymentAccounts.accountId],
+      set: { kind: "clearing", isDefaultReceipt: false, isDefaultPayment: false },
+    })
   const [pa] = await db
     .select({ id: paymentAccounts.id })
     .from(paymentAccounts)

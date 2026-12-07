@@ -5,5 +5,14 @@ export {
 export { paymentAccountsSetupMissing } from "./payment-account.service.js"
 export {
   withPaymentAccountDefaults,
+  validateExplicitPaymentAccount,
+  resolveDefaultPaymentAccount,
+  isKindEligibleForMethod,
+  isDefaultEligibleKind,
   PAYMENT_ACCOUNTS_FEATURE,
-} from "./payment-account.adapter.js"
+  type PaymentChannel,
+  type PaymentDirection,
+  type PaymentMethod,
+  type PaymentAccountResolution,
+  type ResolvedPaymentAccount,
+} from "./payment-account.boundary.js"

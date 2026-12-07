@@ -99,10 +99,20 @@ export interface DocumentQuotaPort {
   ): Promise<{ ok: true } | { ok: false; limit: number; used: number }>
 }
 
+/** Shared payment-account boundary port (F1 #669): validates a chosen ledger account at draft time. */
+export interface PaymentAccountPort {
+  validate(
+    orgId: string,
+    input: { accountId: string; method: "cash" | "bank" }
+  ): Promise<{ ok: boolean }>
+}
+
 export interface VendorPaymentServiceDeps {
   repository: VendorPaymentRepository
   /** Optional so unit tests without a database can omit it. Production wiring always sets it. */
   quota?: DocumentQuotaPort
+  /** Optional so unit tests without a database can omit it. Production wiring always sets it. */
+  paymentAccounts?: PaymentAccountPort
   suppliers: SupplierPort
   accounting: AccountingPort
   permissions: {

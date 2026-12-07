@@ -3,7 +3,19 @@ import {
   type PaymentAccountDto,
   type PaymentAccountKind,
 } from "@avuny/contracts"
-import { accounts, and, eq, paymentAccounts, type DB, type Tx } from "@avuny/db"
+import { accounts, and, eq, ne, paymentAccounts, sql, type DB, type Tx } from "@avuny/db"
+import { isDefaultEligibleKind } from "./payment-account.boundary.js"
+
+/**
+ * Serialises payment-account writes with accounting postings for the organisation (same
+ * advisory-lock key as accounting.repository lockOrg), so create/delete/set-defaults cannot
+ * race each other or a posting resolving a default.
+ */
+async function lockOrg(tx: Tx, orgId: string): Promise<void> {
+  await tx.execute(
+    sql`select pg_advisory_xact_lock(hashtextextended(${`accounting:${orgId}`}, 0))`
+  )
+}
 
 export type PaymentAccountResult<T> =
   { ok: true; data: T } | { ok: false; code: Code }
@@ -32,7 +44,9 @@ export async function listPaymentAccounts(
         eq(accounts.id, paymentAccounts.accountId)
       )
     )
-    .where(eq(paymentAccounts.orgId, orgId))
+    .where(
+      and(eq(paymentAccounts.orgId, orgId), ne(paymentAccounts.kind, "clearing"))
+    )
   return rows
     .map((r) => ({ ...r, kind: r.kind as PaymentAccountKind }))
     .sort((a, b) => a.accountCode.localeCompare(b.accountCode))
@@ -45,12 +59,15 @@ export async function createPaymentAccount(
 ): Promise<PaymentAccountResult<PaymentAccountDto>> {
   const { orgId, accountId, kind } = input
   return db.transaction(async (tx) => {
+    await lockOrg(tx, orgId)
     const [account] = await tx
       .select()
       .from(accounts)
       .where(and(eq(accounts.orgId, orgId), eq(accounts.id, accountId)))
     if (
+      !isDefaultEligibleKind(kind) ||
       !account ||
+      account.systemKey === "CARD_CLEARING" ||
       account.type !== "ASSET" ||
       !account.isActive ||
       !account.allowPosting
@@ -91,6 +108,7 @@ export async function deletePaymentAccount(
   input: { orgId: string; id: string }
 ): Promise<PaymentAccountResult<null>> {
   return db.transaction(async (tx) => {
+    await lockOrg(tx, input.orgId)
     const [row] = await tx
       .select()
       .from(paymentAccounts)
@@ -101,6 +119,8 @@ export async function deletePaymentAccount(
         )
       )
     if (!row) return fail(Code.PAYMENT_ACCOUNT_NOT_FOUND)
+    if (!isDefaultEligibleKind(row.kind))
+      return fail(Code.PAYMENT_ACCOUNT_ACCOUNT_INVALID)
     if (row.isDefaultReceipt || row.isDefaultPayment)
       return fail(Code.PAYMENT_ACCOUNT_IS_DEFAULT)
     await tx.delete(paymentAccounts).where(eq(paymentAccounts.id, row.id))
@@ -115,13 +135,40 @@ export async function setPaymentAccountDefaults(
 ): Promise<PaymentAccountResult<null>> {
   const { orgId, receiptId, paymentId } = input
   return db.transaction(async (tx) => {
+    await lockOrg(tx, orgId)
     const rows = await tx
-      .select({ id: paymentAccounts.id })
+      .select({
+        id: paymentAccounts.id,
+        kind: paymentAccounts.kind,
+        type: accounts.type,
+        isActive: accounts.isActive,
+        allowPosting: accounts.allowPosting,
+        systemKey: accounts.systemKey,
+      })
       .from(paymentAccounts)
+      .innerJoin(
+        accounts,
+        and(
+          eq(accounts.orgId, paymentAccounts.orgId),
+          eq(accounts.id, paymentAccounts.accountId)
+        )
+      )
       .where(eq(paymentAccounts.orgId, orgId))
-    const ids = new Set(rows.map((r) => r.id))
-    if (!ids.has(receiptId) || !ids.has(paymentId))
+    const byId = new Map(rows.map((r) => [r.id, r]))
+    if (!byId.has(receiptId) || !byId.has(paymentId))
       return fail(Code.PAYMENT_ACCOUNT_NOT_FOUND)
+    const eligible = (id: string) => {
+      const r = byId.get(id)!
+      return (
+        isDefaultEligibleKind(r.kind) &&
+        r.systemKey !== "CARD_CLEARING" &&
+        r.type === "ASSET" &&
+        r.isActive &&
+        r.allowPosting
+      )
+    }
+    if (!eligible(receiptId) || !eligible(paymentId))
+      return fail(Code.PAYMENT_ACCOUNT_ACCOUNT_INVALID)
     // Clear first: the partial unique indexes allow one default of each kind per organization.
     await tx
       .update(paymentAccounts)
@@ -144,12 +191,40 @@ export async function paymentAccountsSetupMissing(
   db: DB | Tx,
   orgId: string
 ): Promise<string[]> {
-  const items = await listPaymentAccounts(db, orgId)
-  if (items.length === 0) return ["PAYMENT_ACCOUNT_REQUIRED"]
+  const rows = await db
+    .select({
+      kind: paymentAccounts.kind,
+      isDefaultReceipt: paymentAccounts.isDefaultReceipt,
+      isDefaultPayment: paymentAccounts.isDefaultPayment,
+      type: accounts.type,
+      isActive: accounts.isActive,
+      allowPosting: accounts.allowPosting,
+      systemKey: accounts.systemKey,
+    })
+    .from(paymentAccounts)
+    .innerJoin(
+      accounts,
+      and(
+        eq(accounts.orgId, paymentAccounts.orgId),
+        eq(accounts.id, paymentAccounts.accountId)
+      )
+    )
+    .where(eq(paymentAccounts.orgId, orgId))
+  // Only accounts that could actually settle a posting count: a deactivated, non-postable,
+  // system-clearing or clearing default is setup still missing, not setup ready.
+  const eligible = rows.filter(
+    (r) =>
+      isDefaultEligibleKind(r.kind) &&
+      r.systemKey !== "CARD_CLEARING" &&
+      r.type === "ASSET" &&
+      r.isActive &&
+      r.allowPosting
+  )
+  if (eligible.length === 0) return ["PAYMENT_ACCOUNT_REQUIRED"]
   const missing: string[] = []
-  if (!items.some((i) => i.isDefaultReceipt))
+  if (!eligible.some((i) => i.isDefaultReceipt))
     missing.push("DEFAULT_RECEIPT_ACCOUNT")
-  if (!items.some((i) => i.isDefaultPayment))
+  if (!eligible.some((i) => i.isDefaultPayment))
     missing.push("DEFAULT_PAYMENT_ACCOUNT")
   return missing
 }

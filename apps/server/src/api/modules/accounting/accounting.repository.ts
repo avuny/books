@@ -289,7 +289,17 @@ export function createAccountingRepository({ db }: { db: DB }) {
         .from(accountMappings)
         .where(and(eq(accountMappings.orgId, orgId), eq(accountMappings.accountId, id)))
         .limit(1)
-      return { hasChildren: child.length > 0, hasLines: line.length > 0, isMapped: mapping.length > 0 }
+      const marked = await e
+        .select({ id: paymentAccounts.id })
+        .from(paymentAccounts)
+        .where(and(eq(paymentAccounts.orgId, orgId), eq(paymentAccounts.accountId, id)))
+        .limit(1)
+      return {
+        hasChildren: child.length > 0,
+        hasLines: line.length > 0,
+        isMapped: mapping.length > 0,
+        isPaymentAccount: marked.length > 0,
+      }
     },
 
     /* ---------- account mappings ---------- */
@@ -317,13 +327,13 @@ export function createAccountingRepository({ db }: { db: DB }) {
         .where(and(eq(accountMappings.orgId, orgId), inArray(accountMappings.mappingKey, [...keys])))
     },
 
-    /** Whether the ledger account is marked as a cash or bank payment account of the organization. */
-    async isPaymentAccount(orgId: string, accountId: string, tx?: Tx): Promise<boolean> {
+    /** The payment-account kind the ledger account is marked with, or null when unmarked. */
+    async findPaymentAccountKind(orgId: string, accountId: string, tx?: Tx): Promise<string | null> {
       const rows = await exec(tx)
-        .select({ id: paymentAccounts.id })
+        .select({ kind: paymentAccounts.kind })
         .from(paymentAccounts)
         .where(and(eq(paymentAccounts.orgId, orgId), eq(paymentAccounts.accountId, accountId)))
-      return rows.length > 0
+      return rows[0]?.kind ?? null
     },
 
     /** One row per (organization, role): changing a mapping replaces its account. */

@@ -11,8 +11,6 @@ import assemblyOrderEn from "./locales/assembly-order/en.json" with { type: "jso
 import assemblyOrderAr from "./locales/assembly-order/ar.json" with { type: "json" }
 import attendanceEn from "./locales/attendance/en.json" with { type: "json" }
 import attendanceAr from "./locales/attendance/ar.json" with { type: "json" }
-import leaveEn from "./locales/leave/en.json" with { type: "json" }
-import leaveAr from "./locales/leave/ar.json" with { type: "json" }
 import authEn from "./locales/auth/en.json" with { type: "json" }
 import authAr from "./locales/auth/ar.json" with { type: "json" }
 import batchEn from "./locales/batch/en.json" with { type: "json" }
@@ -43,6 +41,8 @@ import itemCategoryEn from "./locales/item-category/en.json" with { type: "json"
 import itemCategoryAr from "./locales/item-category/ar.json" with { type: "json" }
 import leadEn from "./locales/lead/en.json" with { type: "json" }
 import leadAr from "./locales/lead/ar.json" with { type: "json" }
+import leaveEn from "./locales/leave/en.json" with { type: "json" }
+import leaveAr from "./locales/leave/ar.json" with { type: "json" }
 import opportunityEn from "./locales/opportunity/en.json" with { type: "json" }
 import opportunityAr from "./locales/opportunity/ar.json" with { type: "json" }
 import orgStructureEn from "./locales/org-structure/en.json" with { type: "json" }
