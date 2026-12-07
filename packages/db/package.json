@@ -29,6 +29,7 @@
     "schema:generate": "tsx ./scripts/generate-schema-barrel.ts",
     "schema:watch": "tsx ./scripts/generate-schema-barrel.ts --watch",
     "seed:permissions": "tsx ./seed/permissions.seed.ts",
+    "seed:payment-methods": "tsx seed/payment-methods.seed.ts",
     "db:audit-schema": "node scripts/audit-schema-drift.mjs"
   },
   "dependencies": {
