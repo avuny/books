@@ -135,11 +135,16 @@ start. Verified baseline at preparation: `dev` `aef86199`,
 migration journal 96 entries, top `0095_hr_expenses`, email
 progress 2/18 (P0 complete: #781 `fcbafcee`, #792 `52ebf4b4`).
 Re-verified 2026-12-07 (read-only readiness audit, #789 comments
-7465945568 and 7472915014): `dev` `867b28f4`, journal 99 entries,
-top `0098_module_overrides`. Two gates now block P1, not one:
-Khaled's explicit code authorization AND the fleet-wide
-migration/Drizzle freeze pending #861 (P1-02 additionally needs
-the freeze lifted).
+7465945568 and 7472915014): `dev` `dbc6f59d`, journal 101 entries,
+top `0100_site_content`. Two gates now block P1, not one:
+Khaled's explicit code authorization AND the migration number,
+which the queue owns (P1-02 additionally needs the number
+assigned, see the note under P1-02). The fleet-wide development
+migration freeze was lifted by Khaled on 2026-12-07 for reviewed
+PRs targeting `dev` only (his verified message, #479 comment
+7474669043); production migrations and `main` stay closed, and
+the #861 snapshot provenance question was settled the same way:
+the merged repair stays, it is not reverted.
 
 ### Per-task plan
 
@@ -209,12 +214,16 @@ evidence in that PR, not a tick in this file.
 - **Number:** next-free verified against the live journal at
   merge time, never assumed. At preparation the journal top was
   `0095_hr_expenses` with six open branches carrying `0096`
-  migrations; since then `0096`–`0098` have landed and the top is
-  `0098_module_overrides` (99 entries, re-verified 2026-12-07), so
-  P1-02 takes `0099` or later — whatever is actually next-free
-  when it merges, re-checked immediately before pushing and again
-  before merge. The fleet-wide migration/Drizzle freeze pending
-  #861 also blocks P1-02 until Khaled lifts it. Journal entry
+  migrations; since then `0096`–`0100` have landed and the top is
+  `0100_site_content` (101 entries, re-verified 2026-12-07 at
+  `dbc6f59d`), and `0101` and `0102` are claimed by migrations in
+  flight (the receipt-run request, #913, and HR self-service,
+  #835), so P1-02 takes `0103` or later — whatever is actually
+  next-free when it merges, re-checked immediately before pushing
+  and again before merge. The development freeze is lifted for
+  reviewed PRs to `dev` (owner decision, #479 comment 7474669043)
+  and production stays closed, so the freeze is no longer what
+  blocks P1-02; the number and Khaled's code authorization are. Journal entry
   must keep idx sequential, tag matching the SQL file, and `when`
   strictly newer than the previous entry.
 
