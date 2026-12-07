@@ -5,4 +5,7 @@ export {
   platformSiteRoutes,
   createPlatformSiteRoutes,
 } from "./hono-routes/index.js"
-export { createPublicSiteRoutes } from "./hono-routes/public.js"
+export {
+  createPublicSiteRoutes,
+  publicSiteRoutes,
+} from "./hono-routes/public.js"
