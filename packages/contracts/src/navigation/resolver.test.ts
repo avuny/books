@@ -170,8 +170,16 @@ describe("resolveNavigation", () => {
       moduleStates: { ...ALL_ON, accounting: "off" },
     })
     expect(r.modes.map((m) => m.id)).toEqual(["inventory"])
+    // A locked suite the catalog asks to show locked stays as a signpost, marked, not hidden.
     const r2 = run({ moduleStates: { ...ALL_ON, tax: "locked" } })
-    expect(r2.globals.map((g) => g.id)).toEqual(["global.settings"])
+    expect(r2.globals.map((g) => g.id)).toEqual([
+      "global.settings",
+      "global.tax",
+    ])
+    expect(r2.globals.find((g) => g.id === "global.tax")?.locked).toEqual({
+      module: "tax",
+      plan: "Free",
+    })
     expect(r2.modes.map((m) => m.id)).toEqual(["inventory", "accounting"])
   })
 

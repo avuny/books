@@ -22,6 +22,16 @@ export const NavigationDestinationDtoSchema = z.object({
   label: z.string(),
   icon: z.string(),
   offline: z.enum(["online_only", "offline_read", "offline_write_queue"]).optional(),
+  /**
+   * Present when the destination is shown but cannot be used because the plan does not include its
+   * product module. Absent means a usable destination.
+   */
+  locked: z
+    .object({
+      module: z.string(),
+      plan: z.string().optional(),
+    })
+    .optional(),
 })
 export type NavigationDestinationDto = z.infer<typeof NavigationDestinationDtoSchema>
 
