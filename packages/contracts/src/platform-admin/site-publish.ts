@@ -1,5 +1,9 @@
 import { z } from "@avuny/zod"
-import { SITE_LOCALES, type LocalizedText } from "./site.js"
+import {
+  SITE_LOCALES,
+  SiteContentVersionStatusSchema,
+  type LocalizedText,
+} from "./site.js"
 import { isSiteBlockType, parseSiteBlockData } from "./site-blocks.js"
 
 /**
@@ -267,3 +271,48 @@ export function validateSiteCandidate(
 
   return issues
 }
+
+/** Publish, rollback and the version list (A8-03 step 2). */
+export const SitePublishRequestSchema = z.object({
+  /** Why the site is being published. Optional on a first publish, useful in the history. */
+  reason: z.string().trim().max(500).optional(),
+})
+
+export type SitePublishRequest = z.infer<typeof SitePublishRequestSchema>
+
+export const SiteRollbackRequestSchema = z.object({
+  versionId: z.string().uuid(),
+  /** Rollback is a public act, so it always carries a reason. */
+  reason: z.string().trim().min(1).max(500),
+})
+
+export type SiteRollbackRequest = z.infer<typeof SiteRollbackRequestSchema>
+
+/** The editor's pre-flight: every rule issue on the current draft, without publishing it. */
+export const SitePublishCheckSchema = z.object({
+  issues: z.array(SitePublishIssueSchema),
+})
+
+export type SitePublishCheck = z.infer<typeof SitePublishCheckSchema>
+
+export const SitePublishResultSchema = z.object({
+  versionId: z.string().uuid(),
+  contentHash: z.string().length(64),
+  /** False when the live content did not change, so the landing build has nothing to rebuild. */
+  changed: z.boolean(),
+  publishedAt: z.string().datetime(),
+})
+
+export type SitePublishResult = z.infer<typeof SitePublishResultSchema>
+
+export const SiteVersionSummarySchema = z.object({
+  id: z.string().uuid(),
+  status: SiteContentVersionStatusSchema,
+  contentHash: z.string().length(64),
+  publishedAt: z.string().datetime().nullable(),
+  publishedBy: z.string().uuid().nullable(),
+  reason: z.string().nullable(),
+  createdAt: z.string().datetime(),
+})
+
+export type SiteVersionSummary = z.infer<typeof SiteVersionSummarySchema>

@@ -11,11 +11,16 @@ import {
   PutSiteSettingsSchema,
   ReorderSiteBlocksSchema,
   SiteBlockDtoSchema,
+  SitePublishCheckSchema,
+  SitePublishRequestSchema,
+  SitePublishResultSchema,
+  SiteRollbackRequestSchema,
   SiteErrorCode as Code,
   SiteMatrixRowDtoSchema,
   SitePageDetailSchema,
   SitePageSummarySchema,
   SiteSettingsDtoSchema,
+  SiteVersionSummarySchema,
   UpdateSiteBlockSchema,
   UpdateSitePageSchema,
 } from "@avuny/contracts/platform-admin"
@@ -49,6 +54,12 @@ import {
   updateSiteBlock,
   updateSitePage,
 } from "../platform-site.service.js"
+import {
+  checkSite,
+  listSiteVersions,
+  publishSite,
+  rollbackSite,
+} from "../platform-site.publish.js"
 
 const errorMap = { ...errors, ...platformManagementErrorsHttpMap }
 const allCodes = Object.values(Code) as [string, ...string[]]
@@ -402,6 +413,108 @@ export const createPlatformSiteRoutes = ({
     handleResult({
       c,
       result: await putSiteMatrix(
+        db,
+        c.get("platformAdmin"),
+        c.req.valid("json"),
+        getRequestContext(c)
+      ),
+      ...opts,
+    })
+  )
+
+  const versions = createRoute({
+    method: "get",
+    path: "/platform-site/versions",
+    operationId: "platformListSiteVersions",
+    tags: ["platform-site"],
+    summary: "Publish history, newest first",
+    middleware: need("read:platform-site"),
+    responses: {
+      ...base,
+      200: jsonOk("Versions", z.array(SiteVersionSummarySchema)),
+    },
+  })
+  router.use(honoPath(versions.path), requireAuth)
+  router.openapi(versions, async (c) =>
+    handleResult({
+      c,
+      result: ok({ data: await listSiteVersions(db) }),
+      ...opts,
+    })
+  )
+
+  const publishCheck = createRoute({
+    method: "post",
+    path: "/platform-site/publish/check",
+    operationId: "platformCheckSitePublish",
+    tags: ["platform-site"],
+    summary: "Every landing rule issue on the current draft, without publishing",
+    middleware: need("read:platform-site"),
+    responses: {
+      ...base,
+      200: jsonOk("Issues", SitePublishCheckSchema),
+    },
+  })
+  router.use(honoPath(publishCheck.path), requireAuth)
+  router.openapi(publishCheck, async (c) =>
+    handleResult({
+      c,
+      result: ok({ data: await checkSite(db) }),
+      ...opts,
+    })
+  )
+
+  const publish = createRoute({
+    method: "post",
+    path: "/platform-site/publish",
+    operationId: "platformPublishSite",
+    tags: ["platform-site"],
+    summary: "Publish the current draft as an immutable snapshot",
+    middleware: need("publish:platform-site"),
+    request: { body: body(SitePublishRequestSchema) },
+    responses: {
+      ...base,
+      200: jsonOk("Published version", SitePublishResultSchema),
+      422: jsonError("Validation failed", [Code.PUBLISH_VALIDATION_FAILED]),
+    },
+  })
+  router.use(honoPath(publish.path), requireAuth)
+  router.openapi(publish, async (c) =>
+    handleResult({
+      c,
+      result: await publishSite(
+        db,
+        c.get("platformAdmin"),
+        c.req.valid("json"),
+        getRequestContext(c)
+      ),
+      ...opts,
+    })
+  )
+
+  const rollback = createRoute({
+    method: "post",
+    path: "/platform-site/rollback",
+    operationId: "platformRollbackSite",
+    tags: ["platform-site"],
+    summary: "Republish an earlier snapshot as a new version",
+    middleware: need("rollback:platform-site"),
+    request: { body: body(SiteRollbackRequestSchema) },
+    responses: {
+      ...base,
+      200: jsonOk("Published version", SitePublishResultSchema),
+      404: jsonError("Version not found", [Code.VERSION_NOT_FOUND]),
+      409: jsonError("Not rollbackable", [
+        Code.VERSION_NOT_ROLLBACKABLE,
+        Code.NO_PUBLISHED_VERSION,
+      ]),
+    },
+  })
+  router.use(honoPath(rollback.path), requireAuth)
+  router.openapi(rollback, async (c) =>
+    handleResult({
+      c,
+      result: await rollbackSite(
         db,
         c.get("platformAdmin"),
         c.req.valid("json"),

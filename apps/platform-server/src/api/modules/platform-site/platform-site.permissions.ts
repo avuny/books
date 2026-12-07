@@ -4,7 +4,8 @@ import type { PlatformRouteAccess } from "../platform-auth/platform-auth.permiss
  * Route permission declarations for landing content (A8-01c, landing spec 6).
  *
  * Reads and edits are separated by the resource's own actions rather than by route shape: publishing
- * and rollback (`publish:platform-site`) belong to A8-03 and are not declared here yet.
+ * and rollback carry their own permissions (`publish:platform-site`, `rollback:platform-site`) so a
+ * content editor can draft without being able to put a snapshot in front of the public.
  */
 export const PLATFORM_SITE_ROUTE_ACCESS: Record<string, PlatformRouteAccess> = {
   "GET /platform-site/pages": "read:platform-site",
@@ -21,4 +22,8 @@ export const PLATFORM_SITE_ROUTE_ACCESS: Record<string, PlatformRouteAccess> = {
   "PUT /platform-site/settings/{key}": "update:platform-site",
   "GET /platform-site/matrix": "read:platform-site",
   "PUT /platform-site/matrix": "update:platform-site",
+  "GET /platform-site/versions": "read:platform-site",
+  "POST /platform-site/publish/check": "read:platform-site",
+  "POST /platform-site/publish": "publish:platform-site",
+  "POST /platform-site/rollback": "rollback:platform-site",
 } as const

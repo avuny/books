@@ -18,6 +18,16 @@ export const SiteErrorCode = {
   SETTINGS_NOT_FOUND: "SETTINGS_NOT_FOUND",
   /** Two rows in one matrix request carry the same catalog key. */
   MATRIX_KEY_DUPLICATE: "MATRIX_KEY_DUPLICATE",
+  /** The candidate failed a landing rule; `meta.issues` carries every issue found. */
+  PUBLISH_VALIDATION_FAILED: "PUBLISH_VALIDATION_FAILED",
+  /** The version asked for does not exist. */
+  VERSION_NOT_FOUND: "VERSION_NOT_FOUND",
+  /** The version exists but is a draft, so there is no published snapshot to restore. */
+  VERSION_NOT_ROLLBACKABLE: "VERSION_NOT_ROLLBACKABLE",
+  /** A rollback was asked for on a site that has never been published. */
+  NO_PUBLISHED_VERSION: "NO_PUBLISHED_VERSION",
+  /** Another publish or rollback committed first; the caller should reload and retry. */
+  PUBLISH_CONFLICT: "PUBLISH_CONFLICT",
 } as const
 
 export type SiteErrorCode = (typeof SiteErrorCode)[keyof typeof SiteErrorCode]

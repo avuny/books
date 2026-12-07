@@ -13,6 +13,7 @@ import {
   type PlatformRoleDto,
   type SiteBlockDto,
   type SitePageSummary,
+  type SitePublishResult,
   type PlatformSessionDto,
 } from "@avuny/contracts/platform-admin"
 import { app } from "./routes.js"
@@ -767,6 +768,25 @@ const REQUESTS: Record<
     path: "/platform-site/matrix",
     body: {},
   },
+  "GET /platform-site/versions": {
+    method: "GET",
+    path: "/platform-site/versions",
+  },
+  "POST /platform-site/publish/check": {
+    method: "POST",
+    path: "/platform-site/publish/check",
+    body: {},
+  },
+  "POST /platform-site/publish": {
+    method: "POST",
+    path: "/platform-site/publish",
+    body: {},
+  },
+  "POST /platform-site/rollback": {
+    method: "POST",
+    path: "/platform-site/rollback",
+    body: { versionId: ROLE_ID, reason: "denied" },
+  },
 }
 
 const permissionRoutes = Object.entries(ROUTE_ACCESS).filter(
@@ -1113,6 +1133,48 @@ describe("audit coverage (PAC11)", () => {
     expect(
       await auditRows(PLATFORM_AUDIT_ACTIONS.SITE_MATRIX_UPDATED, "matrix")
     ).toHaveLength(1)
+
+    // Publish and rollback -> each audited with the hash it wrote (A8-03)
+    const slugBoth = await patch(
+      `/platform-site/pages/${sitePageId}`,
+      { slug: { en: "/", ar: "/" } },
+      superCookie
+    )
+    expect(slugBoth.status, JSON.stringify(slugBoth.body)).toBe(200)
+    const matrixCleared = await put(
+      "/platform-site/matrix",
+      { rows: [] },
+      superCookie
+    )
+    expect(matrixCleared.status, JSON.stringify(matrixCleared.body)).toBe(200)
+    const published = await post<SitePublishResult>(
+      "/platform-site/publish",
+      { reason: "audit coverage" },
+      superCookie
+    )
+    expect(published.status, JSON.stringify(published.body)).toBe(200)
+    const publishRows = await auditRows(
+      PLATFORM_AUDIT_ACTIONS.SITE_PUBLISHED,
+      published.body.data!.versionId
+    )
+    expect(publishRows).toHaveLength(1)
+    expect(publishRows[0]!.after).toMatchObject({
+      contentHash: published.body.data!.contentHash,
+    })
+    const rolledBack = await post<SitePublishResult>(
+      "/platform-site/rollback",
+      { versionId: published.body.data!.versionId, reason: "audit coverage" },
+      superCookie
+    )
+    expect(rolledBack.status, JSON.stringify(rolledBack.body)).toBe(200)
+    const rollbackRows = await auditRows(
+      PLATFORM_AUDIT_ACTIONS.SITE_ROLLED_BACK,
+      rolledBack.body.data!.versionId
+    )
+    expect(rollbackRows).toHaveLength(1)
+    expect(rollbackRows[0]!.after).toMatchObject({
+      restoredFrom: published.body.data!.versionId,
+    })
 
     // Session revoke -> audited (revoke the second session, keep the first)
     const secondCookie = await signInAgain(superSecret)
