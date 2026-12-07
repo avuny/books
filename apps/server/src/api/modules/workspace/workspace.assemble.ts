@@ -1,0 +1,187 @@
+import {
+  APP_MODULE_CATALOG,
+  APP_WIDGET_CATALOG,
+  type AppModuleCatalogEntry,
+  type AppWidgetCatalogEntry,
+} from "@avuny/contracts"
+import type { AssignedApplicationInput } from "@avuny/contracts"
+import type { FeatureState, ModuleState, ProductModuleKey } from "@avuny/contracts"
+
+/**
+ * Turns the rows of one organization's active Business Application assignments into the input the
+ * per-mode workspace resolver takes (Business Applications P5, #736).
+ *
+ * Three things happen here, and only here, so the resolver stays pure:
+ *
+ * - The code-owned catalog is the authority on what a destination or widget *is*. A module key the
+ *   catalog no longer declares is kept with `catalogReady: false` rather than dropped, so a retired
+ *   key is visible as a divergence instead of quietly shrinking the navigation.
+ * - Entitlement comes from the resolved snapshot, per product module. A destination that composes
+ *   two modules needs both; the application assignment itself entitles nothing.
+ * - Rows arrive unordered. Ordering is left to the resolver, which sorts widgets by position and
+ *   keeps the stored section order, so this module never has to guess a sort key.
+ */
+
+export interface AssignmentRow {
+  applicationKey: string
+  applicationLabelEn: string
+  applicationLabelAr: string
+  versionId: string
+  isPrimary: boolean
+}
+
+export interface ModeRow {
+  id: string
+  versionId: string
+  modeId: string
+  labelEn: string
+  labelAr: string
+  isDefault: boolean
+  sortOrder: number
+}
+
+export interface SectionRow {
+  id: string
+  versionModeId: string
+  key: string
+  labelEn: string
+  labelAr: string
+  sortOrder: number
+}
+
+export interface ModuleRow {
+  versionSectionId: string
+  moduleKey: string
+  sortOrder: number
+}
+
+export interface WidgetRow {
+  versionModeId: string
+  widgetKey: string
+  sortOrder: number
+}
+
+export interface AssembleWorkspaceInput {
+  assignments: AssignmentRow[]
+  modes: ModeRow[]
+  sections: SectionRow[]
+  modules: ModuleRow[]
+  widgets: WidgetRow[]
+  /** Module state from the entitlement snapshot; a missing key is treated as not entitled. */
+  moduleStates: Partial<Record<ProductModuleKey, ModuleState>>
+  /** Feature state from the same snapshot, which is what a widget's requiredFeatures are checked against. */
+  featureStates?: Record<string, FeatureState>
+  lang: "en" | "ar"
+  moduleCatalog?: readonly AppModuleCatalogEntry[]
+  widgetCatalog?: readonly AppWidgetCatalogEntry[]
+}
+
+const bySortOrder = <T extends { sortOrder: number }>(a: T, b: T) => a.sortOrder - b.sortOrder
+
+const moduleEntitled = (
+  modules: readonly ProductModuleKey[],
+  states: Partial<Record<ProductModuleKey, ModuleState>>
+) => modules.every((key) => states[key] === "enabled")
+
+const featuresEntitled = (
+  features: readonly string[] | undefined,
+  states: Record<string, FeatureState>
+) => (features ?? []).every((key) => states[key] === "enabled")
+
+export function assembleAssignedApplications(
+  input: AssembleWorkspaceInput
+): AssignedApplicationInput[] {
+  const moduleCatalog = new Map(
+    (input.moduleCatalog ?? APP_MODULE_CATALOG).map((entry) => [entry.key, entry])
+  )
+  const widgetCatalog = new Map(
+    (input.widgetCatalog ?? APP_WIDGET_CATALOG).map((entry) => [entry.key, entry])
+  )
+  const label = (en: string, ar: string) => (input.lang === "ar" ? ar : en)
+
+  const sectionsByMode = new Map<string, SectionRow[]>()
+  for (const section of input.sections) {
+    const list = sectionsByMode.get(section.versionModeId) ?? []
+    list.push(section)
+    sectionsByMode.set(section.versionModeId, list)
+  }
+  const modulesBySection = new Map<string, ModuleRow[]>()
+  for (const row of input.modules) {
+    const list = modulesBySection.get(row.versionSectionId) ?? []
+    list.push(row)
+    modulesBySection.set(row.versionSectionId, list)
+  }
+  const widgetsByMode = new Map<string, WidgetRow[]>()
+  for (const row of input.widgets) {
+    const list = widgetsByMode.get(row.versionModeId) ?? []
+    list.push(row)
+    widgetsByMode.set(row.versionModeId, list)
+  }
+
+  return input.assignments.map((assignment) => {
+    const modes = input.modes
+      .filter((mode) => mode.versionId === assignment.versionId)
+      .sort(bySortOrder)
+      .map((mode) => {
+        const sections = (sectionsByMode.get(mode.id) ?? [])
+          .sort(bySortOrder)
+          .map((section) => ({
+            key: section.key,
+            label: label(section.labelEn, section.labelAr),
+            destinations: (modulesBySection.get(section.id) ?? [])
+              .sort(bySortOrder)
+              .map((row) => {
+                const entry = moduleCatalog.get(row.moduleKey)
+                return {
+                  key: row.moduleKey,
+                  label: entry ? label(entry.label.en, entry.label.ar) : row.moduleKey,
+                  route: entry?.route ?? "",
+                  permissionKeys: [...(entry?.permissionKeys ?? [])],
+                  catalogReady: Boolean(entry),
+                  entitled: entry ? moduleEntitled(entry.modules, input.moduleStates) : false,
+                }
+              })
+              // A module the catalog retired has no route to open, so it is not a destination.
+              .filter((destination) => destination.route.length > 0),
+          }))
+          // A section with nothing to open is not a section.
+          .filter((section) => section.destinations.length > 0)
+
+        const widgets = (widgetsByMode.get(mode.id) ?? [])
+          .sort(bySortOrder)
+          .map((row) => {
+            const entry = widgetCatalog.get(row.widgetKey)
+            return {
+              key: row.widgetKey,
+              handler: entry?.handler ?? "",
+              position: row.sortOrder,
+              access: {
+                mode: entry?.access.mode ?? ("all" as const),
+                keys: [...(entry?.access.keys ?? [])],
+                extra: [...(entry?.access.extra ?? [])],
+              },
+              catalogReady: Boolean(entry),
+              entitled: Boolean(entry) && featuresEntitled(entry.requiredFeatures, input.featureStates ?? {}),
+            }
+          })
+          .filter((widget) => widget.handler.length > 0)
+
+        return {
+          modeId: mode.modeId,
+          label: label(mode.labelEn, mode.labelAr),
+          isDefault: mode.isDefault,
+          sections,
+          widgets,
+        }
+      })
+      // A mode whose sections were all filtered out cannot be offered.
+      .filter((mode) => mode.sections.length > 0)
+
+    return {
+      applicationKey: assignment.applicationKey,
+      versionId: assignment.versionId,
+      isPrimary: assignment.isPrimary,
+      modes,
+    }
+  })
+}
