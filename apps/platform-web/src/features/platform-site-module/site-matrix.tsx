@@ -19,6 +19,7 @@ import {
   TableRow,
 } from "@workspace/ui/components/table"
 
+import { useCurrentAdmin } from "@/features/platform-auth-module"
 import {
   getPlatformListSiteMatrixQueryKey,
   usePlatformGetCatalog,
@@ -39,6 +40,9 @@ export function SiteMatrix() {
   const [draft, setDraft] = useState<Row[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [picked, setPicked] = useState<string>("")
+
+  const { hasPermission } = useCurrentAdmin()
+  const canUpdate = hasPermission("update:platform-site")
 
   const matrixQuery = usePlatformListSiteMatrix()
   const catalogQuery = usePlatformGetCatalog()
@@ -61,6 +65,25 @@ export function SiteMatrix() {
       <div className="flex items-center gap-2 text-sm text-muted-foreground">
         <Spinner className="size-4" />
         {t("shell.loading")}
+      </div>
+    )
+  }
+
+  // Fail closed: the PUT replaces the whole list, so a failed load must never render as an empty
+  // matrix with a working Save button.
+  if (matrixQuery.isError || catalogQuery.isError) {
+    return (
+      <div className="space-y-3">
+        <h1 className="text-lg font-semibold text-foreground">
+          {t("site.matrix.title")}
+        </h1>
+        <Alert variant="destructive">
+          <AlertDescription>
+            {matrixQuery.isError
+              ? t("site.matrix.loadFailed")
+              : t("site.matrix.catalogFailed")}
+          </AlertDescription>
+        </Alert>
       </div>
     )
   }
@@ -92,7 +115,11 @@ export function SiteMatrix() {
     setRows(next)
   }
 
-  const dirty = draft !== null && JSON.stringify(draft) !== JSON.stringify(saved)
+  const invalidGroup = rows.some(
+    (row) => row.group.trim().length === 0 || !/^[a-z][a-z0-9_]*$/.test(row.group)
+  )
+  const dirty =
+    draft !== null && JSON.stringify(draft) !== JSON.stringify(saved)
 
   return (
     <div className="space-y-4">
@@ -100,6 +127,12 @@ export function SiteMatrix() {
         {t("site.matrix.title")}
       </h1>
       <p className="text-sm text-muted-foreground">{t("site.matrix.hint")}</p>
+
+      {invalidGroup ? (
+        <Alert variant="destructive">
+          <AlertDescription>{t("site.matrix.groupInvalid")}</AlertDescription>
+        </Alert>
+      ) : null}
 
       {error ? (
         <Alert variant="destructive">
@@ -126,6 +159,7 @@ export function SiteMatrix() {
                 <TableCell>
                   <Input
                     className="h-8 w-40"
+                    disabled={!canUpdate}
                     value={row.group}
                     onChange={(event) =>
                       setRows(
@@ -139,6 +173,7 @@ export function SiteMatrix() {
                 <TableCell>
                   <Checkbox
                     checked={row.isPublic}
+                    disabled={!canUpdate}
                     onCheckedChange={(checked) =>
                       setRows(
                         rows.map((old, i) =>
@@ -220,7 +255,7 @@ export function SiteMatrix() {
           type="button"
           size="sm"
           className="ml-auto"
-          disabled={!dirty || save.isPending}
+          disabled={!canUpdate || !dirty || invalidGroup || save.isPending}
           onClick={() =>
             save.mutate({
               data: {

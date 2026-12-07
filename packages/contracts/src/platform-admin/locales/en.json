@@ -18,7 +18,8 @@
       "businessApplications": "Business applications",
       "dashboard": "Dashboard",
       "site": "Landing site",
-      "publish": "Publish"
+      "publish": "Publish",
+      "siteMatrix": "Landing matrix"
     },
     "signOut": "Sign out",
     "signingOut": "Signing out…",
@@ -1026,7 +1027,10 @@
       "saving": "Saving",
       "remove": "Remove row",
       "moveUp": "Move up",
-      "moveDown": "Move down"
+      "moveDown": "Move down",
+      "loadFailed": "Could not load the matrix. Nothing can be edited until it loads.",
+      "catalogFailed": "Could not load the catalog, so no key can be chosen. Nothing can be edited until it loads.",
+      "groupInvalid": "A group must be a lowercase key such as inventory."
     }
   }
 }
