@@ -156,6 +156,18 @@ describe("purchasing", () => {
     expect(shape(plain.lines)).toEqual(["Dr ACCOUNTS_PAYABLE 57000", "Cr GOODS_RECEIVED_NOT_INVOICED 50000", "Cr INPUT_TAX 7000"])
   })
 
+  it("supplier credit note reverses withholding against the payable account (#972)", () => {
+    const t = template({ event: "supplier_credit_note", goodsMinor: "100000", taxMinor: "14000", withheldMinor: "5000", inventoryCostMinor: "100000" })
+    expect(shape(t.lines)).toEqual([
+      "Dr ACCOUNTS_PAYABLE 109000",
+      "Dr WITHHOLDING_TAX_PAYABLE 5000",
+      "Cr GOODS_RECEIVED_NOT_INVOICED 100000",
+      "Cr INPUT_TAX 14000",
+    ])
+    const bad = buildPostingTemplate(event({ event: "supplier_credit_note", goodsMinor: "100", taxMinor: "14", withheldMinor: "115", inventoryCostMinor: "100" }))
+    expect(bad).toMatchObject({ ok: false, error: Err.ACCOUNTING_INVALID_AMOUNT })
+  })
+
   it("landed cost is capitalized or expensed", () => {
     expect(shape(template({ event: "landed_cost", amountMinor: "9000", capitalize: true }).lines)).toEqual([
       "Dr INVENTORY_ASSET 9000",
@@ -214,6 +226,18 @@ describe("sales", () => {
   it("sales return revenue side", () => {
     const t = template({ event: "sale_return_revenue", netMinor: "20000", taxMinor: "2800", settlement: "cash" })
     expect(shape(t.lines)).toEqual(["Dr SALES_RETURNS 20000", "Dr OUTPUT_TAX 2800", "Cr CASH 22800"])
+  })
+
+  it("sales return reverses withholding against the receivable account (#972)", () => {
+    const t = template({ event: "sale_return_revenue", netMinor: "100000", taxMinor: "14000", withheldMinor: "5000", settlement: "receivable" })
+    expect(shape(t.lines)).toEqual([
+      "Dr SALES_RETURNS 100000",
+      "Dr OUTPUT_TAX 14000",
+      "Cr ACCOUNTS_RECEIVABLE 109000",
+      "Cr WITHHOLDING_TAX_RECEIVABLE 5000",
+    ])
+    const bad = buildPostingTemplate(event({ event: "sale_return_revenue", netMinor: "100", taxMinor: "14", withheldMinor: "115", settlement: "receivable" }))
+    expect(bad).toMatchObject({ ok: false, error: Err.ACCOUNTING_INVALID_AMOUNT })
   })
 
   it("sales return stock side: restock vs write-off", () => {
