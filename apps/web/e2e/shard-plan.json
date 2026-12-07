@@ -64,6 +64,7 @@
     "e2e/specs/sales-invoice.e2e.ts": 51.8,
     "e2e/specs/sales-order-tax.e2e.ts": 196.8,
     "e2e/specs/tax.e2e.ts": 212.1,
-    "e2e/specs/vendor-bill.e2e.ts": 23.8
+    "e2e/specs/vendor-bill.e2e.ts": 23.8,
+    "e2e/specs/pos-price-lockdown.e2e.ts": 120.0
   }
 }
