@@ -185,7 +185,9 @@ export function assembleAssignedApplications(
                 extra: [...(entry?.access.extra ?? [])],
               },
               catalogReady: Boolean(entry),
-              entitled: Boolean(entry) && featuresEntitled(entry.requiredFeatures, input.featureStates ?? {}),
+              entitled: entry
+                ? featuresEntitled(entry.requiredFeatures, input.featureStates ?? {})
+                : false,
             }
           })
           .filter((widget) => widget.handler.length > 0)

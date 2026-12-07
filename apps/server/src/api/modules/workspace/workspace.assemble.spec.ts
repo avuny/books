@@ -3,6 +3,7 @@ import {
   APP_MODULE_CATALOG,
   type AppModuleCatalogEntry,
   type AppWidgetCatalogEntry,
+  type PermissionKey,
 } from "@avuny/contracts"
 import {
   assembleAssignedApplications,
@@ -20,7 +21,7 @@ const moduleEntry = (
   route: "/" + key.replace(".", "/"),
   // Resource module keys, as the real catalog carries them (`item`, `sales_order`).
   modules: ["item"],
-  permissionKeys: ["read:" + key],
+  permissionKeys: [`read:${key}` as PermissionKey],
   ...overrides,
 })
 
@@ -32,10 +33,10 @@ const widgetEntry = (
   label: { en: key, ar: key },
   description: { en: "", ar: "" },
   handler: "handler." + key,
-  access: { mode: "all", keys: ["read:" + key] },
+  access: { mode: "all", keys: [`read:${key}` as PermissionKey] },
   ready: { web: true, mobile: false },
-  sizes: ["sm"],
-  status: "active",
+  sizes: ["half"],
+  status: "released",
   ...overrides,
 })
 
