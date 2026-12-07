@@ -1,6 +1,7 @@
 import { and, desc, eq, ilike, or } from "@avuny/db"
 import {
   organizations,
+  planVersions,
   plans,
   subscriptions,
   type DB,
@@ -13,12 +14,15 @@ import {
   type PlatformChangeSubscription,
   type PlatformResumeSubscription,
   type PlatformSubscription,
+  type PlatformSubscriptionExport,
+  type PlatformSubscriptionExportQuery,
   type PlatformSubscriptionList,
   type PlatformSubscriptionListQuery,
 } from "@avuny/contracts/platform-admin"
 import { SUBSCRIPTION_LIVE_STATUSES } from "@avuny/contracts/entitlement"
 import { assignPlanByAdmin, transitionSubscription } from "@avuny/entitlements"
 import { fail, ok, type Result } from "@avuny/utils"
+import { buildCsv } from "../../../lib/csv.js"
 import { writePlatformAudit } from "../platform-auth/platform-auth.audit.js"
 import type { RequestContext } from "../platform-auth/platform-auth.service.js"
 
@@ -61,26 +65,95 @@ const toDto = (r: Row): PlatformSubscription => ({
   createdAt: r.createdAt.toISOString(),
 })
 
+/** The screen's filters, shared with the export so a download matches what is on screen. */
+const filters = (query: { status?: string; q?: string }) => {
+  const q = query.q?.replace(/[%_]/g, "")
+  return and(
+    query.status
+      ? eq(subscriptions.status, query.status as PlatformSubscription["status"])
+      : undefined,
+    q
+      ? or(ilike(organizations.name, `%${q}%`), ilike(organizations.code, `%${q}%`))
+      : undefined
+  )
+}
+
 export async function listPlatformSubscriptions(
   db: DB,
   query: PlatformSubscriptionListQuery
 ): Promise<R<PlatformSubscriptionList>> {
-  const q = query.q?.replace(/[%_]/g, "")
   const rows = await rowsQuery(db)
-    .where(
-      and(
-        query.status ? eq(subscriptions.status, query.status) : undefined,
-        q
-          ? or(
-              ilike(organizations.name, `%${q}%`),
-              ilike(organizations.code, `%${q}%`)
-            )
-          : undefined
-      )
-    )
+    .where(filters(query))
     .orderBy(desc(subscriptions.createdAt))
     .limit(query.limit)
   return ok({ data: { items: rows.map(toDto) } })
+}
+
+/** The export is a file, not a page: it stops at this many rows and reports what it wrote. */
+const EXPORT_LIMIT = 5000
+const stamp = (d: Date) => d.toISOString().slice(0, 10)
+
+/**
+ * CSV of the subscription list under the screen's filters (A7-01c), gated on
+ * `read:platform-subscription`: the registry has no separate export action for subscriptions, and
+ * copying a list you may already read is the same decision as reading it.
+ */
+export async function exportPlatformSubscriptions(
+  db: DB,
+  query: PlatformSubscriptionExportQuery
+): Promise<R<PlatformSubscriptionExport>> {
+  const rows = await db
+    .select({
+      ...columns,
+      // Read here and not in `columns`: the list DTO is the screen's shape, and the export needs
+      // the provider's own reference, which the screen does not show.
+      providerSubscriptionRef: subscriptions.providerSubscriptionRef,
+      planVersion: planVersions.version,
+    })
+    .from(subscriptions)
+    .innerJoin(organizations, eq(organizations.id, subscriptions.orgId))
+    .innerJoin(plans, eq(plans.id, subscriptions.planId))
+    .leftJoin(planVersions, eq(planVersions.id, subscriptions.planVersionId))
+    .where(filters(query))
+    .orderBy(desc(subscriptions.createdAt))
+    .limit(EXPORT_LIMIT)
+  const content = buildCsv(
+    [
+      "organization",
+      "organization_code",
+      "plan",
+      "plan_code",
+      "plan_version",
+      "status",
+      "current_period_end",
+      "cancel_at_period_end",
+      "provider",
+      "provider_subscription_ref",
+      "created_at",
+    ],
+    rows.map((r) => [
+      r.orgName,
+      r.orgCode,
+      r.planName,
+      r.planCode,
+      // Null is an unpinned subscription: it follows the plan's published version (Q20).
+      r.planVersion ?? "unpinned",
+      r.status,
+      r.currentPeriodEnd,
+      r.cancelAtPeriodEnd ? "yes" : "no",
+      r.provider,
+      r.providerSubscriptionRef,
+      r.createdAt,
+    ])
+  )
+  return ok({
+    data: {
+      fileName: `platform-subscriptions-${stamp(new Date())}.csv`,
+      contentType: "text/csv",
+      rowCount: rows.length,
+      content,
+    },
+  })
 }
 
 const getOne = async (db: DB, id: string) => {

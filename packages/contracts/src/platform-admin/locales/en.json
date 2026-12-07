@@ -647,7 +647,9 @@
       "canceling": "canceling",
       "canceled": "canceled",
       "expired": "expired"
-    }
+    },
+    "export": "Export CSV",
+    "exporting": "Preparing…"
   },
   "templates": {
     "title": "Notification templates",

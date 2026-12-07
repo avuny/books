@@ -15,6 +15,7 @@ import { Spinner } from "@workspace/ui/components/spinner"
 
 import {
   getPlatformListSubscriptionsQueryKey,
+  platformExportSubscriptions,
   usePlatformCancelSubscription,
   usePlatformChangeSubscriptionPlan,
   usePlatformListPlans,
@@ -244,6 +245,30 @@ export function Subscriptions() {
     setError(m)
   }
   const items = (query.data?.data.items ?? []) as Sub[]
+  const [busy, setBusy] = useState(false)
+
+  // A7-01c: same filters as the list above, so the file matches the screen. Gated on
+  // read:platform-subscription, the key the screen already needs.
+  const download = async () => {
+    setError(null)
+    setBusy(true)
+    try {
+      const res = await platformExportSubscriptions(params)
+      const file = res.data
+      const url = URL.createObjectURL(
+        new Blob([file.content], { type: file.contentType })
+      )
+      const a = document.createElement("a")
+      a.href = url
+      a.download = file.fileName
+      a.click()
+      URL.revokeObjectURL(url)
+    } catch (e) {
+      setError(parseApiError(e).message || t("auth.signIn.genericError"))
+    } finally {
+      setBusy(false)
+    }
+  }
 
   return (
     <div className="space-y-4">
@@ -275,6 +300,9 @@ export function Subscriptions() {
             </NativeSelectOption>
           ))}
         </NativeSelect>
+        <Button size="sm" variant="outline" disabled={busy} onClick={() => void download()}>
+          {busy ? t("subscriptions.exporting") : t("subscriptions.export")}
+        </Button>
       </div>
       {message && (
         <Alert>
