@@ -30,7 +30,8 @@ const SCREENS = [
   { slug: "dashboard", path: "/dashboard" },
   { slug: "site-settings", path: "/site/settings" },
   { slug: "site-versions", path: "/site/versions" },
-  { slug: "site-pages", path: "/site/pages" },
+  // The pages list is the index of /site; /site/pages matches the editor route with pageId="pages".
+  { slug: "site-pages", path: "/site" },
   { slug: "plans", path: "/plans" },
 ] as const
 
