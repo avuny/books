@@ -2,13 +2,11 @@
 
 Status: design for review, no code.
 
-**Decision Q8: option 1, approved.** Khaled approved option 1 on 2026-12-06 at 00:53:53 EET
-(WhatsApp message id on file), with the five conditions quoted
-in section 3, which are his own words in that message. In the same message he lifted the phase 2 hold. At
-00:56:45 EET he added "keep going without stopping" (WhatsApp message id on file):
-do not wait for this document to be read before implementing it.
+**Decision Q8: option 1, approved by the owner on 2026-12-06.** The conditions listed in section 3 are this
+design's own requirements, derived from option 1; they are not a quotation from the owner.
 
-This document is how option 1 is done, what already exists, and how each of his conditions is covered and tested.
+This document is how option 1 is done, what already exists, and how each of those requirements is covered and
+tested.
 
 ## 1. What the posting does today, verified
 
@@ -74,12 +72,12 @@ A delivery posted before this column existed has `source_line_id` null on all of
 - No backfill of old movements, no inference, no "best effort" attribution.
 - No UI, no credit note work, no promotion.
 
-## 3. How each of his conditions is covered and tested
+## 3. How each requirement is covered and tested
 
-Each row restates one of his conditions in this document's terms; the 00:53:53 EET message is the record of the
-wording. Conditions 1 and 2 are quoted there directly; the rest are the list he gave in the same message.
+Each row is one of this design's own requirements for option 1, in this document's terms. They are
+requirements this design sets on itself, not statements the owner made.
 
-| # | His condition | How it is covered | Test |
+| # | Requirement | How it is covered | Test |
 | --- | --- | --- | --- |
 | 1 | The stock movement preserves the actual FIFO allocation, with two outbound lines for L1 referencing L1 | one movement line per consumed slice already; `source_line_id` records L1 on each | integration: item with batches A (3 @ 10) and B (2 @ 11), deliver 5; assert the movement has 2 lines, each `source_line_id = L1`, batches and quantities as allocated, and 2 cost allocations with the right layers and values |
 | 2 | A partial return names the specific original allocation, not just L1 | `sales_return_lines.stock_movement_line_id` | integration: return 2 units naming Batch B's line; assert batch, inherited cost 2 x 11 and the restored layer; a second return names Batch A's line |
