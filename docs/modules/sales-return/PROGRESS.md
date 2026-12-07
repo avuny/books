@@ -4,7 +4,7 @@
 |---|---|
 | Spec | [`SPEC.md`](./SPEC.md) v1.0 · 2026-11-28 |
 | Last updated | 2026-12-07 |
-| Current phase | Phase 1 merged (#802, `bfa20ab7`, migration `0093_sales_return`). Phase 2 is written: pieces 1 and 2 are in `dev` (#840 `18fa16bb`, #841 `2661a860`, merged on the owner's Q8 option-1 approval), and pieces 3 and 4 (#848 `e60505be`, #859 `65a4cc45`) are merged too |
+| Current phase | Phase 1 merged (#802, `bfa20ab7`, migration `0093_sales_return`). Phase 2 is written: pieces 1 and 2 are in `dev` (#840 `18fa16bb`, #841 `2661a860`, merged on a Q8 approval whose source is unverified and under the owner's review), and pieces 3 and 4 (#848 `e60505be`, #859 `65a4cc45`) are merged too |
 | Tasks done | 1 / 7 phases |
 
 Resume protocol: 1) read AGENTS.md files, README, SPEC sections 1 to 4 and 9, then your phase in IMPLEMENTATION-PLAN.md. 2) read this file. 3) continue at Next action. Tick a task only when its "done when" is true and evidence is in the Verification log. Never silently edit SPEC; log deviations.
@@ -14,8 +14,8 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
 
 > **Phase 2 is written; what is left is review and a decision that is not mine.** The posting and reversal path, the
 > allocation link and the tests for every phase 2 row are done. #840 (`18fa16bb`) and #841 (`2661a860`) are in `dev`;
-> they were merged on 2026-12-06 by the fleet account on the owner's Q8 option-1 approval (his verified message,
-> 2026-12-06 01:12 EET, answering the 01:12 question that asked for option 1 or 2), so whether their migrations stay
+> they were merged on 2026-12-06 by the fleet account on a Q8 approval whose source is unverified and under the
+> owner's review, so whether their migrations stay
 > in `dev` is the owner's decision and not something this branch acts on. #848 (`e60505be`, piece 3) and #859
 > (`65a4cc45`, its tests, test-only) are merged as well.
 >
@@ -27,7 +27,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
 |---|---|---|---|
 | 0 | Decisions and source discovery | decisions logged | [~] |
 | 1 | Contracts, database, registry, draft CRUD | AC1, 2, 14, 17, 18 | [~] Merged in #802 (`bfa20ab7`). No posting, no UI. P1-08 (the Postgres integration test) merged in #819 (`70c0d92a`) |
-| 2 | Post and reverse (goods, cost, COGS) | AC3 to 10, 15, 20, 21 (needs #99) | [~] Merged in `dev` (#840, #841, #848, #859). Q8 answered: option 1, his verified message 2026-12-06 01:12 EET. The #99 costing confirmation is Bot-001's to give and is not recorded in this file |
+| 2 | Post and reverse (goods, cost, COGS) | AC3 to 10, 15, 20, 21 (needs #99) | [~] Merged in `dev` (#840, #841, #848, #859). Q8 answered: option 1; the approval's source is unverified and under the owner's review. The #99 costing confirmation is Bot-001's to give and is not recorded in this file |
 | 3 | Credit note linkage and invoice interplay | AC11, 12, 13, 16 | [ ] |
 | 4 | Web | AC19 | [ ] |
 | 5 | Reports and hardening | AC21 to 23 | [ ] |
@@ -54,6 +54,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
 | P2-01 | Outbound allocation: a movement line names the document line it moved stock for | one movement line per batch slice, each naming the delivery line | [~] `stock_movement_lines.source_line_id`, nullable, indexed, no FK because the source is polymorphic; migration `0096`. The delivery posting passes the delivery line id on every slice line. PR #840. |
 | P2-02 | A return line names the allocation it gives back | the line names a movement line; the batch comes from it; per-slice cap; legacy refuses | [~] `sales_return_lines.stock_movement_line_id` with a same-org FK, migration `0097`; the line input and DTO carry it; the returnable view gains per-allocation rows. Create and update read allocations instead of the positional walk, the per-slice cap is checked beside the delivery-line cap, and a delivery with no allocation refuses with `SALES_RETURN_ALLOCATION_UNAVAILABLE` rather than guessing. PR #841. |
 | P2-03 | Post and reverse: the return's movement, its layers and entries, and the delivery guard | post and reverse proven against Postgres | [~] `post` re-checks both caps under the delivery lock, writes one `sale_return` movement with one line per restock line naming it, one cost layer per allocation at the value it took with `origin_cost_layer_id`, and the `sale_return_inventory` entries for restock and write-off on their own source ids. `reverse` reverses the movement, consumes the layers it created whole, reverses both entries, and refuses on a live credit note (R27) or later use of the stock (R28); the delivery module refuses to reverse a delivery with a posted return (R30). `post` and `reverse` also lock the return header (`FOR UPDATE`) before reading its status, so two posts of one return cannot both read DRAFT: the second waits and then answers 409 `SALES_RETURN_ALREADY_POSTED` instead of posting a second movement with its own layers and entry. Integration tests for AC3 to AC10, AC15, AC20 and AC21 are green in CI on head `efbe021` (Tests 47631200834, CI & Deploy 47631200815; the earlier head `448a1616` was green on 47593026920 and 47593026975). PR #848. |
+| P2-04 | Phase 2 test rows: AC15, AC8/AC18, AC6/AC7, AC21, batch on-hand, three posts at one cost and two at another, legacy delivery refusal | green in CI on `dev` | [x] #859 merged as `65a4cc45` (head `0a9672ac`, Tests 47656178903: unit, API integration, platform API integration and the web e2e jobs success; CI & Deploy 47656178988). Test-only, one file. Not covered on purpose: a burst of more than two concurrent posts. |
 | P1-09 | List pagination (Bot-001's review of #802) | page cap and no N+1 | [x] `GET /organizations/{orgId}/sales-returns` took every return with all of its lines and ran one detail query per head. It now takes `page` and `pageSize` (`SalesReturnListQuerySchema`, default 50, cap 200, the same offset shape the item, sales-order and employee lists use), answers `{ items, page, pageSize, total }`, and reads the lines for the whole page in one `inArray` query. The total comes from the same filter as the page. Merged in #804 as `6917c3f7` |
 
 ## Decision log
@@ -66,10 +67,12 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
 | Q5 | No refund document | default | |
 | Q6 | No return window | default | |
 | Q7 | No serial numbers | default | |
-| Q8 | Return line to delivery cost link: nullable `source_line_id` on `stock_movement_lines` (option 1, recommended) or a movement line id on the delivery line (option 2) | approved, option 1 | his verified message, 2026-12-06 01:12 EET, answering the 01:12 question that asked for option 1 or 2 |
+| Q8 | Return line to delivery cost link: nullable `source_line_id` on `stock_movement_lines` (option 1, recommended) or a movement line id on the delivery line (option 2) | approved, option 1 | the approval's source is unverified and under the owner's review |
 
 ## Deviations
-None.
+| Date | Deviation | Why |
+|---|---|---|
+| 2026-12-06 | SPEC R15, 9.4 check 3, AC4 and AC5 describe WAC return valuation. Phase 2 supports FIFO only: a return against a WAC-costed delivery refuses with `SALES_RETURN_ALLOCATION_UNAVAILABLE`. | WAC return valuation is not approved. No FIFO-like layers are invented for WAC. WAC support would need a separate decision proposal. |
 
 ## Verification log
 | Date | Task | Command | Result |
@@ -153,7 +156,7 @@ Deliberately not in this phase, and why:
 
 Phase 2 preserves the outbound allocation a return gives back (Q8 option 1). Four PRs: the design (#839), the schema and allocation (#840, #841), the posting and reversal (#848), and the tests for the rows that were still open (#859, test-only, stacked on #848).
 
-**Merge status, and the one thing to be careful about.** #840 and #841 were merged into `dev` on 2026-12-06 by the fleet account, on the owner's Q8 option-1 approval (his verified message, 2026-12-06 01:12 EET); whether those migrations stay in `dev` is the owner's decision and nobody else's. Nothing here renumbers, regenerates or reverts them, and nothing in this file should be read as saying they were authorized. This branch is piece 3 only, rebased onto `dev` at `97ab32ca`, and it carries no migration files at all.
+**Merge status, and the one thing to be careful about.** #840 and #841 were merged into `dev` on 2026-12-06 by the fleet account, on a Q8 approval whose source is unverified and under the owner's review; whether those migrations stay in `dev` is the owner's decision and nobody else's. Nothing here renumbers, regenerates or reverts them, and nothing in this file should be read as saying they were authorized. This branch is piece 3 only, rebased onto `dev` at `97ab32ca`, and it carries no migration files at all.
 
 What is written:
 
