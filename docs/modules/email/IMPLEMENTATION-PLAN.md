@@ -134,6 +134,12 @@ authorization has not been given; nothing below is approval to
 start. Verified baseline at preparation: `dev` `aef86199`,
 migration journal 96 entries, top `0095_hr_expenses`, email
 progress 2/18 (P0 complete: #781 `fcbafcee`, #792 `52ebf4b4`).
+Re-verified 2026-12-07 (read-only readiness audit, #789 comments
+7465945568 and 7472915014): `dev` `867b28f4`, journal 99 entries,
+top `0098_module_overrides`. Two gates now block P1, not one:
+Khaled's explicit code authorization AND the fleet-wide
+migration/Drizzle freeze pending #861 (P1-02 additionally needs
+the freeze lifted).
 
 ### Per-task plan
 
@@ -142,7 +148,7 @@ evidence in that PR, not a tick in this file.
 
 | Task | Scope and paths | Done when |
 |---|---|---|
-| P1-01 Contracts | `packages/contracts/src/email/` constants (send/recipient/consent statuses, suppression reasons/sources), SPEC §6.6 error codes, request/response schemas (send, suppression, consent, settings), en/ar locales. Register `crm_campaign_email` in `DOCUMENT_QUOTA_TYPES` (starter L(0, 20, 200), Legacy 2000) and check the starter-limit seed/backfill path for the new enforced type. | Contracts typecheck/build green; locale parity test passes (EMAIL-AC11 P1 slice); quota type present with D-EMAIL-7 caps. |
+| P1-01 Contracts | `packages/contracts/src/email/` constants (send/recipient/consent statuses, suppression reasons/sources), SPEC §6.6 error codes, request/response schemas (send, suppression, consent, settings), en/ar locales. Register `crm_campaign_email` in `DOCUMENT_QUOTA_TYPES` (starter L(0, 20, 200), Legacy 2000). Seed/backfill path verified 2026-12-07 (#789 comment 7472915014): `backfillStarterLimits` (`apps/server/src/api/plan.seed.ts`, run by `seed.ts`) inserts new enforced keys into each system plan's published version, tracked in `metadata.limitBackfill`, then recomputes all orgs — no manual backfill code; confirm the seed step runs in the shipping deploy. Until it runs, the missing finite-only key resolves as 0 (safe default). | Contracts typecheck/build green; locale parity test passes (EMAIL-AC11 P1 slice); quota type present with D-EMAIL-7 caps. |
 | P1-02 Schema + migration | Six tables per SPEC §5 (`email_sends`, `email_send_recipients`, `email_suppressions`, `email_consents`, `email_delivery_events`, `email_org_settings`) with partial unique indexes and CHECKs (SPEC §5.7); Drizzle schema + one migration (see migration-risk note). | Migration applies clean on a fresh DB and on top of current `dev` in CI; journal idx/tag/`when` invariants hold; no snapshot-chain edits. |
 | P1-03 Registry | `email` core resource (list/read/create/update/delete), `send` action on `campaign`, role labels en/ar; default grants proposed in the PR, confirmed at gate EMAIL-G1 — never broadened silently. Sidebar permission-map line only if P4 settings UI needs it; decide in P1, record in PROGRESS. | Registry/permission tests green; grant proposal recorded and confirmed at the gate. |
 | P1-04 Provider adapter | `EmailProvider` interface (headers/tags/reply-to capable — neither existing seam is, per P0-02) + marketing-stream Resend adapter (separate API-key env, marketing subdomain from-identity; env names proposed in P0-02, finalized in the PR) + capture adapter (following `CaptureMessageSender`) + unconfigured adapter refusing with `EMAIL_NOT_CONFIGURED` (EMAIL-R11). | Adapter request-shaping unit tests green against a stubbed fetch; zero live provider calls in CI. |
@@ -201,17 +207,16 @@ evidence in that PR, not a tick in this file.
   P1-02 waits for the approved re-baseline instead — that is an
   owner decision, recorded as such, not assumed either way here.
 - **Number:** next-free verified against the live journal at
-  merge time, never assumed. At preparation the journal top is
-  `0095_hr_expenses`, and as of 2026-12-06 six open branches each
-  carry a `0096` migration: #835 HR self-service, #840 and #841
-  Sales Return, #844 and #846 A3 module overrides, #848
-  post-reverse. #841 and #848 also add `0097`, and #844 and #846
-  use the same filename `0096_module_overrides.sql`. None is
-  approved to merge. P1 takes whatever is actually next-free when
-  it merges and re-checks immediately before pushing and again
-  before merge. Journal entry must keep idx sequential, tag
-  matching the SQL file, and `when` strictly newer than the
-  previous entry.
+  merge time, never assumed. At preparation the journal top was
+  `0095_hr_expenses` with six open branches carrying `0096`
+  migrations; since then `0096`–`0098` have landed and the top is
+  `0098_module_overrides` (99 entries, re-verified 2026-12-07), so
+  P1-02 takes `0099` or later — whatever is actually next-free
+  when it merges, re-checked immediately before pushing and again
+  before merge. The fleet-wide migration/Drizzle freeze pending
+  #861 also blocks P1-02 until Khaled lifts it. Journal entry
+  must keep idx sequential, tag matching the SQL file, and `when`
+  strictly newer than the previous entry.
 
 ### P1 test matrix
 
