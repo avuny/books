@@ -71,9 +71,9 @@ Depend on the B0–B3 chain; listed here so the design is ready when they land:
 | N10 | POS route called in an organization without the Sales/POS entitlement | Unavailable |
 | N11 | Reverse/post attempt with cashier role keys only | Denied; server-only reversal inside the capability |
 
-## 7. Open owner decisions affecting this design (#801)
+## 7. Money decisions (settled 2026-12-07, #801 comment 7474158904)
 
-Four money/accounting choices remain with Khaled (price source, discount policy, tax source, mismatch tolerance), tracked on #801 with options, consequences and recommendations. No price, discount, tax or mismatch behavior changes until he decides; the boundary above is unaffected by which option he picks.
+The four money choices are decided: database-authoritative price with conflict rejection, promotions as stored rules, manual discounts as an off-by-default org feature, server-resolved tax (no silent zero), one deterministic rounding policy, and the idempotency hash over server-resolved values. Recorded as SPEC POS-11 to POS-16. Slice 1 (price authority and rejection) is PR #921; tax resolution waits on Agent-008's item classification; promotions and the manual-discount settings are designed under #914. The capability boundary above is unaffected.
 
 ## 8. Existing regression coverage to keep green
 
