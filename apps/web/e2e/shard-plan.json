@@ -1,5 +1,5 @@
 {
-  "shards": 4,
+  "shards": 6,
   "note": "Per-spec e2e durations, seconds, from the Playwright JSON reports. Refresh with scripts/e2e-shard-plan.mjs --write.",
   "durations": {
     "e2e/specs/assembly-cost-type.e2e.ts": 143,
