@@ -57,6 +57,25 @@ jobs:
       # this project at all.
       - run: pnpm --filter @avuny/books-server test
 
+  schema-drift:
+    name: Migrations match the schema
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      # Applies every migration in packages/db/drizzle to an in-process Postgres
+      # (PGlite) and diffs the result against the newest snapshot. `generate`
+      # never reads the SQL files, so this is the only check that sees a
+      # hand-written migration drifting from the schema (#937).
+      - run: pnpm --filter @avuny/db db:audit-schema
+
   integration:
     name: API integration tests
     runs-on: ubuntu-latest

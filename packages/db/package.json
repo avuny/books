@@ -28,7 +28,8 @@
     "dev": "tsc -p tsconfig.build.json --watch --preserveWatchOutput",
     "schema:generate": "tsx ./scripts/generate-schema-barrel.ts",
     "schema:watch": "tsx ./scripts/generate-schema-barrel.ts --watch",
-    "seed:permissions": "tsx ./seed/permissions.seed.ts"
+    "seed:permissions": "tsx ./seed/permissions.seed.ts",
+    "db:audit-schema": "node scripts/audit-schema-drift.mjs"
   },
   "dependencies": {
     "@avuny/contracts": "workspace:*",
@@ -38,6 +39,7 @@
   },
   "devDependencies": {
     "@avuny/typescript-config": "workspace:*",
+    "@electric-sql/pglite": "0.5.12",
     "@types/node": "^26.6.3",
     "dotenv": "^17.4.2",
     "drizzle-kit": "^0.30.6",
