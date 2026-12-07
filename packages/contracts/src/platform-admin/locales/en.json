@@ -674,7 +674,12 @@
     "system": "System",
     "details": "Before and after",
     "newer": "Newer",
-    "older": "Older"
+    "older": "Older",
+    "from": "From date",
+    "to": "To date",
+    "export": "Export CSV",
+    "exporting": "Preparing…",
+    "exportNote": "Same filters as the list, up to 5000 rows. Dates are your own local days."
   },
   "payments": {
     "title": "Payments",

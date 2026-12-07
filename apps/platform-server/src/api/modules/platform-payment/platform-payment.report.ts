@@ -12,7 +12,7 @@ import type {
   PlatformBillingMetrics,
 } from "@avuny/contracts/platform-admin"
 import { ok, type Result } from "@avuny/utils"
-import { buildCsv } from "./csv.js"
+import { buildCsv } from "../../../lib/csv.js"
 
 /**
  * CSV export and money metrics for billing admins (A5-05). Read only. Totals are per currency,

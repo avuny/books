@@ -1,0 +1,140 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { eq, inArray } from "@avuny/db"
+import { platformAdmins, platformAuditEvents } from "@avuny/db"
+import { db } from "../../db.js"
+import { exportPlatformAudit, listPlatformAudit } from "./platform-audit.service.js"
+
+/**
+ * A7-01b audit export. The export reads whole tables under the list's filters, so the assertions
+ * check that this fixture's rows are the ones in the file, that the date bounds bound it, that a
+ * credential-looking key is masked on the way out, and that the file is not silently a page.
+ */
+const tag = Date.now()
+const NOW = new Date("2026-12-10T10:00:00Z")
+const DAY = 86_400_000
+const resource = `platform-audit-export-${tag}`
+const otherResource = `platform-audit-other-${tag}`
+const adminEmail = `audit-export-${tag}@example.com`
+let adminId = ""
+const eventIds: string[] = []
+
+const insertEvent = async (values: {
+  occurredAt: Date
+  resourceName: string
+  action?: string
+  before?: Record<string, unknown> | null
+  after?: Record<string, unknown> | null
+}) => {
+  const [row] = await db
+    .insert(platformAuditEvents)
+    .values({
+      occurredAt: values.occurredAt,
+      adminId,
+      action: values.action ?? "created",
+      resource: values.resourceName,
+      resourceId: `res-${tag}`,
+      before: values.before ?? null,
+      after: values.after ?? null,
+      ipAddress: "203.0.113.7",
+    })
+    .returning()
+  eventIds.push(row!.id)
+  return row!
+}
+
+beforeAll(async () => {
+  const [admin] = await db
+    .insert(platformAdmins)
+    .values({
+      email: adminEmail,
+      name: "Audit Export Fixture",
+      passwordHash: "$2a$10$fixturefixturefixturefixturefixturefixturefixturefixture",
+    })
+    .returning()
+  adminId = admin!.id
+
+  await insertEvent({
+    occurredAt: new Date(NOW.getTime() - 10 * DAY),
+    resourceName: resource,
+    after: { name: "outside the window" },
+  })
+  await insertEvent({
+    occurredAt: new Date(NOW.getTime() - 2 * DAY),
+    resourceName: resource,
+    after: { name: "inside", apiKey: "super-secret-value-1234" },
+  })
+  await insertEvent({
+    occurredAt: new Date(NOW.getTime() - 1 * DAY),
+    resourceName: otherResource,
+    action: "updated",
+    before: { status: "invited" },
+    after: { status: "active" },
+  })
+})
+
+afterAll(async () => {
+  if (eventIds.length > 0) {
+    await db
+      .delete(platformAuditEvents)
+      .where(inArray(platformAuditEvents.id, eventIds))
+  }
+  if (adminId) {
+    await db.delete(platformAdmins).where(eq(platformAdmins.id, adminId))
+  }
+})
+
+describe("exportPlatformAudit", () => {
+  it("writes the filtered rows, masks credential-looking keys and names the file", async () => {
+    const result = await exportPlatformAudit(db, { resource })
+    expect(result.success).toBe(true)
+    if (!result.success) return
+    const file = result.data
+
+    expect(file.fileName).toMatch(/^platform-audit-\d{4}-\d{2}-\d{2}\.csv$/)
+    expect(file.contentType).toBe("text/csv")
+    expect(file.rowCount).toBe(2)
+
+    const lines = file.content.trimEnd().split("\r\n")
+    expect(lines[0]).toBe(
+      "id,occurred_at,admin_email,action,resource,resource_id,ip_address,before,after"
+    )
+    expect(lines).toHaveLength(3)
+    expect(file.content).toContain(adminEmail)
+    expect(file.content).not.toContain("super-secret-value-1234")
+    expect(file.content).toContain("***")
+  })
+
+  it("bounds the file by from and to", async () => {
+    const result = await exportPlatformAudit(db, {
+      resource,
+      from: new Date(NOW.getTime() - 3 * DAY).toISOString(),
+      to: new Date(NOW.getTime() - DAY).toISOString(),
+    })
+    expect(result.success).toBe(true)
+    if (!result.success) return
+    expect(result.data.rowCount).toBe(1)
+    expect(result.data.content).toContain("inside")
+    expect(result.data.content).not.toContain("outside the window")
+  })
+
+  it("downloads the same rows the list shows for the same filters", async () => {
+    const listed = await listPlatformAudit(db, { resource, limit: 50 })
+    const exported = await exportPlatformAudit(db, { resource })
+    expect(listed.success && exported.success).toBe(true)
+    if (!listed.success || !exported.success) return
+    expect(exported.data.rowCount).toBe(listed.data.items.length)
+  })
+
+  it("is not the page on screen: a list cursor does not narrow the file", async () => {
+    const listed = await listPlatformAudit(db, { resource, limit: 1 })
+    expect(listed.success).toBe(true)
+    if (!listed.success) return
+    // The list pages one row at a time; the export still returns the whole filtered range.
+    expect(listed.data.items).toHaveLength(1)
+    expect(listed.data.nextBefore).toBeTruthy()
+    const exported = await exportPlatformAudit(db, { resource })
+    expect(exported.success).toBe(true)
+    if (!exported.success) return
+    expect(exported.data.rowCount).toBe(2)
+  })
+})

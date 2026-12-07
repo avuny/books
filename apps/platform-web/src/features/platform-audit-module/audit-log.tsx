@@ -1,11 +1,13 @@
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
+import { parseApiError } from "@workspace/ui/lib/api-error"
 
+import { Alert, AlertDescription } from "@workspace/ui/components/alert"
 import { Button } from "@workspace/ui/components/button"
 import { Input } from "@workspace/ui/components/input"
 import { Spinner } from "@workspace/ui/components/spinner"
 
-import { usePlatformListAudit } from "@/api"
+import { platformExportAudit, usePlatformListAudit } from "@/api"
 
 type AuditItem = {
   id: string
@@ -19,21 +21,54 @@ type AuditItem = {
   ipAddress: string | null
 }
 
+/**
+ * The date pickers are whole local days, converted here: a bound typed as 2026-12-01 means the
+ * admin's own midnight, not UTC's, because that is the day the list shows them.
+ */
+const dayStart = (date: string) => new Date(`${date}T00:00:00`).toISOString()
+const dayEnd = (date: string) => new Date(`${date}T23:59:59.999`).toISOString()
+
 /** Newest first. Older pages are reached with a time cursor; a stack lets you step back. */
 export function AuditLog() {
   const { t } = useTranslation("platform-admin")
   const [resource, setResource] = useState("")
   const [action, setAction] = useState("")
+  const [from, setFrom] = useState("")
+  const [to, setTo] = useState("")
   const [cursors, setCursors] = useState<string[]>([])
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const before = cursors[cursors.length - 1]
-  const query = usePlatformListAudit({
+  const filters = {
     ...(resource.trim() ? { resource: resource.trim() } : {}),
     ...(action.trim() ? { action: action.trim() } : {}),
-    ...(before ? { before } : {}),
-    limit: 50,
-  })
+    ...(from ? { from: dayStart(from) } : {}),
+    ...(to ? { to: dayEnd(to) } : {}),
+  }
+  const query = usePlatformListAudit({ ...filters, ...(before ? { before } : {}), limit: 50 })
   const items = (query.data?.data.items ?? []) as AuditItem[]
   const next = query.data?.data.nextBefore ?? null
+
+  const download = async () => {
+    setError(null)
+    setBusy(true)
+    try {
+      const res = await platformExportAudit(filters)
+      const file = res.data
+      const url = URL.createObjectURL(
+        new Blob([file.content], { type: file.contentType })
+      )
+      const a = document.createElement("a")
+      a.href = url
+      a.download = file.fileName
+      a.click()
+      URL.revokeObjectURL(url)
+    } catch (e) {
+      setError(parseApiError(e).message || t("auth.signIn.genericError"))
+    } finally {
+      setBusy(false)
+    }
+  }
 
   return (
     <div className="space-y-4">
@@ -64,7 +99,43 @@ export function AuditLog() {
             setAction(e.target.value)
           }}
         />
+        <Input
+          className="w-40"
+          type="date"
+          aria-label={t("audit.from")}
+          value={from}
+          max={to || undefined}
+          onChange={(e) => {
+            setCursors([])
+            setFrom(e.target.value)
+          }}
+        />
+        <Input
+          className="w-40"
+          type="date"
+          aria-label={t("audit.to")}
+          value={to}
+          min={from || undefined}
+          onChange={(e) => {
+            setCursors([])
+            setTo(e.target.value)
+          }}
+        />
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={busy}
+          onClick={() => void download()}
+        >
+          {busy ? t("audit.exporting") : t("audit.export")}
+        </Button>
       </div>
+      <p className="text-xs text-muted-foreground">{t("audit.exportNote")}</p>
+      {error && (
+        <Alert variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
       {query.isLoading && <Spinner />}
       {!query.isLoading && items.length === 0 && (
         <p className="text-sm text-muted-foreground">{t("audit.none")}</p>
