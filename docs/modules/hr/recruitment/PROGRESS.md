@@ -5,8 +5,8 @@
 | Spec | [`SPEC.md`](./SPEC.md) v0.1 · 2026-12-01 |
 | Last updated | 2026-12-07 |
 | Current phase | Phase 0 (kickoff docs) |
-| Tasks done | 10 / 25 |
-| Gates passed | 0 / 1 |
+| Tasks done | 11 / 25 |
+| Gates passed | 1 / 1 |
 
 ## How to use this file
 Resume protocol: 1) read AGENTS.md files and SPEC sections 0 to 3 and the current phase. 2) read this file. 3) continue at Next action.
@@ -14,13 +14,13 @@ Tick a task only when its "done when" is true and evidence is in the Verificatio
 Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` not applicable (say why)
 
 ## Next action
-> **P0-11** — Kickoff-docs PR `bot-007/hr-recruitment-kickoff-docs` → dev (Refs #472); CI green, then Bot-001 review. Build (R1) starts only after G2 ticks (#835 merges).
+> **R1** — Recruitment build starts now that G2 is ticked (this docs PR) and #835 has merged (2026-12-07T12:30:22Z, migration 0102). Branch `bot-007/hr-recruitment-p1` → dev (Closes #472); migration 0104 (re-verified at merge time per D-9).
 
 ## Status board
 | Phase | Title | Tasks | Gate | Status |
 |---|---|---|---|---|
-| 0 | Kickoff docs (#472) | P0-01–P0-11 | Docs PR merged to dev on green CI + Bot-001 review | in progress |
-| 3 | Recruitment build (#472) | R1–R14 | PR merged to dev on green CI + Bot-001 review | blocked (G2) |
+| 0 | Kickoff docs (#472) | P0-01–P0-11 | Docs PR merged to dev on green CI + Bot-001 review | done |
+| 3 | Recruitment build (#472) | R1–R14 | PR merged to dev on green CI + Bot-001 review | in progress |
 
 ## Tasks
 ### Phase 0 — Discovery and decisions
@@ -35,7 +35,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` 
 | P0-07 | SPEC §10 check 7 — role grants seeding | Seeding mechanism + D-HR-22 state verified; grant plan recorded (D-REC-13) | [x] |
 | P0-08 | SPEC §10 check 8 — activity log | Registration pattern + recruitment events verified (REGISTRY.md §4) | [x] |
 | P0-09 | Gate — D-HR-16 APPROVED; dev green; employee + org-structure merged | All three evidenced in the Verification log | [x] |
-| P0-10 | Phase 2 gate G2 ticked (build-start gate) | G2 ticked in `docs/modules/hr/PROGRESS.md` | [!] |
+| P0-10 | Phase 2 gate G2 ticked (build-start gate) | G2 ticked in `docs/modules/hr/PROGRESS.md` | [x] |
 | P0-11 | Kickoff docs — IMPLEMENTATION-PLAN.md, PROGRESS.md, TEST-PLAN.md in this folder; docs-only PR to dev (Refs #472) | PR open, CI green | [x] |
 
 ### Phase 3 — Recruitment build
@@ -104,3 +104,4 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` 
 | 2026-12-07 | D-REC-3 | Helper: `permission-catalog.ts`, `derive.ts` on dev | PermissionKey = `` `${action}:${Hyphenate<K>}` `` (permission-catalog.ts:45–47); Hyphenate replaces `_` with `-` (derive.ts:6–7,14) — keys are hyphenated |
 | 2026-12-07 | D-REC-14 | Helper: `_journal.json` on dev | 100 entries; tail idx 99 `0099_purchase_receipt_runs`; next free number TBD at merge time per D-9 |
 | 2026-12-07 | P0-11 | Helper: PR #925 open, head 38a6059b; Tests run 47768677535 SUCCESS; CI & Deploy run 47768677616 SUCCESS (10 success / 2 skipped) | Docs-only PR #925 (Refs #472) open, CI green, mergeable clean; Bot-001 review pending |
+| 2026-12-07 | P0-10 | Helper: PR #835 merged; HR PROGRESS.md gates; dev journal; PR #938, PR #939; Tests run 47820770126 | G2 ticked in docs/modules/hr/PROGRESS.md (this docs PR); #835 merged 2026-12-07T12:30:22Z by avuny-agent-001[bot], merge commit 072d0290, head f76528df, migration 0102_hr_self_service; dependency/migration-order check passed (#472:7487513684): dev journal 104 entries, top 0103_sales_return_org_fk (#938 merged 2026-12-07T12:47:20Z), #939 merged 2026-12-07T13:52:30Z, next free 0104, no open PR carries a migration; Tests 47820770126 SUCCESS on dev 072d0290 — dev green |
