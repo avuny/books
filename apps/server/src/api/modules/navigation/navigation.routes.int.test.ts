@@ -129,7 +129,12 @@ describe("navigation routes (integration)", { timeout: 120_000 }, () => {
       await owner.api.get<NavigationResponse>(base(org.id)),
       200
     )
-    expect(after.modes.map((m) => m.id)).not.toContain("inventory")
+    // No destination of the switched-off suite is offered anywhere in the tree. The mode itself
+    // may still hold a shared destination, so the assertion is on what a user can reach.
+    const offered = after.modes
+      .flatMap((m) => m.sections.flatMap((s) => s.destinations))
+      .filter((d) => d.product === "inventory")
+    expect(offered).toEqual([])
     expect(after.globals.map((g) => g.id)).toContain("global.overview")
   })
 
