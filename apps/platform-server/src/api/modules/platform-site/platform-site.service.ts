@@ -8,6 +8,7 @@ import {
   type PlatformAdmin,
 } from "@avuny/db"
 import {
+  SiteSettingsDocumentSchema,
   PLATFORM_AUDIT_ACTIONS,
   SITE_BLOCK_DEFAULTS,
   SiteErrorCode as Code,
@@ -398,16 +399,30 @@ export async function reorderSiteBlocks(
   return ok({ data: rows.map(toBlockDto) })
 }
 
+/**
+ * A settings row is jsonb, so a stored document is parsed against the typed contract on the way out:
+ * a document written before the contract, or by hand, is not returned as if it were valid.
+ */
+const toSettingsDto = (row: {
+  key: string
+  data: unknown
+  updatedAt: Date
+}): SiteSettingsDto | null => {
+  const parsed = SiteSettingsDocumentSchema.safeParse(row.data)
+  return parsed.success
+    ? { key: row.key, data: parsed.data, updatedAt: row.updatedAt.toISOString() }
+    : null
+}
+
 export async function getSiteSettings(db: DB): Promise<SiteSettingsDto[]> {
   const rows = await db
     .select()
     .from(siteSettings)
     .orderBy(asc(siteSettings.key))
-  return rows.map((row) => ({
-    key: row.key,
-    data: row.data,
-    updatedAt: row.updatedAt.toISOString(),
-  }))
+  return rows.flatMap((row) => {
+    const dto = toSettingsDto(row)
+    return dto ? [dto] : []
+  })
 }
 
 export async function putSiteSettings(
@@ -441,13 +456,13 @@ export async function putSiteSettings(
     })
     return saved!
   })
-  return ok({
-    data: {
-      key: row.key,
-      data: row.data,
-      updatedAt: row.updatedAt.toISOString(),
-    },
-  })
+  const dto = toSettingsDto(row)
+  return dto
+    ? ok({ data: dto })
+    : fail({
+        error: Code.SETTINGS_NOT_FOUND,
+        msg: "The saved document does not match the settings schema",
+      })
 }
 
 export async function listSiteMatrix(db: DB): Promise<SiteMatrixRowDto[]> {
