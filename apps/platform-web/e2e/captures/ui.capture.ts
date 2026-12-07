@@ -19,6 +19,9 @@ const OUT = resolve(process.cwd(), "captures")
 
 const VIEWPORTS = {
   desktop: { width: 1440, height: 900 },
+  // The narrow end of the desktop range: the nav is one row here too, and #1008 is about a
+  // destination hiding at this width rather than about the phone.
+  "desktop-narrow": { width: 1280, height: 800 },
   mobile: { width: 390, height: 844 },
 } as const
 
