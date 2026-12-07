@@ -15,6 +15,7 @@ Normal delivery rules:
 - Do not claim an issue Done while its PR is open. Close only after merge and documented evidence.
 - Bot-001 merges eligible PRs to `dev` on green CI under the owner's delegated authority, including its own. Other bot authors do not self-merge unless the owner authorizes them. No bot merges to `main` or approves a release.
 - Use .github/PULL_REQUEST_TEMPLATE.md and update module PROGRESS/TEST-PLAN/package TODO files.
+- No workflow file reaches `dev` outside a pull request, and any change under `.github/` needs a review from someone other than its author. The rule exists because of an incident: `29deebb1d` added `.github/workflows/captures.yml`, the job the whole UI review gate now depends on, to `dev` by direct push on 2026-12-07 at 19:12:40Z, unreviewed, in the same push as `35c22eec7` and `904e776fe`. It is the only commit under `.github/` in `dev`'s history whose committer is not `web-flow`, which is the mark every other workflow change on `dev` carries from going through a pull request, and the same push also broke both `.gitignore` files. It was not worse only because that workflow asked for a read-only token and used no secrets. A workflow file is the cheapest place in this repository to add a step that runs with the runner's credentials, so it does not get the benefit of the doubt.
 
 This document retains commit message and staging guidance below; it does not replace the issue/branch/PR workflows.
 
