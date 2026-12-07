@@ -516,4 +516,24 @@ export const platformSiteErrorsHttpMap = {
     statusCode: 422,
     responseMessage: "The block data does not match its type",
   },
+  [SiteCode.PUBLISH_VALIDATION_FAILED]: {
+    statusCode: 422,
+    responseMessage: "The site cannot be published until these issues are fixed",
+  },
+  [SiteCode.VERSION_NOT_FOUND]: {
+    statusCode: 404,
+    responseMessage: "Content version not found",
+  },
+  [SiteCode.VERSION_NOT_ROLLBACKABLE]: {
+    statusCode: 409,
+    responseMessage: "Only a published snapshot can be rolled back to",
+  },
+  [SiteCode.NO_PUBLISHED_VERSION]: {
+    statusCode: 409,
+    responseMessage: "The site has never been published",
+  },
+  [SiteCode.PUBLISH_CONFLICT]: {
+    statusCode: 409,
+    responseMessage: "Another publish or rollback finished first; reload and try again",
+  },
 } as const
