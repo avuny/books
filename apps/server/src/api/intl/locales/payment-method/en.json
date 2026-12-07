@@ -1,0 +1,11 @@
+{
+  "errors": {
+    "PAYMENT_METHOD_ACCOUNT_KIND_INELIGIBLE": "The selected payment account kind is not eligible for this payment method",
+    "PAYMENT_METHOD_CHANNEL_UNSUPPORTED": "This payment method is not available on this channel",
+    "PAYMENT_METHOD_DIRECTION_UNSUPPORTED": "This payment method does not support this direction",
+    "PAYMENT_METHOD_DISABLED": "This payment method is disabled",
+    "PAYMENT_METHOD_KEY_TAKEN": "A payment method with this key already exists",
+    "PAYMENT_METHOD_NOT_FOUND": "Payment method not found",
+    "PAYMENT_METHOD_NO_LEGACY_EQUIVALENT": "This payment method has no legacy cash or bank equivalent"
+  }
+}
