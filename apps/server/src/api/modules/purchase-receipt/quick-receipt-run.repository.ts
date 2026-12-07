@@ -41,9 +41,12 @@ const toRecord = (r: PurchaseReceiptRun): QuickReceiptRunRecord => ({
 export function createQuickReceiptRunStore({
   db,
   createdBy,
+  request,
 }: {
   db: DB
   createdBy: string | null
+  /** The request body that started this run, stored so another tab or a later request can resume it. */
+  request: Record<string, unknown>
 }): QuickReceiptRunStore {
   return {
     async findByKey(orgId, key) {
@@ -72,7 +75,15 @@ export function createQuickReceiptRunStore({
     async insert(orgId, key, requestHash, purchaseOrderId, paysNow) {
       const [inserted] = await db
         .insert(purchaseReceiptRuns)
-        .values({ orgId, idempotencyKey: key, requestHash, purchaseOrderId, paysNow, createdBy })
+        .values({
+          orgId,
+          idempotencyKey: key,
+          requestHash,
+          purchaseOrderId,
+          paysNow,
+          request,
+          createdBy,
+        })
         .onConflictDoNothing({
           target: [purchaseReceiptRuns.orgId, purchaseReceiptRuns.idempotencyKey],
         })
