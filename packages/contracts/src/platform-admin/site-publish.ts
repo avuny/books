@@ -15,7 +15,7 @@ import { isSiteBlockType, parseSiteBlockData } from "./site-blocks.js"
  *
  * Two rules sit outside this list on purpose. LR4 (a matrix row points at a catalog key that exists
  * and is public) needs the catalog, so the service resolves the public keys and passes them in as
- * `knownCatalogKeys`; the check itself runs here so the editor's pre-flight sees it too. LR7 (plan
+ * `knownCatalogKeys`; the check itself runs here so the editor's pre-flight sees it too. LR8 (plan
  * data is current) needs the plan tables and stays in the service, reported through the same issue
  * shape. LR5 (a hand-typed price cannot exist) needs no check at all: `PricingBlockSchema` has no
  * field for a price, a currency amount or a plan list, so a pricing block cannot carry one.
@@ -27,7 +27,7 @@ export const SITE_PUBLISH_RULES = [
   "LR3",
   "LR4",
   "LR6",
-  "LR7",
+  "LR8",
 ] as const
 
 export type SitePublishRule = (typeof SITE_PUBLISH_RULES)[number]
@@ -72,7 +72,7 @@ export interface SitePublishCandidate {
   matrixRows?: unknown
   /**
    * The public plans the snapshot carries, each with the entitlement keys of its published version
-   * and the bullets its card claims. LR7 refuses a bullet that names a key the plan does not include,
+   * and the bullets its card claims. LR8 refuses a bullet that names a key the plan does not include,
    * so a Free plan cannot advertise a feature it does not have.
    */
   plans?: {
@@ -181,13 +181,13 @@ export function validateSiteCandidate(
       if (slug && slug.trim().length > 0) internalTargets.add(slug)
     }
 
-  // LR7: a marketing bullet must be a key the plan itself includes, not just a key that exists.
+  // LR8: a marketing bullet must be a key the plan itself includes, not just a key that exists.
   for (const plan of candidate.plans ?? []) {
     const included = new Set(plan.entitlementKeys)
     plan.bullets.forEach((bullet, index) => {
       if (!included.has(bullet))
         issues.push({
-          rule: "LR7",
+          rule: "LR8",
           path: `plans.${plan.code}.bullets[${index}]`,
           message: `"${bullet}" is not a key this plan includes`,
         })

@@ -5,7 +5,7 @@ import { LocalizedTextSchema, SitePageStatusSchema, SiteSeoSchema } from "./site
 /**
  * Admin DTOs and input schemas for landing content (A8-01c-2). These are the shapes the editor sends
  * and reads: pages, their blocks, the global settings document and the matrix rows. Publishing
- * (validation LR1 to LR7, snapshots, rollback) is A8-03 and is not here.
+ * (validation LR1 to LR8, snapshots, rollback) is A8-03 and is not here.
  */
 
 export const SiteErrorCode = {

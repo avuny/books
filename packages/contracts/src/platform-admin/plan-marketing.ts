@@ -9,7 +9,7 @@ import { SiteHrefSchema } from "./site-blocks.js"
  * keys to feature as bullets.
  *
  * `bullets` holds catalog keys, never copied display names, so a rename in the catalog follows
- * through to the site instead of leaving a stale label behind (LR7).
+ * through to the site instead of leaving a stale label behind (LR8).
  */
 export const PLAN_MARKETING_BULLETS_MAX = 12
 

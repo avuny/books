@@ -258,7 +258,7 @@ describe("publish validation (LR1 to LR6, first cut)", () => {
   })
 })
 
-describe("LR7: plan marketing bullets", () => {
+describe("LR8: plan marketing bullets", () => {
   const withPlan = (bullets: string[], entitlementKeys: string[]) => ({
     ...base,
     plans: [{ code: "pro", entitlementKeys, bullets }],
@@ -277,7 +277,7 @@ describe("LR7: plan marketing bullets", () => {
       withPlan(["module.inventory", "module.hr_core"], ["module.inventory"])
     )
     expect(issues.map((i) => [i.rule, i.path])).toEqual([
-      ["LR7", "plans.pro.bullets[1]"],
+      ["LR8", "plans.pro.bullets[1]"],
     ])
   })
 })

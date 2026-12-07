@@ -244,7 +244,7 @@ export async function assembleSiteCandidate(db: DB): Promise<SiteAssembly> {
       position: row.position,
       isPublic: row.isPublic,
     })),
-    // LR7 needs each plan's own keys, so a bullet cannot advertise something the plan excludes.
+    // LR8 needs each plan's own keys, so a bullet cannot advertise something the plan excludes.
     plans: planRows.map((row) => ({
       code: row.code,
       entitlementKeys: keysByVersion.get(row.versionId) ?? [],
