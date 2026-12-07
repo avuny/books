@@ -52,6 +52,7 @@ const {
   enableHrCore,
   enableHrExpenses,
   enableHrLeave,
+  enableHrSelfService,
 } = await import("./factories.js")
 const { recomputeEntitlements } = await import("@avuny/entitlements")
 
@@ -70,6 +71,7 @@ await enableHrCore(orgId)
 await enableHrAttendance(orgId)
 await enableHrLeave(orgId)
 await enableHrExpenses(orgId)
+await enableHrSelfService(orgId)
 await enableAccountingForPosting(orgId)
 
 const { snapshot } = await recomputeEntitlements(db, orgId, {
@@ -82,6 +84,7 @@ const modules = [
   "hr_attendance",
   "hr_leave",
   "hr_expenses",
+  "hr_self_service",
   "accounting",
 ] as const
 const states = modules.map((k) => `${k}=${snapshot.modules[k]?.state}`)

@@ -39,7 +39,7 @@ Every tenant table has a non-null `org_id`, money is bigint minor units, ids are
 
 ## 5. API and permissions
 - Routes are org scoped under `/organizations/{orgId}/hr/...`, one endpoint per file, services return `Result`, errors are UPPER_SNAKE codes in `@avuny/contracts`, all copy in en and ar locale files.
-- Permissions added to the registry (product module `hr`): hr_self: read, request_change (own record only). Granted to all active employee members by default..
+- Permissions added to the registry (product module `hr_self_service`): hr_self: read, request_change (own record only). Granted to all active employee members by default..
 - Scope (own, direct reports, all) is applied in the service, see module 13.
 
 ## 6. Integration with the main app
@@ -60,8 +60,8 @@ Every screen: en and ar, RTL, keyboard operable, dark and light, empty, loading 
 - AC4 Profile change requests need HR approval.
 Each criterion maps to a named test in this module's TEST-PLAN.
 
-## 9. Open decisions (all OPEN until Khaled records them)
-- D-HR-20 Are contractors or non-members without logins ever linked? Recommendation: members only in v1.
+## 9. Open decisions (D-HR-20 APPROVED 2026-12-01; see DECISIONS.md)
+- D-HR-20 Are contractors or non-members without logins ever linked? Recommendation: members only in v1. APPROVED 2026-12-01 in DECISIONS.md (this SPEC §9 was stale).
 
 ## 10. Files the owning bot creates at kickoff
 Copy `docs/templates/MODULE-PROGRESS.md` and `docs/templates/TEST-PLAN.md` into this folder as `PROGRESS.md` and `TEST-PLAN.md`, and write `IMPLEMENTATION-PLAN.md` with task ids, done-when and gates. The kickoff prompt is `docs/modules/hr/kickoff/12-self-service.md`.

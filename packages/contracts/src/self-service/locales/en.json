@@ -1,0 +1,384 @@
+{
+  "actions": {
+    "approve": "Approve",
+    "cancel": "Cancel",
+    "clockIn": "Clock in",
+    "clockOut": "Clock out",
+    "decide": "Decide",
+    "reject": "Reject",
+    "requestChange": "Request change",
+    "retry": "Retry",
+    "submit": "Submit",
+    "view": "View"
+  },
+  "attendance": {
+    "actions": {
+      "clockIn": "Clock in",
+      "clockOut": "Clock out",
+      "clockingIn": "Clocking in…",
+      "clockingOut": "Clocking out…"
+    },
+    "clockIn": "Clock in",
+    "clockOut": "Clock out",
+    "clockedIn": "Clocked in",
+    "description": "Your attendance records and clock in/out.",
+    "emptyRecords": "No attendance records yet.",
+    "fields": {
+      "checkIn": "Check-in",
+      "checkOut": "Check-out",
+      "status": "Status",
+      "workDate": "Date",
+      "worked": "Worked"
+    },
+    "noOpenRecord": "You are not clocked in.",
+    "notClockedIn": "Not clocked in",
+    "openRecord": "You are clocked in.",
+    "recordsTitle": "Attendance records",
+    "statuses": {
+      "CLOSED": "Closed",
+      "CORRECTED": "Corrected",
+      "OPEN": "Open"
+    },
+    "title": "Attendance",
+    "todayTitle": "Today"
+  },
+  "changeRequests": {
+    "actions": {
+      "create": "Request a change"
+    },
+    "createDescription": "Choose the field and enter the new value. HR reviews and decides.",
+    "createTitle": "Request a profile change",
+    "decide": {
+      "approveLabel": "Approve",
+      "decidingLabel": "Deciding…",
+      "description": "Approving applies the proposed value to the employee profile. Rejecting keeps the current value.",
+      "noteLabel": "Decision note",
+      "notePlaceholder": "Optional note for the employee",
+      "rejectLabel": "Reject",
+      "title": "Decide this request"
+    },
+    "description": "Ask HR to correct your profile.",
+    "detail": {
+      "back": "Back to My HR",
+      "title": "Change request"
+    },
+    "empty": "No profile change requests yet.",
+    "fieldLabels": {
+      "birthDate": "Birth date",
+      "firstNameAr": "First name (Arabic)",
+      "firstNameEn": "First name (English)",
+      "lastNameAr": "Last name (Arabic)",
+      "lastNameEn": "Last name (English)",
+      "nationalId": "National ID"
+    },
+    "fields": {
+      "createdAt": "Created",
+      "decidedAt": "Decided at",
+      "decidedBy": "Decided by",
+      "decisionNote": "Decision note",
+      "field": "Field",
+      "proposedValue": "Proposed value",
+      "requestedBy": "Requested by",
+      "status": "Status"
+    },
+    "form": {
+      "field": {
+        "hint": "What should change?",
+        "label": "Field"
+      },
+      "proposedValue": {
+        "hint": "The new value.",
+        "label": "Proposed value",
+        "placeholder": "Enter the new value"
+      },
+      "submitLabel": "Submit request",
+      "submittingLabel": "Submitting…"
+    },
+    "listTitle": "My change requests",
+    "newRequest": "New change request",
+    "statuses": {
+      "APPROVED": "Approved",
+      "PENDING": "Pending",
+      "REJECTED": "Rejected"
+    },
+    "title": "Profile change requests"
+  },
+  "common": {
+    "loading": "Loading…"
+  },
+  "decide": {
+    "approve": "Approve",
+    "approveSubmit": "Approve",
+    "approveTitle": "Approve?",
+    "decision": "Decision",
+    "decisionPlaceholder": "Choose a decision",
+    "failed": "Could not decide.",
+    "note": "Note",
+    "notePlaceholder": "Note for the employee (optional)",
+    "reject": "Reject",
+    "rejectSubmit": "Reject",
+    "rejectTitle": "Reject?",
+    "submitting": "Deciding...",
+    "title": "Decide"
+  },
+  "details": {
+    "createdAt": "Created",
+    "decidedAt": "Decided at",
+    "decidedBy": "Decided by",
+    "decisionNote": "Decision note",
+    "field": "Field",
+    "proposedValue": "Proposed value",
+    "requestedBy": "Requested by",
+    "status": "Status",
+    "title": "Change request"
+  },
+  "empty": {
+    "attendance": "No attendance records yet",
+    "expenses": "No expense claims yet",
+    "home": "Nothing to show yet.",
+    "leave": "No leave requests yet",
+    "notLinkedDescription": "Your account is not linked to an employee record yet.",
+    "notLinkedTitle": "No employee linked",
+    "requests": "No change requests yet",
+    "requestsDescription": "Requests you file will show up here.",
+    "sections": "No sections available."
+  },
+  "errors": {
+    "HR_SELF_EMPLOYEE_NOT_LINKED": "Your account is not linked to an employee record.",
+    "HR_SELF_FORBIDDEN": "You do not have permission to perform this action.",
+    "HR_SELF_MODULE_DISABLED": "My HR is disabled for this organization.",
+    "HR_SELF_PROFILE_CHANGE_REQUEST_ALREADY_DECIDED": "This request has already been decided.",
+    "HR_SELF_PROFILE_CHANGE_REQUEST_INVALID_STATE": "This action cannot be performed on a request in this state.",
+    "HR_SELF_PROFILE_CHANGE_REQUEST_NOT_FOUND": "Profile change request not found.",
+    "HR_SELF_SELF_DECISION": "You cannot decide your own request.",
+    "generic": "Something went wrong. Please try again.",
+    "notFound": "Not found."
+  },
+  "expenses": {
+    "balance": {
+      "openAdvances": "Open advances",
+      "openClaims": "Open claims",
+      "openLoans": "Open loans",
+      "unreimbursedApproved": "Approved, not reimbursed"
+    },
+    "balanceTitle": "Expense balance",
+    "claimsTitle": "Expense claims",
+    "description": "Your expense claims and balance.",
+    "emptyBalance": "No expense balance yet.",
+    "emptyClaims": "No expense claims yet.",
+    "fields": {
+      "date": "Date",
+      "status": "Status",
+      "total": "Total"
+    },
+    "statuses": {
+      "APPROVED": "Approved",
+      "DRAFT": "Draft",
+      "REIMBURSED": "Reimbursed",
+      "REJECTED": "Rejected",
+      "SUBMITTED": "Submitted"
+    },
+    "title": "Expenses",
+    "viewInExpenses": "View in Expenses"
+  },
+  "form": {
+    "cancel": "Cancel",
+    "field": "Field",
+    "fieldPlaceholder": "Choose a field",
+    "hint": "HR reviews your request before anything changes.",
+    "proposedValue": "Proposed value",
+    "proposedValuePlaceholder": "What should it be?",
+    "save": "Send request",
+    "saving": "Sending..."
+  },
+  "home": {
+    "description": "Your HR items in one place.",
+    "notLinkedDescription": "Your account is not linked to an employee record yet. Ask HR to link your account.",
+    "notLinkedTitle": "No employee linked",
+    "sectionsTitle": "Your HR",
+    "title": "My HR",
+    "viewSection": "Open"
+  },
+  "labels": {
+    "changeFields": {
+      "birthDate": "Birth date",
+      "firstNameAr": "First name (Arabic)",
+      "firstNameEn": "First name (English)",
+      "lastNameAr": "Last name (Arabic)",
+      "lastNameEn": "Last name (English)",
+      "nationalId": "National ID"
+    },
+    "requestStatuses": {
+      "APPROVED": "Approved",
+      "DRAFT": "Draft",
+      "PENDING": "Pending",
+      "REJECTED": "Rejected"
+    },
+    "sections": {
+      "attendance": "Attendance",
+      "expenses": "Expenses",
+      "leave": "Leave",
+      "profile": "Profile"
+    }
+  },
+  "leave": {
+    "balance": "Balance",
+    "balancesTitle": "Leave balances",
+    "description": "Your leave requests and balance.",
+    "emptyBalances": "No leave balances yet.",
+    "emptyRequests": "No leave requests yet.",
+    "fields": {
+      "days": "Days",
+      "endDate": "End date",
+      "leaveType": "Leave type",
+      "reason": "Reason",
+      "startDate": "Start date",
+      "status": "Status"
+    },
+    "openRequests": "Open requests",
+    "requestsTitle": "Leave requests",
+    "statuses": {
+      "APPROVED": "Approved",
+      "CANCELLED": "Cancelled",
+      "DRAFT": "Draft",
+      "REJECTED": "Rejected",
+      "SUBMITTED": "Submitted"
+    },
+    "title": "Leave"
+  },
+  "leaveForm": {
+    "description": "Request leave for yourself. The request is created for your linked employee record.",
+    "fields": {
+      "endDate": {
+        "hint": "Last day of leave.",
+        "label": "End date"
+      },
+      "endHalfDay": {
+        "hint": "Full day or half day.",
+        "label": "End day"
+      },
+      "leaveType": {
+        "hint": "Choose the type of leave.",
+        "label": "Leave type",
+        "placeholder": "Select a leave type"
+      },
+      "reason": {
+        "hint": "Why you need this leave.",
+        "label": "Reason",
+        "placeholder": "Family trip"
+      },
+      "startDate": {
+        "hint": "First day of leave.",
+        "label": "Start date"
+      },
+      "startHalfDay": {
+        "hint": "Full day or half day.",
+        "label": "Start day",
+        "options": {
+          "full": "Full day",
+          "half": "Half day"
+        }
+      }
+    },
+    "insufficientBalance": "The requested days are more than the available balance.",
+    "submitLabel": "Submit leave request",
+    "submittingLabel": "Submitting…",
+    "title": "Request leave"
+  },
+  "list": {
+    "description": "Requests you filed and their decisions.",
+    "search": "Search",
+    "searchPlaceholder": "Search requests",
+    "statusFilter": "Status",
+    "tabs": {
+      "APPROVED": "Approved",
+      "DRAFT": "Draft",
+      "PENDING": "Pending",
+      "REJECTED": "Rejected"
+    },
+    "title": "Profile change requests"
+  },
+  "loading": {
+    "details": "Loading details...",
+    "home": "Loading My HR...",
+    "requests": "Loading requests..."
+  },
+  "msgs": {
+    "approved": "Approved.",
+    "decided": "Decision recorded.",
+    "rejected": "Rejected.",
+    "requested": "Request sent."
+  },
+  "page": {
+    "description": "Your own leave, attendance, expenses and profile.",
+    "error": "We could not load your HR details.",
+    "home": "My HR",
+    "loading": "Loading your HR details…",
+    "retry": "Retry",
+    "title": "My HR",
+    "unlinkedDescription": "Your account is not linked to an employee record in this organization yet. Ask your HR admin to link it, then come back here.",
+    "unlinkedTitle": "No employee record linked"
+  },
+  "pagination": {
+    "goTo": "Go to page {page}",
+    "nav": "Pagination",
+    "next": "Next",
+    "page": "Page {page} of {total}",
+    "pageOf": "Page {page} of {pageCount}",
+    "previous": "Previous",
+    "rowsPerPage": "Rows per page",
+    "summary": "Showing {from}–{to} of {total}"
+  },
+  "profile": {
+    "description": "Your employee record.",
+    "empty": "No profile to show.",
+    "fields": {
+      "branch": "Branch",
+      "code": "Code",
+      "department": "Department",
+      "firstName": "First name",
+      "hireDate": "Hire date",
+      "lastName": "Last name",
+      "manager": "Manager",
+      "name": "Name",
+      "position": "Position",
+      "status": "Status"
+    },
+    "statuses": {
+      "ACTIVE": "Active",
+      "INACTIVE": "Inactive"
+    },
+    "title": "My profile"
+  },
+  "sections": {
+    "attendance": {
+      "description": "Your attendance records and clock in / out.",
+      "title": "Attendance"
+    },
+    "changeRequests": {
+      "description": "Ask HR to change a field on your profile.",
+      "title": "Profile change requests"
+    },
+    "expenses": {
+      "description": "Your expense claims and balance.",
+      "title": "Expenses"
+    },
+    "leave": {
+      "description": "Your leave requests and balances.",
+      "title": "Leave"
+    },
+    "profile": {
+      "description": "Your employee profile.",
+      "title": "Profile"
+    }
+  },
+  "table": {
+    "actions": "Actions",
+    "actionsFor": "Actions for {name}",
+    "created": "Created",
+    "decidedBy": "Decided by",
+    "field": "Field",
+    "proposedValue": "Proposed value",
+    "status": "Status"
+  }
+}

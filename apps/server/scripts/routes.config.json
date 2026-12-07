@@ -8,6 +8,7 @@
   "organization-user": "/organization-users",
   "otp": "/otp",
   "role": "/roles",
+  "self-service": "/self-service",
   "sidebar": "/sidebar",
   "users": "/users"
 }

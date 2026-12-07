@@ -86,6 +86,10 @@ import {
 import { leadTranslationsAr, leadTranslationsEn } from "@avuny/contracts/lead"
 import { leaveTranslationsAr, leaveTranslationsEn } from "@avuny/contracts/leave"
 import {
+  selfServiceTranslationsAr,
+  selfServiceTranslationsEn,
+} from "@avuny/contracts/self-service"
+import {
   opportunityTranslationsAr,
   opportunityTranslationsEn,
 } from "@avuny/contracts/opportunity"
@@ -199,6 +203,7 @@ export const resources = {
     "item-category": itemCategoryTranslationsEn,
     lead: leadTranslationsEn,
     leave: leaveTranslationsEn,
+    "self-service": selfServiceTranslationsEn,
     opportunity: opportunityTranslationsEn,
     organization: organizationTranslationsEn,
     "organization-invitation": organizationInvitationTranslationsEn,
@@ -251,6 +256,7 @@ export const resources = {
     "item-category": itemCategoryTranslationsAr,
     lead: leadTranslationsAr,
     leave: leaveTranslationsAr,
+    "self-service": selfServiceTranslationsAr,
     opportunity: opportunityTranslationsAr,
     organization: organizationTranslationsAr,
     "organization-invitation": organizationInvitationTranslationsAr,
