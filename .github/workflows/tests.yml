@@ -125,8 +125,11 @@ jobs:
         run: docker compose -f apps/server/docker-compose.test.yml logs
 
   e2e:
-    # Four shards, each on its own runner with its own database and two workers (#644). The suite
-    # used to be a single ~36-minute job; two shards halved it, and four shards halve it again.
+    # Six shards, each on its own runner with its own database and two workers (#644). The suite
+    # used to be a single ~36-minute job; two shards halved it, four halved it again, and the
+    # duration table grew to 73.6 minutes, so six shards of about 12.3 minutes each keep the worst
+    # shard near 10.4 minutes. Workers stay at two: a third one saturates the import staging step
+    # on one runner, which #894 measured.
     #
     # The shards are assigned by measured duration, not by Playwright's own --shard, because that
     # splits the ordered test list into contiguous chunks of equal test count: the alphabet's first
@@ -138,16 +141,16 @@ jobs:
     #
     # A new spec file fails the "Check the e2e shard plan" step until its duration is recorded, so a
     # spec can never silently stop running.
-    name: Web e2e tests (${{ matrix.shard }}/4)
+    name: Web e2e tests (${{ matrix.shard }}/6)
     runs-on: ubuntu-latest
     # Back to 30: with the two shards the slowest e2e job measured 15.1 minutes (12.5 of tests), so
-    # the 45-minute stopgap from #641 is no longer needed. #644 tracks the remaining stopgap, the
-    # 90-second test timeout from #643.
+    # the 45-minute stopgap from #641 is no longer needed. Six shards take the worst job to about
+    # 10.4 minutes. #644 tracks the remaining stopgap, the 90-second test timeout from #643.
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4

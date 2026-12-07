@@ -191,3 +191,26 @@ node scripts/e2e-shard-plan.mjs --table      # what the next run will look like
 A single spec can exceed a shard's share on its own: `primary-hover.e2e.ts` is 7.7 minutes of one
 file. That is comfortable against a 17-minute share but it caps the shard count, because at eight
 shards the share is 8.5 minutes and one file fills a shard.
+
+## Shards: six, at two workers
+
+The duration table reached 73.6 minutes of test work for 63 spec files. Run 47720025477 put the four
+shards at 15.48, 14.82, 13.43 and 12.15 minutes of job wall time, with about 4.3 minutes of that
+being setup, so rebalancing four shards cannot go below roughly 18.4/2 + 4.3 = 13.5 minutes however
+even the split is.
+
+Workers do not scale on one runner. #894 ran the same suite at three workers per shard and measured
+13.05, 13.88, 14.05 and a red 15.90 against 15.48, 14.82, 13.43 and 12.15 at two, with
+`data-import-items`, `data-import-units-update` and `sales-order-tax` failing twice on the shard that
+ran out of time. Three browsers, one API and one database on four cores is the same saturation that
+made four workers fail in #700. The workers stay at two.
+
+Shards are the lever, because each one is its own runner with its own database. Six shards hold
+12.24 to 12.31 minutes of tests each in the current table, which is 6.15 minutes at two workers and
+about 10.5 minutes of job wall time, against 15.48 for the worst shard today. No test changed,
+skipped or retimed, and the required-check names are the only thing that moves: nothing on `dev` or
+`main` requires them (#700 recorded the same).
+
+Eight shards would predict about 8.9 minutes, and the reason to stop at six is the single-file floor:
+`primary-hover.e2e.ts` is 7.7 minutes of tests on its own, so at eight shards one file is most of a
+shard's share and the split stops being able to balance.
