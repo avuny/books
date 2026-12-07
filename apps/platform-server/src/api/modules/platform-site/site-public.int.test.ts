@@ -193,16 +193,18 @@ describe("public landing read API (A8-03)", () => {
     const cookie = await signInSuperAdmin()
     await seedAndPublish(cookie)
 
-    // An edit after publishing stays out of the public document until it is published.
-    const edited = await post(
-      "/platform-site/pages/home-does-not-exist/blocks",
-      { type: "faq" },
+    // A page created after the publish is draft content: it is not in the public document, because
+    // the document is the published snapshot and not the live rows.
+    const draft = await post<SitePageSummary>(
+      "/platform-site/pages",
+      { key: "about", slug: { en: "/about", ar: "/ar/about" } },
       cookie
     )
-    expect(edited.status).toBe(404)
+    expect(draft.status, JSON.stringify(draft.body)).toBe(201)
 
     const after = await get<SitePublicSite>("/public/site/en")
-    expect(after.status).toBe(200)
+    expect(after.status, JSON.stringify(after.body)).toBe(200)
+    expect(after.body.data!.pages.map((page) => page.key)).toEqual(["home"])
 
     const badLocale = await get("/public/site/fr")
     expect(badLocale.status).toBe(422)
