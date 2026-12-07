@@ -29,7 +29,7 @@
     "totalColumn": "Total",
     "remove": "Remove",
     "emptyCart": "No items yet. Search above to add the first one.",
-    "noPrice": "This item has no selling price. Enter the price.",
+    "noPrice": "This item has no selling price, so it cannot be sold here.",
     "location": "Stock location",
     "customer": "Customer",
     "walkIn": "Walk-in customer",

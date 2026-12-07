@@ -146,7 +146,7 @@ export function NewSale({ orgId, onOpenHistory }: Props) {
   }
 
   const pending = mutation.isPending
-  const canCharge = cart.length > 0 && totals.valid && Boolean(effectiveLocation) && !pending
+  const canCharge = cart.length > 0 && cart.every((l) => l.price !== "") && totals.valid && Boolean(effectiveLocation) && !pending
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 p-4">
@@ -179,16 +179,12 @@ export function NewSale({ orgId, onOpenHistory }: Props) {
                       {t("ui.qtyColumn")}
                       <Input inputMode="decimal" dir="ltr" value={l.qty} onChange={(e) => patch(l.key, { qty: e.target.value })} disabled={pending} aria-label={t("ui.qtyColumn")} />
                     </label>
-                    <label className="col-span-4 text-xs sm:col-span-2">
+                    <div className="col-span-4 text-xs sm:col-span-2">
                       {t("ui.priceColumn")}
-                      <Input inputMode="decimal" dir="ltr" value={l.price} onChange={(e) => patch(l.key, { price: e.target.value })} disabled={pending} aria-label={t("ui.priceColumn")} />
-                    </label>
-                    <label className="col-span-4 text-xs sm:col-span-2">
-                      {t("ui.discountColumn")}
-                      <Input inputMode="decimal" dir="ltr" value={l.discount} onChange={(e) => patch(l.key, { discount: e.target.value })} disabled={pending} aria-label={t("ui.discountColumn")} />
-                    </label>
-                    <div className="col-span-8 text-end text-sm font-semibold sm:col-span-1" dir="ltr">{f ? money(f.net) : "-"}</div>
-                    <div className="col-span-4 text-end sm:col-span-1">
+                      <div dir="ltr" className="mt-1 text-sm font-medium" data-testid="pos-line-price">{l.price !== "" ? l.price : "-"}</div>
+                    </div>
+                    <div className="col-span-8 text-end text-sm font-semibold sm:col-span-2" dir="ltr">{f ? money(f.net) : "-"}</div>
+                    <div className="col-span-4 text-end sm:col-span-2">
                       <Button variant="ghost" size="sm" onClick={() => remove(l.key)} disabled={pending} aria-label={t("ui.remove")}>{t("ui.remove")}</Button>
                     </div>
                     {l.price === "" ? <p className="col-span-12 text-xs text-destructive">{t("ui.noPrice")}</p> : null}
