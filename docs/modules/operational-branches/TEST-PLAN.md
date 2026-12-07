@@ -19,7 +19,7 @@ The enterprise-wide source attribution and security matrix is defined in [Shared
 | AC10 member scope | RBAC integration | ALL, SELECTED, empty SELECTED, unauthorized list/get/create/post all behave correctly | [ ] |
 | AC11 future branches | Integration | SELECTED member does not see new branch; ALL member does | [ ] |
 | AC12 separate security layers | RBAC/API integration | Mode visibility or entitlement does not bypass branch scope; branch scope does not grant resource action | [ ] |
-| AC13 UI context | Web e2e | Switch branch, warehouse picker filters by branch, selected warehouse derives branch | [ ] |
+| AC13 UI context | Web e2e | Switch branch, list filters follow, single-branch member sees no selector, warehouse picker filters by branch, selected warehouse derives branch, reload keeps context, unauthorized branch never offered; Settings create/edit/deactivate/set-default/blocker flows | [ ] |
 | AC14 report reconciliation | Accounting/inventory integration | Branch values sum to org totals plus explicit unknown bucket | [ ] |
 | AC15 no false BS | Report test | Branch BS is not presented unless all lines/subledgers can reconcile | [ ] |
 | AC16 HR separation | Contract/DB integration | HR branch remains separate and employee HR assignment does not automatically grant operational access | [ ] |
@@ -43,6 +43,17 @@ The enterprise-wide source attribution and security matrix is defined in [Shared
 | Shared account and reports | Shared bank account activity across restricted branches | Aggregate/list/export/report paths do not leak unauthorized branch detail |
 
 Documents spanning branches require allocation-aware authorization: test both permitted and denied member access and ensure hidden branch amounts cannot be inferred through totals or exports.
+
+## B6 UI tests (planned)
+
+The concrete B6 test plan, mapped to routes and components, is in [B6-UX-INTEGRATION-MATRIX.md](./B6-UX-INTEGRATION-MATRIX.md) section 9. Planned files:
+
+- `apps/web/e2e/specs/branch-context.e2e.ts` — selector behaviour for one branch, several authorized branches, no assigned branch and a deactivated selection; list filters follow the context; warehouse picker filtered by branch; selecting a warehouse derives the branch; reload keeps the context.
+- `apps/web/e2e/specs/operational-branches.e2e.ts` — Settings list, create, edit, deactivate blocked by the default-branch check, set default, and the per-row blocker read.
+- Server integration tests for AC10/AC12 alongside the module suites, proving branch scope denies at the API and that App Mode visibility does not bypass it.
+- Locale parity (`node .agents/skills/locales/scripts/check-locale-parity.mjs`), RTL screenshots per branch-aware list, and keyboard plus accessible-name checks on the selector and the Settings forms.
+
+No B6 test exists or has run yet; every row above stays `[ ]` until the prerequisite contracts merge.
 
 ## Checklist
 

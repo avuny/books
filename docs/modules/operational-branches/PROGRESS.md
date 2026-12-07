@@ -5,7 +5,7 @@
 | Spec | [SPEC.md](./SPEC.md) v1.0 · 2026-12-04 |
 | Plan | [IMPLEMENTATION-PLAN.md](./IMPLEMENTATION-PLAN.md) |
 | Tests | [TEST-PLAN.md](./TEST-PLAN.md) |
-| Last updated | 2026-12-04 |
+| Last updated | 2026-12-07 |
 | Status | Planned; read-only repository baseline verified |
 | Current phase | B0 — policy and repository preflight |
 | Tasks done | 3 / 48 (read-only discovery only) |
@@ -27,7 +27,7 @@
 | B5-SALES — Sales/Purchasing/fulfillment | [#662](https://github.com/avuny/books/issues/662) | [ ] Not started |
 | B5-ARAP — Customer/Vendor Payment allocations | [#663](https://github.com/avuny/books/issues/663) | [ ] Not started |
 | B5-PEOPLE-ASSETS-TAX — Expenses/Payroll/Assets/Tax | [#664](https://github.com/avuny/books/issues/664) | [ ] Not started |
-| B6 — shared branch UX across ERP | [#665](https://github.com/avuny/books/issues/665) | [ ] Not started |
+| B6 — shared branch UX across ERP | [#665](https://github.com/avuny/books/issues/665) | [~] Read-only integration matrix and test plan: [B6-UX-INTEGRATION-MATRIX.md](./B6-UX-INTEGRATION-MATRIX.md). No code |
 | B7 — Treasury/POS branch-account integration | [#666](https://github.com/avuny/books/issues/666) | [ ] Not started |
 | B8 — cross-module reconciliation/release | [#667](https://github.com/avuny/books/issues/667) | [ ] Not started |
 
@@ -71,7 +71,7 @@ Operational Branches is an organization-wide operating dimension. Its implementa
 | B3 | Member branch scope and API enforcement | Cross-branch API tests pass | [ ] #660 |
 | B4 | Inventory/transfers/costing | Stock/cost reconciliation passes | [ ] #661 |
 | B5 | Sales/Purchasing, AR/AP, people/assets/tax attribution | Branch reports reconcile | [ ] #662-#664 |
-| B6 | Shared branch Settings/context across ERP | Web e2e/RTL tests pass | [ ] #665 |
+| B6 | Shared branch Settings/context across ERP | Web e2e/RTL tests pass | [~] #665 — plan only, no code |
 | B7 | Treasury/POS branch-account integration | Cross-domain scope/reconciliation passes | [ ] #666 |
 | B8 | Migration hardening and release | Legacy migration/access check signed | [ ] #667 |
 
@@ -115,3 +115,4 @@ None.
 | 2026-12-04 | Inventory baseline | Read-only inspection of inventory item, batch, stock movement, transfer and costing specs | Location-based stock design can derive branch through warehouse |
 | 2026-12-04 | Accounting / POS | Read-only inspection of journal line schema and pos-sale schema/services | No branch dimension or register/branch context exists |
 | 2026-12-04 | Documentation | SPEC, plan, progress and test plan authored | Documentation only; no code/schema/API or tests changed |
+| 2026-12-07 | B6 planning | Read-only audit of shell, routes, list components, server list routes and query schemas on `dev` `dbc6f59dbd`; owner-confirmed B1/B6 boundary and OD-7 to OD-9 recorded in B6-UX-INTEGRATION-MATRIX.md | Documentation only; no code, schema, API or tests changed |
