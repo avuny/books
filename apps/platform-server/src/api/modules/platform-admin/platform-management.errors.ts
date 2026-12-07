@@ -12,6 +12,7 @@ import {
   PlatformSidebarOverrideErrorCode,
   PlatformModuleOverrideErrorCode,
   PlatformBusinessApplicationErrorCode,
+  SiteErrorCode as SiteCode,
 } from "@avuny/contracts/platform-admin"
 
 /** HTTP mapping for admin and role management errors (A1-05). */
@@ -482,5 +483,37 @@ export const platformBusinessApplicationErrorsHttpMap = {
   [PlatformBusinessApplicationErrorCode.PUBLISH_VALIDATION_FAILED]: {
     statusCode: 422,
     responseMessage: "Publish validation failed",
+  },
+} as const
+
+/** HTTP mapping for landing content errors (A8-01c). */
+export const platformSiteErrorsHttpMap = {
+  [SiteCode.PAGE_NOT_FOUND]: {
+    statusCode: 404,
+    responseMessage: "Page not found",
+  },
+  [SiteCode.BLOCK_NOT_FOUND]: {
+    statusCode: 404,
+    responseMessage: "Block not found",
+  },
+  [SiteCode.SETTINGS_NOT_FOUND]: {
+    statusCode: 404,
+    responseMessage: "Settings document not found",
+  },
+  [SiteCode.PAGE_KEY_TAKEN]: {
+    statusCode: 409,
+    responseMessage: "A page with this key already exists",
+  },
+  [SiteCode.MATRIX_KEY_DUPLICATE]: {
+    statusCode: 409,
+    responseMessage: "A catalog key appears more than once",
+  },
+  [SiteCode.BLOCK_TYPE_UNKNOWN]: {
+    statusCode: 422,
+    responseMessage: "Unknown block type",
+  },
+  [SiteCode.BLOCK_DATA_INVALID]: {
+    statusCode: 422,
+    responseMessage: "The block data does not match its type",
   },
 } as const

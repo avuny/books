@@ -42,7 +42,7 @@ export const PLATFORM_BUILTIN_ROLES: readonly PlatformBuiltinRoleDefinition[] =
       key: "catalog_manager",
       name: "Catalog manager",
       description:
-        "Product and pricing: plans, features, add-ons and catalog display fields, read and write. Subscriptions read-only. Cannot apply plan changes to existing subscribers now (publish_now stays with super admin).",
+        "Product and pricing: plans, features, add-ons and catalog display fields, read and write. Owns the landing content and its media library. Subscriptions read-only. Cannot apply plan changes to existing subscribers now (publish_now stays with super admin).",
       permissions: [
         "read:platform-plan",
         "create:platform-plan",
@@ -56,6 +56,13 @@ export const PLATFORM_BUILTIN_ROLES: readonly PlatformBuiltinRoleDefinition[] =
         "update:platform-addon",
         "read:platform-plan-marketing",
         "update:platform-plan-marketing",
+        "read:platform-site",
+        "update:platform-site",
+        "publish:platform-site",
+        "rollback:platform-site",
+        "read:platform-media",
+        "create:platform-media",
+        "delete:platform-media",
         "read:platform-subscription",
         "read:platform-dashboard",
       ],
