@@ -332,6 +332,10 @@ const REQUESTS: Record<
   "GET /platform-payments": { method: "GET", path: "/platform-payments" },
   "GET /platform-audit": { method: "GET", path: "/platform-audit" },
   "GET /platform-dashboard": { method: "GET", path: "/platform-dashboard" },
+  "GET /platform-audit-export": {
+    method: "GET",
+    path: "/platform-audit-export",
+  },
 
   "POST /platform-payments/{paymentId}/confirm": {
     method: "POST",
