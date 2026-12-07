@@ -339,8 +339,9 @@ All inside one transaction, section 4 R27 to R29. Steps: lock order, check POSTE
 
 - **No double counting.** Assembly cost lines are allocations, not bills or payments. They never credit cash, accounts payable or a salary payable, and never create a vendor bill or a payment. Actual wages, supplier invoices for services and overhead stay in their normal workflows and hit their own expense accounts. The absorption credit moves part of that expense into inventory (Dr Inventory, Cr 5600), so profit is not changed at assembly time. The cost type form and the order form say this in plain words.
 - **Tracking.** Cost types can name the expense accounts that hold the actual cost (reporting only, no posting). The absorption report per period shows: absorbed (credits to 5600 from posted orders), actual (debits on the named expense accounts), and the difference. Actual above absorbed is under absorbed, actual below absorbed is over absorbed.
-- **Period end treatment (default, accountant to confirm):** under absorption needs no entry, the unabsorbed part simply stays as period expense. Over absorption leaves a credit in 5600 that exceeds the actual cost, so it is closed with a journal Dr 5600, Cr Cost of Goods Sold, dated the last day of the period. An optional close action in phase 8 builds this journal from the report and needs the post permission and an open period. Material variances (prorating over inventory and cost of goods sold) are out of v1.
+- **Period end treatment (default, accountant to confirm):** under absorption needs no entry, the unabsorbed part simply stays as period expense. Over absorption leaves a credit on the absorbed account that exceeds the actual cost, so it is closed with a journal dated the last day of the period, Dr the `ASSEMBLY_COST_ABSORBED` mapping and Cr the `COST_OF_GOODS_SOLD` mapping. Codes are never hard-coded: 5600 and 5100 are the chart defaults, and an organization may have moved them. An optional close action in phase 8 builds this journal from the report and needs the post permission and an open period. Material variances (prorating over inventory and cost of goods sold) are out of v1.
 - **Audit.** Every absorption line keeps its order, cost type and amount, so any period balance of 5600 can be traced to documents.
+- **Policy is organization configuration (owner direction, 2026-12-07).** Overhead basis and rate, the close workflow and the supported variance treatment are module-owned typed settings, not global constants. The contract, storage shape and enforcement rules are in [COSTING-SETTINGS.md](COSTING-SETTINGS.md). An assembly order snapshots the policy it was posted under, so a mid-period change cannot restate a posted order. The settings can represent the variance treatment; they cannot supply it. The close entry stays blocked until the accountant records D1 and D2 on #479.
 
 ## 10. Reporting and reconciliation
 
@@ -431,6 +432,7 @@ Results (Bot-003, 2026-12-02, PR #535):
 - Additional cost credits Manufacturing Cost Absorbed (5600, contra expense), never cash or payables (Q4).
 - Batches are picked by the assembly service so the genealogy is exact.
 - Only additional cost posts a journal, through a new absorbed mapping key (Q4).
+- Costing policy is organization configuration, not a global constant: basis, rate, mappings, close workflow and the supported variance treatment come from module-owned typed settings (COSTING-SETTINGS.md). The variance journal treatment itself is the accountant's, and no entry posts without it.
 - The order snapshots BOM data. BOM edits never rewrite history.
 - The output table allows several rows, the service allows one.
 - Reversal only while the output is untouched.

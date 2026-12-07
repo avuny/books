@@ -36,6 +36,8 @@ export interface AccountUsage {
   hasLines: boolean
   /** True when an account mapping points at the account. */
   isMapped: boolean
+  /** True when the account is marked as a payment account (cash, bank or clearing). */
+  isPaymentAccount: boolean
 }
 
 /** Omitted: the natural side of the type. Given: a contra account may use the opposite side. */
@@ -118,8 +120,14 @@ export function checkUpdate(args: {
   if (patch.allowPosting === false && usage.hasLines) {
     return violation(Err.ACCOUNT_IN_USE, "An account with journal entries must keep allowing posting")
   }
+  if (patch.allowPosting === false && usage.isPaymentAccount) {
+    return violation(Err.ACCOUNT_IN_USE, "Remove the payment-account mark before stopping postings to this account")
+  }
   if (patch.isActive === false && usage.isMapped) {
     return violation(Err.ACCOUNT_IN_USE, "Map the posting role to another account before deactivating this one")
+  }
+  if (patch.isActive === false && usage.isPaymentAccount) {
+    return violation(Err.ACCOUNT_IN_USE, "Remove the payment-account mark before deactivating this account")
   }
   return null
 }
@@ -133,6 +141,7 @@ export function checkDelete(args: { account: RuleAccount; usage: AccountUsage })
   if (usage.hasChildren) return violation(Err.ACCOUNT_IN_USE, "The account still has child accounts")
   if (usage.hasLines) return violation(Err.ACCOUNT_IN_USE, "The account has journal entries")
   if (usage.isMapped) return violation(Err.ACCOUNT_IN_USE, "The account is mapped to a posting role")
+  if (usage.isPaymentAccount) return violation(Err.ACCOUNT_IN_USE, "The account is marked as a payment account")
   return null
 }
 

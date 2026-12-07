@@ -11,6 +11,7 @@ import type campaignEn from "./locales/campaign/en.json"
 import type customerPaymentEn from "./locales/customer-payment/en.json"
 import type dashboardEn from "./locales/dashboard/en.json"
 import type employeeEn from "./locales/employee/en.json"
+import type expensesEn from "./locales/expenses/en.json"
 import type geoEn from "./locales/geo/en.json"
 import type inventoryAdjustmentEn from "./locales/inventory-adjustment/en.json"
 import type inventoryCostingEn from "./locales/inventory-costing/en.json"
@@ -18,6 +19,7 @@ import type inventoryTransferEn from "./locales/inventory-transfer/en.json"
 import type itemEn from "./locales/item/en.json"
 import type itemCategoryEn from "./locales/item-category/en.json"
 import type leadEn from "./locales/lead/en.json"
+import type leaveEn from "./locales/leave/en.json"
 import type opportunityEn from "./locales/opportunity/en.json"
 import type orgStructureEn from "./locales/org-structure/en.json"
 import type organizationEn from "./locales/organization/en.json"
@@ -61,6 +63,7 @@ type CampaignMessages = typeof campaignEn
 type CustomerPaymentMessages = typeof customerPaymentEn
 type DashboardMessages = typeof dashboardEn
 type EmployeeMessages = typeof employeeEn
+type ExpensesMessages = typeof expensesEn
 type GeoMessages = typeof geoEn
 type InventoryAdjustmentMessages = typeof inventoryAdjustmentEn
 type InventoryCostingMessages = typeof inventoryCostingEn
@@ -68,6 +71,7 @@ type InventoryTransferMessages = typeof inventoryTransferEn
 type ItemMessages = typeof itemEn
 type ItemCategoryMessages = typeof itemCategoryEn
 type LeadMessages = typeof leadEn
+type LeaveMessages = typeof leaveEn
 type OpportunityMessages = typeof opportunityEn
 type OrgStructureMessages = typeof orgStructureEn
 type OrganizationMessages = typeof organizationEn
@@ -119,6 +123,7 @@ declare module "i18next" {
       customerPayment: CustomerPaymentMessages
       dashboard: DashboardMessages
       employee: EmployeeMessages
+      expenses: ExpensesMessages
       geo: GeoMessages
       "inventory-adjustment": InventoryAdjustmentMessages
       inventoryAdjustment: InventoryAdjustmentMessages
@@ -130,6 +135,7 @@ declare module "i18next" {
       "item-category": ItemCategoryMessages
       itemCategory: ItemCategoryMessages
       lead: LeadMessages
+      leave: LeaveMessages
       opportunity: OpportunityMessages
       "org-structure": OrgStructureMessages
       orgStructure: OrgStructureMessages

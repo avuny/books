@@ -20,7 +20,12 @@
     },
     "signOut": "Sign out",
     "signingOut": "Signing out…",
-    "loading": "Loading…"
+    "loading": "Loading…",
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu",
+    "navLabel": "Admin sections",
+    "scrollNavLeft": "Scroll the admin sections left",
+    "scrollNavRight": "Scroll the admin sections right"
   },
   "auth": {
     "signIn": {

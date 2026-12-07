@@ -115,8 +115,8 @@ export function createFakeAccountingRepository(): FakeAccountingRepository {
     async findAccountByCode(orgId, code) {
       return state.accounts.find((a) => a.orgId === orgId && a.code.toLowerCase() === code.trim().toLowerCase()) ?? null
     },
-    async isPaymentAccount() {
-      return false
+    async findPaymentAccountKind() {
+      return null
     },
 
     async findAccountsByIds(orgId, ids) {
@@ -197,6 +197,7 @@ export function createFakeAccountingRepository(): FakeAccountingRepository {
         hasChildren: state.accounts.some((a) => a.orgId === orgId && a.parentId === id),
         hasLines: state.lines.some((l) => l.orgId === orgId && l.accountId === id),
         isMapped: state.mappings.some((m) => m.orgId === orgId && m.accountId === id),
+        isPaymentAccount: false,
       }
     },
 

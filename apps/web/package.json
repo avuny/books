@@ -18,7 +18,8 @@
     "e2e:report": "playwright show-report",
     "api:generate": "orval --config orval.config.ts",
     "sync:i18n": "node --experimental-strip-types scripts/sync-i18n.ts",
-    "sync:i18n:check": "node --experimental-strip-types scripts/sync-i18n.ts --check"
+    "sync:i18n:check": "node --experimental-strip-types scripts/sync-i18n.ts --check",
+    "e2e:captures": "playwright test -c playwright.captures.config.ts"
   },
   "dependencies": {
     "@avuny/contracts": "workspace:*",
