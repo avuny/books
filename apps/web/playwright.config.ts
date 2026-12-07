@@ -23,11 +23,13 @@ export default defineConfig({
   // them failing on the clock alone.
   timeout: 90_000,
   retries: process.env.CI ? 1 : 0,
-  // Two workers per job. Four was tried with the two shards (#700) and the data-import specs fail:
-  // their staging step waits 5s for the server (e2e/support/data-import.ts), which is not enough
-  // when four browsers hammer the same API. Sharding is the lever; the workers wait for the import
-  // step to get cheaper (#644).
-  workers: process.env.CI ? 2 : undefined,
+  // Three workers per job. The cap was two because four browsers on the old two-shard layout
+  // saturated the import staging step, which then waited 5s for "N rows staged" and failed five
+  // data-import specs (#700). That wait is a normal expect on the 90s test timeout now, and the
+  // four shards spread the same load over twice as many runners, so the third worker is tried
+  // here with the retry count as the guard: a spec that needs its retry means the load is still
+  // too high and the number goes back to two (#644).
+  workers: process.env.CI ? 3 : undefined,
   reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : "list",
   use: {
     baseURL: WEB_URL,

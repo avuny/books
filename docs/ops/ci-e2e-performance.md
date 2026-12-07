@@ -191,3 +191,24 @@ node scripts/e2e-shard-plan.mjs --table      # what the next run will look like
 A single spec can exceed a shard's share on its own: `primary-hover.e2e.ts` is 7.7 minutes of one
 file. That is comfortable against a 17-minute share but it caps the shard count, because at eight
 shards the share is 8.5 minutes and one file fills a shard.
+
+## Workers: the third one, tried with four shards
+
+Run 47720025477 on `62697e77` (the first run that carried the grown suite) measured the four shards
+at 15.48, 14.82, 13.43 and 12.15 minutes of job wall time against a 73.6-minute table. Setup is
+about 4.3 minutes of every shard, so the tests themselves are roughly 11.2, 10.5, 9.1 and 7.9
+minutes at two workers each.
+
+That arithmetic is the whole argument for a third worker: an evenly loaded shard carries 73.6/4 =
+18.4 minutes of test work, and at three workers that is 6.1 minutes of tests, so a shard's wall time
+lands near 10.4 minutes and the job fits under 12 with no test changed, skipped or retimed.
+
+The cap was two because four browsers on the old two-shard layout saturated the import staging step:
+five data-import specs died waiting 5 seconds for "N rows staged" (#700). Two things changed since.
+That wait is an ordinary `expect` on the 90-second test timeout, not a 5-second one, and the same
+load now spreads over four runners instead of two. The guard on this change is the retry count, not
+the colour of the run: `retries: 1` in CI hides a spec that had to run twice, so a green run with
+any retried test means the third worker is too much and the number goes back to two.
+
+Measured on this PR: see the comment on it. The prediction to hold the change to is a worst shard of
+about 10.4 minutes with zero retries.
