@@ -230,9 +230,9 @@ Spec: `PLATFORM-ADMIN-SPEC.md`. A1 needs Q15, Q16, Q18, Q23. Docs only so far.
 
 #### Phase A7: Hardening and migration
 - [ ] **A7-01** Dashboard metrics, CSV exports, audit viewer.
-- [~] **A7-02** Separate Postgres role for the platform Worker and read-only grants for the tenant Worker on plan and catalog tables (PAC13), if Q15 is option (a).
+- [~] **A7-02** Separate Postgres role for the platform Worker and read-only grants for the tenant Worker on plan and catalog tables (PAC13), if Q15 is option (a). Written, nothing applied (2026-12-07, Bot-002): `platform_app` in `docs/ops/platform-runbook.md`, `books_app` in `packages/db/ops/books-app-role.sql`, and the read-only check that covers both in `packages/db/ops/role-verify.sql`. Left: the owner runs both role files and points the Workers at the new URLs.
 - [ ] **A7-03** Remove the old `/admin` routes and `platform_role` usage after a parallel-run period (Q19).
-- [ ] **A7-04** Optional network guard (Q17), runbook, secret rotation procedure, backup admin recovery procedure.
+- [~] **A7-04** Optional network guard (Q17), runbook, secret rotation procedure, backup admin recovery procedure. Written (2026-12-07, Bot-002): runbook with DB roles, rotation table and backup admin recovery in `docs/ops/platform-runbook.md`; the guard design in `docs/ops/platform-network-guard.md`, which changes nothing and shows Access does not need a custom domain while an IP allowlist does. Left: Q17's mechanism decision, and the guard itself once the owner picks one.
 - **Gate A7**: old admin removed, security checklist signed by the owner.
 
 #### Phase A8: Landing content editor (needs A2; spec `LANDING-SPEC.md`)
