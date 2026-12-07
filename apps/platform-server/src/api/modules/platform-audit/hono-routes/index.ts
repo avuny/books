@@ -2,6 +2,8 @@ import { createRoute } from "@hono/zod-openapi"
 import { createOpenAPIRouter, handleResult } from "@avuny/hono"
 import { globalErrorResponses } from "@avuny/utils"
 import {
+  PlatformAuditExportQuerySchema,
+  PlatformAuditExportSchema,
   PlatformAuditListQuerySchema,
   PlatformAuditListSchema,
   PlatformAuthErrorCode as AuthCode,
@@ -19,7 +21,10 @@ import {
   type PlatformAuthRouteDeps,
 } from "../../platform-auth/hono-routes/_shared.js"
 import { db as defaultDb } from "../../../db.js"
-import { listPlatformAudit } from "../platform-audit.service.js"
+import {
+  exportPlatformAudit,
+  listPlatformAudit,
+} from "../platform-audit.service.js"
 
 const base = {
   404: jsonError("Not found", [MgmtCode.PERMISSION_DENIED]),
@@ -57,6 +62,33 @@ export const createPlatformAuditRoutes = ({
     handleResult({
       c,
       result: await listPlatformAudit(db, c.req.valid("query")),
+      successStatus: 200 as const,
+      errorMap: platformManagementErrorsHttpMap,
+      moduleName: "platform-audit",
+    })
+  )
+
+  const exportRoute = createRoute({
+    method: "get",
+    path: "/platform-audit-export",
+    operationId: "platformExportAudit",
+    tags: ["platform-audit"],
+    summary: "CSV of the audit log under the list's filters, capped at 5000 rows",
+    middleware: [
+      requireAuth,
+      createRequirePlatformPermission(db, "export:platform-audit"),
+    ] as const,
+    request: { query: PlatformAuditExportQuerySchema },
+    responses: {
+      ...base,
+      200: jsonOk("CSV", PlatformAuditExportSchema),
+    },
+  })
+  router.use(honoPath(exportRoute.path), requireAuth)
+  router.openapi(exportRoute, async (c) =>
+    handleResult({
+      c,
+      result: await exportPlatformAudit(db, c.req.valid("query")),
       successStatus: 200 as const,
       errorMap: platformManagementErrorsHttpMap,
       moduleName: "platform-audit",

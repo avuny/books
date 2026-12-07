@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest"
-import { eq } from "@avuny/db"
+import { eq, inArray } from "@avuny/db"
 import {
   createDraftInvoice,
   issueInvoice,
@@ -580,5 +580,388 @@ describe("bank details setting", () => {
       legalName: "Avuny LLC",
       taxNumber: "123-456",
     })
+  })
+})
+
+/**
+ * A5-01a: when a gateway reports a payment failed, the panel has to be able to say why. The reason
+ * is kept on `payments.meta.providerFailure` and returned on the payment row.
+ */
+describe("failed payments keep the gateway's reason (A5-01a)", () => {
+  it("stores the reason from the event and returns it on the payment row", async () => {
+    const { cookie } = await signInSuperAdmin()
+    const seeded = await seedOrg()
+    try {
+      const { payment } = await seedPending(seeded, `fail-${seeded.tag}-1`)
+      await db
+        .update(payments)
+        .set({ provider: "fake", providerRef: `sess-${seeded.tag}` })
+        .where(eq(payments.id, payment.id))
+      const [ev] = await db
+        .insert(providerEvents)
+        .values({
+          provider: "fake",
+          eventId: `evt-fail-${seeded.tag}`,
+          type: "payment_failed",
+          outcome: "unmatched",
+          payload: {
+            type: "payment_failed",
+            eventId: `evt-fail-${seeded.tag}`,
+            providerPaymentRef: `sess-${seeded.tag}`,
+            occurredAt: new Date().toISOString(),
+            reason: "card_declined: insufficient funds",
+          },
+        })
+        .returning()
+
+      const applied = await post<{ outcome: string }>(
+        `/platform-provider-events/${ev!.id}/replay`,
+        undefined,
+        cookie
+      )
+      expect(applied.status, JSON.stringify(applied.body)).toBe(200)
+      expect(applied.body.data!.outcome).toBe("applied")
+
+      const list = await get<PlatformPaymentList>(
+        "/platform-payments?status=failed",
+        cookie
+      )
+      expect(list.status, JSON.stringify(list.body)).toBe(200)
+      const row = list.body.data!.items.find((i) => i.id === payment.id)
+      expect(row, "the failed payment is listed").toBeTruthy()
+      expect(row!.failureReason).toBe("card_declined: insufficient funds")
+      expect(row!.failedAt).toBeTruthy()
+
+      // The invoice stays open so the buyer can try again.
+      const [inv] = await db
+        .select()
+        .from(invoices)
+        .where(eq(invoices.id, payment.invoiceId))
+      expect(inv!.status).toBe("open")
+    } finally {
+      await db.delete(providerEvents).where(eq(providerEvents.provider, "fake"))
+      await seeded.cleanup()
+    }
+  })
+})
+
+/**
+ * A5-01a: the gateway's failure text is third-party input. It is bounded, flattened and stripped of
+ * credentials on the way in, so neither the stored row nor the API carries a key or a wall of text.
+ */
+describe("provider failure text is bounded and redacted (A5-01a)", () => {
+  it("cuts the reason to 300 characters and redacts a key the gateway echoed back", async () => {
+    const { cookie } = await signInSuperAdmin()
+    const seeded = await seedOrg()
+    try {
+      const { payment } = await seedPending(seeded, `fail-long-${seeded.tag}-1`)
+      await db
+        .update(payments)
+        .set({ provider: "fake", providerRef: `sess2-${seeded.tag}` })
+        .where(eq(payments.id, payment.id))
+      const reason = `card_declined: sk_live_abcd1234efgh5678 token=abc123 ${"padding ".repeat(200)}`
+      const [ev] = await db
+        .insert(providerEvents)
+        .values({
+          provider: "fake",
+          eventId: `evt-fail-long-${seeded.tag}`,
+          type: "payment_failed",
+          outcome: "unmatched",
+          payload: {
+            type: "payment_failed",
+            eventId: `evt-fail-long-${seeded.tag}`,
+            providerPaymentRef: `sess2-${seeded.tag}`,
+            occurredAt: new Date().toISOString(),
+            reason,
+          },
+        })
+        .returning()
+
+      const applied = await post<{ outcome: string }>(
+        `/platform-provider-events/${ev!.id}/replay`,
+        undefined,
+        cookie
+      )
+      expect(applied.status, JSON.stringify(applied.body)).toBe(200)
+      expect(applied.body.data!.outcome).toBe("applied")
+
+      const [row] = await db
+        .select()
+        .from(payments)
+        .where(eq(payments.id, payment.id))
+      const stored = (
+        row!.meta as {
+          providerFailure?: { reason?: string | null; truncated?: boolean }
+        }
+      ).providerFailure
+      expect(stored!.reason!.length).toBeLessThanOrEqual(300)
+      expect(stored!.reason!.endsWith("…")).toBe(true)
+      expect(stored!.truncated).toBe(true)
+      expect(stored!.reason).not.toContain("sk_live_")
+      expect(stored!.reason).not.toContain("abc123")
+      expect(stored!.reason).toContain("[redacted]")
+
+      const list = await get<PlatformPaymentList>(
+        "/platform-payments?status=failed",
+        cookie
+      )
+      expect(list.status, JSON.stringify(list.body)).toBe(200)
+      const dto = list.body.data!.items.find((i) => i.id === payment.id)
+      expect(dto!.failureReason!.length).toBeLessThanOrEqual(300)
+      expect(dto!.failureReason).not.toContain("sk_live_")
+      expect(dto!.failureReason).toContain("[redacted]")
+    } finally {
+      await db.delete(providerEvents).where(eq(providerEvents.provider, "fake"))
+      await seeded.cleanup()
+    }
+  })
+})
+
+/**
+ * A5-01b (PA-R13): the payments list pages server-side with a keyset cursor and searches by
+ * organization name or code, so the panel never loads the whole table.
+ */
+describe("payments list paging and search (A5-01b)", () => {
+  it("pages newest-first with a cursor, searches by organization, and refuses a bad cursor", async () => {
+    const { cookie } = await signInSuperAdmin()
+    const alpha = await seedOrg()
+    const beta = await seedOrg()
+    try {
+      const a1 = await seedPending(alpha, `pg-a1-${alpha.tag}`)
+      const a2 = await seedPending(alpha, `pg-a2-${alpha.tag}`)
+      const b1 = await seedPending(beta, `pg-b1-${beta.tag}`)
+      // Pin createdAt so the keyset order does not depend on how fast the seed ran.
+      const at = (h: number, m: number) =>
+        new Date(Date.UTC(2026, 11, 1, h, m, 0))
+      await db
+        .update(payments)
+        .set({ createdAt: at(9, 0) })
+        .where(eq(payments.id, a1.payment.id))
+      await db
+        .update(payments)
+        .set({ createdAt: at(9, 30) })
+        .where(eq(payments.id, a2.payment.id))
+      await db
+        .update(payments)
+        .set({ createdAt: at(10, 0) })
+        .where(eq(payments.id, b1.payment.id))
+
+      const first = await get<PlatformPaymentList>(
+        "/platform-payments?limit=2",
+        cookie
+      )
+      expect(first.status, JSON.stringify(first.body)).toBe(200)
+      expect(first.body.data!.items.map((i) => i.id)).toEqual([
+        b1.payment.id,
+        a2.payment.id,
+      ])
+      expect(first.body.data!.nextCursor).toBeTruthy()
+
+      const second = await get<PlatformPaymentList>(
+        `/platform-payments?limit=2&cursor=${encodeURIComponent(first.body.data!.nextCursor!)}`,
+        cookie
+      )
+      expect(second.status, JSON.stringify(second.body)).toBe(200)
+      expect(second.body.data!.items.map((i) => i.id)).toEqual([a1.payment.id])
+      expect(second.body.data!.nextCursor).toBeNull()
+
+      const byName = await get<PlatformPaymentList>(
+        `/platform-payments?search=${encodeURIComponent(`Org Test ${alpha.tag}`)}`,
+        cookie
+      )
+      expect(byName.status, JSON.stringify(byName.body)).toBe(200)
+      expect(byName.body.data!.items.map((i) => i.id).sort()).toEqual(
+        [a1.payment.id, a2.payment.id].sort()
+      )
+
+      const byCode = await get<PlatformPaymentList>(
+        `/platform-payments?search=${encodeURIComponent(beta.org.code)}`,
+        cookie
+      )
+      expect(byCode.status, JSON.stringify(byCode.body)).toBe(200)
+      expect(byCode.body.data!.items.map((i) => i.id)).toEqual([b1.payment.id])
+
+      const bad = await get<PlatformPaymentList>(
+        "/platform-payments?cursor=not-a-cursor",
+        cookie
+      )
+      expect(bad.status, JSON.stringify(bad.body)).toBe(422)
+      expect(bad.body.code).toBe("INVALID_CURSOR")
+
+      // A cursor that decodes to a timestamp and a non-uuid id must be refused here, not by
+      // Postgres: an invalid uuid input would surface as a 500.
+      const forged = Buffer.from("2026-12-01T09:00:00.000Z|abc").toString(
+        "base64url"
+      )
+      const forgedRes = await get<PlatformPaymentList>(
+        `/platform-payments?cursor=${forged}`,
+        cookie
+      )
+      expect(forgedRes.status, JSON.stringify(forgedRes.body)).toBe(422)
+      expect(forgedRes.body.code).toBe("INVALID_CURSOR")
+    } finally {
+      await alpha.cleanup()
+      await beta.cleanup()
+    }
+  })
+})
+
+/**
+ * Gate A5: a failed payment and a refund are handled entirely from the panel. The whole flow runs
+ * over the platform routes, the way a support admin would drive it, with no direct database writes
+ * except the gateway events a webhook would have delivered.
+ */
+describe("Gate A5 acceptance (panel only)", () => {
+  it("shows why a payment failed, past-dues the subscription, voids the invoice, refunds once", async () => {
+    const { cookie } = await signInSuperAdmin()
+    const seeded = await seedOrg()
+    const delivered: string[] = []
+    /**
+     * A gateway event as the webhook would have stored it, before it matched anything. The provider
+     * matters: `apply` matches a subscription on both the provider and its reference, so a renewal
+     * event has to name the provider the subscription was created under.
+     */
+    const deliver = async (
+      event: Record<string, unknown>,
+      provider = "fake"
+    ) => {
+      const [row] = await db
+        .insert(providerEvents)
+        .values({
+          provider,
+          eventId: event.eventId as string,
+          type: event.type as string,
+          outcome: "unmatched",
+          payload: event,
+        })
+        .returning()
+      delivered.push(row!.id)
+      return row!
+    }
+    try {
+      // 1. The first invoice is paid, which makes the subscription live.
+      const first = await seedPending(seeded, `gate-${seeded.tag}-1`)
+      await db
+        .update(payments)
+        .set({ provider: "fake", providerRef: `gate-first-${seeded.tag}` })
+        .where(eq(payments.id, first.payment.id))
+      const paid = await post<PlatformPayment>(
+        `/platform-payments/${first.payment.id}/confirm`,
+        {},
+        cookie
+      )
+      expect(paid.status, JSON.stringify(paid.body)).toBe(200)
+      expect(paid.body.data!.status).toBe("succeeded")
+      let [sub] = await db
+        .select()
+        .from(subscriptions)
+        .where(eq(subscriptions.id, seeded.sub.id))
+      expect(sub!.status, "the paid invoice makes the subscription live").toBe(
+        "active"
+      )
+
+      // 2. The renewal's checkout is declined. The panel has to be able to say why.
+      const second = await seedPending(seeded, `gate-${seeded.tag}-2`)
+      await db
+        .update(payments)
+        .set({ provider: "fake", providerRef: `gate-second-${seeded.tag}` })
+        .where(eq(payments.id, second.payment.id))
+      const declined = await deliver({
+        type: "payment_failed",
+        eventId: `evt-gate-checkout-${seeded.tag}`,
+        providerPaymentRef: `gate-second-${seeded.tag}`,
+        occurredAt: new Date().toISOString(),
+        reason: "card_declined: insufficient funds",
+      })
+      const replayed = await post<{ outcome: string }>(
+        `/platform-provider-events/${declined.id}/replay`,
+        undefined,
+        cookie
+      )
+      expect(replayed.status, JSON.stringify(replayed.body)).toBe(200)
+      expect(replayed.body.data!.outcome).toBe("applied")
+
+      const failedList = await get<PlatformPaymentList>(
+        "/platform-payments?status=failed",
+        cookie
+      )
+      expect(failedList.status, JSON.stringify(failedList.body)).toBe(200)
+      const failedRow = failedList.body.data!.items.find(
+        (i) => i.id === second.payment.id
+      )
+      expect(failedRow, "the declined payment is listed as failed").toBeTruthy()
+      expect(failedRow!.failureReason).toBe("card_declined: insufficient funds")
+
+      // 3. The renewal itself failed, so the subscription goes past_due under the policy.
+      const renewal = await deliver(
+        {
+          type: "payment_failed",
+          eventId: `evt-gate-renewal-${seeded.tag}`,
+          providerSubscriptionRef: seeded.sub.providerSubscriptionRef,
+          occurredAt: new Date(Date.now() + 60_000).toISOString(),
+          reason: "card_declined: insufficient funds",
+        },
+        // The subscription's own provider, which the seed sets to manual_transfer.
+        seeded.sub.provider!
+      )
+      const renewalApplied = await post<{ outcome: string }>(
+        `/platform-provider-events/${renewal.id}/replay`,
+        undefined,
+        cookie
+      )
+      expect(renewalApplied.status, JSON.stringify(renewalApplied.body)).toBe(
+        200
+      )
+      expect(renewalApplied.body.data!.outcome).toBe("applied")
+      ;[sub] = await db
+        .select()
+        .from(subscriptions)
+        .where(eq(subscriptions.id, seeded.sub.id))
+      expect(sub!.status, "a failed renewal past-dues the subscription").toBe(
+        "past_due"
+      )
+
+      // 4. The admin voids the invoice the declined payment was for, with a reason.
+      const voided = await post<PlatformInvoice>(
+        `/platform-invoices/${second.inv.id}/void`,
+        { reason: "Declined twice, reissued next period" },
+        cookie
+      )
+      expect(voided.status, JSON.stringify(voided.body)).toBe(200)
+      expect(voided.body.data!.status).toBe("void")
+      expect(voided.body.data!.voidedAt).toBeTruthy()
+
+      // 5. The money that did arrive is refunded once, under a key the admin's client chose.
+      const refundBody = {
+        reason: "Downgraded mid-period",
+        idempotencyKey: `gate-refund-${seeded.tag}`,
+      }
+      const refunded = await post<PlatformPayment>(
+        `/platform-payments/${first.payment.id}/refund`,
+        refundBody,
+        cookie
+      )
+      expect(refunded.status, JSON.stringify(refunded.body)).toBe(200)
+      expect(refunded.body.data).toMatchObject({
+        status: "refunded",
+        refundReason: "Downgraded mid-period",
+      })
+      const again = await post<PlatformPayment>(
+        `/platform-payments/${first.payment.id}/refund`,
+        refundBody,
+        cookie
+      )
+      expect(again.status, JSON.stringify(again.body)).toBe(200)
+      expect(again.body.data!.refundedAt).toBe(refunded.body.data!.refundedAt)
+      expect(again.body.data!.status).toBe("refunded")
+    } finally {
+      // Only the events this case delivered: a provider-wide delete would take the next test's rows
+      // with it, and the renewal event carries the subscription's provider, not the fake one.
+      if (delivered.length > 0)
+        await db
+          .delete(providerEvents)
+          .where(inArray(providerEvents.id, delivered))
+      await seeded.cleanup()
+    }
   })
 })

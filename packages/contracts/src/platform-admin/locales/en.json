@@ -15,7 +15,8 @@
       "templates": "Templates",
       "payments": "Payments",
       "audit": "Audit log",
-      "businessApplications": "Business applications"
+      "businessApplications": "Business applications",
+      "dashboard": "Dashboard"
     },
     "signOut": "Sign out",
     "signingOut": "Signing out…",
@@ -485,7 +486,25 @@
       "until": "until",
       "limits": "Resolved limits",
       "noLimits": "No snapshot yet.",
-      "usageNote": "Usage against limits is not shown yet."
+      "usageNote": "Counts are account level: active members, monthly documents and stored bytes. A limit with no counter is a cap, not a running total.",
+      "limitsCapOnly": "cap only, no counter",
+      "limitsUsed": "{{used}} used",
+      "limitsUsedMonth": "{{used}} used in {{period}}",
+      "timeline": "Subscription timeline",
+      "noTimeline": "Nothing recorded yet.",
+      "timelineNote": "Newest first. Taken from the subscription's own timestamps and the platform audit log; a period end that has not arrived yet is not on it.",
+      "events": {
+        "subscription_created": "Subscription created",
+        "trial_used": "Trial used",
+        "trial_ended": "Trial ended",
+        "period_started": "Billing period started",
+        "past_due": "Payment past due",
+        "canceled": "Subscription canceled",
+        "org_plan_assigned": "Plan assigned",
+        "org_trial_extended": "Trial extended",
+        "org_override_set": "Override granted",
+        "org_override_removed": "Override removed"
+      }
     },
     "actions": {
       "title": "Back office actions",
@@ -500,7 +519,12 @@
       "overrideSet": "Override saved.",
       "removeOverride": "Remove override",
       "chooseOverride": "Choose an override",
-      "overrideRemoved": "Override removed."
+      "overrideRemoved": "Override removed.",
+      "suspend": "Suspend organization",
+      "unsuspend": "Lift suspension",
+      "suspendNote": "Suspension is for fraud or abuse only, never for a money problem. The owner keeps their data and sees a notice.",
+      "suspended": "Organization suspended.",
+      "unsuspended": "Suspension lifted."
     }
   },
   "users": {
@@ -623,7 +647,9 @@
       "canceling": "canceling",
       "canceled": "canceled",
       "expired": "expired"
-    }
+    },
+    "export": "Export CSV",
+    "exporting": "Preparing…"
   },
   "templates": {
     "title": "Notification templates",
@@ -650,7 +676,12 @@
     "system": "System",
     "details": "Before and after",
     "newer": "Newer",
-    "older": "Older"
+    "older": "Older",
+    "from": "From date",
+    "to": "To date",
+    "export": "Export CSV",
+    "exporting": "Preparing…",
+    "exportNote": "Same filters as the list, up to 5000 rows. Dates are your own local days."
   },
   "payments": {
     "title": "Payments",
@@ -674,6 +705,7 @@
     "confirmed": "Payment confirmed.",
     "rejected": "Payment rejected.",
     "refundReason": "Reason for refund",
+    "failureReason": "Gateway failure reason",
     "refund": "Record refund",
     "refunded": "Refund recorded.",
     "refundNote": "Records the refund in the ledger only. Send the money back from the bank or the gateway dashboard yourself; the subscription is not changed.",
@@ -825,5 +857,28 @@
       "submit": "Publish version",
       "lastFailed": "The last publish attempt failed:"
     }
+  },
+  "dashboard": {
+    "title": "Dashboard",
+    "description": "Counts from the platform's own tables, so manual-transfer customers count like everyone else.",
+    "mrr": "Monthly recurring revenue",
+    "activeSubscriptions": "Subscriptions by plan",
+    "trials": "Trials",
+    "trialsRunning": "Running",
+    "trialsEnded": "Ended in 30 days",
+    "trialsConverted": "Converted",
+    "churn": "Churn, 30 days",
+    "churnEnded": "Ended",
+    "churnBase": "Live at window start",
+    "churnRate": "Rate",
+    "failedPayments": "Failed payments, 7 days",
+    "renewals": "Renewals, next 30 days",
+    "renewalsNext": "Next",
+    "jobs": "Jobs failing",
+    "jobsNone": "No job is failing.",
+    "providerEvents": "Provider events waiting",
+    "providerEventsOldest": "Oldest",
+    "none": "Nothing to show.",
+    "error": "Could not load the dashboard."
   }
 }

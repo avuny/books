@@ -6,6 +6,8 @@ import {
   PlatformChangeSubscriptionSchema,
   PlatformResumeSubscriptionSchema,
   PlatformSubscriptionErrorCode as Code,
+  PlatformSubscriptionExportQuerySchema,
+  PlatformSubscriptionExportSchema,
   PlatformSubscriptionListQuerySchema,
   PlatformSubscriptionListSchema,
   PlatformSubscriptionParamsSchema,
@@ -32,6 +34,7 @@ import { db as defaultDb } from "../../../db.js"
 import {
   cancelSubscription,
   changeSubscriptionPlan,
+  exportPlatformSubscriptions,
   listPlatformSubscriptions,
   resumeSubscription,
 } from "../platform-subscription.service.js"
@@ -85,6 +88,30 @@ export const createPlatformSubscriptionRoutes = ({
     handleResult({
       c,
       result: await listPlatformSubscriptions(db, c.req.valid("query")),
+      ...opts,
+    })
+  )
+
+  // A7-01c: gated on read:platform-subscription, the same key as the list. The registry has no
+  // separate export action for subscriptions; see the plan on #157.
+  const exportRoute = createRoute({
+    method: "get",
+    path: "/platform-subscriptions-export",
+    operationId: "platformExportSubscriptions",
+    tags: ["platform-subscription"],
+    summary: "CSV of the subscription list under the screen's filters, capped at 5000 rows",
+    middleware: need("read:platform-subscription"),
+    request: { query: PlatformSubscriptionExportQuerySchema },
+    responses: {
+      ...base,
+      200: jsonOk("CSV", PlatformSubscriptionExportSchema),
+    },
+  })
+  router.use(honoPath(exportRoute.path), requireAuth)
+  router.openapi(exportRoute, async (c) =>
+    handleResult({
+      c,
+      result: await exportPlatformSubscriptions(db, c.req.valid("query")),
       ...opts,
     })
   )

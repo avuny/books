@@ -60,11 +60,11 @@ Same ids as README section 5. Defaults apply until the owner answers.
 | Q2 | DECIDED: block when cost cannot be determined, cost integrity enforced centrally for all stock-in | decided | owner, 2026-11-27 (WhatsApp) |
 | Q3 | DECIDED: implement weighted average first, no FIFO fallback, assembly reuses the central engine | decided | owner, 2026-11-27 (WhatsApp) |
 | Q4 | DECIDED: Manufacturing Cost Absorbed 5600, contra expense, variance tracking and period end treatment | decided | owner, 2026-11-27 (WhatsApp) |
-| Q5 | DECIDED: one warehouse per order, stock moves by transfer first | decided | owner, 2026-12-01 (WhatsApp wamid.HBgMMjAxMDI3MTAyNjgzFQIAEhggQUNGNjVEMzQ0NERFMzMwN0VBQTc3MDE4RjNEQjA1QkYA via main) |
-| Q6 | DECIDED: output expiry from shelf life, capped by the earliest component expiry, user may shorten | decided | owner, 2026-12-01 (WhatsApp wamid.HBgMMjAxMDI3MTAyNjgzFQIAEhggQUNGNjVEMzQ0NERFMzMwN0VBQTc3MDE4RjNEQjA1QkYA via main) |
+| Q5 | DECIDED: one warehouse per order, stock moves by transfer first | decided | owner, 2026-12-01 (his verified WhatsApp message via main) |
+| Q6 | DECIDED: output expiry from shelf life, capped by the earliest component expiry, user may shorten | decided | owner, 2026-12-01 (his verified WhatsApp message via main) |
 | Q7 | No service items as components | **DECIDED** (owner, 2026-12-02) | no service lines; packaging stays stock items, labor/packing/overhead are cost types |
 | Q9 | DECIDED: reverse only when the whole output is untouched, disassembly is a separate future document | decided | owner, 2026-11-27 (WhatsApp) |
-| Q10 | DECIDED: assembly date today or earlier, open period; **"today" judged in the organization's time zone, never UTC** (owner's build note) | decided | owner, 2026-12-01 (WhatsApp wamid.HBgMMjAxMDI3MTAyNjgzFQIAEhggQUNGNjVEMzQ0NERFMzMwN0VBQTc3MDE4RjNEQjA1QkYA via main) |
+| Q10 | DECIDED: assembly date today or earlier, open period; **"today" judged in the organization's time zone, never UTC** (owner's build note) | decided | owner, 2026-12-01 (his verified WhatsApp message via main) |
 | Q14 | Role defaults: inventory roles can post | **DECIDED** (owner, 2026-12-02) | confirmed; server-enforced, posted assemblies never directly editable or deletable, corrections via reversal |
 Q8, Q11, Q12, Q13: see README section 5. Q8 and Q12 are decided (owner, 2026-12-01): output available by default with a per-order quarantine switch later, and the Labor/Overhead seed confirmed. Q11 and Q13 are decided (owner, 2026-12-02): no BOM versioning, orders keep an immutable snapshot of BOM lines, quantities, units and cost info at draft time with BOM changes in the audit log; posting never updates the item's default cost_price, actual cost is recorded and estimated versus last actual cost stays available for reporting.
 
@@ -92,7 +92,7 @@ Q8, Q11, Q12, Q13: see README section 5. Q8 and Q12 are decided (owner, 2026-12-
 | 2026-12-04 | P8-02 / S5 | CI and screenshot review on #718 | Typecheck, unit, both API integration suites and both web e2e shards green. 32 screenshots inspected (four screens, en/ar, light/dark, desktop and 390px). The review caught cost per unit rendering as 0.00 because the endpoint sends minor units with 6 decimals of a minor unit; fixed with a lib test and an e2e assertion on the real amount. |
 
 ## Owner decision record (2026-12-01)
-Owner reply (WhatsApp wamid.HBgMMjAxMDI3MTAyNjgzFQIAEhggQUNGNjVEMzQ0NERFMzMwN0VBQTc3MDE4RjNEQjA1QkYA, 2026-12-01 06:11 EET): "All defaults: 5a 6a 8a 10a 12a". The options below were offered in the questions sent 2026-11-30 14:03 EET (WhatsApp wamid.HBgMMjAxMDI3MTAyNjgzFQIAERgSRTVFNzI4QjhGODI3NTFBMUVFAA and the two messages after it). Letters map to the exact option text:
+Owner reply (his verified WhatsApp message, 2026-12-01 06:11 EET): "All defaults: 5a 6a 8a 10a 12a". The options below were offered in the questions sent 2026-11-30 14:03 EET (his verified WhatsApp message and the two messages after it). Letters map to the exact option text:
 | Q | Question | Chosen option (exact text) | Rejected |
 |---|---|---|---|
 | Q5 | One warehouse per assembly order, or components from several warehouses? | (a) One warehouse per order: transfer stock first, simpler costing and genealogy. Build: R7. | (b) Several warehouses per order |

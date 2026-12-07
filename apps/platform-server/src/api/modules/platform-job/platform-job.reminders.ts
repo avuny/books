@@ -30,7 +30,10 @@ const reminderParams = (defaults: number[]) =>
 const daysUntil = (to: Date, now: Date) =>
   Math.ceil((to.getTime() - now.getTime()) / DAY_MS)
 
-async function ownerEmail(db: DB, orgId: string): Promise<string | null> {
+export async function ownerEmail(
+  db: DB,
+  orgId: string
+): Promise<string | null> {
   const [row] = await db
     .select({ email: userIdentifiers.value })
     .from(organizationUsers)

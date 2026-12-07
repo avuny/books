@@ -3,7 +3,9 @@ import { organizationEntitlementOverrides } from "@avuny/db"
 import { z } from "@avuny/zod"
 import { recomputeEntitlements, runLifecycleSweep } from "@avuny/entitlements"
 import { senderFromEnv } from "../platform-notification/platform-notification.sender.js"
+import { createMaintenanceJobs } from "./platform-job.maintenance.js"
 import { createReminderJobs } from "./platform-job.reminders.js"
+import { createUsageJobs } from "./platform-job.usage.js"
 import {
   createJobRegistry,
   type JobDefinition,
@@ -61,4 +63,6 @@ export const platformJobRegistry = createJobRegistry([
   lifecycleSweep,
   overrideExpiry,
   ...createReminderJobs(() => senderFromEnv()),
+  ...createUsageJobs(() => senderFromEnv()),
+  ...createMaintenanceJobs(),
 ])

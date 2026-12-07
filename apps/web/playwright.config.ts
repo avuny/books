@@ -22,6 +22,13 @@ export default defineConfig({
   // pass 30s under load, which is Playwright's default. 90s keeps the assertion signal and stops
   // them failing on the clock alone.
   timeout: 90_000,
+  // Assertions wait 15s instead of Playwright's 5s default. The 5s was the real cause of the one
+  // spec that failed its first attempt in every run and passed on the retry: the HR expense
+  // advance journey waits for a page heading after a sign-in, and on a cold Vite server with two
+  // workers that navigation takes longer than 5s (#897). A retry hid it, so the suite was green
+  // while the journey never passed first time. The test timeout stays 90s; only the wait before
+  // an assertion is allowed to call a page slow.
+  expect: { timeout: 15_000 },
   retries: process.env.CI ? 1 : 0,
   // Two workers per job. Four was tried with the two shards (#700) and the data-import specs fail:
   // their staging step waits 5s for the server (e2e/support/data-import.ts), which is not enough

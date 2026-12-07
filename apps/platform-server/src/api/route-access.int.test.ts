@@ -32,6 +32,7 @@ import { PLATFORM_NOTIFICATION_ROUTE_ACCESS } from "./modules/platform-notificat
 import { PLATFORM_SUBSCRIPTION_ROUTE_ACCESS } from "./modules/platform-subscription/platform-subscription.permissions.js"
 import { PLATFORM_PAYMENT_ROUTE_ACCESS } from "./modules/platform-payment/platform-payment.permissions.js"
 import { PLATFORM_AUDIT_ROUTE_ACCESS } from "./modules/platform-audit/platform-audit.permissions.js"
+import { PLATFORM_DASHBOARD_ROUTE_ACCESS } from "./modules/platform-dashboard/platform-dashboard.permissions.js"
 import { PLATFORM_USER_ROUTE_ACCESS } from "./modules/platform-user/platform-user.permissions.js"
 import { PLATFORM_SEED_CHANGE_ROUTE_ACCESS } from "./modules/platform-seed-change/platform-seed-change.permissions.js"
 import { PLATFORM_PLAN_ROUTE_ACCESS } from "./modules/platform-plan/platform-plan.permissions.js"
@@ -199,6 +200,7 @@ const ROUTE_ACCESS: Record<string, PlatformRouteAccess> = {
   ...PLATFORM_SUBSCRIPTION_ROUTE_ACCESS,
   ...PLATFORM_PAYMENT_ROUTE_ACCESS,
   ...PLATFORM_AUDIT_ROUTE_ACCESS,
+  ...PLATFORM_DASHBOARD_ROUTE_ACCESS,
 }
 
 const ADMIN_ID = "11111111-1111-4111-8111-111111111111"
@@ -264,6 +266,25 @@ const REQUESTS: Record<
     body: { key: "denied_clone", name: "Denied clone" },
   },
   "GET /platform-registry": { method: "GET", path: "/platform-registry" },
+  "GET /platform-module-overrides": {
+    method: "GET",
+    path: "/platform-module-overrides",
+  },
+  "PUT /platform-module-overrides": {
+    method: "PUT",
+    path: "/platform-module-overrides",
+    body: {
+      module: "sales",
+      nameEn: "Sales",
+      nameAr: null,
+      descriptionEn: null,
+      descriptionAr: null,
+    },
+  },
+  "DELETE /platform-module-overrides/{module}": {
+    method: "DELETE",
+    path: "/platform-module-overrides/sales",
+  },
   "GET /payment-providers": { method: "GET", path: "/payment-providers" },
   "POST /payment-providers": {
     method: "POST",
@@ -289,6 +310,10 @@ const REQUESTS: Record<
     method: "GET",
     path: "/platform-jobs/override.expiry/runs",
   },
+  "GET /platform-subscriptions-export": {
+    method: "GET",
+    path: "/platform-subscriptions-export",
+  },
   "GET /platform-subscriptions": {
     method: "GET",
     path: "/platform-subscriptions",
@@ -310,6 +335,12 @@ const REQUESTS: Record<
   },
   "GET /platform-payments": { method: "GET", path: "/platform-payments" },
   "GET /platform-audit": { method: "GET", path: "/platform-audit" },
+  "GET /platform-dashboard": { method: "GET", path: "/platform-dashboard" },
+  "GET /platform-audit-export": {
+    method: "GET",
+    path: "/platform-audit-export",
+  },
+
   "POST /platform-payments/{paymentId}/confirm": {
     method: "POST",
     path: `/platform-payments/${ROLE_ID}/confirm`,
@@ -422,6 +453,16 @@ const REQUESTS: Record<
     method: "POST",
     path: `/platform-organizations/${ROLE_ID}/overrides/remove`,
     body: { key: "module.sales", reason: "denied" },
+  },
+  "POST /platform-organizations/{orgId}/suspend": {
+    method: "POST",
+    path: `/platform-organizations/${ROLE_ID}/suspend`,
+    body: { reason: "denied" },
+  },
+  "POST /platform-organizations/{orgId}/unsuspend": {
+    method: "POST",
+    path: `/platform-organizations/${ROLE_ID}/unsuspend`,
+    body: { reason: "denied" },
   },
   "GET /platform-organizations": {
     method: "GET",

@@ -9,6 +9,7 @@ import {
   PlatformOrganizationErrorCode as Code,
   PlatformOrganizationListQuerySchema,
   PlatformOrganizationListSchema,
+  PlatformOrganizationStatusChangeSchema,
   PlatformAssignPlanSchema,
   PlatformExtendTrialSchema,
   PlatformOrganizationParamsSchema,
@@ -38,6 +39,8 @@ import {
   listOrganizations,
   removeOrgOverride,
   setOrgOverride,
+  suspendOrganization,
+  unsuspendOrganization,
 } from "../platform-organization.service.js"
 
 const errorMap = {
@@ -225,6 +228,51 @@ export const createPlatformOrganizationRoutes = ({
     handleResult({
       c,
       result: await removeOrgOverride(
+        db,
+        c.get("platformAdmin"),
+        c.req.valid("param").orgId,
+        c.req.valid("json"),
+        getRequestContext(c)
+      ),
+      ...opts,
+    })
+  )
+
+  const suspend = action({
+    path: "/platform-organizations/{orgId}/suspend",
+    operationId: "platformSuspendOrganization",
+    summary: "Suspend an organization for fraud or abuse, with a reason",
+    permission: "suspend:platform-organization",
+    schema: PlatformOrganizationStatusChangeSchema,
+  })
+  router.use(honoPath(suspend.path), requireAuth)
+  router.openapi(suspend, async (c) =>
+    handleResult({
+      c,
+      result: await suspendOrganization(
+        db,
+        c.get("platformAdmin"),
+        c.req.valid("param").orgId,
+        c.req.valid("json"),
+        getRequestContext(c)
+      ),
+      ...opts,
+    })
+  )
+
+  const unsuspend = action({
+    path: "/platform-organizations/{orgId}/unsuspend",
+    operationId: "platformUnsuspendOrganization",
+    summary:
+      "Lift a suspension; the access state returns to what the subscription implies",
+    permission: "suspend:platform-organization",
+    schema: PlatformOrganizationStatusChangeSchema,
+  })
+  router.use(honoPath(unsuspend.path), requireAuth)
+  router.openapi(unsuspend, async (c) =>
+    handleResult({
+      c,
+      result: await unsuspendOrganization(
         db,
         c.get("platformAdmin"),
         c.req.valid("param").orgId,

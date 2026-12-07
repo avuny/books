@@ -17,6 +17,23 @@ const Field = ({ label, value }: { label: string; value: React.ReactNode }) => (
   </div>
 )
 
+/**
+ * Timeline event codes with a word on this screen. The audit actions carry their own verbs, so a
+ * code added by a later slice shows as its raw code until a label is added here.
+ */
+const EVENT_LABELS: Record<string, string> = {
+  subscription_created: "organizations.detail.events.subscription_created",
+  trial_used: "organizations.detail.events.trial_used",
+  trial_ended: "organizations.detail.events.trial_ended",
+  period_started: "organizations.detail.events.period_started",
+  past_due: "organizations.detail.events.past_due",
+  canceled: "organizations.detail.events.canceled",
+  org_plan_assigned: "organizations.detail.events.org_plan_assigned",
+  org_trial_extended: "organizations.detail.events.org_trial_extended",
+  org_override_set: "organizations.detail.events.org_override_set",
+  org_override_removed: "organizations.detail.events.org_override_removed",
+}
+
 /** One organization: members, subscription, modules, overrides, limits (A4-01). Read only. */
 export function OrganizationDetail({ orgId }: { orgId: string }) {
   const { t } = useTranslation("platform-admin")
@@ -39,6 +56,10 @@ export function OrganizationDetail({ orgId }: { orgId: string }) {
     )
   }
   const day = (v: string | null) => (v ? v.slice(0, 10) : null)
+  const eventLabel = (event: string) => {
+    const key = EVENT_LABELS[event]
+    return key ? t(key as never) : event
+  }
 
   return (
     <div className="space-y-6">
@@ -151,6 +172,38 @@ export function OrganizationDetail({ orgId }: { orgId: string }) {
 
       <section className="space-y-2">
         <h2 className="text-sm font-medium">
+          {t("organizations.detail.timeline")}
+        </h2>
+        {o.timeline.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            {t("organizations.detail.noTimeline")}
+          </p>
+        ) : (
+          <ol className="space-y-2 border-l pl-4">
+            {o.timeline.map((e) => (
+              <li key={`${e.at}-${e.event}`} className="text-sm">
+                <div className="flex flex-wrap items-baseline gap-2">
+                  <span className="text-xs text-muted-foreground tabular-nums">
+                    {day(e.at)}
+                  </span>
+                  <span>{eventLabel(e.event)}</span>
+                </div>
+                {e.detail && (
+                  <div className="text-xs text-muted-foreground">
+                    {e.detail}
+                  </div>
+                )}
+              </li>
+            ))}
+          </ol>
+        )}
+        <p className="text-xs text-muted-foreground">
+          {t("organizations.detail.timelineNote")}
+        </p>
+      </section>
+
+      <section className="space-y-2">
+        <h2 className="text-sm font-medium">
           {t("organizations.detail.modules")}
         </h2>
         {o.modules.length === 0 ? (
@@ -210,6 +263,22 @@ export function OrganizationDetail({ orgId }: { orgId: string }) {
               <li key={l.key}>
                 <span className="font-mono text-xs">{l.key}</span> ={" "}
                 {String(l.value)}
+                {l.used === null ? (
+                  <span className="ml-2 text-xs text-muted-foreground">
+                    {t("organizations.detail.limitsCapOnly")}
+                  </span>
+                ) : (
+                  <span className="ml-2 text-xs text-muted-foreground">
+                    {l.usedPeriod
+                      ? t("organizations.detail.limitsUsedMonth", {
+                          used: l.used,
+                          period: l.usedPeriod,
+                        })
+                      : t("organizations.detail.limitsUsed", {
+                          used: l.used,
+                        })}
+                  </span>
+                )}
               </li>
             ))}
           </ul>
@@ -221,6 +290,7 @@ export function OrganizationDetail({ orgId }: { orgId: string }) {
 
       <OrganizationActions
         orgId={orgId}
+        status={o.status}
         overrideKeys={o.overrides.map((x) => x.key)}
       />
     </div>

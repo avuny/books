@@ -15,4 +15,8 @@ export const PLATFORM_ORGANIZATION_ROUTE_ACCESS: Record<
     "override:platform-organization",
   "POST /platform-organizations/{orgId}/overrides/remove":
     "override:platform-organization",
+  "POST /platform-organizations/{orgId}/suspend":
+    "suspend:platform-organization",
+  "POST /platform-organizations/{orgId}/unsuspend":
+    "suspend:platform-organization",
 } as const

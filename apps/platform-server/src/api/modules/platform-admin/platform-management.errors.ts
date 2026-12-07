@@ -209,6 +209,18 @@ export const platformOrganizationErrorsHttpMap = {
     statusCode: 409,
     responseMessage: "The organization already has a live subscription",
   },
+  [PlatformOrganizationErrorCode.ORGANIZATION_SUSPENDED]: {
+    statusCode: 409,
+    responseMessage: "The organization is already suspended",
+  },
+  [PlatformOrganizationErrorCode.ORGANIZATION_NOT_SUSPENDED]: {
+    statusCode: 409,
+    responseMessage: "The organization is not suspended",
+  },
+  [PlatformOrganizationErrorCode.ORGANIZATION_CLOSED]: {
+    statusCode: 409,
+    responseMessage: "The organization is closed",
+  },
 } as const
 
 /** HTTP mapping for tenant user screens (A4-03). */
@@ -314,6 +326,10 @@ export const platformTemplateErrorsHttpMap = {
 
 /** HTTP mapping for payment review (A5-02). */
 export const platformPaymentErrorsHttpMap = {
+  [PlatformPaymentErrorCode.INVALID_CURSOR]: {
+    statusCode: 422,
+    responseMessage: "Invalid cursor",
+  },
   [PlatformPaymentErrorCode.PAYMENT_NOT_FOUND]: {
     statusCode: 404,
     responseMessage: "Payment not found",

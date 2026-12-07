@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthedRouteImport } from './routes/_authed'
 import { Route as AcceptInviteRouteImport } from './routes/accept-invite'
 import { Route as SignInRouteImport } from './routes/sign-in'
+import { Route as AuthedDashboardRouteImport } from './routes/_authed/dashboard'
 import { Route as AuthedAdminsIndexRouteImport } from './routes/_authed/admins/index'
 import { Route as AuthedAdminsAdminIdRouteImport } from './routes/_authed/admins/$adminId'
 import { Route as AuthedAuditIndexRouteImport } from './routes/_authed/audit/index'
@@ -52,6 +53,11 @@ const SignInRoute = SignInRouteImport.update({
   id: '/sign-in',
   path: '/sign-in',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AuthedDashboardRoute = AuthedDashboardRouteImport.update({
+  id: '/dashboard',
+  path: '/dashboard',
+  getParentRoute: () => AuthedRoute,
 } as any)
 const AuthedAdminsIndexRoute = AuthedAdminsIndexRouteImport.update({
   id: '/admins/',
@@ -163,6 +169,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/accept-invite': typeof AcceptInviteRoute
   '/sign-in': typeof SignInRoute
+  '/dashboard': typeof AuthedDashboardRoute
   '/admins/$adminId': typeof AuthedAdminsAdminIdRoute
   '/business-applications/$applicationId': typeof AuthedBusinessApplicationsApplicationIdRoute
   '/organizations/$orgId': typeof AuthedOrganizationsOrgIdRoute
@@ -188,6 +195,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/accept-invite': typeof AcceptInviteRoute
   '/sign-in': typeof SignInRoute
+  '/dashboard': typeof AuthedDashboardRoute
   '/admins/$adminId': typeof AuthedAdminsAdminIdRoute
   '/business-applications/$applicationId': typeof AuthedBusinessApplicationsApplicationIdRoute
   '/organizations/$orgId': typeof AuthedOrganizationsOrgIdRoute
@@ -215,6 +223,7 @@ export interface FileRoutesById {
   '/_authed': typeof AuthedRouteWithChildren
   '/accept-invite': typeof AcceptInviteRoute
   '/sign-in': typeof SignInRoute
+  '/_authed/dashboard': typeof AuthedDashboardRoute
   '/_authed/admins/$adminId': typeof AuthedAdminsAdminIdRoute
   '/_authed/business-applications/$applicationId': typeof AuthedBusinessApplicationsApplicationIdRoute
   '/_authed/organizations/$orgId': typeof AuthedOrganizationsOrgIdRoute
@@ -242,6 +251,7 @@ export interface FileRouteTypes {
     | '/'
     | '/accept-invite'
     | '/sign-in'
+    | '/dashboard'
     | '/admins/$adminId'
     | '/business-applications/$applicationId'
     | '/organizations/$orgId'
@@ -267,6 +277,7 @@ export interface FileRouteTypes {
     | '/'
     | '/accept-invite'
     | '/sign-in'
+    | '/dashboard'
     | '/admins/$adminId'
     | '/business-applications/$applicationId'
     | '/organizations/$orgId'
@@ -293,6 +304,7 @@ export interface FileRouteTypes {
     | '/_authed'
     | '/accept-invite'
     | '/sign-in'
+    | '/_authed/dashboard'
     | '/_authed/admins/$adminId'
     | '/_authed/business-applications/$applicationId'
     | '/_authed/organizations/$orgId'
@@ -351,6 +363,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/sign-in'
       preLoaderRoute: typeof SignInRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_authed/dashboard': {
+      id: '/_authed/dashboard'
+      path: '/dashboard'
+      fullPath: '/dashboard'
+      preLoaderRoute: typeof AuthedDashboardRouteImport
+      parentRoute: typeof AuthedRoute
     }
     '/_authed/admins/': {
       id: '/_authed/admins/'
@@ -496,6 +515,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthedRouteChildren {
+  AuthedDashboardRoute: typeof AuthedDashboardRoute
   AuthedAdminsAdminIdRoute: typeof AuthedAdminsAdminIdRoute
   AuthedBusinessApplicationsApplicationIdRoute: typeof AuthedBusinessApplicationsApplicationIdRoute
   AuthedOrganizationsOrgIdRoute: typeof AuthedOrganizationsOrgIdRoute
@@ -519,6 +539,7 @@ interface AuthedRouteChildren {
 }
 
 const AuthedRouteChildren: AuthedRouteChildren = {
+  AuthedDashboardRoute: AuthedDashboardRoute,
   AuthedAdminsAdminIdRoute: AuthedAdminsAdminIdRoute,
   AuthedBusinessApplicationsApplicationIdRoute:
     AuthedBusinessApplicationsApplicationIdRoute,

@@ -65,7 +65,7 @@ That is 14 keys for a sale, 4 more to undo one, and the receipt needs `read:cust
 
 ## 4. What a server-only POS capability would bypass
 
-Owner relay recorded on #681 (10:11 EET) says the shape is one narrow, server-only POS orchestration capability. It is a GitHub comment on a shared account, so I treat it as a recorded relay; POS-08 still needs his explicit answer. Evidence on what such a path replaces:
+The owner has decided (directive on #788, comment 7465631245, 2026-12-06, confirming the 2026-12-05 10:11 EET relay recorded on #682, comment 7434702370): the shape is one narrow, server-only POS orchestration capability. Evidence on what such a path replaces:
 
 | Check today | Where | If the document services stop checking | Must be re-checked inside the POS path |
 |---|---|---|---|
@@ -80,16 +80,18 @@ Owner relay recorded on #681 (10:11 EET) says the shape is one narrow, server-on
 | Idempotency scope | org + key (F5) | Unchanged | Bind the key to cashier and register, include them in the hash |
 | Exposure | n/a | The capability must not be callable for arbitrary Sales APIs | Typed, non-serializable context, accepted only from the POS orchestrator, with a test that proves it |
 
-## 5. Recommendation for POS-08 (for the owner)
+## 5. Recommendation for POS-08 and the owner's answer
 
-Recommend the narrow, typed, server-only POS operation capability (POS SPEC 6.2, option 2), for these reasons from the evidence:
+Owner decision (relayed 2026-12-05 10:11 EET, confirmed by directive on #788, 2026-12-06): the narrow, server-only POS orchestration capability, the option this audit recommended. The interim alternative below (explicit underlying keys plus F4 fix) is superseded.
+
+The recommendation was the narrow, typed, server-only POS operation capability (POS SPEC 6.2, option 2), for these reasons from the evidence:
 
 1. The alternative needs 14 to 18 keys per cashier (section 2), among them reverse and post keys that let the same person reverse any invoice or payment in the organization, outside POS. Every new Sales key widens the till.
 2. The current design already fails silently when a key is missing (F4), so the explicit-permission option is the one that needs F4 fixed anyway.
 3. The pieces a cashier must not control, price, discount, tax, register and branch, are not enforced at all today (F3, F6) and cannot be expressed by Sales permissions.
 
-Conditions that go with the recommendation: all rows of section 4 re-checked inside the path; the capability never reachable from request input; a security test set (cashier without the POS key cannot sell; POS key without Sales keys can sell only through the POS route; the capability cannot create arbitrary documents; cross-tenant; compensation failure surfaces; replay by another cashier is rejected). Interim, if the owner prefers to wait: keep explicit underlying keys, document the 14 plus 4 list in role setup, and fix F4 first.
-Nothing here is implemented. #682 stays behind this answer and #660.
+Conditions that go with the decision: all rows of section 4 re-checked inside the path; the capability never reachable from request input; a security test set (cashier without the POS key cannot sell; POS key without Sales keys can sell only through the POS route; the capability cannot create arbitrary documents; cross-tenant; compensation failure surfaces; replay by another cashier is rejected).
+Nothing here is implemented. #682 implementation stays behind B0–B3 branch chain acceptance (#657 to #660).
 
 ## 6. Readiness by platform
 
@@ -104,13 +106,13 @@ Nothing here is implemented. #682 stays behind this answer and #660.
 | Need | Owner | State |
 |---|---|---|
 | Shared member branch scope and server enforcement | #660 (Operational Branches B3) | Open |
-| POS permission boundary | #682 (P1), POS-08 owner decision | Not started, blocked on #660 and the decision |
+| POS permission boundary | #682 (P1); cashier authorization decided 2026-12-06 | Documentation and test design in progress; implementation blocked on the B0–B3 chain |
 | Register master, shift lifecycle | #683, #684 | Not started |
 | Shared tender and settlement | #686, Treasury | Not started |
 | Returns and refunds | #687, Sales Returns #162 | Phase 1 merged (#802 + #804, migration 0093); posting/reversal and any POS refund path still absent |
 | Mode shell | #622, #624 | Blocked on #736 |
 
-Next safe phase after the owner answers: P1 (#682) for the permission boundary and F4, F3 fixes; P2 and P3 follow #660. No code can start before the answer.
+Next safe phase: P1 (#682) capability-boundary documentation and test design now (the cashier authorization decision is made, 2026-12-06); implementation of the permission boundary and the F4/F3 fixes starts after the B0–B3 branch chain (#657 to #660) is accepted. P2 and P3 follow #660.
 
 ## 8. Not verified
 

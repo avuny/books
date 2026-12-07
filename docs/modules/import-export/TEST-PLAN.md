@@ -52,7 +52,7 @@ Rule: every phase adds tests before its gate; no phase gate passes on manual che
 | AC26 | int: forced internal failures return generic message, no stack (`import-error.int.test.ts`) | 4 |
 | AC27 | int: second job on same `lock_key` while PROCESSING returns `IMPORT_LOCKED` (`import-lock.int.test.ts`) | 4 |
 | AC28 | int: remove permission mid-job, next advance sets PAUSED `PERMISSION_REVOKED` | 4 |
-| AC29 | perf: 50,000 row export, checksum equals independently computed hash | 15 (CSV first in 5 at 5,000) |
+| AC29 | int: 50,000-row CSV export, checksum equals independently computed hash (`export-large.int.test.ts`); Worker-limit part unmeasured | 15 (CSV first in 5 at 5,000) |
 | AC30 | CI docs check: PROGRESS.md and REGISTRY row updated in each phase PR (reviewer checklist) | all |
 
 Added with owner decisions (2026-11-28): permission matrix per entity key (`import:<entity>`, `export:<entity>`, with and without the entity write or read permission, phases 1, 4, 7); item SKU and barcode (uniqueness per org, case-insensitive SKU, leading zeros, match order and `IMPORT_MATCH_CONFLICT`, phases 0 and 7); XLSX read and write (phases 2 and 5).

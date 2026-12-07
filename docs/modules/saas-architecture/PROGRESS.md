@@ -201,38 +201,38 @@ Spec: `PLATFORM-ADMIN-SPEC.md`. A1 needs Q15, Q16, Q18, Q23. Docs only so far.
   - [x] storage (migration 0045), resolver, tenant sidebar applies it, platform API (list, set, remove, audited)
   - [x] editor UI in the admin app (label en/ar, icon, order, hidden, reset)
   - [x] group reassignment (#354)
-  - [ ] module name and description overrides
+  - [x] module name and description overrides (migration 0096, platform API, admin screen: #844)
 - [x] **A3-03** Change request flow for default grants: diff view and exported seed patch, nothing applied silently.
   - [x] pure diff, effective-permission delta and patch export (contracts), storage (migration 0046), platform API (list, create, export, close, audited)
   - [x] admin app screen (Role defaults: per-role grants, propose, diff, export patch, close)
 - **Gate A3**: an override shows up in the tenant sidebar and is reversible; no permission was removed by any UI action.
 
 #### Phase A4: Organizations, users, subscriptions (needs S5)
-- [~] **A4-01** Organization list and detail: plan, usage vs limits, module states, subscription timeline (PA-R13, PA-R14). List, search, status filter, keyset pagination and read-only detail done 2026-11-29 (Bot-002); usage vs limits counters and subscription timeline still open.
-- [~] **A4-02** Organization actions: assign plan, overrides with reason and expiry, extend trial, suspend (audited).
+- [x] **A4-01** Organization list and detail: plan, usage vs limits, module states, subscription timeline (PA-R13, PA-R14). List, search, status filter, keyset pagination and read-only detail done 2026-11-29 (Bot-002); usage beside the limits (#862) and the subscription timeline (#863) landed 2026-12-06, closing the slice.
+- [x] **A4-02** Organization actions: assign plan, overrides with reason and expiry, extend trial, suspend (audited). Done 2026-12-06: plan assignment, overrides with reason and expiry, trial extension, and suspend/unsuspend (#865), each audited, proven end to end by the Gate A4 acceptance flow (#866).
 - [x] **A4-03** Tenant users screens, migrated from the old `/admin` routes (suspend, reactivate, revoke sessions).
 - [x] **A4-04** Subscriptions list and detail with cancel, resume, change.
 - **Gate A4**: support can look up a customer and fix a plan issue without database access.
 
 #### Phase A5: Payments and provider events (needs S6)
-- [ ] **A5-01** Payments, invoices, refunds with reasons and idempotency (PA-R12).
+- [x] **A5-01** Payments, invoices, refunds with reasons and idempotency (PA-R12). On dev: payments list with a status filter, confirm or reject a manual transfer with a reason, refund with a reason and a client idempotency key (ledger only), CSV export and per-currency metrics; invoices list and void with a reason. 2026-12-06 (Bot-002): the gateway's failure reason is kept on the payment (`meta.providerFailure`) and returned on the payment row, and the line shows only when the gateway gave one; the text is third-party input, so it is bounded to 300 characters, flattened to one line and stripped of credential-shaped text on the way in (`sanitizeFailureReason` in `packages/entitlements/src/billing/provider-failure.ts`), and the ledger payload view caps long strings the same way; the list pages with a keyset cursor on `(createdAt, id)` and searches by organization name or code (PA-R13). Proven at the route level by the Gate A5 acceptance case below. One item is still open and tracked here and on #155: mapping each gateway's own failure text onto the event (Stripe `last_payment_error.message`, Paymob's transaction failure message) with a test per gateway, which waits on the owner's provider accounts (AC12/AC13).
 - [x] **A5-02** Manual bank transfer confirmation flow.
 - [x] **A5-04** Payment gateways screen: enable or disable per environment, countries and currencies, order, credential status and rotation (Q25).
-- [~] **A5-03** (viewer with redaction and replay of failed or unmatched events done) Provider event ledger viewer with safe replay and secret redaction (PA-R11, PAC12).
-- **Gate A5**: a failed payment and a refund are handled entirely from the panel in staging.
+- [x] **A5-03** Provider event ledger viewer with safe replay and secret redaction (PA-R11, PAC12). Done 2026-12-06 (Bot-002 verification): the payments screen lists the ledger with an outcome filter, shows each payload with the secret redacted server-side (`redact.ts`), and offers replay for failed and unmatched events only, under `replay:platform-provider-event`.
+- **Gate A5**: a failed payment and a refund are handled entirely from the panel in staging. Proven at the route level on dev, 2026-12-06 (Bot-002), by `platform-payment.routes.int.test.ts` > "Gate A5 acceptance (panel only)": a confirmed payment makes the subscription live, a declined checkout fails the payment and the panel returns the gateway's reason, a failed renewal moves the subscription to `past_due`, the admin voids the failed invoice with a reason, and the money that arrived is refunded once under its idempotency key with a repeat that changes nothing. The gate itself stays open until the staging leg runs against real gateways, which waits on the owner's provider accounts (AC12/AC13).
 
 #### Phase A6: Jobs and reminders (dispatcher can start after A1)
 - [x] **A6-01** Tick dispatcher, `scheduled_jobs`, runs, locks, parameter validation (PAC9).
-- [~] **A6-02** Built-in jobs from PLATFORM-ADMIN-SPEC 7.2 (those whose dependencies exist), each idempotent. Done: lifecycle sweep, override.expiry, trial.ending_reminder, subscription.renewal_reminder, payment.failed_dunning (2026-11-30: `payment.failed` template at configured day offsets after the failure, until grace ends; steps and link are job parameters in the admin app). Left: usage.limit_warning, entitlement.drift_check, provider.reconcile, invite.cleanup (need payments or usage data).
+- [~] **A6-02** Built-in jobs from PLATFORM-ADMIN-SPEC 7.2 (those whose dependencies exist), each idempotent. Done: lifecycle sweep, override.expiry, trial.ending_reminder, subscription.renewal_reminder, payment.failed_dunning (2026-11-30: `payment.failed` template at configured day offsets after the failure, until grace ends; steps and link are job parameters in the admin app), and `usage.limit_warning` (2026-12-07, Bot-002: a daily job that reads the organization's real usage counters, warns the owner once per period per limit at or over the job's percentage through the `usage.limit_warning` template, and skips limits it has no counter for). Left: entitlement.drift_check and invite.cleanup, both unblocked next; provider.reconcile, which waits on the owner's provider accounts (same prerequisite as AC12/AC13); and subscription.period_end_changes, which waits on the Q20 plan-versioning migration.
 - [x] **A6-03** Templates with variables, preview, test send, locale choice, notification log (PAC10).
 - [x] **A6-04** Jobs screens: list, enable, schedule, parameters, run now, history, failures on the dashboard.
 - **Gate A6**: a trial-ending reminder reaches a staging owner exactly once, in the right language.
 
 #### Phase A7: Hardening and migration
 - [ ] **A7-01** Dashboard metrics, CSV exports, audit viewer.
-- [~] **A7-02** Separate Postgres role for the platform Worker and read-only grants for the tenant Worker on plan and catalog tables (PAC13), if Q15 is option (a).
+- [~] **A7-02** Separate Postgres role for the platform Worker and read-only grants for the tenant Worker on plan and catalog tables (PAC13), if Q15 is option (a). Written, nothing applied (2026-12-07, Bot-002): `platform_app` in `docs/ops/platform-runbook.md`, `books_app` in `packages/db/ops/books-app-role.sql`, and the read-only check that covers both in `packages/db/ops/role-verify.sql`. Left: the owner runs both role files and points the Workers at the new URLs.
 - [ ] **A7-03** Remove the old `/admin` routes and `platform_role` usage after a parallel-run period (Q19).
-- [ ] **A7-04** Optional network guard (Q17), runbook, secret rotation procedure, backup admin recovery procedure.
+- [~] **A7-04** Optional network guard (Q17), runbook, secret rotation procedure, backup admin recovery procedure. Written (2026-12-07, Bot-002): runbook with DB roles, rotation table and backup admin recovery in `docs/ops/platform-runbook.md`; the guard design in `docs/ops/platform-network-guard.md`, which changes nothing and shows Access does not need a custom domain while an IP allowlist does. Left: Q17's mechanism decision, and the guard itself once the owner picks one.
 - **Gate A7**: old admin removed, security checklist signed by the owner.
 
 #### Phase A8: Landing content editor (needs A2; spec `LANDING-SPEC.md`)

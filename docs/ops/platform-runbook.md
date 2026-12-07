@@ -27,6 +27,8 @@ SELECT has_table_privilege('platform_app', 'public.payment_providers', 'INSERT')
 ```
 It must return `t`. If a table was created by a different role than the one that set the default privileges, grant on it by hand.
 
+The full check is `packages/db/ops/role-verify.sql`: read-only SELECTs, safe on production, ten blocks covering both roles, ownership, sequences, default privileges, schema CREATE and the append-only triggers on the audit table. Run blocks 1 and 2 before applying either role file, and all of them after every migration batch. Each block says what an all-clear looks like; anything else is the finding.
+
 ### Books runtime role (optional hardening, PAC13)
 Today the Books Worker connects with the owner role, so it could write plan tables. `packages/db/ops/books-app-role.sql` prepares a separate `books_app` role: tenant data read and write, plans and catalog read only, platform admin tables no access. Nothing runs it automatically. It has not been applied anywhere, and the SQL was written from the schema, not run.
 
@@ -61,5 +63,5 @@ Rule for later migrations: a new platform or catalog table must be added to the 
 
 ## Known gaps
 - No key versioning for `PLATFORM_TOTP_ENC_KEY`. Worth building before the key ever needs rotating.
-- No network allow-list for the admin app (Q17 chose none at first).
+- No network allow-list for the admin app (Q17 chose none at first). `platform-network-guard.md` sets out what each mechanism needs and what the owner has to decide; it changes nothing on its own.
 - Old `/admin` removal (A7-03) is not done.

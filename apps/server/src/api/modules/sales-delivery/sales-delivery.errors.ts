@@ -19,6 +19,7 @@ export const salesDeliveryErrorsHttpMap = {
   SALES_DELIVERY_INSUFFICIENT_STOCK: { statusCode: 409, responseMessage: "Not enough stock to deliver this quantity" },
   SALES_DELIVERY_COST_UNAVAILABLE: { statusCode: 409, responseMessage: "The cost of the delivered goods could not be worked out" },
   SALES_DELIVERY_ALREADY_INVOICED: { statusCode: 409, responseMessage: "The delivery is already on a posted invoice. Reverse the invoice first" },
+  SALES_DELIVERY_HAS_RETURNS: { statusCode: 409, responseMessage: "A posted return gives goods back from this delivery. Reverse the return first" },
   SALES_DELIVERY_POSTING_FAILED: { statusCode: 409, responseMessage: "Posting the delivery to stock or accounting failed" },
   SALES_DELIVERY_PROJECTION_CONFLICT: { statusCode: 409, responseMessage: "Stock quantities changed while posting. Please try again" },
   SALES_DELIVERY_NUMBER_TAKEN: { statusCode: 409, responseMessage: "Could not allocate a delivery number. Please try again" },

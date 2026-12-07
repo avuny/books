@@ -216,7 +216,7 @@ A plan change, add-on removal or override expiry can remove a feature while the 
 
 ## 8a. Owner rules on plan content (2026-12-03)
 
-Source: Khaled, WhatsApp 2026-12-03 21:26 Cairo, relayed by Main (wamid `HBgMMjAxMTI4NjYzNjYzFQIAEhggQUM3RDNDN0U5MUNFOUNDQTM2OEExQTcxNzY0MTZEMTgA`).
+Source: Khaled, WhatsApp 2026-12-03 21:26 Cairo, relayed by Main (his verified message).
 
 - CRM and HR (`crm`, `hr_core`, `hr_leave` and the modules that depend on them) are included on Pro and Max. They are not on Free or Starter. The plan content is editable data in the admin app.
 - The 14-day free trial enables every module and every feature, whatever the target plan.

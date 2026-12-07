@@ -18,6 +18,7 @@ export const PlatformPaymentErrorCode = {
   EVENT_NOT_FOUND: "EVENT_NOT_FOUND",
   EVENT_NOT_REPLAYABLE: "EVENT_NOT_REPLAYABLE",
   BANK_DETAILS_INVALID: "BANK_DETAILS_INVALID",
+  INVALID_CURSOR: "INVALID_CURSOR",
 } as const
 export type PlatformPaymentErrorCode =
   (typeof PlatformPaymentErrorCode)[keyof typeof PlatformPaymentErrorCode]
@@ -44,6 +45,13 @@ export const PlatformPaymentSchema = z.object({
   transferReference: z.string().nullable(),
   proofFileKey: z.string().nullable(),
   rejectReason: z.string().nullable(),
+  /**
+   * What the gateway said when it failed the payment (`payments.meta.providerFailure.reason`),
+   * bounded and stripped of credentials before it is stored (A5-01a).
+   */
+  failureReason: z.string().max(300).nullable(),
+  /** When the gateway reported the failure, ISO. */
+  failedAt: z.string().nullable(),
   refundReason: z.string().nullable(),
   refundedAt: z.string().nullable(),
   reviewedAt: z.string().nullable(),
@@ -53,7 +61,11 @@ export type PlatformPayment = z.infer<typeof PlatformPaymentSchema>
 
 export const PlatformPaymentListQuerySchema = z.object({
   status: z.enum(PLATFORM_PAYMENT_STATUSES).optional(),
+  /** Organization name or code, matched case-insensitively. */
+  search: z.string().trim().max(100).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(50),
+  /** Keyset cursor from the previous page; PA-R13: lists page server-side, never unbounded. */
+  cursor: z.string().max(200).optional(),
 })
 export type PlatformPaymentListQuery = z.infer<
   typeof PlatformPaymentListQuerySchema
@@ -61,6 +73,8 @@ export type PlatformPaymentListQuery = z.infer<
 
 export const PlatformPaymentListSchema = z.object({
   items: z.array(PlatformPaymentSchema),
+  /** Pass back as `cursor` for the next page; null on the last page. */
+  nextCursor: z.string().nullable(),
 })
 export type PlatformPaymentList = z.infer<typeof PlatformPaymentListSchema>
 

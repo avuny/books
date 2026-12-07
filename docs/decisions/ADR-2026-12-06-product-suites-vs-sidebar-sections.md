@@ -5,7 +5,7 @@
 | Status | Accepted |
 | Date | 2026-12-06 |
 | Owner | Khaled |
-| Owner confirmation | WhatsApp, 2026-12-06 11:17 EET, item 5 of the owner's morning answers, `wamid.HBgMMjAxMTI4NjYzNjYzFQIAEhggQUMwQkQxOUUzOEMyRURGN0JDNUZGOUI5OEY0NzI3NjgA`. Confirmed outside the repository; recorded here so the decision does not rest on an unverified comment. |
+| Owner confirmation | WhatsApp, 2026-12-06 11:17 EET, item 5 of the owner's morning answers, his verified message. Confirmed outside the repository; recorded here so the decision does not rest on an unverified comment. |
 | Related | [Business Applications ADR](./ADR-2026-12-05-business-applications.md), [Business Applications SPEC](../modules/business-applications/SPEC.md), #836, #733, #689 |
 
 ## Context
