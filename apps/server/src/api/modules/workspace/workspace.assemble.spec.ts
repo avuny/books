@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest"
-import type { AppModuleCatalogEntry, AppWidgetCatalogEntry } from "@avuny/contracts"
+import {
+  APP_MODULE_CATALOG,
+  type AppModuleCatalogEntry,
+  type AppWidgetCatalogEntry,
+} from "@avuny/contracts"
 import {
   assembleAssignedApplications,
   type AssembleWorkspaceInput,
@@ -14,7 +18,8 @@ const moduleEntry = (
   description: { en: "", ar: "" },
   icon: "box",
   route: "/" + key.replace(".", "/"),
-  modules: ["inventory"],
+  // Resource module keys, as the real catalog carries them (`item`, `sales_order`).
+  modules: ["item"],
   permissionKeys: ["read:" + key],
   ...overrides,
 })
@@ -61,13 +66,44 @@ const input = (overrides: Partial<AssembleWorkspaceInput> = {}): AssembleWorkspa
   moduleCatalog: [
     moduleEntry("inventory.items"),
     moduleEntry("inventory.units"),
-    moduleEntry("sales.orders", { modules: ["sales"] }),
+    moduleEntry("sales.orders", { modules: ["sales_order"] }),
   ],
   widgetCatalog: [widgetEntry("stock", { requiredFeatures: ["feature.stock"] })],
   ...overrides,
 })
 
 describe("assemble the per-mode workspace input (P5, #736)", () => {
+  it("reads the real catalog's resource modules as product modules for entitlement", () => {
+    // The catalog's own keys are namespaced by resource (`general.items`), not by mode.
+    const realModules = [
+      { versionSectionId: "s-row-1", moduleKey: "general.items", sortOrder: 0 },
+      { versionSectionId: "s-row-1", moduleKey: "general.units", sortOrder: 1 },
+    ]
+    const entitled = assembleAssignedApplications(
+      input({ moduleCatalog: APP_MODULE_CATALOG, modules: realModules, widgets: [] })
+    )
+    const items = entitled[0]!.modes[0]!.sections
+      .flatMap((section) => section.destinations)
+      .find((destination) => destination.key === "general.items")
+    // `general.items` composes the `item` resource module, which belongs to the `inventory` product.
+    expect(items?.entitled).toBe(true)
+
+    // A registry module key is not a product module: enabling `item` alone entitles nothing, which is
+    // the mistake this test exists to catch.
+    const wrongKey = assembleAssignedApplications(
+      input({
+        moduleCatalog: APP_MODULE_CATALOG,
+        modules: realModules,
+        widgets: [],
+        moduleStates: { item: "enabled" } as never,
+      })
+    )
+    const notEntitled = wrongKey[0]!.modes[0]!.sections
+      .flatMap((section) => section.destinations)
+      .find((destination) => destination.key === "general.items")
+    expect(notEntitled?.entitled).toBe(false)
+  })
+
   it("maps module assignments through the catalog, in stored order", () => {
     const [application] = assembleAssignedApplications(input())
     expect(application!.applicationKey).toBe("general-business")

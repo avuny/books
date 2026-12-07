@@ -1,6 +1,7 @@
 import {
   APP_MODULE_CATALOG,
   APP_WIDGET_CATALOG,
+  MODULE_LIST,
   type AppModuleCatalogEntry,
   type AppWidgetCatalogEntry,
 } from "@avuny/contracts"
@@ -76,6 +77,29 @@ export interface AssembleWorkspaceInput {
   widgetCatalog?: readonly AppWidgetCatalogEntry[]
 }
 
+/**
+ * The catalog names resource modules (`item`, `sales_order`); entitlement is per product module
+ * (`inventory`, `sales`). This is the same mapping `productOfDestination` uses, read once here.
+ */
+const productOfModuleKey = new Map<string, ProductModuleKey>(
+  MODULE_LIST.map((module) => [module.key as string, module.spec.product] as [string, ProductModuleKey])
+)
+
+/**
+ * The product modules a destination needs. A genuinely multi-product page declares them in
+ * `products`; otherwise they follow from the resource modules the catalog entry composes.
+ */
+const productsOf = (entry: AppModuleCatalogEntry): ProductModuleKey[] =>
+  entry.products && entry.products.length > 0
+    ? [...entry.products]
+    : [
+        ...new Set(
+          entry.modules
+            .map((module) => productOfModuleKey.get(module))
+            .filter((product): product is ProductModuleKey => Boolean(product))
+        ),
+      ]
+
 const bySortOrder = <T extends { sortOrder: number }>(a: T, b: T) => a.sortOrder - b.sortOrder
 
 const moduleEntitled = (
@@ -138,7 +162,7 @@ export function assembleAssignedApplications(
                   route: entry?.route ?? "",
                   permissionKeys: [...(entry?.permissionKeys ?? [])],
                   catalogReady: Boolean(entry),
-                  entitled: entry ? moduleEntitled(entry.modules, input.moduleStates) : false,
+                  entitled: entry ? moduleEntitled(productsOf(entry), input.moduleStates) : false,
                 }
               })
               // A module the catalog retired has no route to open, so it is not a destination.
