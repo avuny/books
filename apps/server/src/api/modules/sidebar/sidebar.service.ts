@@ -61,7 +61,11 @@ const OPTIONS = SIDEBAR_TREE.flatMap((heading) =>
 /** The cheapest public system plan that includes a module, for the upgrade prompt. */
 const planIncluding = (module: ProductModuleKey): string | undefined =>
   [...SYSTEM_PLANS]
-    .filter((plan) => plan.isPublic && plan.modules.includes(module))
+    .filter(
+      (plan) =>
+        plan.isPublic &&
+        (plan.modules as readonly ProductModuleKey[]).includes(module)
+    )
     .sort((a, b) => a.tier - b.tier)[0]?.name
 
 export interface SidebarServiceDeps {
