@@ -15,6 +15,7 @@ import { PLATFORM_SEED_CHANGE_ROUTE_ACCESS } from "./modules/platform-seed-chang
 import { PLATFORM_PLAN_ROUTE_ACCESS } from "./modules/platform-plan/platform-plan.permissions.js"
 import { PLATFORM_SITE_ROUTE_ACCESS } from "./modules/platform-site/platform-site.permissions.js"
 import { PLATFORM_PLAN_MARKETING_ROUTE_ACCESS } from "./modules/platform-plan-marketing/platform-plan-marketing.permissions.js"
+import { PLATFORM_SITE_PUBLIC_ROUTE_ACCESS } from "./modules/platform-site/platform-site.public.permissions.js"
 import { PLATFORM_BUSINESS_APPLICATION_ROUTE_ACCESS } from "./modules/platform-business-application/platform-business-application.permissions.js"
 import { PLATFORM_ROLE_ROUTE_ACCESS } from "./modules/platform-role/platform-role.permissions.js"
 
@@ -37,6 +38,7 @@ const ROUTE_ACCESS: Record<string, string> = {
   ...PLATFORM_PLAN_ROUTE_ACCESS,
   ...PLATFORM_SITE_ROUTE_ACCESS,
   ...PLATFORM_PLAN_MARKETING_ROUTE_ACCESS,
+  ...PLATFORM_SITE_PUBLIC_ROUTE_ACCESS,
   ...PLATFORM_BUSINESS_APPLICATION_ROUTE_ACCESS,
   ...PLATFORM_REGISTRY_ROUTE_ACCESS,
   ...PLATFORM_SEED_CHANGE_ROUTE_ACCESS,
