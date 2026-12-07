@@ -701,6 +701,13 @@
       "when": 1796617460154,
       "tag": "0099_purchase_receipt_runs",
       "breakpoints": true
+    },
+    {
+      "idx": 100,
+      "version": "7",
+      "when": 1796623815200,
+      "tag": "0100_site_content",
+      "breakpoints": true
     }
   ]
 }
