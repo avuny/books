@@ -205,12 +205,14 @@ describe("sidebarService.getForUser, module gating (lead SPEC §B)", () => {
   function buildWithModules(
     granted: string[],
     crmState: ModuleState,
-    rows = leadRows
+    rows = leadRows,
+    overrides: Partial<Record<"crm" | "inventory", ModuleState>> = {}
   ) {
     const repository = { listActiveCatalog: vi.fn(async () => rows) }
     const modules: SidebarModuleGate = {
       getModuleStates: vi.fn(async (_orgId: string) => ({
         crm: crmState,
+        ...overrides,
       })),
     }
     const service = createSidebarService({
@@ -221,16 +223,17 @@ describe("sidebarService.getForUser, module gating (lead SPEC §B)", () => {
     return { service, modules }
   }
 
-  it("hides the lead option (and its heading) when crm is locked", async () => {
+  it("shows the lead option marked locked when crm is locked, because crm is showLocked", async () => {
     const { service, modules } = buildWithModules(
       ["read:lead", "read:item"],
       "locked"
     )
     const data = unwrap(await service.getForUser(input))
-    expect(data.map((h) => h.name)).toEqual(["inventory"])
-    expect(data.flatMap((h) => h.options.map((o) => o.name))).toEqual([
-      "item",
-    ])
+    expect(data.map((h) => h.name)).toEqual(["crm", "inventory"])
+    const lead = data
+      .flatMap((h) => h.options)
+      .find((o) => o.name === "lead")
+    expect(lead?.locked).toEqual({ module: "crm", plan: "Pro" })
     expect(modules.getModuleStates).toHaveBeenCalledWith("org1")
   })
 
