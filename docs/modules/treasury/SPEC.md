@@ -154,7 +154,7 @@ Existing Payment Account kind values are cash and bank. Treasury needs a broader
 
 The kind describes the operational account, not the payment method. A clearing account is not automatically a bank account and must not be shown as available cash. It may not qualify as cash or cash equivalent under accounting policy.
 
-Do not change the existing payment_accounts.kind enum/check casually. First trace all code paths that assume only cash/bank and define a compatibility migration. The accounting posting contract must know which account kind is eligible for a particular payment method and direction.
+Do not change the existing payment_accounts.kind text column or its check constraint (`ck_payment_account_kind`) casually. First trace all code paths that assume only cash/bank and define a compatibility migration. The accounting posting contract must know which account kind is eligible for a particular payment method and direction.
 
 ### 2.6 Payment methods and providers
 
