@@ -89,6 +89,7 @@ Legend: [ ] todo · [~] in progress · [x] done · [!] blocked · [-] not applic
 | POS-06 | Payment method is distinct from settlement account | Baseline | Treasury owns country/method/account semantics |
 | POS-07 | Dedicated POS business authorization required | Decided (owner, relayed 2026-12-05, confirmed 2026-12-06) | One narrow, server-only POS orchestration capability, not a bundle of broad Sales create/post keys; organization membership, Sales entitlement, branch/register/shift restrictions and all business rules keep applying |
 | POS-08 | Refunds depend on Sales Return and money-out workflow | Baseline | Do not bypass stock, credit-note or payment rules |
+| POS-09 | Server-authoritative price, promotions as stored rules, manual discounts off by default, channel policies over one shared engine, server-resolved tax, deterministic rounding | Decided (owner, 2026-12-07, #801 comment 7474158904) | Full text on #801; recorded as SPEC POS-11 to POS-16; slice 1 (price authority and rejection) in PR #921 |
 
 > Decision IDs are per-document: this log and the SPEC.md decision log are numbered independently, so POS-01 to POS-08 do not align across the files. The cashier authorization decision is POS-07 here and POS-08 in SPEC.md; POS-08 here is refunds (= SPEC POS-10). Cross-issue shorthand must name the file.
 
@@ -105,6 +106,7 @@ None.
 | 2026-12-04 | Card setup | pos-sale.setup.ts and Payment Account implementation | Card Clearing is a system-managed asset/payment account; settlement batches/fees remain future work |
 | 2026-12-04 | Documentation | SPEC, plan, progress and test plan authored | Documentation only; no code/schema/API or tests changed |
 | 2026-12-05 | POS P0 audit (#681) | Read-only trace of pos-sale engine, ports, repository, service, routes, contracts, document-service permission checks, module gate, roles; see [AUDIT-P0.md](./AUDIT-P0.md) | 11 findings recorded (F1 to F11); no code changed; POS-08 pending owner |
+| 2026-12-07 | POS money decisions (#801) | Owner decision comment 7474158904; slice 1 PR #921 (server price authority, conflict/discount/tax rejection, 13 unit cases green locally) | Price/discount/tax questions closed; tax classification (Agent-008) and #914 settings design remain open |
 | 2026-12-06 | POS-07 cashier authorization decision | Owner directive on #788 (comment 7465631245), restating the 2026-12-05 10:11 EET relay recorded on #682 (comment 7434702370) | Decided: one narrow, server-only POS orchestration capability; PROGRESS, SPEC and AUDIT-P0 reconciled; no code changed |
 
 ## Related work

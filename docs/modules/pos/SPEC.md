@@ -414,6 +414,12 @@ See IMPLEMENTATION-PLAN.md. Implementation is gated by:
 | POS-08 | POS business permission is separate from mode access | Decided (owner, 2026-12-06): one narrow, server-only POS orchestration capability (section 6.2 option 2); membership, Sales entitlement, branch/register/shift and business rules still apply |
 | POS-09 | Cash count is not a sale or receipt | Only physical variance/movement posts |
 | POS-10 | Refunds use original sale and approved Sales Return/refund services | No destructive edits |
+| POS-11 | Selling price is database-authoritative; cashiers never enter, edit or override it | Owner 2026-12-07 (#801): server resolves from stored item/unit prices; conflicts rejected; no price fallback |
+| POS-12 | Promotions are stored, system-managed rules applied automatically | Owner 2026-12-07 (#801): cashier never types a promotional discount; stacking/priority defaults documented for review, not invented |
+| POS-13 | Manual cashier discounts are an organization feature, off by default | Owner 2026-12-07 (#801): per-channel policy, permission, org-configured cap, reason/approval and audit when enabled |
+| POS-14 | POS, Fast Sale and Sales Orders run channel policies over one shared pricing engine | Owner 2026-12-07 (#801): no per-module pricing copies |
+| POS-15 | Tax is server-resolved through the Tax module and org configuration | Owner 2026-12-07 (#801): no silent zero; configuration error when unresolvable; inclusive/exclusive and receipt format are org settings; display never disables tax |
+| POS-16 | Server calculation and one deterministic rounding policy are authoritative | Owner 2026-12-07 (#801): conflicting client monetary values rejected, no tolerance; idempotency hash covers server-resolved values |
 
 ## 15. External product-pattern references
 
