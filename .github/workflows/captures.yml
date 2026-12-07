@@ -1,0 +1,121 @@
+name: UI captures
+
+# The screenshot job for the UI review rule (2026-12-03, #479): a UI PR does not merge without
+# inspected screenshots in English and Arabic, light and dark, desktop and mobile. It runs the
+# real app against the real test database the e2e job already uses, and uploads the images as an
+# artifact, so a reviewer opens one link instead of asking for a local environment or a deploy.
+
+on:
+  pull_request:
+    paths:
+      - "apps/web/**"
+      - "apps/platform-web/**"
+      - "apps/server/**"
+      - "apps/platform-server/**"
+      - "packages/**"
+      - ".github/workflows/captures.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  tenant-app:
+    name: Tenant app screenshots
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: Start the test database
+        run: docker compose -f apps/server/docker-compose.test.yml up -d --wait
+
+      # Same build order as the e2e job: the server imports the built workspace packages, and the
+      # web app needs the generated API client.
+      - run: pnpm --filter "@avuny/books-server^..." build
+      - run: pnpm --filter @avuny/books-server build
+      - run: pnpm --filter @avuny/books-web api:generate
+
+      - name: Cache Playwright browsers
+        id: pw-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - name: Install Playwright browsers
+        if: steps.pw-cache.outputs.cache-hit != 'true'
+        run: pnpm --filter @avuny/books-web exec playwright install --with-deps chromium
+      - name: Install Playwright system dependencies
+        if: steps.pw-cache.outputs.cache-hit == 'true'
+        run: pnpm --filter @avuny/books-web exec playwright install-deps chromium
+
+      - name: Capture every screen in every combination
+        run: pnpm --filter @avuny/books-web exec playwright test -c playwright.captures.config.ts
+
+      - name: Upload the screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-captures-tenant-app
+          path: apps/web/captures/
+          retention-days: 14
+
+  back-office:
+    name: Back office screenshots
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: Start the test database
+        run: docker compose -f apps/server/docker-compose.test.yml up -d --wait
+
+      # The books API still builds first: its reset CLI is what applies the shared migrations the
+      # platform tables live in, so the back office has a schema to sign in against.
+      - run: pnpm --filter "@avuny/books-server^..." build
+      - run: pnpm --filter @avuny/books-server build
+      - name: Build the platform API (also writes its OpenAPI document)
+        run: pnpm --filter @avuny/platform-server build
+      - name: Reset the test database
+        run: pnpm --filter @avuny/books-server test:db:reset
+      - run: pnpm --filter @avuny/platform-web api:generate
+
+      - name: Cache Playwright browsers
+        id: pw-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - name: Install Playwright browsers
+        if: steps.pw-cache.outputs.cache-hit != 'true'
+        run: pnpm --filter @avuny/platform-web exec playwright install --with-deps chromium
+      - name: Install Playwright system dependencies
+        if: steps.pw-cache.outputs.cache-hit == 'true'
+        run: pnpm --filter @avuny/platform-web exec playwright install-deps chromium
+
+      - name: Capture every screen
+        run: pnpm --filter @avuny/platform-web exec playwright test -c playwright.captures.config.ts
+
+      - name: Upload the screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-captures-back-office
+          path: apps/platform-web/captures/
+          retention-days: 14
