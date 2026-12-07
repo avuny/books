@@ -66,6 +66,7 @@ const NAV_ITEMS = [
     permission: "read:platform-permission-catalog",
     labelKey: "shell.nav.roleDefaults",
   },
+  { to: "/site/versions", permission: "read:platform-site", labelKey: "shell.nav.site" },
 ] as const
 
 /**

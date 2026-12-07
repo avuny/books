@@ -30,6 +30,7 @@ import { Route as AuthedPlansPricingRouteImport } from './routes/_authed/plans/p
 import { Route as AuthedRegistryIndexRouteImport } from './routes/_authed/registry/index'
 import { Route as AuthedRoleDefaultsIndexRouteImport } from './routes/_authed/role-defaults/index'
 import { Route as AuthedRolesIndexRouteImport } from './routes/_authed/roles/index'
+import { Route as AuthedSitePublishRouteImport } from './routes/_authed/site/publish'
 import { Route as AuthedSubscriptionsIndexRouteImport } from './routes/_authed/subscriptions/index'
 import { Route as AuthedTemplatesIndexRouteImport } from './routes/_authed/templates/index'
 import { Route as AuthedUsersIndexRouteImport } from './routes/_authed/users/index'
@@ -143,6 +144,11 @@ const AuthedRolesIndexRoute = AuthedRolesIndexRouteImport.update({
   path: '/roles/',
   getParentRoute: () => AuthedRoute,
 } as any)
+const AuthedSitePublishRoute = AuthedSitePublishRouteImport.update({
+  id: '/site/publish',
+  path: '/site/publish',
+  getParentRoute: () => AuthedRoute,
+} as any)
 const AuthedSubscriptionsIndexRoute =
   AuthedSubscriptionsIndexRouteImport.update({
     id: '/subscriptions/',
@@ -175,6 +181,7 @@ export interface FileRoutesByFullPath {
   '/organizations/$orgId': typeof AuthedOrganizationsOrgIdRoute
   '/plans/$planId': typeof AuthedPlansPlanIdRoute
   '/plans/pricing': typeof AuthedPlansPricingRoute
+  '/site/publish': typeof AuthedSitePublishRoute
   '/users/$userId': typeof AuthedUsersUserIdRoute
   '/admins/': typeof AuthedAdminsIndexRoute
   '/audit/': typeof AuthedAuditIndexRoute
@@ -201,6 +208,7 @@ export interface FileRoutesByTo {
   '/organizations/$orgId': typeof AuthedOrganizationsOrgIdRoute
   '/plans/$planId': typeof AuthedPlansPlanIdRoute
   '/plans/pricing': typeof AuthedPlansPricingRoute
+  '/site/publish': typeof AuthedSitePublishRoute
   '/users/$userId': typeof AuthedUsersUserIdRoute
   '/admins': typeof AuthedAdminsIndexRoute
   '/audit': typeof AuthedAuditIndexRoute
@@ -229,6 +237,7 @@ export interface FileRoutesById {
   '/_authed/organizations/$orgId': typeof AuthedOrganizationsOrgIdRoute
   '/_authed/plans/$planId': typeof AuthedPlansPlanIdRoute
   '/_authed/plans/pricing': typeof AuthedPlansPricingRoute
+  '/_authed/site/publish': typeof AuthedSitePublishRoute
   '/_authed/users/$userId': typeof AuthedUsersUserIdRoute
   '/_authed/admins/': typeof AuthedAdminsIndexRoute
   '/_authed/audit/': typeof AuthedAuditIndexRoute
@@ -257,6 +266,7 @@ export interface FileRouteTypes {
     | '/organizations/$orgId'
     | '/plans/$planId'
     | '/plans/pricing'
+    | '/site/publish'
     | '/users/$userId'
     | '/admins/'
     | '/audit/'
@@ -283,6 +293,7 @@ export interface FileRouteTypes {
     | '/organizations/$orgId'
     | '/plans/$planId'
     | '/plans/pricing'
+    | '/site/publish'
     | '/users/$userId'
     | '/admins'
     | '/audit'
@@ -310,6 +321,7 @@ export interface FileRouteTypes {
     | '/_authed/organizations/$orgId'
     | '/_authed/plans/$planId'
     | '/_authed/plans/pricing'
+    | '/_authed/site/publish'
     | '/_authed/users/$userId'
     | '/_authed/admins/'
     | '/_authed/audit/'
@@ -483,6 +495,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedRolesIndexRouteImport
       parentRoute: typeof AuthedRoute
     }
+    '/_authed/site/publish': {
+      id: '/_authed/site/publish'
+      path: '/site/publish'
+      fullPath: '/site/publish'
+      preLoaderRoute: typeof AuthedSitePublishRouteImport
+      parentRoute: typeof AuthedRoute
+    }
     '/_authed/subscriptions/': {
       id: '/_authed/subscriptions/'
       path: '/subscriptions'
@@ -521,6 +540,7 @@ interface AuthedRouteChildren {
   AuthedOrganizationsOrgIdRoute: typeof AuthedOrganizationsOrgIdRoute
   AuthedPlansPlanIdRoute: typeof AuthedPlansPlanIdRoute
   AuthedPlansPricingRoute: typeof AuthedPlansPricingRoute
+  AuthedSitePublishRoute: typeof AuthedSitePublishRoute
   AuthedUsersUserIdRoute: typeof AuthedUsersUserIdRoute
   AuthedAdminsIndexRoute: typeof AuthedAdminsIndexRoute
   AuthedAuditIndexRoute: typeof AuthedAuditIndexRoute
@@ -546,6 +566,7 @@ const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedOrganizationsOrgIdRoute: AuthedOrganizationsOrgIdRoute,
   AuthedPlansPlanIdRoute: AuthedPlansPlanIdRoute,
   AuthedPlansPricingRoute: AuthedPlansPricingRoute,
+  AuthedSitePublishRoute: AuthedSitePublishRoute,
   AuthedUsersUserIdRoute: AuthedUsersUserIdRoute,
   AuthedAdminsIndexRoute: AuthedAdminsIndexRoute,
   AuthedAuditIndexRoute: AuthedAuditIndexRoute,
