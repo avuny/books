@@ -353,3 +353,29 @@ describe("sidebarService.getForUser, admin overrides (A3-02)", () => {
     expect(unwrap(await service.getForUser(input))).toHaveLength(1)
   })
 })
+
+describe("sidebarService.getForUser, HR group (#949)", () => {
+  it("shows the HR group when hr_core is enabled and hides it when locked", async () => {
+    const hrRows = [
+      row("hr", "employee"),
+      row("inventory", "item"),
+    ] as SidebarCatalogRow[]
+    const repository = { listActiveCatalog: vi.fn(async () => hrRows) }
+    const serviceFor = (hrCore: ModuleState) =>
+      createSidebarService({
+        repository,
+        gate: gateFor(["read:employee", "read:item"]),
+        modules: {
+          getModuleStates: vi.fn(async () => ({ hr_core: hrCore })),
+        },
+      })
+    const shown = unwrap(await serviceFor("enabled").getForUser(input))
+    expect(shown.map((h) => h.name)).toEqual(["hr", "inventory"])
+    expect(shown.flatMap((h) => h.options.map((o) => o.name))).toEqual([
+      "employee",
+      "item",
+    ])
+    const hidden = unwrap(await serviceFor("locked").getForUser(input))
+    expect(hidden.map((h) => h.name)).toEqual(["inventory"])
+  })
+})
