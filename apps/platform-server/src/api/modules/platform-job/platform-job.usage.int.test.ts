@@ -51,9 +51,12 @@ const addMember = async (n: number) => {
       .values({ name: `Member ${i}`, passwordHash: "x" })
       .returning()
     userIds.push(u!.id)
-    await db
-      .insert(organizationUsers)
-      .values({ orgId, userId: u!.id, type: "managed", username: `m${i}` })
+    await db.insert(organizationUsers).values({
+      orgId,
+      userId: u!.id,
+      type: "managed",
+      username: `member${i}`,
+    })
   }
 }
 
