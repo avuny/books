@@ -35,8 +35,8 @@ const input = (overrides: Partial<ModeWorkspaceInput> = {}): ModeWorkspaceInput 
             },
           ],
           widgets: [
-            { key: "cash", handler: "money.cash", position: 2, permissionKeys: ["read:cash"], catalogReady: true, entitled: true },
-            { key: "receivables", handler: "money.receivables", position: 1, permissionKeys: ["read:receivables"], catalogReady: true, entitled: true },
+            { key: "cash", handler: "money.cash", position: 2, access: { mode: "all", keys: ["read:cash"] }, catalogReady: true, entitled: true },
+            { key: "receivables", handler: "money.receivables", position: 1, access: { mode: "all", keys: ["read:receivables"] }, catalogReady: true, entitled: true },
           ],
         },
         {
@@ -133,13 +133,41 @@ describe("per-mode workspace resolution (P5, #736)", () => {
     const base = input()
     const mode = base.applications[0]!.modes[0]!
     mode.widgets = [
-      { key: "cash", handler: "money.cash", position: 2, permissionKeys: ["read:cash"], catalogReady: true, entitled: true },
-      { key: "receivables", handler: "money.receivables", position: 1, permissionKeys: ["read:receivables"], catalogReady: true, entitled: true },
-      { key: "retired", handler: "money.retired", position: 0, permissionKeys: [], catalogReady: false, entitled: true },
+      { key: "cash", handler: "money.cash", position: 2, access: { mode: "all", keys: ["read:cash"] }, catalogReady: true, entitled: true },
+      { key: "receivables", handler: "money.receivables", position: 1, access: { mode: "all", keys: ["read:receivables"] }, catalogReady: true, entitled: true },
+      { key: "retired", handler: "money.retired", position: 0, access: { mode: "all", keys: [] }, catalogReady: false, entitled: true },
     ]
     const result = resolveModeWorkspace(base)
     expect(result.widgets.map((w) => w.key)).toEqual(["receivables", "cash"])
-    expect(result.widgets.every((w) => w.permissionKeys.length >= 0)).toBe(true)
+    expect(result.widgets[0]!.access).toEqual({ mode: "all", keys: ["read:receivables"] })
+  })
+
+  it("opens a destination when any one of its page-opening keys is granted", () => {
+    const base = input()
+    base.applications[0]!.modes[0]!.sections[0]!.destinations = [
+      destination("invoices", { permissionKeys: ["read:invoices", "read:all-invoices"] }),
+    ]
+    const result = resolveModeWorkspace({
+      ...base,
+      hasPermission: (key) => key === "read:all-invoices" || key === "access:mode#accounting",
+    })
+    expect(result.availableModes[0]!.sections[0]!.destinations.map((d) => d.key)).toEqual(["invoices"])
+  })
+
+  it("honours a widget's all/any access rule and its extra keys", () => {
+    const base = input()
+    // One destination with no page-opening key, so the mode survives on the permission stub below.
+    base.applications[0]!.modes[0]!.sections[0]!.destinations = [destination("invoices", { permissionKeys: [] })]
+    base.applications[0]!.modes[0]!.widgets = [
+      { key: "any-widget", handler: "money.any", position: 0, access: { mode: "any", keys: ["read:a", "read:b"] }, catalogReady: true, entitled: true },
+      { key: "all-widget", handler: "money.all", position: 1, access: { mode: "all", keys: ["read:a", "read:b"] }, catalogReady: true, entitled: true },
+      { key: "extra-widget", handler: "money.extra", position: 2, access: { mode: "any", keys: ["read:a"], extra: ["read:extra"] }, catalogReady: true, entitled: true },
+    ]
+    const result = resolveModeWorkspace({
+      ...base,
+      hasPermission: (key) => key === "read:a" || key === "access:mode#accounting",
+    })
+    expect(result.widgets.map((w) => w.key)).toEqual(["any-widget"])
   })
 
   it("returns no widgets and an empty selection when nothing is available", () => {

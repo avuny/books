@@ -25,6 +25,7 @@ export const WorkspaceDestinationSchema = z.object({
   label: z.string(),
   route: z.string(),
   /** Permission keys the member was checked against, kept for the client's lock state. */
+  /** OR semantics, as the catalog declares them: holding any one opens the page. */
   permissionKeys: z.array(z.string()),
 })
 
@@ -34,14 +35,24 @@ export const WorkspaceSectionSchema = z.object({
   destinations: z.array(WorkspaceDestinationSchema),
 })
 
+/**
+ * The catalog's own access rule, carried through rather than flattened: `all` needs every key,
+ * `any` needs one, and `extra` is required in both cases.
+ */
+export const WorkspaceWidgetAccessSchema = z.object({
+  mode: z.enum(["all", "any"]),
+  keys: z.array(z.string()),
+  extra: z.array(z.string()).optional(),
+})
+
 export const WorkspaceWidgetSchema = z.object({
   /** Code-owned widget key from the catalog. */
   key: z.string(),
   handler: z.string(),
   /** Position within the mode's layout, ascending. */
   position: z.number().int().nonnegative(),
-  /** Permission keys the widget's data endpoint checks; the layout never authorizes a read. */
-  permissionKeys: z.array(z.string()),
+  /** What the widget's data endpoint re-checks; the layout never authorizes a read. */
+  access: WorkspaceWidgetAccessSchema,
 })
 
 export const WorkspaceModeSchema = z.object({
@@ -99,7 +110,7 @@ export interface AssignedApplicationInput {
       key: string
       handler: string
       position: number
-      permissionKeys: string[]
+      access: { mode: "all" | "any"; keys: string[]; extra?: string[] }
       catalogReady: boolean
       entitled: boolean
     }[]
@@ -121,12 +132,19 @@ const destinationVisible = (
 ) =>
   destination.catalogReady &&
   destination.entitled &&
-  destination.permissionKeys.every((key) => hasPermission(key))
+  // The catalog declares page-opening keys with OR semantics: any one of them opens the page.
+  (destination.permissionKeys.length === 0 || destination.permissionKeys.some((key) => hasPermission(key)))
 
 const widgetVisible = (
   widget: AssignedApplicationInput["modes"][number]["widgets"][number],
   hasPermission: (key: string) => boolean
-) => widget.catalogReady && widget.entitled && widget.permissionKeys.every((key) => hasPermission(key))
+) => {
+  if (!widget.catalogReady || !widget.entitled) return false
+  const { mode, keys, extra } = widget.access
+  if (!(extra ?? []).every((key) => hasPermission(key))) return false
+  if (keys.length === 0) return true
+  return mode === "all" ? keys.every((key) => hasPermission(key)) : keys.some((key) => hasPermission(key))
+}
 
 /**
  * Resolve the workspace for one member. Pure: the caller has already read the assignments and
@@ -165,7 +183,7 @@ export function resolveModeWorkspace(input: ModeWorkspaceInput): ModeWorkspaceRe
         mode.modeId,
         mode.widgets
           .filter((widget) => widgetVisible(widget, hasPermission))
-          .map(({ key, handler, position, permissionKeys }) => ({ key, handler, position, permissionKeys }))
+          .map(({ key, handler, position, access }) => ({ key, handler, position, access }))
           .sort((a, b) => a.position - b.position)
       )
     }
