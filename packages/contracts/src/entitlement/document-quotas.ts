@@ -133,6 +133,15 @@ export const DOCUMENT_QUOTA_TYPES: readonly DocumentQuotaType[] = [
   q("finance", "manual_journal", "Manual journals per month", L(0, 500, 5000)),
   // CRM: campaigns only. Leads and opportunities have record limits.
   q("crm", "crm_campaign", "CRM campaigns per month", L(0, 20, 200)),
+  // Phase-2 email sending volume (D-EMAIL-7): deliverable recipients per
+  // month, same plan values as campaigns. Registered in EMAIL-P1-01;
+  // counted consumption lands in EMAIL-P3, so nothing counts yet.
+  q(
+    "crm",
+    "crm_campaign_email",
+    "CRM campaign emails per month",
+    L(0, 20, 200)
+  ),
   // HR: reserved, unenforced until each feature ships.
   q(
     "hr",

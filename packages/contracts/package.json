@@ -90,6 +90,11 @@
       "import": "./dist/data-exchange/index.js",
       "default": "./dist/data-exchange/index.js"
     },
+    "./email": {
+      "types": "./dist/email/index.d.ts",
+      "import": "./dist/email/index.js",
+      "default": "./dist/email/index.js"
+    },
     "./employee": {
       "types": "./dist/employee/index.d.ts",
       "import": "./dist/employee/index.js",
