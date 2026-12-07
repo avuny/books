@@ -25,6 +25,7 @@ export function ProfileSection({ orgId, present }: ProfileSectionProps) {
       copy={{
         title: t("sections.profile.title"),
         description: t("sections.profile.description"),
+        loadingLabel: t("common.loading"),
       }}
       present={present}
       isLoading={query.isLoading}

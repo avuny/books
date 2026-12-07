@@ -64,10 +64,14 @@ export function SelfServiceLeaveRequestForm({
       description={copy.description}
       errorMessage={errorMessage}
     >
+      {/* Compact dialog form (#835, defect 4): the dialog caps at
+          90dvh (648px at a 720px viewport), so the whole form — title
+          to buttons — must fit without scrolling. Paired fields share
+          a row on sm+ and the buttons sit side by side. */}
       <form
         onSubmit={form.handleSubmit((values) => onSubmit(values))}
         noValidate
-        className="space-y-6"
+        className="space-y-4"
       >
         <AsyncComboboxField
           control={form.control}
@@ -79,36 +83,40 @@ export function SelfServiceLeaveRequestForm({
           disabled={isPending}
           placeholder={copy.leaveType.placeholder}
         />
-        <InputField
-          control={form.control}
-          name="startDate"
-          copy={copy.startDate}
-          type="date"
-          autoComplete="off"
-          disabled={isPending}
-        />
-        <InputField
-          control={form.control}
-          name="endDate"
-          copy={copy.endDate}
-          type="date"
-          autoComplete="off"
-          disabled={isPending}
-        />
-        <SelectField
-          control={form.control}
-          name="startHalfDay"
-          copy={copy.startHalfDay}
-          options={copy.startHalfDay.options}
-          disabled={isPending}
-        />
-        <SelectField
-          control={form.control}
-          name="endHalfDay"
-          copy={copy.endHalfDay}
-          options={copy.endHalfDay.options}
-          disabled={isPending}
-        />
+        <div className="grid gap-4 sm:grid-cols-2">
+          <InputField
+            control={form.control}
+            name="startDate"
+            copy={copy.startDate}
+            type="date"
+            autoComplete="off"
+            disabled={isPending}
+          />
+          <InputField
+            control={form.control}
+            name="endDate"
+            copy={copy.endDate}
+            type="date"
+            autoComplete="off"
+            disabled={isPending}
+          />
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <SelectField
+            control={form.control}
+            name="startHalfDay"
+            copy={copy.startHalfDay}
+            options={copy.startHalfDay.options}
+            disabled={isPending}
+          />
+          <SelectField
+            control={form.control}
+            name="endHalfDay"
+            copy={copy.endHalfDay}
+            options={copy.endHalfDay.options}
+            disabled={isPending}
+          />
+        </div>
         <InputField
           control={form.control}
           name="reason"
@@ -118,9 +126,9 @@ export function SelfServiceLeaveRequestForm({
           disabled={isPending}
         />
 
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-row gap-2">
           <SubmitButton
-            className="w-full"
+            className="flex-1"
             loading={isPending}
             label={copy.submitLabel}
             loadingLabel={copy.submittingLabel}

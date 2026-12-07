@@ -284,6 +284,14 @@ export type ProfileChangeRequestOffsetListQuery = z.infer<
  * raw proposal: the service masks it for callers without
  * `read_sensitive` when `field` is `nationalId` or `birthDate`
  * (H7); it never appears in activity-log metadata.
+ *
+ * `requestedByName` / `decidedByName` are the display names the UI
+ * shows instead of the member UUIDs (#835, Bot-001 inspection): the
+ * linked employee's `{firstNameEn} {lastNameEn}` (the /me display
+ * convention — the home view shows the English name in both locales),
+ * resolved by the service from the member link at read time, never
+ * stored. Null when the member has no linked employee (an HR decider
+ * need not be an employee); the UI shows an em dash then, never a UUID.
  */
 export const ProfileChangeRequestDtoSchema = z.object({
   id: z.string().uuid(),
@@ -293,7 +301,9 @@ export const ProfileChangeRequestDtoSchema = z.object({
   proposedValue: z.string(),
   status: ProfileChangeRequestStatusSchema,
   requestedBy: z.string().uuid(),
+  requestedByName: z.string().nullable(),
   decidedBy: z.string().uuid().nullable(),
+  decidedByName: z.string().nullable(),
   decidedAt: z.string().datetime().nullable(),
   decisionNote: z.string().nullable(),
   createdAt: z.string().datetime(),

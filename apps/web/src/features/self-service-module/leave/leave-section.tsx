@@ -60,6 +60,7 @@ export function LeaveSection({ orgId, present }: LeaveSectionProps) {
       copy={{
         title: t("sections.leave.title"),
         description: t("sections.leave.description"),
+        loadingLabel: t("common.loading"),
       }}
       present={present}
       isLoading={query.isLoading}

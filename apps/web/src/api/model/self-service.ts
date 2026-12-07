@@ -184,7 +184,9 @@ export interface ProfileChangeRequestDto {
   proposedValue: string
   status: ProfileChangeRequestStatus
   requestedBy: string
+  requestedByName: string | null
   decidedBy: string | null
+  decidedByName: string | null
   decidedAt: string | null
   decisionNote: string | null
   createdAt: string

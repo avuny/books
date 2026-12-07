@@ -26,7 +26,7 @@ export function ProfileChangeRequestDetail({
   profileChangeRequestId,
   onBack,
 }: ProfileChangeRequestDetailProps) {
-  const { t } = useTranslation("self-service")
+  const { t, i18n } = useTranslation("self-service")
   const [decideError, setDecideError] = useState<string | null>(null)
   const query = useProfileChangeRequestQuery(orgId, profileChangeRequestId)
   const abilities = useSelfServiceAbilities(orgId)
@@ -114,6 +114,7 @@ export function ProfileChangeRequestDetail({
         backLabel: t("changeRequests.detail.back"),
       }}
       request={query.request}
+      locale={i18n.language}
       canDecide={abilities.canDecideChangeRequest}
       isDeciding={decideMutation.isPending}
       decideErrorMessage={decideError}

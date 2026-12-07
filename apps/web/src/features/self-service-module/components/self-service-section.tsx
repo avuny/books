@@ -3,6 +3,8 @@ import type { ReactNode } from "react"
 export type SelfServiceSectionCopy = {
   title: string
   description: string
+  /** Already localized loading line, shown while the section loads — never the card title with an ellipsis (#835, defect 3). */
+  loadingLabel: string
 }
 
 export type SelfServiceSectionProps = {
@@ -44,7 +46,7 @@ export function SelfServiceSection({
       </div>
       {isLoading ? (
         <p className="text-sm text-muted-foreground" aria-live="polite">
-          {copy.title}…
+          {copy.loadingLabel}
         </p>
       ) : isError ? (
         <div className="flex flex-col items-start gap-2">

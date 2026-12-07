@@ -39,6 +39,7 @@ export function ProfileChangeRequestsSection({
       copy={{
         title: t("sections.changeRequests.title"),
         description: t("sections.changeRequests.description"),
+        loadingLabel: t("common.loading"),
       }}
       present={present}
       isLoading={query.isLoading}

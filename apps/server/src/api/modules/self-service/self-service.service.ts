@@ -37,10 +37,11 @@ import {
   type PermissionKey,
   type ProductModuleKey,
 } from "@avuny/contracts"
-import type { HrEmployee } from "@avuny/db"
+import type { HrEmployee, HrProfileChangeRequest } from "@avuny/db"
 import {
   toMeEmployeeSummaryDto,
   toProfileChangeRequestDto,
+  type ProfileChangeRequestNames,
 } from "./self-service.mapper.js"
 import { SELF_SERVICE_PERMISSIONS as P } from "./self-service.permissions.js"
 import {
@@ -184,6 +185,76 @@ export function createSelfServiceService(deps: SelfServiceServiceDeps) {
     actorId: string
   ): Promise<HrEmployee | null> =>
     deps.memberLink.resolveLinkedEmployee(orgId, actorId)
+
+  /**
+   * Display names for a change request (#835, Bot-001 inspection):
+   * the UI shows names, never bare member UUIDs. Each member id
+   * resolves through the same member link the service already owns
+   * (`hr_employees.user_id` via `findByUserId`); a member with no
+   * linked employee (an HR decider need not be one) resolves to null
+   * and the UI shows an em dash. Names use the /me display
+   * convention (`{firstNameEn} {lastNameEn}`, home-view precedent).
+   * Ids are deduped and resolved in parallel, so a list page costs
+   * one lookup per distinct member, not per row.
+   */
+  const resolveMemberNames = async (
+    orgId: string,
+    memberIds: string[]
+  ): Promise<Map<string, string | null>> => {
+    const names = new Map<string, string | null>()
+    await Promise.all(
+      [...new Set(memberIds)].map(async (memberId) => {
+        const employee = await resolveLinkedEmployee(orgId, memberId)
+        names.set(
+          memberId,
+          employee
+            ? `${employee.firstNameEn} ${employee.lastNameEn}`
+            : null
+        )
+      })
+    )
+    return names
+  }
+
+  /** Names for one row from a resolved map (null when unresolvable). */
+  const namesFor = (
+    row: HrProfileChangeRequest,
+    names: Map<string, string | null>
+  ): ProfileChangeRequestNames => ({
+    requestedByName: names.get(row.requestedBy) ?? null,
+    decidedByName: row.decidedBy
+      ? (names.get(row.decidedBy) ?? null)
+      : null,
+  })
+
+  /** One row to its DTO, with display names resolved. */
+  const toChangeRequestDto = async (
+    orgId: string,
+    row: HrProfileChangeRequest
+  ): Promise<ProfileChangeRequestDto> => {
+    const names = await resolveMemberNames(orgId, [
+      row.requestedBy,
+      ...(row.decidedBy ? [row.decidedBy] : []),
+    ])
+    return toProfileChangeRequestDto(row, namesFor(row, names))
+  }
+
+  /** A page of rows to DTOs, with display names resolved once per member. */
+  const toChangeRequestDtos = async (
+    orgId: string,
+    rows: HrProfileChangeRequest[]
+  ): Promise<ProfileChangeRequestDto[]> => {
+    const names = await resolveMemberNames(
+      orgId,
+      rows.flatMap((row) => [
+        row.requestedBy,
+        ...(row.decidedBy ? [row.decidedBy] : []),
+      ])
+    )
+    return rows.map((row) =>
+      toProfileChangeRequestDto(row, namesFor(row, names))
+    )
+  }
 
   /**
    * Owning-service failure passthrough: a delegated call that fails
@@ -552,7 +623,7 @@ export function createSelfServiceService(deps: SelfServiceServiceDeps) {
       { field: row.field }
     )
     return ok({
-      data: toProfileChangeRequestDto(row),
+      data: await toChangeRequestDto(orgId, row),
       msg: "Profile change request created",
     })
   }
@@ -576,9 +647,10 @@ export function createSelfServiceService(deps: SelfServiceServiceDeps) {
       page: query.page,
       pageSize: query.pageSize,
     })
+    const items = await toChangeRequestDtos(orgId, rows)
     return ok({
       data: {
-        items: rows.map(toProfileChangeRequestDto),
+        items,
         page: query.page,
         pageSize: query.pageSize,
         total,
@@ -609,7 +681,7 @@ export function createSelfServiceService(deps: SelfServiceServiceDeps) {
         )
       }
       return ok({
-        data: toProfileChangeRequestDto(row),
+        data: await toChangeRequestDto(orgId, row),
         msg: "Profile change request retrieved",
       })
     }
@@ -635,7 +707,7 @@ export function createSelfServiceService(deps: SelfServiceServiceDeps) {
       )
     }
     return ok({
-      data: toProfileChangeRequestDto(row),
+      data: await toChangeRequestDto(orgId, row),
       msg: "Profile change request retrieved",
     })
   }
@@ -688,7 +760,7 @@ export function createSelfServiceService(deps: SelfServiceServiceDeps) {
       { field: decided.field, decision: decided.status }
     )
     return ok({
-      data: { request: toProfileChangeRequestDto(decided) },
+      data: { request: await toChangeRequestDto(orgId, decided) },
       msg: "Profile change request decided",
     })
   }

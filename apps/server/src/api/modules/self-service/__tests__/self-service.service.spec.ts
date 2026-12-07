@@ -383,6 +383,9 @@ describe("self-service service", () => {
       expect(created.status).toBe("PENDING")
       expect(created.employeeId).toBe("employee-1")
       expect(created.requestedBy).toBe(ACTOR)
+      // Display name resolves from the member link (#835, defect 1):
+      // the fake's linked employee is Ada Lovelace.
+      expect(created.requestedByName).toBe("Ada Lovelace")
       expect(activityLog.entries).toHaveLength(1)
       expect(activityLog.entries[0]).toMatchObject({
         action: "hr_self.change_requested",
@@ -423,6 +426,7 @@ describe("self-service service", () => {
       )
       expect(page.items).toHaveLength(1)
       expect(page.items[0]?.id).toBe("profile-change-request-1")
+      expect(page.items[0]?.requestedByName).toBe("Ada Lovelace")
     })
 
     it("reads another employee's request as 404, never leaking existence (R4)", async () => {
@@ -464,6 +468,7 @@ describe("self-service service", () => {
       )
       expect(read.id).toBe("profile-change-request-1")
       expect(read.field).toBe("firstNameEn")
+      expect(read.requestedByName).toBe("Ada Lovelace")
     })
 
     it("lets an HR approver decide, recording decidedBy/decidedAt and the event (AC4)", async () => {
@@ -481,6 +486,12 @@ describe("self-service service", () => {
       // Contracts `DecideProfileChangeRequestResponse` wraps the row.
       expect(decided.request.status).toBe("APPROVED")
       expect(decided.request.decidedBy).toBe(APPROVER)
+      // The fake resolves every member id to the single linked
+      // employee, so both names read "Ada Lovelace" here; that the
+      // RIGHT name resolves for the RIGHT member is proven by the
+      // integration test (real DB, distinct linked employees).
+      expect(decided.request.requestedByName).toBe("Ada Lovelace")
+      expect(decided.request.decidedByName).toBe("Ada Lovelace")
       expect(decided.request.decisionNote).toBe("Verified against HR file")
       expect(decided.request.decidedAt).not.toBeNull()
       expect(activityLog.entries).toHaveLength(1)
@@ -489,6 +500,26 @@ describe("self-service service", () => {
         resourceId: "profile-change-request-1",
         metadata: { field: "firstNameEn", decision: "APPROVED" },
       })
+    })
+
+    it("resolves unlinked members to null display names, never a UUID (defect 1)", async () => {
+      const { service, memberLink } = setup({
+        changeRequests: [makeProfileChangeRequestRow()],
+      })
+      // No linked employee at all: the requester and the decider both
+      // resolve to null, and the UI shows an em dash for each. Decide
+      // needs no member link (it is not own-scope), so it still runs.
+      memberLink.setLinkedEmployee(null)
+      const decided = unwrap(
+        await service.decideProfileChangeRequest(
+          APPROVER,
+          ORG,
+          "profile-change-request-1",
+          { decision: "APPROVED", note: "Verified against HR file" }
+        )
+      )
+      expect(decided.request.requestedByName).toBeNull()
+      expect(decided.request.decidedByName).toBeNull()
     })
 
     it("refuses self-decision (H12, 403)", async () => {

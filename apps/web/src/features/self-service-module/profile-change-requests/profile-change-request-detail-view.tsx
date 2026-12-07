@@ -2,6 +2,7 @@ import { useState } from "react"
 
 import { Button } from "@workspace/ui/components/button"
 
+import { formatLocalDate } from "../lib/self-service-format.js"
 import type { ProfileChangeRequestDto } from "../types.js"
 
 export type ProfileChangeRequestDetailViewCopy = {
@@ -31,6 +32,8 @@ export type ProfileChangeRequestDetailViewCopy = {
 export type ProfileChangeRequestDetailViewProps = {
   copy: ProfileChangeRequestDetailViewCopy
   request: ProfileChangeRequestDto
+  /** BCP 47 locale ("en" / "ar") for formatting Decided at / Created. */
+  locale: string
   /** Decide buttons render only when true (HR roles holding `decide:hr-self`). The server still refuses self-decision (H12). */
   canDecide: boolean
   isDeciding: boolean
@@ -44,6 +47,7 @@ export type ProfileChangeRequestDetailViewProps = {
 export function ProfileChangeRequestDetailView({
   copy,
   request,
+  locale,
   canDecide,
   isDeciding,
   decideErrorMessage,
@@ -61,11 +65,23 @@ export function ProfileChangeRequestDetailView({
       label: copy.fields.status,
       value: copy.statuses[request.status] ?? request.status,
     },
-    { label: copy.fields.requestedBy, value: request.requestedBy },
-    { label: copy.fields.decidedBy, value: request.decidedBy ?? "—" },
-    { label: copy.fields.decidedAt, value: request.decidedAt ?? "—" },
+    {
+      label: copy.fields.requestedBy,
+      value: request.requestedByName ?? "—",
+    },
+    {
+      label: copy.fields.decidedBy,
+      value: request.decidedByName ?? "—",
+    },
+    {
+      label: copy.fields.decidedAt,
+      value: formatLocalDate(request.decidedAt, locale),
+    },
     { label: copy.fields.decisionNote, value: request.decisionNote ?? "—" },
-    { label: copy.fields.createdAt, value: request.createdAt },
+    {
+      label: copy.fields.createdAt,
+      value: formatLocalDate(request.createdAt, locale),
+    },
   ]
   return (
     <div className="flex flex-col gap-4">

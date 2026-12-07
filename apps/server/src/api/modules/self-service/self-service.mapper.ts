@@ -9,8 +9,9 @@ import type {
  * Self-service DTO mappers (HR 12, #471). Drizzle `date()` columns are
  * plain YYYY-MM-DD strings, never Date objects: pass them through,
  * never call toISOString() on them. Timestamps convert with
- * toISOString(); nulls stay null. DTOs carry employee ids only — never
- * employee PII (H7).
+ * toISOString(); nulls stay null. DTOs carry employee ids plus the
+ * resolved display names (`requestedByName` / `decidedByName`, #835) —
+ * never employee PII (H7): no nationalId / birthDate anywhere.
  *
  * The home employee summary carries NO sensitive fields at all
  * (D-EMP-3): `MeEmployeeSummaryDto` is the employee DTO minus
@@ -20,8 +21,19 @@ import type {
  * `read_sensitive:employee` (employee mapper precedent); this module
  * never unmasks them.
  */
+/**
+ * Display names for a change request, resolved by the service from
+ * the member link (never stored, never from the client). Null when
+ * the member has no linked employee.
+ */
+export type ProfileChangeRequestNames = {
+  requestedByName: string | null
+  decidedByName: string | null
+}
+
 export function toProfileChangeRequestDto(
-  row: HrProfileChangeRequest
+  row: HrProfileChangeRequest,
+  names: ProfileChangeRequestNames
 ): ProfileChangeRequestDto {
   return {
     id: row.id,
@@ -30,8 +42,10 @@ export function toProfileChangeRequestDto(
     field: row.field as ProfileChangeRequestDto["field"],
     proposedValue: row.proposedValue,
     requestedBy: row.requestedBy,
+    requestedByName: names.requestedByName,
     status: row.status as ProfileChangeRequestStatus,
     decidedBy: row.decidedBy,
+    decidedByName: names.decidedByName,
     decisionNote: row.decisionNote,
     decidedAt: row.decidedAt ? row.decidedAt.toISOString() : null,
     createdAt: row.createdAt.toISOString(),

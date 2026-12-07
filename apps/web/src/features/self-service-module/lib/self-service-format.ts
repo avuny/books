@@ -34,3 +34,19 @@ export function formatWorkedMinutes(minutes: number | null): string {
   const rest = minutes % 60
   return `${hours}h ${rest}m`
 }
+
+/**
+ * ISO timestamp -> a formatted local date ("Dec 6, 2026" /
+ * "6 ديسمبر 2026"). The detail view shows this instead of the raw ISO
+ * string (#835, defect 1). Arabic uses Latin digits (`ar-u-nu-latn`),
+ * the app's number convention (money and ISO dates render in Latin
+ * digits in the ar UI too). Null stays an em dash, matching
+ * `formatTimeOfDay`.
+ */
+export function formatLocalDate(iso: string | null, locale: string): string {
+  if (!iso) return "—"
+  const tag = locale.startsWith("ar") ? "ar-u-nu-latn" : "en"
+  return new Intl.DateTimeFormat(tag, { dateStyle: "medium" }).format(
+    new Date(iso)
+  )
+}

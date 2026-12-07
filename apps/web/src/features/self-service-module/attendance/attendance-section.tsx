@@ -85,6 +85,7 @@ export function AttendanceSection({ orgId, present }: AttendanceSectionProps) {
       copy={{
         title: t("sections.attendance.title"),
         description: t("sections.attendance.description"),
+        loadingLabel: t("common.loading"),
       }}
       present={present}
       isLoading={query.isLoading}

@@ -44,6 +44,7 @@ export function ExpensesSection({
       copy={{
         title: t("sections.expenses.title"),
         description: t("sections.expenses.description"),
+        loadingLabel: t("common.loading"),
       }}
       present={present}
       isLoading={query.isLoading}

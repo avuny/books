@@ -225,7 +225,9 @@ export interface ProfileChangeRequest {
   proposedValue: string
   status: string
   requestedBy: string
+  requestedByName: string | null
   decidedBy: string | null
+  decidedByName: string | null
 }
 
 export interface LeaveRequest {
@@ -934,6 +936,16 @@ test.describe("hr self-service (real browser, real API, real database)", () => {
     const { org, member, memberPage, employee } =
       await arrangeLinkedMember(request, account, page)
 
+    // The owner (HR approver) is linked to an employee too, so the
+    // decided-by name resolves (#835, defect 1) instead of reading
+    // as an unlinked member.
+    const ownerEmployee = await createEmployee(
+      request,
+      account,
+      org.id,
+      account.id,
+    )
+
     // The member creates the request in the UI.
     await memberPage.goto(`/organization/${org.id}/hr/me`)
     await expect(
@@ -984,7 +996,12 @@ test.describe("hr self-service (real browser, real API, real database)", () => {
           (item) => item.id === created.id,
         ),
       )
-      .toMatchObject({ status: "APPROVED" })
+      .toMatchObject({
+        status: "APPROVED",
+        // Display names resolve from the member link (#835, defect 1).
+        requestedByName: `${employee.firstNameEn} ${employee.lastNameEn}`,
+        decidedByName: `${ownerEmployee.firstNameEn} ${ownerEmployee.lastNameEn}`,
+      })
 
     // Self-decision: the member (who holds `decide:hr-self` so the
     // refusal is the H12 service rule, not a missing grant) creates a
@@ -1044,6 +1061,12 @@ test.describe("hr self-service (real browser, real API, real database)", () => {
     await dialog.getByLabel(t("leaveForm.fields.startDate.label")).fill("2026-12-07")
     await dialog.getByLabel(t("leaveForm.fields.endDate.label")).fill("2026-12-08")
     await dialog.getByLabel(t("leaveForm.fields.reason.label")).fill("Family trip")
+    // Filling the last field focuses it and can scroll the dialog;
+    // frame the capture from the top so the title and both buttons
+    // are in frame (#835, defect 4).
+    await dialog.evaluate((el) => {
+      el.scrollTop = 0
+    })
     await snap(memberPage, testInfo, "self-service-leave-request-form-en-light-desktop")
     await dialog
       .getByRole("button", { name: t("leaveForm.submitLabel") })
@@ -1286,6 +1309,18 @@ test.describe("hr self-service (real browser, real API, real database)", () => {
           )
           .toBe("rtl")
       }
+      // Sections load after the home query: wait for every section to
+      // settle so the capture shows loaded cards, not the loading
+      // label (#835, defect 3). (The attendance section keeps its own
+      // aria-live status line after loading, so this keys on the
+      // loading text itself.)
+      await expect(
+        variantPage.getByText(
+          variant.locale === "ar"
+            ? tAr("common.loading")
+            : t("common.loading"),
+        ),
+      ).toHaveCount(0, { timeout: SERVER_DATA_TIMEOUT_MS })
       await snap(
         variantPage,
         testInfo,

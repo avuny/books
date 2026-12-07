@@ -645,6 +645,10 @@ describe("self-service routes (integration)", { timeout: 120_000 }, () => {
       expect(created.status).toBe("PENDING")
       expect(created.employeeId).toBe(employee.id)
       expect(created.requestedBy).toBe(owner.id)
+      // Display name resolves from the member link (#835, defect 1).
+      expect(created.requestedByName).toBe(
+        `${employee.firstNameEn} ${employee.lastNameEn}`
+      )
 
       const page = expectOk(
         await owner.api.get<ProfileChangeRequestOffsetListResponse>(
@@ -655,6 +659,9 @@ describe("self-service routes (integration)", { timeout: 120_000 }, () => {
       // Only the linked employee's request: the seeded other-employee
       // request is invisible here.
       expect(page.items.map((r) => r.id)).toEqual([created.id])
+      expect(page.items[0]?.requestedByName).toBe(
+        `${employee.firstNameEn} ${employee.lastNameEn}`
+      )
 
       const fetched = expectOk(
         await owner.api.get<ProfileChangeRequestDto>(
@@ -662,6 +669,9 @@ describe("self-service routes (integration)", { timeout: 120_000 }, () => {
         )
       )
       expect(fetched.id).toBe(created.id)
+      expect(fetched.requestedByName).toBe(
+        `${employee.firstNameEn} ${employee.lastNameEn}`
+      )
     })
 
     it("refuses a non-requestable field (422)", async () => {
@@ -738,6 +748,13 @@ describe("self-service routes (integration)", { timeout: 120_000 }, () => {
       expect(decided.request.decidedBy).toBe(owner.id)
       expect(decided.request.decisionNote).toBe("Verified")
       expect(decided.request.decidedAt).not.toBeNull()
+      // The seeded request was filed by a random UUID with no linked
+      // employee, so its requester has no display name; the decider
+      // is the linked owner, so theirs resolves (#835, defect 1).
+      expect(decided.request.requestedByName).toBeNull()
+      expect(decided.request.decidedByName).toBe(
+        `${employee.firstNameEn} ${employee.lastNameEn}`
+      )
 
       expectFailure(
         await owner.api.post(
