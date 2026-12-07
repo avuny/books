@@ -32,6 +32,7 @@ export const PLATFORM_AUDIT_ACTIONS = {
   BOOTSTRAP_INVITE_CREATED: "bootstrap",
   PLAN_DRAFT_UPDATED: "draft_updated",
   PLAN_PUBLISHED: "published",
+  PLAN_MARKETING_UPDATED: "plan_marketing_updated",
   CATALOG_MODULE_UPDATED: "catalog_module_updated",
   SITE_PAGE_CREATED: "site_page_created",
   SITE_PAGE_UPDATED: "site_page_updated",
