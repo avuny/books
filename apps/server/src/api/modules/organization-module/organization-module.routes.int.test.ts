@@ -84,7 +84,8 @@ describe(
           json: { enabled: false },
         })
       )
-      expect(stateOf(off, "crm")).toBe("off")
+      // A module that was live winds down before it reads as off (Q6); nothing is deleted meanwhile.
+      expect(stateOf(off, "crm")).toBe("winding_down")
 
       const back = expectOk(
         await owner.api.put<ListBody>(`${base()}/module.crm`, {
