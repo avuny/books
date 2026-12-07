@@ -75,6 +75,7 @@ const SCREENS = [
   { slug: "site-versions", path: "/site/versions" },
   // The pages list is the index of /site; /site/pages matches the editor route with pageId="pages".
   { slug: "site-pages", path: "/site" },
+  { slug: "site-matrix", path: "/site/matrix" },
   { slug: "plans", path: "/plans" },
 ] as const
 
