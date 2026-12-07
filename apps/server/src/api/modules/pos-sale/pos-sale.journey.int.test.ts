@@ -103,4 +103,20 @@ describe("pos-sale journey (integration)", { timeout: 120_000 }, () => {
     const retry = await f.owner.api.post(f.url, { json: body })
     expect(retry.status).toBe(422)
   })
+
+  it("rejects a client price that conflicts with the stored selling price", async () => {
+    const f = await fixture()
+    const body = f.sale()
+    const changed = { ...body, lines: [{ ...body.lines[0]!, unitPrice: "1999" }] }
+    expectFailure(await f.owner.api.post(f.url, { json: changed }), 422, "POS_SALE_PRICE_MISMATCH")
+  })
+
+  it("rejects a free-form discount and a client tax rate until their rule sources exist", async () => {
+    const f = await fixture()
+    const body = f.sale()
+    const discounted = { ...body, lines: [{ ...body.lines[0]!, discountAmount: "50" }] }
+    expectFailure(await f.owner.api.post(f.url, { json: discounted }), 422, "POS_SALE_DISCOUNT_BLOCKED")
+    const taxed = { ...body, lines: [{ ...body.lines[0]!, taxRateBps: 1400 }] }
+    expectFailure(await f.owner.api.post(f.url, { json: taxed }), 422, "POS_SALE_TAX_NOT_CONFIGURED")
+  })
 })
