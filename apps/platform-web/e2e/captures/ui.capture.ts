@@ -63,9 +63,38 @@ test("capture the back office", async () => {
       timeout: 30_000,
     })
 
+    // A screen that never finishes loading would otherwise be captured as a spinner and read as
+    // "this is what the page looks like". Collect the API failures so a red run names the endpoint.
+    const failedRequests: string[] = []
+    page.on("response", (response) => {
+      if (response.url().includes("/api/") && response.status() >= 400) {
+        failedRequests.push(
+          `${response.status()} ${response.request().method()} ${new URL(response.url()).pathname}`
+        )
+      }
+    })
+
     for (const screen of SCREENS) {
+      failedRequests.length = 0
       await page.goto(`${APP_URL}${screen.path}`)
       await page.waitForLoadState("networkidle")
+
+      // Give a slow query a chance, then refuse to screenshot a page that is still loading.
+      const spinner = page.getByText("Loading…")
+      if ((await spinner.count()) > 0) {
+        await spinner
+          .first()
+          .waitFor({ state: "detached", timeout: 15_000 })
+          .catch(() => undefined)
+      }
+      if ((await spinner.count()) > 0) {
+        throw new Error(
+          `${viewportName} ${screen.slug} is still loading after 15s; failed API calls: ${
+            failedRequests.length ? failedRequests.join(", ") : "none"
+          }`
+        )
+      }
+
       await page.waitForTimeout(400)
       // A full-page screenshot scrolls the page, and a sticky header is then painted wherever the
       // scroll stopped, so it lands across the middle of the page and reads as a layout bug. Take
