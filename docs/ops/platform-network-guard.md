@@ -8,8 +8,8 @@ Both platform Workers are scaffolds. They are not deployed and not wired into `d
 
 Two things follow that the guard has to account for:
 
-- **A custom domain alone is not a guard.** If a Worker gets a custom domain and `workers_dev` stays on, the same code stays reachable, ungated, at its `workers.dev` address. Cloudflare's own guidance is to set `workers_dev: false` (or add `routes`, which infers it) when serving on a domain.
-- **There are more entry points than the two hostnames.** `wrangler versions upload` and preview aliases publish version and preview URLs for the same Worker. Disabling `workers.dev` does not disable those.
+- **A custom domain alone is not a guard.** If a Worker gets a custom domain and `workers_dev` stays on, the same code stays reachable, ungated, at its `workers.dev` address. Cloudflare's own guidance is to set `workers_dev: false` (or add `routes`, which infers it) when serving on a domain ([workers/configuration/routing/workers-dev](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/)).
+- **There are more entry points than the two hostnames.** `wrangler versions upload` and preview aliases publish version and preview URLs for the same Worker. Disabling `workers.dev` does not disable those, which the same page states.
 
 ## What each mechanism needs
 
@@ -21,7 +21,7 @@ Two things follow that the guard has to account for:
 | Where it lives | Zero Trust > Access | Zone WAF rules |
 | Not covered | Worker-level policies reject WebSocket upgrades (403) | Does not identify a person: anyone on an allowed network is in |
 
-On Access and `workers.dev`, Cloudflare's documentation disagrees with itself. The Workers Access page says a Worker-scoped application protects every domain the Worker has, including its `workers.dev` hostname and its previews, and that a hostname-based application can target a `workers.dev` hostname. The Zero Trust page for self-hosted applications says the application domain must belong to a zone in the account and does not mention `workers.dev`. A Worker-scoped application is the option both pages support, so that is the one to use.
+On Access and `workers.dev`, Cloudflare's documentation disagrees with itself. The Workers Access page ([workers/configuration/cloudflare-access](https://developers.cloudflare.com/workers/configuration/cloudflare-access/)) says a Worker-scoped application protects every domain the Worker has, including its `workers.dev` hostname, its previews and its version URLs, and that a hostname-based application can target a `workers.dev` hostname. The Zero Trust page for self-hosted applications ([cloudflare-one/access-controls/applications/http-apps/self-hosted-public-app](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/self-hosted-public-app/)) says the application domain must belong to a zone in the account, and does not mention `workers.dev`. A Worker-scoped application is the option both pages support, so that is the one to use.
 
 The admin app is HTTP only today: no WebSocket anywhere in `apps/platform-web/src` or `apps/platform-server/src`. The WebSocket limit is therefore not a blocker, and would be one if anything there moved to WebSockets later.
 
@@ -53,6 +53,8 @@ All clear: a redirect to the Access login (302) or a block (403), never 200. If 
 
 ## Sources
 
-- https://developers.cloudflare.com/workers/configuration/cloudflare-access/ (Worker-scoped and hostname-based Access, WebSocket limit, `workers_dev: false` inference from `routes`)
-- https://developers.cloudflare.com/workers/configuration/routing/workers-dev/ (workers.dev route, disabling it, version and preview URLs not disabled by it)
-- https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/self-hosted-public-app/ (self-hosted application domain)
+Read on 2026-12-07, quoted above only in substance, since Cloudflare's docs move:
+
+- https://developers.cloudflare.com/workers/configuration/cloudflare-access/ — Worker-scoped Access covers every domain the Worker has including `workers.dev`, previews and version URLs; hostname-based Access can target a `workers.dev` hostname; Worker-level policies reject WebSocket upgrades; adding `routes` infers `workers_dev: false`.
+- https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/self-hosted-public-app/ — a self-hosted application's domain must belong to an active zone in the account; `workers.dev` is not mentioned.
+- https://developers.cloudflare.com/workers/configuration/routing/workers-dev/ — the `workers.dev` route, how to disable it, and that disabling it does not disable version, preview or deployment URLs.
