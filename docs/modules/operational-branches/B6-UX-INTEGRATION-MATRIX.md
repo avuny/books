@@ -54,7 +54,8 @@ Consequences B6 must respect:
 - The blocker response says which check kinds are registered. In B1 the registry holds only "default branch cannot be deactivated", so an empty blocker list must be rendered as "no registered checks", not as "safe to deactivate".
 - The options route returns active branches only, ordered default first then name. In B1 it carries **no scope filter**; B3 adds it. Until B3 lands, the selector shows active branches the API returns, and authorization remains a server question on every data request.
 - There is no branch id in a session or context payload, so the selector fetches options when the shell needs them.
-- `branchId` filters are required on the **warehouse and warehouse-location list query schemas**, not only on the options endpoints, because the web warehouse picker calls the list endpoints (`useListWarehouses`, `useListWarehouseLocations` in `apps/web/src/features/warehouse-module/components/warehouse-location-filter.tsx`).
+- `branchId` filters are required on the **warehouse and warehouse-location list query schemas**, not only on the options endpoints, because the web warehouse picker calls the list endpoints (`useListWarehouses`, `useListWarehouseLocations` in `apps/web/src/features/warehouse-module/components/warehouse-location-filter.tsx`). B4's answer on [#661](https://github.com/avuny/books/issues/661) (2026-12-07, proposal until the contract PR is accepted) is that the list and options endpoints take the same derived `branchId` and options stay the picker surface, so B6 does not need to switch hooks.
+- The transfer list takes `sourceBranchId` and `destinationBranchId` as **separate** filters and returns `isInterBranch` per row; a single either-side `branchId` is not the contract.
 
 ## 4. Selector behaviour
 
@@ -144,8 +145,8 @@ B5 ownership after the 2026-12-07 split: #662 Sales/Purchasing → avuny-agent-0
 
 - Every B1 route name above is a plan, not a contract. Shapes marked "planned" must be re-read from the merged B1 code before B6 builds against them.
 - Branch-context persistence is undecided (URL parameter, member preference, or client store). Only the member-preference option needs a migration and an owner decision.
-- The branch stock summary endpoint shape from B4 is not yet defined; B6 needs to know whether it returns branch, warehouse and location/batch levels or whether the deeper levels come from list endpoints.
-- Which warehouse surface is authoritative for the `branchId` filter (list or options) is asked on [#661](https://github.com/avuny/books/issues/661); both must accept it per the owner's confirmation.
+- Branch stock summary shape (B4's proposal on [#661](https://github.com/avuny/books/issues/661), 2026-12-07): one endpoint returns branch totals with the per-warehouse breakdown nested, location and batch detail come from paged list endpoints under the same branch filters, and no quantity is summed in the browser. Treat as a proposal until the B4 contract PR is accepted.
+- Warehouse and warehouse-location `branchId`: both surfaces accept it, per the owner's confirmation and B4's answer. B6 keeps the list hooks it already uses and adds no second fetch path.
 - AC14/AC15 stay unreachable until an accounting report surface exists.
 
 ## 11. Out of scope for B6
