@@ -3,6 +3,7 @@ import { resolve } from "node:path"
 import { chromium, request as requestFactory, test } from "@playwright/test"
 
 import { createOrganization, registerAccount } from "../support/api.ts"
+import { expectScreenRendered } from "./assert-rendered.ts"
 import { API_URL, WEB_URL, WEB_ROOT } from "../support/env.ts"
 
 /**
@@ -28,8 +29,10 @@ const VIEWPORTS = {
 const SCREENS = [
   { slug: "dashboard", path: (orgId: string) => `/organization/${orgId}` },
   {
-    slug: "modules",
-    path: (orgId: string) => `/organization/${orgId}/settings/modules`,
+    // The module switches screen. It used to be listed as `settings/modules`, which has never
+    // been a route, so every capture of it was the not-found page.
+    slug: "features",
+    path: (orgId: string) => `/organization/${orgId}/settings/features`,
   },
 ] as const
 
@@ -73,8 +76,10 @@ test("capture the tenant app", async () => {
 
         const page = await context.newPage()
         for (const screen of SCREENS) {
-          await page.goto(`${WEB_URL}${screen.path(organization.id)}`)
+          const target = screen.path(organization.id)
+          await page.goto(`${WEB_URL}${target}`)
           await page.waitForLoadState("networkidle")
+          await expectScreenRendered(page, screen.slug, target)
           // One frame of settle for fonts and the reduced-motion transitions to land.
           await page.waitForTimeout(400)
           const file = `${locale}-${scheme}-${viewportName}-${screen.slug}.png`

@@ -2,6 +2,7 @@ import { mkdir, stat, writeFile } from "node:fs/promises"
 import { resolve } from "node:path"
 import { chromium, test } from "@playwright/test"
 
+import { expectScreenRendered } from "./assert-rendered.ts"
 import { CAPTURE_ADMIN } from "./credentials.ts"
 import { totpCode } from "./totp.ts"
 
@@ -25,10 +26,10 @@ const VIEWPORTS = {
 /** The back-office screens a UI PR can change. */
 const SCREENS = [
   { slug: "dashboard", path: "/dashboard" },
-  { slug: "site-settings", path: "/site/settings" },
-  { slug: "site-versions", path: "/site/versions" },
-  { slug: "site-pages", path: "/site/pages" },
   { slug: "plans", path: "/plans" },
+  { slug: "business-applications", path: "/business-applications" },
+  { slug: "organizations", path: "/organizations" },
+  { slug: "subscriptions", path: "/subscriptions" },
 ] as const
 
 test("capture the back office", async () => {
@@ -63,6 +64,7 @@ test("capture the back office", async () => {
     for (const screen of SCREENS) {
       await page.goto(`${APP_URL}${screen.path}`)
       await page.waitForLoadState("networkidle")
+      await expectScreenRendered(page, screen.slug, screen.path)
       await page.waitForTimeout(400)
       const file = `${viewportName}-${screen.slug}.png`
       await page.screenshot({ path: resolve(OUT, file), fullPage: true })
