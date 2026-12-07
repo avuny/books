@@ -1,6 +1,7 @@
 import { Link, useLocation } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 import {
+  BoxesIcon,
   Building2Icon,
   CreditCardIcon,
   SettingsIcon,
@@ -48,6 +49,12 @@ export function OrgSettingsSidebar({ orgId }: { orgId: string }) {
           label: t("settings.nav.features"),
           icon: <ToggleRightIcon className="size-4" />,
           href: `${ROUTES.app.settings(orgId)}/features`,
+        },
+        {
+          id: "organization-modules",
+          label: t("settings.nav.modules"),
+          icon: <BoxesIcon className="size-4" />,
+          href: `${ROUTES.app.settings(orgId)}/modules`,
         },
       ],
     },
