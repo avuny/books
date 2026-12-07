@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest"
-import { SITE_SNAPSHOT_MAX_BYTES, validateSiteCandidate } from "./site-publish.js"
+import {
+  SITE_SNAPSHOT_MAX_BYTES,
+  validateSiteCandidate,
+} from "./site-publish.js"
 
 const page = (overrides: Record<string, unknown> = {}) => ({
   key: "home",
@@ -78,7 +81,9 @@ describe("publish validation (LR1 to LR6, first cut)", () => {
       ...base,
       pages: [
         page({
-          blocks: [heroBlock({ mediaId: "00000000-0000-4000-8000-000000000001" })],
+          blocks: [
+            heroBlock({ mediaId: "00000000-0000-4000-8000-000000000001" }),
+          ],
         }),
         signupPage,
       ],
@@ -89,7 +94,9 @@ describe("publish validation (LR1 to LR6, first cut)", () => {
       ...base,
       pages: [
         page({
-          blocks: [heroBlock({ mediaId: "00000000-0000-4000-8000-000000000001" })],
+          blocks: [
+            heroBlock({ mediaId: "00000000-0000-4000-8000-000000000001" }),
+          ],
         }),
         signupPage,
       ],
@@ -100,16 +107,16 @@ describe("publish validation (LR1 to LR6, first cut)", () => {
         },
       ],
     })
-    expect(noAlt.map((i) => i.path)).toEqual([
-      "pages.home.blocks[0].mediaId",
-    ])
+    expect(noAlt.map((i) => i.path)).toEqual(["pages.home.blocks[0].mediaId"])
     expect(noAlt[0]!.message).toContain("ar")
 
     const complete = validateSiteCandidate({
       ...base,
       pages: [
         page({
-          blocks: [heroBlock({ mediaId: "00000000-0000-4000-8000-000000000001" })],
+          blocks: [
+            heroBlock({ mediaId: "00000000-0000-4000-8000-000000000001" }),
+          ],
         }),
         signupPage,
       ],
@@ -130,7 +137,10 @@ describe("publish validation (LR1 to LR6, first cut)", () => {
         page({
           blocks: [
             heroBlock({
-              primaryCta: { label: { en: "Go", ar: "اذهب" }, target: "/nowhere" },
+              primaryCta: {
+                label: { en: "Go", ar: "اذهب" },
+                target: "/nowhere",
+              },
             }),
           ],
         }),
@@ -138,7 +148,10 @@ describe("publish validation (LR1 to LR6, first cut)", () => {
       ],
     })
     expect(issues).toEqual([
-      expect.objectContaining({ rule: "LR3", path: "pages.home.blocks[0].primaryCta.target" }),
+      expect.objectContaining({
+        rule: "LR3",
+        path: "pages.home.blocks[0].primaryCta.target",
+      }),
     ])
   })
 
@@ -149,7 +162,10 @@ describe("publish validation (LR1 to LR6, first cut)", () => {
         page({
           blocks: [
             heroBlock({
-              primaryCta: { label: { en: "Go", ar: "اذهب" }, target: "/ar/pricing" },
+              primaryCta: {
+                label: { en: "Go", ar: "اذهب" },
+                target: "/ar/pricing",
+              },
             }),
           ],
         }),
@@ -195,7 +211,11 @@ describe("publish validation (LR1 to LR6, first cut)", () => {
   it("LR6: refuses an unknown block type and a document that does not match its schema", () => {
     const unknown = validateSiteCandidate({
       ...base,
-      pages: [page({ blocks: [{ id: "b", type: "carousel", isVisible: true, data: {} }] })],
+      pages: [
+        page({
+          blocks: [{ id: "b", type: "carousel", isVisible: true, data: {} }],
+        }),
+      ],
     })
     expect(unknown[0]).toMatchObject({ rule: "LR6" })
 
@@ -204,7 +224,12 @@ describe("publish validation (LR1 to LR6, first cut)", () => {
       pages: [
         page({
           blocks: [
-            { id: "b", type: "hero", isVisible: true, data: { headline: { en: "x" } } },
+            {
+              id: "b",
+              type: "hero",
+              isVisible: true,
+              data: { headline: { en: "x" } },
+            },
           ],
         }),
       ],
@@ -219,11 +244,40 @@ describe("publish validation (LR1 to LR6, first cut)", () => {
       pages: [
         page({
           slug: { en: "/" },
-          blocks: [heroBlock({ headline: { en: "Headline" }, subheadline: { en: "Sub" } })],
+          blocks: [
+            heroBlock({
+              headline: { en: "Headline" },
+              subheadline: { en: "Sub" },
+            }),
+          ],
         }),
         signupPage,
       ],
     })
     expect(issues).toEqual([])
+  })
+})
+
+describe("LR7: plan marketing bullets", () => {
+  const withPlan = (bullets: string[], entitlementKeys: string[]) => ({
+    ...base,
+    plans: [{ code: "pro", entitlementKeys, bullets }],
+  })
+
+  it("passes a bullet the plan includes", () => {
+    expect(
+      validateSiteCandidate(
+        withPlan(["module.inventory"], ["module.inventory", "limit.members"])
+      )
+    ).toEqual([])
+  })
+
+  it("reports a bullet the plan does not include, naming where it is", () => {
+    const issues = validateSiteCandidate(
+      withPlan(["module.inventory", "module.hr_core"], ["module.inventory"])
+    )
+    expect(issues.map((i) => [i.rule, i.path])).toEqual([
+      ["LR7", "plans.pro.bullets[1]"],
+    ])
   })
 })

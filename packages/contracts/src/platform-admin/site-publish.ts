@@ -21,7 +21,14 @@ import { isSiteBlockType, parseSiteBlockData } from "./site-blocks.js"
  * field for a price, a currency amount or a plan list, so a pricing block cannot carry one.
  */
 
-export const SITE_PUBLISH_RULES = ["LR1", "LR2", "LR3", "LR4", "LR6"] as const
+export const SITE_PUBLISH_RULES = [
+  "LR1",
+  "LR2",
+  "LR3",
+  "LR4",
+  "LR6",
+  "LR7",
+] as const
 
 export type SitePublishRule = (typeof SITE_PUBLISH_RULES)[number]
 
@@ -63,6 +70,16 @@ export interface SitePublishCandidate {
   settings?: unknown
   /** The matrix rows the snapshot carries, for the same reason. */
   matrixRows?: unknown
+  /**
+   * The public plans the snapshot carries, each with the entitlement keys of its published version
+   * and the bullets its card claims. LR7 refuses a bullet that names a key the plan does not include,
+   * so a Free plan cannot advertise a feature it does not have.
+   */
+  plans?: {
+    code: string
+    entitlementKeys: readonly string[]
+    bullets: readonly string[]
+  }[]
   locales?: readonly string[]
 }
 
@@ -101,9 +118,15 @@ const collectLocalized = (
 }
 
 /** Every `mediaId` in a block's data, with its path. */
-const collectMediaIds = (value: unknown, path: string, found: string[]): void => {
+const collectMediaIds = (
+  value: unknown,
+  path: string,
+  found: string[]
+): void => {
   if (Array.isArray(value)) {
-    value.forEach((item, index) => collectMediaIds(item, `${path}[${index}]`, found))
+    value.forEach((item, index) =>
+      collectMediaIds(item, `${path}[${index}]`, found)
+    )
     return
   }
   if (typeof value === "object" && value !== null)
@@ -157,6 +180,19 @@ export function validateSiteCandidate(
       const slug = page.slug[locale as "en" | "ar"]
       if (slug && slug.trim().length > 0) internalTargets.add(slug)
     }
+
+  // LR7: a marketing bullet must be a key the plan itself includes, not just a key that exists.
+  for (const plan of candidate.plans ?? []) {
+    const included = new Set(plan.entitlementKeys)
+    plan.bullets.forEach((bullet, index) => {
+      if (!included.has(bullet))
+        issues.push({
+          rule: "LR7",
+          path: `plans.${plan.code}.bullets[${index}]`,
+          message: `"${bullet}" is not a key this plan includes`,
+        })
+    })
+  }
 
   for (const page of candidate.pages) {
     const pagePath = `pages.${page.key}`
@@ -232,7 +268,10 @@ export function validateSiteCandidate(
       for (const { path, target } of links) {
         if (target.startsWith("#")) continue
         const pathOnly = target.split("?")[0]!.split("#")[0]!
-        if (!internalTargets.has(pathOnly) && !internalTargets.has(pathOnly + "/"))
+        if (
+          !internalTargets.has(pathOnly) &&
+          !internalTargets.has(pathOnly + "/")
+        )
           issues.push({
             rule: "LR3",
             path,
