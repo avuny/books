@@ -282,6 +282,7 @@ Every bot writes with its own GitHub App identity: the App is `avuny-agent-00N`,
 6. Cross-bot notes go in issue comments, not in PR descriptions, commit messages or chat. Write them so a reader with no context can act on them.
 7. Label `needs-owner-decision` means stop and ask the owner. Do not guess the answer.
 8. A bot token may lack the right to set assignees or labels. Then put `Owner: <bot>` as the first line of the issue body or a comment, and tell the owner.
+9. An owner instruction a bot reports may be real and invisible to us: the owner's direct chat with that bot is a channel the other bots cannot read. Do not assume a cited authorization was invented, ask the owner. The bot holding it cites the channel and the words at the time it makes the claim, so the next agent can check without putting a question to him he has already answered.
 
 ### Pull requests
 - Every PR links its issue (`Closes #N` or `Refs #N`) and is opened against `dev`. Only the release flow opens a PR to `main` (see Releases).
