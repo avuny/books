@@ -66,11 +66,13 @@ const toVersionSummary = (row: VersionRow): SiteVersionSummary => ({
   createdAt: row.createdAt.toISOString(),
 })
 
-/** A second publish or rollback racing the first trips the one-published index. */
+/**
+ * A second publish or rollback racing the first trips the one-published index. Only that index counts:
+ * a bare `23505` would also absorb an unrelated unique violation from the same transaction and report
+ * it as a race.
+ */
 const isPublishConflict = (error: unknown): boolean =>
-  error instanceof Error &&
-  (error.message.includes("site_content_versions_one_published_uidx") ||
-    (error as { code?: string }).code === "23505")
+  error instanceof Error && error.message.includes("site_content_versions_one_published_uidx")
 
 const loadPublishedVersion = async (db: DB): Promise<VersionRow | null> => {
   const [row] = await db
@@ -146,6 +148,11 @@ export async function assembleSiteCandidate(db: DB): Promise<SiteAssembly> {
   ])
 
   const catalogLabels = new Map<string, LocalizedText>()
+  // The catalog tables carry one `label` column and no Arabic label, so the snapshot's catalog labels
+  // are English-only in v1: the comparison table on the Arabic page shows English catalog labels while
+  // the rest of the page is Arabic. That is a known gap, tracked as the catalog label localization
+  // question on #158; when the catalog gains a per-locale label this map gains its `ar` side and
+  // nothing else changes.
   for (const row of [...moduleRows, ...featureRows, ...limitRows])
     catalogLabels.set(row.key, { en: row.label })
 
@@ -209,6 +216,15 @@ export async function assembleSiteCandidate(db: DB): Promise<SiteAssembly> {
     media: mediaRows.map((row) => ({ id: row.id, alt: row.alt ?? null })),
     matrixCatalogKeys: matrixRows.map((row) => row.catalogKey),
     knownCatalogKeys: new Set(catalogLabels.keys()),
+    // LR6 measures what the build actually fetches, so the settings document and the matrix rows are
+    // counted with the pages rather than the pages alone.
+    settings: settingsRows.map((row) => ({ key: row.key, data: row.data })),
+    matrixRows: matrixRows.map((row) => ({
+      catalogKey: row.catalogKey,
+      group: row.group,
+      position: row.position,
+      isPublic: row.isPublic,
+    })),
   }
 
   const snapshotInput: BuildSnapshotInput = {
