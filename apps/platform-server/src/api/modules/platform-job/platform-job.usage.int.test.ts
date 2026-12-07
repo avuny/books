@@ -113,6 +113,8 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   await db.delete(notificationLog).where(eq(notificationLog.orgId, orgId))
+  // Each case starts from the same plan limits: a case that lowers one must not change the next.
+  await setLimits({ "limit.users": 2 })
   sent.length = 0
 })
 
@@ -134,8 +136,10 @@ const mine = () => sent.filter((m) => m.to === `${tag}@usage.example`)
 
 describe("usage.limit_warning", () => {
   it("warns when a limit is at the percentage, naming the limit and the counts", async () => {
-    const n = await sendUsageLimitWarnings(db, sender, NOW, P)
-    expect(n).toBe(1)
+    // The handler walks every organization with a snapshot, so the assertions count the messages
+    // that reached this fixture's owner rather than the run's total.
+    await sendUsageLimitWarnings(db, sender, NOW, P)
+    expect(mine()).toHaveLength(1)
     const [mail] = mine()
     expect(mail).toBeTruthy()
     expect(mail!.subject).toContain(`Usage ${tag}`)
@@ -145,23 +149,19 @@ describe("usage.limit_warning", () => {
 
   it("stays quiet below the percentage", async () => {
     await setLimits({ "limit.users": 5 })
-    const n = await sendUsageLimitWarnings(db, sender, NOW, P)
-    expect(n).toBe(0)
+    await sendUsageLimitWarnings(db, sender, NOW, P)
     expect(mine()).toHaveLength(0)
   })
 
   it("sends once per period even when the job runs twice", async () => {
-    const first = await sendUsageLimitWarnings(db, sender, NOW, P)
-    const second = await sendUsageLimitWarnings(db, sender, NOW, P)
-    expect(first).toBe(1)
-    expect(second).toBe(0)
+    await sendUsageLimitWarnings(db, sender, NOW, P)
+    await sendUsageLimitWarnings(db, sender, NOW, P)
     expect(mine()).toHaveLength(1)
   })
 
   it("ignores a limit that has no counter rather than reporting it as zero", async () => {
     await setLimits({ "limit.orgs_per_user": 1 })
-    const n = await sendUsageLimitWarnings(db, sender, NOW, P)
-    expect(n).toBe(0)
+    await sendUsageLimitWarnings(db, sender, NOW, P)
     expect(mine()).toHaveLength(0)
   })
 })
