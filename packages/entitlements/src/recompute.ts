@@ -54,6 +54,12 @@ export interface RecomputeOptions {
   accessState?: AccessState
   /** Modules whose wind-down is finished (Q6). */
   windDownDone?: ReadonlySet<ProductModuleKey>
+  /**
+   * Compute and compare, then stop: no snapshot write, no version bump, no audit rows. The drift
+   * check (SPEC 10) reports a mismatch for a human; it must not repair it, or the bug that caused
+   * the drift disappears with the evidence.
+   */
+  dryRun?: boolean
 }
 
 export interface RecomputeResult {
@@ -261,6 +267,10 @@ export async function recomputeEntitlements(
       changed: false,
       previousVersion: prev.version,
     }
+  }
+
+  if (options.dryRun) {
+    return { snapshot, changed: true, previousVersion: prev?.version ?? null }
   }
 
   const resolved = toStored(snapshot)
