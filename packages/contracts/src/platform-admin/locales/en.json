@@ -17,7 +17,7 @@
       "audit": "Audit log",
       "businessApplications": "Business applications",
       "dashboard": "Dashboard",
-      "site": "Site"
+      "site": "Landing site"
     },
     "signOut": "Sign out",
     "signingOut": "Signing out…",
@@ -916,6 +916,35 @@
       "rollingBack": "Rolling back",
       "cancel": "Cancel",
       "rolledBack": "Rolled back. The landing will pick it up on its next build."
+    },
+    "status": {
+      "draft": "Draft",
+      "published": "Published",
+      "archived": "Archived"
+    },
+    "pages": {
+      "title": "Landing pages",
+      "empty": "No landing pages yet.",
+      "loadFailed": "Could not load the landing pages.",
+      "open": "Open",
+      "columns": {
+        "key": "Key",
+        "slug": "Slug",
+        "status": "Status",
+        "blocks": "Blocks",
+        "updated": "Updated"
+      }
+    },
+    "editor": {
+      "back": "Back to pages",
+      "loadFailed": "Could not load this page.",
+      "blockType": "Block type",
+      "addBlock": "Add block",
+      "noBlocks": "This page has no blocks yet.",
+      "visible": "Visible",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "remove": "Remove block"
     }
   }
 }

@@ -23,6 +23,7 @@ const NAV_ITEMS = [
   { to: "/admins", permission: "read:platform-admin", labelKey: "shell.nav.admins" },
   { to: "/roles", permission: "read:platform-role", labelKey: "shell.nav.roles" },
   { to: "/plans", permission: "read:platform-plan", labelKey: "shell.nav.plans" },
+  { to: "/site", permission: "read:platform-site", labelKey: "shell.nav.site" },
   {
     to: "/business-applications",
     permission: "read:platform-business-application",
