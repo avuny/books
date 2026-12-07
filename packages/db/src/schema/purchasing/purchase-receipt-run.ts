@@ -4,6 +4,7 @@ import {
   check,
   foreignKey,
   index,
+  jsonb,
   pgEnum,
   pgTable,
   text,
@@ -63,6 +64,12 @@ export const purchaseReceiptRuns = pgTable(
     purchaseOrderId: uuid("purchase_order_id").notNull(),
     /** False when the run only receives and bills, leaving the payment to the ordinary payment screen. */
     paysNow: boolean("pays_now").notNull().default(true),
+    /**
+     * The request that started the run, as the client sent it. A run is resumed by another tab or after a
+     * restart, and the steps need the input that created it: the lines, the supplier invoice number, the
+     * method. `request_hash` proves the body has not changed; this column is the body itself.
+     */
+    request: jsonb("request").$type<Record<string, unknown>>().notNull(),
     status: purchaseReceiptRunStatusEnum("status").notNull().default("PROCESSING"),
     step: purchaseReceiptRunStepEnum("step"),
     failedStep: purchaseReceiptRunStepEnum("failed_step"),
