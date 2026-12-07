@@ -78,6 +78,14 @@ export const createPublicSiteRoutes = ({
     })
   )
 
+  // These responses are cacheable for a minute and the CORS header differs per request origin, so a
+  // shared cache has to key on the origin. Without this it can serve one site's response, header
+  // included, to another, or hand a headerless response to the landing.
+  router.use("/public/*", async (c, next) => {
+    await next()
+    c.header("Vary", "Origin")
+  })
+
   const opts = {
     successStatus: 200 as const,
     errorMap,
