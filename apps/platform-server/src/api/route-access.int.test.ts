@@ -310,6 +310,10 @@ const REQUESTS: Record<
     method: "GET",
     path: "/platform-jobs/override.expiry/runs",
   },
+  "GET /platform-subscriptions-export": {
+    method: "GET",
+    path: "/platform-subscriptions-export",
+  },
   "GET /platform-subscriptions": {
     method: "GET",
     path: "/platform-subscriptions",
