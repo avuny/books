@@ -2,6 +2,8 @@ import { mkdir, stat, writeFile } from "node:fs/promises"
 import { resolve } from "node:path"
 import { chromium, test } from "@playwright/test"
 
+import { SITE_BLOCK_TYPES } from "@avuny/contracts/platform-admin"
+
 import { CAPTURE_ADMIN } from "./credentials.ts"
 import { totpCode } from "./totp.ts"
 
@@ -15,6 +17,8 @@ import { totpCode } from "./totp.ts"
  */
 
 const APP_URL = process.env.PLATFORM_WEB_URL ?? "http://localhost:5274"
+// The API is its own origin here, and the seeding below has to talk to it rather than to the app.
+const API_URL = process.env.PLATFORM_API_URL ?? "http://localhost:8788"
 const OUT = resolve(process.cwd(), "captures")
 
 const VIEWPORTS = {
@@ -64,6 +68,39 @@ test("capture the back office", async () => {
       timeout: 30_000,
     })
 
+    // Seed one page with a block of every type, so the page editor - the screen this PR changes -
+    // can be captured at all. Without it the editor is only reachable through an id that does not
+    // exist, and the run would photograph its "no such page" state instead.
+    const pages = await page.request.get(`${API_URL}/api/platform-site/pages`)
+    if (!pages.ok()) {
+      throw new Error(`could not list site pages: ${pages.status()} ${await pages.text()}`)
+    }
+    const listed = (await pages.json()) as { data?: { id: string }[] }
+    let seededPageId = listed.data?.[0]?.id
+    if (!seededPageId) {
+      const created = await page.request.post(`${API_URL}/api/platform-site/pages`, {
+        data: { key: "capture-home", slug: { en: "home", ar: "\u0627\u0644\u0631\u0626\u064a\u0633\u064a\u0629" } },
+      })
+      if (!created.ok()) {
+        throw new Error(`could not seed a site page: ${created.status()} ${await created.text()}`)
+      }
+      const createdBody = (await created.json()) as { data?: { id?: string } }
+      seededPageId = createdBody.data?.id
+      if (!seededPageId) throw new Error("the created site page came back without an id")
+
+      for (const type of SITE_BLOCK_TYPES) {
+        const block = await page.request.post(
+          `${API_URL}/api/platform-site/pages/${seededPageId}/blocks`,
+          { data: { type } }
+        )
+        if (!block.ok()) {
+          throw new Error(
+            `could not seed a ${type} block: ${block.status()} ${await block.text()}`
+          )
+        }
+      }
+    }
+
     // A screen that never finishes loading would otherwise be captured as a spinner and read as
     // "this is what the page looks like". Collect the API failures so a red run names the endpoint.
     const failedRequests: string[] = []
@@ -75,10 +112,26 @@ test("capture the back office", async () => {
       }
     })
 
-    for (const screen of SCREENS) {
+    const screens = [
+      ...SCREENS,
+      { slug: "site-editor", path: `/site/${seededPageId}` },
+      // The editor's typed block form is the point of this PR, and it only exists once a row is
+      // opened, so the run opens the first row and photographs the form as well.
+      { slug: "site-editor-form", path: `/site/${seededPageId}`, openBlockForm: true },
+    ]
+
+    for (const screen of screens) {
       failedRequests.length = 0
       await page.goto(`${APP_URL}${screen.path}`)
       await page.waitForLoadState("networkidle")
+
+      if ("openBlockForm" in screen) {
+        await page.getByRole("button", { name: "Edit", exact: true }).first().click()
+        await page.getByRole("button", { name: "Save block" }).first().waitFor({
+          state: "visible",
+          timeout: 15_000,
+        })
+      }
 
       // Give a slow query a chance, then refuse to screenshot a page that is still loading.
       const spinner = page.getByText("Loading…")
