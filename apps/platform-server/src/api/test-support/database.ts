@@ -1,6 +1,13 @@
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import {
+  siteBlocks,
+  siteContentVersions,
+  siteMatrixRows,
+  siteMedia,
+  sitePages,
+  siteSettings,
+  planMarketing,
   platformAdminRoles,
   platformAdminSessions,
   platformAdmins,
@@ -55,6 +62,14 @@ export async function bootstrapDatabase(db: Database): Promise<void> {
  * (fileParallelism is off for the integration project).
  */
 export async function resetPlatformTables(db: Database): Promise<void> {
+  // Landing content first: its rows reference platform_admins (set null) and plan_versions.
+  await db.delete(siteBlocks)
+  await db.delete(siteContentVersions)
+  await db.delete(siteMatrixRows)
+  await db.delete(siteMedia)
+  await db.delete(sitePages)
+  await db.delete(siteSettings)
+  await db.delete(planMarketing)
   await db.delete(platformAdminSessions)
   await db.delete(platformInvites)
   await db.delete(platformAdminRoles)
