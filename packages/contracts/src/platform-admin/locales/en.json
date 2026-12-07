@@ -15,7 +15,8 @@
       "templates": "Templates",
       "payments": "Payments",
       "audit": "Audit log",
-      "businessApplications": "Business applications"
+      "businessApplications": "Business applications",
+      "dashboard": "Dashboard"
     },
     "signOut": "Sign out",
     "signingOut": "Signing out…",
@@ -849,5 +850,28 @@
       "submit": "Publish version",
       "lastFailed": "The last publish attempt failed:"
     }
+  },
+  "dashboard": {
+    "title": "Dashboard",
+    "description": "Counts from the platform's own tables, so manual-transfer customers count like everyone else.",
+    "mrr": "Monthly recurring revenue",
+    "activeSubscriptions": "Subscriptions by plan",
+    "trials": "Trials",
+    "trialsRunning": "Running",
+    "trialsEnded": "Ended in 30 days",
+    "trialsConverted": "Converted",
+    "churn": "Churn, 30 days",
+    "churnEnded": "Ended",
+    "churnBase": "Live at window start",
+    "churnRate": "Rate",
+    "failedPayments": "Failed payments, 7 days",
+    "renewals": "Renewals, next 30 days",
+    "renewalsNext": "Next",
+    "jobs": "Jobs failing",
+    "jobsNone": "No job is failing.",
+    "providerEvents": "Provider events waiting",
+    "providerEventsOldest": "Oldest",
+    "none": "Nothing to show.",
+    "error": "Could not load the dashboard."
   }
 }

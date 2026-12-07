@@ -32,6 +32,7 @@ import { PLATFORM_NOTIFICATION_ROUTE_ACCESS } from "./modules/platform-notificat
 import { PLATFORM_SUBSCRIPTION_ROUTE_ACCESS } from "./modules/platform-subscription/platform-subscription.permissions.js"
 import { PLATFORM_PAYMENT_ROUTE_ACCESS } from "./modules/platform-payment/platform-payment.permissions.js"
 import { PLATFORM_AUDIT_ROUTE_ACCESS } from "./modules/platform-audit/platform-audit.permissions.js"
+import { PLATFORM_DASHBOARD_ROUTE_ACCESS } from "./modules/platform-dashboard/platform-dashboard.permissions.js"
 import { PLATFORM_USER_ROUTE_ACCESS } from "./modules/platform-user/platform-user.permissions.js"
 import { PLATFORM_SEED_CHANGE_ROUTE_ACCESS } from "./modules/platform-seed-change/platform-seed-change.permissions.js"
 import { PLATFORM_PLAN_ROUTE_ACCESS } from "./modules/platform-plan/platform-plan.permissions.js"
@@ -199,6 +200,7 @@ const ROUTE_ACCESS: Record<string, PlatformRouteAccess> = {
   ...PLATFORM_SUBSCRIPTION_ROUTE_ACCESS,
   ...PLATFORM_PAYMENT_ROUTE_ACCESS,
   ...PLATFORM_AUDIT_ROUTE_ACCESS,
+  ...PLATFORM_DASHBOARD_ROUTE_ACCESS,
 }
 
 const ADMIN_ID = "11111111-1111-4111-8111-111111111111"
