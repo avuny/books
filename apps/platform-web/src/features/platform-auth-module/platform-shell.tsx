@@ -1,8 +1,8 @@
-import { useState, type ReactNode } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 import { Link, useNavigate } from "@tanstack/react-router"
 import { useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
-import { Menu, ShieldCheck, X } from "lucide-react"
+import { ChevronLeft, ChevronRight, Menu, ShieldCheck, X } from "lucide-react"
 
 import { Button, buttonVariants } from "@workspace/ui/components/button"
 
@@ -86,6 +86,8 @@ export function PlatformShell({ children }: PlatformShellProps) {
   const logoutMutation = usePlatformLogout()
   const [signingOut, setSigningOut] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
+  const navRef = useRef<HTMLElement>(null)
+  const [navOverflow, setNavOverflow] = useState({ left: false, right: false })
 
   const handleSignOut = async () => {
     setSigningOut(true)
@@ -98,6 +100,66 @@ export function PlatformShell({ children }: PlatformShellProps) {
   }
 
   const items = NAV_ITEMS.filter((item) => hasPermission(item.permission))
+
+  /**
+   * The desktop nav is one row and scrolls sideways (#1004). A strip that scrolls with no cue hides
+   * a destination instead of revealing it (#1008), so the ends fade and a chevron appears only while
+   * there is something to scroll to in that direction. Nothing is ever unreachable and no label is
+   * shrunk to make it fit.
+   */
+  const scrollNav = (direction: 1 | -1) => {
+    const el = navRef.current
+    if (!el) return
+    el.scrollBy({ left: direction * Math.max(160, el.clientWidth * 0.6) })
+  }
+
+  useEffect(() => {
+    const el = navRef.current
+    if (!el) return
+
+    /**
+     * Ask whether a destination is out of sight, not whether the strip has pixels left over: the
+     * divider between the links and the admin name is not a destination, and a chevron for a
+     * clipped divider at 1440 would say something is missing when nothing is.
+     */
+    const update = () => {
+      const strip = el.getBoundingClientRect()
+      const links = el.querySelectorAll<HTMLElement>("a")
+      const first = links[0]
+      const last = links[links.length - 1]
+      // Six pixels of slack for sub-pixel rounding: a link that is off by half a pixel is not a
+      // destination anyone is missing, and a chevron for that looks like a bug.
+      setNavOverflow({
+        left: first ? first.getBoundingClientRect().left < strip.left - 6 : false,
+        right: last ? last.getBoundingClientRect().right > strip.right + 6 : false,
+      })
+    }
+
+    update()
+    el.addEventListener("scroll", update, { passive: true })
+    const observer = new ResizeObserver(update)
+    observer.observe(el)
+    window.addEventListener("resize", update)
+
+    // Measure again after the first paint and once the webfonts land: the row is wider or narrower
+    // afterwards, and the box itself does not change size, so no ResizeObserver fires for either.
+    let cancelled = false
+    const frame = requestAnimationFrame(update)
+    const settle = setTimeout(update, 300)
+    void document.fonts?.ready.then(() => {
+      if (!cancelled) update()
+    })
+
+    return () => {
+      cancelled = true
+      cancelAnimationFrame(frame)
+      clearTimeout(settle)
+      el.removeEventListener("scroll", update)
+      observer.disconnect()
+      window.removeEventListener("resize", update)
+    }
+  }, [items.length])
+
 
   return (
     <div className="flex min-h-svh w-full flex-col bg-background">
@@ -116,21 +178,65 @@ export function PlatformShell({ children }: PlatformShellProps) {
             {t("shell.appName")}
           </Link>
 
-          <nav className="hidden min-w-0 flex-1 items-center gap-1 overflow-x-auto md:flex">
-            {items.map((item) => (
-              <Link
-                key={item.to}
-                to={item.to}
-                className={buttonVariants({
-                  variant: "ghost",
-                  size: "sm",
-                  className: "whitespace-nowrap",
-                })}
-              >
-                {t(item.labelKey)}
-              </Link>
-            ))}
-          </nav>
+          <div className="relative hidden min-w-0 flex-1 items-center md:flex">
+            {navOverflow.left ? (
+              <>
+                <div
+                  aria-hidden
+                  className="pointer-events-none absolute inset-y-0 left-7 z-10 w-10 bg-gradient-to-r from-background to-transparent"
+                />
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="absolute inset-y-0 left-0 z-20 h-full w-7 rounded-none bg-background"
+                  aria-label={t("shell.scrollNavLeft")}
+                  onClick={() => scrollNav(-1)}
+                >
+                  <ChevronLeft className="size-4" />
+                </Button>
+              </>
+            ) : null}
+
+            <nav
+              ref={navRef}
+              className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto"
+              aria-label={t("shell.navLabel")}
+            >
+              {items.map((item) => (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  className={buttonVariants({
+                    variant: "ghost",
+                    size: "sm",
+                    // A little tighter than the default `sm` padding: fourteen destinations have to
+                    // fit one row at 1440 without touching the label size (#1008).
+                    className: "whitespace-nowrap px-2",
+                  })}
+                >
+                  {t(item.labelKey)}
+                </Link>
+              ))}
+            </nav>
+
+            {navOverflow.right ? (
+              <>
+                <div
+                  aria-hidden
+                  className="pointer-events-none absolute inset-y-0 right-7 z-10 w-10 bg-gradient-to-l from-background to-transparent"
+                />
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="absolute inset-y-0 right-0 z-20 h-full w-7 rounded-none bg-background"
+                  aria-label={t("shell.scrollNavRight")}
+                  onClick={() => scrollNav(1)}
+                >
+                  <ChevronRight className="size-4" />
+                </Button>
+              </>
+            ) : null}
+          </div>
 
           <div className="ml-auto flex shrink-0 items-center gap-2 md:gap-3">
             <span className="hidden text-sm text-muted-foreground lg:inline">
