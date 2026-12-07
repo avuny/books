@@ -214,3 +214,15 @@ skipped or retimed, and the required-check names are the only thing that moves: 
 Eight shards would predict about 8.9 minutes, and the reason to stop at six is the single-file floor:
 `primary-hover.e2e.ts` is 7.7 minutes of tests on its own, so at eight shards one file is most of a
 shard's share and the split stops being able to balance.
+
+## The table, refreshed on a quiet run
+
+Run 47733735447 on `9520fdee` was the only Tests run in flight, so its reports are the first quiet
+measurement since the suite grew: 75.81 minutes of tests for the same 63 spec files, about 3% above
+the 73.62 in the table it replaced, which is the drift this page says to re-measure rather than
+assume. Six shards now hold 12.60 to 12.69 minutes each, and that run's worst shard was 11.87
+minutes of wall time for the whole workflow.
+
+The same run is the confirmation that six shards meet the under-12 target without changing a test:
+11.87, 11.63, 10.53, 9.12, 8.03 and 7.28 minutes across the six shards, against 15.48 for the worst
+shard at four.
