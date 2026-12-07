@@ -1,0 +1,118 @@
+import { beforeAll, describe, expect, it } from "vitest"
+import { organizationEntitlementOverrides } from "@avuny/db"
+import { recomputeEntitlements } from "@avuny/entitlements"
+
+import { db } from "../../db.js"
+import {
+  createTestApp,
+  createUserWithOrganization,
+  expectFailure,
+  expectOk,
+  type TestApp,
+} from "../../test-support/index.js"
+
+type ListBody = {
+  modules: { key: string; state: string; entitled: boolean }[]
+}
+
+const stateOf = (body: ListBody, key: string) =>
+  body.modules.find((m) => m.key === key)?.state
+
+describe(
+  "organization module routes (integration)",
+  { timeout: 120_000 },
+  () => {
+    let t: TestApp
+    let orgId: string
+    let owner: Awaited<ReturnType<typeof createUserWithOrganization>>["owner"]
+    const base = () => `/organizationModule/organizations/${orgId}/modules`
+
+    const grant = async (keys: string[]) => {
+      await db.insert(organizationEntitlementOverrides).values(
+        keys.map((key) => ({
+          orgId,
+          key,
+          kind: "module" as const,
+          value: true,
+          reason: "module route test",
+        }))
+      )
+      await recomputeEntitlements(db, orgId, { cause: "test" })
+    }
+
+    beforeAll(async () => {
+      t = await createTestApp()
+      const made = await createUserWithOrganization(t.app)
+      orgId = made.org.id
+      owner = made.owner
+    })
+
+    it("lists every module with the plan's state", async () => {
+      const listed = expectOk(await owner.api.get<ListBody>(base()))
+      // A new organization is on Free: inventory and tax are in, CRM and HR are not.
+      expect(stateOf(listed, "inventory")).toBe("enabled")
+      expect(stateOf(listed, "crm")).toBe("locked")
+      expect(stateOf(listed, "hr_core")).toBe("locked")
+    })
+
+    it("refuses a module the plan does not include", async () => {
+      const res = await owner.api.put(`${base()}/crm`, {
+        json: { enabled: true },
+      })
+      expectFailure(res, 409)
+    })
+
+    it("refuses core, which is never switchable", async () => {
+      const res = await owner.api.put(`${base()}/core`, {
+        json: { enabled: false },
+      })
+      expectFailure(res, 409)
+    })
+
+    it("switches an entitled module off and on again", async () => {
+      await grant(["module.crm"])
+
+      const on = expectOk(
+        await owner.api.put<ListBody>(`${base()}/crm`, {
+          json: { enabled: true },
+        })
+      )
+      expect(stateOf(on, "crm")).toBe("enabled")
+
+      const off = expectOk(
+        await owner.api.put<ListBody>(`${base()}/crm`, {
+          json: { enabled: false },
+        })
+      )
+      expect(stateOf(off, "crm")).toBe("off")
+
+      const back = expectOk(
+        await owner.api.put<ListBody>(`${base()}/module.crm`, {
+          json: { enabled: true },
+        })
+      )
+      expect(stateOf(back, "crm")).toBe("enabled")
+    })
+
+    it("refuses a module whose dependency is not enabled, naming it", async () => {
+      await grant(["module.hr_core", "module.hr_leave"])
+
+      const refused = await owner.api.put(`${base()}/hr_leave`, {
+        json: { enabled: true },
+      })
+      expectFailure(refused, 409)
+      expect(await refused.json()).toMatchObject({
+        code: "MODULE_BLOCKED_BY_DEPENDENCY",
+        module: "hr_attendance",
+      })
+
+      await grant(["module.hr_attendance"])
+      const on = expectOk(
+        await owner.api.put<ListBody>(`${base()}/hr_leave`, {
+          json: { enabled: true },
+        })
+      )
+      expect(stateOf(on, "hr_leave")).toBe("enabled")
+    })
+  }
+)
