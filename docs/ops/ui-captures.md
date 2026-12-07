@@ -41,3 +41,11 @@ pnpm --filter @avuny/books-web e2e:captures
 ```
 
 The images land in `apps/web/captures/`, which is git-ignored.
+
+## A screen whose route is not on the branch
+
+Each pull request captures its own branch's code. A screen that only exists on another branch
+captures as `Page not found.` in that PR's artifact, and that is the correct image for that branch:
+it is what the route serves there. Do not delete the screen from the list to make the artifact look
+tidy, and do not read a 404 as a broken capture. The PR that adds the route gets a real screenshot
+of it, because the job runs again on its own head.
