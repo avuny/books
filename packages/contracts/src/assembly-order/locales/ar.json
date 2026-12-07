@@ -30,7 +30,12 @@
     "ASSEMBLY_JOURNAL_FAILED": "تعذر ترحيل قيد اليومية للتكلفة الإضافية، لذلك لم يتم ترحيل أي شيء.",
     "ASSEMBLY_OUTPUT_ALREADY_USED": "تم استخدام المخزون المنتج ({documents})، لذلك لا يمكن عكس هذا الأمر.",
     "ASSEMBLY_MAPPING_MISSING": "حساب التكلفة التصنيعية المستنفدة غير مربوط.",
-    "ASSEMBLY_ORDER_LIMIT_REACHED": "تم بلوغ الحد الشهري لأوامر التجميع في خطتك."
+    "ASSEMBLY_ORDER_LIMIT_REACHED": "تم بلوغ الحد الشهري لأوامر التجميع في خطتك.",
+    "ASSEMBLY_OVERHEAD_BASIS_UNSUPPORTED": "أساس التحميل هذا محجوز: النظام لا يسجل هذا المقياس بعد، لذلك لا يمكن تطبيقه.",
+    "ASSEMBLY_COSTING_RATE_REQUIRED": "معدل التحميل مطلوب لهذا الأساس.",
+    "ASSEMBLY_COSTING_RATE_NOT_ALLOWED": "الأساس بدون لا يطبق أي معدل؛ امسح المعدل أو اختر أساسا آخر.",
+    "ASSEMBLY_COSTING_EFFECTIVE_DATE_IN_CLOSED_PERIOD": "تاريخ السريان يقع في فترة مقفلة. اختر تاريخا في الفترة المفتوحة أو بعدها.",
+    "ASSEMBLY_COSTING_APPROVAL_CANNOT_BE_DISABLED": "لا يمكن إيقاف المراجعة الصريحة حتى يسجل المحاسب معالجة الفروق."
   },
   "page": {
     "title": "أوامر التجميع",
@@ -215,5 +220,24 @@
       "actualTitle": "الفعلي حسب حساب المصروف",
       "noAccount": "بدون حساب مصروف"
     }
+  },
+  "settings": {
+    "title": "تكلفة التجميع",
+    "description": "كيف تحمل المنشأة تكلفة التجميع وتقفل الفترة.",
+    "overheadBasis": "أساس تحميل التكاليف غير المباشرة",
+    "overheadBasisHint": "ما يطبق عليه معدل التحميل. وحدات الإنتاج هو الأساس الوحيد الذي يستطيع النظام قياسه حاليا.",
+    "basisNone": "بدون (أدخل التكاليف غير المباشرة كبنود تكلفة)",
+    "basisProductionUnits": "الوحدات المنتجة",
+    "basisMachineHours": "ساعات التشغيل",
+    "basisLabourHours": "ساعات العمل",
+    "basisReserved": "محجوز، غير متاح بعد",
+    "overheadRate": "معدل التحميل",
+    "overheadRateHint": "المبلغ لكل وحدة، بعملة المنشأة.",
+    "overheadRateEffectiveFrom": "المعدل ساري من",
+    "periodEndCloseEnabled": "السماح بقيد إقفال نهاية الفترة",
+    "periodEndRequiresApproval": "طلب مراجعة صريحة",
+    "periodEndRequiresApprovalHint": "لا يرحل قيد الإقفال تلقائيا أبدا.",
+    "varianceTreatment": "معالجة الفروق",
+    "varianceTreatmentUnconfirmed": "بانتظار المحاسب"
   }
 }

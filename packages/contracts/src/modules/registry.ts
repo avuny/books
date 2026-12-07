@@ -966,6 +966,16 @@ export const MODULES = {
     },
     actions: CRUD,
   },
+  assembly_costing_settings: {
+    product: "inventory",
+    // Organization-level assembly costing policy (docs/modules/assembly-order/COSTING-SETTINGS.md,
+    // #791). Read and update only: the row is created with the organization, so there is no create
+    // or delete, and there is no sidebar entry until the settings screen ships.
+    actions: {
+      read: { permission: true },
+      update: { permission: true, event: "updated" },
+    },
+  },
   bill_of_materials: {
     product: "inventory",
     sidebar: {
