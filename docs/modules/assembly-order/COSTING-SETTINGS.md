@@ -39,7 +39,7 @@ shell and the audit conventions.
 
 | Key | Type | Default | Allowed values | Consumer |
 |---|---|---|---|---|
-| `overheadBasis` | enum | `NONE` | `NONE`, `MACHINE_HOURS`, `LABOUR_HOURS`, `PRODUCTION_UNITS` | Report display, and the overhead application slice when it is approved |
+| `overheadBasis` | enum | `NONE` | `NONE`, `PRODUCTION_UNITS` | Report display, and the overhead application slice when it is approved |
 | `overheadRateMinor` | bigint, minor units, nullable | `null` | `>= 0`, required when `overheadBasis` is not `NONE` | Same |
 | `overheadRateEffectiveFrom` | date, nullable | `null` | Not before the current open period's start when set on an existing policy | Same |
 | `periodEndCloseEnabled` | boolean | `false` | `true` / `false` | Close-entry availability (section 7) |
@@ -53,6 +53,17 @@ Resolved, not stored, and read through the existing mechanisms:
 - actual-cost accounts: `assembly_cost_types.expense_account_id` per cost type;
 - output and component accounts: `INVENTORY_ASSET` (per category inventory accounts arrive with
   inventory-costing W6 and change nothing here).
+
+**What each basis reads from, and why the list is short.** `PRODUCTION_UNITS` reads the produced
+quantity of posted orders in the period, `assembly_order_outputs.base_qty`. `NONE` means overhead is
+entered by hand as cost lines and no rate applies.
+
+`MACHINE_HOURS` and `LABOUR_HOURS` are not in the enum because no time is captured anywhere on dev
+today: `assembly_order_cost_lines` carries `quantity`, `rate_minor` and `amount_minor`, but that
+quantity is informational, nullable and entered per order, so a period total of hours derived from it
+would be a guess. A time-based basis is added when operations record time (a per-operation time entry
+that sums to hours per cost type), and that slice names the field it reads. Until then a request for
+one is refused at validation with a clear message rather than stored and silently ignored.
 
 `varianceTreatment` is deliberately nullable with no default. A settings row cannot supply the
 accountant's answer, and an absent value must read as "unconfirmed", never as a silent default.
@@ -74,11 +85,12 @@ assembly_costing_settings
 
 assembly_costing_settings_history   (append-only)
   id, org_id, changed_at, changed_by, reason,
-  before (typed columns or a typed jsonb snapshot written by the audit writer),
-  after  (same)
+  before, after   (typed columns, one per setting key)
 ```
 
-The domain is narrow and fixed, so typed columns, not a payload blob. If a later slice makes it
+The domain is narrow and fixed, so typed columns, not a payload blob. Whether the history table is
+module-owned with typed before and after columns, or the shared audit writer with a typed payload, is
+open question 2 in section 9; this document does not settle it twice. If a later slice makes it
 genuinely wide, the change is a reviewed schema change with its own migration, not a JSONB escape
 hatch. `platform_settings` is not reused here: it is platform scope, and #914 forbids the
 catch-all shape for organization domain settings.
@@ -104,6 +116,14 @@ All of this is server side. A hidden field or a disabled control is not enforcem
    clear error rather than silently applied.
 7. Enum values are validated against the shared contract, so an unknown value is a 400 at the edge,
    not a stored string.
+8. **Module off means no settings.** Reads and writes are refused with `MODULE_NOT_ENABLED` (403, the
+   same body as the route gate) when `inventory.assembly-orders` is not effective for the
+   organization, checked with `isModuleEnabled` from `apps/server/src/api/module-gate.ts`. The
+   resolver returns no policy in that state, and no caller may read an absent policy as a default
+   rate. A settings row cannot be edited for a module the organization does not have.
+9. **A basis must have a source.** A write is refused when `overheadBasis` names a basis whose
+   measure the organization's data does not carry (section 2), so the report can never show a
+   configured basis with nothing to apply it to.
 
 ## 5. Scope and precedence
 
@@ -111,6 +131,11 @@ All of this is server side. A hidden field or a disabled control is not enforcem
   accounting choice, and a branch split would make period-end reporting and the absorption account
   balance ambiguous. A branch override needs its own decision and its own resolver, and is not
   designed here.
+- A branch-heavy organization therefore sees one costing policy that applies to every branch, shown
+  on the organization settings screen with the branches it covers. The screen says so in plain words
+  instead of offering a disabled control, so "can branch X differ" is answered before it is asked, and
+  a real need for per-branch policy comes back as a product decision with the reporting consequence
+  named.
 - One resolver in the module returns the typed resolved policy plus where each value came from
   (organization row or code default). Callers never read the table directly.
 - Presets, if introduced, copy their values into the organization row. A later preset change does not
@@ -152,6 +177,12 @@ resolved absorbed account id, and `varianceTreatment` as it stood at post. The r
 close entry read the snapshot for orders in that period, so a mid-period policy change cannot
 restate a posted order. This is the same rule #914 sets for pricing, discount and tax policy.
 
+**Orders posted before the columns exist.** A null snapshot means legacy, not "use current settings".
+The report shows such an order with the policy it actually carried, which is none: it was posted
+before any policy existed. It never invents a rate for it, and a later policy change does not restate
+it either. Reading a null snapshot as the current settings would rewrite history on the first settings
+change, which is exactly what this rule exists to prevent.
+
 ## 9. Open questions for #914
 
 1. Key namespace: dotted keys (`assembly.costing.overheadBasis`) or resource-scoped names
@@ -165,8 +196,9 @@ restate a posted order. This is the same rule #914 sets for pricing, discount an
 ## 10. Implementation checklist for the slice that follows
 
 1. Contracts: settings schema, defaults, en and ar labels, permission resource.
-2. Schema and migration for `assembly_costing_settings` and its history table, numbered in the
-   controlled order on #479 once the migration gate and the competing `0099` PRs are reconciled.
+2. Schema and migration for `assembly_costing_settings` and its history table. The file takes the
+   next free number at merge time, under the migration gate on #479; this document names no number,
+   because a number written today is wrong by the time the slice lands.
 3. Resolver, validation and the mapping checks in section 4, with unit tests per rule.
 4. Settings screen in the organization Settings experience, permission-aware.
 5. Snapshot columns on the assembly order and the post path writing them, with an integration test
