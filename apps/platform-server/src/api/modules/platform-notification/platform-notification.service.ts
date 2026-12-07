@@ -19,7 +19,11 @@ import {
 import { fail, ok, type Result } from "@avuny/utils"
 import { writePlatformAudit } from "../platform-auth/platform-auth.audit.js"
 import type { RequestContext } from "../platform-auth/platform-auth.service.js"
-import { renderText, unknownVariables } from "./platform-notification.render.js"
+import {
+  renderText,
+  unbalancedConditionals,
+  unknownVariables,
+} from "./platform-notification.render.js"
 import type { NotificationSender } from "./platform-notification.sender.js"
 import {
   TEMPLATE_DEFINITIONS,
@@ -87,6 +91,8 @@ export async function saveTemplate(
   if (!def) return failCode(Code.TEMPLATE_NOT_FOUND)
   if (unknownVariables([input.subject, input.body], def.variables).length > 0)
     return failCode(Code.TEMPLATE_BAD_VARIABLE)
+  if (unbalancedConditionals([input.subject, input.body]))
+    return failCode(Code.TEMPLATE_BAD_VARIABLE)
   await db.transaction(async (tx) => {
     await tx
       .insert(notificationTemplates)
@@ -118,6 +124,8 @@ export function previewTemplate(
   const def = findDefinition(key)
   if (!def) return failCode(Code.TEMPLATE_NOT_FOUND)
   if (unknownVariables([input.subject, input.body], def.variables).length > 0)
+    return failCode(Code.TEMPLATE_BAD_VARIABLE)
+  if (unbalancedConditionals([input.subject, input.body]))
     return failCode(Code.TEMPLATE_BAD_VARIABLE)
   return ok({
     data: {

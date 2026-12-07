@@ -30,11 +30,11 @@ export const TEMPLATE_DEFINITIONS: readonly TemplateDefinition[] = [
     defaults: {
       en: {
         subject: "Your {{planName}} trial ends in {{daysLeft}} days",
-        body: "Hello,\n\nThe {{planName}} trial for {{orgName}} ends in {{daysLeft}} days. Choose how to continue here: {{link}}",
+        body: "Hello,\n\nThe {{planName}} trial for {{orgName}} ends in {{daysLeft}} days. {{#if link}}Choose how to continue here: {{link}}{{/if}}",
       },
       ar: {
         subject: "تنتهي تجربتك لباقة {{planName}} خلال {{daysLeft}} أيام",
-        body: "مرحبا،\n\nتنتهي التجربة المجانية لباقة {{planName}} الخاصة بـ {{orgName}} خلال {{daysLeft}} أيام. اختر طريقة المتابعة من هنا: {{link}}",
+        body: "مرحبا،\n\nتنتهي التجربة المجانية لباقة {{planName}} الخاصة بـ {{orgName}} خلال {{daysLeft}} أيام. {{#if link}}اختر طريقة المتابعة من هنا: {{link}}{{/if}}",
       },
     },
   },
@@ -52,11 +52,11 @@ export const TEMPLATE_DEFINITIONS: readonly TemplateDefinition[] = [
     defaults: {
       en: {
         subject: "{{orgName}} renews in {{daysLeft}} days",
-        body: "Hello,\n\nYour {{planName}} subscription for {{orgName}} renews in {{daysLeft}} days. Manage it here: {{link}}",
+        body: "Hello,\n\nYour {{planName}} subscription for {{orgName}} renews in {{daysLeft}} days. {{#if link}}Manage it here: {{link}}{{/if}}",
       },
       ar: {
         subject: "يتجدد اشتراك {{orgName}} خلال {{daysLeft}} أيام",
-        body: "مرحبا،\n\nيتجدد اشتراك باقة {{planName}} الخاص بـ {{orgName}} خلال {{daysLeft}} أيام. يمكنك إدارته من هنا: {{link}}",
+        body: "مرحبا،\n\nيتجدد اشتراك باقة {{planName}} الخاص بـ {{orgName}} خلال {{daysLeft}} أيام. {{#if link}}يمكنك إدارته من هنا: {{link}}{{/if}}",
       },
     },
   },
@@ -75,11 +75,11 @@ export const TEMPLATE_DEFINITIONS: readonly TemplateDefinition[] = [
     defaults: {
       en: {
         subject: "Payment failed for {{orgName}}",
-        body: "Hello,\n\nWe could not collect {{amount}} for {{planName}}. Update your payment method within {{daysLeft}} days to keep full access: {{link}}",
+        body: "Hello,\n\nWe could not collect {{amount}} for {{planName}}. {{#if link}}Update your payment method within {{daysLeft}} days to keep full access: {{link}}{{/if}}",
       },
       ar: {
         subject: "فشلت عملية الدفع لـ {{orgName}}",
-        body: "مرحبا،\n\nتعذر تحصيل {{amount}} لباقة {{planName}}. حدّث طريقة الدفع خلال {{daysLeft}} أيام للحفاظ على الوصول الكامل: {{link}}",
+        body: "مرحبا،\n\nتعذر تحصيل {{amount}} لباقة {{planName}}. {{#if link}}حدّث طريقة الدفع خلال {{daysLeft}} أيام للحفاظ على الوصول الكامل: {{link}}{{/if}}",
       },
     },
   },
@@ -98,11 +98,11 @@ export const TEMPLATE_DEFINITIONS: readonly TemplateDefinition[] = [
     defaults: {
       en: {
         subject: "{{orgName}} is close to a plan limit",
-        body: "Hello,\n\nYour {{planName}} plan for {{orgName}} is at or over its limit for {{period}}: {{limits}}. Review the plan here: {{link}}",
+        body: "Hello,\n\nYour {{planName}} plan for {{orgName}} is at or over its limit for {{period}}: {{limits}}. {{#if link}}Review the plan here: {{link}}{{/if}}",
       },
       ar: {
         subject: "{{orgName}} تقترب من حد في الباقة",
-        body: "مرحبا،\n\nباقة {{planName}} الخاصة بـ {{orgName}} بلغت حدها أو تجاوزته في {{period}}: {{limits}}. راجع الباقة من هنا: {{link}}",
+        body: "مرحبا،\n\nباقة {{planName}} الخاصة بـ {{orgName}} بلغت حدها أو تجاوزته في {{period}}: {{limits}}. {{#if link}}راجع الباقة من هنا: {{link}}{{/if}}",
       },
     },
   },

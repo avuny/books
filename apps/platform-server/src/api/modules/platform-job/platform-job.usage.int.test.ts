@@ -147,6 +147,15 @@ describe("usage.limit_warning", () => {
     expect(mail!.body).toContain("2026-12")
   })
 
+  it("reads as a sentence when no billing link is configured yet", async () => {
+    await sendUsageLimitWarnings(db, sender, NOW, { percent: 80, link: "" })
+    const [mail] = mine()
+    expect(mail).toBeTruthy()
+    expect(mail!.body).toContain("Users: 2 of 2")
+    expect(mail!.body).not.toContain("Review the plan here")
+    expect(mail!.body.trimEnd().endsWith(":")).toBe(false)
+  })
+
   it("stays quiet below the percentage", async () => {
     await setLimits({ "limit.users": 5 })
     await sendUsageLimitWarnings(db, sender, NOW, P)
