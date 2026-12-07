@@ -227,7 +227,10 @@ describe("platformDashboard", () => {
     const mrr = d!.mrr.find((m) => m.currency === "EGP")
     expect(mrr?.amountMinor).toBeGreaterThanOrEqual(49_900)
 
-    expect(d!.jobs.failing.some((j) => j.key === jobKey)).toBe(true)
+    const failing = d!.jobs.failing.find((j) => j.key === jobKey)
+    expect(failing).toBeTruthy()
+    // The error travels with the job it came from: a card must never show one job's text.
+    expect(failing!.error).toBe("fixture failure")
     expect(d!.providerEvents.unprocessed).toBeGreaterThanOrEqual(1)
     expect(d!.providerEvents.oldestReceivedAt).toBeTruthy()
   })
