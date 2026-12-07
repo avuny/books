@@ -1,0 +1,11 @@
+{
+  "errors": {
+    "PAYMENT_METHOD_ACCOUNT_KIND_INELIGIBLE": "نوع حساب الدفع المحدد غير مؤهل لطريقة الدفع هذه",
+    "PAYMENT_METHOD_CHANNEL_UNSUPPORTED": "طريقة الدفع هذه غير متاحة على هذه القناة",
+    "PAYMENT_METHOD_DIRECTION_UNSUPPORTED": "طريقة الدفع هذه لا تدعم هذا الاتجاه",
+    "PAYMENT_METHOD_DISABLED": "طريقة الدفع هذه معطّلة",
+    "PAYMENT_METHOD_KEY_TAKEN": "توجد طريقة دفع بهذا المفتاح بالفعل",
+    "PAYMENT_METHOD_NOT_FOUND": "طريقة الدفع غير موجودة",
+    "PAYMENT_METHOD_NO_LEGACY_EQUIVALENT": "طريقة الدفع هذه ليس لها مقابل في النظام القديم للنقد أو البنك"
+  }
+}

@@ -29,6 +29,7 @@ import type organizationInvitationEn from "./locales/organization-invitation/en.
 import type organizationUserEn from "./locales/organization-user/en.json"
 import type otpEn from "./locales/otp/en.json"
 import type partyEn from "./locales/party/en.json"
+import type paymentMethodEn from "./locales/payment-method/en.json"
 import type paymentTermEn from "./locales/payment-term/en.json"
 import type performanceEn from "./locales/performance/en.json"
 import type purchaseOrderEn from "./locales/purchase-order/en.json"
@@ -87,6 +88,7 @@ type OrganizationInvitationMessages = typeof organizationInvitationEn
 type OrganizationUserMessages = typeof organizationUserEn
 type OtpMessages = typeof otpEn
 type PartyMessages = typeof partyEn
+type PaymentMethodMessages = typeof paymentMethodEn
 type PaymentTermMessages = typeof paymentTermEn
 type PerformanceMessages = typeof performanceEn
 type PurchaseOrderMessages = typeof purchaseOrderEn
@@ -160,6 +162,8 @@ declare module "i18next" {
       organizationUser: OrganizationUserMessages
       otp: OtpMessages
       party: PartyMessages
+      "payment-method": PaymentMethodMessages
+      paymentMethod: PaymentMethodMessages
       "payment-term": PaymentTermMessages
       paymentTerm: PaymentTermMessages
       performance: PerformanceMessages
