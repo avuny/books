@@ -283,6 +283,18 @@ describe("organization screens (A4-01)", () => {
       const bad = await get("/platform-organizations?cursor=garbage", cookie)
       expect(bad.status).toBe(422)
       expect(bad.body.code).toBe(Code.INVALID_CURSOR)
+
+      // A cursor that decodes to a timestamp and a non-uuid id must be refused here, not by
+      // Postgres: an invalid uuid input would surface as a 500.
+      const forged = Buffer.from("2026-12-01T09:00:00.000Z|abc").toString(
+        "base64url"
+      )
+      const forgedRes = await get(
+        `/platform-organizations?cursor=${forged}`,
+        cookie
+      )
+      expect(forgedRes.status, JSON.stringify(forgedRes.body)).toBe(422)
+      expect(forgedRes.body.code).toBe(Code.INVALID_CURSOR)
     } finally {
       await a.cleanup()
       await b.cleanup()
