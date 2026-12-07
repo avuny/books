@@ -1,3 +1,4 @@
+import { SITE_SETTINGS_DEFAULTS } from "@avuny/contracts/platform-admin"
 import { beforeEach, describe, expect, it } from "vitest"
 import { and, eq } from "@avuny/db"
 import { platformAuditEvents } from "@avuny/db"
@@ -343,20 +344,38 @@ describe("landing content routes (A8-01c)", () => {
     expect(empty.body.data).toEqual([])
 
     const first = await put<SiteSettingsDto>(
-      "/platform-site/settings/nav",
-      { data: { items: [{ href: "/pricing", label: { en: "Pricing" } }] } },
+      "/platform-site/settings/site",
+      {
+        data: {
+          ...SITE_SETTINGS_DEFAULTS,
+          brand: { name: { en: "Avuny", ar: "أفوني" }, tagline: {} },
+        },
+      },
       cookie
     )
     expect(first.status, JSON.stringify(first.body)).toBe(200)
-    expect(first.body.data!.key).toBe("nav")
+    expect(first.body.data!.key).toBe("site")
+    expect(first.body.data!.data.brand.name.en).toBe("Avuny")
 
+    const changed = {
+      ...SITE_SETTINGS_DEFAULTS,
+      brand: { name: { en: "Avuny", ar: "أفوني" }, tagline: { en: "Books" } },
+    }
     const second = await put<SiteSettingsDto>(
-      "/platform-site/settings/nav",
-      { data: { items: [] } },
+      "/platform-site/settings/site",
+      { data: changed },
       cookie
     )
     expect(second.status).toBe(200)
-    expect(second.body.data!.data).toEqual({ items: [] })
+    expect(second.body.data!.data.brand.tagline.en).toBe("Books")
+
+    // The document is typed: a key the schema does not define is refused rather than stored.
+    const unknownKey = await put(
+      "/platform-site/settings/site",
+      { data: { ...SITE_SETTINGS_DEFAULTS, nonsense: true } },
+      cookie
+    )
+    expect(unknownKey.status).toBe(422)
 
     const list = await get<SiteSettingsDto[]>("/platform-site/settings", cookie)
     expect(list.body.data).toHaveLength(1)
@@ -366,15 +385,16 @@ describe("landing content routes (A8-01c)", () => {
 
     const rows = await auditRows(
       PLATFORM_AUDIT_ACTIONS.SITE_SETTINGS_UPDATED,
-      "settings:nav"
+      "settings:site"
     )
     expect(rows).toHaveLength(2)
-    const replacement = rows.find((row) =>
-      Array.isArray((row.before as { data?: { items?: unknown[] } } | null)?.data?.items)
-    )
+    const replacement = rows.find((row) => row.before !== null)
     expect(replacement, JSON.stringify(rows)).toBeTruthy()
     expect(replacement!.before).toMatchObject({
-      data: { items: [{ href: "/pricing" }] },
+      data: { brand: { tagline: {} } },
+    })
+    expect(replacement!.after).toMatchObject({
+      data: { brand: { tagline: { en: "Books" } } },
     })
   })
 

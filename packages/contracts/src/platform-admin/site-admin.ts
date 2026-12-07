@@ -1,4 +1,5 @@
 import { z } from "@avuny/zod"
+import { SiteSettingsDocumentSchema } from "./site-settings.js"
 import { LocalizedTextSchema, SitePageStatusSchema, SiteSeoSchema } from "./site.js"
 
 /**
@@ -120,7 +121,7 @@ export type ReorderSiteBlocks = z.infer<typeof ReorderSiteBlocksSchema>
 
 export const SiteSettingsDtoSchema = z.object({
   key: z.string(),
-  data: z.record(z.string(), z.unknown()),
+  data: SiteSettingsDocumentSchema,
   updatedAt: z.string().datetime(),
 })
 
@@ -128,7 +129,9 @@ export type SiteSettingsDto = z.infer<typeof SiteSettingsDtoSchema>
 
 export const PutSiteSettingsSchema = z
   .object({
-    data: z.record(z.string(), z.unknown()),
+    /** The typed document from ./site-settings.ts, not an open record: a key nobody defined cannot
+     * be stored, and the screen edits exactly what this schema allows. */
+    data: SiteSettingsDocumentSchema,
   })
   .strict()
 
