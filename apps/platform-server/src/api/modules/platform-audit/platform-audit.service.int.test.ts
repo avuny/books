@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
-import { eq, inArray } from "@avuny/db"
+import { eq } from "@avuny/db"
 import { platformAdmins, platformAuditEvents } from "@avuny/db"
 import { db } from "../../db.js"
 import { exportPlatformAudit, listPlatformAudit } from "./platform-audit.service.js"
@@ -16,7 +16,6 @@ const resource = `platform-audit-export-${tag}`
 const otherResource = `platform-audit-other-${tag}`
 const adminEmail = `audit-export-${tag}@example.com`
 let adminId = ""
-const eventIds: string[] = []
 
 const insertEvent = async (values: {
   occurredAt: Date
@@ -38,7 +37,6 @@ const insertEvent = async (values: {
       ipAddress: "203.0.113.7",
     })
     .returning()
-  eventIds.push(row!.id)
   return row!
 }
 
@@ -72,12 +70,13 @@ beforeAll(async () => {
   })
 })
 
+/**
+ * Only the admin row is cleaned up. `platform_audit_events` is append-only at the database level and
+ * the trigger refuses DELETE, which is the point of the table: the fixture's events stay behind the
+ * unique `resource` tag, so every assertion above filters to its own rows and none of them counts
+ * what another run left.
+ */
 afterAll(async () => {
-  if (eventIds.length > 0) {
-    await db
-      .delete(platformAuditEvents)
-      .where(inArray(platformAuditEvents.id, eventIds))
-  }
   if (adminId) {
     await db.delete(platformAdmins).where(eq(platformAdmins.id, adminId))
   }
