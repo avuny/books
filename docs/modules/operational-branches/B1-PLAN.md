@@ -58,6 +58,23 @@ Out (stay with later phases): `warehouses.branch_id` and warehouse behavior (B2)
 - Options endpoint returns active branches only, ordered by default then name. It carries no scope filter in B1 (B3 adds it); this is called out in the route comment so B3 does not miss it.
 - No branch id in a session or context payload. B6 fetches options.
 
+### 5.1 Route list for B6 (amendment 2026-12-07, answers Bot-011 on #658)
+
+B1 ships these routes, all organization-scoped and permission-checked. Names are planned, not built, and may change in review.
+
+| Route                                    | Purpose                                                              | Permission key                        |
+| ---------------------------------------- | -------------------------------------------------------------------- | ------------------------------------- |
+| create, update, get, list, options       | CRUD and the active-only picker                                      | `create:`, `update:`, `read:`         |
+| delete                                   | Hard delete, only while nothing references the branch                | `delete:`                             |
+| deactivate, reactivate                   | Status change. Deactivate runs the registered blocker checks         | `deactivate:` (reactivate: `update:`) |
+| set-default                              | Moves the default flag. Exactly one default per organization         | `update:`                             |
+| deactivation blockers (read, one branch) | Runs the same registered checks as deactivate and returns the result | `read:`                               |
+
+- The blocker read and the deactivate route share one server function, so the browser never computes blockers.
+- In B1 the registry of checks holds only the default-branch rule. The response must say which check kinds are registered, so an empty list is not read as "no dependencies". B2 and B7 register warehouse, register, shift and document checks.
+- There is no all-branches blocker route. B6 calls the one-branch read per row on demand.
+- Hard delete and reactivation rules stay as in sections 4 and 5. Type values wait on OD-9, which is not answered in the 2026-12-07 owner decision log (#479 comment 7474162815).
+
 ## 6. MAIN initialization
 
 - New organizations: add MAIN to `seedOrganizationDefaults` (`organization.service.ts:44-46`) in the same transaction as `seedInventoryDefaults`, same style: insert with `onConflictDoNothing` on `(org_id, lower(code))`, then set default only if the organization has no default. Retry produces exactly one MAIN.
