@@ -220,6 +220,11 @@
       "import": "./dist/payment-account/index.js",
       "default": "./dist/payment-account/index.js"
     },
+    "./payment-method": {
+      "types": "./dist/payment-method/index.d.ts",
+      "import": "./dist/payment-method/index.js",
+      "default": "./dist/payment-method/index.js"
+    },
     "./payment-term": {
       "types": "./dist/payment-term/index.d.ts",
       "import": "./dist/payment-term/index.js",

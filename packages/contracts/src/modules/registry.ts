@@ -1084,6 +1084,24 @@ export const MODULES = {
       ...IMPORT_EXPORT,
     },
   },
+  // -- treasury: payment methods -------------------------------------------
+  // F2 (#670, Treasury SPEC 2.6/5.2): the organisation-configurable payment
+  // method catalogue. No sidebar entry in this slice: methods are managed
+  // inside Treasury settings when the web surface arrives. The permissions
+  // are registered now so the catalog can grant them; they control nothing
+  // until the payment-method routes land in a later slice.
+  payment_method: {
+    product: "accounting",
+    actions: {
+      create: { permission: true, event: "created" },
+      read: { permission: true },
+      update: { permission: true, event: "updated" },
+      // Logged only; enabling and disabling check `update:payment-method`
+      // (tax precedent: activate/deactivate log events, check update).
+      enable: { event: "enabled" },
+      disable: { event: "disabled" },
+    },
+  },
   // -- tax -----------------------------------------------------------------
   // Tax (issue #479, docs/modules/tax/REGISTRY.md): standalone product
   // module `tax` (D-TAX-9). One sidebar entry under the accounting group
