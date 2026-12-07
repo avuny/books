@@ -7,6 +7,25 @@
  * journal to an in-process Postgres (PGlite) and compares the result against the newest
  * snapshot, which is the schema's own statement of itself.
  *
+ * What is compared, both directions, per table:
+ *
+ * - tables: present on both sides
+ * - columns: presence, type, nullability, and whether a default exists at all
+ * - primary keys: the ordered column list
+ * - unique constraints: the column set
+ * - foreign keys: local columns, referenced table, referenced columns, ON DELETE and ON UPDATE
+ * - indexes that are not backing a primary key or unique constraint: ordered columns, uniqueness
+ *
+ * What is deliberately not compared, and why, so the scope is not read as wider than it is:
+ *
+ * - default *values* (a default's presence is compared, not its expression), because the snapshot
+ *   and Postgres spell the same default differently often enough that a textual comparison would
+ *   fail on correct trees; this is the largest hole and is tracked in #945
+ * - index method (btree/hash/gin) and partial-index predicates, for the same reason: the predicate
+ *   text is not comparable without a normaliser; tracked in #945
+ * - expression indexes are matched by name only, on both sides; tracked in #945
+ * - check constraints and enums; tracked in #945
+ *
  * Run with `pnpm --filter @avuny/db db:audit-schema`. Exits non-zero on any divergence.
  */
 import { PGlite } from "@electric-sql/pglite"
@@ -64,17 +83,28 @@ const foreignKeys = (await db.query(`
   select c.relname as tbl, con.conname as name,
          (select array_agg(a.attname order by k.ord) from unnest(con.conkey) with ordinality k(attnum, ord)
             join pg_attribute a on a.attrelid = con.conrelid and a.attnum = k.attnum) as cols,
-         cf.relname as reftbl
+         cf.relname as reftbl,
+         (select array_agg(a.attname order by k.ord) from unnest(con.confkey) with ordinality k(attnum, ord)
+            join pg_attribute a on a.attrelid = con.confrelid and a.attnum = k.attnum) as refcols,
+         con.confdeltype as del, con.confupdtype as upd
   from pg_constraint con
   join pg_class c on c.oid = con.conrelid
   join pg_class cf on cf.oid = con.confrelid
   join pg_namespace n on n.oid = c.relnamespace
   where n.nspname = 'public' and con.contype = 'f'`)).rows
+const constraints = (await db.query(`
+  select c.relname as tbl, con.conname as name, con.contype as kind,
+         (select array_agg(a.attname order by k.ord) from unnest(con.conkey) with ordinality k(attnum, ord)
+            join pg_attribute a on a.attrelid = con.conrelid and a.attnum = k.attnum) as cols
+  from pg_constraint con
+  join pg_class c on c.oid = con.conrelid
+  join pg_namespace n on n.oid = c.relnamespace
+  where n.nspname = 'public' and con.contype in ('p', 'u')`)).rows
 const constraintIndexes = new Set((await db.query(`
   select conindid::regclass::text as idx from pg_constraint
   where contype in ('p', 'u', 'x') and connamespace = 'public'::regnamespace`)).rows.map((r) => r.idx))
 const indexes = (await db.query(`
-  select c.relname as tbl, i.relname as name, ix.indkey::int2[] as keys,
+  select c.relname as tbl, i.relname as name, ix.indkey::int2[] as keys, ix.indisunique as uniq,
          (select array_agg(a.attname order by k.ord) from unnest(ix.indkey::int2[]) with ordinality k(attnum, ord)
             join pg_attribute a on a.attrelid = c.oid and a.attnum = k.attnum) as cols
   from pg_index ix
@@ -83,10 +113,18 @@ const indexes = (await db.query(`
   join pg_namespace n on n.oid = c.relnamespace
   where n.nspname = 'public' and c.relkind = 'r'`)).rows
 
+const fkAction = { a: "no action", r: "restrict", c: "cascade", n: "set null", d: "set default" }
+
 const dbColumns = {}
 for (const row of columns) (dbColumns[row.tbl] ||= {})[row.col] = row
 const dbForeignKeys = {}
 for (const row of foreignKeys) (dbForeignKeys[row.tbl] ||= []).push(row)
+const dbPrimaryKeys = {}
+const dbUniqueConstraints = {}
+for (const row of constraints) {
+  if (row.kind === "p") (dbPrimaryKeys[row.tbl] ||= []).push(row)
+  else (dbUniqueConstraints[row.tbl] ||= []).push(row)
+}
 const dbIndexes = {}
 for (const row of indexes) {
   if (constraintIndexes.has(row.name)) continue
@@ -97,8 +135,9 @@ const indexColumns = (index) =>
   (index.columns || [])
     .map((c) => (typeof c === "string" ? c : c.isExpression ? null : c.expression))
     .filter(Boolean)
-    .sort()
     .join(",")
+
+const sortedColumns = (list) => (list || []).slice().sort().join(",")
 
 const divergences = []
 const add = (table, kind, detail) => divergences.push({ table, kind, detail })
@@ -134,21 +173,64 @@ for (const [table, definition] of Object.entries(snapshotTables)) {
   for (const name of Object.keys(tableColumns)) {
     if (!(name in snapshotColumns)) add(table, "extra-column", name + " exists in the migrations and not in the schema")
   }
+
+  // Primary key: the ordered column list, on both sides.
+  // Drizzle writes composite primary keys under `compositePrimaryKeys`; newer versions use `primaryKeys`.
+  const declaredPk = Object.values(definition.primaryKeys || definition.compositePrimaryKeys || {}).map((pk) =>
+    (pk.columns || []).join(",")
+  )
+  const singleColumnPk = Object.entries(snapshotColumns)
+    .filter(([, column]) => column.primaryKey)
+    .map(([name]) => name)
+  const schemaPk = (declaredPk.length ? declaredPk : singleColumnPk.length ? [singleColumnPk.join(",")] : []).sort()
+  const actualPk = (dbPrimaryKeys[table] || []).map((pk) => (pk.cols || []).join(",")).sort()
+  if (schemaPk.join("|") !== actualPk.join("|")) {
+    add(table, "primary-key", "schema (" + (schemaPk.join(" | ") || "none") + "), database (" + (actualPk.join(" | ") || "none") + ")")
+  }
+
+  // Unique constraints: the column set, both directions. Names are not compared.
+  const schemaUnique = Object.values(definition.uniqueConstraints || {})
+    .map((u) => sortedColumns(u.columns))
+    .sort()
+  const actualUnique = (dbUniqueConstraints[table] || []).map((u) => sortedColumns(u.cols)).sort()
+  for (const cols of schemaUnique) {
+    if (!actualUnique.includes(cols)) {
+      add(table, "missing-unique", "(" + cols + ") is declared in the schema and absent from the migrations")
+    }
+  }
+  for (const cols of actualUnique) {
+    if (!schemaUnique.includes(cols)) {
+      add(table, "extra-unique", "(" + cols + ") exists in the migrations and not in the schema")
+    }
+  }
+
+  // Foreign keys: local columns, referenced table, referenced columns, and both actions.
   const declaredForeignKeys = Object.values(definition.foreignKeys || {})
   const actualForeignKeys = dbForeignKeys[table] || []
+  const sameFk = (declared, actual) =>
+    sortedColumns(declared.columnsFrom) === sortedColumns(actual.cols) &&
+    declared.tableTo === actual.reftbl &&
+    sortedColumns(declared.columnsTo) === sortedColumns(actual.refcols) &&
+    (declared.onDelete || "no action") === (fkAction[actual.del] || actual.del) &&
+    (declared.onUpdate || "no action") === (fkAction[actual.upd] || actual.upd)
+  const describe = (fk) =>
+    "(" + (fk.columnsFrom || []).join(",") + ") -> " + fk.tableTo + "(" + (fk.columnsTo || []).join(",") + ")" +
+    " on delete " + (fk.onDelete || "no action") + ", on update " + (fk.onUpdate || "no action")
   for (const fk of declaredForeignKeys) {
-    const cols = (fk.columnsFrom || []).slice().sort().join(",")
-    const found = actualForeignKeys.some((a) => (a.cols || []).slice().sort().join(",") === cols && a.reftbl === fk.tableTo)
-    if (!found) {
-      add(table, "missing-fk", (fk.columnsFrom || []).join(",") + " -> " + fk.tableTo + "(" + (fk.columnsTo || []).join(",") + ") is declared in the schema and absent from the migrations")
+    if (!actualForeignKeys.some((a) => sameFk(fk, a))) {
+      add(table, "missing-fk", describe(fk) + " is declared in the schema and absent from the migrations")
     }
   }
   for (const fk of actualForeignKeys) {
-    const cols = (fk.cols || []).slice().sort().join(",")
-    if (!declaredForeignKeys.some((d) => (d.columnsFrom || []).slice().sort().join(",") === cols && d.tableTo === fk.reftbl)) {
-      add(table, "extra-fk", (fk.cols || []).join(",") + " -> " + fk.reftbl + " exists in the migrations and not in the schema")
+    if (!declaredForeignKeys.some((d) => sameFk(d, fk))) {
+      add(table, "extra-fk",
+        "(" + (fk.cols || []).join(",") + ") -> " + fk.reftbl + "(" + (fk.refcols || []).join(",") + ")" +
+        " on delete " + (fkAction[fk.del] || fk.del) + ", on update " + (fkAction[fk.upd] || fk.upd) +
+        " exists in the migrations and not in the schema")
     }
   }
+
+  // Indexes that do not back a primary key or a unique constraint: ordered columns and uniqueness.
   const declaredIndexes = Object.values(definition.indexes || {})
   const actualIndexes = dbIndexes[table] || []
   for (const index of declaredIndexes) {
@@ -156,14 +238,28 @@ for (const [table, definition] of Object.entries(snapshotTables)) {
     const cols = indexColumns(index)
     const found = hasExpression
       ? actualIndexes.some((a) => a.name === index.name)
-      : actualIndexes.some((a) => !a.hasExpression && (a.cols || []).slice().sort().join(",") === cols)
-    if (!found) add(table, "missing-index", (hasExpression ? index.name + " (expression index)" : "(" + cols + ")") + " is declared in the schema and absent from the migrations")
+      : actualIndexes.some(
+          (a) =>
+            !a.hasExpression &&
+            (a.cols || []).join(",") === cols &&
+            Boolean(a.uniq) === Boolean(index.isUnique)
+        )
+    if (!found) {
+      add(table, "missing-index",
+        (hasExpression ? index.name + " (expression index, matched by name)" : "(" + cols + ")" + (index.isUnique ? " unique" : "")) +
+        " is declared in the schema and absent from the migrations")
+    }
   }
   for (const index of actualIndexes) {
     if (index.hasExpression) continue
-    const cols = (index.cols || []).slice().sort().join(",")
-    const found = declaredIndexes.some((d) => !(d.columns || []).some((c) => c.isExpression) && indexColumns(d) === cols)
-    if (!found) add(table, "extra-index", "(" + cols + ") exists in the migrations and not in the schema")
+    const cols = (index.cols || []).join(",")
+    const found = declaredIndexes.some(
+      (d) =>
+        !(d.columns || []).some((c) => c.isExpression) &&
+        indexColumns(d) === cols &&
+        Boolean(d.isUnique) === Boolean(index.uniq)
+    )
+    if (!found) add(table, "extra-index", "(" + cols + ")" + (index.uniq ? " unique" : "") + " exists in the migrations and not in the schema")
   }
 }
 for (const table of Object.keys(dbColumns)) {
