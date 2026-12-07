@@ -230,7 +230,7 @@ Gotchas that cost agents time:
 - A new module key in `packages/contracts/src/modules/registry.ts` is what makes `PermissionKey` (`create:purchase-order`) and `ActivityLogAction` (`purchase_order.created`) typecheck. Add it before the server code. A module with a `sidebar` entry also needs a line in `apps/server/src/api/modules/sidebar/sidebar.permission-map.ts`.
 - Server error-message files `apps/server/src/api/intl/locales/<module>/{en,ar}.json` hold only `errors`. Copy them from the contracts locale `errors` block (`jq '{errors}' packages/contracts/src/<module>/locales/en.json`).
 - Request validation failures return 422 (not 400) in this API.
-- The DB client (Neon HTTP) has no real transactions: `db.transaction` runs statements one by one without rollback (open decision D1). Never rely on atomic multi-step writes; order writes so a failure midway is recoverable, and say so in the module SPEC.
+- The production DB client runs real Neon WebSocket transactions (`packages/db/src/client.ts: createDbClient`, `createPoolTransactionRunner`); only the local test proxy without `LOCAL_NEON_WS_PORT` falls back to pass-through. Atomic multi-step writes are available in production — but a failure returned as a value inside the transaction callback still commits, so throw or roll back explicitly on failure.
 
 ## 6. Definition of done (every PR)
 

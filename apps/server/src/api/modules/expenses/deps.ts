@@ -3,6 +3,7 @@ import type { ModuleState, ProductModuleKey } from "@avuny/contracts"
 import { db } from "../../db.js"
 import { activityLogService } from "../activity-log/index.js"
 import { getAccountingService } from "../accounting/deps.js"
+import { withPaymentAccountDefaults } from "../payment-account/index.js"
 import { getPermissionChecker } from "../role/deps.js"
 import { createExpensesRepository } from "./expenses.repository.js"
 import { createExpensesService } from "./expenses.service.js"
@@ -57,7 +58,7 @@ export function getExpensesService(): ExpensesService {
       permissions: getPermissionChecker(),
       activityLog: activityLogService,
       modules: moduleGate,
-      accounting: getAccountingService(),
+      accounting: withPaymentAccountDefaults(getAccountingService() as any) as any,
       scope: defaultScopeResolver,
     })
   }

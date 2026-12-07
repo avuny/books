@@ -2,7 +2,13 @@ import { z } from "@avuny/zod"
 
 /** Cash and bank accounts (FEATURES-SPEC 5.2, feature.payment_accounts). */
 
-export const PAYMENT_ACCOUNT_KINDS = ["cash", "bank"] as const
+/**
+ * `cash`/`bank` are organisation-marked settlement accounts. `clearing` is system-managed
+ * provider clearing (POS Card Clearing): never a default, never setup-counted, and not
+ * available cash. It cannot be created through the API.
+ */
+export const PAYMENT_ACCOUNT_KINDS = ["cash", "bank", "clearing"] as const
+export const MARKABLE_PAYMENT_ACCOUNT_KINDS = ["cash", "bank"] as const
 export type PaymentAccountKind = (typeof PAYMENT_ACCOUNT_KINDS)[number]
 
 export const PaymentAccountErrorCode = {
@@ -34,7 +40,7 @@ export type PaymentAccountListResponse = z.infer<
 
 export const CreatePaymentAccountBodySchema = z.object({
   accountId: z.string().uuid(),
-  kind: z.enum(PAYMENT_ACCOUNT_KINDS),
+  kind: z.enum(MARKABLE_PAYMENT_ACCOUNT_KINDS),
 })
 export type CreatePaymentAccountBody = z.infer<
   typeof CreatePaymentAccountBodySchema

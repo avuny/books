@@ -18,6 +18,7 @@ export const customerPaymentErrorsHttpMap = {
   CUSTOMER_PAYMENT_AMOUNT_NOT_POSITIVE: { statusCode: 422, responseMessage: "Amounts must be greater than zero" },
   CUSTOMER_PAYMENT_EXCEEDS_OUTSTANDING: { statusCode: 409, responseMessage: "A payment is more than what is still owed on the invoice" },
   CUSTOMER_PAYMENT_LIMIT_REACHED: { statusCode: 403, responseMessage: "Monthly customer payment limit reached for your plan" },
+  CUSTOMER_PAYMENT_PAYMENT_ACCOUNT_INVALID: { statusCode: 422, responseMessage: "The selected payment account is not an eligible cash or bank account for this payment method" },
   CUSTOMER_PAYMENT_POSTING_FAILED: { statusCode: 409, responseMessage: "Posting the payment failed. Nothing was changed. Please try again" },
   CUSTOMER_PAYMENT_NUMBER_TAKEN: { statusCode: 409, responseMessage: "Could not allocate a payment number. Please try again" },
 } as const satisfies Record<CustomerPaymentErrorCode, ErrorMeta>

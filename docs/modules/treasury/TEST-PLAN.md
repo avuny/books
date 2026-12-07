@@ -12,7 +12,7 @@ Cross-domain test ownership and required settlement scenarios are defined in [Sh
 | AC2 Payment Accounts | Contract/service/API | multiple accounts; one default receipt/payment; setup blockers; invalid account rejection | Existing base tests; completion tests pending |
 | AC3 defaults | Accounting integration | inbound uses receipt default, outbound uses payment default; explicit selection wins | [ ] |
 | AC4 immutable history | Accounting integration | changing defaults has no effect on already-posted journals | [ ] |
-| AC5 account validation | Unit/integration | wrong kind, non-postable, inactive, non-asset and cross-org accounts refused | [ ] |
+| AC5 account validation | Unit/integration | wrong kind, non-postable, inactive, non-asset and cross-org accounts refused | [~] F1 slice: boundary eligibility unit tests + draft validation; integration coverage pending CI |
 | AC6 direct sales/refunds | Accounting integration | sale settlement and refund debit/credit correct selected account; no duplicate income | [ ] |
 | AC7-8 methods | Contracts/service/e2e | country packs/custom IDs, channel/direction rules, disabled methods and historical snapshots | [ ] |
 | AC9 provider state | Unit/integration | PENDING/FAILED are not posted as settled; webhook replay idempotent | [ ] |

@@ -865,20 +865,47 @@ export const createAccountingService = ({
           return failure(Err.ACCOUNTING_INVALID_AMOUNT, "The event has no amount to post")
         }
 
-        const mapped = await resolveMapped(orgId, template.lines.map((l) => l.mappingKey), t)
-        if (isFailure(mapped)) return mapped
-
-        // feature.payment_accounts: the chosen cash or bank account replaces the mapped one.
+        // The chosen cash/bank account replaces the mapped one, so the legacy mapping it
+        // replaces is not resolved at all: a missing CASH/BANK mapping cannot fail a posting
+        // that names an eligible account. Kind must agree with method; the system Card
+        // Clearing account (kind clearing) settles card receipts posted as method bank by POS,
+        // and draft validation keeps it out of ordinary payment selection.
+        let chosenAccountId: string | null = null
+        let cashKey: AccountMappingKey | null = null
         if ("paymentAccountId" in event && event.paymentAccountId) {
-          const cashKey: AccountMappingKey = event.method === "cash" ? "CASH" : "BANK"
+          cashKey = event.method === "cash" ? "CASH" : "BANK"
           const [chosen] = await repo.findAccountsByIds(orgId, [event.paymentAccountId], t)
-          if (!chosen || !(await repo.isPaymentAccount(orgId, chosen.id, t))) {
+          const kind = chosen
+            ? await repo.findPaymentAccountKind(orgId, chosen.id, t)
+            : null
+          if (!chosen || kind === null) {
             return failure(Err.ACCOUNT_MAPPING_MISSING, "The chosen account is not a cash or bank payment account")
+          }
+          const kindMatches =
+            kind === event.method ||
+            (kind === "clearing" &&
+              chosen.systemKey === "CARD_CLEARING" &&
+              event.method === "bank")
+          if (!kindMatches) {
+            return failure(
+              Err.ACCOUNT_MAPPING_MISSING,
+              `The chosen account is a ${kind} account and cannot settle a ${event.method} payment`
+            )
           }
           const violation = checkMappingTarget(cashKey, chosen)
           if (violation) return failure(violation.error, `${cashKey}: ${violation.msg}`)
-          mapped.set(cashKey, chosen.id)
+          chosenAccountId = chosen.id
         }
+
+        const mapped = await resolveMapped(
+          orgId,
+          template.lines
+            .map((l) => l.mappingKey)
+            .filter((key) => key !== cashKey),
+          t
+        )
+        if (isFailure(mapped)) return mapped
+        if (cashKey && chosenAccountId) mapped.set(cashKey, chosenAccountId)
 
         const checked = checkJournalLines(
           template.lines.map((l) => ({
