@@ -40,7 +40,7 @@ export function createPermissionCheckerWorkspaceGate(
 ): WorkspacePermissionGate {
   return {
     check: ({ userId, orgId }, key, resourceId) =>
-      checker.check({ userId }, key as never, { orgId, resourceId }),
+      checker.check({ userId, orgId }, key as never, { resourceId }),
   }
 }
 
