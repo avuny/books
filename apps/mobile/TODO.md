@@ -56,8 +56,12 @@ to the next.
         doctor tests, mobile typecheck and `expo export --platform
         android` on the new base — all pass; the verification notes
         above now read against e61b3bb7.
-  - [ ] 2026-12-07 — Open the PR to dev (Refs #954, not Closes: the
-        emulator screenshot/recording evidence is still open — see below).
+  - [x] 2026-12-07 18:10 — Draft PR opened to dev:
+        https://github.com/avuny/books/pull/961 (branch
+        chore/954-mobile-local-dev-setup-006, commit f32c8dea, base
+        e61b3bb7, mergeable). Handoff posted on #954 (comment
+        7485711978) and status on #117 (comment 7485712681). Refs #954,
+        not Closes — the emulator evidence is still open (below).
   - [ ] Emulator evidence (OPEN): a no-phone machine starting the app
         on an emulator by the documented steps, with a screenshot or
         recording. This VM has no emulator and no KVM, so it cannot be
