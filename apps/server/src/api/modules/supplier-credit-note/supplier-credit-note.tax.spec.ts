@@ -76,7 +76,7 @@ describe("supplier credit note tax (T9, T10)", () => {
     const { service, postBusinessEvent, repository } = setup({ preview, write })
     const res = await service.post(ACTOR, ORG, NOTE)
     expect(res.success || (res as any).error).toBeTruthy()
-    expect(preview).toHaveBeenCalledWith(ORG, [{ key: "0", originalId: BILL, lineId: BILL_LINE, originalNetMinor: 100000n, creditNetMinor: 50000n }], expect.anything())
+    expect(preview).toHaveBeenCalledWith(ORG, [{ key: "0", originalId: BILL, lineId: BILL_LINE, originalNetMinor: 100000n, creditNetMinor: 50000n, priorCreditNetMinor: 0n, priorCreditedTaxMinor: 0n }], expect.anything())
     const event = (postBusinessEvent.mock.calls[0] as any[])[2]
     expect(event).toMatchObject({ goodsMinor: "50000", taxMinor: "5000", nonRecoverableTaxMinor: "2000" })
     expect(write).toHaveBeenCalledWith(ORG, { creditId: NOTE, taxDate: "2026-11-26", rows }, expect.anything())

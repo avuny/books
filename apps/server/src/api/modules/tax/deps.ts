@@ -56,7 +56,7 @@ export const taxReversalAdapter = (originalType: TaxDocumentType, creditType: Ta
 export interface TaxLineReversalPort {
   preview(
     orgId: string,
-    shares: readonly { key: string; originalId: string; lineId: string; originalNetMinor: bigint; creditNetMinor: bigint }[],
+    shares: readonly { key: string; originalId: string; lineId: string; originalNetMinor: bigint; creditNetMinor: bigint; priorCreditNetMinor?: bigint; priorCreditedTaxMinor?: bigint }[],
     tx?: Tx
   ): Promise<
     | {

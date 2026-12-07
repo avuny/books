@@ -128,11 +128,13 @@ export function createSupplierCreditNoteService(deps: SupplierCreditNoteServiceD
       if (opts.strict && b.billStatus !== "POSTED") return failWith(Err.SUPPLIER_CREDIT_NOTE_BILL_LINE_INVALID)
     }
 
-    const before = opts.strict ? await repo.creditedSoFar(orgId, returnIds, billIds, opts.excludeNoteId, tx) : null
+    // Always read what POSTED notes took: cumulative tax rounding needs prior credited net and tax even for a draft preview.
+    const before = await repo.creditedSoFar(orgId, returnIds, billIds, opts.excludeNoteId, tx)
     const returnedUsed = new Map<string, bigint>()
     const billUsedQty = new Map<string, bigint>()
     const billUsedValue = new Map<string, bigint>()
     const costUsedQty = new Map<string, bigint>()
+    const billUsedTax = new Map<string, bigint>()
     const priced: PricedLine[] = []
     for (const l of inputs) {
       const r = returnLines.get(l.purchaseReturnLineId)!
@@ -166,14 +168,27 @@ export function createSupplierCreditNoteService(deps: SupplierCreditNoteServiceD
       const cost = proRata(BigInt(r.engineCostAmount), costBefore + q, whole) - proRata(BigInt(r.engineCostAmount), costBefore, whole)
       costUsedQty.set(r.id, costBefore + q)
 
-      priced.push({ input: l, ret: r, bill: b, baseQuantity, creditValue: value, taxAmount: taxOf(value, b.taxRateBps), engineCost: cost, nonRecoverableTax: 0n })
+      // Legacy line tax also rounds cumulatively: target tax on cumulative credited value minus tax already taken.
+      const priorTax = billUsedTax.get(b.id) ?? priorBill?.tax ?? 0n
+      const legacyTax = taxOf(cumBillValue, b.taxRateBps) - priorTax
+      const taxAmount = legacyTax > 0n ? legacyTax : 0n
+      billUsedTax.set(b.id, priorTax + taxAmount)
+      priced.push({ input: l, ret: r, bill: b, baseQuantity, creditValue: value, taxAmount, engineCost: cost, nonRecoverableTax: 0n })
     }
     // T9: a bill line with a tax snapshot credits its share of that snapshot, never a recalculation. A legacy line keeps taxOf.
     let taxRows: readonly Record<string, unknown>[] = []
     if (deps.taxReversal && priced.length > 0) {
       const previewed = await deps.taxReversal.preview(
         orgId,
-        priced.map((p, i) => ({ key: String(i), originalId: p.bill.billId, lineId: p.bill.id, originalNetMinor: BigInt(p.bill.netAmount), creditNetMinor: p.creditValue })),
+        priced.map((p, i) => ({
+          key: String(i),
+          originalId: p.bill.billId,
+          lineId: p.bill.id,
+          originalNetMinor: BigInt(p.bill.netAmount),
+          creditNetMinor: p.creditValue,
+          priorCreditNetMinor: before.byBillLine.get(p.bill.id)?.value ?? 0n,
+          priorCreditedTaxMinor: before.byBillLine.get(p.bill.id)?.tax ?? 0n,
+        })),
         tx
       )
       if (!previewed.ok) return failWith(Err.SUPPLIER_CREDIT_NOTE_TAX_REJECTED)

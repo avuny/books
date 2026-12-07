@@ -75,6 +75,40 @@ describe("reverseLineTax", () => {
     expect(r.rows.map((x) => [x.baseMinor, x.taxMinor])).toEqual([[2500n, 250n], [2500n, 100n]])
     expect(r.rows.every((x) => x.rateVersionId === "r1")).toBe(true)
   })
+  it("partial credits sum to the original tax exactly, never over (net 100, tax 14, credits 33/33/34)", () => {
+    const one = [row({ lineId: "b1", baseMinor: 100n, taxMinor: 14n })]
+    const taxes: bigint[] = []
+    let priorNet = 0n
+    let priorTax = 0n
+    for (const credit of [33n, 33n, 34n]) {
+      const r = reverseLineTax(one, 100n, credit, { priorCreditNetMinor: priorNet, priorCreditedTaxMinor: priorTax })
+      taxes.push(r.recoverableMinor)
+      priorNet += credit
+      priorTax += r.recoverableMinor
+    }
+    expect(taxes).toEqual([5n, 4n, 5n])
+    expect(priorTax).toBe(14n)
+  })
+  it("partial credits sum to the original tax exactly, never under (net 100, tax 10, credits 33/33/34)", () => {
+    const one = [row({ lineId: "b1", baseMinor: 100n, taxMinor: 10n })]
+    const taxes: bigint[] = []
+    let priorNet = 0n
+    let priorTax = 0n
+    for (const credit of [33n, 33n, 34n]) {
+      const r = reverseLineTax(one, 100n, credit, { priorCreditNetMinor: priorNet, priorCreditedTaxMinor: priorTax })
+      taxes.push(r.recoverableMinor)
+      priorNet += credit
+      priorTax += r.recoverableMinor
+    }
+    expect(taxes).toEqual([3n, 4n, 3n])
+    expect(priorTax).toBe(10n)
+  })
+  it("corrects a line already over-credited by independent rounding on the next credit", () => {
+    const one = [row({ lineId: "b1", baseMinor: 100n, taxMinor: 14n })]
+    // Earlier credits of 33+33 took 5+5=10 under the old rule; the final 34 must take 4, not 5.
+    const r = reverseLineTax(one, 100n, 34n, { priorCreditNetMinor: 66n, priorCreditedTaxMinor: 10n })
+    expect(r.recoverableMinor).toBe(4n)
+  })
   it("a line with no net credits nothing", () => {
     expect(reverseLineTax(line, 0n, 0n).recoverableMinor).toBe(0n)
   })
