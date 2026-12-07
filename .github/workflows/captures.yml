@@ -4,6 +4,10 @@ name: UI captures
 # inspected screenshots in English and Arabic, light and dark, desktop and mobile. It runs the
 # real app against the real test database the e2e job already uses, and uploads the images as an
 # artifact, so a reviewer opens one link instead of asking for a local environment or a deploy.
+#
+# The artifact holds two sets: `after/`, the pull request's own head, and `before/`, the same
+# screens rendered from the base commit. Both are produced in this one run, so a later push
+# cannot cancel the run that held the comparison the reviewer needs.
 
 on:
   pull_request:
@@ -27,7 +31,7 @@ jobs:
   tenant-app:
     name: Tenant app screenshots
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -61,6 +65,43 @@ jobs:
 
       - name: Capture every screen in every combination
         run: pnpm --filter @avuny/books-web exec playwright test -c playwright.captures.config.ts
+        env:
+          CAPTURE_OUT_DIR: captures/after
+
+      - name: Capture the base for comparison
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          git fetch --depth=1 origin "${{ github.event.pull_request.base.sha }}"
+          git checkout -f FETCH_HEAD
+          if [ ! -f apps/web/playwright.captures.config.ts ]; then
+            echo "The base commit has no capture config, so there is nothing to compare against."
+            exit 0
+          fi
+          pnpm install --frozen-lockfile
+          pnpm --filter "@avuny/books-server^..." build
+          pnpm --filter @avuny/books-server build
+          pnpm --filter @avuny/books-web api:generate
+          pnpm --filter @avuny/books-web exec playwright test -c playwright.captures.config.ts
+          # A base commit older than this change ignores CAPTURE_OUT_DIR and writes to the
+          # app's own captures directory. Move that set into before/ so the artifact keeps
+          # one shape whatever the base knows about.
+          if ls apps/web/captures/*.png >/dev/null 2>&1; then
+            mkdir -p apps/web/captures/before
+            mv apps/web/captures/*.png apps/web/captures/before/ 2>/dev/null || true
+            if [ -f apps/web/captures/index.md ]; then mv apps/web/captures/index.md apps/web/captures/before/; fi
+          fi
+        env:
+          CAPTURE_OUT_DIR: captures/before
+
+      - name: Say so when there is no before set
+        if: always()
+        run: |
+          if [ ! -f apps/web/captures/before/index.md ]; then
+            mkdir -p apps/web/captures/before
+            printf '%s\n' "The base capture produced no set in this run, so there is nothing to compare the after images against." "Review the after images only, and say that on the pull request." > apps/web/captures/before/MISSING.md
+          fi
 
       - name: Upload the screenshots
         if: always()
@@ -73,7 +114,7 @@ jobs:
   back-office:
     name: Back office screenshots
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -111,6 +152,45 @@ jobs:
 
       - name: Capture every screen
         run: pnpm --filter @avuny/platform-web exec playwright test -c playwright.captures.config.ts
+        env:
+          CAPTURE_OUT_DIR: captures/after
+
+      - name: Capture the base for comparison
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          git fetch --depth=1 origin "${{ github.event.pull_request.base.sha }}"
+          git checkout -f FETCH_HEAD
+          if [ ! -f apps/platform-web/playwright.captures.config.ts ]; then
+            echo "The base commit has no capture config, so there is nothing to compare against."
+            exit 0
+          fi
+          pnpm install --frozen-lockfile
+          pnpm --filter "@avuny/books-server^..." build
+          pnpm --filter @avuny/books-server build
+          pnpm --filter @avuny/platform-server build
+          pnpm --filter @avuny/books-server test:db:reset
+          pnpm --filter @avuny/platform-web api:generate
+          pnpm --filter @avuny/platform-web exec playwright test -c playwright.captures.config.ts
+          # A base commit older than this change ignores CAPTURE_OUT_DIR and writes to the
+          # app's own captures directory. Move that set into before/ so the artifact keeps
+          # one shape whatever the base knows about.
+          if ls apps/platform-web/captures/*.png >/dev/null 2>&1; then
+            mkdir -p apps/platform-web/captures/before
+            mv apps/platform-web/captures/*.png apps/platform-web/captures/before/ 2>/dev/null || true
+            if [ -f apps/platform-web/captures/index.md ]; then mv apps/platform-web/captures/index.md apps/platform-web/captures/before/; fi
+          fi
+        env:
+          CAPTURE_OUT_DIR: captures/before
+
+      - name: Say so when there is no before set
+        if: always()
+        run: |
+          if [ ! -f apps/platform-web/captures/before/index.md ]; then
+            mkdir -p apps/platform-web/captures/before
+            printf '%s\n' "The base capture produced no set in this run, so there is nothing to compare the after images against." "Review the after images only, and say that on the pull request." > apps/platform-web/captures/before/MISSING.md
+          fi
 
       - name: Upload the screenshots
         if: always()
