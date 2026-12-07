@@ -13,6 +13,7 @@ import {
 } from "@avuny/contracts/platform-admin"
 import { platformSiteErrorsHttpMap as errors } from "../../platform-admin/platform-management.errors.js"
 import { jsonError, jsonOk } from "../../platform-auth/hono-routes/_shared.js"
+import { config } from "../../../index.js"
 import { db as defaultDb } from "../../../db.js"
 import type { DB } from "@avuny/db"
 import {
@@ -61,15 +62,21 @@ export interface PublicSiteRouteDeps {
 
 export const createPublicSiteRoutes = ({
   db = defaultDb,
-  mediaBaseUrl = "",
-  landingOrigin = "",
+  mediaBaseUrl,
+  landingOrigin,
 }: PublicSiteRouteDeps = {}) => {
   const router = createOpenAPIRouter()
-  if (landingOrigin)
-    router.use(
-      "/public/*",
-      cors({ origin: landingOrigin, allowMethods: ["GET", "OPTIONS"] })
-    )
+  // Read the environment per request rather than at import: the OpenAPI generator imports this
+  // module without any secrets set, and config validation must not run there.
+  const mediaBase = () => mediaBaseUrl ?? config.SITE_MEDIA_BASE_URL
+  const allowedOrigin = () => landingOrigin ?? config.LANDING_ORIGIN
+  router.use(
+    "/public/*",
+    cors({
+      origin: (origin) => (origin === allowedOrigin() ? origin : ""),
+      allowMethods: ["GET", "OPTIONS"],
+    })
+  )
 
   const opts = {
     successStatus: 200 as const,
@@ -152,7 +159,7 @@ export const createPublicSiteRoutes = ({
     return handleResult({
       c,
       result: ok({
-        data: projectSiteSnapshot(published, locale, mediaBaseUrl),
+        data: projectSiteSnapshot(published, locale, mediaBase()),
       }),
       ...opts,
     })
@@ -190,10 +197,12 @@ export const createPublicSiteRoutes = ({
       return c.body(null, 304)
     return handleResult({
       c,
-      result: ok({ data: projectPlans(published, locale, mediaBaseUrl) }),
+      result: ok({ data: projectPlans(published, locale, mediaBase()) }),
       ...opts,
     })
   })
 
   return router
 }
+
+export const publicSiteRoutes = createPublicSiteRoutes()
