@@ -14,7 +14,7 @@ Tick a task only when its "done when" is true and evidence is in the Verificatio
 Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` not applicable (say why)
 
 ## Next action
-> **R1** — Recruitment build starts now that G2 is ticked (this docs PR) and #835 has merged (2026-12-07T12:30:22Z, migration 0102). Branch `bot-007/hr-recruitment-p1` → dev (Closes #472); migration 0104 (re-verified at merge time per D-9).
+> **R1** — Recruitment build starts now that G2 is ticked (this docs PR) and #835 has merged (2026-12-07T12:30:22Z, migration 0102). Branch `bot-007/hr-recruitment-p1` → dev (Closes #472); the next free migration number at merge time (0106 as of 2026-12-07: 0104 and 0105 are taken), re-verified per D-9.
 
 ## Status board
 | Phase | Title | Tasks | Gate | Status |
