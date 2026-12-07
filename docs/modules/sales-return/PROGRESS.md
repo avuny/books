@@ -3,8 +3,8 @@
 | | |
 |---|---|
 | Spec | [`SPEC.md`](./SPEC.md) v1.0 · 2026-11-28 |
-| Last updated | 2026-12-05 |
-| Current phase | Phase 1 merged (#802, `bfa20ab7`, migration `0093_sales_return`). Phase 2 is written: pieces 1 and 2 are in `dev` (#840, #841, merged on an approval that is unverified and under review), piece 3 (#848) and the tests (#859) are branches, not merged |
+| Last updated | 2026-12-07 |
+| Current phase | Phase 1 merged (#802, `bfa20ab7`, migration `0093_sales_return`). Phase 2 is written: pieces 1 and 2 are in `dev` (#840 `18fa16bb`, #841 `2661a860`, merged on the owner's Q8 option-1 approval), and pieces 3 and 4 (#848 `e60505be`, #859 `65a4cc45`) are merged too |
 | Tasks done | 1 / 7 phases |
 
 Resume protocol: 1) read AGENTS.md files, README, SPEC sections 1 to 4 and 9, then your phase in IMPLEMENTATION-PLAN.md. 2) read this file. 3) continue at Next action. Tick a task only when its "done when" is true and evidence is in the Verification log. Never silently edit SPEC; log deviations.
@@ -14,9 +14,10 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
 
 > **Phase 2 is written; what is left is review and a decision that is not mine.** The posting and reversal path, the
 > allocation link and the tests for every phase 2 row are done. #840 (`18fa16bb`) and #841 (`2661a860`) are in `dev`;
-> they were merged on 2026-12-06 by the fleet account on an approval that is unverified and under review, so whether
-> their migrations stay in `dev` is the owner's decision and not something this branch acts on. #848 (piece 3, rebased
-> onto `dev` at `46ea6350`, no migration files) and #859 (its tests, test-only) are open and green.
+> they were merged on 2026-12-06 by the fleet account on the owner's Q8 option-1 approval (his verified message,
+> 2026-12-06 01:12 EET, answering the 01:12 question that asked for option 1 or 2), so whether their migrations stay
+> in `dev` is the owner's decision and not something this branch acts on. #848 (`e60505be`, piece 3) and #859
+> (`65a4cc45`, its tests, test-only) are merged as well.
 >
 > What is *not* done and must not be started without the owner: anything past phase 2, any promotion, and gate 6.
 > The one gap left inside phase 2 is a burst of more than two concurrent posts, deliberately not written.
@@ -26,7 +27,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
 |---|---|---|---|
 | 0 | Decisions and source discovery | decisions logged | [~] |
 | 1 | Contracts, database, registry, draft CRUD | AC1, 2, 14, 17, 18 | [~] Merged in #802 (`bfa20ab7`). No posting, no UI. P1-08 (the Postgres integration test) merged in #819 (`70c0d92a`) |
-| 2 | Post and reverse (goods, cost, COGS) | AC3 to 10, 15, 20, 21 (needs #99) | [!] Held at the start line by the owner: needs Bot-001's explicit #99 confirmation, and Q8 for the stock side |
+| 2 | Post and reverse (goods, cost, COGS) | AC3 to 10, 15, 20, 21 (needs #99) | [~] Merged in `dev` (#840, #841, #848, #859). Q8 answered: option 1, his verified message 2026-12-06 01:12 EET. The #99 costing confirmation is Bot-001's to give and is not recorded in this file |
 | 3 | Credit note linkage and invoice interplay | AC11, 12, 13, 16 | [ ] |
 | 4 | Web | AC19 | [ ] |
 | 5 | Reports and hardening | AC21 to 23 | [ ] |
@@ -35,7 +36,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
 ## Tasks
 | ID | Task | Done when | Status |
 |---|---|---|---|
-| P0-01 | Resolve delivery issue entries or layers per delivery line | file and function recorded | [~] The link does not exist today. The delivery line keeps its cost but not its movement line, so entries and layers cannot be resolved per line. Needs Q8. |
+| P0-01 | Resolve delivery issue entries or layers per delivery line | file and function recorded | [~] The link does not exist today. The delivery line keeps its cost but not its movement line, so entries and layers cannot be resolved per line. Needs Q8, answered 2026-12-06: option 1. |
 | P0-02 | Engine takes explicit inherited value for WAC (9.4 check 3) | answer recorded or costing change requested | [x] Merged in #805 as `1286b977` (head `ac4732fd`, CI & Deploy 47546585114 and Tests 47546585047 both success). The engine honours a stated inherited value and uses the strategy's own sum only as the cap (`assertInheritedFits`); the proportional `inheritedValueFor` stays the default when no value is passed. Review added two things worth keeping: an `INHERITED` cost must name a source (a cost entry, capped, or a movement, whose value the engine now reads itself with `movementInheritedValue` rather than trusting the caller), and the cap covers `additionalValueMinor` because that is part of what gets written. |
 | P0-03 | Two `sale_return_inventory` entries with different source ids (check 5) | confirmed | [x] Confirmed: `ux_journal_entry_org_source` is unique on (org, source type, source id) for non-reversal entries, so two entries of one type with different source ids coexist. `postBusinessEvent` takes an explicit `sourceId`. |
 | P0-04 | Stock movement `sale_return` input and result (check 6) | confirmed | [x] Confirmed: `sale_return` is a movement type; a value-in line carries `cost` and is costed with its layer in the same transaction; the result returns the lines with ids and `costedOutByLineId` for value-out, and the layer created by one movement line is reachable with `costing.getLayersBySourceLine(orgId, movementLineId)`. |
@@ -65,7 +66,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
 | Q5 | No refund document | default | |
 | Q6 | No return window | default | |
 | Q7 | No serial numbers | default | |
-| Q8 | Return line to delivery cost link: nullable `source_line_id` on `stock_movement_lines` (option 1, recommended) or a movement line id on the delivery line (option 2) | open | asked on #162, 2026-12-05 |
+| Q8 | Return line to delivery cost link: nullable `source_line_id` on `stock_movement_lines` (option 1, recommended) or a movement line id on the delivery line (option 2) | approved, option 1 | his verified message, 2026-12-06 01:12 EET, answering the 01:12 question that asked for option 1 or 2 |
 
 ## Deviations
 None.
@@ -152,7 +153,7 @@ Deliberately not in this phase, and why:
 
 Phase 2 preserves the outbound allocation a return gives back (Q8 option 1). Four PRs: the design (#839), the schema and allocation (#840, #841), the posting and reversal (#848), and the tests for the rows that were still open (#859, test-only, stacked on #848).
 
-**Merge status, and the one thing to be careful about.** #840 and #841 were merged into `dev` on 2026-12-06 by the fleet account, on an approval that is unverified and under review; whether those migrations stay in `dev` is the owner's decision and nobody else's. Nothing here renumbers, regenerates or reverts them, and nothing in this file should be read as saying they were authorized. This branch is piece 3 only, rebased onto `dev` at `97ab32ca`, and it carries no migration files at all.
+**Merge status, and the one thing to be careful about.** #840 and #841 were merged into `dev` on 2026-12-06 by the fleet account, on the owner's Q8 option-1 approval (his verified message, 2026-12-06 01:12 EET); whether those migrations stay in `dev` is the owner's decision and nobody else's. Nothing here renumbers, regenerates or reverts them, and nothing in this file should be read as saying they were authorized. This branch is piece 3 only, rebased onto `dev` at `97ab32ca`, and it carries no migration files at all.
 
 What is written:
 
