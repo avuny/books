@@ -11,6 +11,8 @@ import {
   type PlatformAuthSuccess,
   type PlatformInviteAdminResponse,
   type PlatformRoleDto,
+  type SiteBlockDto,
+  type SitePageSummary,
   type PlatformSessionDto,
 } from "@avuny/contracts/platform-admin"
 import { app } from "./routes.js"
@@ -36,6 +38,7 @@ import { PLATFORM_DASHBOARD_ROUTE_ACCESS } from "./modules/platform-dashboard/pl
 import { PLATFORM_USER_ROUTE_ACCESS } from "./modules/platform-user/platform-user.permissions.js"
 import { PLATFORM_SEED_CHANGE_ROUTE_ACCESS } from "./modules/platform-seed-change/platform-seed-change.permissions.js"
 import { PLATFORM_PLAN_ROUTE_ACCESS } from "./modules/platform-plan/platform-plan.permissions.js"
+import { PLATFORM_SITE_ROUTE_ACCESS } from "./modules/platform-site/platform-site.permissions.js"
 import { PLATFORM_BUSINESS_APPLICATION_ROUTE_ACCESS } from "./modules/platform-business-application/platform-business-application.permissions.js"
 import { PLATFORM_ROLE_ROUTE_ACCESS } from "./modules/platform-role/platform-role.permissions.js"
 
@@ -189,6 +192,7 @@ const ROUTE_ACCESS: Record<string, PlatformRouteAccess> = {
   ...PLATFORM_ADMIN_ROUTE_ACCESS,
   ...PLATFORM_ROLE_ROUTE_ACCESS,
   ...PLATFORM_PLAN_ROUTE_ACCESS,
+  ...PLATFORM_SITE_ROUTE_ACCESS,
   ...PLATFORM_BUSINESS_APPLICATION_ROUTE_ACCESS,
   ...PLATFORM_REGISTRY_ROUTE_ACCESS,
   ...PLATFORM_SEED_CHANGE_ROUTE_ACCESS,
@@ -711,6 +715,58 @@ const REQUESTS: Record<
       path: `/platform-organizations/${ROLE_ID}/business-applications/${ROLE_ID}/rollback`,
       body: {},
     },
+  "GET /platform-site/pages": { method: "GET", path: "/platform-site/pages" },
+  "POST /platform-site/pages": {
+    method: "POST",
+    path: "/platform-site/pages",
+    body: {},
+  },
+  "GET /platform-site/pages/{pageId}": {
+    method: "GET",
+    path: `/platform-site/pages/${ROLE_ID}`,
+  },
+  "PATCH /platform-site/pages/{pageId}": {
+    method: "PATCH",
+    path: `/platform-site/pages/${ROLE_ID}`,
+    body: {},
+  },
+  "POST /platform-site/pages/{pageId}/blocks": {
+    method: "POST",
+    path: `/platform-site/pages/${ROLE_ID}/blocks`,
+    body: {},
+  },
+  "PATCH /platform-site/pages/{pageId}/blocks/{blockId}": {
+    method: "PATCH",
+    path: `/platform-site/pages/${ROLE_ID}/blocks/${ROLE_ID}`,
+    body: {},
+  },
+  "DELETE /platform-site/pages/{pageId}/blocks/{blockId}": {
+    method: "DELETE",
+    path: `/platform-site/pages/${ROLE_ID}/blocks/${ROLE_ID}`,
+  },
+  "PUT /platform-site/pages/{pageId}/blocks/order": {
+    method: "PUT",
+    path: `/platform-site/pages/${ROLE_ID}/blocks/order`,
+    body: {},
+  },
+  "GET /platform-site/settings": {
+    method: "GET",
+    path: "/platform-site/settings",
+  },
+  "PUT /platform-site/settings/{key}": {
+    method: "PUT",
+    path: "/platform-site/settings/nav",
+    body: {},
+  },
+  "GET /platform-site/matrix": {
+    method: "GET",
+    path: "/platform-site/matrix",
+  },
+  "PUT /platform-site/matrix": {
+    method: "PUT",
+    path: "/platform-site/matrix",
+    body: {},
+  },
 }
 
 const permissionRoutes = Object.entries(ROUTE_ACCESS).filter(
@@ -950,6 +1006,113 @@ describe("audit coverage (PAC11)", () => {
     )
     expect(roleDeletes).toHaveLength(1)
     expect(roleDeletes[0]!.before).toBeTruthy()
+
+    // Landing content -> page, blocks, reorder, delete, settings and matrix each audited
+    const sitePage = await post<SitePageSummary>(
+      "/platform-site/pages",
+      { key: "audit-home", slug: { en: "/" } },
+      superCookie
+    )
+    expect(sitePage.status, JSON.stringify(sitePage.body)).toBe(201)
+    const sitePageId = sitePage.body.data!.id
+    expect(
+      await auditRows(PLATFORM_AUDIT_ACTIONS.SITE_PAGE_CREATED, "audit-home")
+    ).toHaveLength(1)
+
+    const pagePatch = await patch(
+      `/platform-site/pages/${sitePageId}`,
+      { seo: { title: { en: "Audit" }, description: { en: "Audit" }, ogImageUrl: null } },
+      superCookie
+    )
+    expect(pagePatch.status, JSON.stringify(pagePatch.body)).toBe(200)
+    const pageUpdates = await auditRows(
+      PLATFORM_AUDIT_ACTIONS.SITE_PAGE_UPDATED,
+      "audit-home"
+    )
+    expect(pageUpdates).toHaveLength(1)
+    expect(pageUpdates[0]!.before).toBeTruthy()
+
+    const siteHero = await post<SiteBlockDto>(
+      `/platform-site/pages/${sitePageId}/blocks`,
+      { type: "hero" },
+      superCookie
+    )
+    expect(siteHero.status, JSON.stringify(siteHero.body)).toBe(201)
+    const siteFaq = await post<SiteBlockDto>(
+      `/platform-site/pages/${sitePageId}/blocks`,
+      { type: "faq" },
+      superCookie
+    )
+    expect(siteFaq.status, JSON.stringify(siteFaq.body)).toBe(201)
+    expect(
+      await auditRows(PLATFORM_AUDIT_ACTIONS.SITE_BLOCK_CREATED, "audit-home")
+    ).toHaveLength(2)
+
+    const blockPatch = await patch(
+      `/platform-site/pages/${sitePageId}/blocks/${siteHero.body.data!.id}`,
+      { isVisible: false },
+      superCookie
+    )
+    expect(blockPatch.status, JSON.stringify(blockPatch.body)).toBe(200)
+    const blockUpdates = await auditRows(
+      PLATFORM_AUDIT_ACTIONS.SITE_BLOCK_UPDATED,
+      "audit-home"
+    )
+    expect(blockUpdates).toHaveLength(1)
+    expect(blockUpdates[0]!.before).toBeTruthy()
+
+    const blockOrder = await put(
+      `/platform-site/pages/${sitePageId}/blocks/order`,
+      { blockIds: [siteFaq.body.data!.id, siteHero.body.data!.id] },
+      superCookie
+    )
+    expect(blockOrder.status, JSON.stringify(blockOrder.body)).toBe(200)
+    expect(
+      await auditRows(PLATFORM_AUDIT_ACTIONS.SITE_BLOCKS_REORDERED, "audit-home")
+    ).toHaveLength(1)
+
+    const blockDelete = await del(
+      `/platform-site/pages/${sitePageId}/blocks/${siteFaq.body.data!.id}`,
+      superCookie
+    )
+    expect(blockDelete.status, JSON.stringify(blockDelete.body)).toBe(200)
+    const blockDeletes = await auditRows(
+      PLATFORM_AUDIT_ACTIONS.SITE_BLOCK_DELETED,
+      "audit-home"
+    )
+    expect(blockDeletes).toHaveLength(1)
+    expect(blockDeletes[0]!.before).toBeTruthy()
+
+    const settingsPut = await put(
+      "/platform-site/settings/audit_nav",
+      { data: { items: [] } },
+      superCookie
+    )
+    expect(settingsPut.status, JSON.stringify(settingsPut.body)).toBe(200)
+    expect(
+      await auditRows(
+        PLATFORM_AUDIT_ACTIONS.SITE_SETTINGS_UPDATED,
+        "settings:audit_nav"
+      )
+    ).toHaveLength(1)
+
+    const matrixPut = await put(
+      "/platform-site/matrix",
+      {
+        rows: [
+          {
+            catalogKey: "inventory.stock_movements",
+            group: "inventory",
+            isPublic: true,
+          },
+        ],
+      },
+      superCookie
+    )
+    expect(matrixPut.status, JSON.stringify(matrixPut.body)).toBe(200)
+    expect(
+      await auditRows(PLATFORM_AUDIT_ACTIONS.SITE_MATRIX_UPDATED, "matrix")
+    ).toHaveLength(1)
 
     // Session revoke -> audited (revoke the second session, keep the first)
     const secondCookie = await signInAgain(superSecret)
