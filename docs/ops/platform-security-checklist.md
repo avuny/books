@@ -22,7 +22,7 @@ Spec references are to `docs/modules/saas-architecture/PLATFORM-ADMIN-SPEC.md`.
 |---|---|---|---|
 | 8 | Every route declares a permission; no route is ungated by accident | `route-inventory.spec.ts` (PAC1, PA-R7) | Met |
 | 9 | Every permission-gated route denies without the permission and without a session | `route-access.int.test.ts`, generated per route (PAC4) | Met |
-| 10 | Anti-escalation, last-super-admin and self-edit rules hold | `platform-admin.service.int.test.ts`, `platform-role.service.int.test.ts` | Met |
+| 10 | Anti-escalation, last-super-admin and self-edit rules hold | `platform-management.routes.int.test.ts` (PA-R2 to PA-R4, PAC3 concurrency) | Met |
 | 11 | Reading a list and exporting it are separate decisions where the data is the trail | `export:platform-audit` on the audit export; subscriptions reuse `read:platform-subscription` | Met, and the second half is your call: say if subscriptions should get their own export key |
 
 ## Data
