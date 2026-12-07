@@ -113,11 +113,17 @@ describe("navigation routes (integration)", { timeout: 120_000 }, () => {
     expect(before.modes.map((m) => m.id)).toContain("inventory")
 
     // Switched off is the owner's choice, not an advert: the mode goes away entirely.
-    await db.insert(organizationModules).values({
-      orgId: org.id,
-      moduleKey: "module.inventory",
-      enabled: false,
-    })
+    await db
+      .insert(organizationModules)
+      .values({
+        orgId: org.id,
+        moduleKey: "module.inventory",
+        enabled: false,
+      })
+      .onConflictDoUpdate({
+        target: [organizationModules.orgId, organizationModules.moduleKey],
+        set: { enabled: false },
+      })
     await recomputeEntitlements(db, org.id, { cause: "nav_test: switched off" })
     const after = expectOk(
       await owner.api.get<NavigationResponse>(base(org.id)),
