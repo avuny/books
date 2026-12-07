@@ -39,6 +39,9 @@ import {
   type ExpenseLoanOffsetListResponse,
   type GiveExpenseAdvanceInput,
   type RecoverExpenseAdvanceInput,
+  type RepostExpenseClaimPostingInput,
+  type RepostExpenseLoanPostingInput,
+  type RepostExpenseAdvancePostingInput,
   type ReimburseExpenseClaimInput,
   type SettleExpenseAdvanceInput,
   type UpdateExpenseAdvanceInput,
@@ -137,6 +140,24 @@ const toFailure = (outcome: Failure) =>
   fail({ error: outcome.error, msg: outcome.msg })
 
 /**
+ * Thrown inside a transaction callback to force rollback (#963).
+ * Returning a failure value from a Drizzle transaction callback
+ * commits whatever was already written, so a posting failure after
+ * the status write must throw instead: status and journal commit
+ * together or not at all. Caught by `transact` below and returned
+ * as the ordinary failure.
+ */
+class TransactionRollback extends Error {
+  constructor(readonly failure: Failure) {
+    super(failure.msg)
+  }
+}
+
+function rollback(failure: Failure): never {
+  throw new TransactionRollback(failure)
+}
+
+/**
  * Product modules that depend on `hr_expenses`: none yet — nothing
  * hard-depends on expenses in v1 (payroll soft-depends on it for
  * reimbursement and recovery, which does not block disabling). The
@@ -192,13 +213,16 @@ const HR_DEPENDENT_MODULES: readonly ProductModuleKey[] = []
  *
  * R5 — every posting goes through the accounting module via
  * `AccountingPort.postBusinessEvent`, in the same transaction as the
- * status change (ACCOUNTING.md §3, D1 recoverable order): the HR
- * status is written FIRST, then the journal is posted. A posting
- * failure is returned as a failure while the document keeps its new
- * state — never a journal without its approved document. So approving
+ * status change. Nothing commits until the posting is durable
+ * (#963): a posting failure throws `TransactionRollback` inside the
+ * transaction callback, so the status change rolls back with any
+ * partial journals — status and journal never diverge. So approving
  * with Accounting off surfaces JOURNAL_NOT_POSTED_MODULE_OFF (403)
- * and leaves the claim APPROVED with no journal; an unmapped key
- * surfaces HR_ACCOUNT_MAPPING_MISSING (409) naming the key. A
+ * and leaves the claim SUBMITTED; an unmapped key surfaces
+ * HR_ACCOUNT_MAPPING_MISSING (409) naming the key. Rows diverged by
+ * the old status-first order are repaired by the repost endpoints,
+ * which re-run the same deterministic posting events (a duplicate
+ * source is success). A
  * duplicate source (idempotent repost) is success: the journal is
  * already there. A closed period surfaces JOURNAL_ENTRY_PERIOD_CLOSED
  * (409) unchanged. HR never posts its own journals and never reads
@@ -264,6 +288,22 @@ export function expenseJournalSourceId(composite: string): string {
 
 export function createExpensesService(deps: ExpensesServiceDeps) {
   const repo = deps.repository
+
+  /**
+   * Run a transaction whose callback may `rollback(failure)` after
+   * writes have started (#963): the throw rolls the transaction
+   * back, and the failure is returned as an ordinary outcome.
+   */
+  const transact = async <T>(
+    fn: (tx: Tx) => Promise<Outcome<T>>
+  ): Promise<Outcome<T>> => {
+    try {
+      return await repo.transaction(fn)
+    } catch (err) {
+      if (err instanceof TransactionRollback) return err.failure
+      throw err
+    }
+  }
 
   const can = (actorId: string, action: PermissionKey, orgId: string) =>
     deps.permissions.check({ userId: actorId }, action, {
@@ -349,22 +389,19 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
     orgId: string,
     claim: HrExpenseClaim,
     resolved: { scope: ExpensesScope; employeeId: string | null }
-  ): Promise<boolean> =>
-    isEmployeeVisible(orgId, claim.employeeId, resolved)
+  ): Promise<boolean> => isEmployeeVisible(orgId, claim.employeeId, resolved)
 
   const isAdvanceVisible = (
     orgId: string,
     advance: HrAdvance,
     resolved: { scope: ExpensesScope; employeeId: string | null }
-  ): Promise<boolean> =>
-    isEmployeeVisible(orgId, advance.employeeId, resolved)
+  ): Promise<boolean> => isEmployeeVisible(orgId, advance.employeeId, resolved)
 
   const isLoanVisible = (
     orgId: string,
     loan: HrLoan,
     resolved: { scope: ExpensesScope; employeeId: string | null }
-  ): Promise<boolean> =>
-    isEmployeeVisible(orgId, loan.employeeId, resolved)
+  ): Promise<boolean> => isEmployeeVisible(orgId, loan.employeeId, resolved)
 
   /** Today in the org time zone (H3/A6): the posting date for every journal event. */
   const postingDate = async (orgId: string, tx?: Tx): Promise<string> => {
@@ -373,10 +410,10 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
   }
 
   /**
-   * Post one business event to accounting (R5). The HR status change
-   * is already written when this runs (status-first, D1 recoverable
-   * order); a failure here returns the posting code while the
-   * document keeps its new state. Accounting off is checked HERE in
+   * Post one business event to accounting (R5). Callers throw
+   * `TransactionRollback` on a failure here so the status change
+   * written earlier in the transaction rolls back with it (#963).
+   * Accounting off is checked HERE in
    * the HR service — `postBusinessEvent` itself has no gate check.
    * `JOURNAL_ENTRY_DUPLICATE_SOURCE` is success (idempotent repost:
    * the journal is already there). `ACCOUNT_MAPPING_MISSING` is
@@ -509,7 +546,10 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
         )
       )
     }
-    return ok({ data: toExpenseCategoryDto(row), msg: "Expense category retrieved" })
+    return ok({
+      data: toExpenseCategoryDto(row),
+      msg: "Expense category retrieved",
+    })
   }
 
   async function listExpenseCategories(
@@ -747,9 +787,15 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
         )
       )
     }
-    const resolved = await resolveEffectiveScope(actorId, orgId, P.CLAIM_READ_ALL)
+    const resolved = await resolveEffectiveScope(
+      actorId,
+      orgId,
+      P.CLAIM_READ_ALL
+    )
     if (!(await isEmployeeVisible(orgId, input.employeeId, resolved))) {
-      return toFailure(scopeForbidden(ExpenseErrorCode.HR_EXPENSE_CLAIM_FORBIDDEN))
+      return toFailure(
+        scopeForbidden(ExpenseErrorCode.HR_EXPENSE_CLAIM_FORBIDDEN)
+      )
     }
     const invalid = await validateClaimLines(orgId, input.lines)
     if (invalid) return toFailure(invalid)
@@ -804,7 +850,11 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
   ): Promise<Result<ExpenseClaimDto, Code>> {
     if (!(await can(actorId, P.CLAIM_READ, orgId)))
       return toFailure(forbidden())
-    const resolved = await resolveEffectiveScope(actorId, orgId, P.CLAIM_READ_ALL)
+    const resolved = await resolveEffectiveScope(
+      actorId,
+      orgId,
+      P.CLAIM_READ_ALL
+    )
     const row = await repo.findExpenseClaimById(orgId, id)
     if (!row || !(await isClaimVisible(orgId, row, resolved))) {
       return toFailure(
@@ -814,7 +864,10 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
         )
       )
     }
-    return ok({ data: await claimDto(orgId, row), msg: "Expense claim retrieved" })
+    return ok({
+      data: await claimDto(orgId, row),
+      msg: "Expense claim retrieved",
+    })
   }
 
   async function listExpenseClaims(
@@ -824,7 +877,11 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
   ): Promise<Result<ExpenseClaimOffsetListResponse, Code>> {
     if (!(await can(actorId, P.CLAIM_LIST, orgId)))
       return toFailure(forbidden())
-    const resolved = await resolveEffectiveScope(actorId, orgId, P.CLAIM_READ_ALL)
+    const resolved = await resolveEffectiveScope(
+      actorId,
+      orgId,
+      P.CLAIM_READ_ALL
+    )
     const employeeIds = await scopeEmployeeIds(orgId, resolved)
     const { rows, total } = await repo.listExpenseClaims(orgId, {
       employeeId: query.employeeId,
@@ -873,7 +930,11 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
     )
     if (!gate.ok) return toFailure(gate)
 
-    const resolved = await resolveEffectiveScope(actorId, orgId, P.CLAIM_READ_ALL)
+    const resolved = await resolveEffectiveScope(
+      actorId,
+      orgId,
+      P.CLAIM_READ_ALL
+    )
     const outcome = await repo.transaction(
       async (tx): Promise<Outcome<HrExpenseClaim>> => {
         const current = await repo.findExpenseClaimById(orgId, id, tx, {
@@ -955,7 +1016,11 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
     )
     if (!gate.ok) return toFailure(gate)
 
-    const resolved = await resolveEffectiveScope(actorId, orgId, P.CLAIM_READ_ALL)
+    const resolved = await resolveEffectiveScope(
+      actorId,
+      orgId,
+      P.CLAIM_READ_ALL
+    )
     const outcome = await repo.transaction(
       async (tx): Promise<Outcome<HrExpenseClaim>> => {
         const current = await repo.findExpenseClaimById(orgId, id, tx, {
@@ -1013,7 +1078,7 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
     )
     if (!gate.ok) return toFailure(gate)
 
-    const outcome = await repo.transaction(
+    const outcome = await transact(
       async (
         tx
       ): Promise<
@@ -1021,7 +1086,6 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
           claim: HrExpenseClaim
           journalEntryIds: string[]
           thresholdExceeded: boolean
-          postingFailure?: Failure
         }>
       > => {
         const current = await repo.findExpenseClaimById(orgId, claimId, tx, {
@@ -1033,10 +1097,7 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
             "Expense claim not found"
           )
         }
-        if (
-          current.status === "APPROVED" ||
-          current.status === "REJECTED"
-        ) {
+        if (current.status === "APPROVED" || current.status === "REJECTED") {
           return stop(
             ExpenseErrorCode.HR_EXPENSE_CLAIM_ALREADY_DECIDED,
             "This expense claim has already been decided"
@@ -1086,10 +1147,10 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
         }
         // APPROVED — post one `expense_claim_approved` event per
         // distinct mapping key (a claim's lines may span several
-        // categories; the event carries one key). The status change
-        // above is already written (status-first, D1): a posting
-        // failure returns as the failure while the claim stays
-        // APPROVED — never a journal without its document.
+        // categories; the event carries one key). A posting failure
+        // rolls the whole transaction back (#963), including the
+        // status change above and any per-key journals already
+        // posted in this transaction.
         const lines = await repo.listExpenseClaimLines(orgId, claimId, tx)
         const byKey = new Map<AccountMappingKey, string>()
         let thresholdExceeded = false
@@ -1100,9 +1161,13 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
             tx
           )
           if (!category) {
-            return stop(
-              ExpenseErrorCode.HR_EXPENSE_CLAIM_CATEGORY_NOT_FOUND,
-              "Expense category not found"
+            // After the status write: roll back, do not commit an
+            // APPROVED claim with no journal (#963).
+            rollback(
+              stop(
+                ExpenseErrorCode.HR_EXPENSE_CLAIM_CATEGORY_NOT_FOUND,
+                "Expense category not found"
+              )
             )
           }
           const key = (category.expenseMappingKey ??
@@ -1140,17 +1205,7 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
             },
             tx
           )
-          if (!posted.ok) {
-            return {
-              ok: true,
-              value: {
-                claim: decided,
-                journalEntryIds,
-                thresholdExceeded,
-                postingFailure: posted,
-              },
-            }
-          }
+          if (!posted.ok) rollback(posted)
           if (posted.value.journalEntryId) {
             journalEntryIds.push(posted.value.journalEntryId)
           }
@@ -1162,18 +1217,21 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
       }
     )
     if (!outcome.ok) return toFailure(outcome)
-    const { claim, journalEntryIds, thresholdExceeded, postingFailure } =
-      outcome.value
+    const { claim, journalEntryIds, thresholdExceeded } = outcome.value
     const dto = await claimDto(orgId, claim)
     if (input.decision === "APPROVED") {
-      await audit(orgId, actorId, EXPENSE_CLAIM_AUDIT_EVENTS.APPROVED, claim.id, {
-        employeeId: claim.employeeId,
-        totalAmountMinor: dto.totalAmountMinor,
-        journalEntryIds,
-        thresholdExceeded,
-        ...(postingFailure ? { postingError: postingFailure.error } : {}),
-      })
-      if (postingFailure) return toFailure(postingFailure)
+      await audit(
+        orgId,
+        actorId,
+        EXPENSE_CLAIM_AUDIT_EVENTS.APPROVED,
+        claim.id,
+        {
+          employeeId: claim.employeeId,
+          totalAmountMinor: dto.totalAmountMinor,
+          journalEntryIds,
+          thresholdExceeded,
+        }
+      )
       return ok({
         data: { claim: dto },
         msg: "Expense claim approved",
@@ -1206,7 +1264,11 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
     )
     if (!gate.ok) return toFailure(gate)
 
-    const resolved = await resolveEffectiveScope(actorId, orgId, P.CLAIM_READ_ALL)
+    const resolved = await resolveEffectiveScope(
+      actorId,
+      orgId,
+      P.CLAIM_READ_ALL
+    )
     const outcome = await repo.transaction(
       async (tx): Promise<Outcome<HrExpenseClaim>> => {
         const current = await repo.findExpenseClaimById(orgId, id, tx, {
@@ -1265,15 +1327,18 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
     )
     if (!gate.ok) return toFailure(gate)
 
-    const resolved = await resolveEffectiveScope(actorId, orgId, P.CLAIM_READ_ALL)
-    const outcome = await repo.transaction(
+    const resolved = await resolveEffectiveScope(
+      actorId,
+      orgId,
+      P.CLAIM_READ_ALL
+    )
+    const outcome = await transact(
       async (
         tx
       ): Promise<
         Outcome<{
           claim: HrExpenseClaim
           journalEntryId: string | null
-          postingFailure?: Failure
         }>
       > => {
         const current = await repo.findExpenseClaimById(orgId, claimId, tx, {
@@ -1303,9 +1368,8 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
             "Reimbursement through payroll is not available yet: payroll has not been set up"
           )
         }
-        // Status first (D1): the claim is REIMBURSED, then the
-        // journal posts. A posting failure returns as the failure
-        // while the claim stays REIMBURSED.
+        // A posting failure rolls the status change back (#963):
+        // the claim stays APPROVED until the journal is durable.
         const reimbursed = await repo.updateExpenseClaim(
           orgId,
           claimId,
@@ -1336,32 +1400,164 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
           },
           tx
         )
-        if (!posted.ok) {
-          return {
-            ok: true,
-            value: {
-              claim: reimbursed,
-              journalEntryId: null,
-              postingFailure: posted,
-            },
-          }
-        }
+        if (!posted.ok) rollback(posted)
         return {
           ok: true,
-          value: { claim: reimbursed, journalEntryId: posted.value.journalEntryId },
+          value: {
+            claim: reimbursed,
+            journalEntryId: posted.value.journalEntryId,
+          },
         }
       }
     )
     if (!outcome.ok) return toFailure(outcome)
-    const { claim, journalEntryId, postingFailure } = outcome.value
+    const { claim, journalEntryId } = outcome.value
     const dto = await claimDto(orgId, claim)
-    await audit(orgId, actorId, EXPENSE_CLAIM_AUDIT_EVENTS.REIMBURSED, claim.id, {
-      method: input.method,
-      journalEntryId,
-      ...(postingFailure ? { postingError: postingFailure.error } : {}),
-    })
-    if (postingFailure) return toFailure(postingFailure)
+    await audit(
+      orgId,
+      actorId,
+      EXPENSE_CLAIM_AUDIT_EVENTS.REIMBURSED,
+      claim.id,
+      {
+        method: input.method,
+        journalEntryId,
+      }
+    )
     return ok({ data: { claim: dto }, msg: "Expense claim reimbursed" })
+  }
+
+  /**
+   * Repair path (#963): re-run the deterministic approval posting
+   * events for an APPROVED claim, plus the reimbursement event for
+   * a REIMBURSED claim, so a claim diverged by the old status-first
+   * order gains its missing journal. Already-posted events are
+   * duplicate-source successes, so this is safe to repeat. No
+   * status change; a posting failure rolls back any journals
+   * posted earlier in this repair.
+   */
+  async function repostExpenseClaimPosting(
+    actorId: string,
+    orgId: string,
+    claimId: string,
+    input: RepostExpenseClaimPostingInput
+  ): Promise<Result<DecideExpenseClaimResponse, Code>> {
+    if (!(await can(actorId, P.CLAIM_APPROVE, orgId)))
+      return toFailure(forbidden())
+    const gate = await assertModuleEnabled(
+      orgId,
+      ExpenseErrorCode.HR_EXPENSE_CLAIM_MODULE_DISABLED
+    )
+    if (!gate.ok) return toFailure(gate)
+
+    const resolved = await resolveEffectiveScope(
+      actorId,
+      orgId,
+      P.CLAIM_READ_ALL
+    )
+    const outcome = await transact(
+      async (
+        tx
+      ): Promise<
+        Outcome<{ claim: HrExpenseClaim; journalEntryIds: string[] }>
+      > => {
+        const current = await repo.findExpenseClaimById(orgId, claimId, tx, {
+          lock: true,
+        })
+        if (!current) {
+          return stop(
+            ExpenseErrorCode.HR_EXPENSE_CLAIM_NOT_FOUND,
+            "Expense claim not found"
+          )
+        }
+        if (!(await isClaimVisible(orgId, current, resolved))) {
+          return scopeForbidden(ExpenseErrorCode.HR_EXPENSE_CLAIM_FORBIDDEN)
+        }
+        if (current.status !== "APPROVED" && current.status !== "REIMBURSED") {
+          return stop(
+            ExpenseErrorCode.HR_EXPENSE_CLAIM_INVALID_STATE,
+            "Only an approved or reimbursed expense claim has a posting to repair"
+          )
+        }
+        if (
+          current.status === "REIMBURSED" &&
+          current.reimbursementMethod === "PAYROLL"
+        ) {
+          return stop(
+            ExpenseErrorCode.HR_EXPENSE_CLAIM_PAYROLL_REIMBURSEMENT_REFUSED,
+            "Reimbursement through payroll is not available yet: payroll has not been set up"
+          )
+        }
+        const lines = await repo.listExpenseClaimLines(orgId, claimId, tx)
+        const byKey = new Map<AccountMappingKey, string>()
+        for (const line of lines) {
+          const category = await repo.findExpenseCategoryById(
+            orgId,
+            line.expenseCategoryId,
+            tx
+          )
+          if (!category) {
+            return stop(
+              ExpenseErrorCode.HR_EXPENSE_CLAIM_CATEGORY_NOT_FOUND,
+              "Expense category not found"
+            )
+          }
+          const key = (category.expenseMappingKey ??
+            "GENERAL_EXPENSES") as AccountMappingKey
+          byKey.set(
+            key,
+            sumAmountsMinor([byKey.get(key) ?? "0", String(line.amountMinor)])
+          )
+        }
+        const date = await postingDate(orgId, tx)
+        const journalEntryIds: string[] = []
+        for (const [key, amountMinor] of byKey) {
+          const posted = await postEvent(
+            orgId,
+            actorId,
+            {
+              event: "expense_claim_approved",
+              sourceId: expenseJournalSourceId(`${claimId}:${key}`),
+              sourceRef: claimId,
+              date,
+              amountMinor,
+              expenseMappingKey: key,
+            },
+            tx
+          )
+          if (!posted.ok) rollback(posted)
+          if (posted.value.journalEntryId) {
+            journalEntryIds.push(posted.value.journalEntryId)
+          }
+        }
+        if (current.status === "REIMBURSED") {
+          const posted = await postEvent(
+            orgId,
+            actorId,
+            {
+              event: "expense_reimbursement",
+              sourceId: claimId,
+              date,
+              amountMinor: String(current.totalAmountMinor),
+              method: current.reimbursementMethod === "CASH" ? "cash" : "bank",
+              paymentAccountId: input.paymentAccountId ?? undefined,
+            },
+            tx
+          )
+          if (!posted.ok) rollback(posted)
+          if (posted.value.journalEntryId) {
+            journalEntryIds.push(posted.value.journalEntryId)
+          }
+        }
+        return { ok: true, value: { claim: current, journalEntryIds } }
+      }
+    )
+    if (!outcome.ok) return toFailure(outcome)
+    const dto = await claimDto(orgId, outcome.value.claim)
+    await audit(orgId, actorId, EXPENSE_CLAIM_AUDIT_EVENTS.UPDATED, claimId, {
+      repostPosting: true,
+      journalEntryIds: outcome.value.journalEntryIds,
+    })
+    return ok({ data: { claim: dto }, msg: "Expense claim posting repaired" })
   }
 
   /* ---------------------------------------------------------- advance */
@@ -1388,7 +1584,11 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
         )
       )
     }
-    const resolved = await resolveEffectiveScope(actorId, orgId, P.ADVANCE_READ_ALL)
+    const resolved = await resolveEffectiveScope(
+      actorId,
+      orgId,
+      P.ADVANCE_READ_ALL
+    )
     if (!(await isEmployeeVisible(orgId, input.employeeId, resolved))) {
       return toFailure(scopeForbidden(ExpenseErrorCode.HR_ADVANCE_FORBIDDEN))
     }
@@ -1431,7 +1631,11 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
   ): Promise<Result<ExpenseAdvanceDto, Code>> {
     if (!(await can(actorId, P.ADVANCE_READ, orgId)))
       return toFailure(forbidden())
-    const resolved = await resolveEffectiveScope(actorId, orgId, P.ADVANCE_READ_ALL)
+    const resolved = await resolveEffectiveScope(
+      actorId,
+      orgId,
+      P.ADVANCE_READ_ALL
+    )
     const row = await repo.findExpenseAdvanceById(orgId, id)
     if (!row || !(await isAdvanceVisible(orgId, row, resolved))) {
       return toFailure(
@@ -1448,7 +1652,11 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
   ): Promise<Result<ExpenseAdvanceOffsetListResponse, Code>> {
     if (!(await can(actorId, P.ADVANCE_LIST, orgId)))
       return toFailure(forbidden())
-    const resolved = await resolveEffectiveScope(actorId, orgId, P.ADVANCE_READ_ALL)
+    const resolved = await resolveEffectiveScope(
+      actorId,
+      orgId,
+      P.ADVANCE_READ_ALL
+    )
     const employeeIds = await scopeEmployeeIds(orgId, resolved)
     const { rows, total } = await repo.listExpenseAdvances(orgId, {
       employeeId: query.employeeId,
@@ -1482,7 +1690,11 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
     )
     if (!gate.ok) return toFailure(gate)
 
-    const resolved = await resolveEffectiveScope(actorId, orgId, P.ADVANCE_READ_ALL)
+    const resolved = await resolveEffectiveScope(
+      actorId,
+      orgId,
+      P.ADVANCE_READ_ALL
+    )
     const outcome = await repo.transaction(
       async (tx): Promise<Outcome<HrAdvance>> => {
         const current = await repo.findExpenseAdvanceById(orgId, id, tx, {
@@ -1541,7 +1753,11 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
     )
     if (!gate.ok) return toFailure(gate)
 
-    const resolved = await resolveEffectiveScope(actorId, orgId, P.ADVANCE_READ_ALL)
+    const resolved = await resolveEffectiveScope(
+      actorId,
+      orgId,
+      P.ADVANCE_READ_ALL
+    )
     const outcome = await repo.transaction(
       async (tx): Promise<Outcome<HrAdvance>> => {
         const current = await repo.findExpenseAdvanceById(orgId, id, tx, {
@@ -1601,9 +1817,14 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
 
     const outcome = await repo.transaction(
       async (tx): Promise<Outcome<HrAdvance>> => {
-        const current = await repo.findExpenseAdvanceById(orgId, advanceId, tx, {
-          lock: true,
-        })
+        const current = await repo.findExpenseAdvanceById(
+          orgId,
+          advanceId,
+          tx,
+          {
+            lock: true,
+          }
+        )
         if (!current) {
           return stop(
             ExpenseErrorCode.HR_ADVANCE_NOT_FOUND,
@@ -1653,16 +1874,28 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
     const dto = toExpenseAdvanceDto(outcome.value)
     if (input.decision === "APPROVED") {
       // Approving an advance posts nothing: the money moves at give.
-      await audit(orgId, actorId, EXPENSE_ADVANCE_AUDIT_EVENTS.APPROVED, advanceId, {
-        employeeId: outcome.value.employeeId,
-        amountMinor: dto.amountMinor,
-      })
+      await audit(
+        orgId,
+        actorId,
+        EXPENSE_ADVANCE_AUDIT_EVENTS.APPROVED,
+        advanceId,
+        {
+          employeeId: outcome.value.employeeId,
+          amountMinor: dto.amountMinor,
+        }
+      )
       return ok({ data: { advance: dto }, msg: "Advance approved" })
     }
     // D-LVE-8 — a REJECTED decision logs `hr_advance.updated`.
-    await audit(orgId, actorId, EXPENSE_ADVANCE_AUDIT_EVENTS.UPDATED, advanceId, {
-      decision: "REJECTED",
-    })
+    await audit(
+      orgId,
+      actorId,
+      EXPENSE_ADVANCE_AUDIT_EVENTS.UPDATED,
+      advanceId,
+      {
+        decision: "REJECTED",
+      }
+    )
     return ok({ data: { advance: dto }, msg: "Advance rejected" })
   }
 
@@ -1680,7 +1913,11 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
     )
     if (!gate.ok) return toFailure(gate)
 
-    const resolved = await resolveEffectiveScope(actorId, orgId, P.ADVANCE_READ_ALL)
+    const resolved = await resolveEffectiveScope(
+      actorId,
+      orgId,
+      P.ADVANCE_READ_ALL
+    )
     const outcome = await repo.transaction(
       async (tx): Promise<Outcome<HrAdvance>> => {
         const current = await repo.findExpenseAdvanceById(orgId, id, tx, {
@@ -1736,20 +1973,28 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
     )
     if (!gate.ok) return toFailure(gate)
 
-    const resolved = await resolveEffectiveScope(actorId, orgId, P.ADVANCE_READ_ALL)
-    const outcome = await repo.transaction(
+    const resolved = await resolveEffectiveScope(
+      actorId,
+      orgId,
+      P.ADVANCE_READ_ALL
+    )
+    const outcome = await transact(
       async (
         tx
       ): Promise<
         Outcome<{
           advance: HrAdvance
           journalEntryId: string | null
-          postingFailure?: Failure
         }>
       > => {
-        const current = await repo.findExpenseAdvanceById(orgId, advanceId, tx, {
-          lock: true,
-        })
+        const current = await repo.findExpenseAdvanceById(
+          orgId,
+          advanceId,
+          tx,
+          {
+            lock: true,
+          }
+        )
         if (!current) {
           return stop(
             ExpenseErrorCode.HR_ADVANCE_NOT_FOUND,
@@ -1765,9 +2010,8 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
             "Only an approved advance can be given"
           )
         }
-        // Status first (D1): the advance is GIVEN, then the journal
-        // posts. A posting failure returns as the failure while the
-        // advance stays GIVEN.
+        // A posting failure rolls the status change back (#963):
+        // the advance stays APPROVED until the journal is durable.
         const given = await repo.updateExpenseAdvance(
           orgId,
           advanceId,
@@ -1794,34 +2038,32 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
           },
           tx
         )
-        if (!posted.ok) {
-          return {
-            ok: true,
-            value: {
-              advance: given,
-              journalEntryId: null,
-              postingFailure: posted,
-            },
-          }
-        }
+        if (!posted.ok) rollback(posted)
         return {
           ok: true,
-          value: { advance: given, journalEntryId: posted.value.journalEntryId },
+          value: {
+            advance: given,
+            journalEntryId: posted.value.journalEntryId,
+          },
         }
       }
     )
     if (!outcome.ok) return toFailure(outcome)
-    const { advance, journalEntryId, postingFailure } = outcome.value
+    const { advance, journalEntryId } = outcome.value
     const dto = toExpenseAdvanceDto(advance)
     // D-EXP-2 — giving logs `hr_advance.updated`: the registry has no
     // `give` action.
-    await audit(orgId, actorId, EXPENSE_ADVANCE_AUDIT_EVENTS.UPDATED, advanceId, {
-      status: "GIVEN",
-      method: input.method,
-      journalEntryId,
-      ...(postingFailure ? { postingError: postingFailure.error } : {}),
-    })
-    if (postingFailure) return toFailure(postingFailure)
+    await audit(
+      orgId,
+      actorId,
+      EXPENSE_ADVANCE_AUDIT_EVENTS.UPDATED,
+      advanceId,
+      {
+        status: "GIVEN",
+        method: input.method,
+        journalEntryId,
+      }
+    )
     return ok({ data: { advance: dto }, msg: "Advance given" })
   }
 
@@ -1839,8 +2081,12 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
     )
     if (!gate.ok) return toFailure(gate)
 
-    const resolved = await resolveEffectiveScope(actorId, orgId, P.ADVANCE_READ_ALL)
-    const outcome = await repo.transaction(
+    const resolved = await resolveEffectiveScope(
+      actorId,
+      orgId,
+      P.ADVANCE_READ_ALL
+    )
+    const outcome = await transact(
       async (
         tx
       ): Promise<
@@ -1848,12 +2094,16 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
           advance: HrAdvance
           journalEntryId: string | null
           thresholdExceeded: boolean
-          postingFailure?: Failure
         }>
       > => {
-        const current = await repo.findExpenseAdvanceById(orgId, advanceId, tx, {
-          lock: true,
-        })
+        const current = await repo.findExpenseAdvanceById(
+          orgId,
+          advanceId,
+          tx,
+          {
+            lock: true,
+          }
+        )
         if (!current) {
           return stop(
             ExpenseErrorCode.HR_ADVANCE_NOT_FOUND,
@@ -1902,9 +2152,8 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
         ).toString()
         const fullySettled =
           BigInt(newSettledMinor) >= BigInt(current.amountMinor)
-        // The settled amount moves first (D1); the journal posts
-        // after. A posting failure returns as the failure while the
-        // settled amount keeps its new value.
+        // A posting failure rolls the settled amount back (#963),
+        // so a retry settles once, under the same source id.
         const settled = await repo.updateExpenseAdvance(
           orgId,
           advanceId,
@@ -1944,17 +2193,7 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
             ? null
             : String(category.approvalThresholdMinor)
         )
-        if (!posted.ok) {
-          return {
-            ok: true,
-            value: {
-              advance: settled,
-              journalEntryId: null,
-              thresholdExceeded,
-              postingFailure: posted,
-            },
-          }
-        }
+        if (!posted.ok) rollback(posted)
         return {
           ok: true,
           value: {
@@ -1966,21 +2205,24 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
       }
     )
     if (!outcome.ok) return toFailure(outcome)
-    const { advance, journalEntryId, thresholdExceeded, postingFailure } =
-      outcome.value
+    const { advance, journalEntryId, thresholdExceeded } = outcome.value
     const dto = toExpenseAdvanceDto(advance)
     // D-EXP-2 — settling logs `hr_advance.updated`: the registry has
     // no `settle` action.
-    await audit(orgId, actorId, EXPENSE_ADVANCE_AUDIT_EVENTS.UPDATED, advanceId, {
-      status: advance.status,
-      settledAmountMinor: dto.settledAmountMinor,
-      categoryId: input.categoryId,
-      expenseDate: input.expenseDate,
-      journalEntryId,
-      thresholdExceeded,
-      ...(postingFailure ? { postingError: postingFailure.error } : {}),
-    })
-    if (postingFailure) return toFailure(postingFailure)
+    await audit(
+      orgId,
+      actorId,
+      EXPENSE_ADVANCE_AUDIT_EVENTS.UPDATED,
+      advanceId,
+      {
+        status: advance.status,
+        settledAmountMinor: dto.settledAmountMinor,
+        categoryId: input.categoryId,
+        expenseDate: input.expenseDate,
+        journalEntryId,
+        thresholdExceeded,
+      }
+    )
     return ok({
       data: { advance: dto },
       msg:
@@ -2004,8 +2246,12 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
     )
     if (!gate.ok) return toFailure(gate)
 
-    const resolved = await resolveEffectiveScope(actorId, orgId, P.ADVANCE_READ_ALL)
-    const outcome = await repo.transaction(
+    const resolved = await resolveEffectiveScope(
+      actorId,
+      orgId,
+      P.ADVANCE_READ_ALL
+    )
+    const outcome = await transact(
       async (
         tx
       ): Promise<
@@ -2013,12 +2259,16 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
           advance: HrAdvance
           journalEntryId: string | null
           recoveredAmountMinor: string
-          postingFailure?: Failure
         }>
       > => {
-        const current = await repo.findExpenseAdvanceById(orgId, advanceId, tx, {
-          lock: true,
-        })
+        const current = await repo.findExpenseAdvanceById(
+          orgId,
+          advanceId,
+          tx,
+          {
+            lock: true,
+          }
+        )
         if (!current) {
           return stop(
             ExpenseErrorCode.HR_ADVANCE_NOT_FOUND,
@@ -2038,10 +2288,10 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
           String(current.amountMinor),
           String(current.settledAmountMinor)
         )
-        // Status first (D1): the advance is RECOVERED, then the
-        // journal posts for the FULL remaining balance. A posting
-        // failure returns as the failure while the advance stays
-        // RECOVERED. Recovery through payroll stays inside the payroll
+        // The journal posts for the FULL remaining balance; a
+        // posting failure rolls the status change back (#963), so
+        // the advance stays GIVEN. Recovery through payroll stays
+        // inside the payroll
         // journal and never calls this route (D-EXP-3).
         const recovered = await repo.updateExpenseAdvance(
           orgId,
@@ -2069,17 +2319,7 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
           },
           tx
         )
-        if (!posted.ok) {
-          return {
-            ok: true,
-            value: {
-              advance: recovered,
-              journalEntryId: null,
-              recoveredAmountMinor: balanceMinor,
-              postingFailure: posted,
-            },
-          }
-        }
+        if (!posted.ok) rollback(posted)
         return {
           ok: true,
           value: {
@@ -2091,20 +2331,183 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
       }
     )
     if (!outcome.ok) return toFailure(outcome)
-    const { advance, journalEntryId, recoveredAmountMinor, postingFailure } =
-      outcome.value
+    const { advance, journalEntryId, recoveredAmountMinor } = outcome.value
     const dto = toExpenseAdvanceDto(advance)
     // D-EXP-2 — recovering logs `hr_advance.updated`: the registry
     // has no `recover` action.
-    await audit(orgId, actorId, EXPENSE_ADVANCE_AUDIT_EVENTS.UPDATED, advanceId, {
-      status: "RECOVERED",
-      method: input.method,
-      recoveredAmountMinor,
-      journalEntryId,
-      ...(postingFailure ? { postingError: postingFailure.error } : {}),
-    })
-    if (postingFailure) return toFailure(postingFailure)
+    await audit(
+      orgId,
+      actorId,
+      EXPENSE_ADVANCE_AUDIT_EVENTS.UPDATED,
+      advanceId,
+      {
+        status: "RECOVERED",
+        method: input.method,
+        recoveredAmountMinor,
+        journalEntryId,
+      }
+    )
     return ok({ data: { advance: dto }, msg: "Advance recovered" })
+  }
+
+  /**
+   * Repair path (#963): re-run the deterministic given event for a
+   * GIVEN / SETTLED / RECOVERED advance, one settlement event when
+   * its amount, category and settled-total-after are supplied, and
+   * the recovered event for a RECOVERED advance. Method and payment
+   * account are not stored on the advance, so the caller supplies
+   * the ones originally used. Already-posted events are
+   * duplicate-source successes; no status change.
+   */
+  async function repostExpenseAdvancePosting(
+    actorId: string,
+    orgId: string,
+    advanceId: string,
+    input: RepostExpenseAdvancePostingInput
+  ): Promise<Result<DecideExpenseAdvanceResponse, Code>> {
+    if (!(await can(actorId, P.ADVANCE_UPDATE, orgId)))
+      return toFailure(forbidden())
+    const gate = await assertModuleEnabled(
+      orgId,
+      ExpenseErrorCode.HR_ADVANCE_MODULE_DISABLED
+    )
+    if (!gate.ok) return toFailure(gate)
+
+    const resolved = await resolveEffectiveScope(
+      actorId,
+      orgId,
+      P.ADVANCE_READ_ALL
+    )
+    const outcome = await transact(
+      async (
+        tx
+      ): Promise<
+        Outcome<{ advance: HrAdvance; journalEntryIds: string[] }>
+      > => {
+        const current = await repo.findExpenseAdvanceById(
+          orgId,
+          advanceId,
+          tx,
+          {
+            lock: true,
+          }
+        )
+        if (!current) {
+          return stop(
+            ExpenseErrorCode.HR_ADVANCE_NOT_FOUND,
+            "Advance not found"
+          )
+        }
+        if (!(await isAdvanceVisible(orgId, current, resolved))) {
+          return scopeForbidden(ExpenseErrorCode.HR_ADVANCE_FORBIDDEN)
+        }
+        if (
+          current.status !== "GIVEN" &&
+          current.status !== "SETTLED" &&
+          current.status !== "RECOVERED"
+        ) {
+          return stop(
+            ExpenseErrorCode.HR_ADVANCE_INVALID_STATE,
+            "Only a given, settled or recovered advance has a posting to repair"
+          )
+        }
+        const settlementFields = [
+          input.settlementAmountMinor,
+          input.settlementCategoryId,
+          input.settledTotalAfterMinor,
+        ]
+        const hasSettlement = settlementFields.some((v) => v !== undefined)
+        if (hasSettlement && settlementFields.some((v) => v === undefined)) {
+          return stop(
+            ExpenseErrorCode.HR_ADVANCE_INVALID_AMOUNT,
+            "Settlement repair needs amount, category and settled total after"
+          )
+        }
+        let settlementKey: AccountMappingKey | null = null
+        if (hasSettlement) {
+          if (
+            BigInt(input.settledTotalAfterMinor!) >
+              BigInt(current.settledAmountMinor) ||
+            BigInt(input.settlementAmountMinor!) >
+              BigInt(input.settledTotalAfterMinor!)
+          ) {
+            return stop(
+              ExpenseErrorCode.HR_ADVANCE_SETTLEMENT_EXCEEDS_BALANCE,
+              "The settlement repair is larger than the settled amount"
+            )
+          }
+          const category = await repo.findExpenseCategoryById(
+            orgId,
+            input.settlementCategoryId!,
+            tx
+          )
+          if (!category) {
+            return stop(
+              ExpenseErrorCode.HR_EXPENSE_CATEGORY_NOT_FOUND,
+              "Expense category not found"
+            )
+          }
+          settlementKey = (category.expenseMappingKey ??
+            "GENERAL_EXPENSES") as AccountMappingKey
+        }
+        const date = await postingDate(orgId, tx)
+        const journalEntryIds: string[] = []
+        const post = async (event: PostBusinessEventInput) => {
+          const posted = await postEvent(orgId, actorId, event, tx)
+          if (!posted.ok) rollback(posted)
+          if (posted.value.journalEntryId) {
+            journalEntryIds.push(posted.value.journalEntryId)
+          }
+        }
+        await post({
+          event: "employee_advance_given",
+          sourceId: advanceId,
+          date,
+          amountMinor: String(current.amountMinor),
+          method: input.method === "CASH" ? "cash" : "bank",
+          paymentAccountId: input.paymentAccountId ?? undefined,
+        })
+        if (hasSettlement && settlementKey) {
+          await post({
+            event: "employee_advance_settled",
+            sourceId: expenseJournalSourceId(
+              `${advanceId}:${input.settledTotalAfterMinor}`
+            ),
+            sourceRef: advanceId,
+            date,
+            amountMinor: input.settlementAmountMinor!,
+            expenseMappingKey: settlementKey,
+          })
+        }
+        if (current.status === "RECOVERED") {
+          await post({
+            event: "employee_advance_recovered",
+            sourceId: advanceId,
+            date,
+            amountMinor: advanceBalanceMinor(
+              String(current.amountMinor),
+              String(current.settledAmountMinor)
+            ),
+            method: input.method === "CASH" ? "cash" : "bank",
+            paymentAccountId: input.paymentAccountId ?? undefined,
+          })
+        }
+        return { ok: true, value: { advance: current, journalEntryIds } }
+      }
+    )
+    if (!outcome.ok) return toFailure(outcome)
+    const dto = toExpenseAdvanceDto(outcome.value.advance)
+    await audit(
+      orgId,
+      actorId,
+      EXPENSE_ADVANCE_AUDIT_EVENTS.UPDATED,
+      advanceId,
+      {
+        repostPosting: true,
+        journalEntryIds: outcome.value.journalEntryIds,
+      }
+    )
+    return ok({ data: { advance: dto }, msg: "Advance posting repaired" })
   }
 
   /**
@@ -2145,10 +2548,16 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
     }
     const outcome = tx ? await run(tx) : await repo.transaction(run)
     if (!outcome.ok) return toFailure(outcome)
-    await audit(orgId, actorId, EXPENSE_ADVANCE_AUDIT_EVENTS.UPDATED, advanceId, {
-      status: "RECOVERED",
-      source: "payroll",
-    })
+    await audit(
+      orgId,
+      actorId,
+      EXPENSE_ADVANCE_AUDIT_EVENTS.UPDATED,
+      advanceId,
+      {
+        status: "RECOVERED",
+        source: "payroll",
+      }
+    )
     return ok({
       data: toExpenseAdvanceDto(outcome.value),
       msg: "Advance recovered through payroll",
@@ -2173,13 +2582,14 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
     const employee = await repo.findEmployeeById(orgId, input.employeeId)
     if (!employee) {
       return toFailure(
-        stop(
-          ExpenseErrorCode.HR_LOAN_EMPLOYEE_NOT_FOUND,
-          "Employee not found"
-        )
+        stop(ExpenseErrorCode.HR_LOAN_EMPLOYEE_NOT_FOUND, "Employee not found")
       )
     }
-    const resolved = await resolveEffectiveScope(actorId, orgId, P.LOAN_READ_ALL)
+    const resolved = await resolveEffectiveScope(
+      actorId,
+      orgId,
+      P.LOAN_READ_ALL
+    )
     if (!(await isEmployeeVisible(orgId, input.employeeId, resolved))) {
       return toFailure(scopeForbidden(ExpenseErrorCode.HR_LOAN_FORBIDDEN))
     }
@@ -2234,9 +2644,12 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
     orgId: string,
     id: string
   ): Promise<Result<ExpenseLoanDto, Code>> {
-    if (!(await can(actorId, P.LOAN_READ, orgId)))
-      return toFailure(forbidden())
-    const resolved = await resolveEffectiveScope(actorId, orgId, P.LOAN_READ_ALL)
+    if (!(await can(actorId, P.LOAN_READ, orgId))) return toFailure(forbidden())
+    const resolved = await resolveEffectiveScope(
+      actorId,
+      orgId,
+      P.LOAN_READ_ALL
+    )
     const row = await repo.findExpenseLoanById(orgId, id)
     if (!row || !(await isLoanVisible(orgId, row, resolved))) {
       return toFailure(
@@ -2251,9 +2664,12 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
     orgId: string,
     query: ExpenseLoanOffsetListQuery
   ): Promise<Result<ExpenseLoanOffsetListResponse, Code>> {
-    if (!(await can(actorId, P.LOAN_LIST, orgId)))
-      return toFailure(forbidden())
-    const resolved = await resolveEffectiveScope(actorId, orgId, P.LOAN_READ_ALL)
+    if (!(await can(actorId, P.LOAN_LIST, orgId))) return toFailure(forbidden())
+    const resolved = await resolveEffectiveScope(
+      actorId,
+      orgId,
+      P.LOAN_READ_ALL
+    )
     const employeeIds = await scopeEmployeeIds(orgId, resolved)
     const { rows, total } = await repo.listExpenseLoans(orgId, {
       employeeId: query.employeeId,
@@ -2299,7 +2715,11 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
     )
     if (!gate.ok) return toFailure(gate)
 
-    const resolved = await resolveEffectiveScope(actorId, orgId, P.LOAN_READ_ALL)
+    const resolved = await resolveEffectiveScope(
+      actorId,
+      orgId,
+      P.LOAN_READ_ALL
+    )
     const outcome = await repo.transaction(
       async (tx): Promise<Outcome<HrLoan>> => {
         const current = await repo.findExpenseLoanById(orgId, id, tx, {
@@ -2375,7 +2795,11 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
     )
     if (!gate.ok) return toFailure(gate)
 
-    const resolved = await resolveEffectiveScope(actorId, orgId, P.LOAN_READ_ALL)
+    const resolved = await resolveEffectiveScope(
+      actorId,
+      orgId,
+      P.LOAN_READ_ALL
+    )
     const outcome = await repo.transaction(
       async (tx): Promise<Outcome<HrLoan>> => {
         const current = await repo.findExpenseLoanById(orgId, id, tx, {
@@ -2539,7 +2963,11 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
     )
     if (!gate.ok) return toFailure(gate)
 
-    const resolved = await resolveEffectiveScope(actorId, orgId, P.LOAN_READ_ALL)
+    const resolved = await resolveEffectiveScope(
+      actorId,
+      orgId,
+      P.LOAN_READ_ALL
+    )
     const outcome = await repo.transaction(
       async (tx): Promise<Outcome<HrLoan>> => {
         const current = await repo.findExpenseLoanById(orgId, id, tx, {
@@ -2589,15 +3017,18 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
     )
     if (!gate.ok) return toFailure(gate)
 
-    const resolved = await resolveEffectiveScope(actorId, orgId, P.LOAN_READ_ALL)
-    const outcome = await repo.transaction(
+    const resolved = await resolveEffectiveScope(
+      actorId,
+      orgId,
+      P.LOAN_READ_ALL
+    )
+    const outcome = await transact(
       async (
         tx
       ): Promise<
         Outcome<{
           loan: HrLoan
           journalEntryId: string | null
-          postingFailure?: Failure
         }>
       > => {
         const current = await repo.findExpenseLoanById(orgId, loanId, tx, {
@@ -2615,9 +3046,8 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
             "Only an approved loan can be disbursed"
           )
         }
-        // Status first (D1): the loan is DISBURSED, then the journal
-        // posts. A posting failure returns as the failure while the
-        // loan stays DISBURSED.
+        // A posting failure rolls the status change back (#963):
+        // the loan stays APPROVED until the journal is durable.
         const disbursed = await repo.updateExpenseLoan(
           orgId,
           loanId,
@@ -2641,24 +3071,18 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
           },
           tx
         )
-        if (!posted.ok) {
-          return {
-            ok: true,
-            value: {
-              loan: disbursed,
-              journalEntryId: null,
-              postingFailure: posted,
-            },
-          }
-        }
+        if (!posted.ok) rollback(posted)
         return {
           ok: true,
-          value: { loan: disbursed, journalEntryId: posted.value.journalEntryId },
+          value: {
+            loan: disbursed,
+            journalEntryId: posted.value.journalEntryId,
+          },
         }
       }
     )
     if (!outcome.ok) return toFailure(outcome)
-    const { loan, journalEntryId, postingFailure } = outcome.value
+    const { loan, journalEntryId } = outcome.value
     const dto = await loanDto(orgId, loan)
     // D-EXP-2 — disbursing logs `hr_loan.updated`: the registry has
     // no `disburse` action.
@@ -2666,10 +3090,83 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
       status: "DISBURSED",
       method: input.method,
       journalEntryId,
-      ...(postingFailure ? { postingError: postingFailure.error } : {}),
     })
-    if (postingFailure) return toFailure(postingFailure)
     return ok({ data: { loan: dto }, msg: "Loan disbursed" })
+  }
+
+  /**
+   * Repair path (#963): re-run the deterministic disbursement
+   * event for a DISBURSED loan with the method and payment account
+   * originally used (neither is stored on the loan).
+   * Already-posted events are duplicate-source successes; no
+   * status change.
+   */
+  async function repostExpenseLoanPosting(
+    actorId: string,
+    orgId: string,
+    loanId: string,
+    input: RepostExpenseLoanPostingInput
+  ): Promise<Result<DecideExpenseLoanResponse, Code>> {
+    if (!(await can(actorId, P.LOAN_UPDATE, orgId)))
+      return toFailure(forbidden())
+    const gate = await assertModuleEnabled(
+      orgId,
+      ExpenseErrorCode.HR_LOAN_MODULE_DISABLED
+    )
+    if (!gate.ok) return toFailure(gate)
+
+    const resolved = await resolveEffectiveScope(
+      actorId,
+      orgId,
+      P.LOAN_READ_ALL
+    )
+    const outcome = await transact(
+      async (
+        tx
+      ): Promise<Outcome<{ loan: HrLoan; journalEntryId: string | null }>> => {
+        const current = await repo.findExpenseLoanById(orgId, loanId, tx, {
+          lock: true,
+        })
+        if (!current) {
+          return stop(ExpenseErrorCode.HR_LOAN_NOT_FOUND, "Loan not found")
+        }
+        if (!(await isLoanVisible(orgId, current, resolved))) {
+          return scopeForbidden(ExpenseErrorCode.HR_LOAN_FORBIDDEN)
+        }
+        if (current.status !== "DISBURSED" && current.status !== "REPAID") {
+          return stop(
+            ExpenseErrorCode.HR_LOAN_INVALID_STATE,
+            "Only a disbursed or repaid loan has a posting to repair"
+          )
+        }
+        const date = await postingDate(orgId, tx)
+        const posted = await postEvent(
+          orgId,
+          actorId,
+          {
+            event: "employee_loan_disbursed",
+            sourceId: loanId,
+            date,
+            amountMinor: String(current.principalMinor),
+            method: input.method === "CASH" ? "cash" : "bank",
+            paymentAccountId: input.paymentAccountId ?? undefined,
+          },
+          tx
+        )
+        if (!posted.ok) rollback(posted)
+        return {
+          ok: true,
+          value: { loan: current, journalEntryId: posted.value.journalEntryId },
+        }
+      }
+    )
+    if (!outcome.ok) return toFailure(outcome)
+    const dto = await loanDto(orgId, outcome.value.loan)
+    await audit(orgId, actorId, EXPENSE_LOAN_AUDIT_EVENTS.UPDATED, loanId, {
+      repostPosting: true,
+      journalEntryId: outcome.value.journalEntryId,
+    })
+    return ok({ data: { loan: dto }, msg: "Loan posting repaired" })
   }
 
   async function listExpenseLoanInstallments(
@@ -2678,9 +3175,12 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
     loanId: string,
     query: ExpenseLoanInstallmentOffsetListQuery
   ): Promise<Result<ExpenseLoanInstallmentOffsetListResponse, Code>> {
-    if (!(await can(actorId, P.LOAN_READ, orgId)))
-      return toFailure(forbidden())
-    const resolved = await resolveEffectiveScope(actorId, orgId, P.LOAN_READ_ALL)
+    if (!(await can(actorId, P.LOAN_READ, orgId))) return toFailure(forbidden())
+    const resolved = await resolveEffectiveScope(
+      actorId,
+      orgId,
+      P.LOAN_READ_ALL
+    )
     const loan = await repo.findExpenseLoanById(orgId, loanId)
     if (!loan || !(await isLoanVisible(orgId, loan, resolved))) {
       return toFailure(
@@ -2805,7 +3305,11 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
   ): Promise<Result<ExpenseEmployeeBalanceDto, Code>> {
     if (!(await can(actorId, P.CLAIM_LIST, orgId)))
       return toFailure(forbidden())
-    const resolved = await resolveEffectiveScope(actorId, orgId, P.CLAIM_READ_ALL)
+    const resolved = await resolveEffectiveScope(
+      actorId,
+      orgId,
+      P.CLAIM_READ_ALL
+    )
     const employee = await repo.findEmployeeById(orgId, query.employeeId)
     if (!employee) {
       return toFailure(
@@ -2827,7 +3331,8 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
     // The org row always carries a default currency and a time zone;
     // the fallbacks are unreachable defense.
     const currency = settings?.defaultCurrency ?? "USD"
-    const asOfDate = query.asOfDate ?? todayInTimezone(settings?.timezone ?? null)
+    const asOfDate =
+      query.asOfDate ?? todayInTimezone(settings?.timezone ?? null)
     const [openClaims, unreimbursedApproved, openAdvances, openLoans] =
       await Promise.all([
         repo.sumOpenClaimsForEmployee(orgId, query.employeeId),
@@ -2961,6 +3466,7 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
     decideExpenseClaim,
     cancelExpenseClaim,
     reimburseExpenseClaim,
+    repostExpenseClaimPosting,
     createExpenseAdvance,
     getExpenseAdvance,
     listExpenseAdvances,
@@ -2971,6 +3477,7 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
     giveExpenseAdvance,
     settleExpenseAdvance,
     recoverExpenseAdvance,
+    repostExpenseAdvancePosting,
     markAdvanceRecovered,
     createExpenseLoan,
     getExpenseLoan,
@@ -2980,6 +3487,7 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
     decideExpenseLoan,
     cancelExpenseLoan,
     disburseExpenseLoan,
+    repostExpenseLoanPosting,
     listExpenseLoanInstallments,
     markLoanInstallmentPaid,
     getExpenseEmployeeBalance,

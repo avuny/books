@@ -95,7 +95,15 @@ function setup(initial: Initial = {}) {
     accounting,
     scope,
   })
-  return { service, repository, permissions, activityLog, modules, scope, accounting }
+  return {
+    service,
+    repository,
+    permissions,
+    activityLog,
+    modules,
+    scope,
+    accounting,
+  }
 }
 
 const claimLines = [
@@ -224,11 +232,7 @@ describe("expenses service", () => {
       expect(write.error).toBe(
         ExpenseErrorCode.HR_EXPENSE_CLAIM_MODULE_DISABLED
       )
-      const read = await t.service.getExpenseClaim(
-        ACTOR,
-        ORG,
-        created.data.id
-      )
+      const read = await t.service.getExpenseClaim(ACTOR, ORG, created.data.id)
       expect(read.success).toBe(true)
       const list = await t.service.listExpenseClaims(ACTOR, ORG, {
         page: 1,
@@ -252,9 +256,9 @@ describe("expenses service", () => {
       if (!created.success) throw new Error("expected success")
       expect(created.data.status).toBe("DRAFT")
       expect(created.data.code).toBe("TRAVEL")
-      expect(
-        t.activityLog.entries.map((e) => e.action)
-      ).toContain("hr_expense_category.created")
+      expect(t.activityLog.entries.map((e) => e.action)).toContain(
+        "hr_expense_category.created"
+      )
     })
 
     it("refuses a duplicate code (409)", async () => {
@@ -281,11 +285,9 @@ describe("expenses service", () => {
       expect(list.success).toBe(true)
       if (!list.success) throw new Error("expected success")
       expect(list.data.total).toBe(2)
-      const options = await t.service.listExpenseCategoryOptions(
-        ACTOR,
-        ORG,
-        { limit: 10 }
-      )
+      const options = await t.service.listExpenseCategoryOptions(ACTOR, ORG, {
+        limit: 10,
+      })
       expect(options.success).toBe(true)
       if (!options.success) throw new Error("expected success")
       expect(options.data.items).toEqual([
@@ -310,9 +312,7 @@ describe("expenses service", () => {
       )
       expect(result.success).toBe(false)
       if (result.success) throw new Error("expected failure")
-      expect(result.error).toBe(
-        ExpenseErrorCode.HR_EXPENSE_CATEGORY_REFERENCED
-      )
+      expect(result.error).toBe(ExpenseErrorCode.HR_EXPENSE_CATEGORY_REFERENCED)
     })
 
     it("deletes an unreferenced category and logs the deletion", async () => {
@@ -325,9 +325,9 @@ describe("expenses service", () => {
       expect(result.success).toBe(true)
       if (!result.success) throw new Error("expected success")
       expect(result.data.id).toBe("expense-category-2")
-      expect(
-        t.activityLog.entries.map((e) => e.action)
-      ).toContain("hr_expense_category.deleted")
+      expect(t.activityLog.entries.map((e) => e.action)).toContain(
+        "hr_expense_category.deleted"
+      )
       const gone = await t.service.getExpenseCategory(
         ACTOR,
         ORG,
@@ -351,9 +351,9 @@ describe("expenses service", () => {
       expect(result.data.totalAmountMinor).toBe("15000")
       expect(result.data.lines).toHaveLength(2)
       expect(result.data.lines[0]!.amountMinor).toBe("10000")
-      expect(
-        t.activityLog.entries.map((e) => e.action)
-      ).toContain("hr_expense_claim.created")
+      expect(t.activityLog.entries.map((e) => e.action)).toContain(
+        "hr_expense_claim.created"
+      )
     })
 
     it("refuses a claim for a missing employee (404) and a missing category (404)", async () => {
@@ -445,9 +445,7 @@ describe("expenses service", () => {
       })
       expect(result.success).toBe(false)
       if (result.success) throw new Error("expected failure")
-      expect(result.error).toBe(
-        ExpenseErrorCode.HR_EXPENSE_CLAIM_SELF_APPROVAL
-      )
+      expect(result.error).toBe(ExpenseErrorCode.HR_EXPENSE_CLAIM_SELF_APPROVAL)
     })
 
     it("approves a multi-category claim with one posting per mapping key (D-EXP-7)", async () => {
@@ -469,16 +467,20 @@ describe("expenses service", () => {
       if (second?.event !== "expense_claim_approved")
         throw new Error("expected expense_claim_approved posting")
       expect(first.event).toBe("expense_claim_approved")
-      expect(first.sourceId).toBe(expenseJournalSourceId(`${claim.id}:GENERAL_EXPENSES`))
+      expect(first.sourceId).toBe(
+        expenseJournalSourceId(`${claim.id}:GENERAL_EXPENSES`)
+      )
       expect(first.sourceRef).toBe(claim.id)
       expect(first.amountMinor).toBe("10000")
       expect(first.expenseMappingKey).toBe("GENERAL_EXPENSES")
-      expect(second.sourceId).toBe(expenseJournalSourceId(`${claim.id}:DELIVERY_EXPENSE`))
+      expect(second.sourceId).toBe(
+        expenseJournalSourceId(`${claim.id}:DELIVERY_EXPENSE`)
+      )
       expect(second.amountMinor).toBe("5000")
       expect(second.expenseMappingKey).toBe("DELIVERY_EXPENSE")
-      expect(
-        t.activityLog.entries.map((e) => e.action)
-      ).toContain("hr_expense_claim.approved")
+      expect(t.activityLog.entries.map((e) => e.action)).toContain(
+        "hr_expense_claim.approved"
+      )
     })
 
     it("posts a single event for a single-category claim", async () => {
@@ -498,15 +500,15 @@ describe("expenses service", () => {
       const posted = t.accounting.posted[0]
       if (posted?.event !== "expense_claim_approved")
         throw new Error("expected expense_claim_approved posting")
-      expect(posted.sourceId).toBe(expenseJournalSourceId(`${claim.id}:GENERAL_EXPENSES`))
+      expect(posted.sourceId).toBe(
+        expenseJournalSourceId(`${claim.id}:GENERAL_EXPENSES`)
+      )
       expect(posted.amountMinor).toBe("10000")
     })
 
     it("resolves a null category mapping key to GENERAL_EXPENSES", async () => {
       const t = setup({
-        categories: [
-          makeExpenseCategoryRow({ expenseMappingKey: null }),
-        ],
+        categories: [makeExpenseCategoryRow({ expenseMappingKey: null })],
       })
       const claim = await submittedClaim(t, {
         ...createClaimInput,
@@ -526,7 +528,7 @@ describe("expenses service", () => {
       expect(posted.expenseMappingKey).toBe("GENERAL_EXPENSES")
     })
 
-    it("keeps the claim APPROVED when accounting is off, surfacing JOURNAL_NOT_POSTED_MODULE_OFF (403)", async () => {
+    it("rolls the claim back to SUBMITTED when accounting is off, surfacing JOURNAL_NOT_POSTED_MODULE_OFF (403)", async () => {
       const t = setup()
       const claim = await submittedClaim(t)
       t.modules.setState("accounting", "disabled")
@@ -543,10 +545,10 @@ describe("expenses service", () => {
       const read = await t.service.getExpenseClaim(ACTOR, ORG, claim.id)
       expect(read.success).toBe(true)
       if (!read.success) throw new Error("expected success")
-      expect(read.data.status).toBe("APPROVED")
+      expect(read.data.status).toBe("SUBMITTED")
     })
 
-    it("keeps the claim APPROVED on an unmapped key, surfacing HR_ACCOUNT_MAPPING_MISSING (409)", async () => {
+    it("rolls the claim back to SUBMITTED on an unmapped key, surfacing HR_ACCOUNT_MAPPING_MISSING (409)", async () => {
       const t = setup()
       const claim = await submittedClaim(t)
       t.accounting.failWith(
@@ -566,7 +568,7 @@ describe("expenses service", () => {
       const read = await t.service.getExpenseClaim(ACTOR, ORG, claim.id)
       expect(read.success).toBe(true)
       if (!read.success) throw new Error("expected success")
-      expect(read.data.status).toBe("APPROVED")
+      expect(read.data.status).toBe("SUBMITTED")
     })
 
     it("treats a duplicate-source posting as success (idempotent repost)", async () => {
@@ -584,7 +586,7 @@ describe("expenses service", () => {
       expect(result.data.claim.status).toBe("APPROVED")
     })
 
-    it("surfaces a closed accounting period (409) and keeps the claim APPROVED", async () => {
+    it("surfaces a closed accounting period (409) and rolls the claim back to SUBMITTED", async () => {
       const t = setup()
       const claim = await submittedClaim(t)
       t.accounting.failWith("JOURNAL_ENTRY_PERIOD_CLOSED")
@@ -600,7 +602,7 @@ describe("expenses service", () => {
       const read = await t.service.getExpenseClaim(ACTOR, ORG, claim.id)
       expect(read.success).toBe(true)
       if (!read.success) throw new Error("expected success")
-      expect(read.data.status).toBe("APPROVED")
+      expect(read.data.status).toBe("SUBMITTED")
     })
 
     it("refuses to decide a decided claim (409 ALREADY_DECIDED)", async () => {
@@ -705,9 +707,9 @@ describe("expenses service", () => {
       expect(posted.event).toBe("expense_reimbursement")
       expect(posted.amountMinor).toBe("15000")
       expect(posted.method).toBe("cash")
-      expect(
-        t.activityLog.entries.map((e) => e.action)
-      ).toContain("hr_expense_claim.reimbursed")
+      expect(t.activityLog.entries.map((e) => e.action)).toContain(
+        "hr_expense_claim.reimbursed"
+      )
     })
   })
 
@@ -724,9 +726,9 @@ describe("expenses service", () => {
       if (!result.success) throw new Error("expected success")
       expect(result.data.status).toBe("DRAFT")
       expect(result.data.balanceMinor).toBe("50000")
-      expect(
-        t.activityLog.entries.map((e) => e.action)
-      ).toContain("hr_advance.created")
+      expect(t.activityLog.entries.map((e) => e.action)).toContain(
+        "hr_advance.created"
+      )
     })
 
     it("gives an approved advance and posts employee_advance_given", async () => {
@@ -735,9 +737,14 @@ describe("expenses service", () => {
       await t.service.decideExpenseAdvance(APPROVER, ORG, advance.id, {
         decision: "APPROVED",
       })
-      const result = await t.service.giveExpenseAdvance(ACTOR, ORG, advance.id, {
-        method: "CASH",
-      })
+      const result = await t.service.giveExpenseAdvance(
+        ACTOR,
+        ORG,
+        advance.id,
+        {
+          method: "CASH",
+        }
+      )
       expect(result.success).toBe(true)
       if (!result.success) throw new Error("expected success")
       expect(result.data.advance.status).toBe("GIVEN")
@@ -752,8 +759,7 @@ describe("expenses service", () => {
       expect(
         t.activityLog.entries.some(
           (e) =>
-            e.action === "hr_advance.updated" &&
-            e.metadata?.status === "GIVEN"
+            e.action === "hr_advance.updated" && e.metadata?.status === "GIVEN"
         )
       ).toBe(true)
     })
@@ -883,7 +889,11 @@ describe("expenses service", () => {
       await t.service.giveExpenseAdvance(ACTOR, ORG, advance.id, {
         method: "CASH",
       })
-      const result = await t.service.markAdvanceRecovered(ACTOR, ORG, advance.id)
+      const result = await t.service.markAdvanceRecovered(
+        ACTOR,
+        ORG,
+        advance.id
+      )
       expect(result.success).toBe(true)
       if (!result.success) throw new Error("expected success")
       expect(result.data.status).toBe("RECOVERED")
@@ -939,15 +949,19 @@ describe("expenses service", () => {
       if (!result.success) throw new Error("expected success")
       expect(result.data.loan.status).toBe("APPROVED")
       expect(result.data.loan.installments).toHaveLength(3)
-      expect(
-        result.data.loan.installments.map((i) => i.amountMinor)
-      ).toEqual(["33", "33", "34"])
-      expect(
-        result.data.loan.installments.map((i) => i.dueDate)
-      ).toEqual(["2026-02-01", "2026-03-01", "2026-04-01"])
-      expect(
-        t.activityLog.entries.map((e) => e.action)
-      ).toContain("hr_loan.approved")
+      expect(result.data.loan.installments.map((i) => i.amountMinor)).toEqual([
+        "33",
+        "33",
+        "34",
+      ])
+      expect(result.data.loan.installments.map((i) => i.dueDate)).toEqual([
+        "2026-02-01",
+        "2026-03-01",
+        "2026-04-01",
+      ])
+      expect(t.activityLog.entries.map((e) => e.action)).toContain(
+        "hr_loan.approved"
+      )
     })
 
     it("disburses an approved loan and posts employee_loan_disbursed", async () => {
@@ -1017,9 +1031,7 @@ describe("expenses service", () => {
       expect(paid3.data.outstandingMinor).toBe("0")
       // Payroll marks post nothing to accounting.
       expect(
-        t.accounting.posted.filter(
-          (e) => e.event === "employee_loan_disbursed"
-        )
+        t.accounting.posted.filter((e) => e.event === "employee_loan_disbursed")
       ).toHaveLength(1)
     })
 
@@ -1271,11 +1283,7 @@ describe("expenses service", () => {
       )
       expect(cancelled.success).toBe(true)
       if (!cancelled.success) throw new Error("expected success")
-      const gone = await t.service.getExpenseClaim(
-        ACTOR,
-        ORG,
-        created.data.id
-      )
+      const gone = await t.service.getExpenseClaim(ACTOR, ORG, created.data.id)
       expect(gone.success).toBe(false)
       if (gone.success) throw new Error("expected failure")
       expect(gone.error).toBe(ExpenseErrorCode.HR_EXPENSE_CLAIM_NOT_FOUND)
@@ -1294,10 +1302,226 @@ describe("expenses service", () => {
       await t.service.decideExpenseClaim(APPROVER, ORG, claim.id, {
         decision: "APPROVED",
       })
-      const result = await t.service.cancelExpenseClaim(ACTOR, ORG, claim.id, {})
+      const result = await t.service.cancelExpenseClaim(
+        ACTOR,
+        ORG,
+        claim.id,
+        {}
+      )
       expect(result.success).toBe(false)
       if (result.success) throw new Error("expected failure")
       expect(result.error).toBe(ExpenseErrorCode.HR_EXPENSE_CLAIM_INVALID_STATE)
+    })
+  })
+
+  describe("posting failure rollback and repair (#963)", () => {
+    it("reimburse failure leaves the claim APPROVED, then retry succeeds", async () => {
+      const t = setup()
+      const claim = await submittedClaim(t)
+      await t.service.decideExpenseClaim(APPROVER, ORG, claim.id, {
+        decision: "APPROVED",
+      })
+      t.accounting.failWith("ACCOUNT_MAPPING_MISSING", "missing key")
+      const result = await t.service.reimburseExpenseClaim(
+        ACTOR,
+        ORG,
+        claim.id,
+        {
+          method: "CASH",
+        }
+      )
+      expect(result.success).toBe(false)
+      const read = await t.service.getExpenseClaim(ACTOR, ORG, claim.id)
+      expect(read.success).toBe(true)
+      if (!read.success) throw new Error("expected success")
+      expect(read.data.status).toBe("APPROVED")
+      expect(read.data.reimbursedAt).toBeNull()
+      t.accounting.failWith(null)
+      const retry = await t.service.reimburseExpenseClaim(
+        ACTOR,
+        ORG,
+        claim.id,
+        {
+          method: "CASH",
+        }
+      )
+      expect(retry.success).toBe(true)
+      if (!retry.success) throw new Error("expected success")
+      expect(retry.data.claim.status).toBe("REIMBURSED")
+    })
+
+    it("give failure leaves the advance APPROVED", async () => {
+      const t = setup()
+      const advance = await submittedAdvance(t)
+      await t.service.decideExpenseAdvance(APPROVER, ORG, advance.id, {
+        decision: "APPROVED",
+      })
+      t.accounting.failWith("ACCOUNT_MAPPING_MISSING", "missing key")
+      const result = await t.service.giveExpenseAdvance(
+        ACTOR,
+        ORG,
+        advance.id,
+        {
+          method: "CASH",
+        }
+      )
+      expect(result.success).toBe(false)
+      const read = await t.service.getExpenseAdvance(ACTOR, ORG, advance.id)
+      expect(read.success).toBe(true)
+      if (!read.success) throw new Error("expected success")
+      expect(read.data.status).toBe("APPROVED")
+      expect(read.data.givenAt).toBeNull()
+    })
+
+    it("settle failure leaves settled amount unchanged, retry settles once", async () => {
+      const t = setup()
+      const advance = await submittedAdvance(t)
+      await t.service.decideExpenseAdvance(APPROVER, ORG, advance.id, {
+        decision: "APPROVED",
+      })
+      await t.service.giveExpenseAdvance(ACTOR, ORG, advance.id, {
+        method: "CASH",
+      })
+      t.accounting.failWith("ACCOUNT_MAPPING_MISSING", "missing key")
+      const input = {
+        amountMinor: "50000",
+        categoryId: "expense-category-1",
+        expenseDate: "2026-01-10",
+        description: "Hotel",
+      }
+      const result = await t.service.settleExpenseAdvance(
+        ACTOR,
+        ORG,
+        advance.id,
+        input
+      )
+      expect(result.success).toBe(false)
+      const read = await t.service.getExpenseAdvance(ACTOR, ORG, advance.id)
+      expect(read.success).toBe(true)
+      if (!read.success) throw new Error("expected success")
+      expect(read.data.status).toBe("GIVEN")
+      expect(read.data.settledAmountMinor).toBe("0")
+      t.accounting.failWith(null)
+      const retry = await t.service.settleExpenseAdvance(
+        ACTOR,
+        ORG,
+        advance.id,
+        input
+      )
+      expect(retry.success).toBe(true)
+      if (!retry.success) throw new Error("expected success")
+      expect(retry.data.advance.status).toBe("SETTLED")
+      expect(retry.data.advance.settledAmountMinor).toBe("50000")
+    })
+
+    it("recover failure leaves the advance GIVEN", async () => {
+      const t = setup()
+      const advance = await submittedAdvance(t)
+      await t.service.decideExpenseAdvance(APPROVER, ORG, advance.id, {
+        decision: "APPROVED",
+      })
+      await t.service.giveExpenseAdvance(ACTOR, ORG, advance.id, {
+        method: "CASH",
+      })
+      t.accounting.failWith("ACCOUNT_MAPPING_MISSING", "missing key")
+      const result = await t.service.recoverExpenseAdvance(
+        ACTOR,
+        ORG,
+        advance.id,
+        { method: "BANK" }
+      )
+      expect(result.success).toBe(false)
+      const read = await t.service.getExpenseAdvance(ACTOR, ORG, advance.id)
+      expect(read.success).toBe(true)
+      if (!read.success) throw new Error("expected success")
+      expect(read.data.status).toBe("GIVEN")
+    })
+
+    it("disburse failure leaves the loan APPROVED", async () => {
+      const t = setup()
+      const loan = await submittedLoan(t)
+      await t.service.decideExpenseLoan(APPROVER, ORG, loan.id, {
+        decision: "APPROVED",
+      })
+      t.accounting.failWith("ACCOUNT_MAPPING_MISSING", "missing key")
+      const result = await t.service.disburseExpenseLoan(ACTOR, ORG, loan.id, {
+        method: "BANK",
+      })
+      expect(result.success).toBe(false)
+      const read = await t.service.getExpenseLoan(ACTOR, ORG, loan.id)
+      expect(read.success).toBe(true)
+      if (!read.success) throw new Error("expected success")
+      expect(read.data.status).toBe("APPROVED")
+      expect(read.data.disbursedAt).toBeNull()
+    })
+
+    it("repairs diverged claim, advance and loan rows by reposting", async () => {
+      const t = setup({
+        claims: [
+          makeExpenseClaimRow({
+            id: "claim-diverged",
+            status: "REIMBURSED",
+            requestedBy: ACTOR,
+            decidedBy: APPROVER,
+            reimbursementMethod: "CASH",
+          }),
+        ],
+        lines: [
+          makeExpenseClaimLineRow({
+            id: "line-diverged",
+            claimId: "claim-diverged",
+          }),
+        ],
+        advances: [
+          makeExpenseAdvanceRow({
+            id: "advance-diverged",
+            status: "RECOVERED",
+            settledAmountMinor: 20000,
+            requestedBy: ACTOR,
+          }),
+        ],
+        loans: [
+          makeExpenseLoanRow({
+            id: "loan-diverged",
+            status: "DISBURSED",
+            requestedBy: ACTOR,
+          }),
+        ],
+      })
+      const claim = await t.service.repostExpenseClaimPosting(
+        APPROVER,
+        ORG,
+        "claim-diverged",
+        {}
+      )
+      expect(claim.success).toBe(true)
+      const advance = await t.service.repostExpenseAdvancePosting(
+        ACTOR,
+        ORG,
+        "advance-diverged",
+        {
+          method: "CASH",
+          settlementAmountMinor: "20000",
+          settlementCategoryId: "expense-category-1",
+          settledTotalAfterMinor: "20000",
+        }
+      )
+      expect(advance.success).toBe(true)
+      const loan = await t.service.repostExpenseLoanPosting(
+        ACTOR,
+        ORG,
+        "loan-diverged",
+        { method: "BANK" }
+      )
+      expect(loan.success).toBe(true)
+      expect(t.accounting.posted.map((e) => e.event)).toEqual([
+        "expense_claim_approved",
+        "expense_reimbursement",
+        "employee_advance_given",
+        "employee_advance_settled",
+        "employee_advance_recovered",
+        "employee_loan_disbursed",
+      ])
     })
   })
 })

@@ -933,7 +933,7 @@ describe("expenses routes (integration)", { timeout: 120_000 }, () => {
       )
     })
 
-    it("keeps the claim APPROVED when accounting is off (JOURNAL_NOT_POSTED_MODULE_OFF)", async () => {
+    it("rolls the claim back to SUBMITTED when accounting is off (JOURNAL_NOT_POSTED_MODULE_OFF)", async () => {
       // Tenant with hr_expenses on but accounting still locked.
       const { owner, org } = await createUserWithOrganization(t.app)
       await enableHrCore(org.id)
@@ -964,7 +964,7 @@ describe("expenses routes (integration)", { timeout: 120_000 }, () => {
       const read = expectOk(
         await owner.api.get<ExpenseClaimDto>(`${b}/expenses/${seededId}`)
       )
-      expect(read.status).toBe("APPROVED")
+      expect(read.status).toBe("SUBMITTED")
       expect(await journalBySourceId(org.id, expenseJournalSourceId(`${seededId}:GENERAL_EXPENSES`))).toHaveLength(0)
     })
 

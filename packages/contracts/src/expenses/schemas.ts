@@ -41,11 +41,11 @@ export const ExpenseClaimDecisionSchema = z.enum(EXPENSE_CLAIM_DECISIONS)
 export const ExpenseAdvanceStatusSchema = z.enum(EXPENSE_ADVANCE_STATUSES)
 export const ExpenseLoanStatusSchema = z.enum(EXPENSE_LOAN_STATUSES)
 export const ExpenseLoanInstallmentStatusSchema = z.enum(
-  EXPENSE_LOAN_INSTALLMENT_STATUSES,
+  EXPENSE_LOAN_INSTALLMENT_STATUSES
 )
 export const ExpenseCategoryStatusSchema = z.enum(EXPENSE_CATEGORY_STATUSES)
 export const ExpenseReimbursementMethodSchema = z.enum(
-  EXPENSE_REIMBURSEMENT_METHODS,
+  EXPENSE_REIMBURSEMENT_METHODS
 )
 export const ExpensePayoutMethodSchema = z.enum(EXPENSE_PAYOUT_METHODS)
 
@@ -79,11 +79,10 @@ export const ExpenseAmountMinorSchema = z
   })
 export const ExpensePositiveAmountMinorSchema = ExpenseAmountMinorSchema.refine(
   (v) => BigInt(v) > 0n,
-  { message: "Amount must be greater than zero" },
+  { message: "Amount must be greater than zero" }
 )
 /** A stored amount that may be zero (settled / outstanding balances). */
-export const ExpenseNonNegativeAmountMinorSchema =
-  ExpenseAmountMinorSchema
+export const ExpenseNonNegativeAmountMinorSchema = ExpenseAmountMinorSchema
 
 /** ISO-4217 code of the organization currency (H2: one currency, no FX in v1). */
 export const ExpenseCurrencySchema = z
@@ -148,7 +147,7 @@ const OptionsQueryBase = {
 export const CreateExpenseCategorySchema = z.object({
   code: ExpenseCodeSchema(
     EXPENSE_CATEGORY_CODE_MIN_LENGTH,
-    EXPENSE_CATEGORY_CODE_MAX_LENGTH,
+    EXPENSE_CATEGORY_CODE_MAX_LENGTH
   ),
   nameEn: ExpenseNameSchema,
   nameAr: ExpenseNameSchema,
@@ -180,7 +179,7 @@ export const UpdateExpenseCategorySchema = z
   .object({
     code: ExpenseCodeSchema(
       EXPENSE_CATEGORY_CODE_MIN_LENGTH,
-      EXPENSE_CATEGORY_CODE_MAX_LENGTH,
+      EXPENSE_CATEGORY_CODE_MAX_LENGTH
     ).optional(),
     nameEn: ExpenseNameSchema.optional(),
     nameAr: ExpenseNameSchema.optional(),
@@ -198,9 +197,8 @@ export const UpdateExpenseCategorySchema = z
       .optional(),
     expenseMappingKey: AccountMappingKeySchema.nullable().optional(),
     requiresReceipt: z.boolean().optional(),
-    approvalThresholdMinor: ExpensePositiveAmountMinorSchema
-      .nullable()
-      .optional(),
+    approvalThresholdMinor:
+      ExpensePositiveAmountMinorSchema.nullable().optional(),
     status: ExpenseCategoryStatusSchema.optional(),
   })
   .refine((v) => Object.values(v).some((x) => x !== undefined), {
@@ -394,21 +392,13 @@ export type UpdateExpenseClaimInput = z.infer<typeof UpdateExpenseClaimSchema>
  */
 export const DecideExpenseClaimSchema = z.object({
   decision: ExpenseClaimDecisionSchema,
-  note: z
-    .string()
-    .trim()
-    .max(EXPENSE_DECISION_NOTE_MAX_LENGTH)
-    .nullish(),
+  note: z.string().trim().max(EXPENSE_DECISION_NOTE_MAX_LENGTH).nullish(),
 })
 export type DecideExpenseClaimInput = z.infer<typeof DecideExpenseClaimSchema>
 
 /** CancelExpenseClaimSchema — POST .../cancel body. Only a DRAFT or SUBMITTED claim can be cancelled. */
 export const CancelExpenseClaimSchema = z.object({
-  note: z
-    .string()
-    .trim()
-    .max(EXPENSE_DECISION_NOTE_MAX_LENGTH)
-    .nullish(),
+  note: z.string().trim().max(EXPENSE_DECISION_NOTE_MAX_LENGTH).nullish(),
 })
 export type CancelExpenseClaimInput = z.infer<typeof CancelExpenseClaimSchema>
 
@@ -473,6 +463,21 @@ export const ReimburseExpenseClaimResponseSchema = z.object({
 })
 export type ReimburseExpenseClaimResponse = z.infer<
   typeof ReimburseExpenseClaimResponseSchema
+>
+
+/**
+ * RepostExpenseClaimPostingSchema — POST .../repost-posting body
+ * (#963 repair path). Re-runs the deterministic approval posting
+ * events for an APPROVED claim, plus the reimbursement event for a
+ * REIMBURSED claim (stored method, supplied payment account), so a
+ * claim diverged by the old status-first order can be repaired.
+ * Already-posted events are duplicate-source successes.
+ */
+export const RepostExpenseClaimPostingSchema = z.object({
+  paymentAccountId: z.string().uuid().nullish(),
+})
+export type RepostExpenseClaimPostingInput = z.infer<
+  typeof RepostExpenseClaimPostingSchema
 >
 
 export const ExpenseClaimParamSchema = z.object({
@@ -563,11 +568,7 @@ export type UpdateExpenseAdvanceInput = z.infer<
  */
 export const DecideExpenseAdvanceSchema = z.object({
   decision: ExpenseClaimDecisionSchema,
-  note: z
-    .string()
-    .trim()
-    .max(EXPENSE_DECISION_NOTE_MAX_LENGTH)
-    .nullish(),
+  note: z.string().trim().max(EXPENSE_DECISION_NOTE_MAX_LENGTH).nullish(),
 })
 export type DecideExpenseAdvanceInput = z.infer<
   typeof DecideExpenseAdvanceSchema
@@ -575,11 +576,7 @@ export type DecideExpenseAdvanceInput = z.infer<
 
 /** CancelExpenseAdvanceSchema — POST .../cancel body. Only a DRAFT or SUBMITTED advance can be cancelled. */
 export const CancelExpenseAdvanceSchema = z.object({
-  note: z
-    .string()
-    .trim()
-    .max(EXPENSE_DECISION_NOTE_MAX_LENGTH)
-    .nullish(),
+  note: z.string().trim().max(EXPENSE_DECISION_NOTE_MAX_LENGTH).nullish(),
 })
 export type CancelExpenseAdvanceInput = z.infer<
   typeof CancelExpenseAdvanceSchema
@@ -697,6 +694,27 @@ export type RecoverExpenseAdvanceResponse = z.infer<
   typeof RecoverExpenseAdvanceResponseSchema
 >
 
+/**
+ * RepostExpenseAdvancePostingSchema — POST .../repost-posting body
+ * (#963 repair path). Re-runs the deterministic given event for a
+ * GIVEN / SETTLED / RECOVERED advance, the recovered event for a
+ * RECOVERED advance, and — when the settlement fields are supplied
+ * — one settlement event exactly as originally posted (amount,
+ * category and the settled total after it, which keys its source
+ * id). Method and payment account are not stored on the advance,
+ * so the caller supplies the ones originally used.
+ */
+export const RepostExpenseAdvancePostingSchema = z.object({
+  method: ExpensePayoutMethodSchema,
+  paymentAccountId: z.string().uuid().nullish(),
+  settlementAmountMinor: ExpensePositiveAmountMinorSchema.optional(),
+  settlementCategoryId: z.string().uuid().optional(),
+  settledTotalAfterMinor: ExpensePositiveAmountMinorSchema.optional(),
+})
+export type RepostExpenseAdvancePostingInput = z.infer<
+  typeof RepostExpenseAdvancePostingSchema
+>
+
 export const ExpenseAdvanceParamSchema = z.object({
   expenseAdvanceId: z.string().uuid(),
 })
@@ -797,21 +815,13 @@ export type UpdateExpenseLoanInput = z.infer<typeof UpdateExpenseLoanSchema>
  */
 export const DecideExpenseLoanSchema = z.object({
   decision: ExpenseClaimDecisionSchema,
-  note: z
-    .string()
-    .trim()
-    .max(EXPENSE_DECISION_NOTE_MAX_LENGTH)
-    .nullish(),
+  note: z.string().trim().max(EXPENSE_DECISION_NOTE_MAX_LENGTH).nullish(),
 })
 export type DecideExpenseLoanInput = z.infer<typeof DecideExpenseLoanSchema>
 
 /** CancelExpenseLoanSchema — POST .../cancel body. Only a DRAFT or SUBMITTED loan can be cancelled. */
 export const CancelExpenseLoanSchema = z.object({
-  note: z
-    .string()
-    .trim()
-    .max(EXPENSE_DECISION_NOTE_MAX_LENGTH)
-    .nullish(),
+  note: z.string().trim().max(EXPENSE_DECISION_NOTE_MAX_LENGTH).nullish(),
 })
 export type CancelExpenseLoanInput = z.infer<typeof CancelExpenseLoanSchema>
 
@@ -889,15 +899,27 @@ export const DisburseExpenseLoanSchema = z.object({
   method: ExpensePayoutMethodSchema,
   paymentAccountId: z.string().uuid().nullish(),
 })
-export type DisburseExpenseLoanInput = z.infer<
-  typeof DisburseExpenseLoanSchema
->
+export type DisburseExpenseLoanInput = z.infer<typeof DisburseExpenseLoanSchema>
 
 export const DisburseExpenseLoanResponseSchema = z.object({
   loan: ExpenseLoanDtoSchema,
 })
 export type DisburseExpenseLoanResponse = z.infer<
   typeof DisburseExpenseLoanResponseSchema
+>
+
+/**
+ * RepostExpenseLoanPostingSchema — POST .../repost-posting body
+ * (#963 repair path). Re-runs the deterministic disbursement event
+ * for a DISBURSED loan with the method and payment account
+ * originally used (neither is stored on the loan).
+ */
+export const RepostExpenseLoanPostingSchema = z.object({
+  method: ExpensePayoutMethodSchema,
+  paymentAccountId: z.string().uuid().nullish(),
+})
+export type RepostExpenseLoanPostingInput = z.infer<
+  typeof RepostExpenseLoanPostingSchema
 >
 
 export const ExpenseLoanParamSchema = z.object({

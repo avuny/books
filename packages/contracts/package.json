@@ -280,6 +280,11 @@
       "import": "./dist/sales-return/index.js",
       "default": "./dist/sales-return/index.js"
     },
+    "./self-service": {
+      "types": "./dist/self-service/index.d.ts",
+      "import": "./dist/self-service/index.js",
+      "default": "./dist/self-service/index.js"
+    },
     "./sidebar": {
       "types": "./dist/sidebar/index.d.ts",
       "import": "./dist/sidebar/index.js",
