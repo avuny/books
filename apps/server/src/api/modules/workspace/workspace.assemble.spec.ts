@@ -22,6 +22,8 @@ const moduleEntry = (
   // Resource module keys, as the real catalog carries them (`item`, `sales_order`).
   modules: ["item"],
   permissionKeys: [`read:${key}` as PermissionKey],
+  ready: { web: true, mobile: false },
+  status: "released",
   ...overrides,
 })
 
