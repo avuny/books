@@ -34,6 +34,7 @@
       "purchase_return": "مرتجعات المشتريات",
       "vendor_bill": "فواتير الموردين",
       "vendor_payment": "مدفوعات الموردين",
+      "payment_method": "طرق الدفع",
       "payment_term": "شروط الدفع",
       "vendor": "الموردون",
       "activity_log": "سجل النشاط",
