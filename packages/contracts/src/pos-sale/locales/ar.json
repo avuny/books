@@ -9,7 +9,11 @@
     "POS_SALE_CARD_CLEARING_MISSING": "حساب تسوية البطاقات غير مُعد",
     "POS_SALE_WALK_IN_UNAVAILABLE": "العميل العابر غير متاح",
     "POS_SALE_STEP_FAILED": "تعذر إتمام عملية البيع",
-    "POS_SALE_COMPENSATED": "تعذر إتمام عملية البيع وتم عكسها"
+    "POS_SALE_COMPENSATED": "تعذر إتمام عملية البيع وتم عكسها",
+    "POS_SALE_PRICE_NOT_FOUND": "لا يوجد سعر بيع مُعد لأحد الأصناف في هذا البيع. اضبط سعر الصنف أولاً.",
+    "POS_SALE_PRICE_MISMATCH": "السعر في هذا البيع لا يطابق سعر البيع المخزَّن. حدّث قائمة الأصناف.",
+    "POS_SALE_DISCOUNT_BLOCKED": "الخصومات اليدوية غير مُفعَّلة لقناة البيع هذه.",
+    "POS_SALE_TAX_NOT_CONFIGURED": "الضريبة غير مُعدَّة للبيع السريع بعد. قم بالبيع بدون نسبة ضريبة."
   },
   "ui": {
     "title": "بيع جديد",

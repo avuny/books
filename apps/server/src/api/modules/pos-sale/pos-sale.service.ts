@@ -1,15 +1,20 @@
 import { createHash } from "node:crypto"
-import { and, desc, eq } from "drizzle-orm"
-import { organizations, parties, posSales, salesInvoices, warehouseLocations, type DB } from "@avuny/db"
+import { and, desc, eq, inArray } from "drizzle-orm"
+import { items, itemUnitPrices, organizations, parties, posSales, salesInvoices, unitCollectionUnits, warehouseLocations, type DB } from "@avuny/db"
 import type { CreatePosSale, PosSale, PosSaleList, PosSaleReceipt } from "@avuny/contracts"
 import { createPosSaleEngine, type PosSaleRunResult } from "./pos-sale.engine.js"
 import { createPosSalePorts, type PosSaleServices } from "./pos-sale.ports.js"
 import { createPosSaleStore } from "./pos-sale.repository.js"
 import { ensureCardClearingAccount, ensureWalkInCustomer } from "./pos-sale.setup.js"
+import { currencyDigits, pricePosLine, type PosPricingContext, type PosPricingItem } from "./pos-sale.pricing.js"
 
 const todayIn = (timezone: string) => new Intl.DateTimeFormat("en-CA", { timeZone: timezone }).format(new Date())
 
-/** Same request, same hash: key order and the idempotency key itself do not matter. */
+/**
+ * Same request, same hash: key order and the idempotency key itself do not matter. The hash covers
+ * the server-resolved transaction values (owner decision #801, decision 6), so callers pass the body
+ * after price resolution, not the raw client body.
+ */
 export function posSaleRequestHash(body: CreatePosSale): string {
   const canonical = {
     customerId: body.customerId ?? null,
@@ -21,6 +26,37 @@ export function posSaleRequestHash(body: CreatePosSale): string {
     })),
   }
   return createHash("sha256").update(JSON.stringify(canonical)).digest("hex")
+}
+
+/** Load everything the price authority needs for one sale, org-scoped. */
+async function loadPricingContext(db: DB, orgId: string, lines: CreatePosSale["lines"]): Promise<PosPricingContext> {
+  const itemIds = [...new Set(lines.map((l) => l.itemId))]
+  const itemRows = await db
+    .select({ id: items.id, sellingPrice: items.sellingPrice, baseUnitId: items.baseUnitId, unitCollectionId: items.unitCollectionId })
+    .from(items)
+    .where(and(eq(items.orgId, orgId), inArray(items.id, itemIds)))
+  const itemsById = new Map<string, PosPricingItem>(itemRows.map((r) => [r.id, r]))
+  const nonBaseUnitIds = [...new Set(lines.filter((l) => itemsById.get(l.itemId)?.baseUnitId !== l.unitId).map((l) => l.unitId))]
+  const priceRows = itemIds.length
+    ? await db
+        .select({ itemId: itemUnitPrices.itemId, unitId: itemUnitPrices.unitId, sellingPrice: itemUnitPrices.sellingPrice })
+        .from(itemUnitPrices)
+        .where(and(eq(itemUnitPrices.orgId, orgId), inArray(itemUnitPrices.itemId, itemIds)))
+    : []
+  const collectionIds = [...new Set(itemRows.map((r) => r.unitCollectionId))]
+  const factorRows = collectionIds.length && nonBaseUnitIds.length
+    ? await db
+        .select({ unitCollectionId: unitCollectionUnits.unitCollectionId, unitId: unitCollectionUnits.unitId, factor: unitCollectionUnits.conversionFactor })
+        .from(unitCollectionUnits)
+        .where(and(inArray(unitCollectionUnits.unitCollectionId, collectionIds), inArray(unitCollectionUnits.unitId, nonBaseUnitIds)))
+    : []
+  const [org] = await db.select({ defaultCurrency: organizations.defaultCurrency }).from(organizations).where(eq(organizations.id, orgId))
+  return {
+    digits: currencyDigits(org?.defaultCurrency ?? "USD"),
+    items: itemsById,
+    unitSellingPrices: new Map(priceRows.map((r) => [`${r.itemId}:${r.unitId}`, r.sellingPrice])),
+    unitFactors: new Map(factorRows.map((r) => [`${r.unitCollectionId}:${r.unitId}`, r.factor])),
+  }
 }
 
 export type PosSaleOutcome =
@@ -150,6 +186,17 @@ export function createPosSaleService({ db, services, orgSettings }: PosSaleServi
         warehouseByLocation[id] = loc.warehouseId
       }
 
+      // Server price authority (#801): resolve each line from the stored prices and reject conflicts,
+      // free-form discounts and client tax rates before anything is created.
+      const pricing = await loadPricingContext(db, orgId, body.lines)
+      const resolvedLines: CreatePosSale["lines"] = []
+      for (const l of body.lines) {
+        const priced = pricePosLine(l, pricing)
+        if (!priced.ok) return { kind: "INVALID", code: priced.code }
+        resolvedLines.push({ ...l, unitPrice: priced.unitPrice, discountAmount: priced.discountAmount, taxRateBps: priced.taxRateBps })
+      }
+      const resolvedBody: CreatePosSale = { ...body, lines: resolvedLines }
+
       const partyId = body.customerId ?? (await ensureWalkInCustomer(db, orgId))
       const paymentAccountId =
         body.paymentMethod === "CARD" ? (await ensureCardClearingAccount(db, orgId)).accountId : (body.paymentAccountId ?? null)
@@ -157,11 +204,11 @@ export function createPosSaleService({ db, services, orgSettings }: PosSaleServi
 
       const ports = createPosSalePorts(services, {
         actorId, orgId, partyId, today: todayIn(settings?.timezone ?? "UTC"),
-        request: { lines: body.lines, paymentMethod: body.paymentMethod },
+        request: { lines: resolvedBody.lines, paymentMethod: body.paymentMethod },
         paymentAccountId, warehouseByLocation,
       })
       const engine = createPosSaleEngine(createPosSaleStore({ db, partyId, createdBy: actorId }), ports)
-      const run: PosSaleRunResult = await engine.run(orgId, body.idempotencyKey, posSaleRequestHash(body))
+      const run: PosSaleRunResult = await engine.run(orgId, body.idempotencyKey, posSaleRequestHash(resolvedBody))
       if (run.kind === "CONFLICT") return { kind: "CONFLICT" }
       const sale = await loadDto(orgId, body.idempotencyKey)
       sale.isWalkIn = !body.customerId
