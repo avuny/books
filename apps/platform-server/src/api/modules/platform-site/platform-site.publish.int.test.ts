@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it } from "vitest"
 import { and, eq } from "@avuny/db"
-import { platformAuditEvents, siteContentVersions } from "@avuny/db"
+import {
+  platformAdmins,
+  platformAuditEvents,
+  siteContentVersions,
+} from "@avuny/db"
 import {
   PLATFORM_AUDIT_ACTIONS,
   PLATFORM_AUTH_COOKIE_NAME,
@@ -110,6 +114,13 @@ const auditRows = (action: string, resourceId: string) =>
         eq(platformAuditEvents.resourceId, resourceId)
       )
     )
+
+/** The bootstrap super admin, for the recompute trigger's required publisher. */
+const adminId = async (): Promise<string> => {
+  const [row] = await db.select({ id: platformAdmins.id }).from(platformAdmins)
+  expect(row, "a platform admin exists after sign-in").toBeTruthy()
+  return row!.id
+}
 
 const liveVersions = () =>
   db
@@ -313,7 +324,7 @@ describe("publishing the landing site (A8-03)", () => {
 
     // Nothing changed, so the recompute is free and writes no version.
     const unchanged = await recomputePublishedSite(db, {
-      adminId: null,
+      adminId: await adminId(),
       reason: "plan pro published",
     })
     expect(unchanged.success).toBe(true)
@@ -332,7 +343,7 @@ describe("publishing the landing site (A8-03)", () => {
     expect(edited.status, JSON.stringify(edited.body)).toBe(200)
 
     const recomputed = await recomputePublishedSite(db, {
-      adminId: null,
+      adminId: await adminId(),
       reason: "plan pro published",
     })
     expect(recomputed.success).toBe(true)

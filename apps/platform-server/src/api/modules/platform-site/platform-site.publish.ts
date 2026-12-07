@@ -477,7 +477,8 @@ export async function rollbackSite(
 }
 
 export interface SiteRecomputeTrigger {
-  adminId: string | null
+  /** Who triggered the recompute. Required: a published row must name who published it. */
+  adminId: string
   reason: string
   ipAddress?: string | null
 }
