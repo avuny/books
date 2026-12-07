@@ -110,7 +110,10 @@ One PR. No user-visible behaviour; nothing sends yet.
   current journal state and number rule).
 - EMAIL-P1-03: Registry: `email` core resource (list/read/create/
   update/delete), `send` action on `campaign`, role labels en/ar,
-  default grants proposed in the PR and confirmed at the gate.
+  default grant for `send:campaign` is **Owner + Administrator
+  only** (owner decision 2026-12-07, #789 comment 7474714390);
+  never auto-granted to roles holding `update:campaign` — an org
+  owner may explicitly delegate it to a trusted role later.
   Sidebar permission-map line if the settings UI needs one (P4 may
   add it instead; decide in P1, record in PROGRESS).
 - EMAIL-P1-04: Provider adapter: `EmailProvider` interface +
@@ -120,7 +123,9 @@ One PR. No user-visible behaviour; nothing sends yet.
   refuses explicitly (EMAIL-R11). Unit tests for adapter request
   shaping; no live provider calls in CI.
 - **Gate EMAIL-G1:** contracts typecheck/build, migration clean,
-  registry/permission proposal confirmed, CI green, Bot-001 merges.
+  registry/permission grant matrix as decided 2026-12-07
+  (Owner + Administrator only for `send:campaign`), CI green,
+  Bot-001 merges.
 
 
 ## 5A. EMAIL-P1 execution detail (prepared 2026-12-06 — implementation HELD)
@@ -144,7 +149,7 @@ evidence in that PR, not a tick in this file.
 |---|---|---|
 | P1-01 Contracts | `packages/contracts/src/email/` constants (send/recipient/consent statuses, suppression reasons/sources), SPEC §6.6 error codes, request/response schemas (send, suppression, consent, settings), en/ar locales. Register `crm_campaign_email` in `DOCUMENT_QUOTA_TYPES` (starter L(0, 20, 200), Legacy 2000) and check the starter-limit seed/backfill path for the new enforced type. | Contracts typecheck/build green; locale parity test passes (EMAIL-AC11 P1 slice); quota type present with D-EMAIL-7 caps. |
 | P1-02 Schema + migration | Six tables per SPEC §5 (`email_sends`, `email_send_recipients`, `email_suppressions`, `email_consents`, `email_delivery_events`, `email_org_settings`) with partial unique indexes and CHECKs (SPEC §5.7); Drizzle schema + one migration (see migration-risk note). | Migration applies clean on a fresh DB and on top of current `dev` in CI; journal idx/tag/`when` invariants hold; no snapshot-chain edits. |
-| P1-03 Registry | `email` core resource (list/read/create/update/delete), `send` action on `campaign`, role labels en/ar; default grants proposed in the PR, confirmed at gate EMAIL-G1 — never broadened silently. Sidebar permission-map line only if P4 settings UI needs it; decide in P1, record in PROGRESS. | Registry/permission tests green; grant proposal recorded and confirmed at the gate. |
+| P1-03 Registry | `email` core resource (list/read/create/update/delete), `send` action on `campaign`, role labels en/ar; default grant for `send:campaign`: **Owner + Administrator only** (owner decision 2026-12-07, #789 comment 7474714390) — never auto-granted with `update:campaign`, never broadened silently; an org owner may explicitly delegate it later. Seed/test fixtures carry this exact matrix. Sidebar permission-map line only if P4 settings UI needs it; decide in P1, record in PROGRESS. | Registry/permission tests green; grant matrix matches the 2026-12-07 owner decision, including proof that `update:campaign` alone cannot send. |
 | P1-04 Provider adapter | `EmailProvider` interface (headers/tags/reply-to capable — neither existing seam is, per P0-02) + marketing-stream Resend adapter (separate API-key env, marketing subdomain from-identity; env names proposed in P0-02, finalized in the PR) + capture adapter (following `CaptureMessageSender`) + unconfigured adapter refusing with `EMAIL_NOT_CONFIGURED` (EMAIL-R11). | Adapter request-shaping unit tests green against a stubbed fetch; zero live provider calls in CI. |
 
 ### Dependency map
@@ -222,11 +227,11 @@ provider calls anywhere in CI.
 |---|---|---|
 | P1-01 | Schema parse/reject cases; error-code → HTTP mapping completeness (SPEC §6.6); en/ar locale parity. | Contracts typecheck/build job green. |
 | P1-02 | Journal invariant check (idx/tag/`when`) if the repo test covers it. | Migration applies clean on fresh DB and on top of `dev` (TEST-PLAN integration list); API integration jobs green. |
-| P1-03 | Registry shape/labels; default-grant matrix assertions. | Permission/registry tests green; grant proposal confirmed at EMAIL-G1. |
+| P1-03 | Registry shape/labels; default-grant matrix assertions (Owner + Administrator only for `send:campaign`; a campaign editor with `update:campaign` but without `send:campaign` cannot send). | Permission/registry tests green; matrix matches the 2026-12-07 owner decision (#789 comment 7474714390). |
 | P1-04 | Request shaping vs stubbed fetch (headers, recipient metadata, List-Unsubscribe); capture adapter records payload; unconfigured adapter refuses `EMAIL_NOT_CONFIGURED`; marketing env names distinct from transactional (EMAIL-R1 slice). | Unit job green; no network egress to the provider in CI. |
 
-Gate EMAIL-G1 unchanged: contracts typecheck/build, migration
-clean, registry/permission proposal confirmed, fresh green CI
+Gate EMAIL-G1: contracts typecheck/build, migration
+clean, registry/permission grant matrix as decided 2026-12-07, fresh green CI
 (with the #842 baseline accounted for), Bot-001 merges.
 
 ## 6. Phase EMAIL-P2 — Suppression, consent, unsubscribe, webhooks
