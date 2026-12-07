@@ -5,7 +5,7 @@
 | Spec | [`SPEC.md`](./SPEC.md) v0.1 · 2026-12-01 |
 | Last updated | 2026-12-07 |
 | Current phase | Phase 0 (kickoff docs) |
-| Tasks done | 9 / 25 |
+| Tasks done | 10 / 25 |
 | Gates passed | 0 / 1 |
 
 ## How to use this file
@@ -36,7 +36,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` 
 | P0-08 | SPEC §10 check 8 — activity log | Registration pattern + recruitment events verified (REGISTRY.md §4) | [x] |
 | P0-09 | Gate — D-HR-16 APPROVED; dev green; employee + org-structure merged | All three evidenced in the Verification log | [x] |
 | P0-10 | Phase 2 gate G2 ticked (build-start gate) | G2 ticked in `docs/modules/hr/PROGRESS.md` | [!] |
-| P0-11 | Kickoff docs — IMPLEMENTATION-PLAN.md, PROGRESS.md, TEST-PLAN.md in this folder; docs-only PR to dev (Refs #472) | PR open, CI green | [~] |
+| P0-11 | Kickoff docs — IMPLEMENTATION-PLAN.md, PROGRESS.md, TEST-PLAN.md in this folder; docs-only PR to dev (Refs #472) | PR open, CI green | [x] |
 
 ### Phase 3 — Recruitment build
 | ID | Task | Done when | Status |
@@ -103,4 +103,4 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` 
 | 2026-12-07 | P0-08 | REGISTRY.md §4; HR SPEC §10 check 8 (P0 record) | Activity-log registration is derived from registry MODULES entries; recruitment events: created/updated/deleted per resource + approved (hr_offer) |
 | 2026-12-07 | D-REC-3 | Helper: `permission-catalog.ts`, `derive.ts` on dev | PermissionKey = `` `${action}:${Hyphenate<K>}` `` (permission-catalog.ts:45–47); Hyphenate replaces `_` with `-` (derive.ts:6–7,14) — keys are hyphenated |
 | 2026-12-07 | D-REC-14 | Helper: `_journal.json` on dev | 100 entries; tail idx 99 `0099_purchase_receipt_runs`; next free number TBD at merge time per D-9 |
-| 2026-12-07 | P0-11 | Helper: branch + PR (see below) | Docs-only PR open (Refs #472); CI result recorded in the PR |
+| 2026-12-07 | P0-11 | Helper: PR #925 open, head 38a6059b; Tests run 47768677535 SUCCESS; CI & Deploy run 47768677616 SUCCESS (10 success / 2 skipped) | Docs-only PR #925 (Refs #472) open, CI green, mergeable clean; Bot-001 review pending |
