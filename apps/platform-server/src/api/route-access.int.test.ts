@@ -11,6 +11,7 @@ import {
   type PlatformAuthSuccess,
   type PlatformInviteAdminResponse,
   type PlatformRoleDto,
+  SITE_SETTINGS_DEFAULTS,
   type SiteBlockDto,
   type SitePageSummary,
   type SitePublishResult,
@@ -1105,7 +1106,7 @@ describe("audit coverage (PAC11)", () => {
 
     const settingsPut = await put(
       "/platform-site/settings/audit_nav",
-      { data: { items: [] } },
+      { data: SITE_SETTINGS_DEFAULTS },
       superCookie
     )
     expect(settingsPut.status, JSON.stringify(settingsPut.body)).toBe(200)

@@ -388,12 +388,13 @@ describe("landing content routes (A8-01c)", () => {
       "settings:site"
     )
     expect(rows).toHaveLength(2)
-    const replacement = rows.find((row) =>
-      Array.isArray((row.before as { data?: { items?: unknown[] } } | null)?.data?.items)
-    )
+    const replacement = rows.find((row) => row.before !== null)
     expect(replacement, JSON.stringify(rows)).toBeTruthy()
     expect(replacement!.before).toMatchObject({
-      data: { items: [{ href: "/pricing" }] },
+      data: { brand: { tagline: {} } },
+    })
+    expect(replacement!.after).toMatchObject({
+      data: { brand: { tagline: { en: "Books" } } },
     })
   })
 
