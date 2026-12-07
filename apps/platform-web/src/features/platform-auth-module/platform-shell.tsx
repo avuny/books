@@ -47,7 +47,15 @@ export function PlatformShell({ children }: PlatformShellProps) {
           {t("shell.appName")}
         </Link>
 
-        <nav className="flex items-center gap-1">
+        <nav className="flex flex-wrap items-center gap-1">
+          {hasPermission("read:platform-dashboard") && (
+            <Link
+              to="/dashboard"
+              className={buttonVariants({ variant: "ghost", size: "sm" })}
+            >
+              {t("shell.nav.dashboard")}
+            </Link>
+          )}
           {hasPermission("read:platform-admin") && (
             <Link
               to="/admins"

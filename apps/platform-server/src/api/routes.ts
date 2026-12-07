@@ -16,6 +16,7 @@ import { platformNotificationRoutes } from "./modules/platform-notification/inde
 import { platformSubscriptionRoutes } from "./modules/platform-subscription/index.js"
 import { platformPaymentRoutes } from "./modules/platform-payment/index.js"
 import { platformAuditRoutes } from "./modules/platform-audit/index.js"
+import { platformDashboardRoutes } from "./modules/platform-dashboard/index.js"
 import { platformUserRoutes } from "./modules/platform-user/index.js"
 import { platformSeedChangeRoutes } from "./modules/platform-seed-change/index.js"
 import { platformPlanRoutes } from "./modules/platform-plan/index.js"
@@ -79,6 +80,7 @@ app.route("/", platformNotificationRoutes)
 app.route("/", platformSubscriptionRoutes)
 app.route("/", platformPaymentRoutes)
 app.route("/", platformAuditRoutes)
+app.route("/", platformDashboardRoutes)
 app.route("/", paymentWebhookRoutes)
 
 app.notFound((c) =>
