@@ -41,6 +41,8 @@ import { PLATFORM_USER_ROUTE_ACCESS } from "./modules/platform-user/platform-use
 import { PLATFORM_SEED_CHANGE_ROUTE_ACCESS } from "./modules/platform-seed-change/platform-seed-change.permissions.js"
 import { PLATFORM_PLAN_ROUTE_ACCESS } from "./modules/platform-plan/platform-plan.permissions.js"
 import { PLATFORM_SITE_ROUTE_ACCESS } from "./modules/platform-site/platform-site.permissions.js"
+import { PLATFORM_PLAN_MARKETING_ROUTE_ACCESS } from "./modules/platform-plan-marketing/platform-plan-marketing.permissions.js"
+import { PLATFORM_SITE_PUBLIC_ROUTE_ACCESS } from "./modules/platform-site/platform-site.public.permissions.js"
 import { PLATFORM_BUSINESS_APPLICATION_ROUTE_ACCESS } from "./modules/platform-business-application/platform-business-application.permissions.js"
 import { PLATFORM_ROLE_ROUTE_ACCESS } from "./modules/platform-role/platform-role.permissions.js"
 
@@ -195,6 +197,8 @@ const ROUTE_ACCESS: Record<string, PlatformRouteAccess> = {
   ...PLATFORM_ROLE_ROUTE_ACCESS,
   ...PLATFORM_PLAN_ROUTE_ACCESS,
   ...PLATFORM_SITE_ROUTE_ACCESS,
+  ...PLATFORM_PLAN_MARKETING_ROUTE_ACCESS,
+  ...PLATFORM_SITE_PUBLIC_ROUTE_ACCESS,
   ...PLATFORM_BUSINESS_APPLICATION_ROUTE_ACCESS,
   ...PLATFORM_REGISTRY_ROUTE_ACCESS,
   ...PLATFORM_SEED_CHANGE_ROUTE_ACCESS,
@@ -717,6 +721,15 @@ const REQUESTS: Record<
       path: `/platform-organizations/${ROLE_ID}/business-applications/${ROLE_ID}/rollback`,
       body: {},
     },
+  "GET /platform-plan-marketing/{planId}": {
+    method: "GET",
+    path: `/platform-plan-marketing/${ROLE_ID}`,
+  },
+  "PUT /platform-plan-marketing/{planId}": {
+    method: "PUT",
+    path: `/platform-plan-marketing/${ROLE_ID}`,
+    body: {},
+  },
   "GET /platform-site/pages": { method: "GET", path: "/platform-site/pages" },
   "POST /platform-site/pages": {
     method: "POST",
@@ -1042,7 +1055,13 @@ describe("audit coverage (PAC11)", () => {
 
     const pagePatch = await patch(
       `/platform-site/pages/${sitePageId}`,
-      { seo: { title: { en: "Audit" }, description: { en: "Audit" }, ogImageUrl: null } },
+      {
+        seo: {
+          title: { en: "Audit" },
+          description: { en: "Audit" },
+          ogImageUrl: null,
+        },
+      },
       superCookie
     )
     expect(pagePatch.status, JSON.stringify(pagePatch.body)).toBe(200)
@@ -1089,7 +1108,10 @@ describe("audit coverage (PAC11)", () => {
     )
     expect(blockOrder.status, JSON.stringify(blockOrder.body)).toBe(200)
     expect(
-      await auditRows(PLATFORM_AUDIT_ACTIONS.SITE_BLOCKS_REORDERED, "audit-home")
+      await auditRows(
+        PLATFORM_AUDIT_ACTIONS.SITE_BLOCKS_REORDERED,
+        "audit-home"
+      )
     ).toHaveLength(1)
 
     const blockDelete = await del(

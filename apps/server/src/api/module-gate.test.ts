@@ -81,6 +81,7 @@ describe("module gate", () => {
       "lead",
       "opportunity",
       "organizationFeature",
+      "organizationModule",
       "organizations",
       "otp",
       "roles",

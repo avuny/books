@@ -12,6 +12,17 @@ export const SidebarOptionDtoSchema = z.object({
   label: z.string(),
   icon: z.string().nullable(),
   path: z.string(),
+  /**
+   * Present when the option is shown but cannot be used because the plan does not include its
+   * module. Absent means a normal, usable entry, so a client that ignores the field keeps working.
+   */
+  locked: z
+    .object({
+      module: z.string(),
+      /** The cheapest public plan that includes the module, when the catalog knows one. */
+      plan: z.string().optional(),
+    })
+    .optional(),
 })
 export type SidebarOptionDto = z.infer<typeof SidebarOptionDtoSchema>
 

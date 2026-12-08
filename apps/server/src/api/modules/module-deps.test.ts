@@ -55,6 +55,8 @@ const INFRA_DIRS = new Set([
   "messaging",
   // Owner feature switches (Settings): cross-cutting, gated by entitlements itself.
   "organization-feature",
+  // Organization module switches (#958): a cross-cutting entitlement switch, like the features above.
+  "organization-module",
   "otp",
   "shared",
   "sidebar",

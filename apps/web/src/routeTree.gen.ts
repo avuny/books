@@ -70,6 +70,7 @@ import { Route as OrganizationOrgIdSalesOrdersNewRouteImport } from './routes/or
 import { Route as OrganizationOrgIdSettingsIndexRouteImport } from './routes/organization/$orgId/settings/index'
 import { Route as OrganizationOrgIdSettingsBillingRouteImport } from './routes/organization/$orgId/settings/billing'
 import { Route as OrganizationOrgIdSettingsFeaturesRouteImport } from './routes/organization/$orgId/settings/features'
+import { Route as OrganizationOrgIdSettingsModulesRouteImport } from './routes/organization/$orgId/settings/modules'
 import { Route as OrganizationOrgIdStockMovementsIndexRouteImport } from './routes/organization/$orgId/stock-movements/index'
 import { Route as OrganizationOrgIdSupplierCreditNotesIndexRouteImport } from './routes/organization/$orgId/supplier-credit-notes/index'
 import { Route as OrganizationOrgIdTaxIndexRouteImport } from './routes/organization/$orgId/tax/index'
@@ -478,6 +479,12 @@ const OrganizationOrgIdSettingsFeaturesRoute =
   OrganizationOrgIdSettingsFeaturesRouteImport.update({
     id: '/features',
     path: '/features',
+    getParentRoute: () => OrganizationOrgIdSettingsRouteRoute,
+  } as any)
+const OrganizationOrgIdSettingsModulesRoute =
+  OrganizationOrgIdSettingsModulesRouteImport.update({
+    id: '/modules',
+    path: '/modules',
     getParentRoute: () => OrganizationOrgIdSettingsRouteRoute,
   } as any)
 const OrganizationOrgIdStockMovementsIndexRoute =
@@ -894,6 +901,7 @@ export interface FileRoutesByFullPath {
   '/organization/$orgId/sales-orders/new': typeof OrganizationOrgIdSalesOrdersNewRoute
   '/organization/$orgId/settings/billing': typeof OrganizationOrgIdSettingsBillingRoute
   '/organization/$orgId/settings/features': typeof OrganizationOrgIdSettingsFeaturesRoute
+  '/organization/$orgId/settings/modules': typeof OrganizationOrgIdSettingsModulesRoute
   '/organization/$orgId/unit-collections/$collectionId': typeof OrganizationOrgIdUnitCollectionsCollectionIdRoute
   '/organization/$orgId/units/$unitId': typeof OrganizationOrgIdUnitsUnitIdRoute
   '/organization/$orgId/vendor-bills/$billId': typeof OrganizationOrgIdVendorBillsBillIdRoute
@@ -1012,6 +1020,7 @@ export interface FileRoutesByTo {
   '/organization/$orgId/sales-orders/new': typeof OrganizationOrgIdSalesOrdersNewRoute
   '/organization/$orgId/settings/billing': typeof OrganizationOrgIdSettingsBillingRoute
   '/organization/$orgId/settings/features': typeof OrganizationOrgIdSettingsFeaturesRoute
+  '/organization/$orgId/settings/modules': typeof OrganizationOrgIdSettingsModulesRoute
   '/organization/$orgId/unit-collections/$collectionId': typeof OrganizationOrgIdUnitCollectionsCollectionIdRoute
   '/organization/$orgId/units/$unitId': typeof OrganizationOrgIdUnitsUnitIdRoute
   '/organization/$orgId/vendor-bills/$billId': typeof OrganizationOrgIdVendorBillsBillIdRoute
@@ -1137,6 +1146,7 @@ export interface FileRoutesById {
   '/organization/$orgId/sales-orders/new': typeof OrganizationOrgIdSalesOrdersNewRoute
   '/organization/$orgId/settings/billing': typeof OrganizationOrgIdSettingsBillingRoute
   '/organization/$orgId/settings/features': typeof OrganizationOrgIdSettingsFeaturesRoute
+  '/organization/$orgId/settings/modules': typeof OrganizationOrgIdSettingsModulesRoute
   '/organization/$orgId/unit-collections/$collectionId': typeof OrganizationOrgIdUnitCollectionsCollectionIdRoute
   '/organization/$orgId/units/$unitId': typeof OrganizationOrgIdUnitsUnitIdRoute
   '/organization/$orgId/vendor-bills/$billId': typeof OrganizationOrgIdVendorBillsBillIdRoute
@@ -1263,6 +1273,7 @@ export interface FileRouteTypes {
     | '/organization/$orgId/sales-orders/new'
     | '/organization/$orgId/settings/billing'
     | '/organization/$orgId/settings/features'
+    | '/organization/$orgId/settings/modules'
     | '/organization/$orgId/unit-collections/$collectionId'
     | '/organization/$orgId/units/$unitId'
     | '/organization/$orgId/vendor-bills/$billId'
@@ -1381,6 +1392,7 @@ export interface FileRouteTypes {
     | '/organization/$orgId/sales-orders/new'
     | '/organization/$orgId/settings/billing'
     | '/organization/$orgId/settings/features'
+    | '/organization/$orgId/settings/modules'
     | '/organization/$orgId/unit-collections/$collectionId'
     | '/organization/$orgId/units/$unitId'
     | '/organization/$orgId/vendor-bills/$billId'
@@ -1505,6 +1517,7 @@ export interface FileRouteTypes {
     | '/organization/$orgId/sales-orders/new'
     | '/organization/$orgId/settings/billing'
     | '/organization/$orgId/settings/features'
+    | '/organization/$orgId/settings/modules'
     | '/organization/$orgId/unit-collections/$collectionId'
     | '/organization/$orgId/units/$unitId'
     | '/organization/$orgId/vendor-bills/$billId'
@@ -2022,6 +2035,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OrganizationOrgIdSettingsFeaturesRouteImport
       parentRoute: typeof OrganizationOrgIdSettingsRouteRoute
     }
+    '/organization/$orgId/settings/modules': {
+      id: '/organization/$orgId/settings/modules'
+      path: '/modules'
+      fullPath: '/organization/$orgId/settings/modules'
+      preLoaderRoute: typeof OrganizationOrgIdSettingsModulesRouteImport
+      parentRoute: typeof OrganizationOrgIdSettingsRouteRoute
+    }
     '/organization/$orgId/stock-movements/': {
       id: '/organization/$orgId/stock-movements/'
       path: '/stock-movements'
@@ -2486,6 +2506,7 @@ const InvitationsRouteRouteWithChildren =
 interface OrganizationOrgIdSettingsRouteRouteChildren {
   OrganizationOrgIdSettingsBillingRoute: typeof OrganizationOrgIdSettingsBillingRoute
   OrganizationOrgIdSettingsFeaturesRoute: typeof OrganizationOrgIdSettingsFeaturesRoute
+  OrganizationOrgIdSettingsModulesRoute: typeof OrganizationOrgIdSettingsModulesRoute
   OrganizationOrgIdSettingsIndexRoute: typeof OrganizationOrgIdSettingsIndexRoute
 }
 
@@ -2495,6 +2516,8 @@ const OrganizationOrgIdSettingsRouteRouteChildren: OrganizationOrgIdSettingsRout
       OrganizationOrgIdSettingsBillingRoute,
     OrganizationOrgIdSettingsFeaturesRoute:
       OrganizationOrgIdSettingsFeaturesRoute,
+    OrganizationOrgIdSettingsModulesRoute:
+      OrganizationOrgIdSettingsModulesRoute,
     OrganizationOrgIdSettingsIndexRoute: OrganizationOrgIdSettingsIndexRoute,
   }
 

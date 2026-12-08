@@ -536,4 +536,8 @@ export const platformSiteErrorsHttpMap = {
     statusCode: 409,
     responseMessage: "Another publish or rollback finished first; reload and try again",
   },
+  [SiteCode.NOT_PUBLISHED]: {
+    statusCode: 404,
+    responseMessage: "The site has not been published yet",
+  },
 } as const

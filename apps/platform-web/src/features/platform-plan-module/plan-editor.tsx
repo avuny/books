@@ -41,6 +41,7 @@ import {
   toEntryMap,
   type EntryMap,
 } from "./plan-draft"
+import { PlanMarketing } from "./plan-marketing"
 import { PlanMatrix } from "./plan-matrix"
 
 type PlanEditorProps = { planId: string; onBack: () => void }
@@ -248,6 +249,8 @@ export function PlanEditor({ planId, onBack }: PlanEditorProps) {
           retired: t("plans.editor.retired"),
         }}
       />
+
+      <PlanMarketing planId={planId} canEdit={canEdit && !busy} />
 
       {plan.hasDraft && !dirty && impact && (
         <div className="space-y-2 rounded-md border border-border p-3">

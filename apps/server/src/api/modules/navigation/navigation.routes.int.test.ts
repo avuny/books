@@ -1,6 +1,16 @@
 import { beforeAll, describe, expect, it } from "vitest"
-import { parsePermissionKey, type NavigationResponse, type PermissionKey } from "@avuny/contracts"
-import { organizationUserRoles, organizationUsers, rolePermissions, roles } from "@avuny/db"
+import {
+  parsePermissionKey,
+  type NavigationResponse,
+  type PermissionKey,
+} from "@avuny/contracts"
+import {
+  organizationModules,
+  organizationUserRoles,
+  organizationUsers,
+  rolePermissions,
+  roles,
+} from "@avuny/db"
 import { recomputeEntitlements } from "@avuny/entitlements"
 
 import { db } from "../../db.js"
@@ -26,12 +36,21 @@ describe("navigation routes (integration)", { timeout: 120_000 }, () => {
 
   const memberWithRole = async (
     orgId: string,
-    statements: { key: PermissionKey; resourceId?: string; effect?: "allow" | "deny" }[]
+    statements: {
+      key: PermissionKey
+      resourceId?: string
+      effect?: "allow" | "deny"
+    }[]
   ) => {
     const user = await createUser(t.app)
     const [m] = await db
       .insert(organizationUsers)
-      .values({ orgId, userId: user.id, type: "managed", username: `m${uniqueId()}` })
+      .values({
+        orgId,
+        userId: user.id,
+        type: "managed",
+        username: `m${uniqueId()}`,
+      })
       .returning()
     const [role] = await db
       .insert(roles)
@@ -68,36 +87,85 @@ describe("navigation routes (integration)", { timeout: 120_000 }, () => {
     expect(body.platform).toBe("web")
     const inv = body.modes.find((m) => m.id === "inventory")
     expect(inv).toBeDefined()
-    expect(inv!.sections.flatMap((s) => s.destinations.map((d) => d.id))).toContain(
-      "inventory.items"
-    )
+    expect(
+      inv!.sections.flatMap((s) => s.destinations.map((d) => d.id))
+    ).toContain("inventory.items")
     expect(inv!.home).toBe("inventory.items")
     // Owner holds read:organization, so core globals resolve; tax needs its own suite.
     expect(body.globals.map((g) => g.id)).toContain("global.overview")
     expect(body.globals.map((g) => g.id)).toContain("global.tax")
 
-    const again = expectOk(await owner.api.get<NavigationResponse>(base(org.id)), 200)
+    const again = expectOk(
+      await owner.api.get<NavigationResponse>(base(org.id)),
+      200
+    )
     expect(again).toEqual(body)
   })
 
-  it("hides a mode whose suite is disabled, keeping the rest", async () => {
+  it("hides a mode the owner switched off, keeping the rest", async () => {
     const { owner, org } = await createUserWithOrganization(t.app)
     await setModuleOverride(org.id, "module.inventory", true, "nav int test")
     await recomputeEntitlements(db, org.id, { cause: "nav_test" })
-    const before = expectOk(await owner.api.get<NavigationResponse>(base(org.id)), 200)
+    const before = expectOk(
+      await owner.api.get<NavigationResponse>(base(org.id)),
+      200
+    )
     expect(before.modes.map((m) => m.id)).toContain("inventory")
 
-    await setModuleOverride(org.id, "module.inventory", false, "nav int test: off")
-    await recomputeEntitlements(db, org.id, { cause: "nav_test" })
-    const after = expectOk(await owner.api.get<NavigationResponse>(base(org.id)), 200)
-    expect(after.modes.map((m) => m.id)).not.toContain("inventory")
+    // Switched off is the owner's choice, not an advert: the mode goes away entirely.
+    await db
+      .insert(organizationModules)
+      .values({
+        orgId: org.id,
+        moduleKey: "module.inventory",
+        enabled: false,
+      })
+      .onConflictDoUpdate({
+        target: [organizationModules.orgId, organizationModules.moduleKey],
+        set: { enabled: false },
+      })
+    await recomputeEntitlements(db, org.id, { cause: "nav_test: switched off" })
+    const after = expectOk(
+      await owner.api.get<NavigationResponse>(base(org.id)),
+      200
+    )
+    // No destination of the switched-off suite is offered anywhere in the tree. The mode itself
+    // may still hold a shared destination, so the assertion is on what a user can reach.
+    const offered = after.modes
+      .flatMap((m) => m.sections.flatMap((s) => s.destinations))
+      .filter((d) => d.product === "inventory")
+    expect(offered).toEqual([])
     expect(after.globals.map((g) => g.id)).toContain("global.overview")
+  })
+
+  it("keeps a mode the plan excludes as locked signposts (#957)", async () => {
+    const { owner, org } = await createUserWithOrganization(t.app)
+    await setModuleOverride(
+      org.id,
+      "module.inventory",
+      false,
+      "nav int test: not in plan"
+    )
+    await recomputeEntitlements(db, org.id, { cause: "nav_test" })
+
+    const body = expectOk(
+      await owner.api.get<NavigationResponse>(base(org.id)),
+      200
+    )
+    const mode = body.modes.find((m) => m.id === "inventory")
+    expect(mode).toBeDefined()
+    const destinations = mode!.sections.flatMap((s) => s.destinations)
+    expect(destinations.length).toBeGreaterThan(0)
+    expect(destinations.every((d) => d.locked !== undefined)).toBe(true)
   })
 
   it("resolves nothing for a nonmember", async () => {
     const { org } = await createUserWithOrganization(t.app)
     const outsider = await createUser(t.app)
-    const body = expectOk(await outsider.api.get<NavigationResponse>(base(org.id)), 200)
+    const body = expectOk(
+      await outsider.api.get<NavigationResponse>(base(org.id)),
+      200
+    )
     expect(body.modes).toEqual([])
     expect(body.globals).toEqual([])
   })
@@ -107,7 +175,10 @@ describe("navigation routes (integration)", { timeout: 120_000 }, () => {
     await setModuleOverride(org.id, "module.inventory", true, "nav int test")
     await recomputeEntitlements(db, org.id, { cause: "nav_test" })
     const member = await memberWithRole(org.id, [])
-    const body = expectOk(await member.api.get<NavigationResponse>(base(org.id)), 200)
+    const body = expectOk(
+      await member.api.get<NavigationResponse>(base(org.id)),
+      200
+    )
     expect(body.modes).toEqual([])
     expect(body.globals).toEqual([])
   })
@@ -123,12 +194,15 @@ describe("navigation routes (integration)", { timeout: 120_000 }, () => {
       { key: "access:mode", resourceId: "inventory" },
       { key: "read:item" },
     ])
-    const body = expectOk(await member.api.get<NavigationResponse>(base(org.id)), 200)
+    const body = expectOk(
+      await member.api.get<NavigationResponse>(base(org.id)),
+      200
+    )
     expect(body.modes.map((m) => m.id)).toEqual(["inventory"])
     const inv = body.modes[0]!
-    expect(inv.sections.flatMap((s) => s.destinations.map((d) => d.id))).toEqual([
-      "inventory.items",
-    ])
+    expect(
+      inv.sections.flatMap((s) => s.destinations.map((d) => d.id))
+    ).toEqual(["inventory.items"])
     expect(body.globals).toEqual([])
 
     // Resource permissions without access:mode: no mode at all.
@@ -156,7 +230,9 @@ describe("navigation routes (integration)", { timeout: 120_000 }, () => {
     await recomputeEntitlements(db, org.id, { cause: "nav_test" })
     // Nothing is mobile-ready in the registry yet (P5): modes and globals come back empty.
     const mobile = expectOk(
-      await owner.api.get<NavigationResponse>(`${base(org.id)}?platform=mobile`),
+      await owner.api.get<NavigationResponse>(
+        `${base(org.id)}?platform=mobile`
+      ),
       200
     )
     expect(mobile.platform).toBe("mobile")

@@ -20,7 +20,11 @@ import { platformDashboardRoutes } from "./modules/platform-dashboard/index.js"
 import { platformUserRoutes } from "./modules/platform-user/index.js"
 import { platformSeedChangeRoutes } from "./modules/platform-seed-change/index.js"
 import { platformPlanRoutes } from "./modules/platform-plan/index.js"
-import { platformSiteRoutes } from "./modules/platform-site/index.js"
+import {
+  platformSiteRoutes,
+  publicSiteRoutes,
+} from "./modules/platform-site/index.js"
+import { platformPlanMarketingRoutes } from "./modules/platform-plan-marketing/index.js"
 import { platformBusinessApplicationRoutes } from "./modules/platform-business-application/index.js"
 import { paymentWebhookRoutes } from "./modules/payment-webhook/index.js"
 import { onError } from "./onError.js"
@@ -71,6 +75,10 @@ app.route("/", platformAdminRoutes)
 app.route("/", platformRoleRoutes)
 app.route("/", platformPlanRoutes)
 app.route("/", platformSiteRoutes)
+// Public landing read API (A8-03): unauthenticated by design, published snapshot only. Its origin
+// and media base are read per request, so importing this module never needs the environment.
+app.route("/", publicSiteRoutes)
+app.route("/", platformPlanMarketingRoutes)
 app.route("/", platformBusinessApplicationRoutes)
 app.route("/", platformRegistryRoutes)
 app.route("/", platformSeedChangeRoutes)

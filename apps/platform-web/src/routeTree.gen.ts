@@ -30,6 +30,11 @@ import { Route as AuthedPlansPricingRouteImport } from './routes/_authed/plans/p
 import { Route as AuthedRegistryIndexRouteImport } from './routes/_authed/registry/index'
 import { Route as AuthedRoleDefaultsIndexRouteImport } from './routes/_authed/role-defaults/index'
 import { Route as AuthedRolesIndexRouteImport } from './routes/_authed/roles/index'
+import { Route as AuthedSiteIndexRouteImport } from './routes/_authed/site/index'
+import { Route as AuthedSitePageIdRouteImport } from './routes/_authed/site/$pageId'
+import { Route as AuthedSiteMatrixRouteImport } from './routes/_authed/site/matrix'
+import { Route as AuthedSiteSettingsRouteImport } from './routes/_authed/site/settings'
+import { Route as AuthedSiteVersionsRouteImport } from './routes/_authed/site/versions'
 import { Route as AuthedSubscriptionsIndexRouteImport } from './routes/_authed/subscriptions/index'
 import { Route as AuthedTemplatesIndexRouteImport } from './routes/_authed/templates/index'
 import { Route as AuthedUsersIndexRouteImport } from './routes/_authed/users/index'
@@ -143,6 +148,31 @@ const AuthedRolesIndexRoute = AuthedRolesIndexRouteImport.update({
   path: '/roles/',
   getParentRoute: () => AuthedRoute,
 } as any)
+const AuthedSiteIndexRoute = AuthedSiteIndexRouteImport.update({
+  id: '/site/',
+  path: '/site/',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedSitePageIdRoute = AuthedSitePageIdRouteImport.update({
+  id: '/site/$pageId',
+  path: '/site/$pageId',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedSiteMatrixRoute = AuthedSiteMatrixRouteImport.update({
+  id: '/site/matrix',
+  path: '/site/matrix',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedSiteSettingsRoute = AuthedSiteSettingsRouteImport.update({
+  id: '/site/settings',
+  path: '/site/settings',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedSiteVersionsRoute = AuthedSiteVersionsRouteImport.update({
+  id: '/site/versions',
+  path: '/site/versions',
+  getParentRoute: () => AuthedRoute,
+} as any)
 const AuthedSubscriptionsIndexRoute =
   AuthedSubscriptionsIndexRouteImport.update({
     id: '/subscriptions/',
@@ -175,6 +205,10 @@ export interface FileRoutesByFullPath {
   '/organizations/$orgId': typeof AuthedOrganizationsOrgIdRoute
   '/plans/$planId': typeof AuthedPlansPlanIdRoute
   '/plans/pricing': typeof AuthedPlansPricingRoute
+  '/site/$pageId': typeof AuthedSitePageIdRoute
+  '/site/matrix': typeof AuthedSiteMatrixRoute
+  '/site/settings': typeof AuthedSiteSettingsRoute
+  '/site/versions': typeof AuthedSiteVersionsRoute
   '/users/$userId': typeof AuthedUsersUserIdRoute
   '/admins/': typeof AuthedAdminsIndexRoute
   '/audit/': typeof AuthedAuditIndexRoute
@@ -187,6 +221,7 @@ export interface FileRoutesByFullPath {
   '/registry/': typeof AuthedRegistryIndexRoute
   '/role-defaults/': typeof AuthedRoleDefaultsIndexRoute
   '/roles/': typeof AuthedRolesIndexRoute
+  '/site/': typeof AuthedSiteIndexRoute
   '/subscriptions/': typeof AuthedSubscriptionsIndexRoute
   '/templates/': typeof AuthedTemplatesIndexRoute
   '/users/': typeof AuthedUsersIndexRoute
@@ -201,6 +236,10 @@ export interface FileRoutesByTo {
   '/organizations/$orgId': typeof AuthedOrganizationsOrgIdRoute
   '/plans/$planId': typeof AuthedPlansPlanIdRoute
   '/plans/pricing': typeof AuthedPlansPricingRoute
+  '/site/$pageId': typeof AuthedSitePageIdRoute
+  '/site/matrix': typeof AuthedSiteMatrixRoute
+  '/site/settings': typeof AuthedSiteSettingsRoute
+  '/site/versions': typeof AuthedSiteVersionsRoute
   '/users/$userId': typeof AuthedUsersUserIdRoute
   '/admins': typeof AuthedAdminsIndexRoute
   '/audit': typeof AuthedAuditIndexRoute
@@ -213,6 +252,7 @@ export interface FileRoutesByTo {
   '/registry': typeof AuthedRegistryIndexRoute
   '/role-defaults': typeof AuthedRoleDefaultsIndexRoute
   '/roles': typeof AuthedRolesIndexRoute
+  '/site': typeof AuthedSiteIndexRoute
   '/subscriptions': typeof AuthedSubscriptionsIndexRoute
   '/templates': typeof AuthedTemplatesIndexRoute
   '/users': typeof AuthedUsersIndexRoute
@@ -229,6 +269,10 @@ export interface FileRoutesById {
   '/_authed/organizations/$orgId': typeof AuthedOrganizationsOrgIdRoute
   '/_authed/plans/$planId': typeof AuthedPlansPlanIdRoute
   '/_authed/plans/pricing': typeof AuthedPlansPricingRoute
+  '/_authed/site/$pageId': typeof AuthedSitePageIdRoute
+  '/_authed/site/matrix': typeof AuthedSiteMatrixRoute
+  '/_authed/site/settings': typeof AuthedSiteSettingsRoute
+  '/_authed/site/versions': typeof AuthedSiteVersionsRoute
   '/_authed/users/$userId': typeof AuthedUsersUserIdRoute
   '/_authed/admins/': typeof AuthedAdminsIndexRoute
   '/_authed/audit/': typeof AuthedAuditIndexRoute
@@ -241,6 +285,7 @@ export interface FileRoutesById {
   '/_authed/registry/': typeof AuthedRegistryIndexRoute
   '/_authed/role-defaults/': typeof AuthedRoleDefaultsIndexRoute
   '/_authed/roles/': typeof AuthedRolesIndexRoute
+  '/_authed/site/': typeof AuthedSiteIndexRoute
   '/_authed/subscriptions/': typeof AuthedSubscriptionsIndexRoute
   '/_authed/templates/': typeof AuthedTemplatesIndexRoute
   '/_authed/users/': typeof AuthedUsersIndexRoute
@@ -257,6 +302,10 @@ export interface FileRouteTypes {
     | '/organizations/$orgId'
     | '/plans/$planId'
     | '/plans/pricing'
+    | '/site/$pageId'
+    | '/site/matrix'
+    | '/site/settings'
+    | '/site/versions'
     | '/users/$userId'
     | '/admins/'
     | '/audit/'
@@ -269,6 +318,7 @@ export interface FileRouteTypes {
     | '/registry/'
     | '/role-defaults/'
     | '/roles/'
+    | '/site/'
     | '/subscriptions/'
     | '/templates/'
     | '/users/'
@@ -283,6 +333,10 @@ export interface FileRouteTypes {
     | '/organizations/$orgId'
     | '/plans/$planId'
     | '/plans/pricing'
+    | '/site/$pageId'
+    | '/site/matrix'
+    | '/site/settings'
+    | '/site/versions'
     | '/users/$userId'
     | '/admins'
     | '/audit'
@@ -295,6 +349,7 @@ export interface FileRouteTypes {
     | '/registry'
     | '/role-defaults'
     | '/roles'
+    | '/site'
     | '/subscriptions'
     | '/templates'
     | '/users'
@@ -310,6 +365,10 @@ export interface FileRouteTypes {
     | '/_authed/organizations/$orgId'
     | '/_authed/plans/$planId'
     | '/_authed/plans/pricing'
+    | '/_authed/site/$pageId'
+    | '/_authed/site/matrix'
+    | '/_authed/site/settings'
+    | '/_authed/site/versions'
     | '/_authed/users/$userId'
     | '/_authed/admins/'
     | '/_authed/audit/'
@@ -322,6 +381,7 @@ export interface FileRouteTypes {
     | '/_authed/registry/'
     | '/_authed/role-defaults/'
     | '/_authed/roles/'
+    | '/_authed/site/'
     | '/_authed/subscriptions/'
     | '/_authed/templates/'
     | '/_authed/users/'
@@ -483,6 +543,41 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedRolesIndexRouteImport
       parentRoute: typeof AuthedRoute
     }
+    '/_authed/site/': {
+      id: '/_authed/site/'
+      path: '/site'
+      fullPath: '/site/'
+      preLoaderRoute: typeof AuthedSiteIndexRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/site/$pageId': {
+      id: '/_authed/site/$pageId'
+      path: '/site/$pageId'
+      fullPath: '/site/$pageId'
+      preLoaderRoute: typeof AuthedSitePageIdRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/site/matrix': {
+      id: '/_authed/site/matrix'
+      path: '/site/matrix'
+      fullPath: '/site/matrix'
+      preLoaderRoute: typeof AuthedSiteMatrixRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/site/settings': {
+      id: '/_authed/site/settings'
+      path: '/site/settings'
+      fullPath: '/site/settings'
+      preLoaderRoute: typeof AuthedSiteSettingsRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/site/versions': {
+      id: '/_authed/site/versions'
+      path: '/site/versions'
+      fullPath: '/site/versions'
+      preLoaderRoute: typeof AuthedSiteVersionsRouteImport
+      parentRoute: typeof AuthedRoute
+    }
     '/_authed/subscriptions/': {
       id: '/_authed/subscriptions/'
       path: '/subscriptions'
@@ -521,6 +616,10 @@ interface AuthedRouteChildren {
   AuthedOrganizationsOrgIdRoute: typeof AuthedOrganizationsOrgIdRoute
   AuthedPlansPlanIdRoute: typeof AuthedPlansPlanIdRoute
   AuthedPlansPricingRoute: typeof AuthedPlansPricingRoute
+  AuthedSitePageIdRoute: typeof AuthedSitePageIdRoute
+  AuthedSiteMatrixRoute: typeof AuthedSiteMatrixRoute
+  AuthedSiteSettingsRoute: typeof AuthedSiteSettingsRoute
+  AuthedSiteVersionsRoute: typeof AuthedSiteVersionsRoute
   AuthedUsersUserIdRoute: typeof AuthedUsersUserIdRoute
   AuthedAdminsIndexRoute: typeof AuthedAdminsIndexRoute
   AuthedAuditIndexRoute: typeof AuthedAuditIndexRoute
@@ -533,6 +632,7 @@ interface AuthedRouteChildren {
   AuthedRegistryIndexRoute: typeof AuthedRegistryIndexRoute
   AuthedRoleDefaultsIndexRoute: typeof AuthedRoleDefaultsIndexRoute
   AuthedRolesIndexRoute: typeof AuthedRolesIndexRoute
+  AuthedSiteIndexRoute: typeof AuthedSiteIndexRoute
   AuthedSubscriptionsIndexRoute: typeof AuthedSubscriptionsIndexRoute
   AuthedTemplatesIndexRoute: typeof AuthedTemplatesIndexRoute
   AuthedUsersIndexRoute: typeof AuthedUsersIndexRoute
@@ -546,6 +646,10 @@ const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedOrganizationsOrgIdRoute: AuthedOrganizationsOrgIdRoute,
   AuthedPlansPlanIdRoute: AuthedPlansPlanIdRoute,
   AuthedPlansPricingRoute: AuthedPlansPricingRoute,
+  AuthedSitePageIdRoute: AuthedSitePageIdRoute,
+  AuthedSiteMatrixRoute: AuthedSiteMatrixRoute,
+  AuthedSiteSettingsRoute: AuthedSiteSettingsRoute,
+  AuthedSiteVersionsRoute: AuthedSiteVersionsRoute,
   AuthedUsersUserIdRoute: AuthedUsersUserIdRoute,
   AuthedAdminsIndexRoute: AuthedAdminsIndexRoute,
   AuthedAuditIndexRoute: AuthedAuditIndexRoute,
@@ -558,6 +662,7 @@ const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedRegistryIndexRoute: AuthedRegistryIndexRoute,
   AuthedRoleDefaultsIndexRoute: AuthedRoleDefaultsIndexRoute,
   AuthedRolesIndexRoute: AuthedRolesIndexRoute,
+  AuthedSiteIndexRoute: AuthedSiteIndexRoute,
   AuthedSubscriptionsIndexRoute: AuthedSubscriptionsIndexRoute,
   AuthedTemplatesIndexRoute: AuthedTemplatesIndexRoute,
   AuthedUsersIndexRoute: AuthedUsersIndexRoute,

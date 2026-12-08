@@ -146,7 +146,8 @@
     "nav": {
       "information": "Organization Information",
       "billing": "Plan and billing",
-      "features": "Features"
+      "features": "Features",
+      "modules": "Modules"
     }
   },
   "dashboard": {
@@ -296,5 +297,19 @@
       "FEATURE_HAS_DRAFTS": "{{count}} draft documents depend on it. Post or delete them first.",
       "FEATURE_HAS_DEPENDENTS": "Other features depend on it."
     }
+  },
+  "modules": {
+    "title": "Modules",
+    "intro": "Switch the parts of the product this organization uses. A module your plan does not include shows as locked.",
+    "error": "Could not load the modules.",
+    "lockedHint": "Not included in your plan.",
+    "blockedBy": "Switch {{module}} on first.",
+    "refused": "The server refused that switch.",
+    "state": {
+      "locked": "Locked"
+    }
+  },
+  "sidebar": {
+    "locked": "Not in plan"
   }
 }

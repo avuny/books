@@ -20,6 +20,10 @@ config:
 | --- | --- | --- | --- |
 | `apps/web` (tenant app) | `apps/web/playwright.captures.config.ts` | `apps/web/e2e/captures/*.capture.ts` | `ui-captures-tenant-app` |
 
+The back office captures three viewports - 1440, 1280 and 390 - because its admin nav is a single
+row that can run out of room between the two desktop widths (#1008), so a capture at one desktop
+width would not show a destination being clipped at the other.
+
 The artifact holds the images plus `index.md`, which lists every file with its screen, locale,
 scheme and viewport. Link the artifact from the pull request and name the images you inspected;
 "inspected the artifact" with no image named is not a review.

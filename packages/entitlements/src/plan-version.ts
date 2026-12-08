@@ -6,6 +6,7 @@ import {
   catalogLimits,
   catalogModules,
   planEntitlements,
+  planMarketing,
   planPrices,
   planVersions,
   plans,
@@ -219,6 +220,26 @@ async function copyVersion(
         amountMinor: p.amountMinor,
         providerPriceRef: p.providerPriceRef,
         isActive: p.isActive,
+      }))
+    )
+  }
+  // Marketing text follows the version the same way a subscription does, so a draft opens on what
+  // is published. Without this copy, publishing a draft that never visited the marketing screen
+  // would drop the pricing copy the site was rendering.
+  const marketing = await tx
+    .select()
+    .from(planMarketing)
+    .where(eq(planMarketing.planVersionId, fromVersionId))
+  if (marketing.length) {
+    await tx.insert(planMarketing).values(
+      marketing.map((m) => ({
+        planVersionId: toVersionId,
+        tagline: m.tagline,
+        badge: m.badge,
+        isHighlighted: m.isHighlighted,
+        ctaLabel: m.ctaLabel,
+        ctaTarget: m.ctaTarget,
+        bullets: m.bullets,
       }))
     )
   }

@@ -46,6 +46,7 @@ import { opportunityRoutes } from "./modules/opportunity/index.js"
 import { orgStructureRoutes } from "./modules/org-structure/index.js"
 import { organizationRoutes } from "./modules/organization/index.js"
 import { organizationFeatureRoutes } from "./modules/organization-feature/index.js"
+import { organizationModuleRoutes } from "./modules/organization-module/index.js"
 import { organizationInvitationRoutes } from "./modules/organization-invitation/index.js"
 import { organizationUserRoutes } from "./modules/organization-user/index.js"
 import { otpRoutes } from "./modules/otp/index.js"
@@ -185,6 +186,7 @@ app.route("/campaign", campaignRoutes)
 app.route("/orgStructure", orgStructureRoutes)
 app.route("/organizations", organizationRoutes)
 app.route("/organizationFeature", organizationFeatureRoutes)
+app.route("/organizationModule", organizationModuleRoutes)
 app.route("/organization-invitations", organizationInvitationRoutes)
 app.route("/organization-users", organizationUserRoutes)
 app.route("/otp", otpRoutes)
