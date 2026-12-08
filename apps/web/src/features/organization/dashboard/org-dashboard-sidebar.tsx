@@ -187,14 +187,16 @@ export function OrgDashboardSidebar({ orgId }: { orgId: string }) {
       id: `sidebar-heading-${heading.id}`,
       label: heading.label,
       items: heading.options.map((option) => {
-        // A suite the plan excludes is a signpost, not a page: shown, not clickable, with the plan
-        // that includes it (#957).
+        // A suite the plan excludes is a signpost, not a page: shown dimmed with the plan that
+        // includes it, and it leads to the modules screen, which says why it is off and how to get
+        // it. An entry that looks clickable and does nothing reads as broken (#957).
         if (option.locked) {
           return {
             id: `sidebar-option-${option.id}`,
             label: option.label,
             icon: renderSidebarIcon(option.icon),
-            disabled: true,
+            href: `${ROUTES.app.settings(orgId)}/modules`,
+            muted: true,
             badge: {
               text: option.locked.plan ?? t("sidebar.locked"),
               variant: "secondary" as const,
