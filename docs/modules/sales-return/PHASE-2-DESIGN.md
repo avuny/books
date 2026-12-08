@@ -61,9 +61,22 @@ with the existing cumulative rule (`returnedCostMinor`, R13, merged in #806) set
 
 Restock writes a new cost layer at that inherited value with `origin_cost_layer_id` pointing at the allocation's layer, the same way `salesCostingAdapter.restore` already recreates layers for a reversed delivery.
 
+**Which rule settles a return: the slice, not the line.** R13 is written against the delivery line and blends it; the formula above is exact per slice. On a line shipped as two slices at different costs the two disagree per return, and the difference is not rounding noise. Take 3 units at 10 (allocated value 30) and 2 units at 11 (22), so `sales_delivery_lines.cost_amount` is 52 over 5 units, and return 2, then 2, then 1, each naming the slice it gives back:
+
+| Return | Slice | R13 on the line: `round_half_up(52 x cum / 5) - already returned` | Per slice: `round_half_up(30 x cum / 3) - already returned` |
+| --- | --- | --- | --- |
+| 2 units | A, 3 at 10 | round(20.8) = 21 | round(20) = 20 |
+| 2 units | B, 2 at 11 | round(41.6) - 21 = 21 | round(22) = 22 |
+| 1 unit | A, 3 at 10 | 52 - 42 = 10 | round(30) - 20 = 10 |
+| total | | 52 | 52 |
+
+Both reach 52 over the whole line, which is exactly why a total check hides it. Per return they differ by one minor unit, and R13 puts that unit on the first return while the slice rule puts the cost where it actually sits. The slice rule governs. The restored layer carries the allocation's own unit cost, 10 or 11, and 21 for two units of a 10-cost slice is not a value any layer can carry. So R13's line-level form is superseded for allocated lines, and the cumulative rule runs per allocation instead: the base value is that allocation's value, the base quantity is the quantity that allocation covered, and the last return consuming an allocation takes its residue. Settlement is per allocation, not per line, so each allocation gives back exactly what it took when it is fully consumed and the line total is the sum of the allocation values. Settling per line would let residue from one allocation ride on another and a many-layer slice could miss its total by more than one minor unit.
+
 ### 2.4 Legacy deliveries
 
 A delivery posted before this column existed has `source_line_id` null on all of its movement lines. A return against such a delivery is refused with a new code `SALES_RETURN_ALLOCATION_UNAVAILABLE` (409), and the message says the delivery predates allocation tracking and cannot be returned against. It is not inferred from the positional walk. The phase 1 create path keeps its existing delivery-line checks; the allocation check is added in front of them.
+
+**A WAC delivery is refused today, and that is a decision rather than a gap.** A WAC-costed delivery writes no per-layer allocations, so a return line has nothing to name and the create call fails closed with the same `SALES_RETURN_ALLOCATION_UNAVAILABLE` (409). What the user sees: the return is not saved, nothing is posted, and the form reports that the delivery cannot be returned against under the organization's costing method. The code is shared with the legacy-delivery refusal above, so the message text, not the code, has to say which of the two it is. FIFO organizations are unaffected. The reason sits in SPEC R15a: only the FIFO branch of R15 is implemented and WAC return valuation has no approved treatment. Because it means a WAC organization cannot take a sales return at all, it is recorded as an open owner decision in `DECISIONS.md` next to this file, with the two ways out, rather than left as a rule line.
 
 ### 2.5 What this deliberately does not do
 
@@ -115,8 +128,10 @@ already in this module's history; re-read the journal before either migration la
 
 Pieces 1, 2 and 3 are in `dev`. The migration side of that is not settled: #840 and #841 were merged on 2026-12-06
 by the fleet account, on an approval that is unverified and under review, and whether `0096` and `0097` stay in `dev`
-is the owner's decision. #848 was merged the same day by Bot-001 after an ordinary code review and carries no
-migration file at all. Piece 5 is in `dev` too, merged as `65a4cc45`: it is test-only and carries no migration file.
+is the owner's decision. The review status and its record live on #162, the module's tracking issue, so this
+sentence has somewhere to resolve to rather than standing alone as a claim; a dedicated decision record for the
+two migrations is still owed and is the owner's to open. #848 was merged the same day by Bot-001 after an ordinary
+code review and carries no migration file at all. Piece 5 is in `dev` too, merged as `65a4cc45`: it is test-only and carries no migration file.
 Nothing was renumbered, regenerated or reverted.
 
 | Piece | PR | Head | Tests | CI & Deploy |
