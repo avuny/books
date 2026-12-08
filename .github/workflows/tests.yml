@@ -65,6 +65,12 @@ jobs:
       # this project at all.
       - run: pnpm --filter @avuny/books-server test
 
+      # The merge gate decides whether a pull request may merge, so its rules are
+      # tested rather than trusted. This reads the workflow file and runs its
+      # script against a stubbed client: no network, no token, and no copy of the
+      # rules to drift from the real ones (#1076).
+      - run: node --test .github/scripts/merge-gate.test.mjs
+
   schema-drift:
     name: Migrations match the schema
     runs-on: ubuntu-latest
