@@ -26,6 +26,7 @@ export {
   resolveSides,
   type FlatNavItem,
 } from "./nav-utils.js"
+export { SidebarBrand, type SidebarBrandProps } from "./sidebar-brand.js"
 export {
   SidebarSearchTrigger,
   type SidebarSearchTriggerProps,
