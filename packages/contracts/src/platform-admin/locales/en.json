@@ -16,7 +16,8 @@
       "payments": "Payments",
       "audit": "Audit log",
       "businessApplications": "Business applications",
-      "dashboard": "Dashboard"
+      "dashboard": "Dashboard",
+      "site": "Site"
     },
     "signOut": "Sign out",
     "signingOut": "Signing out…",
@@ -885,5 +886,36 @@
     "providerEventsOldest": "Oldest",
     "none": "Nothing to show.",
     "error": "Could not load the dashboard."
+  },
+  "site": {
+    "publish": {
+      "title": "Publish",
+      "live": "Live version",
+      "draft": "Draft",
+      "reason": "Reason",
+      "reasonPlaceholder": "Why this is being published (optional)",
+      "check": "Check before publishing",
+      "checking": "Checking",
+      "publish": "Publish",
+      "publishing": "Publishing",
+      "published": "Published. The landing will pick it up on its next build.",
+      "unchanged": "Nothing to publish: the live content did not change.",
+      "noIssues": "No rule issues. Ready to publish.",
+      "issues": "{{count}} issue(s) to fix first",
+      "history": "History",
+      "noHistory": "Nothing published yet.",
+      "neverPublished": "Nothing is live yet.",
+      "liveSince": "Live since {{when}}",
+      "when": "When",
+      "status": "Status",
+      "hash": "Hash",
+      "rollback": "Roll back",
+      "rollbackTitle": "Roll back to {{when}}",
+      "rollbackHint": "A rollback publishes that snapshot as a new version. It needs a reason.",
+      "rollbackConfirm": "Roll back",
+      "rollingBack": "Rolling back",
+      "cancel": "Cancel",
+      "rolledBack": "Rolled back. The landing will pick it up on its next build."
+    }
   }
 }
