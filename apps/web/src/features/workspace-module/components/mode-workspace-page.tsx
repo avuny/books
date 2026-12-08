@@ -1,6 +1,8 @@
+import { Link } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
-import { Button } from "@workspace/ui/components/button"
+import { buttonVariants } from "@workspace/ui/components/button"
 import { Skeleton } from "@workspace/ui/components/skeleton"
+import { cn } from "@workspace/ui/lib/utils"
 
 import { useModeWorkspace } from "../workspace-api"
 
@@ -31,11 +33,12 @@ export function ModeWorkspacePage({ orgId, mode }: Props) {
       </div>
     )
 
+  // A failed load is not an empty workspace. A 403, a 404 or a response that fails the schema parse
+  // all used to read as "there is nothing here yet", which is the one outcome this screen exists to
+  // avoid: a permission or shape problem that looks like an empty mode.
   if (workspace.isError || !workspace.data)
     return (
-      <div className="p-6 text-sm text-muted-foreground">
-        {t("empty")}
-      </div>
+      <div className="p-6 text-sm text-destructive">{t("error")}</div>
     )
 
   const data = workspace.data
@@ -49,14 +52,16 @@ export function ModeWorkspacePage({ orgId, mode }: Props) {
           {data.availableModes.map((entry) => {
             const active = entry.modeId === data.selectedModeId
             return (
-              <a
+              <Link
                 key={entry.modeId}
-                href={`/organization/${orgId}/workspace?mode=${encodeURIComponent(entry.modeId)}`}
+                to="/organization/$orgId/workspace"
+                params={{ orgId }}
+                search={{ mode: entry.modeId }}
+                aria-current={active ? "page" : undefined}
+                className={cn(buttonVariants({ variant: active ? "default" : "outline", size: "sm" }))}
               >
-                <Button variant={active ? "default" : "outline"} size="sm">
-                  {entry.label}
-                </Button>
-              </a>
+                {entry.label}
+              </Link>
             )
           })}
         </nav>
