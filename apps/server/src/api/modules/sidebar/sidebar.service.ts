@@ -5,6 +5,8 @@ import {
   getSidebarLabels,
   type ModuleState,
   type ProductModuleKey,
+  PRODUCT_MODULES,
+  SYSTEM_PLANS,
   type SidebarOverride,
   SIDEBAR_TREE,
   type SidebarDto,
@@ -55,6 +57,16 @@ const OPTIONS = SIDEBAR_TREE.flatMap((heading) =>
     .filter((option) => !OPTIONS_WITHOUT_WEB_PAGE.has(option.name))
     .map((option) => ({ heading: heading.name, option }))
 )
+
+/** The cheapest public system plan that includes a module, for the upgrade prompt. */
+const planIncluding = (module: ProductModuleKey): string | undefined =>
+  [...SYSTEM_PLANS]
+    .filter(
+      (plan) =>
+        plan.isPublic &&
+        (plan.modules as readonly ProductModuleKey[]).includes(module)
+    )
+    .sort((a, b) => a.tier - b.tier)[0]?.name
 
 export interface SidebarServiceDeps {
   repository: Pick<SidebarRepository, "listActiveCatalog"> &
@@ -157,12 +169,20 @@ export function createSidebarService({
       if (!allowed[i]) return
       // No gate wired (unit tests, non-default services): permission-only
       // behaviour, nothing is hidden on module state.
+      let locked: { module: string; plan?: string } | undefined
       if (
         option.requiresModuleEnabled &&
         moduleStates !== null &&
         moduleStates[option.product] !== "enabled"
-      )
-        return
+      ) {
+        const state = moduleStates[option.product]
+        // A module the plan does not include is shown locked when the catalog asks for it (Q9), so
+        // an owner can see the suite exists and what would unlock it. An entitled module the owner
+        // switched off is a choice, not an advert, so it stays hidden.
+        if (state !== "locked" || !PRODUCT_MODULES[option.product].showLocked)
+          return
+        locked = { module: option.product, plan: planIncluding(option.product) }
+      }
 
       let item = items.get(row.headingId)
       if (!item) {
@@ -182,6 +202,7 @@ export function createSidebarService({
         label: labels.options[option.name],
         icon: row.optionIcon,
         path: row.optionPath,
+        ...(locked ? { locked } : {}),
       })
     })
 
