@@ -287,6 +287,7 @@ Every bot writes with its own GitHub App identity: the App is `avuny-agent-00N`,
 ### Pull requests
 - Every PR links its issue (`Closes #N` or `Refs #N`) and is opened against `dev`. Only the release flow opens a PR to `main` (see Releases).
 - Before you finalize a PR: fetch, then merge or rebase the latest `dev` into your branch, rerun the checks, and only then ask for merge. Another bot may have shipped since you branched.
+- Never force-push `dev`. Nobody rewrites that branch, Bot-001 included: no `git push --force`, no `--force-with-lease`, no history rewrite of any kind. A bad commit on `dev` is fixed with a new commit or a revert. If `dev` looks wrong, comment on #479 instead of rewriting it.
 - Migration numbers must come after the latest migration on `dev` at the moment you finalize, not at the time you branched. If two PRs collide, the one that merges later renumbers. Never renumber a migration that is already on `main`.
 - Do not change code in another bot's area in your PR. If a change is needed there, comment on that bot's issue.
 - Small commits, tests alongside, agent-doc fixes in separate commits, as in the rest of this file.
