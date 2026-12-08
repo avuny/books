@@ -46,6 +46,13 @@ const SCREENS = [
   // a mode with its sections and destinations. A fresh organization has no application assigned
   // yet, so this captures the empty state a new customer sees first; the populated layout is
   // covered by the resolver's integration tests.
+  // The items list on the capture's fresh organization is always the first-run empty state
+  // (#955): the screen a new organization meets first, and the one #955 changed.
+  {
+    slug: "items",
+    path: (orgId: string) => `/organization/${orgId}/items`,
+    ready: "h1",
+  },
   {
     slug: "workspace",
     path: (orgId: string) => `/organization/${orgId}/workspace`,

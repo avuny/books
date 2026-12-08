@@ -74,6 +74,16 @@ export function ItemList({ orgId, onViewItem }: ItemListProps) {
   const abilities = useItemAbilities(orgId)
   const deleteMutation = useDeleteItemMutation(orgId)
 
+  // Every filter this list has, in one place: an empty result with none of them active
+  // is an empty organization, not a failed search, so the empty state reads as a first
+  // run (#955). A fourth filter belongs here, or a filtered miss reads as a first run.
+  const anyFilterActive =
+    status !== "all" ||
+    search.trim() !== "" ||
+    warehouseFilter.warehouseIds.length > 0 ||
+    warehouseFilter.locationIds.length > 0
+  const isFirstRun = !anyFilterActive
+
   // Deleting the last row of the last page leaves an empty page: step back.
   useEffect(() => {
     if (!isLoading && items.length === 0 && pagination.pageIndex > 0) {
@@ -229,14 +239,32 @@ export function ItemList({ orgId, onViewItem }: ItemListProps) {
         isLoading={isLoading}
         onRowClick={(item) => onViewItem(item.id)}
         emptyState={
-          <div className="flex flex-col items-center gap-1 px-6 py-16 text-center">
-            <p className="text-sm font-medium text-foreground">
-              {t("empty.title")}
-            </p>
-            <p className="text-sm text-muted-foreground">
-              {t("empty.description")}
-            </p>
-          </div>
+          isFirstRun ? (
+            // A brand-new organization: say what to do first and offer it inline (#955).
+            <div
+              data-testid="item-list-first-run"
+              className="flex flex-col items-center gap-1 px-6 py-16 text-center"
+            >
+              <p className="text-sm font-medium text-foreground">
+                {t("empty.firstRun.title")}
+              </p>
+              <p className="text-sm text-muted-foreground">
+                {t("empty.firstRun.description")}
+              </p>
+              {abilities.canCreate ? (
+                <ItemButton orgId={orgId} className="mt-4" />
+              ) : null}
+            </div>
+          ) : (
+            <div className="flex flex-col items-center gap-1 px-6 py-16 text-center">
+              <p className="text-sm font-medium text-foreground">
+                {t("empty.title")}
+              </p>
+              <p className="text-sm text-muted-foreground">
+                {t("empty.description")}
+              </p>
+            </div>
+          )
         }
         renderMobileCard={(row) => (
           <ItemMobileCard
