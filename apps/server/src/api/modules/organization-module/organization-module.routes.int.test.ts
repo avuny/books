@@ -32,15 +32,20 @@ describe(
     const base = () => `/organizationModule/organizations/${orgId}/modules`
 
     const grant = async (keys: string[]) => {
-      await db.insert(organizationEntitlementOverrides).values(
-        keys.map((key) => ({
-          orgId,
-          key,
-          kind: "module" as const,
-          value: true,
-          reason: "module route test",
-        }))
-      )
+      // Two cases grant `module.crm` and the (org_id, key) index is unique, so a second grant has to
+      // be a no-op instead of a duplicate insert. CI caught the duplicate as a 23505.
+      await db
+        .insert(organizationEntitlementOverrides)
+        .values(
+          keys.map((key) => ({
+            orgId,
+            key,
+            kind: "module" as const,
+            value: true,
+            reason: "module route test",
+          }))
+        )
+        .onConflictDoNothing()
       await recomputeEntitlements(db, orgId, { cause: "test" })
     }
 
