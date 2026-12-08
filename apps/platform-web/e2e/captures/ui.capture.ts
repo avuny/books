@@ -135,9 +135,9 @@ test("capture the back office", async () => {
     const screens = [
       ...SCREENS,
       { slug: "site-editor", path: `/site/${seededPageId}` },
-      // The editor's typed block form is the point of this PR, and it only exists once a row is
-      // opened, so the run opens the first row and photographs the form as well.
-      { slug: "site-editor-form", path: `/site/${seededPageId}`, openBlockForm: true },
+      // A block form only exists once its row is open, so the run opens the row it needs to show.
+      { slug: "site-editor-form", path: `/site/${seededPageId}`, openBlockForm: "hero" },
+      { slug: "site-editor-richtext", path: `/site/${seededPageId}`, openBlockForm: "rich_text" },
     ]
 
     for (const screen of screens) {
@@ -146,7 +146,13 @@ test("capture the back office", async () => {
       await page.waitForLoadState("networkidle")
 
       if ("openBlockForm" in screen) {
-        await page.getByRole("button", { name: "Edit", exact: true }).first().click()
+        // Open the row for the named block type rather than the first one: which editor to
+        // photograph depends on the type the change is about.
+        const row = page
+          .locator("li")
+          .filter({ has: page.getByText(screen.openBlockForm, { exact: true }) })
+          .first()
+        await row.getByRole("button", { name: "Edit", exact: true }).click()
         await page.getByRole("button", { name: "Save block" }).first().waitFor({
           state: "visible",
           timeout: 15_000,
