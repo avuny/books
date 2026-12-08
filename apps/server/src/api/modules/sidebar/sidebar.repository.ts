@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm"
+import { and, eq, sql } from "drizzle-orm"
 import { sidebarHeadings, sidebarOptions, sidebarOverrides, type DB, type Tx } from "@avuny/db"
 import type {
   SidebarHeadingType,
@@ -27,9 +27,13 @@ export function createSidebarRepository({ db }: { db: DB }) {
   async function listActiveCatalog(tx?: Tx): Promise<SidebarCatalogRow[]> {
     return exec(tx)
       .select({
-        headingId: sidebarHeadings.id,
-        headingName: sidebarHeadings.name,
-        headingIcon: sidebarHeadings.icon,
+        // Both tables carry `id`, `name` and `icon`, and a result set with two columns of the same
+        // name collapses in the driver: the last one wins, so every `heading*` field silently held
+        // the option's value and the service grouped one section per option (#1051). Alias the
+        // heading side so the two can never collide.
+        headingId: sql<string>`${sidebarHeadings.id}`.as("heading_id"),
+        headingName: sql<SidebarHeadingType>`${sidebarHeadings.name}`.as("heading_name"),
+        headingIcon: sql<string>`${sidebarHeadings.icon}`.as("heading_icon"),
         optionId: sidebarOptions.id,
         optionName: sidebarOptions.name,
         optionIcon: sidebarOptions.icon,
