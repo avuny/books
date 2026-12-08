@@ -15,6 +15,10 @@ import {
  * on hand (summed over real warehouses) is below the organization wide reorder point, counts items at
  * zero or below, and lists the furthest below first. Items without a reorder point, with enough stock
  * or inactive stay out of the counts.
+ *
+ * #991: an item that has never had a stock row is at zero on hand, exactly as the items list shows it,
+ * so it counts as zero or negative and as below reorder point. Before the fix the balance table drove
+ * the whole query and such an item was dropped before counting.
  */
 describe(
   "dashboard stock snapshot on real rows (integration)",
@@ -102,11 +106,28 @@ describe(
           201
         )
 
+      // No opening stock at all, so no inventory_items row: the case from #991.
+      const makeWithoutStock = async (name: string, reorderPoint: string) =>
+        expectOk(
+          await owner.api.post<{ id: string }>(`/item${base}/items`, {
+            json: {
+              name: `${name} ${tag}`,
+              categoryId: category.id,
+              baseUnitId: unit.id,
+              costPrice: "10",
+              sellingPrice: "20",
+              reorderPoint,
+            },
+          }),
+          201
+        )
+
       const low = await make("Low", "3", "10") // 7 below
       const empty = await make("Empty", "5", "10") // goes to 0 below, 10 below
       await make("Enough", "50", "10")
       await make("NoPoint", "1", null)
       const inactive = await make("Inactive", "1", "10")
+      const bare = await makeWithoutStock("Never", "10") // no stock row, so zero on hand
 
       await db
         .update(inventoryItems)
@@ -138,11 +159,30 @@ describe(
           reorderPoint: string
         }[]
       }
-      expect(data.belowReorder).toBe(2)
-      expect(data.zeroOrNegative).toBe(1)
-      expect(data.lowest.map((r) => r.itemId)).toEqual([empty.id, low.id])
-      expect(data.lowest.map((r) => Number(r.onHand))).toEqual([0, 3])
-      expect(data.lowest.map((r) => Number(r.reorderPoint))).toEqual([10, 10])
+      // The scenario from #991 is real: the item has no balance row at all.
+      const bareRows = await db
+        .select({ id: inventoryItems.id })
+        .from(inventoryItems)
+        .where(
+          and(
+            eq(inventoryItems.orgId, org.id),
+            eq(inventoryItems.itemId, bare.id)
+          )
+        )
+      expect(bareRows).toHaveLength(0)
+
+      // empty and bare are both 10 below, so the name breaks the tie.
+      expect(data.belowReorder).toBe(3)
+      expect(data.zeroOrNegative).toBe(2)
+      expect(data.lowest.map((r) => r.itemId)).toEqual([
+        empty.id,
+        bare.id,
+        low.id,
+      ])
+      expect(data.lowest.map((r) => Number(r.onHand))).toEqual([0, 0, 3])
+      expect(data.lowest.map((r) => Number(r.reorderPoint))).toEqual([
+        10, 10, 10,
+      ])
       expect(JSON.stringify(data)).not.toMatch(/value|cost|price/i)
     })
   }
