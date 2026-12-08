@@ -1,12 +1,15 @@
 import { beforeAll, describe, expect, it } from "vitest"
-import { and, eq } from "drizzle-orm"
+import { and, eq, inArray, isNull, or } from "drizzle-orm"
 import {
+  STARTER_MODULES,
+  SUBSCRIPTION_LIVE_STATUSES,
   SYSTEM_PLANS,
   systemPlanEntitlements,
 } from "@avuny/contracts/entitlement"
 import {
   organizationActivityLogs,
   organizationFeatures,
+  organizations,
   planEntitlements,
   planVersions,
   plans,
@@ -57,6 +60,19 @@ describe("syncSystemPlans (real database)", () => {
       : []
     return { plan, version, rows }
   }
+
+  /** The `plan_backfill` recomputes an organization has, which is what a seed sweep leaves behind. */
+  const recomputesOf = async (orgId: string) =>
+    db
+      .select({ id: organizationActivityLogs.id })
+      .from(organizationActivityLogs)
+      .where(
+        and(
+          eq(organizationActivityLogs.orgId, orgId),
+          eq(organizationActivityLogs.action, "entitlement.recomputed"),
+          sql`${organizationActivityLogs.metadata} ->> 'cause' = 'plan_backfill'`
+        )
+      )
 
   /** Plans that carry `metadata.defaultForNewOrgs`, as the recompute reads it. */
   const flaggedPlans = async () => {
@@ -232,17 +248,6 @@ describe("syncSystemPlans (real database)", () => {
     // The audit row is what a recompute writes, so this is the assertion that the recompute reached
     // one organization and not the other. `orgsRecomputed` is not pinned exactly because the
     // integration database is shared: another organization could take the same path in this call.
-    const recomputesOf = async (orgId: string) =>
-      db
-        .select({ id: organizationActivityLogs.id })
-        .from(organizationActivityLogs)
-        .where(
-          and(
-            eq(organizationActivityLogs.orgId, orgId),
-            eq(organizationActivityLogs.action, "entitlement.recomputed"),
-            sql`${organizationActivityLogs.metadata} ->> 'cause' = 'plan_backfill'`
-          )
-        )
     expect(await recomputesOf(twoWarehouses.id)).toHaveLength(1)
     expect(await recomputesOf(oneWarehouse.id)).toEqual([])
     expect(summary.orgsRecomputed).toBeGreaterThanOrEqual(1)
@@ -262,6 +267,111 @@ describe("syncSystemPlans (real database)", () => {
     expect(free.rows.find((r) => r.key === "module.crm")?.value).not.toBe(true)
     const again = await backfillStarterModules(db)
     expect(again.entitlementsInserted).toBe(0)
+  })
+
+  // #1053: the module and limit backfills swept every organization in the database, so a starter key
+  // added to one plan took a row lock on every organization inside a deploy. The sweep now follows
+  // the plan versions that received rows: the organizations on those plans, plus the organizations
+  // with no live subscription when the default plan is the one that changed.
+  it("recomputes only the organizations on the plan a starter key was added to (#1053)", async () => {
+    await seedStage("syncSystemPlans", () => syncSystemPlans(db))
+    // Settle every plan first, so the call under test has work for exactly one of them.
+    await seedStage("backfillStarterModules (settle)", () =>
+      backfillStarterModules(db, { recompute: false })
+    )
+
+    const { org: onFree } = await createUserWithOrganization(app)
+    const { org: onPro } = await createUserWithOrganization(app)
+    const { org: onPending } = await createUserWithOrganization(app)
+    const [pro] = await db.select().from(plans).where(eq(plans.code, "pro"))
+    const [free] = await db.select().from(plans).where(eq(plans.code, "free"))
+    const [proVersion] = await db
+      .select({ id: planVersions.id })
+      .from(planVersions)
+      .where(
+        and(
+          eq(planVersions.planId, pro!.id),
+          eq(planVersions.status, "published")
+        )
+      )
+    await db
+      .insert(subscriptions)
+      .values({ orgId: onPro.id, planId: pro!.id, status: "active" })
+    // A subscription that keeps the Free version and already carries pro's as the pending one: the
+    // resolver merges a pending version's rows in generously, so a starter key added there reaches
+    // this organization on its next recompute and the selector has to include it.
+    const [freeVersion] = await db
+      .select({ id: planVersions.id })
+      .from(planVersions)
+      .where(
+        and(
+          eq(planVersions.planId, free!.id),
+          eq(planVersions.status, "published")
+        )
+      )
+    await db.insert(subscriptions).values({
+      orgId: onPending.id,
+      planId: free!.id,
+      planVersionId: freeVersion!.id,
+      pendingPlanVersionId: proVersion!.id,
+      status: "active",
+    })
+
+    // Take pro's starter modules back out and recompute the pro organization, so putting them back
+    // is a real change to its snapshot and the recompute that follows leaves an audit row.
+    await db.delete(planEntitlements).where(
+      and(
+        eq(planEntitlements.planVersionId, proVersion!.id),
+        inArray(
+          planEntitlements.key,
+          STARTER_MODULES.filter((m) => m.plans.includes("pro")).map(
+            (m) => m.key
+          )
+        )
+      )
+    )
+    await seedStage("recomputeEntitlements (test setup)", () =>
+      recomputeEntitlements(db, onPro.id, { cause: "test_setup" })
+    )
+    await db
+      .update(plans)
+      .set({ metadata: sql`${plans.metadata} - 'moduleBackfill'` })
+      .where(eq(plans.id, pro!.id))
+
+    // The organizations that can see pro's published version, by the rule the recompute uses: a
+    // pinned version, or an unpinned subscription on the plan whose published version it is.
+    const onProVersion = await db
+      .selectDistinct({ id: subscriptions.orgId })
+      .from(subscriptions)
+      .where(
+        and(
+          inArray(subscriptions.status, [...SUBSCRIPTION_LIVE_STATUSES]),
+          or(
+            eq(subscriptions.planVersionId, proVersion!.id),
+            eq(subscriptions.pendingPlanVersionId, proVersion!.id),
+            and(
+              isNull(subscriptions.planVersionId),
+              eq(subscriptions.planId, pro!.id)
+            )
+          )
+        )
+      )
+    const [orgCount] = await db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(organizations)
+    // count(*) always returns a row; failing here says the query broke rather than casting it away.
+    if (!orgCount) throw new Error("count(*) over organizations returned no row")
+
+    const summary = await seedStage("backfillStarterModules (pro only)", () =>
+      backfillStarterModules(db)
+    )
+    expect(summary.entitlementsInserted).toBeGreaterThan(0)
+    expect(summary.orgsRecomputed).toBe(onProVersion.length)
+    // The whole table is what the unscoped sweep returned, so this is the assertion it fails.
+    expect(summary.orgsRecomputed).toBeLessThan(orgCount.count)
+    expect(await recomputesOf(onPro.id)).toHaveLength(1)
+    expect(await recomputesOf(onPending.id)).toHaveLength(1)
+    expect(await recomputesOf(onFree.id)).toEqual([])
   })
 
   it("restores the default plan flag when no plan carries it (#1039)", async () => {
