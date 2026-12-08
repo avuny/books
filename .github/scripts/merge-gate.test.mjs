@@ -85,10 +85,12 @@ const formalReview = (over = {}) => ({
 
 const greenChecks = [{ name: "Typecheck & build" }, { name: "Unit tests" }]
 
-/** Run the gate's own script against a stubbed client and return what it published. */
-const run = async (pr, { reviews = [], comments = [], checkRuns = greenChecks } = {}) => {
-  const published = []
-  const failed = []
+/**
+ * The stubbed `github-script` client. `paginate` throws on a target it does not know rather than
+ * returning `[]`: an empty list makes the cases that expect a failure pass while exercising
+ * nothing, which is the same silent-empty the extractor guard above prevents, one level down.
+ */
+const client = ({ pr, reviews = [], comments = [], checkRuns = greenChecks, published = [] } = {}) => {
   const github = {
     rest: {
       pulls: { get: async () => ({ data: pr }), listReviews: () => {} },
@@ -105,9 +107,20 @@ const run = async (pr, { reviews = [], comments = [], checkRuns = greenChecks } 
       if (fn === github.rest.pulls.listReviews) return reviews
       if (fn === github.rest.issues.listComments) return comments
       if (fn === github.rest.checks.listForRef) return checkRuns
-      return []
+      throw new Error(
+        "the gate paginated a target this stub does not recognise. Returning [] here would hand every " +
+          "list back empty, and the cases that expect a failure would pass while exercising nothing."
+      )
     },
   }
+  return github
+}
+
+/** Run the gate's own script against a stubbed client and return what it published. */
+const run = async (pr, { reviews = [], comments = [], checkRuns = greenChecks } = {}) => {
+  const published = []
+  const failed = []
+  const github = client({ pr, reviews, comments, checkRuns, published })
   const core = { info: () => {}, warning: () => {}, setFailed: (m) => failed.push(m) }
   const context = { repo: { owner: "avuny", repo: "books" }, payload: { pull_request: { number: 999 } } }
   await new AsyncFunction("context", "github", "core", SCRIPT)(context, github, core)
@@ -162,6 +175,24 @@ test("an unchecked ask in a record blocks the merge and is named", async () => {
   assert.match(out.text, /say what the empty state does/)
 })
 
+test("a record on the head that does not approve it fails, and the message says why", async () => {
+  const noApproval = record({
+    body: `**Bot-003 review, #999 at head \`${SHORT}\`.**\n\nRead the first two files, the rest looked fine.`,
+  })
+  const out = await run(pull(), { comments: [noApproval] })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /A review record exists on head/)
+  assert.match(out.text, /none of them approves it/)
+})
+
+test("a record naming an older head does not count for the head being merged", async () => {
+  const stale = record({ body: `**Bot-003 review, #999 at head \`0badc0de\`.**\n\nReview: approved` })
+  const out = await run(pull(), { comments: [stale] })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, new RegExp(`No review record on head ${SHORT}`))
+  assert.match(out.text, /the review is void/)
+})
+
 test("a newer record from the same reviewer supersedes the older one, boxes included", async () => {
   const older = record({
     body: `**Bot-003 review, #999 at head \`${SHORT}\`.**\n\n- [ ] something asked first\n\nReview: approved`,
@@ -198,6 +229,11 @@ test("a pull request based on a feature branch that closes an issue fails", asyn
   const out = await run(pull({ base: { ref: "feature/x" }, body: "Closes #123" }), { comments: [record()] })
   assert.equal(out.conclusion, "failure")
   assert.match(out.text, /not `dev`/)
+})
+
+test("the stub throws on a paginate target it does not recognise, rather than returning empty", async () => {
+  const github = client()
+  await assert.rejects(() => github.paginate("github.rest.pulls.listReviews", {}), /does not recognise/)
 })
 
 test("the extractor refuses a workflow whose shape changed, rather than testing nothing", () => {
