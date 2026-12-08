@@ -975,6 +975,10 @@ export const MODULES = {
     // assembly orders, cost types) is built under the inventory product module, and the assembly
     // product module gates nothing yet (modules/product-modules.ts, the assembly entry). The policy
     // rides the same module as the screens that will set it.
+    // Neither action needs a role seed entry. The permission catalog is derived from this registry
+    // (role/permission-catalog.ts), the Administrator role holds allow("*", "*") and Viewer holds
+    // allow("*", "read") (role/system-roles.ts), and a custom role is granted from the catalog. The
+    // only system role without it is Team manager, which holds no inventory permission at all.
     actions: {
       read: { permission: true },
       update: { permission: true, event: "updated" },
