@@ -17,7 +17,8 @@
       "audit": "Audit log",
       "businessApplications": "Business applications",
       "dashboard": "Dashboard",
-      "site": "Landing site"
+      "site": "Landing site",
+      "publish": "Publish"
     },
     "signOut": "Sign out",
     "signingOut": "Signing out…",
