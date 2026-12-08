@@ -10,6 +10,8 @@ export const SITE_LOCALES = ["en", "ar"] as const
 
 export const SiteLocaleSchema = z.enum(SITE_LOCALES)
 
+export type SiteLocale = z.infer<typeof SiteLocaleSchema>
+
 /**
  * One localized string, stored as a single jsonb column `{ en, ar }`. Both sides are optional at the
  * type level: a draft may be half translated, and "every enabled locale has text" is publish

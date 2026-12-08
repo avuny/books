@@ -33,6 +33,12 @@ export const envSchema = z.object({
   // CORS never allows the tenant web app origin (PLATFORM-ADMIN-SPEC 2.4).
   WEB_APP_URL: z.string().default("http://localhost:5174"),
   COOKIE_SAMESITE: z.enum(["strict", "lax", "none"]).default("strict"),
+  // The landing site's origin. Only the public read routes admit it; it is never added to
+  // CORS_ORIGINS, so it cannot call the admin API from a browser.
+  LANDING_ORIGIN: z.string().default(""),
+  // Absolute base for public media URLs in the published site document. Empty until the public
+  // media hostname is decided (Q17); the document then carries the storage path and a null url.
+  SITE_MEDIA_BASE_URL: z.string().default(""),
   CORS_ORIGINS: z
     .string()
     .default("")

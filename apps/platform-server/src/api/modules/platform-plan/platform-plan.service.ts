@@ -35,6 +35,7 @@ import {
 import { fail, ok, type Result } from "@avuny/utils"
 import { loadEffectivePermissions } from "../platform-auth/platform-auth.middleware.js"
 import { writePlatformAudit } from "../platform-auth/platform-auth.audit.js"
+import { recomputePublishedSite } from "../platform-site/platform-site.publish.js"
 import type { RequestContext } from "../platform-auth/platform-auth.service.js"
 
 /**
@@ -67,6 +68,49 @@ function mapError(e: unknown): PlanResult<never> {
     return fail({ error, msg: detail })
   }
   throw e
+}
+
+/**
+ * LR7: the landing pricing section resolves plan prices when the site snapshot is published, so a
+ * plan publish has to recompute it or the site keeps showing the old numbers.
+ *
+ * Best effort and outside the billing transaction on purpose: a landing content problem must never
+ * fail or roll back a plan change. When the recompute cannot run, the failure is audited rather than
+ * swallowed, so a stale pricing section is visible instead of silent.
+ */
+async function refreshPublishedSite(
+  db: DB,
+  admin: PlatformAdmin,
+  reason: string,
+  ctx: RequestContext
+): Promise<void> {
+  try {
+    const result = await recomputePublishedSite(db, {
+      adminId: admin.id,
+      reason,
+      ipAddress: ctx.ipAddress,
+    })
+    if (result.success) return
+    await writePlatformAudit(db, {
+      adminId: admin.id,
+      action: PLATFORM_AUDIT_ACTIONS.SITE_REPUBLISH_FAILED,
+      resource: "platform-site",
+      resourceId: "plan-publish",
+      after: { error: result.error, message: result.msg },
+      ipAddress: ctx.ipAddress,
+    })
+  } catch (error) {
+    await writePlatformAudit(db, {
+      adminId: admin.id,
+      action: PLATFORM_AUDIT_ACTIONS.SITE_REPUBLISH_FAILED,
+      resource: "platform-site",
+      resourceId: "plan-publish",
+      after: {
+        error: error instanceof Error ? error.message : "unknown error",
+      },
+      ipAddress: ctx.ipAddress,
+    })
+  }
 }
 
 export async function listCatalog(db: DB): Promise<PlatformCatalog> {
@@ -361,6 +405,8 @@ export async function publishPlan(
       })
       return r
     })
+    // LR7: keep the published site's pricing section in step with the plan tables.
+    await refreshPublishedSite(db, admin, `plan ${planId} published`, ctx)
     return ok({ data: { version: out.version, ...out.propagation } })
   } catch (e) {
     return mapError(e)
@@ -394,6 +440,8 @@ export async function rollbackPlan(
       })
       return r
     })
+    // A rollback changes which version is published, so the site is stale in the same way.
+    await refreshPublishedSite(db, admin, `plan ${planId} rolled back to ${version}`, ctx)
     return ok({ data: { version: out.version, ...out.propagation } })
   } catch (e) {
     return mapError(e)
