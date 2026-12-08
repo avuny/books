@@ -48,19 +48,17 @@ export const createGetWorkspaceRoute = (service: WorkspaceService = workspaceSer
     const { orgId } = c.req.valid("param")
     const { mode } = c.req.valid("query")
 
-    const result = await service.getForUser({
+    const workspace = await service.getForUser({
       userId: user.id,
       orgId,
       lang,
       requestedModeId: mode,
     })
 
-    if (!result.success) throw new Error("getForUser cannot fail")
-
     // Personalized: a mode list is per member and per permission, so no shared cache may store it.
     c.header("Cache-Control", "private, no-store")
 
-    return c.json({ success: true as const, data: result.data }, 200)
+    return c.json({ success: true as const, data: workspace }, 200)
   })
 
   return router

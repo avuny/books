@@ -156,8 +156,9 @@ describe("per-mode workspace resolution (P5, #736)", () => {
 
   it("honours a widget's all/any access rule and its extra keys", () => {
     const base = input()
-    // One destination with no page-opening key, so the mode survives on the permission stub below.
-    base.applications[0]!.modes[0]!.sections[0]!.destinations = [destination("invoices", { permissionKeys: [] })]
+    // One destination the stub below grants, so the mode survives and the widgets are what is
+    // under test. A destination with no key at all no longer keeps a mode alive: it fails closed.
+    base.applications[0]!.modes[0]!.sections[0]!.destinations = [destination("invoices", { permissionKeys: ["read:a"] })]
     base.applications[0]!.modes[0]!.widgets = [
       { key: "any-widget", handler: "money.any", position: 0, access: { mode: "any", keys: ["read:a", "read:b"] }, catalogReady: true, entitled: true },
       { key: "all-widget", handler: "money.all", position: 1, access: { mode: "all", keys: ["read:a", "read:b"] }, catalogReady: true, entitled: true },
@@ -175,5 +176,39 @@ describe("per-mode workspace resolution (P5, #736)", () => {
     expect(result.availableModes).toEqual([])
     expect(result.selectedModeId).toBe("")
     expect(result.widgets).toEqual([])
+  })
+})
+
+describe("a destination that declares no permission key", () => {
+  it("is not visible, even to a member who holds every permission", () => {
+    const data = input({
+      applications: [
+        {
+          applicationKey: "general-business",
+          versionId: "v-general-3",
+          isPrimary: true,
+          modes: [
+            {
+              modeId: "accounting",
+              label: "Accounting",
+              isDefault: true,
+              sections: [
+                {
+                  key: "money",
+                  label: "Money",
+                  destinations: [destination("invoices", { permissionKeys: [] })],
+                },
+              ],
+              widgets: [],
+            },
+          ],
+        },
+      ],
+      hasPermission: () => true,
+    })
+
+    // An empty list is a catalog entry that has not declared its keys yet, not a page everyone may
+    // open, so the mode has nothing left to offer and is not listed.
+    expect(resolveModeWorkspace(data).availableModes).toHaveLength(0)
   })
 })

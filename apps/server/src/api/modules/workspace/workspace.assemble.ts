@@ -156,13 +156,18 @@ export function assembleAssignedApplications(
               .sort(bySortOrder)
               .map((row) => {
                 const entry = moduleCatalog.get(row.moduleKey)
+                // A catalog entry that composes only modules no product claims maps to no product
+                // module at all. That is not "no entitlement requirement", it is a catalog that has
+                // not caught up, and `[].every(...)` would otherwise read as entitled for everyone.
+                const products = entry ? productsOf(entry) : []
+                const catalogReady = Boolean(entry) && products.length > 0
                 return {
                   key: row.moduleKey,
                   label: entry ? label(entry.label.en, entry.label.ar) : row.moduleKey,
                   route: entry?.route ?? "",
                   permissionKeys: [...(entry?.permissionKeys ?? [])],
-                  catalogReady: Boolean(entry),
-                  entitled: entry ? moduleEntitled(productsOf(entry), input.moduleStates) : false,
+                  catalogReady,
+                  entitled: catalogReady && moduleEntitled(products, input.moduleStates),
                 }
               })
               // A module the catalog retired has no route to open, so it is not a destination.

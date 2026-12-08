@@ -132,8 +132,11 @@ const destinationVisible = (
 ) =>
   destination.catalogReady &&
   destination.entitled &&
-  // The catalog declares page-opening keys with OR semantics: any one of them opens the page.
-  (destination.permissionKeys.length === 0 || destination.permissionKeys.some((key) => hasPermission(key)))
+  // The catalog declares page-opening keys with OR semantics: any one of them opens the page. A
+  // destination that declares none opens nothing. An empty list must not read as "everyone may",
+  // because a catalog entry that forgets its keys would then be visible to every member.
+  destination.permissionKeys.length > 0 &&
+  destination.permissionKeys.some((key) => hasPermission(key))
 
 const widgetVisible = (
   widget: AssignedApplicationInput["modes"][number]["widgets"][number],

@@ -133,6 +133,22 @@ describe("assemble the per-mode workspace input (P5, #736)", () => {
     ])
   })
 
+  it("does not entitle a catalog entry that maps to no product module", () => {
+    // `[].every(...)` is true, so an entry that composes nothing would otherwise be entitled for
+    // every organization, whatever its plan. It is a catalog that has not caught up, and it has to
+    // fail closed and show up as a divergence the way a retired key does.
+    const [application] = assembleAssignedApplications(
+      input({
+        modules: [{ versionSectionId: "s-row-1", moduleKey: "inventory.orphan", sortOrder: 0 }],
+        moduleCatalog: [moduleEntry("inventory.orphan", { modules: [] })],
+      })
+    )
+
+    const destination = application!.modes[0]!.sections[0]!.destinations[0]!
+    expect(destination.catalogReady).toBe(false)
+    expect(destination.entitled).toBe(false)
+  })
+
   it("marks a destination unentitled when a product module it composes is not enabled", () => {
     const [application] = assembleAssignedApplications(
       input({

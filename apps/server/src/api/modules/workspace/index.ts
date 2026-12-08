@@ -1,6 +1,6 @@
 export {
   createWorkspaceService,
-  createPermissionCheckerWorkspaceGate,
+  createPermissionResolverWorkspaceGate,
   workspaceEntitlementSource,
   workspaceService,
   type WorkspaceService,
