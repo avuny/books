@@ -1,4 +1,4 @@
-import { readdirSync, statSync, writeFileSync, watch } from "node:fs"
+import { readdirSync, renameSync, statSync, writeFileSync, watch } from "node:fs"
 import { resolve, dirname } from "node:path"
 import { fileURLToPath } from "node:url"
 
@@ -19,6 +19,18 @@ function toPascalCase(str: string): string {
 function toCamelCase(str: string): string {
   const pascal = toPascalCase(str)
   return pascal.charAt(0).toLowerCase() + pascal.slice(1)
+}
+
+/**
+ * Write a generated file through a temporary sibling and a rename (#163).
+ * `tsc` compiles these files, and a second turbo task in this package runs this
+ * same generator, so a plain write lets a reader catch the file half-written.
+ * A rename is atomic: a reader sees the old file or the new one, never a partial.
+ */
+function writeFileAtomic(path: string, content: string): void {
+  const temporary = `${path}.${process.pid}.tmp`
+  writeFileSync(temporary, content, "utf-8")
+  renameSync(temporary, path)
 }
 
 export function generateIntlFiles(): void {
@@ -148,8 +160,8 @@ ${dtsResourceEntries}
 }
 `
 
-  writeFileSync(i18nextTsPath, i18nextTsContent, "utf-8")
-  writeFileSync(i18nextDtsPath, i18nextDtsContent, "utf-8")
+  writeFileAtomic(i18nextTsPath, i18nextTsContent)
+  writeFileAtomic(i18nextDtsPath, i18nextDtsContent)
 
   console.log(`[i18n] Successfully updated:`)
   console.log(`  - ${i18nextTsPath}`)
