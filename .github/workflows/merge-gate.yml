@@ -54,6 +54,8 @@ jobs:
             })
 
             const head = pr.head.sha
+            // Eight characters on purpose: the house style writes nine, and a nine-character sha
+            // contains its eight-character prefix, so the substring test below is the match.
             const short = head.slice(0, 8)
             const author = pr.user.login
 
@@ -90,9 +92,26 @@ jobs:
             const fails = []
             const notes = []
 
+            // 0. An issue is closed by work that reaches dev, nothing else. A pull request based on a
+            //    feature branch is legitimate when it is a stack, but one that also closes an issue
+            //    ships nothing to dev while the issue reads as done: #936 merged into a feature branch
+            //    on 2026-12-08 and its issue would have read shipped with the work on a branch.
+            const closesIssue = /\b(close[sd]?|fix(e[sd])?|resolve[sd]?)\b[^\n]*#\d+/i.test(pr.body || '')
+            if (pr.base.ref !== 'dev' && closesIssue) {
+              fails.push(
+                `#${number} is based on \`${pr.base.ref}\`, not \`dev\`, and its description closes ` +
+                  `an issue. A merge into a feature branch ships nothing to dev, so the issue would ` +
+                  `read as done while its work sits on a branch. Retarget the pull request at \`dev\`, ` +
+                  `or change the closing keyword to \`Refs\` until the branch that carries it merges.`
+              )
+            }
+
             // 1. The head has to have run something. A head with no check runs is not a pass, it is
             //    an empty one, and it reads as green to anything that only looks for failures.
-            const evidence = checkRuns.filter((r) => r.name !== 'Merge gate')
+            //    This workflow's own two checks are not evidence: `Gate evaluation` is this job, and on
+            //    a `pull_request` run it is already on the head before any CI workflow has started.
+            const ownChecks = ['Merge gate', 'Gate evaluation']
+            const evidence = checkRuns.filter((r) => !ownChecks.includes(r.name))
             if (evidence.length === 0) {
               fails.push(
                 `No check runs on head ${short}. That is a trigger problem, not a pass: the push ` +
@@ -113,6 +132,9 @@ jobs:
                 r.commit_id === head
             )
             const houseStyle = /^\s*\*\*Bot-\d{3} review/im
+            // The fleet writes the approval line in bold: `**Review: approved.**`. Allow the emphasis
+            // rather than requiring a form the house style does not use.
+            const approvalLine = /(^|\n)\s*(?:\*\*)?\s*Review:\s*approved/i
             const commentRecords = comments.filter(
               (c) =>
                 c.user.login !== author &&
@@ -121,20 +143,31 @@ jobs:
                 (c.body || '').includes(short)
             )
 
-            const records = [
+            // Only the newest record per reviewer on this head counts. Answering an ask in a new record
+            // is the path the failure message recommends, and it does not clear the old `- [ ]` boxes
+            // unless the older record is superseded rather than pooled.
+            const candidates = [
               ...formal.map((r) => ({
                 who: r.user.login,
+                at: r.submitted_at,
                 body: r.body || '',
                 blocking: r.state === 'CHANGES_REQUESTED',
                 approved: r.state === 'APPROVED',
               })),
               ...commentRecords.map((c) => ({
                 who: c.user.login,
+                at: c.created_at,
                 body: c.body || '',
                 blocking: false,
-                approved: /(^|\n)\s*Review:\s*approved/i.test(c.body || ''),
+                approved: approvalLine.test(c.body || ''),
               })),
             ]
+            const newest = new Map()
+            for (const rec of candidates) {
+              const prev = newest.get(rec.who)
+              if (!prev || new Date(rec.at) >= new Date(prev.at)) newest.set(rec.who, rec)
+            }
+            const records = [...newest.values()]
 
             if (records.length === 0) {
               const ignored = comments.filter(
@@ -170,8 +203,9 @@ jobs:
               fails.push(
                 `Unresolved asks on head ${short}:\n- ${unchecked.join('\n- ')}\n\n` +
                   `Either answer them in a new review record on this head, or drop them from the ` +
-                  `record with the reason. An ask that is not a blocker does not belong on the ` +
-                  `record as a task.`
+                  `record with the reason. A newer record from the same reviewer on the same head ` +
+                  `replaces the older one, boxes included. An ask that is not a blocker does not ` +
+                  `belong on the record as a task.`
               )
             }
 

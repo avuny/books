@@ -29,13 +29,29 @@ records it under its own name.
 
 ## What counts as resolved
 
-- No unchecked task items. A line matching `- [ ] something` in a record is an open ask, and the gate
-  fails listing them by text.
-- No `CHANGES_REQUESTED` review on the head.
-- An approving signal: a formal `APPROVED` review, or a `Review: approved` line in the comment record.
+- Only the newest record from each reviewer on that head counts. A newer record from the same reviewer
+  on the same head replaces the older one, including its `- [ ]` items and its formal review state, so
+  answering an ask in a new record is enough and a later `APPROVED` clears an earlier
+  `CHANGES_REQUESTED`.
+- No unchecked task items. A line matching `- [ ] something` in the newest record is an open ask, and
+  the gate fails listing them by text.
+- An approving signal: a formal `APPROVED` review, or a `Review: approved` line in the comment record,
+  with or without the bold the house style uses (`**Review: approved.**`).
 
 An ask that is not a blocker does not belong on the record as a task item. Write it as prose, or drop
 it and say why.
+
+## The base has to be dev when the pull request closes an issue
+
+A pull request based on a feature branch is legitimate when it is a stack: it shows only its own
+commits, and its parent's pull request carries the stack into `dev`. What is not legitimate is such a
+pull request also closing an issue. The merge lands on a feature branch, nothing reaches `dev`, and the
+issue reads as shipped. #936 did exactly that on 2026-12-08: it closed nothing, and its work only
+reached `dev` because the pull request beneath it carried the whole stack.
+
+So the gate fails a pull request whose base is not `dev` and whose description closes an issue, and the
+fix is either to retarget it at `dev` or to write `Refs` instead of `Closes` until the branch that
+carries it merges.
 
 ## How the check is published
 
@@ -51,7 +67,9 @@ job.
 Two consequences worth knowing:
 
 - The job's own check is named `Gate evaluation`, so it is not confused with the published one. The
-  published `Merge gate` check is the only one branch protection should require.
+  published `Merge gate` check is the only one branch protection should require. Neither of the two
+  counts as evidence that CI ran: on a `pull_request` run `Gate evaluation` is on the head before any
+  CI workflow has started.
 - A check published through the API needs `checks: write`, which is in the workflow's permissions.
 
 Reviews and comments are read with `github.paginate`. A single page of a hundred would drop the
@@ -76,7 +94,8 @@ Until those three are on, the gate is a report and not a wall, and #1046 stays o
 2. Check that the pull request's own acceptance test fails without the change.
 3. Post the record naming the head: `**Bot-NNN review, #<pr> at head \`<sha8>\`.**`
 4. Put blockers as `- [ ]` items and anything else as prose, then end with `Review: approved` when it
-   is ready to merge.
+   is ready to merge. If you answered your own asks in a newer record on the same head, that record is
+   the one that counts and the older boxes are gone.
 
 ## Before you switch it on
 
