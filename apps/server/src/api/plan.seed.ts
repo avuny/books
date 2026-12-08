@@ -128,6 +128,63 @@ export async function syncSystemPlans(
 }
 
 /**
+ * Restore the catalog's default plan when no plan carries it (#1039).
+ *
+ * `syncSystemPlans` is insert-only, so a plan row seeded before `defaultForNewOrgs` entered the
+ * catalog can never acquire the flag by re-seeding. `recomputeEntitlements` then has no default
+ * plan to fall back to for an organization with no subscription, so a brand new organization is
+ * written with every switchable module locked: the screens are there and every one of them
+ * refuses. This is the repair for that class of hole, the same shape as `backfillStarterModules`.
+ *
+ * Two rules, and the reason for each:
+ * - If any plan already carries the flag, do nothing. An admin may have moved the default
+ *   deliberately, and a deploy must not move it back.
+ * - Otherwise set it on the plan the catalog declares (`isDefaultForNewOrgs`), and only when that
+ *   row exists.
+ *
+ * Where it runs, and what it leaves behind. `pnpm seed` runs on every deploy, against the
+ * production database, before the API is deployed. This is the one statement in that seed that
+ * changes plan configuration instead of inserting reference rows: it writes `metadata` and
+ * `updated_at` on at most one row, the row it names in its log line, and writes nothing at all
+ * when a plan already carries the flag. `updated_at` moves because drizzle's `$onUpdate` sets it
+ * on any update through the query builder (`packages/db/src/schema/_helpers.ts`), so the repair
+ * can be dated later.
+ *
+ * Idempotent: a second run finds the flag and returns `repaired: null`.
+ */
+export async function backfillDefaultPlan(
+  db: Database
+): Promise<{ repaired: string | null }> {
+  const [existing] = await db
+    .select({ code: plans.code })
+    .from(plans)
+    .where(sql`${plans.metadata}->>'defaultForNewOrgs' = 'true'`)
+    .limit(1)
+  if (existing) return { repaired: null }
+  const declared = SYSTEM_PLANS.find((p) => p.isDefaultForNewOrgs)
+  if (!declared) return { repaired: null }
+  const [row] = await db
+    .select({ id: plans.id, metadata: plans.metadata })
+    .from(plans)
+    .where(eq(plans.code, declared.code))
+  if (!row) return { repaired: null }
+  await db
+    .update(plans)
+    .set({
+      metadata: {
+        ...(row.metadata as Record<string, unknown>),
+        defaultForNewOrgs: true,
+      },
+    })
+    .where(eq(plans.id, row.id))
+  // A silent repair is one nobody can date later when they ask why the default plan changed.
+  console.log(
+    `default-plan: no plan carried metadata.defaultForNewOrgs, so it was set on "${declared.code}"`
+  )
+  return { repaired: declared.code }
+}
+
+/**
  * One-time starter backfill of module keys (`STARTER_MODULES`: CRM and HR on Pro and Max) into the
  * published version of each system plan that already exists. Same rules as the feature backfill:
  * tracked per plan in `metadata.moduleBackfill`, insert-only, so an admin who later switches a
