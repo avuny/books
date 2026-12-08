@@ -117,4 +117,19 @@ describe("item lookup and sale options (integration)", { timeout: 120_000 }, () 
     expect(opt.units[0]).toMatchObject({ isBase: true, sellingPrice: "0.12" })
     expect(opt.units[1]).toMatchObject({ isBase: false, sellingPrice: "2.88" })
   })
+
+  it("the item column wins when both it and a stored base row carry a price (bug #995)", async () => {
+    const { owner, org, create } = await arrange()
+    const db = (await import("../../db.js")).db
+    const made = expectOk(await create({ name: "Dual price", sellingPrice: "5" }), 201)
+    await db.insert(itemUnitPrices).values({ orgId: org.id, itemId: made.id, unitId, sellingPrice: "0.12" })
+    const res = expectOk(
+      await owner.api.get<{ items: ItemSaleOption[] }>(`/item/organizations/${org.id}/item-sale-options?search=dual`),
+      200
+    )
+    const opt = res.items.find((i) => i.id === made.id)!
+    // The item column prices the till; the base row stays an invisible fallback.
+    expect(opt.sellingPrice).toBe("5.000000")
+    expect(opt.units[0]).toMatchObject({ isBase: true, sellingPrice: null })
+  })
 })

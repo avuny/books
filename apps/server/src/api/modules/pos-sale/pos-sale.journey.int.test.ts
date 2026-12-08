@@ -64,7 +64,7 @@ describe("pos-sale journey (integration)", { timeout: 120_000 }, () => {
       lines: [{ itemId: item.id, quantity: qty, unitId: unit.id, locationId: location.id, unitPrice: "2000", taxRateBps: 0 }],
       ...over,
     })
-    return { owner, url, sale, org, item, unit, location }
+    return { owner, url, sale, org, category, item, unit, location }
   }
 
   it("completes a cash sale: order, delivery, invoice and payment, walk-in customer", async () => {
@@ -133,5 +133,41 @@ describe("pos-sale journey (integration)", { timeout: 120_000 }, () => {
     expect(made.salesInvoiceId).toBeTruthy()
     // A wrong client price is still rejected against the per-unit row.
     expectFailure(await f.owner.api.post(f.url, { json: f.sale({ lines: lines("13") }) }), 422, "POS_SALE_PRICE_MISMATCH")
+  })
+
+  it("derives a non-base price from a stored base row when the item column is null (bug #995)", async () => {
+    const f = await fixture()
+    const db = (await import("../../db.js")).db
+    const base = `/organizations/${f.org.id}`
+    const tag = uniqueId()
+    const bag = expectOk(
+      await f.owner.api.post<{ id: string }>(`/unit${base}/units`, { json: { name: `Bag ${tag}`, symbol: `bg${tag}`.slice(0, 8), type: "count" } }),
+      201
+    )
+    const collection = expectOk(
+      await f.owner.api.post<{ id: string }>(`/unitCollection${base}/unit-collections`, {
+        json: { baseUnitId: f.unit.id, name: `Pack ${tag}`, units: [{ unitId: bag.id, conversionFactor: "24" }] },
+      }),
+      201
+    )
+    const item = expectOk(
+      await f.owner.api.post<{ id: string }>(`/item${base}/items`, {
+        json: {
+          name: `Packed widget ${tag}`,
+          categoryId: f.category.id,
+          unitCollectionId: collection.id,
+          openingStock: { lines: [{ locationId: f.location.id, quantity: "240", cost: "2160" }] },
+        },
+      }),
+      201
+    )
+    // Only a stored base row prices this item: the non-base unit derives base x factor.
+    await db.insert(itemUnitPrices).values({ orgId: f.org.id, itemId: item.id, unitId: f.unit.id, sellingPrice: "0.12" })
+    const lines = (unitPrice: string) => [
+      { itemId: item.id, quantity: "1", unitId: bag.id, locationId: f.location.id, unitPrice, taxRateBps: 0 },
+    ]
+    const made = expectOk(await f.owner.api.post<Sale>(f.url, { json: f.sale({ lines: lines("288") }) }), 201)
+    expect(made.status).toBe("COMPLETED")
+    expectFailure(await f.owner.api.post(f.url, { json: f.sale({ lines: lines("287") }) }), 422, "POS_SALE_PRICE_MISMATCH")
   })
 })

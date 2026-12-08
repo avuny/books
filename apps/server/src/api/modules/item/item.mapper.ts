@@ -1,3 +1,4 @@
+import { baseUnitSellingPrice } from "@avuny/contracts"
 import type { ItemDto, ItemListItemDto, ItemSaleOption, UnitDto } from "@avuny/contracts"
 import type { Unit } from "@avuny/db"
 import type { ItemRow, SaleOptionRow } from "./item.repository.js"
@@ -82,9 +83,10 @@ const trimDecimal = (v: string): string =>
 export function toItemSaleOption(row: SaleOptionRow): ItemSaleOption {
   const { item, unit } = row
   // Base-unit prices normally live on items.selling_price. A base row can still exist in
-  // item_unit_prices (bug #995); fall back to it so the item still prices and sells.
+  // item_unit_prices (bug #995); it is only the fallback: when both carry a price the item
+  // column wins, and that is the price the till charges (baseUnitSellingPrice).
   const storedBasePrice = row.units.find((u) => u.unit.id === unit.id)?.sellingPrice ?? null
-  const basePrice = item.sellingPrice ?? (storedBasePrice === null ? null : trimDecimal(storedBasePrice))
+  const basePrice = baseUnitSellingPrice(item.sellingPrice, storedBasePrice === null ? null : trimDecimal(storedBasePrice))
   const others = row.units
     .filter((u) => u.unit.id !== unit.id)
     .map((u) => ({
