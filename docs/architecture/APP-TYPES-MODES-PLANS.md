@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Canonical model statement. One question is open and marked OPEN; nothing here is an implementation order |
+| Status | Canonical model statement. No question is open: the last one, the Free plan, was settled on 8 December. Nothing here is an implementation order |
 | Owner statement | WhatsApp, 2026-12-08 13:19 EET, his verified message |
 | Agrees with | [Business Applications ADR](../decisions/ADR-2026-12-05-business-applications.md), [product suites are independent from sidebar sections](../decisions/ADR-2026-12-06-product-suites-vs-sidebar-sections.md), [modular multi-industry platform](../modules/MODULAR-MULTI-INDUSTRY-PLATFORM.md), [plan module](../modules/plan/SPEC.md) |
 
@@ -18,7 +18,7 @@ His message opened with the reason this page exists: "I hope this structure coul
 > 4. There is no free tier but there is trial (may be 14 or 30 depends on the configuration in platform admin)
 > 5. The plans specify the limits matrix of each
 
-He asked whether it was clear. It agrees with the decisions of 5 and 6 December in section 3. He settled the seam and the trial questions later the same day, in section 4 and section 5. One question is still open, the Free plan, in section 6.
+He asked whether it was clear. It agrees with the decisions of 5 and 6 December in section 3. He settled the seam and the trial questions later the same day, in section 4 and section 5. The last open question, the Free plan, was settled the same day, in section 6.
 
 ## 2. The objects, and where each one is recorded
 
@@ -66,15 +66,19 @@ Two consequences, neither of them a product question:
 - The plan record still carries `trialDays` ([plan module](../modules/plan/SPEC.md) §2.1). With the length set in platform configuration, that field is either the default it falls back to or superseded. The change that implements the trial decides which, and updates the plan spec with it.
 - The expiry state is not part of the entitlement snapshot design and is not to be built into it until someone owns that work.
 
-## 6. OPEN: the Free plan, which point 4 contradicts
+## 6. The Free plan, settled 8 December 2026
 
-Point 4 says there is no free tier. Three places still describe one:
+**There is no free tier.** Point 4 of section 1 says it directly, in his verified message of 2026-12-08 13:19: "There is no free tier but there is trial (may be 14 or 30 depends on the configuration in platform admin)".
 
-- [Plan module](../modules/plan/SPEC.md): the plan `code` slug list starts at `free`, "Every new organization starts on the Free plan with no trial period", and "Free plan limits are enforced immediately".
-- [Subscription module](../modules/subscription/SPEC.md): an organization on the Free plan has no subscription record, so the absence of an active subscription is what makes an organization Free.
-- [SaaS architecture progress](../modules/saas-architecture/PROGRESS.md): question Q4 recorded the answer "Everyone sees the full product first, then lands on a limited free plan, nobody loses data".
+What stands in its place, from his verified message of 2026-12-08 13:29: a trial on a plan the platform admin configures ("1. Trial of which plan ? It also configured"), and at expiry the organization becomes read only ("2. Read only"), which section 5 spells out.
 
-Either those are superseded by 8 December, or the earlier answer stands and point 4 described the path for a new organization that has not started a trial. This page does not settle it and changes no seeded plan data. Whichever way it goes, those three files are the ones to update, in one bounded change.
+**This supersedes the earlier limited-free-plan answer.** The older answer, recorded at Q4 in [SaaS architecture progress](../modules/saas-architecture/PROGRESS.md) as "Everyone sees the full product first, then lands on a limited free plan, nobody loses data", was put to him again on 8 December at 13:28, with the 13:19 statement treated as the decision and the older answer as superseded. He did not correct it, and then specified the trial's plan, its length and its expiry behaviour on top of it. Anyone who finds the older answer should read it as history rather than as the rule.
+
+The three places that still described a free tier are implementation tasks now, not a contradiction:
+
+- **[#1096](https://github.com/avuny/books/issues/1096), under story [#1092](https://github.com/avuny/books/issues/1092):** the [plan module](../modules/plan/SPEC.md) drops the `free` slug and the line "Every new organization starts on the Free plan with no trial period", and the [subscription module](../modules/subscription/SPEC.md) stops treating the absence of a subscription as the Free plan. A new organization starts on a trial of the configured plan.
+- **[#1097](https://github.com/avuny/books/issues/1097), under story [#1094](https://github.com/avuny/books/issues/1094):** the plan module's "Free plan limits are enforced immediately" is replaced by the read-only state at expiry, with reads and export open.
+- **The seeded plan row is retired in place, not deleted.** Checked in the schema on 8 December: `subscriptions.planId` is `notNull` with `onDelete: "restrict"`, and `invoices.planId` references `plans.id`. Existing rows can point at the free plan and a delete would be refused, so #1096 hides it from plan selection and keeps it resolvable for the rows that point at it.
 
 ## 7. How to use this page
 
