@@ -6,6 +6,8 @@ Repository guide for AI agents working in this monorepo.
 
 > **Before you say anything is done, read [docs/DEFINITION-OF-DONE.md](docs/DEFINITION-OF-DONE.md).** The unit of work is a story that runs in the app, not an issue that closes, and closing every task while the story does not run is a failure state. A story is four parts: the user story, acceptance criteria observable from outside the code, the definition of done per task, and a journey test that was actually run and recorded. The state, the evidence line and the journey run go on the issue; [docs/FLEET-STATUS.md](docs/FLEET-STATUS.md) is reflected from the issues by the coordinator and no bot edits it.
 
+> **Before you work from a local checkout with no access to the issue tracker or the open pull requests, read [LOCAL-AGENT.md](LOCAL-AGENT.md).** It is the rule set for a local agent: read `TASK.md` first, branch as `local/<issue>-<slug>`, leave the migration number as a placeholder, rebase before pushing, and hand back a pull request rather than merging.
+
 ## Monorepo Architecture
 
 - **Package Manager**: `pnpm` (workspaces)
