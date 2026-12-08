@@ -4,6 +4,8 @@ Repository guide for AI agents working in this monorepo.
 
 > **Before you touch modules, entitlements, plans, app types or app modes, read [docs/architecture/APP-TYPES-MODES-PLANS.md](docs/architecture/APP-TYPES-MODES-PLANS.md).** It is the canonical statement of how those fit together, it carries the owner's own words from 8 December 2026, and it names the questions that are still open. A summary in an issue, a `PROGRESS.md` or a chat message is not the source: cite that page or the owner's message it quotes.
 
+> **Before you say anything is done, read [docs/DEFINITION-OF-DONE.md](docs/DEFINITION-OF-DONE.md).** The unit of work is a story that runs in the app, not an issue that closes, and closing every task while the story does not run is a failure state. A story is four parts: the user story, acceptance criteria observable from outside the code, the definition of done per task, and a journey test that was actually run and recorded. The state, the evidence line and the journey run go on the issue; [docs/FLEET-STATUS.md](docs/FLEET-STATUS.md) is reflected from the issues by the coordinator and no bot edits it.
+
 ## Monorepo Architecture
 
 - **Package Manager**: `pnpm` (workspaces)
