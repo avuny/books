@@ -168,10 +168,20 @@ describe("syncSystemPlans (real database)", () => {
 
   it("restores the default plan flag when no plan carries it (#1039)", async () => {
     await clearDefaultFlag()
+    // An old timestamp, so the assertion below proves the repair moves it rather than reading
+    // whatever the row happened to carry.
+    await db
+      .update(plans)
+      .set({ updatedAt: new Date("2020-01-01T00:00:00Z") })
+      .where(eq(plans.code, "free"))
     expect(await flaggedPlans()).toEqual([])
 
     expect(await backfillDefaultPlan(db)).toEqual({ repaired: "free" })
     expect(await flaggedPlans()).toEqual(["free"])
+    const [repaired] = await db.select().from(plans).where(eq(plans.code, "free"))
+    expect(repaired!.updatedAt.getTime()).toBeGreaterThan(
+      Date.parse("2021-01-01T00:00:00Z")
+    )
 
     // Idempotent: the next deploy finds the flag and changes nothing.
     expect(await backfillDefaultPlan(db)).toEqual({ repaired: null })

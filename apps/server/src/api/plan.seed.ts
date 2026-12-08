@@ -142,6 +142,14 @@ export async function syncSystemPlans(
  * - Otherwise set it on the plan the catalog declares (`isDefaultForNewOrgs`), and only when that
  *   row exists.
  *
+ * Where it runs, and what it leaves behind. `pnpm seed` runs on every deploy, against the
+ * production database, before the API is deployed. This is the one statement in that seed that
+ * changes plan configuration instead of inserting reference rows: it writes `metadata` and
+ * `updated_at` on at most one row, the row it names in its log line, and writes nothing at all
+ * when a plan already carries the flag. `updated_at` moves because drizzle's `$onUpdate` sets it
+ * on any update through the query builder (`packages/db/src/schema/_helpers.ts`), so the repair
+ * can be dated later.
+ *
  * Idempotent: a second run finds the flag and returns `repaired: null`.
  */
 export async function backfillDefaultPlan(
@@ -169,6 +177,10 @@ export async function backfillDefaultPlan(
       },
     })
     .where(eq(plans.id, row.id))
+  // A silent repair is one nobody can date later when they ask why the default plan changed.
+  console.log(
+    `default-plan: no plan carried metadata.defaultForNewOrgs, so it was set on "${declared.code}"`
+  )
   return { repaired: declared.code }
 }
 
