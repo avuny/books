@@ -51,6 +51,13 @@ const SCREENS = [
     path: (orgId: string) => `/organization/${orgId}/workspace`,
     ready: "h1",
   },
+  // The sales invoices list is where a user picks between creating an invoice and ringing up a
+  // quick sale, so a change to which header action does what has to be visible here (#952).
+  {
+    slug: "sales-invoices",
+    path: (orgId: string) => `/organization/${orgId}/sales-invoices`,
+    ready: "h1",
+  },
   // Both module screens. `modules` is where a module is switched off, and the refusal is the thing
   // a reviewer has to see when an entitlement rule changes; `features` is the per-feature switches
   // beside it. One did not replace the other: both routes exist.
