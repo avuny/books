@@ -16,6 +16,15 @@ name: Merge gate
 # house review style that names the head's short sha, and in both cases only from a bot App that
 # reviews. The shared owner account is not bound to any agent, so it cannot satisfy the gate: an
 # owner decision arrives through the bot he tells, and the bot records it.
+#
+# The `issue_comment` trigger below has never fired on this repository. A query for `issue_comment`
+# workflow runs returns none at all, ever, while `pull_request_review` runs exist on this same file.
+# The difference is the default branch: `main` carries only `deploy.yml` and `tests.yml`, and GitHub
+# reads comment-triggered workflows from the default branch, so a comment record cannot wake this job
+# until this file is on `main`, which is a release and the owner's decision. `workflow_dispatch` is
+# the on-demand path until then: dispatch it with a pull request number and it re-evaluates that head
+# and republishes the check, so a record posted as a comment takes effect without a formal review and
+# without a body edit. None of this changes what the gate requires, only when it runs.
 
 on:
   pull_request:
@@ -24,9 +33,16 @@ on:
     types: [submitted, dismissed]
   issue_comment:
     types: [created, edited, deleted]
+  # On-demand re-evaluation. See the note above on why a comment record cannot wake this job yet.
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Pull request number to re-evaluate
+        required: true
+        type: string
 
 concurrency:
-  group: merge-gate-${{ github.event.pull_request.number || github.event.issue.number }}
+  group: merge-gate-${{ inputs.pr || github.event.pull_request.number || github.event.issue.number }}
   cancel-in-progress: true
 
 permissions:
@@ -47,8 +63,12 @@ jobs:
         with:
           script: |
             const { owner, repo } = context.repo
+            // A dispatch carries the number as an input; a pull request or comment event carries it
+            // in the payload. Everything below reads the pull request by number either way.
             const number =
-              context.payload.pull_request?.number ?? context.payload.issue?.number
+              Number(context.payload.inputs?.pr) ||
+              context.payload.pull_request?.number ||
+              context.payload.issue?.number
             const { data: pr } = await github.rest.pulls.get({
               owner, repo, pull_number: number,
             })
