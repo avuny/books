@@ -41,6 +41,14 @@ const SCREENS = [
   },
 ] as const
 
+/**
+ * Routes this app owns that the artifact deliberately does not photograph, as path prefixes, each
+ * with the reason there is no picture. A route that is neither captured above nor listed here is a
+ * route nobody decided about: `scripts/capture-coverage.ts` fails the captures job when a pull
+ * request adds one, so a new screen announces itself instead of hiding behind images of other pages.
+ */
+export const NOT_CAPTURED: { prefix: string; reason: string }[] = []
+
 test("capture the tenant app", async () => {
   await mkdir(OUT, { recursive: true })
 
