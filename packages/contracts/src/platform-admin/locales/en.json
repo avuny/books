@@ -28,7 +28,9 @@
     "closeMenu": "Close menu",
     "navLabel": "Admin sections",
     "scrollNavLeft": "Scroll the admin sections left",
-    "scrollNavRight": "Scroll the admin sections right"
+    "scrollNavRight": "Scroll the admin sections right",
+    "retrying": "Could not reach the server, retrying…",
+    "retry": "Retry"
   },
   "auth": {
     "signIn": {
