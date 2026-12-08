@@ -8,7 +8,10 @@ import {
   ToggleRightIcon,
 } from "lucide-react"
 
-import { AppSidebar } from "@workspace/ui/blocks/app-sidebar"
+import {
+  AppSidebar,
+  SidebarBrand,
+} from "@workspace/ui/blocks/app-sidebar"
 import type {
   Direction,
   NavLinkComponent,
@@ -61,15 +64,7 @@ export function OrgSettingsSidebar({ orgId }: { orgId: string }) {
   ]
 
   const header = (
-    <div className="flex items-center gap-2 overflow-hidden px-3 py-2 text-sm font-semibold text-foreground group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
-      <SettingsIcon
-        className="size-4 shrink-0 text-muted-foreground"
-        aria-hidden="true"
-      />
-      <span className="truncate group-data-[collapsible=icon]:hidden">
-        {t("settings.header")}
-      </span>
-    </div>
+    <SidebarBrand icon={SettingsIcon} label={t("settings.header")} />
   )
 
   return (
