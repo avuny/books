@@ -115,7 +115,22 @@ function ModuleCard({
             })}
           </p>
         ) : null}
-        {refusal && !blocked ? <p>{t("modules.refused")}</p> : null}
+        {refusal?.blockers?.length ? (
+          <div role="alert" className="flex flex-col gap-1">
+            <p>{t("modules.refused")}</p>
+            <ul className="list-disc ps-5">
+              {refusal.blockers.map((blocker) => (
+                <li key={blocker.code}>
+                  {t(`modules.blocker.${blocker.code}` as never, {
+                    defaultValue: blocker.message,
+                  })}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : refusal && !blocked ? (
+          <p>{t("modules.refused")}</p>
+        ) : null}
       </CardContent>
     </Card>
   )

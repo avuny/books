@@ -1,8 +1,12 @@
 import { beforeAll, describe, expect, it } from "vitest"
 import { organizationEntitlementOverrides } from "@avuny/db"
-import { recomputeEntitlements } from "@avuny/entitlements"
+import {
+  recomputeEntitlements,
+  setOrganizationModuleSwitch,
+} from "@avuny/entitlements"
 
 import { db } from "../../db.js"
+import { moduleFactsProvider } from "./module-facts.js"
 import {
   createTestApp,
   createUserWithOrganization,
@@ -136,6 +140,42 @@ describe(
         })
       )
       expect(stateOf(on, "hr_leave")).toBe("enabled")
+    })
+
+    it("refuses a switch-off when the module reports it is still in use (#979)", async () => {
+      await grant(["module.crm"])
+      expectOk(
+        await owner.api.put<ListBody>(`${base()}/crm`, {
+          json: { enabled: true },
+        })
+      )
+
+      const blocker = {
+        code: "OPEN_PERIOD",
+        message: "A CRM campaign is still running.",
+      }
+      const refused = await setOrganizationModuleSwitch(
+        db,
+        { facts: async () => [blocker] },
+        { orgId, moduleKey: "crm", enabled: false, actorId: null }
+      )
+      expect(refused).toEqual({
+        ok: false,
+        code: "MODULE_IN_USE",
+        blockers: [blocker],
+      })
+
+      // The registry that ships is empty, so a module with no facts is the plain switch #978 added.
+      const allowed = await setOrganizationModuleSwitch(db, moduleFactsProvider, {
+        orgId,
+        moduleKey: "crm",
+        enabled: false,
+        actorId: null,
+      })
+      expect(allowed.ok).toBe(true)
+
+      // Leave the organization as the other tests expect it.
+      await owner.api.put(`${base()}/crm`, { json: { enabled: true } })
     })
   }
 )

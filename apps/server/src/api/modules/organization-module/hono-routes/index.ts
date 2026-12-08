@@ -12,11 +12,14 @@ import {
 import {
   listOrganizationModules,
   setOrganizationModuleSwitch,
+  type ModuleFactsProvider,
 } from "@avuny/entitlements"
 import { requireAuth } from "../../auth/index.js"
 import { requirePermission } from "../../role/role.middleware.js"
 import { honoPath, jsonError, jsonOk } from "../../shared/route-helpers.js"
 import { db } from "../../../db.js"
+import { moduleFactsProvider } from "../module-facts.js"
+import { moduleRefusalBody } from "../module-refusal.js"
 
 const listRoute = createRoute({
   method: "get",
@@ -81,22 +84,9 @@ const listModules = async (orgId: string) => ({
   })),
 })
 
-const messageFor = (code: string, module: string | undefined): string => {
-  switch (code) {
-    case Code.MODULE_NOT_SWITCHABLE:
-      return "This module is always on and cannot be switched."
-    case Code.MODULE_NOT_IN_PLAN:
-      return "This module is not part of the organization's plan."
-    case Code.MODULE_BLOCKED_BY_DEPENDENCY:
-      return `Switch ${module ?? "its dependency"} on first.`
-    case Code.MODULE_HAS_ENABLED_DEPENDENT:
-      return `Switch ${module ?? "the dependent module"} off first.`
-    default:
-      return "The module cannot be switched."
-  }
-}
-
-export const createOrganizationModuleRoutes = () => {
+export const createOrganizationModuleRoutes = (
+  provider: ModuleFactsProvider = moduleFactsProvider
+) => {
   const router = createOpenAPIRouter()
   router.use(honoPath(listRoute.path), requireAuth)
   router.use(honoPath(setRoute.path), requireAuth)
@@ -114,7 +104,7 @@ export const createOrganizationModuleRoutes = () => {
     const { orgId, key } = c.req.valid("param")
     const { enabled } = c.req.valid("json")
     const result = await db.transaction((tx) =>
-      setOrganizationModuleSwitch(tx, {
+      setOrganizationModuleSwitch(tx, provider, {
         orgId,
         moduleKey: key,
         enabled,
@@ -122,19 +112,7 @@ export const createOrganizationModuleRoutes = () => {
       })
     )
     if (!result.ok) {
-      return c.json(
-        {
-          success: false as const,
-          type: "domain",
-          code: result.code,
-          message: messageFor(
-            result.code,
-            "module" in result ? result.module : undefined
-          ),
-          module: "module" in result ? result.module : undefined,
-        },
-        409
-      )
+      return c.json(moduleRefusalBody(result), 409)
     }
     return c.json(
       { success: true as const, data: await listModules(orgId) },

@@ -19,8 +19,29 @@ import { getEntitlementSnapshot, recomputeEntitlements } from "./recompute.js"
  * none (issue #958).
  */
 
+/** One reason a module cannot be switched off yet, phrased for the owner who asked. */
+export interface ModuleInUseBlocker {
+  /** A stable code the client can branch on, e.g. `OPEN_PERIOD` or `DRAFT_DOCUMENTS`. */
+  code: string
+  /** The sentence the switch-off screen shows beside the module. */
+  message: string
+}
+
+/**
+ * Facts the module that owns a module key supplies before it may be switched off (issue #979).
+ *
+ * The switch itself deletes nothing, so this is not a safety net: it is the place a module says the
+ * organization is still using it. Each module registers its own facts in the PR that adds them,
+ * because what counts as "in use" is a product rule per module rather than one rule for all of
+ * them, the way `FeatureFactsProvider` already works for features.
+ */
+export interface ModuleFactsProvider {
+  facts(tx: DB | Tx, orgId: string, key: ProductModuleKey): Promise<ModuleInUseBlocker[]>
+}
+
 export type ModuleSwitchResult =
   | { ok: true; changed: boolean }
+  | { ok: false; code: "MODULE_IN_USE"; blockers: ModuleInUseBlocker[] }
   | { ok: false; code: "MODULE_NOT_SWITCHABLE" }
   | { ok: false; code: "MODULE_NOT_IN_PLAN" }
   | {
@@ -34,6 +55,7 @@ const isProductModuleKey = (key: string): key is ProductModuleKey =>
 
 export async function setOrganizationModuleSwitch(
   tx: DB | Tx,
+  provider: ModuleFactsProvider,
   input: {
     orgId: string
     /** Either `hr_attendance` or the stored `module.hr_attendance`. */
@@ -76,6 +98,9 @@ export async function setOrganizationModuleSwitch(
           module: other,
         }
     }
+    // Nothing enabled depends on it, so the only thing left that can refuse is the module itself.
+    const blockers = await provider.facts(tx, input.orgId, key)
+    if (blockers.length > 0) return { ok: false, code: "MODULE_IN_USE", blockers }
   }
 
   await tx
