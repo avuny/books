@@ -299,6 +299,28 @@
     "editLabel": "Edit"
   },
   "plans": {
+    "marketing": {
+      "title": "Pricing page copy",
+      "help": "What the pricing section says about this plan beyond its price. Saved on the draft version, so the published site keeps the text it published.",
+      "onVersion": "Version {{version}}",
+      "tagline": "Tagline",
+      "badge": "Badge",
+      "ctaLabel": "Button label",
+      "ctaTarget": "Button target",
+      "ctaTargetHelp": "An internal path such as /sign-up, an anchor, or an https URL.",
+      "highlight": "Highlight this plan",
+      "bullets": "Feature bullets",
+      "bulletsHelp": "Catalog keys, in the order they show. A key, not a copied name, so a rename in the catalog follows through.",
+      "addBullet": "Add bullet",
+      "noBullets": "No bullets yet.",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "removeBullet": "Remove bullet",
+      "save": "Save copy",
+      "saving": "Saving",
+      "discard": "Discard changes",
+      "loadFailed": "Could not load this plan's pricing copy."
+    },
     "moduleText": {
       "title": "Module names and descriptions",
       "hint": "Shown on the pricing page and on locked-module cards. Text only: it never changes access.",

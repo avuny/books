@@ -3,6 +3,7 @@ import {
   catalogFeatures,
   catalogLimits,
   catalogModules,
+  planEntitlements,
   planMarketing,
   planPrices,
   planVersions,
@@ -72,7 +73,8 @@ const toVersionSummary = (row: VersionRow): SiteVersionSummary => ({
  * it as a race.
  */
 const isPublishConflict = (error: unknown): boolean =>
-  error instanceof Error && error.message.includes("site_content_versions_one_published_uidx")
+  error instanceof Error &&
+  error.message.includes("site_content_versions_one_published_uidx")
 
 const loadPublishedVersion = async (db: DB): Promise<VersionRow | null> => {
   const [row] = await db
@@ -200,6 +202,23 @@ export async function assembleSiteCandidate(db: DB): Promise<SiteAssembly> {
     pricesByVersion.set(price.planVersionId, list)
   }
 
+  const entitlementRows =
+    versionIds.length === 0
+      ? []
+      : await db
+          .select({
+            planVersionId: planEntitlements.planVersionId,
+            key: planEntitlements.key,
+          })
+          .from(planEntitlements)
+          .where(inArray(planEntitlements.planVersionId, versionIds))
+  const keysByVersion = new Map<string, string[]>()
+  for (const row of entitlementRows) {
+    const list = keysByVersion.get(row.planVersionId) ?? []
+    list.push(row.key)
+    keysByVersion.set(row.planVersionId, list)
+  }
+
   const candidate: SitePublishCandidate = {
     pages: pageRows
       .filter((page) => page.status !== "archived")
@@ -224,6 +243,12 @@ export async function assembleSiteCandidate(db: DB): Promise<SiteAssembly> {
       group: row.group,
       position: row.position,
       isPublic: row.isPublic,
+    })),
+    // LR8 needs each plan's own keys, so a bullet cannot advertise something the plan excludes.
+    plans: planRows.map((row) => ({
+      code: row.code,
+      entitlementKeys: keysByVersion.get(row.versionId) ?? [],
+      bullets: row.bullets ?? [],
     })),
   }
 
@@ -383,7 +408,10 @@ export async function rollbackSite(
     .from(siteContentVersions)
     .where(eq(siteContentVersions.id, input.versionId))
   if (!target)
-    return fail({ error: Code.VERSION_NOT_FOUND, msg: "No such content version" })
+    return fail({
+      error: Code.VERSION_NOT_FOUND,
+      msg: "No such content version",
+    })
   if (target.status === "draft")
     return fail({
       error: Code.VERSION_NOT_ROLLBACKABLE,
