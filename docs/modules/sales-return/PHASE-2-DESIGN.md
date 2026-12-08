@@ -2,7 +2,9 @@
 
 Status: design for review, no code.
 
-**Decision Q8: option 1, approved by the owner on 2026-12-06.** The conditions listed in section 3 are this
+**Decision Q8: option 1, approved by the owner on 2026-12-06.** The approval is recorded at #162 comment
+7447402068 and mirrored at #479 comment 7447402940, and the date is the record's own: those messages are dated
+2026-12-06 in the record, which is still 2026-12-05 in UTC. The conditions listed in section 3 are this
 design's own requirements, derived from option 1; they are not a quotation from the owner.
 
 This document is how option 1 is done, what already exists, and how each of those requirements is covered and
@@ -110,9 +112,11 @@ AC3 to AC10, AC15, AC20 and AC21 keep their existing rows in TEST-PLAN; these te
 3. **Post and reverse.** The `sale_return` movement, journals per R21 to R24, reversal per R26 to R29, the delivery-reverse guard (R30). Tests: AC3 to AC10, AC15, AC20, AC21, plus condition 8.
 4. **Docs and evidence.** PROGRESS, TEST-PLAN and this file updated with the run ids.
 
-**Migration gate.** New migrations are held until the owner approves the Drizzle re-baseline. Steps 1 and 2
-therefore carry their migrations on their branches and cannot land until that approval; the code in them is
-reviewable now. Nothing here is promoted or deployed.
+**Migration gate, settled.** The owner lifted the development migration freeze for reviewed pull requests
+targeting `dev` on 2026-12-07, recorded at #479 comment 7474669043 in section 1, and kept the merged #861 snapshot
+repair rather than reverting it. Two limits in that answer still hold: it is not permission to run production
+migrations or backfills, and not permission to deploy to `main`. Steps 1 and 2 therefore carry their migrations on
+their branches and land on review like any other change. Nothing here is promoted or deployed.
 
 Migration number: the live journal on `dev` had 96 entries with `0095_hr_expenses` last when this was written, so
 this design reserved `0096` and `0097`. `0096` collides with the open `0096_hr_self_service` (#835), so both
@@ -126,10 +130,12 @@ already in this module's history; re-read the journal before either migration la
 
 ## 6. Evidence, 2026-12-06
 
-Pieces 1, 2 and 3 are in `dev`. The migration side of that is not settled: #840 and #841 were merged on 2026-12-06
-by the fleet account, on an approval that is unverified and under review, and whether `0096` and `0097` stay in `dev`
-is the owner's decision, tracked as its own decision record in #1030 rather than left as a sentence here, with
-#162, the module's tracking issue, recording the review status. #848 was merged the same day by Bot-001 after an
+Pieces 1, 2 and 3 are in `dev`. The freeze that held their migrations is lifted: the owner lifted the development
+migration freeze for reviewed pull requests targeting `dev` on 2026-12-07, and kept the merged #861 snapshot repair
+rather than reverting it, both recorded at #479 comment 7474669043 in section 1. What is still not settled is
+narrower than the migration gate: whether `0096` and `0097` stay in `dev`, and whether the merge of #840 and #841
+carried owner authorization. That is tracked as its own decision record in #1030 rather than left as a sentence
+here, with #162, the module's tracking issue, recording the review status. #848 was merged the same day by Bot-001 after an
 ordinary code review and carries no migration file at all. Piece 5 is in `dev` too, merged as `65a4cc45`: it is test-only and carries no migration file.
 Nothing was renumbered, regenerated or reverted.
 
