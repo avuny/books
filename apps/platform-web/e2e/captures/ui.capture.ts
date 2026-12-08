@@ -21,6 +21,24 @@ const APP_URL = process.env.PLATFORM_WEB_URL ?? "http://localhost:5274"
 const API_URL = process.env.PLATFORM_API_URL ?? "http://localhost:8788"
 const OUT = resolve(process.cwd(), "captures")
 
+/**
+ * Content for the seeded blocks. The hero carries both locales on purpose: the admin app is English
+ * only (Q22), but these are content fields for a bilingual product, so the artifact has to show the
+ * Arabic inputs holding Arabic text and laid out right to left rather than two empty boxes.
+ */
+const SEED_BLOCK_DATA: Record<string, Record<string, unknown>> = {
+  hero: {
+    headline: {
+      en: "Run the whole back office from one place",
+      ar: "\u0623\u062f\u0631 \u0645\u0643\u062a\u0628\u0643 \u0627\u0644\u062e\u0644\u0641\u064a \u0643\u0644\u0647 \u0645\u0646 \u0645\u0643\u0627\u0646 \u0648\u0627\u062d\u062f",
+    },
+    subheadline: {
+      en: "Modules, plans and invoices, set up once and shared by every organization.",
+      ar: "\u0648\u062d\u062f\u0627\u062a \u0648\u062e\u0637\u0637 \u0648\u0641\u0648\u0627\u062a\u064a\u0631\u060c \u062a\u064f\u0636\u0628\u0637 \u0645\u0631\u0629 \u0648\u0627\u062d\u062f\u0629 \u0648\u062a\u064f\u0634\u0627\u0631\u0643 \u0628\u064a\u0646 \u0643\u0644 \u0627\u0644\u0645\u0624\u0633\u0633\u0627\u062a",
+    },
+  },
+}
+
 const VIEWPORTS = {
   desktop: { width: 1440, height: 900 },
   // The narrow end of the desktop range: the nav is one row here too, and #1008 is about a
@@ -91,7 +109,7 @@ test("capture the back office", async () => {
       for (const type of SITE_BLOCK_TYPES) {
         const block = await page.request.post(
           `${API_URL}/api/platform-site/pages/${seededPageId}/blocks`,
-          { data: { type } }
+          { data: { type, ...(SEED_BLOCK_DATA[type] ?? {}) } }
         )
         if (!block.ok()) {
           throw new Error(
