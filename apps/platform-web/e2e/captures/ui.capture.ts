@@ -208,6 +208,16 @@ test("capture the back office", async () => {
       )
     }
 
+    // The plan editor is only reachable through a plan id, so follow the first row's own link rather
+    // than guessing one: the marketing section this PR adds lives on that screen, and without a
+    // capture of it the change would be judged from a list it does not appear on.
+    await page.goto(`${APP_URL}/plans`)
+    await page.waitForLoadState("networkidle")
+    const planEditorHref = await page.locator('a[href^="/plans/"]').first().getAttribute("href")
+    if (!planEditorHref) {
+      throw new Error("no plan link on the plans list, so the plan editor cannot be captured")
+    }
+
     // A screen that never finishes loading would otherwise be captured as a spinner and read as
     // "this is what the page looks like". Collect the API failures so a red run names the endpoint.
     const failedRequests: string[] = []
@@ -221,6 +231,7 @@ test("capture the back office", async () => {
 
     const screens = [
       ...SCREENS,
+      { slug: "plan-editor", path: planEditorHref },
       { slug: "site-editor", path: `/site/${seededPageId}` },
       // A block form only exists once its row is open, so the run opens the row it needs to show.
       { slug: "site-editor-form", path: `/site/${seededPageId}`, openBlockForm: "hero" },
