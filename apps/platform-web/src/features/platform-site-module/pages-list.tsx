@@ -48,7 +48,7 @@ export function PagesList() {
             what the public sees, so it is reachable from the pages list as well. */}
         <Link
           to="/site/versions"
-          className={buttonVariants({ variant: "outline", size: "sm" })}
+          className={buttonVariants({ variant: "secondary", size: "sm" })}
         >
           {t("site.pages.publish")}
         </Link>
