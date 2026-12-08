@@ -65,6 +65,13 @@ jobs:
       # this project at all.
       - run: pnpm --filter @avuny/books-server test
 
+      # The capture pipeline's own guard (#1043, #1044): a seed that resolves an API origin which
+      # is not local is refused before anything is written. It is a pure unit test living in
+      # apps/platform-web, and until now no job ran it: this job ran contracts, sync and the server
+      # only, and the capture jobs match `*.capture.ts`. A test that nothing runs reads as coverage
+      # while proving nothing, which is worse than not having written it.
+      - run: pnpm --filter @avuny/platform-web test
+
       # The merge gate decides whether a pull request may merge, so its rules are
       # tested rather than trusted. This reads the workflow file and runs its
       # script against a stubbed client: no network, no token, and no copy of the
