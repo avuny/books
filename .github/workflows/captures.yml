@@ -11,6 +11,12 @@ name: UI captures
 
 on:
   pull_request:
+    # Not on every push. One capture run is two jobs of 30 to 45 minutes, and firing that on each
+    # push across a dozen open pull requests is what fills the Actions queue (#1022). A pull
+    # request gets captures when the label is added, or when a labelled draft is marked ready for
+    # review; the reviewer's check is the capture status on the head commit itself, so captures
+    # taken before the last push do not count.
+    types: [labeled, ready_for_review, reopened]
     paths:
       - "apps/web/**"
       - "apps/platform-web/**"
@@ -30,6 +36,13 @@ permissions:
 jobs:
   tenant-app:
     name: Tenant app screenshots
+    # The same gate as the other job: the label, a labelled draft going ready for review, or a
+    # manual dispatch. See the `on:` block above.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.action == 'labeled' && github.event.label.name == 'ui-captures') ||
+      ((github.event.action == 'ready_for_review' || github.event.action == 'reopened') &&
+      contains(github.event.pull_request.labels.*.name, 'ui-captures'))
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -133,6 +146,13 @@ jobs:
 
   back-office:
     name: Back office screenshots
+    # The same gate as the other job: the label, a labelled draft going ready for review, or a
+    # manual dispatch. See the `on:` block above.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.action == 'labeled' && github.event.label.name == 'ui-captures') ||
+      ((github.event.action == 'ready_for_review' || github.event.action == 'reopened') &&
+      contains(github.event.pull_request.labels.*.name, 'ui-captures'))
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
