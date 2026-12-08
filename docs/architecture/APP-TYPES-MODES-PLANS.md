@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Canonical model statement. Three questions are open and marked OPEN; nothing here is an implementation order |
+| Status | Canonical model statement. One question is open and marked OPEN; nothing here is an implementation order |
 | Owner statement | WhatsApp, 2026-12-08 13:19 EET, his verified message |
 | Agrees with | [Business Applications ADR](../decisions/ADR-2026-12-05-business-applications.md), [product suites are independent from sidebar sections](../decisions/ADR-2026-12-06-product-suites-vs-sidebar-sections.md), [modular multi-industry platform](../modules/MODULAR-MULTI-INDUSTRY-PLATFORM.md), [plan module](../modules/plan/SPEC.md) |
 
@@ -18,7 +18,7 @@ His message opened with the reason this page exists: "I hope this structure coul
 > 4. There is no free tier but there is trial (may be 14 or 30 depends on the configuration in platform admin)
 > 5. The plans specify the limits matrix of each
 
-He asked whether it was clear. It agrees with the decisions of 5 and 6 December in section 3. One seam is open in section 4, and two consequences in sections 5 and 6.
+He asked whether it was clear. It agrees with the decisions of 5 and 6 December in section 3. He settled the seam and the trial questions later the same day, in section 4 and section 5. One question is still open, the Free plan, in section 6.
 
 ## 2. The objects, and where each one is recorded
 
@@ -43,21 +43,28 @@ Four of these look alike and are not. Resource modules, product modules, applica
 - **Industry presets are onboarding recommendations**, not applications, entitlements or permissions ([multi-industry platform](../modules/MODULAR-MULTI-INDUSTRY-PLATFORM.md)).
 - **A plan is versioned once it has subscribers**, so changing what a plan includes does not silently change what an existing organization has ([plan module](../modules/plan/SPEC.md)).
 
-## 4. OPEN: which object grants a module
+## 4. Which object grants a module, settled 8 December 2026
 
-His 5 December answer (BA-D4) says that including a module in an application grants no entitlement. Read with the plan module, that puts the grant in the plan. Point 5 says "the plans specify the limits matrix of each", which reads as limits only, and would leave the mode as the thing that grants, since a mode "includes all suites and modules".
+His 5 December answer (BA-D4) says that including a module in an application grants no entitlement. Point 5 says "the plans specify the limits matrix of each", which reads as limits only and would leave the mode as the thing that grants, since a mode "includes all suites and modules". That was the seam.
 
-**Coordinator recommendation, recorded as a recommendation and not as his decision:** the plan grants modules and features; the app mode decides which of the granted modules appear in navigation and on the dashboard.
+Asked which object grants, he answered in his verified message at 13:29 on 8 December: "I am with u in plan and modules and app".
 
-Why: BA-D4 is his own answer from 5 December; entitlements already resolve from the plan (`packages/entitlements`); a mode is presentation and `access:mode` is navigation-only (BA-D5); and one grant point means an organization cannot gain a module by being assigned a mode.
+**His decision: the plan grants modules and features. The app mode decides which of the granted modules appear in navigation and on the dashboard.**
 
-**Do not implement either reading until he answers.**
+It keeps one grant point, so an organization cannot gain a module by being assigned a mode. A mode decides what appears, not what is entitled. `access:mode` stays navigation-only (BA-D5), and entitlements keep resolving from the plan (`packages/entitlements`).
 
-## 5. OPEN: the trial
+## 5. The trial, answered 8 December 2026
 
-- Which plan a trial is a trial of, when one app type can carry several modes.
-- Whether the 14 or 30 days is platform configuration, as point 4 says, or per plan, as `trialDays` on the plan record does today. Both exist in the repository and nothing says which wins.
-- What an organization becomes when the trial ends. His constraint: whatever it becomes, it must not lose data.
+- **Length:** 14 or 30 days, set in platform admin configuration (point 4).
+- **Which plan a trial is a trial of:** also platform admin configuration, not a property of the plan. His answer at 13:29: "1. Trial of which plan ? It also configured".
+- **At expiry:** the organization becomes read only. His answer at 13:29: "2. Read only".
+
+**What read only has to mean, recorded with the rule because it is the difference between the answer and its intent:** writes refuse and reads still work, so the organization can see and export its data. A screen that locks and hides the data would satisfy the words and lose him a customer.
+
+Two consequences, neither of them a product question:
+
+- The plan record still carries `trialDays` ([plan module](../modules/plan/SPEC.md) §2.1). With the length set in platform configuration, that field is either the default it falls back to or superseded. The change that implements the trial decides which, and updates the plan spec with it.
+- The expiry state is not part of the entitlement snapshot design and is not to be built into it until someone owns that work.
 
 ## 6. OPEN: the Free plan, which point 4 contradicts
 
