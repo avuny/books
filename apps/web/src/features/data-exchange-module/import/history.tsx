@@ -17,6 +17,7 @@ import { ReconciliationPanel } from "./reconciliation-panel"
 import { reconciliationAvailability } from "./reconciliation-model"
 import { fetchImportJob, fetchImportJobList, fetchRejectedReport, useImportEntities } from "./import-api"
 import { localizedLabel } from "../entity-label"
+import { clearFilters, hasFilters, withFilter, withPage, type HistorySearch } from "./history-filters-model"
 
 const PAGE_SIZE = 20
 
@@ -24,19 +25,31 @@ type CountKey = "total" | "valid" | "invalid" | "created" | "updated" | "unchang
 
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : "-")
 
-export function ImportHistory({ orgId }: { orgId: string }) {
+export function ImportHistory({
+  orgId,
+  search,
+  onSearchChange,
+}: {
+  orgId: string
+  /** The filters and page from the URL. Omit both to keep them in local state only. */
+  search?: HistorySearch
+  onSearchChange?: (next: HistorySearch) => void
+}) {
   const { t, i18n } = useTranslation("data-exchange")
   const lang = i18n.resolvedLanguage ?? i18n.language
-  const [page, setPage] = useState(1)
+  const [local, setLocal] = useState<HistorySearch>({})
+  const current = search ?? local
+  const update = onSearchChange ?? setLocal
+  const page = current.page ?? 1
   const [data, setData] = useState<{ items: ImportJobDto[]; total: number } | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [entity, setEntity] = useState("")
-  const [status, setStatus] = useState("")
-  const [from, setFrom] = useState("")
-  const [to, setTo] = useState("")
+  const entity = current.entity ?? ""
+  const status = current.status ?? ""
+  const from = current.from ?? ""
+  const to = current.to ?? ""
   const { entities } = useImportEntities(orgId)
   const entityLabel = (key: string) => localizedLabel(entities.find((e) => e.key === key)?.label ?? { en: key }, lang)
-  const filtered = entity !== "" || status !== "" || from !== "" || to !== ""
+  const filtered = hasFilters(current)
 
   useEffect(() => {
     let alive = true
@@ -57,10 +70,7 @@ export function ImportHistory({ orgId }: { orgId: string }) {
     }
   }, [orgId, page, entity, status, from, to, t])
 
-  const change = (set: (v: string) => void) => (v: string) => {
-    set(v)
-    setPage(1)
-  }
+  const change = (key: "entity" | "status" | "from" | "to") => (v: string) => update(withFilter(current, key, v))
 
   const pages = Math.max(1, Math.ceil((data?.total ?? 0) / PAGE_SIZE))
   return (
@@ -82,7 +92,7 @@ export function ImportHistory({ orgId }: { orgId: string }) {
       <div className="flex flex-wrap items-end gap-3">
         <div className="space-y-1">
           <Label htmlFor="hist-entity">{t("import.history.filterEntity")}</Label>
-          <NativeSelect id="hist-entity" value={entity} onChange={(e) => change(setEntity)(e.target.value)}>
+          <NativeSelect id="hist-entity" value={entity} onChange={(e) => change("entity")(e.target.value)}>
             <NativeSelectOption value="">{t("import.history.filterAll")}</NativeSelectOption>
             {entities.map((e) => (
               <NativeSelectOption key={e.key} value={e.key}>
@@ -93,7 +103,7 @@ export function ImportHistory({ orgId }: { orgId: string }) {
         </div>
         <div className="space-y-1">
           <Label htmlFor="hist-status">{t("import.history.filterStatus")}</Label>
-          <NativeSelect id="hist-status" value={status} onChange={(e) => change(setStatus)(e.target.value)}>
+          <NativeSelect id="hist-status" value={status} onChange={(e) => change("status")(e.target.value)}>
             <NativeSelectOption value="">{t("import.history.filterAll")}</NativeSelectOption>
             {IMPORT_JOB_STATUSES.map((s) => (
               <NativeSelectOption key={s} value={s}>
@@ -104,22 +114,16 @@ export function ImportHistory({ orgId }: { orgId: string }) {
         </div>
         <div className="space-y-1">
           <Label htmlFor="hist-from">{t("import.history.filterFrom")}</Label>
-          <Input id="hist-from" type="date" value={from} max={to || undefined} onChange={(e) => change(setFrom)(e.target.value)} />
+          <Input id="hist-from" type="date" value={from} max={to || undefined} onChange={(e) => change("from")(e.target.value)} />
         </div>
         <div className="space-y-1">
           <Label htmlFor="hist-to">{t("import.history.filterTo")}</Label>
-          <Input id="hist-to" type="date" value={to} min={from || undefined} onChange={(e) => change(setTo)(e.target.value)} />
+          <Input id="hist-to" type="date" value={to} min={from || undefined} onChange={(e) => change("to")(e.target.value)} />
         </div>
         {filtered ? (
           <Button
             variant="outline"
-            onClick={() => {
-              setEntity("")
-              setStatus("")
-              setFrom("")
-              setTo("")
-              setPage(1)
-            }}
+            onClick={() => update(clearFilters())}
           >
             {t("import.history.filterClear")}
           </Button>
@@ -160,11 +164,11 @@ export function ImportHistory({ orgId }: { orgId: string }) {
         </table>
       ) : null}
       <div className="flex items-center gap-3">
-        <Button variant="outline" disabled={page <= 1} onClick={() => setPage(page - 1)}>
+        <Button variant="outline" disabled={page <= 1} onClick={() => update(withPage(current, page - 1))}>
           {t("import.history.prev")}
         </Button>
         <span>{fill(t("import.history.page"), { page, pages })}</span>
-        <Button variant="outline" disabled={page >= pages} onClick={() => setPage(page + 1)}>
+        <Button variant="outline" disabled={page >= pages} onClick={() => update(withPage(current, page + 1))}>
           {t("import.history.next")}
         </Button>
       </div>
