@@ -1,3 +1,4 @@
+import { baseUnitSellingPrice } from "@avuny/contracts"
 import type { CreatePosSale } from "@avuny/contracts"
 
 /**
@@ -157,7 +158,10 @@ export function unitSellingPrice(
   unit: { factor: string; isBase: boolean; sellingPrice: string | null },
   digits: number
 ): string | null {
-  if (unit.isBase) return basePrice ? trimDecimal(basePrice) : null
+  if (unit.isBase) {
+    const price = baseUnitSellingPrice(basePrice, unit.sellingPrice)
+    return price ? trimDecimal(price) : null
+  }
   if (unit.sellingPrice) return trimDecimal(unit.sellingPrice)
   if (!basePrice) return null
   const [pw = "0", pf = ""] = basePrice.split(".")
