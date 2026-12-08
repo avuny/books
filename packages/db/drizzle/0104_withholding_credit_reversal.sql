@@ -1,5 +1,0 @@
-ALTER TABLE "supplier_credit_notes" DROP CONSTRAINT "ck_supplier_credit_note_applied";--> statement-breakpoint
-ALTER TABLE "supplier_credit_notes" ADD COLUMN "withheld_amount" bigint DEFAULT 0 NOT NULL;--> statement-breakpoint
-ALTER TABLE "sales_credit_notes" ADD COLUMN "withheld_amount" bigint DEFAULT 0 NOT NULL;--> statement-breakpoint
-ALTER TABLE "supplier_credit_notes" ADD CONSTRAINT "ck_supplier_credit_note_applied" CHECK ("supplier_credit_notes"."allocated_amount" >= 0 and "supplier_credit_notes"."unapplied_amount" >= 0 and "supplier_credit_notes"."withheld_amount" between 0 and "supplier_credit_notes"."total_amount" and "supplier_credit_notes"."allocated_amount" + "supplier_credit_notes"."withheld_amount" + "supplier_credit_notes"."unapplied_amount" = "supplier_credit_notes"."total_amount" or "supplier_credit_notes"."status" = 'DRAFT');--> statement-breakpoint
-ALTER TABLE "sales_credit_notes" ADD CONSTRAINT "ck_sales_credit_note_withheld" CHECK ("sales_credit_notes"."withheld_amount" between 0 and "sales_credit_notes"."total_amount");
