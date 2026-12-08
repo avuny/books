@@ -70,6 +70,8 @@ pnpm api:generate     # Re-generate Orval TypeScript client & React Query hooks 
 pnpm dlx shadcn@latest add <component-name> -c apps/web
 ```
 
+After a reset to a new commit, run both generators before starting the app. Skipping them kills the settings screens with a missing generated export, for example "The requested module '/src/api/index.ts' does not provide an export named 'getList...QueryKey'".
+
 ---
 
 ## Core Engineering Rules
