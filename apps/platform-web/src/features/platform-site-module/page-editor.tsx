@@ -14,6 +14,8 @@ import { Spinner } from "@workspace/ui/components/spinner"
 import { Checkbox } from "@workspace/ui/components/checkbox"
 
 import { BlockForm, hasBlockForm } from "./block-form"
+import { StackedRow } from "@/components/stacked-row"
+
 import { RichTextEditor } from "./rich-text-editor"
 import {
   getPlatformGetSitePageQueryKey,
@@ -100,7 +102,7 @@ export function PageEditor({ pageId }: { pageId: string }) {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-3">
+      <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
         <Link
           to="/site"
           className="inline-flex items-center gap-1 text-sm text-muted-foreground underline"
@@ -108,11 +110,15 @@ export function PageEditor({ pageId }: { pageId: string }) {
           <ArrowLeft className="size-3.5" />
           {t("site.editor.back")}
         </Link>
-        <h1 className="text-lg font-semibold text-foreground">{page.key}</h1>
-        <Badge variant={page.status === "published" ? "default" : "secondary"}>
-          {t(`site.status.${page.status}`)}
-        </Badge>
-        <span className="text-sm text-muted-foreground">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <h1 className="min-w-0 break-words text-lg font-semibold text-foreground">
+            {page.key}
+          </h1>
+          <Badge variant={page.status === "published" ? "default" : "secondary"}>
+            {t(`site.status.${page.status}`)}
+          </Badge>
+        </div>
+        <span className="text-sm text-muted-foreground sm:ml-auto">
           {page.slug.en}
           {page.slug.ar ? ` / ${page.slug.ar}` : ""}
         </span>
@@ -124,7 +130,7 @@ export function PageEditor({ pageId }: { pageId: string }) {
         </Alert>
       ) : null}
 
-      <div className="flex items-end gap-2">
+      <div className="flex flex-wrap items-end gap-2">
         <div className="space-y-1">
           <Label htmlFor="block-type">{t("site.editor.blockType")}</Label>
           <select
@@ -159,75 +165,87 @@ export function PageEditor({ pageId }: { pageId: string }) {
               key={block.id}
               className="rounded-md border border-border px-3 py-2"
             >
-              <div className="flex items-center gap-3">
-              <span className="w-6 text-xs text-muted-foreground">{index + 1}</span>
-              <span className="font-mono text-xs">{block.type}</span>
-              {hasBlockForm(block.type) || block.type === "rich_text" ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  disabled={busy}
-                  onClick={() =>
-                    setEditing(editing === block.id ? null : block.id)
-                  }
-                >
-                  {editing === block.id
-                    ? t("site.editor.cancel")
-                    : t("site.editor.edit")}
-                </Button>
-              ) : (
-                <span className="text-xs text-muted-foreground">
-                  {t("site.editor.noForm")}
-                </span>
-              )}
-              <label className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
-                <Checkbox
-                  checked={block.isVisible}
-                  disabled={busy}
-                  onCheckedChange={(checked) =>
-                    updateBlock.mutate({
-                      pageId,
-                      blockId: block.id,
-                      data: { isVisible: checked === true },
-                    })
-                  }
-                />
-                {t("site.editor.visible")}
-              </label>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label={t("site.editor.moveUp")}
-                disabled={busy || index === 0}
-                onClick={() => move(index, index - 1)}
-              >
-                <ArrowUp className="size-4" />
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label={t("site.editor.moveDown")}
-                disabled={busy || index === page.blocks.length - 1}
-                onClick={() => move(index, index + 1)}
-              >
-                <ArrowDown className="size-4" />
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label={t("site.editor.remove")}
-                disabled={busy}
-                onClick={() =>
-                  deleteBlock.mutate({ pageId, blockId: block.id })
+              <StackedRow
+                leading={
+                  <>
+                    <span className="w-6 text-xs text-muted-foreground">
+                      {index + 1}
+                    </span>
+                    <span className="font-mono text-xs">{block.type}</span>
+                    {hasBlockForm(block.type) || block.type === "rich_text" ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        disabled={busy}
+                        onClick={() =>
+                          setEditing(editing === block.id ? null : block.id)
+                        }
+                      >
+                        {editing === block.id
+                          ? t("site.editor.cancel")
+                          : t("site.editor.edit")}
+                      </Button>
+                    ) : (
+                      <span className="min-w-0 text-xs text-muted-foreground">
+                        {t("site.editor.noForm")}
+                      </span>
+                    )}
+                  </>
                 }
-              >
-                <Trash2 className="size-4" />
-              </Button>
-              </div>
+                controls={
+                  <>
+                    <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                      <Checkbox
+                        checked={block.isVisible}
+                        disabled={busy}
+                        onCheckedChange={(checked) =>
+                          updateBlock.mutate({
+                            pageId,
+                            blockId: block.id,
+                            data: { isVisible: checked === true },
+                          })
+                        }
+                      />
+                      {t("site.editor.visible")}
+                    </label>
+                    <div className="flex items-center gap-1">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        aria-label={t("site.editor.moveUp")}
+                        disabled={busy || index === 0}
+                        onClick={() => move(index, index - 1)}
+                      >
+                        <ArrowUp className="size-4" />
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        aria-label={t("site.editor.moveDown")}
+                        disabled={busy || index === page.blocks.length - 1}
+                        onClick={() => move(index, index + 1)}
+                      >
+                        <ArrowDown className="size-4" />
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        aria-label={t("site.editor.remove")}
+                        disabled={busy}
+                        onClick={() =>
+                          deleteBlock.mutate({ pageId, blockId: block.id })
+                        }
+                      >
+                        <Trash2 className="size-4" />
+                      </Button>
+                    </div>
+                  </>
+                }
+              />
               {editing === block.id ? (
                 block.type === "rich_text" ? (
                   <RichTextEditor
