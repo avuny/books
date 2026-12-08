@@ -16,6 +16,16 @@ export const SITE_SETTINGS_KEY = "site"
 
 export const SITE_SETTINGS_VERSION = 1
 
+/**
+ * Bounds for the three lists the settings screen edits. They live here, not in the screen, so the
+ * screen stops at the same number the contract refuses and a save is never rejected for length
+ * after the fact.
+ */
+export const SITE_NAVIGATION_MAX = 12
+export const SITE_SOCIAL_MAX = 12
+export const SITE_FOOTER_COLUMNS_MAX = 6
+export const SITE_FOOTER_LINKS_MAX = 12
+
 export const SiteNavigationItemSchema = z
   .object({
     label: LocalizedTextSchema,
@@ -38,7 +48,7 @@ export type SiteSocialLink = z.infer<typeof SiteSocialLinkSchema>
 export const SiteFooterColumnSchema = z
   .object({
     heading: LocalizedTextSchema,
-    links: z.array(SiteNavigationItemSchema).max(12),
+    links: z.array(SiteNavigationItemSchema).max(SITE_FOOTER_LINKS_MAX),
   })
   .strict()
 
@@ -60,12 +70,12 @@ export const SiteSettingsDocumentSchema = z
         address: LocalizedTextSchema,
       })
       .strict(),
-    social: z.array(SiteSocialLinkSchema).max(12),
-    navigation: z.array(SiteNavigationItemSchema).max(12),
+    social: z.array(SiteSocialLinkSchema).max(SITE_SOCIAL_MAX),
+    navigation: z.array(SiteNavigationItemSchema).max(SITE_NAVIGATION_MAX),
     footer: z
       .object({
         note: LocalizedTextSchema,
-        columns: z.array(SiteFooterColumnSchema).max(6),
+        columns: z.array(SiteFooterColumnSchema).max(SITE_FOOTER_COLUMNS_MAX),
       })
       .strict(),
     defaultSeo: SiteSeoSchema,

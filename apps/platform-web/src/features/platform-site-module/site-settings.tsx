@@ -21,6 +21,13 @@ import {
   usePlatformPutSiteSettings,
 } from "@/api"
 
+import { LocalizedField } from "./site-settings-fields"
+import {
+  FooterSection,
+  NavigationSection,
+  SocialSection,
+} from "./site-settings-lists"
+
 /**
  * The landing's global settings: brand, contact, social links, navigation, footer and the default
  * SEO. Every field here is one the typed contract in @avuny/contracts allows, so the screen cannot
@@ -72,7 +79,9 @@ export function SiteSettings() {
     )
   }
 
-  const stored = query.data?.data?.find((item) => item.key === SITE_SETTINGS_KEY)
+  const stored = query.data?.data?.find(
+    (item) => item.key === SITE_SETTINGS_KEY
+  )
   const saved = (stored?.data as SiteSettingsDocument | undefined) ?? {
     ...SITE_SETTINGS_DEFAULTS,
     version: 1 as const,
@@ -119,7 +128,10 @@ export function SiteSettings() {
               disabled={!canUpdate}
               onChange={(event) =>
                 set({
-                  contact: { ...doc.contact, email: event.target.value || null },
+                  contact: {
+                    ...doc.contact,
+                    email: event.target.value || null,
+                  },
                 })
               }
             />
@@ -131,7 +143,10 @@ export function SiteSettings() {
               disabled={!canUpdate}
               onChange={(event) =>
                 set({
-                  contact: { ...doc.contact, phone: event.target.value || null },
+                  contact: {
+                    ...doc.contact,
+                    phone: event.target.value || null,
+                  },
                 })
               }
             />
@@ -145,13 +160,37 @@ export function SiteSettings() {
         />
       </section>
 
+      <NavigationSection
+        items={doc.navigation}
+        canUpdate={canUpdate}
+        onChange={(navigation) => set({ navigation })}
+      />
+
+      <SocialSection
+        items={doc.social}
+        canUpdate={canUpdate}
+        onChange={(social) => set({ social })}
+      />
+
+      <FooterSection
+        note={doc.footer.note}
+        columns={doc.footer.columns}
+        canUpdate={canUpdate}
+        onNoteChange={(note) => set({ footer: { ...doc.footer, note } })}
+        onColumnsChange={(columns) =>
+          set({ footer: { ...doc.footer, columns } })
+        }
+      />
+
       <section className="space-y-3">
         <h2 className="text-sm font-semibold">{t("site.settings.seo")}</h2>
         <LocalizedField
           label={t("site.settings.seoTitle")}
           value={doc.defaultSeo.title}
           disabled={!canUpdate}
-          onChange={(title) => set({ defaultSeo: { ...doc.defaultSeo, title } })}
+          onChange={(title) =>
+            set({ defaultSeo: { ...doc.defaultSeo, title } })
+          }
         />
         <LocalizedField
           label={t("site.settings.seoDescription")}
@@ -168,7 +207,9 @@ export function SiteSettings() {
           type="button"
           size="sm"
           disabled={!canUpdate || draft === null || save.isPending}
-          onClick={() => save.mutate({ key: SITE_SETTINGS_KEY, data: { data: doc } })}
+          onClick={() =>
+            save.mutate({ key: SITE_SETTINGS_KEY, data: { data: doc } })
+          }
         >
           {save.isPending ? t("site.settings.saving") : t("site.settings.save")}
         </Button>
@@ -181,39 +222,6 @@ export function SiteSettings() {
         >
           {t("site.settings.discard")}
         </Button>
-      </div>
-    </div>
-  )
-}
-
-function LocalizedField({
-  label,
-  value,
-  disabled,
-  onChange,
-}: {
-  label: string
-  value: { en?: string; ar?: string }
-  disabled: boolean
-  onChange: (next: { en?: string; ar?: string }) => void
-}) {
-  return (
-    <div className="space-y-1">
-      <Label className="text-xs">{label}</Label>
-      <div className="grid grid-cols-2 gap-2">
-        <Input
-          placeholder="en"
-          value={value.en ?? ""}
-          disabled={disabled}
-          onChange={(event) => onChange({ ...value, en: event.target.value })}
-        />
-        <Input
-          placeholder="ar"
-          dir="rtl"
-          value={value.ar ?? ""}
-          disabled={disabled}
-          onChange={(event) => onChange({ ...value, ar: event.target.value })}
-        />
       </div>
     </div>
   )
