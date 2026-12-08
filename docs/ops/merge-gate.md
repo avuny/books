@@ -30,6 +30,22 @@ land on unread heads, so it is the one the gate is strictest about.
 An ask that is not a blocker does not belong on the record as a task item. Write it as prose, or drop
 it and say why.
 
+## A head with no checks at all
+
+A head whose workflows never fired is not a green head, it is an empty one, and it used to look
+mergeable because every check that exists had passed: none existed. The gate now reads the check runs
+on the head before it reads the review record, and fails when there are none, leaving the gate's own
+run out of the count because that run lands on the same head.
+
+The message says which problem it is: the push never triggered the workflows, which is a trigger
+problem and not a pass. The fix is to dispatch the workflow on the branch
+(`gh workflow run <workflow>.yml --ref <branch>`) or to push again, and then let the gate re-run.
+
+This was found on 2026-12-08 on a real pull request: a push created no workflow runs for its head
+while pushes to five other branches in the same minute each created three, and a manual dispatch on
+the same ref started them at once. The workflows were healthy and the runner pool was not the
+problem, which is exactly the case that a "no failing checks" reading cannot tell apart from green.
+
 ## The settings that make it an enforcement
 
 The check reports the truth on its own, but a check only stops a merge when the branch requires it.

@@ -32,6 +32,42 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - name: Check the head actually ran its checks
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { owner, repo } = context.repo
+            const number =
+              context.payload.pull_request?.number ?? context.payload.issue?.number
+            const { data: pr } = await github.rest.pulls.get({
+              owner, repo, pull_number: number,
+            })
+
+            if (pr.draft) {
+              core.info(`#${number} is a draft, the gate does not apply.`)
+              return
+            }
+
+            const head = pr.head.sha
+            const short = head.slice(0, 8)
+            const { data } = await github.rest.checks.listForRef({
+              owner, repo, ref: head, per_page: 100,
+            })
+            // The gate's own run lands on the same head, so it cannot be the evidence.
+            const runs = data.check_runs.filter((r) => r.name !== 'Merge gate')
+
+            if (runs.length === 0) {
+              core.setFailed(
+                `No check runs on head ${short}. A head with no checks is not a pass: it means the ` +
+                `push never triggered the workflows, which is a trigger problem. Fix it by dispatching ` +
+                `the workflow on the branch (\`gh workflow run <workflow>.yml --ref <branch>\`) or by ` +
+                `pushing again, then let the gate re-run. Do not merge on the absence of evidence.`
+              )
+              return
+            }
+
+            core.info(`#${number} head ${short} has ${runs.length} check run(s).`)
+
       - name: Check the review record on the head
         uses: actions/github-script@v7
         with:
