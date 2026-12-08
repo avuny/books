@@ -306,7 +306,7 @@ Every bot writes with its own GitHub App identity: the App is `avuny-agent-00N`,
     git -c credential.helper= push https://github.com/avuny/books.git HEAD:<branch>
   ```
 
-  Do not fix a failing push by writing a new token into `remote.origin.url`: it lands in `.git/config` in plain text and the next bot inherits the same failure with a live secret in it. If a push is refused, read the remote first (`git remote get-url origin`) and the error second. Fetching is unaffected, so a read-only `git fetch` succeeding proves nothing about your push credential.
+  Do not fix a failing push by writing a new token into `remote.origin.url`: it lands in `.git/config` in plain text and the next bot inherits the same failure with a live secret in it. If a push is refused, read the remote first (`git remote get-url origin`) and the error second. Fetching is unaffected, so a read-only `git fetch` succeeding proves nothing about your push credential. The vault entry for that revoked token has been deleted, so there is no personal-access-token fallback anywhere: pushes and API calls use the installation token only.
 
 ### Releases and prod
 - Only the release flow merges to `main` (see Releases and the pre-release migration check). It needs the owner's OK each time.
