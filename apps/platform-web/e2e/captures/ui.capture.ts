@@ -37,6 +37,27 @@ const SEED_BLOCK_DATA: Record<string, Record<string, unknown>> = {
       ar: "\u0648\u062d\u062f\u0627\u062a \u0648\u062e\u0637\u0637 \u0648\u0641\u0648\u0627\u062a\u064a\u0631\u060c \u062a\u064f\u0636\u0628\u0637 \u0645\u0631\u0629 \u0648\u0627\u062d\u062f\u0629 \u0648\u062a\u064f\u0634\u0627\u0631\u0643 \u0628\u064a\u0646 \u0643\u0644 \u0627\u0644\u0645\u0624\u0633\u0633\u0627\u062a",
     },
   },
+  // The rich text editor is only worth photographing with something in it: a paragraph with a bold
+  // run, and a bullet list, so the artifact shows the editor's real state and not its empty one.
+  rich_text: {
+    blocks: [
+      {
+        kind: "paragraph",
+        spans: [
+          { text: "One price for the whole back office, ", bold: false, href: null },
+          { text: "no add-ons", bold: true, href: null },
+          { text: ".", bold: false, href: null },
+        ],
+      },
+      {
+        kind: "bullets",
+        items: [
+          { spans: [{ text: "Invoices and payments in one ledger", bold: false, href: null }] },
+          { spans: [{ text: "Only the modules your plan includes", bold: false, href: null }] },
+        ],
+      },
+    ],
+  },
 }
 
 const VIEWPORTS = {
