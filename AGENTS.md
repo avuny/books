@@ -293,6 +293,21 @@ Every bot writes with its own GitHub App identity: the App is `avuny-agent-00N`,
 - Small commits, tests alongside, agent-doc fixes in separate commits, as in the rest of this file.
 - Update PROGRESS and REGISTRY for the module you touched.
 
+- **Pushing: supply a token for your own App, and do not trust the remote URL.** A checkout can carry a `remote.origin.url` with a personal access token embedded in it, and those tokens are revoked. The push then fails with `remote: Invalid username or token. Password authentication is not supported for Git operations`, which reads like a permissions problem on the repository and is not one: the repository is fine and the credential in the URL is dead. Push to a clean URL with an installation token minted for your own App, kept out of the URL, out of the config and out of any output:
+
+  ```bash
+  # TOKEN comes from wherever your runtime keeps your App's installation token. Never echo it.
+  cat > /tmp/askpass.sh <<'SH'
+  #!/bin/sh
+  case "$1" in *Username*) echo x-access-token ;; *) echo "$GIT_TOKEN" ;; esac
+  SH
+  chmod 700 /tmp/askpass.sh
+  GIT_ASKPASS=/tmp/askpass.sh GIT_TOKEN="$TOKEN" GIT_TERMINAL_PROMPT=0 \
+    git -c credential.helper= push https://github.com/avuny/books.git HEAD:<branch>
+  ```
+
+  Do not fix a failing push by writing a new token into `remote.origin.url`: it lands in `.git/config` in plain text and the next bot inherits the same failure with a live secret in it. If a push is refused, read the remote first (`git remote get-url origin`) and the error second. Fetching is unaffected, so a read-only `git fetch` succeeding proves nothing about your push credential.
+
 ### Releases and prod
 - Only the release flow merges to `main` (see Releases and the pre-release migration check). It needs the owner's OK each time.
 - After every deploy, check the prod probe history (see Prod monitoring).
