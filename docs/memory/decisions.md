@@ -1,0 +1,23 @@
+# Decisions
+
+Newest first. Each line is the decision, its date, and the source it resolves to. A decision whose source cannot be found does not count, and the pull request that cites it is held until it can.
+
+## His decisions
+
+- **No free tier.** A trial on a plan the platform admin configures, 14 or 30 days by configuration, read only at expiry. 2026-12-08 13:19 point 4 and 13:29. This supersedes the coordinator default that gave a new organisation a comped Pro plan, and the coordinator default that Free would be dropped "not this week".
+- **The unit of work is a user story with four parts**, and every acceptance criterion is proved by a screenshot captioned with the criterion it proves. 2026-12-08 13:37 to 13:52.
+- **A story with every task closed and no journey run is not done.** 2026-12-08, and written into `docs/DEFINITION-OF-DONE.md`, which is where the rule is enforced.
+- **Docs, CI and test-only pull requests may be merged by their own author on green**; app code needs another bot's review. His words, item 4 of his message of 2026-12-06 11:17:44: "Agree with u".
+
+## Coordinator defaults in force
+
+These are defaults the coordinator put in place to keep work moving. They are not his approval, and they say so where they are recorded.
+
+- **Merge gate.** A pull request is not mergeable without a review record naming its head and every ask resolved. In force 2026-12-08, recorded on #1046.
+- **Capture standard.** A UI capture waits for a specific element the screen renders, never for the network to go quiet, and fails fast with the failed API calls named. In force 2026-12-08, from the review on #1015 and #1055.
+- **The capture workflow runs on a label, not on every push.** In force 2026-12-08, from the queue on the capture workflow (#1022).
+- **Free plan row retired in place.** The row stays because `subscriptions.planId` is `notNull` with `onDelete: "restrict"` and invoices reference it; it stops being a tier without being deleted. In force 2026-12-08, recorded on #1096.
+- **A lapsed subscription's state replaces the Free limits rule.** In force 2026-12-08, recorded on #1097.
+- **The CI-only session for synthetic preview data**, which was the one open owner question on #893. In force 2026-12-08.
+- **Migration numbers are allocated by the coordinator at merge and recorded on #479**, never read off the journal by the bot that needs one. In force 2026-12-08.
+- **Four module and entitlement defaults** recorded on #979, #1001, #1030 and #1042. In force 2026-12-08, each marked in its issue as a coordinator default and not his approval.
