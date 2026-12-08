@@ -125,6 +125,8 @@ After a reset to a new commit, run both generators before starting the app. Skip
 
 - **Test database settings (`docs/TESTING.md`, issue #284).** The compose test database stores its password with few SCRAM iterations so CI is fast. Never apply that to a dev, shared or production database, never publish the test ports beyond 127.0.0.1, and do not replace the production Neon HTTP driver in tests to gain speed without the user's decision.
 
+- **Joined columns need explicit output names (issues #1051, #1065).** A Drizzle select that takes the same column name (`name`, `code`, `symbol`) from two joined tables emits that name twice in the generated SQL. Give every column taken from a joined table an explicit output name with `.as("...")` (see `sidebar.repository.ts`, `inventory-adjustment.repository.ts`), so the SQL carries one unambiguous label per column and no consumer reading rows by label can mix tables up. A unit test with a fake repository cannot see this: prove joined selects with a real-database integration test through the actual join, and assert the generated SQL carries the aliases — that assertion is the regression test; the value assertions are shape coverage, since the mapped Drizzle/Neon path maps rows by position.
+
 ---
 
 ## Specs, plans, tests and tracking (read before starting a module)
