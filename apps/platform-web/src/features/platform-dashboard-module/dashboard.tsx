@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next"
 
-import { Alert, AlertDescription } from "@workspace/ui/components/alert"
+import { QueryError } from "@/components/query-status"
 import { Spinner } from "@workspace/ui/components/spinner"
 
 import { usePlatformDashboard } from "@/api"
@@ -37,9 +37,10 @@ export function Dashboard() {
     )
   if (query.isError || !d)
     return (
-      <Alert variant="destructive">
-        <AlertDescription>{t("dashboard.error")}</AlertDescription>
-      </Alert>
+      <QueryError
+        message={t("dashboard.error")}
+        onRetry={() => void query.refetch()}
+      />
     )
 
   const conversion =

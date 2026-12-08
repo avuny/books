@@ -5,6 +5,7 @@ import { ArrowDown, ArrowUp, Trash2 } from "lucide-react"
 import { parseApiError } from "@workspace/ui/lib/api-error"
 
 import { Alert, AlertDescription } from "@workspace/ui/components/alert"
+import { QueryError } from "@/components/query-status"
 import { Button } from "@workspace/ui/components/button"
 import { Checkbox } from "@workspace/ui/components/checkbox"
 import { Input } from "@workspace/ui/components/input"
@@ -77,13 +78,17 @@ export function SiteMatrix() {
         <h1 className="text-lg font-semibold text-foreground">
           {t("site.matrix.title")}
         </h1>
-        <Alert variant="destructive">
-          <AlertDescription>
-            {matrixQuery.isError
+        <QueryError
+          message={
+            matrixQuery.isError
               ? t("site.matrix.loadFailed")
-              : t("site.matrix.catalogFailed")}
-          </AlertDescription>
-        </Alert>
+              : t("site.matrix.catalogFailed")
+          }
+          onRetry={() => {
+            void matrixQuery.refetch()
+            void catalogQuery.refetch()
+          }}
+        />
       </div>
     )
   }

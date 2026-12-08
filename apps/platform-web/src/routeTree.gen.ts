@@ -33,6 +33,7 @@ import { Route as AuthedRolesIndexRouteImport } from './routes/_authed/roles/ind
 import { Route as AuthedSiteIndexRouteImport } from './routes/_authed/site/index'
 import { Route as AuthedSitePageIdRouteImport } from './routes/_authed/site/$pageId'
 import { Route as AuthedSiteMatrixRouteImport } from './routes/_authed/site/matrix'
+import { Route as AuthedSitePagesRouteImport } from './routes/_authed/site/pages'
 import { Route as AuthedSiteSettingsRouteImport } from './routes/_authed/site/settings'
 import { Route as AuthedSiteVersionsRouteImport } from './routes/_authed/site/versions'
 import { Route as AuthedSubscriptionsIndexRouteImport } from './routes/_authed/subscriptions/index'
@@ -163,6 +164,11 @@ const AuthedSiteMatrixRoute = AuthedSiteMatrixRouteImport.update({
   path: '/site/matrix',
   getParentRoute: () => AuthedRoute,
 } as any)
+const AuthedSitePagesRoute = AuthedSitePagesRouteImport.update({
+  id: '/site/pages',
+  path: '/site/pages',
+  getParentRoute: () => AuthedRoute,
+} as any)
 const AuthedSiteSettingsRoute = AuthedSiteSettingsRouteImport.update({
   id: '/site/settings',
   path: '/site/settings',
@@ -207,6 +213,7 @@ export interface FileRoutesByFullPath {
   '/plans/pricing': typeof AuthedPlansPricingRoute
   '/site/$pageId': typeof AuthedSitePageIdRoute
   '/site/matrix': typeof AuthedSiteMatrixRoute
+  '/site/pages': typeof AuthedSitePagesRoute
   '/site/settings': typeof AuthedSiteSettingsRoute
   '/site/versions': typeof AuthedSiteVersionsRoute
   '/users/$userId': typeof AuthedUsersUserIdRoute
@@ -238,6 +245,7 @@ export interface FileRoutesByTo {
   '/plans/pricing': typeof AuthedPlansPricingRoute
   '/site/$pageId': typeof AuthedSitePageIdRoute
   '/site/matrix': typeof AuthedSiteMatrixRoute
+  '/site/pages': typeof AuthedSitePagesRoute
   '/site/settings': typeof AuthedSiteSettingsRoute
   '/site/versions': typeof AuthedSiteVersionsRoute
   '/users/$userId': typeof AuthedUsersUserIdRoute
@@ -271,6 +279,7 @@ export interface FileRoutesById {
   '/_authed/plans/pricing': typeof AuthedPlansPricingRoute
   '/_authed/site/$pageId': typeof AuthedSitePageIdRoute
   '/_authed/site/matrix': typeof AuthedSiteMatrixRoute
+  '/_authed/site/pages': typeof AuthedSitePagesRoute
   '/_authed/site/settings': typeof AuthedSiteSettingsRoute
   '/_authed/site/versions': typeof AuthedSiteVersionsRoute
   '/_authed/users/$userId': typeof AuthedUsersUserIdRoute
@@ -304,6 +313,7 @@ export interface FileRouteTypes {
     | '/plans/pricing'
     | '/site/$pageId'
     | '/site/matrix'
+    | '/site/pages'
     | '/site/settings'
     | '/site/versions'
     | '/users/$userId'
@@ -335,6 +345,7 @@ export interface FileRouteTypes {
     | '/plans/pricing'
     | '/site/$pageId'
     | '/site/matrix'
+    | '/site/pages'
     | '/site/settings'
     | '/site/versions'
     | '/users/$userId'
@@ -367,6 +378,7 @@ export interface FileRouteTypes {
     | '/_authed/plans/pricing'
     | '/_authed/site/$pageId'
     | '/_authed/site/matrix'
+    | '/_authed/site/pages'
     | '/_authed/site/settings'
     | '/_authed/site/versions'
     | '/_authed/users/$userId'
@@ -564,6 +576,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedSiteMatrixRouteImport
       parentRoute: typeof AuthedRoute
     }
+    '/_authed/site/pages': {
+      id: '/_authed/site/pages'
+      path: '/site/pages'
+      fullPath: '/site/pages'
+      preLoaderRoute: typeof AuthedSitePagesRouteImport
+      parentRoute: typeof AuthedRoute
+    }
     '/_authed/site/settings': {
       id: '/_authed/site/settings'
       path: '/site/settings'
@@ -618,6 +637,7 @@ interface AuthedRouteChildren {
   AuthedPlansPricingRoute: typeof AuthedPlansPricingRoute
   AuthedSitePageIdRoute: typeof AuthedSitePageIdRoute
   AuthedSiteMatrixRoute: typeof AuthedSiteMatrixRoute
+  AuthedSitePagesRoute: typeof AuthedSitePagesRoute
   AuthedSiteSettingsRoute: typeof AuthedSiteSettingsRoute
   AuthedSiteVersionsRoute: typeof AuthedSiteVersionsRoute
   AuthedUsersUserIdRoute: typeof AuthedUsersUserIdRoute
@@ -648,6 +668,7 @@ const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedPlansPricingRoute: AuthedPlansPricingRoute,
   AuthedSitePageIdRoute: AuthedSitePageIdRoute,
   AuthedSiteMatrixRoute: AuthedSiteMatrixRoute,
+  AuthedSitePagesRoute: AuthedSitePagesRoute,
   AuthedSiteSettingsRoute: AuthedSiteSettingsRoute,
   AuthedSiteVersionsRoute: AuthedSiteVersionsRoute,
   AuthedUsersUserIdRoute: AuthedUsersUserIdRoute,
