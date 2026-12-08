@@ -386,3 +386,24 @@ A probe and an error-log pull watch prod. Setup, cadence and alert rules: `docs/
 ## Batches (always on)
 
 Every inventory-tracked item is batch-tracked (`is_batch_tracked` follows `is_inventory_tracked`; not a user choice). Receipts and opening stock create a batch (`<receipt number>-<lineNo>`, `BAT-...`). Outbound lines with no batch are split per batch by `allocateBatches` (`packages/contracts/src/stock-movement/batch-allocation.ts`): FEFO for expiry-tracked items, FIFO by receipt otherwise, one movement line per batch; a shortfall fails with insufficient stock (no negative stock for batch-tracked items). Costing stays on FIFO cost layers; batches only choose the physical lot. Existing stock moves into one `LEGACY` batch per item via `packages/db/scripts/backfill-legacy-batches/` (`run.ts dry-run | apply | rollback`); never run `apply` on production without the owner's OK. Design and decisions: `docs/proposals/batches-under-the-hood.md`.
+
+## Rules that stop a class of defect
+
+Three rules, each from a defect that shipped green. The long version of the first two lives in
+`docs/ops/ui-captures.md`; the third has no long version because the rule is the whole of it.
+
+- **Alias every column in a select that reads more than one table.** A join that selects `id`, `name`
+  or any other column from both sides returns duplicate column names, the driver keeps the last one,
+  and every field named after the first table silently holds the second table's value. #1051: the
+  sidebar returned one section per option for every tenant because `sidebarHeadings.id` and
+  `sidebarOptions.id` both came back as `id`. Alias with `.as()` so the two can never collide.
+- **Anything that reads through a repository join gets at least one test against a real database.**
+  A test double returns the shape the test hands it, so it cannot see a mapping defect between the
+  database and the shape. #1051 stayed green for exactly this reason.
+- **A filtered commit list is not evidence about what is in a repository.** `GET /commits?path=`
+  answers "which commits touched this path", and it can miss a merge that added a hundred files: it
+  said one commit had ever touched `apps/landing` when PR #331 had merged the whole Payload admin
+  there. When the question is what is in the tree, read the tree or the file.
+- **A capture waits for a specific element or a specific response, never for the network to be
+  quiet.** `waitForLoadState("networkidle")` never resolves on a page that polls, so it burns the
+  whole test timeout instead of failing (#1015).

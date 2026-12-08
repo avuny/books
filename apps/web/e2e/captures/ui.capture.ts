@@ -18,6 +18,13 @@ import { API_URL, WEB_URL, WEB_ROOT } from "../support/env.ts"
  */
 
 const OUT = resolve(WEB_ROOT, process.env.CAPTURE_OUT_DIR ?? "captures")
+
+/**
+ * A capture waits for a specific element, never for the network to go quiet: a screen that polls
+ * never goes idle, and `waitForLoadState("networkidle")` then burns the whole test timeout instead
+ * of failing (#1015, `docs/ops/ui-captures.md`).
+ */
+const READY_TIMEOUT_MS = 60_000
 const LOCALES = ["en", "ar"] as const
 const SCHEMES = ["light", "dark"] as const
 const VIEWPORTS = {
@@ -27,7 +34,13 @@ const VIEWPORTS = {
 
 /** The screens this app owns that a UI PR can change. Add one entry per screen worth reviewing. */
 const SCREENS = [
-  { slug: "dashboard", path: (orgId: string) => `/organization/${orgId}` },
+  {
+    slug: "dashboard",
+    path: (orgId: string) => `/organization/${orgId}`,
+    // The screen's own page heading, not the app shell: `#root > *` resolves as soon as React
+    // mounts and would photograph a skeleton (review on #1055).
+    ready: "h1",
+  },
 
   // The mode workspace screen (P5 #736): the application an organization is assigned, rendered as
   // a mode with its sections and destinations. A fresh organization has no application assigned
@@ -36,6 +49,7 @@ const SCREENS = [
   {
     slug: "workspace",
     path: (orgId: string) => `/organization/${orgId}/workspace`,
+    ready: "h1",
   },
   // Both module screens. `modules` is where a module is switched off, and the refusal is the thing
   // a reviewer has to see when an entitlement rule changes; `features` is the per-feature switches
@@ -43,10 +57,12 @@ const SCREENS = [
   {
     slug: "modules",
     path: (orgId: string) => `/organization/${orgId}/settings/modules`,
+    ready: "h1",
   },
   {
     slug: "features",
     path: (orgId: string) => `/organization/${orgId}/settings/features`,
+    ready: "h1",
   },
 ] as const
 
@@ -99,8 +115,12 @@ test("capture the tenant app", async () => {
         const page = await context.newPage()
         for (const screen of SCREENS) {
           const target = screen.path(organization.id)
-          await page.goto(`${WEB_URL}${target}`)
-          await page.waitForLoadState("networkidle")
+          await page.goto(`${WEB_URL}${target}`, { waitUntil: "load" })
+          // A specific element, never the network going quiet (see READY_TIMEOUT_MS above).
+          await page
+            .locator(screen.ready)
+            .first()
+            .waitFor({ state: "visible", timeout: READY_TIMEOUT_MS })
           await expectScreenRendered(page, screen.slug, target)
           // One frame of settle for fonts and the reduced-motion transitions to land.
           await page.waitForTimeout(400)
