@@ -1,12 +1,23 @@
 import { and, asc, eq, ilike, or, sql, type SQL } from "drizzle-orm"
 import {
+  POS_PIN_LOCKOUT_MINUTES,
+  POS_PIN_MAX_FAILED_ATTEMPTS,
+  POS_PIN_ORG_THROTTLE_WINDOW_MINUTES,
+  type PosPinStatus,
+} from "@avuny/contracts"
+import {
+  organizationPosPinThrottles,
+  organizationUserPosCredentials,
   organizationUsers,
   organizations,
   userIdentifiers,
+  users,
   type DB,
   type NewOrganizationUser,
   type Organization,
+  type OrganizationPosPinThrottle,
   type OrganizationUser,
+  type OrganizationUserPosCredential,
   type OrgMemberType,
   type Tx,
 } from "@avuny/db"
@@ -22,6 +33,12 @@ export type MemberWithPrimaryIdentifier = {
     type: "email" | "phone" | "username"
     value: string
   } | null
+}
+
+export type MemberWithOrganizationAndUser = {
+  membership: OrganizationUser
+  org: OrganizationSummary
+  userStatus: string
 }
 
 export type OrganizationUserWriteResult =
@@ -373,6 +390,259 @@ export function createOrganizationUserRepository({ db }: { db: DB }) {
             eq(organizationUsers.id, p.toId),
             eq(organizationUsers.type, "managed"),
             eq(organizationUsers.isActive, true)
+          )
+        )
+        .returning()
+      return row ?? null
+    },
+
+    /* ---------- POS PIN credentials & durable throttling ---------- */
+
+    async findMemberWithOrgAndUser(
+      orgId: string,
+      memberId: string,
+      tx?: Tx
+    ): Promise<MemberWithOrganizationAndUser | null> {
+      const [row] = await exec(tx)
+        .select({
+          membership: organizationUsers,
+          org: orgSummaryColumns,
+          userStatus: users.status,
+        })
+        .from(organizationUsers)
+        .innerJoin(organizations, eq(organizations.id, organizationUsers.orgId))
+        .innerJoin(users, eq(users.id, organizationUsers.userId))
+        .where(
+          and(
+            eq(organizationUsers.orgId, orgId),
+            eq(organizationUsers.id, memberId)
+          )
+        )
+        .limit(1)
+      return row ?? null
+    },
+
+    async findByOrgAndUserWithOrgAndUser(
+      orgId: string,
+      userId: string,
+      tx?: Tx
+    ): Promise<MemberWithOrganizationAndUser | null> {
+      const [row] = await exec(tx)
+        .select({
+          membership: organizationUsers,
+          org: orgSummaryColumns,
+          userStatus: users.status,
+        })
+        .from(organizationUsers)
+        .innerJoin(organizations, eq(organizations.id, organizationUsers.orgId))
+        .innerJoin(users, eq(users.id, organizationUsers.userId))
+        .where(
+          and(
+            eq(organizationUsers.orgId, orgId),
+            eq(organizationUsers.userId, userId)
+          )
+        )
+        .limit(1)
+      return row ?? null
+    },
+
+    async setPosPinEligibility(
+      orgId: string,
+      memberId: string,
+      isPosPinEligible: boolean,
+      tx?: Tx
+    ): Promise<OrganizationUser | null> {
+      const [row] = await exec(tx)
+        .update(organizationUsers)
+        .set({ isPosPinEligible })
+        .where(
+          and(
+            eq(organizationUsers.orgId, orgId),
+            eq(organizationUsers.id, memberId)
+          )
+        )
+        .returning()
+      return row ?? null
+    },
+
+    async findPosPinCredential(
+      orgId: string,
+      memberId: string,
+      tx?: Tx,
+      opts: { forUpdate?: boolean } = {}
+    ): Promise<OrganizationUserPosCredential | null> {
+      const query = exec(tx)
+        .select()
+        .from(organizationUserPosCredentials)
+        .where(
+          and(
+            eq(organizationUserPosCredentials.orgId, orgId),
+            eq(organizationUserPosCredentials.orgUserId, memberId)
+          )
+        )
+        .limit(1)
+      const [row] = await (opts.forUpdate ? query.for("update") : query)
+      return row ?? null
+    },
+
+    async upsertPosPinCredential(
+      orgId: string,
+      memberId: string,
+      values: {
+        status: PosPinStatus
+        pinHash: string | null
+        pinSalt: string | null
+        pinIterations?: number | null
+        enrolledAt?: Date | null
+        pinUpdatedAt?: Date | null
+        resetAt?: Date | null
+        resetByUserId?: string | null
+        revokedAt?: Date | null
+        revokedByUserId?: string | null
+        failedAttempts?: number
+        failureWindowStartedAt?: Date | null
+        lockedUntil?: Date | null
+      },
+      tx?: Tx
+    ): Promise<OrganizationUserPosCredential> {
+      const [row] = await exec(tx)
+        .insert(organizationUserPosCredentials)
+        .values({
+          orgId,
+          orgUserId: memberId,
+          ...values,
+        })
+        .onConflictDoUpdate({
+          target: organizationUserPosCredentials.orgUserId,
+          set: values,
+        })
+        .returning()
+      if (!row) {
+        throw new Error("POS PIN credential upsert returned no row")
+      }
+      return row
+    },
+
+    async findOrgPosPinThrottle(
+      orgId: string,
+      tx?: Tx
+    ): Promise<OrganizationPosPinThrottle | null> {
+      const [row] = await exec(tx)
+        .select()
+        .from(organizationPosPinThrottles)
+        .where(eq(organizationPosPinThrottles.orgId, orgId))
+        .limit(1)
+      return row ?? null
+    },
+
+    /**
+     * Atomically records a failed PIN attempt on both the membership credential row
+     * (rolling 15m window, locks for 15m at 5 failures) and the organization throttle row
+     * (rolling 15m window, throttles at 50 failures) inside the caller's transaction.
+     */
+    async recordPosPinFailureAtomic(
+      orgId: string,
+      memberId: string,
+      now: Date,
+      tx: Tx
+    ): Promise<{
+      credential: OrganizationUserPosCredential
+      justLocked: boolean
+      orgFailedAttempts: number
+    }> {
+      const memberWindowCutoff = new Date(
+        now.getTime() - POS_PIN_LOCKOUT_MINUTES * 60_000
+      )
+      const lockoutUntil = new Date(
+        now.getTime() + POS_PIN_LOCKOUT_MINUTES * 60_000
+      )
+
+      const [existing] = await tx
+        .select()
+        .from(organizationUserPosCredentials)
+        .where(
+          and(
+            eq(organizationUserPosCredentials.orgId, orgId),
+            eq(organizationUserPosCredentials.orgUserId, memberId)
+          )
+        )
+        .for("update")
+        .limit(1)
+
+      if (!existing) {
+        throw new Error("POS PIN credential not found during failure recording")
+      }
+
+      const windowExpired =
+        !existing.failureWindowStartedAt ||
+        existing.failureWindowStartedAt <= memberWindowCutoff
+      const nextFailures = windowExpired ? 1 : existing.failedAttempts + 1
+      const nextWindowStart = windowExpired
+        ? now
+        : existing.failureWindowStartedAt
+      const justLocked = nextFailures >= POS_PIN_MAX_FAILED_ATTEMPTS
+      const nextLockedUntil = justLocked ? lockoutUntil : existing.lockedUntil
+
+      const [updatedCred] = await tx
+        .update(organizationUserPosCredentials)
+        .set({
+          failedAttempts: nextFailures,
+          failureWindowStartedAt: nextWindowStart,
+          lockedUntil: nextLockedUntil,
+        })
+        .where(
+          and(
+            eq(organizationUserPosCredentials.orgId, orgId),
+            eq(organizationUserPosCredentials.orgUserId, memberId)
+          )
+        )
+        .returning()
+
+      const orgWindowCutoff = new Date(
+        now.getTime() - POS_PIN_ORG_THROTTLE_WINDOW_MINUTES * 60_000
+      )
+
+      const [orgThrottle] = await tx
+        .insert(organizationPosPinThrottles)
+        .values({
+          orgId,
+          failedAttempts: 1,
+          windowStartedAt: now,
+        })
+        .onConflictDoUpdate({
+          target: organizationPosPinThrottles.orgId,
+          set: {
+            failedAttempts: sql`case when ${organizationPosPinThrottles.windowStartedAt} is null or ${organizationPosPinThrottles.windowStartedAt} <= ${orgWindowCutoff} then 1 else ${organizationPosPinThrottles.failedAttempts} + 1 end`,
+            windowStartedAt: sql`case when ${organizationPosPinThrottles.windowStartedAt} is null or ${organizationPosPinThrottles.windowStartedAt} <= ${orgWindowCutoff} then ${now} else ${organizationPosPinThrottles.windowStartedAt} end`,
+          },
+        })
+        .returning()
+
+      return {
+        credential: updatedCred!,
+        justLocked,
+        orgFailedAttempts: orgThrottle?.failedAttempts ?? 1,
+      }
+    },
+
+    async clearPosPinFailures(
+      orgId: string,
+      memberId: string,
+      now: Date,
+      tx?: Tx
+    ): Promise<OrganizationUserPosCredential | null> {
+      const [row] = await exec(tx)
+        .update(organizationUserPosCredentials)
+        .set({
+          failedAttempts: 0,
+          failureWindowStartedAt: null,
+          lockedUntil: null,
+          lastVerifiedAt: now,
+        })
+        .where(
+          and(
+            eq(organizationUserPosCredentials.orgId, orgId),
+            eq(organizationUserPosCredentials.orgUserId, memberId)
           )
         )
         .returning()

@@ -14,6 +14,7 @@ const member = (o: Partial<OrganizationUser> = {}): OrganizationUser => ({
   type: "managed",
   username: "sara",
   isActive: true,
+  isPosPinEligible: false,
   lastAccessedAt: null,
   createdAt: new Date("2026-01-01T00:00:00Z"),
   updatedAt: new Date("2026-01-01T00:00:00Z"),

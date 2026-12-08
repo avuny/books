@@ -36,4 +36,38 @@ export const organizationUserErrorsHttpMap = {
     statusCode: 422,
     responseMessage: "The confirmation code does not match",
   },
+  ORGANIZATION_USER_POS_PIN_NOT_ELIGIBLE: {
+    statusCode: 403,
+    responseMessage: "This membership is not eligible to enroll a POS PIN",
+  },
+  ORGANIZATION_USER_POS_PIN_ALREADY_ENROLLED: {
+    statusCode: 409,
+    responseMessage: "A POS PIN is already enrolled for this membership",
+  },
+  ORGANIZATION_USER_POS_PIN_NOT_ENROLLED: {
+    statusCode: 409,
+    responseMessage: "No active POS PIN is enrolled for this membership",
+  },
+  ORGANIZATION_USER_POS_PIN_INVALID: {
+    statusCode: 401,
+    responseMessage: "The POS PIN is incorrect",
+  },
+  ORGANIZATION_USER_POS_PIN_LOCKED: {
+    statusCode: 423,
+    responseMessage: "Too many failed POS PIN attempts. Please try again later",
+  },
+  ORGANIZATION_USER_POS_PIN_ORG_THROTTLED: {
+    statusCode: 429,
+    responseMessage:
+      "Too many failed POS PIN attempts in this organization. Please try again later",
+  },
+  ORGANIZATION_USER_POS_PIN_INACTIVE_MEMBER: {
+    statusCode: 403,
+    responseMessage:
+      "Inactive memberships or suspended accounts cannot use a POS PIN",
+  },
+  ORGANIZATION_USER_POS_PIN_PORTAL_NOT_ALLOWED: {
+    statusCode: 403,
+    responseMessage: "Portal memberships cannot enroll a POS PIN",
+  },
 } as const satisfies Record<OrganizationUserErrorCode, ErrorMeta>

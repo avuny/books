@@ -73,6 +73,7 @@ export const envSchema = z
     OTP_RESEND_COOLDOWN: duration("60s"),
     OTP_MAX_SENDS_PER_HOUR: z.coerce.number().int().min(1).default(5),
     OTP_MAX_SENDS_PER_IP_PER_HOUR: z.coerce.number().int().min(1).default(20),
+    POS_PIN_PEPPER: z.string().min(32).optional(),
 
     // Sign-in throttling
     SIGNIN_MAX_FAILURES_PER_IDENTIFIER: z.coerce

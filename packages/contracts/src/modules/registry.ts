@@ -146,6 +146,13 @@ export const MODULES = {
       join: { event: "joined" },
       change_username: { event: "username_changed" },
       change_roles: { event: "roles_changed" },
+      pos_pin_eligibility_changed: { event: "pos_pin_eligibility_changed" },
+      pos_pin_enrolled: { event: "pos_pin_enrolled" },
+      pos_pin_changed: { event: "pos_pin_changed" },
+      pos_pin_reset: { event: "pos_pin_reset" },
+      pos_pin_revoked: { event: "pos_pin_revoked" },
+      pos_pin_verification_failed: { event: "pos_pin_verification_failed" },
+      pos_pin_locked: { event: "pos_pin_locked" },
     },
   },
   organization_invitation: {
