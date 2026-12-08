@@ -13,6 +13,21 @@ export function returnableBaseQty(deliveredBaseQty: string, returnedBaseQty: str
   return isPositiveQty(left) ? left : "0"
 }
 
+/**
+ * The shape every quantity in the API carries: the stored numeric text, six decimals. The returnable
+ * view used to mix a stored `"4.000000"` with a computed `"4"` in the same object, and a client
+ * comparing them as strings cannot (#825).
+ */
+export function storedQty(qty: string): string {
+  const trimmed = qty.trim()
+  if (trimmed === "") return "0.000000"
+  const negative = trimmed.startsWith("-")
+  const [wholeRaw, fracRaw = ""] = (negative ? trimmed.slice(1) : trimmed).split(".")
+  const whole = wholeRaw === "" ? "0" : wholeRaw
+  const frac = (fracRaw + "000000").slice(0, 6)
+  return `${negative ? "-" : ""}${whole}.${frac}`
+}
+
 /** True when `requested` fits in what is still returnable. */
 export function fitsReturnable(requestedBaseQty: string, returnable: string): boolean {
   return cmpQty(requestedBaseQty, returnable) <= 0

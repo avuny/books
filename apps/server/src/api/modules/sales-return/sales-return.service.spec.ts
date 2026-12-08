@@ -202,7 +202,7 @@ describe("formatSalesReturnNumber (R39)", () => {
 describe("attributeIssuedBatches", () => {
   it("gives a line split across batches both batches with what each issued", () => {
     const got = attributeIssuedBatches(
-      [{ id: "dl1", lineNo: 1, baseQuantity: "10" }],
+      [{ id: "dl1", lineNo: 1, itemId: "i1", baseQuantity: "10" }],
       [
         { id: "m1", lineNo: 1, itemId: "i1", batchId: "b1", quantity: "4" },
         { id: "m2", lineNo: 2, itemId: "i1", batchId: "b2", quantity: "3" },
@@ -218,8 +218,8 @@ describe("attributeIssuedBatches", () => {
   it("walks several delivery lines in order", () => {
     const got = attributeIssuedBatches(
       [
-        { id: "dl1", lineNo: 1, baseQuantity: "4" },
-        { id: "dl2", lineNo: 2, baseQuantity: "6" },
+        { id: "dl1", lineNo: 1, itemId: "i1", baseQuantity: "4" },
+        { id: "dl2", lineNo: 2, itemId: "i2", baseQuantity: "6" },
       ],
       [
         { id: "m1", lineNo: 1, itemId: "i1", batchId: "b1", quantity: "4" },
@@ -230,9 +230,26 @@ describe("attributeIssuedBatches", () => {
     expect(got.get("dl2")).toEqual([{ batchId: "b2", issuedBaseQty: "6" }])
   })
 
+  it("never attributes another item's movement line to a line (#825)", () => {
+    // Item B's movement line comes first in the delivery's own movement, so a single cursor across
+    // the whole delivery consumes it for item A's line and names B's batch on A.
+    const got = attributeIssuedBatches(
+      [
+        { id: "dl1", lineNo: 1, itemId: "i1", baseQuantity: "4" },
+        { id: "dl2", lineNo: 2, itemId: "i2", baseQuantity: "6" },
+      ],
+      [
+        { id: "m1", lineNo: 1, itemId: "i2", batchId: "b2", quantity: "6" },
+        { id: "m2", lineNo: 2, itemId: "i1", batchId: "b1", quantity: "4" },
+      ]
+    )
+    expect(got.get("dl1")).toEqual([{ batchId: "b1", issuedBaseQty: "4" }])
+    expect(got.get("dl2")).toEqual([{ batchId: "b2", issuedBaseQty: "6" }])
+  })
+
   it("gives an untracked line no batches", () => {
     const got = attributeIssuedBatches(
-      [{ id: "dl1", lineNo: 1, baseQuantity: "5" }],
+      [{ id: "dl1", lineNo: 1, itemId: "i1", baseQuantity: "5" }],
       [{ id: "m1", lineNo: 1, itemId: "i1", batchId: null, quantity: "5" }]
     )
     expect(got.get("dl1")).toEqual([])
@@ -408,12 +425,12 @@ describe("returnable", () => {
     const res: any = await svc.returnable(ACTOR, ORG, "d1")
     expect(res.success).toBe(true)
     expect(res.data.lines[0]).toMatchObject({
-      deliveredBaseQty: "10",
-      returnedBaseQty: "4",
-      returnableBaseQty: "6",
+      deliveredBaseQty: "10.000000",
+      returnedBaseQty: "4.000000",
+      returnableBaseQty: "6.000000",
       defaultWarehouseId: "wh1",
       defaultLocationId: "loc1",
-      batches: [{ batchId: "b1", batchNumber: "B-1", issuedBaseQty: "6" }],
+      batches: [{ batchId: "b1", batchNumber: "B-1", issuedBaseQty: "6.000000" }],
     })
   })
 
