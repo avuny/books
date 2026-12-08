@@ -2,10 +2,12 @@
 
 Status: design for review, no code.
 
-**Decision Q8: option 1, approved by the owner on 2026-12-06.** The approval is recorded at #162 comment
-7447402068 and mirrored at #479 comment 7447402940, and the date is the record's own: those messages are dated
-2026-12-06 in the record, which is still 2026-12-05 in UTC. The conditions listed in section 3 are this
-design's own requirements, derived from option 1; they are not a quotation from the owner.
+**Decision Q8: option 1.** It is the decision in force: the schema and the posting below implement it, and it is
+what #840 and #841 merged on. The approval's source is unverified and under the owner's review, which is #1030
+and not something this document settles. The record it rests on is #162 comment 7447402068, mirrored at #479
+comment 7447402940; those messages are dated 2026-12-06 in the record, which is still 2026-12-05 in UTC. The
+conditions listed in section 3 are this design's own requirements, derived from option 1; they are not a
+quotation from the owner.
 
 This document is how option 1 is done, what already exists, and how each of those requirements is covered and
 tested.
