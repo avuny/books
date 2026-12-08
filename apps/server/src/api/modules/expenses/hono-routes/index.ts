@@ -10,6 +10,7 @@ import { submitExpenseClaimRoute } from "./submit-expense-claim.route.js"
 import { decideExpenseClaimRoute } from "./decide-expense-claim.route.js"
 import { cancelExpenseClaimRoute } from "./cancel-expense-claim.route.js"
 import { reimburseExpenseClaimRoute } from "./reimburse-expense-claim.route.js"
+import { repostExpenseClaimPostingRoute } from "./repost-expense-claim-posting.route.js"
 import { createExpenseAdvanceRoute } from "./create-expense-advance.route.js"
 import { listExpenseAdvancesRoute } from "./list-expense-advances.route.js"
 import { getExpenseAdvanceRoute } from "./get-expense-advance.route.js"
@@ -20,6 +21,7 @@ import { cancelExpenseAdvanceRoute } from "./cancel-expense-advance.route.js"
 import { giveExpenseAdvanceRoute } from "./give-expense-advance.route.js"
 import { settleExpenseAdvanceRoute } from "./settle-expense-advance.route.js"
 import { recoverExpenseAdvanceRoute } from "./recover-expense-advance.route.js"
+import { repostExpenseAdvancePostingRoute } from "./repost-expense-advance-posting.route.js"
 import { createExpenseLoanRoute } from "./create-expense-loan.route.js"
 import { listExpenseLoansRoute } from "./list-expense-loans.route.js"
 import { getExpenseLoanRoute } from "./get-expense-loan.route.js"
@@ -28,6 +30,7 @@ import { submitExpenseLoanRoute } from "./submit-expense-loan.route.js"
 import { decideExpenseLoanRoute } from "./decide-expense-loan.route.js"
 import { cancelExpenseLoanRoute } from "./cancel-expense-loan.route.js"
 import { disburseExpenseLoanRoute } from "./disburse-expense-loan.route.js"
+import { repostExpenseLoanPostingRoute } from "./repost-expense-loan-posting.route.js"
 import { listExpenseLoanInstallmentsRoute } from "./list-expense-loan-installments.route.js"
 import { createExpenseCategoryRoute } from "./create-expense-category.route.js"
 import { listExpenseCategoriesRoute } from "./list-expense-categories.route.js"
@@ -48,6 +51,7 @@ export const createExpensesRoutes = (deps: RouteDeps) => {
   router.route("/", decideExpenseClaimRoute(deps))
   router.route("/", cancelExpenseClaimRoute(deps))
   router.route("/", reimburseExpenseClaimRoute(deps))
+  router.route("/", repostExpenseClaimPostingRoute(deps))
   router.route("/", createExpenseAdvanceRoute(deps))
   router.route("/", listExpenseAdvancesRoute(deps))
   router.route("/", getExpenseAdvanceRoute(deps))
@@ -58,6 +62,7 @@ export const createExpensesRoutes = (deps: RouteDeps) => {
   router.route("/", giveExpenseAdvanceRoute(deps))
   router.route("/", settleExpenseAdvanceRoute(deps))
   router.route("/", recoverExpenseAdvanceRoute(deps))
+  router.route("/", repostExpenseAdvancePostingRoute(deps))
   router.route("/", createExpenseLoanRoute(deps))
   router.route("/", listExpenseLoansRoute(deps))
   router.route("/", getExpenseLoanRoute(deps))
@@ -66,6 +71,7 @@ export const createExpensesRoutes = (deps: RouteDeps) => {
   router.route("/", decideExpenseLoanRoute(deps))
   router.route("/", cancelExpenseLoanRoute(deps))
   router.route("/", disburseExpenseLoanRoute(deps))
+  router.route("/", repostExpenseLoanPostingRoute(deps))
   router.route("/", listExpenseLoanInstallmentsRoute(deps))
   router.route("/", createExpenseCategoryRoute(deps))
   router.route("/", listExpenseCategoriesRoute(deps))
