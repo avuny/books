@@ -360,7 +360,7 @@ export async function backfillStarterFeatures(
     .where(and(eq(warehouses.type, "physical"), eq(warehouses.isSystem, false)))
     .groupBy(warehouses.orgId)
     .having(sql`count(*) > 1`)
-  let switchesInserted = 0
+  let switchOrgs: string[] = []
   if (multi.length > 0) {
     const added = await db
       .insert(organizationFeatures)
@@ -375,16 +375,26 @@ export async function backfillStarterFeatures(
         target: [organizationFeatures.orgId, organizationFeatures.featureKey],
       })
       .returning({ orgId: organizationFeatures.orgId })
-    switchesInserted = added.length
+    switchOrgs = added.map((a) => a.orgId)
   }
   let orgsRecomputed = 0
   if (
-    (entitlementsInserted > 0 || switchesInserted > 0) &&
+    (entitlementsInserted > 0 || switchOrgs.length > 0) &&
     options.recompute !== false
   ) {
-    const orgs = await db.select({ id: organizations.id }).from(organizations)
-    for (const o of orgs) {
-      await recomputeEntitlements(db, o.id, { cause: "plan_backfill" })
+    // Only the organizations this change actually touches (#1031). A plan-entitlement insert can
+    // reach any organization on that plan, so that path still walks them all. A multi-warehouse
+    // switch insert touches exactly the organizations whose switch row was added, and walking
+    // every organization for it made a real-database test time out on the shared integration
+    // database, where the organization count grows with every test file that runs.
+    const orgIds =
+      entitlementsInserted > 0
+        ? (await db.select({ id: organizations.id }).from(organizations)).map(
+            (o) => o.id
+          )
+        : [...new Set(switchOrgs)]
+    for (const orgId of orgIds) {
+      await recomputeEntitlements(db, orgId, { cause: "plan_backfill" })
       orgsRecomputed += 1
     }
   }

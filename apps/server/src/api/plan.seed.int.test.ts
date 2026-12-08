@@ -4,8 +4,23 @@ import {
   SYSTEM_PLANS,
   systemPlanEntitlements,
 } from "@avuny/contracts/entitlement"
-import { planEntitlements, planVersions, plans, sql } from "@avuny/db"
-import { createTestApp } from "./test-support/index.js"
+import {
+  organizationActivityLogs,
+  organizationFeatures,
+  planEntitlements,
+  planVersions,
+  plans,
+  sql,
+  subscriptions,
+  warehouses,
+} from "@avuny/db"
+import { recomputeEntitlements } from "@avuny/entitlements"
+import {
+  createTestApp,
+  createUserWithOrganization,
+  type TestApp,
+} from "./test-support/index.js"
+import { seedStage } from "./test-support/seed-stage.js"
 import {
   backfillDefaultPlan,
   backfillStarterFeatures,
@@ -15,8 +30,9 @@ import {
 
 describe("syncSystemPlans (real database)", () => {
   let db: typeof import("./db.js").db
+  let app: TestApp["app"]
   beforeAll(async () => {
-    await createTestApp()
+    app = (await createTestApp()).app
     db = (await import("./db.js")).db
   })
 
@@ -130,9 +146,14 @@ describe("syncSystemPlans (real database)", () => {
     expect(flagged.map((p) => p.code)).toEqual(["free"])
   })
 
+  // Each seed call is wrapped in `seedStage` (#1031): the vitest timeout says only that the test
+  // took 30 s, so a slow run now names the stage that was slow instead of leaving the next person
+  // to work out whether the database, a lock or the seed itself was the problem.
   it("backfills starter features once and does not re-add one an admin removed", async () => {
-    await syncSystemPlans(db)
-    await backfillStarterFeatures(db, { recompute: false })
+    await seedStage("syncSystemPlans", () => syncSystemPlans(db))
+    await seedStage("backfillStarterFeatures (first call)", () =>
+      backfillStarterFeatures(db, { recompute: false })
+    )
     const key = "feature.multi_unit"
     const free = await modulesOf("free")
     expect(free.rows.find((r) => r.key === key)?.value).toBe(true)
@@ -145,16 +166,93 @@ describe("syncSystemPlans (real database)", () => {
           eq(planEntitlements.key, key)
         )
       )
-    const again = await backfillStarterFeatures(db)
+    const again = await seedStage("backfillStarterFeatures (second call)", () =>
+      backfillStarterFeatures(db)
+    )
     expect(again.entitlementsInserted).toBe(0)
     expect(
       (await modulesOf("free")).rows.find((r) => r.key === key)
     ).toBeUndefined()
   })
 
+  // The review ask on #1031 (011, head 4352038): the switch-only branch had no test at all. One
+  // organization gets a second physical warehouse, so the seed's multi-warehouse switch insert has
+  // exactly one row to add. The recompute that insert triggers has to reach that organization and
+  // leave the other one alone, or an organization silently keeps entitlements from before its
+  // second warehouse existed and no test would notice.
+  it("recomputes the organizations a multi-warehouse switch insert touched, and only those (#1031)", async () => {
+    await seedStage("syncSystemPlans", () => syncSystemPlans(db))
+    // Settle the plan side first, so the call under test is the switch-only path: with nothing left
+    // to insert on the plans, the switch insert is the only thing that can ask for a recompute.
+    await seedStage("backfillStarterFeatures (plan side)", () =>
+      backfillStarterFeatures(db, { recompute: false })
+    )
+
+    const { org: twoWarehouses } = await createUserWithOrganization(app)
+    const { org: oneWarehouse } = await createUserWithOrganization(app)
+    // Both organizations go on Pro: multi-warehouse is entitled there and off until the owner
+    // switches it on, so the switch insert is a real change to the snapshot and the recompute it
+    // triggers leaves the audit row this test asserts on.
+    const [pro] = await db.select().from(plans).where(eq(plans.code, "pro"))
+    for (const org of [twoWarehouses, oneWarehouse]) {
+      await db
+        .insert(subscriptions)
+        .values({ orgId: org.id, planId: pro!.id, status: "active" })
+      await seedStage("recomputeEntitlements (test setup)", () =>
+        recomputeEntitlements(db, org.id, { cause: "test_setup" })
+      )
+    }
+    // A new organization is seeded with one physical non-system warehouse ("WH"), so only the first
+    // organization needs a second one to enter the switch path.
+    await db.insert(warehouses).values({
+      orgId: twoWarehouses.id,
+      code: "WH2",
+      name: "Second warehouse",
+      type: "physical",
+    })
+
+    const summary = await seedStage("backfillStarterFeatures (switch only)", () =>
+      backfillStarterFeatures(db)
+    )
+    expect(summary.entitlementsInserted).toBe(0)
+
+    const switchesOf = async (orgId: string) =>
+      db
+        .select({ enabled: organizationFeatures.enabled })
+        .from(organizationFeatures)
+        .where(
+          and(
+            eq(organizationFeatures.orgId, orgId),
+            eq(organizationFeatures.featureKey, "feature.multi_warehouse")
+          )
+        )
+    expect(await switchesOf(twoWarehouses.id)).toEqual([{ enabled: true }])
+    expect(await switchesOf(oneWarehouse.id)).toEqual([])
+
+    // The audit row is what a recompute writes, so this is the assertion that the recompute reached
+    // one organization and not the other. `orgsRecomputed` is not pinned exactly because the
+    // integration database is shared: another organization could take the same path in this call.
+    const recomputesOf = async (orgId: string) =>
+      db
+        .select({ id: organizationActivityLogs.id })
+        .from(organizationActivityLogs)
+        .where(
+          and(
+            eq(organizationActivityLogs.orgId, orgId),
+            eq(organizationActivityLogs.action, "entitlement.recomputed"),
+            sql`${organizationActivityLogs.metadata} ->> 'cause' = 'plan_backfill'`
+          )
+        )
+    expect(await recomputesOf(twoWarehouses.id)).toHaveLength(1)
+    expect(await recomputesOf(oneWarehouse.id)).toEqual([])
+    expect(summary.orgsRecomputed).toBeGreaterThanOrEqual(1)
+  })
+
   it("backfills CRM and HR into Pro and Max once, never into Free", async () => {
-    await syncSystemPlans(db)
-    await backfillStarterModules(db, { recompute: false })
+    await seedStage("syncSystemPlans", () => syncSystemPlans(db))
+    await seedStage("backfillStarterModules", () =>
+      backfillStarterModules(db, { recompute: false })
+    )
     for (const code of ["pro", "max"]) {
       const { rows } = await modulesOf(code)
       expect(rows.find((r) => r.key === "module.crm")?.value).toBe(true)
