@@ -155,7 +155,7 @@ export function SiteMatrix() {
               <TableHead />
             </TableRow>
           </TableHeader>
-          <TableBody className="max-sm:block">
+          <TableBody className="max-sm:block max-sm:space-y-2 max-sm:[&_tr:last-child]:border">
             {rows.map((row, index) => (
               <TableRow
                 key={row.catalogKey}
