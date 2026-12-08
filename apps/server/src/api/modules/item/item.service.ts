@@ -308,6 +308,17 @@ export function createItemService(deps: ItemServiceDeps) {
             openingLines = normalized.lines
           }
 
+          // A request may not ask for a batch flag the tracking rule overrides (#824).
+          const requestedBatch = rules.checkRequestedBatchFlag(
+            { isBatchTracked: input.isBatchTracked },
+            {
+              isInventoryTracked: input.isInventoryTracked ?? false,
+              isBatchTracked: input.isInventoryTracked ?? false,
+              isExpiryTracked: input.isExpiryTracked ?? false,
+            }
+          )
+          if (requestedBatch) return fromViolation(requestedBatch)
+
           const unit = await resolveUnit(orgId, source, tx)
           if (isFailure(unit)) return unit
 
@@ -543,6 +554,11 @@ export function createItemService(deps: ItemServiceDeps) {
 
           const trackingViolation = rules.checkTracking(rules.effectiveTracking(current, input))
           if (trackingViolation) return fromViolation(trackingViolation)
+          const requestedBatch = rules.checkRequestedBatchFlag(
+            input,
+            rules.effectiveTracking(current, input)
+          )
+          if (requestedBatch) return fromViolation(requestedBatch)
 
           // The unit mode, base unit and collection never change on update (U0). Only a migration does.
           const unitChange = rules.pickUnitChange(current, input)

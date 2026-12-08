@@ -5,6 +5,7 @@ import {
   checkDeletable,
   checkLock,
   checkNoActiveBom,
+  checkRequestedBatchFlag,
   checkTracking,
   checkUnitUpdate,
   modeOfSource,
@@ -128,5 +129,27 @@ describe("unit lock on update (U0)", () => {
   it("the mode follows the unit field that was sent", () => {
     expect(modeOfSource({ kind: "base", baseUnitId: "u" })).toBe("single")
     expect(modeOfSource({ kind: "collection", collectionId: "c" })).toBe("collection")
+  })
+})
+
+describe("requested batch flag (#824)", () => {
+  const stocked = { isInventoryTracked: true, isBatchTracked: true, isExpiryTracked: false }
+  const loose = { isInventoryTracked: false, isBatchTracked: false, isExpiryTracked: false }
+
+  it("refuses isBatchTracked: false on a stocked item instead of overriding it", () => {
+    const violation = checkRequestedBatchFlag({ isBatchTracked: false }, stocked)
+    expect(violation?.error).toBe("ITEM_BATCH_TRACKING_FOLLOWS_INVENTORY")
+  })
+
+  it("accepts the flag the rule would store", () => {
+    expect(checkRequestedBatchFlag({ isBatchTracked: true }, stocked)).toBeNull()
+  })
+
+  it("leaves a non-stocked item alone", () => {
+    expect(checkRequestedBatchFlag({ isBatchTracked: false }, loose)).toBeNull()
+  })
+
+  it("says nothing when the request does not mention the flag", () => {
+    expect(checkRequestedBatchFlag({}, stocked)).toBeNull()
   })
 })
