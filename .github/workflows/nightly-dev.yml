@@ -21,6 +21,7 @@ concurrency:
 permissions:
   contents: read
   actions: write
+  issues: write
 
 jobs:
   dispatch:
@@ -28,7 +29,51 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Dispatch tests.yml on dev
+      - name: Dispatch tests.yml on dev and wait for it
+        id: suite
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow run tests.yml --ref dev --repo "${{ github.repository }}"
+        run: |
+          set -euo pipefail
+          before=$(gh run list --workflow tests.yml --branch dev --limit 1 \
+            --json databaseId --jq '.[0].databaseId // 0')
+          gh workflow run tests.yml --ref dev --repo "${{ github.repository }}"
+          run_id=""
+          for _ in $(seq 1 30); do
+            sleep 10
+            run_id=$(gh run list --workflow tests.yml --branch dev --limit 1 \
+              --json databaseId --jq '.[0].databaseId // empty')
+            if [ -n "$run_id" ] && [ "$run_id" != "$before" ]; then break; fi
+          done
+          if [ -z "$run_id" ]; then
+            echo "the dispatched run never appeared in the API" >&2
+            exit 1
+          fi
+          echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
+          gh run watch "$run_id" --exit-status --repo "${{ github.repository }}"
+
+      # A nightly nobody reads is not a check. The suite runs at 02:00 UTC, so the result has to be
+      # waiting somewhere a person or a bot looks at first thing, not only on the Actions tab.
+      - name: Open an issue and post it on Fleet Sync when the nightly fails
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ steps.suite.outputs.run_id }}
+        run: |
+          set -euo pipefail
+          repo="${{ github.repository }}"
+          run_id="${RUN_ID:-}"
+          if [ -z "$run_id" ]; then
+            url="$repo/actions/workflows/nightly-dev.yml"
+            failing="the dispatch step failed before a run was recorded"
+          else
+            url="https://github.com/$repo/actions/runs/$run_id"
+            failing=$(gh run view "$run_id" --repo "$repo" --json jobs \
+              --jq '[.jobs[] | select(.conclusion == "failure") | .name] | join(", ")')
+          fi
+          body=$(printf 'The nightly full suite failed on `dev`.\n\nRun: %s\n\nFailing jobs: %s\n\nThe nightly opens this issue so a red run is read the next morning instead of going red quietly. Close it once the cause is fixed; the next nightly opens a new one.\n' "$url" "${failing:-not reported}")
+          issue=$(gh issue create --repo "$repo" \
+            --title "Nightly dev suite failed: $(date -u +%Y-%m-%d)" \
+            --label bug --body "$body")
+          gh issue comment 479 --repo "$repo" \
+            --body "Nightly dev full suite failed: $issue"

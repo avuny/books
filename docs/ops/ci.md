@@ -28,6 +28,12 @@ is each fine and wrong together surfaces within a day instead of at the next rel
 dispatches `tests.yml` with `ref: dev` rather than checking dev out itself. `workflow_dispatch` is
 the one event `GITHUB_TOKEN` can raise that still starts a workflow.
 
+## A red nightly reaches someone
+
+The nightly dispatches `tests.yml` on `dev` and then waits for that run (`gh run watch --exit-status`), so its own job is green only when the suite is. When the run fails it opens an issue titled `Nightly dev suite failed: <date>`, labelled `bug`, with the run link and the names of the failing jobs, and comments that issue on Fleet Sync #479, which the coordinator reads at the start of every pass. If the dispatch step itself fails before a run exists, the same issue opens with the workflow link instead.
+
+That is the price of the trade above: a push to `dev` no longer runs the e2e shard matrix, so the nightly is the only place the full matrix runs against `dev`. The trade is worth making only because a red nightly lands where someone reads it the next morning. If that arrangement is ever dropped, the trade has to be revisited rather than left implicit.
+
 ## What was measured before the change
 
 `tests.yml` ran 411 times on 2026-12-07, 65 of them pushes to `dev` (counted from the API with
