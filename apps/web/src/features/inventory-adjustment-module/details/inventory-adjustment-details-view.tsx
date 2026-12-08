@@ -32,6 +32,7 @@ import { Skeleton } from "@workspace/ui/components/skeleton"
 import { InventoryAdjustmentStatusBadge } from "../components"
 import { StatusProgress } from "@workspace/ui/blocks/ui/status-progress"
 import { ADJUSTMENT_PROGRESS_STEPS, adjustmentProgress } from "../lib/status-progress"
+import { formatDateOnly } from "../lib/format-date"
 import type {
   InventoryAdjustmentDto,
   InventoryAdjustmentStatus,
@@ -218,7 +219,7 @@ export function InventoryAdjustmentDetailsView({
               <span className="flex items-center gap-1">
                 <Calendar className="size-3.5" />
                 <span>
-                  {copy.date}: {adjustment.date}
+                  {copy.date}: {formatDateOnly(adjustment.date)}
                 </span>
               </span>
               {adjustment.warehouseName && (
@@ -392,7 +393,7 @@ export function InventoryAdjustmentDetailsView({
             <div className="flex items-center justify-between border-b border-border/60 pb-2">
               <span className="text-muted-foreground">{copy.date}</span>
               <span className="font-medium tabular-nums text-foreground">
-                {adjustment.date}
+                {formatDateOnly(adjustment.date)}
               </span>
             </div>
 
