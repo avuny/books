@@ -1,0 +1,140 @@
+name: Merge gate
+
+# A pull request is not mergeable on dev unless a review record exists on the head being merged and
+# every ask on it is resolved. The rule is enforced here rather than by the person merging, because
+# etiquette failed sixteen times in one night and again this morning on fourteen open pull requests.
+#
+# A record counts when it is either a formal review whose commit_id is the head, or a comment in the
+# house review style that names the head's short sha. A review on an older head does not count, which
+# is the rebase rule made mechanical.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, edited]
+  pull_request_review:
+    types: [submitted, dismissed]
+  issue_comment:
+    types: [created, edited, deleted]
+
+concurrency:
+  group: merge-gate-${{ github.event.pull_request.number || github.event.issue.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: read
+  issues: read
+
+jobs:
+  gate:
+    name: Merge gate
+    if: github.event_name != 'issue_comment' || github.event.issue.pull_request
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check the review record on the head
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { owner, repo } = context.repo
+            const number =
+              context.payload.pull_request?.number ?? context.payload.issue?.number
+            const { data: pr } = await github.rest.pulls.get({
+              owner, repo, pull_number: number,
+            })
+
+            if (pr.draft) {
+              core.info(`#${number} is a draft, the gate does not apply.`)
+              return
+            }
+
+            const head = pr.head.sha
+            const short = head.slice(0, 8)
+            const author = pr.user.login
+
+            const { data: reviews } = await github.rest.pulls.listReviews({
+              owner, repo, pull_number: number, per_page: 100,
+            })
+            const { data: comments } = await github.rest.issues.listComments({
+              owner, repo, issue_number: number, per_page: 100,
+            })
+
+            // A formal review counts only when it was submitted against the head being merged.
+            const formal = reviews.filter(
+              (r) =>
+                r.user.login !== author &&
+                ['APPROVED', 'COMMENTED', 'CHANGES_REQUESTED'].includes(r.state) &&
+                r.commit_id === head
+            )
+
+            // A comment record counts when it is not the author's and it names this head.
+            const houseStyle = /^\s*\*\*Bot-\d{3} review/im
+            const commentRecords = comments.filter(
+              (c) =>
+                c.user.login !== author &&
+                houseStyle.test(c.body || '') &&
+                (c.body || '').includes(short)
+            )
+
+            const records = [
+              ...formal.map((r) => ({
+                who: r.user.login,
+                body: r.body || '',
+                blocking: r.state === 'CHANGES_REQUESTED',
+                approved: r.state === 'APPROVED',
+              })),
+              ...commentRecords.map((c) => ({
+                who: c.user.login,
+                body: c.body || '',
+                blocking: false,
+                approved: /(^|\n)\s*Review:\s*approved/i.test(c.body || ''),
+              })),
+            ]
+
+            if (records.length === 0) {
+              core.setFailed(
+                `No review record on head ${short}. A pull request merges only after someone other ` +
+                  `than ${author} has reviewed this exact head: either a formal review, or a comment ` +
+                  `in the house review style that names head ${short}. If the head moved after a ` +
+                  `review, the review is void and has to be redone on the new head.`
+              )
+              return
+            }
+
+            const blocking = records.filter((r) => r.blocking)
+            if (blocking.length > 0) {
+              core.setFailed(
+                `Changes requested on head ${short} by ${blocking.map((r) => r.who).join(', ')}. ` +
+                  `Resolve the review and have it re-submitted on the head that merges.`
+              )
+              return
+            }
+
+            const unchecked = records.flatMap((r) =>
+              (r.body.match(/^\s*[-*]\s*\[ \]\s*(.+)$/gm) || []).map(
+                (line) => `${r.who}: ${line.replace(/^\s*[-*]\s*\[ \]\s*/, '').trim()}`
+              )
+            )
+            if (unchecked.length > 0) {
+              core.setFailed(
+                `Unresolved asks on head ${short}:\n- ${unchecked.join('\n- ')}\n\n` +
+                  `Either answer them in a new review record on this head, or drop them from the record ` +
+                  `with the reason. An ask that is not a blocker does not belong on the record as a task.`
+              )
+              return
+            }
+
+            const approved = records.some((r) => r.approved)
+            if (!approved) {
+              core.setFailed(
+                `A review record exists on head ${short} but none of them approves it. Add a ` +
+                  `"Review: approved" line to the record, or submit an approving review, once the ` +
+                  `asks are settled.`
+              )
+              return
+            }
+
+            core.info(
+              `#${number} head ${short}: reviewed by ${records.map((r) => r.who).join(', ')}, no ` +
+                `unresolved asks, approved.`
+            )
