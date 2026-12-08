@@ -1,0 +1,34 @@
+name: Nightly full suite on dev
+
+# The full matrix on a pull request proves one branch, and the smoke run on a dev push proves that
+# branch again after the merge. Neither proves two merges are correct together: each can pass on
+# its own and the pair can still be wrong, and the next release is the worst moment to find that.
+#
+# A scheduled workflow runs from the default branch's copy of the file, and its `github.ref` is
+# main, so this cannot check dev out and call it the suite under test. It dispatches `tests.yml`
+# with `ref: dev` instead. `workflow_dispatch` is the one event `GITHUB_TOKEN` can raise that still
+# starts a workflow.
+
+on:
+  schedule:
+    - cron: "0 2 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  dispatch:
+    name: Dispatch the full suite on dev
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Dispatch tests.yml on dev
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run tests.yml --ref dev --repo "${{ github.repository }}"
