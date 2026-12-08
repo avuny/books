@@ -13,7 +13,6 @@ function SalesInvoicesPage() {
   const { orgId } = Route.useParams()
   const navigate = useNavigate()
   const { t } = useTranslation("sales-invoice")
-  const { t: tPos } = useTranslation("pos-sale")
   return (
     <SalesInvoiceList
       orgId={orgId}
@@ -22,8 +21,13 @@ function SalesInvoicesPage() {
           <Button variant="outline" onClick={() => navigate({ to: "/organization/$orgId/sales-invoices/reports", params: { orgId } })}>
             {t("ui.reports.open")}
           </Button>
-          <Button onClick={() => navigate({ to: "/organization/$orgId/pos-sales/new", params: { orgId } })}>
-            {tPos("ui.newSale")}
+          {/* Quick sale is its own flow, so it keeps its own labelled entry (#952). */}
+          <Button variant="outline" onClick={() => navigate({ to: "/organization/$orgId/pos-sales/new", params: { orgId } })}>
+            {t("ui.quickSale")}
+          </Button>
+          {/* An invoice is raised from a sales order, which is where the invoice action lives. */}
+          <Button onClick={() => navigate({ to: "/organization/$orgId/sales-orders", params: { orgId } })}>
+            {t("ui.create")}
           </Button>
         </div>
       }

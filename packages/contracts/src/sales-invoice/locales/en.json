@@ -175,6 +175,8 @@
         "tooMuch": "A quantity is more than is left to bill.",
         "invalid": "Quantities must be positive numbers."
       }
-    }
+    },
+    "create": "Create invoice",
+    "quickSale": "Quick sale"
   }
 }
