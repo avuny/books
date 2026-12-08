@@ -109,7 +109,7 @@ test("capture the back office", async () => {
       for (const type of SITE_BLOCK_TYPES) {
         const block = await page.request.post(
           `${API_URL}/api/platform-site/pages/${seededPageId}/blocks`,
-          { data: { type, ...(SEED_BLOCK_DATA[type] ?? {}) } }
+          { data: { type, data: SEED_BLOCK_DATA[type] ?? {} } }
         )
         if (!block.ok()) {
           throw new Error(
