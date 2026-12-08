@@ -29,6 +29,7 @@ Per task, and again for the story:
 3. **Checks green on that same head.** A green board from an earlier head is the failure the merge gate exists to catch.
 4. **The evidence line on the issue:** a link a reader can open. A screenshot you inspected yourself, a record you created, or a test that fails without the change. A summary in a comment is not evidence.
 5. **If it changes a rule, the rule and its source are in the same pull request,** with the owner's words and the question they answered, so a numbered answer can be checked.
+6. **The issue is closed by the merge, or the pull request says in one sentence why it is not.** A pull request that completes an issue uses the closing keyword, so the merge closes the issue and nobody has to remember to. A pull request that only advances an issue says what remains and who owns it. An issue still open after the fix has merged is a false count, and a false count is how 39 was reported this morning when the answer was 35.
 
 [FLEET-STATUS.md](./FLEET-STATUS.md) is reflected from the issues by the coordinator and no bot edits it, because a shared table edited in every pull request conflicts on the second merge, every time.
 
@@ -52,6 +53,7 @@ The click-through that proves the story works, **run end to end and proved by sc
 
 - Every task green and the journey never run.
 - A closed issue with no evidence line.
+- An issue left open after the merge that fixed it. The count then reports work that is already done, and every number built on it is wrong.
 - A merged pull request whose review record names an older head.
 - A test that passes without the change. Break the thing first, watch it fail, then fix it.
 - A screenshot of a different screen, a different state, or a different language than the one claimed.
