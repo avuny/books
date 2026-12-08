@@ -330,6 +330,14 @@ export type SiteRollbackRequest = z.infer<typeof SiteRollbackRequestSchema>
 /** The editor's pre-flight: every rule issue on the current draft, without publishing it. */
 export const SitePublishCheckSchema = z.object({
   issues: z.array(SitePublishIssueSchema),
+  /**
+   * The hash publishing this draft would produce (#1028). The panel names what will change by
+   * showing the live hash moving to this one, and it cannot compute the hash itself: the snapshot
+   * is assembled on the server from the rows the editor wrote.
+   */
+  contentHash: z.string().length(64),
+  /** How many pages would go live with this publish. */
+  pageCount: z.number().int().nonnegative(),
 })
 
 export type SitePublishCheck = z.infer<typeof SitePublishCheckSchema>

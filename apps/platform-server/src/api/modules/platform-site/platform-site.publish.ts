@@ -298,8 +298,15 @@ export async function assembleSiteCandidate(db: DB): Promise<SiteAssembly> {
 
 /** Run the landing rules against the current draft without publishing it. */
 export async function checkSite(db: DB): Promise<SitePublishCheck> {
-  const { candidate } = await assembleSiteCandidate(db)
-  return { issues: validateSiteCandidate(candidate) }
+  const { candidate, snapshotInput } = await assembleSiteCandidate(db)
+  // The same snapshot the publish would write, so the panel can name the hash it would produce
+  // rather than asking the operator to publish to find out (#1028).
+  const { hash } = buildSiteSnapshot(snapshotInput)
+  return {
+    issues: validateSiteCandidate(candidate),
+    contentHash: hash,
+    pageCount: candidate.pages.length,
+  }
 }
 
 /**

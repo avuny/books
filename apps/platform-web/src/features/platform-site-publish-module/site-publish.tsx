@@ -15,6 +15,7 @@ import { Label } from "@workspace/ui/components/label"
 import { Spinner } from "@workspace/ui/components/spinner"
 
 import { useCurrentAdmin } from "@/features/platform-auth-module"
+import { publishGateState, type PublishGateState } from "./publish-gate"
 import {
   getPlatformListSiteVersionsQueryKey,
   usePlatformCheckSitePublish,
@@ -40,6 +41,9 @@ export function SitePublishPanel() {
 
   const [reason, setReason] = useState("")
   const [issues, setIssues] = useState<SitePublishIssue[] | null>(null)
+  const [confirm, setConfirm] = useState<
+    Extract<PublishGateState, { kind: "confirm" }> | null
+  >(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [rollbackOf, setRollbackOf] = useState<SiteVersionSummary | null>(null)
@@ -56,7 +60,17 @@ export function SitePublishPanel() {
       onSuccess: (response) => {
         setError(null)
         setNotice(null)
-        setIssues(response.data?.issues ?? [])
+        const gate = publishGateState(
+          response.data ?? { issues: [], contentHash: "", pageCount: 0 },
+          published?.contentHash ?? null
+        )
+        if (gate.kind === "issues") {
+          setIssues(gate.issues)
+          setConfirm(null)
+          return
+        }
+        setIssues([])
+        setConfirm(gate)
       },
       onError: (cause) => setError(parseApiError(cause).message ?? "Request failed"),
     },
@@ -68,6 +82,7 @@ export function SitePublishPanel() {
         const result = response.data
         setError(null)
         setIssues(null)
+        setConfirm(null)
         setReason("")
         setNotice(
           result?.changed
@@ -78,6 +93,7 @@ export function SitePublishPanel() {
       },
       onError: (cause) => {
         setNotice(null)
+        setConfirm(null)
         setError(parseApiError(cause).message ?? "Request failed")
       },
     },
@@ -150,26 +166,20 @@ export function SitePublishPanel() {
           />
         </div>
         <div className="flex gap-2">
+          {/* Publishing runs the pre-flight first, so the check is part of this path rather than
+              a button beside it that gates nothing (#1028). Nothing is published until the
+              confirmation below is accepted. */}
           <Button
             type="button"
             size="sm"
-            variant="outline"
-            disabled={check.isPending}
+            disabled={!canPublish || check.isPending || publish.isPending}
             onClick={() => check.mutate()}
           >
-            {check.isPending ? t("site.publish.checking") : t("site.publish.check")}
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            disabled={!canPublish || publish.isPending}
-            onClick={() =>
-              publish.mutate({
-                data: reason.trim() ? { reason: reason.trim() } : {},
-              })
-            }
-          >
-            {publish.isPending ? t("site.publish.publishing") : t("site.publish.publish")}
+            {check.isPending
+              ? t("site.publish.checking")
+              : publish.isPending
+                ? t("site.publish.publishing")
+                : t("site.publish.publish")}
           </Button>
         </div>
         {issues !== null ? (
@@ -194,6 +204,49 @@ export function SitePublishPanel() {
               </AlertDescription>
             </Alert>
           )
+        ) : null}
+        {confirm !== null ? (
+          <section className="space-y-2 rounded-md border p-3">
+            <h2 className="text-sm font-semibold">
+              {t("site.publish.confirmTitle")}
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              {t("site.publish.confirmPages", { count: confirm.pageCount })}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {confirm.liveHash === null
+                ? t("site.publish.confirmFirstPublish")
+                : t("site.publish.confirmHash", {
+                    from: confirm.liveHash.slice(0, 12),
+                    to: confirm.contentHash.slice(0, 12),
+                  })}
+            </p>
+            <div className="flex gap-2">
+              <Button
+                type="button"
+                size="sm"
+                disabled={publish.isPending}
+                onClick={() =>
+                  publish.mutate({
+                    data: reason.trim() ? { reason: reason.trim() } : {},
+                  })
+                }
+              >
+                {publish.isPending
+                  ? t("site.publish.publishing")
+                  : t("site.publish.confirm")}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                disabled={publish.isPending}
+                onClick={() => setConfirm(null)}
+              >
+                {t("site.publish.cancel")}
+              </Button>
+            </div>
+          </section>
         ) : null}
       </section>
 

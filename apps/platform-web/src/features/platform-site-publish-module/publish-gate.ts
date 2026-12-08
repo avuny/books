@@ -1,0 +1,34 @@
+import type {
+  SitePublishCheck,
+  SitePublishIssue,
+} from "@avuny/contracts/platform-admin"
+
+/**
+ * What the publish button should do once the pre-flight has run (#1028).
+ *
+ * Publishing runs the check as part of its own path rather than beside it, so the panel never
+ * asks for a confirmation on a draft the API would refuse. A clean draft is still not published
+ * on one click: the operator confirms what changes, which is the page count and the hash moving
+ * from the live version to the one this publish would write.
+ */
+export type PublishGateState =
+  | { kind: "issues"; issues: SitePublishIssue[] }
+  | {
+      kind: "confirm"
+      contentHash: string
+      pageCount: number
+      liveHash: string | null
+    }
+
+export function publishGateState(
+  check: SitePublishCheck,
+  liveHash: string | null
+): PublishGateState {
+  if (check.issues.length > 0) return { kind: "issues", issues: check.issues }
+  return {
+    kind: "confirm",
+    contentHash: check.contentHash,
+    pageCount: check.pageCount,
+    liveHash,
+  }
+}
