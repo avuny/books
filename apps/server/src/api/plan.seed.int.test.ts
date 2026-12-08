@@ -6,6 +6,7 @@ import {
 } from "@avuny/contracts/entitlement"
 import { planEntitlements, planVersions, plans, sql } from "@avuny/db"
 import { createTestApp } from "./test-support/index.js"
+import { seedStage } from "./test-support/seed-stage.js"
 import {
   backfillDefaultPlan,
   backfillStarterFeatures,
@@ -130,9 +131,14 @@ describe("syncSystemPlans (real database)", () => {
     expect(flagged.map((p) => p.code)).toEqual(["free"])
   })
 
+  // Each seed call is wrapped in `seedStage` (#1031): the vitest timeout says only that the test
+  // took 30 s, so a slow run now names the stage that was slow instead of leaving the next person
+  // to work out whether the database, a lock or the seed itself was the problem.
   it("backfills starter features once and does not re-add one an admin removed", async () => {
-    await syncSystemPlans(db)
-    await backfillStarterFeatures(db, { recompute: false })
+    await seedStage("syncSystemPlans", () => syncSystemPlans(db))
+    await seedStage("backfillStarterFeatures (first call)", () =>
+      backfillStarterFeatures(db, { recompute: false })
+    )
     const key = "feature.multi_unit"
     const free = await modulesOf("free")
     expect(free.rows.find((r) => r.key === key)?.value).toBe(true)
@@ -145,7 +151,9 @@ describe("syncSystemPlans (real database)", () => {
           eq(planEntitlements.key, key)
         )
       )
-    const again = await backfillStarterFeatures(db)
+    const again = await seedStage("backfillStarterFeatures (second call)", () =>
+      backfillStarterFeatures(db)
+    )
     expect(again.entitlementsInserted).toBe(0)
     expect(
       (await modulesOf("free")).rows.find((r) => r.key === key)
@@ -153,8 +161,10 @@ describe("syncSystemPlans (real database)", () => {
   })
 
   it("backfills CRM and HR into Pro and Max once, never into Free", async () => {
-    await syncSystemPlans(db)
-    await backfillStarterModules(db, { recompute: false })
+    await seedStage("syncSystemPlans", () => syncSystemPlans(db))
+    await seedStage("backfillStarterModules", () =>
+      backfillStarterModules(db, { recompute: false })
+    )
     for (const code of ["pro", "max"]) {
       const { rows } = await modulesOf(code)
       expect(rows.find((r) => r.key === "module.crm")?.value).toBe(true)
