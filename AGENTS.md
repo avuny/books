@@ -337,6 +337,8 @@ Never put into an issue or PR comment, an issue or PR body, a commit message, or
 
 Cite the time and the comment that records the decision instead: "his verified message, 2026-12-06 11:17:44 EET, recorded on #162 comment 7447402068". A citation that cannot be given without a number is not given. Editing an existing comment or file to remove a number is expected; the substance of the decision stays.
 
+What makes a comment usable as that record is that it reproduces his words, not who posted it. A post from the shared fleet account that quotes him, as #162 comment 7447402068 quotes the two messages it cites, is a record. A post from that account which only says a decision exists is the fleet's write-up of it, and is cited as a write-up wherever it appears, never as "his verified message". The check is the same for both: open the record and look for his words in it.
+
 ### When in doubt
 Comment on the issue and wait for the owner or the owning bot. For a question to Khaled or a blocker, post it on #479 (Fleet Sync) with your recommended answer. A comment is cheaper than a merge conflict or a wrong release.
 

@@ -18,7 +18,7 @@ Pinned issue #479 holds every blocker, question for Khaled and cross-bot depende
 
 ## No personal contact details in anything written to the repo
 
-Rule from the owner, relayed by Main 2026-12-06 23:21 EET. Cite an owner decision as **his verified message, <date and time EET>**, plus the issue or comment that records it. No phone number (his or anyone else's, plain digits, `+20…`, or a `from_handle`), no message id that decodes to one (every WhatsApp `wamid` carries the sender's number in its base64 prefix, so no `wamid` and no base64 segment of one), no email address or other personal contact detail. If a citation cannot be given without a number, it is not given. Removing a number from an existing comment or file is expected; the substance stays. Full rule: "No personal contact details in anything written to the repo" in `AGENTS.md`.
+Rule from the owner, relayed by Main 2026-12-06 23:21 EET. Cite an owner decision as **his verified message, <date and time EET>**, plus the issue or comment that records it. No phone number (his or anyone else's, plain digits, `+20…`, or a `from_handle`), no message id that decodes to one (every WhatsApp `wamid` carries the sender's number in its base64 prefix, so no `wamid` and no base64 segment of one), no email address or other personal contact detail. If a citation cannot be given without a number, it is not given. A shared-account comment is usable as the record only when it reproduces his words; one that merely says a decision exists is the fleet's write-up and is cited as such. Removing a number from an existing comment or file is expected; the substance stays. Full rule: "No personal contact details in anything written to the repo" in `AGENTS.md`.
 
 ## Planning and issue delivery
 
