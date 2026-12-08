@@ -49,6 +49,15 @@ Where relevant:
 - Idempotency, reversal, transfer and reconciliation invariants hold.
 - No floats or independent mutable balances.
 
+### Statutory figures and declared numbers
+
+Before you settle a question yourself, ask one thing: **does the value it moves reach a return, a filing or a summary a person would sign?** If it does, it is not the reviewer's to decide, however sound the reasoning. Raise it as an owner question with the options and what each does to the declared number, and say which period the effect lands in. A rounding edge that never leaves the ledger is the reviewer's. One that lands on a VAT return is his.
+
+Two things follow for the implementation:
+
+- **Name the period.** Both readings of a tax-rounding question usually move the same money between periods. A note that says "reduced input tax" without saying which period carries it gets rebuilt twice.
+- **The accountant confirms it before it counts as settled.** That is the owner's rule, and a report a person signs is exactly what the rule is for. Merging the code is not the same as settling the figure.
+
 ### API and contracts
 - Contracts-first schemas and locale/error parity.
 - Route operationId uniqueness and correct response/error schemas.
