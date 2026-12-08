@@ -16,6 +16,17 @@ describe("i18n", () => {
     )
   })
 
+  it("renders the module in-use heading with a real apostrophe and no placeholder", async () => {
+    await i18n.changeLanguage("en")
+    expect(i18n.t("modules.inUseHeading", { ns: "organization" })).toBe(
+      "This module can't be switched off yet."
+    )
+    await i18n.changeLanguage("ar")
+    expect(i18n.t("modules.inUseHeading", { ns: "organization" })).toBe(
+      "لا يمكن إيقاف هذه الوحدة بعد."
+    )
+  })
+
   it("translates auth keys in user namespace", async () => {
     await i18n.changeLanguage("en")
     expect(i18n.t("auth.signIn.title", { ns: "user" })).toBe("Welcome back")

@@ -32,6 +32,12 @@ export interface ModuleRefusal {
   code: string
   /** The dependency to enable first, or the enabled dependent to switch off first. */
   module?: string
+  /**
+   * Why the module itself said no (#979), one sentence per fact it reported. Only a
+   * `MODULE_IN_USE` refusal carries these; the page shows them beside the switch rather than
+   * swallowing the answer.
+   */
+  blockers?: { code: string; message: string }[]
 }
 
 export function useModuleData(orgId: string) {
@@ -67,12 +73,20 @@ export function useModuleActions(orgId: string) {
         const body = (
           err as {
             response?: {
-              data?: { code?: string; module?: string }
+              data?: {
+                code?: string
+                module?: string
+                blockers?: { code: string; message: string }[]
+              }
             }
           }
         ).response?.data
         if (!body?.code) throw err
-        return { code: body.code, module: body.module }
+        return {
+          code: body.code,
+          module: body.module,
+          blockers: body.blockers,
+        }
       }
     },
   }

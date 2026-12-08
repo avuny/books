@@ -303,8 +303,9 @@
     "intro": "Switch the parts of the product this organization uses. A module your plan does not include shows as locked.",
     "error": "Could not load the modules.",
     "lockedHint": "Not included in your plan.",
-    "blockedBy": "Switch {{module}} on first.",
-    "refused": "The server refused that switch.",
+    "blockedBy": "Switch {module} on first.",
+    "refused": "This module cannot be switched off right now.",
+    "inUseHeading": "This module can't be switched off yet.",
     "state": {
       "locked": "Locked"
     }
