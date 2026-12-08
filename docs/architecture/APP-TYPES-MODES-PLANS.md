@@ -1,0 +1,76 @@
+# App types, app modes and plans
+
+| | |
+|---|---|
+| Status | Canonical model statement. Three questions are open and marked OPEN; nothing here is an implementation order |
+| Owner statement | WhatsApp, 2026-12-08 13:19 EET, his verified message |
+| Agrees with | [Business Applications ADR](../decisions/ADR-2026-12-05-business-applications.md), [product suites are independent from sidebar sections](../decisions/ADR-2026-12-06-product-suites-vs-sidebar-sections.md), [modular multi-industry platform](../modules/MODULAR-MULTI-INDUSTRY-PLATFORM.md), [plan module](../modules/plan/SPEC.md) |
+
+**Read this before you change anything that decides which modules an organization can use, what its navigation shows, or what its plan allows.** It does not replace the specifications it links; where they disagree with this page, this page carries the owner's own words and they are the detail. It changes no seeded catalog, no admin configuration and no published version.
+
+## 1. The owner's statement, 8 December 2026
+
+His message opened with the reason this page exists: "I hope this structure could be saved as high priority so it can then build on them because I already said that many time but agents forget".
+
+> 1. There will be app type : ERP, GYM, dental clinic..etc
+> 2. There will be app mode(we discussed)
+> 3. In platform dashboard saas admin configures what app modes assign to app type (example saas admin may assign all app modes (which include all suites and modules) to ERP and assign hr and crm and Gym mode(gym mode will include its suite and modules later) ...etc
+> 4. There is no free tier but there is trial (may be 14 or 30 depends on the configuration in platform admin)
+> 5. The plans specify the limits matrix of each
+
+He asked whether it was clear. It agrees with the decisions of 5 and 6 December in section 3. One seam is open in section 4, and two consequences in sections 5 and 6.
+
+## 2. The objects, and where each one is recorded
+
+| Object | What it decides | Recorded in |
+|---|---|---|
+| **App type** | Which market the platform is sold into: ERP, gym, dental clinic and the rest. Point 1 | Nothing yet. No app type exists in the repository: no table, no contract, no admin screen. It is the one new object in his statement |
+| **App mode** | The workspace a user works in, such as sales or POS, and what navigation that workspace shows. Points 2 and 3 | [Business Applications ADR](../decisions/ADR-2026-12-05-business-applications.md) BA-D3 and BA-D5, and the published compositions in [Business Applications SPEC](../modules/business-applications/SPEC.md). The older foundation is [app modes](../modules/app-modes/) |
+| **Suite (product module)** | The commercial unit a plan sells. Point 3 counts suites inside a mode | [Product suites are independent from sidebar sections](../decisions/ADR-2026-12-06-product-suites-vs-sidebar-sections.md), `packages/contracts/src/modules/` |
+| **Application module** | A code-owned, seeded, user-visible capability with a route, permissions and a readiness state | [Business Applications SPEC](../modules/business-applications/SPEC.md), `packages/contracts/src/app-catalog/` |
+| **Plan** | The catalog tier: what it includes, what it limits, what it costs and its trial length. Point 5 | [Plan module](../modules/plan/SPEC.md) |
+| **Subscription** | An organization's instance of a plan and its state, trialing or active | [Subscription module](../modules/subscription/SPEC.md) |
+
+Four of these look alike and are not. Resource modules, product modules, application modules and sidebar sections are distinguished in the 6 December ADR, and mode access is a navigation capability only, not a permission and not an entitlement.
+
+## 3. What is already settled
+
+- **Including a module in a Business Application grants no entitlement, subscription feature or permission** (BA-D4, owner decision 2026-12-05, #737 comment 7434701932). A module being visible in a mode is not an organization being entitled to use it.
+- **`access:mode` is a navigation capability** (BA-D5). Every API still enforces permissions and entitlements on its own.
+- **An organization may hold more than one Business Application, exactly one primary** (BA-D2). That is what lets a gym run gym modules and accounting without a second tenant.
+- **Only modules that are implemented and ready are exposed** (BA-D7), and gym, dental and other industries wait for their domain work (BA-D8). Point 3's "gym mode will include its suite and modules later" is the same statement.
+- **Modes are configured by the platform administrator** (BA-D3), and code catalog updates never overwrite admin configuration or published versions (BA-D11). Point 3 is that, plus one thing that does not exist yet: assigning modes to an app type.
+- **Industry presets are onboarding recommendations**, not applications, entitlements or permissions ([multi-industry platform](../modules/MODULAR-MULTI-INDUSTRY-PLATFORM.md)).
+- **A plan is versioned once it has subscribers**, so changing what a plan includes does not silently change what an existing organization has ([plan module](../modules/plan/SPEC.md)).
+
+## 4. OPEN: which object grants a module
+
+His 5 December answer (BA-D4) says that including a module in an application grants no entitlement. Read with the plan module, that puts the grant in the plan. Point 5 says "the plans specify the limits matrix of each", which reads as limits only, and would leave the mode as the thing that grants, since a mode "includes all suites and modules".
+
+**Coordinator recommendation, recorded as a recommendation and not as his decision:** the plan grants modules and features; the app mode decides which of the granted modules appear in navigation and on the dashboard.
+
+Why: BA-D4 is his own answer from 5 December; entitlements already resolve from the plan (`packages/entitlements`); a mode is presentation and `access:mode` is navigation-only (BA-D5); and one grant point means an organization cannot gain a module by being assigned a mode.
+
+**Do not implement either reading until he answers.**
+
+## 5. OPEN: the trial
+
+- Which plan a trial is a trial of, when one app type can carry several modes.
+- Whether the 14 or 30 days is platform configuration, as point 4 says, or per plan, as `trialDays` on the plan record does today. Both exist in the repository and nothing says which wins.
+- What an organization becomes when the trial ends. His constraint: whatever it becomes, it must not lose data.
+
+## 6. OPEN: the Free plan, which point 4 contradicts
+
+Point 4 says there is no free tier. Three places still describe one:
+
+- [Plan module](../modules/plan/SPEC.md): the plan `code` slug list starts at `free`, "Every new organization starts on the Free plan with no trial period", and "Free plan limits are enforced immediately".
+- [Subscription module](../modules/subscription/SPEC.md): an organization on the Free plan has no subscription record, so the absence of an active subscription is what makes an organization Free.
+- [SaaS architecture progress](../modules/saas-architecture/PROGRESS.md): question Q4 recorded the answer "Everyone sees the full product first, then lands on a limited free plan, nobody loses data".
+
+Either those are superseded by 8 December, or the earlier answer stands and point 4 described the path for a new organization that has not started a trial. This page does not settle it and changes no seeded plan data. Whichever way it goes, those three files are the ones to update, in one bounded change.
+
+## 7. How to use this page
+
+- A bot citing a plan, module, app type or app mode decision cites this page or the owner's message it quotes, never a summary of either.
+- A new decision about these objects is recorded here in the same pull request that acts on it, not in a module `PROGRESS.md` and not only in an issue comment.
+- An open item stays open until the owner answers. A coordinator recommendation is labelled as one, so nobody implements it as settled.
