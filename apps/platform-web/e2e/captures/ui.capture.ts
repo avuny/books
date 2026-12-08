@@ -6,6 +6,7 @@ import { SITE_BLOCK_DEFAULTS, SITE_BLOCK_TYPES } from "@avuny/contracts/platform
 
 import { CAPTURE_ADMIN } from "./credentials.ts"
 import { totpCode } from "./totp.ts"
+import { CAPTURE_API_URL, seedDocument } from "./seeds.ts"
 
 /**
  * Screenshots of the back office for the UI review rule (2026-12-03, #479).
@@ -18,7 +19,7 @@ import { totpCode } from "./totp.ts"
 
 const APP_URL = process.env.PLATFORM_WEB_URL ?? "http://localhost:5274"
 // The API is its own origin here, and the seeding below has to talk to it rather than to the app.
-const API_URL = process.env.PLATFORM_API_URL ?? "http://localhost:8788"
+const API_URL = CAPTURE_API_URL
 const OUT = resolve(process.cwd(), "captures")
 
 /**
@@ -26,59 +27,6 @@ const OUT = resolve(process.cwd(), "captures")
  * only (Q22), but these are content fields for a bilingual product, so the artifact has to show the
  * Arabic inputs holding Arabic text and laid out right to left rather than two empty boxes.
  */
-/**
- * The settings document the settings screen reads. Seeded for the same reason the page is: an empty
- * form proves the screen renders, not that it loads what was saved, and the three lists only show
- * their move and remove controls once they hold something. Both locales carry text because these are
- * content fields for a bilingual product (the admin app itself is English only, Q22).
- */
-const SEED_SETTINGS = {
-  version: 1,
-  brand: {
-    name: { en: "Avuny", ar: "\u0623\u0641\u0648\u0646\u064a" },
-    tagline: {
-      en: "One price for the whole back office.",
-      ar: "\u0633\u0639\u0631 \u0648\u0627\u062d\u062f \u0644\u0643\u0644 \u0623\u0639\u0645\u0627\u0644\u0643.",
-    },
-  },
-  contact: {
-    email: "hello@avuny.example",
-    phone: "+20 100 000 0000",
-    address: {
-      en: "12 Nile Street, Giza",
-      ar: "\u0661\u0662 \u0634\u0627\u0631\u0639 \u0627\u0644\u0646\u064a\u0644\u060c \u0627\u0644\u062c\u064a\u0632\u0629",
-    },
-  },
-  social: [{ platform: "x", url: "https://x.com/avuny" }],
-  navigation: [
-    { label: { en: "Plans", ar: "\u0627\u0644\u062e\u0637\u0637" }, href: "/plans" },
-  ],
-  footer: {
-    note: {
-      en: "Avuny. All rights reserved.",
-      ar: "\u0623\u0641\u0648\u0646\u064a. \u062c\u0645\u064a\u0639 \u0627\u0644\u062d\u0642\u0648\u0642 \u0645\u062d\u0641\u0648\u0638\u0629.",
-    },
-    columns: [
-      {
-        heading: { en: "Product", ar: "\u0627\u0644\u0645\u0646\u062a\u062c" },
-        links: [
-          { label: { en: "Plans", ar: "\u0627\u0644\u062e\u0637\u0637" }, href: "/plans" },
-        ],
-      },
-    ],
-  },
-  defaultSeo: {
-    title: {
-      en: "Avuny: the whole back office, one price",
-      ar: "\u0623\u0641\u0648\u0646\u064a: \u0643\u0644 \u0627\u0644\u0639\u0645\u0644 \u0627\u0644\u062e\u0644\u0641\u064a \u0628\u0633\u0639\u0631 \u0648\u0627\u062d\u062f",
-    },
-    description: {
-      en: "Modules, plans and invoices, set up once and shared by every organization.",
-      ar: "\u0648\u062d\u062f\u0627\u062a \u0648\u062e\u0637\u0637 \u0648\u0641\u0648\u0627\u062a\u064a\u0631\u060c \u062a\u064f\u0636\u0628\u0637 \u0645\u0631\u0629 \u0648\u0627\u062d\u062f\u0629.",
-    },
-    ogImageUrl: null,
-  },
-} as const
 
 const SEED_BLOCK_DATA: Record<string, Record<string, unknown>> = {
   hero: {
@@ -197,16 +145,9 @@ test("capture the back office", async () => {
       }
     }
 
-    // Seed the settings document too, so the settings screen is captured holding real values in both
-    // locales instead of eight empty pairs, and the three ordered lists show their controls.
-    const seededSettings = await page.request.put(`${API_URL}/api/platform-site/settings/site`, {
-      data: { data: SEED_SETTINGS },
-    })
-    if (!seededSettings.ok()) {
-      throw new Error(
-        `could not seed the site settings: ${seededSettings.status()} ${await seededSettings.text()}`
-      )
-    }
+    // The settings document, so the settings screen is captured holding real values in both locales
+    // instead of eight empty pairs and the three ordered lists show their controls.
+    await seedDocument(page.request, "siteSettings")
 
     // Seed two comparison rows for the same reason: the matrix capture showed its empty state, which
     // says nothing about the rows, their controls or the order. The keys come from the catalog because
@@ -246,6 +187,13 @@ test("capture the back office", async () => {
     if (!planEditorHref) {
       throw new Error("no plan link on the plans list, so the plan editor cannot be captured")
     }
+
+    // The marketing copy sits on the plan's draft version, so the screen can only be photographed
+    // holding text once that plan has some. Without this the capture shows an empty form, which
+    // proves the section renders and says nothing about whether it loads what was saved.
+    const planId = planEditorHref.split("/").filter(Boolean).pop()
+    if (!planId) throw new Error(`no plan id in the plan link: ${planEditorHref}`)
+    await seedDocument(page.request, "planMarketing", { planId })
 
     // A screen that never finishes loading would otherwise be captured as a spinner and read as
     // "this is what the page looks like". Collect the API failures so a red run names the endpoint.
