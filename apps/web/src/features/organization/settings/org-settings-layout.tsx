@@ -53,7 +53,7 @@ export function OrgSettingsLayout({ orgId, children }: OrgSettingsLayoutProps) {
             <div className="flex max-w-full min-w-0 flex-wrap items-center gap-2">
               <OrganizationSwitcher
                 currentOrgId={orgId}
-                className="max-w-full min-w-0"
+                className="max-w-full min-w-0 flex-1"
               />
               <UserButton />
               <ModeSwitcherBtn />
