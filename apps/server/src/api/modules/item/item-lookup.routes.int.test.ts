@@ -35,7 +35,7 @@ describe("item lookup and sale options (integration)", { timeout: 120_000 }, () 
         ),
         200
       )
-    return { owner, org, create, lookup }
+    return { owner, org, category, create, lookup }
   }
 
   it("finds an item by its barcode, keeping leading zeros", async () => {
@@ -81,7 +81,7 @@ describe("item lookup and sale options (integration)", { timeout: 120_000 }, () 
   })
 
   it("an item priced only in the per-unit table keeps its price in the sale picker (bug #995)", async () => {
-    const { owner, org } = await arrange()
+    const { owner, org, category } = await arrange()
     const db = (await import("../../db.js")).db
     const [other] = await db
       .select({ id: units.id })
@@ -98,6 +98,7 @@ describe("item lookup and sale options (integration)", { timeout: 120_000 }, () 
       await owner.api.post<ItemDto>(`/item/organizations/${org.id}/items`, {
         json: {
           name: "Steel bar",
+          categoryId: category.id,
           unitCollectionId: collection.id,
           unitPrices: [{ unitId: other!.id, sellingPrice: "2.88" }],
         },
