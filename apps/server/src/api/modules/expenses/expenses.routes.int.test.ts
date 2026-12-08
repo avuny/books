@@ -968,6 +968,66 @@ describe("expenses routes (integration)", { timeout: 120_000 }, () => {
       expect(await journalBySourceId(org.id, expenseJournalSourceId(`${seededId}:GENERAL_EXPENSES`))).toHaveLength(0)
     })
 
+    it("repairs a diverged approved claim via repost-posting, idempotently (#963)", async () => {
+      // Accounting off: approval rolls back to SUBMITTED, no journal.
+      const { owner, org } = await createUserWithOrganization(t.app)
+      await enableHrCore(org.id)
+      await enableHrExpenses(org.id)
+      const b = base(org.id)
+      const employee = await createEmployee(owner, org)
+      const category = await createCategory(owner, org)
+      await activateCategory(owner, org, category.id)
+      const seededId = await seedSubmittedClaim({
+        org,
+        employeeId: employee.id,
+        lines: [
+          {
+            categoryId: category.id,
+            expenseDate: "2026-01-05",
+            description: "Taxi",
+            amountMinor: "10000",
+          },
+        ],
+      })
+      expectFailure(
+        await owner.api.post(`${b}/expenses/${seededId}/decide`, {
+          json: { decision: "APPROVED" },
+        }),
+        403,
+        "JOURNAL_NOT_POSTED_MODULE_OFF"
+      )
+      const rolledBack = expectOk(
+        await owner.api.get<ExpenseClaimDto>(`${b}/expenses/${seededId}`)
+      )
+      expect(rolledBack.status).toBe("SUBMITTED")
+
+      // Accounting on. Simulate the legacy diverged row the repair
+      // path exists for: status APPROVED, journal missing.
+      await enableAccountingForPosting(org.id)
+      await db
+        .update(hrExpenseClaims)
+        .set({ status: "APPROVED" })
+        .where(eq(hrExpenseClaims.id, seededId))
+
+      const sourceId = expenseJournalSourceId(`${seededId}:GENERAL_EXPENSES`)
+      expect(await journalBySourceId(org.id, sourceId)).toHaveLength(0)
+      await expectOk(
+        await owner.api.post<DecideExpenseClaimResponse>(
+          `${b}/expenses/${seededId}/repost-posting`,
+          { json: {} }
+        )
+      )
+      expect(await journalBySourceId(org.id, sourceId)).toHaveLength(1)
+      // Repeat is a duplicate-source success, still exactly one journal.
+      await expectOk(
+        await owner.api.post<DecideExpenseClaimResponse>(
+          `${b}/expenses/${seededId}/repost-posting`,
+          { json: {} }
+        )
+      )
+      expect(await journalBySourceId(org.id, sourceId)).toHaveLength(1)
+    })
+
     it("cancels a DRAFT claim (soft-delete) and refuses to cancel a decided one", async () => {
       const { owner, org } = await createHrTenant()
       const b = base(org.id)

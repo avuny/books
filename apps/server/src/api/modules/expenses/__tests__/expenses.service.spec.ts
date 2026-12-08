@@ -1492,7 +1492,7 @@ describe("expenses service", () => {
         APPROVER,
         ORG,
         "claim-diverged",
-        {}
+        { paymentAccountId: "00000000-0000-4000-8000-000000000001" }
       )
       expect(claim.success).toBe(true)
       const advance = await t.service.repostExpenseAdvancePosting(

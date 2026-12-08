@@ -1441,7 +1441,7 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
     claimId: string,
     input: RepostExpenseClaimPostingInput
   ): Promise<Result<DecideExpenseClaimResponse, Code>> {
-    if (!(await can(actorId, P.CLAIM_APPROVE, orgId)))
+    if (!(await can(actorId, P.JOURNAL_POSTING, orgId)))
       return toFailure(forbidden())
     const gate = await assertModuleEnabled(
       orgId,
@@ -1485,6 +1485,12 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
           return stop(
             ExpenseErrorCode.HR_EXPENSE_CLAIM_PAYROLL_REIMBURSEMENT_REFUSED,
             "Reimbursement through payroll is not available yet: payroll has not been set up"
+          )
+        }
+        if (current.status === "REIMBURSED" && !input.paymentAccountId) {
+          return stop(
+            ExpenseErrorCode.HR_EXPENSE_CLAIM_INVALID_STATE,
+            "paymentAccountId is required to repair a reimbursed claim: the account originally used is not stored on the claim"
           )
         }
         const lines = await repo.listExpenseClaimLines(orgId, claimId, tx)
@@ -2365,7 +2371,7 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
     advanceId: string,
     input: RepostExpenseAdvancePostingInput
   ): Promise<Result<DecideExpenseAdvanceResponse, Code>> {
-    if (!(await can(actorId, P.ADVANCE_UPDATE, orgId)))
+    if (!(await can(actorId, P.JOURNAL_POSTING, orgId)))
       return toFailure(forbidden())
     const gate = await assertModuleEnabled(
       orgId,
@@ -3107,7 +3113,7 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
     loanId: string,
     input: RepostExpenseLoanPostingInput
   ): Promise<Result<DecideExpenseLoanResponse, Code>> {
-    if (!(await can(actorId, P.LOAN_UPDATE, orgId)))
+    if (!(await can(actorId, P.JOURNAL_POSTING, orgId)))
       return toFailure(forbidden())
     const gate = await assertModuleEnabled(
       orgId,

@@ -467,11 +467,16 @@ export type ReimburseExpenseClaimResponse = z.infer<
 
 /**
  * RepostExpenseClaimPostingSchema — POST .../repost-posting body
- * (#963 repair path). Re-runs the deterministic approval posting
- * events for an APPROVED claim, plus the reimbursement event for a
- * REIMBURSED claim (stored method, supplied payment account), so a
- * claim diverged by the old status-first order can be repaired.
- * Already-posted events are duplicate-source successes.
+ * (#963 repair path). The body carries only `paymentAccountId`
+ * (uuid, nullish): it supplies the payment account for the
+ * reimbursement event of a REIMBURSED claim, and is required in
+ * that state because the account originally used is not stored on
+ * the claim. It carries no date, amount or reason. Re-runs the
+ * deterministic approval posting events for an APPROVED claim,
+ * plus the reimbursement event for a REIMBURSED claim (stored
+ * method, supplied payment account), so a claim diverged by the
+ * old status-first order can be repaired. Already-posted events
+ * are duplicate-source successes.
  */
 export const RepostExpenseClaimPostingSchema = z.object({
   paymentAccountId: z.string().uuid().nullish(),
