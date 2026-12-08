@@ -28,6 +28,15 @@ const VIEWPORTS = {
 /** The screens this app owns that a UI PR can change. Add one entry per screen worth reviewing. */
 const SCREENS = [
   { slug: "dashboard", path: (orgId: string) => `/organization/${orgId}` },
+
+  // The mode workspace screen (P5 #736): the application an organization is assigned, rendered as
+  // a mode with its sections and destinations. A fresh organization has no application assigned
+  // yet, so this captures the empty state a new customer sees first; the populated layout is
+  // covered by the resolver's integration tests.
+  {
+    slug: "workspace",
+    path: (orgId: string) => `/organization/${orgId}/workspace`,
+  },
   // Both module screens. `modules` is where a module is switched off, and the refusal is the thing
   // a reviewer has to see when an entitlement rule changes; `features` is the per-feature switches
   // beside it. One did not replace the other: both routes exist.
