@@ -248,7 +248,13 @@ export function createItemService(deps: ItemServiceDeps) {
       outerTx?: Tx
     ): Promise<Result<ItemDto, Code>> {
       if (!(await can(actorId, "create:item", orgId))) return forbidden()
-      const trackingViolation = rules.checkTracking(input)
+      // The batch flag is optional on create (the stored value follows inventory tracking), so the
+      // tracking rule is asked about the flags the item will actually have, not the raw request.
+      const trackingViolation = rules.checkTracking({
+        isInventoryTracked: input.isInventoryTracked ?? false,
+        isBatchTracked: input.isBatchTracked ?? false,
+        isExpiryTracked: input.isExpiryTracked ?? false,
+      })
       if (trackingViolation) return failWith(trackingViolation)
       const openingStockViolation = checkOpeningStock(input)
       if (openingStockViolation)

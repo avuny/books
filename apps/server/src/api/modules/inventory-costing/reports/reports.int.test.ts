@@ -75,7 +75,6 @@ describe("inventory costing reports (integration)", { timeout: 120_000 }, () => 
             canAssembled: false,
             isReturnable: true,
             isInventoryTracked: true,
-            isBatchTracked: false,
             isExpiryTracked: false,
             inventoryValuationMethod: "fifo",
             allowNegativeStock: false,
