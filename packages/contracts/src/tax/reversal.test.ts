@@ -39,16 +39,22 @@ describe("reverseTaxSnapshot (T9)", () => {
   ]
   const net = 138333n
 
-  it("a credit of the whole document returns every row unchanged and leaves withholding out", () => {
+  it("a credit of the whole document returns every row unchanged, withholding included", () => {
     const out = reverseTaxSnapshot(original, net, net, 13333n)
-    expect(out).toHaveLength(3)
-    expect(out.map((r) => r.baseMinor)).toEqual([100000n, 33333n, 5000n])
-    expect(out.map((r) => r.taxMinor)).toEqual([10000n, 3333n, 0n])
+    expect(out).toHaveLength(4)
+    expect(out.map((r) => r.baseMinor)).toEqual([100000n, 33333n, 5000n, 100000n])
+    expect(out.map((r) => r.taxMinor)).toEqual([10000n, 3333n, 0n, 500n])
+  })
+
+  it("a partial credit reverses the same share of withholding (#972)", () => {
+    const out = reverseTaxSnapshot(original, net, 69167n, 6667n)
+    const withheld = out.filter((r) => r.behavior === "WITHHELD")
+    expect(withheld.map((r) => [r.baseMinor, r.taxMinor])).toEqual([[50000n, 250n]])
   })
 
   it("a partial credit keeps the code, rate and rate version of the original and sums to the credited tax", () => {
     const out = reverseTaxSnapshot(original, net, 69167n, 6667n)
-    expect(out.reduce((s, r) => s + r.taxMinor, 0n)).toBe(6667n)
+    expect(out.filter((r) => r.behavior !== "WITHHELD").reduce((s, r) => s + r.taxMinor, 0n)).toBe(6667n)
     expect(out.every((r) => r.rateVersionId === original[0]?.rateVersionId && r.taxCodeId === "c1")).toBe(true)
     expect(out.every((r) => r.baseMinor >= 0n && r.taxMinor >= 0n)).toBe(true)
   })
@@ -66,16 +72,18 @@ describe("reverseLineTax", () => {
   ]
   it("crediting the whole line returns its rows unchanged and splits recoverable from non-recoverable", () => {
     const r = reverseLineTax(line, 10000n, 10000n)
-    expect(r.rows.map((x) => x.taxMinor)).toEqual([1000n, 400n])
+    expect(r.rows.map((x) => x.taxMinor)).toEqual([1000n, 400n, 300n])
     expect(r.recoverableMinor).toBe(1000n)
     expect(r.nonRecoverableMinor).toBe(400n)
+    expect(r.withheldMinor).toBe(300n)
   })
   it("a partial credit scales every row half up and keeps the original code and rate version", () => {
     const r = reverseLineTax(line, 10000n, 2500n)
-    expect(r.rows.map((x) => [x.baseMinor, x.taxMinor])).toEqual([[2500n, 250n], [2500n, 100n]])
+    expect(r.rows.map((x) => [x.baseMinor, x.taxMinor])).toEqual([[2500n, 250n], [2500n, 100n], [2500n, 75n]])
+    expect(r.withheldMinor).toBe(75n)
     expect(r.rows.every((x) => x.rateVersionId === "r1")).toBe(true)
   })
   it("a line with no net credits nothing", () => {
-    expect(reverseLineTax(line, 0n, 0n).recoverableMinor).toBe(0n)
+    expect(reverseLineTax(line, 0n, 0n)).toMatchObject({ recoverableMinor: 0n, withheldMinor: 0n })
   })
 })

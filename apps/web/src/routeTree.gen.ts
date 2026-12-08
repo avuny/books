@@ -31,6 +31,7 @@ import { Route as OrganizationOrgIdPaymentTermsRouteImport } from './routes/orga
 import { Route as OrganizationOrgIdRoleRouteImport } from './routes/organization/$orgId/role'
 import { Route as OrganizationOrgIdSettingsRouteRouteImport } from './routes/organization/$orgId/settings/route'
 import { Route as OrganizationOrgIdWarehouseRouteImport } from './routes/organization/$orgId/warehouse'
+import { Route as OrganizationOrgIdWorkspaceRouteImport } from './routes/organization/$orgId/workspace'
 import { Route as OrganizationOrgIdAssemblyCostTypesIndexRouteImport } from './routes/organization/$orgId/assembly-cost-types/index'
 import { Route as OrganizationOrgIdAssemblyCostTypesCostTypeIdRouteImport } from './routes/organization/$orgId/assembly-cost-types/$costTypeId'
 import { Route as OrganizationOrgIdAssemblyOrdersIndexRouteImport } from './routes/organization/$orgId/assembly-orders/index'
@@ -245,6 +246,12 @@ const OrganizationOrgIdWarehouseRoute =
   OrganizationOrgIdWarehouseRouteImport.update({
     id: '/warehouse',
     path: '/warehouse',
+    getParentRoute: () => OrganizationOrgIdRouteRoute,
+  } as any)
+const OrganizationOrgIdWorkspaceRoute =
+  OrganizationOrgIdWorkspaceRouteImport.update({
+    id: '/workspace',
+    path: '/workspace',
     getParentRoute: () => OrganizationOrgIdRouteRoute,
   } as any)
 const OrganizationOrgIdAssemblyCostTypesIndexRoute =
@@ -878,6 +885,7 @@ export interface FileRoutesByFullPath {
   '/organization/$orgId/payment-terms': typeof OrganizationOrgIdPaymentTermsRoute
   '/organization/$orgId/role': typeof OrganizationOrgIdRoleRoute
   '/organization/$orgId/warehouse': typeof OrganizationOrgIdWarehouseRoute
+  '/organization/$orgId/workspace': typeof OrganizationOrgIdWorkspaceRoute
   '/organization/$orgId/': typeof OrganizationOrgIdIndexRoute
   '/organization/$orgId/assembly-cost-types/$costTypeId': typeof OrganizationOrgIdAssemblyCostTypesCostTypeIdRoute
   '/organization/$orgId/assembly-orders/$orderId': typeof OrganizationOrgIdAssemblyOrdersOrderIdRoute
@@ -997,6 +1005,7 @@ export interface FileRoutesByTo {
   '/organization/$orgId/payment-terms': typeof OrganizationOrgIdPaymentTermsRoute
   '/organization/$orgId/role': typeof OrganizationOrgIdRoleRoute
   '/organization/$orgId/warehouse': typeof OrganizationOrgIdWarehouseRoute
+  '/organization/$orgId/workspace': typeof OrganizationOrgIdWorkspaceRoute
   '/organization/$orgId': typeof OrganizationOrgIdIndexRoute
   '/organization/$orgId/assembly-cost-types/$costTypeId': typeof OrganizationOrgIdAssemblyCostTypesCostTypeIdRoute
   '/organization/$orgId/assembly-orders/$orderId': typeof OrganizationOrgIdAssemblyOrdersOrderIdRoute
@@ -1123,6 +1132,7 @@ export interface FileRoutesById {
   '/organization/$orgId/payment-terms': typeof OrganizationOrgIdPaymentTermsRoute
   '/organization/$orgId/role': typeof OrganizationOrgIdRoleRoute
   '/organization/$orgId/warehouse': typeof OrganizationOrgIdWarehouseRoute
+  '/organization/$orgId/workspace': typeof OrganizationOrgIdWorkspaceRoute
   '/organization/$orgId/': typeof OrganizationOrgIdIndexRoute
   '/organization/$orgId/assembly-cost-types/$costTypeId': typeof OrganizationOrgIdAssemblyCostTypesCostTypeIdRoute
   '/organization/$orgId/assembly-orders/$orderId': typeof OrganizationOrgIdAssemblyOrdersOrderIdRoute
@@ -1250,6 +1260,7 @@ export interface FileRouteTypes {
     | '/organization/$orgId/payment-terms'
     | '/organization/$orgId/role'
     | '/organization/$orgId/warehouse'
+    | '/organization/$orgId/workspace'
     | '/organization/$orgId/'
     | '/organization/$orgId/assembly-cost-types/$costTypeId'
     | '/organization/$orgId/assembly-orders/$orderId'
@@ -1369,6 +1380,7 @@ export interface FileRouteTypes {
     | '/organization/$orgId/payment-terms'
     | '/organization/$orgId/role'
     | '/organization/$orgId/warehouse'
+    | '/organization/$orgId/workspace'
     | '/organization/$orgId'
     | '/organization/$orgId/assembly-cost-types/$costTypeId'
     | '/organization/$orgId/assembly-orders/$orderId'
@@ -1494,6 +1506,7 @@ export interface FileRouteTypes {
     | '/organization/$orgId/payment-terms'
     | '/organization/$orgId/role'
     | '/organization/$orgId/warehouse'
+    | '/organization/$orgId/workspace'
     | '/organization/$orgId/'
     | '/organization/$orgId/assembly-cost-types/$costTypeId'
     | '/organization/$orgId/assembly-orders/$orderId'
@@ -1760,6 +1773,13 @@ declare module '@tanstack/react-router' {
       path: '/warehouse'
       fullPath: '/organization/$orgId/warehouse'
       preLoaderRoute: typeof OrganizationOrgIdWarehouseRouteImport
+      parentRoute: typeof OrganizationOrgIdRouteRoute
+    }
+    '/organization/$orgId/workspace': {
+      id: '/organization/$orgId/workspace'
+      path: '/workspace'
+      fullPath: '/organization/$orgId/workspace'
+      preLoaderRoute: typeof OrganizationOrgIdWorkspaceRouteImport
       parentRoute: typeof OrganizationOrgIdRouteRoute
     }
     '/organization/$orgId/assembly-cost-types/': {
@@ -2532,6 +2552,7 @@ interface OrganizationOrgIdRouteRouteChildren {
   OrganizationOrgIdPaymentTermsRoute: typeof OrganizationOrgIdPaymentTermsRoute
   OrganizationOrgIdRoleRoute: typeof OrganizationOrgIdRoleRoute
   OrganizationOrgIdWarehouseRoute: typeof OrganizationOrgIdWarehouseRoute
+  OrganizationOrgIdWorkspaceRoute: typeof OrganizationOrgIdWorkspaceRoute
   OrganizationOrgIdIndexRoute: typeof OrganizationOrgIdIndexRoute
   OrganizationOrgIdAssemblyCostTypesCostTypeIdRoute: typeof OrganizationOrgIdAssemblyCostTypesCostTypeIdRoute
   OrganizationOrgIdAssemblyOrdersOrderIdRoute: typeof OrganizationOrgIdAssemblyOrdersOrderIdRoute
@@ -2640,6 +2661,7 @@ const OrganizationOrgIdRouteRouteChildren: OrganizationOrgIdRouteRouteChildren =
     OrganizationOrgIdPaymentTermsRoute: OrganizationOrgIdPaymentTermsRoute,
     OrganizationOrgIdRoleRoute: OrganizationOrgIdRoleRoute,
     OrganizationOrgIdWarehouseRoute: OrganizationOrgIdWarehouseRoute,
+    OrganizationOrgIdWorkspaceRoute: OrganizationOrgIdWorkspaceRoute,
     OrganizationOrgIdIndexRoute: OrganizationOrgIdIndexRoute,
     OrganizationOrgIdAssemblyCostTypesCostTypeIdRoute:
       OrganizationOrgIdAssemblyCostTypesCostTypeIdRoute,

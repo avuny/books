@@ -8,6 +8,7 @@ import {
 } from "@avuny/contracts/entitlement"
 import { syncCatalog } from "@avuny/entitlements"
 import {
+  backfillDefaultPlan,
   backfillStarterFeatures,
   backfillStarterLimits,
   backfillStarterModules,
@@ -38,6 +39,7 @@ console.log(
   })
 )
 console.log("plans:", await syncSystemPlans(db))
+console.log("default-plan:", await backfillDefaultPlan(db))
 console.log("feature-backfill:", await backfillStarterFeatures(db))
 console.log("module-backfill:", await backfillStarterModules(db))
 console.log("dev-crm-hr:", await seedDevCrmHr(db))

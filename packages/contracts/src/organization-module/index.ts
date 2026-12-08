@@ -12,6 +12,7 @@ export const OrganizationModuleErrorCode = {
   MODULE_NOT_IN_PLAN: "MODULE_NOT_IN_PLAN",
   MODULE_BLOCKED_BY_DEPENDENCY: "MODULE_BLOCKED_BY_DEPENDENCY",
   MODULE_HAS_ENABLED_DEPENDENT: "MODULE_HAS_ENABLED_DEPENDENT",
+  MODULE_IN_USE: "MODULE_IN_USE",
 } as const
 export type OrganizationModuleErrorCode =
   (typeof OrganizationModuleErrorCode)[keyof typeof OrganizationModuleErrorCode]
@@ -56,4 +57,11 @@ export const OrganizationModuleBlockedResponseSchema = z.object({
   message: z.string(),
   /** The dependency (enabling) or the enabled dependent (disabling) that refused the switch. */
   module: z.string().optional(),
+  /**
+   * Why the module itself refused to be switched off (#979): the facts the owning module reported,
+   * each with a code and the sentence to show beside the switch. Absent on every other refusal.
+   */
+  blockers: z
+    .array(z.object({ code: z.string(), message: z.string() }))
+    .optional(),
 })

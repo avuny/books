@@ -30,6 +30,7 @@
     "react-native-reanimated": "~4.1.1",
     "react-native-safe-area-context": "~5.6.2",
     "react-native-screens": "~4.16.0",
+    "react-native-worklets": "0.8.3",
     "tailwindcss": "^4.0.0",
     "uniwind": "^1.5.0",
     "uuid": "^11.1.0"
@@ -51,12 +52,13 @@
   "name": "@avuny/books-mobile",
   "private": true,
   "scripts": {
-    "android": "expo run:android",
+    "android": "node ./scripts/doctor.mjs && expo run:android",
     "build": "expo export --platform ios --platform android",
     "codegen": "pnpm --filter @avuny/books-mobile openapi:generate",
     "db:generate": "drizzle-kit generate",
-    "dev": "expo start --dev-client",
+    "dev": "node ./scripts/doctor.mjs --no-android && expo start --dev-client",
     "dev:go": "expo start",
+    "doctor": "node ./scripts/doctor.mjs",
     "ios": "expo run:ios",
     "lint": "eslint .",
     "openapi:generate": "tsx ./scripts/generate-openapi-client.ts",
@@ -66,3 +68,4 @@
   },
   "version": "0.1.0"
 }
+

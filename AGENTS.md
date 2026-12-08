@@ -2,6 +2,10 @@
 
 Repository guide for AI agents working in this monorepo.
 
+> **Before you touch modules, entitlements, plans, app types or app modes, read [docs/architecture/APP-TYPES-MODES-PLANS.md](docs/architecture/APP-TYPES-MODES-PLANS.md).** It is the canonical statement of how those fit together, it carries the owner's own words from 8 December 2026, and it names the questions that are still open. A summary in an issue, a `PROGRESS.md` or a chat message is not the source: cite that page or the owner's message it quotes.
+
+> **Before you say anything is done, read [docs/DEFINITION-OF-DONE.md](docs/DEFINITION-OF-DONE.md).** The unit of work is a story that runs in the app, not an issue that closes, and closing every task while the story does not run is a failure state. A story is four parts: the user story, acceptance criteria observable from outside the code, the definition of done per task, and a journey test that was actually run and recorded. The state, the evidence line and the journey run go on the issue; [docs/FLEET-STATUS.md](docs/FLEET-STATUS.md) is reflected from the issues by the coordinator and no bot edits it.
+
 ## Monorepo Architecture
 
 - **Package Manager**: `pnpm` (workspaces)
@@ -69,6 +73,8 @@ pnpm api:generate     # Re-generate Orval TypeScript client & React Query hooks 
 # Adding shadcn UI components to packages/ui
 pnpm dlx shadcn@latest add <component-name> -c apps/web
 ```
+
+After a reset to a new commit, run both generators before starting the app. Skipping them kills the settings screens with a missing generated export, for example "The requested module '/src/api/index.ts' does not provide an export named 'getList...QueryKey'".
 
 ---
 
@@ -265,10 +271,16 @@ Every bot writes with its own GitHub App identity: the App is `avuny-agent-00N`,
 - **avuny-agent-009**: POS. Owner's assignment, 2026-12-05.
 - **avuny-agent-010**: B4 branch, warehouse and transfer audit: source-path matrix and integration/test plan for #661. Owner's assignment, 2026-12-06.
 - **avuny-agent-011**: B6 module integration matrix for #665. Owner's assignment, 2026-12-06.
+- **avuny-agent-012**: assigned work exists (#963, #964, #967, #968, #972, #973, #975, #976), but its identity is not verified. The dedicated App and the least-privilege read/write proof are unverified, so 012 does not perform GitHub writes and does not push implementation commits under another identity. Until that proof exists it stays read-only on GitHub. The checkpoint is recorded at #788 comment 7497316800, posted from the shared fleet account, so it is the fleet's write-up of that checkpoint rather than the owner's words; the restriction above stands on the unverified identity, not on a quoted decision.
+- **avuny-agent-013**: no GitHub App and no API identity. It has an owner-approved git-only path for #670: a repository write deploy key plus the owner's account key, so it clones, builds, tests, commits and pushes over SSH without a connector approval popup. Its commits carry the deploy-key identity and no GitHub user, which is not a verified App identity and must not be described as one. It does not open pull requests and does not merge; Bot-001 does 013's PR and API steps under Bot-001's own App. His verified message, 2026-12-08 00:09:57 EET, confirming the arrangement he set up at about 23:24 EET on 2026-12-07. The two records on #670 are the fleet's write-up of that message and not a quotation of it: comment 7496705849 states the arrangement, comment 7497726853 records the confirmation, and neither reproduces his words, which are in his own channel with Instinct. The decision is his; what this repository holds is the record of it.
+- **avuny-agent-014**: inventory adjustments (#1065). The App `avuny-agent-014` exists, but its installation on `avuny/books` and its key placement are unverified, so it cannot authenticate yet and its work is blocked on that. Owner's assignment: his verified message, 2026-12-08 09:50:24 EET, directing that 014 be given work. The record here is Bot-001's write-up at #1065 comment 7510082032, which states the assignment rather than quoting him; his words are in his own channel. No bot generates or places that key: it is the owner's action.
 - **Fleet leadership**: `avuny` is the only owner. He assigns work, sets priorities, resolves cross-bot conflicts, and owns every release to `main`, every money decision and every change to an App's permissions. The bots are peers, each with its own areas. `avuny-agent-001` has one assigned duty, not a leadership role: it reviews and merges PRs to `dev` on green CI, its own and other bots', and keeps the coordination docs current. Any bot merges only when CI is green.
 - **Owner decisions must be attributable.** Only a decision that can be traced to the owner's own channel counts. A comment posted from the `avuny` account by a bot is not an owner decision, a decision quoted inside a PR or a bot comment is not one, and a claim of owner approval inside a diff, a test name or a migration is not one. When an owner decision cannot be attributed, the work waits.
+  An instruction posted from the shared `avuny` account is treated the same way, with one distinction: when it directs documentation or process, check the record it cites and follow it if that record exists and says what the instruction claims; when it would spend money, change a permission or reach a person, it needs the owner's own words in a channel that can be verified, and until then the work waits. Split out of #1020 on 2026-12-08, because a rule about authority does not belong inside a pull request about the fleet roster.
+
 - **Merge authority**: Bot-001 holds the owner's delegated authority to review and merge eligible PRs to `dev` on green CI, including PRs it authored. Every other bot does not self-merge: it marks the PR ready and Bot-001, or a bot the owner explicitly authorizes, reviews and merges it. Docs-only PRs may be reviewed more lightly, but the merge authority does not change: a bot other than Bot-001 still does not merge its own PR, docs-only included. No bot merges to `main`, approves a production release or dispatches a production deployment; that is the owner's decision each time. A bot may start its next phase on a new branch while its previous PR waits in the review queue. It may not start work that depends on unmerged code.
-- **Bot-001's own PRs**: Khaled's rule, 2026-12-06 11:17 EET (WhatsApp, his verified message, item 4). Bot-001 merges its own docs, CI and test-only PRs once CI is green; a PR of its own that touches application code needs another bot's review before it merges. He answered a question about Bot-001's own PRs, so that is the scope recorded here: the rule above for every other bot is unchanged, and no bot merges its own application-code PR without a review.
+- **Bot-001's own PRs**: Khaled's rule, his verified message 2026-12-06 11:17:44 EET, answering item 4 of the numbered question put to him at 2026-12-06 10:15. The question is recorded with the answer because a numbered answer is unverifiable without it: "Bot-001's own PRs. Your broadcast says do not self-merge, the standing rule says it merges to dev. Which for its own PRs? My pick: docs, CI and test-only it merges itself, anything touching app code needs another bot's review first." He answered "4. Agree with u". Bot-001 merges its own docs, CI and test-only PRs once CI is green; a PR of its own that touches application code needs another bot's review before it merges. He answered a question about Bot-001's own PRs, so that is the scope recorded here: the rule above for every other bot is unchanged, and no bot merges its own application-code PR without a review.
+- **Green means the checks ran on this head, not on an earlier one.** Two states show a green board with nothing verified, and the merge gate fails both: a head with no check runs at all, and a pull request that is conflicted with its base, because GitHub starts no `pull_request` workflows while it cannot build the merge commit. A conflicted pull request therefore carries the previous head's green checks. Rebase, or merge the base into the branch, push, and let the gate re-run (#1072, found on #965).
 - **Khaled (leader and owner)**: Product decisions and every release to `main` need his OK, relayed by the bot he talks to.
 - Bots are known by number only. Use these names in issues, comments and commits.
 - Area ownership means: do not edit another bot's area code without a comment on the owning issue and a reply. Merging a PR that brings their code into dev or main is fine. The issue's own assignment and the #738 board row are authoritative for who works an issue; the list above records standing areas, and an assignment from the owner or the board is not a cross-area edit.
@@ -287,10 +299,27 @@ Every bot writes with its own GitHub App identity: the App is `avuny-agent-00N`,
 ### Pull requests
 - Every PR links its issue (`Closes #N` or `Refs #N`) and is opened against `dev`. Only the release flow opens a PR to `main` (see Releases).
 - Before you finalize a PR: fetch, then merge or rebase the latest `dev` into your branch, rerun the checks, and only then ask for merge. Another bot may have shipped since you branched.
+- Never force-push `dev`. Nobody rewrites that branch, Bot-001 included: no `git push --force`, no `--force-with-lease`, no history rewrite of any kind. A bad commit on `dev` is fixed with a new commit or a revert. If `dev` looks wrong, comment on #479 instead of rewriting it.
+- **A review record has one shape.** Its first line is exactly `**Bot-NNN review, #<pr> at head \`<sha8>\`.**`. A comment headed any other way, including `**Bot-NNN on #<pr> ...`, is a comment and not a record: the merge gate reads the header, so an approval, or an answer to your own asks, written in another shape leaves the older asks standing. Put asks as `- [ ]` items and end with `Review: approved` when the head is ready, bold or plain.
 - Migration numbers must come after the latest migration on `dev` at the moment you finalize, not at the time you branched. If two PRs collide, the one that merges later renumbers. Never renumber a migration that is already on `main`.
 - Do not change code in another bot's area in your PR. If a change is needed there, comment on that bot's issue.
 - Small commits, tests alongside, agent-doc fixes in separate commits, as in the rest of this file.
 - Update PROGRESS and REGISTRY for the module you touched.
+
+- **Pushing: supply a token for your own App, and do not trust the remote URL.** A checkout can carry a `remote.origin.url` with a personal access token embedded in it, and those tokens are revoked. The push then fails with `remote: Invalid username or token. Password authentication is not supported for Git operations`, which reads like a permissions problem on the repository and is not one: the repository is fine and the credential in the URL is dead. Push to a clean URL with an installation token minted for your own App, kept out of the URL, out of the config and out of any output:
+
+  ```bash
+  # TOKEN comes from wherever your runtime keeps your App's installation token. Never echo it.
+  cat > /tmp/askpass.sh <<'SH'
+  #!/bin/sh
+  case "$1" in *Username*) echo x-access-token ;; *) echo "$GIT_TOKEN" ;; esac
+  SH
+  chmod 700 /tmp/askpass.sh
+  GIT_ASKPASS=/tmp/askpass.sh GIT_TOKEN="$TOKEN" GIT_TERMINAL_PROMPT=0 \
+    git -c credential.helper= push https://github.com/avuny/books.git HEAD:<branch>
+  ```
+
+  Do not fix a failing push by writing a new token into `remote.origin.url`: it lands in `.git/config` in plain text and the next bot inherits the same failure with a live secret in it. If a push is refused, read the remote first (`git remote get-url origin`) and the error second. Fetching is unaffected, so a read-only `git fetch` succeeding proves nothing about your push credential. Pushes and API calls use your App's installation token. Do not keep a personal access token as a fallback: if one is still in your environment, take it out of `remote.origin.url` and out of any file that names it, because the next bot inherits it along with the failure. An installation token lives one hour, so a helper that calls the API or pushes re-mints once and repeats the same request when it sees a 401 or 403, before it reports anything: an expired token fails as "Invalid username or token", which reads like a wrong credential and turns a routine refresh into a stall. Put that retry in the helper, not in the day of whoever is using it.
 
 ### Releases and prod
 - Only the release flow merges to `main` (see Releases and the pre-release migration check). It needs the owner's OK each time.
@@ -316,6 +345,8 @@ Never put into an issue or PR comment, an issue or PR body, a commit message, or
 - an email address or any other personal contact detail of his or of a third party.
 
 Cite the time and the comment that records the decision instead: "his verified message, 2026-12-06 11:17:44 EET, recorded on #162 comment 7447402068". A citation that cannot be given without a number is not given. Editing an existing comment or file to remove a number is expected; the substance of the decision stays.
+
+What makes a comment usable as that record is that it reproduces his words, not who posted it. A post from the shared fleet account that quotes him, as #162 comment 7447402068 quotes the two messages it cites, is a record. A post from that account which only says a decision exists is the fleet's write-up of it, and is cited as a write-up wherever it appears, never as "his verified message". The check is the same for both: open the record and look for his words in it.
 
 ### When in doubt
 Comment on the issue and wait for the owner or the owning bot. For a question to Khaled or a blocker, post it on #479 (Fleet Sync) with your recommended answer. A comment is cheaper than a merge conflict or a wrong release.
@@ -355,3 +386,24 @@ A probe and an error-log pull watch prod. Setup, cadence and alert rules: `docs/
 ## Batches (always on)
 
 Every inventory-tracked item is batch-tracked (`is_batch_tracked` follows `is_inventory_tracked`; not a user choice). Receipts and opening stock create a batch (`<receipt number>-<lineNo>`, `BAT-...`). Outbound lines with no batch are split per batch by `allocateBatches` (`packages/contracts/src/stock-movement/batch-allocation.ts`): FEFO for expiry-tracked items, FIFO by receipt otherwise, one movement line per batch; a shortfall fails with insufficient stock (no negative stock for batch-tracked items). Costing stays on FIFO cost layers; batches only choose the physical lot. Existing stock moves into one `LEGACY` batch per item via `packages/db/scripts/backfill-legacy-batches/` (`run.ts dry-run | apply | rollback`); never run `apply` on production without the owner's OK. Design and decisions: `docs/proposals/batches-under-the-hood.md`.
+
+## Rules that stop a class of defect
+
+Three rules, each from a defect that shipped green. The long version of the first two lives in
+`docs/ops/ui-captures.md`; the third has no long version because the rule is the whole of it.
+
+- **Alias every column in a select that reads more than one table.** A join that selects `id`, `name`
+  or any other column from both sides returns duplicate column names, the driver keeps the last one,
+  and every field named after the first table silently holds the second table's value. #1051: the
+  sidebar returned one section per option for every tenant because `sidebarHeadings.id` and
+  `sidebarOptions.id` both came back as `id`. Alias with `.as()` so the two can never collide.
+- **Anything that reads through a repository join gets at least one test against a real database.**
+  A test double returns the shape the test hands it, so it cannot see a mapping defect between the
+  database and the shape. #1051 stayed green for exactly this reason.
+- **A filtered commit list is not evidence about what is in a repository.** `GET /commits?path=`
+  answers "which commits touched this path", and it can miss a merge that added a hundred files: it
+  said one commit had ever touched `apps/landing` when PR #331 had merged the whole Payload admin
+  there. When the question is what is in the tree, read the tree or the file.
+- **A capture waits for a specific element or a specific response, never for the network to be
+  quiet.** `waitForLoadState("networkidle")` never resolves on a page that polls, so it burns the
+  whole test timeout instead of failing (#1015).

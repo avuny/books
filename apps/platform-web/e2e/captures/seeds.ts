@@ -16,6 +16,15 @@ export const CAPTURE_API_URL = process.env.PLATFORM_API_URL ?? "http://localhost
  */
 
 /**
+ * A fixture phone number for the seeded documents.
+ *
+ * Not a diallable number: Egyptian mobile prefixes are 10, 11, 12 and 15, so a 000 prefix cannot
+ * reach anyone. Phone numbers do not appear in repo files, and a plausible placeholder is worse than
+ * an impossible one because it reads as real to anyone scanning the file.
+ */
+const FIXTURE_PHONE = "+20 000 000 0000"
+
+/**
  * The settings document the settings screen reads. Both locales carry text because these are content
  * fields for a bilingual product, even though the admin app itself is English only (Q22).
  */
@@ -30,7 +39,7 @@ const SEED_SETTINGS = {
   },
   contact: {
     email: "hello@avuny.example",
-    phone: "+20 100 000 0000",
+    phone: FIXTURE_PHONE,
     address: {
       en: "12 Nile Street, Giza",
       ar: "\u0661\u0662 \u0634\u0627\u0631\u0639 \u0627\u0644\u0646\u064a\u0644\u060c \u0627\u0644\u062c\u064a\u0632\u0629",
@@ -125,6 +134,23 @@ const VALUES: Record<SeedDocumentType, unknown> = {
 }
 
 /**
+ * Refuse to seed anything but a local API.
+ *
+ * Every seed is a PUT over whatever document already sits at that path, so a capture run pointed at a
+ * shared or production environment would rewrite its site settings, its comparison matrix and its plan
+ * copy as a side effect of taking a screenshot, and nothing would report it. The guard lives here rather
+ * than in each caller so every seed, present and future, inherits it.
+ */
+function assertLocalApi(): void {
+  const host = new URL(CAPTURE_API_URL).hostname
+  if (host !== "localhost" && host !== "127.0.0.1" && host !== "::1") {
+    throw new Error(
+      `refusing to seed ${CAPTURE_API_URL}: seeds replace stored documents, so they run only against a local API`
+    )
+  }
+}
+
+/**
  * Store one seed document, or throw with the status and the API's own message.
  *
  * `values` overrides the registered document for the rare screen that needs different content; the
@@ -135,6 +161,7 @@ export async function seedDocument(
   type: SeedDocumentType,
   context: SeedContext & { values?: unknown } = {}
 ): Promise<void> {
+  assertLocalApi()
   const seed = SEEDS[type]
   const values = context.values ?? VALUES[type]
   const response = await request.fetch(`${CAPTURE_API_URL}/api${seed.path(context)}`, {

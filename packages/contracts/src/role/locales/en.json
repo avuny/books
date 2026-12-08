@@ -85,7 +85,8 @@
       "tax_bracket_set": "Tax bracket sets",
       "tax_policy": "Tax policy",
       "tax_report": "Tax reports",
-      "mode": "Workspaces"
+      "mode": "Workspaces",
+      "assembly_costing_settings": "Assembly costing"
     },
     "actions": {
       "create": "Create",

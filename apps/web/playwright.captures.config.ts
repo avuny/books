@@ -22,7 +22,7 @@ export default defineConfig({
   testMatch: "**/*.capture.ts",
   fullyParallel: false,
   workers: 1,
-  timeout: 15 * 60_000,
+  timeout: 10 * 60_000,
   reporter: [["list"]],
   use: { baseURL: WEB_URL },
   webServer: [
@@ -37,6 +37,9 @@ export default defineConfig({
       env: {
         PORT: String(API_PORT),
         API_MODULE_GATE: "off",
+        // Photographs the module screen's refusal state (#979). Inert in any other run; the server
+        // refuses to boot with it in production.
+        MODULE_FACTS_FIXTURE: "capture",
         CORS_ORIGINS: WEB_URL,
         MESSAGE_OUTBOX_FILE: OUTBOX_FILE,
         OTP_MAX_SENDS_PER_IP_PER_HOUR: "10000",

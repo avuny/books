@@ -1,0 +1,270 @@
+import { beforeAll, describe, expect, it } from "vitest"
+import {
+  parsePermissionKey,
+  type ModeWorkspaceResponse,
+  type PermissionKey,
+} from "@avuny/contracts"
+import { recomputeEntitlements } from "@avuny/entitlements"
+import {
+  businessApplicationModes,
+  businessApplicationVersionModuleAssignments,
+  businessApplicationVersionModes,
+  businessApplicationVersionModules,
+  businessApplicationVersionSections,
+  businessApplicationVersions,
+  businessApplications,
+  organizationBusinessApplications,
+  organizationUserRoles,
+  organizationUsers,
+  rolePermissions,
+  roles,
+} from "@avuny/db"
+
+import { db } from "../../db.js"
+import {
+  createTestApp,
+  createUser,
+  createUserWithOrganization,
+  expectOk,
+  setModuleOverride,
+  uniqueId,
+  type TestApp,
+} from "../../test-support/index.js"
+
+/**
+ * #736: the per-mode workspace endpoint against a real entitlement snapshot.
+ *
+ * The unit tests run on fixtures; these run the whole path (assignment -> pinned version -> modes ->
+ * sections -> module assignments -> catalog -> entitlement snapshot -> role statements), which is
+ * where the resource-module/product-module mistake lived.
+ */
+
+interface SeededApplication {
+  applicationId: string
+  versionId: string
+  modeId: string
+}
+
+describe("workspace routes (integration)", { timeout: 120_000 }, () => {
+  let t: TestApp
+  const base = (orgId: string) => `/organizations/${orgId}/workspace`
+
+  beforeAll(async () => {
+    t = await createTestApp()
+  })
+
+  /** A published application version with one mode, one section and the given catalog modules. */
+  const seedApplication = async (
+    label: string,
+    moduleKeys: string[] = ["general.items"]
+  ): Promise<SeededApplication> => {
+    const [application] = await db
+      .insert(businessApplications)
+      .values({
+        key: `app-${uniqueId()}`,
+        labelEn: label,
+        labelAr: label,
+        descriptionEn: label,
+        descriptionAr: label,
+        icon: "box",
+      })
+      .returning()
+    const [version] = await db
+      .insert(businessApplicationVersions)
+      .values({
+        applicationId: application!.id,
+        status: "published",
+        versionNumber: 1,
+        publishedAt: new Date(),
+      })
+      .returning()
+    await db
+      .insert(businessApplicationVersionModules)
+      .values(moduleKeys.map((moduleKey) => ({ versionId: version!.id, moduleKey })))
+    const [mode] = await db
+      .insert(businessApplicationModes)
+      .values({ applicationId: application!.id, key: `mode-${uniqueId()}` })
+      .returning()
+    const [versionMode] = await db
+      .insert(businessApplicationVersionModes)
+      .values({
+        versionId: version!.id,
+        modeId: mode!.id,
+        labelEn: label,
+        labelAr: label,
+        icon: "box",
+        sortOrder: 0,
+        isDefault: true,
+      })
+      .returning()
+    const [section] = await db
+      .insert(businessApplicationVersionSections)
+      .values({
+        versionModeId: versionMode!.id,
+        key: `section-${uniqueId()}`,
+        labelEn: "Catalog",
+        labelAr: "الكتالوج",
+        icon: "box",
+        sortOrder: 0,
+      })
+      .returning()
+    await db.insert(businessApplicationVersionModuleAssignments).values(
+      moduleKeys.map((moduleKey, index) => ({
+        versionSectionId: section!.id,
+        moduleKey,
+        sortOrder: index,
+      }))
+    )
+    return { applicationId: application!.id, versionId: version!.id, modeId: mode!.id }
+  }
+
+  const assign = async (orgId: string, seeded: SeededApplication, isPrimary: boolean) => {
+    await db.insert(organizationBusinessApplications).values({
+      organizationId: orgId,
+      applicationId: seeded.applicationId,
+      pinnedVersionId: seeded.versionId,
+      isPrimary,
+      status: "active",
+    })
+  }
+
+  const memberWithRole = async (
+    orgId: string,
+    statements: { key: PermissionKey; resourceId?: string; effect?: "allow" | "deny" }[]
+  ) => {
+    const user = await createUser(t.app)
+    const [member] = await db
+      .insert(organizationUsers)
+      .values({ orgId, userId: user.id, type: "managed", username: `m${uniqueId()}` })
+      .returning()
+    const [role] = await db
+      .insert(roles)
+      .values({ orgId, name: `Workspace ${uniqueId()}` })
+      .returning()
+    if (statements.length) {
+      await db.insert(rolePermissions).values(
+        statements.map((statement) => ({
+          roleId: role!.id,
+          effect: statement.effect ?? "allow",
+          ...(statement.resourceId ? { resourceId: statement.resourceId } : {}),
+          ...parsePermissionKey(statement.key),
+        })) as never
+      )
+    }
+    await db
+      .insert(organizationUserRoles)
+      .values({ orgId, orgUserId: member!.id, roleId: role!.id })
+    return user
+  }
+
+  const entitledOrg = async () => {
+    const { org } = await createUserWithOrganization(t.app)
+    await setModuleOverride(org.id, "module.inventory", true, "workspace int test")
+    await recomputeEntitlements(db, org.id, { cause: "workspace_test" })
+    return org
+  }
+
+  it("returns the assigned mode and the destinations the member may open", async () => {
+    const org = await entitledOrg()
+    const seeded = await seedApplication("General Business", ["general.items", "general.units"])
+    await assign(org.id, seeded, true)
+
+    // access:mode on the mode, and the page permission for items only.
+    const member = await memberWithRole(org.id, [
+      { key: "access:mode", resourceId: seeded.modeId },
+      { key: "read:item" },
+    ])
+
+    const res = await member.api.get<ModeWorkspaceResponse>(base(org.id))
+    expect(res.headers.get("cache-control")).toBe("private, no-store")
+    const body = expectOk(res, 200)
+
+    expect(body.orgId).toBe(org.id)
+    expect(typeof body.version).toBe("number")
+    expect(body.fallbackApplied).toBe(false)
+    expect(body.selectedModeId).toBe(seeded.modeId)
+    expect(body.availableModes.map((mode) => mode.modeId)).toEqual([seeded.modeId])
+
+    const mode = body.availableModes[0]!
+    expect(mode.isDefault).toBe(true)
+    expect(mode.versionId).toBe(seeded.versionId)
+    // Units needs read:unit, which this member does not hold, so only items survives.
+    const destinations = mode.sections.flatMap((section) => section.destinations)
+    expect(destinations.map((destination) => destination.key)).toEqual(["general.items"])
+    expect(destinations[0]!.route).toBe("/items")
+    expect(destinations[0]!.permissionKeys).toEqual(["read:item"])
+  })
+
+  it("never lists a mode the member cannot access, and leaks no destination without it", async () => {
+    const org = await entitledOrg()
+    const seeded = await seedApplication("General Business")
+    await assign(org.id, seeded, true)
+
+    // The page permission without access:mode is not enough, exactly as the navigation resolver behaves.
+    const member = await memberWithRole(org.id, [{ key: "read:item" }])
+    const body = expectOk(await member.api.get<ModeWorkspaceResponse>(base(org.id)), 200)
+    expect(body.availableModes).toEqual([])
+    expect(body.selectedModeId).toBe("")
+    expect(JSON.stringify(body)).not.toContain("general.items")
+  })
+
+  it("falls back to the primary application's default mode and says so", async () => {
+    const org = await entitledOrg()
+    const primary = await seedApplication("General Business")
+    const secondary = await seedApplication("Inventory Advanced")
+    await assign(org.id, primary, true)
+    await assign(org.id, secondary, false)
+
+    const member = await memberWithRole(org.id, [
+      { key: "access:mode", resourceId: primary.modeId },
+      { key: "read:item" },
+    ])
+
+    // The client asks for a mode it cannot open; that is a request, not an authority.
+    const body = expectOk(
+      await member.api.get<ModeWorkspaceResponse>(`${base(org.id)}?mode=${secondary.modeId}`),
+      200
+    )
+    expect(body.fallbackApplied).toBe(true)
+    expect(body.selectedModeId).toBe(primary.modeId)
+    expect(body.availableModes.map((mode) => mode.modeId)).toEqual([primary.modeId])
+  })
+
+  it("resolves nothing from another organization's assignments", async () => {
+    const assignedOrg = await entitledOrg()
+    await assign(assignedOrg.id, await seedApplication("General Business"), true)
+
+    // A second organization, entitled the same way, with no assignment of its own.
+    const otherOrg = await entitledOrg()
+    const outsider = await memberWithRole(otherOrg.id, [{ key: "read:item" }])
+    const body = expectOk(await outsider.api.get<ModeWorkspaceResponse>(base(otherOrg.id)), 200)
+    expect(body.availableModes).toEqual([])
+
+    // And a nonmember of the assigned organization sees nothing either.
+    const stranger = await createUser(t.app)
+    const strangerBody = expectOk(
+      await stranger.api.get<ModeWorkspaceResponse>(base(assignedOrg.id)),
+      200
+    )
+    expect(strangerBody.availableModes).toEqual([])
+  })
+
+  it("drops a destination the organization is not entitled to, keeping the rest", async () => {
+    const { org } = await createUserWithOrganization(t.app)
+    await setModuleOverride(org.id, "module.inventory", true, "workspace int test")
+    await setModuleOverride(org.id, "module.sales", false, "workspace int test: sales off")
+    await recomputeEntitlements(db, org.id, { cause: "workspace_test" })
+
+    const seeded = await seedApplication("General Business", ["general.items", "general.sales-orders"])
+    await assign(org.id, seeded, true)
+    const member = await memberWithRole(org.id, [
+      { key: "access:mode", resourceId: seeded.modeId },
+      { key: "read:item" },
+      { key: "read:sales-order" },
+    ])
+
+    const body = expectOk(await member.api.get<ModeWorkspaceResponse>(base(org.id)), 200)
+    const destinations = body.availableModes[0]!.sections.flatMap((section) => section.destinations)
+    expect(destinations.map((destination) => destination.key)).toEqual(["general.items"])
+  })
+})

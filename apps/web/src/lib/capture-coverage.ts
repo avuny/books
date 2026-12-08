@@ -1,0 +1,48 @@
+/**
+ * The parsing half of the capture-coverage check (#965 follow-up). No file or process access here, so
+ * it typechecks under the app's own tsconfig and the tests can exercise it; `scripts/capture-coverage.ts`
+ * is the thin CLI around it that reads the two files and calls git.
+ */
+
+/** `'/organization/$orgId/settings/modules/'` -> `'/organization/$orgId/settings/modules'`. */
+export const normalizeRoute = (path: string): string => {
+  const trimmed = path.replace(/\/+$/, "")
+  return (trimmed === "" ? "/" : trimmed).replace(/:([A-Za-z]+)/g, "$$$1")
+}
+
+/**
+ * The route paths out of the generated tree. Only the `fullPaths` union is read: the file is 2,800
+ * lines of imports and route objects, and the union is the one place the paths are written plainly.
+ */
+export const routesFrom = (source: string): string[] => {
+  const block = /fullPaths:\s*\n((?:\s*\| '[^']*'\n)+)/.exec(source)
+  if (!block) throw new Error("no `fullPaths:` union in the route tree: the generator changed, fix this check")
+  const paths = [...block[1].matchAll(/\| '([^']*)'/g)].map((m) => normalizeRoute(m[1]!))
+  const unique = [...new Set(paths)]
+  if (unique.length < 20)
+    throw new Error(`read only ${unique.length} routes from the route tree, which cannot be right`)
+  return unique.sort()
+}
+
+/** The capture list: one `path: (orgId: string) => \`...\`` per screen, plus the exemptions. */
+export const capturesFrom = (source: string): { screens: string[]; exemptions: string[] } => {
+  const screens = [...source.matchAll(/path: \(orgId: string\) => `([^`]*)`/g)].map((m) =>
+    normalizeRoute(m[1]!.replace(/\$\{orgId\}/g, "$orgId"))
+  )
+  const exemptions = [...source.matchAll(/prefix: "([^"]+)"/g)].map((m) => normalizeRoute(m[1]!))
+  if (screens.length === 0)
+    throw new Error("read no screens from the capture list: its shape changed, fix this check")
+  return { screens, exemptions }
+}
+
+/** Routes with no capture entry and no exemption. Prefix match on exemptions, exact on captures. */
+export const uncovered = (input: {
+  routes: string[]
+  screens: string[]
+  exemptions: string[]
+}): string[] =>
+  input.routes.filter(
+    (route) =>
+      !input.screens.includes(route) &&
+      !input.exemptions.some((prefix) => route === prefix || route.startsWith(prefix + "/"))
+  )

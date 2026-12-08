@@ -1,0 +1,166 @@
+import { getEntitlementSnapshot } from "@avuny/entitlements"
+import {
+  canAccess,
+  parsePermissionKey,
+  resolveModeWorkspace,
+  type ModeWorkspaceResponse,
+  type ModuleState,
+  type ProductModuleKey,
+  type FeatureState,
+} from "@avuny/contracts"
+import { db } from "../../db.js"
+import { permissionResolver, type PermissionResolver } from "../role/index.js"
+import {
+  createWorkspaceRepository,
+  type WorkspaceRepository,
+} from "./workspace.repository.js"
+import { assembleAssignedApplications } from "./workspace.assemble.js"
+
+// ---------- Ports ----------
+
+export interface WorkspaceSubject {
+  userId: string
+  orgId: string
+}
+
+/** One permission the resolver will be asked about, keyed by the string it is looked up by. */
+export interface WorkspacePermissionEntry {
+  /** The value `hasPermission` is called with, for example `read:item` or `access:mode#<modeId>`. */
+  entry: string
+  /** The permission key itself, which always parses as `action:resource`. */
+  key: string
+  /** The record the key is scoped to, for a resource-scoped permission such as `access:mode`. */
+  resourceId?: string
+}
+
+export interface WorkspacePermissionGate {
+  /**
+   * Answer every entry in one pass. The workspace endpoint is called on every screen load and asks
+   * about a key per destination, per widget and per mode, so this is deliberately a batch: one
+   * membership read for the request, then each key evaluated in memory against the same statements.
+   */
+  allowed(
+    subject: WorkspaceSubject,
+    entries: readonly WorkspacePermissionEntry[]
+  ): Promise<Map<string, boolean>>
+}
+
+export interface WorkspaceEntitlementSource {
+  snapshot(orgId: string): Promise<{
+    version: number
+    modules: Partial<Record<ProductModuleKey, { state: ModuleState }>>
+    featureStates?: Record<string, FeatureState>
+  }>
+}
+
+/**
+ * Adapter over the role module's permission resolver, which is what the checker itself uses.
+ *
+ * The resolver reads a member's statements once and caches them; the checker then evaluates each
+ * key against that. Going through `check` per key re-enters the resolver for every key, which is one
+ * round trip per key on the endpoint every screen load calls. Resolving once here and evaluating in
+ * memory keeps the same answer with one read.
+ */
+export function createPermissionResolverWorkspaceGate(
+  resolver: PermissionResolver = permissionResolver
+): WorkspacePermissionGate {
+  return {
+    async allowed({ userId, orgId }, entries) {
+      const effective = await resolver.resolve(orgId, userId)
+      const granted = new Map<string, boolean>()
+      for (const { entry, key, resourceId } of entries) {
+        const { action, resource } = parsePermissionKey(key)
+        granted.set(entry, canAccess(effective, { action, resource, resourceId }))
+      }
+      return granted
+    },
+  }
+}
+
+export const workspaceEntitlementSource: WorkspaceEntitlementSource = {
+  snapshot: (orgId) => getEntitlementSnapshot(db, orgId),
+}
+
+// ---------- Service ----------
+
+export interface GetWorkspaceInput {
+  userId: string
+  orgId: string
+  lang: "en" | "ar"
+  /** The mode the client asks for. A request, never an authority. */
+  requestedModeId?: string
+}
+
+export interface WorkspaceServiceDeps {
+  repository?: WorkspaceRepository
+  gate?: WorkspacePermissionGate
+  source?: WorkspaceEntitlementSource
+}
+
+/** Mode access is checked as a resource-scoped permission, the way navigation does it. */
+const MODE_ACCESS_PREFIX = "access:mode#"
+
+export function createWorkspaceService(deps: WorkspaceServiceDeps = {}) {
+  const repository = deps.repository ?? createWorkspaceRepository({ db })
+  const gate = deps.gate ?? createPermissionResolverWorkspaceGate()
+  const source = deps.source ?? workspaceEntitlementSource
+
+  async function getForUser({
+    userId,
+    orgId,
+    lang,
+    requestedModeId,
+  }: GetWorkspaceInput): Promise<ModeWorkspaceResponse> {
+    const [rows, snapshot] = await Promise.all([
+      repository.loadWorkspaceRows(orgId),
+      source.snapshot(orgId),
+    ])
+
+    const applications = assembleAssignedApplications({
+      ...rows,
+      moduleStates: Object.fromEntries(
+        Object.entries(snapshot.modules).map(([key, value]) => [key, value.state])
+      ) as Partial<Record<ProductModuleKey, ModuleState>>,
+      featureStates: snapshot.featureStates ?? {},
+      lang,
+    })
+
+    // Collect every permission the resolver can ask for, once each, then answer them in one pass.
+    const needed = new Map<string, WorkspacePermissionEntry>()
+    for (const application of applications)
+      for (const mode of application.modes) {
+        const modeEntry = MODE_ACCESS_PREFIX + mode.modeId
+        needed.set(modeEntry, {
+          entry: modeEntry,
+          key: "access:mode",
+          resourceId: mode.modeId,
+        })
+        for (const section of mode.sections)
+          for (const destination of section.destinations)
+            for (const key of destination.permissionKeys)
+              needed.set(key, { entry: key, key })
+        for (const widget of mode.widgets) {
+          for (const key of widget.access.keys) needed.set(key, { entry: key, key })
+          for (const key of widget.access.extra ?? []) needed.set(key, { entry: key, key })
+        }
+      }
+
+    const granted = await gate.allowed({ userId, orgId }, [...needed.values()])
+
+    const response = resolveModeWorkspace({
+      orgId,
+      applications,
+      requestedModeId,
+      version: snapshot.version,
+      hasPermission: (key) => granted.get(key) ?? false,
+    })
+
+    return response
+  }
+
+  return { getForUser }
+}
+
+export type WorkspaceService = ReturnType<typeof createWorkspaceService>
+
+export const workspaceService = createWorkspaceService()

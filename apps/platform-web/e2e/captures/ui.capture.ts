@@ -1,9 +1,10 @@
 import { mkdir, stat, writeFile } from "node:fs/promises"
 import { resolve } from "node:path"
-import { chromium, test } from "@playwright/test"
+import { chromium, test, type Page } from "@playwright/test"
 
 import { SITE_BLOCK_DEFAULTS, SITE_BLOCK_TYPES } from "@avuny/contracts/platform-admin"
 
+import { expectScreenRendered } from "./assert-rendered.ts"
 import { CAPTURE_ADMIN } from "./credentials.ts"
 import { totpCode } from "./totp.ts"
 import { CAPTURE_API_URL, seedDocument } from "./seeds.ts"
@@ -20,7 +21,39 @@ import { CAPTURE_API_URL, seedDocument } from "./seeds.ts"
 const APP_URL = process.env.PLATFORM_WEB_URL ?? "http://localhost:5274"
 // The API is its own origin here, and the seeding below has to talk to it rather than to the app.
 const API_URL = CAPTURE_API_URL
-const OUT = resolve(process.cwd(), "captures")
+const OUT = resolve(process.cwd(), process.env.CAPTURE_OUT_DIR ?? "captures")
+
+/**
+ * A capture waits for a specific element, never for the network to go quiet: a screen that polls
+ * never goes idle, and `waitForLoadState("networkidle")` then burns the whole test timeout instead
+ * of failing (#1015, `docs/ops/ui-captures.md`).
+ */
+const READY_TIMEOUT_MS = 60_000
+
+/**
+ * Screens that exist to show seeded data are anchored on the data, not on the heading (review on
+ * #1055). A heading renders on mount, so a capture that waits only for it can photograph a list that
+ * is still empty, and the artifact then reads as evidence of a screen that failed to load. The
+ * seeded thing itself is the only anchor that cannot pass while the content is missing.
+ */
+const waitForTableRow = async (page: Page) => {
+  await page
+    .locator("table tbody tr")
+    .first()
+    .waitFor({ state: "attached", timeout: READY_TIMEOUT_MS })
+}
+
+/** The settings screen is a form, so its seeded content is a field holding a value. */
+const waitForFilledField = async (page: Page) => {
+  await page.waitForFunction(
+    () =>
+      Array.from(document.querySelectorAll("input, textarea")).some(
+        (element) => ((element as HTMLInputElement).value ?? "").trim() !== ""
+      ),
+    undefined,
+    { timeout: READY_TIMEOUT_MS }
+  )
+}
 
 /**
  * Content for the seeded blocks. The hero carries both locales on purpose: the admin app is English
@@ -73,12 +106,18 @@ const VIEWPORTS = {
 /** The back-office screens a UI PR can change. */
 const SCREENS = [
   { slug: "dashboard", path: "/dashboard" },
-  { slug: "site-settings", path: "/site/settings" },
+  // The three screens below exist to show seeded data, so they wait for the data. The run seeds two
+  // comparison rows, a page with a block of every type and the settings document before any of them
+  // is photographed; a heading anchor would pass with every one of those still loading.
+  { slug: "site-settings", path: "/site/settings", ready: waitForFilledField },
   { slug: "site-versions", path: "/site/versions" },
   // The pages list is the index of /site; /site/pages matches the editor route with pageId="pages".
-  { slug: "site-pages", path: "/site" },
-  { slug: "site-matrix", path: "/site/matrix" },
+  { slug: "site-pages", path: "/site", ready: waitForTableRow },
+  { slug: "site-matrix", path: "/site/matrix", ready: waitForTableRow },
   { slug: "plans", path: "/plans" },
+  { slug: "business-applications", path: "/business-applications" },
+  { slug: "organizations", path: "/organizations" },
+  { slug: "subscriptions", path: "/subscriptions" },
 ] as const
 
 test("capture the back office", async () => {
@@ -181,9 +220,11 @@ test("capture the back office", async () => {
     // The plan editor is only reachable through a plan id, so follow the first row's own link rather
     // than guessing one: the marketing section this PR adds lives on that screen, and without a
     // capture of it the change would be judged from a list it does not appear on.
-    await page.goto(`${APP_URL}/plans`)
-    await page.waitForLoadState("networkidle")
-    const planEditorHref = await page.locator('a[href^="/plans/"]').first().getAttribute("href")
+    await page.goto(`${APP_URL}/plans`, { waitUntil: "load" })
+    const planEditorHref = await page
+      .locator('a[href^="/plans/"]')
+      .first()
+      .getAttribute("href", { timeout: READY_TIMEOUT_MS })
     if (!planEditorHref) {
       throw new Error("no plan link on the plans list, so the plan editor cannot be captured")
     }
@@ -217,8 +258,8 @@ test("capture the back office", async () => {
 
     for (const screen of screens) {
       failedRequests.length = 0
-      await page.goto(`${APP_URL}${screen.path}`)
-      await page.waitForLoadState("networkidle")
+      // Load, then the spinner gate below decides whether the screen is ready to photograph.
+      await page.goto(`${APP_URL}${screen.path}`, { waitUntil: "load" })
 
       if ("openBlockForm" in screen) {
         // Open the row for the named block type rather than the first one: which editor to
@@ -250,6 +291,19 @@ test("capture the back office", async () => {
         )
       }
 
+      if ("ready" in screen) {
+        try {
+          await screen.ready(page)
+        } catch {
+          throw new Error(
+            `${viewportName} ${screen.slug}: the seeded content never arrived within ${READY_TIMEOUT_MS}ms, so the screen would have been photographed empty; failed API calls: ${
+              failedRequests.length ? failedRequests.join(", ") : "none"
+            }`
+          )
+        }
+      }
+
+      await expectScreenRendered(page, screen.slug, screen.path)
       await page.waitForTimeout(400)
       // A full-page screenshot scrolls the page, and a sticky header is then painted wherever the
       // scroll stopped, so it lands across the middle of the page and reads as a layout bug. Take

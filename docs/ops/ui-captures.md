@@ -28,10 +28,78 @@ The artifact holds the images plus `index.md`, which lists every file with its s
 scheme and viewport. Link the artifact from the pull request and name the images you inspected;
 "inspected the artifact" with no image named is not a review.
 
+## Getting captures for a pull request
+
+Captures do not run on every push. They run when:
+
+- the `ui-captures` label is added to the pull request, or
+- a draft that already carries the label is marked ready for review, or
+- the workflow is dispatched on the branch: `gh workflow run captures.yml --ref <branch>`.
+
+That is deliberate. Two jobs of 30 to 45 minutes each, fired on every push across a dozen open pull
+requests, is what filled the Actions queue on 2026-12-08: 19 runs waiting, the oldest stuck for
+three hours, and GitHub would not let them be cancelled because they had not started queueing.
+
+## What the reviewer checks
+
+The gate is on the commit, not on the author's word, so nothing depends on somebody remembering a
+step:
+
+1. **The head commit being merged carries a successful `UI captures` check.** A push creates a new
+   head, and a check that never ran on that head does not appear on it. Captures taken before the
+   last push therefore cannot be counted, and they have to be produced again for the new head by
+   re-labelling or dispatching.
+2. **The artifact for that run is linked in the pull request**, and the reviewer names the images
+   they looked at: screen, locale, scheme and viewport, one line each.
+3. "Inspected the artifact" with no artifact linked and no image named is not a review.
+## A capture that did not render fails the job
+
+After it navigates, every capture checks two things: that the page is not the app's own not-found
+page, and that the URL it landed on is the one it asked for. An entry that names a route that does
+not exist, or one that a guard redirects away, fails the job with the screen and the path in the
+message instead of saving a picture of an error page and reporting success.
+
+This is not decoration. On 2026-12-07 four of the seven configured screens had no route at all
+(`settings/modules` in the tenant app, `/site/settings`, `/site/versions` and `/site/pages` in the
+back office), so most of the artifact was the not-found page while every run went green. A
+screenshot nobody can trust is worse than no screenshot, because it reads as evidence.
+
+When a capture fails this way, fix the entry: point it at the route that exists, or drop it if the
+screen does not exist yet. Do not remove the check to make the job pass.
+
+## Before and after, in the same run
+
+The artifact has two sets. `after/` is the pull request's own head. `before/` is the same screens
+rendered from the base commit, produced in a worktree of the base commit inside the same job and
+capturing again. Both are made by the run that belongs to the head SHA, so a later push cannot cancel the run
+that held the comparison: the reviewer always has the pair in one place.
+
+Comparing the two is the point of the rule. A change that moves a heading, drops a column or breaks
+an RTL flip is obvious against its own before image and easy to miss in isolation.
+
+Four things to know about `before/`:
+
+- If the base commit predates the capture pipeline, or its own build fails, there is no before set.
+  The job does not fail for that: it writes `before/MISSING.md` into the artifact and says so, and
+  the reviewer says on the pull request that the comparison was not available. A base-side break is
+  not the pull request's fault, but a reviewer must not pretend the pair exists.
+- The base is captured with the base's own `SCREENS`, so a screen that only exists in the pull
+  request has no before image. That is correct: it did not exist before.
+- The base pass runs in its own `git worktree`, never as a checkout over the head tree. A checkout
+  restores the tracked files and leaves every ignored build output where the head pass put it,
+  `dist`, the generated API client, the generated route tree, so the base images could be rendered
+  partly by head code. The worktree gets its own install and build, and only the `before/` set is
+  copied back into the tree the artifact uploads from.
+- The two jobs, tenant app and back office, run on separate runners and each starts its own test
+  database, so the back office's `test:db:reset` cannot wipe rows out from under the tenant capture
+  while it is still shooting.
+
 ## Adding a screen
 
 Add one entry to `SCREENS` in the capture spec. Keep the path relative to the app root, and take
 `orgId` (tenant app) as the argument so the capture can be pointed at the organization it creates.
+The route must exist: a screen that is not there yet cannot be captured, and the job will fail on it
+rather than record a blank.
 
 ## Local use
 
@@ -53,3 +121,28 @@ captures as `Page not found.` in that PR's artifact, and that is the correct ima
 it is what the route serves there. Do not delete the screen from the list to make the artifact look
 tidy, and do not read a 404 as a broken capture. The PR that adds the route gets a real screenshot
 of it, because the job runs again on its own head.
+
+## Waiting for a screen
+
+A capture waits for something specific: an element that only exists once the screen has rendered, or
+a response for the request that fills it. It never waits for the network to go quiet.
+
+`waitForLoadState("networkidle")` is the trap. It resolves only when there have been no requests for
+500ms, so a screen that polls - a dashboard with a timer, a job status, a live count - never goes
+idle, the wait never resolves, and the run does not fail until the whole test timeout expires. That
+is how a back-office capture hung for fifteen minutes on `/site/settings` and blocked a pull request
+for no reason (#1015).
+
+What to write instead:
+
+- `await page.goto(url, { waitUntil: "load" })`, then wait for the element that proves the screen is
+  up, with an explicit timeout (`READY_TIMEOUT_MS` in the capture specs).
+- When a screen has a loading state, wait for that state to disappear and then *fail the run* if it
+  has not, naming the failed API calls. The back-office spec does this with its `Loading…` gate, and
+  that gate is why a broken endpoint now fails in seconds with the endpoint named.
+- A capture that needs a specific row or record should seed it through the API first, then wait for
+  the element that shows it, rather than photographing whatever the page happens to be holding.
+
+The test timeouts in both `playwright.captures.config.ts` files are ten minutes, which is a backstop
+for a slow CI runner, not a budget for a single wait. A wait that needs more than a minute is a
+screen that is broken, and the capture should say so.

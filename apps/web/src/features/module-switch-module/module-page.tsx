@@ -115,7 +115,25 @@ function ModuleCard({
             })}
           </p>
         ) : null}
-        {refusal && !blocked ? <p>{t("modules.refused")}</p> : null}
+        {refusal?.blockers?.length ? (
+          <div role="alert" className="flex flex-col gap-1">
+            {/* The blocker says why; a generic line above it would only repeat that it refused.
+                The heading does not name the module: its label is the catalog key until the label
+                decision lands, so a sentence starting with it would read "inventory cannot...". */}
+            <p>{t("modules.inUseHeading")}</p>
+            <ul className="list-disc ps-5">
+              {refusal.blockers.map((blocker) => (
+                <li key={blocker.code}>
+                  {t(`modules.blocker.${blocker.code}` as never, {
+                    defaultValue: blocker.message,
+                  })}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : refusal && !blocked ? (
+          <p>{t("modules.refused")}</p>
+        ) : null}
       </CardContent>
     </Card>
   )
