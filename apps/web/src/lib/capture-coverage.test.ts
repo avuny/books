@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { capturesFrom, normalizeRoute, routesFrom, uncovered } from "../../scripts/capture-coverage"
+import { capturesFrom, normalizeRoute, routesFrom, uncovered } from "./capture-coverage"
 
 /**
  * The check that keeps the UI capture artifact honest (#965 follow-up): a pull request that adds a
