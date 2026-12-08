@@ -41,6 +41,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
 
+      # Its own runner and its own compose stack: the two jobs never share a database, so a reset
+      # in one cannot wipe rows out from under the other while it captures.
       - name: Start the test database
         run: docker compose -f apps/server/docker-compose.test.yml up -d --wait
 
@@ -73,25 +75,34 @@ jobs:
         continue-on-error: true
         run: |
           set -euo pipefail
+          # A worktree of its own, never a checkout in this one. `git checkout -f` restores the
+          # tracked files but leaves every ignored build output where the head pass put it: dist,
+          # the generated API client, the generated route tree. The base pass would then render
+          # partly with head code, and the before set would stop being evidence.
           git fetch --depth=1 origin "${{ github.event.pull_request.base.sha }}"
-          git checkout -f FETCH_HEAD
-          if [ ! -f apps/web/playwright.captures.config.ts ]; then
+          base="$RUNNER_TEMP/base"
+          git worktree add --detach "$base" FETCH_HEAD
+          if [ ! -f "$base/apps/web/playwright.captures.config.ts" ]; then
             echo "The base commit has no capture config, so there is nothing to compare against."
             exit 0
           fi
+          cd "$base"
           pnpm install --frozen-lockfile
           pnpm --filter "@avuny/books-server^..." build
           pnpm --filter @avuny/books-server build
           pnpm --filter @avuny/books-web api:generate
           pnpm --filter @avuny/books-web exec playwright test -c playwright.captures.config.ts
-          # A base commit older than this change ignores CAPTURE_OUT_DIR and writes to the
-          # app's own captures directory. Move that set into before/ so the artifact keeps
-          # one shape whatever the base knows about.
+          # A base commit older than this change ignores CAPTURE_OUT_DIR and writes to the app's
+          # own captures directory. Move that set into before/ so the artifact keeps one shape
+          # whatever the base knows about.
+          mkdir -p "apps/web/captures/before"
           if ls apps/web/captures/*.png >/dev/null 2>&1; then
-            mkdir -p apps/web/captures/before
             mv apps/web/captures/*.png apps/web/captures/before/ 2>/dev/null || true
             if [ -f apps/web/captures/index.md ]; then mv apps/web/captures/index.md apps/web/captures/before/; fi
           fi
+          # Out of the worktree and into the tree the artifact uploads from.
+          mkdir -p "$GITHUB_WORKSPACE/apps/web/captures"
+          cp -r apps/web/captures/. "$GITHUB_WORKSPACE/apps/web/captures/"
         env:
           CAPTURE_OUT_DIR: captures/before
 
@@ -124,6 +135,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
 
+      # Its own runner and its own compose stack: the two jobs never share a database, so a reset
+      # in one cannot wipe rows out from under the other while it captures.
       - name: Start the test database
         run: docker compose -f apps/server/docker-compose.test.yml up -d --wait
 
@@ -160,12 +173,18 @@ jobs:
         continue-on-error: true
         run: |
           set -euo pipefail
+          # A worktree of its own, never a checkout in this one. `git checkout -f` restores the
+          # tracked files but leaves every ignored build output where the head pass put it: dist,
+          # the generated API client, the generated route tree. The base pass would then render
+          # partly with head code, and the before set would stop being evidence.
           git fetch --depth=1 origin "${{ github.event.pull_request.base.sha }}"
-          git checkout -f FETCH_HEAD
-          if [ ! -f apps/platform-web/playwright.captures.config.ts ]; then
+          base="$RUNNER_TEMP/base"
+          git worktree add --detach "$base" FETCH_HEAD
+          if [ ! -f "$base/apps/platform-web/playwright.captures.config.ts" ]; then
             echo "The base commit has no capture config, so there is nothing to compare against."
             exit 0
           fi
+          cd "$base"
           pnpm install --frozen-lockfile
           pnpm --filter "@avuny/books-server^..." build
           pnpm --filter @avuny/books-server build
@@ -173,17 +192,19 @@ jobs:
           pnpm --filter @avuny/books-server test:db:reset
           pnpm --filter @avuny/platform-web api:generate
           pnpm --filter @avuny/platform-web exec playwright test -c playwright.captures.config.ts
-          # A base commit older than this change ignores CAPTURE_OUT_DIR and writes to the
-          # app's own captures directory. Move that set into before/ so the artifact keeps
-          # one shape whatever the base knows about.
+          # A base commit older than this change ignores CAPTURE_OUT_DIR and writes to the app's
+          # own captures directory. Move that set into before/ so the artifact keeps one shape
+          # whatever the base knows about.
+          mkdir -p "apps/platform-web/captures/before"
           if ls apps/platform-web/captures/*.png >/dev/null 2>&1; then
-            mkdir -p apps/platform-web/captures/before
             mv apps/platform-web/captures/*.png apps/platform-web/captures/before/ 2>/dev/null || true
             if [ -f apps/platform-web/captures/index.md ]; then mv apps/platform-web/captures/index.md apps/platform-web/captures/before/; fi
           fi
+          # Out of the worktree and into the tree the artifact uploads from.
+          mkdir -p "$GITHUB_WORKSPACE/apps/platform-web/captures"
+          cp -r apps/platform-web/captures/. "$GITHUB_WORKSPACE/apps/platform-web/captures/"
         env:
           CAPTURE_OUT_DIR: captures/before
-
       - name: Say so when there is no before set
         if: always()
         run: |
