@@ -6,7 +6,7 @@ The unit of work is a **story that runs in the app**, not an issue that closes. 
 
 ## The story template
 
-Four parts, set by the owner on 2026-12-08 at 13:38 and approved as the standard in his verified message of 2026-12-08 at 13:45. A story is not ready until all four are written.
+Four parts, set by the owner on 2026-12-08 at 13:38, approved as the standard in his verified message of 2026-12-08 at 13:45, and tightened in his verified message of 2026-12-08 at 13:52: the journey is proved by screenshots, one per acceptance criterion. A story is not ready until all four are written.
 
 ### 1. User story
 
@@ -34,9 +34,15 @@ Per task, and again for the story:
 
 ### 4. Journey test
 
-The click-through that proves the story works, **run end to end, with the run recorded on the story**: where it lives, who ran it, on which commit, on which organization, which screens it walked, and the result of each step.
+The click-through that proves the story works, **run end to end and proved by screenshots**: one image per acceptance criterion, attached to the story, each named with the commit it was taken on, the organization, the language and the theme.
 
-**The local-run bot supplies the run.** It builds from `dev`, creates an organization by clicking through, and walks the screens. It runs the steps in part 2 in the order they are written and does not invent steps of its own. The story owner records the run on the story from what that bot reports, and nobody records a run that did not happen.
+**The local-run bot supplies the run.** It builds from `dev`, creates an organization by clicking through, and walks the screens. It runs the steps in part 2 in the order they are written and does not invent steps of its own. It captions each image with the criterion it proves, so a reviewer checks the pairing instead of guessing. The story owner attaches them to the story from what that bot reports, and nobody records a run that did not happen.
+
+**An image has to show the thing the criterion claims.** "I create a customer and it appears" is the customer in the list, with its name, not an empty list and a closed dialog.
+
+**If a criterion cannot be photographed, it is written wrong, and it gets rewritten until it can be.** That is the useful half of the rule: it forces every criterion to be observable from outside the code, which is what kept failing.
+
+**A named exception is honest, a photograph of the wrong screen is not.** Where a criterion genuinely has nothing to show on a screen, the story says so and says what proves it instead. The entitlement snapshot and the deploy-not-happening case are the two obvious ones. The criterion is not deleted, and something adjacent is not photographed in its place.
 
 **A blocked journey is not a pass.** When a plan gate or a missing screen stops a step, the journey is blocked, with the gate and the step named on the story, and the story stays not done until it runs.
 
