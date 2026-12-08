@@ -154,6 +154,18 @@ describe("assembly costing settings contract", () => {
     }
   })
 
+  it("refuses a stored switched-off review with no treatment when the policy is re-checked", () => {
+    const stored = { ...DEFAULT_ASSEMBLY_COSTING_SETTINGS, periodEndRequiresApproval: false }
+    const result = applyAssemblyCostingSettingsUpdate(stored, {})
+    expect(result.ok).toBe(false)
+    if (!result.ok) {
+      expect(result.code).toBe(
+        AssemblyCostingSettingsErrorCode.ASSEMBLY_COSTING_APPROVAL_CANNOT_BE_DISABLED
+      )
+      expect(result.field).toBe("periodEndRequiresApproval")
+    }
+  })
+
   it("refuses a stored close with no treatment when the policy is re-checked", () => {
     const stored = { ...DEFAULT_ASSEMBLY_COSTING_SETTINGS, periodEndCloseEnabled: true }
     const result = applyAssemblyCostingSettingsUpdate(stored, {})

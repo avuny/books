@@ -17,8 +17,9 @@
  *     keeps shut until the accountant answers, so it is refused rather than stored and ignored. The
  *     update payload has no treatment field at all, so both switches are unreachable by any caller
  *     today: the contract refuses them unconditionally, and they open in the change that adds the
- *     field carrying the treatment, not before. The merged-result check repeats the close refusal so a
- *     row written by anything that bypassed this contract cannot carry an open close either.
+ *     field carrying the treatment, not before. The merged-result check repeats both refusals, so a row
+ *     written by anything that bypassed this contract cannot carry an open close or a switched-off
+ *     review either.
  *   - the variance treatment is not writable at all while it is unconfirmed, so the update payload has
  *     no field for it. A settings row cannot supply a statutory treatment.
  *
@@ -111,7 +112,7 @@ export const AssemblyCostingSettingsErrorCode = {
   /** Server: a rate that starts inside a closed period would restate it. */
   ASSEMBLY_COSTING_EFFECTIVE_DATE_IN_CLOSED_PERIOD:
     "ASSEMBLY_COSTING_EFFECTIVE_DATE_IN_CLOSED_PERIOD",
-  /** Contract: explicit review stays on until the accountant records the treatment. */
+  /** Contract, and again on the merged result: explicit review stays on until the treatment is recorded. */
   ASSEMBLY_COSTING_APPROVAL_CANNOT_BE_DISABLED: "ASSEMBLY_COSTING_APPROVAL_CANNOT_BE_DISABLED",
   /** Contract and merged result: the close stays closed until the treatment is recorded. */
   ASSEMBLY_COSTING_CLOSE_UNAVAILABLE_UNTIL_TREATMENT:
@@ -269,6 +270,13 @@ export const applyAssemblyCostingSettingsUpdate = (
       ok: false,
       code: AssemblyCostingSettingsErrorCode.ASSEMBLY_COSTING_CLOSE_UNAVAILABLE_UNTIL_TREATMENT,
       field: "periodEndCloseEnabled",
+    }
+  }
+  if (!merged.periodEndRequiresApproval && merged.varianceTreatment === null) {
+    return {
+      ok: false,
+      code: AssemblyCostingSettingsErrorCode.ASSEMBLY_COSTING_APPROVAL_CANNOT_BE_DISABLED,
+      field: "periodEndRequiresApproval",
     }
   }
   return { ok: true, value: merged }
