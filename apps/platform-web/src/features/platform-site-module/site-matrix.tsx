@@ -140,11 +140,14 @@ export function SiteMatrix() {
         </Alert>
       ) : null}
 
+      {/* Below `sm` the table's own columns do not fit a phone, so each row becomes a card: the key
+          is its title and every other cell labels itself, which keeps the Public checkbox and the
+          three controls inside the viewport instead of past the right edge (#1036). */}
       {rows.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t("site.matrix.empty")}</p>
       ) : (
-        <Table>
-          <TableHeader>
+        <Table className="max-sm:block">
+          <TableHeader className="max-sm:hidden">
             <TableRow>
               <TableHead>{t("site.matrix.columns.key")}</TableHead>
               <TableHead>{t("site.matrix.columns.group")}</TableHead>
@@ -152,11 +155,19 @@ export function SiteMatrix() {
               <TableHead />
             </TableRow>
           </TableHeader>
-          <TableBody>
+          <TableBody className="max-sm:block max-sm:space-y-2 max-sm:[&_tr:last-child]:border">
             {rows.map((row, index) => (
-              <TableRow key={row.catalogKey}>
-                <TableCell className="font-mono text-xs">{row.catalogKey}</TableCell>
-                <TableCell>
+              <TableRow
+                key={row.catalogKey}
+                className="max-sm:block max-sm:rounded-md max-sm:border max-sm:border-border max-sm:px-3 max-sm:py-2 max-sm:hover:bg-transparent"
+              >
+                <TableCell className="font-mono text-xs max-sm:block max-sm:break-all max-sm:p-0 max-sm:pb-1 max-sm:whitespace-normal">
+                  {row.catalogKey}
+                </TableCell>
+                <TableCell
+                  data-label={t("site.matrix.columns.group")}
+                  className="max-sm:flex max-sm:items-center max-sm:gap-2 max-sm:p-0 max-sm:py-1 max-sm:before:text-xs max-sm:before:text-muted-foreground max-sm:before:content-[attr(data-label)]"
+                >
                   <Input
                     className="h-8 w-40"
                     disabled={!canUpdate}
@@ -170,7 +181,10 @@ export function SiteMatrix() {
                     }
                   />
                 </TableCell>
-                <TableCell>
+                <TableCell
+                  data-label={t("site.matrix.columns.public")}
+                  className="max-sm:flex max-sm:items-center max-sm:gap-2 max-sm:p-0 max-sm:py-1 max-sm:before:text-xs max-sm:before:text-muted-foreground max-sm:before:content-[attr(data-label)]"
+                >
                   <Checkbox
                     checked={row.isPublic}
                     disabled={!canUpdate}
@@ -183,7 +197,7 @@ export function SiteMatrix() {
                     }
                   />
                 </TableCell>
-                <TableCell className="text-right">
+                <TableCell className="text-right max-sm:flex max-sm:justify-start max-sm:p-0 max-sm:pt-2">
                   <Button
                     type="button"
                     variant="ghost"
