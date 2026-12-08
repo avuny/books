@@ -20,6 +20,13 @@ A review on an older head does not count. That is the rebase rule made mechanica
 the review is void and has to be redone on the new head. This is the failure that let sixteen merges
 land on unread heads, so it is the one the gate is strictest about.
 
+**Only a bot App that reviews can author a record.** The author has to be a login matching
+`avuny-agent-NNN[bot]` and must not be the pull request's own author. The shared `avuny` account is
+excluded on purpose: it is not bound to any agent, and it has already posted owner-shaped instructions
+in this repository, so a gate that accepted it would accept a record from anyone holding that account.
+An owner decision reaches the gate the way it reaches everything else: he tells a bot, and that bot
+records it under its own name.
+
 ## What counts as resolved
 
 - No unchecked task items. A line matching `- [ ] something` in a record is an open ask, and the gate
@@ -29,6 +36,27 @@ land on unread heads, so it is the one the gate is strictest about.
 
 An ask that is not a blocker does not belong on the record as a task item. Write it as prose, or drop
 it and say why.
+
+## How the check is published
+
+The `Merge gate` check is created by the job against `pr.head.sha` through the Checks API, not left to
+the workflow run that happens to be executing. That distinction decides whether the gate can work at
+all. A `pull_request` run attaches its check to the head, but an `issue_comment` or
+`pull_request_review` run attaches to the default branch, so a check derived from the run itself would
+be red on the head forever: it fails, a reviewer posts a record, the new run lands on `dev`, and the
+only way to move the head check is a push, which voids the record it was waiting for. Publishing
+explicitly puts the pass and the failure on the same sha the record names, whichever event woke the
+job.
+
+Two consequences worth knowing:
+
+- The job's own check is named `Gate evaluation`, so it is not confused with the published one. The
+  published `Merge gate` check is the only one branch protection should require.
+- A check published through the API needs `checks: write`, which is in the workflow's permissions.
+
+Reviews and comments are read with `github.paginate`. A single page of a hundred would drop the
+newest comment on a busy pull request, because `listComments` returns oldest first, and the newest
+record is the one that counts.
 
 ## The settings that make it an enforcement
 

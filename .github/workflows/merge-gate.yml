@@ -1,12 +1,21 @@
 name: Merge gate
 
 # A pull request is not mergeable on dev unless a review record exists on the head being merged and
-# every ask on it is resolved. The rule is enforced here rather than by the person merging, because
-# etiquette failed sixteen times in one night and again this morning on fourteen open pull requests.
+# every ask on it is resolved, and unless that head actually ran its checks. The rule is enforced
+# here rather than by the person merging, because etiquette failed sixteen times in one night and
+# again the next morning on fourteen open pull requests.
+#
+# The check that counts is published by this job against the head sha through the Checks API, never
+# left to wherever this workflow's own run happens to land. A `pull_request` run attaches to the
+# head, but an `issue_comment` or `pull_request_review` run attaches to the default branch, so a
+# check derived from the run itself would be red on the head forever and could only be cleared by a
+# push, which voids the record it was waiting for. Publishing explicitly puts the pass and the
+# failure on the same sha the record names.
 #
 # A record counts when it is either a formal review whose commit_id is the head, or a comment in the
-# house review style that names the head's short sha. A review on an older head does not count, which
-# is the rebase rule made mechanical.
+# house review style that names the head's short sha, and in both cases only from a bot App that
+# reviews. The shared owner account is not bound to any agent, so it cannot satisfy the gate: an
+# owner decision arrives through the bot he tells, and the bot records it.
 
 on:
   pull_request:
@@ -24,15 +33,16 @@ permissions:
   contents: read
   pull-requests: read
   issues: read
+  checks: write
 
 jobs:
   gate:
-    name: Merge gate
+    name: Gate evaluation
     if: github.event_name != 'issue_comment' || github.event.issue.pull_request
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Check the review record on the head
+      - name: Evaluate the head and publish the gate check
         uses: actions/github-script@v7
         with:
           script: |
@@ -43,35 +53,70 @@ jobs:
               owner, repo, pull_number: number,
             })
 
-            if (pr.draft) {
-              core.info(`#${number} is a draft, the gate does not apply.`)
-              return
-            }
-
             const head = pr.head.sha
             const short = head.slice(0, 8)
             const author = pr.user.login
 
-            const { data: reviews } = await github.rest.pulls.listReviews({
+            const publish = async (conclusion, title, summary, text = '') => {
+              await github.rest.checks.create({
+                owner,
+                repo,
+                name: 'Merge gate',
+                head_sha: head,
+                status: 'completed',
+                conclusion,
+                output: { title, summary, text },
+              })
+            }
+
+            if (pr.draft) {
+              await publish('success', `#${number} is a draft`, 'The gate does not apply to a draft.')
+              core.info(`#${number} is a draft, the gate does not apply.`)
+              return
+            }
+
+            // Paginated: the newest record is the one that counts, and listComments returns oldest
+            // first, so a single page of a hundred would drop exactly the record being looked for.
+            const reviews = await github.paginate(github.rest.pulls.listReviews, {
               owner, repo, pull_number: number, per_page: 100,
             })
-            const { data: comments } = await github.rest.issues.listComments({
+            const comments = await github.paginate(github.rest.issues.listComments, {
               owner, repo, issue_number: number, per_page: 100,
             })
+            const checkRuns = await github.paginate(github.rest.checks.listForRef, {
+              owner, repo, ref: head, per_page: 100,
+            })
 
-            // A formal review counts only when it was submitted against the head being merged.
+            const fails = []
+            const notes = []
+
+            // 1. The head has to have run something. A head with no check runs is not a pass, it is
+            //    an empty one, and it reads as green to anything that only looks for failures.
+            const evidence = checkRuns.filter((r) => r.name !== 'Merge gate')
+            if (evidence.length === 0) {
+              fails.push(
+                `No check runs on head ${short}. That is a trigger problem, not a pass: the push ` +
+                  `never started the workflows. Dispatch the workflow on the branch ` +
+                  `(gh workflow run <workflow>.yml --ref <branch>) or push again, then let the gate re-run.`
+              )
+            } else {
+              notes.push(`head ${short} has ${evidence.length} check run(s)`)
+            }
+
+            // 2. A record has to exist on this head, from a bot App that reviews, and not the author.
+            const botLogin = /^avuny-agent-\d{3}\[bot\]$/
             const formal = reviews.filter(
               (r) =>
                 r.user.login !== author &&
+                botLogin.test(r.user.login) &&
                 ['APPROVED', 'COMMENTED', 'CHANGES_REQUESTED'].includes(r.state) &&
                 r.commit_id === head
             )
-
-            // A comment record counts when it is not the author's and it names this head.
             const houseStyle = /^\s*\*\*Bot-\d{3} review/im
             const commentRecords = comments.filter(
               (c) =>
                 c.user.login !== author &&
+                botLogin.test(c.user.login) &&
                 houseStyle.test(c.body || '') &&
                 (c.body || '').includes(short)
             )
@@ -92,22 +137,28 @@ jobs:
             ]
 
             if (records.length === 0) {
-              core.setFailed(
-                `No review record on head ${short}. A pull request merges only after someone other ` +
-                  `than ${author} has reviewed this exact head: either a formal review, or a comment ` +
-                  `in the house review style that names head ${short}. If the head moved after a ` +
-                  `review, the review is void and has to be redone on the new head.`
+              const ignored = comments.filter(
+                (c) => c.user.login !== author && !botLogin.test(c.user.login) &&
+                  houseStyle.test(c.body || '') && (c.body || '').includes(short)
               )
-              return
+              fails.push(
+                `No review record on head ${short} from a bot App that reviews. A pull request merges ` +
+                  `only after someone other than ${author} has reviewed this exact head: a formal ` +
+                  `review, or a comment in the house review style naming head ${short}. If the head ` +
+                  `moved after a review, the review is void and has to be redone on the new head.` +
+                  (ignored.length
+                    ? ` ${ignored.length} record(s) were ignored because their author is not a ` +
+                      `reviewing bot App (${[...new Set(ignored.map((c) => c.user.login))].join(', ')}).`
+                    : '')
+              )
             }
 
             const blocking = records.filter((r) => r.blocking)
             if (blocking.length > 0) {
-              core.setFailed(
+              fails.push(
                 `Changes requested on head ${short} by ${blocking.map((r) => r.who).join(', ')}. ` +
                   `Resolve the review and have it re-submitted on the head that merges.`
               )
-              return
             }
 
             const unchecked = records.flatMap((r) =>
@@ -116,25 +167,31 @@ jobs:
               )
             )
             if (unchecked.length > 0) {
-              core.setFailed(
+              fails.push(
                 `Unresolved asks on head ${short}:\n- ${unchecked.join('\n- ')}\n\n` +
-                  `Either answer them in a new review record on this head, or drop them from the record ` +
-                  `with the reason. An ask that is not a blocker does not belong on the record as a task.`
+                  `Either answer them in a new review record on this head, or drop them from the ` +
+                  `record with the reason. An ask that is not a blocker does not belong on the ` +
+                  `record as a task.`
               )
-              return
             }
 
-            const approved = records.some((r) => r.approved)
-            if (!approved) {
-              core.setFailed(
+            if (records.length > 0 && !records.some((r) => r.approved)) {
+              fails.push(
                 `A review record exists on head ${short} but none of them approves it. Add a ` +
                   `"Review: approved" line to the record, or submit an approving review, once the ` +
                   `asks are settled.`
               )
+            }
+
+            if (records.length > 0 && !fails.length) {
+              notes.push(`reviewed by ${records.map((r) => r.who).join(', ')}, no unresolved asks, approved`)
+            }
+
+            if (fails.length > 0) {
+              await publish('failure', `#${number} head ${short} cannot merge`, fails.join('\n\n'), notes.join('\n'))
+              core.setFailed(fails.join('\n\n'))
               return
             }
 
-            core.info(
-              `#${number} head ${short}: reviewed by ${records.map((r) => r.who).join(', ')}, no ` +
-                `unresolved asks, approved.`
-            )
+            await publish('success', `#${number} head ${short} may merge`, notes.join('; '))
+            core.info(`#${number} head ${short}: ${notes.join('; ')}`)
