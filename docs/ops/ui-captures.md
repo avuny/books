@@ -121,3 +121,28 @@ captures as `Page not found.` in that PR's artifact, and that is the correct ima
 it is what the route serves there. Do not delete the screen from the list to make the artifact look
 tidy, and do not read a 404 as a broken capture. The PR that adds the route gets a real screenshot
 of it, because the job runs again on its own head.
+
+## Waiting for a screen
+
+A capture waits for something specific: an element that only exists once the screen has rendered, or
+a response for the request that fills it. It never waits for the network to go quiet.
+
+`waitForLoadState("networkidle")` is the trap. It resolves only when there have been no requests for
+500ms, so a screen that polls - a dashboard with a timer, a job status, a live count - never goes
+idle, the wait never resolves, and the run does not fail until the whole test timeout expires. That
+is how a back-office capture hung for fifteen minutes on `/site/settings` and blocked a pull request
+for no reason (#1015).
+
+What to write instead:
+
+- `await page.goto(url, { waitUntil: "load" })`, then wait for the element that proves the screen is
+  up, with an explicit timeout (`READY_TIMEOUT_MS` in the capture specs).
+- When a screen has a loading state, wait for that state to disappear and then *fail the run* if it
+  has not, naming the failed API calls. The back-office spec does this with its `Loading…` gate, and
+  that gate is why a broken endpoint now fails in seconds with the endpoint named.
+- A capture that needs a specific row or record should seed it through the API first, then wait for
+  the element that shows it, rather than photographing whatever the page happens to be holding.
+
+The test timeouts in both `playwright.captures.config.ts` files are ten minutes, which is a backstop
+for a slow CI runner, not a budget for a single wait. A wait that needs more than a minute is a
+screen that is broken, and the capture should say so.

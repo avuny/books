@@ -17,7 +17,7 @@ export default defineConfig({
   testMatch: "**/*.capture.ts",
   fullyParallel: false,
   workers: 1,
-  timeout: 15 * 60_000,
+  timeout: 10 * 60_000,
   reporter: [["list"]],
   use: { baseURL: WEB_URL },
   webServer: [
