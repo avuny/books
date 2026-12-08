@@ -128,10 +128,9 @@ already in this module's history; re-read the journal before either migration la
 
 Pieces 1, 2 and 3 are in `dev`. The migration side of that is not settled: #840 and #841 were merged on 2026-12-06
 by the fleet account, on an approval that is unverified and under review, and whether `0096` and `0097` stay in `dev`
-is the owner's decision. The review status and its record live on #162, the module's tracking issue, so this
-sentence has somewhere to resolve to rather than standing alone as a claim; a dedicated decision record for the
-two migrations is still owed and is the owner's to open. #848 was merged the same day by Bot-001 after an ordinary
-code review and carries no migration file at all. Piece 5 is in `dev` too, merged as `65a4cc45`: it is test-only and carries no migration file.
+is the owner's decision, tracked as its own decision record in #1030 rather than left as a sentence here, with
+#162, the module's tracking issue, recording the review status. #848 was merged the same day by Bot-001 after an
+ordinary code review and carries no migration file at all. Piece 5 is in `dev` too, merged as `65a4cc45`: it is test-only and carries no migration file.
 Nothing was renumbered, regenerated or reverted.
 
 | Piece | PR | Head | Tests | CI & Deploy |
