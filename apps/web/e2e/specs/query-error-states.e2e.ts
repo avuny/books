@@ -15,7 +15,7 @@ import { copy } from "../support/copy.ts"
  * Failure injection only; auth, organization and every other read use the real API/DB.
  */
 const common = copy("common")
-const workspaceCopy = copy("workspace")
+const workspaceCopy = copy("navigation") // the workspace namespace is the navigation bundle on disk
 const BOOT = { timeout: 30_000 }
 
 const workspacePattern = (orgId: string) =>
