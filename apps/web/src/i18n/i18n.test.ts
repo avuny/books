@@ -46,7 +46,7 @@ const organizationMessages = [
   "billing.payWith",
   "billing.transferRejected",
   "features.blocker.FEATURE_LOCKED_IN_USE",
-]
+] as const
 
 const messageParams = {
   date: "31 December 2026",
