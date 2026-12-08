@@ -200,6 +200,11 @@
       "import": "./dist/organization-invitation/index.js",
       "default": "./dist/organization-invitation/index.js"
     },
+    "./organization-module": {
+      "types": "./dist/organization-module/index.d.ts",
+      "import": "./dist/organization-module/index.js",
+      "default": "./dist/organization-module/index.js"
+    },
     "./organization-user": {
       "types": "./dist/organization-user/index.d.ts",
       "import": "./dist/organization-user/index.js",
