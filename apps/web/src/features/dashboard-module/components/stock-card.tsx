@@ -1,6 +1,8 @@
 import { useTranslation } from "react-i18next"
 import { Boxes } from "lucide-react"
 
+import { formatQuantity } from "@/lib/format-quantity"
+
 import { StockDataSchema, type DashboardSearch } from "../lib"
 import { WidgetCard, ltr } from "./widget-card"
 
@@ -21,7 +23,7 @@ export function StockCard({ orgId, search, className }: { orgId: string; search:
                 {d.lowest.map((i) => (
                   <li key={i.itemId} className="flex items-center justify-between gap-2 py-1.5">
                     <span className="min-w-0 truncate">{i.name}</span>
-                    <span className="shrink-0 tabular-nums text-muted-foreground">{ltr(i.onHand)}</span>
+                    <span className="shrink-0 tabular-nums text-muted-foreground">{ltr(formatQuantity(i.onHand))}</span>
                   </li>
                 ))}
               </ul>
