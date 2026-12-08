@@ -106,6 +106,20 @@ jobs:
               )
             }
 
+            // 1a. A conflicted pull request runs no workflows at all. GitHub cannot build the merge
+            //     commit, so the `pull_request` workflows never start, and the checks still showing
+            //     green belong to the previous head. That is the same failure as an empty head, one
+            //     step further from sight, so it fails for the same reason (#1072, found on #965).
+            if (pr.mergeable_state === 'dirty') {
+              fails.push(
+                `#${number} is conflicted with \`${pr.base.ref}\`, so no workflow has run on this ` +
+                  `head. GitHub starts no \`pull_request\` workflows while it cannot build the merge ` +
+                  `commit, and the green checks still on the board belong to the previous head. ` +
+                  `Rebase, or merge \`${pr.base.ref}\` into the branch, push, and let the gate re-run ` +
+                  `on the new head.`
+              )
+            }
+
             // 1. The head has to have run something. A head with no check runs is not a pass, it is
             //    an empty one, and it reads as green to anything that only looks for failures.
             //    This workflow's own two checks are not evidence: `Gate evaluation` is this job, and on
