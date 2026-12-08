@@ -10,8 +10,10 @@ What happens today: a WAC delivery writes no per-layer allocations, so a return 
 
 Why it is not a build decision: valuing a WAC return means choosing what the returned units leave the inventory at, and that choice moves cost between cost of sales and inventory value in the period it lands. It is a costing policy question, so the module refuses rather than picking one.
 
+The question as put to the owner: refuse WAC returns, or let a WAC return inherit the delivery line's unit cost. It is with him as of 2026-12-07 and is not raised again here until he answers.
+
 Options:
-- A) FIFO only for now. A WAC organization cannot take a sales return, the refusal stays, and the message names the reason. This is what ships today.
-- B) WAC returns once the accounting owner names the valuation basis and where the difference sits. That lands as its own decision record and its own change; this module implements it after.
+- A) Refuse WAC returns. A WAC organization cannot take a sales return, the refusal stays, and the message names the reason. This is what ships today.
+- B) Let a WAC return inherit the delivery line's unit cost. That is a costing change and lands as its own record and its own change; this module implements it after.
 
 Do: A needs nothing further and this record stays as the explanation. B is a costing change, not a docs change, and does not start from here.
