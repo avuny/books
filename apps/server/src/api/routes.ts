@@ -81,6 +81,7 @@ import { warehouseLocationRoutes } from "./modules/warehouse-location/index.js"
 // [codegen:imports:end]
 import { config } from "./index.js"
 import { MODULE_ROUTE_GROUPS, createModuleGate } from "./module-gate.js"
+import { registerStockMovementUsageProvider } from "./modules/stock-movement/deps.js"
 
 const APP_NAME = "hono-worker-api"
 const APP_VERSION = "1.0.0"
@@ -90,6 +91,13 @@ const API_BASE_PATH = "/api"
 // uses trans(). Never call i18n.changeLanguage() after this — it is global and
 // races between concurrent requests.
 installRequestLanguage()
+
+// The warehouse usage guard answers from the stock-movement provider. It is
+// registered here — in the composition root that knows every module — so the
+// guard's answers do not depend on an import side effect (#944, Bot-001
+// review). The provider is built lazily on first use; registering touches
+// no database.
+registerStockMovementUsageProvider()
 
 export const app = createOpenAPIRouter().basePath(API_BASE_PATH)
 

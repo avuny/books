@@ -8,6 +8,7 @@ import { getBatchService } from "../batch/index.js"
 // Adjust to the names the item and warehouse-location barrels export.
 import { getItemRepository } from "../item/index.js"
 import { getWarehouseLocationService } from "../warehouse-location/index.js"
+import { warehouseUsageRegistry } from "../shared/warehouse-usage.js"
 import { createStockMovementRepository } from "./stock-movement.repository.js"
 import { createStockMovementService } from "./stock-movement.service.js"
 import type { StockMovementRepository, StockMovementService } from "./stock-movement.types.js"
@@ -282,3 +283,20 @@ export const stockMovementService = new Proxy({} as StockMovementService, {
     return (getStockMovementService() as any)[prop]
   },
 })
+
+/**
+ * Register the stock-movement provider with the warehouse usage guard. The API bootstrap
+ * (`routes.ts`) calls this once at startup: the dependency is written down there, in the
+ * composition root that knows every module, instead of relying on this module having been
+ * imported first (#944, Bot-001 review). This module owns the stock answers the guard asks
+ * for (inventory_items balances and stock_movement_lines history). The service is built
+ * lazily on first use, so registering touches no database; `register` dedupes by name, so a
+ * hot reload is safe. Until a provider is registered the guard refuses the write.
+ */
+export function registerStockMovementUsageProvider(): void {
+  warehouseUsageRegistry.register({
+    name: "stock-movement",
+    locationUsage: (orgId, ids, tx) => getStockMovementService().locationUsage(orgId, ids, tx),
+    warehouseUsage: (orgId, warehouseId, tx) => getStockMovementService().warehouseUsage(orgId, warehouseId, tx),
+  })
+}

@@ -160,6 +160,17 @@ describe("update", () => {
     expect(t.repository.update).not.toHaveBeenCalled()
   })
 
+  it("refuses to turn stockable off when usage is unreadable", async () => {
+    const t = setup()
+    withBin(t)
+    // No provider registered: the usage state is unknown, never "unused" (#944).
+    expect(await t.service.update(ACTOR, ORG, ids.bin, { isStockable: false })).toMatchObject({
+      success: false,
+      error: "WAREHOUSE_LOCATION_USAGE_UNAVAILABLE",
+    })
+    expect(t.repository.update).not.toHaveBeenCalled()
+  })
+
   it("will not turn stockable on for a location with children", async () => {
     const t = setup()
     withBin(t, loc({ type: "shelf", isStockable: false, isPickable: false, isReceivable: false }))
@@ -206,6 +217,9 @@ describe("move", () => {
   it("rebases the whole subtree under the new parent", async () => {
     const t = setup()
     prep(t)
+    // The guard consults a provider that has checked and found nothing; an empty
+    // registry is "unknown", not "unused", and refuses (see the no-provider test).
+    t.useUsage({})
     const result = await t.service.move(ACTOR, ORG, ids.bay, { parentId: ids.rack2 })
     expect(result).toMatchObject({ success: true })
     expect(t.repository.update).toHaveBeenCalledWith(ORG, ids.bay, { parentId: ids.rack2 }, t.tx)
@@ -218,6 +232,15 @@ describe("move", () => {
     prep(t)
     t.useUsage({ withStock: [ids.bin] })
     expect(await t.service.move(ACTOR, ORG, ids.bay, { parentId: ids.rack2 })).toMatchObject({ error: "WAREHOUSE_LOCATION_NOT_EMPTY" })
+    expect(t.repository.rebaseMovedSubtree).not.toHaveBeenCalled()
+  })
+
+  it("refuses to move a subtree when usage is unreadable", async () => {
+    const t = setup()
+    prep(t)
+    // No provider registered: the usage state is unknown, never "unused" (#944).
+    const result = await t.service.move(ACTOR, ORG, ids.bay, { parentId: ids.rack2 })
+    expect(result).toMatchObject({ success: false, error: "WAREHOUSE_LOCATION_USAGE_UNAVAILABLE" })
     expect(t.repository.rebaseMovedSubtree).not.toHaveBeenCalled()
   })
 
@@ -275,8 +298,20 @@ describe("deactivate", () => {
     prep(t)
     t.repository.listActiveDescendantIds.mockResolvedValue([ids.bin])
     expect(await t.service.deactivate(ACTOR, ORG, ids.aisle, {})).toMatchObject({ error: "WAREHOUSE_LOCATION_HAS_ACTIVE_CHILDREN" })
+    // The guard consults a provider that has checked and found nothing; an empty
+    // registry is "unknown", not "unused", and refuses (see the no-provider test).
+    t.useUsage({})
     expect(await t.service.deactivate(ACTOR, ORG, ids.aisle, { cascade: true })).toMatchObject({ success: true })
     expect(t.repository.setActive).toHaveBeenCalledWith(ORG, [ids.aisle, ids.bin], false, t.tx)
+  })
+
+  it("refuses when no usage provider is registered", async () => {
+    const t = setup()
+    prep(t)
+    // No provider registered: the usage state is unknown, never "unused" (#944).
+    const result = await t.service.deactivate(ACTOR, ORG, ids.aisle, { cascade: true })
+    expect(result).toMatchObject({ success: false, error: "WAREHOUSE_LOCATION_USAGE_UNAVAILABLE" })
+    expect(t.repository.setActive).not.toHaveBeenCalled()
   })
 
   it("refuses when the subtree holds stock or appears in open documents", async () => {
@@ -299,8 +334,21 @@ describe("delete", () => {
 
     const fresh = setup()
     fresh.repository.findWithWarehouse.mockResolvedValue({ loc: loc(), warehouse: warehouse() })
+    // The guard consults a provider that has checked and found nothing; an empty
+    // registry is "unknown", not "unused", and refuses (see the no-provider test).
+    fresh.useUsage({})
     expect(await fresh.service.delete(ACTOR, ORG, ids.bin)).toMatchObject({ success: true, data: { id: ids.bin } })
     expect(fresh.activityLog.record).toHaveBeenCalledWith(expect.objectContaining({ action: "warehouse_location.deleted" }))
+  })
+
+  it("refuses when no usage provider is registered", async () => {
+    const t = setup()
+    t.repository.findWithWarehouse.mockResolvedValue({ loc: loc(), warehouse: warehouse() })
+    t.repository.hasChildren.mockResolvedValue(false)
+    // No provider registered: the usage state is unknown, never "unused" (#944).
+    const result = await t.service.delete(ACTOR, ORG, ids.bin)
+    expect(result).toMatchObject({ success: false, error: "WAREHOUSE_LOCATION_USAGE_UNAVAILABLE" })
+    expect(t.repository.delete).not.toHaveBeenCalled()
   })
 })
 

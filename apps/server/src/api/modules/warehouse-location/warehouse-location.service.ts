@@ -558,7 +558,12 @@ export function createWarehouseLocationService(deps: WarehouseLocationServiceDep
           return stop(E.WAREHOUSE_LOCATION_STOCKABLE_REQUIRES_LEAF)
         }
         if (!isStockable && loc.isStockable) {
-          const u = await usage.locationUsage(orgId, [id], tx)
+          // Unknown usage is never \"unused\": when the usage state cannot be
+          // established the write is refused with the usage-unavailable code,
+          // never IN_USE — a 409 would claim the location holds stock when the
+          // database may be down (#944).
+          const u = await usage.locationUsage(orgId, [id], tx).catch(() => null)
+          if (!u) return stop(E.WAREHOUSE_LOCATION_USAGE_UNAVAILABLE)
           if (u.withStock.includes(id)) return stop(E.WAREHOUSE_LOCATION_NOT_EMPTY)
         }
 
@@ -636,7 +641,12 @@ export function createWarehouseLocationService(deps: WarehouseLocationServiceDep
         const sameParent = (loc.parentId ?? null) === (target?.id ?? null)
         if (!sameParent) {
           const subtree = await repo.listSubtreeIds(orgId, id, tx)
-          const u = await usage.locationUsage(orgId, subtree, tx)
+          // Unknown usage is never \"unused\": when the usage state cannot be
+          // established the write is refused with the usage-unavailable code,
+          // never IN_USE — a 409 would claim the location holds stock when the
+          // database may be down (#944).
+          const u = await usage.locationUsage(orgId, subtree, tx).catch(() => null)
+          if (!u) return stop(E.WAREHOUSE_LOCATION_USAGE_UNAVAILABLE)
           if (u.withStock.length > 0) return stop(E.WAREHOUSE_LOCATION_NOT_EMPTY)
 
           const newFull = buildFullCode(target?.fullCode ?? null, loc.code)
@@ -742,7 +752,12 @@ export function createWarehouseLocationService(deps: WarehouseLocationServiceDep
         if (activeDescendants.length > 0 && !cascade) return stop(E.WAREHOUSE_LOCATION_HAS_ACTIVE_CHILDREN)
 
         const subtree = await repo.listSubtreeIds(orgId, id, tx)
-        const u = await usage.locationUsage(orgId, subtree, tx)
+        // Unknown usage is never \"unused\": when the usage state cannot be
+        // established the write is refused with the usage-unavailable code,
+        // never IN_USE — a 409 would claim the location holds stock when the
+        // database may be down (#944).
+        const u = await usage.locationUsage(orgId, subtree, tx).catch(() => null)
+        if (!u) return stop(E.WAREHOUSE_LOCATION_USAGE_UNAVAILABLE)
         if (u.withStock.length > 0) return stop(E.WAREHOUSE_LOCATION_NOT_EMPTY)
         if (u.withOpenDocuments.length > 0) return stop(E.WAREHOUSE_LOCATION_IN_USE)
 
@@ -833,7 +848,12 @@ export function createWarehouseLocationService(deps: WarehouseLocationServiceDep
         if (!ctx) return stop(E.WAREHOUSE_LOCATION_NOT_FOUND)
         if (ctx.warehouse.isSystem) return stop(E.WAREHOUSE_LOCATION_SYSTEM_PROTECTED)
         if (await repo.hasChildren(orgId, id, tx)) return stop(E.WAREHOUSE_LOCATION_HAS_CHILDREN)
-        const u = await usage.locationUsage(orgId, [id], tx)
+        // Unknown usage is never \"unused\": when the usage state cannot be
+        // established the write is refused with the usage-unavailable code,
+        // never IN_USE — a 409 would claim the location holds stock when the
+        // database may be down (#944).
+        const u = await usage.locationUsage(orgId, [id], tx).catch(() => null)
+        if (!u) return stop(E.WAREHOUSE_LOCATION_USAGE_UNAVAILABLE)
         if (u.withStock.includes(id) || u.withOpenDocuments.includes(id) || u.withHistory.includes(id)) {
           return stop(E.WAREHOUSE_LOCATION_IN_USE)
         }
