@@ -85,7 +85,8 @@
       "tax_bracket_set": "مجموعات شرائح الضرائب",
       "tax_policy": "سياسة الضرائب",
       "tax_report": "التقارير الضريبية",
-      "mode": "مساحات العمل"
+      "mode": "مساحات العمل",
+      "assembly_costing_settings": "تكلفة التجميع"
     },
     "actions": {
       "create": "إنشاء",
