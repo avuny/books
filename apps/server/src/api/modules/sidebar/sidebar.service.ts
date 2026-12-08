@@ -129,9 +129,10 @@ export function createSidebarService({
    *  - an option is kept if the user holds at least one of its module's grantable actions;
    *  - an option whose registry entry sets `requiresModuleEnabled` is also kept only
    *    when its product module is "enabled" for the organization (lead SPEC §B:
-   *    "Lead entries MUST NOT render when the module is disabled"); options without
-   *    the flag keep the permission-only behaviour — the sales/purchasing/inventory
-   *    routes do not enforce the module gate, so their entries must stay visible;
+   *    "Lead entries MUST NOT render when the module is disabled"). Every non-core
+   *    option sets the flag (#986): the server enforces the module gate on those
+   *    routes, so the entry must not offer a screen whose writes are refused.
+   *    Core options omit it and keep the permission-only behaviour;
    *  - a heading is kept only if at least one of its options is kept.
    */
   async function getForUser({

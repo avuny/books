@@ -1,5 +1,9 @@
 import { describe, it, expect, vi } from "vitest"
-import { SIDEBAR_TREE, type ModuleState } from "@avuny/contracts"
+import {
+  SIDEBAR_TREE,
+  type ModuleState,
+  type ProductModuleKey,
+} from "@avuny/contracts"
 import {
   createSidebarService,
   SIDEBAR_CATALOG_CACHE_KEY,
@@ -206,12 +210,13 @@ describe("sidebarService.getForUser, module gating (lead SPEC §B)", () => {
     granted: string[],
     crmState: ModuleState,
     rows = leadRows,
-    overrides: Partial<Record<"crm" | "inventory", ModuleState>> = {}
+    overrides: Partial<Record<ProductModuleKey, ModuleState>> = {}
   ) {
     const repository = { listActiveCatalog: vi.fn(async () => rows) }
     const modules: SidebarModuleGate = {
       getModuleStates: vi.fn(async (_orgId: string) => ({
         crm: crmState,
+        inventory: "enabled" as ModuleState,
         ...overrides,
       })),
     }
@@ -265,21 +270,57 @@ describe("sidebarService.getForUser, module gating (lead SPEC §B)", () => {
   })
 
   it("does not consult the module gate when no candidate requires it", async () => {
-    const { service, modules } = buildWithModules(["read:item"], "locked", [
-      row("inventory", "item"),
+    const { service, modules } = buildWithModules(["read:role"], "locked", [
+      row("users", "role"),
     ] as SidebarCatalogRow[])
     const data = unwrap(await service.getForUser(input))
     expect(data.flatMap((h) => h.options.map((o) => o.name))).toEqual([
-      "item",
+      "role",
     ])
     expect(modules.getModuleStates).not.toHaveBeenCalled()
+  })
+
+  it("marks Customers/Vendors locked on a plan without sales/purchasing, hides them when switched off (#986)", async () => {
+    const partyRows = [
+      row("sales", "customer"),
+      row("purchases", "vendor"),
+      row("inventory", "item"),
+    ] as SidebarCatalogRow[]
+    const granted = ["read:customer", "read:vendor", "read:item"]
+
+    // Free plan: sales/purchasing locked (showLocked), inventory enabled.
+    const lockedSvc = buildWithModules(granted, "locked", partyRows, {
+      sales: "locked",
+      purchasing: "locked",
+    })
+    const lockedData = unwrap(await lockedSvc.service.getForUser(input))
+    const lockedOpts = lockedData.flatMap((h) => h.options)
+    expect(lockedOpts.find((o) => o.name === "customer")?.locked).toEqual({
+      module: "sales",
+      plan: "Pro",
+    })
+    expect(lockedOpts.find((o) => o.name === "vendor")?.locked).toEqual({
+      module: "purchasing",
+      plan: "Pro",
+    })
+    expect(lockedOpts.find((o) => o.name === "item")?.locked).toBeUndefined()
+
+    // Owner switched the suites off: entries hidden, no fillable form offered.
+    const offSvc = buildWithModules(granted, "locked", partyRows, {
+      sales: "off",
+      purchasing: "off",
+    })
+    const offData = unwrap(await offSvc.service.getForUser(input))
+    expect(offData.flatMap((h) => h.options.map((o) => o.name))).toEqual([
+      "item",
+    ])
   })
 })
 
 describe("createPermissionCheckerGate", () => {
   it("stops at the first granted key", async () => {
     const check = vi.fn(async (_s: unknown, key: string) => key === "read:role")
-    const gate = createPermissionCheckerGate({ check } as never)
+    const gate = createPermissionCheckerGate({ check })
     expect(
       await gate.hasAny({ userId: "u", orgId: "o" }, [
         "read:role",
@@ -291,7 +332,7 @@ describe("createPermissionCheckerGate", () => {
 
   it("returns false when nothing is granted", async () => {
     const check = vi.fn(async () => false)
-    const gate = createPermissionCheckerGate({ check } as never)
+    const gate = createPermissionCheckerGate({ check })
     expect(
       await gate.hasAny({ userId: "u", orgId: "o" }, [
         "read:role",
@@ -369,7 +410,10 @@ describe("sidebarService.getForUser, HR group (#949)", () => {
         repository,
         gate: gateFor(["read:employee", "read:item"]),
         modules: {
-          getModuleStates: vi.fn(async () => ({ hr_core: hrCore })),
+          getModuleStates: vi.fn(async () => ({
+            hr_core: hrCore,
+            inventory: "enabled" as ModuleState,
+          })),
         },
       })
     const shown = unwrap(await serviceFor("enabled").getForUser(input))
