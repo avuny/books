@@ -208,6 +208,35 @@ test("capture the back office", async () => {
       )
     }
 
+    // Seed two comparison rows for the same reason: the matrix capture showed its empty state, which
+    // says nothing about the rows, their controls or the order. The keys come from the catalog because
+    // the matrix cannot invent one.
+    const catalog = await page.request.get(`${API_URL}/api/platform-catalog`)
+    if (!catalog.ok()) {
+      throw new Error(`could not read the catalog: ${catalog.status()} ${await catalog.text()}`)
+    }
+    const catalogBody = (await catalog.json()) as { data?: { modules?: { key: string }[] } }
+    const catalogKeys = (catalogBody.data?.modules ?? []).slice(0, 2).map((m) => m.key)
+    if (catalogKeys.length < 2) {
+      throw new Error("the catalog has fewer than two modules, so the matrix cannot be seeded")
+    }
+    const seededMatrix = await page.request.put(`${API_URL}/api/platform-site/matrix`, {
+      data: {
+        // A catalog key can be dotted (inventory.advanced); the group is the bare segment before the
+        // first dot, which is the shape the contract accepts.
+        rows: catalogKeys.map((key) => ({
+          catalogKey: key,
+          group: key.split(".")[0] ?? key,
+          isPublic: true,
+        })),
+      },
+    })
+    if (!seededMatrix.ok()) {
+      throw new Error(
+        `could not seed the site matrix: ${seededMatrix.status()} ${await seededMatrix.text()}`
+      )
+    }
+
     // The plan editor is only reachable through a plan id, so follow the first row's own link rather
     // than guessing one: the marketing section this PR adds lives on that screen, and without a
     // capture of it the change would be judged from a list it does not appear on.
