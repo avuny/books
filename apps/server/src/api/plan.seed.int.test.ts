@@ -1,11 +1,29 @@
 import { beforeAll, describe, expect, it } from "vitest"
-import { and, eq } from "drizzle-orm"
+import { and, eq, inArray, isNull, or } from "drizzle-orm"
 import {
+  STARTER_MODULES,
+  SUBSCRIPTION_LIVE_STATUSES,
   SYSTEM_PLANS,
   systemPlanEntitlements,
 } from "@avuny/contracts/entitlement"
-import { planEntitlements, planVersions, plans, sql } from "@avuny/db"
-import { createTestApp } from "./test-support/index.js"
+import {
+  organizationActivityLogs,
+  organizationFeatures,
+  organizations,
+  planEntitlements,
+  planVersions,
+  plans,
+  sql,
+  subscriptions,
+  warehouses,
+} from "@avuny/db"
+import { recomputeEntitlements } from "@avuny/entitlements"
+import {
+  createTestApp,
+  createUserWithOrganization,
+  type TestApp,
+} from "./test-support/index.js"
+import { seedStage } from "./test-support/seed-stage.js"
 import {
   backfillDefaultPlan,
   backfillStarterFeatures,
@@ -15,8 +33,9 @@ import {
 
 describe("syncSystemPlans (real database)", () => {
   let db: typeof import("./db.js").db
+  let app: TestApp["app"]
   beforeAll(async () => {
-    await createTestApp()
+    app = (await createTestApp()).app
     db = (await import("./db.js")).db
   })
 
@@ -41,6 +60,19 @@ describe("syncSystemPlans (real database)", () => {
       : []
     return { plan, version, rows }
   }
+
+  /** The `plan_backfill` recomputes an organization has, which is what a seed sweep leaves behind. */
+  const recomputesOf = async (orgId: string) =>
+    db
+      .select({ id: organizationActivityLogs.id })
+      .from(organizationActivityLogs)
+      .where(
+        and(
+          eq(organizationActivityLogs.orgId, orgId),
+          eq(organizationActivityLogs.action, "entitlement.recomputed"),
+          sql`${organizationActivityLogs.metadata} ->> 'cause' = 'plan_backfill'`
+        )
+      )
 
   /** Plans that carry `metadata.defaultForNewOrgs`, as the recompute reads it. */
   const flaggedPlans = async () => {
@@ -130,9 +162,14 @@ describe("syncSystemPlans (real database)", () => {
     expect(flagged.map((p) => p.code)).toEqual(["free"])
   })
 
+  // Each seed call is wrapped in `seedStage` (#1031): the vitest timeout says only that the test
+  // took 30 s, so a slow run now names the stage that was slow instead of leaving the next person
+  // to work out whether the database, a lock or the seed itself was the problem.
   it("backfills starter features once and does not re-add one an admin removed", async () => {
-    await syncSystemPlans(db)
-    await backfillStarterFeatures(db, { recompute: false })
+    await seedStage("syncSystemPlans", () => syncSystemPlans(db))
+    await seedStage("backfillStarterFeatures (first call)", () =>
+      backfillStarterFeatures(db, { recompute: false })
+    )
     const key = "feature.multi_unit"
     const free = await modulesOf("free")
     expect(free.rows.find((r) => r.key === key)?.value).toBe(true)
@@ -145,16 +182,82 @@ describe("syncSystemPlans (real database)", () => {
           eq(planEntitlements.key, key)
         )
       )
-    const again = await backfillStarterFeatures(db)
+    const again = await seedStage("backfillStarterFeatures (second call)", () =>
+      backfillStarterFeatures(db)
+    )
     expect(again.entitlementsInserted).toBe(0)
     expect(
       (await modulesOf("free")).rows.find((r) => r.key === key)
     ).toBeUndefined()
   })
 
+  // The review ask on #1031 (011, head 4352038): the switch-only branch had no test at all. One
+  // organization gets a second physical warehouse, so the seed's multi-warehouse switch insert has
+  // exactly one row to add. The recompute that insert triggers has to reach that organization and
+  // leave the other one alone, or an organization silently keeps entitlements from before its
+  // second warehouse existed and no test would notice.
+  it("recomputes the organizations a multi-warehouse switch insert touched, and only those (#1031)", async () => {
+    await seedStage("syncSystemPlans", () => syncSystemPlans(db))
+    // Settle the plan side first, so the call under test is the switch-only path: with nothing left
+    // to insert on the plans, the switch insert is the only thing that can ask for a recompute.
+    await seedStage("backfillStarterFeatures (plan side)", () =>
+      backfillStarterFeatures(db, { recompute: false })
+    )
+
+    const { org: twoWarehouses } = await createUserWithOrganization(app)
+    const { org: oneWarehouse } = await createUserWithOrganization(app)
+    // Both organizations go on Pro: multi-warehouse is entitled there and off until the owner
+    // switches it on, so the switch insert is a real change to the snapshot and the recompute it
+    // triggers leaves the audit row this test asserts on.
+    const [pro] = await db.select().from(plans).where(eq(plans.code, "pro"))
+    for (const org of [twoWarehouses, oneWarehouse]) {
+      await db
+        .insert(subscriptions)
+        .values({ orgId: org.id, planId: pro!.id, status: "active" })
+      await seedStage("recomputeEntitlements (test setup)", () =>
+        recomputeEntitlements(db, org.id, { cause: "test_setup" })
+      )
+    }
+    // A new organization is seeded with one physical non-system warehouse ("WH"), so only the first
+    // organization needs a second one to enter the switch path.
+    await db.insert(warehouses).values({
+      orgId: twoWarehouses.id,
+      code: "WH2",
+      name: "Second warehouse",
+      type: "physical",
+    })
+
+    const summary = await seedStage("backfillStarterFeatures (switch only)", () =>
+      backfillStarterFeatures(db)
+    )
+    expect(summary.entitlementsInserted).toBe(0)
+
+    const switchesOf = async (orgId: string) =>
+      db
+        .select({ enabled: organizationFeatures.enabled })
+        .from(organizationFeatures)
+        .where(
+          and(
+            eq(organizationFeatures.orgId, orgId),
+            eq(organizationFeatures.featureKey, "feature.multi_warehouse")
+          )
+        )
+    expect(await switchesOf(twoWarehouses.id)).toEqual([{ enabled: true }])
+    expect(await switchesOf(oneWarehouse.id)).toEqual([])
+
+    // The audit row is what a recompute writes, so this is the assertion that the recompute reached
+    // one organization and not the other. `orgsRecomputed` is not pinned exactly because the
+    // integration database is shared: another organization could take the same path in this call.
+    expect(await recomputesOf(twoWarehouses.id)).toHaveLength(1)
+    expect(await recomputesOf(oneWarehouse.id)).toEqual([])
+    expect(summary.orgsRecomputed).toBeGreaterThanOrEqual(1)
+  })
+
   it("backfills CRM and HR into Pro and Max once, never into Free", async () => {
-    await syncSystemPlans(db)
-    await backfillStarterModules(db, { recompute: false })
+    await seedStage("syncSystemPlans", () => syncSystemPlans(db))
+    await seedStage("backfillStarterModules", () =>
+      backfillStarterModules(db, { recompute: false })
+    )
     for (const code of ["pro", "max"]) {
       const { rows } = await modulesOf(code)
       expect(rows.find((r) => r.key === "module.crm")?.value).toBe(true)
@@ -164,6 +267,111 @@ describe("syncSystemPlans (real database)", () => {
     expect(free.rows.find((r) => r.key === "module.crm")?.value).not.toBe(true)
     const again = await backfillStarterModules(db)
     expect(again.entitlementsInserted).toBe(0)
+  })
+
+  // #1053: the module and limit backfills swept every organization in the database, so a starter key
+  // added to one plan took a row lock on every organization inside a deploy. The sweep now follows
+  // the plan versions that received rows: the organizations on those plans, plus the organizations
+  // with no live subscription when the default plan is the one that changed.
+  it("recomputes only the organizations on the plan a starter key was added to (#1053)", async () => {
+    await seedStage("syncSystemPlans", () => syncSystemPlans(db))
+    // Settle every plan first, so the call under test has work for exactly one of them.
+    await seedStage("backfillStarterModules (settle)", () =>
+      backfillStarterModules(db, { recompute: false })
+    )
+
+    const { org: onFree } = await createUserWithOrganization(app)
+    const { org: onPro } = await createUserWithOrganization(app)
+    const { org: onPending } = await createUserWithOrganization(app)
+    const [pro] = await db.select().from(plans).where(eq(plans.code, "pro"))
+    const [free] = await db.select().from(plans).where(eq(plans.code, "free"))
+    const [proVersion] = await db
+      .select({ id: planVersions.id })
+      .from(planVersions)
+      .where(
+        and(
+          eq(planVersions.planId, pro!.id),
+          eq(planVersions.status, "published")
+        )
+      )
+    await db
+      .insert(subscriptions)
+      .values({ orgId: onPro.id, planId: pro!.id, status: "active" })
+    // A subscription that keeps the Free version and already carries pro's as the pending one: the
+    // resolver merges a pending version's rows in generously, so a starter key added there reaches
+    // this organization on its next recompute and the selector has to include it.
+    const [freeVersion] = await db
+      .select({ id: planVersions.id })
+      .from(planVersions)
+      .where(
+        and(
+          eq(planVersions.planId, free!.id),
+          eq(planVersions.status, "published")
+        )
+      )
+    await db.insert(subscriptions).values({
+      orgId: onPending.id,
+      planId: free!.id,
+      planVersionId: freeVersion!.id,
+      pendingPlanVersionId: proVersion!.id,
+      status: "active",
+    })
+
+    // Take pro's starter modules back out and recompute the pro organization, so putting them back
+    // is a real change to its snapshot and the recompute that follows leaves an audit row.
+    await db.delete(planEntitlements).where(
+      and(
+        eq(planEntitlements.planVersionId, proVersion!.id),
+        inArray(
+          planEntitlements.key,
+          STARTER_MODULES.filter((m) => m.plans.includes("pro")).map(
+            (m) => m.key
+          )
+        )
+      )
+    )
+    await seedStage("recomputeEntitlements (test setup)", () =>
+      recomputeEntitlements(db, onPro.id, { cause: "test_setup" })
+    )
+    await db
+      .update(plans)
+      .set({ metadata: sql`${plans.metadata} - 'moduleBackfill'` })
+      .where(eq(plans.id, pro!.id))
+
+    // The organizations that can see pro's published version, by the rule the recompute uses: a
+    // pinned version, or an unpinned subscription on the plan whose published version it is.
+    const onProVersion = await db
+      .selectDistinct({ id: subscriptions.orgId })
+      .from(subscriptions)
+      .where(
+        and(
+          inArray(subscriptions.status, [...SUBSCRIPTION_LIVE_STATUSES]),
+          or(
+            eq(subscriptions.planVersionId, proVersion!.id),
+            eq(subscriptions.pendingPlanVersionId, proVersion!.id),
+            and(
+              isNull(subscriptions.planVersionId),
+              eq(subscriptions.planId, pro!.id)
+            )
+          )
+        )
+      )
+    const [orgCount] = await db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(organizations)
+    // count(*) always returns a row; failing here says the query broke rather than casting it away.
+    if (!orgCount) throw new Error("count(*) over organizations returned no row")
+
+    const summary = await seedStage("backfillStarterModules (pro only)", () =>
+      backfillStarterModules(db)
+    )
+    expect(summary.entitlementsInserted).toBeGreaterThan(0)
+    expect(summary.orgsRecomputed).toBe(onProVersion.length)
+    // The whole table is what the unscoped sweep returned, so this is the assertion it fails.
+    expect(summary.orgsRecomputed).toBeLessThan(orgCount.count)
+    expect(await recomputesOf(onPro.id)).toHaveLength(1)
+    expect(await recomputesOf(onPending.id)).toHaveLength(1)
+    expect(await recomputesOf(onFree.id)).toEqual([])
   })
 
   it("restores the default plan flag when no plan carries it (#1039)", async () => {

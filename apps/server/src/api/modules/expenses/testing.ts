@@ -1,8 +1,5 @@
 import { fail, ok, type Result } from "@avuny/utils"
-import type {
-  JournalEntryDto,
-  PostBusinessEventInput,
-} from "@avuny/contracts"
+import type { JournalEntryDto, PostBusinessEventInput } from "@avuny/contracts"
 import type {
   HrAdvance,
   HrEmployee,
@@ -134,9 +131,7 @@ export function makeExpenseAdvanceRow(
   }
 }
 
-export function makeExpenseLoanRow(
-  overrides: Partial<HrLoan> = {}
-): HrLoan {
+export function makeExpenseLoanRow(overrides: Partial<HrLoan> = {}): HrLoan {
   return {
     id: "expense-loan-1",
     orgId: "org-1",
@@ -178,7 +173,9 @@ export function makeExpenseLoanInstallmentRow(
   }
 }
 
-export function makeEmployeeRow(overrides: Partial<HrEmployee> = {}): HrEmployee {
+export function makeEmployeeRow(
+  overrides: Partial<HrEmployee> = {}
+): HrEmployee {
   return {
     id: "employee-1",
     orgId: "org-1",
@@ -267,17 +264,13 @@ export function createFakeExpensesRepository(
       (r) => r.orgId === orgId && r.deletedAt === null
     )
   const aliveLines = (orgId: string) =>
-    [...lines.values()].filter(
-      (r) => r.orgId === orgId && r.deletedAt === null
-    )
+    [...lines.values()].filter((r) => r.orgId === orgId && r.deletedAt === null)
   const aliveAdvances = (orgId: string) =>
     [...advances.values()].filter(
       (r) => r.orgId === orgId && r.deletedAt === null
     )
   const aliveLoans = (orgId: string) =>
-    [...loans.values()].filter(
-      (r) => r.orgId === orgId && r.deletedAt === null
-    )
+    [...loans.values()].filter((r) => r.orgId === orgId && r.deletedAt === null)
   const aliveInstallments = (orgId: string) =>
     [...installments.values()].filter((r) => r.orgId === orgId)
   const aliveEmployees = (orgId: string) =>
@@ -285,14 +278,44 @@ export function createFakeExpensesRepository(
       (r) => r.orgId === orgId && r.deletedAt === null
     )
 
-  const paginate = <T,>(rows: T[], page: number, pageSize: number) => ({
+  const paginate = <T>(rows: T[], page: number, pageSize: number) => ({
     rows: rows.slice((page - 1) * pageSize, page * pageSize),
     total: rows.length,
   })
 
   const repo: ExpensesRepository = {
     async transaction<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
-      return fn({} as Tx)
+      // Simulate rollback (#963): snapshot every map before the
+      // callback and restore it if the callback throws, mirroring
+      // the real transaction. Returning a failure value commits,
+      // exactly as in production.
+      const snapshot = {
+        categories: new Map([...categories].map(([k, v]) => [k, { ...v }])),
+        claims: new Map([...claims].map(([k, v]) => [k, { ...v }])),
+        lines: new Map([...lines].map(([k, v]) => [k, { ...v }])),
+        advances: new Map([...advances].map(([k, v]) => [k, { ...v }])),
+        loans: new Map([...loans].map(([k, v]) => [k, { ...v }])),
+        installments: new Map([...installments].map(([k, v]) => [k, { ...v }])),
+        employees: new Map([...employees].map(([k, v]) => [k, { ...v }])),
+        seq,
+      }
+      try {
+        return await fn({} as Tx)
+      } catch (err) {
+        const restore = <V>(map: Map<string, V>, saved: Map<string, V>) => {
+          map.clear()
+          for (const [k, v] of saved) map.set(k, v)
+        }
+        restore(categories, snapshot.categories)
+        restore(claims, snapshot.claims)
+        restore(lines, snapshot.lines)
+        restore(advances, snapshot.advances)
+        restore(loans, snapshot.loans)
+        restore(installments, snapshot.installments)
+        restore(employees, snapshot.employees)
+        seq = snapshot.seq
+        throw err
+      }
     },
 
     async getOrgSettings(
@@ -417,8 +440,7 @@ export function createFakeExpensesRepository(
         .filter((r) => r.status === f.status)
         .filter(
           (r) =>
-            !q ||
-            [r.nameEn, r.nameAr].some((v) => v.toLowerCase().includes(q))
+            !q || [r.nameEn, r.nameAr].some((v) => v.toLowerCase().includes(q))
         )
         .filter(
           (r) =>
@@ -427,8 +449,7 @@ export function createFakeExpensesRepository(
             (r.nameEn === f.after.name && r.id > f.after.id)
         )
         .sort(
-          (a, b) =>
-            a.nameEn.localeCompare(b.nameEn) || a.id.localeCompare(b.id)
+          (a, b) => a.nameEn.localeCompare(b.nameEn) || a.id.localeCompare(b.id)
         )
         .slice(0, f.limit)
         .map((r) => ({ id: r.id, name: r.nameEn }))
@@ -472,9 +493,8 @@ export function createFakeExpensesRepository(
       categoryId: string,
       _tx?: Tx
     ): Promise<number> {
-      return aliveLines(orgId).filter(
-        (r) => r.expenseCategoryId === categoryId
-      ).length
+      return aliveLines(orgId).filter((r) => r.expenseCategoryId === categoryId)
+        .length
     },
 
     async insertExpenseClaim(
@@ -548,13 +568,20 @@ export function createFakeExpensesRepository(
       _tx?: Tx
     ): Promise<{ rows: HrExpenseClaim[]; total: number }> {
       const filtered = aliveClaims(orgId)
-        .filter((r) => !filters.employeeId || r.employeeId === filters.employeeId)
         .filter(
-          (r) => !filters.employeeIds || filters.employeeIds.includes(r.employeeId)
+          (r) => !filters.employeeId || r.employeeId === filters.employeeId
+        )
+        .filter(
+          (r) =>
+            !filters.employeeIds || filters.employeeIds.includes(r.employeeId)
         )
         .filter((r) => !filters.status || r.status === filters.status)
         .filter((r) => {
-          if (!filters.categoryId && !filters.expenseDateFrom && !filters.expenseDateTo)
+          if (
+            !filters.categoryId &&
+            !filters.expenseDateFrom &&
+            !filters.expenseDateTo
+          )
             return true
           return aliveLines(orgId).some(
             (line) =>
@@ -738,9 +765,12 @@ export function createFakeExpensesRepository(
       _tx?: Tx
     ): Promise<{ rows: HrAdvance[]; total: number }> {
       const filtered = aliveAdvances(orgId)
-        .filter((r) => !filters.employeeId || r.employeeId === filters.employeeId)
         .filter(
-          (r) => !filters.employeeIds || filters.employeeIds.includes(r.employeeId)
+          (r) => !filters.employeeId || r.employeeId === filters.employeeId
+        )
+        .filter(
+          (r) =>
+            !filters.employeeIds || filters.employeeIds.includes(r.employeeId)
         )
         .filter((r) => !filters.status || r.status === filters.status)
         .sort(
@@ -854,9 +884,12 @@ export function createFakeExpensesRepository(
       _tx?: Tx
     ): Promise<{ rows: HrLoan[]; total: number }> {
       const filtered = aliveLoans(orgId)
-        .filter((r) => !filters.employeeId || r.employeeId === filters.employeeId)
         .filter(
-          (r) => !filters.employeeIds || filters.employeeIds.includes(r.employeeId)
+          (r) => !filters.employeeId || r.employeeId === filters.employeeId
+        )
+        .filter(
+          (r) =>
+            !filters.employeeIds || filters.employeeIds.includes(r.employeeId)
         )
         .filter((r) => !filters.status || r.status === filters.status)
         .sort(
@@ -919,14 +952,16 @@ export function createFakeExpensesRepository(
     ): Promise<string> {
       let principal = 0n
       for (const row of aliveLoans(orgId)) {
-        if (row.employeeId !== employeeId || row.status !== "DISBURSED") continue
+        if (row.employeeId !== employeeId || row.status !== "DISBURSED")
+          continue
         principal += BigInt(row.principalMinor)
       }
       let paid = 0n
       for (const installment of aliveInstallments(orgId)) {
         const loan = loans.get(installment.loanId)
         if (!loan || loan.employeeId !== employeeId) continue
-        if (loan.status !== "DISBURSED" || installment.status !== "PAID") continue
+        if (loan.status !== "DISBURSED" || installment.status !== "PAID")
+          continue
         paid += BigInt(installment.amountMinor)
       }
       return (principal - paid).toString()
@@ -1077,14 +1112,14 @@ export class FakeAccountingPort implements AccountingPort {
     if (this._failWith) {
       return fail({
         error: this._failWith,
-        msg:
-          this._failMsg ??
-          `Simulated accounting failure: ${this._failWith}`,
+        msg: this._failMsg ?? `Simulated accounting failure: ${this._failWith}`,
       })
     }
     this.posted.push(event)
     return ok({
-      data: { id: `journal-entry-${this.posted.length}` } as unknown as JournalEntryDto,
+      data: {
+        id: `journal-entry-${this.posted.length}`,
+      } as unknown as JournalEntryDto,
       msg: "Journal entry posted",
     })
   }

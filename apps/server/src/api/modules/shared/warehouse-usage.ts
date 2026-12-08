@@ -1,10 +1,15 @@
+import { logger } from "@avuny/logger"
 import type { Tx } from "@avuny/db"
 
 /**
  * What other modules (inventory, purchasing, sales, transfers) know about warehouses and
  * locations. The warehouse modules never read tables they do not own: each module registers a
- * provider and the registry unions the answers. With no providers registered nothing is ever
- * "in use", which is correct until those modules exist.
+ * provider and the registry unions the answers. When the usage state cannot be established —
+ * no provider is registered, or a provider fails — the registry throws
+ * WarehouseUsageUnavailableError and the write is refused with the usage-unavailable code:
+ * an unknown usage state is never "unused", and a provider failure never impersonates stock
+ * (#944). The provider's failure is logged here, with its name, so an ops problem is
+ * diagnosable.
  */
 export interface LocationUsage {
   /** Location ids holding a non-zero stock balance. */
@@ -36,6 +41,21 @@ export interface WarehouseUsageRegistry {
 
 const uniq = (ids: string[]) => [...new Set(ids)]
 
+/**
+ * Thrown when the usage of a warehouse or location cannot be established —
+ * no provider is registered, or a provider failed. Callers must treat it as
+ * "unknown" and refuse the write with the usage-unavailable code: an unknown
+ * usage state is never "unused" (#944). The provider's own error is included
+ * in the message and logged by the registry, so an ops problem is diagnosable
+ * and never impersonates stock.
+ */
+export class WarehouseUsageUnavailableError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = "WarehouseUsageUnavailableError"
+  }
+}
+
 export function createWarehouseUsageRegistry(): WarehouseUsageRegistry {
   const providers: WarehouseUsageProvider[] = []
   return {
@@ -45,7 +65,22 @@ export function createWarehouseUsageRegistry(): WarehouseUsageRegistry {
     },
     async locationUsage(orgId, locationIds, tx) {
       if (locationIds.length === 0) return { withStock: [], withOpenDocuments: [], withHistory: [] }
-      const parts = await Promise.all(providers.map((p) => p.locationUsage(orgId, locationIds, tx)))
+      if (providers.length === 0) {
+        logger.error({ orgId }, "warehouse usage unavailable: no usage provider is registered")
+        throw new WarehouseUsageUnavailableError("no usage provider is registered")
+      }
+      const parts = await Promise.all(
+        providers.map(async (p) => {
+          try {
+            return await p.locationUsage(orgId, locationIds, tx)
+          } catch (error) {
+            logger.error({ err: error, provider: p.name, orgId }, "warehouse usage provider failed")
+            throw new WarehouseUsageUnavailableError(
+              `usage provider "${p.name}" failed: ${error instanceof Error ? error.message : String(error)}`
+            )
+          }
+        })
+      )
       return {
         withStock: uniq(parts.flatMap((p) => p.withStock)),
         withOpenDocuments: uniq(parts.flatMap((p) => p.withOpenDocuments)),
@@ -53,7 +88,22 @@ export function createWarehouseUsageRegistry(): WarehouseUsageRegistry {
       }
     },
     async warehouseUsage(orgId, warehouseId, tx) {
-      const parts = await Promise.all(providers.map((p) => p.warehouseUsage(orgId, warehouseId, tx)))
+      if (providers.length === 0) {
+        logger.error({ orgId }, "warehouse usage unavailable: no usage provider is registered")
+        throw new WarehouseUsageUnavailableError("no usage provider is registered")
+      }
+      const parts = await Promise.all(
+        providers.map(async (p) => {
+          try {
+            return await p.warehouseUsage(orgId, warehouseId, tx)
+          } catch (error) {
+            logger.error({ err: error, provider: p.name, orgId }, "warehouse usage provider failed")
+            throw new WarehouseUsageUnavailableError(
+              `usage provider "${p.name}" failed: ${error instanceof Error ? error.message : String(error)}`
+            )
+          }
+        })
+      )
       return {
         hasStock: parts.some((p) => p.hasStock),
         hasOpenDocuments: parts.some((p) => p.hasOpenDocuments),
@@ -63,5 +113,5 @@ export function createWarehouseUsageRegistry(): WarehouseUsageRegistry {
   }
 }
 
-/** The one shared registry. Other modules call `warehouseUsageRegistry.register(...)` at startup. */
+/** The one shared registry. The API bootstrap registers the providers explicitly. */
 export const warehouseUsageRegistry = createWarehouseUsageRegistry()

@@ -39,6 +39,10 @@ export const warehouseErrorsHttpMap = {
     statusCode: 409,
     responseMessage: "The warehouse is used by other records",
   },
+  WAREHOUSE_USAGE_UNAVAILABLE: {
+    statusCode: 503,
+    responseMessage: "The warehouse usage state could not be established",
+  },
   WAREHOUSE_DEFAULT_NOT_ELIGIBLE: {
     statusCode: 422,
     responseMessage: "Only an active physical warehouse can be the default",

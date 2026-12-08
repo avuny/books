@@ -5,6 +5,7 @@ import {
   STARTER_FEATURES,
   STARTER_LIMITS,
   STARTER_MODULES,
+  SUBSCRIPTION_LIVE_STATUSES,
   SYSTEM_PLANS,
   systemPlanEntitlements,
 } from "@avuny/contracts/entitlement"
@@ -12,6 +13,7 @@ import { recomputeEntitlements } from "@avuny/entitlements"
 import {
   and,
   eq,
+  inArray,
   organizationFeatures,
   organizationEntitlementOverrides,
   organizations,
@@ -19,6 +21,7 @@ import {
   planVersions,
   plans,
   sql,
+  subscriptions,
   warehouses,
   type Database,
 } from "@avuny/db"
@@ -185,6 +188,76 @@ export async function backfillDefaultPlan(
 }
 
 /**
+ * The organizations whose entitlements can change when rows are inserted into these plan versions
+ * (#1053). An organization resolves through its live subscription's pinned version, else its plan's
+ * published version, and an organization with no live subscription resolves through the plan flagged
+ * `metadata.defaultForNewOrgs`. A pending version is merged in generously on top of the pinned one,
+ * so an organization holding one is affected too. Every other organization cannot see these rows, so
+ * recomputing it takes a row lock on it and changes nothing.
+ */
+export async function organizationsOnPlanVersions(
+  db: Database,
+  versionIds: readonly string[]
+): Promise<string[]> {
+  if (versionIds.length === 0) return []
+  const ids = [...new Set(versionIds)]
+  const versions = await db
+    .select({
+      id: planVersions.id,
+      planId: planVersions.planId,
+      status: planVersions.status,
+    })
+    .from(planVersions)
+    .where(inArray(planVersions.id, ids))
+  // Plan id -> its published version, but only where that published version is one of ours: a
+  // subscription with no pinned version resolves to the published one, and an older version being
+  // pinned by somebody does not move it.
+  const publishedOf = new Map(
+    versions
+      .filter((v) => v.status === "published")
+      .map((v) => [v.planId, v.id] as const)
+  )
+  const subscribed = await db
+    .select({
+      orgId: subscriptions.orgId,
+      planId: subscriptions.planId,
+      planVersionId: subscriptions.planVersionId,
+      pendingPlanVersionId: subscriptions.pendingPlanVersionId,
+    })
+    .from(subscriptions)
+    .where(inArray(subscriptions.status, [...SUBSCRIPTION_LIVE_STATUSES]))
+  const affected = new Set<string>()
+  const liveSubscribed = new Set<string>()
+  for (const sub of subscribed) {
+    if (!sub.orgId) continue
+    liveSubscribed.add(sub.orgId)
+    const pinned = sub.planVersionId !== null && ids.includes(sub.planVersionId)
+    const unpinned =
+      sub.planVersionId === null &&
+      sub.planId !== null &&
+      publishedOf.has(sub.planId)
+    // A pending version is merged into the resolved rows generously, so an organization whose
+    // pending version received rows does see them on its next recompute.
+    const pending =
+      sub.pendingPlanVersionId !== null && ids.includes(sub.pendingPlanVersionId)
+    if (pinned || unpinned || pending) affected.add(sub.orgId)
+  }
+  // The default plan reaches every organization with no live subscription.
+  const [defaultPlan] = await db
+    .select({ id: plans.id })
+    .from(plans)
+    .where(sql`${plans.metadata} ->> 'defaultForNewOrgs' = 'true'`)
+    .limit(1)
+  if (defaultPlan && publishedOf.has(defaultPlan.id)) {
+    const all = await db.select({ id: organizations.id }).from(organizations)
+    for (const o of all) {
+      if (!liveSubscribed.has(o.id)) affected.add(o.id)
+    }
+  }
+  return [...affected]
+}
+
+/**
  * One-time starter backfill of module keys (`STARTER_MODULES`: CRM and HR on Pro and Max) into the
  * published version of each system plan that already exists. Same rules as the feature backfill:
  * tracked per plan in `metadata.moduleBackfill`, insert-only, so an admin who later switches a
@@ -195,6 +268,7 @@ export async function backfillStarterModules(
   options: { recompute?: boolean } = {}
 ): Promise<{ entitlementsInserted: number; orgsRecomputed: number }> {
   let entitlementsInserted = 0
+  const affectedVersions: string[] = []
   for (const def of SYSTEM_PLANS) {
     const [row] = await db
       .select({ id: plans.id, metadata: plans.metadata })
@@ -233,6 +307,9 @@ export async function backfillStarterModules(
       })
       .returning({ id: planEntitlements.id })
     entitlementsInserted += added.length
+    if (added.length > 0) {
+      affectedVersions.push(version.id)
+    }
     await db
       .update(plans)
       .set({
@@ -245,9 +322,11 @@ export async function backfillStarterModules(
   }
   let orgsRecomputed = 0
   if (entitlementsInserted > 0 && options.recompute !== false) {
-    const orgs = await db.select({ id: organizations.id }).from(organizations)
-    for (const o of orgs) {
-      await recomputeEntitlements(db, o.id, { cause: "plan_backfill" })
+    // Only the organizations on the plan versions that received rows (#1053). Sweeping every
+    // organization made a deploy's seed cost grow with the organization count, for rows that only
+    // organizations on those plans can see.
+    for (const orgId of await organizationsOnPlanVersions(db, affectedVersions)) {
+      await recomputeEntitlements(db, orgId, { cause: "plan_backfill" })
       orgsRecomputed += 1
     }
   }
@@ -304,6 +383,7 @@ export async function backfillStarterFeatures(
   options: { recompute?: boolean } = {}
 ): Promise<{ entitlementsInserted: number; orgsRecomputed: number }> {
   let entitlementsInserted = 0
+  const affectedVersions: string[] = []
   for (const def of SYSTEM_PLANS) {
     const [row] = await db
       .select({ id: plans.id, metadata: plans.metadata })
@@ -342,6 +422,9 @@ export async function backfillStarterFeatures(
       })
       .returning({ id: planEntitlements.id })
     entitlementsInserted += added.length
+    if (added.length > 0) {
+      affectedVersions.push(version.id)
+    }
     await db
       .update(plans)
       .set({
@@ -360,7 +443,7 @@ export async function backfillStarterFeatures(
     .where(and(eq(warehouses.type, "physical"), eq(warehouses.isSystem, false)))
     .groupBy(warehouses.orgId)
     .having(sql`count(*) > 1`)
-  let switchesInserted = 0
+  let switchOrgs: string[] = []
   if (multi.length > 0) {
     const added = await db
       .insert(organizationFeatures)
@@ -375,16 +458,23 @@ export async function backfillStarterFeatures(
         target: [organizationFeatures.orgId, organizationFeatures.featureKey],
       })
       .returning({ orgId: organizationFeatures.orgId })
-    switchesInserted = added.length
+    switchOrgs = added.map((a) => a.orgId)
   }
   let orgsRecomputed = 0
   if (
-    (entitlementsInserted > 0 || switchesInserted > 0) &&
+    (entitlementsInserted > 0 || switchOrgs.length > 0) &&
     options.recompute !== false
   ) {
-    const orgs = await db.select({ id: organizations.id }).from(organizations)
-    for (const o of orgs) {
-      await recomputeEntitlements(db, o.id, { cause: "plan_backfill" })
+    // Only the organizations this change actually touches (#1031, #1053). A plan-entitlement insert
+    // reaches the organizations on the plan versions that received rows; a multi-warehouse switch
+    // insert touches exactly the organizations whose switch row was added. Both can happen in one
+    // call and an organization can be in both sets, so they are unioned rather than chosen between.
+    const orgIds = new Set(switchOrgs)
+    for (const orgId of await organizationsOnPlanVersions(db, affectedVersions)) {
+      orgIds.add(orgId)
+    }
+    for (const orgId of orgIds) {
+      await recomputeEntitlements(db, orgId, { cause: "plan_backfill" })
       orgsRecomputed += 1
     }
   }
@@ -403,6 +493,7 @@ export async function backfillStarterLimits(
   options: { recompute?: boolean } = {}
 ): Promise<{ entitlementsInserted: number; orgsRecomputed: number }> {
   let entitlementsInserted = 0
+  const affectedVersions: string[] = []
   for (const def of SYSTEM_PLANS) {
     const [row] = await db
       .select({ id: plans.id, metadata: plans.metadata })
@@ -441,6 +532,9 @@ export async function backfillStarterLimits(
       })
       .returning({ id: planEntitlements.id })
     entitlementsInserted += added.length
+    if (added.length > 0) {
+      affectedVersions.push(version.id)
+    }
     await db
       .update(plans)
       .set({
@@ -453,9 +547,11 @@ export async function backfillStarterLimits(
   }
   let orgsRecomputed = 0
   if (entitlementsInserted > 0 && options.recompute !== false) {
-    const orgs = await db.select({ id: organizations.id }).from(organizations)
-    for (const o of orgs) {
-      await recomputeEntitlements(db, o.id, { cause: "plan_backfill" })
+    // Only the organizations on the plan versions that received rows (#1053). Sweeping every
+    // organization made a deploy's seed cost grow with the organization count, for rows that only
+    // organizations on those plans can see.
+    for (const orgId of await organizationsOnPlanVersions(db, affectedVersions)) {
+      await recomputeEntitlements(db, orgId, { cause: "plan_backfill" })
       orgsRecomputed += 1
     }
   }
