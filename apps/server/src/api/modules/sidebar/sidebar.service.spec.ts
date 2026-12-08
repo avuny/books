@@ -12,6 +12,7 @@ import {
 } from "./sidebar.service.js"
 import type { SidebarCatalogRow } from "./sidebar.repository.js"
 import { createPermissionCheckerGate } from "./sidebar.permissions.js"
+import type { PermissionChecker } from "../role/index.js"
 
 const row = (
   headingName: SidebarCatalogRow["headingName"],
@@ -319,8 +320,9 @@ describe("sidebarService.getForUser, module gating (lead SPEC §B)", () => {
 
 describe("createPermissionCheckerGate", () => {
   it("stops at the first granted key", async () => {
-    const check = vi.fn(async (_s: unknown, key: string) => key === "read:role")
-    const gate = createPermissionCheckerGate({ check })
+    const check = vi.fn(async (_s: unknown, key: unknown) => key === "read:role")
+    const checker: PermissionChecker = { check }
+    const gate = createPermissionCheckerGate(checker)
     expect(
       await gate.hasAny({ userId: "u", orgId: "o" }, [
         "read:role",
