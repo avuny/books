@@ -21,3 +21,8 @@ These are defaults the coordinator put in place to keep work moving. They are no
 - **The CI-only session for synthetic preview data**, which was the one open owner question on #893. In force 2026-12-08.
 - **Migration numbers are allocated by the coordinator at merge and recorded on #479**, never read off the journal by the bot that needs one. In force 2026-12-08.
 - **Four module and entitlement defaults** recorded on #979, #1001, #1030 and #1042. In force 2026-12-08, each marked in its issue as a coordinator default and not his approval.
+- **Tax is granted wherever sales is granted**, on every plan version. In force 2026-12-08, recorded on #1081. No plan grants tax today, so the gate refuses every tax write on every tier and no Settings switch reaches it, and an invoice without a VAT code is not usable in Egypt. Narrowing tax below sales is a product decision and reopens this with evidence rather than opinion.
+
+## Superseded
+
+- **Fresh-Free-organisation module defaults**, superseded 2026-12-08. With no free tier, a fresh organisation arrives on whatever the platform-admin default names, so the module defaults are part of that setting rather than a decision of their own. What survives is #1080, the sidebar offering modules that are switched off with no signal until Save, which belongs to #1092.
