@@ -29,7 +29,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
+      # Full history: the coverage step below compares this pull request's routes against its base.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -45,6 +48,12 @@ jobs:
       - run: pnpm --filter "@avuny/books-server^..." build
       - run: pnpm --filter @avuny/books-server build
       - run: pnpm --filter @avuny/books-web api:generate
+
+      # A route this pull request adds with no entry in the capture list is a screen nobody will
+      # photograph, and the artifact would still look complete (#965).
+      - name: Every added route has a capture or a written exemption
+        if: github.event_name == 'pull_request'
+        run: node --experimental-strip-types apps/web/scripts/capture-coverage.ts --base "origin/${{ github.base_ref }}"
 
       - name: Cache Playwright browsers
         id: pw-cache
