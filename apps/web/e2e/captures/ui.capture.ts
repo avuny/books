@@ -92,6 +92,47 @@ test("capture the tenant app", async () => {
     }
   }
 
+  // The module switch can refuse, and a refusal the screen swallows is a dead end (#979). The
+  // capture harness registers a fixture fact (module-facts.capture.ts, behind MODULE_FACTS_FIXTURE),
+  // so this artifact always shows the blocked state and a regression in that list shows up in the
+  // next run rather than waiting for someone to notice it by hand.
+  {
+    const context = await browser.newContext({
+      viewport: VIEWPORTS.desktop,
+      colorScheme: "light",
+      reducedMotion: "reduce",
+    })
+    await context.addInitScript(
+      ({ token, lng }) => {
+        localStorage.setItem("accessToken", token)
+        localStorage.setItem("i18nextLng", lng)
+      },
+      { token: account.accessToken, lng: "en" }
+    )
+    const page = await context.newPage()
+    await page.goto(
+      `${WEB_URL}/organization/${organization.id}/settings/modules`
+    )
+    await page.waitForLoadState("networkidle")
+    await page.getByRole("switch", { name: /inventory/i }).first().click()
+    await page.getByRole("alert").first().waitFor({ state: "visible", timeout: 10_000 })
+    await page.waitForTimeout(400)
+    await page.addStyleTag({ content: ".sticky { position: static !important; }" })
+    const file = "en-light-desktop-modules-blocked.png"
+    await page.screenshot({ path: resolve(OUT, file), fullPage: true })
+    const { size } = await stat(resolve(OUT, file))
+    shots.push({
+      file,
+      screen: "modules-blocked",
+      locale: "en",
+      scheme: "light",
+      viewport: "desktop",
+      bytes: size,
+    })
+    console.log(`captured en light desktop modules-blocked (${size} bytes)`)
+    await context.close()
+  }
+
   await browser.close()
   await api.dispose()
 
