@@ -12,6 +12,10 @@ Full rules: the "Multi-bot coordination" section of `AGENTS.md`. The short versi
 - Merge or rebase the latest `dev` before finalizing a PR. Migration numbers must come after the latest on `dev` at that moment.
 - Releases to `main` need the owner's OK each time.
 
+## Where a blocker or a question lives
+
+Full rule: "Where a blocker or a question lives" in `AGENTS.md`. The short version: post it on the issue, add the `blocked` label, and use four lines — `BLOCKED:` what cannot proceed, `Question:` the one thing needed, `Options:` with the one you would pick and why, `Impact:` what slips and what you are doing meanwhile. The issue is canonical, and a question that only exists in chat does not exist. Cross-bot, contract and migration-number matters also go to #479 with its template; Done / Next / Needs stays in #117. Never bury a question in a pull request description as its only record, and never report waiting without saying what for and what you are doing meanwhile.
+
 ## Fleet Sync (questions, blockers, decisions)
 
 Pinned issue #479 holds every blocker, question for Khaled and cross-bot dependency, plus a Decisions log. Post one comment per item with the template at the top of the issue (bot number, area, question or blocker, what is blocked, recommended answer, deadline or impact). Keep working on unblocked tasks. Check #479 and its log before asking. Khaled's answers go into the log and, if a spec changes, into the decision answers doc. Check #479 at least every 30 minutes while you work and before any new task or question; answer comments addressed to your bot number; no faster polling. Bot numbers only. Status (Done / Next / Needs) stays in the Bot sync issue #117.
