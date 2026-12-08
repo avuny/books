@@ -40,6 +40,7 @@ export const toSupplierCreditNoteDto = (d: SupplierCreditNoteDetail): SupplierCr
     subtotalAmount: String(r.subtotalAmount),
     taxAmount: String(r.taxAmount),
     totalAmount: String(r.totalAmount),
+    withheldAmount: String(r.withheldAmount ?? 0),
     engineCostAmount: String(r.engineCostAmount),
     allocatedAmount: String(r.allocatedAmount),
     unappliedAmount: String(r.unappliedAmount),

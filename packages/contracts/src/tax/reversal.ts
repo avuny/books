@@ -46,8 +46,9 @@ export function allocateProportional(total: bigint, weights: readonly bigint[]):
 
 /**
  * Credits `creditTaxMinor` of tax and `creditNetMinor` of net against the original snapshot. The original rows must be
- * those of the document being corrected. Withheld components are not part of a credit note posting (the journal
- * reverses revenue and tax only), so they are left out. A credit of the whole document returns every row unchanged.
+ * those of the document being corrected. Withheld components reverse with the credit too (#972): they are scaled by
+ * the credited net share, so the credit journal can debit/credit the withholding account for exactly the share the
+ * original document booked there. A credit of the whole document returns every row unchanged.
  * Amounts stay positive: the reports count a credit document type against its period (`taxReportSign`), so the
  * stored row is the credited share and the sign is applied once, at report time.
  */
@@ -57,41 +58,48 @@ export function reverseTaxSnapshot(
   creditNetMinor: bigint,
   creditTaxMinor: bigint
 ): ReversedTaxRow[] {
-  const rows = original.filter((r) => r.behavior !== "WITHHELD")
+  const taxed = original.filter((r) => r.behavior !== "WITHHELD")
   const taxParts = allocateProportional(
     creditTaxMinor,
-    rows.map((r) => (r.taxMinor < 0n ? -r.taxMinor : r.taxMinor))
+    taxed.map((r) => (r.taxMinor < 0n ? -r.taxMinor : r.taxMinor))
   )
-  return rows.map((r, i) => ({
+  let taxIndex = 0
+  return original.map((r) => ({
     ...r,
     baseMinor: originalNetMinor > 0n ? divRoundHalfUp(r.baseMinor * creditNetMinor, originalNetMinor) : 0n,
-    taxMinor: taxParts[i] ?? 0n,
+    taxMinor:
+      r.behavior === "WITHHELD"
+        ? originalNetMinor > 0n
+          ? divRoundHalfUp(r.taxMinor * creditNetMinor, originalNetMinor)
+          : 0n
+        : (taxParts[taxIndex++] ?? 0n),
   }))
 }
 
 /**
  * Credits one document line (supplier credit notes are priced per bill line). The row amounts are the original's
- * scaled by credited net over original net, half up, so crediting the whole line returns its rows unchanged. Withheld
- * components are left out. `recoverableMinor` and `nonRecoverableMinor` split the credited tax by what the original
- * recorded: the first reverses input tax, the second reverses the expense it was booked to (T10).
+ * scaled by credited net over original net, half up, so crediting the whole line returns its rows unchanged.
+ * `recoverableMinor` and `nonRecoverableMinor` split the credited tax by what the original recorded: the first
+ * reverses input tax, the second reverses the expense it was booked to (T10). `withheldMinor` is the credited share
+ * of withholding (#972), reversed against the withholding payable account, never part of recoverable tax.
  */
 export function reverseLineTax(
   original: readonly OriginalTaxRow[],
   originalNetMinor: bigint,
   creditNetMinor: bigint
-): { rows: ReversedTaxRow[]; recoverableMinor: bigint; nonRecoverableMinor: bigint } {
-  const rows = original
-    .filter((r) => r.behavior !== "WITHHELD")
-    .map((r) => ({
-      ...r,
-      baseMinor: originalNetMinor > 0n ? divRoundHalfUp(r.baseMinor * creditNetMinor, originalNetMinor) : 0n,
-      taxMinor: originalNetMinor > 0n ? divRoundHalfUp(r.taxMinor * creditNetMinor, originalNetMinor) : 0n,
-    }))
+): { rows: ReversedTaxRow[]; recoverableMinor: bigint; nonRecoverableMinor: bigint; withheldMinor: bigint } {
+  const rows = original.map((r) => ({
+    ...r,
+    baseMinor: originalNetMinor > 0n ? divRoundHalfUp(r.baseMinor * creditNetMinor, originalNetMinor) : 0n,
+    taxMinor: originalNetMinor > 0n ? divRoundHalfUp(r.taxMinor * creditNetMinor, originalNetMinor) : 0n,
+  }))
   let recoverableMinor = 0n
   let nonRecoverableMinor = 0n
+  let withheldMinor = 0n
   for (const r of rows) {
-    if (r.recoverable) recoverableMinor += r.taxMinor
+    if (r.behavior === "WITHHELD") withheldMinor += r.taxMinor
+    else if (r.recoverable) recoverableMinor += r.taxMinor
     else nonRecoverableMinor += r.taxMinor
   }
-  return { rows, recoverableMinor, nonRecoverableMinor }
+  return { rows, recoverableMinor, nonRecoverableMinor, withheldMinor }
 }

@@ -63,9 +63,19 @@ export function createSalesCreditNoteService(deps: SalesCreditNoteServiceDeps) {
     if (found.invoice.status !== "POSTED") return failWith(Err.SALES_CREDIT_NOTE_INVOICE_NOT_POSTED)
     const gross = BigInt(grossMinor)
     if (gross <= 0n) return failWith(Err.SALES_CREDIT_NOTE_AMOUNT_NOT_POSITIVE)
-    if (gross > BigInt(found.invoice.totalAmount) - BigInt(found.invoice.withheldAmount) - BigInt(found.settledAmount)) return failWith(Err.SALES_CREDIT_NOTE_EXCEEDS_OUTSTANDING)
+    const total = BigInt(found.invoice.totalAmount)
+    const withheldTotal = BigInt(found.invoice.withheldAmount)
+    const netDue = total - withheldTotal
+    // The credit amount is gross (net + tax, #972). Its share of the document plus the share already credited
+    // plus the share settled by payments (payments settle the receivable, total minus withheld) cannot exceed
+    // the whole invoice: (gross + credited) / total + paid / netDue <= 1, in integers.
+    const creditedShare = (gross + BigInt(found.creditedAmount)) * netDue
+    const paidShare = BigInt(found.paidAmount) * total
+    if (netDue <= 0n || creditedShare + paidShare > total * netDue) return failWith(Err.SALES_CREDIT_NOTE_EXCEEDS_OUTSTANDING)
     const { net, tax } = splitCreditAmount(String(found.invoice.taxAmount), String(found.invoice.totalAmount), grossMinor)
-    return ok({ data: { invoice: found.invoice, net: Number(net), tax: Number(tax), total: Number(gross) } })
+    // Draft estimate of the withheld share; posting replaces it with the snapshot share when one exists.
+    const withheld = total > 0n ? (gross * withheldTotal * 2n + total) / (total * 2n) : 0n
+    return ok({ data: { invoice: found.invoice, net: Number(net), tax: Number(tax), withheld: Number(withheld), total: Number(gross) } })
   }
 
   return {
@@ -87,6 +97,7 @@ export function createSalesCreditNoteService(deps: SalesCreditNoteServiceDeps) {
           currency: checked.data.invoice.currency,
           netAmount: checked.data.net,
           taxAmount: checked.data.tax,
+          withheldAmount: checked.data.withheld,
           totalAmount: checked.data.total,
           status: "DRAFT",
           createdBy: actorId,
@@ -124,6 +135,7 @@ export function createSalesCreditNoteService(deps: SalesCreditNoteServiceDeps) {
         if (!checked.success) return checked
         patch.netAmount = checked.data.net
         patch.taxAmount = checked.data.tax
+        patch.withheldAmount = checked.data.withheld
         patch.totalAmount = checked.data.total
       }
       await repo.updateHeader(orgId, id, patch)
@@ -141,7 +153,7 @@ export function createSalesCreditNoteService(deps: SalesCreditNoteServiceDeps) {
       return ok({ data: { id } })
     },
 
-    /** DRAFT -> POSTED: Dr Sales Returns, Dr Output VAT, Cr Accounts Receivable. The invoice is locked and re-checked first. */
+    /** DRAFT -> POSTED: Dr Sales Returns, Dr Output VAT, Cr Accounts Receivable, Cr Withholding Tax Receivable. The invoice is locked and re-checked first. */
     async post(actorId: string, orgId: string, id: string): Promise<Result<SalesCreditNoteDto, Code>> {
       if (!(await can(actorId, P.POST, orgId))) return forbidden()
       try {
@@ -154,23 +166,10 @@ export function createSalesCreditNoteService(deps: SalesCreditNoteServiceDeps) {
           const checked = await checkAgainstInvoice(orgId, current.salesInvoiceId, String(current.totalAmount), { excludeCreditNoteId: id, lock: true }, tx)
           if (!checked.success) throw new PostingAbort(checked.error as Err)
 
-          const journal = await deps.accounting.postBusinessEvent(
-            actorId,
-            orgId,
-            {
-              event: "sale_return_revenue",
-              netMinor: String(checked.data.net),
-              taxMinor: String(checked.data.tax),
-              settlement: "receivable",
-              sourceId: current.id,
-              sourceRef: current.number,
-              date: current.creditDate,
-            },
-            tx
-          )
-          if (!journal.success) throw new PostingAbort(Err.SALES_CREDIT_NOTE_POSTING_FAILED)
+          // T9/#972: reverse the snapshot first so the journal carries the exact withheld share it reverses.
+          // An invoice without snapshot rows is legacy: nothing is written and the header share stands.
+          let withheld = BigInt(checked.data.withheld)
           if (deps.taxReversal) {
-            // T9: the credit takes its share of the invoice's own snapshot. An invoice without one is legacy and writes nothing.
             const reversed = await deps.taxReversal.reverse(
               orgId,
               {
@@ -184,13 +183,31 @@ export function createSalesCreditNoteService(deps: SalesCreditNoteServiceDeps) {
               tx
             )
             if (!reversed.ok) throw new PostingAbort(Err.SALES_CREDIT_NOTE_TAX_REJECTED)
+            if (reversed.written > 0) withheld = reversed.withheldMinor
           }
+          const journal = await deps.accounting.postBusinessEvent(
+            actorId,
+            orgId,
+            {
+              event: "sale_return_revenue",
+              netMinor: String(checked.data.net),
+              taxMinor: String(checked.data.tax),
+              withheldMinor: withheld.toString(),
+              settlement: "receivable",
+              sourceId: current.id,
+              sourceRef: current.number,
+              date: current.creditDate,
+            },
+            tx
+          )
+          if (!journal.success) throw new PostingAbort(Err.SALES_CREDIT_NOTE_POSTING_FAILED)
           await repo.updateHeader(
             orgId,
             id,
             {
               netAmount: checked.data.net,
               taxAmount: checked.data.tax,
+              withheldAmount: Number(withheld),
               status: "POSTED",
               postedAt: new Date(),
               postedBy: actorId,
