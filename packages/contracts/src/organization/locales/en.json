@@ -305,7 +305,7 @@
     "lockedHint": "Not included in your plan.",
     "blockedBy": "Switch {module} on first.",
     "refused": "This module cannot be switched off right now.",
-    "inUseHeading": "{module} cannot be switched off yet.",
+    "inUseHeading": "This module can't be switched off yet.",
     "state": {
       "locked": "Locked"
     }

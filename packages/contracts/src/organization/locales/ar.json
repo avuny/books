@@ -305,7 +305,7 @@
     "lockedHint": "غير مشمولة في خطتك.",
     "blockedBy": "فعّل {module} أولاً.",
     "refused": "لا يمكن إيقاف هذه الوحدة الآن.",
-    "inUseHeading": "لا يمكن إيقاف {module} بعد.",
+    "inUseHeading": "لا يمكن إيقاف هذه الوحدة بعد.",
     "state": {
       "locked": "مقفلة"
     }

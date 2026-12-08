@@ -117,8 +117,10 @@ function ModuleCard({
         ) : null}
         {refusal?.blockers?.length ? (
           <div role="alert" className="flex flex-col gap-1">
-            {/* The blocker says why; a generic line above it would only repeat that it refused. */}
-            <p>{t("modules.inUseHeading", { module: name })}</p>
+            {/* The blocker says why; a generic line above it would only repeat that it refused.
+                The heading does not name the module: its label is the catalog key until the label
+                decision lands, so a sentence starting with it would read "inventory cannot...". */}
+            <p>{t("modules.inUseHeading")}</p>
             <ul className="list-disc ps-5">
               {refusal.blockers.map((blocker) => (
                 <li key={blocker.code}>
