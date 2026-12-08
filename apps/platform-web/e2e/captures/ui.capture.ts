@@ -4,6 +4,7 @@ import { chromium, test } from "@playwright/test"
 
 import { SITE_BLOCK_DEFAULTS, SITE_BLOCK_TYPES } from "@avuny/contracts/platform-admin"
 
+import { expectScreenRendered } from "./assert-rendered.ts"
 import { CAPTURE_ADMIN } from "./credentials.ts"
 import { totpCode } from "./totp.ts"
 import { CAPTURE_API_URL, seedDocument } from "./seeds.ts"
@@ -79,6 +80,9 @@ const SCREENS = [
   { slug: "site-pages", path: "/site" },
   { slug: "site-matrix", path: "/site/matrix" },
   { slug: "plans", path: "/plans" },
+  { slug: "business-applications", path: "/business-applications" },
+  { slug: "organizations", path: "/organizations" },
+  { slug: "subscriptions", path: "/subscriptions" },
 ] as const
 
 test("capture the back office", async () => {
@@ -250,6 +254,7 @@ test("capture the back office", async () => {
         )
       }
 
+      await expectScreenRendered(page, screen.slug, screen.path)
       await page.waitForTimeout(400)
       // A full-page screenshot scrolls the page, and a sticky header is then painted wherever the
       // scroll stopped, so it lands across the middle of the page and reads as a layout bug. Take

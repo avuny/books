@@ -3,6 +3,7 @@ import { resolve } from "node:path"
 import { chromium, request as requestFactory, test } from "@playwright/test"
 
 import { createOrganization, registerAccount } from "../support/api.ts"
+import { expectScreenRendered } from "./assert-rendered.ts"
 import { API_URL, WEB_URL, WEB_ROOT } from "../support/env.ts"
 
 /**
@@ -27,9 +28,16 @@ const VIEWPORTS = {
 /** The screens this app owns that a UI PR can change. Add one entry per screen worth reviewing. */
 const SCREENS = [
   { slug: "dashboard", path: (orgId: string) => `/organization/${orgId}` },
+  // Both module screens. `modules` is where a module is switched off, and the refusal is the thing
+  // a reviewer has to see when an entitlement rule changes; `features` is the per-feature switches
+  // beside it. One did not replace the other: both routes exist.
   {
     slug: "modules",
     path: (orgId: string) => `/organization/${orgId}/settings/modules`,
+  },
+  {
+    slug: "features",
+    path: (orgId: string) => `/organization/${orgId}/settings/features`,
   },
 ] as const
 
@@ -73,8 +81,10 @@ test("capture the tenant app", async () => {
 
         const page = await context.newPage()
         for (const screen of SCREENS) {
-          await page.goto(`${WEB_URL}${screen.path(organization.id)}`)
+          const target = screen.path(organization.id)
+          await page.goto(`${WEB_URL}${target}`)
           await page.waitForLoadState("networkidle")
+          await expectScreenRendered(page, screen.slug, target)
           // One frame of settle for fonts and the reduced-motion transitions to land.
           await page.waitForTimeout(400)
           // See the back-office capture: a sticky header would otherwise be stitched into the
