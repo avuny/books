@@ -51,11 +51,15 @@ for (const v of variants) {
       const org = await createOrganization(request, account)
       await page.goto(`/organization/${org.id}/items`)
 
-      // First run: guidance and the create action, never the failed-search copy.
-      await expect(page.getByText(t("empty.firstRun.title"))).toBeVisible(BOOT)
-      await expect(page.getByText(t("empty.firstRun.description"))).toBeVisible()
-      await expect(page.getByText(t("empty.description"))).toHaveCount(0)
-      const create = page.getByRole("button", { name: t("actions.create") }).first()
+      // First run: guidance and the create action, never the failed-search copy. The
+      // table renders its empty state twice (desktop and mobile wrappers, both in the
+      // DOM), so every assertion scopes to the visible copy.
+      const firstRun = page.getByTestId("item-list-first-run").filter({ visible: true })
+      await expect(firstRun).toBeVisible(BOOT)
+      await expect(firstRun.getByText(t("empty.firstRun.title"))).toBeVisible()
+      await expect(firstRun.getByText(t("empty.firstRun.description"))).toBeVisible()
+      await expect(page.getByText(t("empty.description")).filter({ visible: true })).toHaveCount(0)
+      const create = firstRun.getByRole("button", { name: t("actions.create") })
       await expect(create).toBeVisible()
       await testInfo.attach(`items-first-run-${v.name}`, {
         body: await page.screenshot({ animations: "disabled" }),
@@ -64,8 +68,8 @@ for (const v of variants) {
 
       // A search that finds nothing keeps the filtered-results copy.
       await page.getByPlaceholder(t("list.search.placeholder")).fill("zzz-no-such-item")
-      await expect(page.getByText(t("empty.title"))).toBeVisible(BOOT)
-      await expect(page.getByText(t("empty.firstRun.title"))).toHaveCount(0)
+      await expect(page.getByText(t("empty.title")).filter({ visible: true })).toBeVisible(BOOT)
+      await expect(page.getByTestId("item-list-first-run")).toHaveCount(0)
       await testInfo.attach(`items-filtered-empty-${v.name}`, {
         body: await page.screenshot({ animations: "disabled" }),
         contentType: "image/png",
@@ -79,7 +83,12 @@ for (const v of variants) {
     }, testInfo) => {
       const org = await createOrganization(request, account)
       await page.goto(`/organization/${org.id}/items`)
-      await page.getByRole("button", { name: t("actions.create") }).first().click()
+      // The inline action of the first-run state, not the toolbar one.
+      await page
+        .getByTestId("item-list-first-run")
+        .filter({ visible: true })
+        .getByRole("button", { name: t("actions.create") })
+        .click()
 
       const dialog = page.getByRole("dialog")
       await expect(dialog).toBeVisible(BOOT)
