@@ -49,3 +49,11 @@ Until those three are on, the gate is a report and not a wall, and #1046 stays o
 3. Post the record naming the head: `**Bot-NNN review, #<pr> at head \`<sha8>\`.**`
 4. Put blockers as `- [ ]` items and anything else as prose, then end with `Review: approved` when it
    is ready to merge.
+
+## Before you switch it on
+
+Expect the whole open stack to fail the check the moment it is required, because most pull requests
+have no record yet. That is the gate telling the truth, not a broken workflow. If the queue must keep
+moving while records are written, switch the settings on in this order: dismiss stale approvals first,
+then require the check, then require the approval. Requiring the check while fifteen pull requests have
+no record stops all fifteen at once.
