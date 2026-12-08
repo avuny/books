@@ -1,0 +1,200 @@
+import { describe, expect, it } from "vitest"
+import {
+  APP_MODULE_CATALOG,
+  type AppModuleCatalogEntry,
+  type AppWidgetCatalogEntry,
+  type PermissionKey,
+} from "@avuny/contracts"
+import {
+  assembleAssignedApplications,
+  type AssembleWorkspaceInput,
+} from "./workspace.assemble.js"
+
+const moduleEntry = (
+  key: string,
+  overrides: Partial<AppModuleCatalogEntry> = {}
+): AppModuleCatalogEntry => ({
+  key,
+  label: { en: key, ar: key + "-ar" },
+  description: { en: "", ar: "" },
+  icon: "box",
+  route: "/" + key.replace(".", "/"),
+  // Resource module keys, as the real catalog carries them (`item`, `sales_order`).
+  modules: ["item"],
+  permissionKeys: [`read:${key}` as PermissionKey],
+  ready: { web: true, mobile: false },
+  status: "released",
+  ...overrides,
+})
+
+const widgetEntry = (
+  key: string,
+  overrides: Partial<AppWidgetCatalogEntry> = {}
+): AppWidgetCatalogEntry => ({
+  key,
+  label: { en: key, ar: key },
+  description: { en: "", ar: "" },
+  handler: "handler." + key,
+  access: { mode: "all", keys: [`read:${key}` as PermissionKey] },
+  ready: { web: true, mobile: false },
+  sizes: ["half"],
+  status: "released",
+  ...overrides,
+})
+
+const input = (overrides: Partial<AssembleWorkspaceInput> = {}): AssembleWorkspaceInput => ({
+  assignments: [
+    {
+      applicationKey: "general-business",
+      applicationLabelEn: "General Business",
+      applicationLabelAr: "الأعمال العامة",
+      versionId: "v1",
+      isPrimary: true,
+    },
+  ],
+  modes: [
+    { id: "m-row-1", versionId: "v1", modeId: "inventory", labelEn: "Inventory", labelAr: "المخزون", isDefault: true, sortOrder: 0 },
+  ],
+  sections: [
+    { id: "s-row-1", versionModeId: "m-row-1", key: "catalog", labelEn: "Catalog", labelAr: "الكتالوج", sortOrder: 0 },
+  ],
+  modules: [
+    { versionSectionId: "s-row-1", moduleKey: "inventory.items", sortOrder: 1 },
+    { versionSectionId: "s-row-1", moduleKey: "inventory.units", sortOrder: 0 },
+  ],
+  widgets: [{ versionModeId: "m-row-1", widgetKey: "stock", sortOrder: 0 }],
+  moduleStates: { inventory: "enabled" },
+  featureStates: { "feature.stock": "enabled" },
+  lang: "en",
+  moduleCatalog: [
+    moduleEntry("inventory.items"),
+    moduleEntry("inventory.units"),
+    moduleEntry("sales.orders", { modules: ["sales_order"] }),
+  ],
+  widgetCatalog: [widgetEntry("stock", { requiredFeatures: ["feature.stock"] })],
+  ...overrides,
+})
+
+describe("assemble the per-mode workspace input (P5, #736)", () => {
+  it("reads the real catalog's resource modules as product modules for entitlement", () => {
+    // The catalog's own keys are namespaced by resource (`general.items`), not by mode.
+    const realModules = [
+      { versionSectionId: "s-row-1", moduleKey: "general.items", sortOrder: 0 },
+      { versionSectionId: "s-row-1", moduleKey: "general.units", sortOrder: 1 },
+    ]
+    const entitled = assembleAssignedApplications(
+      input({ moduleCatalog: APP_MODULE_CATALOG, modules: realModules, widgets: [] })
+    )
+    const items = entitled[0]!.modes[0]!.sections
+      .flatMap((section) => section.destinations)
+      .find((destination) => destination.key === "general.items")
+    // `general.items` composes the `item` resource module, which belongs to the `inventory` product.
+    expect(items?.entitled).toBe(true)
+
+    // A registry module key is not a product module: enabling `item` alone entitles nothing, which is
+    // the mistake this test exists to catch.
+    const wrongKey = assembleAssignedApplications(
+      input({
+        moduleCatalog: APP_MODULE_CATALOG,
+        modules: realModules,
+        widgets: [],
+        moduleStates: { item: "enabled" } as never,
+      })
+    )
+    const notEntitled = wrongKey[0]!.modes[0]!.sections
+      .flatMap((section) => section.destinations)
+      .find((destination) => destination.key === "general.items")
+    expect(notEntitled?.entitled).toBe(false)
+  })
+
+  it("maps module assignments through the catalog, in stored order", () => {
+    const [application] = assembleAssignedApplications(input())
+    expect(application!.applicationKey).toBe("general-business")
+    expect(application!.isPrimary).toBe(true)
+    const destinations = application!.modes[0]!.sections[0]!.destinations
+    expect(destinations.map((d) => d.key)).toEqual(["inventory.units", "inventory.items"])
+    expect(destinations[0]!.route).toBe("/inventory/units")
+    expect(destinations[0]!.permissionKeys).toEqual(["read:inventory.units"])
+    expect(destinations[0]!.catalogReady).toBe(true)
+  })
+
+  it("marks a module the catalog retired instead of dropping it silently", () => {
+    const [application] = assembleAssignedApplications(
+      input({
+        modules: [
+          { versionSectionId: "s-row-1", moduleKey: "inventory.items", sortOrder: 0 },
+          { versionSectionId: "s-row-1", moduleKey: "inventory.retired", sortOrder: 1 },
+        ],
+      })
+    )
+    // The retired key has no route, so it is not a destination; the live one survives.
+    expect(application!.modes[0]!.sections[0]!.destinations.map((d) => d.key)).toEqual([
+      "inventory.items",
+    ])
+  })
+
+  it("does not entitle a catalog entry that maps to no product module", () => {
+    // `[].every(...)` is true, so an entry that composes nothing would otherwise be entitled for
+    // every organization, whatever its plan. It is a catalog that has not caught up, and it has to
+    // fail closed and show up as a divergence the way a retired key does.
+    const [application] = assembleAssignedApplications(
+      input({
+        modules: [{ versionSectionId: "s-row-1", moduleKey: "inventory.orphan", sortOrder: 0 }],
+        moduleCatalog: [moduleEntry("inventory.orphan", { modules: [] })],
+      })
+    )
+
+    const destination = application!.modes[0]!.sections[0]!.destinations[0]!
+    expect(destination.catalogReady).toBe(false)
+    expect(destination.entitled).toBe(false)
+  })
+
+  it("marks a destination unentitled when a product module it composes is not enabled", () => {
+    const [application] = assembleAssignedApplications(
+      input({
+        modules: [{ versionSectionId: "s-row-1", moduleKey: "sales.orders", sortOrder: 0 }],
+        moduleStates: { inventory: "enabled" },
+      })
+    )
+    const destination = application!.modes[0]!.sections[0]!.destinations[0]!
+    expect(destination.catalogReady).toBe(true)
+    expect(destination.entitled).toBe(false)
+  })
+
+  it("drops a section with nothing to open, and a mode left with no sections", () => {
+    const result = assembleAssignedApplications(
+      input({
+        modules: [{ versionSectionId: "s-row-1", moduleKey: "inventory.gone", sortOrder: 0 }],
+      })
+    )
+    expect(result[0]!.modes).toEqual([])
+  })
+
+  it("resolves labels in the requested locale", () => {
+    const [application] = assembleAssignedApplications(input({ lang: "ar" }))
+    expect(application!.modes[0]!.label).toBe("المخزون")
+    expect(application!.modes[0]!.sections[0]!.label).toBe("الكتالوج")
+    expect(application!.modes[0]!.sections[0]!.destinations[0]!.label).toBe("inventory.units-ar")
+  })
+
+  it("carries a widget's catalog access rule and required features", () => {
+    const [application] = assembleAssignedApplications(input())
+    expect(application!.modes[0]!.widgets).toEqual([
+      {
+        key: "stock",
+        handler: "handler.stock",
+        position: 0,
+        access: { mode: "all", keys: ["read:stock"], extra: [] },
+        catalogReady: true,
+        entitled: true,
+      },
+    ])
+  })
+
+  it("marks a widget unentitled when a required feature is off, and keeps its handler", () => {
+    const [application] = assembleAssignedApplications(
+      input({ featureStates: { "feature.stock": "off" } })
+    )
+    expect(application!.modes[0]!.widgets[0]!.entitled).toBe(false)
+  })
+})

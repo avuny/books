@@ -63,6 +63,10 @@ const INFRA_DIRS = new Set([
   // Mode-aware navigation shell (App Modes SPEC 7): cross-cutting read of
   // registry + entitlements + permissions, like the sidebar it replaces.
   "navigation",
+  // Per-mode workspace composition (Business Applications P5, #736): derives one
+  // response from the organization's application assignments, the code-owned
+  // catalog, entitlements and permissions. Owns no data and switches nothing.
+  "workspace",
   "users",
 ])
 
