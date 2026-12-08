@@ -14,6 +14,7 @@ import { Spinner } from "@workspace/ui/components/spinner"
 import { Checkbox } from "@workspace/ui/components/checkbox"
 
 import { BlockForm, hasBlockForm } from "./block-form"
+import { RichTextEditor } from "./rich-text-editor"
 import {
   getPlatformGetSitePageQueryKey,
   getPlatformListSitePagesQueryKey,
@@ -161,7 +162,7 @@ export function PageEditor({ pageId }: { pageId: string }) {
               <div className="flex items-center gap-3">
               <span className="w-6 text-xs text-muted-foreground">{index + 1}</span>
               <span className="font-mono text-xs">{block.type}</span>
-              {hasBlockForm(block.type) ? (
+              {hasBlockForm(block.type) || block.type === "rich_text" ? (
                 <Button
                   type="button"
                   variant="ghost"
@@ -228,18 +229,32 @@ export function PageEditor({ pageId }: { pageId: string }) {
               </Button>
               </div>
               {editing === block.id ? (
-                <BlockForm
-                  type={block.type}
-                  data={block.data}
-                  disabled={busy}
-                  onCancel={() => setEditing(null)}
-                  onSave={(next) => {
-                    updateBlock.mutate(
-                      { pageId, blockId: block.id, data: { data: next } },
-                      { onSuccess: () => setEditing(null) }
-                    )
-                  }}
-                />
+                block.type === "rich_text" ? (
+                  <RichTextEditor
+                    data={block.data}
+                    disabled={busy}
+                    onCancel={() => setEditing(null)}
+                    onSave={(next) => {
+                      updateBlock.mutate(
+                        { pageId, blockId: block.id, data: { data: next } },
+                        { onSuccess: () => setEditing(null) }
+                      )
+                    }}
+                  />
+                ) : (
+                  <BlockForm
+                    type={block.type}
+                    data={block.data}
+                    disabled={busy}
+                    onCancel={() => setEditing(null)}
+                    onSave={(next) => {
+                      updateBlock.mutate(
+                        { pageId, blockId: block.id, data: { data: next } },
+                        { onSuccess: () => setEditing(null) }
+                      )
+                    }}
+                  />
+                )
               ) : null}
             </li>
           ))}
