@@ -39,4 +39,4 @@ Output each proposed commit with its staging `git add` command and commit messag
 
 ## Author identity for AI agents
 
-Agents set the git author and committer name to `Avuny-Bot-001` before committing (`git config user.name "Avuny-Bot-001"` in the clone). Keep the configured email unless the owner says otherwise. Do not rewrite commits that are already pushed.
+Agents commit under their own App identity: set the git author and committer name to the bot login, `avuny-agent-00N[bot]` (`git config user.name "avuny-agent-001[bot]"` in the clone), and keep the App's noreply address. `Avuny-Bot-00N` was the name from before the Apps existed and is not a login any more, so a commit under it attributes work to an identity nobody can look up. Do not rewrite commits that are already pushed.
