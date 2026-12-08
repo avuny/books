@@ -40,10 +40,18 @@ export function PagesList() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-3">
         <h1 className="text-lg font-semibold text-foreground">
           {t("site.pages.title")}
         </h1>
+        {/* The nav has its own Publish entry, but publishing is the one action here that changes
+            what the public sees, so it is reachable from the pages list as well. */}
+        <Link
+          to="/site/versions"
+          className={buttonVariants({ variant: "outline", size: "sm" })}
+        >
+          {t("site.pages.publish")}
+        </Link>
       </div>
       {pages.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t("site.pages.empty")}</p>
