@@ -16,6 +16,8 @@ import {
 } from "@workspace/ui/blocks/data-table"
 import { parseApiError } from "@workspace/ui/lib/api-error"
 
+import { ApiErrorState } from "@/components/query-error-state"
+
 import { unitLabel } from "../../unit-module"
 import {
   WarehouseLocationFilter,
@@ -63,7 +65,7 @@ export function ItemList({ orgId, onViewItem }: ItemListProps) {
     []
   )
 
-  const { items, total, isLoading } = useItemList(orgId, {
+  const { items, total, isLoading, isError, error, refetch } = useItemList(orgId, {
     page: pagination.pageIndex + 1,
     pageSize: pagination.pageSize,
     status,
@@ -237,6 +239,16 @@ export function ItemList({ orgId, onViewItem }: ItemListProps) {
       <DataTable
         table={table}
         isLoading={isLoading}
+        error={isError}
+        errorState={
+          // A failed fetch is not an empty organization (#1049): say the request failed
+          // and offer a retry rather than the first-run or failed-search copy.
+          <ApiErrorState
+            error={error}
+            onRetry={() => refetch()}
+            testId="item-list-error"
+          />
+        }
         onRowClick={(item) => onViewItem(item.id)}
         emptyState={
           isFirstRun ? (
