@@ -81,6 +81,10 @@ const trimDecimal = (v: string): string =>
 
 export function toItemSaleOption(row: SaleOptionRow): ItemSaleOption {
   const { item, unit } = row
+  // Base-unit prices normally live on items.selling_price. A base row can still exist in
+  // item_unit_prices (bug #995); fall back to it so the item still prices and sells.
+  const storedBasePrice = row.units.find((u) => u.unit.id === unit.id)?.sellingPrice ?? null
+  const basePrice = item.sellingPrice ?? (storedBasePrice === null ? null : trimDecimal(storedBasePrice))
   const others = row.units
     .filter((u) => u.unit.id !== unit.id)
     .map((u) => ({
@@ -96,10 +100,13 @@ export function toItemSaleOption(row: SaleOptionRow): ItemSaleOption {
     name: item.name,
     sku: item.sku,
     barcode: item.barcode,
-    sellingPrice: item.sellingPrice ?? null,
+    sellingPrice: basePrice,
     baseUnit: toUnit(unit),
     stockOnHand: row.stockOnHand,
     isInventoryTracked: item.isInventoryTracked,
-    units: [{ unitId: unit.id, name: unit.name, symbol: unit.symbol, factor: "1", isBase: true, sellingPrice: null }, ...others],
+    units: [
+      { unitId: unit.id, name: unit.name, symbol: unit.symbol, factor: "1", isBase: true, sellingPrice: item.sellingPrice === null ? basePrice : null },
+      ...others,
+    ],
   }
 }

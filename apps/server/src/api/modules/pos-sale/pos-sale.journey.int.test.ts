@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest"
 import { randomUUID } from "node:crypto"
+import { itemUnitPrices } from "@avuny/db"
 import { createTestApp, createUserWithOrganization, expectFailure, expectOk, uniqueId, type TestApp } from "../../test-support/index.js"
 
 interface Sale {
@@ -20,7 +21,7 @@ describe("pos-sale journey (integration)", { timeout: 120_000 }, () => {
     t = await createTestApp()
   })
 
-  async function fixture() {
+  async function fixture(itemPrices: Record<string, unknown> = { costPrice: "10", sellingPrice: "20" }) {
     const { owner, org } = await createUserWithOrganization(t.app)
     const base = `/organizations/${org.id}`
     const tag = uniqueId()
@@ -50,8 +51,7 @@ describe("pos-sale journey (integration)", { timeout: 120_000 }, () => {
           name: `Widget ${tag}`,
           categoryId: category.id,
           baseUnitId: unit.id,
-          costPrice: "10",
-          sellingPrice: "20",
+          ...itemPrices,
           openingStock: { lines: [{ locationId: location.id, quantity: "50", cost: "1000" }] },
         },
       }),
@@ -64,7 +64,7 @@ describe("pos-sale journey (integration)", { timeout: 120_000 }, () => {
       lines: [{ itemId: item.id, quantity: qty, unitId: unit.id, locationId: location.id, unitPrice: "2000", taxRateBps: 0 }],
       ...over,
     })
-    return { owner, url, sale }
+    return { owner, url, sale, org, item, unit, location }
   }
 
   it("completes a cash sale: order, delivery, invoice and payment, walk-in customer", async () => {
@@ -118,5 +118,20 @@ describe("pos-sale journey (integration)", { timeout: 120_000 }, () => {
     expectFailure(await f.owner.api.post(f.url, { json: discounted }), 422, "POS_SALE_DISCOUNT_BLOCKED")
     const taxed = { ...body, lines: [{ ...body.lines[0]!, taxRateBps: 1400 }] }
     expectFailure(await f.owner.api.post(f.url, { json: taxed }), 422, "POS_SALE_TAX_NOT_CONFIGURED")
+  })
+
+  it("sells the base unit at a price kept only in the per-unit table (bug #995)", async () => {
+    const f = await fixture({ costPrice: "0.09" }) // items.selling_price stays NULL, as in QA
+    const db = (await import("../../db.js")).db
+    // The write API rejects base rows in item_unit_prices, but QA hit one in the data.
+    await db.insert(itemUnitPrices).values({ orgId: f.org.id, itemId: f.item.id, unitId: f.unit.id, sellingPrice: "0.12" })
+    const lines = (unitPrice: string) => [
+      { itemId: f.item.id, quantity: "2", unitId: f.unit.id, locationId: f.location.id, unitPrice, taxRateBps: 0 },
+    ]
+    const made = expectOk(await f.owner.api.post<Sale>(f.url, { json: f.sale({ lines: lines("12") }) }), 201)
+    expect(made.status).toBe("COMPLETED")
+    expect(made.salesInvoiceId).toBeTruthy()
+    // A wrong client price is still rejected against the per-unit row.
+    expectFailure(await f.owner.api.post(f.url, { json: f.sale({ lines: lines("13") }) }), 422, "POS_SALE_PRICE_MISMATCH")
   })
 })

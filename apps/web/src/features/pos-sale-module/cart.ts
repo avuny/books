@@ -157,7 +157,7 @@ export function unitSellingPrice(
   unit: { factor: string; isBase: boolean; sellingPrice: string | null },
   digits: number
 ): string | null {
-  if (unit.isBase) return basePrice ? trimDecimal(basePrice) : null
+  if (unit.isBase) return basePrice ? trimDecimal(basePrice) : unit.sellingPrice ? trimDecimal(unit.sellingPrice) : null
   if (unit.sellingPrice) return trimDecimal(unit.sellingPrice)
   if (!basePrice) return null
   const [pw = "0", pf = ""] = basePrice.split(".")

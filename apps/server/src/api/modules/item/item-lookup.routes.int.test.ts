@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest"
-import { isNull } from "drizzle-orm"
-import { units } from "@avuny/db"
+import { and, isNull, ne } from "drizzle-orm"
+import { itemUnitPrices, units } from "@avuny/db"
 import type { ItemDto, ItemSaleOption } from "@avuny/contracts"
 import { createTestApp, createUserWithOrganization, expectOk, type TestApp } from "../../test-support/index.js"
 
@@ -78,5 +78,42 @@ describe("item lookup and sale options (integration)", { timeout: 120_000 }, () 
     expect(res.items).toHaveLength(1)
     expect(res.items[0]).toMatchObject({ name: "Royal Cement", sku: "CEM-50", sellingPrice: "90.000000", stockOnHand: "0" })
     expect(res.items[0]!.units.length).toBeGreaterThanOrEqual(1)
+  })
+
+  it("an item priced only in the per-unit table keeps its price in the sale picker (bug #995)", async () => {
+    const { owner, org } = await arrange()
+    const db = (await import("../../db.js")).db
+    const [other] = await db
+      .select({ id: units.id })
+      .from(units)
+      .where(and(isNull(units.orgId), ne(units.id, unitId)))
+      .limit(1)
+    const collection = expectOk(
+      await owner.api.post<{ id: string }>(`/unitCollection/organizations/${org.id}/unit-collections`, {
+        json: { baseUnitId: unitId, name: "Pack", units: [{ unitId: other!.id, conversionFactor: "24" }] },
+      }),
+      201
+    )
+    const made = expectOk(
+      await owner.api.post<ItemDto>(`/item/organizations/${org.id}/items`, {
+        json: {
+          name: "Steel bar",
+          unitCollectionId: collection.id,
+          unitPrices: [{ unitId: other!.id, sellingPrice: "2.88" }],
+        },
+      }),
+      201
+    )
+    // QA's shape: the base price sits in a base row of item_unit_prices while items.selling_price
+    // stays NULL. The write API rejects base rows, so the test plants one directly.
+    await db.insert(itemUnitPrices).values({ orgId: org.id, itemId: made.id, unitId, sellingPrice: "0.12" })
+    const res = expectOk(
+      await owner.api.get<{ items: ItemSaleOption[] }>(`/item/organizations/${org.id}/item-sale-options?search=steel`),
+      200
+    )
+    const opt = res.items.find((i) => i.id === made.id)!
+    expect(opt.sellingPrice).toBe("0.12")
+    expect(opt.units[0]).toMatchObject({ isBase: true, sellingPrice: "0.12" })
+    expect(opt.units[1]).toMatchObject({ isBase: false, sellingPrice: "2.88" })
   })
 })

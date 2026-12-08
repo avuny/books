@@ -66,7 +66,11 @@ export type PosLinePricingResult =
 
 /** The server price of one unit in minor units, or null when nothing stored can price it. Mirrors unitSellingPrice. */
 export function resolveUnitPriceMinor(item: PosPricingItem, unitId: string, ctx: PosPricingContext): string | null {
-  if (unitId === item.baseUnitId) return item.sellingPrice ? majorToMinor(item.sellingPrice, ctx.digits) : null
+  if (unitId === item.baseUnitId) {
+    // Base rows are not accepted by the write API, but one can exist in the data (bug #995).
+    const major = item.sellingPrice ?? ctx.unitSellingPrices.get(`${item.id}:${item.baseUnitId}`)
+    return major ? majorToMinor(major, ctx.digits) : null
+  }
   const own = ctx.unitSellingPrices.get(`${item.id}:${unitId}`)
   if (own != null) return majorToMinor(own, ctx.digits)
   if (!item.sellingPrice) return null
