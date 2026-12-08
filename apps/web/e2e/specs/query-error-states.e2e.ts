@@ -13,13 +13,25 @@ import { copy } from "../support/copy.ts"
  * its first-run copy.
  *
  * Failure injection only; auth, organization and every other read use the real API/DB.
+ * Interception is by predicate, not a guessed URL pattern, and every test proves the
+ * injection fired with waitForRequest: a test whose mock never reached the app fails
+ * loudly instead of passing because the app happened to render the same thing (#1130
+ * review). Pathname predicates stay valid whatever prefix the client generates.
  */
 const common = copy("common")
 const workspaceCopy = copy("navigation") // the workspace namespace is the navigation bundle on disk
 const BOOT = { timeout: 30_000 }
 
-const workspacePattern = (orgId: string) =>
-  `**/api/organizations/${orgId}/workspace*`
+const isWorkspaceApi = (url: URL) =>
+  url.pathname.includes("/api/") &&
+  /\/organizations\/[^/]+\/workspace$/.test(url.pathname)
+
+const isItemsListApi = (url: URL) =>
+  url.pathname.includes("/api/") &&
+  /\/organizations\/[^/]+\/items$/.test(url.pathname)
+
+const fulfillJson = (status: number, body: unknown) => (route: import("@playwright/test").Route) =>
+  route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) })
 
 test("a missing route (404) says the request failed and offers a retry", async ({
   signedInPage: page,
@@ -27,20 +39,16 @@ test("a missing route (404) says the request failed and offers a retry", async (
   request,
 }, testInfo) => {
   const org = await createOrganization(request, account)
-  const pattern = workspacePattern(org.id)
-  await page.route(pattern, (route) =>
-    route.fulfill({
-      status: 404,
-      contentType: "application/json",
-      body: JSON.stringify({
-        type: "domain",
-        success: false,
-        code: "NOT_FOUND",
-        message: "Not found",
-      }),
-    })
-  )
+  const handler = fulfillJson(404, {
+    type: "domain",
+    success: false,
+    code: "NOT_FOUND",
+    message: "Not found",
+  })
+  await page.route(isWorkspaceApi, handler)
+  const workspaceRequest = page.waitForRequest(isWorkspaceApi, BOOT)
   await page.goto(`/organization/${org.id}/workspace`)
+  await workspaceRequest // the injection reached the app, or this test fails here
 
   const state = page.getByTestId("workspace-error")
   await expect(state).toBeVisible(BOOT)
@@ -59,7 +67,7 @@ test("a missing route (404) says the request failed and offers a retry", async (
   })
 
   // Retry recovers the real screen once the wire is fixed.
-  await page.unroute(pattern)
+  await page.unroute(isWorkspaceApi, handler)
   await state
     .getByRole("button", { name: common("queryError.failed.retry") })
     .click()
@@ -75,19 +83,18 @@ test("a refused request (403) says access is refused, with the server's reason",
   request,
 }, testInfo) => {
   const org = await createOrganization(request, account)
-  await page.route(workspacePattern(org.id), (route) =>
-    route.fulfill({
-      status: 403,
-      contentType: "application/json",
-      body: JSON.stringify({
-        type: "domain",
-        success: false,
-        code: "WORKSPACE_FORBIDDEN",
-        message: "The workspace is not in your plan.",
-      }),
+  await page.route(
+    isWorkspaceApi,
+    fulfillJson(403, {
+      type: "domain",
+      success: false,
+      code: "WORKSPACE_FORBIDDEN",
+      message: "The workspace is not in your plan.",
     })
   )
+  const workspaceRequest = page.waitForRequest(isWorkspaceApi, BOOT)
   await page.goto(`/organization/${org.id}/workspace`)
+  await workspaceRequest
 
   const state = page.getByTestId("workspace-error")
   await expect(state).toBeVisible(BOOT)
@@ -112,33 +119,32 @@ test("a valid empty response is the only thing that says there is nothing to ope
   request,
 }, testInfo) => {
   const org = await createOrganization(request, account)
-  await page.route(workspacePattern(org.id), (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        success: true,
-        data: {
-          orgId: org.id,
-          selectedModeId: "main",
-          fallbackApplied: false,
-          availableModes: [
-            {
-              modeId: "main",
-              label: "Main",
-              applicationKey: "ims",
-              versionId: "v1",
-              isDefault: true,
-              sections: [],
-            },
-          ],
-          widgets: [],
-          version: 1,
-        },
-      }),
+  await page.route(
+    isWorkspaceApi,
+    fulfillJson(200, {
+      success: true,
+      data: {
+        orgId: org.id,
+        selectedModeId: "main",
+        fallbackApplied: false,
+        availableModes: [
+          {
+            modeId: "main",
+            label: "Main",
+            applicationKey: "ims",
+            versionId: "v1",
+            isDefault: true,
+            sections: [],
+          },
+        ],
+        widgets: [],
+        version: 1,
+      },
     })
   )
+  const workspaceRequest = page.waitForRequest(isWorkspaceApi, BOOT)
   await page.goto(`/organization/${org.id}/workspace`)
+  await workspaceRequest
 
   await expect(page.getByText(workspaceCopy("empty"))).toBeVisible(BOOT)
   await expect(page.getByTestId("workspace-error")).toHaveCount(0)
@@ -154,17 +160,14 @@ test("the items list says the request failed instead of rendering its first run"
   request,
 }, testInfo) => {
   const org = await createOrganization(request, account)
-  await page.route(`**/api/organizations/${org.id}/items?*`, (route) =>
-    route.fulfill({
-      status: 500,
-      contentType: "application/json",
-      body: JSON.stringify({ success: false }),
-    })
-  )
+  await page.route(isItemsListApi, fulfillJson(500, { success: false }))
+  const itemsRequest = page.waitForRequest(isItemsListApi, BOOT)
   await page.goto(`/organization/${org.id}/items`)
+  await itemsRequest
 
-  // The table renders its empty/error state twice (desktop and mobile wrappers, both in
-  // the DOM), so every assertion scopes to the visible copy.
+  // The table renders its error state in both wrappers (desktop table cell and mobile
+  // card list), exactly like the empty state it replaces - both are in the DOM, so the
+  // assertion scopes to the visible copy rather than pretending one wrapper opted out.
   const state = page.getByTestId("item-list-error").filter({ visible: true })
   await expect(state).toBeVisible(BOOT)
   await expect(state).toContainText(common("queryError.failed.title"))
