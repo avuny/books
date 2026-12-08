@@ -4,9 +4,10 @@ import {
   SYSTEM_PLANS,
   systemPlanEntitlements,
 } from "@avuny/contracts/entitlement"
-import { planEntitlements, planVersions, plans } from "@avuny/db"
+import { planEntitlements, planVersions, plans, sql } from "@avuny/db"
 import { createTestApp } from "./test-support/index.js"
 import {
+  backfillDefaultPlan,
   backfillStarterFeatures,
   backfillStarterModules,
   syncSystemPlans,
@@ -40,6 +41,32 @@ describe("syncSystemPlans (real database)", () => {
       : []
     return { plan, version, rows }
   }
+
+  /** Plans that carry `metadata.defaultForNewOrgs`, as the recompute reads it. */
+  const flaggedPlans = async () => {
+    const all = await db.select().from(plans)
+    return all
+      .filter(
+        (p) =>
+          (p.metadata as { defaultForNewOrgs?: boolean }).defaultForNewOrgs ===
+          true
+      )
+      .map((p) => p.code)
+      .sort()
+  }
+
+  const clearDefaultFlag = () =>
+    db
+      .update(plans)
+      .set({ metadata: sql`${plans.metadata} - 'defaultForNewOrgs'` })
+
+  const flagPlan = (code: string) =>
+    db
+      .update(plans)
+      .set({
+        metadata: sql`${plans.metadata} || '{"defaultForNewOrgs": true}'::jsonb`,
+      })
+      .where(eq(plans.code, code))
 
   it("creates the four system plans with their module entitlements", async () => {
     for (const def of SYSTEM_PLANS) {
@@ -137,5 +164,31 @@ describe("syncSystemPlans (real database)", () => {
     expect(free.rows.find((r) => r.key === "module.crm")?.value).not.toBe(true)
     const again = await backfillStarterModules(db)
     expect(again.entitlementsInserted).toBe(0)
+  })
+
+  it("restores the default plan flag when no plan carries it (#1039)", async () => {
+    await clearDefaultFlag()
+    expect(await flaggedPlans()).toEqual([])
+
+    expect(await backfillDefaultPlan(db)).toEqual({ repaired: "free" })
+    expect(await flaggedPlans()).toEqual(["free"])
+
+    // Idempotent: the next deploy finds the flag and changes nothing.
+    expect(await backfillDefaultPlan(db)).toEqual({ repaired: null })
+    expect(await flaggedPlans()).toEqual(["free"])
+  })
+
+  it("does not move a default an admin set on another plan (#1039)", async () => {
+    await clearDefaultFlag()
+    await flagPlan("pro")
+    expect(await flaggedPlans()).toEqual(["pro"])
+
+    expect(await backfillDefaultPlan(db)).toEqual({ repaired: null })
+    expect(await flaggedPlans()).toEqual(["pro"])
+
+    // Put the catalog default back for the rest of the suite.
+    await clearDefaultFlag()
+    await flagPlan("free")
+    expect(await flaggedPlans()).toEqual(["free"])
   })
 })
