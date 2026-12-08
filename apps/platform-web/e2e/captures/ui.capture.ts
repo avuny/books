@@ -67,6 +67,11 @@ test("capture the back office", async () => {
       await page.goto(`${APP_URL}${screen.path}`)
       await page.waitForLoadState("networkidle")
       await page.waitForTimeout(400)
+      // A full-page screenshot scrolls the page, and a sticky header is then painted wherever the
+      // scroll stopped, so it lands across the middle of the page and reads as a layout bug. Take
+      // the shot with sticky elements static: the artifact should show the page as a reader meets
+      // it at the top, not as the capture engine stitches it.
+      await page.addStyleTag({ content: ".sticky { position: static !important; }" })
       const file = `${viewportName}-${screen.slug}.png`
       await page.screenshot({ path: resolve(OUT, file), fullPage: true })
       const { size } = await stat(resolve(OUT, file))

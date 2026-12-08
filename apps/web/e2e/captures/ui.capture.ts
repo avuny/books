@@ -77,6 +77,9 @@ test("capture the tenant app", async () => {
           await page.waitForLoadState("networkidle")
           // One frame of settle for fonts and the reduced-motion transitions to land.
           await page.waitForTimeout(400)
+          // See the back-office capture: a sticky header would otherwise be stitched into the
+          // middle of a full-page shot.
+          await page.addStyleTag({ content: ".sticky { position: static !important; }" })
           const file = `${locale}-${scheme}-${viewportName}-${screen.slug}.png`
           await page.screenshot({ path: resolve(OUT, file), fullPage: true })
           const { size } = await stat(resolve(OUT, file))
