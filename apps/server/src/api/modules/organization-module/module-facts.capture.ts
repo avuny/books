@@ -12,8 +12,9 @@ import type { ProductModuleKey } from "@avuny/contracts/modules"
  * shows the blocked state, so a regression in that list appears in the next artifact instead of
  * waiting to be noticed.
  *
- * Read only when `MODULE_FACTS_FIXTURE=capture` is set and the build is not production; see the
- * guard in `module-facts.ts`, which refuses to boot in production with the flag set.
+ * Read only when `MODULE_FACTS_FIXTURE=capture` is set and `NODE_ENV` names a capture or dev
+ * environment (`test` or `development`); see the guard in `module-facts.ts`, which refuses to boot in
+ * any other environment that carries the flag, including one that never set `NODE_ENV`.
  */
 export const CAPTURE_MODULE_FACTS: Partial<
   Record<ProductModuleKey, ModuleInUseBlocker[]>

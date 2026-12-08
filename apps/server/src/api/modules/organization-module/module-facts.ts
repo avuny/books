@@ -23,14 +23,22 @@ export type ModuleFactsFn = (
 export const MODULE_FACTS: Partial<Record<ProductModuleKey, ModuleFactsFn>> = {}
 
 /**
- * The capture harness's flag. It exists so the UI capture job can photograph the refusal state the
- * screen has to handle, and it can never be on in production: a production build that carries it
- * refuses to boot rather than shipping facts nobody asked for.
+ * The capture harness's flag, default-deny: the fixture exists only in an environment that says by
+ * name that it is a capture or dev environment. `MODULE_FACTS_FIXTURE=capture` is set by
+ * `apps/web/playwright.captures.config.ts`, whose server runs with `NODE_ENV=test`
+ * (`test-support/env.ts`); `plan.seed.ts` takes the same shape from the other side.
+ *
+ * Anything else that carries the flag refuses to boot rather than quietly serving facts nobody asked
+ * for. That covers production, and it covers a runtime that never set `NODE_ENV` at all, which is
+ * what a Worker looks like unless someone defines it: silence is not permission.
  */
-const CAPTURE_FIXTURE = process.env.MODULE_FACTS_FIXTURE === "capture"
-if (CAPTURE_FIXTURE && process.env.NODE_ENV === "production") {
+const CAPTURE_ENVIRONMENTS = new Set(["test", "development"])
+const CAPTURE_FLAG = process.env.MODULE_FACTS_FIXTURE === "capture"
+const CAPTURE_FIXTURE =
+  CAPTURE_FLAG && CAPTURE_ENVIRONMENTS.has(process.env.NODE_ENV ?? "")
+if (CAPTURE_FLAG && !CAPTURE_FIXTURE) {
   throw new Error(
-    "MODULE_FACTS_FIXTURE is a capture-harness flag and cannot be set in production"
+    `MODULE_FACTS_FIXTURE is a capture-harness flag and runs only with NODE_ENV=test or development; this process has NODE_ENV=${process.env.NODE_ENV ?? "(unset)"}`
   )
 }
 

@@ -1,6 +1,6 @@
 import { mkdir, stat, writeFile } from "node:fs/promises"
 import { resolve } from "node:path"
-import { chromium, request as requestFactory, test } from "@playwright/test"
+import { chromium, expect, request as requestFactory, test } from "@playwright/test"
 
 import { createOrganization, registerAccount } from "../support/api.ts"
 import { API_URL, WEB_URL, WEB_ROOT } from "../support/env.ts"
@@ -95,7 +95,8 @@ test("capture the tenant app", async () => {
   // The module switch can refuse, and a refusal the screen swallows is a dead end (#979). The
   // capture harness registers a fixture fact (module-facts.capture.ts, behind MODULE_FACTS_FIXTURE),
   // so this artifact always shows the blocked state and a regression in that list shows up in the
-  // next run rather than waiting for someone to notice it by hand.
+  // next run rather than waiting for someone to notice it by hand. The capture also asserts the
+  // blocker sentence itself, so a run that renders an empty list fails instead of passing as evidence.
   {
     const context = await browser.newContext({
       viewport: VIEWPORTS.desktop,
@@ -115,7 +116,13 @@ test("capture the tenant app", async () => {
     )
     await page.waitForLoadState("networkidle")
     await page.getByRole("switch", { name: /inventory/i }).first().click()
-    await page.getByRole("alert").first().waitFor({ state: "visible", timeout: 10_000 })
+    // Assert the blocker the fixture produces, not just any alert: a generic failure alert would
+    // otherwise let this artifact look right while the list it exists to prove is empty.
+    await expect(
+      page
+        .getByRole("alert")
+        .filter({ hasText: "This organization holds 128 inventory documents." })
+    ).toBeVisible({ timeout: 10_000 })
     await page.waitForTimeout(400)
     await page.addStyleTag({ content: ".sticky { position: static !important; }" })
     const file = "en-light-desktop-modules-blocked.png"
