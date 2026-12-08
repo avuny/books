@@ -104,6 +104,16 @@ describe("lifecycle sweep (real database)", () => {
     expect((await getEntitlementSnapshot(db, dueOrg)).accessState).toBe(
       "restricted"
     )
+    // A lapsed trial is read only rather than moved to the default plan, and the row records which
+    // ending this was (#188).
+    expect((await getEntitlementSnapshot(db, trialOrg)).accessState).toBe(
+      "restricted"
+    )
+    const [lapsed] = await db
+      .select()
+      .from(subscriptions)
+      .where(eq(subscriptions.id, trial!.id))
+    expect(lapsed!.trialLapsedAt).toEqual(day(15))
 
     const second = await runLifecycleSweep(db, day(15))
     expect(second).toMatchObject({

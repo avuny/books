@@ -65,6 +65,10 @@ export const subscriptions = pgTable(
     provider: text("provider"),
     providerSubscriptionRef: text("provider_subscription_ref"),
     trialEndsAt: timestamptz("trial_ends_at"),
+    // When a trial lapsed without payment (#188). The subscription still ends, but `expired` is shared
+    // with the dunning path, so this column says which ending happened: a lapsed trial leaves the
+    // organization read only instead of falling back to the default plan.
+    trialLapsedAt: timestamptz("trial_lapsed_at"),
     currentPeriodStart: timestamptz("current_period_start"),
     currentPeriodEnd: timestamptz("current_period_end"),
     cancelAtPeriodEnd: boolean("cancel_at_period_end").notNull().default(false),
