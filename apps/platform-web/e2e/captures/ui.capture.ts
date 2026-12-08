@@ -21,7 +21,7 @@ import { CAPTURE_API_URL, seedDocument } from "./seeds.ts"
 const APP_URL = process.env.PLATFORM_WEB_URL ?? "http://localhost:5274"
 // The API is its own origin here, and the seeding below has to talk to it rather than to the app.
 const API_URL = CAPTURE_API_URL
-const OUT = resolve(process.cwd(), "captures")
+const OUT = resolve(process.cwd(), process.env.CAPTURE_OUT_DIR ?? "captures")
 
 /**
  * Content for the seeded blocks. The hero carries both locales on purpose: the admin app is English

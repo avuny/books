@@ -17,7 +17,7 @@ import { API_URL, WEB_URL, WEB_ROOT } from "../support/env.ts"
  * The output directory is uploaded as a CI artifact; link it from the PR.
  */
 
-const OUT = resolve(WEB_ROOT, "captures")
+const OUT = resolve(WEB_ROOT, process.env.CAPTURE_OUT_DIR ?? "captures")
 const LOCALES = ["en", "ar"] as const
 const SCHEMES = ["light", "dark"] as const
 const VIEWPORTS = {

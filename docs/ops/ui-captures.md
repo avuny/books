@@ -43,6 +43,33 @@ screenshot nobody can trust is worse than no screenshot, because it reads as evi
 When a capture fails this way, fix the entry: point it at the route that exists, or drop it if the
 screen does not exist yet. Do not remove the check to make the job pass.
 
+## Before and after, in the same run
+
+The artifact has two sets. `after/` is the pull request's own head. `before/` is the same screens
+rendered from the base commit, produced in a worktree of the base commit inside the same job and
+capturing again. Both are made by the run that belongs to the head SHA, so a later push cannot cancel the run
+that held the comparison: the reviewer always has the pair in one place.
+
+Comparing the two is the point of the rule. A change that moves a heading, drops a column or breaks
+an RTL flip is obvious against its own before image and easy to miss in isolation.
+
+Four things to know about `before/`:
+
+- If the base commit predates the capture pipeline, or its own build fails, there is no before set.
+  The job does not fail for that: it writes `before/MISSING.md` into the artifact and says so, and
+  the reviewer says on the pull request that the comparison was not available. A base-side break is
+  not the pull request's fault, but a reviewer must not pretend the pair exists.
+- The base is captured with the base's own `SCREENS`, so a screen that only exists in the pull
+  request has no before image. That is correct: it did not exist before.
+- The base pass runs in its own `git worktree`, never as a checkout over the head tree. A checkout
+  restores the tracked files and leaves every ignored build output where the head pass put it,
+  `dist`, the generated API client, the generated route tree, so the base images could be rendered
+  partly by head code. The worktree gets its own install and build, and only the `before/` set is
+  copied back into the tree the artifact uploads from.
+- The two jobs, tenant app and back office, run on separate runners and each starts its own test
+  database, so the back office's `test:db:reset` cannot wipe rows out from under the tenant capture
+  while it is still shooting.
+
 ## Adding a screen
 
 Add one entry to `SCREENS` in the capture spec. Keep the path relative to the app root, and take
