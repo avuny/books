@@ -2,7 +2,7 @@ import { mkdir, stat, writeFile } from "node:fs/promises"
 import { resolve } from "node:path"
 import { chromium, test } from "@playwright/test"
 
-import { SITE_BLOCK_TYPES } from "@avuny/contracts/platform-admin"
+import { SITE_BLOCK_DEFAULTS, SITE_BLOCK_TYPES } from "@avuny/contracts/platform-admin"
 
 import { CAPTURE_ADMIN } from "./credentials.ts"
 import { totpCode } from "./totp.ts"
@@ -109,7 +109,9 @@ test("capture the back office", async () => {
       for (const type of SITE_BLOCK_TYPES) {
         const block = await page.request.post(
           `${API_URL}/api/platform-site/pages/${seededPageId}/blocks`,
-          { data: { type, data: SEED_BLOCK_DATA[type] ?? {} } }
+          // A block's data is validated against its type's strict schema, so start from the
+          // type's own blank document and only override the fields this file seeds.
+          { data: { type, data: { ...SITE_BLOCK_DEFAULTS[type], ...(SEED_BLOCK_DATA[type] ?? {}) } } }
         )
         if (!block.ok()) {
           throw new Error(
