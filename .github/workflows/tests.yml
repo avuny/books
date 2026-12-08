@@ -1,3 +1,11 @@
+# Three ways this runs, and they are deliberately different:
+#   pull request   the full matrix, which is what the review record rests on.
+#   push to dev    the smoke subset: unit, schema drift, and both integration jobs, which read a
+#                  real database. The six e2e shards are skipped, because the pull request that
+#                  just merged ran them on the same tree. `nightly-dev.yml` runs the full matrix on
+#                  dev once a day, which is the only thing that catches two merges that are each
+#                  fine and wrong together.
+#   push to main   the full matrix, because that is the release proof.
 name: Tests
 
 on:
@@ -161,6 +169,11 @@ jobs:
     # A new spec file fails the "Check the e2e shard plan" step until its duration is recorded, so a
     # spec can never silently stop running.
     name: Web e2e tests (${{ matrix.shard }}/6)
+    # Not on a push to dev: that run repeats the shard matrix the pull request just passed on the
+    # same tree, and the shards are what make a dev push expensive. What a dev push keeps is every
+    # job that reads a real database, because that is where a mapping bug lives (#1051). The
+    # nightly full run on dev is `nightly-dev.yml`.
+    if: github.event_name != 'push' || github.ref != 'refs/heads/dev'
     runs-on: ubuntu-latest
     # Back to 30: with the two shards the slowest e2e job measured 15.1 minutes (12.5 of tests), so
     # the 45-minute stopgap from #641 is no longer needed. Six shards take the worst job to about
