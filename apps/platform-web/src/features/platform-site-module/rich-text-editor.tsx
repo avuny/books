@@ -31,8 +31,11 @@ const asData = (value: unknown): Data => {
   }
 }
 
-const replace = (blocks: TextBlock[], index: number, next: TextBlock): TextBlock[] =>
-  blocks.map((block, i) => (i === index ? next : block))
+const replace = (
+  blocks: TextBlock[],
+  index: number,
+  next: TextBlock
+): TextBlock[] => blocks.map((block, i) => (i === index ? next : block))
 
 const move = (blocks: TextBlock[], from: number, to: number): TextBlock[] => {
   if (to < 0 || to >= blocks.length) return blocks
@@ -63,14 +66,17 @@ export function RichTextEditor({
   return (
     <div className="space-y-3 border-t border-border pt-3">
       {blocks.map((block, index) => (
-        <div key={index} className="space-y-2 rounded-md border border-border p-2">
-          <div className="flex items-center gap-2">
+        <div
+          key={index}
+          className="space-y-2 rounded-md border border-border p-2"
+        >
+          <div className="flex flex-wrap items-center gap-2">
             <Label className="text-xs">
               {block.kind === "paragraph"
                 ? t("site.richText.paragraph")
                 : t("site.richText.bullets")}
             </Label>
-            <div className="ml-auto flex gap-1">
+            <div className="flex flex-wrap gap-1 sm:ml-auto">
               <Button
                 type="button"
                 size="sm"
@@ -112,7 +118,10 @@ export function RichTextEditor({
           ) : (
             <div className="space-y-2">
               {block.items.map((item, itemIndex) => (
-                <div key={itemIndex} className="space-y-1 rounded border border-border p-2">
+                <div
+                  key={itemIndex}
+                  className="space-y-1 rounded border border-border p-2"
+                >
                   <SpanList
                     spans={item.spans}
                     disabled={disabled}
@@ -184,7 +193,10 @@ export function RichTextEditor({
           variant="outline"
           disabled={disabled}
           onClick={() =>
-            setBlocks([...blocks, { kind: "bullets", items: [{ spans: [span()] }] }])
+            setBlocks([
+              ...blocks,
+              { kind: "bullets", items: [{ spans: [span()] }] },
+            ])
           }
         >
           {t("site.richText.addBullets")}
@@ -192,7 +204,12 @@ export function RichTextEditor({
       </div>
 
       <div className="flex gap-2">
-        <Button type="button" size="sm" disabled={disabled} onClick={() => onSave(draft)}>
+        <Button
+          type="button"
+          size="sm"
+          disabled={disabled}
+          onClick={() => onSave(draft)}
+        >
           {t("site.editor.saveBlock")}
         </Button>
         <Button
@@ -223,9 +240,12 @@ function SpanList({
   return (
     <div className="space-y-1">
       {spans.map((current, index) => (
-        <div key={index} className="flex items-center gap-2">
+        <div
+          key={index}
+          className="flex flex-col gap-2 sm:flex-row sm:items-center"
+        >
           <Input
-            className="flex-1"
+            className="w-full sm:flex-1"
             value={current.text}
             disabled={disabled}
             placeholder={t("site.richText.spanText")}
@@ -237,58 +257,62 @@ function SpanList({
               )
             }
           />
-          <label className="flex items-center gap-1 text-xs text-muted-foreground">
-            <Checkbox
-              checked={current.bold}
-              disabled={disabled}
-              onCheckedChange={(checked) =>
-                onChange(
-                  spans.map((old, i) =>
-                    i === index ? { ...old, bold: checked === true } : old
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="flex items-center gap-1 text-xs text-muted-foreground">
+              <Checkbox
+                checked={current.bold}
+                disabled={disabled}
+                onCheckedChange={(checked) =>
+                  onChange(
+                    spans.map((old, i) =>
+                      i === index ? { ...old, bold: checked === true } : old
+                    )
                   )
-                )
-              }
-            />
-            {t("site.richText.bold")}
-          </label>
-          <label className="flex items-center gap-1 text-xs text-muted-foreground">
-            <Checkbox
-              checked={current.href !== null}
-              disabled={disabled}
-              onCheckedChange={(checked) =>
-                onChange(
-                  spans.map((old, i) =>
-                    i === index ? { ...old, href: checked === true ? "" : null } : old
+                }
+              />
+              {t("site.richText.bold")}
+            </label>
+            <label className="flex items-center gap-1 text-xs text-muted-foreground">
+              <Checkbox
+                checked={current.href !== null}
+                disabled={disabled}
+                onCheckedChange={(checked) =>
+                  onChange(
+                    spans.map((old, i) =>
+                      i === index
+                        ? { ...old, href: checked === true ? "" : null }
+                        : old
+                    )
                   )
-                )
-              }
-            />
-            {t("site.richText.link")}
-          </label>
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            disabled={disabled}
-            onClick={() => onChange(spans.filter((_, i) => i !== index))}
-          >
-            {t("site.editor.remove")}
-          </Button>
-          {current.href !== null ? (
-            <Input
-              className="w-56"
-              value={current.href}
+                }
+              />
+              {t("site.richText.link")}
+            </label>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
               disabled={disabled}
-              placeholder="/pricing"
-              onChange={(event) =>
-                onChange(
-                  spans.map((old, i) =>
-                    i === index ? { ...old, href: event.target.value } : old
+              onClick={() => onChange(spans.filter((_, i) => i !== index))}
+            >
+              {t("site.editor.remove")}
+            </Button>
+            {current.href !== null ? (
+              <Input
+                className="w-full sm:w-56"
+                value={current.href}
+                disabled={disabled}
+                placeholder="/pricing"
+                onChange={(event) =>
+                  onChange(
+                    spans.map((old, i) =>
+                      i === index ? { ...old, href: event.target.value } : old
+                    )
                   )
-                )
-              }
-            />
-          ) : null}
+                }
+              />
+            ) : null}
+          </div>
         </div>
       ))}
       <Button
