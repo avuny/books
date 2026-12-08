@@ -18,7 +18,8 @@
       "businessApplications": "Business applications",
       "dashboard": "Dashboard",
       "site": "Landing site",
-      "publish": "Publish"
+      "publish": "Publish",
+      "siteMatrix": "Landing matrix"
     },
     "signOut": "Sign out",
     "signingOut": "Signing out…",
@@ -1009,6 +1010,27 @@
       "emptySocial": "No social links yet.",
       "emptyFooter": "No footer columns yet.",
       "emptyColumn": "No links in this column yet."
+    },
+    "matrix": {
+      "title": "Comparison matrix",
+      "hint": "Which catalog keys the landing compares, in this order. A key must already exist in the catalog; the matrix cannot invent one.",
+      "empty": "No rows yet. Add a catalog key below.",
+      "columns": {
+        "key": "Catalog key",
+        "group": "Group",
+        "public": "Public"
+      },
+      "addKey": "Add a catalog key",
+      "pickKey": "Choose a key",
+      "add": "Add row",
+      "save": "Save matrix",
+      "saving": "Saving",
+      "remove": "Remove row",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "loadFailed": "Could not load the matrix. Nothing can be edited until it loads.",
+      "catalogFailed": "Could not load the catalog, so no key can be chosen. Nothing can be edited until it loads.",
+      "groupInvalid": "A group must be a lowercase key such as inventory."
     }
   }
 }

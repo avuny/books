@@ -25,6 +25,11 @@ const NAV_ITEMS = [
   { to: "/plans", permission: "read:platform-plan", labelKey: "shell.nav.plans" },
   { to: "/site", permission: "read:platform-site", labelKey: "shell.nav.site" },
   {
+    to: "/site/matrix",
+    permission: "read:platform-site",
+    labelKey: "shell.nav.siteMatrix",
+  },
+  {
     to: "/business-applications",
     permission: "read:platform-business-application",
     labelKey: "shell.nav.businessApplications",
