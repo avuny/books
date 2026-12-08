@@ -30,6 +30,12 @@ const isItemsListApi = (url: URL) =>
   url.pathname.includes("/api/") &&
   /\/organizations\/[^/]+\/items$/.test(url.pathname)
 
+// page.route matches on the URL, page.waitForRequest on the request: one wrapper adapts
+// a URL predicate to the request shape instead of two copies of each predicate.
+const asRequest =
+  (match: (url: URL) => boolean) => (request: { url: () => string }) =>
+    match(new URL(request.url()))
+
 const fulfillJson = (status: number, body: unknown) => (route: import("@playwright/test").Route) =>
   route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) })
 
@@ -46,7 +52,7 @@ test("a missing route (404) says the request failed and offers a retry", async (
     message: "Not found",
   })
   await page.route(isWorkspaceApi, handler)
-  const workspaceRequest = page.waitForRequest(isWorkspaceApi, BOOT)
+  const workspaceRequest = page.waitForRequest(asRequest(isWorkspaceApi), BOOT)
   await page.goto(`/organization/${org.id}/workspace`)
   await workspaceRequest // the injection reached the app, or this test fails here
 
@@ -92,7 +98,7 @@ test("a refused request (403) says access is refused, with the server's reason",
       message: "The workspace is not in your plan.",
     })
   )
-  const workspaceRequest = page.waitForRequest(isWorkspaceApi, BOOT)
+  const workspaceRequest = page.waitForRequest(asRequest(isWorkspaceApi), BOOT)
   await page.goto(`/organization/${org.id}/workspace`)
   await workspaceRequest
 
@@ -142,7 +148,7 @@ test("a valid empty response is the only thing that says there is nothing to ope
       },
     })
   )
-  const workspaceRequest = page.waitForRequest(isWorkspaceApi, BOOT)
+  const workspaceRequest = page.waitForRequest(asRequest(isWorkspaceApi), BOOT)
   await page.goto(`/organization/${org.id}/workspace`)
   await workspaceRequest
 
@@ -161,7 +167,7 @@ test("the items list says the request failed instead of rendering its first run"
 }, testInfo) => {
   const org = await createOrganization(request, account)
   await page.route(isItemsListApi, fulfillJson(500, { success: false }))
-  const itemsRequest = page.waitForRequest(isItemsListApi, BOOT)
+  const itemsRequest = page.waitForRequest(asRequest(isItemsListApi), BOOT)
   await page.goto(`/organization/${org.id}/items`)
   await itemsRequest
 
