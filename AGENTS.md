@@ -2,6 +2,8 @@
 
 Repository guide for AI agents working in this monorepo.
 
+> **Before you touch modules, entitlements, plans, app types or app modes, read [docs/architecture/APP-TYPES-MODES-PLANS.md](docs/architecture/APP-TYPES-MODES-PLANS.md).** It is the canonical statement of how those fit together, it carries the owner's own words from 8 December 2026, and it names the questions that are still open. A summary in an issue, a `PROGRESS.md` or a chat message is not the source: cite that page or the owner's message it quotes.
+
 ## Monorepo Architecture
 
 - **Package Manager**: `pnpm` (workspaces)
