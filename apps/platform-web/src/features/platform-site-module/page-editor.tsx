@@ -13,6 +13,8 @@ import { Label } from "@workspace/ui/components/label"
 import { Spinner } from "@workspace/ui/components/spinner"
 import { Checkbox } from "@workspace/ui/components/checkbox"
 
+import { BlockForm, hasBlockForm } from "./block-form"
+import { RichTextEditor } from "./rich-text-editor"
 import {
   getPlatformGetSitePageQueryKey,
   getPlatformListSitePagesQueryKey,
@@ -31,6 +33,7 @@ export function PageEditor({ pageId }: { pageId: string }) {
   const { t } = useTranslation("platform-admin")
   const queryClient = useQueryClient()
   const [blockType, setBlockType] = useState<string>(SITE_BLOCK_TYPES[0] ?? "")
+  const [editing, setEditing] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   const pageQuery = usePlatformGetSitePage(pageId)
@@ -154,10 +157,30 @@ export function PageEditor({ pageId }: { pageId: string }) {
           {page.blocks.map((block, index) => (
             <li
               key={block.id}
-              className="flex items-center gap-3 rounded-md border border-border px-3 py-2"
+              className="rounded-md border border-border px-3 py-2"
             >
+              <div className="flex items-center gap-3">
               <span className="w-6 text-xs text-muted-foreground">{index + 1}</span>
               <span className="font-mono text-xs">{block.type}</span>
+              {hasBlockForm(block.type) || block.type === "rich_text" ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() =>
+                    setEditing(editing === block.id ? null : block.id)
+                  }
+                >
+                  {editing === block.id
+                    ? t("site.editor.cancel")
+                    : t("site.editor.edit")}
+                </Button>
+              ) : (
+                <span className="text-xs text-muted-foreground">
+                  {t("site.editor.noForm")}
+                </span>
+              )}
               <label className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
                 <Checkbox
                   checked={block.isVisible}
@@ -204,6 +227,35 @@ export function PageEditor({ pageId }: { pageId: string }) {
               >
                 <Trash2 className="size-4" />
               </Button>
+              </div>
+              {editing === block.id ? (
+                block.type === "rich_text" ? (
+                  <RichTextEditor
+                    data={block.data}
+                    disabled={busy}
+                    onCancel={() => setEditing(null)}
+                    onSave={(next) => {
+                      updateBlock.mutate(
+                        { pageId, blockId: block.id, data: { data: next } },
+                        { onSuccess: () => setEditing(null) }
+                      )
+                    }}
+                  />
+                ) : (
+                  <BlockForm
+                    type={block.type}
+                    data={block.data}
+                    disabled={busy}
+                    onCancel={() => setEditing(null)}
+                    onSave={(next) => {
+                      updateBlock.mutate(
+                        { pageId, blockId: block.id, data: { data: next } },
+                        { onSuccess: () => setEditing(null) }
+                      )
+                    }}
+                  />
+                )
+              ) : null}
             </li>
           ))}
         </ol>

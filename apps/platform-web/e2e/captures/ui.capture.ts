@@ -2,6 +2,8 @@ import { mkdir, stat, writeFile } from "node:fs/promises"
 import { resolve } from "node:path"
 import { chromium, test } from "@playwright/test"
 
+import { SITE_BLOCK_DEFAULTS, SITE_BLOCK_TYPES } from "@avuny/contracts/platform-admin"
+
 import { CAPTURE_ADMIN } from "./credentials.ts"
 import { totpCode } from "./totp.ts"
 
@@ -15,7 +17,48 @@ import { totpCode } from "./totp.ts"
  */
 
 const APP_URL = process.env.PLATFORM_WEB_URL ?? "http://localhost:5274"
+// The API is its own origin here, and the seeding below has to talk to it rather than to the app.
+const API_URL = process.env.PLATFORM_API_URL ?? "http://localhost:8788"
 const OUT = resolve(process.cwd(), "captures")
+
+/**
+ * Content for the seeded blocks. The hero carries both locales on purpose: the admin app is English
+ * only (Q22), but these are content fields for a bilingual product, so the artifact has to show the
+ * Arabic inputs holding Arabic text and laid out right to left rather than two empty boxes.
+ */
+const SEED_BLOCK_DATA: Record<string, Record<string, unknown>> = {
+  hero: {
+    headline: {
+      en: "Run the whole back office from one place",
+      ar: "\u0623\u062f\u0631 \u0645\u0643\u062a\u0628\u0643 \u0627\u0644\u062e\u0644\u0641\u064a \u0643\u0644\u0647 \u0645\u0646 \u0645\u0643\u0627\u0646 \u0648\u0627\u062d\u062f",
+    },
+    subheadline: {
+      en: "Modules, plans and invoices, set up once and shared by every organization.",
+      ar: "\u0648\u062d\u062f\u0627\u062a \u0648\u062e\u0637\u0637 \u0648\u0641\u0648\u0627\u062a\u064a\u0631\u060c \u062a\u064f\u0636\u0628\u0637 \u0645\u0631\u0629 \u0648\u0627\u062d\u062f\u0629 \u0648\u062a\u064f\u0634\u0627\u0631\u0643 \u0628\u064a\u0646 \u0643\u0644 \u0627\u0644\u0645\u0624\u0633\u0633\u0627\u062a",
+    },
+  },
+  // The rich text editor is only worth photographing with something in it: a paragraph with a bold
+  // run, and a bullet list, so the artifact shows the editor's real state and not its empty one.
+  rich_text: {
+    blocks: [
+      {
+        kind: "paragraph",
+        spans: [
+          { text: "One price for the whole back office, ", bold: false, href: null },
+          { text: "no add-ons", bold: true, href: null },
+          { text: ".", bold: false, href: null },
+        ],
+      },
+      {
+        kind: "bullets",
+        items: [
+          { spans: [{ text: "Invoices and payments in one ledger", bold: false, href: null }] },
+          { spans: [{ text: "Only the modules your plan includes", bold: false, href: null }] },
+        ],
+      },
+    ],
+  },
+}
 
 const VIEWPORTS = {
   desktop: { width: 1440, height: 900 },
@@ -64,6 +107,41 @@ test("capture the back office", async () => {
       timeout: 30_000,
     })
 
+    // Seed one page with a block of every type, so the page editor - the screen this PR changes -
+    // can be captured at all. Without it the editor is only reachable through an id that does not
+    // exist, and the run would photograph its "no such page" state instead.
+    const pages = await page.request.get(`${API_URL}/api/platform-site/pages`)
+    if (!pages.ok()) {
+      throw new Error(`could not list site pages: ${pages.status()} ${await pages.text()}`)
+    }
+    const listed = (await pages.json()) as { data?: { id: string }[] }
+    let seededPageId = listed.data?.[0]?.id
+    if (!seededPageId) {
+      const created = await page.request.post(`${API_URL}/api/platform-site/pages`, {
+        data: { key: "capture-home", slug: { en: "home", ar: "\u0627\u0644\u0631\u0626\u064a\u0633\u064a\u0629" } },
+      })
+      if (!created.ok()) {
+        throw new Error(`could not seed a site page: ${created.status()} ${await created.text()}`)
+      }
+      const createdBody = (await created.json()) as { data?: { id?: string } }
+      seededPageId = createdBody.data?.id
+      if (!seededPageId) throw new Error("the created site page came back without an id")
+
+      for (const type of SITE_BLOCK_TYPES) {
+        const block = await page.request.post(
+          `${API_URL}/api/platform-site/pages/${seededPageId}/blocks`,
+          // A block's data is validated against its type's strict schema, so start from the
+          // type's own blank document and only override the fields this file seeds.
+          { data: { type, data: { ...SITE_BLOCK_DEFAULTS[type], ...(SEED_BLOCK_DATA[type] ?? {}) } } }
+        )
+        if (!block.ok()) {
+          throw new Error(
+            `could not seed a ${type} block: ${block.status()} ${await block.text()}`
+          )
+        }
+      }
+    }
+
     // A screen that never finishes loading would otherwise be captured as a spinner and read as
     // "this is what the page looks like". Collect the API failures so a red run names the endpoint.
     const failedRequests: string[] = []
@@ -75,10 +153,32 @@ test("capture the back office", async () => {
       }
     })
 
-    for (const screen of SCREENS) {
+    const screens = [
+      ...SCREENS,
+      { slug: "site-editor", path: `/site/${seededPageId}` },
+      // A block form only exists once its row is open, so the run opens the row it needs to show.
+      { slug: "site-editor-form", path: `/site/${seededPageId}`, openBlockForm: "hero" },
+      { slug: "site-editor-richtext", path: `/site/${seededPageId}`, openBlockForm: "rich_text" },
+    ]
+
+    for (const screen of screens) {
       failedRequests.length = 0
       await page.goto(`${APP_URL}${screen.path}`)
       await page.waitForLoadState("networkidle")
+
+      if ("openBlockForm" in screen) {
+        // Open the row for the named block type rather than the first one: which editor to
+        // photograph depends on the type the change is about.
+        const row = page
+          .locator("li")
+          .filter({ has: page.getByText(screen.openBlockForm, { exact: true }) })
+          .first()
+        await row.getByRole("button", { name: "Edit", exact: true }).click()
+        await page.getByRole("button", { name: "Save block" }).first().waitFor({
+          state: "visible",
+          timeout: 15_000,
+        })
+      }
 
       // Give a slow query a chance, then refuse to screenshot a page that is still loading.
       const spinner = page.getByText("Loading…")

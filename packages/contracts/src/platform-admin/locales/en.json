@@ -946,7 +946,26 @@
       "visible": "Visible",
       "moveUp": "Move up",
       "moveDown": "Move down",
-      "remove": "Remove block"
+      "remove": "Remove block",
+      "edit": "Edit",
+      "saveBlock": "Save block",
+      "cancel": "Cancel",
+      "addItem": "Add item",
+      "useCta": "Use a call to action",
+      "mediaIdHint": "Media id",
+      "noForm": "Not editable here yet"
+    },
+    "richText": {
+      "paragraph": "Paragraph",
+      "bullets": "Bullet list",
+      "bold": "Bold",
+      "link": "Link",
+      "spanText": "Text",
+      "addSpan": "Add text run",
+      "addParagraph": "Add paragraph",
+      "addBullets": "Add bullet list",
+      "addItem": "Add bullet",
+      "removeItem": "Remove bullet"
     }
   }
 }
