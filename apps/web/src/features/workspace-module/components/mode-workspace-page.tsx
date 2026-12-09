@@ -4,6 +4,8 @@ import { buttonVariants } from "@workspace/ui/components/button"
 import { Skeleton } from "@workspace/ui/components/skeleton"
 import { cn } from "@workspace/ui/lib/utils"
 
+import { ApiErrorState } from "@/components/query-error-state"
+
 import { useModeWorkspace } from "../workspace-api"
 
 type Props = {
@@ -33,12 +35,18 @@ export function ModeWorkspacePage({ orgId, mode }: Props) {
       </div>
     )
 
-  // A failed load is not an empty workspace. A 403, a 404 or a response that fails the schema parse
-  // all used to read as "there is nothing here yet", which is the one outcome this screen exists to
-  // avoid: a permission or shape problem that looks like an empty mode.
+  // A failed load is not an empty workspace (#1049). A refusal reads as a refusal, a
+  // failure says the request failed and offers a retry, and neither may read as "there
+  // is nothing here yet": a permission or wire problem must never look like an empty mode.
   if (workspace.isError || !workspace.data)
     return (
-      <div className="p-6 text-sm text-destructive">{t("error")}</div>
+      <div className="p-6">
+        <ApiErrorState
+          error={workspace.error}
+          onRetry={() => workspace.refetch()}
+          testId="workspace-error"
+        />
+      </div>
     )
 
   const data = workspace.data

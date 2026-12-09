@@ -68,6 +68,7 @@
     "e2e/specs/sales-invoice.e2e.ts": 51.8,
     "e2e/specs/sales-order-tax.e2e.ts": 196.8,
     "e2e/specs/tax.e2e.ts": 212.1,
-    "e2e/specs/vendor-bill.e2e.ts": 23.8
+    "e2e/specs/vendor-bill.e2e.ts": 23.8,
+    "e2e/specs/query-error-states.e2e.ts": 150.0
   }
 }
