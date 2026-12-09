@@ -15,6 +15,18 @@ const raw = {
 } as const
 
 describe("employee-api normalization", () => {
+  it("defaults missing required string fields to empty string", () => {
+    // firstNameAr/lastNameAr/hireDate are required strings (controlled form
+    // inputs; schema requires Arabic names and hire date), so a missing
+    // value normalizes to "" — not null. hireDate is omitted here on
+    // purpose: `raw` provides it, so this is the only case exercising it.
+    const { hireDate: _omitted, ...withoutHireDate } = raw
+    const employee = normalizeEmployee(withoutHireDate)
+    expect(employee.firstNameAr).toBe("")
+    expect(employee.lastNameAr).toBe("")
+    expect(employee.hireDate).toBe("")
+  })
+
   it("turns missing nullable fields into null", () => {
     expect(normalizeEmployee(raw)).toEqual({
       id: "employee-1",
@@ -23,8 +35,8 @@ describe("employee-api normalization", () => {
       status: "DRAFT",
       firstNameEn: "Jane",
       lastNameEn: "Smith",
-      firstNameAr: null,
-      lastNameAr: null,
+      firstNameAr: "",
+      lastNameAr: "",
       nationalId: null,
       birthDate: null,
       hireDate: "2026-01-05",
