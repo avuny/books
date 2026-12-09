@@ -402,13 +402,7 @@ export function CreateInventoryAdjustmentForm({
                   <InputField
                     control={form.control}
                     name={`lines.${index}.countedQuantity` as const}
-                    copy={{
-                      label:
-                        currentDirection === "DECREASE"
-                          ? copy.direction.decrease
-                          : copy.direction.increase,
-                      placeholder: "0.0000",
-                    }}
+                    copy={copy.fields.countedQuantity}
                     type="number"
                     disabled={disabled}
                   />
@@ -460,11 +454,13 @@ export function CreateInventoryAdjustmentForm({
             const batchId = lineData?.batchId ?? ""
             const key = `${itemId}:${locationId}:${unitId}:${batchId}`
             const snap = stockSnapshots[key]
-            const systemQty = snap?.systemQuantity ?? "0.0000"
-            const enteredQty = Number(lineData?.countedQuantity || 0)
+            const systemQty = Number(snap?.systemQuantity ?? 0)
+            const countedQty = Number(lineData?.countedQuantity || 0)
 
-            const diffNum =
-              currentDirection === "DECREASE" ? -enteredQty : enteredQty
+            // The field holds the counted stock (#1190), so the difference is the count minus the
+            // system quantity, and the row below shows the count that was typed rather than the
+            // balance it produces under the count's own label.
+            const diffNum = countedQty - systemQty
             const formattedDiff =
               diffNum > 0
                 ? `+${diffNum.toFixed(4)}`
@@ -472,18 +468,13 @@ export function CreateInventoryAdjustmentForm({
                   ? diffNum.toFixed(4)
                   : "0.0000"
 
-            const resultingStockNum =
-              currentDirection === "DECREASE"
-                ? Math.max(0, Number(systemQty) - enteredQty)
-                : Number(systemQty) + enteredQty
-
             return (
               <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground">
                 <div className="flex items-center gap-4">
                   <span>
                     {copy.fields.systemQuantity}:{" "}
                     <strong className="text-foreground tabular-nums">
-                      {Number(systemQty).toFixed(4)}
+                      {systemQty.toFixed(4)}
                     </strong>
                   </span>
                   <span>
@@ -504,7 +495,7 @@ export function CreateInventoryAdjustmentForm({
                   <span>
                     {copy.fields.countedQuantity.label}:{" "}
                     <strong className="text-foreground tabular-nums">
-                      {resultingStockNum.toFixed(4)}
+                      {countedQty.toFixed(4)}
                     </strong>
                   </span>
                 </div>

@@ -3,6 +3,7 @@ import { resolve } from "node:path"
 import { chromium, expect, request as requestFactory, test } from "@playwright/test"
 
 import { createOrganization, registerAccount } from "../support/api.ts"
+import { copyLocale } from "../support/copy.ts"
 import { seedAdjustmentWithDifference } from "../support/inventory-adjustment.ts"
 import { expectCaptureSettled, expectScreenRendered } from "./assert-rendered.ts"
 import { API_URL, WEB_URL, WEB_ROOT } from "../support/env.ts"
@@ -120,6 +121,18 @@ const SCREENS: CaptureScreen[] = [
       `/organization/${orgId}/warehouses/${warehouseId}/locations`,
     ready: "h1",
   },
+  // The two inventory operations lists (#1177 slice 2). Both now say a request failed and offer a
+  // retry instead of rendering their empty copy, so a change to that wiring has to be visible here.
+  {
+    slug: "stock-movements",
+    path: ({ orgId }) => `/organization/${orgId}/stock-movements`,
+    ready: "h1",
+  },
+  {
+    slug: "inventory-adjustments",
+    path: ({ orgId }) => `/organization/${orgId}/inventory-adjustments`,
+    ready: "h1",
+  },
 ]
 
 /**
@@ -229,6 +242,63 @@ test("capture the tenant app", async () => {
           // The CI log is where a screen that silently rendered nothing shows up.
           console.log(`captured ${locale} ${scheme} ${viewportName} ${screen.slug} (${size} bytes)`)
         }
+        await context.close()
+      }
+    }
+  }
+
+  // The adjustment dialog is where the counted quantity field lives, and #1190 changes what that
+  // field does and what it is called, so the list and details captures above cannot show it. Opened
+  // the way an operator opens it, from the list, in every locale, scheme and viewport the review
+  // rule asks for, and scrolled to the field itself so a narrow screen photographs the label rather
+  // than the top of the dialog.
+  for (const locale of LOCALES) {
+    const copyFor = copyLocale("inventory-adjustment", locale)
+    for (const scheme of SCHEMES) {
+      for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
+        const context = await browser.newContext({
+          viewport,
+          colorScheme: scheme,
+          reducedMotion: "reduce",
+          locale: locale === "ar" ? "ar" : "en-US",
+        })
+        await context.addInitScript(
+          ({ token, lng }) => {
+            localStorage.setItem("accessToken", token)
+            localStorage.setItem("i18nextLng", lng)
+          },
+          { token: account.accessToken, lng: locale }
+        )
+        const page = await context.newPage()
+        await page.goto(
+          `${WEB_URL}/organization/${organization.id}/inventory-adjustments`,
+          { waitUntil: "load" }
+        )
+        await page.getByRole("button", { name: copyFor("list.newButton") }).click()
+        const dialog = page.getByRole("dialog")
+        await expect(dialog).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        // Wait for the field this pull request relabels, by its own copy, so a run that renders the
+        // dialog without it fails instead of saving a picture of an empty form.
+        const countedLabel = dialog
+          .getByText(copyFor("fields.countedQuantity"), { exact: false })
+          .first()
+        await expect(countedLabel).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        await countedLabel.scrollIntoViewIfNeeded()
+        await page.waitForTimeout(400)
+        const file = `${locale}-${scheme}-${viewportName}-inventory-adjustment-dialog.png`
+        await page.screenshot({ path: resolve(OUT, file) })
+        const { size } = await stat(resolve(OUT, file))
+        shots.push({
+          file,
+          screen: "inventory-adjustment-dialog",
+          locale,
+          scheme,
+          viewport: viewportName,
+          bytes: size,
+        })
+        console.log(
+          `captured ${locale} ${scheme} ${viewportName} inventory-adjustment-dialog (${size} bytes)`
+        )
         await context.close()
       }
     }
