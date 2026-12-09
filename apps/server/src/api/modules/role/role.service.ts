@@ -21,6 +21,7 @@ import {
   roleOptionCursorSchema,
 } from "@avuny/contracts"
 import { decodeCursor, fail, ok, toCursorPage, type Result } from "@avuny/utils"
+import { logger } from "@avuny/logger"
 import { RoleErrorCode, type RoleErrorCode as Code } from "./role.errors.js"
 import { toMemberRolesDto, toRoleDto, toRoleListItemDto } from "./role.mapper.js"
 import type {
@@ -34,6 +35,7 @@ import type {
 import { DummyActivityLog, DummyPlanFeatures } from "./testing.js"
 import {
   emptyOrganizationModeCatalogSource,
+  type OrganizationModeCatalog,
   type OrganizationModeCatalogSource,
 } from "../shared/organization-mode-catalog.source.js"
 
@@ -97,21 +99,32 @@ export function createRoleService(deps: RoleServiceDeps) {
 
   /**
    * The mode ids a statement may name for this organization: the modes its catalog offers, plus the
-   * retired ids its assignments still carry, plus the retired ids this build knows. A retired mode is
-   * never offered, but a stored grant naming one stays valid, so the next save of that role does not
-   * fail on a statement nobody touched (SPEC 4.2 rule 4).
+   * retired ids its assignments still carry. A retired mode is never offered, but a stored grant
+   * naming one stays valid, so the next save of that role does not fail on a statement nobody
+   * touched (SPEC 4.2 rule 4).
+   *
+   * An empty catalog is a real answer, not a failure: the organization has no application assigned,
+   * so it has no mode a statement may name and the set is empty. That is deliberate. A grant that
+   * named a mode this build knows but the organization does not own would pass here and go live
+   * silently the day the application is assigned, which is exactly what unassigning is meant to
+   * prevent.
+   *
+   * A failed read is the other case, and it is handled separately: when `catalog()` rejects, the
+   * known set falls back to this build's registry with a warning rather than refusing every save
+   * that carries a mode statement while the catalog is unreadable.
    */
   async function knownModeIdsFor(orgId: string): Promise<readonly string[]> {
-    const catalog = await catalogSource.catalog(orgId)
-    if (catalog.entries.length === 0 && catalog.retiredModeIds.length === 0)
+    let catalog: OrganizationModeCatalog
+    try {
+      catalog = await catalogSource.catalog(orgId)
+    } catch (err) {
+      logger.warn(
+        { err, orgId },
+        "organization mode catalog read failed, falling back to this build's registry"
+      )
       return REGISTERED_MODE_IDS
-    return [
-      ...new Set([
-        ...catalogModeIds(catalog.entries),
-        ...catalog.retiredModeIds,
-        ...REGISTERED_MODE_IDS,
-      ]),
-    ]
+    }
+    return [...new Set([...catalogModeIds(catalog.entries), ...catalog.retiredModeIds])]
   }
 
   return {

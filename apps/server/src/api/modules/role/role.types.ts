@@ -53,7 +53,11 @@ export interface RoleServiceDeps {
   features?: PlanFeatures
   activityLog?: ActivityLog
   now?: () => Date
-  /** The organization's mode catalog (#1192); absent means the code-owned registry's mode ids. */
+  /**
+   * The organization's mode catalog (#1192). Absent means no catalog is wired, which resolves as an
+   * organization with no application assigned: no mode id is nameable. A read that fails falls back
+   * to the code-owned registry inside the service.
+   */
   catalog?: OrganizationModeCatalogSource
 }
 

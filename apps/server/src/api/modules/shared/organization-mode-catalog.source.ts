@@ -24,7 +24,11 @@ import {
  * statement may name). The resolver itself is pure; all I/O is here.
  *
  * `removed` assignments are excluded, so unassigning an application takes its modes away on the
- * next request. A mode's stable key lives on `business_application_modes`, not on the per-version
+ * next request.
+ *
+ * An organization with no active assignment resolves to an empty catalog, and that is a real answer
+ * rather than a failure. A read that fails rejects, so callers can tell the two apart; the role
+ * service treats an empty catalog as "no mode id is nameable" and a rejection as a fallback case. A mode's stable key lives on `business_application_modes`, not on the per-version
  * row, so the join is what turns a version row into a mode id a permission statement can name.
  */
 /** The offered modes, and the retired ids that must stay nameable but must not be offered. */
