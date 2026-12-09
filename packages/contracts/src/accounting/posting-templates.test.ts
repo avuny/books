@@ -377,6 +377,8 @@ describe("every template", () => {
     { event: "supplier_payment", amountMinor: "100", method: "cash" },
     { event: "customer_advance", amountMinor: "100", method: "cash" },
     { event: "supplier_advance", amountMinor: "100", method: "cash" },
+    { event: "customer_refund", amountMinor: "100", method: "cash" },
+    { event: "supplier_refund", amountMinor: "100", method: "cash" },
     { event: "assembly_cost", amountMinor: "100" },
     { event: "expense_claim_approved", amountMinor: "100", expenseMappingKey: "GENERAL_EXPENSES" },
     { event: "expense_reimbursement", amountMinor: "100", method: "cash" },
