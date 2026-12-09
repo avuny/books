@@ -118,50 +118,62 @@ export async function startSubscription(
     plan.trialDays > 0 &&
     !org.trialUsedAt &&
     !(await ownerHadTrial(tx, o.orgId))
-  const [sub] = await tx
-    .insert(subscriptions)
-    .values({
-      orgId: o.orgId,
-      planId: o.planId,
-      planVersionId: version.id,
-      status: "created",
-    })
-    .returning({ id: subscriptions.id })
-  let trialEndsAt: Date | null = null
-  if (trial) {
-    trialEndsAt = new Date(now.getTime() + plan.trialDays * DAY_MS)
-    const started = await transitionSubscription(
-      tx,
-      sub!.id,
-      { type: "trial_started", at: now, trialEndsAt },
-      {
-        cause: "trial_started",
+  // Everything below writes. Run it in its own unit so a failure leaves nothing behind (#860):
+  // on a caller's transaction this is a savepoint, so the caller's own writes (and the organization
+  // lock taken above) stay in place; on a bare connection it is a real transaction. A failed trial
+  // transition must not burn the organization's one trial (#204 item 3) and must not leave a
+  // half-started subscription, entitlement snapshot or audit row behind, and neither must a throw.
+  const unit = tx as Tx
+  try {
+    return await unit.transaction(async (sp): Promise<StartResult> => {
+      const [sub] = await sp
+        .insert(subscriptions)
+        .values({
+          orgId: o.orgId,
+          planId: o.planId,
+          planVersionId: version.id,
+          status: "created",
+        })
+        .returning({ id: subscriptions.id })
+      let trialEndsAt: Date | null = null
+      if (trial) {
+        trialEndsAt = new Date(now.getTime() + plan.trialDays * DAY_MS)
+        const started = await transitionSubscription(
+          sp,
+          sub!.id,
+          { type: "trial_started", at: now, trialEndsAt },
+          {
+            cause: "trial_started",
+          }
+        )
+        if (!started.ok) throw new StartRolledBack()
+        await sp
+          .update(organizations)
+          .set({ trialUsedAt: now })
+          .where(eq(organizations.id, o.orgId))
+      } else {
+        await recomputeEntitlements(sp, o.orgId, {
+          now,
+          cause: "subscription_created",
+          reason: o.reason,
+        })
       }
-    )
-    // A failed transition must not burn the organization's one trial (#204 item 3), and must not
-    // leave a half-started subscription behind.
-    if (!started.ok) {
-      await tx.delete(subscriptions).where(eq(subscriptions.id, sub!.id))
-      return { ok: false, code: "TRANSITION_FAILED" }
-    }
-    await tx
-      .update(organizations)
-      .set({ trialUsedAt: now })
-      .where(eq(organizations.id, o.orgId))
-  } else {
-    await recomputeEntitlements(tx, o.orgId, {
-      now,
-      cause: "subscription_created",
-      reason: o.reason,
+      return {
+        ok: true,
+        subscriptionId: sub!.id,
+        status: trial ? "trialing" : "created",
+        trialEndsAt,
+      }
     })
-  }
-  return {
-    ok: true,
-    subscriptionId: sub!.id,
-    status: trial ? "trialing" : "created",
-    trialEndsAt,
+  } catch (e) {
+    if (e instanceof StartRolledBack)
+      return { ok: false, code: "TRANSITION_FAILED" }
+    throw e
   }
 }
+
+/** Thrown inside the start unit to roll it back; never leaves this module. */
+class StartRolledBack extends Error {}
 
 export interface DowngradePreview {
   fromPlanId: string
