@@ -77,8 +77,8 @@ export interface BillLineFacts {
 export interface CreditedSoFar {
   /** Base quantity per return line. */
   byReturnLine: Map<string, string>
-  /** Base quantity and net value per bill line. */
-  byBillLine: Map<string, { baseQty: string; value: bigint }>
+  /** Base quantity, net value and tax already credited per bill line. */
+  byBillLine: Map<string, { baseQty: string; value: bigint; tax: bigint }>
 }
 
 export interface PendingCreditRow {
@@ -142,7 +142,7 @@ export interface AccountingPort {
 export interface TaxLineReversalPort {
   preview(
     orgId: string,
-    shares: readonly { key: string; originalId: string; lineId: string; originalNetMinor: bigint; creditNetMinor: bigint }[],
+    shares: readonly { key: string; originalId: string; lineId: string; originalNetMinor: bigint; creditNetMinor: bigint; priorCreditNetMinor?: bigint; priorCreditedTaxMinor?: bigint }[],
     tx?: Tx
   ): Promise<
     | { ok: true; lines: Map<string, { recoverableMinor: bigint; nonRecoverableMinor: bigint; withheldMinor: bigint }>; rows: readonly Record<string, unknown>[] }

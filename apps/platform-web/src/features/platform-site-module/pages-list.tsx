@@ -3,7 +3,6 @@ import { useTranslation } from "react-i18next"
 
 import { Badge } from "@workspace/ui/components/badge"
 import { buttonVariants } from "@workspace/ui/components/button"
-import { Spinner } from "@workspace/ui/components/spinner"
 import {
   Table,
   TableBody,
@@ -14,6 +13,7 @@ import {
 } from "@workspace/ui/components/table"
 
 import { usePlatformListSitePages } from "@/api"
+import { QueryError, QueryLoading } from "@/components/query-status"
 
 /** The landing pages the platform admin owns. One row per page, links into the page editor. */
 export function PagesList() {
@@ -22,19 +22,15 @@ export function PagesList() {
   const pages = query.data?.data ?? []
 
   if (query.isPending) {
-    return (
-      <div className="flex items-center gap-2 text-sm text-muted-foreground">
-        <Spinner className="size-4" />
-        {t("shell.loading")}
-      </div>
-    )
+    return <QueryLoading query={query} />
   }
 
   if (query.isError) {
     return (
-      <p className="text-sm text-destructive">
-        {t("site.pages.loadFailed")}
-      </p>
+      <QueryError
+        message={t("site.pages.loadFailed")}
+        onRetry={() => void query.refetch()}
+      />
     )
   }
 

@@ -52,7 +52,11 @@ jobs:
           # dev may not carry the platform apps until it is synced from main.
           if [ -f apps/platform-server/wrangler.jsonc ]; then node scripts/check-wrangler-vars.mjs apps/platform-server/wrangler.jsonc; fi
 
-      - run: pnpm turbo run typecheck build
+      # `build` and `typecheck` are two turbo tasks with no ordering between them, and in
+      # apps/server both run scripts/generate-intl.ts, which rewrites files the other
+      # task's tsc is compiling at the same time. Two invocations keep them apart (#163).
+      - run: pnpm turbo run build
+      - run: pnpm turbo run typecheck
 
   deploy:
     name: Deploy to Cloudflare

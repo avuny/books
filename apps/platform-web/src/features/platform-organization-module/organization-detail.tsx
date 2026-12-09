@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router"
 import { ArrowLeft } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
-import { Alert, AlertDescription } from "@workspace/ui/components/alert"
+import { QueryError } from "@/components/query-status"
 import { Badge } from "@workspace/ui/components/badge"
 import { Spinner } from "@workspace/ui/components/spinner"
 
@@ -42,9 +42,10 @@ export function OrganizationDetail({ orgId }: { orgId: string }) {
 
   if (query.isError) {
     return (
-      <Alert variant="destructive">
-        <AlertDescription>{t("organizations.notFound")}</AlertDescription>
-      </Alert>
+      <QueryError
+        message={t("organizations.notFound")}
+        onRetry={() => void query.refetch()}
+      />
     )
   }
   if (query.isPending || !o) {

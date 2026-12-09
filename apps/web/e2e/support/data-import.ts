@@ -22,11 +22,17 @@ export async function listUnits(
   token: string,
   orgId: string
 ): Promise<UnitRow[]> {
-  const res = await request.get(
-    `${API_URL}/api/unit/organizations/${orgId}/units?limit=100`,
-    { headers: { authorization: `Bearer ${token}` } }
-  )
-  expect(res.ok()).toBe(true)
+  const path = `/api/unit/organizations/${orgId}/units?limit=100`
+  const res = await request.get(`${API_URL}${path}`, {
+    headers: { authorization: `Bearer ${token}` },
+  })
+  // A bare `expect(res.ok())` is what hid this helper's one real failure (#931): the first attempt
+  // of data-import-failures died here on a 500 and the log said only "Expected: true, Received:
+  // false", with no status and no body. Every other helper in this directory names both, and so
+  // does this one now. The body is read as text first so a non-JSON error page cannot mask it.
+  if (!res.ok()) {
+    throw new Error(`GET ${path} failed: ${res.status()} ${await res.text()}`)
+  }
   const body = (await res.json()) as {
     data: UnitRow[] | { items: UnitRow[] }
   }

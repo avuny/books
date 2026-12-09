@@ -76,6 +76,33 @@ Reviews and comments are read with `github.paginate`. A single page of a hundred
 newest comment on a busy pull request, because `listComments` returns oldest first, and the newest
 record is the one that counts.
 
+## When it runs, and the trigger that does not
+
+The gate is re-evaluated on a pull request event, on a submitted or dismissed review, and on demand
+through `workflow_dispatch` with a pull request number.
+
+It is **not** re-evaluated when someone comments, and the `issue_comment` trigger in the workflow has
+never fired once on this repository: `GET /actions/runs?event=issue_comment` returns no runs at all,
+ever, while `pull_request_review` runs exist against the same file. The difference is the default
+branch. `main` carries only `deploy.yml` and `tests.yml`, and GitHub reads comment-triggered workflows
+from the default branch, so there is nothing to run when a record is posted as a comment. `dev`, where
+every pull request lands, is not the default branch.
+
+Two consequences, and the second is the one that matters in practice:
+
+- A record posted as a comment takes effect when the gate next runs, which may be on the next push.
+  Since a push moves the head and voids the record, the practical effect was that a comment record
+  could not clear the gate at all: the failure text tells a reviewer to answer asks in a new record,
+  and answering in a comment was invisible until something else woke the job.
+- `workflow_dispatch` is the path that works today. Dispatch it with the pull request number and it
+  evaluates that head and republishes the check, so a comment record takes effect with no formal
+  review and no body edit. The merge tool does this itself before merging: it reads the newest record,
+  dispatches the gate, waits for the fresh check on the head, and refuses if the fresh verdict is red.
+
+Making the comment trigger work needs this file on `main`. That is a release, which is the owner's
+decision, not a fix an agent ships on its own. Until then the dispatch is the mechanism, and this
+section is the record of why.
+
 ## The settings that make it an enforcement
 
 The check reports the truth on its own, but a check only stops a merge when the branch requires it.

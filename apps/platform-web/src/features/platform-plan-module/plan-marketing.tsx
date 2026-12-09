@@ -10,6 +10,7 @@ import {
 } from "@avuny/contracts/platform-admin"
 
 import { Alert, AlertDescription } from "@workspace/ui/components/alert"
+import { QueryError } from "@/components/query-status"
 import { Button } from "@workspace/ui/components/button"
 import { Checkbox } from "@workspace/ui/components/checkbox"
 import { Input } from "@workspace/ui/components/input"
@@ -65,9 +66,10 @@ export function PlanMarketing({
   }
   if (query.isError) {
     return (
-      <Alert variant="destructive">
-        <AlertDescription>{t("plans.marketing.loadFailed")}</AlertDescription>
-      </Alert>
+      <QueryError
+        message={t("plans.marketing.loadFailed")}
+        onRetry={() => void query.refetch()}
+      />
     )
   }
 

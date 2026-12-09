@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 import { and, eq, isNull } from "drizzle-orm"
-import { accounts, inventoryItems, items, journalEntryLines, units, warehouseLocations } from "@avuny/db"
+import { accounts, inventoryItems, items, journalEntryLines, taxCodes, taxLines, units, warehouseLocations } from "@avuny/db"
 import { createTestApp, createUserWithOrganization, expectOk, type TestApp } from "../../test-support/index.js"
 
 /**
@@ -173,6 +173,47 @@ describe("supplier credit note (integration)", { timeout: 120_000 }, () => {
     expect(posted.data).toMatchObject({ status: "POSTED", subtotalAmount: "400", taxAmount: "0", totalAmount: "400", engineCostAmount: "400", allocatedAmount: "400", unappliedAmount: "0" })
     expect(posted.data.allocations).toEqual([expect.objectContaining({ vendorBillId: bill.billId, allocatedAmount: "400" })])
     expect(await a.grni()).toBe(0)
+  })
+
+  it("#964: three posted partial credits of one taxed bill line sum to the original tax, never over", async () => {
+    const a = await arrange("fifo")
+    const bill = await a.billAll()
+    // The arranged bill carries no tax snapshot; give its line one directly (net 1000, tax 140 at a
+    // test rate), so the credits price through the snapshot path, repository prior sums included.
+    const [code] = await db
+      .insert(taxCodes)
+      .values({ orgId: a.org.id, code: "TEST_PURCHASE_TAX", nameEn: "Test purchase tax", nameAr: "Test purchase tax", kind: "OTHER", direction: "PURCHASES", behavior: "ADDED" })
+      .returning()
+    await db.insert(taxLines).values({
+      orgId: a.org.id,
+      documentType: "VENDOR_BILL",
+      documentId: bill.billId,
+      lineId: bill.billLineId,
+      position: 0,
+      taxCodeId: code!.id,
+      rateBps: 1400,
+      behavior: "ADDED",
+      baseMinor: 1000n,
+      taxMinor: 140n,
+      recoverable: true,
+      taxDate: "2026-11-12",
+    })
+    const ret = await a.postedBilledReturn("10")
+    const taxes: string[] = []
+    for (const [quantity, creditValue] of [["0.33", "33"], ["0.33", "33"], ["0.34", "34"]] as const) {
+      const posted = await notes.post(a.owner.id, a.org.id, await a.draftNote(ret.returnLineId, bill.billLineId, quantity, creditValue))
+      expect(posted.success, JSON.stringify(posted)).toBe(true)
+      if (!posted.success) return
+      taxes.push(posted.data.taxAmount)
+    }
+    // Cumulative-difference rounding: 5+4+5. Independent rounding would take 5+5+5.
+    expect(taxes).toEqual(["5", "4", "5"])
+    const rows = await db
+      .select({ taxMinor: taxLines.taxMinor })
+      .from(taxLines)
+      .where(and(eq(taxLines.orgId, a.org.id), eq(taxLines.documentType, "SUPPLIER_CREDIT_NOTE")))
+    expect(rows.map((r) => r.taxMinor).sort()).toEqual([4n, 5n, 5n])
+    expect(rows.reduce((n, r) => n + r.taxMinor, 0n)).toBe(14n)
   })
 
   it("an already paid bill leaves the credit as unapplied supplier credit", async () => {

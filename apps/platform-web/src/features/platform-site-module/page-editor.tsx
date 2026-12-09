@@ -10,11 +10,11 @@ import { Alert, AlertDescription } from "@workspace/ui/components/alert"
 import { Badge } from "@workspace/ui/components/badge"
 import { Button } from "@workspace/ui/components/button"
 import { Label } from "@workspace/ui/components/label"
-import { Spinner } from "@workspace/ui/components/spinner"
 import { Checkbox } from "@workspace/ui/components/checkbox"
 
 import { BlockForm, hasBlockForm } from "./block-form"
 import { StackedRow } from "@/components/stacked-row"
+import { QueryError, QueryLoading } from "@/components/query-status"
 
 import { RichTextEditor } from "./rich-text-editor"
 import {
@@ -66,18 +66,16 @@ export function PageEditor({ pageId }: { pageId: string }) {
   })
 
   if (pageQuery.isPending) {
-    return (
-      <div className="flex items-center gap-2 text-sm text-muted-foreground">
-        <Spinner className="size-4" />
-        {t("shell.loading")}
-      </div>
-    )
+    return <QueryLoading query={pageQuery} />
   }
 
   if (pageQuery.isError || !page) {
     return (
       <div className="space-y-4">
-        <p className="text-sm text-destructive">{t("site.editor.loadFailed")}</p>
+        <QueryError
+          message={t("site.editor.loadFailed")}
+          onRetry={() => void pageQuery.refetch()}
+        />
         <Link to="/site" className="text-sm underline">
           {t("site.editor.back")}
         </Link>

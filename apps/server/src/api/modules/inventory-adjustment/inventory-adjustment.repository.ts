@@ -42,6 +42,48 @@ function constraintOf(err: unknown, sqlState: string): string | null {
   return e?.cause ? constraintOf(e.cause, sqlState) : null
 }
 
+// Joined-column output names for the inventory-adjustment selects (#1065). Every column
+// taken from a joined table carries an explicit output name, as a defensive convention:
+// the generated SQL then has one unambiguous label per column, so no consumer that reads
+// rows by label can mix one table's value up with another's. The mapped Drizzle/Neon
+// path maps rows by selected-field position, so duplicate labels do not collapse there;
+// the aliases are the convention, not a fix for an observed collapse in that path.
+// These objects are exported so the integration test can assert the generated SQL
+// carries them — that assertion is the regression test for the convention.
+const createdUsers = aliasedTable(users, "created_users")
+const confirmedUsers = aliasedTable(users, "confirmed_users")
+const baseUnits = aliasedTable(units, "base_units")
+
+export const inventoryAdjustmentDetailHeaderSelect = {
+  adjustment: inventoryAdjustments,
+  warehouseName: sql<string | null>`${warehouses.name}`.as("warehouse_name"),
+  warehouseCode: sql<string | null>`${warehouses.code}`.as("warehouse_code"),
+  reasonName: sql<string | null>`${inventoryAdjustmentReasons.name}`.as("reason_name"),
+  reasonCode: sql<string | null>`${inventoryAdjustmentReasons.code}`.as("reason_code"),
+  journalEntryNumber: sql<string | null>`${journalEntries.entryNumber}`.as("journal_entry_number"),
+  createdByName: sql<string | null>`${createdUsers.name}`.as("created_by_name"),
+  confirmedByName: sql<string | null>`${confirmedUsers.name}`.as("confirmed_by_name"),
+}
+
+export const inventoryAdjustmentDetailLineSelect = {
+  line: inventoryAdjustmentLines,
+  itemName: sql<string | null>`${items.name}`.as("item_name"),
+  locationName: sql<string | null>`${warehouseLocations.name}`.as("location_name"),
+  locationCode: sql<string | null>`${warehouseLocations.code}`.as("location_code"),
+  unitName: sql<string | null>`${units.name}`.as("unit_name"),
+  unitSymbol: sql<string | null>`${units.symbol}`.as("unit_symbol"),
+  baseUnitName: sql<string | null>`${baseUnits.name}`.as("base_unit_name"),
+  baseUnitSymbol: sql<string | null>`${baseUnits.symbol}`.as("base_unit_symbol"),
+  batchNumber: sql<string | null>`${batches.batchNumber}`.as("batch_number"),
+}
+
+export const inventoryAdjustmentListJoinedSelect = {
+  warehouseName: sql<string | null>`${warehouses.name}`.as("warehouse_name"),
+  warehouseCode: sql<string | null>`${warehouses.code}`.as("warehouse_code"),
+  reasonName: sql<string | null>`${inventoryAdjustmentReasons.name}`.as("reason_name"),
+  reasonCode: sql<string | null>`${inventoryAdjustmentReasons.code}`.as("reason_code"),
+}
+
 export function createInventoryAdjustmentRepository({ db }: { db: DB }): InventoryAdjustmentRepository {
   const exec = (tx?: Tx) => tx ?? db
 
@@ -126,20 +168,8 @@ export function createInventoryAdjustmentRepository({ db }: { db: DB }): Invento
       id: string,
       tx?: Tx
     ): Promise<{ row: InventoryAdjustmentDetailRow; lines: InventoryAdjustmentLineDetailRow[] } | null> {
-      const createdUsers = aliasedTable(users, "created_users")
-      const confirmedUsers = aliasedTable(users, "confirmed_users")
-
       const [header] = await exec(tx)
-        .select({
-          adjustment: inventoryAdjustments,
-          warehouseName: warehouses.name,
-          warehouseCode: warehouses.code,
-          reasonName: inventoryAdjustmentReasons.name,
-          reasonCode: inventoryAdjustmentReasons.code,
-          journalEntryNumber: journalEntries.entryNumber,
-          createdByName: createdUsers.name,
-          confirmedByName: confirmedUsers.name,
-        })
+        .select(inventoryAdjustmentDetailHeaderSelect)
         .from(inventoryAdjustments)
         .leftJoin(warehouses, eq(inventoryAdjustments.warehouseId, warehouses.id))
         .leftJoin(inventoryAdjustmentReasons, eq(inventoryAdjustments.reasonId, inventoryAdjustmentReasons.id))
@@ -151,20 +181,8 @@ export function createInventoryAdjustmentRepository({ db }: { db: DB }): Invento
 
       if (!header) return null
 
-      const baseUnits = aliasedTable(units, "base_units")
-
       const lineRows = await exec(tx)
-        .select({
-          line: inventoryAdjustmentLines,
-          itemName: items.name,
-          locationName: warehouseLocations.name,
-          locationCode: warehouseLocations.code,
-          unitName: units.name,
-          unitSymbol: units.symbol,
-          baseUnitName: baseUnits.name,
-          baseUnitSymbol: baseUnits.symbol,
-          batchNumber: batches.batchNumber,
-        })
+        .select(inventoryAdjustmentDetailLineSelect)
         .from(inventoryAdjustmentLines)
         .leftJoin(items, eq(inventoryAdjustmentLines.itemId, items.id))
         .leftJoin(warehouseLocations, eq(inventoryAdjustmentLines.locationId, warehouseLocations.id))
@@ -310,10 +328,7 @@ export function createInventoryAdjustmentRepository({ db }: { db: DB }): Invento
         .select({
           adjustment: inventoryAdjustments,
           lineCount: sql<number>`coalesce(${lineCountSubquery.lineCount}, 0)::int`,
-          warehouseName: warehouses.name,
-          warehouseCode: warehouses.code,
-          reasonName: inventoryAdjustmentReasons.name,
-          reasonCode: inventoryAdjustmentReasons.code,
+          ...inventoryAdjustmentListJoinedSelect,
         })
         .from(inventoryAdjustments)
         .leftJoin(lineCountSubquery, eq(inventoryAdjustments.id, lineCountSubquery.adjustmentId))

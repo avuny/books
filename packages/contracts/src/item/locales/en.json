@@ -260,7 +260,11 @@
   },
   "empty": {
     "title": "No items found",
-    "description": "Try a different search or status."
+    "description": "Try a different search or status.",
+    "firstRun": {
+      "title": "No items yet",
+      "description": "Create your first item to start tracking stock, purchases and sales."
+    }
   },
   "delete": {
     "title": "Delete item?",

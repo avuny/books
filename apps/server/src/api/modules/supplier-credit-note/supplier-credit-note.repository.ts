@@ -294,12 +294,13 @@ export function createSupplierCreditNoteRepository({ db }: { db: DB }): Supplier
             id: supplierCreditNoteLines.vendorBillLineId,
             qty: sql<string>`sum(${supplierCreditNoteLines.baseQuantity})::text`,
             value: sql<string>`sum(${supplierCreditNoteLines.creditValue})::text`,
+            tax: sql<string>`sum(${supplierCreditNoteLines.taxAmount})::text`,
           })
           .from(supplierCreditNoteLines)
           .innerJoin(supplierCreditNotes, join)
           .where(and(posted, inArray(supplierCreditNoteLines.vendorBillLineId, [...billLineIds])))
           .groupBy(supplierCreditNoteLines.vendorBillLineId)
-        for (const r of rows) out.byBillLine.set(r.id, { baseQty: r.qty, value: BigInt(r.value) })
+        for (const r of rows) out.byBillLine.set(r.id, { baseQty: r.qty, value: BigInt(r.value), tax: BigInt(r.tax) })
       }
       return out
     },

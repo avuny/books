@@ -39,7 +39,7 @@ describe("subscription machine", () => {
     expect(r.state.trialEndsAt).toBeNull()
   })
 
-  it("a trial that ends unpaid downgrades to the default plan", () => {
+  it("a trial that ends unpaid lapses read only instead of falling back to the default plan", () => {
     const t = run(initialSubscriptionState(), {
       type: "trial_started",
       at: d("01"),
@@ -47,7 +47,11 @@ describe("subscription machine", () => {
     }).state
     const r = run(t, { type: "trial_ended", at: d("15") })
     expect(r.state.status).toBe("canceled")
-    expect(r.effects).toContain("downgrade_to_default_plan")
+    // The marker records which ending this was: `canceled` and `expired` are shared with the
+    // paths that do fall back to the default plan.
+    expect(r.state.trialLapsedAt).toEqual(d("15"))
+    expect(r.effects).not.toContain("downgrade_to_default_plan")
+    expect(r.effects).toContain("notify_trial_ended")
   })
 
   it("renewal applies the pending plan version (Q20)", () => {
@@ -157,6 +161,36 @@ describe("access state (SPEC 3.2)", () => {
         policy
       )
     ).toBe("restricted")
+  })
+  it("a lapsed trial is restricted whatever the organization's size (#188)", () => {
+    const lapsed = run(
+      run(initialSubscriptionState(), {
+        type: "trial_started",
+        at: d("01"),
+        trialEndsAt: d("15"),
+      }).state,
+      { type: "trial_ended", at: d("15") }
+    ).state
+    expect(
+      deriveAccessState({ ...base, state: lapsed, now: d("16") }, policy)
+    ).toBe("restricted")
+    expect(
+      deriveAccessState(
+        { ...base, overDefaultPlan: true, state: lapsed, now: d("16") },
+        policy
+      )
+    ).toBe("restricted")
+
+    // The dunning path is untouched: an expired subscription falls back to the default plan and is
+    // restricted only for what exceeds it.
+    const expired = run(
+      run(active(), { type: "payment_failed", at: d("10") }).state,
+      { type: "expire", at: d("30") }
+    ).state
+    expect(expired.trialLapsedAt).toBeNull()
+    expect(deriveAccessState({ ...base, state: expired, now: d("31") }, policy)).toBe(
+      "full"
+    )
   })
   it("only an admin suspends, and it wins", () => {
     expect(

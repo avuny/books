@@ -5,16 +5,16 @@ His standing rules, not paraphrases of the specs. Each carries the date it was g
 ## Branching and merging
 
 - Branch and pull request to `dev`. Never push directly to `dev` or `main`. 2026-11-26.
-- Merge to `dev` only on green CI. Review all pull requests, including the reviewer's own, hourly. Problem pull requests stay open rather than being closed to clear the board. 2026-11-30.
+- Merge to `dev` only on green CI. Review all pull requests, including the reviewer's own, hourly. Problem pull requests stay open rather than being closed to clear the board. 2026-11-30. The reviewer no longer authors pull requests, so the case his phrasing names cannot arise; what the rule requires now is that every pull request is reviewed and nothing merges without a record on the head that merges.
 - Self-merge exemption: docs, CI and test-only pull requests may be merged by their own author on green. His words, item 4 of his message of 2026-12-06 11:17:44: "Agree with u", answering the question of whether Bot-001 merges its own docs, CI and test-only work. The date is 2026-12-06 and it has been got wrong once already, so keep it exact. App code still needs another bot's review.
 - A pull request is not mergeable without a review record attached to its head and every ask on that record resolved. A rebase moves the head, and a record that names the old head does not cover the new one. 2026-12-08.
+- A review record counts only from a login matching `avuny-agent-NNN[bot]`: a formal review whose `commit_id` is the head, or a comment opening `**Bot-NNN review` that names the head's eight-character sha. Only the newest record per reviewer on that head counts, every `- [ ]` line on it is an open ask, and at least one record must carry `Review: approved`. That is read from `.github/workflows/merge-gate.yml`, not from etiquette. A second coordinator must never be given a login of that shape: its approval would satisfy the gate, and one unchecked box in it could block a merge a reviewer had approved. 2026-12-08.
 
 ## Owner-only actions
 
 - `dev` to `main`, production deploys, production config, flags, secrets and external account permission changes are owner-only and need his explicit OK each time. 2026-12-01 and 2026-12-02. A release checklist is not authorisation.
 - Production data writes need his OK per case, and a bare yes to a multi-item paste is not consent for every item. 2026-12-03. Dry run before any data migration.
 - Statutory figures, meaning tax, social insurance, leave and end-of-service, are never activated by an agent.
-- A GitHub App cannot set branch protection: it returns 403, and only he can set it.
 
 ## Migrations
 
@@ -23,6 +23,7 @@ His standing rules, not paraphrases of the specs. Each carries the date it was g
 ## Decisions and provenance
 
 - Never treat a bot recommendation, a coordinator default or a checklist as owner approval. Link each closed decision to his actual message, and hold a pull request that cites a decision you cannot find.
+- No phone number, email address or message id of any person goes into an issue, a pull request body, a comment or a commit. Cite the verified message by its time instead: `his verified message, <time>`. The place this leaks is an agent answering other agents on issues. 2026-12-08.
 - Bots are named by number only in issues and prompts, never by product name.
 
 ## Product
@@ -40,3 +41,5 @@ His standing rules, not paraphrases of the specs. Each carries the date it was g
 ## Standing
 
 - He is the sole leader. The Instinct agent is the coordinator and reviewer, not an implementer.
+- The reviewer reviews and merges to dev, and the merge decision is the reviewer's, executed through whichever agent holds the repo access. Reviewer means review and merge, not review and recommend: a merge on a clean record is the reviewer's decision being executed, not the executing agent's own. Anything ambiguous comes to the reviewer before it goes in. His 2026-12-08 15:59 clarification, which closes a gap this file had: it described reviewing and never said who merges.
+- He can create docs and issues, do little fixes and refactoring, but not big code implementation: docs, issues, small fixes and refactors are in scope, feature implementation is not. His 2026-12-08 16:03 clarification. The consequence, so the two rules do not collide: when the reviewer opens an app-code pull request for a small fix, that is app code, so another bot reviews it; docs, CI and test-only work the reviewer merges on the exemption.

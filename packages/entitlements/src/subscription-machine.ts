@@ -13,6 +13,12 @@ import type {
 export interface SubscriptionState {
   status: SubscriptionStatus
   trialEndsAt: Date | null
+  /**
+   * When the trial lapsed without payment (#188). `canceled` and `expired` are shared endings, so
+   * this records which one happened: a lapsed trial keeps the organization read only, while the
+   * dunning path falls back to the default plan.
+   */
+  trialLapsedAt: Date | null
   currentPeriodStart: Date | null
   currentPeriodEnd: Date | null
   cancelAtPeriodEnd: boolean
@@ -70,6 +76,7 @@ const DAY_MS = 86_400_000
 export const initialSubscriptionState = (): SubscriptionState => ({
   status: "created",
   trialEndsAt: null,
+  trialLapsedAt: null,
   currentPeriodStart: null,
   currentPeriodEnd: null,
   cancelAtPeriodEnd: false,
@@ -190,12 +197,17 @@ export function applySubscriptionEvent(
       return invalid(state, event)
 
     case "trial_ended":
-      // A trial that ends without payment: the organization falls back to the default plan.
+      // A trial that ends without payment leaves the organization read only rather than on the
+      // default plan: its data stays readable and writes are refused (enforcement in #1087).
+      //
+      // Recorded as a coordinator default on 2026-12-08 (#188). The comment there cites an owner
+      // message at 13:29 that the owner's own channel does not hold, so this is not written as his
+      // decision, and the behaviour needs his word before it reaches a customer.
       if (s === "trialing") {
-        return next({ status: "canceled", canceledAt: event.at }, [
-          "downgrade_to_default_plan",
-          "notify_trial_ended",
-        ])
+        return next(
+          { status: "canceled", canceledAt: event.at, trialLapsedAt: event.at },
+          ["notify_trial_ended"]
+        )
       }
       return invalid(state, event)
 
@@ -242,6 +254,9 @@ export function deriveAccessState(
     }
     case "canceled":
     case "expired":
+      // A lapsed trial is read only whatever the organization's size (#188). Every other dead
+      // subscription falls back to the default plan, so it is restricted only for what exceeds it.
+      if (s.trialLapsedAt) return "restricted"
       return input.overDefaultPlan ? "restricted" : "full"
   }
 }

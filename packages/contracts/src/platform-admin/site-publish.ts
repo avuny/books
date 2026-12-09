@@ -330,6 +330,20 @@ export type SiteRollbackRequest = z.infer<typeof SiteRollbackRequestSchema>
 /** The editor's pre-flight: every rule issue on the current draft, without publishing it. */
 export const SitePublishCheckSchema = z.object({
   issues: z.array(SitePublishIssueSchema),
+  /**
+   * The hash publishing this draft would produce (#1028). The panel names what will change by
+   * showing the live hash moving to this one, and it cannot compute the hash itself: the snapshot
+   * is assembled on the server from the rows the editor wrote.
+   */
+  contentHash: z.string().length(64),
+  /** How many pages would go live with this publish. */
+  pageCount: z.number().int().nonnegative(),
+  /**
+   * The hash of the version that is live right now, or null when nothing is. It is answered here
+   * rather than read from the panel's version list: a confirmation built from a list that has not
+   * loaded yet says "nothing is live yet" about a published site (#1028).
+   */
+  liveContentHash: z.string().length(64).nullable(),
 })
 
 export type SitePublishCheck = z.infer<typeof SitePublishCheckSchema>

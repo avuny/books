@@ -46,9 +46,23 @@ const SCREENS = [
   // a mode with its sections and destinations. A fresh organization has no application assigned
   // yet, so this captures the empty state a new customer sees first; the populated layout is
   // covered by the resolver's integration tests.
+  // The items list on the capture's fresh organization is always the first-run empty state
+  // (#955): the screen a new organization meets first, and the one #955 changed.
+  {
+    slug: "items",
+    path: (orgId: string) => `/organization/${orgId}/items`,
+    ready: "h1",
+  },
   {
     slug: "workspace",
     path: (orgId: string) => `/organization/${orgId}/workspace`,
+    ready: "h1",
+  },
+  // The sales invoices list is where a user picks between creating an invoice and ringing up a
+  // quick sale, so a change to which header action does what has to be visible here (#952).
+  {
+    slug: "sales-invoices",
+    path: (orgId: string) => `/organization/${orgId}/sales-invoices`,
     ready: "h1",
   },
   // Both module screens. `modules` is where a module is switched off, and the refusal is the thing

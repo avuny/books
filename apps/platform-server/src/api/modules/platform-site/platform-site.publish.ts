@@ -298,8 +298,20 @@ export async function assembleSiteCandidate(db: DB): Promise<SiteAssembly> {
 
 /** Run the landing rules against the current draft without publishing it. */
 export async function checkSite(db: DB): Promise<SitePublishCheck> {
-  const { candidate } = await assembleSiteCandidate(db)
-  return { issues: validateSiteCandidate(candidate) }
+  const { candidate, snapshotInput } = await assembleSiteCandidate(db)
+  // The same snapshot the publish would write, so the panel can name the hash it would produce
+  // rather than asking the operator to publish to find out (#1028).
+  const { hash } = buildSiteSnapshot(snapshotInput)
+  // The live hash is answered here rather than read from the panel's version list, which may not
+  // have loaded when the operator clicks: a confirmation built from it said "nothing is live yet"
+  // about a site that was published (#1028 capture, 2026-12-09).
+  const current = await loadPublishedVersion(db)
+  return {
+    issues: validateSiteCandidate(candidate),
+    contentHash: hash,
+    pageCount: candidate.pages.length,
+    liveContentHash: current?.contentHash ?? null,
+  }
 }
 
 /**
