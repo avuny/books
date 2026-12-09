@@ -1,7 +1,7 @@
 import { Link, useLocation } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 
-import { Button } from "@workspace/ui/components/button"
+import { buttonVariants } from "@workspace/ui/components/button"
 
 import { useModuleData, type ModuleView } from "./module-api"
 import { moduleForPath } from "./route-module"
@@ -59,11 +59,13 @@ export function ModuleRouteGuard({
             ? t("modules.blockedBy", { module: module.dependsOn.join(", ") })
             : t("modules.gate.offBody")}
       </p>
-      <Button asChild variant="outline">
-        <Link to="/organization/$orgId/settings/modules" params={{ orgId }}>
-          {t("modules.gate.action")}
-        </Link>
-      </Button>
+      <Link
+        to="/organization/$orgId/settings/modules"
+        params={{ orgId }}
+        className={buttonVariants({ variant: "outline" })}
+      >
+        {t("modules.gate.action")}
+      </Link>
     </div>
   )
 }
