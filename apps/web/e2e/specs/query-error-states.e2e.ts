@@ -22,13 +22,15 @@ const common = copy("common")
 const workspaceCopy = copy("navigation") // the workspace namespace is the navigation bundle on disk
 const BOOT = { timeout: 30_000 }
 
-const isWorkspaceApi = (url: URL) =>
-  url.pathname.includes("/api/") &&
-  /\/organizations\/[^/]+\/workspace$/.test(url.pathname)
+// The client URL is a fact read from the shard trace, not a guess: the workspace query
+// calls /api/workspace/<orgId>/workspace (the generated client's own prefix), and the
+// items list calls /api/item/organizations/<orgId>/items. Both predicates pin the org
+// id and the trailing segment, so they survive either prefix shape.
+const isWorkspaceApi = (orgId: string) => (url: URL) =>
+  url.pathname.includes("/api/") && url.pathname.endsWith(`/${orgId}/workspace`)
 
-const isItemsListApi = (url: URL) =>
-  url.pathname.includes("/api/") &&
-  /\/organizations\/[^/]+\/items$/.test(url.pathname)
+const isItemsListApi = (orgId: string) => (url: URL) =>
+  url.pathname.includes("/api/") && url.pathname.endsWith(`/${orgId}/items`)
 
 // page.route matches on the URL, page.waitForRequest on the request: one wrapper adapts
 // a URL predicate to the request shape instead of two copies of each predicate.
@@ -51,8 +53,8 @@ test("a missing route (404) says the request failed and offers a retry", async (
     code: "NOT_FOUND",
     message: "Not found",
   })
-  await page.route(isWorkspaceApi, handler)
-  const workspaceRequest = page.waitForRequest(asRequest(isWorkspaceApi), BOOT)
+  await page.route(isWorkspaceApi(org.id), handler)
+  const workspaceRequest = page.waitForRequest(asRequest(isWorkspaceApi(org.id)), BOOT)
   await page.goto(`/organization/${org.id}/workspace`)
   await workspaceRequest // the injection reached the app, or this test fails here
 
@@ -73,7 +75,7 @@ test("a missing route (404) says the request failed and offers a retry", async (
   })
 
   // Retry recovers the real screen once the wire is fixed.
-  await page.unroute(isWorkspaceApi, handler)
+  await page.unroute(isWorkspaceApi(org.id), handler)
   await state
     .getByRole("button", { name: common("queryError.failed.retry") })
     .click()
@@ -90,7 +92,7 @@ test("a refused request (403) says access is refused, with the server's reason",
 }, testInfo) => {
   const org = await createOrganization(request, account)
   await page.route(
-    isWorkspaceApi,
+    isWorkspaceApi(org.id),
     fulfillJson(403, {
       type: "domain",
       success: false,
@@ -98,7 +100,7 @@ test("a refused request (403) says access is refused, with the server's reason",
       message: "The workspace is not in your plan.",
     })
   )
-  const workspaceRequest = page.waitForRequest(asRequest(isWorkspaceApi), BOOT)
+  const workspaceRequest = page.waitForRequest(asRequest(isWorkspaceApi(org.id)), BOOT)
   await page.goto(`/organization/${org.id}/workspace`)
   await workspaceRequest
 
@@ -126,7 +128,7 @@ test("a valid empty response is the only thing that says there is nothing to ope
 }, testInfo) => {
   const org = await createOrganization(request, account)
   await page.route(
-    isWorkspaceApi,
+    isWorkspaceApi(org.id),
     fulfillJson(200, {
       success: true,
       data: {
@@ -148,7 +150,7 @@ test("a valid empty response is the only thing that says there is nothing to ope
       },
     })
   )
-  const workspaceRequest = page.waitForRequest(asRequest(isWorkspaceApi), BOOT)
+  const workspaceRequest = page.waitForRequest(asRequest(isWorkspaceApi(org.id)), BOOT)
   await page.goto(`/organization/${org.id}/workspace`)
   await workspaceRequest
 
@@ -166,8 +168,8 @@ test("the items list says the request failed instead of rendering its first run"
   request,
 }, testInfo) => {
   const org = await createOrganization(request, account)
-  await page.route(isItemsListApi, fulfillJson(500, { success: false }))
-  const itemsRequest = page.waitForRequest(asRequest(isItemsListApi), BOOT)
+  await page.route(isItemsListApi(org.id), fulfillJson(500, { success: false }))
+  const itemsRequest = page.waitForRequest(asRequest(isItemsListApi(org.id)), BOOT)
   await page.goto(`/organization/${org.id}/items`)
   await itemsRequest
 
