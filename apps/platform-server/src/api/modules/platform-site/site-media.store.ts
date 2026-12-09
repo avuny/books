@@ -51,21 +51,35 @@ export const createR2SiteMediaStore = (bucket: R2BucketLike): SiteMediaStore => 
   },
 })
 
-/** In-memory store for tests and the local stack. Keys are the object keys the service builds. */
-export const createMemorySiteMediaStore = (): SiteMediaStore & {
-  readonly keys: string[]
-} => {
+/**
+ * An in-memory stand-in for the `SITE_MEDIA` binding, shaped like R2 rather than like this module's
+ * own store. The integration test hands it to the routes the way the Worker does, so the adapter
+ * above runs for real instead of being replaced by a double with a different shape.
+ */
+export const createMemoryR2Bucket = (): R2BucketLike & { readonly keys: string[] } => {
   const objects = new Map<string, StoredSiteMedia>()
+  const read = (bytes: Uint8Array) => {
+    const copy = new Uint8Array(bytes)
+    return async () => copy.buffer as ArrayBuffer
+  }
   return {
     get keys() {
       return [...objects.keys()]
     },
-    put: async (key, bytes, contentType) => {
-      objects.set(key, { bytes: new Uint8Array(bytes), contentType })
+    put: async (key, value, options) => {
+      const bytes = value instanceof Uint8Array ? value : new Uint8Array(value)
+      objects.set(key, {
+        bytes: new Uint8Array(bytes),
+        contentType: options?.httpMetadata?.contentType ?? null,
+      })
     },
     get: async (key) => {
       const found = objects.get(key)
-      return found ? { bytes: new Uint8Array(found.bytes), contentType: found.contentType } : null
+      if (!found) return null
+      const arrayBuffer = read(found.bytes)
+      return found.contentType
+        ? { arrayBuffer, httpMetadata: { contentType: found.contentType } }
+        : { arrayBuffer }
     },
     delete: async (key) => {
       objects.delete(key)

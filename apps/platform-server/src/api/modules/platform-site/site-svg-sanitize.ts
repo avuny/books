@@ -22,9 +22,6 @@ const BLOCKED_ELEMENTS = [
   "video",
 ]
 
-/** Attributes that can carry script or an external fetch. */
-const BLOCKED_ATTRIBUTE = /^(on[a-z]+|style|href|xlink:href|src|action|formaction)$/i
-
 const dangerousUrl = /(javascript|vbscript|data:text\/html|expression\s*\()/i
 
 const stripElement = (svg: string, name: string): string => {

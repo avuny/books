@@ -654,15 +654,7 @@ export const createPlatformSiteRoutes = ({
     const store = mediaStoreFor(c.env)
     if (!store) return c.json(noStoreBody, 503)
     const mediaId = c.req.param("mediaId")
-    let result
-    try {
-      result = await readSiteMedia({ db, store }, mediaId)
-    } catch (error) {
-      // Temporary: onError keeps the detail out of the response body on purpose, so the failure is
-      // printed here until this route is green in CI.
-      console.error("[media raw]", mediaId, error)
-      throw error
-    }
+    const result = await readSiteMedia({ db, store }, mediaId)
     if (!result.success) return handleResult({ c, result, ...opts })
     const bytes = new Uint8Array(result.data.bytes.byteLength)
     bytes.set(result.data.bytes)

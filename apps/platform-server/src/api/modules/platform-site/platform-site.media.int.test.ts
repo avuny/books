@@ -7,7 +7,6 @@ import {
   SITE_MEDIA_MAX_BYTES,
   SiteErrorCode as Code,
   type PlatformAcceptInviteResponse,
-  type PlatformAdminDto,
   type PlatformAuthSuccess,
   type SiteMediaDto,
 } from "@avuny/contracts/platform-admin"
@@ -17,11 +16,11 @@ import { resetPlatformTables } from "../../test-support/database.js"
 import { syncPlatformRoles } from "../platform-role/platform-role.seed.js"
 import { bootstrapPlatformAdmin } from "../platform-admin/platform-admin.bootstrap.js"
 import { withFreshTotp } from "../../test-support/totp.js"
-import { createMemorySiteMediaStore } from "./site-media.store.js"
+import { createMemoryR2Bucket } from "./site-media.store.js"
 
 /**
- * A8-01b-1 media upload over HTTP: the bucket is the in-memory store passed through the Worker
- * bindings, so these cases exercise the real route, the real type sniffing and the real row.
+ * A8-01b-1 media upload over HTTP: an in-memory bucket stands in for the Worker binding, so these
+ * cases exercise the real route, the real adapter, the real type sniffing and the real row.
  */
 
 interface ApiBody<T> {
@@ -31,7 +30,7 @@ interface ApiBody<T> {
   message?: string
 }
 
-type Env = { SITE_MEDIA?: ReturnType<typeof createMemorySiteMediaStore> }
+type Env = { SITE_MEDIA?: ReturnType<typeof createMemoryR2Bucket> }
 
 const request = async <T>(
   method: string,
@@ -158,14 +157,14 @@ beforeEach(async () => {
 describe("landing media upload (A8-01b-1)", () => {
   it("stores a png, records its size and alt text, lists it and reads the bytes back", async () => {
     const cookie = await signInSuperAdmin()
-    const store = createMemorySiteMediaStore()
+    const bucket = createMemoryR2Bucket()
     const bytes = pngBytes(1200, 630)
 
     const uploaded = await request<SiteMediaDto>(
       "POST",
       "/platform-site/media",
       { form: uploadForm(bytes, "hero.png", { en: "A steel bar on a bench" }), cookie },
-      { SITE_MEDIA: store }
+      { SITE_MEDIA: bucket }
     )
     expect(uploaded.status, JSON.stringify(uploaded.body)).toBe(200)
     const media = uploaded.body.data!
@@ -178,8 +177,8 @@ describe("landing media upload (A8-01b-1)", () => {
     })
     // The Arabic locale is still empty, and the row says so rather than pretending otherwise.
     expect(media.missingAltLocales).toEqual(["ar"])
-    expect(store.keys).toHaveLength(1)
-    expect(store.keys[0]).toMatch(/^site\/\d{4}\/\d{2}\/[0-9a-f-]+\.png$/)
+    expect(bucket.keys).toHaveLength(1)
+    expect(bucket.keys[0]).toMatch(/^site\/\d{4}\/\d{2}\/[0-9a-f-]+\.png$/)
 
     const audited = await auditRows(PLATFORM_AUDIT_ACTIONS.SITE_MEDIA_UPLOADED, media.id)
     expect(audited).toHaveLength(1)
@@ -189,7 +188,7 @@ describe("landing media upload (A8-01b-1)", () => {
     expect(listed.status).toBe(200)
     expect(listed.body.data!.map((row) => row.id)).toEqual([media.id])
 
-    const raw = await request("GET", `/platform-site/media/${media.id}/raw`, { cookie }, { SITE_MEDIA: store })
+    const raw = await request("GET", `/platform-site/media/${media.id}/raw`, { cookie }, { SITE_MEDIA: bucket })
     expect(raw.status, JSON.stringify(raw.body)).toBe(200)
     expect(raw.headers.get("content-type")).toContain("image/png")
     expect(raw.headers.get("x-content-type-options")).toBe("nosniff")
@@ -198,23 +197,23 @@ describe("landing media upload (A8-01b-1)", () => {
 
   it("decides the type from the bytes, so a pdf named .png is refused and nothing is stored", async () => {
     const cookie = await signInSuperAdmin()
-    const store = createMemorySiteMediaStore()
+    const bucket = createMemoryR2Bucket()
     const pdf = new TextEncoder().encode("%PDF-1.7 not an image")
 
     const refused = await request(
       "POST",
       "/platform-site/media",
       { form: uploadForm(pdf, "hero.png"), cookie },
-      { SITE_MEDIA: store }
+      { SITE_MEDIA: bucket }
     )
     expect(refused.status).toBe(422)
     expect(refused.body.code).toBe(Code.MEDIA_TYPE_UNSUPPORTED)
-    expect(store.keys).toHaveLength(0)
+    expect(bucket.keys).toHaveLength(0)
   })
 
   it("refuses a file over the size limit before it reaches the bucket", async () => {
     const cookie = await signInSuperAdmin()
-    const store = createMemorySiteMediaStore()
+    const bucket = createMemoryR2Bucket()
     const oversized = new Uint8Array(SITE_MEDIA_MAX_BYTES + 1)
     oversized.set(pngBytes())
 
@@ -222,16 +221,16 @@ describe("landing media upload (A8-01b-1)", () => {
       "POST",
       "/platform-site/media",
       { form: uploadForm(oversized, "huge.png"), cookie },
-      { SITE_MEDIA: store }
+      { SITE_MEDIA: bucket }
     )
     expect(refused.status).toBe(422)
     expect(refused.body.code).toBe(Code.MEDIA_TOO_LARGE)
-    expect(store.keys).toHaveLength(0)
+    expect(bucket.keys).toHaveLength(0)
   })
 
   it("sanitizes an svg on the way in, and refuses one that cannot be made safe", async () => {
     const cookie = await signInSuperAdmin()
-    const store = createMemorySiteMediaStore()
+    const bucket = createMemoryR2Bucket()
     const dirty = new TextEncoder().encode(
       '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><script>alert(1)</script><rect width="10" height="10"/></svg>'
     )
@@ -240,12 +239,13 @@ describe("landing media upload (A8-01b-1)", () => {
       "POST",
       "/platform-site/media",
       { form: uploadForm(dirty, "icon.svg"), cookie },
-      { SITE_MEDIA: store }
+      { SITE_MEDIA: bucket }
     )
     expect(stored.status, JSON.stringify(stored.body)).toBe(200)
-    const key = store.keys[0]!
-    const object = await store.get(key)
-    expect(new TextDecoder().decode(object!.bytes).toLowerCase()).not.toContain("<script")
+    const key = bucket.keys[0]!
+    const object = await bucket.get(key)
+    const storedText = new TextDecoder().decode(new Uint8Array(await object!.arrayBuffer()))
+    expect(storedText.toLowerCase()).not.toContain("<script")
 
     const entity = new TextEncoder().encode(
       '<!DOCTYPE svg [<!ENTITY x SYSTEM "file:///etc/passwd">]><svg xmlns="http://www.w3.org/2000/svg" width="10" height="10">&x;</svg>'
@@ -254,7 +254,7 @@ describe("landing media upload (A8-01b-1)", () => {
       "POST",
       "/platform-site/media",
       { form: uploadForm(entity, "evil.svg"), cookie },
-      { SITE_MEDIA: store }
+      { SITE_MEDIA: bucket }
     )
     expect(refused.status).toBe(422)
     expect(refused.body.code).toBe(Code.MEDIA_TYPE_UNSUPPORTED)
@@ -262,13 +262,13 @@ describe("landing media upload (A8-01b-1)", () => {
 
   it("refuses alt text that is too long, and an upload with no file field", async () => {
     const cookie = await signInSuperAdmin()
-    const store = createMemorySiteMediaStore()
+    const bucket = createMemoryR2Bucket()
 
     const longAlt = await request(
       "POST",
       "/platform-site/media",
       { form: uploadForm(pngBytes(), "hero.png", { en: "x".repeat(400) }), cookie },
-      { SITE_MEDIA: store }
+      { SITE_MEDIA: bucket }
     )
     expect(longAlt.status).toBe(422)
     expect(longAlt.body.code).toBe(Code.MEDIA_ALT_INVALID)
@@ -279,11 +279,11 @@ describe("landing media upload (A8-01b-1)", () => {
       "POST",
       "/platform-site/media",
       { form: empty, cookie },
-      { SITE_MEDIA: store }
+      { SITE_MEDIA: bucket }
     )
     expect(noFile.status).toBe(422)
     expect(noFile.body.code).toBe(Code.MEDIA_TYPE_UNSUPPORTED)
-    expect(store.keys).toHaveLength(0)
+    expect(bucket.keys).toHaveLength(0)
   })
 
   it("answers 503 rather than a false success when no bucket is bound", async () => {
@@ -303,7 +303,7 @@ describe("landing media upload (A8-01b-1)", () => {
       "POST",
       "/platform-site/media",
       { form: uploadForm(pngBytes(), "hero.png") },
-      { SITE_MEDIA: createMemorySiteMediaStore() }
+      { SITE_MEDIA: createMemoryR2Bucket() }
     )
     expect(anonymous.status).toBe(401)
 
@@ -312,7 +312,7 @@ describe("landing media upload (A8-01b-1)", () => {
       "GET",
       "/platform-site/media/00000000-0000-4000-8000-000000000000/raw",
       { cookie },
-      { SITE_MEDIA: createMemorySiteMediaStore() }
+      { SITE_MEDIA: createMemoryR2Bucket() }
     )
     expect(missing.status).toBe(404)
     expect(missing.body.code).toBe(Code.MEDIA_NOT_FOUND)
