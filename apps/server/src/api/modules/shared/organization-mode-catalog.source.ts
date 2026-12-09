@@ -117,7 +117,6 @@ export function createOrganizationModeCatalogSource({
               })
             ),
         }))
-      )
 
       return {
         entries: resolveOrganizationModeCatalog(applications),
