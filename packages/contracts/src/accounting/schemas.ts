@@ -490,6 +490,22 @@ export const PostBusinessEventSchema = z.discriminatedUnion("event", [
     method: z.enum(ACCOUNTING_PAYMENT_METHODS),
     paymentAccountId: paymentAccountLedgerId,
   }),
+  /** Dr Accounts Receivable, Cr Cash/Bank: money back to a customer whose paid invoice was credited (#968). */
+  z.object({
+    event: z.literal("customer_refund"),
+    ...eventBase,
+    amountMinor: positiveAmount,
+    method: z.enum(ACCOUNTING_PAYMENT_METHODS),
+    paymentAccountId: paymentAccountLedgerId,
+  }),
+  /** Dr Cash/Bank, Cr Accounts Payable: unapplied supplier credit paid back by the supplier (#968). */
+  z.object({
+    event: z.literal("supplier_refund"),
+    ...eventBase,
+    amountMinor: positiveAmount,
+    method: z.enum(ACCOUNTING_PAYMENT_METHODS),
+    paymentAccountId: paymentAccountLedgerId,
+  }),
   /** Dr Supplier Advances, Cr Cash/Bank. */
   z.object({
     event: z.literal("supplier_advance"),

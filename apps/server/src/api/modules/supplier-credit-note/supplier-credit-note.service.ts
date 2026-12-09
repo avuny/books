@@ -9,7 +9,9 @@ import {
   mulQty,
   supplierCreditNoteTranslationsEn,
   type ActivityLogAction,
+  type ApplySupplierCreditNoteInput,
   type CreateSupplierCreditNoteInput,
+  type RefundSupplierCreditNoteInput,
   type ReverseSupplierCreditNoteInput,
   type SupplierCreditNoteDto,
   type SupplierCreditNoteLineInput,
@@ -485,6 +487,91 @@ export function createSupplierCreditNoteService(deps: SupplierCreditNoteServiceD
       return loadDto(orgId, id)
     },
 
+    /**
+     * Apply unapplied supplier credit to another open bill of the same supplier (#968). No journal: the
+     * credit already debited AP when it posted; the allocation lowers the target bill's outstanding.
+     */
+    async apply(actorId: string, orgId: string, id: string, input: ApplySupplierCreditNoteInput): Promise<Result<SupplierCreditNoteDto, Code>> {
+      if (!(await can(actorId, P.POST, orgId))) return forbidden()
+      const amount = BigInt(input.amountMinor)
+      if (amount <= 0n) return failWith(Err.SUPPLIER_CREDIT_NOTE_VALUE_NOT_POSITIVE)
+      try {
+        await repo.transaction(async (tx) => {
+          const note = await repo.lockNote(orgId, id, tx)
+          if (!note) throw new PostingAbort(Err.SUPPLIER_CREDIT_NOTE_NOT_FOUND)
+          if (note.status !== "POSTED") throw new PostingAbort(Err.SUPPLIER_CREDIT_NOTE_NOT_POSTED)
+          if (BigInt(note.unappliedAmount) <= 0n) throw new PostingAbort(Err.SUPPLIER_CREDIT_NOTE_NO_UNAPPLIED)
+          if (amount > BigInt(note.unappliedAmount)) throw new PostingAbort(Err.SUPPLIER_CREDIT_NOTE_EXCEEDS_UNAPPLIED)
+          const bill = await repo.loadBillForApply(orgId, input.vendorBillId, tx)
+          if (!bill || bill.status !== "POSTED" || bill.partyId !== note.partyId || bill.currency !== note.currency) {
+            throw new PostingAbort(Err.SUPPLIER_CREDIT_NOTE_APPLY_BILL_INVALID)
+          }
+          const outstanding = (await repo.lockBillOutstanding(orgId, [bill.id], tx)).get(bill.id) ?? 0n
+          if (amount > outstanding) throw new PostingAbort(Err.SUPPLIER_CREDIT_NOTE_EXCEEDS_BILL_OUTSTANDING)
+          await repo.addAllocation(orgId, id, bill.id, Number(amount), tx)
+          await repo.updateHeader(
+            orgId,
+            id,
+            { allocatedAmount: note.allocatedAmount + Number(amount), unappliedAmount: note.unappliedAmount - Number(amount) },
+            tx
+          )
+        })
+      } catch (err) {
+        if (err instanceof PostingAbort) return failWith(err.code)
+        throw err
+      }
+      await audit(orgId, actorId, SUPPLIER_CREDIT_NOTE_AUDIT_EVENTS.APPLIED, id, { vendorBillId: input.vendorBillId, amountMinor: input.amountMinor })
+      return loadDto(orgId, id)
+    },
+
+    /**
+     * The supplier pays back unapplied credit (#968): Dr Cash/Bank, Cr Accounts Payable, dated the refund
+     * date. The settled part moves from unapplied to allocated so the header invariant and AP
+     * reconciliation keep tying; allocations still show only what was applied to bills.
+     */
+    async refund(actorId: string, orgId: string, id: string, input: RefundSupplierCreditNoteInput): Promise<Result<SupplierCreditNoteDto, Code>> {
+      if (!(await can(actorId, P.POST, orgId))) return forbidden()
+      const amount = BigInt(input.amountMinor)
+      if (amount <= 0n) return failWith(Err.SUPPLIER_CREDIT_NOTE_VALUE_NOT_POSITIVE)
+      try {
+        await repo.transaction(async (tx) => {
+          const note = await repo.lockNote(orgId, id, tx)
+          if (!note) throw new PostingAbort(Err.SUPPLIER_CREDIT_NOTE_NOT_FOUND)
+          if (note.status !== "POSTED") throw new PostingAbort(Err.SUPPLIER_CREDIT_NOTE_NOT_POSTED)
+          if (BigInt(note.unappliedAmount) <= 0n) throw new PostingAbort(Err.SUPPLIER_CREDIT_NOTE_NO_UNAPPLIED)
+          if (amount > BigInt(note.unappliedAmount)) throw new PostingAbort(Err.SUPPLIER_CREDIT_NOTE_EXCEEDS_UNAPPLIED)
+          const journal = await deps.accounting.postBusinessEvent(
+            actorId,
+            orgId,
+            {
+              event: "supplier_refund",
+              amountMinor: amount.toString(),
+              method: input.method,
+              paymentAccountId: input.paymentAccountId,
+              // One refund journal per operation; the note row lock and the unapplied decrement in this
+              // same transaction are what stop the total refunded exceeding the unapplied credit.
+              sourceId: globalThis.crypto.randomUUID(),
+              sourceRef: note.number,
+              date: input.refundDate,
+            },
+            tx
+          )
+          if (!journal.success) throw new PostingAbort(Err.SUPPLIER_CREDIT_NOTE_POSTING_FAILED)
+          await repo.updateHeader(
+            orgId,
+            id,
+            { allocatedAmount: note.allocatedAmount + Number(amount), unappliedAmount: note.unappliedAmount - Number(amount) },
+            tx
+          )
+        })
+      } catch (err) {
+        if (err instanceof PostingAbort) return failWith(err.code)
+        throw err
+      }
+      await audit(orgId, actorId, SUPPLIER_CREDIT_NOTE_AUDIT_EVENTS.REFUNDED, id, { amountMinor: input.amountMinor, method: input.method })
+      return loadDto(orgId, id)
+    },
+
     /** POSTED -> REVERSED, atomically: the journal is reversed and the bill allocations are released. */
     async reverse(actorId: string, orgId: string, id: string, input: ReverseSupplierCreditNoteInput): Promise<Result<SupplierCreditNoteDto, Code>> {
       if (!(await can(actorId, P.REVERSE, orgId))) return forbidden()
@@ -493,6 +580,11 @@ export function createSupplierCreditNoteService(deps: SupplierCreditNoteServiceD
           const current = await repo.findAggregate(orgId, id, tx)
           if (!current) throw new PostingAbort(Err.SUPPLIER_CREDIT_NOTE_NOT_FOUND)
           if (current.row.status !== "POSTED") throw new PostingAbort(Err.SUPPLIER_CREDIT_NOTE_NOT_POSTED)
+          // A refunded part settled in cash (#968): allocated beyond the bill allocations means money
+          // already came back, so reversing the credit would credit AP twice. Applied parts release fine.
+          const detail = await repo.findDetail(orgId, id, tx)
+          const appliedToBills = (detail?.allocations ?? []).reduce((n, a) => n + BigInt(a.allocatedAmount), 0n)
+          if (BigInt(current.row.allocatedAmount) > appliedToBills) throw new PostingAbort(Err.SUPPLIER_CREDIT_NOTE_SETTLED)
           await repo.lockReceipt(orgId, current.row.purchaseReceiptId, tx)
           if (current.row.journalEntryId) {
             const journal = await deps.accounting.reverseJournalEntry(

@@ -125,6 +125,12 @@ export interface SupplierCreditNoteRepository {
   pendingCredits(orgId: string, filter: { partyId?: string }): Promise<PendingCreditRow[]>
   /** Outstanding per bill: total minus POSTED payment allocations minus POSTED credit note allocations. Bill rows are locked. */
   lockBillOutstanding(orgId: string, billIds: readonly string[], tx: Tx): Promise<Map<string, bigint>>
+  /** Locks the credit note row (FOR UPDATE) so apply/refund/reverse cannot race on the unapplied amount (#968). */
+  lockNote(orgId: string, id: string, tx: Tx): Promise<SupplierCreditNote | null>
+  /** The bill an unapplied credit would be applied to (#968). */
+  loadBillForApply(orgId: string, billId: string, tx: Tx): Promise<{ id: string; partyId: string; status: string; currency: string } | null>
+  /** Adds to (or creates) the allocation of this note to a bill (#968). */
+  addAllocation(orgId: string, id: string, vendorBillId: string, allocatedAmount: number, tx: Tx): Promise<void>
 }
 
 export interface AccountingPort {

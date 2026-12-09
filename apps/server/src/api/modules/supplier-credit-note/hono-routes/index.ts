@@ -4,7 +4,9 @@ import { z } from "@avuny/zod"
 import { createOpenAPIRouter, getRequestLocale, handleResult } from "@avuny/hono"
 import { globalErrorResponses } from "@avuny/utils"
 import {
+  ApplySupplierCreditNoteSchema,
   CreateSupplierCreditNoteSchema,
+  RefundSupplierCreditNoteSchema,
   SupplierCreditNoteDtoSchema,
   SupplierCreditNoteErrorCode as Code,
   SupplierCreditNoteListResponseSchema,
@@ -42,6 +44,10 @@ const CONFLICT: [string, ...string[]] = [
   Code.SUPPLIER_CREDIT_NOTE_REFERENCE_TAKEN,
   Code.SUPPLIER_CREDIT_NOTE_POSTING_FAILED,
   Code.SUPPLIER_CREDIT_NOTE_NUMBER_TAKEN,
+  Code.SUPPLIER_CREDIT_NOTE_NO_UNAPPLIED,
+  Code.SUPPLIER_CREDIT_NOTE_EXCEEDS_UNAPPLIED,
+  Code.SUPPLIER_CREDIT_NOTE_EXCEEDS_BILL_OUTSTANDING,
+  Code.SUPPLIER_CREDIT_NOTE_SETTLED,
 ]
 const INVALID: [string, ...string[]] = [
   Code.SUPPLIER_CREDIT_NOTE_NO_LINES,
@@ -52,6 +58,7 @@ const INVALID: [string, ...string[]] = [
   Code.SUPPLIER_CREDIT_NOTE_QUANTITY_NOT_POSITIVE,
   Code.SUPPLIER_CREDIT_NOTE_VALUE_NOT_POSITIVE,
   Code.SUPPLIER_CREDIT_NOTE_DATE_BEFORE_RETURN,
+  Code.SUPPLIER_CREDIT_NOTE_APPLY_BILL_INVALID,
 ]
 
 const org = z.object({ orgId: z.string().uuid() })
@@ -115,6 +122,28 @@ export const createSupplierCreditNoteRoutes = ({ service, requireAuth, requirePe
   router.openapi(post, async (c) => {
     const { orgId, id } = c.req.valid("param")
     return run(c, 200, await service.post(c.get("user").id, orgId, id))
+  })
+
+  const apply = createRoute({
+    ...base("post:supplier-credit-note", "post", "/organizations/{orgId}/supplier-credit-notes/{id}/apply", "applySupplierCreditNote", "Apply unapplied supplier credit to another open bill of the same supplier"),
+    request: { params: ids, body: { content: { "application/json": { schema: ApplySupplierCreditNoteSchema } } } },
+    responses: { 200: jsonOk("Supplier credit applied", SupplierCreditNoteDtoSchema), ...common },
+  })
+  router.use(honoPath(apply.path), requireAuth)
+  router.openapi(apply, async (c) => {
+    const { orgId, id } = c.req.valid("param")
+    return run(c, 200, await service.apply(c.get("user").id, orgId, id, c.req.valid("json")))
+  })
+
+  const refund = createRoute({
+    ...base("post:supplier-credit-note", "post", "/organizations/{orgId}/supplier-credit-notes/{id}/refund", "refundSupplierCreditNote", "Record the supplier paying back unapplied credit"),
+    request: { params: ids, body: { content: { "application/json": { schema: RefundSupplierCreditNoteSchema } } } },
+    responses: { 200: jsonOk("Supplier credit refunded", SupplierCreditNoteDtoSchema), ...common },
+  })
+  router.use(honoPath(refund.path), requireAuth)
+  router.openapi(refund, async (c) => {
+    const { orgId, id } = c.req.valid("param")
+    return run(c, 200, await service.refund(c.get("user").id, orgId, id, c.req.valid("json")))
   })
 
   const reverse = createRoute({

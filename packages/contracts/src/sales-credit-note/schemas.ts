@@ -38,6 +38,15 @@ export const UpdateSalesCreditNoteSchema = z
   .refine((v) => Object.keys(v).length > 0, "At least one field must be provided for update")
 export type UpdateSalesCreditNoteInput = z.infer<typeof UpdateSalesCreditNoteSchema>
 
+/** Money back to the customer for a posted credit on a paid invoice (#968); never a backdated payment reversal. */
+export const RefundSalesCreditNoteSchema = z.object({
+  amountMinor: minor,
+  method: z.enum(["cash", "bank"]),
+  paymentAccountId: id.optional(),
+  refundDate: date,
+})
+export type RefundSalesCreditNoteInput = z.infer<typeof RefundSalesCreditNoteSchema>
+
 export const ReverseSalesCreditNoteSchema = z.object({
   reason: text(SALES_CREDIT_NOTE_REASON_MAX_LENGTH).min(1, "A reason is required"),
 })

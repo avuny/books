@@ -234,6 +234,63 @@ describe("supplier credit note (integration)", { timeout: 120_000 }, () => {
     expect(posted.data.allocations).toEqual([])
   })
 
+  it("#968: unapplied supplier credit can be applied to another bill or refunded, never beyond the unapplied amount", async () => {
+    const a = await arrange("fifo")
+    const bill = await a.billAll()
+    const { vendorBills, vendorPaymentAllocations, vendorPayments } = await import("@avuny/db")
+    const [b] = await db.select().from(vendorBills).where(eq(vendorBills.id, bill.billId))
+    const [pay] = await db
+      .insert(vendorPayments)
+      .values({ orgId: a.org.id, number: "VP-000001", partyId: b!.partyId, paymentDate: "2026-11-13", method: "cash", status: "POSTED", currency: b!.currency, amount: 1000 } as never)
+      .returning()
+    await db.insert(vendorPaymentAllocations).values({ orgId: a.org.id, vendorPaymentId: pay!.id, vendorBillId: bill.billId, allocatedAmount: 1000 })
+    const ret = await a.postedBilledReturn("4")
+    const id = await a.draftNote(ret.returnLineId, bill.billLineId, "4", "400")
+    const posted = await notes.post(a.owner.id, a.org.id, id)
+    expect(posted.success, JSON.stringify(posted)).toBe(true)
+    if (!posted.success) return
+    expect(posted.data).toMatchObject({ allocatedAmount: "0", unappliedAmount: "400" })
+
+    // Another open bill of the same supplier (inserted directly, like the payment above).
+    const [other] = await db
+      .insert(vendorBills)
+      .values({
+        orgId: a.org.id,
+        number: "BILL-000002",
+        partyId: b!.partyId,
+        invoiceDate: "2026-11-14",
+        dueDate: "2026-11-14",
+        currency: b!.currency,
+        subtotalAmount: 250,
+        taxAmount: 0,
+        totalAmount: 250,
+        status: "POSTED",
+      } as never)
+      .returning()
+
+    const overBill = await notes.apply(a.owner.id, a.org.id, id, { vendorBillId: other!.id, amountMinor: "251" })
+    expect(overBill).toMatchObject({ success: false, error: "SUPPLIER_CREDIT_NOTE_EXCEEDS_BILL_OUTSTANDING" })
+    const applied = await notes.apply(a.owner.id, a.org.id, id, { vendorBillId: other!.id, amountMinor: "250" })
+    expect(applied.success, JSON.stringify(applied)).toBe(true)
+    if (!applied.success) return
+    expect(applied.data).toMatchObject({ allocatedAmount: "250", unappliedAmount: "150" })
+    expect(applied.data.allocations).toEqual([expect.objectContaining({ vendorBillId: other!.id, allocatedAmount: "250" })])
+
+    const overRefund = await notes.refund(a.owner.id, a.org.id, id, { amountMinor: "151", method: "cash", refundDate: "2026-11-16" })
+    expect(overRefund).toMatchObject({ success: false, error: "SUPPLIER_CREDIT_NOTE_EXCEEDS_UNAPPLIED" })
+    const linesBefore = await a.journalLines()
+    const refunded = await notes.refund(a.owner.id, a.org.id, id, { amountMinor: "150", method: "bank", refundDate: "2026-11-16" })
+    expect(refunded.success, JSON.stringify(refunded)).toBe(true)
+    if (!refunded.success) return
+    expect(refunded.data).toMatchObject({ allocatedAmount: "400", unappliedAmount: "0" })
+    expect(await a.journalLines()).toBe(linesBefore + 2)
+
+    const again = await notes.refund(a.owner.id, a.org.id, id, { amountMinor: "1", method: "cash", refundDate: "2026-11-17" })
+    expect(again).toMatchObject({ success: false, error: "SUPPLIER_CREDIT_NOTE_NO_UNAPPLIED" })
+    const reversed = await notes.reverse(a.owner.id, a.org.id, id, { reason: "Supplier withdrew it" })
+    expect(reversed).toMatchObject({ success: false, error: "SUPPLIER_CREDIT_NOTE_SETTLED" })
+  })
+
   it("refuses a credit above the billed value of the credited quantity, and quantity above what was returned", async () => {
     const a = await arrange("fifo")
     const bill = await a.billAll()

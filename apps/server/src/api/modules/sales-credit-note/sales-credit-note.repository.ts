@@ -1,5 +1,5 @@
 import { and, desc, eq, sql } from "drizzle-orm"
-import { customerPaymentAllocations, customerPayments, salesCreditNotes, salesInvoices, type DB, type Tx } from "@avuny/db"
+import { customerPaymentAllocations, customerPayments, journalEntries, journalEntryLines, salesCreditNotes, salesInvoices, type DB, type Tx } from "@avuny/db"
 import { isUniqueViolation } from "../shared/pg-errors.js"
 import type { SalesCreditNoteRepository } from "./sales-credit-note.types.js"
 
@@ -103,7 +103,10 @@ export function createSalesCreditNoteRepository({ db }: { db: DB }): SalesCredit
           )
         )
       const [cn] = await exec
-        .select({ amount: sql<string>`coalesce(sum(${salesCreditNotes.totalAmount}), 0)::text` })
+        .select({
+          amount: sql<string>`coalesce(sum(${salesCreditNotes.totalAmount}), 0)::text`,
+          withheld: sql<string>`coalesce(sum(${salesCreditNotes.withheldAmount}), 0)::text`,
+        })
         .from(salesCreditNotes)
         .where(
           and(
@@ -113,7 +116,45 @@ export function createSalesCreditNoteRepository({ db }: { db: DB }): SalesCredit
             opts.excludeCreditNoteId ? sql`${salesCreditNotes.id} <> ${opts.excludeCreditNoteId}` : undefined
           )
         )
-      return { invoice, paidAmount: Number(pay?.amount ?? 0), creditedAmount: Number(cn?.amount ?? 0) }
+      // Refunds posted against this invoice's credit notes (#968): live customer_refund journals whose
+      // sourceRef is one of the invoice's posted note numbers. Reversed originals and reversals excluded.
+      const [ref] = await exec
+        .select({ amount: sql<string>`coalesce(sum(${journalEntryLines.debit}), 0)::text` })
+        .from(journalEntryLines)
+        .innerJoin(journalEntries, and(eq(journalEntries.orgId, journalEntryLines.orgId), eq(journalEntries.id, journalEntryLines.journalEntryId)))
+        .where(
+          and(
+            eq(journalEntryLines.orgId, orgId),
+            eq(journalEntries.sourceType, "customer_refund"),
+            eq(journalEntries.status, "POSTED"),
+            sql`${journalEntries.reversalOfId} is null`,
+            sql`${journalEntries.sourceRef} in (select ${salesCreditNotes.number} from ${salesCreditNotes} where ${salesCreditNotes.orgId} = ${orgId} and ${salesCreditNotes.salesInvoiceId} = ${invoiceId} and ${salesCreditNotes.status} = 'POSTED')`
+          )
+        )
+      return {
+        invoice,
+        paidAmount: Number(pay?.amount ?? 0),
+        creditedAmount: Number(cn?.amount ?? 0),
+        creditedWithheldAmount: Number(cn?.withheld ?? 0),
+        refundedAmount: Number(ref?.amount ?? 0),
+      }
+    },
+
+    async refundedForNote(orgId, noteNumber, tx) {
+      const [ref] = await ex(tx)
+        .select({ amount: sql<string>`coalesce(sum(${journalEntryLines.debit}), 0)::text` })
+        .from(journalEntryLines)
+        .innerJoin(journalEntries, and(eq(journalEntries.orgId, journalEntryLines.orgId), eq(journalEntries.id, journalEntryLines.journalEntryId)))
+        .where(
+          and(
+            eq(journalEntryLines.orgId, orgId),
+            eq(journalEntries.sourceType, "customer_refund"),
+            eq(journalEntries.sourceRef, noteNumber),
+            eq(journalEntries.status, "POSTED"),
+            sql`${journalEntries.reversalOfId} is null`
+          )
+        )
+      return Number(ref?.amount ?? 0)
     },
   }
 }

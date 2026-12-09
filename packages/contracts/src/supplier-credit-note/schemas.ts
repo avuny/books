@@ -95,6 +95,22 @@ export const UpdateSupplierCreditNoteSchema = z
   .refine((v) => Object.keys(v).length > 0, "At least one field must be provided for update")
 export type UpdateSupplierCreditNoteInput = z.infer<typeof UpdateSupplierCreditNoteSchema>
 
+/** Apply part or all of the unapplied supplier credit to another open bill of the same supplier (#968). */
+export const ApplySupplierCreditNoteSchema = z.object({
+  vendorBillId: id,
+  amountMinor: minorAmount,
+})
+export type ApplySupplierCreditNoteInput = z.infer<typeof ApplySupplierCreditNoteSchema>
+
+/** The supplier pays back part or all of the unapplied credit (#968). */
+export const RefundSupplierCreditNoteSchema = z.object({
+  amountMinor: minorAmount,
+  method: z.enum(["cash", "bank"]),
+  paymentAccountId: id.optional(),
+  refundDate: date,
+})
+export type RefundSupplierCreditNoteInput = z.infer<typeof RefundSupplierCreditNoteSchema>
+
 export const ReverseSupplierCreditNoteSchema = z.object({
   reason: text(SUPPLIER_CREDIT_NOTE_REASON_MAX_LENGTH).min(1, "A reason is required"),
 })
@@ -119,7 +135,7 @@ export const SupplierCreditNoteDtoSchema = z.object({
   /** Withholding reversed by this credit (#972): applied to the withholding payable, never to a bill. */
   withheldAmount: z.string(),
   engineCostAmount: z.string(),
-  /** Part of the total applied to the original bills. */
+  /** Part of the total settled: applied to bills (see allocations) or refunded by the supplier (#968). */
   allocatedAmount: z.string(),
   /** Part of the total neither applied to a bill nor withheld (the bill was already paid): a supplier credit. */
   unappliedAmount: z.string(),

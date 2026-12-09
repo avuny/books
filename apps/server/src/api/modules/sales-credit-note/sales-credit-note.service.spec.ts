@@ -9,10 +9,11 @@ const INV = "22222222-2222-4222-8222-222222222222"
 
 /** Invoice of 114000 minor: net 100000 + 14% VAT 14000. */
 const invoice = (over: Record<string, unknown> = {}, paidAmount = 0, creditedAmount = 0): CreditableInvoice =>
-  ({ invoice: { id: INV, status: "POSTED", partyId: CUSTOMER, customerNameSnapshot: "Acme", totalAmount: 114000, withheldAmount: 0, taxAmount: 14000, currency: "EGP", ...over }, paidAmount, creditedAmount }) as unknown as CreditableInvoice
+  ({ invoice: { id: INV, status: "POSTED", partyId: CUSTOMER, customerNameSnapshot: "Acme", totalAmount: 114000, withheldAmount: 0, taxAmount: 14000, currency: "EGP", ...over }, paidAmount, creditedAmount, creditedWithheldAmount: 0, refundedAmount: 0 }) as unknown as CreditableInvoice
 
 function setup(opts: { allowed?: boolean; invoice?: CreditableInvoice | null; taxReversal?: SalesCreditNoteServiceDeps["taxReversal"] } = {}) {
   const notes = new Map<string, any>()
+  const refunds: { sourceRef: string; amount: number }[] = []
   const found = opts.invoice === undefined ? invoice() : opts.invoice
   const repository = {
     transaction: async (fn: any) => fn({}),
@@ -27,9 +28,22 @@ function setup(opts: { allowed?: boolean; invoice?: CreditableInvoice | null; ta
     list: async () => [...notes.values()],
     updateHeader: async (_o: string, id: string, patch: any) => void Object.assign(notes.get(id), patch),
     deleteById: async (_o: string, id: string) => void notes.delete(id),
-    loadCreditableInvoice: async () => found,
+    loadCreditableInvoice: async (_o: string, _i: string, o: any) => {
+      if (!found) return null
+      const posted = [...notes.values()].filter((n) => n.status === "POSTED" && n.id !== o?.excludeCreditNoteId)
+      return {
+        ...found,
+        creditedAmount: found.creditedAmount + posted.reduce((s, n) => s + n.totalAmount, 0),
+        creditedWithheldAmount: posted.reduce((s, n) => s + (n.withheldAmount ?? 0), 0),
+        refundedAmount: refunds.reduce((s, r) => s + r.amount, 0),
+      }
+    },
+    refundedForNote: async (_o: string, number: string) => refunds.filter((r) => r.sourceRef === number).reduce((s, r) => s + r.amount, 0),
   } as unknown as SalesCreditNoteRepository
-  const postBusinessEvent = vi.fn(async () => ({ success: true, data: { id: "je-1" } }))
+  const postBusinessEvent = vi.fn(async (_a: any, _o: any, event: any) => {
+    if (event?.event === "customer_refund") refunds.push({ sourceRef: event.sourceRef, amount: Number(event.amountMinor) })
+    return { success: true, data: { id: "je-1" } }
+  })
   const reverseJournalEntry = vi.fn(async () => ({ success: true, data: { id: "je-2" } }))
   const deps: SalesCreditNoteServiceDeps = {
     repository,
@@ -65,11 +79,38 @@ describe("sales credit note service", () => {
     }
   })
 
-  it("refuses a credit above what is still owed after payments and credits", async () => {
-    const { service } = setup({ invoice: invoice({}, 100000) })
-    const res = await service.create(ACTOR, ORG, { ...input, amountMinor: "14001" })
+  it("#968: a fully paid invoice can be credited up to its total, never above", async () => {
+    const { service } = setup({ invoice: invoice({}, 114000) })
+    expect((await service.create(ACTOR, ORG, { ...input, amountMinor: "114000" })).success).toBe(true)
+    const res = await service.create(ACTOR, ORG, { ...input, amountMinor: "114001" })
     expect(res.success).toBe(false)
     if (!res.success) expect(res.error).toBe("SALES_CREDIT_NOTE_EXCEEDS_OUTSTANDING")
+  })
+
+  it("#968: refunds a posted credit on a paid invoice, once, and then refuses reversal", async () => {
+    const { service, postBusinessEvent } = setup({ invoice: invoice({}, 114000) })
+    const created = await service.create(ACTOR, ORG, input)
+    if (!created.success) throw new Error("setup")
+    expect((await service.post(ACTOR, ORG, created.data.id)).success).toBe(true)
+    const over = await service.refund(ACTOR, ORG, created.data.id, { amountMinor: "57001", method: "cash", refundDate: "2026-11-27" })
+    expect(over).toMatchObject({ success: false, error: "SALES_CREDIT_NOTE_REFUND_EXCEEDS" })
+    const refunded = await service.refund(ACTOR, ORG, created.data.id, { amountMinor: "57000", method: "bank", refundDate: "2026-11-27" })
+    expect(refunded.success, JSON.stringify(refunded)).toBe(true)
+    const event = (postBusinessEvent.mock.calls.at(-1) as any[])[2]
+    expect(event).toMatchObject({ event: "customer_refund", amountMinor: "57000", method: "bank", sourceRef: "CN-000001", date: "2026-11-27" })
+    const again = await service.refund(ACTOR, ORG, created.data.id, { amountMinor: "1", method: "cash", refundDate: "2026-11-28" })
+    expect(again).toMatchObject({ success: false, error: "SALES_CREDIT_NOTE_NOT_REFUNDABLE" })
+    const reversed = await service.reverse(ACTOR, ORG, created.data.id, { reason: "Issued by mistake" })
+    expect(reversed).toMatchObject({ success: false, error: "SALES_CREDIT_NOTE_REFUNDED" })
+  })
+
+  it("#968: an unpaid invoice credit is not refundable", async () => {
+    const { service } = setup()
+    const created = await service.create(ACTOR, ORG, input)
+    if (!created.success) throw new Error("setup")
+    expect((await service.post(ACTOR, ORG, created.data.id)).success).toBe(true)
+    const res = await service.refund(ACTOR, ORG, created.data.id, { amountMinor: "1", method: "cash", refundDate: "2026-11-27" })
+    expect(res).toMatchObject({ success: false, error: "SALES_CREDIT_NOTE_NOT_REFUNDABLE" })
   })
 
   it("refuses unposted or missing invoices and zero amounts", async () => {
@@ -172,11 +213,11 @@ describe("sales credit note service", () => {
     expect(notes.get(created.data.id).withheldAmount).toBe(5000)
   })
 
-  it("#972: payments settle the receivable share, so a half-paid withheld invoice credits at most half gross", async () => {
+  it("#968: a half-paid withheld invoice credits up to the full gross; the cap is the invoice total", async () => {
     const { service } = setup({ invoice: invoice({ withheldAmount: 5000 }, 54500) })
-    const half = await service.create(ACTOR, ORG, { ...input, amountMinor: "57000" })
-    expect(half.success).toBe(true)
-    const over = await service.create(ACTOR, ORG, { ...input, amountMinor: "57001" })
+    const full = await service.create(ACTOR, ORG, { ...input, amountMinor: "114000" })
+    expect(full.success).toBe(true)
+    const over = await service.create(ACTOR, ORG, { ...input, amountMinor: "114001" })
     expect(over.success).toBe(false)
     if (!over.success) expect(over.error).toBe("SALES_CREDIT_NOTE_EXCEEDS_OUTSTANDING")
   })

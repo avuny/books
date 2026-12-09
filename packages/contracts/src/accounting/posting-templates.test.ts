@@ -284,6 +284,20 @@ describe("payments and advances", () => {
     ])
   })
 
+  it("customer refund: Dr Receivable, Cr Cash/Bank (#968)", () => {
+    expect(shape(template({ event: "customer_refund", amountMinor: "800", method: "bank" }).lines)).toEqual([
+      "Dr ACCOUNTS_RECEIVABLE 800",
+      "Cr BANK 800",
+    ])
+  })
+
+  it("supplier refund: Dr Cash/Bank, Cr Payable (#968)", () => {
+    expect(shape(template({ event: "supplier_refund", amountMinor: "900", method: "cash" }).lines)).toEqual([
+      "Dr CASH 900",
+      "Cr ACCOUNTS_PAYABLE 900",
+    ])
+  })
+
   it("customer advance: Dr Cash/Bank, Cr Customer Advances", () => {
     expect(shape(template({ event: "customer_advance", amountMinor: "300", method: "cash" }).lines)).toEqual([
       "Dr CASH 300",

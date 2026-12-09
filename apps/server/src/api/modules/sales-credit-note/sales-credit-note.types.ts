@@ -21,6 +21,10 @@ export interface CreditableInvoice {
   invoice: SalesInvoice
   paidAmount: number
   creditedAmount: number
+  /** Withholding reversed by the posted credits counted in creditedAmount (#968 refund maths). */
+  creditedWithheldAmount: number
+  /** Customer refunds already posted against this invoice's credit notes (#968). */
+  refundedAmount: number
 }
 
 export interface SalesCreditNoteListFilter {
@@ -40,6 +44,8 @@ export interface SalesCreditNoteRepository {
   deleteById(orgId: string, id: string, tx?: Tx): Promise<void>
   /** `lock` takes a row lock on the invoice so two credits or payments cannot over-settle it concurrently. */
   loadCreditableInvoice(orgId: string, invoiceId: string, opts: { excludeCreditNoteId?: string; lock?: boolean }, tx?: Tx): Promise<CreditableInvoice | null>
+  /** Refunds already posted against one credit note, by its number (#968). */
+  refundedForNote(orgId: string, noteNumber: string, tx?: Tx): Promise<number>
 }
 
 export interface AccountingPort {

@@ -14,4 +14,7 @@ export const salesCreditNoteErrorsHttpMap = {
   SALES_CREDIT_NOTE_POSTING_FAILED: { statusCode: 409, responseMessage: "Posting the credit note failed. Nothing was changed. Please try again" },
   SALES_CREDIT_NOTE_TAX_REJECTED: { statusCode: 409, responseMessage: "The tax of the invoice could not be credited. Nothing was changed. Please try again" },
   SALES_CREDIT_NOTE_NUMBER_TAKEN: { statusCode: 409, responseMessage: "Could not allocate a credit note number. Please try again" },
+  SALES_CREDIT_NOTE_NOT_REFUNDABLE: { statusCode: 409, responseMessage: "Nothing is refundable on this credit note: the invoice was not paid beyond the credit" },
+  SALES_CREDIT_NOTE_REFUND_EXCEEDS: { statusCode: 409, responseMessage: "The refund is more than the refundable amount on this credit note" },
+  SALES_CREDIT_NOTE_REFUNDED: { statusCode: 409, responseMessage: "This credit note was already refunded and cannot be reversed" },
 } as const satisfies Record<SalesCreditNoteErrorCode, ErrorMeta>

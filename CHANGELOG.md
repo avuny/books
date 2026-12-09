@@ -23,6 +23,7 @@
 - Lead disable/re-enable and Sales-disabled flow verified: writes are rejected while CRM is disabled with data retained, re-enabling restores the exact prior state, and the full create → qualify → convert flow works with Sales disabled and creates no Sales document (unit tests pass; route integration tests are written and await a test database).
 ### Fixed
 
+- Unapplied supplier credit is no longer trapped and paid sales invoices can be refunded (#968): a posted supplier credit note's unapplied amount can be applied to another open bill of the same supplier or refunded by the supplier (Dr Cash/Bank, Cr Accounts Payable); sales credit notes can now be issued up to the invoice total on a paid invoice and the overpaid part refunded to the customer (Dr Accounts Receivable, Cr Cash/Bank), with no backdated payment reversal. Refunded notes cannot be reversed.
 - Sales-receipt and POS compensation now surface reversal failures (#973): a failed invoice reversal is reported instead of claiming the invoice was reversed, and a POS sale is never marked COMPENSATED while a posted document could not be reversed.
 
 - Tax liability settlement is now a documented interim process (#975): until a guided settlement event exists, `OUTPUT_TAX` / `WITHHOLDING_TAX_PAYABLE` balances are cleared by manual journal, one entry per tax type, period and payment, with the money leg on the actual cash/bank account selected and the method and reference recorded in the entry description.

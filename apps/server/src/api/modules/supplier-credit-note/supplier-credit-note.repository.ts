@@ -397,5 +397,34 @@ export function createSupplierCreditNoteRepository({ db }: { db: DB }): Supplier
       }
       return out
     },
+
+    async lockNote(orgId, id, tx) {
+      const [row] = await tx
+        .select()
+        .from(supplierCreditNotes)
+        .where(and(eq(supplierCreditNotes.orgId, orgId), eq(supplierCreditNotes.id, id)))
+        .limit(1)
+        .for("update")
+      return row ?? null
+    },
+
+    async loadBillForApply(orgId, billId, tx) {
+      const [row] = await tx
+        .select({ id: vendorBills.id, partyId: vendorBills.partyId, status: vendorBills.status, currency: vendorBills.currency })
+        .from(vendorBills)
+        .where(and(eq(vendorBills.orgId, orgId), eq(vendorBills.id, billId)))
+        .limit(1)
+      return row ?? null
+    },
+
+    async addAllocation(orgId, id, vendorBillId, allocatedAmount, tx) {
+      await tx
+        .insert(supplierCreditNoteAllocations)
+        .values({ orgId, supplierCreditNoteId: id, vendorBillId, allocatedAmount })
+        .onConflictDoUpdate({
+          target: [supplierCreditNoteAllocations.supplierCreditNoteId, supplierCreditNoteAllocations.vendorBillId],
+          set: { allocatedAmount: sql`${supplierCreditNoteAllocations.allocatedAmount} + ${allocatedAmount}` },
+        })
+    },
   }
 }
