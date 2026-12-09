@@ -6,6 +6,8 @@ import { Checkbox } from "@workspace/ui/components/checkbox"
 import { Input } from "@workspace/ui/components/input"
 import { Label } from "@workspace/ui/components/label"
 
+import { MissingLocaleHint } from "./missing-locale"
+
 /**
  * Typed forms for the landing blocks. The fields below mirror the schemas in
  * `@avuny/contracts/platform-admin/site-blocks.ts`; a field the schema does not have cannot be typed
@@ -248,6 +250,7 @@ function FieldInput({
               onChange={(event) => onChange({ ...current, ar: event.target.value })}
             />
           </div>
+          <MissingLocaleHint value={current} />
         </div>
       )
     }

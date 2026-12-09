@@ -5,6 +5,8 @@ import { Button } from "@workspace/ui/components/button"
 import { Input } from "@workspace/ui/components/input"
 import { Label } from "@workspace/ui/components/label"
 
+import { MissingLocaleHint } from "./missing-locale"
+
 /** A localized text field: the two locales the settings document stores, side by side. */
 export function LocalizedField({
   label,
@@ -35,6 +37,7 @@ export function LocalizedField({
           onChange={(event) => onChange({ ...value, ar: event.target.value })}
         />
       </div>
+      <MissingLocaleHint value={value} />
     </div>
   )
 }

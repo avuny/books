@@ -254,6 +254,21 @@ test("capture the back office", async () => {
       // A block form only exists once its row is open, so the run opens the row it needs to show.
       { slug: "site-editor-form", path: `/site/${seededPageId}`, openBlockForm: "hero" },
       { slug: "site-editor-richtext", path: `/site/${seededPageId}`, openBlockForm: "rich_text" },
+      // The missing-locale hint (#158 A8-02). The seeded settings document holds text in both
+      // locales, so the warning only exists once a field is emptied: the run empties the first Arabic
+      // input on the screen and waits for the hint, which is the state the change is about.
+      {
+        slug: "site-settings-missing-locale",
+        path: "/site/settings",
+        action: async (target: Page) => {
+          const arabic = target.locator('input[dir="rtl"]').first()
+          await arabic.fill("", { timeout: READY_TIMEOUT_MS })
+          await target
+            .getByText("No Arabic text yet")
+            .first()
+            .waitFor({ state: "visible", timeout: READY_TIMEOUT_MS })
+        },
+      },
       // The publish panel's three states (#1028). Publishing runs the pre-flight as part of its own
       // path now, so the confirmation, the notice after publishing and a draft the rules refuse are
       // the states the change is about, and none of them exists on a freshly loaded screen.
