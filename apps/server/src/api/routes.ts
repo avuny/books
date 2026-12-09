@@ -187,6 +187,9 @@ app.route("/item", itemRoutes)
 app.route("/itemCategory", itemCategoryRoutes)
 app.route("/lead", leadRoutes)
 app.route("/organizations", navigationRoutes)
+// The workspace screen calls GET /api/organizations/{orgId}/workspace. That path is this mount
+// plus the route's own "/{orgId}/workspace" (get-workspace.route.ts); nothing is mounted at
+// "/workspace", so /api/workspace/{orgId}/workspace answers 404 (#1142).
 app.route("/organizations", workspaceRoutes)
 app.route("/leave", leaveRoutes)
 app.route("/opportunity", opportunityRoutes)
