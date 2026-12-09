@@ -67,6 +67,8 @@ export function OrgSettingsSidebar({ orgId }: { orgId: string }) {
     <SidebarBrand icon={SettingsIcon} label={t("settings.header")} />
   )
 
+  // The capture settled marker (#1157) lives in OrgSettingsLayout, not
+  // here: on mobile this sidebar is an unopened Sheet and never mounts.
   return (
     <AppSidebar
       sections={sections}

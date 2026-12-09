@@ -90,6 +90,18 @@ describe("CreateItemFormSchema", () => {
     ).toBe(false)
   })
 
+  it("attaches the missing-unit failure to the field the create dialog renders (#1121)", () => {
+    const result = CreateItemFormSchema.safeParse(filled)
+    expect(result.success).toBe(false)
+    if (!result.success) {
+      const issue = result.error.issues.find(
+        (i) => i.message === "Choose a unit collection to continue"
+      )
+      // `baseUnitId` has no control in the create dialog, so a message on it renders nowhere.
+      expect(issue?.path).toEqual(["unitCollectionId"])
+    }
+  })
+
   it("requires inventory tracking for batch tracking", () => {
     const res = CreateItemFormSchema.safeParse({
       ...filled,

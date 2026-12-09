@@ -30,7 +30,9 @@ describe("withSchemaDefaults", () => {
       openingCost: "40",
     }) as Record<string, unknown>
     expect(out.isInventoryTracked).toBe(true)
-    expect(out.isBatchTracked).toBe(false)
+    // The batch flag has no schema default any more: the column default (false) covers a row that
+    // does not carry it, and a row that does carry it keeps what the file says.
+    expect(out).not.toHaveProperty("isBatchTracked")
     // The flat opening columns are folded into openingStock by the item prepare step.
     const opening = out.openingStock as { lines: Record<string, unknown>[] }
     expect(opening.lines[0]?.locationId).toBe("33333333-3333-4333-8333-333333333333")

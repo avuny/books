@@ -14,6 +14,6 @@
 | D-TAX-8 | Do social insurance rules live in HR or here | HR for v1, they are not taxes |
 | D-TAX-9 | Replace `feature.tax_rates` by the product module gate, default on for new organizations | Yes |
 | D-TAX-10 | E-invoicing adapter later | Out of v1 |
-| D-TAX-11 | Guided VAT settlement journal | Later phase |
+| D-TAX-11 | Guided VAT settlement journal | Later phase. Until it exists, manual journal is the recorded interim settlement process (`ACCOUNTING.md` section 6, #975): one journal per tax type/period/payment, amounts from the tax reports, money leg on the actual cash/bank account selected, method and reference in the entry description |
 | D-TAX-12 | HR payroll depends softly on `tax` | Yes, payroll income tax unavailable when off |
 | D-TAX-13 | Adoption order M1 to M8 | As in the plan, sales first |
