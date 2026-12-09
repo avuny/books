@@ -60,9 +60,14 @@ test("a typed count is stored as the counted quantity, not as a quantity to remo
   // The option list portals to the document body, so it is not inside the dialog element.
   await page.getByRole("option", { name: catalog.itemName }).first().click()
 
-  // Found by its label, which is the spec's own field name. Before #1190 this input was labelled
-  // with the direction ("Decrease (Shortage)") and the number typed was taken off the stock.
-  const countedInput = dialog.getByLabel(t("fields.countedQuantity"))
+  // Selecting the item appends a blank second row, so two inputs carry the label. Take the first
+  // row by its field name and assert the label beside it, rather than matching on the label alone
+  // and picking the first of two. Before #1190 this input was labelled with the direction
+  // ("Decrease (Shortage)") and the number typed was taken off the stock.
+  const countedInput = dialog.locator('[id="lines.0.countedQuantity"]')
+  await expect(
+    dialog.locator('label[for="lines.0.countedQuantity"]')
+  ).toHaveText(t("fields.countedQuantity"))
   await expect(countedInput).toBeVisible()
   await expect(countedInput).toBeEnabled()
   await countedInput.fill("30")
