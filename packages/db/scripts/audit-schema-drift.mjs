@@ -181,6 +181,29 @@ const COMPARISON_OPS = new Set(["=", "<>", "!=", "<", ">", "<=", ">="])
  * as `> =`. Returns the same array when nothing changed, so the caller can
  * loop to a fixpoint for nesting.
  */
+/**
+ * Whether the `in` at index `i` is the separator of a POSITION(...) call
+ * (`POSITION(x IN y)`), not an IN list. The separator sits one level inside
+ * the POSITION parens; find that enclosing paren and look at the word
+ * before it. Without this, the one-element IN rewrite would turn the
+ * deparsed `POSITION(('--') IN (code))` into `POSITION(('--') = code)`,
+ * mangling a call the snapshot writes as `position('--' in code)`.
+ */
+function isPositionSeparator(tokens, i) {
+  let depth = 0
+  for (let j = i - 1; j >= 0; j--) {
+    const t = tokens[j]
+    if (t.k === "op" && t.v === ")") depth++
+    else if (t.k === "op" && t.v === "(") {
+      if (depth === 0) {
+        return tokens[j - 1] && tokens[j - 1].k === "word" && tokens[j - 1].v === "position"
+      }
+      depth--
+    }
+  }
+  return false
+}
+
 function rewriteExpressionsOnce(tokens) {
   for (let i = 0; i < tokens.length; i++) {
     if (tokens[i].k !== "word" || tokens[i].v !== "between") continue
@@ -296,11 +319,15 @@ function rewriteExpressionsOnce(tokens) {
   // plain equality, so the one-element list and the equality are the same
   // check. A multi-element list is left alone. `x NOT IN (a)` is left alone
   // too: the operand scan stops at the NOT, so there is no operand to
-  // rewrite with.
+  // rewrite with. The `in` of a POSITION(x IN y) call is left alone too
+  // (isPositionSeparator): it is that function's separator, not an IN list.
   for (let i = 0; i < tokens.length; i++) {
     if (tokens[i].k !== "word" || tokens[i].v !== "in") continue
     const open = tokens[i + 1]
     if (!open || open.k !== "op" || open.v !== "(") continue
+    // The `in` of a POSITION(x IN y) call is that function's separator, not
+    // an IN list: leave it alone.
+    if (isPositionSeparator(tokens, i)) continue
     let depth = 0
     let j = i + 2
     let single = true
@@ -383,7 +410,8 @@ function rewriteExpressions(tokens) {
  * - `x IN (...)` is `x = ANY (ARRAY[...])`: Postgres deparses an IN list
  *   against a typed column into the ANY form; a one-element list is a plain
  *   equality instead (`x IN (a)` is `x = a`), which is what Postgres
- *   deparses a single-element IN to;
+ *   deparses a single-element IN to. The `in` of a POSITION(x IN y) call
+ *   is that function's separator, not an IN list, and is left alone;
  * - `LIKE` is Postgres' `~~` (`ILIKE` is `~~*`, with a leading `!` for the
  *   negated forms): the operator spelling is collapsed to the word form;
  * - a string literal that is a JSON document compares by value, not by

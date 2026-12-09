@@ -395,6 +395,27 @@ test("check spelling: a negative quoted number in the SQL equals a bare -1 in th
   )
 })
 
+test("check spelling: position(x in y) in the snapshot equals POSITION((x) IN (y)) in the SQL", () => {
+  expectEqual(
+    checkPair(
+      'position(\'/\' in "widgets"."code") = 0',
+      `CONSTRAINT "ck_widget_score" CHECK ((POSITION(('/'::text) IN (code)) = 0))`,
+    ),
+    "position IN separator vs POSITION",
+  )
+})
+
+test("check spelling: a position value that differs still fails", () => {
+  expectDivergence(
+    checkPair(
+      'position(\'/\' in "widgets"."code") = 0',
+      `CONSTRAINT "ck_widget_score" CHECK ((POSITION(('/'::text) IN (code)) = 1))`,
+    ),
+    "missing-check",
+    "ck_widget_score",
+  )
+})
+
 test("default value: JSON spacing in a jsonb default compares equal", () => {
   expectEqual(
     jsonbDefaultPair('\'{"mode":"NONE"}\'::jsonb', '\'{"mode": "NONE"}\'::jsonb'),
