@@ -97,6 +97,12 @@ jobs:
       # hand-written migration drifting from the schema (#937).
       - run: pnpm --filter @avuny/db db:audit-schema
 
+      # Mutation tests for the audit itself (#945): each test changes the SQL
+      # of a minimal fixture tree and expects the audit to fail with the
+      # right divergence kind, so a comparison that stops working is caught
+      # here rather than by a silent pass on dev.
+      - run: node --test packages/db/scripts/audit-schema-drift.test.mjs
+
   # Four shards, each on its own runner with its own database (#284). The single job spent about 17
   # minutes on 2,296 seconds of test time and sat two and a half minutes under a hard 20-minute
   # cancel, so the fix is less work per job rather than a longer timeout: the limit fired correctly

@@ -1,0 +1,204 @@
+/**
+ * Mutation tests for audit-schema-drift.mjs (#945).
+ *
+ * Each test points the audit at a minimal fixture tree (one migration, one
+ * snapshot, one table) through AUDIT_SCHEMA_DRIFT_DRIZZLE, then either runs
+ * it unchanged (the baseline must pass) or mutates the SQL the way a
+ * hand-written migration could drift from the schema, and expects the audit
+ * to fail with the right divergence kind. The mutation is always on the SQL
+ * side, because the bug class is a migration omitting or changing something
+ * the schema declares.
+ *
+ * Run with `node --test packages/db/scripts/audit-schema-drift.test.mjs`
+ * (also a step in the schema-drift CI job). No repo code is imported here;
+ * the audit runs as a child process, exactly as CI runs it.
+ */
+import { test } from "node:test"
+import assert from "node:assert/strict"
+import { spawnSync } from "node:child_process"
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { dirname, join } from "node:path"
+import { fileURLToPath } from "node:url"
+
+const here = dirname(fileURLToPath(import.meta.url))
+const AUDIT = join(here, "audit-schema-drift.mjs")
+
+const JOURNAL = {
+  version: "7",
+  dialect: "postgresql",
+  entries: [{ idx: 0, version: "7", when: 1700000000000, tag: "0000_test", breakpoints: true }],
+}
+
+// The snapshot, in the drizzle-kit v7 shape the real snapshots use: enum
+// column types are bare names with a typeSchema, check values and partial
+// predicates are table-qualified, expression index columns carry the raw
+// expression with isExpression true.
+const SNAPSHOT = {
+  id: "00000000-0000-0000-0000-000000000000",
+  prevId: null,
+  version: "7",
+  dialect: "postgresql",
+  tables: {
+    "public.widgets": {
+      checkConstraints: {
+        ck_widget_score: { name: "ck_widget_score", value: '"widgets"."score" >= 0' },
+      },
+      columns: {
+        id: { name: "id", type: "uuid", primaryKey: true, notNull: true, default: "gen_random_uuid()" },
+        name: { name: "name", type: "text", primaryKey: false, notNull: true },
+        code: { name: "code", type: "text", primaryKey: false, notNull: true },
+        score: { name: "score", type: "integer", primaryKey: false, notNull: true, default: "0" },
+        status: {
+          name: "status",
+          type: "thing_status",
+          typeSchema: "public",
+          primaryKey: false,
+          notNull: true,
+          default: "'DRAFT'",
+        },
+        tags: { name: "tags", type: "text[]", primaryKey: false, notNull: true, default: "'{}'::text[]" },
+        created_at: { name: "created_at", type: "timestamp", primaryKey: false, notNull: true, default: "now()" },
+      },
+      compositePrimaryKeys: {},
+      foreignKeys: {},
+      indexes: {
+        ux_widget_org_code: {
+          columns: [
+            { asc: true, expression: "name", isExpression: false, nulls: "last" },
+            { asc: true, expression: 'lower("code")', isExpression: true, nulls: "last" },
+          ],
+          concurrently: false,
+          isUnique: true,
+          method: "btree",
+          name: "ux_widget_org_code",
+          with: {},
+        },
+        ix_widget_active_name: {
+          columns: [{ asc: true, expression: "name", isExpression: false, nulls: "last" }],
+          concurrently: false,
+          isUnique: false,
+          method: "btree",
+          name: "ix_widget_active_name",
+          where: '"widgets"."status" = \'ACTIVE\'',
+          with: {},
+        },
+        ix_widget_tags: {
+          columns: [{ asc: true, expression: "tags", isExpression: false, nulls: "last" }],
+          concurrently: false,
+          isUnique: false,
+          method: "gin",
+          name: "ix_widget_tags",
+          with: {},
+        },
+      },
+      isRLSEnabled: false,
+      name: "widgets",
+      policies: {},
+      schema: "public",
+      uniqueConstraints: {},
+    },
+  },
+  enums: {
+    "public.thing_status": { name: "thing_status", schema: "public", values: ["DRAFT", "ACTIVE", "RETIRED"] },
+  },
+  schemas: {},
+  sequences: {},
+  roles: {},
+  policies: {},
+  views: {},
+  _meta: { columns: {}, schemas: {}, tables: {} },
+}
+
+const SQL = `CREATE TYPE "public"."thing_status" AS ENUM('DRAFT', 'ACTIVE', 'RETIRED');
+--> statement-breakpoint
+CREATE TABLE "widgets" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"name" text NOT NULL,
+	"code" text NOT NULL,
+	"score" integer DEFAULT 0 NOT NULL,
+	"status" "public"."thing_status" DEFAULT 'DRAFT' NOT NULL,
+	"tags" text[] DEFAULT '{}'::text[] NOT NULL,
+	"created_at" timestamp DEFAULT now() NOT NULL,
+	CONSTRAINT "ck_widget_score" CHECK ("score" >= 0)
+);
+--> statement-breakpoint
+CREATE UNIQUE INDEX "ux_widget_org_code" ON "widgets" USING btree ("name", lower("code"));
+--> statement-breakpoint
+CREATE INDEX "ix_widget_active_name" ON "widgets" USING btree ("name") WHERE "status" = 'ACTIVE';
+--> statement-breakpoint
+CREATE INDEX "ix_widget_tags" ON "widgets" USING gin ("tags");
+`
+
+/** Write the fixture tree to a temp dir, run the audit against it, clean up. */
+function runAudit(sql) {
+  const dir = mkdtempSync(join(tmpdir(), "audit-schema-drift-"))
+  try {
+    const drizzle = join(dir, "drizzle")
+    const meta = join(drizzle, "meta")
+    mkdirSync(meta, { recursive: true })
+    writeFileSync(join(meta, "_journal.json"), JSON.stringify(JOURNAL))
+    writeFileSync(join(meta, "0000_snapshot.json"), JSON.stringify(SNAPSHOT))
+    writeFileSync(join(drizzle, "0000_test.sql"), sql)
+    const result = spawnSync(process.execPath, [AUDIT], {
+      env: { ...process.env, AUDIT_SCHEMA_DRIFT_DRIZZLE: drizzle },
+      encoding: "utf8",
+      timeout: 120_000,
+    })
+    return { status: result.status, stdout: result.stdout || "", stderr: result.stderr || "" }
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+/** Replace exactly the drifted fragment; fail loudly if it is not there. */
+function mutate(from, to) {
+  assert.ok(SQL.includes(from), "fixture SQL no longer contains " + JSON.stringify(from))
+  return SQL.replace(from, to)
+}
+
+/** The audit must fail, naming the kind and the object that drifted. */
+function expectDivergence(result, kind, name) {
+  assert.notEqual(result.status, 0, "audit should have failed but exited 0:\n" + result.stdout + result.stderr)
+  assert.ok(result.stdout.includes("[" + kind + "]"), "expected [" + kind + "] in:\n" + result.stdout)
+  assert.ok(result.stdout.includes(name), "expected " + name + " in:\n" + result.stdout)
+}
+
+test("baseline: the fixture SQL matches the fixture snapshot", () => {
+  const result = runAudit(SQL)
+  assert.equal(result.status, 0, "baseline audit failed:\n" + result.stdout + result.stderr)
+  assert.ok(result.stdout.includes("compared 1 tables"), "fixture was not read:\n" + result.stdout)
+  assert.ok(result.stdout.includes("no divergences between the migrations and the schema"))
+})
+
+test("default value: score default 0 changed to 1 in the SQL", () => {
+  expectDivergence(runAudit(mutate("DEFAULT 0 NOT NULL", "DEFAULT 1 NOT NULL")), "default-value", "score")
+})
+
+test("index method: gin index on tags rewritten as btree in the SQL", () => {
+  expectDivergence(runAudit(mutate('USING gin ("tags")', 'USING btree ("tags")')), "index-method", "ix_widget_tags")
+})
+
+test("index predicate: partial index WHERE ACTIVE changed to RETIRED in the SQL", () => {
+  expectDivergence(
+    runAudit(mutate(`WHERE "status" = 'ACTIVE'`, `WHERE "status" = 'RETIRED'`)),
+    "index-predicate",
+    "ix_widget_active_name",
+  )
+})
+
+test("expression index: lower(code) changed to lower(name) in the SQL", () => {
+  expectDivergence(runAudit(mutate('lower("code")', 'lower("name")')), "missing-index", "ux_widget_org_code")
+})
+
+test("check constraint: score >= 0 changed to score >= 18 in the SQL", () => {
+  expectDivergence(runAudit(mutate('CHECK ("score" >= 0)', 'CHECK ("score" >= 18)')), "missing-check", "ck_widget_score")
+})
+
+test("enum values: RETIRED omitted from the enum in the SQL", () => {
+  expectDivergence(
+    runAudit(mutate("AS ENUM('DRAFT', 'ACTIVE', 'RETIRED')", "AS ENUM('DRAFT', 'ACTIVE')")),
+    "enum-values",
+    "thing_status",
+  )
+})

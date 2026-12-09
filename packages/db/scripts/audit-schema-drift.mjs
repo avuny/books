@@ -10,21 +10,33 @@
  * What is compared, both directions, per table:
  *
  * - tables: present on both sides
- * - columns: presence, type, nullability, and whether a default exists at all
+ * - columns: presence, type, nullability, and default values (normalised, see below)
  * - primary keys: the ordered column list
  * - unique constraints: the column set
  * - foreign keys: local columns, referenced table, referenced columns, ON DELETE and ON UPDATE
- * - indexes that are not backing a primary key or unique constraint: ordered columns, uniqueness
+ * - indexes that are not backing a primary key or unique constraint: the ordered key
+ *   (plain columns and expression text interleaved), uniqueness, access method
+ *   (btree/gin) and partial-index predicate
+ * - check constraints: the normalised expression
+ *
+ * What is compared globally:
+ *
+ * - enums: the name and the ordered values
  *
  * What is deliberately not compared, and why, so the scope is not read as wider than it is:
  *
- * - default *values* (a default's presence is compared, not its expression), because the snapshot
- *   and Postgres spell the same default differently often enough that a textual comparison would
- *   fail on correct trees; this is the largest hole and is tracked in #945
- * - index method (btree/hash/gin) and partial-index predicates, for the same reason: the predicate
- *   text is not comparable without a normaliser; tracked in #945
- * - expression indexes are matched by name only, on both sides; tracked in #945
- * - check constraints and enums; tracked in #945
+ * - index sort direction and nulls ordering on index columns, RLS policies, index
+ *   storage parameters (`with`) and `concurrently`: build or policy options, not
+ *   schema; not in #945
+ * - `ARRAY[...]` literals are not rewritten to `'{...}'` by the normaliser: no such
+ *   default exists in the tree (the observed array defaults are `'{}'::type[]`,
+ *   which cast-stripping covers)
+ *
+ * The comparisons run on the whole journal, so a change here is proven against
+ * the real tree by the schema-drift job going green on the PR: that run is the
+ * zero-false-positives proof on `dev` at landing. The mutation tests in
+ * audit-schema-drift.test.mjs cover each comparison by changing the SQL of a
+ * minimal fixture tree and expecting the audit to fail with the right kind.
  *
  * Run with `pnpm --filter @avuny/db db:audit-schema`. Exits non-zero on any divergence.
  */
@@ -34,8 +46,10 @@ import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 
 const here = dirname(fileURLToPath(import.meta.url))
-const DRIZZLE = join(here, "..", "drizzle")
-const META = join(DRIZZLE, "meta")
+// Overridable for the mutation tests (audit-schema-drift.test.mjs), which point
+// the audit at a minimal fixture tree instead of the real one.
+const DRIZZLE = process.env.AUDIT_SCHEMA_DRIFT_DRIZZLE || join(here, "..", "drizzle")
+const META = process.env.AUDIT_SCHEMA_DRIFT_META || join(DRIZZLE, "meta")
 
 const journal = JSON.parse(readFileSync(join(META, "_journal.json"), "utf8"))
 const snapshots = readdirSync(META).filter((f) => f.endsWith("_snapshot.json")).sort()
@@ -57,6 +71,234 @@ function normalizeType(type) {
   s = s.replace(/\(([^)]*)\)/g, (_, inner) => "(" + inner.replace(/\s+/g, "") + ")")
   s = s.replace(/^(timestamp|time)\(([^)]*)\)$/, "$1($2) without time zone")
   return s
+}
+
+// Multi-word type names, longest first, for cast-stripping in normalizeExpression.
+const TYPE_PHRASES = [
+  ["timestamp", "with", "time", "zone"],
+  ["timestamp", "without", "time", "zone"],
+  ["time", "with", "time", "zone"],
+  ["time", "without", "time", "zone"],
+  ["double", "precision"],
+  ["character", "varying"],
+  ["bit", "varying"],
+]
+
+/**
+ * Compare expressions across the two spellings of the same value: the Drizzle
+ * snapshot and Postgres' own deparse (pg_get_expr / pg_get_constraintdef).
+ *
+ * The spellings differ systematically, never in meaning, so both sides are
+ * normalised to one form:
+ * - case is folded outside string literals (Postgres deparses `FALSE` as
+ *   `false`, the snapshot writes `False`; partial predicates differ the same way);
+ * - casts are dropped (`'DRAFT'::public.journal_entry_status` is the same
+ *   default as `'DRAFT'`; the column type is compared separately);
+ * - table qualifiers are dropped (`"roles"."name"` and `name` are the same
+ *   column here: every compared expression belongs to one table);
+ * - a quoted number is the same default as the bare number (`'0'` and `0`);
+ * - `CURRENT_TIMESTAMP` is `now()`;
+ * - grouping parentheses are dropped and only function-call parentheses are
+ *   kept (the snapshot and Postgres parenthesise the same expression
+ *   differently: `((a BETWEEN b AND c))` against `a BETWEEN b AND c`);
+ * - the `CHECK (...)` wrapper from pg_get_constraintdef is dropped.
+ *
+ * String literals are never touched: their case and contents are the value.
+ * What it deliberately does not do is rewrite `ARRAY[...]` literals (see the
+ * header); the observed array defaults are `'{}'::type[]`, which
+ * cast-stripping covers.
+ */
+function normalizeExpression(value) {
+  if (value === undefined || value === null) return ""
+  const input = String(value)
+  const tokens = []
+  let i = 0
+  while (i < input.length) {
+    const ch = input[i]
+    if (ch === "'") {
+      let j = i + 1
+      while (j < input.length) {
+        if (input[j] === "'") {
+          if (input[j + 1] === "'") { j += 2; continue }
+          break
+        }
+        j++
+      }
+      const end = j < input.length ? j + 1 : input.length
+      tokens.push({ k: "str", v: input.slice(i, end) })
+      i = end
+    } else if (ch === '"') {
+      const j = input.indexOf('"', i + 1)
+      const end = j === -1 ? input.length - 1 : j
+      const inner = input.slice(i + 1, end).toLowerCase()
+      tokens.push({ k: "id", v: /^[a-z_][a-z0-9_]*$/.test(inner) ? inner : '"' + inner + '"' })
+      i = end + 1
+    } else if (/[A-Za-z_]/.test(ch)) {
+      let j = i + 1
+      while (j < input.length && /[A-Za-z0-9_]/.test(input[j])) j++
+      tokens.push({ k: "word", v: input.slice(i, j).toLowerCase() })
+      i = j
+    } else if (/[0-9]/.test(ch)) {
+      let j = i + 1
+      while (j < input.length && /[0-9]/.test(input[j])) j++
+      if (input[j] === "." && /[0-9]/.test(input[j + 1] || "")) {
+        j++
+        while (j < input.length && /[0-9]/.test(input[j])) j++
+      }
+      tokens.push({ k: "num", v: input.slice(i, j) })
+      i = j
+    } else if (/\s/.test(ch)) {
+      i++
+    } else if (input.startsWith("::", i)) {
+      tokens.push({ k: "cast", v: "::" })
+      i += 2
+    } else {
+      tokens.push({ k: "op", v: ch })
+      i++
+    }
+  }
+
+  // pg_get_constraintdef wraps the expression in CHECK (...); drop the word,
+  // the paren rule below drops its parentheses.
+  if (tokens[0] && tokens[0].k === "word" && tokens[0].v === "check") tokens.shift()
+
+  const out = []
+  for (let t = 0; t < tokens.length; t++) {
+    const tok = tokens[t]
+    // CURRENT_TIMESTAMP is now().
+    if (tok.k === "word" && tok.v === "current_timestamp") {
+      out.push({ k: "word", v: "now" }, { k: "op", v: "(" }, { k: "op", v: ")" })
+      continue
+    }
+    // A quoted number is the same default as the bare number ('0' and 0).
+    if (tok.k === "str" && /^'-?\d+(\.\d+)?'$/.test(tok.v)) {
+      out.push({ k: "num", v: tok.v.slice(1, -1) })
+      continue
+    }
+    // Casts are dropped: the column type is compared separately.
+    if (tok.k === "cast") {
+      let j = t + 1
+      let consumedName = false
+      // Optional schema qualifier: public.type
+      if (tokens[j] && (tokens[j].k === "word" || tokens[j].k === "id") &&
+          tokens[j + 1] && tokens[j + 1].k === "op" && tokens[j + 1].v === "." &&
+          tokens[j + 2] && (tokens[j + 2].k === "word" || tokens[j + 2].k === "id")) {
+        j += 3
+        consumedName = true
+      }
+      // Multi-word type name, longest first.
+      for (const phrase of TYPE_PHRASES) {
+        if (phrase.every((w, k) => tokens[j + k] && tokens[j + k].k === "word" && tokens[j + k].v === w)) {
+          j += phrase.length
+          consumedName = true
+          break
+        }
+      }
+      // Single-word type name.
+      if (!consumedName && tokens[j] && tokens[j].k === "word") {
+        j++
+        consumedName = true
+      }
+      // Optional (args), e.g. numeric(18, 6) or character varying(10).
+      if (tokens[j] && tokens[j].k === "op" && tokens[j].v === "(") {
+        let depth = 0
+        while (j < tokens.length) {
+          if (tokens[j].k === "op" && tokens[j].v === "(") depth++
+          if (tokens[j].k === "op" && tokens[j].v === ")") {
+            depth--
+            j++
+            if (depth === 0) break
+            continue
+          }
+          j++
+        }
+      }
+      // Optional with/without time zone (timestamp(3) with time zone).
+      if (tokens[j] && tokens[j].k === "word" && (tokens[j].v === "with" || tokens[j].v === "without") &&
+          tokens[j + 1] && tokens[j + 1].k === "word" && tokens[j + 1].v === "time" &&
+          tokens[j + 2] && tokens[j + 2].k === "word" && tokens[j + 2].v === "zone") {
+        j += 3
+      }
+      // Optional [] suffixes, e.g. text[].
+      while (tokens[j] && tokens[j].k === "op" && tokens[j].v === "[" &&
+             tokens[j + 1] && tokens[j + 1].k === "op" && tokens[j + 1].v === "]") {
+        j += 2
+      }
+      t = j - 1
+      continue
+    }
+    out.push(tok)
+  }
+
+  // Table qualifiers are dropped: every compared expression belongs to one table.
+  const qualified = []
+  for (let t = 0; t < out.length; t++) {
+    const tok = out[t]
+    if ((tok.k === "word" || tok.k === "id") &&
+        out[t + 1] && out[t + 1].k === "op" && out[t + 1].v === "." &&
+        out[t + 2] && (out[t + 2].k === "word" || out[t + 2].k === "id")) {
+      t++
+      continue
+    }
+    qualified.push(tok)
+  }
+
+  // Grouping parentheses are dropped; only function-call parentheses are kept.
+  const kept = []
+  const stack = []
+  for (const tok of qualified) {
+    if (tok.k === "op" && tok.v === "(") {
+      const prev = kept[kept.length - 1]
+      const isCall = Boolean(prev && (prev.k === "word" || prev.k === "id"))
+      stack.push(isCall)
+      if (isCall) kept.push(tok)
+    } else if (tok.k === "op" && tok.v === ")") {
+      if (stack.pop()) kept.push(tok)
+    } else {
+      kept.push(tok)
+    }
+  }
+
+  return kept.map((tok) => tok.v).join(" ").trim()
+}
+
+/** Split a comma-separated expression list on top-level commas only. */
+function splitTopLevel(value) {
+  const parts = []
+  let depth = 0
+  let inStr = false
+  let cur = ""
+  for (let i = 0; i < value.length; i++) {
+    const ch = value[i]
+    if (inStr) {
+      cur += ch
+      if (ch === "'") {
+        if (value[i + 1] === "'") { cur += value[i + 1]; i++ }
+        else inStr = false
+      }
+    } else if (ch === "'") {
+      inStr = true
+      cur += ch
+    } else if (ch === '"') {
+      const j = value.indexOf('"', i + 1)
+      const end = j === -1 ? value.length : j + 1
+      cur += value.slice(i, end)
+      i = end - 1
+    } else if (ch === "(") {
+      depth++
+      cur += ch
+    } else if (ch === ")") {
+      depth--
+      cur += ch
+    } else if (ch === "," && depth === 0) {
+      parts.push(cur)
+      cur = ""
+    } else {
+      cur += ch
+    }
+  }
+  if (cur.trim() !== "") parts.push(cur)
+  return parts
 }
 
 const db = new PGlite()
@@ -105,13 +347,28 @@ const constraintIndexes = new Set((await db.query(`
   where contype in ('p', 'u', 'x') and connamespace = 'public'::regnamespace`)).rows.map((r) => r.idx))
 const indexes = (await db.query(`
   select c.relname as tbl, i.relname as name, ix.indkey::int2[] as keys, ix.indisunique as uniq,
+         am.amname as method, pg_get_expr(ix.indpred, ix.indrelid) as pred,
+         pg_get_expr(ix.indexprs, ix.indrelid) as exprs,
          (select array_agg(a.attname order by k.ord) from unnest(ix.indkey::int2[]) with ordinality k(attnum, ord)
             join pg_attribute a on a.attrelid = c.oid and a.attnum = k.attnum) as cols
   from pg_index ix
   join pg_class i on i.oid = ix.indexrelid
   join pg_class c on c.oid = ix.indrelid
+  join pg_am am on am.oid = i.relam
   join pg_namespace n on n.oid = c.relnamespace
   where n.nspname = 'public' and c.relkind = 'r'`)).rows
+const checks = (await db.query(`
+  select c.relname as tbl, con.conname as name, pg_get_constraintdef(con.oid) as def
+  from pg_constraint con
+  join pg_class c on c.oid = con.conrelid
+  join pg_namespace n on n.oid = c.relnamespace
+  where n.nspname = 'public' and con.contype = 'c'`)).rows
+const enums = (await db.query(`
+  select t.typname as name,
+         (select array_agg(e.enumlabel order by e.enumsortorder) from pg_enum e where e.enumtypid = t.oid) as vals
+  from pg_type t
+  join pg_namespace n on n.oid = t.typnamespace
+  where n.nspname = 'public' and t.typtype = 'e'`)).rows
 
 const fkAction = { a: "no action", r: "restrict", c: "cascade", n: "set null", d: "set default" }
 
@@ -128,16 +385,39 @@ for (const row of constraints) {
 const dbIndexes = {}
 for (const row of indexes) {
   if (constraintIndexes.has(row.name)) continue
-  ;(dbIndexes[row.tbl] ||= []).push({ ...row, hasExpression: row.keys.includes(0) })
+  ;(dbIndexes[row.tbl] ||= []).push(row)
 }
-
-const indexColumns = (index) =>
-  (index.columns || [])
-    .map((c) => (typeof c === "string" ? c : c.isExpression ? null : c.expression))
-    .filter(Boolean)
-    .join(",")
+const dbChecks = {}
+for (const row of checks) (dbChecks[row.tbl] ||= []).push(row)
+const dbEnums = {}
+for (const row of enums) dbEnums[row.name] = row.vals || []
 
 const sortedColumns = (list) => (list || []).slice().sort().join(",")
+
+/**
+ * The ordered key of an index as the snapshot declares it: plain columns by
+ * name, expression columns by their normalised expression text.
+ */
+const snapshotIndexKey = (index) =>
+  (index.columns || []).map((c) => {
+    if (typeof c === "string") return c.toLowerCase()
+    if (c.isExpression) return normalizeExpression(c.expression)
+    return String(c.expression ?? "").toLowerCase()
+  })
+
+/**
+ * The ordered key of an index as the database has it: plain columns from
+ * indkey, expression columns from indexprs interleaved in key order.
+ */
+const dbIndexKey = (row) => {
+  const exprs = row.exprs ? splitTopLevel(row.exprs) : []
+  let plain = 0
+  let expr = 0
+  return (row.keys || []).map((attnum) => {
+    if (attnum === 0) return normalizeExpression(exprs[expr++] ?? "")
+    return String((row.cols || [])[plain++] ?? "").toLowerCase()
+  })
+}
 
 const divergences = []
 const add = (table, kind, detail) => divergences.push({ table, kind, detail })
@@ -168,6 +448,10 @@ for (const [table, definition] of Object.entries(snapshotTables)) {
     const serial = /serial/.test(String(column.type))
     if (!serial && (column.default === undefined) !== (actual.def === null)) {
       add(table, "default", name + ": schema default=" + column.default + ", database default=" + actual.def)
+    } else if (!serial && column.default !== undefined && actual.def !== null) {
+      if (normalizeExpression(column.default) !== normalizeExpression(actual.def)) {
+        add(table, "default-value", name + ": schema default=" + column.default + ", database default=" + actual.def)
+      }
     }
   }
   for (const name of Object.keys(tableColumns)) {
@@ -230,40 +514,90 @@ for (const [table, definition] of Object.entries(snapshotTables)) {
     }
   }
 
-  // Indexes that do not back a primary key or a unique constraint: ordered columns and uniqueness.
-  const declaredIndexes = Object.values(definition.indexes || {})
-  const actualIndexes = dbIndexes[table] || []
-  for (const index of declaredIndexes) {
-    const hasExpression = (index.columns || []).some((c) => c.isExpression)
-    const cols = indexColumns(index)
-    const found = hasExpression
-      ? actualIndexes.some((a) => a.name === index.name)
-      : actualIndexes.some(
-          (a) =>
-            !a.hasExpression &&
-            (a.cols || []).join(",") === cols &&
-            Boolean(a.uniq) === Boolean(index.isUnique)
-        )
-    if (!found) {
-      add(table, "missing-index",
-        (hasExpression ? index.name + " (expression index, matched by name)" : "(" + cols + ")" + (index.isUnique ? " unique" : "")) +
-        " is declared in the schema and absent from the migrations")
+  // Check constraints: the normalised expression, both directions. Names are
+  // not compared, like unique constraints.
+  const declaredChecks = Object.values(definition.checkConstraints || {})
+  const actualChecks = dbChecks[table] || []
+  const usedChecks = new Set()
+  for (const chk of declaredChecks) {
+    const value = normalizeExpression(chk.value)
+    const found = actualChecks.findIndex((a, i) => !usedChecks.has(i) && normalizeExpression(a.def) === value)
+    if (found === -1) {
+      add(table, "missing-check", (chk.name || "?") + " " + (chk.value || "") + " is declared in the schema and absent from the migrations")
+    } else {
+      usedChecks.add(found)
     }
   }
-  for (const index of actualIndexes) {
-    if (index.hasExpression) continue
-    const cols = (index.cols || []).join(",")
-    const found = declaredIndexes.some(
-      (d) =>
-        !(d.columns || []).some((c) => c.isExpression) &&
-        indexColumns(d) === cols &&
-        Boolean(d.isUnique) === Boolean(index.uniq)
-    )
-    if (!found) add(table, "extra-index", "(" + cols + ")" + (index.uniq ? " unique" : "") + " exists in the migrations and not in the schema")
+  for (let i = 0; i < actualChecks.length; i++) {
+    if (!usedChecks.has(i)) {
+      add(table, "extra-check", (actualChecks[i].name || "?") + " " + (actualChecks[i].def || "") + " exists in the migrations and not in the schema")
+    }
+  }
+
+  // Indexes that do not back a primary key or a unique constraint: the ordered
+  // key first, then uniqueness, access method and partial predicate as
+  // attributes of the matched index. Names are not compared.
+  const declaredIndexes = Object.values(definition.indexes || {})
+  const actualIndexes = dbIndexes[table] || []
+  const usedIndexes = new Set()
+  for (const index of declaredIndexes) {
+    const key = snapshotIndexKey(index).join("\n")
+    const found = actualIndexes.findIndex((a, i) => !usedIndexes.has(i) && dbIndexKey(a).join("\n") === key)
+    if (found === -1) {
+      const cols = snapshotIndexKey(index).join(", ")
+      add(table, "missing-index",
+        (index.name || "?") + " (" + cols + ")" + (index.isUnique ? " unique" : "") +
+        " method " + (index.method || "btree") +
+        (index.where ? " where " + index.where : "") +
+        " is declared in the schema and absent from the migrations")
+      continue
+    }
+    usedIndexes.add(found)
+    const a = actualIndexes[found]
+    if (Boolean(a.uniq) !== Boolean(index.isUnique)) {
+      add(table, "index-uniqueness", (index.name || "?") + ": schema unique=" + Boolean(index.isUnique) + ", database unique=" + Boolean(a.uniq))
+    }
+    const schemaMethod = String(index.method || "btree").toLowerCase()
+    const actualMethod = String(a.method || "btree").toLowerCase()
+    if (schemaMethod !== actualMethod) {
+      add(table, "index-method", (index.name || "?") + ": schema method=" + schemaMethod + ", database method=" + actualMethod)
+    }
+    const schemaPred = index.where ? normalizeExpression(index.where) : null
+    const actualPred = a.pred ? normalizeExpression(a.pred) : null
+    if (schemaPred !== actualPred) {
+      add(table, "index-predicate", (index.name || "?") + ": schema where=" + (index.where || "none") + ", database where=" + (a.pred || "none"))
+    }
+  }
+  for (let i = 0; i < actualIndexes.length; i++) {
+    if (!usedIndexes.has(i)) {
+      const a = actualIndexes[i]
+      const cols = dbIndexKey(a).join(", ")
+      add(table, "extra-index",
+        (a.name || "?") + " (" + cols + ")" + (a.uniq ? " unique" : "") +
+        " method " + (a.method || "btree") + (a.pred ? " where " + a.pred : "") +
+        " exists in the migrations and not in the schema")
+    }
   }
 }
 for (const table of Object.keys(dbColumns)) {
   if (!(table in snapshotTables)) add(table, "extra-table", "created by the migrations and not declared in the schema")
+}
+
+// Enums: the name and the ordered values, both directions.
+const snapshotEnums = {}
+for (const [key, value] of Object.entries(snapshot.enums || {})) snapshotEnums[key.replace(/^public\./, "")] = value
+for (const [name, en] of Object.entries(snapshotEnums)) {
+  const actual = dbEnums[name]
+  if (!actual) {
+    add(name, "missing-enum", "declared in the schema, no enum type is created by the migrations")
+    continue
+  }
+  if ((en.values || []).join("\n") !== (actual || []).join("\n")) {
+    add(name, "enum-values", "schema (" + (en.values || []).join(", ") + "), database (" + (actual || []).join(", ") + ")")
+  }
+}
+for (const name of Object.keys(dbEnums)) {
+  if (!(name in snapshotEnums)) add(name, "extra-enum", "created by the migrations and not declared in the schema")
 }
 
 console.log(
