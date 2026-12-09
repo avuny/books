@@ -144,8 +144,10 @@ export const CreateItemFormSchema = ItemFormShape.refine(batchNeedsTracking, {
   .refine(
     (v) => (v.baseUnitId === undefined) !== (v.unitCollectionId === undefined),
     {
-      message: "Choose either a base unit or a unit collection",
-      path: ["baseUnitId"],
+      // The create dialog has no base-unit control, so a message on `baseUnitId` renders
+      // nowhere and Next looks broken: attach it to the field the user can see (#1121).
+      message: "Choose a unit collection to continue",
+      path: ["unitCollectionId"],
     }
   )
   .refine(
