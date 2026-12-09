@@ -182,8 +182,8 @@ describe("sales-return routes (integration)", { timeout: 120_000 }, () => {
               allowNegativeStock: false,
               openingStock: {
                 lines: [
-                  { quantity: "3", cost: unitCost, batch: { number: `C1-${tag}` } },
-                  { quantity: "3", cost: unitCost, batch: { number: `C2-${tag}` } },
+                  { locationId: bin.id, quantity: "3", cost: unitCost, batch: { number: `C1-${tag}` } },
+                  { locationId: bin.id, quantity: "3", cost: unitCost, batch: { number: `C2-${tag}` } },
                 ],
               },
             },
