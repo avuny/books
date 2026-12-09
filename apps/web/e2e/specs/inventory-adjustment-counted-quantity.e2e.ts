@@ -40,40 +40,31 @@ test("a typed count is stored as the counted quantity, not as a quantity to remo
   const catalog = await seedCatalog(page.request, account, org.id)
   const orgPath = `/inventoryAdjustment/organizations/${org.id}`
 
-  // The item the catalog seeds has 50 on hand and is batch tracked, so the line has to name the
-  // batch the stock came in on.
-  const batches = await call<{ items: { id: string; batchNumber: string }[] }>(
-    page.request,
-    account,
-    "GET",
-    `/batch/organizations/${org.id}/batches?itemId=${catalog.itemId}`
-  )
-  const batch = batches.items[0]
-  if (!batch) throw new Error(`the seeded item ${catalog.itemName} has no batch`)
-
   await page.goto(`/organization/${org.id}/inventory-adjustments`)
   await page.getByRole("button", { name: t("list.newButton") }).click()
 
   const dialog = page.getByRole("dialog")
   await expect(dialog).toBeVisible()
 
-  // A shortage reason: the count is below the system quantity, so the difference is negative and
-  // the server requires a DECREASE reason for it.
-  await dialog.locator('[id="reasonId"]').click()
-  await page.getByRole("option", { name: /shortage/i }).first().click()
+  // The form opens on a shortage, which is the case in the issue: a count below the system
+  // quantity. Clicking it anyway keeps the reason list and the direction in step.
+  await dialog
+    .getByRole("button", { name: t("labels.direction.DECREASE") })
+    .click()
 
-  const itemSearch = dialog.getByPlaceholder(t("fields.item.placeholder"))
+  // The catalog helper leaves 50 of the item on hand in the warehouse it creates. The item is not
+  // batch tracked, so the line is just item, location, unit and the count.
+  const itemSearch = dialog.getByRole("combobox", { name: t("fields.item") })
   await itemSearch.click()
   await itemSearch.fill(catalog.itemName)
+  // The option list portals to the document body, so it is not inside the dialog element.
   await page.getByRole("option", { name: catalog.itemName }).first().click()
-
-  await dialog.locator('[id="lines.0.batchId"]').click()
-  await page.getByRole("option", { name: batch.batchNumber }).first().click()
 
   // Found by its label, which is the spec's own field name. Before #1190 this input was labelled
   // with the direction ("Decrease (Shortage)") and the number typed was taken off the stock.
   const countedInput = dialog.getByLabel(t("fields.countedQuantity"))
   await expect(countedInput).toBeVisible()
+  await expect(countedInput).toBeEnabled()
   await countedInput.fill("30")
 
   await dialog.getByRole("button", { name: t("create.saveDraft") }).click()
@@ -83,7 +74,7 @@ test("a typed count is stored as the counted quantity, not as a quantity to remo
     page.request,
     account,
     "GET",
-    `${orgPath}/inventory-adjustments?limit=5`
+    `${orgPath}/inventory-adjustments`
   )
   const created = list.items[0]
   if (!created) throw new Error("the saved draft is not in the adjustment list")
@@ -104,14 +95,18 @@ test("a typed count is stored as the counted quantity, not as a quantity to remo
   expect(Number(line.systemQuantityBase)).toBe(50)
   expect(Number(line.quantityDeltaBase)).toBe(-20)
 
-  await call(page.request, account, "POST", `${orgPath}/inventory-adjustments/${created.id}/confirm`)
+  await call(
+    page.request,
+    account,
+    "POST",
+    `${orgPath}/inventory-adjustments/${created.id}/confirm`
+  )
 
   const query = new URLSearchParams({
     warehouseId: catalog.warehouseId,
     itemId: catalog.itemId,
     locationId: catalog.locationId,
     unitId: catalog.unitId,
-    batchId: batch.id,
   })
   const snapshot = await call<StockSnapshot>(
     page.request,
