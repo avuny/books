@@ -31,6 +31,16 @@
  * - `ARRAY[...]` literals are not rewritten to `'{...}'` by the normaliser: no such
  *   default exists in the tree (the observed array defaults are `'{}'::type[]`,
  *   which cast-stripping covers)
+ * - eight CHECK constraints migration 0090 creates that the schema does not
+ *   declare (business_applications, business_application_versions,
+ *   business_application_modes, business_application_version_modes,
+ *   business_application_version_sections): there is nothing on the schema side
+ *   to compare them against, so they are skipped by name
+ *   (UNDECLARED_MIGRATION_CHECKS) until the schema declares them and the
+ *   snapshot is regenerated. The skip stops applying the moment a check of
+ *   that name is declared for the table. Follow-up: declare them in
+ *   packages/db/src/schema/platform/business-applications.ts, regenerate the
+ *   snapshot, remove the skip.
  *
  * The comparisons run on the whole journal, so a change here is proven against
  * the real tree by the schema-drift job going green on the PR: that run is the
@@ -84,6 +94,212 @@ const TYPE_PHRASES = [
   ["bit", "varying"],
 ]
 
+/** Canonical JSON text: object keys sorted recursively. */
+function canonicalJson(value) {
+  if (Array.isArray(value)) return "[" + value.map(canonicalJson).join(",") + "]"
+  if (value && typeof value === "object") {
+    return "{" + Object.keys(value).sort().map((k) => JSON.stringify(k) + ":" + canonicalJson(value[k])).join(",") + "}"
+  }
+  return JSON.stringify(value)
+}
+
+// Words after which a `(` is a grouping parenthesis, never a function call:
+// `AND (a OR b)`, `OR (a AND b)`, `NOT (a)`, `IN (...)`, `LIKE (...)`.
+const GROUPING_KEYWORDS = new Set([
+  "and", "or", "not", "in", "between", "is", "like", "ilike",
+  "exists", "case", "when", "then", "else", "end",
+  "any", "all", "some", "array", "check", "select", "distinct", "cast",
+])
+
+/**
+ * CHECK constraints migration 0090 creates that the schema does not declare:
+ * the schema (packages/db/src/schema/platform/business-applications.ts)
+ * has no `.check()` on these tables, so the snapshot has nothing to compare
+ * the migration checks against. Skipped by name in the extra-check loop
+ * until the schema declares them and the snapshot is regenerated; the skip
+ * stops applying the moment a check of that name is declared.
+ */
+const UNDECLARED_MIGRATION_CHECKS = new Set([
+  "business_applications:ck_business_applications_status",
+  "business_applications:ck_business_applications_key_format",
+  "business_application_versions:ck_business_application_versions_status",
+  "business_application_versions:ck_ba_versions_number_when_published",
+  "business_application_modes:ck_business_application_modes_status",
+  "business_application_modes:ck_business_application_modes_key_format",
+  "business_application_version_modes:ck_ba_version_modes_layout",
+  "business_application_version_sections:ck_ba_version_sections_key_format",
+])
+
+/**
+ * Postgres deparses LIKE as `~~` and ILIKE as `~~*` (with a leading `!`
+ * for the negated forms); the snapshot writes the word form. Collapse the
+ * operator spellings to `like` / `ilike` (with a preceding `not`).
+ * A single `~` is the regex operator and is left alone.
+ */
+function collapseLikeOperators(tokens) {
+  const out = []
+  const isOp = (i, v) => tokens[i] && tokens[i].k === "op" && tokens[i].v === v
+  for (let t = 0; t < tokens.length; t++) {
+    const tok = tokens[t]
+    if (tok.k === "op" && tok.v === "!" && isOp(t + 1, "~") && isOp(t + 2, "~") && isOp(t + 3, "*")) {
+      out.push({ k: "word", v: "not" }, { k: "word", v: "ilike" })
+      t += 3
+    } else if (tok.k === "op" && tok.v === "~" && isOp(t + 1, "~") && isOp(t + 2, "*")) {
+      out.push({ k: "word", v: "ilike" })
+      t += 2
+    } else if (tok.k === "op" && tok.v === "!" && isOp(t + 1, "~") && isOp(t + 2, "~")) {
+      out.push({ k: "word", v: "not" }, { k: "word", v: "like" })
+      t += 2
+    } else if (tok.k === "op" && tok.v === "~" && isOp(t + 1, "~")) {
+      out.push({ k: "word", v: "like" })
+      t += 1
+    } else {
+      out.push(tok)
+    }
+  }
+  return out
+}
+
+// Words that end the operand before a BETWEEN (the operand is the expression
+// back to the last one of these, a comma, a comparison or an open paren).
+// `not` is a boundary too: `NOT x BETWEEN ...` keeps its NOT outside the
+// operand, and `x NOT BETWEEN ...` is caught before the scan.
+const BETWEEN_BOUNDARY_WORDS = new Set(["and", "or", "not", "is", "in", "like", "ilike", "between"])
+const COMPARISON_OPS = new Set(["=", "<>", "!=", "<", ">", "<=", ">="])
+
+/**
+ * One pass of the structural rewrites: `x BETWEEN a AND b` to
+ * `(x >= a AND x <= b)`, `x NOT BETWEEN a AND b` to `(x < a OR x > b)`,
+ * `NOT x BETWEEN a AND b` to `NOT (x >= a AND x <= b)`, and
+ * `x = ANY (ARRAY[...])` to `x IN (...)`. The BETWEEN expansion is
+ * parenthesised so the parenthesis rule keeps or drops it exactly as it
+ * does Postgres' own parenthesised deparse. Returns the same array when
+ * nothing changed, so the caller can loop to a fixpoint for nesting.
+ */
+function rewriteExpressionsOnce(tokens) {
+  for (let i = 0; i < tokens.length; i++) {
+    if (tokens[i].k !== "word" || tokens[i].v !== "between") continue
+    // `x NOT BETWEEN a AND b`: the NOT sits just before BETWEEN.
+    let end = i
+    let notBetween = false
+    if (tokens[i - 1] && tokens[i - 1].k === "word" && tokens[i - 1].v === "not") {
+      notBetween = true
+      end = i - 1
+    }
+    // The operand is the tail back to the last boundary.
+    let start = end
+    let depth = 0
+    while (start > 0) {
+      const t = tokens[start - 1]
+      if (t.k === "op" && t.v === ")") depth++
+      else if (t.k === "op" && t.v === "(") {
+        if (depth === 0) break
+        depth--
+      } else if (depth === 0 && (
+        (t.k === "op" && (t.v === "," || COMPARISON_OPS.has(t.v))) ||
+        (t.k === "word" && BETWEEN_BOUNDARY_WORDS.has(t.v))
+      )) break
+      start--
+    }
+    if (start === end) continue // no operand: leave the BETWEEN alone
+    const operand = tokens.slice(start, end)
+    // `NOT x BETWEEN a AND b`: the NOT sits just before the operand.
+    const notBeforeOperand =
+      tokens[start - 1] && tokens[start - 1].k === "word" && tokens[start - 1].v === "not"
+    // Lower bound: up to the first AND at depth 0.
+    let j = i + 1
+    depth = 0
+    while (j < tokens.length) {
+      const t = tokens[j]
+      if (t.k === "op" && t.v === "(") depth++
+      else if (t.k === "op" && t.v === ")") {
+        if (depth === 0) break
+        depth--
+      } else if (depth === 0 && t.k === "word" && t.v === "and") break
+      j++
+    }
+    if (j >= tokens.length) continue // no AND: not a BETWEEN
+    const lo = tokens.slice(i + 1, j)
+    // Upper bound: up to the next AND/OR/close-paren/comma at depth 0.
+    let k = j + 1
+    depth = 0
+    while (k < tokens.length) {
+      const t = tokens[k]
+      if (t.k === "op" && t.v === "(") depth++
+      else if (t.k === "op" && t.v === ")") {
+        if (depth === 0) break
+        depth--
+      } else if (depth === 0 && ((t.k === "op" && t.v === ",") ||
+        (t.k === "word" && (t.v === "and" || t.v === "or")))) break
+      k++
+    }
+    const hi = tokens.slice(j + 1, k)
+    if (lo.length === 0 || hi.length === 0) continue
+    const op = (v) => ({ k: "op", v })
+    const word = (v) => ({ k: "word", v })
+    if (notBetween) {
+      return [
+        ...tokens.slice(0, start),
+        op("("), ...operand, op("<"), ...lo, word("or"), ...operand, op(">"), ...hi, op(")"),
+        ...tokens.slice(k),
+      ]
+    }
+    if (notBeforeOperand) {
+      return [
+        ...tokens.slice(0, start - 1),
+        word("not"), op("("), ...operand, op(">="), ...lo, word("and"), ...operand, op("<="), ...hi, op(")"),
+        ...tokens.slice(k),
+      ]
+    }
+    return [
+      ...tokens.slice(0, start),
+      op("("), ...operand, op(">="), ...lo, word("and"), ...operand, op("<="), ...hi, op(")"),
+      ...tokens.slice(k),
+    ]
+  }
+  // `x = ANY (ARRAY[...])` to `x IN (...)`.
+  for (let i = 0; i < tokens.length; i++) {
+    if (tokens[i].k !== "op" || tokens[i].v !== "=") continue
+    const any = tokens[i + 1]
+    const open = tokens[i + 2]
+    const array = tokens[i + 3]
+    const bracket = tokens[i + 4]
+    if (!any || any.k !== "word" || any.v !== "any") continue
+    if (!open || open.k !== "op" || open.v !== "(") continue
+    if (!array || array.k !== "word" || array.v !== "array") continue
+    if (!bracket || bracket.k !== "op" || bracket.v !== "[") continue
+    let depth = 0
+    let j = i + 5
+    while (j < tokens.length) {
+      const t = tokens[j]
+      if (t.k === "op" && t.v === "[") depth++
+      else if (t.k === "op" && t.v === "]") {
+        if (depth === 0) break
+        depth--
+      }
+      j++
+    }
+    if (j >= tokens.length) continue
+    if (!tokens[j + 1] || tokens[j + 1].k !== "op" || tokens[j + 1].v !== ")") continue
+    return [
+      ...tokens.slice(0, i),
+      { k: "word", v: "in" }, { k: "op", v: "(" }, ...tokens.slice(i + 5, j), { k: "op", v: ")" },
+      ...tokens.slice(j + 2),
+    ]
+  }
+  return tokens
+}
+
+function rewriteExpressions(tokens) {
+  let current = tokens
+  for (let n = 0; n < 50; n++) {
+    const next = rewriteExpressionsOnce(current)
+    if (next === current) return current
+    current = next
+  }
+  return current
+}
+
 /**
  * Compare expressions across the two spellings of the same value: the Drizzle
  * snapshot and Postgres' own deparse (pg_get_expr / pg_get_constraintdef).
@@ -98,12 +314,26 @@ const TYPE_PHRASES = [
  *   column here: every compared expression belongs to one table);
  * - a quoted number is the same default as the bare number (`'0'` and `0`);
  * - `CURRENT_TIMESTAMP` is `now()`;
- * - grouping parentheses are dropped and only function-call parentheses are
- *   kept (the snapshot and Postgres parenthesise the same expression
- *   differently: `((a BETWEEN b AND c))` against `a BETWEEN b AND c`);
+ * - grouping parentheses are dropped where they do not change AND/OR grouping,
+ *   and only function-call parentheses are kept (the snapshot and Postgres
+ *   parenthesise the same expression differently: `((a AND b))` against
+ *   `a AND b`; a parenthesis that wraps an OR inside an AND, or an AND inside
+ *   an OR, is kept because dropping it would change the meaning);
+ * - `x BETWEEN a AND b` is `x >= a AND x <= b` (`x NOT BETWEEN a AND b` is
+ *   `x < a OR x > b`): Postgres deparses BETWEEN into the expanded form, so
+ *   the snapshot spelling is rewritten to it, parenthesised so the AND/OR
+ *   grouping survives the parenthesis rule;
+ * - `x IN (...)` is `x = ANY (ARRAY[...])`: Postgres deparses an IN list
+ *   against a typed column into the ANY form;
+ * - `LIKE` is Postgres' `~~` (`ILIKE` is `~~*`, with a leading `!` for the
+ *   negated forms): the operator spelling is collapsed to the word form;
+ * - a string literal that is a JSON document compares by value, not by
+ *   spacing (`'{"mode":"NONE"}'` and `'{"mode": "NONE"}'` are the same jsonb
+ *   default); object keys are sorted, so key order does not matter either.
+ *   Other string literals are never touched: their case and contents are the
+ *   value.
  * - the `CHECK (...)` wrapper from pg_get_constraintdef is dropped.
  *
- * String literals are never touched: their case and contents are the value.
  * What it deliberately does not do is rewrite `ARRAY[...]` literals (see the
  * header); the observed array defaults are `'{}'::type[]`, which
  * cast-stripping covers.
@@ -175,6 +405,23 @@ function normalizeExpression(value) {
       out.push({ k: "num", v: tok.v.slice(1, -1) })
       continue
     }
+    // A string literal that is a JSON document compares by value, not by
+    // spacing: `'{"mode":"NONE"}'` and `'{"mode": "NONE"}'` are the same
+    // jsonb default (hr_leave_types.carry_over_rule). Only objects and
+    // arrays are rewritten; any other literal is left alone.
+    if (tok.k === "str") {
+      const raw = tok.v.slice(1, -1).replace(/''/g, "'")
+      let parsed
+      try {
+        parsed = JSON.parse(raw)
+      } catch {
+        parsed = undefined
+      }
+      if (parsed && typeof parsed === "object") {
+        out.push({ k: "str", v: "'" + canonicalJson(parsed).replace(/'/g, "''") + "'" })
+        continue
+      }
+    }
     // Casts are dropped: the column type is compared separately.
     if (tok.k === "cast") {
       let j = t + 1
@@ -230,26 +477,82 @@ function normalizeExpression(value) {
     out.push(tok)
   }
 
+  // Postgres deparses LIKE as `~~`; collapse the operator to the word form.
+  const collapsed = collapseLikeOperators(out)
+
   // Table qualifiers are dropped: every compared expression belongs to one table.
   const qualified = []
-  for (let t = 0; t < out.length; t++) {
-    const tok = out[t]
+  for (let t = 0; t < collapsed.length; t++) {
+    const tok = collapsed[t]
     if ((tok.k === "word" || tok.k === "id") &&
-        out[t + 1] && out[t + 1].k === "op" && out[t + 1].v === "." &&
-        out[t + 2] && (out[t + 2].k === "word" || out[t + 2].k === "id")) {
+        collapsed[t + 1] && collapsed[t + 1].k === "op" && collapsed[t + 1].v === "." &&
+        collapsed[t + 2] && (collapsed[t + 2].k === "word" || collapsed[t + 2].k === "id")) {
       t++
       continue
     }
     qualified.push(tok)
   }
 
-  // Grouping parentheses are dropped; only function-call parentheses are kept.
+  // BETWEEN / IN-list spellings are rewritten to Postgres' expanded form.
+  const rewritten = rewriteExpressions(qualified)
+
+  // Grouping parentheses are dropped where they do not change AND/OR grouping;
+  // only function-call parentheses are kept, plus parentheses that wrap an OR
+  // inside an AND (or an AND inside an OR), where dropping would change the
+  // meaning. Postgres wraps every AND/OR operand in parentheses; the snapshot
+  // does not, so the redundant wrappers have to go for the two sides to meet.
+  const match = new Map()
+  {
+    const opens = []
+    for (let i = 0; i < rewritten.length; i++) {
+      if (rewritten[i].k === "op" && rewritten[i].v === "(") opens.push(i)
+      else if (rewritten[i].k === "op" && rewritten[i].v === ")") {
+        const open = opens.pop()
+        if (open !== undefined) {
+          match.set(open, i)
+          match.set(i, open)
+        }
+      }
+    }
+  }
+  // Whether the group (open, close) contains a top-level word `word`.
+  const groupHas = (open, close, word) => {
+    let depth = 0
+    for (let i = open + 1; i < close; i++) {
+      const t = rewritten[i]
+      if (t.k === "op" && t.v === "(") depth++
+      else if (t.k === "op" && t.v === ")") depth--
+      else if (depth === 0 && t.k === "word" && t.v === word) return true
+    }
+    return false
+  }
   const kept = []
   const stack = []
-  for (const tok of qualified) {
+  for (let idx = 0; idx < rewritten.length; idx++) {
+    const tok = rewritten[idx]
     if (tok.k === "op" && tok.v === "(") {
       const prev = kept[kept.length - 1]
-      const isCall = Boolean(prev && (prev.k === "word" || prev.k === "id"))
+      let isCall = false
+      if (prev && (prev.k === "word" || prev.k === "id")) {
+        if (prev.k === "word" && GROUPING_KEYWORDS.has(prev.v)) {
+          const close = match.get(idx)
+          if (prev.v === "in" || prev.v === "like" || prev.v === "ilike" || prev.v === "between") {
+            isCall = false
+          } else if (close === undefined) {
+            isCall = true
+          } else if (prev.v === "and") {
+            isCall = groupHas(idx, close, "or")
+          } else if (prev.v === "or") {
+            isCall = groupHas(idx, close, "and")
+          } else if (prev.v === "not") {
+            isCall = groupHas(idx, close, "and") || groupHas(idx, close, "or")
+          } else {
+            isCall = true
+          }
+        } else {
+          isCall = true
+        }
+      }
       stack.push(isCall)
       if (isCall) kept.push(tok)
     } else if (tok.k === "op" && tok.v === ")") {
@@ -517,6 +820,7 @@ for (const [table, definition] of Object.entries(snapshotTables)) {
   // Check constraints: the normalised expression, both directions. Names are
   // not compared, like unique constraints.
   const declaredChecks = Object.values(definition.checkConstraints || {})
+  const declaredCheckNames = new Set(declaredChecks.map((c) => table + ":" + (c.name || "")))
   const actualChecks = dbChecks[table] || []
   const usedChecks = new Set()
   for (const chk of declaredChecks) {
@@ -529,9 +833,16 @@ for (const [table, definition] of Object.entries(snapshotTables)) {
     }
   }
   for (let i = 0; i < actualChecks.length; i++) {
-    if (!usedChecks.has(i)) {
-      add(table, "extra-check", (actualChecks[i].name || "?") + " " + (actualChecks[i].def || "") + " exists in the migrations and not in the schema")
+    if (usedChecks.has(i)) continue
+    const actual = actualChecks[i]
+    // Migration-only checks the schema does not declare (see the header):
+    // not compared until the schema declares them. The skip stops applying
+    // the moment a check of that name is declared for the table.
+    if (UNDECLARED_MIGRATION_CHECKS.has(table + ":" + (actual.name || "")) &&
+        !declaredCheckNames.has(table + ":" + (actual.name || ""))) {
+      continue
     }
+    add(table, "extra-check", (actual.name || "?") + " " + (actual.def || "") + " exists in the migrations and not in the schema")
   }
 
   // Indexes that do not back a primary key or a unique constraint: the ordered

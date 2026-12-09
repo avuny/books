@@ -131,14 +131,14 @@ CREATE INDEX "ix_widget_tags" ON "widgets" USING gin ("tags");
 `
 
 /** Write the fixture tree to a temp dir, run the audit against it, clean up. */
-function runAudit(sql) {
+function runAudit(sql, snapshot = SNAPSHOT) {
   const dir = mkdtempSync(join(tmpdir(), "audit-schema-drift-"))
   try {
     const drizzle = join(dir, "drizzle")
     const meta = join(drizzle, "meta")
     mkdirSync(meta, { recursive: true })
     writeFileSync(join(meta, "_journal.json"), JSON.stringify(JOURNAL))
-    writeFileSync(join(meta, "0000_snapshot.json"), JSON.stringify(SNAPSHOT))
+    writeFileSync(join(meta, "0000_snapshot.json"), JSON.stringify(snapshot))
     writeFileSync(join(drizzle, "0000_test.sql"), sql)
     const result = spawnSync(process.execPath, [AUDIT], {
       env: { ...process.env, AUDIT_SCHEMA_DRIFT_DRIZZLE: drizzle },
@@ -162,6 +162,75 @@ function expectDivergence(result, kind, name) {
   assert.notEqual(result.status, 0, "audit should have failed but exited 0:\n" + result.stdout + result.stderr)
   assert.ok(result.stdout.includes("[" + kind + "]"), "expected [" + kind + "] in:\n" + result.stdout)
   assert.ok(result.stdout.includes(name), "expected " + name + " in:\n" + result.stdout)
+}
+
+/** The audit must pass: the two spellings compare equal. */
+function expectEqual(result, label) {
+  assert.equal(result.status, 0, label + " should compare equal but the audit failed:\n" + result.stdout + result.stderr)
+}
+
+/**
+ * Replace the fixture check on both sides: the snapshot gets
+ * `snapshotValue`, the SQL gets `sqlFragment`. Returns the audit result.
+ * Used for the spelling pairs the normaliser must treat as equal — the
+ * snapshot writes one spelling, Postgres deparses the other.
+ */
+function checkPair(snapshotValue, sqlFragment) {
+  const snapshot = structuredClone(SNAPSHOT)
+  snapshot.tables["public.widgets"].checkConstraints.ck_widget_score.value = snapshotValue
+  const sql = SQL.replace('CONSTRAINT "ck_widget_score" CHECK ("score" >= 0)', sqlFragment)
+  assert.ok(sql !== SQL, "fixture SQL no longer contains the widget score check")
+  return runAudit(sql, snapshot)
+}
+
+/** Add a jsonb column whose default is the same JSON with different spacing on each side. */
+function jsonbDefaultPair(snapshotDefault, sqlDefault) {
+  const snapshot = structuredClone(SNAPSHOT)
+  snapshot.tables["public.widgets"].columns.meta = {
+    name: "meta", type: "jsonb", primaryKey: false, notNull: true, default: snapshotDefault,
+  }
+  const sql = SQL.replace(
+    '"created_at" timestamp DEFAULT now() NOT NULL,',
+    '"created_at" timestamp DEFAULT now() NOT NULL,\n\t"meta" jsonb DEFAULT ' + sqlDefault + ' NOT NULL,',
+  )
+  assert.ok(sql !== SQL, "fixture SQL no longer contains the created_at column")
+  return runAudit(sql, snapshot)
+}
+
+/**
+ * A minimal business_applications table whose checks exist only in the SQL,
+ * mirroring migration 0090: the schema declares no checks for the table,
+ * so the audit skips those two by name (UNDECLARED_MIGRATION_CHECKS).
+ */
+function businessApplicationsPair() {
+  const snapshot = structuredClone(SNAPSHOT)
+  snapshot.tables["public.business_applications"] = {
+    checkConstraints: {},
+    columns: {
+      id: { name: "id", type: "uuid", primaryKey: true, notNull: true, default: "gen_random_uuid()" },
+      key: { name: "key", type: "text", primaryKey: false, notNull: true },
+      status: { name: "status", type: "text", primaryKey: false, notNull: true, default: "'active'" },
+    },
+    compositePrimaryKeys: {},
+    foreignKeys: {},
+    indexes: {},
+    isRLSEnabled: false,
+    name: "business_applications",
+    policies: {},
+    schema: "public",
+    uniqueConstraints: {},
+  }
+  const sql = SQL + `
+--> statement-breakpoint
+CREATE TABLE "business_applications" (
+\t"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+\t"key" text NOT NULL,
+\t"status" text DEFAULT 'active' NOT NULL,
+\tCONSTRAINT "ck_business_applications_status" CHECK (status IN ('active', 'archived', 'retired')),
+\tCONSTRAINT "ck_business_applications_key_format" CHECK (key ~ '^[a-z][a-z0-9-]*$')
+);
+`
+  return runAudit(sql, snapshot)
 }
 
 test("baseline: the fixture SQL matches the fixture snapshot", () => {
@@ -200,5 +269,121 @@ test("enum values: RETIRED omitted from the enum in the SQL", () => {
     runAudit(mutate("AS ENUM('DRAFT', 'ACTIVE', 'RETIRED')", "AS ENUM('DRAFT', 'ACTIVE')")),
     "enum-values",
     "thing_status",
+  )
+})
+
+test("check spelling: BETWEEN in the snapshot equals >= AND <= in the SQL", () => {
+  expectEqual(
+    checkPair(
+      'char_length("widgets"."name") between 1 and 100',
+      `CONSTRAINT "ck_widget_score" CHECK ((char_length(name) >= 1) AND (char_length(name) <= 100))`,
+    ),
+    "BETWEEN vs >= AND <=",
+  )
+})
+
+test("check spelling: BETWEEN bounds that differ still fail", () => {
+  expectDivergence(
+    checkPair(
+      'char_length("widgets"."name") between 1 and 100',
+      `CONSTRAINT "ck_widget_score" CHECK ((char_length(name) >= 1) AND (char_length(name) <= 99))`,
+    ),
+    "missing-check",
+    "ck_widget_score",
+  )
+})
+
+test("check spelling: IN in the snapshot equals = ANY (ARRAY[...]) in the SQL", () => {
+  expectEqual(
+    checkPair(
+      '"widgets"."status" in (\'DRAFT\', \'ACTIVE\')',
+      `CONSTRAINT "ck_widget_score" CHECK (status = ANY (ARRAY['DRAFT'::thing_status, 'ACTIVE'::thing_status]))`,
+    ),
+    "IN vs = ANY (ARRAY[...])",
+  )
+})
+
+test("check spelling: an IN element that differs still fails", () => {
+  expectDivergence(
+    checkPair(
+      '"widgets"."status" in (\'DRAFT\', \'ACTIVE\')',
+      `CONSTRAINT "ck_widget_score" CHECK (status = ANY (ARRAY['DRAFT'::thing_status]))`,
+    ),
+    "missing-check",
+    "ck_widget_score",
+  )
+})
+
+test("check spelling: LIKE in the snapshot equals ~~ in the SQL", () => {
+  expectEqual(
+    checkPair(
+      '"widgets"."code" like \'W-%\'',
+      `CONSTRAINT "ck_widget_score" CHECK (code ~~ 'W-%'::text)`,
+    ),
+    "LIKE vs ~~",
+  )
+})
+
+test("check spelling: table-qualified columns and grouping parentheses around IS NULL compare equal", () => {
+  expectEqual(
+    checkPair(
+      '("widgets"."name" is not null and "widgets"."score" >= 0)',
+      `CONSTRAINT "ck_widget_score" CHECK (((name IS NOT NULL) AND (score >= 0)))`,
+    ),
+    "qualified columns and IS NULL parentheses",
+  )
+})
+
+test("check spelling: COALESCE with numeric casts compares equal", () => {
+  expectEqual(
+    checkPair(
+      'COALESCE("widgets"."score", 0) >= 0',
+      `CONSTRAINT "ck_widget_score" CHECK ((COALESCE(score, (0)::numeric) >= (0)::numeric))`,
+    ),
+    "COALESCE with (0)::numeric",
+  )
+})
+
+test("check spelling: a regex ~ with a cast compares equal", () => {
+  expectEqual(
+    checkPair(
+      '"widgets"."code" ~ \'^[A-Z]+$\'',
+      `CONSTRAINT "ck_widget_score" CHECK ((code ~ '^[A-Z]+$'::text))`,
+    ),
+    "regex ~ with a cast",
+  )
+})
+
+test("check spelling: NOT BETWEEN in the snapshot equals < OR > in the SQL", () => {
+  expectEqual(
+    checkPair(
+      '"widgets"."score" not between 18 and 65',
+      `CONSTRAINT "ck_widget_score" CHECK ((score < 18) OR (score > 65))`,
+    ),
+    "NOT BETWEEN vs < OR >",
+  )
+})
+
+test("default value: JSON spacing in a jsonb default compares equal", () => {
+  expectEqual(
+    jsonbDefaultPair('\'{"mode":"NONE"}\'::jsonb', '\'{"mode": "NONE"}\'::jsonb'),
+    "JSON default spacing",
+  )
+})
+
+test("check exclusion: migration-only checks the schema does not declare are skipped by name", () => {
+  const result = businessApplicationsPair()
+  assert.equal(result.status, 0, "excluded checks should not fail the audit:\n" + result.stdout + result.stderr)
+  assert.ok(result.stdout.includes("compared 2 tables"), "fixture was not read:\n" + result.stdout)
+})
+
+test("check exclusion: a migration-only check on another table still fails", () => {
+  expectDivergence(
+    runAudit(mutate(
+      'CONSTRAINT "ck_widget_score" CHECK ("score" >= 0)',
+      'CONSTRAINT "ck_widget_score" CHECK ("score" >= 0),\n\tCONSTRAINT "ck_widget_extra" CHECK ("score" < 100)',
+    )),
+    "extra-check",
+    "ck_widget_extra",
   )
 })
