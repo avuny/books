@@ -699,7 +699,7 @@ export function createTaxService(deps: TaxServiceDeps) {
    */
   async function previewLineReversal(
     orgId: string,
-    input: { originalType: TaxDocumentType; shares: readonly { key: string; originalId: string; lineId: string; originalNetMinor: bigint; creditNetMinor: bigint }[] },
+    input: { originalType: TaxDocumentType; shares: readonly { key: string; originalId: string; lineId: string; originalNetMinor: bigint; creditNetMinor: bigint; priorCreditNetMinor?: bigint; priorCreditedTaxMinor?: bigint }[] },
     tx?: Tx
   ): Promise<
     Result<
@@ -713,6 +713,8 @@ export function createTaxService(deps: TaxServiceDeps) {
     const lines = new Map<string, { recoverableMinor: bigint; nonRecoverableMinor: bigint; withheldMinor: bigint }>()
     const rows: { lineId: string; position: number; taxCodeId: string; rateVersionId: string | null; rateBps: number; behavior: TaxBehavior; baseMinor: bigint; taxMinor: bigint; recoverable: boolean }[] = []
     const byDoc = new Map<string, Awaited<ReturnType<typeof repo.listTaxLines>>>()
+    // Shares of one line in a single preview accumulate, so cumulative rounding spans the whole note.
+    const inCall = new Map<string, { net: bigint; tax: bigint }>()
     for (const share of input.shares) {
       if (!byDoc.has(share.originalId)) byDoc.set(share.originalId, await repo.listTaxLines(orgId, input.originalType, share.originalId, tx))
       const original = (byDoc.get(share.originalId) ?? []).filter((r) => r.lineId === share.lineId)
@@ -730,8 +732,14 @@ export function createTaxService(deps: TaxServiceDeps) {
           recoverable: o.recoverable,
         })),
         share.originalNetMinor,
-        share.creditNetMinor
+        share.creditNetMinor,
+        {
+          priorCreditNetMinor: (share.priorCreditNetMinor ?? 0n) + (inCall.get(`${share.originalId}:${share.lineId}`)?.net ?? 0n),
+          priorCreditedTaxMinor: (share.priorCreditedTaxMinor ?? 0n) + (inCall.get(`${share.originalId}:${share.lineId}`)?.tax ?? 0n),
+        }
       )
+      const acc = inCall.get(`${share.originalId}:${share.lineId}`) ?? { net: 0n, tax: 0n }
+      inCall.set(`${share.originalId}:${share.lineId}`, { net: acc.net + share.creditNetMinor, tax: acc.tax + r.recoverableMinor + r.nonRecoverableMinor })
       const prior = lines.get(share.key) ?? { recoverableMinor: 0n, nonRecoverableMinor: 0n, withheldMinor: 0n }
       lines.set(share.key, {
         recoverableMinor: prior.recoverableMinor + r.recoverableMinor,
