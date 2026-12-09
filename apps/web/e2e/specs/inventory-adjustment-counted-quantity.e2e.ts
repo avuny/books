@@ -62,8 +62,31 @@ test("a typed count is stored as the counted quantity, not as a quantity to remo
     "GET",
     `/batch/organizations/${org.id}/batches?itemId=${catalog.itemId}`
   )
-  const batch = batches.items[0]
-  if (!batch) throw new Error(`the seeded item ${catalog.itemName} has no batch`)
+  // The item can hold more than one batch and the opening stock sits in one of them, so ask the
+  // snapshot which batch actually holds the 50 rather than taking the first in the list: a line on
+  // an empty batch has a system quantity of 0 and no shortage to post.
+  const snapshotQuery = (batchId: string) =>
+    new URLSearchParams({
+      warehouseId: catalog.warehouseId,
+      itemId: catalog.itemId,
+      locationId: catalog.locationId,
+      unitId: catalog.unitId,
+      batchId,
+    }).toString()
+  let batch: { id: string; batchNumber: string } | undefined
+  for (const candidate of batches.items) {
+    const held = await call<StockSnapshot>(
+      page.request,
+      account,
+      "GET",
+      `${orgPath}/inventory-adjustments/snapshot?${snapshotQuery(candidate.id)}`
+    )
+    if (Number(held.systemQuantitySelectedUnit) > 0) {
+      batch = candidate
+      break
+    }
+  }
+  if (!batch) throw new Error(`no batch of ${catalog.itemName} holds stock`)
 
   const itemSearch = dialog.getByRole("combobox", { name: t("fields.item") })
   await itemSearch.click()
@@ -140,17 +163,11 @@ test("a typed count is stored as the counted quantity, not as a quantity to remo
     `${orgPath}/inventory-adjustments/${created.id}/confirm`
   )
 
-  const query = new URLSearchParams({
-    warehouseId: catalog.warehouseId,
-    itemId: catalog.itemId,
-    locationId: catalog.locationId,
-    unitId: catalog.unitId,
-  })
   const snapshot = await call<StockSnapshot>(
     page.request,
     account,
     "GET",
-    `${orgPath}/inventory-adjustments/snapshot?${query.toString()}`
+    `${orgPath}/inventory-adjustments/snapshot?${snapshotQuery(batch.id)}`
   )
   // What the shelf holds after the adjustment: the count that was typed, not 50 minus 30.
   expect(Number(snapshot.systemQuantitySelectedUnit)).toBe(30)
