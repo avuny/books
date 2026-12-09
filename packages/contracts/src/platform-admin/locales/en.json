@@ -986,7 +986,8 @@
       "addItem": "Add item",
       "useCta": "Use a call to action",
       "mediaIdHint": "Media id",
-      "noForm": "Not editable here yet"
+      "noForm": "Not editable here yet",
+      "missingLocale": "No {{locales}} text yet. A publish is refused while a locale is missing."
     },
     "richText": {
       "paragraph": "Paragraph",
