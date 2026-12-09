@@ -365,7 +365,7 @@ test("capture the back office", async () => {
       // Load, then the spinner gate below decides whether the screen is ready to photograph.
       await page.goto(`${APP_URL}${screen.path}`, { waitUntil: "load" })
 
-      if ("openBlockForm" in screen) {
+      if ("openBlockForm" in screen && screen.openBlockForm) {
         // Open the row for the named block type rather than the first one: which editor to
         // photograph depends on the type the change is about.
         const row = page
@@ -409,7 +409,7 @@ test("capture the back office", async () => {
 
       // A state that only exists after a click is a state a freshly loaded screen cannot show, and
       // the publish panel's confirmation, notice and refusal are exactly those (#1028).
-      if ("action" in screen) await screen.action(page)
+      if ("action" in screen && screen.action) await screen.action(page)
 
       await expectScreenRendered(page, screen.slug, screen.path)
       await page.waitForTimeout(400)
