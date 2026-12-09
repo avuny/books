@@ -112,7 +112,7 @@ export function SitePublishPanel() {
     setConfirm(null)
     check.mutate(undefined, {
       onSuccess: (response) => {
-        const outcome = checkOutcome(response.data, published?.contentHash ?? null)
+        const outcome = checkOutcome(response.data)
         if (outcome.kind === "error") {
           setIssues(null)
           setError(t("site.publish.checkFailed"))
@@ -140,7 +140,7 @@ export function SitePublishPanel() {
     setNotice(null)
     check.mutate(undefined, {
       onSuccess: (response) => {
-        const outcome = checkOutcome(response.data, published?.contentHash ?? null)
+        const outcome = checkOutcome(response.data)
         if (outcome.kind === "error") {
           setConfirm(null)
           setError(t("site.publish.checkFailed"))

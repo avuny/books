@@ -202,6 +202,8 @@ describe("publishing the landing site (A8-03)", () => {
     expect(before.body.data!.issues).toEqual([])
     expect(before.body.data!.pageCount).toBe(1)
     expect(before.body.data!.contentHash).toHaveLength(64)
+    // Nothing is live yet, and the answer says so rather than leaving the panel to infer it.
+    expect(before.body.data!.liveContentHash).toBeNull()
 
     const published = await post<SitePublishResult>("/platform-site/publish", {}, cookie)
     expect(published.status, JSON.stringify(published.body)).toBe(200)
@@ -215,6 +217,9 @@ describe("publishing the landing site (A8-03)", () => {
     const after = await post<SitePublishCheck>("/platform-site/publish/check", {}, cookie)
     expect(after.body.data!.contentHash).toBe(before.body.data!.contentHash)
     expect(after.body.data!.pageCount).toBe(1)
+    // And once it is live, the check answers the live hash, which is what the confirmation shows
+    // moving to the new one.
+    expect(after.body.data!.liveContentHash).toBe(before.body.data!.contentHash)
   })
 
   it("publishes an immutable snapshot, and republishing identical content is a no-op", async () => {

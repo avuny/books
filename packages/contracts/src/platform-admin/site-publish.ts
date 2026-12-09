@@ -338,6 +338,12 @@ export const SitePublishCheckSchema = z.object({
   contentHash: z.string().length(64),
   /** How many pages would go live with this publish. */
   pageCount: z.number().int().nonnegative(),
+  /**
+   * The hash of the version that is live right now, or null when nothing is. It is answered here
+   * rather than read from the panel's version list: a confirmation built from a list that has not
+   * loaded yet says "nothing is live yet" about a published site (#1028).
+   */
+  liveContentHash: z.string().length(64).nullable(),
 })
 
 export type SitePublishCheck = z.infer<typeof SitePublishCheckSchema>

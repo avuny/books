@@ -20,16 +20,15 @@ export type PublishGateState =
       liveHash: string | null
     }
 
-export function publishGateState(
-  check: SitePublishCheck,
-  liveHash: string | null
-): PublishGateState {
+export function publishGateState(check: SitePublishCheck): PublishGateState {
   if (check.issues.length > 0) return { kind: "issues", issues: check.issues }
   return {
     kind: "confirm",
     contentHash: check.contentHash,
     pageCount: check.pageCount,
-    liveHash,
+    // From the answer, not from the panel's version list: that list can still be loading when the
+    // operator clicks, and the confirmation then claimed nothing was live on a published site.
+    liveHash: check.liveContentHash,
   }
 }
 
@@ -42,10 +41,7 @@ export function publishGateState(
  */
 export type CheckOutcome = { kind: "error" } | PublishGateState
 
-export function checkOutcome(
-  data: SitePublishCheck | undefined,
-  liveHash: string | null
-): CheckOutcome {
+export function checkOutcome(data: SitePublishCheck | undefined): CheckOutcome {
   if (!data) return { kind: "error" }
-  return publishGateState(data, liveHash)
+  return publishGateState(data)
 }
