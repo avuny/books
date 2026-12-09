@@ -94,6 +94,29 @@ test("a typed count is stored as the counted quantity, not as a quantity to remo
   // The option list portals to the document body, so it is not inside the dialog element.
   await page.getByRole("option", { name: catalog.itemName }).first().click()
 
+  // The form defaults the line to the first stockable location of the warehouse, which is not the
+  // bin the opening stock went into, so name the location that actually holds the 50. Without this
+  // the line reads system quantity 0 and there is no shortage to count.
+  const locationOptions = await call<{ items: { id: string; name: string }[] }>(
+    page.request,
+    account,
+    "GET",
+    `/warehouseLocation/organizations/${org.id}/location-options?warehouseId=${catalog.warehouseId}&stockableOnly=true`
+  )
+  const stockLocation = locationOptions.items.find(
+    (l) => l.id === catalog.locationId
+  )
+  if (!stockLocation) {
+    throw new Error("the catalog's stock location is not among the warehouse options")
+  }
+  const locationSelect = dialog.locator('[id="lines.0.locationId"]')
+  await expect(locationSelect).toBeVisible()
+  await locationSelect.click()
+  await page
+    .getByRole("option", { name: stockLocation.name, exact: true })
+    .first()
+    .click()
+
   // The batch field only exists once the item's details say it is batch tracked, so it appears
   // after the item is chosen rather than with the empty row.
   const batchSelect = dialog.locator('[id="lines.0.batchId"]')
