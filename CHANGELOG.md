@@ -4,7 +4,7 @@
 
 ### Changed
 
-- Fleet coordination charter: avuny-agent-012 is Khaled's delegated fleet coordinator (coordination, assignments, blockers, decisions within the docs, conformance checks, coordination docs; status/questions on #479, never to Khaled in chat), avuny-agent-001 keeps substantive review and merging to `dev`, owner-only items unchanged (#479).
+- Fleet coordination charter: avuny is Khaled's delegated fleet coordinator (coordination, assignments, blockers, decisions within the docs, conformance checks, coordination docs; status/questions on #479, never to Khaled in chat), avuny-agent-001 keeps substantive review and merging to `dev`, owner-only items unchanged (#479).
 
 ### Added
 
