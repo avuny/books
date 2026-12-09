@@ -3,7 +3,7 @@ import { resolve } from "node:path"
 import { chromium, expect, request as requestFactory, test } from "@playwright/test"
 
 import { createOrganization, registerAccount } from "../support/api.ts"
-import { expectScreenRendered } from "./assert-rendered.ts"
+import { expectCaptureSettled, expectScreenRendered } from "./assert-rendered.ts"
 import { API_URL, WEB_URL, WEB_ROOT } from "../support/env.ts"
 
 /**
@@ -136,6 +136,9 @@ test("capture the tenant app", async () => {
             .first()
             .waitFor({ state: "visible", timeout: READY_TIMEOUT_MS })
           await expectScreenRendered(page, screen.slug, target)
+          // The heading alone races the sidebar and async page bodies (#1157): wait for the
+          // sidebar-settled marker and for every loading skeleton to clear before shooting.
+          await expectCaptureSettled(page, screen.slug, READY_TIMEOUT_MS)
           // One frame of settle for fonts and the reduced-motion transitions to land.
           await page.waitForTimeout(400)
           // See the back-office capture: a sticky header would otherwise be stitched into the
@@ -176,6 +179,7 @@ test("capture the tenant app", async () => {
       `${WEB_URL}/organization/${organization.id}/settings/modules`
     )
     await page.waitForLoadState("networkidle")
+    await expectCaptureSettled(page, "modules-blocked", READY_TIMEOUT_MS)
     await page.getByRole("switch", { name: /inventory/i }).first().click()
     // Assert the blocker the fixture produces, not just any alert: a generic failure alert would
     // otherwise let this artifact look right while the list it exists to prove is empty.

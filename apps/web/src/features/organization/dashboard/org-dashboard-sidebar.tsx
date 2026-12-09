@@ -211,11 +211,18 @@ export function OrgDashboardSidebar({ orgId }: { orgId: string }) {
             </div>
           </div>
         ) : (
-          <SidebarUserMenu
-            user={sidebarUser}
-            actions={userActions}
-            linkComponent={RouterNavLink}
-          />
+          <>
+            {/* Capture/readiness marker (#1157): present only once the sidebar query and
+                this footer user query have settled (including a legitimate empty sidebar),
+                never while either is loading. The UI capture harness waits for it so a
+                screenshot cannot photograph the sidebar skeleton. */}
+            {!isLoading ? <span hidden data-testid="org-sidebar-settled" /> : null}
+            <SidebarUserMenu
+              user={sidebarUser}
+              actions={userActions}
+              linkComponent={RouterNavLink}
+            />
+          </>
         )
       }
       currentPath={location.pathname}

@@ -30,3 +30,38 @@ export async function expectScreenRendered(
     )
   }
 }
+
+/**
+ * Waits until the app shell and the screen body have settled (#1157).
+ *
+ * The screen heading renders before the sidebar query and the body's own queries resolve, so
+ * waiting for `h1` alone photographs skeleton placeholder bars — on a sidebar change, evidence
+ * of nothing. Two conditions, neither a fixed delay nor `networkidle` (the app may poll):
+ *
+ * 1. The sidebar-settled marker, rendered by `OrgDashboardSidebar` only after the sidebar and
+ *    footer user queries resolve (a legitimate empty sidebar still settles).
+ * 2. No loading skeleton (`data-slot="skeleton"`) anywhere on the page, which covers the
+ *    sidebar and async page bodies (dashboard widgets, list tables) alike.
+ *
+ * A screen whose skeleton never clears fails the capture loudly instead of passing as evidence.
+ */
+export async function expectCaptureSettled(
+  page: Page,
+  screen: string,
+  timeoutMs: number
+): Promise<void> {
+  await page
+    .getByTestId("org-sidebar-settled")
+    .waitFor({ state: "attached", timeout: timeoutMs })
+  await page.waitForFunction(
+    () => document.querySelectorAll('[data-slot="skeleton"]').length === 0,
+    undefined,
+    { timeout: timeoutMs }
+  )
+  const skeletons = await page.locator('[data-slot="skeleton"]').count()
+  if (skeletons !== 0) {
+    throw new Error(
+      `capture "${screen}": ${skeletons} loading skeleton(s) still rendered after the sidebar settled`
+    )
+  }
+}
