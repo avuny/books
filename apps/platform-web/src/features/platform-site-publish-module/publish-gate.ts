@@ -18,6 +18,8 @@ export type PublishGateState =
       contentHash: string
       pageCount: number
       liveHash: string | null
+      /** True when publishing would write the same hash that is already live: a no-op. */
+      unchanged: boolean
     }
 
 export function publishGateState(check: SitePublishCheck): PublishGateState {
@@ -29,6 +31,8 @@ export function publishGateState(check: SitePublishCheck): PublishGateState {
     // From the answer, not from the panel's version list: that list can still be loading when the
     // operator clicks, and the confirmation then claimed nothing was live on a published site.
     liveHash: check.liveContentHash,
+    unchanged:
+      check.liveContentHash !== null && check.liveContentHash === check.contentHash,
   }
 }
 

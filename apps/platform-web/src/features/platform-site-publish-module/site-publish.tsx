@@ -264,10 +264,12 @@ export function SitePublishPanel() {
             <p className="text-xs text-muted-foreground">
               {confirm.liveHash === null
                 ? t("site.publish.confirmFirstPublish")
-                : t("site.publish.confirmHash", {
-                    from: confirm.liveHash.slice(0, 12),
-                    to: confirm.contentHash.slice(0, 12),
-                  })}
+                : confirm.unchanged
+                  ? t("site.publish.confirmUnchanged")
+                  : t("site.publish.confirmHash", {
+                      from: confirm.liveHash.slice(0, 12),
+                      to: confirm.contentHash.slice(0, 12),
+                    })}
             </p>
             <div className="flex gap-2">
               <Button

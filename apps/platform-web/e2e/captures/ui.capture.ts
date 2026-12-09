@@ -261,6 +261,28 @@ test("capture the back office", async () => {
         slug: "site-publish-confirm",
         path: "/site/versions",
         action: async (target: Page) => {
+          // Give the page a title of its own so the draft differs from what is live and the
+          // confirmation shows a hash that actually moves. On the first viewport nothing is live
+          // yet, so the shot shows the first-publish wording instead.
+          const titled = await target.request.patch(
+            `${API_URL}/api/platform-site/pages/${seededPageId}`,
+            {
+              data: {
+                seo: {
+                  title: {
+                    en: `Avuny capture home ${viewportName}`,
+                    ar: "\u0627\u0644\u0631\u0626\u064a\u0633\u064a\u0629",
+                  },
+                  description: { en: "Captured back office", ar: "\u0645\u0643\u062a\u0628" },
+                  ogImageUrl: null,
+                },
+              },
+            }
+          )
+          if (!titled.ok())
+            throw new Error(
+              `could not give the page a title for the capture: ${titled.status()} ${await titled.text()}`
+            )
           await target.getByRole("button", { name: "Publish", exact: true }).click()
           await target
             .getByText("Publish this draft?")
@@ -278,6 +300,18 @@ test("capture the back office", async () => {
           await target.getByRole("button", { name: "Publish now", exact: true }).click()
           await target
             .getByText(/Published\. The landing|Nothing to publish/)
+            .waitFor({ state: "visible", timeout: READY_TIMEOUT_MS })
+        },
+      },
+      {
+        slug: "site-publish-unchanged",
+        path: "/site/versions",
+        action: async (target: Page) => {
+          // Straight after a publish the draft matches live, which is the state where the
+          // confirmation has to say the click would change nothing.
+          await target.getByRole("button", { name: "Publish", exact: true }).click()
+          await target
+            .getByText("The live content has not changed")
             .waitFor({ state: "visible", timeout: READY_TIMEOUT_MS })
         },
       },
