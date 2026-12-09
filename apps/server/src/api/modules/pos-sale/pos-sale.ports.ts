@@ -166,10 +166,25 @@ export function createPosSalePorts(s: PosSaleServices, c: PosSaleContext): PosSa
     },
 
     async compensate(sale: PosSaleRecord) {
-      if (sale.customerPaymentId) await s.payments.reverse(a, o, sale.customerPaymentId, { reason: REVERSE_REASON })
-      if (sale.salesInvoiceId) await s.invoices.reverse(a, o, sale.salesInvoiceId, { reason: REVERSE_REASON })
-      if (sale.salesDeliveryId) await s.deliveries.reverse(a, o, sale.salesDeliveryId, { reason: REVERSE_REASON })
-      if (sale.salesOrderId) await s.orders.cancel(a, o, sale.salesOrderId, { reason: REVERSE_REASON })
+      // Attempt every reversal newest first, but report the first real failure: a document
+      // that is already reversed (or an order already cancelled) is the desired end state,
+      // anything else (e.g. a closed period) means compensation did not finish.
+      const alreadyDone = new Set([
+        "CUSTOMER_PAYMENT_NOT_POSTED",
+        "SALES_INVOICE_NOT_POSTED",
+        "SALES_DELIVERY_NOT_POSTED",
+        "SALES_ORDER_ALREADY_CANCELLED",
+      ])
+      let failure: string | null = null
+      const attempt = async (run: () => Promise<Res<unknown>>) => {
+        const r = await run()
+        if (!r.success && !alreadyDone.has(r.error) && failure === null) failure = r.error
+      }
+      if (sale.customerPaymentId) await attempt(() => s.payments.reverse(a, o, sale.customerPaymentId!, { reason: REVERSE_REASON }))
+      if (sale.salesInvoiceId) await attempt(() => s.invoices.reverse(a, o, sale.salesInvoiceId!, { reason: REVERSE_REASON }))
+      if (sale.salesDeliveryId) await attempt(() => s.deliveries.reverse(a, o, sale.salesDeliveryId!, { reason: REVERSE_REASON }))
+      if (sale.salesOrderId) await attempt(() => s.orders.cancel(a, o, sale.salesOrderId!, { reason: REVERSE_REASON }))
+      return failure === null ? { ok: true as const, id: sale.id } : fail(failure)
     },
   }
 }

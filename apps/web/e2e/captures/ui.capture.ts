@@ -3,6 +3,7 @@ import { resolve } from "node:path"
 import { chromium, expect, request as requestFactory, test } from "@playwright/test"
 
 import { createOrganization, registerAccount } from "../support/api.ts"
+import { seedAdjustmentWithDifference } from "../support/inventory-adjustment.ts"
 import { expectCaptureSettled, expectScreenRendered } from "./assert-rendered.ts"
 import { API_URL, WEB_URL, WEB_ROOT } from "../support/env.ts"
 
@@ -156,6 +157,23 @@ test("capture the tenant app", async () => {
     throw new Error(`capture warehouse id looks wrong: ${warehouseId}`)
   }
 
+  // #1135 is a display bug on a screen this artifact never photographed: the adjustment details
+  // page printed ids where the API already sends names, and the list row printed an ISO instant
+  // where a date belongs. Seeded through the real API, in draft, the same way the module's own
+  // specs arrange it, so the capture is of a record that exists rather than an empty state. The
+  // record is a draft, so "Confirmed by" is legitimately empty in the picture.
+  const adjustment = await seedAdjustmentWithDifference(api, account, organization.id)
+  // Typed as CaptureScreen[] so the added entry shares the same path signature as SCREENS.
+  const screens: CaptureScreen[] = [
+    ...SCREENS,
+    {
+      slug: "inventory-adjustment-details",
+      path: ({ orgId }) =>
+        `/organization/${orgId}/inventory-adjustments/${adjustment.adjustmentId}`,
+      ready: "h1",
+    },
+  ]
+
   const browser = await chromium.launch()
   const shots: {
     file: string
@@ -187,7 +205,7 @@ test("capture the tenant app", async () => {
         )
 
         const page = await context.newPage()
-        for (const screen of SCREENS) {
+        for (const screen of screens) {
           const target = screen.path({ orgId: organization.id, warehouseId })
           await page.goto(`${WEB_URL}${target}`, { waitUntil: "load" })
           // A specific element, never the network going quiet (see READY_TIMEOUT_MS above).

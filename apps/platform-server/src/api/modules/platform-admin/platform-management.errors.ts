@@ -540,4 +540,31 @@ export const platformSiteErrorsHttpMap = {
     statusCode: 404,
     responseMessage: "The site has not been published yet",
   },
+  // Media (A8-01b-1). This map's status set is 403/404/409/422 by its type, so an oversized file
+  // is a 422 like any other invalid body. The one case that is not the caller's fault, no bucket
+  // bound to the Worker, is answered as a 503 by the route itself rather than through this map.
+  [SiteCode.MEDIA_NOT_FOUND]: {
+    statusCode: 404,
+    responseMessage: "Image not found",
+  },
+  [SiteCode.MEDIA_TYPE_UNSUPPORTED]: {
+    statusCode: 422,
+    responseMessage: "Only png, jpeg, webp, avif and safe svg images are accepted",
+  },
+  [SiteCode.MEDIA_TOO_LARGE]: {
+    statusCode: 422,
+    responseMessage: "The image is larger than the upload limit",
+  },
+  [SiteCode.MEDIA_IMAGE_UNREADABLE]: {
+    statusCode: 422,
+    responseMessage: "The image's width and height could not be read",
+  },
+  [SiteCode.MEDIA_ALT_INVALID]: {
+    statusCode: 422,
+    responseMessage: "The alt text is not valid",
+  },
+  [SiteCode.MEDIA_STORE_UNAVAILABLE]: {
+    statusCode: 422,
+    responseMessage: "No media bucket is configured for this environment",
+  },
 } as const

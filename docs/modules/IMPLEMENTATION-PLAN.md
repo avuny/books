@@ -477,7 +477,7 @@ Week 7-8:  Phase 6 — Testing + polish + launch
 
 | ID | Decision | Rationale | Status |
 |----|----------|-----------|--------|
-| D1 | Free plan = no subscription record | Simplifies queries; most orgs start free | Proposed |
+| D1 | Free plan = no subscription record | Simplifies queries; most orgs start free | Superseded 2026-12-08: no free tier, see APP-TYPES-MODES-PLANS section 6 (#1096) |
 | D2 | Stripe as sole payment processor | Industry standard, handles PCI, regional methods, subscriptions | Proposed |
 | D3 | Feature Gate as single service | Unifies 3 existing interfaces, single cache, single query path | Proposed |
 | D4 | Prices in USD only (v1) | Simplifies billing; localized prices in v2 | Proposed |
