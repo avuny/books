@@ -1,6 +1,6 @@
 {
   "shards": 5,
-  "note": "Per-file integration durations in seconds, from the vitest run on run 48152045116 (job 147781431241, 105 files, 2,296 s of test time). Refresh with scripts/int-shard-plan.mjs --write. The two files added after that run carry the median as a placeholder until the next refresh. src/api/modules/payment-method/payment-method.resolver.int.test.ts carries its locally measured duration (10.4 s on the local test database) until the next refresh. Shard 5 is the dedicated stateful shard: the six global plan/feature-state suites are pinned to it by scripts/int-shard-plan.mjs and run serially.",
+  "note": "Per-file integration durations in seconds, from the vitest run on run 48152045116 (job 147781431241, 105 files, 2,296 s of test time). Refresh with scripts/int-shard-plan.mjs --write. The three files added after that run carry the median as a placeholder until the next refresh. src/api/modules/payment-method/payment-method.resolver.int.test.ts carries its locally measured duration (10.4 s on the local test database) until the next refresh. Shard 5 is the dedicated stateful shard: the six global plan/feature-state suites are pinned to it by scripts/int-shard-plan.mjs and run serially.",
   "durations": {
     "src/api/billing.gateway.int.test.ts": 7.1,
     "src/api/billing.transfer.int.test.ts": 11.0,
@@ -65,6 +65,7 @@
     "src/api/modules/inventory-costing/inventory-costing.wac.int.test.ts": 14.6,
     "src/api/modules/inventory-costing/reports/reports.int.test.ts": 63.2,
     "src/api/modules/inventory-transfer/inventory-transfer.routes.int.test.ts": 9.1,
+    "src/api/modules/item/item-batch-flag.routes.int.test.ts": 10.2,
     "src/api/modules/item/item-lookup.routes.int.test.ts": 16.2,
     "src/api/modules/item/item-sku-barcode.routes.int.test.ts": 20.5,
     "src/api/modules/item/item-unit-lock.routes.int.test.ts": 16.9,

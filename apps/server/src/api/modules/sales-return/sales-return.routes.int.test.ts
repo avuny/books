@@ -147,7 +147,7 @@ describe("sales-return routes (integration)", { timeout: 120_000 }, () => {
           canAssembled: false,
           isReturnable: true,
           isInventoryTracked: true,
-          isBatchTracked: opts.batchTracked ?? false,
+          ...(opts.batchTracked ? { isBatchTracked: true } : {}),
           isExpiryTracked: false,
           inventoryValuationMethod: "fifo",
           allowNegativeStock: false,

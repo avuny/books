@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest"
-import { eq } from "drizzle-orm"
+import { eq, sql } from "drizzle-orm"
 import { PRODUCT_MODULES, PRODUCT_MODULE_KEYS } from "@avuny/contracts/modules"
 import {
   createDraft,
@@ -9,7 +9,7 @@ import {
   startSubscription,
   transitionSubscription,
 } from "@avuny/entitlements"
-import { organizations, plans } from "@avuny/db"
+import { organizations, plans, subscriptions } from "@avuny/db"
 import {
   createOrganization,
   createTestApp,
@@ -150,5 +150,52 @@ describe("subscription start and trials (real database)", () => {
         planId: "00000000-0000-4000-8000-000000000000",
       })
     ).toMatchObject({ ok: false, code: "PLAN_NOT_FOUND" })
+  })
+
+  it("leaves nothing behind when the start fails halfway on a bare connection (#860)", async () => {
+    const other = (await createUserWithOrganization(appRef.app)).org.id
+    const fn = `fail_trial_${other.replaceAll("-", "")}`
+    // The trial transition updates the new subscription row. Make that update throw for this
+    // organization only, so the failure lands after the insert and before the commit.
+    await db.execute(
+      sql.raw(
+        `CREATE FUNCTION ${fn}() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'forced failure'; END $$`
+      )
+    )
+    await db.execute(
+      sql.raw(
+        `CREATE TRIGGER ${fn} BEFORE UPDATE ON subscriptions FOR EACH ROW WHEN (NEW.org_id = '${other}') EXECUTE FUNCTION ${fn}()`
+      )
+    )
+    try {
+      await expect(
+        startSubscription(db, {
+          orgId: other,
+          planId: proId,
+          now: new Date("2026-11-03T00:00:00Z"),
+        })
+      ).rejects.toThrow()
+    } finally {
+      await db.execute(sql.raw(`DROP TRIGGER ${fn} ON subscriptions`))
+      await db.execute(sql.raw(`DROP FUNCTION ${fn}()`))
+    }
+    const rows = await db
+      .select()
+      .from(subscriptions)
+      .where(eq(subscriptions.orgId, other))
+    expect(rows).toEqual([])
+    const [org] = await db
+      .select()
+      .from(organizations)
+      .where(eq(organizations.id, other))
+    expect(org!.trialUsedAt).toBeNull()
+    // And the organization can still start normally afterwards, trial intact.
+    expect(
+      await startSubscription(db, {
+        orgId: other,
+        planId: proId,
+        now: new Date("2026-11-03T00:00:00Z"),
+      })
+    ).toMatchObject({ ok: true, status: "trialing" })
   })
 })

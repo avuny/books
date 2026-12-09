@@ -50,7 +50,6 @@ describe("posted opening stock reader (integration)", { timeout: 120_000 }, () =
           canAssembled: false,
           isReturnable: true,
           isInventoryTracked: true,
-          isBatchTracked: false,
           isExpiryTracked: false,
           inventoryValuationMethod: "fifo",
           allowNegativeStock: false,

@@ -577,6 +577,10 @@ none was executed. Each should become its own issue labelled
     `WITHHOLDING_TAX_PAYABLE` balances can only be cleared by manual
     journal with no allocation, method or payment-account selection.
     Recorded as a defect/gap for F-series scoping, not a hidden bug.
+    Resolution (#975): manual journal is explicitly recorded as the interim
+    settlement process in `docs/modules/tax/ACCOUNTING.md` section 6, with
+    allocation, method/reference and payment-account guidance; the guided
+    settlement event remains D-TAX-11 / F3.
 13. **Doc drift.** (a) `docs/modules/tax/PROGRESS.md` line 78: "A sales
     return document does not exist in the code" — literally stale
     (`sales-return` module/contracts/schema exist), substantively correct

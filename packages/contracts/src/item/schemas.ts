@@ -148,7 +148,12 @@ export const CreateItemSchema = z
     canAssembled: z.boolean().default(false),
     isReturnable: z.boolean().default(true),
     isInventoryTracked: z.boolean().default(true),
-    isBatchTracked: z.boolean().default(false),
+    /**
+     * Optional, and the stored value always follows inventory tracking: batches are on for a stocked
+     * item. Leave it out. Sending `false` for a stocked item is refused (#824), which is why this has
+     * no default: a default would make every request look like it asked for a non-batch item.
+     */
+    isBatchTracked: z.boolean().optional(),
     isExpiryTracked: z.boolean().default(false),
     expirySettings: ItemExpirySettingsInputSchema.nullish(),
     openingStock: ItemOpeningStockSchema.optional(),

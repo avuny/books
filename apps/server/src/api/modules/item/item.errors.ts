@@ -28,6 +28,11 @@ export const itemErrorsHttpMap = {
     statusCode: 422,
     responseMessage: "Batch tracking requires inventory tracking",
   },
+  ITEM_BATCH_TRACKING_FOLLOWS_INVENTORY: {
+    statusCode: 422,
+    responseMessage:
+      "Batch tracking always follows inventory tracking for stocked items",
+  },
   ITEM_EXPIRY_REQUIRES_BATCH_AND_TRACKING: {
     statusCode: 422,
     responseMessage: "Expiry tracking requires both inventory tracking and batch tracking",
