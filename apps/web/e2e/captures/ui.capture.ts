@@ -79,6 +79,20 @@ const SCREENS = [
     path: (orgId: string) => `/organization/${orgId}/settings/features`,
     ready: "h1",
   },
+  // The two inventory operations lists (#1177 slice 2). Both now say a request failed and
+  // offer a retry instead of rendering their empty copy, so a change to that wiring has to be
+  // visible here. The failure itself is photographed by the e2e cases in
+  // `query-error-states.e2e.ts`, which attach one screenshot per screen.
+  {
+    slug: "stock-movements",
+    path: (orgId: string) => `/organization/${orgId}/stock-movements`,
+    ready: "h1",
+  },
+  {
+    slug: "inventory-adjustments",
+    path: (orgId: string) => `/organization/${orgId}/inventory-adjustments`,
+    ready: "h1",
+  },
 ] as const
 
 /**
