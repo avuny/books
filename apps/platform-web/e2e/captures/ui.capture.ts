@@ -254,6 +254,110 @@ test("capture the back office", async () => {
       // A block form only exists once its row is open, so the run opens the row it needs to show.
       { slug: "site-editor-form", path: `/site/${seededPageId}`, openBlockForm: "hero" },
       { slug: "site-editor-richtext", path: `/site/${seededPageId}`, openBlockForm: "rich_text" },
+      // The missing-locale hint (#158 A8-02). The seeded settings document holds text in both
+      // locales, so the warning only exists once a field is emptied: the run empties the first Arabic
+      // input on the screen and waits for the hint, which is the state the change is about.
+      {
+        slug: "site-settings-missing-locale",
+        path: "/site/settings",
+        action: async (target: Page) => {
+          const arabic = target.locator('input[dir="rtl"]').first()
+          await arabic.fill("", { timeout: READY_TIMEOUT_MS })
+          await target
+            .getByText("No Arabic text yet")
+            .first()
+            .waitFor({ state: "visible", timeout: READY_TIMEOUT_MS })
+        },
+      },
+      // The publish panel's three states (#1028). Publishing runs the pre-flight as part of its own
+      // path now, so the confirmation, the notice after publishing and a draft the rules refuse are
+      // the states the change is about, and none of them exists on a freshly loaded screen.
+      {
+        slug: "site-publish-confirm",
+        path: "/site/versions",
+        action: async (target: Page) => {
+          // Give the page a title of its own so the draft differs from what is live and the
+          // confirmation shows a hash that actually moves. On the first viewport nothing is live
+          // yet, so the shot shows the first-publish wording instead.
+          const titled = await target.request.patch(
+            `${API_URL}/api/platform-site/pages/${seededPageId}`,
+            {
+              data: {
+                seo: {
+                  title: {
+                    en: `Avuny capture home ${viewportName}`,
+                    ar: "\u0627\u0644\u0631\u0626\u064a\u0633\u064a\u0629",
+                  },
+                  description: { en: "Captured back office", ar: "\u0645\u0643\u062a\u0628" },
+                  ogImageUrl: null,
+                },
+              },
+            }
+          )
+          if (!titled.ok())
+            throw new Error(
+              `could not give the page a title for the capture: ${titled.status()} ${await titled.text()}`
+            )
+          await target.getByRole("button", { name: "Publish", exact: true }).click()
+          await target
+            .getByText("Publish this draft?")
+            .waitFor({ state: "visible", timeout: READY_TIMEOUT_MS })
+        },
+      },
+      {
+        slug: "site-publish-published",
+        path: "/site/versions",
+        action: async (target: Page) => {
+          await target.getByRole("button", { name: "Publish", exact: true }).click()
+          await target
+            .getByText("Publish this draft?")
+            .waitFor({ state: "visible", timeout: READY_TIMEOUT_MS })
+          await target.getByRole("button", { name: "Publish now", exact: true }).click()
+          await target
+            .getByText(/Published\. The landing|Nothing to publish/)
+            .waitFor({ state: "visible", timeout: READY_TIMEOUT_MS })
+        },
+      },
+      {
+        slug: "site-publish-unchanged",
+        path: "/site/versions",
+        action: async (target: Page) => {
+          // Straight after a publish the draft matches live, which is the state where the
+          // confirmation has to say the click would change nothing.
+          await target.getByRole("button", { name: "Publish", exact: true }).click()
+          await target
+            .getByText("The live content has not changed")
+            .waitFor({ state: "visible", timeout: READY_TIMEOUT_MS })
+        },
+      },
+      {
+        slug: "site-publish-issues",
+        path: "/site/versions",
+        action: async (target: Page) => {
+          // LR1 refuses a page with no Arabic slug, and the seeded page has one. Drop it for the
+          // shot and put it back, so the artifact shows a real refusal rather than a staged one.
+          const broken = await target.request.patch(
+            `${API_URL}/api/platform-site/pages/${seededPageId}`,
+            { data: { slug: { en: "home" } } }
+          )
+          if (!broken.ok())
+            throw new Error(
+              `could not drop the Arabic slug for the capture: ${broken.status()} ${await broken.text()}`
+            )
+          await target.getByRole("button", { name: "Publish", exact: true }).click()
+          await target
+            .getByText(/issue\(s\) to fix first/)
+            .waitFor({ state: "visible", timeout: READY_TIMEOUT_MS })
+          const restored = await target.request.patch(
+            `${API_URL}/api/platform-site/pages/${seededPageId}`,
+            { data: { slug: { en: "home", ar: "\u0627\u0644\u0631\u0626\u064a\u0633\u064a\u0629" } } }
+          )
+          if (!restored.ok())
+            throw new Error(
+              `could not restore the Arabic slug after the capture: ${restored.status()} ${await restored.text()}`
+            )
+        },
+      },
     ]
 
     for (const screen of screens) {
@@ -302,6 +406,10 @@ test("capture the back office", async () => {
           )
         }
       }
+
+      // A state that only exists after a click is a state a freshly loaded screen cannot show, and
+      // the publish panel's confirmation, notice and refusal are exactly those (#1028).
+      if ("action" in screen) await screen.action(page)
 
       await expectScreenRendered(page, screen.slug, screen.path)
       await page.waitForTimeout(400)

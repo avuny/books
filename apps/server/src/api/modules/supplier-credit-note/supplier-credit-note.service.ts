@@ -130,11 +130,13 @@ export function createSupplierCreditNoteService(deps: SupplierCreditNoteServiceD
       if (opts.strict && b.billStatus !== "POSTED") return failWith(Err.SUPPLIER_CREDIT_NOTE_BILL_LINE_INVALID)
     }
 
-    const before = opts.strict ? await repo.creditedSoFar(orgId, returnIds, billIds, opts.excludeNoteId, tx) : null
+    // Always read what POSTED notes took: cumulative tax rounding needs prior credited net and tax even for a draft preview.
+    const before = await repo.creditedSoFar(orgId, returnIds, billIds, opts.excludeNoteId, tx)
     const returnedUsed = new Map<string, bigint>()
     const billUsedQty = new Map<string, bigint>()
     const billUsedValue = new Map<string, bigint>()
     const costUsedQty = new Map<string, bigint>()
+    const billUsedTax = new Map<string, bigint>()
     const priced: PricedLine[] = []
     for (const l of inputs) {
       const r = returnLines.get(l.purchaseReturnLineId)!
@@ -168,20 +170,36 @@ export function createSupplierCreditNoteService(deps: SupplierCreditNoteServiceD
       const cost = proRata(BigInt(r.engineCostAmount), costBefore + q, whole) - proRata(BigInt(r.engineCostAmount), costBefore, whole)
       costUsedQty.set(r.id, costBefore + q)
 
+      // Legacy line tax also rounds cumulatively: target tax on cumulative credited value minus tax
+      // already taken. No floor at zero (option B, #964): a line already over-credited reverses the
+      // excess on this credit, matching the snapshot path in reverseLineTax.
+      const priorTax = billUsedTax.get(b.id) ?? priorBill?.tax ?? 0n
+      const taxAmount = taxOf(cumBillValue, b.taxRateBps) - priorTax
+      billUsedTax.set(b.id, priorTax + taxAmount)
       // Legacy fallback (#972): a bill with no tax snapshot still booked withholding on its header, so the
       // credited share is proportional to credited net over the bill subtotal. Snapshot lines replace it below.
       const legacyWithheld =
         b.billSubtotalAmount > 0 && b.billWithheldAmount > 0
           ? (value * BigInt(b.billWithheldAmount) * 2n + BigInt(b.billSubtotalAmount)) / (BigInt(b.billSubtotalAmount) * 2n)
           : 0n
-      priced.push({ input: l, ret: r, bill: b, baseQuantity, creditValue: value, taxAmount: taxOf(value, b.taxRateBps), engineCost: cost, nonRecoverableTax: 0n, withheldTax: legacyWithheld })
+      priced.push({ input: l, ret: r, bill: b, baseQuantity, creditValue: value, taxAmount, engineCost: cost, nonRecoverableTax: 0n, withheldTax: legacyWithheld })
     }
     // T9: a bill line with a tax snapshot credits its share of that snapshot, never a recalculation. A legacy line keeps taxOf.
+    // Prior fields are per bill line from POSTED notes; several shares of one bill line in this same
+    // note accumulate inside previewLineReversal, so cumulative rounding spans the whole note.
     let taxRows: readonly Record<string, unknown>[] = []
     if (deps.taxReversal && priced.length > 0) {
       const previewed = await deps.taxReversal.preview(
         orgId,
-        priced.map((p, i) => ({ key: String(i), originalId: p.bill.billId, lineId: p.bill.id, originalNetMinor: BigInt(p.bill.netAmount), creditNetMinor: p.creditValue })),
+        priced.map((p, i) => ({
+          key: String(i),
+          originalId: p.bill.billId,
+          lineId: p.bill.id,
+          originalNetMinor: BigInt(p.bill.netAmount),
+          creditNetMinor: p.creditValue,
+          priorCreditNetMinor: before.byBillLine.get(p.bill.id)?.value ?? 0n,
+          priorCreditedTaxMinor: before.byBillLine.get(p.bill.id)?.tax ?? 0n,
+        })),
         tx
       )
       if (!previewed.ok) return failWith(Err.SUPPLIER_CREDIT_NOTE_TAX_REJECTED)

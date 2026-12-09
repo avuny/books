@@ -27,12 +27,18 @@ quantities; it asks other modules (through the usage registry) whether a warehou
 - Type (`physical` | `virtual`) is immutable. Virtual warehouses have no address.
 - The first physical warehouse becomes the default; at most one default; it must be active, physical, non-system.
 - `createDefaultLocation` also creates a stockable `MAIN` bin (virtual bin in a virtual warehouse).
-- Deactivate: not system, not default, no stock, no open documents. Locations are left alone.
+- Deactivate: not system, not default, no stock, no open documents. Locations are left alone. When the
+  usage state cannot be established (no provider registered, or a provider fails) the write is refused
+  with `WAREHOUSE_USAGE_UNAVAILABLE` (503): an unknown usage state is never "unused" (#944).
 - Delete: not system, not default, no locations at all, nothing references it (usage registry + FK restrict).
+  An unreadable usage state refuses the write with `WAREHOUSE_USAGE_UNAVAILABLE` (503) (#944).
 - Reactivate is authorized by `deactivate:warehouse`; set-default by `update:warehouse` (logged-only actions).
 
 ## Audit events
 `warehouse.created|updated|deleted|deactivated|reactivated|default_changed`, written after commit.
 
 ## Extension point
-Inventory, purchasing, sales and transfers call `warehouseUsageRegistry.register(provider)` at startup.
+The API bootstrap (`routes.ts`) registers the stock-movement provider (`stock-movement`); it answers from
+`inventory_items` (balances) and `stock_movement_lines` (history). It never answers `hasOpenDocuments`
+— movements are never open — so purchasing and sales must register their own providers for open
+documents, and inventory-reservation for reservations, before the guard can see those states (#944 follow-up).

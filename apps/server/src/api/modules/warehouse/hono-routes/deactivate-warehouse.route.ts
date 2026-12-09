@@ -16,6 +16,7 @@ const rawErrorMap = {
   WAREHOUSE_DEFAULT_PROTECTED: errors.WAREHOUSE_DEFAULT_PROTECTED,
   WAREHOUSE_NOT_EMPTY: errors.WAREHOUSE_NOT_EMPTY,
   WAREHOUSE_IN_USE: errors.WAREHOUSE_IN_USE,
+  WAREHOUSE_USAGE_UNAVAILABLE: errors.WAREHOUSE_USAGE_UNAVAILABLE,
   ROLE_PERMISSION_DENIED: roleErrorsHttpMap.ROLE_PERMISSION_DENIED,
 } as const
 
@@ -39,6 +40,7 @@ export const deactivateWarehouseRoute = ({ service, requireAuth }: RouteDeps) =>
       403: jsonError("Forbidden", [RoleErrorCode.ROLE_PERMISSION_DENIED]),
       404: jsonError("Not found", [Code.WAREHOUSE_NOT_FOUND]),
       409: jsonError("Conflict", [Code.WAREHOUSE_SYSTEM_PROTECTED, Code.WAREHOUSE_ALREADY_INACTIVE, Code.WAREHOUSE_DEFAULT_PROTECTED, Code.WAREHOUSE_NOT_EMPTY, Code.WAREHOUSE_IN_USE]),
+      503: jsonError("Service unavailable", [Code.WAREHOUSE_USAGE_UNAVAILABLE]),
       ...globalErrorResponses,
     },
   })

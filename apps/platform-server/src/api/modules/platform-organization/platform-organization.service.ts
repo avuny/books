@@ -527,6 +527,7 @@ async function accessStateAfterSuspension(
     .select({
       status: subscriptions.status,
       trialEndsAt: subscriptions.trialEndsAt,
+      trialLapsedAt: subscriptions.trialLapsedAt,
       currentPeriodStart: subscriptions.currentPeriodStart,
       currentPeriodEnd: subscriptions.currentPeriodEnd,
       cancelAtPeriodEnd: subscriptions.cancelAtPeriodEnd,
@@ -535,12 +536,12 @@ async function accessStateAfterSuspension(
       lastEventAt: subscriptions.lastEventAt,
     })
     .from(subscriptions)
-    .where(
-      and(
-        eq(subscriptions.orgId, orgId),
-        inArray(subscriptions.status, [...LIVE])
-      )
-    )
+    // The newest subscription whatever its status, not just a live one: a lapsed trial is `canceled`,
+    // so a live-status filter would find no row here and `deriveAccessState` would answer "full" for
+    // a null state, handing a lapsed organization write access the moment an admin unsuspends it.
+    .where(eq(subscriptions.orgId, orgId))
+    .orderBy(desc(subscriptions.createdAt))
+    .limit(1)
   const policy = await loadLifecyclePolicy(tx)
   return deriveAccessState(
     { state: sub ?? null, orgSuspended: false, overDefaultPlan: false, now },

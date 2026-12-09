@@ -86,4 +86,40 @@ test.describe("import history filters (real browser, real API, real database)", 
       .click()
     await expect(row).toBeVisible()
   })
+
+  test("the filters live in the URL: a shared link and a reload keep them, a bad value is ignored (#951)", async ({
+    signedInPage: page,
+    account,
+    request,
+  }) => {
+    const org = await createOrganization(request, account)
+    const history = `/organization/${org.id}/data/import/history`
+    const status = page.getByLabel(t("import.history.filterStatus"), {
+      exact: true,
+    })
+
+    // A link carrying a filter opens filtered.
+    await page.goto(`${history}?status=FAILED`)
+    await expect(status).toHaveValue("FAILED", { timeout: 15_000 })
+    await expect(page.getByText(t("import.history.emptyFiltered"))).toBeVisible(
+      { timeout: 15_000 }
+    )
+
+    // A reload keeps it.
+    await page.reload()
+    await expect(status).toHaveValue("FAILED", { timeout: 15_000 })
+
+    // Changing a filter writes it to the URL; clearing removes it.
+    await status.selectOption({ label: t("import.history.statuses.COMPLETED") })
+    await expect(page).toHaveURL(/status=COMPLETED/)
+    await page
+      .getByRole("button", { name: t("import.history.filterClear") })
+      .click()
+    await expect(page).not.toHaveURL(/status=/)
+
+    // A value that is not a status is dropped, and the list opens unfiltered.
+    await page.goto(`${history}?status=NOPE`)
+    await expect(status).toHaveValue("", { timeout: 15_000 })
+    await expect(page.getByText(t("import.history.emptyFiltered"))).toHaveCount(0)
+  })
 })

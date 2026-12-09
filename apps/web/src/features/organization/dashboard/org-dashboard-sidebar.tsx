@@ -1,6 +1,6 @@
 import type { ComponentType } from "react"
 import { useMemo } from "react"
-import { Link, useLocation, useNavigate } from "@tanstack/react-router"
+import { Link, useLocation } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 import {
   ArrowLeftRightIcon,
@@ -39,8 +39,6 @@ import {
   SidebarUserMenu,
   type SidebarUser,
   type UserMenuAction,
-  WorkspaceSwitcher,
-  type Workspace,
 } from "@workspace/ui/blocks/app-sidebar"
 import type {
   Direction,
@@ -48,12 +46,7 @@ import type {
   NavSection,
 } from "@workspace/ui/blocks/app-sidebar/types"
 import { Skeleton } from "@workspace/ui/components/skeleton"
-import {
-  getGetMySidebarQueryKey,
-  useGetMySidebar,
-  useGetMe,
-  useListOrganizations,
-} from "@/api"
+import { getGetMySidebarQueryKey, useGetMySidebar, useGetMe } from "@/api"
 import { useSignOutHandler } from "@/features/auth/sign-out/use-sign-out-handler"
 import { ROUTES } from "@/features/routes"
 
@@ -122,7 +115,6 @@ function resolveOptionHref(orgId: string, path: string): string {
 export function OrgDashboardSidebar({ orgId }: { orgId: string }) {
   const { t, i18n } = useTranslation("organization")
   const location = useLocation()
-  const navigate = useNavigate()
   const dir = (i18n.dir?.() ?? "ltr") as Direction
   const currentLang = i18n.language ?? "en"
 
@@ -131,16 +123,6 @@ export function OrgDashboardSidebar({ orgId }: { orgId: string }) {
       queryKey: [...getGetMySidebarQueryKey(orgId), currentLang],
     },
   })
-
-  // Org switcher data
-  const { data: orgsResponse } = useListOrganizations()
-  const workspaces: Workspace[] = useMemo(() => {
-    const orgs = orgsResponse?.data?.items ?? []
-    return orgs.map((org) => ({
-      id: org.id,
-      name: org.name,
-    }))
-  }, [orgsResponse?.data?.items])
 
   // Current user data
   const { data: meResponse, isLoading: isMeLoading } = useGetMe()
@@ -215,37 +197,10 @@ export function OrgDashboardSidebar({ orgId }: { orgId: string }) {
     }))
   }, [isLoading, sidebarResponse?.data, orgId, t])
 
-  const handleOrgSelect = (selectedId: string) => {
-    void navigate({ to: "/organization/$orgId", params: { orgId: selectedId } })
-  }
-
   return (
     <AppSidebar
       sections={sections}
       loading={isLoading}
-      header={
-        workspaces.length > 0 ? (
-          <WorkspaceSwitcher
-            workspaces={workspaces}
-            activeId={orgId}
-            onSelect={handleOrgSelect}
-            labels={{
-              switchWorkspace: t("list.comboboxPlaceholder"),
-              searchPlaceholder: t("list.searchPlaceholder"),
-              empty: t("list.noResults"),
-              create: t("list.createAction"),
-            }}
-          />
-        ) : (
-          <div className="flex items-center gap-2 p-2">
-            <Skeleton className="size-8 shrink-0 rounded-lg" />
-            <div className="flex flex-1 flex-col gap-1.5 group-data-[collapsible=icon]:hidden">
-              <Skeleton className="h-3.5 w-24 rounded" />
-              <Skeleton className="h-2.5 w-16 rounded" />
-            </div>
-          </div>
-        )
-      }
       footer={
         isMeLoading ? (
           <div className="flex items-center gap-2 p-2">

@@ -64,6 +64,11 @@ export default defineConfig({
         // Every browser and API call comes from 127.0.0.1, so lift the per-IP throttles.
         OTP_MAX_SENDS_PER_IP_PER_HOUR: "10000",
         SIGNIN_MAX_FAILURES_PER_IP: "10000",
+        // The test env sets NODE_ENV=test, and @avuny/logger defaults to `silent` there, so the
+        // error behind a 500 never reached the job log. #931 is the case: three endpoints
+        // returned 500 in the same second and the server printed nothing, which left the cause
+        // unrecoverable from the artifact. Errors only, so a run stays quiet unless it fails.
+        LOG_LEVEL: "error",
       },
     },
     {

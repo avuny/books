@@ -25,6 +25,7 @@
 - Lead disable/re-enable and Sales-disabled flow verified: writes are rejected while CRM is disabled with data retained, re-enabling restores the exact prior state, and the full create → qualify → convert flow works with Sales disabled and creates no Sales document (unit tests pass; route integration tests are written and await a test database).
 ### Fixed
 
+- Partial supplier credits of one bill line now round tax cumulatively (#964): credits of 33/33/34 on net 100 / tax 14 reverse 5+4+5 instead of 5+5+5, and a credit after an over-credit carries a negative tax line reversing the excess so credits tie back to the original document's tax.
 - Sign-in uses less CPU: default bcrypt cost is 10 (was 12), and a successful sign-in moves an older higher-cost hash to the current cost. Existing hashes still verify. Prod showed intermittent Cloudflare error 1102 (Worker CPU limit) on sign-in.
 
 ## [0.6.2] - 2026-11-28

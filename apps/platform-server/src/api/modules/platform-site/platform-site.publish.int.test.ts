@@ -191,6 +191,37 @@ describe("publishing the landing site (A8-03)", () => {
     )
   })
 
+  it("answers the pre-flight with the page count and the hash a publish would write", async () => {
+    const cookie = await signInSuperAdmin()
+    await seedPublishableSite(cookie)
+
+    // Nothing is live yet, so the panel has no live hash to compare against; the check still
+    // names the hash and the page count this publish would produce (#1028).
+    const before = await post<SitePublishCheck>("/platform-site/publish/check", {}, cookie)
+    expect(before.status, JSON.stringify(before.body)).toBe(200)
+    expect(before.body.data!.issues).toEqual([])
+    expect(before.body.data!.pageCount).toBe(1)
+    expect(before.body.data!.contentHash).toHaveLength(64)
+    // Nothing is live yet, and the answer says so rather than leaving the panel to infer it.
+    expect(before.body.data!.liveContentHash).toBeNull()
+
+    const published = await post<SitePublishResult>("/platform-site/publish", {}, cookie)
+    expect(published.status, JSON.stringify(published.body)).toBe(200)
+    // The hash the operator was shown is the hash that went live, not a different one.
+    expect(published.body.data!.contentHash).toBe(before.body.data!.contentHash)
+    const [row] = await liveVersions()
+    expect(row!.contentHash).toBe(before.body.data!.contentHash)
+
+    // And a check of the now-live draft answers the same hash again, which is what tells the
+    // panel a publish would change nothing.
+    const after = await post<SitePublishCheck>("/platform-site/publish/check", {}, cookie)
+    expect(after.body.data!.contentHash).toBe(before.body.data!.contentHash)
+    expect(after.body.data!.pageCount).toBe(1)
+    // And once it is live, the check answers the live hash, which is what the confirmation shows
+    // moving to the new one.
+    expect(after.body.data!.liveContentHash).toBe(before.body.data!.contentHash)
+  })
+
   it("publishes an immutable snapshot, and republishing identical content is a no-op", async () => {
     const cookie = await signInSuperAdmin()
     await seedPublishableSite(cookie)

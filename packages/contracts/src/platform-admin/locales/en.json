@@ -927,6 +927,14 @@
       "published": "Published. The landing will pick it up on its next build.",
       "unchanged": "Nothing to publish: the live content did not change.",
       "noIssues": "No rule issues. Ready to publish.",
+      "confirmTitle": "Publish this draft?",
+      "confirmPages": "Pages that will go live: {{count}}",
+      "confirmHash": "The live hash moves from {{from}} to {{to}}.",
+      "confirmFirstPublish": "Nothing is live yet, so this would be the first publish.",
+      "confirmUnchanged": "The live content has not changed, so publishing now would change nothing.",
+      "confirm": "Publish now",
+      "checkFailed": "The check did not return a result, so nothing was published. Try again.",
+      "draftMoved": "The draft changed since it was checked. Nothing was published; review the version below and confirm again.",
       "issues": "{{count}} issue(s) to fix first",
       "history": "History",
       "noHistory": "Nothing published yet.",
@@ -978,7 +986,8 @@
       "addItem": "Add item",
       "useCta": "Use a call to action",
       "mediaIdHint": "Media id",
-      "noForm": "Not editable here yet"
+      "noForm": "Not editable here yet",
+      "missingLocale": "No {{locales}} text yet. A publish is refused while a locale is missing."
     },
     "richText": {
       "paragraph": "Paragraph",

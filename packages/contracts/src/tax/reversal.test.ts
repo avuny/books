@@ -83,6 +83,67 @@ describe("reverseLineTax", () => {
     expect(r.withheldMinor).toBe(75n)
     expect(r.rows.every((x) => x.rateVersionId === "r1")).toBe(true)
   })
+  it("partial credits sum to the original tax exactly, never over (net 100, tax 14, credits 33/33/34)", () => {
+    const one = [row({ lineId: "b1", baseMinor: 100n, taxMinor: 14n })]
+    const taxes: bigint[] = []
+    let priorNet = 0n
+    let priorTax = 0n
+    for (const credit of [33n, 33n, 34n]) {
+      const r = reverseLineTax(one, 100n, credit, { priorCreditNetMinor: priorNet, priorCreditedTaxMinor: priorTax })
+      taxes.push(r.recoverableMinor)
+      priorNet += credit
+      priorTax += r.recoverableMinor
+    }
+    expect(taxes).toEqual([5n, 4n, 5n])
+    expect(priorTax).toBe(14n)
+  })
+  it("partial credits sum to the original tax exactly, never under (net 100, tax 10, credits 33/33/34)", () => {
+    const one = [row({ lineId: "b1", baseMinor: 100n, taxMinor: 10n })]
+    const taxes: bigint[] = []
+    let priorNet = 0n
+    let priorTax = 0n
+    for (const credit of [33n, 33n, 34n]) {
+      const r = reverseLineTax(one, 100n, credit, { priorCreditNetMinor: priorNet, priorCreditedTaxMinor: priorTax })
+      taxes.push(r.recoverableMinor)
+      priorNet += credit
+      priorTax += r.recoverableMinor
+    }
+    expect(taxes).toEqual([3n, 4n, 3n])
+    expect(priorTax).toBe(10n)
+  })
+  it("corrects a line already over-credited by independent rounding on the next credit", () => {
+    const one = [row({ lineId: "b1", baseMinor: 100n, taxMinor: 14n })]
+    // Earlier credits of 33+33 took 5+5=10 under the old rule; the final 34 must take 4, not 5.
+    const r = reverseLineTax(one, 100n, 34n, { priorCreditNetMinor: 66n, priorCreditedTaxMinor: 10n })
+    expect(r.recoverableMinor).toBe(4n)
+  })
+  it("option B: a credit after an over-credit carries a negative tax line reversing the excess (#964)", () => {
+    const one = [row({ lineId: "b1", baseMinor: 100n, taxMinor: 14n })]
+    // Earlier credits of 66 net already took 15 tax, one more than the original 14. The final
+    // credit of 34 must reverse that excess: cumulative share 14 minus 15 taken is -1, not 0.
+    const r = reverseLineTax(one, 100n, 34n, { priorCreditNetMinor: 66n, priorCreditedTaxMinor: 15n })
+    expect(r.rows.map((x) => [x.baseMinor, x.taxMinor])).toEqual([[34n, -1n]])
+    expect(r.recoverableMinor).toBe(-1n)
+    expect(15n + r.recoverableMinor).toBe(14n)
+  })
+  it("withholding telescopes on prior credited net and is not reduced by prior tax taken (#972)", () => {
+    const rowsIn = [
+      row({ lineId: "b1", baseMinor: 100n, taxMinor: 14n }),
+      row({ lineId: "b1", position: 1, behavior: "WITHHELD", baseMinor: 100n, taxMinor: 5n }),
+    ]
+    let priorNet = 0n
+    let priorTax = 0n
+    const withheld: bigint[] = []
+    for (const credit of [33n, 33n, 34n]) {
+      const r = reverseLineTax(rowsIn, 100n, credit, { priorCreditNetMinor: priorNet, priorCreditedTaxMinor: priorTax })
+      withheld.push(r.withheldMinor)
+      priorNet += credit
+      priorTax += r.recoverableMinor
+    }
+    expect(withheld).toEqual([2n, 1n, 2n])
+    expect(withheld.reduce((s, w) => s + w, 0n)).toBe(5n)
+    expect(priorTax).toBe(14n)
+  })
   it("a line with no net credits nothing", () => {
     expect(reverseLineTax(line, 0n, 0n)).toMatchObject({ recoverableMinor: 0n, withheldMinor: 0n })
   })
