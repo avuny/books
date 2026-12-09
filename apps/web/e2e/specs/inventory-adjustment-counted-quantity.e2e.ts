@@ -72,8 +72,23 @@ test("a typed count is stored as the counted quantity, not as a quantity to remo
   await expect(countedInput).toBeEnabled()
   await countedInput.fill("30")
 
+  // The row footer loads the system quantity for the item, location and unit once they are all set,
+  // and it reads the difference as the count minus that quantity. Waiting for it means the line is
+  // complete before the save, rather than the save racing the unit and location the form fills in.
+  // Polled on the dialog's text so a failure prints what the footer actually says.
+  await expect
+    .poll(async () => dialog.innerText(), { timeout: 10_000 })
+    .toContain("-20.0000")
+
   await dialog.getByRole("button", { name: t("create.saveDraft") }).click()
-  await expect(dialog).toBeHidden()
+  try {
+    await expect(dialog).toBeHidden()
+  } catch {
+    // Say what the form said, so a red run is a message rather than a screenshot to go and find.
+    throw new Error(
+      `the draft did not save. The form still shows:\n${await dialog.innerText()}`
+    )
+  }
 
   const list = await call<{ items: { id: string }[] }>(
     page.request,
