@@ -1093,6 +1093,11 @@ export const MODULES = {
     actions: {
       create: { permission: true, event: "account_created" },
       read: { permission: true },
+      // Money figures on their own (#1182): income, expenses, profit, cash, receivables,
+      // payables, stock value. A distinct action on purpose, because RBAC matches the action
+      // token exactly (`tokenMatches` in role/rbac.ts), so `allow("*", "read")` does not cover
+      // it and a read-only role does not see the organization's money by default.
+      read_financial: { permission: true },
       update: { permission: true, event: "account_updated" },
       delete: { permission: true, event: "account_deleted" },
       change_mapping: { event: "mapping_changed" },

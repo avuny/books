@@ -71,11 +71,17 @@ describe("optional permission keys", () => {
     })
   const q = { range: "this_month" as const, compare: true }
   it("the invoice key decides access, the credit note key only changes the basis", async () => {
-    const both = await build(["read:sales-invoice", "read:sales-credit-note"]).getWidget("u", "o", "sales", q)
-    const inv = await build(["read:sales-invoice"]).getWidget("u", "o", "sales", q)
+    // The sales figure is money: since #1182 the widget also needs the financial grant, which every
+    // positive case here holds, so what this case pins is still the invoice and credit note keys.
+    const financial = "read_financial:accounting"
+    const both = await build([financial, "read:sales-invoice", "read:sales-credit-note"]).getWidget("u", "o", "sales", q)
+    const inv = await build([financial, "read:sales-invoice"]).getWidget("u", "o", "sales", q)
     const none = await build(["read:sales-credit-note"]).getWidget("u", "o", "sales", q)
     expect(both).toMatchObject({ success: true, data: { data: { basis: "net" } } })
     expect(inv).toMatchObject({ success: true, data: { data: { basis: "gross" } } })
     expect(none).toMatchObject({ success: false, error: "ROLE_PERMISSION_DENIED" })
+    // The financial grant on its own never shows a document figure (#1182).
+    const financialOnly = await build([financial]).getWidget("u", "o", "sales", q)
+    expect(financialOnly).toMatchObject({ success: false, error: "ROLE_PERMISSION_DENIED" })
   })
 })
