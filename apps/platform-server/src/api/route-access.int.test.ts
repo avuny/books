@@ -801,6 +801,18 @@ const REQUESTS: Record<
     path: "/platform-site/rollback",
     body: { versionId: ROLE_ID, reason: "denied" },
   },
+  "GET /platform-site/media": { method: "GET", path: "/platform-site/media" },
+  // The upload route reads multipart, but these cases only reach the session and permission checks,
+  // which run before the body is parsed.
+  "POST /platform-site/media": {
+    method: "POST",
+    path: "/platform-site/media",
+    body: {},
+  },
+  "GET /platform-site/media/{mediaId}/raw": {
+    method: "GET",
+    path: `/platform-site/media/${ROLE_ID}/raw`,
+  },
 }
 
 const permissionRoutes = Object.entries(ROUTE_ACCESS).filter(

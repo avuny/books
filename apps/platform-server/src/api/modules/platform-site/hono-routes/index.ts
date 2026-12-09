@@ -1,7 +1,12 @@
 import { createRoute } from "@hono/zod-openapi"
 import { z } from "@avuny/zod"
 import { createOpenAPIRouter, handleResult } from "@avuny/hono"
-import { globalErrorResponses, ok } from "@avuny/utils"
+import {
+  fail,
+  globalErrorResponses,
+  ok,
+  type Result,
+} from "@avuny/utils"
 import {
   CreateSiteBlockSchema,
   CreateSitePageSchema,
@@ -18,6 +23,9 @@ import {
   SiteErrorCode as Code,
   SiteMatrixRowDtoSchema,
   SitePageDetailSchema,
+  SiteMediaDtoSchema,
+  type SiteErrorCode,
+  type SiteMediaDto,
   SitePageSummarySchema,
   SiteSettingsDtoSchema,
   SiteVersionSummarySchema,
@@ -60,6 +68,15 @@ import {
   publishSite,
   rollbackSite,
 } from "../platform-site.publish.js"
+import {
+  createSiteMedia,
+  listSiteMedia,
+  readSiteMedia,
+} from "../platform-site.media.js"
+import {
+  createR2SiteMediaStore,
+  type R2BucketLike,
+} from "../site-media.store.js"
 
 const errorMap = { ...errors, ...platformManagementErrorsHttpMap }
 const allCodes = Object.values(Code) as [string, ...string[]]
@@ -523,6 +540,131 @@ export const createPlatformSiteRoutes = ({
       ...opts,
     })
   )
+
+
+  // ── Media (A8-01b-1) ───────────────────────────────────────────────────────
+  // The bucket is read per request from the Worker bindings, so importing this module never needs
+  // the environment and the local stack can run without one. No bucket means 503, never a silent
+  // "stored" that went nowhere.
+  const mediaStoreFor = (env: unknown) => {
+    const bucket = (env as { SITE_MEDIA?: R2BucketLike } | undefined)?.SITE_MEDIA
+    return bucket ? createR2SiteMediaStore(bucket) : null
+  }
+  const noStoreBody = {
+    type: "error" as const,
+    success: false as const,
+    code: Code.MEDIA_STORE_UNAVAILABLE,
+    message: "No media bucket is bound to this Worker",
+  }
+
+  const listMedia = createRoute({
+    method: "get",
+    path: "/platform-site/media",
+    operationId: "platformListSiteMedia",
+    tags: ["platform-site"],
+    summary: "Images in the landing media library",
+    middleware: need("read:platform-site"),
+    responses: {
+      ...base,
+      200: jsonOk("Images", z.array(SiteMediaDtoSchema)),
+    },
+  })
+  router.use(honoPath(listMedia.path), requireAuth)
+  router.openapi(listMedia, async (c) =>
+    handleResult({ c, result: await listSiteMedia(db), ...opts })
+  )
+
+  const uploadMedia = createRoute({
+    method: "post",
+    path: "/platform-site/media",
+    operationId: "platformUploadSiteMedia",
+    tags: ["platform-site"],
+    summary: "Upload one image (multipart: file, alt as JSON)",
+    middleware: need("update:platform-site"),
+    request: {
+      body: {
+        content: {
+          "multipart/form-data": {
+            schema: z.object({
+              // Optional at the schema so a missing file reaches the handler and is answered with
+              // MEDIA_TYPE_UNSUPPORTED rather than the generic VALIDATION_ERROR.
+              file: z
+                .unknown()
+                .optional()
+                .openapi({ type: "string", format: "binary" }),
+              alt: z.string().optional(),
+            }),
+          },
+        },
+      },
+    },
+    responses: {
+      ...base,
+      200: jsonOk("Stored image", SiteMediaDtoSchema),
+      503: jsonError("No media bucket", [Code.MEDIA_STORE_UNAVAILABLE]),
+    },
+  })
+  router.use(honoPath(uploadMedia.path), requireAuth)
+  router.openapi(uploadMedia, async (c) => {
+    const store = mediaStoreFor(c.env)
+    if (!store) return c.json(noStoreBody, 503)
+    const form = await c.req.parseBody()
+    const file = form["file"]
+    const hasFile = Boolean(
+      file && typeof file === "object" && "arrayBuffer" in file
+    )
+    const result: Result<SiteMediaDto, SiteErrorCode> = hasFile
+      ? await createSiteMedia(
+          { db, store },
+          c.get("platformAdmin"),
+          {
+            bytes: new Uint8Array(await (file as File).arrayBuffer()),
+            alt: form["alt"],
+          },
+          getRequestContext(c)
+        )
+      : fail({
+          error: Code.MEDIA_TYPE_UNSUPPORTED,
+          msg: "The upload has no file field",
+        })
+    return handleResult({ c, result, ...opts })
+  })
+
+  const rawMedia = createRoute({
+    method: "get",
+    path: "/platform-site/media/{mediaId}/raw",
+    operationId: "platformReadSiteMedia",
+    tags: ["platform-site"],
+    summary: "The stored bytes of one image, for the admin app",
+    middleware: need("read:platform-site"),
+    request: { params: z.object({ mediaId: z.string().uuid() }) },
+    responses: {
+      ...base,
+      200: {
+        description: "The stored image",
+        content: {
+          "image/*": { schema: { type: "string", format: "binary" } },
+        },
+      },
+      503: jsonError("No media bucket", [Code.MEDIA_STORE_UNAVAILABLE]),
+    },
+  })
+  router.use(honoPath(rawMedia.path), requireAuth)
+  router.openapi(rawMedia, async (c) => {
+    const store = mediaStoreFor(c.env)
+    if (!store) return c.json(noStoreBody, 503)
+    const mediaId = c.req.param("mediaId")
+    const result = await readSiteMedia({ db, store }, mediaId)
+    if (!result.success) return handleResult({ c, result, ...opts })
+    const bytes = new Uint8Array(result.data.bytes.byteLength)
+    bytes.set(result.data.bytes)
+    return c.body(bytes, 200, {
+      "content-type": result.data.row.mime,
+      // Private: the admin app is the only reader until the public media hostname exists (Q17).
+      "cache-control": "private, max-age=300",
+      "x-content-type-options": "nosniff",
+    })
+  })
 
   return router
 }

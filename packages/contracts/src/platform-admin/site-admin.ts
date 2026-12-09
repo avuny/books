@@ -31,6 +31,18 @@ export const SiteErrorCode = {
   PUBLISH_CONFLICT: "PUBLISH_CONFLICT",
   /** A public read was made before the site was ever published. */
   NOT_PUBLISHED: "NOT_PUBLISHED",
+  /** No media row with that id, or its object is gone from the bucket. */
+  MEDIA_NOT_FOUND: "MEDIA_NOT_FOUND",
+  /** The bytes are not one of the five types the media table accepts. */
+  MEDIA_TYPE_UNSUPPORTED: "MEDIA_TYPE_UNSUPPORTED",
+  /** The original is larger than SITE_MEDIA_MAX_BYTES. */
+  MEDIA_TOO_LARGE: "MEDIA_TOO_LARGE",
+  /** The type is accepted but its dimensions could not be read, so width and height are unknown. */
+  MEDIA_IMAGE_UNREADABLE: "MEDIA_IMAGE_UNREADABLE",
+  /** The bytes are fine but no bucket is bound to this Worker yet. */
+  MEDIA_STORE_UNAVAILABLE: "MEDIA_STORE_UNAVAILABLE",
+  /** Alt text was sent but is not a valid localized string, or is longer than the limit. */
+  MEDIA_ALT_INVALID: "MEDIA_ALT_INVALID",
 } as const
 
 export type SiteErrorCode = (typeof SiteErrorCode)[keyof typeof SiteErrorCode]
