@@ -527,6 +527,7 @@ async function accessStateAfterSuspension(
     .select({
       status: subscriptions.status,
       trialEndsAt: subscriptions.trialEndsAt,
+      trialLapsedAt: subscriptions.trialLapsedAt,
       currentPeriodStart: subscriptions.currentPeriodStart,
       currentPeriodEnd: subscriptions.currentPeriodEnd,
       cancelAtPeriodEnd: subscriptions.cancelAtPeriodEnd,
