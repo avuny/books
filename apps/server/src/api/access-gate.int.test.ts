@@ -97,7 +97,9 @@ describe("access gate (real database)", () => {
     }
     expect(JSON.stringify(list)).toContain("Before Expiry Co")
     const detail = expectOk(
-      await owner.api.get(`${base}/${created.id}`),
+      await owner.api.get(`${base}/${created.id}`, {
+        query: { role: "CUSTOMER" },
+      }),
       200
     ) as { displayName?: string }
     expect(detail.displayName).toBe("Before Expiry Co")
