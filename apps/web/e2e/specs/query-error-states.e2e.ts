@@ -47,14 +47,18 @@ test("a missing route (404) says the request failed and offers a retry", async (
   request,
 }, testInfo) => {
   const org = await createOrganization(request, account)
+  // One reference for both route and unroute: playwright's unroute compares function
+  // matchers with ===, so a second isWorkspaceApi(org.id) call would leave the 404
+  // installed and the retry would never reach the real server.
+  const ws = isWorkspaceApi(org.id)
   const handler = fulfillJson(404, {
     type: "domain",
     success: false,
     code: "NOT_FOUND",
     message: "Not found",
   })
-  await page.route(isWorkspaceApi(org.id), handler)
-  const workspaceRequest = page.waitForRequest(asRequest(isWorkspaceApi(org.id)), BOOT)
+  await page.route(ws, handler)
+  const workspaceRequest = page.waitForRequest(asRequest(ws), BOOT)
   await page.goto(`/organization/${org.id}/workspace`)
   await workspaceRequest // the injection reached the app, or this test fails here
 
@@ -74,11 +78,17 @@ test("a missing route (404) says the request failed and offers a retry", async (
     contentType: "image/png",
   })
 
-  // Retry recovers the real screen once the wire is fixed.
-  await page.unroute(isWorkspaceApi(org.id), handler)
+  // Retry recovers the real screen once the wire is fixed. Prove the repair reached
+  // the server: the retried request must come back 200 before the state can clear.
+  await page.unroute(ws, handler)
+  const retried = page.waitForResponse(
+    (response) => ws(new URL(response.url())) && response.status() === 200,
+    BOOT
+  )
   await state
     .getByRole("button", { name: common("queryError.failed.retry") })
     .click()
+  await retried
   await expect(page.getByTestId("workspace-error")).toHaveCount(0)
   await expect(
     page.getByRole("heading", { name: workspaceCopy("title") })
