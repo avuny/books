@@ -42,6 +42,8 @@ export const PLATFORM_AUDIT_ACTIONS = {
   SITE_BLOCKS_REORDERED: "site_blocks_reordered",
   SITE_SETTINGS_UPDATED: "site_settings_updated",
   SITE_MATRIX_UPDATED: "site_matrix_updated",
+  SITE_MEDIA_UPLOADED: "site_media_uploaded",
+  SITE_MEDIA_DELETED: "site_media_deleted",
   SITE_PUBLISHED: "site_published",
   SITE_ROLLED_BACK: "site_rolled_back",
   SITE_REPUBLISHED: "site_republished",

@@ -26,4 +26,7 @@ export const PLATFORM_SITE_ROUTE_ACCESS: Record<string, PlatformRouteAccess> = {
   "POST /platform-site/publish/check": "read:platform-site",
   "POST /platform-site/publish": "publish:platform-site",
   "POST /platform-site/rollback": "rollback:platform-site",
+  "GET /platform-site/media": "read:platform-site",
+  "POST /platform-site/media": "update:platform-site",
+  "GET /platform-site/media/{mediaId}/raw": "read:platform-site",
 } as const
