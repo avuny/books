@@ -55,12 +55,18 @@ const INFRA_DIRS = new Set([
   "messaging",
   // Owner feature switches (Settings): cross-cutting, gated by entitlements itself.
   "organization-feature",
+  // Organization module switches (#958): a cross-cutting entitlement switch, like the features above.
+  "organization-module",
   "otp",
   "shared",
   "sidebar",
   // Mode-aware navigation shell (App Modes SPEC 7): cross-cutting read of
   // registry + entitlements + permissions, like the sidebar it replaces.
   "navigation",
+  // Per-mode workspace composition (Business Applications P5, #736): derives one
+  // response from the organization's application assignments, the code-owned
+  // catalog, entitlements and permissions. Owns no data and switches nothing.
+  "workspace",
   "users",
 ])
 

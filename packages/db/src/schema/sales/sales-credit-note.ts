@@ -43,6 +43,8 @@ export const salesCreditNotes = pgTable(
         currency: currency("currency"),
         netAmount: money("net_amount").default(0),
         taxAmount: money("tax_amount").default(0),
+        /** Withholding reversed by this credit (#972). The receivable settles total minus withheld. */
+        withheldAmount: money("withheld_amount").default(0),
         totalAmount: money("total_amount").default(0),
         status: salesCreditNoteStatusEnum("status").notNull().default("DRAFT"),
         journalEntryId: uuid("journal_entry_id"),
@@ -84,6 +86,7 @@ export const salesCreditNotes = pgTable(
         ),
         check("ck_sales_credit_note_amount_max", sql`${t.totalAmount} between 1 and ${sqlNum(SALES_CREDIT_NOTE_MAX_MINOR_AMOUNT)}`),
         check("ck_sales_credit_note_total", sql`${t.totalAmount} = ${t.netAmount} + ${t.taxAmount} and ${t.netAmount} >= 0 and ${t.taxAmount} >= 0`),
+        check("ck_sales_credit_note_withheld", sql`${t.withheldAmount} between 0 and ${t.totalAmount}`),
         index("ix_sales_credit_note_invoice").on(t.orgId, t.salesInvoiceId),
         index("ix_sales_credit_note_return").on(t.orgId, t.salesReturnId),
         index("ix_sales_credit_note_party").on(t.orgId, t.partyId),

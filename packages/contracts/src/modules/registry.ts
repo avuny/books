@@ -966,6 +966,24 @@ export const MODULES = {
     },
     actions: CRUD,
   },
+  assembly_costing_settings: {
+    product: "inventory",
+    // Organization-level assembly costing policy (docs/modules/assembly-order/COSTING-SETTINGS.md,
+    // #791). Read and update only: the row is created with the organization, so there is no create
+    // or delete, and there is no sidebar entry until the settings screen ships.
+    // The product is inventory, not assembly, on purpose: single-step assembly (bills of materials,
+    // assembly orders, cost types) is built under the inventory product module, and the assembly
+    // product module gates nothing yet (modules/product-modules.ts, the assembly entry). The policy
+    // rides the same module as the screens that will set it.
+    // Neither action needs a role seed entry. The permission catalog is derived from this registry
+    // (role/permission-catalog.ts), the Administrator role holds allow("*", "*") and Viewer holds
+    // allow("*", "read") (role/system-roles.ts), and a custom role is granted from the catalog. The
+    // only system role without it is Team manager, which holds no inventory permission at all.
+    actions: {
+      read: { permission: true },
+      update: { permission: true, event: "updated" },
+    },
+  },
   bill_of_materials: {
     product: "inventory",
     sidebar: {

@@ -1,0 +1,221 @@
+import { mkdir, stat, writeFile } from "node:fs/promises"
+import { resolve } from "node:path"
+import { chromium, expect, request as requestFactory, test } from "@playwright/test"
+
+import { createOrganization, registerAccount } from "../support/api.ts"
+import { expectScreenRendered } from "./assert-rendered.ts"
+import { API_URL, WEB_URL, WEB_ROOT } from "../support/env.ts"
+
+/**
+ * Screenshots for the UI review rule (2026-12-03, #479): a UI PR does not merge without
+ * inspected screenshots in English and Arabic, light and dark, desktop and mobile.
+ *
+ * These are not assertions, so they live outside `e2e/specs` and run from their own config
+ * (`playwright.captures.config.ts`): the e2e shard plan only tracks spec files, and a capture
+ * that failed a shard on a slow animation would be a false red.
+ *
+ * The output directory is uploaded as a CI artifact; link it from the PR.
+ */
+
+const OUT = resolve(WEB_ROOT, process.env.CAPTURE_OUT_DIR ?? "captures")
+
+/**
+ * A capture waits for a specific element, never for the network to go quiet: a screen that polls
+ * never goes idle, and `waitForLoadState("networkidle")` then burns the whole test timeout instead
+ * of failing (#1015, `docs/ops/ui-captures.md`).
+ */
+const READY_TIMEOUT_MS = 60_000
+const LOCALES = ["en", "ar"] as const
+const SCHEMES = ["light", "dark"] as const
+const VIEWPORTS = {
+  desktop: { width: 1440, height: 900 },
+  mobile: { width: 390, height: 844 },
+} as const
+
+/** The screens this app owns that a UI PR can change. Add one entry per screen worth reviewing. */
+const SCREENS = [
+  {
+    slug: "dashboard",
+    path: (orgId: string) => `/organization/${orgId}`,
+    // The screen's own page heading, not the app shell: `#root > *` resolves as soon as React
+    // mounts and would photograph a skeleton (review on #1055).
+    ready: "h1",
+  },
+
+  // The mode workspace screen (P5 #736): the application an organization is assigned, rendered as
+  // a mode with its sections and destinations. A fresh organization has no application assigned
+  // yet, so this captures the empty state a new customer sees first; the populated layout is
+  // covered by the resolver's integration tests.
+  // The items list on the capture's fresh organization is always the first-run empty state
+  // (#955): the screen a new organization meets first, and the one #955 changed.
+  {
+    slug: "items",
+    path: (orgId: string) => `/organization/${orgId}/items`,
+    ready: "h1",
+  },
+  {
+    slug: "workspace",
+    path: (orgId: string) => `/organization/${orgId}/workspace`,
+    ready: "h1",
+  },
+  // The sales invoices list is where a user picks between creating an invoice and ringing up a
+  // quick sale, so a change to which header action does what has to be visible here (#952).
+  {
+    slug: "sales-invoices",
+    path: (orgId: string) => `/organization/${orgId}/sales-invoices`,
+    ready: "h1",
+  },
+  // Both module screens. `modules` is where a module is switched off, and the refusal is the thing
+  // a reviewer has to see when an entitlement rule changes; `features` is the per-feature switches
+  // beside it. One did not replace the other: both routes exist.
+  {
+    slug: "modules",
+    path: (orgId: string) => `/organization/${orgId}/settings/modules`,
+    ready: "h1",
+  },
+  {
+    slug: "features",
+    path: (orgId: string) => `/organization/${orgId}/settings/features`,
+    ready: "h1",
+  },
+] as const
+
+/**
+ * Routes this app owns that the artifact deliberately does not photograph, as path prefixes, each
+ * with the reason there is no picture. A route that is neither captured above nor listed here is a
+ * route nobody decided about: `scripts/capture-coverage.ts` fails the captures job when a pull
+ * request adds one, so a new screen announces itself instead of hiding behind images of other pages.
+ */
+export const NOT_CAPTURED: { prefix: string; reason: string }[] = []
+
+test("capture the tenant app", async () => {
+  await mkdir(OUT, { recursive: true })
+
+  // Arrange through the real API: a fresh account, then an organization it owns.
+  const api = await requestFactory.newContext({ baseURL: API_URL })
+  const account = await registerAccount(api)
+  const organization = await createOrganization(api, account)
+
+  const browser = await chromium.launch()
+  const shots: {
+    file: string
+    screen: string
+    locale: string
+    scheme: string
+    viewport: string
+    bytes: number
+  }[] = []
+
+  for (const locale of LOCALES) {
+    for (const scheme of SCHEMES) {
+      for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
+        const context = await browser.newContext({
+          viewport,
+          colorScheme: scheme,
+          // Animations off: a capture has to be the same image twice in a row.
+          reducedMotion: "reduce",
+          locale: locale === "ar" ? "ar" : "en-US",
+        })
+        // Same key the app's tokenStorage uses (apps/web/src/mutator/auth/token-storage.ts),
+        // and the key i18next-browser-languagedetector reads for the language.
+        await context.addInitScript(
+          ({ token, lng }) => {
+            localStorage.setItem("accessToken", token)
+            localStorage.setItem("i18nextLng", lng)
+          },
+          { token: account.accessToken, lng: locale }
+        )
+
+        const page = await context.newPage()
+        for (const screen of SCREENS) {
+          const target = screen.path(organization.id)
+          await page.goto(`${WEB_URL}${target}`, { waitUntil: "load" })
+          // A specific element, never the network going quiet (see READY_TIMEOUT_MS above).
+          await page
+            .locator(screen.ready)
+            .first()
+            .waitFor({ state: "visible", timeout: READY_TIMEOUT_MS })
+          await expectScreenRendered(page, screen.slug, target)
+          // One frame of settle for fonts and the reduced-motion transitions to land.
+          await page.waitForTimeout(400)
+          // See the back-office capture: a sticky header would otherwise be stitched into the
+          // middle of a full-page shot.
+          await page.addStyleTag({ content: ".sticky { position: static !important; }" })
+          const file = `${locale}-${scheme}-${viewportName}-${screen.slug}.png`
+          await page.screenshot({ path: resolve(OUT, file), fullPage: true })
+          const { size } = await stat(resolve(OUT, file))
+          shots.push({ file, screen: screen.slug, locale, scheme, viewport: viewportName, bytes: size })
+          // The CI log is where a screen that silently rendered nothing shows up.
+          console.log(`captured ${locale} ${scheme} ${viewportName} ${screen.slug} (${size} bytes)`)
+        }
+        await context.close()
+      }
+    }
+  }
+
+  // The module switch can refuse, and a refusal the screen swallows is a dead end (#979). The
+  // capture harness registers a fixture fact (module-facts.capture.ts, behind MODULE_FACTS_FIXTURE),
+  // so this artifact always shows the blocked state and a regression in that list shows up in the
+  // next run rather than waiting for someone to notice it by hand. The capture also asserts the
+  // blocker sentence itself, so a run that renders an empty list fails instead of passing as evidence.
+  {
+    const context = await browser.newContext({
+      viewport: VIEWPORTS.desktop,
+      colorScheme: "light",
+      reducedMotion: "reduce",
+    })
+    await context.addInitScript(
+      ({ token, lng }) => {
+        localStorage.setItem("accessToken", token)
+        localStorage.setItem("i18nextLng", lng)
+      },
+      { token: account.accessToken, lng: "en" }
+    )
+    const page = await context.newPage()
+    await page.goto(
+      `${WEB_URL}/organization/${organization.id}/settings/modules`
+    )
+    await page.waitForLoadState("networkidle")
+    await page.getByRole("switch", { name: /inventory/i }).first().click()
+    // Assert the blocker the fixture produces, not just any alert: a generic failure alert would
+    // otherwise let this artifact look right while the list it exists to prove is empty.
+    await expect(
+      page
+        .getByRole("alert")
+        .filter({ hasText: "This organization holds 128 inventory documents." })
+    ).toBeVisible({ timeout: 10_000 })
+    await page.waitForTimeout(400)
+    await page.addStyleTag({ content: ".sticky { position: static !important; }" })
+    const file = "en-light-desktop-modules-blocked.png"
+    await page.screenshot({ path: resolve(OUT, file), fullPage: true })
+    const { size } = await stat(resolve(OUT, file))
+    shots.push({
+      file,
+      screen: "modules-blocked",
+      locale: "en",
+      scheme: "light",
+      viewport: "desktop",
+      bytes: size,
+    })
+    console.log(`captured en light desktop modules-blocked (${size} bytes)`)
+    await context.close()
+  }
+
+  await browser.close()
+  await api.dispose()
+
+  const lines = [
+    "# Tenant app captures",
+    "",
+    "Generated by `.github/workflows/captures.yml` (see `docs/ops/ui-captures.md`).",
+    "Open the artifact, look at every image, then link it from the PR.",
+    "",
+    "| screen | locale | scheme | viewport | file |",
+    "| --- | --- | --- | --- | --- |",
+    ...shots.map(
+      (s) => `| ${s.screen} | ${s.locale} | ${s.scheme} | ${s.viewport} | \`${s.file}\` |`
+    ),
+    "",
+  ]
+  await writeFile(resolve(OUT, "index.md"), lines.join("\n"), "utf8")
+})

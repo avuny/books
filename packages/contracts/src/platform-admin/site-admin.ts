@@ -5,7 +5,7 @@ import { LocalizedTextSchema, SitePageStatusSchema, SiteSeoSchema } from "./site
 /**
  * Admin DTOs and input schemas for landing content (A8-01c-2). These are the shapes the editor sends
  * and reads: pages, their blocks, the global settings document and the matrix rows. Publishing
- * (validation LR1 to LR7, snapshots, rollback) is A8-03 and is not here.
+ * (validation LR1 to LR8, snapshots, rollback) is A8-03 and is not here.
  */
 
 export const SiteErrorCode = {
@@ -29,6 +29,8 @@ export const SiteErrorCode = {
   NO_PUBLISHED_VERSION: "NO_PUBLISHED_VERSION",
   /** Another publish or rollback committed first; the caller should reload and retry. */
   PUBLISH_CONFLICT: "PUBLISH_CONFLICT",
+  /** A public read was made before the site was ever published. */
+  NOT_PUBLISHED: "NOT_PUBLISHED",
 } as const
 
 export type SiteErrorCode = (typeof SiteErrorCode)[keyof typeof SiteErrorCode]

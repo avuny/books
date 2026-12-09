@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next"
 import { parseApiError } from "@workspace/ui/lib/api-error"
 
 import { Alert, AlertDescription } from "@workspace/ui/components/alert"
+import { QueryError } from "@/components/query-status"
 import { Badge } from "@workspace/ui/components/badge"
 import { Button } from "@workspace/ui/components/button"
 import { Input } from "@workspace/ui/components/input"
@@ -38,9 +39,10 @@ export function UserDetail({ userId }: { userId: string }) {
 
   if (query.isError) {
     return (
-      <Alert variant="destructive">
-        <AlertDescription>{t("users.notFound")}</AlertDescription>
-      </Alert>
+      <QueryError
+        message={t("users.notFound")}
+        onRetry={() => void query.refetch()}
+      />
     )
   }
   if (query.isPending || !u) {

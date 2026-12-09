@@ -21,6 +21,14 @@ Numbered rules (R1, R2, ...). Tests reference these ids.
 Tables, columns, constraints, indexes, money as bigint minor units, org id on every row.
 ## 6. Contracts and API
 Endpoints, request and response schemas, error codes (UPPER_SNAKE), permission per endpoint, idempotency.
+
+### 6.1 Writing a typed document through the API
+A typed document is written as `{ type, data }`, and `data` is validated against that type's own strict schema. Two refusals cost a capture run each on the landing block editor (#934), so read them here rather than rediscovering them:
+
+- **The document goes under `data`.** Fields placed beside `type` come back as `unrecognized_keys`, which reads like a schema mismatch but is a nesting mistake.
+- **A partial document is refused.** Strict schemas want every key, so start from the type's blank document (`SITE_BLOCK_DEFAULTS[type]` in `@avuny/contracts/platform-admin`) and override only the fields you set. `BLOCK_DATA_INVALID` means the shape, not the values.
+
+Check a document against its schema in a local script before pushing. That check takes a second; a CI round trip takes minutes.
 ## 7. UI
 Screens, forms, copy keys, empty and error states, RTL notes.
 ## 8. Permissions

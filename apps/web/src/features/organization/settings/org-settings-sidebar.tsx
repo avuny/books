@@ -1,13 +1,17 @@
 import { Link, useLocation } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 import {
+  BoxesIcon,
   Building2Icon,
   CreditCardIcon,
   SettingsIcon,
   ToggleRightIcon,
 } from "lucide-react"
 
-import { AppSidebar } from "@workspace/ui/blocks/app-sidebar"
+import {
+  AppSidebar,
+  SidebarBrand,
+} from "@workspace/ui/blocks/app-sidebar"
 import type {
   Direction,
   NavLinkComponent,
@@ -49,20 +53,18 @@ export function OrgSettingsSidebar({ orgId }: { orgId: string }) {
           icon: <ToggleRightIcon className="size-4" />,
           href: `${ROUTES.app.settings(orgId)}/features`,
         },
+        {
+          id: "organization-modules",
+          label: t("settings.nav.modules"),
+          icon: <BoxesIcon className="size-4" />,
+          href: `${ROUTES.app.settings(orgId)}/modules`,
+        },
       ],
     },
   ]
 
   const header = (
-    <div className="flex items-center gap-2 overflow-hidden px-3 py-2 text-sm font-semibold text-foreground group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
-      <SettingsIcon
-        className="size-4 shrink-0 text-muted-foreground"
-        aria-hidden="true"
-      />
-      <span className="truncate group-data-[collapsible=icon]:hidden">
-        {t("settings.header")}
-      </span>
-    </div>
+    <SidebarBrand icon={SettingsIcon} label={t("settings.header")} />
   )
 
   return (

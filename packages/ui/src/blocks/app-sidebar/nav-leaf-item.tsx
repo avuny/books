@@ -4,6 +4,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@workspace/ui/components/sidebar"
+import { cn } from "@workspace/ui/lib/utils"
 
 import { NavTrailing } from "./nav-badge.js"
 import { getLinkA11yProps, NavLink } from "./nav-link.js"
@@ -39,6 +40,9 @@ export function NavLeafItem({
     onNavigate?.(item)
   }
   const tooltip = { children: item.label, side: tooltipSide }
+  const mutedClass = item.muted
+    ? "text-sidebar-foreground/60 hover:text-sidebar-foreground"
+    : ""
   const activeClass = isActive
     ? "relative bg-sidebar-accent text-sidebar-accent-foreground font-medium shadow-[0_2px_6px_-1px_rgb(0_0_0/0.28),inset_0_1px_0_0_rgb(255_255_255/0.14)] before:absolute before:start-0 before:top-1/2 before:-translate-y-1/2 before:h-[60%] before:w-[3px] before:rounded-e-sm before:bg-sidebar-primary before:shadow-[0_0_8px_0_var(--sidebar-primary)]"
     : ""
@@ -67,7 +71,7 @@ export function NavLeafItem({
           isActive={isActive}
           size={size}
           tooltip={tooltip}
-          className={activeClass}
+          className={cn(activeClass, mutedClass)}
         >
           {content}
         </SidebarMenuButton>
@@ -78,7 +82,7 @@ export function NavLeafItem({
           tooltip={tooltip}
           disabled={item.disabled}
           onClick={handleClick}
-          className={activeClass}
+          className={cn(activeClass, mutedClass)}
         >
           {content}
         </SidebarMenuButton>

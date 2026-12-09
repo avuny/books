@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { eq } from "drizzle-orm"
+import { asc, eq, inArray } from "drizzle-orm"
 import {
   APP_MODULE_CATALOG,
   APP_WIDGET_CATALOG,
@@ -9,8 +9,22 @@ import {
   appCatalogSnapshotModules,
   appCatalogSnapshots,
   appCatalogSnapshotWidgets,
+  businessApplicationModes,
+  businessApplications,
+  businessApplicationVersionModuleAssignments,
+  businessApplicationVersionModes,
+  businessApplicationVersionModules,
+  businessApplicationVersionSections,
+  businessApplicationVersions,
+  businessApplicationVersionWidgetAssignments,
+  organizationBusinessApplications,
 } from "@avuny/db"
 import { db } from "../../db.js"
+import {
+  createTestApp,
+  createUserWithOrganization,
+  uniqueId,
+} from "../../test-support/index.js"
 import { syncAppCatalogSnapshots } from "./app-catalog.seed.js"
 
 /**
@@ -140,5 +154,267 @@ describe("syncAppCatalogSnapshots", () => {
     expect(fourth.status).toBe("unchanged")
     expect(fourth.snapshotId).toBe(first.snapshotId)
     expect(await db.select().from(appCatalogSnapshots)).toHaveLength(before + 1)
+  })
+
+  it("never updates or deletes admin-owned application data across changed-catalog runs", async () => {
+    const initialSeed = await syncAppCatalogSnapshots(db)
+    const t = await createTestApp()
+    const { org } = await createUserWithOrganization(t.app)
+
+    const moduleKey = APP_MODULE_CATALOG[0]!.key
+    const widgetKey = APP_WIDGET_CATALOG[0]!.key
+
+    const [application] = await db
+      .insert(businessApplications)
+      .values({
+        key: `seed-safety-app-${uniqueId()}`,
+        labelEn: "Seed Safety App",
+        labelAr: "تطبيق أمان البذر",
+        descriptionEn: "Admin-owned application",
+        descriptionAr: "تطبيق مملوك للمسؤول",
+        icon: "box",
+      })
+      .returning()
+
+    const [publishedVersion] = await db
+      .insert(businessApplicationVersions)
+      .values({
+        applicationId: application!.id,
+        status: "published",
+        versionNumber: 1,
+        publishReason: "Initial publish",
+        publishedAt: new Date(),
+        catalogSnapshotId: initialSeed.snapshotId,
+      })
+      .returning()
+
+    const [draftVersion] = await db
+      .insert(businessApplicationVersions)
+      .values({
+        applicationId: application!.id,
+        status: "draft",
+      })
+      .returning()
+
+    const versionIds = [publishedVersion!.id, draftVersion!.id]
+
+    await db.insert(businessApplicationVersionModules).values([
+      { versionId: publishedVersion!.id, moduleKey },
+      { versionId: draftVersion!.id, moduleKey },
+    ])
+
+    const [mode] = await db
+      .insert(businessApplicationModes)
+      .values({
+        applicationId: application!.id,
+        key: `mode-${uniqueId()}`,
+      })
+      .returning()
+
+    const [publishedMode] = await db
+      .insert(businessApplicationVersionModes)
+      .values({
+        versionId: publishedVersion!.id,
+        modeId: mode!.id,
+        labelEn: "Operations",
+        labelAr: "العمليات",
+        icon: "briefcase",
+        sortOrder: 0,
+        isDefault: true,
+      })
+      .returning()
+
+    const [draftMode] = await db
+      .insert(businessApplicationVersionModes)
+      .values({
+        versionId: draftVersion!.id,
+        modeId: mode!.id,
+        labelEn: "Operations Draft",
+        labelAr: "مسودة العمليات",
+        icon: "briefcase",
+        sortOrder: 0,
+        isDefault: true,
+      })
+      .returning()
+
+    const versionModeIds = [publishedMode!.id, draftMode!.id]
+
+    const [publishedSection] = await db
+      .insert(businessApplicationVersionSections)
+      .values({
+        versionModeId: publishedMode!.id,
+        key: `section-${uniqueId()}`,
+        labelEn: "Catalog",
+        labelAr: "الكتالوج",
+        icon: "folder",
+        sortOrder: 0,
+      })
+      .returning()
+
+    const [draftSection] = await db
+      .insert(businessApplicationVersionSections)
+      .values({
+        versionModeId: draftMode!.id,
+        key: `section-${uniqueId()}`,
+        labelEn: "Catalog Draft",
+        labelAr: "مسودة الكتالوج",
+        icon: "folder",
+        sortOrder: 0,
+      })
+      .returning()
+
+    const sectionIds = [publishedSection!.id, draftSection!.id]
+
+    await db.insert(businessApplicationVersionModuleAssignments).values([
+      { versionSectionId: publishedSection!.id, moduleKey, sortOrder: 0 },
+      { versionSectionId: draftSection!.id, moduleKey, sortOrder: 0 },
+    ])
+
+    await db.insert(businessApplicationVersionWidgetAssignments).values([
+      {
+        versionModeId: publishedMode!.id,
+        widgetKey,
+        size: "md",
+        sortOrder: 0,
+      },
+      {
+        versionModeId: draftMode!.id,
+        widgetKey,
+        size: "md",
+        sortOrder: 0,
+      },
+    ])
+
+    await db.insert(organizationBusinessApplications).values({
+      organizationId: org.id,
+      applicationId: application!.id,
+      pinnedVersionId: publishedVersion!.id,
+      isPrimary: true,
+      status: "active",
+    })
+
+    const readAdminState = async () => ({
+      applications: await db
+        .select()
+        .from(businessApplications)
+        .where(eq(businessApplications.id, application!.id))
+        .orderBy(asc(businessApplications.id)),
+      versions: await db
+        .select()
+        .from(businessApplicationVersions)
+        .where(eq(businessApplicationVersions.applicationId, application!.id))
+        .orderBy(asc(businessApplicationVersions.id)),
+      versionModules: await db
+        .select()
+        .from(businessApplicationVersionModules)
+        .where(inArray(businessApplicationVersionModules.versionId, versionIds))
+        .orderBy(asc(businessApplicationVersionModules.id)),
+      modes: await db
+        .select()
+        .from(businessApplicationModes)
+        .where(eq(businessApplicationModes.applicationId, application!.id))
+        .orderBy(asc(businessApplicationModes.id)),
+      versionModes: await db
+        .select()
+        .from(businessApplicationVersionModes)
+        .where(inArray(businessApplicationVersionModes.versionId, versionIds))
+        .orderBy(asc(businessApplicationVersionModes.id)),
+      sections: await db
+        .select()
+        .from(businessApplicationVersionSections)
+        .where(
+          inArray(
+            businessApplicationVersionSections.versionModeId,
+            versionModeIds
+          )
+        )
+        .orderBy(asc(businessApplicationVersionSections.id)),
+      moduleAssignments: await db
+        .select()
+        .from(businessApplicationVersionModuleAssignments)
+        .where(
+          inArray(
+            businessApplicationVersionModuleAssignments.versionSectionId,
+            sectionIds
+          )
+        )
+        .orderBy(asc(businessApplicationVersionModuleAssignments.id)),
+      widgetAssignments: await db
+        .select()
+        .from(businessApplicationVersionWidgetAssignments)
+        .where(
+          inArray(
+            businessApplicationVersionWidgetAssignments.versionModeId,
+            versionModeIds
+          )
+        )
+        .orderBy(asc(businessApplicationVersionWidgetAssignments.id)),
+      orgAssignments: await db
+        .select()
+        .from(organizationBusinessApplications)
+        .where(eq(organizationBusinessApplications.organizationId, org.id))
+        .orderBy(asc(organizationBusinessApplications.id)),
+    })
+
+    const readSnapshotCounts = async () => ({
+      snapshots: (await db.select().from(appCatalogSnapshots)).length,
+      snapshotModules: (await db.select().from(appCatalogSnapshotModules))
+        .length,
+      snapshotWidgets: (await db.select().from(appCatalogSnapshotWidgets))
+        .length,
+    })
+
+    const beforeAdmin = await readAdminState()
+    const beforeCounts = await readSnapshotCounts()
+
+    // First changed-catalog run: must take the writing path, not the early unchanged return.
+    const modulesRun1 = [
+      {
+        ...APP_MODULE_CATALOG[0]!,
+        description: {
+          en: `Changed catalog v1 ${uniqueId()}`,
+          ar: `كتالوج معدّل ١ ${uniqueId()}`,
+        },
+      },
+      ...APP_MODULE_CATALOG.slice(1),
+    ]
+    const run1 = await syncAppCatalogSnapshots(db, {
+      version: appCatalogVersion(modulesRun1, APP_WIDGET_CATALOG),
+      modules: modulesRun1,
+    })
+    expect(run1.status).toBe("created")
+
+    expect(await readAdminState()).toEqual(beforeAdmin)
+    const afterCounts1 = await readSnapshotCounts()
+    expect(afterCounts1).toEqual({
+      snapshots: beforeCounts.snapshots + 1,
+      snapshotModules: beforeCounts.snapshotModules + modulesRun1.length,
+      snapshotWidgets: beforeCounts.snapshotWidgets + APP_WIDGET_CATALOG.length,
+    })
+
+    // Second changed-catalog run: exercises the writing path a second time.
+    const modulesRun2 = [
+      {
+        ...APP_MODULE_CATALOG[0]!,
+        description: {
+          en: `Changed catalog v2 ${uniqueId()}`,
+          ar: `كتالوج معدّل ٢ ${uniqueId()}`,
+        },
+      },
+      ...APP_MODULE_CATALOG.slice(1),
+    ]
+    const run2 = await syncAppCatalogSnapshots(db, {
+      version: appCatalogVersion(modulesRun2, APP_WIDGET_CATALOG),
+      modules: modulesRun2,
+    })
+    expect(run2.status).toBe("created")
+    expect(run2.snapshotId).not.toBe(run1.snapshotId)
+
+    expect(await readAdminState()).toEqual(beforeAdmin)
+    expect(await readSnapshotCounts()).toEqual({
+      snapshots: afterCounts1.snapshots + 1,
+      snapshotModules: afterCounts1.snapshotModules + modulesRun2.length,
+      snapshotWidgets: afterCounts1.snapshotWidgets + APP_WIDGET_CATALOG.length,
+    })
   })
 })

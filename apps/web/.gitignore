@@ -44,3 +44,4 @@ typings/
 !/src/api/.gitkeep
 
 .tanstack
+captures

@@ -68,6 +68,9 @@ export interface BillLineFacts {
   billedBaseQty: string
   netAmount: number
   taxRateBps: number
+  /** Bill header totals, for the legacy (no snapshot) withheld share (#972). */
+  billSubtotalAmount: number
+  billWithheldAmount: number
 }
 
 /** What POSTED credit notes already took. */
@@ -142,7 +145,7 @@ export interface TaxLineReversalPort {
     shares: readonly { key: string; originalId: string; lineId: string; originalNetMinor: bigint; creditNetMinor: bigint; priorCreditNetMinor?: bigint; priorCreditedTaxMinor?: bigint }[],
     tx?: Tx
   ): Promise<
-    | { ok: true; lines: Map<string, { recoverableMinor: bigint; nonRecoverableMinor: bigint }>; rows: readonly Record<string, unknown>[] }
+    | { ok: true; lines: Map<string, { recoverableMinor: bigint; nonRecoverableMinor: bigint; withheldMinor: bigint }>; rows: readonly Record<string, unknown>[] }
     | { ok: false; error: string }
   >
   write(orgId: string, input: { creditId: string; taxDate: string; rows: readonly Record<string, unknown>[] }, tx: Tx): Promise<{ ok: true; written: number } | { ok: false; error: string }>

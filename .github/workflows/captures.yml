@@ -1,0 +1,251 @@
+name: UI captures
+
+# The screenshot job for the UI review rule (2026-12-03, #479): a UI PR does not merge without
+# inspected screenshots in English and Arabic, light and dark, desktop and mobile. It runs the
+# real app against the real test database the e2e job already uses, and uploads the images as an
+# artifact, so a reviewer opens one link instead of asking for a local environment or a deploy.
+#
+# The artifact holds two sets: `after/`, the pull request's own head, and `before/`, the same
+# screens rendered from the base commit. Both are produced in this one run, so a later push
+# cannot cancel the run that held the comparison the reviewer needs.
+
+on:
+  pull_request:
+    # Not on every push. One capture run is two jobs of 30 to 45 minutes, and firing that on each
+    # push across a dozen open pull requests is what fills the Actions queue (#1022). A pull
+    # request gets captures when the label is added, or when a labelled draft is marked ready for
+    # review; the reviewer's check is the capture status on the head commit itself, so captures
+    # taken before the last push do not count.
+    types: [labeled, ready_for_review, reopened]
+    paths:
+      - "apps/web/**"
+      - "apps/platform-web/**"
+      - "apps/server/**"
+      - "apps/platform-server/**"
+      - "packages/**"
+      - ".github/workflows/captures.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  tenant-app:
+    name: Tenant app screenshots
+    # The same gate as the other job: the label, a labelled draft going ready for review, or a
+    # manual dispatch. See the `on:` block above.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.action == 'labeled' && github.event.label.name == 'ui-captures') ||
+      ((github.event.action == 'ready_for_review' || github.event.action == 'reopened') &&
+      contains(github.event.pull_request.labels.*.name, 'ui-captures'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      # Full history: the coverage step below compares this pull request's routes against its base.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      # Its own runner and its own compose stack: the two jobs never share a database, so a reset
+      # in one cannot wipe rows out from under the other while it captures.
+      - name: Start the test database
+        run: docker compose -f apps/server/docker-compose.test.yml up -d --wait
+
+      # Same build order as the e2e job: the server imports the built workspace packages, and the
+      # web app needs the generated API client.
+      - run: pnpm --filter "@avuny/books-server^..." build
+      - run: pnpm --filter @avuny/books-server build
+      - run: pnpm --filter @avuny/books-web api:generate
+
+      # A route this pull request adds with no entry in the capture list is a screen nobody will
+      # photograph, and the artifact would still look complete (#965).
+      - name: Every added route has a capture or a written exemption
+        if: github.event_name == 'pull_request'
+        run: node --experimental-strip-types apps/web/scripts/capture-coverage.ts --base "origin/${{ github.base_ref }}"
+
+      - name: Cache Playwright browsers
+        id: pw-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - name: Install Playwright browsers
+        if: steps.pw-cache.outputs.cache-hit != 'true'
+        run: pnpm --filter @avuny/books-web exec playwright install --with-deps chromium
+      - name: Install Playwright system dependencies
+        if: steps.pw-cache.outputs.cache-hit == 'true'
+        run: pnpm --filter @avuny/books-web exec playwright install-deps chromium
+
+      - name: Capture every screen in every combination
+        run: pnpm --filter @avuny/books-web exec playwright test -c playwright.captures.config.ts
+        env:
+          CAPTURE_OUT_DIR: captures/after
+
+      - name: Capture the base for comparison
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          # A worktree of its own, never a checkout in this one. `git checkout -f` restores the
+          # tracked files but leaves every ignored build output where the head pass put it: dist,
+          # the generated API client, the generated route tree. The base pass would then render
+          # partly with head code, and the before set would stop being evidence.
+          git fetch --depth=1 origin "${{ github.event.pull_request.base.sha }}"
+          base="$RUNNER_TEMP/base"
+          git worktree add --detach "$base" FETCH_HEAD
+          if [ ! -f "$base/apps/web/playwright.captures.config.ts" ]; then
+            echo "The base commit has no capture config, so there is nothing to compare against."
+            exit 0
+          fi
+          cd "$base"
+          pnpm install --frozen-lockfile
+          pnpm --filter "@avuny/books-server^..." build
+          pnpm --filter @avuny/books-server build
+          pnpm --filter @avuny/books-web api:generate
+          pnpm --filter @avuny/books-web exec playwright test -c playwright.captures.config.ts
+          # A base commit older than this change ignores CAPTURE_OUT_DIR and writes to the app's
+          # own captures directory. Move that set into before/ so the artifact keeps one shape
+          # whatever the base knows about.
+          mkdir -p "apps/web/captures/before"
+          if ls apps/web/captures/*.png >/dev/null 2>&1; then
+            mv apps/web/captures/*.png apps/web/captures/before/ 2>/dev/null || true
+            if [ -f apps/web/captures/index.md ]; then mv apps/web/captures/index.md apps/web/captures/before/; fi
+          fi
+          # Out of the worktree and into the tree the artifact uploads from.
+          mkdir -p "$GITHUB_WORKSPACE/apps/web/captures"
+          cp -r apps/web/captures/. "$GITHUB_WORKSPACE/apps/web/captures/"
+        env:
+          CAPTURE_OUT_DIR: captures/before
+
+      - name: Say so when there is no before set
+        if: always()
+        run: |
+          if [ ! -f apps/web/captures/before/index.md ]; then
+            mkdir -p apps/web/captures/before
+            printf '%s\n' "The base capture produced no set in this run, so there is nothing to compare the after images against." "Review the after images only, and say that on the pull request." > apps/web/captures/before/MISSING.md
+          fi
+
+      - name: Upload the screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-captures-tenant-app
+          path: apps/web/captures/
+          retention-days: 14
+
+  back-office:
+    name: Back office screenshots
+    # The same gate as the other job: the label, a labelled draft going ready for review, or a
+    # manual dispatch. See the `on:` block above.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.action == 'labeled' && github.event.label.name == 'ui-captures') ||
+      ((github.event.action == 'ready_for_review' || github.event.action == 'reopened') &&
+      contains(github.event.pull_request.labels.*.name, 'ui-captures'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      # Its own runner and its own compose stack: the two jobs never share a database, so a reset
+      # in one cannot wipe rows out from under the other while it captures.
+      - name: Start the test database
+        run: docker compose -f apps/server/docker-compose.test.yml up -d --wait
+
+      # The books API still builds first: its reset CLI is what applies the shared migrations the
+      # platform tables live in, so the back office has a schema to sign in against.
+      - run: pnpm --filter "@avuny/books-server^..." build
+      - run: pnpm --filter @avuny/books-server build
+      - name: Build the platform API (also writes its OpenAPI document)
+        run: pnpm --filter @avuny/platform-server build
+      - name: Reset the test database
+        run: pnpm --filter @avuny/books-server test:db:reset
+      - run: pnpm --filter @avuny/platform-web api:generate
+
+      - name: Cache Playwright browsers
+        id: pw-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - name: Install Playwright browsers
+        if: steps.pw-cache.outputs.cache-hit != 'true'
+        run: pnpm --filter @avuny/platform-web exec playwright install --with-deps chromium
+      - name: Install Playwright system dependencies
+        if: steps.pw-cache.outputs.cache-hit == 'true'
+        run: pnpm --filter @avuny/platform-web exec playwright install-deps chromium
+
+      - name: Capture every screen
+        run: pnpm --filter @avuny/platform-web exec playwright test -c playwright.captures.config.ts
+        env:
+          CAPTURE_OUT_DIR: captures/after
+
+      - name: Capture the base for comparison
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          # A worktree of its own, never a checkout in this one. `git checkout -f` restores the
+          # tracked files but leaves every ignored build output where the head pass put it: dist,
+          # the generated API client, the generated route tree. The base pass would then render
+          # partly with head code, and the before set would stop being evidence.
+          git fetch --depth=1 origin "${{ github.event.pull_request.base.sha }}"
+          base="$RUNNER_TEMP/base"
+          git worktree add --detach "$base" FETCH_HEAD
+          if [ ! -f "$base/apps/platform-web/playwright.captures.config.ts" ]; then
+            echo "The base commit has no capture config, so there is nothing to compare against."
+            exit 0
+          fi
+          cd "$base"
+          pnpm install --frozen-lockfile
+          pnpm --filter "@avuny/books-server^..." build
+          pnpm --filter @avuny/books-server build
+          pnpm --filter @avuny/platform-server build
+          pnpm --filter @avuny/books-server test:db:reset
+          pnpm --filter @avuny/platform-web api:generate
+          pnpm --filter @avuny/platform-web exec playwright test -c playwright.captures.config.ts
+          # A base commit older than this change ignores CAPTURE_OUT_DIR and writes to the app's
+          # own captures directory. Move that set into before/ so the artifact keeps one shape
+          # whatever the base knows about.
+          mkdir -p "apps/platform-web/captures/before"
+          if ls apps/platform-web/captures/*.png >/dev/null 2>&1; then
+            mv apps/platform-web/captures/*.png apps/platform-web/captures/before/ 2>/dev/null || true
+            if [ -f apps/platform-web/captures/index.md ]; then mv apps/platform-web/captures/index.md apps/platform-web/captures/before/; fi
+          fi
+          # Out of the worktree and into the tree the artifact uploads from.
+          mkdir -p "$GITHUB_WORKSPACE/apps/platform-web/captures"
+          cp -r apps/platform-web/captures/. "$GITHUB_WORKSPACE/apps/platform-web/captures/"
+        env:
+          CAPTURE_OUT_DIR: captures/before
+      - name: Say so when there is no before set
+        if: always()
+        run: |
+          if [ ! -f apps/platform-web/captures/before/index.md ]; then
+            mkdir -p apps/platform-web/captures/before
+            printf '%s\n' "The base capture produced no set in this run, so there is nothing to compare the after images against." "Review the after images only, and say that on the pull request." > apps/platform-web/captures/before/MISSING.md
+          fi
+
+      - name: Upload the screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-captures-back-office
+          path: apps/platform-web/captures/
+          retention-days: 14

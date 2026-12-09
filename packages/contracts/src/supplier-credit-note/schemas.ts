@@ -116,10 +116,12 @@ export const SupplierCreditNoteDtoSchema = z.object({
   subtotalAmount: z.string(),
   taxAmount: z.string(),
   totalAmount: z.string(),
+  /** Withholding reversed by this credit (#972): applied to the withholding payable, never to a bill. */
+  withheldAmount: z.string(),
   engineCostAmount: z.string(),
   /** Part of the total applied to the original bills. */
   allocatedAmount: z.string(),
-  /** Part of the total not applied to any bill (the bill was already paid): a supplier credit. */
+  /** Part of the total neither applied to a bill nor withheld (the bill was already paid): a supplier credit. */
   unappliedAmount: z.string(),
   allocations: z.array(SupplierCreditNoteAllocationDtoSchema),
   journalEntryId: id.nullable(),

@@ -65,6 +65,8 @@ export interface PricedLine {
   engineCost: bigint
   /** Part of `taxAmount` that the bill expensed as non-recoverable (T10). Zero for legacy lines. */
   nonRecoverableTax: bigint
+  /** Withholding reversed by this line (#972). Snapshot share, or legacy header share when no snapshot exists. */
+  withheldTax: bigint
 }
 
 export function createSupplierCreditNoteService(deps: SupplierCreditNoteServiceDeps) {
@@ -168,14 +170,23 @@ export function createSupplierCreditNoteService(deps: SupplierCreditNoteServiceD
       const cost = proRata(BigInt(r.engineCostAmount), costBefore + q, whole) - proRata(BigInt(r.engineCostAmount), costBefore, whole)
       costUsedQty.set(r.id, costBefore + q)
 
-      // Legacy line tax also rounds cumulatively: target tax on cumulative credited value minus tax already taken.
+      // Legacy line tax also rounds cumulatively: target tax on cumulative credited value minus tax
+      // already taken. No floor at zero (option B, #964): a line already over-credited reverses the
+      // excess on this credit, matching the snapshot path in reverseLineTax.
       const priorTax = billUsedTax.get(b.id) ?? priorBill?.tax ?? 0n
-      const legacyTax = taxOf(cumBillValue, b.taxRateBps) - priorTax
-      const taxAmount = legacyTax > 0n ? legacyTax : 0n
+      const taxAmount = taxOf(cumBillValue, b.taxRateBps) - priorTax
       billUsedTax.set(b.id, priorTax + taxAmount)
-      priced.push({ input: l, ret: r, bill: b, baseQuantity, creditValue: value, taxAmount, engineCost: cost, nonRecoverableTax: 0n })
+      // Legacy fallback (#972): a bill with no tax snapshot still booked withholding on its header, so the
+      // credited share is proportional to credited net over the bill subtotal. Snapshot lines replace it below.
+      const legacyWithheld =
+        b.billSubtotalAmount > 0 && b.billWithheldAmount > 0
+          ? (value * BigInt(b.billWithheldAmount) * 2n + BigInt(b.billSubtotalAmount)) / (BigInt(b.billSubtotalAmount) * 2n)
+          : 0n
+      priced.push({ input: l, ret: r, bill: b, baseQuantity, creditValue: value, taxAmount, engineCost: cost, nonRecoverableTax: 0n, withheldTax: legacyWithheld })
     }
     // T9: a bill line with a tax snapshot credits its share of that snapshot, never a recalculation. A legacy line keeps taxOf.
+    // Prior fields are per bill line from POSTED notes; several shares of one bill line in this same
+    // note accumulate inside previewLineReversal, so cumulative rounding spans the whole note.
     let taxRows: readonly Record<string, unknown>[] = []
     if (deps.taxReversal && priced.length > 0) {
       const previewed = await deps.taxReversal.preview(
@@ -197,6 +208,7 @@ export function createSupplierCreditNoteService(deps: SupplierCreditNoteServiceD
         if (!share) continue
         p.taxAmount = share.recoverableMinor + share.nonRecoverableMinor
         p.nonRecoverableTax = share.nonRecoverableMinor
+        p.withheldTax = share.withheldMinor
       }
       taxRows = previewed.rows
     }
@@ -226,7 +238,8 @@ export function createSupplierCreditNoteService(deps: SupplierCreditNoteServiceD
     const tax = priced.reduce((n, p) => n + p.taxAmount, 0n)
     const cost = priced.reduce((n, p) => n + p.engineCost, 0n)
     const nonRecoverable = priced.reduce((n, p) => n + p.nonRecoverableTax, 0n)
-    return { subtotal, tax, cost, nonRecoverable }
+    const withheld = priced.reduce((n, p) => n + p.withheldTax, 0n)
+    return { subtotal, tax, cost, nonRecoverable, withheld }
   }
 
   return {
@@ -254,6 +267,7 @@ export function createSupplierCreditNoteService(deps: SupplierCreditNoteServiceD
             subtotalAmount: Number(t.subtotal),
             taxAmount: Number(t.tax),
             totalAmount: Number(t.subtotal + t.tax),
+            withheldAmount: Number(t.withheld),
             engineCostAmount: Number(t.cost),
             allocatedAmount: 0,
             unappliedAmount: 0,
@@ -333,6 +347,7 @@ export function createSupplierCreditNoteService(deps: SupplierCreditNoteServiceD
       patch.subtotalAmount = Number(t.subtotal)
       patch.taxAmount = Number(t.tax)
       patch.totalAmount = Number(t.subtotal + t.tax)
+      patch.withheldAmount = Number(t.withheld)
       patch.engineCostAmount = Number(t.cost)
 
       let taken = false
@@ -393,8 +408,9 @@ export function createSupplierCreditNoteService(deps: SupplierCreditNoteServiceD
           const total = t.subtotal + t.tax
 
           // Apply to the original bills, oldest bill number first, up to each bill's outstanding.
+          // Allocations settle the payable only: the withheld share reverses against withholding payable (#972).
           const perBill = new Map<string, bigint>()
-          for (const p of priced) perBill.set(p.bill.billId, (perBill.get(p.bill.billId) ?? 0n) + p.creditValue + p.taxAmount)
+          for (const p of priced) perBill.set(p.bill.billId, (perBill.get(p.bill.billId) ?? 0n) + p.creditValue + p.taxAmount - p.withheldTax)
           const outstanding = await repo.lockBillOutstanding(orgId, [...perBill.keys()], tx)
           const allocations: { vendorBillId: string; allocatedAmount: number }[] = []
           let allocated = 0n
@@ -426,6 +442,7 @@ export function createSupplierCreditNoteService(deps: SupplierCreditNoteServiceD
               // Recoverable input tax only; the non-recoverable part goes back to the expense it was booked to (T10).
               taxMinor: (t.tax - t.nonRecoverable).toString(),
               nonRecoverableTaxMinor: t.nonRecoverable.toString(),
+              withheldMinor: t.withheld.toString(),
               inventoryCostMinor: t.cost.toString(),
               sourceId: current.row.id,
               sourceRef: current.row.number,
@@ -451,9 +468,10 @@ export function createSupplierCreditNoteService(deps: SupplierCreditNoteServiceD
               subtotalAmount: Number(t.subtotal),
               taxAmount: Number(t.tax),
               totalAmount: Number(total),
+              withheldAmount: Number(t.withheld),
               engineCostAmount: Number(t.cost),
               allocatedAmount: Number(allocated),
-              unappliedAmount: Number(total - allocated),
+              unappliedAmount: Number(total - t.withheld - allocated),
             },
             tx
           )

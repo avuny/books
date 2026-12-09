@@ -262,6 +262,8 @@ export function createSupplierCreditNoteRepository({ db }: { db: DB }): Supplier
         billedBaseQty: line.billedBaseQty,
         netAmount: Number(line.netAmount),
         taxRateBps: line.taxRateBps,
+        billSubtotalAmount: Number(bill.subtotalAmount),
+        billWithheldAmount: Number(bill.withheldAmount),
       }))
     },
 

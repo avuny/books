@@ -205,12 +205,14 @@ describe("sidebarService.getForUser, module gating (lead SPEC §B)", () => {
   function buildWithModules(
     granted: string[],
     crmState: ModuleState,
-    rows = leadRows
+    rows = leadRows,
+    overrides: Partial<Record<"crm" | "inventory", ModuleState>> = {}
   ) {
     const repository = { listActiveCatalog: vi.fn(async () => rows) }
     const modules: SidebarModuleGate = {
       getModuleStates: vi.fn(async (_orgId: string) => ({
         crm: crmState,
+        ...overrides,
       })),
     }
     const service = createSidebarService({
@@ -221,16 +223,17 @@ describe("sidebarService.getForUser, module gating (lead SPEC §B)", () => {
     return { service, modules }
   }
 
-  it("hides the lead option (and its heading) when crm is locked", async () => {
+  it("shows the lead option marked locked when crm is locked, because crm is showLocked", async () => {
     const { service, modules } = buildWithModules(
       ["read:lead", "read:item"],
       "locked"
     )
     const data = unwrap(await service.getForUser(input))
-    expect(data.map((h) => h.name)).toEqual(["inventory"])
-    expect(data.flatMap((h) => h.options.map((o) => o.name))).toEqual([
-      "item",
-    ])
+    expect(data.map((h) => h.name)).toEqual(["crm", "inventory"])
+    const lead = data
+      .flatMap((h) => h.options)
+      .find((o) => o.name === "lead")
+    expect(lead?.locked).toEqual({ module: "crm", plan: "Pro" })
     expect(modules.getModuleStates).toHaveBeenCalledWith("org1")
   })
 
@@ -355,7 +358,7 @@ describe("sidebarService.getForUser, admin overrides (A3-02)", () => {
 })
 
 describe("sidebarService.getForUser, HR group (#949)", () => {
-  it("shows the HR group when hr_core is enabled and hides it when locked", async () => {
+  it("shows the HR group when hr_core is enabled, marks it locked when the plan lacks it, and hides it when the owner switched it off", async () => {
     const hrRows = [
       row("hr", "employee"),
       row("inventory", "item"),
@@ -375,7 +378,21 @@ describe("sidebarService.getForUser, HR group (#949)", () => {
       "employee",
       "item",
     ])
-    const hidden = unwrap(await serviceFor("locked").getForUser(input))
-    expect(hidden.map((h) => h.name)).toEqual(["inventory"])
+    expect(
+      shown.flatMap((h) => h.options).find((o) => o.name === "employee")?.locked
+    ).toBeUndefined()
+
+    // A plan that does not include hr_core shows the suite marked with the plan that
+    // unlocks it (Q9, #957) instead of hiding it.
+    const locked = unwrap(await serviceFor("locked").getForUser(input))
+    expect(locked.map((h) => h.name)).toEqual(["hr", "inventory"])
+    expect(
+      locked.flatMap((h) => h.options).find((o) => o.name === "employee")
+        ?.locked
+    ).toEqual({ module: "hr_core", plan: "Pro" })
+
+    // An entitled module the owner switched off is a choice, not an advert, so it stays hidden.
+    const off = unwrap(await serviceFor("off").getForUser(input))
+    expect(off.map((h) => h.name)).toEqual(["inventory"])
   })
 })

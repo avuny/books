@@ -30,7 +30,14 @@
     "ASSEMBLY_JOURNAL_FAILED": "The journal entry for the additional cost could not be posted, so nothing was posted.",
     "ASSEMBLY_OUTPUT_ALREADY_USED": "The produced stock was already used ({documents}), so this order cannot be reversed.",
     "ASSEMBLY_MAPPING_MISSING": "The Manufacturing cost absorbed account is not mapped.",
-    "ASSEMBLY_ORDER_LIMIT_REACHED": "Monthly assembly order limit reached for your plan."
+    "ASSEMBLY_ORDER_LIMIT_REACHED": "Monthly assembly order limit reached for your plan.",
+    "ASSEMBLY_OVERHEAD_BASIS_UNSUPPORTED": "This overhead basis is reserved: the system does not capture that measure yet, so it cannot be applied.",
+    "ASSEMBLY_COSTING_RATE_REQUIRED": "An overhead rate is required for this basis.",
+    "ASSEMBLY_COSTING_RATE_NOT_ALLOWED": "A basis of NONE applies no rate; clear the rate or choose a basis.",
+    "ASSEMBLY_COSTING_EFFECTIVE_DATE_IN_CLOSED_PERIOD": "The effective date falls in a closed period. Choose a date in the open period or later.",
+    "ASSEMBLY_COSTING_APPROVAL_CANNOT_BE_DISABLED": "Explicit review cannot be switched off until the accountant records the variance treatment.",
+    "ASSEMBLY_COSTING_EFFECTIVE_DATE_WITHOUT_RATE": "An effective date needs a rate to apply.",
+    "ASSEMBLY_COSTING_CLOSE_UNAVAILABLE_UNTIL_TREATMENT": "The period-end close cannot be switched on until the accountant records the variance treatment."
   },
   "page": {
     "title": "Assembly orders",
@@ -215,5 +222,24 @@
       "actualTitle": "Actual by expense account",
       "noAccount": "No expense account"
     }
+  },
+  "settings": {
+    "title": "Assembly costing",
+    "description": "How this organization absorbs assembly cost and closes a period.",
+    "overheadBasis": "Overhead basis",
+    "overheadBasisHint": "What the overhead rate is applied to. Production units is the only basis the system can measure today.",
+    "basisNone": "None (enter overhead as cost lines)",
+    "basisProductionUnits": "Produced units",
+    "basisMachineHours": "Machine hours",
+    "basisLabourHours": "Labour hours",
+    "basisReserved": "Reserved, not available yet",
+    "overheadRate": "Overhead rate",
+    "overheadRateHint": "Amount per unit, in the organization currency.",
+    "overheadRateEffectiveFrom": "Rate effective from",
+    "periodEndCloseEnabled": "Allow a period-end close entry",
+    "periodEndRequiresApproval": "Require explicit review",
+    "periodEndRequiresApprovalHint": "A close entry is never posted automatically.",
+    "varianceTreatment": "Variance treatment",
+    "varianceTreatmentUnconfirmed": "Waiting for the accountant"
   }
 }

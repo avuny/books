@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest"
 import { createSupplierCreditNoteService } from "./supplier-credit-note.service.js"
 import type { BillLineFacts, ReturnLineFacts, SupplierCreditNoteServiceDeps } from "./supplier-credit-note.types.js"
 
-type Share = { recoverableMinor: bigint; nonRecoverableMinor: bigint }
+type Share = { recoverableMinor: bigint; nonRecoverableMinor: bigint; withheldMinor: bigint }
 const ORG = "org-1"
 const ACTOR = "user-1"
 const NOTE = "scn-1"
@@ -28,7 +28,7 @@ const ret: ReturnLineFacts = {
   baseQuantity: "10",
   engineCostAmount: 100000,
 }
-const bill: BillLineFacts = { id: BILL_LINE, billId: BILL, billNumber: "VB-1", billStatus: "POSTED", partyId: "p1", receiptLineId: "rcl1", billedBaseQty: "10", netAmount: 100000, taxRateBps: 1400 }
+const bill: BillLineFacts = { id: BILL_LINE, billId: BILL, billNumber: "VB-1", billStatus: "POSTED", partyId: "p1", receiptLineId: "rcl1", billedBaseQty: "10", netAmount: 100000, taxRateBps: 1400, billSubtotalAmount: 100000, billWithheldAmount: 0 }
 
 /** A DRAFT note crediting 5 of 10 units at 50000 net. */
 function setup(taxReversal?: SupplierCreditNoteServiceDeps["taxReversal"]) {
@@ -71,7 +71,7 @@ describe("supplier credit note tax (T9, T10)", () => {
 
   it("a snapshot line credits its share, splits recoverable from non-recoverable and writes the rows with the post", async () => {
     const rows = [{ lineId: BILL_LINE, position: 0, taxMinor: 5000n }]
-    const preview = vi.fn(async () => ({ ok: true as const, lines: new Map<string, Share>([["0", { recoverableMinor: 5000n, nonRecoverableMinor: 2000n }]]), rows }))
+    const preview = vi.fn(async () => ({ ok: true as const, lines: new Map<string, Share>([["0", { recoverableMinor: 5000n, nonRecoverableMinor: 2000n, withheldMinor: 0n }]]), rows }))
     const write = vi.fn(async () => ({ ok: true as const, written: 1 }))
     const { service, postBusinessEvent, repository } = setup({ preview, write })
     const res = await service.post(ACTOR, ORG, NOTE)
@@ -86,10 +86,36 @@ describe("supplier credit note tax (T9, T10)", () => {
   })
 
   it("rolls the posting back with its own code when the tax rows are refused", async () => {
-    const preview = vi.fn(async () => ({ ok: true as const, lines: new Map<string, Share>([["0", { recoverableMinor: 5000n, nonRecoverableMinor: 0n }]]), rows: [{ lineId: BILL_LINE }] }))
+    const preview = vi.fn(async () => ({ ok: true as const, lines: new Map<string, Share>([["0", { recoverableMinor: 5000n, nonRecoverableMinor: 0n, withheldMinor: 0n }]]), rows: [{ lineId: BILL_LINE }] }))
     const { service } = setup({ preview, write: async () => ({ ok: false as const, error: "TAX_LINE_SNAPSHOT_EXISTS" }) })
     const res = await service.post(ACTOR, ORG, NOTE)
     expect(res.success).toBe(false)
     if (!res.success) expect(res.error).toBe("SUPPLIER_CREDIT_NOTE_TAX_REJECTED")
+  })
+
+  it("#972: a snapshot line reverses its withheld share and allocates only the payable share", async () => {
+    const rows = [{ lineId: BILL_LINE, position: 0, taxMinor: 7000n }, { lineId: BILL_LINE, position: 1, taxMinor: 2500n }]
+    const preview = vi.fn(async () => ({ ok: true as const, lines: new Map<string, Share>([["0", { recoverableMinor: 7000n, nonRecoverableMinor: 0n, withheldMinor: 2500n }]]), rows }))
+    const write = vi.fn(async () => ({ ok: true as const, written: 2 }))
+    const { service, postBusinessEvent, repository } = setup({ preview, write })
+    await service.post(ACTOR, ORG, NOTE)
+    const event = (postBusinessEvent.mock.calls[0] as any[])[2]
+    expect(event).toMatchObject({ goodsMinor: "50000", taxMinor: "7000", withheldMinor: "2500" })
+    const patch = (repository.updateHeader as any).mock.calls.at(-1)[2]
+    // total 57000 = allocated to bill 54500 + withheld 2500 + unapplied 0
+    expect(patch).toMatchObject({ totalAmount: 57000, withheldAmount: 2500, allocatedAmount: 54500, unappliedAmount: 0 })
+  })
+
+  it("#972: a legacy bill reverses the header withheld share proportionally", async () => {
+    const preview = vi.fn(async () => ({ ok: true as const, lines: new Map<string, Share>(), rows: [] as Record<string, unknown>[] }))
+    const { service, postBusinessEvent } = setup({ preview, write: vi.fn() } as any)
+    bill.billWithheldAmount = 5000
+    try {
+      await service.post(ACTOR, ORG, NOTE)
+    } finally {
+      bill.billWithheldAmount = 0
+    }
+    const event = (postBusinessEvent.mock.calls[0] as any[])[2]
+    expect(event).toMatchObject({ goodsMinor: "50000", taxMinor: "7000", withheldMinor: "2500" })
   })
 })

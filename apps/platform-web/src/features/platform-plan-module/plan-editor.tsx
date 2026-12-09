@@ -11,6 +11,8 @@ import { Button } from "@workspace/ui/components/button"
 import { Label } from "@workspace/ui/components/label"
 import { Spinner } from "@workspace/ui/components/spinner"
 import { Textarea } from "@workspace/ui/components/textarea"
+
+import { FormColumn } from "@/components/form-column"
 import {
   Table,
   TableBody,
@@ -41,6 +43,7 @@ import {
   toEntryMap,
   type EntryMap,
 } from "./plan-draft"
+import { PlanMarketing } from "./plan-marketing"
 import { PlanMatrix } from "./plan-matrix"
 
 type PlanEditorProps = { planId: string; onBack: () => void }
@@ -184,7 +187,7 @@ export function PlanEditor({ planId, onBack }: PlanEditorProps) {
     (!applyNow || reason.trim().length > 0)
 
   return (
-    <div className="space-y-6">
+    <FormColumn className="space-y-6">
       <div className="space-y-2">
         <Button variant="ghost" size="sm" onClick={onBack}>
           <ArrowLeft className="size-4" />
@@ -248,6 +251,8 @@ export function PlanEditor({ planId, onBack }: PlanEditorProps) {
           retired: t("plans.editor.retired"),
         }}
       />
+
+      <PlanMarketing planId={planId} canEdit={canEdit && !busy} />
 
       {plan.hasDraft && !dirty && impact && (
         <div className="space-y-2 rounded-md border border-border p-3">
@@ -402,6 +407,6 @@ export function PlanEditor({ planId, onBack }: PlanEditorProps) {
           </TableBody>
         </Table>
       </div>
-    </div>
+    </FormColumn>
   )
 }

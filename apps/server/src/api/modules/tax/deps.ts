@@ -42,13 +42,13 @@ export interface TaxReversalPort {
       creditTaxMinor: bigint
     },
     tx: Tx
-  ): Promise<{ ok: true; written: number } | { ok: false; error: string }>
+  ): Promise<{ ok: true; written: number; withheldMinor: bigint } | { ok: false; error: string }>
 }
 
 export const taxReversalAdapter = (originalType: TaxDocumentType, creditType: TaxDocumentType): TaxReversalPort => ({
   async reverse(orgId, input, tx) {
     const r = await getTaxService().reverseSnapshot(orgId, { ...input, originalType, creditType }, tx)
-    return r.success ? { ok: true, written: r.data.written } : { ok: false, error: String((r as any).error) }
+    return r.success ? { ok: true, written: r.data.written, withheldMinor: r.data.withheldMinor } : { ok: false, error: String((r as any).error) }
   },
 })
 
@@ -61,7 +61,7 @@ export interface TaxLineReversalPort {
   ): Promise<
     | {
         ok: true
-        lines: Map<string, { recoverableMinor: bigint; nonRecoverableMinor: bigint }>
+        lines: Map<string, { recoverableMinor: bigint; nonRecoverableMinor: bigint; withheldMinor: bigint }>
         rows: readonly Record<string, unknown>[]
       }
     | { ok: false; error: string }

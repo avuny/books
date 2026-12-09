@@ -1,0 +1,60 @@
+import { defineConfig } from "@playwright/test"
+
+import {
+  API_PORT,
+  API_URL,
+  OUTBOX_FILE,
+  REPO_ROOT,
+  SERVER_PACKAGE,
+  WEB_PORT,
+  WEB_URL,
+} from "./e2e/support/env.ts"
+
+/**
+ * The screenshot job (docs/ops/ui-captures.md), separate from `playwright.config.ts` so it
+ * never joins the shard plan and never fails a test run: it produces images, it asserts nothing.
+ * The two servers are the same commands the e2e config starts, on the same ports.
+ */
+const server = `pnpm --filter ${SERVER_PACKAGE}`
+
+export default defineConfig({
+  testDir: "./e2e/captures",
+  testMatch: "**/*.capture.ts",
+  fullyParallel: false,
+  workers: 1,
+  timeout: 10 * 60_000,
+  reporter: [["list"]],
+  use: { baseURL: WEB_URL },
+  webServer: [
+    {
+      command: `${server} test:db:reset && ${server} test:e2e-server`,
+      cwd: REPO_ROOT,
+      url: `${API_URL}/api/health`,
+      timeout: 300_000,
+      reuseExistingServer: false,
+      stdout: "pipe",
+      stderr: "pipe",
+      env: {
+        PORT: String(API_PORT),
+        API_MODULE_GATE: "off",
+        // Photographs the module screen's refusal state (#979). Inert in any other run; the server
+        // refuses to boot with it in production.
+        MODULE_FACTS_FIXTURE: "capture",
+        CORS_ORIGINS: WEB_URL,
+        MESSAGE_OUTBOX_FILE: OUTBOX_FILE,
+        OTP_MAX_SENDS_PER_IP_PER_HOUR: "10000",
+        SIGNIN_MAX_FAILURES_PER_IP: "10000",
+      },
+    },
+    {
+      command: `pnpm --filter @avuny/books-web exec vite --port ${WEB_PORT} --strictPort`,
+      cwd: REPO_ROOT,
+      url: WEB_URL,
+      timeout: 120_000,
+      reuseExistingServer: false,
+      stdout: "pipe",
+      stderr: "pipe",
+      env: { VITE_API_URL: API_URL },
+    },
+  ],
+})

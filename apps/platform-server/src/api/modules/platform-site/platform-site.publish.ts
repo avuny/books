@@ -3,6 +3,7 @@ import {
   catalogFeatures,
   catalogLimits,
   catalogModules,
+  planEntitlements,
   planMarketing,
   planPrices,
   planVersions,
@@ -72,7 +73,8 @@ const toVersionSummary = (row: VersionRow): SiteVersionSummary => ({
  * it as a race.
  */
 const isPublishConflict = (error: unknown): boolean =>
-  error instanceof Error && error.message.includes("site_content_versions_one_published_uidx")
+  error instanceof Error &&
+  error.message.includes("site_content_versions_one_published_uidx")
 
 const loadPublishedVersion = async (db: DB): Promise<VersionRow | null> => {
   const [row] = await db
@@ -200,6 +202,23 @@ export async function assembleSiteCandidate(db: DB): Promise<SiteAssembly> {
     pricesByVersion.set(price.planVersionId, list)
   }
 
+  const entitlementRows =
+    versionIds.length === 0
+      ? []
+      : await db
+          .select({
+            planVersionId: planEntitlements.planVersionId,
+            key: planEntitlements.key,
+          })
+          .from(planEntitlements)
+          .where(inArray(planEntitlements.planVersionId, versionIds))
+  const keysByVersion = new Map<string, string[]>()
+  for (const row of entitlementRows) {
+    const list = keysByVersion.get(row.planVersionId) ?? []
+    list.push(row.key)
+    keysByVersion.set(row.planVersionId, list)
+  }
+
   const candidate: SitePublishCandidate = {
     pages: pageRows
       .filter((page) => page.status !== "archived")
@@ -224,6 +243,12 @@ export async function assembleSiteCandidate(db: DB): Promise<SiteAssembly> {
       group: row.group,
       position: row.position,
       isPublic: row.isPublic,
+    })),
+    // LR8 needs each plan's own keys, so a bullet cannot advertise something the plan excludes.
+    plans: planRows.map((row) => ({
+      code: row.code,
+      entitlementKeys: keysByVersion.get(row.versionId) ?? [],
+      bullets: row.bullets ?? [],
     })),
   }
 
@@ -273,8 +298,20 @@ export async function assembleSiteCandidate(db: DB): Promise<SiteAssembly> {
 
 /** Run the landing rules against the current draft without publishing it. */
 export async function checkSite(db: DB): Promise<SitePublishCheck> {
-  const { candidate } = await assembleSiteCandidate(db)
-  return { issues: validateSiteCandidate(candidate) }
+  const { candidate, snapshotInput } = await assembleSiteCandidate(db)
+  // The same snapshot the publish would write, so the panel can name the hash it would produce
+  // rather than asking the operator to publish to find out (#1028).
+  const { hash } = buildSiteSnapshot(snapshotInput)
+  // The live hash is answered here rather than read from the panel's version list, which may not
+  // have loaded when the operator clicks: a confirmation built from it said "nothing is live yet"
+  // about a site that was published (#1028 capture, 2026-12-09).
+  const current = await loadPublishedVersion(db)
+  return {
+    issues: validateSiteCandidate(candidate),
+    contentHash: hash,
+    pageCount: candidate.pages.length,
+    liveContentHash: current?.contentHash ?? null,
+  }
 }
 
 /**
@@ -383,7 +420,10 @@ export async function rollbackSite(
     .from(siteContentVersions)
     .where(eq(siteContentVersions.id, input.versionId))
   if (!target)
-    return fail({ error: Code.VERSION_NOT_FOUND, msg: "No such content version" })
+    return fail({
+      error: Code.VERSION_NOT_FOUND,
+      msg: "No such content version",
+    })
   if (target.status === "draft")
     return fail({
       error: Code.VERSION_NOT_ROLLBACKABLE,
@@ -446,6 +486,89 @@ export async function rollbackSite(
       publishedAt: (row.publishedAt ?? row.createdAt).toISOString(),
     },
   })
+}
+
+export interface SiteRecomputeTrigger {
+  /** Who triggered the recompute. Required: a published row must name who published it. */
+  adminId: string
+  reason: string
+  ipAddress?: string | null
+}
+
+/**
+ * Recompute the published snapshot from live data (LR7).
+ *
+ * The site resolves plan prices and catalog labels at publish time, so a plan publish would
+ * otherwise leave the pricing section showing the old numbers until someone republished the site.
+ * This re-runs the same assembly and hashing and writes a new version only when the hash changed,
+ * so an unrelated plan edit costs nothing.
+ */
+export async function recomputePublishedSite(
+  db: DB,
+  trigger: SiteRecomputeTrigger
+): Promise<SiteResult<{ changed: boolean; contentHash: string } | null>> {
+  const current = await loadPublishedVersion(db)
+  // Nothing published yet: there is no document to keep current.
+  if (!current) return ok({ data: null })
+
+  const { candidate, snapshotInput } = await assembleSiteCandidate(db)
+  const issues = validateSiteCandidate(candidate)
+  if (issues.length > 0)
+    return fail({
+      error: Code.PUBLISH_VALIDATION_FAILED,
+      msg: `The site cannot be recomputed: ${issues.length} issue${
+        issues.length === 1 ? "" : "s"
+      }`,
+      meta: { issues },
+    })
+
+  const { snapshot, hash } = buildSiteSnapshot(snapshotInput)
+  if (hash === current.contentHash)
+    return ok({ data: { changed: false, contentHash: hash } })
+
+  let row: VersionRow
+  try {
+    row = await db.transaction(async (tx) => {
+      await tx
+        .update(siteContentVersions)
+        .set({ status: "archived", updatedAt: new Date() })
+        .where(eq(siteContentVersions.id, current.id))
+      const [inserted] = await tx
+        .insert(siteContentVersions)
+        .values({
+          status: "published",
+          snapshot: snapshot as unknown as Record<string, unknown>,
+          contentHash: hash,
+          publishedAt: new Date(),
+          publishedBy: trigger.adminId,
+          reason: trigger.reason,
+        })
+        .returning()
+      await writePlatformAudit(tx, {
+        adminId: trigger.adminId,
+        action: PLATFORM_AUDIT_ACTIONS.SITE_REPUBLISHED,
+        resource: "platform-site",
+        resourceId: inserted!.id,
+        before: { versionId: current.id, contentHash: current.contentHash },
+        after: {
+          versionId: inserted!.id,
+          contentHash: hash,
+          reason: trigger.reason,
+        },
+        ipAddress: trigger.ipAddress ?? null,
+      })
+      return inserted!
+    })
+  } catch (error) {
+    if (isPublishConflict(error))
+      return fail({
+        error: Code.PUBLISH_CONFLICT,
+        msg: "Another publish or rollback finished first; reload and try again",
+      })
+    throw error
+  }
+
+  return ok({ data: { changed: true, contentHash: row.contentHash } })
 }
 
 /** Publish history, newest first: what was live, when, by whom and why. */

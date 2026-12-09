@@ -417,6 +417,8 @@ export const PostBusinessEventSchema = z.discriminatedUnion("event", [
     taxLines,
     /** Tax module (T9, T10): the non-recoverable input tax of the credited bill lines. It was expensed, so the credit reverses that expense and reduces the payable. */
     nonRecoverableTaxMinor: amount.optional(),
+    /** Withholding reversed by the credit (#972): Dr Withholding Tax Payable instead of part of the payable debit. */
+    withheldMinor: amount.optional(),
   }),
   /** Freight and similar: capitalized into inventory only when directly attributable, else expensed. */
   z.object({
@@ -439,13 +441,15 @@ export const PostBusinessEventSchema = z.discriminatedUnion("event", [
   }),
   /** Dr Cost of Goods Sold, Cr Inventory, at the cost the stock ledger reports. */
   z.object({ event: z.literal("sale_cost"), ...eventBase, costMinor: positiveAmount }),
-  /** Dr Sales Returns, Dr Output Tax, Cr Receivable/Cash/Bank. */
+  /** Dr Sales Returns, Dr Output Tax, Cr Receivable/Cash/Bank, Cr Withholding Tax Receivable for the withheld share. */
   z.object({
     event: z.literal("sale_return_revenue"),
     ...eventBase,
     netMinor: positiveAmount,
     taxMinor: amount.default("0"),
     taxLines,
+    /** Withholding reversed by the credit (#972): the original invoice booked it as a receivable, the credit clears it. */
+    withheldMinor: amount.optional(),
     settlement: z.enum(ACCOUNTING_SALE_SETTLEMENTS),
   }),
   /** Restocked: Dr Inventory, Cr COGS. Unusable: Dr Inventory Write-Off, Cr COGS. */

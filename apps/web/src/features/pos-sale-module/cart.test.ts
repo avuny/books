@@ -66,6 +66,11 @@ describe("unit price and stock level", () => {
     expect(unitSellingPrice("12.5000", base, 2)).toBe("12.5")
     expect(unitSellingPrice(null, base, 2)).toBeNull()
   })
+  it("falls back to a stored base row for the base unit, item column first (bug #995)", () => {
+    const withRow = { factor: "1", isBase: true, sellingPrice: "0.120000" }
+    expect(unitSellingPrice(null, withRow, 2)).toBe("0.12")
+    expect(unitSellingPrice("5", withRow, 2)).toBe("5")
+  })
   it("prefers the unit's own price", () => {
     expect(unitSellingPrice("2.00", { factor: "12", isBase: false, sellingPrice: "22.0000" }, 2)).toBe("22")
   })

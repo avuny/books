@@ -27,6 +27,14 @@ export interface DataTableProps<TData> {
   loadingRowCount?: number
   /** Shown when there are no rows. Inject already-translated content. */
   emptyState: React.ReactNode
+  /**
+   * True when the rows' request failed or was refused. An empty state is a claim
+   * about the data, and a failed fetch has no idea whether there is data (#1049),
+   * so `errorState` replaces `emptyState` whenever this is set.
+   */
+  error?: boolean
+  /** Rendered instead of `emptyState` when `error` is set. Inject already-translated content. */
+  errorState?: React.ReactNode
   onRowClick?: (row: TData) => void
   /**
    * Below `md` the table is replaced by this card list.
@@ -43,12 +51,16 @@ export function DataTable<TData>({
   isLoading = false,
   loadingRowCount = 8,
   emptyState,
+  error = false,
+  errorState,
   onRowClick,
   renderMobileCard,
   footer,
   className,
 }: DataTableProps<TData>) {
   const rows = table.getRowModel().rows
+  // A failed request must never read as "there is nothing here" (#1049).
+  const noRowsState = error && errorState ? errorState : emptyState
   const columnCount = table.getVisibleLeafColumns().length
   const skeletonRows = Array.from({ length: loadingRowCount }, (_, i) => i)
 
@@ -112,7 +124,7 @@ export function DataTable<TData>({
             ) : rows.length === 0 ? (
               <TableRow className="hover:bg-transparent">
                 <TableCell colSpan={columnCount} className="p-0">
-                  {emptyState}
+                  {noRowsState}
                 </TableCell>
               </TableRow>
             ) : (
@@ -161,7 +173,7 @@ export function DataTable<TData>({
               ))}
             </ul>
           ) : rows.length === 0 ? (
-            emptyState
+            noRowsState
           ) : (
             <ul className="divide-y divide-border">
               {rows.map((row) => (

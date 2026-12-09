@@ -96,5 +96,16 @@
     "empty": "No results",
     "error": "Couldn’t load the list.",
     "retry": "Retry"
+  },
+  "queryError": {
+    "failed": {
+      "title": "The request failed",
+      "description": "The data could not be loaded. Check your connection and try again.",
+      "retry": "Try again"
+    },
+    "forbidden": {
+      "title": "Access refused",
+      "description": "You do not have permission to view this."
+    }
   }
 }

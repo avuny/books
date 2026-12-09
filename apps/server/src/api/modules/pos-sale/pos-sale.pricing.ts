@@ -11,6 +11,8 @@
  *    decision forbids guessing one. The item tax classification is Agent-008's track (#801).
  */
 
+import { baseUnitSellingPrice } from "@avuny/contracts"
+
 /** Decimal places of a currency, from Intl (2 when unknown). Same rule as the web money input. */
 export function currencyDigits(currency: string): number {
   try {
@@ -66,13 +68,20 @@ export type PosLinePricingResult =
 
 /** The server price of one unit in minor units, or null when nothing stored can price it. Mirrors unitSellingPrice. */
 export function resolveUnitPriceMinor(item: PosPricingItem, unitId: string, ctx: PosPricingContext): string | null {
-  if (unitId === item.baseUnitId) return item.sellingPrice ? majorToMinor(item.sellingPrice, ctx.digits) : null
+  // The base price source is one rule everywhere (bug #995): the item column wins, a stored
+  // base row is the fallback. Base rows are not accepted by the write API, but they exist.
+  const baseMajor = () => baseUnitSellingPrice(item.sellingPrice, ctx.unitSellingPrices.get(`${item.id}:${item.baseUnitId}`))
+  if (unitId === item.baseUnitId) {
+    const major = baseMajor()
+    return major ? majorToMinor(major, ctx.digits) : null
+  }
   const own = ctx.unitSellingPrices.get(`${item.id}:${unitId}`)
   if (own != null) return majorToMinor(own, ctx.digits)
-  if (!item.sellingPrice) return null
+  const base = baseMajor()
+  if (!base) return null
   const factor = ctx.unitFactors.get(`${item.unitCollectionId}:${unitId}`)
   if (!factor) return null
-  const [pw = "0", pf = ""] = item.sellingPrice.split(".")
+  const [pw = "0", pf = ""] = base.split(".")
   const [fw = "0", ff = ""] = factor.split(".")
   if (!/^\d+$/.test(pw + pf + fw + ff || "x")) return null
   const S = 6

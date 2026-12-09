@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it } from "vitest"
 import { and, eq } from "@avuny/db"
-import { platformAuditEvents, siteContentVersions } from "@avuny/db"
+import {
+  platformAdmins,
+  platformAuditEvents,
+  siteContentVersions,
+} from "@avuny/db"
 import {
   PLATFORM_AUDIT_ACTIONS,
   PLATFORM_AUTH_COOKIE_NAME,
@@ -19,6 +23,7 @@ import { resetPlatformTables } from "../../test-support/database.js"
 import { syncPlatformRoles } from "../platform-role/platform-role.seed.js"
 import { bootstrapPlatformAdmin } from "../platform-admin/platform-admin.bootstrap.js"
 import { withFreshTotp } from "../../test-support/totp.js"
+import { recomputePublishedSite } from "./platform-site.publish.js"
 
 /**
  * A8-03 step 2: publishing the draft as an immutable snapshot, rolling back to an earlier one, and
@@ -110,6 +115,13 @@ const auditRows = (action: string, resourceId: string) =>
       )
     )
 
+/** The bootstrap super admin, for the recompute trigger's required publisher. */
+const adminId = async (): Promise<string> => {
+  const [row] = await db.select({ id: platformAdmins.id }).from(platformAdmins)
+  expect(row, "a platform admin exists after sign-in").toBeTruthy()
+  return row!.id
+}
+
 const liveVersions = () =>
   db
     .select()
@@ -177,6 +189,37 @@ describe("publishing the landing site (A8-03)", () => {
     expect(check.body.data!.issues).toContainEqual(
       expect.objectContaining({ rule: "LR1", path: "pages.home.slug.ar" })
     )
+  })
+
+  it("answers the pre-flight with the page count and the hash a publish would write", async () => {
+    const cookie = await signInSuperAdmin()
+    await seedPublishableSite(cookie)
+
+    // Nothing is live yet, so the panel has no live hash to compare against; the check still
+    // names the hash and the page count this publish would produce (#1028).
+    const before = await post<SitePublishCheck>("/platform-site/publish/check", {}, cookie)
+    expect(before.status, JSON.stringify(before.body)).toBe(200)
+    expect(before.body.data!.issues).toEqual([])
+    expect(before.body.data!.pageCount).toBe(1)
+    expect(before.body.data!.contentHash).toHaveLength(64)
+    // Nothing is live yet, and the answer says so rather than leaving the panel to infer it.
+    expect(before.body.data!.liveContentHash).toBeNull()
+
+    const published = await post<SitePublishResult>("/platform-site/publish", {}, cookie)
+    expect(published.status, JSON.stringify(published.body)).toBe(200)
+    // The hash the operator was shown is the hash that went live, not a different one.
+    expect(published.body.data!.contentHash).toBe(before.body.data!.contentHash)
+    const [row] = await liveVersions()
+    expect(row!.contentHash).toBe(before.body.data!.contentHash)
+
+    // And a check of the now-live draft answers the same hash again, which is what tells the
+    // panel a publish would change nothing.
+    const after = await post<SitePublishCheck>("/platform-site/publish/check", {}, cookie)
+    expect(after.body.data!.contentHash).toBe(before.body.data!.contentHash)
+    expect(after.body.data!.pageCount).toBe(1)
+    // And once it is live, the check answers the live hash, which is what the confirmation shows
+    // moving to the new one.
+    expect(after.body.data!.liveContentHash).toBe(before.body.data!.contentHash)
   })
 
   it("publishes an immutable snapshot, and republishing identical content is a no-op", async () => {
@@ -297,6 +340,53 @@ describe("publishing the landing site (A8-03)", () => {
     expect(audit[0]!.before).toMatchObject({
       contentHash: second.body.data!.contentHash,
     })
+  })
+
+  it("recomputes the published snapshot when data outside the site changes (LR7)", async () => {
+    const cookie = await signInSuperAdmin()
+    const pageId = await seedPublishableSite(cookie)
+
+    const first = await post<SitePublishResult>(
+      "/platform-site/publish",
+      { reason: "launch" },
+      cookie
+    )
+    expect(first.status, JSON.stringify(first.body)).toBe(200)
+
+    // Nothing changed, so the recompute is free and writes no version.
+    const unchanged = await recomputePublishedSite(db, {
+      adminId: await adminId(),
+      reason: "plan pro published",
+    })
+    expect(unchanged.success).toBe(true)
+    expect(unchanged.success ? unchanged.data : null).toEqual({
+      changed: false,
+      contentHash: first.body.data!.contentHash,
+    })
+    expect(await liveVersions()).toHaveLength(1)
+
+    // Now the content the snapshot resolves has moved on.
+    const edited = await patch(
+      `/platform-site/pages/${pageId}`,
+      { slug: { en: "/", ar: "/ar-home" } },
+      cookie
+    )
+    expect(edited.status, JSON.stringify(edited.body)).toBe(200)
+
+    const recomputed = await recomputePublishedSite(db, {
+      adminId: await adminId(),
+      reason: "plan pro published",
+    })
+    expect(recomputed.success).toBe(true)
+    if (!recomputed.success) return
+    expect(recomputed.data!.changed).toBe(true)
+
+    const [live] = await liveVersions()
+    expect(live!.contentHash).toBe(recomputed.data!.contentHash)
+    expect(live!.reason).toBe("plan pro published")
+    expect(
+      await auditRows(PLATFORM_AUDIT_ACTIONS.SITE_REPUBLISHED, live!.id)
+    ).toHaveLength(1)
   })
 
   it("refuses a rollback to a draft or to a version that does not exist", async () => {

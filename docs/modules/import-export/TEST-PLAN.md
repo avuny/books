@@ -38,6 +38,7 @@ Rule: every phase adds tests before its gate; no phase gate passes on manual che
 | AC14 | int: draft sales orders grouped by document key; one bad line rejects whole document | 8 |
 | AC15 | int + static: no code path in data-exchange calls post, confirm or receive (grep test of imported service functions) | 8 |
 | AC16 | int: balanced file posts through `postOpeningBalances`; unbalanced fails the job whole with no journal | 7 |
+| P9-1 | int: journal_entry import creates a DRAFT for a balanced entry (never posted) and refuses an unbalanced entry whole (`import-journal-draft.int.test.ts`); stock adjustment import creates a DRAFT and posts no movement, cost layer or journal line (`import-adjustment-draft.int.test.ts`) | 9 |
 | advance boundary | int: 2,001-row export spans two advance steps; file holds header plus every row, checksum present (`export-large.int.test.ts`) | 5 |
 | advance boundary, browser | e2e: 2,001-unit export downloaded through the screen holds every row (`data-export-large.e2e.ts`) | 5 |
 | AC17 | int: cancel during a multi-chunk job stops after the current chunk (`import-cancel.int.test.ts`) | 4 |
@@ -73,6 +74,7 @@ Check in small synthetic files only (no real customer data). Keep each under 50 
 - Fuzz: random bytes and mutated fixtures through the CSV and XLSX readers must return `IMPORT_FILE_UNREADABLE` or a result, never throw, never exceed limits.
 - Limits: rows, columns, cell size, request body, open jobs, concurrent exports.
 - No secret in logs: assert logger output for a job contains no row values.
+- Import history filters live in the URL (#951): a link with `?status=...` opens filtered, a reload keeps it, clear removes it, an unknown value is dropped (unit `history-filters-model.test.ts`, e2e `data-import-history-filters`).
 
 ## 5. Gates
 

@@ -163,12 +163,15 @@ export function buildPostingTemplate(event: PostBusinessEventInput): PostingTemp
       const cost = amt(event.inventoryCostMinor)
       if (goods === null || comps === null || cost === null) return invalid("Invalid credit note amount")
       const nonRecoverable = amt(event.nonRecoverableTaxMinor ?? "0")
-      if (nonRecoverable === null) return invalid("Invalid tax amount")
+      const withheld = amt(event.withheldMinor ?? "0")
+      if (nonRecoverable === null || withheld === null) return invalid("Invalid tax amount")
       const tax = sum(comps)
+      if (withheld > goods + tax + nonRecoverable) return invalid("The withheld amount cannot exceed the credit total")
       // Credit above the cost taken out of stock: the extra is a gain (Cr PPV). Below: a loss (Dr PPV).
       const variance = goods - cost
       return done(ACCOUNTING_SOURCE_TYPES.SUPPLIER_CREDIT_NOTE, "Supplier credit note", [
-        dr("ACCOUNTS_PAYABLE", goods + tax + nonRecoverable),
+        dr("ACCOUNTS_PAYABLE", goods + tax + nonRecoverable - withheld),
+        dr("WITHHOLDING_TAX_PAYABLE", withheld),
         dr("PURCHASE_PRICE_VARIANCE", variance < 0n ? -variance : 0n),
         cr("GOODS_RECEIVED_NOT_INVOICED", cost),
         cr("PURCHASE_PRICE_VARIANCE", variance > 0n ? variance : 0n),
@@ -226,12 +229,15 @@ export function buildPostingTemplate(event: PostBusinessEventInput): PostingTemp
     case "sale_return_revenue": {
       const net = amt(event.netMinor)
       const comps = taxComponents(event, "OUTPUT_TAX", amt)
-      if (net === null || comps === null) return invalid("Invalid return amount")
+      const withheld = amt(event.withheldMinor ?? "0")
+      if (net === null || comps === null || withheld === null) return invalid("Invalid return amount")
       const tax = sum(comps)
+      if (withheld > net + tax) return invalid("The withheld amount cannot exceed the credit total")
       return done(ACCOUNTING_SOURCE_TYPES.SALE_RETURN_REVENUE, "Sales return", [
         dr("SALES_RETURNS", net),
         ...comps.map((c) => dr(c.key, c.amount)),
-        cr(settlementKey(event.settlement), net + tax),
+        cr(settlementKey(event.settlement), net + tax - withheld),
+        cr("WITHHOLDING_TAX_RECEIVABLE", withheld),
       ])
     }
 

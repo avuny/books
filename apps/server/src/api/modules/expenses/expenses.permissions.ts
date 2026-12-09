@@ -43,4 +43,8 @@ export const EXPENSES_PERMISSIONS = {
   CATEGORY_READ: "read:hr-expense-category",
   CATEGORY_UPDATE: "update:hr-expense-category",
   CATEGORY_DELETE: "delete:hr-expense-category",
+  // Posting authority (#963): the journal post route gates on
+  // create:accounting; repost/repair routes create journals, so
+  // they require the same grant, not approval/update grants.
+  JOURNAL_POSTING: "create:accounting",
 } as const satisfies Record<string, PermissionKey>

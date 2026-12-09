@@ -15,13 +15,20 @@ import { isSiteBlockType, parseSiteBlockData } from "./site-blocks.js"
  *
  * Two rules sit outside this list on purpose. LR4 (a matrix row points at a catalog key that exists
  * and is public) needs the catalog, so the service resolves the public keys and passes them in as
- * `knownCatalogKeys`; the check itself runs here so the editor's pre-flight sees it too. LR7 (plan
+ * `knownCatalogKeys`; the check itself runs here so the editor's pre-flight sees it too. LR8 (plan
  * data is current) needs the plan tables and stays in the service, reported through the same issue
  * shape. LR5 (a hand-typed price cannot exist) needs no check at all: `PricingBlockSchema` has no
  * field for a price, a currency amount or a plan list, so a pricing block cannot carry one.
  */
 
-export const SITE_PUBLISH_RULES = ["LR1", "LR2", "LR3", "LR4", "LR6"] as const
+export const SITE_PUBLISH_RULES = [
+  "LR1",
+  "LR2",
+  "LR3",
+  "LR4",
+  "LR6",
+  "LR8",
+] as const
 
 export type SitePublishRule = (typeof SITE_PUBLISH_RULES)[number]
 
@@ -63,6 +70,16 @@ export interface SitePublishCandidate {
   settings?: unknown
   /** The matrix rows the snapshot carries, for the same reason. */
   matrixRows?: unknown
+  /**
+   * The public plans the snapshot carries, each with the entitlement keys of its published version
+   * and the bullets its card claims. LR8 refuses a bullet that names a key the plan does not include,
+   * so a Free plan cannot advertise a feature it does not have.
+   */
+  plans?: {
+    code: string
+    entitlementKeys: readonly string[]
+    bullets: readonly string[]
+  }[]
   locales?: readonly string[]
 }
 
@@ -101,9 +118,15 @@ const collectLocalized = (
 }
 
 /** Every `mediaId` in a block's data, with its path. */
-const collectMediaIds = (value: unknown, path: string, found: string[]): void => {
+const collectMediaIds = (
+  value: unknown,
+  path: string,
+  found: string[]
+): void => {
   if (Array.isArray(value)) {
-    value.forEach((item, index) => collectMediaIds(item, `${path}[${index}]`, found))
+    value.forEach((item, index) =>
+      collectMediaIds(item, `${path}[${index}]`, found)
+    )
     return
   }
   if (typeof value === "object" && value !== null)
@@ -157,6 +180,19 @@ export function validateSiteCandidate(
       const slug = page.slug[locale as "en" | "ar"]
       if (slug && slug.trim().length > 0) internalTargets.add(slug)
     }
+
+  // LR8: a marketing bullet must be a key the plan itself includes, not just a key that exists.
+  for (const plan of candidate.plans ?? []) {
+    const included = new Set(plan.entitlementKeys)
+    plan.bullets.forEach((bullet, index) => {
+      if (!included.has(bullet))
+        issues.push({
+          rule: "LR8",
+          path: `plans.${plan.code}.bullets[${index}]`,
+          message: `"${bullet}" is not a key this plan includes`,
+        })
+    })
+  }
 
   for (const page of candidate.pages) {
     const pagePath = `pages.${page.key}`
@@ -232,7 +268,10 @@ export function validateSiteCandidate(
       for (const { path, target } of links) {
         if (target.startsWith("#")) continue
         const pathOnly = target.split("?")[0]!.split("#")[0]!
-        if (!internalTargets.has(pathOnly) && !internalTargets.has(pathOnly + "/"))
+        if (
+          !internalTargets.has(pathOnly) &&
+          !internalTargets.has(pathOnly + "/")
+        )
           issues.push({
             rule: "LR3",
             path,
@@ -291,6 +330,20 @@ export type SiteRollbackRequest = z.infer<typeof SiteRollbackRequestSchema>
 /** The editor's pre-flight: every rule issue on the current draft, without publishing it. */
 export const SitePublishCheckSchema = z.object({
   issues: z.array(SitePublishIssueSchema),
+  /**
+   * The hash publishing this draft would produce (#1028). The panel names what will change by
+   * showing the live hash moving to this one, and it cannot compute the hash itself: the snapshot
+   * is assembled on the server from the rows the editor wrote.
+   */
+  contentHash: z.string().length(64),
+  /** How many pages would go live with this publish. */
+  pageCount: z.number().int().nonnegative(),
+  /**
+   * The hash of the version that is live right now, or null when nothing is. It is answered here
+   * rather than read from the panel's version list: a confirmation built from a list that has not
+   * loaded yet says "nothing is live yet" about a published site (#1028).
+   */
+  liveContentHash: z.string().length(64).nullable(),
 })
 
 export type SitePublishCheck = z.infer<typeof SitePublishCheckSchema>

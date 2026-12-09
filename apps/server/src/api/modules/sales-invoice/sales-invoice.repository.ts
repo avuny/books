@@ -42,11 +42,11 @@ async function paidByInvoice(exec: DB | Tx, orgId: string, invoiceIds: readonly 
   return new Map(rows.map((r) => [r.id, Number(r.paid)]))
 }
 
-/** Sum of POSTED credit note totals per invoice. */
+/** Sum of POSTED credit note receivable shares (total minus withheld, #972) per invoice. */
 async function creditedByInvoice(exec: DB | Tx, orgId: string, invoiceIds: readonly string[]): Promise<Map<string, number>> {
   if (invoiceIds.length === 0) return new Map()
   const rows = await exec
-    .select({ id: salesCreditNotes.salesInvoiceId, credited: sql<string>`sum(${salesCreditNotes.totalAmount})::text` })
+    .select({ id: salesCreditNotes.salesInvoiceId, credited: sql<string>`sum(${salesCreditNotes.totalAmount} - ${salesCreditNotes.withheldAmount})::text` })
     .from(salesCreditNotes)
     .where(and(eq(salesCreditNotes.orgId, orgId), inArray(salesCreditNotes.salesInvoiceId, [...invoiceIds]), eq(salesCreditNotes.status, "POSTED")))
     .groupBy(salesCreditNotes.salesInvoiceId)

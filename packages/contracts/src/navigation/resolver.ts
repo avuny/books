@@ -1,5 +1,7 @@
 import type { FeatureState, ModuleState } from "../entitlement/constants.js"
 import type { ProductModuleKey } from "../modules/product-modules.js"
+import { PRODUCT_MODULES } from "../modules/product-modules.js"
+import { SYSTEM_PLANS } from "../entitlement/system-plans.js"
 import type { Localized } from "../modules/registry.js"
 import type { PermissionKey } from "../role/permission-catalog.js"
 import {
@@ -55,33 +57,66 @@ const labelOf = (l: Localized, lang: NavigationLang): string => l[lang] || l.en
 
 function destinationDto(
   d: AnyDestination,
-  lang: NavigationLang
+  lang: NavigationLang,
+  input?: NavigationResolverInput
 ): NavigationDestinationDto {
+  const product = productOfDestination(d)
+  const locked =
+    input !== undefined &&
+    entitlementOf(d, input) === "locked" &&
+    product !== "core"
+      ? { module: product, plan: planIncluding(product) }
+      : undefined
   return {
     id: d.id,
     module: d.module,
-    product: productOfDestination(d),
+    product,
     route: d.route,
     label: labelOf(d.label, lang),
     icon: d.icon,
     ...(d.offline ? { offline: d.offline } : {}),
+    ...(locked ? { locked } : {}),
   }
 }
 
-/** Gates 1-3 shared by mode and global destinations. Gate 4 (RBAC) is checked by the callers. */
-function passesEntitlementAndRelease(
+/** The cheapest public system plan that includes a module, for the upgrade prompt. */
+const planIncluding = (module: ProductModuleKey): string | undefined =>
+  [...SYSTEM_PLANS]
+    .filter(
+      (plan) =>
+        plan.isPublic &&
+        (plan.modules as readonly ProductModuleKey[]).includes(module)
+    )
+    .sort((a, b) => a.tier - b.tier)[0]?.name
+
+/**
+ * Gates 1-3 shared by mode and global destinations. Gate 4 (RBAC) is checked by the callers.
+ * Returns `locked` for a destination whose module the plan excludes but the catalog asks to show
+ * locked (Q9), so an owner sees the suite exists; every other failed gate hides it.
+ */
+function entitlementOf(
   d: AnyDestination,
   input: NavigationResolverInput
-): boolean {
-  if (!isDestinationReleased(d, input.platform)) return false
+): "ok" | "locked" | "hidden" {
+  if (!isDestinationReleased(d, input.platform)) return "hidden"
   const product = productOfDestination(d)
-  if (product !== "core" && input.moduleStates[product] !== "enabled") return false
+  if (product !== "core" && input.moduleStates[product] !== "enabled") {
+    const showLocked = PRODUCT_MODULES[product]?.showLocked === true
+    return input.moduleStates[product] === "locked" && showLocked
+      ? "locked"
+      : "hidden"
+  }
   const featureStates = input.featureStates ?? {}
   for (const f of d.requiredFeatures ?? []) {
-    if (featureStates[f] !== "enabled") return false
+    if (featureStates[f] !== "enabled") return "hidden"
   }
-  return true
+  return "ok"
 }
+
+const passesEntitlementAndRelease = (
+  d: AnyDestination,
+  input: NavigationResolverInput
+): boolean => entitlementOf(d, input) !== "hidden"
 
 const destinationPermitted = (
   d: AnyDestination,
@@ -97,7 +132,14 @@ function resolveMode(
     (d) => passesEntitlementAndRelease(d, input) && destinationPermitted(d, input)
   )
   if (destinations.length === 0) return undefined
-  const home = destinations.find((d) => d.id === mode.home) ?? destinations[0]
+  // A locked destination is a signpost, not a home: prefer a usable one when the mode has any.
+  const home =
+    destinations.find(
+      (d) => d.id === mode.home && entitlementOf(d, input) === "ok"
+    ) ??
+    destinations.find((d) => entitlementOf(d, input) === "ok") ??
+    destinations.find((d) => d.id === mode.home) ??
+    destinations[0]
   if (!home) return undefined
   const sections: NavigationSectionDto[] = mode.sections
     .map((s) => ({
@@ -105,7 +147,7 @@ function resolveMode(
       label: labelOf(s.label, input.lang),
       destinations: destinations
         .filter((d) => d.section === s.id)
-        .map((d) => destinationDto(d, input.lang)),
+        .map((d) => destinationDto(d, input.lang, input)),
     }))
     .filter((s) => s.destinations.length > 0)
   const surviving = new Set(destinations.map((d) => d.id))
@@ -165,6 +207,6 @@ export function resolveNavigation(
       (d) =>
         passesEntitlementAndRelease(d, input) && destinationPermitted(d, input)
     )
-    .map((d) => destinationDto(d, input.lang))
+    .map((d) => destinationDto(d, input.lang, input))
   return { platform: input.platform, modes: resolvedModes, globals: resolvedGlobals }
 }

@@ -664,9 +664,9 @@ export function createTaxService(deps: TaxServiceDeps) {
       creditTaxMinor: bigint
     },
     tx: Tx
-  ): Promise<Result<{ written: number }, Code>> {
+  ): Promise<Result<{ written: number; withheldMinor: bigint }, Code>> {
     const original = await repo.listTaxLines(orgId, input.originalType, input.originalId, tx)
-    if (original.length === 0) return done({ written: 0 })
+    if (original.length === 0) return done({ written: 0, withheldMinor: 0n })
     const reversed = reverseTaxSnapshot(
       original.map((r) => ({
         lineId: r.lineId,
@@ -688,7 +688,8 @@ export function createTaxService(deps: TaxServiceDeps) {
       reversed.map((row) => ({ ...row, taxDate: input.taxDate, documentType: input.creditType, documentId: input.creditId })),
       tx
     )
-    return r.ok ? done({ written: reversed.length }) : failWith(Err.TAX_LINE_SNAPSHOT_EXISTS)
+    const withheldMinor = reversed.filter((row) => row.behavior === "WITHHELD").reduce((sum, row) => sum + row.taxMinor, 0n)
+    return r.ok ? done({ written: reversed.length, withheldMinor }) : failWith(Err.TAX_LINE_SNAPSHOT_EXISTS)
   }
 
   /**
@@ -703,13 +704,13 @@ export function createTaxService(deps: TaxServiceDeps) {
   ): Promise<
     Result<
       {
-        lines: Map<string, { recoverableMinor: bigint; nonRecoverableMinor: bigint }>
+        lines: Map<string, { recoverableMinor: bigint; nonRecoverableMinor: bigint; withheldMinor: bigint }>
         rows: { lineId: string; position: number; taxCodeId: string; rateVersionId: string | null; rateBps: number; behavior: TaxBehavior; baseMinor: bigint; taxMinor: bigint; recoverable: boolean }[]
       },
       Code
     >
   > {
-    const lines = new Map<string, { recoverableMinor: bigint; nonRecoverableMinor: bigint }>()
+    const lines = new Map<string, { recoverableMinor: bigint; nonRecoverableMinor: bigint; withheldMinor: bigint }>()
     const rows: { lineId: string; position: number; taxCodeId: string; rateVersionId: string | null; rateBps: number; behavior: TaxBehavior; baseMinor: bigint; taxMinor: bigint; recoverable: boolean }[] = []
     const byDoc = new Map<string, Awaited<ReturnType<typeof repo.listTaxLines>>>()
     // Shares of one line in a single preview accumulate, so cumulative rounding spans the whole note.
@@ -739,8 +740,12 @@ export function createTaxService(deps: TaxServiceDeps) {
       )
       const acc = inCall.get(`${share.originalId}:${share.lineId}`) ?? { net: 0n, tax: 0n }
       inCall.set(`${share.originalId}:${share.lineId}`, { net: acc.net + share.creditNetMinor, tax: acc.tax + r.recoverableMinor + r.nonRecoverableMinor })
-      const prior = lines.get(share.key) ?? { recoverableMinor: 0n, nonRecoverableMinor: 0n }
-      lines.set(share.key, { recoverableMinor: prior.recoverableMinor + r.recoverableMinor, nonRecoverableMinor: prior.nonRecoverableMinor + r.nonRecoverableMinor })
+      const prior = lines.get(share.key) ?? { recoverableMinor: 0n, nonRecoverableMinor: 0n, withheldMinor: 0n }
+      lines.set(share.key, {
+        recoverableMinor: prior.recoverableMinor + r.recoverableMinor,
+        nonRecoverableMinor: prior.nonRecoverableMinor + r.nonRecoverableMinor,
+        withheldMinor: prior.withheldMinor + r.withheldMinor,
+      })
       rows.push(...r.rows)
     }
     return done({ lines, rows })

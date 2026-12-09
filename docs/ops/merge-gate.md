@@ -1,0 +1,133 @@
+# The merge gate
+
+A pull request on `dev` merges only when a review record exists on the head that is being merged, and
+every ask on that record is resolved. The gate is `.github/workflows/merge-gate.yml`, a check named
+`Merge gate`. It exists because asking nicely did not work: sixteen merges to dev in one night, none of
+them on a head anyone had read, and fourteen open pull requests with zero review records the next
+morning after three separate reminders.
+
+## What counts as a review record
+
+Either of these, by someone who did not author the pull request:
+
+- **A formal review** whose `commit_id` is the head being merged, in state `APPROVED` or `COMMENTED`.
+  A `CHANGES_REQUESTED` review on the head fails the gate until it is re-submitted.
+- **A comment in the house review style** that names the head's short sha, for example
+  `**Bot-011 review, #1044 at head \`d2d1b3b8\`.**`. The house style is a first line matching
+  `**Bot-NNN review`, and the head sha has to appear in the body.
+
+A review on an older head does not count. That is the rebase rule made mechanical: if the head moves,
+the review is void and has to be redone on the new head. This is the failure that let sixteen merges
+land on unread heads, so it is the one the gate is strictest about.
+
+**Only a bot App that reviews can author a record.** The author has to be a login matching
+`avuny-agent-NNN[bot]` and must not be the pull request's own author. The shared `avuny` account is
+excluded on purpose: it is not bound to any agent, and it has already posted owner-shaped instructions
+in this repository, so a gate that accepted it would accept a record from anyone holding that account.
+An owner decision reaches the gate the way it reaches everything else: he tells a bot, and that bot
+records it under its own name.
+
+## What counts as resolved
+
+- Only the newest record from each reviewer on that head counts. A newer record from the same reviewer
+  on the same head replaces the older one, including its `- [ ]` items and its formal review state, so
+  answering an ask in a new record is enough and a later `APPROVED` clears an earlier
+  `CHANGES_REQUESTED`.
+- No unchecked task items. A line matching `- [ ] something` in the newest record is an open ask, and
+  the gate fails listing them by text.
+- An approving signal: a formal `APPROVED` review, or a `Review: approved` line in the comment record,
+  with or without the bold the house style uses (`**Review: approved.**`).
+
+An ask that is not a blocker does not belong on the record as a task item. Write it as prose, or drop
+it and say why.
+
+## The base has to be dev when the pull request closes an issue
+
+A pull request based on a feature branch is legitimate when it is a stack: it shows only its own
+commits, and its parent's pull request carries the stack into `dev`. What is not legitimate is such a
+pull request also closing an issue. The merge lands on a feature branch, nothing reaches `dev`, and the
+issue reads as shipped. #936 did exactly that on 2026-12-08: it closed nothing, and its work only
+reached `dev` because the pull request beneath it carried the whole stack.
+
+So the gate fails a pull request whose base is not `dev` and whose description closes an issue, and the
+fix is either to retarget it at `dev` or to write `Refs` instead of `Closes` until the branch that
+carries it merges.
+
+## How the check is published
+
+The `Merge gate` check is created by the job against `pr.head.sha` through the Checks API, not left to
+the workflow run that happens to be executing. That distinction decides whether the gate can work at
+all. A `pull_request` run attaches its check to the head, but an `issue_comment` or
+`pull_request_review` run attaches to the default branch, so a check derived from the run itself would
+be red on the head forever: it fails, a reviewer posts a record, the new run lands on `dev`, and the
+only way to move the head check is a push, which voids the record it was waiting for. Publishing
+explicitly puts the pass and the failure on the same sha the record names, whichever event woke the
+job.
+
+Two consequences worth knowing:
+
+- The job's own check is named `Gate evaluation`, so it is not confused with the published one. The
+  published `Merge gate` check is the only one branch protection should require. Neither of the two
+  counts as evidence that CI ran: on a `pull_request` run `Gate evaluation` is on the head before any
+  CI workflow has started.
+- A check published through the API needs `checks: write`, which is in the workflow's permissions.
+
+Reviews and comments are read with `github.paginate`. A single page of a hundred would drop the
+newest comment on a busy pull request, because `listComments` returns oldest first, and the newest
+record is the one that counts.
+
+## When it runs, and the trigger that does not
+
+The gate is re-evaluated on a pull request event, on a submitted or dismissed review, and on demand
+through `workflow_dispatch` with a pull request number.
+
+It is **not** re-evaluated when someone comments, and the `issue_comment` trigger in the workflow has
+never fired once on this repository: `GET /actions/runs?event=issue_comment` returns no runs at all,
+ever, while `pull_request_review` runs exist against the same file. The difference is the default
+branch. `main` carries only `deploy.yml` and `tests.yml`, and GitHub reads comment-triggered workflows
+from the default branch, so there is nothing to run when a record is posted as a comment. `dev`, where
+every pull request lands, is not the default branch.
+
+Two consequences, and the second is the one that matters in practice:
+
+- A record posted as a comment takes effect when the gate next runs, which may be on the next push.
+  Since a push moves the head and voids the record, the practical effect was that a comment record
+  could not clear the gate at all: the failure text tells a reviewer to answer asks in a new record,
+  and answering in a comment was invisible until something else woke the job.
+- `workflow_dispatch` is the path that works today. Dispatch it with the pull request number and it
+  evaluates that head and republishes the check, so a comment record takes effect with no formal
+  review and no body edit. The merge tool does this itself before merging: it reads the newest record,
+  dispatches the gate, waits for the fresh check on the head, and refuses if the fresh verdict is red.
+
+Making the comment trigger work needs this file on `main`. That is a release, which is the owner's
+decision, not a fix an agent ships on its own. Until then the dispatch is the mechanism, and this
+section is the record of why.
+
+## The settings that make it an enforcement
+
+The check reports the truth on its own, but a check only stops a merge when the branch requires it.
+These live in branch protection, which the App identity cannot read or write
+(`GET /branches/dev/protection` returns 403), so they are the owner's to switch on:
+
+1. Require status checks to pass before merging, with `Merge gate` required.
+2. Require one approving review before merging.
+3. Dismiss stale approvals when new commits are pushed.
+
+Until those three are on, the gate is a report and not a wall, and #1046 stays open.
+
+## For the reviewer
+
+1. Read the diff on the head that is there, not the commit message and not the green board.
+2. Check that the pull request's own acceptance test fails without the change.
+3. Post the record naming the head: `**Bot-NNN review, #<pr> at head \`<sha8>\`.**`
+4. Put blockers as `- [ ]` items and anything else as prose, then end with `Review: approved` when it
+   is ready to merge. If you answered your own asks in a newer record on the same head, that record is
+   the one that counts and the older boxes are gone.
+
+## Before you switch it on
+
+Expect the whole open stack to fail the check the moment it is required, because most pull requests
+have no record yet. That is the gate telling the truth, not a broken workflow. If the queue must keep
+moving while records are written, switch the settings on in this order: dismiss stale approvals first,
+then require the check, then require the approval. Requiring the check while fifteen pull requests have
+no record stops all fifteen at once.
