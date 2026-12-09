@@ -28,7 +28,7 @@ const deliveryLine = (over: Partial<InvoiceableDeliveryLine> = {}): InvoiceableD
     ...over,
   }) as unknown as InvoiceableDeliveryLine
 
-function setup(opts: { allowed?: boolean; credited?: boolean; arInvoices?: any[]; statement?: any; ledger?: string; lines?: InvoiceableDeliveryLine[]; orderStatus?: string; noOrder?: boolean; paid?: boolean; payments?: any; quota?: any; tax?: FakeTax } = {}) {
+function setup(opts: { allowed?: boolean; credited?: boolean; arInvoices?: any[]; statement?: any; ledger?: string; lines?: InvoiceableDeliveryLine[]; orderStatus?: string; noOrder?: boolean; paid?: boolean; payments?: any; quota?: any; tax?: FakeTax; reverseFails?: boolean } = {}) {
   const invoices = new Map<string, any>()
   const lines = opts.lines ?? [deliveryLine()]
   const counters: Record<string, string> = { "sol-1": "0" }
@@ -61,7 +61,7 @@ function setup(opts: { allowed?: boolean; credited?: boolean; arInvoices?: any[]
     findOrder: async () => opts.noOrder ? null : ({ id: SO, number: "SO-000001", partyId: CUSTOMER, currency: "EGP", status: opts.orderStatus ?? "CONFIRMED" }),
   } as unknown as SalesInvoiceRepository
   const postBusinessEvent = vi.fn(async (..._a: any[]) => ({ success: true, data: { id: "je-1" } }))
-  const reverseJournalEntry = vi.fn(async (..._a: any[]) => ({ success: true, data: { id: "je-2" } }))
+  const reverseJournalEntry = vi.fn(async (..._a: any[]) => opts.reverseFails ? { success: false, error: "ACCOUNTING_PERIOD_CLOSED", msg: "closed" } : { success: true, data: { id: "je-2" } })
   const deps: SalesInvoiceServiceDeps = {
     repository,
     orders: {
@@ -323,8 +323,22 @@ describe("sales invoice service", () => {
     const { service, reverseJournalEntry } = setup({ payments })
     const res = await service.receiptFromDelivery(ACTOR, ORG, "dl-1", { invoiceDate: "2026-11-26", method: "cash" })
     expect(res.success).toBe(false)
+    if (!res.success) expect(res.error).toBe("SALES_INVOICE_RECEIPT_PAYMENT_FAILED")
     expect(payments.delete).toHaveBeenCalledTimes(1)
     expect(reverseJournalEntry).toHaveBeenCalledTimes(1)
+  })
+
+  it("sales receipt surfaces a failed invoice reversal instead of claiming the invoice was reversed", async () => {
+    const payments = {
+      create: vi.fn(async (..._a: any[]) => ({ success: true, data: { id: "cp-1" } })),
+      post: vi.fn(async (..._a: any[]) => ({ success: false, error: "X", msg: "x" })),
+      delete: vi.fn(async (..._a: any[]) => ({ success: true, data: { id: "cp-1" } })),
+    }
+    const { service, invoices } = setup({ payments, reverseFails: true })
+    const res = await service.receiptFromDelivery(ACTOR, ORG, "dl-1", { invoiceDate: "2026-11-26", method: "cash" })
+    expect(res.success).toBe(false)
+    if (!res.success) expect(res.error).toBe("SALES_INVOICE_POSTING_FAILED")
+    expect([...invoices.values()][0].row.status).toBe("POSTED")
   })
 
   it("only drafts can be deleted", async () => {

@@ -37,7 +37,7 @@ class MemStore implements PosSaleStore {
   }
 }
 
-function ports(script: Partial<Record<"ORDER" | "DELIVERY" | "INVOICE" | "PAYMENT", StepOutcome[] | "throw">> = {}) {
+function ports(script: Partial<Record<"ORDER" | "DELIVERY" | "INVOICE" | "PAYMENT", StepOutcome[] | "throw">> = {}, compensateOutcome: StepOutcome = { ok: true, id: "compensated" }) {
   const calls: string[] = []
   const queues = Object.fromEntries(Object.entries(script).map(([k, v]) => [k, v === "throw" ? v : [...(v as StepOutcome[])]]))
   const make = (step: string, name: string) => async (): Promise<StepOutcome> => {
@@ -54,6 +54,7 @@ function ports(script: Partial<Record<"ORDER" | "DELIVERY" | "INVOICE" | "PAYMEN
     recordPayment: make("PAYMENT", "payment"),
     compensate: async () => {
       calls.push("compensate")
+      return compensateOutcome
     },
   }
   return { p, calls }
@@ -121,6 +122,19 @@ describe("pos-sale engine", () => {
     const again = await e.run("o", "key-12345", H)
     expect(again.kind).toBe("COMPENSATED")
     expect(calls).toHaveLength(3)
+  })
+
+  it("a failed compensation reversal is surfaced and the sale is never marked compensated", async () => {
+    const s = new MemStore()
+    const { p, calls } = ports(
+      { PAYMENT: [{ ok: false, code: "CUSTOMER_PAYMENT_POSTING_FAILED" }] },
+      { ok: false, code: "SALES_INVOICE_POSTING_FAILED" }
+    )
+    const r = await createPosSaleEngine(s, p).run("o", "key-12345", H)
+    expect(r).toMatchObject({ kind: "RETRYABLE", step: "PAYMENT", code: "SALES_INVOICE_POSTING_FAILED" })
+    expect(calls).toEqual(["order", "delivery", "invoice", "payment", "compensate"])
+    expect(s.rows.get("key-12345")!.status).toBe("FAILED")
+    expect(s.rows.get("key-12345")!.errorCode).toBe("SALES_INVOICE_POSTING_FAILED")
   })
 
   it("reports in progress when another runner holds the sale", async () => {
