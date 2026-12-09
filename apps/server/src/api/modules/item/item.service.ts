@@ -248,7 +248,13 @@ export function createItemService(deps: ItemServiceDeps) {
       outerTx?: Tx
     ): Promise<Result<ItemDto, Code>> {
       if (!(await can(actorId, "create:item", orgId))) return forbidden()
-      const trackingViolation = rules.checkTracking(input)
+      // The batch flag is optional on create (the stored value follows inventory tracking), so the
+      // tracking rule is asked about the flags the item will actually have, not the raw request.
+      const trackingViolation = rules.checkTracking({
+        isInventoryTracked: input.isInventoryTracked ?? false,
+        isBatchTracked: input.isBatchTracked ?? false,
+        isExpiryTracked: input.isExpiryTracked ?? false,
+      })
       if (trackingViolation) return failWith(trackingViolation)
       const openingStockViolation = checkOpeningStock(input)
       if (openingStockViolation)
@@ -307,6 +313,17 @@ export function createItemService(deps: ItemServiceDeps) {
             if (!normalized.ok) return failure(normalized.violation.error, normalized.violation.msg)
             openingLines = normalized.lines
           }
+
+          // A request may not ask for a batch flag the tracking rule overrides (#824).
+          const requestedBatch = rules.checkRequestedBatchFlag(
+            { isBatchTracked: input.isBatchTracked },
+            {
+              isInventoryTracked: input.isInventoryTracked ?? false,
+              isBatchTracked: input.isInventoryTracked ?? false,
+              isExpiryTracked: input.isExpiryTracked ?? false,
+            }
+          )
+          if (requestedBatch) return fromViolation(requestedBatch)
 
           const unit = await resolveUnit(orgId, source, tx)
           if (isFailure(unit)) return unit
@@ -543,6 +560,11 @@ export function createItemService(deps: ItemServiceDeps) {
 
           const trackingViolation = rules.checkTracking(rules.effectiveTracking(current, input))
           if (trackingViolation) return fromViolation(trackingViolation)
+          const requestedBatch = rules.checkRequestedBatchFlag(
+            input,
+            rules.effectiveTracking(current, input)
+          )
+          if (requestedBatch) return fromViolation(requestedBatch)
 
           // The unit mode, base unit and collection never change on update (U0). Only a migration does.
           const unitChange = rules.pickUnitChange(current, input)

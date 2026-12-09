@@ -25,10 +25,14 @@ describe("CreateItemSchema", () => {
       canAssembled: false,
       isReturnable: true,
       isInventoryTracked: true,
-      isBatchTracked: false,
       inventoryValuationMethod: "fifo",
       allowNegativeStock: false,
     })
+  })
+  it("leaves isBatchTracked unset when the request omits it, and keeps a value the request gives", () => {
+    expect(CreateItemSchema.parse({ ...base, baseUnitId: uuid(2) })).not.toHaveProperty("isBatchTracked")
+    expect(CreateItemSchema.parse({ ...base, baseUnitId: uuid(2), isBatchTracked: true })).toMatchObject({ isBatchTracked: true })
+    expect(CreateItemSchema.parse({ ...base, baseUnitId: uuid(2), isBatchTracked: false })).toMatchObject({ isBatchTracked: false })
   })
   it("reorderPoint is a numeric(18, 6) string", () => {
     const ok = CreateItemSchema.safeParse({ ...base, baseUnitId: uuid(2), reorderPoint: "12.5" })

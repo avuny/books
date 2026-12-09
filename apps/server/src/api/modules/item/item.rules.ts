@@ -62,6 +62,26 @@ export function effectiveTracking(
   }
 }
 
+/**
+ * A request may not ask for a batch flag the tracking rule will override (#824).
+ *
+ * `effectiveTracking` decides the stored flag from inventory tracking, which is right: batches are
+ * always on for stocked items. What is not right is accepting `isBatchTracked: false` for a stocked
+ * item and storing `true`, because the caller only finds out through a downstream refusal.
+ */
+export function checkRequestedBatchFlag(
+  requested: { isBatchTracked?: boolean | null },
+  effective: TrackingFlags
+): RuleViolation<Code> | null {
+  if (requested.isBatchTracked === false && effective.isInventoryTracked) {
+    return violation(
+      Err.ITEM_BATCH_TRACKING_FOLLOWS_INVENTORY,
+      "Batch tracking always follows inventory tracking for stocked items"
+    )
+  }
+  return null
+}
+
 /** Create: exactly one of base unit / collection. (The schema enforces it; this is the safety net.) */
 export function selectUnitSource(input: {
   baseUnitId?: string
@@ -199,6 +219,7 @@ export function checkDeletable(hasMovements: boolean): RuleViolation<Code> | nul
 export const itemRules = {
   checkTracking,
   effectiveTracking,
+  checkRequestedBatchFlag,
   selectUnitSource,
   pickUnitChange,
   checkUnitUpdate,

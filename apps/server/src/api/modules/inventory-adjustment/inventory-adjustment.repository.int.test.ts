@@ -119,7 +119,6 @@ describe("inventory adjustment repository against the database", () => {
           canAssembled: false,
           isReturnable: true,
           isInventoryTracked: true,
-          isBatchTracked: false,
           isExpiryTracked: false,
           inventoryValuationMethod: "fifo",
           allowNegativeStock: false,

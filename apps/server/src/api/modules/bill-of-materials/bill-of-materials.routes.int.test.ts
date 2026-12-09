@@ -54,7 +54,6 @@ describe("bill-of-materials routes (integration)", { timeout: 120_000 }, () => {
             canAssembled: false,
             isReturnable: false,
             isInventoryTracked: true,
-            isBatchTracked: false,
             isExpiryTracked: false,
             inventoryValuationMethod: "fifo",
             allowNegativeStock: false,
