@@ -52,20 +52,12 @@ describe("OrgDashboardSidebar", () => {
     expect(captured.header).toBeUndefined()
   })
 
-  it("renders the sidebar-settled marker only after queries resolve (#1157)", () => {
-    queryState.sidebarLoading = true
-    queryState.meLoading = false
-    expect(renderToString(<OrgDashboardSidebar orgId="org-1" />)).not.toContain(
-      "org-sidebar-settled"
-    )
+  it("does not render the settled marker inside the sidebar (#1157)", () => {
+    // On mobile the sidebar is an unopened Sheet and never mounts, so the
+    // marker lives in OrgDashboardLayout (OrgSidebarSettledMarker).
     queryState.sidebarLoading = false
-    queryState.meLoading = true
-    expect(renderToString(<OrgDashboardSidebar orgId="org-1" />)).not.toContain(
-      "org-sidebar-settled"
-    )
-    // Settled, including the legitimate empty sidebar result mocked above.
     queryState.meLoading = false
-    expect(renderToString(<OrgDashboardSidebar orgId="org-1" />)).toContain(
+    expect(renderToString(<OrgDashboardSidebar orgId="org-1" />)).not.toContain(
       "org-sidebar-settled"
     )
   })

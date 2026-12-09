@@ -19,6 +19,7 @@ import { UserButtonContainer } from "@/components/buttons/user-button"
 import { OrganizationSwitcher } from "../list/organization-switcher"
 import { BillingBanner } from "@/features/billing-module"
 import { OrgDashboardSidebar } from "./org-dashboard-sidebar"
+import { OrgSidebarSettledMarker } from "../org-sidebar-settled-marker"
 
 export type OrgDashboardLayoutProps = {
   orgId: string
@@ -32,6 +33,7 @@ export function OrgDashboardLayout({
   return (
     <SidebarProvider>
       <OrgDashboardSidebar orgId={orgId} />
+      <OrgSidebarSettledMarker orgId={orgId} />
       <SidebarInset className="min-w-0">
         <Navbar
           className="h-auto min-h-17.5 flex-wrap"

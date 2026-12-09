@@ -21,11 +21,10 @@ vi.mock("@workspace/ui/blocks/app-sidebar", () => ({
 import { OrgSettingsSidebar } from "./org-settings-sidebar"
 
 describe("OrgSettingsSidebar", () => {
-  it("renders the sidebar-settled marker for the capture harness (#1157)", () => {
-    // Settings screens render this shell, not OrgDashboardSidebar; without
-    // the marker here expectCaptureSettled times out on modules/features.
-    // The nav is static (no queries), so settled == rendered.
-    expect(renderToString(<OrgSettingsSidebar orgId="org-1" />)).toContain(
+  it("does not render the settled marker inside the sidebar (#1157)", () => {
+    // On mobile this sidebar is an unopened Sheet and never mounts, so
+    // the marker lives in OrgSettingsLayout's own output instead.
+    expect(renderToString(<OrgSettingsSidebar orgId="org-1" />)).not.toContain(
       "org-sidebar-settled"
     )
   })
