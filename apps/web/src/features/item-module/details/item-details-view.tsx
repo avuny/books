@@ -13,6 +13,7 @@ import {
 
 import { ItemStatusBadge, ItemTrackingBadges } from "../components"
 import { trimDecimal } from "../../unit-collection-module/lib"
+import { reorderPointText } from "./reorder-point"
 import type { ItemDto } from "../types"
 import { ItemInventoryTab } from "./item-inventory-tab"
 import { ItemStockMovementsTab } from "./item-stock-movements-tab"
@@ -219,7 +220,7 @@ export function ItemDetailsView({
                       {copy.reorderPointLabel}
                     </dt>
                     <dd className="text-foreground tabular-nums">
-                      {item.reorderPoint ?? copy.noneLabel}
+                      {reorderPointText(item.reorderPoint, copy.noneLabel)}
                     </dd>
                   </div>
                   <div>
