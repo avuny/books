@@ -43,6 +43,9 @@ export function useItemFormCopy(mode: "create" | "update"): ItemFormCopy {
     },
     unitCollection: {
       label: t("fields.unitCollection.label"),
+      // Required on create: the schema needs the collection or the legacy base unit, and the
+      // create dialog offers only the collection. Update leaves it unmarked, it is not editable.
+      required: mode === "create",
       placeholder: t("fields.unitCollection.placeholder"),
       description: t("fields.unitCollection.description"),
     },
