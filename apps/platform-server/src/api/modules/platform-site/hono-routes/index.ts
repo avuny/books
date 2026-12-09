@@ -586,7 +586,12 @@ export const createPlatformSiteRoutes = ({
         content: {
           "multipart/form-data": {
             schema: z.object({
-              file: z.unknown().openapi({ type: "string", format: "binary" }),
+              // Optional at the schema so a missing file reaches the handler and is answered with
+              // MEDIA_TYPE_UNSUPPORTED rather than the generic VALIDATION_ERROR.
+              file: z
+                .unknown()
+                .optional()
+                .openapi({ type: "string", format: "binary" }),
               alt: z.string().optional(),
             }),
           },
@@ -648,7 +653,16 @@ export const createPlatformSiteRoutes = ({
   router.openapi(rawMedia, async (c) => {
     const store = mediaStoreFor(c.env)
     if (!store) return c.json(noStoreBody, 503)
-    const result = await readSiteMedia({ db, store }, c.req.param("mediaId"))
+    const mediaId = c.req.param("mediaId")
+    let result
+    try {
+      result = await readSiteMedia({ db, store }, mediaId)
+    } catch (error) {
+      // Temporary: onError keeps the detail out of the response body on purpose, so the failure is
+      // printed here until this route is green in CI.
+      console.error("[media raw]", mediaId, error)
+      throw error
+    }
     if (!result.success) return handleResult({ c, result, ...opts })
     const bytes = new Uint8Array(result.data.bytes.byteLength)
     bytes.set(result.data.bytes)

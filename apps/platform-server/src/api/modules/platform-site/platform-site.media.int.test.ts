@@ -190,7 +190,7 @@ describe("landing media upload (A8-01b-1)", () => {
     expect(listed.body.data!.map((row) => row.id)).toEqual([media.id])
 
     const raw = await request("GET", `/platform-site/media/${media.id}/raw`, { cookie }, { SITE_MEDIA: store })
-    expect(raw.status).toBe(200)
+    expect(raw.status, JSON.stringify(raw.body)).toBe(200)
     expect(raw.headers.get("content-type")).toContain("image/png")
     expect(raw.headers.get("x-content-type-options")).toBe("nosniff")
     expect(Array.from(raw.bytes)).toEqual(Array.from(bytes))
