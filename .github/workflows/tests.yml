@@ -72,11 +72,19 @@ jobs:
       # while proving nothing, which is worse than not having written it.
       - run: pnpm --filter @avuny/platform-web test
 
+      # The tenant web app's unit tests (#1181). `src/api` is gitignored and generated from the
+      # committed OpenAPI document, so generate the client first or every test that imports a
+      # feature API file fails to resolve `@/api`. Until now no job ran these: the web job is
+      # Playwright e2e, and typecheck/build only compile the tests. Same principle as the
+      # platform-web step above: a test that nothing runs reads as coverage while proving nothing.
+      - run: pnpm --filter @avuny/books-web api:generate
+      - run: pnpm --filter @avuny/books-web test
+
       # The merge gate decides whether a pull request may merge, so its rules are
       # tested rather than trusted. This reads the workflow file and runs its
       # script against a stubbed client: no network, no token, and no copy of the
       # rules to drift from the real ones (#1076).
-      - run: node --test .github/scripts/merge-gate.test.mjs
+      - run: node --test .github/scripts/merge-gate.test.mjs .github/scripts/web-unit-ci.test.mjs
 
   schema-drift:
     name: Migrations match the schema
