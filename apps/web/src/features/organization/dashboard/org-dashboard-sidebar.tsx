@@ -212,8 +212,8 @@ export function OrgDashboardSidebar({ orgId }: { orgId: string }) {
           </div>
         ) : (
           <SidebarUserMenu
-              user={sidebarUser}
-              actions={userActions}
+            user={sidebarUser}
+            actions={userActions}
             linkComponent={RouterNavLink}
           />
         )
