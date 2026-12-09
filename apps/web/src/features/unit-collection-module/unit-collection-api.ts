@@ -93,6 +93,11 @@ export function useUnitCollectionList(
     collections: query.data?.data.items ?? NO_COLLECTIONS,
     total: query.data?.data.total ?? 0,
     isLoading: query.isLoading,
+    // The list must tell a failed fetch apart from an empty one (#1049): swallowing
+    // the error here is exactly how a broken wire used to render as a first run.
+    isError: query.isError,
+    error: query.error,
+    refetch: query.refetch,
   }
 }
 

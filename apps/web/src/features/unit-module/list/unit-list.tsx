@@ -15,6 +15,7 @@ import {
 } from "@workspace/ui/blocks/data-table"
 import { parseApiError } from "@workspace/ui/lib/api-error"
 
+import { ApiErrorState } from "@/components/query-error-state"
 import { UnitButton, UnitDialog } from "../forms"
 import {
   useDeleteUnitMutation,
@@ -50,7 +51,7 @@ export function UnitList({ orgId, onViewUnit }: UnitListProps) {
     return () => clearTimeout(handle)
   }, [search])
 
-  const { items, total, isLoading } = useUnitList(orgId, {
+  const { items, total, isLoading, isError, error, refetch } = useUnitList(orgId, {
     page: pagination.pageIndex + 1,
     pageSize: pagination.pageSize,
     search: debouncedSearch || undefined,
@@ -201,6 +202,16 @@ export function UnitList({ orgId, onViewUnit }: UnitListProps) {
       <DataTable
         table={table}
         isLoading={isLoading}
+        error={isError}
+        errorState={
+          // A failed fetch is not an empty list (#1049): say the request failed
+          // and offer a retry rather than the first-run copy.
+          <ApiErrorState
+            error={error}
+            onRetry={() => refetch()}
+            testId="unit-list-error"
+          />
+        }
         onRowClick={onViewUnit ? (unit) => onViewUnit(unit.id) : undefined}
         emptyState={
           <div className="flex flex-col items-center gap-1 px-6 py-16 text-center">

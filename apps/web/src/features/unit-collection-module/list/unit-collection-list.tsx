@@ -15,6 +15,7 @@ import {
 } from "@workspace/ui/blocks/data-table"
 import { parseApiError } from "@workspace/ui/lib/api-error"
 
+import { ApiErrorState } from "@/components/query-error-state"
 import { UnitCollectionButton, UnitCollectionDialog } from "../forms"
 import {
   unitLabel,
@@ -55,7 +56,7 @@ export function UnitCollectionList({
     []
   )
 
-  const { collections, total, isLoading } = useUnitCollectionList(orgId, {
+  const { collections, total, isLoading, isError, error, refetch } = useUnitCollectionList(orgId, {
     page: pagination.pageIndex + 1,
     pageSize: pagination.pageSize,
     search,
@@ -199,6 +200,16 @@ export function UnitCollectionList({
       <DataTable
         table={table}
         isLoading={isLoading}
+        error={isError}
+        errorState={
+          // A failed fetch is not an empty list (#1049): say the request failed
+          // and offer a retry rather than the first-run copy.
+          <ApiErrorState
+            error={error}
+            onRetry={() => refetch()}
+            testId="unit-collection-list-error"
+          />
+        }
         onRowClick={(collection) => onViewCollection(collection.id)}
         emptyState={
           <div className="flex flex-col items-center gap-1 px-6 py-16 text-center">

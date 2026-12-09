@@ -16,6 +16,7 @@ import {
 } from "@workspace/ui/blocks/data-table"
 import { parseApiError } from "@workspace/ui/lib/api-error"
 
+import { ApiErrorState } from "@/components/query-error-state"
 import { ItemCategoryButton, ItemCategoryDialog } from "../forms"
 import {
   useDeleteItemCategoryMutation,
@@ -58,7 +59,7 @@ export function ItemCategoryList({
     []
   )
 
-  const { categories, total, isLoading } = useItemCategoryList(orgId, {
+  const { categories, total, isLoading, isError, error, refetch } = useItemCategoryList(orgId, {
     page: pagination.pageIndex + 1,
     pageSize: pagination.pageSize,
     status,
@@ -209,6 +210,16 @@ export function ItemCategoryList({
       <DataTable
         table={table}
         isLoading={isLoading}
+        error={isError}
+        errorState={
+          // A failed fetch is not an empty list (#1049): say the request failed
+          // and offer a retry rather than the first-run copy.
+          <ApiErrorState
+            error={error}
+            onRetry={() => refetch()}
+            testId="item-category-list-error"
+          />
+        }
         onRowClick={(category) => onViewCategory(category.id)}
         emptyState={
           <div className="flex flex-col items-center gap-1 px-6 py-16 text-center">
