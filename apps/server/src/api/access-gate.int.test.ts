@@ -1,0 +1,117 @@
+import { beforeAll, describe, expect, it } from "vitest"
+import { count, eq } from "drizzle-orm"
+import {
+  getEntitlementSnapshot,
+  runLifecycleSweep,
+} from "@avuny/entitlements"
+import { parties, plans, subscriptions } from "@avuny/db"
+import {
+  createTestApp,
+  createUserWithOrganization,
+  expectFailure,
+  expectOk,
+  type TestApp,
+} from "./test-support/index.js"
+
+const day = (n: number) => new Date(Date.UTC(2026, 10, n))
+
+/**
+ * #1087 / story #1094 against the real app and database: a lapsed trial swept to
+ * `restricted` refuses writes with the typed error while list, detail and the real
+ * sync export keep working, and nothing is deleted. The owner is full-control, so a
+ * refusal cannot be explained by a missing permission.
+ */
+describe("access gate (real database)", () => {
+  let t: TestApp
+  let db: typeof import("./db.js").db
+
+  beforeAll(async () => {
+    t = await createTestApp()
+    db = (await import("./db.js")).db
+  })
+
+  it("restricted org: write refused, list/detail/export open, rows intact", async () => {
+    const { owner, org } = await createUserWithOrganization(t.app)
+    const base = `/party/organizations/${org.id}/parties`
+    const party = {
+      partyType: "ORGANIZATION",
+      displayName: "Before Expiry Co",
+      roles: ["CUSTOMER"],
+    }
+
+    // Full access first: the same create the restricted state will refuse.
+    const created = expectOk(
+      await owner.api.post<{ id: string }>(base, { json: party }),
+      201
+    )
+    const partyCount = async () =>
+      (
+        await db
+          .select({ n: count() })
+          .from(parties)
+          .where(eq(parties.orgId, org.id))
+      )[0]!.n
+    const before = await partyCount()
+    expect(before).toBeGreaterThanOrEqual(1)
+
+    // Lapse the trial and sweep it into the restricted state.
+    const [plan] = await db
+      .insert(plans)
+      .values({
+        code: `access_gate_${Date.now()}`,
+        name: "Access gate",
+        tier: 1,
+        isPublic: false,
+        isPurchasable: false,
+      })
+      .returning()
+    await db.insert(subscriptions).values({
+      orgId: org.id,
+      planId: plan!.id,
+      status: "trialing",
+      trialEndsAt: day(10),
+    })
+    const sweep = await runLifecycleSweep(db, day(15))
+    expect(sweep.errors).toEqual([])
+    expect((await getEntitlementSnapshot(db, org.id)).accessState).toBe(
+      "restricted"
+    )
+
+    // The write refuses with the specific error, not a generic failure.
+    const refused = expectFailure(
+      await owner.api.post(base, { json: party }),
+      403
+    ) as { code?: string; message?: string }
+    expect(refused.code).toBe("SUBSCRIPTION_ACCESS_RESTRICTED")
+    expect(refused.message).toMatch(/subscription has ended/)
+    expect(refused.message).toMatch(/Renewing the subscription/)
+
+    // List and detail still return their data.
+    const list = expectOk(await owner.api.get(base), 200) as {
+      data?: unknown[]
+    }
+    expect(JSON.stringify(list)).toContain("Before Expiry Co")
+    const detail = expectOk(
+      await owner.api.get(`${base}/${created.id}`),
+      200
+    ) as { displayName?: string }
+    expect(detail.displayName).toBe("Before Expiry Co")
+
+    // The export a customer actually uses (a POST) still produces a file.
+    const exported = expectOk(
+      await owner.api.post<{
+        fileName: string
+        rowCount: number
+        content: string
+      }>(`/dataExchange/organizations/${org.id}/data-exchange/exports/sync`, {
+        json: { entity: "customer", format: "csv" },
+      }),
+      200
+    )
+    expect(exported.fileName).toBeTruthy()
+    expect(exported.content).toContain("Before Expiry Co")
+
+    // Nothing was deleted by the expiry or the refused write.
+    expect(await partyCount()).toBe(before)
+  })
+})
