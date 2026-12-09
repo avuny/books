@@ -100,6 +100,8 @@
     "batch": "Batch",
     "batchPlaceholder": "Select batch...",
     "systemQuantity": "System quantity",
+    "systemQuantityLocationTotal": "System quantity (location total)",
+    "batchRequired": "Batch required — select a batch before posting",
     "countedQuantity": "Counted quantity",
     "difference": "Difference",
     "baseQuantity": "Base quantity",

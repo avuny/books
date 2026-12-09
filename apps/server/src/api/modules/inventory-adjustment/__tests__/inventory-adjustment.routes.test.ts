@@ -243,6 +243,8 @@ describe("inventory-adjustment routes", () => {
           data: {
             systemQuantityBase: "10.0000",
             systemQuantitySelectedUnit: "10.0000",
+            batchId: null,
+            batchRequired: false,
             baseUnitId: unitId,
             selectedUnitId: unitId,
             conversionFactor: "1.0000",

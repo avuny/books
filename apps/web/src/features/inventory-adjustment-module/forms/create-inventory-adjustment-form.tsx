@@ -48,7 +48,15 @@ type CreateInventoryAdjustmentFormProps = {
   unitOptionsMap?: Record<string, OptionItem[]> // itemId -> unit options
   batchOptionsMap?: Record<string, OptionItem[]> // itemId -> batch options
   itemBatchTrackedMap?: Record<string, boolean> // itemId -> isBatchTracked
-  stockSnapshots?: Record<string, { systemQuantity: string; snapshotToken: string; proposedUnitCost?: string | null }>
+  stockSnapshots?: Record<
+    string,
+    {
+      systemQuantity: string
+      snapshotToken: string
+      proposedUnitCost?: string | null
+      batchRequired?: boolean
+    }
+  >
   direction?: "DECREASE" | "INCREASE"
   onDirectionChange?: (dir: "DECREASE" | "INCREASE") => void
   onLineDimensionChange?: (params: {
@@ -391,7 +399,7 @@ export function CreateInventoryAdjustmentForm({
                     <SelectField
                       control={form.control}
                       name={`lines.${index}.batchId` as const}
-                      copy={copy.fields.batch}
+                      copy={{ ...copy.fields.batch, required: true }}
                       options={batchOptions}
                       disabled={disabled}
                     />
@@ -455,6 +463,11 @@ export function CreateInventoryAdjustmentForm({
             const key = `${itemId}:${locationId}:${unitId}:${batchId}`
             const snap = stockSnapshots[key]
             const systemQty = Number(snap?.systemQuantity ?? 0)
+            // With a batchRequired snapshot the figure is the location total, not a batch
+            // quantity, so the row labels it as such (#994).
+            const systemQtyLabel = snap?.batchRequired
+              ? copy.fields.systemQuantityLocationTotal
+              : copy.fields.systemQuantity
             const countedQty = Number(lineData?.countedQuantity || 0)
 
             // The field holds the counted stock (#1190), so the difference is the count minus the
@@ -472,11 +485,16 @@ export function CreateInventoryAdjustmentForm({
               <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground">
                 <div className="flex items-center gap-4">
                   <span>
-                    {copy.fields.systemQuantity}:{" "}
+                    {systemQtyLabel}:{" "}
                     <strong className="text-foreground tabular-nums">
                       {systemQty.toFixed(4)}
                     </strong>
                   </span>
+                  {snap?.batchRequired && (
+                    <span className="text-destructive">
+                      {copy.fields.batchRequired}
+                    </span>
+                  )}
                   <span>
                     {copy.fields.difference}:{" "}
                     <strong
