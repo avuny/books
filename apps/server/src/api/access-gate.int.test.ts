@@ -87,7 +87,12 @@ describe("access gate (real database)", () => {
     expect(refused.message).toMatch(/Renewing the subscription/)
 
     // List and detail still return their data.
-    const list = expectOk(await owner.api.get(base), 200) as {
+    const list = expectOk(
+      await owner.api.get(base, {
+        query: { role: "CUSTOMER", page: 1, pageSize: 20 },
+      }),
+      200
+    ) as {
       data?: unknown[]
     }
     expect(JSON.stringify(list)).toContain("Before Expiry Co")
