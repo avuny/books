@@ -19,7 +19,8 @@
       "dashboard": "Dashboard",
       "site": "Landing site",
       "publish": "Publish",
-      "siteMatrix": "Landing matrix"
+      "siteMatrix": "Landing matrix",
+      "settings": "New org defaults"
     },
     "signOut": "Sign out",
     "signingOut": "Signing out…",
@@ -1065,5 +1066,20 @@
       "catalogFailed": "Could not load the catalog, so no key can be chosen. Nothing can be edited until it loads.",
       "groupInvalid": "A group must be a lowercase key such as inventory."
     }
+  },
+  "settings": {
+    "title": "New organization defaults",
+    "intro": "What every new organization starts on. These are platform settings, not code: nothing changes until this screen saves a value.",
+    "plan": "Plan a new organization starts on",
+    "planHint": "Pick one of the plans in the catalog, or None until the plan is decided.",
+    "trialDays": "Trial length in days",
+    "trialDaysHint": "Between {{min}} and {{max}}. 0 means a new organization starts with no trial.",
+    "appMode": "App mode a new organization opens in",
+    "appModeHint": "The workspace mode the organization lands in. None leaves the choice to the organization.",
+    "none": "None",
+    "save": "Save",
+    "saving": "Saving…",
+    "discard": "Discard changes",
+    "loadFailed": "The new organization defaults could not be loaded."
   }
 }

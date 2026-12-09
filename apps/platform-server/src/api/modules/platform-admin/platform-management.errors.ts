@@ -9,6 +9,7 @@ import {
   PlatformTemplateErrorCode,
   PlatformUserErrorCode,
   PlatformSeedChangeErrorCode,
+  PlatformSettingsErrorCode,
   PlatformSidebarOverrideErrorCode,
   PlatformModuleOverrideErrorCode,
   PlatformBusinessApplicationErrorCode,
@@ -566,5 +567,17 @@ export const platformSiteErrorsHttpMap = {
   [SiteCode.MEDIA_STORE_UNAVAILABLE]: {
     statusCode: 422,
     responseMessage: "No media bucket is configured for this environment",
+  },
+} as const
+
+/** HTTP mapping for platform settings (#1088). */
+export const platformSettingsErrorsHttpMap = {
+  [PlatformSettingsErrorCode.INVALID_DEFAULTS]: {
+    statusCode: 422,
+    responseMessage: "The defaults do not parse or a bound was broken",
+  },
+  [PlatformSettingsErrorCode.PLAN_NOT_FOUND]: {
+    statusCode: 404,
+    responseMessage: "No plan carries that code",
   },
 } as const

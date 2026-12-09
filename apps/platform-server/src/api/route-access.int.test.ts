@@ -38,6 +38,7 @@ import { PLATFORM_PAYMENT_ROUTE_ACCESS } from "./modules/platform-payment/platfo
 import { PLATFORM_AUDIT_ROUTE_ACCESS } from "./modules/platform-audit/platform-audit.permissions.js"
 import { PLATFORM_DASHBOARD_ROUTE_ACCESS } from "./modules/platform-dashboard/platform-dashboard.permissions.js"
 import { PLATFORM_USER_ROUTE_ACCESS } from "./modules/platform-user/platform-user.permissions.js"
+import { PLATFORM_SETTINGS_ROUTE_ACCESS } from "./modules/platform-settings/index.js"
 import { PLATFORM_SEED_CHANGE_ROUTE_ACCESS } from "./modules/platform-seed-change/platform-seed-change.permissions.js"
 import { PLATFORM_PLAN_ROUTE_ACCESS } from "./modules/platform-plan/platform-plan.permissions.js"
 import { PLATFORM_SITE_ROUTE_ACCESS } from "./modules/platform-site/platform-site.permissions.js"
@@ -197,6 +198,7 @@ const ROUTE_ACCESS: Record<string, PlatformRouteAccess> = {
   ...PLATFORM_ROLE_ROUTE_ACCESS,
   ...PLATFORM_PLAN_ROUTE_ACCESS,
   ...PLATFORM_SITE_ROUTE_ACCESS,
+  ...PLATFORM_SETTINGS_ROUTE_ACCESS,
   ...PLATFORM_PLAN_MARKETING_ROUTE_ACCESS,
   ...PLATFORM_SITE_PUBLIC_ROUTE_ACCESS,
   ...PLATFORM_BUSINESS_APPLICATION_ROUTE_ACCESS,
