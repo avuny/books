@@ -64,6 +64,7 @@
     "e2e/specs/pos-price-lockdown.e2e.ts": 120.0,
     "e2e/specs/primary-hover.e2e.ts": 577.9,
     "e2e/specs/purchasing-tax.e2e.ts": 343.5,
+    "e2e/specs/query-error-states.e2e.ts": 150.0,
     "e2e/specs/sales-delivery.e2e.ts": 41.3,
     "e2e/specs/sales-invoice-create-action.e2e.ts": 12.0,
     "e2e/specs/sales-invoice-multi-delivery.e2e.ts": 56.7,
@@ -71,6 +72,6 @@
     "e2e/specs/sales-order-tax.e2e.ts": 196.8,
     "e2e/specs/tax.e2e.ts": 212.1,
     "e2e/specs/vendor-bill.e2e.ts": 23.8,
-    "e2e/specs/query-error-states.e2e.ts": 150.0
+    "e2e/specs/zz-diag-locations-400.e2e.ts": 20.0
   }
 }
