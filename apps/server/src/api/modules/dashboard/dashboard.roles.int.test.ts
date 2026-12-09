@@ -4,11 +4,13 @@ import {
   DASHBOARD_WIDGETS,
   RoleErrorCode,
   parsePermissionKey,
+  type AccountMappingListResponse,
   type DashboardLayout,
   type PermissionKey,
 } from "@avuny/contracts"
 import { recomputeEntitlements } from "@avuny/entitlements"
 import { getPermissionChecker } from "../role/index.js"
+import { getAccountingService } from "../accounting/deps.js"
 import {
   organizationEntitlementOverrides,
   organizationModules,
@@ -250,5 +252,64 @@ describe("dashboard role matrix (integration)", { timeout: 120_000 }, () => {
     expect(layout).not.toContain("sales")
     const order = DASHBOARD_WIDGETS.map((w) => w.id).filter((id) => layout.includes(id))
     expect(layout).toEqual(order)
+  })
+
+  it("refuses the money report endpoints without the financial grant, and serves them with it (#1182)", async () => {
+    // The widget layout is not the only door to a money figure. The reports the tiles read from are
+    // reachable directly, so the grant has to be enforced there too (owner decision, #1206 00:16).
+    const { owner, org } = await createUserWithOrganization(t.app)
+    await enable(org.id, "accounting")
+    await enable(org.id, "sales")
+    await enable(org.id, "purchasing")
+    await recomputeEntitlements(db, org.id, { cause: "dashboard_test" })
+    const chart = await db.transaction((tx) =>
+      getAccountingService().initializeChartOfAccounts(org.id, tx)
+    )
+    expect(chart.success).toBe(true)
+    const mappings = expectOk(
+      await owner.api.get<AccountMappingListResponse>(
+        `/accounting/organizations/${org.id}/account-mappings`
+      ),
+      200
+    )
+    const cash = mappings.items.find((i) => i.key === "CASH")?.accountId
+    expect(cash, "CASH mapping").toBeTruthy()
+
+    const reports: { path: string; query: Record<string, string> }[] = [
+      {
+        path: `/accounting/organizations/${org.id}/reports/profit-and-loss`,
+        query: { from: "2020-01-01", to: "2020-01-10" },
+      },
+      { path: `/accounting/organizations/${org.id}/reports/balance-sheet`, query: {} },
+      { path: `/accounting/organizations/${org.id}/reports/trial-balance`, query: {} },
+      {
+        path: `/accounting/organizations/${org.id}/reports/general-ledger`,
+        query: { accountId: cash! },
+      },
+      { path: `/salesInvoice/organizations/${org.id}/ar-reports/aging`, query: {} },
+      { path: `/vendorBill/organizations/${org.id}/ap-reports/aging`, query: {} },
+    ]
+    const options = (q: Record<string, string>) => (Object.keys(q).length ? { query: q } : undefined)
+
+    // A Viewer (`allow("*", "read")`) holds every read action, including `read:accounting`, so each
+    // of these endpoints would otherwise answer it with the organization's money.
+    const viewer = await member(org.id, [{ resource: "*", action: "read" }])
+    for (const r of reports) {
+      expectFailure(
+        await viewer.api.get(r.path, options(r.query)),
+        403,
+        RoleErrorCode.ROLE_PERMISSION_DENIED
+      )
+    }
+
+    // The same member plus the financial grant reads every one of them. The grant is the only
+    // difference between the two runs, so it is what the refusals above came from.
+    const reader = await member(org.id, [
+      { resource: "*", action: "read" },
+      { key: "read_financial:accounting" },
+    ])
+    for (const r of reports) {
+      expectOk(await reader.api.get(r.path, options(r.query)), 200)
+    }
   })
 })
