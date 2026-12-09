@@ -5,7 +5,11 @@ import { join } from "node:path"
 import { cleanup, render } from "@testing-library/react"
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 
-import { SidebarContent, SidebarProvider } from "./sidebar.js"
+import {
+  shouldShowSidebarFoldCue,
+  SidebarContent,
+  SidebarProvider,
+} from "./sidebar.js"
 
 beforeAll(() => {
   // jsdom has no matchMedia, which the shadcn sidebar provider reads.
@@ -36,6 +40,47 @@ describe("sidebar scroll cue (#1068)", () => {
     const content = container.querySelector('[data-slot="sidebar-content"]')
     expect(content?.className).toContain("sidebar-scrollbar")
     expect(content?.className).toContain("pb-3")
+  })
+
+  it("shows the capturable fold cue only while more nav is below", () => {
+    // Not scrollable: no cue.
+    expect(
+      shouldShowSidebarFoldCue({
+        scrollHeight: 400,
+        clientHeight: 400,
+        scrollTop: 0,
+      })
+    ).toBe(false)
+    // Scrollable, at top (the captured state): cue paints at the fold.
+    expect(
+      shouldShowSidebarFoldCue({
+        scrollHeight: 800,
+        clientHeight: 400,
+        scrollTop: 0,
+      })
+    ).toBe(true)
+    // Scrolled to bottom: nothing more below, cue hides.
+    expect(
+      shouldShowSidebarFoldCue({
+        scrollHeight: 800,
+        clientHeight: 400,
+        scrollTop: 400,
+      })
+    ).toBe(false)
+  })
+
+  it("renders a gradient fold cue overlay inside the content", () => {
+    const { container } = render(
+      <SidebarProvider>
+        <SidebarContent>
+          <div>nav</div>
+        </SidebarContent>
+      </SidebarProvider>
+    )
+    const cue = container.querySelector('[data-slot="sidebar-fold-cue"]')
+    expect(cue).not.toBeNull()
+    expect(cue?.className).toContain("bg-gradient-to-b")
+    expect(cue?.className).toContain("pointer-events-none")
   })
 
   it("keeps the sidebar scrollbar thumb visible at rest", () => {
