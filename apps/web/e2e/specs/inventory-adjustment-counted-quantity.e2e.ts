@@ -53,6 +53,17 @@ test("a typed count is stored as the counted quantity, not as a quantity to remo
   const bin = locationOptions.items[0]
   if (!bin) throw new Error("the seeded warehouse has no stockable location")
 
+  // The dialog opens on the organization's default warehouse, which is not the one this seed used,
+  // so read the seeded warehouse's name to point the form at it.
+  const warehouses = await call<{ items: { id: string; name: string }[] }>(
+    page.request,
+    account,
+    "GET",
+    `/warehouse/organizations/${org.id}/warehouses`
+  )
+  const warehouse = warehouses.items.find((w) => w.id === catalog.warehouseId)
+  if (!warehouse) throw new Error("the seeded warehouse is not in the warehouse list")
+
   const itemName = `Adjusted widget ${uniqueId()}`
   const item = await call<{ id: string }>(
     page.request,
@@ -117,6 +128,12 @@ test("a typed count is stored as the counted quantity, not as a quantity to remo
     .getByRole("button", { name: t("labels.direction.DECREASE") })
     .click()
 
+  // The warehouse first: the location list and the stock snapshot both follow from it.
+  const warehouseSelect = dialog.locator('[id="warehouseId"]')
+  await expect(warehouseSelect).toBeVisible()
+  await warehouseSelect.click()
+  await page.getByRole("option", { name: warehouse.name }).first().click()
+
   const itemSearch = dialog.getByRole("combobox", { name: t("fields.item") })
   await itemSearch.click()
   await itemSearch.fill(itemName)
@@ -129,7 +146,7 @@ test("a typed count is stored as the counted quantity, not as a quantity to remo
   const locationSelect = dialog.locator('[id="lines.0.locationId"]')
   await expect(locationSelect).toBeVisible()
   await locationSelect.click()
-  await page.getByRole("option", { name: bin.name, exact: true }).first().click()
+  await page.getByRole("option", { name: bin.name }).first().click()
 
   // The batch field only exists once the item's details say it is batch tracked, so it appears
   // after the item is chosen rather than with the empty row.
