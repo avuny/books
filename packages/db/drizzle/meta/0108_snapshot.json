@@ -1,6 +1,6 @@
 {
-  "id": "0402c616-64f9-4cf9-922d-021b8194424e",
-  "prevId": "d25e14d9-8e71-4999-9b3b-43a2dfedf427",
+  "id": "04f1cd07-848e-4d35-b3fb-79314301acd1",
+  "prevId": "262de3f7-f108-4b1e-bfe5-57b2f0a6ffbf",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -4483,6 +4483,12 @@
         },
         "trial_ends_at": {
           "name": "trial_ends_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "trial_lapsed_at": {
+          "name": "trial_lapsed_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
