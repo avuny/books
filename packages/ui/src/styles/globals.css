@@ -329,7 +329,7 @@
 /* Slim scrollbars: light-on-ink inside the sidebar, ink-on-paper elsewhere. */
 @utility sidebar-scrollbar {
   scrollbar-width: thin;
-  scrollbar-color: oklch(1 0 0 / 18%) transparent;
+  scrollbar-color: oklch(1 0 0 / 40%) transparent;
   scrollbar-gutter: stable;
 }
 
@@ -362,12 +362,12 @@
   }
 
   .sidebar-scrollbar::-webkit-scrollbar-thumb {
-    background: oklch(1 0 0 / 15%);
+    background: oklch(1 0 0 / 40%);
     background-clip: content-box;
   }
 
   .sidebar-scrollbar::-webkit-scrollbar-thumb:hover {
-    background: oklch(1 0 0 / 40%);
+    background: oklch(1 0 0 / 55%);
     background-clip: content-box;
   }
 
