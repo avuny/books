@@ -1,4 +1,6 @@
 import {
+  APP_MODES,
+  catalogModeIds,
   findInvalidStatement,
   grantsAll,
   PERMISSION_CATALOG,
@@ -30,6 +32,18 @@ import type {
   RoleServiceDeps,
 } from "./role.types.js"
 import { DummyActivityLog, DummyPlanFeatures } from "./testing.js"
+import {
+  emptyOrganizationModeCatalogSource,
+  type OrganizationModeCatalogSource,
+} from "../shared/organization-mode-catalog.source.js"
+
+/**
+ * The mode ids this build's code-owned catalog knows, used only when the organization's own catalog
+ * could not be read. The authority is the organization's data (#1192): `knownModeIdsFor` below asks
+ * the shared resolver first, so a mode that exists only in that organization's assigned applications
+ * is a valid `access:mode` target here.
+ */
+const REGISTERED_MODE_IDS: readonly string[] = APP_MODES.map((mode) => String(mode.id))
 
 export { DummyPlanFeatures, DummyActivityLog }
 export type { PlanFeatures, ActivityLog, ActivityLogEntry, RoleService, RoleServiceDeps }
@@ -57,8 +71,11 @@ const dedupe = <T extends { effect: string; resource: string; action: string; re
   list: readonly T[]
 ): T[] => [...new Map(list.map((s) => [keyOf(s), s])).values()]
 
-function invalidPermission(list: readonly { resource: string; action: string; resourceId: string }[]) {
-  const bad = findInvalidStatement(list)
+function invalidPermission(
+  list: readonly { resource: string; action: string; resourceId: string }[],
+  knownModeIds?: Iterable<string>
+) {
+  const bad = findInvalidStatement(list, knownModeIds ? { knownModeIds } : {})
   if (!bad) return null
   const s = list[bad.index]!
   return fail({
@@ -77,6 +94,14 @@ export function createRoleService(deps: RoleServiceDeps) {
   const resolver = deps.resolver
   const features = deps.features ?? new DummyPlanFeatures()
   const activityLog = deps.activityLog ?? new DummyActivityLog()
+  const catalogSource: OrganizationModeCatalogSource =
+    deps.catalog ?? emptyOrganizationModeCatalogSource
+
+  /** The mode ids a statement may name for this organization, from its own catalog when it has one. */
+  async function knownModeIdsFor(orgId: string): Promise<readonly string[]> {
+    const catalog = await catalogSource.catalog(orgId)
+    return catalog.length > 0 ? catalogModeIds(catalog) : REGISTERED_MODE_IDS
+  }
 
   return {
     /** What the "create role" screen offers. */
@@ -155,7 +180,7 @@ export function createRoleService(deps: RoleServiceDeps) {
           msg: "Custom roles are not available on your plan",
         })
       const rawStatements = dedupe(input.permissions)
-      const invalid = invalidPermission(rawStatements)
+      const invalid = invalidPermission(rawStatements, await knownModeIdsFor(orgId))
       if (invalid) return invalid
       const statements = rawStatements as PermissionStatement[]
 
@@ -196,7 +221,7 @@ export function createRoleService(deps: RoleServiceDeps) {
         })
       const rawStatements = input.permissions ? dedupe(input.permissions) : undefined
       if (rawStatements) {
-        const invalid = invalidPermission(rawStatements)
+        const invalid = invalidPermission(rawStatements, await knownModeIdsFor(orgId))
         if (invalid) return invalid
       }
       const statements = rawStatements as PermissionStatement[] | undefined

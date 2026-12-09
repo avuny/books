@@ -16,6 +16,15 @@ export type ModeId = (typeof MODE_IDS)[number]
 /** IDs that once existed and must never be reused. Empty at launch. */
 export const MODE_RETIRED_IDS: readonly string[] = []
 
+/**
+ * The shape of a mode id (#1192). The registry below is the code-owned catalog, but a mode id that
+ * arrives from organization data is a plain string: the set of valid ids for an organization comes
+ * from its assigned Business Applications, not from a list compiled here. Anything that validates a
+ * mode id from untrusted input checks this pattern, and callers that hold the organization's catalog
+ * check membership of it as well.
+ */
+export const MODE_ID_PATTERN = /^[a-z][a-z0-9_-]{0,63}$/
+
 /** planned: roadmap only, never selectable. beta and ga: selectable once a destination is released. */
 export const MODE_STATUSES = ["planned", "beta", "ga", "retired"] as const
 export type ModeStatus = (typeof MODE_STATUSES)[number]

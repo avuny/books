@@ -1,9 +1,15 @@
 import { describe, expect, it } from "vitest"
-import type { AppModeDef, GlobalDestinationDef } from "@avuny/contracts"
+import type {
+  AppModeDef,
+  GlobalDestinationDef,
+  OrganizationModeCatalogEntry,
+} from "@avuny/contracts"
 import {
   createNavigationService,
+  modesForOrganization,
   type NavigationEntitlementSource,
   type NavigationPermissionGate,
+  type OrganizationModeCatalogSource,
 } from "./navigation.service.js"
 
 /** Unit tests for the orchestration: snapshot mapping, gate wiring, version passthrough. */
@@ -135,5 +141,80 @@ describe("navigation service", () => {
     const r2 = await svc2.getForUser(input)
     if (!r2.success) throw new Error("cannot fail")
     expect(r2.data.globals).toEqual([])
+  })
+})
+
+/** One catalog entry, as the shared resolver returns it. */
+const catalogEntry = (
+  modeId: string,
+  order: number,
+  extra: Partial<OrganizationModeCatalogEntry> = {}
+): OrganizationModeCatalogEntry => ({
+  applicationKey: "books",
+  versionId: "version-1",
+  versionNumber: 1,
+  isPrimary: true,
+  applicationOrder: 1,
+  modeId,
+  labelEn: modeId,
+  labelAr: `ar:${modeId}`,
+  isDefault: order === 1,
+  order,
+  ...extra,
+})
+
+const catalogSource = (
+  entries: OrganizationModeCatalogEntry[]
+): OrganizationModeCatalogSource => ({ catalog: async () => entries })
+
+describe("organization mode catalog (#1192)", () => {
+  const secondMode: AppModeDef = { ...modes[0]!, id: "sales", order: 20 }
+
+  it("offers only the catalog's modes, in catalog order, not the registry's", () => {
+    const resolved = modesForOrganization(
+      [catalogEntry("sales", 1), catalogEntry("inventory", 2)],
+      [modes[0]!, secondMode]
+    )
+    expect(resolved.map((mode) => mode.id)).toEqual(["sales", "inventory"])
+  })
+
+  it("keeps the registry list when the organization has no assignment", () => {
+    expect(modesForOrganization([], [modes[0]!, secondMode])).toEqual([
+      modes[0],
+      secondMode,
+    ])
+  })
+
+  it("drops a catalog mode this build has no destinations for", () => {
+    expect(
+      modesForOrganization([catalogEntry("ghost", 1)], [modes[0]!])
+    ).toEqual([])
+  })
+
+  it("serves navigation from the catalog, not from APP_MODES", async () => {
+    const svc = createNavigationService({
+      gate: gate({ "access:mode#inventory": true, "read:item#": true }),
+      source: source({ inventory: "enabled" }),
+      modes: [modes[0]!, secondMode],
+      globals,
+      catalog: catalogSource([catalogEntry("inventory", 1)]),
+    })
+    const r = await svc.getForUser(input)
+    if (!r.success) throw new Error("cannot fail")
+    // "sales" is in the registry passed in, and is not in this organization's catalog.
+    expect(r.data.modes.map((m) => m.id)).toEqual(["inventory"])
+  })
+
+  it("keeps serving the registry list when the catalog is empty", async () => {
+    const svc = createNavigationService({
+      gate: gate({ "access:mode#inventory": true, "read:item#": true }),
+      source: source({ inventory: "enabled" }),
+      modes: [modes[0]!],
+      globals,
+      catalog: catalogSource([]),
+    })
+    const r = await svc.getForUser(input)
+    if (!r.success) throw new Error("cannot fail")
+    expect(r.data.modes.map((m) => m.id)).toEqual(["inventory"])
   })
 })

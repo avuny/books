@@ -285,6 +285,38 @@ describe("roleService", () => {
       expect(t.repository.insertRole).not.toHaveBeenCalled()
     })
 
+    it("accepts a mode id that exists only in the organization's catalog (#1192)", async () => {
+      t.repository.insertRole.mockResolvedValue({ ok: true, row: role() })
+      const withCatalog = createRoleService({
+        repository: t.repository as unknown as RoleRepository,
+        resolver: t.resolver as unknown as PermissionResolver,
+        features: t.features,
+        activityLog: t.activityLog,
+        catalog: {
+          catalog: async () => [
+            {
+              applicationKey: "books",
+              versionId: "version-1",
+              versionNumber: 1,
+              isPrimary: true,
+              applicationOrder: 1,
+              modeId: "clinic-mode",
+              labelEn: "Clinic",
+              labelAr: "ar:Clinic",
+              isDefault: true,
+              order: 1,
+            },
+          ],
+        },
+      })
+      const res = await withCatalog.create("u-owner", "org-1", {
+        name: "Nurse",
+        permissions: [modeAllow("clinic-mode")],
+      })
+      expect(res).toMatchObject({ success: true })
+      expect(t.repository.insertRole).toHaveBeenCalled()
+    })
+
     it("a member holding one mode cannot grant another mode", async () => {
       t.resolver.resolve.mockResolvedValue({
         kind: "member",
