@@ -13,7 +13,7 @@ import { Button } from "@workspace/ui/components/button"
 
 import { ItemFields } from "./item-fields"
 import {
-  CreateItemFormSchema,
+  createItemFormSchema,
   getCreateItemDefaults,
   type CreateItemFormInput,
   type CreateItemFormValues,
@@ -57,7 +57,9 @@ const STEP_FIELDS: Record<CreateItemStep, (keyof CreateItemFormInput)[]> = {
 }
 
 const fill = (template: string, values: Record<string, string | number>) =>
-  template.replace(/\{(\w+)\}/g, (_, k: string) => String(values[k] ?? `{${k}}`))
+  template.replace(/\{(\w+)\}/g, (_, k: string) =>
+    String(values[k] ?? `{${k}}`)
+  )
 
 type CreateItemFormProps = {
   copy: ItemFormCopy
@@ -92,13 +94,22 @@ export function CreateItemForm({
   collectionUnits,
   onCollectionChange,
 }: CreateItemFormProps) {
+  // Derived schema (FORMS.md): built from the already-translated copy, so
+  // the messages follow the user's language with no t() in this form.
+  const schema = useMemo(
+    () => createItemFormSchema(copy.validation),
+    [copy.validation]
+  )
   const form = useForm<CreateItemFormInput, unknown, CreateItemFormValues>({
-    resolver: zodResolver(CreateItemFormSchema),
+    resolver: zodResolver(schema),
     defaultValues: getCreateItemDefaults(defaultName),
   })
   const [step, setStep] = useState<CreateItemStep>("details")
 
-  const collectionId = useWatch({ control: form.control, name: "unitCollectionId" })
+  const collectionId = useWatch({
+    control: form.control,
+    name: "unitCollectionId",
+  })
   const isInventoryTracked = useWatch({
     control: form.control,
     name: "isInventoryTracked",

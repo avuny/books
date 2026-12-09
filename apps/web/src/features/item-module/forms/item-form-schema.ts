@@ -14,97 +14,167 @@ import {
 import { majorToMinorCost } from "../lib/money"
 import type { CreateItemInput, ItemDto, UpdateItemInput } from "../types"
 
-const optionalPrice = z
-  .string()
-  .trim()
-  .refine((v) => v === "" || UNIT_QUANTITY_PATTERN.test(v), "Invalid number")
-  .optional()
+/**
+ * Already-translated validation messages for the item forms, built by the
+ * container from the `item` namespace (`copy.validation.*`) and passed in
+ * here. The schema takes only strings: no `t()`, no locale branch, no code
+ * naming any locale. Every message the form can surface is one of these;
+ * there is no zod default left to leak in another language.
+ *
+ * English values are byte-identical to what the form showed before this
+ * change (explicit literals, and zod's own defaults for the length / uuid /
+ * enum / number checks); only the Arabic values are new.
+ */
+export type ItemFormValidationStrings = {
+  invalidNumber: string
+  chooseCategory: string
+  batchRequiresInventory: string
+  expiryRequiresInventory: string
+  shelfLifePair: string
+  chooseUnitCollection: string
+  openingStockLocationAndQuantity: string
+  openingStockManufactureDate: string
+  nameTooShort: string
+  nameTooLong: string
+  descriptionTooLong: string
+  skuTooLong: string
+  barcodeTooLong: string
+  invalidUuid: string
+  shelfLifeValueNotNumber: string
+  shelfLifeValueNotPositive: string
+  shelfLifeValueNotInteger: string
+  shelfLifeUnitInvalid: string
+  valuationMethodInvalid: string
+}
+
+const optionalPrice = (validation: ItemFormValidationStrings) =>
+  z
+    .string()
+    .trim()
+    .refine((v) => v === "" || UNIT_QUANTITY_PATTERN.test(v), {
+      message: validation.invalidNumber,
+    })
+    .optional()
 
 /** A cleared combobox gives "" (or undefined): both mean "nothing picked". */
 const blankToUndefined = (value: unknown) =>
   typeof value === "string" && value.trim() === "" ? undefined : value
-const optionalId = z.preprocess(blankToUndefined, z.string().uuid().optional())
+const optionalId = (validation: ItemFormValidationStrings) =>
+  z.preprocess(
+    blankToUndefined,
+    z.string().uuid({ error: validation.invalidUuid }).optional()
+  )
 
 /**
  * Form-level schema. Same bounds as the contracts schemas (they come from the same
  * constants); it only adds what a form needs: text inputs are always strings, a cleared
  * picker means "nothing", and a blank reorder point means "not set".
+ *
+ * Not reachable from the form, so deliberately left without an explicit
+ * message: `invalid_type` (a field missing or of the wrong type). The form's
+ * defaults always supply every field with the right type, and react-hook-form
+ * only ever writes strings for text inputs and booleans for checkboxes, so
+ * those issues cannot surface in the running app.
  */
-const ItemFormShape = z.object({
-  name: z.string().trim().min(ITEM_NAME_MIN_LENGTH).max(ITEM_NAME_MAX_LENGTH),
-  description: z.string().trim().max(ITEM_DESCRIPTION_MAX_LENGTH),
-  /** Blank = no SKU / barcode (sent as null). */
-  sku: z.string().trim().max(ITEM_SKU_MAX_LENGTH),
-  barcode: z.string().trim().max(ITEM_BARCODE_MAX_LENGTH),
-  categoryId: z.string().uuid("Choose a category"),
-  baseUnitId: optionalId,
-  unitCollectionId: optionalId,
-  canAssembled: z.boolean(),
-  isReturnable: z.boolean(),
-  isInventoryTracked: z.boolean(),
-  isBatchTracked: z.boolean().default(false),
-  isExpiryTracked: z.boolean(),
-  defaultShelfLifeValue: z.preprocess(
-    blankToUndefined,
-    z.coerce.number().int().positive().optional()
-  ),
-  defaultShelfLifeUnit: z.preprocess(
-    blankToUndefined,
-    z.enum(SHELF_LIFE_UNITS).optional()
-  ),
-  inventoryValuationMethod: z.enum(INVENTORY_VALUATION_METHODS),
-  allowNegativeStock: z.boolean(),
-  reorderPoint: z
-    .string()
-    .trim()
-    .refine((v) => v === "" || UNIT_QUANTITY_PATTERN.test(v), "Invalid number"),
-  costPrice: z
-    .string()
-    .trim()
-    .refine((v) => v === "" || UNIT_QUANTITY_PATTERN.test(v), "Invalid number"),
-  sellingPrice: z
-    .string()
-    .trim()
-    .refine((v) => v === "" || UNIT_QUANTITY_PATTERN.test(v), "Invalid number"),
-  isActive: z.boolean(),
-  /** Prices of the non-base units of the collection (per 1 of that unit); blank = not set. */
-  unitPrices: z
-    .array(
-      z.object({
-        unitId: z.string().uuid(),
-        costPrice: optionalPrice,
-        sellingPrice: optionalPrice,
-      })
-    )
-    .optional(),
-  openingStockLines: z
-    .array(
-      z.object({
-        locationId: optionalId,
-        /** Unit the quantity and cost are entered in; blank = the base unit. */
-        unitId: optionalId,
-        /** Posting date (YYYY-MM-DD) of this line; blank = today. */
-        postedAt: z.string().trim().optional(),
-        quantity: z
-          .string()
-          .trim()
-          .refine(
-            (v) => v === "" || UNIT_QUANTITY_PATTERN.test(v),
-            "Invalid number"
-          ),
-        cost: z
-          .string()
-          .trim()
-          .refine(
-            (v) => v === "" || UNIT_QUANTITY_PATTERN.test(v),
-            "Invalid number"
-          )
-          .optional(),
-        manufacturedOn: z.string().trim().optional(),
-      })
-    )
-    .optional(),
-})
+function createItemFormShape(validation: ItemFormValidationStrings) {
+  return z.object({
+    name: z
+      .string()
+      .trim()
+      .min(ITEM_NAME_MIN_LENGTH, { error: validation.nameTooShort })
+      .max(ITEM_NAME_MAX_LENGTH, { error: validation.nameTooLong }),
+    description: z.string().trim().max(ITEM_DESCRIPTION_MAX_LENGTH, {
+      error: validation.descriptionTooLong,
+    }),
+    /** Blank = no SKU / barcode (sent as null). */
+    sku: z.string().trim().max(ITEM_SKU_MAX_LENGTH, {
+      error: validation.skuTooLong,
+    }),
+    barcode: z.string().trim().max(ITEM_BARCODE_MAX_LENGTH, {
+      error: validation.barcodeTooLong,
+    }),
+    categoryId: z.string().uuid({ error: validation.chooseCategory }),
+    baseUnitId: optionalId(validation),
+    unitCollectionId: optionalId(validation),
+    canAssembled: z.boolean(),
+    isReturnable: z.boolean(),
+    isInventoryTracked: z.boolean(),
+    isBatchTracked: z.boolean().default(false),
+    isExpiryTracked: z.boolean(),
+    defaultShelfLifeValue: z.preprocess(
+      blankToUndefined,
+      z.coerce
+        .number({ error: validation.shelfLifeValueNotNumber })
+        .int({ error: validation.shelfLifeValueNotInteger })
+        .positive({ error: validation.shelfLifeValueNotPositive })
+        .optional()
+    ),
+    defaultShelfLifeUnit: z.preprocess(
+      blankToUndefined,
+      z
+        .enum(SHELF_LIFE_UNITS, { error: validation.shelfLifeUnitInvalid })
+        .optional()
+    ),
+    inventoryValuationMethod: z.enum(INVENTORY_VALUATION_METHODS, {
+      error: validation.valuationMethodInvalid,
+    }),
+    allowNegativeStock: z.boolean(),
+    reorderPoint: z
+      .string()
+      .trim()
+      .refine((v) => v === "" || UNIT_QUANTITY_PATTERN.test(v), {
+        message: validation.invalidNumber,
+      }),
+    costPrice: z
+      .string()
+      .trim()
+      .refine((v) => v === "" || UNIT_QUANTITY_PATTERN.test(v), {
+        message: validation.invalidNumber,
+      }),
+    sellingPrice: z
+      .string()
+      .trim()
+      .refine((v) => v === "" || UNIT_QUANTITY_PATTERN.test(v), {
+        message: validation.invalidNumber,
+      }),
+    isActive: z.boolean(),
+    /** Prices of the non-base units of the collection (per 1 of that unit); blank = not set. */
+    unitPrices: z
+      .array(
+        z.object({
+          unitId: z.string().uuid({ error: validation.invalidUuid }),
+          costPrice: optionalPrice(validation),
+          sellingPrice: optionalPrice(validation),
+        })
+      )
+      .optional(),
+    openingStockLines: z
+      .array(
+        z.object({
+          locationId: optionalId(validation),
+          /** Unit the quantity and cost are entered in; blank = the base unit. */
+          unitId: optionalId(validation),
+          /** Posting date (YYYY-MM-DD) of this line; blank = today. */
+          postedAt: z.string().trim().optional(),
+          quantity: z
+            .string()
+            .trim()
+            .refine((v) => v === "" || UNIT_QUANTITY_PATTERN.test(v), {
+              message: validation.invalidNumber,
+            }),
+          cost: z
+            .string()
+            .trim()
+            .refine((v) => v === "" || UNIT_QUANTITY_PATTERN.test(v), {
+              message: validation.invalidNumber,
+            })
+            .optional(),
+          manufacturedOn: z.string().trim().optional(),
+        })
+      )
+      .optional(),
+  })
+}
 
 const batchNeedsTracking = (v: {
   isBatchTracked: boolean
@@ -127,77 +197,81 @@ const shelfLifePairCheck = (v: {
     v.defaultShelfLifeUnit !== undefined)
 
 /** Create: requires unitCollectionId (or legacy baseUnitId). */
-export const CreateItemFormSchema = ItemFormShape.refine(batchNeedsTracking, {
-  message: "Batch tracking requires inventory tracking",
-  path: ["isBatchTracked"],
-})
-  .refine(expiryNeedsBatchAndTracking, {
-    message:
-      "Expiry tracking requires inventory tracking",
-    path: ["isExpiryTracked"],
-  })
-  .refine(shelfLifePairCheck, {
-    message:
-      "Shelf life value and unit must either both be provided or both be empty",
-    path: ["defaultShelfLifeUnit"],
-  })
-  .refine(
-    (v) => (v.baseUnitId === undefined) !== (v.unitCollectionId === undefined),
-    {
-      // The create dialog has no base-unit control, so a message on `baseUnitId` renders
-      // nowhere and Next looks broken: attach it to the field the user can see (#1121).
-      message: "Choose a unit collection to continue",
-      path: ["unitCollectionId"],
-    }
-  )
-  .refine(
-    (v) => {
-      if (!v.openingStockLines?.length) return true
-      return v.openingStockLines.every((l) => {
-        if (!l.locationId && !l.quantity) return true
-        return Boolean(l.locationId && l.quantity && l.quantity.trim() !== "")
-      })
-    },
-    {
-      message: "Both location and quantity are required for each line",
-      path: ["openingStockLines"],
-    }
-  )
-  .refine(
-    (v) => {
-      if (!v.isExpiryTracked || !v.openingStockLines?.length) return true
-      return v.openingStockLines.every((l) => {
-        if (!l.locationId && !l.quantity) return true
-        return Boolean(l.manufacturedOn && l.manufacturedOn.trim() !== "")
-      })
-    },
-    {
-      message:
-        "Manufacture date is required for each line when expiry tracking is enabled",
-      path: ["openingStockLines"],
-    }
-  )
+export function createItemFormSchema(validation: ItemFormValidationStrings) {
+  return createItemFormShape(validation)
+    .refine(batchNeedsTracking, {
+      message: validation.batchRequiresInventory,
+      path: ["isBatchTracked"],
+    })
+    .refine(expiryNeedsBatchAndTracking, {
+      message: validation.expiryRequiresInventory,
+      path: ["isExpiryTracked"],
+    })
+    .refine(shelfLifePairCheck, {
+      message: validation.shelfLifePair,
+      path: ["defaultShelfLifeUnit"],
+    })
+    .refine(
+      (v) =>
+        (v.baseUnitId === undefined) !== (v.unitCollectionId === undefined),
+      {
+        // The create dialog has no base-unit control, so a message on `baseUnitId` renders
+        // nowhere and Next looks broken: attach it to the field the user can see (#1121).
+        message: validation.chooseUnitCollection,
+        path: ["unitCollectionId"],
+      }
+    )
+    .refine(
+      (v) => {
+        if (!v.openingStockLines?.length) return true
+        return v.openingStockLines.every((l) => {
+          if (!l.locationId && !l.quantity) return true
+          return Boolean(l.locationId && l.quantity && l.quantity.trim() !== "")
+        })
+      },
+      {
+        message: validation.openingStockLocationAndQuantity,
+        path: ["openingStockLines"],
+      }
+    )
+    .refine(
+      (v) => {
+        if (!v.isExpiryTracked || !v.openingStockLines?.length) return true
+        return v.openingStockLines.every((l) => {
+          if (!l.locationId && !l.quantity) return true
+          return Boolean(l.manufacturedOn && l.manufacturedOn.trim() !== "")
+        })
+      },
+      {
+        message: validation.openingStockManufactureDate,
+        path: ["openingStockLines"],
+      }
+    )
+}
 
 /** Update: the base unit may change; the unit collection is not editable here. */
-export const UpdateItemFormSchema = ItemFormShape.refine(batchNeedsTracking, {
-  message: "Batch tracking requires inventory tracking",
-  path: ["isBatchTracked"],
-})
-  .refine(expiryNeedsBatchAndTracking, {
-    message:
-      "Expiry tracking requires inventory tracking",
-    path: ["isExpiryTracked"],
-  })
-  .refine(shelfLifePairCheck, {
-    message:
-      "Shelf life value and unit must either both be provided or both be empty",
-    path: ["defaultShelfLifeUnit"],
-  })
+export function updateItemFormSchema(validation: ItemFormValidationStrings) {
+  return createItemFormShape(validation)
+    .refine(batchNeedsTracking, {
+      message: validation.batchRequiresInventory,
+      path: ["isBatchTracked"],
+    })
+    .refine(expiryNeedsBatchAndTracking, {
+      message: validation.expiryRequiresInventory,
+      path: ["isExpiryTracked"],
+    })
+    .refine(shelfLifePairCheck, {
+      message: validation.shelfLifePair,
+      path: ["defaultShelfLifeUnit"],
+    })
+}
 
-export type CreateItemFormInput = z.input<typeof CreateItemFormSchema>
-export type CreateItemFormValues = z.output<typeof CreateItemFormSchema>
-export type UpdateItemFormInput = z.input<typeof UpdateItemFormSchema>
-export type UpdateItemFormValues = z.output<typeof UpdateItemFormSchema>
+export type CreateItemFormSchema = ReturnType<typeof createItemFormSchema>
+export type UpdateItemFormSchema = ReturnType<typeof updateItemFormSchema>
+export type CreateItemFormInput = z.input<CreateItemFormSchema>
+export type CreateItemFormValues = z.output<CreateItemFormSchema>
+export type UpdateItemFormInput = z.input<UpdateItemFormSchema>
+export type UpdateItemFormValues = z.output<UpdateItemFormSchema>
 
 /** "20.000000" -> "20": the API pads numeric(18, 6); strings only, never floats. */
 function trimQuantity(value: string): string {
@@ -305,11 +379,14 @@ export function toCreateItemInput(
   const unitCost = (unitId: string | undefined) =>
     !unitId || unitId === context.baseUnitId
       ? values.costPrice?.trim() || null
-      : values.unitPrices?.find((p) => p.unitId === unitId)?.costPrice?.trim() ||
-        null
+      : values.unitPrices
+          ?.find((p) => p.unitId === unitId)
+          ?.costPrice?.trim() || null
   // The form-level schema already guarantees a plain decimal, so conversion cannot fail.
   const toMinorCost = (major: string | null) =>
-    major === null ? null : majorToMinorCost(major, context.currencyDigits) ?? major
+    major === null
+      ? null
+      : (majorToMinorCost(major, context.currencyDigits) ?? major)
 
   const validLines = (values.openingStockLines ?? [])
     .filter((l) => l.locationId && l.quantity)

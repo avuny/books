@@ -22,8 +22,12 @@ const desktop = { width: 1440, height: 900 }
 const mobile = { width: 390, height: 844 }
 const BOOT = { timeout: 30_000 }
 
-/** The schema's message is a plain string, like every other form-level refine; it is not localized. */
-const UNIT_REQUIRED_MESSAGE = "Choose a unit collection to continue"
+/**
+ * The message from the item locale files, so the spec never hard-codes a string (#1176):
+ * the schema renders `validation.chooseUnitCollection` in the user's language.
+ */
+const unitRequiredMessage = (locale: "en" | "ar") =>
+  copyLocale("item", locale)("validation.chooseUnitCollection")
 
 const variants = [
   { name: "en-light-desktop", locale: "en", theme: "light", viewport: desktop },
@@ -154,7 +158,9 @@ for (const v of variants) {
 
       // It stays on step 1, and it now says why, under the control the user can see.
       await expect(dialog.getByText(stepLabel(v.locale, 1, 3))).toBeVisible(BOOT)
-      await expect(dialog.getByText(UNIT_REQUIRED_MESSAGE)).toBeVisible(BOOT)
+      await expect(dialog.getByText(unitRequiredMessage(v.locale))).toBeVisible(
+        BOOT
+      )
       await expect(dialog.getByText(stepLabel(v.locale, 2, 3))).toHaveCount(0)
 
       await testInfo.attach(`item-create-unit-required-${v.name}`, {
@@ -189,7 +195,7 @@ test.describe("item create unit guard, behaviour", () => {
 
     await expect(dialog.getByText(stepLabel("en", 2, 3))).toBeVisible(BOOT)
     await expect(dialog.getByText(t("create.steps.descriptionPrices"))).toBeVisible(BOOT)
-    await expect(dialog.getByText(UNIT_REQUIRED_MESSAGE)).toHaveCount(0)
+    await expect(dialog.getByText(unitRequiredMessage("en"))).toHaveCount(0)
   })
 
   test("the same guard holds in the two-step shape an untracked item gets", async ({
@@ -213,7 +219,7 @@ test.describe("item create unit guard, behaviour", () => {
     await dialog.getByRole("button", { name: t("create.steps.next") }).click()
 
     await expect(dialog.getByText(stepLabel("en", 1, 2))).toBeVisible(BOOT)
-    await expect(dialog.getByText(UNIT_REQUIRED_MESSAGE)).toBeVisible(BOOT)
+    await expect(dialog.getByText(unitRequiredMessage("en"))).toBeVisible(BOOT)
     await expect(dialog.getByText(stepLabel("en", 2, 2))).toHaveCount(0)
   })
 })
