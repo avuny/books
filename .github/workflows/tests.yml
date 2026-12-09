@@ -81,7 +81,11 @@ jobs:
       # (same order as the e2e job); without it api:generate fails on a fresh checkout.
       - run: pnpm --filter @avuny/books-server build
       - run: pnpm --filter @avuny/books-web api:generate
+      # Feature API files import the mutator, which refuses to load without VITE_API_URL;
+      # unit tests never call it, but the import itself throws (21 files on the first run).
       - run: pnpm --filter @avuny/books-web test
+        env:
+          VITE_API_URL: http://localhost:3000
 
       # The merge gate decides whether a pull request may merge, so its rules are
       # tested rather than trusted. This reads the workflow file and runs its
