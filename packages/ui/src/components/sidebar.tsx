@@ -369,17 +369,72 @@ function SidebarSeparator({
   )
 }
 
-function SidebarContent({ className, ...props }: React.ComponentProps<"div">) {
+/**
+ * #1068: the fold cue paints only while more nav sits below the fold.
+ * A native overlay scrollbar thumb does not paint in headless captures
+ * (and is invisible to many real users), so the cue is a gradient +
+ * hairline shadow overlay at the fold instead.
+ */
+function shouldShowSidebarFoldCue({
+  scrollHeight,
+  clientHeight,
+  scrollTop,
+}: {
+  scrollHeight: number
+  clientHeight: number
+  scrollTop: number
+}) {
+  return scrollHeight - clientHeight - scrollTop > 1
+}
+
+function SidebarContent({
+  className,
+  children,
+  ...props
+}: React.ComponentProps<"div">) {
+  const scrollRef = React.useRef<HTMLDivElement>(null)
+  const [showFoldCue, setShowFoldCue] = React.useState(false)
+
+  React.useEffect(() => {
+    const el = scrollRef.current
+    if (!el) return
+    const update = () => setShowFoldCue(shouldShowSidebarFoldCue(el))
+    update()
+    el.addEventListener("scroll", update, { passive: true })
+    const observer =
+      typeof ResizeObserver !== "undefined" ? new ResizeObserver(update) : null
+    observer?.observe(el)
+    for (const child of Array.from(el.children)) observer?.observe(child)
+    return () => {
+      el.removeEventListener("scroll", update)
+      observer?.disconnect()
+    }
+  }, [children])
+
   return (
-    <div
-      data-slot="sidebar-content"
-      data-sidebar="content"
-      className={cn(
-        "sidebar-scrollbar flex min-h-0 flex-1 flex-col gap-0 overflow-auto group-data-[collapsible=icon]:overflow-hidden",
-        className
-      )}
-      {...props}
-    />
+    <div className="relative flex min-h-0 flex-1 flex-col">
+      <div
+        ref={scrollRef}
+        data-slot="sidebar-content"
+        data-sidebar="content"
+        className={cn(
+          "sidebar-scrollbar flex min-h-0 flex-1 flex-col gap-0 overflow-auto pb-3 group-data-[collapsible=icon]:overflow-hidden",
+          className
+        )}
+        {...props}
+      >
+        {children}
+      </div>
+      <div
+        aria-hidden="true"
+        data-slot="sidebar-fold-cue"
+        data-visible={showFoldCue || undefined}
+        className={cn(
+          "pointer-events-none absolute inset-x-0 bottom-0 z-10 h-10 bg-gradient-to-b from-transparent to-sidebar opacity-0 shadow-[inset_0_-1px_0_0_rgb(0_0_0/0.25)] transition-opacity duration-200 group-data-[collapsible=icon]:hidden",
+          showFoldCue && "opacity-100"
+        )}
+      />
+    </div>
   )
 }
 
@@ -700,6 +755,7 @@ function SidebarMenuSubButton({
 }
 
 export {
+  shouldShowSidebarFoldCue,
   Sidebar,
   SidebarContent,
   SidebarFooter,

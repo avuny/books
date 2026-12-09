@@ -108,6 +108,21 @@ describe("pos-sale ports", () => {
     expect(f.calls).toEqual(["pay.reverse", "del.reverse", "order.cancel"])
   })
 
+  it("compensation reports a failed invoice reversal instead of swallowing it", async () => {
+    const f = fake({ invoices: { reverse: async () => bad("SALES_INVOICE_POSTING_FAILED") } })
+    const r = await createPosSalePorts(f.services, ctx()).compensate(
+      sale({ salesOrderId: "ord", salesDeliveryId: "del", salesInvoiceId: "inv", customerPaymentId: "pay" })
+    )
+    expect(r).toEqual({ ok: false, code: "SALES_INVOICE_POSTING_FAILED" })
+    expect(f.calls).toEqual(["pay.reverse", "del.reverse", "order.cancel"])
+  })
+
+  it("compensation succeeds when every document is already reversed", async () => {
+    const f = fake({ invoices: { reverse: async () => bad("SALES_INVOICE_NOT_POSTED") } })
+    const r = await createPosSalePorts(f.services, ctx()).compensate(sale({ salesInvoiceId: "inv" }))
+    expect(r).toEqual({ ok: true, id: "s1" })
+  })
+
   it("compensates only what exists", async () => {
     const f = fake()
     await createPosSalePorts(f.services, ctx()).compensate(sale({ salesOrderId: "ord" }))

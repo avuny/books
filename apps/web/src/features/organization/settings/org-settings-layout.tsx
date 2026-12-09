@@ -28,6 +28,11 @@ export function OrgSettingsLayout({ orgId, children }: OrgSettingsLayoutProps) {
   return (
     <SidebarProvider>
       <OrgSettingsSidebar orgId={orgId} />
+      {/* Capture/readiness marker (#1157) in the layout, outside the
+          Sidebar: on mobile the sidebar is an unopened Sheet, so a
+          marker inside it never mounts. Settings nav is static (no
+          queries), so this shell is settled as soon as it renders. */}
+      <span hidden data-testid="org-sidebar-settled" />
       <SidebarInset className="min-w-0">
         <Navbar
           className="h-auto min-h-17.5 flex-wrap"

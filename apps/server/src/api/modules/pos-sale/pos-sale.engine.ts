@@ -43,8 +43,11 @@ export interface PosSalePorts {
   createDelivery(sale: PosSaleRecord): Promise<StepOutcome>
   createInvoice(sale: PosSaleRecord): Promise<StepOutcome>
   recordPayment(sale: PosSaleRecord): Promise<StepOutcome>
-  /** Reverse every posted document of the sale, newest first. Must itself be safe to repeat. */
-  compensate(sale: PosSaleRecord): Promise<void>
+  /**
+   * Reverse every posted document of the sale, newest first. Must itself be safe to repeat.
+   * A failed reversal is reported, never swallowed: the sale is only COMPENSATED when this succeeds.
+   */
+  compensate(sale: PosSaleRecord): Promise<StepOutcome>
 }
 
 /** Codes that mean "try again": the same request can succeed unchanged. Everything else is terminal. */
@@ -110,7 +113,18 @@ export function createPosSaleEngine(store: PosSaleStore, ports: PosSalePorts) {
           await store.markFailed(orgId, sale.id, step, outcome.code)
           return { kind: "RETRYABLE", sale: { ...sale, status: "FAILED", failedStep: step, errorCode: outcome.code }, step, code: outcome.code }
         }
-        await ports.compensate(sale)
+        let compensation: StepOutcome
+        try {
+          compensation = await ports.compensate(sale)
+        } catch {
+          compensation = { ok: false, code: "TRANSIENT" }
+        }
+        if (!compensation.ok) {
+          // A posted document could not be reversed, so the sale is not compensated.
+          // Leave it FAILED/retryable with the reversal code surfaced.
+          await store.markFailed(orgId, sale.id, step, compensation.code)
+          return { kind: "RETRYABLE", sale: { ...sale, status: "FAILED", failedStep: step, errorCode: compensation.code }, step, code: compensation.code }
+        }
         await store.markCompensated(orgId, sale.id, outcome.code)
         return { kind: "COMPENSATED", sale: { ...sale, status: "COMPENSATED", errorCode: outcome.code }, code: outcome.code }
       }

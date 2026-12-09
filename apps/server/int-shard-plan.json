@@ -1,6 +1,6 @@
 {
   "shards": 5,
-  "note": "Per-file integration durations in seconds, from the vitest run on run 48152045116 (job 147781431241, 105 files, 2,296 s of test time). Refresh with scripts/int-shard-plan.mjs --write. The three files added after that run carry the median as a placeholder until the next refresh. src/api/modules/payment-method/payment-method.resolver.int.test.ts carries its locally measured duration (10.4 s on the local test database) until the next refresh. Shard 5 is the dedicated stateful shard: the six global plan/feature-state suites are pinned to it by scripts/int-shard-plan.mjs and run serially.",
+  "note": "Per-file integration durations in seconds, from the vitest run on run 48152045116 (job 147781431241, 105 files, 2,296 s of test time). Refresh with scripts/int-shard-plan.mjs --write. The four files added after that run carry the median as a placeholder until the next refresh. src/api/modules/payment-method/payment-method.resolver.int.test.ts carries its locally measured duration (10.4 s on the local test database) until the next refresh. Shard 5 is the dedicated stateful shard: the six global plan/feature-state suites are pinned to it by scripts/int-shard-plan.mjs and run serially.",
   "durations": {
     "src/api/billing.gateway.int.test.ts": 7.1,
     "src/api/billing.transfer.int.test.ts": 11.0,
@@ -93,6 +93,7 @@
     "src/api/modules/sales-return/sales-return.routes.int.test.ts": 226.2,
     "src/api/modules/self-service/self-service.routes.int.test.ts": 65.1,
     "src/api/modules/sidebar/sidebar.repository.int.test.ts": 0.4,
+    "src/api/modules/stock-movement/stock-movement.repository.int.test.ts": 10.2,
     "src/api/modules/supplier-credit-note/supplier-credit-note.int.test.ts": 89.0,
     "src/api/modules/sync/__tests__/sync.routes.int.test.ts": 6.1,
     "src/api/modules/tax/tax.int.test.ts": 6.8,

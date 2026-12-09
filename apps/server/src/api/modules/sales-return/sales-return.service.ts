@@ -13,6 +13,7 @@ import {
   isPositiveQty,
   mulQty,
   returnableBaseQty,
+  storedQty,
   salesReturnTranslationsEn,
   type ActivityLogAction,
   type CreateSalesReturnInput,
@@ -64,18 +65,29 @@ export interface IssuedBatch {
  * therefore comes back with several batches, and a line issued without a batch comes back with none.
  */
 export function attributeIssuedBatches(
-  deliveryLines: readonly { id: string; lineNo: number; baseQuantity: string }[],
+  deliveryLines: readonly { id: string; lineNo: number; itemId: string; baseQuantity: string }[],
   movementLines: readonly IssuedMovementLine[]
 ): Map<string, IssuedBatch[]> {
   const out = new Map<string, IssuedBatch[]>()
   const lines = [...deliveryLines].sort((a, b) => a.lineNo - b.lineNo)
   const moves = [...movementLines].sort((a, b) => a.lineNo - b.lineNo)
-  let cursor = 0
+  // One walk per item, not one walk for the whole delivery (#825). A movement line belongs to exactly
+  // one item, so walking a single cursor across several items let item B's movement line be consumed
+  // as part of item A's slice and attributed B's batch to A.
+  const movesByItem = new Map<string, IssuedMovementLine[]>()
+  for (const move of moves) {
+    const list = movesByItem.get(move.itemId) ?? []
+    list.push(move)
+    movesByItem.set(move.itemId, list)
+  }
+  const cursors = new Map<string, number>()
   for (const line of lines) {
+    const pool = movesByItem.get(line.itemId) ?? []
+    let cursor = cursors.get(line.itemId) ?? 0
     const batches: IssuedBatch[] = []
     let covered = "0"
-    while (cmpQty(covered, line.baseQuantity) < 0 && cursor < moves.length) {
-      const move = moves[cursor++]!
+    while (cmpQty(covered, line.baseQuantity) < 0 && cursor < pool.length) {
+      const move = pool[cursor++]!
       if (move.batchId) {
         const existing = batches.find((b) => b.batchId === move.batchId)
         if (existing) existing.issuedBaseQty = addQty(existing.issuedBaseQty, move.quantity)
@@ -83,6 +95,7 @@ export function attributeIssuedBatches(
       }
       covered = addQty(covered, move.quantity)
     }
+    cursors.set(line.itemId, cursor)
     out.set(line.id, batches)
   }
   return out
@@ -220,7 +233,7 @@ export function createSalesReturnService(deps: SalesReturnServiceDeps) {
   const issuedBatchesByLine = async (orgId: string, delivery: { row: { stockMovementId: string | null }; lines: readonly SalesDeliveryLine[] }) => {
     const moves = delivery.row.stockMovementId ? await repo.movementLines(orgId, delivery.row.stockMovementId) : []
     const attributed = attributeIssuedBatches(
-      delivery.lines.map((l) => ({ id: l.id, lineNo: l.lineNo, baseQuantity: l.baseQuantity })),
+      delivery.lines.map((l) => ({ id: l.id, lineNo: l.lineNo, itemId: l.itemId, baseQuantity: l.baseQuantity })),
       moves
     )
     return new Map([...attributed.entries()].map(([lineId, batches]) => [lineId, new Set(batches.map((b) => b.batchId))]))
@@ -603,7 +616,7 @@ export function createSalesReturnService(deps: SalesReturnServiceDeps) {
       const quantities = await repo.quantities(orgId, delivery.lines.map((l) => l.id), null)
       const moves = delivery.row.stockMovementId ? await repo.movementLines(orgId, delivery.row.stockMovementId) : []
       const batchesByLine = attributeIssuedBatches(
-        delivery.lines.map((l) => ({ id: l.id, lineNo: l.lineNo, baseQuantity: l.baseQuantity })),
+        delivery.lines.map((l) => ({ id: l.id, lineNo: l.lineNo, itemId: l.itemId, baseQuantity: l.baseQuantity })),
         moves
       )
       const batchIds = [...batchesByLine.values()].flat().map((b) => b.batchId)
@@ -622,15 +635,15 @@ export function createSalesReturnService(deps: SalesReturnServiceDeps) {
           itemId: l.itemId,
           unitId: l.unitId,
           baseUnitFactor: l.baseUnitFactorSnapshot,
-          deliveredBaseQty: q.delivered,
-          returnedBaseQty: q.returned,
-          returnableBaseQty: returnableBaseQty(q.delivered, q.returned),
+          deliveredBaseQty: storedQty(q.delivered),
+          returnedBaseQty: storedQty(q.returned),
+          returnableBaseQty: storedQty(returnableBaseQty(q.delivered, q.returned)),
           defaultWarehouseId: l.warehouseId,
           defaultLocationId: l.locationId,
           batches: (batchesByLine.get(l.id) ?? []).map((b) => ({
             batchId: b.batchId,
             batchNumber: numbers.get(b.batchId) ?? null,
-            issuedBaseQty: b.issuedBaseQty,
+            issuedBaseQty: storedQty(b.issuedBaseQty),
           })),
           // What a return line names (Q8): one row per movement line, with what is left on that slice.
           allocations: (allocationsByLine.get(l.id) ?? []).map((a) => {
@@ -639,9 +652,9 @@ export function createSalesReturnService(deps: SalesReturnServiceDeps) {
               stockMovementLineId: a.id,
               batchId: a.batchId,
               batchNumber: a.batchId ? (numbers.get(a.batchId) ?? null) : null,
-              issuedBaseQty: a.quantity,
-              returnedBaseQty: returnedHere,
-              returnableBaseQty: returnableBaseQty(a.quantity, returnedHere),
+              issuedBaseQty: storedQty(a.quantity),
+              returnedBaseQty: storedQty(returnedHere),
+              returnableBaseQty: storedQty(returnableBaseQty(a.quantity, returnedHere)),
             }
           }),
         }

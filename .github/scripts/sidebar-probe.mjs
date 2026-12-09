@@ -77,7 +77,7 @@ const org = await post(
 const orgId = org.id ?? org.organization?.id
 if (!orgId) throw new Error("no organization id in the create response")
 
-const sections = await get(`/api/organizations/${orgId}/sidebar`, token)
+const sections = await get(`/api/sidebar/${orgId}/sidebar`, token)
 if (!Array.isArray(sections) || sections.length === 0) {
   throw new Error(`sidebar returned ${JSON.stringify(sections).slice(0, 200)}`)
 }

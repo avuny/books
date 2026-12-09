@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { allocationPortions, fitsReturnable, returnableBaseQty, returnedCostMinor } from "./rules.js"
+import { allocationPortions, fitsReturnable, returnableBaseQty, returnedCostMinor, storedQty } from "./rules.js"
 
 describe("returnableBaseQty (SPEC R4)", () => {
   it("is what is left of the delivered quantity", () => {
@@ -115,5 +115,21 @@ describe("allocationPortions (SPEC R13, Q8)", () => {
   it("refuses a quantity past the line, and a line whose allocations do not cover it", () => {
     expect(allocationPortions({ movementQty: "5", allocations, alreadyReturnedQty: "4", returnedQty: "2" })).toBeNull()
     expect(allocationPortions({ movementQty: "5", allocations: [allocations[0]!], alreadyReturnedQty: "0", returnedQty: "1" })).toBeNull()
+  })
+})
+
+describe("storedQty (#825)", () => {
+  it("renders a computed quantity in the stored six-decimal shape", () => {
+    expect(storedQty("4")).toBe("4.000000")
+    expect(storedQty("1.75")).toBe("1.750000")
+    expect(storedQty("0")).toBe("0.000000")
+  })
+
+  it("leaves a stored quantity as it is", () => {
+    expect(storedQty("4.000000")).toBe("4.000000")
+  })
+
+  it("keeps a negative quantity negative", () => {
+    expect(storedQty("-2.5")).toBe("-2.500000")
   })
 })
