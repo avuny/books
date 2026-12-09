@@ -5,6 +5,7 @@ import {
 } from "@workspace/ui/blocks/data-table"
 
 import { InventoryAdjustmentStatusBadge } from "../components"
+import { formatDateOnly } from "../lib/format-date"
 import type {
   InventoryAdjustmentListItemDto,
   InventoryAdjustmentStatus,
@@ -45,7 +46,7 @@ export function createInventoryAdjustmentColumns({
       enableSorting: false,
       cell: ({ row }) => (
         <div className="text-muted-foreground tabular-nums">
-          {row.original.date}
+          {formatDateOnly(row.original.date)}
         </div>
       ),
     },
