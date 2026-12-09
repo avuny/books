@@ -1,6 +1,6 @@
 {
   "shards": 4,
-  "note": "Per-file integration durations in seconds, from the vitest run on run 48152045116 (job 147781431241, 105 files, 2,296 s of test time). Refresh with scripts/int-shard-plan.mjs --write. The two files added after that run carry the median as a placeholder until the next refresh.",
+  "note": "Per-file integration durations in seconds, from the vitest run on run 48152045116 (job 147781431241, 105 files, 2,296 s of test time). Refresh with scripts/int-shard-plan.mjs --write. The two files added after that run carry the median as a placeholder until the next refresh. src/api/modules/payment-method/payment-method.resolver.int.test.ts carries its locally measured duration (10.4 s on the local test database) until the next refresh.",
   "durations": {
     "src/api/billing.gateway.int.test.ts": 7.1,
     "src/api/billing.transfer.int.test.ts": 11.0,
@@ -80,6 +80,7 @@
     "src/api/modules/party/party.routes.int.test.ts": 15.3,
     "src/api/modules/payment-account/payment-account.adapter.int.test.ts": 5.0,
     "src/api/modules/payment-account/payment-account.routes.int.test.ts": 5.7,
+    "src/api/modules/payment-method/payment-method.resolver.int.test.ts": 10.4,
     "src/api/modules/payment-term/payment-term.routes.int.test.ts": 7.9,
     "src/api/modules/pos-sale/pos-sale.journey.int.test.ts": 61.8,
     "src/api/modules/pos-sale/pos-sale.routes.int.test.ts": 8.4,
