@@ -52,13 +52,31 @@ test("a typed count is stored as the counted quantity, not as a quantity to remo
     .getByRole("button", { name: t("labels.direction.DECREASE") })
     .click()
 
-  // The catalog helper leaves 50 of the item on hand in the warehouse it creates. The item is not
-  // batch tracked, so the line is just item, location, unit and the count.
+  // The catalog helper leaves 50 of the item on hand in the warehouse it creates. The item API
+  // makes every inventory-tracked item batch tracked, so the line has to name the batch the stock
+  // came in on or the service refuses the save with BATCH_REQUIRED; the same fact is written down
+  // in `e2e/support/inventory-adjustment.ts`.
+  const batches = await call<{ items: { id: string; batchNumber: string }[] }>(
+    page.request,
+    account,
+    "GET",
+    `/batch/organizations/${org.id}/batches?itemId=${catalog.itemId}`
+  )
+  const batch = batches.items[0]
+  if (!batch) throw new Error(`the seeded item ${catalog.itemName} has no batch`)
+
   const itemSearch = dialog.getByRole("combobox", { name: t("fields.item") })
   await itemSearch.click()
   await itemSearch.fill(catalog.itemName)
   // The option list portals to the document body, so it is not inside the dialog element.
   await page.getByRole("option", { name: catalog.itemName }).first().click()
+
+  // The batch field only exists once the item's details say it is batch tracked, so it appears
+  // after the item is chosen rather than with the empty row.
+  const batchSelect = dialog.locator('[id="lines.0.batchId"]')
+  await expect(batchSelect).toBeVisible()
+  await batchSelect.click()
+  await page.getByRole("option", { name: batch.batchNumber }).first().click()
 
   // Selecting the item appends a blank second row, so two inputs carry the label. Take the first
   // row by its field name and assert the label beside it, rather than matching on the label alone
