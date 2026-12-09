@@ -77,6 +77,9 @@ jobs:
       # feature API file fails to resolve `@/api`. Until now no job ran these: the web job is
       # Playwright e2e, and typecheck/build only compile the tests. Same principle as the
       # platform-web step above: a test that nothing runs reads as coverage while proving nothing.
+      # The generated client needs the server's OpenAPI document, which the server build writes
+      # (same order as the e2e job); without it api:generate fails on a fresh checkout.
+      - run: pnpm --filter @avuny/books-server build
       - run: pnpm --filter @avuny/books-web api:generate
       - run: pnpm --filter @avuny/books-web test
 
