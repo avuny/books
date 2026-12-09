@@ -29,8 +29,15 @@ function unitJob() {
 
 test("the unit job generates the web API client, then runs the web unit tests", () => {
   const job = unitJob()
-  const generate = job.indexOf("pnpm --filter @avuny/books-web api:generate")
-  const run = job.indexOf("pnpm --filter @avuny/books-web test")
+  // Full-line matches: a prefix match would let a future
+  // `books-web test:int`/`test:db` step satisfy this guard without
+  // running the unit suite.
+  const generate = job.search(
+    /^\s*- run: pnpm --filter @avuny\/books-web api:generate\s*$/m
+  )
+  const run = job.search(
+    /^\s*- run: pnpm --filter @avuny\/books-web test\s*$/m
+  )
   assert.notEqual(generate, -1, "unit job never generates the web API client")
   assert.notEqual(run, -1, "unit job never runs the web unit tests (#1181)")
   assert.ok(generate < run, "api:generate must run before the web unit tests")
