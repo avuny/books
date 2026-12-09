@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { MODULES } from "./registry.js"
+import { MODULES, type ModuleSpec } from "./registry.js"
 import { MODULE_CATALOG } from "./catalog.js"
 import { PRODUCT_MODULES, type ProductModuleKey } from "./product-modules.js"
 
@@ -76,6 +76,23 @@ describe("MODULE_CATALOG (S1-01)", () => {
     expect(MODULE_CATALOG.crm.defaultOn).toBe(true)
     expect(MODULE_CATALOG.hr_core.defaultOn).toBe(true)
     expect(MODULE_CATALOG.hr_attendance.defaultOn).toBe(true)
+  })
+
+  it("every non-core sidebar option requires its module enabled (#986)", () => {
+    // The server refuses writes for a module the plan excludes (module
+    // gate, party suite check), so the sidebar must not offer the screen:
+    // on Free (inventory + tax) Customers/Vendors rendered with a fillable
+    // dialog whose Save was refused. Core is always on and exempt.
+    for (const [key, spec] of Object.entries(MODULES) as [
+      string,
+      ModuleSpec,
+    ][]) {
+      if (!spec.sidebar || spec.product === "core") continue
+      expect(
+        spec.sidebar.requiresModuleEnabled,
+        `${key} (${spec.product}) sidebar entry is not module-gated`
+      ).toBe(true)
+    }
   })
 
   it("catalog entries are a copy, not a view into PRODUCT_MODULES", () => {

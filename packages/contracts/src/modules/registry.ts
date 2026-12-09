@@ -57,10 +57,10 @@ export interface SidebarSpec {
   /**
    * Hide this option when its product module is not "enabled" for the
    * organization (lead SPEC §B: "Lead entries MUST NOT render when the
-   * module is disabled"). Default (absent): the option shows on permission
-   * alone, like every other module — the sales/purchasing/inventory routes
-   * do not enforce the module gate, so their entries must stay visible
-   * even when their product is not entitled.
+   * module is disabled"). Every non-core sidebar option sets this: the
+   * server enforces the module gate on those routes (module-gate.ts, party
+   * suite check), so an unflagged entry would offer a screen whose writes
+   * are refused (#986). Core options omit it — core is always on.
    */
   requiresModuleEnabled?: boolean
 }
@@ -176,6 +176,7 @@ export const MODULES = {
       icon: "contact",
       path: "/customers",
       label: { en: "Customers", ar: "العملاء" },
+      requiresModuleEnabled: true,
     },
     actions: {
       ...CRUD,
@@ -642,6 +643,7 @@ export const MODULES = {
       icon: "truck",
       path: "/vendors",
       label: { en: "Vendors", ar: "الموردون" },
+      requiresModuleEnabled: true,
     },
     actions: {
       ...CRUD,
@@ -658,6 +660,7 @@ export const MODULES = {
       icon: "clipboard-list",
       path: "/purchase-orders",
       label: { en: "Purchase orders", ar: "أوامر الشراء" },
+      requiresModuleEnabled: true,
     },
     actions: {
       ...CRUD,
@@ -674,6 +677,7 @@ export const MODULES = {
       icon: "clipboard-check",
       path: "/sales-orders",
       label: { en: "Sales orders", ar: "أوامر البيع" },
+      requiresModuleEnabled: true,
     },
     actions: {
       ...CRUD,
@@ -730,6 +734,7 @@ export const MODULES = {
       icon: "file-text",
       path: "/sales-invoices",
       label: { en: "Sales invoices", ar: "فواتير المبيعات" },
+      requiresModuleEnabled: true,
     },
     actions: {
       ...CRUD,
@@ -744,6 +749,7 @@ export const MODULES = {
       icon: "file-text",
       path: "/sales-credit-notes",
       label: { en: "Credit notes", ar: "إشعارات الدائن" },
+      requiresModuleEnabled: true,
     },
     actions: {
       ...CRUD,
@@ -758,6 +764,7 @@ export const MODULES = {
       icon: "undo-2",
       path: "/sales-returns",
       label: { en: "Sales returns", ar: "مرتجعات المبيعات" },
+      requiresModuleEnabled: true,
     },
     actions: {
       ...CRUD,
@@ -772,6 +779,7 @@ export const MODULES = {
       icon: "badge-dollar-sign",
       path: "/customer-payments",
       label: { en: "Customer payments", ar: "مدفوعات العملاء" },
+      requiresModuleEnabled: true,
     },
     actions: {
       ...CRUD,
@@ -786,6 +794,7 @@ export const MODULES = {
       icon: "file-text",
       path: "/vendor-bills",
       label: { en: "Vendor bills", ar: "فواتير الموردين" },
+      requiresModuleEnabled: true,
     },
     actions: {
       ...CRUD,
@@ -800,6 +809,7 @@ export const MODULES = {
       icon: "badge-dollar-sign",
       path: "/vendor-payments",
       label: { en: "Vendor payments", ar: "مدفوعات الموردين" },
+      requiresModuleEnabled: true,
     },
     actions: {
       ...CRUD,
@@ -856,6 +866,7 @@ export const MODULES = {
       icon: "package",
       path: "/items",
       label: { en: "Items", ar: "الأصناف" },
+      requiresModuleEnabled: true,
     },
     actions: { ...CRUD, ...IMPORT_EXPORT },
   },
@@ -866,6 +877,7 @@ export const MODULES = {
       icon: "tags",
       path: "/item-categories",
       label: { en: "Item categories", ar: "فئات الأصناف" },
+      requiresModuleEnabled: true,
     },
     actions: { ...CRUD, ...IMPORT_EXPORT },
   },
@@ -876,6 +888,7 @@ export const MODULES = {
       icon: "ruler",
       path: "/units",
       label: { en: "Units", ar: "الوحدات" },
+      requiresModuleEnabled: true,
     },
     actions: {
       ...CRUD,
@@ -890,6 +903,7 @@ export const MODULES = {
       icon: "layers",
       path: "/unit-collections",
       label: { en: "Unit collections", ar: "مجموعات الوحدات" },
+      requiresModuleEnabled: true,
     },
     actions: { ...CRUD, ...IMPORT_EXPORT },
   },
@@ -904,6 +918,7 @@ export const MODULES = {
       icon: "warehouse",
       path: "/warehouses",
       label: { en: "Warehouses", ar: "المستودعات" },
+      requiresModuleEnabled: true,
     },
     actions: {
       ...CRUD,
@@ -941,6 +956,7 @@ export const MODULES = {
       icon: "arrow-left-right",
       path: "/stock-movements",
       label: { en: "Stock movements", ar: "حركات المخزون" },
+      requiresModuleEnabled: true,
     },
     actions: {
       ...CRUD,
@@ -963,6 +979,7 @@ export const MODULES = {
       icon: "hammer",
       path: "/assembly-cost-types",
       label: { en: "Assembly cost types", ar: "أنواع تكلفة التجميع" },
+      requiresModuleEnabled: true,
     },
     actions: CRUD,
   },
@@ -991,6 +1008,7 @@ export const MODULES = {
       icon: "list-tree",
       path: "/boms",
       label: { en: "Bills of materials", ar: "قوائم المواد" },
+      requiresModuleEnabled: true,
     },
     actions: {
       ...CRUD,
@@ -1007,6 +1025,7 @@ export const MODULES = {
       icon: "clipboard-list",
       path: "/assembly-orders",
       label: { en: "Assembly orders", ar: "أوامر التجميع" },
+      requiresModuleEnabled: true,
     },
     actions: {
       ...CRUD,
@@ -1022,6 +1041,7 @@ export const MODULES = {
       icon: "sliders",
       path: "/inventory-adjustments",
       label: { en: "Inventory adjustments", ar: "تسويات المخزون" },
+      requiresModuleEnabled: true,
     },
     actions: {
       ...CRUD,
@@ -1037,6 +1057,7 @@ export const MODULES = {
       icon: "truck",
       path: "/inventory-transfers",
       label: { en: "Inventory transfers", ar: "تحويلات المخزون" },
+      requiresModuleEnabled: true,
     },
     actions: {
       ...CRUD,
@@ -1067,6 +1088,7 @@ export const MODULES = {
       icon: "book-open",
       path: "/accounting",
       label: { en: "Accounting", ar: "المحاسبة" },
+      requiresModuleEnabled: true,
     },
     actions: {
       create: { permission: true, event: "account_created" },
