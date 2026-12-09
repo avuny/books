@@ -92,6 +92,7 @@
     "src/api/modules/sales-return/sales-return.routes.int.test.ts": 226.2,
     "src/api/modules/self-service/self-service.routes.int.test.ts": 65.1,
     "src/api/modules/sidebar/sidebar.repository.int.test.ts": 0.4,
+    "src/api/modules/stock-movement/stock-movement.repository.int.test.ts": 10.2,
     "src/api/modules/supplier-credit-note/supplier-credit-note.int.test.ts": 89.0,
     "src/api/modules/sync/__tests__/sync.routes.int.test.ts": 6.1,
     "src/api/modules/tax/tax.int.test.ts": 6.8,
