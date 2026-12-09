@@ -154,7 +154,11 @@ function runAudit(sql, snapshot = SNAPSHOT) {
 /** Replace exactly the drifted fragment; fail loudly if it is not there. */
 function mutate(from, to) {
   assert.ok(SQL.includes(from), "fixture SQL no longer contains " + JSON.stringify(from))
-  return SQL.replace(from, to)
+  // The replacement is a function, not a string: a fragment containing `$`
+  // (for example the regex `'^[A-Z]+$'`) would otherwise be read as a
+  // replacement pattern — `$'` inserts the rest of the SQL — and corrupt
+  // the fixture.
+  return SQL.replace(from, () => to)
 }
 
 /** The audit must fail, naming the kind and the object that drifted. */
@@ -178,7 +182,9 @@ function expectEqual(result, label) {
 function checkPair(snapshotValue, sqlFragment) {
   const snapshot = structuredClone(SNAPSHOT)
   snapshot.tables["public.widgets"].checkConstraints.ck_widget_score.value = snapshotValue
-  const sql = SQL.replace('CONSTRAINT "ck_widget_score" CHECK ("score" >= 0)', sqlFragment)
+  // Replacement as a function: a fragment containing `$` (the regex test's
+  // `'^[A-Z]+$'`) would otherwise be read as a replacement pattern.
+  const sql = SQL.replace('CONSTRAINT "ck_widget_score" CHECK ("score" >= 0)', () => sqlFragment)
   assert.ok(sql !== SQL, "fixture SQL no longer contains the widget score check")
   return runAudit(sql, snapshot)
 }
@@ -189,9 +195,11 @@ function jsonbDefaultPair(snapshotDefault, sqlDefault) {
   snapshot.tables["public.widgets"].columns.meta = {
     name: "meta", type: "jsonb", primaryKey: false, notNull: true, default: snapshotDefault,
   }
+  // Replacement as a function, as in checkPair: a default containing `$`
+  // would otherwise be read as a replacement pattern.
   const sql = SQL.replace(
     '"created_at" timestamp DEFAULT now() NOT NULL,',
-    '"created_at" timestamp DEFAULT now() NOT NULL,\n\t"meta" jsonb DEFAULT ' + sqlDefault + ' NOT NULL,',
+    () => '"created_at" timestamp DEFAULT now() NOT NULL,\n\t"meta" jsonb DEFAULT ' + sqlDefault + ' NOT NULL,',
   )
   assert.ok(sql !== SQL, "fixture SQL no longer contains the created_at column")
   return runAudit(sql, snapshot)
