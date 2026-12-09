@@ -53,11 +53,13 @@ describe("dashboard role matrix (integration)", { timeout: 120_000 }, () => {
       .onConflictDoNothing()
   }
 
+  type MemberStatement =
+    | { key: PermissionKey; effect?: "allow" | "deny" }
+    /** A shape a PermissionKey cannot spell, such as the Viewer's `allow("*", "read")`. */
+    | { resource: string; action: string; effect?: "allow" | "deny"; resourceId?: string }
+
   /** A signed-in managed member whose only permissions are the given statements. */
-  const member = async (
-    orgId: string,
-    statements: { key: PermissionKey; effect?: "allow" | "deny" }[]
-  ) => {
+  const member = async (orgId: string, statements: MemberStatement[]) => {
     const user = await createUser(t.app)
     const [m] = await db
       .insert(organizationUsers)
@@ -72,7 +74,9 @@ describe("dashboard role matrix (integration)", { timeout: 120_000 }, () => {
         statements.map((s) => ({
           roleId: role!.id,
           effect: s.effect ?? "allow",
-          ...parsePermissionKey(s.key),
+          ...("key" in s
+            ? parsePermissionKey(s.key)
+            : { resource: s.resource, action: s.action, resourceId: s.resourceId ?? "*" }),
         })) as never
       )
     }
@@ -94,8 +98,13 @@ describe("dashboard role matrix (integration)", { timeout: 120_000 }, () => {
     expect(ownerIds).toContain("income")
     expect(ownerIds).toContain("sales")
 
-    // Sales reader: sales widgets, no ledger widgets (AC2).
-    const seller = await member(org.id, [{ key: "read:sales-invoice" }])
+    // Sales reader: sales widgets, no ledger widgets (AC2). The sales KPI is a money figure, so
+    // since #1182 it also needs the financial grant; the ledger tiles still need `read:accounting`,
+    // which this member does not hold.
+    const seller = await member(org.id, [
+      { key: "read:sales-invoice" },
+      { key: "read_financial:accounting" },
+    ])
     const sellerIds = await ids(seller)
     expect(sellerIds).toContain("sales")
     expect(sellerIds).not.toContain("income")
@@ -107,7 +116,10 @@ describe("dashboard role matrix (integration)", { timeout: 120_000 }, () => {
     expectOk(await seller.api.get(`${base}/widgets/sales`), 200)
 
     // Accountant: ledger widgets, no sales invoice widget (AC2).
-    const accountant = await member(org.id, [{ key: "read:accounting" }])
+    const accountant = await member(org.id, [
+      { key: "read:accounting" },
+      { key: "read_financial:accounting" },
+    ])
     const accountantIds = await ids(accountant)
     expect(accountantIds).toContain("income")
     expect(accountantIds).not.toContain("sales")
@@ -117,6 +129,32 @@ describe("dashboard role matrix (integration)", { timeout: 120_000 }, () => {
       RoleErrorCode.ROLE_PERMISSION_DENIED
     )
 
+    // Viewer (#1182): `allow("*", "read")` covers every read action, including `read:accounting`,
+    // and it must still not reach a money figure, because `read_financial` is its own action and
+    // RBAC compares the action token exactly. Everything that is not money must still appear.
+    const viewer = await member(org.id, [{ resource: "*", action: "read" }])
+    const viewerIds = await ids(viewer)
+    for (const money of [
+      "income",
+      "expenses",
+      "net_profit",
+      "cash_on_hand",
+      "cash_breakdown",
+      "stock_value",
+      "sales",
+      "receivables",
+      "purchases",
+      "payables",
+      "main_chart",
+    ]) {
+      expect(viewerIds, `Viewer must not see ${money}`).not.toContain(money)
+    }
+    expect(viewerIds).toContain("stock_snapshot")
+    expectFailure(
+      await viewer.api.get(`${base}/widgets/income`),
+      403,
+      RoleErrorCode.ROLE_PERMISSION_DENIED
+    )
     // A member with no statements: empty layout and every widget refused (AC6).
     const nobody = await member(org.id, [])
     expect(await ids(nobody)).toEqual([])
@@ -130,6 +168,7 @@ describe("dashboard role matrix (integration)", { timeout: 120_000 }, () => {
     const denied = await member(org.id, [
       { key: "read:accounting" },
       { key: "read:sales-invoice" },
+      { key: "read_financial:accounting" },
       { key: "read:accounting", effect: "deny" },
     ])
     const deniedIds = await ids(denied)
@@ -167,6 +206,8 @@ describe("dashboard role matrix (integration)", { timeout: 120_000 }, () => {
       { key: "read:sales-invoice" },
       { key: "read:sales-invoice", effect: "deny" },
       { key: "read:item" },
+      // Since #1182 the money figures need the financial grant as well as the ledger read.
+      { key: "read_financial:accounting" },
     ])
     const layout = expectOk(await mixed.api.get<DashboardLayout>(`${base}/layout`), 200).widgets.map((w) => w.id)
     // Reference: the old serial algorithm, run with the real checker for this member. A widget is

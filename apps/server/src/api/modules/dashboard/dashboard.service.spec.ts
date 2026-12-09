@@ -126,18 +126,27 @@ describe("dashboard service: role shapes (AC2, AC3, AC6)", () => {
   const { service, handler } = build({
     clerk: {
       type: "managed",
-      statements: [allow("read:sales-invoice"), allow("read:customer")],
+      statements: [
+        allow("read:sales-invoice"),
+        allow("read:customer"),
+        // The sales KPI is a money figure since #1182.
+        allow("read_financial:accounting"),
+      ],
     },
     warehouse: {
       type: "managed",
       statements: [allow("read:item"), allow("read:stock-movement")],
     },
     itemOnly: { type: "managed", statements: [allow("read:item")] },
-    accountant: { type: "managed", statements: [allow("read:accounting")] },
+    accountant: {
+      type: "managed",
+      statements: [allow("read:accounting"), allow("read_financial:accounting")],
+    },
     denied: {
       type: "managed",
       statements: [
         allow("read:accounting"),
+        allow("read_financial:accounting"),
         deny("read:accounting"),
         allow("read:sales-invoice"),
       ],
@@ -328,6 +337,19 @@ describe("dashboard service: responses (AC13) and the skeleton", () => {
 
 describe("evaluator facts the dashboard relies on (AC5)", () => {
   const catalogKey = "read:accounting" as PermissionKey
+  it("a wildcard read grant never covers the financial action (#1182)", () => {
+    const financial = "read_financial:accounting" as PermissionKey
+    const viewerRead = {
+      effect: "allow",
+      resource: "*",
+      action: "read",
+      resourceId: "*",
+    } as Statement
+    expect(PermissionChecker.evaluate([viewerRead], financial)).toBe(false)
+    expect(
+      PermissionChecker.evaluate([viewerRead, allow("read_financial:accounting")], financial)
+    ).toBe(true)
+  })
   it("deny beats allow", () => {
     expect(
       PermissionChecker.evaluate(
