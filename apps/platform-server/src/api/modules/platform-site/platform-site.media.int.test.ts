@@ -62,12 +62,14 @@ const request = async <T>(
     env as never
   )
   // Read once as bytes: a raw image response is not JSON, and reading the body twice would leave
-  // the caller with an empty one.
+  // the caller with an empty one. Only a JSON answer is parsed, because the raw route replies with
+  // the image itself.
   const buffer = await res.arrayBuffer()
   const text = new TextDecoder().decode(buffer)
+  const isJson = (res.headers.get("content-type") ?? "").includes("application/json")
   return {
     status: res.status,
-    body: (text ? JSON.parse(text) : { success: res.ok }) as ApiBody<T>,
+    body: (isJson && text ? JSON.parse(text) : { success: res.ok }) as ApiBody<T>,
     setCookie: res.headers.get("set-cookie"),
     bytes: new Uint8Array(buffer),
     headers: res.headers,
