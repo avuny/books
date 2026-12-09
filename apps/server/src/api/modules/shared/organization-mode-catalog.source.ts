@@ -9,6 +9,7 @@ import {
 } from "@avuny/db"
 import {
   resolveOrganizationModeCatalog,
+  retiredModeIds,
   type OrganizationModeCatalogEntry,
   type OrganizationModeCatalogMode,
 } from "@avuny/contracts"
@@ -26,13 +27,19 @@ import {
  * next request. A mode's stable key lives on `business_application_modes`, not on the per-version
  * row, so the join is what turns a version row into a mode id a permission statement can name.
  */
+/** The offered modes, and the retired ids that must stay nameable but must not be offered. */
+export interface OrganizationModeCatalog {
+  entries: readonly OrganizationModeCatalogEntry[]
+  retiredModeIds: readonly string[]
+}
+
 export interface OrganizationModeCatalogSource {
-  catalog(orgId: string): Promise<readonly OrganizationModeCatalogEntry[]>
+  catalog(orgId: string): Promise<OrganizationModeCatalog>
 }
 
 /** No assignment data available (tests, local): callers decide what an empty catalog means. */
 export const emptyOrganizationModeCatalogSource: OrganizationModeCatalogSource = {
-  catalog: async () => [],
+  catalog: async () => ({ entries: [], retiredModeIds: [] }),
 }
 
 export function createOrganizationModeCatalogSource({
@@ -68,7 +75,7 @@ export function createOrganizationModeCatalogSource({
             eq(businessApplications.status, "active")
           )
         )
-      if (assignments.length === 0) return []
+      if (assignments.length === 0) return { entries: [], retiredModeIds: [] }
 
       const modeRows = await db
         .select({
@@ -92,8 +99,7 @@ export function createOrganizationModeCatalogSource({
           )
         )
 
-      return resolveOrganizationModeCatalog(
-        assignments.map((assignment) => ({
+      const applications = assignments.map((assignment) => ({
           applicationKey: assignment.applicationKey,
           versionId: assignment.versionId,
           versionNumber: assignment.versionNumber,
@@ -112,6 +118,11 @@ export function createOrganizationModeCatalogSource({
             ),
         }))
       )
+
+      return {
+        entries: resolveOrganizationModeCatalog(applications),
+        retiredModeIds: retiredModeIds(applications),
+      }
     },
   }
 }

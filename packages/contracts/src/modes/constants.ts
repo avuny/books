@@ -25,6 +25,20 @@ export const MODE_RETIRED_IDS: readonly string[] = []
  */
 export const MODE_ID_PATTERN = /^[a-z][a-z0-9_-]{0,63}$/
 
+/**
+ * Every mode id this build knows: the registry's ids plus the retired ones, which stay recognised so
+ * a stored grant is not dropped before it is migrated (SPEC 4.2 rule 4).
+ *
+ * This is the code-owned catalog, and it is the right answer only where the code's own catalog is the
+ * only catalog available: the system-role seed, whose definitions are code, and the fallback in the
+ * role service when an organization's catalog could not be read. Everything that serves a user reads
+ * the organization's catalog instead (#1192).
+ */
+export const REGISTERED_MODE_IDS: readonly string[] = [
+  ...MODE_IDS,
+  ...MODE_RETIRED_IDS,
+]
+
 /** planned: roadmap only, never selectable. beta and ga: selectable once a destination is released. */
 export const MODE_STATUSES = ["planned", "beta", "ga", "retired"] as const
 export type ModeStatus = (typeof MODE_STATUSES)[number]

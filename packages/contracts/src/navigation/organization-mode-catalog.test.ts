@@ -3,6 +3,7 @@ import {
   catalogFallbackMode,
   catalogModeIds,
   resolveOrganizationModeCatalog,
+  retiredModeIds,
   type OrganizationModeCatalogApplication,
 } from "./organization-mode-catalog.js"
 
@@ -105,6 +106,21 @@ describe("resolveOrganizationModeCatalog", () => {
     ])
     expect(catalog.map((e) => e.modeId)).toEqual(["sales"])
     expect(catalog.map((e) => e.applicationKey)).toEqual(["books"])
+  })
+
+  it("reports the retired ids from the same rows without offering them", () => {
+    const applications = [
+      app("books", [mode("sales"), mode("pos", { status: "retired" })], {
+        isPrimary: true,
+      }),
+      app("clinic", [mode("people", { status: "retired" })]),
+    ]
+    expect(resolveOrganizationModeCatalog(applications).map((e) => e.modeId)).toEqual([
+      "sales",
+    ])
+    // Still nameable, so a stored grant on it survives the next role save (SPEC 4.2 rule 4).
+    expect(retiredModeIds(applications)).toEqual(["people", "pos"])
+    expect(retiredModeIds([])).toEqual([])
   })
 
   it("resolves an organization with no assignment to an empty catalog", () => {

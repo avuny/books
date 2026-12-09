@@ -144,7 +144,7 @@ export function createNavigationService(deps: NavigationServiceDeps = {}) {
     const snapshot = await source.snapshot(orgId)
     // Which modes exist here is the organization's data, resolved once through the shared catalog.
     const modes = modesForOrganization(
-      await catalogSource.catalog(orgId),
+      (await catalogSource.catalog(orgId)).entries,
       registryModes
     )
 

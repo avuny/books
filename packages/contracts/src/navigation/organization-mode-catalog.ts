@@ -123,6 +123,24 @@ export function resolveOrganizationModeCatalog(
   return catalog
 }
 
+/**
+ * Mode ids the assignments carry as retired, from the same rows the catalog is resolved from.
+ *
+ * They are deliberately not in the catalog: a retired mode is not offered. They still have to be
+ * nameable, because a stored `access:mode:<retired>` grant must stay valid after the retirement or
+ * the next role save fails on a statement nobody touched (SPEC 4.2 rule 4). Callers add these to
+ * their known set next to the offered ids.
+ */
+export function retiredModeIds(
+  applications: readonly OrganizationModeCatalogApplication[]
+): string[] {
+  const retired = new Set<string>()
+  for (const application of applications)
+    for (const mode of application.modes)
+      if (mode.status === "retired") retired.add(mode.modeId)
+  return [...retired].sort()
+}
+
 /** The catalog entry a client should land in when it has no usable stored preference. */
 export function catalogFallbackMode(
   catalog: readonly OrganizationModeCatalogEntry[]

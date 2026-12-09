@@ -1,9 +1,9 @@
 import {
-  APP_MODES,
   catalogModeIds,
   findInvalidStatement,
   grantsAll,
   PERMISSION_CATALOG,
+  REGISTERED_MODE_IDS,
   ActivityLogAction,
   ROLE_AUDIT_EVENTS,
   type MemberRolesDto,
@@ -37,13 +37,11 @@ import {
   type OrganizationModeCatalogSource,
 } from "../shared/organization-mode-catalog.source.js"
 
-/**
- * The mode ids this build's code-owned catalog knows, used only when the organization's own catalog
- * could not be read. The authority is the organization's data (#1192): `knownModeIdsFor` below asks
- * the shared resolver first, so a mode that exists only in that organization's assigned applications
- * is a valid `access:mode` target here.
+/*
+ * The mode ids a statement may name come from the organization's catalog (#1192). `REGISTERED_MODE_IDS`
+ * is only the fallback for when that catalog could not be read; it is imported rather than rebuilt so
+ * there is one definition of the ids this build knows.
  */
-const REGISTERED_MODE_IDS: readonly string[] = APP_MODES.map((mode) => String(mode.id))
 
 export { DummyPlanFeatures, DummyActivityLog }
 export type { PlanFeatures, ActivityLog, ActivityLogEntry, RoleService, RoleServiceDeps }
@@ -97,10 +95,23 @@ export function createRoleService(deps: RoleServiceDeps) {
   const catalogSource: OrganizationModeCatalogSource =
     deps.catalog ?? emptyOrganizationModeCatalogSource
 
-  /** The mode ids a statement may name for this organization, from its own catalog when it has one. */
+  /**
+   * The mode ids a statement may name for this organization: the modes its catalog offers, plus the
+   * retired ids its assignments still carry, plus the retired ids this build knows. A retired mode is
+   * never offered, but a stored grant naming one stays valid, so the next save of that role does not
+   * fail on a statement nobody touched (SPEC 4.2 rule 4).
+   */
   async function knownModeIdsFor(orgId: string): Promise<readonly string[]> {
     const catalog = await catalogSource.catalog(orgId)
-    return catalog.length > 0 ? catalogModeIds(catalog) : REGISTERED_MODE_IDS
+    if (catalog.entries.length === 0 && catalog.retiredModeIds.length === 0)
+      return REGISTERED_MODE_IDS
+    return [
+      ...new Set([
+        ...catalogModeIds(catalog.entries),
+        ...catalog.retiredModeIds,
+        ...REGISTERED_MODE_IDS,
+      ]),
+    ]
   }
 
   return {

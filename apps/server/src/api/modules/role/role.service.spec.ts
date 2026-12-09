@@ -293,20 +293,23 @@ describe("roleService", () => {
         features: t.features,
         activityLog: t.activityLog,
         catalog: {
-          catalog: async () => [
-            {
-              applicationKey: "books",
-              versionId: "version-1",
-              versionNumber: 1,
-              isPrimary: true,
-              applicationOrder: 1,
-              modeId: "clinic-mode",
-              labelEn: "Clinic",
-              labelAr: "ar:Clinic",
-              isDefault: true,
-              order: 1,
-            },
-          ],
+          catalog: async () => ({
+            entries: [
+              {
+                applicationKey: "books",
+                versionId: "version-1",
+                versionNumber: 1,
+                isPrimary: true,
+                applicationOrder: 1,
+                modeId: "clinic-mode",
+                labelEn: "Clinic",
+                labelAr: "ar:Clinic",
+                isDefault: true,
+                order: 1,
+              },
+            ],
+            retiredModeIds: [],
+          }),
         },
       })
       const res = await withCatalog.create("u-owner", "org-1", {
@@ -315,6 +318,41 @@ describe("roleService", () => {
       })
       expect(res).toMatchObject({ success: true })
       expect(t.repository.insertRole).toHaveBeenCalled()
+    })
+
+    it("keeps a stored grant on a retired mode valid (#1192, SPEC 4.2 rule 4)", async () => {
+      t.repository.insertRole.mockResolvedValue({ ok: true, row: role() })
+      const withCatalog = createRoleService({
+        repository: t.repository as unknown as RoleRepository,
+        resolver: t.resolver as unknown as PermissionResolver,
+        features: t.features,
+        activityLog: t.activityLog,
+        catalog: {
+          catalog: async () => ({
+            entries: [
+              {
+                applicationKey: "books",
+                versionId: "version-1",
+                versionNumber: 2,
+                isPrimary: true,
+                applicationOrder: 1,
+                modeId: "sales",
+                labelEn: "Sales",
+                labelAr: "ar:Sales",
+                isDefault: true,
+                order: 1,
+              },
+            ],
+            // The mode is no longer offered, but the role still carries the grant from before.
+            retiredModeIds: ["pos"],
+          }),
+        },
+      })
+      const res = await withCatalog.create("u-owner", "org-1", {
+        name: "Cashier",
+        permissions: [modeAllow("sales"), modeAllow("pos")],
+      })
+      expect(res).toMatchObject({ success: true })
     })
 
     it("a member holding one mode cannot grant another mode", async () => {

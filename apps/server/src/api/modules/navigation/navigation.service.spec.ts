@@ -164,8 +164,11 @@ const catalogEntry = (
 })
 
 const catalogSource = (
-  entries: OrganizationModeCatalogEntry[]
-): OrganizationModeCatalogSource => ({ catalog: async () => entries })
+  entries: OrganizationModeCatalogEntry[],
+  retiredModeIds: string[] = []
+): OrganizationModeCatalogSource => ({
+  catalog: async () => ({ entries, retiredModeIds }),
+})
 
 describe("organization mode catalog (#1192)", () => {
   const secondMode: AppModeDef = { ...modes[0]!, id: "sales", order: 20 }
