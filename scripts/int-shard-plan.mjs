@@ -8,6 +8,11 @@
 // This script keeps a committed table of per-file durations and hands each shard its own file list,
 // longest-first into the emptiest shard, so the shards cost the same.
 //
+// The last shard is the stateful shard: the six suites in PINNED mutate system-wide plan/feature
+// state and always land there, and the workflow runs that shard serially (--no-file-parallelism).
+// The remaining files are balanced across the other shards, so a duration change can never
+// co-schedule a global-state suite with a document-creating one again (#1153).
+//
 //   node scripts/int-shard-plan.mjs --check          fail if the table does not match the files on disk
 //   node scripts/int-shard-plan.mjs --files 2        print shard 2's test paths, one per line
 //   node scripts/int-shard-plan.mjs --table          print the assignment as a table
@@ -24,6 +29,22 @@ const ROOT = "apps/server"
 const SPECS_DIR = join(ROOT, "src")
 const PLAN_FILE = "apps/server/int-shard-plan.json"
 const SUFFIX = ".int.test.ts"
+
+// Suites that mutate system-wide plan/feature state (the plan catalogue, plan versions,
+// subscriptions, feature switches). They share the catalogue every organization resolves its
+// plan against, so they must never be co-scheduled with document-creating suites: a duration
+// change once moved them into shard 4 next to supplier-credit-note, and the plan.seed flag swap
+// left a window with no default plan in which a new organization's first purchase order was
+// refused (PURCHASE_ORDER_LIMIT_REACHED, #1153). They always land in the last shard, which the
+// workflow runs serially with --no-file-parallelism.
+const PINNED = [
+  "src/api/plan.seed.int.test.ts",
+  "src/api/plan-version.int.test.ts",
+  "src/api/subscription-admin.int.test.ts",
+  "src/api/entitlement.recompute.int.test.ts",
+  "src/api/feature-switch.int.test.ts",
+  "src/api/modules/organization-feature/organization-feature.routes.int.test.ts",
+]
 
 const fail = (message) => {
   console.error(message)
@@ -51,14 +72,22 @@ const specsOnDisk = () => walk(SPECS_DIR, []).sort()
 
 // Longest first into the emptiest shard. Ties break on the file name and then the shard index, so
 // the same table always produces the same assignment: a shard's file list must not churn between
-// runs for no reason.
+// runs for no reason. The pinned global-state suites always land in the last shard (the stateful
+// shard, run serially); the rest are balanced across the remaining shards.
 const assign = (durations, shards) => {
   const loads = Array.from({ length: shards }, () => 0)
   const plan = Array.from({ length: shards }, () => [])
-  const files = Object.entries(durations).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+  for (const file of PINNED) {
+    if (!(file in durations)) continue
+    plan[shards - 1].push(file)
+    loads[shards - 1] += durations[file]
+  }
+  const files = Object.entries(durations)
+    .filter(([file]) => !PINNED.includes(file))
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
   for (const [file, seconds] of files) {
     let target = 0
-    for (let i = 1; i < shards; i += 1) if (loads[i] < loads[target]) target = i
+    for (let i = 1; i < shards - 1; i += 1) if (loads[i] < loads[target]) target = i
     plan[target].push(file)
     loads[target] += seconds
   }
@@ -81,10 +110,14 @@ if (mode === "--check") {
   const measured = Object.keys(plan.durations).sort()
   const unmeasured = disk.filter((f) => !(f in plan.durations))
   const stale = measured.filter((f) => !disk.includes(f))
-  if (unmeasured.length || stale.length) {
+  const missingPinned = PINNED.filter((f) => !disk.includes(f))
+  const unmeasuredPinned = PINNED.filter((f) => !(f in plan.durations))
+  if (unmeasured.length || stale.length || missingPinned.length || unmeasuredPinned.length) {
     const lines = []
     if (unmeasured.length) lines.push(`Test files with no measured duration:\n  ${unmeasured.join("\n  ")}`)
     if (stale.length) lines.push(`Measured files that no longer exist:\n  ${stale.join("\n  ")}`)
+    if (missingPinned.length) lines.push(`Pinned global-state files missing from disk:\n  ${missingPinned.join("\n  ")}`)
+    if (unmeasuredPinned.length) lines.push(`Pinned global-state files with no measured duration:\n  ${unmeasuredPinned.join("\n  ")}`)
     lines.push("", `Refresh ${PLAN_FILE} with: node scripts/int-shard-plan.mjs --write <vitest-report.json> ...`)
     fail(lines.join("\n"))
   }
@@ -137,7 +170,11 @@ if (mode === "--write") {
     if (!durations.has(file)) fail(`Report has no duration for ${file}; it did not run in these reports.`)
     kept[file] = Number(durations.get(file).toFixed(1))
   }
-  const shards = plan?.shards ?? 4
+  // A refresh must not silently drop the stateful shard: keep the shard count the committed plan
+  // already carries (5 once the pinned suites have their own shard).
+  const shards = existsSync(PLAN_FILE)
+    ? JSON.parse(readFileSync(PLAN_FILE, "utf8")).shards ?? 4
+    : 4
   const next = {
     shards,
     note:

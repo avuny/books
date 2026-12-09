@@ -97,11 +97,16 @@ jobs:
       # hand-written migration drifting from the schema (#937).
       - run: pnpm --filter @avuny/db db:audit-schema
 
-  # Four shards, each on its own runner with its own database (#284). The single job spent about 17
+  # Five shards, each on its own runner with its own database (#284). The single job spent about 17
   # minutes on 2,296 seconds of test time and sat two and a half minutes under a hard 20-minute
   # cancel, so the fix is less work per job rather than a longer timeout: the limit fired correctly
   # and, after sharding, it is an alarm with room behind it. The shards also stop sharing one
   # database, which is what made a file's cost depend on what ran before it.
+  #
+  # Shard 5 is the dedicated stateful shard (#1153): the six suites that mutate system-wide
+  # plan/feature state are pinned to it by scripts/int-shard-plan.mjs and run serially, so a
+  # duration change can never co-schedule them with document-creating suites again. Shards 1-4
+  # keep normal file parallelism.
   #
   # The shards are assigned by measured duration, not by count, because the files cost between 0.2 s
   # and 226 s each: apps/server/int-shard-plan.json holds the per-file durations and
@@ -109,13 +114,13 @@ jobs:
   # shard. A new integration file fails the "Check the int shard plan" step until its duration is
   # recorded, so a file cannot silently stop running.
   integration:
-    name: API integration tests (${{ matrix.shard }}/4)
+    name: API integration tests (${{ matrix.shard }}/5)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -146,7 +151,13 @@ jobs:
         run: |
           files=$(node scripts/int-shard-plan.mjs --files ${{ matrix.shard }} | tr '\n' ' ')
           echo "Shard ${{ matrix.shard }}: $(echo "$files" | wc -w) test files"
-          pnpm --filter @avuny/books-server exec vitest run --project integration $files
+          # Shard 5 holds the global plan/feature-state suites: run it serially so those
+          # mutations never race one another or a document-creating suite (#1153).
+          if [ "${{ matrix.shard }}" = "5" ]; then
+            pnpm --filter @avuny/books-server exec vitest run --project integration --no-file-parallelism $files
+          else
+            pnpm --filter @avuny/books-server exec vitest run --project integration $files
+          fi
         env:
           # Real BEGIN/COMMIT/ROLLBACK and row locks through the wsproxy service (see docs/TESTING.md).
           LOCAL_NEON_WS_PORT: "5433"

@@ -92,13 +92,14 @@ describe("syncSystemPlans (real database)", () => {
       .update(plans)
       .set({ metadata: sql`${plans.metadata} - 'defaultForNewOrgs'` })
 
-  const flagPlan = (code: string) =>
-    db
-      .update(plans)
-      .set({
-        metadata: sql`${plans.metadata} || '{"defaultForNewOrgs": true}'::jsonb`,
-      })
-      .where(eq(plans.code, code))
+  // Move the default flag to one plan in a single UPDATE. A separate clear followed by a flag
+  // leaves a window with no plan carrying `defaultForNewOrgs`; an organization created in that
+  // window resolves against a catalogue with no default plan, and its first purchase order is
+  // refused (PURCHASE_ORDER_LIMIT_REACHED, #1153). One statement has no such window.
+  const moveDefaultFlag = (code: string) =>
+    db.update(plans).set({
+      metadata: sql`CASE WHEN ${plans.code} = ${code} THEN ${plans.metadata} || '{"defaultForNewOrgs": true}'::jsonb ELSE ${plans.metadata} - 'defaultForNewOrgs' END`,
+    })
 
   it("creates the four system plans with their module entitlements", async () => {
     for (const def of SYSTEM_PLANS) {
@@ -397,16 +398,14 @@ describe("syncSystemPlans (real database)", () => {
   })
 
   it("does not move a default an admin set on another plan (#1039)", async () => {
-    await clearDefaultFlag()
-    await flagPlan("pro")
+    await moveDefaultFlag("pro")
     expect(await flaggedPlans()).toEqual(["pro"])
 
     expect(await backfillDefaultPlan(db)).toEqual({ repaired: null })
     expect(await flaggedPlans()).toEqual(["pro"])
 
     // Put the catalog default back for the rest of the suite.
-    await clearDefaultFlag()
-    await flagPlan("free")
+    await moveDefaultFlag("free")
     expect(await flaggedPlans()).toEqual(["free"])
   })
 })
