@@ -10,6 +10,7 @@ import {
 
 import { Alert, AlertDescription } from "@workspace/ui/components/alert"
 import { QueryError } from "@/components/query-status"
+import { FormColumn } from "@/components/form-column"
 import { Button } from "@workspace/ui/components/button"
 import { Input } from "@workspace/ui/components/input"
 import { Label } from "@workspace/ui/components/label"
@@ -93,7 +94,7 @@ export function SiteSettings() {
     setDraft({ ...doc, ...next })
 
   return (
-    <div className="space-y-5">
+    <FormColumn className="space-y-5">
       <h1 className="text-lg font-semibold text-foreground">
         {t("site.settings.title")}
       </h1>
@@ -225,6 +226,6 @@ export function SiteSettings() {
           {t("site.settings.discard")}
         </Button>
       </div>
-    </div>
+    </FormColumn>
   )
 }
