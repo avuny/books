@@ -67,14 +67,21 @@ export function OrgSettingsSidebar({ orgId }: { orgId: string }) {
     <SidebarBrand icon={SettingsIcon} label={t("settings.header")} />
   )
 
+  // Same settled-marker contract as OrgDashboardSidebar (#1157): the
+  // capture harness waits for this on every screen, and settings screens
+  // render this shell instead of the dashboard one. This nav is static
+  // (no queries), so it is settled as soon as it renders.
   return (
-    <AppSidebar
-      sections={sections}
-      header={header}
-      currentPath={location.pathname}
-      linkComponent={RouterNavLink}
-      dir={dir}
-      navLabel={t("settings.sidebarLabel")}
-    />
+    <>
+      <AppSidebar
+        sections={sections}
+        header={header}
+        currentPath={location.pathname}
+        linkComponent={RouterNavLink}
+        dir={dir}
+        navLabel={t("settings.sidebarLabel")}
+      />
+      <span hidden data-testid="org-sidebar-settled" />
+    </>
   )
 }
