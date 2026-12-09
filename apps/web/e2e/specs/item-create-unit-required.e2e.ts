@@ -203,7 +203,11 @@ test.describe("item create unit guard, behaviour", () => {
 
     const dialog = await openCreate(page, "en", org.id)
     // Inventory tracking off drops the opening-stock step: two steps, same required field.
-    await dialog.getByLabel(t("fields.isInventoryTracked.label")).click()
+    // Role, not label: the checkbox renders a base-ui control plus a hidden input, so a label
+    // query resolves to both of them and strict mode refuses it.
+    await dialog
+      .getByRole("checkbox", { name: t("fields.isInventoryTracked.label") })
+      .click()
     await fillDetails(page, dialog, "en", category.name)
 
     await dialog.getByRole("button", { name: t("create.steps.next") }).click()
