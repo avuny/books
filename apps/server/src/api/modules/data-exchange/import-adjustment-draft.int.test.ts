@@ -67,7 +67,6 @@ describe("stock adjustment import makes drafts only (integration)", { timeout: 1
           canAssembled: false,
           isReturnable: true,
           isInventoryTracked: true,
-          isBatchTracked: false,
           isExpiryTracked: false,
           inventoryValuationMethod: "fifo",
           allowNegativeStock: false,
