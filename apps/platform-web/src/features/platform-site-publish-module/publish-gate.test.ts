@@ -27,7 +27,16 @@ describe("publishGateState", () => {
       contentHash: "a".repeat(64),
       pageCount: 4,
       liveHash: "b".repeat(64),
+      unchanged: false,
     })
+  })
+
+  it("says publishing would change nothing when the hash already matches live", () => {
+    // The capture showed the confirmation reading "the live hash moves from X to X", which is true
+    // and useless: the operator needs to know the publish is a no-op before they click it.
+    const state = publishGateState({ ...clean, liveContentHash: "a".repeat(64) })
+    expect(state.kind).toBe("confirm")
+    if (state.kind === "confirm") expect(state.unchanged).toBe(true)
   })
 
   it("names a first publish as such, from the answer rather than from the version list", () => {
@@ -35,7 +44,11 @@ describe("publishGateState", () => {
     // confirmation say "nothing is live yet" about a published site while that list was loading.
     const state = publishGateState({ ...clean, liveContentHash: null })
     expect(state.kind).toBe("confirm")
-    if (state.kind === "confirm") expect(state.liveHash).toBeNull()
+    if (state.kind === "confirm") {
+      expect(state.liveHash).toBeNull()
+      // Nothing live cannot be "unchanged": the first publish always changes something.
+      expect(state.unchanged).toBe(false)
+    }
   })
 })
 
