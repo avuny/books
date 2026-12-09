@@ -146,7 +146,12 @@ test("a typed count is stored as the counted quantity, not as a quantity to remo
   const locationSelect = dialog.locator('[id="lines.0.locationId"]')
   await expect(locationSelect).toBeVisible()
   await locationSelect.click()
-  await page.getByRole("option", { name: bin.name }).first().click()
+  // Exact: the option's accessible name is the location's own name as the options endpoint
+  // returns it, so an exact match here proves the picker and the API agree on that name.
+  await page
+    .getByRole("option", { name: bin.name, exact: true })
+    .first()
+    .click()
 
   // The batch field only exists once the item's details say it is batch tracked, so it appears
   // after the item is chosen rather than with the empty row.
