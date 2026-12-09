@@ -24,18 +24,23 @@ import { SESSION_TOKEN_KEY, type Session } from "./session"
  * against the disposable test database.
  *
  * Gate: `EXPO_PUBLIC_PREVIEW_SESSION=1`, a build-time env var Metro
- * inlines at bundle time. It defaults off (unset) and is set ONLY by
- * the emulator-preview workflow, on the release-APK build step, when
- * the full capture set is enabled (workflow_dispatch input
- * `preview_captures`, or the repo variable PREVIEW_CAPTURES_ENABLED).
- * No shipped build path sets it: the eas.json profiles do not, and
- * nothing else in the repo reads this flag. When the flag is off,
- * `previewSignIn()` returns null without any network call and
- * `useSession()` behaves exactly as before (null until real auth
- * lands).
+ * inlines at bundle time, plus the preview credentials as build-time
+ * env vars (`EXPO_PUBLIC_PREVIEW_IDENTIFIER`,
+ * `EXPO_PUBLIC_PREVIEW_PASSWORD`). All three default off (unset) and
+ * are set ONLY by the emulator-preview workflow, on the release-APK
+ * build step, when the full capture set is enabled (workflow_dispatch
+ * input `preview_captures`, or the repo variable
+ * PREVIEW_CAPTURES_ENABLED). No shipped build path sets them: the
+ * eas.json profiles do not, and nothing else in the repo reads these
+ * variables. With the flag off the bundle contains no preview
+ * credential literals at all (verifiable by grepping the exported
+ * bundle — the credentials arrive only through the env vars, never
+ * from a literal in this file), and `previewSignIn()` returns null
+ * without any network call, so `useSession()` behaves exactly as
+ * before (null until real auth lands).
  *
- * Credentials: `preview@example.com` / `Passw0rd!-integration` are the
- * repo's existing deterministic TEST credentials (the password is
+ * Credentials: the values the workflow passes are the deterministic
+ * TEST credentials the seed creates (`preview@example.com` and the
  * `DEFAULT_PASSWORD` in apps/server/src/api/test-support/factories.ts)
  * for a disposable test database that the seed rebuilds from scratch.
  * They are not real user credentials and must never be pointed at a
@@ -47,12 +52,30 @@ import { SESSION_TOKEN_KEY, type Session } from "./session"
  * module evaluation), so the cycle is benign.
  */
 
-const PREVIEW_IDENTIFIER = "preview@example.com"
-const PREVIEW_PASSWORD = "Passw0rd!-integration"
+/**
+ * Preview credentials arrive ONLY through the build-time env vars the
+ * emulator workflow sets (see the module comment). They are never
+ * literals in this file, so a build without them contains no preview
+ * credential at all.
+ */
+function previewCredentials(): {
+  identifier: string
+  password: string
+} | null {
+  const identifier = process.env.EXPO_PUBLIC_PREVIEW_IDENTIFIER
+  const password = process.env.EXPO_PUBLIC_PREVIEW_PASSWORD
+  if (!identifier || !password) {
+    return null
+  }
+  return { identifier, password }
+}
 
 /** Build flag for the preview-only session hook. Off by default. */
 export function isPreviewSessionEnabled(): boolean {
-  return process.env.EXPO_PUBLIC_PREVIEW_SESSION === "1"
+  return (
+    process.env.EXPO_PUBLIC_PREVIEW_SESSION === "1" &&
+    previewCredentials() !== null
+  )
 }
 
 const AuthResponseEnvelopeSchema = z.object({
@@ -103,10 +126,14 @@ export async function previewSignIn(): Promise<Session | null> {
 
 async function doPreviewSignIn(): Promise<Session | null> {
   try {
+    const credentials = previewCredentials()
+    if (!credentials) {
+      return null
+    }
     const auth = parseAuthResponse(
       await apiClient.post("/auth/sign-in", {
-        identifier: PREVIEW_IDENTIFIER,
-        password: PREVIEW_PASSWORD,
+        identifier: credentials.identifier,
+        password: credentials.password,
       })
     )
     const accessToken = auth.tokens.accessToken

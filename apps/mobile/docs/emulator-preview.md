@@ -179,12 +179,14 @@ approved it (Decisions log on #479, verified message 2026-12-09
   selection UI is needed for the preview. The hook signs in fresh at
   launch with the deterministic preview credentials the seed creates
   (`preview@example.com` / the test password in
-  `apps/server/src/api/test-support/factories.ts`) only when the
-  preview build flag `EXPO_PUBLIC_PREVIEW_SESSION=1` is set; the
-  workflow sets that flag on the release-APK build step only when the
-  full capture set is enabled, and the flag is never set in a shipped
-  build. When the flag is off, `useSession()` behaves exactly as
-  before (null, no network call).
+  `apps/server/src/api/test-support/factories.ts`), which the workflow
+  passes as build-time env vars (`EXPO_PUBLIC_PREVIEW_IDENTIFIER`,
+  `EXPO_PUBLIC_PREVIEW_PASSWORD`) only when the capture set is
+  enabled; the mobile code holds no credential literal, so a build
+  without those vars contains no preview credential at all. The
+  preview build flag `EXPO_PUBLIC_PREVIEW_SESSION=1` gates it, and
+  the flag is never set in a shipped build. When the flag is off,
+  `useSession()` behaves exactly as before (null, no network call).
 - Then flip `PREVIEW_CAPTURES_ENABLED` on (dispatch input or repo
   variable), watch the capture flow run on the PR, fix its unverified
   selectors from `maestro hierarchy`, and commit the reviewed set

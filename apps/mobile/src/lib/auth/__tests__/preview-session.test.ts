@@ -85,7 +85,18 @@ function orgsBody() {
   }
 }
 
-/** Fetch stub that answers the preview sign-in, then the org list. */
+/** The three build-time env vars the emulator workflow sets together. */
+function enablePreview() {
+  process.env.EXPO_PUBLIC_PREVIEW_SESSION = "1"
+  process.env.EXPO_PUBLIC_PREVIEW_IDENTIFIER = "preview@example.com"
+  process.env.EXPO_PUBLIC_PREVIEW_PASSWORD = "preview-password"
+}
+
+function disablePreview() {
+  delete process.env.EXPO_PUBLIC_PREVIEW_SESSION
+  delete process.env.EXPO_PUBLIC_PREVIEW_IDENTIFIER
+  delete process.env.EXPO_PUBLIC_PREVIEW_PASSWORD
+}
 function stubPreviewFetch(
   options: {
     signInStatus?: number
@@ -94,14 +105,18 @@ function stubPreviewFetch(
   } = {}
 ) {
   const calls: string[] = []
+  const signInBodies: unknown[] = []
   const signInStatus = options.signInStatus ?? 200
   const signInBody = options.signInBody ?? authBody()
   const orgs = options.orgsBody ?? orgsBody()
   vi.stubGlobal(
     "fetch",
-    vi.fn(async (url: string) => {
+    vi.fn(async (url: string, init?: { body?: unknown }) => {
       calls.push(url)
       if (url.endsWith("/auth/sign-in")) {
+        signInBodies.push(
+          typeof init?.body === "string" ? JSON.parse(init.body) : init?.body
+        )
         return jsonResponse(signInStatus, signInBody)
       }
       if (url.endsWith("/organization-users/me/organizations")) {
@@ -110,7 +125,7 @@ function stubPreviewFetch(
       throw new Error(`unexpected fetch: ${url}`)
     })
   )
-  return calls
+  return { calls, signInBodies }
 }
 
 describe("preview session hook", () => {
@@ -118,34 +133,47 @@ describe("preview session hook", () => {
     setAuthToken(null)
     mockSecureStore.sets.length = 0
     mockSecureStore.removes.length = 0
-    delete process.env.EXPO_PUBLIC_PREVIEW_SESSION
+    disablePreview()
   })
 
   afterEach(() => {
     vi.unstubAllGlobals()
-    delete process.env.EXPO_PUBLIC_PREVIEW_SESSION
+    disablePreview()
   })
 
-  it('is enabled only when the build flag is exactly "1"', () => {
-    delete process.env.EXPO_PUBLIC_PREVIEW_SESSION
+  it("is enabled only when the flag is exactly '1' and credentials are set", () => {
+    disablePreview()
     expect(isPreviewSessionEnabled()).toBe(false)
     process.env.EXPO_PUBLIC_PREVIEW_SESSION = "true"
+    process.env.EXPO_PUBLIC_PREVIEW_IDENTIFIER = "preview@example.com"
+    process.env.EXPO_PUBLIC_PREVIEW_PASSWORD = "preview-password"
     expect(isPreviewSessionEnabled()).toBe(false)
     process.env.EXPO_PUBLIC_PREVIEW_SESSION = "1"
+    delete process.env.EXPO_PUBLIC_PREVIEW_PASSWORD
+    expect(isPreviewSessionEnabled()).toBe(false)
+    enablePreview()
     expect(isPreviewSessionEnabled()).toBe(true)
   })
 
   it("flag off: returns null without any network call or token", async () => {
-    const calls = stubPreviewFetch()
+    const { calls } = stubPreviewFetch()
     await expect(previewSignIn()).resolves.toBeNull()
     expect(calls).toEqual([])
     expect(getAuthToken()).toBeNull()
     expect(mockSecureStore.sets).toEqual([])
   })
 
-  it("flag on: signs in with the preview credentials and returns the session", async () => {
+  it("flag on but credentials missing: returns null without any network call", async () => {
     process.env.EXPO_PUBLIC_PREVIEW_SESSION = "1"
-    const calls = stubPreviewFetch()
+    const { calls } = stubPreviewFetch()
+    await expect(previewSignIn()).resolves.toBeNull()
+    expect(calls).toEqual([])
+    expect(getAuthToken()).toBeNull()
+  })
+
+  it("flag on: signs in with the preview credentials and returns the session", async () => {
+    enablePreview()
+    const { calls, signInBodies } = stubPreviewFetch()
     await expect(previewSignIn()).resolves.toEqual({
       userId: USER_ID,
       orgId: ORG_ID,
@@ -155,13 +183,19 @@ describe("preview session hook", () => {
       "http://localhost:3000/api/auth/sign-in",
       "http://localhost:3000/api/organization-users/me/organizations",
     ])
+    expect(signInBodies).toEqual([
+      {
+        identifier: "preview@example.com",
+        password: "preview-password",
+      },
+    ])
     expect(getAuthToken()).toBe(TOKEN)
     expect(mockSecureStore.sets).toEqual([[SESSION_TOKEN_KEY, TOKEN]])
   })
 
   it("flag on: a rejected sign-in returns null and leaves no token", async () => {
-    process.env.EXPO_PUBLIC_PREVIEW_SESSION = "1"
-    const calls = stubPreviewFetch({
+    enablePreview()
+    const { calls } = stubPreviewFetch({
       signInStatus: 401,
       signInBody: {
         success: false,
@@ -177,14 +211,14 @@ describe("preview session hook", () => {
   })
 
   it("flag on: a malformed sign-in body returns null and leaves no token", async () => {
-    process.env.EXPO_PUBLIC_PREVIEW_SESSION = "1"
+    enablePreview()
     stubPreviewFetch({ signInBody: { success: true, data: { nope: true } } })
     await expect(previewSignIn()).resolves.toBeNull()
     expect(getAuthToken()).toBeNull()
   })
 
   it("flag on: no organizations returns null and clears the token", async () => {
-    process.env.EXPO_PUBLIC_PREVIEW_SESSION = "1"
+    enablePreview()
     stubPreviewFetch({
       orgsBody: { success: true, data: { items: [] } },
     })
@@ -194,8 +228,8 @@ describe("preview session hook", () => {
   })
 
   it("concurrent callers share one sign-in", async () => {
-    process.env.EXPO_PUBLIC_PREVIEW_SESSION = "1"
-    const calls = stubPreviewFetch()
+    enablePreview()
+    const { calls } = stubPreviewFetch()
     const [first, second] = await Promise.all([
       previewSignIn(),
       previewSignIn(),

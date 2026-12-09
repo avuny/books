@@ -14,7 +14,8 @@
 # (Decisions log on #479, Khaled's verified message 2026-12-09 14:24
 # EET) and implemented in `apps/mobile/src/lib/auth/preview-session.ts`:
 # when the workflow enables the full capture set it also sets
-# `EXPO_PUBLIC_PREVIEW_SESSION=1` for the release-APK build step, and
+# `EXPO_PUBLIC_PREVIEW_SESSION=1` plus the deterministic preview
+# credentials for the release-APK build step, and
 # the app signs in fresh at launch with the deterministic preview
 # credentials from the seed. The flag defaults off and is never set in
 # a shipped build. Until the flag is set, the job runs only the smoke
@@ -323,12 +324,19 @@ jobs:
         working-directory: apps/mobile
         # The preview-only session hook is a build-time flag Metro
         # inlines at bundle time (apps/mobile/src/lib/auth/
-        # preview-session.ts): '1' only when the full capture set is
-        # enabled, empty otherwise, so the hook is provably off in
-        # every other build — including the smoke-only runs of this
-        # same job. The flag is never set in a shipped build.
+        # preview-session.ts): '1' plus the deterministic preview
+        # credentials only when the full capture set is enabled,
+        # empty otherwise, so the hook is provably off — and the
+        # bundle contains no preview credential literals — in every
+        # other build, including the smoke-only runs of this same
+        # job. The credentials are the repo's existing deterministic
+        # TEST credentials (preview-seed.ts / factories.ts
+        # DEFAULT_PASSWORD) for a disposable test database; they are
+        # never set in a shipped build.
         env:
           EXPO_PUBLIC_PREVIEW_SESSION: ${{ env.PREVIEW_CAPTURES_ENABLED == 'true' && '1' || '' }}
+          EXPO_PUBLIC_PREVIEW_IDENTIFIER: ${{ env.PREVIEW_CAPTURES_ENABLED == 'true' && 'preview@example.com' || '' }}
+          EXPO_PUBLIC_PREVIEW_PASSWORD: ${{ env.PREVIEW_CAPTURES_ENABLED == 'true' && 'Passw0rd!-integration' || '' }}
         # tee keeps the full output in the artifact. The tee MUST NOT
         # mask a Gradle failure: the runner's default shell does not
         # apply pipefail to `run:` blocks (run 47527895901 kept going
