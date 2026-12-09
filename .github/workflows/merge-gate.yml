@@ -165,7 +165,10 @@ jobs:
                 ['APPROVED', 'COMMENTED', 'CHANGES_REQUESTED'].includes(r.state) &&
                 r.commit_id === head
             )
-            const houseStyle = /^\s*\*\*Bot-\d{3} review/im
+            // The fleet is named `avuny-agent-NNN` since 2026-12-09 and wrote `Bot-NNN` before that.
+            // A record headed with either is a record; a record headed with neither is not, and a
+            // header that matches neither is the failure that made a green pull request look unreviewed.
+            const houseStyle = /^\s*\*\*(?:Bot-\d{3}|avuny-agent-\d{3}) review/im
             // The fleet writes the approval line in bold: `**Review: approved.**`. Allow the emphasis
             // rather than requiring a form the house style does not use.
             const approvalLine = /(^|\n)\s*(?:\*\*)?\s*Review:\s*approved/i
@@ -211,7 +214,8 @@ jobs:
               fails.push(
                 `No review record on head ${short} from a bot App that reviews. A pull request merges ` +
                   `only after someone other than ${author} has reviewed this exact head: a formal ` +
-                  `review, or a comment in the house review style naming head ${short}. If the head ` +
+                  `review, or a comment headed \`**Bot-NNN review ...**\` or \`**avuny-agent-NNN ` +
+                  `review ...**\` that names head ${short}. If the head ` +
                   `moved after a review, the review is void and has to be redone on the new head.` +
                   (ignored.length
                     ? ` ${ignored.length} record(s) were ignored because their author is not a ` +

@@ -231,6 +231,28 @@ test("a pull request based on a feature branch that closes an issue fails", asyn
   assert.match(out.text, /not `dev`/)
 })
 
+test("a record headed with the full agent name counts, because the fleet renamed on 2026-12-09", async () => {
+  const full = record({
+    user: { login: "avuny-agent-014[bot]" },
+    body: `**avuny-agent-014 review record for head \`${SHORT}\`.**\n\nReview: approved`,
+  })
+  const out = await run(pull(), { comments: [full] })
+  assert.equal(out.conclusion, "success")
+  assert.match(out.text, /reviewed by avuny-agent-014\[bot\]/)
+})
+
+test("a header that names neither form is not a record, which is the failure this case exists for", async () => {
+  // The exact shape that held #1169: an approving review headed without either agent form. It reads
+  // like a record to a person and matches nothing to the gate, so the gate must refuse it loudly.
+  const unheaded = record({
+    user: { login: "avuny-agent-014[bot]" },
+    body: `**Review record for head \`${SHORT}\`.**\n\nReview: approved`,
+  })
+  const out = await run(pull(), { comments: [unheaded] })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, new RegExp(`No review record on head ${SHORT}`))
+})
+
 test("the stub throws on a paginate target it does not recognise, rather than returning empty", async () => {
   const github = client()
   await assert.rejects(() => github.paginate("github.rest.pulls.listReviews", {}), /does not recognise/)
