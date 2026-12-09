@@ -15,6 +15,7 @@ import {
 } from "../../warehouse-module"
 import { useItemOptions } from "../../item-module"
 import { useAsyncComboboxCopy } from "../../lib/options/use-async-combobox-copy"
+import { ApiErrorState } from "@/components/query-error-state"
 
 import type {
   DisplayUnitOption,
@@ -88,7 +89,10 @@ export function StockMovementList({
     }
   }, [page, pageSize, effectiveItemId, warehouseFilter, movementType, fromDate, toDate])
 
-  const { items, total, isLoading } = useStockMovements(orgId, queryParams)
+  const { items, total, isLoading, isError, error, refetch } = useStockMovements(
+    orgId,
+    queryParams
+  )
 
   // Reset pagination when any filter changes
   const handleItemFilterChange = (id: string | null) => {
@@ -299,6 +303,16 @@ export function StockMovementList({
           setPageSize(ps)
         }}
         isLoading={isLoading}
+        error={isError}
+        errorState={
+          // A failed fetch is not an empty ledger (#1049): say the request failed and offer a
+          // retry rather than "No stock movements recorded".
+          <ApiErrorState
+            error={error}
+            onRetry={() => refetch()}
+            testId="stock-movement-table-error"
+          />
+        }
         hideItemColumn={isItemScoped}
         displayUnit={isSingleItemScope ? selectedUnit : null}
         copy={copy}

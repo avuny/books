@@ -154,6 +154,7 @@ export function useInventoryAdjustmentList(
     adjustments: items,
     total: query.data?.data?.total ?? 0,
     isLoading: query.isLoading,
+    isError: query.isError,
     error: query.error,
     refetch: query.refetch,
   }

@@ -120,6 +120,18 @@ const SCREENS: CaptureScreen[] = [
       `/organization/${orgId}/warehouses/${warehouseId}/locations`,
     ready: "h1",
   },
+  // The two inventory operations lists (#1177 slice 2). Both now say a request failed and offer a
+  // retry instead of rendering their empty copy, so a change to that wiring has to be visible here.
+  {
+    slug: "stock-movements",
+    path: ({ orgId }) => `/organization/${orgId}/stock-movements`,
+    ready: "h1",
+  },
+  {
+    slug: "inventory-adjustments",
+    path: ({ orgId }) => `/organization/${orgId}/inventory-adjustments`,
+    ready: "h1",
+  },
 ]
 
 /**
