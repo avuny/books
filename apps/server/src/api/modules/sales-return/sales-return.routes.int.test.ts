@@ -78,6 +78,9 @@ describe("sales-return routes (integration)", { timeout: 120_000 }, () => {
     locationId: string
     deliveryId: string
     deliveryLineId: string
+    /** Set only when the arrangement asked for a second item (#825). */
+    secondItemId?: string
+    secondDeliveryLineId?: string
   }
 
   /** A tenant with one item on hand at 40 minor, a customer and a posted delivery of 4. */
@@ -89,6 +92,8 @@ describe("sales-return routes (integration)", { timeout: 120_000 }, () => {
       batches?: { quantity: string; cost: string }[]
       /** What the delivery asks for. The default of four has to draw on both default batches. */
       orderQty?: string
+      /** A second batch-tracked item on the same order and delivery, for cross-item attribution (#825). */
+      twoItems?: boolean
     } = {}
   ): Promise<Tenant> {
     const { owner, org } = await createUserWithOrganization(t.app)
@@ -156,6 +161,36 @@ describe("sales-return routes (integration)", { timeout: 120_000 }, () => {
       }),
       201
     )
+    // A second item, so a delivery carries movement lines of two items and attribution has to tell
+    // them apart (#825). Its batches are numbered apart from the first item's, so a batch number says
+    // which item it belongs to.
+    const secondItem = opts.twoItems
+      ? expectOk(
+          await owner.api.post<{ id: string }>(`/item/organizations/${org.id}/items`, {
+            json: {
+              name: `Returned gadget ${tag}`,
+              categoryId: category.id,
+              baseUnitId: unit.id,
+              sellingPrice: "100",
+              costPrice: "40",
+              canAssembled: false,
+              isReturnable: true,
+              isInventoryTracked: true,
+              isBatchTracked: true,
+              isExpiryTracked: false,
+              inventoryValuationMethod: "fifo",
+              allowNegativeStock: false,
+              openingStock: {
+                lines: [
+                  { locationId: bin.id, quantity: "3", cost: unitCost, batch: { number: `C1-${tag}` } },
+                  { locationId: bin.id, quantity: "3", cost: unitCost, batch: { number: `C2-${tag}` } },
+                ],
+              },
+            },
+          }),
+          201
+        )
+      : null
     const customer = expectOk(
       await owner.api.post<{ id: string }>(`/party/organizations/${org.id}/parties`, {
         json: { roles: ["CUSTOMER"], partyType: "ORGANIZATION", displayName: `Customer ${tag}` },
@@ -178,6 +213,17 @@ describe("sales-return routes (integration)", { timeout: 120_000 }, () => {
                 orderedQty: opts.orderQty ?? "4",
                 unitPrice: "10000",
               },
+              ...(secondItem
+                ? [
+                    {
+                      itemId: secondItem.id,
+                      locationId: bin.id,
+                      unitId: unit.id,
+                      orderedQty: opts.orderQty ?? "4",
+                      unitPrice: "10000",
+                    },
+                  ]
+                : []),
             ],
           },
         }
@@ -191,7 +237,7 @@ describe("sales-return routes (integration)", { timeout: 120_000 }, () => {
         {
           json: {
             deliveryDate: today(),
-            lines: [{ salesOrderLineId: order.lines[0]!.id, quantity: opts.orderQty ?? "4" }],
+            lines: order.lines.map((l) => ({ salesOrderLineId: l.id, quantity: opts.orderQty ?? "4" })),
           },
         }
       ),
@@ -222,6 +268,8 @@ describe("sales-return routes (integration)", { timeout: 120_000 }, () => {
       locationId: bin.id,
       deliveryId: delivery.id,
       deliveryLineId: delivery.lines[0]!.id,
+      secondItemId: secondItem?.id,
+      secondDeliveryLineId: delivery.lines[1]?.id,
     }
   }
 
@@ -598,6 +646,41 @@ describe("sales-return routes (integration)", { timeout: 120_000 }, () => {
       expect(lines[0]!.allocations.map((a) => Number(a.issuedBaseQty)).sort((x, y) => x - y)).toEqual([1, 3])
       expect(Number(lines[0]!.batches[0]!.issuedBaseQty)).toBeGreaterThan(0)
       expect(Number(lines[0]!.batches[1]!.issuedBaseQty)).toBeGreaterThan(0)
+    })
+
+    it("attributes each item its own batches, and reports stored quantities (#825)", async () => {
+      const tn = await arrange({ batchTracked: true, twoItems: true })
+      const lines = expectOk(
+        await tn.owner.api.get<ReturnableDeliveryLinesResponse>(returnableBase(tn.org.id, tn.deliveryId)),
+        200
+      ).lines
+      expect(lines).toHaveLength(2)
+      const first = lines.find((l) => l.salesDeliveryLineId === tn.deliveryLineId)
+      const second = lines.find((l) => l.salesDeliveryLineId === tn.secondDeliveryLineId)
+      expect(first).toBeTruthy()
+      expect(second).toBeTruthy()
+      // The bug named the other item's batch on a line, because one cursor walked the whole delivery's
+      // movement. Each line may only ever name batches of its own item.
+      expect(first!.batches.map((b) => b.batchNumber ?? "")).not.toHaveLength(0)
+      expect(second!.batches.map((b) => b.batchNumber ?? "")).not.toHaveLength(0)
+      for (const batch of first!.batches) expect(batch.batchNumber).toMatch(/^B/)
+      for (const batch of second!.batches) expect(batch.batchNumber).toMatch(/^C/)
+      for (const allocation of first!.allocations) expect(allocation.batchNumber ?? "").toMatch(/^B/)
+      for (const allocation of second!.allocations) expect(allocation.batchNumber ?? "").toMatch(/^C/)
+
+      // Every quantity the view reports is in the stored six-decimal shape the rest of the API uses.
+      const stored = /^\d+\.\d{6}$/
+      for (const line of lines) {
+        expect(line.deliveredBaseQty).toMatch(stored)
+        expect(line.returnedBaseQty).toMatch(stored)
+        expect(line.returnableBaseQty).toMatch(stored)
+        for (const batch of line.batches) expect(batch.issuedBaseQty).toMatch(stored)
+        for (const allocation of line.allocations) {
+          expect(allocation.issuedBaseQty).toMatch(stored)
+          expect(allocation.returnedBaseQty).toMatch(stored)
+          expect(allocation.returnableBaseQty).toMatch(stored)
+        }
+      }
     })
 
     it("refuses an allocation the delivery line did not issue, and needs one named (Q8)", async () => {
