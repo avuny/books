@@ -32,3 +32,20 @@ export function publishGateState(
     liveHash,
   }
 }
+
+/**
+ * What a pre-flight response means for the panel.
+ *
+ * A 2xx with no body is not a clean draft: building a confirmation from nothing would name no
+ * pages and no hash and still publish, so it is an error here rather than an empty confirmation
+ * (#1028 review).
+ */
+export type CheckOutcome = { kind: "error" } | PublishGateState
+
+export function checkOutcome(
+  data: SitePublishCheck | undefined,
+  liveHash: string | null
+): CheckOutcome {
+  if (!data) return { kind: "error" }
+  return publishGateState(data, liveHash)
+}

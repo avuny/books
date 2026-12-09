@@ -932,6 +932,8 @@
       "confirmHash": "The live hash moves from {{from}} to {{to}}.",
       "confirmFirstPublish": "Nothing is live yet, so this would be the first publish.",
       "confirm": "Publish now",
+      "checkFailed": "The check did not return a result, so nothing was published. Try again.",
+      "draftMoved": "The draft changed since it was checked. Nothing was published; review the version below and confirm again.",
       "issues": "{{count}} issue(s) to fix first",
       "history": "History",
       "noHistory": "Nothing published yet.",

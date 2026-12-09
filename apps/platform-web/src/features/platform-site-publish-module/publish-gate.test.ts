@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { publishGateState } from "./publish-gate"
+import { checkOutcome, publishGateState } from "./publish-gate"
 
 const clean = {
   issues: [],
@@ -29,6 +29,20 @@ describe("publishGateState", () => {
       pageCount: 4,
       liveHash: "b".repeat(64),
     })
+  })
+
+  it("treats a response with no body as an error, not as an empty confirmation", () => {
+    expect(checkOutcome(undefined, null)).toEqual({ kind: "error" })
+  })
+
+  it("passes a real response through to the gate", () => {
+    expect(checkOutcome(clean, "b".repeat(64))).toMatchObject({
+      kind: "confirm",
+      pageCount: 4,
+    })
+    expect(
+      checkOutcome({ ...clean, issues: [{ rule: "LR1", path: "p", message: "m" }] }, null)
+    ).toMatchObject({ kind: "issues" })
   })
 
   it("names a first publish as such rather than inventing a live hash", () => {
