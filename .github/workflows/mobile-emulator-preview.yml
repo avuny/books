@@ -10,10 +10,17 @@
 #
 # What it does NOT do (yet): the full capture set needs a signed-in
 # session, and auth is still a scaffold (`useSession()` returns null,
-# #788 comment 7438318221). Until Khaled approves the preview-only
-# session injection, the job runs only the smoke flow (app launches to
-# the sign-in scaffold) and the capture flows stay disabled behind
-# PREVIEW_CAPTURES_ENABLED. Nothing auth-related is implemented here.
+# #788 comment 7438318221). The preview-only session hook is approved
+# (Decisions log on #479, Khaled's verified message 2026-12-09 14:24
+# EET) and implemented in `apps/mobile/src/lib/auth/preview-session.ts`:
+# when the workflow enables the full capture set it also sets
+# `EXPO_PUBLIC_PREVIEW_SESSION=1` for the release-APK build step, and
+# the app signs in fresh at launch with the deterministic preview
+# credentials from the seed. The flag defaults off and is never set in
+# a shipped build. Until the flag is set, the job runs only the smoke
+# flow (app launches to the sign-in scaffold) and the capture flows
+# stay disabled behind PREVIEW_CAPTURES_ENABLED. Nothing else
+# auth-related is implemented here.
 #
 # The whole emulator phase (AVD creation, emulator launch + boot
 # wait, test server, APK install, Maestro) lives in
@@ -78,7 +85,10 @@ jobs:
       pull-requests: write
     env:
       # Full capture set only when explicitly enabled: it needs the
-      # preview-only session hook (owner decision pending in #788).
+      # preview-only session hook (approved in #788; implemented in
+      # apps/mobile/src/lib/auth/preview-session.ts). The hook's build
+      # flag is set on the release-APK build step below, gated on this
+      # same value, so the flag is never set when captures are off.
       # workflow_dispatch input wins; otherwise a repo variable
       # PREVIEW_CAPTURES_ENABLED=true enables it.
       PREVIEW_CAPTURES_ENABLED: ${{ (github.event_name == 'workflow_dispatch' && inputs.preview_captures) || vars.PREVIEW_CAPTURES_ENABLED }}
@@ -311,6 +321,14 @@ jobs:
 
       - name: Build the release APK
         working-directory: apps/mobile
+        # The preview-only session hook is a build-time flag Metro
+        # inlines at bundle time (apps/mobile/src/lib/auth/
+        # preview-session.ts): '1' only when the full capture set is
+        # enabled, empty otherwise, so the hook is provably off in
+        # every other build — including the smoke-only runs of this
+        # same job. The flag is never set in a shipped build.
+        env:
+          EXPO_PUBLIC_PREVIEW_SESSION: ${{ env.PREVIEW_CAPTURES_ENABLED == 'true' && '1' || '' }}
         # tee keeps the full output in the artifact. The tee MUST NOT
         # mask a Gradle failure: the runner's default shell does not
         # apply pipefail to `run:` blocks (run 47527895901 kept going
@@ -443,7 +461,7 @@ jobs:
             echo "## Mobile emulator preview"
             echo ""
             echo "- Artifact: \`mobile-emulator-preview-${{ github.run_number }}\` (retention 30 days)"
-            echo "- Full capture set: \`${{ env.PREVIEW_CAPTURES_ENABLED }}\` (needs the #788 session-hook decision; see apps/mobile/docs/emulator-preview.md)"
+            echo "- Full capture set: \`${{ env.PREVIEW_CAPTURES_ENABLED }}\` (preview-only session hook, approved in #788; see apps/mobile/docs/emulator-preview.md)"
             echo "- Reviewed captures are committed under \`apps/mobile/docs/p8-review/\` after Bot-001 inspection."
             echo "- Issue: #790 · PR: #439 stays unmerged until the native captures exist and are inspected."
           } >> "$GITHUB_STEP_SUMMARY"

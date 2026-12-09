@@ -160,25 +160,31 @@ assuming the action covers it:
   (More theme/language rows render untranslated keys; the Create-sheet
   close is a scrim tap; the Arabic pass is screenshot-only).
 
-## The auth gate (current blocker for the capture set)
+## The auth gate (approved and implemented)
 
-`useSession()` always returns null and the sign-in screen is a bare
-scaffold, and the server seed has no org/user/login. The question is
+`useSession()` returns null and the sign-in screen is a bare
+scaffold, and the server seed has no org/user/login. The question was
 asked in #788 (comment 7438318221) with recommended answer **(b)**:
 the job injects a session through a preview-only/dev-only hook (a
 build flag seeding a session for the emulator run only, never in a
-shipped build); real auth wiring stays its own follow-up. **Nothing
-auth-related is implemented until Khaled answers there.** When he
-does:
+shipped build); real auth wiring stays its own follow-up. Khaled
+approved it (Decisions log on #479, verified message 2026-12-09
+14:24 EET), and the hook is implemented in
+`apps/mobile/src/lib/auth/preview-session.ts`:
 
-- The hook's shape is already fixed by the #439 tree: the token lives
+- The hook's shape is fixed by the #439 tree: the token lives
   in SecureStore under `SESSION_TOKEN_KEY` (`avuny.accessToken`),
   `setAuthToken()` wires the API client, and `OrgProvider` picks the
   first org from `GET /organization-users/me/organizations` — no org
-  selection UI is needed for the preview. The seed manifest hands the
-  hook the org id + test-only credentials; the hook signs in fresh at
-  launch (or installs the token) only when the preview build flag is
-  set, and the flag is never set in a shipped build.
+  selection UI is needed for the preview. The hook signs in fresh at
+  launch with the deterministic preview credentials the seed creates
+  (`preview@example.com` / the test password in
+  `apps/server/src/api/test-support/factories.ts`) only when the
+  preview build flag `EXPO_PUBLIC_PREVIEW_SESSION=1` is set; the
+  workflow sets that flag on the release-APK build step only when the
+  full capture set is enabled, and the flag is never set in a shipped
+  build. When the flag is off, `useSession()` behaves exactly as
+  before (null, no network call).
 - Then flip `PREVIEW_CAPTURES_ENABLED` on (dispatch input or repo
   variable), watch the capture flow run on the PR, fix its unverified
   selectors from `maestro hierarchy`, and commit the reviewed set
@@ -225,8 +231,13 @@ throwaway keystore in the job), not in a committed keystore file.
 
 ## Known native-only gaps (not hidden)
 
-- **Auth is a scaffold.** No session, no sign-in form, no token is
-  ever written; the capture set cannot run until #788 is answered.
+- **Auth is a scaffold, except for the preview hook.** No session,
+  no sign-in form, no token is ever written in normal builds; the
+  only exception is the preview-only session hook
+  (`src/lib/auth/preview-session.ts`), which signs in with the
+  deterministic preview credentials only when the
+  `EXPO_PUBLIC_PREVIEW_SESSION` build flag is set by the emulator
+  workflow. Real auth wiring is its own follow-up.
 - **Sync engine never runs.** The engine has zero app call sites, so
   the offline pass can only prove local data still renders and the
   app refreshes on reconnect — it cannot prove a queued write survives

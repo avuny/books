@@ -217,17 +217,23 @@ fi
 # So: poll the hierarchy for the title node (dev: signIn.title,
 # #439: "Welcome back") with non-zero bounds. The node is the
 # proof the app booted and rendered its first screen.
-echo "== preview: smoke gate — waiting for the sign-in title node in the hierarchy =="
+echo "== preview: smoke gate — waiting for the first-screen node in the hierarchy =="
 TITLE_RC=1
 for _ in $(seq 1 20); do
   adb shell uiautomator dump /sdcard/window_dump.xml >/dev/null 2>&1 || true
   adb pull /sdcard/window_dump.xml "$ARTIFACTS/window_dump.xml" >/dev/null 2>&1 || true
   NODE=$(grep -o '<node[^>]*text="signIn.title"[^>]*>' "$ARTIFACTS/window_dump.xml" 2>/dev/null | head -1)
   [ -z "$NODE" ] && NODE=$(grep -o '<node[^>]*text="Welcome back"[^>]*>' "$ARTIFACTS/window_dump.xml" 2>/dev/null | head -1)
+  # With the preview session hook on (captures enabled) the app lands
+  # on the tabs, not the sign-in scaffold, so the title node never
+  # appears — the Home tab label is the boot proof instead.
+  if [ -z "$NODE" ] && [ "${PREVIEW_CAPTURES_ENABLED:-}" = "true" ]; then
+    NODE=$(grep -o '<node[^>]*text="Home"[^>]*>' "$ARTIFACTS/window_dump.xml" 2>/dev/null | head -1)
+  fi
   if [ -n "$NODE" ]; then
     case "$NODE" in
-      *'bounds="[0,0][0,0]"'*) echo "title node present but with zero bounds — still waiting" ;;
-      *) echo "title node found: $NODE"; TITLE_RC=0; break ;;
+      *'bounds="[0,0][0,0]"'*) echo "first-screen node present but with zero bounds — still waiting" ;;
+      *) echo "first-screen node found: $NODE"; TITLE_RC=0; break ;;
     esac
   fi
   sleep 2
@@ -243,10 +249,11 @@ done
 {
   grep -o '<node[^>]*text="signIn.title"[^>]*>' "$ARTIFACTS/window_dump.xml" 2>/dev/null || true
   grep -o '<node[^>]*text="Welcome back"[^>]*>' "$ARTIFACTS/window_dump.xml" 2>/dev/null || true
+  grep -o '<node[^>]*text="Home"[^>]*>' "$ARTIFACTS/window_dump.xml" 2>/dev/null | head -3 || true
   adb shell dumpsys activity activities 2>/dev/null | grep -i "ResumedActivity" || true
 } > "$ARTIFACTS/title-node.txt" 2>/dev/null || true
 if [ "$TITLE_RC" -ne 0 ]; then
-  echo "smoke gate FAILED: no sign-in title node with non-zero bounds in the hierarchy after ~80s" >&2
+  echo "smoke gate FAILED: no first-screen node (sign-in title, or Home when captures are enabled) with non-zero bounds in the hierarchy after ~80s" >&2
 fi
 
 CAPTURES_RC=0
@@ -261,7 +268,7 @@ if [ "${PREVIEW_CAPTURES_ENABLED:-}" = "true" ]; then
   fi
 else
   echo "== preview: full capture set SKIPPED (PREVIEW_CAPTURES_ENABLED is not 'true') =="
-  echo "The capture set needs the preview-only session hook (owner decision pending in #788)."
+  echo "The capture set needs the preview-only session hook (approved in #788; the workflow sets EXPO_PUBLIC_PREVIEW_SESSION=1 for the APK build when captures are enabled)."
   echo "Enable it with workflow_dispatch input preview_captures, or the repo variable PREVIEW_CAPTURES_ENABLED=true."
 fi
 
