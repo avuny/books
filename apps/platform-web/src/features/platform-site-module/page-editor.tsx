@@ -14,6 +14,7 @@ import { Checkbox } from "@workspace/ui/components/checkbox"
 
 import { BlockForm, hasBlockForm } from "./block-form"
 import { StackedRow } from "@/components/stacked-row"
+import { FormColumn } from "@/components/form-column"
 import { QueryError, QueryLoading } from "@/components/query-status"
 
 import { RichTextEditor } from "./rich-text-editor"
@@ -128,6 +129,7 @@ export function PageEditor({ pageId }: { pageId: string }) {
         </Alert>
       ) : null}
 
+      <FormColumn className="space-y-6">
       <div className="flex flex-wrap items-end gap-2">
         <div className="space-y-1">
           <Label htmlFor="block-type">{t("site.editor.blockType")}</Label>
@@ -276,6 +278,7 @@ export function PageEditor({ pageId }: { pageId: string }) {
           ))}
         </ol>
       )}
+      </FormColumn>
     </div>
   )
 }
