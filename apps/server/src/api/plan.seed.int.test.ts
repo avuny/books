@@ -8,6 +8,7 @@ import {
 } from "@avuny/contracts/entitlement"
 import {
   organizationActivityLogs,
+  organizationEntitlements,
   organizationFeatures,
   organizations,
   planEntitlements,
@@ -408,5 +409,30 @@ describe("syncSystemPlans (real database)", () => {
     await clearDefaultFlag()
     await flagPlan("free")
     expect(await flaggedPlans()).toEqual(["free"])
+  })
+
+  // A parallel file in this shard creates organizations while this file clears the global default
+  // plan flag. If that clear is committed, an organization created inside the window resolves with
+  // no plan at all, its snapshot is stored with no limits, and its first purchase order is refused
+  // with PURCHASE_ORDER_LIMIT_REACHED (#1217). The API reads on its own connection, so the test
+  // reads the stored snapshot from the pool rather than through the mutation.
+  it("keeps the default plan visible to a second connection while the flag is cleared (#1217)", async () => {
+    await clearDefaultFlag()
+    try {
+      const { org } = await createUserWithOrganization(app)
+      const [row] = await db
+        .select({ resolved: organizationEntitlements.resolved })
+        .from(organizationEntitlements)
+        .where(eq(organizationEntitlements.orgId, org.id))
+      const limits =
+        (row?.resolved as { limits?: Record<string, number> } | undefined)
+          ?.limits ?? {}
+      expect(
+        limits["limit.purchase_orders_per_month"],
+        "an organization created while the flag is cleared is stored with no purchase-order limit, so its first purchase order is refused"
+      ).toBeGreaterThan(0)
+    } finally {
+      await backfillDefaultPlan(db)
+    }
   })
 })
