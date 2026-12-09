@@ -73,7 +73,9 @@
       "date": "Payment date",
       "reference": "Reference (optional)",
       "confirm": "Receive payment",
-      "amountInvalid": "Enter an amount greater than zero and not more than the outstanding amount."
+      "amountInvalid": "Enter an amount greater than zero and not more than the outstanding amount.",
+      "confirmPostTitle": "Post this payment?",
+      "confirmPostDescription": "Post {amount} against invoice {invoice} ({method})?"
     }
   }
 }

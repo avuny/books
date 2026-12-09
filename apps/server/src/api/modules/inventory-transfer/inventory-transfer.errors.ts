@@ -40,4 +40,5 @@ export const inventoryTransferErrorsHttpMap = {
   INVENTORY_TRANSFER_HAS_EVENTS: { statusCode: 409, responseMessage: "The transfer already has receipts, returns or losses" },
   INVENTORY_TRANSFER_POSTING_FAILED: { statusCode: 409, responseMessage: "Stock could not be posted for this transfer" },
   INVENTORY_TRANSFER_NUMBER_TAKEN: { statusCode: 409, responseMessage: "An inventory transfer with this number already exists" },
+  INVENTORY_TRANSFER_FORBIDDEN: { statusCode: 403, responseMessage: "You do not have permission to create inventory transfers" },
 } as const satisfies Record<InventoryTransferErrorCode, ErrorMeta>

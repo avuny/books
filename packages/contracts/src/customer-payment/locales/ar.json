@@ -73,7 +73,9 @@
       "date": "تاريخ الدفعة",
       "reference": "المرجع (اختياري)",
       "confirm": "استلام الدفعة",
-      "amountInvalid": "أدخل مبلغًا أكبر من صفر ولا يزيد عن المتبقي."
+      "amountInvalid": "أدخل مبلغًا أكبر من صفر ولا يزيد عن المتبقي.",
+      "confirmPostTitle": "ترحيل هذه الدفعة؟",
+      "confirmPostDescription": "ترحيل {amount} مقابل الفاتورة {invoice} ({method})؟"
     }
   }
 }

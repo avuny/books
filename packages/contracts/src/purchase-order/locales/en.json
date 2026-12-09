@@ -86,7 +86,10 @@
     "description": "Create a purchase order to order stock from a supplier."
   },
   "pagination": {
-    "showing": "Showing {from} to {to} of {total} purchase orders"
+    "showing": "Showing {from} to {to} of {total} purchase orders",
+    "pageOf": "Page {page} of {pages}",
+    "previous": "Previous",
+    "next": "Next"
   },
   "actions": {
     "view": "View details",

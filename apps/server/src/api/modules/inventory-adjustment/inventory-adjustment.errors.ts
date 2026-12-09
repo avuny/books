@@ -134,4 +134,8 @@ export const inventoryAdjustmentErrorsHttpMap = {
     statusCode: 422,
     responseMessage: "The accounting entry could not be posted, so the adjustment was not confirmed",
   },
+  INVENTORY_ADJUSTMENT_FORBIDDEN: {
+    statusCode: 403,
+    responseMessage: "You do not have permission to create inventory adjustments",
+  },
 } as const satisfies Record<InventoryAdjustmentErrorCode, ErrorMeta>

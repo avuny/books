@@ -75,8 +75,32 @@ vi.mock('../powersync', () => ({
   getPowerSyncToken: mockGetToken,
   getPowerSyncDb: () => holder.powerSyncDb,
   isPowerSyncDbInitialized: () => true,
+  // host.ts imports powerSyncPort from this module; the real port is
+  // a thin mapping onto the PowerSync database, so mirror it onto
+  // the holder's fake db (same shape as @avuny/sync's engine tests).
+  powerSyncPort: {
+    getToken: mockGetToken,
+    connect: mockConnectPs,
+    disconnect: async () => {
+      await holder.powerSyncDb.disconnect();
+    },
+    isInitialized: () => true,
+    subscribeStatus: (listener: (status: { downloading: boolean }) => void) =>
+      holder.powerSyncDb.registerListener({
+        statusChanged: (status: { downloading: boolean }) =>
+          listener({ downloading: status.downloading }),
+      }),
+    status: () => {
+      const current = holder.powerSyncDb.currentStatus;
+      return { connected: current.connected, connecting: current.connecting };
+    },
+  },
 }));
-vi.mock('../checkpoint', () => ({
+// The engine under test is the @avuny/sync class (../engine only
+// re-exports it since #557), so pullSince must be stubbed where
+// that class imports it — the package's checkpoint module — not
+// the app's ../checkpoint, which nothing in this graph imports.
+vi.mock('../../../../../../packages/sync/dist/checkpoint.js', () => ({
   pullSince: async (...args: unknown[]) => {
     holder.pullCalls.push(args);
     if (holder.pullError) throw holder.pullError;

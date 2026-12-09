@@ -11,12 +11,42 @@ const holder = vi.hoisted(() => ({
   pullResponse: null as unknown,
 }));
 
-vi.mock('../../db/client', () => ({ getDb: () => holder.db }));
+vi.mock('../../db/client', () => ({
+  getDb: () => holder.db,
+  setActiveDbEngine: () => {},
+  ensurePowerSyncMigration: async () => {},
+}));
 vi.mock('../../db/outbox', () => ({
   getOutboxCounts: async () => holder.outbox,
 }));
 vi.mock('../../../api/sync', () => ({
   syncApi: { pull: async () => holder.pullResponse },
+}));
+// pullSince is the @avuny/sync implementation (../checkpoint only
+// re-exports it since #557), so its outbox counts come from the
+// package's outbox module, not the app's ../../db/outbox mock above.
+// Override just the counts; everything else stays the real module.
+vi.mock('../../../../../../packages/sync/dist/outbox.js', async (importOriginal) => {
+  const actual = (await importOriginal()) as Record<string, unknown>;
+  return {
+    ...actual,
+    getOutboxCounts: async () => holder.outbox,
+  };
+});
+// checkpoint.ts loads host.ts, which imports the real PowerSync port
+// (powersync.ts) — and that imports the React Native SDK, whose ESM
+// build uses extensionless relative imports Node/vitest cannot
+// resolve. These tests drive applyChange/pullSince with a fake tx
+// and never touch PowerSync, so stub the port.
+vi.mock('../powersync', () => ({
+  powerSyncPort: {
+    getToken: async () => null,
+    connect: async () => ({ connected: false, reason: 'not-configured' }),
+    disconnect: async () => {},
+    isInitialized: () => false,
+    subscribeStatus: () => () => {},
+    status: () => ({ connected: false, connecting: false }),
+  },
 }));
 
 const NOW = '2026-12-01T10:00:00.000Z';

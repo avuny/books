@@ -277,5 +277,74 @@
     "summary": "{from}–{to} of {total}",
     "pageOf": "Page {page} of {pageCount}",
     "goTo": "Go to page {page}"
+  },
+  "accountDetail": {
+    "yes": "Yes",
+    "no": "No",
+    "children": "Sub-accounts",
+    "emptyLedger": "No posted lines yet"
+  },
+  "accountCreate": {
+    "parentNone": "No parent",
+    "yes": "Yes",
+    "no": "No",
+    "onlineOnly": "Needs a connection: accounts cannot be created offline.",
+    "typeRequired": "Choose an account type."
+  },
+  "journalDetail": {
+    "source": "Source",
+    "lines": "Lines",
+    "posting": "Posting…",
+    "reversing": "Reversing…",
+    "reversalOf": "Reversal of",
+    "reversedBy": "Reversed by",
+    "postedAt": "Posted",
+    "postConfirmTitle": "Post this entry?",
+    "postConfirmDescription": "Posting moves the amounts to the ledger. A posted entry cannot be edited.",
+    "reverseConfirmTitle": "Reverse this entry?",
+    "reverseConfirmDescription": "Reversing writes a new entry with debits and credits swapped. The original is never edited."
+  },
+  "journalList": {
+    "emptyTitle": "No journal entries yet",
+    "title": "Journal entries",
+    "description": "Manual and automated journal entries. Drafts never affect reports.",
+    "newEntry": "New journal entry",
+    "allStatuses": "All statuses",
+    "emptyDescription": "Journal entries for this organization will appear here.",
+    "search": "Search by number, description or reference"
+  },
+  "journalCreate": {
+    "title": "New journal entry",
+    "description": "A manual entry is saved as a draft and does not affect reports until it is posted.",
+    "lines": "Lines",
+    "addLine": "Add line",
+    "removeLine": "Remove line",
+    "submit": "Create draft",
+    "submitting": "Creating…",
+    "invalidAmount": "Enter a valid amount for every line: one side only, with at most two decimal places.",
+    "minLines": "A journal entry needs at least two lines.",
+    "onlineOnly": "Needs a connection: journal entries cannot be created offline.",
+    "selectAccount": "Choose an account for every line.",
+    "unbalanced": "Total debits must equal total credits."
+  },
+  "banking": {
+    "title": "Cash & bank",
+    "description": "Cash on hand and bank accounts, with balances from posted journals.",
+    "totalCash": "Total cash",
+    "totalBank": "Total bank",
+    "emptyTitle": "No cash or bank accounts",
+    "emptyDescription": "Cash and bank accounts from your chart of accounts will appear here."
+  },
+  "reports": {
+    "title": "Financial reports",
+    "description": "Figures from posted journals only. Drafts never affect reports.",
+    "asOf": "As of",
+    "from": "From",
+    "to": "To",
+    "apply": "Apply",
+    "dateHint": "Dates use YYYY-MM-DD. Leave \"As of\" empty for today.",
+    "groups": "Groups",
+    "totals": "Totals",
+    "revenue": "Revenue"
   }
 }

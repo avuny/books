@@ -32,7 +32,8 @@
     "INVENTORY_ADJUSTMENT_RESERVATION_VIOLATION": "Adjustment would violate existing active stock reservations",
     "INVENTORY_ADJUSTMENT_NUMBER_TAKEN": "An inventory adjustment with this number already exists",
     "INVENTORY_ADJUSTMENT_COST_NOT_DETERMINABLE": "Could not determine valuation cost for positive adjustment",
-    "INVENTORY_ADJUSTMENT_JOURNAL_FAILED": "The accounting entry could not be posted, so the adjustment was not confirmed"
+    "INVENTORY_ADJUSTMENT_JOURNAL_FAILED": "The accounting entry could not be posted, so the adjustment was not confirmed",
+    "INVENTORY_ADJUSTMENT_FORBIDDEN": "You do not have permission to create inventory adjustments."
   },
   "labels": {
     "status": {
@@ -65,13 +66,24 @@
   "list": {
     "title": "Inventory adjustments",
     "description": "Reconcile recorded inventory balances with physical stock counts.",
-    "newButton": "New adjustment"
+    "newButton": "New adjustment",
+    "search": "Search adjustments",
+    "all": "All"
   },
   "create": {
     "title": "New inventory adjustment",
     "description": "Enter physical stock count and post quantity differences.",
     "saveDraft": "Save as draft",
-    "confirm": "Confirm & post"
+    "confirm": "Confirm & post",
+    "batchNotSupported": "Batch-tracked items need a batch choice, which this form does not support yet. Pick a different item.",
+    "directionMismatch": "This line does not match the reason direction.",
+    "noDifference": "Counted and system quantities are the same — nothing to adjust.",
+    "proposedCostHint": "Suggested cost from the last receipt.",
+    "snapshotError": "Could not load the system quantity. Check the item and location.",
+    "snapshotLoading": "Loading system quantity…",
+    "unitCost": "Unit cost",
+    "unitCostHint": "Cost per base unit, in minor units (e.g. cents). Required when the count is above the system quantity.",
+    "zeroCostReason": "Why is the cost zero?"
   },
   "update": {
     "title": "Edit inventory adjustment",
@@ -94,7 +106,8 @@
     "countedQuantity": "Counted quantity",
     "difference": "Difference",
     "baseQuantity": "Base quantity",
-    "notes": "Notes"
+    "notes": "Notes",
+    "unitCost": "Unit cost"
   },
   "actions": {
     "view": "View details",
@@ -153,6 +166,7 @@
     "noItems": "No items recorded in this adjustment."
   },
   "pagination": {
-    "showing": "Showing {from} to {to} of {total} adjustments"
+    "showing": "Showing {from} to {to} of {total} adjustments",
+    "next": "Next"
   }
 }
