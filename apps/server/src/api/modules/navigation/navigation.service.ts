@@ -23,6 +23,9 @@ import {
   type OrganizationModeCatalogSource,
 } from "../shared/organization-mode-catalog.source.js"
 
+/** Re-exported so the navigation route and its tests can name the port without a deep import. */
+export type { OrganizationModeCatalogSource }
+
 // ---------- Ports ----------
 
 export interface NavigationSubject {
