@@ -171,10 +171,15 @@ const COMPARISON_OPS = new Set(["=", "<>", "!=", "<", ">", "<=", ">="])
  * One pass of the structural rewrites: `x BETWEEN a AND b` to
  * `(x >= a AND x <= b)`, `x NOT BETWEEN a AND b` to `(x < a OR x > b)`,
  * `NOT x BETWEEN a AND b` to `NOT (x >= a AND x <= b)`, and
- * `x = ANY (ARRAY[...])` to `x IN (...)`. The BETWEEN expansion is
- * parenthesised so the parenthesis rule keeps or drops it exactly as it
- * does Postgres' own parenthesised deparse. Returns the same array when
- * nothing changed, so the caller can loop to a fixpoint for nesting.
+ * `x = ANY (ARRAY[...])` to `x IN (...)`, and a one-element IN list
+ * `x IN (a)` to `x = a` (Postgres deparses a single-element IN as a plain
+ * equality). The BETWEEN expansion is parenthesised so the parenthesis rule
+ * keeps or drops it exactly as it does Postgres' own parenthesised deparse.
+ * Note: `>=` and `<=` are emitted as two one-character op tokens (`>` + `=`,
+ * `<` + `=`), because the tokenizer splits multi-character operators that
+ * way; a single `>=` token would join as `>=` while the deparsed side joins
+ * as `> =`. Returns the same array when nothing changed, so the caller can
+ * loop to a fixpoint for nesting.
  */
 function rewriteExpressionsOnce(tokens) {
   for (let i = 0; i < tokens.length; i++) {
@@ -247,13 +252,13 @@ function rewriteExpressionsOnce(tokens) {
     if (notBeforeOperand) {
       return [
         ...tokens.slice(0, start - 1),
-        word("not"), op("("), ...operand, op(">="), ...lo, word("and"), ...operand, op("<="), ...hi, op(")"),
+        word("not"), op("("), ...operand, op(">"), op("="), ...lo, word("and"), ...operand, op("<"), op("="), ...hi, op(")"),
         ...tokens.slice(k),
       ]
     }
     return [
       ...tokens.slice(0, start),
-      op("("), ...operand, op(">="), ...lo, word("and"), ...operand, op("<="), ...hi, op(")"),
+      op("("), ...operand, op(">"), op("="), ...lo, word("and"), ...operand, op("<"), op("="), ...hi, op(")"),
       ...tokens.slice(k),
     ]
   }
@@ -287,6 +292,56 @@ function rewriteExpressionsOnce(tokens) {
       ...tokens.slice(j + 2),
     ]
   }
+  // `x IN (a)` to `x = a`: Postgres deparses a single-element IN list as a
+  // plain equality, so the one-element list and the equality are the same
+  // check. A multi-element list is left alone. `x NOT IN (a)` is left alone
+  // too: the operand scan stops at the NOT, so there is no operand to
+  // rewrite with.
+  for (let i = 0; i < tokens.length; i++) {
+    if (tokens[i].k !== "word" || tokens[i].v !== "in") continue
+    const open = tokens[i + 1]
+    if (!open || open.k !== "op" || open.v !== "(") continue
+    let depth = 0
+    let j = i + 2
+    let single = true
+    let close = -1
+    while (j < tokens.length) {
+      const t = tokens[j]
+      if (t.k === "op" && t.v === "(") depth++
+      else if (t.k === "op" && t.v === ")") {
+        if (depth === 0) { close = j; break }
+        depth--
+      } else if (depth === 0 && t.k === "op" && t.v === ",") {
+        single = false
+      }
+      j++
+    }
+    if (close === -1 || !single) continue
+    // The operand is the tail back to the last boundary (same rule as BETWEEN).
+    let start = i
+    depth = 0
+    while (start > 0) {
+      const t = tokens[start - 1]
+      if (t.k === "op" && t.v === ")") depth++
+      else if (t.k === "op" && t.v === "(") {
+        if (depth === 0) break
+        depth--
+      } else if (depth === 0 && (
+        (t.k === "op" && (t.v === "," || COMPARISON_OPS.has(t.v))) ||
+        (t.k === "word" && BETWEEN_BOUNDARY_WORDS.has(t.v))
+      )) break
+      start--
+    }
+    if (start === i) continue // no operand: leave the IN alone
+    const operand = tokens.slice(start, i)
+    const elem = tokens.slice(i + 2, close)
+    if (elem.length === 0) continue
+    return [
+      ...tokens.slice(0, start),
+      ...operand, { k: "op", v: "=" }, ...elem,
+      ...tokens.slice(close + 1),
+    ]
+  }
   return tokens
 }
 
@@ -313,6 +368,8 @@ function rewriteExpressions(tokens) {
  * - table qualifiers are dropped (`"roles"."name"` and `name` are the same
  *   column here: every compared expression belongs to one table);
  * - a quoted number is the same default as the bare number (`'0'` and `0`);
+ *   a negative one keeps its minus as a separate operator (`'-1'` and `-1`:
+ *   the bare form tokenises the minus on its own);
  * - `CURRENT_TIMESTAMP` is `now()`;
  * - grouping parentheses are dropped where they do not change AND/OR grouping,
  *   and only function-call parentheses are kept (the snapshot and Postgres
@@ -324,7 +381,9 @@ function rewriteExpressions(tokens) {
  *   the snapshot spelling is rewritten to it, parenthesised so the AND/OR
  *   grouping survives the parenthesis rule;
  * - `x IN (...)` is `x = ANY (ARRAY[...])`: Postgres deparses an IN list
- *   against a typed column into the ANY form;
+ *   against a typed column into the ANY form; a one-element list is a plain
+ *   equality instead (`x IN (a)` is `x = a`), which is what Postgres
+ *   deparses a single-element IN to;
  * - `LIKE` is Postgres' `~~` (`ILIKE` is `~~*`, with a leading `!` for the
  *   negated forms): the operator spelling is collapsed to the word form;
  * - a string literal that is a JSON document compares by value, not by
@@ -401,8 +460,17 @@ function normalizeExpression(value) {
       continue
     }
     // A quoted number is the same default as the bare number ('0' and 0).
+    // A negative one is emitted as a minus operator plus the digits, because
+    // the tokenizer splits a bare -1 that way: `'-1'` must become `-` `1`,
+    // not a single `-1` token, or it will not meet the bare form
+    // (catalog_limits_default_chk).
     if (tok.k === "str" && /^'-?\d+(\.\d+)?'$/.test(tok.v)) {
-      out.push({ k: "num", v: tok.v.slice(1, -1) })
+      const digits = tok.v.slice(1, -1)
+      if (digits.startsWith("-")) {
+        out.push({ k: "op", v: "-" }, { k: "num", v: digits.slice(1) })
+      } else {
+        out.push({ k: "num", v: digits })
+      }
       continue
     }
     // A string literal that is a JSON document compares by value, not by

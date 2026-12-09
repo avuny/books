@@ -364,6 +364,37 @@ test("check spelling: NOT BETWEEN in the snapshot equals < OR > in the SQL", () 
   )
 })
 
+test("check spelling: a one-element IN list in the snapshot equals = in the SQL", () => {
+  expectEqual(
+    checkPair(
+      '"widgets"."status" in (\'DRAFT\')',
+      `CONSTRAINT "ck_widget_score" CHECK (status = 'DRAFT'::thing_status)`,
+    ),
+    "one-element IN vs =",
+  )
+})
+
+test("check spelling: a one-element IN list whose element differs still fails", () => {
+  expectDivergence(
+    checkPair(
+      '"widgets"."status" in (\'DRAFT\')',
+      `CONSTRAINT "ck_widget_score" CHECK (status = 'ACTIVE'::thing_status)`,
+    ),
+    "missing-check",
+    "ck_widget_score",
+  )
+})
+
+test("check spelling: a negative quoted number in the SQL equals a bare -1 in the snapshot", () => {
+  expectEqual(
+    checkPair(
+      '"widgets"."score" >= -1',
+      `CONSTRAINT "ck_widget_score" CHECK (score >= '-1'::integer)`,
+    ),
+    "quoted '-1' vs bare -1",
+  )
+})
+
 test("default value: JSON spacing in a jsonb default compares equal", () => {
   expectEqual(
     jsonbDefaultPair('\'{"mode":"NONE"}\'::jsonb', '\'{"mode": "NONE"}\'::jsonb'),
