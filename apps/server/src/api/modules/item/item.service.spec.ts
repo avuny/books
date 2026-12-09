@@ -133,7 +133,6 @@ const createInput = {
   canAssembled: false,
   isReturnable: true,
   isInventoryTracked: true,
-  isBatchTracked: false,
   isExpiryTracked: false,
   inventoryValuationMethod: "fifo" as const,
   allowNegativeStock: false,
