@@ -74,6 +74,7 @@ Check in small synthetic files only (no real customer data). Keep each under 50 
 - Fuzz: random bytes and mutated fixtures through the CSV and XLSX readers must return `IMPORT_FILE_UNREADABLE` or a result, never throw, never exceed limits.
 - Limits: rows, columns, cell size, request body, open jobs, concurrent exports.
 - No secret in logs: assert logger output for a job contains no row values.
+- Import history filters live in the URL (#951): a link with `?status=...` opens filtered, a reload keeps it, clear removes it, an unknown value is dropped (unit `history-filters-model.test.ts`, e2e `data-import-history-filters`).
 
 ## 5. Gates
 
