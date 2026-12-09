@@ -32,11 +32,21 @@ const VIEWPORTS = {
   mobile: { width: 390, height: 844 },
 } as const
 
-/** The screens this app owns that a UI PR can change. Add one entry per screen worth reviewing. */
-const SCREENS = [
+/**
+ * The screens this app owns that a UI PR can change. Add one entry per screen worth reviewing.
+ * `path` takes the captured organization, plus a warehouse the harness creates first, because
+ * the location list lives under one.
+ */
+type CaptureScreen = {
+  slug: string
+  path: (ctx: { orgId: string; warehouseId: string }) => string
+  ready: string
+}
+
+const SCREENS: CaptureScreen[] = [
   {
     slug: "dashboard",
-    path: (orgId: string) => `/organization/${orgId}`,
+    path: ({ orgId }) => `/organization/${orgId}`,
     // The screen's own page heading, not the app shell: `#root > *` resolves as soon as React
     // mounts and would photograph a skeleton (review on #1055).
     ready: "h1",
@@ -50,19 +60,19 @@ const SCREENS = [
   // (#955): the screen a new organization meets first, and the one #955 changed.
   {
     slug: "items",
-    path: (orgId: string) => `/organization/${orgId}/items`,
+    path: ({ orgId }) => `/organization/${orgId}/items`,
     ready: "h1",
   },
   {
     slug: "workspace",
-    path: (orgId: string) => `/organization/${orgId}/workspace`,
+    path: ({ orgId }) => `/organization/${orgId}/workspace`,
     ready: "h1",
   },
   // The sales invoices list is where a user picks between creating an invoice and ringing up a
   // quick sale, so a change to which header action does what has to be visible here (#952).
   {
     slug: "sales-invoices",
-    path: (orgId: string) => `/organization/${orgId}/sales-invoices`,
+    path: ({ orgId }) => `/organization/${orgId}/sales-invoices`,
     ready: "h1",
   },
   // Both module screens. `modules` is where a module is switched off, and the refusal is the thing
@@ -70,15 +80,46 @@ const SCREENS = [
   // beside it. One did not replace the other: both routes exist.
   {
     slug: "modules",
-    path: (orgId: string) => `/organization/${orgId}/settings/modules`,
+    path: ({ orgId }) => `/organization/${orgId}/settings/modules`,
     ready: "h1",
   },
   {
     slug: "features",
-    path: (orgId: string) => `/organization/${orgId}/settings/features`,
+    path: ({ orgId }) => `/organization/${orgId}/settings/features`,
     ready: "h1",
   },
-] as const
+
+  // The five inventory master-data lists (#1177). Each one now says a request failed and offers a
+  // retry instead of rendering its first-run copy, so a change to that wiring has to be visible
+  // here. The normal-state picture is unchanged by that wiring: the failure itself is photographed
+  // by the e2e cases in `query-error-states.e2e.ts`, which attach one screenshot per screen.
+  {
+    slug: "units",
+    path: ({ orgId }) => `/organization/${orgId}/units`,
+    ready: "h1",
+  },
+  {
+    slug: "unit-collections",
+    path: ({ orgId }) => `/organization/${orgId}/unit-collections`,
+    ready: "h1",
+  },
+  {
+    slug: "item-categories",
+    path: ({ orgId }) => `/organization/${orgId}/item-categories`,
+    ready: "h1",
+  },
+  {
+    slug: "warehouses",
+    path: ({ orgId }) => `/organization/${orgId}/warehouses`,
+    ready: "h1",
+  },
+  {
+    slug: "locations",
+    path: ({ orgId, warehouseId }) =>
+      `/organization/${orgId}/warehouses/${warehouseId}/locations`,
+    ready: "h1",
+  },
+]
 
 /**
  * Routes this app owns that the artifact deliberately does not photograph, as path prefixes, each
@@ -95,6 +136,18 @@ test("capture the tenant app", async () => {
   const api = await requestFactory.newContext({ baseURL: API_URL })
   const account = await registerAccount(api)
   const organization = await createOrganization(api, account)
+  // The location list lives under a warehouse; one has to exist before its screen renders.
+  const created = await api.post(
+    `${API_URL}/api/warehouse/organizations/${organization.id}/warehouses`,
+    {
+      data: { code: "CAP-WH", name: "Capture Warehouse", createDefaultLocation: true },
+      headers: { authorization: `Bearer ${account.accessToken}` },
+    }
+  )
+  if (!created.ok()) {
+    throw new Error(`capture warehouse: ${created.status()} ${await created.text()}`)
+  }
+  const { id: warehouseId } = (await created.json()) as { id: string }
 
   const browser = await chromium.launch()
   const shots: {
@@ -128,7 +181,7 @@ test("capture the tenant app", async () => {
 
         const page = await context.newPage()
         for (const screen of SCREENS) {
-          const target = screen.path(organization.id)
+          const target = screen.path({ orgId: organization.id, warehouseId })
           await page.goto(`${WEB_URL}${target}`, { waitUntil: "load" })
           // A specific element, never the network going quiet (see READY_TIMEOUT_MS above).
           await page
