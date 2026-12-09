@@ -398,7 +398,10 @@ export function createSalesInvoiceService(deps: SalesInvoiceServiceDeps) {
       }
       const invoice = posted.data
       const rollback = async () => {
-        await this.reverse(actorId, orgId, invoice.id, { reason: "Sales receipt payment failed" })
+        const reversed = await this.reverse(actorId, orgId, invoice.id, { reason: "Sales receipt payment failed" })
+        // A failed reversal leaves a POSTED unpaid invoice behind, so surface that failure
+        // instead of the receipt-payment code, whose message says the invoice was reversed.
+        if (!reversed.success) return reversed
         return failWith(Err.SALES_INVOICE_RECEIPT_PAYMENT_FAILED)
       }
       const draft = await payments.create(actorId, orgId, {
