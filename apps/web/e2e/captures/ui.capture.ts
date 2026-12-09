@@ -147,7 +147,14 @@ test("capture the tenant app", async () => {
   if (!created.ok()) {
     throw new Error(`capture warehouse: ${created.status()} ${await created.text()}`)
   }
-  const { id: warehouseId } = (await created.json()) as { id: string }
+  // The response envelope is { success, data }: the id lives under `data`, and reading it off the
+  // root yields undefined, which builds a URL of `/warehouses/undefined/locations` and photographs
+  // a screen asking the API for a warehouse that cannot exist (#1195 was exactly that).
+  const { data: warehouse } = (await created.json()) as { data: { id: string } }
+  const warehouseId = warehouse.id
+  if (!/^[0-9a-f-]{36}$/.test(warehouseId)) {
+    throw new Error(`capture warehouse id looks wrong: ${warehouseId}`)
+  }
 
   const browser = await chromium.launch()
   const shots: {
