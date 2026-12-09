@@ -85,6 +85,7 @@ export async function transitionSubscription(
   const state: SubscriptionState = {
     status: sub.status,
     trialEndsAt: sub.trialEndsAt,
+    trialLapsedAt: sub.trialLapsedAt,
     currentPeriodStart: sub.currentPeriodStart,
     currentPeriodEnd: sub.currentPeriodEnd,
     cancelAtPeriodEnd: sub.cancelAtPeriodEnd,
@@ -131,6 +132,7 @@ export async function transitionSubscription(
     .set({
       status: n.status,
       trialEndsAt: n.trialEndsAt,
+      trialLapsedAt: n.trialLapsedAt,
       currentPeriodStart: n.currentPeriodStart,
       currentPeriodEnd: n.currentPeriodEnd,
       cancelAtPeriodEnd: n.cancelAtPeriodEnd,

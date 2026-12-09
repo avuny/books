@@ -542,6 +542,43 @@ describe("suspend and unsuspend (A4-02a)", () => {
     }
   })
 
+  it("does not hand write access back to an organization whose trial lapsed (#188)", async () => {
+    const { cookie } = await signInSuperAdmin()
+    const seeded = await seedOrg()
+    try {
+      // The state a lapsed trial leaves behind: the subscription is canceled, and the marker says
+      // which ending it was. A live-status filter finds no row here, which is the bug this covers.
+      await db
+        .update(subscriptions)
+        .set({
+          status: "canceled",
+          canceledAt: new Date(),
+          trialLapsedAt: new Date(),
+        })
+        .where(eq(subscriptions.orgId, seeded.org.id))
+
+      const base = `/platform-organizations/${seeded.org.id}`
+      const suspended = await post<PlatformOrganizationDetail>(
+        `${base}/suspend`,
+        { reason: "abuse" },
+        cookie
+      )
+      expect(suspended.status, JSON.stringify(suspended.body)).toBe(200)
+
+      const lifted = await post<PlatformOrganizationDetail>(
+        `${base}/unsuspend`,
+        { reason: "cleared" },
+        cookie
+      )
+      expect(lifted.status, JSON.stringify(lifted.body)).toBe(200)
+      // Read from the newest subscription whatever its status, so the lapsed trial stays restricted
+      // instead of the unsuspend handing back full access.
+      expect(lifted.body.data!.accessState).toBe("restricted")
+    } finally {
+      await seeded.cleanup()
+    }
+  })
+
   it("refuses a support admin and refuses a closed organization", async () => {
     const { cookie } = await signInSuperAdmin()
     const seeded = await seedOrg()
