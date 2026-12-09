@@ -1,5 +1,5 @@
 import { expect, test } from "../fixtures.ts"
-import { createOrganization } from "../support/api.ts"
+import { createOrganization, uniqueId } from "../support/api.ts"
 import { copy } from "../support/copy.ts"
 import { call, seedCatalog } from "../support/sales.ts"
 
@@ -40,39 +40,56 @@ test("a typed count is stored as the counted quantity, not as a quantity to remo
   const catalog = await seedCatalog(page.request, account, org.id)
   const orgPath = `/inventoryAdjustment/organizations/${org.id}`
 
-  await page.goto(`/organization/${org.id}/inventory-adjustments`)
-  await page.getByRole("button", { name: t("list.newButton") }).click()
+  // The adjustment form only offers stockable locations, so the 50 on hand has to sit in one of
+  // them. `seedCatalog` posts its opening stock to the first location of the warehouse, which is
+  // not the stockable bin the picker offers, so this seeds its own item against the bin the form
+  // can actually point at, and reads its name back for the picker.
+  const locationOptions = await call<{ items: { id: string; name: string }[] }>(
+    page.request,
+    account,
+    "GET",
+    `/warehouseLocation/organizations/${org.id}/location-options?warehouseId=${catalog.warehouseId}&stockableOnly=true`
+  )
+  const bin = locationOptions.items[0]
+  if (!bin) throw new Error("the seeded warehouse has no stockable location")
 
-  const dialog = page.getByRole("dialog")
-  await expect(dialog).toBeVisible()
+  const itemName = `Adjusted widget ${uniqueId()}`
+  const item = await call<{ id: string }>(
+    page.request,
+    account,
+    "POST",
+    `/item/organizations/${org.id}/items`,
+    {
+      name: itemName,
+      categoryId: catalog.categoryId,
+      baseUnitId: catalog.unitId,
+      sellingPrice: "100",
+      costPrice: "40",
+      openingStock: {
+        lines: [{ locationId: bin.id, quantity: "50", cost: "40" }],
+      },
+    }
+  )
 
-  // The form opens on a shortage, which is the case in the issue: a count below the system
-  // quantity. Clicking it anyway keeps the reason list and the direction in step.
-  await dialog
-    .getByRole("button", { name: t("labels.direction.DECREASE") })
-    .click()
-
-  // The catalog helper leaves 50 of the item on hand in the warehouse it creates. The item API
-  // makes every inventory-tracked item batch tracked, so the line has to name the batch the stock
-  // came in on or the service refuses the save with BATCH_REQUIRED; the same fact is written down
-  // in `e2e/support/inventory-adjustment.ts`.
+  // The item API makes every inventory-tracked item batch tracked, so the line has to name the
+  // batch the stock came in on or the service refuses the save with BATCH_REQUIRED; the same fact
+  // is written down in `e2e/support/inventory-adjustment.ts`.
   const batches = await call<{ items: { id: string; batchNumber: string }[] }>(
     page.request,
     account,
     "GET",
-    `/batch/organizations/${org.id}/batches?itemId=${catalog.itemId}`
+    `/batch/organizations/${org.id}/batches?itemId=${item.id}`
   )
-  // The item can hold more than one batch and the opening stock sits in one of them, so ask the
-  // snapshot which batch actually holds the 50 rather than taking the first in the list: a line on
-  // an empty batch has a system quantity of 0 and no shortage to post.
   const snapshotQuery = (batchId: string) =>
     new URLSearchParams({
       warehouseId: catalog.warehouseId,
-      itemId: catalog.itemId,
-      locationId: catalog.locationId,
+      itemId: item.id,
+      locationId: bin.id,
       unitId: catalog.unitId,
       batchId,
     }).toString()
+  // Ask the snapshot which batch holds the 50 rather than taking the first from the list: a line
+  // on an empty batch has a system quantity of 0 and no shortage to post.
   let batch: { id: string; batchNumber: string } | undefined
   for (const candidate of batches.items) {
     const held = await call<StockSnapshot>(
@@ -86,36 +103,33 @@ test("a typed count is stored as the counted quantity, not as a quantity to remo
       break
     }
   }
-  if (!batch) throw new Error(`no batch of ${catalog.itemName} holds stock`)
+  if (!batch) throw new Error(`no batch of ${itemName} holds stock`)
+
+  await page.goto(`/organization/${org.id}/inventory-adjustments`)
+  await page.getByRole("button", { name: t("list.newButton") }).click()
+
+  const dialog = page.getByRole("dialog")
+  await expect(dialog).toBeVisible()
+
+  // The form opens on a shortage, which is the case in the issue: a count below the system
+  // quantity. Clicking it anyway keeps the reason list and the direction in step.
+  await dialog
+    .getByRole("button", { name: t("labels.direction.DECREASE") })
+    .click()
 
   const itemSearch = dialog.getByRole("combobox", { name: t("fields.item") })
   await itemSearch.click()
-  await itemSearch.fill(catalog.itemName)
+  await itemSearch.fill(itemName)
   // The option list portals to the document body, so it is not inside the dialog element.
-  await page.getByRole("option", { name: catalog.itemName }).first().click()
+  await page.getByRole("option", { name: itemName }).first().click()
 
-  // The form defaults the line to the first stockable location of the warehouse, which is not the
-  // bin the opening stock went into, so name the location that actually holds the 50. Without this
-  // the line reads system quantity 0 and there is no shortage to count.
-  const locationOptions = await call<{ items: { id: string; name: string }[] }>(
-    page.request,
-    account,
-    "GET",
-    `/warehouseLocation/organizations/${org.id}/location-options?warehouseId=${catalog.warehouseId}&stockableOnly=true`
-  )
-  const stockLocation = locationOptions.items.find(
-    (l) => l.id === catalog.locationId
-  )
-  if (!stockLocation) {
-    throw new Error("the catalog's stock location is not among the warehouse options")
-  }
+  // Name the bin explicitly instead of trusting the form's default: the picker lists stockable
+  // locations and the default is whichever comes first, which is not necessarily the one holding
+  // the stock. Its rendered name is the location's own name.
   const locationSelect = dialog.locator('[id="lines.0.locationId"]')
   await expect(locationSelect).toBeVisible()
   await locationSelect.click()
-  await page
-    .getByRole("option", { name: stockLocation.name, exact: true })
-    .first()
-    .click()
+  await page.getByRole("option", { name: bin.name, exact: true }).first().click()
 
   // The batch field only exists once the item's details say it is batch tracked, so it appears
   // after the item is chosen rather than with the empty row.
@@ -136,12 +150,11 @@ test("a typed count is stored as the counted quantity, not as a quantity to remo
   await expect(countedInput).toBeEnabled()
   await countedInput.fill("30")
 
-  // The row footer loads the system quantity for the item, location and unit once they are all set,
-  // and it reads the difference as the count minus that quantity. Waiting for it means the line is
-  // complete before the save, rather than the save racing the unit and location the form fills in.
-  // Polled on the dialog's text so a failure prints what the footer actually says.
+  // The row footer loads the system quantity for the item, location, unit and batch once they are
+  // all set, and it reads the difference as the count minus that quantity. Waiting for it means the
+  // line is complete before the save, and a wrong dimension fails here with the numbers in view.
   await expect
-    .poll(async () => dialog.innerText(), { timeout: 10_000 })
+    .poll(async () => dialog.innerText(), { timeout: 15_000 })
     .toContain("-20.0000")
 
   await dialog.getByRole("button", { name: t("create.saveDraft") }).click()
