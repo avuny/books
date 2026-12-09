@@ -185,12 +185,11 @@ export function CreateInventoryAdjustment({
           }
         }
 
-        const currentStock = Number(snap?.systemQuantity ?? 0)
-        const enteredQty = Number(l.countedQuantity || 0)
-        const finalCounted =
-          dir === "DECREASE"
-            ? Math.max(0, currentStock - enteredQty)
-            : currentStock + enteredQty
+        // The field is the counted stock, which is what the module spec says it is (#1190): the user
+        // enters what they counted and the backend derives the difference. It used to be read as a
+        // quantity to remove or add, so a count of 70 against a stock of 100 posted a count of 30.
+        const counted = Number(l.countedQuantity || 0)
+        const finalCounted = Number.isFinite(counted) ? Math.max(0, counted) : 0
 
         return {
           ...l,
