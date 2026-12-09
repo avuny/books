@@ -1,6 +1,7 @@
 import { expect, test } from "../fixtures.ts"
-import { createOrganization } from "../support/api.ts"
+import { createOrganization, uniqueId } from "../support/api.ts"
 import { copy } from "../support/copy.ts"
+import { API_URL } from "../support/env.ts"
 
 /**
  * An empty state must never render for a failed request (#1049).
@@ -197,6 +198,105 @@ test("the items list says the request failed instead of rendering its first run"
     page.getByTestId("item-list-first-run").filter({ visible: true })
   ).toHaveCount(0)
   await testInfo.attach("items-500", {
+    body: await page.screenshot({ fullPage: true, animations: "disabled" }),
+    contentType: "image/png",
+  })
+})
+
+/**
+ * #1177 slice 1: the five inventory master-data lists. Each one rendered its first-run
+ * copy for a request that failed, so a broken wire read as "this organization has no
+ * units yet". The predicate pins the org id and the trailing segment of each list call,
+ * so it holds whatever prefix the generated client uses; the error-state test id comes
+ * from the wiring in each list component.
+ */
+const isListApi = (orgId: string, segment: string) => (url: URL) =>
+  url.pathname.includes("/api/") && url.pathname.endsWith(`/${orgId}/${segment}`)
+
+const screens = [
+  { segment: "units", path: "units", testId: "unit-list-error", shot: "units-500" },
+  {
+    segment: "unit-collections",
+    path: "unit-collections",
+    testId: "unit-collection-list-error",
+    shot: "unit-collections-500",
+  },
+  {
+    segment: "item-categories",
+    path: "item-categories",
+    testId: "item-category-list-error",
+    shot: "item-categories-500",
+  },
+  {
+    segment: "warehouses",
+    path: "warehouses",
+    testId: "warehouse-list-error",
+    shot: "warehouses-500",
+  },
+] as const
+
+for (const screen of screens) {
+  test(`the ${screen.segment} list says the request failed instead of an empty list`, async ({
+    signedInPage: page,
+    account,
+    request,
+  }, testInfo) => {
+    const org = await createOrganization(request, account)
+    const api = isListApi(org.id, screen.segment)
+    await page.route(api, fulfillJson(500, { success: false }))
+    const hit = page.waitForRequest(asRequest(api), BOOT)
+    await page.goto(`/organization/${org.id}/${screen.path}`)
+    await hit
+
+    // Both wrappers (desktop table and mobile card list) are in the DOM, exactly as the
+    // empty state they replace, so the assertion scopes to the visible copy.
+    const state = page.getByTestId(screen.testId).filter({ visible: true })
+    await expect(state).toBeVisible(BOOT)
+    await expect(state).toContainText(common("queryError.failed.title"))
+    await expect(
+      state.getByRole("button", { name: common("queryError.failed.retry") })
+    ).toBeVisible()
+    await testInfo.attach(screen.shot, {
+      body: await page.screenshot({ fullPage: true, animations: "disabled" }),
+      contentType: "image/png",
+    })
+  })
+}
+
+test("the locations list says the request failed instead of an empty list", async ({
+  signedInPage: page,
+  account,
+  request,
+}, testInfo) => {
+  const org = await createOrganization(request, account)
+  // The screen hangs off a warehouse, so one has to exist before the list is reachable.
+  const created = await request.post(
+    `${API_URL}/api/warehouse/organizations/${org.id}/warehouses`,
+    {
+      data: {
+        code: `EL${uniqueId().slice(-6).toUpperCase()}`,
+        name: `E2E Location List WH ${uniqueId().slice(-4)}`,
+        createDefaultLocation: true,
+      },
+      headers: { authorization: `Bearer ${account.accessToken}` },
+    }
+  )
+  expect(created.ok(), await created.text()).toBe(true)
+  const warehouse = (await created.json()) as { id: string }
+
+  const api = isListApi(org.id, "locations")
+  await page.route(api, fulfillJson(500, { success: false }))
+  const hit = page.waitForRequest(asRequest(api), BOOT)
+  await page.goto(`/organization/${org.id}/warehouses/${warehouse.id}/locations`)
+  await hit
+
+  const state = page.getByTestId("location-list-error").filter({ visible: true })
+  await expect(state).toBeVisible(BOOT)
+  await expect(state).toContainText(common("queryError.failed.title"))
+  await expect(
+    state.getByRole("button", { name: common("queryError.failed.retry") })
+  ).toBeVisible()
+  await testInfo.attach("locations-500", {
     body: await page.screenshot({ fullPage: true, animations: "disabled" }),
     contentType: "image/png",
   })

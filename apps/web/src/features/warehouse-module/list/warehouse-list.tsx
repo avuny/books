@@ -11,6 +11,7 @@ import {
   useDataTable,
 } from "@workspace/ui/blocks/data-table"
 
+import { ApiErrorState } from "@/components/query-error-state"
 import { useWarehouseActions } from "../actions"
 import { WarehouseButton } from "../forms"
 import { useWarehouseLabels } from "../lib"
@@ -44,7 +45,7 @@ export function WarehouseList({ orgId, onViewWarehouse }: WarehouseListProps) {
   )
 
   /* data */
-  const { warehouses, total, isLoading } = useWarehouseList(orgId, {
+  const { warehouses, total, isLoading, isError, error, refetch } = useWarehouseList(orgId, {
     page: pagination.pageIndex + 1,
     pageSize: pagination.pageSize,
     scope,
@@ -157,6 +158,16 @@ export function WarehouseList({ orgId, onViewWarehouse }: WarehouseListProps) {
       <DataTable
         table={table}
         isLoading={isLoading}
+        error={isError}
+        errorState={
+          // A failed fetch is not an empty list (#1049): say the request failed
+          // and offer a retry rather than the first-run copy.
+          <ApiErrorState
+            error={error}
+            onRetry={() => refetch()}
+            testId="warehouse-list-error"
+          />
+        }
         onRowClick={(w) => onViewWarehouse(w.id)}
         emptyState={
           <div className="flex flex-col items-center gap-1 px-6 py-16 text-center">

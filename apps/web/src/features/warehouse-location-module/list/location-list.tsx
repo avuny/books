@@ -11,6 +11,7 @@ import {
   type RowAction,
 } from "@workspace/ui/blocks/data-table"
 
+import { ApiErrorState } from "@/components/query-error-state"
 import { useWarehouseLocationLabels } from "../lib"
 import type { LocationScope, WarehouseLocationListItemDto } from "../types"
 import { useLocationList } from "../warehouse-location-api"
@@ -55,7 +56,7 @@ export function LocationList({
   )
 
   /* data */
-  const { locations, total, isLoading } = useLocationList(orgId, {
+  const { locations, total, isLoading, isError, error, refetch } = useLocationList(orgId, {
     warehouseId,
     page: pagination.pageIndex + 1,
     pageSize: pagination.pageSize,
@@ -142,6 +143,16 @@ export function LocationList({
       <DataTable
         table={table}
         isLoading={isLoading}
+        error={isError}
+        errorState={
+          // A failed fetch is not an empty list (#1049): say the request failed
+          // and offer a retry rather than the first-run copy.
+          <ApiErrorState
+            error={error}
+            onRetry={() => refetch()}
+            testId="location-list-error"
+          />
+        }
         onRowClick={(l) => onViewLocation(l.id)}
         emptyState={
           <div className="flex flex-col items-center gap-1 px-6 py-16 text-center">
