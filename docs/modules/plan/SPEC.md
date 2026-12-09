@@ -21,10 +21,10 @@ Plans are **global, platform-level entities** — not per-organization. An organ
 | Field | Type | Description |
 |-------|------|-------------|
 | `id` | UUID | Primary key |
-| `code` | text | Unique slug: `free`, `starter`, `pro`, `business`, `enterprise` |
+| `code` | text | Unique slug: `starter`, `pro`, `business`, `enterprise`. There is no `free` slug; see [5.4](#54-no-free-tier) |
 | `name` | text | Display name (localized via locale files) |
 | `description` | text | Marketing description |
-| `tier` | integer | Sort order / hierarchy (0 = free, 1 = starter, …) |
+| `tier` | integer | Sort order / hierarchy (1 = starter, …; 0 is a retired legacy row, see 5.4) |
 | `isActive` | boolean | Whether new subscriptions can select this plan |
 | `isPublic` | boolean | Whether this plan appears on the public pricing page |
 | `trialDays` | integer | Default trial period (0 = no trial) |
@@ -134,7 +134,7 @@ All feature keys used across the codebase. Adding a new gated feature means addi
 ## 5. Business Rules
 
 ### 5.1 Plan Hierarchy
-- Plans have a `tier` integer that defines their rank: free(0) < starter(1) < pro(2) < business(3) < enterprise(4).
+- Plans have a `tier` integer that defines their rank: starter(1) < pro(2) < business(3) < enterprise(4).
 - Upgrades go to a higher tier; downgrades go to a lower tier.
 - Enterprise plans may have custom limits overriding the defaults.
 
@@ -146,10 +146,10 @@ All feature keys used across the codebase. Adding a new gated feature means addi
 - Plans, features, limits, and prices are **seeded** (like system roles), not created through the UI.
 - An admin-only API exists for plan management (create, update, deactivate), protected by a platform admin role.
 
-### 5.4 Free Plan
-- Every new organization starts on the Free plan with no trial period.
-- The Free plan cannot be deactivated.
-- Free plan limits are enforced immediately.
+### 5.4 No free tier
+- There is no free tier (owner decision, 2026-12-08; see [section 6 of the app types, modes and plans page](../../architecture/APP-TYPES-MODES-PLANS.md)). A new organization starts on a **trial subscription** of the plan the platform admin configures, for the configured length (14 or 30 days).
+- The seeded `free` plan row is **retired in place, not deleted**: hidden from plan selection and marked legacy, but still resolvable, because existing subscriptions and invoices can point at it. An organization already on it keeps working and is not moved. (Tracked in [#1096](https://github.com/avuny/books/issues/1096).)
+- What happens at trial expiry (read only, reads and export open) replaces "Free plan limits are enforced immediately" and is tracked in [#1097](https://github.com/avuny/books/issues/1097); until that lands, the line "Free plan limits are enforced immediately" is superseded and not to be built on.
 
 ---
 
@@ -253,7 +253,7 @@ CurrentPlanDtoSchema = z.object({
 - Highlight the recommended plan (Pro).
 - Toggle between monthly and yearly pricing.
 - Show savings percentage for yearly billing.
-- "Start free" CTA for the Free plan; "Start trial" for paid plans (if `trialDays > 0`).
+- "Start trial" for plans with `trialDays > 0`; no free-tier CTA.
 - Add-ons section below the main grid.
 - Responsive: cards on mobile, table on desktop.
 
@@ -261,7 +261,7 @@ CurrentPlanDtoSchema = z.object({
 - Show the organization's current plan with feature highlights.
 - Usage bars for each limit (e.g., "23 / 50 items used").
 - Warning state when usage > 80% of a limit.
-- "Upgrade" button when on Free/Starter; "Manage subscription" for paid plans.
+- "Upgrade" button when on a trial or the lowest plan; "Manage subscription" for paid plans.
 - Active add-ons list with "Remove" action.
 - Available add-ons with "Add" action.
 
