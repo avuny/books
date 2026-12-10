@@ -164,7 +164,13 @@
     "SALES_ORDER_CANCELLED": "Sales order cancelled"
   },
   "pagination": {
-    "showing": "Showing {from} to {to} of {total} sales orders"
+    "nav": "Sales orders pagination",
+    "previous": "Previous",
+    "next": "Next",
+    "rowsPerPage": "Rows per page",
+    "showing": "Showing {from} to {to} of {total} sales orders",
+    "pageOf": "Page {page} of {pageCount}",
+    "goTo": "Go to page {page}"
   },
   "scopes": {
     "all": "All",

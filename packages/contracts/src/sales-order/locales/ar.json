@@ -164,7 +164,13 @@
     "SALES_ORDER_CANCELLED": "تم إلغاء أمر البيع"
   },
   "pagination": {
-    "showing": "عرض {from} إلى {to} من {total} أمر بيع"
+    "nav": "ترقيم صفحات أوامر البيع",
+    "previous": "السابق",
+    "next": "التالي",
+    "rowsPerPage": "عدد الصفوف في الصفحة",
+    "showing": "عرض {from} إلى {to} من {total} أمر بيع",
+    "pageOf": "الصفحة {page} من {pageCount}",
+    "goTo": "الانتقال إلى الصفحة {page}"
   },
   "scopes": {
     "all": "الكل",
