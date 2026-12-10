@@ -310,12 +310,16 @@ const screens = [
   {
     segment: "parties",
     path: "customers",
+    // Two routes share the party list and its API segment, so each case needs a name of its own:
+    // the loop titles a test by it, and two cases titled "the parties list" fail as duplicates.
+    name: "customers",
     testId: "party-list-error",
     shot: "customers-500",
   },
   {
     segment: "parties",
     path: "vendors",
+    name: "vendors",
     testId: "party-list-error",
     shot: "vendors-500",
   },
@@ -340,7 +344,8 @@ const screens = [
 ] as const
 
 for (const screen of screens) {
-  test(`the ${screen.segment} list says the request failed instead of an empty list`, async ({
+  const title = "name" in screen ? screen.name : screen.segment
+  test(`the ${title} list says the request failed instead of an empty list`, async ({
     signedInPage: page,
     account,
     request,
