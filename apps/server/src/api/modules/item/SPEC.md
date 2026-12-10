@@ -152,3 +152,7 @@ explicit path: preview, then apply.
   `item-transactions.ts` (`countItemTransactionRows`), `item.repository.ts`
   (`countUnitMigrationFootprint`, `convertInventoryQuantities`, `convertCostLayerQuantities`,
   `insertUnitMigration`), `item-unit.rules.ts` (`toBaseQuantity`, `toBaseUnitPrice`).
+- **Adding a route here**: `handleResult` returns the union of the statuses in the `errorMap` it is
+  given, and Hono checks that union against the statuses the route declares. A map shared by two routes
+  that answer different codes fails the build (the preview answers 403/404/422, the apply adds 409), so
+  give each route its own map and declare exactly the codes it can answer.
