@@ -122,8 +122,9 @@ appId: com.avuny.books
 # current value), then pick the option from the sheet.
 - scrollUntilVisible:
     element:
-      text: "Appearance"
+      text: "System"
     direction: DOWN
+    centerElement: true
 - tapOn: "System"
 - tapOn: "Dark"
 - tapOn:
@@ -140,8 +141,9 @@ appId: com.avuny.books
 - tapOn: "More"
 - scrollUntilVisible:
     element:
-      text: "Appearance"
+      text: "Dark"
     direction: DOWN
+    centerElement: true
 - tapOn: "Dark"
 - tapOn: "Light"
 
@@ -151,9 +153,9 @@ appId: com.avuny.books
 # land on Arabic.
 - scrollUntilVisible:
     element:
-      text: "Language"
+      text: "English"
     direction: DOWN
-- scroll
+    centerElement: true
 - tapOn: "English"
 - tapOn: "العربية"
 - launchApp
@@ -171,9 +173,9 @@ appId: com.avuny.books
     point: "10%,93%"
 - scrollUntilVisible:
     element:
-      text: "اللغة"
+      text: "العربية"
     direction: DOWN
-- scroll
+    centerElement: true
 - tapOn: "العربية"
 - tapOn: "English"
 - launchApp
