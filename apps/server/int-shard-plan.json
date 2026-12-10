@@ -1,5 +1,6 @@
 {
   "shards": 4,
+  "exclusive": ["src/api/entitlements.default-plan.int.test.ts"],
   "note": "Per-file integration durations in seconds, from the vitest run on run 48152045116 (job 147781431241, 105 files, 2,296 s of test time). Refresh with scripts/int-shard-plan.mjs --write. Files added after that run carry the median as a placeholder until the next refresh.",
   "durations": {
     "src/api/access-gate.int.test.ts": 10.2,
