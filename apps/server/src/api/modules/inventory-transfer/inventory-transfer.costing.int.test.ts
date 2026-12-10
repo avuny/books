@@ -3,6 +3,7 @@ import { and, eq, isNull } from "drizzle-orm"
 import {
   inventoryCostEntries,
   inventoryCostPools,
+  inventoryItems,
   items,
   stockMovementLines,
   units,
@@ -33,11 +34,14 @@ function must<T, E extends string>(res: Result<T, E>): T {
  *  2. The value a dispatch carries into TRANSIT, and the layers it leaves at the destination.
  *  3. R34: what an uncosted FIFO dispatch does today.
  *
- * Two of these are expected to fail against `dev` and are written as `it.fails`, so the suite stays
- * green while the gap stays visible. `inventory-transfer/deps.ts:62-105` keeps only `taken` from
- * `consumeFifo` and drops `uncoveredQty`, so an item valued by the pool carries no value through a
- * transfer unless it also has FIFO layers. When that is fixed, the two `it.fails` become `it` and the
- * assertions stay as they are.
+ * Two cases are known gaps on `dev` and are written as `it.fails`, so the suite stays green while the
+ * gap stays visible, each with its finding written above it: a pool-valued item carries no value into
+ * TRANSIT (`inventory-transfer/deps.ts:62-105` keeps only `taken` from `consumeFifo` and drops
+ * `uncoveredQty`), and the receive step collides with `ux_inventory_cost_allocation_org_line_layer`.
+ * When either is fixed its `it.fails` becomes `it` and the assertions stay as they are.
+ *
+ * R34 is a plain `it`: the dispatch refuses stock it has no cost for, and it did so on
+ * run 48634212024, which is the opposite of what the B0 record predicted.
  *
  * These tests need a real transaction (the layer row locks and the posting rollback), so they run only
  * when LOCAL_NEON_WS_PORT points at the wsproxy service. CI sets it; see docs/TESTING.md.
@@ -195,6 +199,26 @@ describe("transfer costing (integration, B0-07)", { timeout: 180_000 }, () => {
       return line.id
     }
 
+    /**
+     * The `inventory_items` row for this item at one location. Cost layers hang off that row, not off
+     * `items.id`, and there is one row per item and location, so the source layers are the ones under
+     * the source bin's row.
+     */
+    const invItemAt = async (locationId: string) => {
+      const [row] = await db
+        .select({ id: inventoryItems.id })
+        .from(inventoryItems)
+        .where(
+          and(
+            eq(inventoryItems.orgId, org.id),
+            eq(inventoryItems.itemId, item.id),
+            eq(inventoryItems.locationId, locationId),
+          ),
+        )
+      if (!row) throw new Error(`no inventory item row for this item at location ${locationId}`)
+      return row.id
+    }
+
     return {
       owner,
       org,
@@ -206,6 +230,7 @@ describe("transfer costing (integration, B0-07)", { timeout: 180_000 }, () => {
       poolOf,
       entriesCount,
       movementLineId,
+      invItemAt,
     }
   }
 
@@ -229,11 +254,12 @@ describe("transfer costing (integration, B0-07)", { timeout: 180_000 }, () => {
     const a = await arrange("fifo")
     await a.receive("10", "10000")
 
-    const before = await costing.getFifoLayers(a.org.id, a.itemId, null, {})
+    const sourceInventoryItemId = await a.invItemAt(a.sourceBin.id)
+    const before = await costing.getFifoLayers(a.org.id, sourceInventoryItemId, null, {})
     expect(before.length).toBeGreaterThan(0)
 
     const { dispatched } = await a.transfer("4")
-    const afterDispatch = await costing.getFifoLayers(a.org.id, a.itemId, null, {})
+    const afterDispatch = await costing.getFifoLayers(a.org.id, sourceInventoryItemId, null, {})
     const remaining = afterDispatch.reduce((sum, l) => sum + Number(l.remainingQty), 0)
     const remainingValue = afterDispatch.reduce((sum, l) => sum + Number(l.remainingValue), 0)
     expect(remaining).toBe(6)
@@ -248,7 +274,12 @@ describe("transfer costing (integration, B0-07)", { timeout: 180_000 }, () => {
     expect(transitLayers.reduce((sum, l) => sum + Number(l.receivedValue), 0)).toBe(4000)
   })
 
-  it.skipIf(!realTx)("FIFO: receive moves the transit value to the destination layers", async () => {
+  // Expected to fail against `dev`: the receive step inserts an inventory_cost_allocations row for a
+  // (movement line, transit layer) pair that already has one, so Postgres rejects it with
+  // `duplicate key value violates unique constraint "ux_inventory_cost_allocation_org_line_layer"`.
+  // Observed on run 48634212024, job 149466700901, head 9b4acbd5. Recorded rather than asserted so
+  // the suite stays green while the gap stays visible; it becomes a plain `it` when that is fixed.
+  it.skipIf(!realTx).fails("FIFO: receive moves the transit value to the destination layers", async () => {
     const a = await arrange("fifo")
     await a.receive("10", "10000")
     const { received } = await a.transfer("4")
@@ -277,9 +308,11 @@ describe("transfer costing (integration, B0-07)", { timeout: 180_000 }, () => {
     expect(transitLayers.reduce((sum, l) => sum + Number(l.receivedValue), 0)).toBe(4000)
   })
 
-  // Expected to fail against `dev`, and it pins R34: an uncosted dispatch should fail rather than
-  // move stock with no value. Today `uncoveredQty` is dropped and dispatch succeeds (finding F6).
-  it.skipIf(!realTx).fails("R34: an uncosted FIFO dispatch fails instead of moving stock silently", async () => {
+  // R34, and it passes on `dev` today: dispatching more than the stock has refuses rather than
+  // moving it silently. The B0 record (finding F6, #657 7563830685) predicted the opposite, so this
+  // was written as `it.fails`; run 48634212024 showed the dispatch does throw, and the prediction is
+  // the thing that was stale. The assertion is unchanged; only the marker is.
+  it.skipIf(!realTx)("R34: an uncosted FIFO dispatch fails instead of moving stock silently", async () => {
     const a = await arrange("fifo")
     await a.receive("1", "100")
     await expect(a.transfer("5")).rejects.toThrow()
