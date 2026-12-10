@@ -1,0 +1,362 @@
+import { useCallback, useEffect, useMemo, useState } from "react"
+import type { PaginationState } from "@tanstack/react-table"
+import { Eye, Pencil, Trash2 } from "lucide-react"
+import { useTranslation } from "react-i18next"
+
+import {
+  ConfirmDialog,
+  DataTable,
+  DataTablePagination,
+  DataTableSearch,
+  DataTableToolbar,
+  DataTableViewTabs,
+  getTablePaginationProps,
+  useDataTable,
+  type RowAction,
+} from "@workspace/ui/blocks/data-table"
+import { parseApiError } from "@workspace/ui/lib/api-error"
+
+import { allowedOpeningActions } from "../lib/recruitment-transitions.js"
+import { useRecruitmentLabels } from "../lib/use-recruitment-labels.js"
+import {
+  useCloseJobOpeningMutation,
+  useDeleteJobOpeningMutation,
+  useFillJobOpeningMutation,
+  useHoldJobOpeningMutation,
+  useJobOpeningListQuery,
+  useOpenJobOpeningMutation,
+  usePositionNames,
+  useRecruitmentAbilities,
+} from "../recruitment-api.js"
+import { JOB_OPENING_STATUSES } from "../types.js"
+import type {
+  JobOpeningDto,
+  JobOpeningScope,
+  JobOpeningStatus,
+} from "../types.js"
+import { JobOpeningButton } from "../forms/index.js"
+import {
+  createJobOpeningColumns,
+  type JobOpeningColumnsCopy,
+} from "./job-opening-columns.js"
+
+const SCOPES: readonly JobOpeningScope[] = ["all", ...JOB_OPENING_STATUSES]
+
+export type JobOpeningListProps = {
+  orgId: string
+  /** The route decides how to navigate to the opening page. */
+  onViewOpening: (jobOpeningId: string) => void
+  title?: string
+  description?: string
+  emptyTitle?: string
+  emptyDescription?: string
+  initialScope?: JobOpeningScope
+}
+
+// Composition only: strings + API behavior wired into the pure data-table kit.
+export function JobOpeningList({
+  orgId,
+  onViewOpening,
+  title,
+  description,
+  emptyTitle,
+  emptyDescription,
+  initialScope = "all",
+}: JobOpeningListProps) {
+  const { t, i18n } = useTranslation("recruitment")
+
+  /* state */
+  const [scope, setScope] = useState<JobOpeningScope>(initialScope)
+  const [search, setSearch] = useState("")
+  const [pagination, setPagination] = useState<PaginationState>({
+    pageIndex: 0,
+    pageSize: 20,
+  })
+  const [openingToEdit, setOpeningToEdit] = useState<JobOpeningDto | null>(null)
+  const [openingToDelete, setOpeningToDelete] = useState<JobOpeningDto | null>(null)
+  const [actionError, setActionError] = useState<string | null>(null)
+
+  const resetPage = useCallback(
+    () => setPagination((c) => ({ ...c, pageIndex: 0 })),
+    [],
+  )
+
+  /* data */
+  const { openings, total, isLoading, isError, error } =
+    useJobOpeningListQuery(orgId, {
+      page: pagination.pageIndex + 1,
+      pageSize: pagination.pageSize,
+      scope,
+      search,
+    })
+  const abilities = useRecruitmentAbilities(orgId)
+  const { getOpeningStatusLabel, formatDate } = useRecruitmentLabels()
+  const { getPositionName } = usePositionNames(orgId)
+  const deleteMutation = useDeleteJobOpeningMutation(orgId)
+  const openMutation = useOpenJobOpeningMutation(orgId)
+  const holdMutation = useHoldJobOpeningMutation(orgId)
+  const fillMutation = useFillJobOpeningMutation(orgId)
+  const closeMutation = useCloseJobOpeningMutation(orgId)
+
+  const listError = isError ? (parseApiError(error).message ?? null) : null
+
+  // Deleting the last row of the last page leaves an empty page: step back.
+  useEffect(() => {
+    if (!isLoading && openings.length === 0 && pagination.pageIndex > 0) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setPagination((c) => ({ ...c, pageIndex: c.pageIndex - 1 }))
+    }
+  }, [isLoading, openings.length, pagination.pageIndex])
+
+  const describeOpening = useCallback(
+    (opening: JobOpeningDto) =>
+      getPositionName(opening.positionId) ?? opening.positionId,
+    [getPositionName],
+  )
+
+  /* row actions: view → lifecycle → edit → delete */
+  const getActions = useCallback(
+    (opening: JobOpeningDto): RowAction[] => {
+      const actions: RowAction[] = [
+        {
+          id: "view",
+          label: t("actions.view"),
+          icon: <Eye className="size-4" aria-hidden />,
+          onSelect: () => onViewOpening(opening.id),
+        },
+      ]
+      const allowed = allowedOpeningActions(opening.status)
+      const lifecycle = async (
+        mutate: (vars: { orgId: string; jobOpeningId: string }) => Promise<unknown>,
+      ) => {
+        setActionError(null)
+        try {
+          await mutate({ orgId, jobOpeningId: opening.id })
+        } catch (e) {
+          setActionError(parseApiError(e).message || null)
+        }
+      }
+      if (abilities.canUpdateOpening && allowed.includes("OPEN")) {
+        actions.push({
+          id: "open",
+          label: t("actions.open"),
+          onSelect: () => lifecycle(openMutation.mutateAsync),
+        })
+      }
+      if (abilities.canUpdateOpening && allowed.includes("ON_HOLD")) {
+        actions.push({
+          id: "hold",
+          label: t("actions.hold"),
+          onSelect: () => lifecycle(holdMutation.mutateAsync),
+        })
+      }
+      if (abilities.canUpdateOpening && allowed.includes("FILLED")) {
+        actions.push({
+          id: "fill",
+          label: t("actions.fill"),
+          onSelect: () => lifecycle(fillMutation.mutateAsync),
+        })
+      }
+      if (abilities.canUpdateOpening && allowed.includes("CLOSED")) {
+        actions.push({
+          id: "close",
+          label: t("actions.close"),
+          onSelect: () => lifecycle(closeMutation.mutateAsync),
+        })
+      }
+      if (abilities.canUpdateOpening && opening.status === "DRAFT") {
+        actions.push({
+          id: "edit",
+          label: t("actions.edit"),
+          icon: <Pencil className="size-4" aria-hidden />,
+          onSelect: () => setOpeningToEdit(opening),
+        })
+      }
+      if (abilities.canDeleteOpening) {
+        actions.push({
+          id: "delete",
+          label: t("actions.delete"),
+          icon: <Trash2 className="size-4" aria-hidden />,
+          onSelect: () => setOpeningToDelete(opening),
+        })
+      }
+      return actions
+    },
+    [
+      t,
+      onViewOpening,
+      orgId,
+      abilities.canUpdateOpening,
+      abilities.canDeleteOpening,
+      openMutation.mutateAsync,
+      holdMutation.mutateAsync,
+      fillMutation.mutateAsync,
+      closeMutation.mutateAsync,
+    ],
+  )
+
+  /* columns + table */
+  const columnsCopy: JobOpeningColumnsCopy = useMemo(
+    () => ({
+      position: t("table.position"),
+      status: t("table.status"),
+      headcount: t("table.headcount"),
+      hired: t("table.hired"),
+      remaining: t("table.remaining"),
+      created: t("table.created"),
+      actions: t("table.actions"),
+      actionsFor: (name) =>
+        t("table.actionsFor").replace("{name}", name),
+      getStatusLabel: getOpeningStatusLabel,
+      formatDate,
+      getPositionName,
+      unknownPosition: t("table.unknownPosition"),
+    }),
+    [t, getOpeningStatusLabel, formatDate, getPositionName],
+  )
+
+  const columns = useMemo(
+    () => createJobOpeningColumns({ copy: columnsCopy, getActions }),
+    [columnsCopy, getActions],
+  )
+
+  const table = useDataTable<JobOpeningDto>({
+    data: openings,
+    columns,
+    getRowId: (opening) => opening.id,
+    manual: true,
+    rowCount: total,
+    pagination,
+    onPaginationChange: setPagination,
+  })
+  const paginationProps = getTablePaginationProps(table)
+
+  /* confirm actions */
+  const closeDialogs = () => {
+    setOpeningToDelete(null)
+    setActionError(null)
+  }
+
+  const handleDelete = async () => {
+    if (!openingToDelete) return
+    setActionError(null)
+    try {
+      await deleteMutation.mutateAsync({
+        orgId,
+        jobOpeningId: openingToDelete.id,
+      })
+      closeDialogs()
+    } catch (e) {
+      setActionError(parseApiError(e).message || null)
+    }
+  }
+
+  const confirmPending = deleteMutation.isPending
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="min-w-0">
+        <h1 className="text-xl font-semibold text-foreground">
+          {title ?? t("opening.list.title")}
+        </h1>
+        <p className="text-sm text-muted-foreground">
+          {description ?? t("opening.list.description")}
+        </p>
+      </div>
+
+      <DataTableViewTabs
+        ariaLabel={t("opening.list.tabs.aria")}
+        value={scope}
+        onValueChange={(value) => {
+          const next = SCOPES.find((item) => item === value)
+          if (!next) return
+          setScope(next)
+          resetPage()
+        }}
+        tabs={SCOPES.map((item) => ({
+          value: item,
+          label:
+            item === "all"
+              ? t("opening.list.tabs.all")
+              : t(`opening.list.tabs.${item as JobOpeningStatus}`),
+        }))}
+      />
+
+      <DataTableToolbar
+        search={
+          <DataTableSearch
+            value={search}
+            onChange={(next) => {
+              setSearch(next)
+              resetPage()
+            }}
+            placeholder={t("opening.list.search.placeholder")}
+            clearLabel={t("opening.list.search.clear")}
+          />
+        }
+        actions={
+          abilities.canCreateOpening ? (
+            <JobOpeningButton orgId={orgId} />
+          ) : null
+        }
+      />
+
+      {listError ? (
+        <p role="alert" className="text-sm text-destructive">
+          {listError}
+        </p>
+      ) : null}
+      {actionError ? (
+        <p role="alert" className="text-sm text-destructive">
+          {actionError}
+        </p>
+      ) : null}
+
+      <DataTable
+        table={table}
+        isLoading={isLoading}
+        onRowClick={(opening) => onViewOpening(opening.id)}
+        emptyState={
+          <div className="flex flex-col items-center gap-1 px-6 py-16 text-center">
+            <p className="text-sm font-medium text-foreground">
+              {emptyTitle ?? t("opening.empty.title")}
+            </p>
+            <p className="text-sm text-muted-foreground">
+              {emptyDescription ?? t("opening.empty.description")}
+            </p>
+          </div>
+        }
+      />
+      <DataTablePagination {...paginationProps} />
+
+      {openingToEdit ? (
+        <JobOpeningButton
+          orgId={orgId}
+          opening={openingToEdit}
+          onDone={() => setOpeningToEdit(null)}
+        />
+      ) : null}
+
+      <ConfirmDialog
+        open={openingToDelete !== null}
+        onOpenChange={(open) => {
+          if (!open) closeDialogs()
+        }}
+        title={t("opening.delete.title")}
+        description={
+          openingToDelete
+            ? t("opening.delete.description").replace(
+                "{name}",
+                describeOpening(openingToDelete),
+              )
+            : ""
+        }
+        confirmLabel={t("opening.delete.confirm")}
+        cancelLabel={t("opening.delete.cancel")}
+        onConfirm={handleDelete}
+        pending={confirmPending}
+        error={actionError}
+      />
+    </div>
+  )
+}

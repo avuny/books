@@ -89,6 +89,16 @@ export const CreateJobOpeningSchema = z.object({
 })
 export type CreateJobOpeningInput = z.infer<typeof CreateJobOpeningSchema>
 
+/**
+ * UpdateJobOpeningSchema — PATCH body.
+ * Deliberately has NO status field: status changes only through the
+ * lifecycle endpoints (open / hold / fill / close). The schema is not
+ * `.strict()` — a status key is stripped by Zod — so the LEAD-R7
+ * enforcement (reject with HR_JOB_OPENING_INVALID_STATE, 409) lives in
+ * the service, which sees the raw body before parsing.
+ *
+ * Scalars: omitted = unchanged · null = clear (nullable fields only) · value = set.
+ */
 export const UpdateJobOpeningSchema = z
   .object({
     positionId: z.string().uuid().optional(),
@@ -325,6 +335,25 @@ export const MoveApplicationSchema = z.object({
     .nullish(),
 })
 export type MoveApplicationInput = z.infer<typeof MoveApplicationSchema>
+
+/**
+ * HireApplicationSchema — POST .../hire body (D-REC-8).
+ * The DRAFT employee is created from these details; the position comes
+ * from the opening, so it is not client input. The hire is idempotent
+ * by application id: a second hire returns the existing employee.
+ */
+export const HireApplicationSchema = z.object({
+  firstNameEn: z.string().trim().min(1).max(150),
+  lastNameEn: z.string().trim().min(1).max(150),
+  firstNameAr: z.string().trim().min(1).max(150),
+  lastNameAr: z.string().trim().min(1).max(150),
+  hireDate: IsoDateSchema,
+  departmentId: z.string().uuid().nullish(),
+  branchId: z.string().uuid().nullish(),
+  managerId: z.string().uuid().nullish(),
+  userId: z.string().uuid().nullish(),
+})
+export type HireApplicationInput = z.infer<typeof HireApplicationSchema>
 
 export const ApplicationParamSchema = z.object({
   applicationId: z.string().uuid(),

@@ -627,3 +627,203 @@ export async function createActiveTestTaxCode(
   )
   return created
 }
+
+/* ------------------------- HR 08 Recruitment (#472) ------------------------- */
+
+export interface PositionItem {
+  id: string
+  orgId: string
+  code: string
+  titleEn: string
+  titleAr: string
+}
+
+/** Arrange helper: creates an org-structure position through the real API. */
+export async function createPosition(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string,
+  data: { code: string; titleEn: string; titleAr: string }
+): Promise<PositionItem> {
+  return post<PositionItem>(
+    request,
+    `/orgStructure/organizations/${orgId}/hr/positions`,
+    data,
+    account.accessToken
+  )
+}
+
+export interface JobOpeningItem {
+  id: string
+  orgId: string
+  positionId: string
+  status: string
+  headcount: number | null
+  hiredCount: number
+  remainingCount: number | null
+  createdAt: string
+}
+
+export async function listJobOpenings(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string
+): Promise<{ items: JobOpeningItem[]; total: number }> {
+  return get<{ items: JobOpeningItem[]; total: number }>(
+    request,
+    `/recruitment/organizations/${orgId}/hr/recruitment/openings`,
+    account.accessToken
+  )
+}
+
+/** Arrange helper: creates a job opening through the real API (needs hr_recruitment enabled). */
+export async function createJobOpening(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string,
+  data: {
+    positionId: string
+    headcount?: number | null
+    descriptionEn?: string | null
+    descriptionAr?: string | null
+  }
+): Promise<JobOpeningItem> {
+  return post<JobOpeningItem>(
+    request,
+    `/recruitment/organizations/${orgId}/hr/recruitment/openings`,
+    data,
+    account.accessToken
+  )
+}
+
+export async function openJobOpening(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string,
+  jobOpeningId: string
+): Promise<JobOpeningItem> {
+  return postNoBody<JobOpeningItem>(
+    request,
+    `/recruitment/organizations/${orgId}/hr/recruitment/openings/${jobOpeningId}/open`,
+    account.accessToken
+  )
+}
+
+export interface ApplicantItem {
+  id: string
+  orgId: string
+  fullName: string | null
+  email: string | null
+  phone: string | null
+  source: string | null
+  status: string
+  createdAt: string
+}
+
+export async function listApplicants(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string
+): Promise<{ items: ApplicantItem[]; total: number }> {
+  return get<{ items: ApplicantItem[]; total: number }>(
+    request,
+    `/recruitment/organizations/${orgId}/hr/applicants`,
+    account.accessToken
+  )
+}
+
+/** Arrange helper: creates an applicant through the real API. */
+export async function createApplicant(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string,
+  data: {
+    fullName: string
+    email?: string | null
+    phone?: string | null
+    source?: string | null
+  }
+): Promise<{ applicant: ApplicantItem; duplicateWarning: unknown[] }> {
+  return post<{ applicant: ApplicantItem; duplicateWarning: unknown[] }>(
+    request,
+    `/recruitment/organizations/${orgId}/hr/applicants`,
+    data,
+    account.accessToken
+  )
+}
+
+export interface ApplicationItem {
+  id: string
+  orgId: string
+  applicantId: string
+  openingId: string
+  stage: string
+  rejectionReason: string | null
+  employeeId: string | null
+  createdAt: string
+}
+
+export async function listApplications(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string,
+  openingId?: string
+): Promise<{ items: ApplicationItem[]; total: number }> {
+  return get<{ items: ApplicationItem[]; total: number }>(
+    request,
+    `/recruitment/organizations/${orgId}/hr/applications${openingId ? `?openingId=${openingId}` : ""}`,
+    account.accessToken
+  )
+}
+
+/** Arrange helper: creates an application through the real API (consent is captured here, D-REC-12). */
+export async function createApplication(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string,
+  data: { applicantId: string; openingId: string; consentGiven: boolean }
+): Promise<ApplicationItem> {
+  return post<ApplicationItem>(
+    request,
+    `/recruitment/organizations/${orgId}/hr/applications`,
+    data,
+    account.accessToken
+  )
+}
+
+export async function moveApplication(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string,
+  applicationId: string,
+  data: { stage: string; reason?: string | null }
+): Promise<ApplicationItem> {
+  return post<ApplicationItem>(
+    request,
+    `/recruitment/organizations/${orgId}/hr/applications/${applicationId}/move`,
+    data,
+    account.accessToken
+  )
+}
+
+/** Arrange helper: hires an application through the real API (creates the DRAFT employee exactly once, D-REC-8). */
+export async function hireApplication(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string,
+  applicationId: string,
+  data: {
+    firstNameEn: string
+    lastNameEn: string
+    firstNameAr: string
+    lastNameAr: string
+    hireDate: string
+  }
+): Promise<{ application: ApplicationItem; employeeId: string }> {
+  return post<{ application: ApplicationItem; employeeId: string }>(
+    request,
+    `/recruitment/organizations/${orgId}/hr/applications/${applicationId}/hire`,
+    data,
+    account.accessToken
+  )
+}

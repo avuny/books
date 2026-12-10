@@ -52,6 +52,7 @@ const {
   enableHrCore,
   enableHrExpenses,
   enableHrLeave,
+  enableHrRecruitment,
   enableHrSelfService,
 } = await import("./factories.js")
 const { recomputeEntitlements } = await import("@avuny/entitlements")
@@ -71,6 +72,7 @@ await enableHrCore(orgId)
 await enableHrAttendance(orgId)
 await enableHrLeave(orgId)
 await enableHrExpenses(orgId)
+await enableHrRecruitment(orgId)
 await enableHrSelfService(orgId)
 await enableAccountingForPosting(orgId)
 
@@ -84,6 +86,7 @@ const modules = [
   "hr_attendance",
   "hr_leave",
   "hr_expenses",
+  "hr_recruitment",
   "hr_self_service",
   "accounting",
 ] as const
