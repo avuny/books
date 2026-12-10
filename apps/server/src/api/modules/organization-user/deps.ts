@@ -20,7 +20,7 @@ export function getOrganizationUserService(): OrganizationUserService {
       permissions: permissionChecker,
       activityLog: activityLogService,
       limits: createEntitlementLimits(),
-      posPinHasher: createWebCryptoPosPinHasher(pepper),
+      posPinHasher: pepper ? createWebCryptoPosPinHasher(pepper) : undefined,
       posPinPepperVersion: config.POS_PIN_PEPPER_VERSION,
     })
   }

@@ -32,6 +32,8 @@ export interface OrganizationUserServiceDeps {
   activityLog?: ActivityLog
   limits?: Limits
   posPinHasher?: PosPinHasher
+  /** Which `POS_PIN_PEPPER` secret the hasher was built from; stored with every hash. */
+  posPinPepperVersion?: number
   now?: () => Date
 }
 

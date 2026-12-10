@@ -105,6 +105,7 @@ function makeFakeRepo(opts?: {
         pinHash: values.pinHash ?? null,
         pinSalt: values.pinSalt ?? null,
         pinIterations: values.pinIterations ?? null,
+        pinPepperVersion: values.pinPepperVersion ?? null,
         enrolledAt: values.enrolledAt ?? prev?.enrolledAt ?? null,
         pinUpdatedAt: values.pinUpdatedAt ?? prev?.pinUpdatedAt ?? null,
         resetAt: values.resetAt ?? null,

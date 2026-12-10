@@ -414,6 +414,7 @@ export function createOrganizationUserService(
       permissions,
       activityLog,
       posPinHasher: deps.posPinHasher,
+      posPinPepperVersion: deps.posPinPepperVersion,
       clock,
     }),
   }

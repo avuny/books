@@ -80,9 +80,12 @@ describe("organization-user POS PIN routes (integration)", () => {
 
     for (const [path, method] of paths) {
       // Unauthenticated, so the answer is 401 when the route exists and 404 when it does not.
-      const res = await t.anonymous.request(method.toUpperCase(), path, {
-        json: {},
-      })
+      // GET must not carry a body; the answer is 401 either way.
+      const res = await t.anonymous.request(
+        method.toUpperCase(),
+        path,
+        method === "get" ? {} : { json: {} }
+      )
       expect(res.status, `${method.toUpperCase()} ${path} is not mounted`).toBe(401)
     }
   })

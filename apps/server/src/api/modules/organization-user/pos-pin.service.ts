@@ -71,7 +71,9 @@ export function createPosPinMethods({
 
   const requireHasher = (): PosPinHasher => {
     if (!posPinHasher) {
-      throw new Error("posPinHasher is not configured")
+      throw new Error(
+        "POS_PIN_PEPPER is not configured: POS PIN enrollment and verification are unavailable"
+      )
     }
     return posPinHasher
   }

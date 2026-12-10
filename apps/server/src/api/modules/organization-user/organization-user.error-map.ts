@@ -27,5 +27,7 @@ export const organizationUserErrorMap = {
     errors.ORGANIZATION_USER_POS_PIN_INACTIVE_MEMBER,
   ORGANIZATION_USER_POS_PIN_PORTAL_NOT_ALLOWED:
     errors.ORGANIZATION_USER_POS_PIN_PORTAL_NOT_ALLOWED,
+  ORGANIZATION_USER_POS_PIN_PEPPER_ROTATED:
+    errors.ORGANIZATION_USER_POS_PIN_PEPPER_ROTATED,
 } as const satisfies Record<Code, (typeof errors)[keyof typeof errors]>
 
