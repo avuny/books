@@ -29,6 +29,15 @@ import {
   expectScreenRendered,
 } from "./assert-rendered.ts"
 import { API_URL, REPO_ROOT, WEB_URL, WEB_ROOT } from "../support/env.ts"
+import {
+  EXTRA_CAPTURES,
+  LOCALES,
+  SCHEMES,
+  SCREENS,
+  VIEWPORTS,
+  expectedFiles,
+  type CaptureScreen,
+} from "./capture-list.ts"
 
 /**
  * Screenshots for the UI review rule (2026-12-03, #479): a UI PR does not merge without
@@ -49,175 +58,13 @@ const OUT = resolve(WEB_ROOT, process.env.CAPTURE_OUT_DIR ?? "captures")
  * of failing (#1015, `docs/ops/ui-captures.md`).
  */
 const READY_TIMEOUT_MS = 60_000
-const LOCALES = ["en", "ar"] as const
-const SCHEMES = ["light", "dark"] as const
-const VIEWPORTS = {
-  desktop: { width: 1440, height: 900 },
-  mobile: { width: 390, height: 844 },
-} as const
 
 /**
  * The screens this app owns that a UI PR can change. Add one entry per screen worth reviewing.
  * `path` takes the captured organization, plus a warehouse the harness creates first, because
  * the location list lives under one.
  */
-type CaptureScreen = {
-  slug: string
-  path: (ctx: { orgId: string; warehouseId: string }) => string
-  ready: string
-  /** Shoots this screen on another organization; defaults to the captured one (#1075). */
-  orgId?: string
-}
 
-const SCREENS: CaptureScreen[] = [
-  {
-    slug: "dashboard",
-    path: ({ orgId }) => `/organization/${orgId}`,
-    // The screen's own page heading, not the app shell: `#root > *` resolves as soon as React
-    // mounts and would photograph a skeleton (review on #1055).
-    ready: "h1",
-  },
-
-  // The mode workspace screen (P5 #736): the application an organization is assigned, rendered as
-  // a mode with its sections and destinations. #1075 asked for the populated layout rather than
-  // the empty state, so this screen is shot on its own organization, seeded with a published
-  // application, while every other screen keeps the fresh organization a new customer sees first.
-  // The items list on the capture's fresh organization is always the first-run empty state
-  // (#955): the screen a new organization meets first, and the one #955 changed.
-  {
-    slug: "items",
-    path: ({ orgId }) => `/organization/${orgId}/items`,
-    ready: "h1",
-  },
-  {
-    slug: "workspace",
-    path: ({ orgId }) => `/organization/${orgId}/workspace`,
-    ready: "h1",
-  },
-  // The sales invoices list is where a user picks between creating an invoice and ringing up a
-  // quick sale, so a change to which header action does what has to be visible here (#952).
-  {
-    slug: "sales-invoices",
-    path: ({ orgId }) => `/organization/${orgId}/sales-invoices`,
-    ready: "h1",
-  },
-  // Both module screens. `modules` is where a module is switched off, and the refusal is the thing
-  // a reviewer has to see when an entitlement rule changes; `features` is the per-feature switches
-  // beside it. One did not replace the other: both routes exist.
-  {
-    slug: "modules",
-    path: ({ orgId }) => `/organization/${orgId}/settings/modules`,
-    ready: "h1",
-  },
-  {
-    slug: "features",
-    path: ({ orgId }) => `/organization/${orgId}/settings/features`,
-    ready: "h1",
-  },
-
-  // The five inventory master-data lists (#1177). Each one now says a request failed and offers a
-  // retry instead of rendering its first-run copy, so a change to that wiring has to be visible
-  // here. The normal-state picture is unchanged by that wiring: the failure itself is photographed
-  // by the e2e cases in `query-error-states.e2e.ts`, which attach one screenshot per screen.
-  {
-    slug: "units",
-    path: ({ orgId }) => `/organization/${orgId}/units`,
-    ready: "h1",
-  },
-  {
-    slug: "unit-collections",
-    path: ({ orgId }) => `/organization/${orgId}/unit-collections`,
-    ready: "h1",
-  },
-  {
-    slug: "item-categories",
-    path: ({ orgId }) => `/organization/${orgId}/item-categories`,
-    ready: "h1",
-  },
-  {
-    slug: "warehouses",
-    path: ({ orgId }) => `/organization/${orgId}/warehouses`,
-    ready: "h1",
-  },
-  {
-    slug: "locations",
-    path: ({ orgId, warehouseId }) =>
-      `/organization/${orgId}/warehouses/${warehouseId}/locations`,
-    ready: "h1",
-  },
-  // The two inventory operations lists (#1177 slice 2). Both now say a request failed and offer a
-  // retry instead of rendering their empty copy, so a change to that wiring has to be visible here.
-  {
-    slug: "stock-movements",
-    path: ({ orgId }) => `/organization/${orgId}/stock-movements`,
-    ready: "h1",
-  },
-  {
-    slug: "inventory-adjustments",
-    path: ({ orgId }) => `/organization/${orgId}/inventory-adjustments`,
-    ready: "h1",
-  },
-  // The two order lists that share the pagination block (#1236). Both passed literal English copy
-  // into `DataTablePagination`, so a change to that copy has to be visible in both languages. The
-  // pagination block renders on an empty list too, which is what these two screens photograph.
-  //
-  // They are also the first two of the five document lists wired for #1177 slice 3: each says the
-  // request failed and offers a retry instead of rendering its empty copy, so a change to that
-  // wiring has to be visible here as well.
-  {
-    slug: "purchase-orders",
-    path: ({ orgId }) => `/organization/${orgId}/purchase-orders`,
-    ready: "h1",
-  },
-  {
-    slug: "sales-orders",
-    path: ({ orgId }) => `/organization/${orgId}/sales-orders`,
-    ready: "h1",
-  },
-  {
-    slug: "boms",
-    path: ({ orgId }) => `/organization/${orgId}/boms`,
-    ready: "h1",
-  },
-  {
-    slug: "assembly-orders",
-    path: ({ orgId }) => `/organization/${orgId}/assembly-orders`,
-    ready: "h1",
-  },
-  {
-    slug: "assembly-cost-types",
-    path: ({ orgId }) => `/organization/${orgId}/assembly-cost-types`,
-    ready: "h1",
-  },
-  // The organization and access screens (#1177 slice 4). Each list now says a request failed and
-  // offers a retry instead of its empty copy, and each was added to the capture set here because
-  // the wiring is per screen. The party list is one component behind two routes.
-  {
-    slug: "customers",
-    path: ({ orgId }) => `/organization/${orgId}/customers`,
-    ready: "h1",
-  },
-  {
-    slug: "vendors",
-    path: ({ orgId }) => `/organization/${orgId}/vendors`,
-    ready: "h1",
-  },
-  {
-    slug: "roles",
-    path: ({ orgId }) => `/organization/${orgId}/roles`,
-    ready: "h1",
-  },
-  {
-    slug: "users",
-    path: ({ orgId }) => `/organization/${orgId}/users`,
-    ready: "h1",
-  },
-  {
-    slug: "invitations",
-    path: ({ orgId }) => `/organization/${orgId}/invitations`,
-    ready: "h1",
-  },
-]
 
 /**
  * Routes this app owns that the artifact deliberately does not photograph, as path prefixes, each
@@ -255,80 +102,6 @@ const shots: Shot[] = []
 
 /** One group's budget. Five groups stay inside the job's 45 minutes even if every one of them hangs. */
 const GROUP_TIMEOUT_MS = 8 * 60_000
-
-/**
- * What the artifact must contain (#1291). The index compares this against the shots the groups
- * actually took, so a group that failed or timed out shows up as named missing files instead of an
- * artifact that merely looks smaller. Without it the detector only ever runs on a complete set,
- * which is a claim rather than evidence.
- */
-type Combo = {
-  locale: (typeof LOCALES)[number]
-  scheme: (typeof SCHEMES)[number]
-  viewport: keyof typeof VIEWPORTS
-}
-
-const ALL_COMBOS: Combo[] = LOCALES.flatMap((locale) =>
-  SCHEMES.flatMap((scheme) =>
-    (Object.keys(VIEWPORTS) as (keyof typeof VIEWPORTS)[]).map((viewport) => ({
-      locale,
-      scheme,
-      viewport,
-    }))
-  )
-)
-/** The role dashboards are shot at desktop width only. */
-const DESKTOP_COMBOS = ALL_COMBOS.filter(
-  (combo) => combo.viewport === "desktop"
-)
-/** The two module states are one deliberate picture each, not a matrix. */
-const ONE_COMBO: Combo[] = [
-  { locale: "en", scheme: "light", viewport: "desktop" },
-]
-
-/**
- * The captures that are not a route of their own: a dialog opened from a list, the same screen on a
- * second record, the dashboard for each role, the two module states. Declared here and only here -
- * the helpers below take their slug and combinations from this constant - so a picture is added in
- * one place and the expected set follows. `SCREENS` stays the only place a routed screen is
- * declared, and both feed the expected set, so a screen added to one and not the other is
- * impossible rather than a false Missing section.
- */
-const EXTRA_CAPTURES = {
-  inventoryAdjustmentDetails: {
-    screen: "inventory-adjustment-details",
-    combos: ALL_COMBOS,
-  },
-  inventoryAdjustmentDetailsConfirmed: {
-    screen: "inventory-adjustment-details-confirmed",
-    combos: ALL_COMBOS,
-  },
-  inventoryAdjustmentDialog: {
-    screen: "inventory-adjustment-dialog",
-    combos: ALL_COMBOS,
-  },
-  dashboardOwner: { screen: "dashboard-owner", combos: DESKTOP_COMBOS },
-  dashboardViewer: { screen: "dashboard-viewer", combos: DESKTOP_COMBOS },
-  modulesBlocked: { screen: "modules-blocked", combos: ONE_COMBO },
-  moduleLockedDeepLink: {
-    screen: "module-locked-deep-link",
-    combos: ONE_COMBO,
-  },
-} as const
-
-const EXPECTED: { screen: string; combos: readonly Combo[] }[] = [
-  ...SCREENS.map((screen) => ({ screen: screen.slug, combos: ALL_COMBOS })),
-  ...Object.values(EXTRA_CAPTURES).map(({ screen, combos }) => ({
-    screen,
-    combos,
-  })),
-]
-
-const expectedFiles = EXPECTED.flatMap(({ screen, combos }) =>
-  combos.map(
-    (combo) => `${combo.locale}-${combo.scheme}-${combo.viewport}-${screen}.png`
-  )
-)
 
 type Base = Awaited<ReturnType<typeof arrangeBase>>
 type Inventory = Awaited<ReturnType<typeof arrangeInventory>>

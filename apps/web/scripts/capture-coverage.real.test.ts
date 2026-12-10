@@ -4,7 +4,8 @@ import { fileURLToPath } from "node:url"
 
 import { describe, expect, it } from "vitest"
 
-import { capturesFrom } from "../src/lib/capture-coverage.ts"
+import { capturesFrom, normalizeRoute } from "../src/lib/capture-coverage.ts"
+import { EXTRA_CAPTURES, SCREENS } from "../e2e/captures/capture-list.ts"
 
 /**
  * The parser, run against the real capture list on disk (#1231).
@@ -17,33 +18,70 @@ import { capturesFrom } from "../src/lib/capture-coverage.ts"
  *
  * It lives here rather than beside the parser because it needs `node:fs`, and the app's tsconfig has
  * no Node types by design; the same reason `scripts/capture-coverage.ts` is a separate CLI.
+ *
+ * What it checks is identity, not a count (#1291). The screens are declared in
+ * `e2e/captures/capture-list.ts` and imported here, so this compares what the parser reads out of
+ * that file with the declarations themselves. Nothing counts quoted strings beside the list, which
+ * is how the old check went red on a complete list the moment a second declaration appeared.
  */
 const HERE = dirname(fileURLToPath(import.meta.url))
 
-const source = readFileSync(
+const list = readFileSync(
+  resolve(HERE, "../e2e/captures/capture-list.ts"),
+  "utf8"
+)
+const captureFile = readFileSync(
   resolve(HERE, "../e2e/captures/ui.capture.ts"),
   "utf8"
 )
 
+/** What each declared screen's `path` builds, in the generated tree's own `$name` form. */
+const declaredPaths = SCREENS.map((screen) =>
+  normalizeRoute(screen.path({ orgId: "$orgId", warehouseId: "$warehouseId" }))
+)
+
 describe("the capture list as it is written today", () => {
-  it("parses without throwing, and finds every screen", () => {
-    const parsed = capturesFrom(source)
-    // Every screen in the list declares a slug, and the value may be a literal or a constant
-    // declared once (#1291): matching only quoted literals counted two screens short once the
-    // capture list took its slugs from EXTRA_CAPTURES.
-    const declared = [
-      ...source.matchAll(/^\s*slug:\s*(?:"|EXTRA_CAPTURES\.)/gm),
-    ].length
-    expect(parsed.screens).toHaveLength(declared)
+  it("parses without throwing, and finds exactly the declared screens", () => {
+    const parsed = capturesFrom(list)
     expect(parsed.screens.length).toBeGreaterThanOrEqual(12)
+    // Same screens, in the same order, as the declarations: a screen added to the list and not
+    // declared, or declared and not listed, fails here by path instead of by arithmetic.
+    expect(parsed.screens).toEqual(declaredPaths)
   })
 
   it("normalises every interpolation to the generated tree's form", () => {
-    const parsed = capturesFrom(source)
+    const parsed = capturesFrom(list)
     expect(parsed.screens).toContain("/organization/$orgId/workspace")
     expect(parsed.screens).toContain(
       "/organization/$orgId/warehouses/$warehouseId/locations"
     )
     for (const screen of parsed.screens) expect(screen).not.toContain("${")
+  })
+
+  it("keeps the capture file free of a second list of screens", () => {
+    // The guard for #1291: a screen is declared in capture-list.ts. A slug or a route written into
+    // the capture file again is a second list of the same truth, and that is the defect this check
+    // and the artifact index both grew out of.
+    expect(
+      [...captureFile.matchAll(/^\s*slug:\s*"/gm)].length,
+      "a slug literal is declared in ui.capture.ts: declare the screen in capture-list.ts"
+    ).toBe(0)
+    expect(
+      [
+        ...captureFile.matchAll(
+          /path:\s*\(\{[^}]*\}\)\s*=>\s*`\/organization/gm
+        ),
+      ].length,
+      "a routed path is declared in ui.capture.ts: declare the screen in capture-list.ts"
+    ).toBe(0)
+    // Every extra the file captures comes from the constant, and every key in it is used.
+    const referenced = [
+      ...new Set(
+        [...captureFile.matchAll(/EXTRA_CAPTURES\.(\w+)/g)].map(
+          (match) => match[1]!
+        )
+      ),
+    ].sort()
+    expect(referenced).toEqual(Object.keys(EXTRA_CAPTURES).sort())
   })
 })
