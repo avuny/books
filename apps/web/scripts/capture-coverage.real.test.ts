@@ -20,12 +20,20 @@ import { capturesFrom } from "../src/lib/capture-coverage.ts"
  */
 const HERE = dirname(fileURLToPath(import.meta.url))
 
-const source = readFileSync(resolve(HERE, "../e2e/captures/ui.capture.ts"), "utf8")
+const source = readFileSync(
+  resolve(HERE, "../e2e/captures/ui.capture.ts"),
+  "utf8"
+)
 
 describe("the capture list as it is written today", () => {
   it("parses without throwing, and finds every screen", () => {
     const parsed = capturesFrom(source)
-    const declared = [...source.matchAll(/^\s*slug:\s*"/gm)].length
+    // Every screen in the list declares a slug, and the value may be a literal or a constant
+    // declared once (#1291): matching only quoted literals counted two screens short once the
+    // capture list took its slugs from EXTRA_CAPTURES.
+    const declared = [
+      ...source.matchAll(/^\s*slug:\s*(?:"|EXTRA_CAPTURES\.)/gm),
+    ].length
     expect(parsed.screens).toHaveLength(declared)
     expect(parsed.screens.length).toBeGreaterThanOrEqual(12)
   })
@@ -33,7 +41,9 @@ describe("the capture list as it is written today", () => {
   it("normalises every interpolation to the generated tree's form", () => {
     const parsed = capturesFrom(source)
     expect(parsed.screens).toContain("/organization/$orgId/workspace")
-    expect(parsed.screens).toContain("/organization/$orgId/warehouses/$warehouseId/locations")
+    expect(parsed.screens).toContain(
+      "/organization/$orgId/warehouses/$warehouseId/locations"
+    )
     for (const screen of parsed.screens) expect(screen).not.toContain("${")
   })
 })
