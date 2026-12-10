@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process"
-import { mkdir, stat, writeFile } from "node:fs/promises"
+import { mkdir, readdir, stat, writeFile } from "node:fs/promises"
 import { resolve } from "node:path"
 import {
   chromium,
@@ -286,15 +286,42 @@ const ONE_COMBO: Combo[] = [
   { locale: "en", scheme: "light", viewport: "desktop" },
 ]
 
-const EXPECTED: { screen: string; combos: Combo[] }[] = [
+/**
+ * The captures that are not a route of their own: a dialog opened from a list, the same screen on a
+ * second record, the dashboard for each role, the two module states. Declared here and only here -
+ * the helpers below take their slug and combinations from this constant - so a picture is added in
+ * one place and the expected set follows. `SCREENS` stays the only place a routed screen is
+ * declared, and both feed the expected set, so a screen added to one and not the other is
+ * impossible rather than a false Missing section.
+ */
+const EXTRA_CAPTURES = {
+  inventoryAdjustmentDetails: {
+    screen: "inventory-adjustment-details",
+    combos: ALL_COMBOS,
+  },
+  inventoryAdjustmentDetailsConfirmed: {
+    screen: "inventory-adjustment-details-confirmed",
+    combos: ALL_COMBOS,
+  },
+  inventoryAdjustmentDialog: {
+    screen: "inventory-adjustment-dialog",
+    combos: ALL_COMBOS,
+  },
+  dashboardOwner: { screen: "dashboard-owner", combos: DESKTOP_COMBOS },
+  dashboardViewer: { screen: "dashboard-viewer", combos: DESKTOP_COMBOS },
+  modulesBlocked: { screen: "modules-blocked", combos: ONE_COMBO },
+  moduleLockedDeepLink: {
+    screen: "module-locked-deep-link",
+    combos: ONE_COMBO,
+  },
+} as const
+
+const EXPECTED: { screen: string; combos: readonly Combo[] }[] = [
   ...SCREENS.map((screen) => ({ screen: screen.slug, combos: ALL_COMBOS })),
-  { screen: "inventory-adjustment-details", combos: ALL_COMBOS },
-  { screen: "inventory-adjustment-details-confirmed", combos: ALL_COMBOS },
-  { screen: "inventory-adjustment-dialog", combos: ALL_COMBOS },
-  { screen: "dashboard-owner", combos: DESKTOP_COMBOS },
-  { screen: "dashboard-viewer", combos: DESKTOP_COMBOS },
-  { screen: "modules-blocked", combos: ONE_COMBO },
-  { screen: "module-locked-deep-link", combos: ONE_COMBO },
+  ...Object.values(EXTRA_CAPTURES).map(({ screen, combos }) => ({
+    screen,
+    combos,
+  })),
 ]
 
 const expectedFiles = EXPECTED.flatMap(({ screen, combos }) =>
@@ -467,13 +494,13 @@ function buildScreens(
   return [
     ...selected,
     {
-      slug: "inventory-adjustment-details",
+      slug: EXTRA_CAPTURES.inventoryAdjustmentDetails.screen,
       path: () =>
         `/organization/${base.organization.id}/inventory-adjustments/${inventory.adjustment.adjustmentId}`,
       ready: "h1",
     },
     {
-      slug: "inventory-adjustment-details-confirmed",
+      slug: EXTRA_CAPTURES.inventoryAdjustmentDetailsConfirmed.screen,
       path: () =>
         `/organization/${base.organization.id}/inventory-adjustments/${inventory.confirmed.adjustmentId}`,
       ready: "h1",
@@ -597,12 +624,12 @@ async function captureAdjustmentDialog(
         await expect(countedLabel).toBeVisible({ timeout: READY_TIMEOUT_MS })
         await countedLabel.scrollIntoViewIfNeeded()
         await page.waitForTimeout(400)
-        const file = `${locale}-${scheme}-${viewportName}-inventory-adjustment-dialog.png`
+        const file = `${locale}-${scheme}-${viewportName}-${EXTRA_CAPTURES.inventoryAdjustmentDialog.screen}.png`
         await page.screenshot({ path: resolve(OUT, file) })
         const { size } = await stat(resolve(OUT, file))
         shots.push({
           file,
-          screen: "inventory-adjustment-dialog",
+          screen: EXTRA_CAPTURES.inventoryAdjustmentDialog.screen,
           locale,
           scheme,
           viewport: viewportName,
@@ -671,12 +698,12 @@ async function captureModulesBlocked(
     await page.addStyleTag({
       content: ".sticky { position: static !important; }",
     })
-    const file = "en-light-desktop-modules-blocked.png"
+    const file = `en-light-desktop-${EXTRA_CAPTURES.modulesBlocked.screen}.png`
     await page.screenshot({ path: resolve(OUT, file), fullPage: true })
     const { size } = await stat(resolve(OUT, file))
     shots.push({
       file,
-      screen: "modules-blocked",
+      screen: EXTRA_CAPTURES.modulesBlocked.screen,
       locale: "en",
       scheme: "light",
       viewport: "desktop",
@@ -720,25 +747,29 @@ async function captureDashboardRoles(
           .locator("h1")
           .first()
           .waitFor({ state: "visible", timeout: READY_TIMEOUT_MS })
-        await expectScreenRendered(page, `dashboard-${role}`, target)
-        await expectCaptureSettled(page, `dashboard-${role}`, READY_TIMEOUT_MS)
+        const screen =
+          role === "owner"
+            ? EXTRA_CAPTURES.dashboardOwner.screen
+            : EXTRA_CAPTURES.dashboardViewer.screen
+        await expectScreenRendered(page, screen, target)
+        await expectCaptureSettled(page, screen, READY_TIMEOUT_MS)
         await page.waitForTimeout(400)
         await page.addStyleTag({
           content: ".sticky { position: static !important; }",
         })
-        const file = `${locale}-${scheme}-desktop-dashboard-${role}.png`
+        const file = `${locale}-${scheme}-desktop-${screen}.png`
         await page.screenshot({ path: resolve(OUT, file), fullPage: true })
         const { size } = await stat(resolve(OUT, file))
         shots.push({
           file,
-          screen: `dashboard-${role}`,
+          screen,
           locale,
           scheme,
           viewport: "desktop",
           bytes: size,
         })
         console.log(
-          `captured ${locale} ${scheme} desktop dashboard-${role} (${size} bytes)`
+          `captured ${locale} ${scheme} desktop ${screen} (${size} bytes)`
         )
         await context.close()
       }
@@ -785,12 +816,12 @@ async function captureModuleLocked(
     await page.addStyleTag({
       content: ".sticky { position: static !important; }",
     })
-    const file = "en-light-desktop-module-locked-deep-link.png"
+    const file = `en-light-desktop-${EXTRA_CAPTURES.moduleLockedDeepLink.screen}.png`
     await page.screenshot({ path: resolve(OUT, file), fullPage: true })
     const { size } = await stat(resolve(OUT, file))
     shots.push({
       file,
-      screen: "module-locked-deep-link",
+      screen: EXTRA_CAPTURES.moduleLockedDeepLink.screen,
       locale: "en",
       scheme: "light",
       viewport: "desktop",
@@ -902,18 +933,21 @@ test("capture the tenant app: documents", async () => {
  */
 test("write the capture index", async () => {
   await mkdir(OUT, { recursive: true })
-  // A file on disk is the only proof a shot happened: the shots array is what the groups reported,
-  // and a group that died mid-way can have reported less than it wrote, or the other way round.
-  const missing = expectedFiles.filter(
-    (file) => !shots.some((shot) => shot.file === file)
-  )
+  // Both halves of the manifest are read off the disk, not off what the groups reported: a file is
+  // the only proof a shot happened, and a group that died mid-way can have reported less than it
+  // wrote or the other way round.
+  const present = (await readdir(OUT)).filter((file) => file.endsWith(".png"))
+  const missing = expectedFiles.filter((file) => !present.includes(file))
+  // A file on disk the expected set does not name is a capture somebody added without declaring
+  // it. Without this the index would quietly ignore it.
+  const unexpected = present.filter((file) => !expectedFiles.includes(file))
   const lines = [
     "# Tenant app captures",
     "",
     "Generated by `.github/workflows/captures.yml` (see `docs/ops/ui-captures.md`).",
     "Open the artifact, look at every image, then link it from the PR.",
     "",
-    `Expected ${expectedFiles.length} images, captured ${shots.length}.`,
+    `Expected ${expectedFiles.length} images, on disk ${present.length}, reported by the groups ${shots.length}.`,
     "",
     ...(missing.length
       ? [
@@ -926,6 +960,17 @@ test("write the capture index", async () => {
           "",
         ]
       : []),
+    ...(unexpected.length
+      ? [
+          `## Unexpected (${unexpected.length})`,
+          "",
+          "These files are in the artifact but no declared capture produces them. Declare the",
+          "picture in SCREENS or EXTRA_CAPTURES, or delete it.",
+          "",
+          ...unexpected.map((file) => `- \`${file}\``),
+          "",
+        ]
+      : []),
     "| screen | locale | scheme | viewport | file |",
     "| --- | --- | --- | --- | --- |",
     ...shots.map(
@@ -935,9 +980,13 @@ test("write the capture index", async () => {
     "",
   ]
   await writeFile(resolve(OUT, "index.md"), lines.join("\n"), "utf8")
-  // Written before the assertion, so the artifact carries the list even when this fails.
+  // Written before the assertions, so the artifact carries both lists even when this fails.
   expect(
     missing,
     `the artifact is missing ${missing.length} of ${expectedFiles.length} images`
+  ).toEqual([])
+  expect(
+    unexpected,
+    `the artifact holds ${unexpected.length} images no declared capture produces`
   ).toEqual([])
 })
