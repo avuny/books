@@ -300,8 +300,13 @@ export type AppConfig = ReturnType<typeof loadConfig>
  * of at boot. Called from both entry points; test and development environments do not carry the
  * secret, and the POS PIN path throws a named error if it is reached without one.
  */
-export function assertProductionSecrets(config: AppConfig): void {
-  if (config.NODE_ENV === "production" && config.POS_PIN_PEPPER === undefined) {
+export function assertProductionSecrets(
+  env: Record<string, string | undefined> = process.env
+): void {
+  // Read the raw environment on purpose: this runs at module load in both entry points, and going
+  // through the parsed config would validate the whole schema during the build-time OpenAPI
+  // generator, which has no runtime secrets (#708).
+  if (env.NODE_ENV === "production" && env.POS_PIN_PEPPER === undefined) {
     throw new Error(
       "POS_PIN_PEPPER must be set in production (at least 32 bytes): POS PIN credentials cannot be created or verified without it"
     )

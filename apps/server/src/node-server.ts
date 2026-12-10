@@ -1,8 +1,8 @@
 import { serve } from "@hono/node-server"
-import { app, config } from "./api/index.js"
+import { app } from "./api/index.js"
 import { assertProductionSecrets } from "./api/config.js"
 
-assertProductionSecrets(config)
+assertProductionSecrets()
 
 serve(
   {
