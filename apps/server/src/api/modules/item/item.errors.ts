@@ -89,4 +89,16 @@ export const itemErrorsHttpMap = {
     statusCode: 409,
     responseMessage: "This item has stock history. Deactivate it instead of deleting it",
   },
+  ITEM_UNIT_MIGRATION_BLOCKED: {
+    statusCode: 409,
+    responseMessage: "This item cannot be migrated yet. The blockers are listed on the preview",
+  },
+  ITEM_UNIT_MIGRATION_PREVIEW_STALE: {
+    statusCode: 409,
+    responseMessage: "The item changed after the preview. Run the preview again and confirm the new numbers",
+  },
+  ITEM_UNIT_MIGRATION_PREVIEW_INVALID: {
+    statusCode: 409,
+    responseMessage: "This preview is no longer valid. Run the preview again",
+  },
 } as const satisfies Record<ItemErrorCode, ErrorMeta>

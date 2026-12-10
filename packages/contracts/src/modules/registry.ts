@@ -876,7 +876,7 @@ export const MODULES = {
        * it rewrites what every stored quantity means, so it is granted on its own and every
        * migration is logged (rule R-B of the item units series).
        */
-      "migrate-units": { permission: true, event: "unit_migrated" },
+      migrate_units: { permission: true, event: "unit_migrated" },
     },
   },
   item_category: {
