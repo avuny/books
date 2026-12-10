@@ -1,0 +1,124 @@
+import { describe, expect, it } from "vitest"
+import {
+  CreateChecklistInstanceSchema,
+  CreateChecklistTemplateItemSchema,
+  CreateChecklistTemplateSchema,
+  CreateFinalSettlementLineSchema,
+  CreateFinalSettlementSchema,
+  UpdateChecklistTemplateSchema,
+  UpdateFinalSettlementLineSchema,
+} from "./schemas.js"
+
+describe("onboarding schemas", () => {
+  it("accepts a minimal onboarding template", () => {
+    expect(
+      CreateChecklistTemplateSchema.parse({
+        type: "ONBOARDING",
+        nameEn: "Onboarding checklist",
+        nameAr: "قائمة تعيين",
+      })
+    ).toMatchObject({ type: "ONBOARDING", isActive: undefined })
+  })
+
+  it("rejects a template with an empty name", () => {
+    expect(() =>
+      CreateChecklistTemplateSchema.parse({
+        type: "ONBOARDING",
+        nameEn: "",
+        nameAr: "قائمة تعيين",
+      })
+    ).toThrow()
+  })
+
+  it("rejects an update that sends no field", () => {
+    expect(() => UpdateChecklistTemplateSchema.parse({})).toThrow()
+  })
+
+  it("accepts a template item with a zero due offset", () => {
+    expect(
+      CreateChecklistTemplateItemSchema.parse({
+        titleEn: "Hand over laptop",
+        titleAr: "تسليم جهاز",
+        ownerRole: "IT",
+        dueOffsetDays: 0,
+      })
+    ).toMatchObject({ ownerRole: "IT", dueOffsetDays: 0 })
+  })
+
+  it("rejects a negative due offset", () => {
+    expect(() =>
+      CreateChecklistTemplateItemSchema.parse({
+        titleEn: "Hand over laptop",
+        titleAr: "تسليم جهاز",
+        ownerRole: "IT",
+        dueOffsetDays: -1,
+      })
+    ).toThrow()
+  })
+
+  it("accepts an instance with only template and employee", () => {
+    expect(
+      CreateChecklistInstanceSchema.parse({
+        templateId: "00000000-0000-4000-8000-000000000001",
+        employeeId: "00000000-0000-4000-8000-000000000002",
+      })
+    ).toMatchObject({ startDate: undefined, dueDate: undefined })
+  })
+
+  it("rejects an invalid start date", () => {
+    expect(() =>
+      CreateChecklistInstanceSchema.parse({
+        templateId: "00000000-0000-4000-8000-000000000001",
+        employeeId: "00000000-0000-4000-8000-000000000002",
+        startDate: "2026-13-40",
+      })
+    ).toThrow()
+  })
+
+  it("accepts a settlement for an employee id", () => {
+    expect(
+      CreateFinalSettlementSchema.parse({
+        employeeId: "00000000-0000-4000-8000-000000000002",
+      })
+    ).toMatchObject({
+      employeeId: "00000000-0000-4000-8000-000000000002",
+    })
+  })
+
+  it("accepts a leave payout line with days and a reviewer amount", () => {
+    expect(
+      CreateFinalSettlementLineSchema.parse({
+        kind: "LEAVE_PAYOUT",
+        sourceType: "LEAVE_TYPE",
+        sourceId: "00000000-0000-4000-8000-000000000003",
+        label: "Unused annual leave",
+        amountMinor: "120000",
+        balanceHalfUnits: 10,
+      })
+    ).toMatchObject({ kind: "LEAVE_PAYOUT", balanceHalfUnits: 10 })
+  })
+
+  it("accepts a negative recovery amount at the schema layer (the service enforces the sign and the cap)", () => {
+    expect(
+      CreateFinalSettlementLineSchema.parse({
+        kind: "LOAN_RECOVERY",
+        label: "Outstanding loan",
+        amountMinor: "-50000",
+      })
+    ).toMatchObject({ amountMinor: "-50000" })
+  })
+
+  it("rejects a non-integer amount", () => {
+    expect(() =>
+      CreateFinalSettlementLineSchema.parse({
+        kind: "OTHER_EARNING",
+        label: "Bonus",
+        amountMinor: "12.5",
+      })
+    ).toThrow()
+  })
+
+  it("rejects a line update that sends no field", () => {
+    expect(() => UpdateFinalSettlementLineSchema.parse({})).toThrow()
+  })
+})

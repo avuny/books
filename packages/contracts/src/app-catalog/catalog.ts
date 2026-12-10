@@ -73,6 +73,8 @@ const APP_MODULE_DETAILS: Readonly<Record<string, AppModuleDetails>> = {
   "people.positions": d("general.positions", "Job positions employees can hold.", "المناصب الوظيفية التي يشغلها الموظفون."),
   "people.recruitment": d("general.recruitment", "Job openings and the hiring pipeline.", "الشواغر الوظيفية ومسار التوظيف."),
   "people.applicants": d("general.applicants", "Applicants and their applications.", "المتقدمون وطلبات توظيفهم."),
+  "people.checklists": d("general.checklists", "Onboarding and offboarding checklists.", "قوائم مهام التعيين والإنهاء."),
+  "people.settlements": d("general.settlements", "Final settlements for leaving employees.", "المستحقات النهائية للموظفين المنتهين."),
   "people.attendance": d("general.attendance", "Daily attendance records.", "سجلات الحضور اليومية."),
   "people.shifts": d("general.shifts", "Work shifts and schedules.", "الورديات وجداول العمل."),
   "people.holidays": d("general.holidays", "Holiday calendar used by leave and attendance.", "تقويم العطلات المستخدم في الإجازات والحضور."),

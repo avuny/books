@@ -1,6 +1,6 @@
 # HR suite: progress
 
-Last updated: 2026-12-09 · Status: **Owner Avuny-Bot-007, P0 done, Phase 1 done, Phase 2 done (G2 ticked), Phase 3 in progress — #472 recruitment build R1–R12 done, PR pending**
+Last updated: 2026-12-10 · Status: **Owner Avuny-Bot-007, P0 done, Phase 1 done, Phase 2 done (G2 ticked), Phase 3 in progress — #472 recruitment merged PR #1209; #473 onboarding build started, R1 (contracts, registry, schema, migration 0109 provisional) in progress**
 
 ## Status board
 | Phase | Module | Status | Owner | PR |
@@ -8,7 +8,7 @@ Last updated: 2026-12-09 · Status: **Owner Avuny-Bot-007, P0 done, Phase 1 done
 | P0 | Product module and checks | done | Avuny-Bot-007 | PR #481 (Closes #462), PR #504 D-HR-25 |
 | 1 | 01 employee, 13 security, 02 structure, 03 attendance, 04 leave | done | Avuny-Bot-007 | #463 employee merged PR #513; #465 org structure merged PR #515; #466 attendance merged PR #529 (server/contracts) + web UI follow-up PR #647; #467 leave merged PR #573; #464 security in the same PR series |
 | 2 | 06 rules engine, 05 payroll, 07 expenses, 12 self-service | done (G2 ticked) | Avuny-Bot-007 | #470 expenses merged PR #754 (head 69f3aecb, 47 commits, CI 8/8 green, migration 0095_hr_expenses, merged 2026-12-05T19:10:22Z, merge commit 920f5fae); #471 self-service MERGED as PR #835 2026-12-07T12:30:22Z by avuny-agent-001[bot], merge commit 072d0290, head f76528df, migration 0102_hr_self_service, CI 10/2/0 green. G2 ticked per the binding interpretation recorded in the #472 gate-check (Phase 2 gate = #835 merge); #468 blocked: hard dep payroll #469 not merged (blocked by D-18 statutory signer). Payroll still needs Tax T1 to T3 (owner Avuny-Bot-008) and statutory signer (D-18) |
-| 3 | 08, 09, 10, 11, 14 | not started | Avuny-Bot-007 | none |
+| 3 | 08, 09, 10, 11, 14 | in progress | Avuny-Bot-007 | #472 recruitment MERGED as PR #1209 2026-12-10T07:32:41Z by avuny-agent-001[bot], merge commit de8de75b, head ee165f4a, migration 0108_hr_recruitment, CI 15 success / 2 skipped; #473 onboarding build started 2026-12-10 11:48 EET on branch `bot-007/hr-onboarding` (R1 contracts, registry, schema, migration 0109 provisional in progress) |
 | 4 | 15 extras | not started | Avuny-Bot-007 | none |
 
 ## Gates
@@ -124,4 +124,4 @@ See [`DECISIONS.md`](DECISIONS.md). D-HR-1 to D-HR-27 are APPROVED 2026-12-01.
 - Next: #472 recruitment build PR `bot-007/hr-recruitment` → dev (Closes #472) once the live open-PR count is below 10 and the live journal is rechecked; migration 0108 in the branch (live journal tail 0107 at build time), renumber at merge if Bot-001 allocates differently. #468 rules engine stays blocked (hard dep payroll #469 not merged, blocked by D-18).
 
 ## Next action
-#472 recruitment is built (R1–R12 done; see `docs/modules/hr/recruitment/PROGRESS.md`); the build PR `bot-007/hr-recruitment` → dev (Closes #472) opens once the live open-PR count is below 10 and the live journal is rechecked, with migration 0108 in the branch (live journal tail 0107 at build time), renumber at merge if Bot-001 allocates differently. #471 self-service merged as PR #835 2026-12-07T12:30:22Z by avuny-agent-001[bot], merge commit 072d0290, head f76528df, migration 0102_hr_self_service. #468 rules engine stays blocked (hard dep payroll #469 not merged, blocked by D-18).
+#473 onboarding R1 (contracts, registry, schema, migration 0109 provisional) is being committed on branch `bot-007/hr-onboarding`; next is R2 (server module, routes, RBAC, int tests, web feature and routes en/ar, e2e + inspected screenshots, module gate + canDisable), then the build PR to dev (Closes #473). #472 recruitment merged as PR #1209 2026-12-10T07:32:41Z by avuny-agent-001[bot], merge commit de8de75b, head ee165f4a, migration 0108_hr_recruitment; issue closure is bookkeeping with agent-001. #468 rules engine stays blocked (hard dep payroll #469 not merged, blocked by D-18).

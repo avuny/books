@@ -751,6 +751,62 @@ export const MODULES = {
     },
   },
 
+  // Onboarding and offboarding (HR 09, #473). The three registry
+  // resources are the complete surface (D-ONB-8): template items,
+  // instance items and asset handovers are nested rows managed through
+  // their parents, with no registry resource of their own. The
+  // template has no sidebar entry: it is edited as a tab on the
+  // checklists page. `complete_item`, `skip_item`, `reopen_item` and
+  // `cancel` are logged but not grantable (lifecycle via endpoints,
+  // never PATCH status). `review`, `approve` and `post` on the
+  // settlement are grantable; `read_sensitive` masks amounts in the
+  // list DTO (H7, D-ONB-1). Posting refuses until the accounting owner
+  // lands SALARIES_PAYABLE + the final_settlement event (D-ONB-2).
+  hr_checklist_template: {
+    product: "hr_onboarding",
+    actions: {
+      list: { permission: true },
+      ...CRUD,
+    },
+  },
+  hr_checklist_instance: {
+    product: "hr_onboarding",
+    sidebar: {
+      group: "hr",
+      icon: "list-checks",
+      path: "/hr/checklists",
+      label: { en: "Checklists", ar: "قوائم المهام" },
+      requiresModuleEnabled: true,
+    },
+    actions: {
+      list: { permission: true },
+      ...CRUD,
+      complete_item: { event: "item_completed" },
+      skip_item: { event: "item_skipped" },
+      reopen_item: { event: "item_reopened" },
+      cancel: { event: "cancelled" },
+    },
+  },
+  hr_final_settlement: {
+    product: "hr_onboarding",
+    sidebar: {
+      group: "hr",
+      icon: "receipt",
+      path: "/hr/settlements",
+      label: { en: "Final settlements", ar: "المستحقات النهائية" },
+      requiresModuleEnabled: true,
+    },
+    actions: {
+      list: { permission: true },
+      ...CRUD,
+      review: { permission: true, event: "reviewed" },
+      approve: { permission: true, event: "approved" },
+      post: { permission: true, event: "posted" },
+      read_sensitive: { permission: true },
+      read_all: { permission: true },
+    },
+  },
+
   // -- purchases -----------------------------------------------------------
   vendor: {
     product: "purchasing",
