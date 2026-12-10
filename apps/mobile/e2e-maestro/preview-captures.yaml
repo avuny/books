@@ -83,10 +83,13 @@ appId: com.avuny.books
 - takeScreenshot: en-light-07-more
 # Empty/error state: no notifications backend exists yet.
 - tapOn: "Home"
-# The bell carries testID "home-notifications-button", but the Android
-# hierarchy on this image exposes only its accessibility label ("Notifications"),
-# so the id selector never matches (run 48576761445).
-- tapOn: "Notifications"
+# The bell is at a fixed place in the dashboard header. Both its testID
+# (resource-id "home-notifications-button") and its label ("Notifications") are
+# in the uiautomator dump, but Maestro's query matched neither right after the
+# tab switch in runs 48576761445 and 48583394798, so the flow taps the header
+# position: bounds [923,163][1038,278] on a 1080x2400 screen.
+- tapOn:
+    point: "91%,9%"
 - takeScreenshot: en-light-08-notifications-empty
 - back
 
