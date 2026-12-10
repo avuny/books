@@ -1,0 +1,290 @@
+import { afterAll, beforeEach, describe, expect, it } from "vitest"
+import { and, asc, eq } from "@avuny/db"
+import {
+  APP_MODULE_CATALOG,
+  APP_WIDGET_CATALOG,
+} from "@avuny/contracts/app-catalog"
+import { PLATFORM_AUDIT_ACTIONS } from "@avuny/contracts/platform-admin"
+import {
+  appCatalogSnapshotModules,
+  appCatalogSnapshots,
+  appCatalogSnapshotWidgets,
+  businessApplicationVersionModules,
+  businessApplicationVersions,
+  platformAdmins,
+  platformAuditEvents,
+  type PlatformAdmin,
+} from "@avuny/db"
+import { db } from "../../db.js"
+import { resetPlatformTables } from "../../test-support/database.js"
+import {
+  createApplication,
+  publishVersion,
+  revertVersion,
+  upsertDraftMode,
+} from "./platform-business-application.service.js"
+
+/**
+ * Issue #733, the revert gap recorded in PROGRESS.md (Verification log, P2 row):
+ * rolling back to an older published version clones that version into a new draft
+ * and publishes it as the next number (SPEC 6.3). Published history is never
+ * mutated or renumbered.
+ */
+const ctx = { ipAddress: "127.0.0.1" } as never
+const run = Date.now().toString(36)
+
+const seedCurrentSnapshot = async () => {
+  await db
+    .update(appCatalogSnapshots)
+    .set({ isCurrent: false })
+    .where(eq(appCatalogSnapshots.isCurrent, true))
+  const [snap] = await db
+    .insert(appCatalogSnapshots)
+    .values({
+      version: `ba-revert-${run}-${Math.random().toString(36).slice(2)}`,
+      moduleCount: APP_MODULE_CATALOG.length,
+      widgetCount: APP_WIDGET_CATALOG.length,
+      isCurrent: true,
+    })
+    .returning()
+  await db.insert(appCatalogSnapshotModules).values(
+    APP_MODULE_CATALOG.map((m) => ({
+      snapshotId: snap!.id,
+      key: m.key,
+      status: m.status === "retired" ? "retired" : "released",
+      entry: m,
+    }))
+  )
+  await db.insert(appCatalogSnapshotWidgets).values(
+    APP_WIDGET_CATALOG.map((w) => ({
+      snapshotId: snap!.id,
+      key: w.key,
+      status: w.status === "retired" ? "retired" : "released",
+      entry: w,
+    }))
+  )
+  return snap!
+}
+
+const makeAdmin = async () => {
+  const [admin] = await db
+    .insert(platformAdmins)
+    .values({
+      email: `ba-revert-${Date.now()}@avuny.dev`,
+      name: "BA Revert Admin",
+      passwordHash: "x",
+      status: "invited",
+    })
+    .returning()
+  return admin!
+}
+
+const makeApp = async (admin: PlatformAdmin, key: string) => {
+  const created = await createApplication(
+    db,
+    admin,
+    {
+      key,
+      label: { en: "Revert App", ar: "تطبيق" },
+      description: { en: "Revert application", ar: "تطبيق" },
+      icon: "app-ledger",
+    },
+    ctx
+  )
+  if (!created.success) throw new Error("createApplication failed")
+  return created.data
+}
+
+const addMode = async (admin: PlatformAdmin, applicationId: string, en: string) => {
+  const r = await upsertDraftMode(
+    db,
+    admin,
+    applicationId,
+    "main",
+    {
+      label: { en, ar: "رئيسي" },
+      icon: "mode-main",
+      order: 0,
+      layout: "standard",
+      isDefault: true,
+    },
+    ctx
+  )
+  if (!r.success) throw new Error("upsertDraftMode failed")
+  return r.data.version
+}
+
+const publishedVersions = (applicationId: string) =>
+  db
+    .select()
+    .from(businessApplicationVersions)
+    .where(
+      and(
+        eq(businessApplicationVersions.applicationId, applicationId),
+        eq(businessApplicationVersions.status, "published")
+      )
+    )
+    .orderBy(asc(businessApplicationVersions.versionNumber))
+
+const moduleKeysOf = async (versionId: string) =>
+  (
+    await db
+      .select()
+      .from(businessApplicationVersionModules)
+      .where(eq(businessApplicationVersionModules.versionId, versionId))
+  )
+    .map((r) => r.moduleKey)
+    .sort()
+
+describe("business application version revert (integration)", () => {
+  let previousCurrent: string | undefined
+  beforeEach(async () => {
+    await resetPlatformTables(db)
+    previousCurrent ??= (
+      await db
+        .select()
+        .from(appCatalogSnapshots)
+        .where(eq(appCatalogSnapshots.isCurrent, true))
+    )[0]?.id
+    await seedCurrentSnapshot()
+  })
+
+  afterAll(async () => {
+    await db
+      .update(appCatalogSnapshots)
+      .set({ isCurrent: false })
+      .where(eq(appCatalogSnapshots.isCurrent, true))
+    if (previousCurrent)
+      await db
+        .update(appCatalogSnapshots)
+        .set({ isCurrent: true })
+        .where(eq(appCatalogSnapshots.id, previousCurrent))
+  })
+
+  it("clones the chosen published version into a draft, then publishes it as the next number", async () => {
+    const admin = await makeAdmin()
+    const app = await makeApp(admin, `revert-app-${run}`)
+
+    // v1: one mode.
+    const draft1 = await addMode(admin, app.application.id, "Main")
+    const v1 = await publishVersion(
+      db,
+      admin,
+      app.application.id,
+      draft1.id,
+      { reason: "v1" },
+      ctx
+    )
+    if (!v1.success) throw new Error("publish v1 failed")
+    expect(v1.data.version.versionNumber).toBe(1)
+
+    // v2: the editor clones v1 into a draft, the label changes, it is published.
+    const draft2 = await addMode(admin, app.application.id, "Main renamed")
+    const v2 = await publishVersion(
+      db,
+      admin,
+      app.application.id,
+      draft2.id,
+      { reason: "v2" },
+      ctx
+    )
+    if (!v2.success) throw new Error("publish v2 failed")
+    expect(v2.data.version.versionNumber).toBe(2)
+
+    // Revert to v1 (SPEC 6.3): a DRAFT carrying v1's composition, nothing published yet.
+    const reverted = await revertVersion(
+      db,
+      admin,
+      app.application.id,
+      v1.data.version.id,
+      { reason: "back to v1" },
+      ctx
+    )
+    if (!reverted.success) throw new Error(`revert failed: ${reverted.msg}`)
+    expect(reverted.data.version.status).toBe("draft")
+    expect(reverted.data.version.versionNumber).toBeNull()
+    // History is untouched: still exactly v1 and v2, unedited.
+    const afterRevert = await publishedVersions(app.application.id)
+    expect(afterRevert.map((v) => v.versionNumber)).toEqual([1, 2])
+    expect(afterRevert[0]?.id).toBe(v1.data.version.id)
+    expect(afterRevert[1]?.id).toBe(v2.data.version.id)
+    // The draft carries v1's composition, not v2's.
+    expect(await moduleKeysOf(reverted.data.version.id)).toEqual(
+      await moduleKeysOf(v1.data.version.id)
+    )
+    // The audit names the revert and the version it came from.
+    const audits = await db
+      .select()
+      .from(platformAuditEvents)
+      .where(
+        eq(platformAuditEvents.action, PLATFORM_AUDIT_ACTIONS.BA_VERSION_REVERTED)
+      )
+    expect(audits).toHaveLength(1)
+    expect(audits[0]?.resourceId).toBe(reverted.data.version.id)
+
+    // Publishing that draft is the ordinary publish path: next number, v1's composition.
+    const published = await publishVersion(
+      db,
+      admin,
+      app.application.id,
+      reverted.data.version.id,
+      { reason: "back to v1" },
+      ctx
+    )
+    if (!published.success)
+      throw new Error(`publish after revert failed: ${published.msg}`)
+    expect(published.data.version.versionNumber).toBe(3)
+    expect(published.data.version.status).toBe("published")
+    expect(published.data.version.modes[0]?.label.en).toBe("Main")
+    expect(
+      (await publishedVersions(app.application.id)).map((v) => v.versionNumber)
+    ).toEqual([1, 2, 3])
+  })
+
+  it("refuses a source that is not published", async () => {
+    const admin = await makeAdmin()
+    const app = await makeApp(admin, `revert-draft-${run}`)
+    const draft = await addMode(admin, app.application.id, "Main")
+
+    const result = await revertVersion(
+      db,
+      admin,
+      app.application.id,
+      draft.id,
+      { reason: "no" },
+      ctx
+    )
+    expect(result.success).toBe(false)
+    if (result.success) return
+    expect(result.error).toBe("REVERT_SOURCE_NOT_PUBLISHED")
+  })
+
+  it("refuses to revert while a draft is open", async () => {
+    const admin = await makeAdmin()
+    const app = await makeApp(admin, `revert-open-${run}`)
+    const draft1 = await addMode(admin, app.application.id, "Main")
+    const v1 = await publishVersion(
+      db,
+      admin,
+      app.application.id,
+      draft1.id,
+      { reason: "v1" },
+      ctx
+    )
+    if (!v1.success) throw new Error("publish v1 failed")
+    // Opening the editor clones v1 into a new draft.
+    await addMode(admin, app.application.id, "Main again")
+
+    const result = await revertVersion(
+      db,
+      admin,
+      app.application.id,
+      v1.data.version.id,
+      { reason: "back" },
+      ctx
+    )
+    expect(result.success).toBe(false)
+    if (result.success) return
+    expect(result.error).toBe("DRAFT_EXISTS")
+  })
+})

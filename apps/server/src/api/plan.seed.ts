@@ -24,6 +24,7 @@ import {
   subscriptions,
   warehouses,
   type Database,
+  type Tx,
 } from "@avuny/db"
 
 export interface SyncSystemPlansSummary {
@@ -156,8 +157,11 @@ export async function syncSystemPlans(
  * Idempotent: a second run finds the flag and returns `repaired: null`.
  */
 export async function backfillDefaultPlan(
-  db: Database
+  // A transaction works too, so a caller that must not publish the repair can roll it back.
+  handle: Database | Tx
 ): Promise<{ repaired: string | null }> {
+  // A transaction is a database to every statement below; the cast only settles the union.
+  const db = handle as Database
   const [existing] = await db
     .select({ code: plans.code })
     .from(plans)

@@ -46,6 +46,8 @@ export const PLATFORM_BUSINESS_APPLICATION_ROUTE_ACCESS: Record<
     "publish:platform-business-application",
   "POST /platform-business-applications/{applicationId}/versions/{versionId}/retire":
     "retire:platform-business-application",
+  "POST /platform-business-applications/{applicationId}/versions/{versionId}/revert":
+    "publish:platform-business-application",
   "GET /platform-organizations/{organizationId}/business-applications":
     "read:platform-business-application",
   "PUT /platform-organizations/{organizationId}/business-applications/{applicationId}":

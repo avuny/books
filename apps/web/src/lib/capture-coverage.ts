@@ -24,11 +24,11 @@ export const routesFrom = (source: string): string[] => {
   return unique.sort()
 }
 
-/** The capture list: one `path: (orgId: string) => \`...\`` per screen, plus the exemptions. */
+/** The capture list: one `path: ({ orgId }) => \`...\`` per screen, plus the exemptions. */
 export const capturesFrom = (source: string): { screens: string[]; exemptions: string[] } => {
-  const screens = [...source.matchAll(/path: \(orgId: string\) => `([^`]*)`/g)].map((m) =>
-    normalizeRoute(m[1]!.replace(/\$\{orgId\}/g, "$orgId"))
-  )
+  const screens = [
+    ...source.matchAll(/path: \((?:\{[^}]*\}|orgId: string)\) =>\s*`([^`]*)`/g),
+  ].map((m) => normalizeRoute(m[1]!.replace(/\$\{([A-Za-z]+)(?:\.[A-Za-z]+)?\}/g, "$$$1")))
   const exemptions = [...source.matchAll(/prefix: "([^"]+)"/g)].map((m) => normalizeRoute(m[1]!))
   if (screens.length === 0)
     throw new Error("read no screens from the capture list: its shape changed, fix this check")

@@ -1,4 +1,8 @@
 import type { APIRequestContext } from "@playwright/test"
+import {
+  SITE_SETTINGS_DEFAULTS,
+  type SiteSettingsDocument,
+} from "@avuny/contracts/platform-admin"
 
 /**
  * The API is its own origin in the capture environment, so the seeds talk to it rather than to the
@@ -25,11 +29,16 @@ export const CAPTURE_API_URL = process.env.PLATFORM_API_URL ?? "http://localhost
 const FIXTURE_PHONE = "+20 000 000 0000"
 
 /**
- * The settings document the settings screen reads. Both locales carry text because these are content
- * fields for a bilingual product, even though the admin app itself is English only (Q22).
+ * The settings document the settings screen reads, built from the contract defaults the way the
+ * block seeds build from `SITE_BLOCK_DEFAULTS`: start from `SITE_SETTINGS_DEFAULTS` and override
+ * only the fields the captured screen reads. A field the contract gains flows in from the defaults
+ * instead of invalidating a hand-written copy, and the `SiteSettingsDocument` annotation makes a
+ * removed overridden field a type error here rather than a refused seed PUT in the capture job.
+ * Both locales carry text because these are content fields for a bilingual product, even though
+ * the admin app itself is English only (Q22).
  */
-const SEED_SETTINGS = {
-  version: 1,
+const SEED_SETTINGS: SiteSettingsDocument = {
+  ...SITE_SETTINGS_DEFAULTS,
   brand: {
     name: { en: "Avuny", ar: "\u0623\u0641\u0648\u0646\u064a" },
     tagline: {
@@ -74,7 +83,7 @@ const SEED_SETTINGS = {
     },
     ogImageUrl: null,
   },
-} as const
+}
 
 /**
  * The new-organization defaults (#1088). Stored so the settings screen is photographed holding

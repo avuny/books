@@ -1,6 +1,6 @@
 {
   "shards": 4,
-  "note": "Per-file integration durations in seconds, from the vitest run on run 48152045116 (job 147781431241, 105 files, 2,296 s of test time). Refresh with scripts/int-shard-plan.mjs --write. The four files added after that run carry the median as a placeholder until the next refresh.",
+  "note": "Per-file integration durations in seconds, from the vitest run on run 48152045116 (job 147781431241, 105 files, 2,296 s of test time). Refresh with scripts/int-shard-plan.mjs --write. Files added after that run carry the median as a placeholder until the next refresh.",
   "durations": {
     "src/api/access-gate.int.test.ts": 10.2,
     "src/api/billing.gateway.int.test.ts": 7.1,
@@ -26,6 +26,7 @@
     "src/api/modules/attendance/attendance.routes.int.test.ts": 66.5,
     "src/api/modules/bill-of-materials/bill-of-materials.routes.int.test.ts": 32.0,
     "src/api/modules/business-applications/app-catalog.seed.int.test.ts": 6.6,
+    "src/api/modules/business-applications/general-business.seed.int.test.ts": 10.2,
     "src/api/modules/campaign/campaign.routes.int.test.ts": 89.9,
     "src/api/modules/customer-payment/customer-payment.routes.int.test.ts": 8.6,
     "src/api/modules/dashboard/dashboard.activity.int.test.ts": 5.0,
@@ -88,6 +89,7 @@
     "src/api/modules/pos-sale/pos-sale.setup.int.test.ts": 4.3,
     "src/api/modules/purchase-order/purchase-order.routes.int.test.ts": 7.8,
     "src/api/modules/purchase-return/purchase-return.int.test.ts": 58.8,
+    "src/api/modules/recruitment/recruitment.routes.int.test.ts": 10.2,
     "src/api/modules/sales-delivery/sales-delivery.allocation.int.test.ts": 11.7,
     "src/api/modules/sales-order/sales-order.routes.int.test.ts": 8.3,
     "src/api/modules/sales-return/sales-return.routes.int.test.ts": 226.2,
@@ -111,6 +113,7 @@
     "src/api/subscription-lifecycle.int.test.ts": 6.3,
     "src/api/subscription-start.int.test.ts": 13.1,
     "src/api/subscription-sweep.int.test.ts": 9.0,
-    "src/api/usage.int.test.ts": 4.0
+    "src/api/usage.int.test.ts": 4.0,
+    "src/api/modules/organization-user/pos-pin.routes.int.test.ts": 12.0
   }
 }

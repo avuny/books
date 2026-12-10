@@ -36,6 +36,8 @@ export type InventoryAdjustmentFormCopy = {
     zeroCostReason: FieldCopy
     zeroCostReasons: { value: string; label: string }[]
     systemQuantity: string
+    systemQuantityLocationTotal: string
+    batchRequired: string
     difference: string
     notes: FieldCopy
   }

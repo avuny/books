@@ -6,6 +6,7 @@ import {
   getViewerRoleId,
   inviteMember,
   registerAccount,
+  switchModuleOff,
   uniqueId,
   type Account,
 } from "../support/api.ts"
@@ -152,12 +153,10 @@ async function terminateEmployee(
   )
 }
 
-// BLOCKED on hr_core entitlement: no system plan includes `module.hr_core`
-// and no endpoint enables a module per-org, so every `createEmployee`
-// arrange below answers 403 HR_EMPLOYEE_MODULE_DISABLED. The module-disabled journey
-// runs as a normal test; the rest are `test.fixme` with this reason. Remove
-// the `.fixme` once hr_core is entitled (a fixme test that passes fails the
-// suite, which is the tripwire that the flag must come off).
+// The e2e default plan includes HR (apps/server/src/api/test-support/database.ts), so the
+// module-disabled journey switches `hr_core` off itself instead of inheriting an organization
+// whose plan lacks it; every `createEmployee` arrange below still answers
+// HR_EMPLOYEE_MODULE_DISABLED. The rest are `test.fixme` on their own arrange, not on entitlement.
 
 test.describe("hr employees (real browser, real API, real database)", () => {
   test("with HR disabled the sidebar has no Employees entry, the list is empty, and create is rejected", async ({
@@ -166,6 +165,7 @@ test.describe("hr employees (real browser, real API, real database)", () => {
     request,
   }) => {
     const org = await createOrganization(request, account)
+    await switchModuleOff(request, account, org.id, "hr_core")
 
     await page.goto(`/organization/${org.id}/hr/employees`)
     await expect(

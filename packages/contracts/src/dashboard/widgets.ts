@@ -40,10 +40,6 @@ const anyWith = (
   keys: PermissionKey[],
   extra: PermissionKey[]
 ): DashboardWidgetAccess => ({ mode: "any", keys, extra })
-const any = (...keys: PermissionKey[]): DashboardWidgetAccess => ({
-  mode: "any",
-  keys,
-})
 
 /**
  * Single source for the server filter, the OpenAPI enum and the web renderer (SPEC 5.2).
@@ -55,6 +51,9 @@ export const DASHBOARD_WIDGETS: readonly DashboardWidgetSpec[] = [
     id: "attention",
     // read:stock-movement alone never shows the widget; it only lets the below reorder row (which
     // composes item and stock) appear for a caller who also holds read:item.
+    // read_financial:accounting is an extra, never an access key: the widget stays visible to
+    // document readers, but the overdue rows' amounts are money (#1224) and the handler omits
+    // them for a caller without the grant.
     access: anyWith(
       [
         "read:sales-invoice",
@@ -65,68 +64,76 @@ export const DASHBOARD_WIDGETS: readonly DashboardWidgetSpec[] = [
         "read:item",
         "read:accounting",
       ],
-      ["read:stock-movement"]
+      ["read:stock-movement", "read_financial:accounting"]
     ),
     product: "core",
     size: "third",
   },
   {
     id: "income",
-    access: all("read:accounting"),
+    access: all("read_financial:accounting", "read:accounting"),
     product: "accounting",
     size: "kpi",
   },
   {
     id: "expenses",
-    access: all("read:accounting"),
+    access: all("read_financial:accounting", "read:accounting"),
     product: "accounting",
     size: "kpi",
   },
   {
     id: "net_profit",
-    access: all("read:accounting"),
+    access: all("read_financial:accounting", "read:accounting"),
     product: "accounting",
     size: "kpi",
   },
   {
     id: "cash_on_hand",
-    access: all("read:accounting"),
+    access: all("read_financial:accounting", "read:accounting"),
     product: "accounting",
     size: "kpi",
   },
   {
     id: "sales",
-    access: allWith(["read:sales-invoice"], ["read:sales-credit-note"]),
+    access: allWith(
+      ["read_financial:accounting", "read:sales-invoice"],
+      ["read:sales-credit-note"]
+    ),
     product: "sales",
     size: "kpi",
   },
   {
     id: "purchases",
-    access: all("read:vendor-bill"),
+    access: all("read_financial:accounting", "read:vendor-bill"),
     product: "purchasing",
     size: "kpi",
   },
   {
     id: "main_chart",
-    access: any("read:accounting", "read:sales-invoice", "read:vendor-bill"),
+    // The series may come from the ledger or from documents, but the figure itself is money:
+    // the financial grant decides whether the chart appears at all.
+    access: allWith(
+      ["read_financial:accounting"],
+      ["read:accounting", "read:sales-invoice", "read:vendor-bill"]
+    ),
     product: "core",
     size: "wide",
   },
   {
     id: "receivables",
-    access: all("read:sales-invoice"),
+    access: all("read_financial:accounting", "read:sales-invoice"),
     product: "sales",
     size: "third",
   },
   {
     id: "payables",
-    access: all("read:vendor-bill"),
+    access: all("read_financial:accounting", "read:vendor-bill"),
     product: "purchasing",
     size: "third",
   },
   {
     id: "cash_breakdown",
-    access: all("read:accounting"),
+    access: all("read_financial:accounting", "read:accounting"),
     product: "accounting",
     size: "half",
   },
@@ -138,19 +145,25 @@ export const DASHBOARD_WIDGETS: readonly DashboardWidgetSpec[] = [
   },
   {
     id: "stock_value",
-    access: all("read:accounting"),
+    access: all("read_financial:accounting", "read:accounting"),
     product: "accounting",
     size: "kpi",
   },
   {
     id: "recent_activity",
-    access: any(
-      "read:sales-invoice",
-      "read:vendor-bill",
-      "read:customer-payment",
-      "read:vendor-payment",
-      "read:purchase-receipt",
-      "read:sales-delivery"
+    // The rows stay visible to document readers, but the Amount column is money (#1224):
+    // read_financial:accounting is an extra, never an access key, so the handler can null the
+    // amounts for a caller without the grant while the documents themselves stay listed.
+    access: anyWith(
+      [
+        "read:sales-invoice",
+        "read:vendor-bill",
+        "read:customer-payment",
+        "read:vendor-payment",
+        "read:purchase-receipt",
+        "read:sales-delivery",
+      ],
+      ["read_financial:accounting"]
     ),
     product: "core",
     size: "third",

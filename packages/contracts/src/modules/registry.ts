@@ -146,6 +146,13 @@ export const MODULES = {
       join: { event: "joined" },
       change_username: { event: "username_changed" },
       change_roles: { event: "roles_changed" },
+      pos_pin_eligibility_changed: { event: "pos_pin_eligibility_changed" },
+      pos_pin_enrolled: { event: "pos_pin_enrolled" },
+      pos_pin_changed: { event: "pos_pin_changed" },
+      pos_pin_reset: { event: "pos_pin_reset" },
+      pos_pin_revoked: { event: "pos_pin_revoked" },
+      pos_pin_verification_failed: { event: "pos_pin_verification_failed" },
+      pos_pin_locked: { event: "pos_pin_locked" },
     },
   },
   organization_invitation: {
@@ -635,6 +642,115 @@ export const MODULES = {
     },
   },
 
+  // -- hr: recruitment -------------------------------------------------------
+  // Recruitment (HR-08, issue #472): job openings, applicants,
+  // applications, interviews (with feedback) and offers. `list` is a
+  // distinct action (lead precedent). Job openings and applicants get
+  // sidebar entries (NAV.md rows 16-17); applications, interviews and
+  // offers are tabs inside the applicant screen, so none of the three
+  // has a sidebar entry — but each has a MODULES entry of its own
+  // (hr_branch / hr_grade precedent), so their activity-log events can
+  // be typed and their permissions granted per resource. Sidebar icons
+  // are the builder's pick (REGISTRY.md / NAV.md name no icon for these
+  // two items, only the `users-round` group icon); `briefcase-business`
+  // and `user-search` are standard lucide names, not yet used in the
+  // repo — the web phase confirms the icons resolve. Openings and
+  // applicants are never deleted while they have dependent rows
+  // (TEST-PLAN.md delete rule): an opening with applications and an
+  // applicant with applications are refused (409), not cancelled.
+  // Offers: proposed terms are sensitive (H7 / D-REC-4):
+  // `read_sensitive` is grantable but never logged — the D-HR-21
+  // sensitive access log is not built (D-EMP-3). Offer approval follows
+  // H12 (D-REC-4): the actor who created the offer cannot approve it
+  // (HR_OFFER_SELF_APPROVAL, 403). Applications move only through
+  // `move` (D-REC-7): there is no generic status update, so the
+  // `update` action exists for the move/hire endpoints' events and the
+  // service logs `hr_application.updated` on a move. Feedback is
+  // visible only to listed interviewers or HR grants (D-REC-5) and
+  // never appears in list DTOs; it has no update or delete action
+  // (one row per interviewer per interview, history). `read_all`
+  // mirrors hr_leave_request (scope bypass, module 13). `export` on
+  // hr_applicant is the explicit export action (D-REC-11).
+  hr_job_opening: {
+    product: "hr_recruitment",
+    sidebar: {
+      group: "hr",
+      icon: "briefcase-business",
+      path: "/hr/recruitment",
+      label: { en: "Job openings", ar: "الوظائف الشاغرة" },
+      requiresModuleEnabled: true,
+    },
+    actions: {
+      list: { permission: true },
+      ...CRUD,
+      open: { event: "opened" },
+      hold: { event: "held" },
+      fill: { event: "filled" },
+      close: { event: "closed" },
+      read_all: { permission: true },
+    },
+  },
+  hr_applicant: {
+    product: "hr_recruitment",
+    sidebar: {
+      group: "hr",
+      icon: "user-search",
+      path: "/hr/applicants",
+      label: { en: "Applicants", ar: "المتقدمون" },
+      requiresModuleEnabled: true,
+    },
+    actions: {
+      list: { permission: true },
+      ...CRUD,
+      withdraw_consent: { permission: true, event: "consent_withdrawn" },
+      export: { permission: true, event: "exported" },
+      read_all: { permission: true },
+    },
+  },
+  hr_application: {
+    product: "hr_recruitment",
+    actions: {
+      list: { permission: true },
+      create: { permission: true, event: "created" },
+      read: { permission: true },
+      update: { permission: true, event: "updated" },
+      delete: { permission: true, event: "deleted" },
+      hire: { permission: true, event: "hired" },
+      read_all: { permission: true },
+    },
+  },
+  hr_interview: {
+    product: "hr_recruitment",
+    actions: {
+      list: { permission: true },
+      ...CRUD,
+      read_all: { permission: true },
+    },
+  },
+  hr_interview_feedback: {
+    product: "hr_recruitment",
+    actions: {
+      list: { permission: true },
+      create: { permission: true, event: "created" },
+      read: { permission: true },
+      read_all: { permission: true },
+    },
+  },
+  hr_offer: {
+    product: "hr_recruitment",
+    actions: {
+      list: { permission: true },
+      create: { permission: true, event: "created" },
+      read: { permission: true },
+      update: { permission: true, event: "updated" },
+      delete: { permission: true, event: "deleted" },
+      approve: { permission: true, event: "approved" },
+      record_outcome: { permission: true, event: "outcome_recorded" },
+      read_sensitive: { permission: true },
+      read_all: { permission: true },
+    },
+  },
+
   // -- purchases -----------------------------------------------------------
   vendor: {
     product: "purchasing",
@@ -1093,6 +1209,11 @@ export const MODULES = {
     actions: {
       create: { permission: true, event: "account_created" },
       read: { permission: true },
+      // Money figures on their own (#1182): income, expenses, profit, cash, receivables,
+      // payables, stock value. A distinct action on purpose, because RBAC matches the action
+      // token exactly (`tokenMatches` in role/rbac.ts), so `allow("*", "read")` does not cover
+      // it and a read-only role does not see the organization's money by default.
+      read_financial: { permission: true },
       update: { permission: true, event: "account_updated" },
       delete: { permission: true, event: "account_deleted" },
       change_mapping: { event: "mapping_changed" },

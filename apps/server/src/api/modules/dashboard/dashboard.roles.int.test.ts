@@ -4,11 +4,13 @@ import {
   DASHBOARD_WIDGETS,
   RoleErrorCode,
   parsePermissionKey,
+  type AccountMappingListResponse,
   type DashboardLayout,
   type PermissionKey,
 } from "@avuny/contracts"
 import { recomputeEntitlements } from "@avuny/entitlements"
 import { getPermissionChecker } from "../role/index.js"
+import { getAccountingService } from "../accounting/deps.js"
 import {
   organizationEntitlementOverrides,
   organizationModules,
@@ -16,6 +18,8 @@ import {
   organizationUsers,
   rolePermissions,
   roles,
+  salesInvoices,
+  salesOrders,
 } from "@avuny/db"
 import {
   createTestApp,
@@ -53,11 +57,13 @@ describe("dashboard role matrix (integration)", { timeout: 120_000 }, () => {
       .onConflictDoNothing()
   }
 
+  type MemberStatement =
+    | { key: PermissionKey; effect?: "allow" | "deny" }
+    /** A shape a PermissionKey cannot spell, such as the Viewer's `allow("*", "read")`. */
+    | { resource: string; action: string; effect?: "allow" | "deny"; resourceId?: string }
+
   /** A signed-in managed member whose only permissions are the given statements. */
-  const member = async (
-    orgId: string,
-    statements: { key: PermissionKey; effect?: "allow" | "deny" }[]
-  ) => {
+  const member = async (orgId: string, statements: MemberStatement[]) => {
     const user = await createUser(t.app)
     const [m] = await db
       .insert(organizationUsers)
@@ -72,7 +78,9 @@ describe("dashboard role matrix (integration)", { timeout: 120_000 }, () => {
         statements.map((s) => ({
           roleId: role!.id,
           effect: s.effect ?? "allow",
-          ...parsePermissionKey(s.key),
+          ...("key" in s
+            ? parsePermissionKey(s.key)
+            : { resource: s.resource, action: s.action, resourceId: s.resourceId ?? "*" }),
         })) as never
       )
     }
@@ -94,8 +102,13 @@ describe("dashboard role matrix (integration)", { timeout: 120_000 }, () => {
     expect(ownerIds).toContain("income")
     expect(ownerIds).toContain("sales")
 
-    // Sales reader: sales widgets, no ledger widgets (AC2).
-    const seller = await member(org.id, [{ key: "read:sales-invoice" }])
+    // Sales reader: sales widgets, no ledger widgets (AC2). The sales KPI is a money figure, so
+    // since #1182 it also needs the financial grant; the ledger tiles still need `read:accounting`,
+    // which this member does not hold.
+    const seller = await member(org.id, [
+      { key: "read:sales-invoice" },
+      { key: "read_financial:accounting" },
+    ])
     const sellerIds = await ids(seller)
     expect(sellerIds).toContain("sales")
     expect(sellerIds).not.toContain("income")
@@ -107,7 +120,10 @@ describe("dashboard role matrix (integration)", { timeout: 120_000 }, () => {
     expectOk(await seller.api.get(`${base}/widgets/sales`), 200)
 
     // Accountant: ledger widgets, no sales invoice widget (AC2).
-    const accountant = await member(org.id, [{ key: "read:accounting" }])
+    const accountant = await member(org.id, [
+      { key: "read:accounting" },
+      { key: "read_financial:accounting" },
+    ])
     const accountantIds = await ids(accountant)
     expect(accountantIds).toContain("income")
     expect(accountantIds).not.toContain("sales")
@@ -117,6 +133,32 @@ describe("dashboard role matrix (integration)", { timeout: 120_000 }, () => {
       RoleErrorCode.ROLE_PERMISSION_DENIED
     )
 
+    // Viewer (#1182): `allow("*", "read")` covers every read action, including `read:accounting`,
+    // and it must still not reach a money figure, because `read_financial` is its own action and
+    // RBAC compares the action token exactly. Everything that is not money must still appear.
+    const viewer = await member(org.id, [{ resource: "*", action: "read" }])
+    const viewerIds = await ids(viewer)
+    for (const money of [
+      "income",
+      "expenses",
+      "net_profit",
+      "cash_on_hand",
+      "cash_breakdown",
+      "stock_value",
+      "sales",
+      "receivables",
+      "purchases",
+      "payables",
+      "main_chart",
+    ]) {
+      expect(viewerIds, `Viewer must not see ${money}`).not.toContain(money)
+    }
+    expect(viewerIds).toContain("stock_snapshot")
+    expectFailure(
+      await viewer.api.get(`${base}/widgets/income`),
+      403,
+      RoleErrorCode.ROLE_PERMISSION_DENIED
+    )
     // A member with no statements: empty layout and every widget refused (AC6).
     const nobody = await member(org.id, [])
     expect(await ids(nobody)).toEqual([])
@@ -130,6 +172,7 @@ describe("dashboard role matrix (integration)", { timeout: 120_000 }, () => {
     const denied = await member(org.id, [
       { key: "read:accounting" },
       { key: "read:sales-invoice" },
+      { key: "read_financial:accounting" },
       { key: "read:accounting", effect: "deny" },
     ])
     const deniedIds = await ids(denied)
@@ -140,6 +183,110 @@ describe("dashboard role matrix (integration)", { timeout: 120_000 }, () => {
       403,
       RoleErrorCode.ROLE_PERMISSION_DENIED
     )
+  })
+
+  it("hides money figures inside document widgets from a Viewer, but shows them with the grant (#1224)", async () => {
+    const { owner, org } = await createUserWithOrganization(t.app)
+    await enable(org.id, "accounting")
+    await enable(org.id, "sales")
+    await enable(org.id, "purchasing")
+    await recomputeEntitlements(db, org.id, { cause: "dashboard_test" })
+    const base = `/dashboard/organizations/${org.id}`
+
+    const customer = expectOk(
+      await owner.api.post<{ id: string }>(
+        `/party/organizations/${org.id}/parties`,
+        {
+          json: {
+            partyType: "ORGANIZATION",
+            displayName: "Redaction Customer",
+            legalName: "Redaction Customer Ltd",
+            roles: ["CUSTOMER"],
+          },
+        }
+      ),
+      201
+    )
+    const [order] = await db
+      .insert(salesOrders)
+      .values({
+        orgId: org.id,
+        number: "SO-000001",
+        partyId: customer.id,
+        orderDate: "2020-01-01",
+        currency: org.defaultCurrency,
+      })
+      .returning()
+    // One posted invoice, long past due, so it is both the newest activity row and an
+    // overdue-receivables attention row. Direct insert, same shape as the W14 test.
+    await db.insert(salesInvoices).values({
+      orgId: org.id,
+      number: "INV-000001",
+      salesOrderId: order!.id,
+      partyId: customer.id,
+      customerNameSnapshot: "Redaction Customer Ltd",
+      invoiceDate: "2020-01-01",
+      dueDate: "2020-01-01",
+      currency: org.defaultCurrency,
+      subtotalAmount: 1000,
+      taxAmount: 100,
+      totalAmount: 1100,
+      status: "POSTED",
+      postedAt: new Date(Date.UTC(2020, 0, 1, 10, 1)),
+    })
+
+    type AttentionRows = { rows: { key: string; count: number; amount?: string; currency?: string }[] }
+    type ActivityRows = {
+      rows: { type: string; number: string; amount: string | null; currency: string | null }[]
+    }
+    const widgetRows = async <T>(u: { api: typeof owner.api }, id: string): Promise<T[]> => {
+      const widget = expectOk(
+        await u.api.get<{ id: string; scope: "organization"; data: { rows: T[] } }>(
+          `${base}/widgets/${id}`
+        ),
+        200
+      )
+      return widget.data.rows
+    }
+
+    // Viewer (#1182 shape): allow("*", "read") covers every document read, but read_financial
+    // is its own action, so the widgets stay in the layout while every money figure is gone.
+    const viewer = await member(org.id, [{ resource: "*", action: "read" }])
+    const viewerIds = expectOk(
+      await viewer.api.get<DashboardLayout>(`${base}/layout`),
+      200
+    ).widgets.map((w) => w.id)
+    expect(viewerIds).toContain("attention")
+    expect(viewerIds).toContain("recent_activity")
+
+    const viewerActivity = await widgetRows<ActivityRows["rows"][number]>(viewer, "recent_activity")
+    const viewerInvoice = viewerActivity.find((r) => r.number === "INV-000001")
+    expect(viewerInvoice).toBeDefined()
+    expect(viewerInvoice!.amount).toBeNull()
+    expect(viewerInvoice!.currency).toBeNull()
+    expect(viewerActivity.every((r) => r.amount === null)).toBe(true)
+
+    const viewerAttention = await widgetRows<AttentionRows["rows"][number]>(viewer, "attention")
+    expect(viewerAttention.every((r) => r.amount === undefined)).toBe(true)
+    expect(viewerAttention.every((r) => r.currency === undefined)).toBe(true)
+
+    // The same documents with the financial grant: the amounts are there, which also proves
+    // the arrange produced the overdue row instead of the assertions passing vacuously.
+    const granted = await member(org.id, [
+      { key: "read:sales-invoice" },
+      { key: "read_financial:accounting" },
+    ])
+    const grantedActivity = await widgetRows<ActivityRows["rows"][number]>(granted, "recent_activity")
+    expect(grantedActivity.find((r) => r.number === "INV-000001")).toMatchObject({
+      amount: "1100",
+      currency: org.defaultCurrency,
+    })
+    const grantedAttention = await widgetRows<AttentionRows["rows"][number]>(granted, "attention")
+    expect(grantedAttention.find((r) => r.key === "overdue_receivables")).toMatchObject({
+      count: 1,
+      amount: "1100",
+      currency: org.defaultCurrency,
+    })
   })
 
   it("keeps a member of one organization out of another, whatever their role there", async () => {
@@ -167,6 +314,8 @@ describe("dashboard role matrix (integration)", { timeout: 120_000 }, () => {
       { key: "read:sales-invoice" },
       { key: "read:sales-invoice", effect: "deny" },
       { key: "read:item" },
+      // Since #1182 the money figures need the financial grant as well as the ledger read.
+      { key: "read_financial:accounting" },
     ])
     const layout = expectOk(await mixed.api.get<DashboardLayout>(`${base}/layout`), 200).widgets.map((w) => w.id)
     // Reference: the old serial algorithm, run with the real checker for this member. A widget is
@@ -209,5 +358,64 @@ describe("dashboard role matrix (integration)", { timeout: 120_000 }, () => {
     expect(layout).not.toContain("sales")
     const order = DASHBOARD_WIDGETS.map((w) => w.id).filter((id) => layout.includes(id))
     expect(layout).toEqual(order)
+  })
+
+  it("refuses the money report endpoints without the financial grant, and serves them with it (#1182)", async () => {
+    // The widget layout is not the only door to a money figure. The reports the tiles read from are
+    // reachable directly, so the grant has to be enforced there too (owner decision, #1206 00:16).
+    const { owner, org } = await createUserWithOrganization(t.app)
+    await enable(org.id, "accounting")
+    await enable(org.id, "sales")
+    await enable(org.id, "purchasing")
+    await recomputeEntitlements(db, org.id, { cause: "dashboard_test" })
+    const chart = await db.transaction((tx) =>
+      getAccountingService().initializeChartOfAccounts(org.id, tx)
+    )
+    expect(chart.success).toBe(true)
+    const mappings = expectOk(
+      await owner.api.get<AccountMappingListResponse>(
+        `/accounting/organizations/${org.id}/account-mappings`
+      ),
+      200
+    )
+    const cash = mappings.items.find((i) => i.key === "CASH")?.accountId
+    expect(cash, "CASH mapping").toBeTruthy()
+
+    const reports: { path: string; query: Record<string, string> }[] = [
+      {
+        path: `/accounting/organizations/${org.id}/reports/profit-and-loss`,
+        query: { from: "2020-01-01", to: "2020-01-10" },
+      },
+      { path: `/accounting/organizations/${org.id}/reports/balance-sheet`, query: {} },
+      { path: `/accounting/organizations/${org.id}/reports/trial-balance`, query: {} },
+      {
+        path: `/accounting/organizations/${org.id}/reports/general-ledger`,
+        query: { accountId: cash! },
+      },
+      { path: `/salesInvoice/organizations/${org.id}/ar-reports/aging`, query: {} },
+      { path: `/vendorBill/organizations/${org.id}/ap-reports/aging`, query: {} },
+    ]
+    const options = (q: Record<string, string>) => (Object.keys(q).length ? { query: q } : undefined)
+
+    // A Viewer (`allow("*", "read")`) holds every read action, including `read:accounting`, so each
+    // of these endpoints would otherwise answer it with the organization's money.
+    const viewer = await member(org.id, [{ resource: "*", action: "read" }])
+    for (const r of reports) {
+      expectFailure(
+        await viewer.api.get(r.path, options(r.query)),
+        403,
+        RoleErrorCode.ROLE_PERMISSION_DENIED
+      )
+    }
+
+    // The same member plus the financial grant reads every one of them. The grant is the only
+    // difference between the two runs, so it is what the refusals above came from.
+    const reader = await member(org.id, [
+      { resource: "*", action: "read" },
+      { key: "read_financial:accounting" },
+    ])
+    for (const r of reports) {
+      expectOk(await reader.api.get(r.path, options(r.query)), 200)
+    }
   })
 })

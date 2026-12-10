@@ -73,6 +73,14 @@ export const envSchema = z
     OTP_RESEND_COOLDOWN: duration("60s"),
     OTP_MAX_SENDS_PER_HOUR: z.coerce.number().int().min(1).default(5),
     OTP_MAX_SENDS_PER_IP_PER_HOUR: z.coerce.number().int().min(1).default(20),
+    // Optional in the shape and required in production by assertProductionSecrets below: a POS PIN
+    // hashed without the server pepper would be weaker than the design says it is, so a deployed
+    // server must refuse to boot without it (#708 review ask). Development and test environments do
+    // not carry the secret, and the POS PIN path refuses loudly on its own when it is missing.
+    POS_PIN_PEPPER: z.string().min(32).optional(),
+    // Bumped by an operator when the pepper secret is rotated; stored with every hash so a rotated
+    // pepper reports itself instead of reading as a wrong PIN.
+    POS_PIN_PEPPER_VERSION: z.coerce.number().int().min(1).default(1),
 
     // Sign-in throttling
     SIGNIN_MAX_FAILURES_PER_IDENTIFIER: z.coerce
@@ -286,6 +294,25 @@ export function loadConfig(env: unknown) {
 }
 
 export type AppConfig = ReturnType<typeof loadConfig>
+
+/**
+ * A production deployment must not hash POS PINs without the server pepper (#708 review ask): the
+ * hash would be weaker than the design says it is, and every verification would fail later instead
+ * of at boot. Called from both entry points; test and development environments do not carry the
+ * secret, and the POS PIN path throws a named error if it is reached without one.
+ */
+export function assertProductionSecrets(
+  env: Record<string, string | undefined> = process.env
+): void {
+  // Read the raw environment on purpose: this runs at module load in both entry points, and going
+  // through the parsed config would validate the whole schema during the build-time OpenAPI
+  // generator, which has no runtime secrets (#708).
+  if (env.NODE_ENV === "production" && env.POS_PIN_PEPPER === undefined) {
+    throw new Error(
+      "POS_PIN_PEPPER must be set in production (at least 32 bytes): POS PIN credentials cannot be created or verified without it"
+    )
+  }
+}
 
 /**
  * Default configuration singleton.

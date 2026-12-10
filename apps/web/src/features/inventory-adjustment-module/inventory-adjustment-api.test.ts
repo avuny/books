@@ -1,8 +1,19 @@
-import { describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
+
+const api = vi.hoisted(() => ({
+  getInventoryAdjustmentSnapshot: vi.fn(),
+}))
+vi.mock("@/api", () => api)
+
 import {
+  fetchStockSnapshot,
   normalizeInventoryAdjustment,
   normalizeStatement,
 } from "./inventory-adjustment-api"
+
+beforeEach(() => {
+  vi.clearAllMocks()
+})
 
 describe("inventory-adjustment-api normalization", () => {
   it("normalizes permissions statement", () => {
@@ -75,6 +86,61 @@ describe("inventory-adjustment-api normalization", () => {
     })
   })
 
+  // #1198: the detail names its posting by source document, type and date. The normalizer is the
+  // one place the API payload becomes what the screen reads, so it must not drop those parts — the
+  // same mistake that made the screen fall back to printing a uuid in #1135.
+  const postedPayload = {
+    id: "adj-1",
+    number: "ADJ-000001",
+    date: "2026-11-20T00:00:00.000Z",
+    warehouseId: "wh-1",
+    reasonId: "rs-1",
+    status: "CONFIRMED",
+    stockMovementId: "a0000000-0000-4000-a000-000000000009",
+    stockMovement: {
+      type: "purchase",
+      postedAt: "2026-11-21T09:30:00.000Z",
+      sourceRef: "GRN-000042",
+    },
+    createdAt: "2026-11-20T00:00:00.000Z",
+    updatedAt: "2026-11-20T00:00:00.000Z",
+    lines: [],
+  }
+
+  it("keeps the movement's type, posted date and source document (#1198)", () => {
+    const normalized = normalizeInventoryAdjustment(postedPayload)
+    expect(normalized.stockMovement).toEqual({
+      type: "purchase",
+      postedAt: "2026-11-21T09:30:00.000Z",
+      sourceRef: "GRN-000042",
+    })
+  })
+
+  it("keeps a movement that has no source document (#1198)", () => {
+    const normalized = normalizeInventoryAdjustment({
+      ...postedPayload,
+      stockMovement: {
+        type: "adjustment",
+        postedAt: "2026-11-21T09:30:00.000Z",
+        sourceRef: null,
+      },
+    })
+    expect(normalized.stockMovement).toEqual({
+      type: "adjustment",
+      postedAt: "2026-11-21T09:30:00.000Z",
+      sourceRef: null,
+    })
+  })
+
+  it("reports no movement when the payload has none (#1198)", () => {
+    const normalized = normalizeInventoryAdjustment({
+      ...postedPayload,
+      stockMovementId: null,
+      stockMovement: null,
+    })
+    expect(normalized.stockMovement).toBeNull()
+  })
+
   it("normalizes adjustment header and lines", () => {
     const raw = {
       id: "adj-1",
@@ -107,5 +173,52 @@ describe("inventory-adjustment-api normalization", () => {
     expect(norm.lines[0]?.lineNo).toBe(1)
     expect(norm.lines[0]?.batchId).toBeNull()
     expect(norm.lines[0]?.snapshotToken).toBeNull()
+  })
+})
+
+describe("fetchStockSnapshot (#994)", () => {
+  it("returns the snapshot with batchRequired when the server flags it", async () => {
+    api.getInventoryAdjustmentSnapshot.mockResolvedValue({
+      data: {
+        itemId: "item-1",
+        locationId: "loc-1",
+        batchId: null,
+        batchRequired: true,
+        systemQuantityBase: "100.0000",
+        systemQuantitySelectedUnit: "100.0000",
+        snapshotToken: "token-1",
+      },
+    })
+
+    const snap = await fetchStockSnapshot("org-1", {
+      warehouseId: "wh-1",
+      itemId: "item-1",
+      locationId: "loc-1",
+      unitId: "unit-1",
+    })
+
+    expect(snap?.batchRequired).toBe(true)
+    expect(snap?.systemQuantitySelectedUnit).toBe("100.0000")
+    expect(snap?.batchId).toBeNull()
+    expect(api.getInventoryAdjustmentSnapshot).toHaveBeenCalledWith("org-1", {
+      warehouseId: "wh-1",
+      itemId: "item-1",
+      locationId: "loc-1",
+      unitId: "unit-1",
+      batchId: undefined,
+    })
+  })
+
+  it("returns null when the request fails", async () => {
+    api.getInventoryAdjustmentSnapshot.mockRejectedValue(new Error("boom"))
+
+    await expect(
+      fetchStockSnapshot("org-1", {
+        warehouseId: "wh-1",
+        itemId: "item-1",
+        locationId: "loc-1",
+        unitId: "unit-1",
+      })
+    ).resolves.toBeNull()
   })
 })

@@ -1,6 +1,6 @@
 {
   "shards": 6,
-  "note": "Per-spec e2e durations, seconds, from the Playwright JSON reports. Refresh with scripts/e2e-shard-plan.mjs --write.",
+  "note": "Per-spec e2e durations, seconds, from the Playwright JSON reports. Refresh with scripts/e2e-shard-plan.mjs --write. Specs added after that run carry the median as a placeholder until the next refresh.",
   "durations": {
     "e2e/specs/assembly-cost-type.e2e.ts": 143.7,
     "e2e/specs/assembly-order-reports.e2e.ts": 203.1,
@@ -54,16 +54,19 @@
     "e2e/specs/hr-expenses.e2e.ts": 165.3,
     "e2e/specs/hr-leave.e2e.ts": 128.5,
     "e2e/specs/hr-org-structure.e2e.ts": 10.2,
+    "e2e/specs/hr-recruitment.e2e.ts": 32.9,
     "e2e/specs/hr-self-service.e2e.ts": 261.2,
     "e2e/specs/item-create-unit-required.e2e.ts": 120.0,
     "e2e/specs/item-quantity-format.e2e.ts": 10.0,
     "e2e/specs/items-first-run.e2e.ts": 190.0,
+    "e2e/specs/module-locked-deep-link.e2e.ts": 30.0,
     "e2e/specs/organization.e2e.ts": 3.4,
     "e2e/specs/pos-omni-field.e2e.ts": 24.6,
     "e2e/specs/pos-omni-layouts.e2e.ts": 102.6,
     "e2e/specs/pos-price-lockdown.e2e.ts": 120.0,
     "e2e/specs/primary-hover.e2e.ts": 577.9,
     "e2e/specs/purchasing-tax.e2e.ts": 343.5,
+    "e2e/specs/query-error-states.e2e.ts": 150.0,
     "e2e/specs/sales-delivery.e2e.ts": 41.3,
     "e2e/specs/sales-invoice-create-action.e2e.ts": 12.0,
     "e2e/specs/sales-invoice-multi-delivery.e2e.ts": 56.7,
@@ -71,6 +74,7 @@
     "e2e/specs/sales-order-tax.e2e.ts": 196.8,
     "e2e/specs/tax.e2e.ts": 212.1,
     "e2e/specs/vendor-bill.e2e.ts": 23.8,
-    "e2e/specs/query-error-states.e2e.ts": 150.0
+    "e2e/specs/query-error-states.e2e.ts": 150.0,
+    "e2e/specs/inventory-adjustment-counted-quantity.e2e.ts": 45.0
   }
 }

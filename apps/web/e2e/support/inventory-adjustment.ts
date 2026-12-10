@@ -94,3 +94,33 @@ export async function seedAdjustmentWithDifference(
     countedQuantity,
   }
 }
+
+/**
+ * The same arrangement, confirmed through the real API so it has posted its stock movement and its
+ * journal entry.
+ *
+ * #1198 needs this: the details screen only shows a movement's label once the adjustment is
+ * confirmed, because an unposted adjustment has no movement to name. The posting carries the
+ * adjustment's own number as the movement's source reference, so the confirmed screen reads
+ * `<number> · Inventory Adjustment · <posted date>`, which is the string a reviewer has to see.
+ */
+export async function seedConfirmedAdjustmentWithDifference(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string,
+  countedQuantity = "45"
+): Promise<AdjustmentWithDifference> {
+  const adjustment = await seedAdjustmentWithDifference(
+    request,
+    account,
+    orgId,
+    countedQuantity
+  )
+  await call(
+    request,
+    account,
+    "POST",
+    `/inventoryAdjustment/organizations/${orgId}/inventory-adjustments/${adjustment.adjustmentId}/confirm`
+  )
+  return adjustment
+}

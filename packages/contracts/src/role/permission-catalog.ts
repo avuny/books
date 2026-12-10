@@ -1,5 +1,5 @@
 import { PERMISSION_WILDCARD } from "./constants.js"
-import { MODE_IDS, MODE_RETIRED_IDS } from "../modes/constants.js"
+import { MODE_ID_PATTERN } from "../modes/constants.js"
 import {
   MODULE_LIST,
   type Hyphenate,
@@ -100,10 +100,16 @@ export type StatementProblem = {
 }
 
 /**
- * Mode IDs a statement may name: the registered modes plus retired IDs, which stay recognised
- * as deprecated so their grants are not dropped before they are migrated (SPEC 4.2 rule 4).
+ * Which mode IDs a statement may name is organization data (#1192): the modes its assigned Business
+ * Applications carry. A caller that has loaded the catalog passes them in, so an id this build has
+ * never heard of is accepted for the organization that really has it. A caller that has not loaded
+ * one still gets the shape check below, which is what stops a malformed id from reaching the
+ * database. No list of mode ids is compiled here.
  */
-const KNOWN_MODE_IDS = new Set<string>([...MODE_IDS, ...MODE_RETIRED_IDS])
+export interface StatementValidationOptions {
+  /** Mode ids valid for this organization, normally `catalogModeIds(resolveOrganizationModeCatalog(...))`. */
+  knownModeIds?: Iterable<string>
+}
 
 /**
  * First statement that is not grantable, or null. Used by the API and by the seed script.
@@ -115,8 +121,11 @@ export function findInvalidStatement(
     resource: string
     action: string
     resourceId: string
-  }[]
+  }[],
+  options: StatementValidationOptions = {}
 ): StatementProblem | null {
+  const knownModeIds =
+    options.knownModeIds === undefined ? null : new Set(options.knownModeIds)
   for (const [index, s] of statements.entries()) {
     const entry = byResource.get(s.resource)
     if (s.resource !== PERMISSION_WILDCARD && !entry)
@@ -127,12 +136,13 @@ export function findInvalidStatement(
     if (!actionOk) return { index, reason: "unknown_action" }
     if (s.resourceId !== PERMISSION_WILDCARD && !entry?.scopable)
       return { index, reason: "resource_id_not_allowed" }
-    if (
-      s.resource === MODE_RESOURCE &&
-      s.resourceId !== PERMISSION_WILDCARD &&
-      !KNOWN_MODE_IDS.has(s.resourceId)
-    )
-      return { index, reason: "unknown_mode" }
+    if (s.resource === MODE_RESOURCE && s.resourceId !== PERMISSION_WILDCARD) {
+      const valid =
+        knownModeIds === null
+          ? MODE_ID_PATTERN.test(s.resourceId)
+          : knownModeIds.has(s.resourceId)
+      if (!valid) return { index, reason: "unknown_mode" }
+    }
   }
   return null
 }

@@ -4,6 +4,7 @@ import type { EffectivePermissions, PermissionStatement } from "@avuny/contracts
 import { createRoleService } from "./role.service.js"
 import type { PermissionResolver } from "./role.permissions.js"
 import type { RoleRepository } from "./role.repository.js"
+import type { OrganizationModeCatalogSource } from "../shared/organization-mode-catalog.source.js"
 
 vi.mock("../../db.js", () => ({ db: {} }))
 
@@ -31,6 +32,7 @@ const member = (o: Partial<OrganizationUser> = {}): OrganizationUser => ({
   type: "managed",
   username: "sara",
   isActive: true,
+  isPosPinEligible: false,
   lastAccessedAt: null,
   createdAt: NOW,
   updatedAt: NOW,
@@ -261,9 +263,35 @@ describe("roleService", () => {
       )
     })
 
+    const catalogWith = (...modeIds: string[]) =>
+      ({
+        catalog: async () => ({
+          entries: modeIds.map((modeId, index) => ({
+            applicationKey: "books",
+            versionId: "version-1",
+            versionNumber: 1,
+            isPrimary: index === 0,
+            applicationOrder: index + 1,
+            modeId,
+            labelEn: modeId,
+            labelAr: `ar:${modeId}`,
+            isDefault: index === 0,
+            order: index + 1,
+          })),
+          retiredModeIds: [],
+        }),
+      }) satisfies OrganizationModeCatalogSource
+
     it("accepts a scoped mode grant and a wildcard mode grant", async () => {
       t.repository.insertRole.mockResolvedValue({ ok: true, row: role() })
-      const res = await t.service.create("u-owner", "org-1", {
+      const withCatalog = createRoleService({
+        repository: t.repository as unknown as RoleRepository,
+        resolver: t.resolver as unknown as PermissionResolver,
+        features: t.features,
+        activityLog: t.activityLog,
+        catalog: catalogWith("inventory"),
+      })
+      const res = await withCatalog.create("u-owner", "org-1", {
         name: "Warehouse",
         permissions: [modeAllow("inventory"), modeAllow("*")],
       })
@@ -283,6 +311,108 @@ describe("roleService", () => {
       expect(res).toMatchObject({ success: false, error: "ROLE_INVALID_PERMISSION" })
       expect(JSON.stringify(res)).toContain("unknown_mode")
       expect(t.repository.insertRole).not.toHaveBeenCalled()
+    })
+
+    it("rejects a mode id this build knows when the organization has no application assigned (#1192)", async () => {
+      // No catalog source wired is the no-application case: an empty catalog, not a failed read.
+      const res = await t.service.create("u-owner", "org-1", {
+        name: "Ghost",
+        permissions: [modeAllow("inventory")],
+      })
+      expect(res).toMatchObject({ success: false, error: "ROLE_INVALID_PERMISSION" })
+      expect(JSON.stringify(res)).toContain("unknown_mode")
+      expect(t.repository.insertRole).not.toHaveBeenCalled()
+    })
+
+    it("falls back to this build's registry when the catalog read fails (#1192)", async () => {
+      t.repository.insertRole.mockResolvedValue({ ok: true, row: role() })
+      const withBrokenCatalog = createRoleService({
+        repository: t.repository as unknown as RoleRepository,
+        resolver: t.resolver as unknown as PermissionResolver,
+        features: t.features,
+        activityLog: t.activityLog,
+        catalog: {
+          catalog: async () => {
+            throw new Error("catalog read failed")
+          },
+        },
+      })
+      const res = await withBrokenCatalog.create("u-owner", "org-1", {
+        name: "Warehouse",
+        permissions: [modeAllow("inventory")],
+      })
+      expect(res).toMatchObject({ success: true })
+      expect(t.repository.insertRole).toHaveBeenCalled()
+    })
+
+    it("accepts a mode id that exists only in the organization's catalog (#1192)", async () => {
+      t.repository.insertRole.mockResolvedValue({ ok: true, row: role() })
+      const withCatalog = createRoleService({
+        repository: t.repository as unknown as RoleRepository,
+        resolver: t.resolver as unknown as PermissionResolver,
+        features: t.features,
+        activityLog: t.activityLog,
+        catalog: {
+          catalog: async () => ({
+            entries: [
+              {
+                applicationKey: "books",
+                versionId: "version-1",
+                versionNumber: 1,
+                isPrimary: true,
+                applicationOrder: 1,
+                modeId: "clinic-mode",
+                labelEn: "Clinic",
+                labelAr: "ar:Clinic",
+                isDefault: true,
+                order: 1,
+              },
+            ],
+            retiredModeIds: [],
+          }),
+        },
+      })
+      const res = await withCatalog.create("u-owner", "org-1", {
+        name: "Nurse",
+        permissions: [modeAllow("clinic-mode")],
+      })
+      expect(res).toMatchObject({ success: true })
+      expect(t.repository.insertRole).toHaveBeenCalled()
+    })
+
+    it("keeps a stored grant on a retired mode valid (#1192, SPEC 4.2 rule 4)", async () => {
+      t.repository.insertRole.mockResolvedValue({ ok: true, row: role() })
+      const withCatalog = createRoleService({
+        repository: t.repository as unknown as RoleRepository,
+        resolver: t.resolver as unknown as PermissionResolver,
+        features: t.features,
+        activityLog: t.activityLog,
+        catalog: {
+          catalog: async () => ({
+            entries: [
+              {
+                applicationKey: "books",
+                versionId: "version-1",
+                versionNumber: 2,
+                isPrimary: true,
+                applicationOrder: 1,
+                modeId: "sales",
+                labelEn: "Sales",
+                labelAr: "ar:Sales",
+                isDefault: true,
+                order: 1,
+              },
+            ],
+            // The mode is no longer offered, but the role still carries the grant from before.
+            retiredModeIds: ["pos"],
+          }),
+        },
+      })
+      const res = await withCatalog.create("u-owner", "org-1", {
+        name: "Cashier",
+        permissions: [modeAllow("sales"), modeAllow("pos")],
+      })
+      expect(res).toMatchObject({ success: true })
     })
 
     it("a member holding one mode cannot grant another mode", async () => {
