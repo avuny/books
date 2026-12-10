@@ -10,7 +10,7 @@
 # Home with dashboard widgets, More with the grouped launcher, one
 # list + one detail (Items → item detail), one empty/error state (the
 # notifications screen, which honestly reports that no notifications
-# backend exists yet), offline (cold start) — in en/ar, light/dark.
+# backend exists yet) — in en/ar, light/dark. Offline is not covered (see below).
 #
 # Selectors verified against the #439 tree (feat/mobile-redesign):
 # - Tab labels (en): Home, Items, Sales orders, Create, Purchases,
@@ -32,9 +32,10 @@
 #   switch to mirror. Language is not direction.
 # - The Create sheet close is a scrim tap (top of screen); the bottom-sheet
 #   component has no verified close-button testID.
-# - Offline frames are only taken after a cold start with airplane mode on and
-#   are named by what they show. Queued-write evidence (outbox surviving
-#   offline) is NOT covered: the sync engine has zero app call sites, so no
+# - Offline is NOT covered. A cold start offline lands on the sign-in scaffold
+#   because the preview session is injected from the dev server at startup
+#   (run 48647740347), and warm offline frames cannot prove the network was
+#   down. Queued-write evidence (outbox surviving offline) is also NOT covered: the sync engine has zero app call sites, so no
 #   write can be queued from the UI yet (see apps/mobile/docs/emulator-preview.md).
 appId: com.avuny.books
 ---
@@ -197,46 +198,3 @@ appId: com.avuny.books
     timeout: 60000
 - waitForAnimationToEnd
 - takeScreenshot: en-light-12-home-restored
-
-# ---------- Offline, with proof (last, so a failure here costs nothing above) ----------
-# Run 48605177789 labelled frames "offline" that were online: the in-session
-# list was served from the query cache. A frame counts as offline only if the
-# app, cold-started with airplane mode on, has to fetch and cannot. The Items
-# list has no local read path, so after a cold start offline it has nothing to
-# show unless the network works. The frame is named by what it shows.
-- toggleAirplaneMode
-- waitForAnimationToEnd
-- stopApp
-- launchApp
-- extendedWaitUntil:
-    visible: ".*Sales orders.*"
-    timeout: 60000
-- waitForAnimationToEnd
-- takeScreenshot: offline-cold-home
-- tapOn: "Items"
-- waitForAnimationToEnd
-- extendedWaitUntil:
-    visible: ".*Everything you buy, sell, store or assemble.*"
-    timeout: 30000
-- runFlow:
-    when:
-      visible: "Preview Notebook"
-    commands:
-      - takeScreenshot: offline-cold-items-STILL-SHOWS-DATA-NOT-OFFLINE
-- runFlow:
-    when:
-      notVisible: "Preview Notebook"
-    commands:
-      - takeScreenshot: offline-cold-items-NO-DATA
-- toggleAirplaneMode
-- waitForAnimationToEnd
-- stopApp
-- launchApp
-- extendedWaitUntil:
-    visible: ".*Sales orders.*"
-    timeout: 60000
-- tapOn: "Items"
-- extendedWaitUntil:
-    visible: "Preview Notebook"
-    timeout: 60000
-- takeScreenshot: online-again-items
