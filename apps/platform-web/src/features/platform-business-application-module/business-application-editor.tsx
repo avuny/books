@@ -8,6 +8,7 @@ import { Button } from "@workspace/ui/components/button"
 import { Input } from "@workspace/ui/components/input"
 import { Label } from "@workspace/ui/components/label"
 import { Spinner } from "@workspace/ui/components/spinner"
+import { Textarea } from "@workspace/ui/components/textarea"
 import {
   NativeSelect,
   NativeSelectOption,
@@ -23,6 +24,7 @@ import {
   usePlatformBaRemoveDraftMode,
   usePlatformBaRemoveDraftSection,
   usePlatformBaRetireVersion,
+  usePlatformBaRevertVersion,
   usePlatformBaSetDraftModules,
   usePlatformBaUnassignDraftModule,
   usePlatformBaUnassignDraftWidget,
@@ -35,6 +37,7 @@ import { useCurrentAdmin } from "../platform-auth-module"
 
 import { toCatalogModules, toCatalogWidgets } from "./catalog"
 import { activeModes, isValidKey, nextOrder } from "./composition"
+import { revertState } from "./revert"
 import { ModeCard, type ModeActions } from "./mode-card"
 import { ModuleAllowList } from "./module-allow-list"
 import { PublishPanel } from "./publish-panel"
@@ -150,6 +153,7 @@ export function BusinessApplicationEditor({ applicationId, onBack }: Props) {
   const canEdit = hasPermission("update:platform-business-application")
   const canPublish = hasPermission("publish:platform-business-application")
   const canRetire = hasPermission("retire:platform-business-application")
+  const canRevert = hasPermission("publish:platform-business-application")
 
   const appQuery = usePlatformBaGet(applicationId)
   const catalogQuery = usePlatformBaCatalog()
@@ -187,6 +191,8 @@ export function BusinessApplicationEditor({ applicationId, onBack }: Props) {
   const validate = usePlatformBaValidateVersion()
   const publish = usePlatformBaPublishVersion()
   const retireVersion = usePlatformBaRetireVersion()
+  const revertVersion = usePlatformBaRevertVersion()
+  const [revertReason, setRevertReason] = useState("")
 
   if (appQuery.isPending || !app) {
     return (
@@ -375,6 +381,66 @@ export function BusinessApplicationEditor({ applicationId, onBack }: Props) {
             {t("businessApplications.versions.retire")}
           </Button>
         )}
+        {shown?.status === "published" &&
+          (() => {
+            const revert = revertState(shown, {
+              draftOpen: !!draft,
+              canRevert,
+            })
+            return (
+              <div className="space-y-2">
+                {revert.allowed && (
+                  <Label htmlFor="ba-revert-reason">
+                    {t("businessApplications.versions.revertReason")}
+                  </Label>
+                )}
+                {revert.allowed && (
+                  <Textarea
+                    id="ba-revert-reason"
+                    rows={2}
+                    value={revertReason}
+                    onChange={(e) => setRevertReason(e.target.value)}
+                  />
+                )}
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={
+                    busy ||
+                    !revert.allowed ||
+                    revertReason.trim() === ""
+                  }
+                  onClick={async () => {
+                    const ok = await run(() =>
+                      revertVersion.mutateAsync({
+                        applicationId,
+                        versionId: shown.id,
+                        data: { reason: revertReason },
+                      })
+                    )
+                    if (ok) {
+                      setRevertReason("")
+                      setSelectedId(null)
+                    }
+                  }}
+                >
+                  {t("businessApplications.versions.revert", {
+                    number: shown.versionNumber,
+                  })}
+                </Button>
+                {!revert.allowed && (
+                  <p className="text-xs text-muted-foreground">
+                    {t(revert.reasonKey)}
+                  </p>
+                )}
+                {revert.allowed && revertReason.trim() === "" && (
+                  <p className="text-xs text-muted-foreground">
+                    {t("businessApplications.versions.revertNeedsReason")}
+                  </p>
+                )}
+              </div>
+            )
+          })()}
         {canEdit &&
           !draft &&
           app.application.status !== "retired" &&

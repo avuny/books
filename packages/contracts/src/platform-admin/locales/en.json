@@ -841,7 +841,13 @@
       "immutable": "Published versions are immutable. Start a draft to change them.",
       "startDraft": "Start a new draft",
       "retire": "Retire this version",
-      "draftNext": "Draft (becomes v{{number}})"
+      "draftNext": "Draft (becomes v{{number}})",
+      "revert": "Revert to v{{number}}",
+      "revertReason": "Why revert (recorded in the audit log)",
+      "revertNeedsPermission": "Reverting needs the publish permission.",
+      "revertBlockedByDraft": "Finish or discard the open draft first: a revert starts a new draft.",
+      "revertNeedsPublished": "Only a published version can be reverted to.",
+      "revertNeedsReason": "Enter a reason to enable the revert."
     },
     "allowList": {
       "title": "Module allow-list",

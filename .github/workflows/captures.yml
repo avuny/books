@@ -177,6 +177,14 @@ jobs:
         run: pnpm --filter @avuny/platform-server build
       - name: Reset the test database
         run: pnpm --filter @avuny/books-server test:db:reset
+
+      # The reset writes the schema and the migrations, not the reference data, and a Business
+      # Application version can only be published against a current app catalog snapshot. Without
+      # this the back office's Business Application screens have no published version to show at
+      # all: the editor capture failed on CATALOG_SNAPSHOT_MISSING before this step existed.
+      - name: Seed the reference data the back office screens read
+        run: pnpm --filter @avuny/books-server seed:test
+
       - run: pnpm --filter @avuny/platform-web api:generate
 
       - name: Cache Playwright browsers
