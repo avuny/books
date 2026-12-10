@@ -15,7 +15,6 @@ import {
   FormShell,
   SelectField,
   SubmitButton,
-  TextareaField,
 } from "@workspace/ui/blocks/form"
 import { parseApiError } from "@workspace/ui/lib/api-error"
 
@@ -84,11 +83,15 @@ export function RecordOfferOutcomeDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>{t("offer.outcome.title")}</DialogTitle>
-          <DialogDescription>{t("offer.outcome.description")}</DialogDescription>
+        <DialogHeader className="sr-only">
+          <DialogTitle>{t("offer.recordOutcome.title")}</DialogTitle>
+          <DialogDescription>{t("offer.recordOutcome.description")}</DialogDescription>
         </DialogHeader>
-        <FormShell errorMessage={serverError}>
+        <FormShell
+          title={t("offer.recordOutcome.title")}
+          description={t("offer.recordOutcome.description")}
+          errorMessage={serverError}
+        >
           <form
             onSubmit={form.handleSubmit(handleSubmit)}
             noValidate
@@ -98,31 +101,29 @@ export function RecordOfferOutcomeDialog({
               control={form.control}
               name="outcome"
               copy={{
-                label: t("offer.outcome.outcome.label"),
-                placeholder: t("offer.outcome.outcome.placeholder"),
+                label: t("fields.outcome.label"),
+                placeholder: t("fields.outcome.placeholder"),
               }}
               options={OFFER_OUTCOMES.map((outcome: OfferOutcome) => ({
                 value: outcome,
-                label: t(`offer.outcome.${outcome}`),
+                label: t(`labels.offerOutcomes.${outcome}`),
               }))}
               disabled={recordMutation.isPending}
-              placeholder={t("offer.outcome.outcome.placeholder")}
             />
-            <TextareaField
+            <InputField
               control={form.control}
               name="note"
               copy={{
-                label: t("offer.outcome.note.label"),
-                placeholder: t("offer.outcome.note.placeholder"),
+                label: t("fields.outcomeNote.label"),
+                placeholder: t("fields.outcomeNote.placeholder"),
               }}
               disabled={recordMutation.isPending}
-              placeholder={t("offer.outcome.note.placeholder")}
             />
-            <SubmitButton pending={recordMutation.isPending}>
-              {recordMutation.isPending
-                ? t("offer.outcome.submitting")
-                : t("offer.outcome.submit")}
-            </SubmitButton>
+            <SubmitButton
+              loading={recordMutation.isPending}
+              label={t("offer.recordOutcome.submitLabel")}
+              loadingLabel={t("offer.recordOutcome.submittingLabel")}
+            />
           </form>
         </FormShell>
       </DialogContent>

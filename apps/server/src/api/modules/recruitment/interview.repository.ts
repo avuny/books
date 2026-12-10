@@ -73,7 +73,7 @@ export function createInterviewRepository({ db }: { db: DB }) {
     filters: InterviewListFilters,
     tx?: Tx
   ): Promise<{ rows: HrInterview[]; total: number }> {
-    const conditions: SQL[] = [alive(orgId)]
+    const conditions: (SQL | undefined)[] = [alive(orgId)]
     if (filters.applicationId) {
       conditions.push(eq(hrInterviews.applicationId, filters.applicationId))
     }
@@ -93,11 +93,11 @@ export function createInterviewRepository({ db }: { db: DB }) {
       .orderBy(desc(hrInterviews.scheduledAt), desc(hrInterviews.id))
       .limit(filters.pageSize)
       .offset((filters.page - 1) * filters.pageSize)
-    const [{ count }] = await exec(tx)
+    const [counted] = await exec(tx)
       .select({ count: sql<number>`count(*)::int` })
       .from(hrInterviews)
       .where(where)
-    return { rows, total: count ?? 0 }
+    return { rows, total: counted?.count ?? 0 }
   }
 
   async function update(
@@ -133,7 +133,7 @@ export function createInterviewRepository({ db }: { db: DB }) {
     interviewId: string,
     tx?: Tx
   ): Promise<number> {
-    const [{ count }] = await exec(tx)
+    const [counted] = await exec(tx)
       .select({ count: sql<number>`count(*)::int` })
       .from(hrInterviewFeedback)
       .where(
@@ -142,7 +142,7 @@ export function createInterviewRepository({ db }: { db: DB }) {
           eq(hrInterviewFeedback.interviewId, interviewId)
         )
       )
-    return count ?? 0
+    return counted?.count ?? 0
   }
 
   /* ---------------- feedback (append-only history, no soft delete) ------- */

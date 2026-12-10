@@ -61,7 +61,7 @@ export function OpeningDetails({
   if (isError || !opening) {
     return (
       <p role="alert" className="text-sm text-destructive">
-        {t("opening.details.notFound")}
+        {t("jobOpening.details.notFound")}
       </p>
     )
   }
@@ -87,14 +87,13 @@ export function OpeningDetails({
           {getPositionName(opening.positionId) ?? opening.positionId}
         </h1>
         <p className="text-sm text-muted-foreground">
-          {t("opening.details.headcount", {
-            hired: opening.hiredCount,
-            headcount: opening.headcount ?? "—",
-          })}
+          {t("jobOpening.details.headcount")
+            .replace("{hired}", String(opening.hiredCount))
+            .replace("{headcount}", String(opening.headcount ?? "—"))}
         </p>
       </div>
 
-      <div role="tablist" aria-label={t("application.board.aria")} className="flex flex-wrap gap-1">
+      <div role="tablist" aria-label={t("jobOpening.details.board.aria")} className="flex flex-wrap gap-1">
         {(["all", ...APPLICATION_STAGES] as const).map((stage) => (
           <Button
             key={stage}
@@ -106,7 +105,7 @@ export function OpeningDetails({
             onClick={() => setStageFilter(stage)}
           >
             {stage === "all"
-              ? t("application.board.all")
+              ? t("jobOpening.details.board.all")
               : getApplicationStageLabel(stage)}
           </Button>
         ))}
@@ -119,7 +118,7 @@ export function OpeningDetails({
       ) : null}
 
       <p className="text-sm text-muted-foreground">
-        {t("application.board.count", { count: total })}
+        {t("jobOpening.details.board.count").replace("{count}", String(total))}
       </p>
 
       <ul className="flex flex-col gap-2">
@@ -143,7 +142,7 @@ export function OpeningDetails({
                 size="sm"
                 onClick={() => onViewApplicant(application.applicantId)}
               >
-                {t("actions.viewApplicant")}
+                {t("actions.view")}
               </Button>
               {abilities.canUpdateApplication &&
               allowedApplicationStages(application.stage).length > 0 ? (

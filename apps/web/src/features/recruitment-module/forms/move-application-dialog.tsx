@@ -15,7 +15,6 @@ import {
   FormShell,
   SelectField,
   SubmitButton,
-  TextareaField,
 } from "@workspace/ui/blocks/form"
 import { parseApiError } from "@workspace/ui/lib/api-error"
 
@@ -86,11 +85,15 @@ export function MoveApplicationDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
-        <DialogHeader>
+        <DialogHeader className="sr-only">
           <DialogTitle>{t("application.move.title")}</DialogTitle>
           <DialogDescription>{t("application.move.description")}</DialogDescription>
         </DialogHeader>
-        <FormShell errorMessage={serverError}>
+        <FormShell
+          title={t("application.move.title")}
+          description={t("application.move.description")}
+          errorMessage={serverError}
+        >
           <form
             onSubmit={form.handleSubmit(handleSubmit)}
             noValidate
@@ -100,33 +103,31 @@ export function MoveApplicationDialog({
               control={form.control}
               name="stage"
               copy={{
-                label: t("application.move.stage.label"),
-                placeholder: t("application.move.stage.placeholder"),
+                label: t("fields.applicationStage.label"),
+                placeholder: t("fields.applicationStage.placeholder"),
               }}
               options={allowed.map((stage: ApplicationStage) => ({
                 value: stage,
                 label: getApplicationStageLabel(stage),
               }))}
               disabled={moveMutation.isPending}
-              placeholder={t("application.move.stage.placeholder")}
             />
             {selectedStage === "REJECTED" ? (
-              <TextareaField
+              <InputField
                 control={form.control}
                 name="reason"
                 copy={{
-                  label: t("application.move.reason.label"),
-                  placeholder: t("application.move.reason.placeholder"),
+                  label: t("fields.rejectionReason.label"),
+                  placeholder: t("fields.rejectionReason.placeholder"),
                 }}
                 disabled={moveMutation.isPending}
-                placeholder={t("application.move.reason.placeholder")}
               />
             ) : null}
-            <SubmitButton pending={moveMutation.isPending}>
-              {moveMutation.isPending
-                ? t("application.move.submitting")
-                : t("application.move.submit")}
-            </SubmitButton>
+            <SubmitButton
+              loading={moveMutation.isPending}
+              label={t("application.move.submitLabel")}
+              loadingLabel={t("application.move.submittingLabel")}
+            />
           </form>
         </FormShell>
       </DialogContent>

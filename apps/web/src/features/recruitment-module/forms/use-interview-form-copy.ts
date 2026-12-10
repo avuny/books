@@ -8,14 +8,14 @@ export function useInterviewFormCopy(mode: "create" | "update"): InterviewFormCo
     title: t(`interview.${mode}.title`),
     description: t(`interview.${mode}.description`),
     scheduledAt: {
-      label: t("interview.form.scheduledAt.label"),
-      placeholder: t("interview.form.scheduledAt.placeholder"),
+      label: t("fields.scheduledAt.label"),
+      placeholder: t("fields.scheduledAt.placeholder"),
     },
     interviewerIdsText: {
-      label: t("interview.form.interviewerIds.label"),
-      placeholder: t("interview.form.interviewerIds.placeholder"),
+      label: t("fields.interviewers.label"),
+      placeholder: t("fields.interviewers.placeholder"),
     },
-    submit: t(`interview.${mode}.submit`),
-    submitting: t("interview.form.submitting"),
+    submit: t(`interview.${mode}.submitLabel`),
+    submitting: t(`interview.${mode}.submittingLabel`),
   }
 }

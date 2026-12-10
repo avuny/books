@@ -5,7 +5,6 @@ import {
   FormShell,
   InputField,
   SubmitButton,
-  TextareaField,
 } from "@workspace/ui/blocks/form"
 
 import {
@@ -56,18 +55,14 @@ export function InterviewForm({
           type="datetime-local"
           copy={copy.scheduledAt}
           disabled={isPending}
-          placeholder={copy.scheduledAt.placeholder}
         />
-        <TextareaField
+        <InputField
           control={form.control}
           name="interviewerIdsText"
           copy={copy.interviewerIdsText}
           disabled={isPending}
-          placeholder={copy.interviewerIdsText.placeholder}
         />
-        <SubmitButton pending={isPending}>
-          {isPending ? copy.submitting : copy.submit}
-        </SubmitButton>
+        <SubmitButton loading={isPending} label={copy.submit} loadingLabel={copy.submitting} />
       </form>
     </FormShell>
   )

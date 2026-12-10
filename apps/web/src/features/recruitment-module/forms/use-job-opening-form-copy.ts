@@ -5,28 +5,25 @@ import type { JobOpeningFormCopy } from "./job-opening-form-types.js"
 export function useJobOpeningFormCopy(mode: "create" | "update"): JobOpeningFormCopy {
   const { t } = useTranslation("recruitment")
   return {
-    title: t(`opening.${mode}.title`),
-    description: t(`opening.${mode}.description`),
+    title: t(`jobOpening.${mode}.title`),
+    description: t(`jobOpening.${mode}.description`),
     position: {
-      label: t("opening.form.position.label"),
-      placeholder: t("opening.form.position.placeholder"),
-      searchPlaceholder: t("opening.form.position.searchPlaceholder"),
-      noResults: t("opening.form.position.noResults"),
-      loading: t("opening.form.position.loading"),
+      label: t("fields.position.label"),
+      placeholder: t("fields.position.placeholder"),
     },
     headcount: {
-      label: t("opening.form.headcount.label"),
-      placeholder: t("opening.form.headcount.placeholder"),
+      label: t("fields.headcount.label"),
+      placeholder: t("fields.headcount.placeholder"),
     },
     descriptionEn: {
-      label: t("opening.form.descriptionEn.label"),
-      placeholder: t("opening.form.descriptionEn.placeholder"),
+      label: t("fields.descriptionEn.label"),
+      placeholder: t("fields.descriptionEn.placeholder"),
     },
     descriptionAr: {
-      label: t("opening.form.descriptionAr.label"),
-      placeholder: t("opening.form.descriptionAr.placeholder"),
+      label: t("fields.descriptionAr.label"),
+      placeholder: t("fields.descriptionAr.placeholder"),
     },
-    submit: t(`opening.${mode}.submit`),
-    submitting: t("opening.form.submitting"),
+    submit: t(`jobOpening.${mode}.submitLabel`),
+    submitting: t(`jobOpening.${mode}.submittingLabel`),
   }
 }

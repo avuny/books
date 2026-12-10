@@ -101,7 +101,7 @@ export function createJobOpeningService(deps: RecruitmentServiceDeps) {
     actorId: string,
     orgId: string
   ): Promise<string[] | undefined> => {
-    if (await can(actorId, P.READ_ALL_JOB_OPENING, orgId)) return undefined
+    if (await can(actorId, P.JOB_OPENING_READ_ALL, orgId)) return undefined
     const resolved = await deps.scope?.resolve(actorId, orgId)
     if (!resolved || resolved.scope === "all") return undefined
     return resolved.userIds
@@ -124,7 +124,7 @@ export function createJobOpeningService(deps: RecruitmentServiceDeps) {
     orgId: string,
     input: CreateJobOpeningInput
   ): Promise<Result<JobOpeningDto, Code>> {
-    if (!(await can(actorId, P.CREATE_JOB_OPENING, orgId)))
+    if (!(await can(actorId, P.JOB_OPENING_CREATE, orgId)))
       return toFailure(forbidden())
     const gate = await assertModuleEnabled(orgId)
     if (!gate.ok) return toFailure(gate)
@@ -167,7 +167,7 @@ export function createJobOpeningService(deps: RecruitmentServiceDeps) {
     orgId: string,
     id: string
   ): Promise<Result<JobOpeningDto, Code>> {
-    if (!(await can(actorId, P.READ_JOB_OPENING, orgId)))
+    if (!(await can(actorId, P.JOB_OPENING_READ, orgId)))
       return toFailure(forbidden())
 
     const row = await repo.findById(orgId, id)
@@ -185,7 +185,7 @@ export function createJobOpeningService(deps: RecruitmentServiceDeps) {
     orgId: string,
     query: JobOpeningOffsetListQuery
   ): Promise<Result<JobOpeningOffsetListResponse, Code>> {
-    if (!(await can(actorId, P.LIST_JOB_OPENING, orgId)))
+    if (!(await can(actorId, P.JOB_OPENING_LIST, orgId)))
       return toFailure(forbidden())
 
     const createdBy = await scopeFilter(actorId, orgId)
@@ -221,7 +221,7 @@ export function createJobOpeningService(deps: RecruitmentServiceDeps) {
     input: UpdateJobOpeningInput,
     rawBody?: unknown
   ): Promise<Result<JobOpeningDto, Code>> {
-    if (!(await can(actorId, P.UPDATE_JOB_OPENING, orgId)))
+    if (!(await can(actorId, P.JOB_OPENING_UPDATE, orgId)))
       return toFailure(forbidden())
     const gate = await assertModuleEnabled(orgId)
     if (!gate.ok) return toFailure(gate)
@@ -277,7 +277,7 @@ export function createJobOpeningService(deps: RecruitmentServiceDeps) {
     allowed: (status: string) => boolean,
     event: ActivityLogAction
   ): Promise<Result<JobOpeningDto, Code>> {
-    if (!(await can(actorId, P.UPDATE_JOB_OPENING, orgId)))
+    if (!(await can(actorId, P.JOB_OPENING_UPDATE, orgId)))
       return toFailure(forbidden())
     const gate = await assertModuleEnabled(orgId)
     if (!gate.ok) return toFailure(gate)
@@ -349,7 +349,7 @@ export function createJobOpeningService(deps: RecruitmentServiceDeps) {
     orgId: string,
     id: string
   ): Promise<Result<{ id: string }, Code>> {
-    if (!(await can(actorId, P.DELETE_JOB_OPENING, orgId)))
+    if (!(await can(actorId, P.JOB_OPENING_DELETE, orgId)))
       return toFailure(forbidden())
     const gate = await assertModuleEnabled(orgId)
     if (!gate.ok) return toFailure(gate)
@@ -381,7 +381,7 @@ export function createJobOpeningService(deps: RecruitmentServiceDeps) {
     openingId: string,
     query: ApplicationOffsetListQuery
   ): Promise<Result<ApplicationOffsetListResponse, Code>> {
-    if (!(await can(actorId, P.LIST_APPLICATION, orgId)))
+    if (!(await can(actorId, P.APPLICATION_LIST, orgId)))
       return toFailure(forbidden())
 
     const opening = await repo.findById(orgId, openingId)

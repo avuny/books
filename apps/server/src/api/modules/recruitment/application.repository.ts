@@ -97,7 +97,7 @@ export function createApplicationRepository({ db }: { db: DB }) {
     filters: ApplicationListFilters,
     tx?: Tx
   ): Promise<{ rows: HrApplication[]; total: number }> {
-    const conditions: SQL[] = [alive(orgId)]
+    const conditions: (SQL | undefined)[] = [alive(orgId)]
     if (filters.stage) {
       conditions.push(eq(hrApplications.stage, filters.stage))
     }
@@ -123,11 +123,11 @@ export function createApplicationRepository({ db }: { db: DB }) {
       .orderBy(desc(hrApplications.createdAt), desc(hrApplications.id))
       .limit(filters.pageSize)
       .offset((filters.page - 1) * filters.pageSize)
-    const [{ count }] = await exec(tx)
+    const [counted] = await exec(tx)
       .select({ count: sql<number>`count(*)::int` })
       .from(hrApplications)
       .where(where)
-    return { rows, total: count ?? 0 }
+    return { rows, total: counted?.count ?? 0 }
   }
 
   async function update(
@@ -163,7 +163,7 @@ export function createApplicationRepository({ db }: { db: DB }) {
     applicationId: string,
     tx?: Tx
   ): Promise<number> {
-    const [{ count }] = await exec(tx)
+    const [counted] = await exec(tx)
       .select({ count: sql<number>`count(*)::int` })
       .from(hrInterviews)
       .where(
@@ -173,7 +173,7 @@ export function createApplicationRepository({ db }: { db: DB }) {
           isNull(hrInterviews.deletedAt)
         )
       )
-    return count ?? 0
+    return counted?.count ?? 0
   }
 
   /** How many live offers does this application have. */
@@ -182,7 +182,7 @@ export function createApplicationRepository({ db }: { db: DB }) {
     applicationId: string,
     tx?: Tx
   ): Promise<number> {
-    const [{ count }] = await exec(tx)
+    const [counted] = await exec(tx)
       .select({ count: sql<number>`count(*)::int` })
       .from(hrOffers)
       .where(
@@ -192,7 +192,7 @@ export function createApplicationRepository({ db }: { db: DB }) {
           isNull(hrOffers.deletedAt)
         )
       )
-    return count ?? 0
+    return counted?.count ?? 0
   }
 
   return {

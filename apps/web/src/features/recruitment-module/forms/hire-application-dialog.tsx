@@ -104,11 +104,15 @@ export function HireApplicationDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
-        <DialogHeader>
+        <DialogHeader className="sr-only">
           <DialogTitle>{t("application.hire.title")}</DialogTitle>
           <DialogDescription>{t("application.hire.description")}</DialogDescription>
         </DialogHeader>
-        <FormShell errorMessage={serverError}>
+        <FormShell
+          title={t("application.hire.title")}
+          description={t("application.hire.description")}
+          errorMessage={serverError}
+        >
           <form
             onSubmit={form.handleSubmit(handleSubmit)}
             noValidate
@@ -118,58 +122,53 @@ export function HireApplicationDialog({
               control={form.control}
               name="firstNameEn"
               copy={{
-                label: t("application.hire.firstNameEn.label"),
-                placeholder: t("application.hire.firstNameEn.placeholder"),
+                label: t("fields.firstNameEn.label"),
+                placeholder: t("fields.firstNameEn.placeholder"),
               }}
               disabled={hireMutation.isPending}
-              placeholder={t("application.hire.firstNameEn.placeholder")}
             />
             <InputField
               control={form.control}
               name="lastNameEn"
               copy={{
-                label: t("application.hire.lastNameEn.label"),
-                placeholder: t("application.hire.lastNameEn.placeholder"),
+                label: t("fields.lastNameEn.label"),
+                placeholder: t("fields.lastNameEn.placeholder"),
               }}
               disabled={hireMutation.isPending}
-              placeholder={t("application.hire.lastNameEn.placeholder")}
             />
             <InputField
               control={form.control}
               name="firstNameAr"
               copy={{
-                label: t("application.hire.firstNameAr.label"),
-                placeholder: t("application.hire.firstNameAr.placeholder"),
+                label: t("fields.firstNameAr.label"),
+                placeholder: t("fields.firstNameAr.placeholder"),
               }}
               disabled={hireMutation.isPending}
-              placeholder={t("application.hire.firstNameAr.placeholder")}
             />
             <InputField
               control={form.control}
               name="lastNameAr"
               copy={{
-                label: t("application.hire.lastNameAr.label"),
-                placeholder: t("application.hire.lastNameAr.placeholder"),
+                label: t("fields.lastNameAr.label"),
+                placeholder: t("fields.lastNameAr.placeholder"),
               }}
               disabled={hireMutation.isPending}
-              placeholder={t("application.hire.lastNameAr.placeholder")}
             />
             <InputField
               control={form.control}
               name="hireDate"
               type="date"
               copy={{
-                label: t("application.hire.hireDate.label"),
-                placeholder: t("application.hire.hireDate.placeholder"),
+                label: t("fields.hireDate.label"),
+                placeholder: t("fields.hireDate.placeholder"),
               }}
               disabled={hireMutation.isPending}
-              placeholder={t("application.hire.hireDate.placeholder")}
             />
-            <SubmitButton pending={hireMutation.isPending}>
-              {hireMutation.isPending
-                ? t("application.hire.submitting")
-                : t("application.hire.submit")}
-            </SubmitButton>
+            <SubmitButton
+              loading={hireMutation.isPending}
+              label={t("application.hire.submitLabel")}
+              loadingLabel={t("application.hire.submittingLabel")}
+            />
           </form>
         </FormShell>
       </DialogContent>

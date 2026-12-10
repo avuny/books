@@ -41,8 +41,8 @@ export function JobOpeningDialog({
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
         {/* The form's own heading is visible; this one names the dialog for screen readers. */}
         <DialogHeader className="sr-only">
-          <DialogTitle>{t(`opening.${mode}.title`)}</DialogTitle>
-          <DialogDescription>{t(`opening.${mode}.description`)}</DialogDescription>
+          <DialogTitle>{t(`jobOpening.${mode}.title`)}</DialogTitle>
+          <DialogDescription>{t(`jobOpening.${mode}.description`)}</DialogDescription>
         </DialogHeader>
 
         {jobOpeningId ? (

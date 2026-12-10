@@ -19,32 +19,32 @@ import type { PermissionKey } from "@avuny/contracts"
 import type {
   ApplicantListFilters,
   ApplicantPatch,
-  ApplicantRepository,
 } from "./applicant.repository.js"
 import type {
   ApplicationListFilters,
   ApplicationPatch,
-  ApplicationRepository,
 } from "./application.repository.js"
 import type {
   InterviewListFilters,
   InterviewPatch,
-  InterviewRepository,
 } from "./interview.repository.js"
 import type {
   JobOpeningListFilters,
   JobOpeningPatch,
-  JobOpeningRepository,
 } from "./opening.repository.js"
 import type {
   OfferListFilters,
   OfferPatch,
-  OfferRepository,
 } from "./offer.repository.js"
 import type {
   ActivityLog,
   ActivityLogEntry,
+  ApplicantRepository,
+  ApplicationRepository,
   EmployeePort,
+  InterviewRepository,
+  JobOpeningRepository,
+  OfferRepository,
   ModuleGate,
   PermissionChecker,
   PositionPort,
@@ -369,11 +369,11 @@ export function createFakeApplicantRepository(
       const row: HrApplicant = {
         id: `applicant-${seq++}`,
         orgId,
-        fullName: values.fullName,
+        fullName: values.fullName ?? null,
         email: values.email ?? null,
         phone: values.phone ?? null,
         source: values.source ?? null,
-        consentGiven: values.consentGiven,
+        consentGiven: values.consentGiven ?? false,
         consentGivenAt: values.consentGivenAt ?? null,
         status: values.status ?? "ACTIVE",
         createdBy: values.createdBy,
@@ -759,7 +759,7 @@ export function createFakeInterviewRepository(
         orgId,
         applicationId: values.applicationId,
         scheduledAt: values.scheduledAt,
-        interviewers: values.interviewers,
+        interviewers: values.interviewers ?? [],
         createdBy: values.createdBy,
         createdAt: RECRUITMENT_TEST_NOW,
         updatedAt: RECRUITMENT_TEST_NOW,
@@ -1119,7 +1119,7 @@ export class FakeEmployeePort implements EmployeePort {
     _actorId: string,
     orgId: string,
     input: Parameters<EmployeePort["createDraftEmployee"]>[2]
-  ): Promise<ReturnType<EmployeePort["createDraftEmployee"]>> {
+  ): ReturnType<EmployeePort["createDraftEmployee"]> {
     if (this.failCreate) {
       return {
         ok: false,
@@ -1288,4 +1288,4 @@ export function createFakeRecruitmentDeps(
 }
 
 /** A Result the spec can assert on without importing @avuny/utils types. */
-export type SpecResult<T, E> = Result<T, E>
+export type SpecResult<T, E extends string> = Result<T, E>

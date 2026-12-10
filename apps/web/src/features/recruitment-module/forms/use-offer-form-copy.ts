@@ -8,26 +8,26 @@ export function useOfferFormCopy(mode: "create" | "update"): OfferFormCopy {
     title: t(`offer.${mode}.title`),
     description: t(`offer.${mode}.description`),
     salaryAmount: {
-      label: t("offer.form.salaryAmount.label"),
-      placeholder: t("offer.form.salaryAmount.placeholder"),
+      label: t("fields.salaryAmount.label"),
+      placeholder: t("fields.salaryAmount.placeholder"),
     },
     salaryCurrency: {
-      label: t("offer.form.salaryCurrency.label"),
-      placeholder: t("offer.form.salaryCurrency.placeholder"),
+      label: t("fields.salaryCurrency.label"),
+      placeholder: t("fields.salaryCurrency.placeholder"),
     },
     startDate: {
-      label: t("offer.form.startDate.label"),
-      placeholder: t("offer.form.startDate.placeholder"),
+      label: t("fields.startDate.label"),
+      placeholder: t("fields.startDate.placeholder"),
     },
     termsNote: {
-      label: t("offer.form.termsNote.label"),
-      placeholder: t("offer.form.termsNote.placeholder"),
+      label: t("fields.termsNote.label"),
+      placeholder: t("fields.termsNote.placeholder"),
     },
     expiresAt: {
-      label: t("offer.form.expiresAt.label"),
-      placeholder: t("offer.form.expiresAt.placeholder"),
+      label: t("fields.expiresAt.label"),
+      placeholder: t("fields.expiresAt.placeholder"),
     },
-    submit: t(`offer.${mode}.submit`),
-    submitting: t("offer.form.submitting"),
+    submit: t(`offer.${mode}.submitLabel`),
+    submitting: t(`offer.${mode}.submittingLabel`),
   }
 }

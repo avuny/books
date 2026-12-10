@@ -46,7 +46,7 @@ export function UpdateJobOpening({
     try {
       const res = await updateMutation.mutateAsync({
         orgId,
-        jobOpeningId,
+        openingId: jobOpeningId,
         data: toUpdateJobOpeningInput(values),
       })
       onSuccess?.(res.data as JobOpeningDto)

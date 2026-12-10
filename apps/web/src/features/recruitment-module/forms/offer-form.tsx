@@ -5,7 +5,6 @@ import {
   FormShell,
   InputField,
   SubmitButton,
-  TextareaField,
 } from "@workspace/ui/blocks/form"
 
 import {
@@ -56,14 +55,12 @@ export function OfferForm({
           type="number"
           copy={copy.salaryAmount}
           disabled={isPending}
-          placeholder={copy.salaryAmount.placeholder}
         />
         <InputField
           control={form.control}
           name="salaryCurrency"
           copy={copy.salaryCurrency}
           disabled={isPending}
-          placeholder={copy.salaryCurrency.placeholder}
         />
         <InputField
           control={form.control}
@@ -71,14 +68,12 @@ export function OfferForm({
           type="date"
           copy={copy.startDate}
           disabled={isPending}
-          placeholder={copy.startDate.placeholder}
         />
-        <TextareaField
+        <InputField
           control={form.control}
           name="termsNote"
           copy={copy.termsNote}
           disabled={isPending}
-          placeholder={copy.termsNote.placeholder}
         />
         <InputField
           control={form.control}
@@ -86,11 +81,8 @@ export function OfferForm({
           type="datetime-local"
           copy={copy.expiresAt}
           disabled={isPending}
-          placeholder={copy.expiresAt.placeholder}
         />
-        <SubmitButton pending={isPending}>
-          {isPending ? copy.submitting : copy.submit}
-        </SubmitButton>
+        <SubmitButton loading={isPending} label={copy.submit} loadingLabel={copy.submitting} />
       </form>
     </FormShell>
   )

@@ -96,7 +96,7 @@ export function createInterviewService(deps: RecruitmentServiceDeps) {
     actorId: string,
     orgId: string
   ): Promise<string[] | undefined> => {
-    if (await can(actorId, P.READ_ALL_INTERVIEW, orgId)) return undefined
+    if (await can(actorId, P.INTERVIEW_READ_ALL, orgId)) return undefined
     const resolved = await deps.scope?.resolve(actorId, orgId)
     if (!resolved || resolved.scope === "all") return undefined
     return resolved.userIds
@@ -122,7 +122,7 @@ export function createInterviewService(deps: RecruitmentServiceDeps) {
     orgId: string,
     interviewerIds: string[]
   ): Promise<boolean> => {
-    if (await can(actorId, P.READ_ALL_INTERVIEW, orgId)) return true
+    if (await can(actorId, P.INTERVIEW_READ_ALL, orgId)) return true
     return interviewerIds.includes(actorId)
   }
 
@@ -134,7 +134,7 @@ export function createInterviewService(deps: RecruitmentServiceDeps) {
     applicationId: string,
     input: CreateInterviewInput
   ): Promise<Result<InterviewDto, Code>> {
-    if (!(await can(actorId, P.CREATE_INTERVIEW, orgId)))
+    if (!(await can(actorId, P.INTERVIEW_CREATE, orgId)))
       return toFailure(forbidden())
     const gate = await assertModuleEnabled(orgId)
     if (!gate.ok) return toFailure(gate)
@@ -172,7 +172,7 @@ export function createInterviewService(deps: RecruitmentServiceDeps) {
     orgId: string,
     id: string
   ): Promise<Result<InterviewDto, Code>> {
-    if (!(await can(actorId, P.READ_INTERVIEW, orgId)))
+    if (!(await can(actorId, P.INTERVIEW_READ, orgId)))
       return toFailure(forbidden())
 
     const row = await repo.findById(orgId, id)
@@ -190,7 +190,7 @@ export function createInterviewService(deps: RecruitmentServiceDeps) {
     applicationId: string,
     query: InterviewOffsetListQuery
   ): Promise<Result<InterviewOffsetListResponse, Code>> {
-    if (!(await can(actorId, P.LIST_INTERVIEW, orgId)))
+    if (!(await can(actorId, P.INTERVIEW_LIST, orgId)))
       return toFailure(forbidden())
 
     const application = await deps.applications.findById(orgId, applicationId)
@@ -227,7 +227,7 @@ export function createInterviewService(deps: RecruitmentServiceDeps) {
     id: string,
     input: UpdateInterviewInput
   ): Promise<Result<InterviewDto, Code>> {
-    if (!(await can(actorId, P.UPDATE_INTERVIEW, orgId)))
+    if (!(await can(actorId, P.INTERVIEW_UPDATE, orgId)))
       return toFailure(forbidden())
     const gate = await assertModuleEnabled(orgId)
     if (!gate.ok) return toFailure(gate)
@@ -257,7 +257,7 @@ export function createInterviewService(deps: RecruitmentServiceDeps) {
     orgId: string,
     id: string
   ): Promise<Result<{ id: string }, Code>> {
-    if (!(await can(actorId, P.DELETE_INTERVIEW, orgId)))
+    if (!(await can(actorId, P.INTERVIEW_DELETE, orgId)))
       return toFailure(forbidden())
     const gate = await assertModuleEnabled(orgId)
     if (!gate.ok) return toFailure(gate)
@@ -289,7 +289,7 @@ export function createInterviewService(deps: RecruitmentServiceDeps) {
     interviewId: string,
     input: SubmitInterviewFeedbackInput
   ): Promise<Result<InterviewFeedbackDto, Code>> {
-    if (!(await can(actorId, P.CREATE_INTERVIEW_FEEDBACK, orgId)))
+    if (!(await can(actorId, P.INTERVIEW_FEEDBACK_CREATE, orgId)))
       return toFailure(forbidden())
     const gate = await assertModuleEnabled(orgId)
     if (!gate.ok) return toFailure(gate)
@@ -352,7 +352,7 @@ export function createInterviewService(deps: RecruitmentServiceDeps) {
     orgId: string,
     interviewId: string
   ): Promise<Result<InterviewFeedbackListResponse, Code>> {
-    if (!(await can(actorId, P.LIST_INTERVIEW_FEEDBACK, orgId)))
+    if (!(await can(actorId, P.INTERVIEW_FEEDBACK_LIST, orgId)))
       return toFailure(forbidden())
 
     const interview = await repo.findById(orgId, interviewId)

@@ -63,7 +63,7 @@ export function JobOpeningList({
   emptyDescription,
   initialScope = "all",
 }: JobOpeningListProps) {
-  const { t, i18n } = useTranslation("recruitment")
+  const { t } = useTranslation("recruitment")
 
   /* state */
   const [scope, setScope] = useState<JobOpeningScope>(initialScope)
@@ -127,11 +127,11 @@ export function JobOpeningList({
       ]
       const allowed = allowedOpeningActions(opening.status)
       const lifecycle = async (
-        mutate: (vars: { orgId: string; jobOpeningId: string }) => Promise<unknown>,
+        mutate: (vars: { orgId: string; openingId: string }) => Promise<unknown>,
       ) => {
         setActionError(null)
         try {
-          await mutate({ orgId, jobOpeningId: opening.id })
+          await mutate({ orgId, openingId: opening.id })
         } catch (e) {
           setActionError(parseApiError(e).message || null)
         }
@@ -243,7 +243,7 @@ export function JobOpeningList({
     try {
       await deleteMutation.mutateAsync({
         orgId,
-        jobOpeningId: openingToDelete.id,
+        openingId: openingToDelete.id,
       })
       closeDialogs()
     } catch (e) {
@@ -257,15 +257,15 @@ export function JobOpeningList({
     <div className="flex flex-col gap-4">
       <div className="min-w-0">
         <h1 className="text-xl font-semibold text-foreground">
-          {title ?? t("opening.list.title")}
+          {title ?? t("list.jobOpenings.title")}
         </h1>
         <p className="text-sm text-muted-foreground">
-          {description ?? t("opening.list.description")}
+          {description ?? t("list.jobOpenings.description")}
         </p>
       </div>
 
       <DataTableViewTabs
-        ariaLabel={t("opening.list.tabs.aria")}
+        ariaLabel={t("list.jobOpenings.tabs.aria")}
         value={scope}
         onValueChange={(value) => {
           const next = SCOPES.find((item) => item === value)
@@ -277,8 +277,8 @@ export function JobOpeningList({
           value: item,
           label:
             item === "all"
-              ? t("opening.list.tabs.all")
-              : t(`opening.list.tabs.${item as JobOpeningStatus}`),
+              ? t("list.jobOpenings.tabs.all")
+              : t(`list.jobOpenings.tabs.${item as JobOpeningStatus}`),
         }))}
       />
 
@@ -290,8 +290,8 @@ export function JobOpeningList({
               setSearch(next)
               resetPage()
             }}
-            placeholder={t("opening.list.search.placeholder")}
-            clearLabel={t("opening.list.search.clear")}
+            placeholder={t("list.jobOpenings.search.placeholder")}
+            clearLabel={t("list.jobOpenings.search.clear")}
           />
         }
         actions={
@@ -319,15 +319,34 @@ export function JobOpeningList({
         emptyState={
           <div className="flex flex-col items-center gap-1 px-6 py-16 text-center">
             <p className="text-sm font-medium text-foreground">
-              {emptyTitle ?? t("opening.empty.title")}
+              {emptyTitle ?? t("jobOpening.empty.title")}
             </p>
             <p className="text-sm text-muted-foreground">
-              {emptyDescription ?? t("opening.empty.description")}
+              {emptyDescription ?? t("jobOpening.empty.description")}
             </p>
           </div>
         }
       />
-      <DataTablePagination {...paginationProps} />
+      <DataTablePagination
+        {...paginationProps}
+        copy={{
+          navLabel: t("pagination.nav"),
+          previous: t("pagination.previous"),
+          next: t("pagination.next"),
+          rowsPerPage: t("pagination.rowsPerPage"),
+          summary: ({ from, to, total: count }) =>
+            t("pagination.summary")
+              .replace("{from}", String(from))
+              .replace("{to}", String(to))
+              .replace("{total}", String(count)),
+          pageOf: (page, pageCount) =>
+            t("pagination.pageOf")
+              .replace("{page}", String(page))
+              .replace("{pageCount}", String(pageCount)),
+          pageLabel: (page) =>
+            t("pagination.goTo").replace("{page}", String(page)),
+        }}
+      />
 
       {openingToEdit ? (
         <JobOpeningButton
@@ -342,20 +361,19 @@ export function JobOpeningList({
         onOpenChange={(open) => {
           if (!open) closeDialogs()
         }}
-        title={t("opening.delete.title")}
+        title={t("jobOpening.delete.title")}
         description={
           openingToDelete
-            ? t("opening.delete.description").replace(
+            ? t("jobOpening.delete.description").replace(
                 "{name}",
                 describeOpening(openingToDelete),
               )
             : ""
         }
-        confirmLabel={t("opening.delete.confirm")}
-        cancelLabel={t("opening.delete.cancel")}
+        confirmLabel={t("actions.delete")}
+        cancelLabel={t("actions.cancel")}
         onConfirm={handleDelete}
-        pending={confirmPending}
-        error={actionError}
+        isLoading={confirmPending}
       />
     </div>
   )

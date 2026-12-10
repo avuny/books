@@ -11,7 +11,6 @@ import {
   listJobOpenings,
   moveApplication,
   openJobOpening,
-  registerAccount,
   uniqueId,
 } from "../support/api.ts"
 import { copy } from "../support/copy.ts"
@@ -62,7 +61,7 @@ test.describe("hr recruitment (real browser, real API, real database)", () => {
     // Openings list shows the opening with its position title.
     await page.goto(`/organization/${org.id}/hr/recruitment`)
     await expect(
-      page.getByRole("heading", { name: t("opening.list.title") })
+      page.getByRole("heading", { name: t("list.jobOpenings.title") })
     ).toBeVisible()
     await expect(page.getByText(position.titleEn)).toBeVisible()
 
@@ -70,7 +69,7 @@ test.describe("hr recruitment (real browser, real API, real database)", () => {
     await page.goto(`/organization/${org.id}/hr/recruitment/${opening.id}`)
     await expect(page.getByText(applicantName)).toBeVisible()
     await expect(
-      page.getByText(t("application.stage.APPLIED"))
+      page.getByText(t("labels.applicationStages.APPLIED"))
     ).toBeVisible()
 
     // Move through the pipeline via the API, then the board reflects it.
@@ -85,7 +84,7 @@ test.describe("hr recruitment (real browser, real API, real database)", () => {
     })
     await page.reload()
     await expect(
-      page.getByText(t("application.stage.OFFER"))
+      page.getByText(t("labels.applicationStages.OFFER"))
     ).toBeVisible()
 
     // Hire creates the DRAFT employee exactly once (AC3).
@@ -128,7 +127,7 @@ test.describe("hr recruitment (real browser, real API, real database)", () => {
     // Applicants list shows the applicant.
     await page.goto(`/organization/${org.id}/hr/applicants`)
     await expect(
-      page.getByRole("heading", { name: t("applicant.list.title") })
+      page.getByRole("heading", { name: t("list.applicants.title") })
     ).toBeVisible()
     await expect(page.getByText(applicantName)).toBeVisible()
     await expect
@@ -200,23 +199,23 @@ test.describe("hr recruitment (real browser, real API, real database)", () => {
 
     await page.goto(`/organization/${org.id}/hr/recruitment`)
     await expect(
-      page.getByRole("heading", { name: t("opening.list.title") })
+      page.getByRole("heading", { name: t("list.jobOpenings.title") })
     ).toBeVisible()
     // Reads are not gated by the module, so the list renders empty; the
     // sidebar (server-driven) must not offer Recruitment while it is locked.
     await page.waitForLoadState("networkidle")
     await expect(
-      page.getByRole("link", { name: t("opening.list.title"), exact: true })
+      page.getByRole("link", { name: t("list.jobOpenings.title"), exact: true })
     ).toHaveCount(0)
-    await expect(page.getByText(t("opening.empty.title")).first()).toBeVisible()
+    await expect(page.getByText(t("jobOpening.empty.title")).first()).toBeVisible()
 
     // Create is attempted as the owner; the server rejects it.
     await page.getByRole("button", { name: t("actions.create") }).click()
     const dialog = page.getByRole("dialog")
     await dialog
-      .getByLabel(t("opening.form.position.label"))
+      .getByLabel(t("fields.position.label"))
       .fill("00000000-0000-0000-0000-000000000000")
-    await dialog.getByRole("button", { name: t("opening.create.submit") }).click()
+    await dialog.getByRole("button", { name: t("jobOpening.create.submitLabel") }).click()
     await expect(dialog.getByRole("alert")).toContainText(
       t("errors.HR_RECRUITMENT_MODULE_DISABLED")
     )

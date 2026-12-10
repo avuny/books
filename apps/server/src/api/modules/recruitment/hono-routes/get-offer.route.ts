@@ -3,7 +3,7 @@ import { z } from "@avuny/zod"
 import { createOpenAPIRouter, handleResult, getRequestLocale } from "@avuny/hono"
 import { globalErrorResponses } from "@avuny/utils"
 import { trans } from "../../../intl/i18next.js"
-import { recruitmentErrorsHttpMap as errors } from "../recruitment.errors.js"
+import { recruitmentErrorMap as errors } from "../recruitment.error-map.js"
 import { roleErrorsHttpMap } from "../../role/index.js"
 import { jsonError, jsonOk, honoPath } from "./_shared.js"
 import {

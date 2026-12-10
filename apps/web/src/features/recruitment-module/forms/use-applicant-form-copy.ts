@@ -9,23 +9,23 @@ export function useApplicantFormCopy(mode: "create" | "update"): ApplicantFormCo
     title: t(`applicant.${mode}.title`),
     description: t(`applicant.${mode}.description`),
     fullName: {
-      label: t("applicant.form.fullName.label"),
-      placeholder: t("applicant.form.fullName.placeholder"),
+      label: t("fields.fullName.label"),
+      placeholder: t("fields.fullName.placeholder"),
     },
     email: {
-      label: t("applicant.form.email.label"),
-      placeholder: t("applicant.form.email.placeholder"),
+      label: t("fields.email.label"),
+      placeholder: t("fields.email.placeholder"),
     },
     phone: {
-      label: t("applicant.form.phone.label"),
-      placeholder: t("applicant.form.phone.placeholder"),
+      label: t("fields.phone.label"),
+      placeholder: t("fields.phone.placeholder"),
     },
     source: {
-      label: t("applicant.form.source.label"),
-      placeholder: t("applicant.form.source.placeholder"),
+      label: t("fields.source.label"),
+      placeholder: t("fields.source.placeholder"),
     },
-    submit: t(`applicant.${mode}.submit`),
-    submitting: t("applicant.form.submitting"),
+    submit: t(`applicant.${mode}.submitLabel`),
+    submitting: t(`applicant.${mode}.submittingLabel`),
   }
 }
 
@@ -36,6 +36,6 @@ export function useApplicantSourceOptions(): {
   const { t } = useTranslation("recruitment")
   return APPLICANT_SOURCES.map((source) => ({
     value: source,
-    label: t(`applicant.source.${source}`),
+    label: t(`labels.applicantSources.${source}`),
   }))
 }

@@ -114,7 +114,6 @@ function ApplicationTab({
 }) {
   const { t } = useTranslation("recruitment")
   const { getApplicationStageLabel, formatDate } = useRecruitmentLabels()
-  const { getPositionName } = usePositionNames(orgId)
   const { applications, total } = useApplicationListQuery(orgId, {
     page: 1,
     pageSize: 100,
@@ -125,7 +124,7 @@ function ApplicationTab({
   return (
     <div className="flex flex-col gap-2">
       <p className="text-sm text-muted-foreground">
-        {t("application.list.count", { count: total })}
+        {t("list.applications.count").replace("{count}", String(total))}
       </p>
       <ul className="flex flex-col gap-2">
         {applications.map((application) => (
@@ -179,8 +178,6 @@ function InterviewTab({
   orgId: string
   applicantId: string
 }) {
-  const { t } = useTranslation("recruitment")
-  const { formatDateTime } = useRecruitmentLabels()
   const abilities = useRecruitmentAbilities(orgId)
   const { applications } = useApplicationListQuery(orgId, {
     page: 1,
@@ -259,7 +256,7 @@ function InterviewList({
     <div className="flex flex-col gap-2">
       <div className="flex items-center gap-2">
         <h2 className="text-sm font-medium text-foreground">
-          {t("interview.list.forApplication", { id: application.id.slice(0, 8) })}
+          {t("list.interviews.forApplication").replace("{id}", application.id.slice(0, 8))}
         </h2>
         {canCreate ? (
           <InterviewButton orgId={orgId} applicationId={application.id} />
@@ -275,9 +272,10 @@ function InterviewList({
               {formatDateTime(interview.scheduledAt)}
             </span>
             <span className="text-xs text-muted-foreground">
-              {t("interview.list.interviewers", {
-                count: interview.interviewerIds.length,
-              })}
+              {t("list.interviews.interviewers").replace(
+                "{count}",
+                String(interview.interviewerIds.length),
+              )}
             </span>
             <span className="ms-auto flex flex-wrap gap-2">
               {canGiveFeedback ? (
@@ -287,7 +285,7 @@ function InterviewList({
                   size="sm"
                   onClick={() => onFeedback(interview.id)}
                 >
-                  {t("actions.giveFeedback")}
+                  {t("actions.submitFeedback")}
                 </Button>
               ) : null}
               {canDelete ? (
@@ -323,10 +321,9 @@ function FeedbackList({
     <ul className="flex w-full flex-col gap-1">
       {feedback.map((item) => (
         <li key={item.id} className="text-sm text-muted-foreground">
-          {t("interview.feedback.row", {
-            score: item.score ?? "—",
-            notes: item.notes ?? "",
-          })}
+          {t("interview.feedback.row")
+            .replace("{score}", String(item.score ?? "—"))
+            .replace("{notes}", item.notes ?? "")}
         </li>
       ))}
     </ul>
@@ -340,7 +337,6 @@ function OfferTab({
   orgId: string
   applicantId: string
 }) {
-  const { t } = useTranslation("recruitment")
   const abilities = useRecruitmentAbilities(orgId)
   const { applications } = useApplicationListQuery(orgId, {
     page: 1,
@@ -431,7 +427,7 @@ function OfferList({
     <div className="flex flex-col gap-2">
       <div className="flex items-center gap-2">
         <h2 className="text-sm font-medium text-foreground">
-          {t("offer.list.forApplication", { id: application.id.slice(0, 8) })}
+          {t("list.offers.forApplication").replace("{id}", application.id.slice(0, 8))}
         </h2>
         {canCreate ? (
           <OfferButton orgId={orgId} applicationId={application.id} />
@@ -507,7 +503,7 @@ function OfferTerms({
   if (!canReadSensitive) {
     return (
       <span className="text-sm text-muted-foreground">
-        {t("offer.terms.hidden")}
+        {t("offer.details.sensitiveHidden")}
       </span>
     )
   }
@@ -516,7 +512,7 @@ function OfferTerms({
     <span className="text-sm tabular-nums">
       {offer.salaryAmount != null
         ? `${offer.salaryAmount} ${offer.salaryCurrency ?? ""}`.trim()
-        : t("offer.terms.none")}
+        : t("offer.details.noTerms")}
       {offer.startDate ? ` · ${offer.startDate}` : ""}
     </span>
   )

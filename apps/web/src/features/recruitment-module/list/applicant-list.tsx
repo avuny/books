@@ -209,21 +209,19 @@ export function ApplicantList({
     }
   }
 
-  const confirmPending = deleteMutation.isPending || withdrawMutation.isPending
-
   return (
     <div className="flex flex-col gap-4">
       <div className="min-w-0">
         <h1 className="text-xl font-semibold text-foreground">
-          {title ?? t("applicant.list.title")}
+          {title ?? t("list.applicants.title")}
         </h1>
         <p className="text-sm text-muted-foreground">
-          {description ?? t("applicant.list.description")}
+          {description ?? t("list.applicants.description")}
         </p>
       </div>
 
       <DataTableViewTabs
-        ariaLabel={t("applicant.list.tabs.aria")}
+        ariaLabel={t("list.applicants.tabs.aria")}
         value={scope}
         onValueChange={(value) => {
           const next = SCOPES.find((item) => item === value)
@@ -235,8 +233,8 @@ export function ApplicantList({
           value: item,
           label:
             item === "all"
-              ? t("applicant.list.tabs.all")
-              : t(`applicant.list.tabs.${item as ApplicantStatus}`),
+              ? t("list.applicants.tabs.all")
+              : t(`list.applicants.tabs.${item as ApplicantStatus}`),
         }))}
       />
 
@@ -248,8 +246,8 @@ export function ApplicantList({
               setSearch(next)
               resetPage()
             }}
-            placeholder={t("applicant.list.search.placeholder")}
-            clearLabel={t("applicant.list.search.clear")}
+            placeholder={t("list.applicants.search.placeholder")}
+            clearLabel={t("list.applicants.search.clear")}
           />
         }
         actions={
@@ -285,7 +283,26 @@ export function ApplicantList({
           </div>
         }
       />
-      <DataTablePagination {...paginationProps} />
+      <DataTablePagination
+        {...paginationProps}
+        copy={{
+          navLabel: t("pagination.nav"),
+          previous: t("pagination.previous"),
+          next: t("pagination.next"),
+          rowsPerPage: t("pagination.rowsPerPage"),
+          summary: ({ from, to, total: count }) =>
+            t("pagination.summary")
+              .replace("{from}", String(from))
+              .replace("{to}", String(to))
+              .replace("{total}", String(count)),
+          pageOf: (page, pageCount) =>
+            t("pagination.pageOf")
+              .replace("{page}", String(page))
+              .replace("{pageCount}", String(pageCount)),
+          pageLabel: (page) =>
+            t("pagination.goTo").replace("{page}", String(page)),
+        }}
+      />
 
       {applicantToEdit ? (
         <ApplicantButton
@@ -309,11 +326,10 @@ export function ApplicantList({
               )
             : ""
         }
-        confirmLabel={t("applicant.delete.confirm")}
-        cancelLabel={t("applicant.delete.cancel")}
+        confirmLabel={t("actions.delete")}
+        cancelLabel={t("actions.cancel")}
         onConfirm={handleDelete}
-        pending={deleteMutation.isPending}
-        error={actionError}
+        isLoading={deleteMutation.isPending}
       />
 
       <ConfirmDialog
@@ -321,20 +337,19 @@ export function ApplicantList({
         onOpenChange={(open) => {
           if (!open) closeDialogs()
         }}
-        title={t("applicant.withdraw.title")}
+        title={t("applicant.withdrawConsent.title")}
         description={
           applicantToWithdraw
-            ? t("applicant.withdraw.description").replace(
+            ? t("applicant.withdrawConsent.description").replace(
                 "{name}",
                 applicantToWithdraw.fullName ?? t("table.unknownName"),
               )
             : ""
         }
-        confirmLabel={t("applicant.withdraw.confirm")}
-        cancelLabel={t("applicant.withdraw.cancel")}
+        confirmLabel={t("actions.withdrawConsent")}
+        cancelLabel={t("actions.cancel")}
         onConfirm={handleWithdraw}
-        pending={withdrawMutation.isPending}
-        error={actionError}
+        isLoading={withdrawMutation.isPending}
       />
     </div>
   )

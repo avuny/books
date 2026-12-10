@@ -91,7 +91,7 @@ export function createApplicantService(deps: RecruitmentServiceDeps) {
     actorId: string,
     orgId: string
   ): Promise<string[] | undefined> => {
-    if (await can(actorId, P.READ_ALL_APPLICANT, orgId)) return undefined
+    if (await can(actorId, P.APPLICANT_READ_ALL, orgId)) return undefined
     const resolved = await deps.scope?.resolve(actorId, orgId)
     if (!resolved || resolved.scope === "all") return undefined
     return resolved.userIds
@@ -114,7 +114,7 @@ export function createApplicantService(deps: RecruitmentServiceDeps) {
     orgId: string,
     input: CreateApplicantInput
   ): Promise<Result<CreateApplicantResponse, Code>> {
-    if (!(await can(actorId, P.CREATE_APPLICANT, orgId)))
+    if (!(await can(actorId, P.APPLICANT_CREATE, orgId)))
       return toFailure(forbidden())
     const gate = await assertModuleEnabled(orgId)
     if (!gate.ok) return toFailure(gate)
@@ -171,7 +171,7 @@ export function createApplicantService(deps: RecruitmentServiceDeps) {
     orgId: string,
     id: string
   ): Promise<Result<ApplicantDto, Code>> {
-    if (!(await can(actorId, P.READ_APPLICANT, orgId)))
+    if (!(await can(actorId, P.APPLICANT_READ, orgId)))
       return toFailure(forbidden())
 
     const row = await repo.findById(orgId, id)
@@ -188,7 +188,7 @@ export function createApplicantService(deps: RecruitmentServiceDeps) {
     orgId: string,
     query: ApplicantOffsetListQuery
   ): Promise<Result<ApplicantOffsetListResponse, Code>> {
-    if (!(await can(actorId, P.LIST_APPLICANT, orgId)))
+    if (!(await can(actorId, P.APPLICANT_LIST, orgId)))
       return toFailure(forbidden())
 
     const createdBy = await scopeFilter(actorId, orgId)
@@ -219,7 +219,7 @@ export function createApplicantService(deps: RecruitmentServiceDeps) {
     id: string,
     input: UpdateApplicantInput
   ): Promise<Result<ApplicantDto, Code>> {
-    if (!(await can(actorId, P.UPDATE_APPLICANT, orgId)))
+    if (!(await can(actorId, P.APPLICANT_UPDATE, orgId)))
       return toFailure(forbidden())
     const gate = await assertModuleEnabled(orgId)
     if (!gate.ok) return toFailure(gate)
@@ -249,7 +249,7 @@ export function createApplicantService(deps: RecruitmentServiceDeps) {
     orgId: string,
     id: string
   ): Promise<Result<ApplicantDto, Code>> {
-    if (!(await can(actorId, P.UPDATE_APPLICANT, orgId)))
+    if (!(await can(actorId, P.APPLICANT_UPDATE, orgId)))
       return toFailure(forbidden())
     const gate = await assertModuleEnabled(orgId)
     if (!gate.ok) return toFailure(gate)
@@ -287,7 +287,7 @@ export function createApplicantService(deps: RecruitmentServiceDeps) {
     orgId: string,
     id: string
   ): Promise<Result<{ id: string }, Code>> {
-    if (!(await can(actorId, P.DELETE_APPLICANT, orgId)))
+    if (!(await can(actorId, P.APPLICANT_DELETE, orgId)))
       return toFailure(forbidden())
     const gate = await assertModuleEnabled(orgId)
     if (!gate.ok) return toFailure(gate)

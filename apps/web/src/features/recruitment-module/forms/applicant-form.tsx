@@ -59,7 +59,6 @@ export function ApplicantForm({
           name="fullName"
           copy={copy.fullName}
           disabled={isPending}
-          placeholder={copy.fullName.placeholder}
         />
         <InputField
           control={form.control}
@@ -67,7 +66,6 @@ export function ApplicantForm({
           type="email"
           copy={copy.email}
           disabled={isPending}
-          placeholder={copy.email.placeholder}
         />
         <InputField
           control={form.control}
@@ -75,7 +73,6 @@ export function ApplicantForm({
           type="tel"
           copy={copy.phone}
           disabled={isPending}
-          placeholder={copy.phone.placeholder}
         />
         <SelectField
           control={form.control}
@@ -90,9 +87,7 @@ export function ApplicantForm({
             {duplicateWarning}
           </p>
         ) : null}
-        <SubmitButton pending={isPending}>
-          {isPending ? copy.submitting : copy.submit}
-        </SubmitButton>
+        <SubmitButton loading={isPending} label={copy.submit} loadingLabel={copy.submitting} />
       </form>
     </FormShell>
   )

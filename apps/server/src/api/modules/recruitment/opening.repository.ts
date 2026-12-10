@@ -92,7 +92,7 @@ export function createJobOpeningRepository({ db }: { db: DB }) {
     filters: JobOpeningListFilters,
     tx?: Tx
   ): Promise<{ rows: HrJobOpening[]; total: number }> {
-    const conditions: SQL[] = [alive(orgId)]
+    const conditions: (SQL | undefined)[] = [alive(orgId)]
     if (filters.status) {
       conditions.push(eq(hrJobOpenings.status, filters.status))
     }
@@ -118,11 +118,11 @@ export function createJobOpeningRepository({ db }: { db: DB }) {
       .orderBy(desc(hrJobOpenings.createdAt), desc(hrJobOpenings.id))
       .limit(filters.pageSize)
       .offset((filters.page - 1) * filters.pageSize)
-    const [{ count }] = await exec(tx)
+    const [counted] = await exec(tx)
       .select({ count: sql<number>`count(*)::int` })
       .from(hrJobOpenings)
       .where(where)
-    return { rows, total: count ?? 0 }
+    return { rows, total: counted?.count ?? 0 }
   }
 
   async function update(
@@ -198,7 +198,7 @@ export function createJobOpeningRepository({ db }: { db: DB }) {
     openingId: string,
     tx?: Tx
   ): Promise<number> {
-    const [{ count }] = await exec(tx)
+    const [counted] = await exec(tx)
       .select({ count: sql<number>`count(*)::int` })
       .from(hrApplications)
       .where(
@@ -208,7 +208,7 @@ export function createJobOpeningRepository({ db }: { db: DB }) {
           isNull(hrApplications.deletedAt)
         )
       )
-    return count ?? 0
+    return counted?.count ?? 0
   }
 
   return {

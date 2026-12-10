@@ -22,9 +22,7 @@ import {
   getListApplicantsQueryKey,
   getListApplicationsQueryKey,
   getListInterviewFeedbackQueryKey,
-  getListInterviewsQueryKey,
   getListJobOpeningsQueryKey,
-  getListOffersQueryKey,
   getListOpeningApplicationsQueryKey,
   getListPositionsQueryKey,
   listPositions,
@@ -592,7 +590,6 @@ export function usePositionOptions(orgId: string): AsyncOptionsSource {
   )
 
   return {
-    open,
     onOpenChange,
     search,
     onSearchChange,
@@ -601,6 +598,9 @@ export function usePositionOptions(orgId: string): AsyncOptionsSource {
     isFetchingNextPage: query.isFetchingNextPage,
     hasNextPage: query.hasNextPage,
     fetchNextPage: query.fetchNextPage,
+    isSearching: search !== committed || query.isPlaceholderData,
+    isError: query.isError,
+    retry: () => void query.refetch(),
   }
 }
 
@@ -666,28 +666,28 @@ export function useCreateJobOpeningMutation(orgId: string) {
   return useCreateJobOpening({ mutation: { onSuccess: () => invalidate() } })
 }
 
-/** `mutateAsync({ orgId, jobOpeningId, data })` */
+/** `mutateAsync({ orgId, openingId, data })` */
 export function useUpdateJobOpeningMutation(orgId: string) {
   const invalidate = useInvalidateRecruitment(orgId)
   return useUpdateJobOpening({
     mutation: {
-      onSuccess: (_res, vars) => invalidate(vars.jobOpeningId),
+      onSuccess: (_res, vars) => invalidate(vars.openingId),
     },
   })
 }
 
-/** `mutateAsync({ orgId, jobOpeningId })` */
+/** `mutateAsync({ orgId, openingId })` */
 export function useDeleteJobOpeningMutation(orgId: string) {
   const invalidate = useInvalidateRecruitment(orgId)
   return useDeleteJobOpening({ mutation: { onSuccess: () => invalidate() } })
 }
 
-/** `mutateAsync({ orgId, jobOpeningId })` — lifecycle: open / hold / fill / close. */
+/** `mutateAsync({ orgId, openingId })` — lifecycle: open / hold / fill / close. */
 export function useOpenJobOpeningMutation(orgId: string) {
   const invalidate = useInvalidateRecruitment(orgId)
   return useOpenJobOpening({
     mutation: {
-      onSuccess: (_res, vars) => invalidate(vars.jobOpeningId),
+      onSuccess: (_res, vars) => invalidate(vars.openingId),
     },
   })
 }
@@ -696,7 +696,7 @@ export function useHoldJobOpeningMutation(orgId: string) {
   const invalidate = useInvalidateRecruitment(orgId)
   return useHoldJobOpening({
     mutation: {
-      onSuccess: (_res, vars) => invalidate(vars.jobOpeningId),
+      onSuccess: (_res, vars) => invalidate(vars.openingId),
     },
   })
 }
@@ -705,7 +705,7 @@ export function useFillJobOpeningMutation(orgId: string) {
   const invalidate = useInvalidateRecruitment(orgId)
   return useFillJobOpening({
     mutation: {
-      onSuccess: (_res, vars) => invalidate(vars.jobOpeningId),
+      onSuccess: (_res, vars) => invalidate(vars.openingId),
     },
   })
 }
@@ -714,7 +714,7 @@ export function useCloseJobOpeningMutation(orgId: string) {
   const invalidate = useInvalidateRecruitment(orgId)
   return useCloseJobOpening({
     mutation: {
-      onSuccess: (_res, vars) => invalidate(vars.jobOpeningId),
+      onSuccess: (_res, vars) => invalidate(vars.openingId),
     },
   })
 }

@@ -12,14 +12,14 @@ export function useRecruitmentLabels() {
   const { t } = useTranslation("recruitment")
   return {
     getOpeningStatusLabel: (status: JobOpeningStatus) =>
-      t(`opening.status.${status}`),
+      t(`labels.jobOpeningStatuses.${status}`),
     getApplicantStatusLabel: (status: ApplicantStatus) =>
-      t(`applicant.status.${status}`),
+      t(`labels.applicantStatuses.${status}`),
     getApplicantSourceLabel: (source: ApplicantSource) =>
-      t(`applicant.source.${source}`),
+      t(`labels.applicantSources.${source}`),
     getApplicationStageLabel: (stage: ApplicationStage) =>
-      t(`application.stage.${stage}`),
-    getOfferStatusLabel: (status: OfferStatus) => t(`offer.status.${status}`),
+      t(`labels.applicationStages.${stage}`),
+    getOfferStatusLabel: (status: OfferStatus) => t(`labels.offerStatuses.${status}`),
     formatDate: (iso: string) => {
       const d = new Date(iso)
       return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString()

@@ -98,7 +98,7 @@ export function createOfferService(deps: RecruitmentServiceDeps) {
     actorId: string,
     orgId: string
   ): Promise<string[] | undefined> => {
-    if (await can(actorId, P.READ_ALL_OFFER, orgId)) return undefined
+    if (await can(actorId, P.OFFER_READ_ALL, orgId)) return undefined
     const resolved = await deps.scope?.resolve(actorId, orgId)
     if (!resolved || resolved.scope === "all") return undefined
     return resolved.userIds
@@ -120,7 +120,7 @@ export function createOfferService(deps: RecruitmentServiceDeps) {
    * carry terms at all (the repository select excludes them).
    */
   const includeTerms = (actorId: string, orgId: string) =>
-    can(actorId, P.READ_SENSITIVE_OFFER, orgId)
+    can(actorId, P.OFFER_READ_SENSITIVE, orgId)
 
   /* ---------------------------------------------------------------- create */
 
@@ -130,7 +130,7 @@ export function createOfferService(deps: RecruitmentServiceDeps) {
     applicationId: string,
     input: CreateOfferInput
   ): Promise<Result<OfferDto, Code>> {
-    if (!(await can(actorId, P.CREATE_OFFER, orgId)))
+    if (!(await can(actorId, P.OFFER_CREATE, orgId)))
       return toFailure(forbidden())
     const gate = await assertModuleEnabled(orgId)
     if (!gate.ok) return toFailure(gate)
@@ -174,7 +174,7 @@ export function createOfferService(deps: RecruitmentServiceDeps) {
     orgId: string,
     id: string
   ): Promise<Result<OfferDto, Code>> {
-    if (!(await can(actorId, P.READ_OFFER, orgId)))
+    if (!(await can(actorId, P.OFFER_READ, orgId)))
       return toFailure(forbidden())
 
     const row = await repo.findById(orgId, id)
@@ -193,7 +193,7 @@ export function createOfferService(deps: RecruitmentServiceDeps) {
     applicationId: string,
     query: OfferOffsetListQuery
   ): Promise<Result<OfferOffsetListResponse, Code>> {
-    if (!(await can(actorId, P.LIST_OFFER, orgId)))
+    if (!(await can(actorId, P.OFFER_LIST, orgId)))
       return toFailure(forbidden())
 
     const application = await deps.applications.findById(orgId, applicationId)
@@ -231,7 +231,7 @@ export function createOfferService(deps: RecruitmentServiceDeps) {
     id: string,
     input: UpdateOfferInput
   ): Promise<Result<OfferDto, Code>> {
-    if (!(await can(actorId, P.UPDATE_OFFER, orgId)))
+    if (!(await can(actorId, P.OFFER_UPDATE, orgId)))
       return toFailure(forbidden())
     const gate = await assertModuleEnabled(orgId)
     if (!gate.ok) return toFailure(gate)
@@ -273,7 +273,7 @@ export function createOfferService(deps: RecruitmentServiceDeps) {
     orgId: string,
     id: string
   ): Promise<Result<{ id: string }, Code>> {
-    if (!(await can(actorId, P.DELETE_OFFER, orgId)))
+    if (!(await can(actorId, P.OFFER_DELETE, orgId)))
       return toFailure(forbidden())
     const gate = await assertModuleEnabled(orgId)
     if (!gate.ok) return toFailure(gate)
@@ -303,7 +303,7 @@ export function createOfferService(deps: RecruitmentServiceDeps) {
     orgId: string,
     id: string
   ): Promise<Result<OfferDto, Code>> {
-    if (!(await can(actorId, P.APPROVE_OFFER, orgId)))
+    if (!(await can(actorId, P.OFFER_APPROVE, orgId)))
       return toFailure(forbidden())
     const gate = await assertModuleEnabled(orgId)
     if (!gate.ok) return toFailure(gate)
@@ -345,7 +345,7 @@ export function createOfferService(deps: RecruitmentServiceDeps) {
     id: string,
     input: RecordOfferOutcomeInput
   ): Promise<Result<OfferDto, Code>> {
-    if (!(await can(actorId, P.UPDATE_OFFER, orgId)))
+    if (!(await can(actorId, P.OFFER_UPDATE, orgId)))
       return toFailure(forbidden())
     const gate = await assertModuleEnabled(orgId)
     if (!gate.ok) return toFailure(gate)

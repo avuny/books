@@ -98,7 +98,7 @@ export function createApplicationService(deps: RecruitmentServiceDeps) {
     actorId: string,
     orgId: string
   ): Promise<string[] | undefined> => {
-    if (await can(actorId, P.READ_ALL_APPLICATION, orgId)) return undefined
+    if (await can(actorId, P.APPLICATION_READ_ALL, orgId)) return undefined
     const resolved = await deps.scope?.resolve(actorId, orgId)
     if (!resolved || resolved.scope === "all") return undefined
     return resolved.userIds
@@ -121,7 +121,7 @@ export function createApplicationService(deps: RecruitmentServiceDeps) {
     orgId: string,
     input: CreateApplicationInput
   ): Promise<Result<ApplicationDto, Code>> {
-    if (!(await can(actorId, P.CREATE_APPLICATION, orgId)))
+    if (!(await can(actorId, P.APPLICATION_CREATE, orgId)))
       return toFailure(forbidden())
     const gate = await assertModuleEnabled(orgId)
     if (!gate.ok) return toFailure(gate)
@@ -203,7 +203,7 @@ export function createApplicationService(deps: RecruitmentServiceDeps) {
     orgId: string,
     id: string
   ): Promise<Result<ApplicationDto, Code>> {
-    if (!(await can(actorId, P.READ_APPLICATION, orgId)))
+    if (!(await can(actorId, P.APPLICATION_READ, orgId)))
       return toFailure(forbidden())
 
     const row = await repo.findById(orgId, id)
@@ -220,7 +220,7 @@ export function createApplicationService(deps: RecruitmentServiceDeps) {
     orgId: string,
     query: ApplicationOffsetListQuery
   ): Promise<Result<ApplicationOffsetListResponse, Code>> {
-    if (!(await can(actorId, P.LIST_APPLICATION, orgId)))
+    if (!(await can(actorId, P.APPLICATION_LIST, orgId)))
       return toFailure(forbidden())
 
     const createdBy = await scopeFilter(actorId, orgId)
@@ -251,7 +251,7 @@ export function createApplicationService(deps: RecruitmentServiceDeps) {
     id: string,
     input: MoveApplicationInput
   ): Promise<Result<ApplicationDto, Code>> {
-    if (!(await can(actorId, P.UPDATE_APPLICATION, orgId)))
+    if (!(await can(actorId, P.APPLICATION_UPDATE, orgId)))
       return toFailure(forbidden())
     const gate = await assertModuleEnabled(orgId)
     if (!gate.ok) return toFailure(gate)
@@ -298,7 +298,7 @@ export function createApplicationService(deps: RecruitmentServiceDeps) {
     id: string,
     input: HireApplicationInput
   ): Promise<Result<HireApplicationResponse, Code>> {
-    if (!(await can(actorId, P.HIRE_APPLICATION, orgId)))
+    if (!(await can(actorId, P.APPLICATION_HIRE, orgId)))
       return toFailure(forbidden())
     const gate = await assertModuleEnabled(orgId)
     if (!gate.ok) return toFailure(gate)
@@ -393,7 +393,7 @@ export function createApplicationService(deps: RecruitmentServiceDeps) {
     orgId: string,
     id: string
   ): Promise<Result<{ id: string }, Code>> {
-    if (!(await can(actorId, P.DELETE_APPLICATION, orgId)))
+    if (!(await can(actorId, P.APPLICATION_DELETE, orgId)))
       return toFailure(forbidden())
     const gate = await assertModuleEnabled(orgId)
     if (!gate.ok) return toFailure(gate)

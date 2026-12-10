@@ -4,9 +4,6 @@ export type JobOpeningFormCopy = {
   position: {
     label: string
     placeholder: string
-    searchPlaceholder: string
-    noResults: string
-    loading: string
   }
   headcount: { label: string; placeholder: string }
   descriptionEn: { label: string; placeholder: string }

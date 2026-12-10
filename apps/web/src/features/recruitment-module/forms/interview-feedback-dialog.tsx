@@ -15,7 +15,6 @@ import {
   FormShell,
   InputField,
   SubmitButton,
-  TextareaField,
 } from "@workspace/ui/blocks/form"
 import { parseApiError } from "@workspace/ui/lib/api-error"
 
@@ -80,11 +79,15 @@ export function InterviewFeedbackDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>{t("interview.feedback.title")}</DialogTitle>
-          <DialogDescription>{t("interview.feedback.description")}</DialogDescription>
+        <DialogHeader className="sr-only">
+          <DialogTitle>{t("interview.feedback.create.title")}</DialogTitle>
+          <DialogDescription>{t("interview.feedback.create.description")}</DialogDescription>
         </DialogHeader>
-        <FormShell errorMessage={serverError}>
+        <FormShell
+          title={t("interview.feedback.create.title")}
+          description={t("interview.feedback.create.description")}
+          errorMessage={serverError}
+        >
           <form
             onSubmit={form.handleSubmit(handleSubmit)}
             noValidate
@@ -95,27 +98,25 @@ export function InterviewFeedbackDialog({
               name="score"
               type="number"
               copy={{
-                label: t("interview.feedback.score.label"),
-                placeholder: t("interview.feedback.score.placeholder"),
+                label: t("fields.score.label"),
+                placeholder: t("fields.score.placeholder"),
               }}
               disabled={submitMutation.isPending}
-              placeholder={t("interview.feedback.score.placeholder")}
             />
-            <TextareaField
+            <InputField
               control={form.control}
               name="notes"
               copy={{
-                label: t("interview.feedback.notes.label"),
-                placeholder: t("interview.feedback.notes.placeholder"),
+                label: t("fields.notes.label"),
+                placeholder: t("fields.notes.placeholder"),
               }}
               disabled={submitMutation.isPending}
-              placeholder={t("interview.feedback.notes.placeholder")}
             />
-            <SubmitButton pending={submitMutation.isPending}>
-              {submitMutation.isPending
-                ? t("interview.feedback.submitting")
-                : t("interview.feedback.submit")}
-            </SubmitButton>
+            <SubmitButton
+              loading={submitMutation.isPending}
+              label={t("interview.feedback.create.submitLabel")}
+              loadingLabel={t("interview.feedback.create.submittingLabel")}
+            />
           </form>
         </FormShell>
       </DialogContent>

@@ -87,7 +87,7 @@ export function createOfferRepository({ db }: { db: DB }) {
     filters: OfferListFilters,
     tx?: Tx
   ): Promise<{ rows: HrOffer[]; total: number }> {
-    const conditions: SQL[] = [alive(orgId)]
+    const conditions: (SQL | undefined)[] = [alive(orgId)]
     if (filters.status) {
       conditions.push(eq(hrOffers.status, filters.status))
     }
@@ -110,11 +110,11 @@ export function createOfferRepository({ db }: { db: DB }) {
       .orderBy(desc(hrOffers.createdAt), desc(hrOffers.id))
       .limit(filters.pageSize)
       .offset((filters.page - 1) * filters.pageSize)
-    const [{ count }] = await exec(tx)
+    const [counted] = await exec(tx)
       .select({ count: sql<number>`count(*)::int` })
       .from(hrOffers)
       .where(where)
-    return { rows, total: count ?? 0 }
+    return { rows, total: counted?.count ?? 0 }
   }
 
   async function update(
@@ -150,7 +150,7 @@ export function createOfferRepository({ db }: { db: DB }) {
     applicationId: string,
     tx?: Tx
   ): Promise<number> {
-    const [{ count }] = await exec(tx)
+    const [counted] = await exec(tx)
       .select({ count: sql<number>`count(*)::int` })
       .from(hrOffers)
       .where(
@@ -160,12 +160,12 @@ export function createOfferRepository({ db }: { db: DB }) {
           isNull(hrOffers.deletedAt)
         )
       )
-    return count ?? 0
+    return counted?.count ?? 0
   }
 
   /** How many offers are still pending (DRAFT or SENT) — canDisable blocker. */
   async function countPending(orgId: string, tx?: Tx): Promise<number> {
-    const [{ count }] = await exec(tx)
+    const [counted] = await exec(tx)
       .select({ count: sql<number>`count(*)::int` })
       .from(hrOffers)
       .where(
@@ -174,7 +174,7 @@ export function createOfferRepository({ db }: { db: DB }) {
           sql`${hrOffers.status} IN ('DRAFT', 'SENT')`
         )
       )
-    return count ?? 0
+    return counted?.count ?? 0
   }
 
   return {

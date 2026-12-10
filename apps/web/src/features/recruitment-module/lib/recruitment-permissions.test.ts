@@ -4,6 +4,7 @@ import { deriveRecruitmentAbilities } from "./recruitment-permissions.js"
 
 function snapshot(actions: string[]) {
   return {
+    isOwner: false,
     statements: actions.map((a) => {
       const [action, resource] = a.split(":")
       return { effect: "allow" as const, resource, action }

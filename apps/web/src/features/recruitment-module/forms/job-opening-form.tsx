@@ -6,7 +6,6 @@ import {
   FormShell,
   InputField,
   SubmitButton,
-  TextareaField,
   type AsyncComboboxCopy,
   type AsyncOptionsSource,
   type ComboboxOption,
@@ -75,25 +74,20 @@ export function JobOpeningForm({
           type="number"
           copy={copy.headcount}
           disabled={isPending}
-          placeholder={copy.headcount.placeholder}
         />
-        <TextareaField
+        <InputField
           control={form.control}
           name="descriptionEn"
           copy={copy.descriptionEn}
           disabled={isPending}
-          placeholder={copy.descriptionEn.placeholder}
         />
-        <TextareaField
+        <InputField
           control={form.control}
           name="descriptionAr"
           copy={copy.descriptionAr}
           disabled={isPending}
-          placeholder={copy.descriptionAr.placeholder}
         />
-        <SubmitButton pending={isPending}>
-          {isPending ? copy.submitting : copy.submit}
-        </SubmitButton>
+        <SubmitButton loading={isPending} label={copy.submit} loadingLabel={copy.submitting} />
       </form>
     </FormShell>
   )
