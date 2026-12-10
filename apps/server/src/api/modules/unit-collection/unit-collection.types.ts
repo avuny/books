@@ -1,3 +1,4 @@
+import type { Tx } from "@avuny/db"
 import type { UnitCollectionRepository } from "./unit-collection.repository.js"
 import type { UnitCollectionRules } from "./unit-collection.rules.js"
 import type { createUnitCollectionService } from "./unit-collection.service.js"
@@ -14,8 +15,15 @@ export interface UnitCollectionPlanFeatures {
 
 export type { ActivityLog, ActivityLogEntry }
 
+/** The one definition of "this item has a transaction", owned by the item module (U0, rule R-C). */
+export interface ItemTransactionsPort {
+  hasAnyTransaction(orgId: string, itemId: string, tx?: Tx): Promise<boolean>
+}
+
 export interface UnitCollectionServiceDeps {
   repository: UnitCollectionRepository
+  /** Used by the collection guard: a factor cannot change once an item on it has a transaction. */
+  items?: ItemTransactionsPort
   permissions?: PermissionChecker
   features?: UnitCollectionPlanFeatures
   activityLog?: ActivityLog

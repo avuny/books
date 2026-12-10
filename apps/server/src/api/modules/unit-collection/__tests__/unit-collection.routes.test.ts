@@ -32,6 +32,7 @@ describe("unit collection routes", () => {
     baseUnitId: unitId,
     units: [{ id: unitId, name: "Meter", symbol: "m", type: "length", conversionFactor: "1", isBase: true }],
     itemCount: 0,
+    isLocked: false,
     createdAt: iso,
     updatedAt: iso,
   }

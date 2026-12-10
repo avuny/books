@@ -38,11 +38,13 @@ describe("unit-collection-api normalization", () => {
         },
       ],
       itemCount: 3,
+      isLocked: true,
       createdAt: "2026-01-01T00:00:00Z",
       updatedAt: "2026-01-01T00:00:00Z",
     })
     expect(collection.units.map((u) => u.isBase)).toEqual([true, false])
     expect(collection.itemCount).toBe(3)
+    expect(collection.isLocked).toBe(true)
   })
 
   it("labels a unit like the picker does", () => {
