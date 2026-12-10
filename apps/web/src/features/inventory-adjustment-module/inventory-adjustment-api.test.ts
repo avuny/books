@@ -75,6 +75,61 @@ describe("inventory-adjustment-api normalization", () => {
     })
   })
 
+  // #1198: the detail names its posting by source document, type and date. The normalizer is the
+  // one place the API payload becomes what the screen reads, so it must not drop those parts — the
+  // same mistake that made the screen fall back to printing a uuid in #1135.
+  const postedPayload = {
+    id: "adj-1",
+    number: "ADJ-000001",
+    date: "2026-11-20T00:00:00.000Z",
+    warehouseId: "wh-1",
+    reasonId: "rs-1",
+    status: "CONFIRMED",
+    stockMovementId: "a0000000-0000-4000-a000-000000000009",
+    stockMovement: {
+      type: "purchase",
+      postedAt: "2026-11-21T09:30:00.000Z",
+      sourceRef: "GRN-000042",
+    },
+    createdAt: "2026-11-20T00:00:00.000Z",
+    updatedAt: "2026-11-20T00:00:00.000Z",
+    lines: [],
+  }
+
+  it("keeps the movement's type, posted date and source document (#1198)", () => {
+    const normalized = normalizeInventoryAdjustment(postedPayload)
+    expect(normalized.stockMovement).toEqual({
+      type: "purchase",
+      postedAt: "2026-11-21T09:30:00.000Z",
+      sourceRef: "GRN-000042",
+    })
+  })
+
+  it("keeps a movement that has no source document (#1198)", () => {
+    const normalized = normalizeInventoryAdjustment({
+      ...postedPayload,
+      stockMovement: {
+        type: "adjustment",
+        postedAt: "2026-11-21T09:30:00.000Z",
+        sourceRef: null,
+      },
+    })
+    expect(normalized.stockMovement).toEqual({
+      type: "adjustment",
+      postedAt: "2026-11-21T09:30:00.000Z",
+      sourceRef: null,
+    })
+  })
+
+  it("reports no movement when the payload has none (#1198)", () => {
+    const normalized = normalizeInventoryAdjustment({
+      ...postedPayload,
+      stockMovementId: null,
+      stockMovement: null,
+    })
+    expect(normalized.stockMovement).toBeNull()
+  })
+
   it("normalizes adjustment header and lines", () => {
     const raw = {
       id: "adj-1",

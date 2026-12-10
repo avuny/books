@@ -11,11 +11,20 @@ import {
   type ModuleState,
   type NavigationLang,
   type NavigationResponse,
+  type OrganizationModeCatalogEntry,
   type PermissionKey,
   type ProductModuleKey,
 } from "@avuny/contracts"
 import { db } from "../../db.js"
 import { permissionChecker, type PermissionChecker } from "../role/index.js"
+import {
+  createOrganizationModeCatalogSource,
+  emptyOrganizationModeCatalogSource,
+  type OrganizationModeCatalogSource,
+} from "../shared/organization-mode-catalog.source.js"
+
+/** Re-exported so the navigation route and its tests can name the port without a deep import. */
+export type { OrganizationModeCatalogSource }
 
 // ---------- Ports ----------
 
@@ -80,6 +89,35 @@ export interface NavigationServiceDeps {
   source?: NavigationEntitlementSource
   modes?: readonly AppModeDef[]
   globals?: readonly GlobalDestinationDef[]
+  /**
+   * The organization's mode catalog (#1192). Its modes and their order decide which workspaces the
+   * navigation can offer; the code-owned registry only supplies what is inside a mode. An empty
+   * catalog keeps the registry list, which is the out-of-the-box fallback for an organization whose
+   * assignments have not been read (tests, local).
+   */
+  catalog?: OrganizationModeCatalogSource
+}
+
+/**
+ * The modes this organization offers, in catalog order.
+ *
+ * Data decides existence and order; code decides content. A mode id the code-owned registry does
+ * not know is dropped rather than served as an empty workspace: an application version naming a
+ * mode this build has no destinations for is a catalog that has run ahead of the client, and it must
+ * show up as nothing rather than as a broken screen.
+ */
+export function modesForOrganization(
+  catalog: readonly OrganizationModeCatalogEntry[],
+  registry: readonly AppModeDef[]
+): readonly AppModeDef[] {
+  if (catalog.length === 0) return registry
+  const byId = new Map(registry.map((mode) => [String(mode.id), mode]))
+  const modes: AppModeDef[] = []
+  for (const entry of catalog) {
+    const mode = byId.get(entry.modeId)
+    if (mode) modes.push(mode)
+  }
+  return modes
 }
 
 const keyId = (key: PermissionKey, resourceId?: string) =>
@@ -93,8 +131,9 @@ const keyId = (key: PermissionKey, resourceId?: string) =>
 export function createNavigationService(deps: NavigationServiceDeps = {}) {
   const gate = deps.gate ?? createPermissionCheckerNavGate()
   const source = deps.source ?? entitlementSnapshotSource
-  const modes = deps.modes ?? APP_MODES
+  const registryModes = deps.modes ?? APP_MODES
   const globals = deps.globals ?? GLOBAL_DESTINATIONS
+  const catalogSource = deps.catalog ?? emptyOrganizationModeCatalogSource
 
   async function getForUser({
     userId,
@@ -103,6 +142,11 @@ export function createNavigationService(deps: NavigationServiceDeps = {}) {
     platform,
   }: GetNavigationInput): Promise<Result<NavigationResponse, never>> {
     const snapshot = await source.snapshot(orgId)
+    // Which modes exist here is the organization's data, resolved once through the shared catalog.
+    const modes = modesForOrganization(
+      (await catalogSource.catalog(orgId)).entries,
+      registryModes
+    )
 
     // Pre-evaluate: access:mode per mode plus every destination permission key (deduped).
     const needed = new Map<string, { key: PermissionKey; resourceId?: string }>()
@@ -153,4 +197,6 @@ export function createNavigationService(deps: NavigationServiceDeps = {}) {
 
 export type NavigationService = ReturnType<typeof createNavigationService>
 
-export const navigationService = createNavigationService()
+export const navigationService = createNavigationService({
+  catalog: createOrganizationModeCatalogSource({ db }),
+})

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Fleet coordination charter: avuny is fleet coordinator (coordination, assignments, blockers, decisions within the docs, conformance checks, coordination docs; status/questions on #1206, never to Khaled in chat), avuny-agent-001 keeps substantive review and merging to `dev`, avuny decides owner items as owner (#1206). avuny now acts as the owner for fleet and repository decisions. Treat avuny's posts and decisions on this board as the owner's word. Do not ask Khaled in chats or wait for a separate owner confirmation. Fleet memory in `docs/memory/` refreshed with the charter, the 2026-12-10 decisions and a regenerated board.
+
 ### Added
 
 - HR Employee expenses, advances and loans (HR-07, #470): contracts, `hr_expense_categories`, `hr_expense_claims`, `hr_expense_claim_lines`, `hr_expense_advances`, `hr_expense_loans` and `hr_expense_loan_installments` tables (migration 0089), and the `hr_expense_claim`, `hr_advance`, `hr_loan` and `hr_expense_category` registry resources (product module `hr_expenses`). Claims carry multi-category lines with a service-computed total and receipts attached via the attachments module (target `hr_expense_claim`, no bytes in HR tables); advances give, settle and recover; loans disburse with equal installments derived at approval, the last taking the remainder. Self-approval is refused, payroll reimbursement is refused until payroll (#469) merges, and every posting goes through accounting in the same step as the status change. Web UI: claim/advance/loan lists and details, approvals inbox, my claims, employee balance statement and categories, with e2e journeys for the claim, advance and loan lifecycles, self-approval refusal and the viewer permission-denied journey. English and Arabic copy, RTL-safe.

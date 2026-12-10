@@ -4,7 +4,11 @@ import { chromium, expect, request as requestFactory, test } from "@playwright/t
 
 import { createOrganization, registerAccount } from "../support/api.ts"
 import { copyLocale } from "../support/copy.ts"
-import { seedAdjustmentWithDifference } from "../support/inventory-adjustment.ts"
+import {
+  seedAdjustmentWithDifference,
+  seedConfirmedAdjustmentWithDifference,
+} from "../support/inventory-adjustment.ts"
+import { seedWorkspaceApplication } from "../support/workspace.ts"
 import { expectCaptureSettled, expectScreenRendered } from "./assert-rendered.ts"
 import { API_URL, WEB_URL, WEB_ROOT } from "../support/env.ts"
 
@@ -43,6 +47,8 @@ type CaptureScreen = {
   slug: string
   path: (ctx: { orgId: string; warehouseId: string }) => string
   ready: string
+  /** Shoots this screen on another organization; defaults to the captured one (#1075). */
+  orgId?: string
 }
 
 const SCREENS: CaptureScreen[] = [
@@ -55,9 +61,9 @@ const SCREENS: CaptureScreen[] = [
   },
 
   // The mode workspace screen (P5 #736): the application an organization is assigned, rendered as
-  // a mode with its sections and destinations. A fresh organization has no application assigned
-  // yet, so this captures the empty state a new customer sees first; the populated layout is
-  // covered by the resolver's integration tests.
+  // a mode with its sections and destinations. #1075 asked for the populated layout rather than
+  // the empty state, so this screen is shot on its own organization, seeded with a published
+  // application, while every other screen keeps the fresh organization a new customer sees first.
   // The items list on the capture's fresh organization is always the first-run empty state
   // (#955): the screen a new organization meets first, and the one #955 changed.
   {
@@ -176,13 +182,35 @@ test("capture the tenant app", async () => {
   // specs arrange it, so the capture is of a record that exists rather than an empty state. The
   // record is a draft, so "Confirmed by" is legitimately empty in the picture.
   const adjustment = await seedAdjustmentWithDifference(api, account, organization.id)
+  // #1198: the draft record above shows the "Pending confirmation" fallback, because an unposted
+  // adjustment has no movement to name. The label this change adds only exists after posting, so a
+  // second record is confirmed through the API and its details screen is captured beside the draft
+  // one, which stays as it is for #1135/#955.
+  const confirmed = await seedConfirmedAdjustmentWithDifference(
+    api,
+    account,
+    organization.id
+  )
+  // #1075: a second organization with an application actually assigned. Its own organization, so
+  // seeding an assignment cannot change what the other screens show.
+  const populated = await createOrganization(api, account)
+  seedWorkspaceApplication(populated.id)
+
   // Typed as CaptureScreen[] so the added entry shares the same path signature as SCREENS.
   const screens: CaptureScreen[] = [
-    ...SCREENS,
+    ...SCREENS.map((screen): CaptureScreen =>
+      screen.slug === "workspace" ? { ...screen, orgId: populated.id } : screen
+    ),
     {
       slug: "inventory-adjustment-details",
       path: ({ orgId }) =>
         `/organization/${orgId}/inventory-adjustments/${adjustment.adjustmentId}`,
+      ready: "h1",
+    },
+    {
+      slug: "inventory-adjustment-details-confirmed",
+      path: ({ orgId }) =>
+        `/organization/${orgId}/inventory-adjustments/${confirmed.adjustmentId}`,
       ready: "h1",
     },
   ]
@@ -219,7 +247,7 @@ test("capture the tenant app", async () => {
 
         const page = await context.newPage()
         for (const screen of screens) {
-          const target = screen.path({ orgId: organization.id, warehouseId })
+          const target = screen.path({ orgId: screen.orgId ?? organization.id, warehouseId })
           await page.goto(`${WEB_URL}${target}`, { waitUntil: "load" })
           // A specific element, never the network going quiet (see READY_TIMEOUT_MS above).
           await page

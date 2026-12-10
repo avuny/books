@@ -40,7 +40,8 @@
     "edit": "Edit",
     "search": "Search",
     "submit": "Submit",
-    "reset": "Reset"
+    "reset": "Reset",
+    "close": "Close"
   },
   "entities": {
     "role": "Role",
