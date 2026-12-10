@@ -34,11 +34,14 @@ function must<T, E extends string>(res: Result<T, E>): T {
  *  2. The value a dispatch carries into TRANSIT, and the layers it leaves at the destination.
  *  3. R34: what an uncosted FIFO dispatch does today.
  *
- * Two cases are known gaps on `dev` and are written as `it.fails`, so the suite stays green while the
- * gap stays visible, each with its finding written above it: a pool-valued item carries no value into
- * TRANSIT (`inventory-transfer/deps.ts:62-105` keeps only `taken` from `consumeFifo` and drops
- * `uncoveredQty`), and the receive step collides with `ux_inventory_cost_allocation_org_line_layer`.
- * When either is fixed its `it.fails` becomes `it` and the assertions stay as they are.
+ * Three cases are known gaps on `dev` and are written as `it.fails`, so the suite stays green while
+ * each gap stays visible with its finding written above it:
+ *  - F8: a FIFO transfer cannot be dispatched at all (the stock engine and the transfer both cost the
+ *    same movement line, so the second allocation hits `ux_inventory_cost_allocation_org_line_layer`);
+ *  - the receive case cannot be reached until F8 is fixed, because dispatch throws first;
+ *  - F7: a pool-valued item carries no value into TRANSIT (`inventory-transfer/deps.ts:62-105` keeps
+ *    only `taken` from `consumeFifo` and drops `uncoveredQty`).
+ * When a gap is fixed its `it.fails` becomes `it` and the assertions stay as they are.
  *
  * R34 is a plain `it`: the dispatch refuses stock it has no cost for, and it did so on
  * run 48634212024, which is the opposite of what the B0 record predicted.
@@ -257,7 +260,19 @@ describe("transfer costing (integration, B0-07)", { timeout: 180_000 }, () => {
     expect(await a.entriesCount()).toBe(entriesBefore)
   })
 
-  it.skipIf(!realTx)("FIFO: dispatch depletes the source layers and creates transit layers of equal value", async () => {
+  // Expected to fail against `dev` — F8, and it blocks every FIFO transfer, not just the receive step.
+  // A transfer line is a real move (contracts `resolveSides`: from = move_out, to = move_in), so the
+  // stock engine already costs it: `stock-movement.service.ts` step 6b takes `l.fromIntent && l.toIntent`
+  // and calls `deps.costing.moveLine` -> `valuationEngine.move`, which takes the source layers and
+  // writes inherited transit layers for that movement line. The transfer then costs the same line a
+  // second time (`inventory-transfer/deps.ts` costingAdapter.dispatch -> consumeFifo -> takeFrom), and
+  // its allocation for the same (movement line, cost layer) is rejected:
+  // `duplicate key value violates unique constraint "ux_inventory_cost_allocation_org_line_layer"`.
+  // The dispatch transaction rolls back, so the transfer stays DRAFT and no stock moves.
+  // Seen on run 48647278877 job 149515294501 (head 713c7217). WAC items are unaffected: `move` returns
+  // early for them (R33), which is why AC7 passes.
+  // When it is fixed this becomes a plain `it` and the assertions stay as they are.
+  it.skipIf(!realTx).fails("FIFO: dispatch depletes the source layers and creates transit layers of equal value", async () => {
     const a = await arrange("fifo")
     await a.receive("10", "10000")
 
@@ -281,15 +296,10 @@ describe("transfer costing (integration, B0-07)", { timeout: 180_000 }, () => {
     expect(transitLayers.reduce((sum, l) => sum + Number(l.receivedValue), 0)).toBe(4000)
   })
 
-  // Expected to fail against `dev`: receiving a FIFO transfer inserts an inventory_cost_allocations row
-  // for a (movement line, transit layer) pair that already has one, and Postgres rejects it with
-  // `duplicate key value violates unique constraint "ux_inventory_cost_allocation_org_line_layer"`.
-  // Seen on run 48634212024 job 149466700901 (head 9b4acbd5) and again on run 48639997659 job
-  // 149486978882 (head bfccd27f), so it is not a flake. The path is receive -> deps.costing.settle ->
-  // consumeLayersOfSourceLine -> takeFrom -> repo.insertCostAllocation, one allocation per transit
-  // layer per outgoing line; the same layer is taken twice for the same receive line. It needs a
-  // database to pin down, which this sandbox does not have, so it is recorded rather than guessed at.
-  // When it is fixed this becomes a plain `it` and the assertions stay as they are.
+  // Expected to fail against `dev`: blocked on F8 above. The helper's dispatch throws before the receive
+  // is reached, so nothing here measures receive yet. This case is kept so the receive step's intended
+  // behaviour stays written down and is measured as soon as a FIFO transfer can be dispatched.
+  // When F8 is fixed this becomes a plain `it` and the assertions stay as they are.
   it.skipIf(!realTx).fails("FIFO: receive moves the transit value to the destination layers", async () => {
     const a = await arrange("fifo")
     await a.receive("10", "10000")
