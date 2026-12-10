@@ -1,7 +1,10 @@
 import { sql } from "drizzle-orm"
 import { check, index, pgTable, text, unique, uuid } from "drizzle-orm/pg-core"
-import { ASSET_HANDOVER_STATUSES } from "@avuny/contracts/onboarding"
-import { pk, softDelete, timestamps, timestamptz } from "../_helpers.js"
+import {
+    ASSET_HANDOVER_NOTE_MAX_LENGTH,
+    ASSET_HANDOVER_STATUSES,
+} from "@avuny/contracts/onboarding"
+import { lengthBetween, pk, softDelete, timestamps, timestamptz } from "../_helpers.js"
 import { orgRef } from "../organization/organizations.js"
 
 const statusList = sql.raw(
@@ -30,6 +33,7 @@ const statusList = sql.raw(
  *  - status is text + a CHECK built from the contracts constants
  *    (SPEC §3), not a pgEnum.
  *  - handed_at / handed_by are null until the handover is HANDED_OVER.
+ *  - note is the optional note recorded at creation or completion.
  *  - created_by is the user who recorded the handover (a plain uuid,
  *    no FK).
  *  - Indexes cover the instance's handovers (org_id, instance_id) and
@@ -50,6 +54,7 @@ export const hrAssetHandovers = pgTable(
         status: text("status").notNull().default("PENDING"),
         handedBy: uuid("handed_by"),
         handedAt: timestamptz("handed_at"),
+        note: text("note"),
         createdBy: uuid("created_by").notNull(),
         ...timestamps(),
         ...softDelete(),
@@ -73,6 +78,10 @@ export const hrAssetHandovers = pgTable(
         check(
             "ck_hr_asset_handover_handed_by",
             sql`(${t.status} = 'HANDED_OVER' AND ${t.handedBy} IS NOT NULL) OR (${t.status} <> 'HANDED_OVER' AND ${t.handedBy} IS NULL)`
+        ),
+        check(
+            "ck_hr_asset_handover_note_len",
+            lengthBetween(t.note, 0, ASSET_HANDOVER_NOTE_MAX_LENGTH)
         ),
     ]
 )

@@ -38,6 +38,8 @@ const statusList = sql.raw(
  *  - start_date / due_date are business-day dates (YYYY-MM-DD, H3:
  *    dates use the organization time zone, never UTC).
  *  - completed_at is null until the instance is COMPLETED.
+ *  - completed_by is null until the instance is COMPLETED (the user
+ *    who completed the last item).
  *  - created_by is the user who started the instance (a plain uuid,
  *    no FK).
  *  - The one-active-instance-per-employee-and-template rule is
@@ -65,6 +67,7 @@ export const hrChecklistInstances = pgTable(
         dueDate: date("due_date"),
         notes: text("notes"),
         completedAt: date("completed_at"),
+        completedBy: uuid("completed_by"),
         createdBy: uuid("created_by").notNull(),
         ...timestamps(),
         ...softDelete(),
@@ -89,6 +92,10 @@ export const hrChecklistInstances = pgTable(
         check(
             "ck_hr_checklist_instance_completed_at",
             sql`(${t.status} = 'COMPLETED' AND ${t.completedAt} IS NOT NULL) OR (${t.status} <> 'COMPLETED' AND ${t.completedAt} IS NULL)`
+        ),
+        check(
+            "ck_hr_checklist_instance_completed_by",
+            sql`(${t.status} = 'COMPLETED' AND ${t.completedBy} IS NOT NULL) OR (${t.status} <> 'COMPLETED' AND ${t.completedBy} IS NULL)`
         ),
         check(
             "ck_hr_checklist_instance_due_date",

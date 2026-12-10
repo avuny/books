@@ -1,9 +1,20 @@
 import { sql } from "drizzle-orm"
-import { boolean, check, index, integer, pgTable, text, unique, uuid } from "drizzle-orm/pg-core"
+import {
+    boolean,
+    check,
+    index,
+    integer,
+    jsonb,
+    pgTable,
+    text,
+    unique,
+    uuid,
+} from "drizzle-orm/pg-core"
 import {
     FINAL_SETTLEMENT_LINE_KINDS,
     FINAL_SETTLEMENT_LINE_LABEL_MAX_LENGTH,
     FINAL_SETTLEMENT_LINE_SOURCE_TYPES,
+    FINAL_SETTLEMENT_NOTE_MAX_LENGTH,
 } from "@avuny/contracts/onboarding"
 import { lengthBetween, money, pk, softDelete, timestamps } from "../_helpers.js"
 import { orgRef } from "../organization/organizations.js"
@@ -45,6 +56,9 @@ const sourceTypeList = sql.raw(
  *  - amount_minor is bigint minor units (H2: money is never float);
  *    balance_half_units is half-days of unused leave, null for
  *    non-leave lines.
+ *  - source_data is the cited source's snapshot (jsonb, null for
+ *    MANUAL lines); note is the reviewer note on the line;
+ *    sort_order orders lines inside the settlement.
  *  - created_by is the user who added the line (a plain uuid, no FK).
  *  - Indexes cover the settlement's lines (org_id, settlement_id).
  *
@@ -62,10 +76,13 @@ export const hrFinalSettlementLines = pgTable(
         kind: text("kind").notNull(),
         sourceType: text("source_type").notNull().default("MANUAL"),
         sourceId: uuid("source_id"),
+        sourceData: jsonb("source_data"),
         label: text("label").notNull(),
         amountMinor: money("amount_minor"),
         balanceHalfUnits: integer("balance_half_units"),
         isPayable: boolean("is_payable").notNull().default(true),
+        note: text("note"),
+        sortOrder: integer("sort_order").notNull().default(0),
         createdBy: uuid("created_by").notNull(),
         ...timestamps(),
         ...softDelete(),
@@ -95,6 +112,14 @@ export const hrFinalSettlementLines = pgTable(
         check(
             "ck_hr_final_settlement_line_source_id",
             sql`(${t.sourceType} = 'MANUAL' AND ${t.sourceId} IS NULL) OR (${t.sourceType} <> 'MANUAL' AND ${t.sourceId} IS NOT NULL)`
+        ),
+        check(
+            "ck_hr_final_settlement_line_note_len",
+            lengthBetween(t.note, 0, FINAL_SETTLEMENT_NOTE_MAX_LENGTH)
+        ),
+        check(
+            "ck_hr_final_settlement_line_sort_order",
+            sql`${t.sortOrder} >= 0`
         ),
     ]
 )

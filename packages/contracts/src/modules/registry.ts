@@ -756,8 +756,9 @@ export const MODULES = {
   // instance items and asset handovers are nested rows managed through
   // their parents, with no registry resource of their own. The
   // template has no sidebar entry: it is edited as a tab on the
-  // checklists page. `complete_item`, `skip_item`, `reopen_item` and
-  // `cancel` are logged but not grantable (lifecycle via endpoints,
+  // checklists page. `complete_item`, `skip_item`, `reopen_item`,
+  // `cancel`, `complete`, `create_handover` and `complete_handover`
+  // are logged but not grantable (lifecycle via endpoints,
   // never PATCH status). `review`, `approve` and `post` on the
   // settlement are grantable; `read_sensitive` masks amounts in the
   // list DTO (H7, D-ONB-1). Posting refuses until the accounting owner
@@ -785,6 +786,9 @@ export const MODULES = {
       skip_item: { event: "item_skipped" },
       reopen_item: { event: "item_reopened" },
       cancel: { event: "cancelled" },
+      complete: { event: "completed" },
+      create_handover: { event: "handover_created" },
+      complete_handover: { event: "handover_completed" },
     },
   },
   hr_final_settlement: {

@@ -51,6 +51,7 @@ CREATE TABLE "hr_checklist_instances" (
 	"due_date" date,
 	"notes" text,
 	"completed_at" date,
+	"completed_by" uuid,
 	"created_by" uuid NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
@@ -59,6 +60,7 @@ CREATE TABLE "hr_checklist_instances" (
 	CONSTRAINT "ck_hr_checklist_instance_status" CHECK ("hr_checklist_instances"."status" IN ('NOT_STARTED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED')),
 	CONSTRAINT "ck_hr_checklist_instance_notes_len" CHECK (char_length("hr_checklist_instances"."notes") BETWEEN 0 AND 2000),
 	CONSTRAINT "ck_hr_checklist_instance_completed_at" CHECK (("hr_checklist_instances"."status" = 'COMPLETED' AND "hr_checklist_instances"."completed_at" IS NOT NULL) OR ("hr_checklist_instances"."status" <> 'COMPLETED' AND "hr_checklist_instances"."completed_at" IS NULL)),
+	CONSTRAINT "ck_hr_checklist_instance_completed_by" CHECK (("hr_checklist_instances"."status" = 'COMPLETED' AND "hr_checklist_instances"."completed_by" IS NOT NULL) OR ("hr_checklist_instances"."status" <> 'COMPLETED' AND "hr_checklist_instances"."completed_by" IS NULL)),
 	CONSTRAINT "ck_hr_checklist_instance_due_date" CHECK ("hr_checklist_instances"."due_date" IS NULL OR "hr_checklist_instances"."due_date" >= "hr_checklist_instances"."start_date")
 );
 --> statement-breakpoint
@@ -97,6 +99,7 @@ CREATE TABLE "hr_asset_handovers" (
 	"status" text DEFAULT 'PENDING' NOT NULL,
 	"handed_by" uuid,
 	"handed_at" timestamp with time zone,
+	"note" text,
 	"created_by" uuid NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
@@ -104,7 +107,8 @@ CREATE TABLE "hr_asset_handovers" (
 	CONSTRAINT "ux_hr_asset_handover_org_id" UNIQUE("org_id","id"),
 	CONSTRAINT "ck_hr_asset_handover_status" CHECK ("hr_asset_handovers"."status" IN ('PENDING', 'HANDED_OVER')),
 	CONSTRAINT "ck_hr_asset_handover_handed_at" CHECK (("hr_asset_handovers"."status" = 'HANDED_OVER' AND "hr_asset_handovers"."handed_at" IS NOT NULL) OR ("hr_asset_handovers"."status" <> 'HANDED_OVER' AND "hr_asset_handovers"."handed_at" IS NULL)),
-	CONSTRAINT "ck_hr_asset_handover_handed_by" CHECK (("hr_asset_handovers"."status" = 'HANDED_OVER' AND "hr_asset_handovers"."handed_by" IS NOT NULL) OR ("hr_asset_handovers"."status" <> 'HANDED_OVER' AND "hr_asset_handovers"."handed_by" IS NULL))
+	CONSTRAINT "ck_hr_asset_handover_handed_by" CHECK (("hr_asset_handovers"."status" = 'HANDED_OVER' AND "hr_asset_handovers"."handed_by" IS NOT NULL) OR ("hr_asset_handovers"."status" <> 'HANDED_OVER' AND "hr_asset_handovers"."handed_by" IS NULL)),
+	CONSTRAINT "ck_hr_asset_handover_note_len" CHECK (char_length("hr_asset_handovers"."note") BETWEEN 0 AND 2000)
 );
 --> statement-breakpoint
 CREATE TABLE "hr_final_settlements" (
@@ -137,10 +141,13 @@ CREATE TABLE "hr_final_settlement_lines" (
 	"kind" text NOT NULL,
 	"source_type" text DEFAULT 'MANUAL' NOT NULL,
 	"source_id" uuid,
+	"source_data" jsonb,
 	"label" text NOT NULL,
 	"amount_minor" bigint NOT NULL,
 	"balance_half_units" integer,
 	"is_payable" boolean DEFAULT true NOT NULL,
+	"note" text,
+	"sort_order" integer DEFAULT 0 NOT NULL,
 	"created_by" uuid NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
@@ -150,7 +157,9 @@ CREATE TABLE "hr_final_settlement_lines" (
 	CONSTRAINT "ck_hr_final_settlement_line_source_type" CHECK ("hr_final_settlement_lines"."source_type" IN ('LEAVE_TYPE', 'LOAN', 'ADVANCE', 'MANUAL')),
 	CONSTRAINT "ck_hr_final_settlement_line_label_len" CHECK (char_length("hr_final_settlement_lines"."label") BETWEEN 1 AND 200),
 	CONSTRAINT "ck_hr_final_settlement_line_balance_half_units" CHECK ("hr_final_settlement_lines"."balance_half_units" IS NULL OR "hr_final_settlement_lines"."balance_half_units" >= 0),
-	CONSTRAINT "ck_hr_final_settlement_line_source_id" CHECK (("hr_final_settlement_lines"."source_type" = 'MANUAL' AND "hr_final_settlement_lines"."source_id" IS NULL) OR ("hr_final_settlement_lines"."source_type" <> 'MANUAL' AND "hr_final_settlement_lines"."source_id" IS NOT NULL))
+	CONSTRAINT "ck_hr_final_settlement_line_source_id" CHECK (("hr_final_settlement_lines"."source_type" = 'MANUAL' AND "hr_final_settlement_lines"."source_id" IS NULL) OR ("hr_final_settlement_lines"."source_type" <> 'MANUAL' AND "hr_final_settlement_lines"."source_id" IS NOT NULL)),
+	CONSTRAINT "ck_hr_final_settlement_line_note_len" CHECK (char_length("hr_final_settlement_lines"."note") BETWEEN 0 AND 2000),
+	CONSTRAINT "ck_hr_final_settlement_line_sort_order" CHECK ("hr_final_settlement_lines"."sort_order" >= 0)
 );
 --> statement-breakpoint
 ALTER TABLE "hr_checklist_templates" ADD CONSTRAINT "hr_checklist_templates_org_id_organizations_id_fk" FOREIGN KEY ("org_id") REFERENCES "public"."organizations"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
