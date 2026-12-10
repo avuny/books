@@ -394,10 +394,15 @@ test("capture the tenant app", async () => {
   // The dashboard for the two roles a money figure decides (#1224). The harness registers a fresh
   // owner and has never invited anybody, so no artifact could show the role the fix is for: the
   // money tiles and the Recent activity Amount column hid from a Viewer while the same screen still
-  // printed $400.00 twice. This seeds one posted invoice on the populated organization so there is a
+  // printed $400.00 twice. This seeds a posted invoice on the populated organization so there is a
   // figure to withhold, invites a real Viewer with the system role, and photographs the same
   // dashboard as both roles - the owner's pictures are the control that the figure is there at all,
   // and the viewer's are the evidence that it does not reach the role without read_financial.
+  //
+  // Two invoices, not one, because the screen has two widgets that carry a figure. Recent activity
+  // reads the posted invoice. To do reads only what is past its due date, so an invoice left on the
+  // payment term fills nothing and the To do widget photographs empty in both roles - which proves
+  // nothing about the widget either way. The second invoice is therefore due in the past.
   execFileSync(
     "pnpm",
     [
@@ -421,6 +426,31 @@ test("capture the tenant app", async () => {
   if (!posted.ok()) {
     throw new Error(`capture invoice post: ${posted.status()} ${await posted.text()}`)
   }
+  // Invoiced 40 days ago and due 20 days ago: a real overdue receivable, and the due date still
+  // falls after the invoice date so nothing about the row is nonsense to the person reading the shot.
+  const dayMs = 24 * 60 * 60 * 1000
+  const iso = (msAgo: number) => new Date(Date.now() - msAgo * dayMs).toISOString().slice(0, 10)
+  const overdueInvoiceDate = iso(40)
+  const overdueDueDate = iso(20)
+  const overdueInvoice = await seedDraftInvoice(api, account, populated.id, {
+    invoiceDate: overdueInvoiceDate,
+    dueDate: overdueDueDate,
+  })
+  const overduePosted = await api.post(
+    `${API_URL}/api/salesInvoice/organizations/${populated.id}/sales-invoices/${overdueInvoice.invoiceId}/post`,
+    {
+      headers: { authorization: `Bearer ${account.accessToken}` },
+      data: {},
+    }
+  )
+  if (!overduePosted.ok()) {
+    throw new Error(
+      `capture overdue invoice post: ${overduePosted.status()} ${await overduePosted.text()}`
+    )
+  }
+  console.log(
+    `seeded an overdue posted invoice (invoiced ${overdueInvoiceDate}, due ${overdueDueDate}) for the To do widget`
+  )
   const viewerRoleId = await getViewerRoleId(api, account, populated.id)
   const viewerIdentifier = `e2e-viewer-${uniqueId()}@example.com`
   // The invitee has to exist before the invitation: an invitation is targeted at the invitee's

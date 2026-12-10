@@ -196,11 +196,18 @@ export async function seedConfirmedOrder(
 
 /**
  * Arrange helper: confirmed sales order (5), posted delivery (4), then a draft invoice for that delivery.
+ *
+ * `header.dueDate` exists for the dashboard captures: the To do widget counts only invoices past
+ * their due date (dashboard.attention.ts reads the aging report's non-CURRENT buckets), so a fixture
+ * that leaves the due date to the payment term cannot fill it. Delivery and invoice dates stay today
+ * unless `header.invoiceDate` says otherwise, so a caller that only wants an overdue row does not
+ * move anything into an earlier accounting period.
  */
 export async function seedDraftInvoice(
   request: APIRequestContext,
   account: Account,
-  orgId: string
+  orgId: string,
+  header: { invoiceDate?: string; dueDate?: string } = {}
 ): Promise<DraftInvoiceSeed> {
   const o = await seedConfirmedOrder(request, account, orgId)
   const { org, itemName } = o
@@ -227,7 +234,10 @@ export async function seedDraftInvoice(
     account,
     "POST",
     `/salesInvoice${org}/sales-deliveries/${delivery.id}/invoice-draft`,
-    { invoiceDate: today }
+    {
+      invoiceDate: header.invoiceDate ?? today,
+      ...(header.dueDate ? { dueDate: header.dueDate } : {}),
+    }
   )
   return {
     invoiceId: invoice.id,
