@@ -68,11 +68,13 @@ test("a deep link to a switched-off module renders the locked state, not the scr
   account,
   request,
 }, testInfo) => {
-  const org = await createOrganization(request, account)
-  // A fresh organization is the state this issue reports; make sure sales is off either way.
-  if ((await moduleState(request, org.id, account.accessToken, "sales")) === "enabled") {
-    await setModule(request, org.id, account.accessToken, "sales", false)
-  }
+  // A fresh organization is the state this issue reports, and it has to be created without the
+  // suite's sales switch: switching an enabled module off lands it in `winding_down`, where the
+  // guard deliberately still renders the screen, so the `off` state only comes from an organization
+  // that never had the module on.
+  const org = await createOrganization(request, account, {
+    switchOnModules: false,
+  })
 
   await page.goto(`/organization/${org.id}/customers`)
 
@@ -100,8 +102,15 @@ test("switching the module on restores the screen at the same link", async ({
   account,
   request,
 }, testInfo) => {
-  const org = await createOrganization(request, account)
-  const before = await moduleState(request, org.id, account.accessToken, "sales")
+  const org = await createOrganization(request, account, {
+    switchOnModules: false,
+  })
+  const before = await moduleState(
+    request,
+    org.id,
+    account.accessToken,
+    "sales"
+  )
   test.skip(
     before === "locked",
     "sales is not in this organization's plan, so it cannot be switched on; the locked state is covered by the first case"

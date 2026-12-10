@@ -123,18 +123,31 @@ export interface Organization {
   name: string
 }
 
+export interface CreateOrganizationOptions {
+  /**
+   * Switch sales and purchasing on once the organization exists. On by default: the specs that open
+   * their screens arrange their data through the API and never switch the module on themselves, and
+   * the locked-module guard (#1080) refuses a screen whose module is off. The browser run has
+   * `API_MODULE_GATE` off, so those writes were accepted while the screen was refused.
+   *
+   * A spec that asserts what a fresh organization does *not* have passes `false`: the dashboard
+   * without money widgets, or a module that is off rather than winding down. Switching an enabled
+   * module off lands it in `winding_down`, where reads stay open by design, so a spec that needs the
+   * `off` state has to start from an organization that never had the module on.
+   */
+  switchOnModules?: boolean
+}
+
 /**
  * Arrange helper: creates an organization through the real API.
  *
- * Sales and purchasing are switched on here because the specs that open their screens arrange their
- * data through the API and never switch the module on themselves, and the locked-module guard
- * (#1080) refuses a screen whose module is off. The browser run has `API_MODULE_GATE` off, so the
- * writes were accepted while the screen was refused. This is a suite arrangement, not a product
- * default: a spec that needs a module off says so itself with `switchModuleOff`.
+ * This is a suite arrangement, not a product default: a spec that needs a module off says so itself
+ * with `switchModuleOff`, or creates the organization with `switchOnModules: false`.
  */
 export async function createOrganization(
   request: APIRequestContext,
-  account: Account
+  account: Account,
+  options: CreateOrganizationOptions = {}
 ): Promise<Organization> {
   const id = uniqueId()
   const org = await post<Organization>(
@@ -151,8 +164,10 @@ export async function createOrganization(
   )
   // Through the real API, and through the helper that throws on a refusal, so a failed switch fails
   // the test instead of leaving the organization half arranged.
-  for (const key of ["sales", "purchasing"] as const) {
-    await setModule(request, account, org.id, key, true)
+  if (options.switchOnModules ?? true) {
+    for (const key of ["sales", "purchasing"] as const) {
+      await setModule(request, account, org.id, key, true)
+    }
   }
   return org
 }

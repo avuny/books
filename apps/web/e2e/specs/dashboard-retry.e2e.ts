@@ -9,9 +9,12 @@ test("dashboard widget failures show retry rather than plausible zeros, and reco
   account,
   request,
 }, testInfo) => {
-  const org = await createOrganization(request, account)
+  // Created without the suite's sales and purchasing switch, so this organization stays the fresh one
+  // this spec describes: the attention, chart, stock and activity widgets, and no money widgets.
+  const org = await createOrganization(request, account, {
+    switchOnModules: false,
+  })
   // Deliberate failure injection only. All successful reads, auth and organization data use the real API/DB.
-  // A fresh org covers the attention, chart, stock and activity widgets it is entitled to, not money widgets.
   const pattern = `**/api/dashboard/organizations/${org.id}/widgets/*`
   await page.route(pattern, (route) =>
     route.fulfill({
