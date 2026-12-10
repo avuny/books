@@ -55,8 +55,10 @@ describe("item unit migration (integration)", { timeout: 120_000 }, () => {
     const { owner, org } = await createUserWithOrganization(t.app)
     const unit = async (body: { name: string; symbol: string; type: string }) =>
       expectOk(await owner.api.post<{ id: string }>(`/unit/organizations/${org.id}/units`, { json: body }), 201)
-    const gram = await unit({ name: "Gram", symbol: "g", type: "weight" })
-    const kilo = await unit({ name: "Kilo", symbol: "kg", type: "weight" })
+    // Unit names are unique per organization and the seeded units are global, so these carry a suffix.
+    const suffix = uniqueId()
+    const gram = await unit({ name: `Gram ${suffix}`, symbol: `g${suffix}`, type: "weight" })
+    const kilo = await unit({ name: `Kilo ${suffix}`, symbol: `kg${suffix}`, type: "weight" })
 
     const collection = async (body: Record<string, unknown>) =>
       expectOk(
