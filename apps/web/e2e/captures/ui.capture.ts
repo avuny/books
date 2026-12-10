@@ -149,6 +149,19 @@ const SCREENS: CaptureScreen[] = [
     path: ({ orgId }) => `/organization/${orgId}/inventory-adjustments`,
     ready: "h1",
   },
+  // The two order lists that share the pagination block (#1236). Both passed literal English copy
+  // into `DataTablePagination`, so a change to that copy has to be visible in both languages. The
+  // pagination block renders on an empty list too, which is what these two screens photograph.
+  {
+    slug: "sales-orders",
+    path: ({ orgId }) => `/organization/${orgId}/sales-orders`,
+    ready: "h1",
+  },
+  {
+    slug: "purchase-orders",
+    path: ({ orgId }) => `/organization/${orgId}/purchase-orders`,
+    ready: "h1",
+  },
 ]
 
 /**
