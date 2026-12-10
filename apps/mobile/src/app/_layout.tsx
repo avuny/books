@@ -19,7 +19,14 @@ export default function RootLayout() {
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="(auth)" />
         <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="organization" />
+        {/*
+          No `organization` screen is declared here: there is no route
+          named `organization` — the org routes live under
+          `organization/[orgId]/` and Expo Router registers them from
+          the files. Declaring one logged `[Layout children]: No route
+          named "organization" exists` on every launch (capture run
+          48453160112) and the declaration served no purpose.
+        */}
         <Stack.Screen name="notifications" />
       </Stack>
       <ToastHost />
