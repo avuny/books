@@ -1,0 +1,8 @@
+{
+  "errors": {
+    "SUBSCRIPTION_ACCESS_RESTRICTED": "This organization's subscription has ended, so it is read-only: you can still view and export your data, but creating or changing records is refused. Renewing the subscription restores full access.",
+    "MODULE_NOT_ENABLED": "This module is not enabled for this organization.",
+    "FEATURE_OFF": "Multiple warehouses are switched off. Switch the feature on in Settings.",
+    "FEATURE_NOT_IN_PLAN": "Multiple warehouses are not part of your plan."
+  }
+}
