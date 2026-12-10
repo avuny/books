@@ -15,6 +15,18 @@ import {
 } from "../../test-support/index.js"
 
 /**
+ * Unwraps a service Result. The services return `{ success: true, data }` or `{ success: false, error }`;
+ * `expectOk` is for HTTP responses and does not accept them.
+ */
+function must<R extends { success: boolean }>(res: R): Extract<R, { success: true }>["data"] {
+  if (!res.success) {
+    const error = (res as { error?: unknown }).error
+    throw new Error(`service call failed: ${typeof error === "string" ? error : JSON.stringify(error)}`)
+  }
+  return (res as Extract<R, { success: true }>).data
+}
+
+/**
  * Transfer costing on a real database — B0-07 (#657).
  *
  * What this file pins, per the owner's B0 sign-off list:
@@ -138,7 +150,7 @@ describe("transfer costing (integration, B0-07)", { timeout: 180_000 }, () => {
 
     /** Drafts, dispatches and receives a transfer of `quantity` from the source bin to the destination bin. */
     const transfer = async (quantity: string) => {
-      const draft = expectOk(
+      const draft = must(
         await transfers.create(owner.id, org.id, {
           date: new Date().toISOString().slice(0, 10),
           sourceWarehouseId: sourceBin!.warehouseId,
@@ -153,16 +165,14 @@ describe("transfer costing (integration, B0-07)", { timeout: 180_000 }, () => {
             },
           ],
         }),
-        201,
       )
-      const dispatched = expectOk(await transfers.dispatch(owner.id, org.id, draft.id), 200)
+      const dispatched = must(await transfers.dispatch(owner.id, org.id, draft.id))
       const allocations = dispatched.lines.flatMap((l) => l.allocations)
       expect(allocations.length).toBeGreaterThan(0)
-      const received = expectOk(
+      const received = must(
         await transfers.receive(owner.id, org.id, draft.id, {
           lines: allocations.map((a) => ({ allocationId: a.id, baseQuantity: a.pendingBaseQty })),
         }),
-        200,
       )
       return { draft, dispatched, received, allocations }
     }
@@ -180,8 +190,8 @@ describe("transfer costing (integration, B0-07)", { timeout: 180_000 }, () => {
     await a.transfer("4")
 
     const after = await a.poolOf()
-    expect(after!.quantity).toBe(before!.quantity)
-    expect(after!.valueMinor).toBe(before!.valueMinor)
+    expect(after!.onHandQty).toBe(before!.onHandQty)
+    expect(after!.totalValue).toBe(before!.totalValue)
     // A transfer is not a value movement for the pool: no entry may be written by dispatch or receive.
     expect(await a.entriesCount()).toBe(entriesBefore)
   })
