@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto"
 import type { Result } from "@avuny/utils"
 import type {
   HrAssetHandover,
@@ -959,7 +960,6 @@ export function createFakeAssetHandoverRepository(
   const rows = new Map<string, HrAssetHandover>(
     initial.map((r) => [r.id, { ...r }])
   )
-  let seq = initial.length + 1
 
   const alive = (orgId: string): HrAssetHandover[] =>
     [...rows.values()].filter(
@@ -977,7 +977,7 @@ export function createFakeAssetHandoverRepository(
       _tx?: Tx
     ): Promise<HrAssetHandover> {
       const row: HrAssetHandover = {
-        id: `handover-${seq++}`,
+        id: randomUUID(),
         orgId,
         instanceId: values.instanceId,
         assetId: values.assetId,
