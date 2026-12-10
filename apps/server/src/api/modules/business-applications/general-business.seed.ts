@@ -225,13 +225,24 @@ const sameComposition = (
   stored: readonly GeneralBusinessMode[],
   derived: readonly GeneralBusinessMode[]
 ) => {
+  // Every field the seed writes is compared, labels included: an admin who
+  // renames a section has changed the composition, and reporting `unchanged`
+  // for it would hide that from the deploy that ran the seed.
   const shape = (composition: readonly GeneralBusinessMode[]) =>
     composition.map((mode) => ({
       key: mode.key,
+      labelEn: mode.labelEn,
+      labelAr: mode.labelAr,
+      icon: mode.icon,
+      sortOrder: mode.sortOrder,
       isDefault: mode.isDefault,
       layout: mode.layout,
       sections: mode.sections.map((section) => ({
         key: section.key,
+        labelEn: section.labelEn,
+        labelAr: section.labelAr,
+        icon: section.icon,
+        sortOrder: section.sortOrder,
         moduleKeys: [...section.moduleKeys],
       })),
     }))
