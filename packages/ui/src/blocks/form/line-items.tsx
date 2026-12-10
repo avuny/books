@@ -168,6 +168,12 @@ export function LineItems<
     }
   }
 
+  // Header counts rows with an item selected, not rows: the auto-appended
+  // blank row is not an item yet (#1268).
+  const selectedCount = ((linesWatch as any[] | undefined) ?? []).filter(
+    (line) => Boolean(line?.[itemFieldName])
+  ).length
+
   const handleManualAdd = () => {
     if (disabled) return
     lastAppendedIndexRef.current = fields.length
@@ -189,7 +195,7 @@ export function LineItems<
             </h3>
           ) : null}
           <span className="inline-flex items-center rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
-            {fields.length}
+            {selectedCount}
           </span>
         </div>
 
@@ -286,8 +292,10 @@ export function LineItems<
                   </div>
                 </div>
 
-                {/* Optional Row Footer (e.g. difference, totals, alerts) */}
-                {renderRowFooter ? (
+                {/* Optional Row Footer (e.g. difference, totals, alerts).
+                    Selected rows only: a blank row has no quantities to
+                    summarise, and zeros there read as a stocked item (#1268). */}
+                {renderRowFooter && isItemSelected ? (
                   <div className="mt-2 border-t border-border/40 ps-9 pt-2">
                     {renderRowFooter({
                       index,
