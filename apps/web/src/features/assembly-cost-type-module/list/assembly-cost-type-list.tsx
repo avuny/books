@@ -11,6 +11,7 @@ import {
   type RowAction,
 } from "@workspace/ui/blocks/data-table"
 import { parseApiError } from "@workspace/ui/lib/api-error"
+import { ApiErrorState } from "@/components/query-error-state"
 
 import {
   useAssemblyCostTypeAbilities,
@@ -19,10 +20,7 @@ import {
   useDeleteAssemblyCostTypeMutation,
   useUpdateAssemblyCostTypeMutation,
 } from "../assembly-cost-type-api"
-import {
-  AssemblyCostTypeButton,
-  AssemblyCostTypeDialog,
-} from "../forms"
+import { AssemblyCostTypeButton, AssemblyCostTypeDialog } from "../forms"
 import { fromMinorUnits } from "../lib"
 import type { AssemblyCostTypeDto } from "../types"
 import { createAssemblyCostTypeColumns } from "./assembly-cost-type-columns"
@@ -50,10 +48,13 @@ export function AssemblyCostTypeList({
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
 
-  const { costTypes, isLoading } = useAssemblyCostTypeList(orgId, {
-    search,
-    includeInactive: showInactive,
-  })
+  const { costTypes, isLoading, error, refetch } = useAssemblyCostTypeList(
+    orgId,
+    {
+      search,
+      includeInactive: showInactive,
+    }
+  )
   const abilities = useAssemblyCostTypeAbilities(orgId)
   const digits = useAssemblyCostTypeCurrencyDigits(orgId)
   const updateMutation = useUpdateAssemblyCostTypeMutation(orgId)
@@ -165,7 +166,14 @@ export function AssemblyCostTypeList({
         },
         getActions,
       }),
-    [t, getActions, getKindLabel, formatRate, formatExpenseAccount, getStatusLabel]
+    [
+      t,
+      getActions,
+      getKindLabel,
+      formatRate,
+      formatExpenseAccount,
+      getStatusLabel,
+    ]
   )
 
   const table = useDataTable<AssemblyCostTypeDto>({
@@ -235,6 +243,16 @@ export function AssemblyCostTypeList({
       <DataTable
         table={table}
         isLoading={isLoading}
+        error={Boolean(error)}
+        errorState={
+          // A failed fetch is not "nothing here yet" (#1049, #1177): say the request
+          // failed and offer a retry instead of the empty copy.
+          <ApiErrorState
+            error={error}
+            onRetry={() => refetch()}
+            testId="assembly-cost-type-list-error"
+          />
+        }
         onRowClick={(costType) => onViewCostType(costType.id)}
         emptyState={
           <div className="flex flex-col items-center gap-1 px-6 py-16 text-center">

@@ -39,8 +39,14 @@ const asRequest =
   (match: (url: URL) => boolean) => (request: { url: () => string }) =>
     match(new URL(request.url()))
 
-const fulfillJson = (status: number, body: unknown) => (route: import("@playwright/test").Route) =>
-  route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) })
+const fulfillJson =
+  (status: number, body: unknown) =>
+  (route: import("@playwright/test").Route) =>
+    route.fulfill({
+      status,
+      contentType: "application/json",
+      body: JSON.stringify(body),
+    })
 
 test("a missing route (404) says the request failed and offers a retry", async ({
   signedInPage: page,
@@ -71,9 +77,7 @@ test("a missing route (404) says the request failed and offers a retry", async (
     state.getByRole("button", { name: common("queryError.failed.retry") })
   ).toBeVisible()
   // The one thing it must never say on a failed request.
-  await expect(
-    page.getByText(workspaceCopy("empty"))
-  ).not.toBeVisible()
+  await expect(page.getByText(workspaceCopy("empty"))).not.toBeVisible()
   await testInfo.attach("workspace-404", {
     body: await page.screenshot({ fullPage: true, animations: "disabled" }),
     contentType: "image/png",
@@ -111,7 +115,10 @@ test("a refused request (403) says access is refused, with the server's reason",
       message: "The workspace is not in your plan.",
     })
   )
-  const workspaceRequest = page.waitForRequest(asRequest(isWorkspaceApi(org.id)), BOOT)
+  const workspaceRequest = page.waitForRequest(
+    asRequest(isWorkspaceApi(org.id)),
+    BOOT
+  )
   await page.goto(`/organization/${org.id}/workspace`)
   await workspaceRequest
 
@@ -161,7 +168,10 @@ test("a valid empty response is the only thing that says there is nothing to ope
       },
     })
   )
-  const workspaceRequest = page.waitForRequest(asRequest(isWorkspaceApi(org.id)), BOOT)
+  const workspaceRequest = page.waitForRequest(
+    asRequest(isWorkspaceApi(org.id)),
+    BOOT
+  )
   await page.goto(`/organization/${org.id}/workspace`)
   await workspaceRequest
 
@@ -180,7 +190,10 @@ test("the items list says the request failed instead of rendering its first run"
 }, testInfo) => {
   const org = await createOrganization(request, account)
   await page.route(isItemsListApi(org.id), fulfillJson(500, { success: false }))
-  const itemsRequest = page.waitForRequest(asRequest(isItemsListApi(org.id)), BOOT)
+  const itemsRequest = page.waitForRequest(
+    asRequest(isItemsListApi(org.id)),
+    BOOT
+  )
   await page.goto(`/organization/${org.id}/items`)
   await itemsRequest
 
@@ -213,12 +226,22 @@ test("the items list says the request failed instead of rendering its first run"
  * Slice 2 extends the same loop to the two inventory operations lists: the stock
  * movement ledger and the inventory adjustment list, which rendered their empty copy
  * for a failed request the same way.
+ *
+ * Slice 3 adds the five document lists: purchase orders, sales orders, bills of
+ * materials, assembly orders and assembly cost types. Same loop, same assertion, so a
+ * list that stops passing its error through fails here rather than on a screenshot.
  */
 const isListApi = (orgId: string, segment: string) => (url: URL) =>
-  url.pathname.includes("/api/") && url.pathname.endsWith(`/${orgId}/${segment}`)
+  url.pathname.includes("/api/") &&
+  url.pathname.endsWith(`/${orgId}/${segment}`)
 
 const screens = [
-  { segment: "units", path: "units", testId: "unit-list-error", shot: "units-500" },
+  {
+    segment: "units",
+    path: "units",
+    testId: "unit-list-error",
+    shot: "units-500",
+  },
   {
     segment: "unit-collections",
     path: "unit-collections",
@@ -249,6 +272,37 @@ const screens = [
     path: "inventory-adjustments",
     testId: "inventory-adjustment-list-error",
     shot: "inventory-adjustments-500",
+  },
+  // #1177 slice 3: the five document lists.
+  {
+    segment: "purchase-orders",
+    path: "purchase-orders",
+    testId: "purchase-order-list-error",
+    shot: "purchase-orders-500",
+  },
+  {
+    segment: "sales-orders",
+    path: "sales-orders",
+    testId: "sales-order-list-error",
+    shot: "sales-orders-500",
+  },
+  {
+    segment: "boms",
+    path: "boms",
+    testId: "bom-list-error",
+    shot: "boms-500",
+  },
+  {
+    segment: "assembly-orders",
+    path: "assembly-orders",
+    testId: "assembly-order-list-error",
+    shot: "assembly-orders-500",
+  },
+  {
+    segment: "assembly-cost-types",
+    path: "assembly-cost-types",
+    testId: "assembly-cost-type-list-error",
+    shot: "assembly-cost-types-500",
   },
 ] as const
 
@@ -308,11 +362,17 @@ test("the locations list says the request failed instead of an empty list", asyn
   const api = isListApi(org.id, "locations")
   await page.route(api, fulfillJson(500, { success: false }))
   const hit = page.waitForRequest(asRequest(api), BOOT)
-  await page.goto(`/organization/${org.id}/warehouses/${warehouse.id}/locations`)
+  await page.goto(
+    `/organization/${org.id}/warehouses/${warehouse.id}/locations`
+  )
   // The list the screen asks for must name this warehouse, not an empty or literal "undefined".
-  expect(new URL((await hit).url()).searchParams.get("warehouseId")).toBe(warehouse.id)
+  expect(new URL((await hit).url()).searchParams.get("warehouseId")).toBe(
+    warehouse.id
+  )
 
-  const state = page.getByTestId("location-list-error").filter({ visible: true })
+  const state = page
+    .getByTestId("location-list-error")
+    .filter({ visible: true })
   await expect(state).toBeVisible(BOOT)
   await expect(state).toContainText(common("queryError.failed.title"))
   await expect(
