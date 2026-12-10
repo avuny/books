@@ -1,5 +1,7 @@
 import { expect, test } from "../fixtures.ts"
 import { createOrganization } from "../support/api.ts"
+import { PRODUCT_MODULES } from "@avuny/contracts/modules"
+
 import { copy } from "../support/copy.ts"
 import { API_URL } from "../support/env.ts"
 
@@ -17,6 +19,9 @@ import { API_URL } from "../support/env.ts"
  */
 const party = copy("party")
 const organization = copy("organization")
+
+/** The panel names the module from the product catalog, so the assertion reads the same source. */
+const salesLabel = PRODUCT_MODULES.sales.label.en
 const BOOT = { timeout: 30_000 }
 
 const modulesUrl = (orgId: string) =>
@@ -75,9 +80,7 @@ test("a deep link to a switched-off module renders the locked state, not the scr
   await expect(state).toBeVisible(BOOT)
   await expect(state).toHaveAttribute("data-module", "sales")
   // It names the module, and it offers the one place that changes the answer.
-  await expect(state).toContainText(
-    organization("modules.items.sales.name")
-  )
+  await expect(state).toContainText(salesLabel)
   await expect(
     state.getByRole("link", { name: organization("modules.gate.action") })
   ).toBeVisible()
