@@ -27,6 +27,10 @@ export const ROUTE_MODULE: Readonly<Record<string, ProductModuleKey>> = {
   "vendor-bills": "purchasing",
   "vendor-payments": "purchasing",
   "supplier-credit-notes": "purchasing",
+  // Advanced inventory. Transfers is its only screen (registry product:
+  // inventory_advanced); without this line a deep link renders the full
+  // screen and only the data call is refused (#1272).
+  "inventory-transfers": "inventory_advanced",
 }
 
 /**
