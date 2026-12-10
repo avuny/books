@@ -6,7 +6,8 @@ import type { PermissionKey } from "../../role/role.types.js"
 
 export interface RouteDeps {
   service: ItemService
-  migration: ItemUnitMigrationService
+  /** Rule R-B routes only; the other item routes do not read it. */
+  migration?: ItemUnitMigrationService
   requireAuth: MiddlewareHandler
   requirePermission?: (key: PermissionKey, options?: RequirePermissionOptions) => MiddlewareHandler
 }

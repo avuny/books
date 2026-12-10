@@ -24,7 +24,7 @@ export const createItemRoutes = (deps: RouteDeps) => {
   router.route("/", createItemRoute(deps))
   router.route("/", updateItemRoute(deps))
   router.route("/", deleteItemRoute(deps))
-  router.route("/", unitMigrationRoutes(deps))
+  router.route("/", unitMigrationRoutes({ ...deps, migration: deps.migration ?? itemUnitMigrationService }))
 
   return router
 }

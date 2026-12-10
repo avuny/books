@@ -14,6 +14,7 @@ import {
   UnitMigrationPreviewSchema,
   UnitMigrationResultSchema,
 } from "@avuny/contracts"
+import type { ItemUnitMigrationService } from "../item-unit-migration.service.js"
 import type { RouteDeps } from "./module-routes.types.js"
 
 /** The preview can only answer these, so its route declares only these. */
@@ -37,12 +38,15 @@ const applyErrorMap = applyErrors as unknown as Record<Code, (typeof applyErrors
 
 const params = z.object({ orgId: z.string().uuid(), itemId: z.string().uuid() })
 
+/** These two routes need the migration service; the rest of the item routes do not. */
+type UnitMigrationDeps = RouteDeps & { migration: ItemUnitMigrationService }
+
 /** Rule R-B: the preview writes nothing, and the apply is the only path that moves the units. */
 export const unitMigrationRoutes = ({
   migration,
   requireAuth,
   requirePermission = defaultRequirePermission,
-}: RouteDeps) => {
+}: UnitMigrationDeps) => {
   const router = createOpenAPIRouter()
 
   const previewRoute = createRoute({
