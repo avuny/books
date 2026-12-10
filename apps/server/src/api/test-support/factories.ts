@@ -359,6 +359,30 @@ export async function disableHrRecruitment(orgId: string): Promise<void> {
 }
 
 /**
+ * Enables the `hr_onboarding` product module for one organization in
+ * the test DB (HR 09, #473). Fresh orgs have it locked, so onboarding
+ * writes return 403 HR_ONBOARDING_MODULE_DISABLED until it is enabled.
+ */
+export async function enableHrOnboarding(orgId: string): Promise<void> {
+  await setModuleOverride(
+    orgId,
+    "module.hr_onboarding",
+    true,
+    "integration test: enable hr_onboarding for onboarding tests"
+  )
+}
+
+/** Disables the `hr_onboarding` product module for one organization. */
+export async function disableHrOnboarding(orgId: string): Promise<void> {
+  await setModuleOverride(
+    orgId,
+    "module.hr_onboarding",
+    false,
+    "integration test: disable hr_onboarding for onboarding tests"
+  )
+}
+
+/**
  * Enables the `accounting` product module for one organization in the
  * test DB. Fresh orgs have it locked; expense approvals, reimbursements,
  * advance gives/settles/recovers and loan disbursements check the

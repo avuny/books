@@ -42,6 +42,7 @@ import { leadRoutes } from "./modules/lead/index.js"
 import { navigationRoutes } from "./modules/navigation/index.js"
 import { workspaceRoutes } from "./modules/workspace/index.js"
 import { leaveRoutes } from "./modules/leave/index.js"
+import { onboardingRoutes } from "./modules/onboarding/index.js"
 import { opportunityRoutes } from "./modules/opportunity/index.js"
 import { orgStructureRoutes } from "./modules/org-structure/index.js"
 import { organizationRoutes } from "./modules/organization/index.js"
@@ -199,6 +200,7 @@ app.route("/organizations", navigationRoutes)
 // "/workspace", so /api/workspace/{orgId}/workspace answers 404 (#1142).
 app.route("/organizations", workspaceRoutes)
 app.route("/leave", leaveRoutes)
+app.route("/onboarding", onboardingRoutes)
 app.route("/opportunity", opportunityRoutes)
 app.route("/campaign", campaignRoutes)
 app.route("/orgStructure", orgStructureRoutes)

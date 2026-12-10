@@ -1,11 +1,11 @@
 /**
- * Onboarding module barrel (HR 09, #473) — SERVER CORE stage.
- *
- * NOTE: the routes export (`onboardingRoutes`,
- * `createOnboardingRoutes` from `./hono-routes/index.js`) is NOT here
- * yet: the routes stage adds it once the 38 hono-route files land.
- * Nothing in this file imports the routes.
+ * Onboarding module barrel (HR 09, #473) — ROUTES stage: the 38
+ * hono-route files have landed, so the routes export is live.
  */
+export {
+  onboardingRoutes,
+  createOnboardingRoutes,
+} from "./hono-routes/index.js"
 export {
   OnboardingErrorCode,
   onboardingErrorsHttpMap,
