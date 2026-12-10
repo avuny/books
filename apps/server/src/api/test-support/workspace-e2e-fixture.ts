@@ -29,6 +29,9 @@ const { recomputeEntitlements } = await import("@avuny/entitlements")
 /** The catalog modules the mode shows as destination cards. */
 const MODULE_KEYS = ["general.items", "general.units"] as const
 const label = "General Business"
+// A real application carries both labels; using the English string for both would put an English
+// mode name in the Arabic capture and read as an i18n defect that is not there.
+const labelAr = "أعمال عامة"
 const stamp = Date.now().toString(36)
 
 // The destinations are only resolved for modules the organization is entitled to, so enable them
@@ -50,7 +53,7 @@ const [application] = await db
   .values({
     key: `capture-${stamp}`,
     labelEn: label,
-    labelAr: label,
+    labelAr,
     descriptionEn: "Capture fixture: one published mode with the catalog destinations.",
     descriptionAr: "بيانات الالتقاط: وضع منشور واحد مع وجهات الكتالوج.",
     icon: "box",
@@ -85,7 +88,7 @@ const [versionMode] = await db
     versionId: version.id,
     modeId: mode.id,
     labelEn: label,
-    labelAr: label,
+    labelAr,
     icon: "box",
     sortOrder: 0,
     isDefault: true,
