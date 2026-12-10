@@ -9,6 +9,7 @@
 import { useMemo, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { withUniwind } from 'uniwind';
 import {
   Button,
   Selector,
@@ -19,6 +20,14 @@ import { useDirtyBackGuard } from '../../../lib/navigation/use-dirty-back-guard'
 import { splitFieldIssues } from '../../../lib/validation';
 import type { AccountDto, AccountType, CreateAccountInput } from '../types';
 import { buildAccountInput } from '../lib/account-draft';
+
+// `SafeAreaView` comes from react-native-safe-area-context, not
+// react-native: uniwind's Metro resolver only rewrites react-native core
+// imports, so a `className` on a third-party component is dropped and the
+// component renders with no style at all. A `flex-1` screen then collapses
+// to zero height and paints nothing while the tab bar still draws. Wrap it
+// so `className` reaches it.
+const StyledSafeAreaView = withUniwind(SafeAreaView);
 
 export interface AccountCreateCopy {
   title: string;
@@ -128,7 +137,7 @@ export function AccountCreateForm({
   };
 
   return (
-    <SafeAreaView edges={['top', 'left', 'right']} className="flex-1 bg-background">
+    <StyledSafeAreaView edges={['top', 'left', 'right']} className="flex-1 bg-background">
       <View className="flex-1">
         <ScrollView
           className="flex-1 px-4"
@@ -234,6 +243,6 @@ export function AccountCreateForm({
           </View>
         </View>
       </View>
-    </SafeAreaView>
+    </StyledSafeAreaView>
   );
 }

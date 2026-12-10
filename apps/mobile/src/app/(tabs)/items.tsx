@@ -1,5 +1,4 @@
 import { useRouter } from 'expo-router';
-import { Text } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { EmptyState, Screen } from '../../design-system';
 import { useOrg } from '../../providers/org-context';
@@ -43,9 +42,7 @@ export default function ItemsScreen() {
   }
 
   return (
-    <>
-      <Text style={{ color: '#ff0000' }}>PROBE-RED-TEXT</Text>
-      <ItemList
+    <ItemList
       orgId={orgId}
       onViewItem={(itemId) =>
         router.push(`/organization/${orgId}/items/${itemId}`)
@@ -55,7 +52,6 @@ export default function ItemsScreen() {
           ? () => router.push(`/organization/${orgId}/items/create`)
           : undefined
       }
-      />
-    </>
+    />
   );
 }

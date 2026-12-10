@@ -1,6 +1,15 @@
 import type { ReactElement, ReactNode } from 'react';
 import { ScrollView, View, type RefreshControlProps } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { withUniwind } from 'uniwind';
+
+// `SafeAreaView` comes from react-native-safe-area-context, not
+// react-native: uniwind's Metro resolver only rewrites react-native core
+// imports, so a `className` on a third-party component is dropped and the
+// component renders with no style at all. A `flex-1` screen then collapses
+// to zero height and paints nothing while the tab bar still draws. Wrap it
+// so `className` reaches it.
+const StyledSafeAreaView = withUniwind(SafeAreaView);
 
 /**
  * Screen: safe-area-aware container for a tab/route screen.
@@ -34,7 +43,7 @@ export function Screen({
   testID,
 }: ScreenProps) {
   return (
-    <SafeAreaView
+    <StyledSafeAreaView
       testID={testID}
       edges={['top', 'left', 'right']}
       className="flex-1 bg-background"
@@ -59,6 +68,6 @@ export function Screen({
       ) : (
         <View className="flex-1 px-4 pb-6 pt-2">{children}</View>
       )}
-    </SafeAreaView>
+    </StyledSafeAreaView>
   );
 }

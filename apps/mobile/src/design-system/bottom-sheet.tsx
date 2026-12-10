@@ -1,6 +1,15 @@
 import type { ReactNode } from 'react';
 import { Modal, Pressable, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { withUniwind } from 'uniwind';
+
+// `SafeAreaView` comes from react-native-safe-area-context, not
+// react-native: uniwind's Metro resolver only rewrites react-native core
+// imports, so a `className` on a third-party component is dropped and the
+// component renders with no style at all. A `flex-1` screen then collapses
+// to zero height and paints nothing while the tab bar still draws. Wrap it
+// so `className` reaches it.
+const StyledSafeAreaView = withUniwind(SafeAreaView);
 
 /**
  * Bottom sheet. Modal with a backdrop dismiss, a drag handle, and
@@ -27,7 +36,7 @@ export function BottomSheet({ visible, onClose, title, children, testID }: Botto
           accessibilityLabel={title}
           className="absolute inset-0 bg-overlay"
         />
-        <SafeAreaView edges={['bottom', 'left', 'right']} className="rounded-t-2xl bg-card">
+        <StyledSafeAreaView edges={['bottom', 'left', 'right']} className="rounded-t-2xl bg-card">
           <View className="items-center pb-2 pt-3">
             <View className="h-1 w-10 rounded-full bg-muted-foreground/40" />
           </View>
@@ -35,7 +44,7 @@ export function BottomSheet({ visible, onClose, title, children, testID }: Botto
             <Text className="px-4 pb-2 text-lg font-semibold text-foreground">{title}</Text>
           ) : null}
           <View className="max-h-[70%] px-4 pb-4">{children}</View>
-        </SafeAreaView>
+        </StyledSafeAreaView>
       </View>
     </Modal>
   );
