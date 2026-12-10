@@ -308,16 +308,16 @@ export function SitePublishPanel() {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b text-start text-xs text-muted-foreground">
-                <th className="py-1 text-start font-medium">
+                <th className="py-1 pe-3 text-start font-medium">
                   {t("site.publish.when")}
                 </th>
-                <th className="py-1 text-start font-medium">
+                <th className="py-1 pe-3 text-start font-medium">
                   {t("site.publish.status")}
                 </th>
-                <th className="py-1 text-start font-medium">
+                <th className="hidden py-1 pe-3 text-start font-medium sm:table-cell">
                   {t("site.publish.reason")}
                 </th>
-                <th className="py-1 text-start font-medium">
+                <th className="py-1 pe-3 text-start font-medium">
                   {t("site.publish.hash")}
                 </th>
                 <th className="py-1" />
@@ -326,14 +326,16 @@ export function SitePublishPanel() {
             <tbody>
               {rows.map((row) => (
                 <tr key={row.id} className="border-b last:border-0">
-                  <td className="py-1">{formatWhen(row.publishedAt ?? row.createdAt)}</td>
-                  <td className="py-1">
+                  <td className="py-1 pe-3">{formatWhen(row.publishedAt ?? row.createdAt)}</td>
+                  <td className="py-1 pe-3">
                     <Badge variant={row.status === "published" ? "default" : "secondary"}>
                       {row.status}
                     </Badge>
                   </td>
-                  <td className="py-1 text-muted-foreground">{row.reason ?? ""}</td>
-                  <td className="py-1 font-mono text-xs text-muted-foreground">
+                  <td className="hidden py-1 pe-3 text-muted-foreground sm:table-cell">
+                    {row.reason ?? ""}
+                  </td>
+                  <td className="py-1 pe-3 font-mono text-xs text-muted-foreground">
                     {row.contentHash.slice(0, 12)}
                   </td>
                   <td className="py-1 text-end">
