@@ -6,7 +6,7 @@
 | Author   | Avuny-Bot-008                                                                                         |
 | Baseline | `dev` at `8d3159c6` (2026-12-07)                                                                      |
 | Type     | Read-only audit. No schema, migration, API or code change. Nothing here was run against any database. |
-| Status   | Draft for review. Not a gate sign-off. Owner decisions are listed in section 9 and none is assumed.   |
+| Status   | Revision 2 for review. Not a gate sign-off. OD-1 to OD-9 are answered (section 9); the handler-level audit (B0-05) is recorded in section 6 and the transfer-costing evidence (B0-07) in section 12. |
 
 This file is the evidence base for B1 (#658). Policy stays in [SPEC.md](./SPEC.md) and [Shared ERP Foundations](../../architecture/SHARED-ERP-FOUNDATIONS.md). This file adds what the repository holds today, by path, and the gaps between that and the policy. Every claim cites a file in `dev`. A statement marked **Gap** is a difference between code and policy. A statement marked **Decision** needs the owner.
 
@@ -155,9 +155,11 @@ These are findings, not decisions. Names are proposals until B0 is accepted.
 - Branch id in a session or context payload does not exist today. B6 should fetch the branch list (options) and not assume a session field.
 - Screens: B1 ships contracts, schema, services and routes only. Settings screens belong to B6 per the implementation plan. This answers the question Bot-011 raised on #658 and needs Bot-001 or the owner to confirm.
 
-## 9. Owner decisions needed
+## 9. Owner decisions
 
-None of these is assumed. Recommendation is mine and is not approval.
+**Answered on 2026-12-07.** OD-1 to OD-6 are recorded at #657 comment 7474676831 and OD-7 to OD-9 at #658 comment 7474677398. The answers are in those two comments and are not restated here, so this file cannot drift from them. What follows records that they are settled and keeps the recommendation column as history only; nothing in this section is an open question.
+
+Two consequences of the answers that the later phases inherit: MAIN is seeded for existing organizations in B2, not B1, and the branch type list is the closed enum the owner fixed rather than an open field. Warehouse list endpoints carry a `branchId` filter for B2 and B4, which is the first place a member can narrow a list by branch.
 
 | ID   | Decision                                                                  | Recommendation                                                                                                                                                                          |
 | ---- | ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -178,7 +180,7 @@ None of these is assumed. Recommendation is mine and is not approval.
 | Existing schema and code evidence cited by path, unresolved assumptions as owner decisions    | Sections 2, 3, 9              | Drafted                  |
 | Read-only migration report and rollback/preflight requirements defined, no data mutated       | Section 7                     | Designed, not run        |
 
-Not verified in this audit: per-module route behavior (section 6), test coverage of transfer, FIFO and WAC code against SPEC 3.6 (B0-07), and the contents of any real organization's data.
+Not verified in this audit: the contents of any real organization's data, and any behaviour that needs a database. The handler-level audit (B0-05) and the transfer-costing evidence (B0-07) are recorded in sections 6 and 12; the one remaining B0-07 item is a real-database transfer test, drafted and unmerged.
 
 ## 11. Route inventory for B3 (B0-05, route level)
 
@@ -207,9 +209,17 @@ Method: for each module under `apps/server/src/api/modules`, the route files in 
 | activity                                                                                                | 9                                                                                          | `follow-ups-report`                                                                                                                                                                  |
 | sync                                                                                                    | 13                                                                                         | `get-bootstrap`, `pull`, `post-mutations`: offline replication copies data to devices and accepts writes. Member scope must reach the sync read and write path, not only REST routes |
 
-**Gap G3.** Offline sync (`sync/pull`, `get-bootstrap`, `post-mutations`) is a second read and write channel for branch-owned data. A REST-only scope check would leave it open. B3 must either apply the same resolver there or exclude branch-owned tables from restricted-scope sync. This is new information not in SPEC 4.3.
+**Gap G3.** Offline sync (`sync/pull`, `get-bootstrap`, `post-mutations`) is a second read and write channel for branch-owned data, and it is org-scoped only: the handlers guard on `pull:sync` or `push:sync` plus the organization id, the change-log read takes `orgId` alone, and the PowerSync streams filter on `org_id` alone. A REST-only scope check would leave it open, and the exposure is the whole organization rather than a slice of it. B3 must either apply the same resolver there or exclude branch-owned tables from restricted-scope sync. This is new information not in SPEC 4.3.
 
-Not audited: handler bodies, the permission keys used per route, and which routes already filter by warehouse. That work moves to B3 with the route inventory spec as the checklist.
+### B0-05: handler-level audit (revision 2)
+
+The route inventory above is the map. This is what the handlers do with it, read at `dev` `430d0e80`. Method: code reads, plus one unit run. No database was available, so nothing here is integration evidence.
+
+- **Enforcement is split, and there is no single choke point.** Some modules check at the route with `requirePermission(...)`: `accounting` 22 of 22 routes, `stock-movement` 3 of 3, `inventory-transfer/hono-routes/index.ts`, `inventory-adjustment`, `sales-order`, `sales-delivery`, `sales-invoice`, `purchase-order`, `purchase-receipt`, `purchase-shipment`, `vendor-bill`, `customer-payment`, `vendor-payment`, `batch`. Others check inside the service with `can(actorId, P, orgId)`: `warehouse` 9 of 9 methods (`warehouse.service.ts:136,161`), `warehouse-location` 16 of 17, `inventory-transfer` service 13 of 13, `purchase-return`, `supplier-credit-note`, `expenses`, `activity`, `sync` 13 of 13. `data-exchange` uses `deps.permissions.check({userId}, key, {orgId, resourceId})` with the key chosen per entity. `dashboard` uses a per-widget checker with an access list.
+- **Consequence for B3.** A resolver installed only as middleware misses every service-guarded module; a resolver installed only in services misses the middleware modules. The branch predicate belongs where the query is built, and the placement has to be decided per module by reading the handler. A clean pattern scan is not evidence that a module is unguarded: a scan run for this audit reported three modules as unguarded, and all three were guarded by idioms it did not know.
+- **Internal writers with no actor check, by design.** `stock-movement/stock-movement.service.ts:437-438` (`post`, `reverse`) and `batch/batch.service.ts:43-44` are documented INTERNAL: the calling module authorized its own operation. Safe only while no route exposes them. Checked: `stock-movement/hono-routes` holds three routes, all reads, each with `requirePermission("read:stock-movement")`, and none reaches those writers. That is the property B3 must not break.
+- **The offline-sync channel, in detail.** `sync/sync.service.ts:910` (`pull`) and `:1037` (`bootstrap`) guard on `pull:sync` plus `orgId` and then read the whole organization change log; `postMutations` (`:783`) guards on `push:sync` plus `orgId` and stages captures, with promotion delegating to the domain service (`sync/deps.ts:97-99`) so domain permissions apply at promotion. The PowerSync streams (`sync/sync.powersync.ts`) filter on `org_id = auth.parameter('org_id')` only, and `sync_stock` streams `stock_movements` and `stock_movement_lines` for the whole organization. A member restricted to one branch would receive every branch's stock, orders and documents through all three.
+- **Nothing to filter on yet.** No branch column exists on any branch-owned table: `warehouses` has none, stock lines carry `from_location_id` and `to_location_id`, and the WAC pool is org-wide. B2's `warehouses.branch_id` is a prerequisite for B3 enforcement, not a parallel task.
 
 ## 12. FIFO, WAC and transfer reconciliation (B0-07)
 
@@ -221,10 +231,13 @@ Policy reference: `docs/modules/inventory-costing/SPEC.md` R33 (WAC transfer is 
 | FIFO transfer keeps layer age and origin, takes oldest first, last split exact | `inventory-costing/valuation-engine.ts`                          | `inventory-costing.transfer.spec.ts` "transfer costing": consumes oldest layers first and keeps total value; derives a layer that keeps age and origin; reports uncovered quantity instead of failing; restores allocations of a line | Consistent, unit level with fakes                            |
 | Transfer dispatch, receive, loss and reversals call the engine                 | `inventory-transfer/inventory-transfer.service.ts`               | `inventory-transfer.service.spec.ts` "costing follows the stock" asserts the call sequence `dispatch:5`, `settle:to:3`, `settle:loss:2`, `undoSettle:3` against a stub cost port                                                      | Call order is tested. The stub does not execute real costing |
 | AC7: WAC pool unchanged by a transfer                                          | engine no-ops for WAC items per SPEC R33                         | No test found that runs a transfer on a WAC item and compares the pool before and after                                                                                                                                               | **Gap G4**                                                   |
-| R34: uncosted FIFO transfer fails                                              | engine                                                           | `transfer.spec` "reports uncovered quantity instead of failing" reports uncovered quantity; whether the transfer service surfaces a failure rather than a report is not shown                                                         | **Gap G5 (unverified)**                                      |
+| R34: uncosted FIFO transfer fails                                              | engine returns `uncoveredQty`; the transfer adapter keeps only `taken` (`inventory-transfer/deps.ts:62-105`) | `transfer.spec` "reports uncovered quantity instead of failing" covers the engine. Nothing compares `taken` against the dispatched qty at the transfer boundary and no error is raised there                                                | **Gap G5 (confirmed by read)**                               |
+| A pool-valued item carries value into TRANSIT                                  | the transfer path calls only `consumeFifo` / `consumeLayersOfSourceLine`; `wac-strategy.ts` is never called and no item-level costing method exists in the schema | None. No test transfers a weighted-average item                                                                                     | **Gap G6**                                                   |
 | TRANSIT valuation holds value for FIFO                                         | `warehouse.defaults.ts` marks TRANSIT stockable                  | No integration test found that checks in-transit value against layers                                                                                                                                                                 | **Gap G4** (same fix)                                        |
 
-Unit-level and fake-port tests exist for transfer costing. A database-level transfer costing test does not appear in `inventory-costing/` or `inventory-transfer/` (the transfer integration file is `inventory-transfer.routes.int.test.ts`; its costing assertions were not read in this audit). Branch reports in B4 depend on AC7 holding, so a real transfer costing test is a precondition for B4 acceptance. It does not block B1.
+Unit-level and fake-port tests exist for transfer costing. Run for this revision: `cd apps/server && ./node_modules/.bin/vitest run src/api/modules/inventory-costing/inventory-costing.transfer.spec.ts` — 6 tests passed, no database. That spec covers the helpers (oldest-first order, uncovered reporting, derived-layer age and origin, allocation restore); it does not exercise the transfer service. `inventory-costing.wac.int.test.ts` has three cases and none of them is a transfer. A database-level transfer costing test now exists as a draft, `inventory-transfer/inventory-transfer.costing.int.test.ts`, and is not merged: it needs a database, so it is evidenced in CI or not at all.
+
+Branch reports in B4 depend on AC7 holding, so a real transfer costing test is a precondition for B4 acceptance. It does not block B1.
 
 Not changed: no spec or code was edited to resolve any gap here.
 
@@ -234,6 +247,8 @@ Not changed: no spec or code was edited to resolve any gap here.
 | --- | ------------------------------------------------------------------- | ------------------------- |
 | G1  | One-branch-per-document versus line-level warehouses (OD-1)         | B2                        |
 | G2  | No branch-capable member scope; `resource_id` is per record         | B3                        |
-| G3  | Offline sync is an unguarded second channel                         | B3                        |
+| G3  | Offline sync is a second channel scoped to the organization only    | B3                        |
 | G4  | No database-level test of transfer costing for WAC pool and TRANSIT | B4 precondition           |
-| G5  | R34 failure surfacing in the transfer service not shown             | B4                        |
+| G5  | The transfer adapter drops `uncoveredQty`, so an uncosted dispatch raises nothing | B4             |
+| G6  | A pool-valued item carries no value into TRANSIT; the transfer path never calls the WAC strategy | B4 |
+| G7  | No branch column on any branch-owned table, so B3 has nothing to filter on | B2 prerequisite |
