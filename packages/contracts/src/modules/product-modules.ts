@@ -351,13 +351,6 @@ export const PRODUCT_MODULES = {
     switchable: true,
     defaultOn: true,
     showLocked: true,
-    plannedModules: [
-      "hr_job_opening",
-      "hr_applicant",
-      "hr_application",
-      "hr_interview",
-      "hr_offer",
-    ],
   },
   hr_onboarding: {
     label: { en: "Onboarding and exit", ar: "التعيين والإنهاء" },
