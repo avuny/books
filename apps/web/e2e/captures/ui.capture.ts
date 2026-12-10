@@ -4,7 +4,10 @@ import { chromium, expect, request as requestFactory, test } from "@playwright/t
 
 import { createOrganization, registerAccount } from "../support/api.ts"
 import { copyLocale } from "../support/copy.ts"
-import { seedAdjustmentWithDifference } from "../support/inventory-adjustment.ts"
+import {
+  seedAdjustmentWithDifference,
+  seedConfirmedAdjustmentWithDifference,
+} from "../support/inventory-adjustment.ts"
 import { seedWorkspaceApplication } from "../support/workspace.ts"
 import { expectCaptureSettled, expectScreenRendered } from "./assert-rendered.ts"
 import { API_URL, WEB_URL, WEB_ROOT } from "../support/env.ts"
@@ -179,6 +182,15 @@ test("capture the tenant app", async () => {
   // specs arrange it, so the capture is of a record that exists rather than an empty state. The
   // record is a draft, so "Confirmed by" is legitimately empty in the picture.
   const adjustment = await seedAdjustmentWithDifference(api, account, organization.id)
+  // #1198: the draft record above shows the "Pending confirmation" fallback, because an unposted
+  // adjustment has no movement to name. The label this change adds only exists after posting, so a
+  // second record is confirmed through the API and its details screen is captured beside the draft
+  // one, which stays as it is for #1135/#955.
+  const confirmed = await seedConfirmedAdjustmentWithDifference(
+    api,
+    account,
+    organization.id
+  )
   // #1075: a second organization with an application actually assigned. Its own organization, so
   // seeding an assignment cannot change what the other screens show.
   const populated = await createOrganization(api, account)
@@ -193,6 +205,12 @@ test("capture the tenant app", async () => {
       slug: "inventory-adjustment-details",
       path: ({ orgId }) =>
         `/organization/${orgId}/inventory-adjustments/${adjustment.adjustmentId}`,
+      ready: "h1",
+    },
+    {
+      slug: "inventory-adjustment-details-confirmed",
+      path: ({ orgId }) =>
+        `/organization/${orgId}/inventory-adjustments/${confirmed.adjustmentId}`,
       ready: "h1",
     },
   ]
