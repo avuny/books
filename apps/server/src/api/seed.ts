@@ -18,6 +18,7 @@ import {
 import { syncSystemRoles } from "./modules/role/role.seed.js"
 import { seedSidebar } from "./modules/sidebar/sidebar.seed.js"
 import { syncAppCatalogSnapshots } from "./modules/business-applications/app-catalog.seed.js"
+import { seedGeneralBusiness } from "./modules/business-applications/general-business.seed.js"
 import { syncSystemUnits } from "./modules/unit/unit.seed.js"
 import { syncUnitConversions } from "./modules/unit-conversion/unit-conversion.seed.js"
 
@@ -28,6 +29,8 @@ import { syncUnitConversions } from "./modules/unit-conversion/unit-conversion.s
 console.log("roles:", await syncSystemRoles(db))
 console.log("sidebar:", await seedSidebar({ db }))
 console.log("app-catalog:", await syncAppCatalogSnapshots(db))
+// After the catalog sync: the seeded composition pins the snapshot that sync just made current.
+console.log("general-business:", await seedGeneralBusiness(db))
 console.log("units:", await syncSystemUnits(db))
 console.log("unit-conversions:", await syncUnitConversions(db))
 console.log(
