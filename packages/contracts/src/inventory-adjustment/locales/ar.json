@@ -153,6 +153,12 @@
     "noItems": "لا توجد بنود مسجلة في هذه التسوية."
   },
   "pagination": {
-    "showing": "عرض {from} إلى {to} من أصل {total} تسوية"
+    "nav": "ترقيم صفحات تسويات المخزون",
+    "previous": "السابق",
+    "next": "التالي",
+    "rowsPerPage": "عدد الصفوف في الصفحة",
+    "showing": "عرض {from} إلى {to} من أصل {total} تسوية",
+    "pageOf": "الصفحة {page} من {pageCount}",
+    "goTo": "الانتقال إلى الصفحة {page}"
   }
 }
