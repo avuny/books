@@ -291,7 +291,7 @@ jobs:
     # job that reads a real database, because that is where a mapping bug lives (#1051). The
     # nightly full run on dev is `nightly-dev.yml`.
     needs: changes
-    if: github.event_name != 'push' || github.ref != 'refs/heads/dev'
+    if: needs.changes.outputs.expensive == 'true' && (github.event_name != 'push' || github.ref != 'refs/heads/dev')
     # Pinned (#1260): ubuntu-26.04 archives lack the font packages playwright install-deps needs.
     runs-on: ubuntu-24.04
     # Back to 30: with the two shards the slowest e2e job measured 15.1 minutes (12.5 of tests), so
