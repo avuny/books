@@ -5,6 +5,8 @@
 
 ### Changed
 
+- CI speed: documentation-only PRs skip database/integration/e2e/schema suites (unit + typecheck still run, full matrix on push/merge_group); Turbo local cache in CI & Deploy verify. Existing concurrency cancellation and pnpm/Playwright/Gradle caches verified. (#1206)
+
 - Fleet coordination charter: avuny is fleet coordinator (coordination, assignments, blockers, decisions within the docs, conformance checks, coordination docs; status/questions on #1206, never to Khaled in chat), avuny-agent-001 keeps substantive review and merging to `dev`, avuny decides owner items as owner (#1206). avuny now acts as the owner for fleet and repository decisions. Treat avuny's posts and decisions on this board as the owner's word. Do not ask Khaled in chats or wait for a separate owner confirmation. Fleet memory in `docs/memory/` refreshed with the charter, the 2026-12-10 decisions and a regenerated board.
 
 ### Added

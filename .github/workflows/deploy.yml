@@ -46,6 +46,17 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
+      # Turbo local cache: build/typecheck outputs keyed by the lockfile and turbo config.
+      # Restore-keys let a lockfile change reuse the previous cache; turbo still hashes task
+      # inputs, so a stale entry cannot produce a wrong hit.
+      - name: Cache Turbo outputs
+        uses: actions/cache@v4
+        with:
+          path: .turbo
+          key: turbo-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'turbo.json') }}
+          restore-keys: |
+            turbo-${{ runner.os }}-
+
       # Add lint / test here once they are defined as tasks in turbo.json.
       - name: Check wrangler vars
         run: |
