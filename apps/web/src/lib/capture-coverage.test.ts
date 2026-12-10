@@ -14,7 +14,7 @@ const tree = (paths: string[]) =>
 const list = (screens: string[], exemptions: string[] = []) =>
   [
     ...screens.map(
-      (s) => `  { slug: "x", path: (orgId: string) => \`${s.replace("$orgId", "${orgId}")}\` },`
+      (s) => `  { slug: "x", path: ({ orgId }) => \`${s.replace("$orgId", "${orgId}")}\` },`
     ),
     ...exemptions.map((p) => `  { prefix: "${p}", reason: "why not" },`),
   ].join("\n")
