@@ -113,6 +113,7 @@ export function UpdateUnitCollectionForm({
           initialOptions={initialOptions}
           canAdd
           disabled={isPending}
+          locked={collection.isLocked}
         />
 
         <SubmitButton
