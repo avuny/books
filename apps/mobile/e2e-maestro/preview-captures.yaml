@@ -83,7 +83,7 @@ appId: com.avuny.books
 - takeScreenshot: en-light-07-more
 # Empty/error state: no notifications backend exists yet.
 - tapOn:
-    point: "8%,91.5%"
+    point: "8%,92%"
 # The bell is at a fixed place in the dashboard header. Both its testID
 # (resource-id "home-notifications-button") and its label ("Notifications") are
 # in the uiautomator dump, but Maestro's query matched neither right after the
@@ -99,7 +99,7 @@ appId: com.avuny.books
 # run 48589730386 and made the bell capture a launcher screenshot.
 # ---------- Offline, then reconnect (still en/light) ----------
 - tapOn:
-    point: "8%,91.5%"
+    point: "8%,92%"
 - toggleAirplaneMode
 - takeScreenshot: en-light-09-home-offline
 - assertVisible: ".*Sales orders.*"
@@ -113,7 +113,7 @@ appId: com.avuny.books
 - takeScreenshot: en-light-10-items-offline
 - toggleAirplaneMode
 - tapOn:
-    point: "8%,91.5%"
+    point: "8%,92%"
 - takeScreenshot: en-light-11-home-reconnected
 
 # ---------- English, dark ----------
@@ -124,7 +124,7 @@ appId: com.avuny.books
     direction: DOWN
 - tapOn: "more.theme.dark"
 - tapOn:
-    point: "8%,91.5%"
+    point: "8%,92%"
 - takeScreenshot: en-dark-01-home
 - tapOn: "More"
 - takeScreenshot: en-dark-02-more
