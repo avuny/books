@@ -150,6 +150,8 @@
     "noChange": "No change",
     "netDifference": "Net difference",
     "pendingPosting": "Pending confirmation",
+    "posted": "Posted",
+    "notFound": "Adjustment not found.",
     "noItems": "No items recorded in this adjustment."
   },
   "pagination": {
