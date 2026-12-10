@@ -7,6 +7,7 @@ import {
   getViewerRoleId,
   inviteMember,
   registerAccount,
+  switchModuleOff,
   uniqueId,
   type Account,
 } from "../support/api.ts"
@@ -353,10 +354,12 @@ async function snap(page: Page, testInfo: TestInfo, name: string) {
   })
 }
 
-// Every journey below is a real test — no `test.fixme`. A fresh org
-// resolves to the `free` plan (inventory + tax only), so no system plan
-// includes `module.hr_core` or `module.hr_attendance`, and there is no
-// HTTP endpoint that enables a module per-org. Per Bot-001's decision
+// Every journey below is a real test — no `test.fixme`. The e2e default plan includes every
+// module (apps/server/src/api/test-support/database.ts), so a fresh org is entitled to `hr_core`
+// and `hr_attendance`. The module-disabled journey at the top of this file is the one that wants
+// them off, and it switches them off itself (`switchModuleOff`). The journeys below still call
+// the per-org helper, because it also seeds accounting's chart and the attachment feature a
+// posting needs. Per Bot-001's decision
 // (#479 comment 7379895270), each arrange step below therefore enables
 // the HR modules for its own org directly in the CI test database first
 // (`enableHrModulesForE2E`, e2e support only): it inserts the
@@ -400,6 +403,7 @@ test.describe("hr attendance (real browser, real API, real database)", () => {
     request,
   }) => {
     const org = await createOrganization(request, account)
+    await switchModuleOff(request, account, org.id, "hr_attendance")
 
     await page.goto(`/organization/${org.id}/hr/attendance`)
     await expect(

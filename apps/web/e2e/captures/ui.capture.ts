@@ -9,6 +9,7 @@ import {
   getViewerRoleId,
   inviteMember,
   registerAccount,
+  setModule,
   uniqueId,
 } from "../support/api.ts"
 import { copyLocale } from "../support/copy.ts"
@@ -365,6 +366,16 @@ test("capture the tenant app", async () => {
     )
     await page.waitForLoadState("networkidle")
     await expectCaptureSettled(page, "modules-blocked", READY_TIMEOUT_MS)
+    // This organization has sales and purchasing switched on (createOrganization), and both
+    // depend on inventory, so the switch refuses an enabled dependent before it asks the module's
+    // own facts. Switch the dependents off first, so the refusal this artifact exists to prove is
+    // the inventory one, with the blocker the capture fixture supplies.
+    await setModule(api, account, organization.id, "sales", false)
+    await setModule(api, account, organization.id, "purchasing", false)
+    // The page was loaded before those two switches, so without this reload the picture shows
+    // them on beside a refusal that is only reachable with them off (#1247).
+    await page.reload()
+    await page.waitForLoadState("networkidle")
     await page.getByRole("switch", { name: /inventory/i }).first().click()
     // Assert the blocker the fixture produces, not just any alert: a generic failure alert would
     // otherwise let this artifact look right while the list it exists to prove is empty.
@@ -513,6 +524,55 @@ test("capture the tenant app", async () => {
         await context.close()
       }
     }
+  }
+
+  // The locked-module guard (#1080): a bookmark, a pasted link or a deep link reaches a screen whose
+  // module this organization does not have, and before the guard it rendered in full and only the
+  // save came back refused. The shot is taken on its own organization with the module switched off
+  // before the organization was made, because every e2e organization carries every module and
+  // switching an enabled module off leaves it winding down, where the screen is meant to render.
+  {
+    const context = await browser.newContext({
+      viewport: VIEWPORTS.desktop,
+      colorScheme: "light",
+      reducedMotion: "reduce",
+    })
+    await context.addInitScript(
+      ({ token, lng }) => {
+        localStorage.setItem("accessToken", token)
+        localStorage.setItem("i18nextLng", lng)
+      },
+      { token: account.accessToken, lng: "en" }
+    )
+    const lockedOrg = await createOrganization(api, account, {
+      switchOnModules: false,
+    })
+    const page = await context.newPage()
+    await page.goto(`${WEB_URL}/organization/${lockedOrg.id}/sales-invoices`)
+    const panel = page.getByTestId("module-locked-state")
+    // Assert the panel rather than just photographing whatever is on screen: an artifact that
+    // showed the invoice list would still look like a screen, and the guard would be missing.
+    await expect(panel).toBeVisible({ timeout: 30_000 })
+    await expect(panel).toHaveAttribute("data-module", "sales")
+    await expect(panel).toHaveAttribute("data-state", "off")
+    await page.waitForLoadState("networkidle")
+    await page.waitForTimeout(400)
+    await page.addStyleTag({ content: ".sticky { position: static !important; }" })
+    const file = "en-light-desktop-module-locked-deep-link.png"
+    await page.screenshot({ path: resolve(OUT, file), fullPage: true })
+    const { size } = await stat(resolve(OUT, file))
+    shots.push({
+      file,
+      screen: "module-locked-deep-link",
+      locale: "en",
+      scheme: "light",
+      viewport: "desktop",
+      bytes: size,
+    })
+    console.log(
+      `captured en light desktop module-locked-deep-link (${size} bytes)`
+    )
+    await context.close()
   }
 
   await browser.close()

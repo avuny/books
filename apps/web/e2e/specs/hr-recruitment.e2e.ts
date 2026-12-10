@@ -12,6 +12,7 @@ import {
   listJobOpenings,
   moveApplication,
   openJobOpening,
+  switchModuleOff,
   uniqueId,
 } from "../support/api.ts"
 import { copy, copyLocale } from "../support/copy.ts"
@@ -281,6 +282,11 @@ test.describe("hr recruitment (real browser, real API, real database)", () => {
     // hr_core on so a position exists to pick; hr_recruitment stays
     // disabled, so the create must be refused by the module gate.
     await enableHrModulesForE2E(org.id, ["hr_core"])
+    // The e2e default plan carries every module and the catalog switches
+    // hr_recruitment on for a new organization, so the journey states the
+    // state it needs: switched off. That leaves it winding down, the screen
+    // still renders, and the server refuses the create below.
+    await switchModuleOff(request, account, org.id, "hr_recruitment")
 
     const position = await createPosition(request, account, org.id, {
       code: `E2E-${uniqueId().slice(0, 8).toUpperCase()}`,

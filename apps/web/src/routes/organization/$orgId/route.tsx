@@ -1,6 +1,7 @@
 import { Outlet, createFileRoute, useLocation } from "@tanstack/react-router"
 
 import { OrgDashboardLayout } from "@/features/organization"
+import { ModuleRouteGuard } from "@/features/module-switch-module"
 
 export const Route = createFileRoute("/organization/$orgId")({
   component: OrgLayout,
@@ -19,7 +20,11 @@ function OrgLayout() {
 
   return (
     <OrgDashboardLayout orgId={orgId}>
-      <Outlet />
+      {/* A screen whose module is switched off or not in the plan says so here, whichever way it
+          was reached, instead of offering a save the server refuses (#1080). */}
+      <ModuleRouteGuard orgId={orgId}>
+        <Outlet />
+      </ModuleRouteGuard>
     </OrgDashboardLayout>
   )
 }
