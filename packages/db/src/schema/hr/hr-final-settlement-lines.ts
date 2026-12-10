@@ -12,7 +12,7 @@ import {
 } from "drizzle-orm/pg-core"
 import {
     FINAL_SETTLEMENT_LINE_KINDS,
-    FINAL_SETTLEMENT_LINE_LABEL_MAX_LENGTH,
+    FINAL_SETTLEMENT_LABEL_MAX_LENGTH,
     FINAL_SETTLEMENT_LINE_SOURCE_TYPES,
     FINAL_SETTLEMENT_NOTE_MAX_LENGTH,
 } from "@avuny/contracts/onboarding"
@@ -103,7 +103,7 @@ export const hrFinalSettlementLines = pgTable(
         ),
         check(
             "ck_hr_final_settlement_line_label_len",
-            lengthBetween(t.label, 1, FINAL_SETTLEMENT_LINE_LABEL_MAX_LENGTH)
+            lengthBetween(t.label, 1, FINAL_SETTLEMENT_LABEL_MAX_LENGTH)
         ),
         check(
             "ck_hr_final_settlement_line_balance_half_units",

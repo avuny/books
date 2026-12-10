@@ -11,7 +11,7 @@ import {
     uuid,
 } from "drizzle-orm/pg-core"
 import {
-    CHECKLIST_INSTANCE_ITEM_NOTE_MAX_LENGTH,
+    CHECKLIST_ITEM_NOTE_MAX_LENGTH,
     CHECKLIST_INSTANCE_ITEM_STATUSES,
     CHECKLIST_ITEM_OWNER_ROLES,
 } from "@avuny/contracts/onboarding"
@@ -109,7 +109,7 @@ export const hrChecklistInstanceItems = pgTable(
         ),
         check(
             "ck_hr_checklist_instance_item_note_len",
-            lengthBetween(t.note, 0, CHECKLIST_INSTANCE_ITEM_NOTE_MAX_LENGTH)
+            lengthBetween(t.note, 0, CHECKLIST_ITEM_NOTE_MAX_LENGTH)
         ),
         check(
             "ck_hr_checklist_instance_item_completed_at",
