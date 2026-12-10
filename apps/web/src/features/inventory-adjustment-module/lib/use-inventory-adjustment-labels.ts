@@ -1,12 +1,13 @@
 import { useCallback } from "react"
 import { useTranslation } from "react-i18next"
+import { formatDateOnly } from "./format-date"
 import type {
   InventoryAdjustmentDirection,
   InventoryAdjustmentStatus,
 } from "../types"
 
 export function useInventoryAdjustmentLabels() {
-  const { t } = useTranslation("inventory-adjustment")
+  const { t, i18n } = useTranslation("inventory-adjustment")
 
   const getStatusLabel = useCallback(
     (status: InventoryAdjustmentStatus | string) =>
@@ -26,5 +27,19 @@ export function useInventoryAdjustmentLabels() {
     [t]
   )
 
-  return { getStatusLabel, getDirectionLabel, getReasonLabel }
+  // Dates follow the interface language, not the runtime default (#1262):
+  // formatDateOnly without a locale renders in the browser's language, which
+  // left every date in this module in English under an Arabic interface.
+  const formatDate = useCallback(
+    (value: string | null | undefined) => formatDateOnly(value, i18n.language),
+    [i18n.language]
+  )
+
+  return {
+    getStatusLabel,
+    getDirectionLabel,
+    getReasonLabel,
+    formatDate,
+    locale: i18n.language,
+  }
 }

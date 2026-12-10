@@ -32,7 +32,6 @@ import { Skeleton } from "@workspace/ui/components/skeleton"
 import { InventoryAdjustmentStatusBadge } from "../components"
 import { StatusProgress } from "@workspace/ui/blocks/ui/status-progress"
 import { ADJUSTMENT_PROGRESS_STEPS, adjustmentProgress } from "../lib/status-progress"
-import { formatDateOnly } from "../lib/format-date"
 import { formatStockMovementLabel } from "../lib/stock-movement-label"
 import { useInventoryAdjustmentLabels } from "../lib/use-inventory-adjustment-labels"
 import type {
@@ -121,7 +120,7 @@ export function InventoryAdjustmentDetailsView({
   onDelete,
 }: InventoryAdjustmentDetailsViewProps) {
   const { getTypeLabel } = useStockMovementLabels()
-  const { getReasonLabel } = useInventoryAdjustmentLabels()
+  const { getReasonLabel, formatDate, locale } = useInventoryAdjustmentLabels()
   // System reasons resolve per locale from labels.reasons.<code>; the stored
   // name is the fallback (and the only name custom org reasons have) (#1197).
   const reasonLabel = adjustment?.reasonCode
@@ -176,7 +175,8 @@ export function InventoryAdjustmentDetailsView({
   const lines = adjustment.lines ?? []
   const movementLabel = formatStockMovementLabel(
     adjustment.stockMovement,
-    getTypeLabel
+    getTypeLabel,
+    locale
   )
 
   let increasesCount = 0
@@ -235,7 +235,7 @@ export function InventoryAdjustmentDetailsView({
               <span className="flex items-center gap-1">
                 <Calendar className="size-3.5" />
                 <span>
-                  {copy.date}: {formatDateOnly(adjustment.date)}
+                  {copy.date}: {formatDate(adjustment.date)}
                 </span>
               </span>
               {adjustment.warehouseName && (
@@ -409,7 +409,7 @@ export function InventoryAdjustmentDetailsView({
             <div className="flex items-center justify-between border-b border-border/60 pb-2">
               <span className="text-muted-foreground">{copy.date}</span>
               <span className="font-medium tabular-nums text-foreground">
-                {formatDateOnly(adjustment.date)}
+                {formatDate(adjustment.date)}
               </span>
             </div>
 

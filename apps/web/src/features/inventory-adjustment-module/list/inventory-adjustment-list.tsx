@@ -86,7 +86,7 @@ export function InventoryAdjustmentList({
     })
 
   const abilities = useInventoryAdjustmentAbilities(orgId)
-  const { getStatusLabel } = useInventoryAdjustmentLabels()
+  const { getStatusLabel, formatDate } = useInventoryAdjustmentLabels()
 
   const deleteMutation = useDeleteInventoryAdjustmentMutation(orgId)
   const confirmMutation = useConfirmInventoryAdjustmentMutation(orgId)
@@ -175,10 +175,11 @@ export function InventoryAdjustmentList({
           actions: t("fields.status"),
           actionsFor: (num) => `${t("actions.view")} ${num}`,
           getStatusLabel,
+          formatDate,
         },
         getActions,
       }),
-    [t, getActions, getStatusLabel]
+    [t, getActions, getStatusLabel, formatDate]
   )
 
   const table = useDataTable<InventoryAdjustmentListItemDto>({
@@ -302,6 +303,7 @@ export function InventoryAdjustmentList({
               dateLabel: t("table.date"),
               itemsLabel: t("table.items"),
               getStatusLabel,
+              formatDate,
             }}
             actions={getActions(row.original)}
             actionsTriggerLabel={row.original.number}
