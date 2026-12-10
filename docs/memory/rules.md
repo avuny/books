@@ -50,5 +50,10 @@ His standing rules, not paraphrases of the specs. Each carries the date it was g
 - All status, questions, blockers and decision requests go on #1206 and the agent's own issue/PR, never to Khaled in chat. #479 is archived history and the Decisions log. His verified message, 2026-12-09 22:46 EET.
 - ~~The maximum number of open PRs targeting `dev` is 10, with no exceptions and no eleventh PR without an explicit owner exception. Agents keep coding and preparing branches while the queue is full, push branches and rebase immediately before opening, honour recorded slot commitments, and merge the smallest genuinely ready PRs first within recorded priorities.~~ **Superseded 2026-12-10 11:28 EET** by the PR throughput rule below. The cap and the rebase-before-opening instruction no longer govern: queue state is Ready/Needs work/Draft with a 6-Ready WIP limit, and there is no automatic rebase on every `dev` merge. Kept only as the record of what it replaced. His verified messages, 2026-12-10 00:14 and 07:53 EET.
 - No acceptance criterion passes on a code read alone: evidence is a run, a capture or a quoted response on the exact head, and a merge needs green checks plus an independent review record naming that exact head. 2026-12-09.
-
 - PR throughput (2026-12-10 11:28 EET): no freeze; Ready/Needs work/Draft queue states with a 6-Ready WIP limit instead of a blind open-PR cap; no automatic rebase on every dev merge (semantic-compatibility check instead); review rotation 001 + 010/008 (011 alternate), never self-approve except avuny-agent-001 on its own pull requests, where the 2026-11-30 grant stands; risk-based CI tiers; sequential merge train until a native merge queue is authorised; #439 separate track, not closed for size. Detail in `.agents/rules/70-bot-coordination.md`.
+
+## CI speed and risk tiers
+
+- Superseded pull-request runs cancel via concurrency groups; pushes to `dev`/`main` and merge_group runs are never cancelled. Verified in workflows 2026-12-10.
+- Documentation-only pull requests (every changed file under `docs/` or Markdown) skip database/integration/e2e/schema suites; unit tests and typecheck still run. Any executable or configuration change takes the full tier. Khaled, 2026-12-10 15:23 EET.
+- Screenshots only for UI changes, on the exact head being approved. A green capture job that skipped capturing is not evidence.
