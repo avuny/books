@@ -248,13 +248,6 @@ export function createApplicantRepository({ db }: { db: DB }) {
       eq(hrApplicants.orgId, orgId),
       isNull(hrApplicants.deletedAt),
       eq(hrApplicants.status, "WITHDRAWN"),
-      // Idempotent: a re-run skips rows whose personal fields are
-      // already nulled, so it finds nothing to do.
-      or(
-        isNotNull(hrApplicants.fullName),
-        isNotNull(hrApplicants.email),
-        isNotNull(hrApplicants.phone)
-      ),
     ]
     if (periodDays !== null) {
       conditions.push(
@@ -264,7 +257,20 @@ export function createApplicantRepository({ db }: { db: DB }) {
     const rows = await exec(tx)
       .select({ id: hrApplicants.id })
       .from(hrApplicants)
-      .where(and(...conditions))
+      .where(
+        and(
+          ...conditions,
+          // Idempotent: a re-run skips rows whose personal fields are
+          // already nulled, so it finds nothing to do. (`or()` returns
+          // `SQL | undefined`, so it lives here — `and()` accepts it —
+          // not in the `SQL[]` above.)
+          or(
+            isNotNull(hrApplicants.fullName),
+            isNotNull(hrApplicants.email),
+            isNotNull(hrApplicants.phone)
+          )
+        )
+      )
       .orderBy(hrApplicants.updatedAt)
       .limit(limit)
     if (rows.length === 0) return 0
