@@ -28,6 +28,7 @@
 - Lead disable/re-enable and Sales-disabled flow verified: writes are rejected while CRM is disabled with data retained, re-enabling restores the exact prior state, and the full create → qualify → convert flow works with Sales disabled and creates no Sales document (unit tests pass; route integration tests are written and await a test database).
 ### Fixed
 
+- Dashboard money figures inside document widgets now follow the financial grant (#1224): the overdue total in the To do widget and the Amount column in Recent activity are omitted for a role without `read_financial:accounting`, while the documents themselves stay listed.
 - Sales-receipt and POS compensation now surface reversal failures (#973): a failed invoice reversal is reported instead of claiming the invoice was reversed, and a POS sale is never marked COMPENSATED while a posted document could not be reversed.
 - Item form validation messages now render in the user's language (#1176, item module only): the 19 messages the create/edit item forms can surface are `validation.*` keys in the item locale files, in English and Arabic, instead of English literals and zod defaults. English wording is unchanged.
 - Tax liability settlement is now a documented interim process (#975): until a guided settlement event exists, `OUTPUT_TAX` / `WITHHOLDING_TAX_PAYABLE` balances are cleared by manual journal, one entry per tax type, period and payment, with the money leg on the actual cash/bank account selected and the method and reference recorded in the entry description.
