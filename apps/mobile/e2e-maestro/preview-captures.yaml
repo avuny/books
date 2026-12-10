@@ -153,6 +153,7 @@ appId: com.avuny.books
     element:
       text: "Language"
     direction: DOWN
+- scroll
 - tapOn: "English"
 - tapOn: "العربية"
 - launchApp
@@ -172,6 +173,7 @@ appId: com.avuny.books
     element:
       text: "اللغة"
     direction: DOWN
+- scroll
 - tapOn: "العربية"
 - tapOn: "English"
 - launchApp
