@@ -26,6 +26,7 @@ import type { RoleListItemDto, RoleScope } from "../types"
 import { createRoleColumns } from "./role-columns"
 import { RoleMobileCard } from "./role-mobile-card"
 import { parseApiError } from "@workspace/ui/lib/api-error"
+import { ApiErrorState } from "@/components/query-error-state"
 
 const SCOPES: readonly RoleScope[] = ["all", "system", "custom"]
 
@@ -54,7 +55,7 @@ export function RoleList({ orgId, onViewRole }: RoleListProps) {
     []
   )
 
-  const { roles, total, isLoading } = useRoleList(orgId, {
+  const { roles, total, isLoading, error, refetch } = useRoleList(orgId, {
     page: pagination.pageIndex + 1,
     pageSize: pagination.pageSize,
     scope,
@@ -205,6 +206,16 @@ export function RoleList({ orgId, onViewRole }: RoleListProps) {
       <DataTable
         table={table}
         isLoading={isLoading}
+        error={Boolean(error)}
+        errorState={
+          // A failed fetch is not "nothing here yet" (#1049, #1177): say the request
+          // failed and offer a retry instead of the empty copy.
+          <ApiErrorState
+            error={error}
+            onRetry={() => refetch()}
+            testId="role-list-error"
+          />
+        }
         onRowClick={(role) => onViewRole(role.id)}
         emptyState={
           <div className="flex flex-col items-center gap-1 px-6 py-16 text-center">

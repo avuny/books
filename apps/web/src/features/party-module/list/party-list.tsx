@@ -11,6 +11,7 @@ import {
   useDataTable,
 } from "@workspace/ui/blocks/data-table"
 import { Alert, AlertDescription } from "@workspace/ui/components/alert"
+import { ApiErrorState } from "@/components/query-error-state"
 
 import { usePartyActions } from "../actions/use-party-actions.js"
 import { PartyButton } from "../forms/party-button.js"
@@ -45,12 +46,16 @@ export function PartyList({ orgId, role, onViewParty }: PartyListProps) {
   )
 
   /* data */
-  const { parties, total, isFetching } = usePartyList(orgId, role, {
-    page: pagination.pageIndex + 1,
-    pageSize: pagination.pageSize,
-    scope,
-    search,
-  })
+  const { parties, total, isFetching, error, refetch } = usePartyList(
+    orgId,
+    role,
+    {
+      page: pagination.pageIndex + 1,
+      pageSize: pagination.pageSize,
+      scope,
+      search,
+    }
+  )
 
   const { getTypeLabel, getRoleLabel } = usePartyLabels()
   const { abilities, getActions, dialogs, actionError, clearActionError } =
@@ -195,6 +200,16 @@ export function PartyList({ orgId, role, onViewParty }: PartyListProps) {
       <DataTable
         table={table}
         isLoading={isFetching}
+        error={Boolean(error)}
+        errorState={
+          // A failed fetch is not "nothing here yet" (#1049, #1177): say the request
+          // failed and offer a retry instead of the empty copy.
+          <ApiErrorState
+            error={error}
+            onRetry={() => refetch()}
+            testId="party-list-error"
+          />
+        }
         onRowClick={(party) => onViewParty?.(party.id)}
         emptyState={
           <div className="flex flex-col items-center gap-1 px-6 py-16 text-center">

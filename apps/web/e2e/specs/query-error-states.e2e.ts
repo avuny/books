@@ -304,10 +304,48 @@ const screens = [
     testId: "assembly-cost-type-list-error",
     shot: "assembly-cost-types-500",
   },
+  // #1177 slice 4: the organization and access screens. The party list is one component on two
+  // routes (customers and vendors), and both ask the same /parties endpoint, so both routes get
+  // a case: a broken wire on either one used to read as "no customers yet".
+  {
+    segment: "parties",
+    path: "customers",
+    // Two routes share the party list and its API segment, so each case needs a name of its own:
+    // the loop titles a test by it, and two cases titled "the parties list" fail as duplicates.
+    name: "customers",
+    testId: "party-list-error",
+    shot: "customers-500",
+  },
+  {
+    segment: "parties",
+    path: "vendors",
+    name: "vendors",
+    testId: "party-list-error",
+    shot: "vendors-500",
+  },
+  {
+    segment: "roles",
+    path: "roles",
+    testId: "role-list-error",
+    shot: "roles-500",
+  },
+  {
+    segment: "members",
+    path: "users",
+    testId: "member-list-error",
+    shot: "users-500",
+  },
+  {
+    segment: "invitations",
+    path: "invitations",
+    testId: "invitation-list-error",
+    shot: "invitations-500",
+  },
 ] as const
 
 for (const screen of screens) {
-  test(`the ${screen.segment} list says the request failed instead of an empty list`, async ({
+  const title = "name" in screen ? screen.name : screen.segment
+  test(`the ${title} list says the request failed instead of an empty list`, async ({
     signedInPage: page,
     account,
     request,

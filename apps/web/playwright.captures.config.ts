@@ -22,7 +22,12 @@ export default defineConfig({
   testMatch: "**/*.capture.ts",
   fullyParallel: false,
   workers: 1,
-  timeout: 10 * 60_000,
+  // One worker by design: the set shares one account, one organization and one browser, so the
+  // screens run back to back and the whole set has to fit in a single test budget. The set reached
+  // its last screens at ten minutes on 2026-12-10 (run 48634090536), which is the old budget, so a
+  // screen added after that could only ever time out. The job allows 45 minutes for the before and
+  // after runs together, and the base run keeps its own budget from the base branch.
+  timeout: 20 * 60_000,
   reporter: [["list"]],
   use: { baseURL: WEB_URL },
   webServer: [

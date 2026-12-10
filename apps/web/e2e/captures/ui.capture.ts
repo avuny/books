@@ -189,6 +189,34 @@ const SCREENS: CaptureScreen[] = [
     path: ({ orgId }) => `/organization/${orgId}/assembly-cost-types`,
     ready: "h1",
   },
+  // The organization and access screens (#1177 slice 4). Each list now says a request failed and
+  // offers a retry instead of its empty copy, and each was added to the capture set here because
+  // the wiring is per screen. The party list is one component behind two routes.
+  {
+    slug: "customers",
+    path: ({ orgId }) => `/organization/${orgId}/customers`,
+    ready: "h1",
+  },
+  {
+    slug: "vendors",
+    path: ({ orgId }) => `/organization/${orgId}/vendors`,
+    ready: "h1",
+  },
+  {
+    slug: "roles",
+    path: ({ orgId }) => `/organization/${orgId}/roles`,
+    ready: "h1",
+  },
+  {
+    slug: "users",
+    path: ({ orgId }) => `/organization/${orgId}/users`,
+    ready: "h1",
+  },
+  {
+    slug: "invitations",
+    path: ({ orgId }) => `/organization/${orgId}/invitations`,
+    ready: "h1",
+  },
 ]
 
 /**

@@ -103,6 +103,8 @@ export function useRoleList(
     roles: query.data?.data.items ?? NO_ROLES,
     total: query.data?.data.total ?? 0,
     isLoading: query.isLoading,
+    error: query.error,
+    refetch: query.refetch,
   }
 }
 
