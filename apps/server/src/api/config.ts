@@ -73,6 +73,13 @@ export const envSchema = z
     OTP_RESEND_COOLDOWN: duration("60s"),
     OTP_MAX_SENDS_PER_HOUR: z.coerce.number().int().min(1).default(5),
     OTP_MAX_SENDS_PER_IP_PER_HOUR: z.coerce.number().int().min(1).default(20),
+    // Required, not optional: a POS PIN hashed without the server pepper would be weaker than the
+    // design says it is, so a missing pepper must stop the process at boot rather than at the first
+    // enrollment (#708 review ask).
+    POS_PIN_PEPPER: z.string().min(32),
+    // Bumped by an operator when the pepper secret is rotated; stored with every hash so a rotated
+    // pepper reports itself instead of reading as a wrong PIN.
+    POS_PIN_PEPPER_VERSION: z.coerce.number().int().min(1).default(1),
 
     // Sign-in throttling
     SIGNIN_MAX_FAILURES_PER_IDENTIFIER: z.coerce

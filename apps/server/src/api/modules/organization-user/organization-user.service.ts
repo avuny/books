@@ -34,6 +34,7 @@ import {
   DummyLimits,
   DummyPermissionChecker,
 } from "./testing.js"
+import { createPosPinMethods } from "./pos-pin.service.js"
 
 export type {
   PermissionChecker,
@@ -407,5 +408,13 @@ export function createOrganizationUserService(
         msg: "Member joined successfully",
       })
     },
+
+    ...createPosPinMethods({
+      repo,
+      permissions,
+      activityLog,
+      posPinHasher: deps.posPinHasher,
+      clock,
+    }),
   }
 }

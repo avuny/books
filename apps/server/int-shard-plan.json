@@ -113,6 +113,7 @@
     "src/api/subscription-lifecycle.int.test.ts": 6.3,
     "src/api/subscription-start.int.test.ts": 13.1,
     "src/api/subscription-sweep.int.test.ts": 9.0,
-    "src/api/usage.int.test.ts": 4.0
+    "src/api/usage.int.test.ts": 4.0,
+    "src/api/modules/organization-user/pos-pin.routes.int.test.ts": 12.0
   }
 }
