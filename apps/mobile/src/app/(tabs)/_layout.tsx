@@ -182,9 +182,11 @@ export default function TabsLayout() {
                     +
                   </Text>
                 </View>
-                <Text className="mt-1 text-xs text-muted-foreground">
-                  {createLabel}
-                </Text>
+                {/*
+                  No label under the button: the bar clips it, so it read as a
+                  half-cut "Create" in both captures of run 48551320760. The
+                  "+" is the affordance and the sheet it opens is titled.
+                */}
               </Pressable>
             ),
           }}
@@ -200,6 +202,16 @@ export default function TabsLayout() {
             ...glyphIcon(TAB_GLYPHS.purchases),
           }}
         />
+        {/*
+          `settings` and `lib/` are routes inside this directory that are
+          not tabs. Expo Router registers every file in the group as a tab,
+          so without these two entries the bar grew to eight tabs with the
+          raw route names "settings" and "lib/create-actions" as labels
+          (capture run 48551320760). `href: null` keeps the routes and
+          takes them out of the bar.
+        */}
+        <Tabs.Screen name="settings" options={{ href: null }} />
+        <Tabs.Screen name="lib" options={{ href: null }} />
         <Tabs.Screen
           name="more"
           options={{

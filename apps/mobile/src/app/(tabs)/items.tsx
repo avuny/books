@@ -1,4 +1,5 @@
 import { useRouter } from 'expo-router';
+import { Text } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { EmptyState, Screen } from '../../design-system';
 import { useOrg } from '../../providers/org-context';
@@ -19,6 +20,16 @@ export default function ItemsScreen() {
   const router = useRouter();
   const { data: permissions } = useMyPermissions(orgId ?? '');
 
+  // TEMPORARY launch probe (capture run 48551320760): the tab screens paint
+  // an empty content area while the tab bar draws. Remove once the capture
+  // run is green.
+  console.log(
+    '[preview-probe] items render: orgId=',
+    orgId ?? 'null',
+    'permissions=',
+    permissions ? 'loaded' : 'null',
+  );
+
   if (!orgId) {
     return (
       <Screen>
@@ -32,7 +43,9 @@ export default function ItemsScreen() {
   }
 
   return (
-    <ItemList
+    <>
+      <Text style={{ color: '#ff0000' }}>PROBE-RED-TEXT</Text>
+      <ItemList
       orgId={orgId}
       onViewItem={(itemId) =>
         router.push(`/organization/${orgId}/items/${itemId}`)
@@ -42,6 +55,7 @@ export default function ItemsScreen() {
           ? () => router.push(`/organization/${orgId}/items/create`)
           : undefined
       }
-    />
+      />
+    </>
   );
 }
