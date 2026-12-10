@@ -160,7 +160,8 @@ export type UnitMigrationPreviewInput = z.infer<typeof UnitMigrationPreviewInput
 export const UnitMigrationSideSchema = z.object({
   unitMode: z.enum(ITEM_UNIT_MODES),
   baseUnitId: id,
-  unitCollectionId: id,
+  /** Always present on the current side; null on the target side of a move to a single unit, because that collection is created by the apply. */
+  unitCollectionId: id.nullable(),
 })
 export type UnitMigrationSide = z.infer<typeof UnitMigrationSideSchema>
 
@@ -170,12 +171,10 @@ export type UnitMigrationSide = z.infer<typeof UnitMigrationSideSchema>
  */
 export const UnitMigrationBlockerSchema = z.object({
   code: z.enum([
+    /** The base unit would change and the item has at least one transaction (rule R-C). */
     "BASE_UNIT_LOCKED",
-    "MODE_LOCKED",
-    "OPEN_DOCUMENT_LINES",
-    "BATCH_TRACKED",
+    /** Nothing states how many new base units one old base unit is, so nothing can be converted. */
     "NO_CONVERSION_FACTOR",
-    "UNIT_NOT_IN_TARGET",
   ]),
   count: z.number().int().nonnegative(),
 })
@@ -194,7 +193,8 @@ export const UnitMigrationPreviewSchema = z.object({
     stockBalances: z.number().int().nonnegative(),
     costLayers: z.number().int().nonnegative(),
     batches: z.number().int().nonnegative(),
-    openDocumentLines: z.number().int().nonnegative(),
+    /** Every other transaction row: document lines in any status, posted movements, adjustments, transfers, assembly rows, BOM lines. */
+    transactionRows: z.number().int().nonnegative(),
   }),
   /** Per-unit prices by what happens to them: kept as they are, converted by the factor, or dropped. */
   unitPrices: z.object({

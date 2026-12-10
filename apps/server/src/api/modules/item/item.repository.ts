@@ -1,6 +1,7 @@
 import { and, asc, eq, ilike, inArray, ne, or, sql, type SQL } from "drizzle-orm"
 import {
   batches,
+  inventoryCostLayers,
   inventoryItems,
   itemCategories,
   itemExpirySettings,
@@ -147,6 +148,27 @@ export function createItemRepository({ db }: { db: DB }) {
       await tx.execute(
         sql`select pg_advisory_xact_lock(hashtextextended(${`org_items:${orgId}`}, 0))`
       )
+    },
+
+    /**
+     * What a unit migration would touch, counted: the item's stock balance rows and its cost layers.
+     * The transaction rows and batches are counted by the transaction port, which already owns the
+     * list of tables that make something a transaction.
+     */
+    async countUnitMigrationFootprint(
+      orgId: string,
+      itemId: string,
+      tx?: Tx
+    ): Promise<{ stockBalances: number; costLayers: number }> {
+      const [balances] = await exec(tx)
+        .select({ count: sql<number>`count(*)::int` })
+        .from(inventoryItems)
+        .where(and(eq(inventoryItems.orgId, orgId), eq(inventoryItems.itemId, itemId)))
+      const [layers] = await exec(tx)
+        .select({ count: sql<number>`count(*)::int` })
+        .from(inventoryCostLayers)
+        .where(and(eq(inventoryCostLayers.orgId, orgId), eq(inventoryCostLayers.itemId, itemId)))
+      return { stockBalances: balances?.count ?? 0, costLayers: layers?.count ?? 0 }
     },
 
     async findById(orgId: string, id: string, tx?: Tx): Promise<Item | null> {

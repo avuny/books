@@ -117,14 +117,14 @@ describe("unit migration schemas", () => {
       from: side,
       to: side,
       factor: "1",
-      affected: { stockBalances: 2, costLayers: 2, batches: 0, openDocumentLines: 1 },
+      affected: { stockBalances: 2, costLayers: 2, batches: 0, transactionRows: 1 },
       unitPrices: { kept: [], converted: [uuid(4)], cleared: [] },
-      blockers: [{ code: "OPEN_DOCUMENT_LINES", count: 1 }],
+      blockers: [{ code: "BASE_UNIT_LOCKED", count: 1 }],
       previewToken: "abc",
       expiresAt: "2026-12-10T00:00:00.000Z",
     })
-    expect(parsed.blockers[0]).toEqual({ code: "OPEN_DOCUMENT_LINES", count: 1 })
-    expect(parsed.affected.openDocumentLines).toBe(1)
+    expect(parsed.blockers[0]).toEqual({ code: "BASE_UNIT_LOCKED", count: 1 })
+    expect(parsed.affected.transactionRows).toBe(1)
   })
 
   it("refuses a blocker code nobody defined", () => {
@@ -134,7 +134,7 @@ describe("unit migration schemas", () => {
         from: side,
         to: side,
         factor: "1",
-        affected: { stockBalances: 0, costLayers: 0, batches: 0, openDocumentLines: 0 },
+        affected: { stockBalances: 0, costLayers: 0, batches: 0, transactionRows: 0 },
         unitPrices: { kept: [], converted: [], cleared: [] },
         blockers: [{ code: "SOMETHING_ELSE", count: 1 }],
         previewToken: "abc",

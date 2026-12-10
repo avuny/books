@@ -42,3 +42,6 @@ export const ITEM_AUDIT_EVENTS = {
 
 export type ItemAuditEvent =
   (typeof ITEM_AUDIT_EVENTS)[keyof typeof ITEM_AUDIT_EVENTS]
+
+/** How long a unit-migration preview stays valid (rule R-B: the user confirms what they were shown). */
+export const ITEM_UNIT_MIGRATION_PREVIEW_TTL_MINUTES = 15
