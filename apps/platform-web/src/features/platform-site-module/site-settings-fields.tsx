@@ -22,7 +22,7 @@ export function LocalizedField({
   return (
     <div className="space-y-1">
       <Label className="text-xs">{label}</Label>
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
         <Input
           placeholder="en"
           value={value.en ?? ""}
