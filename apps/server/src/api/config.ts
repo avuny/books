@@ -73,10 +73,11 @@ export const envSchema = z
     OTP_RESEND_COOLDOWN: duration("60s"),
     OTP_MAX_SENDS_PER_HOUR: z.coerce.number().int().min(1).default(5),
     OTP_MAX_SENDS_PER_IP_PER_HOUR: z.coerce.number().int().min(1).default(20),
-    // Optional in the shape and required in production by the superRefine below: a POS PIN hashed
-    // without the server pepper would be weaker than the design says it is, so a deployed server
-    // must refuse to boot without it (#708 review ask). Development and test environments do not
-    // carry the secret, and the POS PIN path refuses loudly on its own when it is missing.
+    // Optional in the shape and required in production by assertProductionSecrets below: a POS PIN
+    // hashed without the server pepper would be weaker than the design says it is, so a deployed
+    // server must refuse to boot without it (#708 review ask). Development and test environments do
+    // not carry the secret, and the POS PIN path refuses loudly on its own when it is missing.
+    POS_PIN_PEPPER: z.string().min(32).optional(),
     // Bumped by an operator when the pepper secret is rotated; stored with every hash so a rotated
     // pepper reports itself instead of reading as a wrong PIN.
     POS_PIN_PEPPER_VERSION: z.coerce.number().int().min(1).default(1),
