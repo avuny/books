@@ -156,7 +156,29 @@ async function doPreviewSignIn(): Promise<Session | null> {
     console.log("[preview-probe] hook: sign-in ok, user=", userId)
 
     setAuthToken(accessToken)
-    await secureStore.set(SESSION_TOKEN_KEY, accessToken)
+
+    // The capture run does not need the token on disk: the in-memory
+    // session is what renders the app for the screenshots. Persisting
+    // it is best effort, and it must never be the thing that ends the
+    // sign-in. Run 48486104741 on head eed25c7d died here with Expo's
+    // "Value is undefined, expected a String" from the secure-store
+    // native module, which turned a working sign-in into a signed-out
+    // scaffold with no clue which argument was missing.
+    if (typeof SESSION_TOKEN_KEY !== "string") {
+      console.log(
+        "[preview-probe] hook: session key is not a string, skipping persistence",
+        typeof SESSION_TOKEN_KEY,
+      )
+    } else {
+      try {
+        await secureStore.set(SESSION_TOKEN_KEY, accessToken)
+      } catch (error) {
+        console.log(
+          "[preview-probe] hook: could not persist the token, continuing",
+          error instanceof Error ? error.message : String(error),
+        )
+      }
+    }
 
     const orgId = parseFirstOrgId(
       await apiClient.get("/organization-users/me/organizations")
@@ -180,6 +202,9 @@ async function doPreviewSignIn(): Promise<Session | null> {
 
 async function clearPreviewToken(): Promise<void> {
   setAuthToken(null)
+  if (typeof SESSION_TOKEN_KEY !== "string") {
+    return
+  }
   try {
     await secureStore.remove(SESSION_TOKEN_KEY)
   } catch {
