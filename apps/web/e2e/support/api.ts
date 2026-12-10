@@ -143,6 +143,78 @@ export async function createOrganization(
   )
 }
 
+export interface OrganizationModule {
+  key: string
+  state: string
+  entitled: boolean
+  switchedOn: boolean
+  dependsOn: string[]
+}
+
+/** The module states an organization resolves, as the web client reads them. */
+export async function listOrganizationModules(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string
+): Promise<OrganizationModule[]> {
+  const data = await get<{ modules: OrganizationModule[] }>(
+    request,
+    `/organizationModule/organizations/${orgId}/modules`,
+    account.accessToken
+  )
+  return data.modules
+}
+
+/**
+ * Switches a module off, and every module that depends on it first.
+ *
+ * The organizations this suite creates are entitled to every module (the e2e default plan in
+ * apps/server/src/api/test-support/database.ts), so a spec that asserts the module-off answer
+ * states it here instead of inheriting it from a plan that lacks the module. Dependents go first
+ * because the API refuses to switch off a module that another enabled module depends on.
+ */
+export async function switchModuleOff(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string,
+  key: string
+): Promise<void> {
+  const modules = await listOrganizationModules(request, account, orgId)
+  const enabledDependents = (moduleKey: string): string[] =>
+    modules
+      .filter(
+        (module) => module.dependsOn.includes(moduleKey) && module.state === "enabled"
+      )
+      .flatMap((module) => [...enabledDependents(module.key), module.key])
+  for (const moduleKey of [...new Set(enabledDependents(key))]) {
+    await setModule(request, account, orgId, moduleKey, false)
+  }
+  await setModule(request, account, orgId, key, false)
+}
+
+/** Switches one module on or off through the real API, for the specs that arrange module state. */
+export async function setModule(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string,
+  key: string,
+  enabled: boolean
+): Promise<void> {
+  const res = await request.put(
+    `${API_URL}/api/organizationModule/organizations/${orgId}/modules/${key}`,
+    {
+      data: { enabled },
+      headers: { authorization: `Bearer ${account.accessToken}` },
+    }
+  )
+  const body = (await res.json()) as Envelope<unknown>
+  if (!res.ok() || !body.success) {
+    throw new Error(
+      `PUT modules/${key} ${enabled ? "on" : "off"} failed: ${res.status()} ${JSON.stringify(body)}`
+    )
+  }
+}
+
 export interface LeadListItem {
   id: string
   orgId: string

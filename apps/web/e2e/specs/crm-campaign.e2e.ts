@@ -12,6 +12,7 @@ import {
   listCampaigns,
   listSalesOrders,
   registerAccount,
+  switchModuleOff,
   uniqueId,
 } from "../support/api.ts"
 import { copy } from "../support/copy.ts"
@@ -19,12 +20,10 @@ import { copy } from "../support/copy.ts"
 const t = copy("campaign")
 const leadT = copy("lead")
 
-// BLOCKED on CRM entitlement: no system plan includes `module.crm` and no
-// endpoint enables a module per-org, so every `createCampaign` arrange below
-// answers 403 CRM_MODULE_DISABLED. The module-disabled journey runs as a
-// normal test; the rest are `test.fixme` with this reason. Remove the
-// `.fixme` once CRM is entitled (a fixme test that passes fails the suite,
-// which is the tripwire that the flag must come off).
+// The e2e default plan includes CRM (apps/server/src/api/test-support/database.ts), so the
+// module-disabled journey switches `crm` off itself instead of inheriting an organization whose
+// plan lacks it; every `createCampaign` arrange below still answers 403 CRM_MODULE_DISABLED.
+// The rest are `test.fixme` on their own arrange, not on entitlement.
 
 test.describe("crm campaigns (real browser, real API, real database)", () => {
   test("with CRM disabled the sidebar has no Campaigns entry, the list is empty, and create is rejected", async ({
@@ -33,6 +32,7 @@ test.describe("crm campaigns (real browser, real API, real database)", () => {
     request,
   }) => {
     const org = await createOrganization(request, account)
+    await switchModuleOff(request, account, org.id, "crm")
 
     await page.goto(`/organization/${org.id}/crm/campaigns`)
     await expect(

@@ -1,10 +1,11 @@
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
-import { currencies, sql, timezones, type Database } from "@avuny/db"
+import { currencies, plans, sql, timezones, type Database } from "@avuny/db"
 import {
   ENTITLEMENT_FEATURE_CATALOG,
   ENTITLEMENT_LIMIT_CATALOG,
   ENTITLEMENT_MODULE_CATALOG,
+  SYSTEM_PLANS,
 } from "@avuny/contracts/entitlement"
 import { syncCatalog } from "@avuny/entitlements"
 import {
@@ -86,11 +87,62 @@ export async function applyMigrations(db: Database): Promise<void> {
 }
 
 /**
+ * The plan the browser suite's organizations resolve to: the one plan that carries every
+ * switchable module.
+ *
+ * A fresh organization resolves to the plan flagged `metadata.defaultForNewOrgs`, which the
+ * catalog puts on Free (inventory and tax only). The browser suite arranges data through many
+ * modules on a fresh organization, and the API module gate is off for that run
+ * (apps/web/playwright.config.ts), so the suite used to write to modules its organizations were
+ * not entitled to, and the locked-module guard (#1080) then refused those screens. The e2e
+ * database puts its default plan on the plan that includes every module instead, so the
+ * organizations `createOrganization` makes are entitled to what the suite uses. A spec that
+ * needs a module off states that itself (`switchModuleOff` in apps/web/e2e/support/api.ts).
+ *
+ * Test-database only: `cli.ts` asks for it and the integration-test bootstrap does not, so the
+ * API integration tests keep the real Free-plan default (module-gate.int.test.ts).
+ */
+async function pointDefaultPlanAtTopPlan(db: Database): Promise<void> {
+  const covered = new Set(SYSTEM_PLANS.flatMap((plan) => plan.modules))
+  const candidates = SYSTEM_PLANS.filter((plan) =>
+    [...covered].every((module) => plan.modules.includes(module))
+  )
+  if (candidates.length !== 1) {
+    throw new Error(
+      `expected exactly one plan that carries every product module, found ${candidates.length}: ${candidates.map((plan) => plan.code).join(", ") || "none"}`
+    )
+  }
+  const top = candidates[0]!
+  await db.execute(
+    sql`UPDATE plans SET metadata = coalesce(metadata, '{}'::jsonb) - 'defaultForNewOrgs' WHERE metadata ->> 'defaultForNewOrgs' = 'true'`
+  )
+  await db.execute(
+    sql`UPDATE plans SET metadata = coalesce(metadata, '{}'::jsonb) || jsonb_build_object('defaultForNewOrgs', true) WHERE code = ${top.code}`
+  )
+  const flagged = await db
+    .select({ code: plans.code })
+    .from(plans)
+    .where(sql`${plans.metadata} ->> 'defaultForNewOrgs' = 'true'`)
+  if (flagged.length !== 1 || flagged[0]?.code !== top.code) {
+    throw new Error(
+      `the test database's default plan should be "${top.code}", but ${JSON.stringify(flagged.map((row) => row.code))} carry the flag`
+    )
+  }
+  // Loud on purpose: a run whose default plan moved should be datable from the job log alone.
+  console.log(
+    `e2e default plan: "${top.code}" carries defaultForNewOrgs in the test database, so every organization the browser suite creates is entitled to every module`
+  )
+}
+
+/**
  * What a fresh production database has after `pnpm seed`: the same idempotent syncs the
  * deploy runs, plus the few geo rows an organization needs (the full geo dataset is a
  * download and tests do not need it).
  */
-export async function seedReferenceData(db: Database): Promise<void> {
+export async function seedReferenceData(
+  db: Database,
+  options: { e2eTopPlan?: boolean } = {}
+): Promise<void> {
   await db
     .insert(currencies)
     .values([
@@ -118,11 +170,15 @@ export async function seedReferenceData(db: Database): Promise<void> {
   await backfillStarterLimits(db)
   await syncAccountingDefaults(db)
   await seedInventoryAdjustmentReasons({ db })
+  if (options.e2eTopPlan) await pointDefaultPlanAtTopPlan(db)
 }
 
 /** Empty schema -> migrated -> seeded. */
-export async function bootstrapDatabase(db: Database): Promise<void> {
+export async function bootstrapDatabase(
+  db: Database,
+  options: { e2eTopPlan?: boolean } = {}
+): Promise<void> {
   await resetSchema(db)
   await applyMigrations(db)
-  await seedReferenceData(db)
+  await seedReferenceData(db, options)
 }
