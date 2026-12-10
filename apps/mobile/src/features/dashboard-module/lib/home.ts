@@ -111,7 +111,7 @@ export function visibleQuickActions(
  * key in `QUICK_ACTION_ORDER` has one; a key with none must not be
  * added to the order). The route decides what to do with `null`
  * (nothing: no dead navigation, no dialog). Mirrors
- * `createActionHref` in `src/app/(tabs)/lib/create-actions.ts`.
+ * `createActionHref` in `src/lib/navigation/create-actions.ts`.
  */
 export function quickActionHref(
   key: QuickActionKey,

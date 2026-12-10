@@ -1,6 +1,6 @@
 import type { PermissionSnapshot } from '@avuny/contracts/role';
-import type { SidebarOptionName } from '../../../features/sidebar-module/types';
-import { hasModulePermission } from '../../../features/permissions-module/lib/permissions';
+import type { SidebarOptionName } from '../../features/sidebar-module/types';
+import { hasModulePermission } from '../../features/permissions-module/lib/permissions';
 
 /**
  * Create-sheet actions. Pure, string-free: the container translates

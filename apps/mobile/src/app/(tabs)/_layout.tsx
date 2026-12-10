@@ -16,7 +16,7 @@ import {
   createActionHref,
   getVisibleCreateActions,
   type CreateActionId,
-} from './lib/create-actions';
+} from '../../lib/navigation/create-actions';
 
 /**
  * Tab bar. Web has a sidebar (packages/ui sidebar); mobile has tabs:
@@ -203,15 +203,19 @@ export default function TabsLayout() {
           }}
         />
         {/*
-          `settings` and `lib/` are routes inside this directory that are
-          not tabs. Expo Router registers every file in the group as a tab,
-          so without these two entries the bar grew to eight tabs with the
-          raw route names "settings" and "lib/create-actions" as labels
-          (capture run 48551320760). `href: null` keeps the routes and
-          takes them out of the bar.
+          `settings` is a route inside this directory that is not a tab:
+          Expo Router registers every file in the group as a tab, so
+          without this entry the bar grew an extra tab labelled "settings"
+          (capture run 48551320760). `href: null` keeps the route and takes
+          it out of the bar.
+
+          Shared code does not belong under `app/` for the same reason: a
+          `lib/create-actions.ts` beside these screens was registered as a
+          route and the bar carried an eighth tab labelled
+          "lib/create-actions". The module now lives at
+          `src/lib/navigation/create-actions.ts`, outside the route tree.
         */}
         <Tabs.Screen name="settings" options={{ href: null }} />
-        <Tabs.Screen name="lib" options={{ href: null }} />
         <Tabs.Screen
           name="more"
           options={{

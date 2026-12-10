@@ -6,18 +6,24 @@
  * body, so the normalisers below validate the `{ success: true, data }`
  * envelope the server actually sends).
  *
- * Endpoints (verified against the server routes on this branch):
- * - GET /organizations/{orgId}/items
+ * Endpoints (verified against the server routes on this branch). Each module
+ * is mounted under its own segment (`apps/server/src/api/routes.ts`:
+ * `app.route("/item", itemRoutes)`, `"/itemCategory"`, `"/unit"`), and
+ * `EXPO_PUBLIC_API_URL` carries only `/api`, so every path below names its
+ * module. Without the segment the request goes to
+ * `/api/organizations/{orgId}/items`, which no route matches: the server
+ * answers 404 and the list renders its error state.
+ * - GET /item/organizations/{orgId}/items
  *   (`apps/server/src/api/modules/item/hono-routes/list-items.route.ts`,
  *   operationId `listItems`, permission `read:item`)
- * - GET /organizations/{orgId}/items/{itemId}
+ * - GET /item/organizations/{orgId}/items/{itemId}
  *   (`get-item.route.ts`, operationId `getItem`)
- * - POST /organizations/{orgId}/items
+ * - POST /item/organizations/{orgId}/items
  *   (`create-item.route.ts`, operationId `createItem`, permission
  *   `create:item`)
- * - GET /organizations/{orgId}/item-categories
+ * - GET /itemCategory/organizations/{orgId}/item-categories
  *   (operationId `listItemCategories`, permission `read:item-category`)
- * - GET /organizations/{orgId}/unit-options?limit=
+ * - GET /unit/organizations/{orgId}/unit-options?limit=
  *   (operationId `listUnitOptions`, permission `read:unit`)
  *
  * Offline: `item` is NOT in `SYNC_WRITABLE_ENTITIES`
@@ -162,7 +168,7 @@ export function useItemList(orgId: string, params: ItemListParams) {
     queryFn: async () =>
       normalizeItemList(
         await apiClient.get(
-          `/organizations/${orgId}/items?${buildItemListQuery(params)}`,
+          `/item/organizations/${orgId}/items?${buildItemListQuery(params)}`,
         ),
       ),
     placeholderData: keepPreviousData,
@@ -201,7 +207,7 @@ export function useItem(
     queryKey: getItemQueryKey(orgId, itemId),
     queryFn: async () =>
       normalizeItemResponse(
-        await apiClient.get(`/organizations/${orgId}/items/${itemId}`),
+        await apiClient.get(`/item/organizations/${orgId}/items/${itemId}`),
       ),
     enabled: options?.enabled ?? true,
     staleTime: 60_000,
@@ -234,7 +240,7 @@ export function useItemOptions(orgId: string, search?: string) {
       if (search) params.set('search', search);
       return normalizeOptionList(
         await apiClient.get(
-          `/organizations/${orgId}/item-options?${params.toString()}`,
+          `/item/organizations/${orgId}/item-options?${params.toString()}`,
         ),
       );
     },
@@ -254,7 +260,7 @@ export function useItemCategories(orgId: string) {
     queryFn: async () =>
       normalizeItemCategoryList(
         await apiClient.get(
-          `/organizations/${orgId}/item-categories?page=1&pageSize=50`,
+          `/itemCategory/organizations/${orgId}/item-categories?page=1&pageSize=50`,
         ),
       ),
     staleTime: 5 * 60_000,
@@ -273,7 +279,7 @@ export function useUnitOptions(orgId: string) {
     queryKey: getUnitOptionsQueryKey(orgId),
     queryFn: async () =>
       normalizeOptionList(
-        await apiClient.get(`/organizations/${orgId}/unit-options?limit=50`),
+        await apiClient.get(`/unit/organizations/${orgId}/unit-options?limit=50`),
       ),
     staleTime: 5 * 60_000,
   });
@@ -290,7 +296,7 @@ export function useUnits(orgId: string) {
     queryKey: getUnitsQueryKey(orgId),
     queryFn: async () =>
       normalizeUnitList(
-        await apiClient.get(`/organizations/${orgId}/units?page=1&pageSize=50`),
+        await apiClient.get(`/unit/organizations/${orgId}/units?page=1&pageSize=50`),
       ),
     staleTime: 5 * 60_000,
   });
@@ -317,7 +323,7 @@ export function useCreateItemMutation(orgId: string) {
   return useMutation({
     mutationFn: async (input: CreateItemInput) =>
       normalizeItemResponse(
-        await apiClient.post(`/organizations/${orgId}/items`, input),
+        await apiClient.post(`/item/organizations/${orgId}/items`, input),
       ),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['items', orgId] });
