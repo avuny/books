@@ -68,11 +68,19 @@ function assertLocalTestDatabase(): void {
  * hr_recruitment (dependsOn hr_core) is enabled as well so the job
  * openings / applicants journeys are effective (#472).
  *
+ * A caller may pass a subset instead — e.g. `["hr_core"]` for a test
+ * that needs an org-structure position while hr_recruitment stays
+ * disabled — and only those modules are enabled (the script's second
+ * argument is the comma-separated list).
+ *
  * Refuses to run unless TEST_DATABASE_URL points at localhost or
  * localtest.me (same guard again inside the server script, which also
  * requires a test/e2e database name).
  */
-export async function enableHrModulesForE2E(orgId: string): Promise<void> {
+export async function enableHrModulesForE2E(
+  orgId: string,
+  modules?: string[],
+): Promise<void> {
   assertLocalTestDatabase()
   try {
     const { stdout, stderr } = await execFileAsync(
@@ -84,6 +92,7 @@ export async function enableHrModulesForE2E(orgId: string): Promise<void> {
         "tsx",
         "src/api/test-support/enable-hr-modules.ts",
         orgId,
+        ...(modules ? [modules.join(",")] : []),
       ],
       { cwd: REPO_ROOT, timeout: 120_000 },
     )

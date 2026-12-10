@@ -14,6 +14,7 @@ import {
   uniqueId,
 } from "../support/api.ts"
 import { copy } from "../support/copy.ts"
+import { API_URL } from "../support/env.ts"
 import { enableHrModulesForE2E } from "../support/hr-modules.ts"
 
 const t = copy("recruitment")
@@ -65,11 +66,15 @@ test.describe("hr recruitment (real browser, real API, real database)", () => {
     ).toBeVisible()
     await expect(page.getByText(position.titleEn)).toBeVisible()
 
-    // Pipeline board shows the application in APPLIED.
+    // Pipeline board shows the application in APPLIED. The stage label
+    // also renders as a filter tab above the board, so scope the
+    // assertion to the application's own row.
     await page.goto(`/organization/${org.id}/hr/recruitment/${opening.id}`)
     await expect(page.getByText(applicantName)).toBeVisible()
     await expect(
-      page.getByText(t("labels.applicationStages.APPLIED"))
+      page
+        .locator("li", { hasText: applicantName })
+        .getByText(t("labels.applicationStages.APPLIED"))
     ).toBeVisible()
 
     // Move through the pipeline via the API, then the board reflects it.
@@ -84,7 +89,9 @@ test.describe("hr recruitment (real browser, real API, real database)", () => {
     })
     await page.reload()
     await expect(
-      page.getByText(t("labels.applicationStages.OFFER"))
+      page
+        .locator("li", { hasText: applicantName })
+        .getByText(t("labels.applicationStages.OFFER"))
     ).toBeVisible()
 
     // Hire creates the DRAFT employee exactly once (AC3).
@@ -170,7 +177,7 @@ test.describe("hr recruitment (real browser, real API, real database)", () => {
 
     // Application without consent is refused 422 (D-REC-12).
     const res = await request.post(
-      `${process.env.VITE_API_URL ?? "http://localhost:3000"}/api/recruitment/organizations/${org.id}/hr/applications`,
+      `${API_URL}/api/recruitment/organizations/${org.id}/hr/applications`,
       {
         data: {
           applicantId: first.applicant.id,
@@ -195,7 +202,15 @@ test.describe("hr recruitment (real browser, real API, real database)", () => {
     request,
   }) => {
     const org = await createOrganization(request, account)
-    // No enableHrModulesForE2E: hr_recruitment stays disabled.
+    // hr_core on so a position exists to pick; hr_recruitment stays
+    // disabled, so the create must be refused by the module gate.
+    await enableHrModulesForE2E(org.id, ["hr_core"])
+
+    const position = await createPosition(request, account, org.id, {
+      code: `E2E-${uniqueId().slice(0, 8).toUpperCase()}`,
+      titleEn: `E2E Engineer ${uniqueId()}`,
+      titleAr: `مهندس اختبار ${uniqueId()}`,
+    })
 
     await page.goto(`/organization/${org.id}/hr/recruitment`)
     await expect(
@@ -209,12 +224,19 @@ test.describe("hr recruitment (real browser, real API, real database)", () => {
     ).toHaveCount(0)
     await expect(page.getByText(t("jobOpening.empty.title")).first()).toBeVisible()
 
-    // Create is attempted as the owner; the server rejects it.
+    // Create is attempted as the owner; the server rejects it. The
+    // position field is an async combobox, not a text input: filling a
+    // raw UUID leaves the form value empty and the submit disabled, so
+    // pick the real position created above (leave precedent — the
+    // popup renders in a Base UI portal on document.body, outside the
+    // dialog, so the option is scoped to the page).
     await page.getByRole("button", { name: t("actions.create") }).click()
     const dialog = page.getByRole("dialog")
-    await dialog
-      .getByLabel(t("fields.position.label"))
-      .fill("00000000-0000-0000-0000-000000000000")
+    await dialog.getByLabel(t("fields.position.label")).click()
+    await page
+      .getByRole("option", { name: position.titleEn })
+      .first()
+      .click()
     await dialog.getByRole("button", { name: t("jobOpening.create.submitLabel") }).click()
     await expect(dialog.getByRole("alert")).toContainText(
       t("errors.HR_RECRUITMENT_MODULE_DISABLED")
