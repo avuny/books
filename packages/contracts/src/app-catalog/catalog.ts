@@ -71,6 +71,8 @@ const APP_MODULE_DETAILS: Readonly<Record<string, AppModuleDetails>> = {
   "people.employees": d("general.employees", "Employee records and HR master data.", "سجلات الموظفين وبيانات الموارد البشرية الأساسية."),
   "people.departments": d("general.departments", "Departments in the organization structure.", "الأقسام في الهيكل التنظيمي."),
   "people.positions": d("general.positions", "Job positions employees can hold.", "المناصب الوظيفية التي يشغلها الموظفون."),
+  "people.recruitment": d("general.recruitment", "Job openings and the hiring pipeline.", "الشواغر الوظيفية ومسار التوظيف."),
+  "people.applicants": d("general.applicants", "Applicants and their applications.", "المتقدمون وطلبات توظيفهم."),
   "people.attendance": d("general.attendance", "Daily attendance records.", "سجلات الحضور اليومية."),
   "people.shifts": d("general.shifts", "Work shifts and schedules.", "الورديات وجداول العمل."),
   "people.holidays": d("general.holidays", "Holiday calendar used by leave and attendance.", "تقويم العطلات المستخدم في الإجازات والحضور."),

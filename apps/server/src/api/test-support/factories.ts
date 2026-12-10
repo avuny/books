@@ -335,6 +335,30 @@ export async function disableHrSelfService(orgId: string): Promise<void> {
 }
 
 /**
+ * Enables the `hr_recruitment` product module for one organization in
+ * the test DB (HR 08, #472). Fresh orgs have it locked, so recruitment
+ * writes return 403 HR_RECRUITMENT_MODULE_DISABLED until it is enabled.
+ */
+export async function enableHrRecruitment(orgId: string): Promise<void> {
+  await setModuleOverride(
+    orgId,
+    "module.hr_recruitment",
+    true,
+    "integration test: enable hr_recruitment for recruitment tests"
+  )
+}
+
+/** Disables the `hr_recruitment` product module for one organization. */
+export async function disableHrRecruitment(orgId: string): Promise<void> {
+  await setModuleOverride(
+    orgId,
+    "module.hr_recruitment",
+    false,
+    "integration test: disable hr_recruitment for recruitment tests"
+  )
+}
+
+/**
  * Enables the `accounting` product module for one organization in the
  * test DB. Fresh orgs have it locked; expense approvals, reimbursements,
  * advance gives/settles/recovers and loan disbursements check the

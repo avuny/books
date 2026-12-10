@@ -255,6 +255,11 @@
       "import": "./dist/purchase-shipment/index.js",
       "default": "./dist/purchase-shipment/index.js"
     },
+    "./recruitment": {
+      "types": "./dist/recruitment/index.d.ts",
+      "import": "./dist/recruitment/index.js",
+      "default": "./dist/recruitment/index.js"
+    },
     "./role": {
       "types": "./dist/role/index.d.ts",
       "import": "./dist/role/index.js",
