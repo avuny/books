@@ -31,6 +31,7 @@ import {
 import { API_URL, REPO_ROOT, WEB_URL, WEB_ROOT } from "../support/env.ts"
 import {
   EXTRA_CAPTURES,
+  GROUP_SCREENS,
   LOCALES,
   SCHEMES,
   SCREENS,
@@ -616,12 +617,7 @@ test("capture the tenant app: shell, dashboard and module states", async () => {
   await captureScreens(
     browser,
     base,
-    buildScreens(base, null, [
-      "dashboard",
-      "items",
-      "workspace",
-      "sales-invoices",
-    ])
+    buildScreens(base, null, [...GROUP_SCREENS.shell])
   )
   await captureDashboardRoles(browser, base, viewer)
   await captureModuleLocked(browser, base)
@@ -637,7 +633,7 @@ test("capture the tenant app: module and feature settings", async () => {
   await captureScreens(
     browser,
     base,
-    buildScreens(base, null, ["modules", "features"])
+    buildScreens(base, null, [...GROUP_SCREENS.settings])
   )
   await captureModulesBlocked(browser, base)
   await browser.close()
@@ -652,13 +648,7 @@ test("capture the tenant app: inventory master data", async () => {
   await captureScreens(
     browser,
     base,
-    buildScreens(base, null, [
-      "units",
-      "unit-collections",
-      "item-categories",
-      "warehouses",
-      "locations",
-    ])
+    buildScreens(base, null, [...GROUP_SCREENS.masterData])
   )
   await browser.close()
   await base.api.dispose()
@@ -673,7 +663,7 @@ test("capture the tenant app: inventory operations", async () => {
   await captureScreens(
     browser,
     base,
-    buildScreens(base, inventory, ["stock-movements", "inventory-adjustments"])
+    buildScreens(base, inventory, [...GROUP_SCREENS.operations])
   )
   await captureAdjustmentDialog(browser, base)
   await browser.close()
@@ -688,13 +678,21 @@ test("capture the tenant app: documents", async () => {
   await captureScreens(
     browser,
     base,
-    buildScreens(base, null, [
-      "purchase-orders",
-      "sales-orders",
-      "boms",
-      "assembly-orders",
-      "assembly-cost-types",
-    ])
+    buildScreens(base, null, [...GROUP_SCREENS.documents])
+  )
+  await browser.close()
+  await base.api.dispose()
+})
+
+test("capture the tenant app: organization and access", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  const browser = await chromium.launch()
+  await captureScreens(
+    browser,
+    base,
+    buildScreens(base, null, [...GROUP_SCREENS.access])
   )
   await browser.close()
   await base.api.dispose()

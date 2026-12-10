@@ -5,7 +5,11 @@ import { fileURLToPath } from "node:url"
 import { describe, expect, it } from "vitest"
 
 import { capturesFrom, normalizeRoute } from "../src/lib/capture-coverage.ts"
-import { EXTRA_CAPTURES, SCREENS } from "../e2e/captures/capture-list.ts"
+import {
+  EXTRA_CAPTURES,
+  GROUP_SCREENS,
+  SCREENS,
+} from "../e2e/captures/capture-list.ts"
 
 /**
  * The parser, run against the real capture list on disk (#1231).
@@ -83,5 +87,19 @@ describe("the capture list as it is written today", () => {
       ),
     ].sort()
     expect(referenced).toEqual(Object.keys(EXTRA_CAPTURES).sort())
+  })
+
+  it("puts every routed screen in exactly one capture group", () => {
+    // A screen in SCREENS but in no group is never photographed: the split gave each group its own
+    // account, so nothing sweeps the leftovers. #1284 added five screens to a list the groups had
+    // been written against and the artifact came back 40 images short; this catches it before a run.
+    const grouped = Object.values(GROUP_SCREENS).flatMap((screens) => [
+      ...screens,
+    ])
+    const declared = SCREENS.map((screen) => screen.slug)
+    expect([...grouped].sort()).toEqual([...declared].sort())
+    expect(new Set(grouped).size, "a screen is captured by two groups").toBe(
+      grouped.length
+    )
   })
 })

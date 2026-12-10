@@ -205,6 +205,34 @@ export const ONE_COMBO: Combo[] = [
  * declared, and both feed the expected set, so a screen added to one and not the other is
  * impossible rather than a false Missing section.
  */
+/**
+ * Which group test captures which routed screen (#1291). The split gave each group its own
+ * account and budget, so a screen that is in `SCREENS` but in no group is silently never
+ * photographed - which is what happened when #1284 added five screens to a list the groups had
+ * already been written against, and the index caught it as "missing 40 of 218". Every screen in
+ * `SCREENS` appears exactly once here, and the coverage test fails when that stops being true.
+ */
+export const GROUP_SCREENS = {
+  shell: ["dashboard", "items", "workspace", "sales-invoices"],
+  settings: ["modules", "features"],
+  masterData: [
+    "units",
+    "unit-collections",
+    "item-categories",
+    "warehouses",
+    "locations",
+  ],
+  operations: ["stock-movements", "inventory-adjustments"],
+  documents: [
+    "purchase-orders",
+    "sales-orders",
+    "boms",
+    "assembly-orders",
+    "assembly-cost-types",
+  ],
+  access: ["customers", "vendors", "roles", "users", "invitations"],
+} as const satisfies Record<string, readonly string[]>
+
 export const EXTRA_CAPTURES = {
   inventoryAdjustmentDetails: {
     screen: "inventory-adjustment-details",
