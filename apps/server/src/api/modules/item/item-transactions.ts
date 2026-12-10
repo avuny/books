@@ -94,7 +94,7 @@ export async function countItemTransactionRows(
       .select({ count: sql<number>`count(*)::int` })
       .from(table as never)
       .where(and(eq(table.orgId, orgId), eq(table.itemId, itemId)))
-    const count = row?.count ?? 0
+    const count = (row as { count?: number } | undefined)?.count ?? 0
     if (table === (batchesTable as unknown as ItemColumn)) batches += count
     else transactionRows += count
   }

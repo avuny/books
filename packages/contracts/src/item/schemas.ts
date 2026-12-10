@@ -196,11 +196,25 @@ export const UnitMigrationPreviewSchema = z.object({
     /** Every other transaction row: document lines in any status, posted movements, adjustments, transfers, assembly rows, BOM lines. */
     transactionRows: z.number().int().nonnegative(),
   }),
-  /** Per-unit prices by what happens to them: kept as they are, converted by the factor, or dropped. */
+  /**
+   * Per-unit prices by what happens to them. A row is money per 1 of its own unit, which the base unit
+   * does not change, so a surviving row keeps its value: there is no arithmetic on these rows. A row is
+   * cleared when the target does not have its unit, and when its unit is the new base unit, because a
+   * per-unit price may never name the base.
+   */
   unitPrices: z.object({
     kept: z.array(id),
-    converted: z.array(id),
     cleared: z.array(id),
+  }),
+  /**
+   * The item's base prices after the migration, per 1 base unit (null when the item has none). A base
+   * unit change converts them, because the value of the same physical quantity does not change:
+   * `qty_old * price_old = qty_new * price_new` with `qty_new = qty_old * factor`, so
+   * `price_new = price_old / factor`.
+   */
+  basePrices: z.object({
+    costPrice: z.string().nullable(),
+    sellingPrice: z.string().nullable(),
   }),
   blockers: z.array(UnitMigrationBlockerSchema),
   /** Opaque to the client; the apply sends it back. */
@@ -218,6 +232,19 @@ export const UnitMigrationApplySchema = z.intersection(
   })
 )
 export type UnitMigrationApply = z.infer<typeof UnitMigrationApplySchema>
+
+/** What the apply did: the audit row, the sides it moved between, and the prices it left behind. */
+export const UnitMigrationResultSchema = z.object({
+  id,
+  itemId: id,
+  from: UnitMigrationSideSchema,
+  to: UnitMigrationSideSchema,
+  factor: z.string(),
+  affected: UnitMigrationPreviewSchema.shape.affected,
+  basePrices: UnitMigrationPreviewSchema.shape.basePrices,
+  appliedAt: timestamp,
+})
+export type UnitMigrationResult = z.infer<typeof UnitMigrationResultSchema>
 
 /* ---------- input ---------- */
 

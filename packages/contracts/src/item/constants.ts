@@ -38,6 +38,8 @@ export const ITEM_AUDIT_EVENTS = {
   CREATED: "item.created",
   UPDATED: "item.updated",
   DELETED: "item.deleted",
+  /** Rule R-B: an item's units were migrated (previewed, then confirmed). */
+  UNIT_MIGRATED: "item.unit_migrated",
 } as const
 
 export type ItemAuditEvent =
