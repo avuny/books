@@ -41,17 +41,25 @@ type Step = { n: number; what: string; observed: string }
 const steps: Step[] = []
 let stepNumber = 0
 
-const record = (what: string, observed: string) => {
+const record = async (
+  what: string,
+  observed: string,
+  picture?: { page: Page; name: string }
+) => {
   stepNumber += 1
   steps.push({ n: stepNumber, what, observed })
+  // The picture is taken here, under the number this step was just given, rather than by a
+  // separate call that has to be kept in step with it: a separate call is how the images end up
+  // numbered one behind the record (#1275 review).
+  if (picture)
+    await picture.page.screenshot({
+      path: resolve(
+        OUT,
+        `${String(stepNumber).padStart(2, "0")}-${picture.name}.png`
+      ),
+      fullPage: true,
+    })
   return stepNumber
-}
-
-const shot = async (page: Page, name: string) => {
-  await page.screenshot({
-    path: resolve(OUT, `${String(stepNumber).padStart(2, "0")}-${name}.png`),
-    fullPage: true,
-  })
 }
 
 /** The confirmation is a section under its own heading, so it is read whole rather than by line. */
@@ -171,13 +179,13 @@ test("the publish flow says what it will do, and says nothing changed when nothi
 
   try {
     await signIn(page)
-    record(
+    await record(
       "Signed in as the seeded platform admin, password then second factor, the way an operator does.",
       "signed in"
     )
 
     const pageId = await seedPage(page)
-    record(
+    await record(
       "Seeded one landing page through the API and gave it a title of its own, so the draft differs from what is live.",
       `page ${pageId}`
     )
@@ -190,7 +198,11 @@ test("the publish flow says what it will do, and says nothing changed when nothi
       .getByRole("button", { name: "Publish", exact: true })
       .waitFor({ timeout: STEP_TIMEOUT_MS })
     let said = await openConfirmation(page)
-    await shot(page, "confirm-first-publish")
+    await record(
+      "Opened the publish panel with a draft that differs from what is live. The confirmation said:",
+      said,
+      { page, name: "confirm-first-publish" }
+    )
     expect(said).toContain(COPY.confirmTitle)
     const moving = COPY.hashMoves.exec(said)
     expect(
@@ -199,10 +211,6 @@ test("the publish flow says what it will do, and says nothing changed when nothi
         moving !== null
     ).toBe(true)
     if (moving) expect(moving[1]).not.toBe(moving[2])
-    record(
-      "Opened the publish panel with a draft that differs from what is live. The confirmation said:",
-      said
-    )
 
     // Step 2: publish it, and read the notice.
     await page.getByRole("button", { name: "Publish now", exact: true }).click()
@@ -211,20 +219,22 @@ test("the publish flow says what it will do, and says nothing changed when nothi
       .first()
       .waitFor({ timeout: STEP_TIMEOUT_MS })
     said = (await page.locator("body").innerText()).replace(/\s+/g, " ")
+    await record("Confirmed. The panel reported:", COPY.published, {
+      page,
+      name: "published",
+    })
     expect(said).toContain(COPY.published)
-    await shot(page, "published")
-    record("Confirmed. The panel reported:", COPY.published)
 
     // Step 3: the state the issue is about. The draft now equals what is live, so the next
     // confirmation must not claim a change, and specifically must not use the moving-hash sentence.
     said = await openConfirmation(page)
-    await shot(page, "confirm-unchanged")
+    await record(
+      "Opened the publish panel again with a draft identical to what is live. The confirmation said:",
+      said,
+      { page, name: "confirm-unchanged" }
+    )
     expect(said).toContain(COPY.unchanged)
     expect(said).not.toMatch(COPY.hashMoves)
-    record(
-      "Opened the publish panel again with a draft identical to what is live. The confirmation said:",
-      said
-    )
 
     // Step 4: publishing again is harmless, and the panel says it changed nothing.
     await page.getByRole("button", { name: "Publish now", exact: true }).click()
@@ -232,8 +242,14 @@ test("the publish flow says what it will do, and says nothing changed when nothi
       .getByText(COPY.nothingToPublish, { exact: false })
       .first()
       .waitFor({ timeout: STEP_TIMEOUT_MS })
-    await shot(page, "nothing-to-publish")
-    record("Confirmed again. The panel reported:", COPY.nothingToPublish)
+    await record(
+      "Confirmed again. The panel reported:",
+      COPY.nothingToPublish,
+      {
+        page,
+        name: "nothing-to-publish",
+      }
+    )
 
     // Step 5: the history is the record an operator reads afterwards, so it has to hold the
     // published row rather than an empty table.
@@ -242,8 +258,10 @@ test("the publish flow says what it will do, and says nothing changed when nothi
     const firstRow = (await rows.first().innerText())
       .replace(/\s+/g, " ")
       .trim()
-    await shot(page, "history")
-    record("Read the first row of the publish history:", firstRow)
+    await record("Read the first row of the publish history:", firstRow, {
+      page,
+      name: "history",
+    })
 
     expect(apiFailures).toEqual([])
   } finally {

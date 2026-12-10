@@ -171,7 +171,8 @@ pnpm --filter @avuny/platform-web api:generate
 pnpm --filter @avuny/platform-web e2e:journeys
 ```
 
-The record lands in `apps/platform-web/journeys/`, which is git-ignored.
+The record lands in `apps/platform-web/journeys/`, which is git-ignored. In CI the workflow sets
+`JOURNEY_OUT_DIR=journeys/after`, so the artifact holds `after/index.md` beside its images.
 
 A journey runs on the test database and nowhere else. Running one against a deployed environment is
 a write to real data, so it is not something a bot does on its own initiative.
