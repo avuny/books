@@ -146,3 +146,33 @@ What to write instead:
 The test timeouts in both `playwright.captures.config.ts` files are ten minutes, which is a backstop
 for a slow CI runner, not a budget for a single wait. A wait that needs more than a minute is a
 screen that is broken, and the capture should say so.
+
+## Journeys: when a picture is not the evidence
+
+A capture shows one screen in one state. Some changes are about what a flow says as it goes, and no
+single image can carry that: #1147 was a confirmation that named a hash moving from X to X on a
+draft identical to what was live, and the capture job happily photographed that sentence for weeks
+because a screenshot does not read.
+
+`playwright.journey.config.ts` is for those. It drives the same app on the same throw-away test
+database as the back-office captures, but it asserts what the screen says at each step instead of
+only rendering it, and it writes what it saw into `journeys/index.md` beside a screenshot per step.
+The captures job runs it after the capture pass and uploads the record as `ui-journeys-back-office`.
+
+The rule that makes a journey worth having: **every step's wording is asserted.** A journey that
+only screenshots each step is a capture with more pictures, and it goes stale the same way.
+
+```bash
+docker compose -f apps/server/docker-compose.test.yml up -d --wait
+pnpm --filter "@avuny/books-server^..." build && pnpm --filter @avuny/books-server build
+pnpm --filter @avuny/platform-server build
+pnpm --filter @avuny/books-server test:db:reset && pnpm --filter @avuny/books-server seed:test
+pnpm --filter @avuny/platform-web api:generate
+pnpm --filter @avuny/platform-web e2e:journeys
+```
+
+The record lands in `apps/platform-web/journeys/`, which is git-ignored. In CI the workflow sets
+`JOURNEY_OUT_DIR=journeys/after`, so the artifact holds `after/index.md` beside its images.
+
+A journey runs on the test database and nowhere else. Running one against a deployed environment is
+a write to real data, so it is not something a bot does on its own initiative.

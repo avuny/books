@@ -250,6 +250,19 @@ jobs:
             printf '%s\n' "The base capture produced no set in this run, so there is nothing to compare the after images against." "Review the after images only, and say that on the pull request." > apps/platform-web/captures/before/MISSING.md
           fi
 
+      - name: Run the publish journey (#1147)
+        run: pnpm --filter @avuny/platform-web exec playwright test -c playwright.journey.config.ts
+        env:
+          JOURNEY_OUT_DIR: journeys/after
+
+      - name: Upload the journey record
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-journeys-back-office
+          path: apps/platform-web/journeys/
+          retention-days: 14
+
       - name: Upload the screenshots
         if: always()
         uses: actions/upload-artifact@v4
