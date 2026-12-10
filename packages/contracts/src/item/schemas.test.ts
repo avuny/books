@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest"
-import { CreateItemSchema, ItemOffsetListQuerySchema, UpdateItemSchema } from "./schemas.js"
+import {
+  CreateItemSchema,
+  ItemOffsetListQuerySchema,
+  UnitMigrationApplySchema,
+  UnitMigrationPreviewInputSchema,
+  UnitMigrationPreviewSchema,
+  UpdateItemSchema,
+} from "./schemas.js"
 
 const uuid = (n: number) => `a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a0${n}`
 const base = { name: "Royal Cement", categoryId: uuid(1) }
@@ -79,5 +86,60 @@ describe("ItemOffsetListQuerySchema", () => {
     expect(
       ItemOffsetListQuerySchema.parse({ includeSubcategories: "false", isActive: "true" })
     ).toMatchObject({ includeSubcategories: false, isActive: true })
+  })
+})
+
+describe("unit migration schemas", () => {
+  it("a preview target needs exactly one of baseUnitId / unitCollectionId, matching unitMode", () => {
+    expect(UnitMigrationPreviewInputSchema.safeParse({ unitMode: "single", baseUnitId: uuid(2) }).success).toBe(true)
+    expect(UnitMigrationPreviewInputSchema.safeParse({ unitMode: "collection", unitCollectionId: uuid(3) }).success).toBe(true)
+    expect(UnitMigrationPreviewInputSchema.safeParse({ unitMode: "single" }).success).toBe(false)
+    expect(
+      UnitMigrationPreviewInputSchema.safeParse({ unitMode: "single", baseUnitId: uuid(2), unitCollectionId: uuid(3) })
+        .success
+    ).toBe(false)
+    expect(
+      UnitMigrationPreviewInputSchema.safeParse({ unitMode: "collection", baseUnitId: uuid(2) }).success
+    ).toBe(false)
+  })
+
+  it("the apply needs the token and an explicit confirm", () => {
+    const target = { unitMode: "single" as const, baseUnitId: uuid(2) }
+    expect(UnitMigrationApplySchema.safeParse({ ...target, previewToken: "t", confirm: true }).success).toBe(true)
+    expect(UnitMigrationApplySchema.safeParse({ ...target, previewToken: "t" }).success).toBe(false)
+    expect(UnitMigrationApplySchema.safeParse({ ...target, previewToken: "t", confirm: false }).success).toBe(false)
+    expect(UnitMigrationApplySchema.safeParse({ ...target, confirm: true }).success).toBe(false)
+  })
+
+  it("a preview carries both sides, the affected counts and its blockers", () => {
+    const side = { unitMode: "collection" as const, baseUnitId: uuid(2), unitCollectionId: uuid(3) }
+    const parsed = UnitMigrationPreviewSchema.parse({
+      from: side,
+      to: side,
+      factor: "1",
+      affected: { stockBalances: 2, costLayers: 2, batches: 0, openDocumentLines: 1 },
+      unitPrices: { kept: [], converted: [uuid(4)], cleared: [] },
+      blockers: [{ code: "OPEN_DOCUMENT_LINES", count: 1 }],
+      previewToken: "abc",
+      expiresAt: "2026-12-10T00:00:00.000Z",
+    })
+    expect(parsed.blockers[0]).toEqual({ code: "OPEN_DOCUMENT_LINES", count: 1 })
+    expect(parsed.affected.openDocumentLines).toBe(1)
+  })
+
+  it("refuses a blocker code nobody defined", () => {
+    const side = { unitMode: "single" as const, baseUnitId: uuid(2), unitCollectionId: uuid(3) }
+    expect(
+      UnitMigrationPreviewSchema.safeParse({
+        from: side,
+        to: side,
+        factor: "1",
+        affected: { stockBalances: 0, costLayers: 0, batches: 0, openDocumentLines: 0 },
+        unitPrices: { kept: [], converted: [], cleared: [] },
+        blockers: [{ code: "SOMETHING_ELSE", count: 1 }],
+        previewToken: "abc",
+        expiresAt: "2026-12-10T00:00:00.000Z",
+      }).success
+    ).toBe(false)
   })
 })
