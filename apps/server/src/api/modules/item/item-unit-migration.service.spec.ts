@@ -152,6 +152,72 @@ describe("unit migration preview", () => {
     expect(res.data.blockers).toEqual([{ code: "NO_CONVERSION_FACTOR", count: 1 }])
   })
 
+  it("refuses a factor the request supplies for a unit the target collection already carries", async () => {
+    // The stored factor is what the money uses; a body that restates it is refused, not obeyed.
+    const res = await setup().service.previewUnitMigration("user", orgId, itemId, {
+      unitMode: "collection",
+      unitCollectionId: weightsCollection,
+      factors: [{ unitId: kg, conversionFactor: "1" }],
+    })
+    expect(res.success).toBe(false)
+    if (res.success) return
+    expect(res.error).toBe("ITEM_UNIT_MIGRATION_FACTOR_LOCKED")
+    expect(res.msg).toContain("kg")
+  })
+
+  it("takes a supplied factor for a unit the target collection does not carry yet", async () => {
+    const res = await setup({ weights: [{ unitId: g, conversionFactor: "1" }] }).service.previewUnitMigration(
+      "user",
+      orgId,
+      itemId,
+      {
+        unitMode: "collection",
+        unitCollectionId: weightsCollection,
+        factors: [{ unitId: kg, conversionFactor: "1000" }],
+      }
+    )
+    expect(res.success).toBe(true)
+    if (!res.success) return
+    expect(res.data.factor).toBe("1000")
+    expect(res.data.blockers).toEqual([])
+  })
+
+  it("leaves the stored ratio on the money path when a request tries to override it", async () => {
+    const s = setup({
+      item: item({ sellingPrice: "120" }),
+      footprint: { stockBalances: 0, costLayers: 0 },
+      counts: { batches: 0, transactionRows: 0 },
+    })
+    const honest = await s.service.previewUnitMigration("user", orgId, itemId, {
+      unitMode: "collection",
+      unitCollectionId: weightsCollection,
+    })
+    if (!honest.success) throw new Error("preview failed")
+    expect(honest.data.factor).toBe("1000")
+    expect(honest.data.basePrices.sellingPrice).toBe("0.12")
+
+    const overridden = await s.service.previewUnitMigration("user", orgId, itemId, {
+      unitMode: "collection",
+      unitCollectionId: weightsCollection,
+      factors: [{ unitId: kg, conversionFactor: "1" }],
+    })
+    expect(overridden.success).toBe(false)
+    expect(s.written.patch).toBeUndefined()
+    expect(s.written.migration).toBeUndefined()
+
+    // The honest preview still applies, and it writes the stored ratio's price, not the body's.
+    const applied = await s.service.applyUnitMigration("user", orgId, itemId, {
+      unitMode: "collection",
+      unitCollectionId: weightsCollection,
+      previewToken: honest.data.previewToken,
+      confirm: true,
+    })
+    expect(applied.success).toBe(true)
+    if (!applied.success) return
+    expect(applied.data.factor).toBe("1000")
+    expect(applied.data.basePrices.sellingPrice).toBe("0.12")
+  })
+
   it("keeps a per-unit price whose unit the target has and clears the rest", async () => {
     const prices: Price[] = [
       { price: { unitId: g, costPrice: null, sellingPrice: "1" }, unit: unit(g, "g") },
@@ -234,6 +300,20 @@ describe("unit migration apply", () => {
     const res = await late.service.applyUnitMigration("user", orgId, itemId, {
       ...target,
       previewToken: token,
+      confirm: true,
+    })
+    expect(res.success).toBe(false)
+    if (res.success) return
+    expect(res.error).toBe("ITEM_UNIT_MIGRATION_PREVIEW_STALE")
+  })
+
+  it("refuses a token whose expiry prefix was rewritten", async () => {
+    const { service, token } = await previewed()
+    const cut = token.lastIndexOf(".")
+    const forged = `2030-01-01T00:00:00.000Z.${token.slice(cut + 1)}`
+    const res = await service.applyUnitMigration("user", orgId, itemId, {
+      ...target,
+      previewToken: forged,
       confirm: true,
     })
     expect(res.success).toBe(false)

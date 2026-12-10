@@ -101,4 +101,9 @@ export const itemErrorsHttpMap = {
     statusCode: 409,
     responseMessage: "This preview is no longer valid. Run the preview again",
   },
+  ITEM_UNIT_MIGRATION_FACTOR_LOCKED: {
+    statusCode: 422,
+    responseMessage:
+      "That unit's conversion factor comes from the target collection and cannot be set by the request",
+  },
 } as const satisfies Record<ItemErrorCode, ErrorMeta>

@@ -34,6 +34,7 @@ const MSG = {
   previewInvalid: "This preview is not one this item could have returned",
   previewStale: "The item changed since this preview was taken. Run it again",
   blocked: "This migration is blocked",
+  factorLocked: "The target collection already states that unit's conversion factor",
 } as const
 
 /** What the preview needs to know about an item's transactions. One port, so there is one definition. */
@@ -75,6 +76,9 @@ type MigrationTarget = {
   /** The target unit of a single-unit move, so the apply can name the collection it creates. */
   unit?: Unit
 }
+
+/** The target, or why this request cannot have one. */
+type TargetLookup = { ok: true; target: MigrationTarget } | { ok: false; error: Code; msg: string }
 
 export interface ItemUnitMigrationDeps {
   repository: Pick<
@@ -151,25 +155,51 @@ export function createItemUnitMigrationService(deps: ItemUnitMigrationDeps) {
     orgId: string,
     input: UnitMigrationPreviewInput,
     tx?: Tx
-  ): Promise<MigrationTarget | null> => {
+  ): Promise<TargetLookup> => {
     if (input.unitMode === "single") {
       const [unit] = await units.findUnitsByIds([input.baseUnitId!], tx)
-      if (!unit || !unit.isActive) return null
+      if (!unit || !unit.isActive) return { ok: false, error: Err.ITEM_UNIT_INVALID, msg: MSG.unitInvalid }
       return {
-        unitMode: "single",
-        baseUnitId: unit.id,
-        collectionId: null,
-        factors: new Map([[unit.id, "1"]]),
-        unit,
+        ok: true,
+        target: {
+          unitMode: "single",
+          baseUnitId: unit.id,
+          collectionId: null,
+          factors: new Map([[unit.id, "1"]]),
+          unit,
+        },
       }
     }
     const collection = await units.findCollection(orgId, input.unitCollectionId!, tx)
-    if (!collection) return null
+    if (!collection) {
+      return { ok: false, error: Err.ITEM_UNIT_COLLECTION_INVALID, msg: MSG.collectionInvalid }
+    }
     const records = await units.listCollectionUnits(collection.id, tx)
     const factors = new Map(records.map((r) => [r.unit.id, r.link.conversionFactor]))
-    // A unit the target collection does not have yet, with a factor the request supplied.
-    for (const f of input.factors ?? []) factors.set(f.unitId, f.conversionFactor)
-    return { unitMode: "collection", baseUnitId: collection.baseUnitId, collectionId: collection.id, factors }
+    // A supplied factor is only for a unit the target collection does not carry yet. Where the
+    // collection already states the relationship, that stored factor is the one the money uses, and a
+    // request may not restate it: the ratio that reaches the price arithmetic never comes from the body.
+    const supplied = input.factors ?? []
+    const locked = supplied.filter((f) => factors.has(f.unitId))
+    if (locked.length > 0) {
+      const named = await units.findUnitsByIds(
+        locked.map((f) => f.unitId),
+        tx
+      )
+      const label = locked
+        .map((f) => named.find((u) => u.id === f.unitId)?.symbol ?? f.unitId)
+        .join(", ")
+      return {
+        ok: false,
+        error: Err.ITEM_UNIT_MIGRATION_FACTOR_LOCKED,
+        msg: `${MSG.factorLocked}: ${label}`,
+      }
+    }
+    for (const f of supplied) factors.set(f.unitId, f.conversionFactor)
+    return {
+      ok: true,
+      target: { unitMode: "collection", baseUnitId: collection.baseUnitId, collectionId: collection.id, factors },
+    }
   }
 
   /**
@@ -183,13 +213,9 @@ export function createItemUnitMigrationService(deps: ItemUnitMigrationDeps) {
     tx?: Tx
   ): Promise<Result<{ target: MigrationTarget; preview: PreviewBody }, Code>> => {
     const item: Item = detail.item
-    const target = await targetUnits(orgId, input, tx)
-    if (!target) {
-      return fail({
-        error: input.unitMode === "single" ? Err.ITEM_UNIT_INVALID : Err.ITEM_UNIT_COLLECTION_INVALID,
-        msg: input.unitMode === "single" ? MSG.unitInvalid : MSG.collectionInvalid,
-      })
-    }
+    const looked = await targetUnits(orgId, input, tx)
+    if (!looked.ok) return fail({ error: looked.error, msg: looked.msg })
+    const target = looked.target
 
     const from: UnitMigrationSide = {
       unitMode: item.unitMode,
@@ -421,19 +447,24 @@ export function migrationToken(
   preview: PreviewBody,
   expiresAt: Date
 ): string {
+  // The expiry is inside the digest, not just beside it: a prefix that could be rewritten would make
+  // the time bound advisory, and this token is the only thing standing between a preview and a write.
   const digest = createHash("sha256")
-    .update(JSON.stringify({ itemId, preview }))
+    .update(JSON.stringify({ itemId, preview, expiresAt: expiresAt.toISOString() }))
     .digest("hex")
   return `${expiresAt.toISOString()}.${digest}`
 }
 
-/** True when the token is this preview's, and has not expired. */
+/** True when the token is this preview's, has not expired, and could have come from this service. */
 function tokenMatches(itemId: string, preview: PreviewBody, token: string, now: Date): boolean {
   const cut = token.lastIndexOf(".")
   if (cut <= 0) return false
   const expiresAt = new Date(token.slice(0, cut))
   if (Number.isNaN(expiresAt.getTime())) return false
   if (expiresAt.getTime() <= now.getTime()) return false
+  // An expiry further out than this service ever issues is refused even when the digest matches.
+  const furthest = now.getTime() + ITEM_UNIT_MIGRATION_PREVIEW_TTL_MINUTES * 60_000
+  if (expiresAt.getTime() > furthest) return false
   return migrationToken(itemId, preview, expiresAt) === token
 }
 

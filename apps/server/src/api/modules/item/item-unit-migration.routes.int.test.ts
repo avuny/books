@@ -200,6 +200,33 @@ describe("item unit migration (integration)", { timeout: 120_000 }, () => {
     expect((await itemRow(tn.itemId)).baseUnitId).toBe(tn.gram)
   })
 
+  it("refuses a factor the request supplies for a unit the target collection already carries", async () => {
+    const tn = await arrange({ sellingPrice: "0.12" })
+    // The kilo collection already states the gram's factor. A body that restates it is refused, so the
+    // ratio that reaches the price arithmetic can only come from the stored collection.
+    expectFailure(
+      await tn.owner.api.post(previewUrl(tn.orgId, tn.itemId), {
+        json: {
+          unitMode: "collection",
+          unitCollectionId: tn.kiloCollection,
+          factors: [{ unitId: tn.gram, conversionFactor: "1" }],
+        },
+      }),
+      422,
+      ItemErrorCode.ITEM_UNIT_MIGRATION_FACTOR_LOCKED
+    )
+    // Nothing was written, and the honest preview still reports the stored ratio.
+    const honest = expectOk(
+      await tn.owner.api.post<UnitMigrationPreview>(previewUrl(tn.orgId, tn.itemId), {
+        json: { unitMode: "collection", unitCollectionId: tn.kiloCollection },
+      }),
+      200
+    )
+    expect(honest.factor).toBe("0.001")
+    expect(honest.basePrices.sellingPrice).toBe("120")
+    expect((await itemRow(tn.itemId)).baseUnitId).toBe(tn.gram)
+  })
+
   it("applies in one transaction: the item, its prices and the audit row", async () => {
     const tn = await arrange({ sellingPrice: "0.12", costPrice: "0.09" })
     // The per-unit price is set after create: it names the kilo, which is not the base unit.

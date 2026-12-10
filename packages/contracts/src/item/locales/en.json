@@ -27,7 +27,8 @@
     "ITEM_HAS_ACTIVE_BOM": "This item is used by an active bill of materials. Deactivate that BOM first.",
     "ITEM_UNIT_MIGRATION_BLOCKED": "This item cannot be migrated yet. The blockers are listed on the preview.",
     "ITEM_UNIT_MIGRATION_PREVIEW_STALE": "The item changed after the preview. Run the preview again and confirm the new numbers.",
-    "ITEM_UNIT_MIGRATION_PREVIEW_INVALID": "This preview is no longer valid. Run the preview again."
+    "ITEM_UNIT_MIGRATION_PREVIEW_INVALID": "This preview is no longer valid. Run the preview again.",
+    "ITEM_UNIT_MIGRATION_FACTOR_LOCKED": "That unit already has a conversion factor in the target collection. Remove it from the request and preview again."
   },
   "labels": {
     "valuation": {

@@ -27,7 +27,8 @@
     "ITEM_HAS_ACTIVE_BOM": "هذا الصنف مستخدم في قائمة مواد نشطة. عطّل قائمة المواد أولاً.",
     "ITEM_UNIT_MIGRATION_BLOCKED": "لا يمكن تحويل وحدة هذا الصنف الآن. العوائق مذكورة في المعاينة.",
     "ITEM_UNIT_MIGRATION_PREVIEW_STALE": "تغيّر الصنف بعد المعاينة. أعد المعاينة وأكّد الأرقام الجديدة.",
-    "ITEM_UNIT_MIGRATION_PREVIEW_INVALID": "هذه المعاينة لم تعد صالحة. أعد المعاينة."
+    "ITEM_UNIT_MIGRATION_PREVIEW_INVALID": "هذه المعاينة لم تعد صالحة. أعد المعاينة.",
+    "ITEM_UNIT_MIGRATION_FACTOR_LOCKED": "هذه الوحدة لها معامل تحويل في المجموعة المستهدفة بالفعل. احذفه من الطلب ثم أعد المعاينة."
   },
   "labels": {
     "valuation": {

@@ -58,7 +58,8 @@ Items: what the organization buys, sells, stores and assembles. Each item has on
 | `ITEM_HAS_HISTORY` | 409 | Delete refused, deactivate instead |
 | `ITEM_UNIT_MIGRATION_BLOCKED` | 409 | The migration's preview lists at least one blocker; `meta.blockers` carries them |
 | `ITEM_UNIT_MIGRATION_PREVIEW_STALE` | 409 | The item changed (or the token expired) since the preview was taken |
-| `ITEM_UNIT_MIGRATION_PREVIEW_INVALID` | 422 | The apply body is not a preview this item could have returned |
+| `ITEM_UNIT_MIGRATION_PREVIEW_INVALID` | 409 | The apply body is not a preview this item could have returned |
+| `ITEM_UNIT_MIGRATION_FACTOR_LOCKED` | 422 | The request supplies a factor for a unit the target collection already carries |
 
 ## 6. Files
 
@@ -125,10 +126,18 @@ explicit path: preview, then apply.
   (stock balances, cost layers, batches, transaction rows), which per-unit prices are kept or cleared,
   the item's base prices after the move, and the blocker list. It writes nothing, so it is safe to run
   as often as the user likes.
+- **Supplied factors are only for units the target does not carry yet**: the target collection's own
+  rows are the authority for any unit it already carries, and a request that restates one is refused
+  with `ITEM_UNIT_MIGRATION_FACTOR_LOCKED` (422, naming the unit) rather than quietly obeyed. Without
+  this, a body could set the ratio that the money arithmetic divides by, so the preview and the apply
+  would agree with each other while both disagreed with the stored collection.
 - **Apply** (`POST .../unit-migration/apply`) takes the same body plus `previewToken` and
   `confirm: true`. It recomputes the preview inside the transaction and compares the token
   (`ITEM_UNIT_MIGRATION_PREVIEW_STALE` when they differ, and when the 15-minute TTL has passed;
   `ITEM_UNIT_MIGRATION_PREVIEW_INVALID` when the body is not a preview this item could have returned).
+  The token's digest covers `{itemId, preview, expiresAt}`, so the expiry is not a prefix that can be
+  rewritten: an expiry further out than the TTL from now is refused even when the digest matches, and
+  the 15-minute bound is enforced rather than stated.
   Anything with a blocker is refused (`ITEM_UNIT_MIGRATION_BLOCKED`, blockers in `meta`). One
   transaction writes the item, its prices, the converted quantities, the one-unit collection when the
   target is a single unit, and the `item_unit_migrations` audit row; the `item.unit_migrated` event is

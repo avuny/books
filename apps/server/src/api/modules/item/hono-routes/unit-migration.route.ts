@@ -23,6 +23,7 @@ const previewErrors = {
   ITEM_NOT_FOUND: errors.ITEM_NOT_FOUND,
   ITEM_UNIT_INVALID: errors.ITEM_UNIT_INVALID,
   ITEM_UNIT_COLLECTION_INVALID: errors.ITEM_UNIT_COLLECTION_INVALID,
+  ITEM_UNIT_MIGRATION_FACTOR_LOCKED: errors.ITEM_UNIT_MIGRATION_FACTOR_LOCKED,
 } as const
 
 /** The apply adds the two refusals only it can produce. */
