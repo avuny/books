@@ -100,6 +100,9 @@ export interface ItemUnitMigrationDeps {
   clock?: () => Date
 }
 
+/** "1000.000000000000" -> "1000", "0.500000" -> "0.5": the same trim the item DTO uses. */
+const trimDecimal = (v: string): string => (v.includes(".") ? v.replace(/0+$/, "").replace(/\.$/, "") : v)
+
 /** True when a factor changes nothing, whatever scale the database printed it at. */
 const isOne = (factor: string): boolean => Number(factor) === 1
 
@@ -115,8 +118,8 @@ const convertBasePrice = (price: string | null, ratio: string | null): string | 
   if (price === null) return null
   // Nothing states how the two bases relate, so nothing can be converted; the preview blocks instead.
   if (ratio === null) return null
-  if (isOne(ratio)) return price
-  return toBaseUnitPrice(price, ratio)
+  if (isOne(ratio)) return trimDecimal(price)
+  return trimDecimal(toBaseUnitPrice(price, ratio))
 }
 
 /**
@@ -228,7 +231,7 @@ export function createItemUnitMigrationService(deps: ItemUnitMigrationDeps) {
     const preview: PreviewBody = {
       from,
       to,
-      factor: ratio ?? "1",
+      factor: ratio === null ? "1" : trimDecimal(ratio),
       affected: {
         stockBalances: footprint.stockBalances,
         costLayers: footprint.costLayers,
