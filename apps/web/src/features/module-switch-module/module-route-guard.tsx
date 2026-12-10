@@ -1,7 +1,9 @@
 import { Link, useLocation } from "@tanstack/react-router"
+import { PRODUCT_MODULES } from "@avuny/contracts/modules"
 import { useTranslation } from "react-i18next"
 
 import { buttonVariants } from "@workspace/ui/components/button"
+import { cn } from "@workspace/ui/lib/utils"
 
 import { useModuleData, type ModuleView } from "./module-api"
 import { moduleForPath } from "./route-module"
@@ -25,7 +27,7 @@ export function ModuleRouteGuard({
   orgId: string
   children: React.ReactNode
 }) {
-  const { t } = useTranslation("organization")
+  const { t, i18n } = useTranslation("organization")
   const location = useLocation()
   const moduleKey = moduleForPath(location.pathname, orgId)
   const data = useModuleData(orgId)
@@ -35,9 +37,15 @@ export function ModuleRouteGuard({
   if (data.isLoading || data.isError || !module) return <>{children}</>
   if (!isRefused(module)) return <>{children}</>
 
-  const name = t(`modules.items.${module.key}.name` as never, {
-    defaultValue: module.key.replaceAll("_", " "),
-  })
+  // The product catalog already carries the bilingual name of every module, so the panel says
+  // "Sales" and "المبيعات" rather than the raw key. A key the catalog does not know (a module the
+  // registry gains later) still reads as words rather than as an identifier.
+  const label = (
+    PRODUCT_MODULES as Record<string, { label?: { en: string; ar: string } } | undefined>
+  )[module.key]?.label
+  const name =
+    label?.[i18n.language === "ar" ? "ar" : "en"] ??
+    module.key.replaceAll("_", " ")
   const locked = module.state === "locked" || !module.entitled
 
   return (
@@ -62,7 +70,7 @@ export function ModuleRouteGuard({
       <Link
         to="/organization/$orgId/settings/modules"
         params={{ orgId }}
-        className={buttonVariants({ variant: "outline" })}
+        className={cn(buttonVariants({ variant: "outline" }))}
       >
         {t("modules.gate.action")}
       </Link>
