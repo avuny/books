@@ -177,6 +177,14 @@ test.describe("hr recruitment (real browser, real API, real database)", () => {
               : t("list.jobOpenings.title"),
         }),
       ).toBeVisible()
+      // Wait for the row, not just the heading: the list renders
+      // skeleton rows while its query is in flight, and a snap taken
+      // on the heading alone catches empty placeholders.
+      await expect(
+        variantPage.getByText(
+          variant.locale === "ar" ? position.titleAr : position.titleEn,
+        ),
+      ).toBeVisible()
       await snap(
         variantPage,
         testInfo,
@@ -200,6 +208,7 @@ test.describe("hr recruitment (real browser, real API, real database)", () => {
               : t("list.applicants.title"),
         }),
       ).toBeVisible()
+      await expect(variantPage.getByText(applicantName)).toBeVisible()
       await snap(
         variantPage,
         testInfo,
