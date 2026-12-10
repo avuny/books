@@ -13,6 +13,7 @@ import {
 } from "@workspace/ui/components/dialog"
 import {
   FormShell,
+  InputField,
   SelectField,
   SubmitButton,
 } from "@workspace/ui/blocks/form"

@@ -1273,11 +1273,11 @@ export function createFakeRecruitmentDeps(
 
   return {
     deps,
-    jobOpenings,
-    applicants,
-    applications: applicationRepo,
-    interviews: interviewRepo,
-    offers: offerRepo,
+    jobOpeningRepository: jobOpenings,
+    applicantRepository: applicants,
+    applicationRepository: applicationRepo,
+    interviewRepository: interviewRepo,
+    offerRepository: offerRepo,
     permissions,
     activityLog,
     modules,

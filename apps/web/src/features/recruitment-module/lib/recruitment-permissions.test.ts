@@ -7,7 +7,7 @@ function snapshot(actions: string[]) {
     isOwner: false,
     statements: actions.map((a) => {
       const [action, resource] = a.split(":")
-      return { effect: "allow" as const, resource, action }
+      return { effect: "allow" as const, resource, action, resourceId: "*" }
     }),
   }
 }

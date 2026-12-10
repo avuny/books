@@ -45,7 +45,7 @@ export const createJobOpeningRoute = ({ jobOpenings, requireAuth }: RouteDeps) =
         RoleErrorCode.ROLE_PERMISSION_DENIED,
         Code.HR_RECRUITMENT_MODULE_DISABLED,
       ]),
-      409: jsonError("Conflict", [
+      404: jsonError("Not found", [
         Code.HR_JOB_OPENING_POSITION_NOT_FOUND,
       ]),
       ...globalErrorResponses,
