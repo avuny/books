@@ -39,6 +39,7 @@ import {
 } from '@avuny/contracts/dashboard';
 import { z } from '@avuny/zod';
 import { ApiError, apiClient } from '../../api/client';
+import { formatMinorMoney } from '../../lib/money';
 import type { DashboardRangeInput } from './types';
 
 /* ------------------------- envelope normalisers ------------------------- */
@@ -330,34 +331,13 @@ export function normalizeDashboardWidgetData(
 
 /* ------------------------- exact display formatting ------------------------- */
 
-/** Exact minor-unit formatting. Never coerce money to Number, even above MAX_SAFE_INTEGER. */
-export function formatDashboardMoney(
-  value: string,
-  currency: string,
-  language: string,
-): string {
-  if (!/^-?\d+$/.test(value)) throw new Error('Invalid minor-unit amount');
-  const amount = BigInt(value);
-  const locale = `${language.split('-')[0]}-u-nu-latn`;
-  const formatter = new Intl.NumberFormat(locale, {
-    style: 'currency',
-    currency,
-  });
-  const digits = formatter.resolvedOptions().maximumFractionDigits ?? 2;
-  const scale = 10n ** BigInt(digits);
-  const absolute = amount < 0n ? -amount : amount;
-  const major = absolute / scale;
-  const fraction = (absolute % scale).toString().padStart(digits, '0');
-  const signed = amount < 0n ? -(major || 1n) : major;
-  return formatter
-    .formatToParts(signed)
-    .map((part) => {
-      if (part.type === 'fraction') return fraction;
-      if (part.type === 'integer' && major === 0n) return '0';
-      return part.value;
-    })
-    .join('');
-}
+/**
+ * Exact minor-unit formatting. Never coerces money to Number, even above
+ * MAX_SAFE_INTEGER, and never hands a BigInt to Intl (Hermes throws).
+ * Delegates to the shared formatter in `src/lib/money.ts`, which this file
+ * used to duplicate; the name stays for the dashboard's callers and tests.
+ */
+export const formatDashboardMoney = formatMinorMoney;
 
 /** Basis points are integer strings; preserve sign and two decimal places without floating math. */
 export function formatDashboardChange(value: string | null): string | null {

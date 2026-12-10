@@ -2,39 +2,21 @@
  * Exact money helpers for accounting screens. Amounts travel as strings
  * of integer minor units ("500000" = 5,000.00 in a two-decimal currency);
  * totals are summed as BigInt. Nothing here coerces money to Number for
- * display — same approach as `formatDashboardMoney` in the
- * dashboard module, kept local so this feature does not import from
- * another feature.
+ * display: formatting delegates to the shared formatter in
+ * `src/lib/money.ts`, which this file used to duplicate.
  */
 
-/** Exact minor-unit formatting. Never coerce money to Number. */
-export function formatAccountingMoney(
-  value: string,
-  currency: string,
-  language: string,
-): string {
-  if (!/^-?\d+$/.test(value)) throw new Error('Invalid minor-unit amount');
-  const amount = BigInt(value);
-  const locale = `${language.split('-')[0]}-u-nu-latn`;
-  const formatter = new Intl.NumberFormat(locale, {
-    style: 'currency',
-    currency,
-  });
-  const digits = formatter.resolvedOptions().maximumFractionDigits ?? 2;
-  const scale = 10n ** BigInt(digits);
-  const absolute = amount < 0n ? -amount : amount;
-  const major = absolute / scale;
-  const fraction = (absolute % scale).toString().padStart(digits, '0');
-  const signed = amount < 0n ? -(major || 1n) : major;
-  return formatter
-    .formatToParts(signed)
-    .map((part) => {
-      if (part.type === 'fraction') return fraction;
-      if (part.type === 'integer' && major === 0n) return '0';
-      return part.value;
-    })
-    .join('');
-}
+import { formatMinorMoney } from '../../../lib/money';
+
+
+/**
+ * Exact minor-unit formatting. Never coerces money to Number, and never
+ * hands a BigInt to Intl (Hermes throws `Cannot convert BigInt to number`,
+ * which is what crashed the Android preview). Delegates to the shared
+ * formatter in `src/lib/money.ts`, which this file used to duplicate; the
+ * name stays for the accounting screens' callers.
+ */
+export const formatAccountingMoney = formatMinorMoney;
 
 /** Fraction digits for a currency, from platform locale data. */
 export function fractionDigitsForCurrency(currency: string): number {

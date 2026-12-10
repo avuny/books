@@ -62,6 +62,31 @@ describe('money formatting', () => {
     expect(formatMinorMoney('0', 'USD', 'en')).toBe('$0.00');
   });
 
+  it('never hands a BigInt to Intl, which is what Hermes rejects', () => {
+    // Hermes converts the formatter's argument to a number and throws
+    // `TypeError: Cannot convert BigInt to number`. V8 accepts a BigInt there,
+    // so the exact-digit assertions above passed in Node while the Android
+    // preview crashed on the dashboard (capture run 48544233541). This makes
+    // Node reject a BigInt the way Hermes does, for the duration of one call.
+    const original = Intl.NumberFormat.prototype.formatToParts;
+    Intl.NumberFormat.prototype.formatToParts = function (
+      this: Intl.NumberFormat,
+      value: number | bigint,
+    ) {
+      if (typeof value === 'bigint') {
+        throw new TypeError('Cannot convert BigInt to number');
+      }
+      return original.call(this, value);
+    } as typeof original;
+    try {
+      expect(formatMinorMoney('900719925474099301', 'USD', 'en')).toBe(
+        '$9,007,199,254,740,993.01',
+      );
+    } finally {
+      Intl.NumberFormat.prototype.formatToParts = original;
+    }
+  });
+
   it('throws on non-integer input instead of rendering a wrong value', () => {
     expect(() => formatMinorMoney('12.5', 'USD', 'en')).toThrow();
   });

@@ -68,8 +68,52 @@ export function bpsToPercent(bps: number): string {
 }
 
 /**
- * Exact minor-unit formatting. Never coerce money to Number, even
- * above MAX_SAFE_INTEGER. Mirrors `formatDashboardMoney`.
+ * Grouping for the locale: separator and digits per group, read off the
+ * formatter's own output for a sample number. Never the amount itself, so
+ * no BigInt reaches Intl.
+ */
+function groupingFor(formatter: Intl.NumberFormat): {
+  separator: string;
+  size: number;
+} | null {
+  const parts = formatter.formatToParts(1234567);
+  const separator = parts.find((part) => part.type === 'group')?.value;
+  if (!separator) return null;
+  // The last integer segment of a grouped sample is one full group.
+  const segments = parts
+    .filter((part) => part.type === 'integer')
+    .map((part) => part.value);
+  const size = segments.length > 1 ? segments[segments.length - 1].length : 0;
+  return size > 0 ? { separator, size } : null;
+}
+
+/** `1234567` -> `1,234,567` for the locale's separator and group size. */
+function groupDigits(
+  digits: string,
+  grouping: { separator: string; size: number } | null,
+): string {
+  if (!grouping) return digits;
+  const groups: string[] = [];
+  for (let end = digits.length; end > 0; end -= grouping.size) {
+    groups.unshift(digits.slice(Math.max(0, end - grouping.size), end));
+  }
+  return groups.join(grouping.separator);
+}
+
+/**
+ * Exact minor-unit formatting. Never coerce money to Number, even above
+ * MAX_SAFE_INTEGER.
+ *
+ * The digits come from BigInt; Intl is used only for the currency symbol,
+ * the sign and the grouping separator, taken from a one-unit sample. That
+ * is deliberate: Hermes converts a BigInt argument to a number and throws
+ * `TypeError: Cannot convert BigInt to number`, which crashed the dashboard
+ * on the Android preview (capture run 48544233541) while every Node unit
+ * test passed, because V8 accepts a BigInt there. The guard test below
+ * makes the formatter reject a BigInt the way Hermes does.
+ *
+ * `formatDashboardMoney` and `formatAccountingMoney` delegate here; they
+ * were the same function three times over.
  */
 export function formatMinorMoney(
   value: string,
@@ -88,12 +132,15 @@ export function formatMinorMoney(
   const absolute = amount < 0n ? -amount : amount;
   const major = absolute / scale;
   const fraction = (absolute % scale).toString().padStart(digits, '0');
-  const signed = amount < 0n ? -(major || 1n) : major;
+  const negative = amount < 0n;
+  const grouped = groupDigits(major.toString(), groupingFor(formatter));
+  // A one-unit sample carries the locale's layout: symbol, sign, decimal
+  // separator and spacing. Every digit in it is replaced below.
   return formatter
-    .formatToParts(signed)
+    .formatToParts(negative ? -1 : 1)
     .map((part) => {
+      if (part.type === 'integer') return grouped;
       if (part.type === 'fraction') return fraction;
-      if (part.type === 'integer' && major === 0n) return '0';
       return part.value;
     })
     .join('');
