@@ -1185,11 +1185,11 @@ export class FakeScopeResolver implements RecruitmentScopeResolver {
 
 export interface FakeRecruitmentDeps {
   deps: RecruitmentServiceDeps
-  jobOpenings: ReturnType<typeof createFakeJobOpeningRepository>
-  applicants: ReturnType<typeof createFakeApplicantRepository>
-  applications: ReturnType<typeof createFakeApplicationRepository>
-  interviews: ReturnType<typeof createFakeInterviewRepository>
-  offers: ReturnType<typeof createFakeOfferRepository>
+  jobOpeningRepository: ReturnType<typeof createFakeJobOpeningRepository>
+  applicantRepository: ReturnType<typeof createFakeApplicantRepository>
+  applicationRepository: ReturnType<typeof createFakeApplicationRepository>
+  interviewRepository: ReturnType<typeof createFakeInterviewRepository>
+  offerRepository: ReturnType<typeof createFakeOfferRepository>
   permissions: FakePermissionChecker
   activityLog: FakeActivityLog
   modules: FakeModuleGate

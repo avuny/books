@@ -1,12 +1,24 @@
 import { describe, expect, it } from "vitest"
+import {
+  parsePermissionKey,
+  type PermissionKey,
+  type PermissionSnapshot,
+} from "@avuny/contracts"
 
 import { deriveRecruitmentAbilities } from "./recruitment-permissions.js"
 
-function snapshot(actions: string[]) {
+/**
+ * Build a snapshot from "action:resource" keys. parsePermissionKey turns
+ * the hyphenated route key into the catalog-typed tokens (snake_case
+ * resource) the snapshot stores, so the statements are a valid
+ * PermissionSnapshot with no cast (leave precedent writes the same
+ * snake_case literals inline).
+ */
+function snapshot(keys: readonly PermissionKey[]): PermissionSnapshot {
   return {
     isOwner: false,
-    statements: actions.map((a) => {
-      const [action, resource] = a.split(":")
+    statements: keys.map((key) => {
+      const { action, resource } = parsePermissionKey(key)
       return { effect: "allow" as const, resource, action, resourceId: "*" }
     }),
   }

@@ -44,6 +44,8 @@ export const RecruitmentErrorCode = {
   HR_OFFER_SELF_APPROVAL: "HR_OFFER_SELF_APPROVAL",
   HR_OFFER_ALREADY_DECIDED: "HR_OFFER_ALREADY_DECIDED",
   HR_RECRUITMENT_MODULE_DISABLED: "HR_RECRUITMENT_MODULE_DISABLED",
+  HR_RECRUITMENT_HAS_DRAFT_OPENINGS: "HR_RECRUITMENT_HAS_DRAFT_OPENINGS",
+  HR_RECRUITMENT_HAS_PENDING_OFFERS: "HR_RECRUITMENT_HAS_PENDING_OFFERS",
 } as const
 
 export type RecruitmentErrorCode =
@@ -83,3 +85,6 @@ export type RecruitmentErrorCode =
 // bad-transition code; HR_OFFER_ALREADY_DECIDED is the specific
 // approve/record-outcome-twice code, mirroring
 // HR_ATTENDANCE_CORRECTION_ALREADY_DECIDED.
+// HR_RECRUITMENT_HAS_DRAFT_OPENINGS / HR_RECRUITMENT_HAS_PENDING_OFFERS
+// are canDisable blocker codes (recruitment.can-disable.ts), not HTTP
+// errors: they carry no status and have no entry in the server HTTP maps.
