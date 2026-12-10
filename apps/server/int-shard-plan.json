@@ -70,6 +70,7 @@
     "src/api/modules/item/item-lookup.routes.int.test.ts": 16.2,
     "src/api/modules/item/item-sku-barcode.routes.int.test.ts": 20.5,
     "src/api/modules/item/item-unit-lock.routes.int.test.ts": 16.9,
+    "src/api/modules/item/item-unit-migration.routes.int.test.ts": 10.2,
     "src/api/modules/item/item.weighted-average.int.test.ts": 10.7,
     "src/api/modules/lead/lead.routes.int.test.ts": 50.8,
     "src/api/modules/leave/leave.routes.int.test.ts": 85.6,

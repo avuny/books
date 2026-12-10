@@ -37,6 +37,8 @@ Items: what the organization buys, sells, stores and assembles. Each item has on
 | POST | `/organizations/{orgId}/items` | `create:item` | |
 | PATCH | `/organizations/{orgId}/items/{itemId}` | `update:item` | only provided fields are written |
 | DELETE | `/organizations/{orgId}/items/{itemId}` | `delete:item` | only without stock history |
+| POST | `/organizations/{orgId}/items/{itemId}/unit-migration/preview` | `migrate_units:item` | rule R-B: what a move to a unit or collection would change. Writes nothing (§9) |
+| POST | `/organizations/{orgId}/items/{itemId}/unit-migration/apply` | `migrate_units:item` | rule R-B: applies a confirmed preview in one transaction, with an audit row (§9) |
 
 ## 5. Error codes
 
@@ -54,6 +56,9 @@ Items: what the organization buys, sells, stores and assembles. Each item has on
 | `ITEM_UNIT_MODE_LOCKED` | 409 | Update tried to change the unit mode, base unit or collection |
 | `ITEM_BASE_UNIT_LOCKED` | 409 | Update tried to change the base unit of an item with any transaction |
 | `ITEM_HAS_HISTORY` | 409 | Delete refused, deactivate instead |
+| `ITEM_UNIT_MIGRATION_BLOCKED` | 409 | The migration's preview lists at least one blocker; `meta.blockers` carries them |
+| `ITEM_UNIT_MIGRATION_PREVIEW_STALE` | 409 | The item changed (or the token expired) since the preview was taken |
+| `ITEM_UNIT_MIGRATION_PREVIEW_INVALID` | 422 | The apply body is not a preview this item could have returned |
 
 ## 6. Files
 
@@ -109,3 +114,41 @@ each OTHER unit of its unit collection.
   the item as `sourceId` (so opening stock is still "posted once" per item); later groups use a fresh
   UUID as `sourceId`. Each group posts its own opening-balance journal entry for its lines.
 
+## 9. Unit migration (rule R-B, added 2026-12-10)
+
+An item's unit mode, base unit and collection are locked at create (§3). A change goes through one
+explicit path: preview, then apply.
+
+- **Preview** (`POST .../unit-migration/preview`, `migrate_units:item`) takes the same target body as
+  create (`unitMode` plus exactly one of `baseUnitId` / `unitCollectionId`, and `factors` for units the
+  target collection does not have yet). It returns both sides, the factor, what would be affected
+  (stock balances, cost layers, batches, transaction rows), which per-unit prices are kept or cleared,
+  the item's base prices after the move, and the blocker list. It writes nothing, so it is safe to run
+  as often as the user likes.
+- **Apply** (`POST .../unit-migration/apply`) takes the same body plus `previewToken` and
+  `confirm: true`. It recomputes the preview inside the transaction and compares the token
+  (`ITEM_UNIT_MIGRATION_PREVIEW_STALE` when they differ, and when the 15-minute TTL has passed;
+  `ITEM_UNIT_MIGRATION_PREVIEW_INVALID` when the body is not a preview this item could have returned).
+  Anything with a blocker is refused (`ITEM_UNIT_MIGRATION_BLOCKED`, blockers in `meta`). One
+  transaction writes the item, its prices, the converted quantities, the one-unit collection when the
+  target is a single unit, and the `item_unit_migrations` audit row; the `item.unit_migrated` event is
+  logged after the commit.
+- **Base unit and transactions**: a base unit change is refused once the item has ANY transaction
+  (`BASE_UNIT_LOCKED` blocker; the same rule U0 enforces on update). A mode switch that keeps the base
+  unit is allowed with transactions, and changes no quantity.
+- **Money**: a conversion factor is base units per 1 of its unit, so the preview's `factor` is new base
+  units per 1 old base unit (`r`). The value of the same physical quantity does not change:
+  `qty_old * price_old = qty_new * price_new` with `qty_new = qty_old * r`, so
+  `price_new = price_old / r` (the existing `toBaseUnitPrice`). Example: 120 per piece moved to a base
+  of box-of-12 has `r = 1/12`, so the price per box is `120 / (1/12) = 1440`, and 12 pieces at 120 is the
+  same 1440 as one box at 1440. Per-unit prices need no arithmetic: a row is money per 1 of its own
+  unit, which the base unit does not change, and `price(U) = basePrice * factor(U)` scales both sides by
+  `r`. A row is cleared when the target does not have its unit, and when its unit becomes the new base,
+  because a per-unit price may never name the base (§7).
+- **Audit**: `item_unit_migrations` is append-only (from/to mode, base units and collections, the
+  preview as it was shown, who applied it, when). History is never rewritten: document lines keep their
+  own unit and factor snapshot.
+- **Files**: `item-unit-migration.service.ts` (preview and apply), `hono-routes/unit-migration.route.ts`,
+  `item-transactions.ts` (`countItemTransactionRows`), `item.repository.ts`
+  (`countUnitMigrationFootprint`, `convertInventoryQuantities`, `convertCostLayerQuantities`,
+  `insertUnitMigration`), `item-unit.rules.ts` (`toBaseQuantity`, `toBaseUnitPrice`).

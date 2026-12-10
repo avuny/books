@@ -10,12 +10,15 @@ import { getInventoryCostingService } from "../inventory-costing/index.js"
 import { permissionChecker } from "../role/index.js"
 import { getStockMovementService } from "../stock-movement/index.js"
 import { getUnitCollectionRepository } from "../unit-collection/deps.js"
-import { itemHasAnyTransaction } from "./item-transactions.js"
+import { countItemTransactionRows, itemHasAnyTransaction } from "./item-transactions.js"
 import { createItemRepository } from "./item.repository.js"
 import { createItemService } from "./item.service.js"
+import { createItemUnitMigrationService } from "./item-unit-migration.service.js"
+import type { ItemUnitMigrationService } from "./item-unit-migration.service.js"
 import type { ItemRepository, ItemService } from "./item.types.js"
 
 let _repoInstance: ItemRepository | undefined
+let _migrationInstance: ItemUnitMigrationService | undefined
 let _serviceInstance: ItemService | undefined
 
 export function getItemRepository(): ItemRepository {
@@ -146,6 +149,29 @@ export function getItemService(): ItemService {
   }
   return _serviceInstance
 }
+
+/** Rule R-B (unit migration): the preview, the apply, and the audit row they share. */
+export function getItemUnitMigrationService(): ItemUnitMigrationService {
+  if (!_migrationInstance) {
+    _migrationInstance = createItemUnitMigrationService({
+      repository: getItemRepository(),
+      unitRepository: getUnitCollectionRepository(),
+      transactions: {
+        hasAny: itemHasAnyTransaction,
+        count: countItemTransactionRows,
+      },
+      activityLog: activityLogService,
+      permissions: permissionChecker,
+    })
+  }
+  return _migrationInstance
+}
+
+export const itemUnitMigrationService = new Proxy({} as ItemUnitMigrationService, {
+  get(_target, prop) {
+    return (getItemUnitMigrationService() as any)[prop]
+  },
+})
 
 export const itemService = new Proxy({} as ItemService, {
   get(_target, prop) {
