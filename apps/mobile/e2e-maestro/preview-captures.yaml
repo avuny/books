@@ -118,11 +118,14 @@ appId: com.avuny.books
 
 # ---------- English, dark ----------
 - tapOn: "More"
+# The Appearance and Language rows are selectors: tap the row (it shows the
+# current value), then pick the option from the sheet.
 - scrollUntilVisible:
     element:
-      text: "more.theme.dark"
+      text: "Appearance"
     direction: DOWN
-- tapOn: "more.theme.dark"
+- tapOn: "System"
+- tapOn: "Dark"
 - tapOn:
     point: "8%,92%"
 - takeScreenshot: en-dark-01-home
@@ -137,9 +140,10 @@ appId: com.avuny.books
 - tapOn: "More"
 - scrollUntilVisible:
     element:
-      text: "more.theme.light"
+      text: "Appearance"
     direction: DOWN
-- tapOn: "more.theme.light"
+- tapOn: "Dark"
+- tapOn: "Light"
 
 # ---------- Arabic (RTL), light ----------
 # Language switch shows a restart notice; the layout direction flips
@@ -147,9 +151,10 @@ appId: com.avuny.books
 # land on Arabic.
 - scrollUntilVisible:
     element:
-      text: "more.language.arabic"
+      text: "Language"
     direction: DOWN
-- tapOn: "more.language.arabic"
+- tapOn: "English"
+- tapOn: "العربية"
 - launchApp
 - takeScreenshot: ar-light-01-home
 # Tab order mirrors under RTL: More is the leftmost tab now.
@@ -165,9 +170,10 @@ appId: com.avuny.books
     point: "10%,93%"
 - scrollUntilVisible:
     element:
-      text: "more.language.english"
+      text: "اللغة"
     direction: DOWN
-- tapOn: "more.language.english"
+- tapOn: "العربية"
+- tapOn: "English"
 - launchApp
 - assertVisible: ".*Sales orders.*"
 - takeScreenshot: en-light-12-home-restored
