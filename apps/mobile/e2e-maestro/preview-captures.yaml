@@ -94,7 +94,12 @@ appId: com.avuny.books
 - takeScreenshot: en-light-09-home-offline
 - assertVisible: ".*Sales orders.*"
 - tapOn: "Items"
-- assertVisible: ".*Preview Notebook.*"
+# The items list reads through the API client and has no offline read path yet
+# (item-api.ts: `item` is not sync-writable, so nothing caches it locally), so
+# offline it shows its error state. The capture records that honestly; the
+# assertion is the list screen's own subtitle, which renders in every state, so
+# a crash or a blank scene still fails here.
+- assertVisible: ".*Everything you buy, sell, store or assemble.*"
 - takeScreenshot: en-light-10-items-offline
 - toggleAirplaneMode
 - tapOn: "Home"

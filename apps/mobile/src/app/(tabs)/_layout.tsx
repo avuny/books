@@ -157,12 +157,15 @@ export default function TabsLayout() {
           name="create"
           options={{
             title: createLabel,
+            // The label is not drawn (the bar clips it under the raised
+            // circle), so the button carries it as its accessibility label:
+            // assistive tech reads it, and the capture flow taps "Create".
             tabBarButton: (props) => (
               <Pressable
                 onPress={() => setSheetVisible(true)}
                 onLongPress={props.onLongPress}
                 testID={props.testID}
-                accessibilityLabel={props['aria-label']}
+                accessibilityLabel={createLabel}
                 accessibilityRole="button"
                 style={props.style}
                 className="items-center justify-center"
