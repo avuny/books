@@ -43,7 +43,8 @@ jobs:
       (github.event.action == 'labeled' && github.event.label.name == 'ui-captures') ||
       ((github.event.action == 'ready_for_review' || github.event.action == 'reopened') &&
       contains(github.event.pull_request.labels.*.name, 'ui-captures'))
-    runs-on: ubuntu-latest
+    # Pinned (#1260): ubuntu-26.04 archives lack the font packages playwright install-deps needs.
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
       # Full history: the coverage step below compares this pull request's routes against its base.
@@ -153,7 +154,8 @@ jobs:
       (github.event.action == 'labeled' && github.event.label.name == 'ui-captures') ||
       ((github.event.action == 'ready_for_review' || github.event.action == 'reopened') &&
       contains(github.event.pull_request.labels.*.name, 'ui-captures'))
-    runs-on: ubuntu-latest
+    # Pinned (#1260): ubuntu-26.04 archives lack the font packages playwright install-deps needs.
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
