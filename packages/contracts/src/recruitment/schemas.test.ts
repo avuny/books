@@ -4,7 +4,7 @@ import {
   ApplicationDtoSchema,
   CreateApplicantSchema,
   CreateApplicationSchema,
-  CreateInterviewFeedbackSchema,
+  SubmitInterviewFeedbackSchema,
   CreateInterviewSchema,
   CreateJobOpeningSchema,
   CreateOfferSchema,
@@ -139,14 +139,14 @@ describe("recruitment schemas", () => {
 
   it("create feedback accepts a score 1-5 and notes (D-REC-22)", () => {
     expect(
-      CreateInterviewFeedbackSchema.parse({ score: 4, notes: "Strong" }).score
+      SubmitInterviewFeedbackSchema.parse({ score: 4, notes: "Strong" }).score
     ).toBe(4)
-    expect(CreateInterviewFeedbackSchema.parse({}).score).toBeUndefined()
+    expect(SubmitInterviewFeedbackSchema.parse({}).score).toBeUndefined()
     expect(
-      CreateInterviewFeedbackSchema.safeParse({ score: 6 }).success
+      SubmitInterviewFeedbackSchema.safeParse({ score: 6 }).success
     ).toBe(false)
     expect(
-      CreateInterviewFeedbackSchema.safeParse({ score: 0 }).success
+      SubmitInterviewFeedbackSchema.safeParse({ score: 0 }).success
     ).toBe(false)
   })
 
