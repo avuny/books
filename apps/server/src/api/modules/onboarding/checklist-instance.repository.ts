@@ -65,7 +65,7 @@ export interface ChecklistInstanceRow {
 const aliveInstance = (orgId: string) =>
   and(eq(hrChecklistInstances.orgId, orgId), isNull(hrChecklistInstances.deletedAt))
 
-export function createChecklistInstanceRepository({ db }: { db: DB }) {
+export function createChecklistInstanceRepository({ db }: { db: DB | Tx }) {
   const exec = (tx?: Tx): DB | Tx => tx ?? db
 
   const transaction = async <T>(fn: (tx: Tx) => Promise<T>): Promise<T> =>

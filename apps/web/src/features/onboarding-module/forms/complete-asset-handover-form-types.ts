@@ -1,10 +1,8 @@
-import type { FieldCopy } from "@workspace/ui/blocks/form"
-
 /** Localized strings for the complete-handover form. */
 export type CompleteAssetHandoverFormCopy = {
   title: string
   description: string
-  note: FieldCopy
+  note: { label: string; placeholder: string }
   submit: string
   submitting: string
 }

@@ -50,7 +50,7 @@ export type FinalSettlementPatch = Partial<
 const aliveSettlement = (orgId: string) =>
   and(eq(hrFinalSettlements.orgId, orgId), isNull(hrFinalSettlements.deletedAt))
 
-export function createFinalSettlementRepository({ db }: { db: DB }) {
+export function createFinalSettlementRepository({ db }: { db: DB | Tx }) {
   const exec = (tx?: Tx): DB | Tx => tx ?? db
 
   const transaction = async <T>(fn: (tx: Tx) => Promise<T>): Promise<T> =>

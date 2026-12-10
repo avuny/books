@@ -1,13 +1,11 @@
-import type { FieldCopy } from "@workspace/ui/blocks/form"
-
 /** Localized strings for the create-instance form. */
 export type ChecklistInstanceFormCopy = {
   title: string
   description: string
-  template: FieldCopy
-  employee: FieldCopy
-  startDate: FieldCopy
-  dueDate: FieldCopy
+  template: { label: string; placeholder: string }
+  employee: { label: string; placeholder: string }
+  startDate: { label: string; placeholder: string }
+  dueDate: { label: string; placeholder: string }
   submit: string
   submitting: string
 }
@@ -16,8 +14,8 @@ export type ChecklistInstanceFormCopy = {
 export type UpdateChecklistInstanceFormCopy = {
   title: string
   description: string
-  dueDate: FieldCopy
-  notes: FieldCopy
+  dueDate: { label: string; placeholder: string }
+  notes: { label: string; placeholder: string }
   submit: string
   submitting: string
 }

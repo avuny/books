@@ -260,7 +260,7 @@ export function createFakeChecklistTemplateRepository(
       const row: HrChecklistTemplate = {
         id: `template-${seq++}`,
         orgId,
-        type: values.type,
+        type: values.type ?? "ONBOARDING",
         nameEn: values.nameEn,
         nameAr: values.nameAr,
         descriptionEn: values.descriptionEn ?? null,
@@ -387,9 +387,9 @@ export function createFakeChecklistTemplateItemRepository(
         titleEn: values.titleEn,
         titleAr: values.titleAr,
         ownerRole: values.ownerRole,
-        dueOffsetDays: values.dueOffsetDays,
-        sortOrder: values.sortOrder,
-        isRequired: values.isRequired,
+        dueOffsetDays: values.dueOffsetDays ?? 0,
+        sortOrder: values.sortOrder ?? 0,
+        isRequired: values.isRequired ?? true,
         createdBy: values.createdBy,
         createdAt: ONBOARDING_TEST_NOW,
         updatedAt: ONBOARDING_TEST_NOW,
@@ -761,8 +761,8 @@ export function createFakeChecklistInstanceItemRepository(
         ownerRole: values.ownerRole,
         assigneeUserId: values.assigneeUserId ?? null,
         dueDate: values.dueDate ?? null,
-        sortOrder: values.sortOrder,
-        isRequired: values.isRequired,
+        sortOrder: values.sortOrder ?? 0,
+        isRequired: values.isRequired ?? true,
         status: values.status ?? "PENDING",
         note: values.note ?? null,
         completedBy: values.completedBy ?? null,
@@ -1234,7 +1234,7 @@ export function createFakeFinalSettlementRepository(
       _tx?: Tx
     ): Promise<number> {
       if (statuses.length === 0) return 0
-      return alive(orgId).filter((r) => statuses.includes(r.status)).length
+      return alive(orgId).filter((r) => statuses.includes(r.status as FinalSettlementStatus)).length
     },
   }
   return Object.assign(repo, { rows })
@@ -1273,15 +1273,15 @@ export function createFakeFinalSettlementLineRepository(
         orgId,
         settlementId: values.settlementId,
         kind: values.kind,
-        sourceType: values.sourceType,
+        sourceType: values.sourceType ?? "MANUAL",
         sourceId: values.sourceId ?? null,
         sourceData: values.sourceData ?? null,
         label: values.label,
         amountMinor: values.amountMinor,
         balanceHalfUnits: values.balanceHalfUnits ?? null,
-        isPayable: values.isPayable,
+        isPayable: values.isPayable ?? true,
         note: values.note ?? null,
-        sortOrder: values.sortOrder,
+        sortOrder: values.sortOrder ?? 0,
         createdBy: values.createdBy,
         createdAt: ONBOARDING_TEST_NOW,
         updatedAt: ONBOARDING_TEST_NOW,

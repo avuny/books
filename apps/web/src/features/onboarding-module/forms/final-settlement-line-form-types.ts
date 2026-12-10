@@ -1,5 +1,3 @@
-import type { FieldCopy } from "@workspace/ui/blocks/form"
-
 import type {
   FinalSettlementLineKind,
   FinalSettlementLineSourceType,
@@ -9,17 +7,17 @@ import type {
 export type FinalSettlementLineFormCopy = {
   title: string
   description: string
-  kind: FieldCopy
+  kind: { label: string; placeholder: string }
   kindOptions: { value: FinalSettlementLineKind; label: string }[]
-  sourceType: FieldCopy
+  sourceType: { label: string; placeholder: string }
   sourceTypeOptions: { value: FinalSettlementLineSourceType; label: string }[]
-  sourceId: FieldCopy
-  label: FieldCopy
-  amountMinor: FieldCopy
-  balanceHalfUnits: FieldCopy
+  sourceId: { label: string; placeholder: string }
+  label: { label: string; placeholder: string }
+  amountMinor: { label: string; placeholder: string }
+  balanceHalfUnits: { label: string; placeholder: string }
   isPayable: { label: string }
-  note: FieldCopy
-  sortOrder: FieldCopy
+  note: { label: string; placeholder: string }
+  sortOrder: { label: string; placeholder: string }
   submit: string
   submitting: string
 }
@@ -28,11 +26,11 @@ export type FinalSettlementLineFormCopy = {
 export type UpdateFinalSettlementLineFormCopy = {
   title: string
   description: string
-  label: FieldCopy
-  amountMinor: FieldCopy
-  balanceHalfUnits: FieldCopy
+  label: { label: string; placeholder: string }
+  amountMinor: { label: string; placeholder: string }
+  balanceHalfUnits: { label: string; placeholder: string }
   isPayable: { label: string }
-  note: FieldCopy
+  note: { label: string; placeholder: string }
   submit: string
   submitting: string
 }

@@ -1,17 +1,15 @@
-import type { FieldCopy } from "@workspace/ui/blocks/form"
-
 import type { ChecklistTemplateType } from "../types.js"
 
 /** Localized strings shared by the create and update template forms. */
 export type ChecklistTemplateFormCopy = {
   title: string
   description: string
-  type: FieldCopy
+  type: { label: string; placeholder: string }
   typeOptions: { value: ChecklistTemplateType; label: string }[]
-  nameEn: FieldCopy
-  nameAr: FieldCopy
-  descriptionEn: FieldCopy
-  descriptionAr: FieldCopy
+  nameEn: { label: string; placeholder: string }
+  nameAr: { label: string; placeholder: string }
+  descriptionEn: { label: string; placeholder: string }
+  descriptionAr: { label: string; placeholder: string }
   isActive: { label: string }
   submit: string
   submitting: string

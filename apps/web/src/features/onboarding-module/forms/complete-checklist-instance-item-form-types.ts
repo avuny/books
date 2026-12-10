@@ -1,10 +1,8 @@
-import type { FieldCopy } from "@workspace/ui/blocks/form"
-
 /** Localized strings for the complete-item form. */
 export type CompleteChecklistInstanceItemFormCopy = {
   title: string
   description: string
-  note: FieldCopy
+  note: { label: string; placeholder: string }
   submit: string
   submitting: string
 }

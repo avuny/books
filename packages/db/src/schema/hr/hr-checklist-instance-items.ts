@@ -57,6 +57,8 @@ const ownerRoleList = sql.raw(
  *  - completed_at is null until the item is COMPLETED.
  *  - completed_by is the user who completed the item (a plain uuid,
  *    no FK), null until completed.
+ *  - created_by is the user who created the item (a plain uuid,
+ *    no FK): the instance creator, set at snapshot time.
  *  - Indexes cover the instance's items (org_id, instance_id,
  *    sort_order) and the my-tasks list (org_id, assignee_user_id,
  *    status).
@@ -84,6 +86,7 @@ export const hrChecklistInstanceItems = pgTable(
         note: text("note"),
         completedBy: uuid("completed_by"),
         completedAt: timestamptz("completed_at"),
+        createdBy: uuid("created_by").notNull(),
         ...timestamps(),
         ...softDelete(),
     },

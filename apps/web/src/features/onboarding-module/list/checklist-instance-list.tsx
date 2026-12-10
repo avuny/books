@@ -111,12 +111,6 @@ export function ChecklistInstanceList({
     }
   }, [isLoading, instances.length, pagination.pageIndex])
 
-  const describeInstance = useCallback(
-    (instance: ChecklistInstanceDto) =>
-      getEmployeeName(instance.employeeId) ?? instance.employeeId,
-    [getEmployeeName],
-  )
-
   /* row actions: view → cancel → edit → delete */
   const getActions = useCallback(
     (instance: ChecklistInstanceDto): RowAction[] => {
@@ -240,8 +234,6 @@ export function ChecklistInstanceList({
       setActionError(parseApiError(e).message || null)
     }
   }
-
-  const confirmPending = deleteMutation.isPending || cancelMutation.isPending
 
   return (
     <div className="flex flex-col gap-4">

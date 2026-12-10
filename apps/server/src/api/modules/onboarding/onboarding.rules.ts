@@ -170,9 +170,13 @@ export function lineSignValid(
  * the per-line D-ONB-4 cap, enforced through the sources port at
  * line creation). The totals definition is a proposal for rotation
  * review (D-ONB-1).
+ *
+ * Callers pass Drizzle rows, whose kind is a plain string (the
+ * column is text, CHECK-constrained to FinalSettlementLineKind);
+ * the helper narrows it for the membership test.
  */
 export function computeSettlementTotals(
-  lines: readonly { kind: FinalSettlementLineKind; amountMinor: string | number }[]
+  lines: readonly { kind: string; amountMinor: string | number }[]
 ): {
   totalEarningsMinor: string
   totalRecoveriesMinor: string
@@ -183,7 +187,7 @@ export function computeSettlementTotals(
   let recoveries = 0n
   for (const line of lines) {
     const amount = BigInt(line.amountMinor)
-    if (EARNING_KINDS.includes(line.kind)) {
+    if (EARNING_KINDS.includes(line.kind as FinalSettlementLineKind)) {
       earnings += amount
     } else {
       recoveries += -amount
