@@ -67,6 +67,8 @@ export type InventoryAdjustmentDetailsViewCopy = {
   noChange: string
   netDifference: string
   pendingPosting: string
+  posted: string
+  notFound: string
   noItems: string
   fields: {
     item: string
@@ -163,7 +165,7 @@ export function InventoryAdjustmentDetailsView({
           role="alert"
           className="rounded-lg border border-destructive/20 bg-destructive/10 p-4 text-sm text-destructive"
         >
-          {errorMessage || "Adjustment not found."}
+          {errorMessage || copy.notFound}
         </div>
       </div>
     )
@@ -465,7 +467,7 @@ export function InventoryAdjustmentDetailsView({
                     className="border-0 bg-emerald-500/10 text-xs text-emerald-600 dark:text-emerald-400"
                   >
                     <CheckCircle2 className="me-1 size-3" />
-                    Posted
+                    {copy.posted}
                   </Badge>
                 )}
               </div>
@@ -493,7 +495,7 @@ export function InventoryAdjustmentDetailsView({
                     className="border-0 bg-emerald-500/10 text-xs text-emerald-600 dark:text-emerald-400"
                   >
                     <CheckCircle2 className="me-1 size-3" />
-                    Posted
+                    {copy.posted}
                   </Badge>
                 )}
               </div>

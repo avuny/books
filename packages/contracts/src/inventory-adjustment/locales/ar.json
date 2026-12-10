@@ -162,6 +162,8 @@
     "noChange": "دون تغيير",
     "netDifference": "صافي الفروق",
     "pendingPosting": "بانتظار التأكيد",
+    "posted": "مُرحّل",
+    "notFound": "لم يتم العثور على التسوية.",
     "noItems": "لا توجد بنود مسجلة في هذه التسوية."
   },
   "pagination": {
