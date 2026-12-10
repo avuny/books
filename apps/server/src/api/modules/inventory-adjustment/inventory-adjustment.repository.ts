@@ -8,6 +8,7 @@ import {
   inventoryItems,
   items,
   journalEntries,
+  stockMovements,
   units,
   users,
   warehouseLocations,
@@ -61,6 +62,11 @@ export const inventoryAdjustmentDetailHeaderSelect = {
   reasonName: sql<string | null>`${inventoryAdjustmentReasons.name}`.as("reason_name"),
   reasonCode: sql<string | null>`${inventoryAdjustmentReasons.code}`.as("reason_code"),
   journalEntryNumber: sql<string | null>`${journalEntries.entryNumber}`.as("journal_entry_number"),
+  // #1198: the posting is named by its source document, type and date, so the detail can print a
+  // label an operator can search instead of the movement's UUID.
+  stockMovementType: sql<string | null>`${stockMovements.type}`.as("stock_movement_type"),
+  stockMovementPostedAt: sql<string | null>`${stockMovements.postedAt}`.as("stock_movement_posted_at"),
+  stockMovementSourceRef: sql<string | null>`${stockMovements.sourceRef}`.as("stock_movement_source_ref"),
   createdByName: sql<string | null>`${createdUsers.name}`.as("created_by_name"),
   confirmedByName: sql<string | null>`${confirmedUsers.name}`.as("confirmed_by_name"),
 }
@@ -174,6 +180,7 @@ export function createInventoryAdjustmentRepository({ db }: { db: DB }): Invento
         .leftJoin(warehouses, eq(inventoryAdjustments.warehouseId, warehouses.id))
         .leftJoin(inventoryAdjustmentReasons, eq(inventoryAdjustments.reasonId, inventoryAdjustmentReasons.id))
         .leftJoin(journalEntries, eq(inventoryAdjustments.journalEntryId, journalEntries.id))
+        .leftJoin(stockMovements, eq(inventoryAdjustments.stockMovementId, stockMovements.id))
         .leftJoin(createdUsers, eq(inventoryAdjustments.createdBy, createdUsers.id))
         .leftJoin(confirmedUsers, eq(inventoryAdjustments.confirmedBy, confirmedUsers.id))
         .where(and(eq(inventoryAdjustments.orgId, orgId), eq(inventoryAdjustments.id, id)))
@@ -204,6 +211,9 @@ export function createInventoryAdjustmentRepository({ db }: { db: DB }): Invento
         reasonName: header.reasonName ?? null,
         reasonCode: header.reasonCode ?? null,
         journalEntryNumber: header.journalEntryNumber ?? null,
+        stockMovementType: header.stockMovementType ?? null,
+        stockMovementPostedAt: header.stockMovementPostedAt ?? null,
+        stockMovementSourceRef: header.stockMovementSourceRef ?? null,
         createdByName: header.createdByName ?? null,
         confirmedByName: header.confirmedByName ?? null,
       }
