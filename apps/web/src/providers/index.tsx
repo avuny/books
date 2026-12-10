@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { RouterProvider, createRouter } from "@tanstack/react-router"
 
 import { LanguageProvider } from "@/providers/langauge-provider"
+import { UiLabelsBridge } from "@/providers/ui-labels-bridge"
 import { routeTree } from "@/routeTree.gen"
 import type { AppRoutePath } from "@/routes/types"
 
@@ -51,15 +52,17 @@ export function AppProviders() {
   return (
     <QueryClientProvider client={queryClient}>
       <LanguageProvider>
-        <ThemeProvider>
-          <SelectedOrganizationContextProvider>
-            <AppRouterProvider router={appRouter}>
-              <RouterProvider router={router} />
-            </AppRouterProvider>
+        <UiLabelsBridge>
+          <ThemeProvider>
+            <SelectedOrganizationContextProvider>
+              <AppRouterProvider router={appRouter}>
+                <RouterProvider router={router} />
+              </AppRouterProvider>
 
-            <Toaster />
-          </SelectedOrganizationContextProvider>
-        </ThemeProvider>
+              <Toaster />
+            </SelectedOrganizationContextProvider>
+          </ThemeProvider>
+        </UiLabelsBridge>
       </LanguageProvider>
     </QueryClientProvider>
   )

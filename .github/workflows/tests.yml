@@ -91,7 +91,7 @@ jobs:
       # tested rather than trusted. This reads the workflow file and runs its
       # script against a stubbed client: no network, no token, and no copy of the
       # rules to drift from the real ones (#1076).
-      - run: node --test .github/scripts/merge-gate.test.mjs .github/scripts/web-unit-ci.test.mjs
+      - run: node --test .github/scripts/merge-gate.test.mjs .github/scripts/web-unit-ci.test.mjs .github/scripts/ci-watchdog.test.mjs
 
   schema-drift:
     name: Migrations match the schema

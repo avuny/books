@@ -8,6 +8,7 @@ import {
 } from "@avuny/contracts/entitlement"
 import {
   organizationActivityLogs,
+  organizationEntitlements,
   organizationFeatures,
   organizations,
   planEntitlements,
@@ -16,6 +17,8 @@ import {
   sql,
   subscriptions,
   warehouses,
+  type Database,
+  type Tx,
 } from "@avuny/db"
 import { recomputeEntitlements } from "@avuny/entitlements"
 import {
@@ -74,9 +77,31 @@ describe("syncSystemPlans (real database)", () => {
         )
       )
 
+  /**
+   * A connection or a transaction on it. The flag these helpers change is one global row that every
+   * organization in the database resolves through, so a test that changes it runs on a transaction
+   * and rolls it back: a committed window would let a parallel file in this shard create an
+   * organization with no plan at all (#1217).
+   */
+  type Handle = Database | Tx
+  const q = (h: Handle) => h as Database
+
+  /** Runs `fn` on a transaction and rolls it back, so a global row change never leaves this file. */
+  const withRollback = async (fn: (tx: Tx) => Promise<void>) => {
+    const sentinel = new Error("rollback")
+    try {
+      await db.transaction(async (tx) => {
+        await fn(tx)
+        throw sentinel
+      })
+    } catch (err) {
+      if (err !== sentinel) throw err
+    }
+  }
+
   /** Plans that carry `metadata.defaultForNewOrgs`, as the recompute reads it. */
-  const flaggedPlans = async () => {
-    const all = await db.select().from(plans)
+  const flaggedPlans = async (h: Handle = db) => {
+    const all = await q(h).select().from(plans)
     return all
       .filter(
         (p) =>
@@ -87,13 +112,13 @@ describe("syncSystemPlans (real database)", () => {
       .sort()
   }
 
-  const clearDefaultFlag = () =>
-    db
+  const clearDefaultFlag = (h: Handle = db) =>
+    q(h)
       .update(plans)
       .set({ metadata: sql`${plans.metadata} - 'defaultForNewOrgs'` })
 
-  const flagPlan = (code: string) =>
-    db
+  const flagPlan = (code: string, h: Handle = db) =>
+    q(h)
       .update(plans)
       .set({
         metadata: sql`${plans.metadata} || '{"defaultForNewOrgs": true}'::jsonb`,
@@ -375,38 +400,69 @@ describe("syncSystemPlans (real database)", () => {
   })
 
   it("restores the default plan flag when no plan carries it (#1039)", async () => {
-    await clearDefaultFlag()
-    // An old timestamp, so the assertion below proves the repair moves it rather than reading
-    // whatever the row happened to carry.
-    await db
-      .update(plans)
-      .set({ updatedAt: new Date("2020-01-01T00:00:00Z") })
-      .where(eq(plans.code, "free"))
-    expect(await flaggedPlans()).toEqual([])
+    await withRollback(async (tx) => {
+      await clearDefaultFlag(tx)
+      // An old timestamp, so the assertion below proves the repair moves it rather than reading
+      // whatever the row happened to carry.
+      await tx
+        .update(plans)
+        .set({ updatedAt: new Date("2020-01-01T00:00:00Z") })
+        .where(eq(plans.code, "free"))
+      expect(await flaggedPlans(tx)).toEqual([])
 
-    expect(await backfillDefaultPlan(db)).toEqual({ repaired: "free" })
-    expect(await flaggedPlans()).toEqual(["free"])
-    const [repaired] = await db.select().from(plans).where(eq(plans.code, "free"))
-    expect(repaired!.updatedAt.getTime()).toBeGreaterThan(
-      Date.parse("2021-01-01T00:00:00Z")
-    )
+      expect(await backfillDefaultPlan(tx)).toEqual({ repaired: "free" })
+      expect(await flaggedPlans(tx)).toEqual(["free"])
+      const [repaired] = await tx
+        .select()
+        .from(plans)
+        .where(eq(plans.code, "free"))
+      expect(repaired!.updatedAt.getTime()).toBeGreaterThan(
+        Date.parse("2021-01-01T00:00:00Z")
+      )
 
-    // Idempotent: the next deploy finds the flag and changes nothing.
-    expect(await backfillDefaultPlan(db)).toEqual({ repaired: null })
-    expect(await flaggedPlans()).toEqual(["free"])
+      // Idempotent: the next deploy finds the flag and changes nothing.
+      expect(await backfillDefaultPlan(tx)).toEqual({ repaired: null })
+      expect(await flaggedPlans(tx)).toEqual(["free"])
+    })
   })
 
   it("does not move a default an admin set on another plan (#1039)", async () => {
-    await clearDefaultFlag()
-    await flagPlan("pro")
-    expect(await flaggedPlans()).toEqual(["pro"])
+    await withRollback(async (tx) => {
+      await clearDefaultFlag(tx)
+      await flagPlan("pro", tx)
+      expect(await flaggedPlans(tx)).toEqual(["pro"])
 
-    expect(await backfillDefaultPlan(db)).toEqual({ repaired: null })
-    expect(await flaggedPlans()).toEqual(["pro"])
-
-    // Put the catalog default back for the rest of the suite.
-    await clearDefaultFlag()
-    await flagPlan("free")
+      expect(await backfillDefaultPlan(tx)).toEqual({ repaired: null })
+      expect(await flaggedPlans(tx)).toEqual(["pro"])
+    })
+    // The rollback above is what puts the catalog default back, so the rest of the suite is
+    // untouched; this reads it back from the pool to prove it.
     expect(await flaggedPlans()).toEqual(["free"])
+  })
+
+  // A parallel file in this shard creates organizations while this file clears the global default
+  // plan flag. If that clear is committed, an organization created inside the window resolves with
+  // no plan at all, its snapshot is stored with no limits, and its first purchase order is refused
+  // with PURCHASE_ORDER_LIMIT_REACHED (#1217). The API reads on its own connection, so the test
+  // reads the stored snapshot from the pool rather than through the mutation.
+  it("keeps the default plan visible to a second connection while the flag is cleared (#1217)", async () => {
+    await withRollback(async (tx) => {
+      await clearDefaultFlag(tx)
+      expect(await flaggedPlans(tx)).toEqual([])
+      // The API reads on its own connection, which is exactly the case that broke: it must still
+      // resolve the default plan while this transaction has the flag cleared.
+      const { org } = await createUserWithOrganization(app)
+      const [row] = await db
+        .select({ resolved: organizationEntitlements.resolved })
+        .from(organizationEntitlements)
+        .where(eq(organizationEntitlements.orgId, org.id))
+      const limits =
+        (row?.resolved as { limits?: Record<string, number> } | undefined)
+          ?.limits ?? {}
+      expect(
+        limits["limit.purchase_orders_per_month"],
+        "an organization created while the flag is cleared is stored with no purchase-order limit, so its first purchase order is refused"
+      ).toBeGreaterThan(0)
+    })
   })
 })

@@ -195,6 +195,25 @@ describe("workspace routes (integration)", { timeout: 120_000 }, () => {
     expect(destinations[0]!.permissionKeys).toEqual(["read:item"])
   })
 
+  it("answers on the path the client calls, and on no other prefix", async () => {
+    const org = await entitledOrg()
+    const seeded = await seedApplication("General Business")
+    await assign(org.id, seeded, true)
+    const member = await memberWithRole(org.id, [
+      { key: "access:mode", resourceId: seeded.modeId },
+    ])
+
+    // #1142: this is the path the generated client builds, from the /organizations mount plus the
+    // route's own "/{orgId}/workspace".
+    const real = await member.api.get<ModeWorkspaceResponse>(base(org.id))
+    expectOk(real, 200)
+
+    // The prefix a reader would guess from the module's name is not mounted. If this ever answers,
+    // the workspace screen is reachable by two paths and the ambiguity is back.
+    const phantom = await member.api.get(`/workspace/${org.id}/workspace`)
+    expect(phantom.status, JSON.stringify(phantom.body)).toBe(404)
+  })
+
   it("never lists a mode the member cannot access, and leaks no destination without it", async () => {
     const org = await entitledOrg()
     const seeded = await seedApplication("General Business")

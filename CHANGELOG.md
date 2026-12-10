@@ -28,7 +28,7 @@
 ### Fixed
 
 - Sales-receipt and POS compensation now surface reversal failures (#973): a failed invoice reversal is reported instead of claiming the invoice was reversed, and a POS sale is never marked COMPENSATED while a posted document could not be reversed.
-
+- Item form validation messages now render in the user's language (#1176, item module only): the 19 messages the create/edit item forms can surface are `validation.*` keys in the item locale files, in English and Arabic, instead of English literals and zod defaults. English wording is unchanged.
 - Tax liability settlement is now a documented interim process (#975): until a guided settlement event exists, `OUTPUT_TAX` / `WITHHOLDING_TAX_PAYABLE` balances are cleared by manual journal, one entry per tax type, period and payment, with the money leg on the actual cash/bank account selected and the method and reference recorded in the entry description.
 - Partial supplier credits of one bill line now round tax cumulatively (#964): credits of 33/33/34 on net 100 / tax 14 reverse 5+4+5 instead of 5+5+5, and a credit after an over-credit carries a negative tax line reversing the excess so credits tie back to the original document's tax.
 - Sign-in uses less CPU: default bcrypt cost is 10 (was 12), and a successful sign-in moves an older higher-cost hash to the current cost. Existing hashes still verify. Prod showed intermittent Cloudflare error 1102 (Worker CPU limit) on sign-in.

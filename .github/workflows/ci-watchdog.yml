@@ -1,0 +1,38 @@
+name: CI watchdog
+
+# #1199: on 2026-12-09 pull_request events silently started no runs for
+# several heads (b6d41a90 on #1196, 0ad4a96c on #1188). tests.yml and
+# merge-gate.yml have no paths/branches filter that can exclude a PR diff,
+# and a scratch reproduction (#1212) fired normally, so this was event
+# delivery, not trigger config. This watchdog is the mitigation: an open PR
+# head with no Tests/Merge-gate run is a defect, not a wait — dispatch both
+# and say so on the PR instead of letting the fleet read silence as CI.
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: ci-watchdog
+  cancel-in-progress: true
+
+permissions:
+  actions: write
+  pull-requests: write
+  issues: write
+  contents: read
+
+jobs:
+  watchdog:
+    name: Dispatch CI for PR heads with no runs
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node .github/scripts/ci-watchdog.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}

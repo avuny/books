@@ -70,8 +70,18 @@ describe("statement validation for mode access", () => {
     expect(findInvalidStatement([denyMode("pos")])).toBeNull()
   })
 
-  it("rejects an unknown mode ID", () => {
-    expect(findInvalidStatement([allowMode("nope")])).toEqual({
+  it("rejects an unknown mode ID against the organization's catalog", () => {
+    // #1192: the valid set is the organization's modes, passed in by the caller that loaded them.
+    expect(findInvalidStatement([allowMode("nope")], { knownModeIds: MODE_IDS })).toEqual({
+      index: 0,
+      reason: "unknown_mode",
+    })
+    // A mode the build has never heard of is valid for the organization that has it.
+    expect(findInvalidStatement([allowMode("nope")], { knownModeIds: ["nope"] })).toBeNull()
+  })
+
+  it("rejects a malformed mode ID when the caller passes no catalog", () => {
+    expect(findInvalidStatement([allowMode("Not A Mode")])).toEqual({
       index: 0,
       reason: "unknown_mode",
     })
@@ -270,14 +280,14 @@ describe("role editor helpers (P2-05, P2-07)", () => {
     ).toBe(false)
   })
 
-  it("has one row per registered mode, in registry order", () => {
-    const rows = modeAccessRows(statements(allowMode("sales")))
+  it("has one row per mode the organization offers, in catalog order", () => {
+    const rows = modeAccessRows(statements(allowMode("sales")), APP_MODES)
     expect(rows.map((r) => r.modeId)).toEqual(APP_MODES.map((m) => m.id))
     expect(rows.find((r) => r.modeId === "sales")!.state).toBe("allow")
   })
 
   it("warns when a role opens a mode whose pages it could not open anyway", () => {
-    const warnings = modeAccessWarnings(statements(allowMode("inventory")))
+    const warnings = modeAccessWarnings(statements(allowMode("inventory")), APP_MODES)
     expect(warnings).toContainEqual({
       code: "mode_without_destination",
       modeId: "inventory",
@@ -291,7 +301,8 @@ describe("role editor helpers (P2-05, P2-07)", () => {
         resource: "item",
         action: "read",
         resourceId: "*",
-      })
+      }),
+      APP_MODES
     )
     expect(warnings).toEqual([])
   })
@@ -303,7 +314,8 @@ describe("role editor helpers (P2-05, P2-07)", () => {
         resource: "item",
         action: "read",
         resourceId: "*",
-      })
+      }),
+      APP_MODES
     )
     expect(warnings).toContainEqual({
       code: "permission_without_mode",

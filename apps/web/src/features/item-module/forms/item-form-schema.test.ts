@@ -1,14 +1,52 @@
 import { describe, expect, it } from "vitest"
 
+import { itemTranslationsAr, itemTranslationsEn } from "@avuny/contracts/item"
+
 import type { ItemDto } from "../types"
 import {
-  CreateItemFormSchema,
-  UpdateItemFormSchema,
+  createItemFormSchema,
   getCreateItemDefaults,
   getUpdateItemDefaults,
   toCreateItemInput,
   toUpdateItemInput,
+  updateItemFormSchema,
+  type ItemFormValidationStrings,
 } from "./item-form-schema"
+
+/** The locale files are the source of the messages, never literals here. */
+const EN: ItemFormValidationStrings = itemTranslationsEn.validation
+const AR: ItemFormValidationStrings = itemTranslationsAr.validation
+
+/**
+ * Distinct sentinels: if any message surfaces that is not one of these, it
+ * is a zod default (or a leftover literal) leaking through, and the test
+ * below fails. A schema built with these strings must surface only these.
+ */
+const SENTINEL: ItemFormValidationStrings = {
+  invalidNumber: "SENTINEL_INVALID_NUMBER",
+  chooseCategory: "SENTINEL_CHOOSE_CATEGORY",
+  batchRequiresInventory: "SENTINEL_BATCH_REQUIRES_INVENTORY",
+  expiryRequiresInventory: "SENTINEL_EXPIRY_REQUIRES_INVENTORY",
+  shelfLifePair: "SENTINEL_SHELF_LIFE_PAIR",
+  chooseUnitCollection: "SENTINEL_CHOOSE_UNIT_COLLECTION",
+  openingStockLocationAndQuantity:
+    "SENTINEL_OPENING_STOCK_LOCATION_AND_QUANTITY",
+  openingStockManufactureDate: "SENTINEL_OPENING_STOCK_MANUFACTURE_DATE",
+  nameTooShort: "SENTINEL_NAME_TOO_SHORT",
+  nameTooLong: "SENTINEL_NAME_TOO_LONG",
+  descriptionTooLong: "SENTINEL_DESCRIPTION_TOO_LONG",
+  skuTooLong: "SENTINEL_SKU_TOO_LONG",
+  barcodeTooLong: "SENTINEL_BARCODE_TOO_LONG",
+  invalidUuid: "SENTINEL_INVALID_UUID",
+  shelfLifeValueNotNumber: "SENTINEL_SHELF_LIFE_VALUE_NOT_NUMBER",
+  shelfLifeValueNotPositive: "SENTINEL_SHELF_LIFE_VALUE_NOT_POSITIVE",
+  shelfLifeValueNotInteger: "SENTINEL_SHELF_LIFE_VALUE_NOT_INTEGER",
+  shelfLifeUnitInvalid: "SENTINEL_SHELF_LIFE_UNIT_INVALID",
+  valuationMethodInvalid: "SENTINEL_VALUATION_METHOD_INVALID",
+}
+
+const CreateItemFormSchema = createItemFormSchema(EN)
+const UpdateItemFormSchema = updateItemFormSchema(EN)
 
 const uuid = (n: number) => `a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a0${n}`
 const filled = {
@@ -66,7 +104,7 @@ describe("CreateItemFormSchema category (audit B8)", () => {
     expect(result.success).toBe(false)
     if (!result.success) {
       const issue = result.error.issues.find((i) => i.path[0] === "categoryId")
-      expect(issue?.message).toBe("Choose a category")
+      expect(issue?.message).toBe(EN.chooseCategory)
     }
   })
 })
@@ -95,7 +133,7 @@ describe("CreateItemFormSchema", () => {
     expect(result.success).toBe(false)
     if (!result.success) {
       const issue = result.error.issues.find(
-        (i) => i.message === "Choose a unit collection to continue"
+        (i) => i.message === EN.chooseUnitCollection
       )
       // `baseUnitId` has no control in the create dialog, so a message on it renders nowhere.
       expect(issue?.path).toEqual(["unitCollectionId"])
@@ -113,11 +151,23 @@ describe("CreateItemFormSchema", () => {
   })
 
   it("expiry tracking only needs inventory tracking (batches are implied)", () => {
-    const base = { ...filled, baseUnitId: uuid(2), isInventoryTracked: true, isBatchTracked: false, isExpiryTracked: true }
+    const base = {
+      ...filled,
+      baseUnitId: uuid(2),
+      isInventoryTracked: true,
+      isBatchTracked: false,
+      isExpiryTracked: true,
+    }
     const res = CreateItemFormSchema.safeParse(base)
     expect(res.success).toBe(true)
-    if (res.success) expect(toCreateItemInput(res.data, { currencyDigits: 2 }).isBatchTracked).toBe(true)
-    expect(CreateItemFormSchema.safeParse({ ...base, isInventoryTracked: false }).success).toBe(false)
+    if (res.success)
+      expect(
+        toCreateItemInput(res.data, { currencyDigits: 2 }).isBatchTracked
+      ).toBe(true)
+    expect(
+      CreateItemFormSchema.safeParse({ ...base, isInventoryTracked: false })
+        .success
+    ).toBe(false)
   })
 
   it("reorder point: blank or a numeric(18, 6) string", () => {
@@ -164,13 +214,24 @@ describe("form values -> API input", () => {
       ...filled,
       baseUnitId: uuid(2),
       openingStockLines: [
-        { locationId: uuid(5), quantity: "50", manufacturedOn: "", postedAt: "2026-11-15" },
+        {
+          locationId: uuid(5),
+          quantity: "50",
+          manufacturedOn: "",
+          postedAt: "2026-11-15",
+        },
         { locationId: uuid(5), quantity: "7", manufacturedOn: "" },
       ],
     })
     const input = toCreateItemInput(values, { currencyDigits: 2 })
     expect(input.openingStock?.lines).toEqual([
-      { locationId: uuid(5), quantity: "50", cost: null, manufacturedOn: null, postedAt: "2026-11-15" },
+      {
+        locationId: uuid(5),
+        quantity: "50",
+        cost: null,
+        manufacturedOn: null,
+        postedAt: "2026-11-15",
+      },
       { locationId: uuid(5), quantity: "7", cost: null, manufacturedOn: null },
     ])
     expect(input.openingStock).not.toHaveProperty("postedAt")
@@ -186,9 +247,9 @@ describe("form values -> API input", () => {
       ],
     })
     // Item cost/selling prices stay MAJOR at the API (only opening-stock cost is minor).
-    expect(toCreateItemInput(values, { currencyDigits: 2 }).unitPrices).toEqual([
-      { unitId: uuid(7), costPrice: "900", sellingPrice: null },
-    ])
+    expect(toCreateItemInput(values, { currencyDigits: 2 }).unitPrices).toEqual(
+      [{ unitId: uuid(7), costPrice: "900", sellingPrice: null }]
+    )
   })
 
   it("create: a line cost defaults to its unit's cost price; unitId is omitted for the base unit", () => {
@@ -198,13 +259,32 @@ describe("form values -> API input", () => {
       costPrice: "1",
       unitPrices: [{ unitId: uuid(7), costPrice: "900", sellingPrice: "" }],
       openingStockLines: [
-        { locationId: uuid(5), quantity: "2", unitId: uuid(7), manufacturedOn: "" },
-        { locationId: uuid(5), quantity: "3", unitId: uuid(2), manufacturedOn: "" },
-        { locationId: uuid(5), quantity: "4", unitId: uuid(7), cost: "850", manufacturedOn: "" },
+        {
+          locationId: uuid(5),
+          quantity: "2",
+          unitId: uuid(7),
+          manufacturedOn: "",
+        },
+        {
+          locationId: uuid(5),
+          quantity: "3",
+          unitId: uuid(2),
+          manufacturedOn: "",
+        },
+        {
+          locationId: uuid(5),
+          quantity: "4",
+          unitId: uuid(7),
+          cost: "850",
+          manufacturedOn: "",
+        },
       ],
     })
     // Opening-stock cost is MINOR: typed and defaulted costs are converted with the currency exponent.
-    const lines = toCreateItemInput(values, { baseUnitId: uuid(2), currencyDigits: 2 }).openingStock?.lines
+    const lines = toCreateItemInput(values, {
+      baseUnitId: uuid(2),
+      currencyDigits: 2,
+    }).openingStock?.lines
     expect(lines?.map((l) => [l.unitId, l.cost])).toEqual([
       [uuid(7), "90000"],
       [undefined, "100"],
@@ -241,21 +321,37 @@ describe("form values -> API input", () => {
       ...filled,
       baseUnitId: uuid(2),
       openingStockLines: [
-        { locationId: uuid(5), quantity: "1", cost: "12.50", manufacturedOn: "" },
+        {
+          locationId: uuid(5),
+          quantity: "1",
+          cost: "12.50",
+          manufacturedOn: "",
+        },
         { locationId: uuid(5), quantity: "1", cost: "5", manufacturedOn: "" },
-        { locationId: uuid(5), quantity: "1", cost: "0.123456", manufacturedOn: "" },
+        {
+          locationId: uuid(5),
+          quantity: "1",
+          cost: "0.123456",
+          manufacturedOn: "",
+        },
       ],
     })
     expect(
-      toCreateItemInput(values, { currencyDigits: 2 }).openingStock?.lines.map((l) => l.cost)
+      toCreateItemInput(values, { currencyDigits: 2 }).openingStock?.lines.map(
+        (l) => l.cost
+      )
     ).toEqual(["1250", "500", "12.3456"])
     // Zero-exponent currency (e.g. JPY): the cost is already minor, no shift.
     expect(
-      toCreateItemInput(values, { currencyDigits: 0 }).openingStock?.lines.map((l) => l.cost)
+      toCreateItemInput(values, { currencyDigits: 0 }).openingStock?.lines.map(
+        (l) => l.cost
+      )
     ).toEqual(["12.50", "5", "0.123456"])
     // Three-exponent currency (e.g. KWD).
     expect(
-      toCreateItemInput(values, { currencyDigits: 3 }).openingStock?.lines.map((l) => l.cost)
+      toCreateItemInput(values, { currencyDigits: 3 }).openingStock?.lines.map(
+        (l) => l.cost
+      )
     ).toEqual(["12500", "5000", "123.456"])
   })
 
@@ -375,5 +471,251 @@ describe("form values -> API input", () => {
       reorderPoint: "",
     })
     expect(toUpdateItemInput(values, item).reorderPoint).toBeNull()
+  })
+})
+
+/* ---------- validation messages come from the injected strings ---------- */
+
+function issueMessages(
+  schema: ReturnType<typeof createItemFormSchema>,
+  input: unknown
+): string[] {
+  const result = schema.safeParse(input)
+  if (result.success) return []
+  return result.error.issues.map((issue) => issue.message)
+}
+
+function messageAt(
+  schema: ReturnType<typeof createItemFormSchema>,
+  input: unknown,
+  path: string
+): string | undefined {
+  const result = schema.safeParse(input)
+  if (result.success) return undefined
+  return result.error.issues.find((issue) => issue.path.join(".") === path)
+    ?.message
+}
+
+describe("item form validation messages (#1176)", () => {
+  it("surfaces only the injected strings, never a zod default, for every reachable failure", () => {
+    const schema = createItemFormSchema(SENTINEL)
+    const allowed = new Set(Object.values(SENTINEL))
+    // Every case the form can actually produce: the form's defaults always
+    // supply every field with the right type, so a missing/wrong-typed field
+    // (zod invalid_type) is not in this battery — it cannot surface in the app.
+    const cases: Record<string, unknown>[] = [
+      { ...filled, baseUnitId: uuid(2), name: "" },
+      { ...filled, baseUnitId: uuid(2), name: "x".repeat(201) },
+      { ...filled, baseUnitId: uuid(2), description: "x".repeat(2001) },
+      { ...filled, baseUnitId: uuid(2), sku: "x".repeat(101) },
+      { ...filled, baseUnitId: uuid(2), barcode: "1".repeat(65) },
+      { ...filled, baseUnitId: uuid(2), categoryId: "" },
+      { ...filled, baseUnitId: uuid(2), categoryId: "not-a-uuid" },
+      { ...filled, baseUnitId: "not-a-uuid" },
+      { ...filled, baseUnitId: "", unitCollectionId: "not-a-uuid" },
+      { ...filled, baseUnitId: uuid(2), defaultShelfLifeValue: "abc" },
+      { ...filled, baseUnitId: uuid(2), defaultShelfLifeValue: 0 },
+      { ...filled, baseUnitId: uuid(2), defaultShelfLifeValue: -1 },
+      { ...filled, baseUnitId: uuid(2), defaultShelfLifeValue: 1.5 },
+      { ...filled, baseUnitId: uuid(2), defaultShelfLifeUnit: "WEEK" },
+      { ...filled, baseUnitId: uuid(2), inventoryValuationMethod: "lifo" },
+      { ...filled, baseUnitId: uuid(2), reorderPoint: "abc" },
+      { ...filled, baseUnitId: uuid(2), costPrice: "1e3" },
+      { ...filled, baseUnitId: uuid(2), sellingPrice: "12.34.56" },
+      {
+        ...filled,
+        baseUnitId: uuid(2),
+        unitPrices: [{ unitId: "bad", costPrice: "abc", sellingPrice: "xyz" }],
+      },
+      {
+        ...filled,
+        baseUnitId: uuid(2),
+        openingStockLines: [
+          {
+            locationId: "bad",
+            unitId: "bad",
+            quantity: "abc",
+            cost: "xyz",
+          },
+        ],
+      },
+      {
+        ...filled,
+        baseUnitId: uuid(2),
+        openingStockLines: [{ locationId: uuid(5), quantity: "" }],
+      },
+      {
+        ...filled,
+        baseUnitId: uuid(2),
+        openingStockLines: [{ locationId: "", quantity: "5" }],
+      },
+      {
+        ...filled,
+        baseUnitId: uuid(2),
+        isExpiryTracked: true,
+        openingStockLines: [
+          { locationId: uuid(5), quantity: "5", manufacturedOn: "" },
+        ],
+      },
+      {
+        ...filled,
+        baseUnitId: uuid(2),
+        isInventoryTracked: false,
+        isBatchTracked: true,
+      },
+      {
+        ...filled,
+        baseUnitId: uuid(2),
+        isInventoryTracked: false,
+        isExpiryTracked: true,
+      },
+      { ...filled, baseUnitId: uuid(2), defaultShelfLifeValue: 12 },
+      { ...filled, baseUnitId: uuid(2), defaultShelfLifeUnit: "MONTH" },
+      { ...filled, baseUnitId: "" },
+      { ...filled, baseUnitId: uuid(2), unitCollectionId: uuid(3) },
+    ]
+    for (const input of cases) {
+      const messages = issueMessages(schema, input)
+      expect(messages.length, JSON.stringify(input)).toBeGreaterThan(0)
+      for (const message of messages) {
+        expect(allowed.has(message), message).toBe(true)
+      }
+    }
+  })
+
+  it("surfaces the Arabic strings when built with the Arabic locale", () => {
+    const schema = createItemFormSchema(AR)
+    const valid = { ...filled, baseUnitId: uuid(2) }
+    expect(messageAt(schema, { ...valid, categoryId: "" }, "categoryId")).toBe(
+      AR.chooseCategory
+    )
+    expect(
+      messageAt(schema, { ...valid, reorderPoint: "abc" }, "reorderPoint")
+    ).toBe(AR.invalidNumber)
+    expect(
+      messageAt(
+        schema,
+        { ...valid, isInventoryTracked: false, isBatchTracked: true },
+        "isBatchTracked"
+      )
+    ).toBe(AR.batchRequiresInventory)
+    expect(
+      messageAt(
+        schema,
+        { ...valid, isInventoryTracked: false, isExpiryTracked: true },
+        "isExpiryTracked"
+      )
+    ).toBe(AR.expiryRequiresInventory)
+    expect(
+      messageAt(
+        schema,
+        { ...valid, defaultShelfLifeValue: 12 },
+        "defaultShelfLifeUnit"
+      )
+    ).toBe(AR.shelfLifePair)
+    expect(
+      messageAt(
+        schema,
+        { ...valid, defaultShelfLifeValue: 0 },
+        "defaultShelfLifeValue"
+      )
+    ).toBe(AR.shelfLifeValueNotPositive)
+    expect(
+      messageAt(
+        schema,
+        { ...valid, defaultShelfLifeValue: 1.5 },
+        "defaultShelfLifeValue"
+      )
+    ).toBe(AR.shelfLifeValueNotInteger)
+    expect(
+      messageAt(
+        schema,
+        { ...valid, defaultShelfLifeValue: "abc" },
+        "defaultShelfLifeValue"
+      )
+    ).toBe(AR.shelfLifeValueNotNumber)
+    expect(messageAt(schema, { ...valid, name: "" }, "name")).toBe(
+      AR.nameTooShort
+    )
+    expect(
+      messageAt(
+        schema,
+        {
+          ...valid,
+          isExpiryTracked: true,
+          openingStockLines: [
+            { locationId: uuid(5), quantity: "5", manufacturedOn: "" },
+          ],
+        },
+        "openingStockLines"
+      )
+    ).toBe(AR.openingStockManufactureDate)
+  })
+
+  it("surfaces the English strings when built with the English locale", () => {
+    const schema = createItemFormSchema(EN)
+    const valid = { ...filled, baseUnitId: uuid(2) }
+    expect(messageAt(schema, { ...valid, name: "x".repeat(201) }, "name")).toBe(
+      EN.nameTooLong
+    )
+    expect(
+      messageAt(
+        schema,
+        { ...valid, defaultShelfLifeUnit: "WEEK" },
+        "defaultShelfLifeUnit"
+      )
+    ).toBe(EN.shelfLifeUnitInvalid)
+    expect(
+      messageAt(
+        schema,
+        { ...valid, inventoryValuationMethod: "lifo" },
+        "inventoryValuationMethod"
+      )
+    ).toBe(EN.valuationMethodInvalid)
+  })
+
+  it("new-locale shape: a dictionary with the same keys needs no schema or component change", () => {
+    // A future German dictionary, in-memory only: same key set as English,
+    // different values. Nothing in the schema or the forms is touched.
+    const DE: ItemFormValidationStrings = {
+      invalidNumber: "Ungültige Zahl",
+      chooseCategory: "Kategorie wählen",
+      batchRequiresInventory: "Chargenverfolgung erfordert Bestandserfassung",
+      expiryRequiresInventory: "Verfallsverfolgung erfordert Bestandserfassung",
+      shelfLifePair:
+        "Haltbarkeitswert und Einheit müssen beide angegeben oder beide leer sein",
+      chooseUnitCollection: "Wählen Sie eine Einheitensammlung",
+      openingStockLocationAndQuantity:
+        "Ort und Menge sind für jede Zeile erforderlich",
+      openingStockManufactureDate:
+        "Herstellungsdatum ist für jede Zeile erforderlich, wenn die Verfallsverfolgung aktiviert ist",
+      nameTooShort: "Name ist erforderlich",
+      nameTooLong: "Name darf höchstens 200 Zeichen haben",
+      descriptionTooLong: "Beschreibung darf höchstens 2000 Zeichen haben",
+      skuTooLong: "SKU darf höchstens 100 Zeichen haben",
+      barcodeTooLong: "Barcode darf höchstens 64 Zeichen haben",
+      invalidUuid: "Ungültige Kennung",
+      shelfLifeValueNotNumber: "Geben Sie eine Zahl für die Haltbarkeit ein",
+      shelfLifeValueNotPositive: "Haltbarkeit muss größer als 0 sein",
+      shelfLifeValueNotInteger: "Haltbarkeit muss eine ganze Zahl sein",
+      shelfLifeUnitInvalid: "Ungültige Haltbarkeitseinheit",
+      valuationMethodInvalid: "Ungültige Bewertungsmethode",
+    }
+    expect(Object.keys(DE).sort()).toEqual(Object.keys(EN).sort())
+    const schema = createItemFormSchema(DE)
+    expect(
+      messageAt(
+        schema,
+        { ...filled, baseUnitId: uuid(2), categoryId: "" },
+        "categoryId"
+      )
+    ).toBe("Kategorie wählen")
+    expect(
+      messageAt(
+        schema,
+        { ...filled, baseUnitId: uuid(2), reorderPoint: "abc" },
+        "reorderPoint"
+      )
+    ).toBe("Ungültige Zahl")
   })
 })

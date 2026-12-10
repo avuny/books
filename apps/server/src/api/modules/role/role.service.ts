@@ -1,7 +1,9 @@
 import {
+  catalogModeIds,
   findInvalidStatement,
   grantsAll,
   PERMISSION_CATALOG,
+  REGISTERED_MODE_IDS,
   ActivityLogAction,
   ROLE_AUDIT_EVENTS,
   type MemberRolesDto,
@@ -19,6 +21,7 @@ import {
   roleOptionCursorSchema,
 } from "@avuny/contracts"
 import { decodeCursor, fail, ok, toCursorPage, type Result } from "@avuny/utils"
+import { logger } from "@avuny/logger"
 import { RoleErrorCode, type RoleErrorCode as Code } from "./role.errors.js"
 import { toMemberRolesDto, toRoleDto, toRoleListItemDto } from "./role.mapper.js"
 import type {
@@ -30,6 +33,17 @@ import type {
   RoleServiceDeps,
 } from "./role.types.js"
 import { DummyActivityLog, DummyPlanFeatures } from "./testing.js"
+import {
+  emptyOrganizationModeCatalogSource,
+  type OrganizationModeCatalog,
+  type OrganizationModeCatalogSource,
+} from "../shared/organization-mode-catalog.source.js"
+
+/*
+ * The mode ids a statement may name come from the organization's catalog (#1192). `REGISTERED_MODE_IDS`
+ * is only the fallback for when that catalog could not be read; it is imported rather than rebuilt so
+ * there is one definition of the ids this build knows.
+ */
 
 export { DummyPlanFeatures, DummyActivityLog }
 export type { PlanFeatures, ActivityLog, ActivityLogEntry, RoleService, RoleServiceDeps }
@@ -57,8 +71,11 @@ const dedupe = <T extends { effect: string; resource: string; action: string; re
   list: readonly T[]
 ): T[] => [...new Map(list.map((s) => [keyOf(s), s])).values()]
 
-function invalidPermission(list: readonly { resource: string; action: string; resourceId: string }[]) {
-  const bad = findInvalidStatement(list)
+function invalidPermission(
+  list: readonly { resource: string; action: string; resourceId: string }[],
+  knownModeIds?: Iterable<string>
+) {
+  const bad = findInvalidStatement(list, knownModeIds ? { knownModeIds } : {})
   if (!bad) return null
   const s = list[bad.index]!
   return fail({
@@ -77,6 +94,38 @@ export function createRoleService(deps: RoleServiceDeps) {
   const resolver = deps.resolver
   const features = deps.features ?? new DummyPlanFeatures()
   const activityLog = deps.activityLog ?? new DummyActivityLog()
+  const catalogSource: OrganizationModeCatalogSource =
+    deps.catalog ?? emptyOrganizationModeCatalogSource
+
+  /**
+   * The mode ids a statement may name for this organization: the modes its catalog offers, plus the
+   * retired ids its assignments still carry. A retired mode is never offered, but a stored grant
+   * naming one stays valid, so the next save of that role does not fail on a statement nobody
+   * touched (SPEC 4.2 rule 4).
+   *
+   * An empty catalog is a real answer, not a failure: the organization has no application assigned,
+   * so it has no mode a statement may name and the set is empty. That is deliberate. A grant that
+   * named a mode this build knows but the organization does not own would pass here and go live
+   * silently the day the application is assigned, which is exactly what unassigning is meant to
+   * prevent.
+   *
+   * A failed read is the other case, and it is handled separately: when `catalog()` rejects, the
+   * known set falls back to this build's registry with a warning rather than refusing every save
+   * that carries a mode statement while the catalog is unreadable.
+   */
+  async function knownModeIdsFor(orgId: string): Promise<readonly string[]> {
+    let catalog: OrganizationModeCatalog
+    try {
+      catalog = await catalogSource.catalog(orgId)
+    } catch (err) {
+      logger.warn(
+        { err, orgId },
+        "organization mode catalog read failed, falling back to this build's registry"
+      )
+      return REGISTERED_MODE_IDS
+    }
+    return [...new Set([...catalogModeIds(catalog.entries), ...catalog.retiredModeIds])]
+  }
 
   return {
     /** What the "create role" screen offers. */
@@ -155,7 +204,7 @@ export function createRoleService(deps: RoleServiceDeps) {
           msg: "Custom roles are not available on your plan",
         })
       const rawStatements = dedupe(input.permissions)
-      const invalid = invalidPermission(rawStatements)
+      const invalid = invalidPermission(rawStatements, await knownModeIdsFor(orgId))
       if (invalid) return invalid
       const statements = rawStatements as PermissionStatement[]
 
@@ -196,7 +245,7 @@ export function createRoleService(deps: RoleServiceDeps) {
         })
       const rawStatements = input.permissions ? dedupe(input.permissions) : undefined
       if (rawStatements) {
-        const invalid = invalidPermission(rawStatements)
+        const invalid = invalidPermission(rawStatements, await knownModeIdsFor(orgId))
         if (invalid) return invalid
       }
       const statements = rawStatements as PermissionStatement[] | undefined

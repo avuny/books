@@ -72,61 +72,69 @@ export const DASHBOARD_WIDGETS: readonly DashboardWidgetSpec[] = [
   },
   {
     id: "income",
-    access: all("read:accounting"),
+    access: all("read_financial:accounting", "read:accounting"),
     product: "accounting",
     size: "kpi",
   },
   {
     id: "expenses",
-    access: all("read:accounting"),
+    access: all("read_financial:accounting", "read:accounting"),
     product: "accounting",
     size: "kpi",
   },
   {
     id: "net_profit",
-    access: all("read:accounting"),
+    access: all("read_financial:accounting", "read:accounting"),
     product: "accounting",
     size: "kpi",
   },
   {
     id: "cash_on_hand",
-    access: all("read:accounting"),
+    access: all("read_financial:accounting", "read:accounting"),
     product: "accounting",
     size: "kpi",
   },
   {
     id: "sales",
-    access: allWith(["read:sales-invoice"], ["read:sales-credit-note"]),
+    access: allWith(
+      ["read_financial:accounting", "read:sales-invoice"],
+      ["read:sales-credit-note"]
+    ),
     product: "sales",
     size: "kpi",
   },
   {
     id: "purchases",
-    access: all("read:vendor-bill"),
+    access: all("read_financial:accounting", "read:vendor-bill"),
     product: "purchasing",
     size: "kpi",
   },
   {
     id: "main_chart",
-    access: any("read:accounting", "read:sales-invoice", "read:vendor-bill"),
+    // The series may come from the ledger or from documents, but the figure itself is money:
+    // the financial grant decides whether the chart appears at all.
+    access: allWith(
+      ["read_financial:accounting"],
+      ["read:accounting", "read:sales-invoice", "read:vendor-bill"]
+    ),
     product: "core",
     size: "wide",
   },
   {
     id: "receivables",
-    access: all("read:sales-invoice"),
+    access: all("read_financial:accounting", "read:sales-invoice"),
     product: "sales",
     size: "third",
   },
   {
     id: "payables",
-    access: all("read:vendor-bill"),
+    access: all("read_financial:accounting", "read:vendor-bill"),
     product: "purchasing",
     size: "third",
   },
   {
     id: "cash_breakdown",
-    access: all("read:accounting"),
+    access: all("read_financial:accounting", "read:accounting"),
     product: "accounting",
     size: "half",
   },
@@ -138,7 +146,7 @@ export const DASHBOARD_WIDGETS: readonly DashboardWidgetSpec[] = [
   },
   {
     id: "stock_value",
-    access: all("read:accounting"),
+    access: all("read_financial:accounting", "read:accounting"),
     product: "accounting",
     size: "kpi",
   },

@@ -340,5 +340,26 @@
     "summary": "{from}–{to} من {total}",
     "pageOf": "الصفحة {page} من {pageCount}",
     "goTo": "الانتقال إلى الصفحة {page}"
+  },
+  "validation": {
+    "invalidNumber": "رقم غير صالح",
+    "chooseCategory": "اختر فئة",
+    "batchRequiresInventory": "تتبع الدفعات يتطلب تتبع المخزون.",
+    "expiryRequiresInventory": "تتبع الصلاحية يتطلب تتبع المخزون.",
+    "shelfLifePair": "يجب إدخال قيمة مدة الصلاحية ووحدتها معًا أو تركهما فارغين.",
+    "chooseUnitCollection": "اختر مجموعة وحدات للمتابعة",
+    "openingStockLocationAndQuantity": "الموقع والكمية مطلوبان لكل سطر",
+    "openingStockManufactureDate": "تاريخ الصنع مطلوب لكل سطر عند تفعيل تتبع الصلاحية",
+    "nameTooShort": "الاسم مطلوب",
+    "nameTooLong": "يجب ألا يتجاوز الاسم 200 حرف",
+    "descriptionTooLong": "يجب ألا يتجاوز الوصف 2000 حرف",
+    "skuTooLong": "يجب ألا يتجاوز رمز SKU 100 حرف",
+    "barcodeTooLong": "يجب ألا يتجاوز الباركود 64 حرفًا",
+    "invalidUuid": "معرّف غير صالح",
+    "shelfLifeValueNotNumber": "أدخل رقمًا لمدة الصلاحية",
+    "shelfLifeValueNotPositive": "يجب أن تكون مدة الصلاحية أكبر من صفر",
+    "shelfLifeValueNotInteger": "يجب أن تكون مدة الصلاحية عددًا صحيحًا",
+    "shelfLifeUnitInvalid": "وحدة مدة الصلاحية غير صالحة",
+    "valuationMethodInvalid": "طريقة التقييم غير صالحة"
   }
 }

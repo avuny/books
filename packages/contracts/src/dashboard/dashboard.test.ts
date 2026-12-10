@@ -50,7 +50,8 @@ describe("dashboard widget registry", () => {
     })
   })
 
-  it("no money widget is reachable with a document permission alone", () => {
+  it("every money figure needs the financial grant (#1182)", () => {
+    const financial = "read_financial:accounting" as const
     for (const id of [
       "income",
       "expenses",
@@ -61,9 +62,37 @@ describe("dashboard widget registry", () => {
     ] as const) {
       expect(getDashboardWidget(id)?.access).toEqual({
         mode: "all",
-        keys: ["read:accounting"],
+        keys: [financial, "read:accounting"],
       })
     }
+    expect(getDashboardWidget("sales")?.access).toEqual({
+      mode: "all",
+      keys: [financial, "read:sales-invoice"],
+      extra: ["read:sales-credit-note"],
+    })
+    expect(getDashboardWidget("purchases")?.access).toEqual({
+      mode: "all",
+      keys: [financial, "read:vendor-bill"],
+    })
+    expect(getDashboardWidget("payables")?.access).toEqual({
+      mode: "all",
+      keys: [financial, "read:vendor-bill"],
+    })
+    expect(getDashboardWidget("receivables")?.access).toEqual({
+      mode: "all",
+      keys: [financial, "read:sales-invoice"],
+    })
+    expect(getDashboardWidget("main_chart")?.access).toEqual({
+      mode: "all",
+      keys: [financial],
+      extra: ["read:accounting", "read:sales-invoice", "read:vendor-bill"],
+    })
+  })
+
+  it("the financial action is its own catalog action, not a read", () => {
+    const accounting = PERMISSION_CATALOG.find((e) => e.resource === "accounting")
+    expect(accounting?.actions).toContain("read")
+    expect(accounting?.actions).toContain("read_financial")
   })
 })
 
