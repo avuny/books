@@ -24,11 +24,35 @@ export const routesFrom = (source: string): string[] => {
   return unique.sort()
 }
 
-/** The capture list: one `path: ({ orgId }) => \`...\`` per screen, plus the exemptions. */
+/**
+ * `orgId` -> `orgId`; `adjustment.adjustmentId` -> `adjustmentId`. A capture path interpolates a
+ * value, and the generated tree names the same segment `$adjustmentId`, so the last identifier in
+ * the expression is the one that lines up with the route.
+ */
+const lastIdentifier = (expression: string): string => {
+  const identifiers = expression.match(/[A-Za-z_$][A-Za-z0-9_$]*/g)
+  if (!identifiers || identifiers.length === 0)
+    throw new Error(
+      `capture path interpolates a value that names nothing to match a route against: ${expression}`
+    )
+  return identifiers[identifiers.length - 1]!
+}
+
+/**
+ * The capture list: one `path: (...) => \`...\`` per screen, plus the exemptions.
+ *
+ * The parameter list is deliberately not pinned (#1231). The list is written `path: ({ orgId }) =>`,
+ * `path: ({ orgId, warehouseId }) =>` and `path: (ctx: { orgId: string; warehouseId: string }) =>`,
+ * and a parser that matched only the first shape threw "read no screens from the capture list" on
+ * every label-triggered capture run before a single picture was taken. Every interpolation is
+ * normalised to the generated tree's `$name` form, not just `orgId`.
+ */
 export const capturesFrom = (source: string): { screens: string[]; exemptions: string[] } => {
-  const screens = [
-    ...source.matchAll(/path: \((?:\{[^}]*\}|orgId: string)\) =>\s*`([^`]*)`/g),
-  ].map((m) => normalizeRoute(m[1]!.replace(/\$\{([A-Za-z]+)(?:\.[A-Za-z]+)?\}/g, "$$$1")))
+  const screens = [...source.matchAll(/path:\s*\([^)]*\)\s*=>\s*`([^`]*)`/g)].map((m) =>
+    normalizeRoute(
+      m[1]!.replace(/\$\{([^}]*)\}/g, (_, expression: string) => "$" + lastIdentifier(expression))
+    )
+  )
   const exemptions = [...source.matchAll(/prefix: "([^"]+)"/g)].map((m) => normalizeRoute(m[1]!))
   if (screens.length === 0)
     throw new Error("read no screens from the capture list: its shape changed, fix this check")

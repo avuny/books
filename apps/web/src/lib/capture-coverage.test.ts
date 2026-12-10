@@ -69,6 +69,36 @@ describe("capture coverage", () => {
     ).toEqual(["/organization/$orgId/settings/billing"])
   })
 
+  it("reads the three parameter shapes the capture list uses (#1231)", () => {
+    const parsed = capturesFrom(
+      [
+        '  { slug: "a", path: ({ orgId }) => `/organization/${orgId}/workspace` },',
+        '  { slug: "b", path: ({ orgId, warehouseId }) => `/organization/${orgId}/warehouses/${warehouseId}/locations` },',
+        '  { slug: "c", path: (ctx: { orgId: string }) => `/organization/${orgId}/items` },',
+      ].join("\n")
+    )
+    expect(parsed.screens).toEqual([
+      "/organization/$orgId/workspace",
+      "/organization/$orgId/warehouses/$warehouseId/locations",
+      "/organization/$orgId/items",
+    ])
+    expect(
+      capturesFrom('  { slug: "d", path: ({ orgId }) => `/organization/${orgId}/items/${item.id}` },')
+        .screens
+    ).toEqual(["/organization/$orgId/items/$id"])
+  })
+
+  it("normalises every interpolation, not only orgId", () => {
+    const parsed = capturesFrom(
+      [
+        '  { slug: "a", path: ({ orgId, warehouseId }) => `/organization/${orgId}/warehouses/${warehouseId}/locations` },',
+        '  { slug: "b", path: (ctx: { orgId: string }) => `/organization/${orgId}/items` },',
+      ].join("\n")
+    )
+    expect(parsed.screens).toContain("/organization/$orgId/warehouses/$warehouseId/locations")
+    expect(parsed.screens).toContain("/organization/$orgId/items")
+  })
+
   it("refuses to pass when it cannot read the capture list at all", () => {
     expect(() => capturesFrom("const SCREENS = []")).toThrow(/capture list/)
   })
