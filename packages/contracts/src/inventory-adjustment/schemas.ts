@@ -1,5 +1,6 @@
 import { z } from "@avuny/zod"
 import { UNIT_QUANTITY_PATTERN } from "../unit/constants.js"
+import { STOCK_MOVEMENT_TYPES } from "../stock-movement/constants.js"
 import { UnitCostMinorSchema, ZeroCostReasonSchema } from "../inventory-costing/schemas.js"
 import {
   INVENTORY_ADJUSTMENT_DESCRIPTION_MAX_LENGTH,
@@ -170,6 +171,19 @@ export type UpdateInventoryAdjustmentInput = z.infer<
   typeof UpdateInventoryAdjustmentSchema
 >
 
+/**
+ * The stock movement this adjustment posted, described the way an operator reads it (#1198).
+ * The movement has no document number of its own, so it is named by its source document, its type
+ * and the date it was posted. `sourceRef` is null for a movement that has no source document, such
+ * as an adjustment, and the reader then sees the type and the date alone.
+ */
+export const InventoryAdjustmentStockMovementSchema = z.object({
+  type: z.enum(STOCK_MOVEMENT_TYPES),
+  postedAt: timestamp,
+  sourceRef: z.string().nullable(),
+})
+export type InventoryAdjustmentStockMovement = z.infer<typeof InventoryAdjustmentStockMovementSchema>
+
 export const InventoryAdjustmentDtoSchema = z.object({
   id,
   number: z.string(),
@@ -189,6 +203,7 @@ export const InventoryAdjustmentDtoSchema = z.object({
   confirmedByName: z.string().nullable().optional(),
   confirmedAt: timestamp.nullable(),
   stockMovementId: id.nullable(),
+  stockMovement: InventoryAdjustmentStockMovementSchema.nullable().optional(),
   journalEntryId: id.nullable(),
   journalEntryNumber: z.string().nullable().optional(),
   lines: z.array(InventoryAdjustmentLineDtoSchema),

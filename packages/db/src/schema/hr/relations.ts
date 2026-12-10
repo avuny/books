@@ -1,4 +1,6 @@
 import { relations } from "drizzle-orm"
+import { hrApplicants } from "./hr-applicants.js"
+import { hrApplications } from "./hr-applications.js"
 import { hrEmployeeBankAccounts } from "./hr-employee-bank-accounts.js"
 import { hrEmployeeContracts } from "./hr-employee-contracts.js"
 import { hrEmployeeEmergencyContacts } from "./hr-employee-emergency-contacts.js"
@@ -6,8 +8,12 @@ import { hrEmployeeJobHistory } from "./hr-employee-job-history.js"
 import { hrEmployees } from "./hr-employees.js"
 import { hrExpenseClaimLines } from "./hr-expense-claim-lines.js"
 import { hrExpenseClaims } from "./hr-expense-claims.js"
+import { hrInterviewFeedback } from "./hr-interview-feedback.js"
+import { hrInterviews } from "./hr-interviews.js"
+import { hrJobOpenings } from "./hr-job-openings.js"
 import { hrLoanInstallments } from "./hr-loan-installments.js"
 import { hrLoans } from "./hr-loans.js"
+import { hrOffers } from "./hr-offers.js"
 
 // hr_employees owns its four child tables. The children reference the
 // employee through the composite key (org_id, employee_id) ->
@@ -107,3 +113,67 @@ export const hrLoanInstallmentsRelations = relations(
         }),
     })
 )
+
+// hr_job_openings owns its applications, hr_applicants owns theirs, and
+// hr_applications owns its interviews and offers; hr_interviews owns its
+// feedback. The children reference the parent through the composite key
+// (org_id, parent_id) -> parent (org_id, id), which is unique via
+// ux_hr_job_opening_org_id / ux_hr_applicant_org_id /
+// ux_hr_application_org_id / ux_hr_interview_org_id. These are
+// query-time relations only: there is intentionally NO database FK on
+// any applicant_id / opening_id / application_id / interview_id column
+// — the links are soft references (D-EMP-1), validated by the service
+// — and drizzle relations() never creates a FK. position_id is a soft
+// reference too, so there is intentionally no relation to org-structure
+// tables here.
+export const hrJobOpeningsRelations = relations(hrJobOpenings, ({ many }) => ({
+    applications: many(hrApplications),
+}))
+
+export const hrApplicantsRelations = relations(hrApplicants, ({ many }) => ({
+    applications: many(hrApplications),
+}))
+
+export const hrApplicationsRelations = relations(
+    hrApplications,
+    ({ one, many }) => ({
+        applicant: one(hrApplicants, {
+            fields: [hrApplications.orgId, hrApplications.applicantId],
+            references: [hrApplicants.orgId, hrApplicants.id],
+        }),
+        opening: one(hrJobOpenings, {
+            fields: [hrApplications.orgId, hrApplications.openingId],
+            references: [hrJobOpenings.orgId, hrJobOpenings.id],
+        }),
+        interviews: many(hrInterviews),
+        offers: many(hrOffers),
+    })
+)
+
+export const hrInterviewsRelations = relations(
+    hrInterviews,
+    ({ one, many }) => ({
+        application: one(hrApplications, {
+            fields: [hrInterviews.orgId, hrInterviews.applicationId],
+            references: [hrApplications.orgId, hrApplications.id],
+        }),
+        feedback: many(hrInterviewFeedback),
+    })
+)
+
+export const hrInterviewFeedbackRelations = relations(
+    hrInterviewFeedback,
+    ({ one }) => ({
+        interview: one(hrInterviews, {
+            fields: [hrInterviewFeedback.orgId, hrInterviewFeedback.interviewId],
+            references: [hrInterviews.orgId, hrInterviews.id],
+        }),
+    })
+)
+
+export const hrOffersRelations = relations(hrOffers, ({ one }) => ({
+    application: one(hrApplications, {
+        fields: [hrOffers.orgId, hrOffers.applicationId],
+        references: [hrApplications.orgId, hrApplications.id],
+    }),
+}))
