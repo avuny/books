@@ -2,7 +2,11 @@ import { mkdir, stat, writeFile } from "node:fs/promises"
 import { resolve } from "node:path"
 import { chromium, expect, request as requestFactory, test } from "@playwright/test"
 
-import { createOrganization, registerAccount } from "../support/api.ts"
+import {
+  createOrganization,
+  registerAccount,
+  setModule,
+} from "../support/api.ts"
 import { copyLocale } from "../support/copy.ts"
 import {
   seedAdjustmentWithDifference,
@@ -356,6 +360,12 @@ test("capture the tenant app", async () => {
     )
     await page.waitForLoadState("networkidle")
     await expectCaptureSettled(page, "modules-blocked", READY_TIMEOUT_MS)
+    // This organization has sales and purchasing switched on (createOrganization), and both
+    // depend on inventory, so the switch refuses an enabled dependent before it asks the module's
+    // own facts. Switch the dependents off first, so the refusal this artifact exists to prove is
+    // the inventory one, with the blocker the capture fixture supplies.
+    await setModule(api, account, organization.id, "sales", false)
+    await setModule(api, account, organization.id, "purchasing", false)
     await page.getByRole("switch", { name: /inventory/i }).first().click()
     // Assert the blocker the fixture produces, not just any alert: a generic failure alert would
     // otherwise let this artifact look right while the list it exists to prove is empty.
