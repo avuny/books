@@ -1,7 +1,7 @@
 import { AuthResponseSchema, type AuthResponse } from "@avuny/contracts/user"
 import { MyOrganizationListResponseSchema } from "@avuny/contracts/organization-user"
 import { z } from "@avuny/zod"
-import { apiClient, setAuthToken } from "../../api/client"
+import { setAuthToken } from "../../api/client"
 import { secureStore } from "./secure-store"
 import { SESSION_TOKEN_KEY, type Session } from "./session"
 
@@ -134,6 +134,50 @@ export async function previewSignIn(): Promise<Session | null> {
   return inflight
 }
 
+/**
+ * The hook's own request path. It deliberately does not go through the
+ * app's shared API client: this run is about the native build and the
+ * capture set, and the hook must still sign in when the client's module
+ * state is what is broken. Every argument here is an explicit string, so
+ * nothing in the request depends on a binding that may not be
+ * initialized yet in a release bundle. The real-client wiring stays a
+ * follow-up (see apps/mobile/docs/emulator-preview.md).
+ */
+function previewBaseUrl(): string {
+  const base = process.env.EXPO_PUBLIC_API_URL
+  return typeof base === "string" ? base : ""
+}
+
+async function previewFetch(
+  method: "GET" | "POST",
+  path: string,
+  body?: string,
+  token?: string
+): Promise<unknown> {
+  const url = `${previewBaseUrl()}${path}`
+  const headers: Record<string, string> = { Accept: "application/json" }
+  if (method === "POST") {
+    headers["Content-Type"] = "application/json"
+  }
+  if (typeof token === "string" && token.length > 0) {
+    headers["Authorization"] = `Bearer ${token}`
+  }
+  console.log("[preview-probe] hook: request", method, url)
+  const response = await fetch(url, {
+    method,
+    headers,
+    ...(typeof body === "string" ? { body } : {}),
+  })
+  console.log("[preview-probe] hook: response", method, url, response.status)
+  const text = await response.text()
+  if (!response.ok) {
+    throw new Error(
+      `${method} ${path} answered ${response.status}: ${text.slice(0, 200)}`
+    )
+  }
+  return JSON.parse(text) as unknown
+}
+
 async function doPreviewSignIn(): Promise<Session | null> {
   try {
     const credentials = previewCredentials()
@@ -145,11 +189,16 @@ async function doPreviewSignIn(): Promise<Session | null> {
       "[preview-probe] hook: signing in as",
       credentials.identifier,
     )
+    // Own fetch, not the shared client: see previewFetch above.
     const auth = parseAuthResponse(
-      await apiClient.post("/auth/sign-in", {
-        identifier: credentials.identifier,
-        password: credentials.password,
-      })
+      await previewFetch(
+        "POST",
+        "/auth/sign-in",
+        JSON.stringify({
+          identifier: credentials.identifier,
+          password: credentials.password,
+        })
+      )
     )
     const accessToken = auth.tokens.accessToken
     const userId = auth.user.id
@@ -181,7 +230,12 @@ async function doPreviewSignIn(): Promise<Session | null> {
     }
 
     const orgId = parseFirstOrgId(
-      await apiClient.get("/organization-users/me/organizations")
+      await previewFetch(
+        "GET",
+        "/organization-users/me/organizations",
+        undefined,
+        accessToken
+      )
     )
     if (!orgId) {
       console.log("[preview-probe] hook: sign-in ok but no org")
@@ -191,10 +245,12 @@ async function doPreviewSignIn(): Promise<Session | null> {
     console.log("[preview-probe] hook: org=", orgId)
     return { userId, orgId, accessToken }
   } catch (error) {
+    const failure = error instanceof Error ? error : undefined
     console.log(
       "[preview-probe] hook: failed",
-      error instanceof Error ? error.message : String(error),
+      failure ? `${failure.name}: ${failure.message}` : String(error)
     )
+    console.log("[preview-probe] hook: stack", failure?.stack ?? "no stack")
     await clearPreviewToken()
     return null
   }

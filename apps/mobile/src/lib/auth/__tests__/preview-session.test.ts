@@ -40,10 +40,14 @@ const MEMBERSHIP_ID = "33333333-3333-4333-8333-333333333333"
 const TOKEN = "preview-access-token"
 
 function jsonResponse(status: number, body: unknown) {
+  // The hook reads the body as text and parses it itself (see previewFetch), so the stub carries
+  // both shapes: `text()` is what the hook calls, `json()` stays for any caller that wants it.
+  const text = JSON.stringify(body)
   return {
     ok: status >= 200 && status < 300,
     status,
     json: async () => body,
+    text: async () => text,
   } as Response
 }
 
