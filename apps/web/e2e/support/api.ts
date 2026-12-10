@@ -123,13 +123,21 @@ export interface Organization {
   name: string
 }
 
-/** Arrange helper: creates an organization through the real API. */
+/**
+ * Arrange helper: creates an organization through the real API.
+ *
+ * Sales and purchasing are switched on here because the specs that open their screens arrange their
+ * data through the API and never switch the module on themselves, and the locked-module guard
+ * (#1080) refuses a screen whose module is off. The browser run has `API_MODULE_GATE` off, so the
+ * writes were accepted while the screen was refused. This is a suite arrangement, not a product
+ * default: a spec that needs a module off says so itself with `switchModuleOff`.
+ */
 export async function createOrganization(
   request: APIRequestContext,
   account: Account
 ): Promise<Organization> {
   const id = uniqueId()
-  return post<Organization>(
+  const org = await post<Organization>(
     request,
     "/organizations",
     {
@@ -141,6 +149,12 @@ export async function createOrganization(
     },
     account.accessToken
   )
+  // Through the real API, and through the helper that throws on a refusal, so a failed switch fails
+  // the test instead of leaving the organization half arranged.
+  for (const key of ["sales", "purchasing"] as const) {
+    await setModule(request, account, org.id, key, true)
+  }
+  return org
 }
 
 export interface OrganizationModule {
@@ -183,7 +197,8 @@ export async function switchModuleOff(
   const enabledDependents = (moduleKey: string): string[] =>
     modules
       .filter(
-        (module) => module.dependsOn.includes(moduleKey) && module.state === "enabled"
+        (module) =>
+          module.dependsOn.includes(moduleKey) && module.state === "enabled"
       )
       .flatMap((module) => [...enabledDependents(module.key), module.key])
   for (const moduleKey of [...new Set(enabledDependents(key))]) {
