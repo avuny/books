@@ -38,6 +38,8 @@ interface ApiBody<T> {
   data?: T
   code?: string
   message?: string
+  /** Present on a VALIDATION_ERROR: one entry per rejected field. */
+  errors?: { path: (string | number)[]; code: string; message: string }[]
 }
 
 const request = async <T>(
@@ -242,7 +244,10 @@ describe("new-organization defaults (#1088)", () => {
     )
     expect(res.status).toBe(422)
     expect(res.body.code).toBe("VALIDATION_ERROR")
-    expect(res.body.message).toContain("trialDays")
+    // The validator names the field in `errors`, not in `message`.
+    expect(res.body.errors?.map((issue) => issue.path.join("."))).toContain(
+      "trialDays"
+    )
 
     const rows = await db
       .select()
