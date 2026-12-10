@@ -107,6 +107,23 @@ function parseFirstOrgId(body: unknown): string | null {
 let inflight: Promise<Session | null> | null = null
 
 /**
+ * True from the first render of a preview build until the first sign-in
+ * attempt has settled. The index route uses it to hold its redirect for
+ * that moment: the route redirects on render, the preview session arrives
+ * one request later, and by then the route has already sent the app to
+ * the sign-in scaffold and unmounted, so a preview build that signs in
+ * correctly still showed the scaffold (capture run 48539315632: sign-in
+ * ok, org resolved, and the flow's first assert still found "Welcome
+ * back"). Always false when the preview flag is off, so a shipped build
+ * redirects exactly as before.
+ */
+let settled = false
+
+export function isPreviewSessionPending(): boolean {
+  return isPreviewSessionEnabled() && !settled
+}
+
+/**
  * Mint a preview session through the real sign-in endpoint, gated on
  * the preview build flag. Never throws: any failure (flag off, sign-in
  * rejected, malformed body, no org) returns null and leaves no token
@@ -129,6 +146,7 @@ export async function previewSignIn(): Promise<Session | null> {
   if (!inflight) {
     inflight = doPreviewSignIn().finally(() => {
       inflight = null
+      settled = true
     })
   }
   return inflight

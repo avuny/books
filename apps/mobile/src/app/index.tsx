@@ -11,7 +11,7 @@ import { useSession } from '../lib/auth/session';
  * run is green.
  */
 export default function Index() {
-  const { session } = useSession();
+  const { session, pending } = useSession();
   const segments = useSegments();
   console.log(
     '[preview-probe] index: session=',
@@ -21,6 +21,12 @@ export default function Index() {
   );
   if (session) {
     return <Redirect href="/(tabs)" />;
+  }
+  // Preview builds only: hold the redirect until the preview sign-in has
+  // settled, otherwise the app is already on the scaffold when the session
+  // arrives. `pending` is false in every shipped build.
+  if (pending) {
+    return null;
   }
   return <Redirect href="/(auth)/sign-in" />;
 }

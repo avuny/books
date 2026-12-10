@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react"
 import { setAuthToken } from "../../api/client"
 import { secureStore } from "./secure-store"
-import { previewSignIn } from "./preview-session"
+import { isPreviewSessionPending, previewSignIn } from "./preview-session"
 
 export interface Session {
   userId: string
@@ -21,14 +21,18 @@ export interface Session {
  * when the EXPO_PUBLIC_PREVIEW_SESSION build flag is set. The flag
  * defaults off and is never set in a shipped build.
  */
-export function useSession(): { session: Session | null } {
+export function useSession(): { session: Session | null; pending: boolean } {
   const [session, setSession] = useState<Session | null>(null)
+  // Only ever true in a preview build, and only until the first attempt
+  // settles (see isPreviewSessionPending). A shipped build starts false.
+  const [pending, setPending] = useState(isPreviewSessionPending())
 
   useEffect(() => {
     let cancelled = false
     previewSignIn().then((preview) => {
-      if (!cancelled && preview) {
+      if (!cancelled) {
         setSession(preview)
+        setPending(false)
       }
     })
     return () => {
@@ -36,7 +40,7 @@ export function useSession(): { session: Session | null } {
     }
   }, [])
 
-  return { session }
+  return { session, pending }
 }
 
 /**
